@@ -8,6 +8,7 @@ import { Model } from "./Model";
 import { LegacyModelLoader, LegacyModelMetadata } from "./ModelLoader";
 import { computeTextureCoords } from "./TextureMapper";
 import { VertexNormal } from "./VertexNormal";
+import { bakeNativeModelLighting } from "./NativeModelLighting";
 
 export class ModelData extends Entity {
     private static mergeModelNormalsCount: number = 0;
@@ -16,6 +17,8 @@ export class ModelData extends Entity {
     private static mergedNormalsModel1Cache: Int32Array = new Int32Array(10000);
 
     version: number;
+    /** Optional authored version, independent of the decoder layout; -1 is the legacy coordinate system. */
+    sourceVersion = -1;
     hdUvOrientation = 0;
 
     verticesCount: number;
@@ -35,6 +38,8 @@ export class ModelData extends Entity {
 
     faceRenderTypes?: Int8Array;
     faceRenderPriorities!: Int8Array;
+    /** Uncompressed projection-depth priorities, or -1 for ordinary composition layers. */
+    faceDepthPriorities?: Int8Array;
 
     faceAlphas!: Int8Array;
 
@@ -321,6 +326,7 @@ export class ModelData extends Entity {
 
     merge(models: ModelData[], count: number): void {
         this.version = 12;
+        this.sourceVersion = -1;
         this.verticesCount = 0;
         this.faceCount = 0;
         this.textureFaceCount = 0;
@@ -328,6 +334,7 @@ export class ModelData extends Entity {
 
         let hasRenderTypes = false;
         let hasRenderPriorities = false;
+        let hasDepthPriorities = false;
         let hasAlphas = false;
         let hasFaceSkins = false;
         let hasTextures = false;
@@ -337,6 +344,7 @@ export class ModelData extends Entity {
         for (let i = 0; i < count; i++) {
             const model = models[i];
             if (model) {
+                this.sourceVersion = Math.max(this.sourceVersion, model.sourceVersion);
                 this.verticesCount += model.verticesCount;
                 this.faceCount += model.faceCount;
                 this.textureFaceCount += model.textureFaceCount;
@@ -353,6 +361,7 @@ export class ModelData extends Entity {
                 }
 
                 hasRenderTypes ||= !!model.faceRenderTypes;
+                hasDepthPriorities ||= !!model.faceDepthPriorities;
                 hasAlphas ||= !!model.faceAlphas;
                 hasFaceSkins ||= !!model.faceSkins;
                 hasTextures ||= !!model.faceTextures;
@@ -375,6 +384,7 @@ export class ModelData extends Entity {
         if (hasRenderPriorities) {
             this.faceRenderPriorities = new Int8Array(this.faceCount);
         }
+        if (hasDepthPriorities) this.faceDepthPriorities = new Int8Array(this.faceCount).fill(-1);
 
         if (hasAlphas) {
             this.faceAlphas = new Int8Array(this.faceCount);
@@ -423,6 +433,7 @@ export class ModelData extends Entity {
                 continue;
             }
             for (let f = 0; f < model.faceCount; f++) {
+                if (this.faceDepthPriorities) this.faceDepthPriorities[this.faceCount] = model.faceDepthPriorities?.[f] ?? -1;
                 if (hasRenderTypes && model.faceRenderTypes && this.faceRenderTypes) {
                     this.faceRenderTypes[this.faceCount] = model.faceRenderTypes[f];
                 }
@@ -551,6 +562,7 @@ export class ModelData extends Entity {
     }
 
     decode(data: Int8Array): void {
+        this.sourceVersion = -1;
         if (data[data.length - 1] === -3 && data[data.length - 2] === -1) {
             this.decodeV3(data);
             this.usedVertexCount = this.verticesCount;
@@ -1219,6 +1231,7 @@ export class ModelData extends Entity {
         if (hasVersion) {
             buf1.offset -= 7;
             this.version = buf1.readUnsignedByte();
+            this.sourceVersion = this.version;
             buf1.offset += 6;
         }
         const modelPriority = buf1.readUnsignedByte();
@@ -2173,6 +2186,7 @@ export class ModelData extends Entity {
         shallowColors: boolean,
         shallowTextures: boolean,
     ): void {
+        this.sourceVersion = model.sourceVersion;
         this.verticesCount = model.verticesCount;
         this.usedVertexCount = model.usedVertexCount;
         this.hdUvOrientation = model.hdUvOrientation;
@@ -2234,6 +2248,7 @@ export class ModelData extends Entity {
         this.faceAlphas = model.faceAlphas;
         this.faceRenderTypes = model.faceRenderTypes;
         this.faceRenderPriorities = model.faceRenderPriorities;
+        this.faceDepthPriorities = model.faceDepthPriorities;
         this.textureCoords = model.textureCoords;
         this.priority = model.priority;
         this.textureRenderTypes = model.textureRenderTypes;
@@ -2263,6 +2278,7 @@ export class ModelData extends Entity {
 
     copy(): ModelData {
         const model = new ModelData();
+        model.sourceVersion = this.sourceVersion;
         if (this.faceRenderTypes) {
             model.faceRenderTypes = new Int8Array(this.faceCount);
 
@@ -2283,6 +2299,7 @@ export class ModelData extends Entity {
         model.indices2 = this.indices2;
         model.indices3 = this.indices3;
         model.faceRenderPriorities = this.faceRenderPriorities;
+        model.faceDepthPriorities = this.faceDepthPriorities;
         model.faceAlphas = this.faceAlphas;
         model.textureCoords = this.textureCoords;
         model.faceColors = this.faceColors;
@@ -2364,6 +2381,7 @@ export class ModelData extends Entity {
             }
         }
         const model = new ModelData();
+        model.sourceVersion = this.sourceVersion;
         model.verticesCount = this.verticesCount;
         model.usedVertexCount = this.usedVertexCount;
         model.hdUvOrientation = this.hdUvOrientation;
@@ -2376,6 +2394,7 @@ export class ModelData extends Entity {
         model.indices3 = this.indices3;
         model.faceRenderTypes = this.faceRenderTypes;
         model.faceRenderPriorities = this.faceRenderPriorities;
+        model.faceDepthPriorities = this.faceDepthPriorities;
         model.faceAlphas = this.faceAlphas;
         model.textureCoords = this.textureCoords;
         model.faceColors = this.faceColors;
@@ -2871,12 +2890,13 @@ export class ModelData extends Entity {
     }
 
     light(
-        textureLoader: TextureLoader,
+        textureLoader: Pick<TextureLoader, "isSd">,
         ambient: number,
         contrast: number,
         lightX: number,
         lightY: number,
         lightZ: number,
+        nativeLighting: "world" | "actor" | false = false,
     ): Model {
         this.calculateVertexNormals();
         if (!this.normals) {
@@ -2891,6 +2911,11 @@ export class ModelData extends Entity {
         model.faceColors = this.faceColors;
 
         model.uvs = computeTextureCoords(textureLoader, this);
+        if (nativeLighting || this.faceDepthPriorities) {
+            model.nativeLighting = bakeNativeModelLighting(ambient, contrast, [this.indices1, this.indices2, this.indices3],
+                this.faceRenderTypes, this.normals, this.mergedNormals, this.faceNormals);
+            if (nativeLighting === "actor") model.nativeLighting.trackActorPose = true;
+        }
         if (this.faceTextures) {
             model.faceTextures = new Int16Array(this.faceCount);
             for (let i = 0; i < this.faceCount; i++) {
@@ -3088,6 +3113,7 @@ export class ModelData extends Entity {
         model.indices3 = this.indices3;
         model.faceRenderTypes = this.faceRenderTypes;
         model.faceRenderPriorities = this.faceRenderPriorities;
+        model.faceDepthPriorities = this.faceDepthPriorities;
         model.faceAlphas = this.faceAlphas;
         model.priority = this.priority;
         model.vertexLabels = this.vertexLabels;

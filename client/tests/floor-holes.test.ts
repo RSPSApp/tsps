@@ -61,6 +61,10 @@ function floorHolesDrawDark(): void {
     }
     // The fixture meets the hidden half of this tile only along the diagonal.
     scene.tileRotations[0][9][4] = 2;
+    scene.tileUnderlays[0][9][6] = 0; // opening for a nearby model extending below the floor
+    const belowFloor = new ModelData();
+    belowFloor.verticesY = Int32Array.of(0, 8, 8);
+    scene.newLoc(0, 8, 5, 0, 2, 2, belowFloor, 0, 0n, 0);
 
     const floorType = {
         getHueBlend: () => 0,
@@ -74,7 +78,7 @@ function floorHolesDrawDark(): void {
         { load: () => floorType } as any,
         { load: () => ({ textureId: -1, primaryRgb: 0xff00ff, secondaryRgb: -1 }) } as any,
         { load: () => ({ name: "Fountain", actions: [], transforms: undefined }) } as any,
-        {} as any,
+        { getModelAnimated: () => undefined } as any,
         new Map(),
     );
     builder.addTileModels(scene, false);
@@ -103,6 +107,8 @@ function floorHolesDrawDark(): void {
 
     const edge = scene.tiles[0][0][6]?.tileModel;
     assert.equal(edge, undefined, "an unloaded map edge stays open");
+    assert.ok(!scene.tiles[0][9][6]?.tileModel,
+        "an enclosed missing floor stays open for a model extending below it");
 
     const floor = scene.tiles[0][5][6]?.tileModel;
     assert.ok(floor, "normal floor tiles still build");

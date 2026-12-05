@@ -48,6 +48,8 @@ export interface RoofComputationInput {
     cameraPitch: number;
     /** When true, every plane above the player's plane is hidden. */
     roofsHidden: boolean;
+    /** A live login camera frames the complete scenery without a player roof reference. */
+    liveLoginScene?: boolean;
     cameraTile: TilePoint;
     playerTile: TilePoint;
     /** Camera focal tile; the camera-to-focal line is sampled for roof tiles. */
@@ -59,6 +61,7 @@ export function computeRoofPlaneLimit<T extends MapSquare>(
     maxLevel: number,
     input: RoofComputationInput,
 ): number {
+    if (input.liveLoginScene) return clampPlane(maxLevel);
     const playerPlane = resolveRoofReferencePlane(
         mapManager,
         input.playerRawPlane,

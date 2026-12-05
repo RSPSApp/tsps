@@ -460,10 +460,11 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         pass.end();
     }
 
-    drawBackground(renderer: WebGPURenderer, pass: GPURenderPassEncoder, sampleCount: number): void {
-        if (this.destroyed || !this.sky.enabled) return;
+    drawBackground(renderer: WebGPURenderer, pass: GPURenderPassEncoder, sampleCount: number): boolean {
+        if (this.destroyed || !this.sky.enabled || renderer.shouldDrawScriptedSkybox()) return false;
         this.skyPass ??= new HdSkyPass(this.device, this.sceneColorFormat);
         this.skyPass.draw(pass, renderer.osrsClient.camera, this.sky.uniforms, sampleCount);
+        return true;
     }
 
     /**

@@ -4,3 +4,5 @@ export enum InteractType {
     OBJ = 2, // item
     NPC = 3,
 }
+
+export const NO_INTERACT_ID = 0xffff;

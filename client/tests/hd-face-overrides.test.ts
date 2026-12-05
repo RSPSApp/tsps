@@ -20,7 +20,7 @@ import type { LocAnimated } from "../render/loc/LocAnimated";
 import { LocAnimationUpdater } from "../render/loc/LocAnimationUpdater";
 import { packHdModelColor } from "../game/plugins/hd/HdModelShading";
 import { HD_TZHAAR_FACE_UV_TAG, hdTzHaarFaceVariant, hdTzHaarProfileIndex } from "../game/plugins/hd/HdTzHaarReskin";
-import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_FACE_NORMAL, ACTOR_VERTEX_STRIDE, buildActorNormalData, packActorNormal } from "../render/buffer/ActorNormals";
+import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_FACE_NORMAL, ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_AUTHORED_MATERIAL_OFFSET, buildActorNormalData, packActorNormal } from "../render/buffer/ActorNormals";
 import { getModelHash, ModelHashBuffer } from "../render/buffer/ModelHashBuffer";
 import { ContourGroundType, createModelInfoTextureData, getModelFaces, isModelFaceTransparent, SceneBuffer, type DrawCommand, type SceneModel } from "../render/buffer/SceneBuffer";
 import { VertexBuffer } from "../render/buffer/VertexBuffer";
@@ -836,14 +836,14 @@ test("neutral and authored graphic profiles retain separate CPU meshes and WebGL
         },
         app: {
             createInterleavedBuffer(stride: number, vertices: Uint8Array) {
-                assert.equal(stride, ACTOR_VERTEX_STRIDE);
+                assert.ok(stride === ACTOR_VERTEX_STRIDE || stride === NATIVE_ACTOR_VERTEX_STRIDE);
                 uploads.push(vertices);
-                return { vertices };
+                return { vertices, itemSize: stride, gl: { disableVertexAttribArray() {}, vertexAttribI4ui() {} } };
             },
             createIndexBuffer: () => ({}),
             createVertexArray: () => ({
                 vertexAttributeBuffer(location: number, _buffer: unknown, layout: { offset?: number }) {
-                    if (location === 4) materialOffsets.push(layout.offset!);
+                    if (location === VertexBuffer.AUTHORED_MATERIAL_LOCATION) materialOffsets.push(layout.offset!);
                     return this;
                 },
                 indexBuffer() { return this; },
@@ -876,4 +876,18 @@ test("neutral and authored graphic profiles retain separate CPU meshes and WebGL
     assert.notEqual(globalUpload?.vb, neutralUpload?.vb);
     assert.equal(gpuCache.getOrCreate(id, 0, true, "npc-alpha", program)?.vb, globalUpload?.vb);
     assert.equal(uploads.length, 2);
+
+    model.faceDepthPriorities = Int8Array.of(11);
+    renderer.osrsClient.loadedCache = { pluginCaches: new Map([["hdps", { identity: "native-fixture" }]]) };
+    const mountedGfx = cache.ensureFrameGeometry(id, 0, true)!;
+    const mountedProjectile = cache.ensureFrameGeometry(id, 0, true, 0, "projectile")!;
+    assert.equal(mountedGfx.stride, NATIVE_ACTOR_VERTEX_STRIDE);
+    assert.equal(mountedProjectile.stride, NATIVE_ACTOR_VERTEX_STRIDE);
+    assert.notEqual(mountedGfx.key, global.key);
+    const mountedUpload = gpuCache.getOrCreate(id, 0, true, "npc-alpha", program);
+    assert.notEqual(mountedUpload?.vb, globalUpload?.vb);
+    assert.equal(materialOffsets.at(-1), NATIVE_ACTOR_AUTHORED_MATERIAL_OFFSET);
+    renderer.osrsClient.loadedCache.pluginCaches.clear();
+    assert.equal(cache.ensureFrameGeometry(id, 0, true)?.stride, ACTOR_VERTEX_STRIDE);
+    assert.equal(gpuCache.getOrCreate(id, 0, true, "npc-alpha", program)?.vb, globalUpload?.vb);
 });

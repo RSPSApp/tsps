@@ -4,10 +4,10 @@ import type { TextureLoader } from "../../rs/texture/TextureLoader";
 import { getModelFacesFiltered, type ModelFace, SceneBuffer } from "../buffer/SceneBuffer";
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
 import { prepareTriangleCorners } from "../buffer/MapTriangleCorners";
-import { ACTOR_VERTEX_STRIDE } from "../buffer/ActorNormals";
+import { actorVertexStride, type ActorVertexStride } from "../buffer/ActorNormals";
 
 /** One graphic frame's mesh. `facePriorities` holds each triangle's cache face priority (0-11). */
-export type GfxFrameGeometry = { key: string; vertices: Uint8Array; indices: Int32Array; facePriorities: Uint8Array };
+export type GfxFrameGeometry = { key: string; stride: ActorVertexStride; vertices: Uint8Array; indices: Int32Array; facePriorities: Uint8Array };
 
 const FRAME_GEOMETRY_VERSION = 4;
 const FISHING_CAPE_SPOT_ANIMATION = 819;
@@ -51,6 +51,7 @@ const MAX_FRAME_GEOMETRIES = 1024;
 export class GfxCache {
     private baseBySpot = new Map<number, Model>();
     private frameGeom = new Map<string, GfxFrameGeometry>();
+    private hdpsMountIdentity?: string;
     constructor(private renderer: WebGLOsrsRenderer) {}
 
     private get removeVertexSnapping(): boolean {
@@ -201,11 +202,17 @@ export class GfxCache {
         kind: "gfx" | "projectile",
         faceProfile?: number,
     ): string {
+        const mount = this.renderer.osrsClient.loadedCache?.pluginCaches?.get("hdps")?.identity;
+        if (this.hdpsMountIdentity !== mount) {
+            this.clear();
+            this.hdpsMountIdentity = mount;
+        }
+        const mountKey = mount ? `|hdps:${mount}` : "";
         const pass = transparent ? 1 : 0;
         const cycleKey = frameCycle > 0 ? `~${frameCycle | 0}` : "";
         const precisionKey = this.removeVertexSnapping ? ":precise" : "";
         const profileKey = faceProfile === undefined ? "" : `|face:${faceProfile}`;
-        return `${kind}|${spotId | 0}|${frameIdx | 0}${cycleKey}|${pass}|${FRAME_GEOMETRY_VERSION}${precisionKey}${profileKey}`;
+        return `${kind}|${spotId | 0}|${frameIdx | 0}${cycleKey}|${pass}|${FRAME_GEOMETRY_VERSION}${precisionKey}${profileKey}${mountKey}`;
     }
 
     ensureFrameGeometry(
@@ -231,11 +238,12 @@ export class GfxCache {
         const textureIdIndexMap =
             (this.renderer as any).textureIdIndexMap ?? new Map<number, number>();
 
-        const sceneBuf = new SceneBuffer(
+        const stride = actorVertexStride(model, this.hdpsMountIdentity !== undefined);
+        const sceneBuf = SceneBuffer.forActors(
             textureLoader,
             textureIdIndexMap,
             ((model as any).verticesCount | 0) + 16,
-            true,
+            stride,
         );
         const passFaces = getModelFacesFiltered(model, textureLoader, transparent);
         const faces = kind === "projectile" ? passFaces : withoutGroundBackFaces(model, passFaces);
@@ -255,12 +263,13 @@ export class GfxCache {
         }
         const out = {
             key,
+            stride,
             vertices: sceneBuf.vertexBuf.byteArray(),
             indices: new Int32Array(sceneBuf.indices),
             // One triangle per face, in order: the cache priorities the vertex packing bands.
             facePriorities: Uint8Array.from(faces, (face) => face.renderLayer ?? face.priority),
         };
-        prepareTriangleCorners(out, ACTOR_VERTEX_STRIDE);
+        prepareTriangleCorners(out, stride);
         this.frameGeom.set(key, out);
         // Smoothed frames add an entry per cycle: keep the oldest from piling up.
         while (this.frameGeom.size > MAX_FRAME_GEOMETRIES) {

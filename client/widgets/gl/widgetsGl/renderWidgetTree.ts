@@ -195,6 +195,8 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
     // Our clickedWidget also holds plain buttons, which stay opaque (heldWidgetTranslucentUid).
     // Note: `widgetInteraction` is a private TS field on OsrsClient but exists at runtime; read via `any`.
     const osrsClient = (opts.game as any)?.osrsClient as any;
+    const widgetAppearance = (osrsClient as import("../../../game/OsrsClient").OsrsClient | undefined)
+        ?.clientPlugins?.widgetAppearance?.();
     const clickedWidgetUid = heldWidgetTranslucentUid(widgetManager, osrsClient?.widgetInteraction?.clickedWidget);
 
     // PERF: Validate all dirty layouts in one pass before rendering
@@ -976,6 +978,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         inSelected: boolean,
         clip: ClipRect = fullClip,
         deferDragged: boolean = true,
+        parentWidget?: Widget,
     ) {
         const prepStartMs = profileWidgetRender ? performance.now() : 0;
         // contentType-driven widget mutations applied during draw.
@@ -1638,7 +1641,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     // The widget's primary sprite defines the circular mask.
                     // Reference: Widget.ac(..., false) uses spriteId.
                     const maskSpriteId = w.spriteId ?? -1;
-                    const maskTex = maskSpriteId >= 0 ? tc.getSpriteById(maskSpriteId) : null;
+                    const maskTex = maskSpriteId >= 0 ? tc.getWidgetSpriteMaskById(maskSpriteId)?.texture : undefined;
 
                     if (maskTex) {
                         // draw at mask sprite's natural dimensions, not widget bounds.
@@ -2959,9 +2962,11 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                 minimapMs += performance.now() - minimapStartMs;
             }
         }
+        const paint = widgetAppearance?.paint(w, parentWidget);
+        const paintType = paint?.type ?? w.type;
         if (w.arcStart !== undefined || w.arcEnd !== undefined) {
             renderArcWidget(glr, w, x, y, width, height, rootScaleX, rootScaleY);
-        } else if (w.type === 3 && !skipOwnVisuals) {
+        } else if (paintType === 3 && !skipOwnVisuals) {
             const rectStartMs = profileWidgetRender ? performance.now() : 0;
             // Type 3 rectangle rendering
             // Rectangle widget rendering
@@ -2995,21 +3000,23 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             // Scripts set w.transparency via cc_settrans; cache sets w.opacity (same semantics)
             // The rectangle being held for a drag is drawn at transparency 128, like a held
             // sprite, unless it renders in place while dragged. Gradients keep their own.
-            const ownTrans = w.transparency ?? w.opacity ?? 0;
+            effectiveColor = paint?.color ?? effectiveColor;
+            const ownTrans = paint?.transparency ?? w.transparency ?? w.opacity ?? 0;
             const trans = heldWidgetTransparency(ownTrans, isDragActive || isClickedWidget, !!w.isScrollBar);
             const rectFillMode = (w.fillMode ?? 0) | 0;
-            const isGradientFill = !!w.filled && (rectFillMode === 1 || rectFillMode === 2);
+            const filled = paint?.fill ?? !!w.filled;
+            const isGradientFill = filled && (rectFillMode === 1 || rectFillMode === 2);
 
-            const rectAlphas = rectangleAlphas(!!w.filled, rectFillMode, isGradientFill ? ownTrans : trans, w.transparencyBot);
+            const rectAlphas = rectangleAlphas(filled, rectFillMode, isGradientFill ? ownTrans : trans, w.transparencyBot);
             if (!rectAlphas.draw) {
                 // A fully transparent solid fill or outline draws nothing; gradients decide for themselves.
-            } else if (w.filled) {
+            } else if (filled) {
                 // OSRS fillMode: 0=SOLID, 1=GRADIENT_VERTICAL, 2=GRADIENT_ALPHA
                 const fillMode = w.fillMode ?? 0;
                 switch (fillMode) {
                     case 1: {
                         // GRADIENT_VERTICAL: color at top, color2 at bottom
-                        const colorTop = w.color ?? w.textColor ?? 0xffffff;
+                        const colorTop = paint?.color ?? w.color ?? w.textColor ?? 0xffffff;
                         const colorBot = w.color2 ?? colorTop;
                         const rT = ((colorTop >>> 16) & 0xff) / 255;
                         const gT = ((colorTop >>> 8) & 0xff) / 255;
@@ -3031,7 +3038,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     case 2: {
                         // GRADIENT_ALPHA: gradient color AND alpha
                         // Reference: Rasterizer2D_fillRectangleGradientAlpha
-                        const colorTop = w.color ?? w.textColor ?? 0xffffff;
+                        const colorTop = paint?.color ?? w.color ?? w.textColor ?? 0xffffff;
                         const colorBot = w.color2 ?? colorTop;
                         const alphaTop = rectAlphas.top;
                         const alphaBot = rectAlphas.bottom;
@@ -3084,7 +3091,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             if (profileWidgetRender) {
                 rectMs += performance.now() - rectStartMs;
             }
-        } else if (w.type === 5 && contentType !== 1339 && contentType !== 1338 && !skipOwnVisuals) {
+        } else if (paintType === 5 && contentType !== 1339 && contentType !== 1338 && !skipOwnVisuals) {
             const spriteStartMs = profileWidgetRender ? performance.now() : 0;
             const spriteTextureDrawCallsStart = profileWidgetRender
                 ? glr.getPerfCounters().textureDrawCalls
@@ -3123,7 +3130,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             // Clicked/dragged widget is semi-transparent (var14 = 128), except scrollbars.
             // Reference: UserComparator5.drawInterface: if (!var10.isScrollBar) { var14 = 128; }
             const trans = heldWidgetTransparency(
-                w.transparency ?? w.opacity ?? 0,
+                paint?.transparency ?? w.transparency ?? w.opacity ?? 0,
                 isDragActive || isClickedWidget,
                 !!w.isScrollBar,
             );
@@ -3414,7 +3421,11 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     return null;
                 }
             })();
-            const cacheSuffix = appearanceKey ? `:pa:${appearanceKey}` : "";
+            const chatheadViewport = parentWidget && ((w as any).isPlayerChathead || (w as any).isNpcChathead) &&
+                !(w as any).npcPortraitFit && !(w as any).npcFullBody
+                ? { width: Math.max(1, parentWidget.width | 0), height: Math.max(1, parentWidget.height | 0) } : undefined;
+            const cacheSuffix = (appearanceKey ? `:pa:${appearanceKey}` : "") +
+                (chatheadViewport ? `:head:${chatheadViewport.width}:${chatheadViewport.height}` : "");
             const isPlayerDesignPreview =
                 (((w.contentType ?? 0) | 0) === 327 || ((w.contentType ?? 0) | 0) === 328) &&
                 (((w.modelType ?? 0) | 0) === 5 || ((w.modelType ?? 0) | 0) === 7);
@@ -3522,6 +3533,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         // Native UI models use cache face priorities/painter order.
                         // Z rejection hides contents painted after translucent faces.
                         depthTest: false,
+                        chatheadViewport,
                     },
                     // The model is drawn in logical pixels: a model bigger than its widget is cut
                     // to the larger of the logical and drawn sizes.
@@ -3586,7 +3598,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     glr.getPerfCounters().textureDrawCalls - modelTextureDrawCallsStart;
                 modelMs += performance.now() - modelStartMs;
             }
-        } else if (w.type === 9) {
+        } else if (paintType === 9) {
             const lineStartMs = profileWidgetRender ? performance.now() : 0;
             // Type 9 = Line widget
             // Type 9 = Line widget
@@ -3595,7 +3607,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             //   true = line from (x, y+height) to (x+width, y) (bottom-left to top-right)
             //   false = line from (x, y) to (x+width, y+height) (top-left to bottom-right)
             // lineWid: thickness of the line (1 = single pixel, >1 uses thick line drawing)
-            const lineColor = w.textColor ?? w.color ?? 0x000000;
+            const lineColor = paint?.color ?? w.textColor ?? w.color ?? 0x000000;
             const lineWid = (w as any).lineWidth ?? 1;
             const scaledLineWid = Math.max(
                 1,
@@ -3605,7 +3617,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             const r = ((lineColor >>> 16) & 0xff) / 255;
             const g = ((lineColor >>> 8) & 0xff) / 255;
             const b = (lineColor & 0xff) / 255;
-            const a = 1; // Lines are fully opaque
+            const a = paint?.transparency === undefined ? 1 : (255 - paint.transparency) / 255;
 
             // Calculate line endpoints based on lineDirection, from the signed width and height
             const { x1, y1, x2, y2 } = lineWidgetEndpoints(x, y, lineEndX - x, lineEndY - y, lineDir);
@@ -3682,7 +3694,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     }
                 }
             }
-        } else if (w.type === 4) {
+        } else if (paintType === 4) {
             const textStartMs = profileWidgetRender ? performance.now() : 0;
             const textTextureDrawCallsStart = profileWidgetRender
                 ? glr.getPerfCounters().textureDrawCalls
@@ -3749,7 +3761,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                 effectiveText = "Please wait...";
                 effectiveColor = w.textColor ?? 0xffffff;
             }
-            effectiveColor = w.keyboardTextColor ?? effectiveColor;
+            effectiveColor = w.keyboardTextColor ?? paint?.color ?? effectiveColor;
 
             // Legacy text fills "%1".."%5" with the component's client script values.
             if (!isIf3) {
@@ -3816,7 +3828,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     (w.yTextAlignment ?? 0) as 0 | 1 | 2 | 3,
                     (w.overflowScroll ? 0 : w.xTextAlignment ?? 0) as 0 | 1 | 2 | 3,
                     // OSRS draws text at its component's transparency (0 opaque, 255 invisible).
-                    widgetTextAlpha(w),
+                    paint?.transparency === undefined ? widgetTextAlpha(w) : (255 - paint.transparency) / 255,
                 );
                 if (w.overflowScroll) sc.pop();
                 if (scrolling) requestRender();
@@ -3858,7 +3870,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                 if (child != null) {
                     const dynamicDispatchStartMs = profileWidgetRender ? performance.now() : 0;
                     dynamicChildrenVisited++;
-                    drawNode(child, logicalX, logicalY, eff, isSelectedHere, widgetClip);
+                    drawNode(child, logicalX, logicalY, eff, isSelectedHere, widgetClip, true, w);
                     if (profileWidgetRender) {
                         dynamicDispatchMs += performance.now() - dynamicDispatchStartMs;
                     }
@@ -3962,7 +3974,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                                 ? performance.now()
                                 : 0;
                             staticChildrenVisited++;
-                            drawNode(child, cx, cy, eff, isSelectedHere, childClip);
+                            drawNode(child, cx, cy, eff, isSelectedHere, childClip, true, w);
                             if (profileWidgetRender) {
                                 staticDispatchMs += performance.now() - staticDispatchStartMs;
                             }
@@ -3978,7 +3990,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                                 : 0;
                             dynamicChildrenVisited++;
                             // Normal children use scrolled offset (cx, cy)
-                            drawNode(child, cx, cy, eff, isSelectedHere, childClip);
+                            drawNode(child, cx, cy, eff, isSelectedHere, childClip, true, w);
                             if (profileWidgetRender) {
                                 dynamicDispatchMs += performance.now() - dynamicDispatchStartMs;
                             }
@@ -4003,6 +4015,8 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                                 eff,
                                 isSelectedHere,
                                 childClip,
+                                true,
+                                w,
                             );
                             if (profileWidgetRender) {
                                 interfaceParentDispatchMs +=
@@ -4139,6 +4153,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     } catch {}
                 },
                 menuState: (opts.game?.osrsClient as any)?.menuState,
+                paint: widgetAppearance?.contextMenu,
             });
             if (profileWidgetRender) {
                 menuOverlayMs += performance.now() - menuOverlayStartMs;

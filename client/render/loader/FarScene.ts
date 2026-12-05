@@ -21,15 +21,15 @@ export function getRenderableTerrainTile(scene: Scene, level: number, x: number,
 }
 
 export function addTerrainCell(buffer: SceneBuffer, scene: Scene, level: number, x: number, y: number, maxLevel: number, offset: number,
-    blend?: HdGroundBlend): void {
+    blend?: HdGroundBlend, blendOnly = false): void {
     const forcedGround = getForcedGroundTerrainTile(scene, level, x, y);
-    if (forcedGround) buffer.addTerrainTile(forcedGround, offset, offset, blend, level);
+    if (forcedGround) buffer.addTerrainTile(forcedGround, offset, offset, blend, level, blendOnly);
     const tile = getRenderableTerrainTile(scene, level, x, y, maxLevel);
     if (!tile) return;
-    buffer.addTerrainTile(tile, offset, offset, blend, level);
+    buffer.addTerrainTile(tile, offset, offset, blend, level, blendOnly);
     if (level === 0) {
         const linked = getBridgeLinkedBelow(tile);
-        if (linked) buffer.addTerrainTile(linked, offset, offset, blend, level);
+        if (linked) buffer.addTerrainTile(linked, offset, offset, blend, level, blendOnly);
     }
 }
 
@@ -56,9 +56,9 @@ export function addFarTerrainChunk(buffer: SceneBuffer, scene: Scene, level: num
             const tx = x + (i & 1), ty = y + (i >> 1), model = tile?.tileModel;
             return tile && !tile.skipRender && !isBridgeSurfaceTile(tile) && !getBridgeLinkedBelow(tile) &&
                 // Keep the ground profile under scenery: its mesh was fitted to the original terrain.
-                !tile.floorDecoration && !tile.wall && !tile.wallDecoration && tile.locs.length === 0 &&
+                !tile.renderFloorDecoration && !tile.wall && !tile.wallDecoration && tile.locs.length === 0 &&
                 scene.isPlayerLevel(level, tx, ty, maxLevel) && (scene.tileRenderFlags[1][tx][ty] & 8) === 0 &&
-                model && model.shape <= 1 && model.faces.length === 2 && model.underlayId === first.underlayId &&
+                model && !model.visualBlendFaces && model.shape <= 1 && model.faces.length === 2 && model.underlayId === first.underlayId &&
                 model.overlayId === first.overlayId && model.faces.every(face =>
                     face.isOverlay === first.faces[0].isOverlay && !blend?.edgeSplit(tile, level, face.vertices, recipe) &&
                     face.vertices.every(v => v.textureId === -1 && v.hsl >= 0 &&

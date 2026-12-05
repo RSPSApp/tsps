@@ -4,16 +4,18 @@ import { DataBuffer } from "../../game/buffer/DataBuffer";
 
 export function getModelHash(modelHashBuf: ModelHashBuffer, model: Model, authoredUvs = false): number {
     const datas = [
+        model.faceColors ?? new Uint16Array(0),
         model.faceColors1,
         model.faceColors2,
         model.faceColors3,
-        // HD can render the unlit color and use opacity in authored face rules.
-        model.faceColors,
         model.faceAlphas,
         model.verticesX,
         model.verticesY,
         model.verticesZ,
         model.faceTextures,
+        model.nativeLighting?.normals ?? new Uint32Array(0),
+        model.nativeLighting?.ambient ?? new Uint8Array(0),
+        model.faceDepthPriorities ?? new Int8Array(0),
     ];
     if (authoredUvs) {
         const uvs = model.uvs;
@@ -26,7 +28,8 @@ export function getModelHash(modelHashBuf: ModelHashBuffer, model: Model, author
         dataLength += data?.length ?? 0;
     }
 
-    modelHashBuf.ensureSize(dataLength);
+    const stockActorLighting = model.nativeLighting?.trackActorPose === true;
+    modelHashBuf.ensureSize(dataLength + Number(stockActorLighting));
 
     let modelDataOffset = authoredUvs ? 1 : 0;
     if (authoredUvs) modelHashBuf.ints[0] = model.hdUvOrientation;
@@ -35,6 +38,7 @@ export function getModelHash(modelHashBuf: ModelHashBuffer, model: Model, author
         modelHashBuf.ints.set(data, modelDataOffset);
         modelDataOffset += data.length;
     }
+    if (stockActorLighting) modelHashBuf.ints[modelDataOffset++] = 1;
 
     const hashData = modelHashBuf.bytes.subarray(0, modelDataOffset * 4);
     return Hasher.hash32(hashData);
@@ -47,6 +51,7 @@ export function getModelHash(modelHashBuf: ModelHashBuffer, model: Model, author
  */
 export function getModelSignature(modelHashBuf: ModelHashBuffer, model: Model): number {
     const ints = [
+        model.faceColors,
         model.faceColors1,
         model.faceColors2,
         model.faceColors3,
@@ -61,12 +66,18 @@ export function getModelSignature(modelHashBuf: ModelHashBuffer, model: Model): 
         model.faceRenderPriorities,
         model.faceRenderLayers,
         model.faceTextures,
+        model.textureCoords,
+        model.nativeLighting?.normals,
+        model.nativeLighting?.ambient,
+        model.faceDepthPriorities,
     ];
     let length = model.uvs?.length ?? 0;
     for (const data of ints) length += data?.length ?? 0;
-    modelHashBuf.ensureSize(length + ints.length);
+    const stockActorLighting = model.nativeLighting?.trackActorPose === true;
+    modelHashBuf.ensureSize(length + ints.length + 1 + Number(stockActorLighting));
 
     let offset = 0;
+    modelHashBuf.ints[offset++] = model.hdUvOrientation;
     for (const data of ints) {
         // Each array's length leads it, so equal bytes split differently don't collide.
         modelHashBuf.ints[offset++] = data ? data.length : -1;
@@ -79,6 +90,7 @@ export function getModelSignature(modelHashBuf: ModelHashBuffer, model: Model): 
         new Float32Array(modelHashBuf.bytes.buffer, offset * 4, model.uvs.length).set(model.uvs);
         offset += model.uvs.length;
     }
+    if (stockActorLighting) modelHashBuf.ints[offset++] = 1;
     return Hasher.hash32(modelHashBuf.bytes.subarray(0, offset * 4));
 }
 

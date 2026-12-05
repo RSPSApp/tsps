@@ -205,7 +205,7 @@ assert.equal(cycleAt(240, 0), 1, "looped back to frame 0");
 const tinyA = frame([1, 0, 0, 0]);
 const tinyB = frame([1, 1, 0, 0]);
 assert.equal(blended(tinyA, tinyB, 0.25)[0], 100.25);
-const buffer = new VertexBuffer(4, ACTOR_VERTEX_STRIDE);
+const buffer = new VertexBuffer(4, ACTOR_VERTEX_STRIDE, "actor");
 for (const [x, y, z] of [[1.125, -7.375, 0.999], [-0.3, 0.4, -30.8]]) {
     const i = buffer.addVertex(x, y, z, 0, 255, 0, 0, -1);
     const offset = i * ACTOR_VERTEX_STRIDE;
@@ -222,8 +222,8 @@ assert.notEqual(buffer.addVertex(0.25, 0, 0, 0, 255, 0, 0, -1),
 
 // Reuse only byte-identical vertices, including normals, colours and fractional positions.
 for (const stride of [12, 16, ACTOR_VERTEX_STRIDE]) {
-    const raw = new VertexBuffer(8, stride);
-    const deduplicated = new VertexBuffer(8, stride);
+    const raw = new VertexBuffer(8, stride, stride === ACTOR_VERTEX_STRIDE ? "actor" : "world");
+    const deduplicated = new VertexBuffer(8, stride, stride === ACTOR_VERTEX_STRIDE ? "actor" : "world");
     const expected = new Map<string, number>();
     for (let i = 0; i < 1024; i++) {
         const n = i % 257;
@@ -245,7 +245,7 @@ for (const stride of [12, 16, ACTOR_VERTEX_STRIDE]) {
 
 // Hash collisions must compare every packed word, including authored material data.
 for (const stride of [12, 16, ACTOR_VERTEX_STRIDE]) {
-    const buffer = new VertexBuffer(1, stride);
+    const buffer = new VertexBuffer(1, stride, stride === ACTOR_VERTEX_STRIDE ? "actor" : "world");
     const first = () => buffer.addVertex(1, 2, 3, 0x7fff, 255, 0, 0, -1);
     const original = first();
     const expected = buffer.bytes.slice(original * stride, (original + 1) * stride);

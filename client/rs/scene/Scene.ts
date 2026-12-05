@@ -8,7 +8,7 @@ import { SceneTileModel } from "./SceneTileModel";
 import { Wall } from "./Wall";
 import { WallDecoration } from "./WallDecoration";
 import { Entity } from "./entity/Entity";
-import { EntityTag, EntityType, getEntityTypeFromTag } from "./entity/EntityTag";
+import { EntityTag, EntityType, getEntityTypeFromTag, getIdFromTag } from "./entity/EntityTag";
 
 export class Scene {
     static readonly MAX_LEVELS = 4;
@@ -22,6 +22,8 @@ export class Scene {
     bridgeReplicas: (SceneTile | undefined)[][][];
     private bridgeLinksApplied = false;
     collisionMaps: CollisionMap[];
+    readonly visualSceneryIds = new Set<number>();
+    private readonly scenerySources = new Map<number, Array<{ id: number; attributes: number }>>();
 
     // Terrain
     tileHeights: Int32Array[][];
@@ -31,6 +33,7 @@ export class Scene {
     tileOverlays: Int16Array[][];
     tileShapes: Uint8Array[][];
     tileRotations: Uint8Array[][];
+    hasTerrainBlends = false;
 
     // Terrain light
     tileLightOcclusions: Uint8Array[][];
@@ -90,6 +93,17 @@ export class Scene {
         );
     }
 
+    recordScenerySource(level: number, x: number, y: number, id: number, attributes: number): void {
+        const key = (level * this.sizeX + x) * this.sizeY + y;
+        const current = this.scenerySources.get(key);
+        if (current) current.push({ id, attributes });
+        else this.scenerySources.set(key, [{ id, attributes }]);
+    }
+
+    scenerySourcesAt(level: number, x: number, y: number): readonly { id: number; attributes: number }[] | undefined {
+        return this.scenerySources.get((level * this.sizeX + x) * this.sizeY + y);
+    }
+
     ensureTileExists(startLevel: number, endLevel: number, tileX: number, tileY: number) {
         for (let i = startLevel; i <= endLevel; i++) {
             if (!this.tiles[i][tileX][tileY]) {
@@ -125,6 +139,7 @@ export class Scene {
         entity: Entity | undefined,
         tag: EntityTag,
         flags: number,
+        visualOnly = false,
     ): void {
         if (entity) {
             const x = tileX * 128 + 64;
@@ -134,7 +149,9 @@ export class Scene {
 
             this.ensureTileExists(level, level, tileX, tileY);
 
-            this.tiles[level][tileX][tileY].floorDecoration = floorDecoration;
+            const tile = this.tiles[level][tileX][tileY];
+            if (visualOnly) tile.visualFloorDecoration = floorDecoration;
+            else tile.floorDecoration = floorDecoration;
         }
     }
 
@@ -189,6 +206,7 @@ export class Scene {
         const startY = tileY;
         const endX = tileX + sizeX - 1;
         const endY = tileY + sizeY - 1;
+        const visual = this.visualSceneryIds.has(getIdFromTag(tag));
 
         for (let sx = startX; sx <= endX; sx++) {
             for (let sy = startY; sy <= endY; sy++) {
@@ -196,7 +214,8 @@ export class Scene {
                     return false;
                 }
                 const tile = this.tiles[level][sx][sy];
-                if (tile && tile.locs.length >= 5) {
+                if (tile && tile.locs.length >= 5 && (!this.visualSceneryIds.size ||
+                    tile.locs.filter(loc => this.visualSceneryIds.has(getIdFromTag(loc.tag)) === visual).length >= 5)) {
                     return false;
                 }
             }
@@ -413,19 +432,20 @@ export class Scene {
                 // Now that we have the computed light contribution, take light occlusion from other objects
                 // into account. These tile light occlusions are computed dinamically based on walls, roofs
                 // and floors from neighbour tiles.
-                const lightOcclusion = ignoreTileLightOcclusion
-                    ? 0
-                    : (this.tileLightOcclusions[level][x - 1][y] >> 2) +
-                      (this.tileLightOcclusions[level][x][y - 1] >> 2) +
-                      (this.tileLightOcclusions[level][x + 1][y] >> 3) +
-                      (this.tileLightOcclusions[level][x][y + 1] >> 3) +
-                      (this.tileLightOcclusions[level][x][y] >> 1);
+                const lightOcclusion = ignoreTileLightOcclusion ? 0 : this.getTileLightOcclusion(level, x, y);
 
                 lights[x][y] = sunLight - lightOcclusion;
             }
         }
 
         return lights;
+    }
+
+    getTileLightOcclusion(level: number, x: number, y: number): number {
+        if (x <= 0 || y <= 0 || x >= this.sizeX - 1 || y >= this.sizeY - 1) return 0;
+        const shadows = this.tileLightOcclusions[level];
+        return (shadows[x - 1][y] >> 2) + (shadows[x][y - 1] >> 2) + (shadows[x + 1][y] >> 3) +
+            (shadows[x][y + 1] >> 3) + (shadows[x][y] >> 1);
     }
 
     newTileModel(level: number, tileX: number, tileY: number, tileModel: SceneTileModel) {
@@ -458,6 +478,7 @@ export class Scene {
               minLevel: number;
               tileModel?: SceneTileModel;
               floorDecoration?: FloorDecoration;
+              visualFloorDecoration?: FloorDecoration;
               wall?: Wall;
               wallDecoration?: WallDecoration;
               locs: Loc[];
@@ -472,6 +493,7 @@ export class Scene {
             minLevel: tile.minLevel,
             tileModel: tile.tileModel,
             floorDecoration: tile.floorDecoration,
+            visualFloorDecoration: tile.visualFloorDecoration,
             wall: tile.wall,
             wallDecoration: tile.wallDecoration,
             locs: tile.locs.map((loc) => this.cloneLoc(loc)),
@@ -557,6 +579,7 @@ export class Scene {
             replica.minLevel = original.minLevel;
             replica.tileModel = original.tileModel;
             replica.floorDecoration = original.floorDecoration;
+            replica.visualFloorDecoration = original.visualFloorDecoration;
             replica.wall = original.wall;
             replica.wallDecoration = original.wallDecoration;
             replica.locs = original.locs;
@@ -839,7 +862,7 @@ export class Scene {
         }
     }
 
-    mergeFloorNormals(model: ModelData, level: number, tileX: number, tileY: number): void {
+    mergeFloorNormals(model: ModelData, level: number, tileX: number, tileY: number, visualOnly = false): void {
         const endX = tileX + 1;
         const startY = tileY - 1;
         const endY = tileY + 1;
@@ -849,11 +872,9 @@ export class Scene {
                 for (let y = startY; y <= endY; y++) {
                     if (y >= 0 && y < this.sizeY && (x >= endX || y >= endY)) {
                         const tile = this.tiles[level][x][y];
-                        if (
-                            tile &&
-                            tile.floorDecoration &&
-                            tile.floorDecoration.entity instanceof ModelData
-                        ) {
+                        // A visual-only neighbor must never hide faces on an authoritative model.
+                        const decoration = tile?.renderFloorDecoration;
+                        if (decoration?.entity instanceof ModelData && visualOnly === !tile.floorDecoration) {
                             const deltaHeight = this.getDeltaHeight(
                                 level,
                                 x,
@@ -864,7 +885,7 @@ export class Scene {
                             );
                             ModelData.mergeNormals(
                                 model,
-                                tile.floorDecoration.entity,
+                                decoration.entity,
                                 (x - tileX) * 128,
                                 deltaHeight,
                                 (y - tileY) * 128,
@@ -914,9 +935,9 @@ export class Scene {
             }
         }
 
-        const floorDecoration = tile.floorDecoration;
+        const floorDecoration = tile.renderFloorDecoration;
         if (floorDecoration && floorDecoration.entity instanceof ModelData) {
-            this.mergeFloorNormals(floorDecoration.entity, level, tileX, tileY);
+            this.mergeFloorNormals(floorDecoration.entity, level, tileX, tileY, !tile.floorDecoration);
         }
     }
 
@@ -926,6 +947,7 @@ export class Scene {
         lightX: number,
         lightY: number,
         lightZ: number,
+        nativeWorldLighting: boolean,
     ): void {
         const wall = tile.wall;
         if (wall) {
@@ -938,6 +960,7 @@ export class Scene {
                     lightX,
                     lightY,
                     lightZ,
+                    nativeWorldLighting ? "world" : false,
                 );
             }
 
@@ -950,6 +973,7 @@ export class Scene {
                     lightX,
                     lightY,
                     lightZ,
+                    nativeWorldLighting ? "world" : false,
                 );
             }
         }
@@ -964,11 +988,12 @@ export class Scene {
                     lightX,
                     lightY,
                     lightZ,
+                    nativeWorldLighting ? "world" : false,
                 );
             }
         }
 
-        const floorDecoration = tile.floorDecoration;
+        const floorDecoration = tile.renderFloorDecoration;
         if (floorDecoration && floorDecoration.entity instanceof ModelData) {
             const model = floorDecoration.entity;
             floorDecoration.entity = model.light(
@@ -978,6 +1003,7 @@ export class Scene {
                 lightX,
                 lightY,
                 lightZ,
+                nativeWorldLighting ? "world" : false,
             );
         }
     }
@@ -1019,14 +1045,23 @@ export class Scene {
         }
     }
 
-    light(textureLoader: TextureLoader, lightX: number, lightY: number, lightZ: number): void {
-        // One walk, as the native client: each tile merges its locs' normals with their
-        // neighbours and lights them straight away. Lighting turns a ModelData into a Model,
-        // which later tiles no longer merge with; a multi-tile loc lit from its first tile was
-        // already merged with those neighbours from its own side.
+    light(textureLoader: TextureLoader, lightX: number, lightY: number, lightZ: number, nativeWorldLighting = false): void {
+        if (nativeWorldLighting) {
+            // Native replacement geometry keeps every ModelData alive until all cross-tile
+            // normal merges are complete.
+            this.forEachLightingTile((tile, level, tileX, tileY) => {
+                this.mergeTileGeometryNormals(tile, level, tileX, tileY);
+            });
+            this.forEachLightingTile((tile) => {
+                this.lightTileGeometry(tile, textureLoader, lightX, lightY, lightZ, true);
+            });
+            return;
+        }
+        // The stock client merges and lights each tile in one walk, so a pair of locs
+        // is not merged twice after a multi-tile loc is lit from its first tile.
         this.forEachLightingTile((tile, level, tileX, tileY) => {
             this.mergeTileGeometryNormals(tile, level, tileX, tileY);
-            this.lightTileGeometry(tile, textureLoader, lightX, lightY, lightZ);
+            this.lightTileGeometry(tile, textureLoader, lightX, lightY, lightZ, false);
         });
     }
 

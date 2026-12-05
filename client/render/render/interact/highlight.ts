@@ -535,7 +535,8 @@ export function buildHighlightTrianglePoints(host: WebGLOsrsRendererHost,
 
 export function getInteractLocModelLoader(host: WebGLOsrsRendererHost, ): LocModelLoader | undefined {
 
-        if (host.interactLocModelLoader) {
+        const nativeWorldLighting = host.osrsClient.loadedCache?.pluginCaches?.has("hdps") === true;
+        if (host.interactLocModelLoader?.nativeWorldLighting === nativeWorldLighting) {
             return host.interactLocModelLoader;
         }
         const textureLoader = host.osrsClient.textureLoader;
@@ -553,6 +554,7 @@ export function getInteractLocModelLoader(host: WebGLOsrsRendererHost, ): LocMod
             seqTypeLoader,
             seqFrameLoader,
             host.osrsClient.skeletalSeqLoader,
+            nativeWorldLighting,
         );
         return host.interactLocModelLoader;
     

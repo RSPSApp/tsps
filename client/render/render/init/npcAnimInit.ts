@@ -1,3 +1,5 @@
+import { bindActorVertexBuffer } from "../../ActorVertexArray";
+import { WebGLNpcPoses } from "../../npc/WebGLNpcPoses";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -16,7 +18,7 @@ import {
     VertexBuffer,
 } from "picogl";
 
-import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
+import { ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
 import {
     getClientCycle,
     getCurrentTick,
@@ -192,7 +194,9 @@ import { RENDER_CONSTANTS } from "../constants";
 export function clearDynamicNpcAnimRuntimeState(host: WebGLOsrsRendererHost, ): void {
 
         host.dynamicNpcAnimLoader?.clear();
+        host.npcPoseRenderer?.clear();
         host.dynamicNpcDrawCall = undefined;
+        host.dynamicNpcCpuDrawCall = undefined;
         host.dynamicNpcVertexArray?.delete();
         host.dynamicNpcVertexArray = undefined;
         host.dynamicNpcInterleavedBuffer?.delete();
@@ -208,6 +212,8 @@ export function clearDynamicNpcAnimRuntimeState(host: WebGLOsrsRendererHost, ): 
 export function disposeDynamicNpcAnimState(host: WebGLOsrsRendererHost, ): void {
 
         host.clearDynamicNpcAnimRuntimeState();
+        host.npcPoseRenderer?.dispose();
+        host.npcPoseRenderer = undefined;
         host.dynamicNpcAnimLoader = undefined;
     
 }
@@ -249,8 +255,10 @@ export function initDynamicNpcAnimLoader(host: WebGLOsrsRendererHost, ): void {
                 host.osrsClient.varManager,
                 undefined,
                 () => host.osrsClient.clientPlugins.hdSettings?.(),
+                host.osrsClient.loadedCache?.pluginCaches?.get("hdps")?.identity,
             );
             host.dynamicNpcAnimLoader.setTextureIdIndexMap(host.textureIdIndexMap);
+            host.npcPoseRenderer = new WebGLNpcPoses(host, host.dynamicNpcAnimLoader);
         } catch (e) {
             console.warn("Failed to init dynamic NPC animation loader", e);
         }
@@ -286,22 +294,7 @@ export async function initPlayerGeometry(host: WebGLOsrsRendererHost, ): Promise
             new Int32Array(2048),
             PicoGL.DYNAMIC_DRAW,
         );
-        const vertexArray = host.app
-            .createVertexArray()
-            .vertexAttributeBuffer(0, interleavedBuffer, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 4,
-                stride: ACTOR_VERTEX_STRIDE,
-                integer: true as any,
-            })
-            .vertexAttributeBuffer(3, interleavedBuffer, {
-                type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
-                offset: 16, integer: true as any,
-            })
-            .vertexAttributeBuffer(4, interleavedBuffer, {
-                type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
-                offset: ACTOR_AUTHORED_MATERIAL_OFFSET, integer: true as any,
-            })
+        const vertexArray = bindActorVertexBuffer(host.app.createVertexArray(), interleavedBuffer)
             .instanceAttributeBuffer(1, playerSlotBuffer, {
                 type: PicoGL.INT,
                 size: 1,
@@ -321,22 +314,7 @@ export async function initPlayerGeometry(host: WebGLOsrsRendererHost, ): Promise
         // Transparent path: keep separate buffers (initially empty)
         const interleavedBufferAlpha = host.app.createInterleavedBuffer(ACTOR_VERTEX_STRIDE, new Int32Array(0));
         const indexBufferAlpha = host.app.createIndexBuffer(PicoGL.UNSIGNED_INT, new Int32Array(0));
-        const vertexArrayAlpha = host.app
-            .createVertexArray()
-            .vertexAttributeBuffer(0, interleavedBufferAlpha, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 4,
-                stride: ACTOR_VERTEX_STRIDE,
-                integer: true as any,
-            })
-            .vertexAttributeBuffer(3, interleavedBufferAlpha, {
-                type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
-                offset: 16, integer: true as any,
-            })
-            .vertexAttributeBuffer(4, interleavedBufferAlpha, {
-                type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
-                offset: ACTOR_AUTHORED_MATERIAL_OFFSET, integer: true as any,
-            })
+        const vertexArrayAlpha = bindActorVertexBuffer(host.app.createVertexArray(), interleavedBufferAlpha)
             .instanceAttributeBuffer(1, playerSlotBuffer, {
                 type: PicoGL.INT,
                 size: 1,

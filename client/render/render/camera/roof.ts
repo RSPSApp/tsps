@@ -118,6 +118,7 @@ import type { ClientGroundItemStack, GroundItemOverlayEntry } from "../../../gam
 import { NpcEcs } from "../../../game/ecs/NpcEcs";
 import type { PlayerAnimKey } from "../../../game/ecs/PlayerEcs";
 import { GameState, LoginIndex } from "../../../game/login";
+import { isLiveLoginScene } from "../../../game/login/LoginScreenPresentation";
 import { Ray, rayIntersectsBox } from "../../../game/math/Raycast";
 import { isMouseInUIRegion as checkMouseInUIRegion } from "../../../game/menu/WorldMenuBuilder";
 import {
@@ -349,6 +350,7 @@ export function computeFrameRoofPlaneLimit(host: WebGLOsrsRendererHost, ): numbe
             playerRawPlane: playerPlane,
             cameraPitch: host.getCameraPitchRs(),
             roofsHidden: host.osrsClient.roofsHidden,
+            liveLoginScene: isLiveLoginScene(host.osrsClient),
             cameraTile: roofCameraTile,
             playerTile,
             targetTile: host.getRoofTargetTile(playerTile, cameraTile),

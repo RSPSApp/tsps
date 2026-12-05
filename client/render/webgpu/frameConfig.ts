@@ -1,3 +1,4 @@
+import { isLiveLoginScene } from "../../game/login/LoginScreenPresentation";
 /**
  * Backend-neutral frame configuration for the WebGPU renderer: the effective
  * render distance and the roof plane limit the WebGL renderer computes once per
@@ -24,7 +25,7 @@ interface TilePoint {
 /** Match WebGL's authoritative scene window; orbiting the camera must not reload scenery. */
 export function updateWebGPUMapStreaming(renderer: WebGPURenderer, frameCount: number): void {
     const client = renderer.osrsClient;
-    const preview = !client.isLoggedIn() && client.scenePreviewEnabled;
+    const preview = !client.isLoggedIn() && (client.scenePreviewEnabled || isLiveLoginScene(client));
     if (!preview && !ClientState.scenePositionReady) return;
     const streamAroundPlayer = preview || getControlledPlayerWorldViewId(renderer) >= 0;
     const distance = resolveWebGPURenderDistance(renderer);
@@ -124,6 +125,7 @@ export function computeWebGPURoofPlaneLimit(renderer: WebGPURenderer): number {
         playerRawPlane: playerPlane,
         cameraPitch: renderer.osrsClient.camera.getScenePitchAngle(),
         roofsHidden: renderer.osrsClient.roofsHidden,
+        liveLoginScene: isLiveLoginScene(renderer.osrsClient),
         cameraTile: roofCameraTile,
         playerTile,
         targetTile: renderer.osrsClient.followPlayerCamera ? playerTile : cameraTile,

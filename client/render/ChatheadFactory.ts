@@ -44,26 +44,12 @@ export class ChatheadFactory {
             }
         } catch {}
 
-        let model = merged.light(
+        // Dialogue heads have their own UI light; NPC body scale/lighting is
+        // applied to the world model, not to its separate portrait meshes.
+        const model = merged.light(
             this.textureLoader,
-            (npcType.ambient | 0) + 64,
-            (npcType.contrast | 0) * 5 + 850,
-            -30,
-            -50,
-            -30,
+            64, 768, -50, -10, -50,
         );
-
-        try {
-            const hasScale = (npcType.widthScale | 0) !== 128 || (npcType.heightScale | 0) !== 128;
-            if (hasScale) {
-                model = Model.copyAnimated(model, true, true);
-                model.scale(
-                    npcType.widthScale | 0,
-                    npcType.heightScale | 0,
-                    npcType.widthScale | 0,
-                );
-            }
-        } catch {}
 
         this.cache.set(key, model);
         return model;

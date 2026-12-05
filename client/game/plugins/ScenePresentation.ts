@@ -8,6 +8,16 @@ export interface ScenerySettings {
     retainReducedSceneryUntil?: number;
     /** Release warm geometry outside the visible footprint while managing the geometry budget. */
     trimOffscreenScenery?: boolean;
+    /** Use these settings only when no scenery provider supplies an override. */
+    fallback?: true;
+}
+
+/** Renderer distance ownership is separate from lighting or GPU quality settings. */
+export interface ScenerySettingsPolicy {
+    owner: string;
+    mode: "shared" | "exclusive";
+    /** An active renderer's choice takes precedence over general GPU quality settings. */
+    renderer?: boolean;
 }
 
 export const DEFAULT_FOG_HEIGHT_TILES = 16;

@@ -101,6 +101,12 @@ test("warm complete square builds preserve every geometry byte and scene metadat
         assert.ok(cutawayRanges.some(range => !!range.roofTile));
     }
     console.log(`Lumbridge draw ranges (terrain / loc / loc LOD): stock=${stock.drawRanges.length}/${stock.loc.drawRanges.length}/${stock.loc.drawRangesLod.length}, immersive=${cutaway.drawRanges.length}/${cutaway.loc.drawRanges.length}/${cutaway.loc.drawRangesLod.length}`);
+    const hdCutaway = (await loader.load(state, { ...input, hdMaterials: true, roofCutawayGeometry: true }, immediate)).data!;
+    assert.equal(hdCutaway.vertexStride, 16);
+    assert.equal(hdCutaway.loc.vertexStride, 16);
+    assert.ok(hdCutaway.drawRanges.some(range => !!range.roofTile));
+    assert.ok(hdCutaway.loc.drawRanges.some(range => !!range.roofTile));
+    assert.ok(hdCutaway.groundMaterials?.length);
     const far = await loader.load(state, { ...input, farOnly: true, roofCutawayGeometry: true }, immediate);
     const hdFar = await loader.load(state, { ...input, farOnly: true, hdMaterials: true }, immediate);
     assert.equal(far.data?.vertexStride, 12);
@@ -130,13 +136,14 @@ test("warm complete square builds preserve every geometry byte and scene metadat
     const ropeReload = await loader.load(state, { ...castleInput, locOnly: true }, immediate);
     // A loc-only reload packs the scenery chunk by chunk, so its vertices are numbered and
     // ordered differently from a whole build's: compare the lit triangles they draw.
-    const litTriangles = (loc: { vertices: Uint8Array; indices: Int32Array }) => {
+    const litTriangles = (loc: { vertices: Uint8Array; indices: Int32Array; vertexStride?: number }) => {
         const words = new Int32Array(loc.vertices.buffer, loc.vertices.byteOffset, loc.vertices.byteLength >> 2);
+        const stride = (loc.vertexStride ?? VertexBuffer.STRIDE) / 4;
         const out: string[] = [];
         for (let i = 0; i < loc.indices.length; i += 3) {
             out.push([0, 1, 2].map((corner) => {
-                const at = loc.indices[i + corner] * (VertexBuffer.STRIDE / 4);
-                return `${words[at]},${words[at + 1]},${words[at + 2]}`;
+                const at = loc.indices[i + corner] * stride;
+                return words.subarray(at, at + stride).join(",");
             }).join("|"));
         }
         return out.sort();

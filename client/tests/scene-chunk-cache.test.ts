@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { finishBuild } from "../common/utils/BuildSteps";
 import { ModelHashBuffer } from "../render/buffer/ModelHashBuffer";
 import { InteractType } from "../render/InteractType";
-import { ContourGroundType, SceneBuffer } from "../render/buffer/SceneBuffer";
+import { ContourGroundType, SceneBuffer, createModelInfoTextureData } from "../render/buffer/SceneBuffer";
 import type { DrawCommand, SceneModel } from "../render/buffer/SceneBuffer";
 import { SceneChunkCache } from "../render/loader/SceneChunkCache";
 import { addSceneModels, addSceneModelsByChunk } from "../render/loader/SdMapDataLoader";
@@ -81,30 +81,32 @@ const COMMAND_LISTS = [
 /** What the buffer draws, independent of the order commands were added and of vertex numbering. */
 function canonical(buffer: SceneBuffer): Record<string, string[]> {
     const out: Record<string, string[]> = {};
+    const words = new Int32Array(buffer.vertexBuf.byteArray().buffer);
+    const stride = buffer.vertexBuf.stride / 4;
     for (const list of COMMAND_LISTS) {
         out[list] = (buffer[list] as DrawCommand[]).map((command) => {
             const triangles: string[] = [];
             const first = command.offset / 4;
             for (let i = first; i < first + command.elements; i += 3) {
                 triangles.push([0, 1, 2].map((corner) => {
-                    const at = buffer.indices[i + corner] * buffer.vertexBuf.stride;
-                    return [0, 4, 8].map((word) => buffer.vertexBuf.view.getInt32(at + word, true)).join(",");
+                    const at = buffer.indices[i + corner] * stride;
+                    return words.subarray(at, at + stride).join(",");
                 }).join("|"));
             }
-            return JSON.stringify({ instances: command.instances, chunk: command.chunk, triangles });
+            return JSON.stringify({ instances: command.instances, chunk: command.chunk, roofTile: command.roofTile, triangles });
         }).sort();
     }
     return out;
 }
 
 function direct(sceneModels: SceneModel[], roofCutawayGeometry = false): SceneBuffer {
-    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, false, roofCutawayGeometry);
+    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, false, false, undefined, roofCutawayGeometry);
     finishBuild(addSceneModels(hashBuf, textureLoader, buffer, sceneModels, false));
     return buffer;
 }
 
-function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1, roofCutawayGeometry = false): SceneBuffer {
-    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, false, roofCutawayGeometry);
+function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1, nativeLighting = false, roofCutawayGeometry = false): SceneBuffer {
+    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, false, nativeLighting, undefined, roofCutawayGeometry);
     finishBuild(addSceneModelsByChunk(hashBuf, textureLoader, buffer, sceneModels, false, cache, square));
     return buffer;
 }
@@ -162,7 +164,7 @@ test("upper-plane scenery ranges keep a single placement tile for roof culling",
     assert.ok(stock.drawCommands.every(command => !stock.createDrawRange(command).roofTile));
     const cache = new SceneChunkCache();
     byChunk(cache, scene);
-    const enabled = countPacking(() => byChunk(cache, scene, 1, true));
+    const enabled = countPacking(() => byChunk(cache, scene, 1, false, true));
     assert.ok(enabled.packed > 0, "a plugin toggle cannot reuse stock chunk geometry");
     assert.deepEqual(canonical(enabled.result), canonical(buffer));
     const disabled = countPacking(() => byChunk(cache, scene));
@@ -241,4 +243,63 @@ test("squares are cached apart and the oldest are dropped past the limit", () =>
     const tiny = new SceneChunkCache(4, 1);
     byChunk(tiny, scene, 1);
     assert.ok(countPacking(() => byChunk(tiny, scene, 1)).packed > 0, "a square over the byte limit is not kept");
+});
+
+test("chunk reuse tracks the compact and native vertex layouts", () => {
+    const scene = makeScene();
+    const cache = new SceneChunkCache();
+    const compact = byChunk(cache, scene);
+    const native = countPacking(() => byChunk(cache, scene, 1, true));
+    assert.equal(compact.vertexBuf.stride, 12);
+    assert.equal(native.result.vertexBuf.stride, 20);
+    assert.ok(native.chunks > 0, "native geometry must repack compact chunks");
+    assert.equal(countPacking(() => byChunk(cache, scene, 1, true)).chunks, 0);
+    const cutaway = countPacking(() => byChunk(cache, scene, 1, true, true));
+    assert.equal(cutaway.result.vertexBuf.stride, 20);
+    assert.ok(cutaway.chunks > 0, "native tile-split geometry cannot reuse ordinary native chunks");
+    assert.ok(cutaway.result.drawCommands.some(command => cutaway.result.createDrawRange(command).roofTile));
+    assert.equal(countPacking(() => byChunk(cache, scene, 1, true, true)).chunks, 0);
+    const restored = countPacking(() => byChunk(cache, scene));
+    assert.ok(restored.chunks > 0, "compact geometry must repack native chunks");
+    assert.deepEqual(canonical(restored.result), canonical(compact));
+});
+
+test("model info keeps interaction bits separate from the geometry height and cull plane", () => {
+    const instance = {
+        sceneX: 128, sceneZ: 256, level: 1, planeCullLevel: 2, heightOffset: 24,
+        contourGround: ContourGroundType.NONE, priority: 5,
+    };
+    const texture = createModelInfoTextureData([{
+        offset: 0, elements: 3, instances: [
+            { ...instance, interactType: InteractType.NONE, interactId: -1 },
+            { ...instance, interactType: InteractType.LOC, interactId: 0x12345 },
+        ],
+    }]);
+    const start = texture[0] * 4;
+    for (const [index, type, id] of [[0, InteractType.NONE, 0xffff], [1, InteractType.LOC, 0x12345]]) {
+        const [x, z, packed, idLow] = texture.subarray(start + index * 4, start + index * 4 + 4);
+        assert.equal(x >> 14, 1);
+        assert.equal(z >> 14, ContourGroundType.NONE);
+        assert.equal((packed >> 8) * 8, 24, "an interaction id cannot move the model vertically");
+        assert.equal((packed >> 6) & 3, 2, "an interaction id cannot change which plane culls it");
+        assert.equal((packed >> 4) & 3, type);
+        assert.equal(packed & 7, 5);
+        assert.equal((((packed >> 3) & 1) << 16) | idLow, id);
+    }
+});
+
+test("opaque cutout scenery writes depth while blended materials and face fades stay transparent", () => {
+    const textures = { isTransparent: () => true, isAlphaMasked: (id: number) => id === 100 } as never;
+    const buffer = new SceneBuffer(textures, new Map([[100, 1], [101, 2]]), 32);
+    const model = makeModel(3);
+    model.faceTextures = Int16Array.of(100, 101, 100);
+    model.faceAlphas = Int8Array.of(0, 0, 128);
+    model.uvs = new Float32Array(18);
+    finishBuild(addSceneModels(hashBuf, textures, buffer, [
+        sceneModel(model, 200, 300, { lowDetail: false, forceMerge: true }),
+    ], false));
+    assert.equal(buffer.drawCommands.reduce((sum, cmd) => sum + cmd.elements, 0), 3);
+    assert.equal(buffer.drawCommandsAlpha.reduce((sum, cmd) => sum + cmd.elements, 0), 6);
+    assert.equal(buffer.addModelAnimFrame(model, false, undefined, false, 10)[1], 3);
+    assert.equal(buffer.addModelAnimFrame(model, true, undefined, false, 10)[1], 6);
 });

@@ -1,7 +1,7 @@
+import { bindActorVertexBuffer } from "../ActorVertexArray";
 import { getModelGearTextures, updateGearVisuals } from "../../custom/items/GearVisualRuntime";
 import { packFadeAndFootprint, playerFootprint } from "../../game/scene/ActorFootprint";
 import { isGearTextureId } from "../../custom/items/GearVisualRegistry";
-import { VertexBuffer as PackedVertexBuffer } from "../buffer/VertexBuffer";
 import { playerInterpolation } from "./PlayerInterpolation";
 import { applyInterpolatedFrames, interpolationFrame, interpolationKey, type ActorInterpolation } from "../../rs/model/seq/FrameInterpolation";
 import { vec2 } from "gl-matrix";
@@ -20,7 +20,7 @@ import { DrawRange, NULL_DRAW_RANGE, newDrawRange } from "../DrawRange";
 import { HD_WIREFRAME } from "../../game/plugins/hd/HdWireframe";
 import { packTriangleCorners } from "../buffer/TriangleCorners";
 import { prepareTriangleCorners } from "../buffer/MapTriangleCorners";
-import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE, buildActorNormalData } from "../buffer/ActorNormals";
+import { ACTOR_VERTEX_STRIDE, actorVertexStride, buildActorNormalData, type ActorVertexStride } from "../buffer/ActorNormals";
 import { LabelPose, LabelRig, POSE_FLOATS_PER_LABEL } from "./LabelPose";
 import { WebGLMapSquare } from "../WebGLMapSquare";
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
@@ -333,8 +333,20 @@ export class PlayerRenderer {
         }
         this.appearanceBaseCache.clear();
         this.lastRenderableAppearance.clear();
+        this.localSceneBuf = undefined;
         this.geomCache.clear();
         this.clearPlayerGpuGeometryCache();
+        this.poseCache.clear();
+        this.skeletalDurationCache.clear();
+        this.variantCache.clear();
+        for (const entry of this.spotRenderCache.values()) {
+            entry.vao?.delete?.();
+            entry.vb?.delete?.();
+            entry.ib?.delete?.();
+            (entry.drawCall as any)?.delete?.();
+        }
+        this.spotRenderCache.clear();
+        this.spotRenderGroups.clear();
         this.uploadedPoseTexture = undefined;
         this.uploadedPoseKeys.length = 0;
         this.uploadedPoseMatrices.length = 0;
@@ -347,7 +359,7 @@ export class PlayerRenderer {
     private static readonly GEOM_CACHE_MAX_ENTRIES = 384;
     private geomCache: Map<
         string,
-        { verts: Uint8Array; inds: Int32Array; vertsA: Uint8Array; indsA: Int32Array; logicalHeight: number }
+        { verts: Uint8Array; inds: Int32Array; vertsA: Uint8Array; indsA: Int32Array; logicalHeight: number; stride: ActorVertexStride }
     > = new Map();
     private playerGpuGeometryCache: Map<string, PlayerGpuGeometry> = new Map();
     private playerGpuGeometryBytes = 0;
@@ -484,8 +496,9 @@ export class PlayerRenderer {
                 cached.verts,
                 cached.inds,
                 r.playerProgramOpaque ?? r.playerProgram,
+                cached.stride,
             ),
-            alpha: this.createPlayerGpuPass(cached.vertsA, cached.indsA, r.playerProgram),
+            alpha: this.createPlayerGpuPass(cached.vertsA, cached.indsA, r.playerProgram, cached.stride),
         };
         this.addPlayerGpuGeometry(geometry);
         return geometry;
@@ -507,40 +520,30 @@ export class PlayerRenderer {
         }
     }
 
+    private actorVertexStride(model: Model): ActorVertexStride {
+        return actorVertexStride(model, this.renderer.osrsClient.loadedCache?.pluginCaches?.has("hdps") === true);
+    }
+
     private createPlayerGpuPass(
         vertices: Uint8Array,
         indices: Int32Array,
         program: any,
+        stride: ActorVertexStride,
         labels?: Uint8Array,
     ): PlayerGpuPass | undefined {
         if (!program || indices.length <= 0) return undefined;
         if (HD_WIREFRAME) {
-            ({ vertices, indices, labels } = packTriangleCorners(vertices, indices, ACTOR_VERTEX_STRIDE, labels));
+            ({ vertices, indices, labels } = packTriangleCorners(vertices, indices, stride, labels));
         }
 
         const r: any = this.renderer as any;
-        const vb = r.app.createInterleavedBuffer(ACTOR_VERTEX_STRIDE, vertices, PicoGL.STATIC_DRAW);
+        const vb = r.app.createInterleavedBuffer(stride, vertices, PicoGL.STATIC_DRAW);
         const ib = r.app.createIndexBuffer(
             PicoGL.UNSIGNED_INT as number,
             indices,
             PicoGL.STATIC_DRAW,
         );
-        const vao = r.app
-            .createVertexArray()
-            .vertexAttributeBuffer(0, vb, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 4,
-                stride: ACTOR_VERTEX_STRIDE,
-                integer: true as any,
-            })
-            .vertexAttributeBuffer(3, vb, {
-                type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
-                offset: 16, integer: true as any,
-            })
-            .vertexAttributeBuffer(4, vb, {
-                type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
-                offset: ACTOR_AUTHORED_MATERIAL_OFFSET, integer: true as any,
-            })
+        const vao = bindActorVertexBuffer(r.app.createVertexArray(), vb)
             .instanceAttributeBuffer(1, r.playerSlotBuffer, {
                 type: PicoGL.INT,
                 size: 1,
@@ -696,13 +699,14 @@ export class PlayerRenderer {
         const faces = SceneBufferMod.getModelFaces(baseModel);
         const vertexLabel = rig.vertexLabelOf();
         const normals = buildActorNormalData(baseModel, baseModel, false);
+        const stride = this.actorVertexStride(baseModel);
         const build = (passFaces: any[]) => {
             // Unshared vertices: each face corner is its own vertex, so it carries its label.
-            const sceneBuf = new SceneBufferMod.SceneBuffer(
+            const sceneBuf = SceneBufferMod.SceneBuffer.forActors(
                 textureLoader,
                 textureIdIndexMap,
                 passFaces.length * 3 + 16,
-                true,
+                stride,
             );
             if (passFaces.length > 0) sceneBuf.addModel(baseModel, passFaces, undefined, false, normals);
             const labels = new Uint8Array(passFaces.length * 3);
@@ -729,9 +733,10 @@ export class PlayerRenderer {
                 opaque.verts,
                 opaque.inds,
                 r.playerProgramOpaque ?? r.playerProgram,
+                stride,
                 opaque.labels,
             ),
-            alpha: this.createPlayerGpuPass(alpha.verts, alpha.inds, r.playerProgram, alpha.labels),
+            alpha: this.createPlayerGpuPass(alpha.verts, alpha.inds, r.playerProgram, stride, alpha.labels),
         };
         this.addPlayerGpuGeometry(geometry);
         return geometry;
@@ -1027,22 +1032,15 @@ export class PlayerRenderer {
             midY = (minY + maxY) >> 1;
         } catch {}
 
-        const { vertices, indices } = this.buildSpotGeomArrays(model, transparent);
+        const { vertices, indices, stride } = this.buildSpotGeomArrays(model, transparent);
         if (!(indices.length > 0)) return undefined;
 
         const rAny: any = this.renderer as any;
         const app = rAny.app;
         const program = transparent ? rAny.npcProgram : (rAny.npcProgramOpaque ?? rAny.npcProgram);
-        const vb = app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, vertices);
+        const vb = app.createInterleavedBuffer(stride, vertices);
         const ib = app.createIndexBuffer(PicoGL.UNSIGNED_INT as number, indices);
-        const vao = app
-            .createVertexArray()
-            .vertexAttributeBuffer(0, vb, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 3,
-                stride: PackedVertexBuffer.STRIDE,
-                integer: true as any,
-            })
+        const vao = bindActorVertexBuffer(app.createVertexArray(), vb)
             .indexBuffer(ib);
         const drawCall = app.createDrawCall(program, vao);
 
@@ -1090,7 +1088,7 @@ export class PlayerRenderer {
     private buildSpotGeomArrays(
         model: Model,
         transparent: boolean,
-    ): { vertices: Uint8Array; indices: Int32Array } {
+    ): { vertices: Uint8Array; indices: Int32Array; stride: ActorVertexStride } {
         const textureLoader = this.renderer.osrsClient.textureLoader;
         const textureIdIndexMap =
             (this.renderer as any).textureIdIndexMap ?? new Map<number, number>();
@@ -1099,10 +1097,12 @@ export class PlayerRenderer {
         const getFaces = SceneBufferMod.getModelFaces;
         const isTrans = SceneBufferMod.isModelFaceTransparent;
 
-        const sceneBuf = new SceneBufferCls(
+        const stride = this.actorVertexStride(model);
+        const sceneBuf = SceneBufferCls.forActors(
             textureLoader,
             textureIdIndexMap,
             model.verticesCount + 16,
+            stride,
         );
         const facesAll = getFaces(model);
         const faces = facesAll.filter((f: any) =>
@@ -1110,10 +1110,11 @@ export class PlayerRenderer {
         );
         if (faces.length > 0) sceneBuf.addModel(model, faces);
         const geometry = {
+            stride,
             vertices: sceneBuf.vertexBuf.byteArray(),
             indices: new Int32Array(sceneBuf.indices),
         };
-        prepareTriangleCorners(geometry);
+        prepareTriangleCorners(geometry, stride);
         return geometry;
     }
 
@@ -1554,7 +1555,7 @@ export class PlayerRenderer {
                 const cachedOpaqueCount = c.inds.length | 0;
                 const cachedAlphaCount = c.indsA.length | 0;
                 if (uploadOpaque) {
-                    this.ensurePlayerGpuCapacity(c.verts, c.inds);
+                    this.ensurePlayerGpuCapacity(c.verts, c.inds, c.stride);
                     if (this.lastUploadedOpaqueGeomKey !== opaqueUploadKey) {
                         r.playerInterleavedBuffer.data(c.verts);
                         r.playerIndexBuffer.data(c.inds);
@@ -1575,7 +1576,7 @@ export class PlayerRenderer {
                     }
                 }
                 if (uploadAlpha) {
-                    this.ensurePlayerGpuCapacityAlpha(c.vertsA, c.indsA);
+                    this.ensurePlayerGpuCapacityAlpha(c.vertsA, c.indsA, c.stride);
                     if (this.lastUploadedAlphaGeomKey !== alphaUploadKey) {
                         r.playerInterleavedBufferAlpha?.data(c.vertsA);
                         r.playerIndexBufferAlpha?.data(c.indsA);
@@ -1728,33 +1729,34 @@ export class PlayerRenderer {
         };
 
         // Build opaque geometry. For local player, reuse SceneBuffer + typed index arrays.
+        const stride = this.actorVertexStride(model);
         const actorNormals = buildActorNormalData(model, baseModel, this.preserveVanillaNormals);
         let vertices: Uint8Array;
         let indices: Int32Array;
         if (controlled) {
-            if (!this.localSceneBuf) {
-                this.localSceneBuf = new SceneBufferCls(textureLoader, textureIdIndexMap, 0, true);
+            if (this.localSceneBuf?.vertexBuf.stride !== stride) {
+                this.localSceneBuf = SceneBufferCls.forActors(textureLoader, textureIdIndexMap, 0, stride);
             }
             resetSceneBuf(this.localSceneBuf);
             if (facesOpaque.length > 0) this.localSceneBuf.addModel(model, facesOpaque, undefined, true, actorNormals);
             vertices = this.localSceneBuf.vertexBuf.byteArray();
             indices = fillScratch(this.localSceneBuf.indices, false);
         } else {
-            const sceneBuf = new SceneBufferCls(
+            const sceneBuf = SceneBufferCls.forActors(
                 textureLoader,
                 textureIdIndexMap,
                 model.verticesCount + 16,
-                true,
+                stride,
             );
             if (facesOpaque.length > 0) sceneBuf.addModel(model, facesOpaque, undefined, true, actorNormals);
             vertices = sceneBuf.vertexBuf.byteArray();
             indices = new Int32Array(sceneBuf.indices);
         }
 
-        if (HD_WIREFRAME) ({ vertices, indices } = packTriangleCorners(vertices, indices, ACTOR_VERTEX_STRIDE));
+        if (HD_WIREFRAME) ({ vertices, indices } = packTriangleCorners(vertices, indices, stride));
         // Ensure GPU buffers have enough capacity. Recreate and rebind VAO if needed.
         if (uploadOpaque) {
-            this.ensurePlayerGpuCapacity(vertices, indices);
+            this.ensurePlayerGpuCapacity(vertices, indices, stride);
             if (vertices.byteLength > 0) {
                 r.playerInterleavedBuffer.data(vertices);
             }
@@ -1793,19 +1795,19 @@ export class PlayerRenderer {
         let indicesAlpha = this.emptyIndexScratch;
         if (facesAlpha.length > 0) {
             if (controlled) {
-                if (!this.localSceneBuf) {
-                    this.localSceneBuf = new SceneBufferCls(textureLoader, textureIdIndexMap, 0, true);
+                if (this.localSceneBuf?.vertexBuf.stride !== stride) {
+                    this.localSceneBuf = SceneBufferCls.forActors(textureLoader, textureIdIndexMap, 0, stride);
                 }
                 resetSceneBuf(this.localSceneBuf);
                 this.localSceneBuf.addModel(model, facesAlpha, undefined, true, actorNormals);
                 verticesAlpha = this.localSceneBuf.vertexBuf.byteArray();
                 indicesAlpha = fillScratch(this.localSceneBuf.indices, true);
             } else {
-                const sceneBufA = new SceneBufferCls(
+                const sceneBufA = SceneBufferCls.forActors(
                     textureLoader,
                     textureIdIndexMap,
                     model.verticesCount + 16,
-                    true,
+                    stride,
                 );
                 sceneBufA.addModel(model, facesAlpha, undefined, true, actorNormals);
                 verticesAlpha = sceneBufA.vertexBuf.byteArray();
@@ -1813,10 +1815,10 @@ export class PlayerRenderer {
             }
             if (HD_WIREFRAME) {
                 ({ vertices: verticesAlpha, indices: indicesAlpha } =
-                    packTriangleCorners(verticesAlpha, indicesAlpha, ACTOR_VERTEX_STRIDE));
+                    packTriangleCorners(verticesAlpha, indicesAlpha, stride));
             }
             if (uploadAlpha) {
-                this.ensurePlayerGpuCapacityAlpha(verticesAlpha, indicesAlpha);
+                this.ensurePlayerGpuCapacityAlpha(verticesAlpha, indicesAlpha, stride);
                 r.playerInterleavedBufferAlpha?.data(verticesAlpha);
                 r.playerIndexBufferAlpha?.data(indicesAlpha);
                 this.lastUploadedAlphaGeomKey = alphaUploadKey;
@@ -1852,6 +1854,7 @@ export class PlayerRenderer {
                 const cacheAlphaVerts = new Uint8Array(verticesAlpha);
                 const cacheAlphaInds = new Int32Array(indicesAlpha);
                 this.geomCache.set(cacheKey, {
+                    stride,
                     logicalHeight: model.height,
                     verts: cacheOpaqueVerts,
                     inds: cacheOpaqueInds,
@@ -1868,7 +1871,7 @@ export class PlayerRenderer {
         return result;
     }
 
-    private ensurePlayerGpuCapacity(vertexData: Uint8Array, indexData: Int32Array): void {
+    private ensurePlayerGpuCapacity(vertexData: Uint8Array, indexData: Int32Array, strideBytes: ActorVertexStride = ACTOR_VERTEX_STRIDE): void {
         const r: any = this.renderer as any;
         const app = r.app;
         const vao = r.playerVertexArray;
@@ -1880,7 +1883,6 @@ export class PlayerRenderer {
 
         const vertexBytes = vertexData.byteLength | 0;
         const indexCount = indexData.length | 0;
-        const needGrowVB = vertexBytes > vbCap;
         const needGrowIB = indexCount > ibCap;
 
         // Growth policy: next power-of-two for headroom to reduce churn
@@ -1890,29 +1892,15 @@ export class PlayerRenderer {
             return n;
         };
 
-        const strideBytes = ACTOR_VERTEX_STRIDE;
 
-        if (needGrowVB) {
+        if (vertexBytes > vbCap || r.playerInterleavedBuffer?.itemSize !== strideBytes) {
             const oldBuf = r.playerInterleavedBuffer;
             const requiredBytes = Math.max(strideBytes, vertexBytes);
             const pow2Bytes = nextPow2(requiredBytes);
             const capBytes = Math.ceil(pow2Bytes / strideBytes) * strideBytes;
             const newBuf = app.createInterleavedBuffer(strideBytes, capBytes);
-            // Rebind packed vertex attributes to the new buffer.
-            r.playerVertexArray = vao.vertexAttributeBuffer(0, newBuf, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 4,
-                stride: strideBytes,
-                integer: true as any,
-            })
-            .vertexAttributeBuffer(3, newBuf, {
-                type: PicoGL.UNSIGNED_INT, size: 1, stride: strideBytes,
-                offset: 16, integer: true as any,
-            })
-            .vertexAttributeBuffer(4, newBuf, {
-                type: PicoGL.UNSIGNED_INT, size: 1, stride: strideBytes,
-                offset: ACTOR_AUTHORED_MATERIAL_OFFSET, integer: true as any,
-            });
+            // Rebind every actor attribute before deleting the previous buffer
+            r.playerVertexArray = bindActorVertexBuffer(vao, newBuf);
             r.playerInterleavedBuffer = newBuf;
             oldBuf?.delete();
             this.interleavedBuffer = newBuf;
@@ -1960,7 +1948,7 @@ export class PlayerRenderer {
 
     // Ensure alpha buffers/VAO/drawcall have enough capacity when we render
     // dynamic player geometry via the transparent pass (rare; e.g., fishing skillcape emote).
-    private ensurePlayerGpuCapacityAlpha(vertexData: Uint8Array, indexData: Int32Array): void {
+    private ensurePlayerGpuCapacityAlpha(vertexData: Uint8Array, indexData: Int32Array, strideBytes: ActorVertexStride = ACTOR_VERTEX_STRIDE): void {
         const r: any = this.renderer as any;
         const app = r.app;
         const vao = r.playerVertexArrayAlpha;
@@ -1971,7 +1959,6 @@ export class PlayerRenderer {
 
         const vertexBytes = vertexData.byteLength | 0;
         const indexCount = indexData.length | 0;
-        const needGrowVB = vertexBytes > vbCap;
         const needGrowIB = indexCount > ibCap;
 
         const nextPow2 = (v: number) => {
@@ -1979,28 +1966,14 @@ export class PlayerRenderer {
             while (n < Math.max(1, v)) n <<= 1;
             return n;
         };
-        const strideBytes = ACTOR_VERTEX_STRIDE;
 
-        if (needGrowVB) {
+        if (vertexBytes > vbCap || r.playerInterleavedBufferAlpha?.itemSize !== strideBytes) {
             const oldBuf = r.playerInterleavedBufferAlpha;
             const requiredBytes = Math.max(strideBytes, vertexBytes);
             const pow2Bytes = nextPow2(requiredBytes);
             const capBytes = Math.ceil(pow2Bytes / strideBytes) * strideBytes;
             const newBuf = app.createInterleavedBuffer(strideBytes, capBytes);
-            r.playerVertexArrayAlpha = vao.vertexAttributeBuffer(0, newBuf, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 4,
-                stride: strideBytes,
-                integer: true as any,
-            })
-            .vertexAttributeBuffer(3, newBuf, {
-                type: PicoGL.UNSIGNED_INT, size: 1, stride: strideBytes,
-                offset: 16, integer: true as any,
-            })
-            .vertexAttributeBuffer(4, newBuf, {
-                type: PicoGL.UNSIGNED_INT, size: 1, stride: strideBytes,
-                offset: ACTOR_AUTHORED_MATERIAL_OFFSET, integer: true as any,
-            });
+            r.playerVertexArrayAlpha = bindActorVertexBuffer(vao, newBuf);
             r.playerInterleavedBufferAlpha = newBuf;
             oldBuf?.delete();
             this.lastUploadedAlphaGeomKey = undefined;

@@ -16,7 +16,7 @@ import { CacheInfo } from "../cache/CacheInfo";
 import { FloorTypeLoader, OverlayFloorTypeLoader } from "../config/floortype/FloorTypeLoader";
 import { ContourGroundInfo, LocModelLoader } from "../config/loctype/LocModelLoader";
 import { LocModelType } from "../config/loctype/LocModelType";
-import { LocType } from "../config/loctype/LocType";
+import { defaultLocSequence, LocType } from "../config/loctype/LocType";
 import { LocTypeLoader } from "../config/loctype/LocTypeLoader";
 import { ByteBuffer } from "../io/ByteBuffer";
 import { getMapSquareId } from "../map/MapFileIndex";
@@ -31,10 +31,36 @@ import { CollisionMap } from "./CollisionMap";
 import { Scene } from "./Scene";
 import type { SceneTile } from "./SceneTile";
 import { SceneTileModel } from "./SceneTileModel";
+import type { TerrainAppearanceProvider, TerrainPaint, TitleTerrainTile } from "./TerrainAppearance";
 import { Entity } from "./entity/Entity";
 import { EntityType, calculateEntityTag, getIdFromTag } from "./entity/EntityTag";
 import { resolveLocOverrideId } from "./LocOverride";
 import { LocEntity } from "./entity/LocEntity";
+import { getCustomDefinitionKey, getCustomDefinitions } from "../../custom/definitions/CustomDefinitionStore";
+
+export type TitleSceneryProvider = (mapX: number, mapZ: number, original: Int8Array) => Int8Array | undefined;
+type SceneryDecoration = { id: number; position: number; rotation: number };
+export type SceneryDecorationProvider = (mapX: number, mapZ: number, original: Int8Array) => readonly SceneryDecoration[] | undefined;
+export interface SceneryPlacement {
+    id: number;
+    position: number;
+    attributes: number;
+}
+export interface SceneryLayoutEdit {
+    originals: readonly SceneryPlacement[];
+    removed: readonly SceneryPlacement[];
+    added: readonly SceneryPlacement[];
+}
+export type SceneryAppearance = ((id: number, position: number, attributes: number) => number | undefined) & {
+    /** Apply each layout edit as a unit so protected locs can keep their original neighbours. */
+    layout?: readonly SceneryLayoutEdit[];
+};
+export type SceneryAppearanceProvider =
+    (mapX: number, mapZ: number, original: Int8Array) => SceneryAppearance | undefined;
+
+function sceneryPlacementKey(id: number, position: number, attributes: number): number {
+    return (id * 16384 + position) * 128 + attributes;
+}
 
 export enum LocLoadType {
     MODELS,
@@ -110,6 +136,8 @@ export class SceneBuilder {
     private locSpawns: Map<string, { id: number; type: LocModelType; rotation: number }> =
         new Map();
     private terrainOverrides: Map<string, TerrainOverride> = new Map();
+    private customLocsKey = "";
+    private customLocIds = new Set<number>();
 
     constructor(
         readonly cacheInfo: CacheInfo,
@@ -119,11 +147,32 @@ export class SceneBuilder {
         readonly locTypeLoader: LocTypeLoader,
         readonly locModelLoader: LocModelLoader,
         readonly xteasMap: Map<number, number[]>,
+        readonly terrainAppearance?: TerrainAppearanceProvider,
+        readonly titleScenery?: TitleSceneryProvider,
+        readonly sceneryDecorations?: SceneryDecorationProvider,
+        readonly sceneryAppearance?: SceneryAppearanceProvider,
     ) {
         this.newTerrainFormat =
             this.cacheInfo.game === "oldschool" && this.cacheInfo.revision >= 209;
         this.centerLocHeightWithSize =
             this.cacheInfo.game === "oldschool" || this.cacheInfo.revision >= 465;
+    }
+
+    private sceneryAppearanceForMap(mapX: number, mapZ: number, original: Int8Array): SceneryAppearance | undefined {
+        if (!this.sceneryAppearance || this.mapFileLoader.hasRegionReplacement(mapX, mapZ)) return;
+        const appearance = this.sceneryAppearance(mapX, mapZ, original);
+        if (!appearance) return;
+        const key = getCustomDefinitionKey();
+        if (key !== this.customLocsKey) {
+            this.customLocsKey = key;
+            this.customLocIds = new Set(getCustomDefinitions().filter(row => row.kind === "loc").map(row => row.id));
+        }
+        const custom = this.customLocIds;
+        if (!custom.size) return appearance;
+        const resolve: SceneryAppearance = (id, position, attributes) =>
+            custom.has(id) ? undefined : appearance(id, position, attributes);
+        resolve.layout = appearance.layout;
+        return resolve;
     }
 
     setLocOverride(
@@ -260,8 +309,11 @@ export class SceneBuilder {
         sizeY: number,
         smoothUnderlays: boolean = false,
         locLoadType: LocLoadType = LocLoadType.MODELS,
+        scenery?: "title" | "decorations",
+        extraLocs: readonly { x: number; y: number; level: number }[] = [],
     ): Generator<void, Scene> {
         const scene = new Scene(Scene.MAX_LEVELS, sizeX, sizeY);
+        const paint = this.terrainAppearance ? new Map<number, TerrainPaint>() : undefined;
 
         const mapStartX = Math.floor(baseX / Scene.MAP_SQUARE_SIZE);
         const mapStartY = Math.floor(baseY / Scene.MAP_SQUARE_SIZE);
@@ -270,6 +322,11 @@ export class SceneBuilder {
         const mapEndY = Math.ceil((baseY + sizeY) / Scene.MAP_SQUARE_SIZE);
 
         const emptyTerrainIds = new Set<number>();
+        const decorationRegions: Array<{ x: number; y: number; rows: readonly SceneryDecoration[] }> = [];
+        const protectedLocTiles = scenery === "decorations" && extraLocs.length
+            ? new Set(extraLocs.map(loc => `${loc.x - baseX},${loc.y - baseY},${loc.level}`)) : undefined;
+        const protectedTerrainColumns = scenery === "decorations" && this.terrainOverrides.size
+            ? new Set([...this.terrainOverrides.keys()].map(key => key.split(",", 2).join(","))) : undefined;
 
         for (let mx = mapStartX; mx < mapEndX; mx++) {
             for (let my = mapStartY; my < mapEndY; my++) {
@@ -278,7 +335,37 @@ export class SceneBuilder {
                 if (terrainData) {
                     const offsetX = mx * Scene.MAP_SQUARE_SIZE - baseX;
                     const offsetY = my * Scene.MAP_SQUARE_SIZE - baseY;
-                    this.decodeTerrain(scene, terrainData, offsetX, offsetY, baseX, baseY, mx, my);
+                    const replaced = this.mapFileLoader.hasRegionReplacement(mx, my);
+                    const titleCoverage = scenery === "title" && !replaced;
+                    const titleTopology = titleCoverage
+                        ? this.terrainAppearance?.titleTopology?.(mx, my, terrainData, this.newTerrainFormat) : undefined;
+                    const worldTopology = scenery === "decorations" && !replaced
+                        ? this.terrainAppearance?.worldTopology?.(mx, my, terrainData, this.newTerrainFormat) : undefined;
+                    const applicableTopology = worldTopology && protectedTerrainColumns
+                        ? new Map([...worldTopology].filter(([index]) => !protectedTerrainColumns.has(
+                            `${offsetX + ((index >> 6) & 63)},${offsetY + (index & 63)}`))) : worldTopology;
+                    this.decodeTerrain(scene, terrainData, offsetX, offsetY, baseX, baseY, mx, my,
+                        titleTopology ?? applicableTopology, titleCoverage);
+                    if (paint) {
+                        const square = this.terrainAppearance?.(mx, my, terrainData, this.newTerrainFormat);
+                        for (const [index, tile] of square ?? []) {
+                            const plane = index >> 12;
+                            const x = offsetX + ((index >> 6) & 63);
+                            const y = offsetY + (index & 63);
+                            if (scene.isWithinBounds(plane, x, y)) {
+                                const opensSurface = (!tile.underlay && !tile.overlay) ||
+                                    (tile.shape === 0 && tile.overlay?.textureId === -1 && tile.overlay.primaryRgb === 0xff00ff);
+                                // A roof visibility flag can allow a new surface, but does not itself block walking.
+                                const coverageFlags = opensSurface || plane === 0 ? 0x1 : 0x11;
+                                const authoredCoverage = applicableTopology?.has(index) &&
+                                    (scene.tileRenderFlags[plane][x][y] & coverageFlags) !== 0 &&
+                                    !SceneBuilder.isBridge(scene, x, y);
+                                this.setCompatiblePaint(scene, paint, plane, x, y,
+                                    authoredCoverage ? { ...tile, authoredCoverage: true } : tile,
+                                    !titleCoverage && !authoredCoverage);
+                            }
+                        }
+                    }
                 } else {
                     emptyTerrainIds.add(getMapSquareId(mx, my));
                 }
@@ -314,13 +401,27 @@ export class SceneBuilder {
                 }
                 const offsetX = mx * Scene.MAP_SQUARE_SIZE - baseX;
                 const offsetY = my * Scene.MAP_SQUARE_SIZE - baseY;
-                this.decodeLocs(scene, locData, offsetX, offsetY, locLoadType);
+                const authored = scenery === "title" ? this.titleScenery?.(mx, my, locData) : undefined;
+                const hasTerrain = !emptyTerrainIds.has(getMapSquareId(mx, my));
+                const appearance = scenery === "decorations" && locLoadType === LocLoadType.MODELS && hasTerrain
+                    ? this.sceneryAppearanceForMap(mx, my, locData) : undefined;
+                this.decodeLocs(scene, authored ?? locData, offsetX, offsetY, locLoadType, appearance, protectedLocTiles);
+                if (scenery === "decorations" && this.sceneryDecorations && hasTerrain &&
+                    !this.mapFileLoader.hasRegionReplacement(mx, my)) {
+                    const rows = this.sceneryDecorations(mx, my, locData);
+                    if (rows?.length) decorationRegions.push({ x: offsetX, y: offsetY, rows });
+                }
             }
         }
 
-        this.applyTerrainOverrides(scene);
+        this.applyTerrainOverrides(scene, paint);
+        if (paint) this.keepBelowFloorOpenings(scene, paint);
         yield;
-        this.addTileModels(scene, smoothUnderlays);
+        this.addTileModels(scene, smoothUnderlays, paint, scenery === "title");
+        for (const region of decorationRegions) {
+            yield;
+            this.addSceneryDecorations(scene, region.x, region.y, region.rows);
+        }
         yield;
         scene.setTileMinLevels();
 
@@ -329,7 +430,7 @@ export class SceneBuilder {
 
         // Merge neighbouring scenery on its original planes before bridge columns move.
         if (locLoadType === LocLoadType.MODELS) {
-            scene.light(this.locModelLoader.textureLoader, -50, -10, -50);
+            scene.light(this.locModelLoader.textureLoader, -50, -10, -50, this.locModelLoader.nativeWorldLighting);
         }
 
         // Retain the original base tile below the demoted bridge for roof/bridge culling.
@@ -340,7 +441,70 @@ export class SceneBuilder {
         return scene;
     }
 
-    private applyTerrainOverrides(scene: Scene): void {
+    private addSceneryDecorations(scene: Scene, offsetX: number, offsetY: number, rows: readonly SceneryDecoration[]): void {
+        for (const { id, position, rotation } of rows) {
+            if (!Number.isInteger(position) || position < 0 || position >= scene.levels * 4096 ||
+                !Number.isInteger(rotation) || rotation < 0 || rotation > 3) continue;
+            const level = position >> 12;
+            const x = offsetX + ((position >> 6) & 63);
+            const y = offsetY + (position & 63);
+            if (x < 1 || y < 1 || x >= scene.sizeX - 1 || y >= scene.sizeY - 1) continue;
+            const tile = scene.tiles[level][x][y];
+            const model = tile?.tileModel;
+            if (!model?.faces.length || model.hiddenFaces.length || model.floorHoleRimY !== undefined ||
+                tile.renderFloorDecoration || this.terrainOverrides.has(`${x},${y},${level}`)) continue;
+            const type = this.locTypeLoader.load(id);
+            if (!type.visualOnly || type.isInteractive || type.clipType === 1 || defaultLocSequence(type) !== -1 || type.transforms) continue;
+            this.addLoc(scene, level, x, y, id, LocModelType.FLOOR_DECORATION, rotation, undefined,
+                LocLoadType.MODELS, undefined, undefined, level, true);
+        }
+    }
+
+    private setCompatiblePaint(
+        scene: Scene, paint: Map<number, TerrainPaint>, plane: number, x: number, y: number, tile: TerrainPaint,
+        preserveCoverage = true,
+    ): void {
+        if (preserveCoverage) {
+            const underlayId = scene.tileUnderlays[plane][x][y] - 1;
+            const overlayId = (scene.tileOverlays[plane][x][y] & 0x7fff) - 1;
+            const baseOverlay = overlayId < 0 ? undefined : this.overlayTypeLoader.load(overlayId);
+            const opensFloor = (underlay: boolean, overlay: TerrainPaint["overlay"], shape: number) =>
+                (!underlay && !overlay) ||
+                (overlay?.textureId === -1 && overlay.primaryRgb === 0xff00ff && (!underlay || shape === 0));
+            if (opensFloor(underlayId >= 0, baseOverlay, scene.tileShapes[plane][x][y]) ||
+                opensFloor(!!tile.underlay, tile.overlay, tile.shape)) return;
+            if (underlayId >= 0 && !tile.underlay && tile.overlay && tile.shape > 0) {
+                // A shaped overlay covers only part of the tile. Keep the active floor under the uncovered faces.
+                tile = { ...tile, underlay: this.underlayTypeLoader.load(underlayId) };
+            }
+        }
+        paint.set((plane * scene.sizeX + x) * scene.sizeY + y, tile);
+    }
+
+    private keepBelowFloorOpenings(scene: Scene, paint: Map<number, TerrainPaint>): void {
+        const isCutout = (overlay: TerrainPaint["overlay"]) =>
+            overlay?.textureId === -1 && overlay.primaryRgb === 0xff00ff;
+        for (const [index, tile] of paint) {
+            if ((!tile.underlay && !tile.overlay) || (tile.shape === 0 && isCutout(tile.overlay))) continue;
+            const y = index % scene.sizeY;
+            const column = Math.floor(index / scene.sizeY);
+            const x = column % scene.sizeX;
+            const level = Math.floor(column / scene.sizeX);
+            if (!scene.tiles[level][x][y]) continue;
+            const base = this.tilePaintAt(scene, level, x, y);
+            const baseCutout = isCutout(base.overlay);
+            const empty = (!base.underlay && (!base.overlay || baseCutout)) || (base.shape === 0 && baseCutout);
+            const partial = base.shape > 0 && base.overlay && (!base.underlay || baseCutout);
+            if ((!empty && !partial) || !this.hasBelowFloorLoc(scene, level, x, y)) continue;
+            // Authored material can recolor the pavement around a recess, but must
+            // leave the original shaped opening for the model beneath the floor.
+            if (empty) paint.delete(index);
+            else if (baseCutout) paint.set(index, { ...base, underlay: tile.underlay ?? base.underlay });
+            else paint.set(index, { ...base, overlay: isCutout(tile.overlay) ? base.overlay : tile.overlay ?? base.overlay });
+        }
+    }
+
+    private applyTerrainOverrides(scene: Scene, paint?: Map<number, TerrainPaint>): void {
         if (this.terrainOverrides.size === 0) return;
 
         for (const [key, override] of this.terrainOverrides.entries()) {
@@ -350,6 +514,7 @@ export class SceneBuilder {
             const y = Number(parts[1]) | 0;
             const level = Number(parts[2]) | 0;
             if (!scene.isWithinBounds(level, x, y)) continue;
+            paint?.delete((level * scene.sizeX + x) * scene.sizeY + y);
 
             if (typeof override.underlay === "number") {
                 scene.tileUnderlays[level][x][y] = Math.max(0, override.underlay | 0);
@@ -458,6 +623,8 @@ export class SceneBuilder {
         baseY: number,
         mapX: number,
         mapY: number,
+        authoredTopology?: ReadonlyMap<number, TitleTerrainTile>,
+        authoredRenderFlags = true,
     ): void {
         const buffer = new ByteBuffer(data);
         try {
@@ -485,6 +652,8 @@ export class SceneBuilder {
                             baseY,
                             0,
                             isAuthoritative,
+                            authoredTopology?.get((level * Scene.MAP_SQUARE_SIZE + x) * Scene.MAP_SQUARE_SIZE + y),
+                            authoredRenderFlags,
                         );
                     }
                 }
@@ -534,6 +703,8 @@ export class SceneBuilder {
         baseY: number,
         rotOffset: number,
         isAuthoritative: boolean = true,
+        authoredTile?: TitleTerrainTile,
+        authoredRenderFlags = true,
     ): void {
         if (scene.isWithinBounds(level, x, y)) {
             // Clear render flags and track what we read from the terrain data
@@ -542,32 +713,14 @@ export class SceneBuilder {
 
             while (true) {
                 const v = readTerrainValue(buffer, this.newTerrainFormat);
-                if (v === 0) {
-                    if (level === 0) {
-                        const worldX = baseX + x + 932731;
-                        const worldY = baseY + y + 556238;
-                        scene.tileHeights[level][x][y] =
-                            -generateHeight(worldX, worldY) * Scene.UNITS_TILE_HEIGHT_BASIS;
-                    } else {
-                        scene.tileHeights[level][x][y] =
-                            scene.tileHeights[level - 1][x][y] - Scene.UNITS_LEVEL_HEIGHT;
-                    }
-                    break;
-                }
-
-                if (v === 1) {
-                    let height = buffer.readUnsignedByte();
-                    if (height === 1) {
-                        height = 0;
-                    }
-
-                    if (level === 0) {
-                        scene.tileHeights[0][x][y] = -height * Scene.UNITS_TILE_HEIGHT_BASIS;
-                    } else {
-                        scene.tileHeights[level][x][y] =
-                            scene.tileHeights[level - 1][x][y] -
-                            height * Scene.UNITS_TILE_HEIGHT_BASIS;
-                    }
+                if (v <= 1) {
+                    const encodedHeight = v === 0 ? -1 : buffer.readUnsignedByte();
+                    const height = authoredTile?.height ?? (encodedHeight === 1 ? 0 : encodedHeight);
+                    const delta = height >= 0 ? height * Scene.UNITS_TILE_HEIGHT_BASIS : level === 0
+                        ? generateHeight(baseX + x + 932731, baseY + y + 556238) * Scene.UNITS_TILE_HEIGHT_BASIS
+                        : Scene.UNITS_LEVEL_HEIGHT;
+                    scene.tileHeights[level][x][y] = (level === 0 ? 0 : scene.tileHeights[level - 1][x][y]) - delta;
+                    if (authoredTile && authoredRenderFlags) scene.tileRenderFlags[level][x][y] = authoredTile.renderFlags;
                     break;
                 }
 
@@ -619,8 +772,13 @@ export class SceneBuilder {
         offsetX: number,
         offsetY: number,
         locLoadType: LocLoadType,
+        appearance?: SceneryAppearance,
+        protectedLocTiles?: ReadonlySet<string>,
     ): void {
         const buffer = new ByteBuffer(data);
+        const layout = locLoadType === LocLoadType.MODELS && appearance?.layout
+            ? this.resolveSceneryLayout(scene, offsetX, offsetY, appearance.layout, protectedLocTiles) : undefined;
+        const deferredDecorations: Array<() => void> = [];
         const movedLocs: Array<{
             level: number;
             x: number;
@@ -704,6 +862,19 @@ export class SceneBuilder {
                             continue;
                         }
 
+                        if (!override && layout?.removed.has(sceneryPlacementKey(id, pos, attributes))) {
+                            this.addLocCollision(sceneX, sceneY, this.locTypeLoader.load(id), type, rotation, collisionMap);
+                            scene.recordScenerySource(SceneBuilder.serverLevel(scene, sceneX, sceneY, level),
+                                sceneX, sceneY, id, attributes);
+                            continue;
+                        }
+                        const appearanceId = override ? undefined : appearance?.(id, pos, attributes);
+                        if (layout?.newWalls.has(pos) && type >= LocModelType.WALL_DECORATION_INSIDE &&
+                            type <= LocModelType.WALL_DECORATION_DIAGONAL_DOUBLE) {
+                            deferredDecorations.push(() => this.addLoc(scene, level, sceneX, sceneY, finalId, type,
+                                finalRotation, collisionMap, locLoadType, seqId, seqRandomStart, level, false, appearanceId));
+                            continue;
+                        }
                         this.addLoc(
                             scene,
                             level,
@@ -716,6 +887,9 @@ export class SceneBuilder {
                             locLoadType,
                             seqId,
                             seqRandomStart,
+                            level,
+                            false,
+                            appearanceId,
                         );
                     }
                 }
@@ -729,6 +903,13 @@ export class SceneBuilder {
                 throw e;
             }
         }
+
+        for (const { id, position, attributes } of layout?.added ?? []) {
+            scene.visualSceneryIds.add(id);
+            this.addLoc(scene, position >> 12, offsetX + ((position >> 6) & 63), offsetY + (position & 63),
+                id, attributes >> 2, attributes & 3, undefined, LocLoadType.MODELS);
+        }
+        for (const add of deferredDecorations) add();
 
         // Process loc spawns (locs not present in base map data, e.g. fires placed on empty ground)
         for (const [key, spawn] of this.locSpawns.entries()) {
@@ -789,6 +970,73 @@ export class SceneBuilder {
         }
     }
 
+    private resolveSceneryLayout(scene: Scene, offsetX: number, offsetY: number, edits: readonly SceneryLayoutEdit[],
+        protectedLocTiles?: ReadonlySet<string>) {
+        const removed = new Set<number>();
+        const added: SceneryPlacement[] = [];
+        const newWalls = new Set<number>();
+        const spawnTiles = new Set([...this.locSpawns.keys()].map(key => key.split(",", 3).join(",")));
+        const isProtectedTile = (x: number, y: number, level: number) => {
+            const key = `${x},${y},${level}`;
+            return spawnTiles.has(key) || protectedLocTiles?.has(key);
+        };
+        const originalProtected = ({ id, position, attributes }: SceneryPlacement) => {
+            const level = position >> 12;
+            const x = offsetX + ((position >> 6) & 63);
+            const y = offsetY + (position & 63);
+            const serverLevel = SceneBuilder.serverLevel(scene, x, y, level);
+            const loc = this.locTypeLoader.load(id);
+            return isProtectedTile(x, y, serverLevel) || this.customLocIds.has(id) || loc.isInteractive !== 0 ||
+                loc.actions.some(Boolean) || loc.name !== "null" || loc.transforms !== undefined ||
+                defaultLocSequence(loc) !== -1 || loc.mapFunctionId !== -1 || loc.mapSceneId !== -1 ||
+                loc.ambientSoundId !== -1 || !!loc.ambientSoundIds?.length ||
+                preparedLocSequence(id, attributes >> 2) !== undefined ||
+                !!this.getLocOverride(x, y, serverLevel, id, attributes >> 2, attributes & 3);
+        };
+        const validAddition = ({ id, position, attributes }: SceneryPlacement) => {
+            const level = position >> 12;
+            const x = offsetX + ((position >> 6) & 63);
+            const y = offsetY + (position & 63);
+            if (level < 0 || level >= scene.levels || x < 1 || y < 1 ||
+                x >= scene.sizeX - 1 || y >= scene.sizeY - 1 ||
+                attributes < 0 || attributes >= LocModelType.FLOOR_DECORATION * 4) return false;
+            const serverLevel = SceneBuilder.serverLevel(scene, x, y, level);
+            if (isProtectedTile(x, y, serverLevel) ||
+                this.getLocOverride(x, y, serverLevel, id, attributes >> 2, attributes & 3)) return false;
+            const loc = this.locTypeLoader.load(id);
+            return loc.visualOnly && loc.transforms === undefined && defaultLocSequence(loc) === -1;
+        };
+        for (const edit of edits) {
+            // A column can contain independent walls on different planes. Keep protection on
+            // every changed slot without blocking an authored attachment above an unchanged door.
+            const changedPositions = new Set(edit.added.map(row => row.position));
+            for (const row of edit.removed) changedPositions.add(row.position);
+            if (edit.originals.some(row => changedPositions.has(row.position) && originalProtected(row)) ||
+                !edit.added.every(validAddition)) continue;
+            for (const row of edit.removed) removed.add(sceneryPlacementKey(row.id, row.position, row.attributes));
+            for (const row of edit.added) {
+                added.push(row);
+                if (row.attributes >> 2 <= LocModelType.WALL_RECT_CORNER) newWalls.add(row.position);
+            }
+        }
+        added.sort((a, b) => (a.attributes >> 2) - (b.attributes >> 2));
+        return { removed, added, newWalls };
+    }
+
+    private addLocCollision(x: number, y: number, loc: LocType, type: LocModelType, rotation: number,
+        collision: CollisionMap | undefined): void {
+        if (!collision || loc.clipType === 0) return;
+        if (type <= LocModelType.WALL_RECT_CORNER) {
+            collision.addWall(x, y, type, rotation, loc.blocksProjectile);
+        } else if (type >= LocModelType.WALL_DIAGONAL && type <= LocModelType.NORMAL_DIAGIONAL) {
+            const sizeX = rotation & 1 ? loc.sizeY : loc.sizeX;
+            const sizeY = rotation & 1 ? loc.sizeX : loc.sizeY;
+            collision.addLoc(x, y, sizeX, sizeY, loc.blocksProjectile);
+        } else if (type === LocModelType.FLOOR_DECORATION && loc.clipType === 1) {
+            collision.setBlockedByFloorDec(x, y);
+        }
+    }
+
     /**
      * Adds a loc the server spawned (LOC_ADD_CHANGE) to a scene already built. Bridges are
      * demoted by then, so the server's plane is the one it is drawn on, but its heights are still
@@ -841,6 +1089,8 @@ export class SceneBuilder {
         seqOverride?: number,
         seqRandomStartOverride?: boolean,
         heightLevel: number = level,
+        visualFloorDecoration = false,
+        appearanceId?: number,
     ): void {
         if ((id | 0) < 0) {
             return;
@@ -854,6 +1104,7 @@ export class SceneBuilder {
             sizeX = locType.sizeY;
             sizeY = locType.sizeX;
         }
+        this.addLocCollision(tileX, tileY, locType, type, rotation, collisionMap);
         let startX: number;
         let endX: number;
         if (tileX + sizeX <= scene.sizeX) {
@@ -911,21 +1162,7 @@ export class SceneBuilder {
             flags += 256;
         }
 
-        const contourGroundInfo: ContourGroundInfo = {
-            type: locType.contourGroundType,
-            param: locType.contourGroundParam,
-            heightMap,
-            heightMapAbove,
-            entityX: entityX,
-            entityY: centerHeight,
-            entityZ: entityY,
-        };
-
-        let seqId = seqOverride ?? locType.seqId;
-        if (seqOverride === undefined && seqId === -1 && locType.randomSeqIds && locType.randomSeqIds.length > 0) {
-            seqId = locType.randomSeqIds[0];
-            // seqId = locType.randomSeqIds[(Math.random() * locType.randomSeqIds.length) | 0];
-        }
+        const seqId = seqOverride ?? defaultLocSequence(locType);
         const seqRandomStart = seqRandomStartOverride ?? locType.seqRandomStart;
 
         const isEntity =
@@ -933,6 +1170,29 @@ export class SceneBuilder {
             preparedLocSequence(id, type) !== undefined ||
             locType.transforms !== undefined ||
             locLoadType === LocLoadType.NO_MODELS;
+
+        // The source loc remains authoritative for tags, footprint, collision and animation.
+        const visual = !isEntity && appearanceId !== undefined ? this.locTypeLoader.load(appearanceId) : undefined;
+        const appearanceType = visual?.visualOnly && visual.sizeX === locType.sizeX && visual.sizeY === locType.sizeY &&
+            visual.transforms === undefined && defaultLocSequence(visual) === -1 ? visual : locType;
+        const contourGroundInfo: ContourGroundInfo = {
+            type: appearanceType.contourGroundType,
+            param: appearanceType.contourGroundParam,
+            heightMap,
+            heightMapAbove,
+            entityX,
+            entityY: centerHeight,
+            entityZ: entityY,
+        };
+        const getModel = (shape: LocModelType, orientation: number) => {
+            const model = this.locModelLoader.getModel(appearanceType, shape, orientation, contourGroundInfo);
+            if (model || appearanceType === locType) return model;
+            return this.locModelLoader.getModel(locType, shape, orientation, {
+                ...contourGroundInfo,
+                type: locType.contourGroundType,
+                param: locType.contourGroundParam,
+            });
+        };
 
         if (type === LocModelType.FLOOR_DECORATION) {
             let entity: Entity | undefined;
@@ -950,13 +1210,10 @@ export class SceneBuilder {
                     seqRandomStartOverride,
                 );
             } else {
-                entity = this.locModelLoader.getModel(locType, type, rotation, contourGroundInfo);
+                entity = getModel(type, rotation);
             }
 
-            scene.newFloorDecoration(level, tileX, tileY, centerHeight, entity, tag, flags);
-            if (locType.clipType === 1 && collisionMap) {
-                collisionMap.setBlockedByFloorDec(tileX, tileY);
-            }
+            scene.newFloorDecoration(level, tileX, tileY, centerHeight, entity, tag, flags, visualFloorDecoration);
         } else if (type === LocModelType.NORMAL || type === LocModelType.NORMAL_DIAGIONAL) {
             const locRotation = type === LocModelType.NORMAL ? rotation : rotation + 4;
             let entity: Entity | undefined;
@@ -974,12 +1231,7 @@ export class SceneBuilder {
                     seqRandomStartOverride,
                 );
             } else {
-                entity = this.locModelLoader.getModel(
-                    locType,
-                    LocModelType.NORMAL,
-                    locRotation,
-                    contourGroundInfo,
-                );
+                entity = getModel(LocModelType.NORMAL, locRotation);
             }
 
             if (entity) {
@@ -1015,9 +1267,6 @@ export class SceneBuilder {
                 }
             }
 
-            if (locType.clipType !== 0 && collisionMap) {
-                collisionMap.addLoc(tileX, tileY, sizeX, sizeY, locType.blocksProjectile);
-            }
         } else if (type >= LocModelType.ROOF_SLOPED) {
             let entity: Entity | undefined;
             if (isEntity) {
@@ -1034,7 +1283,7 @@ export class SceneBuilder {
                     seqRandomStartOverride,
                 );
             } else {
-                entity = this.locModelLoader.getModel(locType, type, rotation, contourGroundInfo);
+                entity = getModel(type, rotation);
             }
 
             scene.newLoc(level, tileX, tileY, centerHeight, 1, 1, entity, 0, tag, flags);
@@ -1054,14 +1303,10 @@ export class SceneBuilder {
                     seqRandomStartOverride,
                 );
             } else {
-                entity = this.locModelLoader.getModel(locType, type, rotation, contourGroundInfo);
+                entity = getModel(type, rotation);
             }
 
             scene.newWall(level, tileX, tileY, centerHeight, entity, undefined, tag, flags);
-
-            if (locType.clipType !== 0 && collisionMap) {
-                collisionMap.addWall(tileX, tileY, type, rotation, locType.blocksProjectile);
-            }
 
             if (rotation === 0) {
                 if (locType.clipped) {
@@ -1100,14 +1345,10 @@ export class SceneBuilder {
                     seqRandomStartOverride,
                 );
             } else {
-                entity = this.locModelLoader.getModel(locType, type, rotation, contourGroundInfo);
+                entity = getModel(type, rotation);
             }
 
             scene.newWall(level, tileX, tileY, centerHeight, entity, undefined, tag, flags);
-
-            if (locType.clipType !== 0 && collisionMap) {
-                collisionMap.addWall(tileX, tileY, type, rotation, locType.blocksProjectile);
-            }
 
             if (locType.clipped) {
                 if (rotation === 0) {
@@ -1149,25 +1390,12 @@ export class SceneBuilder {
                     seqRandomStartOverride,
                 );
             } else {
-                entity0 = this.locModelLoader.getModel(
-                    locType,
-                    type,
-                    rotation + 4,
-                    contourGroundInfo,
-                );
-                entity1 = this.locModelLoader.getModel(
-                    locType,
-                    type,
-                    (rotation + 1) & 3,
-                    contourGroundInfo,
-                );
+                entity0 = getModel(type, rotation + 4);
+                entity1 = getModel(type, (rotation + 1) & 3);
             }
 
             scene.newWall(level, tileX, tileY, centerHeight, entity0, entity1, tag, flags);
 
-            if (locType.clipType !== 0 && collisionMap) {
-                collisionMap.addWall(tileX, tileY, type, rotation, locType.blocksProjectile);
-            }
         } else if (type === LocModelType.WALL_RECT_CORNER) {
             let entity: Entity | undefined;
             if (isEntity) {
@@ -1184,14 +1412,10 @@ export class SceneBuilder {
                     seqRandomStartOverride,
                 );
             } else {
-                entity = this.locModelLoader.getModel(locType, type, rotation, contourGroundInfo);
+                entity = getModel(type, rotation);
             }
 
             scene.newWall(level, tileX, tileY, centerHeight, entity, undefined, tag, flags);
-
-            if (locType.clipType !== 0 && collisionMap) {
-                collisionMap.addWall(tileX, tileY, type, rotation, locType.blocksProjectile);
-            }
 
             if (locType.clipped) {
                 if (rotation === 0) {
@@ -1220,14 +1444,11 @@ export class SceneBuilder {
                     seqRandomStartOverride,
                 );
             } else {
-                entity = this.locModelLoader.getModel(locType, type, rotation, contourGroundInfo);
+                entity = getModel(type, rotation);
             }
 
             scene.newLoc(level, tileX, tileY, centerHeight, 1, 1, entity, 0, tag, flags);
 
-            if (locType.clipType !== 0 && collisionMap) {
-                collisionMap.addLoc(tileX, tileY, sizeX, sizeY, locType.blocksProjectile);
-            }
         } else if (type === LocModelType.WALL_DECORATION_INSIDE) {
             let entity: Entity | undefined;
             if (isEntity) {
@@ -1244,12 +1465,7 @@ export class SceneBuilder {
                     seqRandomStartOverride,
                 );
             } else {
-                entity = this.locModelLoader.getModel(
-                    locType,
-                    LocModelType.WALL_DECORATION_INSIDE,
-                    rotation,
-                    contourGroundInfo,
-                );
+                entity = getModel(LocModelType.WALL_DECORATION_INSIDE, rotation);
             }
 
             // Straight decorations use their model position; shape 5 adds wall displacement.
@@ -1287,12 +1503,7 @@ export class SceneBuilder {
                     seqRandomStartOverride,
                 );
             } else {
-                entity = this.locModelLoader.getModel(
-                    locType,
-                    LocModelType.WALL_DECORATION_INSIDE,
-                    rotation,
-                    contourGroundInfo,
-                );
+                entity = getModel(LocModelType.WALL_DECORATION_INSIDE, rotation);
             }
 
             const displacementX = displacement * SceneBuilder.displacementX[rotation];
@@ -1333,12 +1544,7 @@ export class SceneBuilder {
                     seqRandomStartOverride,
                 );
             } else {
-                entity = this.locModelLoader.getModel(
-                    locType,
-                    LocModelType.WALL_DECORATION_INSIDE,
-                    rotation + 4,
-                    contourGroundInfo,
-                );
+                entity = getModel(LocModelType.WALL_DECORATION_INSIDE, rotation + 4);
             }
 
             const displacementX = displacement * SceneBuilder.diagonalDisplacementX[rotation];
@@ -1374,12 +1580,7 @@ export class SceneBuilder {
                     seqRandomStartOverride,
                 );
             } else {
-                entity = this.locModelLoader.getModel(
-                    locType,
-                    LocModelType.WALL_DECORATION_INSIDE,
-                    insideRotation + 4,
-                    contourGroundInfo,
-                );
+                entity = getModel(LocModelType.WALL_DECORATION_INSIDE, insideRotation + 4);
             }
 
             scene.newWallDecoration(
@@ -1432,18 +1633,8 @@ export class SceneBuilder {
                     seqRandomStartOverride,
                 );
             } else {
-                entity0 = this.locModelLoader.getModel(
-                    locType,
-                    LocModelType.WALL_DECORATION_INSIDE,
-                    rotation + 4,
-                    contourGroundInfo,
-                );
-                entity1 = this.locModelLoader.getModel(
-                    locType,
-                    LocModelType.WALL_DECORATION_INSIDE,
-                    insideRotation + 4,
-                    contourGroundInfo,
-                );
+                entity0 = getModel(LocModelType.WALL_DECORATION_INSIDE, rotation + 4);
+                entity1 = getModel(LocModelType.WALL_DECORATION_INSIDE, insideRotation + 4);
             }
 
             const displacementX = displacement * SceneBuilder.diagonalDisplacementX[rotation];
@@ -1464,7 +1655,7 @@ export class SceneBuilder {
         }
     }
 
-    blendUnderlays(scene: Scene, level: number): Int32Array[] {
+    blendUnderlays(scene: Scene, level: number, paint?: ReadonlyMap<number, TerrainPaint>): Int32Array[] {
         const colors: Int32Array[] = new Array(scene.sizeX);
         for (let i = 0; i < scene.sizeX; i++) {
             colors[i] = new Int32Array(scene.sizeY).fill(-1);
@@ -1482,14 +1673,21 @@ export class SceneBuilder {
         const blendStartY = -SceneBuilder.BLEND_RADIUS;
         const blendEndX = scene.sizeX + SceneBuilder.BLEND_RADIUS;
         const blendEndY = scene.sizeY + SceneBuilder.BLEND_RADIUS;
+        const underlayIds = scene.tileUnderlays[level];
+        const paintAt = (x: number, y: number) => paint?.get((level * scene.sizeX + x) * scene.sizeY + y);
+        const underlayAt = (x: number, y: number) => {
+            const tile = paintAt(x, y);
+            if (tile) return tile.underlay;
+            const id = underlayIds[x][y];
+            return id > 0 ? this.underlayTypeLoader.load(id - 1) : undefined;
+        };
 
         for (let xi = blendStartX; xi < blendEndX; xi++) {
             for (let yi = 0; yi < scene.sizeY; yi++) {
                 const xEast = xi + SceneBuilder.BLEND_RADIUS;
                 if (xEast >= 0 && xEast < scene.sizeX) {
-                    const underlayId = scene.tileUnderlays[level][xEast][yi];
-                    if (underlayId > 0) {
-                        const underlay = this.underlayTypeLoader.load(underlayId - 1);
+                    const underlay = underlayAt(xEast, yi);
+                    if (underlay) {
                         hues[yi] += underlay.getHueBlend();
                         sats[yi] += underlay.saturation;
                         light[yi] += underlay.lightness;
@@ -1499,9 +1697,8 @@ export class SceneBuilder {
                 }
                 const xWest = xi - SceneBuilder.BLEND_RADIUS;
                 if (xWest >= 0 && xWest < scene.sizeX) {
-                    const underlayId = scene.tileUnderlays[level][xWest][yi];
-                    if (underlayId > 0) {
-                        const underlay = this.underlayTypeLoader.load(underlayId - 1);
+                    const underlay = underlayAt(xWest, yi);
+                    if (underlay) {
                         hues[yi] -= underlay.getHueBlend();
                         sats[yi] -= underlay.saturation;
                         light[yi] -= underlay.lightness;
@@ -1543,9 +1740,8 @@ export class SceneBuilder {
                     continue;
                 }
 
-                const underlayId = scene.tileUnderlays[level][xi][yi];
-
-                if (underlayId > 0) {
+                const tile = paintAt(xi, yi);
+                if (tile ? tile.underlay : underlayIds[xi][yi] > 0) {
                     const avgHue = ((runningHues * 256) / runningMultiplier) | 0;
                     const avgSat = (runningSat / runningNumber) | 0;
                     const avgLight = (runningLight / runningNumber) | 0;
@@ -1558,35 +1754,44 @@ export class SceneBuilder {
         return colors;
     }
 
-    addTileModels(scene: Scene, smoothUnderlays: boolean): void {
+    private tilePaintAt(scene: Scene, level: number, x: number, y: number, paint?: ReadonlyMap<number, TerrainPaint>): TerrainPaint {
+        const replacement = paint?.get((level * scene.sizeX + x) * scene.sizeY + y);
+        if (replacement) return replacement;
+        const underlayId = scene.tileUnderlays[level][x][y] - 1;
+        // The high bit is an overlay flag, separate from the definition id.
+        const overlayId = (scene.tileOverlays[level][x][y] & 0x7fff) - 1;
+        return {
+            underlay: underlayId < 0 ? undefined : this.underlayTypeLoader.load(underlayId),
+            overlay: overlayId < 0 ? undefined : this.overlayTypeLoader.load(overlayId),
+            shape: scene.tileShapes[level][x][y],
+            rotation: scene.tileRotations[level][x][y],
+        };
+    }
+
+    addTileModels(scene: Scene, smoothUnderlays: boolean, paint?: ReadonlyMap<number, TerrainPaint>, titleCoverage = false): void {
         const heights = scene.tileHeights;
         const underlayIds = scene.tileUnderlays;
         const overlayIds = scene.tileOverlays;
-        const tileShapes = scene.tileShapes;
-        const tileRotations = scene.tileRotations;
         const basinFacesByModel = new WeakMap<Model, ReadonlySet<number>>();
 
         for (let level = 0; level < scene.levels; level++) {
-            const blendedColors = this.blendUnderlays(scene, level);
+            const blendedColors = this.blendUnderlays(scene, level, paint);
             const lights = scene.calculateTileLights(level);
 
             for (let x = 1; x < scene.sizeX - 1; x++) {
                 for (let y = 1; y < scene.sizeY - 1; y++) {
-                    const underlayId = underlayIds[level][x][y] - 1;
-
-                    // Overlay id can have the high bit set with extra flags; mask to 15 bits like RuneLite
-                    const overlayId = (overlayIds[level][x][y] & 0x7fff) - 1;
-
+                    const { underlay, overlay, shape: tileShape, rotation } = this.tilePaintAt(scene, level, x, y, paint);
                     const tile = scene.tiles[level][x][y];
                     if (tile?.waterFillsFloorHole) tile.waterFillsFloorHole = false;
-                    const overlay = overlayId === -1 ? undefined : this.overlayTypeLoader.load(overlayId);
                     // A full, untextured magenta overlay cuts out the floor even when an underlay exists.
-                    const cutout = tileShapes[level][x][y] === 0 &&
+                    const cutout = tileShape === 0 &&
                         overlay?.textureId === -1 && overlay.primaryRgb === 0xff00ff;
-                    const floorHole = ((underlayId === -1 && !overlay) || cutout) &&
-                        this.isEnclosedFloorHole(scene, level, x, y, cutout) &&
-                        (!cutout || !this.hasBelowFloorLoc(scene, level, x, y));
-                    if (underlayId === -1 && !overlay && !floorHole) continue;
+                    const opening = (!underlay && !overlay) || cutout;
+                    // Gameplay infers pit geometry from empty tiles. The title map specifies its openings directly.
+                    const authoredPaint = paint?.get((level * scene.sizeX + x) * scene.sizeY + y);
+                    if (opening && (authoredPaint?.authoredCoverage || (titleCoverage && authoredPaint))) continue;
+                    const enclosedOpening = opening && this.isEnclosedFloorHole(scene, level, x, y, cutout);
+                    if (!underlay && !overlay && !enclosedOpening) continue;
 
                     const heightSw = heights[level][x][y];
                     const heightSe = heights[level][x + 1][y];
@@ -1594,14 +1799,13 @@ export class SceneBuilder {
                     const heightNw = heights[level][x][y + 1];
                     const rimY = Math.min(heightSw, heightSe, heightNe, heightNw);
                     const bottomY = Math.max(heightSw, heightSe, heightNe, heightNw) + FLOOR_HOLE_DEPTH;
-                    if (floorHole) {
-                        if (tile && this.hasWaterInFloorHole(tile, basinFacesByModel, rimY, bottomY)) {
-                            tile.waterFillsFloorHole = true;
-                            tile.tileModel = undefined;
-                            continue;
-                        }
-                        if (!this.isEnclosedFloorHole(scene, level, x, y)) continue;
+                    if (enclosedOpening && tile && this.hasWaterInFloorHole(tile, basinFacesByModel, rimY, bottomY)) {
+                        tile.waterFillsFloorHole = true;
+                        tile.tileModel = undefined;
+                        continue;
                     }
+                    const floorHole = enclosedOpening && !this.hasBelowFloorLoc(scene, level, x, y, basinFacesByModel);
+                    if (!underlay && !overlay && !floorHole) continue;
 
                     const lightSw = lights[x][y];
                     const lightSe = lights[x + 1][y];
@@ -1612,7 +1816,7 @@ export class SceneBuilder {
                     let underlayHslSe = -1;
                     let underlayHslNe = -1;
                     let underlayHslNw = -1;
-                    if (underlayId !== -1) {
+                    if (underlay) {
                         underlayHslSw = blendedColors[x][y];
                         underlayHslSe = blendedColors[x + 1][y];
                         underlayHslNe = blendedColors[x + 1][y + 1];
@@ -1626,7 +1830,7 @@ export class SceneBuilder {
                         if (underlayHslNw === -1 || !smoothUnderlays) {
                             underlayHslNw = underlayHslSw;
                         }
-                    } else if (overlayId === -1) {
+                    } else if (!overlay) {
                         // An enclosed hole (the tile was not skipped above): its pit model is built below.
                         underlayHslSw = underlayHslSe = underlayHslNe = underlayHslNw = FLOOR_HOLE_HSL;
                     }
@@ -1673,8 +1877,7 @@ export class SceneBuilder {
                             0,
                         );
                     } else {
-                        const shape = tileShapes[level][x][y] + 1;
-                        const rotation = tileRotations[level][x][y];
+                        const shape = tileShape + 1;
 
                         let overlayHsl: number;
                         let overlayMinimapHsl: number;
@@ -1751,11 +1954,32 @@ export class SceneBuilder {
                     if (!floorHole) {
                         tileModel.underlayId = underlayIds[level][x][y];
                         tileModel.overlayId = overlayIds[level][x][y] & 0x7fff;
+                        tileModel.applySurfaceTextures(underlay?.visualTexture, overlay?.visualTexture);
+                        const overlayTint = overlay?.visualTexture && overlay.primaryRgb !== 0xff00ff
+                            ? packHsl(overlay.hue, overlay.saturation, overlay.lightness) : undefined;
+                        const underlayTint = underlay?.visualTexture && underlayHslSw !== -1 ? [
+                            underlayHslSw,
+                            blendedColors[x + 1][y] === -1 ? underlayHslSw : blendedColors[x + 1][y],
+                            blendedColors[x + 1][y + 1] === -1 ? underlayHslSw : blendedColors[x + 1][y + 1],
+                            blendedColors[x][y + 1] === -1 ? underlayHslSw : blendedColors[x][y + 1],
+                        ] as const : undefined;
+                        if (overlayTint !== undefined || underlayTint !== undefined) {
+                            // Native terrain tint starts at 74 and subtracts the corner's baked shadow.
+                            tileModel.applyVisualFloorTint([
+                                74 - scene.getTileLightOcclusion(level, x, y),
+                                74 - scene.getTileLightOcclusion(level, x + 1, y),
+                                74 - scene.getTileLightOcclusion(level, x + 1, y + 1),
+                                74 - scene.getTileLightOcclusion(level, x, y + 1),
+                            ], underlayTint, overlayTint);
+                        }
                     }
                     scene.newTileModel(level, x, y, tileModel);
                 }
             }
         }
+        this.terrainAppearance?.addSurfaceBlends?.(scene, (level, x, y) =>
+            scene.isWithinBounds(level, x, y) && !this.terrainOverrides.has(`${x},${y},${level}`)
+                ? this.tilePaintAt(scene, level, x, y, paint) : undefined);
     }
 
     private hasWaterInFloorHole(
@@ -1800,15 +2024,21 @@ export class SceneBuilder {
         return floored(x - 1, y) && floored(x + 1, y) && floored(x, y - 1) && floored(x, y + 1);
     }
 
-    /** A new cutout pit must not cover a shaft already supplied by scenery. */
-    private hasBelowFloorLoc(scene: Scene, level: number, x: number, y: number): boolean {
+    /** Scenery can supply the surface below an opening, such as a shaft or a basin. */
+    private hasBelowFloorLoc(scene: Scene, level: number, x: number, y: number,
+        testedBasinFaces?: WeakMap<Model, ReadonlySet<number>>,
+    ): boolean {
         const tile = scene.tiles[level][x][y];
         if (!tile) return false;
         const entities = [tile.floorDecoration?.entity, tile.wall?.entity0, tile.wall?.entity1,
             tile.wallDecoration?.entity0, tile.wallDecoration?.entity1, ...tile.locs.map(loc => loc.entity)];
         return entities.some(entity => {
             if (!entity) return false;
-            if (entity instanceof Model) return (entity.contourVerticesY ?? entity.verticesY).some(height => height > 0);
+            if (entity instanceof Model) {
+                // Basin water only keeps openings it intersects. The caller has tested that above.
+                if (testedBasinFaces?.get(entity)?.size) return false;
+                return (entity.contourVerticesY ?? entity.verticesY).some(height => height > 0);
+            }
             if (entity instanceof ModelData) return entity.verticesY.some(height => height > 0);
             // Animated/multiloc geometry is deferred: do not put an opaque floor through an unknown model.
             return true;
@@ -1982,9 +2212,10 @@ export class SceneBuilder {
         locLoadType: LocLoadType = LocLoadType.MODELS,
     ): Generator<void, Scene> {
         const scene = new Scene(Scene.MAX_LEVELS, INSTANCE_SIZE, INSTANCE_SIZE);
+        const paint = this.terrainAppearance ? new Map<number, TerrainPaint>() : undefined;
 
         // Phase 1: Load all source region archives referenced by the template grid
-        const archives = this.loadInstanceRegionArchives(templateChunks, this.xteasMap);
+        const archives = this.loadInstanceRegionArchives(templateChunks, this.xteasMap, locLoadType);
 
         // Phase 2: Decode terrain chunk-by-chunk
         const terrainRowOffsets = new Map<Int8Array, Uint32Array>();
@@ -2031,6 +2262,8 @@ export class SceneBuilder {
                         noiseXOffset,
                         noiseYOffset,
                         rowOffsets,
+                        archive.paint,
+                        paint,
                     );
                 }
             }
@@ -2081,6 +2314,7 @@ export class SceneBuilder {
                         sourceChunkY,
                         rotation,
                         locLoadType,
+                        archive.appearance,
                     );
                 }
             }
@@ -2088,12 +2322,12 @@ export class SceneBuilder {
 
         // Phase 4: Post-processing (same as buildScene)
         yield;
-        this.addTileModels(scene, smoothUnderlays);
+        this.addTileModels(scene, smoothUnderlays, paint);
         yield;
         scene.setTileMinLevels();
         this.setFloorCollision(scene);
         if (locLoadType === LocLoadType.MODELS) {
-            scene.light(this.locModelLoader.textureLoader, -50, -10, -50);
+            scene.light(this.locModelLoader.textureLoader, -50, -10, -50, this.locModelLoader.nativeWorldLighting);
         }
         scene.applyBridgeLinks();
         scene.setTileMinLevels();
@@ -2108,9 +2342,10 @@ export class SceneBuilder {
     private loadInstanceRegionArchives(
         templateChunks: number[][][],
         xteas: Map<number, number[]>,
-    ): Map<number, { terrain?: Int8Array; loc?: Int8Array }> {
+        locLoadType: LocLoadType,
+    ): Map<number, { terrain?: Int8Array; loc?: Int8Array; paint?: ReadonlyMap<number, TerrainPaint>; appearance?: SceneryAppearance }> {
         const regions = deriveRegionsFromTemplates(templateChunks);
-        const archives = new Map<number, { terrain?: Int8Array; loc?: Int8Array }>();
+        const archives = new Map<number, { terrain?: Int8Array; loc?: Int8Array; paint?: ReadonlyMap<number, TerrainPaint>; appearance?: SceneryAppearance }>();
 
         for (const regionId of regions) {
             const mapX = (regionId >> 8) & 0xff;
@@ -2122,7 +2357,10 @@ export class SceneBuilder {
                     terrain?.length ?? "null"
                 } loc=${loc?.length ?? "null"}`,
             );
-            archives.set(regionId, { terrain: terrain ?? undefined, loc: loc ?? undefined });
+            const paint = terrain && this.terrainAppearance?.(mapX, mapY, terrain, this.newTerrainFormat);
+            const appearance = loc && locLoadType === LocLoadType.MODELS
+                ? this.sceneryAppearanceForMap(mapX, mapY, loc) : undefined;
+            archives.set(regionId, { terrain: terrain ?? undefined, loc: loc ?? undefined, paint, appearance });
         }
 
         return archives;
@@ -2154,6 +2392,8 @@ export class SceneBuilder {
         noiseXOffset: number,
         noiseYOffset: number,
         rowOffsets: Uint32Array,
+        sourcePaint?: ReadonlyMap<number, TerrainPaint>,
+        paint?: Map<number, TerrainPaint>,
     ): void {
         // Clear bridge collision flags in the chunk area before decoding
         const collisionMap = scene.collisionMaps[targetPlane];
@@ -2190,6 +2430,11 @@ export class SceneBuilder {
                     rotation,
                     true,
                 );
+                const tile = sourcePaint?.get((sourcePlane * 64 + x) * 64 + y);
+                if (paint && tile) {
+                    const rotated = rotation === 0 ? tile : { ...tile, rotation: (tile.rotation + rotation) & 3 };
+                    this.setCompatiblePaint(scene, paint, targetPlane, destX, destY, rotated);
+                }
             }
         }
     }
@@ -2312,6 +2557,7 @@ export class SceneBuilder {
         sourceChunkY: number,
         rotation: number,
         locLoadType: LocLoadType,
+        appearance?: SceneryAppearance,
     ): void {
         const buffer = new ByteBuffer(regionLocData);
         let id = -1;
@@ -2405,6 +2651,9 @@ export class SceneBuilder {
                             locLoadType,
                             override?.seqId,
                             override?.seqRandomStart,
+                            targetPlane,
+                            false,
+                            override ? undefined : appearance?.(id, pos, attributes),
                         );
                     }
                 }

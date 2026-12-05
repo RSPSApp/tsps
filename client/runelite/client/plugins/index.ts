@@ -37,6 +37,7 @@ import { GroundItemsPlugin } from "../../../game/plugins/grounditems/GroundItems
 import { GroundMarkerPlugin } from "../../../game/plugins/groundmarkers/GroundMarkerPlugin";
 import { MultiLinesPlugin } from "../../../game/plugins/multilines/MultiLinesPlugin";
 import { HdPlugin } from "../../../game/plugins/hd/HdPlugin";
+import { HdpsPlugin } from "../../../game/plugins/hdps/src/HdpsPlugin";
 import { IdleNotifierPlugin } from "../../../game/plugins/idlenotifier/IdleNotifierPlugin";
 import { ImplingsPlugin } from "../../../game/plugins/implings/ImplingsPlugin";
 import { InteractHighlightConfig } from "../../../game/plugins/interacthighlight/InteractHighlightConfig";
@@ -89,6 +90,7 @@ export const CORE_PLUGINS: ReadonlyArray<PluginClass> = [
     ConfigPlugin,
     VoiceChatPlugin,
     HdPlugin,
+    HdpsPlugin,
     FirstPersonPlugin,
     TouchControlsPlugin,
     PortraitModePlugin,

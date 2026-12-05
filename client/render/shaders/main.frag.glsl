@@ -315,6 +315,13 @@ void main() {
         alpha = textureColor.a * v_color.a;
     }
 
+#ifdef WORLD_GEOMETRY
+    if ((mat.flags & MATERIAL_FLAG_ALPHA_MASK) != 0) {
+        if (textureColor.a < mat.alphaCutOff) discard;
+        alpha = v_color.a;
+    }
+#endif
+
     float banding = max(u_colorBanding, 1.0);
     vec3 vertexRgb = v_color.rgb;
     if (v_texId == 0u && u_smoothBanding < 0.5) {

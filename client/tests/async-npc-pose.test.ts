@@ -191,7 +191,7 @@ test("worker poses preserve synchronous packing bytes, transfer ownership, defer
     model.faceCount = 1; model.indices1 = new Int32Array([0]); model.indices2 = new Int32Array([1]); model.indices3 = new Int32Array([2]);
     model.faceColors1 = model.faceColors2 = model.faceColors3 = new Int32Array([100]);
     let incomplete = false;
-    const state: any = { sceneJobs: 0, scenePasses: 0, npcTypeLoader: (f.loader as any).npcTypeLoader,
+    const state: any = { cache: { pluginCaches: new Map() }, sceneJobs: 0, scenePasses: 0, npcTypeLoader: (f.loader as any).npcTypeLoader,
         textureLoader: {}, seqTypeLoader: (f.loader as any).seqTypeLoader,
         seqFrameLoader: (f.loader as any).seqFrameLoader, varManager: {},
         js5: { store: { missCount: 0 } }, npcModelLoader: f.loader.getModelLoader() };

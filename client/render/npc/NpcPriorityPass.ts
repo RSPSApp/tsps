@@ -1,4 +1,4 @@
-import { ACTOR_VERTEX_STRIDE } from "../buffer/ActorNormals";
+import { ACTOR_VERTEX_STRIDE, type ActorVertexStride } from "../buffer/ActorNormals";
 import type { DynamicNpcFrameGeometry } from "./DynamicNpcAnimLoader";
 
 export function usesNpcPriorityPass(npcTypeId: number): boolean {
@@ -7,8 +7,8 @@ export function usesNpcPriorityPass(npcTypeId: number): boolean {
 }
 
 /** A face's render priority as SceneBuffer packs it into an actor vertex. */
-function vertexPriority(vertices: DataView, vertex: number): number {
-    return (vertices.getUint32(vertex * ACTOR_VERTEX_STRIDE + 8, true) >>> 6) & 7;
+function vertexPriority(vertices: DataView, vertex: number, stride: ActorVertexStride): number {
+    return (vertices.getUint32(vertex * stride + 8, true) >>> 6) & 7;
 }
 
 const mixedPriorities = new WeakMap<Int32Array, boolean>();
@@ -20,13 +20,13 @@ const mixedPriorities = new WeakMap<Int32Array, boolean>();
  * `facePriorities` (one per triangle) gives the cache priorities; without it the vertex's banded
  * priority is read.
  */
-export function hasMixedPriorities(vertices: Uint8Array, indices: Int32Array, facePriorities?: Uint8Array): boolean {
+export function hasMixedPriorities(vertices: Uint8Array, indices: Int32Array, facePriorities?: Uint8Array, stride: ActorVertexStride = ACTOR_VERTEX_STRIDE): boolean {
     let mixed = mixedPriorities.get(indices);
     if (mixed !== undefined) return mixed;
     mixed = false;
     if (indices.length > 0) {
         const view = new DataView(vertices.buffer, vertices.byteOffset, vertices.byteLength);
-        const priorityOf = (face: number) => facePriorities?.[face] ?? vertexPriority(view, indices[face * 3]);
+        const priorityOf = (face: number) => facePriorities?.[face] ?? vertexPriority(view, indices[face * 3], stride);
         const first = priorityOf(0);
         for (let face = 1; face < indices.length / 3; face++) {
             if (priorityOf(face) !== first) {
@@ -61,13 +61,14 @@ export function sortPainterIndices(
     viewMatrix: ArrayLike<number>,
     rotation: number,
     facePriorities?: Uint8Array,
+    stride: ActorVertexStride = ACTOR_VERTEX_STRIDE,
 ): Int32Array {
     const [viewX, viewY, viewZ] = viewDirection(viewMatrix, rotation);
     const view = new DataView(vertices.buffer, vertices.byteOffset, vertices.byteLength);
-    const depths = new Float32Array(vertices.length / ACTOR_VERTEX_STRIDE);
+    const depths = new Float32Array(vertices.length / stride);
     const priorities = new Uint8Array(depths.length);
     for (let i = 0; i < depths.length; i++) {
-        const offset = i * ACTOR_VERTEX_STRIDE;
+        const offset = i * stride;
         const x = view.getUint32(offset, true);
         const y = view.getUint32(offset + 4, true);
         const z = view.getUint32(offset + 8, true);
@@ -112,12 +113,13 @@ export function getPainterIndices(
     viewMatrix: ArrayLike<number>,
     rotation: number,
     facePriorities?: Uint8Array,
+    stride: ActorVertexStride = ACTOR_VERTEX_STRIDE,
 ): { key: string; indices: Int32Array } {
     const [viewX, viewY, viewZ] = viewDirection(viewMatrix, rotation);
     const key = `${baseKey}|priority:${viewX},${viewY},${viewZ}`;
     const cached = sortedIndices.get(indices);
     if (cached?.key === key) return cached;
-    const result = { key, indices: sortPainterIndices(vertices, indices, viewMatrix, rotation, facePriorities) };
+    const result = { key, indices: sortPainterIndices(vertices, indices, viewMatrix, rotation, facePriorities, stride) };
     sortedIndices.set(indices, result);
     return result;
 }
@@ -129,7 +131,7 @@ export function getNpcPriorityGeometry(
     viewMatrix: ArrayLike<number>,
     rotation: number,
 ): DynamicNpcFrameGeometry {
-    const sorted = getPainterIndices(geometry.key, geometry.opaqueVertices, geometry.opaqueIndices, viewMatrix, rotation);
+    const sorted = getPainterIndices(geometry.key, geometry.opaqueVertices, geometry.opaqueIndices, viewMatrix, rotation, undefined, geometry.stride);
     const cached = sortedGeometry.get(geometry);
     if (cached?.key === sorted.key) return cached;
     const result = { ...geometry, key: sorted.key, opaqueIndices: sorted.indices };

@@ -8,7 +8,7 @@ import { IndexType } from "../../rs/cache/IndexType";
 import { BasTypeLoader } from "../../rs/config/bastype/BasTypeLoader";
 import { ContourGroundInfo, LocModelLoader } from "../../rs/config/loctype/LocModelLoader";
 import { LocModelType } from "../../rs/config/loctype/LocModelType";
-import { LocType } from "../../rs/config/loctype/LocType";
+import { defaultLocSequence, LocType } from "../../rs/config/loctype/LocType";
 import { LocTypeLoader } from "../../rs/config/loctype/LocTypeLoader";
 import { ArchiveMapElementTypeLoader } from "../../rs/config/meltype/MapElementTypeLoader";
 import { NpcModelLoader } from "../../rs/config/npctype/NpcModelLoader";
@@ -41,7 +41,7 @@ import { DrawRange, NULL_DRAW_RANGE, hdBlendSlotForRoute, newDrawRange } from ".
 import { InteractType } from "../InteractType";
 import { ModelHashBuffer, getModelHash, getModelSignature } from "../buffer/ModelHashBuffer";
 import { SceneChunkCache } from "./SceneChunkCache";
-import { buildActorNormals } from "../buffer/ActorNormals";
+import { ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_VERTEX_STRIDE, actorVertexStride, buildActorNormals, type ActorVertexStride } from "../buffer/ActorNormals";
 import { HD_OBJECT_LIGHTS_BY_ID } from "../../game/plugins/hd/hdObjectLightData";
 import { EXCLUDED_SEQUENCES } from "../../game/plugins/animationsmoothing/exclusions";
 import {
@@ -73,6 +73,8 @@ import { SdMapLoaderInput } from "./SdMapLoaderInput";
 import { hdTerrainGapFilter } from "../../game/plugins/hd/HdSceneArea";
 import { simplifyFarModel } from "./FarScene";
 import { compactFarMap, mapTransferables } from "./FarMapData";
+import { buildHdpsTerrainShadow } from "../../game/plugins/hdps/src/HdpsTerrainShadow";
+import { buildHdpsUnderwaterMap } from "../../game/plugins/hdps/src/HdpsUnderwaterMap";
 
 /** Heights per level, then each tile's surface kind per level (game/scene/TileSurface.ts). */
 export function loadHeightMapTextureData(scene: Scene): Int16Array {
@@ -774,7 +776,7 @@ export function* addSceneModels(
         const opaqueFaces: ModelFace[] = [];
         const transparentFaces: ModelFace[] = [];
         for (const face of faces) {
-            if (isModelFaceTransparent(textureLoader, face)) {
+            if (isModelFaceTransparent(textureLoader, face, true)) {
                 transparentFaces.push(face);
             } else {
                 opaqueFaces.push(face);
@@ -961,11 +963,11 @@ export function* addSceneModelsByChunk(
                 `${sm.groundConforming ? 1 : 0},${sm.contourGround},${sm.hdFaceProfile ?? 0},${sm.hdGroundColor ?? 0}`,
             );
         }
-        const signature = parts.join(";");
+        const signature = `${sceneBuf.vertexBuf.stride};${parts.join(";")}`;
         const stored = previous?.get(key);
         let fragment = stored?.signature === signature ? stored.fragment : undefined;
         if (!fragment) {
-            const chunkBuf = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.hdMaterials, sceneBuf.roofCutawayGeometry);
+            const chunkBuf = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.hdMaterials, sceneBuf.nativeWorldLighting, undefined, sceneBuf.roofCutawayGeometry);
             yield* addSceneModels(modelHashBuf, textureLoader, chunkBuf, models, minimizeDrawCalls);
             fragment = chunkBuf.toFragment();
         }
@@ -1038,7 +1040,7 @@ function* appendFarSceneModels(modelHashBuf: ModelHashBuffer, textureLoader: Tex
         if (!mesh) { mesh = simplifyFarModel(model.model); simplified.set(model.model, mesh); }
         return { ...model, model: mesh, forceMerge: true };
     });
-    const farBuffer = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.hdMaterials, sceneBuf.roofCutawayGeometry);
+    const farBuffer = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.hdMaterials, sceneBuf.nativeWorldLighting, undefined, sceneBuf.roofCutawayGeometry);
     yield* addSceneModels(modelHashBuf, textureLoader, farBuffer, farModels, true, true);
     sceneBuf.appendFarScenery(farBuffer);
 }
@@ -1155,11 +1157,6 @@ function addLocAnimationFrames(
         frameStarts,
         baseFrame,
     };
-}
-
-/** A loc type's own default sequence: its seq, else the first of its random ones, else -1. */
-function defaultLocSequence(locType: LocType): number {
-    return locType.seqId !== -1 ? locType.seqId : locType.randomSeqIds?.[0] ?? -1;
 }
 
 export function addLocEntities(
@@ -1426,17 +1423,8 @@ function addNpcStaticFrame(
     npcModelLoader: NpcModelLoader,
     sceneBuf: SceneBuffer,
     npcType: NpcType,
-): AnimationFrames | undefined {
-    let model;
-    try {
-        model = npcModelLoader.getModel(npcType, -1, -1);
-    } catch {
-        return undefined;
-    }
-    if (!model) {
-        return undefined;
-    }
-
+    model: Model,
+): AnimationFrames {
     const normals = buildActorNormals(model, npcModelLoader.modelCache.get(npcType.id) ?? model);
     const frame = sceneBuf.addModelAnimFrame(model, false, normals, false, npcType.id, "npc");
     const alphaFrame = sceneBuf.addModelAnimFrame(model, true, normals, false, npcType.id, "npc");
@@ -1507,12 +1495,15 @@ export function squareNpcInstances(all: NpcInstance[], mapX: number, mapY: numbe
     });
 }
 
-function createNpcRenderBundles(
+function buildNpcGeometry(
     npcModelLoader: NpcModelLoader,
-    basTypeLoader: BasTypeLoader,
-    npcSceneBuf: SceneBuffer,
+    textureLoader: TextureLoader,
+    textureIdIndexMap: Map<number, number>,
     npcInstances: NpcInstance[],
-): NpcRenderBundle[] {
+    baseTileX: number,
+    baseTileY: number,
+    hdpsMounted: boolean,
+) {
     const groupedInstances = new Map<number, NpcInstance[]>();
     for (const instance of npcInstances) {
         const group = groupedInstances.get(instance.typeId);
@@ -1523,19 +1514,33 @@ function createNpcRenderBundles(
         }
     }
 
-    const bundles: NpcRenderBundle[] = [];
-
-    for (const instances of groupedInstances.values()) {
-        const npcType = npcModelLoader.npcTypeLoader.load(instances[0].typeId);
-
-        // Region geometry only needs one always-valid graphical state. Sequence
-        // frames are produced and cached by DynamicNpcAnimLoader at render time.
-        // Baking every idle/walk frame here delays newly streamed NPCs by seconds
-        // and leaves no drawable fallback when an animation frame is malformed.
-        const baseAnim = addNpcStaticFrame(npcModelLoader, npcSceneBuf, npcType);
-        if (!baseAnim) {
-            continue;
+    // Region geometry only needs a static fallback. DynamicNpcAnimLoader supplies animated poses.
+    function* staticModels(): Generator<{ npcType: NpcType; model: Model; instances: NpcInstance[] }> {
+        for (const instances of groupedInstances.values()) {
+            const npcType = npcModelLoader.npcTypeLoader.load(instances[0].typeId);
+            try {
+                const model = npcModelLoader.getModel(npcType, -1, -1);
+                if (model) yield { npcType, model, instances };
+            } catch {
+                // Skip missing or malformed models as before.
+            }
         }
+    }
+
+    let stride: ActorVertexStride = ACTOR_VERTEX_STRIDE;
+    let models: Iterable<{ npcType: NpcType; model: Model; instances: NpcInstance[] }> = staticModels();
+    if (hdpsMounted) {
+        // A map has one NPC vertex buffer. Collect its models before choosing the batch layout.
+        const mountedModels = Array.from(models);
+        if (mountedModels.some(({ model }) => actorVertexStride(model, true) === NATIVE_ACTOR_VERTEX_STRIDE)) {
+            stride = NATIVE_ACTOR_VERTEX_STRIDE;
+        }
+        models = mountedModels;
+    }
+    const npcSceneBuf = SceneBuffer.forActors(textureLoader, textureIdIndexMap, 20000, stride);
+    const bundles: NpcRenderBundle[] = [];
+    for (const { npcType, model, instances } of models) {
+        const baseAnim = addNpcStaticFrame(npcModelLoader, npcSceneBuf, npcType, model);
 
         const template: NpcRenderTemplate = {
             typeId: npcType.id,
@@ -1549,27 +1554,7 @@ function createNpcRenderBundles(
         });
     }
 
-    return bundles;
-}
-
-function buildNpcGeometry(
-    npcModelLoader: NpcModelLoader,
-    basTypeLoader: BasTypeLoader,
-    textureLoader: TextureLoader,
-    textureIdIndexMap: Map<number, number>,
-    npcInstances: NpcInstance[],
-    baseTileX: number,
-    baseTileY: number,
-) {
-    const npcSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 20000, true);
-    const npcRenderBundles = createNpcRenderBundles(
-        npcModelLoader,
-        basTypeLoader,
-        npcSceneBuf,
-        npcInstances,
-    );
-    const npcs = createNpcDatas(npcRenderBundles, baseTileX, baseTileY);
-    return { npcSceneBuf, npcs };
+    return { npcSceneBuf, npcs: createNpcDatas(bundles, baseTileX, baseTileY), stride };
 }
 
 export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMapData | undefined> {
@@ -1595,7 +1580,9 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             maxLevel,
             loadNpcs,
             smoothTerrain,
-            hdMaterials = false,
+            titleScenery = false,
+            sceneryDecorations = false,
+            hdMaterials: requestHdMaterials = false,
             roofCutawayGeometry: requestedRoofCutawayGeometry = false,
             smoothLocAnimations = false,
             smoothLocAnimationSteps = SMOOTHED_STEPS_PER_FRAME,
@@ -1622,7 +1609,6 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
 
         const locTypeLoader = state.locTypeLoader;
         const npcTypeLoader = state.npcTypeLoader;
-        const basTypeLoader = state.basTypeLoader;
         const textureLoader = state.textureLoader;
 
         const locModelLoader = state.locModelLoader;
@@ -1840,6 +1826,9 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 mapSize,
                 smoothTerrain,
                 locLoadType,
+                titleScenery && !shouldLoadPartial && !minimapOnly ? "title" :
+                    sceneryDecorations && !doorOnly && !minimapOnly ? "decorations" : undefined,
+                extraLocsInput,
             ));
         }
         // Inject extra locs (from LOC_ADD_CHANGE) into the built scene
@@ -1873,7 +1862,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             // Dynamic locs are added after SceneBuilder's normal lighting pass.
             // Light them before extracting render geometry so merge-normal locs
             // are converted from ModelData to Model.
-            if (!minimapOnly) scene.light(textureLoader, -50, -10, -50);
+            if (!minimapOnly) scene.light(textureLoader, -50, -10, -50, locModelLoader.nativeWorldLighting);
         }
         if (mapProfileEnabled) console.timeEnd(`build scene ${mapX},${mapY}`);
         // Sparse model misses return undefined; wait before packing a scene we'll discard.
@@ -1901,12 +1890,33 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
 
         // Terrain does not change for LOC_ADD_CHANGE packets. Keep it in the
         // primary mesh and put mutable non-door locs in their own mesh.
-        const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000, false, hdMaterials, roofCutawayGeometry);
-        const locSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000, false, hdMaterials, roofCutawayGeometry);
-        const doorSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 20000, false, hdMaterials, roofCutawayGeometry);
+        const hdMaterials = requestHdMaterials && !locModelLoader.nativeWorldLighting;
+        const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000, false, hdMaterials, locModelLoader.nativeWorldLighting, undefined, roofCutawayGeometry);
+        let underwater: SdMapData["underwater"];
+        const underwaterTextureIds = new Set<number>();
+        if (!isInstance && !shouldLoadPartial && state.cache.visualAssets?.underwater) {
+            build.check();
+            const native = buildHdpsUnderwaterMap(state.cache.visualAssets, scene, mapX, mapY, usedBorderSize,
+                state.cacheLoaderFactory, textureIdIndexMap);
+            if (native) {
+                const convert = (fragment: SceneFragment) => {
+                    const buffer = new SceneBuffer(textureLoader, textureIdIndexMap, fragment.vertexCount, false, false, true);
+                    buffer.appendFragment(fragment);
+                    for (const id of fragment.usedTextureIds) underwaterTextureIds.add(id);
+                    return buildLocGeometryData(buffer);
+                };
+                underwater = { geometry: convert(native.bed), background: convert(native.background),
+                    columns: native.columns, columnSize: native.columnSize };
+            }
+        }
+        const locSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000, false, hdMaterials, locModelLoader.nativeWorldLighting, undefined, roofCutawayGeometry);
+        const doorSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 20000, false, hdMaterials, locModelLoader.nativeWorldLighting, undefined, roofCutawayGeometry);
         locSceneBuf.setHeightBounds(scene);
         doorSceneBuf.setHeightBounds(scene);
         const coreSize = isInstance ? INSTANCE_SIZE : Scene.MAP_SQUARE_SIZE;
+        const terrainShadow = !isInstance && !shouldLoadPartial && state.cache.visualAssets
+            ? buildHdpsTerrainShadow(state.cache.visualAssets, scene, mapX, mapY, usedBorderSize, coreSize, maxLevel)
+            : undefined;
         const templateChunks = instanceInput?.templateChunks;
         const faceProfileAt = hdMaterials ? createHdLocFaceProfileResolver(baseX, baseY, templateChunks) : undefined;
 
@@ -1987,11 +1997,10 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 });
             }
         }
-        const { npcSceneBuf, npcs } = shouldLoadPartial
-            ? { npcSceneBuf: new SceneBuffer(textureLoader, textureIdIndexMap, 1, true), npcs: [] }
+        const { npcSceneBuf, npcs, stride: npcVertexStride }: ReturnType<typeof buildNpcGeometry> = shouldLoadPartial
+            ? { npcSceneBuf: new SceneBuffer(textureLoader, textureIdIndexMap, 1, true), npcs: [], stride: ACTOR_VERTEX_STRIDE }
             : buildNpcGeometry(
                   npcModelLoader,
-                  basTypeLoader,
                   textureLoader,
                   textureIdIndexMap,
                   npcInstances,
@@ -2001,6 +2010,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                   renderPosY != null
                       ? Math.floor(renderPosY * Scene.MAP_SQUARE_SIZE)
                       : mapY * Scene.MAP_SQUARE_SIZE,
+                  state.cache.pluginCaches?.has("hdps") === true,
               );
 
         // A late animation/NPC miss makes every packed output from this pass disposable.
@@ -2092,7 +2102,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                     const pushLoc = (id: number, flags: number): void => {
                         const locId = id | 0;
                         // Loc id 0 is a real loc (a multiloc, rebuilt when its varp changes).
-                        if (!(locId >= 0)) return;
+                        if (!(locId >= 0) || scene.visualSceneryIds.has(locId)) return;
                         const packedTypeRot =
                             ((((flags | 0) >> 6) & 0x3) << 6) | ((flags | 0) & 0x3f);
                         const packed = packedTypeRot & 0xff;
@@ -2135,6 +2145,9 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                                 } catch {}
                             }
                         }
+                    }
+                    for (const { id, attributes } of scene.scenerySourcesAt(lvl, sceneX, sceneY) ?? []) {
+                        pushLoc(id, ((attributes & 3) << 6) | (attributes >> 2));
                     }
                     const idx = ty * TILE_SIZE + tx;
                     perTileIds[idx] = ids;
@@ -2467,7 +2480,15 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
 
         const objSurfaceHeights = collectObjSurfaceHeights(scene);
 
+        for (const textureId of underwaterTextureIds) if (!loadedTextureIds.has(textureId) && !loadedTextures.has(textureId)) {
+            loadedTextures.set(textureId, textureLoader.getPixelsArgb(textureId, 128, true, 1.0));
+        }
+
         const transferables = [
+            ...(terrainShadow ? [terrainShadow.coverage.buffer] : []),
+            ...(underwater ? [underwater.columns.buffer,
+                ...Object.values(underwater.geometry).flatMap(row => ArrayBuffer.isView(row) ? [row.buffer] : []),
+                ...Object.values(underwater.background).flatMap(row => ArrayBuffer.isView(row) ? [row.buffer] : [])] : []),
             ...objSurfaceHeights.flat().map((buf) => buf.buffer),
             ...scene.tileRenderFlags.flat().map((buf) => buf.buffer),
             ...scene.tileOverlays.flat().map((buf) => buf.buffer),
@@ -2590,6 +2611,8 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 minimapIcons,
                 worldMapIcons,
 
+                underwater,
+                terrainShadow,
                 vertexStride: sceneBuf.vertexBuf.stride,
                 vertices,
                 indices,
@@ -2597,6 +2620,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 doorVertices,
                 doorIndices,
                 npcVertices,
+                npcVertexStride,
                 npcIndices,
 
                 modelTextureData,
@@ -2707,7 +2731,6 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
 
         const textureLoader = state.textureLoader;
         const npcModelLoader = state.npcModelLoader;
-        const basTypeLoader = state.basTypeLoader;
 
         let textureIds = textureLoader.getTextureIds().filter((id) => textureLoader.isSd(id));
         textureIds = textureIds.slice(0, 2047);
@@ -2724,14 +2747,14 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             return npcOwnerMapId(instance) === ownerMapId;
         });
 
-        const { npcSceneBuf, npcs } = buildNpcGeometry(
+        const { npcSceneBuf, npcs, stride } = buildNpcGeometry(
             npcModelLoader,
-            basTypeLoader,
             textureLoader,
             textureIdIndexMap,
             npcInstances,
             renderBaseTile ? renderBaseTile.x | 0 : mapX * Scene.MAP_SQUARE_SIZE,
             renderBaseTile ? renderBaseTile.y | 0 : mapY * Scene.MAP_SQUARE_SIZE,
+            state.cache.pluginCaches?.has("hdps") === true,
         );
 
         const vertices = npcSceneBuf.vertexBuf.byteArray().slice();
@@ -2761,6 +2784,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 mapY,
                 borderSize,
                 npcs,
+                stride,
                 vertices,
                 indices,
                 loadedTextures,

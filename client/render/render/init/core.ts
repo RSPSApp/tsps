@@ -291,6 +291,7 @@ export async function init(host: WebGLOsrsRendererHost, ): Promise<void> {
             PicoGL.FLOAT, // float u_fogHeight;
             PicoGL.FLOAT, // float u_fogBaseHeight;
             PicoGL.FLOAT, // float u_smoothBanding;
+            PicoGL.FLOAT, // float u_cameraHeight;
         ]);
 
         host.initFramebuffers();

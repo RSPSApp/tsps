@@ -88,6 +88,16 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
     private readonly minimapSources = new Map<number, SdMapLoaderInput>();
     private readonly minimapRequests = new Map<number, { source: SdMapLoaderInput; retryAt: number }>();
     private hdUnfocusedAt?: number;
+    private titleSceneryActive = false;
+
+    setTitleSceneryActive(liveTitle: boolean): void {
+        const active = liveTitle && !!this.osrsClient.loadedCache?.visualAssets;
+        if (active === this.titleSceneryActive) return;
+        this.titleSceneryActive = active;
+        // Map coordinates can overlap when switching between the title and another scene.
+        this.clearMaps();
+        this.clearMinimapSources();
+    }
 
     registerMinimapSource(data: SdMapData): void {
         const input = data.minimapInput;
@@ -402,6 +412,10 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
      */
     invalidateAnimationCaches(): void {}
 
+    visualAssetsRefreshing = false;
+
+    /** Rebuild renderer-owned resources after optional asset loaders change. */
+    async refreshVisualAssets(): Promise<void> { this.initCache(); }
     /** The colour palette was rebuilt: drop interface models and chatheads drawn with the old one. */
     invalidatePaletteCaches(): void {}
 

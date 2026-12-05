@@ -5,7 +5,7 @@ const cp = require('node:child_process');
 // Run against a secure Chrome tab with CDP_PORT set to your own debugging port.
 const root = require('node:path').resolve(__dirname, '../..');
 const esbuild = require(root + '/client/node_modules/esbuild'), WebSocket = require(root + '/client/node_modules/ws');
-async function probe(cases, codes) {
+async function probe(cases, codes, sceneUniformBytes) {
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter)
         throw Error('No WebGPU adapter');
@@ -17,7 +17,7 @@ async function probe(cases, codes) {
         device.queue.writeBuffer(b, 0, bytes); return b; };
     const results = [];
     try {
-    for (const [mode, original] of Object.entries(codes)) {
+    for (const [mode, { code: original, native }] of Object.entries(codes)) {
         const compilation = await device.createShaderModule({ code: original }).getCompilationInfo();
         const bad = compilation.messages.filter(m => m.type === 'error');
         if (bad.length)
@@ -32,7 +32,7 @@ async function probe(cases, codes) {
         }
         if (start < 0 || prefixEnd < 0) throw Error('Production NPC vertex prefix missing');
         const signature = original.slice(start, brace).replace(/\)\s*->/, ', @builtin(vertex_index) probeIndex: u32) ->').replace('DepthVertexOutput', 'ActorVertexOutput');
-        for (const test of cases) {
+        for (const test of cases.filter(test => test.native === native)) {
             const vertices = decode(test.vertices), labels = decode(test.labels), matrices = decode(test.matrices), expected = new Float32Array(decode(test.expected).buffer), count = expected.length / 3;
             const code = original.slice(0, start) + signature + '{' + original.slice(brace + 1, prefixEnd) + `\n var out: ActorVertexOutput;out.position=vec4<f32>((f32(probeIndex)+0.5)*2.0/${count}.0-1.0,0.0,0.0,1.0);out.v_color=vec4<f32>(vertex.pos,1.0);return out;\n}` + original.slice(end) + '\n@fragment fn fs_probe(input: ActorVertexOutput)->@location(0)vec4<f32>{return input.v_color;}';
             const module = device.createShaderModule({ code });
@@ -43,9 +43,11 @@ async function probe(cases, codes) {
                 { shaderLocation: 0, offset: 0, format: 'uint32x4' },
                 { shaderLocation: 3, offset: 16, format: 'uint32' },
             ];
-            if (signature.includes('a_hdMaterial')) attributes.push({ shaderLocation: 4, offset: test.authoredOffset, format: 'uint32' });
+            if (signature.includes('a_nativeNormal')) attributes.push({ shaderLocation: 4, offset: test.nativeNormalOffset, format: 'uint32' });
+            if (signature.includes('a_nativeAmbientFlags')) attributes.push({ shaderLocation: 5, offset: test.nativeAmbientFlagsOffset, format: 'uint32' });
+            if (signature.includes('a_hdMaterial')) attributes.push({ shaderLocation: 7, offset: test.authoredOffset, format: 'uint32' });
             const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: entry, buffers: [{ arrayStride: test.stride, attributes }, { arrayStride: 4, attributes: [{ shaderLocation: 1, offset: 0, format: 'uint32' }] }] }, fragment: { module, entryPoint: 'fs_probe', targets: [{ format: 'rgba32float' }] }, primitive: { topology: 'point-list' } });
-            const scene = buffer(new Uint8Array(272), GPUBufferUsage.UNIFORM), rows = buffer(new Uint8Array(128), GPUBufferUsage.STORAGE), vbo = buffer(vertices, GPUBufferUsage.VERTEX), lbo = buffer(labels, GPUBufferUsage.VERTEX);
+            const scene = buffer(new Uint8Array(sceneUniformBytes), GPUBufferUsage.UNIFORM), rows = buffer(new Uint8Array(128), GPUBufferUsage.STORAGE), vbo = buffer(vertices, GPUBufferUsage.VERTEX), lbo = buffer(labels, GPUBufferUsage.VERTEX);
             const actor = device.createTexture({ size: [16, 1], format: 'rgba16uint', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
             device.queue.writeTexture({ texture: actor }, new Uint8Array(128), { bytesPerRow: 128 }, [16, 1]);
             const poseWidth = matrices.byteLength / 16, pose = device.createTexture({ size: [poseWidth, 1], format: 'rgba32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
@@ -88,8 +90,35 @@ async function probe(cases, codes) {
 (async () => {
     const out = cp.execFileSync(process.execPath, [root + '/client/node_modules/tsx/dist/cli.mjs', root + '/client/tests/npc-gpu-pose.test.ts'], { env: { ...process.env, NPC_GPU_CAPTURE: '1' }, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
     const cases = JSON.parse(out.split('\n').find(x => x.startsWith('NPC_GPU_CAPTURE=')).slice(16));
-    assert.equal(cases.length, 4, 'Capture scaled and unscaled idle/walk NPC meshes');
-    const bundled = esbuild.buildSync({ stdin: { contents: `import {createActorShaderModule} from '${root}/client/render/webgpu/shaders/actor.wgsl.ts';import {HD_SCENE_SHADERS} from '${root}/client/game/plugins/hd/webgpu/hdSceneShaders.ts';const d={createShaderModule:(x:any)=>x};export const codes={scene:createActorShaderModule(d as any,{alpha:false}).code,alpha:createActorShaderModule(d as any,{alpha:true}).code,hd:createActorShaderModule(d as any,{alpha:false,ext:HD_SCENE_SHADERS}).code,hdAlpha:createActorShaderModule(d as any,{alpha:true,ext:HD_SCENE_SHADERS}).code,depth:createActorShaderModule(d as any,{alpha:false,ext:HD_SCENE_SHADERS,depth:true}).code,depthAlpha:createActorShaderModule(d as any,{alpha:true,ext:HD_SCENE_SHADERS,depth:true}).code};`, loader: 'ts', resolveDir: root }, bundle: true, format: 'cjs', write: false }).outputFiles[0].text;
+    assert.equal(cases.filter(test => !test.native).length, 4, 'Capture compact idle/walk NPC meshes');
+    assert.equal(cases.filter(test => test.native).length, 4, 'Capture native idle/walk NPC meshes');
+    const sources = `
+        import { createActorShaderModule } from './client/render/webgpu/shaders/actor.wgsl';
+        import { HD_SCENE_SHADERS } from './client/game/plugins/hd/webgpu/hdSceneShaders';
+        import { HDPS_SCENE_SHADERS } from './client/game/plugins/hdps/src/HdpsShader';
+        export { SCENE_UNIFORM_BYTES } from './client/render/webgpu/bindings';
+
+        const device = { createShaderModule: (options: any) => options };
+        const build = (alpha: boolean, ext?: typeof HD_SCENE_SHADERS, depth = false, native = false) =>
+            ({ code: createActorShaderModule(device as any, { alpha, ext, depth, native }).code, native });
+        export const codes = {
+            scene: build(false),
+            alpha: build(true),
+            hd: build(false, HD_SCENE_SHADERS),
+            hdAlpha: build(true, HD_SCENE_SHADERS),
+            depth: build(false, HD_SCENE_SHADERS, true),
+            depthAlpha: build(true, HD_SCENE_SHADERS, true),
+            hdps: build(false, HDPS_SCENE_SHADERS),
+            hdpsAlpha: build(true, HDPS_SCENE_SHADERS),
+            sceneNative: build(false, undefined, false, true),
+            hdNative: build(false, HD_SCENE_SHADERS, false, true),
+            depthNative: build(false, HD_SCENE_SHADERS, true, true),
+            hdpsNative: build(false, HDPS_SCENE_SHADERS, false, true),
+            hdpsAlphaNative: build(true, HDPS_SCENE_SHADERS, false, true),
+        };
+    `;
+    const bundled = esbuild.buildSync({ stdin: { contents: sources, loader: 'ts', resolveDir: root },
+        bundle: true, format: 'cjs', write: false }).outputFiles[0].text;
     const module = { exports: {} };
     new Function('module', 'exports', bundled)(module, module.exports);
     const codes = module.exports.codes;
@@ -110,5 +139,5 @@ async function probe(cases, codes) {
         if (result.errors.length || result.results.some(x => x.count !== x.drawn || x.max >= 1 / 1024))
             process.exitCode = 1;
     } ws.close(); });
-    ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: `(${probe.toString()})(${JSON.stringify(cases)},${JSON.stringify(codes)})`, awaitPromise: true, returnByValue: true } }));
+    ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: `(${probe.toString()})(${JSON.stringify(cases)},${JSON.stringify(codes)},${module.exports.SCENE_UNIFORM_BYTES})`, awaitPromise: true, returnByValue: true } }));
 })().catch(e => { console.error(String(e)); process.exitCode = 1; });

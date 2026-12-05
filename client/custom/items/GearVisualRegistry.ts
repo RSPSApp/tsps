@@ -1,6 +1,7 @@
 import {newGearVisuals,validateGearVisuals,sampleVisualGeometry,renderTexture} from "./GearVisualMath.mjs";
 import type { ModelData } from "../../rs/model/ModelData";
 import type { TextureLoader } from "../../rs/texture/TextureLoader";
+import { getVisualAssetRevision } from "../../common/cache/VisualAssetRevision";
 
 // Reserved atlas entries are present before login, so a dataset never reallocates the
 // world's textures or changes the layer indices already baked into map geometry.
@@ -15,6 +16,7 @@ const textures=new Map<number,any>();
 const owners=new Map<number,number[]>();
 const ownerTextures=new Map<number,number[]>();
 let time=0,frame=0;
+let textureCacheRevision = getVisualAssetRevision();
 let textureCache = new WeakMap<TextureLoader, Map<number, {
     row: object;
     size: number;
@@ -117,6 +119,10 @@ export const GearVisualRegistry={
         return data;
     },
     texturePixel(id: number, base: TextureLoader, size = 128): Int32Array | undefined {
+        if (textureCacheRevision !== getVisualAssetRevision()) {
+            textureCache = new WeakMap();
+            textureCacheRevision = getVisualAssetRevision();
+        }
         const row = textures.get(id);
         if (!row) return undefined;
         let cache = textureCache.get(base);

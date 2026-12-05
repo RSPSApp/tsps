@@ -73,3 +73,25 @@ test("identical NPC appearances share posed geometry without sharing their ident
     loader.clear();
     assert.equal(loader.getStats().geometryEntries, 0);
 });
+
+test("a recurring pose working set stops evicting itself while remaining memory bounded", () => {
+    const loader = new DynamicNpcAnimLoader(undefined, undefined, undefined, undefined, undefined, undefined, undefined);
+    // Logical byte costs model a few detailed native animation frames without
+    // allocating their vertex payloads merely to exercise the production LRU.
+    const pose = (key: string) => ({ key, npcTypeId: 1, seqId: 1, frameId: 0,
+        opaqueVertices: new Uint8Array(), opaqueIndices: new Int32Array(),
+        alphaVertices: new Uint8Array(), alphaIndices: new Int32Array(), approxBytes: 8 * 1024 * 1024 });
+    let rebuilt = 0;
+    const visit = (key: string) => {
+        if (!loader.getCachedGeometry(key)) { rebuilt++; loader.adoptGeometry(pose(key)); }
+    };
+    for (let loop = 0; loop < 3; loop++) for (const key of ["walk0", "walk1", "walk2"]) visit(key);
+    const warmed = rebuilt;
+    for (let loop = 0; loop < 3; loop++) for (const key of ["walk0", "walk1", "walk2"]) visit(key);
+    assert.equal(rebuilt, warmed, "revisiting an animation cycle must not rebuild every pose forever");
+    assert.equal(loader.getStats().geometryEntries, 3);
+    for (let loop = 0; loop < 3; loop++) for (let frame = 0; frame < 40; frame++) visit(`many-${frame}`);
+    assert.ok(loader.getStats().geometryBytes <= 128 * 1024 * 1024, "cache growth has a fixed upper memory bound");
+    loader.clear();
+    assert.equal(loader.getStats().geometryEntries, 0);
+});

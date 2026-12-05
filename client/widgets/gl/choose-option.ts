@@ -9,6 +9,8 @@ import { drawTextGL as UI_drawTextGL } from "../../widgets/components/TextRender
 import { GLRenderer } from "./renderer";
 import { openPluginMenu } from "../../ui/menu/menuEvents";
 import { menuOptionDisplayText } from "../../ui/menu/menuOptionDisplayText";
+import type { ContextMenuPaint } from "../WidgetAppearance";
+import { contextMenuColor, drawContextMenuFrame } from "./contextMenuFrame";
 
 /** The menu's "Choose Option" title, as shown. */
 const CHOOSE_OPTION_HEADER = (): string => menuOptionDisplayText("Choose Option");
@@ -144,7 +146,12 @@ const rowHitTopPx = (): number => MENU_ROW_HIT_TOP_OFFSET_PX + spacingAbovePx();
 const rowHitBottomPx = (): number => MENU_ROW_HIT_BOTTOM_OFFSET_PX + menuLayout.spacing - spacingAbovePx();
 // Ours: the scrollbar is a thin bar inside the menu's right border.
 const MENU_SCROLLBAR_WIDTH_PX = 3;
-const COL_SCROLLBAR_THUMB: [number, number, number, number] = [0x9e / 255, 0x95 / 255, 0x86 / 255, 1];
+const COL_SCROLLBAR_THUMB = contextMenuColor(0x9e9586);
+const COL_MENU_BG = contextMenuColor(0x5d5447);
+const COL_BLACK = contextMenuColor(0);
+const COL_TITLE_TEXT = 0x5d5447;
+const COL_TEXT_DEFAULT = 0xffffff;
+const COL_TEXT_HOVER = 0xffff00;
 
 // Oversized menus scroll by rows: scrollMax = (menuHeight - canvasHeight + 14) / 15.
 const MENU_SCROLL_HEIGHT_PAD_PX = 14;
@@ -570,6 +577,7 @@ export function drawChooseOptionMenu(
         requestRender: () => void;
         onExamine?: (target?: any) => void;
         menuState?: MenuState;
+        paint?: ContextMenuPaint;
     },
 ) {
     const canvas = glr.canvas as HTMLCanvasElement & { __ui?: any; __clicks?: any };
@@ -694,14 +702,6 @@ export function drawChooseOptionMenu(
         unregisterMenuTargets(ui.__menuTargetCount | 0, ui.__menuSubTargetCount | 0);
         opts.requestRender();
     };
-
-    // Colors (menu fill color 0x5D5447,
-    // title bg black, hover yellow, default white, option shadow black)
-    const COL_MENU_BG: [number, number, number, number] = [0x5d / 255, 0x54 / 255, 0x47 / 255, 1];
-    const COL_BLACK: [number, number, number, number] = [0, 0, 0, 1];
-    const COL_TITLE_TEXT = 0x5d5447;
-    const COL_TEXT_DEFAULT = 0xffffff;
-    const COL_TEXT_HOVER = 0xffff00;
 
     const cssW = canvas?.clientWidth || canvas?.offsetWidth || 0;
     const cssH = canvas?.clientHeight || canvas?.offsetHeight || 0;
@@ -967,7 +967,7 @@ export function drawChooseOptionMenu(
     const mouseX = keyboardPoint?.x ?? (ui.mouseX | 0) as number;
     const mouseY = keyboardPoint?.y ?? (ui.mouseY | 0) as number;
 
-    drawMenuLevel(glr, opts, menu, {
+    drawMenuLevel(glr, opts.fontLoader, menu, {
         rect: menuRect,
         entries: menu.entries,
         headerText: CHOOSE_OPTION_HEADER(),
@@ -979,13 +979,13 @@ export function drawChooseOptionMenu(
         uiScale: s,
         mouseX,
         mouseY,
-        colors: { COL_MENU_BG, COL_BLACK, COL_TITLE_TEXT, COL_TEXT_DEFAULT, COL_TEXT_HOVER },
+        paint: opts.paint,
     });
 
     // The open submenu draws after (above) the parent, but only while its parent
     // row is on-screen (Client.drawOriginalMenu draws it inside the visible row).
     if (openSubEntry && rt.subRect && rt.openSubMenuIndex - rt.menuScroll >= 0) {
-        drawMenuLevel(glr, opts, menu, {
+        drawMenuLevel(glr, opts.fontLoader, menu, {
             rect: rt.subRect,
             entries: openSubEntry.subEntries!,
             headerText: openSubEntry.target || "",
@@ -995,7 +995,7 @@ export function drawChooseOptionMenu(
             uiScale: s,
             mouseX,
             mouseY,
-            colors: { COL_MENU_BG, COL_BLACK, COL_TITLE_TEXT, COL_TEXT_DEFAULT, COL_TEXT_HOVER },
+            paint: opts.paint,
         });
     }
 }
@@ -1011,23 +1011,19 @@ function drawMenuScrollbar(
     scroll: number,
     scrollMax: number,
     s: number,
+    color: [number, number, number, number],
 ): void {
     const width = sp(MENU_SCROLLBAR_WIDTH_PX, s);
     const trackH = Math.max(1, Math.min(optionsHeight, (hostH | 0) - trackTop));
     const visibleRows = Math.max(1, entryCount - scrollMax);
     const thumbH = Math.max(width, Math.round((trackH * visibleRows) / entryCount));
     const thumbY = trackTop + Math.round(((trackH - thumbH) * scroll) / scrollMax);
-    glr.drawRect(right - width, thumbY, width, thumbH, COL_SCROLLBAR_THUMB);
+    glr.drawRect(right - width, thumbY, width, thumbH, color);
 }
 
 function drawMenuLevel(
     glr: GLRenderer,
-    opts: {
-        fontLoader: FontLoader;
-        requestRender: () => void;
-        onExamine?: (target?: any) => void;
-        menuState?: MenuState;
-    },
+    fontLoader: FontLoader,
     menu: { follow?: boolean },
     level: {
         rect: MenuRect;
@@ -1042,19 +1038,13 @@ function drawMenuLevel(
         uiScale: number;
         mouseX: number;
         mouseY: number;
-        colors: {
-            COL_MENU_BG: [number, number, number, number];
-            COL_BLACK: [number, number, number, number];
-            COL_TITLE_TEXT: number;
-            COL_TEXT_DEFAULT: number;
-            COL_TEXT_HOVER: number;
-        };
+        paint?: ContextMenuPaint;
     },
 ): void {
     const canvas = glr.canvas as HTMLCanvasElement & { __clicks?: any };
     const clicks = canvas.__clicks;
     const s = level.uiScale;
-    const { rect, entries, scroll, colors } = level;
+    const { rect, entries, scroll, paint } = level;
     const left = rect.x | 0;
     const top = rect.y | 0;
     const boxW = rect.w | 0;
@@ -1076,38 +1066,45 @@ function drawMenuLevel(
     const sHitInset = sp(MENU_HIT_TEST_INSET_PX, s);
     const sStroke = sp(1, s);
 
-    // Menu background fill (0x5D5447)
-    glr.drawRect(left, top, boxW, boxH, colors.COL_MENU_BG);
-    // Title background (black) at (x+1, y+1, w-2, 16)
-    glr.drawRect(left + sInset, top + sInset, boxW - sInset * 2, sTitleBgH, colors.COL_BLACK);
-    // Options area outline (black) at (x+1, y+18, w-2, h-19)
     const optX0 = left + sInset;
     const optY0 = top + sOutlineY;
     const optW = boxW - sInset * 2;
     const optH = boxH - sOutlineHSub;
-    glr.drawRect(optX0, optY0, optW, sStroke, colors.COL_BLACK);
-    glr.drawRect(optX0, optY0 + optH - sStroke, optW, sStroke, colors.COL_BLACK);
-    glr.drawRect(optX0, optY0, sStroke, optH, colors.COL_BLACK);
-    glr.drawRect(optX0 + optW - sStroke, optY0, sStroke, optH, colors.COL_BLACK);
-    if (menuLayout.scrollbar && (level.scrollMax ?? 0) > 0 && level.hostH) {
-        drawMenuScrollbar(glr, optX0 + optW - sStroke, optY0, optH, level.hostH, entries.length, scroll, level.scrollMax!, s);
+    if (paint) {
+        drawContextMenuFrame(glr, rect, s, paint);
+    } else {
+        glr.drawRect(left, top, boxW, boxH, COL_MENU_BG);
+        glr.drawRect(left + sInset, top + sInset, optW, sTitleBgH, COL_BLACK);
+        glr.drawRect(optX0, optY0, optW, sStroke, COL_BLACK);
+        glr.drawRect(optX0, optY0 + optH - sStroke, optW, sStroke, COL_BLACK);
+        glr.drawRect(optX0, optY0, sStroke, optH, COL_BLACK);
+        glr.drawRect(optX0 + optW - sStroke, optY0, sStroke, optH, COL_BLACK);
     }
+    const { scrollMax, hostH } = level;
+    if (menuLayout.scrollbar && scrollMax && hostH) {
+        const color = paint?.scrollbar === undefined ? COL_SCROLLBAR_THUMB : contextMenuColor(paint.scrollbar);
+        const thumbRight = paint ? left + boxW - sp(3, s) : optX0 + optW - sStroke;
+        const trackTop = paint ? top + sp(19, s) : optY0;
+        const trackHeight = paint ? boxH - sp(22, s) : optH;
+        drawMenuScrollbar(glr, thumbRight, trackTop, trackHeight, hostH, entries.length, scroll, scrollMax, s, color);
+    }
+    const hoverOverlay = paint?.hoverOverlay;
 
     // Title text baseline at (x+3, y+14)
     {
-        const titleFont = opts.fontLoader(FONT_TITLE);
+        const titleFont = fontLoader(FONT_TITLE);
         const maxAscent = (titleFont?.maxAscent ?? titleFont?.ascent ?? 0) | 0;
         const h = titleFont ? (titleFont.maxAscent + titleFont.maxDescent) | 0 : 16;
         UI_drawTextGL(
             glr,
-            opts.fontLoader,
+            fontLoader,
             level.headerText,
             left + sTitleTextX,
             (top + sTitleTextBase - Math.round(maxAscent * s)) | 0,
             Math.max(1, boxW - sTextWPad),
             Math.max(1, Math.round(h * s)),
             FONT_TITLE,
-            colors.COL_TITLE_TEXT,
+            paint?.text ?? COL_TITLE_TEXT,
             0,
             0,
             false,
@@ -1120,7 +1117,7 @@ function drawMenuLevel(
 
     // Entries (Client.drawLoggedIn menu entry layout); rows scrolled past the top
     // are culled, rows below the canvas clip naturally.
-    const optFont = opts.fontLoader(FONT_OPT);
+    const optFont = fontLoader(FONT_OPT);
     const optMaxAscent = (optFont?.maxAscent ?? optFont?.ascent ?? 0) | 0;
     const optH1 = optFont ? (optFont.maxAscent + optFont.maxDescent) | 0 : 16;
 
@@ -1166,21 +1163,27 @@ function drawMenuLevel(
 
         UI_drawTextGL(
             glr,
-            opts.fontLoader,
+            fontLoader,
             fullText,
             left + sTextX,
             textY,
             Math.max(1, boxW - sTextWPad),
             Math.max(1, Math.round(optH1 * s)),
             FONT_OPT,
-            hover ? colors.COL_TEXT_HOVER : colors.COL_TEXT_DEFAULT,
+            hover && !hoverOverlay ? COL_TEXT_HOVER : paint?.text ?? COL_TEXT_DEFAULT,
             0,
             0,
-            true,
+            !paint,
             1,
             resolveMenuIcon,
             s,
             s,
         );
+        if (hover && hoverOverlay) {
+            const inset = sp(3, s);
+            const gutter = menuLayout.scrollbar && scrollMax ? sp(MENU_SCROLLBAR_WIDTH_PX, s) : 0;
+            glr.drawRect(left + inset, rowRect.y, boxW - inset * 2 - gutter, rowRect.h,
+                contextMenuColor(hoverOverlay.color, hoverOverlay.opacity));
+        }
     }
 }

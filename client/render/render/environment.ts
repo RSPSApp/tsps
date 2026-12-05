@@ -76,9 +76,11 @@ const NATIVE_VOID = [0, 0, 0];
 /** The area's sky colour while a plugin draws an atmosphere; the native black void otherwise. */
 export function skyColorTarget(
     host: EnvironmentHost,
-    plugins: (Parameters<typeof sceneAtmosphereEnabled>[0] & { hdSettings?(): Readonly<HdOptions> | undefined }) | undefined,
+    plugins: (Parameters<typeof sceneAtmosphereEnabled>[0] & { hdSettings?(): Readonly<HdOptions> | undefined; sceneSkyColor?(): readonly [number, number, number] | undefined }) | undefined,
     tileX: number, tileY: number,
 ): readonly number[] {
+    const override = plugins?.sceneSkyColor?.();
+    if (override) return override;
     if (!sceneAtmosphereEnabled(plugins)) return NATIVE_VOID;
     return environmentSkyColor(environmentAt(host, tileX, tileY), plugins?.hdSettings?.());
 }

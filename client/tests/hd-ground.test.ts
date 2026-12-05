@@ -107,7 +107,7 @@ test("roof cutaway keeps HD terrain blending on its independently culled upper t
     paintGround(scene, 1, 1, 1, 10, 2);
     paintGround(scene, 1, 2, 1);
     const batched = new SceneBuffer({} as any, new Map(), 32, false, true);
-    const cutaway = new SceneBuffer({} as any, new Map(), 32, false, true, true);
+    const cutaway = new SceneBuffer({} as any, new Map(), 32, false, true, false, undefined, true);
     batched.addTerrain(scene, 1, 3, 2);
     cutaway.addTerrain(scene, 1, 3, 2);
     for (const far of [false, true]) {

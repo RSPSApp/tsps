@@ -1,15 +1,15 @@
 import type { Frustum } from "../game/Frustum";
-import { ACTOR_VERTEX_STRIDE } from "./buffer/ActorNormals";
+import { ACTOR_VERTEX_STRIDE, type ActorVertexStride } from "./buffer/ActorNormals";
 
 /** Final CPU pose: yaw-independent radius and vertical limits, in model units. */
 export type ActorBounds = readonly [radius: number, minY: number, maxY: number];
 
-export function packedActorBounds(opaque: Uint8Array, alpha: Uint8Array): ActorBounds | undefined {
+export function packedActorBounds(opaque: Uint8Array, alpha: Uint8Array, stride: ActorVertexStride = ACTOR_VERTEX_STRIDE): ActorBounds | undefined {
     let radiusSquared = 0, minY = Infinity, maxY = -Infinity;
     for (const vertices of [opaque, alpha]) {
-        if (vertices.byteLength % ACTOR_VERTEX_STRIDE !== 0) return undefined;
+        if (vertices.byteLength % stride !== 0) return undefined;
         const view = new DataView(vertices.buffer, vertices.byteOffset, vertices.byteLength);
-        for (let offset = 0; offset < vertices.byteLength; offset += ACTOR_VERTEX_STRIDE) {
+        for (let offset = 0; offset < vertices.byteLength; offset += stride) {
             const fractions = view.getUint32(offset + 16, true);
             const x = (view.getUint32(offset, true) >>> 17) - 16384 + (fractions & 1023) / 1024;
             const y = 16384 - (view.getUint32(offset + 4, true) & 32767) - ((fractions >>> 10) & 1023) / 1024;

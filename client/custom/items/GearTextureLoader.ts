@@ -7,7 +7,13 @@ export class GearTextureLoader implements TextureLoader {
     getTextureIndex(id:number):number{return isGearTextureId(id)?this.getTextureIds().indexOf(id):this.base.getTextureIndex(id);}
     isSmall(id:number):boolean{return isGearTextureId(id)?false:this.base.isSmall(id);}
     isSd(id:number):boolean{return isGearTextureId(id)||this.base.isSd(id);}
+    isSoftwareTexture(id: number): boolean {
+        return isGearTextureId(id) || (this.base.isSoftwareTexture?.(id) ?? this.base.isSd(id));
+    }
     isTransparent(id:number):boolean{return isGearTextureId(id)||this.base.isTransparent(id);}
+    isAlphaMasked(id: number): boolean {
+        return !isGearTextureId(id) && (this.base.isAlphaMasked?.(id) ?? false);
+    }
     getAverageHsl(id:number):number{return isGearTextureId(id)?127:this.base.getAverageHsl(id);}
     getAnimationUv(id:number):[number,number]{return isGearTextureId(id)?[0,0]:this.base.getAnimationUv(id);}
     getMaterial(id:number){return isGearTextureId(id)?{animU:0,animV:0,frameCount:1,animSpeed:0,alphaCutOff:.01}:this.base.getMaterial(id);}

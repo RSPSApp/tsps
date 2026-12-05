@@ -86184,16 +86184,17 @@
         {
           "type": "line",
           "speaker": "Ava",
-          "text": "Hello there and welcome to my humble abode. It's sadly rather more humble than I'd like, to be honest, although perhaps you can help with that?",
+          "text": "Hello and welcome to my humble abode. It's sadly rather more humble than I'd like, to be honest. Perhaps you can help with that?",
           "speaker_ids": [
             4407
           ]
         },
         {
           "type": "choice",
+          "prompt": "Start the Animal Magnetism quest?",
           "options": [
             {
-              "text": "I would be happy to make your home a better place.",
+              "text": "Yes.",
               "steps": [
                 {
                   "player": "I would be happy to make your home a better place."
@@ -86231,7 +86232,15 @@
                 {
                   "type": "line",
                   "speaker": "Ava",
-                  "text": "What I need is simple: a couple of undead chickens. You should be able to pick some up at the farm near Port Phasmatys. I'll use one for my bed, then see what I can make from the other in the way of a reward. I have some ideas involving infinite feathers.",
+                  "text": "What I need is simple: a couple of undead chickens. You should be able to pick some up at the farm near Port Phasmatys.",
+                  "speaker_ids": [
+                    4407
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Ava",
+                  "text": "I'll use one for my bed, then see what I can make from the other in the way of a reward. I have some ideas involving infinite feathers.",
                   "speaker_ids": [
                     4407
                   ]
@@ -86239,10 +86248,12 @@
                 {
                   "player": "Very well then, I shall await my mystery prize with bated breath."
                 }
-              ]
+              ],
+              "hook": "quest:animal-magnetism:start",
+              "quest": "Animal Magnetism"
             },
             {
-              "text": "I'm not much into interior design, to tell the truth.",
+              "text": "No.",
               "steps": [
                 {
                   "player": "I'm not much into interior design, to tell the truth."
@@ -86254,44 +86265,6 @@
                   "speaker_ids": [
                     4407
                   ]
-                }
-              ]
-            },
-            {
-              "text": "What's a nice girl like you doing in a place like this?",
-              "steps": [
-                {
-                  "player": "What's a nice girl like you doing in a place like this?"
-                },
-                {
-                  "type": "line",
-                  "speaker": "Ava",
-                  "text": "I'm not a nice girl. I'm a respectable scientist researching the interactions between ghosts and the force of pure science.",
-                  "speaker_ids": [
-                    4407
-                  ]
-                },
-                {
-                  "type": "line",
-                  "speaker": "Ava",
-                  "text": "I took over the position of assistant to the Professor upstairs, although, to be honest, his methods are somewhat eccentric. Did you head about the Ernest scandal?",
-                  "speaker_ids": [
-                    4407
-                  ]
-                },
-                {
-                  "player": "Ah, yes. I helped sort that out; he did seem a bit odd."
-                },
-                {
-                  "type": "line",
-                  "speaker": "Ava",
-                  "text": "You don't know the half of it - can you believe that he thinks he has proven Goldbach's First Conjecture using an optimised segmented sieve?",
-                  "speaker_ids": [
-                    4407
-                  ]
-                },
-                {
-                  "player": "Er, quite, Yes."
                 }
               ]
             }
@@ -86660,12 +86633,21 @@
                   "player": "I'm here about a quest."
                 },
                 {
-                  "player": "I have a message from your husband. He wants you to know that he still loves you, despite his ghostly state."
+                  "player": "I have a message from Malcolm. He wants you to know that he still loves you, despite his ghostly state."
                 },
                 {
                   "type": "line",
                   "speaker": "Alice",
                   "text": "The curse of undeath was so cruel; all the men out here succumbed, but Lyra and I were left alive.",
+                  "speaker_ids": [
+                    504,
+                    4422
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Alice",
+                  "text": "Ever since that day, I've not been able to speak to him.",
                   "speaker_ids": [
                     504,
                     4422
@@ -86692,14 +86674,62 @@
         {
           "type": "line",
           "speaker": "Alice",
-          "text": "Have you spoken to my husband yet?",
+          "text": "Hello. How can I help you?",
           "speaker_ids": [
             504,
             4422
           ]
         },
         {
-          "player": "I'm working on it"
+          "type": "choice",
+          "options": [
+            {
+              "text": "What are you selling?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "3G-rCF"
+                }
+              ]
+            },
+            {
+              "text": "Can you give me any Farming advice?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "bTGtes"
+                }
+              ]
+            },
+            {
+              "text": "I'm okay, thank you.",
+              "steps": [
+                {
+                  "player": "I'm okay, thank you."
+                }
+              ]
+            },
+            {
+              "text": "I'm here about a quest.",
+              "steps": [
+                {
+                  "player": "I'm here about that quest."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Alice",
+                  "text": "Have you spoken to my husband yet?",
+                  "speaker_ids": [
+                    504,
+                    4422
+                  ]
+                },
+                {
+                  "player": "I'm working on it"
+                }
+              ]
+            }
+          ]
         }
       ],
       "the-alive-undead-chickens-the-problem-a-matter-of-savings-talking-to-malcolm": [
@@ -86748,7 +86778,7 @@
         {
           "type": "line",
           "speaker": "Malcolm",
-          "text": "A warning to ya, too: annoy her and I'll haunt ya till yer hair turns white.",
+          "text": "A warning to ya, too: annoy her and I'll haunt ya til yer hair turns white.",
           "speaker_ids": [
             4411,
             4412,
@@ -86819,7 +86849,7 @@
                   "player": "I'm here about that quest."
                 },
                 {
-                  "player": "Your husband says he put the cash in the bank."
+                  "player": "Malcolm says he put the cash in the bank."
                 },
                 {
                   "type": "line",
@@ -86851,14 +86881,62 @@
         {
           "type": "line",
           "speaker": "Alice",
-          "text": "Have you asked him about the bank pass?",
+          "text": "Hello. How can I help you?",
           "speaker_ids": [
             504,
             4422
           ]
         },
         {
-          "player": "Not yet."
+          "type": "choice",
+          "options": [
+            {
+              "text": "What are you selling?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "3G-rCF"
+                }
+              ]
+            },
+            {
+              "text": "Can you give me any Farming advice?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "bTGtes"
+                }
+              ]
+            },
+            {
+              "text": "I'm okay, thank you.",
+              "steps": [
+                {
+                  "player": "I'm okay, thank you."
+                }
+              ]
+            },
+            {
+              "text": "I'm here about a quest.",
+              "steps": [
+                {
+                  "player": "I'm here about that quest."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Alice",
+                  "text": "Have you asked him about the bank pass?",
+                  "speaker_ids": [
+                    504,
+                    4422
+                  ]
+                },
+                {
+                  "player": "Not yet."
+                }
+              ]
+            }
+          ]
         }
       ],
       "the-alive-undead-chickens-the-problem-a-matter-of-bank-accounts-talking-to-malcolm-again": [
@@ -86950,7 +87028,7 @@
                   "player": "I'm here about that quest."
                 },
                 {
-                  "player": "He says he won't trust me with the bank pass."
+                  "player": "Malcolm says he won't trust me with the bank pass."
                 },
                 {
                   "player": "What if I gave some sort of altered ghostspeak amulet to him - surely that would work?"
@@ -86994,14 +87072,62 @@
         {
           "type": "line",
           "speaker": "Alice",
-          "text": "Have you found a way for me to talk to my husband yet?",
+          "text": "Hello. How can I help you?",
           "speaker_ids": [
             504,
             4422
           ]
         },
         {
-          "player": "I've not progressed at all, I'm afraid."
+          "type": "choice",
+          "options": [
+            {
+              "text": "What are you selling?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "3G-rCF"
+                }
+              ]
+            },
+            {
+              "text": "Can you give me any Farming advice?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "bTGtes"
+                }
+              ]
+            },
+            {
+              "text": "I'm okay, thank you.",
+              "steps": [
+                {
+                  "player": "I'm okay, thank you."
+                }
+              ]
+            },
+            {
+              "text": "I'm here about a quest.",
+              "steps": [
+                {
+                  "player": "I'm here about that quest."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Alice",
+                  "text": "Have you found a way for me to talk to my husband yet?",
+                  "speaker_ids": [
+                    504,
+                    4422
+                  ]
+                },
+                {
+                  "player": "I've not progressed at all, I'm afraid."
+                }
+              ]
+            }
+          ]
         }
       ],
       "the-alive-undead-chickens-obtaining-the-amulet-speaking-to-the-old-crone": [
@@ -87009,7 +87135,7 @@
           "player": "I'm here about the farmers east of here."
         },
         {
-          "player": "Alice and her husband are having trouble talking to one another and said you might be able to help."
+          "player": "Alice and her husband Malcolm are having trouble talking to one another and said you might be able to help."
         },
         {
           "type": "line",
@@ -87072,7 +87198,7 @@
         {
           "type": "line",
           "speaker": "Old crone",
-          "text": "The second amulet will be useful for the purpose you desire, though it won't work for any other ghost or human other than the farmer and his wife.",
+          "text": "The second amulet will be useful for the purpose you desire, though it won't work for any other ghost or human other than Malcolm and his wife.",
           "speaker_ids": [
             2996
           ]
@@ -87147,7 +87273,7 @@
         {
           "type": "line",
           "speaker": "Old crone",
-          "text": "Here you are; lucklily, I saved some of Alice's hair in case you were careless. Which you were.",
+          "text": "Here you are; luckily, I saved some of Alice's hair in case you were careless. Which you were.",
           "speaker_ids": [
             2996
           ]
@@ -87170,7 +87296,7 @@
         },
         {
           "type": "line",
-          "speaker": "Old Crone",
+          "speaker": "Old crone",
           "text": "Disgraceful! Deliver that amulet; a young lady's happiness depends upon it.",
           "speaker_ids": [
             2996
@@ -87193,14 +87319,62 @@
         {
           "type": "line",
           "speaker": "Alice",
-          "text": "Have you handed him an enhanced amulet?",
+          "text": "Hello. How can I help you?",
           "speaker_ids": [
             504,
             4422
           ]
         },
         {
-          "player": "I have obtained the amulet; I just haven't handed it over yet. So, it's looking good!"
+          "type": "choice",
+          "options": [
+            {
+              "text": "What are you selling?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "3G-rCF"
+                }
+              ]
+            },
+            {
+              "text": "Can you give me any Farming advice?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "bTGtes"
+                }
+              ]
+            },
+            {
+              "text": "I'm okay, thank you.",
+              "steps": [
+                {
+                  "player": "I'm okay, thank you."
+                }
+              ]
+            },
+            {
+              "text": "I'm here about a quest.",
+              "steps": [
+                {
+                  "player": "I'm here about that quest."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Alice",
+                  "text": "Have you handed him an enhanced amulet?",
+                  "speaker_ids": [
+                    504,
+                    4422
+                  ]
+                },
+                {
+                  "player": "I have obtained the amulet; I just haven't handed it over yet. So, it's looking good!"
+                }
+              ]
+            }
+          ]
         }
       ],
       "the-alive-undead-chickens-returning-to-alice-speaking-to-malcolm": [
@@ -87815,7 +87989,7 @@
         {
           "type": "line",
           "speaker": "Ava",
-          "text": "Go and talk to the Witch next door. She'd talk the hid legs off a donkey but she can select the iron with which is suitable for the chicken to interact.",
+          "text": "Go and talk to the Witch next door. She'd talk the hind legs off a donkey but she can select the iron with which it is suitable for the chicken to interact.",
           "speaker_ids": [
             4407
           ]
@@ -87992,7 +88166,7 @@
         {
           "type": "line",
           "speaker": "Ava",
-          "text": "I can see now why Fenkenstain prefers to work with dead folk. It can't be more frustrating than working with you.",
+          "text": "I can see now why Fenkenstrain prefers to work with dead folk. It can't be more frustrating than working with you.",
           "speaker_ids": [
             4407
           ]
@@ -88001,8 +88175,8 @@
       "magnetism-helpful-witch-using-hammer-on-selected-iron-without-being-in-rimmington-mine": [
         {
           "type": "message",
-          "text": "You aren't in the the right area for this to work.",
-          "id": "chd1_d"
+          "text": "You aren't in the right area for this to work.",
+          "id": "y4d9-9"
         }
       ],
       "magnetism-helpful-witch-using-hammer-on-selected-iron-without-facing-north": [
@@ -88175,7 +88349,7 @@
         {
           "type": "line",
           "speaker": "Ava",
-          "text": "Of course, you won't be able to pick your nose anymore, so I suppose you'll want to try the second option.",
+          "text": "Of course, you won't be able to pick your nose any more, so I suppose you'll want to try the second option.",
           "speaker_ids": [
             4407
           ]
@@ -89316,8 +89490,8 @@
       "the-bark-has-bite-a-slayer-s-perspective-failing-to-chop-an-undead-tree": [
         {
           "type": "message",
-          "text": "You almoust remove a suitable twig, but you don't quite manage it.",
-          "id": "xhpyWG"
+          "text": "You almost remove a suitable twig, but you don't quite manage it.",
+          "id": "bpSID6"
         }
       ],
       "the-bark-has-bite-a-slayer-s-perspective-successfully-chopping-an-undead-tree": [
@@ -89485,7 +89659,7 @@
         {
           "type": "line",
           "speaker": "Ava",
-          "text": "Your short-term memory loss worries me.  Combine the pattern with hard leather and some polished buttons, then hand the resulting container to me.",
+          "text": "Your short-term memory loss worries me. Combine the pattern with hard leather and some polished buttons, then hand the resulting container to me.",
           "speaker_ids": [
             4407
           ]
@@ -797033,8 +797207,13 @@
                           "steps": [
                             {
                               "type": "jump",
-                              "reference": "above",
-                              "id": "Scb974"
+                              "id": "Scb974",
+                              "steps": [
+                                {
+                                  "type": "call",
+                                  "branch": "jump-53a2ab8a51147549"
+                                }
+                              ]
                             }
                           ],
                           "id": "69-EYR"
@@ -797106,6 +797285,16 @@
       "using-items-on-malcolm-any-other-item": [
         {
           "npc": "Wot use is that there stuff to a ghosty like meself?"
+        }
+      ]
+    },
+    "branches": {
+      "jump-53a2ab8a51147549": [
+        {
+          "npc": "I'm not a charity here, ya know. Bad enough all you cow-killing folks are a'slaughterin' me beasts. Come back when ya have enough tokens."
+        },
+        {
+          "type": "end"
         }
       ]
     }
@@ -1591600,7 +1591789,7 @@
     "variants": {
       "standard-dialogue-after-the-completion-of-ernest-the-chicken": [
         {
-          "npc": "Hello deary. Don't worry, I'm friendly."
+          "npc": "Hello there, deary. Don't worry; I'm friendly."
         },
         {
           "player": "You look very familiar but I can't remember chatting to you before."
@@ -1591612,7 +1591801,7 @@
           "player": "Oh, well..."
         },
         {
-          "npc": "We still have a problem with local louts, though. Poisoning my fish, spilling my compost all over the place and causing a nuisance for the dear count."
+          "npc": "We still have a terrible problem with local louts, though. Poisoning my fish, spilling my compost all over the place and causing a nuisance for the dear count."
         },
         {
           "player": "I think..."

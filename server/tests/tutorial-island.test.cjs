@@ -24,7 +24,7 @@ let PluginManager, core, Player, NPCClass, TaskManager;
 before(async () => {
   await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(ROOT);
   ({ PluginManager } = require("../dist/plugins/PluginManager"));
-  // world.json ships the tutorial off; drop its switches so every default-on plugin loads.
+  // A checkout's world.local.json may switch plugins off; drop the switches so every default-on plugin loads.
   PluginManager.loadPluginSwitches = () => ({ switches: new Map() });
   const quiet = [console.log, console.info, console.debug, console.warn];
   console.log = console.info = console.debug = console.warn = () => {};
@@ -586,4 +586,61 @@ test("a new league or Grid Master character never starts the tutorial", () => {
     const at = player.getLocation();
     assert.ok(!(at.getX() >= 3072 && at.getX() <= 3135 && at.getY() >= 3064 && at.getY() <= 3135), `${profile} is not moved to the island`);
   }
+});
+
+// OSRS starts every new account on Tutorial Island and has Lumbridge as the first respawn point.
+test("the shipped world.json runs Tutorial Island and spawns in Lumbridge", () => {
+  const { resolvePluginEnabled } = require("../dist/plugins/PluginManager");
+  const shipped = JSON.parse(require("node:fs").readFileSync(path.join(ROOT, "data/definitions/world.json"), "utf8"));
+  const { switches, defaultEnabled } = PluginManager.parsePluginSwitches(shipped);
+  const plugin = require("../plugins/areas/TutorialIsland.plugin");
+  assert.equal(resolvePluginEnabled(switches, defaultEnabled, plugin.name, "TutorialIsland", plugin.enabled), true, "the island is on");
+  assert.deepEqual(shipped.spawn, { x: 3222, y: 3218, z: 0 }, "Lumbridge, where the tutorial's Home Teleport lands");
+});
+
+test("a test account's onboarding skip ends an unstarted tutorial at the world's spawn, with nothing", () => {
+  const T = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
+  const { STEP } = T;
+  const spawn = core.GameConstants.DEFAULT_LOCATION;
+  const completed = [];
+  T.api.onCustomEvent("tutorial:completed", ({ player: who }) => completed.push(who));
+  const items = (player) => player.getInventory().getItems().filter((item) => item && item.getId() > 0).length;
+
+  // A new account, as the login leaves it: on the island at the past-experience screen.
+  const { player, sent } = tutorialPlayer(undefined, spawn.getX(), spawn.getY());
+  PluginManager.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: true });
+  assert.equal(progress(player), STEP.PAST_EXPERIENCE);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3094, 3104], "the login starts on the island");
+  PluginManager.emitCustomEvent("account:skip-onboarding", { player });
+  assert.equal(T.isActive(player), false, "not doing the island");
+  assert.equal(progress(player) ?? null, null, "no progress, as on a world without the island");
+  assert.equal(sent.varps.get(PROGRESS_VARP), 0, "the client's tutorial varp is back to unstarted");
+  assert.equal(Number(player.getAttribute("quest.points")) || 0, 0, "Learning the Ropes is not completed: no quest point");
+  assert.ok(!sent.messages.some((line) => /completed a quest/i.test(String(line))), "nor announced");
+  assert.equal(completed.includes(player), true, "tutorial:completed is heard (the spellbook filter, a Hardcore world's arrival)");
+  assert.ok(player.getLocation().equals(spawn), `at the world's spawn: ${player.getLocation()}`);
+  assert.equal(items(player), 0, "no starter kit");
+  assert.equal(player.getDialogueManager().isActive(), false, "no welcome box");
+  sent.messages.length = 0;
+  PluginManager.emitCanTeleport(player);
+  assert.ok(!sent.messages.includes("You can't leave Tutorial Island yet."), "teleports are theirs again");
+
+  // The Gielinor Guide's first talk not had yet: still unstarted.
+  const { player: answered } = tutorialPlayer(STEP.GIELINOR_TALK, 3094, 3104);
+  PluginManager.emitCustomEvent("account:skip-onboarding", { player: answered });
+  assert.equal(T.isActive(answered), false);
+  assert.ok(answered.getLocation().equals(spawn));
+
+  // Past it, the account is doing the island: a later test login leaves it where it is.
+  const { player: started } = tutorialPlayer(30);
+  started.getInventory().adds(ITEM.NET, 1);
+  PluginManager.emitCustomEvent("account:skip-onboarding", { player: started });
+  assert.equal(progress(started), 30);
+  assert.deepEqual([started.getLocation().getX(), started.getLocation().getY()], [3102, 3095]);
+  assert.equal(amount(started, ITEM.NET), 1);
+
+  // A finished account is not moved.
+  const { player: done } = tutorialPlayer(STEP.COMPLETED, 3200, 3200);
+  PluginManager.emitCustomEvent("account:skip-onboarding", { player: done });
+  assert.deepEqual([done.getLocation().getX(), done.getLocation().getY()], [3200, 3200]);
 });

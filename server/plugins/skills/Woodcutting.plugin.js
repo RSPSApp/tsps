@@ -454,6 +454,11 @@ const TREES = [
     requiredLevel: 36,
     xpReward: 0,
     logMessage: "You cut a branch from the Dramen tree.",
+    // RSProx 105426/106212/106217: no swing line, the branch line is a game message (type 0)
+    // and each click cuts one branch, then the player stops.
+    swingLine: false,
+    logLineGame: true,
+    singleYield: true,
     logId: ItemIds.DRAMEN_BRANCH,
     objectIds: [ObjectIds.DRAMEN_TREE],
     cutChance: CUT_CHANCE.normal,
@@ -1382,7 +1387,7 @@ function startWoodcutting(player, treeObject, tree, activeSessions) {
     nextAnimationTick: woodcuttingTick + (tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS),
   });
 
-  sendSpam(player, namedLine(SWING_MESSAGE, tree));
+  if (tree.swingLine !== false) sendSpam(player, namedLine(SWING_MESSAGE, tree));
   player.performAnimation(new Animation(axe.animationId));
   // A timer running out on this tick rolls with the swing (the chop task has already run this tick).
   if (activeSessions.get(player).nextActionTick <= woodcuttingTick) processWoodcuttingTick(activeSessions, woodcuttingTick, player);
@@ -1483,7 +1488,7 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       // first roll (SkillActions.modalPause), on a timer still running if it runs out now.
       state.nextActionTick = firstRollTick(player, state.tree);
       state.nextAnimationTick = currentTick + (state.tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS);
-      sendSpam(player, namedLine(SWING_MESSAGE, state.tree));
+      if (state.tree.swingLine !== false) sendSpam(player, namedLine(SWING_MESSAGE, state.tree));
       player.performAnimation(new Animation(state.axe.animationId));
       if (currentTick < state.nextActionTick) continue;
     }
@@ -1531,7 +1536,10 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
         }
       }
       // A burnt log still says it was cut (rsprox captures 1637, 3996); a felling skip gives no log.
-      if (!felling.skipLog && isLog && state.tree.logLine !== false) sendSpam(player, logMessage(state.tree));
+      if (!felling.skipLog && isLog && state.tree.logLine !== false) {
+        if (state.tree.logLineGame) player.sendMessage(logMessage(state.tree));
+        else sendSpam(player, logMessage(state.tree));
+      }
       if (!felling.skipLog) rollTreeLeaves(player, state.tree);
       // Only the charged crystal axe doing the chopping spends a charge: one carried beside the axe in use (an infernal
       // axe ranked above it, or a dragon axe below the crystal's 50 Agility) is left alone, as Mining's pickaxe.
@@ -1562,6 +1570,10 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       });
       ClueNests.rollClueNests(player, state.tree);
       state.tree.onSuccess?.(player);
+      if (state.tree.singleYield) {
+        stopWoodcutting(activeSessions, player);
+        continue;
+      }
     }
 
     if (shouldDepleteTree(state)) {

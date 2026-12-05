@@ -33,7 +33,7 @@ module.exports = function registerLostCityQuest(api) {
     Equipment,
     Location,
     Animation, Graphic, Sound, TeleportType, TeleportHandler, Task, TaskManager, Direction,
-    CacheDefinitions,
+    DialogueChainBuilder, NpcDialogue, StatementDialogue,
   } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
 
@@ -291,11 +291,17 @@ module.exports = function registerLostCityQuest(api) {
     state.spirit = null;
     if (quest.getStage(killer) === STAGE_SPOKEN_SHAMUS) {
       quest.setStage(killer, STAGE_SPIRIT_DEFEATED);
-      killer.sendMessage("With the Tree spirit defeated, you may now chop the tree.");
+      // RSProx 105426/106212/106217: a mesbox (interface 229), not a game message.
+      killer.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new StatementDialogue(0, "With the Tree Spirit defeated you can now chop the tree.")));
     }
   }
 
-  /** Chopping the leprechaun's tree flushes Shamus out. */
+  /**
+   * Chopping the leprechaun's tree flushes Shamus out, silently, on the tile beside it (RSProx 106212:
+   * no game message, Shamus 1162 added at 3139,3211). He comes out at any stage once the quest is started,
+   * after completion too (RSProx 3175); chopping while he is out gets his "me house" line.
+   */
   function handleTreeChop(event) {
     if (event.objectId !== LEPRECHAUN_TREE_LOC_ID) return;
     const { player } = event;
@@ -304,8 +310,14 @@ module.exports = function registerLostCityQuest(api) {
       event.handled = true;
       return;
     }
-    if (quest.getStage(player) !== STAGE_STARTED) {
+    if (quest.getStage(player) < STAGE_STARTED) {
       player.sendMessage("It looks like an ordinary tree.");
+      event.handled = true;
+      return;
+    }
+    if (trackedNpc(player, "shamus")) {
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new NpcDialogue(0, SHAMUS_NPC_ID, "Hey! Yer big elephant! Don't go choppin' down me house, now!")));
       event.handled = true;
       return;
     }
@@ -316,7 +328,6 @@ module.exports = function registerLostCityQuest(api) {
       owner: player,
       ownerOnly: true,
     });
-    player.sendMessage("A leprechaun jumps out of the tree!");
     event.handled = true;
   }
 
@@ -326,7 +337,8 @@ module.exports = function registerLostCityQuest(api) {
     const { player } = event;
     const stage = quest.getStage(player);
     if (stage < STAGE_SPOKEN_SHAMUS) {
-      player.sendMessage("The tree has an ominous aura. You cannot bring yourself to chop it.");
+      // Wiki (Dramen branch).
+      player.sendMessage("The tree seems to have an ominous aura to it. You do not feel like chopping it down.");
       event.handled = true;
       return;
     }
@@ -341,13 +353,14 @@ module.exports = function registerLostCityQuest(api) {
       return;
     }
     if (stage === STAGE_SPOKEN_SHAMUS) {
-      spawnTrackedNpc(player, "spirit", {
+      // RSProx 106212/106217: the spirit is added at 2860,9737 shouting this overhead; no game message.
+      const spirit = spawnTrackedNpc(player, "spirit", {
         id: TREE_SPIRIT_NPC_ID,
         ...TREE_SPIRIT_TILE,
         owner: player,
         ownerOnly: true,
       });
-      player.sendMessage("A Tree spirit appears: 'You must defeat me before touching the tree!'");
+      spirit?.forceChat("You must defeat me before touching the tree!");
       event.handled = true;
       return;
     }
@@ -377,11 +390,11 @@ module.exports = function registerLostCityQuest(api) {
       event.handled = true;
       return;
     }
-    player.performAnimation(new Animation(CacheDefinitions.getSeqId("human_fletching")));
+    // RSProx 105426/106212: same-tick swap, no animation, no XP.
     player.getInventory().deleteNumber(DRAMEN_BRANCH_ITEM_ID, 1);
     player.getInventory().adds(DRAMEN_STAFF_ITEM_ID, 1);
     if (quest.getStage(player) === STAGE_TREE_CHOPPED) quest.setStage(player, STAGE_STAFF_MADE);
-    player.sendMessage("You carve the branch into a Dramen staff.");
+    player.sendMessage("You carve the branch into a staff.");
     event.handled = true;
   }
 

@@ -120,3 +120,42 @@ test("chinchompas throw and block with their own animations", async () => {
     assert.equal(byId.get(id).blockAnim, 3176, `item ${id} blocks with human_chinchompa_defend`);
   }
 });
+
+test('zombie axe Smash uses recorded battleaxe_crush while slash styles keep their own animation', async () => {
+  const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+  await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  require('../plugins/items/ItemDefinitionLoader.plugin').register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
+  const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { Equipment } = require('../dist/game/model/container/impl/Equipment');
+  const { Item } = require('../dist/game/model/Item');
+  const p = new Player(null);
+  p.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(ItemIdentifiers.ZOMBIE_AXE));
+  p.setWeapon(WeaponInterfaces.BATTLEAXE);
+  const slash = CacheDefinitions.getSeqId('godwars_godsword_zamorak_player');
+  const crush = CacheDefinitions.getSeqId('battleaxe_crush');
+  assert.equal(slash, 7004); assert.equal(crush, 3852);
+  // RSProx 3227: com_mode 1 -> 2 at 3763; the equipped player's next attack at 3765 is 3852.
+  for (const style of WeaponInterfaces.BATTLEAXE.getFightType()) {
+    p.setFightType(style);
+    const expected = style === FightType.BATTLEAXE_SMASH ? crush : slash;
+    assert.equal(p.getAttackAnim(), expected, `style slot ${style.getChildId()} against players`);
+    assert.equal(p.getAttackAnim({ isNpc: () => true }), expected, `style slot ${style.getChildId()} against NPCs`);
+  }
+  assert.equal(FightType.BATTLEAXE_SMASH.getBonusType(), 2, 'crush accuracy is unchanged');
+  assert.equal(FightType.BATTLEAXE_SMASH.getStyle(), FightStyle.AGGRESSIVE);
+  p.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(ItemIdentifiers.RUNE_BATTLEAXE));
+  p.setFightType(FightType.BATTLEAXE_SMASH);
+  assert.equal(p.getAttackAnim(), 401, 'ordinary battleaxes keep their existing Smash animation');
+});
+
+test('Zombie axe defends with the captured human_axe_block animation', () => {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { Equipment } = require('../dist/game/model/container/impl/Equipment');
+  const { Item } = require('../dist/game/model/Item');
+  const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
+  const p = new Player(null);
+  p.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(ItemIdentifiers.ZOMBIE_AXE));
+  assert.equal(CacheDefinitions.getSeqId('human_axe_block'), 397);
+  assert.equal(p.getBlockAnim(), 397);
+});

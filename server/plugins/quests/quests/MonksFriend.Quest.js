@@ -15,13 +15,18 @@
  * map, so the circle is an Area that spawns it on entry ("A ladder
  * mysteriously appears.") and removes it once the last player leaves. Because
  * 16680 is used by many dungeon entrances, the click handler is scoped to the
- * circle tile. The final Omad transcript shows the eight-rune item box before
- * the party; normal bags are paid there, while a full bag is settled by the
- * completion reward after the dancing overheads.
+ * circle tile.
+ *
+ * RSProx 105422, 105626, 105691 and 106076 (four full live runs) fix the
+ * hand-overs and the ending: every hand-over is an item box (objbox 193 with
+ * the item), never a game message; the "8 Law Runes" box is only a box, the
+ * runes arrive with varp 30 = 80 at completion; and the party is not a cutscene
+ * but twelve overheads three ticks apart with the dance (seq 818), Omad, the
+ * player and a monk in turn, with party balloons over the monastery yard.
  */
 module.exports = function registerMonksFriendQuest(api) {
-  const { Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Location, Boundary, GameObject } = api.core;
-  const { registerQuest, loadTranscripts } = require("../QuestRuntime");
+  const { Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Location, Boundary, GameObject, Animation } = api.core;
+  const { registerQuest } = require("../QuestRuntime");
 
   const PAGE = "Monk's Friend";
 
@@ -59,8 +64,39 @@ module.exports = function registerMonksFriendQuest(api) {
   const CAVE_LADDER_DESTINATION = new Location(2561, 9621, 0);
   const CAVE_LADDER_RETURN = new Location(2561, 3221, 0);
 
-  const DANCING_CUTSCENE_VARIANT = "brother-cedric-dancing-cutscene";
   const DANCING_CUTSCENE_ACTION_ID = "KiiD54";
+  /**
+   * The party as live plays it (RSProx 105422 ticks 984-1020, 105691 2237-2267): the overheads of
+   * the transcript's "brother-cedric-dancing-cutscene", each with the dance, three ticks apart from
+   * the tick "OK, let's party!" is continued; the quest completes three ticks after the last. The
+   * player keeps control throughout (105422 pops a balloon at 1011).
+   */
+  const PARTY_LINES = [
+    ["omad", "Party!"], ["player", "Woop!"], ["monk", "Yeah!"],
+    ["omad", "Let's boogie!"], ["player", "Oh baby!"], ["monk", "GO!"],
+    ["omad", "Get down!"], ["player", "Feel the rhythm!"], ["monk", "Dance!"],
+    ["omad", "Oh my!"], ["player", "Watch me go!"], ["monk", "You go!"],
+  ];
+  const PARTY_LINE_TICKS = 3;
+  const DANCE_ANIM = 818;
+  /** Party balloons (115-122 whole, +8 burst) over the monastery yard, RSProx 105422/105626/105691. */
+  const FIRST_BALLOON = 115;
+  const BALLOON_COLOURS = 8;
+  const POPPED_OFFSET = 8;
+  const BALLOON_COUNT = 16; // 16-17 per capture
+  const BALLOONS_PER_TICK = 4; // added over four or five ticks, from the tick after "Party!"
+  const BALLOON_TICKS = 199; // 105422: added 985-989, removed 1184-1188
+  const BURST_ANIM = 794; // human_stamp, 105422 tick 1025
+  const BURST_SOUND = 3252; // 105422 tick 1026, radius 12
+  const BURST_SOUND_RADIUS = 12;
+  // Every tile a balloon landed on in the three captures (de-instanced from their build areas).
+  const BALLOON_TILES = [
+    [2602, 3209], [2602, 3210], [2603, 3207], [2603, 3208], [2604, 3207], [2604, 3209], [2604, 3211],
+    [2605, 3207], [2605, 3209], [2605, 3213], [2605, 3214], [2605, 3215], [2605, 3216], [2605, 3217],
+    [2606, 3207], [2606, 3209], [2606, 3210], [2606, 3211], [2606, 3213], [2606, 3214], [2606, 3215],
+    [2606, 3217], [2607, 3210], [2607, 3212], [2607, 3213], [2607, 3214], [2607, 3215], [2607, 3216],
+    [2608, 3210], [2608, 3211], [2609, 3209], [2609, 3210], [2610, 3210], [2610, 3211],
+  ];
 
   const START_HOOK = "quest:monk-s-friend:start";
   const COMPLETE_ACTION_ID = "QwqMu_";
@@ -74,12 +110,17 @@ module.exports = function registerMonksFriendQuest(api) {
   const PARTY_DURATION_MS = 20 * 60 * 1000;
   const ARDOUGNE_MONK_NPC_ID = NpcIdentifiers.MONK_13;
   const RUNE_REWARD_COUNT = 8;
+  // Set by the older plugin when it paid the runes at the item box, so that save is not paid twice.
   const RUNE_REWARD_PAID_ATTRIBUTE = "monks-friend:rune-reward-paid";
-  const RUNE_REWARD_PENDING_ATTRIBUTE = "monks-friend:rune-reward-pending";
+  const BALLOON_KEY = {};
 
   let quest;
   // The hidden ladder exists only while the stone circle has a player in it.
   let hiddenLadder = null;
+  /** Party balloons on the ground, by "x,y". */
+  const balloons = new Map();
+  /** Players whose party overheads are playing. */
+  const partying = new Set();
 
   const hasItem = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
   const hasWood = (player) => hasItem(player, LOGS_ITEM_ID) || hasItem(player, PLANK_ITEM_ID);
@@ -162,9 +203,11 @@ module.exports = function registerMonksFriendQuest(api) {
     // The transcript page titles the party chatter "for 20 minutes"; after that
     // the named Brother Omad page is the source-backed post-quest variant.
     player.setAttribute(PARTY_UNTIL_ATTRIBUTE, Date.now() + PARTY_DURATION_MS);
-    // Settle the deferred full-bag handover here so quest:completed observers
-    // already see the paid state. The normal bag was paid at the rune box.
-    settleRuneReward(player);
+    // All four captures add the 8 law runes on the completion tick, not at the box.
+    if (Number(player.getAttribute(RUNE_REWARD_PAID_ATTRIBUTE)) !== 1) {
+      player.getInventory().forceAdd(player, new Item(LAW_RUNE_ITEM_ID, RUNE_REWARD_COUNT));
+      player.setAttribute(RUNE_REWARD_PAID_ATTRIBUTE, 1);
+    }
   }
 
   function partyActive(player) {
@@ -172,54 +215,89 @@ module.exports = function registerMonksFriendQuest(api) {
     return until > Date.now();
   }
 
-  function runeRewardPaid(player) {
-    return Number(player.getAttribute(RUNE_REWARD_PAID_ATTRIBUTE)) === 1;
+  const later = (key, ticks, action) => api.core.TaskManager.submit(new api.core.CountdownTask(key, ticks, action));
+  const isRegistered = (actor) => typeof actor?.isRegistered === "function" && actor.isRegistered() === true;
+
+  function removeBalloon(key, balloon) {
+    if (balloons.get(key) !== balloon) return;
+    balloons.delete(key);
+    api.getObjectManager().deregister(balloon.object, true);
   }
 
-  function runeRewardPending(player) {
-    return Number(player.getAttribute(RUNE_REWARD_PENDING_ATTRIBUTE)) === 1;
+  /** The yard's balloons: one set at a time, whoever's party started it. */
+  function releaseBalloons() {
+    if (balloons.size > 0) return;
+    const tiles = [...BALLOON_TILES].sort(() => Math.random() - 0.5).slice(0, BALLOON_COUNT);
+    tiles.forEach(([x, y], index) => {
+      later(BALLOON_KEY, 1 + Math.floor(index / BALLOONS_PER_TICK), () => {
+        const key = `${x},${y}`;
+        if (balloons.has(key)) return;
+        const colour = Math.floor(Math.random() * BALLOON_COLOURS);
+        const object = new GameObject(FIRST_BALLOON + colour, new Location(x, y, 0), 10, Math.floor(Math.random() * 4), null);
+        const balloon = { object, popping: false };
+        balloons.set(key, balloon);
+        api.getObjectManager().register(object, true);
+        later(BALLOON_KEY, BALLOON_TICKS, () => { if (!balloon.popping) removeBalloon(key, balloon); });
+      });
+    });
   }
 
-  function markRuneRewardPaid(player) {
-    player.setAttribute(RUNE_REWARD_PAID_ATTRIBUTE, 1);
-    player.setAttribute(RUNE_REWARD_PENDING_ATTRIBUTE, 0);
+  /** Burst, as 105422 ticks 1024-1027 show it: the stamp, then the burst loc and sound, then gone. */
+  function burstBalloon(player, location) {
+    const key = `${location.x},${location.y}`;
+    const balloon = balloons.get(key);
+    if (!balloon || location.z !== 0) return false;
+    if (balloon.popping) return true;
+    balloon.popping = true;
+    player.performAnimation(new Animation(BURST_ANIM));
+    later(BALLOON_KEY, 1, () => {
+      if (balloons.get(key) !== balloon) return;
+      const whole = balloon.object;
+      const popped = new GameObject(whole.getId() + POPPED_OFFSET, whole.getLocation().clone(), whole.getType(), whole.getFace(), null);
+      const objects = api.getObjectManager();
+      if (typeof objects.replaceInPlace === "function") objects.replaceInPlace(whole, popped);
+      else { objects.deregister(whole, true); objects.register(popped, true); }
+      balloon.object = popped;
+      api.core.Sounds?.playAreaSound?.({
+        soundId: BURST_SOUND, x: location.x, y: location.y, level: 0, radius: BURST_SOUND_RADIUS, source: player,
+      });
+      later(BALLOON_KEY, 1, () => removeBalloon(key, balloon));
+    });
+    return true;
   }
 
-  function canHoldRuneReward(player) {
-    const inventory = player.getInventory();
-    // Law runes stack, so an existing stack always takes the reward.
-    return inventory.getAmount(LAW_RUNE_ITEM_ID) > 0 || inventory.getFreeSlots() > 0;
+  function nearbyMonk(player) {
+    const list = player.getLocalNpcs?.();
+    const npcs = Array.isArray(list) ? list : list ? [...list.values()] : [];
+    const here = player.getLocation();
+    return npcs
+      .filter((npc) => isRegistered(npc) && npc.getId?.() === ARDOUGNE_MONK_NPC_ID)
+      .sort((a, b) => here.getDistance(a.getLocation()) - here.getDistance(b.getLocation()))[0];
   }
 
-  /**
-   * The canonical tbox handover is before the party. Pay the eight runes there
-   * when they fit; otherwise remember the deferred drop for the completion
-   * reward after the dancing. Both flags are persisted so a re-talk or relog
-   * cannot pay twice.
-   */
-  function grantRunesAtBox(player) {
-    if (runeRewardPaid(player) || runeRewardPending(player)) return;
-    if (!canHoldRuneReward(player)) {
-      player.setAttribute(RUNE_REWARD_PENDING_ATTRIBUTE, 1);
-      return;
-    }
-    const before = player.getInventory().getAmount(LAW_RUNE_ITEM_ID);
-    player.getInventory().adds(LAW_RUNE_ITEM_ID, RUNE_REWARD_COUNT);
-    if (player.getInventory().getAmount(LAW_RUNE_ITEM_ID) === before + RUNE_REWARD_COUNT) {
-      markRuneRewardPaid(player);
-    } else {
-      player.setAttribute(RUNE_REWARD_PENDING_ATTRIBUTE, 1);
-    }
-  }
-
-  /** Called from the completion reward after the dancing: settle once, or fall back if no box ran. */
-  function settleRuneReward(player) {
-    if (runeRewardPaid(player)) {
-      player.setAttribute(RUNE_REWARD_PENDING_ATTRIBUTE, 0);
-      return;
-    }
-    player.getInventory().forceAdd(player, new Item(LAW_RUNE_ITEM_ID, RUNE_REWARD_COUNT));
-    markRuneRewardPaid(player);
+  /** "OK, let's party!": the overheads, the balloons, and completion three ticks after the last line. */
+  function startParty(player, omad) {
+    if (partying.has(player)) return;
+    partying.add(player);
+    releaseBalloons();
+    PARTY_LINES.forEach(([who, text], index) => {
+      const say = () => {
+        if (!isRegistered(player)) return;
+        const actor = who === "player" ? player
+          : who === "omad" ? (isRegistered(omad) ? omad : null)
+            : nearbyMonk(player);
+        if (!actor) return;
+        actor.forceChat(text);
+        actor.performAnimation?.(new Animation(DANCE_ANIM));
+      };
+      if (index === 0) say();
+      else later(player, index * PARTY_LINE_TICKS, say);
+    });
+    later(player, PARTY_LINES.length * PARTY_LINE_TICKS, () => {
+      partying.delete(player);
+      if (!isRegistered(player)) return;
+      if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_FIXED_CART) quest.complete(player);
+    });
   }
 
   function omadVariant(stage, player) {
@@ -330,24 +408,19 @@ module.exports = function registerMonksFriendQuest(api) {
     }
   }
 
-  /** The transcript's hand-over messages consume the item and advance the stage. */
+  /** The transcript's hand-over messages show their item box, consume the item and advance the stage. */
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     const stage = quest.getStage(player);
-    // The rune item box is the canonical handover: normal bags are paid at the
-    // box; a full bag stays pending and is settled by the completion reward.
-    if (npcId === BROTHER_OMAD_NPC_ID && stepId === RUNE_BOX_MESSAGE_ID
-      && stage >= STAGE_FIXED_CART && stage < STAGE_COMPLETE) {
+    // Only a box: the runes come with completion (grantReward).
+    if (npcId === BROTHER_OMAD_NPC_ID && stepId === RUNE_BOX_MESSAGE_ID) {
       event.box = { items: [LAW_RUNE_ITEM_ID] };
-      grantRunesAtBox(player);
       return;
     }
-    // "Dancing cutscene begins" points at the cutscene's own transcript variant,
-    // which carries the completion action.
     if (stepId === DANCING_CUTSCENE_ACTION_ID) {
-      const steps = loadTranscripts(api)?.[PAGE]?.variants?.[DANCING_CUTSCENE_VARIANT];
       event.handled = true;
-      event.steps = Array.isArray(steps) ? steps : [];
+      event.end = true;
+      if (stage >= STAGE_FIXED_CART && !quest.isComplete(player)) startParty(player, event.npc);
       return;
     }
     if (stepId === COMPLETE_ACTION_ID) {
@@ -357,17 +430,15 @@ module.exports = function registerMonksFriendQuest(api) {
       return;
     }
     if (npcId === BROTHER_OMAD_NPC_ID && stepId === BLANKET_MESSAGE_ID && hasItem(player, CHILDS_BLANKET_ITEM_ID)) {
+      event.box = { items: [CHILDS_BLANKET_ITEM_ID] };
       player.getInventory().deleteNumber(CHILDS_BLANKET_ITEM_ID, 1);
-      player.sendMessage("You hand the monk the child's blanket.");
       if (stage < STAGE_RETURNED_BLANKET) quest.setStage(player, STAGE_RETURNED_BLANKET);
-      event.handled = true;
       return;
     }
     if (npcId === BROTHER_CEDRIC_NPC_ID && stepId === WATER_MESSAGE_ID && hasItem(player, JUG_OF_WATER_ITEM_ID)) {
+      event.box = { items: [JUG_OF_WATER_ITEM_ID] };
       player.getInventory().deleteNumber(JUG_OF_WATER_ITEM_ID, 1);
-      player.sendMessage("You hand the monk a jug of water.");
       if (stage < STAGE_GIVEN_WATER) quest.setStage(player, STAGE_GIVEN_WATER);
-      event.handled = true;
       return;
     }
     if (npcId === BROTHER_CEDRIC_NPC_ID && (stepId === LOGS_MESSAGE_ID || stepId === PLANK_MESSAGE_ID)) {
@@ -377,10 +448,9 @@ module.exports = function registerMonksFriendQuest(api) {
         event.handled = true;
         return;
       }
+      event.box = { items: [itemId] };
       player.getInventory().deleteNumber(itemId, 1);
-      player.sendMessage("You help Cedric repair the cart.");
       if (stage < STAGE_FIXED_CART) quest.setStage(player, STAGE_FIXED_CART);
-      event.handled = true;
     }
   }
 
@@ -397,6 +467,11 @@ module.exports = function registerMonksFriendQuest(api) {
   /** The ladders into and out of the thieves' cave. */
   function handleLadderInteraction(event) {
     const { objectId, player } = event;
+    if (objectId >= FIRST_BALLOON && objectId < FIRST_BALLOON + BALLOON_COLOURS && event.clickType === 1
+      && burstBalloon(player, event.location)) {
+      event.handled = true;
+      return;
+    }
     // 16680 is a common dungeon-entrance ladder; only our spawned circle one counts.
     if (objectId === HIDDEN_LADDER_LOC_ID && isHiddenLadder(event.location)) {
       player.moveTo(CAVE_LADDER_DESTINATION.clone());
@@ -410,7 +485,6 @@ module.exports = function registerMonksFriendQuest(api) {
   // No fixed starting value (a wall-clock deadline), but it must survive relog.
   api.persistAttribute(PARTY_UNTIL_ATTRIBUTE);
   api.persistAttribute(RUNE_REWARD_PAID_ATTRIBUTE, 0);
-  api.persistAttribute(RUNE_REWARD_PENDING_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
     key: "monks_friend",

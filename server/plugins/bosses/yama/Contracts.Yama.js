@@ -259,11 +259,34 @@ function strengthen(fight) {
   }
 }
 
-/** Every tick of a contract fight: the run energy it takes, and the loss at none. */
+/** Every tick of a contract fight: the prayers it turns off, the run energy it takes, the loss at none. */
 function process(fight) {
+  if (!fight.contract || fight.over) return;
+  severPrayers(fight);
   const drain = fight.rules.player.energyDrain;
-  if (!drain || fight.over || fight.state === "summoning") return;
+  if (!drain || fight.state === "summoning") return;
   if (fight.tick % drain.everyTicks === 0) takeEnergy(fight, drain.units);
+  // Wiki: at 0% run energy the challenger dies, whatever they heal meanwhile.
+  const { player } = fight;
+  if (player.getRunEnergyUnits() <= 0 && player.getHitpoints() > 0) Hits.damage(player, player.getHitpoints());
+}
+
+/** Divine Severance: a protection prayer goes off once it has been on for its ticks, however it came on. */
+function severPrayers(fight) {
+  const ticks = fight.rules.player.protectionOffAfterTicks;
+  if (!ticks) return;
+  const { PrayerHandler } = Common.core;
+  const since = fight.prayersOnSince ??= new Map();
+  for (const prayer of PrayerHandler.PROTECTION_PRAYERS) {
+    if (!PrayerHandler.isActivated(fight.player, prayer)) {
+      since.delete(prayer);
+      continue;
+    }
+    if (!since.has(prayer)) since.set(prayer, fight.tick);
+    if (fight.tick - since.get(prayer) < ticks) continue;
+    since.delete(prayer);
+    PrayerHandler.deactivatePrayer(fight.player, prayer);
+  }
 }
 
 /** Yama's damage on the challenger, as it lands. */
@@ -274,14 +297,9 @@ function hurt(fight, amount) {
 
 function takeEnergy(fight, units) {
   const { player } = fight;
-  if (fight.forfeited || units <= 0) return;
-  const left = Math.max(0, Math.min(FULL_ENERGY_UNITS, player.getRunEnergyUnits()) - units);
-  player.setRunEnergyUnits(left);
+  if (units <= 0) return;
+  player.setRunEnergyUnits(Math.max(0, Math.min(FULL_ENERGY_UNITS, player.getRunEnergyUnits()) - units));
   player.getPacketSender().sendRunEnergy();
-  if (left > 0) return;
-  // Wiki: at 0% run energy the challenger dies.
-  fight.forfeited = true;
-  Hits.damage(player, player.getHitpoints());
 }
 
 /** The kill: the overlay goes and the contract is fulfilled, before the success count (captured). */
@@ -296,7 +314,8 @@ function loot(fight, drops) {
   if (!fight.contract) return drops;
   const { player, rules } = fight;
   const contract = list()[fight.contract.key];
-  const rows = rules.loot === "reward" ? [] : [...drops];
+  // `drops` is his roll: under a reward contract only its unique and tertiary rows (noStandardLoot).
+  const rows = [...drops];
   const reward = [...contract.reward];
   if (fight.contract.choice) reward.push([fight.contract.choice, 1]);
   for (const [itemId, amount] of reward) {
@@ -311,26 +330,28 @@ function loot(fight, drops) {
 }
 
 /**
- * A reward contract's kill rolls none of his own loot (Wiki). Emptied as the roll is made
- * ("npc-drops:add", before anything reads the drops: the valuable-drop line, the collection log).
+ * A reward contract's kill skips his standard loot; the unique and tertiary rolls stay (Wiki:
+ * uniques can drop from any contracted fight; rsprox 799: a dossier beside the reward). Done as
+ * the roll is made ("npc-drops:add", before anything reads the drops: the valuable-drop line,
+ * the collection log).
  */
 function noStandardLoot(event) {
   const fight = event.npc?.__yamaFight;
-  if (fight?.contract && fight.rules.loot === "reward") event.drops.length = 0;
+  if (!fight?.contract || fight.rules.loot !== "reward") return;
+  const request = { player: event.player, npc: event.npc, npcId: event.npcId, source: null };
+  Common.api.emitCustomEvent("npc-drops:describe", request);
+  const table = request.source?.table;
+  const { keepSections } = Common.data.contracts;
+  const kept = new Set([
+    ...(table?.entries ?? []).filter((entry) => keepSections.includes(entry.section)),
+    ...(table?.tertiary ?? []),
+  ].map((entry) => entry.item_id));
+  const rows = event.drops.filter((row) => kept.has(row.itemId));
+  event.drops.length = 0;
+  event.drops.push(...rows);
 }
 
 // ------------------------------------------------------------------ the challenger under a contract
-
-/** Divine Severance: a protection prayer goes off again shortly after it is turned on. */
-function severPrayer({ player, prayerId }) {
-  const fight = fightOf(player);
-  const ticks = fight?.rules.player.protectionOffAfterTicks;
-  const { PrayerHandler } = Common.core;
-  if (!ticks || !PrayerHandler.PROTECTION_PRAYERS.includes(prayerId)) return;
-  fight.at(ticks, () => {
-    if (PrayerHandler.isActivated(player, prayerId)) PrayerHandler.deactivatePrayer(player, prayerId);
-  });
-}
 
 /** Sensory Clouding: the challenger's weapons reach half as far. */
 function shortenReach(event) {
@@ -420,7 +441,12 @@ function assembleSigil(event) {
     return;
   }
   for (const piece of sigil.pieces) inventory.delete(piece, 1);
-  inventory.add(new Common.core.Item(sigil.item, 1));
+  // Captured: the sigil takes the used piece's slot.
+  inventory.setItem(event.usedItemSlot, new Common.core.Item(sigil.item, 1));
+  inventory.refreshItems();
+  player.performAnimation(new Common.core.Animation(sigil.anim));
+  player.performGraphic(Hits.graphic(sigil.spot));
+  Hits.sound(player, { id: sigil.sound });
   const { DialogueChainBuilder, ItemStatementDialogue } = Common.core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, sigil.item, sigil.message)));
 }
@@ -434,7 +460,6 @@ function attachContracts(api) {
   api.onCustomEvent("npc-dialogue:choice", followChoice);
   api.onCustomEvent("npc-dialogue:action", followMessages);
   api.onCustomEvent("npc-drops:add", noStandardLoot);
-  api.onCustomEvent("prayer:activated", severPrayer);
   api.onCustomEvent("stats:heal", lessHealing);
   api.onCustomEvent("skills:restore", lessPrayer);
   api.onCombatAttackDistance(shortenReach);
@@ -447,5 +472,5 @@ function attachContracts(api) {
 
 module.exports = {
   attachContracts, byItem, fightOf, read, take, strengthen, process, hurt, fulfil, loot, showOverlay, closeOverlay, afterFade,
-  burning, missingPercent, drainRate,
+  burning, missingPercent, drainRate, noStandardLoot, lessHealing, lessPrayer,
 };

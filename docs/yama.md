@@ -152,19 +152,18 @@ Sources: Wiki (Yama#Contracts, the contracts' pages, Purifying sigil); rsprox 79
 
 | Contract | Rules | Reward |
 | --- | --- | --- |
-| Divine severance | A protection prayer goes off 2 ticks after it is turned on; prayers block his standard attacks outright; a flare of 81 hitpoints every 20 ticks beside the usual ones; an explosion kills. | Purifying sigil (right), the contract again |
-| Bloodied blows | 3,000 hitpoints; four flares, two of them hurt; no sure max hit on a flare; 5% of a cast through prayer in phase 3; Wretched Strength: the challenger's hit on Yama is at least their max x the percent of health they miss, his roll grows by the percent of his own; a second pair of flares on turn 3. | Purifying sigil (middle), the contract again |
+| Divine severance | A protection prayer goes off once it has been on for 2 ticks; prayers block his standard attacks outright; phase 3's flares have 81 hitpoints, and one more of 81 comes every 20 ticks beside the usual ones (captured: rsprox 799); an explosion kills. | Purifying sigil (right), the contract again |
+| Bloodied blows | 3,000 hitpoints; four flares, two of them hurt; a hit on a flare still always lands, but not always at its max; 5% of a cast through prayer in phase 3; Wretched Strength: the challenger's hit on Yama is at least their max x the percent of health they miss, his roll grows by the percent of his own; a second pair of flares on turn 3. | Purifying sigil (middle), the contract again |
 | Glyphic attenuation | 2,875 hitpoints; +80 crush defence (+108 in phase 3) and +666 otherwise; a glyph protects for 3 ticks and burns or drains three times as much; the prayer bonus adds 1.55% damage a point and speeds the prayer drain up (a point per 60 - 2 x bonus of drain effect, 40 at least). | Purifying sigil (bottom), the contract again |
 | Forfeit breath | 1% run energy every 4 ticks (25 units a tick, and none comes back by itself) and 1% per point of his damage; at 0% the challenger dies; phase 1 has phase 2's waves and streaks. | Purifying sigil (top), the contract again |
 | Sensory clouding | 17% of a cast through prayer in every phase; he chases in every phase; an explosion kills; weapon ranges are halved. | Purifying sigil (left), the contract again |
-| Oathplate, Shard, Catalyst, Worm, Harmony acquisition | Healing and prayer restoration halved; four flares in place of two; Shadow Crash has five crashes. Shard: his standard attacks take a random element. Worm: phase 3's flares have 140 hitpoints. | The chosen oathplate piece; 45 shards; 2,000 aether catalyst; 250 diabolic worms; the soulflame horn |
+| Oathplate, Shard, Catalyst, Worm, Harmony acquisition | Healing and prayer restoration halved; four flares in place of two, in phase 3 too (captured: rsprox 799, Shard); Shadow Crash has five crashes. Shard: his standard attacks take a random element. Worm: phase 3's flares have 140 hitpoints. | The chosen oathplate piece; 45 shards; 2,000 aether catalyst; 250 diabolic worms; the soulflame horn |
 | Familiar acquisition | 17% of a cast through prayer in phase 3; a flare of 81 hitpoints every 20 ticks in phase 3; no healing or prayer restoration; special attack energy returns twice as fast and special attacks always hit. | His loot as usual, Yami at 1/100, the contract again |
 
-The sigil contracts also have two standard attacks before a special in place of three, and phase 1's specials land a tick sooner (Wiki). A reward contract leaves its reward in place of his loot (Wiki). The five sigil pieces, used on one another with all five carried, make the Purifying sigil ("The sigil stitches together as the pieces touch, ...", Wiki).
+The sigil contracts also have two standard attacks before a special in place of three, and phase 1's specials land a tick sooner (Wiki). A reward contract leaves its reward in place of his standard loot; the unique and tertiary rolls stay (Wiki: uniques can drop from any contracted fight; rsprox 799: a dossier beside the reward on its six contract kills). The five sigil pieces, used on one another with all five carried, make the Purifying sigil (Wiki). Captured (rsprox 799, tick 4877): the item box "The sigil stitches together as the pieces touch, ...", the player's sequence 4462 with spot 759 and sound 140, and the sigil in the used piece's slot.
 
 Recorded differences (the Wiki's value is used):
 
-- A sigil contract's kill also dropped a dossier in rsprox 799; the Wiki gives the piece and the contract only.
 - Glyphic's glyph protection: the fade message came 2 ticks after the absorb in rsprox 799; Wiki 3.
 - Forfeit's run energy fell 26 units a tick in rsprox 799 (183 packets), with no natural restoration; the Wiki's 1% every 4 ticks is 25 a tick, which is used, a tick at a time.
 - Bloodied's phase 3 casts through prayer fit 6% in the scim.gg captures; Wiki 5%.
@@ -186,7 +185,7 @@ Recorded differences (the Wiki's value is used):
 ## Not in yet
 
 - Duo fights.
-- Under Forfeit Breath, phase 2's own doubled waves and streaks; under the acquisition contracts, the Wiki's more frequent waves and streaks.
+- Contract rules the Wiki lists that are not in: under the acquisition contracts, Shadow Crash through the whole fight (here in phase 3 only) and more frequent waves and streaks; Oathplate's and Harmony's shadow pool left by the centre fireball; Shard's stronger incantations; Glyphic's disabled ruby and diamond bolt effects; Divine's continuous flares counting as specials for the next glyph attack; the sigil contracts' faster glyphs; Familiar's doubled energy for Death Charge and surge potions; Forfeit's doubled phase 2 hazards. Each needs a recording of its timing first.
 - What the Purifying sigil is then used for.
 - Chat heads' expressions (the dialogue plays with the calm head).
 - The hiscores interface from "Do you keep any record of our fights?".

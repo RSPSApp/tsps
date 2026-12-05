@@ -47,7 +47,7 @@ function beat(fight) {
   } else {
     cast();
   }
-  if (rules.flares.beats.includes(position)) Flares.spawn(fight, 2);
+  if (rules.flares.beats.includes(position)) Flares.spawn(fight, rules.flares.phase3Count);
   const due = firstCycle ? rules.waves.firstCycle : rules.waves.ticks;
   due.forEach((ticks, i) => {
     if (Math.floor(ticks / TURN_TICKS) !== position) return;

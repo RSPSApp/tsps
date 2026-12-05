@@ -144,7 +144,6 @@ const NOT_STANDARD_RANGED = /dart|knife|thrownaxe|chinchompa|blowpipe|toktz-xil-
 /** Magic and standard ranged weapons always land their max hit on a flare (Wiki: Void Flare). */
 function flareHitRoll(roll) {
   if (!roll.target?.__yamaFlare || !roll.attacker?.isPlayer?.()) return;
-  if (!Common.rules(roll.target.__yamaSession?.fight).flares.sureHit) return;
   const { CombatType, Equipment, ItemDefinition } = Common.core;
   let sure = roll.combatType === CombatType.MAGIC;
   if (roll.combatType === CombatType.RANGED) {
@@ -154,7 +153,8 @@ function flareHitRoll(roll) {
   }
   if (!sure) return;
   roll.forceAccurate = true;
-  roll.forceMaxHit = true;
+  // Bloodied Blows: the hit still lands, but no longer always at its max (Wiki).
+  if (Common.rules(roll.target.__yamaSession?.fight).flares.sureMaxHit) roll.forceMaxHit = true;
 }
 
 function attachFlares(api) {

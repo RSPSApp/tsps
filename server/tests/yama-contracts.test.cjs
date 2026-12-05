@@ -6,14 +6,31 @@ const Common = require("../plugins/bosses/yama/Common.Yama");
 
 const strings = [];
 const events = [];
+const activePrayers = new Set();
 const fakeApi = {
   core: {
     Item: class { constructor(id, amount) { this.id = id; this.amount = amount; } },
     Skill: { HITPOINTS: "hitpoints", PRAYER: "prayer" },
+    PrayerHandler: {
+      PROTECTION_PRAYERS: [16, 17, 18],
+      isActivated: (player, prayer) => activePrayers.has(prayer),
+      deactivatePrayer: (player, prayer) => activePrayers.delete(prayer),
+    },
+    HitDamage: class { constructor(damage) { this.damage = damage; } },
+    HitMask: { RED: "red", BLUE: "blue" },
   },
   persistAttribute() {},
   onCustomEvent() {},
-  emitCustomEvent(name, payload) { events.push([name, payload]); },
+  emitCustomEvent(name, payload) {
+    events.push([name, payload]);
+    // NpcDrops' read-only description of his table, as far as the contracts read it.
+    if (name === "npc-drops:describe") {
+      payload.source = { table: {
+        entries: [{ item_id: 30803, section: "Unique" }, { item_id: 995, section: "Other" }, { item_id: 565, section: "Runes" }],
+        tertiary: [{ item_id: 12113 }],
+      } };
+    }
+  },
 };
 Common.init(fakeApi);
 
@@ -193,16 +210,18 @@ const lootOf = (key, drops, choice = null) => {
 test("a contract's kill leaves its reward in place of the loot, and the contract again where the Wiki says", (t) => {
   t.mock.method(Math, "random", () => 0.5);
   const standard = [{ itemId: 995, amount: 1000 }];
-  assert.deepEqual(lootOf("divine-severance", standard), [[30785, 1], [30819, 1]]);
-  assert.deepEqual(lootOf("forfeit-breath", standard), [[30789, 1], [30822, 1]]);
-  assert.deepEqual(lootOf("bloodied-blows", standard), [[30787, 1], [30816, 1]]);
-  assert.deepEqual(lootOf("glyphic-attenuation", standard), [[30791, 1], [30810, 1]]);
-  assert.deepEqual(lootOf("sensory-clouding", standard), [[30783, 1], [30813, 1]]);
-  assert.deepEqual(lootOf("shard-acquisition", standard), [[30765, 45]]);
-  assert.deepEqual(lootOf("catalyst-acquisition", standard), [[30771, 2000]]);
-  assert.deepEqual(lootOf("worm-acquisition", standard), [[30773, 250]]);
-  assert.deepEqual(lootOf("harmony-acquisition", standard), [[30759, 1]]);
-  assert.deepEqual(lootOf("oathplate-acquisition", standard, 30756), [[30756, 1]]);
+  assert.deepEqual(lootOf("divine-severance", []), [[30785, 1], [30819, 1]]);
+  assert.deepEqual(lootOf("forfeit-breath", []), [[30789, 1], [30822, 1]]);
+  assert.deepEqual(lootOf("bloodied-blows", []), [[30787, 1], [30816, 1]]);
+  assert.deepEqual(lootOf("glyphic-attenuation", []), [[30791, 1], [30810, 1]]);
+  assert.deepEqual(lootOf("sensory-clouding", []), [[30783, 1], [30813, 1]]);
+  assert.deepEqual(lootOf("shard-acquisition", []), [[30765, 45]]);
+  assert.deepEqual(lootOf("catalyst-acquisition", []), [[30771, 2000]]);
+  assert.deepEqual(lootOf("worm-acquisition", []), [[30773, 250]]);
+  assert.deepEqual(lootOf("harmony-acquisition", []), [[30759, 1]]);
+  assert.deepEqual(lootOf("oathplate-acquisition", [], 30756), [[30756, 1]]);
+  // A unique his roll kept (below) lands beside the reward.
+  assert.deepEqual(lootOf("divine-severance", [{ itemId: 30803, amount: 1 }]), [[30803, 1], [30785, 1], [30819, 1]]);
   assert.deepEqual(lootOf("familiar-acquisition", standard), [[995, 1000], [30840, 1]]);
   assert.deepEqual(Contracts.loot({ contract: null }, standard), standard, "no contract: his own loot");
 });
@@ -242,4 +261,104 @@ test("Wretched Strength counts the whole percent of health missing", () => {
   assert.equal(Attacks.wretchedPercent(fight(3000)), 0);
   assert.equal(Attacks.wretchedPercent(fight(1500)), 50);
   assert.equal(Attacks.wretchedPercent({ rules: Common.rulesFor(null), yama: { getHitpoints: () => 100 } }), 0);
+});
+
+test("a reward contract's kill keeps his unique and tertiary rolls and drops the standard ones", () => {
+  const roll = () => [{ itemId: 995, amount: 1000 }, { itemId: 30803, amount: 1 }, { itemId: 565, amount: 200 }, { itemId: 12113, amount: 1 }];
+  const kill = (key) => {
+    const event = { npc: { __yamaFight: { contract: key && { key }, rules: Common.rulesFor(key) } }, npcId: 14176, drops: roll() };
+    Contracts.noStandardLoot(event);
+    return event.drops.map((row) => row.itemId);
+  };
+  assert.deepEqual(kill("catalyst-acquisition"), [30803, 12113]);
+  assert.deepEqual(kill("sensory-clouding"), [30803, 12113]);
+  assert.deepEqual(kill("familiar-acquisition"), [995, 30803, 565, 12113], "Familiar rolls his loot as usual");
+  assert.deepEqual(kill(null), [995, 30803, 565, 12113], "no contract");
+});
+
+/** A contract fight's challenger, as far as the contract's own tick reads them. */
+function challenger({ energy = 10000, hitpoints = 99 } = {}) {
+  const player = {
+    energy, hitpoints, hits: [],
+    getRunEnergyUnits: () => player.energy,
+    setRunEnergyUnits: (units) => { player.energy = units; },
+    getHitpoints: () => player.hitpoints,
+    getPacketSender: () => ({ sendRunEnergy() {} }),
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: ([hit]) => player.hits.push(hit.damage) }) }),
+  };
+  return player;
+}
+
+const contractFight = (key, player) => ({ contract: { key }, rules: Common.rulesFor(key), player, tick: 0, state: "fighting", over: false });
+
+test("Divine Severance turns a protection prayer off once it has been on for 2 ticks, however it came on", () => {
+  const fight = contractFight("divine-severance", challenger());
+  activePrayers.clear();
+  activePrayers.add(17); // on before the contract was signed
+  const tick = () => { fight.tick++; Contracts.process(fight); return activePrayers.has(17); };
+  assert.deepEqual([tick(), tick(), tick()], [true, true, false]);
+  // Off and on again inside the window starts the count again.
+  activePrayers.add(17);
+  assert.equal(tick(), true);
+  activePrayers.delete(17);
+  assert.equal(tick(), false);
+  activePrayers.add(17);
+  assert.deepEqual([tick(), tick(), tick()], [true, true, false]);
+  // Another contract leaves prayers alone.
+  const other = contractFight("catalyst-acquisition", challenger());
+  activePrayers.add(16);
+  for (let i = 0; i < 5; i++) { other.tick++; Contracts.process(other); }
+  assert.equal(activePrayers.has(16), true);
+  activePrayers.clear();
+});
+
+test("Forfeit Breath takes 25 run energy a tick and 100 a point of damage, and kills at none", () => {
+  const player = challenger({ energy: 300 });
+  const fight = contractFight("forfeit-breath", player);
+  const tick = () => { fight.tick++; Contracts.process(fight); };
+  tick();
+  assert.equal(player.energy, 275);
+  Contracts.hurt(fight, 2);
+  assert.equal(player.energy, 75);
+  tick(); tick();
+  assert.deepEqual([player.energy, player.hits], [25, []]);
+  tick();
+  assert.deepEqual([player.energy, player.hits], [0, [99]]);
+  // Healed before that hit lands: the next tick takes what they have again.
+  player.hitpoints = 20;
+  tick();
+  assert.deepEqual(player.hits, [99, 20]);
+  // Nothing drains while Yama is still being summoned, nor under another contract.
+  const waiting = contractFight("forfeit-breath", challenger());
+  waiting.state = "summoning";
+  waiting.tick++;
+  Contracts.process(waiting);
+  assert.equal(waiting.player.energy, 10000);
+});
+
+test("the acquisition contracts halve healing and prayer restoration; Familiar leaves none", (t) => {
+  const Domain = require("../plugins/bosses/yama/Domain.Yama");
+  const player = { isPlayer: () => true };
+  let key = "catalyst-acquisition";
+  t.mock.method(Domain, "sessionOf", () => ({ fight: { contract: key && { key }, rules: Common.rulesFor(key), stopped: false, over: false } }));
+  const healed = (amount) => { const heal = { player, amount }; Contracts.lessHealing(heal); return heal.amount; };
+  const restored = (amount, skill = "prayer") => { const restore = { player, skill, amount }; Contracts.lessPrayer(restore); return restore.amount; };
+  assert.deepEqual([healed(20), healed(21), restored(33)], [10, 10, 16]);
+  assert.equal(restored(10, "attack"), 10, "only Prayer");
+  key = "familiar-acquisition";
+  assert.deepEqual([healed(20), restored(33)], [0, 0]);
+  key = "divine-severance";
+  assert.deepEqual([healed(20), restored(33)], [20, 33]);
+  key = null;
+  assert.deepEqual([healed(20), restored(33)], [20, 33]);
+});
+
+test("phase 3's flares: four under the acquisition contracts, 81 hitpoints under Divine and Familiar", () => {
+  assert.equal(Common.rulesFor(null).flares.phase3Count, 2);
+  assert.equal(Common.rulesFor("bloodied-blows").flares.phase3Count, 2);
+  for (const key of ["oathplate", "shard", "catalyst", "worm", "harmony"]) assert.equal(Common.rulesFor(`${key}-acquisition`).flares.phase3Count, 4, key);
+  assert.equal(Common.rulesFor("divine-severance").flares.hitpoints[3], 81);
+  assert.equal(Common.rulesFor("familiar-acquisition").flares.hitpoints[3], 81);
+  assert.equal(Common.rulesFor("worm-acquisition").flares.hitpoints[3], 140);
+  assert.equal(Common.rulesFor("bloodied-blows").flares.sureMaxHit, false);
 });

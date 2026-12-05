@@ -235,7 +235,6 @@
       },
       "scaled": null,
       "lethal": false,
-      "sureHit": true,
       "barCycles": {
         "1": 630,
         "2": 630,
@@ -245,7 +244,9 @@
       "beats": [
         8
       ],
-      "continuous": null
+      "continuous": null,
+      "phase3Count": 2,
+      "sureMaxHit": true
     },
     "crash": {
       "sets": 3,
@@ -287,7 +288,7 @@
     "petChance": 0
   },
   "contracts": {
-    "about": "Yama's contracts (Wiki: Yama#Contracts and each contract's page; rsprox 799, 3347, 3386, 3389, 3431, 800). Used on Yama they are signed and burn up, and the fight that follows has the baseline's changes and the contract's own. terms and rewardText are the lines its Read shows (captured; the Wiki's for Shard, Worm and Harmony, whose Read no recording has); model is the overlay script's second argument (captured; Worm and Harmony are not, and take the other acquisition contracts'). reward is what a kill gives in place of his loot ([item, amount] rows; oathplate gives the piece chosen at signing); returned: the contract drops again with it (Wiki).",
+    "about": "Yama's contracts (Wiki: Yama#Contracts and each contract's page; rsprox 799, 3347, 3386, 3389, 3431, 800). Used on Yama they are signed and burn up, and the fight that follows has the baseline's changes and the contract's own. terms and rewardText are the lines its Read shows (captured; the Wiki's for Shard, Worm and Harmony, whose Read no recording has); model is the overlay script's second argument (captured; Worm and Harmony are not, and take the other acquisition contracts'). reward is what a kill gives in place of his standard loot (keepSections: the table sections that still roll, with the tertiary drops; Wiki: uniques can drop from any contracted fight) ([item, amount] rows; oathplate gives the piece chosen at signing); returned: the contract drops again with it (Wiki).",
     "overlay": {
       "interface": 914,
       "script": 7879,
@@ -503,7 +504,7 @@
             1
           ]
         ],
-        "about": "Wiki: 3,000 hitpoints; four flares, two of them hurt (phases 1 and 2); no sure max hit on a flare; 5% of a cast through prayer; Wretched Strength raises the minimum hit as health falls. From the scim.gg captures: the challenger's hit is at least their max x the whole percent of health they miss (17 of 23 hits sat on it), Yama's grows by that percent of his own, and phase 3 has a second pair of flares on turn 3. The hurt pair's hitpoints (half) are an estimate.",
+        "about": "Wiki: 3,000 hitpoints; four flares, two of them hurt (phases 1 and 2); a hit on a flare still always lands, but no longer at its max; 5% of a cast through prayer; Wretched Strength raises the minimum hit as health falls. From the scim.gg captures: the challenger's hit is at least their max x the whole percent of health they miss (17 of 23 hits sat on it), Yama's grows by that percent of his own, and phase 3 has a second pair of flares on turn 3. The hurt pair's hitpoints (half) are an estimate.",
         "rules": {
           "standardsPerSpecial": 2,
           "phase1SpecialTicks": 5,
@@ -518,11 +519,11 @@
           "flares": {
             "count": 4,
             "reducedHitpoints": 0.5,
-            "sureHit": false,
             "beats": [
               3,
               8
-            ]
+            ],
+            "sureMaxHit": false
           }
         }
       },
@@ -546,7 +547,7 @@
             1
           ]
         ],
-        "about": "Wiki: a protection prayer goes off two ticks after it is turned on; prayers block his standard attacks outright; flares of 81 hitpoints keep coming; an explosion kills. Captured (scim.gg, rsprox 799): one flare every 20 ticks beside the usual ones.",
+        "about": "Wiki: a protection prayer goes off two ticks after it is turned on; prayers block his standard attacks outright; phase 3's flares have 81 hitpoints and one more of 81 keeps coming; an explosion kills. Captured (scim.gg, rsprox 799): one flare every 20 ticks beside the usual ones.",
         "rules": {
           "standardsPerSpecial": 2,
           "phase1SpecialTicks": 5,
@@ -568,6 +569,9 @@
             "continuous": {
               "everyTicks": 20,
               "hitpoints": 81
+            },
+            "hitpoints": {
+              "3": 81
             }
           },
           "player": {
@@ -648,7 +652,8 @@
         ],
         "rules": {
           "flares": {
-            "count": 4
+            "count": 4,
+            "phase3Count": 4
           },
           "crash": {
             "sets": 5
@@ -681,7 +686,8 @@
         "about": "Wiki: his standard attacks take a random element.",
         "rules": {
           "flares": {
-            "count": 4
+            "count": 4,
+            "phase3Count": 4
           },
           "crash": {
             "sets": 5
@@ -714,7 +720,8 @@
         ],
         "rules": {
           "flares": {
-            "count": 4
+            "count": 4,
+            "phase3Count": 4
           },
           "crash": {
             "sets": 5
@@ -750,7 +757,8 @@
             "count": 4,
             "hitpoints": {
               "3": 140
-            }
+            },
+            "phase3Count": 4
           },
           "crash": {
             "sets": 5
@@ -782,7 +790,8 @@
         ],
         "rules": {
           "flares": {
-            "count": 4
+            "count": 4,
+            "phase3Count": 4
           },
           "crash": {
             "sets": 5
@@ -840,7 +849,7 @@
       }
     },
     "sigil": {
-      "about": "Wiki: Purifying sigil. Its five pieces, used on one another with all five carried, make the sigil. The line without them all is ours.",
+      "about": "Wiki: Purifying sigil. Its five pieces, used on one another with all five carried, make the sigil. Captured (rsprox 799, tick 4877): the item box's line, the player's sequence 4462 with spot 759 and sound 140, and the sigil in the used piece's slot. The line without them all is ours.",
       "pieces": [
         30783,
         30785,
@@ -850,9 +859,15 @@
       ],
       "item": 30793,
       "message": "The sigil stitches together as the pieces touch, black ichor seeping into the gaps and hardening.",
-      "missing": "You need all five pieces of the sigil to put it together."
+      "missing": "You need all five pieces of the sigil to put it together.",
+      "anim": 4462,
+      "spot": 759,
+      "sound": 140
     },
-    "pet": 30888
+    "pet": 30888,
+    "keepSections": [
+      "Unique"
+    ]
   },
   "overheads": {
     "about": "Yama's lines in a fight (Wiki transcript); captured: 'The deal is done.' on a first death, 'Lacking.' after, 'Enough.' at a phase change, 'Colabi, infernus' with a Meteor Strike.",

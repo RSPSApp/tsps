@@ -8,7 +8,7 @@ import {
     parseNpcSpawnRecords,
     parseNpcSpawns,
 } from "../game/plugins/editmode/hostProtocol/npcSpawnMessage";
-import type { EditModeSelection } from "../game/plugins/editmode/types";
+import type { EditModeEdit, EditModeSelection } from "../game/plugins/editmode/types";
 
 const dom = new JSDOM('<canvas tabindex="0"></canvas><input>', { pretendToBeVisual: true });
 Object.assign(globalThis, {
@@ -17,6 +17,7 @@ Object.assign(globalThis, {
     HTMLElement: dom.window.HTMLElement,
     HTMLAnchorElement: dom.window.HTMLAnchorElement,
     KeyboardEvent: dom.window.KeyboardEvent,
+    Event: dom.window.Event,
     self: dom.window,
     requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
@@ -102,7 +103,9 @@ let nextServerId = 60000;
 let stackedSpawns: number | undefined;
 
 const plugin = new EditModePlugin();
+let persistedPatch: EditModeEdit[] = [];
 plugin.attach({
+    loadPersistedNpcSpawnEdits: async () => ({ edits: persistedPatch, contents: JSON.stringify(persistedPatch.map(({ locId: id, tileX: x, tileY: y, plane: level }) => ({ id, x, y, level }))) }),
     getCanvas: () => canvas,
     getPointerTile: () => pointer,
     getPointerLoc: () => undefined,
@@ -386,6 +389,24 @@ assert.equal(plugin.importNpcSpawnEdits(imported), false, "re-importing the same
 assert.deepEqual(calls, []);
 assert.equal(plugin.getConfig().edits.length, 2, "imported edits are retained for export");
 
+// A restored draft on the same tile takes precedence over the imported baseline in the preview.
+plugin.clearEdits();
+const savedSpawn = imported[1];
+const draftSpawn = { ...savedSpawn, rotation: 2 };
+plugin.setConfig({ edits: [draftSpawn] });
+plugin.reapply();
+calls.length = 0;
+assert.equal(plugin.importNpcSpawnEdits([savedSpawn]), true);
+assert.deepEqual(plugin.getConfig().edits, [savedSpawn, draftSpawn]);
+assert.equal(calls.filter(([name]) => name === "spawnNpc").at(-1)?.[3], draftSpawn.rotation,
+    "the preview retains the draft rotation after importing a saved spawn");
+
+plugin.clearEdits();
+const stackedOverride = { ...imported[0], kind: "npcWander" as const, wanderRadius: 5 };
+assert.equal(plugin.importNpcSpawnEdits([stackedOverride, { ...stackedOverride }]), true);
+assert.equal(plugin.getConfig().edits.length, 2, "one saved override is preserved for each stacked spawn");
+assert.equal(plugin.importNpcSpawnEdits([stackedOverride, { ...stackedOverride }]), false);
+
 // A spawn moved away and back to its own tile loads as [remove A, add A]: the
 // replacement sits on top of the canonical spawn's removal marker.
 const moveBackPatch = [
@@ -442,6 +463,7 @@ const originalSaveAs = FileSaver.saveAs;
 FileSaver.saveAs = (blob: Blob, name: string) => {
     savedFiles.push({ name, contents: blob });
 };
+persistedPatch = [...plugin.getConfig().edits];
 const removeUi = mountEditorUi(plugin);
 document.querySelector<HTMLButtonElement>('[data-map-editor="menu-bar"] button[aria-label="Review changes"]')!.click();
 const download = document.querySelector<HTMLButtonElement>('[data-map-editor="review-changes"] button[aria-label="Download map overrides as a ZIP"]')!;
@@ -459,6 +481,7 @@ const savedNpcPatch = async (): Promise<string> => {
 };
 
 void (async () => {
+    await Promise.resolve();
     plugin.clearEdits();
     assert.equal(
         await savedNpcPatch(), "[]\n",

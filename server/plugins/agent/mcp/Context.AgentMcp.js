@@ -399,10 +399,11 @@ function createContext(core, server) {
     return status(find(username));
   };
 
-  const tool = (name, description, inputSchema, handler) =>
+  const tool = (name, description, inputSchema, handler, formatResult) =>
     server.registerTool(name, { description, inputSchema }, async (args) => {
       try {
-        return { content: [{ type: "text", text: JSON.stringify(await handler(args)) }] };
+        const result = await handler(args);
+        return formatResult?.(result, args) ?? { content: [{ type: "text", text: JSON.stringify(result) }] };
       } catch (error) {
         return { content: [{ type: "text", text: String(error?.message ?? error) }], isError: true };
       }

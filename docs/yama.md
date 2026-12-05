@@ -2,13 +2,13 @@
 
 Yama (https://oldschool.runescape.wiki/w/Yama), solo, built from rsprox captures (https://rsprox.net/database), the OSRS Wiki and the cache. It is one plugin, `server/plugins/bosses/Yama.plugin.js`, with one unit per part in `server/plugins/bosses/yama/` and its data in `plugins/bosses/data/yama.json`.
 
-Access requires completion of A Kingdom Divided. The Voice turns away players who have not completed it. This implementation is solo-only; the Wiki also allows a duo, which remains unsupported here.
+Access requires completion of A Kingdom Divided. The Voice turns away players who have not completed it. This implementation is solo-only; the Wiki also allows a duo, which remains unsupported here. His contracts are in (see Contracts).
 
 ## Layout
 
 | File | What it owns |
 | --- | --- |
-| `Common.Yama.js` | The data, the saved attributes, the captured fade, music. |
+| `Common.Yama.js` | The data, a fight's rules (the plain fight's, or with a contract's laid over them), the saved attributes, the captured fade, music. |
 | `Domain.Yama.js` | Yama's Domain: the instance, the way in and out, logging out inside, dying there. |
 | `Voice.Yama.js` | The Voice of Yama: its talks, Travel, and the items it holds after a death. |
 | `Throne.Yama.js` | Yama on his throne: his greetings, the contract, Challenge. |
@@ -18,7 +18,8 @@ Access requires completion of A Kingdom Divided. The Voice turns away players wh
 | `Hazards.Yama.js` | Shadow waves, fire streaks and phase 3's Shadow Crash. |
 | `Flares.Yama.js` | The void flares. |
 | `Judge.Yama.js` | The phase change, the stepping stones, the Judge of Yama and the way back. |
-| `PhaseThree.Yama.js` | Phase 3's beats. |
+| `PhaseThree.Yama.js` | Phase 3's turns. |
+| `Contracts.Yama.js` | His contracts: Read, signing, the overlay, what a contract does to the challenger, the reward, the Purifying sigil. |
 | `Hits.Yama.js` | The damage helpers: styled hits through prayer, burn, poison, roots, map animations. |
 | `Commands.Yama.js` | Developer commands for testing. |
 
@@ -74,7 +75,7 @@ The flames (56264) on the arena's mouth: Pass asks "Flee the fight? Yama will co
 | Speed | An attack every 8 ticks. | capture, Wiki |
 | Rotation | One standard attack in the opening element (fire or shadow, at random), then a special of the other element, after which his standard attacks take that element; then three standard attacks and a special, each special the other element from the last. | capture (79 kills), Wiki |
 | Void flares | Stand in for one shadow special a phase: the 2nd or 3rd shadow one if the phase opened with a shadow special, the 1st or 2nd if with fire. The element stays. | Wiki, capture |
-| Standard attacks | A swing at an adjacent player (12146, landing a tick later), else magic for fire (12144, spot 3246, 3247 on the player) or ranged for shadow (12144, spot 3243, 3244), landing 3 ticks later. 46 at most; Protect from Melee lets 6 through, the other prayers block it all. They can poison (from 20). | capture, Wiki; how often he poisons (1 in 4) is an estimate |
+| Standard attacks | A swing at an adjacent player (12146, landing a tick later), else magic for fire (12144, spot 3246, 3247 on the player) or ranged for shadow (12144, spot 3243, 3244), landing 3 ticks later. 46 at most; Protect from Melee lets 6 through, the other prayers block it all (a prayer lets a share of the roll through, rounded down: 14% of a swing; captured: 70 prayed casts all hit 0). They can poison (from 20). | capture, Wiki; how often he poisons (1 in 4) is an estimate |
 | Stance | After a melee hit he chases the player (magic defence -30); after magic or ranged he stands his ground (+60). | Wiki |
 | Phase 1 specials | Fire: a flaming rock from above (12145, spot 3253, projectile 3254), landing 6 ticks later and setting the player alight (burn 10). Shadow: a shadow spike (12145, spot 3256, projectile 3257), 6 ticks, draining prayer. | capture; their 46 max and the prayer drain (a third of the damage) are estimates |
 | Phase 2 specials | Meteor Strike (12148, spot 3270, the meteor marker 14182 two ticks in, the blast at six): death within a tile of its centre, 80 two tiles out, 40 three out, nothing further; burn 8. Shadow Stomp (12148, spot 3259, projectile 3260 two ticks in, the hit at five): up to 80, rooted 2 ticks, prayer drained. | capture; Wiki infobox and contract table (the strategy page still says 60) |
@@ -94,7 +95,13 @@ Before every special but the phase's first, in turn (capture):
 
 #### Void flares
 
-A pair on one of two pairs of tiles (capture), one fire and one shadow, spawning with 12135, the charge bar (headbar 75) filling from 3 ticks in; 26 ticks after spawning a flare still standing explodes (12136, a red or blue spot), heals Yama and hits the player a tick later for 42-45 (Wiki), both scaled by the flare's remaining hitpoints. A glyph of the flare's element blocks it. 140 hitpoints (Wiki). The heal (36 at full) is an estimate from the captured heal splats. Magic and standard ranged weapons always land their max hit on a flare (Wiki), the spell's own max: two Dark Demonbanes from a purging staff under Mark of Darkness, not one Undead Grasp. Flares take 200% of demonbane's effect and Yama 120% (Wiki), for demonbane weapons and spells alike: the plugin sets `combat:demonbane-vulnerability` on them, which `Demonbane.EquipmentEffects.js` and `CombatSpells` read.
+Captured (rsprox 3285, 3340 and the phase 3 recordings below):
+
+- Flares take four tiles in turn, (1510,10081), (1498,10073), (1495,10081), (1507,10073), from a random one; the turn carries on through the phases and is shared by pairs and single flares.
+- A flare spawns with 12135 and can't be attacked until its charge bar (headbar 75) shows 3 ticks later (the earliest hit on one in the recordings is 4 ticks in). Two ticks after the bar is full it explodes (12136, a red or blue spot): the bar runs 630 cycles in phases 1 and 2 (26 ticks from spawn), 600 for phase 3's pair (25) and 360 for the flare a swing summons (17).
+- The explosion heals Yama on that tick and hits the player a tick later. Wiki: 42-45 at full health (23-25 in phase 3), less as the flare is hurt. Captured: 1 less for every 4 hitpoints it has lost (11 from a flare on 16 of 71, 16 from one on 28 of 140), and the heal is the hit x 8 / 3, rounded down (9 explosions). Recorded difference: three full-health phase 3 explosions were 23, 25 and 27; the Wiki's 23-25 is used.
+
+In phases 1 and 2 a pair is one fire and one shadow. A glyph of the flare's element blocks it. 140 hitpoints (Wiki). The heal (36 at full) is an estimate from the captured heal splats. Magic and standard ranged weapons always land their max hit on a flare (Wiki), the spell's own max: two Dark Demonbanes from a purging staff under Mark of Darkness, not one Undead Grasp. Flares take 200% of demonbane's effect and Yama 120% (Wiki), for demonbane weapons and spells alike: the plugin sets `combat:demonbane-vulnerability` on them, which `Demonbane.EquipmentEffects.js` and `CombatSpells` read.
 
 ### The Judge of Yama
 
@@ -115,36 +122,51 @@ At his next attack after 66.6% (1,666) and then 33.3% (833):
 
 ### Phase 3
 
-Yama stays in the centre and attacks every 7 ticks, alternating ranged and magic from the element of the glyphs that were more abundant in phase 2, or swinging at an adjacent player, which summons a void flare (Wiki). Protection prayers let 22 of a swing and 3 of a cast through (Wiki). His defence bonuses rise (Wiki infobox).
+Yama stays in the centre and attacks every 7 ticks, alternating ranged and magic from the element of the glyphs that were more abundant in phase 2, or swinging at an adjacent player, which summons a void flare (Wiki). Protection prayers let 22 of a swing and 3 of a cast through (Wiki): 48% and 8% of the roll, rounded down (captured: 22 prayed casts hit 0, 1 or 2; two prayed swings both 19). His defence bonuses rise (Wiki infobox).
 
-**Shadow Crash** (captured): three rocks in a line through the player (`vfx_player_yama_falling_rock_impact01`, the sides 3 tiles away; diagonal 2), cardinal, diagonal, cardinal, 3 ticks apart; 3 ticks after each, their shadows close in on the middle in a bowtie (7 wide 3 tiles out, then 5, 3, the centre), up to 20 on it (Wiki). A step to the side of the centre is safe.
+**Shadow Crash** (captured): three rocks in a line through the player (`vfx_player_yama_falling_rock_impact01`, the sides 3 tiles away; diagonal 2), cardinal, diagonal, cardinal, 3 ticks apart from 2 ticks after his turn; 3 ticks after each, their shadows close in on the middle in a bowtie (7 wide 3 tiles out, then 5, 3, the centre), up to 20 on it (Wiki). A step to the side of the centre is safe.
 
-When the crashes, the flares and the waves come is an estimate from the scim.gg Yama simulator (phase 3 only): his attacks are beats, 10 a cycle; Shadow Crash on beats 0, 3 and 7 when the player is out of melee reach, two flares (71 hitpoints, 23-25, Wiki) on beat 8. The waves are captured (rsprox 799, 3285): a pair, one from each corner, 9 ticks after the last crash, and two pairs 9 and 16 ticks after the flares, never closer than 7 ticks; a set's 2nd and 3rd pairs cross a column east or west at random (Wiki).
+His turns (captured: 73 phase 3s in rsprox 3285, 3340, 788, 799, 3284, 3347, 3386 and 3389; the first is 10 ticks after `yama_transition_phase` returns to 0), 10 a cycle:
 
-### The kill
+| Turn | What |
+| --- | --- |
+| 0, 7 | A Shadow Crash in place of the cast: his cast animation (12144) with no spell. |
+| 3 | The same in the first cycle; from the second the crash comes beside a cast. |
+| 8 | Two flares (71 hitpoints, Wiki). |
+| 1, 3, 4 | A shadow wave from both corners at once; the first cycle has only turn 3's. A cycle's later waves cross a column east or west at random (Wiki). |
+| any | A swing at an adjacent player cancels that turn's crash and summons one flare. |
 
-| Tick | What happens | Source |
+The element changes with each real cast only.
+
+## Contracts
+
+Sources: Wiki (Yama#Contracts, the contracts' pages, Purifying sigil); rsprox 799 (the five sigil contracts and Shard), 3347 (Oathplate), 3386 (Catalyst, Familiar), 3389 (Familiar, ten times), 3431 and 800 (Read). The recordings are from an event world; where they and the Wiki disagree the Wiki is followed and the difference is listed below. Numbers are in `yama.json` under `rules` (the plain fight) and `contracts` (the baseline every contract shares, then each contract's own).
+
+**Read** (captured): `yama_contract` (915) with the terms on components 10-15 and the reward on 17. Shard, Worm and Harmony have no recording; their lines are the Wiki's.
+
+**Signing** (captured): a contract used on Yama on his throne plays the transcript's "Using items on Yama: any contract" talk. At "Yes." the contract leaves the inventory with "The <contract> burns up and Yama breathes a contented sigh...", the throne says "Good luck." and the fight starts as a Challenge does (same ticks). Oathplate Acquisition asks for the piece first: the skillmulti menu (mode 33), then "You picked Oathplate Legs, are you sure?" as an item box. The contract is spent there: a death or an escape loses it (Wiki, captured).
+
+**Overlay** (captured): `yama_contract_fight` (914) on the atmosphere overlay with script 7879 (the contract, a model: 56228, 56230 or 56227), from the signing tick; sent again 8 ticks after each fade of the Judge's trips, whose fade uses the same slot. On the kill it closes with "<contract>, fulfilled." before the success count; on a death or an escape it closes with the fight.
+
+**Every contract** (Wiki unless said): 7-tick attacks, 53 at most, his contract levels (attack 400, strength 402, defence 247, ranged 241, magic 275), the phase changes at 75% and 50% (captured), the Judge's fireballs two at a time every 3 ticks. Captured: phase 3's turn-3 crash comes beside a cast from the first cycle, and all three waves come in the first cycle (7, 22 or 23, 29 or 30 ticks in).
+
+| Contract | Rules | Reward |
 | --- | --- | --- |
-| 0 | His death (12161, spot 3284); the flares go; the flames give way (the invisible loc 29733). | capture |
-| 5 | "Your Yama success count is: N." (varp `total_yama_kills` 4701; Yama calls kills successes, Wiki), "Fight duration: m:ss (new personal best)" or ". Personal best: m:ss"; Yama back on his throne (12165, spot 3286); the victory jingle (76). | capture |
-| 9 | His line: a perfect kill, a close one (a quarter of the player's hitpoints or less), or the usual. | capture ("Effective, if a bit cowardly."), transcript |
-| 11 | The loot, in front of the throne at (1503, 10088). | capture, Wiki |
+| Divine severance | A protection prayer goes off once it has been on for 2 ticks; prayers block his standard attacks outright; phase 3's flares have 81 hitpoints, and one more of 81 comes every 20 ticks beside the usual ones (captured: rsprox 799); an explosion kills. | Purifying sigil (right), the contract again |
+| Bloodied blows | 3,000 hitpoints; four flares, two of them hurt; a hit on a flare still always lands, but not always at its max; 5% of a cast through prayer in phase 3; Wretched Strength: the challenger's hit on Yama or a flare is at least their max x the percent of health they miss, his roll grows by the percent of his own; a second pair of flares on turn 3. | Purifying sigil (middle), the contract again |
+| Glyphic attenuation | 2,875 hitpoints; +80 crush defence (+108 in phase 3) and +666 otherwise; a glyph protects for 3 ticks and burns or drains three times as much; the prayer bonus adds 1.55% damage a point and speeds the prayer drain up (a point per 60 - 2 x bonus of drain effect, 40 at least). | Purifying sigil (bottom), the contract again |
+| Forfeit breath | 1% run energy every 4 ticks (25 units a tick, and none comes back by itself) and 1% per point of his damage; at 0% the challenger dies; phase 1 has phase 2's waves and streaks. | Purifying sigil (top), the contract again |
+| Sensory clouding | 17% of a cast through prayer in every phase; he chases in every phase; an explosion kills (food eaten as it lands doesn't save the challenger); weapon ranges are halved. | Purifying sigil (left), the contract again |
+| Oathplate, Shard, Catalyst, Worm, Harmony acquisition | Healing and prayer restoration halved; four flares in place of two, two of them on half their hitpoints in phases 1 and 2, and four in phase 3 too (captured: rsprox 799, Shard); Shadow Crash has five crashes. Shard: his standard attacks take a random element. Worm: phase 3's flares have 140 hitpoints. | The chosen oathplate piece; 45 shards; 2,000 aether catalyst; 250 diabolic worms; the soulflame horn |
+| Familiar acquisition | 17% of a cast through prayer in phase 3; phase 3's flares have 81 hitpoints and one more of 81 comes every 20 ticks through the whole fight; phase 1 has phase 2's waves and streaks; food and potions heal and restore prayer by nothing (other healing is left alone: Wiki, "via consumables"); special attack energy returns twice as fast and special attacks always hit. | His loot as usual, Yami at 1/100, the contract again |
 
-The loot is NpcDrops' roll of the Wiki table without its Contract section (what his contracts reward; `npc-drop-overrides.json` `removeSections`). The export models the Wiki's conditional unique chain as independent separate rolls (horn 2/600, each armour piece 1/600, dossier 1/12, lockbox 1/33, shards 1/17), so the effective rates match but more than one can land on a kill where OSRS stops at the first success.
+The sigil contracts also have two standard attacks before a special in place of three, and phase 1's specials land a tick sooner (Wiki, the contracts' pages; Yama/Strategies puts both on every contract, which is not followed). A reward contract leaves its reward in place of his standard loot; the unique and tertiary rolls stay (Wiki: uniques can drop from any contracted fight; rsprox 799: a dossier beside the reward on its six contract kills). The five sigil pieces, used on one another with all five carried, make the Purifying sigil (Wiki). Captured (rsprox 799, tick 4877): the item box "The sigil stitches together as the pieces touch, ...", the player's sequence 4462 with spot 759 and sound 140, and the sigil in the used piece's slot.
 
-### The Forgotten lockbox
+Recorded differences (the Wiki's value is used):
 
-The 1/33 Forgotten lockbox (`Open`) rolls one reward from the Wiki's 403 chances: dragon bolts (unf) 125 or dragon darts 125/80, oathplate shards 14/11, dragon platelegs or plateskirt, 233,333 coins, or an oathplate helm/chest/legs. The messages are the Wiki transcript's. There is no rsprox capture of an opening: the Yama submissions (3389, 3386, 3347, 3340, 3284, 800, 799, 788, 3285, 2644) have none, and the database has no `Forgotten lockbox` item search. Entrana's "You can't open that here" is not implemented.
-
-## Death
-
-The player wakes by the Voice of Yama (Wiki), at (1439, 10076) (capture). Yama says "The deal is done." on a first death (capture) and one of his transcript's lines after that ("Lacking.", captured). Deaths count as soul debt (Wiki).
-
-OSRS keeps what drops in a gravestone by the Voice. tsps has no gravestones, so the Voice holds it, as Zul-Gwenwynig does for Zulrah, and Talk-to hands it back. The fee is the gravestone's (Wiki: Gravestone): nothing per item under 100k, 1,000 per item from 100k, 10,000 from 1m, 100,000 from 10m, at most 500,000, half for Ironmen; Yama takes 75% off until 10 successes (Wiki). An unsafe death anywhere else first loses what the Voice holds. The messages and the fee line are ours. The "holds what you dropped" message is sent by the domain's death handler, which handles the death, so later death handlers never run.
-
-## The instance's scene
-
-An instance scene is drawn from its REBUILD_REGION centre chunk less 6, not from the start of a 64-tile map square. The WebGL client placed graphics (spell casts, Yama's), map animations and ground items from the map square's start, so in an instance they could land up to a chunk off, and loot drawn there couldn't be clicked. They now take the map's render base, as players, NPCs and projectiles already did (`GfxRenderer`, `draw.ts` world graphics, `GfxManager.listWorldInstancesForDrawnMap`, `GroundItemMeshBuilder`; WebGPU already did, but for which world graphics a map draws).
+- Glyphic's glyph protection: the fade message came 2 ticks after the absorb in rsprox 799; Wiki 3.
+- Forfeit's run energy fell 26 units a tick in rsprox 799 (183 packets), with no natural restoration; the Wiki's 1% every 4 ticks is 25 a tick, which is used, a tick at a time.
+- Bloodied's phase 3 casts through prayer fit 6% in the scim.gg captures; Wiki 5%.
 
 ## Estimates
 
@@ -153,22 +175,25 @@ An instance scene is drawn from its REBUILD_REGION centre chunk less 6, not from
 - The phase 1 specials' max hit (46) and the shadow specials' prayer drain (a third of the damage).
 - How often he poisons (1 in 4).
 - The fire streaks' damage (10) and bind (2 ticks); the waves' 16-20.
-- A void flare's heal (36 at full, 18 in phase 3).
-- Phase 3's beats (when the crashes and flares come), from the scim.gg Yama simulator.
+- The shares a prayer lets through (14%, 48%, 8%) are fitted to the Wiki's maxima and the captured hits.
+- Contracts, from the scim.gg Yama simulator's captures where the Wiki gives no number: waves 28-35; 12% of a phase 3 cast through prayer; an explosion of 8-17 plus 7/16 of the flare's hitpoints; Sensory's 17%; Glyphic's 1.55% a prayer point and its drain resistance; Wretched Strength's arithmetic; Bloodied's second pair of flares; Divine's flare every 20 ticks.
+- Contracts, ours: Familiar's share through prayer (Sensory's 17%) and its flare every 20 ticks (Divine's captured interval); the hurt half of Bloodied's flares start on half their hitpoints; a lethal explosion is still blocked by a glyph of its element; the second Judge fireball follows the first by a tick; the prayer bonus's damage applies to hits on Yama and his flares; under the acquisition contracts the halved healing also stops natural hitpoint regeneration; the burn and fulfilled lines print the contract's current name (title case since the 19 August 2026 rename; the recordings, rev 234-235, have the older lower-case names); a set of four flares alternates fire and shadow, hurt ones included; the acquisition contracts cut all healing and prayer restoration, not only a consumable's; the line when a sigil piece is used without all five; a contract held out before Yama's own is signed gets his offer of that one, as Challenge does.
 - The Judge's fire spells' 100 hitpoints and the message when attacked without a water spell.
 - Meteor Strike doesn't disable run, and the phase change doesn't show the camera shake.
 - Fleeing through the flames (Pass, Quick Pass) and the Voice's Join line.
 
 ## Not in yet
 
-- Duo fights and contracts.
+- Duo fights.
+- Contract rules the Wiki lists that are not in: under the acquisition contracts, Shadow Crash through the whole fight (here in phase 3 only) and more frequent waves and streaks; Oathplate's and Harmony's shadow pool left by the centre fireball; Shard's stronger incantations; Glyphic's disabled ruby and diamond bolt effects; Divine's continuous flares counting as specials for the next glyph attack; the sigil contracts' faster glyphs; Familiar's doubled energy for Death Charge and surge potions, and its phase 2 hazards a phase ahead; Forfeit's doubled phase 2 hazards; more frequent phase 3 flares under the acquisition contracts; the custom contract started with 100 noted pineapple pizzas. Each needs a recording of its timing first.
+- What the Purifying sigil is then used for.
 - Chat heads' expressions (the dialogue plays with the calm head).
 - The hiscores interface from "Do you keep any record of our fights?".
 
 ## Testing
 
-`node --test tests/yama.test.cjs tests/yama-lockbox-overflow.test.cjs`
+`node --test tests/yama.test.cjs tests/yama-contracts.test.cjs tests/yama-lockbox-overflow.test.cjs`
 
-Developer commands: `::yamahp <hitpoints>` (1666 or 833 reach a phase change at his next attack), `::yamakill` (a hit of his remaining hitpoints from the player, in phase 3), `::yamajudgehp <hitpoints>`, `::yamajudgekill`.
+Developer commands: `::yamahp <hitpoints>` (1666 or 833 reach a phase change at his next attack), `::yamakill` (a hit of his remaining hitpoints from the player, in phase 3), `::yamajudgehp <hitpoints>`, `::yamajudgekill`, `::yamacontract <divine|bloodied|glyphic|forfeit|sensory|oathplate|shard|catalyst|worm|harmony|familiar>` (hands the contract over; use it on Yama).
 
 Developers take no damage and keep everything on death. `::mortal` turns both off for the session (and back on), to test deaths and the Voice holding the items.

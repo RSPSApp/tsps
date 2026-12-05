@@ -136,11 +136,24 @@
       "about": "From the player landing back in the arena to Yama attackable again (as captured).",
       "ticks": 3
     },
+    "demonbaneVulnerability": 1.2
+  },
+  "rules": {
+    "about": "The numbers of a fight that a contract can change, as the fight without one has them (Wiki: Yama, Yama/Strategies, unless said). A protection prayer lets through a share of the hit rolled, rounded down: 14% of a swing (6 of 46) and nothing of a cast in phases 1 and 2, 48% (22) and 8% (3) in phase 3; the shares are fitted to the Wiki's maxima and the captured hits (22 prayed fire casts in phase 3 hit 0, 1 or 2; 70 in phases 1 and 2 all 0). stats is his combat override (levels attack, strength, defence, ranged, magic), null for the cache's own. Waves: 16-20 (captured 16, 18, 20; Wiki up to 20). Streak damage is an estimate. flares.reducedHitpoints: the share of their hitpoints the later half of a set of four start on, in phases 1 and 2. player.restoreShare: the share of any healing or prayer restoration the challenger keeps; player.consumableShare: the same for what food and potions give.",
     "hp": 2500,
+    "thresholdShares": null,
     "thresholds": [
       1666,
       833
     ],
+    "speed": {
+      "1": 8,
+      "2": 8,
+      "3": 7
+    },
+    "maxHit": 46,
+    "wretched": false,
+    "levels": null,
     "defence": {
       "about": "Wiki: magic defence -30 against a melee user (he chases), +60 against a mage (he stands); phase 3 raises every bonus. Indexes stab, slash, crush, magic, ranged.",
       "melee": [
@@ -165,7 +178,704 @@
         297
       ]
     },
-    "demonbaneVulnerability": 1.2
+    "penetration": {
+      "melee": {
+        "1": 0.14,
+        "2": 0.14,
+        "3": 0.48
+      },
+      "cast": {
+        "1": 0,
+        "2": 0,
+        "3": 0.08
+      }
+    },
+    "standardsPerSpecial": 3,
+    "phase1SpecialTicks": 6,
+    "hazardPhase": {
+      "1": 1,
+      "2": 2
+    },
+    "randomElement": false,
+    "pursues": false,
+    "wave": {
+      "damage": [
+        16,
+        20
+      ]
+    },
+    "streak": {
+      "damage": 10
+    },
+    "glyphs": {
+      "immunityTicks": 10,
+      "strength": 1
+    },
+    "flares": {
+      "count": 2,
+      "reducedHitpoints": null,
+      "hitpoints": {
+        "1": 140,
+        "2": 140,
+        "3": 71
+      },
+      "fullDamage": {
+        "1": [
+          42,
+          45
+        ],
+        "2": [
+          42,
+          45
+        ],
+        "3": [
+          23,
+          25
+        ]
+      },
+      "scaled": null,
+      "lethal": false,
+      "barCycles": {
+        "1": 630,
+        "2": 630,
+        "3": 600,
+        "swing": 360
+      },
+      "beats": [
+        8
+      ],
+      "continuous": null,
+      "phase3Count": 2,
+      "sureMaxHit": true
+    },
+    "crash": {
+      "sets": 3,
+      "beats": [
+        0,
+        3,
+        7
+      ],
+      "withCast": [
+        3
+      ],
+      "firstCycleWithCast": []
+    },
+    "waves": {
+      "ticks": [
+        7,
+        21,
+        28
+      ],
+      "firstCycle": [
+        21
+      ]
+    },
+    "judge": {
+      "fireballEveryTicks": 5,
+      "fireballs": 1
+    },
+    "player": {
+      "attackRangeShare": 1,
+      "protectionOffAfterTicks": 0,
+      "energyDrain": null,
+      "prayerBonusDamage": 0,
+      "prayerDrainResistance": null,
+      "restoreShare": 1,
+      "specials": null,
+      "consumableShare": 1
+    },
+    "loot": "standard",
+    "returned": false,
+    "petChance": 0
+  },
+  "contracts": {
+    "about": "Yama's contracts (Wiki: Yama#Contracts and each contract's page; rsprox 799, 3347, 3386, 3389, 3431, 800). Used on Yama they are signed and burn up, and the fight that follows has the baseline's changes and the contract's own. terms and rewardText are the lines its Read shows (captured; the Wiki's for Shard, Worm and Harmony, whose Read no recording has); model is the overlay script's second argument (captured; Worm and Harmony are not, and take the other acquisition contracts'). reward is what a kill gives in place of his standard loot (keepSections: the table sections that still roll, with the tertiary drops; Wiki: uniques can drop from any contracted fight) ([item, amount] rows; oathplate gives the piece chosen at signing); returned: the contract drops again with it (Wiki). name: the item's cache name (title case since the 19 August 2026 rename; the recordings, rev 234-235, have the older lower-case names in the burn and fulfilled lines, which are built from it).",
+    "overlay": {
+      "interface": 914,
+      "script": 7879,
+      "resendAfterFadeTicks": 8
+    },
+    "read": {
+      "about": "yama_contract (915): term_text1-6 are components 10-15, reward_text 17 (rsprox 3431, 800).",
+      "interface": 915,
+      "terms": [
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "reward": 17
+    },
+    "messages": {
+      "burn": "The <col=ff3045>{name}</col> burns up and Yama breathes a contented sigh...",
+      "fulfilled": "<col=3366ff>{name}, fulfilled.</col>",
+      "signLine": "Sign the contract?",
+      "victories": 100,
+      "yes": "Yes."
+    },
+    "baseline": {
+      "about": "Every contract (Wiki: Contract variants; captured where said): 7-tick attacks, 53 at most, the contract levels (attack 400, strength 402, defence 247, ranged 241, magic 275), the phase changes at 75% and 50% (captured: 1882 to 1798 of 2500 crossed it, rsprox 799), the Judge's fireballs two at a time every 3 ticks. From the scim.gg captures, not the Wiki: waves 28-35, 12% of a cast through prayer in phase 3, an explosion of 8-17 plus 7/16 of the flare's hitpoints. Captured: phase 3's turn-3 crash comes beside a cast from the first cycle, and all three waves come in the first cycle, the later two a tick late (captured 22 or 23, and 29 or 30, ticks in). Wiki (Yama/Strategies, Catalyst's Changes): of an acquisition contract's four flares in phases 1 and 2, two start on half their hitpoints, as Bloodied's do.",
+      "thresholdShares": [
+        0.75,
+        0.5
+      ],
+      "speed": {
+        "1": 7,
+        "2": 7,
+        "3": 7
+      },
+      "maxHit": 53,
+      "levels": {
+        "attack": 400,
+        "strength": 402,
+        "defence": 247,
+        "ranged": 241,
+        "magic": 275
+      },
+      "penetration": {
+        "cast": {
+          "3": 0.12
+        }
+      },
+      "wave": {
+        "damage": [
+          28,
+          35
+        ]
+      },
+      "flares": {
+        "scaled": {
+          "perHitpoint": [
+            7,
+            16
+          ],
+          "flat": [
+            8,
+            17
+          ]
+        }
+      },
+      "crash": {
+        "firstCycleWithCast": [
+          3
+        ]
+      },
+      "waves": {
+        "ticks": [
+          7,
+          22,
+          29
+        ],
+        "firstCycle": [
+          7,
+          22,
+          29
+        ]
+      },
+      "judge": {
+        "fireballEveryTicks": 3,
+        "fireballs": 2
+      },
+      "loot": "reward"
+    },
+    "list": {
+      "glyphic-attenuation": {
+        "item": 30810,
+        "name": "Contract of Glyphic Attenuation",
+        "model": 56228,
+        "kind": "sigil",
+        "terms": [
+          "Some of the restraints on Yama's strength will be removed.",
+          "Glyphs protect you for less time, and are more punishing.",
+          "Yama is now weak to crush, and nothing else.",
+          "Challenger's prayer bonus affects their drain rate inversely.",
+          "Challenger's prayer bonus increases the damage they deal.",
+          "Challenger must be alone."
+        ],
+        "rewardText": "1x Purifying sigil (bottom)",
+        "reward": [
+          [
+            30791,
+            1
+          ]
+        ],
+        "about": "Wiki: 2,875 hitpoints; +80 crush defence and +666 otherwise (crush +108 in phase 3); a glyph protects for 3 ticks (captured: its fade message 2 ticks after the absorb) and burns or drains three times as much. The prayer bonus: no source gives the numbers; from the scim.gg captures, 1.55% more damage a point, and a prayer drain resistance of 60 less twice the bonus, 40 at least.",
+        "rules": {
+          "standardsPerSpecial": 2,
+          "phase1SpecialTicks": 5,
+          "returned": true,
+          "hp": 2875,
+          "defence": {
+            "melee": [
+              666,
+              666,
+              80,
+              666,
+              666
+            ],
+            "magic": [
+              666,
+              666,
+              80,
+              666,
+              666
+            ],
+            "phase3": [
+              666,
+              666,
+              108,
+              666,
+              666
+            ]
+          },
+          "glyphs": {
+            "immunityTicks": 3,
+            "strength": 3
+          },
+          "player": {
+            "prayerBonusDamage": 0.0155,
+            "prayerDrainResistance": {
+              "base": 60,
+              "perBonus": -2,
+              "least": 40
+            }
+          }
+        }
+      },
+      "sensory-clouding": {
+        "item": 30813,
+        "name": "Contract of Sensory Clouding",
+        "model": 56227,
+        "kind": "sigil",
+        "terms": [
+          "Some of the restraints on Yama's strength will be removed.",
+          "Yama's attacks have increased prayer penetration.",
+          "Yama can pursue forever.",
+          "Voidflare explosions are lethal.",
+          "Challenger has 50% reduced attack range.",
+          "Challenger must be alone."
+        ],
+        "rewardText": "1x Purifying sigil (left)",
+        "reward": [
+          [
+            30783,
+            1
+          ]
+        ],
+        "about": "Wiki: his standard attacks pierce prayer all fight, he chases in every phase, a flare's explosion kills, weapon ranges are halved. The share through prayer (17%) is from the scim.gg captures; the Wiki gives none.",
+        "rules": {
+          "standardsPerSpecial": 2,
+          "phase1SpecialTicks": 5,
+          "returned": true,
+          "penetration": {
+            "cast": {
+              "1": 0.17,
+              "2": 0.17,
+              "3": 0.17
+            }
+          },
+          "pursues": true,
+          "flares": {
+            "lethal": true
+          },
+          "player": {
+            "attackRangeShare": 0.5
+          }
+        }
+      },
+      "bloodied-blows": {
+        "item": 30816,
+        "name": "Contract of Bloodied Blows",
+        "model": 56230,
+        "kind": "sigil",
+        "terms": [
+          "Some of the restraints on Yama's strength will be removed.",
+          "Voidflares are spawned in higher quantities",
+          "Voidflares are more resistant to attacks.",
+          "Both Yama & Challenger gain Wretched Strength.",
+          "Challenger must be alone.",
+          ""
+        ],
+        "rewardText": "1x Purifying sigil (middle)",
+        "reward": [
+          [
+            30787,
+            1
+          ]
+        ],
+        "about": "Wiki: 3,000 hitpoints; four flares, two of them hurt (phases 1 and 2); a hit on a flare still always lands, but no longer at its max; 5% of a cast through prayer; Wretched Strength raises the minimum hit as health falls. From the scim.gg captures: the challenger's hit is at least their max x the whole percent of health they miss (17 of 23 hits sat on it), Yama's grows by that percent of his own, and phase 3 has a second pair of flares on turn 3. The hurt pair's hitpoints (half) are an estimate.",
+        "rules": {
+          "standardsPerSpecial": 2,
+          "phase1SpecialTicks": 5,
+          "returned": true,
+          "hp": 3000,
+          "wretched": true,
+          "penetration": {
+            "cast": {
+              "3": 0.05
+            }
+          },
+          "flares": {
+            "count": 4,
+            "reducedHitpoints": 0.5,
+            "beats": [
+              3,
+              8
+            ],
+            "sureMaxHit": false
+          }
+        }
+      },
+      "divine-severance": {
+        "item": 30819,
+        "name": "Contract of Divine Severance",
+        "model": 56228,
+        "kind": "sigil",
+        "terms": [
+          "Some of the restraints on Yama's strength will be removed.",
+          "Yama deactivates protection prayers on sight.",
+          "Yama no longer penetrates prayers.",
+          "Yama spawns Voidflares continuously",
+          "Voidflare explosions are lethal.",
+          "Challenger must be alone."
+        ],
+        "rewardText": "1x Purifying sigil (right)",
+        "reward": [
+          [
+            30785,
+            1
+          ]
+        ],
+        "about": "Wiki: a protection prayer goes off two ticks after it is turned on; prayers block his standard attacks outright; phase 3's flares have 81 hitpoints and one more of 81 keeps coming; an explosion kills. Captured (scim.gg, rsprox 799): one flare every 20 ticks beside the usual ones.",
+        "rules": {
+          "standardsPerSpecial": 2,
+          "phase1SpecialTicks": 5,
+          "returned": true,
+          "penetration": {
+            "melee": {
+              "1": 0,
+              "2": 0,
+              "3": 0
+            },
+            "cast": {
+              "1": 0,
+              "2": 0,
+              "3": 0
+            }
+          },
+          "flares": {
+            "lethal": true,
+            "continuous": {
+              "everyTicks": 20,
+              "hitpoints": 81
+            },
+            "hitpoints": {
+              "3": 81
+            }
+          },
+          "player": {
+            "protectionOffAfterTicks": 2
+          }
+        }
+      },
+      "forfeit-breath": {
+        "item": 30822,
+        "name": "Contract of Forfeit Breath",
+        "model": 56227,
+        "kind": "sigil",
+        "terms": [
+          "Some of the restraints on Yama's strength will be removed.",
+          "Yama drains Challenger's stamina passively.",
+          "Yama drains Challenger's stamina on dealing damage.",
+          "Challenger loses upon reaching 0 stamina.",
+          "Challenger must be alone.",
+          ""
+        ],
+        "rewardText": "1x Purifying sigil (top)",
+        "reward": [
+          [
+            30789,
+            1
+          ]
+        ],
+        "about": "Wiki: 1% run energy goes every 4 ticks, and 1% for each point of damage he deals; at 0% the challenger dies; the waves and streaks of phase 1 are phase 2's (phase 2's own doubled waves are not in). Captured (rsprox 799, 183 energy packets): it goes a tick at a time, 26 units of 10,000 (25 here, the Wiki's rate), with no natural restoration during the fight; a hit of 11 took 1,100.",
+        "rules": {
+          "standardsPerSpecial": 2,
+          "phase1SpecialTicks": 5,
+          "returned": true,
+          "hazardPhase": {
+            "1": 2,
+            "2": 2
+          },
+          "player": {
+            "energyDrain": {
+              "everyTicks": 1,
+              "units": 25,
+              "unitsPerDamage": 100,
+              "restores": false
+            }
+          }
+        }
+      },
+      "oathplate-acquisition": {
+        "item": 30825,
+        "name": "Contract of Oathplate Acquisition",
+        "model": 56228,
+        "kind": "acquisition",
+        "terms": [
+          "Some of the restraints on Yama's strength will be removed.",
+          "Yama can spawn enhanced voidflares.",
+          "Yama can cast enhanced incantations.",
+          "Challenger will regain 50% less prayer and health.",
+          "Challenger must be alone.",
+          ""
+        ],
+        "rewardText": "1x Oathplate Armour Piece",
+        "reward": [],
+        "choice": [
+          [
+            30750,
+            "Oathplate helm",
+            "Oathplate Helm"
+          ],
+          [
+            30753,
+            "Oathplate chest",
+            "Oathplate Chest"
+          ],
+          [
+            30756,
+            "Oathplate legs",
+            "Oathplate Legs"
+          ]
+        ],
+        "rules": {
+          "flares": {
+            "count": 4,
+            "phase3Count": 4,
+            "reducedHitpoints": 0.5
+          },
+          "crash": {
+            "sets": 5
+          },
+          "player": {
+            "restoreShare": 0.5
+          }
+        }
+      },
+      "shard-acquisition": {
+        "item": 30828,
+        "name": "Contract of Shard Acquisition",
+        "model": 56228,
+        "kind": "acquisition",
+        "terms": [
+          "Some of the restraints on Yama's strength will be removed.",
+          "Yama can spawn enhanced voidflares.",
+          "Yama can cast enhanced incantations.",
+          "Challenger will regain 50% less prayer and health.",
+          "",
+          ""
+        ],
+        "rewardText": "45x Oathplate shards",
+        "reward": [
+          [
+            30765,
+            45
+          ]
+        ],
+        "about": "Wiki: his standard attacks take a random element.",
+        "rules": {
+          "flares": {
+            "count": 4,
+            "phase3Count": 4,
+            "reducedHitpoints": 0.5
+          },
+          "crash": {
+            "sets": 5
+          },
+          "player": {
+            "restoreShare": 0.5
+          },
+          "randomElement": true
+        }
+      },
+      "catalyst-acquisition": {
+        "item": 30831,
+        "name": "Contract of Catalyst Acquisition",
+        "model": 56228,
+        "kind": "acquisition",
+        "terms": [
+          "Some of the restraints on Yama's strength will be removed.",
+          "Yama can spawn enhanced voidflares.",
+          "Yama can cast enhanced incantations.",
+          "Challenger will regain 50% less prayer and health.",
+          "",
+          ""
+        ],
+        "rewardText": "2000x Aether Catalyst",
+        "reward": [
+          [
+            30771,
+            2000
+          ]
+        ],
+        "rules": {
+          "flares": {
+            "count": 4,
+            "phase3Count": 4,
+            "reducedHitpoints": 0.5
+          },
+          "crash": {
+            "sets": 5
+          },
+          "player": {
+            "restoreShare": 0.5
+          }
+        }
+      },
+      "worm-acquisition": {
+        "item": 30834,
+        "name": "Contract of Worm Acquisition",
+        "model": 56228,
+        "kind": "acquisition",
+        "terms": [
+          "Some of the restraints on Yama's strength will be removed.",
+          "Yama can spawn enhanced voidflares.",
+          "Yama can cast enhanced incantations.",
+          "Challenger will regain 50% less prayer and health.",
+          "",
+          ""
+        ],
+        "rewardText": "250x Diabolic worms",
+        "reward": [
+          [
+            30773,
+            250
+          ]
+        ],
+        "about": "Wiki: phase 3's flares have their full hitpoints.",
+        "rules": {
+          "flares": {
+            "count": 4,
+            "hitpoints": {
+              "3": 140
+            },
+            "phase3Count": 4,
+            "reducedHitpoints": 0.5
+          },
+          "crash": {
+            "sets": 5
+          },
+          "player": {
+            "restoreShare": 0.5
+          }
+        }
+      },
+      "harmony-acquisition": {
+        "item": 30837,
+        "name": "Contract of Harmony Acquisition",
+        "model": 56228,
+        "kind": "acquisition",
+        "terms": [
+          "Some of the restraints on Yama's strength will be removed.",
+          "Yama can spawn enhanced voidflares.",
+          "Yama can cast enhanced incantations.",
+          "Challenger will regain 50% less prayer and health.",
+          "Challenger must be alone.",
+          ""
+        ],
+        "rewardText": "1x Soulflame horn",
+        "reward": [
+          [
+            30759,
+            1
+          ]
+        ],
+        "rules": {
+          "flares": {
+            "count": 4,
+            "phase3Count": 4,
+            "reducedHitpoints": 0.5
+          },
+          "crash": {
+            "sets": 5
+          },
+          "player": {
+            "restoreShare": 0.5
+          }
+        }
+      },
+      "familiar-acquisition": {
+        "item": 30840,
+        "name": "Contract of Familiar Acquisition",
+        "model": 56230,
+        "kind": "pet",
+        "terms": [
+          "Some of the restraints on Yama's strength will be removed.",
+          "Yama's attacks will deal more damage through prayers.",
+          "Yama can continuously spawn Voidflares.",
+          "Challenger cannot heal with consumables.",
+          "Challenger cannot restore prayer with consumables.",
+          "Challenger's special attacks are enhanced."
+        ],
+        "rewardText": "Increased chance to obtain a demonic companion.",
+        "reward": [],
+        "about": "Wiki: his loot as usual and a 1/100 Yami; phase 3's flares have 81 hitpoints and one more of 81 keeps coming through the whole fight; phase 1's waves and streaks are phase 2's; no healing or prayer from consumables (food and potions; other healing is left alone); special attack energy comes back twice as fast and special attacks always hit. The share through prayer has no source: Sensory Clouding's 17% (an estimate), as is the flare every 20 ticks (Divine's, captured).",
+        "rules": {
+          "penetration": {
+            "cast": {
+              "3": 0.17
+            }
+          },
+          "flares": {
+            "hitpoints": {
+              "3": 81
+            },
+            "continuous": {
+              "everyTicks": 20,
+              "hitpoints": 81
+            }
+          },
+          "player": {
+            "restoreShare": 1,
+            "specials": {
+              "restoreDelayShare": 0.5,
+              "sureHit": true
+            },
+            "consumableShare": 0
+          },
+          "loot": "standard",
+          "returned": true,
+          "petChance": 0.01,
+          "hazardPhase": {
+            "1": 2,
+            "2": 2
+          }
+        }
+      }
+    },
+    "sigil": {
+      "about": "Wiki: Purifying sigil. Its five pieces, used on one another with all five carried, make the sigil. Captured (rsprox 799, tick 4877): the item box's line, the player's sequence 4462 with spot 759 and sound 140, and the sigil in the used piece's slot. The line without them all is ours.",
+      "pieces": [
+        30783,
+        30785,
+        30787,
+        30789,
+        30791
+      ],
+      "item": 30793,
+      "message": "The sigil stitches together as the pieces touch, black ichor seeping into the gaps and hardening.",
+      "missing": "You need all five pieces of the sigil to put it together.",
+      "anim": 4462,
+      "spot": 759,
+      "sound": 140
+    },
+    "pet": 30888,
+    "keepSections": [
+      "Unique"
+    ]
   },
   "overheads": {
     "about": "Yama's lines in a fight (Wiki transcript); captured: 'The deal is done.' on a first death, 'Lacking.' after, 'Enough.' at a phase change, 'Colabi, infernus' with a Meteor Strike.",
@@ -516,7 +1226,6 @@
       "fireOut": 56339,
       "shadowOut": 56338
     },
-    "immunityTicks": 10,
     "immunitySpot": {
       "fire": 3280,
       "shadow": 3281
@@ -553,23 +1262,7 @@
     }
   },
   "attacks": {
-    "about": "Standard attacks (captured: animations, spot animations, the hit 3 ticks after a cast and 1 after a swing). Wiki: 46 at most; Protect from Melee leaves 6 (phase 3: 22), the other prayers block magic and ranged (phase 3: 3 gets through); the swing hits everyone within three tiles of the target.",
-    "speed": {
-      "1": 8,
-      "2": 8,
-      "3": 7
-    },
-    "maxHit": 46,
-    "meleeThroughPrayer": {
-      "1": 6,
-      "2": 6,
-      "3": 22
-    },
-    "castThroughPrayer": {
-      "1": 0,
-      "2": 0,
-      "3": 3
-    },
+    "about": "Standard attacks (captured: animations, spot animations, the hit 3 ticks after a cast and 1 after a swing). Wiki: 46 at most; Protect from Melee leaves 6 (phase 3: 22), the other prayers block magic and ranged (phase 3: 3 gets through); the swing hits everyone within three tiles of the target. The numbers a contract can change (speed, max hit, what a prayer lets through) are in rules.",
     "magic": {
       "anim": 12144,
       "animDelay": 30,
@@ -714,38 +1407,16 @@
     }
   },
   "flares": {
-    "about": "Captured: a pair on one of two pairs of tiles, spawning with 12135, charging on headbar 75 from 3 ticks in over 630 cycles, exploding 26 ticks after spawning (12136 with a red or blue spot) and hitting a tick later; then gone. Wiki: 140 hitpoints (71 in phase 3), 42-45 at full health (23-25 in phase 3), less as they are hurt, healing Yama alike; a glyph of the flare's element blocks it. The heal per flare is an estimate from the captured heal splats.",
+    "about": "Captured (rsprox 3285, 3340): flares take four tiles in turn, from a random one, the turn carrying on through the phases; each spawns with 12135 and can't be attacked until its bars show 3 ticks later (headbar 75 fills over 630 cycles in phases 1 and 2, 600 for phase 3's pair, 360 for the one a swing summons); 2 ticks after the bar is full it explodes (12136 with a red or blue spot: 26, 25 and 17 ticks after spawning), heals Yama at once and hits the player a tick later; then it is gone. Wiki: 140 hitpoints (71 in phase 3), 42-45 at full health (23-25 in phase 3), less as they are hurt; a glyph of the flare's element blocks it. Captured: the hit falls by 1 for every 4 hitpoints the flare has lost (11 from one on 16 of 71, 16 from one on 28 of 140) and the heal is the hit x 8 / 3, rounded down (9 explosions).",
     "npc": 14179,
-    "pairs": [
-      [
-        [
-          1495,
-          10081
-        ],
-        [
-          1507,
-          10073
-        ]
-      ],
-      [
-        [
-          1510,
-          10081
-        ],
-        [
-          1498,
-          10073
-        ]
-      ]
-    ],
     "spawnAnim": 12135,
     "chargeBar": {
       "id": 75,
       "afterTicks": 3,
-      "cycles": 630,
-      "fill": 30
+      "fill": 30,
+      "cyclesPerTick": 30,
+      "leadTicks": 2
     },
-    "explodeTicks": 26,
     "explodeAnim": 12136,
     "explodeSpot": {
       "fire": 3237,
@@ -756,44 +1427,42 @@
       "shadow": 3242,
       "delay": 30
     },
-    "hitpoints": {
-      "1": 140,
-      "2": 140,
-      "3": 71
-    },
-    "damage": {
-      "1": [
-        42,
-        45
-      ],
-      "2": [
-        42,
-        45
-      ],
-      "3": [
-        23,
-        25
-      ]
-    },
-    "heal": {
-      "1": 36,
-      "2": 36,
-      "3": 18
-    },
     "removeAfterTicks": 2,
     "maxActive": 4,
-    "demonbaneVulnerability": 2
+    "demonbaneVulnerability": 2,
+    "tiles": [
+      [
+        1510,
+        10081
+      ],
+      [
+        1498,
+        10073
+      ],
+      [
+        1495,
+        10081
+      ],
+      [
+        1507,
+        10073
+      ]
+    ],
+    "healShare": [
+      8,
+      3
+    ],
+    "lostHitpointsPerDamage": 4
   },
   "hazards": {
     "about": "Before every special but the phase's first, alternately a shadow wave (10 ticks before) and fire streaks (9 before), as captured. Phase 2 sends two waves and more streaks (Wiki).",
     "wave": {
-      "about": "One wave sweeps the arena diagonally from the south-east or south-west, 2 tiles a tick: each tile shows its spot after 15 cycles per step (captured: vfx_shadow_wall_03 from the south-east, _02 from the south-west). A tile's step: south-east y - x - 8548, south-west x + y - 11552. Up to 20 and protection prayers off (Wiki).",
+      "about": "One wave sweeps the arena diagonally from the south-east or south-west, 2 tiles a tick: each tile shows its spot after 15 cycles per step (captured: vfx_shadow_wall_03 from the south-east, _02 from the south-west). A tile's step: south-east y - x - 8548, south-west x + y - 11552. Up to 20 and protection prayers off (Wiki); its damage is in rules.",
       "spot": {
         "southEast": 3266,
         "southWest": 3265
       },
       "leadTicks": 10,
-      "maxHit": 20,
       "from": {
         "southEast": -8548,
         "southWest": -11552
@@ -808,7 +1477,6 @@
         "2": 12
       },
       "warnTicks": 3,
-      "damage": 10,
       "bindTicks": 2,
       "sound": {
         "id": 10215,
@@ -884,7 +1552,6 @@
     },
     "platformY": 10096,
     "fireball": {
-      "everyTicks": 5,
       "warnSpot": 1446,
       "warnDelay": 30,
       "projectile": {
@@ -950,17 +1617,8 @@
     }
   },
   "phase3": {
-    "about": "Wiki: Yama stays in the centre, alternating ranged and magic every 7 ticks (melee only on an adjacent player), opening with the element of the glyphs that were more abundant in phase 2. Beats every 7 ticks from 4 ticks in, 10 a cycle: Shadow Crash on beats 0, 3 and 7 (when the player is out of melee reach), two flares on beat 8, and a flare with every swing (the scim.gg simulator; estimates). A crash: three falling rocks in a line through the player (3262, the sides 3 tiles away: cardinal, diagonal, cardinal, 3 ticks apart), whose shadows close in 3 ticks later (3252) for up to 20 (captured; Wiki).",
-    "beatStartTicks": 4,
+    "about": "Wiki: Yama stays in the centre, alternating ranged and magic every 7 ticks (melee only on an adjacent player), opening with the element of the glyphs that were more abundant in phase 2. Captured (rsprox 3285, 3340, 799 and five more: 73 phase 3s): his turns are 7 ticks apart, 10 a cycle. On turns 0, 3 and 7 he throws a Shadow Crash unless he swings instead: on 0 and 7 in place of his cast (12144 with no spot), on 3 too in the first cycle, beside his cast after it. The element changes with each cast only. Two flares come on turn 8, one with every swing. A crash: three falling rocks in a line through the player (3262, the sides 3 tiles away: cardinal, diagonal, cardinal, 3 ticks apart from 2 ticks after the turn), whose shadows close in 3 ticks later (3252) for up to 20 (captured; Wiki).",
     "beatsPerCycle": 10,
-    "crashBeats": [
-      0,
-      3,
-      7
-    ],
-    "flareBeats": [
-      8
-    ],
     "crash": {
       "rock": 3262,
       "shadow": 3252,
@@ -981,14 +1639,10 @@
           10268,
           105
         ]
-      ]
+      ],
+      "startTicks": 2
     },
-    "wavesAbout": "Captured (rsprox 799, 3285): a pair of waves (one from each corner) 9 ticks after the last Shadow Crash, and pairs 9 and 16 ticks after the flares - never closer than 7 ticks. The Wiki: the column where a set's 2nd and 3rd waves cross can shift a tile east or west.",
-    "waveAfterCrashTicks": 9,
-    "wavesAfterFlaresTicks": [
-      9,
-      16
-    ]
+    "wavesAbout": "Captured: a wave is both corners at once. Each cycle sends them on turns 1, 3 and 4 (7, 21 and 28 ticks in); the first cycle only the middle one. Wiki: the column where the later waves cross can shift a tile east or west."
   },
   "lockbox": {
     "about": "Wiki: Forgotten lockbox (item 30763). One reward per opening, from the Wiki table's 403 chances: dragon bolts (unf) 125 at 60, dragon darts 125 at 60, oathplate shards 14 at 60, dragon darts 80 at 50, oathplate shards 11 at 50, dragon platelegs at 50, dragon plateskirt at 50, 233,333 coins at 20, and oathplate helm, chest or legs at 1 each. The messages are the Wiki transcript's.",

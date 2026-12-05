@@ -46,6 +46,7 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
   Wars points.
 - **Rewards**: items, quests, all diaries, all combat achievements, Event lamps, a tier of all
   combat masteries each.
+- **The swarm** (Swarm): the first lesser demon killed on the Wizards' Tower's top floor after a server start says "Swarm the tower, my brethren" and calls more across all floors, each replaced where it dies (Wiki trivia; no recording, so the number and places are ours).
 - **The Sage** (Sage): in the Lumbridge courtyard; hands back the Dramen staff, claimed relics'
   items, the corrupted shark and unread skill scrolls, and item rewards can be claimed beside them.
 - **Perks**: 17 are league relics of the same name (modes/leaguerelics); Perks has Bottomless Brew,

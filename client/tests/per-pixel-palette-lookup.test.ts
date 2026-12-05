@@ -7,7 +7,7 @@ import { createHdSceneShaders } from "../game/plugins/hd/webgpu/hdSceneShaders";
 import { smoothBandingEnabled } from "../render/RenderDistancePolicy";
 import { createMainFragmentWgsl } from "../render/webgpu/shaders/main.frag.wgsl";
 import { createMainVertexWgsl } from "../render/webgpu/shaders/main.vert.wgsl";
-import { SCENE_UNIFORM_FLOATS } from "../render/webgpu/bindings";
+import { SCENE_UNIFORM_FLOATS, SCENE_WEATHER_WIND_OFFSET } from "../render/webgpu/bindings";
 import { HSL_RGB_MAP } from "../rs/util/ColorUtil";
 
 const read = (file: string) => fs.readFileSync(path.resolve(__dirname, "..", file), "utf8");
@@ -49,7 +49,7 @@ for (const file of ["render/webgpu/shaders/main.vert.wgsl.ts", "render/webgpu/sh
     assert.match(source, /@interpolate\(linear, centroid\) v_hsl: f32/, `${file}: screen-space interpolation`);
     assert.match(source, /out\.v_hsl = vertex\.hsl;/, file);
 }
-assert.match(read("render/webgpu/shaders/sceneUniforms.wgsl.ts"), /u_fogBaseHeight: f32,\n[^}]*u_smoothBanding: f32,\n\};/, "uniform at the end of the shared block");
+assert.match(read("render/webgpu/shaders/sceneUniforms.wgsl.ts"), /u_fogBaseHeight: f32,\n[^}]*u_smoothBanding: f32,\n\s*u_weatherWind: vec4<f32>,/, "smooth banding precedes the aligned weather wind vector");
 // 117 HD always interpolates RGB and its own varyings fill the fragment inputs: no HSL varying there.
 {
     const hd = createHdSceneShaders(true);
@@ -60,11 +60,20 @@ assert.match(read("render/webgpu/shaders/sceneUniforms.wgsl.ts"), /u_fogBaseHeig
 // The uniform block is declared the same way wherever it is written out.
 const glslBlock = /uniform SceneUniforms \{([^}]*)\}/.exec(read("render/shaders/includes/scene-uniforms.glsl"))![1];
 const glslMembers = [...glslBlock.matchAll(/^\s*(?:mat4|vec4|vec2|float) (\w+);/gm)].map((m) => m[1]);
-assert.equal(glslMembers.at(-1), "u_smoothBanding");
+assert.deepEqual(glslMembers.slice(-2), ["u_smoothBanding", "u_weatherWind"]);
+const inlineBlocks = [...read("render/render/init/shaders.ts").replaceAll("\\n", "\n")
+    .matchAll(/uniform SceneUniforms \{([^}]*)\}/g)];
+assert.equal(inlineBlocks.length, 2);
+for (const [, block] of inlineBlocks) {
+    const members = [...block.matchAll(/^\s*(?:mat4|vec4|vec2|float) (\w+);/gm)].map((m) => m[1]);
+    assert.deepEqual(members, glslMembers, "hover and hitsplat shaders use the same block layout");
+}
 const bufferMembers = [...read("render/render/init/core.ts").matchAll(/PicoGL\.FLOAT\w*, \/\/ \w+ (\w+);/g)].map((m) => m[1]);
 assert.deepEqual(bufferMembers, glslMembers, "the WebGL uniform buffer has the block's members in order");
 assert.match(read("render/render/frame/render.ts"), /\.set\(15, \(host\.smoothTerrain \|\| smoothBandingEnabled\(/);
-assert.equal(SCENE_UNIFORM_FLOATS, 72, "69 floats padded to a 16-byte multiple");
+assert.match(read("render/render/frame/render.ts"), /\.set\(16, host\.weatherWind\)/);
+assert.equal(SCENE_WEATHER_WIND_OFFSET, 72, "wind starts at the next 16-byte boundary");
+assert.equal(SCENE_UNIFORM_FLOATS, 76, "69 floats, aligned to 72, then four weather wind floats");
 assert.match(read("render/webgpu/WebGPURenderer.ts"), /data\[68\] = smoothBandingEnabled\(/);
 
 // Off by default, as RuneLite's option; 117 HD lights vertices itself and keeps the RGB path.

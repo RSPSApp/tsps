@@ -19,7 +19,7 @@ test("WebGPU draws ground items before the actors' alpha", () => {
     };
     const mapsAlpha = at("visible[i].drawAlpha(pass, roofPlaneLimit, this.frameScenery);");
     const groundItems = at("this.overlays?.drawGroundItems(pass);");
-    const actorsAlpha = at("this.actors?.drawAlpha(pass);");
+    const actorsAlpha = at("this.actors?.drawAlpha(pass");
     const overlays = at("this.overlays?.drawWorld(pass);");
     assert.ok(mapsAlpha < groundItems, "after the maps' alpha, as before");
     assert.ok(groundItems < actorsAlpha, "before the actors' alpha (loot beams)");

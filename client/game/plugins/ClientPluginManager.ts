@@ -31,6 +31,9 @@ import type { RoofCutawayContext, RoofTile } from "../roof/RoofVisibility";
 import type { HdOptions } from "./hd/HdConfig";
 import type { HdColorGradeOptions } from "./hd/HdColorGrade";
 import type { ShaderFxRuntime } from "./shaderfx/ShaderFxState";
+import type { AtmosphereFrame } from "./realweather/WeatherAtmosphere";
+import type { WeatherOptions } from "./realweather/WeatherConfig";
+import type { OsrsRendererType } from "../GameRenderers";
 import type { InteractHighlightPluginConfig } from "./interacthighlight/InteractHighlightConfig";
 import type { FixedStretch } from "./stretchedmode/StretchedModePlugin";
 import { DISABLED_TILE_MARKERS_CONFIG, type TileMarkersPluginConfig } from "./tilemarkers/types";
@@ -373,6 +376,9 @@ export interface ClientPlugin {
     gpuSettings?(): GpuSettings | undefined;
     /** Screen shader effects for the WebGPU post chain (first answer wins). */
     shaderFx?(): ShaderFxRuntime | undefined;
+    realWeather?(): WeatherOptions | undefined;
+    writeWeatherWind?(data: Float32Array, offset: number, renderer: OsrsRendererType): void;
+    reportRealWeatherFrame?(frame: AtmosphereFrame, renderer: OsrsRendererType): void;
     /** Whether HD lighting is on. */
     hdEnabled?(): boolean;
     hdSettings?(): Readonly<HdOptions> | undefined;
@@ -721,6 +727,27 @@ export class ClientPluginManager {
             if (runtime) return runtime;
         }
         return undefined;
+    }
+
+    realWeather(): WeatherOptions | undefined {
+        for (const plugin of this.implementing("realWeather")) {
+            const options = plugin.realWeather!();
+            if (options) return options;
+        }
+        return undefined;
+    }
+
+    writeWeatherWind(data: Float32Array, offset: number, renderer: OsrsRendererType): void {
+        data.fill(0, offset, offset + 4);
+        for (const plugin of this.implementing("writeWeatherWind")) {
+            plugin.writeWeatherWind!(data, offset, renderer);
+        }
+    }
+
+    reportRealWeatherFrame(frame: AtmosphereFrame, renderer: OsrsRendererType): void {
+        for (const plugin of this.implementing("reportRealWeatherFrame")) {
+            plugin.reportRealWeatherFrame!(frame, renderer);
+        }
     }
 
     hdEnabled(): boolean {

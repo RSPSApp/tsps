@@ -20,7 +20,7 @@ float hdWindNoise(vec2 p) {
 
 vec3 hdWindDisplacement(vec3 world, vec3 vertex, vec2 origin, uvec2 profile, uint plane) {
     uint mode = profile.x & 7u;
-    if (mode == 0u || profile.y == 0u || (u_hdWind.y <= 0.0 && u_hdWind.w == 0.0)) return vec3(0.0);
+    if (mode == 0u || mode > 5u || profile.y == 0u || (u_hdWind.y <= 0.0 && u_hdWind.w == 0.0)) return vec3(0.0);
     vec2 deltaPlayer = abs(origin - u_playerPos);
     float detail = 1.0 - smoothstep(24.0, 48.0, max(deltaPlayer.x, deltaPlayer.y));
     if (detail <= 0.0) return vec3(0.0);
@@ -94,7 +94,7 @@ fn hdWindNoise(p: vec2<f32>) -> f32 {
 fn hdWindDisplacement(world: vec3<f32>, vertex: vec3<f32>, origin: vec2<f32>, profile: vec2<u32>, plane: u32) -> vec3<f32> {
     let wind = hd.u_hdWind;
     let mode = profile.x & 7u;
-    if (mode == 0u || profile.y == 0u || (wind.y <= 0.0 && wind.w == 0.0)) { return vec3<f32>(0.0); }
+    if (mode == 0u || mode > 5u || profile.y == 0u || (wind.y <= 0.0 && wind.w == 0.0)) { return vec3<f32>(0.0); }
     let deltaPlayer = abs(origin - scene.u_playerPos);
     let detail = 1.0 - smoothstep(24.0, 48.0, max(deltaPlayer.x, deltaPlayer.y));
     if (detail <= 0.0) { return vec3<f32>(0.0); }

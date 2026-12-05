@@ -1,3 +1,4 @@
+import { isWeatherCanopyTree } from "../../game/plugins/realweather/WeatherCanopy";
 import { LocModelType } from "../../rs/config/loctype/LocModelType";
 import { LocType } from "../../rs/config/loctype/LocType";
 import { LocTypeLoader } from "../../rs/config/loctype/LocTypeLoader";
@@ -165,6 +166,7 @@ export function createSceneModel(
     planeCullLevel?: number,
     faceProfileAt?: HdLocFaceProfileResolver,
     roofTile?: [number, number],
+    weatherGround = false,
 ): SceneModel {
     const id = getIdFromTag(sceneLoc.tag);
     const type: LocModelType = sceneLoc.flags & 0x3f;
@@ -182,6 +184,7 @@ export function createSceneModel(
         model,
         hdFaceProfile: faceProfileAt?.(id, tileX, tileY, level),
         hdGroundTile: faceProfileAt && hasHdGroundObjectColor(id) ? [tileX, tileY] : undefined,
+        weatherCanopy: weatherGround && type === LocModelType.NORMAL && isWeatherCanopyTree(locType),
         doubleSided: isRoofLocModelType(type),
         groundConforming: locType.contourGroundType > 0,
         sceneHeight,
@@ -273,6 +276,7 @@ export function getSceneLocs(
     worldTileOffset: number = borderSize,
     faceProfileAt?: HdLocFaceProfileResolver,
     roofCutawayGeometry = false,
+    weatherGround = false,
 ): SceneLocs {
     const locs: SceneModel[] = [];
     const locEntities: SceneLocEntity[] = [];
@@ -609,6 +613,7 @@ export function getSceneLocs(
                             locPlaneCullLevel,
                             faceProfileAt,
                             roofTile,
+                            weatherGround,
                         ),
                     );
                 } else if (loc.entity instanceof LocEntity) {

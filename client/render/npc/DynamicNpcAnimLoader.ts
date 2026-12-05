@@ -23,6 +23,7 @@ import { SceneBuffer } from "../buffer/SceneBuffer";
 import type { HdOptions } from "../../game/plugins/hd/HdConfig";
 import { ACTOR_VERTEX_STRIDE, buildActorNormalData, type ActorNormalData } from "../buffer/ActorNormals";
 import { packedActorBounds, type ActorBounds } from "../ActorVisibility";
+import { measureNpcGroundContact, type NpcGroundContact } from "./NpcGroundContact";
 import { CustomModelRegistry } from "../../custom/items/CustomModelRegistry";
 import { hdAuthoredFaceProfileIndex } from "../../game/plugins/hd/HdFaceOverrides";
 import { hdVoidNpcProfile } from "../../game/plugins/hd/HdVoidMaterial";
@@ -49,6 +50,7 @@ export interface DynamicNpcFrameGeometry {
     alphaIndices: Int32Array;
     approxBytes: number;
     bounds?: ActorBounds;
+    snowContact?: NpcGroundContact;
 }
 
 export type NpcFrameRequest = Parameters<DynamicNpcAnimLoader["getFrameGeometry"]>;
@@ -440,6 +442,7 @@ export class DynamicNpcAnimLoader {
             alphaVertices: alpha.vertices,
             alphaIndices: alpha.indices,
             bounds: packedActorBounds(opaque.vertices, alpha.vertices),
+            snowContact: measureNpcGroundContact(model),
             approxBytes:
                 opaque.vertices.byteLength +
                 opaque.indices.byteLength +

@@ -32,6 +32,7 @@ import { PortraitModePlugin } from "../../../game/plugins/portraitmode/PortraitM
 import { GpuPlugin } from "../../../game/plugins/gpu/GpuPlugin";
 import { PerformancePlugin } from "../../../game/performance/PerformancePlugin";
 import { ShaderFxPlugin } from "../../../game/plugins/shaderfx/ShaderFxPlugin";
+import { RealWeatherPlugin } from "../../../game/plugins/realweather/RealWeatherPlugin";
 import { GroundItemsConfig } from "../../../game/plugins/grounditems/GroundItemsConfig";
 import { GroundItemsPlugin } from "../../../game/plugins/grounditems/GroundItemsPlugin";
 import { GroundMarkerPlugin } from "../../../game/plugins/groundmarkers/GroundMarkerPlugin";
@@ -150,6 +151,7 @@ export const CORE_PLUGINS: ReadonlyArray<PluginClass> = [
     PerformancePlugin,
     DistantWorldPlugin,
     ShaderFxPlugin,
+    RealWeatherPlugin,
     CameraPlugin,
     IsometricCameraPlugin,
     ImmersiveRoofsPlugin,

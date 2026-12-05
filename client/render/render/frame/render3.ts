@@ -383,6 +383,7 @@ export function renderTransparentNpcPass(host: WebGLOsrsRendererHost,
                     (drawCall as any).offsets[j] = frame[0];
                     (drawCall as any).numElements[j] = frame[1];
                     drawRanges[j] = frame;
+                    if (frame[1] > 0) host.submitSnowNpc(id, dataOffset + j, anim.npcSnowContact);
                 }
 
                 host.draw(drawCall, drawRanges);
@@ -528,6 +529,7 @@ export function renderTransparentNpcPass(host: WebGLOsrsRendererHost,
                 (dynDrawCall as any).offsets[0] = 0;
                 (dynDrawCall as any).numElements[0] = indexCount | 0;
                 host.draw(dynDrawCall, host.dynamicNpcSingleDrawRanges);
+                host.submitSnowNpc(dyn.ecsId, npcDataOffset, dyn.geometry.snowContact);
             }
         }
     

@@ -7,6 +7,9 @@ import { inject } from "@runelite/client/plugins/PluginInjector";
 import type { WebGLOsrsRenderer } from "../../../render/WebGLOsrsRenderer";
 import type { ProgramSource } from "../../../render/shaders/ShaderUtil";
 import { environmentAt, environmentViewPlane } from "../../../render/render/environment";
+import { isOutdoorEnvironment } from "../realweather/WeatherAtmosphere";
+import { weatherFogColor, weatherOwnsSurfaceFog } from "../realweather/WeatherFogOptics";
+import { WeatherSceneLighting } from "../realweather/WeatherSceneLighting";
 import { HdConfig, migrateHdConfig, readHdOptions, type HdOptions } from "./HdConfig";
 import type { HdColorGradeOptions } from "./HdColorGrade";
 import { hdModelShadingSettings } from "./HdModelShading";
@@ -18,7 +21,8 @@ import lighting from "./hd-lighting.glsl";
 import { HdMaterials } from "./HdMaterials";
 import { HdMist } from "./HdMist";
 import { HdSceneInputs } from "./HdSceneInputs";
-import { HdSky, shouldReplaceHdScriptedSky } from "./HdSky";
+import { HdSky, HD_SKY_FLOATS, shouldReplaceHdScriptedSky } from "./HdSky";
+import { writeWeatherSkyReflections } from "./HdWeatherSky";
 import { resolveHdSkyArea } from "./HdSkyAreas";
 import { HD_VOID_TEXTURE } from "./HdVoidMaterial";
 import { resolveHdSceneCausticsLayer } from "./HdSurfaceEnvironment";
@@ -91,9 +95,12 @@ export class HdPlugin extends Plugin {
         areaMask: HdSceneAreaMask;
         replaceScriptedSky?: boolean;
         background: HdWebGLSky;
+        weatherLighting: WeatherSceneLighting;
+        weatherReflections: Float32Array;
         lastLights?: { time: number; x: number; z: number; plane: number; revision: number; limit: number; sources: number };
         lastShadow?: { time: number; x: number; z: number; plane: number; environment: unknown; distance: number;
-            roof: number | undefined; cutawayRevision: number; mode: HdOptions["shadowMode"]; windMode: number; windProfile?: HdWindProfile };
+            roof: number | undefined; cutawayRevision: number; mode: HdOptions["shadowMode"]; windMode: number; windProfile?: HdWindProfile;
+            weatherLight?: WeatherSceneLighting["source"] };
     }>();
     private readonly shadowMatrix = mat4.create();
     private readonly inverseView = mat4.create();
@@ -152,7 +159,8 @@ export class HdPlugin extends Plugin {
             surfaceEnvironment: new HdSurfaceEnvironmentTransition(),
             lightGridMaxTexture: renderer.gl.getParameter(PicoGL.MAX_TEXTURE_SIZE) as number,
             lights: new HdLights(), inputs: new HdSceneInputs(), mist, sky, wind: new HdWind(),
-            areaMask: new HdSceneAreaMask(), background: new HdWebGLSky(),
+            areaMask: new HdSceneAreaMask(), background: new HdWebGLSky(), weatherLighting: new WeatherSceneLighting(),
+            weatherReflections: new Float32Array(HD_SKY_FLOATS),
         });
     }
 
@@ -213,29 +221,36 @@ export class HdPlugin extends Plugin {
         set("u_hdVoid", [Number(environment.voidShader === true), renderer.textureIdIndexMap.get(HD_VOID_TEXTURE) ?? 0, 0, 0]);
         const area = resolveHdSkyArea(renderer, x, z, plane, this.options);
         const scriptedSkybox = renderer.skyboxModel >= 0;
-        state.replaceScriptedSky = scriptedSkybox && shouldReplaceHdScriptedSky(this.options, area);
+        const now = performance.now();
+        const weatherOptions = renderer.osrsClient.isLoggedIn() ? renderer.osrsClient.clientPlugins.realWeather() : undefined;
+        const weather = state.weatherLighting.update(renderer, environment, weatherOptions, now);
+        state.replaceScriptedSky = scriptedSkybox && (!!weather || shouldReplaceHdScriptedSky(this.options, area));
         const drawDistance = Math.max(1, renderer.getFrameRenderDistanceTiles());
         const fogOptions = { renderDistance: drawDistance, ...fogSettings(renderer, environment.fogDepth,
             scriptedSkybox && !state.replaceScriptedSky), hd: true };
         const fog = resolveFogRange(fogOptions);
         const skyColor = renderer.skyColor ?? environment.fogColor;
-        state.sky.update(this.options, environment, {
+        if (weather) writeWeatherSkyReflections(state.weatherReflections, weather,
+            state.sky.updateLegacyLightning(this.options, Date.now(), area));
+        else state.sky.update(this.options, environment, {
             now: Date.now(), perspective: renderer.osrsClient.camera.projectionType !== ProjectionType.ORTHO,
             scriptedSkybox, fogEnabled: fog.fogEnd > 0, fogHeight: fogOptions.fogHeight, fogColor: skyColor, area, position: [x, z], season,
         });
-        const now = performance.now();
         state.surfaceEnvironment.update(environment, { now, x, z, useLighting: !this.options.disableEnvironmentalLighting ||
             area.forceLighting === true, instantTransition: area.instantTransition,
-            fixedSun: this.options.daylightCycle === "off" ? undefined : state.sky.fixedSun });
-        const direction = state.sky.lightDirection as vec3;
-        set("u_hdSky[0]", state.sky.uniforms);
+            fixedSun: weather ? false : this.options.daylightCycle === "off" ? undefined : state.sky.fixedSun });
+        const direction = (weather ? state.weatherLighting.lightDirection : state.sky.lightDirection) as vec3;
+        set("u_hdSky[0]", weather ? state.weatherReflections : state.sky.uniforms);
         set("u_hdLightDirection", direction);
-        set("u_hdAmbient", state.sky.ambient);
-        set("u_hdDirectional", state.sky.directional);
-        set("u_hdFogColor", skyColor.length === 3 ? skyColor : [skyColor[0], skyColor[1], skyColor[2]]);
+        set("u_hdAmbient", weather ? state.weatherLighting.ambient : state.sky.ambient);
+        set("u_hdDirectional", weather ? state.weatherLighting.directional : state.sky.directional);
+        set("u_hdWeatherLighting", !!weather);
+        set("u_hdFogColor", weather && weatherOptions ? weatherFogColor(weather, weatherOptions, false)
+            : skyColor.length === 3 ? skyColor : [skyColor[0], skyColor[1], skyColor[2]]);
         set("u_hdFog", [fog.fogDepth, fog.fogEnd, resolveHdFogDensity(fogOptions)]);
         set("u_hdFogBounds", hdFogBounds(renderer.mapManager.getGridTileBounds?.()));
-        const surfaceFog = this.options.surfaceFog && fogOptions.sceneryFog?.mode !== "off";
+        const weatherMist = isOutdoorEnvironment(environment.name, z, area) && weatherOwnsSurfaceFog(weatherOptions);
+        const surfaceFog = this.options.surfaceFog && fogOptions.sceneryFog?.mode !== "off" && !weatherMist;
         const [groundFogStart, groundFogEnd, authoredGroundFogOpacity] = state.surfaceEnvironment.groundFog;
         const groundFogOpacity = surfaceFog ? authoredGroundFogOpacity : 0;
         set("u_hdGroundFog", [groundFogStart, groundFogEnd, groundFogOpacity]);
@@ -311,7 +326,8 @@ export class HdPlugin extends Plugin {
             Math.abs(x - previous.x) < 2 && Math.abs(z - previous.z) < 2 &&
             plane === previous.plane && environment === previous.environment &&
             shadowDistance === previous.distance && roof === previous.roof && shadowMode === previous.mode &&
-            cutawayRevision === previous.cutawayRevision && windMode === previous.windMode && windProfile === previous.windProfile;
+            cutawayRevision === previous.cutawayRevision && windMode === previous.windMode && windProfile === previous.windProfile &&
+            state.weatherLighting.source === previous.weatherLight;
         if (!shadowSize || !reuseWorldShadow) state.wind.update(renderer, this.options, now, windProfile, area.instantTransition, plane);
         set("u_hdWind", state.wind.params);
         set("u_hdWindActors[0]", state.wind.actors);
@@ -366,7 +382,7 @@ export class HdPlugin extends Plugin {
                 renderer.renderOpaquePass();
                 renderer.renderTransparentPass();
                 state.lastShadow = { time: now, x, z, plane, environment, distance: shadowDistance,
-                    roof, cutawayRevision, mode: shadowMode, windMode, windProfile };
+                    roof, cutawayRevision, mode: shadowMode, windMode, windProfile, weatherLight: state.weatherLighting.source };
             }
             // Reset actor depth every frame so an old pose cannot shadow the
             // current pose. A native depth blit keeps world geometry cached.
@@ -407,6 +423,7 @@ export class HdPlugin extends Plugin {
     drawSceneBackground(renderer: WebGLOsrsRenderer): boolean {
         const state = this.renderers.get(renderer);
         if (!this.hdEnabled() || !state?.hd) return false;
+        if (state.weatherLighting.source) return true;
         if (state.sky.enabled && state.background.draw(renderer, this.inverseView, state.sky.uniforms)) return true;
         return !!state.replaceScriptedSky;
     }

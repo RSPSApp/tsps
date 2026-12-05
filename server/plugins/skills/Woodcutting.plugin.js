@@ -731,6 +731,10 @@ const TREES_BY_OBJECT_ID = new Map(PEST_CONTROL_TREE.objectIds.map((id) => [id, 
 // chop: rsprox 230/02951 ticks 985-1005 walk the player through the tree for 100 xp and a 7 tick respawn. Left out
 // of the "Jungle tree" name hook until that passage exists (Legends' Quest).
 const KHARAZI_WALL_TREE_IDS = new Set([ObjectIds.JUNGLE_TREE_2, ObjectIds.JUNGLE_TREE_3]);
+// Mountain Daughter's two dead trees by the Kendal's cave are a passage, not a tree: rsprox 105827
+// (rev 242) t23477-t23491 splinters them with no logs or experience and steps the player past;
+// the quest plugin handles them.
+const PASSAGE_TREE_IDS = new Set([...KHARAZI_WALL_TREE_IDS, ObjectIds.DEAD_TREE_20]);
 // Farmed sailing hardwoods chop like the wild trees but regrow on farming's own patch timer.
 const FARMED_HARDWOODS = ["camphor", "ironwood", "rosewood"].map((name) => ({
   ...TREES.find((tree) => tree.name === name),
@@ -1619,7 +1623,7 @@ let ItemOnGroundManager;
 
 function handleChop(event) {
   const tree = TREES_BY_OBJECT_ID.get(event.object?.getId?.()) ?? TREES_BY_NAME.get(event.definition.getName());
-  if (!tree || KHARAZI_WALL_TREE_IDS.has(event.object?.getId?.())) {
+  if (!tree || PASSAGE_TREE_IDS.has(event.object?.getId?.())) {
     return;
   }
 

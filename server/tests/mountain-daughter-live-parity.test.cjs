@@ -19,7 +19,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   PluginManager.loadFromDirectory(path.resolve(__dirname, '../plugins'));
   core = PluginManager.getCoreApi();
-  core.RegionManager.init(); core.RegionManager.loadMapFiles(2768, 3712);
+  core.RegionManager.init(); core.RegionManager.loadMapFiles(2768, 3712); core.RegionManager.loadMapFiles(2760, 3660);
   core.ObjectDefinition.init(); new NpcDefinitionLoader().load();
   started = true; PluginManager.emitServerStartup({});
   quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().filter(q => q.key === 'mountain_daughter').at(-1);
@@ -110,6 +110,17 @@ test('the dead tree by the cave is a passage: no logs, two tiles past the stump'
   assert.ok(!core.MapObjects.get(core.ObjectIdentifiers.TREE_STUMP_28, at));
 });
 
+test('the stump steps a second player directly across while the tree is down', t => {
+  const a = actor(t, 2801, 3703), b = actor(t, 2803, 3703);
+  a.p.getInventory().add(new core.Item(core.ItemIdentifiers.BRONZE_AXE, 1), false);
+  PluginManager.emitObjectInteraction(objectEvent(a.p, core.ObjectIdentifiers.DEAD_TREE_20, 2802, 3703));
+  for (let i = 0; i < 3; i++) core.World.process();
+  assert.equal(PluginManager.emitObjectInteraction(objectEvent(b.p, core.ObjectIdentifiers.TREE_STUMP_28, 2802, 3703)), true);
+  assert.ok(b.messages.includes('You step over the tree stump.'));
+  assert.deepEqual([b.p.getLocation().getX(), b.p.getLocation().getY()], [2801, 3703]);
+  for (let i = 0; i < 11; i++) core.World.process(); // let the tree come back for the next test
+});
+
 test('a teleport during the chop is not undone by the step over the stump', t => {
   const f = actor(t, 2801, 3703);
   f.p.getInventory().add(new core.Item(core.ItemIdentifiers.BRONZE_AXE, 1), false);
@@ -125,8 +136,18 @@ test('a teleport during the rope tie is not undone by the drop', t => {
   const f = actor(t, 2767, 3667);
   f.p.getSkillManager().setCurrentLevel(core.Skill.AGILITY, 20);
   quest.setStage(f.p, 10);
-  assert.equal(PluginManager.emitItemOnObject({ player: f.p, objectId: core.ObjectIdentifiers.BOULDER_7, itemId: core.ItemIdentifiers.ROPE,
-    object: { getId: () => core.ObjectIdentifiers.BOULDER_7, getLocation: () => new core.Location(2767, 3667, 0) }, handled: false }), true);
+  const boulder = [...core.MapObjects.mapObjects.values()].flat()
+    .find(o => o.getId() === core.ObjectIdentifiers.BOULDER_7 && o.getLocation().getZ() === 0
+      && Math.abs(o.getLocation().getX() - 2760) < 35 && Math.abs(o.getLocation().getY() - 3660) < 35);
+  assert.ok(boulder, 'the cache rope boulder');
+  const at = boulder.getLocation();
+  const rope = new core.Item(core.ItemIdentifiers.ROPE, 1);
+  f.p.getInventory().add(rope, false);
+  const slot = f.p.getInventory().getSlotForItemId(core.ItemIdentifiers.ROPE);
+  // Shaped as UseItemPacketListener sends it, so the other item-on-object hooks see a real event.
+  assert.equal(PluginManager.emitItemOnObject({ player: f.p, item: rope, itemId: rope.getId(), slot, itemSlot: slot,
+    object: boulder, objectId: boulder.getId(), definition: core.ObjectDefinition.forPlayer(boulder.getId(), f.p),
+    location: { x: at.getX(), y: at.getY(), z: 0 }, handled: false }), true);
   f.p.moveTo(new core.Location(3222, 3218, 0));
   for (let i = 0; i < 6; i++) core.World.process();
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [3222, 3218]);

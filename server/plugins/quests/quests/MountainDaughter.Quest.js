@@ -166,8 +166,9 @@ module.exports = function registerMountainDaughterQuest(api) {
   ]);
   /**
    * The two dead trees (2802,3703 and 2807,3703) on the path to the Kendal's cave: live swings
-   * the axe for two ticks, splinters the wood and steps the player two tiles past the stump; the
-   * tree stays and no logs or experience are given (rsprox 105827 t23477-t23491, t23794-t23806).
+   * the axe for two ticks, splinters the wood and steps the player directly across the stump. The
+   * tree turns into its stump (5905, Step-over) for 11 ticks; no logs or experience are given
+   * (rsprox 105827 t23477-t23493, t23794-t23806).
    */
   const PASSAGE_DEAD_TREE_OBJECT_ID = ObjectIdentifiers.DEAD_TREE_20; // 5904
   const PASSAGE_TREE_STUMP_OBJECT_ID = ObjectIdentifiers.TREE_STUMP_28; // 5905
@@ -353,8 +354,20 @@ module.exports = function registerMountainDaughterQuest(api) {
    * t21600). Movement is blocked for the window, and the move is skipped if the player was
    * teleported away meanwhile.
    */
-  function lockMovement(player, blocked) {
-    player.getMovementQueue().reset().setBlockMovement(blocked);
+  /** Blocks movement and returns the hold's generation, for `unlockMovement`. */
+  function lockMovement(player) {
+    return player.getMovementQueue().reset().setBlockMovement(true).getBlockMovementGeneration();
+  }
+
+  /** Releases only our own hold, never one another system took inside the window. */
+  function unlockMovement(player, generation) {
+    const movement = player.getMovementQueue();
+    if (movement.getBlockMovementGeneration() === generation) movement.setBlockMovement(false);
+  }
+
+  /** Wiki, Tree stump (Mountain Daughter): stepping over always lands directly across. */
+  function acrossFrom(from, middle) {
+    return new Location(2 * middle.getX() - from.getX(), 2 * middle.getY() - from.getY(), from.getZ());
   }
 
   function stillAt(player, tile) {
@@ -963,7 +976,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     animate(player, CROUCH_SEQ);
     player.sendMessage("You tie the rope around the boulder and prepare to climb down.");
     const start = player.getLocation().clone();
-    lockMovement(player, true);
+    const hold = lockMovement(player);
     let dropped = false;
     later(player, 1, () => {
       if (!stillAt(player, start)) return;
@@ -972,7 +985,7 @@ module.exports = function registerMountainDaughterQuest(api) {
       animate(player, ROPE_DROP_SEQ);
     });
     TaskManager.submit(new CountdownTask(player, 5, () => {
-      lockMovement(player, false);
+      unlockMovement(player, hold);
       if (dropped && player.isRegistered?.() !== false && stillAt(player, CAMP_DROP_TILE)) {
         player.sendMessage("You pull on the rope and miraculously, it comes loose.");
       }
@@ -1096,20 +1109,28 @@ module.exports = function registerMountainDaughterQuest(api) {
     }
     const tree = object?.getLocation?.() ?? player.getLocation();
     const from = player.getLocation().clone();
-    const dx = Math.sign(tree.getX() - from.getX());
-    const dy = Math.sign(tree.getY() - from.getY());
     player.sendMessage("You swing your axe at the tree.");
     animate(player, request.axe.animationId);
-    lockMovement(player, true);
+    const hold = lockMovement(player);
     TaskManager.submit(new CountdownTask(player, 2, () => {
-      lockMovement(player, false);
+      unlockMovement(player, hold);
       if (player.isRegistered?.() === false || !stillAt(player, from)) return;
       player.sendMessage("The dead wood splinters into useless pieces.");
       player.sendMessage("You step over the tree stump.");
       animate(player, -1);
       stumpPassageTree(tree);
-      player.moveTo(new Location(from.getX() + dx * 2, from.getY() + dy * 2, from.getZ()));
+      player.moveTo(acrossFrom(from, tree));
     }));
+  }
+
+  /** The stump's Step-over while the tree is down (wiki; no recording of a 5905 click). */
+  function stepOverStump(event) {
+    const { player, object } = event;
+    event.handled = true;
+    const stump = object?.getLocation?.();
+    if (!stump) return;
+    player.sendMessage("You step over the tree stump.");
+    player.moveTo(acrossFrom(player.getLocation(), stump));
   }
 
   /** Live swaps the tree for its stump (5905, shared zone update) as the player steps over and
@@ -1257,6 +1278,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (objectId === CAVE_ENTRANCE_OBJECT_ID) return enterCave(event);
     if (CAVE_EXIT_OBJECT_IDS.has(objectId)) return exitCave(event);
     if (objectId === PASSAGE_DEAD_TREE_OBJECT_ID) return chopPassageTree(event);
+    if (objectId === PASSAGE_TREE_STUMP_OBJECT_ID) return stepOverStump(event);
   }
 
   function handleItemOnObject(event) {

@@ -750,6 +750,10 @@ A quest the character had started keeps its quest items when a pack completes it
 each with a point cost, a passive and three relics (Wiki); a tier's pick is permanent. A
 character's picks live in `league:relics` (tier index -> slot 1-3).
 
+A league character keeps its league's relic items on every death, beyond the kept count, in every
+form of the same name (rsprox 1161, 1156, 1749), so no grave holds one for the Tutor to duplicate.
+The rune pouch Trailblazer Reloaded hands out keeps its own death rule.
+
 On this cache (rev 241, as the Leagues VI recordings 237/01098, 01102, 01104 show) the unlock is
 `confirm_button` 655:51 (rev 227's confirm_text 50 has no op now), the open adds IF_SCRIPT_TRIGGER
 (bit 23) on `toggles` 655:38 (the relic effect toggles), script 3193 takes rev 237's components

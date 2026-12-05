@@ -3266,3 +3266,18 @@ test("Bank Heist: a guild's levels (current, as its door counts them), the Cooks
     }
   });
 });
+
+test("A league's relic items are kept on death in every form; other items, other leagues' relics and mains are not", () => {
+  const keeps = (player, id) => {
+    const event = { player, item: new core.Item(id, 1) };
+    hooks.onShouldKeepItemOnDeath(event);
+    return event.keep === true;
+  };
+  const dp = character("deathkeeper", "league");
+  for (const id of [I.FORAGERS_POUCH, core.CacheDefinitions.getObjId("barbarian_knapsack_closed")]) assert.equal(keeps(dp, id), true, `item ${id}`);
+  assert.equal(keeps(dp, Unlock.grantedItems(Common.relic(DP, 1, 2))[0]), true, "a relic item read from the cache (Evil eye)");
+  assert.equal(keeps(dp, I.SHARK), false);
+  assert.equal(keeps(character("deathraging", "league", {}, 5), I.CRYSTAL_OF_ECHOES), true);
+  assert.equal(keeps(character("deathreloaded", "league", {}, 4), I.RUNE_POUCH), false, "an ordinary item a relic hands out keeps its own rule");
+  assert.equal(keeps(character("deathmain", "main"), I.FORAGERS_POUCH), false);
+});

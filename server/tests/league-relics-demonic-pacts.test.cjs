@@ -1727,12 +1727,11 @@ test("Map of Alacrity: every destination is open floor to walk from, landed on a
   }
   const picked = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations).filter((destination) => destination.note);
   assert.ok(picked.length >= 15, "the explicit picks keep their note");
-  assert.equal(ALACRITY_DATA.areas.flatMap((entry) => entry.destinations).length, 141, "every row of the Wiki map is here");
-  const questRows = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations).filter((destination) => destination.quest).map((destination) => `${destination.name}: ${destination.quest}`).sort();
-  assert.deepEqual(questRows, [
-    "Kharazi jungle: Vine: Legends' Quest", "Mokhaiotl ruins: Pillar: The Final Dawn", "Shaman caves: Crevice: Legends' Quest",
-    "Stalker den: Stepping stone: Shadows of Custodia", "Viyeldi caves: Rope: Legends' Quest",
-  ], "the Wiki's 'to use the teleport' quest notes");
+  const rows = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations);
+  assert.equal(rows.length, 78, "73 with a server shortcut, 5 with none");
+  const rope = rows.find((destination) => destination.name === "God wars dungeon: Saradomin rope");
+  assert.deepEqual([rope.x, rope.y, rope.z], [2912, 5299, 2], "the rope's top on plane 2: plane 0 there is a closed-off map square");
+  assert.equal(rows.find((destination) => destination.name === "Viyeldi caves: Rope").quest, "Legends' Quest");
 });
 
 test("Evil Eye: Teleport's area submenu, carried or worn, lists its destinations; a pick casts the eye's recorded teleport to the tile, and Last-destination goes back", () => {

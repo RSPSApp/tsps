@@ -89,6 +89,8 @@ function initialize(pluginApi) {
       goodbye: MAYBE_LATER, overheadAnimation: WAVE_ANIMATION, arrivalSmokes: [GENIE_ARRIVAL_SOUND, SMOKE_SOUND],
       otherPlayerLine: owner => `Sorry, I'm trying to talk to someone else, but ${heShe(owner)} seems to be ignoring me.`,
       leavingLine: player => `Have a nice day, ${master(player)}.`,
+      // Transcript:Genie, talked to again after the lamp (no capture of it); underwater has no comma.
+      servedLine: player => `I hope you're happy with your wish. I must be leaving now${Locations.underwater(player) ? "" : ","} though.`,
       rewardLine: (name, player) => `Ah, so you are there, ${master(player)} ${name}. I'm so glad you summoned me. Please take this lamp and make your wish.`,
       rewardExpression: 569 },
     { id: N.SANDWICH_LADY, kind: "sandwich", linger: true,
@@ -133,6 +135,8 @@ function initialize(pluginApi) {
       goodbye: MAYBE_LATER,
       otherPlayerLine: owner => `Sorry, I'm trying to speak to someone else, but ${heShe(owner)} seems to be ignoring me.`,
       leavingLine: () => "Goodbye.",
+      // Transcript:Mysterious_Old_Man; rsprox 96 tick 14008 has only "I must be leaving now." (Wiki wins).
+      servedLine: () => "Hope you like your present. I must be leaving now though.",
       rewardLine: () => "Ah, so you are there. I hoped you would talk to me, I get so lonely. Here, have a present! I must be going now though.",
       rewardExpression: 569 },
   ];
@@ -488,6 +492,7 @@ function serve(active, rewards, exchange = null, options = {}) {
   if (exchange && (inventory.get(exchange.slot) !== exchange.item || exchange.item.getAmount() !== 1)) return false;
   // Void clears state before serving: repeated interactions cannot claim twice.
   leave(active);
+  active.served = true;
   if (exchange) inventory.deleteAtSlot(exchange.slot, 1);
   Rewards.give(api, player, rewards, options);
   return true;
@@ -512,7 +517,8 @@ function refuse(active, player) {
     return;
   }
   if (definition.leavingStatement) { Flow.statement(api, player, definition.leavingStatement); return; }
-  const line = active.leaving ? definition.leavingLine?.(player) : (definition.zoneLine ?? definition.leavingLine)?.(player);
+  const line = active.served && definition.servedLine ? definition.servedLine(player)
+    : active.leaving ? definition.leavingLine?.(player) : (definition.zoneLine ?? definition.leavingLine)?.(player);
   if (line) Flow.chat(api, { player, npcId: npc.getId(), lines: [line] });
 }
 

@@ -569,3 +569,32 @@ test('door cancellation restores once, logout cancels restoration, and other que
     }
   }finally{obstacle.run=run;}
 });
+test('quest journal sends the live lines and blank separators at each captured stage (capture 105338)',()=>{
+  const h=harness('MisthalinMystery'),p=player();
+  const journal=stage=>{h.quest.setStage(p,stage);return h.quest.buildJournal(p,h.quest);};
+  const intro=['<str>I have spoken to Abigale, she and her friends were attacked','<str>on an island just off the coast of Lumbridge swamp.',''];
+  const island=['<str>Using the boat in Lumbridge swamp, I found the island where','<str>Abigale and her friends were attacked.',''];
+  const intoManor="<col=000080>I need to stop the killer, I'll have to find a way into the manor.";
+  assert.equal(h.quest.journalAsSent,true);
+  assert.deepEqual(journal(10),[...intro,
+    '<col=000080>I agreed to sail to the island in search of the attacker, and',
+    '<col=000080>her friends that were left behind. Abigale says the <col=800000>boat<col=000080> she',
+    '<col=000080>used to escape can be found on the <col=800000>South-Eastern shore of',
+    '<col=800000>Lumbridge swamp<col=000080>.']);
+  assert.deepEqual(journal(15),[...intro,...island,intoManor]);
+  assert.deepEqual(journal(25),[...intro,...island,
+    '<str>I witnessed the killer claim their first victim - Sid - around the','<str>West side of the manor.','',intoManor]);
+  const reveal=[...intro,'<str>I found the island where Abigale and her friends were','<str>attacked.','',
+    '<str>The killer left me a series of clues to solve, leading me to a','<str>final showdown.','',
+    '<str>I confronted the killer, and discovered that it was in fact','<str>Abigale and Hewey working together.',''];
+  assert.deepEqual(journal(120),[...reveal,
+    '<col=000080>They turned on one another, and Hewey was killed. I should',
+    '<col=000080>find a way to <col=800000>take advantage of the situation<col=000080>.']);
+  const rescued=[...reveal,'<str>With help from Mandy, one of the apparent victims, I','<str>defeated the killers.'];
+  assert.deepEqual(journal(130),[...rescued,'',
+    '<col=000080>Mandy left to tend to her wounds, I should meet her outside','<col=000080>the manor.','']);
+  assert.deepEqual(journal(135),[...rescued,'<col=ff0000>QUEST COMPLETE!','',
+    '<col=000080>I\'ve defeated the killers and been rewarded with some <col=800000>uncut',
+    '<col=800000>gems<col=000080>, <col=800000>1 Quest Point<col=000080> and <col=800000>600 Crafting XP<col=000080>.']);
+  assert.deepEqual([10,15,25,120,130,135].map(stage=>journal(stage).length),[7,7,10,14,18,18]);
+});

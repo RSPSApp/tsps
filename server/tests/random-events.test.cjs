@@ -3220,3 +3220,19 @@ test('a Rotten potato start skips the duel check only for the player who asked (
   Events.startEvent(own);
   assert.equal(own.result, 'started', 'the user still can');
 });
+
+// Transcript:Genie and Transcript:Mysterious_Old_Man: their line when talked to again after the reward.
+test('Genie and Mysterious Old Man say their after-reward line when talked to again', t => {
+  const h = harness(t);
+  for (const [kind, name, line] of [
+    [0, 'Genie', "I hope you're happy with your wish. I must be leaving now, though."],
+    [5, 'Mysterious Old Man', 'Hope you like your present. I must be leaving now though.']]) {
+    const p = h.player(), npc = h.spawn(p, kind); h.random(0);
+    h.hooks[name]['Talk-to']({ player: p, npc });
+    assert.equal(p.rewards.length, 1);
+    p.dialogue = null;
+    h.hooks[name]['Talk-to']({ player: p, npc });
+    assert.deepEqual(npcLines(p), [line]);
+    assert.equal(p.rewards.length, 1, 'no second reward');
+  }
+});

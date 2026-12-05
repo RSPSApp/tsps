@@ -487,7 +487,9 @@ module.exports = function registerEadgarsRuseQuest(api) {
     // Druidic Ritual is a prerequisite and owns Sanfew until it is finished.
     if (stage < STAGE_STARTED && questStage(player, "druidic_ritual") < DRUIDIC_RITUAL_COMPLETE) return null;
     if (stage >= STAGE_COMPLETE) return "post-quest-talking-to-sanfew-after-finishing-the-quest";
-    if (stage >= STAGE_STOREROOM_OPEN && held(player, GOUTWEED)) {
+    // Goutweed can be returned at either 90 or 100; opening the store's door
+    // is not an additional completion requirement once the fake human was accepted.
+    if (stage >= STAGE_GOT_BURNT_MEAT && held(player, GOUTWEED)) {
       return "getting-the-goutweed-talking-to-sanfew-after-getting-goutweed";
     }
     if (stage >= STAGE_PARROT_HIDDEN && !supplies(player).clothes && !held(player, DIRTY_ROBE)) {
@@ -674,7 +676,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (stepId === COMPLETE_ACTION_ID && npcId === SANFEW_NPC_ID) {
-      if (quest.isComplete(player) || !held(player, GOUTWEED)) return;
+      if (quest.getStage(player) < STAGE_GOT_BURNT_MEAT || quest.isComplete(player) || !held(player, GOUTWEED)) return;
       player.getInventory().deleteNumber(GOUTWEED, 1);
       quest.complete(player);
       event.handled = true;

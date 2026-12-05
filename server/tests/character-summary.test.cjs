@@ -393,7 +393,7 @@ test("the countBotKills world setting adds bot kills and deaths to the player to
   const config = new Map();
   f.api.getPluginConfig = (key, fallback) => (config.has(key) ? config.get(key) : fallback);
   let wilderness = true;
-  f.api.core.Wilderness = { isIn: () => wilderness };
+  f.api.core.Wilderness = { isGeographicPvp: () => wilderness };
   death(f, player({}, true), p);
   assert.equal(f.query(p).playerKills, 6, "off by default");
   config.set("PvpStatistics:countBotKills", true);

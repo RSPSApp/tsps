@@ -13,14 +13,15 @@ const COUNT_BOT_KILLS_CONFIG = "PvpStatistics:countBotKills";
 let pluginApi;
 
 /**
- * World setting: a bot fight also counts towards the player-kill totals (not Elo), but only in the
- * Wilderness or where a minigame claims it (Bounty Hunter's crater is outside the Wilderness map).
- * Minigame bot lobbies (Last Man Standing, Castle Wars, Soul Wars) stay out.
+ * World setting: a bot fight also counts towards the player-kill totals (not Elo), but only on the
+ * Wilderness map or where a minigame claims it (Bounty Hunter's crater is outside the Wilderness map).
+ * Minigame bot lobbies (Last Man Standing, Castle Wars, Soul Wars) stay out, also on a PvP world,
+ * where `Wilderness.isIn` is true almost everywhere: hence the geographic check.
  */
 function botFightCountsAsPvp(killer, victim) {
   if (pluginApi.getPluginConfig?.(COUNT_BOT_KILLS_CONFIG, false) !== true) return false;
   const { Wilderness } = pluginApi.core;
-  if (Wilderness.isIn(killer) && Wilderness.isIn(victim)) return true;
+  if (Wilderness.isGeographicPvp(killer?.getLocation?.()) && Wilderness.isGeographicPvp(victim?.getLocation?.())) return true;
   const request = { killer, victim, allowed: false };
   pluginApi.emitCustomEvent("pvp:bot-fight-counts", request);
   return request.allowed === true;
@@ -115,7 +116,7 @@ module.exports = {
   config: {
     [COUNT_BOT_KILLS_CONFIG]: {
       type: "boolean", label: "Count bot kills as player kills", default: false,
-      help: "Kills on bots and deaths to bots in the Wilderness and the Bounty Hunter crater also add to player kills, deaths, K/D and the player killstreak. Bot games elsewhere (Last Man Standing, Castle Wars, Soul Wars) don't. Bot totals are still kept, and Elo only changes between real players.",
+      help: "Kills on bots and deaths to bots in the Wilderness and the Bounty Hunter crater also add to player kills, deaths, K/D and the player killstreak. Bot games elsewhere (Last Man Standing, Castle Wars, Soul Wars) don't, also on a PvP world. Bot totals are still kept, and Elo only changes between real players.",
     },
   },
   register(api) {

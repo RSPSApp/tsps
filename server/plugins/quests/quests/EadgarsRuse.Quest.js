@@ -490,7 +490,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
     if (stage >= STAGE_STOREROOM_OPEN && held(player, GOUTWEED)) {
       return "getting-the-goutweed-talking-to-sanfew-after-getting-goutweed";
     }
-    if (stage >= STAGE_NEEDS_ITEMS && !supplies(player).clothes && !held(player, DIRTY_ROBE)) {
+    if (stage >= STAGE_PARROT_HIDDEN && !supplies(player).clothes && !held(player, DIRTY_ROBE)) {
       return "obtaining-the-robes-talking-to-sanfew-about-the-robes";
     }
     if (stage >= STAGE_STARTED) return "getting-started-talking-to-sanfew-after-starting-the-quest";
@@ -499,8 +499,9 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   function selectTegidVariant(player, stage) {
     // Mourning's End Part I also talks to Tegid; claim him only while Eadgar
-    // still needs the dirty robe.
-    if (stage >= STAGE_NEEDS_ITEMS && stage < STAGE_COMPLETE) {
+    // still needs the dirty robe. Both stages 60 and 70 gather the same supplies;
+    // collecting clothes does not require another trip to Eadgar after hiding the parrot.
+    if (stage >= STAGE_PARROT_HIDDEN && stage < STAGE_COMPLETE) {
       const s = supplies(player);
       if (!s.clothes && !held(player, DIRTY_ROBE)) return "obtaining-the-robes-talking-to-tegid-about-the-robes";
     }
@@ -722,7 +723,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
   function handleChoice({ player, npcId, option }) {
     const value = String(option ?? "").toLowerCase();
     if (npcId === TEGID_NPC_ID) {
-      if (quest.getStage(player) !== STAGE_NEEDS_ITEMS) return;
+      const stage = quest.getStage(player);
+      if (stage < STAGE_PARROT_HIDDEN || stage >= STAGE_COMPLETE) return;
       if (value.includes("sanfew won't be happy") || value.includes("give me those robes")) {
         const s = supplies(player);
         if (!s.clothes && !held(player, DIRTY_ROBE)) player.getInventory().adds(DIRTY_ROBE, 1);

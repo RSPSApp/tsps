@@ -858,8 +858,9 @@ test("Animal Magnetism: Chop on the undead tree still works after the quest", (t
   assert.equal(quest.getStage(f.p), 240, "the stage is untouched");
 });
 
-// Wiki Undead twigs: "Each twig procured gives 5 Woodcutting experience."; none when no twig is cut.
-test("Animal Magnetism: each undead twig cut gives 5 Woodcutting XP, a held twig none", (t) => {
+// Wiki Undead twigs: "Each twig procured gives 5 Woodcutting experience." A held twig does not stop the next
+// (the user's capture AnimalMagnetism cuts two in a row, ticks 3426 and 3432).
+test("Animal Magnetism: each undead twig cut gives 5 Woodcutting XP, with a twig held too", (t) => {
   const f = actor(t);
   questStage(f, "animal_magnetism", 240);
   f.inv.adds(I.BLESSED_AXE, 1);
@@ -876,11 +877,12 @@ test("Animal Magnetism: each undead twig cut gives 5 Woodcutting XP, a held twig
   assert.equal(xp[0][0], core.Skill.WOODCUTTING);
   assert.equal(xp[0][1], 5);
   chop();
-  assert.equal(f.inv.getAmount(I.UNDEAD_TWIGS), 1, "a held twig is not cut again");
-  assert.equal(xp.length, 1, "no XP without a twig");
+  assert.equal(f.inv.getAmount(I.UNDEAD_TWIGS), 2, "a held twig does not stop the next");
+  assert.equal(xp.length, 2);
+  assert.equal(xp[1][1], 5);
 });
 
-// The Wiki's "Successfully chopping an undead tree" line says a twig was cut; with a twig held or no room, none is.
+// The Wiki's "Successfully chopping an undead tree" line says a twig was cut; with no room, none is.
 test("Animal Magnetism: 'You cut some undead twigs.' plays only when a twig is given", (t) => {
   const CUT = "You cut some undead twigs.";
   const shown = (f) => {
@@ -891,22 +893,27 @@ test("Animal Magnetism: 'You cut some undead twigs.' plays only when a twig is g
   const chop = (f) => PM.emitNpcInteraction({ player: f.p, npc: new NPC(4418, new core.Location(3103, 3355, 0)), npcId: 4418, clickType: 1, definition, handled: false });
   t.mock.method(Math, "random", () => 0);
 
-  const cut = actor(t);
+  // The line is a filtered ("spam") message on live (capture AnimalMagnetism, tick 3426).
+  const spammed = (f) => {
+    t.mock.method(f.p.getPacketSender(), "sendTypedMessage", (type, message) => { f.messages.push(message); return f.p.getPacketSender(); });
+    return f;
+  };
+  const cut = spammed(actor(t));
   questStage(cut, "animal_magnetism", 240);
   cut.inv.adds(I.BLESSED_AXE, 1);
   chop(cut);
   assert.equal(cut.inv.getAmount(I.UNDEAD_TWIGS), 1);
   assert.equal(shown(cut), true, "a cut twig is announced");
 
-  const held = actor(t);
+  const held = spammed(actor(t));
   questStage(held, "animal_magnetism", 240);
   held.inv.adds(I.BLESSED_AXE, 1);
   held.inv.adds(I.UNDEAD_TWIGS, 1);
   chop(held);
-  assert.equal(held.inv.getAmount(I.UNDEAD_TWIGS), 1);
-  assert.equal(shown(held), false, "no twig is cut while one is held");
+  assert.equal(held.inv.getAmount(I.UNDEAD_TWIGS), 2);
+  assert.equal(shown(held), true, "a second twig is cut and announced (capture ticks 3426, 3432)");
 
-  const full = actor(t);
+  const full = spammed(actor(t));
   questStage(full, "animal_magnetism", 240);
   full.inv.adds(I.BLESSED_AXE, 1);
   for (let slot = 1; slot < 28; slot++) full.inv.setItem(slot, new core.Item(I.LOGS, 1));

@@ -1711,6 +1711,8 @@ module.exports = {
     api.persistAttribute(LOGS_CHOPPED_ATTRIBUTE, 0);
     api.onPlayerLogin(sendLogsChopped);
     api.onCustomEvent("woodcutting:logs-chopped", answerLogsChopped);
+    // A log cut outside this plugin counts too (Animal Magnetism's undead twigs: tracking_logs_chopped moves with each).
+    api.onCustomEvent("woodcutting:count-log", ({ player }) => { if (player) countLog(player); });
     api.onCustomEvent("equipment:effects", addLumberjackSetText);
 
     api.onItemFirstAction((event) => {

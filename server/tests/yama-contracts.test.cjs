@@ -1,0 +1,245 @@
+// node --test tests/yama-contracts.test.cjs
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+
+const Common = require("../plugins/bosses/yama/Common.Yama");
+
+const strings = [];
+const events = [];
+const fakeApi = {
+  core: {
+    Item: class { constructor(id, amount) { this.id = id; this.amount = amount; } },
+    Skill: { HITPOINTS: "hitpoints", PRAYER: "prayer" },
+  },
+  persistAttribute() {},
+  onCustomEvent() {},
+  emitCustomEvent(name, payload) { events.push([name, payload]); },
+};
+Common.init(fakeApi);
+
+const Hits = require("../plugins/bosses/yama/Hits.Yama");
+const Flares = require("../plugins/bosses/yama/Flares.Yama");
+const Attacks = require("../plugins/bosses/yama/Attacks.Yama");
+const Hazards = require("../plugins/bosses/yama/Hazards.Yama");
+const PhaseThree = require("../plugins/bosses/yama/PhaseThree.Yama");
+const Contracts = require("../plugins/bosses/yama/Contracts.Yama");
+
+const contracts = () => Common.data.contracts.list;
+
+function fakeHit(...rolls) {
+  const parts = rolls.map((roll) => ({ damage: roll, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } }));
+  return { parts, getHits: () => parts, updateTotalDamage() {} };
+}
+
+test("a protection prayer lets a share of the roll through, rounded down", () => {
+  const { penetration, maxHit } = Common.rulesFor(null);
+  const through = (roll, share) => {
+    const hit = fakeHit(roll);
+    Hits.throughPrayer(hit, share);
+    return hit.parts[0].damage;
+  };
+  // Wiki: 6 of a 46 swing (22 in phase 3), nothing of a cast (3 in phase 3).
+  assert.equal(through(maxHit, penetration.melee[1]), 6);
+  assert.equal(through(maxHit, penetration.melee[3]), 22);
+  assert.equal(through(maxHit, penetration.cast[1]), 0);
+  assert.equal(through(maxHit, penetration.cast[3]), 3);
+  // Captured: prayed phase 3 casts hit 0, 1 or 2 far more often than a flat 0-3 would.
+  assert.equal(through(20, penetration.cast[3]), 1);
+  assert.equal(through(12, penetration.cast[3]), 0);
+});
+
+test("a flare's fuse is its bar's wait, its length and two ticks", () => {
+  const fuse = (phase, kind) => Flares.fuse({ phase, rules: Common.rulesFor(null) }, kind);
+  assert.equal(fuse(1), 26);
+  assert.equal(fuse(2), 26);
+  assert.equal(fuse(3), 25);
+  assert.equal(fuse(3, "swing"), 17);
+});
+
+test("a hurt flare hits for 1 less per 4 hitpoints lost, and heals Yama 8/3 of the hit", (t) => {
+  const rules = Common.rulesFor(null).flares;
+  t.mock.method(Math, "random", () => 0.5);
+  // Rolls the middle of the Wiki's ranges: 24 of 23-25, 43 of 42-45.
+  assert.equal(Flares.blast(rules, "3", 71, 71), 24);
+  assert.equal(Flares.blast(rules, "3", 71, 16), 11, "captured: 11 from a flare on 16 of 71");
+  assert.equal(Flares.blast(rules, "1", 140, 28), 16, "captured: 16 from a flare on 28 of 140");
+  assert.equal(Flares.blast(rules, "3", 71, 0), 7);
+  assert.equal(Flares.healFor(24), 64);
+  assert.equal(Flares.healFor(11), 29);
+});
+
+test("a contract's flare hits for 7/16 of its hitpoints and 8-17", (t) => {
+  const rules = Common.rulesFor("divine-severance").flares;
+  t.mock.method(Math, "random", () => 0);
+  assert.equal(Flares.blast(rules, "3", 81, 81), 35 + 8);
+  assert.equal(Flares.blast(rules, "3", 81, 16), 7 + 8);
+  assert.equal(rules.lethal, true);
+});
+
+/** Plays `turns` phase 3 turns out of melee reach, recording what each does. */
+function playTurns(t, rules, turns) {
+  const log = [];
+  let turn = 0;
+  const note = (what) => log.push(`${turn}:${what}`);
+  t.mock.method(Attacks, "adjacent", () => false);
+  t.mock.method(Attacks, "cast", (fight, style, element) => note(`cast ${element}`));
+  t.mock.method(Attacks, "animate", () => note("empty cast"));
+  t.mock.method(Hazards, "shadowCrash", () => note("crash"));
+  t.mock.method(Hazards, "wave", (fight, corner) => corner === "southEast" && note(`wave +${fight.waveOffset}`));
+  t.mock.method(Flares, "spawn", (fight, count) => note(`flares ${count}`));
+  const fight = { rules, phase: 3, state: "fighting", yama: {}, waveOffset: 0 };
+  fight.at = (ticks, action) => { fight.waveOffset = ticks; action(); fight.waveOffset = 0; };
+  PhaseThree.start(fight, "shadow");
+  for (turn = 0; turn < turns; turn++) PhaseThree.beat(fight);
+  return log;
+}
+
+test("phase 3: a Shadow Crash takes the cast's place on turns 0 and 7, and on 3 in the first cycle", (t) => {
+  const log = playTurns(t, Common.rulesFor(null), 20);
+  assert.deepEqual(log, [
+    "0:empty cast", "0:crash",
+    "1:cast shadow",
+    "2:cast fire",
+    "3:empty cast", "3:crash", "3:wave +0",
+    "4:cast shadow",
+    "5:cast fire",
+    "6:cast shadow",
+    "7:empty cast", "7:crash",
+    "8:cast fire", "8:flares 2",
+    "9:cast shadow",
+    "10:empty cast", "10:crash",
+    "11:cast fire", "11:wave +0",
+    "12:cast shadow",
+    "13:cast fire", "13:crash", "13:wave +0",
+    "14:cast shadow", "14:wave +0",
+    "15:cast fire",
+    "16:cast shadow",
+    "17:empty cast", "17:crash",
+    "18:cast fire", "18:flares 2",
+    "19:cast shadow",
+  ]);
+});
+
+test("phase 3 under a contract: turn 3's crash comes beside a cast, and all three waves from the first cycle", (t) => {
+  const log = playTurns(t, Common.rulesFor("catalyst-acquisition"), 5);
+  assert.deepEqual(log, [
+    "0:empty cast", "0:crash",
+    "1:cast shadow", "1:wave +0",
+    "2:cast fire",
+    "3:cast shadow", "3:crash", "3:wave +1",
+    "4:cast fire", "4:wave +1",
+  ]);
+});
+
+test("phase 3: a swing cancels the turn's crash and summons one short-fused flare", (t) => {
+  const log = [];
+  t.mock.method(Attacks, "adjacent", () => true);
+  t.mock.method(Attacks, "swing", () => log.push("swing"));
+  t.mock.method(Hazards, "shadowCrash", () => log.push("crash"));
+  t.mock.method(Flares, "spawn", (fight, count, options) => log.push(`flares ${count} ${options?.kind}`));
+  const fight = { rules: Common.rulesFor(null), phase: 3, state: "fighting", yama: {}, at() {} };
+  PhaseThree.start(fight, "fire");
+  PhaseThree.beat(fight);
+  assert.deepEqual(log, ["swing", "flares 1 swing"]);
+  assert.equal(fight.phaseThree.element, "fire", "the element changes with a cast only");
+});
+
+test("a contract lays its rules over the baseline every contract shares", () => {
+  const plain = Common.rulesFor(null);
+  assert.deepEqual([plain.hp, plain.thresholds, plain.maxHit, plain.speed[1]], [2500, [1666, 833], 46, 8]);
+  for (const key of Object.keys(contracts())) {
+    const rules = Common.rulesFor(key);
+    assert.equal(rules.maxHit, 53, key);
+    assert.deepEqual(rules.speed, { 1: 7, 2: 7, 3: 7 }, key);
+    assert.deepEqual(rules.thresholds, [Math.floor(rules.hp * 0.75), Math.floor(rules.hp * 0.5)], key);
+    assert.deepEqual(rules.levels, { attack: 400, strength: 402, defence: 247, ranged: 241, magic: 275 }, key);
+  }
+  assert.equal(Common.rulesFor("bloodied-blows").hp, 3000);
+  assert.deepEqual(Common.rulesFor("bloodied-blows").thresholds, [2250, 1500]);
+  assert.equal(Common.rulesFor("glyphic-attenuation").hp, 2875);
+  assert.deepEqual(Common.rulesFor("glyphic-attenuation").defence.phase3, [666, 666, 108, 666, 666]);
+  assert.equal(Common.rulesFor("glyphic-attenuation").glyphs.immunityTicks, 3);
+  assert.equal(Common.rulesFor("sensory-clouding").player.attackRangeShare, 0.5);
+  assert.equal(Common.rulesFor("divine-severance").penetration.melee[3], 0);
+  assert.equal(Common.rulesFor("catalyst-acquisition").player.restoreShare, 0.5);
+  assert.equal(Common.rulesFor("catalyst-acquisition").crash.sets, 5);
+  // The plain fight is untouched by the overlays.
+  assert.equal(Common.rulesFor(null).flares.count, 2);
+});
+
+test("Read shows the contract's captured terms and reward on yama_contract", () => {
+  const sent = [];
+  const player = { getPacketSender: () => ({ sendString: (text, uid) => sent.push([uid, text]), sendInterface: (id) => sent.push(["open", id]) }) };
+  assert.equal(Contracts.read({ player, itemId: contracts()["divine-severance"].item }), true);
+  assert.deepEqual(sent, [
+    [(915 << 16) | 10, "Some of the restraints on Yama's strength will be removed."],
+    [(915 << 16) | 11, "Yama deactivates protection prayers on sight."],
+    [(915 << 16) | 12, "Yama no longer penetrates prayers."],
+    [(915 << 16) | 13, "Yama spawns Voidflares continuously"],
+    [(915 << 16) | 14, "Voidflare explosions are lethal."],
+    [(915 << 16) | 15, "Challenger must be alone."],
+    [(915 << 16) | 17, "1x Purifying sigil (right)"],
+    ["open", 915],
+  ]);
+  assert.equal(Contracts.read({ player, itemId: 4151 }), false);
+  for (const [key, contract] of Object.entries(contracts())) assert.equal(contract.terms.length, 6, key);
+});
+
+const lootOf = (key, drops, choice = null) => {
+  const fight = { contract: { key, choice }, rules: Common.rulesFor(key), player: {} };
+  return Contracts.loot(fight, drops).map((row) => [row.itemId, row.amount]);
+};
+
+test("a contract's kill leaves its reward in place of the loot, and the contract again where the Wiki says", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  const standard = [{ itemId: 995, amount: 1000 }];
+  assert.deepEqual(lootOf("divine-severance", standard), [[30785, 1], [30819, 1]]);
+  assert.deepEqual(lootOf("forfeit-breath", standard), [[30789, 1], [30822, 1]]);
+  assert.deepEqual(lootOf("bloodied-blows", standard), [[30787, 1], [30816, 1]]);
+  assert.deepEqual(lootOf("glyphic-attenuation", standard), [[30791, 1], [30810, 1]]);
+  assert.deepEqual(lootOf("sensory-clouding", standard), [[30783, 1], [30813, 1]]);
+  assert.deepEqual(lootOf("shard-acquisition", standard), [[30765, 45]]);
+  assert.deepEqual(lootOf("catalyst-acquisition", standard), [[30771, 2000]]);
+  assert.deepEqual(lootOf("worm-acquisition", standard), [[30773, 250]]);
+  assert.deepEqual(lootOf("harmony-acquisition", standard), [[30759, 1]]);
+  assert.deepEqual(lootOf("oathplate-acquisition", standard, 30756), [[30756, 1]]);
+  assert.deepEqual(lootOf("familiar-acquisition", standard), [[995, 1000], [30840, 1]]);
+  assert.deepEqual(Contracts.loot({ contract: null }, standard), standard, "no contract: his own loot");
+});
+
+test("Familiar Acquisition rolls Yami at 1/100 on the kill", (t) => {
+  events.length = 0;
+  t.mock.method(Math, "random", () => 0.0099);
+  lootOf("familiar-acquisition", []);
+  assert.deepEqual(events.filter(([name]) => name === "pets:award").map(([, request]) => request.itemId), [30888]);
+  events.length = 0;
+  t.mock.method(Math, "random", () => 0.01);
+  lootOf("familiar-acquisition", []);
+  assert.equal(events.filter(([name]) => name === "pets:award").length, 0);
+});
+
+test("the signing talk's 'continue' leads to the contract burning up (generated transcript)", () => {
+  const dialogues = require("../data/definitions/npc-dialogues.json");
+  const steps = dialogues.Yama.variants["using-items-on-yama-any-contract"];
+  const tail = Contracts.burning(Array.isArray(steps) ? steps : steps.steps);
+  assert.deepEqual(tail.map((step) => step.text ?? step.npc), [
+    "The [contract name] burns up and Yama breathes a contented sigh...",
+    "Good luck.",
+    "Yama snaps his fingers and teleports off his throne.",
+  ]);
+  // The oathplate options the piece menu maps onto.
+  const { choice } = contracts()["oathplate-acquisition"];
+  assert.deepEqual(choice.map(([, option]) => option), ["Oathplate helm", "Oathplate chest", "Oathplate legs"]);
+  assert.ok(JSON.stringify(steps).includes('"You picked Oathplate Legs, are you sure?"'));
+});
+
+test("Wretched Strength counts the whole percent of health missing", () => {
+  const player = (now, max) => ({ getHitpoints: () => now, getSkillManager: () => ({ getMaxLevel: () => max }) });
+  assert.equal(Contracts.missingPercent(player(99, 99)), 0);
+  assert.equal(Contracts.missingPercent(player(50, 99)), 49);
+  assert.equal(Contracts.missingPercent(player(1, 99)), 98);
+  const fight = (hp) => ({ rules: Common.rulesFor("bloodied-blows"), yama: { getHitpoints: () => hp } });
+  assert.equal(Attacks.wretchedPercent(fight(3000)), 0);
+  assert.equal(Attacks.wretchedPercent(fight(1500)), 50);
+  assert.equal(Attacks.wretchedPercent({ rules: Common.rulesFor(null), yama: { getHitpoints: () => 100 } }), 0);
+});

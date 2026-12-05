@@ -75,7 +75,7 @@ function processWaves(fight) {
 function shadowBurn(fight) {
   const { PrayerHandler } = Common.core;
   const { player } = fight;
-  Hits.damage(player, Hits.randomInt(Math.ceil(Common.data.hazards.wave.maxHit * 0.8), Common.data.hazards.wave.maxHit));
+  Hits.damage(player, Hits.randomInt(...Common.rules(fight).wave.damage));
   for (const prayer of PROTECTION) {
     if (PrayerHandler.isActivated(player, PrayerHandler[prayer])) PrayerHandler.deactivatePrayer(player, PrayerHandler[prayer]);
   }
@@ -96,7 +96,8 @@ function streaks(fight, count) {
 
 function processStreaks(fight) {
   const { player, session } = fight;
-  const { spot, damage, bindTicks } = Common.data.hazards.streak;
+  const { spot, bindTicks } = Common.data.hazards.streak;
+  const { damage } = Common.rules(fight).streak;
   const here = session.worldTile(player.getLocation());
   const moved = !fight.lastTile || fight.lastTile[0] !== here[0] || fight.lastTile[1] !== here[1];
   fight.streaks = fight.streaks.filter((streak) => {
@@ -167,12 +168,21 @@ function crash(fight, axis, previous) {
   return direction;
 }
 
-/** A Shadow Crash: cardinal, diagonal, cardinal, 3 ticks apart (Wiki, captured). */
+/**
+ * A Shadow Crash: cardinal, diagonal, cardinal, 3 ticks apart from 2 ticks after his turn
+ * (Wiki, captured); a contract's has five, carrying the pattern on.
+ */
 function shadowCrash(fight) {
-  const { spacingTicks } = Common.data.phase3.crash;
-  const first = crash(fight, "cardinal");
-  fight.at(spacingTicks, () => crash(fight, "diagonal"));
-  fight.at(spacingTicks * 2, () => crash(fight, "cardinal", first));
+  const { spacingTicks, startTicks } = Common.data.phase3.crash;
+  const { sets } = Common.rules(fight).crash;
+  let cardinal;
+  for (let i = 0; i < sets; i++) {
+    fight.at(startTicks + spacingTicks * i, () => {
+      if (fight.state !== "fighting") return;
+      if (i % 2 === 1) crash(fight, "diagonal");
+      else cardinal = crash(fight, "cardinal", cardinal);
+    });
+  }
 }
 
 function process(fight) {

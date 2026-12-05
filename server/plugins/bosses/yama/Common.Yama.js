@@ -37,6 +37,7 @@ function init(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "yama.json"), "utf8"));
+  ruleSets.clear();
 }
 
 /** Runs `action` `ticks` ticks from now (at least one). */
@@ -105,8 +106,42 @@ function playMusic(player, trackId) {
 
 const count = (player, key) => Math.max(0, Math.trunc(Number(player.getAttribute(key)) || 0));
 
+// ------------------------------------------------------------------ a fight's rules
+
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+/** `over` laid on `base`: objects merge key by key, anything else replaces. */
+function overlay(base, over) {
+  if (!isObject(base) || !isObject(over)) return over === undefined ? base : over;
+  const merged = { ...base };
+  for (const [key, value] of Object.entries(over)) merged[key] = overlay(base[key], value);
+  return merged;
+}
+
+const ruleSets = new Map();
+
+/**
+ * The numbers a fight runs on (data rules): the plain fight's, or with a contract's key the
+ * baseline every contract shares and that contract's own laid over them.
+ */
+function rulesFor(contractKey = null) {
+  const key = contractKey ?? "";
+  let rules = ruleSets.get(key);
+  if (rules) return rules;
+  const contract = contractKey ? data.contracts.list[contractKey] : null;
+  rules = contract ? overlay(overlay(data.rules, data.contracts.baseline), contract.rules) : overlay(data.rules, {});
+  if (rules.thresholdShares) rules.thresholds = rules.thresholdShares.map((share) => Math.floor(rules.hp * share));
+  rules.contract = contractKey;
+  ruleSets.set(key, rules);
+  return rules;
+}
+
+/** The rules of `fight` (the plain fight's for anything else). */
+const rules = (fight) => fight?.rules ?? rulesFor(null);
+
 module.exports = {
-  init, later, toLocation, facing, travel, playMusic, count,
+  init, later, toLocation, facing, travel, playMusic, count, rulesFor, rules, fade,
+  OVERLAY_ATMOSPHERE_UID,
   INSIDE_ATTRIBUTE, VOICE_PROGRESS_ATTRIBUTE, CONTRACT_OFFERED_ATTRIBUTE, CONTRACT_SIGNED_ATTRIBUTE,
   LAST_RESULT_ATTRIBUTE, SUCCESS_COUNT_ATTRIBUTE, SOUL_DEBT_ATTRIBUTE, HELD_ITEMS_ATTRIBUTE,
   get api() { return api; },

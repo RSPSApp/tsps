@@ -89,9 +89,10 @@ function process(fight) {
 function absorb(fight, glyph) {
   const { glyphs } = Common.data;
   const { player } = fight;
-  const value = strength(fight, glyph);
+  const rules = Common.rules(fight).glyphs;
+  const value = strength(fight, glyph) * rules.strength;
   putOut(fight, glyph);
-  fight.immunity[glyph.element] = fight.tick + glyphs.immunityTicks;
+  fight.immunity[glyph.element] = fight.tick + rules.immunityTicks;
   player.sendMessage(glyphs.messages.absorb[glyph.element]);
   player.performGraphicInSlot?.(glyphs.absorbSlot, Hits.graphic(glyphs.immunitySpot[glyph.element]));
   if (glyph.element === "fire") Hits.damage(player, value);

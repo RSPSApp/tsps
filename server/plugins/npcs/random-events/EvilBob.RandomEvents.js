@@ -100,6 +100,7 @@ const KEYS_NEEDED = 3;
 const EXIT_X = 2097; // Live starts the escape when the player reaches this tile.
 const EXIT_ROWS = [4466, 4467];
 const EXIT_WALK_X = 2099;
+const IGNORE_CLIPPING = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
 const FREEDOM_JINGLE = 150;
 const ESCAPE_TICKS = 7;
 const REWARD_DIALOGUE_TICKS = 3;
@@ -748,6 +749,9 @@ module.exports = function attach(api, Events) {
     const { player } = session;
     player.sendMessage("You quickly escape the prison with Pete.");
     player.getPacketSender().sendJingle(FREEDOM_JINGLE);
+    // The cleared barriers are multilocs that still clip server-side; live walks through them.
+    player.setFlag?.(IGNORE_CLIPPING, true);
+    Teleports.onEnd(session, () => player.removeFlag?.(IGNORE_CLIPPING));
     player.getMovementQueue?.().addFirstStep(new api.core.Location(EXIT_WALK_X, location.getY(), 0));
     Teleports.later(session, ESCAPE_TICKS, () => {
       Teleports.finish(session);

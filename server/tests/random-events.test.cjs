@@ -2317,12 +2317,17 @@ test('Prison Pete: balloon shapes by varbit, lever model, keys, barriers, exit, 
   }
   assert.equal(session.data.correct, 3);
   assert.match(pageTexts(p)[0], /^You did it/);
+  const flags = new Set();
+  p.setFlag = (flag) => flags.add(flag);
+  p.removeFlag = (flag) => flags.delete(flag);
   p.location = new Location(2097, 4466, 0);
   h.emit('PlayerProcess', { player: p });
   assert.equal(p.messages.at(-1), 'You quickly escape the prison with Pete.');
+  assert.ok(flags.has('movement:ignore-clipping'), 'the walk-out goes through the barriers');
   assert.ok(sentWith(p, 'sendJingle', 150));
   h.ticks(7);
   assert.equal(Teleports.sessionOf(p), undefined);
+  assert.equal(flags.size, 0, 'clipping is restored with the session');
   assert.ok(p.location.equals(new Location(3222, 3222, 0)), 'the pair escape to the return tile');
   const rewardsBefore = p.rewards.length;
   h.ticks(3);

@@ -1,61 +1,121 @@
 /**
- * Void flares, as captured: a pair spawns on one of two pairs of tiles (12135), its charge bar
- * (headbar 75) filling from 3 ticks in; 26 ticks after spawning a flare still standing explodes
- * (12136, a red or blue spot), heals Yama and hits the challenger a tick later, then is gone.
- * In phases 1 and 2 one is fire and one shadow (which is which varies); phase 3's are shadow,
- * with half the hitpoints and half the blast (Wiki). How hard they hit and heal shrinks with
- * the hitpoints they have left, and a glyph of their element blocks them (Wiki).
+ * Void flares (docs/yama.md; the numbers a contract changes are the fight's rules):
+ * - Captured: they take four tiles in turn from a random one, the turn carrying on through the
+ *   fight. A flare spawns with 12135 and can't be attacked until its charge bar (headbar 75)
+ *   shows 3 ticks later; 2 ticks after the bar is full it explodes (12136, a red or blue spot),
+ *   heals Yama at once and hits the challenger a tick later, then is gone. The bar's length sets
+ *   the fuse: 26 ticks in phases 1 and 2, 25 for phase 3's pair, 17 for the one a swing summons.
+ * - In phases 1 and 2 they alternate fire and shadow (which is first varies); phase 3's are
+ *   shadow, with half the hitpoints and half the blast (Wiki). A glyph of their element blocks
+ *   them (Wiki).
+ * - The blast (Wiki: 42-45 at full health, 23-25 in phase 3, less as they are hurt): captured, 1
+ *   less for every 4 hitpoints lost, and Yama healed by the hit x 8 / 3.
  */
 const Common = require("./Common.Yama");
 const Hits = require("./Hits.Yama");
 const Glyphs = require("./Glyphs.Yama");
 
-/** Spawns `count` flares on free flare tiles (a pair's tiles first). */
-function spawn(fight, count) {
-  const { flares } = Common.data;
-  const phase = String(fight.phase);
-  const pair = flares.pairs[Math.floor(Math.random() * flares.pairs.length)];
+/** The next free flare tile in the fight's turn, or null with all four taken. */
+function nextTile(fight) {
+  const { tiles } = Common.data.flares;
+  fight.flareTurn ??= Math.floor(Math.random() * tiles.length);
   const taken = new Set(fight.flares.map((flare) => flare.tile.join()));
-  const tiles = [...pair, ...flares.pairs.flat()].filter((tile, i, all) => all.findIndex((t) => t.join() === tile.join()) === i);
-  const free = tiles.filter((tile) => !taken.has(tile.join())).slice(0, Math.min(count, flares.maxActive - fight.flares.length));
-  const elements = fight.phase === 3 ? free.map(() => "shadow") : (Math.random() < 0.5 ? ["fire", "shadow"] : ["shadow", "fire"]);
-  free.forEach((tile, i) => {
+  for (let tries = 0; tries < tiles.length; tries++) {
+    const tile = tiles[fight.flareTurn++ % tiles.length];
+    if (!taken.has(tile.join())) return tile;
+  }
+  return null;
+}
+
+/**
+ * Spawns `count` flares. `kind` picks the fuse ("swing": the one phase 3's swing summons);
+ * `hitpoints` replaces the phase's (a contract's continuous flares).
+ */
+function spawn(fight, count, { kind = "phase", hitpoints: given = null } = {}) {
+  const { flares } = Common.data;
+  const rules = Common.rules(fight).flares;
+  const phase = String(fight.phase);
+  const first = Math.random() < 0.5 ? 0 : 1;
+  for (let i = 0; i < count && fight.flares.length < flares.maxActive; i++) {
+    const tile = nextTile(fight);
+    if (!tile) return;
     const npc = fight.session.spawn(flares.npc, [...tile, 0], "SOUTH");
-    if (!npc) return;
-    const hitpoints = flares.hitpoints[phase];
+    if (!npc) continue;
+    const full = given ?? rules.hitpoints[phase];
+    // A contract's sets of four come with their later half already hurt, in phases 1 and 2 (Wiki).
+    const hurt = rules.reducedHitpoints && fight.phase < 3 && i >= 2;
+    const hitpoints = hurt ? Math.max(1, Math.floor(full * rules.reducedHitpoints)) : full;
     npc.setHitpoints?.(hitpoints);
     npc.__yamaFlare = true;
     npc.setAttribute("combat:demonbane-vulnerability", flares.demonbaneVulnerability);
     npc.setFlag?.("combat:no-retaliate", true);
     npc.getMovementQueue().setBlockMovement(true);
+    npc.setUntargetable?.(true);
     npc.performAnimation(new Common.core.Animation(flares.spawnAnim));
-    const flare = { npc, tile, element: elements[i] ?? "shadow", spawned: fight.tick, hitpoints };
+    const element = fight.phase === 3 ? "shadow" : (i + first) % 2 === 0 ? "fire" : "shadow";
+    const flare = { npc, tile, element, spawned: fight.tick, hitpoints: full, phase };
     fight.flares.push(flare);
-    fight.at(flares.chargeBar.afterTicks, () => {
-      if (npc.isRegistered()) npc.showHeadbar(flares.chargeBar.id, { fill: 0, endFill: flares.chargeBar.fill, duration: flares.chargeBar.cycles });
+    const bar = flares.chargeBar;
+    const cycles = rules.barCycles[kind === "swing" ? "swing" : phase];
+    fight.at(bar.afterTicks, () => {
+      if (!npc.isRegistered()) return;
+      npc.setUntargetable?.(false);
+      npc.showHeadbar(bar.id, { fill: 0, endFill: bar.fill, duration: cycles });
     });
-    fight.at(flares.explodeTicks, () => explode(fight, flare));
-  });
+    fight.at(fuse(fight, kind), () => explode(fight, flare));
+  }
+}
+
+/** Ticks from a flare's spawn to its explosion: the bar's wait, its length and 2 ticks more. */
+function fuse(fight, kind = "phase") {
+  const bar = Common.data.flares.chargeBar;
+  const cycles = Common.rules(fight).flares.barCycles[kind === "swing" ? "swing" : String(fight.phase)];
+  return bar.afterTicks + Math.floor(cycles / bar.cyclesPerTick) + bar.leadTicks;
+}
+
+/** What a flare with `left` of its `full` hitpoints hits for, under `rules` (a fight's flare rules). */
+function blast(rules, phase, full, left) {
+  if (rules.scaled) {
+    const [times, over] = rules.scaled.perHitpoint;
+    return Math.floor(times * left / over) + Hits.randomInt(...rules.scaled.flat);
+  }
+  const lost = Math.floor(Math.max(0, full - left) / Common.data.flares.lostHitpointsPerDamage);
+  return Math.max(0, Hits.randomInt(...rules.fullDamage[phase]) - lost);
+}
+
+/** What Yama heals from a flare's hit. */
+function healFor(damage) {
+  const [times, over] = Common.data.flares.healShare;
+  return Math.floor(times * damage / over);
 }
 
 function explode(fight, flare) {
   const { flares } = Common.data;
+  const rules = Common.rules(fight).flares;
   const { npc } = flare;
   if (!npc.isRegistered() || npc.getHitpoints() <= 0 || !fight.flares.includes(flare)) return;
-  const phase = String(fight.phase);
-  const left = Math.max(0, npc.getHitpoints()) / flare.hitpoints;
-  const [min, max] = flares.damage[phase];
+  const damage = blast(rules, flare.phase, flare.hitpoints, Math.max(0, npc.getHitpoints()));
   npc.performAnimation(new Common.core.Animation(flares.explodeAnim));
   npc.performGraphic(Hits.graphic(flares.explodeSpot[flare.element]));
-  const heal = Math.floor(flares.heal[phase] * left);
   const yama = fight.yama;
-  if (yama && heal > 0) yama.heal(heal);
+  const heal = yama ? Math.min(healFor(damage), Math.max(0, Common.rules(fight).hp - yama.getHitpoints())) : 0;
+  if (heal > 0) yama.heal(heal);
   fight.player.performGraphic(Hits.graphic(flares.playerImpact[flare.element], { delay: flares.playerImpact.delay }));
   fight.at(1, () => {
     if (Glyphs.immune(fight, flare.element)) Glyphs.blocked(fight, flare.element);
-    else Hits.damage(fight.player, Math.round(Hits.randomInt(min, max) * left));
+    else if (!rules.lethal) Hits.damage(fight.player, damage);
+    // A contract's lethal explosion: the challenger dies, whatever they heal as it lands (Contracts.process).
+    else fight.lethalBlast = true;
   });
   fight.at(flares.removeAfterTicks, () => remove(fight, flare));
+}
+
+/** A contract's flares that keep coming: one every so many ticks of a phase. */
+function process(fight) {
+  const continuous = Common.rules(fight).flares.continuous;
+  if (!continuous || (continuous.phases && !continuous.phases.includes(fight.phase))) return;
+  const since = fight.tick - (fight.phaseStartTick ?? fight.tick);
+  if (since > 0 && since % continuous.everyTicks === 0) spawn(fight, 1, { hitpoints: continuous.hitpoints });
 }
 
 function remove(fight, flare) {
@@ -95,7 +155,8 @@ function flareHitRoll(roll) {
   }
   if (!sure) return;
   roll.forceAccurate = true;
-  roll.forceMaxHit = true;
+  // Bloodied Blows: the hit still lands, but no longer always at its max (Wiki).
+  if (Common.rules(roll.target.__yamaSession?.fight).flares.sureMaxHit) roll.forceMaxHit = true;
 }
 
 function attachFlares(api) {
@@ -104,4 +165,4 @@ function attachFlares(api) {
   api.onCustomEvent("npc-drops:roll", noLoot);
 }
 
-module.exports = { attachFlares, spawn, clear };
+module.exports = { attachFlares, spawn, clear, process, fuse, blast, healFor };

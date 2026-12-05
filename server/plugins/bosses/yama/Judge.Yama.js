@@ -45,6 +45,7 @@ function fall(fight, landTicks, land) {
   fight.at(transition.fadeTicks - transition.fallTicks, () => {
     fade(player, true);
     sender.sendVarbit(MINIMAP_STATE_VARBIT, 2);
+    require("./Contracts.Yama").afterFade(fight);
   });
   fight.at(landTicks, () => {
     sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
@@ -110,7 +111,12 @@ function process(fight) {
     if ((state.tick - 1) % judge.surge.everyTicks === 0) sendSurges(fight);
   } else {
     state.platformTicks = (state.platformTicks ?? -1) + 1;
-    if (state.platformTicks % judge.fireball.everyTicks === 0) fireball(fight);
+    const { fireballEveryTicks, fireballs } = Common.rules(fight).judge;
+    if (state.platformTicks % fireballEveryTicks === 0) {
+      fireball(fight);
+      // A contract's second fireball follows a tick later, at where the challenger is then.
+      for (let extra = 1; extra < fireballs; extra++) fight.at(extra, () => fight.state === "judge" && fireball(fight, false));
+    }
   }
 }
 
@@ -156,12 +162,13 @@ function moveSurges(fight) {
   });
 }
 
-function fireball(fight) {
+function fireball(fight, counted = true) {
   const { judge } = Common.data;
   const spec = judge.fireball;
   const state = fight.judge;
   const { player, session } = fight;
-  state.attacks++;
+  if (!state?.npc?.isRegistered()) return;
+  if (counted) state.attacks++;
   const target = player.getLocation().clone();
   const [tx, ty] = session.worldTile(target);
   state.npc.performAnimation(new Common.core.Animation(judge.castAnim));
@@ -169,7 +176,7 @@ function fireball(fight) {
   Hits.projectile(fight, state.npc, target, spec.projectile);
   Hits.tileGraphic(player, target, spec.impact.id, { delay: spec.impact.delay, height: spec.impact.height });
   for (const [id, delay] of spec.sounds) Hits.sound(player, { id, delay });
-  if (judge.shake.attacks.includes(state.attacks)) {
+  if (counted && judge.shake.attacks.includes(state.attacks)) {
     fight.at(1, () => {
       Hits.sound(player, { id: judge.shake.sound });
       Hits.damage(player, Hits.randomInt(...judge.shake.damage));

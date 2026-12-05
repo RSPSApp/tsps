@@ -66,8 +66,8 @@
  *   completion;
  * - the Dimintheis branches that depend on Family Pest read that quest's own state
  *   (plugins/quests/quests/FamilyPest.Quest.js);
- * - prerequisites are enforced: 55 Smithing, 52 Hunter, Shield of Arrav with
- *   the Black Arm Gang, Temple of Ikov, Below Ice Mountain, Family Crest,
+ * - prerequisites are enforced: 55 Smithing, 52 Hunter, Shield of Arrav (either
+ *   gang), Temple of Ikov, Below Ice Mountain, Family Crest,
  *   Garden of Tranquillity, What Lies Below, Romeo & Juliet and Demon Slayer.
  *   Members gating is the quest list's job.
  */
@@ -137,8 +137,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const SCHEMA_ATTRIBUTE = "defender-of-varrock:schema";
   const SCHEMA_VERSION = 3;
 
-  // Quest Helper's prerequisite quests for Defender of Varrock. Shield of Arrav
-  // counts only for the Black Arm Gang route, which is what its own quest stores.
+  // The Wiki requires Shield of Arrav completion, regardless of the gang joined.
   const REQUIRED_QUESTS = [
     "temple_of_ikov",
     "below_ice_mountain",
@@ -150,8 +149,6 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   ];
   const SHIELD_OF_ARRAV_KEY = "shield_of_arrav";
   const FAMILY_PEST_KEY = "family_pest";
-  const SHIELD_GANG_ATTRIBUTE = "shield-of-arrav.gang";
-  const BLACK_ARM_GANG = 2;
 
   const BIT_ENTERED_BASE = 1 << 0;
   const BIT_TRAPDOOR_UNLOCKED = 1 << 7;
@@ -508,8 +505,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     const missing = [];
     if (skills.getMaxLevel(Skill.SMITHING) < 55) missing.push("55 Smithing");
     if (skills.getMaxLevel(Skill.HUNTER) < 52) missing.push("52 Hunter");
-    if (!questComplete(player, SHIELD_OF_ARRAV_KEY) || Number(player.getAttribute(SHIELD_GANG_ATTRIBUTE)) !== BLACK_ARM_GANG) {
-      missing.push("Shield of Arrav (Black Arm Gang)");
+    if (!questComplete(player, SHIELD_OF_ARRAV_KEY)) {
+      missing.push("Shield of Arrav");
     }
     for (const key of REQUIRED_QUESTS) {
       if (!questComplete(player, key)) missing.push(questName(key));

@@ -18899,9 +18899,12 @@ test('Elite Kinshra protection follows attack style and wears down on unblocked 
 
 test('Night at the Theatre obtains and hands in the head once, and scopes shared dialogue conditions', () => {
   const objects = new Map(), customs = new Map();
-  let conditions, route, strangerTalk, dialogueStarted = false;
+  let conditions, route, strangerTalk, dialogueStarted = false, playScripted = true;
   const { api: base } = mockApi();
-  const core = { ...base.core, PrivateArea: class { enter(p) { p.area = this; } add() {} }, ObjectManager: { register() {} }, NpcDefinition: { forId: (id) => ({ getName: () => id === 10875 ? 'Mysterious Stranger' : 'Man' }) } };
+  // Timers run at once; the stepping-stone hops land the stand-in player on their tile.
+  const core = { ...base.core, PrivateArea: class { enter(p) { p.area = this; } add() {} }, ObjectManager: { register() {} }, NpcDefinition: { forId: (id) => ({ getName: () => id === 10875 ? 'Mysterious Stranger' : 'Man' }) },
+    TaskManager: { submit: (task) => task.run?.() }, CountdownTask: class { constructor(_p, _d, run) { this.run = run; } },
+    ForceMovementTask: class { constructor(p, _t, movement) { this.run = () => p.moveTo?.(movement.getStart().transform(movement.getEnd().getX(), movement.getEnd().getY(), 0)); } } };
   const api = new Proxy(base, { get(target, prop) {
     if (prop === 'core') return core;
     if (prop === 'onObjectInteraction') return (name, actions) => objects.set(name, actions);
@@ -18928,7 +18931,12 @@ test('Night at the Theatre obtains and hands in the head once, and scopes shared
     getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory, getPacketSender: () => sender, sendMessage: (text) => messages.push(text),
     getLocation: () => new core.Location(3673, 3223, 0),
-    getDialogueManager: () => ({ reset() {}, startDialogues() { dialogueStarted = true; } }),
+    getDialogueManager: () => ({ reset() {}, startDialogues(builder) {
+      dialogueStarted = true;
+      // The coffin's scripted steps (the head removal) run as the chain reaches them.
+      if (playScripted) [...(builder?.getDialogues?.().values() ?? [])].forEach(entry => { if (entry instanceof core.ActionDialogue) entry.send(player); });
+    } }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() {} }),
   };
   customs.get('npc-dialogue:hook')({ player, hook: 'quest:a-night-at-the-theatre:start' });
   assert.equal(quest.getStage(player), 10);
@@ -18942,6 +18950,7 @@ test('Night at the Theatre obtains and hands in the head once, and scopes shared
   free = 1;
   search({ player, objectId: 30243 });
   search({ player, objectId: 30243 });
+  playScripted = false;
   assert.equal(inventory.getAmount(core.ItemIdentifiers.RANIS_HEAD), 1);
   const handIn = { player, npcId: 10875, stepId: 'T6VA-h' };
   customs.get('npc-dialogue:action')(handIn);

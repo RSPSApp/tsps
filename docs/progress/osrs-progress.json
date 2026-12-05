@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-04",
+  "updated": "2026-12-05",
   "note": "Progress measures functional equivalence with OSRS through implementation tasks: done counts fully, in progress counts halfway, and to do counts zero. Automated test coverage is evidence, not a scoring requirement. Reconciled against tsps main 3e9ee2d67 on 11 November 2026, covering 1,355 merged PRs since the 6 November checkpoint 3b61a15a8. This sync credits the implemented portions of Clan Wars, Burthorpe Games Room, ranked PvP Arena, Trouble Brewing, Intelligence Gathering, Halloween, seasonal rares, Brutus and Maggot King. It also records Hunter Rumours, diary and League task updates, Sailing, bank-funded Grand Exchange offers, Curse of the Empty Lord, quest progression fixes, combat and interface work. Existing inventory, task scope and weights are retained. Only merged main changes are credited. On 24 November 2026 the items touched by PRs merged after 3e9ee2d67 were reviewed against main 74609edfe (https://github.com/RSPSApp/tsps/pull/6691): each credited item has a dated note; 57 touched items were reviewed and left unchanged (listed in that PR). Statuses move to done only where a task's full acceptance is met, and to in-progress where a slice is delivered.",
   "schema": {
     "item": [
@@ -32910,7 +32910,8 @@
             "server/plugins/bosses/yama/Voice.Yama.js",
             "docs/yama.md",
             "server/plugins/bosses/yama/Lockbox.Yama.js",
-            "server/plugins/bosses/yama/Dossier.Yama.js"
+            "server/plugins/bosses/yama/Dossier.Yama.js",
+            "server/plugins/bosses/yama/Contracts.Yama.js"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): PR #545 implements the solo domain, throne entry, all three phases and Judge, loot, Voice death retrieval and cleanup.",
@@ -32918,7 +32919,8 @@
             "Main 281766303 (2 November 2026): #1688 opens the Forgotten lockbox through its reward path.",
             "Main 3b61a15a8 (6 November 2026): #2326 Bosses: add access and encounter setup; #2540 Stop more item holders losing what a stack can't hold. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4344 Poison sources: pass severity (hit x 5) to poisonEntity. #4226 Settings: dialogues, messages and switches follow their All Settings rows. #3035 Yama: the Voice charges a merged death, keeps item charges, and the grave is by the Voice.",
-            "2026-11-24, main 74609edfe: The 1/33 Forgotten lockbox now opens as an item box with the Wiki transcript's lines and is refused on Entrana (https://github.com/RSPSApp/tsps/pull/4506, https://github.com/RSPSApp/tsps/pull/4950); the Voice's retrieval fee keeps the death's discount (https://github.com/RSPSApp/tsps/pull/5010) and a held stack keeps its overflow at the stack cap (https://github.com/RSPSApp/tsps/pull/4811); Yama contracts drop only in the Chasm of Fire (https://github.com/RSPSApp/tsps/pull/5297). Verified by server/tests/yama.test.cjs, server/tests/yama-lockbox-overflow.test.cjs and docs/yama.md. Access and Drops remain in-progress: duo fights and contract fights are still unsupported (docs/yama.md). Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: The 1/33 Forgotten lockbox now opens as an item box with the Wiki transcript's lines and is refused on Entrana (https://github.com/RSPSApp/tsps/pull/4506, https://github.com/RSPSApp/tsps/pull/4950); the Voice's retrieval fee keeps the death's discount (https://github.com/RSPSApp/tsps/pull/5010) and a held stack keeps its overflow at the stack cap (https://github.com/RSPSApp/tsps/pull/4811); Yama contracts drop only in the Chasm of Fire (https://github.com/RSPSApp/tsps/pull/5297). Verified by server/tests/yama.test.cjs, server/tests/yama-lockbox-overflow.test.cjs and docs/yama.md. Access and Drops remain in-progress: duo fights and contract fights are still unsupported (docs/yama.md). Existing task statuses are otherwise unchanged.",
+            "2026-12-05, https://github.com/RSPSApp/tsps/pull/7385: Yama's eleven contracts can be read, signed at the throne and fought (their rule changes, the fight overlay, the fixed rewards, the returned sigil and Familiar contracts, the Purifying sigil from its five pieces), and phase 3 follows the rsprox recordings (turn pattern, wave schedule, flare tiles, fuses, damage and heal, the share of a hit a prayer lets through). Verified by server/tests/yama.test.cjs, server/tests/yama-contracts.test.cjs and docs/yama.md (Contracts, Estimates). Access and Drops remain in-progress: duo fights are unsupported, so team entry and shared loot credit are absent; contract numbers the Wiki does not state are estimates, and several Wiki-listed contract rules (whole-fight Shadow Crash under the acquisition contracts among them) are not in; both lists are in docs/yama.md."
           ],
           "taskDetails": [
             {
@@ -49869,7 +49871,10 @@
             "server/plugins/quests/QuestCape.plugin.js",
             "server/plugins/quests/Quests.plugin.js",
             "server/plugins/interface/Emotes.plugin.js",
+            "server/plugins/npcs/NpcDialogues.plugin.js",
+            "server/plugins/npcs/WiseOldMan.plugin.js",
             "server/tests/quest-cape.test.cjs",
+            "server/tests/wise-old-man-recycling.test.cjs",
             "server/docs/quest-cape.md"
           ],
           "devNotes": [
@@ -49877,7 +49882,8 @@
             "QuestRuntime emits quest:completed exactly once after applying completion rewards. The members-only plugin recomputes eligibility on completion, login and cape actions.",
             "The Wise Old Man sells the cape and hood for 99,000 coins; purchase, wearing, Legends Guild teleport and emote are guarded. Trim/untrim requires all Achievement Diary tiers, including when a later quest blocks wearing. Invalid worn capes use inventory/bank fallback and the OSRS full-bank/UIM destruction rule.",
             "Tracking and cape mechanics are implemented, but 11 canonical quests are still missing on main fdcb6763. The cape remains unobtainable through normal play until those separate quest implementations exist; this entry does not credit those quests.",
-            "Main 3e9ee2d67 (11 November 2026): #2691 adds the Curse of the Empty Lord miniquest, including ghost locations, ghostly robes and reclaim. The existing quest-cape checklist and score use their original quest scope."
+            "Main 3e9ee2d67 (11 November 2026): #2691 adds the Curse of the Empty Lord miniquest, including ghost locations, ghostly robes and reclaim. The existing quest-cape checklist and score use their original quest scope.",
+            "Wise Old Man Talk-to now uses the Wiki menu instead of a custom purchase prompt. Cape options are gated by quest completion and cape ownership (with a persisted purchase flag for hood reclaim), the transcript's hand-outs execute with inventory and coin checks, and the More menu's cleanup opens cache interface 371 behind the Bank PIN guard. Remove All reveals the confirmation layer; Confirm clears quest-complete junk from every bank tab using the cache's enums 2074/2075 (the members enum is skipped on free-to-play worlds), says \"You have removed N items.\" and plays sound 1181. The buttons and item ops only act while 371 is open. The split menu is repaired in osrsreboxed-db's transcript parser rather than at runtime."
           ],
           "taskDetails": [
             {

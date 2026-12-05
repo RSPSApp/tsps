@@ -487,10 +487,12 @@ module.exports = function registerEadgarsRuseQuest(api) {
     // Druidic Ritual is a prerequisite and owns Sanfew until it is finished.
     if (stage < STAGE_STARTED && questStage(player, "druidic_ritual") < DRUIDIC_RITUAL_COMPLETE) return null;
     if (stage >= STAGE_COMPLETE) return "post-quest-talking-to-sanfew-after-finishing-the-quest";
+    // The recorded route unlocks the storeroom (stage 100) before Sanfew's hand-in.
+    // Goutweed from another source must not bypass that quest milestone.
     if (stage >= STAGE_STOREROOM_OPEN && held(player, GOUTWEED)) {
       return "getting-the-goutweed-talking-to-sanfew-after-getting-goutweed";
     }
-    if (stage >= STAGE_NEEDS_ITEMS && !supplies(player).clothes && !held(player, DIRTY_ROBE)) {
+    if (stage >= STAGE_PARROT_HIDDEN && !supplies(player).clothes && !held(player, DIRTY_ROBE)) {
       return "obtaining-the-robes-talking-to-sanfew-about-the-robes";
     }
     if (stage >= STAGE_STARTED) return "getting-started-talking-to-sanfew-after-starting-the-quest";
@@ -499,8 +501,9 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   function selectTegidVariant(player, stage) {
     // Mourning's End Part I also talks to Tegid; claim him only while Eadgar
-    // still needs the dirty robe.
-    if (stage >= STAGE_NEEDS_ITEMS && stage < STAGE_COMPLETE) {
+    // still needs the dirty robe. Both stages 60 and 70 gather the same supplies;
+    // collecting clothes does not require another trip to Eadgar after hiding the parrot.
+    if (stage >= STAGE_PARROT_HIDDEN && stage < STAGE_COMPLETE) {
       const s = supplies(player);
       if (!s.clothes && !held(player, DIRTY_ROBE)) return "obtaining-the-robes-talking-to-tegid-about-the-robes";
     }
@@ -673,7 +676,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (stepId === COMPLETE_ACTION_ID && npcId === SANFEW_NPC_ID) {
-      if (quest.isComplete(player) || !held(player, GOUTWEED)) return;
+      if (quest.getStage(player) < STAGE_STOREROOM_OPEN || quest.isComplete(player) || !held(player, GOUTWEED)) return;
       player.getInventory().deleteNumber(GOUTWEED, 1);
       quest.complete(player);
       event.handled = true;
@@ -722,7 +725,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
   function handleChoice({ player, npcId, option }) {
     const value = String(option ?? "").toLowerCase();
     if (npcId === TEGID_NPC_ID) {
-      if (quest.getStage(player) !== STAGE_NEEDS_ITEMS) return;
+      const stage = quest.getStage(player);
+      if (stage < STAGE_PARROT_HIDDEN || stage >= STAGE_COMPLETE) return;
       if (value.includes("sanfew won't be happy") || value.includes("give me those robes")) {
         const s = supplies(player);
         if (!s.clothes && !held(player, DIRTY_ROBE)) player.getInventory().adds(DIRTY_ROBE, 1);

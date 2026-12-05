@@ -39,8 +39,8 @@ const OTHER_INVENTORY = 32768;
 
 /**
  * Script 9138 shows a tool in the tools compartment once its quest progress varbit is reached
- * (the captain's log always). tsps has none of these quests yet, so only the developer command
- * `::sailingtools` sets them, for the player's own client.
+ * (the captain's log always). Quest plugins normally publish them; the developer command
+ * `::sailingtools` can also unlock them for testing.
  */
 const TOOL_UNLOCK_VARBITS = { 18314: 50, 18282: 40, 18317: 20, 1895: 40 };
 const TOOLS_UNLOCKED_ATTRIBUTE = "sailing:tools-unlocked";

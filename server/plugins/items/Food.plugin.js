@@ -414,6 +414,8 @@ function eat(event) {
 
   const hitpointsBefore = player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS);
   const foodEvent = { player, itemId, hitpointsBefore, meta };
+  // "food:eating": the bite is going ahead (every refusal is behind it); its effects follow, then "food:eaten".
+  pluginApi.emitCustomEvent("food:eating", { player, itemId });
   const after = applyFood(player, food, Math.random, foodEvent);
   // The eat line and the lines after it (the heal line, kebab outcomes, drains) are spam messages, so the
   // game filter hides them; refusals above stay game messages. rsprox.net index: the captured eat lines

@@ -13,7 +13,8 @@
  * an `after` callback run once the player continues
  * past it. A message step's "npc-dialogue:action" (`kind: "message"`) can set
  * `box: { items }` (one or two item ids) to show it as an item box, as OSRS shows
- * hand-outs, instead of a chat message, and `after` to run once the player continues past
+ * hand-outs, instead of a chat message, `steps` to replace the box with transcript
+ * lines (a refusal the Wiki writes as speech), and `after` to run once the player continues past
  * that box. A statement box or one-item box can also hold its continue for `box.holdTicks` while a
  * scene plays, then continue normally or, with `box.advance`, move on by itself; `box.delayTicks` closes
  * the chatbox and opens the box that many ticks later instead, and `box.pauseTicks` closes it once the
@@ -1370,6 +1371,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             return;
           }
           if (message.end) return close();
+          // A handler can replace a message-only step with transcript speech (the
+          // Wiki's refusal lines), then continue the step's own tail.
+          if (Array.isArray(message.steps) && message.steps.length) {
+            return run([...message.steps, ...rest], currentRecord);
+          }
           playedAny = true;
           const [first, second] = Array.isArray(message.box?.items) ? message.box.items : [];
           if (first !== undefined || message.box?.statement === true) {

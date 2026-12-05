@@ -368,7 +368,8 @@ test("opening a Forgotten lockbox consumes it and gives its reward", () => {
 });
 
 test("Yama's specials use the Wiki's damage numbers", () => {
-  const { specials, flares, judge } = Common.data;
+  const { specials, judge } = Common.data;
+  const flares = { damage: Common.rules(null).flares.fullDamage };
   assert.equal(specials.rockfall.maxHit, 46);
   assert.equal(specials.spike.maxHit, 46);
   assert.deepEqual(specials.meteor.byDistance, [[1, "kill"], [2, 80], [3, 40]]);

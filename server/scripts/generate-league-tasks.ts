@@ -837,6 +837,8 @@ const PLACE_DEFS: PlaceDef[] = [
   // bank chest stand, three tiles round each pin, and Puro-Puro's map square. Three, not two: a pin is
   // its object's south-west tile, and a 3x3 one (Shayzien's yews) has its north and east sides three off;
   // the Sunset Coast pit's pin is a tile south of the pit (the cache's 1519,3001).
+  // "Mine 5 gem rocks in a row without failing in Shilo Village": the Gem rocks page's Shilo Village mine pins (surface and underground); the Wiki also lists gem rocks in Lunar Isle's mine and on The Onyx Crest.
+  { key: "shilo-village-gem-rocks", names: ["Shilo Village gem rocks"], page: "Gem_rocks", locLines: { pages: ["Gem_rocks"], location: "Shilo Village mine", pad: 3 } },
   { key: "stonecutter-outpost-rocks", names: ["Stonecutter Outpost rocks"], page: "Coal_rocks", locLines: { pages: ["Coal_rocks", "Mithril_rocks"], location: "Stonecutter Outpost", pad: 3 } },
   { key: "tlati-rainforest-trees", names: ["Tlati Rainforest trees"], page: "Teak_tree", locLines: { pages: ["Teak_tree", "Mahogany_tree"], location: "Tlati Rainforest", pad: 3 } },
   { key: "shayzien-yew-trees", names: ["Shayzien yew trees"], page: "Yew_tree", locLines: { pages: ["Yew_tree"], location: "Shayzien", pad: 3 } },

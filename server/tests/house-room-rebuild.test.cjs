@@ -384,3 +384,26 @@ test("Remove-room on the garden's dungeon entrance removes the dungeon stairs ro
   });
   House.releaseHouse(player, true);
 });
+
+test("creative room placement uses level 99 without awarding room-built credit", (t) => {
+  const { player, house } = owner("creativeroom");
+  player.getSkillManager().setCurrentLevel(core.Skill.CONSTRUCTION, 1, false);
+  player.setAttribute("construction:creative", true);
+  const events = [];
+  const emit = api.emitCustomEvent;
+  t.mock.method(api, "emitCustomEvent", (name, event) => { events.push(name); return emit(name, event); });
+  const place = house.canPlaceRoom.bind(house);
+  const levels = [];
+  t.mock.method(house, "canPlaceRoom", (room, target, level) => { levels.push(level); return place(room, target, level); });
+  withPrompts(({ prompts, refusals }) => {
+    clickDoorTo(player, house, PARLOUR_SPOT);
+    pickRoom(player, Data.ROOM_BY_KEY.get("PARLOUR"));
+    const menu = prompts.at(-1);
+    menu.options[menu.options.indexOf("Build") + 1]();
+    assert.deepEqual(refusals, []);
+    assert.ok(levels.length > 0);
+    assert.ok(levels.every(level => level === 99));
+    assert.equal(events.includes("construction:room-built"), false);
+  });
+  House.releaseHouse(player, true);
+});

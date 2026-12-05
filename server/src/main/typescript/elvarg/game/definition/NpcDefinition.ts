@@ -6,6 +6,8 @@ import { Misc } from "../../util/Misc";
 
 /** Examine text by npc id from the Wiki's Infobox NPC pages (osrsreboxed-db `scripts.examines --kind npc`). */
 const EXAMINES_FILE = "data/definitions/npc-examines.json";
+/** Gap examines for named ids the Wiki and monster dumps miss (Joshua-F/osrs-examines). */
+const EXAMINE_GAPS_FILE = "data/definitions/npc-examine-gaps.json";
 
 /** One max hit the Wiki infobox lists for an NPC (osrsreboxed-db docs/npc-max-hits.json). */
 export interface NpcMaxHit {
@@ -163,14 +165,18 @@ export class NpcDefinition {
     /**
      * OSRS keeps NPC examine text server-side, so the cache carries none of it -
      * the real text comes from monsters-complete.json via NpcDefinitionLoader
-     * (attackable NPCs only) or npc-examines.json (every Infobox NPC page).
-     * Everything neither covers gets a generic line rather than the
-     * bare name the examine packet used to echo back.
+     * (attackable NPCs only), npc-examines.json (every Infobox NPC page) or the
+     * osrs-examines gap file. Everything none of them covers gets a generic line
+     * rather than the bare name the examine packet used to echo back.
      */
     public getExamine(): string {
         if (this.examine) return this.examine;
-        // Read on the first examine that needs it, not at boot.
-        NpcDefinition.npcExamines ??= JSON.parse(fs.readFileSync(path.resolve(EXAMINES_FILE), "utf8"));
+        // Read on the first examine that needs it, not at boot. The gap file is lowest
+        // precedence: it only holds ids the Wiki dump does not, which wins if it catches up.
+        NpcDefinition.npcExamines ??= {
+            ...JSON.parse(fs.readFileSync(path.resolve(EXAMINE_GAPS_FILE), "utf8")),
+            ...JSON.parse(fs.readFileSync(path.resolve(EXAMINES_FILE), "utf8")),
+        };
         const wiki = NpcDefinition.npcExamines![String(this.id)];
         if (wiki) return wiki;
         if (!this.name || this.name === "null") return "It's nothing special.";

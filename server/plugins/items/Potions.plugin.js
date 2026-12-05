@@ -947,10 +947,11 @@ registerDrink({ name: "Beer", chains: [[Items.BEER]], emptyItemId: Items.BEER_GL
 
 // Beer tankard (Wiki): heals 4, Strength +(2 + 4% of base), Attack -(2 + 10% of current), the empty
 // Tankard left. rsprox captures (local 1001364 tick 3056, at 49 Attack / 63 Strength): human_eat, sound
-// 2401, the two spam lines below, Attack 43, Strength 67. The Wiki paraphrases the lines as one sentence
-// with "slightly"; the recorded text is what live sends.
+// 2401, two spam lines, Attack 43, Strength 67. The lines are the Wiki's ("You quaff the beer. You feel
+// slightly reinvigorated... but very dizzy too"), split as the recording splits them. Recorded difference:
+// that recording has no "slightly" ("You quaff the beer. You feel reinvigorated...").
 registerDrink({ name: "Beer tankard", chains: [[Items.BEER_TANKARD]], emptyItemId: Items.TANKARD,
-  drink: { messages: () => ["You quaff the beer. You feel reinvigorated...", "...but very dizzy too."] },
+  drink: { messages: () => ["You quaff the beer. You feel slightly reinvigorated...", "...but very dizzy too."] },
   requiresFoodPermission: true, shareable: false, effect: (player) => {
     heal(player, 4);
     boostSkill(player, Skill.STRENGTH, 2, 0.04);

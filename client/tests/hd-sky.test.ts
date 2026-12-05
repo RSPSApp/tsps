@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createEmptyTemplateChunks, packTemplateChunk, rotateChunkX, rotateChunkY } from "../common/instance/InstanceTypes";
-import { DEFAULT_ENVIRONMENT } from "../game/plugins/hd/HdEnvironment";
+import { DEFAULT_ENVIRONMENT, resolveHdEnvironmentForArea } from "../game/plugins/hd/HdEnvironment";
 import { HdColorGrade } from "../game/plugins/hd/HdColorGrade";
 import { HdLegacyLightning } from "../game/plugins/hd/HdLegacyLightning";
 import { HdSky, shouldReplaceHdScriptedSky, type HdSkyFrame, type HdSkySettings } from "../game/plugins/hd/HdSky";
@@ -45,6 +45,66 @@ test("real and accelerated daylight change sky and scene lighting, with controls
     assert.equal(sky.uniforms[11], 0, "disabling fog preserves the sky without atmospheric haze");
     assert.equal(sky.uniforms[33], 0, "stars are off");
     assert.equal(sky.uniforms[34], 0, "nebulae are off");
+});
+
+test("unmatched underground rooms retain the upstream default indoor lighting at any time of day", () => {
+    for (const [x, z] of [[1240, 1226], [1304, 1290], [1368, 1226]]) {
+        const area = resolveHdSkyArea(world, x, z, 0);
+        assert.equal(area.hasSky, false, "Cerberus arenas are outside the authored overworld, despite their low coordinates");
+        const environment = resolveHdEnvironmentForArea(area, (x >> 6) << 8 | (z >> 6));
+        assert.equal(environment.ambient, 1);
+        assert.deepEqual(environment.ambientColor, [1, 1, 1]);
+        assert.equal(environment.lightStrength, 0.25);
+        const sky = new HdSky();
+        sky.update({ ...defaults, daylightCycle: "day" }, environment, { ...frame, area });
+        const day = [...sky.ambient];
+        sky.update({ ...defaults, daylightCycle: "night" }, environment, { ...frame, area });
+        assert.equal(sky.enabled, false);
+        assert.deepEqual([...sky.ambient], day, "interior lighting cannot follow the outdoor cycle");
+    }
+});
+
+test("lighting controls update immediately, preserve moody darkness and match a fresh renderer", () => {
+    const area = { hasSky: false };
+    const indoor = { ...DEFAULT_ENVIRONMENT, name: "interior", ambient: 0.05, ambientColor: [1, 1, 1], lightStrength: 0.1 };
+    const indoorFrame = { ...frame, area };
+    const sky = new HdSky();
+    sky.update(defaults, indoor, indoorFrame);
+    const original = [...sky.ambient];
+    sky.update({ ...defaults, nightBrightness: 200 }, indoor, indoorFrame);
+    assert.deepEqual([...sky.ambient], original, "default night adaptation preserves authored caves");
+    const brighter = { ...defaults, darkAreaBrightness: 200, ambientBrightness: 150, directionalBrightness: 0 };
+    sky.update(brighter, indoor, indoorFrame);
+    assert.ok(sky.ambient.every((value, i) => Math.abs(value - original[i] * 3) < 1e-6));
+    assert.deepEqual([...sky.directional], [0, 0, 0]);
+    const fresh = new HdSky();
+    fresh.update(brighter, indoor, indoorFrame);
+    assert.deepEqual([...sky.ambient], [...fresh.ambient], "reload does not change the configured indoor brightness");
+    sky.update({ ...brighter, ambientBrightness: 0, minimumAmbientLight: 20 }, indoor, indoorFrame);
+    assert.ok(sky.ambient.every(value => Math.abs(value - 0.2) < 1e-6));
+    sky.update({ ...brighter, ambientBrightness: 0, minimumAmbientLight: 0 }, indoor, indoorFrame);
+    assert.deepEqual([...sky.ambient], [0, 0, 0], "zero ambient and directional illumination still permits a fully dark, torch-lit scene");
+    const night = { ...defaults, daylightCycle: "night" as const, nightBrightness: 150 };
+    sky.update(night, DEFAULT_ENVIRONMENT, { ...frame, area: { hasSky: true } });
+    fresh.update(night, DEFAULT_ENVIRONMENT, { ...frame, area: { hasSky: true } });
+    assert.deepEqual([...sky.ambient], [...fresh.ambient]);
+});
+
+test("changing night brightness during an area fade never blends back to the previous brightness", () => {
+    const first = { hasSky: true, nightExposure: 1 };
+    const second = { hasSky: true, nightExposure: 1.5 };
+    const dark = { ...defaults, daylightCycle: "night" as const, nightBrightness: 0 };
+    const bright = { ...dark, nightBrightness: 200 };
+    const live = new HdSky(), fresh = new HdSky();
+    live.update(dark, DEFAULT_ENVIRONMENT, { ...frame, area: first });
+    live.update(dark, DEFAULT_ENVIRONMENT, { ...frame, area: second, now: noon + 100 });
+    for (const delta of [200, 300]) {
+        const nextFrame = { ...frame, area: second, now: noon + delta };
+        live.update(bright, DEFAULT_ENVIRONMENT, nextFrame);
+        fresh.update(bright, DEFAULT_ENVIRONMENT, nextFrame);
+        assert.deepEqual([...live.ambient], [...fresh.ambient], "the brightness slider applies immediately during a transition");
+        assert.deepEqual([...live.directional], [...fresh.directional]);
+    }
 });
 
 test("daylight keeps the sky gradient at any fog height and with fog disabled", () => {

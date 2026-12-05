@@ -171,6 +171,12 @@ for (const [environment, ids] of regions) {
  */
 const FIRST_INTERIOR_REGION_Y = 65;
 const INTERIOR_ENVIRONMENT: HdEnvironment = { ...DEFAULT_ENVIRONMENT, name: "interior", fogColor: [0, 0, 0] };
+// Match RLHD Environment.DEFAULT when no authored 117 HD environment takes precedence.
+const HD_INTERIOR_ENVIRONMENT: HdEnvironment = {
+    ...INTERIOR_ENVIRONMENT, ambient: 1, ambientColor: [1, 1, 1],
+    lightStrength: 0.25, directionalColor: [1, 1, 1], lightPitch: -52, lightYaw: 235,
+    fogColor: [0, 0, 0], fogDepth: 25,
+};
 
 export function resolveHdEnvironmentForRegion(regionId: number): HdEnvironment {
     return environments.get(regionId)
@@ -186,12 +192,14 @@ const environmentsByName = new Map(regions.map(([environment]) => [environment.n
 
 /** Fill omitted upstream fields from the corresponding local environment or local defaults. */
 export function resolveHdEnvironmentForArea(area: HdResolvedSkyArea, regionId: number): HdEnvironment {
-    if (!area.name || !area.environment) return resolveHdEnvironmentForRegion(regionId);
+    if (!area.name || !area.environment) {
+        return environments.get(regionId) ?? (area.hasSky ? DEFAULT_ENVIRONMENT : HD_INTERIOR_ENVIRONMENT);
+    }
     const existing = authoredEnvironments.get(area);
     if (existing) return existing;
     const overworld = area.isOverworld ?? area.hasSky;
     const local = environmentsByName.get(area.name)
-        ?? (overworld ? DEFAULT_ENVIRONMENT : INTERIOR_ENVIRONMENT);
+        ?? (overworld ? DEFAULT_ENVIRONMENT : HD_INTERIOR_ENVIRONMENT);
     const environment: HdEnvironment = {
         ...local, ...area.environment, name: area.name,
         hasFogColorOverride: area.environment.fogColor !== undefined || !overworld,

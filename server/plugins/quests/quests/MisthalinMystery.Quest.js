@@ -672,11 +672,13 @@ module.exports = function registerMisthalinMysteryQuest(api) {
         "There are no requirements for this quest.",
       ];
     }
-    // Wording and line breaks from the live journal (rsprox capture 105338) at stages 10, island
-    // arrival, 25, 120, 130 and 135. Stages 30-115 were not opened in a capture.
+    // Lines, wraps, blank separators and colour tags from the live journal (rsprox capture 105338,
+    // also recording 1001334) at stage 10 before and after rowing, 25, 120, 130 and 135.
+    // Stages 30-115 were not opened in a capture.
     const intro = [
       "<str>I have spoken to Abigale, she and her friends were attacked",
       "<str>on an island just off the coast of Lumbridge swamp.",
+      "",
     ];
     if (stage < STAGE_INSIDE_MANOR) {
       if (stage < 15 && !islands.has(player)) {
@@ -692,18 +694,15 @@ module.exports = function registerMisthalinMysteryQuest(api) {
         ...intro,
         "<str>Using the boat in Lumbridge swamp, I found the island where",
         "<str>Abigale and her friends were attacked.",
+        "",
       ];
       if (stage >= STAGE_SID_DEAD) {
-        lines.push("<str>I witnessed the killer claim their first victim - Sid - around the", "<str>West side of the manor.");
+        lines.push("<str>I witnessed the killer claim their first victim - Sid - around the", "<str>West side of the manor.", "");
       }
       lines.push("<col=000080>I need to stop the killer, I'll have to find a way into the manor.");
       return lines;
     }
-    const lines = [
-      ...intro,
-      "<str>I found the island where Abigale and her friends were",
-      "<str>attacked.",
-    ];
+    const lines = [...intro, "<str>I found the island where Abigale and her friends were", "<str>attacked.", ""];
     if (stage < STAGE_HEWEY_DEAD) {
       lines.push(
         "<col=000080>I made my way into the manor. The killer has left me a series of",
@@ -714,8 +713,10 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     lines.push(
       "<str>The killer left me a series of clues to solve, leading me to a",
       "<str>final showdown.",
+      "",
       "<str>I confronted the killer, and discovered that it was in fact",
       "<str>Abigale and Hewey working together.",
+      "",
     );
     if (stage < STAGE_MANDY_WAITING) {
       lines.push(
@@ -726,11 +727,12 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     }
     lines.push("<str>With help from Mandy, one of the apparent victims, I", "<str>defeated the killers.");
     if (stage < STAGE_COMPLETE) {
-      lines.push("<col=000080>Mandy left to tend to her wounds, I should meet her outside", "<col=000080>the manor.");
+      lines.push("", "<col=000080>Mandy left to tend to her wounds, I should meet her outside", "<col=000080>the manor.", "");
       return lines;
     }
     lines.push(
       "<col=ff0000>QUEST COMPLETE!",
+      "",
       "<col=000080>I've defeated the killers and been rewarded with some <col=800000>uncut",
       "<col=800000>gems<col=000080>, <col=800000>1 Quest Point<col=000080> and <col=800000>600 Crafting XP<col=000080>.",
     );
@@ -1692,6 +1694,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     rewardItemLabel: "An Uncut Ruby",
     otherRewards: ["An Uncut Emerald", "An Uncut Sapphire"],
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 

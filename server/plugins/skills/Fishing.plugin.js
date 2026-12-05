@@ -35,6 +35,10 @@ const FISHING_ANIMATION_INTERVAL_TICKS = 5;
 // miss, and the loop is back the tick after.
 const BAREHAND_MISS_SEQ = "brut_player_hand_fishing_end_blank";
 let fishingTick = 0;
+// The tick each player's skilling timer next allows a roll, while it runs (see firstCatchTick).
+const ROLL_READY_TICKS = new Map();
+// The tick of each player's last roll, when a skilling delay may still replace the interval it left (delaySkillingTimer).
+const LAST_ROLL_TICKS = new Map();
 
 // Rods cast once (human_fishing_casting), then wait on the spot (human_fish_onspot) on every
 // roll; the barbarian rod has its own pair (rsprox captures 75, 1098, 1102, 1149).
@@ -949,7 +953,7 @@ function startFishing(player, npc, tool, activeSessions) {
     spotY: npc.getLocation().getY(),
     tool,
     nextAnimationTick: fishingTick + FISHING_ANIMATION_INTERVAL_TICKS,
-    nextCatchTick: fishingTick + Math.min(tool.firstRoll ?? Infinity, catchInterval(player, tool)),
+    nextCatchTick: firstCatchTick(player, tool),
     followMessageTick: tool.followMessage ? fishingTick + 1 : null,
   });
   tool.spot?.onStart(player, npc);
@@ -959,6 +963,20 @@ function startFishing(player, npc, tool, activeSessions) {
 
   player.performAnimation(new Animation(tool.animationId));
   return true;
+}
+
+/**
+ * The tick of a new session's first roll. The skilling timer the last roll left is kept while it runs, on this spot
+ * or another: the roll comes when it runs out, even a tick after the start line (rsprox recording 105518 t9367: a fly
+ * rod clicked again 4 ticks after a catch caught the tick after, on the old 5-tick beat). Never on the click's own
+ * tick: a spot must be interacted with for two consecutive ticks to roll (Wiki Tick_manipulation, 2-tick fishing), so
+ * a timer running out on the click rolls the tick after. Once it has run out the first roll is the tool's `firstRoll`
+ * after the start line, as recorded with the timer clear.
+ */
+function firstCatchTick(player, tool) {
+  const ready = ROLL_READY_TICKS.get(player);
+  if (ready !== undefined && ready >= fishingTick) return Math.max(ready, fishingTick + 1);
+  return fishingTick + Math.min(tool.firstRoll ?? Infinity, catchInterval(player, tool));
 }
 
 /** Content may keep fishing when its spot would normally end the session. */
@@ -1067,6 +1085,8 @@ class FishingTask extends Task {
         continue;
       }
       session.nextCatchTick = this.cycle + catchInterval(player, session.tool);
+      ROLL_READY_TICKS.set(player, session.nextCatchTick);
+      LAST_ROLL_TICKS.set(player, this.cycle);
       if (animateOnRoll && !barehand) player.performAnimation(new Animation(session.tool.loopAnimationId));
 
       let caught = rollCatch(player, session.tool, Math.random, variant.bonus);
@@ -1130,6 +1150,26 @@ function pauseFishing(event) {
   pauseForLevelUp(event, activeSessionsRef, (player) => stopFishing(activeSessionsRef, player, false));
 }
 
+function endFishingSession({ player }) {
+  stopFishing(activeSessionsRef, player, false);
+  ROLL_READY_TICKS.delete(player);
+  LAST_ROLL_TICKS.delete(player);
+}
+
+/**
+ * A skilling delay (SkillActions.delaySkilling) sets the timer to `ticks` from now, clearing the interval the last
+ * roll left; a spot clicked meanwhile rolls when it runs out (Wiki Tick_manipulation, 3-tick fishing: on the tick of
+ * an XP drop, set the timer to three and fish again, turning a rod's 5 ticks into 3).
+ * While the timer is positive a delay does nothing (Wiki: it is set "if the timer is not positive"), so a delay used
+ * mid-interval doesn't push the roll back and a delay already running is not extended. A roll's own tick counts as
+ * run out: the Wiki's timer is 0 there, though the task has already set the next interval.
+ */
+function delaySkillingTimer({ player, ticks }) {
+  const ready = ROLL_READY_TICKS.get(player);
+  if (ready !== undefined && ready > fishingTick && LAST_ROLL_TICKS.get(player) !== fishingTick) return;
+  ROLL_READY_TICKS.set(player, fishingTick + ticks);
+}
+
 module.exports = {
   name: "Fishing",
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls and catches.",
@@ -1151,9 +1191,8 @@ module.exports = {
     ClueBottles.attach(api);
     Relocation.attach(api, { spotTools: npcSpotTools, names: FISHING_SPOT_NAMES });
 
-    api.onPlayerDisconnect(({ player }) => {
-      stopFishing(activeSessions, player, false);
-    });
+    api.onPlayerDisconnect(endFishingSession);
+    api.onCustomEvent("skills:delay", delaySkillingTimer);
     api.onCustomEvent("level-up:popup-opened", pauseFishing);
     api.onCustomEvent("player:interaction-cleared", interruptFishingForInteraction);
     api.onCustomEvent("player:emote", interruptFishingForEmote);

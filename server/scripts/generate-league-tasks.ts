@@ -811,6 +811,10 @@ const PLACE_DEFS: PlaceDef[] = [
   // Avium Savannah (the Wiki's pin at 1640,2921; the box's size is ours).
   { key: "port-sarim-jail", names: ["Port Sarim Jail"], page: "Wormbrain", server: { rects: [[3009, 3178, 3020, 3197]], from: "the jail's cells, round their spawns" } },
   { key: "colossal-wyrm-remains", names: ["Colossal Wyrm Remains"], page: "Colossal_Wyrm_Remains", server: { rects: [[1625, 2906, 1655, 2936]], from: "fifteen tiles round the page's pin" } },
+  // "Pray at the Southern / Western Chaos Temple": the Wiki's Chaos Temple (Wilderness) (level 12; its page pins 3240,3608, so a
+  // box of ours round it) and Chaos Temple (church) (level 38, west of the Lava Maze; its outline).
+  { key: "southern-chaos-temple", names: ["Southern Chaos Temple"], page: "Chaos_Temple_(Wilderness)", server: { rects: [[3232, 3600, 3248, 3616]], from: "eight tiles round the page's pin" } },
+  { key: "western-chaos-temple", names: ["Western Chaos Temple"], page: "Chaos_Temple_(church)", wikiPolygon: true },
   // "Get your revenge against a Dark Wizard, south of Varrock": the dark wizards at the Varrock stone circle (the Wiki's
   // spawn table, 3223-3232 x 3363-3374), a few tiles round them; the other dark wizards are elsewhere.
   { key: "varrock-stone-circle", names: ["Varrock stone circle"], page: "Dark_wizard", server: { rects: [[3217, 3357, 3238, 3380]], from: "a few tiles round the dark wizards' spawns at the stone circle" }, spawns: ["Dark wizard#5086"] },
@@ -833,6 +837,8 @@ const PLACE_DEFS: PlaceDef[] = [
   // bank chest stand, three tiles round each pin, and Puro-Puro's map square. Three, not two: a pin is
   // its object's south-west tile, and a 3x3 one (Shayzien's yews) has its north and east sides three off;
   // the Sunset Coast pit's pin is a tile south of the pit (the cache's 1519,3001).
+  // "Mine 5 gem rocks in a row without failing in Shilo Village": the Gem rocks page's Shilo Village mine pins (surface and underground); the Wiki also lists gem rocks in Lunar Isle's mine and on The Onyx Crest.
+  { key: "shilo-village-gem-rocks", names: ["Shilo Village gem rocks"], page: "Gem_rocks", locLines: { pages: ["Gem_rocks"], location: "Shilo Village mine", pad: 3 } },
   { key: "stonecutter-outpost-rocks", names: ["Stonecutter Outpost rocks"], page: "Coal_rocks", locLines: { pages: ["Coal_rocks", "Mithril_rocks"], location: "Stonecutter Outpost", pad: 3 } },
   { key: "tlati-rainforest-trees", names: ["Tlati Rainforest trees"], page: "Teak_tree", locLines: { pages: ["Teak_tree", "Mahogany_tree"], location: "Tlati Rainforest", pad: 3 } },
   { key: "shayzien-yew-trees", names: ["Shayzien yew trees"], page: "Yew_tree", locLines: { pages: ["Yew_tree"], location: "Shayzien", pad: 3 } },

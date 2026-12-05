@@ -92,4 +92,5 @@ export type PerformanceConfigValues = {
     sceneResolution: number;
     drawDistance: number;
     fpsLimit: number;
+    displayFps: boolean;
 };

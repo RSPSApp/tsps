@@ -362,10 +362,10 @@ let activeSessions;
 const ACTIVE_MINERS = new Set();
 // The tick each player's skilling timer next allows a roll.
 const ROLL_READY_TICKS = new Map();
-/** player -> consecutive successful rolls of the rock being mined ("mining:streak"). */
+/** player -> consecutive successful rolls on one rock type ("mining:streak"); it outlives a rock running dry, so five gem rocks (one gem each) can add up. */
 const ROLL_STREAKS = new Map();
-// The tick a skilling delay ("skills:delay", a knife on teak logs) set that timer to, while it is the delay's.
-const DELAYED_TICKS = new Map();
+// The tick of each player's last roll, when a skilling delay may still replace the interval it left (delaySkillingTimer).
+const LAST_ROLL_TICKS = new Map();
 // Ore taken so far from rocks that give several before going (`yield`), by the standing rock.
 const ROCK_YIELDS = new WeakMap();
 // Saves belong to the standing rock and are cleared when it is exhausted. Tracking the
@@ -570,7 +570,6 @@ function stopMining(activeSessions, player, resetAnim = true) {
   }
   activeSessions.delete(player);
   ACTIVE_MINERS.delete(player);
-  ROLL_STREAKS.delete(player);
   if (resetAnim) {
     player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
   }
@@ -981,6 +980,7 @@ class MiningTask extends Task {
       // Content may mine faster ("skills:action-interval", a league relic's 2-tick pace).
       state.nextRollTick = this.cycle + actionInterval(pluginApi, player, Skill.MINING, "mine", rollInterval(pickaxe, state.rock));
       ROLL_READY_TICKS.set(player, state.nextRollTick);
+      LAST_ROLL_TICKS.set(player, this.cycle);
       player.performAnimation(swingAnimation(state.pickaxe, state.rock));
 
       const result = rollAttempt(player, state.rock);
@@ -989,8 +989,8 @@ class MiningTask extends Task {
       const attempt = { player, object: rockObject, rock: state.rock.objectName, oreId: state.rock.oreId, success: result !== null, chance: rollChance(player, state.rock) };
       pluginApi.emitCustomEvent("mining:attempt", attempt);
       const landed = result ?? (attempt.success ? { outcome: state.rock.outcomes ? rollOutcome(state.rock) : null } : null);
-      // "mining:streak" { player, rock, streak }: rolls landed in a row on one rock, ended by a miss or
-      // by stopping (a league's "Mine 5 gem rocks in a row without failing").
+      // "mining:streak" { player, rock, streak }: rolls landed in a row on one rock type, ended by a miss, a
+      // different rock or logging out; a rock running dry does not end it (a league's "Mine 5 gem rocks in a row without failing").
       const run = ROLL_STREAKS.get(player);
       const streak = landed ? (run?.rock === state.rock.objectName ? run.streak : 0) + 1 : 0;
       if (landed) ROLL_STREAKS.set(player, { rock: state.rock.objectName, streak });
@@ -1260,20 +1260,23 @@ function interruptMiningForEmote({ player }) {
 
 function endMiningSession({ player }) {
   stopMining(activeSessions, player, false);
+  ROLL_STREAKS.delete(player);
   ROLL_READY_TICKS.delete(player);
-  DELAYED_TICKS.delete(player);
+  LAST_ROLL_TICKS.delete(player);
 }
 
 /**
  * A skilling delay (SkillActions.delaySkilling, a knife on teak logs) sets the timer to `ticks` from now, clearing
  * the interval the last roll left; a rock clicked meanwhile rolls when it runs out, whatever the pickaxe (Wiki
- * Tick_manipulation: an adamant pickaxe's 4 ticks become 3). A delay already running is not extended.
+ * Tick_manipulation: an adamant pickaxe's 4 ticks become 3).
+ * While the timer is positive a delay does nothing (Wiki: it is set "if the timer is not positive"), so a delay used
+ * mid-interval doesn't push the roll back and a delay already running is not extended. A roll's own tick counts as
+ * run out: the Wiki's timer is 0 there, though the task has already set the next interval.
  */
 function delaySkillingTimer({ player, ticks }) {
   const ready = ROLL_READY_TICKS.get(player) ?? 0;
-  if (ready > miningTick && DELAYED_TICKS.get(player) === ready) return;
+  if (ready > miningTick && LAST_ROLL_TICKS.get(player) !== miningTick) return;
   ROLL_READY_TICKS.set(player, miningTick + ticks);
-  DELAYED_TICKS.set(player, miningTick + ticks);
 }
 
 function pauseMining(event) {

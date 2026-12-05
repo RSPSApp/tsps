@@ -2424,6 +2424,20 @@ test("agility-tickets: a tag counts, and a clean run of tags is the streak task"
   assert.ok(done(g, "receive-30-agility-arena-tickets-with-no-mistakes"), "30 in a row is the task");
 });
 
+test("mine 5 gem rocks in a row: the streak counts in Shilo Village, not elsewhere in Karamja or short of five", (t) => {
+  const streak = (f, n) => PM.emitCustomEvent("mining:streak", { player: f.player, rock: "Gem rocks", streak: n });
+  const shilo = pactsCharacter(t, [2823, 3001, 0], [21, 2]); // Varlamore and Karamja unlocked
+  shilo.player.setAttribute("league:type", 4);
+  streak(shilo, 4);
+  assert.ok(!done(shilo, "mine-5-gem-rocks-in-a-row-without-failing"), "four is short of five");
+  streak(shilo, 5);
+  assert.ok(done(shilo, "mine-5-gem-rocks-in-a-row-without-failing"), "five in Shilo Village");
+  const lunar = pactsCharacter(t, [2780, 3180, 0], [21, 2]); // Brimhaven, outside the Shilo box
+  lunar.player.setAttribute("league:type", 4);
+  streak(lunar, 5);
+  assert.ok(!done(lunar, "mine-5-gem-rocks-in-a-row-without-failing"), "gem rocks elsewhere do not count");
+});
+
 test("pick: the abbey's own cabbage field counts, elsewhere no (Pick up a Cabbage in the Citharede Abbey)", async (t) => {
   const f = pactsCharacter(t, [3413, 3178, 0], [6]); // the Desert (the abbey's league region)
   t.mock.method(Math, "random", () => 0.99); // the plant never depletes
@@ -3855,6 +3869,24 @@ test("ca-complete: Whispered is Defeat Awakened Whisperer", (t) => {
   const f = pactsCharacter(t);
   require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Whispered");
   assert.ok(done(f, "defeat-awakened-whisperer"), `${f.messages.slice(-3)}`);
+});
+
+test("ca-complete: Leviathan Sleeper is Defeat Awakened Leviathan, in leagues IV, V and VI", (t) => {
+  for (const type of [4, 5, 6]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Leviathan Sleeper");
+    assert.ok(done(f, "defeat-awakened-leviathan"), `type ${type}`);
+  }
+});
+
+test("ca-complete: Whispered is Defeat Awakened Whisperer in leagues IV and V too", (t) => {
+  for (const type of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Whispered");
+    assert.ok(done(f, "defeat-awakened-whisperer"), `type ${type}`);
+  }
 });
 
 test("ca-complete: Duke Sucellus Sleeper is Defeat Awakened Duke Sucellus", (t) => {

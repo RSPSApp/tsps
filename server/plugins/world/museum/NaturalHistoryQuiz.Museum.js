@@ -251,6 +251,8 @@ function giveReward(player) {
   writeState(player, { rewarded: true, xpPending: true });
   player.getPacketSender().sendVarbit(ids.rewardVarbit, 1);
   player.sendMessage(REWARD_MESSAGE);
+  // Leagues' "Complete the Natural History Quiz": Orlando's hand-in, once per character (rsprox rec 1723 t14663).
+  api.emitCustomEvent("museum:natural-history-quiz", { player });
   core.TaskManager.submit(rewardXpTask(player));
 }
 

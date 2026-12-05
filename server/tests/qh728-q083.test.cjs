@@ -672,3 +672,17 @@ test('the captured hand-out and hand-over messages are item boxes', () => {
   h.fireAction(shown);
   assert.deepEqual(shown.box, { items: [25962] }, 'tobquest_eggs, as 1695 tick 9630 shows');
 });
+
+test('a repeat coffin Search during the head removal gives no second head', () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 12);
+  p.items.set(I.AMYS_SAW, 1);
+  h.fireObject(42532, 'Search', p);
+  // Play the first chain's scripted step only: the removal is now under way.
+  p.chains.splice(0).forEach(builder => [...builder.getDialogues().values()].forEach(entry => { if (entry instanceof core.ActionDialogue) entry.send(p); }));
+  h.fireObject(42532, 'Search', p);
+  assert.equal(p.chains.length, 0, 'the repeat Search starts nothing');
+  h.runChains(p);
+  assert.equal(p.items.get(I.RANIS_HEAD) ?? 0, 1);
+});

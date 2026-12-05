@@ -20,6 +20,7 @@ module.exports = function registerANightAtTheTheatre(api) {
   const STONE_SOUND = 2461;
   const STONE_SEQ = 741;
   const BARK_SOUND = 2414;
+  const EGG_SAC_SOUNDS = [[2401, 0], [4524, 20]]; // 1695 tick 10224
   const NOTE_INTERFACE = 291;
   const NOTE_FIRST_LINE = 5;
   // Interface 291 lines as captured (1695 tick 9950, 101 tick 24037).
@@ -293,7 +294,7 @@ module.exports = function registerANightAtTheTheatre(api) {
   }
   function coffin({ player, objectId }) {
     if (![COFFIN, EMPTY_COFFIN].includes(objectId)) return false;
-    if (stage(player) < 10 || stage(player) >= 14) return true;
+    if (stage(player) < 10 || stage(player) >= 14 || removingHead.has(player)) return true;
     // Transcript variants "entering-ranis-crypt-*"; the first removal as captured (1695 ticks 9742-9755).
     if (held(player, I.RANIS_HEAD)) { chat(player, statement("You search the coffin and find the headless body of Ranis Drakan. Lovely.")); return true; }
     if (!player.getInventory().getFreeSlots()) { chat(player, statement("You search the coffin and find the head of Ranis Drakan, but you don't have enough room to take it.")); return true; }
@@ -306,19 +307,27 @@ module.exports = function registerANightAtTheTheatre(api) {
     chat(player, says("Well this is probably one of the more disgusting things I've ever done. Here goes nothing..."), then(() => removeHead(player)));
     return true;
   }
+  /** Players whose head removal is playing: a repeat Search in those six ticks does nothing. */
+  const removingHead = new WeakSet();
   function removeHead(player) {
+    if (removingHead.has(player)) return;
+    removingHead.add(player);
     api.core.StatementDialogue.send(player, "You get to work on removing Ranis' head.", false);
     Scenes.fade(player, true);
-    player.getMovementQueue?.().reset().setBlockMovement(true);
+    const queue = player.getMovementQueue?.();
+    queue?.reset().setBlockMovement(true);
+    // Release only this hold: a death or teleport may take its own in between.
+    const hold = queue?.getBlockMovementGeneration?.();
     later(player, 2, () => sounds(player, HEAD_SOUNDS));
     later(player, 5, () => {
-      player.getInventory().adds(I.RANIS_HEAD, 1);
+      if (!held(player, I.RANIS_HEAD)) player.getInventory().adds(I.RANIS_HEAD, 1);
       // Native stage 14 here; this plugin's durable 14 already means "handed over", so saves keep it.
       player.setAttribute(HEAD_ATTRIBUTE, 1);
     });
     later(player, 6, () => {
+      removingHead.delete(player);
       Scenes.fade(player, false);
-      player.getMovementQueue?.().setBlockMovement(false);
+      if (queue && queue.getBlockMovementGeneration?.() === hold) queue.setBlockMovement(false);
       chat(player, itemBox(I.RANIS_HEAD, "You successfully remove the head of Ranis Drakan."),
         says("Hey there Ranis. Didn't expect to see you again. How are you doing?"),
         statement("Ranis doesn't reply."),
@@ -353,6 +362,7 @@ module.exports = function registerANightAtTheTheatre(api) {
     player.getInventory().adds(I.STRANGE_SPIDER_EGGS, 1);
     player.setAttribute(EGGS_OPENED_ATTRIBUTE, 1); advance(player, 30);
     player.sendMessage("You use the acid to melt through the egg sac.<br>You take some strange spider eggs from within the egg sac.");
+    sounds(player, EGG_SAC_SOUNDS);
     return true;
   }
   function acidOnSac(event) {

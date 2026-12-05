@@ -1,6 +1,6 @@
 import { getModelGearTextures, updateGearVisuals } from "../../custom/items/GearVisualRuntime";
+import { GearVisualRegistry, isGearTextureId } from "../../custom/items/GearVisualRegistry";
 import { packFadeAndFootprint, playerFootprint } from "../../game/scene/ActorFootprint";
-import { isGearTextureId } from "../../custom/items/GearVisualRegistry";
 import { VertexBuffer as PackedVertexBuffer } from "../buffer/VertexBuffer";
 import { playerInterpolation } from "./PlayerInterpolation";
 import { applyInterpolatedFrames, interpolationFrame, interpolationKey, type ActorInterpolation } from "../../rs/model/seq/FrameInterpolation";
@@ -626,6 +626,7 @@ export class PlayerRenderer {
     private poseFor(batchKey: string, baseRec: any, group: any): Float32Array | undefined {
         if (this.removeVertexSnapping === false && !group.interpolation?.base) return undefined;
         if (this.preserveVanillaNormals && baseRec.baseModel.faceColors3.includes(-1)) return undefined;
+        if (GearVisualRegistry.hasAlignment(baseRec.baseModel, group.seqId, group.overlaySeqId)) return undefined;
         const cached = this.poseCache.get(batchKey);
         if (cached !== undefined) {
             this.poseCache.delete(batchKey);
@@ -1629,6 +1630,7 @@ export class PlayerRenderer {
             const dz = ((baseCenterZ | 0) - ((model as any).zMid | 0)) | 0;
             if ((dx | dz) !== 0) model.translate(dx, 0, dz);
         } catch {}
+        GearVisualRegistry.align(baseModel, model, seqId, overlaySeqId);
         model.calculateBoundsCylinder();
         r.osrsClient.playerEcs.setAnimatedHeight(pid, model.height);
         const textureLoader = this.renderer.osrsClient.textureLoader;

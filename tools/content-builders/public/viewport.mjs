@@ -20,7 +20,8 @@ export class Viewport {
         canvas.addEventListener('wheel', e => { e.preventDefault(); this.distance = Math.max(15, Math.min(18000, this.distance * Math.exp(e.deltaY * .001))); this.dirty = true; }, { passive: false });
         canvas.addEventListener('pointerdown', e => {
             canvas.setPointerCapture(e.pointerId); const point = this.point(e), hit = this.eventHit(e);
-            if(e.button===0&&callbacks.placing?.()){callbacks.place?.(hit??{point:this.unproject(...point)});this.drag=null;return;}
+            if(e.button===0&&callbacks.placing?.()&&!callbacks.reviewPlacement){callbacks.place?.(hit??{point:this.unproject(...point)});this.drag=null;return;}
+            if(e.button===0&&callbacks.placing?.()){this.drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,button:0,hit,placing:true,moved:false};return;}
             const interaction = this.toolInteraction?.();
             if (e.button === 0 && interaction) {
                 const corners = interaction.points().map(handle=>({...handle,screen:this.project(handle.point)}));
@@ -29,7 +30,7 @@ export class Viewport {
                 if (corner || axis) {
                     const control=corner??interaction.points().find(h=>h.id===axis.partId);
                     if (control) {
-                        interaction.select(control.id); interaction.start(control.id);
+                        interaction.select(control.id); interaction.start(control.id,corner?null:axis);
                         this.drag={tool:interaction,control,axis:corner?null:axis,startX:e.clientX,startY:e.clientY,button:0,started:true};
                         this.dirty=true; return;
                     }
@@ -47,11 +48,12 @@ export class Viewport {
             if(callbacks.placing?.())callbacks.preview?.(this.hoverHit??{point:this.unproject(...this.hoverPoint)});
             if (!this.drag) return;
             const d = this.drag;
+            if(d.placing&&Math.hypot(e.clientX-d.startX,e.clientY-d.startY)>=5)d.moved=true;
             if(d.tool) {
                 const dx=e.clientX-d.startX,dy=e.clientY-d.startY,cy=Math.cos(this.yaw),sy=Math.sin(this.yaw),cp=Math.cos(this.pitch),sp=Math.sin(this.pitch);
                 const units=Math.max(.01,(this.distance+this.project(d.control.point)[2])/(this.height*1.25));
                 const delta=d.axis?gizmoDelta(d.axis,dx,dy):{movement:[dx*cy+dy*sp*sy,dy*cp,-dx*sy+dy*sp*cy].map(n=>n*units)};
-                d.tool.move(d.control.id,delta,{shiftKey:e.shiftKey,ctrlKey:e.ctrlKey,metaKey:e.metaKey,screenPoint:this.point(e)});
+                d.tool.move(d.control.id,delta,{shiftKey:e.shiftKey,ctrlKey:e.ctrlKey,metaKey:e.metaKey,screenPoint:this.point(e),axis:d.axis?.axis,mode:d.axis?.mode});
                 this.dirty=true; return;
             }
             if(d.handle) {
@@ -73,7 +75,9 @@ export class Viewport {
             else { this.yaw += dx * .009; this.pitch = Math.max(-1.3, Math.min(1.3, this.pitch - dy * .008)); }
             this.dirty = true;
         });
-        const finish = e => { if (!this.drag) return; const d = this.drag; this.drag = null; if(d.tool)d.tool.end(e.type==='pointercancel');else if (d.started) callbacks.endEdit?.(); else if (d.button === 0 && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 5) callbacks.select?.(d.hit); this.dirty = true; };
+        const finish = e => { if (!this.drag) return; const d = this.drag; this.drag = null;
+            if(d.placing){if(e.type==='pointerup'&&!d.moved&&d.button===0&&Math.hypot(e.clientX-d.startX,e.clientY-d.startY)<5&&callbacks.placing?.()){const point=this.point(e);callbacks.place?.(this.eventHit(e)??{point:this.unproject(...point)});}this.dirty=true;return;}
+            if(d.tool)d.tool.end(e.type==='pointercancel');else if (d.started) callbacks.endEdit?.(); else if (d.button === 0 && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 5) callbacks.select?.(d.hit); this.dirty = true; };
         canvas.addEventListener('pointerup', finish); canvas.addEventListener('pointercancel', finish);
         canvas.addEventListener('pointerleave',()=>{this.hoverPoint=null;this.hoverHit=null;callbacks.hover?.(null);this.dirty=true;});
         canvas.addEventListener('dblclick', () => this.fit());
@@ -153,25 +157,35 @@ export class Viewport {
             ctx.drawImage(view.canvas,0,0,w,h);
         }
         ctx.lineWidth = 1; ctx.strokeStyle = this.gridColour ?? '#314859';
-        const grid = Math.max(16, 2 ** Math.round(Math.log2(this.distance / 18)));
-        if (this.grid !== false && !this.backdropView) for (let i = -8; i <= 8; i++) for (const line of [[[i * grid, 0, -8 * grid], [i * grid, 0, 8 * grid]], [[-8 * grid, 0, i * grid], [8 * grid, 0, i * grid]]]) { const a = this.project(line[0]), b = this.project(line[1]); if(a[2] < -this.distance*.5 || b[2] < -this.distance*.5) continue; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+        const grid = this.gridStep ?? Math.max(16, 2 ** Math.round(Math.log2(this.distance / 18)));
+        if (this.grid !== false && !this.backdropView) for (let i = -8; i <= 8; i++) for (const line of [[[i * grid, 0, -8 * grid], [i * grid, 0, 8 * grid]], [[-8 * grid, 0, i * grid], [8 * grid, 0, i * grid]]]) {
+            let a=this.project(line[0]),b=this.project(line[1]);const near=-this.distance*.5;
+            if(a[2]<near||b[2]<near){
+                if(!this.gridStep||a[2]<near&&b[2]<near)continue;
+                const t=(near-a[2])/(b[2]-a[2]),clipped=this.project(line[0].map((n,axis)=>n+(line[1][axis]-n)*t));
+                if(a[2]<near)a=clipped;else b=clipped;
+            }
+            ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+        }
         this.polygons = [];
         let items = this.previewItems?.()??this.items;
         if(this.itemVisuals&&!this.animation)items=this.itemVisuals(items,time);
         if (this.animation) {
             const a = this.animation, total = a.frames.reduce((sum, f) => sum + f.duration, 0); let t = ((a.pausedAt ?? time) - a.start) % total, frame = a.frames[0];
             for (const f of a.frames) { frame = f; t -= f.duration; if (t < 0) break; }
-            items = [{ id: 'animation', mesh: { ...a.mesh, vertices: frame.vertices,...(frame.alpha?.length?{alpha:frame.alpha}:{}),...(frame.colours?{faces:a.mesh.faces.map((f,i)=>[...f.slice(0,3),frame.colours[i]])}:{}),...(frame.visualTime!==undefined?{visualTime:frame.visualTime}:{}) } }];
+            items = [{ id: 'animation',clip:a,frame,mesh: { ...a.mesh, vertices: frame.vertices,...(frame.alpha?.length?{alpha:frame.alpha}:{}),...(frame.colours?{faces:a.mesh.faces.map((f,i)=>[...f.slice(0,3),frame.colours[i]])}:{}),...(frame.visualTime!==undefined?{visualTime:frame.visualTime}:{}) } }];
         }
+        items=this.prepareItems?.(items)??items;
+        const clipNear = this.callbacks.backdrop || this.callbacks.clipNear?.();
         for (const part of items) {
             const mesh = part.mesh, projected = mesh.vertices.map(v => this.project(v));
             for (let i = 0; i < mesh.faces.length; i++) {
                 if(mesh.renderTypes?.[i]===2||mesh.alpha?.[i]===255)continue;
                 const f = mesh.faces[i], original = f.slice(0, 3).map(n => mesh.vertices[n]);
-                const triangles = this.callbacks.backdrop ? clipBackdropTriangle(original,textureUV(mesh,i),this) : null;
+                const triangles = clipNear ? clipBackdropTriangle(original,textureUV(mesh,i),this) : null;
                 for(let clipped=0;clipped<(triangles?.length??1);clipped++) {
-                    const triangle=triangles?.[clipped],vertices=triangle?.vertices??original,points=this.callbacks.backdrop?vertices.map(v=>this.project(v)):f.slice(0,3).map(n=>projected[n]);
-                    if (this.callbacks.backdrop && (
+                    const triangle=triangles?.[clipped],vertices=triangle?.vertices??original,points=clipNear?vertices.map(v=>this.project(v)):f.slice(0,3).map(n=>projected[n]);
+                    if (clipNear && (
                         points.every(p=>p[0]<0)||points.every(p=>p[0]>w)||points.every(p=>p[1]<0)||points.every(p=>p[1]>h))) continue;
                     // Match the game's front-face winding. Drawing both sides makes the
                     // fire cape's inner lining fight with its textured outer faces.
@@ -180,9 +194,9 @@ export class Viewport {
                     const u = vertices[1].map((n, j) => n - vertices[0][j]), v = vertices[2].map((n, j) => n - vertices[0][j]);
                     const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], len = Math.hypot(...normal) || 1;
                     const light = .64 + .36 * Math.abs((-normal[0] - normal[1] * 2 - normal[2]) / len / Math.sqrt(6));
-                    const label = mesh.bones?.[f[0]]?.[0] ?? mesh.skins?.[f[0]] ?? 0;
-                    const rgb = this.rig ? hslRgb(((label * 7 % 64) << 10) | (5 << 7) | 65) : this.skinOverlay && !part.reference && (mesh.textures?.[i] ?? -1) < 0 && isSkinColour(f[3]) ? this.skinPreviewColour ?? hexColour(SKIN_PREVIEW_HEX).slice(0, 3) : hslRgb(f[3]);
-                    this.polygons.push({ partId: part.id, faceId: i,sourceFaceId:mesh.faceSources?.[i],twin:mesh.faceTwins?.[i]??false, reference: part.reference, selected: part.selected, vertices, points,normal:normal.map(n=>n/len), depth: points.reduce((n, p) => n + p[2], 0) / 3, visualTexture:mesh.visualTextureFaces?.[i],visualTime:mesh.visualTime,hueShift:part.hueShift??0,colour: `rgb(${shiftHueRgb(rgb,part.hueShift??0).map(n => Math.round(n * light)).join(',')})`,rgb:rgb.map(n=>Math.round(n*light)),light,texture:mesh.textures?.[i]??-1,uv: triangle?.uv ?? textureUV(mesh,i), alpha: (1 - (mesh.alpha?.[i] ?? 0) / 255) * (part.opacity ?? (part.reference ? .3 : 1)) });
+                    const label = mesh.bones?.[f[0]]?.[0] ?? mesh.skins?.[f[0]] ?? 0, reference=part.reference||mesh.referenceFaces?.[i]===true;
+                    const rgb = this.rig ? hslRgb(((label * 7 % 64) << 10) | (5 << 7) | 65) : this.skinOverlay && !reference && (mesh.textures?.[i] ?? -1) < 0 && isSkinColour(f[3]) ? this.skinPreviewColour ?? hexColour(SKIN_PREVIEW_HEX).slice(0, 3) : hslRgb(f[3]);
+                    this.polygons.push({ partId: part.id, faceId: i,sourceFaceId:mesh.faceSources?.[i],twin:mesh.faceTwins?.[i]??false, reference, selected: part.selected, vertices, points,normal:normal.map(n=>n/len), depth: points.reduce((n, p) => n + p[2], 0) / 3, visualTexture:mesh.visualTextureFaces?.[i],visualTime:mesh.visualTime,textureMotion:mesh.textureMotion?.[i],hueShift:part.hueShift??0,colour: `rgb(${shiftHueRgb(rgb,part.hueShift??0).map(n => Math.round(n * light)).join(',')})`,rgb:rgb.map(n=>Math.round(n*light)),light,texture:mesh.textures?.[i]??-1,uv: triangle?.uv ?? textureUV(mesh,i), alpha: (1 - (mesh.alpha?.[i] ?? 0) / 255) * (part.opacity ?? (part.reference ? .3 : 1)) });
                 }
             }
         }

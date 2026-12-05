@@ -199,7 +199,7 @@ export class NpcSpawnDefinitionLoader extends DefinitionLoader {
         const facingId = NpcSpawnDefinitionLoader.CLIENT_TO_SERVER_DIRECTION[clientDirection];
         const radius = Number.isFinite(raw.wanderRadius)
             ? Math.max(0, Math.trunc(raw.wanderRadius as number))
-            : NpcSpawnDefinitionLoader.DEFAULT_WANDER_RADIUS;
+            : NpcDefinition.forId(id).getWalkRadius() ?? NpcSpawnDefinitionLoader.DEFAULT_WANDER_RADIUS;
         return new NpcSpawnDefinition(
             id,
             new Location(x, y, z),

@@ -16,6 +16,8 @@ export class NpcType extends Type {
     desc?: string;
 
     size: number;
+    /** Spawn default for custom NPC definitions. */
+    walkRadius?: number;
 
     modelIds!: number[];
     chatheadModelIds!: number[];

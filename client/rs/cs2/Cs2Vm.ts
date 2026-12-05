@@ -1,4 +1,5 @@
 import { markWidgetInteractionDirty } from "../../widgets/WidgetInteraction";
+import { getDbRowAppend } from "../../common/gamemode/GamemodeContentStore";
 import { EMOTE_SHORTCUT_SCRIPT_ID, isEmoteShortcut } from "./EmoteShortcuts";
 import { GAMEFRAME_LAYOUT_SETTING, GAMEFRAME_317_OPTION, GAMEFRAME_317_FIXED_OPTION, SETTINGS_GET_SELECTED_SCRIPT, VARP_GAMEFRAME_317 } from "../../common/ui/gameframeLayout";
 import type { FriendsChatAction } from "../../common/social/FriendsChat";
@@ -63,6 +64,8 @@ export const EVENT_OPBASE = "event_opbase";
 
 /** The long locals of every script frame that has none (zero-length, so never written). */
 const EMPTY_LONGS = new BigInt64Array(0);
+// The cache's quest progress lookup switches on stock DB row IDs.
+const QUEST_PROGRESS_SCRIPT = 4024;
 
 /**
  * ScriptEvent holds all context for a widget event
@@ -1813,6 +1816,13 @@ export class Cs2Vm {
                     case Opcodes.INVOKE: {
                         // Script ID is in the operand, not on stack
                         const scriptId = intOp;
+                        if (scriptId === QUEST_PROGRESS_SCRIPT) {
+                            const row = getDbRowAppend(this.intStack[this.intStackSize - 1]);
+                            if (row?.tableId === 0 && row.questStage !== undefined) {
+                                this.intStack[this.intStackSize - 1] = row.questStage;
+                                break;
+                            }
+                        }
                         // The cache knows the three stock layouts; report our extra
                         // selection to both the dropdown label and its highlight.
                         if (scriptId === SETTINGS_GET_SELECTED_SCRIPT &&

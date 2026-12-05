@@ -464,6 +464,13 @@ for (const kind of ['npc', 'gear']) test(`${kind} tab selection is transient, ho
     assert.equal(calls.checkpoint, 1); assert.equal(calls.draft, 1); assert.ok(calls.changed > 0);
     assert.ok(first.mesh.vertices.some(v => v[2] > 0)); assert.deepEqual(other.mesh, original.parts[1].mesh);
     assert.deepEqual(withoutCoordinates(first.mesh), withoutCoordinates(original.parts[0].mesh));
+    const edited = structuredClone(state.project);
+    state.sculpt.faces.other = [0]; tab.onHover(hit()); tab.deselect();
+    assert.deepEqual(state.sculpt.faces, {}, 'deselect clears selections on every part');
+    assert.equal(tab.faceOverlay(hit()), null, 'deselect also clears hover feedback');
+    assert.deepEqual(state.project, edited, 'deselect preserves completed geometry edits');
+    assert.equal(calls.checkpoint, 1, 'deselect adds no undo entry');
+    assert.equal(state.sculpt.tool, 'pull', 'deselect preserves tool settings and restore baselines');
     state.project = JSON.parse(state.history.pop()); tab.syncValues(); assert.deepEqual(state.project, original);
 });
 

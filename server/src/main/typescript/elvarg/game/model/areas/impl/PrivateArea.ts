@@ -34,15 +34,18 @@ export abstract class PrivateArea extends Area {
     }
 
     remove(entity: Entity) {
+        if (entity.getArea() === this && entity.canSetArea?.(null) === false) return;
         this.detach(entity);
-        entity.setArea(null);
+        if (entity.getArea() === this) entity.setArea(null);
     }
 
     detach(entity: Entity) {
+        if (entity.getArea() === this && entity.canSetArea?.(null) === false) return;
         this.entities = this.entities.filter((e) => e !== entity);
     }
 
     add(entity: Entity) {
+        if (entity.canSetArea?.(this) === false) return;
         const entered = !this.entities.includes(entity);
         if (entered) {
             this.entities.push(entity);
@@ -107,6 +110,18 @@ export abstract class PrivateArea extends Area {
      */
     public countsAsMainWorld(): boolean {
         return false;
+    }
+
+    /** Require exact area identity for actor interactions and use area-owned map locs. */
+    public isolatesWorldInteractions(): boolean {
+        return false;
+    }
+
+    public static canInteract(source: Mobile, target: Mobile): boolean {
+        const sourceArea: PrivateArea | null = source.getPrivateArea?.() ?? null;
+        const targetArea: PrivateArea | null = target.getPrivateArea?.() ?? null;
+        return sourceArea === targetArea ||
+            !(sourceArea?.isolatesWorldInteractions?.() || targetArea?.isolatesWorldInteractions?.());
     }
 
     /** Optional default lifetime for floor items in this instance, in game ticks. */

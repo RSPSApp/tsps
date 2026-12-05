@@ -16,6 +16,15 @@ export const PAINT_PRESETS = [
     { name: 'Adamant', colours: [packed(21, 1, 30), packed(5, 3, 20), packed(6, 7, 74)] },
     { name: 'Forest', colours: [packed(22, 3, 35), packed(5, 4, 38), packed(8, 2, 100)] },
     { name: 'Bone', colours: [packed(7, 2, 90), packed(5, 3, 20), packed(0, 6, 35)] },
+    // Main material, contrasting accent and detail, inspired by OSRS factions and materials.
+    { name: 'Saradomin', colours: [packed(38, 2, 88), packed(40, 5, 33), packed(7, 5, 72)] },
+    { name: 'Zamorak', colours: [packed(0, 6, 31), packed(0, 0, 12), packed(7, 6, 75)] },
+    { name: 'Guthix', colours: [packed(22, 4, 38), packed(0, 4, 30), packed(8, 1, 91)] },
+    { name: 'Ancient', colours: [packed(49, 3, 30), packed(28, 2, 52), packed(7, 1, 86)] },
+    { name: 'Bandos', colours: [packed(8, 3, 43), packed(15, 2, 22), packed(9, 2, 86)] },
+    { name: 'Armadyl', colours: [packed(8, 1, 96), packed(39, 2, 34), packed(7, 5, 49)] },
+    { name: 'TzHaar', colours: [packed(1, 1, 10), packed(3, 7, 54), packed(9, 7, 88)] },
+    { name: 'Crystal', colours: [packed(30, 4, 38), packed(56, 3, 65), packed(31, 2, 106)] },
 ];
 
 export const colourHex = colour => '#' + hslRgb(colour).map(n => n.toString(16).padStart(2, '0')).join('');
@@ -73,6 +82,34 @@ export function paletteFromParts(parts, textureMode = 'keep') {
     return colourChannels(mesh, textureMode).slice(0, 12).map(g => g.colour);
 }
 
+/** Borrowed palettes choose distinct hue families before cycling their material roles. */
+export function paletteVariant(colours,variation=0,{weights,targetWeights=[3,2,1]}={}){
+    if(!Number.isInteger(variation)||variation<0||variation>2147483647)throw new Error('Palette variation must be a non-negative whole number.');
+    if(weights!==undefined&&(!Array.isArray(weights)||weights.length!==colours.length||weights.some(n=>!Number.isFinite(n)||n<=0)))throw new Error('Palette weights need one positive face count per colour.');
+    const families=[],hueDistance=(a,b)=>Math.min(Math.abs(a-b),64-Math.abs(a-b));
+    colours.map(parsePaintColour).forEach((colour,index)=>{
+        const h=colour>>10,s=(colour>>7)&7,l=colour&127,weight=weights?.[index]??1/(index+1);
+        const family=families.find(f=>s>=2&&f.s>=2?hueDistance(h,f.h)<=4:s<2&&f.s<2&&Math.abs(l-f.l)<32);
+        if(family){if(!family.colours.includes(colour))family.colours.push(colour);family.weight+=weight;}else families.push({h,s,l,weight,colours:[colour]});
+    });
+    if(!families.length)throw new Error('Choose a palette with at least one colour.');
+    const distance=(a,b)=>hueDistance(a.h,b.h)/32*Math.min(a.s,b.s)/7+Math.abs(a.s-b.s)/7*.2+Math.abs(a.l-b.l)/127*.3;
+    const total=families.reduce((n,f)=>n+f.weight,0),targetTotal=targetWeights.reduce((a,b)=>a+b,0)||1,ordered=[],remaining=[...families];
+    while(remaining.length){
+        const share=(targetWeights[Math.min(ordered.length,2)]??0)/targetTotal;let index=0,best=-1;
+        for(let i=0;i<remaining.length;i++){
+            const candidate=remaining[i],coverage=candidate.weight/total,match=1/(1+Math.abs(Math.log((coverage+.02)/(share+.02))));
+            const contrast=ordered.length?.25+Math.min(...ordered.map(f=>distance(f,candidate))):1,score=match*Math.sqrt(coverage)*contrast;
+            if(score>best){best=score;index=i;}
+        }
+        ordered.push(...remaining.splice(index,1));
+    }
+    // Most mixes respect coverage; every fourth deliberately explores different roles.
+    const free=variation%4===3,shift=free&&ordered.length>1?1+Math.floor(variation/4)%(ordered.length-1):0;
+    if(!free&&variation%4&&ordered.length>1){const a=Math.floor(variation/4)%(ordered.length-1),b=a+1;if(Math.min(ordered[a].weight,ordered[b].weight)/Math.max(ordered[a].weight,ordered[b].weight)>.55)[ordered[a],ordered[b]]=[ordered[b],ordered[a]];}
+    return Array.from({length:Math.min(3,ordered.length)},(_,i)=>{const family=ordered[(i+shift)%ordered.length];return family.colours[variation%family.colours.length];});
+}
+
 export function shadedPaint(original, target, averageLight, keepShading = true) {
     if (!keepShading || isSkinColour(original) || isSkinColour(target)) return target;
     const light = Math.max(2, Math.min(126, Math.round((original & 127) + (target & 127) - averageLight)));
@@ -87,12 +124,14 @@ function addChange(plan, part, i, to, textureMode) {
 
 // Plans contain original values, so colour swaps never cascade and stale previews
 // fail before any face is modified. Nothing here adds fields to a saved project.
-export function createPalettePlan(parts, palette, { textureMode = 'keep', keepShading = true, channel = 'all' } = {}) {
+export function createPalettePlan(parts, palette, { textureMode = 'keep', keepShading = true, channel = 'all', variation, weights } = {}) {
     if (!Array.isArray(palette) || !palette.length || palette.length > 256) throw new Error('Choose a palette with 1 to 256 colours.');
-    palette = palette.map(parsePaintColour);
+    const groups=new Map(),targetWeights=[0,0,0];
+    if(variation!==undefined)for(const part of parts){const rows=colourChannels(part.mesh,textureMode);groups.set(part,rows);for(const row of rows)targetWeights[row.channel==='main'?0:row.channel==='accent'?1:2]+=row.count;}
+    palette = variation===undefined?palette.map(parsePaintColour):paletteVariant(palette,variation,{weights,targetWeights});
     const plan = { changes: [], skippedTextures: 0 };
     for (const part of parts) {
-        const channels = new Map(colourChannels(part.mesh, textureMode).map(g => [g.key, g]));
+        const channels = new Map((groups.get(part)??colourChannels(part.mesh, textureMode)).map(g => [g.key, g]));
         part.mesh.faces.forEach((f, i) => {
             if (textureMode !== 'replace' && textureAt(part.mesh, i) >= 0) plan.skippedTextures++;
             if (!eligible(part.mesh, i, textureMode) || isSkinColour(f[3])) return;
@@ -258,6 +297,16 @@ export function createBrushPlan(part, ids, colour, { textureMode = 'keep', keepS
         addChange(plan, part, id, shadedPaint(from, colour, g?.light ?? 0, keepShading), textureMode);
     }
     return plan;
+}
+export function createMaterialPalettePlan(part,swaps,{source=null,keepShading=true}={}){
+    const base=part.mesh.faces.map((face,i)=>source?.faces[part.mesh.sourceFaces?.[i]??i]?.[3]??face[3]),changes=[],claimed=new Set();
+    for(const swap of swaps){
+        const from=new Set(swap.from.map(parsePaintColour)),to=parsePaintColour(swap.to),ids=base.flatMap((colour,i)=>from.has(colour)&&eligible(part.mesh,i,'keep')?[i]:[]);
+        if([...from].some(colour=>claimed.has(colour)))throw new Error('Material palette source colours must belong to one family each.');for(const colour of from)claimed.add(colour);
+        if(!ids.length)continue;const average=ids.reduce((sum,i)=>sum+(base[i]&127),0)/ids.length;
+        for(const i of ids){const target=shadedPaint(base[i],to,average,keepShading);if(part.mesh.faces[i][3]!==target)changes.push({partId:part.id,faceId:i,from:part.mesh.faces[i][3],to:target,textureFrom:textureAt(part.mesh,i),textureTo:textureAt(part.mesh,i)});}
+    }
+    return {changes,skippedTextures:0};
 }
 
 const orientedKey = indices => [indices, [indices[1], indices[2], indices[0]], [indices[2], indices[0], indices[1]]].map(v => v.join(',')).sort()[0];

@@ -116,8 +116,9 @@ export function createGameDataTab(ctx) {
     }
     function renderBehaviour(parent) {
         const s = state.project.settings, area = block(parent, 'Behaviour and weaknesses', 'behaviour'), fields = grid(area);
-        const labels = { size: 'Footprint (tiles)', walkRadius: 'Wander radius (tiles)', huntRange: 'Hunt range (tiles)', deathTicks: 'Death delay (ticks)', respawn: 'Respawn delay (ticks)', freezeResistance: 'Freeze resistance (%)' };
+        const labels = { size: 'Footprint (tiles)', walkRadius: 'Default wander radius (tiles)', huntRange: 'Hunt range (tiles)', deathTicks: 'Death delay (ticks)', respawn: 'Respawn delay (ticks)', freezeResistance: 'Freeze resistance (%)' };
         for (const [key, label] of Object.entries(labels)) number(fields, label, s[key], v => s[key] = v, { min: NPC_NUMBERS[key][0], max: NPC_NUMBERS[key][1], suffix: key === 'deathTicks' || key === 'respawn' ? ticksText(s[key]) : undefined });
+        note(area, 'An individual spawn can override the default wander radius.');
         flag(area, 'Attacks players first', s.aggressive, v => s.aggressive = v);
         const effects = grid(area);
         for (const [key, label] of [['poisonous', 'Inflicts poison'], ['venomous', 'Inflicts venom'], ['immunePoison', 'Immune to poison'], ['immuneVenom', 'Immune to venom']]) flag(effects, label, s[key], v => s[key] = v);
@@ -127,7 +128,7 @@ export function createGameDataTab(ctx) {
         picker(effectsArea, 'Projectile', 'effect', s.projectileId, v => s.projectileId = v, { noneLabel: 'Use TSPS default projectile', visual: false });
         picker(effectsArea, 'Launch effect', 'effect', s.launchGraphicId, v => s.launchGraphicId = v, { noneLabel: 'No launch effect override', visual: false });
         picker(effectsArea, 'Death sound', 'sound', s.deathSound, v => s.deathSound = v, { noneLabel: 'Use captured/default sound', visual: false });
-        note(effectsArea, 'These are gameplay references. Author poses and movement in Animate.');
+        note(effectsArea, 'Default projectile applies to ranged and magic attacks. Author poses and movement in Animate.');
     }
     function renderStats(parent) {
         const p = state.project, isNpc = p.kind === 'npc', values = isNpc ? p.settings.stats : p.settings.bonuses;

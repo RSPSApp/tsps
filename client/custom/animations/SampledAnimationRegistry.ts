@@ -9,6 +9,7 @@ export type SampledAnimationRow = {
     vertexCount: number;
     frameLengths: number[];
     loop: boolean;
+    encoding?: "delta-i16";
     part: number;
     total: number;
     hash: string;
@@ -33,7 +34,7 @@ export function animationHash(bytes: Uint8Array): string {
     return (hash >>> 0).toString(16);
 }
 function metadata(row: SampledAnimationRow): string {
-    return JSON.stringify([row.id, row.modelId, row.vertexCount, row.frameLengths, row.loop, row.total, row.hash]);
+    return JSON.stringify([row.id, row.modelId, row.vertexCount, row.frameLengths, row.loop, row.encoding, row.total, row.hash]);
 }
 function valid(row: SampledAnimationRow): void {
     if (!row || !Number.isInteger(row.id) || row.id < 50000 || row.id > 65534 ||
@@ -42,6 +43,7 @@ function valid(row: SampledAnimationRow): void {
         !Array.isArray(row.frameLengths) || !row.frameLengths.length || row.frameLengths.length > 240 ||
         row.frameLengths.some(n => !Number.isInteger(n) || n < 1 || n > 400) ||
         row.frameLengths.reduce((a, b) => a + b, 0) > 400 || typeof row.loop !== "boolean" ||
+        (row.encoding !== undefined && row.encoding !== "delta-i16") ||
         !Number.isInteger(row.total) || row.total < 1 || row.total > 48 ||
         !Number.isInteger(row.part) || row.part < 0 || row.part >= row.total ||
         !/^[a-f0-9]{1,8}$/.test(row.hash) || typeof row.data !== "string" || row.data.length > 32000 || !/^[A-Za-z0-9+/]*={0,2}$/.test(row.data))
@@ -94,6 +96,11 @@ export const SampledAnimationRegistry = {
         const view = new DataView(bytes.buffer), poses = new Int16Array(size / 2);
         for (let i = 0; i < poses.length; i++)
             poses[i] = view.getInt16(i * 2, true);
+        if (row.encoding === "delta-i16") {
+            const stride = row.vertexCount * 3;
+            // Int16 assignment restores wrapped coordinate deltas in the same order.
+            for (let i = stride; i < poses.length; i++) poses[i] += poses[i - stride];
+        }
         entries.set(row.id, { row: rows[0], rows, poses, types: new Map() });
         this.revision++;
         return rows;

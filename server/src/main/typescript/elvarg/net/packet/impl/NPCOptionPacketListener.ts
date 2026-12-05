@@ -12,6 +12,7 @@ import { BoatManager } from "../../../game/content/sailing/BoatManager";
 import { RegionManager } from "../../../game/collision/RegionManager";
 import { Skill } from "../../../game/model/Skill";
 import { Sounds } from "../../../game/Sounds";
+import { PrivateArea } from "../../../game/model/areas/impl/PrivateArea";
 
 /** How far an NPC ship's crew can be spoken to from another boat or the shore. */
 const OTHER_SHIP_REACH_TILES = 16;
@@ -31,6 +32,7 @@ export class NPCOptionPacketListener {
     if (index < 0 || index > World.getNpcs().capacityReturn()) { trace("DROPPED: index range"); return; }
     const npc = World.getNpcs().get(index);
     if (!npc) { trace("DROPPED: npc slot empty"); return; }
+    if (!PrivateArea.canInteract(player, npc)) { trace("DROPPED: private area", npc); return; }
     const npcOwner = npc.getOwner?.();
     if (npcOwner && npcOwner !== player) { trace("DROPPED: foreign owner", npc); return; }
     const playerBoat = BoatManager.getBoatAboard(player);
@@ -74,6 +76,7 @@ export class NPCOptionPacketListener {
     };
     PluginManager.emitNpcRoute(routeEvent);
     player.getMovementQueue().walkToEntity(npc, () => {
+      if (!PrivateArea.canInteract(player, npc)) return;
       player.setPositionToFace(npc.getLocation());
 
       const definition = npc.getCurrentDefinition(player);
@@ -173,7 +176,7 @@ export class NPCOptionPacketListener {
     // Plugins can supply scripted utility spells missing from the legacy spell tables.
     if (!resolution.spell && selection) PluginManager.emitCustomEvent("magic:resolve-spell", resolution);
     const spell = resolution.spell;
-    if (!npc || !spell || !CrossFloor.visible(
+    if (!npc || !spell || !PrivateArea.canInteract(player, npc) || !CrossFloor.visible(
       BoatManager.rootLocation(player), BoatManager.rootLocation(npc), 24,
     ) || npc.getHitpoints?.() <= 0) {
       player.getMovementQueue().reset();
@@ -208,6 +211,7 @@ export class NPCOptionPacketListener {
     // for a combat line of sight.
     const needsLineOfSight = !(spell instanceof EffectSpells);
     if (playerLocation.getZ() !== targetLocation.getZ() ||
+        !PrivateArea.canInteract(player, npc) ||
         (privateArea && privateArea !== player.getPrivateArea()) ||
         (npc.getOwner() && npc.getOwner() !== player) ||
         (npcBoat && npcBoat !== playerBoat) ||

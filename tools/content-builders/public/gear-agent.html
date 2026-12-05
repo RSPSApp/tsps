@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gear Creator agent workspace</title><link rel="stylesheet" href="/gear-agent.css"></head>
+<body>
+<header><a id="creator-link" href="/?view=gear">Back to Gear Creator</a><h1>Gear agent workspace</h1><span id="connection" role="status">Connecting...</span></header>
+<main>
+ <aside>
+  <h2>Connect an AI agent</h2><p>Add this HTTP MCP server to your agent. Then describe the gear or set you want it to make.</p>
+  <label for="endpoint">MCP address</label><div class="row"><input id="endpoint" readonly><button id="copy-endpoint">Copy address</button></div>
+  <details><summary>Connection configuration</summary><pre id="config"></pre><button id="copy-config">Copy configuration</button></details>
+  <label for="brief">What should the agent make?</label><textarea id="brief" rows="5" placeholder="A dark steel armor set with glowing blue runes, a matching sword and a healing set bonus..."></textarea><button id="copy-task">Copy task for agent</button>
+  <p class="note">Paste this task into your connected agent. This page can review its saved work and run structured tools. The agent runs in your AI app.</p>
+  <h2>Saved gear and sets</h2><div class="row"><select id="projects" aria-label="Saved gear project"><option value="">Choose a project</option></select><button id="refresh">Refresh</button></div><p id="project-summary"></p>
+  <h2>Authoring workflow</h2><ol id="workflow"></ol>
+  <details><summary>Capabilities and limits</summary><ul id="capabilities"></ul><p id="limits"></p></details>
+ </aside>
+ <section aria-label="Gear review">
+  <h2>Review the saved creation</h2>
+  <div class="row controls"><select id="item" aria-label="Gear set item" disabled></select><select id="variant" aria-label="Model view"><option value="inventory">Inventory</option><option value="male" selected>Male worn</option><option value="female">Female worn</option><option value="maleHead">Male head</option><option value="femaleHead">Female head</option></select><button id="preview" disabled>Preview</button><button id="validate" disabled>Validate</button><button id="export" disabled>Export plugin</button><button id="backup" disabled>Editable backup</button></div>
+  <p id="status" role="status" aria-live="polite">Choose a saved creation to review it.</p><figure id="preview-panel" hidden><img id="preview-image" alt="Gear contact sheet from multiple angles and times"><figcaption id="preview-caption"></figcaption></figure><div id="audition"></div><div id="artifact"></div>
+  <details><summary>Tool console</summary><p>These are the same tools available through MCP. Edit calls require the current saved revision.</p><label for="tool">Tool</label><select id="tool"></select><p id="tool-description"></p><label for="arguments">JSON arguments</label><textarea id="arguments" rows="13" spellcheck="false">{}</textarea><button id="run">Run tool</button><details><summary>Argument schema</summary><pre id="schema"></pre></details></details>
+  <details><summary>Latest tool result</summary><pre id="result">No tool call yet.</pre></details>
+ </section>
+</main><script type="module" src="/gear-agent-workspace.mjs"></script>
+</body></html>

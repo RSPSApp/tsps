@@ -12,9 +12,18 @@ const ELO_K = 32;
 const COUNT_BOT_KILLS_CONFIG = "PvpStatistics:countBotKills";
 let pluginApi;
 
-/** World setting: bot kills and deaths also count towards the player-kill totals (not Elo). */
-function botsCountAsPlayers() {
-  return pluginApi.getPluginConfig?.(COUNT_BOT_KILLS_CONFIG, false) === true;
+/**
+ * World setting: a bot fight also counts towards the player-kill totals (not Elo), but only in the
+ * Wilderness or where a minigame claims it (Bounty Hunter's crater is outside the Wilderness map).
+ * Minigame bot lobbies (Last Man Standing, Castle Wars, Soul Wars) stay out.
+ */
+function botFightCountsAsPvp(killer, victim) {
+  if (pluginApi.getPluginConfig?.(COUNT_BOT_KILLS_CONFIG, false) !== true) return false;
+  const { Wilderness } = pluginApi.core;
+  if (Wilderness.isIn(killer) && Wilderness.isIn(victim)) return true;
+  const request = { killer, victim, allowed: false };
+  pluginApi.emitCustomEvent("pvp:bot-fight-counts", request);
+  return request.allowed === true;
 }
 
 function realPlayer(player) {
@@ -81,14 +90,14 @@ function recordDeath({ player: victim, killer }) {
     const botKiller = killer?.isPlayerBot?.() === true;
     const attribute = botKiller ? BOT_DEATHS_ATTRIBUTE : OTHER_DEATHS_ATTRIBUTE;
     victim.setAttribute(attribute, count(victim, attribute) + 1);
-    if (botKiller && botsCountAsPlayers()) {
+    if (botKiller && botFightCountsAsPvp(killer, victim)) {
       victim.setAttribute(PVP_DEATHS_ATTRIBUTE, count(victim, PVP_DEATHS_ATTRIBUTE) + 1);
     }
     saveStats(victim);
   } else if (victim?.isPlayerBot?.() === true) {
     killer.setAttribute(BOT_KILLS_ATTRIBUTE, count(killer, BOT_KILLS_ATTRIBUTE) + 1);
     killer.setAttribute(BOT_KILLSTREAK_ATTRIBUTE, count(killer, BOT_KILLSTREAK_ATTRIBUTE) + 1);
-    if (botsCountAsPlayers()) {
+    if (botFightCountsAsPvp(killer, victim)) {
       killer.setAttribute(PLAYER_KILLS_ATTRIBUTE, count(killer, PLAYER_KILLS_ATTRIBUTE) + 1);
       killer.setAttribute(PLAYER_KILLSTREAK_ATTRIBUTE, count(killer, PLAYER_KILLSTREAK_ATTRIBUTE) + 1);
     }
@@ -106,7 +115,7 @@ module.exports = {
   config: {
     [COUNT_BOT_KILLS_CONFIG]: {
       type: "boolean", label: "Count bot kills as player kills", default: false,
-      help: "Kills on bots and deaths to bots (Wilderness, Bounty Hunter) also add to player kills, deaths, K/D and the player killstreak. Bot totals are still kept, arena fights still don't count, and Elo only changes between real players.",
+      help: "Kills on bots and deaths to bots in the Wilderness and the Bounty Hunter crater also add to player kills, deaths, K/D and the player killstreak. Bot games elsewhere (Last Man Standing, Castle Wars, Soul Wars) don't. Bot totals are still kept, and Elo only changes between real players.",
     },
   },
   register(api) {

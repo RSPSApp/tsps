@@ -89,8 +89,8 @@ function initialize(pluginApi) {
       goodbye: MAYBE_LATER, overheadAnimation: WAVE_ANIMATION, arrivalSmokes: [GENIE_ARRIVAL_SOUND, SMOKE_SOUND],
       otherPlayerLine: owner => `Sorry, I'm trying to talk to someone else, but ${heShe(owner)} seems to be ignoring me.`,
       leavingLine: player => `Have a nice day, ${master(player)}.`,
-      // Transcript:Genie, talked to again after the lamp (no capture of it).
-      servedLine: () => "I hope you're happy with your wish. I must be leaving now, though.",
+      // Transcript:Genie, talked to again after the lamp (no capture of it); underwater has no comma.
+      servedLine: player => `I hope you're happy with your wish. I must be leaving now${Locations.underwater(player) ? "" : ","} though.`,
       rewardLine: (name, player) => `Ah, so you are there, ${master(player)} ${name}. I'm so glad you summoned me. Please take this lamp and make your wish.`,
       rewardExpression: 569 },
     { id: N.SANDWICH_LADY, kind: "sandwich", linger: true,

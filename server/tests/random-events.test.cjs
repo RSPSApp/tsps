@@ -2902,7 +2902,7 @@ test('invitations share the timeline: Bob mews, refusals come from the transcrip
   tick(p, 3); assert.equal(bob.removed, true);
   const cases = [[9, "Capt' Arnav", /Arrr, you're not the person I be needin'\./], [11, 'Quiz Master', /^Sorry, it's Player that's having the lucky day\.$/],
     [21, 'Pillory Guard', /^I'm here to arrest Player\.$/], [12, 'Sergeant Damien', null], [13, 'Freaky Forester', /^I'm looking for Player\.$/],
-    [14, 'Leo', /^Sorry, I'm not after you\.$/], [15, 'Flippa', /^Nope, you wrong person\.$/], [18, 'Postie Pete', /^Sorry, I don't have any messages for you\.$/],
+    [14, 'Leo', /^Sorry, I need help from Player\.$/], [15, 'Flippa', /^Nope, you wrong person\.$/], [18, 'Postie Pete', /^Sorry, I don't have any messages for you\.$/],
     [22, 'Dunce', /^Nope, you're not the one the teacher wanted me to find!$/], [10, 'Bee keeper', /^Sorry, you're not the person I need\.$/]];
   for (const [kind, name, line] of cases) {
     const q = eventPlayer(h), stranger = eventPlayer(h), npc = h.spawn(q, kind);

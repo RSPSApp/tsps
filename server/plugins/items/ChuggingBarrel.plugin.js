@@ -257,6 +257,7 @@ function drink({ player }) {
     player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, Potions.drinkLine(store.itemId) ?? MESSAGE.DRINK(store.name));
     // Each dose counts as a sip, right after its line (rsprox 238/04242.txt:42626-42643).
     Potions.countSip(player, store.itemId);
+    api.emitCustomEvent("potions:drinking", { player, itemId: store.itemId, name: dose.potion.name });
     dose.potion.effect(player);
     api.emitCustomEvent("potions:drunk", {
       player,

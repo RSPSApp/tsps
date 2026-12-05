@@ -360,11 +360,11 @@ test("the acquisition contracts halve all healing and prayer restoration; Famili
   key = "familiar-acquisition";
   // Wiki: "cannot heal or restore prayer via consumables": regeneration, blood spells, the horn are left alone.
   assert.deepEqual([healed(1), healed(20), restored(33)], [1, 20, 33]);
-  Contracts.consuming({ player }); // the eat or drink goes ahead (onCanEat / onCanDrink)
+  Contracts.consuming({ player }); // the eat or drink goes ahead (food:eating / potions:drinking)
   assert.deepEqual([healed(20), restored(33), restored(10, "attack")], [0, 0, 10]);
   Contracts.consumed({ player }); // food:eaten / potions:drunk
   assert.deepEqual([healed(20), restored(33)], [20, 33]);
-  // A refused eat leaves the mark for its tick only.
+  // An effect that throws before its "eaten" leaves the mark for its tick only.
   Contracts.consuming({ player });
   fight.tick++;
   assert.equal(healed(20), 20);

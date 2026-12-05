@@ -435,7 +435,10 @@ function restoreShare(player) {
   return fight.consumingTick === fight.tick ? all * consumableShare : all;
 }
 
-/** An eat or drink is about to go ahead: what it heals and restores this tick is a consumable's. */
+/**
+ * An eat or drink is going ahead ("food:eating", "potions:drinking": after every refusal, right
+ * before its effects): what heals and restores until it is done is a consumable's.
+ */
 function consuming({ player }) {
   const fight = fightOf(player);
   if (fight) fight.consumingTick = fight.tick;
@@ -503,8 +506,8 @@ function attachContracts(api) {
   api.onCustomEvent("npc-drops:add", noStandardLoot);
   api.onCustomEvent("stats:heal", lessHealing);
   api.onCustomEvent("skills:restore", lessPrayer);
-  api.onCanEat(consuming);
-  api.onCanDrink(consuming);
+  api.onCustomEvent("food:eating", consuming);
+  api.onCustomEvent("potions:drinking", consuming);
   api.onCustomEvent("food:eaten", consumed);
   api.onCustomEvent("potions:drunk", consumed);
   api.onCustomEvent("food:delayed-heal", delayedHeal);

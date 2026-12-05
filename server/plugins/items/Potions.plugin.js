@@ -2258,6 +2258,8 @@ function handlePotionDrink(player, itemId, slot) {
   if (line) spam(line);
   // Every dose counts, with or without a drink line of its own in potion-drink-lines.json.
   if (!entry.potion.drink?.messages) countSip(player, itemId);
+  // "potions:drinking": the dose is going ahead (every refusal is behind it); its effect follows, then "potions:drunk".
+  pluginApi.emitCustomEvent("potions:drinking", { player, itemId, name: entry.potion.name });
   entry.potion.effect(player);
 
   if (entry.potion.drink?.messages) {

@@ -51,7 +51,7 @@ The full-plugin decoded Eat tests for same-name cabbage variants, energy restora
   `plugins/items/BlightedItems.js`: the Wilderness, Ferox Enclave, the Mage Arena bank, PvP worlds,
   Castle Wars, Clan Wars and Soul Wars), and a whole pineapple ("You can't eat it whole; maybe you should cut it
   up.").
-- **Events:** `food:eaten` (`{ player, itemId, heal }`) after every bite.
+- **Events:** `food:eating` (`{ player, itemId }`) once a bite is going ahead, before its effects; `food:eaten` (`{ player, itemId, heal }`) after every bite.
 
 ## The data
 

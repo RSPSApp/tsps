@@ -39,8 +39,11 @@ const STAGE = {
   COMPLETE: 240,
 };
 
-/** QuestHelper's Rimmington mine zone (2971..2987 x, 3234..3248 y). */
-const RIMMINGTON_MINE = { minX: 2971, maxX: 2987, minY: 3234, maxY: 3248 };
+/**
+ * The Rimmington mine: QuestHelper's zone (2971..2987 x, 3234..3248 y) with the two rows north of it, where the
+ * capture's hammer answered (2978,3249 at tick 2563 and 2978,3250 at 2571); 2991,3250 was refused (2542).
+ */
+const RIMMINGTON_MINE = { minX: 2971, maxX: 2987, minY: 3234, maxY: 3250 };
 
 const VARBIT_WGS_SLAYER_MASTER = 10782;
 
@@ -100,7 +103,12 @@ function createCommon(api) {
   };
   const GHOSTSPEAK = new Set([I.GHOSTSPEAK_AMULET, I.GHOSTSPEAK_AMULET_2, I.GHOSTSPEAK_AMULET_3, I.GHOSTSPEAK_AMULET_4]);
   /** Axes the undead wood only bounces off (the Wiki: "a mithril axe or better"). */
-  const GOOD_AXES = new Set([I.MITHRIL_AXE, I.ADAMANT_AXE, I.RUNE_AXE, I.DRAGON_AXE, I.CRYSTAL_AXE]);
+  const GOOD_AXES = new Set([
+    I.MITHRIL_AXE, I.MITHRIL_FELLING_AXE, I.ADAMANT_AXE, I.ADAMANT_FELLING_AXE, I.RUNE_AXE, I.RUNE_FELLING_AXE, I.GILDED_AXE,
+    I.DRAGON_AXE, I.DRAGON_FELLING_AXE, I._3RD_AGE_AXE, I._3RD_AGE_FELLING_AXE,
+    I.INFERNAL_AXE, I.INFERNAL_AXE_OR_, I.INFERNAL_AXE_OR__3, I.INFERNAL_AXE_UNCHARGED_, I.INFERNAL_AXE_UNCHARGED__2, I.INFERNAL_AXE_UNCHARGED__4,
+    I.CRYSTAL_AXE, I.CRYSTAL_AXE_INACTIVE_, I.CRYSTAL_FELLING_AXE, I.CRYSTAL_FELLING_AXE_INACTIVE_, I.ECHO_AXE,
+  ].filter(Number.isInteger));
 
   let quest = null;
   const stage = (player) => quest?.getStage(player) ?? 0;

@@ -38,12 +38,15 @@ module.exports = function registerAnimalMagnetismQuest(api) {
   const talk = createTalk(api, common, { scene, devices });
   const { ITEM } = common;
 
-  function grantReward(player) {
-    const skills = player.getSkillManager();
-    skills.addExperiences(Skill.CRAFTING, 1000);
-    skills.addExperiences(Skill.FLETCHING, 1000);
-    skills.addExperiences(Skill.SLAYER, 1000);
-    skills.addExperiences(Skill.WOODCUTTING, 2500);
+  function grantReward(player, _quest, options = {}) {
+    // A completion that pays no experience (a league's auto-completed quests) still hands out the device.
+    if (options.experience !== false) {
+      const skills = player.getSkillManager();
+      skills.addExperiences(Skill.CRAFTING, 1000);
+      skills.addExperiences(Skill.FLETCHING, 1000);
+      skills.addExperiences(Skill.SLAYER, 1000);
+      skills.addExperiences(Skill.WOODCUTTING, 2500);
+    }
     giveReward(player, common.level(player, Skill.RANGED) >= 50 ? ITEM.ACCUMULATOR : ITEM.ATTRACTOR, 1);
   }
 

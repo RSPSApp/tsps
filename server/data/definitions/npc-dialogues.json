@@ -797207,8 +797207,13 @@
                           "steps": [
                             {
                               "type": "jump",
-                              "reference": "above",
-                              "id": "Scb974"
+                              "id": "Scb974",
+                              "steps": [
+                                {
+                                  "type": "call",
+                                  "branch": "jump-53a2ab8a51147549"
+                                }
+                              ]
                             }
                           ],
                           "id": "69-EYR"
@@ -797280,6 +797285,16 @@
       "using-items-on-malcolm-any-other-item": [
         {
           "npc": "Wot use is that there stuff to a ghosty like meself?"
+        }
+      ]
+    },
+    "branches": {
+      "jump-53a2ab8a51147549": [
+        {
+          "npc": "I'm not a charity here, ya know. Bad enough all you cow-killing folks are a'slaughterin' me beasts. Come back when ya have enough tokens."
+        },
+        {
+          "type": "end"
         }
       ]
     }

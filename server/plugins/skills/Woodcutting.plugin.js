@@ -1635,6 +1635,10 @@ function requestedAxe(event) {
     : candidate && choppingAxeEligible(candidate) && canUseAxe(event.player, candidate) ? candidate : null;
 }
 
+function countRequestedLog({ player }) {
+  if (player) countLog(player);
+}
+
 function pauseWoodcutting(event) {
   pauseForLevelUp(event, activeSessionsRef, (player) => stopWoodcutting(activeSessionsRef, player, false));
 }
@@ -1712,7 +1716,7 @@ module.exports = {
     api.onPlayerLogin(sendLogsChopped);
     api.onCustomEvent("woodcutting:logs-chopped", answerLogsChopped);
     // A log cut outside this plugin counts too (Animal Magnetism's undead twigs: tracking_logs_chopped moves with each).
-    api.onCustomEvent("woodcutting:count-log", ({ player }) => { if (player) countLog(player); });
+    api.onCustomEvent("woodcutting:count-log", countRequestedLog);
     api.onCustomEvent("equipment:effects", addLumberjackSetText);
 
     api.onItemFirstAction((event) => {

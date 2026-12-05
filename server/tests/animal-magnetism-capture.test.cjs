@@ -8,7 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 const REQUIRED = ["the_restless_ghost", "ernest_the_chicken", "priest_in_peril"];
 const AT = {
   ava: [3093, 3357, 0], witch: [3099, 3370, 0], malcolm: [3617, 3530, 0], alice: [3628, 3527, 0],
-  crone: [3463, 3559, 0], turael: [2931, 3536, 0], tree: [3108, 3346, 0], mine: [2978, 3240, 0],
+  crone: [3463, 3559, 0], turael: [2931, 3536, 0], tree: [3108, 3346, 0], mine: [2977, 3250, 0], east: [2990, 3250, 0],
 };
 const SPAWN = { ava: 4408, witch: 4410, malcolm: 4415, alice: 504, crone: 2996, turael: 13651, tree: 4418 };
 const CUTSCENE_STATUS = 542;
@@ -503,6 +503,11 @@ test("hammering the selected iron: wrong place, wrong way, then the magnet (2542
   assert.deepEqual(sounds(away), [3280]);
   assert.equal(h.shown(away), null, "a game message, no box");
 
+  // The recorded tiles: refused on 2991,3250 (2542), answered on the mine's north edge at 2978,3250 (2571).
+  const east = actor(t, "east", 140, { items: [I.SELECTED_IRON, I.HAMMER] });
+  await useItems(east, I.HAMMER, I.SELECTED_IRON);
+  assert.deepEqual(texts(east).slice(-1), ["You aren't in the right area for this to work."]);
+
   const f = actor(t, "mine", 140, { items: [I.SELECTED_IRON, I.HAMMER] });
   f.player.setPositionToFace(new core.Location(AT.mine[0] + 1, AT.mine[1] - 3, 0));
   h.tick(f);
@@ -651,6 +656,27 @@ test("Turael makes the axe as he says so, refuses without both items, and replac
 // -----------------------------------------------------------------------------------------------
 // The notes and the container
 // -----------------------------------------------------------------------------------------------
+
+test("every axe of mithril or better bounces and moves the quest on; the reward without experience still gives the device", async (t) => {
+  for (const axe of [I.INFERNAL_AXE, I._3RD_AGE_AXE, I.GILDED_AXE, I.CRYSTAL_AXE_INACTIVE_, I.RUNE_FELLING_AXE]) {
+    const f = actor(t, "tree", 150, { items: [axe] });
+    ready(f);
+    await f.connection.dispatch([{ type: "npc_option", index: f.npc.getIndex(), clickType: 1 }]);
+    h.ticks(f, 5);
+    assert.equal(h.stage(f), 160, `axe ${axe}`);
+  }
+  const steel = actor(t, "tree", 150, { items: [I.STEEL_AXE] });
+  ready(steel);
+  await steel.connection.dispatch([{ type: "npc_option", index: steel.npc.getIndex(), clickType: 1 }]);
+  h.ticks(steel, 5);
+  assert.equal(h.stage(steel), 150);
+
+  const f = actor(t, "ava", 230, { items: [I.A_CONTAINER] });
+  const before = f.player.getSkillManager().getExperience(Skill.WOODCUTTING);
+  h.quest().complete(f.player, { experience: false });
+  assert.equal(f.player.getSkillManager().getExperience(Skill.WOODCUTTING), before);
+  assert.equal(count(f, I.AVAS_ACCUMULATOR), 1);
+});
 
 test("two Chop clicks in one tick are one swing", async (t) => {
   const f = actor(t, "tree", 180, { items: [I.BLESSED_AXE] });
@@ -877,6 +903,15 @@ test("chickens bought into a full pack land at the player's feet; Malcolm's rema
   };
   assert.equal(await use(I.UNDEAD_CHICKEN), "I sells but I dunt be a-buyin'.");
   assert.equal(await use(I.POT), "Wot use is that there stuff to a ghosty like meself?");
+});
+
+test("two chickens asked for with 15 ecto-tokens: refused, nothing sold (Wiki)", async (t) => {
+  const f = actor(t, "malcolm", 100, { items: [[I.ECTO_TOKEN, 15]] });
+  const said = await talk(f, ["Could I buy those chickens now, then?", "Could I buy 2 chickens?"]);
+  assert.match(said.at(-1), /I'm not a charity here, ya know\./);
+  assert.ok(!said.some((line) => /^PLAYER: Could I buy 1 chicken now\?/.test(line)), "the one-chicken line is not said");
+  assert.equal(count(f, I.ECTO_TOKEN), 15);
+  assert.equal(count(f, I.UNDEAD_CHICKEN), 0);
 });
 
 test("Escape or a world click cannot strand the chase", async (t) => {

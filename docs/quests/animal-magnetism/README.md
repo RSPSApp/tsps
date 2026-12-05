@@ -67,8 +67,10 @@ in osrsreboxed-db's `capture-sources.json`.
   seq 5439 with the unarmed punch (t1950).
 - **The magnet.** Hammer on the selected iron: seq 5365 and sound 3280 each time, then the message for the
   wrong place, the wrong way or the magnet (t2542, t2563, t2571); the mine is Quest Helper's zone
-  2971..2987, 3234..3248.
-- **Undead trees** (4418, Chop from stage 150). A mithril axe or better: seq 1254, sound 3274, the message a
+  2971..2987, 3234..3248 with the two rows north of it, where the capture's hammer answered (2978,3249 and
+  2978,3250); 2991,3250 was refused.
+- **Undead trees** (4418, Chop from stage 150). A mithril axe or better (every axe of that tier or above,
+  felling, gilded, 3rd age, infernal and crystal included): seq 1254, sound 3274, the message a
   tick later (t2894). A blessed axe: seq 5383 and a twig, or seq 5384 and the miss line, both filtered
   messages (t3426-t3435); a held twig does not stop the next. 5 Woodcutting XP a twig (Wiki, Undead twigs).
 - **The Slayer Master** keeps his own menu; the quest's option is its fourth (t3154, t3172, t3190). Aya stands
@@ -99,6 +101,7 @@ None: where the Wiki states a value the capture agrees with it.
 - Ava's "Can I have more locator orbs, please?" is Dragon Slayer II's and is not offered from her page; the
   cannonball question is offered after Pandemonium only (Wiki, Transcript:Ava).
 - The quest rating prompt in the chatbox beside the completion scroll (t3582): no quest sends it here.
+- Bird nests from undead trees (Wiki, Undead tree: about 1/268 a chop).
 - Read on the translated notes: the Wiki lists Destroy only and no recording uses it.
 
 - **Commune** on Ava's attractor and accumulator: the device's own mechanic, not recorded on a device.

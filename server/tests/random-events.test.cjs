@@ -2902,7 +2902,7 @@ test('invitations share the timeline: Bob mews, refusals come from the transcrip
   tick(p, 3); assert.equal(bob.removed, true);
   const cases = [[9, "Capt' Arnav", /Arrr, you're not the person I be needin'\./], [11, 'Quiz Master', /^Sorry, it's Player that's having the lucky day\.$/],
     [21, 'Pillory Guard', /^I'm here to arrest Player\.$/], [12, 'Sergeant Damien', null], [13, 'Freaky Forester', /^I'm looking for Player\.$/],
-    [14, 'Leo', /^Sorry, I need help from Player\.$/], [15, 'Flippa', /^Nope, you wrong person\.$/], [18, 'Postie Pete', /^Sorry, I don't have any messages for you\.$/],
+    [14, 'Leo', /^Sorry, I'm not after you\.$/], [15, 'Flippa', /^Nope, you wrong person\.$/], [18, 'Postie Pete', /^Sorry, I don't have any messages for you\.$/],
     [22, 'Dunce', /^Nope, you're not the one the teacher wanted me to find!$/], [10, 'Bee keeper', /^Sorry, you're not the person I need\.$/]];
   for (const [kind, name, line] of cases) {
     const q = eventPlayer(h), stranger = eventPlayer(h), npc = h.spawn(q, kind);
@@ -3219,4 +3219,20 @@ test('a Rotten potato start skips the duel check only for the player who asked (
   const own = { player: p, index: 0, result: null };
   Events.startEvent(own);
   assert.equal(own.result, 'started', 'the user still can');
+});
+
+// Transcript:Genie and Transcript:Mysterious_Old_Man: their line when talked to again after the reward.
+test('Genie and Mysterious Old Man say their after-reward line when talked to again', t => {
+  const h = harness(t);
+  for (const [kind, name, line] of [
+    [0, 'Genie', "I hope you're happy with your wish. I must be leaving now, though."],
+    [5, 'Mysterious Old Man', 'Hope you like your present. I must be leaving now though.']]) {
+    const p = h.player(), npc = h.spawn(p, kind); h.random(0);
+    h.hooks[name]['Talk-to']({ player: p, npc });
+    assert.equal(p.rewards.length, 1);
+    p.dialogue = null;
+    h.hooks[name]['Talk-to']({ player: p, npc });
+    assert.deepEqual(npcLines(p), [line]);
+    assert.equal(p.rewards.length, 1, 'no second reward');
+  }
 });

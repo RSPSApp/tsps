@@ -92,7 +92,7 @@ module.exports = function attach(api, Events) {
     nags: NAGS,
     goodbye: "Maybe later.",
     linger: true,
-    otherPlayerLine: owner => `Sorry, I need help from ${owner.getDisplayName()}.`,
+    otherPlayerLine: () => "Sorry, I'm not after you.", // RSProx 3275: talking to another player's Leo.
     leavingLine: () => "Goodbye.",
     talk(active, { teleport, leave }) {
       const { player } = active;

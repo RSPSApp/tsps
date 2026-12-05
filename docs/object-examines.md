@@ -89,6 +89,10 @@ The item cache has no examine for either, so `ItemDefinition.getExamine()` suppl
   examine as the real item they stand in for, through the cache's `placeholder` id.
 - **A real item's** own cache examine still wins when the cache has one.
 
+Inventory and bank item examines are answered locally by the client (`OsrsClient.examineWidgetItem`)
+from `client/game/itemExamine.ts`, which follows the same rules; the server path covers ground items
+and any examine that arrives as a packet.
+
 ## Auditing coverage
 
 ```sh

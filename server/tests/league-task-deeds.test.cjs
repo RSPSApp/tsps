@@ -1664,6 +1664,23 @@ test("prayer: a prayer switched on by the real PrayerHandler (Use the Protect fr
   assert.ok(!done(f, "use-the-piety-prayer"));
 });
 
+test("prayer { all }: both prayers on at once, in either order (Superhuman Strength and Improved Reflexes; rsprox 73 tick 780)", (t) => {
+  const Actions = require("../plugins/modes/leaguetasks/Actions.LeagueTasks");
+  const task = core.PrayerHandler && require("../plugins/modes/leaguetasks/Common.LeagueTasks").catalog(6).tasks.find((each) => each.id === "use-the-piety-prayer");
+  const was = task.trigger;
+  task.trigger = { kind: "prayer", all: ["Protect from Melee", "Thick Skin"] };
+  Actions.reindex();
+  t.after(() => { task.trigger = was; Actions.reindex(); });
+  const f = pactsCharacter(t);
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevel(core.Skill.PRAYER, 99);
+  skills.setCurrentLevel(core.Skill.PRAYER, 99);
+  core.PrayerHandler.activatePrayerPrayerId(f.player, core.PrayerHandler.PROTECT_FROM_MELEE);
+  assert.ok(!done(f, task.id), "one of the two is not enough");
+  core.PrayerHandler.activatePrayerPrayerId(f.player, core.PrayerHandler.THICK_SKIN);
+  assert.ok(done(f, task.id), `both: ${f.messages}`);
+});
+
 test("pet: a skilling pet awarded by the real Woodcutting (Obtain any Skilling Pet)", async (t) => {
   const f = pactsCharacter(t);
   assert.ok(await chop(t, f, 1666, 3136) > 0);
@@ -3838,6 +3855,24 @@ test("ca-complete: Whispered is Defeat Awakened Whisperer", (t) => {
   const f = pactsCharacter(t);
   require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Whispered");
   assert.ok(done(f, "defeat-awakened-whisperer"), `${f.messages.slice(-3)}`);
+});
+
+test("ca-complete: Leviathan Sleeper is Defeat Awakened Leviathan, in leagues IV, V and VI", (t) => {
+  for (const type of [4, 5, 6]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Leviathan Sleeper");
+    assert.ok(done(f, "defeat-awakened-leviathan"), `type ${type}`);
+  }
+});
+
+test("ca-complete: Whispered is Defeat Awakened Whisperer in leagues IV and V too", (t) => {
+  for (const type of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Whispered");
+    assert.ok(done(f, "defeat-awakened-whisperer"), `type ${type}`);
+  }
 });
 
 test("ca-complete: Duke Sucellus Sleeper is Defeat Awakened Duke Sucellus", (t) => {

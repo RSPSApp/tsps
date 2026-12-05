@@ -189,6 +189,8 @@ function makeUnfinished(event) {
     }
   }
   if (refused) player.sendMessage(NO_SPACE);
+  // Leagues' "Have Zahur make 1,000 Unfinished Potions" adds up what he made (ours: no recording has the task).
+  if (made > 0) api.emitCustomEvent("zahur:unfinished-made", { player, amount: made });
   return true;
 }
 

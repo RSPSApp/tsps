@@ -2,7 +2,9 @@ import { GameState } from "@runelite/api/GameState";
 import { toRuneLiteGameState } from "../../../runelite/impl/GameStateMapping";
 import { getServerTickPhaseNow } from "../../../network/serverConnection/timing";
 import { type OverlayFont, overlayFont } from "@runelite/client/ui/overlay/OverlayFonts";
-import { drawTextGL } from "../../../widgets/components/TextRenderer";
+import {
+    drawSceneText, SCENE_SCALE_ONE, type SceneFont, sceneFont, type SceneScale, sceneScale, sceneTextWidth,
+} from "@runelite/client/ui/overlay/SceneOverlayText";
 import type { WidgetOverlay, WidgetOverlayDrawContext } from "../ClientPluginManager";
 import type { GroundItemsPlugin, ItemBox } from "./GroundItemsPlugin";
 import { tileKey } from "./GroundItemsPlugin";
@@ -32,7 +34,7 @@ const WHITE: Rgba = [1, 1, 1, 1];
 
 type Text = { text: string; x: number; y: number; color: number; outline: boolean };
 type Box = { rect: Rect; color: number; filled: boolean; plus: boolean };
-type Pie = { x: number; y: number; progress: number; color: number };
+type Pie = { x: number; y: number; rx: number; ry: number; progress: number; color: number };
 type Frame = {
     tiles: { points: Point[]; color: number }[];
     backgrounds: Rect[];
@@ -41,6 +43,8 @@ type Frame = {
     texts: Text[];
     /** The dynamic overlay font the texts were laid out in. */
     font: OverlayFont;
+    /** The interface's device scale the frame was laid out at: its text, gaps, boxes and pies. */
+    scale: SceneScale;
     signature: string;
 };
 
@@ -53,22 +57,23 @@ const contains = (r: Rect | undefined, x: number, y: number) => !!r && x >= r.x 
 /**
  * RuneLite's GroundItemsOverlay, drawn in 2D over the scene and under interfaces: item labels
  * with prices, stacked 15 px apart per tile (further apart in a larger font), despawn timers (text or pie), highlighted tiles and
- * the hotkey mode's hidden/highlight boxes.
+ * the hotkey mode's hidden/highlight boxes. Those pixels are interface pixels: the labels, their
+ * gap, the boxes and the pies grow with Stretched Mode and Interface scaling (SceneOverlayText).
  */
 /** The device rects each frame element paints, shared by draw() and coverage(). */
 const TEXT_HEIGHT = 16;
 const tileRect = (tile: Frame["tiles"][number]): Rect => bounds(tile.points, 2);
-const backgroundRect = (r: Rect): Rect => ({ x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 });
-const boxRect = (box: Box): Rect => ({ x: box.rect.x - 1, y: box.rect.y - 1, w: box.rect.w + 3, h: box.rect.h + 3 });
-const pieRect = (pie: Pie): Rect => {
-    const r = TIMER_OVERLAY_DIAMETER / 2;
-    return { x: pie.x - r - 1, y: pie.y - r - 1, w: 2 * r + 2, h: 2 * r + 2 };
-};
+/** A 1 px line of RuneLite's at this scale, in whole device pixels. */
+const lineWidth = (scale: SceneScale) => Math.max(1, Math.round(Math.min(scale.x, scale.y)));
+const backgroundRect = (r: Rect, line: number): Rect => ({ x: r.x - 2 * line, y: r.y - 2 * line, w: r.w + 4 * line, h: r.h + 4 * line });
+const boxRect = (box: Box, line: number): Rect => ({ x: box.rect.x - line, y: box.rect.y - line, w: box.rect.w + 3 * line, h: box.rect.h + 3 * line });
+const pieRect = (pie: Pie, line: number): Rect =>
+    ({ x: pie.x - pie.rx - line, y: pie.y - pie.ry - line, w: 2 * pie.rx + 2 * line, h: 2 * pie.ry + 2 * line });
 /** The glyphs and their shadow or outline reach 4 px per 16pt below the baseline, so the padding scales. */
-const textRect = (t: Text, width: number, scale: number): Rect => {
-    const h = TEXT_HEIGHT * scale;
-    const pad = Math.max(6, Math.ceil(6 * scale));
-    return { x: t.x - 2, y: t.y - h, w: width + pad, h: h + pad };
+const textRect = (t: Text, width: number, font: SceneFont): Rect => {
+    const h = TEXT_HEIGHT * font.scaleY;
+    const padX = Math.max(6, Math.ceil(6 * font.scaleX)), padY = Math.max(6, Math.ceil(6 * font.scaleY));
+    return { x: t.x - 2 * lineWidth(font.scene), y: t.y - h, w: width + padX, h: h + padY };
 };
 
 type LabelCacheEntry = { mode: string; quantity: number; gePrice: number; haPrice: number; text: string };
@@ -86,6 +91,11 @@ export class GroundItemsOverlay implements WidgetOverlay {
     private readonly labels = new WeakMap<GroundItem, LabelCacheEntry>();
     /** The draw's font loader, for measuring labels while laying out the next frame. */
     private fontLoader?: WidgetOverlayDrawContext["fontLoader"];
+    /**
+     * The draw's interface scale (Stretched Mode, Interface scaling, a high-DPI screen), for
+     * laying out the next frame: labels are laid out before the draw that has the context.
+     */
+    private scale: SceneScale = SCENE_SCALE_ONE;
 
     constructor(private readonly plugin: GroundItemsPlugin) {}
 
@@ -100,20 +110,24 @@ export class GroundItemsOverlay implements WidgetOverlay {
      */
     coverage(): Rect[] | undefined {
         const frame = this.frame ?? (this.frame = this.build());
-        const font = frame.texts.length > 0 ? this.fontLoader?.(frame.font.id) : undefined;
-        if (frame.texts.length > 0 && !font) return undefined;
+        if (frame.texts.length > 0 && !this.fontLoader?.(frame.font.id)) return undefined;
+        const font = sceneFont(frame.font, frame.scale);
+        const line = lineWidth(frame.scale);
         const rects: Rect[] = [];
         for (const tile of frame.tiles) rects.push(tileRect(tile));
-        for (const r of frame.backgrounds) rects.push(backgroundRect(r));
-        for (const box of frame.boxes) rects.push(boxRect(box));
-        for (const pie of frame.pies) rects.push(pieRect(pie));
-        for (const t of frame.texts) rects.push(textRect(t, font!.measure(t.text) * frame.font.scale, frame.font.scale));
+        for (const r of frame.backgrounds) rects.push(backgroundRect(r, line));
+        for (const box of frame.boxes) rects.push(boxRect(box, line));
+        for (const pie of frame.pies) rects.push(pieRect(pie, line));
+        for (const t of frame.texts) rects.push(textRect(t, sceneTextWidth(this.fontLoader!, font, t.text), font));
         return rects;
     }
 
     draw(context: WidgetOverlayDrawContext): Rect[] {
         const frame = this.frame ?? (this.frame = this.build());
         this.fontLoader = context.fontLoader;
+        // The frame draws at the scale it was laid out at; a new scale lays out the next one.
+        this.scale = sceneScale(context);
+        const line = lineWidth(frame.scale);
         const glr = context.renderer as any;
         const rects: Rect[] = [];
         for (const tile of frame.tiles) {
@@ -123,42 +137,27 @@ export class GroundItemsOverlay implements WidgetOverlay {
         }
         for (const r of frame.backgrounds) {
             glr.drawRect?.(r.x, r.y, r.w, r.h, BACKGROUND);
-            strokeRect(glr, { x: r.x - 1, y: r.y - 1, w: r.w + 2, h: r.h + 2 }, BACKGROUND_OUTSIDE);
-            strokeRect(glr, r, BACKGROUND_INSIDE);
-            rects.push(backgroundRect(r));
+            strokeRect(glr, { x: r.x - line, y: r.y - line, w: r.w + 2 * line, h: r.h + 2 * line }, BACKGROUND_OUTSIDE, line);
+            strokeRect(glr, r, BACKGROUND_INSIDE, line);
+            rects.push(backgroundRect(r, line));
         }
         for (const box of frame.boxes) {
-            drawItemBox(glr, box);
-            rects.push(boxRect(box));
+            drawItemBox(glr, box, line);
+            rects.push(boxRect(box, line));
         }
         for (const pie of frame.pies) {
-            const r = TIMER_OVERLAY_DIAMETER / 2;
             const color = argbToRgba(pie.color);
-            if (pie.progress > 0) glr.drawPolygon?.(sector(pie.x, pie.y, r, pie.progress), color);
-            glr.drawPolyline?.(circle(pie.x, pie.y, r), 1, color, true);
-            rects.push(pieRect(pie));
+            if (pie.progress > 0) glr.drawPolygon?.(sector(pie.x, pie.y, pie.rx, pie.progress, pie.ry), color);
+            glr.drawPolyline?.(circle(pie.x, pie.y, pie.rx, pie.ry), line, color, true);
+            rects.push(pieRect(pie, line));
         }
-        const { id: fontId, scale } = frame.font;
+        const font = sceneFont(frame.font, frame.scale);
         for (const t of frame.texts) {
-            const font = context.fontLoader(fontId);
-            const w = (font ? font.measure(t.text) : t.text.length * 7) * scale;
-            const h = TEXT_HEIGHT * scale;
-            const alpha = ((t.color >>> 24) & 255) / 255;
-            const rgb = t.color & 0xffffff;
+            const w = sceneTextWidth(context.fontLoader, font, t.text);
             // The point is the text baseline, as Graphics.drawString takes it.
-            const draw = (dx: number, dy: number, color: number, shadow: boolean) =>
-                drawTextGL(context.renderer, context.fontLoader, t.text, t.x + dx, t.y - h + 3 * scale + dy, w + 4, h, fontId, color, 0, 2, shadow, alpha,
-                    undefined, scale, scale);
-            if (t.outline) {
-                draw(0, 1, 0, false);
-                draw(0, -1, 0, false);
-                draw(1, 0, 0, false);
-                draw(-1, 0, 0, false);
-                draw(0, 0, rgb, false);
-            } else {
-                draw(0, 0, rgb, true);
-            }
-            rects.push(textRect(t, w, scale));
+            drawSceneText(context, font, t.text, t.x, t.y, t.color & 0xffffff,
+                { alpha: ((t.color >>> 24) & 255) / 255, outline: t.outline, width: w });
+            rects.push(textRect(t, w, font));
         }
         return rects;
     }
@@ -180,7 +179,9 @@ export class GroundItemsOverlay implements WidgetOverlay {
     }
 
     private build(): Frame {
-        const frame: Frame = { tiles: [], backgrounds: [], boxes: [], pies: [], texts: [], font: overlayFont("dynamic"), signature: "" };
+        const frame: Frame = {
+            tiles: [], backgrounds: [], boxes: [], pies: [], texts: [], font: overlayFont("dynamic"), scale: this.scale, signature: "",
+        };
         const plugin = this.plugin;
         if (!plugin.isStarted()) return frame;
         const client: any = plugin.getClient();
@@ -201,12 +202,18 @@ export class GroundItemsOverlay implements WidgetOverlay {
         const timers = config.groundItemTimers();
         const outline = config.textOutline() === true;
         const showHighlightedOnly = config.showHighlightedOnly() === true;
-        const scale = frame.font.scale;
+        // Everything RuneLite measures in pixels here is in interface pixels: `ui` device pixels each.
+        const ui = frame.scale;
+        const px = (n: number) => Math.round(n * ui.x);
+        const py = (n: number) => Math.round(n * ui.y);
+        const sceneText = sceneFont(frame.font, ui);
         const font = this.fontLoader?.(frame.font.id);
-        const measure = (text: string) => (font ? font.measure(text) : text.length * 6) * scale;
-        const stringHeight = Math.max(1, Math.round((font ? (font.maxAscent | 0) + (font.maxDescent | 0) : 12) * scale));
+        const measure = (text: string) => sceneTextWidth(() => font, sceneText, text, 6);
+        const stringHeight = Math.max(1, Math.round((font ? (font.maxAscent | 0) + (font.maxDescent | 0) : 12) * sceneText.scaleY));
         // RuneLite keeps 15 px whatever the font, so a larger one would draw labels over each other.
-        const stringGap = Math.max(STRING_GAP, Math.round(STRING_GAP * scale));
+        const stringGap = Math.round(STRING_GAP * ui.y * Math.max(1, frame.font.scale));
+        const boxW = px(RECTANGLE_SIZE), boxH = py(RECTANGLE_SIZE);
+        const pieW = px(TIMER_OVERLAY_DIAMETER), pieH = py(TIMER_OVERLAY_DIAMETER);
         const [mouseX, mouseY] = plugin.input.mouse;
         const timing = getServerTickPhaseNow();
         const nowTick = timing.tick + Math.max(0, Math.min(0.999, timing.phase || 0));
@@ -270,14 +277,14 @@ export class GroundItemsOverlay implements WidgetOverlay {
             const textY = Math.round(p[1]) - stringGap * offset;
 
             if (hotkey) {
-                const itemBounds: Rect = { x: textX - 2, y: textY - stringHeight - 2, w: textWidth + 4, h: stringHeight + 4 };
+                const itemBounds: Rect = { x: textX - px(2), y: textY - stringHeight - py(2), w: textWidth + 2 * px(2), h: stringHeight + 2 * py(2) };
                 const hiddenRect: Rect = {
-                    x: itemBounds.x + itemBounds.w + 2,
-                    y: textY - Math.trunc((RECTANGLE_SIZE + stringHeight) / 2),
-                    w: RECTANGLE_SIZE,
-                    h: RECTANGLE_SIZE,
+                    x: itemBounds.x + itemBounds.w + px(2),
+                    y: textY - Math.trunc((boxH + stringHeight) / 2),
+                    w: boxW,
+                    h: boxH,
                 };
-                const highlightRect: Rect = { ...hiddenRect, x: hiddenRect.x + RECTANGLE_SIZE + 2 };
+                const highlightRect: Rect = { ...hiddenRect, x: hiddenRect.x + boxW + px(2) };
                 const inBox = contains(itemBounds, mouseX, mouseY);
                 const inHidden = contains(hiddenRect, mouseX, mouseY);
                 const inHighlight = contains(highlightRect, mouseX, mouseY);
@@ -301,8 +308,10 @@ export class GroundItemsOverlay implements WidgetOverlay {
                 if (timerColor !== undefined && spawn !== undefined && despawn! > spawn) {
                     const percent = (nowTick - spawn) / (despawn! - spawn);
                     frame.pies.push({
-                        x: textX - TIMER_OVERLAY_DIAMETER,
-                        y: textY - TIMER_OVERLAY_DIAMETER / 2,
+                        x: textX - pieW,
+                        y: textY - pieH / 2,
+                        rx: pieW / 2,
+                        ry: pieH / 2,
                         progress: Math.max(0, Math.min(1, 1 - percent)),
                         color: timerColor,
                     });
@@ -325,6 +334,7 @@ export class GroundItemsOverlay implements WidgetOverlay {
                 frame.boxes.map((b) => [b.rect.x, b.rect.y, b.color, b.filled]),
                 frame.pies.map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.progress * 100), p.color]),
                 frame.backgrounds.map((r) => [r.x, r.y, r.w]),
+                [ui.x, ui.y],
                 [frame.font.id, frame.font.scale],
             ]);
         return frame;
@@ -383,43 +393,43 @@ function bounds(points: Point[], pad: number): Rect {
     return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y };
 }
 
-function strokeRect(glr: any, r: Rect, color: Rgba): void {
-    const x0 = r.x + 0.5;
-    const y0 = r.y + 0.5;
-    glr.drawPolyline?.([[x0, y0], [x0 + r.w, y0], [x0 + r.w, y0 + r.h], [x0, y0 + r.h]], 1, color, true);
+function strokeRect(glr: any, r: Rect, color: Rgba, line = 1): void {
+    const x0 = r.x + line / 2;
+    const y0 = r.y + line / 2;
+    glr.drawPolyline?.([[x0, y0], [x0 + r.w, y0], [x0 + r.w, y0 + r.h], [x0, y0 + r.h]], line, color, true);
 }
 
 /** drawRectangle: a shadowed box, filled when the item is in that list, with a minus or a plus. */
-function drawItemBox(glr: any, box: Box): void {
+function drawItemBox(glr: any, box: Box, line = 1): void {
     const r = box.rect;
-    strokeRect(glr, { x: r.x + 1, y: r.y + 1, w: r.w, h: r.h }, BLACK);
+    strokeRect(glr, { x: r.x + line, y: r.y + line, w: r.w, h: r.h }, BLACK, line);
     const color = argbToRgba(box.color);
-    strokeRect(glr, r, color);
+    strokeRect(glr, r, color, line);
     if (box.filled) glr.drawRect?.(r.x, r.y, r.w, r.h, color);
-    const midY = r.y + Math.trunc(r.h / 2) + 0.5;
-    glr.drawPolyline?.([[r.x + 2, midY], [r.x + r.w - 2 + 1, midY]], 1, WHITE, false);
+    const midY = r.y + Math.trunc(r.h / 2) + line / 2;
+    glr.drawPolyline?.([[r.x + 2 * line, midY], [r.x + r.w - line, midY]], line, WHITE, false);
     if (box.plus) {
-        const midX = r.x + Math.trunc(r.w / 2) + 0.5;
-        glr.drawPolyline?.([[midX, r.y + 2], [midX, r.y + r.h - 2 + 1]], 1, WHITE, false);
+        const midX = r.x + Math.trunc(r.w / 2) + line / 2;
+        glr.drawPolyline?.([[midX, r.y + 2 * line], [midX, r.y + r.h - line]], line, WHITE, false);
     }
 }
 
-function circle(x: number, y: number, r: number): Point[] {
+function circle(x: number, y: number, rx: number, ry = rx): Point[] {
     const points: Point[] = [];
     for (let i = 0; i < 20; i++) {
         const a = (i / 20) * Math.PI * 2;
-        points.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
+        points.push([x + Math.cos(a) * rx, y + Math.sin(a) * ry]);
     }
     return points;
 }
 
 /** ProgressPieComponent's arc: from 12 o'clock, anticlockwise, the given fraction of a turn. */
-export function sector(x: number, y: number, r: number, progress: number): Point[] {
+export function sector(x: number, y: number, r: number, progress: number, ry = r): Point[] {
     const points: Point[] = [[x, y]];
     const steps = Math.max(2, Math.ceil(progress * 24));
     for (let i = 0; i <= steps; i++) {
         const a = Math.PI / 2 + (i / steps) * progress * Math.PI * 2;
-        points.push([x + Math.cos(a) * r, y - Math.sin(a) * r]);
+        points.push([x + Math.cos(a) * r, y - Math.sin(a) * ry]);
     }
     return points;
 }

@@ -15,6 +15,8 @@ const common = require("./Common.Charting");
 const poteen = require("./Poteen.Charting");
 const effects = require("./DrinkEffects.Charting");
 const fishier = require("./FishierStout.Charting");
+const stats = require("./DrinkStats.Charting");
+const scenes = require("./DrinkScenes.Charting");
 
 const LOC_CRATE = 59283;
 const ITEM_CROWBAR = 31807;
@@ -163,6 +165,9 @@ function swallow(player, spot, target) {
   if (target && (target.cancelled || pendingChoices.get(player) !== target
     || player.getInventory().getItems()[target.slot] !== target.item
     || target.item?.getId() !== spot.item || target.item.getAmount() < 1)) return;
+  const boat = common.core().BoatManager.getBoatAboard(player);
+  if (!boat) { player.sendMessage("You need to be aboard a boat to sample this drink."); return; }
+  if (boat.helmPlayerId === player.getIndex()) { player.sendMessage("You cannot sample this drink while navigating the boat."); return; }
   if (!player.getInventory().contains(spot.item)) return;
   pendingChoices.delete(player);
   const { Animation, Graphic } = common.core();
@@ -171,7 +176,12 @@ function swallow(player, spot, target) {
   player.performAnimation(new Animation(SEQ_DRINK));
   player.performGraphic(new Graphic(SPOTANIM_DRINK, 0, SPOTANIM_HEIGHT));
   player.getPacketSender().sendSoundEffect(SOUND_DRINK, 1, 0);
-  common.complete(player, spot, { lines: [`You drink the bottle of ${drinkName(spot)}.`, ...(spot.drink?.lines ?? [])] });
+  // Status owners print these only when the condition was actually applied/cured.
+  const statusLines = new Set(["You have been poisoned!", "You have been poisoned by venom!", "You have become diseased!", "You're cured from disease."]);
+  const lines = (spot.drink?.lines ?? []).filter(line => !statusLines.has(line));
+  common.complete(player, spot, { lines: [`You drink the bottle of ${drinkName(spot)}.`, ...lines] });
+  stats.apply(player, spot);
+  scenes.apply(player, spot);
   if (spot.key === "drink_crate_puzzlers_poteen") poteen.start(player);
   effects.start(player, spot);
   if (spot.key === fishier.KEY) fishier.start(player);
@@ -204,6 +214,8 @@ function onLogin({ player }) {
 
 function attach(api) {
   common.init(api);
+  stats.attach(api);
+  scenes.attach(api);
   poteen.attach(api);
   effects.attach(api);
   fishier.attach(api);

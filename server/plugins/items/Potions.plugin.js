@@ -2651,6 +2651,16 @@ function dosesOf(itemId) {
   return match ? Number(match[1]) : 0;
 }
 
+/** Apply an existing potion's gameplay effect without consuming a dose or counting a sip.
+ * Drinks and environmental rewards use the same restoration/immunity rules as potion items. */
+function applyContentEffect(request) {
+  if (!request.player || typeof request.name !== "string" || request.applied) return;
+  const potion = REGISTERED_POTIONS.find(p => p.name === request.name);
+  if (!potion || typeof potion.effect !== "function") return;
+  potion.effect(request.player);
+  request.applied = true;
+}
+
 module.exports = {
   name: "Potions",
   drinkLine,
@@ -2695,6 +2705,7 @@ module.exports = {
     api.registerRunEnergyDrainModifier(staminaDrainModifier);
     api.registerRunEnergyStatusModifier(staminaStatus);
     api.onCustomEvent("potions:apply-stamina", applyStaminaRequest);
+    api.onCustomEvent("potions:apply-effect", applyContentEffect);
     api.onCustomEvent("potions:dose-family", answerDoseFamily);
     api.onCustomEvent("potions:register-copy", registerCopy);
     api.onCustomEvent("potions:register", registerContentPotion);

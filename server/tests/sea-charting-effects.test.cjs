@@ -231,6 +231,8 @@ test('a full poteen reward is retryable and a save/reload cannot award its five 
   const save = PlayerSave.fromPlayer(f.player), g = captain(t);
   core.Sailing.onLogout(g.player); save.applyToPlayer(g.player);
   PluginManager.emitPlayerLogin({ player: g.player, username: g.player.getUsername(), isNewAccount: false });
+  core.Sailing.onLogin(g.player);
+  assert.ok(core.Sailing.instanceAboard(g.player), "the restored drink must be sampled aboard the restored boat");
   g.player.getInventory().delete(1511, 5); solve(g.player);
   assert.equal(g.player.getInventory().getAmount(box), 5);
 });

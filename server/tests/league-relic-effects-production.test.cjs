@@ -429,6 +429,23 @@ test("Friendly Forager with Prescription goggles: a torstol potion (unf) the gog
   assert.equal(request.returns[0].count, 2, "its vial is kept once: two vials back, not one");
 });
 
+test("Friendly Forager with Prescription goggles: the chances add, so every secondary is kept", () => {
+  const Shared = require("../plugins/minigames/mixology/Shared.Mixology");
+  const Goggles = require("../plugins/minigames/mixology/Goggles.Mixology");
+  Shared.bind({ core, emitCustomEvent() {} });
+  Goggles({ onCustomEvent: (name, handler) => { if (name !== "herblore:mix") (custom[name] ??= []).push(handler); } });
+  const player = cases(FORAGER, 5).relic;
+  const ingredients = [{ id: obj("guamvial"), count: 1 }, { id: obj("eye_of_newt"), count: 1 }];
+  const mix = () => emit("herblore:mix", {
+    player, recipe: { product: "3dose1attack", productId: obj("3dose1attack"), ingredients }, productId: obj("3dose1attack"),
+    consume: ingredients.map((item) => ({ ...item })),
+  }).consume.map((item) => item.count);
+  Math.random = () => 0.95; // loses the relic's 90% alone
+  assert.deepEqual(mix(), [1, 1], "without the goggles");
+  player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(obj("mm_alchemist_hat"), 1));
+  assert.deepEqual(mix(), [1, 0], "90% + 10%");
+});
+
 test("through Herblore's own cleaning: one click cleans every grimy herb of the kind for Production Master, one for the others", () => {
   require("../plugins/skills/herblore/Cleaning.Herblore")(new Proxy({ core }, {
     get: (target, key) => (key in target ? target[key] : (handler) => { if (key === "onItemFirstAction") hooks.cleanHerb = handler; }),

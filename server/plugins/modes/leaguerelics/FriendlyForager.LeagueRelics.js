@@ -357,11 +357,15 @@ function mix(request) {
   const name = (id) => core.ItemDefinition.forId(id)?.getName?.() ?? "";
   const unfinished = /\(unf\)$/i.test(name(request.productId));
   if (!unfinished) {
+    // Other sources add to the relic's chance (Wiki: "this stacks additively with other sources").
+    const bonus = { player: request.player, chance: 0 };
+    api.emitCustomEvent("herblore:secondary-save-chance", bonus);
+    const chance = effect.secondarySaveChance + bonus.chance;
     request.consume.forEach((item, index) => {
-      // Already kept by another listener (Prescription goggles): no second roll, and no second vial back.
+      // Already kept by another listener (Prescription goggles' own roll): no second vial back.
       if (item.count <= 0) return;
       const secondary = index > 0 && (alsoSaved.has(item.id) || !Common.isPotion(item.id));
-      if (!secondary || neverSaved.has(item.id) || Math.random() >= effect.secondarySaveChance) return;
+      if (!secondary || neverSaved.has(item.id) || Math.random() >= chance) return;
       item.count = 0;
       // A kept ingredient that came in a vial (the torstol potion (unf)) keeps its vial too.
       if (Common.isPotion(item.id)) {

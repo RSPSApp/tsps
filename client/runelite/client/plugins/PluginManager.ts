@@ -55,6 +55,9 @@ export class PluginManager {
     loadCorePlugins(classes: ReadonlyArray<PluginClass>): void {
         for (const pluginClass of classes) {
             if (this.plugins.has(pluginClass)) continue;
+            // Register every descriptor at boot, so settings export can tell a secret item even
+            // when its plugin is disabled and never reads its config.
+            if (pluginClass.config) this.configManager.registerConfig(pluginClass.config);
             const plugin = this.injector.runWith(() => new pluginClass());
             this.plugins.set(pluginClass, plugin);
             this.pluginClasses.set(plugin, pluginClass);
@@ -67,6 +70,22 @@ export class PluginManager {
                 void this.startPlugin(pluginClass);
             }
         }
+    }
+
+    /**
+     * Starts and stops plugins to match the stored `runelite.<plugin>` keys, without rewriting
+     * them. An imported settings file changes those keys after boot, so the running set must be
+     * reconciled rather than only changing what the next boot reads.
+     */
+    async applyEnabledFromConfig(): Promise<void> {
+        const operations: Promise<void>[] = [];
+        for (const pluginClass of this.plugins.keys()) {
+            const wanted = this.readEnabled(pluginClass);
+            if ((this.enabled.get(pluginClass) ?? false) !== wanted) {
+                operations.push(this.setPluginEnabled(pluginClass, wanted));
+            }
+        }
+        await Promise.all(operations);
     }
 
     async setPluginEnabled(pluginOrClass: Plugin | PluginClass, enabled: boolean): Promise<void> {

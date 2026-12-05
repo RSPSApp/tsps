@@ -6,6 +6,7 @@ import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { RuneLiteConfig } from "@runelite/client/config/RuneLiteConfig";
 import { PluginConfigView } from "./PluginConfigView";
 import { PluginListItem } from "./PluginListItem";
+import { SettingsTransferView } from "./SettingsTransferView";
 import { comparePlugins, getPinnedPlugins, setPluginPinned } from "./pinnedPlugins";
 import { runeliteImage } from "@runelite/client/ui/runeliteImages";
 import { onConfigurationRequest, takePendingConfiguration } from "@runelite/client/plugins/config/configurationRequests";
@@ -13,7 +14,11 @@ import { onConfigurationRequest, takePendingConfiguration } from "@runelite/clie
 /** The client's own settings row, pinned above the plugins (RuneLite's "RuneLite" entry). */
 const CLIENT_NAME = "RSPS.app";
 
-type View = { kind: "list" } | { kind: "client" } | { kind: "plugin"; pluginClass: PluginClass };
+type View =
+    | { kind: "list" }
+    | { kind: "client" }
+    | { kind: "transfer" }
+    | { kind: "plugin"; pluginClass: PluginClass };
 
 function matches(pluginClass: PluginClass, needle: string): boolean {
     if (!needle) return true;
@@ -59,6 +64,15 @@ export function PluginListPanel({
                 name={CLIENT_NAME}
                 descriptor={RuneLiteConfig}
                 configManager={configManager}
+                onBack={back}
+            />
+        );
+    }
+    if (view.kind === "transfer") {
+        return (
+            <SettingsTransferView
+                configManager={configManager}
+                pluginManager={pluginManager}
                 onBack={back}
             />
         );
@@ -135,11 +149,20 @@ export function PluginListPanel({
             </div>
             <div className="rl-sidebar-scrollable rl-plugin-list-items">
                 {showClientRow ? (
-                    <PluginListItem
-                        name={CLIENT_NAME}
-                        description="Client settings"
-                        onOpenConfig={() => setView({ kind: "client" })}
-                    />
+                    <>
+                        <PluginListItem
+                            name={CLIENT_NAME}
+                            description="Client settings"
+                            onOpenConfig={() => setView({ kind: "client" })}
+                        />
+                        <button
+                            type="button"
+                            className="rl-settings-transfer-open"
+                            onClick={() => setView({ kind: "transfer" })}
+                        >
+                            Import / export settings
+                        </button>
+                    </>
                 ) : null}
                 {pluginClasses.map((pluginClass) => (
                     <PluginListItem

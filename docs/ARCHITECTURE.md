@@ -147,6 +147,10 @@ Core defines the `PlayerPersistence` interface (`game/entity/impl/player/persist
 
 To add a backend, write a plugin whose class implements `load`, `save` and `exists` and pass an instance to `api.setPlayerPersistence`. When and why players are saved, the save history and rollbacks are covered in [Player saves](player-saves.md).
 
+Plugin and client options under `rl.config.*` can be exported and imported as a JSON file from
+the plugin hub, so they can be moved between browser origins and devices. See
+[Exporting and importing client settings](client-settings-transfer.md).
+
 ## Custom Content
 
 The server can send content that doesn't exist in the OSRS cache. It goes to the client at login in the `GAMEMODE_DATA` packet (`PacketSender.sendContentData(source, datasets)`); the client's `GamemodeContentStore` (`client/common/gamemode/`) unpacks each dataset and registers it.

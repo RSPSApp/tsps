@@ -107,6 +107,22 @@ module.exports = function registerLostCityQuest(api) {
 
   const START_HOOK = "quest:lost-city:start";
 
+  /** RSProx 3175 t401/t448: the "me house" chathead plays chatang2. */
+  const SHAMUS_ANGRY_EXPRESSION = 615;
+  const SHAMUS_LIFETIME_TICKS = 100;
+  /** Every Lost City/Shamus variant step that is the "The leprechaun magically disappears." box. */
+  const SHAMUS_DISAPPEAR_STEP_IDS = new Set(["qdoJ9W", "OyPO7t", "lm9GrR", "P0tHGF", "jN6_1I", "tCdqjY"]);
+
+  function scheduleShamusDespawn(player, shamus) {
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(SHAMUS_LIFETIME_TICKS, player, false); }
+      execute() {
+        this.stop();
+        if (spawnedByPlayer.get(player)?.shamus === shamus) clearTrackedNpc(player, "shamus");
+      }
+    })());
+  }
+
   let quest;
   let pluginApi;
 
@@ -299,35 +315,34 @@ module.exports = function registerLostCityQuest(api) {
 
   /**
    * Chopping the leprechaun's tree flushes Shamus out, silently, on the tile beside it (RSProx 106212:
-   * no game message, Shamus 1162 added at 3139,3211). He comes out at any stage once the quest is started,
-   * after completion too (RSProx 3175); chopping while he is out gets his "me house" line.
+   * no game message, Shamus 1162 added at 3139,3211). He comes out at every stage: before the start
+   * (Wiki transcript "Talking to Shamus before starting the quest") and after completion (RSProx 3175).
+   * Chopping while he is out gets his "me house" line; he leaves 100 ticks after he appears (RSProx 3175:
+   * added t195/t399, removed t295/t499, talked to or not) or when his dialogue ends.
    */
   function handleTreeChop(event) {
     if (event.objectId !== LEPRECHAUN_TREE_LOC_ID) return;
     const { player } = event;
     if (!hasAxe(player)) {
-      player.sendMessage("You need an axe to chop this tree.");
-      event.handled = true;
-      return;
-    }
-    if (quest.getStage(player) < STAGE_STARTED) {
-      player.sendMessage("It looks like an ordinary tree.");
+      // RSProx 3174 t2337.
+      player.sendMessage("You do not have an axe which you have the level to use.");
       event.handled = true;
       return;
     }
     if (trackedNpc(player, "shamus")) {
       player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-        .add(new NpcDialogue(0, SHAMUS_NPC_ID, "Hey! Yer big elephant! Don't go choppin' down me house, now!")));
+        .add(new NpcDialogue(0, SHAMUS_NPC_ID, "Hey! Yer big elephant! Don't go choppin' down me house, now!", undefined, SHAMUS_ANGRY_EXPRESSION)));
       event.handled = true;
       return;
     }
-    spawnTrackedNpc(player, "shamus", {
+    const shamus = spawnTrackedNpc(player, "shamus", {
       id: SHAMUS_NPC_ID,
       ...SHAMUS_TILE,
       wanderRadius: 5,
       owner: player,
       ownerOnly: true,
     });
+    if (shamus) scheduleShamusDespawn(player, shamus);
     event.handled = true;
   }
 
@@ -454,8 +469,10 @@ module.exports = function registerLostCityQuest(api) {
     const { player } = event;
     const stepId = event.stepId ?? event.step?.id;
     if (!player || !stepId) return;
-    if ((stepId === "qdoJ9W" || stepId === "OyPO7t") && event.npcId === SHAMUS_NPC_ID) {
-      if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_SPOKEN_SHAMUS);
+    if (SHAMUS_DISAPPEAR_STEP_IDS.has(stepId) && event.npcId === SHAMUS_NPC_ID) {
+      if ((stepId === "qdoJ9W" || stepId === "OyPO7t") && quest.getStage(player) === STAGE_STARTED) {
+        quest.setStage(player, STAGE_SPOKEN_SHAMUS);
+      }
       clearTrackedNpc(player, "shamus");
       event.handled = true;
       return;

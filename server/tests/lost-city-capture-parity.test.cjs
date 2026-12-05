@@ -106,3 +106,48 @@ test('carving: capture line, no animation, stage 5', (t) => {
   assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.DRAMEN_STAFF), 1);
   assert.equal(quest.getStage(p), 5);
 });
+
+const shamusNpcs = () => [...core.World.getNpcs()].filter((n) => n && n.isRegistered?.() && n.getId?.() === 1162);
+
+test('Shamus leaves 100 ticks after he appears; the "me house" line is chatang2 (RSProx 3175)', (t) => {
+  const { p } = actor(t, { x: 3139, y: 3212 }, 6);
+  const before = new Set(shamusNpcs());
+  clickLoc(p, 2409, 3138, 3212);
+  const spawned = shamusNpcs().filter((n) => !before.has(n));
+  assert.equal(spawned.length, 1);
+  clickLoc(p, 2409, 3138, 3212);
+  const box = p.getDialogueManager().getCurrent();
+  assert.match(JSON.stringify(box), /me house/);
+  assert.equal(box.expression ?? box.getExpression?.(), 615);
+  p.getDialogueManager().reset();
+  for (let i = 0; i < 101; i++) core.World.process();
+  assert.equal(spawned[0].isRegistered(), false, 'Shamus removed after his lifetime');
+});
+
+test('Shamus comes out before the quest starts (Wiki transcript)', (t) => {
+  const { p, messages } = actor(t, { x: 3139, y: 3212 }, 0);
+  const before = shamusNpcs().length;
+  clickLoc(p, 2409, 3138, 3212);
+  assert.equal(shamusNpcs().length, before + 1);
+  assert.deepEqual(messages, []);
+});
+
+test('leprechaun tree without an axe has the recorded line (RSProx 3174)', (t) => {
+  const { p, messages } = actor(t, { x: 3139, y: 3212 }, 1);
+  p.getInventory().deleteNumber(core.ItemIdentifiers.BRONZE_AXE, 1);
+  clickLoc(p, 2409, 3138, 3212);
+  assert.deepEqual(messages, ['You do not have an axe which you have the level to use.']);
+});
+
+test('Dramen chop at stage 3: one branch, game-message line, no swing line, then stops', (t) => {
+  core.RegionManager.loadMapFiles(2860, 9734);
+  const { p, messages } = actor(t, { x: 2860, y: 9733 }, 3);
+  const spam = [];
+  t.mock.method(p.getPacketSender(), 'sendTypedMessage', (type, text) => { spam.push(String(text)); });
+  clickLoc(p, 1292, 2860, 9734);
+  for (let i = 0; i < 80; i++) core.World.process();
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.DRAMEN_BRANCH), 1);
+  assert.deepEqual(messages.filter((m) => /branch/.test(m)), ['You cut a branch from the Dramen tree.']);
+  assert.ok(!spam.some((m) => /swing your axe|branch/.test(m)), JSON.stringify(spam));
+  assert.equal(quest.getStage(p), 4);
+});

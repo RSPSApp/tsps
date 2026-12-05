@@ -68,6 +68,9 @@ module.exports = function registerMountainDaughterQuest(api) {
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
+    GameObject,
+    ObjectManager,
+    MapObjects,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
 
@@ -167,6 +170,8 @@ module.exports = function registerMountainDaughterQuest(api) {
    * tree stays and no logs or experience are given (rsprox 105827 t23477-t23491, t23794-t23806).
    */
   const PASSAGE_DEAD_TREE_OBJECT_ID = ObjectIdentifiers.DEAD_TREE_20; // 5904
+  const PASSAGE_TREE_STUMP_OBJECT_ID = ObjectIdentifiers.TREE_STUMP_28; // 5905
+  const PASSAGE_TREE_RESPAWN_TICKS = 11; // rsprox 105827: stump t23482, tree back t23493
   const MUD_OBJECT_ID = ObjectIdentifiers.MUD_2; // 5883, "Dig-up"
   const ANCIENT_ROCK_OBJECT_ID = ObjectIdentifiers.ANCIENT_ROCK; // 5895
   const SHINING_POOL_OBJECT_IDS = new Set([
@@ -341,6 +346,19 @@ module.exports = function registerMountainDaughterQuest(api) {
     TaskManager.submit(new CountdownTask(player, ticks, () => {
       if (player.isRegistered?.() !== false) action();
     }));
+  }
+
+  /**
+   * Live sets busy for these delayed moves and drops walk clicks until they end (rsprox 105827
+   * t21600). Movement is blocked for the window, and the move is skipped if the player was
+   * teleported away meanwhile.
+   */
+  function lockMovement(player, blocked) {
+    player.getMovementQueue().reset().setBlockMovement(blocked);
+  }
+
+  function stillAt(player, tile) {
+    return player.getLocation().equals(tile);
   }
 
   const has = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
@@ -944,11 +962,21 @@ module.exports = function registerMountainDaughterQuest(api) {
     // (t21597 rope tied, t21598 exact move to 2766,3663, t21602 rope loose). The rope is kept.
     animate(player, CROUCH_SEQ);
     player.sendMessage("You tie the rope around the boulder and prepare to climb down.");
+    const start = player.getLocation().clone();
+    lockMovement(player, true);
+    let dropped = false;
     later(player, 1, () => {
+      if (!stillAt(player, start)) return;
+      dropped = true;
       player.moveTo(CAMP_DROP_TILE);
       animate(player, ROPE_DROP_SEQ);
     });
-    later(player, 5, () => player.sendMessage("You pull on the rope and miraculously, it comes loose."));
+    TaskManager.submit(new CountdownTask(player, 5, () => {
+      lockMovement(player, false);
+      if (dropped && player.isRegistered?.() !== false && stillAt(player, CAMP_DROP_TILE)) {
+        player.sendMessage("You pull on the rope and miraculously, it comes loose.");
+      }
+    }));
   }
 
   function climbRockslide(event) {
@@ -1050,7 +1078,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   /** Jump-across without a plank: live falls in and wades out on the north shore (t23447-t23457). */
   function jumpFlatStone(event) {
     const { player, objectId } = event;
-    if (objectId !== FLAT_STONE_OBJECT_ID && objectId !== FLAT_STONE_RETURN_OBJECT_ID) return;
+    if (objectId !== FLAT_STONE_RETURN_OBJECT_ID) return;
     event.handled = true;
     plankUse.set(player, "no");
     playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-using-the-mud-on-the-tree-using-the-plank-on-the-flat-stones");
@@ -1067,17 +1095,37 @@ module.exports = function registerMountainDaughterQuest(api) {
       return;
     }
     const tree = object?.getLocation?.() ?? player.getLocation();
-    const from = player.getLocation();
+    const from = player.getLocation().clone();
     const dx = Math.sign(tree.getX() - from.getX());
     const dy = Math.sign(tree.getY() - from.getY());
     player.sendMessage("You swing your axe at the tree.");
     animate(player, request.axe.animationId);
-    later(player, 2, () => {
+    lockMovement(player, true);
+    TaskManager.submit(new CountdownTask(player, 2, () => {
+      lockMovement(player, false);
+      if (player.isRegistered?.() === false || !stillAt(player, from)) return;
       player.sendMessage("The dead wood splinters into useless pieces.");
       player.sendMessage("You step over the tree stump.");
       animate(player, -1);
+      stumpPassageTree(tree);
       player.moveTo(new Location(from.getX() + dx * 2, from.getY() + dy * 2, from.getZ()));
-    });
+    }));
+  }
+
+  /** Live swaps the tree for its stump (5905, shared zone update) as the player steps over and
+   *  puts it back 11 ticks later (rsprox 105827 t23482-t23493). */
+  function stumpPassageTree(location) {
+    const tree = MapObjects.get(PASSAGE_DEAD_TREE_OBJECT_ID, location);
+    if (!tree) return;
+    const stump = new GameObject(PASSAGE_TREE_STUMP_OBJECT_ID, tree.getLocation().clone(), tree.getType(),
+      tree.getFace(), tree.getPrivateArea?.());
+    ObjectManager.deregister(tree, true);
+    ObjectManager.register(stump, true);
+    TaskManager.submit(new CountdownTask(stump, PASSAGE_TREE_RESPAWN_TICKS, () => {
+      const current = MapObjects.get(PASSAGE_TREE_STUMP_OBJECT_ID, stump.getLocation());
+      if (current) ObjectManager.deregister(current, true);
+      ObjectManager.register(tree, true);
+    }));
   }
 
   function usePlankOnFlatStone(event) {

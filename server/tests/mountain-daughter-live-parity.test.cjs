@@ -102,6 +102,35 @@ test('the dead tree by the cave is a passage: no logs, two tiles past the stump'
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2803, 3703]);
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.LOGS), logsBefore);
   assert.equal(f.p.getSkillManager().getExperience(core.Skill.WOODCUTTING), xpBefore);
+  const at = new core.Location(2802, 3703, 0);
+  assert.ok(core.MapObjects.get(core.ObjectIdentifiers.TREE_STUMP_28, at), 'live shows the stump (t23482)');
+  assert.ok(!core.MapObjects.get(core.ObjectIdentifiers.DEAD_TREE_20, at));
+  for (let i = 0; i < 11; i++) core.World.process();
+  assert.ok(core.MapObjects.get(core.ObjectIdentifiers.DEAD_TREE_20, at), 'the tree is back 11 ticks later (t23493)');
+  assert.ok(!core.MapObjects.get(core.ObjectIdentifiers.TREE_STUMP_28, at));
+});
+
+test('a teleport during the chop is not undone by the step over the stump', t => {
+  const f = actor(t, 2801, 3703);
+  f.p.getInventory().add(new core.Item(core.ItemIdentifiers.BRONZE_AXE, 1), false);
+  PluginManager.emitObjectInteraction(objectEvent(f.p, core.ObjectIdentifiers.DEAD_TREE_20, 2802, 3703));
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), true, 'live drops walk clicks while busy');
+  f.p.moveTo(new core.Location(3222, 3218, 0));
+  for (let i = 0; i < 4; i++) core.World.process();
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [3222, 3218]);
+  assert.ok(!f.messages.includes('The dead wood splinters into useless pieces.'));
+});
+
+test('a teleport during the rope tie is not undone by the drop', t => {
+  const f = actor(t, 2767, 3667);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.AGILITY, 20);
+  quest.setStage(f.p, 10);
+  assert.equal(PluginManager.emitItemOnObject({ player: f.p, objectId: core.ObjectIdentifiers.BOULDER_7, itemId: core.ItemIdentifiers.ROPE,
+    object: { getId: () => core.ObjectIdentifiers.BOULDER_7, getLocation: () => new core.Location(2767, 3667, 0) }, handled: false }), true);
+  f.p.moveTo(new core.Location(3222, 3218, 0));
+  for (let i = 0; i < 6; i++) core.World.process();
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [3222, 3218]);
+  assert.ok(!f.messages.includes('You pull on the rope and miraculously, it comes loose.'));
 });
 
 test('jumping the flat stone without a plank falls in and lands on the north shore', t => {

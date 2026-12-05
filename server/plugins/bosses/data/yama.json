@@ -139,7 +139,7 @@
     "demonbaneVulnerability": 1.2
   },
   "rules": {
-    "about": "The numbers of a fight that a contract can change, as the fight without one has them (Wiki: Yama, Yama/Strategies, unless said). A protection prayer lets through a share of the hit rolled, rounded down: 14% of a swing (6 of 46) and nothing of a cast in phases 1 and 2, 48% (22) and 8% (3) in phase 3; the shares are fitted to the Wiki's maxima and the captured hits (22 prayed fire casts in phase 3 hit 0, 1 or 2; 70 in phases 1 and 2 all 0). stats is his combat override (levels attack, strength, defence, ranged, magic), null for the cache's own. Waves: 16-20 (captured 16, 18, 20; Wiki up to 20). Streak damage is an estimate.",
+    "about": "The numbers of a fight that a contract can change, as the fight without one has them (Wiki: Yama, Yama/Strategies, unless said). A protection prayer lets through a share of the hit rolled, rounded down: 14% of a swing (6 of 46) and nothing of a cast in phases 1 and 2, 48% (22) and 8% (3) in phase 3; the shares are fitted to the Wiki's maxima and the captured hits (22 prayed fire casts in phase 3 hit 0, 1 or 2; 70 in phases 1 and 2 all 0). stats is his combat override (levels attack, strength, defence, ranged, magic), null for the cache's own. Waves: 16-20 (captured 16, 18, 20; Wiki up to 20). Streak damage is an estimate. flares.reducedHitpoints: the share of their hitpoints the later half of a set of four start on, in phases 1 and 2.",
     "hp": 2500,
     "thresholdShares": null,
     "thresholds": [
@@ -315,7 +315,7 @@
       "yes": "Yes."
     },
     "baseline": {
-      "about": "Every contract (Wiki: Contract variants; captured where said): 7-tick attacks, 53 at most, the contract levels (attack 400, strength 402, defence 247, ranged 241, magic 275), the phase changes at 75% and 50% (captured: 1882 to 1798 of 2500 crossed it, rsprox 799), the Judge's fireballs two at a time every 3 ticks. From the scim.gg captures, not the Wiki: waves 28-35, 12% of a cast through prayer in phase 3, an explosion of 8-17 plus 7/16 of the flare's hitpoints. Captured: phase 3's turn-3 crash comes beside a cast from the first cycle, and all three waves come in the first cycle, the later two a tick late (captured 22 or 23, and 29 or 30, ticks in).",
+      "about": "Every contract (Wiki: Contract variants; captured where said): 7-tick attacks, 53 at most, the contract levels (attack 400, strength 402, defence 247, ranged 241, magic 275), the phase changes at 75% and 50% (captured: 1882 to 1798 of 2500 crossed it, rsprox 799), the Judge's fireballs two at a time every 3 ticks. From the scim.gg captures, not the Wiki: waves 28-35, 12% of a cast through prayer in phase 3, an explosion of 8-17 plus 7/16 of the flare's hitpoints. Captured: phase 3's turn-3 crash comes beside a cast from the first cycle, and all three waves come in the first cycle, the later two a tick late (captured 22 or 23, and 29 or 30, ticks in). Wiki (Yama/Strategies, Catalyst's Changes): of an acquisition contract's four flares in phases 1 and 2, two start on half their hitpoints, as Bloodied's do.",
       "thresholdShares": [
         0.75,
         0.5
@@ -653,7 +653,8 @@
         "rules": {
           "flares": {
             "count": 4,
-            "phase3Count": 4
+            "phase3Count": 4,
+            "reducedHitpoints": 0.5
           },
           "crash": {
             "sets": 5
@@ -687,7 +688,8 @@
         "rules": {
           "flares": {
             "count": 4,
-            "phase3Count": 4
+            "phase3Count": 4,
+            "reducedHitpoints": 0.5
           },
           "crash": {
             "sets": 5
@@ -721,7 +723,8 @@
         "rules": {
           "flares": {
             "count": 4,
-            "phase3Count": 4
+            "phase3Count": 4,
+            "reducedHitpoints": 0.5
           },
           "crash": {
             "sets": 5
@@ -758,7 +761,8 @@
             "hitpoints": {
               "3": 140
             },
-            "phase3Count": 4
+            "phase3Count": 4,
+            "reducedHitpoints": 0.5
           },
           "crash": {
             "sets": 5
@@ -791,7 +795,8 @@
         "rules": {
           "flares": {
             "count": 4,
-            "phase3Count": 4
+            "phase3Count": 4,
+            "reducedHitpoints": 0.5
           },
           "crash": {
             "sets": 5
@@ -816,7 +821,7 @@
         ],
         "rewardText": "Increased chance to obtain a demonic companion.",
         "reward": [],
-        "about": "Wiki: his loot as usual and a 1/100 Yami; flares of 81 hitpoints keep coming; no healing or prayer from consumables (here: from anything); special attack energy comes back twice as fast and special attacks always hit. The share through prayer has no source: Sensory Clouding's 17% (an estimate).",
+        "about": "Wiki: his loot as usual and a 1/100 Yami; phase 3's flares have 81 hitpoints and one more of 81 keeps coming through the whole fight; phase 1's waves and streaks are phase 2's; no healing or prayer from consumables (here: from anything); special attack energy comes back twice as fast and special attacks always hit. The share through prayer has no source: Sensory Clouding's 17% (an estimate), as is the flare every 20 ticks (Divine's, captured).",
         "rules": {
           "penetration": {
             "cast": {
@@ -829,10 +834,7 @@
             },
             "continuous": {
               "everyTicks": 20,
-              "hitpoints": 81,
-              "phases": [
-                3
-              ]
+              "hitpoints": 81
             }
           },
           "player": {
@@ -844,7 +846,11 @@
           },
           "loot": "standard",
           "returned": true,
-          "petChance": 0.01
+          "petChance": 0.01,
+          "hazardPhase": {
+            "1": 2,
+            "2": 2
+          }
         }
       }
     },

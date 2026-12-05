@@ -42,8 +42,9 @@ function spawn(fight, count, { kind = "phase", hitpoints: given = null } = {}) {
     const npc = fight.session.spawn(flares.npc, [...tile, 0], "SOUTH");
     if (!npc) continue;
     const full = given ?? rules.hitpoints[phase];
-    // A contract's larger sets come with their later half already hurt.
-    const hitpoints = rules.reducedHitpoints && i >= 2 ? Math.max(1, Math.floor(full * rules.reducedHitpoints)) : full;
+    // A contract's sets of four come with their later half already hurt, in phases 1 and 2 (Wiki).
+    const hurt = rules.reducedHitpoints && fight.phase < 3 && i >= 2;
+    const hitpoints = hurt ? Math.max(1, Math.floor(full * rules.reducedHitpoints)) : full;
     npc.setHitpoints?.(hitpoints);
     npc.__yamaFlare = true;
     npc.setAttribute("combat:demonbane-vulnerability", flares.demonbaneVulnerability);
@@ -102,8 +103,9 @@ function explode(fight, flare) {
   fight.player.performGraphic(Hits.graphic(flares.playerImpact[flare.element], { delay: flares.playerImpact.delay }));
   fight.at(1, () => {
     if (Glyphs.immune(fight, flare.element)) Glyphs.blocked(fight, flare.element);
-    // A contract's lethal explosion takes whatever the challenger has left.
-    else Hits.damage(fight.player, rules.lethal ? Math.max(damage, fight.player.getHitpoints()) : damage);
+    else if (!rules.lethal) Hits.damage(fight.player, damage);
+    // A contract's lethal explosion: the challenger dies, whatever they heal as it lands (Contracts.process).
+    else fight.lethalBlast = true;
   });
   fight.at(flares.removeAfterTicks, () => remove(fight, flare));
 }

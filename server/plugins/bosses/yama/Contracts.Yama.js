@@ -263,12 +263,16 @@ function strengthen(fight) {
 function process(fight) {
   if (!fight.contract || fight.over) return;
   severPrayers(fight);
-  const drain = fight.rules.player.energyDrain;
-  if (!drain || fight.state === "summoning") return;
-  if (fight.tick % drain.everyTicks === 0) takeEnergy(fight, drain.units);
-  // Wiki: at 0% run energy the challenger dies, whatever they heal meanwhile.
   const { player } = fight;
-  if (player.getRunEnergyUnits() <= 0 && player.getHitpoints() > 0) Hits.damage(player, player.getHitpoints());
+  const drain = fight.rules.player.energyDrain;
+  if (drain && fight.state !== "summoning") {
+    if (fight.tick % drain.everyTicks === 0) takeEnergy(fight, drain.units);
+    // Wiki: at 0% run energy the challenger dies.
+    if (player.getRunEnergyUnits() <= 0) fight.forfeited = true;
+  }
+  // A death the contract deals (no run energy, a lethal explosion) takes what the challenger has
+  // each tick until they are dead: food eaten as it lands doesn't save them.
+  if ((fight.forfeited || fight.lethalBlast) && player.getHitpoints() > 0) Hits.damage(player, player.getHitpoints());
 }
 
 /** Divine Severance: a protection prayer goes off once it has been on for its ticks, however it came on. */
@@ -372,14 +376,19 @@ function missingPercent(player) {
   return max > 0 ? Math.floor(100 * Math.max(0, max - player.getHitpoints()) / max) : 0;
 }
 
-/** The challenger's hits on Yama: the prayer bonus's damage (Glyphic), Wretched Strength's floor (Bloodied). */
+/**
+ * The challenger's hits on Yama and his flares: the prayer bonus's damage (Glyphic), Wretched
+ * Strength's floor (Bloodied; Wiki: the flares too).
+ */
 function challengerDamage({ attacker, target, combatType, damage, accurate }) {
   const fight = fightOf(attacker);
-  if (!fight || target !== fight.yama || !accurate) return;
+  if (!fight || !accurate || (target !== fight.yama && !(target?.__yamaFlare && target.__yamaSession?.fight === fight))) return;
   const { rules } = fight;
   let value = damage.getDamage();
   if (rules.player.prayerBonusDamage > 0 && value > 0) {
-    value = Math.floor(value * (1 + rules.player.prayerBonusDamage * Math.max(0, prayerBonus(attacker))));
+    // In ten-thousandths, so the floor is of whole numbers.
+    const perPoint = Math.round(rules.player.prayerBonusDamage * 10000);
+    value = Math.floor(value * (10000 + perPoint * Math.max(0, prayerBonus(attacker))) / 10000);
   }
   if (rules.wretched) {
     const max = Common.core.DamageFormulas.sourceMaxHit(attacker, combatType);
@@ -440,9 +449,10 @@ function assembleSigil(event) {
     player.sendMessage(sigil.missing);
     return;
   }
-  for (const piece of sigil.pieces) inventory.delete(piece, 1);
-  // Captured: the sigil takes the used piece's slot.
+  // Captured: the sigil takes the used piece's slot. That piece goes with it; the other four go
+  // by id, so a spare copy of any piece is left alone.
   inventory.setItem(event.usedItemSlot, new Common.core.Item(sigil.item, 1));
+  for (const piece of sigil.pieces) if (piece !== usedItemId) inventory.delete(piece, 1);
   inventory.refreshItems();
   player.performAnimation(new Common.core.Animation(sigil.anim));
   player.performGraphic(Hits.graphic(sigil.spot));
@@ -472,5 +482,5 @@ function attachContracts(api) {
 
 module.exports = {
   attachContracts, byItem, fightOf, read, take, strengthen, process, hurt, fulfil, loot, showOverlay, closeOverlay, afterFade,
-  burning, missingPercent, drainRate, noStandardLoot, lessHealing, lessPrayer,
+  burning, missingPercent, drainRate, noStandardLoot, lessHealing, lessPrayer, assembleSigil, challengerDamage,
 };

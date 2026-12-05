@@ -17,6 +17,12 @@ const fakeApi = {
       deactivatePrayer: (player, prayer) => activePrayers.delete(prayer),
     },
     HitDamage: class { constructor(damage) { this.damage = damage; } },
+    Animation: class { constructor(id) { this.id = id; } },
+    Graphic: class { constructor(id) { this.id = id; } },
+    DialogueChainBuilder: class { add(...entries) { this.entries = entries; return this; } },
+    ItemStatementDialogue: class { constructor(index, itemId, text) { this.itemId = itemId; this.text = text; } },
+    DamageFormulas: { sourceMaxHit: () => 50 },
+    BonusManager: { PRAYER: 0 },
     HitMask: { RED: "red", BLUE: "blue" },
   },
   persistAttribute() {},
@@ -324,8 +330,9 @@ test("Forfeit Breath takes 25 run energy a tick and 100 a point of damage, and k
   assert.deepEqual([player.energy, player.hits], [25, []]);
   tick();
   assert.deepEqual([player.energy, player.hits], [0, [99]]);
-  // Healed before that hit lands: the next tick takes what they have again.
+  // Healed before that hit lands, energy restored or not: the next tick takes what they have again.
   player.hitpoints = 20;
+  player.energy = 5000;
   tick();
   assert.deepEqual(player.hits, [99, 20]);
   // Nothing drains while Yama is still being summoned, nor under another contract.
@@ -361,4 +368,95 @@ test("phase 3's flares: four under the acquisition contracts, 81 hitpoints under
   assert.equal(Common.rulesFor("familiar-acquisition").flares.hitpoints[3], 81);
   assert.equal(Common.rulesFor("worm-acquisition").flares.hitpoints[3], 140);
   assert.equal(Common.rulesFor("bloodied-blows").flares.sureMaxHit, false);
+  assert.equal(Common.rulesFor("catalyst-acquisition").flares.reducedHitpoints, 0.5);
+  assert.equal(Common.rulesFor("familiar-acquisition").flares.continuous.phases, undefined, "the whole fight");
+  assert.deepEqual(Common.rulesFor("familiar-acquisition").hazardPhase, { 1: 2, 2: 2 });
+});
+
+/** A backpack of item ids by slot, as far as the sigil reads and changes it. */
+function backpack(...ids) {
+  const slots = [...ids];
+  return {
+    slots,
+    contains: (id) => slots.includes(id),
+    delete(id) { const at = slots.indexOf(id); if (at >= 0) slots[at] = null; },
+    setItem(slot, item) { slots[slot] = item.id; },
+    refreshItems() {},
+  };
+}
+
+function sigilHolder(inventory) {
+  const player = {
+    said: [], shown: null,
+    getInventory: () => inventory,
+    sendMessage: (text) => player.said.push(text),
+    performAnimation: (animation) => { player.animation = animation.id; },
+    performGraphic() {},
+    getPacketSender: () => ({ sendSoundEffect: (id) => { player.sound = id; } }),
+    getDialogueManager: () => ({ startDialogues: (chain) => { player.shown = chain.entries[0]; } }),
+  };
+  return player;
+}
+
+test("the five sigil pieces make the Purifying sigil in the used piece's slot, and a spare piece is kept", (t) => {
+  const Hits = require("../plugins/bosses/yama/Hits.Yama");
+  t.mock.method(Hits, "graphic", () => ({}));
+  const [left, right, middle, top, bottom] = Common.data.contracts.sigil.pieces;
+  const use = (inventory, usedSlot, withSlot) => {
+    const player = sigilHolder(inventory);
+    const event = { player, usedItemId: inventory.slots[usedSlot], usedItemSlot: usedSlot, usedWithItemId: inventory.slots[withSlot], usedWithItemSlot: withSlot, handled: false };
+    Contracts.assembleSigil(event);
+    return { player, event };
+  };
+  // Four pieces: refused, nothing changes.
+  const four = backpack(left, right, middle, top);
+  const refused = use(four, 0, 1);
+  assert.equal(refused.event.handled, true);
+  assert.deepEqual(four.slots, [left, right, middle, top]);
+  assert.deepEqual(refused.player.said, [Common.data.contracts.sigil.missing]);
+  // All five, with a spare left piece first: the used (later) copy becomes the sigil and the spare stays.
+  const spare = backpack(left, right, middle, top, bottom, left);
+  const made = use(spare, 5, 1);
+  assert.deepEqual(spare.slots, [left, null, null, null, null, 30793]);
+  assert.deepEqual([made.player.animation, made.player.sound, made.player.shown.itemId], [4462, 140, 30793]);
+  assert.ok(made.player.shown.text.startsWith("The sigil stitches together as the pieces touch"));
+  // Something that is not a piece is left to other handlers.
+  const other = use(backpack(left, 4151), 0, 1);
+  assert.equal(other.event.handled, false);
+});
+
+test("a contract's death (no run energy, a lethal explosion) takes what the challenger has every tick until they are dead", () => {
+  const player = challenger({ hitpoints: 60 });
+  const fight = contractFight("sensory-clouding", player);
+  const tick = () => { fight.tick++; Contracts.process(fight); };
+  tick();
+  assert.deepEqual(player.hits, []);
+  fight.lethalBlast = true; // Flares.explode under a lethal contract
+  tick();
+  player.hitpoints = 22; // ate as it landed
+  tick();
+  player.hitpoints = 0;
+  tick();
+  assert.deepEqual(player.hits, [60, 22]);
+});
+
+test("Wretched Strength floors the challenger's hits on Yama and his flares, not on the Judge", (t) => {
+  const Domain = require("../plugins/bosses/yama/Domain.Yama");
+  const session = {};
+  const yama = {};
+  const fight = { contract: { key: "bloodied-blows" }, rules: Common.rulesFor("bloodied-blows"), stopped: false, over: false, yama };
+  session.fight = fight;
+  t.mock.method(Domain, "sessionOf", () => session);
+  // 50 of 99 hitpoints: 49% missing; max hit 50 (fake) -> at least 24.
+  const attacker = { isPlayer: () => true, getHitpoints: () => 50, getSkillManager: () => ({ getMaxLevel: () => 99 }) };
+  const hitOn = (target, rolled, accurate = true) => {
+    const damage = { value: rolled, getDamage() { return this.value; }, setDamage(next) { this.value = next; } };
+    Contracts.challengerDamage({ attacker, target, combatType: "melee", damage, accurate });
+    return damage.value;
+  };
+  assert.equal(hitOn(yama, 3), 24);
+  assert.equal(hitOn(yama, 40), 40);
+  assert.equal(hitOn({ __yamaFlare: true, __yamaSession: session }, 0), 24);
+  assert.equal(hitOn({ __yamaSession: session }, 3), 3, "the Judge");
+  assert.equal(hitOn(yama, 0, false), 0, "a miss stays a miss");
 });

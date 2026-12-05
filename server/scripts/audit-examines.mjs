@@ -10,10 +10,11 @@
  *   objects  object-examines + overrides + gaps, then the cache desc
  *   npcs     monsters-complete (name guarded) + npc-examines + gaps, then the cache desc
  *
- * Noted item variants are filtered out by default: they all share the same generic
- * "Swap this note at any bank for the equivalent item." text, so they are not
- * content gaps. Placeholder variants are filtered out too; pass
- * --include-placeholders to see them.
+ * Noted item variants are filtered out by default: every noted item uses the shared
+ * "Swap this note at any bank for the equivalent item." text supplied by
+ * ItemDefinition.getExamine(), so they are not content gaps. Bank placeholders are
+ * filtered too; they examine as the real item they stand in for. Pass
+ * --include-placeholders / --include-noted to see them.
  *
  * Usage:
  *   node scripts/audit-examines.mjs

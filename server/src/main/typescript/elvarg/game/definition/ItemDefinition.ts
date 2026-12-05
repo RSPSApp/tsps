@@ -46,6 +46,8 @@ export class ItemDefinition {
 
     public static definitions: Map<number, ItemDefinition> = new Map<number, ItemDefinition>();
     public static DEFAULT = new ItemDefinition();
+    /** Every bank note's examine: the cache stores none, and the server sends this one text. */
+    public static readonly NOTED_EXAMINE = "Swap this note at any bank for the equivalent item.";
     /** Player trading is unavailable until the required policy and complete definition load succeed. */
     public static playerTradeabilityReady: boolean = false;
 
@@ -102,6 +104,8 @@ export class ItemDefinition {
     private dropValue: number;
     private noteId: number = -1;
     private placeholderId: number = -1;
+    /** For a bank placeholder, the real item it stands in for; -1 otherwise. */
+    private placeholderOfId: number = -1;
     private blockAnim: number = 424;
     private standAnim: number = 808;
     private walkAnim: number = 819;
@@ -161,8 +165,10 @@ export class ItemDefinition {
         this.noted = cached.noteTemplate !== -1;
         this.noteId = cached.note;
         // Placeholders have their own cache entry; items without one (such as
-        // charged variants) leave no placeholder.
+        // charged variants) leave no placeholder. A placeholder's `placeholder` is
+        // the real item it stands in for.
         this.placeholderId = cached.placeholderTemplate === -1 ? cached.placeholder : -1;
+        this.placeholderOfId = cached.placeholderTemplate !== -1 ? cached.placeholder : -1;
         this.value = cached.price;
         this.weight = cached.weight;
         const bonuses = ItemDefinition.bonusesFromParams(cached.params);
@@ -191,7 +197,14 @@ export class ItemDefinition {
     }
 
     public getExamine(): string {
-        return this.examine;
+        if (this.examine) return this.examine;
+        // The cache stores no text for notes or bank placeholders. A note has one
+        // shared line; a placeholder examines as the real item it stands in for.
+        if (this.noted) return ItemDefinition.NOTED_EXAMINE;
+        if (this.placeholderOfId >= 0 && this.placeholderOfId !== this.id) {
+            return ItemDefinition.forId(this.placeholderOfId).getExamine();
+        }
+        return "";
     }
 
     public getValue(): number {

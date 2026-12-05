@@ -79,6 +79,16 @@ node server/scripts/import-osrs-examines.mjs --source ../osrs-examines --check
 - **Which worlds:** alpha, beta, Leagues and other event worlds are left out, because a Sailing Alpha world's ids didn't match its revision's names.
 - **Pruning:** `tests/object-examines.test.cjs` fails when an override matches the dump, so ones the Wiki has caught up with can be removed.
 
+## Item notes and placeholders
+
+The item cache has no examine for either, so `ItemDefinition.getExamine()` supplies it:
+
+- **Noted items** all use `Swap this note at any bank for the equivalent item.` — one shared
+  line, not per-item text.
+- **Bank placeholders** (the faded bank slot entries, `placeholderTemplate` set in the cache)
+  examine as the real item they stand in for, through the cache's `placeholder` id.
+- **A real item's** own cache examine still wins when the cache has one.
+
 ## Auditing coverage
 
 ```sh
@@ -88,10 +98,9 @@ node server/scripts/audit-examines.mjs --csv /tmp/examines
 ```
 
 The audit walks the full cache id range and reports named definitions whose examine would be the
-generic fallback. Noted item variants are filtered out by default: every noted item shares the
-same generic `Swap this note at any bank for the equivalent item.` text, so they are not content
-gaps. Placeholder variants are filtered out too; pass `--include-placeholders` (or
-`--include-noted`) to list them.
+generic fallback. Noted items and bank placeholders are filtered out by default because they are
+not content gaps: their text comes from the shared note line and the base item respectively. Pass
+`--include-noted` or `--include-placeholders` to list them anyway.
 
 ## The examine packet
 

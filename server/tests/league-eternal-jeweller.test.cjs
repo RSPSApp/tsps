@@ -56,7 +56,7 @@ test("the covered pieces are free for the relic's owner only; burning amulets ar
 });
 
 test("Unnatural Selection offers every task with a typed count, and superiors 1 in 25, for its owner only", () => {
-  require("../plugins/modes/leaguerelics/UnnaturalSelection.LeagueRelics")({ onCustomEvent: (name, handler) => (hooks[name] = handler) });
+  require("../plugins/modes/leaguerelics/UnnaturalSelection.LeagueRelics")({ onCustomEvent: (name, handler) => (hooks[name] = handler), emitCustomEvent() {} });
   const offer = (player) => { const r = { player, choices: 0, amount: null }; hooks["slayer:task-offer"](r); return r; };
   const owner = new Player(null);
   leagueOfPlayers.set(owner, 2);
@@ -67,6 +67,17 @@ test("Unnatural Selection offers every task with a typed count, and superiors 1 
   const spawn = { player: owner, chance: 50 };
   hooks["slayer:superior-spawn"](spawn);
   assert.equal(spawn.chance, 25);
+  const superior = {};
+  hooks["slayer:superior-spawned"]({ player: owner, superior });
+  const rewards = { player: owner, npc: superior, extraRolls: 0, drops: [] };
+  hooks["slayer:superior-rewards"](rewards);
+  assert.equal(rewards.extraRolls, 5, "six rolls in all, one of them the superior's own");
+  const tertiary = { player: owner, npc: superior, rules: [] };
+  hooks["npc-drops:tertiary-chance"](tertiary);
+  assert.equal(tertiary.rules.length, 1, "a clue scroll for sure");
+  const plain = { player: owner, npc: {}, rules: [] };
+  hooks["npc-drops:tertiary-chance"](plain);
+  assert.equal(plain.rules.length, 0, "not a superior of the relic's");
 });
 
 test("Fluid Strikes cuts damage taken by 15% and quadruples hitpoints regen, for its owner only", () => {

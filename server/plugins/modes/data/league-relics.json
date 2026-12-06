@@ -271,7 +271,7 @@
       "_note": "Wiki: potions come as their four-dose version, 95% chance to save the secondary (Friendly Forager's mix, with this chance); boosts above base do not drain. Farming ticks every minute and doubled farming resources are not done."
     },
     "unnaturalSelection": {
-      "league": 2, "key": "unnatural-selection", "superiorOneIn": 25, "taskChoices": 100, "taskAmount": [1, 250],
+      "league": 2, "key": "unnatural-selection", "superiorOneIn": 25, "superiorRolls": 6, "taskChoices": 100, "taskAmount": [1, 250],
       "_taskOffer": "Wiki: you choose your assignment. Ours: Culling Spree's offer (Offer.Slayer.js) with every task the master could give listed and the kill count typed; the Wiki gives no range, so 1 to 250 is ours."
     },
     "eternalJeweller": {
@@ -583,7 +583,7 @@
               "icon": 10,
               "description": "- You choose your Slayer assignment.<br><br>- Superior slayer monsters appear 1 in 25 and always drop a clue if they can, rolling their standard drop table six times.",
               "grants": [],
-              "_note": "Choice and 1 in 25 done; the guaranteed clue and six rolls are not."
+              "_note": "Choice, 1 in 25, the guaranteed clue and six rolls."
             }
           ]
         },

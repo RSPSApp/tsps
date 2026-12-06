@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
-const { pickVariant, aliasKeys, flatten, combatLevelCondition, startDialogue, speakerIdIndex, collectMenuBefore } = require('../plugins/npcs/NpcDialogues.plugin');
+const { pickVariant, aliasKeys, flatten, combatLevelCondition, startDialogue, indexEntryFor, speakerIdIndex, collectMenuBefore } = require('../plugins/npcs/NpcDialogues.plugin');
 
 const data = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/definitions/npc-dialogues.json'), 'utf8'));
 const aliases = aliasKeys(data);
@@ -55,6 +55,17 @@ test('canonical speaker names take precedence over earlier transcript aliases', 
   assert.equal(speakers.get('Lady Carys Hefin'), 8907);
   assert.equal(speakers.get('Elf Hermit'), 8906);
   assert.equal(speakers.get('Hops (Biohazard)'), 20);
+});
+
+test('an unindexed multi-NPC child uses an indexed child of the clicked parent', () => {
+  const page = [{ page: 'Transcript:One Small Favour', variants: ['the-various-favours-are-asked-helping-gnormadium-with-the-gnome-glider'] }];
+  const index = { 7516: page, 10445: [{ page: 'Transcript:Other NPC' }] };
+  // The clicked id itself wins when the dump does list it.
+  assert.equal(indexEntryFor(index, { npcId: 10445, definitionId: 10445, transformIds: [7516] }), index[10445]);
+  // An unlisted glider form reaches the indexed child of its parent.
+  assert.equal(indexEntryFor(index, { npcId: 10446, definitionId: 10446, parentId: 1359, transformIds: [7516, 7517] }), page);
+  // No indexed child means no transcript: an unrelated NPC sharing a name never borrows one.
+  assert.deepEqual(indexEntryFor(index, { npcId: 3298, definitionId: 3298, transformIds: [] }), []);
 });
 
 test('prose conditions take their first branch and dead jumps fall through', () => {

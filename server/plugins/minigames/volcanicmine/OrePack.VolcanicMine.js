@@ -5,20 +5,26 @@
  * Ore pack (Volcanic Mine) page:
  * - 4,000 points, opened for an assortment of noted ores;
  * - 1/100 packs also contain a broken dragon pickaxe;
- * - the ore mix is the Wiki's sample estimate (6,406 packs): iron 20.06, coal 5.94,
- *   silver 5.37, gold 4.18, mithril 3.68, adamantite 1.55 and runite 0.45 an opening.
+ * - "the total point value, had they been purchased directly from the shop instead,
+ *   never exceeds 3,300", filled with the Wiki's ore type distribution (3,193 packs):
+ *   iron 20.06, coal 5.94, silver 5.37, gold 4.18, mithril 3.68, adamantite 1.55 and
+ *   runite 0.45 an opening.
  *
- * The pack holds 41 ores so those averages stay in proportion; the exact total is not
- * published, so the count is ours and recorded in the progress note. The open line is
- * ours too: the Wiki transcript has no line for this pack.
+ * The pack is filled up to that shop-point budget with the same weighted pick and the loot
+ * table's per-ore maximums, so the exact count follows from the prices instead of a separate
+ * total. The open line is ours: the Wiki transcript has no line for this pack.
  */
 
+const fs = require("fs");
+const path = require("path");
 const Common = require("./Common.VolcanicMine");
 
 const PACK_ID = 27693;
 const BROKEN_PICKAXE_ID = 27695;
-const ORES_PER_PACK = 41;
 const PICKAXE_ONE_IN = 100;
+/** Petrified Pete's Ore Shop in shops.json; its prices define the pack's budget. */
+const SHOP_ID = 1457;
+const BUDGET = 3300;
 const ORES = [
   ["IRON_ORE", 20.06],
   ["COAL", 5.94],
@@ -28,6 +34,16 @@ const ORES = [
   ["ADAMANTITE_ORE", 1.55],
   ["RUNITE_ORE", 0.45],
 ];
+/** The loot table's maximum quantities per pack (Wiki: iron 0-71 … runite 0-3). */
+const MAX_AMOUNT = {
+  IRON_ORE: 71,
+  COAL: 10,
+  SILVER_ORE: 10,
+  GOLD_ORE: 8,
+  MITHRIL_ORE: 7,
+  ADAMANTITE_ORE: 6,
+  RUNITE_ORE: 3,
+};
 const MESSAGE = {
   OPEN: "You open the pack and find some ores.",
   PICKAXE: "You also find a broken dragon pickaxe!",
@@ -36,22 +52,55 @@ const MESSAGE = {
     : `You need another ${slots} free inventory spaces to open the pack.`,
 };
 
-function pickOre(random) {
-  const total = ORES.reduce((sum, [, weight]) => sum + weight, 0);
+let prices = null;
+
+/** Petrified Pete's shop prices by ore name; the Wiki's cap is priced at the same shop. */
+function orePrices() {
+  if (prices) return prices;
+  const { GameConstants, ItemIdentifiers } = Common.core;
+  const shops = JSON.parse(fs.readFileSync(path.join(GameConstants.DEFINITIONS_DIRECTORY, "shops.json"), "utf8"));
+  const shop = shops.find((entry) => entry.id === SHOP_ID);
+  prices = new Map();
+  for (const [name] of ORES) {
+    const row = shop?.originalStock?.find((entry) => entry.id === ItemIdentifiers[name]);
+    if (!row) throw new Error(`Petrified Pete's Ore Shop has no price for ${name}`);
+    prices.set(name, row.price);
+  }
+  return prices;
+}
+
+/** One of `entries` by weight: [name, weight] pairs. */
+function pickOre(random, entries = ORES) {
+  const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
   let roll = random() * total;
-  for (const [name, weight] of ORES) {
+  for (const [name, weight] of entries) {
     roll -= weight;
     if (roll < 0) return name;
   }
-  return ORES[ORES.length - 1][0];
+  return entries[entries.length - 1][0];
 }
 
-/** The pack's contents as item-name -> amount, plus the broken pickaxe roll. */
+/** The shop value of an ore map, the quantity the Wiki caps at 3,300. */
+function packValue(ores) {
+  const price = orePrices();
+  return [...ores].reduce((sum, [name, amount]) => sum + price.get(name) * amount, 0);
+}
+
+/**
+ * The pack's contents as item-name -> amount, plus the broken pickaxe roll. Ores are drawn
+ * until the shop budget or the loot table's per-ore maximum no longer fits, so the shop value
+ * never exceeds the Wiki's cap and no quantity exceeds its table.
+ */
 function rollPack(random = Math.random) {
+  const price = orePrices();
   const ores = new Map();
-  for (let i = 0; i < ORES_PER_PACK; i++) {
-    const name = pickOre(random);
+  let left = BUDGET;
+  for (;;) {
+    const fits = ORES.filter(([name]) => price.get(name) <= left && (ores.get(name) ?? 0) < MAX_AMOUNT[name]);
+    if (!fits.length) break;
+    const name = pickOre(random, fits);
     ores.set(name, (ores.get(name) ?? 0) + 1);
+    left -= price.get(name);
   }
   return { ores, pickaxe: random() < 1 / PICKAXE_ONE_IN };
 }
@@ -86,4 +135,7 @@ function attachOrePack(api) {
   api.onItemAction("Ore pack", { Open: openOrePack });
 }
 
-module.exports = { attachOrePack, openOrePack, rollPack, PACK_ID, ORES_PER_PACK, PICKAXE_ONE_IN, ORES };
+module.exports = {
+  attachOrePack, openOrePack, rollPack, pickOre, packValue, orePrices,
+  PACK_ID, BUDGET, PICKAXE_ONE_IN, ORES, MAX_AMOUNT,
+};

@@ -2423,6 +2423,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Awakened Duke Sucellus** (overlay): the Duke Sucellus Sleeper combat achievement; an awakener's orb at
   the asylum gate now starts the awakened fight.
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.
+- **Leagues IV emotes** (overlay, type 4, existing kinds): "Transform into Uri" and "Flex in front of The Guns" are `emote` rows on slots 45 and 40 (the Emotes tab's own, the second within 3 tiles of 'The Guns'). "Have a conversation with a cat" stays unmapped: every Talk-to gets the without-catspeak "Purr!" lines, and the task needs a real catspeak conversation (amulet worn or Dragon Slayer II progress), which has no dialogue path yet.
 - **Trailblazer Reloaded copies** (overlay, type 4): 23 tasks the league shares with Demonic Pacts word for word (Fishing Guild, Penguin course, Hallowed tools, ...) take the same trigger; the test pins each to its Pacts one.
 - **Varrock deeds** (overlay, type 4, area 1): `stray-dogs:petted` { player, npc } (a Stray dog's Pet that happened: not the cat-ears refusal), `stray-dogs:exotic-refused` { player, npc, itemId } (Shaikahan or marinated J'bones offered to a dog) and `web:slashed` { player, object } (Wilderness.plugin's web cut, whichever web, sent when the web turns slashed, 2 ticks after the message, as live awards it).
 - **Trailblazer Reloaded siblings** (overlay, type 4): the Sepulchre in 8:00 (800 ticks), the Farming Guild's mid tier (65), Blast Mine adamantite (449), 8 penguins in 5 seconds, 3 chickens in 6 seconds, the Inferior Demonbane kill and a Port Sarim prisoner reuse their Pacts siblings' kinds.
@@ -2902,6 +2903,11 @@ it does not establish client audio rendering or a natural end-to-end World login
 - **Leagues IV gaps, batch 5** (overlay `4`): "Spawn a Skeletal Mage" is Open on a pot of bone seeds (new `plugins/items/BoneSeeds.plugin.js`, Wiki: Bone seeds /
   Skeleton Mage (Bone Seed)): the non-attackable Skeleton Mage (NPC 4318) stands one tile away, does a random emote (the emote tab's 855-866, ours) and is
   removed 6 ticks later (ours); `bone-seeds:opened` credits the task. The pot stays (the Wiki's Open can be repeated). No recording shows it.
+- **Leagues IV gaps, batch 3** (overlay `4`): reading a Clueless scroll (NoveltyUses now answers its Read with the Wiki's line), the
+  Deserted Keep lever's Edgeville option (loc 1815; Levers now emits `levers:landed` { objectId, option } once a pull really lands, so a
+  teleblocked or cut-short pull credits nothing), the last Lighthouse basalt jump onto the shore (rock 4559, `agility:obstacle`; the earlier jumps
+  and a jump away do not count), and a tribal mask worn with the Broodoo shield of its colour (`equip-any-set`; poison 6335 with 6215-6236,
+  disease 6337 with 6237-6258, combat 6339 with 6259-6280, from the Wiki's colour pages). No recording of any of the four.
 - **Leagues IV gaps, batch 4** (overlay `4`): "Equip Every Barrows Armour Set" is an `equip-each` of six `{ all: [...] }` units (a unit may now be
   a set worn together; each piece also takes its degraded names, "Ahrim's hood 75"), kept over time like other `equip-each` tasks. "Kill a
   creature in Mount Karuulm" is a `kill-any-with` in the Karuulm Slayer Dungeon with a new `without` list (Boots of stone, Boots of

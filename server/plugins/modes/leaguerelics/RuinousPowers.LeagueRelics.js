@@ -11,8 +11,8 @@
  * Also: Rejuvenation (x3 Hitpoints per regen), Protect Item (one more item kept: PlayerDeath),
  * Ruinous Grace (prayer for run energy), Berserker (the Preserve stretch of boost decay: Potions).
  * Purge, Vindication, Umbra's, Glacies' and Cruor's Vows (hits and kills). Not here yet:
- * Metabolise, Rebuke (no player recoil), Fumus' Vow (instant poison) and Wrath light up and
- * drain, but do nothing; head icons and quick prayers for the book.
+ * Metabolise (Food.plugin.js), Rebuke (CombatFactory.rebuked), Fumus' Vow (instant poison in
+ * CombatFactory) and Wrath (Retribution.plugin.js, 5x5). Not here: head icons and quick prayers.
  */
 const Common = require("./Common.LeagueRelics");
 

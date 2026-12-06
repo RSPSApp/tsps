@@ -881,8 +881,10 @@ regen, `stats:hitpoints-regen`), Protect Item (one more item kept, `PlayerDeathT
 Ruinous Grace (a Prayer point per 100 run energy units, ours: the Wiki gives no rate), Berserker (Preserve's
 stretch of the boost decay), Purge (33% of damage dealt, from both players' Prayer), Vindication (below 10%
 Hitpoints), Umbra's and Glacies' Vows (5% of the base level a damaging hit, to 85%; Glacies' on NPCs) and
-Cruor's Vow (a kill). Lit but with no effect yet: Metabolise, Rebuke (the server has no player recoil),
-Fumus' Vow (instant poison) and Wrath. No head icons or quick prayers for the book. No rsprox recording has
+Cruor's Vow (a kill), Metabolise (food's action delay 1 tick shorter after 15 seconds on,
+`PrayerHandler.metabolising`), Rebuke (recoil, ring of suffering and Vengeance +10%,
+`CombatFactory.rebuked`), Fumus' Vow (a fifth of a non-venom poison's severity at once) and Wrath (the
+Retribution plugin over a 5x5 area). No head icons or quick prayers for the book. No rsprox recording has
 the book.
 
 ### Trailblazer Reloaded's combat relics

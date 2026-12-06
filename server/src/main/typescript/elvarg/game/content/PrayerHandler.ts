@@ -397,6 +397,7 @@ export class PrayerHandler {
                 break;
         }
         character.setPrayerActive(prayerId, true);
+        if (prayerId === PrayerHandler.METABOLISE) character.setAttribute("prayer:metabolise-since", Date.now());
 
 
         if (character.isPlayer()) {
@@ -524,6 +525,12 @@ export class PrayerHandler {
             return false;
         }
         return true;
+    }
+
+    /** Metabolise (Wiki): once on for 15 seconds, food's action delay is one tick shorter. */
+    public static metabolising(c: Mobile): boolean {
+        return PrayerHandler.isActivated(c, PrayerHandler.METABOLISE) === true
+            && Date.now() - Number(c.getAttribute("prayer:metabolise-since") ?? Date.now()) >= 15000;
     }
 
     public static deactivatePrayer(c: Mobile, prayerId: number, audible = true): void {

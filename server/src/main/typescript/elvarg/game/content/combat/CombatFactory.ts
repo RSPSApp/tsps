@@ -1225,6 +1225,11 @@ export class CombatFactory {
                         poisonSeverity,
                         poisonType === PoisonType.VENOM ? 2 : 1
                     );
+                    // Fumus' Vow (Ruinous Powers): the poison's first hit lands at once, a fifth of its severity.
+                    if (poisonType !== PoisonType.VENOM && PrayerHandler.isActivated(playerAttacker, PrayerHandler.FUMUS_VOW)) {
+                        const instant = Math.floor(poisonSeverity / 5);
+                        if (instant > 0) target.getCombat().getHitQueue().addPendingDamage([new HitDamage(instant, HitMask.GREEN).setSource(playerAttacker)]);
+                    }
                 }
             }
 
@@ -1469,6 +1474,13 @@ export class CombatFactory {
      * Rebounds ring of recoil damage to the attacker. The ring's 40 charges are
      * tracked per player and its last recoil deals only what is left.
      */
+    /** Rebuke (Ruinous Powers): recoil effects deal 10% more, rounded down (Wiki: Rebuke). */
+    public static rebuked(player: Mobile, damage: number): number {
+        return player.isPlayer() && PrayerHandler.isActivated(player.getAsPlayer(), PrayerHandler.REBUKE)
+            ? damage + Math.floor(damage / 10)
+            : damage;
+    }
+
     public static handleRecoil(player: Player, attacker: Mobile, damage: number) {
         if (!CombatFactory.canReceiveRecoil(attacker)) return;
         let returnDmg = CombatFactory.recoilDamage(damage);
@@ -1480,7 +1492,7 @@ export class CombatFactory {
         if (returnDmg <= 0) {
             return;
         }
-        attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(returnDmg, HitMask.RED).markReflected().setOrigin("recoil").setSource(player)]);
+        attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(CombatFactory.rebuked(player, returnDmg), HitMask.RED).markReflected().setOrigin("recoil").setSource(player)]);
 
         if (used + returnDmg >= CombatFactory.RECOIL_RING_CHARGES) {
             player.getEquipment().set(Equipment.RING_SLOT, new Item(-1));
@@ -1505,7 +1517,7 @@ export class CombatFactory {
             return;
         }
         if (CombatFactory.canReceiveRecoil(attacker)) {
-            const returnDmg = Math.max(1, Math.floor(damage * 0.75));
+            const returnDmg = CombatFactory.rebuked(character, Math.max(1, Math.floor(damage * 0.75)));
             attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(returnDmg, HitMask.RED).markReflected().setOrigin("vengeance").setSource(character)]);
         }
         character.forceChat("Taste vengeance!");

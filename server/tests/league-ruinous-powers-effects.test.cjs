@@ -109,3 +109,20 @@ test("Ruinous Grace spends a Prayer point per 100 run energy units and no run en
   assert.equal(prayer(player), 98);
   assert.equal(drain(fighter(t), 60), 60, "off: the normal drain");
 });
+
+test("Rebuke adds 10% (rounded down) to recoil damage; Metabolise needs 15 seconds on", (t) => {
+  const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+  const player = fighter(t);
+  assert.equal(CombatFactory.rebuked(player, 25), 25);
+  on(player, PrayerHandler.REBUKE);
+  assert.equal(CombatFactory.rebuked(player, 25), 27);
+  assert.equal(CombatFactory.rebuked(player, 9), 9);
+
+  const meta = fighter(t);
+  assert.equal(PrayerHandler.metabolising(meta), false);
+  on(meta, PrayerHandler.METABOLISE);
+  meta.setAttribute("prayer:metabolise-since", Date.now());
+  assert.equal(PrayerHandler.metabolising(meta), false, "just switched on");
+  meta.setAttribute("prayer:metabolise-since", Date.now() - 15000);
+  assert.equal(PrayerHandler.metabolising(meta), true);
+});

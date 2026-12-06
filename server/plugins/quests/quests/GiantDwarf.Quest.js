@@ -423,7 +423,64 @@ module.exports = function registerGiantDwarfQuest(api) {
   const watchState = new WeakMap(); // player -> Dromund is looking
   const bootCase = new WeakMap(); // player -> "inside" | "los" | "clear"
   const lightingState = new WeakMap(); // player -> lighting succeeded
-  const LIGHT_SOUND = 2594;
+  const LIGHT_SOUND = 2594; // strike_and_light
+  const LIGHT_SEQ = 2143; // keldagrim_ignite_machine
+  const BUSY_VARBIT = 12393;
+  const LIGHT_TRY_TICKS = 2;
+  const LIGHT_TRIES = 6;
+  const LIGHT_TASK_UNIT = "giant-dwarf:light-machine";
+
+  // Nine recorded attempts (local 1001573/1001613/1001788/1002149/1002180/1002207): on the
+  // click tick seq 2143, synth 2594 and "You bend down to light the logs..."; busy (12393) set the
+  // next tick; sequence + sound repeat and a roll is made every 2 ticks; success lands at +4/+8/+10,
+  // and after the sixth failed roll (+12) both failure lines, even at 40 and 47 Firemaking.
+  // The per-roll chance is not recorded: (32 + level)/256 is inferred to fit those runs.
+  function lightChance(player) {
+    return Math.min(1, (32 + skillLevel(player, Skill.FIREMAKING)) / 256);
+  }
+
+  function lightTry(player) {
+    player.performAnimation(new api.core.Animation(LIGHT_SEQ));
+    player.getPacketSender().sendSound(LIGHT_SOUND, 1, 0);
+  }
+
+  function lightMachine(player) {
+    const { TaskManager, CountdownTask } = api.core;
+    const key = { player, unit: LIGHT_TASK_UNIT };
+    const finish = () => {
+      lightingState.delete(player);
+      player.getMovementQueue().setBlockMovement(false);
+      player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    };
+    lightingState.set(player, true);
+    player.getMovementQueue().setBlockMovement(true).reset();
+    player.sendMessage("You bend down to light the logs...");
+    lightTry(player);
+    TaskManager.submit(new CountdownTask(key, 1, () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 1)));
+    const roll = (attempt) => TaskManager.submit(new CountdownTask(key, LIGHT_TRY_TICKS, () => {
+      try {
+        if (player.isRegistered?.() === false) return finish();
+        if (skillLevel(player, Skill.FIREMAKING) >= LIGHT_LEVEL && Math.random() < lightChance(player)) {
+          finish();
+          setMachineState(player, MACHINE_LIT);
+          player.sendMessage("...and successfully start the engine!");
+          return;
+        }
+        if (attempt >= LIGHT_TRIES) {
+          finish();
+          player.sendMessage("...but fail miserably.");
+          player.sendMessage("Perhaps you should improve your firemaking skill? Or just try again...");
+          return;
+        }
+        lightTry(player);
+        roll(attempt + 1);
+      } catch (err) {
+        finish();
+        throw err;
+      }
+    }));
+    roll(1);
+  }
   const skipReturnState = new WeakSet(); // player chose "Explore the area..."
   const meetingCompany = new WeakMap(); // player -> company id during the meeting
 
@@ -1831,26 +1888,7 @@ module.exports = function registerGiantDwarfQuest(api) {
       }
       event.handled = true;
       if (lightingState.has(player)) return; // already bending down to light it
-      // Capture 105545: two chat messages four ticks apart and synth 2594 on the first and
-      // third tick; the transcript's message boxes are chat lines in game.
-      const success = skillLevel(player, Skill.FIREMAKING) >= LIGHT_LEVEL;
-      lightingState.set(player, success);
-      const sender = player.getPacketSender();
-      player.sendMessage("You bend down to light the logs...");
-      sender.sendSound(LIGHT_SOUND, 1, 0);
-      const { TaskManager, CountdownTask } = api.core;
-      TaskManager.submit(new CountdownTask(player, 2, () => sender.sendSound(LIGHT_SOUND, 1, 0)));
-      TaskManager.submit(new CountdownTask(player, 4, () => {
-        lightingState.delete(player);
-        if (player.isRegistered?.() === false) return;
-        if (success) {
-          setMachineState(player, MACHINE_LIT);
-          player.sendMessage("...and successfully start the engine!");
-        } else {
-          player.sendMessage("...but fail miserably.");
-          player.sendMessage("Perhaps you should improve your firemaking skill? Or just try again...");
-        }
-      }));
+      lightMachine(player);
     }
   }
 

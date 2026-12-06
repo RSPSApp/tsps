@@ -15,6 +15,7 @@ let core;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   PM.loadFromDirectory(path.resolve(__dirname, '../plugins')); core = PM.getCoreApi();
+  core.ObjectDefinition.init();
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -61,20 +62,55 @@ test('helper varbits follow the captured varp 482 at each stage', (t) => {
   assert.equal(varbits.get(2782), 0);
 });
 
-test('lighting the spinning machine: two chat lines four ticks apart, sound 2594', (t) => {
-  const { p, messages, sounds } = makePlayer(t);
+const roll = { value: 0.99 };
+function lightAt(t) {
+  const { p, varbits, messages, sounds } = makePlayer(t);
+  const anims = [];
+  const perform = p.performAnimation.bind(p);
+  p.performAnimation = (a, ...rest) => { anims.push(a.getId ? a.getId() : a.id); return perform(a, ...rest); };
   p.setAttribute(STAGE, 20);
   p.setAttribute('quest.giant_dwarf.clothes', 2);
   p.setAttribute('quest.giant_dwarf.machine', 1);
-  p.getSkillManager().setMaxLevel?.(core.Skill.FIREMAKING, 20);
-  p.getSkillManager().setCurrentLevel?.(core.Skill.FIREMAKING, 20);
-  const event = { player: p, itemId: 590, objectId: 6080, object: { getId: () => 6080 }, handled: false };
-  PM.emitItemOnObject ? PM.emitItemOnObject(event) : PM.emitCustomEvent('item-on-object', event);
+  p.getSkillManager().setMaxLevel?.(core.Skill.FIREMAKING, 47);
+  p.getSkillManager().setCurrentLevel?.(core.Skill.FIREMAKING, 47);
+  const random = Math.random; roll.value = 0.99;
+  Math.random = () => roll.value;
+  t.after(() => { Math.random = random; });
+  const object = new core.GameObject(6080, new core.Location(2885, 10188, 0), 10, 0, null);
+  const item = new core.Item(590, 1);
+  p.getInventory().adds?.(590, 1);
+  const event = {
+    player: p, object, definition: core.ObjectDefinition.forId(6080), objectId: 6080, item, itemId: 590,
+    itemSlot: 0, interfaceType: 149, location: { x: 2885, y: 10188, z: 0 }, handled: false,
+  };
+  PM.emitItemOnObject(event);
   assert.equal(event.handled, true);
+  return { p, varbits, messages, sounds, anims };
+}
+
+function ticks(n) { for (let i = 0; i < n; i++) core.TaskManager.process(); }
+
+test('lighting: seq 2143 + sound every 2 ticks, busy, success on a later roll', (t) => {
+  const { p, varbits, messages, sounds, anims } = lightAt(t);
   assert.deepEqual(messages, ['You bend down to light the logs...']);
-  assert.deepEqual(sounds, [2594]);
-  for (let i = 0; i < 5; i++) core.TaskManager.process();
-  assert.deepEqual(sounds, [2594, 2594]);
+  assert.deepEqual(sounds, [2594]); assert.deepEqual(anims, [2143]);
+  ticks(1); assert.equal(varbits.get(12393), 1, 'busy the next tick');
+  ticks(1); assert.equal(sounds.length, 2); assert.equal(anims.length, 2);
+  ticks(2); assert.equal(sounds.length, 3);
+  assert.equal(messages.length, 1);
+  roll.value = 0; // the third roll, at +6, succeeds
+  ticks(2);
   assert.equal(messages[1], '...and successfully start the engine!');
+  assert.equal(varbits.get(12393), 0);
   assert.equal(p.getAttribute('quest.giant_dwarf.machine'), 2);
+});
+
+test('lighting: six failed rolls fail at +12 even at 47 Firemaking', (t) => {
+  const { p, varbits, messages, sounds } = lightAt(t);
+  ticks(11); assert.equal(messages.length, 1);
+  ticks(1);
+  assert.deepEqual(messages.slice(1), ['...but fail miserably.', 'Perhaps you should improve your firemaking skill? Or just try again...']);
+  assert.equal(sounds.length, 6);
+  assert.equal(varbits.get(12393), 0);
+  assert.equal(p.getAttribute('quest.giant_dwarf.machine'), 1);
 });

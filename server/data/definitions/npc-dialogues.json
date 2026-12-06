@@ -1270794,7 +1270794,7 @@
               ]
             },
             {
-              "text": "Whats the reward?!",
+              "text": "What's the reward?!",
               "steps": [
                 {
                   "player": "What's the reward?"
@@ -1270836,7 +1270836,7 @@
                         {
                           "type": "jump",
                           "reference": "above",
-                          "id": "12cXMJ"
+                          "id": "xUWKzf"
                         }
                       ],
                       "hook": "quest:temple-of-ikov:start",
@@ -1270848,7 +1270848,7 @@
                         {
                           "type": "jump",
                           "reference": "above",
-                          "id": "u4rkUV"
+                          "id": "r0kOg4"
                         }
                       ]
                     }
@@ -1272220,6 +1272220,47 @@
             }
           ],
           "id": "vTGLm6"
+        }
+      ],
+      "finishing-up-talking-to-lucien-after-agreeing-to-help-the-guardians": [
+        {
+          "type": "line",
+          "speaker": "Lucien",
+          "text": "Yes?",
+          "speaker_ids": [
+            3443,
+            3444,
+            13525,
+            13526,
+            13527
+          ]
+        },
+        {
+          "player": "Sorry! Can you remind me of my mission?"
+        },
+        {
+          "type": "line",
+          "speaker": "Lucien",
+          "text": "My patience grows thin hero!",
+          "speaker_ids": [
+            3443,
+            3444,
+            13525,
+            13526,
+            13527
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Lucien",
+          "text": "I need the Staff of Armadyl. It's in the Temple of Ikov, near Hemenster.",
+          "speaker_ids": [
+            3443,
+            3444,
+            13525,
+            13526,
+            13527
+          ]
         }
       ],
       "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant": [

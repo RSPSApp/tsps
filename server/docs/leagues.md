@@ -1405,11 +1405,11 @@ Tier 1 counts once the character chose its first relic.
   the league multiplies `points` (floored) when the passive's `minigames` (leagues.json) lists it. Other
   minigames ask too, for other content, and the passive leaves them alone: Wintertodt's rewards owed,
   Tempoross permits, Forestry bark, Gnome Restaurant credits, Last Man Standing points, Shades of
-  Mort'ton keys, Tai Bwo Wannai trading sticks, Vale offerings, Hunters' loot sacks, and the Motherlode
+  Mort'ton keys, Tai Bwo Wannai trading sticks, Vale offerings outside Demonic Pacts, Hunters' loot sacks, and the Motherlode
   Mine's nuggets (a find's chance instead, below).
   Wired, from the Raging Echoes League page's "Boosted
   minigame points" section (https://oldschool.runescape.wiki/w/Raging_Echoes_League; the
-  Trailblazer Reloaded pages give no list, so both leagues use it): Pest Control
+  Trailblazer Reloaded's own page lists fewer: Trailblazer Reloaded uses the Raging Echoes list, which adds Hallowed marks, marks of grace, stardust, Brimhaven tickets and vouchers, Mastering Mixology resin and Guardians of the Rift points that its own page omits; trimming it is for a separate change): Pest Control
   commendations, Soul Wars zeal, Castle Wars tickets, Guardians of the Rift points, Mage Training
   Arena pizazz points, Volcanic Mine points, Giants' Foundry reputation, Mastering Mixology resin,
   Mahogany Homes points, Tithe Farm points, Brimhaven Agility Arena tickets and vouchers,
@@ -1420,7 +1420,10 @@ Tier 1 counts once the character chose its first relic.
   times the same rate: Motherlode Mine's nuggets, Fossil Island's fossils, the Mining Guild's minerals, the
   Rogues' Den lobby safe), and a chompy kill counts as many kills as the rate
   (`big-chompy-bird-hunting:kill-credit`), as Grid Master's. Not here: Kourend Favour (no minigame hook
-  to ask, the favour is the Kourend plugin's own count).
+  to ask, the favour is the Kourend plugin's own count), and the gout tuber chance during Tai Bwo Wannai Cleanup,
+  which the Wiki lists with these but which stays on the league's Boosted drops (`BoostedDrops`, the drop
+  rate, e.g. x2 not the minigame's x3 in Trailblazer Reloaded tier 2; the rate live used is inferred, no recording),
+  as Grid Master's `_chances` leave it; adding it to `chances` as well would stack with the Boosted drops.
 - **Slayer** (Trailblazer Reloaded tier 4, Raging Echoes and Demonic Pacts tier 3): the Slayer plugin asks
   `slayer:task-reward { player, master, freeTasks, multiplier }` as a task completes (the league
   sets `freeTasks` 0 and x5 the points; every master's, Mortimer's and Krystilia's included, the

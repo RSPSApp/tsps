@@ -1685,12 +1685,18 @@ module.exports = {
       const transforms = api.core.CachePipeline?.isInitialized?.() === false
         ? undefined
         : api.core.CacheDefinitions.getNpc(parentId)?.transforms;
+      // Multi-NPC children often swap between different characters or states (Ice block 706 and
+      // Troll father 708). Only a sibling with the clicked child's own cache name is a form of
+      // the same NPC; anything else keeps its own page.
+      const clickedName = event.definition?.getName?.();
+      const cacheReady = api.core.CachePipeline?.isInitialized?.() !== false;
+      const sameName = (id) => cacheReady && api.core.NpcDefinition?.forId?.(Number(id))?.getName?.() === clickedName;
       const entries = indexEntryFor(index, {
         npcId,
         definitionId: event.npc?.getId?.(),
         predecessorId: PREDECESSOR.get(npcId),
-        parentId,
-        transformIds: Array.isArray(transforms) ? transforms : [],
+        parentId: sameName(parentId) ? parentId : undefined,
+        transformIds: (Array.isArray(transforms) ? transforms : []).filter((id) => id >= 0 && sameName(id)),
       });
       const pages = entries
         .map((entry) => ({ page: String(entry.page ?? "").replace(/^Transcript:/, ""), variants: Array.isArray(entry.variants) ? entry.variants : [] }))

@@ -101,3 +101,12 @@ test("an unrelated NPC sharing a cache name keeps its own transcript", (t) => {
   assert.ok(text.includes("Hello, how's it going?"), "the generic Man conversation plays");
   assert.ok(!text.includes("What? Can't you see I'm busy?"), "it does not borrow Avan's page");
 });
+
+test("a multi-NPC child only borrows a sibling with its own cache name", (t) => {
+  const handlers = dialogueHandlers(t);
+  // Troll father's parent swaps between the frozen Ice block (706) and the freed Troll father (708).
+  const { request, steps } = startNpc(new Player(null), 706, 1969);
+  handlers["npc-dialogue:start"](request);
+  assert.ok(!JSON.stringify(steps() ?? []).includes("Thanks again for freeing me"),
+    "the still-frozen Ice block does not play the freed troll's line");
+});

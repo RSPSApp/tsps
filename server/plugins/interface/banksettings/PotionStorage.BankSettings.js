@@ -216,10 +216,21 @@ function routing(player) {
 function openStorage(player) {
   const known = lookup();
   const sender = player.getPacketSender();
+  const bankItemsComponent = (core.Bank.MAIN_INTERFACE_ID << 16) | core.Bank.ITEMS_CHILD;
+
   sender.sendVarbit(known.previousTab, player.getCurrentBankTab());
   sender.sendVarbit(known.currentTab, POTION_TAB);
+
+  // 隱藏底層一般銀行物品格子並清空事件，避免與藥水清單重疊閃爍
+  sender.sendInterfaceDisplayState(bankItemsComponent, true);
+  sender.sendInterfaceFlagsRange(bankItemsComponent, 0, 1409, 0, 0);
+
+  // 開啟 Potion Storage 藥水清單點擊權限
+  sender.sendInterfaceFlagsRange(known.items, 0, 600, 0x7fe, 0x7ff);
   viewing.add(player);
 }
+
+
 
 const stackable = (id) => core.ItemDefinition.forId(id).isStackable();
 
@@ -419,10 +430,22 @@ function widgetAction(event) {
   const { player, packet } = event;
   if (!player || !packet || packet.groupId !== core.Bank.MAIN_INTERFACE_ID) return;
   const known = lookup();
-  if (packet.widgetId === known.tabs) {
-    viewing.delete(player);
+    if (packet.widgetId === known.tabs) {
+    if (viewing.delete(player)) {
+      const sender = player.getPacketSender();
+      const bankItemsComponent = (core.Bank.MAIN_INTERFACE_ID << 16) | core.Bank.ITEMS_CHILD;
+      sender.sendInterfaceDisplayState(bankItemsComponent, false);
+      sender.sendInterfaceFlagsRange(
+        bankItemsComponent,
+        0,
+        1409,
+        core.Bank.ITEM_SLOT_FLAGS,
+        core.Bank.ITEM_SLOT_OPS
+      );
+    }
     return;
   }
+
   // Not handled: the bank's own Deposit inventory runs after and banks what is left.
   if (packet.widgetId === known.depositInventory) {
     if (packet.buttonNum === 1 && routing(player)) depositInventory(player);

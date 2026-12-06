@@ -89,7 +89,8 @@ Brutus sessions (105358-105383) were compared with the plugin. Fixed from 105374
 - After the quest the pen gate asks "Release Brutus?" (tick 1550), not "Release the bull?", and
   the entry statement is "Brutus enters. The cows scatter." (1555); the quest fight keeps "The
   bull enters." (1163).
-- Each bull plays Boss Moosic (song 859) and the first unlocks it (1165).
+- Boss Moosic (song 859) plays while a bull is in the field and the first unlocks it (1165); the
+  arena's music hook ends it at the kill (area song at 1610) or when the player leaves.
 - Ringing the cowbell while Brutus's return is pending says "You ring the bell... and hear
   something approaching." (1620); otherwise "You ring the bell."
 - The field's exit gate "Leave" asks "Are you sure you want to leave?" Yes/No (1972); "Quick-escape" still leaves at once.

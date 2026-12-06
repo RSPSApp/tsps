@@ -166,6 +166,11 @@ module.exports = function registerIdesOfMilkQuest(api) {
       return (attacker === this.player && target === this.bull) || (attacker === this.bull && target === this.player);
     }
     npcAggression(player, npc) { return player === this.player && npc === this.bull; }
+    /**
+     * Boss Moosic while a bull is in the field (105374: song 859 at each spawn, area song 147 at
+     * the kill, tick 1610). The session unlocks it and restores area music when the bull or the field goes.
+     */
+    getMusicTrack() { return this.bull ? BOSS_MOOSIC_TRACK : null; }
     postLeave(mobile, logout) {
       if (mobile === this.player) {
         const sender = mobile.getPacketSender();
@@ -684,9 +689,6 @@ module.exports = function registerIdesOfMilkQuest(api) {
     }
     bullsByPlayer.set(arena.player, npc);
     npc.performAnimation(new Animation(ANIMATION.spawn));
-    // 105374 tick 1165: "You have unlocked a new music track: Boss Moosic" and its song with each bull.
-    api.emitCustomEvent("music:unlock-track", { player: arena.player, trackId: BOSS_MOOSIC_TRACK });
-    arena.player.getPacketSender().sendSong?.(BOSS_MOOSIC_TRACK);
   }
 
   function spawnBull(player) {

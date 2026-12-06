@@ -391,8 +391,10 @@ test('postquest release, entry, ring and leave lines follow 105374', () => {
   assert.deepEqual(release.slice(2).filter((_, i) => i % 2 === 0), ['Yes.', "Yes, and don't ask again.", 'No.']);
   release[3](); h.tick(2);
   assert.equal(h.npcs.length, 1);
-  assert.equal(h.eventCounts.get('music:unlock-track'), 1);
+  const arena = p.getArea();
+  assert.equal(arena.getMusicTrack(p), 859, 'Boss Moosic while Brutus is in the field');
   h.hooks.onNpcDeath[0]({ killer: p, npc: h.npcs[0] });
+  assert.equal(arena.getMusicTrack(p), null, 'area music returns at the kill (105374 tick 1610)');
   const ring = { player: p, approaching: false };
   h.emit('ides-of-milk:cowbell-ring', ring); assert.equal(ring.approaching, true);
   h.hooks.onObjectInteraction?.forEach(handler => handler({ player: p, objectId: O.GATE_323, clickType: 1 }));

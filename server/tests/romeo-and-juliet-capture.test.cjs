@@ -318,6 +318,12 @@ test("the crypt: the recorded camera tour, then it ends clean on the talk's tile
   const done = f.calls.find((c) => c.name === "sendConfig" && c.args[0] === 144 && c.args[1] === 100).tick;
   assert.ok(f.calls.some((c) => c.tick === done && c.name === "sendConfig" && c.args[0] === 101 && c.args[1] === 5), "quest points");
   assert.ok(f.calls.some((c) => c.tick >= done && c.name === "sendVarbit" && c.args[0] === 6347 && c.args[1] >= 1), "completed count");
+  // The scroll lists only these two rewards; the potion is its model, not a line.
+  const scroll = f.calls.filter((c) => c.tick >= done && c.tick <= done + 3 && c.name === "sendString").map((c) => c.args[0]);
+  assert.ok(scroll.includes("5 Quest Points") && scroll.includes("An Antique Lamp"), JSON.stringify(scroll));
+  assert.ok(!scroll.includes("Cadava potion"), JSON.stringify(scroll));
+  assert.ok(f.calls.some((c) => c.tick >= done && c.name === "sendItemOnInterfaces" && c.args[1] === POTION) ||
+    f.calls.some((c) => c.tick >= done && c.name === "sendItemOnInterface" && c.args.includes(POTION)), "the potion model");
   assert.equal(f.player.getPrivateArea?.() ?? null, null);
   assert.deepEqual(loc(f), [3215, 3425, 0]);
   assert.ok(f.calls.some((c) => c.name === "sendTabInterface" && c.args[1] === 149), "the inventory tab is back");
@@ -550,6 +556,20 @@ test("a logout in the sermon, the mix or the drink stops it there: nothing fires
     assert.equal(inv(d, POTION) + inv(d, VIAL), 1, `cut at +${cut}`);
     assert.equal(inv(d, cut < 4 ? POTION : VIAL), 1, `cut at +${cut}`);
     assert.equal(d.player.isUntargetable?.() ?? false, false, "targetable again");
+  }
+});
+
+test("Juliet's lines are named Juliet before and after the quest, though her head's cache name is \"null\"", async (t) => {
+  for (const stage of [0, 100]) {
+    const f = actor(t, { at: [3158, 3426, 1], stage: 0 });
+    if (stage === 100) h.quest().complete(f.player, { experience: false });
+    const juliet = h.spawn(f, JULIET, [3158, 3425, 1]);
+    const from = f.calls.length;
+    await play(f, juliet, [1]);
+    const names = f.calls.slice(from).filter((c) => c.name === "sendString" && [217, 231].includes(c.args[1] >>> 16) && (c.args[1] & 0xffff) === 4)
+      .map((c) => c.args[0]);
+    assert.ok(names.length > 0, `stage ${stage}`);
+    assert.deepEqual([...new Set(names)], ["Juliet"], `stage ${stage}`);
   }
 });
 

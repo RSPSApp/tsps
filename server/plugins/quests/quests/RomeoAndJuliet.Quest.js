@@ -317,7 +317,8 @@ module.exports = function registerRomeoAndJulietQuest(api) {
     const { player, npcId, text } = event;
     if (!QUEST_NPCS.has(npcId)) return;
     const head = headOf(event);
-    if (head === JULIET_MULTI) event.speakerId = JULIET_MULTI;
+    // Live heads her as juliet_multi_visible, whose cache name is "null", and names the line "Juliet".
+    if (head === JULIET_MULTI) { event.speakerId = JULIET_MULTI; event.speakerName = "Juliet"; }
     const expression = capturedExpression(event, head);
     if (expression !== undefined) event.expression = expression;
 
@@ -943,12 +944,11 @@ module.exports = function registerRomeoAndJulietQuest(api) {
     startedValue: STAGE.STARTED,
     completionValue: STAGE.COMPLETE,
     questPoints: 5,
-    // The scroll's lines (tick 1999): "5 Quest Points", "An Antique Lamp".
+    // The scroll (tick 1999): the potion as its model, and only the lines "5 Quest Points" and "An Antique Lamp".
     otherRewards: ["An Antique Lamp"],
     completionJingleId: 154,
     xpRewards: [],
     scrollItemId: POTION,
-    rewardItemLabel: "Cadava potion",
     buildJournal,
     onReward: grantCompletionLamps,
   });

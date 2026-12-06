@@ -36,6 +36,11 @@ function withTool(player, id) {
   return active(player) && !player.getAttribute(OFF_ATTRIBUTE) && holds(player, id);
 }
 
+/** Whether the harpoon is the tool doing the fishing: wielded, or the one the spot's tool matched (a carried one at a net spot isn't). */
+function harpooning(player, tool) {
+  return player.getEquipment().contains(effect.harpoon) || tool?.variants?.some((variant) => variant.ids.includes(effect.harpoon)) === true;
+}
+
 function toggle({ player }) {
   const off = !player.getAttribute(OFF_ATTRIBUTE);
   player.setAttribute(OFF_ATTRIBUTE, off);
@@ -44,13 +49,13 @@ function toggle({ player }) {
 
 /** A tick quicker chops (the pickaxe's is Mining's table row), two quicker fishing rolls. */
 function interval(request) {
-  if (request.skill === core.Skill.WOODCUTTING && request.kind === "chop" && withTool(request.player, effect.axe)) {
+  if (request.skill === core.Skill.WOODCUTTING && request.kind === "chop" && active(request.player) && holds(request.player, effect.axe)) {
     request.ticks -= effect.ticksFaster.woodcutting;
   }
 }
 
 function fishingInterval(request) {
-  if (withTool(request.player, effect.harpoon)) request.ticks -= effect.ticksFaster.fishing;
+  if (active(request.player) && holds(request.player, effect.harpoon) && harpooning(request.player, request.tool)) request.ticks -= effect.ticksFaster.fishing;
 }
 
 /** Wielded, the harpoon fishes at any spot (Wiki: "if equipped"; bait still needed). */
@@ -88,11 +93,12 @@ function gather(request) {
     return;
   }
   const id = skill === core.Skill.MINING ? effect.pickaxe : skill === core.Skill.FISHING ? effect.harpoon : null;
-  if (id === null || !withTool(player, id)) return;
+  if (id === null || !withTool(player, id) || (skill === core.Skill.FISHING && !harpooning(player, request.tool))) return;
   const result = processed(skill, request.itemId);
   if (!result) return;
   processing.set(request, request.itemId);
   request.itemId = result.itemId;
+  request.product = { skill: result.skill, xp: result.xp };
   if (result.xp > 0) player.getSkillManager().addExperiences(result.skill, result.xp * left);
 }
 

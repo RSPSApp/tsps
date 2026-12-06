@@ -132,13 +132,17 @@ function xp(player, skill) {
   return player.getSkillManager().getExperience(skill);
 }
 
-function gather(player, itemId, amount, skill, experience = 0, stored = 0) {
-  return emit("storage:gather", { player, itemId, amount, stored, skill, xp: experience });
+function gather(player, itemId, amount, skill, experience = 0, stored = 0, tool = HARPOON_SPOT) {
+  return emit("storage:gather", { player, itemId, amount, stored, skill, xp: experience, tool });
 }
 
 function npc(id, name, x, y, hitpoints = 10) {
   return { getId: () => id, getDefinition: () => ({ getName: () => name }), getHitpoints: () => hitpoints, getLocation: () => new Location(x, y, 0) };
 }
+
+/** The spot tools the harpoon is matched at, and a net spot it is not (Fishing's own TOOLS in the table test below). */
+const HARPOON_SPOT = { variants: [{ ids: [50005], level: 1, bonus: 135 }] };
+const NET_SPOT = { variants: [{ ids: [303], level: 1 }] };
 
 const ENDLESS_HARVEST = { 0: 1 };
 const TRICKSTER = { 0: 3 };
@@ -628,11 +632,15 @@ test("Infernal Gathering: the tools burn, smelt and cook what they gather, a tic
   const cooking = xp(who.relic, Skill.COOKING);
   assert.equal(gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10).itemId, I.SHRIMPS);
   assert.ok(xp(who.relic, Skill.COOKING) > cooking);
-  assert.equal(emit("fishing:interval", { player: who.relic, ticks: 5 }).ticks, 3, "the harpoon is two ticks quicker");
+  assert.equal(emit("fishing:interval", { player: who.relic, ticks: 5, tool: HARPOON_SPOT }).ticks, 3, "the harpoon is two ticks quicker");
+  assert.equal(emit("fishing:interval", { player: who.relic, ticks: 5, tool: NET_SPOT }).ticks, 5, "a carried harpoon is no net's tool");
+  assert.equal(gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10, 0, NET_SPOT).itemId, I.RAW_SHRIMPS, "nor does it cook a net's catch");
   assert.equal(emit("skills:action-interval", { player: who.relic, skill: Skill.WOODCUTTING, kind: "chop", ticks: 4 }).ticks, 3);
   assert.equal(emit("skills:action-interval", { player: who.relic, skill: Skill.MINING, kind: "mine", ticks: 4 }).ticks, 4, "the pickaxe's is Mining's own table");
   // Any one of the tools toggles all three.
   itemActions.get("Trailblazer pickaxe").Toggle({ player: who.relic });
+  assert.equal(emit("fishing:interval", { player: who.relic, ticks: 5, tool: HARPOON_SPOT }).ticks, 3, "the tools stay quick with the effect off");
+  assert.equal(emit("skills:action-interval", { player: who.relic, skill: Skill.WOODCUTTING, kind: "chop", ticks: 4 }).ticks, 3);
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "off: the log stays a log");
   assert.equal(gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10).itemId, I.RAW_SHRIMPS);
   itemActions.get("Trailblazer harpoon").Toggle({ player: who.relic });
@@ -659,6 +667,53 @@ test("Infernal Gathering with Endless Harvest: two sets burnt, the bars and cook
   gather(player, I.IRON_ORE, 1, Skill.MINING, 35);
   assert.equal(banked(player, I.STEEL_BAR), 2, "two bars banked");
   assert.equal(banked(player, I.IRON_ORE), 0);
+  const cooking = xp(player, Skill.COOKING);
+  const smelting = xp(player, Skill.SMITHING);
   gather(player, I.RAW_SHRIMPS, 1, Skill.FISHING, 10);
   assert.equal(banked(player, I.SHRIMPS), 2, "two cooked fish banked");
+  assert.equal(xp(player, Skill.COOKING) - cooking, 60, "Cooking XP for both fish");
+  assert.equal(xp(player, Skill.SMITHING), smelting, "no Smithing XP for fish");
+  const harvest = character("harvest", "league", { 0: 1 });
+  const woodcutting = xp(player, Skill.WOODCUTTING);
+  gather(player, I.LOGS, 1, Skill.WOODCUTTING, 25);
+  gather(harvest, I.LOGS, 1, Skill.WOODCUTTING, 25);
+  assert.equal(xp(player, Skill.WOODCUTTING) - woodcutting, xp(harvest, Skill.WOODCUTTING), "the extra log's Woodcutting XP is kept");
+  const both = xp(player, Skill.SMITHING);
+  gather(player, I.IRON_ORE, 1, Skill.MINING, 35);
+  const once = xp(single, Skill.SMITHING);
+  single.getInventory().adds(TRAILBLAZER.pickaxe, 1);
+  gather(single, I.IRON_ORE, 1, Skill.MINING, 35);
+  assert.ok(Math.abs(xp(player, Skill.SMITHING) - both - 2 * (xp(single, Skill.SMITHING) - once)) <= 1, "Smithing XP for both bars (a bar's 17.5 rounds)");
+});
+
+test("the Trailblazer tools resolve through the real skill tables and custom items", (t) => {
+  const player = character("tools", "league", INFERNAL_GATHERING);
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const rows = require("../data/definitions/custom-items.json").filter((row) => row.id >= 50003 && row.id <= 50005);
+  CacheDefinitions.registerCustomItems(rows);
+  t.after(() => CacheDefinitions.registerCustomItems([]));
+  for (const [id, name] of [[50003, "Trailblazer axe"], [50004, "Trailblazer pickaxe"], [50005, "Trailblazer harpoon"]]) {
+    const item = CacheDefinitions.getItem(id);
+    assert.equal(item.name, name);
+    assert.ok(item.inventoryActions.includes("Toggle"), `${name} has the Toggle op`);
+  }
+  const axes = {};
+  require("../plugins/skills/Woodcutting.plugin").register(new Proxy({ core, onCustomEvent: (name, handler) => (axes[name] = handler) }, { get: (target, key) => (key in target ? target[key] : () => ({ submit() {} })) }));
+  player.getInventory().adds(TRAILBLAZER.axe, 1);
+  const axe = { player, itemId: TRAILBLAZER.axe, axe: null };
+  axes["woodcutting:axe"](axe);
+  assert.equal(axe.axe?.id, TRAILBLAZER.axe, "Woodcutting's table chops with the axe");
+  const Mining = require("../plugins/skills/Mining.plugin");
+  player.getInventory().adds(TRAILBLAZER.pickaxe, 1);
+  assert.equal(Mining.findBestPickaxe(player).id, TRAILBLAZER.pickaxe);
+  assert.equal(Mining.findBestPickaxe(player).attemptIntervalTicks, 2, "Mining's 2-tick roll");
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  player.getInventory().adds(TRAILBLAZER.harpoon, 1);
+  const harpoon = Fishing.findTool(player, Fishing.TOOLS.HARPOON);
+  assert.ok(harpoon?.ids.includes(TRAILBLAZER.harpoon), "a harpoon spot matches it, carried");
+  assert.equal(emit("fishing:interval", { player, ticks: 5, tool: Fishing.TOOLS.HARPOON }).ticks, 3);
+  assert.equal(emit("fishing:interval", { player, ticks: 5, tool: Fishing.TOOLS.NET }).ticks, 5, "not at a net spot, carried");
+  player.getInventory().deleteNumber(TRAILBLAZER.harpoon, 1);
+  player.getEquipment().set(3, new core.Item(TRAILBLAZER.harpoon, 1));
+  assert.equal(emit("fishing:interval", { player, ticks: 5, tool: Fishing.TOOLS.NET }).ticks, 3, "at a net spot, wielded");
 });

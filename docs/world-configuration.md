@@ -254,12 +254,35 @@ Edgeville example:
 
 ## Player bot activities
 
-`pluginConfig` `"PlayerBots:allowedActivities"` limits what player bots are spawned for. Unset (the
-default), every kind spawns as configured elsewhere. A list lets only those activities spawn
+`pluginConfig` `"PlayerBots:allowedActivities"` limits what player bots are spawned for. Unset,
+every kind spawns as configured elsewhere. A list lets only those activities spawn
 bots, and any other spawn is refused: `world` (the world's own population: Wilderness roamers,
 hotspots and the bot sites), `ai`, `bounty-hunter`, `last-man-standing`, `castle-wars`,
 `soul-wars`, `pest-control` and `developer` (bot commands, the benchmark, `--stressTest`). The
 minigames' own switches, such as `LastManStanding:seedBots`, still apply on top.
+
+The shipped `world.json` lists every activity except `world`: OSRS has no bots of its own in the
+world, and the minigames keep their fill-ins. To bring the Wilderness roamers, hotspots and bot
+sites back, add `"world"` to the list in your `world.local.json`, or set the key to `null` for
+every activity:
+
+```json
+{
+  "pluginConfig": { "PlayerBots:allowedActivities": null }
+}
+```
+
+## PvP mode
+
+The shipped `world.json` turns `PvpMode` off, as OSRS has none of it: no `::presets` or `::kits`,
+no presets after a PvP death, prayers need their unlock quests and scrolls, and clicking a stat
+in the Skills tab opens its skill guide instead of asking for a level. A PvP world turns it on:
+
+```json
+{
+  "plugins": { "PvpMode": true }
+}
+```
 
 ```json
 {

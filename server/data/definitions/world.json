@@ -1,5 +1,9 @@
 {
   "name": "Old School RuneScape",
+  "plugins": { "PvpMode": false },
+  "pluginConfig": {
+    "PlayerBots:allowedActivities": ["ai", "bounty-hunter", "last-man-standing", "castle-wars", "soul-wars", "pest-control", "developer"]
+  },
   "description": "",
   "experienceMultiplier": 1,
   "spawn": {

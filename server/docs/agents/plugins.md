@@ -209,7 +209,7 @@ Every plugin is on unless it exports `enabled: false` (VoiceChat does). world.js
 is logged as a warning:
 
 ```json
-"plugins": { "PlayerBots": false, "VoiceChat": true }
+"plugins": { "PvpMode": false, "VoiceChat": true }
 ```
 
 The older `disabledPlugins` array still loads but is deprecated: when present, it alone

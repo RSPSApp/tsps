@@ -643,6 +643,7 @@ test("a test account's onboarding skip ends an unstarted tutorial at the world's
   const { player: done } = tutorialPlayer(STEP.COMPLETED, 3200, 3200);
   PluginManager.emitCustomEvent("account:skip-onboarding", { player: done });
   assert.deepEqual([done.getLocation().getX(), done.getLocation().getY()], [3200, 3200]);
+});
 
 test("the Magic Instructor's leaving talk shows the captured Adventurer Jon box and moves on to 680 on its last line", () => {
   const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");

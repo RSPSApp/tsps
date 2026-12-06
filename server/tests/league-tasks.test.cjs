@@ -1412,3 +1412,12 @@ test("Trailblazer League 2020: 50 red chinchompas count in Kandarin only", (t) =
   catchOne();
   assert.ok(completed(player).includes("catch-50-red-chinchompas-in-kandarin"));
 });
+
+test("the Zanaris advanced jutting wall completes 'Take the Advanced Shortcut to the Cosmic Altar'; the medium one does not (Trailblazer Reloaded)", () => {
+  const walker = character("cosmicshortcut");
+  const cross = (shortcut) => { for (const handler of custom["agility:obstacle"] ?? []) handler({ player: walker, objectId: 17002, shortcut, location: { x: 2400, y: 4404, z: 0 } }); };
+  cross("Jutting wall (Zanaris, medium)");
+  assert.ok(!completed(walker).includes("take-the-advanced-shortcut-to-the-cosmic-altar"));
+  cross("Jutting wall (Zanaris, advanced)");
+  assert.ok(completed(walker).includes("take-the-advanced-shortcut-to-the-cosmic-altar"));
+});

@@ -5,6 +5,7 @@
  * - A gold ring used on the Volcanic Forge is lost ("My Precious!!! NOOOOO!!!", Wiki: Gold ring;
  *   the punching goblin is not spawned).
  * - A herring used on the Grand Tree's doors: "It can't be done!" (Wiki: Grand Tree).
+ * - A Clueless scroll read: "You attempt to make out the text, but it makes no sense whatsoever." (Wiki: Clueless scroll).
  * - Purple sweets used on a ghast are eaten by it (ours: the Wiki gives no line).
  * Each emits "novelty:used" { player, use }.
  */
@@ -88,6 +89,10 @@ function herringOnGrandTree(event) {
   used(event.player, "herring-on-grand-tree");
 }
 
+function readCluelessScroll({ player }) {
+  player.sendMessage("You attempt to make out the text, but it makes no sense whatsoever.");
+}
+
 function onNpc(event) {
   const { player, itemId } = event;
   if (!PURPLE_SWEETS.includes(itemId) || event.definition?.getName?.() !== "Ghast") return;
@@ -108,6 +113,7 @@ module.exports = {
     api.onPlayerLogin(restoreLight);
     api.onItemOnObject("Gold ring", "Volcanic Forge", loseRing, { noted: false });
     for (const herring of ["Raw herring", "Herring"]) api.onItemOnObject(herring, "Tree Door", herringOnGrandTree, { noted: false });
+    api.onItemAction("Clueless scroll", { Read: readCluelessScroll });
     api.onItemOnNpc(onNpc);
   },
 };

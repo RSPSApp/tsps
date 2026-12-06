@@ -21,6 +21,7 @@ const ISLAND = { minX: 2500, maxX: 2548, minY: 4758, maxY: 4798 };
 const ISLAND_ARRIVALS = [[2527, 4778], [2528, 4772]]; // rsprox 73, 1718
 const ISLAND_TELEPORT_TICKS = 3;
 const ISLAND_TELEPORT_SOUND = 200;
+const ISLAND_BOB = [2524, 4777]; // His npc-spawns.json tile: he stays there (Wiki).
 const FISHING_SPOT = 23114;
 const UNCOOK_POT = 23113;
 const PORTAL = 23115;
@@ -127,7 +128,7 @@ module.exports = function attach(api, Events) {
     for (const page of pages) {
       if (page.box) builder.add(new api.core.StatementDialogue(index++, page.box));
       else if (page.me) builder.add(new api.core.PlayerDialogue(index++, page.text, page.anim));
-      else builder.add(new api.core.NpcDialogue(index++, page.npc, page.text, undefined, page.anim));
+      else builder.add(new api.core.NpcDialogue(index++, page.npc, page.text, undefined, page.anim ?? headDefault(page.npc)));
     }
     if (options) {
       builder.add(new api.core.ActionDialogue(index++, {
@@ -142,6 +143,12 @@ module.exports = function attach(api, Events) {
       } }));
     } else builder.add(new api.core.EndDialogue(index));
     player.getDialogueManager().startDialogues(builder);
+  }
+
+  // Every recorded Bob line uses one of his own head animations (555, 567, 609, 562; rsprox 73,
+  // 1718, 100688). The calm default leaves his cat head glitched, so unrecorded lines use 567.
+  function headDefault(npc) {
+    return [N.EVIL_BOB, N.EVIL_BOB_2, N.EVIL_BOB_3].includes(npc) ? PLAIN : undefined;
   }
 
   function after(player, ticks, action) {
@@ -159,6 +166,11 @@ module.exports = function attach(api, Events) {
     player.performAnimation(new api.core.Animation(TELEPORT_ANIMATION));
     player.performGraphic(new api.core.Graphic(TELEPORT_GRAPHIC));
     player.getPacketSender().sendSound(sound, 1, 0);
+  }
+
+  /** Ends the teleport animation on landing; 714 otherwise holds its last, shrunk frame (#7444). */
+  function landed(player) {
+    player.performAnimation(api.core.Animation.DEFAULT_RESET_ANIMATION ?? new api.core.Animation(65535));
   }
 
   // Two definitions share the cat so the natural scheduler offers either half at random and
@@ -198,6 +210,7 @@ module.exports = function attach(api, Events) {
     teleportEffects(player, ISLAND_TELEPORT_SOUND);
     after(player, ISLAND_TELEPORT_TICKS, () => {
       const [x, y] = ISLAND_ARRIVALS[Math.floor(Math.random() * ISLAND_ARRIVALS.length)];
+      landed(player);
       teleport({ kind: "evilbob", arrive: { x, y, z: 0 }, teleportRefusal: REFUSAL, onStart: enterIsland });
     });
   }
@@ -371,6 +384,7 @@ module.exports = function attach(api, Events) {
     }
     session.data.leaving = true;
     const player = session.player;
+    player.setPositionToFace(new api.core.Location(ISLAND_BOB[0], ISLAND_BOB[1], 0));
     player.performAnimation(new api.core.Animation(RASPBERRY_ANIMATION, RASPBERRY_ANIMATION_DELAY));
     Teleports.later(session, PORTAL_SAY_TICKS, () => player.forceChat("Be seeing you!"));
     Teleports.later(session, PORTAL_TELEPORT_TICKS, () => teleportEffects(player, ISLAND_TELEPORT_SOUND));
@@ -383,6 +397,7 @@ module.exports = function attach(api, Events) {
     const magic = player.getSkillManager().getMaxLevel(api.core.Skill.MAGIC);
     const skill = magic >= MAGIC_XP_LEVEL && Math.random() < 0.5 ? api.core.Skill.MAGIC : api.core.Skill.FISHING;
     Teleports.finish(session, { completed: true });
+    landed(player);
     player.getSkillManager().addExperience(skill, ISLAND_XP, true);
     say(player, [
       { me: true, text: "Now what was that all about? Did any of that really happen?", anim: 555 },
@@ -508,12 +523,15 @@ module.exports = function attach(api, Events) {
 
   function startPrison(player, teleport) {
     teleportEffects(player, PRISON_TELEPORT_SOUND);
-    after(player, PRISON_TELEPORT_TICKS, () => teleport({
-      kind: "prison",
-      arrive: { x: PRISON_ARRIVAL[0], y: PRISON_ARRIVAL[1], z: 0 },
-      teleportRefusal: REFUSAL,
-      onStart: enterPrison,
-    }));
+    after(player, PRISON_TELEPORT_TICKS, () => {
+      landed(player);
+      teleport({
+        kind: "prison",
+        arrive: { x: PRISON_ARRIVAL[0], y: PRISON_ARRIVAL[1], z: 0 },
+        teleportRefusal: REFUSAL,
+        onStart: enterPrison,
+      });
+    });
   }
 
   function enterPrison(session) {

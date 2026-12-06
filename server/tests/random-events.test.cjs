@@ -2194,6 +2194,7 @@ test('Evil Bob island: nets on the ground, servant cutscene, fish, uncook, feed,
   h.ticks(3);
   const session = Teleports.sessionOf(p);
   assert.ok(session, 'on the island three ticks later');
+  assert.equal(p.animation, 65535, 'the teleport animation ends on landing (#7444)');
   assert.equal(p.messages.at(-1), ' <br>Welcome to ScapeRune.');
   assert.deepEqual(pageTexts(p).slice(0, 3), ['Huh?', 'Where am I?', 'On my island.']);
   assert.equal(h.drops.filter(drop => drop.getItem().getId() === 6209).length, 7, 'seven nets lie on the island');
@@ -2236,12 +2237,14 @@ test('Evil Bob island: nets on the ground, servant cutscene, fish, uncook, feed,
   p.levels.set(apiSkillMagic(h), 1);
   assert.equal(fireRaw(h, 'objectRaw', { player: p, object: { getId: () => 23115,
     getLocation: () => new Location(2523, 4777, 0) } }), true);
-  assert.equal(p.animation, 2110, 'a raspberry at the servant');
+  assert.equal(p.animation, 2110, 'a raspberry at Evil Bob');
+  assert.deepEqual([p.face.getX(), p.face.getY()], [2524, 4777], 'turned to Bob first (rsprox 73, 100688: face east)');
   h.ticks(3);
   assert.equal(p.chat, 'Be seeing you!');
   h.ticks(5);
   assert.equal(p.xp.get(apiSkillFishing(h)), 650);
   assert.equal(Teleports.sessionOf(p), undefined);
+  assert.equal(p.animation, 65535, 'home without the shrunk teleport frame');
   assert.equal(p.getInventory().containsNumber(6209), false, 'the net stays behind');
   assert.deepEqual(pageTexts(p), ['Now what was that all about? Did any of that really happen?',
     "You feel somehow that you've become better at Fishing."]);

@@ -477176,10 +477176,7 @@
           "text": "If the player has given a Cadava potion to Juliet:",
           "steps": [
             {
-              "npc": "Oh to be a father in the times of whiskey."
-            },
-            {
-              "npc": "I sing and I drink and I wake up in gutters."
+              "npc": "Oh, to be a father in the times of whiskey! I sing and I drink and I wake up in gutters."
             },
             {
               "type": "random",
@@ -477187,6 +477184,9 @@
                 {
                   "text": "Dialogue 1",
                   "steps": [
+                    {
+                      "player": "Good morning."
+                    },
                     {
                       "npc": "Top of the morning to you."
                     }
@@ -1041184,7 +1041184,7 @@
         {
           "type": "line",
           "speaker": "Draul Leptoc",
-          "text": "Do you live here? If so, how's about a couple of hundred gold towards the rent eh? Pay your share I say...you don't want to be like that freeloading Romeo!",
+          "text": "Do you live here? If so, how's about a couple of hundred gold towards the rent eh? Pay your share I say...you don't want to be a freeloader like Romeo!",
           "speaker_ids": [
             5039
           ]
@@ -1041202,7 +1041202,7 @@
         {
           "type": "line",
           "speaker": "Father Lawrence",
-          "text": "Can't you see that I'm in the middle of a Sermon?!",
+          "text": "Can't you see that I'm in the middle of a sermon?!",
           "speaker_ids": [
             5038
           ]
@@ -1041246,7 +1041246,7 @@
         {
           "type": "line",
           "speaker": "Father Lawrence",
-          "text": "Ok, ok...what do you want so I can get rid of you and continue with my sermon?",
+          "text": "Ok, okay... what do you want so I can get rid of you and continue with my sermon?",
           "speaker_ids": [
             5038
           ]
@@ -1041263,7 +1041263,7 @@
           ]
         },
         {
-          "player": "Yes, very confused....Anyway, Romeo wishes to be married to Juliet! She must be rescued from her father's control!"
+          "player": "Yes, very confused.... Anyway, Romeo wishes to be married to Juliet! She must be rescued from her father's control!"
         },
         {
           "type": "line",
@@ -1041274,18 +1041274,18 @@
           ]
         },
         {
-          "player": "Dead! Sounds a bit creepy to me...but please, continue."
+          "player": "Dead! Sounds a bit creepy to me... but please, continue."
         },
         {
           "type": "line",
           "speaker": "Father Lawrence",
-          "text": "The potion will only make Juliet 'appear' dead...then she'll be taken to the crypt...",
+          "text": "The potion will only make Juliet 'appear' dead... then she'll be taken to the crypt...",
           "speaker_ids": [
             5038
           ]
         },
         {
-          "player": "Crypt! Again...very creepy! You must have some strange hobbies."
+          "player": "Crypt! Again... very creepy! You must have some strange hobbies."
         },
         {
           "type": "line",
@@ -1041311,6 +1041311,9 @@
               "speaker_ids": [
                 5038
               ]
+            },
+            {
+              "player": "I'll get right on it."
             }
           ],
           "id": "y_2pVF"
@@ -1041657,10 +1041660,10 @@
                                   ]
                                 },
                                 {
-                                  "text": "Ok, thanks.",
+                                  "text": "Okay, thanks.",
                                   "steps": [
                                     {
-                                      "player": "Ok, thanks."
+                                      "player": "Okay, thanks."
                                     }
                                   ]
                                 }
@@ -1041998,7 +1042001,7 @@
             {
               "type": "line",
               "speaker": "Father Lawrence",
-              "text": "Good! Good work! Ok, take it to Juliet, she's expecting you. I'll talk to Romeo and make sure he knows what to do.",
+              "text": "Good! Good work! Okay, take it to Juliet, she's expecting you. I'll talk to Romeo and make sure he knows what to do.",
               "speaker_ids": [
                 5038
               ]

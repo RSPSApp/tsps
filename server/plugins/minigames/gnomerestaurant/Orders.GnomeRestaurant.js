@@ -110,8 +110,12 @@ function tokenItems(player) {
   return Math.max(0, Math.min(MAX_TOKEN_ITEMS, Math.floor(creditsOf(player) / CREDITS_PER_TOKEN)));
 }
 
-/** Give the token once 12 credits are stored, when the player has none and room to carry it. */
+/**
+ * Give the token once 12 credits are stored, when the player has none and room to carry it.
+ * An order already on its way owns the credits, so it must not mint a second token.
+ */
 function ensureToken(player) {
+  if (pendingDeliveries.has(player)) return false;
   if (creditsOf(player) < CREDITS_PER_TOKEN || ownsToken(player)) return false;
   if (player.getInventory().getFreeSlots() < 1) {
     player.sendMessage(TOKEN_SPACE_LINE);
@@ -340,9 +344,9 @@ function nearbyTile(player) {
 }
 
 /**
- * Activate: spend the token and order one gnome food per 12 credits, up to ten (Wiki). The
- * token is consumed now; if the order cannot be delivered (no tile, logout, disconnect) the
- * token and its credits go back.
+ * Activate: order one gnome food per 12 credits, up to ten (Wiki). Only the token is consumed
+ * now: the credits stay on the player until the food is handed over, so a save or crash in the
+ * window can't lose them. Logout, disconnect or death returns the token before that.
  */
 function activateToken({ player, itemId }) {
   if (itemId !== TOKEN_ID) return false;
@@ -360,16 +364,18 @@ function activateToken({ player, itemId }) {
     player.sendMessage(TIMEOUT_LINE);
     return true;
   }
-  const credits = creditsOf(player);
+  const spent = count * CREDITS_PER_TOKEN;
   player.getInventory().deleteNumber(TOKEN_ID, 1);
-  player.setAttribute(CREDITS_ATTRIBUTE, 0);
   player.sendMessage(ORDER_LINE);
   const npc = api.spawnNpc?.({
     id: core.NpcIdentifiers.MOUNTED_TERRORCHICK_GNOME,
     x: at.getX(), y: at.getY(), z: at.getZ(),
   });
-  if (npc) npc.__skipDefaultRespawn = true;
-  scheduleFoodDelivery(player, { count, credits, npc });
+  if (npc) {
+    npc.__skipDefaultRespawn = true;
+    npc.forceChat?.(`Delivery for ${player.getDisplayName?.() ?? player.getUsername?.() ?? ""}!!!`);
+  }
+  scheduleFoodDelivery(player, { count, spent, npc });
   return true;
 }
 
@@ -402,17 +408,40 @@ function deliverFood(player, order) {
     const food = pick(DATA.items.hard, Math.random);
     inventory.forceAdd(player, new core.Item(food.id, 1));
   }
-  player.sendMessage(FOOD_LINE(player.getDisplayName?.() ?? player.getUsername?.() ?? ""));
-  if (order.npc) api.removeNpc?.(order.npc);
+  // The order's credits are spent only now that its food has been handed over.
+  player.setAttribute(CREDITS_ATTRIBUTE, Math.max(0, creditsOf(player) - order.spent));
+  const name = player.getDisplayName?.() ?? player.getUsername?.() ?? "";
+  // Transcript: the line is the gnome's overhead chat, not a game message.
+  if (order.npc) {
+    order.npc.forceChat?.(FOOD_LINE(name));
+    removeNpcNextTick(order.npc);
+  } else {
+    player.sendMessage(FOOD_LINE(name));
+  }
+}
+
+/** The overhead needs a tick to render, so the gnome leaves on the next one. */
+function removeNpcNextTick(npc) {
+  const { Task, TaskManager } = core;
+  TaskManager.submit(new (class extends Task {
+    constructor() {
+      super(1, null, false);
+    }
+
+    execute() {
+      this.stop();
+      api.removeNpc?.(npc);
+    }
+  })());
 }
 
 function refundToken(player, order) {
   if (order.npc) api.removeNpc?.(order.npc);
+  // The credits were never taken, so only the token comes back.
   player.getInventory().adds(TOKEN_ID, 1);
-  player.setAttribute(CREDITS_ATTRIBUTE, order.credits);
 }
 
-/** Logout, disconnect or death before the gnome arrives returns the token and its credits. */
+/** Logout, disconnect or death before the gnome arrives returns the token; the credits never left. */
 function cancelPendingDelivery({ player }) {
   const order = pendingDeliveries.get(player);
   if (!order) return;
@@ -509,8 +538,10 @@ function awardCredits(player, amount) {
   const after = Math.min(MAX_CREDITS, before + amount);
   player.setAttribute(CREDITS_ATTRIBUTE, after);
   // The token stores the credits; only one exists at a time, however many 12s are reached.
+  // An order already on its way owns the credits, so don't hand out a second spendable token.
   let tokens = 0;
-  if (after >= CREDITS_PER_TOKEN && !ownsToken(player) && player.getInventory().getFreeSlots() > 0) {
+  if (after >= CREDITS_PER_TOKEN && !pendingDeliveries.has(player) && !ownsToken(player)
+    && player.getInventory().getFreeSlots() > 0) {
     player.getInventory().adds(TOKEN_ID, 1);
     tokens = 1;
   }

@@ -2018,6 +2018,8 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
       {skill: Skill.WOODCUTTING, tool: I.BRONZE_AXE, id: core.ObjectIdentifiers.TREE,
         action: "Chop down", resource: I.LOGS, clueFunction: "rollClueNests"},
     ]) {
+      // The skilling timer is shared: the fishing before and the mining before the chopping would otherwise make it wait.
+      require("../plugins/skills/SkillingTimer").clear(player);
       player.setLocation(new Location(3222, 3218, 0));
       player.needsPlacement = false;
       inventory.resetItems();

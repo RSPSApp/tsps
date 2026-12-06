@@ -602,8 +602,8 @@
     "steal-a-diamond-in-dorgesh-kaan": {"kind": "deed", "event": "thieving:dorgesh-chest-looted", "items": ["Uncut diamond"], "count": 1},
     "kill-6-cows-in-10-seconds": {"kind": "kill", "npcs": ["Cow"], "window": {"count": 6, "ticks": 16}},
     "read-a-clueless-scroll": {"kind": "item-op", "items": ["Clueless scroll"], "option": "read", "count": 1},
-    "use-a-lever-to-teleport-to-edgeville": {"kind": "object-op", "objectIds": [1815], "option": "edgeville", "count": 1},
-    "reach-the-lighthouse-via-stepping-stones": {"kind": "shortcut", "shortcuts": ["Basalt rocks (Lighthouse)"], "count": 1},
+    "use-a-lever-to-teleport-to-edgeville": {"kind": "deed", "event": "levers:landed", "where": {"objectId": 1815, "option": "edgeville"}, "count": 1},
+    "reach-the-lighthouse-via-stepping-stones": {"kind": "deed", "event": "agility:obstacle", "where": {"shortcut": "Basalt rocks (Lighthouse)", "objectId": 4559}, "count": 1},
     "equip-a-matching-tribal-mask-and-broodoo-shield": {"kind": "equip-any-set", "sets": [[[6335], [6215, 6216, 6217, 6218, 6219, 6220, 6221, 6222, 6223, 6224, 6225, 6226, 6227, 6228, 6229, 6230, 6231, 6232, 6233, 6234, 6235, 6236]], [[6337], [6237, 6238, 6239, 6240, 6241, 6242, 6243, 6244, 6245, 6246, 6247, 6248, 6249, 6250, 6251, 6252, 6253, 6254, 6255, 6256, 6257, 6258]], [[6339], [6259, 6260, 6261, 6262, 6263, 6264, 6265, 6266, 6267, 6268, 6269, 6270, 6271, 6272, 6273, 6274, 6275, 6276, 6277, 6278, 6279, 6280]]]}
   },
   "5": {

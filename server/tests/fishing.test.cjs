@@ -2052,6 +2052,52 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
       }
     }
   }
+  // A roll in one gathering skill delays the first roll in another, through the plugins: mine a rock, click a
+  // tree at once, and the first log comes later than with the timer clear (the tree is ours, so no rock respawn replaces it).
+  async function checkSharedTimer() {
+    const Timer = require("../plugins/skills/SkillingTimer");
+    const tree = core.ObjectIdentifiers.TREE;
+    const rock = core.CacheDefinitions.getLocId("copperrock1");
+    for (const skill of [Skill.MINING, Skill.WOODCUTTING]) {
+      skills.setExperience(skill, SkillManager.getExperienceForLevel(30));
+      skills.setMaxLevel(skill, 30);
+      skills.setCurrentLevel(skill, 30, true);
+    }
+    const firstLog = async (afterMining) => {
+      Timer.clear(player);
+      player.setLocation(new Location(3222, 3218, 0));
+      player.needsPlacement = false;
+      inventory.resetItems();
+      inventory.add(new Item(I.BRONZE_PICKAXE), true);
+      inventory.add(new Item(I.BRONZE_AXE), true);
+      const objects = [new core.GameObject(rock, new Location(3223, 3218, 0), 10, 0, null), new core.GameObject(tree, new Location(3221, 3218, 0), 10, 0, null)];
+      for (const object of objects) core.ObjectManager.register(object, true);
+      const prior = Math.random;
+      Math.random = () => 0.02;
+      try {
+        if (afterMining) {
+          await packet({type: "object_option", id: rock, x: 3223, y: 3218, action: "Mine"});
+          for (let i = 0; i < 20 && inventory.getAmount(I.COPPER_ORE) === 0; i++) World.process();
+          assert.ok(inventory.getAmount(I.COPPER_ORE) >= 1);
+        }
+        await packet({type: "object_option", id: tree, x: 3221, y: 3218, action: "Chop down"});
+        let ticks = 0;
+        while (ticks < 30 && inventory.getAmount(I.LOGS) === 0) { World.process(); ticks++; }
+        assert.ok(inventory.getAmount(I.LOGS) >= 1);
+        return ticks;
+      } finally {
+        Math.random = prior;
+        skills.stopSkillable();
+        for (const object of objects) core.ObjectManager.deregister(object, true);
+        player.setLocation(new Location(3218, 3218, 0));
+        player.needsPlacement = false;
+        World.process();
+      }
+    };
+    const alone = await firstLog(false);
+    const afterMine = await firstLog(true);
+    assert.ok(afterMine > alone, `chopping right after a mining roll waits for the shared timer (${afterMine} ticks vs ${alone})`);
+  }
   async function checkBirdhouse(enabled) {
     // Use a real cache-defined birdhouse base, placement, seeds, time-advance
     // event and Empty action. The fixture places the object at a test location;
@@ -2238,6 +2284,7 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
   assert.notEqual(vesselPolicy(), false);
   await checkAerialPolicy(true);
   await checkMiningAndWoodcutting(true);
+  await checkSharedTimer();
   await checkBirdhouse(true);
   await checkDriftNet(true);
   player.setLocation(new Location(3104, 3424, 0));

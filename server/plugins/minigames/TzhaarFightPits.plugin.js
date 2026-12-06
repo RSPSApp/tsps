@@ -131,6 +131,31 @@ function runGame() {
   }
 }
 
+/**
+ * Put a fighter back in the waiting room and close the arena HUD. Used when a game ends or a
+ * fighter forfeits; the winner is left in the arena, as the Wiki lets them wait there for the
+ * next game.
+ */
+function restoreFighter(player) {
+  present.delete(player);
+  if (player.isRegistered?.() === false) return;
+  if (inside(player, ARENA)) player.moveTo(tile(WAITING_DROP));
+  const sender = player.getPacketSender?.();
+  sender?.sendPlayerOption(ATTACK_OPTION_SLOT, "", false);
+  sender?.closeSubInterface(OVERLAY_HUD_UID);
+}
+
+/**
+ * A fighter leaves before the game ends (logout, disconnect or a walk out of the arena): they
+ * forfeit rather than counting as defeated, and the last remaining fighter wins.
+ */
+function forfeitFight(player) {
+  if (state.phase !== "active" || !state.participants.delete(player)) return;
+  restoreFighter(player);
+  const remaining = alive();
+  if (remaining.length <= 1) endGame(remaining[0] ?? null);
+}
+
 // The last one standing takes Tokkul worth the combat levels of everyone beaten this game,
 // and the red champion skull.
 function endGame(winner) {
@@ -140,6 +165,11 @@ function endGame(winner) {
     if (player !== winner && player.isRegistered() && player.getHitpoints() <= 0) {
       state.defeatedLevels += player.getSkillManager().getCombatLevel();
     }
+  }
+  // Restore everyone the game leaves behind. The winner stays in the arena (Wiki), but an
+  // abandoned game has nobody to keep there.
+  for (const player of [...state.participants]) {
+    if (player !== winner || !winner) restoreFighter(player);
   }
   state.monsters.forEach((npc) => api.removeNpc(npc));
   state.monsters.clear();
@@ -324,10 +354,11 @@ function championHitByMonster({ attacker, target }) {
   if (attacker?.isNpc?.() && target?.isPlayer?.()) dropChampionSkull({ player: target.getAsPlayer() });
 }
 
-// Runs before the logout save: a fighter logging out comes back in the waiting room, not
-// mid-fight in the arena.
-function leaveArenaOnLogout({ player }) {
-  if (inside(player, ARENA)) player.moveTo(tile(WAITING_DROP));
+// Runs before the logout save: a fighter logging out or disconnecting forfeits and comes back
+// in the waiting room, not mid-fight in the arena.
+function leavePitsOnLogout({ player }) {
+  forfeitFight(player);
+  if (inside(player, ARENA)) restoreFighter(player);
 }
 
 /**
@@ -349,10 +380,11 @@ module.exports = {
   description: "Adds the TzHaar Fight Pits: a waiting room, player-versus-player rounds against a champion, spawning monsters, gas and an XP toggle.",
   members: true,
   _test: {
-    enterArena, leaveArena, ATTACK_OPTION_SLOT, endGame, dropChampionSkull,
+    enterArena, leaveArena, ATTACK_OPTION_SLOT, endGame, dropChampionSkull, forfeitFight, restoreFighter,
     championTeleports, championChangesGear, championPrays, championHitByMonster, processPits,
     fightPitXpEnabled, noteXpPrompt, chooseXpToggle, blockFightPitXp, XP_DISABLED_ATTRIBUTE,
     isChampion: (player) => champions.has(player),
+    state,
   },
   register(pluginApi) {
     api = pluginApi;
@@ -377,7 +409,8 @@ module.exports = {
     pluginApi.onCustomEvent("combat:safe-pvp", describeSafePvp);
     pluginApi.onCustomEvent("presets:can-use", noPresetsInPits);
     pluginApi.onPlayerLogout(dropChampionSkull);
-    pluginApi.onPlayerLogout(leaveArenaOnLogout);
+    pluginApi.onPlayerLogout(leavePitsOnLogout);
+    pluginApi.onPlayerDisconnect(leavePitsOnLogout);
     pluginApi.onCanTeleport(championTeleports);
     pluginApi.onCanEquip(championChangesGear);
     pluginApi.onCanUnequip(championChangesGear);

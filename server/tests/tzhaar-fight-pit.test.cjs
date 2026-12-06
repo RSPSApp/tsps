@@ -44,8 +44,25 @@ function fighter(name, at = ARENA_TILE) {
     getInventory: () => ({ adds: (id, amount) => { if (id === core.ItemIdentifiers.TOKKUL) player.tokkul += amount; } }),
     setSkullTimer: (ticks) => { player.skullTicks = ticks; },
     setSkullIconOverride: (icon, always) => { player.skullIcon = icon; player.skullIconAlways = always === true; },
+    options: [], closed: [],
+    getPacketSender: () => ({
+      sendPlayerOption: (slot, option, enabled) => player.options.push([slot, option, enabled]),
+      closeSubInterface: (uid) => player.closed.push(uid),
+      sendSubInterface: () => {},
+      sendConfig: () => ({ sendString: () => {} }),
+      sendString: () => {},
+    }),
   };
   return player;
+}
+
+/** Clear the shared game between cases that drive it directly. */
+function resetPit() {
+  T.state.phase = 'idle';
+  T.state.ticks = 0;
+  T.state.participants.clear();
+  T.state.monsters.clear();
+  T.state.defeatedLevels = 0;
 }
 
 /** A fresh champion, crowned by the game's end. */
@@ -156,6 +173,55 @@ test('TzHaar-Mej-Kah toggles combat experience inside the arena', () => {
   player.setAttribute(T.XP_DISABLED_ATTRIBUTE, true);
   T.blockFightPitXp(outside);
   assert.equal(outside.allow, null, 'nothing is blocked outside the arena');
+});
+
+test('the end of a game restores the loser to the waiting room and leaves the winner in the arena', () => {
+  resetPit();
+  const winner = fighter('winner'), loser = fighter('loser');
+  T.state.phase = 'active';
+  T.state.participants = new Set([winner, loser]);
+  T.endGame(winner);
+  assert.equal(T.state.participants.size, 0, 'the game is cleared');
+  assert.equal(T.state.phase, 'idle');
+  assert.deepEqual([winner.getLocation().getX(), winner.getLocation().getY()], ARENA_TILE, 'the winner may wait for the next game');
+  assert.deepEqual([loser.getLocation().getX(), loser.getLocation().getY()], [2399, 5170], 'the loser is put back in the waiting room');
+  assert.deepEqual(loser.options.at(-1), [T.ATTACK_OPTION_SLOT, '', false], 'the attack option is removed');
+  assert.deepEqual(loser.closed, [(161 << 16) | 8], 'the arena HUD is closed');
+});
+
+test('an abandoned game with no winner clears everyone out of the arena', () => {
+  resetPit();
+  const a = fighter('a'), b = fighter('b');
+  T.state.phase = 'active';
+  T.state.participants = new Set([a, b]);
+  T.endGame(null);
+  for (const player of [a, b]) {
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2399, 5170]);
+  }
+  assert.equal(T.state.participants.size, 0);
+  assert.equal(T.state.phase, 'idle');
+});
+
+test('a disconnect forfeits: the remaining fighter wins without counting the leaver as defeated', () => {
+  resetPit();
+  const leaver = fighter('leaver'), winner = fighter('winner');
+  T.state.phase = 'active';
+  T.state.participants = new Set([leaver, winner]);
+  T.forfeitFight(leaver);
+  assert.equal(T.state.phase, 'idle', 'the last fighter wins');
+  assert.equal(T.state.participants.size, 0);
+  assert.equal(winner.tokkul, 0, 'a forfeit is not a kill and pays no Tokkul for it');
+  assert.deepEqual([winner.getLocation().getX(), winner.getLocation().getY()], ARENA_TILE, 'the winner stays');
+  assert.deepEqual([leaver.getLocation().getX(), leaver.getLocation().getY()], [2399, 5170], 'the leaver is restored');
+  assert.equal(leaver.closed.at(-1), (161 << 16) | 8, 'the leaver\'s HUD is closed');
+});
+
+test('a forfeit outside an active game changes nothing', () => {
+  resetPit();
+  const player = fighter('idle');
+  T.forfeitFight(player);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], ARENA_TILE);
+  assert.equal(T.state.phase, 'idle');
 });
 
 test('no preset in the waiting room or the arena: the Fight Pits are fought in your own gear', () => {

@@ -276,7 +276,7 @@
     "bankersNote": { "league": [4, 5], "key": "bankers-note", "toolName": "Banker's note" },
     "clueCompass": { "league": 5, "key": "clue-compass", "toolName": "Clue compass" },
     "crystalOfMemories": {
-      "league": 4, "key": "crystal-of-memories", "tool": 50006, "toolName": "Crystal of memories", "cooldownMinutes": 6, "levelsPerMinute": 300,
+      "league": [2, 4], "noCooldownLeagues": [2], "key": "crystal-of-memories", "tool": 50006, "toolName": "Crystal of memories", "cooldownMinutes": 6, "levelsPerMinute": 300,
       "_comment": "Wiki 'Crystal of Echoes' (past appearances: Trailblazer Reloaded) and 'Trailblazer Reloaded League/Relics' tier 3: handed out with the tier 3 relic, whichever is chosen, it teleports back to where the player last teleported from (not from an instance), with a 6 minute cooldown less 1 minute for every 300 total levels (none at 1,800). Custom item 50006 over the Crystal of Echoes; the lines and Teleport-back as its only option are ours."
     },
     "totalRecall": { "league": 5, "key": "total-recall", "toolName": "Crystal of Echoes" },
@@ -523,8 +523,9 @@
               "name": "Last Recall",
               "icon": 26,
               "description": "- Grants a crystal of memories that returns you to where you last teleported from.",
-              "grants": [],
-              "_note": "No effect yet; the crystal is not in this cache."
+              "grants": [50006],
+              "requiresBank": true,
+              "_note": "The same crystal as Trailblazer Reloaded's (custom item 50006), with no cooldown (the 2020 page names none). The Wiki's excluded places (Agility Pyramid, Entrana, underwater Fossil Island, Mogre Camp, Pyramid Plunder: Last Recall (Trailblazer)) apply here too, through the shared `recallAllowed` (Shattered's `noRecall`)."
             }
           ]
         },

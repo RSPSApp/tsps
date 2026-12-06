@@ -31,6 +31,17 @@ takes the entry labelled `Melee` (6) as the insulated melee maximum and the entr
 contains `without insulated boots` (15) as the uninsulated one. Data from before the file
 falls back to the Wiki's 6 and 15.
 
+## On-click hostility
+
+The Wiki says a clicked Killerwatt immediately grows limbs and becomes hostile, and that
+clicking one "quite far away" then walking off is the melee break. `Killerwatt.plugin.js`
+registers `onNpcAttackOption`: for forms 470/469 only, when the click's real permission check
+allows the attack (Slayer, area, single combat), it wakes the ball and gives the monster the
+clicker as its target. It keeps the target with `combat:keep-target` out to the Wiki's 20-tile
+aggression range, and a per-player process hook drops it once the target is gone, dead, on
+another plane or farther than 20 tiles. The check is called without the combat method so a
+spell's own `canCast` cannot send its refusal a second time.
+
 ## Not done
 
 - **The ranged attack.** The Wiki says Killerwatts cast a ranged attack from up to 13 tiles

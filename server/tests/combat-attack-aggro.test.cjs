@@ -6,35 +6,56 @@
 // must not turn it.
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
+const path = require("node:path");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const Killerwatt = require("../plugins/npcs/Killerwatt.plugin");
 
 const core = PluginManager.getCoreApi();
 let attackOption = null;
+let playerProcess = null;
+let logout = null;
+let permissionArgs = null;
 
-before(() => {
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
   Killerwatt.register({
     core,
     onCombatHitDamage() {},
     onNpcAttackOption(handler) { attackOption = handler; },
+    onPlayerProcess(handler) { playerProcess = handler; },
+    onPlayerLogout(handler) { logout = handler; },
+    onPlayerDeath() {},
+    onNpcDeath() {},
   });
 });
 
-function player() {
-  return { isPlayer: () => true, getAsPlayer: () => player };
+function player(distance = 1) {
+  const self = {
+    isPlayer: () => true,
+    getAsPlayer: () => self,
+    getLocation: () => ({ getZ: () => 0, getDistance: () => distance }),
+  };
+  return self;
 }
 
 function killerwatt(id = 470) {
+  const flags = new Set();
   const self = {
     id,
     target: null,
     attacks: 0,
+    flags,
     getId: () => self.id,
+    getLocation: () => ({ getZ: () => 0, getDistance: (other) => other?.getDistance?.() ?? 0 }),
+    setFlag: (flag) => flags.add(flag),
+    removeFlag: (flag) => flags.delete(flag),
     getCombat: () => ({
       getTarget: () => self.target,
       attack: (who) => { self.target = who; self.attacks++; },
+      reset: () => { self.target = null; },
     }),
   };
   return self;
@@ -44,7 +65,7 @@ function allowed(response) {
   const original = core.CombatFactory.canAttackPermission;
   const getMethod = core.CombatFactory.getMethod;
   core.CombatFactory.getMethod = () => null;
-  core.CombatFactory.canAttackPermission = () => response;
+  core.CombatFactory.canAttackPermission = (...args) => { permissionArgs = args; return response; };
   return () => {
     core.CombatFactory.canAttackPermission = original;
     core.CombatFactory.getMethod = getMethod;
@@ -57,6 +78,13 @@ test("clicking a Killerwatt turns it on the player before any hit lands", () => 
   try { attackOption({ player: p, npc }); } finally { restore(); }
   assert.equal(npc.attacks, 1);
   assert.equal(npc.getCombat().getTarget(), p);
+});
+
+test("the click permission check does not pass the combat method", () => {
+  const p = player(), npc = killerwatt();
+  const restore = allowed(core.CanAttackResponse.CAN_ATTACK);
+  try { attackOption({ player: p, npc }); } finally { restore(); }
+  assert.equal(permissionArgs.length, 2, "method omitted so canCast cannot send its refusal twice");
 });
 
 test("a refused attack does not turn it", () => {
@@ -79,4 +107,27 @@ test("another monster and a Killerwatt already fighting someone are left alone",
   const restoreBusy = allowed(core.CanAttackResponse.CAN_ATTACK);
   try { attackOption({ player: p, npc: busy }); } finally { restoreBusy(); }
   assert.equal(busy.attacks, 0, "a monster already fighting someone keeps its target");
+});
+
+test("the click holds the target to the Wiki's 20-tile range and then lets it go", () => {
+  const p = player(1), npc = killerwatt();
+  const restore = allowed(core.CanAttackResponse.CAN_ATTACK);
+  try { attackOption({ player: p, npc }); } finally { restore(); }
+  assert.equal(npc.flags.has("combat:keep-target"), true, "a far click keeps its target");
+
+  const far = player(21);
+  npc.target = far;
+  playerProcess({ player: far });
+  assert.equal(npc.flags.has("combat:keep-target"), false, "the 20-tile leash clears it");
+  assert.equal(npc.getCombat().getTarget(), null);
+});
+
+test("logging out ends the Killerwatt chase for that player", () => {
+  const p = player(1), npc = killerwatt();
+  const restore = allowed(core.CanAttackResponse.CAN_ATTACK);
+  try { attackOption({ player: p, npc }); } finally { restore(); }
+  assert.equal(npc.getCombat().getTarget(), p);
+  logout({ player: p });
+  assert.equal(npc.flags.has("combat:keep-target"), false);
+  assert.equal(npc.getCombat().getTarget(), null);
 });

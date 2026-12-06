@@ -10,6 +10,8 @@
  */
 const KILLERWATT_NAME = "Killerwatt";
 const KILLERWATT_IDS = new Set([470, 469]); // idle ball and armed form
+const KEEP_TARGET_FLAG = "combat:keep-target";
+const AGGRESSION_RANGE = 20; // Wiki: max range 7 + attack range 13
 const INSULATED_BOOTS_NAME = "Insulated boots";
 const INSULATED_MELEE_LABEL = "Melee";
 const UNINSULATED_LABEL_PART = "without insulated boots";
@@ -18,6 +20,8 @@ const FALLBACK_INSULATED_MELEE_MAX_HIT = 6;
 const FALLBACK_UNINSULATED_MAX_HIT = 15;
 
 let core = null;
+/** Engaged Killerwatts, for the per-player leash and logout cleanup. */
+const engaged = new Set();
 
 function wearsInsulatedBoots(player) {
   const boots = player.getEquipment().get(core.Equipment.FEET_SLOT);
@@ -63,9 +67,48 @@ function engageOnAttackOption({ player, npc }) {
   if (!player || !npc || !KILLERWATT_IDS.has(npc.getId?.())) return;
   const combat = npc.getCombat?.();
   if (!combat || combat.getTarget() != null) return;
-  const method = core.CombatFactory.getMethod(player);
-  if (core.CombatFactory.canAttackPermission(player, npc, false, method) !== core.CanAttackResponse.CAN_ATTACK) return;
+  // Without the method: passing it runs the spell's own canCast, which sends the refusal on the
+  // click and again when the swing repeats it. Slayer, area and single-combat stay checked.
+  if (core.CombatFactory.canAttackPermission(player, npc) !== core.CanAttackResponse.CAN_ATTACK) return;
   combat.attack(player, true);
+  // The default 8-tile leash would drop a click from the "quite far away" melee-break range.
+  // Keep the target to the Wiki's 20-tile aggression range; the per-player leash below ends it.
+  npc.setFlag?.(KEEP_TARGET_FLAG);
+  engaged.add(npc);
+}
+
+/** End a chase once the player is gone, dead or beyond the Wiki's 20-tile aggression range. */
+function leash({ player }) {
+  if (!player) return;
+  for (const npc of [...engaged]) {
+    const target = npc.getCombat?.().getTarget?.();
+    if (target == null) {
+      npc.removeFlag?.(KEEP_TARGET_FLAG);
+      engaged.delete(npc);
+      continue;
+    }
+    if (target !== player) continue;
+    const samePlane = player.getLocation?.().getZ?.() === npc.getLocation?.().getZ?.();
+    const far = !samePlane || (npc.getLocation?.().getDistance?.(player.getLocation?.()) ?? 0) > AGGRESSION_RANGE;
+    if (!far) continue;
+    npc.removeFlag?.(KEEP_TARGET_FLAG);
+    npc.getCombat?.().reset?.();
+    engaged.delete(npc);
+  }
+}
+
+function forgetPlayer({ player }) {
+  for (const npc of [...engaged]) {
+    if (npc.getCombat?.().getTarget?.() !== player) continue;
+    npc.removeFlag?.(KEEP_TARGET_FLAG);
+    npc.getCombat?.().reset?.();
+    engaged.delete(npc);
+  }
+}
+
+function forgetDead({ npc }) {
+  npc?.removeFlag?.(KEEP_TARGET_FLAG);
+  engaged.delete(npc);
 }
 
 module.exports = {
@@ -76,5 +119,9 @@ module.exports = {
     core = api.core;
     api.onCombatHitDamage(scaleKillerwattHit);
     api.onNpcAttackOption(engageOnAttackOption);
+    api.onPlayerProcess(leash);
+    api.onPlayerLogout(forgetPlayer);
+    api.onPlayerDeath(forgetPlayer);
+    api.onNpcDeath(forgetDead);
   },
 };

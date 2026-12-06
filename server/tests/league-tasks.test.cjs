@@ -1333,3 +1333,11 @@ test("Dorgesh-Kaan chest loot and a six-cow window are overlay rows", () => {
   assert.deepEqual(overlay["4"]["steal-a-diamond-in-dorgesh-kaan"], { kind: "deed", event: "thieving:dorgesh-chest-looted", items: ["Uncut diamond"], count: 1 });
   assert.deepEqual(overlay["4"]["kill-6-cows-in-10-seconds"], { kind: "kill", npcs: ["Cow"], window: { count: 6, ticks: 16 } }, "10 seconds, as 5 is 8 ticks and 6 is 10");
 });
+
+test("Raging Echoes maps the deeds it shares with the other leagues (Puro-Puro crop circle, Thurgo's pie, three chickens in 6 seconds)", () => {
+  const overlay = require("../plugins/modes/data/league-task-triggers.json");
+  for (const id of ["enter-puro-puro-from-gielinor", "give-thurgo-a-redberry-pie", "kill-three-chickens-in-6-seconds"]) {
+    assert.ok(overlay["5"][id]?.kind, `league 5: ${id} is mapped`);
+    assert.deepEqual(overlay["5"][id], overlay["4"][id], `the same trigger as Trailblazer Reloaded's`);
+  }
+});

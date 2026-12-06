@@ -95,7 +95,9 @@ const TREE_LINE = "This is not the mightiest tree in the forest";
 const BLISTERWOOD_LINE = "This is indeed a mighty tree. But alas, it is not the mightiest tree in the forest.";
 
 /** Wiki (Herring, Trivia): trees with no herring line. Others that are no tree to chop (stumps, patches, roots, the house's Tree space, spirit trees) have no Chop down. */
-const NO_HERRING_LINE = /^(bloodwood|darkwood|strong yew|fallen|potted|tropical|a tropical|christmas|evergreen|mac's)|evergreen/i;
+const NO_HERRING_LINE = /bloodwood|darkwood|^(strong yew|tropical|a tropical|fallen|potted)|christmas|^(halloween|mac's) evergreen/i;
+/** The cache spells the woodcutting option many ways: Chop, Chop down, Chop-down, Cut down, Cut-Down, Cut. */
+const CHOP = /^(chop|cut)([ -]?down)?$/i;
 
 function herringOnTree(event) {
   if (event.handled || event.objectId === core.CacheDefinitions.getLocId("wom_tree")) return;
@@ -104,7 +106,7 @@ function herringOnTree(event) {
   const definition = core.ObjectDefinition.forPlayer(event.objectId, event.player);
   const name = definition?.getName?.() ?? "";
   const options = (definition?.getActions?.() ?? definition?.actions ?? []).map((option) => String(option ?? "").toLowerCase());
-  if (!/\btree\b/i.test(name) || /door|stump|patch|roots|space/i.test(name) || NO_HERRING_LINE.test(name) || !options.includes("chop down")) return;
+  if (!/\btree\b/i.test(name) || /door|stump|patch|roots|space/i.test(name) || NO_HERRING_LINE.test(name) || !options.some((option) => CHOP.test(option))) return;
   event.handled = true;
   event.player.sendMessage(/blisterwood/i.test(name) ? BLISTERWOOD_LINE : TREE_LINE);
   used(event.player, "herring-on-tree");

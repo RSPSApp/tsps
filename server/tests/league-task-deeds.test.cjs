@@ -5035,8 +5035,9 @@ test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit 
   const inventory = f.player.getInventory();
   inventory.adds(core.ItemIdentifiers.RAW_HERRING, 1);
   const useOn = (objectId) => {
-    const object = new core.GameObject(objectId, f.player.getLocation(), 10, 0);
-    const event = { player: f.player, item: new core.Item(core.ItemIdentifiers.RAW_HERRING), itemId: core.ItemIdentifiers.RAW_HERRING, slot: 0, object, objectId, handled: false };
+    const at = f.player.getLocation();
+    const object = new core.GameObject(objectId, at, 10, 0);
+    const event = { player: f.player, item: new core.Item(core.ItemIdentifiers.RAW_HERRING), itemId: core.ItemIdentifiers.RAW_HERRING, slot: 0, object, objectId, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
     PM.emitItemOnObject(event);
     return event.handled;
   };
@@ -5045,13 +5046,18 @@ test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit 
     assert.ok(!done(f, "use-a-herring-on-a-tree"), name);
   }
   assert.equal(useOn(core.ObjectIdentifiers.TREE), true);
+  const messagesBefore = f.messages.length;
+  assert.equal(useOn(1318), true, "a normal evergreen");
+  assert.equal(useOn(7941), true, "a patch-grown apple tree (Chop-down)");
+  assert.equal(useOn(37989), true, "blisterwood (Chop)");
+  assert.ok(f.messages.slice(messagesBefore).includes("This is indeed a mighty tree. But alas, it is not the mightiest tree in the forest."), "blisterwood's own line");
   assert.ok(done(f, "use-a-herring-on-a-tree"), f.messages.join(" | "));
 
   // Pray-at on Molch's altar while poisoned, through the altar plugin.
   const pray = (x, y, poisoned) => {
     f.player.getPoisonDamage = () => (poisoned ? 2 : 0);
     const object = new core.GameObject(29941, new core.Location(x, y, 0), 10, 0, null);
-    PM.emitObjectInteraction({ player: f.player, object, objectId: 29941, clickType: 1, handled: false });
+    PM.emitObjectInteraction({ player: f.player, object, objectId: 29941, location: { x, y, z: 0 }, clickType: 1, handled: false });
   };
   pray(1282, 3677, false);
   pray(1310, 3619, true);

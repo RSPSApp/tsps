@@ -2908,3 +2908,5 @@ it does not establish client audio rendering or a natural end-to-end World login
   brimstone, Granite boots: the dungeon's heat protection, see karuulm-slayer-dungeon.md). No recording of either.
   Also in batch 5: "Craft a Chaos Rune using a Chaos Core": the Chaos Altar now binds every Chaos core held as eleven essence (so 22 chaos runes each at level 74) for 85 XP
   each (Wiki: Chaos core), on the same click as any pure essence; `runecrafting:cores-bound` credits the task. No other altar takes a core. Not capture-checked.
+  And "Trade in a cat for death runes in Ardougne": the existing civilian sale (CivilianCats) announces `civilian-cats:sold` { itemId, price } once a sale really paid out
+  (a refused or full-bag sale does not); the sale itself is unchanged.

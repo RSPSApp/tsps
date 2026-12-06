@@ -5026,6 +5026,13 @@ test("Leagues IV gaps 5: Open on bone seeds raises a Skeleton Mage beside the pl
   assert.equal(mages().length, 0, "and is gone");
 });
 
+test("Leagues IV gaps 5: a cat sold to a West Ardougne civilian", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  PM.emitCustomEvent("civilian-cats:sold", { player: f.player, itemId: core.ItemIdentifiers.PET_CAT, price: 100 });
+  assert.ok(done(f, "trade-in-a-cat-for-death-runes"), f.messages.join(" | "));
+});
+
 test("Leagues IV gaps 5: a chaos core bound at the Chaos Altar", (t) => {
   const f = pactsCharacter(t, [3222, 3218, 0], [1]);
   f.player.setAttribute("league:type", 4);

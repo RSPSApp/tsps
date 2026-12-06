@@ -51,6 +51,10 @@ when Romeo walks up on his own (190), which is one sample and isn't implemented.
 - A blank box holds the chat. A tick later he mixes (animation 3283, graphic 188, area sound 1930), then speaks.
 - His own talk plays around the quest's (2042), and "Can you make potions for me?" still opens his
   potions during it (1126).
+- During A Tail of Two Cats' hat errand (its stages 30 and 40) that quest has him first, as Bone Voyage
+  already lets it.
+- Not recorded: with berries and a potion both in the pack, the berry makes a spare potion (the
+  dialogue record's branch order).
 
 **The tailored bush** `fai_varrock_cadavabush_tailored` (33183, 3264,3366) is a per-player multiloc on
 varbit 6530: 0 is two berries, 1 is one and 2 is none.
@@ -105,7 +109,8 @@ keeps stage 10.
   - the journal before the start and after completion;
   - stage 50 without the potion;
   - reclaiming the antique lamp;
-  - the quest-history varps and the quest rating (no quest sends them);
+  - the last-started and last-completed quest varbits and the quest rating (no quest sends them;
+    quest points and the completed count are sent);
   - hidelocops.
 - **fixed** Scenes and optional dialogue were missing (#1257).
 

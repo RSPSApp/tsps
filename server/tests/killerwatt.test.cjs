@@ -149,17 +149,29 @@ test("a melee attack click forces the melee chase; a ranged one does not", () =>
   attackOption({ player: melee, npc: first });
   assert.equal(first.getCurrentDefinition().getId(), Killerwatt._test.ATTACKING_KILLERWATT);
   assert.equal(Killerwatt._test.forcedMelee.has(first), true);
+  // A later melee click on the already-armed form still starts the chase.
+  Killerwatt._test.forcedMelee.delete(first);
+  attackOption({ player: melee, npc: first });
+  assert.equal(Killerwatt._test.forcedMelee.has(first), true, "an armed form can still be forced by a melee click");
 
   const second = idleNpc();
+  const far = { getLocation: () => ({ getX: () => 5, getY: () => 0, getZ: () => 0 }), getSize: () => 1 };
   const getMethod = core.CombatFactory.getMethod;
   core.CombatFactory.getMethod = () => ({ type: () => core.CombatType.RANGED });
   try {
-    attackOption({ player: {}, npc: second });
+    attackOption({ player: far, npc: second });
   } finally {
     core.CombatFactory.getMethod = getMethod;
   }
   assert.equal(second.getCurrentDefinition().getId(), Killerwatt._test.ATTACKING_KILLERWATT);
   assert.equal(Killerwatt._test.forcedMelee.has(second), false, "a ranged attack does not force the chase");
+});
+
+test("diagonal tiles are not melee reach", () => {
+  const npc = idleNpc();
+  const at = (x, y) => ({ getLocation: () => ({ getX: () => x, getY: () => y, getZ: () => 0 }), getSize: () => 1 });
+  assert.equal(Killerwatt._test.adjacent(npc, at(1, 1)), false, "a corner touch is not melee");
+  assert.equal(Killerwatt._test.adjacent(npc, at(1, 0)), true);
 });
 
 test("a hit that lands without a click still wakes the idle form", () => {
@@ -178,6 +190,6 @@ test("the attacking form's method is registered, attacks every 2 ticks, and clos
   assert.equal(method.attackDistance(npc), Killerwatt._test.RANGED_DISTANCE);
   Killerwatt._test.forcedMelee.add(npc);
   assert.equal(method.attackDistance(npc), 1);
-  method.onCombatEnded(npc);
-  assert.equal(Killerwatt._test.forcedMelee.has(npc), false);
+  method.onCombatEnded?.(npc);
+  assert.equal(Killerwatt._test.forcedMelee.has(npc), true, "the chase ends on death or leaving, not combat end");
 });

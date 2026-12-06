@@ -75,14 +75,14 @@ function footprint(mobile) {
   return [at.getX(), at.getY(), at.getX() + size - 1, at.getY() + size - 1];
 }
 
-/** Melee reach: the target touches the killerwatt's footprint along an edge or at a corner. */
+/** Melee reach: the target touches the killerwatt's footprint along an edge, not a corner. */
 function adjacent(npc, target) {
   if (npc.getLocation().getZ() !== target.getLocation().getZ()) return false;
   const [ax, ay, bx, by] = footprint(npc);
   const [cx, cy, dx, dy] = footprint(target);
   const gapX = Math.max(0, cx - bx, ax - dx);
   const gapY = Math.max(0, cy - by, ay - dy);
-  return Math.max(gapX, gapY) === 1;
+  return (gapX === 1 && gapY === 0) || (gapY === 1 && gapX === 0);
 }
 
 function isIdle(npc) {
@@ -97,22 +97,27 @@ function wake(npc) {
   return true;
 }
 
+/** A first attack from melee range, or with a melee weapon, starts the melee chase. */
+function forcesMelee(player, npc) {
+  return core.CombatFactory.getMethod(player)?.type?.() === core.CombatType.MELEE || adjacent(npc, player);
+}
+
 function attackOption(event) {
   const { player, npc } = event;
-  if (!player || !npc || !isIdle(npc)) return;
+  if (!player || !npc) return;
   wake(npc);
-  // A melee attack, even one clicked from a distance, makes it chase into melee (the melee
-  // break: click it with a melee weapon and walk away before the hit lands).
-  if (core.CombatFactory.getMethod(player)?.type?.() === core.CombatType.MELEE) forcedMelee.add(npc);
+  // Every attack on an armed form can start the chase, not only the click that wakes the ball.
+  if (forcesMelee(player, npc)) forcedMelee.add(npc);
 }
 
 /** A hit that did not come from a clicked attack (a spell splash, a multi-target hit) still wakes it. */
 function wakeOnHit({ attacker, target, combatType }) {
   if (!target?.isNpc?.()) return;
   const npc = target.getAsNpc();
-  if (!isIdle(npc)) return;
   wake(npc);
-  if (attacker?.isPlayer?.() && combatType === core.CombatType.MELEE) forcedMelee.add(npc);
+  if (attacker?.isPlayer?.() && (combatType === core.CombatType.MELEE || adjacent(npc, attacker))) {
+    forcedMelee.add(npc);
+  }
 }
 
 function combatMethod() {
@@ -152,10 +157,6 @@ function combatMethod() {
         ? Projectile.arrivalTicks(character, target, Projectile.LEGACY_MAGIC_END_BASE)
         : 0;
       return [new PendingHit(character, target, this, delay)];
-    }
-
-    onCombatEnded(character) {
-      forcedMelee.delete(character);
     }
   };
   return MethodClass;

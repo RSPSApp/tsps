@@ -80696,11 +80696,6 @@
                           "player": "I'm afraid I've lost the crunchie tray you gave to me."
                         },
                         {
-                          "type": "message",
-                          "text": "",
-                          "id": "u5fks8"
-                        },
-                        {
                           "npc": "Ok, I'll give you another one. Obviously I can't expect you to cook without the proper utensils."
                         },
                         {
@@ -118304,11 +118299,6 @@
           "type": "message",
           "text": "You show the banana to King Awowogei.",
           "id": "XMrQlq"
-        },
-        {
-          "type": "message",
-          "text": "",
-          "id": "YKRyZp"
         },
         {
           "npc": "Now that's quite the banana. Where did you get it?"
@@ -345436,11 +345426,6 @@
           "id": "5mQjA2"
         },
         {
-          "type": "message",
-          "text": "",
-          "id": "WWa1TU"
-        },
-        {
           "type": "choice",
           "options": [
             {
@@ -387387,8 +387372,9 @@
             },
             {
               "type": "message",
-              "text": "",
-              "id": "TuQUKz"
+              "text": "Warning: You can proceed into the dream, but if you die you will lose your items and have to find your way back to the island. The lectern in the dream has a right-click option to leave should you want a fast exit!",
+              "styled": "<col=800000>Warning: <col=000000>You can proceed into the dream, but if you die you will lose your <col=000000>items and have to find your way back to the island. The lectern in <col=000000>the dream has a right-click option to leave should you want a fast <col=000000>exit!",
+              "id": "IdcJie"
             },
             {
               "type": "choice",
@@ -388470,8 +388456,9 @@
         },
         {
           "type": "message",
-          "text": "",
-          "id": "wxyTP1"
+          "text": "Warning: You can proceed into the dream, but if you die you will lose your items and have to find your way back to the island. The lectern in the dream has a right-click option to leave should you want a fast exit!",
+          "styled": "<col=800000>Warning: <col=000000>You can proceed into the dream, but if you die you will lose your <col=000000>items and have to find your way back to the island. The lectern in <col=000000>the dream has a right-click option to leave should you want a fast <col=000000>exit!",
+          "id": "e03Ds1"
         },
         {
           "type": "choice",
@@ -663196,7 +663183,7 @@
     }
   },
   "Jim": {
-    "default": "standard-dialogue-initial-dialogue",
+    "default": "standard-dialogue-subsequent-dialogue",
     "variants": {
       "standard-dialogue-initial-dialogue": [
         {
@@ -663357,11 +663344,6 @@
         }
       ],
       "standard-dialogue-subsequent-dialogue": [
-        {
-          "type": "message",
-          "text": "",
-          "id": "t40vx8"
-        },
         {
           "type": "choice",
           "options": [
@@ -715391,11 +715373,6 @@
       "standard-dialogue-if-the-player-has-not-upgraded-the-camulet": [
         {
           "npc": "How are you and your defective brain doing nowadays, adventurer?"
-        },
-        {
-          "type": "message",
-          "text": "",
-          "id": "5iBJdT"
         },
         {
           "player": "Hey! That's not very nice."
@@ -1138578,11 +1138555,6 @@
             },
             {
               "type": "message",
-              "text": "",
-              "id": "OrepvF"
-            },
-            {
-              "type": "message",
               "text": "You can't access this dock during the alpha.",
               "id": "rMF0CW"
             }
@@ -1220660,11 +1220632,6 @@
           "speaker_ids": [
             4756
           ]
-        },
-        {
-          "type": "message",
-          "text": "",
-          "id": "EGpfbn"
         },
         {
           "type": "choice",
@@ -1413934,11 +1413901,6 @@
             14285,
             14286
           ]
-        },
-        {
-          "type": "message",
-          "text": "",
-          "id": "WUTNGO"
         },
         {
           "type": "choice",

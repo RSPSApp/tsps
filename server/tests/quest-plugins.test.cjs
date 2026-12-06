@@ -10302,9 +10302,9 @@ test('Desert Treasure II opens Lassar from Ramarno and Prescott, then gates the 
     counts.set(core.ItemIdentifiers.BLACKSTONE_FRAGMENT, 0);
     interactions.find((entry) => entry.name === 'Ketla').options['Talk-to']({ player, npcId: core.NpcIdentifiers.KETLA });
     assert.equal(transcripts.at(-1), 'the-whisperer-talking-to-ketla-with-the-ring-of-visibility-reclaiming-the-blackstone-fragment');
-    actionHooks[0]({ player, stepId: 'WWa1TU' });
+    actionHooks[0]({ player, stepId: '5mQjA2' });
     assert.equal(counts.get(core.ItemIdentifiers.BLACKSTONE_FRAGMENT), 1, 'the real reclaim transcript restores a lost earned fragment');
-    actionHooks[0]({ player, stepId: 'WWa1TU' });
+    actionHooks[0]({ player, stepId: '5mQjA2' });
     assert.equal(counts.get(core.ItemIdentifiers.BLACKSTONE_FRAGMENT), 1, 'fragment recovery cannot duplicate a carried fragment');
     counts.set(core.ItemIdentifiers.SHADOW_BLOCKER_SCHEMATIC, 1);
     const ringShownState = attrs.get('desert-treasure-ii:lassar');

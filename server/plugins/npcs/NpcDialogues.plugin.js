@@ -15,7 +15,8 @@
  * `box: { items }` (one or two item ids) to show it as an item box, as OSRS shows
  * hand-outs, instead of a chat message, `steps` to replace the box with transcript
  * lines (a refusal the Wiki writes as speech), and `after` to run once the player continues past
- * that box. A statement box or one-item box can also hold its continue for `box.holdTicks` while a
+ * that box. Any other action step's handler can likewise set `steps` to play in its place (a box
+ * the Wiki marks as missing). A statement box or one-item box can also hold its continue for `box.holdTicks` while a
  * scene plays, then continue normally or, with `box.advance`, move on by itself; `box.delayTicks` closes
  * the chatbox and opens the box that many ticks later instead, and `box.pauseTicks` closes it once the
  * box is continued and waits that many ticks before carrying on. A line's `pauseTicks`
@@ -156,6 +157,21 @@ const reportedDialogueGaps = new Set();
 const PLAYER_NAME_PLACEHOLDER = /\[(?:player name|playername|player|player vampyre name)(\.?)\]|<player name>/gi;
 const PLAYER_NAME_ALTERNATIVE = /^(?:player name|playername|player vampyre name)$/i;
 const GENDERED_ALTERNATIVE = /\[([^\[\]]*\/[^\[\]]*)\]/g;
+/**
+ * The Wiki's desktop/mobile wording, "[click/tap]" or "[Click]/[Tap]": live shows the desktop
+ * words on desktop ("By clicking on them", RSProx 105388) and the tap words on the mobile client.
+ */
+const PLATFORM_ALTERNATIVE = /\[([^\[\]\/]+)\]\/\[([^\[\]\/]+)\]|\[([^\[\]\/]+)\/([^\[\]\/]+)\]/g;
+const DESKTOP_WORDS = /\bclick/i;
+const MOBILE_WORDS = /\btap/i;
+
+/** One "[desktop/mobile]" group's words for this player's client, or null when it is no such group. */
+function platformForm(first, second, mobile) {
+  const desktop = DESKTOP_WORDS.test(first) && MOBILE_WORDS.test(second) ? first
+    : DESKTOP_WORDS.test(second) && MOBILE_WORDS.test(first) ? second : null;
+  if (desktop === null) return null;
+  return mobile ? (desktop === first ? second : first) : desktop;
+}
 
 /** The address words the wiki templates use for each gender. */
 const MALE_ADDRESS_WORDS = new Set([
@@ -191,6 +207,9 @@ function formatPlayerText(text, player) {
   // "[player.]" keeps the sentence's closing period.
   if (name) out = out.replace(PLAYER_NAME_PLACEHOLDER, (_, period) => `${name}${period ?? ""}`);
   if (!out.includes("/")) return out;
+  const mobile = player?.getAttribute?.(PluginManager.getCoreApi().MOBILE_CLIENT_ATTRIBUTE) === true;
+  out = out.replace(PLATFORM_ALTERNATIVE, (whole, a, b, c, d) =>
+    platformForm((a ?? c).trim(), (b ?? d).trim(), mobile) ?? whole);
   const appearance = player?.getAppearance?.();
   const pronouns = appearance?.getPronouns?.() ?? (appearance?.isMale?.() === false ? 1 : 0);
   return out.replace(GENDERED_ALTERNATIVE, (whole, body) => {
@@ -1460,6 +1479,9 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         // Quest actions may start a different conversation (for example, after
         // a cutscene action). Do not let this transcript's remaining tail replace it.
         if (current && manager.getCurrent() !== current) return;
+        // A handler can fill an action-only step with steps of its own (a box the Wiki marks
+        // as missing), then the branch carries on.
+        if (Array.isArray(action.steps) && action.steps.length) return run([...action.steps, ...rest], currentRecord);
         // A handler can hold the conversation with `wait(resume)`: the chatbox closes, an idle
         // entry holds the chain, and the transcript carries on when the handler calls resume()
         // (a document it opened is closed, say). Another conversation meanwhile owns the chat.

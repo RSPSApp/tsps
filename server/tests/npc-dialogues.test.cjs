@@ -1906,3 +1906,18 @@ test('the recommended-level warning shows only below the recommended combat leve
     assert.ok(warnings.length > 0 && warnings.every(Boolean), quest);
   }
 });
+
+test('desktop/mobile wording resolves to the reader\'s client', () => {
+  const { formatPlayerText } = require('../plugins/npcs/NpcDialogues.plugin');
+  const reader = (mobile) => ({ getDisplayName: () => 'Zezima', getAppearance: () => ({ isMale: () => true }), getAttribute: (key) => (key === 'mobile-client' ? mobile : undefined) });
+  const desktop = reader(undefined);
+  const mobile = reader(true);
+  // RSProx 105388: "By clicking on them you can talk to them." on desktop.
+  assert.equal(formatPlayerText('By [clicking/tapping] on them you can talk to them.', desktop), 'By clicking on them you can talk to them.');
+  assert.equal(formatPlayerText('By [clicking/tapping] on them you can talk to them.', mobile), 'By tapping on them you can talk to them.');
+  assert.equal(formatPlayerText('[Click]/[Tap] on the prayer, and [click]/[tap] it again.', desktop), 'Click on the prayer, and click it again.');
+  assert.equal(formatPlayerText('Burying bones, by [clicking]/[tapping] them', mobile), 'Burying bones, by tapping them');
+  assert.equal(formatPlayerText('[tap and hold/right-click on] it', desktop), 'right-click on it');
+  assert.equal(formatPlayerText('[tap and hold]/[right-click on] it', mobile), 'tap and hold it');
+  assert.equal(formatPlayerText('Can I help you, [sir/madam]?', desktop), 'Can I help you, sir?');
+});

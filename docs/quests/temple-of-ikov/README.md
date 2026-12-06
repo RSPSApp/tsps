@@ -1,11 +1,11 @@
 ---
 quest: Temple of Ikov
 key: temple_of_ikov
-status: untested
-tested:
+status: passed-with-issues
+tested: 2026-12-06
 tester: agent
 model: claude-opus-5-5
-commit:
+commit: e931211a16
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -60,7 +60,27 @@ staff) was not recorded anywhere and follows the Wiki and Quest Helper.
 - **open** wgs_spyvis_draynor (varbit 10800) goes to 1 on completion (tick 3173) and shows While
   Guthix Sleeps' Suspicious outsider in Draynor; tsps does not spawn him yet.
 - **open** An owner-only NPC's projectile is visible to bystanders (engine).
+- **open** The McGrubor's Wood shed door (ikov_shinykeydoor 99 at 2657,3496), where the temple's exit
+  ladder comes up, does nothing on Open. The shiny key should open it (Wiki), but no recording or
+  Wiki text gives its messages or open leaf. The shed's ladder (2659,3492) leads back down.
+- **open** The unsteady bridge stops a player above 0 kg at its edge; the Wiki's fall (20 damage)
+  isn't implemented, as no recording shows its landing or messages.
 
 ## Runs
 
 Newest first. A rerun adds an entry; it never rewrites an older one.
+
+### 2026-12-06 · agent · claude-opus-5-5
+
+- **Start:** fresh account at the Flying Horse Inn with `::tele`, set up (levels, bow, light,
+  limpwurt roots) before the quest only.
+- **Route:** Guardians' side through the agent MCP: Hemenster ladder, boots, door of fear worn
+  and unworn, ice chests, lever and bracket, trapped lever (unsearched Pull into the pit, then
+  Search and Pull), Fire Warrior (two deaths, then killed with ice arrows), Winelda, the wall,
+  the Guardians (wrong branch, worn-pendant branch, then "Ok! I'll help!"), the exit ladder,
+  then Lucien killed with the Armadyl pendant.
+- **Result:** varp 26 10, 20, 30, 40, 50, 60, 70, 80 in order; 1 quest point, 10,500 Ranged and
+  8,000 Fletching XP once; stage, varbit 10753 and rewards kept across relogs mid-quest and after.
+  Clips of the Fire Warrior arrival, Winelda's teleport and Lucien's death looked right.
+- **Not checked:** Lucien's side, the full-bag Armadyl pendant hand-over and the lost Armadyl
+  pendant in game (both tested in code), post-quest talks to the Guardians and Winelda.

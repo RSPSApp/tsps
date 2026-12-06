@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 import { Camera } from "../game/Camera";
+import type { WeatherFrameTargets } from "../game/plugins/realweather/webgpu/WeatherFrame";
 import { InputManager } from "../game/InputManager";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
+import { WeatherMapRefresh } from "../render/loader/WeatherMapRefresh";
 import { RoofCutaway } from "../render/RoofCutaway";
 import { SceneFrameHold } from "../render/SceneFrameHold";
-import { SCENE_UNIFORM_FLOATS } from "../render/webgpu/bindings";
+import { SCENE_UNIFORM_FLOATS, SCENE_WEATHER_WIND_OFFSET } from "../render/webgpu/bindings";
 
 // The renderer shares the client shell; only its bundled assets need Node loaders.
 require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
@@ -74,6 +76,7 @@ Object.assign(renderer, {
     },
     stats: { frameCount: 1 },
     sceneFrameHold: new SceneFrameHold(),
+    weatherMapRefresh: new WeatherMapRefresh(),
     roofCutaway: new RoofCutaway(),
     sceneBuilds: new Map(), mapLoadEpoch: 0,
     instances: { invalidate: noop }, mapsToLoad: { clear: noop }, worldEntityLoadTokens: new Map(),
@@ -137,14 +140,26 @@ renderer.cameraPosUni = new Float32Array(2);
 renderer.sceneHslOverride = new Float32Array(4);
 renderer.osrsClient.getCameraTargetPosition = () => undefined;
 renderer.sampleHeightAtExactPlane = () => -7;
+scenePlugins.writeWeatherWind = (data: Float32Array, offset: number) => data.set([1, 2, 3, 4], offset);
 scenePlugins.scenerySettings = () => ({
     drawDistance: 154, detailDistance: 40, fog: { mode: "relative", endFraction: 0.8, fadeFraction: 0.5 }, fogHeight: 16,
 });
 WebGPURenderer.prototype.writeSceneUniforms.call(renderer, 1);
 assert.deepEqual(Array.from(renderer.world.sceneData.slice(66, 68)), [16, -7], "WebGPU anchors the ring at the ground");
+assert.deepEqual(Array.from(renderer.world.sceneData.slice(SCENE_WEATHER_WIND_OFFSET)), [1, 2, 3, 4],
+    "weather wind has its own aligned uniform slot");
+assert.equal(renderer.world.sceneData[68], 0, "wind does not enable smooth banding");
+scenePlugins.gpuSettings = () => ({ smoothBanding: true });
+WebGPURenderer.prototype.writeSceneUniforms.call(renderer, 1);
+assert.equal(renderer.world.sceneData[68], 1, "the smooth banding flag has its own scalar slot");
+assert.deepEqual(Array.from(renderer.world.sceneData.slice(SCENE_WEATHER_WIND_OFFSET)), [1, 2, 3, 4]);
+delete scenePlugins.gpuSettings;
+render();
+assert.equal(renderer.frameScenery.distance, 154, "scenery stays visible beyond the fog ring");
 scenePlugins.scenerySettings = () => ({ drawDistance: 154, detailDistance: 40, fog: { mode: "off" }, fogHeight: 16 });
 WebGPURenderer.prototype.writeSceneUniforms.call(renderer, 1);
 assert.deepEqual(Array.from(renderer.world.sceneData.slice(66, 68)), [0, 0], "Fog Off clears the last frame's height");
+delete scenePlugins.writeWeatherWind;
 delete scenePlugins.scenerySettings;
 delete renderer.sampleHeightAtExactPlane;
 delete renderer.osrsClient.getCameraTargetPosition;
@@ -187,6 +202,7 @@ Object.assign(fogRenderer, {
         clientPlugins: {
             gpuSettings: () => undefined,
             hdEnabled: () => true,
+            writeWeatherWind: noop,
             hdSettings: () => ({ drawDistance: 60, fogDepthMode: "DYNAMIC", fogHeight: 16 }),
             scenerySettings: () => ({
                 drawDistance: 80, detailDistance: 40, fogHeight: 24, fog: { mode: fogMode, start: 30, end: 60 },
@@ -236,6 +252,23 @@ renderer.setSkybox(-1);
 renderer.scriptedSkybox = undefined;
 renderer.getPlayerRawPlane = previousRawPlane;
 renderer.playerPosUni.set(previousPlayerPos);
+let weatherSource: unknown, weatherFrame: WeatherFrameTargets | undefined;
+scenePlugins.realWeather = () => ({ weather: false, lighting: false });
+renderer.weatherPass = {
+    ensureSource: (...args: unknown[]) => { weatherSource = args; return {}; },
+    encode: (_host: unknown, _encoder: unknown, frame: WeatherFrameTargets) => { weatherFrame = frame; },
+    dispose: noop,
+};
+render();
+assert.deepEqual(weatherSource, [733, 382, "rgba16float"]);
+assert.ok(weatherFrame);
+assert.equal(weatherFrame.colorView, renderer.sceneColorView);
+assert.equal(weatherFrame.depthView, renderer.depthView);
+assert.deepEqual([weatherFrame.width, weatherFrame.height, weatherFrame.linearColor], [733, 382, true]);
+assert.deepEqual(weatherFrame.clip, { x: 177, y: 2, width: 256, height: 168 });
+delete scenePlugins.realWeather;
+renderer.weatherPass = undefined;
+
 const hdrTexture = renderer.sceneColorTexture;
 let hdrDestroyed = false;
 hdrTexture.destroy = () => { hdrDestroyed = true; };

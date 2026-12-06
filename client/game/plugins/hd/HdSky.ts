@@ -247,6 +247,10 @@ export class HdSky {
     get enabled(): boolean { return this.uniforms[3] > 0.5; }
     get fixedSun(): boolean { return this.cachedProfile.sunAngles !== undefined; }
 
+    updateLegacyLightning(options: HdSkySettings, now: number, area?: HdSkyArea): number {
+        return this.lightning.update(now, options.legacyLightning === true && area?.lightningEffects === true);
+    }
+
     update(options: HdSkySettings, environment: HdEnvironment, frame: HdSkyFrame): void {
         const { now, perspective, scriptedSkybox, fogEnabled, fogColor, area, position } = frame;
         const previous = this.previousPosition;
@@ -272,7 +276,7 @@ export class HdSky {
             this.lastCustomUpdate = undefined;
         }
         const active = mode !== "off" && (area?.hasSky ?? environment.name !== "interior");
-        const lightning = this.lightning.update(now, options.legacyLightning === true && area?.lightningEffects === true);
+        const lightning = this.updateLegacyLightning(options, now, area);
         this.uniforms[47] = lightning;
         const visible = active && perspective && (!scriptedSkybox || shouldReplaceHdScriptedSky(options, area));
         const previouslyVisible = this.enabled;

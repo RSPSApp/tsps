@@ -3,6 +3,7 @@ import { resolveHeightSamplePlaneForLocal } from "../../../game/scene/PlaneResol
 import type { Frustum } from "../../../game/Frustum";
 import { actorBoundsVisible, type ActorBounds } from "../../ActorVisibility";
 import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
+import { recordNpcSnowContact, type NpcGroundContact, type SnowActorSubmissions } from "../../npc/NpcGroundContact";
 import type { IProjectileManager } from "../../../game/interfaces/IProjectileManager";
 import type { OsrsClient } from "../../../game/OsrsClient";
 import type { ActorMutation } from "../../../game/ecs/ActorMutation";
@@ -56,7 +57,7 @@ import {
 } from "./actorPacking";
 import { PlayerPoseGeometry, type PosedActorGeometry } from "./actorPlayers";
 import { NpcPoseGeometry } from "./actorNpcs";
-import { DynamicNpcAnimLoader, type NpcFrameRequest } from "../../npc/DynamicNpcAnimLoader";
+import { DynamicNpcAnimLoader, type NpcFrameRequest, type DynamicNpcFrameGeometry } from "../../npc/DynamicNpcAnimLoader";
 import { AsyncNpcPoseCache } from "../../npc/AsyncNpcPoseCache";
 import { getNpcPriorityGeometry, getPainterIndices, hasMixedPriorities, usesNpcPriorityPass } from "../../npc/NpcPriorityPass";
 import { graphicAgeMs, TILE_GFX_LIFT_UNITS, type GfxInstance, type GfxManager } from "../../gfx/GfxManager";
@@ -82,6 +83,10 @@ interface ActorDrawItem {
     /** A player's ECS index, for the Shader Effects silhouette. */
     playerPid?: number;
     gearTextureIds?: readonly number[];
+    /** A visible NPC body's ECS index, absent for cosmetic and fully faded models. */
+    npcEcsId?: number;
+    npcContact?: NpcGroundContact;
+    npcLift?: number;
 }
 
 interface MapActorState {
@@ -111,7 +116,7 @@ export class WebGPUActors {
     readonly stats = { npcCandidates: 0, npcBoundsTests: 0, npcsCulled: 0,
         playerCandidates: 0, playerBoundsTests: 0, playersCulled: 0 };
     private shadow: Frustum | null | undefined = null;
-    private readonly npcBounds = new Map<string, ActorBounds>();
+    private readonly npcPoseMetrics = new Map<string, Pick<DynamicNpcFrameGeometry, "bounds" | "snowContact">>();
     private readonly writer = new ActorDataWriter();
     private readonly mapStates = new Map<number, MapActorState>();
     private readonly frameMaps: MapActorState[] = [];
@@ -550,12 +555,12 @@ export class WebGPUActors {
         this.actorData?.updatePoses(this.renderer.device, this.poseUpload, this.poseTexels, this.poseRows);
     }
 
-    drawOpaque(pass: GPURenderPassEncoder): void {
-        this.draw(pass, false, false);
+    drawOpaque(pass: GPURenderPassEncoder, snowActors?: SnowActorSubmissions | null): void {
+        this.draw(pass, false, false, snowActors);
     }
 
-    drawAlpha(pass: GPURenderPassEncoder): void {
-        this.draw(pass, true, false);
+    drawAlpha(pass: GPURenderPassEncoder, snowActors?: SnowActorSubmissions | null): void {
+        this.draw(pass, true, false, snowActors);
     }
 
     /**
@@ -651,7 +656,8 @@ export class WebGPUActors {
         return false;
     }
 
-    private draw(pass: GPURenderPassEncoder, alpha: boolean, depth: boolean): void {
+    private draw(pass: GPURenderPassEncoder, alpha: boolean, depth: boolean,
+        snowActors?: SnowActorSubmissions | null): void {
         const world = this.world;
         if (!world || !this.actorData) return;
         pass.setBindGroup(0, world.sceneBindGroup);
@@ -711,6 +717,15 @@ export class WebGPUActors {
                     updateGearVisuals(world, this.renderer.osrsClient.textureLoader, item.gearTextureIds);
                 }
                 pass.drawIndexed(item.geometry.indexCount, instances, 0, 0, item.entry);
+                if (snowActors && item.geometry.indexCount > 0) {
+                    for (let j = i - instances + 1; j <= i; j++) {
+                        const { playerPid, npcEcsId, npcContact, npcLift } = items[j];
+                        if (playerPid !== undefined) snowActors.players.add(playerPid);
+                        if (npcEcsId !== undefined && npcLift !== undefined && !snowActors.npcs.has(npcEcsId)) {
+                            recordNpcSnowContact(snowActors.npcs, npcEcsId, npcContact, npcLift);
+                        }
+                    }
+                }
                 if (priorityPasses) {
                     // The first draw tests against scene depth. This draw updates depth only.
                     boundPipeline = withSampleCount(priorityPasses[1], world.sampleCount);
@@ -847,7 +862,7 @@ export class WebGPUActors {
 
     invalidateNpcDefinitions(): void {
         this.asyncNpcPoses?.invalidate();
-        this.npcBounds.clear();
+        this.npcPoseMetrics.clear();
         this.npcPose?.clear();
         this.dynamicNpcLoader?.clear();
         // This cache remains usable after releasing its buffers. Player entries
@@ -878,7 +893,7 @@ export class WebGPUActors {
         this.priorityGeometry = undefined;
         this.actorData?.destroy();
         this.actorData = undefined;
-        this.npcBounds.clear();
+        this.npcPoseMetrics.clear();
         this.npcPose?.clear();
         this.npcPose = undefined;
         this.dynamicNpcLoader?.clear();
@@ -956,6 +971,7 @@ export class WebGPUActors {
         let alpha: GpuGeometry | null | undefined;
         let poseRow = -1;
         let priorityPass = false;
+        let npcContact: NpcGroundContact | undefined;
         let faceProfile: number | undefined;
         try {
             faceProfile = resolveLiveNpcFaceProfile(loader, this.renderer, map, ecsId);
@@ -964,6 +980,7 @@ export class WebGPUActors {
             if (usesNpcPriorityPass(request[0]) && client.npcEcs.getWorldViewId(ecsId) < 0) {
                 const geometry = loader.getFrameGeometry(...request);
                 if (geometry) {
+                    npcContact = geometry.snowContact;
                     const sorted = getNpcPriorityGeometry(geometry, client.camera.viewMatrix,
                         client.npcEcs.getRotation(ecsId));
                     opaque = this.priorityGeometry?.getOrCreate(sorted.key, sorted.opaqueVertices, sorted.opaqueIndices) ?? null;
@@ -971,15 +988,19 @@ export class WebGPUActors {
                     priorityPass = !!opaque;
                 }
             }
-            const posed = priorityPass ? undefined : this.npcPose?.resolve(request, !!this.world?.extensionActive);
+            const posed = priorityPass ? undefined : this.npcPose?.resolve(request, !!this.world?.extensionActive,
+                !!this.renderer.frameSnowActors);
             if (posed?.matrices) poseRow = this.poseRowFor(posed.poseKey!, posed.matrices);
             if (posed && poseRow >= 0) {
+                npcContact = posed.snowContact;
                 opaque = this.geometry?.getOrCreate(posed.key + "|o", posed.opaqueVertices, posed.opaqueIndices, posed.opaqueLabels) ?? null;
                 alpha = this.geometry?.getOrCreate(posed.key + "|a", posed.alphaVertices, posed.alphaIndices, posed.alphaLabels) ?? null;
             } else if (!priorityPass) {
                 const key = this.getNpcCpuKey(request, ecsId);
                 if (key) {
-                    const bounds = this.npcBounds.get(key);
+                    const metrics = this.npcPoseMetrics.get(key);
+                    npcContact = metrics?.snowContact;
+                    const bounds = metrics?.bounds;
                     if (bounds) {
                         this.stats.npcBoundsTests++;
                         if (!this.actorVisible(bounds, map, dataIndex, -modelYOffset,
@@ -1004,10 +1025,11 @@ export class WebGPUActors {
             if (!request) return;
             const geometry = this.getNpcCpuGeometry(request, ecsId);
             if (geometry) {
-                if (geometry.bounds) {
-                    this.npcBounds.delete(geometry.key);
-                    this.npcBounds.set(geometry.key, geometry.bounds);
-                    if (this.npcBounds.size > ACTOR_GEOMETRY_CACHE_ENTRIES) this.npcBounds.delete(this.npcBounds.keys().next().value!);
+                npcContact = geometry.snowContact;
+                this.npcPoseMetrics.delete(geometry.key);
+                this.npcPoseMetrics.set(geometry.key, { bounds: geometry.bounds, snowContact: npcContact });
+                if (this.npcPoseMetrics.size > ACTOR_GEOMETRY_CACHE_ENTRIES) {
+                    this.npcPoseMetrics.delete(this.npcPoseMetrics.keys().next().value!);
                 }
                 opaque = this.geometry?.getOrCreate(`${geometry.key}|o`, geometry.opaqueVertices, geometry.opaqueIndices);
                 alpha = this.geometry?.getOrCreate(`${geometry.key}|a`, geometry.alphaVertices, geometry.alphaIndices);
@@ -1016,15 +1038,21 @@ export class WebGPUActors {
                 if (!key || !this.hasResidentNpcPose(key)) return;
                 opaque = this.geometry?.get(`${key}|o`);
                 alpha = this.geometry?.get(`${key}|a`);
+                npcContact = this.npcPoseMetrics.get(key)?.snowContact;
             }
         }
         const timeLoaded = map.timeLoaded;
+        const npcEcsId = this.writer.data[dataIndex * 8 + 6] < 255 ? ecsId : undefined;
+        const npcLift = modelYOffset + ((this.writer.data[dataIndex * 8 + 7] << 16) >> 16);
         let entry: number | undefined;
         if (opaque && this.pipelines.get("npc")?.[0]) {
             state.opaque.push({
                 pipeline: this.pipelines.get("npc")![0],
                 geometry: opaque,
                 priorityPass,
+                npcEcsId,
+                npcContact,
+                npcLift,
                 entry: entry ??= this.actorEntry(
                     state,
                     map,
@@ -1042,6 +1070,9 @@ export class WebGPUActors {
             state.alpha.push({
                 pipeline: this.pipelines.get("npc")![1],
                 geometry: alpha,
+                npcEcsId,
+                npcContact,
+                npcLift,
                 entry: entry ??= this.actorEntry(
                     state,
                     map,

@@ -6,5 +6,6 @@ export type SceneLocEntity = {
     entity: LocEntity;
     sceneLoc: SceneLoc;
     lowDetail: boolean;
+    weatherCanopy?: boolean;
     preparedOrigin?: { tileX: number; tileY: number; shape: number };
 } & ModelInfo;

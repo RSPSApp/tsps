@@ -1,3 +1,4 @@
+import type { SnowActorSubmissions } from "../npc/NpcGroundContact";
 import { LocAnimated, type LocFrameSoundHandler } from "../loc/LocAnimated";
 import { GearVisualRegistry } from "../../custom/items/GearVisualRegistry";
 import type { MultiLocReloadGroup } from "../loc/MultiLocVarps";
@@ -60,11 +61,16 @@ import { skyColorTarget } from "../render/environment";
 import { getCanvasResolutionScale, syncCameraViewportUnitScale } from "../render/quality";
 import { getCameraViewportRect } from "../render/viewportRect";
 import { sceneryBuildOptions } from "../SceneryPolicy";
-import { GPU_TEXTURE_USAGE, SCENE_DEPTH_FORMAT, SCENE_GROUP, WORLD_TEXTURES_GROUP } from "./bindings";
+import { SCENE_WEATHER_WIND_OFFSET, GPU_TEXTURE_USAGE, SCENE_DEPTH_FORMAT, SCENE_GROUP, WORLD_TEXTURES_GROUP } from "./bindings";
 import { getControlledPlayerEcsIndex, updateFollowCamera } from "./camera";
 import { resolveWebGPULodDistance, resolveWebGPURenderDistance, updateWebGPUMapStreaming } from "./frameConfig";
 import { FxaaPass } from "./fxaa";
 import { ShaderFxPass } from "./shaderFxPass";
+import { WeatherPass } from "../../game/plugins/realweather/webgpu/WeatherPass";
+import { WeatherMapRefresh } from "../loader/WeatherMapRefresh";
+import { HD_FILMIC_EXPOSURE } from "../../game/plugins/hd/webgpu/hd-tonemap";
+import { weatherColorForScene, weatherFogColor } from "../../game/plugins/realweather/WeatherFogOptics";
+import { sampleWeatherSceneSky } from "../../game/plugins/realweather/WeatherSceneLighting";
 import { PlayerMaskTarget } from "./playerMask";
 import { SceneMsaaTargets } from "./msaaTargets";
 import { EditorOverlays } from "./overlays/EditorOverlays";
@@ -141,6 +147,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private fxaa?: FxaaPass;
     /** The Shader Effects plugin's pass on the base path (117 HD runs its own in the HDR chain). */
     private shaderFxPass?: ShaderFxPass;
+    private weatherPass?: WeatherPass;
+    private readonly weatherMapRefresh = new WeatherMapRefresh();
+    private readonly submittedSnowActors: SnowActorSubmissions = { players: new Set(), npcs: new Map() };
+    frameSnowActors: typeof this.submittedSnowActors | null = null;
     private playerMask?: PlayerMaskTarget;
     /** The last world drawn, presented while the player's square builds (SceneFrameHold). */
     private heldScene?: WebGPUHeldScene;
@@ -698,6 +708,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 this.dataLoader,
                 {
                     ...input,
+                    weatherGround: !!this.osrsClient.clientPlugins.realWeather()?.weather,
                     hdMaterials: this.hdMapMaterials,
                     roofCutawayGeometry: this.roofCutawayGeometry,
                     loadedTextureIds: this.world?.loadedTextureIds ?? new Set<number>(),
@@ -814,6 +825,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             if (queued.locVersion !== undefined && !this.locUpdates.isCurrent(mapX, mapY, queued.locVersion)) {
                 this.mapsToLoad.shift();
                 WebGPUMapSquare.cancelPreparedLoad(mapData);
+                // The upcoming loc reload can be partial, leaving a resident square in place.
+                if (queued.streamGeneration !== undefined && this.mapManager.getMap(mapX, mapY)) {
+                    this.mapManager.loadingMapIds.delete(getMapSquareId(mapX, mapY));
+                }
                 continue;
             }
             if (!mapData.doorOnly && !mapData.locOnly && !WebGPUMapSquare.prepareLoad(this.device, mapData)) break;
@@ -932,13 +947,13 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             resolveHdSkyArea(this, this.playerPosUni[0], this.playerPosUni[1], environmentViewPlane(this), hd));
     }
 
-    private writeSceneUniforms(timeSec: number): void {
+    private writeSceneUniforms(timeSec: number, weatherSkyColor?: readonly number[],
+        renderDistance = resolveWebGPURenderDistance(this)): void {
         if (!this.world) return;
         const camera = this.osrsClient.camera;
         this.cameraPosUni[0] = camera.getPosX();
         this.cameraPosUni[1] = camera.getPosZ();
 
-        const renderDistance = resolveWebGPURenderDistance(this);
         // HD spreads haze over long views, as on WebGL (render/render/frame/render.ts).
         const [playerX, playerZ] = this.playerPosUni;
         const { fogDepth: environmentFogDepth } = environmentAt(this, playerX, playerZ);
@@ -946,7 +961,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const fogOptions = { renderDistance, ...fogSettings({
             osrsClient: this.osrsClient,
             autoFogDepth: true, autoFogDepthFactor: getPerformancePolicy().autoFogDepthFactor, fogDepth: 0,
-        }, environmentFogDepth, hd && this.shouldDrawScriptedSkybox()), hd };
+        }, environmentFogDepth, hd && !weatherSkyColor && this.shouldDrawScriptedSkybox()), hd };
         const { fogEnd, fogDepth } = resolveFogRange(fogOptions);
         const fogHeight = fogEnd > 0 ? fogOptions.fogHeight : 0;
         let fogBaseHeight = 0;
@@ -960,9 +975,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         data.set(camera.viewProjMatrix as Float32Array, 0);
         data.set(camera.viewMatrix as Float32Array, 16);
         data.set(camera.projectionMatrix as Float32Array, 32);
-        data[48] = this.skyColor[0];
-        data[49] = this.skyColor[1];
-        data[50] = this.skyColor[2];
+        const skyColor = weatherSkyColor ?? this.skyColor;
+        data[48] = skyColor[0];
+        data[49] = skyColor[1];
+        data[50] = skyColor[2];
         data[51] = 1.0;
         data.set(this.sceneHslOverride, 52);
         data.set(this.cameraPosUni, 56);
@@ -977,6 +993,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         data[66] = fogHeight;
         data[67] = fogBaseHeight;
         data[68] = smoothBandingEnabled(this.osrsClient.clientPlugins) ? 1.0 : 0.0;
+        this.osrsClient.clientPlugins.writeWeatherWind(data, SCENE_WEATHER_WIND_OFFSET, this.type);
         this.world.flushSceneUniforms();
     }
 
@@ -1003,6 +1020,11 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         }
         const timeSec = time / 1000;
         const loggedIn = this.osrsClient.isLoggedIn();
+        const weatherOptions = loggedIn ? this.osrsClient.clientPlugins.realWeather() : undefined;
+        if (!weatherOptions && this.weatherPass) {
+            this.weatherPass.dispose();
+            this.weatherPass = undefined;
+        }
         const scenePreview = !loggedIn && this.osrsClient.scenePreviewEnabled && !!this.osrsClient.loadedCache;
         const drawScene = loggedIn || scenePreview;
         // A held world is of this session; the next login starts without one.
@@ -1077,6 +1099,13 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             }
         }
 
+        const [playerX, playerZ] = this.playerPosUni;
+        if (loggedIn) this.weatherMapRefresh.update(this, time, !!weatherOptions?.weather);
+        const weatherSky = weatherOptions?.lighting
+            ? sampleWeatherSceneSky(this, environmentAt(this, playerX, playerZ), weatherOptions) : undefined;
+        const weatherSkyColor = weatherSky && weatherOptions ? weatherFogColor(weatherSky, weatherOptions, false) : undefined;
+        const renderDistance = resolveWebGPURenderDistance(this);
+
         // A scene extension (e.g. 117 HD) is a runtime toggle: pick the pipeline pair once per
         // frame, before writing uniforms for the active scene shader.
         const extension = world.extension;
@@ -1084,7 +1113,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const hd = this.osrsClient.clientPlugins.hdSettings?.();
         const sampleCount = webgpuSampleCount(gpu?.msaaSamples ?? (hd ? hdMsaaSamples(hd.antiAliasingMode) : undefined), this.performanceMsaaSamples);
         world.selectExtension(!!extension?.isActive(), sampleCount);
-        this.writeSceneUniforms(timeSec);
+        this.writeSceneUniforms(timeSec, weatherSkyColor, renderDistance);
 
         // Same point the WebGL frame loop flushes queued client packets (render.ts login
         // early-out and in-game path).
@@ -1095,6 +1124,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const actorShadow = world.extensionActive && extension?.shaders.depth
             ? (drawScene ? extension.prepareActorVisibility?.(this) : undefined)
             : null;
+        this.frameSnowActors = drawScene && weatherOptions?.weather && weatherOptions.snowAccumulation
+            ? this.submittedSnowActors : null;
+        this.frameSnowActors?.players.clear();
+        this.frameSnowActors?.npcs.clear();
         this.actors?.update(timeSec, actorShadow);
         if (this.stats.frameCount % 60 === 0) {
             let bytes = this.actors?.geometryGpuBytes ?? 0;
@@ -1133,7 +1166,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             tileX: this.playerPosUni[0], tileZ: this.playerPosUni[1],
             // Slots 60 and 66 are the fog end and fog height. With fog off the end is negative,
             // and scenery stops at the draw distance instead (as draw2.ts does on WebGL).
-            distance: resolveTerrainCutoff(resolveWebGPURenderDistance(this), world.sceneData[60], world.sceneData[66]),
+            distance: resolveTerrainCutoff(renderDistance, world.sceneData[60], world.sceneData[66]),
             lodDistance: resolveWebGPULodDistance(this), camera: camera.frustum,
             roofCutaway: this.roofCutaway,
             fillTerrainGaps: world.extensionActive && hdTerrainGapsActive(this, this.playerPosUni[0], this.playerPosUni[1],
@@ -1186,6 +1219,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const shaderFxMask = shaderFxActive && shaderFxRuntime?.wantsPlayerMask?.() === true;
         const sceneTarget = hdrTarget
             ?? (shaderFxActive ? shaderFx!.ensureSource(width, height) : fxaa?.ensure(width, height) ?? canvasView);
+        const weatherPass = weatherOptions ? (this.weatherPass ??= new WeatherPass(this.device)) : undefined;
+        const worldTarget = weatherPass?.ensureSource(sceneWidth, sceneHeight, sceneFormat) ?? sceneTarget;
         const sceneClip = this.getSceneViewportClipRect();
         const scaleX = sceneWidth / width;
         const scaleY = sceneHeight / height;
@@ -1197,7 +1232,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             width: Math.max(0, Math.min(sceneWidth, Math.ceil((sceneClip.x + sceneClip.width) * scaleX)) - clipX),
             height: Math.max(0, Math.min(sceneHeight, Math.ceil((sceneClip.y + sceneClip.height) * scaleY)) - clipY),
         };
-        // MSAA draws into multisampled targets that resolve into sceneTarget as the pass ends.
+        // MSAA draws into multisampled targets that resolve into worldTarget as the pass ends.
         let msaa: SceneMsaaTargets | undefined;
         if (sampleCount > 1) {
             msaa = this.msaaTargets ??= new SceneMsaaTargets(this.device);
@@ -1206,27 +1241,24 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             this.msaaTargets.destroy();
             this.msaaTargets = undefined;
         }
-        // The HDR target holds linear light, so the display-referred sky clear is linearised;
-        // the tonemap pass re-encodes it.
-        const toLinear = (value: number) => Math.pow(Math.max(value, 0), 2.2);
+        // HDR scenes use linear light and tonemap to the display after weather is drawn.
+        const filmicExposure = linearSceneColor && hd?.hdr ? HD_FILMIC_EXPOSURE : 0;
+        const clearColor = weatherSkyColor
+            ? weatherColorForScene(weatherSkyColor, linearSceneColor, filmicExposure)
+            : this.skyColor;
+        const clearChannel = (index: number) =>
+            linearSceneColor && !weatherSkyColor ? Math.pow(Math.max(clearColor[index], 0), 2.2) : clearColor[index];
         const pass = encoder.beginRenderPass({
             colorAttachments: [
                 {
-                    view: msaa?.colorView ?? sceneTarget,
-                    resolveTarget: msaa ? sceneTarget : undefined,
-                    clearValue: linearSceneColor
-                        ? {
-                              r: toLinear(this.skyColor[0]),
-                              g: toLinear(this.skyColor[1]),
-                              b: toLinear(this.skyColor[2]),
-                              a: 1,
-                          }
-                        : {
-                              r: this.skyColor[0],
-                              g: this.skyColor[1],
-                              b: this.skyColor[2],
-                              a: 1,
-                          },
+                    view: msaa?.colorView ?? worldTarget,
+                    resolveTarget: msaa ? worldTarget : undefined,
+                    clearValue: {
+                        r: clearChannel(0),
+                        g: clearChannel(1),
+                        b: clearChannel(2),
+                        a: 1,
+                    },
                     loadOp: "clear",
                     storeOp: msaa ? "discard" : "store",
                 },
@@ -1236,17 +1268,17 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 depthClearValue: 1.0,
                 depthLoadOp: "clear",
                 // Later passes sample scene depth. Discard it when no pass needs it.
-                depthStoreOp: world.extensionActive && (!msaa || hdrTarget) ? "store" : "discard",
+                depthStoreOp: weatherPass || (world.extensionActive && (!msaa || hdrTarget)) ? "store" : "discard",
             },
         });
 
         if (drawScene) {
             pass.setScissorRect(clip.x, clip.y, clip.width, clip.height);
-            if (this.shouldDrawScriptedSkybox()) {
+            if (!weatherSky && this.shouldDrawScriptedSkybox()) {
                 this.scriptedSkybox ??= new WebGPUSkybox(this.device, () => this.osrsClient);
                 this.scriptedSkybox.setModel(this.skyboxModel);
                 this.scriptedSkybox.draw(pass, camera, sceneFormat, sampleCount);
-            } else if (world.extensionActive) {
+            } else if (!weatherSky && world.extensionActive) {
                 sceneExtension?.drawBackground?.(this, pass, sampleCount);
             }
             for (let i = 0; i < visible.length; i++) {
@@ -1262,22 +1294,36 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 pass.setViewport(0, 0, sceneWidth, sceneHeight, 0, 1);
                 for (const map of sunken) map.drawSunkenLocs(pass, false, roofPlaneLimit, this.frameScenery);
             }
-            this.actors?.drawOpaque(pass);
+            this.actors?.drawOpaque(pass, this.frameSnowActors);
             for (let i = visible.length - 1; i >= 0; i--) {
                 if (visible[i].canRender(this.stats.frameCount)) {
                     visible[i].drawAlpha(pass, roofPlaneLimit, this.frameScenery);
                 }
             }
             this.overlays?.drawGroundItems(pass);
-            this.actors?.drawAlpha(pass);
+            this.actors?.drawAlpha(pass, this.frameSnowActors);
             this.overlays?.drawWorld(pass);
             this.editorOverlays.draw(pass, this.frameScenery);
         }
 
         pass.end();
 
-        // The HDR post pass reads single-sampled depth.
-        if (msaa && hdrTarget) msaa.resolveDepth(encoder, this.depthView);
+        // Weather and HDR post passes read and depth-test against the single-sampled depth.
+        if (msaa && (hdrTarget || weatherPass)) msaa.resolveDepth(encoder, this.depthView);
+        if (weatherPass && weatherOptions) {
+            weatherPass.encode(this, encoder, {
+                colorView: sceneTarget,
+                depthTexture: this.depthTexture!,
+                depthView: this.depthView,
+                width: sceneWidth,
+                height: sceneHeight,
+                clip,
+                linearColor: linearSceneColor,
+                filmicExposure,
+                now: time,
+            }, weatherOptions);
+        }
+        this.frameSnowActors = null;
         if (shaderFxActive) {
             const mask = shaderFxMask ? this.encodePlayerMask(encoder, width, height) : undefined;
             shaderFx!.encodeTo(encoder, shaderFx!.ensureSource(width, height), fxaa?.ensure(width, height) ?? canvasView, width, height, mask);
@@ -1611,6 +1657,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.fxaa = undefined;
         this.shaderFxPass?.dispose();
         this.shaderFxPass = undefined;
+        this.weatherPass?.dispose();
+        this.weatherPass = undefined;
         this.playerMask?.dispose();
         this.playerMask = undefined;
         this.heldScene?.destroy();

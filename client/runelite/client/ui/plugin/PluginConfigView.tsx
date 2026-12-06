@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ConfigGroupDescriptor } from "@runelite/client/config/ConfigItem";
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { ConfigPanel } from "../config/ConfigPanel";
@@ -20,6 +20,7 @@ export function PluginConfigView({
     configManager,
     onBack,
     onReset,
+    children,
 }: {
     name: string;
     description?: string;
@@ -30,6 +31,7 @@ export function PluginConfigView({
     configManager: ConfigManager;
     onBack: () => void;
     onReset?: () => void;
+    children?: ReactNode;
 }): JSX.Element {
     // Redraw on the group's changes only when its labels may depend on them.
     const [, setVersion] = useState(0);
@@ -47,6 +49,16 @@ export function PluginConfigView({
         configManager.setDefaultConfiguration(descriptor, true);
         onReset?.();
     };
+    const footer = (
+        <div className="rl-plugin-config-buttons">
+            <button type="button" className="rl-sidebar-text-button" onClick={reset}>
+                {labels.reset ?? "Reset"}
+            </button>
+            <button type="button" className="rl-sidebar-text-button" onClick={onBack}>
+                {labels.back ?? "Back"}
+            </button>
+        </div>
+    );
     return (
         <div className="rl-plugin-config">
             <div className="rl-plugin-config-header">
@@ -67,20 +79,14 @@ export function PluginConfigView({
                 {onToggle ? <PluginToggleButton name={name} enabled={enabled !== false} onToggle={onToggle} /> : null}
             </div>
             <div className="rl-sidebar-scrollable rl-plugin-config-body">
-                <ConfigPanel
-                    descriptor={descriptor}
-                    configManager={configManager}
-                    footer={
-                        <div className="rl-plugin-config-buttons">
-                            <button type="button" className="rl-sidebar-text-button" onClick={reset}>
-                                {labels.reset ?? "Reset"}
-                            </button>
-                            <button type="button" className="rl-sidebar-text-button" onClick={onBack}>
-                                {labels.back ?? "Back"}
-                            </button>
-                        </div>
-                    }
-                />
+                {children != null ? (
+                    <div className="rl-config-panel">
+                        {children}
+                        {footer}
+                    </div>
+                ) : (
+                    <ConfigPanel descriptor={descriptor} configManager={configManager} footer={footer} />
+                )}
             </div>
         </div>
     );

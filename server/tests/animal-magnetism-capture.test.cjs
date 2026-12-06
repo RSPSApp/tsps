@@ -187,6 +187,9 @@ test("Morytania legs 2 or better stand in for the ghostspeak amulet with Malcolm
 });
 
 test("without the amulet or the legs Malcolm is never understood, at any stage (Wiki)", async (t) => {
+  const before = actor(t, "malcolm", 0, { amulet: false });
+  assert.deepEqual(await talk(before, ["Your animals don't look too healthy."]), ["Malcolm: Woo woo!"]);
+  assert.equal(h.stage(before), 0);
   const savings = actor(t, "malcolm", 30, { amulet: false });
   assert.deepEqual(await talk(savings, ["Your animals don't look too healthy."]), ["Malcolm: Woo woo!"]);
   assert.equal(h.stage(savings), 30);

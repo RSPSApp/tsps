@@ -206,6 +206,34 @@ function emptyPouch(player) {
   player.getInventory().refreshItems();
 }
 
+/** The last herb and amount each player withdrew, for the worn Withdraw-last. */
+const lastWithdrawn = new WeakMap();
+
+/** The worn Withdraw-all (cache param 456, the equipment tab): every herb out, as the menu's Empty Pouch. Ours: not captured. */
+function withdrawAll(event) {
+  if (clicked(event)) emptyPouch(event.player);
+}
+
+/** The worn Withdraw-last (param 457): the last herb and amount again; with none yet, the pouch's empty line. Ours: not captured. */
+function withdrawLast(event) {
+  const { player } = event;
+  if (!clicked(event)) return;
+  const last = lastWithdrawn.get(player);
+  if (last) withdrawHerb(player, last.herb, last.amount);
+  else player.sendMessage(Common.message("foragerEmpty"));
+}
+
+function withdrawHerb(player, herb, entered) {
+  const name = herbName(herb.id);
+  const taken = takeOut(player, herb.id, Math.floor(entered));
+  if (taken === 0) player.sendMessage(Common.message("foragerNoneOf", { herb: name }));
+  else if (taken < 0) player.sendMessage(Common.message("foragerNoRoom"));
+  else {
+    player.getInventory().refreshItems();
+    player.sendMessage(Common.message("foragerWithdrew", { amount: taken, herb: name }));
+  }
+}
+
 /** One herb: how many (a count dialog), then that many as notes, at most what the pouch holds. */
 function askAmount(player, herb) {
   player.setEnteredAmountAction({
@@ -213,14 +241,8 @@ function askAmount(player, herb) {
       // The pouch carried or worn when the amount comes in.
       const pouch = pouchOf(player);
       if (!Number.isFinite(entered) || entered <= 0 || !pouch) return;
-      const name = herbName(herb.id);
-      const taken = takeOut(player, herb.id, Math.floor(entered));
-      if (taken === 0) player.sendMessage(Common.message("foragerNoneOf", { herb: name }));
-      else if (taken < 0) player.sendMessage(Common.message("foragerNoRoom"));
-      else {
-        player.getInventory().refreshItems();
-        player.sendMessage(Common.message("foragerWithdrew", { amount: taken, herb: name }));
-      }
+      lastWithdrawn.set(player, { herb, amount: entered });
+      withdrawHerb(player, herb, entered);
     },
   });
   player.getPacketSender().sendEnterAmountPrompt(Common.message("foragerHowMany"));
@@ -398,7 +420,7 @@ module.exports = function attach(pluginApi) {
   api.persistAttribute(POUCH_STORE_ATTRIBUTE, {});
   api.onPlayerLogin(({ player }) => migrateItemMeta(player));
   for (const name of effect.triggers) api.onCustomEvent(name, find);
-  api.onItemAction(effect.toolName, { Check: check, Fill: fill, Withdraw: withdraw });
+  api.onItemAction(effect.toolName, { Check: check, Fill: fill, Withdraw: withdraw, "Withdraw-all": withdrawAll, "Withdraw-last": withdrawLast });
   api.onInterfaceActionClick(chooseMenu);
   api.onCustomEvent("interface:closed", menuClosed);
   api.onCustomEvent(core.Bank.INVENTORY_OP_EVENT, bankEmpty);

@@ -262,6 +262,12 @@ test("Friendly Forager: the pouch finds a herb on gathering, every 9 ticks, with
   const notedGuam = core.ItemDefinition.forId(guam).getNoteId();
   assert.ok(who.relic.getInventory().getAmount(notedGuam) >= 5, "as notes");
   assert.ok(inPouch >= 8);
+  // Equipment-tab Withdraw-all (param 456) empties it too; Withdraw-last with none yet says it is empty.
+  who.relic.getInventory().add(new core.Item(guam, 3));
+  itemActions.get("Forager's pouch").Fill({ player: who.relic });
+  assert.ok(total(who.relic) > 0);
+  itemActions.get("Forager's pouch")["Withdraw-all"]({ player: who.relic });
+  assert.equal(total(who.relic), 0, "worn Withdraw-all empties the pouch");
 
   const contents = { [guam]: 30 };
   const lowHerbs = herbs.filter((herb) => herb.level <= 26).map((herb) => herb.grimyId);

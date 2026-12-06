@@ -127,6 +127,26 @@ test('Hitpoints above base do not drop while "stats:boost-decay" holds boosts (a
   assert.equal(f.level('HITPOINTS'), 115, 'held');
 });
 
+test("Rogues' Den's hold leaves Hitpoints above base draining in the maze (Wiki)", (t) => {
+  const f = fixture(t, { HITPOINTS: 115 });
+  const Run = require('../plugins/minigames/roguesden/Run.RoguesDen');
+  const handlers = {};
+  const base = { core: PluginManager.getCoreApi(), onCustomEvent: (name, handler) => (handlers[name] = handler) };
+  const own = new Proxy(base, { get: (target, key) => (key in target ? target[key] : () => {}) });
+  Run.attach(own);
+  const Common = require('../plugins/minigames/roguesden/Common.RoguesDen');
+  Common.init(own);
+  t.mock.method(Common, 'scan', () => {});
+  Run.start(f.player);
+  const potion = { player: f.player, allowed: true };
+  handlers['stats:boost-decay'](potion);
+  assert.equal(potion.allowed, false, 'potion boosts are held in the maze');
+  const prior = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, payload) => (name === 'stats:boost-decay' ? handlers[name](payload) : prior(name, payload)));
+  f.run(0, 1000);
+  assert.equal(f.level('HITPOINTS'), 105, 'overheal still drains');
+});
+
 test('a Hitpoints cape heals every 30 seconds and does not stack with Rapid Heal', (t) => {
   const capeOnly = (regen) => Passive._test.hitpointsRegen(regen);
   t.mock.method(require('../plugins/items/skillcapes/Common.SkillCapes'), 'hasPerk', (_, skill) => skill === 'HITPOINTS');

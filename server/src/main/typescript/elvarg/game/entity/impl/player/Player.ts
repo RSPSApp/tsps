@@ -718,8 +718,8 @@ export class Player extends Mobile {
         } else if (elapsed < Player.STAT_RESTORE_TICKS) {
             return;
         } else if (current > max && !this.isPlayerBot()) {
-            // Hitpoints above base are a temporary boost like the others: whatever holds those (a relic, an area) holds this.
-            const pause = { player: this, allowed: true };
+            // Hitpoints above base are a temporary boost like the others: a relic that holds those holds this; `skill` lets an area (Rogues' Den, where Hitpoints still drain) tell them apart.
+            const pause = { player: this, skill: "HITPOINTS", allowed: true };
             PluginManager.emitCustomEvent("stats:boost-decay", pause);
             if (pause.allowed) skills.decreaseCurrentLevel(Skill.HITPOINTS, 1, max);
         }

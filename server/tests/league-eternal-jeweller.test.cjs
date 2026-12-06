@@ -63,6 +63,7 @@ test("Unnatural Selection offers every task with the master's own count, and sup
   owner.setAttribute("league:relics", { 3: 2 });
   assert.equal(offer(owner).choices, 100);
   assert.equal(offer(owner).amount, "master", "no typed count");
+  assert.equal(offer(owner).boss, true, "the master's boss task stays one of the choices");
   assert.equal(offer(character(2, 1)).choices, 0);
   const spawn = { player: owner, chance: 50 };
   hooks["slayer:superior-spawn"](spawn);

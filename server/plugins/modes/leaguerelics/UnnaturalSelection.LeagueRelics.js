@@ -22,6 +22,8 @@ function taskOffer(request) {
   if (!active(request.player)) return;
   request.choices = effect.taskChoices;
   request.amount = "master";
+  // The master's boss task stays on offer, as one of the choices, where he could give it (Like a Boss).
+  request.boss = true;
 }
 
 function superiorChance(request) {

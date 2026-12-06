@@ -126,9 +126,13 @@ export function mobileKeyboardFocusTarget(
     const layoutY = rotated
         ? physical.width - visible.offsetLeft - visibleWidth / 2
         : visible.offsetTop + visibleHeight / 2;
+    // layoutX/Y are CSS pixels; the surface scale is device pixels per CSS pixel on the axis the
+    // keyboard does not shrink. Using surface/layout mis-centres phones whose DPR is snapped and
+    // whose login layout units differ from CSS pixels.
+    const surfacePerCssPixel = (rotated ? surface.height : surface.width) / Math.max(1, physical.width);
     return {
-        x: layoutX * (surface.width / Math.max(1, layout.width)),
-        y: layoutY * (surface.height / Math.max(1, layout.height)),
+        x: layoutX * surfacePerCssPixel,
+        y: layoutY * surfacePerCssPixel,
     };
 }
 

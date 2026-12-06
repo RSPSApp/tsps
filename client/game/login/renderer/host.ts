@@ -95,7 +95,7 @@ export interface LoginRendererHost {
     canvas: HTMLCanvasElement | undefined;
     ctx: CanvasRenderingContext2D | undefined;
     /** Visual viewport metrics; the browser host provides these when the soft keyboard can open. */
-    readMobileLoginViewportMetrics?: () => LoginViewportMetrics | undefined;
+    readMobileLoginViewportMetrics: () => LoginViewportMetrics | undefined;
     spriteCache: WeakMap<IndexedSprite, OffscreenCanvas>;
     textMeasureCache: WeakMap<BitmapFont, Map<string, number>>;
     worldSelectCache: OffscreenCanvas | null;

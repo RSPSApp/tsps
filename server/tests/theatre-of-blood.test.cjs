@@ -908,6 +908,9 @@ test('a normal-mode Verzik completion counts the raid, announces it and answers 
   assert.equal(announced[0].payload.player, solo);
   assert.equal(announced[0].payload.mode, 'normal');
   assert.equal(announced[0].payload.deaths, 0, 'a clean raid has no deaths');
+  assert.equal(announced[0].payload.ticks, raid.totalTicks, 'the challenge time, for a league\'s timed raids');
+  assert.equal(announced[0].payload.size, raid.size, 'and the party size');
+  assert.equal(announced[0].payload.size, 1);
   assert.equal(solo.getAttribute('tob:entry-completions'), undefined, 'the normal path leaves the entry count alone');
 
   const request = { player: solo, complete: false };

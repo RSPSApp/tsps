@@ -9,6 +9,7 @@
  * (npc-max-hits.json, read through the NPC definition's getMaxHits()).
  */
 const KILLERWATT_NAME = "Killerwatt";
+const KILLERWATT_IDS = new Set([470, 469]); // idle ball and armed form
 const INSULATED_BOOTS_NAME = "Insulated boots";
 const INSULATED_MELEE_LABEL = "Melee";
 const UNINSULATED_LABEL_PART = "without insulated boots";
@@ -52,6 +53,21 @@ function scaleKillerwattHit({ attacker, target, combatType, damage, accurate }) 
   damage.setDamage(core.Misc.randomInclusive(0, maximum));
 }
 
+/**
+ * The Wiki's on-click hostility is the Killerwatt's own (Killerwatt#Strategy: once clicked it
+ * grows limbs and turns on the player, so it can follow a player who walks away before a hit
+ * lands). Only a click the game would accept may turn it: the Slayer and area checks have not
+ * run yet at this hook, so ask them here instead of turning a refused attack.
+ */
+function engageOnAttackOption({ player, npc }) {
+  if (!player || !npc || !KILLERWATT_IDS.has(npc.getId?.())) return;
+  const combat = npc.getCombat?.();
+  if (!combat || combat.getTarget() != null) return;
+  const method = core.CombatFactory.getMethod(player);
+  if (core.CombatFactory.canAttackPermission(player, npc, false, method) !== core.CanAttackResponse.CAN_ATTACK) return;
+  combat.attack(player, true);
+}
+
 module.exports = {
   name: "Killerwatt",
   description: "Makes Killerwatts hit hard unless the player wears insulated boots, rerolling their hits to max 6 with the boots on and 15 without.",
@@ -59,5 +75,6 @@ module.exports = {
   register(api) {
     core = api.core;
     api.onCombatHitDamage(scaleKillerwattHit);
+    api.onNpcAttackOption(engageOnAttackOption);
   },
 };

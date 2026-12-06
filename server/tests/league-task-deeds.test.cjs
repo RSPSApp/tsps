@@ -2424,6 +2424,20 @@ test("agility-tickets: a tag counts, and a clean run of tags is the streak task"
   assert.ok(done(g, "receive-30-agility-arena-tickets-with-no-mistakes"), "30 in a row is the task");
 });
 
+test("mine 5 gem rocks in a row: the streak counts in Shilo Village, not elsewhere in Karamja or short of five", (t) => {
+  const streak = (f, n) => PM.emitCustomEvent("mining:streak", { player: f.player, rock: "Gem rocks", streak: n });
+  const shilo = pactsCharacter(t, [2823, 3001, 0], [21, 2]); // Varlamore and Karamja unlocked
+  shilo.player.setAttribute("league:type", 4);
+  streak(shilo, 4);
+  assert.ok(!done(shilo, "mine-5-gem-rocks-in-a-row-without-failing"), "four is short of five");
+  streak(shilo, 5);
+  assert.ok(done(shilo, "mine-5-gem-rocks-in-a-row-without-failing"), "five in Shilo Village");
+  const lunar = pactsCharacter(t, [2780, 3180, 0], [21, 2]); // Brimhaven, outside the Shilo box
+  lunar.player.setAttribute("league:type", 4);
+  streak(lunar, 5);
+  assert.ok(!done(lunar, "mine-5-gem-rocks-in-a-row-without-failing"), "gem rocks elsewhere do not count");
+});
+
 test("pick: the abbey's own cabbage field counts, elsewhere no (Pick up a Cabbage in the Citharede Abbey)", async (t) => {
   const f = pactsCharacter(t, [3413, 3178, 0], [6]); // the Desert (the abbey's league region)
   t.mock.method(Math, "random", () => 0.99); // the plant never depletes
@@ -3857,6 +3871,24 @@ test("ca-complete: Whispered is Defeat Awakened Whisperer", (t) => {
   assert.ok(done(f, "defeat-awakened-whisperer"), `${f.messages.slice(-3)}`);
 });
 
+test("ca-complete: Leviathan Sleeper is Defeat Awakened Leviathan, in leagues IV, V and VI", (t) => {
+  for (const type of [4, 5, 6]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Leviathan Sleeper");
+    assert.ok(done(f, "defeat-awakened-leviathan"), `type ${type}`);
+  }
+});
+
+test("ca-complete: Whispered is Defeat Awakened Whisperer in leagues IV and V too", (t) => {
+  for (const type of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Whispered");
+    assert.ok(done(f, "defeat-awakened-whisperer"), `type ${type}`);
+  }
+});
+
 test("ca-complete: Duke Sucellus Sleeper is Defeat Awakened Duke Sucellus", (t) => {
   const f = pactsCharacter(t);
   require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Duke Sucellus Sleeper");
@@ -4942,4 +4974,227 @@ for (const type of [2, 4, 5]) test(`Check a grown Magic Tree in Lumbridge: the p
   assert.ok(!done(f, "check-a-grown-magic-tree-in-lumbridge"), "a magic tree away from Lumbridge");
   check(3193, 3233, "MAGIC");
   assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));
+});
+
+test("Leagues IV gaps 4: Barrows sets worn together over time, and a kill in Karuulm without protective boots", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 20]);
+  f.player.setAttribute("league:type", 4);
+  f.player.moveTo(new core.Location(1300, 10200, 0));
+  f.player.needsPlacement = false;
+  const equipment = f.player.getEquipment();
+  const wearSet = (head, body, legs) => {
+    equipment.set(core.Equipment.HEAD_SLOT, new core.Item(item(head)));
+    equipment.set(core.Equipment.BODY_SLOT, new core.Item(item(body)));
+    equipment.set(core.Equipment.LEG_SLOT, new core.Item(item(legs)));
+    PM.emitCustomEvent("equipment:changed", { player: f.player });
+  };
+  wearSet("Ahrim's hood", "Ahrim's robetop", "Ahrim's robeskirt");
+  wearSet("Dharok's helm", "Dharok's platebody", "Dharok's platelegs");
+  wearSet("Guthan's helm", "Guthan's platebody", "Guthan's chainskirt");
+  wearSet("Karil's coif", "Karil's leathertop", "Karil's leatherskirt");
+  wearSet("Torag's helm", "Torag's platebody", "Torag's platelegs");
+  assert.ok(!done(f, "equip-every-barrows-armour-set"), "five of six");
+  wearSet("Verac's helm", "Verac's brassard", "Torag's platelegs"); // legs of another set
+  assert.ok(!done(f, "equip-every-barrows-armour-set"), "a set is its three pieces together");
+  wearSet("Verac's helm", "Verac's brassard", "Verac's plateskirt");
+  assert.ok(done(f, "equip-every-barrows-armour-set"), f.messages.join(" | "));
+
+  equipment.set(core.Equipment.FEET_SLOT, new core.Item(item("Granite boots")));
+  killWith(f, "Chicken");
+  assert.ok(!done(f, "kill-a-creature-in-mount-karuulm"), "boots of protection worn");
+  equipment.set(core.Equipment.FEET_SLOT, new core.Item(item("Leather boots")));
+  killWith(f, "Chicken");
+  assert.ok(done(f, "kill-a-creature-in-mount-karuulm"), f.messages.join(" | "));
+});
+
+test("Trailblazer Reloaded: transform into Uri, flex by The Guns", async (t) => {
+  core.RegionManager.loadMapFiles(3210, 3420);
+  const f = pactsCharacter(t, [3210, 3420, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  const sender = f.player.getPacketSender();
+  sender.sendVarbit(core.CacheDefinitions.getVarbitId("emote_uri_transform"), 1);
+  sender.sendVarbit(core.CacheDefinitions.getVarbitId("emote_flex"), 1);
+  await emote(f, 45);
+  assert.ok(done(f, "transform-into-uri"), f.messages.join(" | "));
+  await emote(f, 40);
+  assert.ok(!done(f, "flex-in-front-of-the-guns"), "no Guns beside you");
+  const guns = npcAt(t, f, "'The Guns'", 2, 0);
+  await emote(f, 40);
+  assert.ok(done(f, "flex-in-front-of-the-guns"), `${guns ? "beside The Guns" : ""} ${f.messages.slice(-3)}`);
+});
+
+test("Leagues IV gaps 3: a Clueless scroll read, the Keep lever's Edgeville pull that lands, the last lighthouse jump and a matching tribal mask and Broodoo shield", async (t) => {
+  const f = pactsCharacter(t, [3153, 3922, 0], [1, 11, 8]);
+  f.player.setAttribute("league:type", 4);
+  const inventory = f.player.getInventory();
+
+  // Reading the scroll answers with the Wiki's line; Drop is no reading.
+  inventory.adds(20249, 1);
+  PM.emitItemAction({ player: f.player, item: new core.Item(20249), itemId: 20249, slot: 0, interfaceId: 149 << 16, clickType: 5, handled: false });
+  assert.ok(!done(f, "read-a-clueless-scroll"), "Drop is not Read");
+  PM.emitItemAction({ player: f.player, item: new core.Item(20249), itemId: 20249, slot: 0, interfaceId: 149 << 16, clickType: 3, handled: false });
+  assert.ok(f.messages.includes("You attempt to make out the text, but it makes no sense whatsoever."), f.messages.join(" | "));
+  assert.ok(done(f, "read-a-clueless-scroll"));
+
+  // The Keep lever: a teleblocked pull is refused and credits nothing; a real pull credits on landing.
+  core.RegionManager.loadMapFiles(3153, 3923);
+  const lever = core.CacheDefinitions.getLocId("wildoutlever");
+  f.player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("wildoutlever_vis"), 1);
+  f.player.getCombat().getTeleblockTimer().start(300);
+  await send(f, { type: "object_option", id: lever, x: 3153, y: 3923, clickType: 2 }, 12);
+  assert.ok(!done(f, "use-a-lever-to-teleport-to-edgeville"), "teleblocked: no teleport, no credit");
+  f.player.getCombat().getTeleblockTimer().start(0);
+  f.player.moveTo(new core.Location(3153, 3922, 0));
+  f.player.needsPlacement = false;
+  await send(f, { type: "object_option", id: lever, x: 3153, y: 3923, clickType: 2 }, 12);
+  assert.ok(done(f, "use-a-lever-to-teleport-to-edgeville"), `${f.player.getLocation().getX()},${f.player.getLocation().getY()} ${f.messages.join(" | ")}`);
+
+  // The lighthouse: a jump away from the shore is not the task; the last jump onto it is.
+  core.RegionManager.loadMapFiles(2514, 3619);
+  f.player.moveTo(new core.Location(2514, 3620, 0));
+  f.player.needsPlacement = false;
+  await send(f, { type: "object_option", id: 4558, x: 2514, y: 3617, clickType: 1 }, 14);
+  assert.ok(!done(f, "reach-the-lighthouse-via-stepping-stones"), `a jump away: ${f.player.getLocation().getX()},${f.player.getLocation().getY()}`);
+  f.player.moveTo(new core.Location(2514, 3617, 0));
+  f.player.needsPlacement = false;
+  await send(f, { type: "object_option", id: 4559, x: 2514, y: 3619, clickType: 1 }, 14);
+  assert.ok(done(f, "reach-the-lighthouse-via-stepping-stones"), `${f.player.getLocation().getX()},${f.player.getLocation().getY()}`);
+
+  // A tribal mask and Broodoo shield of one colour, worn through the inventory's Wear.
+  for (const skill of [core.Skill.DEFENCE, core.Skill.MAGIC]) { // the shield needs 25 of each
+    f.player.getSkillManager().setMaxLevel(skill, 25);
+    f.player.getSkillManager().setCurrentLevel(skill, 25, true);
+  }
+  const wear = async (id) => {
+    inventory.adds(id, 1);
+    await send(f, { type: "inventory_action", slot: inventory.getSlotForItemId(id), itemId: id, widgetId: 149 << 16, option: "Wear", optionIndex: 2 }, 2);
+  };
+  await wear(6335); // a green mask
+  await wear(6237); // with an orange shield
+  assert.ok(!done(f, "equip-a-matching-tribal-mask-and-broodoo-shield"), "colours differ");
+  await wear(6339); // a blue mask
+  await wear(6259 + 4); // and shield, a few charges used
+  assert.ok(done(f, "equip-a-matching-tribal-mask-and-broodoo-shield"), f.messages.join(" | "));
+});
+
+test("Leagues IV gaps 5: Open on bone seeds raises a Skeleton Mage beside the player that dies a few ticks later", async (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  const inventory = f.player.getInventory();
+  inventory.adds(7950, 1);
+  const definition = core.CacheDefinitions.getItem(7950);
+  const open = definition.inventoryActions.indexOf("Open") + 1;
+  assert.ok(open > 0, "the pot has an Open option");
+  assert.equal(PM.emitItemAction({ player: f.player, item: new core.Item(7950), itemId: 7950, slot: 0, interfaceId: 149 << 16, clickType: open, handled: false }), true);
+  const mages = () => { const found = []; for (const npc of core.World.getNpcs()) if (npc?.getId() === 4318) found.push(npc); return found; };
+  const mage = mages()[0];
+  assert.ok(mage, "a Skeleton Mage stands there");
+  assert.equal(Math.max(Math.abs(mage.getLocation().getX() - f.player.getLocation().getX()), Math.abs(mage.getLocation().getY() - f.player.getLocation().getY())), 1, "one tile away");
+  assert.equal(inventory.getAmount(7950), 1, "the pot stays");
+  assert.ok(done(f, "spawn-a-skeletal-mage"), f.messages.join(" | "));
+  assert.equal(PM.emitItemAction({ player: f.player, item: new core.Item(7950), itemId: 7950, slot: 0, interfaceId: 149 << 16, clickType: open, handled: false }), true, "handled");
+  assert.equal(mages().length, 1, "no second mage while one is out");
+  for (let i = 0; i < 7; i++) core.TaskManager.process();
+  assert.equal(mage.getHitpoints(), 0, "it finishes its emote and dies");
+  core.World.updateLocalNpcs(f.player, [mage]);
+  assert.ok(f.player.getLocalNpcs().includes(mage), "the owner sees it collapse");
+});
+
+test("Leagues IV gaps 5: a cat sold to a West Ardougne civilian", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  PM.emitCustomEvent("civilian-cats:sold", { player: f.player, itemId: core.ItemIdentifiers.PET_CAT, price: 100 });
+  assert.ok(done(f, "trade-in-a-cat-for-death-runes"), f.messages.join(" | "));
+});
+
+test("Leagues IV gaps 5: a chaos core bound at the Chaos Altar", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  PM.emitCustomEvent("runecrafting:cores-bound", { player: f.player, itemId: 26000, cores: 1, runeAmount: 11 });
+  assert.ok(!done(f, "craft-a-chaos-rune-using-a-chaos-core"), "some other item");
+  PM.emitCustomEvent("runecrafting:cores-bound", { player: f.player, itemId: core.ItemIdentifiers.CHAOS_CORE, cores: 1, runeAmount: 11 });
+  assert.ok(done(f, "craft-a-chaos-rune-using-a-chaos-core"), f.messages.join(" | "));
+});
+
+test("Leagues IV gaps 2: each deed event completes its task, and only the right one", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  const emit = (name, data) => PM.emitCustomEvent(name, { player: f.player, ...data });
+  emit("novelty:used", { use: "ghast-fed" });
+  assert.ok(!done(f, "use-a-herring-on-a-tree"), "another novelty use");
+  emit("queen-of-thieves:conrad-murdered", {});
+  assert.ok(done(f, "brutally-murder-conrad-king"));
+  emit("shantay-pass:port-sarim-jailed", {});
+  assert.ok(done(f, "get-sent-to-port-sarim-jail"));
+  emit("gertrude:kitten-colour-chosen", { colour: "grey" });
+  assert.ok(done(f, "charm-gertrude"));
+  for (const itemId of ["LOACH", "EEL_SUSHI", "MUSHROOMS", "ROAST_FROG"]) {
+    assert.ok(core.ItemIdentifiers[itemId], `${itemId} exists`);
+  }
+  const eat = (itemId) => PM.emitCustomEvent("food:eaten", { player: f.player, itemId });
+  eat(core.ItemIdentifiers.SHRIMPS); // not a delicacy
+  assert.ok(!done(f, "taste-a-dorgeshuun-delicacy"));
+  eat(core.ItemIdentifiers.EEL_SUSHI);
+  assert.ok(done(f, "taste-a-dorgeshuun-delicacy"), "Gourmet's Eel sushi");
+});
+
+test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit tree; Molch's altar while poisoned; Ponts's last line", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 20]);
+  f.player.setAttribute("league:type", 4);
+  const inventory = f.player.getInventory();
+  inventory.adds(core.ItemIdentifiers.RAW_HERRING, 1);
+  const useOn = (objectId) => {
+    const at = f.player.getLocation();
+    const object = new core.GameObject(objectId, at, 10, 0);
+    const event = { player: f.player, item: new core.Item(core.ItemIdentifiers.RAW_HERRING), itemId: core.ItemIdentifiers.RAW_HERRING, slot: 0, object, objectId, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
+    PM.emitItemOnObject(event);
+    return event.handled;
+  };
+  for (const [name, id] of [["a tree stump", 1341], ["a tree patch", 8392], ["a spirit tree", 26259], ["a bloodwood tree", 40798], ["the house's Tree space", 15363]]) {
+    assert.equal(useOn(id), false, `${name} has no herring line`);
+    assert.ok(!done(f, "use-a-herring-on-a-tree"), name);
+  }
+  assert.equal(useOn(core.ObjectIdentifiers.TREE), true);
+  const messagesBefore = f.messages.length;
+  assert.equal(useOn(1318), true, "a normal evergreen");
+  assert.equal(useOn(7941), true, "a patch-grown apple tree (Chop-down)");
+  assert.equal(useOn(37989), true, "blisterwood (Chop)");
+  assert.ok(f.messages.slice(messagesBefore).includes("This is indeed a mighty tree. But alas, it is not the mightiest tree in the forest."), "blisterwood's own line");
+  assert.ok(done(f, "use-a-herring-on-a-tree"), f.messages.join(" | "));
+
+  // Pray-at on Molch's altar while poisoned, through the altar plugin.
+  const pray = (x, y, poisoned) => {
+    f.player.getPoisonDamage = () => (poisoned ? 2 : 0);
+    const object = new core.GameObject(29941, new core.Location(x, y, 0), 10, 0, null);
+    PM.emitObjectInteraction({ player: f.player, object, objectId: 29941, location: { x, y, z: 0 }, clickType: 1, handled: false });
+  };
+  pray(1282, 3677, false);
+  pray(1310, 3619, true);
+  assert.ok(!done(f, "pray-at-an-altar-in-molch-while-poisoned"), "unpoisoned, or the altar at Xeric's Shrine");
+  pray(1282, 3677, true);
+  assert.ok(done(f, "pray-at-an-altar-in-molch-while-poisoned"), f.messages.join(" | "));
+
+  // Ponts the Bridgemaster: the line behind "has finished Dragon Slayer II" needs the quest and a members world.
+  const manager = f.player.getDialogueManager();
+  const prompt = core.MultiChatboxPrompt;
+  const talk = () => {
+    manager.reset();
+    const npc = npcAt(t, f, "Ponts the Bridgemaster", 1, 0);
+    const definition = npc.getDefinition();
+    PM.emitNpcInteraction({ player: f.player, npc, npcId: npc.getId(), definition, clickType: definition.getActions().indexOf("Talk-to") + 1, handled: false });
+    for (let i = 0; i < 40; i++) {
+      const options = prompt.getPending(f.player)?.options;
+      const index = options?.findIndex((option) => /^My name is/.test(option) || option === "To cross this bridge!" || option === "Blue!") ?? -1;
+      if (index >= 0) prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: index + 1, action: index + 1 });
+      else if (manager.isActive()) manager.advance();
+      else break;
+    }
+  };
+  talk();
+  assert.ok(!done(f, "prove-yourself-to-ponts"), "Dragon Slayer II not finished");
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Dragon Slayer II");
+  quest.setStage(f.player, quest.completionValue ?? quest.getCompletionStage?.());
+  assert.ok(quest.isComplete(f.player), "the quest fixture is complete");
+  talk();
+  assert.ok(done(f, "prove-yourself-to-ponts"), f.messages.join(" | "));
 });

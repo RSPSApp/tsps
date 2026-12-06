@@ -544,6 +544,8 @@ module.exports = function registerQueenOfThievesQuest(api) {
     });
     later(player, MURDER.stageTicks, () => {
       advance(player, STAGE_CONRAD_KILLED);
+      // Leagues' "Brutally murder Conrad King": both murder options end in the brutal killing.
+      api.emitCustomEvent("queen-of-thieves:conrad-murdered", { player });
       // Everyone on the task sees the same map NPC, so he stands back up for them.
       npc?.performAnimation?.(new Animation(-1));
     });

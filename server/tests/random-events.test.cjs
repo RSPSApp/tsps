@@ -2317,12 +2317,24 @@ test('Prison Pete: balloon shapes by varbit, lever model, keys, barriers, exit, 
   }
   assert.equal(session.data.correct, 3);
   assert.match(pageTexts(p)[0], /^You did it/);
+  const flags = new Set();
+  p.setFlag = (flag) => flags.add(flag);
+  p.removeFlag = (flag) => flags.delete(flag);
   p.location = new Location(2097, 4466, 0);
   h.emit('PlayerProcess', { player: p });
   assert.equal(p.messages.at(-1), 'You quickly escape the prison with Pete.');
+  assert.ok(flags.has('movement:ignore-clipping'), 'the walk-out goes through the barriers');
   assert.ok(sentWith(p, 'sendJingle', 150));
+  // A save made now keeps the flag and the marker; a login that never saw the session end clears both.
+  const relog = { ...p, attributes: new Map(p.attributes), removeFlag: (flag) => relogFlags.delete(flag) };
+  const relogFlags = new Set(flags);
+  relog.getAttribute = (key) => relog.attributes.get(key);
+  relog.setAttribute = (key, value) => value == null ? relog.attributes.delete(key) : relog.attributes.set(key, value);
+  h.emit('PlayerLogin', { player: relog });
+  assert.equal(relogFlags.size, 0, 'a relog does not keep walking through walls');
   h.ticks(7);
   assert.equal(Teleports.sessionOf(p), undefined);
+  assert.equal(flags.size, 0, 'clipping is restored with the session');
   assert.ok(p.location.equals(new Location(3222, 3222, 0)), 'the pair escape to the return tile');
   const rewardsBefore = p.rewards.length;
   h.ticks(3);
@@ -3219,4 +3231,20 @@ test('a Rotten potato start skips the duel check only for the player who asked (
   const own = { player: p, index: 0, result: null };
   Events.startEvent(own);
   assert.equal(own.result, 'started', 'the user still can');
+});
+
+// Transcript:Genie and Transcript:Mysterious_Old_Man: their line when talked to again after the reward.
+test('Genie and Mysterious Old Man say their after-reward line when talked to again', t => {
+  const h = harness(t);
+  for (const [kind, name, line] of [
+    [0, 'Genie', "I hope you're happy with your wish. I must be leaving now, though."],
+    [5, 'Mysterious Old Man', 'Hope you like your present. I must be leaving now though.']]) {
+    const p = h.player(), npc = h.spawn(p, kind); h.random(0);
+    h.hooks[name]['Talk-to']({ player: p, npc });
+    assert.equal(p.rewards.length, 1);
+    p.dialogue = null;
+    h.hooks[name]['Talk-to']({ player: p, npc });
+    assert.deepEqual(npcLines(p), [line]);
+    assert.equal(p.rewards.length, 1, 'no second reward');
+  }
 });

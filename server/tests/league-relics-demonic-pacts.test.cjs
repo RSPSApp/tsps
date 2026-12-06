@@ -1703,6 +1703,8 @@ test("Evil Eye and Map of Alacrity: the data's areas are the items' submenus, ev
   }
   for (const destination of ALACRITY_DATA.areas.flatMap((entry) => entry.destinations)) {
     // A name can cover several entries (the Slayer Tower's chains, medium and advanced): one has the level.
+    // A row with no `shortcut` has no agility-shortcuts.json entry (the crossing may live elsewhere, e.g. the GodWars plugin): the note says.
+    if (destination.shortcut === undefined) { assert.ok(destination.note, `${destination.name}: a row with no agility-shortcuts.json entry says why`); continue; }
     const named = SHORTCUTS.filter((entry) => entry.name === destination.shortcut);
     assert.ok(named.length > 0, `${destination.name}: the server's ${destination.shortcut}`);
     assert.ok(named.some((entry) => entry.level === destination.level), `${destination.name}: the shortcut's own level`);
@@ -1725,6 +1727,13 @@ test("Map of Alacrity: every destination is open floor to walk from, landed on a
   }
   const picked = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations).filter((destination) => destination.note);
   assert.ok(picked.length >= 15, "the explicit picks keep their note");
+  const rows = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations);
+  assert.equal(rows.length, 78, "74 with an agility-shortcuts.json entry, 4 without (two of those cross in the GodWars plugin)");
+  const rope = rows.find((destination) => destination.name === "God wars dungeon: Saradomin rope");
+  assert.deepEqual([rope.x, rope.y, rope.z], [2912, 5299, 2], "the rope's top on plane 2: plane 0 there is a closed-off map square");
+  const stones = rows.find((destination) => destination.name === "Waterfall: Stepping stones");
+  assert.deepEqual([stones.x, stones.y, stones.shortcut], [2925, 2947, "Stepping stones (Karamja)"], "the stones' south end");
+  assert.equal(rows.find((destination) => destination.name === "Viyeldi caves: Rope").quest, "Legends' Quest");
 });
 
 test("Evil Eye: Teleport's area submenu, carried or worn, lists its destinations; a pick casts the eye's recorded teleport to the tile, and Last-destination goes back", () => {
@@ -2344,6 +2353,19 @@ test("Transmute: with the bank toggle a stack's products go to the bank; with th
   castOn(player, "Alchemic Divergence", 0);
   assert.equal(alchemy.mock.calls[1].arguments[1], MagicOnItemPacketListener.prototype.resolveSpellId("High Level Alchemy"));
   assert.equal(inventory.getAmount(I.UNCUT_SAPPHIRE_2), 10, "no transmute");
+});
+
+test("Transmute: the spells' Swap-Effect op flips the alchemy toggle; their other ops do not", () => {
+  const player = cases(TRANSMUTE).relic;
+  const click = (child, action) => hooks[`button:${(218 << 16) | child}`]({ player, action });
+  const sent = player.sent.messages.length;
+  click(199, 1);
+  assert.equal(player.sent.messages.length, sent);
+  click(199, 10);
+  const first = player.sent.messages.at(-1);
+  assert.match(first, /Transmute - /);
+  click(200, 10);
+  assert.notEqual(player.sent.messages.at(-1), first, "flipped back");
 });
 
 test("Transmute: the ledger, carried or worn, is endless nature runes; an item used on it shows its row with its own tier in red", () => {
@@ -3243,4 +3265,19 @@ test("Bank Heist: a guild's levels (current, as its door counts them), the Cooks
       custom["diary:is-complete"] = saved;
     }
   });
+});
+
+test("A league's relic items are kept on death in every form; other items, other leagues' relics and mains are not", () => {
+  const keeps = (player, id) => {
+    const event = { player, item: new core.Item(id, 1) };
+    hooks.onShouldKeepItemOnDeath(event);
+    return event.keep === true;
+  };
+  const dp = character("deathkeeper", "league");
+  for (const id of [I.FORAGERS_POUCH, core.CacheDefinitions.getObjId("barbarian_knapsack_closed")]) assert.equal(keeps(dp, id), true, `item ${id}`);
+  assert.equal(keeps(dp, Unlock.grantedItems(Common.relic(DP, 1, 2))[0]), true, "a relic item read from the cache (Evil eye)");
+  assert.equal(keeps(dp, I.SHARK), false);
+  assert.equal(keeps(character("deathraging", "league", {}, 5), I.CRYSTAL_OF_ECHOES), true);
+  assert.equal(keeps(character("deathreloaded", "league", {}, 4), I.RUNE_POUCH), false, "an ordinary item a relic hands out keeps its own rule");
+  assert.equal(keeps(character("deathmain", "main"), I.FORAGERS_POUCH), false);
 });

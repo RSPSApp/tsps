@@ -235,6 +235,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `rogues-chest:loot` | `WildernessChests.plugin.js`, as the Rogue's Castle chest is looted | `{ player, drops }`: the loot the chest handed over |
 | `phantom-muspah:frozen-cache` | `Loot.PhantomMuspah.js`, as an opened Frozen Cache gives another | `{ player, itemId }` |
 | `random-events:reward` | `Rewards.RandomEvents.js`, as a random event hands over its reward | `{ player, itemId, amount }` |
+| `herblore:secondary-save-chance` | `FriendlyForager.LeagueRelics.js`, before it rolls a mix's secondaries; Prescription goggles add theirs | `{ player, chance }` |
 | `tai-bwo-wannai-cleanup:gout-tuber` | `Events.TaiBwoWannaiCleanup.js`, as a gout tuber is dug from the minigame | `{ player }`: the dig succeeded ("Find a Gout Tuber") |
 | `bees:stung` | `MerlinsCrystal.Quest.js`, as an unprotected beehive stings the player | `{ player }`: the 2-damage sting ("Get Stung By Bees") |
 | `pennant:crystal-acorn` | `Pennant.plugin.js`, as Pennant trades a crystal seed for an acorn | `{ player, itemId }`: the acorn given ("Receive a Crystal Acorn from Pennant") |
@@ -749,6 +750,10 @@ A quest the character had started keeps its quest items when a pack completes it
 each with a point cost, a passive and three relics (Wiki); a tier's pick is permanent. A
 character's picks live in `league:relics` (tier index -> slot 1-3).
 
+A league character keeps its league's relic items on every death, beyond the kept count, in every
+form of the same name (rsprox 1161, 1156, 1749), so no grave holds one for the Tutor to duplicate.
+The rune pouch Trailblazer Reloaded hands out keeps its own death rule.
+
 On this cache (rev 241, as the Leagues VI recordings 237/01098, 01102, 01104 show) the unlock is
 `confirm_button` 655:51 (rev 227's confirm_text 50 has no op now), the open adds IF_SCRIPT_TRIGGER
 (bit 23) on `toggles` 655:38 (the relic effect toggles), script 3193 takes rev 237's components
@@ -840,7 +845,7 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 2 | Woodsman | partial: Fletching batches, log burning, Hunter catches, impling loot doubled and noted (`hunter:impling-loot`), double rumour XP and sack loot rolls (`hunter:rumour-reward`, `hunter:sack-rolls`), whistles that keep their charges (`quetzals:whistle-charge`); not the trap's herb or tree seed: the Wiki says only "a random herb seed or tree seed", and no Leagues VI recording has a Woodsman holder (every trapper in them chose Friendly Forager) |
 | 3 | Bank Heist | done |
 | 3 | Evil Eye | done: the Wiki's 60 bosses and raids by area, each on live's recorded landing where one is recorded, else the entrance tile the server's own data gives (`league-evil-eye.json`), with the eye's recorded cast (evil_eye_cast01, leagues_6_evil_eye, synths 11467 and 11466, the move 4 ticks on, varp league_default_teleport_last_destination; 237/04057, rsprox.net 1098-1162 and 4190) and live's menus (interface 187 "Select a region", locked areas struck through, "Evil Eye teleports - <region>" with Back; live's labels for the five recorded areas; Inferno and TzHaar-Ket-Rak struck through until the Fight Caves are completed, Amoxliatl until The Heart of Darkness is; Doom of Mokhaiotl until The Final Dawn is, Wiki) |
-| 3 | Map of Alacrity | partial: 73 of the Wiki map's 141 shortcuts, those the server has with a side the pin and the data agree on, or that the shortcut's Wiki page names (`league-map-of-alacrity.json`, which lists the rest and why), no Agility level to teleport (Wiki: the shortcut keeps its own), the Wiki's "to use the teleport" quest notes, interface 187's menus as Evil Eye's; its own cast (hotfoot_grace_teleport, leagues_6_hotfoot; inferred, unrecorded) |
+| 3 | Map of Alacrity | partial: 78 of the Wiki map's 141 rows (`league-map-of-alacrity.json`, which lists the rest and why): 74 with an `agility-shortcuts.json` entry, landing on the end the pin and the data agree on or the Wiki's page names, and 4 without one, which land on open floor at the pin with a `note` (the Observatory grapple, Viyeldi's rope, and God Wars Dungeon's agility crack (south side) and Saradomin rope (top, plane 2), whose crossings exist in the GodWars plugin); no Agility level to teleport (Wiki: the shortcut keeps its own), the Wiki's "to use the teleport" quest notes, interface 187's menus as Evil Eye's; its own cast (hotfoot_grace_teleport, leagues_6_hotfoot; inferred, unrecorded) |
 | 4 | Transmute | done: Alchemic Divergence and Convergence (218:199, 218:200) move up to 10 of an item a tier along the cache's `transmutation` table, 10 Magic XP each, no level or runes, every 5 ticks, a stack cast on again while its slot holds it, noted stays noted, to the bank by toggle, loose items in place, 10 or fewer held with no free slot, more held only with a slot for each of the 10 (237/01102, 01106, 238/04211); the alchemy spell while toggled off; the ledger's endless nature runes and its scroll for an item used on it; not Divergence on a top tier (unrecorded), the ledger's Read (nothing says what it shows), or which skilling pauses the casts |
 | 4 | Conniving Clues | done |
 | 4 | Butler's Bell | done but for the bell's Check (its line is in no source): Ring summons the Demon butler beside its owner (not in an instance; in view, he asks to be spoken to), one job of the cache's butlers_bell_actions at its rate a minute or half that processed, rolled on the Wiki's weighted tables, reckoned from the clock (offline too), 10 XP a processed item in the row's skill; Talk-to and Collect as the Wiki transcript, the collection shown on 954. Ours, unsourced: the job menu (the cache's nouns), where he stands and when he leaves, the collection banked, and the stop at the change's collection (his work stops until a new job is assigned — nothing accrues while the player is away or re-talks, offline too; a request left half-done leaves the old job running, as live); the new-job flow itself (apology, collection, conversation ended; the player re-talks for the new job) is the live transcript's (`league-butlers-bell.json` `_ours`) |
@@ -1283,8 +1288,10 @@ that live reads the completion rather than the cape is inferred, as both changed
   Wiki's "less favourable side" is read as the end of the server's shortcut nearest the Wiki's
   pin: `plugins/modes/data/league-map-of-alacrity.json` keeps the shortcuts the server has
   where that end is clear and open, plus 15 where the Wiki's own page for the shortcut names its
-  start side (each with a `note` on the end chosen): 73 in all, and lists the other 68 rows and
-  why.
+  start side (each with a `note` on the end chosen): 74 in all (the Waterfall stepping stones on their
+  south, main-Karamja end), plus 4 with no `agility-shortcuts.json` entry (open floor at the pin, a
+  `note` saying so; the God Wars Dungeon's crack, south side, and Saradomin rope, top, exist in the
+  GodWars plugin), and lists the other 63 rows and why.
 - **Total Recall** (Raging Echoes tier 6): the Crystal of Echoes' Save-memory keeps the place,
   Hitpoints (up to 127, as live), Prayer and special attack energy; Teleport-back returns there
   from any Wilderness level and sets the three back; Check-memories says what is kept (ours). Not
@@ -2416,6 +2423,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Awakened Duke Sucellus** (overlay): the Duke Sucellus Sleeper combat achievement; an awakener's orb at
   the asylum gate now starts the awakened fight.
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.
+- **Leagues IV emotes** (overlay, type 4, existing kinds): "Transform into Uri" and "Flex in front of The Guns" are `emote` rows on slots 45 and 40 (the Emotes tab's own, the second within 3 tiles of 'The Guns'). "Have a conversation with a cat" stays unmapped: every Talk-to gets the without-catspeak "Purr!" lines, and the task needs a real catspeak conversation (amulet worn or Dragon Slayer II progress), which has no dialogue path yet.
 - **Trailblazer Reloaded copies** (overlay, type 4): 23 tasks the league shares with Demonic Pacts word for word (Fishing Guild, Penguin course, Hallowed tools, ...) take the same trigger; the test pins each to its Pacts one.
 - **Varrock deeds** (overlay, type 4, area 1): `stray-dogs:petted` { player, npc } (a Stray dog's Pet that happened: not the cat-ears refusal), `stray-dogs:exotic-refused` { player, npc, itemId } (Shaikahan or marinated J'bones offered to a dog) and `web:slashed` { player, object } (Wilderness.plugin's web cut, whichever web, sent when the web turns slashed, 2 ticks after the message, as live awards it).
 - **Trailblazer Reloaded siblings** (overlay, type 4): the Sepulchre in 8:00 (800 ticks), the Farming Guild's mid tier (65), Blast Mine adamantite (449), 8 penguins in 5 seconds, 3 chickens in 6 seconds, the Inferior Demonbane kill and a Port Sarim prisoner reuse their Pacts siblings' kinds.
@@ -2878,6 +2886,13 @@ so relog/return work and manual music modes remain respected. The generated Mode
 Wiki music maps are unchanged. The regression records server music output and unlock bits;
 it does not establish client audio rendering or a natural end-to-end World login playthrough.
 
+- **Leagues IV batch V**: Dig up some Magic Roots (`farming:roots` for the magic tree, also type 2); Mine 5 gem rocks in a row without failing (`mining:streak` { player, rock, streak } from Mining: consecutive landed rolls on one rock type, ended by a miss, a different rock or logging out, so five one-gem rocks add up; deed `atLeast` streak 5 on "Gem rocks" in the `shilo-village-gem-rocks` place, the Wiki's Shilo Village mine pins, since gem rocks also stand at Lunar Isle and The Onyx Crest).
+- **Leagues IV batch U**: Defeat Cerberus before she summons souls (`cerberus:killed` { player, souls } from her death; `atMost` souls 0, also type 2); Complete the Theatre of Blood without any party member dying (`tob:completed` now carries `deaths`, counted per `tob:player-died` on the raid; `atMost` deaths 0, also type 2).
+- **Leagues IV batch T**: Keep the veteran Void Knight at 150 hitpoints or more: `pest-control:won` now carries `knightLowest` (the Knight's lowest hitpoints in the game, tracked each tick); deed on a veteran win with `atLeast` `{knightLowest: 150}` (also types 2 and 5).
+- **Leagues IV batch S**: the Natural History Quiz on `museum:natural-history-quiz` { player } (Orlando's hand-in reward, once; also types 2 and 5).
+- **Leagues IV batch P**: Awakened Whisperer and Leviathan use the `ca-complete` kind on their awakened Combat Achievements ("Whispered", "Leviathan Sleeper"), so the task backfills at login and lands after the CA line; also type 5 (and 6 for the Leviathan).
+- **Leagues IV batch R**: Catch a Lucky Impling bare-handed (`hunter:impling-caught` now carries `key` and `barehanded`; deed `where` `{key: "LUCKY", barehanded: true}`, also types 2 and 5).
+- **Leagues IV batch Q**: Obtain a pufferfish from Drift Net Fishing: `obtain` with `source: "drift-net"`, on `drift-net:caught` { player, itemId, amount } (each item a net-owner collects, taken or banked; a discarded catch tells nothing).
 - **Trailblazer League (2020) clue caskets** (overlay, type 2): the beginner to master "Complete a ... clue scroll" rows reuse Leagues IV's `clue` kind (`treasure-trails:casket-opened`).
 - **Trailblazer League (2020) timed runs** (overlay, type 2): the Gauntlet in 5:00 / 8:00 and the Corrupted Gauntlet in 5:00 / 7:00 / 8:30 on `gauntlet:timed` (`atMost` 500 / 800 / 500 / 700 / 850 ticks: "or less" is inclusive, unlike the Pacts "under 4:30"); `boss:timed` { player, boss, ticks } from the Zulrah and Vorkath fights (the length their speed Combat Achievements use): Zulrah in 1:30, 0:54 and 0:42 (150, 90, 70 ticks), Vorkath in 2:00, 1:00 and 0:45 (200, 100, 75). No recording: Wiki task rows.
 - **Leagues IV batch N** (overlay): `zahur:unfinished-made` { player, amount } (summed: "Have Zahur make 1,000 Unfinished Potions"), `arceuus:offering-cast` { player, spell "sinister" | "demonic", offered } ("Cast Full Sinister Offering" asks for 3 offered).
@@ -2885,3 +2900,27 @@ it does not establish client audio rendering or a natural end-to-end World login
 - **Leagues IV batch H** (overlay): `enter { place }` for Zanaris and the Kalphite Lair (the lair derived from its name), `kill` Lesser demon in `wizards-tower`; Soul Wars' `soul-wars:won` { player } (the winner's `release`, rsprox 79 tick 885) and Runecrafting's `runecrafting:located` { player, itemId } (a talisman's Locate that names a direction, rsprox 83 tick 269; the message now reads "The talisman pulls towards the south-west.", as live)); the place-bound rows `lumbridge-tree-patch` (Check a grown Magic Tree in Lumbridge, types 2/4/5) and `potato-trees` (Chop a log from a potato tree: the two trees at 3146,3274 and 3259,3300, types 4/5).
 - **Leagues IV batch J** (overlay): `prayer { all: [names] }` (every prayer named on at once, checked as each is switched on: "Superhuman Strength and Improved Reflexes", rsprox 73 tick 780); `fight-caves:jad-hit-unprotected` { player } (TzTok-Jad's Magic or Ranged hit that lands and is survived with no protection prayer on, rsprox 83 tick 8892); `kill` Dark wizard in `varrock-stone-circle` (rsprox 69 tick 1239).
 - **Leagues IV batch M** (overlay): `thieving:dorgesh-chest-looted` { player, kind, itemId, amount } (what a Dorgesh-Kaan chest gave; "Steal a Diamond" is the Uncut diamond), and a `kill` window of 6 cows in 16 ticks (10 seconds, as 5 seconds is 8 ticks).
+- **Leagues IV gaps, batch 5** (overlay `4`): "Spawn a Skeletal Mage" is Open on a pot of bone seeds (new `plugins/items/BoneSeeds.plugin.js`, Wiki: Bone seeds /
+  Skeleton Mage (Bone Seed)): the non-attackable Skeleton Mage (NPC 4318) stands one tile away, does a random emote (the emote tab's 855-866, ours) and is
+  removed 6 ticks later (ours); `bone-seeds:opened` credits the task. The pot stays (the Wiki's Open can be repeated). No recording shows it.
+- **Leagues IV gaps, batch 2** (overlay `4`): a herring on a tree (`novelty:used` `herring-on-tree`, NoveltyUses), feeding the Draynor
+  guard stew (`draynor-guard-tree:fed`), Conrad King's murder (`queen-of-thieves:conrad-murdered`, both options end brutally), being
+  sent to Port Sarim jail (`shantay-pass:port-sarim-jailed`), charming Gertrude (`gertrude:kitten-colour-chosen`, her purchase menu),
+  Ponts's "proven yourself worthy" line, praying while poisoned at Molch's altar (`altars:prayed-at` now sent for every prayer altar,
+  with `x`, `y` and `poisoned`) and eating a Dorgeshuun delicacy (the Wiki's Gourmet rewards: loach, eel sushi, mushrooms, grubs a la mode, roast frog, fillets; plus bat shish, frogspawn gumbo and green gloop soup, which the Wiki's disambiguation pages also call one).
+  The herring hook needs a loc named a tree with any woodcutting option (Chop, Chop down, Chop-down, Cut down, Cut), minus stumps, patches, roots, the house's Tree space and the Wiki's no-herring-line trees (Herring, Trivia: bloodwood, darkwood, strong yew, fallen, potted, tropical, Christmas, and the Halloween and Mac's evergreens; ordinary evergreens and blisterwood still answer), so spirit trees, which have no chop option, do nothing. Ponts's two Dragon Slayer II conditions are answered (finished on a members world), which the prove-yourself task needs.
+  None has an rsprox capture of the task itself; the herring-on-tree lines are the Wiki's. Not done: Wise Old Man tasks and anger
+  (the server has no Wise Old Man task system), the Draynor Manor chair that follows, Atlas, Broken Hand'z telescope.
+- **Leagues IV gaps, batch 3** (overlay `4`): reading a Clueless scroll (NoveltyUses now answers its Read with the Wiki's line), the
+  Deserted Keep lever's Edgeville option (loc 1815; Levers now emits `levers:landed` { objectId, option } once a pull really lands, so a
+  teleblocked or cut-short pull credits nothing), the last Lighthouse basalt jump onto the shore (rock 4559, `agility:obstacle`; the earlier jumps
+  and a jump away do not count), and a tribal mask worn with the Broodoo shield of its colour (`equip-any-set`; poison 6335 with 6215-6236,
+  disease 6337 with 6237-6258, combat 6339 with 6259-6280, from the Wiki's colour pages). No recording of any of the four.
+- **Leagues IV gaps, batch 4** (overlay `4`): "Equip Every Barrows Armour Set" is an `equip-each` of six `{ all: [...] }` units (a unit may now be
+  a set worn together; each piece also takes its degraded names, "Ahrim's hood 75"), kept over time like other `equip-each` tasks. "Kill a
+  creature in Mount Karuulm" is a `kill-any-with` in the Karuulm Slayer Dungeon with a new `without` list (Boots of stone, Boots of
+  brimstone, Granite boots: the dungeon's heat protection, see karuulm-slayer-dungeon.md). No recording of either.
+  Also in batch 5: "Craft a Chaos Rune using a Chaos Core": the Chaos Altar now binds every Chaos core held as eleven essence (so 22 chaos runes each at level 74) for 85 XP
+  each (Wiki: Chaos core), on the same click as any pure essence; `runecrafting:cores-bound` credits the task. No other altar takes a core. Not capture-checked.
+  And "Trade in a cat for death runes in Ardougne": the existing civilian sale (CivilianCats) announces `civilian-cats:sold` { itemId, price } once a sale really paid out
+  (a refused or full-bag sale does not); the sale itself is unchanged.

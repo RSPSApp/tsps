@@ -87,6 +87,22 @@ export type OverlayRedrawPlan = {
     dirtyRects: DirtyRect[];
 };
 
+/** The Welcome Screen ("Click here to play"), shown as the root interface after login. */
+const WELCOME_SCREEN_GROUP_ID = 378;
+
+/**
+ * The overlays to draw under this root interface. The Welcome Screen hides the scene, which
+ * natively it covers; the overlays that draw over the scene and under interfaces (ground item
+ * labels, NPC highlights, tile markers) would show around its widgets, so they wait for the game.
+ */
+export function overlaysForRootInterface<T extends { drawBelowWidgets?: boolean }>(
+    overlays: readonly T[],
+    rootInterface: number,
+): T[] {
+    if (rootInterface !== WELCOME_SCREEN_GROUP_ID) return [...overlays];
+    return overlays.filter((overlay) => overlay.drawBelowWidgets !== true);
+}
+
 /**
  * Decides how the overlays' changes since the last pass redraw. Polls every overlay's
  * signature (and records it): a changed overlay with `coverage()` contributes its previous and
@@ -877,10 +893,10 @@ export class WidgetsOverlay implements Overlay {
         }
         const gameFrame = plugins?.activeGameFrame?.();
         // The click cross goes last: over the interfaces and every plugin overlay, under the menu.
-        const allWidgetOverlays: WidgetOverlay[] = [
+        const allWidgetOverlays: WidgetOverlay[] = overlaysForRootInterface([
             ...(this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.widgetOverlays?.() ?? []),
             clickCrossOverlay,
-        ];
+        ], this.ctx.getWidgetManager?.()?.rootInterface ?? -1);
         // Below-widget overlays draw first in a full pass; the rest draw in or above the tree.
         const belowWidgetOverlays = allWidgetOverlays.filter((overlay) => overlay.drawBelowWidgets === true);
         const widgetOverlays = allWidgetOverlays.filter(

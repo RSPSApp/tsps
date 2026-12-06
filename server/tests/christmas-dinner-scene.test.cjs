@@ -43,7 +43,8 @@ function snowFixture(t){
 }
 
 test('native Christmas snow pile collects after two ticks then every four; real walking and calendar closure stop it',async t=>{
-  const f=snowFixture(t);await f.click();f.ticks(1);assert.equal(f.amount(),0);
+  const f=snowFixture(t);const delays=[];PM.createApi('DinnerSnowDelay').onCustomEvent('skills:delay',e=>delays.push(e.ticks));
+  await f.click();assert.deepEqual(delays,[3],'Take delays the skilling timer 3 ticks (Wiki: Tick manipulation)');f.ticks(1);assert.equal(f.amount(),0);
   f.ticks(1);assert.equal(f.amount(),3);f.ticks(3);assert.equal(f.amount(),3);
   f.ticks(1);assert.equal(f.amount(),6);
   await f.click();f.ticks(2);assert.equal(f.amount(),9,'a fresh native click restarts collection at two ticks');

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-04",
+  "updated": "2026-12-06",
   "note": "Progress measures functional equivalence with OSRS through implementation tasks: done counts fully, in progress counts halfway, and to do counts zero. Automated test coverage is evidence, not a scoring requirement. Reconciled against tsps main 3e9ee2d67 on 11 November 2026, covering 1,355 merged PRs since the 6 November checkpoint 3b61a15a8. This sync credits the implemented portions of Clan Wars, Burthorpe Games Room, ranked PvP Arena, Trouble Brewing, Intelligence Gathering, Halloween, seasonal rares, Brutus and Maggot King. It also records Hunter Rumours, diary and League task updates, Sailing, bank-funded Grand Exchange offers, Curse of the Empty Lord, quest progression fixes, combat and interface work. Existing inventory, task scope and weights are retained. Only merged main changes are credited. On 24 November 2026 the items touched by PRs merged after 3e9ee2d67 were reviewed against main 74609edfe (https://github.com/RSPSApp/tsps/pull/6691): each credited item has a dated note; 57 touched items were reviewed and left unchanged (listed in that PR). Statuses move to done only where a task's full acceptance is met, and to in-progress where a slice is delivered.",
   "schema": {
     "item": [
@@ -2145,6 +2145,7 @@
             "server/plugins/skills/Smithing.plugin.js"
           ],
           "devNotes": [
+          "2026-12-03, zombie axe repairs: added authored Smithing recipe data and Repairs.Smithing.js for 70-current-Smithing, hammer/anvil, eight-tick broken-to-functional zombie axe conversion with 500 base XP and the Wiki Inspect transcript. Sources: https://oldschool.runescape.wiki/w/Broken_zombie_axe and docs/smithing.md. Existing smithing.test.cjs covers real item instances, full packs, boosts, restricted copies, requirements and delayed cancellation. Task statuses are unchanged; unverified animation spacing/refusal wording and unrelated Smithing work remain outside this slice.",
             "Main 62d662706: #1488 anvil and furnace lines, animations and level refusals from captures.",
             "Smelting and anvil smithing are fully implemented: SMELTING_RECIPES (8 bars) and SMITHABLE_EQUIPMENT_DATA (all metal tiers) drive interfaces 270 (smelt) and 312 (anvil) with varbit 3216 and enum 1253 via SMITHING_BAR_TYPE_BY_ITEM_ID.",
             "Furnace/anvil ids are in FURNACE_OBJECT_IDS, with a hammer requirement, cannonball interval and bot helpers (startBotSmelting/isSmeltingActive); interface flags and quantity modes are documented in comments.",
@@ -12199,7 +12200,8 @@
             "No plugin exists yet; agility-obstacle then boss quest, so model on server/plugins/quests/quests/VampyreSlayer.Quest.js.",
             "The 'Mountain Daughter' page in npc-dialogues.json carries 59 variants ('entering-the-camp'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The mud/tree/rock/plank crossings are object interactions; the Kendal fight uses onNpcDeath.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3189 Mountain Camp: require 10 Agility for rope entry. #3166 Allow Mountain Daughter to start below Agility 20."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3189 Mountain Camp: require 10 Agility for rope entry. #3166 Allow Mountain Daughter to start below Agility 20.",
+            "Live parity against rsprox 105827 (rev 242, full playthrough): varp 423 sibling varbits 261-274 (completion 0xcfda7946), per-player burial site via the 5861 multiloc, captured landing tiles and animations, the cave's dead-tree passage, the flat-stone fall, statement boxes for the pool voice."
           ],
           "taskDetails": [
             {
@@ -24389,9 +24391,9 @@
         {
           "name": "Gnome Restaurant",
           "tasks": [
-            "in-progress",
             "done",
-            "in-progress",
+            "done",
+            "done",
             "done"
           ],
           "plugin": {
@@ -24410,7 +24412,8 @@
             "Remaining: Aluft/Blurberry tutorial gates and reward-token redemption; some tip rates and the easy-order pool are approximated.",
             "Main 3b61a15a8 (6 November 2026): #2472 Record successful activity rewards in the collection log; #2501 Complete Western Provinces Diary gameplay task integrations. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3589 Gnome Restaurant: show reward token credits. #3090 Gnome Restaurant: a hard tip that does not fit lands under the player instead of vanishing. #3042 Gnome Restaurant: confirm refusal and respect hard cooldown. 4 merged PRs changed recorded implementation files for this entry.",
-            "2026-11-24, main 74609edfe: An easy coin tip over the stack cap is no longer lost (https://github.com/RSPSApp/tsps/pull/4772); finishing an easy job ends the hard-refusal wait (https://github.com/RSPSApp/tsps/pull/4892); hard orders start on the 'long way to go' line (https://github.com/RSPSApp/tsps/pull/5435); the five easy-order dishes the menus left out were added (https://github.com/RSPSApp/tsps/pull/5292) and orders no longer roll the five dishes the gnome menus cannot make yet (https://github.com/RSPSApp/tsps/pull/5773). Entry and rewards remain in-progress: Aluft/Blurberry tutorial gates and reward-token redemption are still open. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: An easy coin tip over the stack cap is no longer lost (https://github.com/RSPSApp/tsps/pull/4772); finishing an easy job ends the hard-refusal wait (https://github.com/RSPSApp/tsps/pull/4892); hard orders start on the 'long way to go' line (https://github.com/RSPSApp/tsps/pull/5435); the five easy-order dishes the menus left out were added (https://github.com/RSPSApp/tsps/pull/5292) and orders no longer roll the five dishes the gnome menus cannot make yet (https://github.com/RSPSApp/tsps/pull/5773). Entry and rewards remain in-progress: Aluft/Blurberry tutorial gates and reward-token redemption are still open. Existing task statuses are unchanged.",
+            "2026-12-06, fix/gnome-restaurant-reward-token: the reward token now follows the Wiki. One token exists at a time, 12 credits pay for each food item and the token stores at most ten; Activate spends the token, summons the mounted terrorchick gnome and delivers that many random gnome foods, and only then are its credits spent, so a save mid-delivery keeps them and Gianne can reissue the token. Gianne returns a replacement token when credits are stored without one. Too little room leaves the token and credits intact, and logout, disconnect or death before the gnome arrives returns the token. The delivery line is the gnome's overhead chat. The Aluft/Blurberry tutorial gates were already present in Tutorial.GnomeRestaurant.js and its native test, so Entry and order rules and Objectives and rewards are complete. Verified by server/tests/gnome-restaurant.test.cjs (29/29) and the related Gnome Restaurant suites."
           ],
           "taskDetails": [
             {
@@ -32907,7 +32910,8 @@
             "server/plugins/bosses/yama/Voice.Yama.js",
             "docs/yama.md",
             "server/plugins/bosses/yama/Lockbox.Yama.js",
-            "server/plugins/bosses/yama/Dossier.Yama.js"
+            "server/plugins/bosses/yama/Dossier.Yama.js",
+            "server/plugins/bosses/yama/Contracts.Yama.js"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): PR #545 implements the solo domain, throne entry, all three phases and Judge, loot, Voice death retrieval and cleanup.",
@@ -32915,7 +32919,8 @@
             "Main 281766303 (2 November 2026): #1688 opens the Forgotten lockbox through its reward path.",
             "Main 3b61a15a8 (6 November 2026): #2326 Bosses: add access and encounter setup; #2540 Stop more item holders losing what a stack can't hold. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4344 Poison sources: pass severity (hit x 5) to poisonEntity. #4226 Settings: dialogues, messages and switches follow their All Settings rows. #3035 Yama: the Voice charges a merged death, keeps item charges, and the grave is by the Voice.",
-            "2026-11-24, main 74609edfe: The 1/33 Forgotten lockbox now opens as an item box with the Wiki transcript's lines and is refused on Entrana (https://github.com/RSPSApp/tsps/pull/4506, https://github.com/RSPSApp/tsps/pull/4950); the Voice's retrieval fee keeps the death's discount (https://github.com/RSPSApp/tsps/pull/5010) and a held stack keeps its overflow at the stack cap (https://github.com/RSPSApp/tsps/pull/4811); Yama contracts drop only in the Chasm of Fire (https://github.com/RSPSApp/tsps/pull/5297). Verified by server/tests/yama.test.cjs, server/tests/yama-lockbox-overflow.test.cjs and docs/yama.md. Access and Drops remain in-progress: duo fights and contract fights are still unsupported (docs/yama.md). Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: The 1/33 Forgotten lockbox now opens as an item box with the Wiki transcript's lines and is refused on Entrana (https://github.com/RSPSApp/tsps/pull/4506, https://github.com/RSPSApp/tsps/pull/4950); the Voice's retrieval fee keeps the death's discount (https://github.com/RSPSApp/tsps/pull/5010) and a held stack keeps its overflow at the stack cap (https://github.com/RSPSApp/tsps/pull/4811); Yama contracts drop only in the Chasm of Fire (https://github.com/RSPSApp/tsps/pull/5297). Verified by server/tests/yama.test.cjs, server/tests/yama-lockbox-overflow.test.cjs and docs/yama.md. Access and Drops remain in-progress: duo fights and contract fights are still unsupported (docs/yama.md). Existing task statuses are otherwise unchanged.",
+            "2026-12-05, https://github.com/RSPSApp/tsps/pull/7385: Yama's eleven contracts can be read, signed at the throne and fought (their rule changes, the fight overlay, the fixed rewards, the returned sigil and Familiar contracts, the Purifying sigil from its five pieces), and phase 3 follows the rsprox recordings (turn pattern, wave schedule, flare tiles, fuses, damage and heal, the share of a hit a prayer lets through). Verified by server/tests/yama.test.cjs, server/tests/yama-contracts.test.cjs and docs/yama.md (Contracts, Estimates). Access and Drops remain in-progress: duo fights are unsupported, so team entry and shared loot credit are absent; contract numbers the Wiki does not state are estimates, and several Wiki-listed contract rules (whole-fight Shadow Crash under the acquisition contracts among them) are not in; both lists are in docs/yama.md."
           ],
           "taskDetails": [
             {
@@ -43737,6 +43742,7 @@
             "server/plugins/combat/EquipmentEffects.plugin.js"
           ],
           "devNotes": [
+            "4 December 2026 (#7363): an NPC that keeps its target but has had its attack due for 8 ticks (hit from a safespot, or not yet in reach) flinches again when hit, so a hit-and-hide cycle holds its attack off as the Wiki's Flinching page describes: floor(attack speed / 2) + 8 ticks after a hit it could not answer, attack speed + 8 after an attack it made. Rule and limits in docs/single-combat.md (Flinching); server/tests/npc-flinch.test.cjs. Wiki values; rsprox recordings of 4-tick melee NPCs agree on the eighth tick (table in that page), other attack speeds unrecorded. Existing task statuses retained.",
             "25 November 2026 (#6782): shared NPC flat armour now finalizes each selected melee/ranged splat before HP caps and swing-time XP; normal Sulphur Nagua 13033 receives its 5% combat XP bonus, quest variants retain 0%. Native queue/XP/impact and positive/negative/multi-splat/exclusion regressions are recorded in docs/flat-armour.md; supplied checkpoints/rolls, no rendered or retail-capture proof. Existing task statuses retained.",
             "Main 62d662706: #1519 extended melee reach uses projectile line of sight, so water and low obstacles no longer block halberds; #1490 NPCs drop a target they cannot reach instead of locking onto it.",
             "Melee is core-owned, not a plugin: MeleeCombatMethod.ts:21 queues one PendingHit, CombatFactory.addPendingHit grants XP/skull and adds a 1-tick melee delivery hop (CombatFactory.ts:584).",
@@ -49861,7 +49867,10 @@
             "server/plugins/quests/QuestCape.plugin.js",
             "server/plugins/quests/Quests.plugin.js",
             "server/plugins/interface/Emotes.plugin.js",
+            "server/plugins/npcs/NpcDialogues.plugin.js",
+            "server/plugins/npcs/WiseOldMan.plugin.js",
             "server/tests/quest-cape.test.cjs",
+            "server/tests/wise-old-man-recycling.test.cjs",
             "server/docs/quest-cape.md"
           ],
           "devNotes": [
@@ -49869,7 +49878,8 @@
             "QuestRuntime emits quest:completed exactly once after applying completion rewards. The members-only plugin recomputes eligibility on completion, login and cape actions.",
             "The Wise Old Man sells the cape and hood for 99,000 coins; purchase, wearing, Legends Guild teleport and emote are guarded. Trim/untrim requires all Achievement Diary tiers, including when a later quest blocks wearing. Invalid worn capes use inventory/bank fallback and the OSRS full-bank/UIM destruction rule.",
             "Tracking and cape mechanics are implemented, but 11 canonical quests are still missing on main fdcb6763. The cape remains unobtainable through normal play until those separate quest implementations exist; this entry does not credit those quests.",
-            "Main 3e9ee2d67 (11 November 2026): #2691 adds the Curse of the Empty Lord miniquest, including ghost locations, ghostly robes and reclaim. The existing quest-cape checklist and score use their original quest scope."
+            "Main 3e9ee2d67 (11 November 2026): #2691 adds the Curse of the Empty Lord miniquest, including ghost locations, ghostly robes and reclaim. The existing quest-cape checklist and score use their original quest scope.",
+            "Wise Old Man Talk-to now uses the Wiki menu instead of a custom purchase prompt. Cape options are gated by quest completion and cape ownership (with a persisted purchase flag for hood reclaim), the transcript's hand-outs execute with inventory and coin checks, and the More menu's cleanup opens cache interface 371 behind the Bank PIN guard. Remove All reveals the confirmation layer; Confirm clears quest-complete junk from every bank tab using the cache's enums 2074/2075 (the members enum is skipped on free-to-play worlds), says \"You have removed N items.\" and plays sound 1181. The buttons and item ops only act while 371 is open. The split menu is repaired in osrsreboxed-db's transcript parser rather than at runtime."
           ],
           "taskDetails": [
             {

@@ -1099,25 +1099,37 @@ test('Defender of Varrock palace, forge and shield hand-over stay in order', () 
   assert.equal(p.items.get(I.SHIELD_OF_ARRAV), 1);
 });
 
-test('Defender of Varrock enforces its quest, gang and skill requirements', () => {
-  const h = harness('DefenderOfVarrock'), p = player();
-  defenderRequirements(h, p, { missingQuest: 'temple_of_ikov' });
-  const elias = h.npcActions.get('Elias White')['Talk-to'];
-  elias({ player: p, npcId: N.ELIAS_WHITE, npc: { getLocation: () => new core.Location(3283, 3501, 0) } });
-  while (p.manager.getCurrent()) p.manager.advance();
-  assert.equal(h.quest.getStage(p), 0);
-  assert.ok(p.text.includes('not in need'));
-  defenderRequirements(h, p);
-  p.attrs.set('shield-of-arrav.gang', 1);
-  elias({ player: p, npcId: N.ELIAS_WHITE, npc: { getLocation: () => new core.Location(3283, 3501, 0) } });
-  while (p.manager.getCurrent()) p.manager.advance();
-  assert.equal(h.quest.getStage(p), 0, 'Phoenix Gang saves do not satisfy the Black Arm requirement');
-  defenderRequirements(h, p);
-  elias({ player: p, npcId: N.ELIAS_WHITE, npc: { getLocation: () => new core.Location(3283, 3501, 0) } });
-  h.continueUntil(p, () => Boolean(p.prompt));
-  h.choose(p, 'Yes.');
-  assert.equal(h.quest.getStage(p), 2);
-});
+for (const [label, gang] of [['Phoenix Gang', 1], ['Black Arm Gang', 2], ['legacy save without a gang flag', undefined]]) {
+  test(`Defender of Varrock starts after Shield of Arrav for ${label}`, () => {
+    const h = harness('DefenderOfVarrock'), p = player();
+    defenderRequirements(h, p);
+    if (gang === undefined) p.attrs.delete('shield-of-arrav.gang');
+    else p.attrs.set('shield-of-arrav.gang', gang);
+    const elias = h.npcActions.get('Elias White')['Talk-to'];
+    elias({ player: p, npcId: N.ELIAS_WHITE, npc: { getLocation: () => new core.Location(3283, 3501, 0) } });
+    h.continueUntil(p, () => Boolean(p.prompt));
+    assert.equal(h.quest.getStage(p), 0, 'the offer alone must not start the quest');
+    h.choose(p, 'Yes.');
+    assert.equal(h.quest.getStage(p), 2);
+    assert.equal(p.attrs.get('shield-of-arrav.gang'), gang, 'starting never changes the gang');
+  });
+}
+
+for (const missing of ['shield_of_arrav', 'temple_of_ikov', 'below_ice_mountain', 'family_crest',
+  'garden_of_tranquillity', 'what_lies_below', 'romeo_and_juliet', 'demon_slayer', 'smithing', 'hunter']) {
+  test(`Defender of Varrock still refuses when ${missing} is missing`, () => {
+    const h = harness('DefenderOfVarrock'), p = player();
+    defenderRequirements(h, p, { missingQuest: missing, smithing: missing === 'smithing' ? 54 : 55,
+      hunter: missing === 'hunter' ? 51 : 52 });
+    // Even an established Black Arm membership does not substitute for quest completion.
+    const elias = h.npcActions.get('Elias White')['Talk-to'];
+    elias({ player: p, npcId: N.ELIAS_WHITE, npc: { getLocation: () => new core.Location(3283, 3501, 0) } });
+    while (p.manager.getCurrent()) p.manager.advance();
+    assert.equal(h.quest.getStage(p), 0);
+    assert.ok(p.text.includes('not in need'));
+    assert.equal(p.prompt, null, 'no start offer without every prerequisite');
+  });
+}
 
 test('Defender of Varrock migrates old stage values once and never repeats rewards', () => {
   const h = harness('DefenderOfVarrock'), p = player();

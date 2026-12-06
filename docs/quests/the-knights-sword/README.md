@@ -2,11 +2,11 @@
 quest: The Knight's Sword
 key: the_knights_sword    # the plugin's registerQuest key; the folder is this key with - for _
 status: passed-with-issues # passed | passed-with-issues | in-progress | failed | untested
-tested: 2026-10-30        # date of the latest run
+tested: 2026-12-05        # date of the latest run
 tester: agent             # agent | human | community
-model: claude-haiku-5-5   # the model that ran it (agents), else leave empty
-commit: cd2eef34da4d70594d51618e0ae9464496c9af9f
-cache: osrs-241_2026-10-20
+model: claude-opus-5-5    # the model that ran it (agents), else leave empty
+commit: 8187d7854fb3bf5884810826532e0ed68272d888
+cache: osrs-242_2026-11-03
 start: checkpoint         # fresh | checkpoint (say from which stage under Runs)
 travel: travel_to         # travel_to | walk_to | manual; never ::tele after the start
 ---
@@ -24,6 +24,11 @@ be walked or routed around by hand.
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **fixed** Quest journal text was invented; it now follows the captured text for each stage
+  (captures 105410, 105412, 105344). Stage 6 before the sword is not captured.
+- **fixed** Cupboard "junk" reply and Sir Vyvin catching the player were chat messages; live
+  shows a statement box, and Sir Vyvin's line plus "Maybe you need to get Sir Vyvin further
+  away from his cupboard..." (capture 105412). Open/shut anims and sounds and the pie eat sound added.
 - **open** Rough wall `62419` at (3032, 3388), "Climb": nothing happens on the server, and
   `travel_to` blocks on it. The transport table lists it. Not a quest fault. Agility/travel_to.
 - **open** Stepping stone `16533` (Draynor shore, stones at (3150, 3363) and (3153, 3363)):
@@ -39,6 +44,16 @@ Newest first. One line each, linked to its issue or PR when there is one.
   exact `walk_to` tiles. Test-tooling note only.
 
 ## Runs
+
+### 2026-12-05 · agent · claude-opus-5-5
+
+- **Start:** a new account teleported to Sir Vyvin's room (start of the changed step), stage set
+  with `::quest`. Targeted check of the changed cupboard step only, not a full run.
+- **Result:** stage 1 search gives the junk statement box; stage 5 search gives the portrait
+  box and the portrait on Continue; a second search with the portrait gives the junk box; Shut
+  works. Journal text and Sir Vyvin's catch are covered by unit tests.
+- **Not checked:** the rest of the route (unchanged since the 2026-10-30 run); Sir Vyvin's
+  catch in game (he was not facing the player during the run).
 
 ### 2026-10-30 · agent · claude-haiku-5-5
 

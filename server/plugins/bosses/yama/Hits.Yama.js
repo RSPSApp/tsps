@@ -1,6 +1,6 @@
 /**
  * Yama's ways of hurting the challenger, shared by the fight's units: a styled hit that rolls
- * like any NPC attack and lets the protection prayer through only as far as the phase allows,
+ * like any NPC attack and lets a share of itself through the protection prayer, as the fight's rules say,
  * typeless damage from the arena, burn, poison, roots, and the map animations and projectiles
  * the attacks show.
  */
@@ -42,28 +42,56 @@ function protectedFrom(player, style) {
 
 const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 
+/** Per challenger: the fight they are in, for what its damage does besides hurting (Fight.Yama). */
+const fights = new WeakMap();
+
+function bind(player, fight) {
+  if (fight) fights.set(player, fight);
+  else fights.delete(player);
+}
+
+/** Yama's damage on the challenger, as it shows: the kill's "perfect" line, and a contract's toll. */
+function felt(player, amount) {
+  if (amount <= 0) return;
+  player.__yamaHurt = true;
+  fights.get(player)?.hurt?.(amount);
+}
+
+/** What a protection prayer leaves of a hit: `share` of each roll, rounded down (docs/yama.md). */
+function throughPrayer(hit, share) {
+  for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * Math.max(0, share)));
+  hit.updateTotalDamage();
+}
+
 /**
  * A styled hit from `npc`, landing `delay` ticks from now. The protection prayer of its style
- * lets through at most `throughPrayer` (0 blocks it); `accurate` skips the accuracy roll.
+ * lets `penetration` of the roll through (0 blocks it). `accurate` skips the accuracy roll;
+ * `bonusPercent` grows the roll by that percent first (Wretched Strength).
  */
-function strike(npc, player, style, maxHit, delay, { throughPrayer = 0, accurate = false } = {}) {
+function strike(npc, player, style, maxHit, delay, { penetration = 0, accurate = false, bonusPercent = 0 } = {}) {
   const { PendingHit, CombatFactory, World } = Common.core;
   const hit = new PendingHit(npc, player, styleMethod(style), { delay, rollAccuracy: !accurate });
   CombatFactory.applyStyleDamage(hit, Math.max(0, Math.floor(maxHit)), { bypassProtectionPrayer: true });
-  if (protectedFrom(player, style)) {
-    for (const part of hit.getHits()) part.setDamage(Math.min(part.getDamage(), randomInt(0, throughPrayer)));
+  if (bonusPercent > 0) {
+    for (const part of hit.getHits()) part.setDamage(part.getDamage() + Math.floor(part.getDamage() * bonusPercent / 100));
     hit.updateTotalDamage();
   }
+  if (protectedFrom(player, style)) throughPrayer(hit, penetration);
+  hit.__yamaStrike = true;
   player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle() + Math.max(0, delay));
-  if (hit.getTotalDamage() > 0) player.__yamaHurt = true;
   return hit;
+}
+
+/** One of Yama's styled hits landing: its damage is felt. */
+function strikeLands({ player, hit }) {
+  if (hit?.__yamaStrike) felt(player, hit.getTotalDamage());
 }
 
 /** Damage no prayer or armour stops (the arena's hazards, the flares, glyphs of fire). */
 function damage(player, amount) {
   const { HitDamage, HitMask } = Common.core;
   const value = Math.max(0, Math.floor(amount));
-  if (value > 0) player.__yamaHurt = true;
+  felt(player, value);
   player.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE)]);
 }
 
@@ -143,7 +171,11 @@ function sound(player, spec) {
   if (spec) player.getPacketSender().sendSoundEffect(spec.id, 1, spec.delay ?? 0);
 }
 
+function attachHits(api) {
+  api.onPlayerHitModify(strikeLands);
+}
+
 module.exports = {
-  strike, damage, burn, poison, root, drainPrayer, graphic, tileGraphic, projectile, sound,
+  attachHits, bind, throughPrayer, strike, damage, burn, poison, root, drainPrayer, graphic, tileGraphic, projectile, sound,
   protectedFrom, randomInt,
 };

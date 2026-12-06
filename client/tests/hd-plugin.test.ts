@@ -52,12 +52,12 @@ for (const kind of ["main", "npc", "projectile", "player"]) {
             assert.ok(/if \(u_hdShadowPass\) gl_Position = u_hdShadowMatrix[^;]*;\s*if \(u_hdEnabled && v_hdTerrain < 0\.5 &&\s*\(hdHideLoc\(drawInfo\.g\) \|\| hdHideModelFace[^\n]*\{\s*gl_Position = vec4\(0\.0\);/
                 .test(result[0]), "scenery clips in the main and shadow passes while 117 HD is enabled");
             assert.ok(!vertex.includes("hdHideLoc"), "the stock world program ignores the hide flag");
-            assert.match(result[1], /sampleModelTexture\(hdTextureId, hdSourceUv\)/);
+            assert.match(result[1], /sampleModelTexture\(hdTextureId, hdCacheUv\)/);
             assert.match(result[1], /hdMetadata\.y = 5\.0/);
             assert.match(result[1], /\(int\(metadata\.y\) & 4\) != 0/);
         } else {
             assert.ok(!result[0].includes("hdHideLoc"), "the scenery flag does not consume actor data");
-            assert.match(result[1], /else textureColor = (?:sampleModelTexture\(hdTextureId, hdSourceUv\)|texture\(u_textures, vec3\(hdSourceUv, hdTextureId\))/);
+            assert.match(result[1], /else textureColor = (?:sampleModelTexture\(hdTextureId, hdCacheUv\)|texture\(u_textures, vec3\(hdCacheUv, hdTextureId\))/);
             assert.match(result[1], /!u_hdShadowPass && hdAuthoredTexture && textureColor.a < 0.5/);
         }
         assert.match(result[1], /if \(u_hdEnabled &&/);

@@ -4,6 +4,7 @@ const C = require("./Context.Hunter");
 const { H } = C;
 const Traps = require("./Traps.Hunter");
 const Catching = require("./Catching.Hunter");
+const SkillingTimer = require("../SkillingTimer");
 const Birdhouses = require("./Birdhouses.Hunter");
 const Tracking = require("./Tracking.Hunter");
 const Pitfalls = require("./Pitfalls.Hunter");
@@ -30,6 +31,7 @@ function start(api) {
 
 function tick() {
   H.tick++;
+  SkillingTimer.step("hunter");
   C.processActions(); Traps.process(); C.processHidden(); Catching.process(); Aerial.process(); Tracking.process(); Pitfalls.process(); Rabbits.process(); Herbiboar.process(); Crabs.process(); DriftNets.process(); Dungeon.process(); Broavs.process(); Overworld.process();
   if (H.tick % BIRDHOUSE_SYNC_TICKS === 0) {
     for (const player of H.players) if (player.isPlayerBot?.() !== true) Birdhouses.sync({ player });
@@ -57,7 +59,7 @@ function objectUse(event) {
   for (const handler of [Birdhouses.use, Rabbits.use, Crabs.use, DriftNets.use, Dungeon.use, Broavs.use, Traps.bait]) { handler(event); if (event.handled) return; }
 }
 function itemUse(event) {
-  for (const handler of [Birdhouses.craft, Aerial.cut, Crabs.cut, MagicBoxes.use]) { handler(event); if (event.handled) return; }
+  for (const handler of [Birdhouses.craft, Aerial.cut, Crabs.cut, MagicBoxes.use, Catching.makeMix]) { handler(event); if (event.handled) return; }
 }
 function inspect(event) { return Herbiboar.inspect(event) || Tracking.inspect(event); }
 function npcUse(event) { Aerial.tench(event); if (!event.handled) Broavs.train(event); }

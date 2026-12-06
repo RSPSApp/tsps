@@ -295,3 +295,11 @@ unchecked against live captures.
 
 tsps stores XP in tenths; the skill display reports whole XP. Fractional step XP is retained
 when subsequent Sanfew ingredients are added, so a complete three-dose serum awards 160 XP.
+
+## Herb tar
+
+`herblore/Tar.Herblore.js`: 15 swamp tar used on a guam leaf (or ground guam), marrentill, tarromin, harralander or
+irit leaf, with a pestle and mortar carried, makes 15 of its tar after 3 ticks (Herblore 19, 31, 39, 44, 55; XP 30,
+42.5, 55, 72.5, 85; Wiki). Starting it sends `skills:delay` 3, the 3-tick action of 3-tick mining (docs/mining.md).
+rsprox 2348 tick 93 records only the refusal without a pestle and mortar; the success feedback and the level message
+are ours.

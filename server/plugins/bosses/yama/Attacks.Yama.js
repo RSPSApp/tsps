@@ -7,7 +7,8 @@
  *   for one shadow special a phase (the 2nd or 3rd shadow one if the phase opened with a shadow
  *   special, the 1st or 2nd if with fire) and change nothing.
  * - A standard attack is a swing if the player is next to him, else magic (fire) or ranged
- *   (shadow): 46 at most; Protect from Melee lets 6 through, the others block it all.
+ *   (shadow): 46 at most; Protect from Melee lets 6 through, the others block it all (the
+ *   fight's rules: a contract changes them).
  * - Phase 1's specials: the flaming rock (fire) and the shadow spike; phase 2's: Meteor Strike
  *   and Shadow Stomp. Standing on a glyph of the element blocks them.
  * Phase 3 (PhaseThree in Fight.Yama) uses the standard attacks here with its own rules.
@@ -62,20 +63,21 @@ function startRotation(fight) {
 function nextSpecialIn(fight) {
   const { rotation } = fight;
   if (!rotation) return null;
-  const attacksLeft = rotation.specials === 0 ? 1 - rotation.sinceSpecial : 3 - rotation.sinceSpecial;
+  const attacksLeft = rotation.specials === 0 ? 1 - rotation.sinceSpecial : Common.rules(fight).standardsPerSpecial - rotation.sinceSpecial;
   return attacksLeft;
 }
 
 /** Yama's turn in phases 1 and 2. */
 function attack(fight) {
   const { rotation } = fight;
-  const dueSpecial = rotation.specials === 0 ? rotation.sinceSpecial >= 1 : rotation.sinceSpecial >= 3;
+  const rules = Common.rules(fight);
+  const dueSpecial = rotation.specials === 0 ? rotation.sinceSpecial >= 1 : rotation.sinceSpecial >= rules.standardsPerSpecial;
   if (dueSpecial) {
     special(fight);
     return;
   }
   rotation.sinceSpecial++;
-  standard(fight, rotation.element);
+  standard(fight, rules.randomElement ? (Math.random() < 0.5 ? "fire" : "shadow") : rotation.element);
 }
 
 function special(fight) {
@@ -107,8 +109,17 @@ function standard(fight, element) {
   cast(fight, STYLE_OF[element], element);
 }
 
+/** Wretched Strength (a contract's): Yama's accurate roll grows by the whole percent of health he misses. */
+function wretchedPercent(fight) {
+  const rules = Common.rules(fight);
+  if (!rules.wretched || !fight.yama) return 0;
+  const missing = Math.max(0, rules.hp - Math.max(0, fight.yama.getHitpoints()));
+  return Math.floor(100 * missing / rules.hp);
+}
+
 function cast(fight, style, element) {
   const { attacks } = Common.data;
+  const rules = Common.rules(fight);
   const spec = attacks[style];
   const { yama, player } = fight;
   const phase = String(fight.phase);
@@ -119,17 +130,20 @@ function cast(fight, style, element) {
     fight.at(spec.hitDelay, () => Hits.damage(player, 0));
     return;
   }
-  const hit = Hits.strike(yama, player, style, attacks.maxHit, spec.hitDelay, { throughPrayer: attacks.castThroughPrayer[phase] });
+  const hit = Hits.strike(yama, player, style, rules.maxHit, spec.hitDelay, {
+    penetration: rules.penetration.cast[phase], bonusPercent: wretchedPercent(fight),
+  });
   maybePoison(fight, hit, spec.hitDelay);
 }
 
 /** The axe swing: the target, and everyone within three tiles of them (solo: the target). */
 function swing(fight) {
   const { attacks } = Common.data;
+  const rules = Common.rules(fight);
   const { yama, player } = fight;
   animate(yama, attacks.melee.anim);
-  const hit = Hits.strike(yama, player, "melee", attacks.maxHit, attacks.melee.hitDelay, {
-    throughPrayer: attacks.meleeThroughPrayer[String(fight.phase)],
+  const hit = Hits.strike(yama, player, "melee", rules.maxHit, attacks.melee.hitDelay, {
+    penetration: rules.penetration.melee[String(fight.phase)], bonusPercent: wretchedPercent(fight),
   });
   maybePoison(fight, hit, attacks.melee.hitDelay);
   return hit;
@@ -148,13 +162,14 @@ function maybePoison(fight, hit, delay) {
 /** The flaming rock (fire) and the shadow spike: a rock from above landing 6 ticks later. */
 function fallingSpecial(fight, spec, element, onHit) {
   const { yama, player } = fight;
+  const hitDelay = Common.rules(fight).phase1SpecialTicks;
   animate(yama, spec.anim);
   yama.performGraphic(Hits.graphic(spec.spot));
   player.sendMessage(spec.message);
   Hits.projectile(fight, yama, player, spec.projectile);
   if (spec.impact.delay) player.performGraphic(Hits.graphic(spec.impact.id, { delay: spec.impact.delay }));
   Hits.sound(player, spec.sound);
-  fight.at(spec.hitDelay, () => {
+  fight.at(hitDelay, () => {
     if (!spec.impact.delay) player.performGraphic(Hits.graphic(spec.impact.id));
     if (Glyphs.immune(fight, element)) {
       Glyphs.blocked(fight, element);
@@ -247,7 +262,7 @@ function stomp(fight) {
 function summonFlares(fight) {
   const { flares } = Common.data.specials;
   animate(fight.yama, flares.anim);
-  fight.at(flares.spawnTicks, () => Flares.spawn(fight, 2));
+  fight.at(flares.spawnTicks, () => Flares.spawn(fight, Common.rules(fight).flares.count));
 }
 
-module.exports = { startRotation, attack, standard, swing, cast, nextSpecialIn, adjacent, summonFlares, animate, say, STYLE_OF, OTHER };
+module.exports = { startRotation, attack, standard, swing, cast, nextSpecialIn, adjacent, summonFlares, animate, say, wretchedPercent, STYLE_OF, OTHER };

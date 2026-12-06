@@ -309,6 +309,21 @@ test('the portcullis leads out beside the winch, the cave back to Taverley Dunge
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2873, 9847]);
 });
 
+test('the arena emptying during her death animation still reports the souls she summoned', () => {
+  const arena = westArena();
+  const npc = arena.cerberus;
+  npc.setNpcTransformationId(Common.ids.npcs.attacking);
+  const fight = Fight.begin(arena, npc);
+  arena.fight = fight;
+  const player = fakePlayer(1240, 1244);
+  const killed = [];
+  (events['cerberus:killed'] ??= []).push((event) => killed.push(event.souls));
+  fight.summonSouls(player);
+  arena.reset();
+  Kills.cerberusDeath({ npc, killer: player });
+  assert.deepEqual(killed, [3]);
+});
+
 test('her death clears the fight and counts the kill; a task kill is worth 690 Slayer xp', () => {
   const arena = westArena();
   const npc = arena.cerberus;
@@ -316,8 +331,11 @@ test('her death clears the fight and counts the kill; a task kill is worth 690 S
   const fight = Fight.begin(arena, npc);
   arena.fight = fight;
   const player = fakePlayer(1240, 1244);
+  const killed = [];
+  (events['cerberus:killed'] ??= []).push((event) => killed.push(event.souls));
   fight.summonSouls(player);
   Kills.cerberusDeath({ npc, killer: player });
+  assert.deepEqual(killed, [3], 'the kill tells Leagues how many souls she summoned (three a summon)');
   assert.equal(fight.stopped, true);
   assert.equal(arena.fight, null);
   assert.equal(player.messages.at(-1), 'Your Cerberus kill count is: <col=ff0000>1</col>.');

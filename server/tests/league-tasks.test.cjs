@@ -646,6 +646,15 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
+  assert.deepEqual(overlay["4"]["dig-up-some-magic-roots"], { kind: "deed", event: "farming:roots", where: { crop: "MAGIC" }, count: 1 });
+  assert.deepEqual(overlay["4"]["mine-5-gem-rocks-in-a-row-without-failing"].atLeast, { streak: 5 });
+  assert.deepEqual(overlay["4"]["defeat-cerberus-before-she-summons-souls"], { kind: "deed", event: "cerberus:killed", atMost: { souls: 0 }, count: 1 });
+  assert.deepEqual(overlay["4"]["complete-the-theatre-of-blood-with-no-deaths"].atMost, { deaths: 0 });
+  assert.deepEqual(overlay["4"]["keep-the-veteran-void-knight-above-150-hitpoints"], { kind: "deed", event: "pest-control:won", where: { boat: "veteran" }, atLeast: { knightLowest: 150 }, count: 1 });
+  // Awakened bosses: the Combat Achievement their awakened win awards (so it backfills at login).
+  assert.deepEqual(overlay["4"]["defeat-awakened-leviathan"], { kind: "ca-complete", task: "Leviathan Sleeper" });
+  assert.deepEqual(overlay["4"]["catch-a-lucky-impling-bare-handed"].where, { key: "LUCKY", barehanded: true });
+  assert.deepEqual(overlay["4"]["obtain-a-pufferfish-from-drift-net-fishing"], { kind: "obtain", items: ["Pufferfish"], source: "drift-net", count: 1 });
   // Trailblazer League (2020): every clue tier's casket, on the Reward Casket event Leagues IV uses.
   assert.deepEqual(overlay["2"]["complete-a-master-clue-scroll"], { kind: "clue", tier: "master", count: 1 });
   assert.deepEqual(overlay["2"]["complete-an-easy-clue-scroll"].tier, "easy");

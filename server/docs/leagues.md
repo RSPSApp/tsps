@@ -2930,3 +2930,8 @@ it does not establish client audio rendering or a natural end-to-end World login
   each (Wiki: Chaos core), on the same click as any pure essence; `runecrafting:cores-bound` credits the task. No other altar takes a core. Not capture-checked.
   And "Trade in a cat for death runes in Ardougne": the existing civilian sale (CivilianCats) announces `civilian-cats:sold` { itemId, price } once a sale really paid out
   (a refused or full-bag sale does not); the sale itself is unchanged.
+
+### Trailblazer League 2020: Last Recall
+
+Last Recall (tier 2) grants the Crystal of memories at a bank (the crystal and its Teleport-back are Trailblazer Reloaded's: `CrystalOfMemories.LeagueRelics.js`, effect `crystalOfMemories` now for leagues 2 and 4). The 2020 page names no cooldown, so it has none (ours; Reloaded's is 6 minutes less one per 300 total levels). The Wiki's excluded non-instanced places (Agility Pyramid, Entrana, underwater Fossil Island, Mogre Camp, Pyramid Plunder) are not excluded. The Sage is not in a 2020 world, so a lost crystal is not given back.
+

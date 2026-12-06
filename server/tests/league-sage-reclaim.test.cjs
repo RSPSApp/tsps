@@ -177,3 +177,19 @@ test("the crystal of memories: the last teleport's origin, not from an instance,
   rub();
   assert.match(messages.at(-1), /2 minutes left/);
 });
+
+test("Trailblazer League 2020: Last Recall hands out the crystal at a bank, and it teleports back with no cooldown", (t) => {
+  const { p, messages } = leaguer(t, 2);
+  const tiers = data.leagues["2"].tiers;
+  const tier = tiers.findIndex((each) => each.relics.some((relic) => relic.key === "last-recall"));
+  const slot = tiers[tier].relics.findIndex((relic) => relic.key === "last-recall") + 1;
+  assert.equal(Unlock.unlock(p, tier, slot, { bankOpen: true }), true);
+  assert.equal(count(p, CRYSTAL), 1, "the pick delivered the crystal");
+  const Crystal = require("../plugins/modes/leaguerelics/CrystalOfMemories.LeagueRelics");
+  assert.equal(Crystal.cooldownMs(0, 2), 0);
+  PM.emitCustomEvent("teleport:landed", { player: p, from: new core.Location(3100, 3200, 0), fromInstance: false, to: new core.Location(3200, 3200, 0) });
+  assert.deepEqual(p.getAttribute("league:memories"), { x: 3100, y: 3200, z: 0 });
+  p.setAttribute("league:memories-ready", Date.now() + 90_000);
+  PM.emitItemAction({ player: p, item: new core.Item(CRYSTAL, 1), itemId: CRYSTAL, slot: 0, clickType: 1, option: "Teleport-back", action: "Teleport-back", handled: false });
+  assert.match(messages.at(-1), /2 minutes left/, "a saved cooldown still applies; the relic sets none");
+});

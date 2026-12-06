@@ -609,6 +609,8 @@
     "use-a-herring-on-a-tree": {"kind": "deed", "event": "novelty:used", "where": {"use": "herring-on-tree"}, "count": 1},
     "feed-a-draynor-guard-some-stew": {"kind": "deed", "event": "draynor-guard-tree:fed", "count": 1},
     "pray-at-an-altar-in-molch-while-poisoned": {"kind": "deed", "event": "altars:prayed-at", "where": {"objectId": 29941, "poisoned": true}, "atLeast": {"y": 3650}, "count": 1},
+    "transform-into-uri": {"kind": "emote", "slots": [45], "count": 1},
+    "flex-in-front-of-the-guns": {"kind": "emote", "slots": [40], "near": {"npcs": ["'The Guns'"], "distance": 3}, "count": 1},
     "read-a-clueless-scroll": {"kind": "item-op", "items": ["Clueless scroll"], "option": "read", "count": 1},
     "use-a-lever-to-teleport-to-edgeville": {"kind": "deed", "event": "levers:landed", "where": {"objectId": 1815, "option": "edgeville"}, "count": 1},
     "reach-the-lighthouse-via-stepping-stones": {"kind": "deed", "event": "agility:obstacle", "where": {"shortcut": "Basalt rocks (Lighthouse)", "objectId": 4559}, "count": 1},

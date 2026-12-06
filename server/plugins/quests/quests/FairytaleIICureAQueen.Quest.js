@@ -1057,8 +1057,8 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     if (npcId !== GORAK_NPC_ID) return;
     if (!killer || killer.isNpc?.()) return;
     if (quest.getStage(killer) < STAGE_HANDED_OVER) return;
-    // The killer's own claws, never public (2206, "Untradeable drop: Gorak claws"). Gorak has no
-    // generated drop table here, so its bones and coins are not dropped (see the docs).
+    // The killer's own claws, never public (2206, "Untradeable drop: Gorak claws"). The Big bones and
+    // gem roll come from npcs/Goraks.plugin.js; the rest of Gorak's table is not dumped yet (see the docs).
     const spot = npc?.getLocation?.() ?? (location ? new Location(location.x, location.y, location.z) : null);
     if (spot && groundItems) groundItems.registerLocation(killer, new Item(GORAK_CLAWS_ITEM_ID, 1), spot);
     killer.setAttribute(GORAK_ATTRIBUTE, 1);

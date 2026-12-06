@@ -4973,7 +4973,8 @@ for (const type of [2, 4, 5]) test(`Check a grown Magic Tree in Lumbridge: the p
   check(3213, 3424, "MAGIC");
   assert.ok(!done(f, "check-a-grown-magic-tree-in-lumbridge"), "a magic tree away from Lumbridge");
   check(3193, 3233, "MAGIC");
-  assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));});
+  assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));
+});
 
 test("a Gorak kill drops Big bones, and its gem table roll completes the task in league VI", (t) => {
   const { addDrops, creditGem } = require("../plugins/npcs/Goraks.plugin.js")._test;

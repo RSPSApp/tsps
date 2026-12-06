@@ -4975,3 +4975,34 @@ for (const type of [2, 4, 5]) test(`Check a grown Magic Tree in Lumbridge: the p
   check(3193, 3233, "MAGIC");
   assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));
 });
+
+test("Leagues IV gaps 4: Barrows sets worn together over time, and a kill in Karuulm without protective boots", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 20]);
+  f.player.setAttribute("league:type", 4);
+  f.player.moveTo(new core.Location(1300, 10200, 0));
+  f.player.needsPlacement = false;
+  const equipment = f.player.getEquipment();
+  const wearSet = (head, body, legs) => {
+    equipment.set(core.Equipment.HEAD_SLOT, new core.Item(item(head)));
+    equipment.set(core.Equipment.BODY_SLOT, new core.Item(item(body)));
+    equipment.set(core.Equipment.LEG_SLOT, new core.Item(item(legs)));
+    PM.emitCustomEvent("equipment:changed", { player: f.player });
+  };
+  wearSet("Ahrim's hood", "Ahrim's robetop", "Ahrim's robeskirt");
+  wearSet("Dharok's helm", "Dharok's platebody", "Dharok's platelegs");
+  wearSet("Guthan's helm", "Guthan's platebody", "Guthan's chainskirt");
+  wearSet("Karil's coif", "Karil's leathertop", "Karil's leatherskirt");
+  wearSet("Torag's helm", "Torag's platebody", "Torag's platelegs");
+  assert.ok(!done(f, "equip-every-barrows-armour-set"), "five of six");
+  wearSet("Verac's helm", "Verac's brassard", "Torag's platelegs"); // legs of another set
+  assert.ok(!done(f, "equip-every-barrows-armour-set"), "a set is its three pieces together");
+  wearSet("Verac's helm", "Verac's brassard", "Verac's plateskirt");
+  assert.ok(done(f, "equip-every-barrows-armour-set"), f.messages.join(" | "));
+
+  equipment.set(core.Equipment.FEET_SLOT, new core.Item(item("Granite boots")));
+  killWith(f, "Chicken");
+  assert.ok(!done(f, "kill-a-creature-in-mount-karuulm"), "boots of protection worn");
+  equipment.set(core.Equipment.FEET_SLOT, new core.Item(item("Leather boots")));
+  killWith(f, "Chicken");
+  assert.ok(done(f, "kill-a-creature-in-mount-karuulm"), f.messages.join(" | "));
+});

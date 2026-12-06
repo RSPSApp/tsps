@@ -17,7 +17,15 @@ before(async () => {
   require('../plugins/items/ItemDefinitionLoader.plugin').register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
 });
 
+/** A world with its own bot population: the shipped world.json leaves "world" out of the activities bots spawn for. */
+function worldPopulationOn(t) {
+  const getConfig = PluginManager.getPluginConfig.bind(PluginManager);
+  t.mock.method(PluginManager, 'getPluginConfig',
+    (name, fallback) => name === 'PlayerBots:allowedActivities' ? undefined : getConfig(name, fallback));
+}
+
 function setup(t, overrides, globalTarget = 2, pool = 40, regions) {
+  worldPopulationOn(t);
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let update;
   let snapshot = { radius: 0, regions: regions ?? [50, 51, 52].map(regionX => ({ key: `0:${regionX}:57`, regionX, regionY: 57, z: 0 })) };

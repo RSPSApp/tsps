@@ -16,6 +16,8 @@ const { STEP } = T;
 const TUTORIAL_SPAWN = Object.freeze({ x: 3094, y: 3104, z: 0 });
 /** The Home Teleport lands here (Lumbridge); worlds that start elsewhere move the player on. */
 const LUMBRIDGE = Object.freeze({ x: 3222, y: 3218 });
+/** The progress of an account that never did the island (below the first step). */
+const NOT_STARTED = 0;
 
 let core, Items, pluginApi;
 
@@ -168,6 +170,24 @@ function onLeave(request) {
   complete(request.player);
 }
 
+/**
+ * "account:skip-onboarding": a test account (the agent MCP's login) that hasn't started the island
+ * never does it, and stands at the world's spawn as a new account does on a world without the
+ * tutorial (ours): no starter kit, no welcome box, and Learning the Ropes not completed (no scroll
+ * to close, no quest point). One that has talked to the Gielinor Guide keeps its progress.
+ */
+function skipOnboarding({ player }) {
+  if (!player || !T.isActive(player) || T.progress(player) > STEP.GIELINOR_TALK) return;
+  if (player.getInterfaceId?.() === T.data.interfaces.experience) player.getPacketSender().sendInterfaceRemoval();
+  player.setAttribute(SKIP_PENDING_ATTRIBUTE, null);
+  player.moveTo(core.GameConstants.DEFAULT_LOCATION.clone());
+  // Back to no progress: the step listeners take the island's interface down and put the tutorial
+  // varp and the quest back to unstarted, and other plugins undo what they set up for the island.
+  T.setProgress(player, NOT_STARTED);
+  player.setAttribute(T.PROGRESS_ATTRIBUTE, null);
+  pluginApi.emitCustomEvent("tutorial:completed", { player });
+}
+
 // The first Talk-to with the Gielinor Guide offers to skip the island.
 const passedSkipOffer = new WeakSet();
 
@@ -272,9 +292,10 @@ module.exports = function attach(api) {
   api.registerCommand("tutlast", ({ player }) => stepBy(player, -1), core.PlayerRights.ADMINISTRATOR, "Return to the previous tutorial step");
   api.onNpcInteraction("Gielinor Guide", { "Talk-to": talkToGielinorGuide });
   api.onPlayerLogin(onLogin);
+  api.onCustomEvent("account:skip-onboarding", skipOnboarding);
   api.onCanTeleport(onCanTeleport);
   api.onPlayerProcess(onProcess);
   api.onCustomEvent("tutorial-island:leave", onLeave);
 };
 
-Object.assign(module.exports, { complete, skipTutorial, finishSkip, onLogin, SKIP_PENDING_ATTRIBUTE });
+Object.assign(module.exports, { complete, skipTutorial, finishSkip, onLogin, skipOnboarding, SKIP_PENDING_ATTRIBUTE });

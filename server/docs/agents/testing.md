@@ -14,6 +14,10 @@ scripts/agents/mcp login '{"username":"t1","password":"pw12345"}'
 scripts/agents/mcp command '{"player":"t1","text":"tele 3222 3218 0"}'
 ```
 
+A new account made by `login` skips the first-login screens and Tutorial Island: it stands at the
+world's spawn (Lumbridge as shipped) with an empty inventory. Pass `"onboarding":"show"` to keep
+them, for testing the island or the character design itself.
+
 For a quest start-to-finish run (Quest Helper route, stages/varps, rewards, relog and recovery),
 use the checklist in [quest-testing.md](quest-testing.md). To follow the helper's own steps
 headless, see [quest-helper-testing.md](quest-helper-testing.md). To read a cache definition, its

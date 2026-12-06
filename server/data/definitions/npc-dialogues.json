@@ -1232381,9 +1232381,10 @@
           "npc": "That depends. We get orders in from across the kingdom. You'll need to keep an eye out for what potions are currently desired and ensure you're making the right ones."
         },
         {
-          "type": "message",
-          "text": "",
-          "id": "SVaEy2"
+          "npc": "Now, as you produce these potions, you'll collect resin from each of the three reagents. This resin will demonstrate how well you've worked and can be traded in for some rewards."
+        },
+        {
+          "npc": "Right, that covers the basics. You can head in and get started now if you want, but first I'd suggest we do a quick run through of the step-by-step process you'll need to follow."
         },
         {
           "type": "choice",

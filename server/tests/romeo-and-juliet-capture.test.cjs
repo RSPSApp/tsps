@@ -9,7 +9,7 @@ const h = require("./quest-capture-harness.cjs");
 const MESSAGE = 755, BERRIES = 753, POTION = 756, VIAL = 229, LAMP = 34754;
 const ROMEO = 5037, JULIET = 6268, JULIET_ACTOR = 5035, PHILLIPA = 5040, DRAUL = 5039, LAWRENCE = 5038, APOTHECARY = 5036;
 const BUSH = 33183, BUSH_VARBIT = 6530, JULIET_VARBIT = 1838, CUTSCENE = 542, MINIMAP = 6719;
-const EXTRA = ["sendJingle", "sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendCameraUnlock", "mountSubInterface",
+const EXTRA = ["sendCameraShake", "sendJingle", "sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendCameraUnlock", "mountSubInterface",
   "sendInterfaceAnimation", "sendPlayerHeadOnInterface", "sendNpcHeadOnInterface", "sendSoundEffect"];
 
 before(async () => {
@@ -20,6 +20,9 @@ after(() => h.teardown());
 
 function actor(t, options) {
   const f = h.actor(t, { done: [], ...options });
+  f.overhead = [];
+  const say = f.player.forceChat.bind(f.player);
+  f.player.forceChat = (text) => { f.overhead.push({ tick: f.tick, text }); return say(text); };
   const sender = f.player.getPacketSender();
   for (const name of EXTRA) {
     const original = sender[name].bind(sender);
@@ -120,6 +123,13 @@ test("the whole quest by the captured conversations: stages, hand-overs, heads a
   assert.ok(timed.some((c) => c.name === "sendNpcHeadOnInterface" && c.args[0] === 5042), "the Congregation's head");
   assert.ok(timed.some((c) => c.name === "sendInterfaceAnimation" && c.args[1] === 13977), "the sleeping chathead");
   assert.ok(line(shown, "Ok, okay... what do you want"));
+  // Ticks 751-765: the shot of the pews, the player's three overhead lines at +5/+7/+9, the reset at +14.
+  const shot = f.calls.find((c) => c.tick > sermon && c.name === "sendCameraMoveTo");
+  assert.deepEqual(shot.args.slice(0, 3), [3254, 3486, 325]);
+  const reset = f.calls.find((c) => c.tick > shot.tick && c.name === "sendCameraReset");
+  assert.equal(reset.tick - shot.tick, 14);
+  assert.deepEqual(f.overhead.filter((o) => o.tick > sermon).map((o) => [o.tick - shot.tick, o.text]),
+    [[5, "Yes, well, it certainly seems"], [7, "like you have a captive"], [9, "audience!"]]);
   assert.match(shown.at(-1).text, /^Apart from the strong overtones of death/);
   // Tick 781: talked to again, his reminder and the player's reply.
   shown = await play(f, lawrence);
@@ -169,7 +179,15 @@ test("the whole quest by the captured conversations: stages, hand-overs, heads a
   // Ticks 1598-1691: Juliet's scene.
   at(f, [3158, 3426, 1]);
   const sceneStart = f.tick;
+  const npcAnims = [];
+  const proto = Object.getPrototypeOf(juliet);
+  const animateNpc = proto.performAnimation;
+  proto.performAnimation = function (animation) { npcAnims.push({ id: this.getId(), anim: animation.getId() }); return animateNpc.call(this, animation); };
+  t.after(() => { proto.performAnimation = animateNpc; });
   shown = await play(f, juliet, [], { wait: 2 });
+  proto.performAnimation = animateNpc;
+  // Ticks 1638 and 1643: the actor Juliet drinks (3284) and falls (836).
+  assert.deepEqual(npcAnims.filter((a) => a.id === JULIET_ACTOR).map((a) => a.anim), [3284, 836]);
   assert.equal(h.stage(f), 60);
   assert.equal(inv(f, POTION), 0);
   h.ticks(f, 12);
@@ -322,8 +340,42 @@ test("drinking the potion: the vial in the potion's slot, the faint and the Apot
     if (h.shown(f) && f.player.getPacketSender().getChatboxGroupId() > 0) await h.continueLine(f); else h.tick(f);
   }
   assert.match(h.shown(f)?.text ?? "", /out for hours/);
+  // Ticks 1422-1442: the drink, the shake, "Urk!" and the fall, the near-death message, the camera back.
+  assert.deepEqual(f.animations.map((a) => a.id).filter((id) => [829, 836].includes(id)), [829, 836]);
+  assert.ok(f.overhead.some((o) => o.text === "Urk!"));
+  assert.ok(f.calls.some((c) => c.name === "sendCameraShake"));
+  assert.ok(f.messages.some((m) => m.text === "Oh dear...you are nearly dead."));
+  assert.ok(f.calls.some((c) => c.name === "sendCameraReset"));
   assert.equal(f.player.getSkillManager().getCurrentLevel(h.core.Skill.HITPOINTS), hp);
   assert.equal(h.stage(f), 50);
+});
+
+test("the potion's Look-at, and Drink outside the Apothecary's shop, show their recorded boxes and keep it", async (t) => {
+  // Ticks 1359 (Drink outside the shop) and 1364 (Look-at).
+  const f = actor(t, { at: [3210, 3428, 0], stage: 50, items: [POTION] });
+  const slot = slotOf(f, POTION);
+  for (const [option, text] of [["Drink", /^You dare not drink this outside of the apothecary's establishment/], ["Look-at", /^This looks very colourful/]]) {
+    await h.dispatch(f, { type: "inventory_action", slot, itemId: POTION, widgetId: 149 << 16, option, optionIndex: option === "Drink" ? 1 : 2 });
+    for (let i = 0; i < 5 && !h.shown(f); i++) h.tick(f);
+    assert.match(h.shown(f)?.text ?? "", text, option);
+    await h.continueLine(f);
+    h.ticks(f, 2);
+    assert.equal(h.shown(f), null, `${option} ends`);
+    assert.equal(inv(f, POTION), 1);
+  }
+});
+
+test("Juliet's message with a full inventory waits for a free slot, and comes on the next talk", async (t) => {
+  const f = actor(t, { at: [3158, 3426, 1], stage: 10, items: Array(28).fill(1925) });
+  const juliet = h.spawn(f, JULIET, [3158, 3425, 1]);
+  await play(f, juliet);
+  assert.equal(inv(f, MESSAGE), 0);
+  assert.equal(h.stage(f), 10);
+  assert.ok(f.messages.some((m) => m.text === "You don't have enough inventory space."));
+  f.player.getInventory().deleteNumber(1925, 1);
+  await play(f, juliet);
+  assert.equal(inv(f, MESSAGE), 1);
+  assert.equal(h.stage(f), 20);
 });
 
 test("the tailored bush: a relog keeps what was picked, and a long absence regrows it", async (t) => {

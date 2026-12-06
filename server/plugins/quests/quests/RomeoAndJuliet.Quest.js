@@ -495,8 +495,9 @@ module.exports = function registerRomeoAndJulietQuest(api) {
       event.end = false;
       if (held(player, MESSAGE)) return;
       if (player.getInventory().isFull()) {
-        // Ours: no capture or Wiki line for a full inventory here; the message waits for a free slot.
-        player.sendMessage("You need a free inventory space before Juliet can give you the message.");
+        // Ours: no capture or Wiki line for a full inventory here; the server's usual full-inventory message,
+        // and the message waits for a free slot (talking to her again gives it).
+        player.sendMessage("You don't have enough inventory space.");
         event.end = true;
         return;
       }

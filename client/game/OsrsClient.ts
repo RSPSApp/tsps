@@ -28,6 +28,7 @@ import {
     SIDE_JOURNAL_GROUP_ID,
 } from "../common/ui/sideJournal";
 import {
+    isIos,
     isMobileChatKeyboardFocused,
     isMobileMode,
     isTouchDevice,
@@ -314,6 +315,8 @@ import { ChatTextMetrics } from "./chat/ChatTextMetrics";
 import { isInTouchScrollLayer } from "./widgets/input/widgetTouchScrollInput";
 import { MobileChatKeyboard } from "./chat/MobileChatKeyboard";
 import { KeyboardButtonProbe } from "./chat/keyboardButtonProbe";
+import { isKeyboardMenuEntryAt } from "./chat/keyboardMenuTarget";
+import { keyboardTapKindAt, type KeyboardTapKind } from "./chat/keyboardTap";
 import { collectInputWidgetsAtPoint } from "./widgets/interaction/widgetClickProbe";
 import { isChatboxClickThroughActive } from "./widgets/interaction/chatboxClickThrough";
 import { CombatOptionsController } from "./combat/CombatOptionsController";
@@ -498,10 +501,6 @@ const SCRIPT_HIGHLIGHT_TEXTBOX_DEFAULT = 2465;
 // Chatbox search: its title says whether this one is a spawn search, and 138 closes it.
 const SCRIPT_CHATBOX_SEARCH = 750;
 const SCRIPT_CHATBOX_SEARCH_CLOSE = 138;
-// chatbox:meslayerinput (44) and its container (39). A server-run search (GE, bank) opens the
-// soft keyboard outside the touch that started it, which iOS refuses; tapping the text line is
-// the trusted gesture that brings it back.
-const CHATBOX_INPUT_UIDS: ReadonlySet<number> = new Set([(162 << 16) | 39, (162 << 16) | 44]);
 
 // Use shared OSRS rotation scale
 
@@ -2610,8 +2609,17 @@ export class OsrsClient {
             this.mobileChatKeyboard.show(hint, keyboardType);
         };
         this.cs2Vm.context.hideMobileKeyboard = () => this.mobileChatKeyboard.hide();
-        // iOS permits keyboard focus in touchend, before the frame loop runs the script.
+        // iOS permits keyboard focus in a user activation before the frame loop runs the script.
         const keyboardButtons = new KeyboardButtonProbe((id) => this.cs2Vm.context.loadScript(id));
+        const keyboardTapAt = (x: number, y: number): KeyboardTapKind | undefined => {
+            const widgetManager = this.widgetManager;
+            if (!this.isLoggedIn() || !widgetManager) return undefined;
+            return keyboardTapKindAt(
+                collectInputWidgetsAtPoint(widgetManager, x, y),
+                keyboardButtons,
+                (uid) => widgetManager.isEffectivelyHidden(uid),
+            );
+        };
         this.inputManager.onCanvasTouchStart = (x, y) => {
             if (!this.isLoggedIn() || this.menuOpen || (this.renderer.canvas as any)?.__ui?.menu?.open) return false;
             const hits = collectInputWidgetsAtPoint(this.widgetManager, x, y);
@@ -2625,21 +2633,31 @@ export class OsrsClient {
             return false;
         };
         this.inputManager.onCanvasTouchCancel = () => this.widgetInteraction.clearWidgetInteractionState();
+        // Safari 27 opens the keyboard only for a focus made inside the tap's click, not its
+        // touchend. Keeping the default lets the browser deliver that click for keyboard taps.
+        let pendingKeyboardTap: "button" | "chat" | "menu" | undefined;
+        if (isIos) {
+            this.inputManager.onCanvasTapKeepsDefault = (x, y) => {
+                pendingKeyboardTap =
+                    keyboardTapAt(x, y) ??
+                    (isKeyboardMenuEntryAt(this.renderer.canvas, x, y) ? "menu" : undefined);
+                return pendingKeyboardTap !== undefined;
+            };
+            this.inputManager.onCanvasTapClick = () => {
+                const kind = pendingKeyboardTap;
+                pendingKeyboardTap = undefined;
+                if (!kind) return;
+                this.mobileChatKeyboard.showFromGesture();
+            };
+        }
         this.inputManager.onCanvasTouchTap = (x, y) => {
-            const widgetManager = this.widgetManager;
-            if (!this.isLoggedIn() || !widgetManager) return;
-            const hits = collectInputWidgetsAtPoint(widgetManager, x, y);
-            for (let i = hits.length - 1; i >= 0; i--) {
-                const widget = hits[i];
-                if (widgetManager.isEffectivelyHidden((widget?.uid ?? 0) | 0)) continue;
-                if (keyboardButtons.widgetShowsKeyboard(widget)) {
+            switch (keyboardTapAt(x, y)) {
+                case "button":
                     this.mobileChatKeyboard.show();
                     return;
-                }
-                if (CHATBOX_INPUT_UIDS.has((widget?.uid ?? 0) | 0)) {
+                case "chat":
                     this.mobileChatKeyboard.showFromGesture();
                     return;
-                }
             }
         };
 

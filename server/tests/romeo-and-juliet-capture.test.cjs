@@ -573,6 +573,57 @@ test("Juliet's lines are named Juliet before and after the quest, though her hea
   }
 });
 
+test("Escape in Juliet's scene, the crypt or the drink keeps the chat, and the scene still ends clean", async (t) => {
+  const escape = (f) => f.connection.dispatch([{ type: "interface_close" }]);
+  const onward = async (f) => {
+    for (let i = 0, idle = 0; i < 400 && idle < 30; i++) {
+      if (h.shown(f) && f.player.getPacketSender().getChatboxGroupId() > 0) { idle = 0; h.tick(f); await h.continueLine(f); } else { idle++; h.tick(f); }
+    }
+  };
+  // Juliet's scene: Escape once the copy is open, then play on to stage 60 on the balcony.
+  const j = actor(t, { at: [3158, 3426, 1], stage: 50, items: [POTION] });
+  const juliet = h.spawn(j, JULIET, [3158, 3425, 1]);
+  await play(j, juliet, [], { wait: 1, stopAt: "Please go to Romeo" });
+  await h.continueLine(j);
+  h.ticks(j, 8);
+  assert.ok(j.player.getPrivateArea?.(), "inside the copied room");
+  const line = h.shown(j)?.text;
+  await escape(j);
+  h.ticks(j, 3);
+  assert.equal(h.shown(j)?.text, line, "the line is still up");
+  await onward(j);
+  assert.equal(h.stage(j), 60);
+  assert.equal(j.player.getPrivateArea?.() ?? null, null);
+  assert.equal(j.player.getMovementQueue().isMovementBlocked(), false);
+
+  // The crypt: Escape inside, then on to completion on the talk's tile.
+  const c = actor(t, { at: [3215, 3425, 0], stage: 60 });
+  const romeo = h.spawn(c, ROMEO, [3214, 3425, 0]);
+  await play(c, romeo, [], { stopAt: "We're here. Look, Juliet is over there!" });
+  assert.ok(c.player.getPrivateArea?.(), "inside the copied crypt");
+  await escape(c);
+  h.ticks(c, 3);
+  assert.ok(h.shown(c), "the line is still up");
+  await onward(c);
+  assert.equal(h.stage(c), 100);
+  assert.deepEqual(loc(c), [3215, 3425, 0]);
+  assert.equal(c.player.getMovementQueue().isMovementBlocked(), false);
+
+  // The drink: Escape during the timed part; it still ends with the wake-up line and movement back.
+  const d = actor(t, { at: [3194, 3403, 0], stage: 50, items: [POTION] });
+  h.spawn(d, APOTHECARY, [3195, 3402, 0]);
+  await h.dispatch(d, { type: "inventory_action", slot: slotOf(d, POTION), itemId: POTION, widgetId: 149 << 16, option: "Drink", optionIndex: 1 });
+  for (let i = 0; i < 10 && h.shown(d)?.who !== "menu"; i++) h.tick(d);
+  await h.choose(d, h.shown(d).text.split("|").find((o) => o.startsWith("Yes")));
+  h.ticks(d, 3);
+  await escape(d);
+  for (let i = 0; i < 60 && !/out for hours/.test(h.shown(d)?.text ?? ""); i++) {
+    if (h.shown(d) && d.player.getPacketSender().getChatboxGroupId() > 0) await h.continueLine(d); else h.tick(d);
+  }
+  assert.match(h.shown(d)?.text ?? "", /out for hours/);
+  assert.equal(d.player.getMovementQueue().isMovementBlocked(), false);
+});
+
 test("the tailored bush: a relog keeps what was picked, and a long absence regrows it", async (t) => {
   const f = actor(t, { at: [3265, 3366, 0], stage: 50 });
   h.PM.emitCustomEvent("berry-bushes:fill-tailored", { player: f.player });
@@ -591,6 +642,21 @@ test("the tailored bush: a relog keeps what was picked, and a long absence regro
     h.tick(g);
     assert.deepEqual(varbits(g, BUSH_VARBIT, from).slice(-1), [expected]);
   }
+  // Two berries picked 130 s ago (one regrow period is 120 s): one is back. A second login straight after
+  // doesn't count those 130 s again, and the next berry comes when the period in progress ends (~110 s).
+  const PICKED = "berry-bushes:tailored-cadava-picked", PICKED_AT = "berry-bushes:tailored-cadava-picked-at";
+  const first = actor(t, { at: [3265, 3366, 0], stage: 50, attributes: { [PICKED]: 2, [PICKED_AT]: Date.now() - 130000 } });
+  h.PM.emitPlayerLogin({ player: first.player, username: first.player.getUsername() });
+  assert.equal(first.player.getAttribute(PICKED), 1);
+  h.PM.emitPlayerLogout({ player: first.player, username: first.player.getUsername() });
+  const second = actor(t, { at: [3265, 3366, 0], stage: 50, attributes: {
+    [PICKED]: first.player.getAttribute(PICKED), [PICKED_AT]: first.player.getAttribute(PICKED_AT) } });
+  h.PM.emitPlayerLogin({ player: second.player, username: second.player.getUsername() });
+  assert.equal(second.player.getAttribute(PICKED), 1, "no second credit for the same absence");
+  h.ticks(second, 170);
+  assert.equal(second.player.getAttribute(PICKED), 1, "the period in progress isn't over yet");
+  h.ticks(second, 30);
+  assert.equal(second.player.getAttribute(PICKED), 0, "the last berry when the period ends");
 });
 
 test("the journal at each stage: live's struck lines and @qj_ highlights", async (t) => {

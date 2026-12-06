@@ -925,6 +925,14 @@ module.exports = function registerRomeoAndJulietQuest(api) {
     if (Scenes.get(player)) Scenes.end(player, true);
   }
 
+  /**
+   * Escape (close_modal) inside Juliet's scene, the crypt or a timed sequence (sermon, mix, drink): the scene
+   * only moves on as its lines are continued, so the chat stays and the close is taken here.
+   */
+  function holdOnClose(event) {
+    if (Scenes.get(event.player) || timers.has(event.player)) event.handled = true;
+  }
+
   function restoreJuliet({ player }) {
     const stage = stageOf(player);
     player.getPacketSender().sendVarbit(JULIET_VARBIT, stage >= STAGE.COMPLETE ? 2 : stage >= STAGE.CRYPT ? 1 : 0);
@@ -964,5 +972,6 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   api.persistAttribute(LEGACY_BERRIES, 0);
   api.onPlayerLogin(restoreJuliet);
   api.onPlayerLogout(handleLogout);
+  api.onCustomEvent("interface:close", holdOnClose);
   api.onServerStartup?.(() => later(findSleepers, 5, findSleepers));
 };

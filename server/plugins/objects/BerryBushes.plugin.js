@@ -135,12 +135,27 @@ function tailoredPicked(player) {
   return Math.min(2, Math.max(0, Number(player.getAttribute(TAILORED_PICKED) ?? 0) || 0));
 }
 
-/** At login: the berries grown back while the player was away. */
+const REGROW_MS = () => REGROW_TICKS * TICK_MS;
+
+/**
+ * At login: the berries grown back while the player was away. TAILORED_PICKED_AT marks the start of the
+ * regrow period in progress, so it moves on by every period credited here and a second login doesn't
+ * count the same time again.
+ */
 function tailoredAfterAbsence(player) {
   const picked = tailoredPicked(player);
   if (picked <= 0) return 0;
-  const grown = Math.floor((Date.now() - Number(player.getAttribute(TAILORED_PICKED_AT) ?? 0)) / (REGROW_TICKS * TICK_MS));
+  const at = Number(player.getAttribute(TAILORED_PICKED_AT) ?? 0) || 0;
+  const grown = Math.max(0, Math.floor((Date.now() - at) / REGROW_MS()));
+  if (grown > 0 && grown < picked) player.setAttribute(TAILORED_PICKED_AT, at + grown * REGROW_MS());
   return Math.max(0, picked - grown);
+}
+
+/** Ticks left in the regrow period that started at TAILORED_PICKED_AT (a full period after a pick). */
+function ticksToNextBerry(player) {
+  const at = Number(player.getAttribute(TAILORED_PICKED_AT) ?? 0) || 0;
+  const left = Math.ceil((at + REGROW_MS() - Date.now()) / TICK_MS);
+  return Math.min(REGROW_TICKS, Math.max(1, left));
 }
 
 function setTailored(player, picked) {
@@ -149,13 +164,25 @@ function setTailored(player, picked) {
   const key = (player.__tailoredBushKey ??= {});
   TaskManager.cancelTasks?.(key);
   if (picked > 0) {
-    // The next berry REGROW_TICKS after the latest pick, then one more every REGROW_TICKS.
-    TaskManager.submit(new core.CountdownTask(key, REGROW_TICKS, () => {
+    // The next berry when the period in progress ends, then one more every REGROW_TICKS.
+    TaskManager.submit(new core.CountdownTask(key, ticksToNextBerry(player), () => {
       if (!player.isRegistered()) return;
       player.setAttribute(TAILORED_PICKED_AT, Date.now());
       setTailored(player, tailoredPicked(player) - 1);
     }));
   }
+}
+
+function restoreTailored({ player }) {
+  setTailored(player, tailoredAfterAbsence(player));
+}
+
+function stopTailored({ player }) {
+  TaskManager.cancelTasks?.(player.__tailoredBushKey ??= {});
+}
+
+function fillTailored({ player }) {
+  setTailored(player, 0);
 }
 
 function pickTailored(player, object) {
@@ -224,10 +251,10 @@ module.exports = {
     api.onObjectInteraction("Cadava bush", { "Pick-from": pickFromBush });
     api.persistAttribute(TAILORED_PICKED, 0);
     api.persistAttribute(TAILORED_PICKED_AT, 0);
-    api.onPlayerLogin(({ player }) => setTailored(player, tailoredAfterAbsence(player)));
-    api.onPlayerLogout(({ player }) => TaskManager.cancelTasks?.(player.__tailoredBushKey ??= {}));
-    api.onCustomEvent("berry-bushes:fill-tailored", ({ player }) => setTailored(player, 0));
+    api.onPlayerLogin(restoreTailored);
+    api.onPlayerLogout(stopTailored);
+    api.onCustomEvent("berry-bushes:fill-tailored", fillTailored);
   },
 };
 
-module.exports._test = { pickFromBush, finishPick, bushStates, picking, REGROW_TICKS, TAILORED_PICKED, TAILORED_VARBIT };
+module.exports._test = { pickFromBush, finishPick, bushStates, picking, REGROW_TICKS, TAILORED_PICKED, TAILORED_PICKED_AT, TAILORED_VARBIT, restoreTailored };

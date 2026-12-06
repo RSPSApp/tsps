@@ -5111,3 +5111,86 @@ test("Leagues IV gaps 5: a chaos core bound at the Chaos Altar", (t) => {
   PM.emitCustomEvent("runecrafting:cores-bound", { player: f.player, itemId: core.ItemIdentifiers.CHAOS_CORE, cores: 1, runeAmount: 11 });
   assert.ok(done(f, "craft-a-chaos-rune-using-a-chaos-core"), f.messages.join(" | "));
 });
+
+test("Leagues IV gaps 2: each deed event completes its task, and only the right one", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  const emit = (name, data) => PM.emitCustomEvent(name, { player: f.player, ...data });
+  emit("novelty:used", { use: "ghast-fed" });
+  assert.ok(!done(f, "use-a-herring-on-a-tree"), "another novelty use");
+  emit("queen-of-thieves:conrad-murdered", {});
+  assert.ok(done(f, "brutally-murder-conrad-king"));
+  emit("shantay-pass:port-sarim-jailed", {});
+  assert.ok(done(f, "get-sent-to-port-sarim-jail"));
+  emit("gertrude:kitten-colour-chosen", { colour: "grey" });
+  assert.ok(done(f, "charm-gertrude"));
+  for (const itemId of ["LOACH", "EEL_SUSHI", "MUSHROOMS", "ROAST_FROG"]) {
+    assert.ok(core.ItemIdentifiers[itemId], `${itemId} exists`);
+  }
+  const eat = (itemId) => PM.emitCustomEvent("food:eaten", { player: f.player, itemId });
+  eat(core.ItemIdentifiers.SHRIMPS); // not a delicacy
+  assert.ok(!done(f, "taste-a-dorgeshuun-delicacy"));
+  eat(core.ItemIdentifiers.EEL_SUSHI);
+  assert.ok(done(f, "taste-a-dorgeshuun-delicacy"), "Gourmet's Eel sushi");
+});
+
+test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit tree; Molch's altar while poisoned; Ponts's last line", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 20]);
+  f.player.setAttribute("league:type", 4);
+  const inventory = f.player.getInventory();
+  inventory.adds(core.ItemIdentifiers.RAW_HERRING, 1);
+  const useOn = (objectId) => {
+    const at = f.player.getLocation();
+    const object = new core.GameObject(objectId, at, 10, 0);
+    const event = { player: f.player, item: new core.Item(core.ItemIdentifiers.RAW_HERRING), itemId: core.ItemIdentifiers.RAW_HERRING, slot: 0, object, objectId, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
+    PM.emitItemOnObject(event);
+    return event.handled;
+  };
+  for (const [name, id] of [["a tree stump", 1341], ["a tree patch", 8392], ["a spirit tree", 26259], ["a bloodwood tree", 40798], ["the house's Tree space", 15363]]) {
+    assert.equal(useOn(id), false, `${name} has no herring line`);
+    assert.ok(!done(f, "use-a-herring-on-a-tree"), name);
+  }
+  assert.equal(useOn(core.ObjectIdentifiers.TREE), true);
+  const messagesBefore = f.messages.length;
+  assert.equal(useOn(1318), true, "a normal evergreen");
+  assert.equal(useOn(7941), true, "a patch-grown apple tree (Chop-down)");
+  assert.equal(useOn(37989), true, "blisterwood (Chop)");
+  assert.ok(f.messages.slice(messagesBefore).includes("This is indeed a mighty tree. But alas, it is not the mightiest tree in the forest."), "blisterwood's own line");
+  assert.ok(done(f, "use-a-herring-on-a-tree"), f.messages.join(" | "));
+
+  // Pray-at on Molch's altar while poisoned, through the altar plugin.
+  const pray = (x, y, poisoned) => {
+    f.player.getPoisonDamage = () => (poisoned ? 2 : 0);
+    const object = new core.GameObject(29941, new core.Location(x, y, 0), 10, 0, null);
+    PM.emitObjectInteraction({ player: f.player, object, objectId: 29941, location: { x, y, z: 0 }, clickType: 1, handled: false });
+  };
+  pray(1282, 3677, false);
+  pray(1310, 3619, true);
+  assert.ok(!done(f, "pray-at-an-altar-in-molch-while-poisoned"), "unpoisoned, or the altar at Xeric's Shrine");
+  pray(1282, 3677, true);
+  assert.ok(done(f, "pray-at-an-altar-in-molch-while-poisoned"), f.messages.join(" | "));
+
+  // Ponts the Bridgemaster: the line behind "has finished Dragon Slayer II" needs the quest and a members world.
+  const manager = f.player.getDialogueManager();
+  const prompt = core.MultiChatboxPrompt;
+  const talk = () => {
+    manager.reset();
+    const npc = npcAt(t, f, "Ponts the Bridgemaster", 1, 0);
+    const definition = npc.getDefinition();
+    PM.emitNpcInteraction({ player: f.player, npc, npcId: npc.getId(), definition, clickType: definition.getActions().indexOf("Talk-to") + 1, handled: false });
+    for (let i = 0; i < 40; i++) {
+      const options = prompt.getPending(f.player)?.options;
+      const index = options?.findIndex((option) => /^My name is/.test(option) || option === "To cross this bridge!" || option === "Blue!") ?? -1;
+      if (index >= 0) prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: index + 1, action: index + 1 });
+      else if (manager.isActive()) manager.advance();
+      else break;
+    }
+  };
+  talk();
+  assert.ok(!done(f, "prove-yourself-to-ponts"), "Dragon Slayer II not finished");
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Dragon Slayer II");
+  quest.setStage(f.player, quest.completionValue ?? quest.getCompletionStage?.());
+  assert.ok(quest.isComplete(f.player), "the quest fixture is complete");
+  talk();
+  assert.ok(done(f, "prove-yourself-to-ponts"), f.messages.join(" | "));
+});

@@ -179,6 +179,15 @@ function prayerAltar({ player, object }) {
     });
   }
 
+  // Leagues' "Pray at an altar in Molch while poisoned": any prayer altar prayed at, restoring or not (ours: no
+  // recording has the task); the x/y and poisoned fields let a trigger pick the altar and the state.
+  if (object && handled) {
+    const at = object.getLocation();
+    api.emitCustomEvent("altars:prayed-at", {
+      player, objectId: object.getId(), location: at, x: at.getX(), y: at.getY(),
+      poisoned: (player.getPoisonDamage?.() ?? 0) > 0,
+    });
+  }
   // Varrock hard: praying at the palace altar while Smite is active, restoration or not.
   if (object && handled && object.getId() === ObjectIds.ALTAR) {
     const location = object.getLocation();

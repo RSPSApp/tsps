@@ -166,7 +166,7 @@
       "bankToggle": { "6": "league_relic_endless_harvest_toggle_bank" }, "endlessLeagues": [6]
     },
     "infernalGathering": {
-      "league": 4, "key": "infernal-gathering", "axe": 50003, "pickaxe": 50004, "harpoon": 50005,
+      "league": [2, 4], "key": "infernal-gathering", "axe": 50003, "pickaxe": 50004, "harpoon": 50005,
       "toolNames": ["Trailblazer axe", "Trailblazer pickaxe", "Trailblazer harpoon"],
       "ticksFaster": { "woodcutting": 1, "fishing": 2 },
       "_ticksFaster": "Wiki (Trailblazer axe, pickaxe, harpoon): one tick quicker than normal tools for the axe and pickaxe (the pickaxe's 2-tick roll is in Mining's table), two for the harpoon. The Wiki gives no baseline, so the axe's is the 4-tick chop and the harpoon's the spot's roll.",
@@ -599,8 +599,9 @@
               "name": "Infernal Gathering",
               "icon": 11,
               "description": "- Grants Trailblazer tools that burn, smelt and cook what you gather for XP.",
-              "grants": [],
-              "_note": "No effect yet; the Trailblazer tools are not in this cache."
+              "grants": [50003, 50004, 50005],
+              "requiresBank": true,
+              "_note": "The same tools as Trailblazer Reloaded's (custom items 50003-50005; the Wiki's Trailblazer axe page says one tick faster and was released with the 2020 league)."
             },
             {
               "key": "equilibrium",

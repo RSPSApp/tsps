@@ -717,3 +717,17 @@ test("the Trailblazer tools resolve through the real skill tables and custom ite
   player.getEquipment().set(3, new core.Item(TRAILBLAZER.harpoon, 1));
   assert.equal(emit("fishing:interval", { player, ticks: 5, tool: Fishing.TOOLS.NET }).ticks, 3, "at a net spot, wielded");
 });
+
+test("Infernal Gathering (Trailblazer League 2020): the same tools burn, smelt and cook; the relic grants them at a bank", () => {
+  const relic = character("ig-2020", "league", { 4: 2 }, 2);
+  for (const id of Object.values(TRAILBLAZER)) relic.getInventory().adds(id, 1);
+  assert.equal(gather(relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1, "burnt: no log anywhere");
+  assert.equal(emit("skills:action-interval", { player: relic, skill: Skill.WOODCUTTING, kind: "chop", ticks: 4 }).ticks, 3);
+  const without = character("ig-2020-none", "league", { 4: 1 }, 2);
+  without.getInventory().adds(TRAILBLAZER.axe, 1);
+  assert.equal(gather(without, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "another tier 5 relic keeps the log");
+  const data = require("../plugins/modes/data/league-relics.json");
+  const pick = data.leagues["2"].tiers[4].relics[1];
+  assert.equal(pick.key, "infernal-gathering");
+  assert.deepEqual(pick.grants, Object.values(TRAILBLAZER));
+});

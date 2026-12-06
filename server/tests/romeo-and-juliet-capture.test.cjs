@@ -493,6 +493,66 @@ test("A Tail of Two Cats' hat errand has the Apothecary first while Romeo & Juli
   }
 });
 
+test("a logout in the sermon, the mix or the drink stops it there: nothing fires after, no item is lost or doubled", async (t) => {
+  const logout = (f) => h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  const quiet = (f) => {
+    const sent = f.calls.length, said = f.overhead.length, anims = f.animations.length;
+    h.ticks(f, 25);
+    assert.equal(f.overhead.length, said, "no overhead line after the logout");
+    assert.equal(f.animations.length, anims, "no animation after the logout");
+    assert.ok(!f.calls.slice(sent).some((c) => /Camera|Shake/.test(c.name)), "no camera packet after the logout");
+  };
+
+  // The sermon, cut at its first overhead fragment (+5): stage 30 kept, and the next talk plays it again to 40.
+  const s = actor(t, { at: [3253, 3482, 0], stage: 30 });
+  const lawrence = h.spawn(s, LAWRENCE, [3252, 3482, 0]);
+  await play(s, lawrence, [], { stopAt: "But I'm busy delivering a sermon" });
+  await h.continueLine(s);
+  h.ticks(s, 6);
+  assert.ok(s.overhead.length >= 1);
+  logout(s);
+  quiet(s);
+  assert.equal(h.stage(s), 30);
+  s.player.getMovementQueue().setBlockMovement(false); // a relog is a new player object
+  s.player.getPacketSender().sendInterfaceRemoval();
+  await play(s, lawrence, [], { wait: 1 });
+  assert.equal(h.stage(s), 40);
+
+  // The mix, cut between the berries box and "Phew!": the berry stays, and the next talk makes one potion.
+  const m = actor(t, { at: [3194, 3403, 0], stage: 50, items: [BERRIES] });
+  const apothecary = h.spawn(m, APOTHECARY, [3195, 3402, 0]);
+  await play(m, apothecary, [2, 1], { stopAt: "You hand over the berries" });
+  await h.continueLine(m);
+  h.tick(m);
+  logout(m);
+  quiet(m);
+  assert.deepEqual([inv(m, BERRIES), inv(m, POTION)], [1, 0]);
+  m.player.getMovementQueue().setBlockMovement(false);
+  m.player.getPacketSender().sendInterfaceRemoval();
+  await play(m, apothecary, [2, 1], { wait: 1 });
+  h.ticks(m, 5);
+  assert.deepEqual([inv(m, BERRIES), inv(m, POTION)], [0, 1]);
+
+  // The drink, cut before the vial (+2) and after it (+6): the potion or the vial, never both or neither.
+  for (const cut of [2, 6]) {
+    const d = actor(t, { at: [3194, 3403, 0], stage: 50, items: [POTION] });
+    h.spawn(d, APOTHECARY, [3195, 3402, 0]);
+    const slot = slotOf(d, POTION);
+    await h.dispatch(d, { type: "inventory_action", slot, itemId: POTION, widgetId: 149 << 16, option: "Drink", optionIndex: 1 });
+    for (let i = 0; i < 10 && h.shown(d)?.who !== "menu"; i++) h.tick(d);
+    await h.choose(d, h.shown(d).text.split("|").find((o) => o.startsWith("Yes")));
+    // The "In defiance..." item box (group 193) is up from the next tick; the vial comes 4 ticks into it.
+    for (let i = 0; i < 5 && d.player.getPacketSender().getChatboxGroupId() !== 193; i++) h.tick(d);
+    assert.equal(d.player.getPacketSender().getChatboxGroupId(), 193);
+    h.ticks(d, cut);
+    logout(d);
+    quiet(d);
+    assert.equal(inv(d, POTION) + inv(d, VIAL), 1, `cut at +${cut}`);
+    assert.equal(inv(d, cut < 4 ? POTION : VIAL), 1, `cut at +${cut}`);
+    assert.equal(d.player.isUntargetable?.() ?? false, false, "targetable again");
+  }
+});
+
 test("the tailored bush: a relog keeps what was picked, and a long absence regrows it", async (t) => {
   const f = actor(t, { at: [3265, 3366, 0], stage: 50 });
   h.PM.emitCustomEvent("berry-bushes:fill-tailored", { player: f.player });

@@ -1,9 +1,9 @@
 # Reviewing your own change before the PR
 
 Run this after the change works and before you open the PR or mark it ready. It lists what
-PR review on this repo checks, most common finding first, so you find it before the reviewer
-does. A small fix gets a short pass: skip a section only when the change can't touch it, and
-say so under "Not verified" in the PR.
+PR review on this repo checks, so you find it before the reviewer does. A small fix gets a
+short pass: skip a section only when the change can't touch it, and say so under "Not
+verified" in the PR.
 
 Two things make the pass worth doing:
 
@@ -17,14 +17,19 @@ Two things make the pass worth doing:
 ## 1. The branch
 
 - Rebase on current `main` and re-run your tests afterwards. A conflict or a test broken by a
-  newer merge is the most common reason a PR comes back.
+  newer merge is a common reason a PR comes back.
 - Run your new and changed test files and the other tests of the same plugin or event, from
   `server/`: `yarn build` if the test loads `dist/`, then `node --test tests/<name>.test.cjs`.
   All of them pass, and the log has no caught errors (a save failing on a null, a hook
   `TypeError`).
 - When `server/plugins/` changed: `cd server && yarn world-config-docs`, and commit any change
   to `docs/world-configuration.md`.
-- When the content inventory changed: `node scripts/check-content-progress.mjs`.
+- Search `docs/` and `server/docs/` for the feature and correct every sentence your change
+  makes untrue.
+- For content, update its entry in `docs/progress/osrs-progress.json`
+  ([guide](../../../docs/progress/README.md)), then run
+  `node scripts/check-content-progress.mjs`. The root `AGENTS.md` lists what the PR must say
+  about it: task statuses, delivered behaviour, public evidence and remaining scope.
 
 ## 2. Behaviour matches live
 
@@ -43,10 +48,12 @@ Sources and their order are in [sources.md](sources.md).
 ## 3. The tests cover the change
 
 - **Revert check:** commit first (the next command overwrites uncommitted work). Restore
-  `main`'s production files and keep your tests: `git checkout <main sha> -- <production files>`.
-  Move production files that are new in your change aside instead, since `main` doesn't have
-  them. The new tests must fail. If they pass, they don't test the change. Put your files back
-  afterwards with `git checkout HEAD -- <files>`.
+  `main`'s production files and keep your tests:
+  `git restore --source=<main sha> --staged --worktree -- <production paths>`. A directory
+  works, and handles files your change added, renamed or deleted. If you reverted TypeScript,
+  run `yarn build` before the tests: they load `dist/`, which git doesn't touch. The new tests
+  must fail. If they pass, they don't test the change. Put your files back with the same
+  command and `--source=HEAD`, and run `yarn build` again.
 - Tests go through the real producer: the object, NPC or item option, the real dialogue, real
   ticks. A test that emits the event by hand or calls the callback directly passes while the
   real emitter is broken.

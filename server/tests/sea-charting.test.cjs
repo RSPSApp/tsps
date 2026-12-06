@@ -86,6 +86,7 @@ function captain({ level = 99 } = {}) {
     isPlayer: () => true,
     isNpc: () => false,
     isRegistered: () => true,
+    getHitpoints: () => 99,
     getAsPlayer: () => player,
     getUsername: () => "captain", getDisplayName: () => "captain",
     getRights: () => 0,
@@ -1003,6 +1004,8 @@ test("a sampled drink stays in its crate, except the few that can be sampled aga
 
 test("drinking a crate's drink charts it, with its own lines (rsprox 907)", () => {
   const player = captain();
+  atTheHelm(player);
+  Sailing.instanceAboard(player).helmPlayerId = undefined;
   player.questsDone = new Set(["prying_times"]);
   const spot = common.spotByKey("drink_crate_mango_gin");
   drinkCrate.drinks();
@@ -1023,6 +1026,7 @@ test("drinking a crate's drink charts it, with its own lines (rsprox 907)", () =
   ]);
   assert.deepEqual(player.animations.slice(-1), [11288]);
   assert.deepEqual(player.xp, [75]);
+  leave(player);
 });
 
 test("Prying Times keeps its stout until the quest is done", () => {

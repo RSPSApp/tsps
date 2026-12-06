@@ -273,7 +273,7 @@ export class CombatFactory {
         if (applyProtectionPrayer && !bypassProtectionPrayer) {
 
             // Check if victim is is using correct protection prayer
-            if (PrayerHandler.isActivated(victim, PrayerHandler.getProtectingPrayer(prayerType))) {
+            if (PrayerHandler.isProtecting(victim, prayerType)) {
 
                 hitDamage.multiplyDamage(CombatFactory.protectionPrayerFactor(entity, victim));
             }
@@ -337,8 +337,7 @@ export class CombatFactory {
             ? hit.getProtectionType()
             : hit.getCombatType();
         if (!bypassProtection && protectionType !== undefined) {
-            const prayer = PrayerHandler.getProtectingPrayer(protectionType);
-            if (PrayerHandler.isActivated(victim, prayer)) {
+            if (PrayerHandler.isProtecting(victim, protectionType)) {
                 const reduction = CombatFactory.protectionPrayerFactor(attacker, victim);
                 for (const damage of hits) damage.multiplyDamage(reduction);
             }

@@ -24,14 +24,59 @@ export class PrayerHandler {
         [25, 22], [26, 23], [37, 24], [34, 25], [35, 26], [33, 27], [36, 28],
     ]);
 
-    public static prayerIdForChild(childId: number): number | null {
+    /** Varbit prayerbook: 1 draws the Ruinous Powers book (24 prayers in children 9-32), ids 30-53. */
+    public static readonly PRAYERBOOK_VARBIT = 14826;
+    /** Bitmask of lit Ruinous Powers prayers (prayer_allactive_ruinous). */
+    public static readonly RUINOUS_ACTIVE_VARBIT = 14827;
+    public static readonly RUINOUS_BOOK_ATTRIBUTE = "prayer:ruinous-book";
+    public static readonly RUINOUS_FIRST = 30;
+    public static readonly RUINOUS_COUNT = 24;
+
+    public static ruinousBookOpen(player: Player): boolean {
+        return player.getAttribute(this.RUINOUS_BOOK_ATTRIBUTE) === true;
+    }
+
+    /** Swaps prayer books (the Ruinous powers book's Swap): every prayer goes off, the client redraws the tab. */
+    public static setRuinousBook(player: Player, open: boolean): void {
+        this.deactivatePrayers(player, false);
+        player.setAttribute(this.RUINOUS_BOOK_ATTRIBUTE, open);
+        player.getPacketSender().sendVarbit(this.PRAYERBOOK_VARBIT, open ? 1 : 0);
+        this.sendRuinousMask(player);
+    }
+
+    /** Re-sends the book varbits on login. */
+    public static syncPrayerBook(player: Player): void {
+        if (!this.ruinousBookOpen(player)) return;
+        player.getPacketSender().sendVarbit(this.PRAYERBOOK_VARBIT, 1);
+        this.sendRuinousMask(player);
+    }
+
+    public static sendRuinousMask(player: Player): void {
+        let mask = 0;
+        for (const pd of PrayerData.values()) {
+            if (pd.ruinousBit >= 0 && player.getPrayerActive()[pd.prayerId]) mask |= 1 << pd.ruinousBit;
+        }
+        player.getPacketSender().sendVarbit(this.RUINOUS_ACTIVE_VARBIT, mask);
+    }
+
+    /** Lights or clears a prayer's glow: its own varbit, or its bit of the Ruinous Powers mask. */
+    private static sendState(player: Player, pd: PrayerData, on: boolean): void {
+        if (pd.ruinousBit >= 0) this.sendRuinousMask(player);
+        else player.getPacketSender().sendVarbit(pd.configId, on ? 1 : 0);
+    }
+
+    public static prayerIdForChild(childId: number, player?: Player): number | null {
+        if (player && this.ruinousBookOpen(player)) {
+            const slot = childId - 9;
+            return slot >= 0 && slot < this.RUINOUS_COUNT ? this.RUINOUS_FIRST + slot : null;
+        }
         return this.PRAYER_BY_CHILD.get(childId) ?? null;
     }
 
     public static togglePrayer(player: Player, childId: number): boolean {
-        let prayerId = this.prayerIdForChild(childId);
+        let prayerId = this.prayerIdForChild(childId, player);
         if (prayerId === null) return false;
-        prayerId = this.bookPrayer(player, prayerId);
+        if (prayerId < this.RUINOUS_FIRST) prayerId = this.bookPrayer(player, prayerId);
         if (player.getPrayerActive()[prayerId]) this.deactivatePrayer(player, prayerId);
         else this.activatePrayerPrayerId(player, prayerId);
         return true;
@@ -124,6 +169,34 @@ export class PrayerHandler {
     public static RIGOUR = 27
     public static AUGURY = 28;
     public static ZEAL = 29;
+    // Ruinous Powers, in the order the book draws them (child 9 + n).
+    public static REJUVENATION = 30;
+    public static ANCIENT_STRENGTH = 31;
+    public static ANCIENT_SIGHT = 32;
+    public static ANCIENT_WILL = 33;
+    public static RUINOUS_PROTECT_ITEM = 34;
+    public static RUINOUS_GRACE = 35;
+    public static DAMPEN_MAGIC = 36;
+    public static DAMPEN_RANGED = 37;
+    public static DAMPEN_MELEE = 38;
+    public static TRINITAS = 39;
+    public static BERSERKER = 40;
+    public static PURGE = 41;
+    public static METABOLISE = 42;
+    public static REBUKE = 43;
+    public static VINDICATION = 44;
+    public static DECIMATE = 45;
+    public static ANNIHILATE = 46;
+    public static VAPORISE = 47;
+    public static FUMUS_VOW = 48;
+    public static UMBRAS_VOW = 49;
+    public static CRUORS_VOW = 50;
+    public static GLACIES_VOW = 51;
+    public static WRATH = 52;
+    public static INTENSIFY = 53;
+    /** Wiki: the stat prayers replace one another; Dampen/Purge/Rebuke/Vindication/Wrath are the overheads. */
+    public static RUINOUS_COMBAT: number[] = [31, 32, 33, 39, 45, 46, 47];
+    public static RUINOUS_OVERHEADS: number[] = [36, 37, 38, 41, 43, 44, 52];
     public static DEFENCE_PRAYERS: number[] = [PrayerHandler.THICK_SKIN, PrayerHandler.ROCK_SKIN, PrayerHandler.STEEL_SKIN, PrayerHandler.CHIVALRY, PrayerHandler.PIETY, PrayerHandler.ZEAL, PrayerHandler.RIGOUR, PrayerHandler.AUGURY];
     public static STRENGTH_PRAYERS: number[] = [PrayerHandler.BURST_OF_STRENGTH, PrayerHandler.SUPERHUMAN_STRENGTH, PrayerHandler.ULTIMATE_STRENGTH, PrayerHandler.CHIVALRY, PrayerHandler.PIETY, PrayerHandler.ZEAL];
     public static ATTACK_PRAYERS: number[] = [PrayerHandler.CLARITY_OF_THOUGHT, PrayerHandler.IMPROVED_REFLEXES, PrayerHandler.INCREDIBLE_REFLEXES, PrayerHandler.CHIVALRY, PrayerHandler.PIETY, PrayerHandler.ZEAL];
@@ -180,6 +253,35 @@ export class PrayerHandler {
         }
     }
 
+    /** Protection from a combat type: the standard prayer or Ruinous Powers' Dampen. */
+    public static isProtecting(c: Mobile, type: CombatType): boolean {
+        const dampen = type === CombatType.MELEE ? this.DAMPEN_MELEE : type === CombatType.MAGIC ? this.DAMPEN_MAGIC : this.DAMPEN_RANGED;
+        return this.isActivated(c, this.getProtectingPrayer(type)) || this.isActivated(c, dampen) === true;
+    }
+
+    /**
+     * Wiki: Ruinous Powers. A Ruinous prayer's boost as a percentage (100 = none) for one stat:
+     * attack, strength, rangedAttack, rangedStrength, magicAttack; magicDamage is in tenths of a percent.
+     */
+    public static ruinousBoost(c: Mobile, stat: "attack" | "strength" | "rangedAttack" | "rangedStrength" | "magicAttack" | "magicDamage"): number {
+        const on = (id: number) => this.isActivated(c, id) === true;
+        const melee = stat === "attack" || stat === "strength";
+        const ranged = stat === "rangedAttack" || stat === "rangedStrength";
+        const attack = stat === "attack" || stat === "rangedAttack" || stat === "magicAttack";
+        if (stat === "magicDamage") return on(this.VAPORISE) ? 40 : on(this.ANCIENT_WILL) ? 30 : on(this.TRINITAS) ? 20 : 0;
+        if (melee) {
+            if (on(this.DECIMATE)) return attack ? 130 : 127;
+            if (on(this.ANCIENT_STRENGTH)) return 120;
+        } else if (ranged) {
+            if (on(this.ANNIHILATE)) return attack ? 130 : 127;
+            if (on(this.ANCIENT_SIGHT)) return 120;
+        } else {
+            if (on(this.VAPORISE)) return 130;
+            if (on(this.ANCIENT_WILL)) return 120;
+        }
+        return on(this.TRINITAS) ? 115 : 100;
+    }
+
     public static isActivated(c: Mobile, prayer: number): boolean {
         return c.getPrayerActive()[prayer];
     }
@@ -213,7 +315,7 @@ export class PrayerHandler {
         if (character.isPlayer()) {
             const player = character.getAsPlayer();
             if (player.getSkillManager().getCurrentLevel(Skill.PRAYER) <= 0) {
-                player.getPacketSender().sendVarbit(pd.configId, 0);
+                PrayerHandler.sendState(player, pd, false);
                 player.sendMessage("You do not have enough Prayer points.");
                 Sounds.sendSound(player, Sound.PRAYER_INSUFFICIENT);
                 return;
@@ -275,13 +377,31 @@ export class PrayerHandler {
             case PrayerHandler.SMITE:
                 PrayerHandler.resetPrayersC(character, PrayerHandler.OVERHEAD_PRAYERS, prayerId);
                 break;
+            case PrayerHandler.DAMPEN_MAGIC:
+            case PrayerHandler.DAMPEN_RANGED:
+            case PrayerHandler.DAMPEN_MELEE:
+            case PrayerHandler.PURGE:
+            case PrayerHandler.REBUKE:
+            case PrayerHandler.VINDICATION:
+            case PrayerHandler.WRATH:
+                PrayerHandler.resetPrayersC(character, PrayerHandler.RUINOUS_OVERHEADS, prayerId);
+                break;
+            case PrayerHandler.ANCIENT_STRENGTH:
+            case PrayerHandler.ANCIENT_SIGHT:
+            case PrayerHandler.ANCIENT_WILL:
+            case PrayerHandler.TRINITAS:
+            case PrayerHandler.DECIMATE:
+            case PrayerHandler.ANNIHILATE:
+            case PrayerHandler.VAPORISE:
+                PrayerHandler.resetPrayersC(character, PrayerHandler.RUINOUS_COMBAT, prayerId);
+                break;
         }
         character.setPrayerActive(prayerId, true);
 
 
         if (character.isPlayer()) {
             const player = character.getAsPlayer();
-            player.getPacketSender().sendVarbit(pd.configId, 1);
+            PrayerHandler.sendState(player, pd, true);
             const upgrade = PrayerHandler.upgradeOf(player, prayerId);
             if (upgrade) player.getPacketSender().sendVarbit(upgrade.varbit, 1);
             const activationSound = PrayerHandler.getActivationSound(prayerId);
@@ -332,7 +452,7 @@ export class PrayerHandler {
         const disabled = PluginManager.emitPrayerDisabled(player, prayer);
         if (disabled !== null) {
             if (msg) {
-                player.getPacketSender().sendVarbit(prayer.configId, 0);
+                PrayerHandler.sendState(player, prayer, false);
                 if (disabled.messageBox) PrayerHandler.messageBox(player, disabled.message);
                 else player.sendMessage(disabled.message);
             }
@@ -340,7 +460,7 @@ export class PrayerHandler {
         }
         if (player.getSkillManager().getMaxLevel(Skill.PRAYER) < (prayer.requirement)) {
             if (msg) {
-                player.getPacketSender().sendVarbit(prayer.configId, 0);
+                PrayerHandler.sendState(player, prayer, false);
                 PrayerHandler.messageBox(player, PrayerHandler.levelRefusal(prayer.requirement, prayer.getPrayerName()));
             }
             return false;
@@ -349,28 +469,28 @@ export class PrayerHandler {
         const upgrade = PrayerHandler.upgradeOf(player, prayer.prayerId);
         if (upgrade && player.getSkillManager().getMaxLevel(Skill.PRAYER) < upgrade.level) {
             if (msg) {
-                player.getPacketSender().sendVarbit(prayer.configId, 0);
+                PrayerHandler.sendState(player, prayer, false);
                 PrayerHandler.messageBox(player, PrayerHandler.levelRefusal(upgrade.level, upgrade.name));
             }
             return false;
         }
         if (prayer === PrayerData.CHIVALRY && player.getSkillManager().getMaxLevel(Skill.DEFENCE) < 65) {
             if (msg) {
-                player.getPacketSender().sendVarbit(prayer.configId, 0);
+                PrayerHandler.sendState(player, prayer, false);
                 player.sendMessage("You need a Defence level of at least 65 to use Chivalry.");
             }
             return false;
         }
         if (prayer === PrayerData.PIETY && player.getSkillManager().getMaxLevel(Skill.DEFENCE) < 70) {
             if (msg) {
-                player.getPacketSender().sendVarbit(prayer.configId, 0);
+                PrayerHandler.sendState(player, prayer, false);
                 player.sendMessage("You need a Defence level of at least 70 to use Piety.");
             }
             return false;
         }
         if ((prayer === PrayerData.RIGOUR || prayer === PrayerData.AUGURY) && player.getSkillManager().getMaxLevel(Skill.DEFENCE) < 70) {
             if (msg) {
-                player.getPacketSender().sendVarbit(prayer.configId, 0);
+                PrayerHandler.sendState(player, prayer, false);
                 player.sendMessage("You need a Defence level of at least 70 to use that prayer.");
             }
             return false;
@@ -378,7 +498,7 @@ export class PrayerHandler {
         if (prayer === PrayerData.PROTECT_ITEM) {
             if (player.isSkulled() && player.getSkullType() === SkullType.RED_SKULL) {
                 if (msg) {
-                    player.getPacketSender().sendVarbit(prayer.configId, 0);
+                    PrayerHandler.sendState(player, prayer, false);
                     // DialogueManager.sendStatement(player, "You cannot use the Protect Item prayer with a red skull!");
                 }
                 return false;
@@ -388,7 +508,7 @@ export class PrayerHandler {
             if (prayer == PrayerData.PROTECT_FROM_MELEE || prayer == PrayerData.PROTECT_FROM_MISSILES
                 || prayer == PrayerData.PROTECT_FROM_MAGIC) {
                 if (msg) {
-                    player.getPacketSender().sendVarbit(prayer.configId, 0);
+                    PrayerHandler.sendState(player, prayer, false);
                     player.sendMessage("You have been disabled and can no longer use protection prayers.");
                 }
                 return false;
@@ -399,7 +519,7 @@ export class PrayerHandler {
         if (player.getDueling().inDuel() && player.getDueling().getRules()[DuelRule.NO_PRAYER.getButtonId()]) {
             if (msg) {
                 //   DialogueManager.sendStatement(player, "Prayer has been disabled in this duel!");
-                player.getPacketSender().sendVarbit(prayer.configId, 0);
+                PrayerHandler.sendState(player, prayer, false);
             }
             return false;
         }
@@ -414,7 +534,7 @@ export class PrayerHandler {
         c.getPrayerActive()[prayerId] = false;
         if (c.isPlayer()) {
             const player = c.getAsPlayer();
-            player.getPacketSender().sendVarbit(pd.configId, 0);
+            PrayerHandler.sendState(player, pd, false);
             const upgrade = this.upgradeOf(player, prayerId);
             if (upgrade) player.getPacketSender().sendVarbit(upgrade.varbit, 0);
             if (audible) Sounds.sendSound(player, Sound.PRAYER_TURN_OFF);
@@ -454,7 +574,7 @@ export class PrayerHandler {
             const pd = PrayerData.prayerData.get(i);
             if (!pd) continue;
             player.getPrayerActive()[i] = false;
-            player.getPacketSender().sendVarbit(pd.configId, 0);
+            PrayerHandler.sendState(player, pd, false);
             const upgrade = this.upgradeOf(player, i);
             if (upgrade) player.getPacketSender().sendVarbit(upgrade.varbit, 0);
             if (pd.hint !== -1) {
@@ -636,6 +756,32 @@ export class PrayerData {
     // Wiki: Zeal. Drain 40 points a minute, as Piety (drain effect 24). Varbit prayer_zeal; no button of its own.
     public static readonly ZEAL = new PrayerData (84, 24, -1, 16577);
 
+    // Wiki: Ruinous Powers. Glow is a bit of varbit 14827 (ruinousBit), so no config id.
+    public static readonly REJUVENATION = new PrayerData(60, 4, -1, -1, [], 11, "Rejuvenation");
+    public static readonly ANCIENT_STRENGTH = new PrayerData(61, 18, -1, -1, [], 0, "Ancient Strength");
+    public static readonly ANCIENT_SIGHT = new PrayerData(62, 18, -1, -1, [], 1, "Ancient Sight");
+    public static readonly ANCIENT_WILL = new PrayerData(63, 18, -1, -1, [], 2, "Ancient Will");
+    public static readonly RUINOUS_PROTECT_ITEM = new PrayerData(65, 18, -1, -1, [], 23, "Protect Item");
+    public static readonly RUINOUS_GRACE = new PrayerData(66, 1, -1, -1, [], 12, "Ruinous Grace");
+    public static readonly DAMPEN_MAGIC = new PrayerData(67, 14, -1, -1, [], 9, "Dampen Magic");
+    public static readonly DAMPEN_RANGED = new PrayerData(69, 14, -1, -1, [], 8, "Dampen Ranged");
+    public static readonly DAMPEN_MELEE = new PrayerData(71, 14, -1, -1, [], 7, "Dampen Melee");
+    public static readonly TRINITAS = new PrayerData(72, 22, -1, -1, [], 3, "Trinitas");
+    public static readonly BERSERKER = new PrayerData(74, 2, -1, -1, [], 15, "Berserker");
+    public static readonly PURGE = new PrayerData(75, 18, -1, -1, [], 10, "Purge");
+    public static readonly METABOLISE = new PrayerData(77, 12, -1, -1, [], 14, "Metabolise");
+    public static readonly REBUKE = new PrayerData(78, 12, -1, -1, [], 21, "Rebuke");
+    public static readonly VINDICATION = new PrayerData(80, 9, -1, -1, [], 22, "Vindication");
+    public static readonly DECIMATE = new PrayerData(82, 28, -1, -1, [], 4, "Decimate");
+    public static readonly ANNIHILATE = new PrayerData(84, 28, -1, -1, [], 5, "Annihilate");
+    public static readonly VAPORISE = new PrayerData(86, 28, -1, -1, [], 6, "Vaporise");
+    public static readonly FUMUS_VOW = new PrayerData(87, 14, -1, -1, [], 16, "Fumus' Vow");
+    public static readonly UMBRAS_VOW = new PrayerData(88, 14, -1, -1, [], 18, "Umbra's Vow");
+    public static readonly CRUORS_VOW = new PrayerData(89, 14, -1, -1, [], 17, "Cruor's Vow");
+    public static readonly GLACIES_VOW = new PrayerData(90, 14, -1, -1, [], 19, "Glacies' Vow");
+    public static readonly WRATH = new PrayerData(91, 3, -1, -1, [], 13, "Wrath");
+    public static readonly INTENSIFY = new PrayerData(92, 28, -1, -1, [], 20, "Intensify");
+
     /**
        * Contains the PrayerData with their corresponding prayerId.
        */
@@ -675,7 +821,12 @@ export class PrayerData {
      */
     private name: string;
 
-    constructor(requirement: number, drainEffect: number, buttonId: number, configId: number, hint: number[] = []) {
+    /** Bit of the Ruinous Powers mask (varbit 14827), or -1 for a standard prayer. */
+    public ruinousBit = -1;
+
+    constructor(requirement: number, drainEffect: number, buttonId: number, configId: number, hint: number[] = [], ruinousBit = -1, name?: string) {
+        this.ruinousBit = ruinousBit;
+        if (name) this.name = name;
         this.requirement = requirement;
         this.drainEffect = drainEffect;
         this.buttonId = buttonId;
@@ -724,6 +875,7 @@ export class PrayerData {
         yield PrayerData.RIGOUR
         yield PrayerData.AUGURY
         yield PrayerData.ZEAL
+        for (const [key, pd] of Object.entries(PrayerData)) if (pd instanceof PrayerData && pd.ruinousBit >= 0) yield pd;
       }
 
     public static initializeMaps(): void {
@@ -733,10 +885,10 @@ export class PrayerData {
         let prayerId = 0;
         for (const [name, pd] of Object.entries(PrayerData)) {
             if (!(pd instanceof PrayerData)) continue;
-            pd.name = Misc.capitalizeWords(name.toLowerCase().replace(/_/g, " ")).replace(" Of ", " of ").replace(" From ", " from ");
+            pd.name ??= Misc.capitalizeWords(name.toLowerCase().replace(/_/g, " ")).replace(" Of ", " of ").replace(" From ", " from ");
             pd.prayerId = prayerId;
             this.prayerData.set(prayerId, pd);
-            this.actionButton.set(pd.buttonId, pd);
+            if (pd.buttonId !== -1) this.actionButton.set(pd.buttonId, pd);
             prayerId++;
         }
         this.initialized = true;

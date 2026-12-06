@@ -129,6 +129,8 @@ export class AccuracyFormulasDpsCalc {
     }
 
     private static meleeAttackPrayerPercent(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "attack");
+        if (ruinous !== 100) return ruinous;
         if (PrayerHandler.isActivated(player, PrayerHandler.CLARITY_OF_THOUGHT)) {
             return 105;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.IMPROVED_REFLEXES)) {
@@ -196,6 +198,8 @@ export class AccuracyFormulasDpsCalc {
     }
 
     private static rangedAttackPrayerPercent(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "rangedAttack");
+        if (ruinous !== 100) return ruinous;
         if (PrayerHandler.isActivated(player, PrayerHandler.SHARP_EYE)) {
             return 105;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.HAWK_EYE)) {
@@ -209,6 +213,8 @@ export class AccuracyFormulasDpsCalc {
     }
 
     private static magicAttackPrayerPercent(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "magicAttack");
+        if (ruinous !== 100) return ruinous;
         if (PrayerHandler.isActivated(player, PrayerHandler.MYSTIC_WILL)) {
             return 105;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.MYSTIC_LORE)) {

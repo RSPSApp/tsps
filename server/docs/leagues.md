@@ -864,9 +864,21 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 ### Not in this cache
 
 No unit, and the data says so: **Infernal Gathering** (no Trailblazer tools), the **Crystal of
-Memories** entry (no item) and **Ruinous Powers** beyond the book it grants (the server has no
-Ruinous Powers prayer book). The Guardian horn and the Sage's greaves are copies of cache items
+Memories** entry (no item). The Guardian horn and the Sage's greaves are copies of cache items
 this cache has renamed (data/custom-items.json).
+
+### Ruinous Powers (Trailblazer Reloaded)
+
+`leaguerelics/RuinousPowers.LeagueRelics.js`: the Ruinous powers book's **Change Prayerbook** swaps
+the prayer tab (varbit prayerbook 14826; every prayer goes off). The client draws the 24 prayers from
+the cache; they are prayer ids 30-53 in `PrayerData` in the order of the book's children 9-32, lit as
+bits of varbit 14827 (`PrayerHandler.sendRuinousMask`). Working: levels and drain effects (Wiki table),
+the stat prayers (`PrayerHandler.ruinousBoost`, read by the accuracy and damage formulas: Ancient
+Strength/Sight/Will +20%, Trinitas +15%, Decimate/Annihilate/Vaporise +30% attack and +27%/+4% damage,
+Will +3% and Trinitas +2% magic damage), Dampen Melee/Ranged/Magic as protection prayers
+(`PrayerHandler.isProtecting`) and Intensify's +50% attack roll. Lit but with no effect yet:
+Rejuvenation, Protect Item, Ruinous Grace, Berserker, Purge, Metabolise, Rebuke, Vindication, the four
+Vows and Wrath. No head icons or quick prayers for the book. No rsprox recording has the book.
 
 ### Trailblazer Reloaded's combat relics
 

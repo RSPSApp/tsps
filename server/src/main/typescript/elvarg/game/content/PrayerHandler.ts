@@ -529,7 +529,7 @@ export class PrayerHandler {
 
     /** Metabolise (Wiki): once on for 15 seconds, food's action delay is one tick shorter. */
     public static metabolising(c: Mobile): boolean {
-        return PrayerHandler.isActivated(c, PrayerHandler.METABOLISE) === true
+        return typeof c.getPrayerActive === "function" && PrayerHandler.isActivated(c, PrayerHandler.METABOLISE) === true
             && Date.now() - Number(c.getAttribute("prayer:metabolise-since") ?? Date.now()) >= 15000;
     }
 

@@ -1476,7 +1476,7 @@ export class CombatFactory {
      */
     /** Rebuke (Ruinous Powers): recoil effects deal 10% more, rounded down (Wiki: Rebuke). */
     public static rebuked(player: Mobile, damage: number): number {
-        return player.isPlayer() && PrayerHandler.isActivated(player.getAsPlayer(), PrayerHandler.REBUKE)
+        return player.isPlayer?.() && typeof (player as any).getPrayerActive === "function" && PrayerHandler.isActivated(player.getAsPlayer(), PrayerHandler.REBUKE)
             ? damage + Math.floor(damage / 10)
             : damage;
     }

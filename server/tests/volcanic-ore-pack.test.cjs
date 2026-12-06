@@ -7,6 +7,7 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const core = PluginManager.getCoreApi();
+const { Inventory } = require("../dist/game/model/container/impl/Inventory");
 const Common = require("../plugins/minigames/volcanicmine/Common.VolcanicMine");
 const OrePack = require("../plugins/minigames/volcanicmine/OrePack.VolcanicMine");
 
@@ -91,7 +92,47 @@ test("a full inventory keeps the pack and asks for space", () => {
   assert.equal(p.messages.includes("You open the pack and find some ores."), false);
 });
 
-test("the plugin registers the Volcanic Mine pack's Open action", () => {
+/** A real inventory: stack rules matter for the slot count below. */
+function realPlayer(items) {
+  const messages = [];
+  const sender = new Proxy({}, { get: () => () => sender });
+  const player = {
+    messages,
+    sendMessage: (line) => messages.push(line),
+    getPacketSender: () => sender,
+    getInterfaceId: () => -1,
+  };
+  const inventory = new Inventory(player);
+  player.getInventory = () => inventory;
+  items.forEach(([id, amount], slot) => inventory.setItem(slot, new core.Item(id, amount)));
+  return player;
+}
+
+test("a held broken pickaxe still needs a slot; a full inventory refuses instead of losing it", () => {
+  const held = [
+    [OrePack.PACK_ID, 1],
+    [27695, 1], // broken dragon pickaxe: never stacks
+    [443, 1], [454, 1], [445, 1], [448, 1], [450, 1], [452, 1], // noted silver, coal, gold, mithril, adamantite, runite
+  ];
+  for (let id = 1; id <= 20; id++) held.push([id, 1]);
+  const p = realPlayer(held);
+  const inv = p.getInventory();
+  assert.equal(inv.getFreeSlots(), 0);
+  const random = Math.random;
+  Math.random = () => 0; // iron 71, coal 10, silver 10, then the 1/100 pickaxe
+  try {
+    assert.equal(OrePack.openOrePack({ player: p, itemId: OrePack.PACK_ID }), true);
+  } finally {
+    Math.random = random;
+  }
+  assert.equal(inv.contains(OrePack.PACK_ID), true, "the pack stays when the pickaxe would not fit");
+  assert.equal(inv.getAmount(27695), 1, "the held pickaxe is not replaced");
+  assert.ok(p.messages.some((line) => /free inventory space/.test(line)));
+  assert.equal(p.messages.includes("You open the pack and find some ores."), false);
+  assert.equal(p.messages.includes("You also find a broken dragon pickaxe!"), false);
+});
+
+test("attachOrePack registers the pack's Open action", () => {
   let name, actions;
   OrePack.attachOrePack({ onItemAction: (item, handlers) => { name = item; actions = handlers; } });
   assert.equal(name, "Ore pack");
@@ -99,6 +140,16 @@ test("the plugin registers the Volcanic Mine pack's Open action", () => {
   const p = player({ [OrePack.PACK_ID]: 1 });
   assert.equal(actions.Open({ player: p, itemId: OrePack.PACK_ID }), true);
   assert.equal(p.getInventory().contains(OrePack.PACK_ID), false);
+});
+
+test("the Volcanic Mine plugin registers the pack's Open action", () => {
+  let open = null;
+  const api = new Proxy({
+    core,
+    onItemAction(name, actions) { if (name === "Ore pack") open = actions.Open; },
+  }, { get: (object, key) => object[key] ?? (() => {}) });
+  require("../plugins/minigames/VolcanicMine.plugin").register(api);
+  assert.equal(typeof open, "function", "the plugin wires the ore pack, not only the module");
 });
 
 test("a pack that is not the Volcanic Mine pack is left to another handler", () => {

@@ -117,8 +117,10 @@ function openOrePack({ player, itemId }) {
   const { ores, pickaxe } = rollPack();
   const rewards = [...ores].map(([name, amount]) => [notedId(name), amount]);
   if (pickaxe) rewards.push([BROKEN_PICKAXE_ID, 1]);
-  // Opening frees the pack's own slot; every ore type not already held needs another.
-  const needed = rewards.filter(([id]) => !inventory.contains(id)).length - 1;
+  // Opening frees the pack's own slot. A reward needs another slot unless it stacks onto one
+  // already held: noted ores do, but the broken pickaxe never stacks, even beside another one.
+  const needed = rewards.filter(([id]) =>
+    !(inventory.contains(id) && Common.core.ItemDefinition.forId(id)?.isStackable?.())).length - 1;
   if (needed > inventory.getFreeSlots()) {
     player.sendMessage(MESSAGE.SPACE(needed - inventory.getFreeSlots()));
     return true;

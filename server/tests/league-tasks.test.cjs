@@ -1340,6 +1340,8 @@ test("Raging Echoes: Talk to Hans, a Fortis Colosseum ring teleport and stroking
   worldLeague = 4;
   assert.ok(catalog.leagues["5"].tasks.some((entry) => entry.id === "talk-to-hans"));
   emit("npc:operated", { player, npc: {}, npcId: 3105, option: "talk-to" });
+  assert.ok(!completed(player).includes("talk-to-hans"), "the greeting is not the age");
+  emit("hans:age-told", { player });
   emit("jewellery:teleport-arrival", { player, key: "dueling", label: "Fortis Colosseum" });
   emit("cat:stroked", { player, npcId: 1619 });
   for (const id of ["talk-to-hans", "teleport-to-the-fortis-colosseum", "stroke-your-cat"]) assert.ok(completed(player).includes(id), id);

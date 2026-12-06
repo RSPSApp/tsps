@@ -622,7 +622,7 @@
     "kill-a-creature-in-mount-karuulm": {"kind": "kill-any-with", "without": ["Boots of stone", "Boots of brimstone", "Granite boots"], "place": "karuulm-slayer-dungeon", "count": 1}
   },
   "5": {
-    "talk-to-hans": {"kind": "npc-op", "npcs": ["Hans"], "option": "talk-to", "count": 1},
+    "talk-to-hans": {"kind": "deed", "event": "hans:age-told", "count": 1},
     "teleport-to-the-fortis-colosseum": {"kind": "deed", "event": "jewellery:teleport-arrival", "where": {"key": "dueling", "label": "Fortis Colosseum"}, "count": 1},
     "stroke-your-cat": {"kind": "deed", "event": "cat:stroked", "count": 1},
     "pickpocket-a-varrock-guard": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [11911, 11912, 11913, 11914, 11915, 11916, 11917]}, "area": 1, "count": 1},

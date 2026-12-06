@@ -1393,3 +1393,21 @@ test("Trailblazer League 2020: level 5 in every Barbarian Assault role waits for
   emit("barbarian-assault:role-levelled", { player, role: "HEALER", level: 5, lowest: 5 });
   assert.ok(completed(player).includes("reach-level-5-in-every-barbarian-assault-role"));
 });
+
+test("Trailblazer League 2020: 50 red chinchompas count in Kandarin only", (t) => {
+  const answers = custom["league:area-at"];
+  let area = 5;
+  custom["league:area-at"] = [(query) => { query.area = area; }];
+  t.after(() => { custom["league:area-at"] = answers; });
+  worldLeague = 2;
+  const player = character("league2-chins");
+  worldLeague = 4;
+  const catchOne = () => emit("hunter:success", { player, method: "box", npcId: npcId("Carnivorous chinchompa") });
+  for (let i = 0; i < 50; i++) catchOne();
+  assert.ok(!completed(player).includes("catch-50-red-chinchompas-in-kandarin"), "none counted outside Kandarin");
+  area = 4;
+  for (let i = 0; i < 49; i++) catchOne();
+  assert.ok(!completed(player).includes("catch-50-red-chinchompas-in-kandarin"));
+  catchOne();
+  assert.ok(completed(player).includes("catch-50-red-chinchompas-in-kandarin"));
+});

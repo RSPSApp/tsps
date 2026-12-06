@@ -162,6 +162,19 @@ test("Trailblazer Reloaded: the tier 3 relic hands out the crystal of memories w
   assert.deepEqual([count(p, CRYSTAL), count(p, 772)], [1, 1], "nothing twice");
 });
 
+test("Trailblazer Reloaded: the Sage gives a lost Infernal Gathering tool back, once", (t) => {
+  const { p } = leaguer(t, 4);
+  unlockL4(p, "infernal-gathering");
+  const tools = [50003, 50004, 50005];
+  assert.deepEqual(tools.map((id) => count(p, id)), [1, 1, 1], "the pick delivered the tools");
+  p.getInventory().delete(50004, 1);
+  assert.equal(talk(p).handled, true);
+  choose(p, 1);
+  assert.deepEqual(tools.map((id) => count(p, id)), [1, 1, 1], "the lost pickaxe is back");
+  talk(p); choose(p, 1);
+  assert.deepEqual(tools.map((id) => count(p, id)), [1, 1, 1], "nothing twice");
+});
+
 test("Trailblazer Reloaded: the Sage gives no crystal before the tier 3 relic (the Dramen staff only)", (t) => {
   const { p } = leaguer(t, 4);
   talk(p); choose(p, 1);

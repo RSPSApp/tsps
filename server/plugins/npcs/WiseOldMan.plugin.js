@@ -42,7 +42,16 @@ function answerCondition(event) {
   if (event?.definition?.getName?.() !== WISE_OLD_MAN || typeof event.text !== "string") return null;
   if (/^If the player is in a F2P world:$/i.test(event.text)) return !isMembersWorld();
   if (/^If the player is in a members world:$/i.test(event.text)) return isMembersWorld();
-  return null;
+  // "If the player has completed A [but not B]:" / "hasn't completed A:", over the quest's own state: nothing else
+  // answered them, so the first branch played for everybody (the Sphinx lines for a player without Icthlarin's Little Helper).
+  const quest = /^If the player (has|hasn't) completed (.+?)(?: but not (.+?))?:$/i.exec(event.text);
+  if (!quest) return null;
+  const [, has, done, notDone] = quest;
+  const done_ = QuestRuntime.questNamed(done);
+  const notDone_ = notDone ? QuestRuntime.questNamed(notDone) : null;
+  if (!done_ || (notDone && !notDone_)) return null;
+  const complete = questComplete(event.player, done_) && !(notDone_ && questComplete(event.player, notDone_));
+  return has.toLowerCase() === "has" ? complete : !complete;
 }
 
 /**

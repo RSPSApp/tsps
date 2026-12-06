@@ -17,6 +17,16 @@ const [GIELINOR, SURVIVAL, CHEF, QUEST, MINING, COMBAT, MAGIC, ACCOUNT, PRAYER, 
   IDS.COMBAT_INSTRUCTOR, IDS.MAGIC_INSTRUCTOR, IDS.ACCOUNT_GUIDE, IDS.BROTHER_BRACE, IDS.IRONMAN_TUTOR,
 ].map((ids) => new Set(ids));
 
+/**
+ * The leaving talk's box the Wiki marks missing ({{tmissing}}, step UEcnKV), for a brand-new
+ * player: RSProx 105388 tick 1058 shows it as an item box (objectbox 193, item 24129).
+ */
+const JON_BOX_STEP = "UEcnKV";
+const JON_BOX_TEXT = "When you get to Lumbridge, look out for Adventurer Jon, he can be found outside of the Sheared Ram pub.";
+const JON_BOX_ITEM = 24129;
+/** The leaving talk's last line; continuing past it moves on to the Home Teleport (RSProx 105388 tick 1060). */
+const LEAVE_LAST_LINE = "Excellent, I think that covers everything.";
+
 /** Air and mind runes Terrova tops you up to. */
 const TUTORIAL_RUNES = 25;
 
@@ -323,8 +333,16 @@ function onDialogueAction(event) {
     queueMicrotask(() => T.api.emitCustomEvent("ironman:open-setup", { player, upgrades: true, handled: false }));
     return;
   }
+  if (step.type === "missing" && step.id === JON_BOX_STEP && event.kind === undefined) {
+    event.steps = [{ type: "message", text: JON_BOX_TEXT }];
+    return;
+  }
   if (step.type !== "message" || event.kind !== "message" || typeof step.text !== "string") return;
   const text = step.text;
+  if (text === JON_BOX_TEXT) {
+    event.box = { items: [JON_BOX_ITEM] };
+    return;
+  }
   if (isStepText(text)) {
     event.handled = true;
     return;
@@ -337,8 +355,17 @@ function onDialogueAction(event) {
   else event.handled = true;
 }
 
-/** "[Ironman type]" in the Ironman tutor's greeting. */
+/**
+ * "[Ironman type]" in the Ironman tutor's greeting; and the Magic Instructor's last leaving line,
+ * whose continue moves on to the Home Teleport, as captured (not the "Yes." before it).
+ */
 function onDialogueLine(event) {
+  const player = event.player;
+  if (MAGIC.has(event.npcId) && typeof event.text === "string" && event.text.startsWith(LEAVE_LAST_LINE)
+    && T.isActive(player) && T.progress(player) === STEP.LEAVE_TALK) {
+    event.after = () => T.advanceFrom(player, STEP.LEAVE_TALK, STEP.HOME_TELEPORT);
+    return;
+  }
   if (!IRONMAN.has(event.npcId) || typeof event.text !== "string" || !event.text.includes("[Ironman type]")) return;
   event.text = event.text.replace("[Ironman type]", ironman(event.player).label ?? "Ironman");
 }
@@ -401,14 +428,6 @@ function answerCondition(player, npcId, text) {
   return null;
 }
 
-/** "Yes." to the Magic Instructor's "Do you want to go to the mainland?": cast Home Teleport next. */
-function onDialogueChoice(event) {
-  if (!MAGIC.has(event.npcId) || !T.isActive(event.player)) return;
-  if (T.progress(event.player) === STEP.LEAVE_TALK && event.option === "Yes.") {
-    T.setProgress(event.player, STEP.HOME_TELEPORT);
-  }
-}
-
 function onDialogueVariant({ player, npcId }) {
   // Before variantFor, which can move the step on as the talk starts.
   replaceStepTools(player, npcId);
@@ -420,6 +439,5 @@ module.exports = function attach(api) {
   api.onNpcDialogueVariant(onDialogueVariant);
   api.onNpcDialogueCondition(({ player, npcId, text }) => answerCondition(player, npcId, text));
   api.onCustomEvent("npc-dialogue:action", onDialogueAction);
-  api.onCustomEvent("npc-dialogue:choice", onDialogueChoice);
   api.onCustomEvent("npc-dialogue:line", onDialogueLine);
 };

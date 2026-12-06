@@ -11,6 +11,7 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const C = require('../plugins/skills/hunter/Context.Hunter');
+const SkillingTimer = require('../plugins/skills/SkillingTimer');
 const { H } = C;
 const Traps = require('../plugins/skills/hunter/Traps.Hunter');
 let core, index = 9300, areaSounds = [], objects = [], drops = [];
@@ -53,7 +54,7 @@ function actor(t, level = 99) {
   return { p, spam, sounds, animations, events };
 }
 
-function tick() { H.tick++; C.processActions(); Traps.process(); }
+function tick() { H.tick++; SkillingTimer.step('hunter'); C.processActions(); Traps.process(); }
 
 /** A young swamp tree at (x, y) facing `face`, with the player two tiles south; sets the trap and returns it. */
 function setTrap(t, face, x = 3548, y = 3437, level = 99) {

@@ -2317,12 +2317,24 @@ test('Prison Pete: balloon shapes by varbit, lever model, keys, barriers, exit, 
   }
   assert.equal(session.data.correct, 3);
   assert.match(pageTexts(p)[0], /^You did it/);
+  const flags = new Set();
+  p.setFlag = (flag) => flags.add(flag);
+  p.removeFlag = (flag) => flags.delete(flag);
   p.location = new Location(2097, 4466, 0);
   h.emit('PlayerProcess', { player: p });
   assert.equal(p.messages.at(-1), 'You quickly escape the prison with Pete.');
+  assert.ok(flags.has('movement:ignore-clipping'), 'the walk-out goes through the barriers');
   assert.ok(sentWith(p, 'sendJingle', 150));
+  // A save made now keeps the flag and the marker; a login that never saw the session end clears both.
+  const relog = { ...p, attributes: new Map(p.attributes), removeFlag: (flag) => relogFlags.delete(flag) };
+  const relogFlags = new Set(flags);
+  relog.getAttribute = (key) => relog.attributes.get(key);
+  relog.setAttribute = (key, value) => value == null ? relog.attributes.delete(key) : relog.attributes.set(key, value);
+  h.emit('PlayerLogin', { player: relog });
+  assert.equal(relogFlags.size, 0, 'a relog does not keep walking through walls');
   h.ticks(7);
   assert.equal(Teleports.sessionOf(p), undefined);
+  assert.equal(flags.size, 0, 'clipping is restored with the session');
   assert.ok(p.location.equals(new Location(3222, 3222, 0)), 'the pair escape to the return tile');
   const rewardsBefore = p.rewards.length;
   h.ticks(3);

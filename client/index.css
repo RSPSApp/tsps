@@ -79,15 +79,6 @@ body,
     transform-origin: center center;
 }
 
-/*
- * The chat keyboard overlays the game instead of shrinking it. Lift the unrotated app by the
- * keyboard-covered height so the chat line clears it; the forced-landscape app is rotated, so
- * the keyboard covers a side and the chat line already stays on the visible edge.
- */
-:root[data-ios-chat-keyboard="1"] .App:not(.ios-safari-force-landscape-rotated) {
-    transform: translateY(calc(-1 * var(--app-keyboard-shift, 0px)));
-}
-
 canvas {
     outline: none;
     border: none;

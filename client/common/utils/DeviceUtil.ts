@@ -119,15 +119,6 @@ export function shouldFreezeViewportForVirtualKeyboard(
     return widthUnchanged && next.height < prev.height - 30;
 }
 
-/** How much of the bottom of the layout viewport the on-screen keyboard covers. */
-export function getVirtualKeyboardBottomInset(
-    windowHeight: number,
-    viewport: { height: number; offsetTop: number } | null | undefined,
-): number {
-    if (!viewport || !Number.isFinite(windowHeight) || windowHeight <= 0) return 0;
-    return Math.max(0, Math.round(windowHeight - (viewport.offsetTop + viewport.height)));
-}
-
 // Actual touch device detection - osm_simulate varbit (6352) can override this for testing
 export const isTouchDevice = !!(touchPoints || (!!docElement && "ontouchstart" in docElement));
 

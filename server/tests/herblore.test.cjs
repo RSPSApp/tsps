@@ -981,3 +981,34 @@ test("Break shatters the amulet and the next one starts afresh from 5 charges", 
   assert.match(who.sent.dialogue, new RegExp(`"itemId":${obj("amulet_of_chemistry")}\\b`), "the object box shows the amulet");
   assert.match(who.sent.dialogue, /The amulet shatters\. Your next amulet of chemistry will<br>start afresh from 5 charges\./);
 });
+
+test("15 swamp tar and a herb make 15 herb tar after 3 ticks, and set the skilling timer 3 ticks for 3-tick mining", () => {
+  const ids = core.ItemIdentifiers;
+  const delays = [];
+  hooks.customEvents.set("skills:delay", [...(hooks.customEvents.get("skills:delay") ?? []), (event) => delays.push(event.ticks)]);
+  const swampTar = (extra) => [["swamp_tar", 15], ...extra];
+  const make = (who, herb) => {
+    assert.equal(use(who, "swamp_tar", herb), true);
+    ticks(2);
+    assert.equal(who.inv.getAmount(ids.GUAM_TAR) + who.inv.getAmount(ids.HARRALANDER_TAR), 0, "not before the third tick");
+    ticks(2);
+  };
+  const guam = player(swampTar([["guam_leaf"], ["pestle_and_mortar"]]));
+  make(guam, "guam_leaf");
+  assert.equal(guam.inv.getAmount(ids.GUAM_TAR), 15);
+  assert.deepEqual([guam.inv.count("swamp_tar"), guam.inv.count("guam_leaf"), guam.sent.xp], [0, 0, 30]);
+  assert.deepEqual(delays, [3]);
+  const low = player(swampTar([["harralander"], ["pestle_and_mortar"]]), 43);
+  use(low, "swamp_tar", "harralander");
+  ticks(4);
+  assert.equal(low.inv.getAmount(ids.HARRALANDER_TAR), 0);
+  const noPestle = player(swampTar([["harralander"]]));
+  use(noPestle, "swamp_tar", "harralander");
+  ticks(4);
+  assert.equal(noPestle.inv.getAmount(ids.HARRALANDER_TAR), 0, "no pestle and mortar, rsprox 2348 tick 93");
+  const few = player([["swamp_tar", 14], ["guam_leaf"], ["pestle_and_mortar"]]);
+  use(few, "swamp_tar", "guam_leaf");
+  ticks(4);
+  assert.equal(few.inv.getAmount(ids.GUAM_TAR), 0);
+  assert.deepEqual(delays, [3], "a refused make does not touch the timer");
+});

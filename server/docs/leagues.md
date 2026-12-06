@@ -2900,6 +2900,9 @@ it does not establish client audio rendering or a natural end-to-end World login
 - **Leagues IV batch H** (overlay): `enter { place }` for Zanaris and the Kalphite Lair (the lair derived from its name), `kill` Lesser demon in `wizards-tower`; Soul Wars' `soul-wars:won` { player } (the winner's `release`, rsprox 79 tick 885) and Runecrafting's `runecrafting:located` { player, itemId } (a talisman's Locate that names a direction, rsprox 83 tick 269; the message now reads "The talisman pulls towards the south-west.", as live)); the place-bound rows `lumbridge-tree-patch` (Check a grown Magic Tree in Lumbridge, types 2/4/5) and `potato-trees` (Chop a log from a potato tree: the two trees at 3146,3274 and 3259,3300, types 4/5).
 - **Leagues IV batch J** (overlay): `prayer { all: [names] }` (every prayer named on at once, checked as each is switched on: "Superhuman Strength and Improved Reflexes", rsprox 73 tick 780); `fight-caves:jad-hit-unprotected` { player } (TzTok-Jad's Magic or Ranged hit that lands and is survived with no protection prayer on, rsprox 83 tick 8892); `kill` Dark wizard in `varrock-stone-circle` (rsprox 69 tick 1239).
 - **Leagues IV batch M** (overlay): `thieving:dorgesh-chest-looted` { player, kind, itemId, amount } (what a Dorgesh-Kaan chest gave; "Steal a Diamond" is the Uncut diamond), and a `kill` window of 6 cows in 16 ticks (10 seconds, as 5 seconds is 8 ticks).
+- **Leagues IV gaps, batch 5** (overlay `4`): "Spawn a Skeletal Mage" is Open on a pot of bone seeds (new `plugins/items/BoneSeeds.plugin.js`, Wiki: Bone seeds /
+  Skeleton Mage (Bone Seed)): the non-attackable Skeleton Mage (NPC 4318) stands one tile away, does a random emote (the emote tab's 855-866, ours) and is
+  removed 6 ticks later (ours); `bone-seeds:opened` credits the task. The pot stays (the Wiki's Open can be repeated). No recording shows it.
 - **Leagues IV gaps, batch 2** (overlay `4`): a herring on a tree (`novelty:used` `herring-on-tree`, NoveltyUses), feeding the Draynor
   guard stew (`draynor-guard-tree:fed`), Conrad King's murder (`queen-of-thieves:conrad-murdered`, both options end brutally), being
   sent to Port Sarim jail (`shantay-pass:port-sarim-jailed`), charming Gertrude (`gertrude:kitten-colour-chosen`, her purchase menu),
@@ -2917,3 +2920,7 @@ it does not establish client audio rendering or a natural end-to-end World login
   a set worn together; each piece also takes its degraded names, "Ahrim's hood 75"), kept over time like other `equip-each` tasks. "Kill a
   creature in Mount Karuulm" is a `kill-any-with` in the Karuulm Slayer Dungeon with a new `without` list (Boots of stone, Boots of
   brimstone, Granite boots: the dungeon's heat protection, see karuulm-slayer-dungeon.md). No recording of either.
+  Also in batch 5: "Craft a Chaos Rune using a Chaos Core": the Chaos Altar now binds every Chaos core held as eleven essence (so 22 chaos runes each at level 74) for 85 XP
+  each (Wiki: Chaos core), on the same click as any pure essence; `runecrafting:cores-bound` credits the task. No other altar takes a core. Not capture-checked.
+  And "Trade in a cat for death runes in Ardougne": the existing civilian sale (CivilianCats) announces `civilian-cats:sold` { itemId, price } once a sale really paid out
+  (a refused or full-bag sale does not); the sale itself is unchanged.

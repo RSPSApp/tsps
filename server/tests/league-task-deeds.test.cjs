@@ -5077,6 +5077,45 @@ test("Leagues IV gaps 3: a Clueless scroll read, the Keep lever's Edgeville pull
   assert.ok(done(f, "equip-a-matching-tribal-mask-and-broodoo-shield"), f.messages.join(" | "));
 });
 
+test("Leagues IV gaps 5: Open on bone seeds raises a Skeleton Mage beside the player that dies a few ticks later", async (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  const inventory = f.player.getInventory();
+  inventory.adds(7950, 1);
+  const definition = core.CacheDefinitions.getItem(7950);
+  const open = definition.inventoryActions.indexOf("Open") + 1;
+  assert.ok(open > 0, "the pot has an Open option");
+  assert.equal(PM.emitItemAction({ player: f.player, item: new core.Item(7950), itemId: 7950, slot: 0, interfaceId: 149 << 16, clickType: open, handled: false }), true);
+  const mages = () => { const found = []; for (const npc of core.World.getNpcs()) if (npc?.getId() === 4318) found.push(npc); return found; };
+  const mage = mages()[0];
+  assert.ok(mage, "a Skeleton Mage stands there");
+  assert.equal(Math.max(Math.abs(mage.getLocation().getX() - f.player.getLocation().getX()), Math.abs(mage.getLocation().getY() - f.player.getLocation().getY())), 1, "one tile away");
+  assert.equal(inventory.getAmount(7950), 1, "the pot stays");
+  assert.ok(done(f, "spawn-a-skeletal-mage"), f.messages.join(" | "));
+  assert.equal(PM.emitItemAction({ player: f.player, item: new core.Item(7950), itemId: 7950, slot: 0, interfaceId: 149 << 16, clickType: open, handled: false }), true, "handled");
+  assert.equal(mages().length, 1, "no second mage while one is out");
+  for (let i = 0; i < 7; i++) core.TaskManager.process();
+  assert.equal(mage.getHitpoints(), 0, "it finishes its emote and dies");
+  core.World.updateLocalNpcs(f.player, [mage]);
+  assert.ok(f.player.getLocalNpcs().includes(mage), "the owner sees it collapse");
+});
+
+test("Leagues IV gaps 5: a cat sold to a West Ardougne civilian", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  PM.emitCustomEvent("civilian-cats:sold", { player: f.player, itemId: core.ItemIdentifiers.PET_CAT, price: 100 });
+  assert.ok(done(f, "trade-in-a-cat-for-death-runes"), f.messages.join(" | "));
+});
+
+test("Leagues IV gaps 5: a chaos core bound at the Chaos Altar", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  PM.emitCustomEvent("runecrafting:cores-bound", { player: f.player, itemId: 26000, cores: 1, runeAmount: 11 });
+  assert.ok(!done(f, "craft-a-chaos-rune-using-a-chaos-core"), "some other item");
+  PM.emitCustomEvent("runecrafting:cores-bound", { player: f.player, itemId: core.ItemIdentifiers.CHAOS_CORE, cores: 1, runeAmount: 11 });
+  assert.ok(done(f, "craft-a-chaos-rune-using-a-chaos-core"), f.messages.join(" | "));
+});
+
 test("Leagues IV gaps 2: each deed event completes its task, and only the right one", (t) => {
   const f = pactsCharacter(t, [3222, 3218, 0], [1]);
   f.player.setAttribute("league:type", 4);

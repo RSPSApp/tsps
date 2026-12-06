@@ -18,6 +18,8 @@
     {"name":"pipeastsidetrapdoor_open","id":3433,"option":"Close","op":2,"becomes":3432,"sound":90,"tick":1,"recordings":1},
     {"name":"hazeelcbshut","id":2850,"option":"Open","op":1,"becomes":2851,"anim":536,"animTick":2,"sound":58,"tick":3,"recordings":2},
     {"name":"hazeelcbopen","id":2851,"option":"Shut","op":2,"becomes":2850,"anim":535,"animTick":0,"tick":2,"source":"No recording of Shut: op from the cache options, timing from the household drawers' Shut"},
+    {"name":"eadgar_kitchen_drawers","id":3816,"option":"Open","op":1,"becomes":3817,"anim":536,"animTick":2,"sound":58,"tick":3,"recordings":1},
+    {"name":"eadgar_kitchen_drawers_open","id":3817,"option":"Close","op":1,"becomes":3816,"anim":535,"animTick":0,"sound":63,"tick":2,"source":"No recording of Shut: op 1 (Close) from the cache options and LostCity quest_eadgar.rs2 [oploc1,eadgar_kitchen_drawers_open], timing and sound from the household drawers' Shut"},
     {"name":"drawers2","id":350,"option":"Open","op":1,"becomes":351,"anim":536,"animTick":2,"sound":64,"tick":3,"recordings":2},
     {"name":"drawers2open","id":351,"option":"Search","op":2,"message":"The drawers are empty.","tick":0,"recordings":2},
     {"name":"drawers2open","id":351,"option":"Shut","op":3,"becomes":350,"anim":535,"animTick":0,"sound":63,"tick":2,"recordings":2},

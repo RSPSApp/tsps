@@ -214,13 +214,13 @@ function withdrawAll(event) {
   if (clicked(event)) emptyPouch(event.player);
 }
 
-/** The worn Withdraw-last (param 457): the last herb and amount again; with none yet, the pouch's empty line. Ours: not captured. */
+/** The worn Withdraw-last (param 457): the last herb and amount again; with none yet (a new session), the Withdraw menu so a pick makes it the last. Ours: not captured. */
 function withdrawLast(event) {
   const { player } = event;
   if (!clicked(event)) return;
   const last = lastWithdrawn.get(player);
   if (last) withdrawHerb(player, last.herb, last.amount);
-  else player.sendMessage(Common.message("foragerEmpty"));
+  else withdraw(event);
 }
 
 function withdrawHerb(player, herb, entered) {

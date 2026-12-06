@@ -268,6 +268,19 @@ test("Friendly Forager: the pouch finds a herb on gathering, every 9 ticks, with
   assert.ok(total(who.relic) > 0);
   itemActions.get("Forager's pouch")["Withdraw-all"]({ player: who.relic });
   assert.equal(total(who.relic), 0, "worn Withdraw-all empties the pouch");
+  // Withdraw-last with a full pouch and no herb picked yet opens the Withdraw menu, not the empty line; after a pick it repeats it.
+  who.relic.getInventory().add(new core.Item(guam, 4));
+  itemActions.get("Forager's pouch").Fill({ player: who.relic });
+  const before = total(who.relic);
+  assert.ok(before > 0);
+  const lastMessages = [];
+  who.relic.sendMessage = (text) => lastMessages.push(text);
+  itemActions.get("Forager's pouch")["Withdraw-last"]({ player: who.relic });
+  assert.ok(!lastMessages.includes("The herb sack is empty."), "no false empty line");
+  assert.equal(total(who.relic), before, "the menu withdraws nothing by itself");
+  assert.equal(who.relic.getInterfaceId(), 187, "the Withdraw menu opened");
+  hooks.onInterfaceActionClick({ player: who.relic, buttonId: (187 << 16) | 3, action: 0, handled: false });
+  assert.equal(total(who.relic), 0, "Empty Pouch empties it");
 
   const contents = { [guam]: 30 };
   const lowHerbs = herbs.filter((herb) => herb.level <= 26).map((herb) => herb.grimyId);

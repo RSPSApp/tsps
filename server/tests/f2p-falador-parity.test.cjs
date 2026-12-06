@@ -16,7 +16,7 @@ function setup(module) {
     CountdownTask: class { constructor(key, ticks, run) { Object.assign(this, { key, ticks, run }); } },
     TaskManager: { submit(task) { tasks.push(task); } }, World: { getNpcs: () => worldNpcs },
     ObjectManager: { deregister() {}, register() {} },
-    ItemOnGroundManager: { registerNonGlobals(owner, item, at) { grounds.push({ id: item.getId(), x: at.getX(), y: at.getY(), z: at.getZ() }); } },
+    ItemOnGroundManager: { registerLocation(owner, item, at, area, options) { grounds.push({ id: item.getId(), x: at.getX(), y: at.getY(), z: at.getZ(), ...options }); } },
   };
   const api = new Proxy({ core, persistAttribute() {},
     onCustomEvent(name, fn) { const handlers = custom.get(name) ?? []; handlers.push(fn); custom.set(name, handlers); },
@@ -182,7 +182,10 @@ test('Sir Vyvin stops a watched cupboard search; prior Giant Dwarf contact skips
   h.quest.setStage(h.player, 5); h.player.moveTo(new h.core.Location(2985, 3336, 2));
   const faced = [];
   h.player.setPositionToFace = (at) => faced.push(['player', at.getX(), at.getY()]);
-  h.worldNpcs.push({ getId: () => N.SIR_VYVIN, getLocation: () => new h.core.Location(2984, 3336, 2), getPositionToFace: () => h.player.getLocation(), setPositionToFace: (at) => faced.push(['vyvin', at.getX(), at.getY()]) });
+  let vyvinAt = new h.core.Location(2984, 3336, 2), vyvinFace = h.player.getLocation(), vyvinDir = null;
+  const vyvin = { getId: () => N.SIR_VYVIN, getLocation: () => vyvinAt, getPositionToFace: () => vyvinFace, getFace: () => ({ getDirection: () => vyvinDir }),
+    setPositionToFace: (at) => { vyvinFace = at; if (at) faced.push(['vyvin', at.getX(), at.getY()]); } };
+  h.worldNpcs.push(vyvin);
   h.objects.find(o => o.name === 'Cupboard').actions.Search({ player: h.player, objectId: O.CUPBOARD_9 });
   assert.equal(h.inventory.get(I.PORTRAIT), undefined);
   const caught = h.current().getDialogues();
@@ -190,13 +193,18 @@ test('Sir Vyvin stops a watched cupboard search; prior Giant Dwarf contact skips
   assert.match(caught.get(1).text ?? caught.get(1).getText?.() ?? '', /further away from his cupboard/);
   assert.deepEqual(h.packets.filter(row => row.key === 'sendSound'), [], 'the catch has no sound (2739 in the capture was a drop)');
   assert.deepEqual(faced, [['player', 2984, 3336], ['vyvin', 2985, 3336]]);
+  h.tasks.at(-1).run(); assert.equal(vyvinFace, null, 'the catch face clears next tick');
+  h.player.getDialogueManager().reset();
+  vyvinAt = new h.core.Location(2988, 3333, 2); vyvinDir = { getX: () => 1, getY: () => 0 };
+  h.objects.find(o => o.name === 'Cupboard').actions.Search({ player: h.player, objectId: O.CUPBOARD_9 });
+  assert.match(h.current().getDialogues().get(0).text ?? h.current().getDialogues().get(0).getText?.() ?? '', /small portrait/, 'facing away elsewhere in the room no longer catches');
 });
 
 test('Knight portrait drops on the player tile with a full inventory; Thurgo takes every copy', () => {
   const h = setup('KnightsSword'); h.quest.setStage(h.player, 5); h.player.moveTo(new h.core.Location(2984, 3335, 2)); h.setFull(true);
   h.objects.find(o => o.name === 'Cupboard').actions.Search({ player: h.player, objectId: O.CUPBOARD_9 });
   assert.equal(h.messages.length, 0); h.current().getDialogues().get(1).send(h.player);
-  assert.deepEqual(h.grounds, [{ id: I.PORTRAIT, x: 2984, y: 3335, z: 2 }]); assert.equal(h.inventory.get(I.PORTRAIT), undefined);
+  assert.deepEqual(h.grounds, [{ id: I.PORTRAIT, x: 2984, y: 3335, z: 2, goesGlobal: false, despawnDelay: 200 }]); assert.equal(h.inventory.get(I.PORTRAIT), undefined);
   h.setFull(false); h.inventory.set(I.PORTRAIT, 2); h.action(N.THURGO, '3_D_pF');
   assert.equal(h.inventory.get(I.PORTRAIT), 0); assert.equal(h.quest.getStage(h.player), 6);
 });

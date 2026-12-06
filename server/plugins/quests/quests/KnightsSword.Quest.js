@@ -461,7 +461,13 @@ module.exports = function registerKnightsSwordQuest(api) {
   // Capture 105412: Sir Vyvin's line (anim 615), then a statement; player and Vyvin face each other.
   function caughtByVyvin(player, vyvin) {
     player.setPositionToFace?.(vyvin.getLocation());
-    vyvin.setPositionToFace?.(player.getLocation());
+    // Face the player for the catch only: a kept tile face would make the watch gate below
+    // treat Sir Vyvin as looking at that tile after he walks away.
+    const at = player.getLocation().clone();
+    vyvin.setPositionToFace?.(at);
+    TaskManager.submit(new CountdownTask(vyvin, 1, () => {
+      if (vyvin.getPositionToFace?.()?.equals?.(at)) vyvin.setPositionToFace(null);
+    }));
     const chain = new DialogueChainBuilder();
     chain.add(new NpcDialogue(0, SIR_VYVIN_NPC_ID, "HEY! Just WHAT do you THINK you are DOING??? STAY OUT of MY cupboard!", undefined, VYVIN_ANGRY_ANIM));
     chain.add(new StatementDialogue(1, "Maybe you need to get Sir Vyvin further away from his cupboard..."));
@@ -494,7 +500,7 @@ module.exports = function registerKnightsSwordQuest(api) {
       if (!hasItem(player, PORTRAIT_ITEM_ID) && quest.getStage(player) >= STAGE_FIND_PORTRAIT && !quest.isComplete(player)) {
         // Capture 105412 tick 4473: a full inventory drops the portrait on the player's tile.
         if (!player.getInventory().isFull()) player.getInventory().adds(PORTRAIT_ITEM_ID, 1);
-        else ItemOnGroundManager.registerNonGlobals(player, new Item(PORTRAIT_ITEM_ID, 1), player.getLocation().clone());
+        else ItemOnGroundManager.registerLocation(player, new Item(PORTRAIT_ITEM_ID, 1), player.getLocation().clone(), undefined, { goesGlobal: false, despawnDelay: 200 });
       }
       player.getDialogueManager().reset();
     } }));

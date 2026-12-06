@@ -65,6 +65,8 @@
     "dump:construction": "TS_NODE_COMPILER_OPTIONS='{\"target\":\"es2020\"}' ts-node ./scripts/dump-construction.ts",
     "refine:npc-spawns": "TS_NODE_COMPILER_OPTIONS='{\"target\":\"es2020\"}' ts-node ./scripts/refine-npc-spawns.ts",
     "import:shortest-path": "node ./scripts/import-shortest-path.cjs",
+    "import:osrs-examines": "node ./scripts/import-osrs-examines.mjs",
+    "audit:examines": "node ./scripts/audit-examines.mjs",
     "sync:loc-teleports": "node ./scripts/sync-loc-teleports.cjs",
     "sync:npc-spawns": "TS_NODE_COMPILER_OPTIONS='{\"target\":\"es2020\"}' ts-node ./scripts/sync-npc-spawns.ts",
     "sync:quest-start-text": "TS_NODE_COMPILER_OPTIONS='{\"target\":\"es2020\"}' ts-node ./scripts/sync-quest-start-text.ts",

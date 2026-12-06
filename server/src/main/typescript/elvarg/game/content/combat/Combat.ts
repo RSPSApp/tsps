@@ -365,20 +365,6 @@ export class Combat {
         if (this.character.isPlayer()) {
             this.character.getAsPlayer().getPacketSender().sendConfig(COMBAT_TARGET_PLAYER_VARP, target.isPlayer() ? target.getIndex() : -1);
         }
-        // Starting an attack turns the monster on the player even if no hit lands. The player can
-        // click it and walk away, and it follows and engages first (Wiki, Killerwatt#Attacking:
-        // the melee break). A monster already fighting someone keeps its target.
-        if (this.character.isPlayer() && target.isNpc()) {
-            const npc = target.getAsNpc();
-            const coordinator = npc.getMovementCoordinator?.();
-            if (npc.getCombat().getTarget() == null &&
-                typeof npc.getDefinition === "function" &&
-                npc.getDefinition().doesFightBack() &&
-                npc.hasFlag?.("combat:no-retaliate") !== true &&
-                coordinator?.getCoordinateState() !== CoordinateState.RETREATING) {
-                npc.getCombat().attack(this.character, true);
-            }
-        }
         this.trace("attack() target set", target);
         if (this.character.isNpc()) World.markNpcCombatActive(this.character.getAsNpc(), true);
     }

@@ -221,11 +221,9 @@ function openStorage(player) {
   sender.sendVarbit(known.previousTab, player.getCurrentBankTab());
   sender.sendVarbit(known.currentTab, POTION_TAB);
 
-  // 隱藏底層一般銀行物品格子並清空事件，避免與藥水清單重疊閃爍
   sender.sendInterfaceDisplayState(bankItemsComponent, true);
   sender.sendInterfaceFlagsRange(bankItemsComponent, 0, 1409, 0, 0);
 
-  // 開啟 Potion Storage 藥水清單點擊權限
   sender.sendInterfaceFlagsRange(known.items, 0, 600, 0x7fe, 0x7ff);
   viewing.add(player);
 }

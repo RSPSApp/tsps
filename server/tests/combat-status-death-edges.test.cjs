@@ -347,6 +347,25 @@ test('the splats of one hit share the health the prayer leaves', () => {
   assert.equal(splats[1].getHitmask(), HitMask.RED, 'the second splat is a hit again');
 });
 
+test('a two-splat hit rolled on a praying player shares the health left', () => {
+  const target = player({ hitpoints: 10 });
+  target.getPrayerActive()[PrayerHandler.PROTECT_FROM_MELEE] = true;
+  const attacker = Object.assign(player(), { isSpecialActivated: () => false, getAttribute: () => undefined });
+  const original = CombatFactory.getHitDamage;
+  CombatFactory.getHitDamage = () => new HitDamage(10, HitMask.RED);
+  try {
+    const hit = new PendingHit(attacker, target, method, {
+      hitAmount: 2, rollAccuracy: false, experience: false, handleAfterHitEffects: false,
+    });
+    assert.deepEqual(hit.getHits().map(splat => splat.getDamage()), [10, 0]);
+    CombatFactory.applyProtectionPrayer(hit);
+    assert.deepEqual(hit.getHits().map(splat => splat.getDamage()), [6, 4]);
+    assert.equal(hit.getTotalDamage(), 10);
+  } finally {
+    CombatFactory.getHitDamage = original;
+  }
+});
+
 test('a protection prayer still blocks an NPC\'s capped hit outright', () => withMaxHit(20, () => {
   const target = player({ hitpoints: 1 });
   target.getPrayerActive()[PrayerHandler.PROTECT_FROM_MELEE] = true;
@@ -395,6 +414,11 @@ test('a capped splat keeps its roll only until something else sets its damage', 
   raised.capTo(5);
   raised.multiplyDamage(2);
   assert.equal(raised.getDamage(), 5, 'a capped splat cannot be scaled past its cap');
+
+  const unlimited = new HitDamage(20, HitMask.RED);
+  unlimited.capTo(Infinity);
+  unlimited.capTo(NaN);
+  assert.equal(unlimited.getDamage(), 20, 'a limit that is no number caps nothing');
 });
 
 test('dying clears the actor cache; a later roll starts from fresh effective levels', () => {

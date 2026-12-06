@@ -76,7 +76,8 @@ export class HitDamage {
      * 1 health untouched by every hit through their prayer (40% off 1, rounded down, is 0).
      */
     public capTo(limit: number): void {
-        const cap = Math.max(0, Math.floor(Number.isFinite(limit) ? limit : 0));
+        if (!Number.isFinite(limit)) return; // no limit to cap to
+        const cap = Math.max(0, Math.floor(limit));
         if (this.damage <= cap) return;
         const rolled = this.uncapped ?? this.damage;
         this.damage = cap;

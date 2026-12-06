@@ -101,7 +101,7 @@ test('old saves move to the live stages once', () => {
   }
 });
 
-// The user's rev 243 capture TempleOfIkov: the journal at ikov 10 (tick 525), 50 (1494), 60 (1898) and 70 (2507).
+// The user's rev 243 capture TempleOfIkov: the journal at ikov 10 (tick 525), 50 (1504), 60 (1918) and 70 (2531).
 test('the journal reads as live at each recorded stage', () => {
   const p = player({ 'temple-of-ikov:stage-layout': 2 });
   const plain = (stage) => {

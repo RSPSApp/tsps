@@ -32,7 +32,8 @@ staff) was not recorded anywhere and follows the Wiki and Quest Helper.
   3173.
 - **The start:** the skill check before the menu is a warning (statement box), not a refusal. The
   pendant is given and the quest starts as "Here is my pendant." shows. A lost Pendant of Lucien is
-  replaced by Lucien ("Imbecile!" and an item box; Wiki transcript, not recorded).
+  replaced by Lucien ("Imbecile!" and an item box; Wiki transcript, not recorded): at the inn, and
+  from stage 20, once the inn Lucien is hidden, at his house (Wiki, Pendant of Lucien).
 - **Hemenster ladder (ticks 538-549, 1602-1608):** down from 2677,3404 lands on 2677,9804; up from
   2676,9805 lands on 2676,3405.
 - **Double doors (ticks 657-658):** castledoubledoor 1521/1524 at 2645,9828-9829 swing west to
@@ -49,8 +50,9 @@ staff) was not recorded anywhere and follows the Wiki and Quest Helper.
   back two ticks later.
 - **Guardians (ticks 2213-2519):** the holy water line is a message box (2496); "The guardian has
   given you a pendant." an objectbox with the pendant (2519).
-- **Lucien's death (ticks 3150-3173):** counted from hitpoints 0 (T): his line at T+1, held with no
-  continue; smoke puff (804) at T+3; gone, and the line continuable, at T+7; the quest completes at
+- **Lucien's death (ticks 3164-3173):** counted from hitpoints 0 (T): his line at T+1, held with no
+  continue; at T+3 the smoke puff (animation 804, a smokepuff graphic on his tile and the smokepuff
+  area sound, range 10); gone, and the line continuable, at T+7; the quest completes at
   T+9 without a continue.
 
 ## Findings

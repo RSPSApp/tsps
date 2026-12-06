@@ -5687,6 +5687,29 @@ test('Ikov the house Lucien answers a Guardians helper with the captured reminde
   assert.equal(f.quest.getStage(f.player), 70);
 });
 
+// Wiki (Pendant of Lucien): once Lucien has moved to his house he replaces the pendant for a player still on his
+// errand; from stage 20 the inn Lucien is hidden and the door of fear needs it worn. The transcript's lost-pendant
+// branch (recorded only at the inn) plays at the house; one who still owns a pendant gets no second.
+test('Ikov the house Lucien replaces a lost Pendant of Lucien before the Guardians are met', async t => {
+  const f = ikovGuardianFixture(t, { world:true });
+  f.tick = () => { core.World.process(); f.connection.processTurnPackets(); };
+  f.quest.setStage(f.player, 40);
+  const pendant = core.ItemIdentifiers.PENDANT_OF_LUCIEN;
+  for (const container of [f.player.getInventory(), f.player.getEquipment()])
+    for (let slot = 0; slot < container.capacity(); slot++) if (container.get(slot)?.getId() === pendant) container.setItem(slot, new core.Item(-1, 0));
+  f.player.getInventory().refreshItems?.();
+  const house = await ikovApproachProducedLucien(t, f);
+  assert.equal(house.getCurrentDefinition(f.player).getId(), 13608);
+  const lines = [await f.houseTalk()];
+  for (let n = 0; n < 6 && f.player.getDialogueManager().getCurrent(); n++) { await nextLine(f); const text = f.text(); if (text) lines.push(text); }
+  assert.deepEqual(lines.slice(0, 3), ["I've lost the pendant you gave me.", 'Imbecile!', 'Lucien has given you another pendant!']);
+  assert.equal(f.player.getInventory().getAmount(pendant), 1);
+  await f.houseTalk();
+  for (let n = 0; n < 8 && f.player.getDialogueManager().getCurrent(); n++) await nextLine(f);
+  assert.equal(f.player.getInventory().getAmount(pendant), 1, 'no second pendant');
+  assert.equal(f.quest.getStage(f.player), 40);
+});
+
 test('Ikov earned Armadyl pendant reaches the produced Lucien native attack and death ending with rewards once', async t => {
   const { NPCDeathTask } = require('../dist/game/task/impl/NPCDeathTask');
   const { NPCRespawnTask } = require('../dist/game/task/impl/NPCRespawnTask');
@@ -5746,6 +5769,9 @@ test('Ikov earned Armadyl pendant reaches the produced Lucien native attack and 
   t.mock.method(skill,'addExperiences',function(id,amount){rewards.push([id,amount]);return Reflect.apply(add,this,[id,amount]);});
   const anims=[], perform=house.performAnimation;
   t.mock.method(house,'performAnimation',function(anim){anims.push([anim.getId(),f.now]);return Reflect.apply(perform,this,[anim]);});
+  const puffs=[], areaSounds=[], ps=f.player.getPacketSender(), graphic=ps.sendGraphic, areaSound=ps.sendAreaSound;
+  t.mock.method(ps,'sendGraphic',function(g,loc){puffs.push([g.getId(),loc?.getX?.(),loc?.getY?.(),f.now]);return Reflect.apply(graphic,this,[g,loc]);});
+  t.mock.method(ps,'sendAreaSound',function(id,...rest){areaSounds.push([id,rest[5],f.now]);return Reflect.apply(areaSound,this,[id,...rest]);});
   const heads=[], strings=[], sender=f.player.getPacketSender(), npcHead=sender.sendNpcHeadOnInterface, sendString=sender.sendString;
   t.mock.method(sender,'sendString',function(...args){strings.push(args[0]);return Reflect.apply(sendString,this,args);});
   t.mock.method(sender,'sendNpcHeadOnInterface',function(...args){heads.push(args[0]);return Reflect.apply(npcHead,this,args);});
@@ -5766,6 +5792,10 @@ test('Ikov earned Armadyl pendant reaches the produced Lucien native attack and 
   assert.ok(heads.includes(13644),'his chathead is the base ikov_lucien2');
   assert.equal(f.quest.isComplete(f.player),false);
   at(3); assert.deepEqual(anims.filter(([id])=>id===804).map(([,n])=>n-zero),[3],'smokepuff at T+3');
+  const tile=house.getLocation();
+  // Capture tick 3167: a smokepuff map_anim (86) on his tile and the smokepuff area sound (1930, range 10).
+  assert.deepEqual(puffs.filter(([id])=>id===86).map(([,x,y,n])=>[x,y,n-zero]),[[tile.getX(),tile.getY(),3]],'smoke on his tile');
+  assert.deepEqual(areaSounds.filter(([id])=>id===1930).map(([,range,n])=>[range,n-zero]),[[10,3]],'smokepuff sound');
   assert.deepEqual(anims.filter(([id])=>id!==804 && id>=0),[],'no death animation');
   at(7); assert.equal(house.isRegistered(),false,'gone at T+7');
   assert.equal(f.text(),line,'the line can be continued at T+7');

@@ -339,6 +339,15 @@ module.exports = function registerTempleOfIkovQuest(api) {
     player.getSkillManager().addExperiences(Skill.FLETCHING, 8000);
   }
 
+  const lostLucienPendantAtHouse = (player) => {
+    const stage = quest.getStage(player);
+    return stage >= STAGE_TRAP_FOUND && stage < STAGE_HELPING_GUARDIANS && sideOf(player) !== SIDE_GUARDIANS
+      && !ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
+  };
+  /** The steps of the inn transcript's "If the player lost the pendant:" branch. */
+  const lostPendantBranch = (steps) =>
+    steps.find(step => step.type === "condition" && /lost the pendant/i.test(step.text ?? ""))?.steps ?? [];
+
   /** Which transcript variant each speaker plays, by quest stage and side. */
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
@@ -945,9 +954,13 @@ module.exports = function registerTempleOfIkovQuest(api) {
       }
       if (ticks === 1) startTranscript(api, killer, HOUSE_LUCIEN_NPC_ID, PAGE, "finishing-up-defeating-lucien", undefined, npc);
       if (ticks === LUCIEN_SMOKE_TICKS && npc.isRegistered()) {
+        // Capture tick 3167: the animation, a smokepuff map_anim on his tile and an area sound (range 10) everyone
+        // near him gets; he is a world NPC, so bystanders see and hear it too.
         npc.performAnimation(new api.core.Animation(SMOKEPUFF_DISAPPEAR_ANIM));
-        const at = npc.getLocation();
-        killer.getPacketSender().sendAreaSound(SMOKEPUFF_SOUND, at.getX(), at.getY(), at.getZ(), 1, 0, FIRE_WARRIOR_SOUND_RANGE);
+        const at = npc.getLocation().clone();
+        killer.getPacketSender().sendGlobalGraphic(new api.core.Graphic(SMOKEPUFF_SPOTANIM), at);
+        api.core.Sounds.playAreaSound({ soundId: SMOKEPUFF_SOUND, x: at.getX(), y: at.getY(), level: at.getZ(),
+          loops: 1, delay: 0, radius: FIRE_WARRIOR_SOUND_RANGE, source: npc });
       }
       if (ticks >= LUCIEN_COMPLETE_TICKS) {
         lucienDefeats.delete(killer);
@@ -1084,6 +1097,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
         || npc.getPrivateArea() !== player.getPrivateArea() || npc.getLocation().getZ() !== player.getLocation().getZ()) return;
       event.handled = true;
       lucienConversations.delete(player);
+      // Wiki (Pendant of Lucien): once he has moved to his house he gives another pendant to a player still on
+      // his errand. The transcript has the exchange only at the inn, so its lost-pendant branch plays here.
+      if (lostLucienPendantAtHouse(player)) {
+        startTranscript(api, player, npcId, PAGE, "starting-out-talking-to-lucien-again", lostPendantBranch, npc);
+        return;
+      }
       if (startTranscript(api, player, npcId, PAGE, selectVariant({ npcId, player }), undefined, npc, { scoped: true })) {
         const owner = player.getDialogueManager().getOwner();
         if (owner) lucienConversations.set(player, { owner, npc, npcIndex:npc.getIndex(),

@@ -214,13 +214,15 @@ module.exports = function registerImpCatcherQuest(api) {
     }
     if (event.stepId === "XpTtp9") { event.handled=true; beginRitual(event); return; }
     if (["DUX9vV","6fGWGv","2TvFXa"].includes(event.stepId)) { event.handled=true; return; }
-    // Post-quest: swap a spare set of beads for another amulet. Do not consume
-    // the step so the transcript's own "Mizgog removes the beads..." line plays.
+    // Post-quest: swap a spare set of beads for another amulet. Recording 3202 (t4745) takes the
+    // beads and adds amulet 1478 as "Here you go." is continued, then shows the transcript's
+    // "Mizgog removes the beads..." line in an objectbox (193) holding the amulet.
     if (event.stepId === SPARE_AMULET_MESSAGE_ID && quest.isComplete(event.player) && hasAllBeads(event.player)) {
       for (const requirement of REQUIRED_ITEMS) {
         event.player.getInventory().deleteNumber(requirement.itemId, 1);
       }
       event.player.getInventory().adds(ItemIdentifiers.AMULET_OF_ACCURACY, 1);
+      event.box = { items: [ItemIdentifiers.AMULET_OF_ACCURACY] };
     }
   }
 

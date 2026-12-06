@@ -2903,6 +2903,7 @@ it does not establish client audio rendering or a natural end-to-end World login
   guard stew (`draynor-guard-tree:fed`), Conrad King's murder (`queen-of-thieves:conrad-murdered`, both options end brutally), being
   sent to Port Sarim jail (`shantay-pass:port-sarim-jailed`), charming Gertrude (`gertrude:kitten-colour-chosen`, her purchase menu),
   Ponts's "proven yourself worthy" line, praying while poisoned at Molch's altar (`altars:prayed-at` now sent for every prayer altar,
-  with `x`, `y` and `poisoned`) and eating a Dorgeshuun delicacy (bat shish, frogspawn gumbo, green gloop soup, grubs a la mode, fillets).
+  with `x`, `y` and `poisoned`) and eating a Dorgeshuun delicacy (the Wiki's Gourmet rewards: loach, eel sushi, mushrooms, grubs a la mode, roast frog, fillets; plus bat shish, frogspawn gumbo and green gloop soup, which the Wiki's disambiguation pages also call one).
+  The herring hook now needs a loc named a tree with Chop down, minus the Wiki's no-herring-line trees (Herring, Trivia: bloodwood, darkwood, strong yew, fallen, potted, tropical, Christmas and evergreen trees), so stumps, patches, the house's Tree space and spirit trees do nothing. Ponts's two Dragon Slayer II conditions are answered (finished on a members world), which the prove-yourself task needs.
   None has an rsprox capture of the task itself; the herring-on-tree lines are the Wiki's. Not done: Wise Old Man tasks and anger
   (the server has no Wise Old Man task system), the Draynor Manor chair that follows, Atlas, Broken Hand'z telescope.

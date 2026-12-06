@@ -31,12 +31,33 @@ takes the entry labelled `Melee` (6) as the insulated melee maximum and the entr
 contains `without insulated boots` (15) as the uninsulated one. Data from before the file
 falls back to the Wiki's 6 and 15.
 
+## Forms and styles
+
+The cache has two Killerwatt NPCs: **470** is the floating ball (`killerwatt_ball_ready_update`)
+and **469** is the biped (`killerwatt_biped_ready`, attack `killerwatt_biped_attack`, cast
+`killerwatt_biped_cast`). The plane spawns 470. `server/plugins/npcs/Killerwatt.plugin.js`
+turns 470 into 469 when Attack is clicked (or when a hit lands without a click), playing the
+cache's `killerwatt_transform` graphic (2651) on the old ball as the limbs appear.
+
+Wiki (Killerwatt#Strategy):
+
+- Attacked in melee, it keeps trying to reach melee range. A melee attack clicked from a
+  distance also counts; this is the melee break.
+- Ranged from at least two tiles, it answers with magical ranged attacks and does not close
+  into melee.
+- In melee range without a melee first attack, it alternates between the two.
+
+The plugin registers a combat method for 469: attack speed 2, melee distance 1 when forced
+to melee and otherwise the Wiki's 13-tile reach; adjacent and not forced, it picks melee or
+ranged at random. The cast uses the cache's cast animation and core's generic NPC magic
+projectile (91) because no capture or cache spotanim identifies Killerwatt's own projectile.
+
 ## Not done
 
-- **The ranged attack.** The Wiki says Killerwatts cast a ranged attack from up to 13 tiles
-  and melee when you reach them. Ours has only the melee style; the Wiki gives no animation
-  or projectile for the ranged attack and no recording of Killerwatt combat was found, so it
-  is left alone. The 8-with-boots ranged maximum therefore already equals the dump's.
+- **Exact projectile and cast timing.** No recording of Killerwatt combat was found. The
+  generic magic projectile and `Projectile.LEGACY_MAGIC_END_BASE` timing are the engine's
+  standard NPC cast, not a captured Killerwatt value. The 8-with-boots ranged maximum is the
+  dump's; the boots plugin leaves ranged hits alone with boots and rerolls them to 15 without.
 - Other insulated-boots effects (Verzik's electric ball, rune dragon electricity) belong to
   other fights.
 

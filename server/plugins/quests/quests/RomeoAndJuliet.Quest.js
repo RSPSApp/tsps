@@ -189,11 +189,18 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   }
 
   /** The Apothecary's own talk until Father Lawrence sends the player, and after the quest (ticks 2042-2060). */
-  function apothecaryVariant(stage) {
+  function apothecaryVariant(stage, player) {
     if (stage === STAGE.LAWRENCE) return RJ(APOTHECARY_FIRST);
     // Stages 50 and 60 (ticks 1103-1143, 1454, 1762): the same talk, its branch picked by what the player carries.
-    if (stage === STAGE.APOTHECARY || stage === STAGE.CRYPT) return RJ(APOTHECARY_AGAIN);
+    // A Tail of Two Cats' hat errand (its stages 30 and 40) has him first, as Bone Voyage lets it.
+    if ((stage === STAGE.APOTHECARY || stage === STAGE.CRYPT) && !tailOfTwoCatsOwnsApothecary(player)) return RJ(APOTHECARY_AGAIN);
     return null;
+  }
+
+  function tailOfTwoCatsOwnsApothecary(player) {
+    const request = { player, key: "a_tail_of_two_cats", stage: null };
+    api.emitCustomEvent("quest:get-stage", request);
+    return request.stage === 30 || request.stage === 40;
   }
 
   function phillipaVariant(stage) {
@@ -219,7 +226,7 @@ module.exports = function registerRomeoAndJulietQuest(api) {
     if (npcId === ROMEO) return romeoVariant(stage);
     if (JULIET_IDS.has(npcId)) return julietVariant(stage);
     if (npcId === FATHER_LAWRENCE) return fatherVariant(stage);
-    if (npcId === APOTHECARY) return apothecaryVariant(stage);
+    if (npcId === APOTHECARY) return apothecaryVariant(stage, player);
     if (npcId === PHILLIPA) return phillipaVariant(stage);
     if (npcId === DRAUL) return draulVariant(stage);
     return null;

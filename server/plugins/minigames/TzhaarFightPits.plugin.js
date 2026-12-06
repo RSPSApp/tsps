@@ -138,8 +138,10 @@ function runGame() {
  */
 function restoreFighter(player) {
   present.delete(player);
-  if (player.isRegistered?.() === false) return;
+  // A logout hook runs after MobileList has already unregistered the player, but the move still
+  // decides where the save places them; only the packets are pointless once they have gone.
   if (inside(player, ARENA)) player.moveTo(tile(WAITING_DROP));
+  if (player.isRegistered?.() === false) return;
   const sender = player.getPacketSender?.();
   sender?.sendPlayerOption(ATTACK_OPTION_SLOT, "", false);
   sender?.closeSubInterface(OVERLAY_HUD_UID);
@@ -167,9 +169,12 @@ function endGame(winner) {
     }
   }
   // Restore everyone the game leaves behind. The winner stays in the arena (Wiki), but an
-  // abandoned game has nobody to keep there.
+  // abandoned game has nobody to keep there. A fighter at 0 hp is still mid-death: pitDeath
+  // keeps their items and moves them out safely, so leave them in the arena for it.
   for (const player of [...state.participants]) {
-    if (player !== winner || !winner) restoreFighter(player);
+    if (player === winner && winner) continue;
+    if (player.isRegistered() && player.getHitpoints() <= 0) continue;
+    restoreFighter(player);
   }
   state.monsters.forEach((npc) => api.removeNpc(npc));
   state.monsters.clear();

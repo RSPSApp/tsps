@@ -15,10 +15,17 @@ const FightPits = require('../plugins/minigames/TzhaarFightPits.plugin');
 const T = FightPits._test;
 
 const events = {};
+const shouldDropHooks = [];
+const logoutHooks = [];
 
 before(() => {
   const onCustomEvent = (name, handler) => (events[name] ??= []).push(handler);
-  const api = new Proxy({ core, onCustomEvent }, { get: (target, key) => target[key] ?? (() => {}) });
+  const api = new Proxy({
+    core,
+    onCustomEvent,
+    onShouldDropItemsOnDeath: (handler) => shouldDropHooks.push(handler),
+    onPlayerLogout: (handler) => logoutHooks.push(handler),
+  }, { get: (target, key) => target[key] ?? (() => {}) });
   FightPits.register(api);
 });
 
@@ -29,15 +36,15 @@ function fighter(name, at = ARENA_TILE) {
   let tile = new core.Location(at[0], at[1], 0);
   const attributes = new Map();
   const player = {
-    tokkul: 0, skullTicks: null, skullIcon: null,
+    tokkul: 0, skullTicks: null, skullIcon: null, hp: 99, registered: true,
     getUsername: () => name, getDisplayName: () => name,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
-    isRegistered: () => true,
+    isRegistered: () => player.registered,
     isPlayer: () => true,
     isNpc: () => false,
     getAsPlayer: () => player,
-    getHitpoints: () => 99,
+    getHitpoints: () => player.hp,
     getLocation: () => tile,
     moveTo: (to) => { tile = to; },
     getSkillManager: () => ({ getCombatLevel: () => 100 }),
@@ -222,6 +229,32 @@ test('a forfeit outside an active game changes nothing', () => {
   T.forfeitFight(player);
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], ARENA_TILE);
   assert.equal(T.state.phase, 'idle');
+});
+
+test('the last fighter killed stays in the arena for pitDeath, so they keep their items', () => {
+  resetPit();
+  const winner = fighter('winner'), loser = fighter('loser');
+  loser.hp = 0; // The killing blow has landed; the death task runs four ticks later.
+  T.state.phase = 'active';
+  T.state.participants = new Set([winner, loser]);
+  T.endGame(winner);
+  assert.deepEqual([loser.getLocation().getX(), loser.getLocation().getY()], ARENA_TILE,
+    'restoring them mid-death would move them out from under pitDeath and cost them their items');
+  const drop = { player: loser, shouldDrop: true };
+  for (const handler of shouldDropHooks) handler(drop);
+  assert.equal(drop.shouldDrop, false, 'safe death still applies');
+  assert.equal(T.state.participants.size, 0);
+});
+
+test('a fighter who logs out of the arena is saved in the waiting room', () => {
+  resetPit();
+  const player = fighter('leaver');
+  player.registered = false; // MobileList.removes() unregisters before onRemove fires the hook.
+  for (const handler of logoutHooks) handler({ player });
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2399, 5170],
+    'the save must not keep them in the arena');
+  assert.deepEqual(player.options, [], 'no packets are sent to a player who has gone');
+  assert.deepEqual(player.closed, []);
 });
 
 test('no preset in the waiting room or the arena: the Fight Pits are fought in your own gear', () => {

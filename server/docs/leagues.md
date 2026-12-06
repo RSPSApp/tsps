@@ -2924,3 +2924,8 @@ it does not establish client audio rendering or a natural end-to-end World login
   each (Wiki: Chaos core), on the same click as any pure essence; `runecrafting:cores-bound` credits the task. No other altar takes a core. Not capture-checked.
   And "Trade in a cat for death runes in Ardougne": the existing civilian sale (CivilianCats) announces `civilian-cats:sold` { itemId, price } once a sale really paid out
   (a refused or full-bag sale does not); the sale itself is unchanged.
+
+### Trailblazer League 2020 small tasks
+
+`earn-some-slayer-points` (`slayer:task-completed`), `unlock-bigger-and-badder` (`slayer:unlocked`, the shop entry's cache name), both Dorgesh-Kaan diamond tasks (`thieving:dorgesh-chest-looted`) and `have-zahur-make-1-000-unfinished-potions-at-once` (`zahur:unfinished-made`, summed) are overlay rows in `league-task-triggers.json` `"2"`, from the same events the other leagues' rows use.
+

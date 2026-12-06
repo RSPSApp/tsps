@@ -1333,3 +1333,27 @@ test("Dorgesh-Kaan chest loot and a six-cow window are overlay rows", () => {
   assert.deepEqual(overlay["4"]["steal-a-diamond-in-dorgesh-kaan"], { kind: "deed", event: "thieving:dorgesh-chest-looted", items: ["Uncut diamond"], count: 1 });
   assert.deepEqual(overlay["4"]["kill-6-cows-in-10-seconds"], { kind: "kill", npcs: ["Cow"], window: { count: 6, ticks: 16 } }, "10 seconds, as 5 is 8 ticks and 6 is 10");
 });
+
+test("Trailblazer League 2020: Slayer points, Bigger and Badder, a Dorgesh-Kaan diamond and Zahur's 1,000 potions", () => {
+  const Slayer = require("../plugins/skills/slayer/Data.Slayer");
+  Slayer.init({ core });
+  const names = [...Slayer.get().unlockByBit.values()].map((entry) => entry.name);
+  assert.ok(names.includes("Bigger and Badder"), `the shop entry's cache name: ${names.filter((name) => /bigg/i.test(name))}`);
+  worldLeague = 2;
+  const player = character("league2-small");
+  worldLeague = 4;
+  for (const id of ["earn-some-slayer-points", "unlock-bigger-and-badder", "steal-a-diamond-in-dorgesh-kaan-misthalin", "steal-a-diamond-in-dorgesh-kaan-asgarnia", "have-zahur-make-1-000-unfinished-potions-at-once"]) {
+    assert.ok(catalog.leagues["2"].tasks.some((entry) => entry.id === id), id);
+  }
+  emit("slayer:unlocked", { player, bit: 1, name: "Stop the Wyvern" });
+  assert.ok(!completed(player).includes("unlock-bigger-and-badder"));
+  emit("slayer:unlocked", { player, bit: 2, name: "Bigger and Badder" });
+  emit("slayer:task-completed", { player, master: 1 });
+  emit("thieving:dorgesh-chest-looted", { player, itemId: core.ItemIdentifiers.UNCUT_DIAMOND });
+  emit("zahur:unfinished-made", { player, amount: 600 });
+  assert.ok(!completed(player).includes("have-zahur-make-1-000-unfinished-potions-at-once"));
+  emit("zahur:unfinished-made", { player, amount: 400 });
+  for (const id of ["earn-some-slayer-points", "unlock-bigger-and-badder", "steal-a-diamond-in-dorgesh-kaan-misthalin", "steal-a-diamond-in-dorgesh-kaan-asgarnia", "have-zahur-make-1-000-unfinished-potions-at-once"]) {
+    assert.ok(completed(player).includes(id), id);
+  }
+});

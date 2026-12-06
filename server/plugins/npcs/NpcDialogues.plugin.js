@@ -265,6 +265,17 @@ function listedSpeakerId(step, definition, speakerIdByName) {
   return ids.includes(named) ? named : ids[0];
 }
 
+/**
+ * The dialogue index entry for a talked-to actor: its own id, the spawned
+ * definition's id, a retired predecessor, the spawned parent, or an indexed
+ * child of that parent (a multi-NPC form the dump never lists as a separate NPC).
+ */
+function indexEntryFor(index, { npcId, definitionId, predecessorId, parentId, transformIds = [] } = {}) {
+  return [npcId, definitionId, predecessorId, parentId, ...transformIds]
+    .map((id) => (id === undefined ? undefined : index[String(id)]))
+    .find(Array.isArray) ?? [];
+}
+
 /** Transcript page name -> an NPC id that speaks it, so cutscene/paired speakers
  * get their own chathead instead of borrowing the NPC being talked to. */
 function speakerIdIndex(index, NpcDefinition) {
@@ -1604,6 +1615,7 @@ module.exports = {
   collectPageLines,
   collectPageOptions,
   collectMenuBefore,
+  indexEntryFor,
   speakerIdIndex,
   listedSpeakerId,
   register(api) {
@@ -1665,8 +1677,27 @@ module.exports = {
       const npcId = event.npcId;
       // A transform the index doesn't know (Dr Harlow 16277) falls back to the spawned parent (3480),
       // and a successor of a retired NPC (Captain Harlan 16821) to the NPC it replaced (3216).
-      const entries = [npcId, event.npc?.getId?.(), PREDECESSOR.get(npcId)]
-        .map((id) => index[String(id)]).find(Array.isArray) ?? [];
+      // An unindexed child of a multi-NPC (Gnormadium's glider destinations 10445-10451 under
+      // parent 1359) falls back to an indexed child of that same clicked parent, never to an
+      // unrelated NPC that merely shares its cache name.
+      const parentId = event.npc?.getRealId?.() ?? npcId;
+      // A dialogue-only test may register this plugin before the cache is loaded; play always has it.
+      const transforms = api.core.CachePipeline?.isInitialized?.() === false
+        ? undefined
+        : api.core.CacheDefinitions.getNpc(parentId)?.transforms;
+      // Multi-NPC children often swap between different characters or states (Ice block 706 and
+      // Troll father 708). Only a sibling with the clicked child's own cache name is a form of
+      // the same NPC; anything else keeps its own page.
+      const clickedName = event.definition?.getName?.();
+      const cacheReady = api.core.CachePipeline?.isInitialized?.() !== false;
+      const sameName = (id) => cacheReady && api.core.NpcDefinition?.forId?.(Number(id))?.getName?.() === clickedName;
+      const entries = indexEntryFor(index, {
+        npcId,
+        definitionId: event.npc?.getId?.(),
+        predecessorId: PREDECESSOR.get(npcId),
+        parentId: sameName(parentId) ? parentId : undefined,
+        transformIds: (Array.isArray(transforms) ? transforms : []).filter((id) => id >= 0 && sameName(id)),
+      });
       const pages = entries
         .map((entry) => ({ page: String(entry.page ?? "").replace(/^Transcript:/, ""), variants: Array.isArray(entry.variants) ? entry.variants : [] }))
         .filter((entry) => Object.hasOwn(data, entry.page));

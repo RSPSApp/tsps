@@ -539,7 +539,19 @@ function answerRollInterval(request) {
   }
 }
 
+/**
+ * The best pickaxe the player can use. Content may swap the row ("mining:pickaxe-row" { player, pickaxe }: a
+ * league relic whose pickaxe mines at another pace), so every caller, whatever loop it paces, sees one row.
+ */
 function findBestPickaxe(player) {
+  const pickaxe = bestOwnedPickaxe(player);
+  if (!pickaxe) return pickaxe;
+  const request = { player, pickaxe };
+  pluginApi?.emitCustomEvent("mining:pickaxe-row", request);
+  return request.pickaxe;
+}
+
+function bestOwnedPickaxe(player) {
   const miningLevel = getMiningLevel(player);
   const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
   const weaponId = weapon ? weapon.getId() : -1;

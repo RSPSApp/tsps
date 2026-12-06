@@ -57,6 +57,7 @@
     "lastStandSaved": { "text": "<col=20c2fe>Your Last Stand Relic saves your life. The Relic has lost power for {minutes} minutes.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
     "lastStandReady": { "text": "<col=20c2fe>Your Last Stand Relic's cooldown has ended and you may now benefit from its effect.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
     "infernalToggle": { "text": "Your Trailblazer tools will now {mode}.", "source": "ours" },
+    "infernalNoToggle": { "text": "Nothing interesting happens.", "source": "ours" },
     "echoToggle": { "text": "Your {tool} will now {mode}.", "source": "ours" },
     "foragerFound": { "text": "You find a herb whilst gathering and stash it in your Forager's Pouch.", "source": "rsprox 237/01098 (spam); 'You find some herbs whilst gathering and stash them in your Forager's Pouch.' when one action finds several" },
     "foragerHolds": { "text": "You look in your forager's pouch and see:", "source": "rsprox 237 (Check: this line, then one '{amount} x {herb}' line per herb)" },
@@ -144,7 +145,7 @@
     "skillingProdigy": {"league": 2, "key": "skilling-prodigy", "levelBoost": 12, "combatSkills": ["ATTACK", "DEFENCE", "STRENGTH", "HITPOINTS", "RANGED", "PRAYER", "MAGIC", "SAILING"]},
     "treasureSeeker2020": {"league": 2, "key": "treasure-seeker", "clueOneIn": 20, "vesselMultiplier": 10, "implingJars": false, "maxCasketRolls": false, "_perks": "Wiki, Treasure Seeker (Trailblazer League 2020): NPC drops, clue vessels, scroll boxes and the fewest steps only; the impling-jar clue chance and maximum casket rolls are Reloaded's"},
     "quickShot": {"league": 2, "key": "quick-shot", "accuracyMultiplier": 2, "pvpAccuracyMultiplier": 1.5, "damageMultiplier": 1.1, "saveChance": 0.9, "unsaved": ["CHINCHOMPA", "RED_CHINCHOMPA", "CHINCHOMPA_2", "RED_CHINCHOMPA_2", "BLACK_CHINCHOMPA"], "_unsaved": "Wiki: 90% of ammunition is saved when using ranged weapons, excluding chinchompas"},
-    "fluidStrikes": {"league": 2, "key": "fluid-strikes", "accuracyMultiplier": 1.25},
+    "fluidStrikes": {"league": 2, "key": "fluid-strikes", "accuracyMultiplier": 1.25, "damageTakenMultiplier": 0.85, "regenMultiplier": 4, "_regen": "Wiki: hitpoints regenerate four times as fast, stacking with Rapid Heal (8 a minute) but not with a Hitpoints or Max cape (4 a minute). The 15% cut is on the combat hits taken that are not fatal (the Wiki, Changes 4 November 2020: no reduction when the damage is fatal); it is decided when the hit is rolled, so a poison tick or another hit landing first can change whether it was fatal."},
     "doubleCast": {"league": 2, "key": "double-cast", "saveChance": 0.9, "accuracyMultiplier": 2.25, "pvpAccuracyMultiplier": 1.5, "bindAttackBonus": 60, "bindVoidBonus": 20, "_bind": "Wiki, Trailblazer League (2020)/Relics: binding and ice spells have 100% accuracy against creatures with +60 Magic attack bonus (+20 in Void mage)", "bindSpells": ["BIND", "SNARE", "ENTANGLE", "ICE_RUSH", "ICE_BURST", "ICE_BLITZ", "ICE_BARRAGE"]},
     "archersEmbrace": { "league": 4, "key": "archers-embrace", "accuracyMultiplier": 2, "extraProjectileChance": 0.1, "ammoSaveChance": 0.9, "boltProcMultiplier": 2 },
     "brawlersResolve": { "league": 4, "key": "brawlers-resolve", "accuracyMultiplier": 1.5, "defenceMultiplier": 1.5, "doubleDamageChance": 0.1, "chargeSaveChance": 0.9, "immuneStatuses": ["poison", "venom", "dragonfire"] },
@@ -169,10 +170,13 @@
       "bankToggle": { "6": "league_relic_endless_harvest_toggle_bank" }, "endlessLeagues": [6]
     },
     "infernalGathering": {
-      "league": 4, "key": "infernal-gathering", "axe": 50003, "pickaxe": 50004, "harpoon": 50005,
+      "league": [2, 4], "key": "infernal-gathering", "axe": 50003, "pickaxe": 50004, "harpoon": 50005,
       "toolNames": ["Trailblazer axe", "Trailblazer pickaxe", "Trailblazer harpoon"],
-      "ticksFaster": { "woodcutting": 1, "fishing": 2 },
-      "_ticksFaster": "Wiki (Trailblazer axe, pickaxe, harpoon): one tick quicker than normal tools for the axe and pickaxe (the pickaxe's 2-tick roll is in Mining's table), two for the harpoon. The Wiki gives no baseline, so the axe's is the 4-tick chop and the harpoon's the spot's roll.",
+      "ticksFaster": { "4": { "woodcutting": 1, "fishing": 2 }, "5": { "woodcutting": 1, "fishing": 2 } },
+      "_ticksFaster": "Wiki (Trailblazer Reloaded League/Relics, Infernal Gathering): one tick quicker than normal tools for the axe and pickaxe (the pickaxe's 2-tick roll is in Mining's table), two for the harpoon; 2023 only. The Wiki gives no baseline, so the axe's is the 4-tick chop and the harpoon's the spot's roll. Trailblazer League (2020)'s relic text gives no speed: its tools are crystal-tool variants with no requirements (the Wiki says no more), so league 2 has no faster chop or roll, and its pickaxe is Mining's crystal pace (`crystalMining`: 3 ticks, 1 in 4 a tick less on a members world).",
+      "crystalMining": { "leagues": [2] },
+      "toggleLeagues": [4, 5],
+      "_toggleLeagues": "Wiki (Trailblazer axe, pickaxe, harpoon, Past appearances): the 2020 tools had no Toggle option, the passive effect always active; the option was added on 23 November 2023 (4: Trailblazer Reloaded; 5: a Grid Master character, as before). The op stays on the item (the definitions are shared); in league 2 it refuses and changes nothing.",
       "burnLogs": "burn the logs you chop", "smeltOre": "smelt the ore you mine", "cookFish": "cook the fish you catch",
       "_comment": "plugins/modes/leaguerelics/InfernalGathering.LeagueRelics.js: the tools' Toggle option switches all three effects together (Wiki); the toggle's lines are ours. Smelting follows Power Miner's smeltBars (no coal needed, Wiki). The tools are custom items 50003-50005 over the Echo tools (the cache renamed Trailblazer's 25110, 25112 and 25114)."
     },
@@ -278,6 +282,19 @@
       "freeItems": ["RUNE_POUCH", "HERB_SACK", "LOOTING_BAG"], "bonusKill": 100, "bonusXp": [1000, 15000]
     },
     "_itemsComment": "The item and teleport relics (docs/leagues.md). Wiki numbers unless marked ours: the menus' grouping and wording, the tool leprechauns named after their nearest fairy ring, the banker's note's default quantities (all) and its Toggle (Activate between noting and unnoting) are ours; Reloaded's extra pick comes from tiers 1-3 (tier indexes 0-2).",
+    "botanist": {
+      "league": 2, "key": "the-botanist", "secondarySaveChance": 0.95, "farmingMultiplier": 2,
+      "_note": "Wiki: potions come as their four-dose version, 95% chance to save the secondary (Friendly Forager's mix, with this chance); boosts above base do not drain. Doubled farming resources are done; farming ticks every minute are not (the growth clock is the world's)."
+    },
+    "unnaturalSelection": {
+      "league": 2, "key": "unnatural-selection", "superiorOneIn": 25, "superiorRolls": 6, "taskChoices": 100,
+      "_taskOffer": "Wiki: you choose your assignment. Ours: Culling Spree's offer (Offer.Slayer.js) with every task the master could give listed five to a page; the count stays the master's own roll (the Wiki gives the relic no count choice)."
+    },
+    "eternalJeweller": {
+      "league": 2, "key": "eternal-jeweller",
+      "_pieces": "The Jewellery plugin's pieces that spend no charge (Wiki, Eternal Jeweller): dueling, returning, games, skills, passage, slayer, glory (and trimmed), Digsite pendant, combat bracelet and the ring of wealth (its teleports are RingOfWealth.plugin.js's, which asks `jewellery:use-charge` with key `wealth`). Burning amulets are not listed.",
+      "pieces": ["dueling", "returning", "games", "skills", "passage", "slayer", "glory", "glory_trimmed", "digsite", "combat", "wealth"]
+    },
     "fairysFlight": { "league": [2, 4, 5, 6], "key": "fairys-flight", "aliases": ["nature-s-accord"], "toolName": "Fairy mushroom",
       "cast": { "tick": 0, "landTick": 3, "animation": "human_fairy_vanish", "graphic": "fairy_flower_ring", "sound": 1098, "source": "rsprox 234/3275: the spirit tree pick" },
       "completes": { "4": ["Tree Gnome Village"], "5": ["Tree Gnome Village"], "6": ["Tree Gnome Village"] }, "completes$source": "Wiki: Fairy's Flight (Trailblazer Reloaded, Raging Echoes), Nature's Accord (Demonic Pacts); not Trailblazer 2020's, whose Tree Gnome Village completes with the Kandarin unlock (Trailblazer League (2020)/Guide/Quests)" },
@@ -524,8 +541,9 @@
               "name": "Eternal Jeweller",
               "icon": 4,
               "description": "- Grants a ring of dueling, ring of returning, ring of wealth, games necklace, skills necklace and necklace of passage; they and several other teleport items no longer use charges.",
-              "grants": [],
-              "_note": "No effect yet."
+              "grants": [2552, 21129, 11980, 3853, 11968, 21146],
+              "requiresBank": true,
+              "_note": "The master scroll book's charges are not done (it is not a Jewellery piece here)."
             },
             {
               "key": "last-recall",
@@ -556,7 +574,7 @@
               "icon": 6,
               "description": "- Melee weapons attack twice as fast, with +25% accuracy.<br><br>- 15% less damage taken from non-lethal sources, and hitpoints regenerate four times as fast.",
               "grants": [],
-              "_note": "The 15% damage reduction and the faster hitpoint regeneration are not done."
+              "_note": "Done: the 15% damage reduction on combat hits that are not fatal, and 4x hitpoint regeneration (not stacking with the cape's)."
             },
             {
               "key": "double-cast",
@@ -586,7 +604,7 @@
               "icon": 10,
               "description": "- You choose your Slayer assignment.<br><br>- Superior slayer monsters appear 1 in 25 and always drop a clue if they can, rolling their standard drop table six times.",
               "grants": [],
-              "_note": "No effect yet."
+              "_note": "Choice, 1 in 25, the guaranteed clue and six rolls."
             }
           ]
         },
@@ -600,15 +618,16 @@
               "icon": 14,
               "description": "- Farming ticks occur every minute, and farming resources are doubled.<br><br>- Potions are made as their four-dose version, with a 95% chance to save the secondary; boosts above base do not drain.",
               "grants": [],
-              "_note": "No effect yet."
+              "_note": "Four-dose potions, 95% secondary saving and no boost decay and doubled farming picks; farming ticks every minute are not done."
             },
             {
               "key": "infernal-gathering",
               "name": "Infernal Gathering",
               "icon": 11,
               "description": "- Grants Trailblazer tools that burn, smelt and cook what you gather for XP.",
-              "grants": [],
-              "_note": "No effect yet; the Trailblazer tools are not in this cache."
+              "grants": [50003, 50004, 50005],
+              "requiresBank": true,
+              "_note": "The same tools as Trailblazer Reloaded's (custom items 50003-50005), burning, smelting and cooking what they gather, always on (no Toggle in 2020) and without Reloaded's extra speed: the 2020 relic text gives none (crystal-tool variants), so the pickaxe mines at a crystal pickaxe's pace."
             },
             {
               "key": "equilibrium",

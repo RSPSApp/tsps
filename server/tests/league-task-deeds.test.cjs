@@ -4976,6 +4976,25 @@ for (const type of [2, 4, 5]) test(`Check a grown Magic Tree in Lumbridge: the p
   assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));
 });
 
+test("a Gorak kill drops Big bones, and its gem table roll completes the task in league VI", (t) => {
+  const { addDrops, creditGem } = require("../plugins/npcs/Goraks.plugin.js")._test;
+  const f = pactsCharacter(t);
+  const other = [];
+  addDrops({ player: f.player, npcId: 1, drops: other });
+  assert.deepEqual(other, [], "another NPC");
+  t.mock.method(Math, "random", () => 0.6); // past the table's 63/128 nothing, into the sapphire
+  for (const npcId of [1834, 3141]) {
+    const drops = [];
+    addDrops({ player: f.player, npcId, drops });
+    assert.deepEqual(drops.map((d) => d.itemId), [532, 1623], "Big bones and an uncut sapphire");
+    assert.ok(!done(f, "get-a-gem-from-a-gorak"), "not before the drops are settled");
+    creditGem({ player: f.player, drops: [] });
+    assert.ok(!done(f, "get-a-gem-from-a-gorak"), "an Ironman's shared kill drops nothing");
+    if (npcId === 3141) creditGem({ player: f.player, drops });
+  }
+  assert.ok(done(f, "get-a-gem-from-a-gorak"));
+});
+
 test("Leagues IV gaps 4: Barrows sets worn together over time, and a kill in Karuulm without protective boots", (t) => {
   const f = pactsCharacter(t, [3222, 3218, 0], [1, 20]);
   f.player.setAttribute("league:type", 4);

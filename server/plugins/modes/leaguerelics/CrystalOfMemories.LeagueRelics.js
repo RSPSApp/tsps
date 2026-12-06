@@ -2,8 +2,8 @@
  * Crystal of memories (https://oldschool.runescape.wiki/w/Crystal_of_Echoes, "Past appearances"; Trailblazer
  * Reloaded League/Relics, tier 3's passive): handed out with the tier 3 relic, whichever is chosen (the
  * relics' `grants`; the Sage gives it back), it teleports its owner back to where they last teleported
- * from. Not from an instance. Trailblazer League (2020)'s Last Recall (tier 2) hands out the same crystal on the
- * Wiki's description, with no cooldown (its page gives none; ours). The cooldown is 6 minutes less one for every 300 total levels, none from
+ * from. Not from an instance, nor from the places the same item refuses in Shattered Relics (Entrana, the rune essence
+ * mine, Pyramid Plunder, underwater on Fossil Island...: `noRecall`, inferred for Trailblazer Reloaded). Trailblazer League (2020)'s Last Recall (tier 2) hands out the same crystal, with the same places excluded (Wiki: Last Recall (Trailblazer)) and no cooldown (its page gives none; ours). The cooldown is 6 minutes less one for every 300 total levels, none from
  * 1,800. Custom item 50006 over the Crystal of Echoes; Teleport-back is its one option and the lines are ours.
  *
  * It hears the core's `teleport:landed` ({ from, fromInstance }), so every teleport counts: spells,
@@ -11,6 +11,7 @@
  */
 const Common = require("./Common.LeagueRelics");
 const Teleports = require("./Teleports.LeagueRelics");
+const { recallAllowed } = require("../league/FragmentSage.LeagueMode");
 
 const MEMORY_ATTRIBUTE = "league:memories";
 const READY_ATTRIBUTE = "league:memories-ready";
@@ -30,7 +31,7 @@ function cooldownMs(totalLevel, league = 4) {
 }
 
 function landed({ player, from, fromInstance }) {
-  if (!ours(player) || fromInstance || !from) return;
+  if (!ours(player) || fromInstance || !from || !recallAllowed(from)) return;
   player.setAttribute(MEMORY_ATTRIBUTE, { x: from.getX(), y: from.getY(), z: from.getZ() });
 }
 

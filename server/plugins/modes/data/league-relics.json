@@ -525,7 +525,7 @@
               "description": "- Grants a crystal of memories that returns you to where you last teleported from.",
               "grants": [50006],
               "requiresBank": true,
-              "_note": "The same crystal as Trailblazer Reloaded's (custom item 50006), with no cooldown (the 2020 page names none). The Wiki's excluded non-instanced places (Agility Pyramid, Entrana, underwater Fossil Island, Mogre Camp, Pyramid Plunder) are not excluded."
+              "_note": "The same crystal as Trailblazer Reloaded's (custom item 50006), with no cooldown (the 2020 page names none). The Wiki's excluded places (Agility Pyramid, Entrana, underwater Fossil Island, Mogre Camp, Pyramid Plunder: Last Recall (Trailblazer)) apply here too, through the shared `recallAllowed` (Shattered's `noRecall`)."
             }
           ]
         },
@@ -643,10 +643,10 @@
     "4": {
       "iconSprite": "league_4_relics",
       "sage": {
-        "_comment": "Trailblazer Reloaded's tutor, the Sage (Wiki 'The Sage (Trailblazer Reloaded League)': in the Lumbridge Castle courtyard on League worlds, map pin 3223,3214; options Talk-to, Check-pets, Collect-items, Rewards; it provided the items unlocked from relics, the crystal of memories and a Dramen staff). The cache's NPC 14144 (league_sage) carries only Talk-to, as for Raging Echoes, so Collect-items is a Talk-to choice; the lines are ours. `items` are what it hands out beside the relics' (Wiki), each once.",
+        "_comment": "Trailblazer Reloaded's tutor, the Sage (Wiki 'The Sage (Trailblazer Reloaded League)': in the Lumbridge Castle courtyard on League worlds, map pin 3223,3214; options Talk-to, Check-pets, Collect-items, Rewards; it provided the items unlocked from relics, the crystal of memories (with the tier 3 relic's grants) and a Dramen staff). The cache's NPC 14144 (league_sage) carries only Talk-to, as for Raging Echoes, so Collect-items is a Talk-to choice; the lines are ours. `items` are what it hands out beside the relics' (Wiki), each once.",
         "npc": 14144,
         "spawn": [3223, 3214, 0],
-        "items": ["DRAMEN_STAFF", 50006],
+        "items": ["DRAMEN_STAFF"],
         "messages": {
           "ask": "Do I have any League items to collect?",
           "received": "You receive some League items from the Sage.",

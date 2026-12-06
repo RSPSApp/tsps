@@ -112,6 +112,9 @@ keeps stage 10.
   - the last-started and last-completed quest varbits and the quest rating (no quest sends them;
     quest points and the completed count are sent);
   - hidelocops.
+- **open** Using an item on any NPC gets no reply; no fallback exists in the engine.
+- **fixed** Juliet's lines showed the name "null" (her multi-NPC head's cache name) before and after the quest.
+- **fixed** The completion scroll listed a "Cadava potion" line live doesn't send (tick 1999).
 - **fixed** Scenes and optional dialogue were missing (#1257).
 
 ## Runs
@@ -122,7 +125,12 @@ keeps stage 10.
   the packet path, plus tests (`server/tests/romeo-and-juliet-capture.test.cjs`).
 - **Result:** varp 144 0→100 on the recorded lines; 5 quest points and one antique lamp; the scenes end
   with the camera, minimap, tabs and movement restored; a relog inside each scene recovers.
-- **Not checked:** a hand play-test through a client (cutscene look and camera feel).
+- **Playthrough:** a separate agent played three fresh accounts over the agent MCP: every stair and
+  door clicked, no teleport after the start. It took clips of the sermon, the drink, Juliet's scene and
+  the crypt, relogged inside each scene, and tried a full inventory, a lost message and potion, and an
+  empty bush. Rewards came once; stage 100 was in the offline save.
+- **Not checked:** the camera angle after each scene against live (ours sends live's `cam_reset`), and
+  Quest Helper's overlay (disabled on this world).
 
 ### 2026-11-02 — agent — Claude Opus 5.5
 

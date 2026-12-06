@@ -8,6 +8,7 @@
  * - A herring (raw or cooked) used on a tree: "This is not the mightiest tree in the forest" (Wiki: Herring, Trivia;
  *   the blisterwood tree's own line). The Wiki's fully grown Farming Guild redwood line is not done. The Draynor
  *   guard's tree answers for itself.
+ * - A Clueless scroll read: "You attempt to make out the text, but it makes no sense whatsoever." (Wiki: Clueless scroll).
  * - Purple sweets used on a ghast are eaten by it (ours: the Wiki gives no line).
  * Each emits "novelty:used" { player, use }.
  */
@@ -121,6 +122,10 @@ function pontsCondition({ npcId, player, text }) {
   return /has not finished/.test(text) ? !finished : finished;
 }
 
+function readCluelessScroll({ player }) {
+  player.sendMessage("You attempt to make out the text, but it makes no sense whatsoever.");
+}
+
 function onNpc(event) {
   const { player, itemId } = event;
   if (!PURPLE_SWEETS.includes(itemId) || event.definition?.getName?.() !== "Ghast") return;
@@ -142,6 +147,7 @@ module.exports = {
     api.onItemOnObject("Gold ring", "Volcanic Forge", loseRing, { noted: false });
     for (const herring of ["Raw herring", "Herring"]) api.onItemOnObject(herring, "Tree Door", herringOnGrandTree, { noted: false });
     api.onItemOnObject(herringOnTree, { noted: false });
+    api.onItemAction("Clueless scroll", { Read: readCluelessScroll });
     api.onItemOnNpc(onNpc);
     api.onNpcDialogueCondition(pontsCondition);
   },

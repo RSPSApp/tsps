@@ -267,8 +267,7 @@
     "check-a-grown-magic-tree-in-lumbridge": {"kind": "check-health", "crops": ["MAGIC"], "place": "lumbridge-tree-patch", "count": 1}
   },
   "4": {
-    "have-a-conversation-with-a-cat": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": [395, 1619, 1620, 1621, 1622, 1623, 1624, 1625, 1626, 1627, 1628, 1629, 1630, 1631, 1632, 3831, 3832, 4290, 5584, 5585, 5586, 5587, 5588, 5589, 5590, 5598, 5599, 5600, 5601, 5602, 5603, 5604, 6662, 6663, 6664, 6665, 6666, 6667, 6668, 6676, 6677, 6678, 6679, 6680, 6681, 6682, 6683, 6684, 6685, 6686, 6687, 6688, 6689, 6690, 6691, 6692, 6693, 6694, 6695, 6696, 7380, 8594], "text": "How are you doing?"}, "count": 1},
-    "have-the-wise-old-man-get-angry-with-you": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": [2108, 2110, 2111, 2112, 2113, 4306, 4307, 8052, 8154, 8162, 8170, 8407, 8409, 8410], "text": "EVEN IF SUCH A CREATURE WERE TO EXIST it would be terribly dangerous for you to get involved in its business."}, "count": 1},
+    "have-the-wise-old-man-get-angry-with-you": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": [2108, 2110, 2111, 2112, 2113, 4306, 4307, 8052, 8154, 8162, 8170, 8407, 8409, 8410], "text": ["EVEN IF SUCH A CREATURE WERE TO EXIST it would be terribly dangerous for you to get involved in its business.", "ENOUGH! Begone from me, you foul trickster!"]}, "count": 1},
     "take-the-advanced-shortcut-to-the-cosmic-altar": {"kind": "shortcut", "shortcuts": ["Jutting wall (Zanaris, advanced)"], "count": 1},
     "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "count": 250},
     "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},

@@ -10,8 +10,9 @@
  * The league can also expand a shop's normal stock at load time. An addition is an amount, priced by the shop's
  * rates, or `{ amount, price, sellPrice, near }`: `price` and `sellPrice` where the item has its own (what it
  * costs, and what a league character is paid for one), `near: [x, y]` for one branch of a shop many places share
- * (the charter ships', hidden from a player more than 16 tiles away while the stock is no more than the addition:
- * what a player sold in shows everywhere). `shopStock.generalStores` is the same kind of additions for every
+ * (the charter ships', hidden from a player more than 16 tiles away while the stock is no more than the addition's
+ * amount: what a player sold in on top of it shows everywhere, but a crossbow sold once the league's own are bought
+ * out stays hidden there, as the stock keeps no record of who sold it). `shopStock.generalStores` is the same kind of additions for every
  * general store ("added to general stores").
  */
 const Common = require("./Common.LeagueMode");

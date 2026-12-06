@@ -1333,3 +1333,27 @@ test("Dorgesh-Kaan chest loot and a six-cow window are overlay rows", () => {
   assert.deepEqual(overlay["4"]["steal-a-diamond-in-dorgesh-kaan"], { kind: "deed", event: "thieving:dorgesh-chest-looted", items: ["Uncut diamond"], count: 1 });
   assert.deepEqual(overlay["4"]["kill-6-cows-in-10-seconds"], { kind: "kill", npcs: ["Cow"], window: { count: 6, ticks: 16 } }, "10 seconds, as 5 is 8 ticks and 6 is 10");
 });
+
+test("the Zanaris advanced jutting wall completes 'Take the Advanced Shortcut to the Cosmic Altar'; the medium one does not (Trailblazer Reloaded)", () => {
+  const walker = character("cosmicshortcut");
+  const cross = (shortcut) => { for (const handler of custom["agility:obstacle"] ?? []) handler({ player: walker, objectId: 17002, shortcut, location: { x: 2400, y: 4404, z: 0 } }); };
+  cross("Jutting wall (Zanaris, medium)");
+  assert.ok(!completed(walker).includes("take-the-advanced-shortcut-to-the-cosmic-altar"));
+  cross("Jutting wall (Zanaris, advanced)");
+  assert.ok(completed(walker).includes("take-the-advanced-shortcut-to-the-cosmic-altar"));
+});
+
+test("a catspeak conversation with a cat and the Wise Old Man's shouted warning complete their tasks, nobody else's lines do (Trailblazer Reloaded)", () => {
+  const talker = character("catwom");
+  // A spoken line's deed lands when the player continues past it (`after`).
+  const say = (player, npcId, text) => { const event = { player, npcId, text }; for (const handler of custom["npc-dialogue:line"] ?? []) handler(event); event.after?.(); };
+  const line = (npcId, text) => say(talker, npcId, text);
+  line(8594, "How are you doing?"); // a cat
+  line(2108, "How are you doing?"); // the Wise Old Man's own id is no cat
+  assert.ok(completed(talker).includes("have-a-conversation-with-a-cat"));
+  line(2108, "EVEN IF SUCH A CREATURE WERE TO EXIST it would be terribly dangerous for you to get involved in its business.");
+  assert.ok(completed(talker).includes("have-the-wise-old-man-get-angry-with-you"));
+  const other = character("catwom2");
+  say(other, 8594, "Hey puss! Any news?");
+  assert.deepEqual(completed(other).filter((id) => /cat|wise/.test(id)), []);
+});

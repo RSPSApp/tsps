@@ -9,6 +9,7 @@
  },
  "addNpcs": {
   "$comment": "NPC ids the dumper doesn't map to their table: variants and versions it misses (added 2026-09-15, 'import missing NPC tables with corrected variant mappings'). An NPC the dump already maps gets the tables it lacks appended, in the order listed, so the dump's own first table stays the default (the zombie pirates' Medium Wilderness Diary table).",
+"12093": {"npc_id": 12093, "name": "Alomone", "cache_name": "Alomone", "wiki_page": "Alomone", "tables": ["alomone"], "$comment": "Hazeel Cult: the attackable Alomone; capture 106134 tick [17850] drops bones (526) where he dies."},
   "13489": {"npc_id": 13489, "name": "Zombie pirate", "cache_name": "Zombie pirate", "wiki_page": "Zombie pirate", "tables": ["zombie_pirate_2", "zombie_pirate"]},
   "13490": {"npc_id": 13490, "name": "Zombie pirate", "cache_name": "Zombie pirate", "wiki_page": "Zombie pirate", "tables": ["zombie_pirate_2", "zombie_pirate"]},
   "13491": {"npc_id": 13491, "name": "Zombie pirate", "cache_name": "Zombie pirate", "wiki_page": "Zombie pirate", "tables": ["zombie_pirate_2", "zombie_pirate"]},

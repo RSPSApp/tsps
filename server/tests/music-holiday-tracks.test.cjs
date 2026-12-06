@@ -12,6 +12,7 @@ const Holiday = require("../plugins/world/HolidayUnlocks.Music");
 let login = null;
 let listeners = {};
 let active = new Set();
+let completed = new Set();
 let unlocked = [];
 
 before(async () => {
@@ -22,6 +23,7 @@ before(async () => {
     onCustomEvent: (name, handler) => { listeners[name] = handler; },
     emitCustomEvent: (name, payload) => {
       if (name === "events:status") payload.active = active.has(payload.key);
+      if (name === "events:completed") payload.completed = completed.has(payload.completion);
       if (name === "music:unlock-track") unlocked.push(payload);
     },
   };
@@ -29,6 +31,7 @@ before(async () => {
 });
 
 const player = { name: "p" };
+const nameOf = (trackId) => core.Music.trackNames()[trackId];
 
 test("the cache's holiday tracks split into Easter, Halloween and Christmas", () => {
   const easter = Holiday.tracksFor(1), halloween = Holiday.tracksFor(2), christmas = Holiday.tracksFor(3);
@@ -38,22 +41,51 @@ test("the cache's holiday tracks split into Easter, Halloween and Christmas", ()
   assert.equal(easter.length + halloween.length + christmas.length, 20);
 });
 
-test("logging in during an active Christmas window unlocks its tracks", () => {
-  unlocked = [];
-  active = new Set(["christmas-2025"]);
-  login({ player });
-  assert.equal(unlocked.length, Holiday.tracksFor(3).length);
-  assert.ok(unlocked.every((event) => event.player === player && Holiday.tracksFor(3).includes(event.trackId)));
+test("the unlocked ids are the music track ids the Music plugin knows", () => {
+  assert.deepEqual(Holiday.tracksFor(1).map(nameOf).sort(), [
+    "Bunny's Sugar Rush", "Easter Jig", "Funny Bunnies", "Sunny Side Up",
+  ]);
+  assert.deepEqual(Holiday.tracksFor(2).map(nameOf).sort(), [
+    "Dies Irae", "Eve's Epinette", "Grimly Fiendish", "High Spirits", "Nox Irae", "Sea Minor Shanty",
+  ]);
+  assert.deepEqual(Holiday.tracksFor(3).map(nameOf).sort(), [
+    "A Festive Party", "All the Trimmings", "Diango's Little Helpers", "Dot's Yuletide", "Jungle Bells",
+    "Jungle Island Xmas", "Land of Snow", "Scrubfoot's Descent", "Sea Shanty Xmas", "Winter Funfair",
+  ]);
+  for (const type of [1, 2, 3]) for (const trackId of Holiday.tracksFor(type)) {
+    assert.equal(typeof nameOf(trackId), "string", `${trackId} is a music track id, not a DB row id`);
+  }
 });
 
-test("an event opening unlocks its tracks for online players", () => {
+test("logging in inside an active window alone unlocks nothing", () => {
   unlocked = [];
-  const original = core.World.getPlayers;
-  core.World.getPlayers = () => [player];
-  try {
-    listeners["events:active"]({ key: "easter-2026", active: true });
-  } finally {
-    core.World.getPlayers = original;
-  }
+  active = new Set(["christmas-2025"]);
+  completed = new Set();
+  login({ player });
+  assert.equal(unlocked.length, 0);
+});
+
+test("completing Christmas unlocks the previous years' tracks, not the current track", () => {
+  unlocked = [];
+  active = new Set(["christmas-2025"]);
+  completed = new Set(["christmas-2025"]);
+  login({ player });
+  assert.equal(unlocked.length, Holiday.tracksFor(3).length - 1);
+  assert.ok(!unlocked.some((event) => nameOf(event.trackId) === "All the Trimmings"),
+    "the current track is left to the Blue Moon Inn's music area");
+  assert.ok(unlocked.every((event) => event.player === player && event.silent === true));
+});
+
+test("a recorded completion unlocks that holiday's previous tracks for its player", () => {
+  unlocked = [];
+  listeners["events:completion-recorded"]({ player, completion: "easter-2026" });
   assert.equal(unlocked.length, Holiday.tracksFor(1).length);
+  assert.ok(unlocked.every((event) => event.player === player && event.silent === false));
+});
+
+test("an unknown completion or an event window opening unlocks nothing", () => {
+  unlocked = [];
+  listeners["events:completion-recorded"]({ player, completion: "christmas-2024" });
+  assert.equal(unlocked.length, 0);
+  assert.equal(listeners["events:active"], undefined, "the module no longer listens for window openings");
 });

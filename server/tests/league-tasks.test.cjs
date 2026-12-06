@@ -1348,11 +1348,12 @@ test("Trailblazer League 2020: Slayer points, Bigger and Badder, a Dorgesh-Kaan 
   emit("slayer:unlocked", { player, bit: 1, name: "Stop the Wyvern" });
   assert.ok(!completed(player).includes("unlock-bigger-and-badder"));
   emit("slayer:unlocked", { player, bit: 2, name: "Bigger and Badder" });
-  emit("slayer:task-completed", { player, master: 1 });
+  emit("slayer:points-earned", { player, points: 10 });
   emit("thieving:dorgesh-chest-looted", { player, itemId: core.ItemIdentifiers.UNCUT_DIAMOND });
   emit("zahur:unfinished-made", { player, amount: 600 });
-  assert.ok(!completed(player).includes("have-zahur-make-1-000-unfinished-potions-at-once"));
   emit("zahur:unfinished-made", { player, amount: 400 });
+  assert.ok(!completed(player).includes("have-zahur-make-1-000-unfinished-potions-at-once"), "two visits do not add up: 'in one go'");
+  emit("zahur:unfinished-made", { player, amount: 1000 });
   for (const id of ["earn-some-slayer-points", "unlock-bigger-and-badder", "steal-a-diamond-in-dorgesh-kaan-misthalin", "steal-a-diamond-in-dorgesh-kaan-asgarnia", "have-zahur-make-1-000-unfinished-potions-at-once"]) {
     assert.ok(completed(player).includes(id), id);
   }

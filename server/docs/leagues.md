@@ -2933,7 +2933,7 @@ it does not establish client audio rendering or a natural end-to-end World login
 
 ### Trailblazer League 2020 small tasks
 
-`earn-some-slayer-points` (`slayer:task-completed`), `unlock-bigger-and-badder` (`slayer:unlocked`, the shop entry's cache name), both Dorgesh-Kaan diamond tasks (`thieving:dorgesh-chest-looted`) and `have-zahur-make-1-000-unfinished-potions-at-once` (`zahur:unfinished-made`, summed) are overlay rows in `league-task-triggers.json` `"2"`, from the same events the other leagues' rows use.
+`earn-some-slayer-points` (the new `slayer:points-earned`, emitted by `Tasks.Slayer.js` when a task's points are granted: not Turael's, the free tasks', or another plugin's grant), `unlock-bigger-and-badder` (`slayer:unlocked`, the shop entry's cache name), both Dorgesh-Kaan diamond tasks (`thieving:dorgesh-chest-looted`) and `have-zahur-make-1-000-unfinished-potions-at-once` (`zahur:unfinished-made` with `atLeast: { amount: 1000 }`: one batch, "in one go") are overlay rows in `league-task-triggers.json` `"2"`, from the same events the other leagues' rows use.
 
 The timed 2020 tasks: the Theatre of Blood in 20:00 and 16:00 (`tob:completed` now carries the challenge `ticks` and party `size`; three players or fewer, 2,000 and 1,600 ticks) and the Nightmare in 3:00 (a new `nightmare:killed` { phosani, ticks, team } from `Fight.Nightmare.js`; five players or fewer, 300 ticks, not Phosani's).
 

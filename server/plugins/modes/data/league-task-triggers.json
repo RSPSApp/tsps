@@ -603,7 +603,6 @@
     "kill-6-cows-in-10-seconds": {"kind": "kill", "npcs": ["Cow"], "window": {"count": 6, "ticks": 16}},
     "transform-into-uri": {"kind": "emote", "slots": [45], "count": 1},
     "flex-in-front-of-the-guns": {"kind": "emote", "slots": [40], "near": {"npcs": ["'The Guns'"], "distance": 3}, "count": 1},
-    "have-a-conversation-with-a-cat": {"kind": "npc-op", "npcs": ["Cat"], "option": "talk-to", "count": 1},
     "read-a-clueless-scroll": {"kind": "item-op", "items": ["Clueless scroll"], "option": "read", "count": 1},
     "use-a-lever-to-teleport-to-edgeville": {"kind": "deed", "event": "levers:landed", "where": {"objectId": 1815, "option": "edgeville"}, "count": 1},
     "reach-the-lighthouse-via-stepping-stones": {"kind": "deed", "event": "agility:obstacle", "where": {"shortcut": "Basalt rocks (Lighthouse)", "objectId": 4559}, "count": 1},

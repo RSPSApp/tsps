@@ -5007,7 +5007,7 @@ test("Leagues IV gaps 4: Barrows sets worn together over time, and a kill in Kar
   assert.ok(done(f, "kill-a-creature-in-mount-karuulm"), f.messages.join(" | "));
 });
 
-test("Trailblazer Reloaded: transform into Uri, flex by The Guns, talk to a cat", async (t) => {
+test("Trailblazer Reloaded: transform into Uri, flex by The Guns", async (t) => {
   core.RegionManager.loadMapFiles(3210, 3420);
   const f = pactsCharacter(t, [3210, 3420, 0], [1]);
   f.player.setAttribute("league:type", 4);
@@ -5021,9 +5021,6 @@ test("Trailblazer Reloaded: transform into Uri, flex by The Guns, talk to a cat"
   const guns = npcAt(t, f, "'The Guns'", 2, 0);
   await emote(f, 40);
   assert.ok(done(f, "flex-in-front-of-the-guns"), `${guns ? "beside The Guns" : ""} ${f.messages.slice(-3)}`);
-  const cat = npcBeside(t, f, "Cat", "talk-to");
-  await send(f, { type: "npc_option", index: cat.npc.getIndex(), clickType: cat.clickType }, 4);
-  assert.ok(done(f, "have-a-conversation-with-a-cat"), f.messages.join(" | "));
 });
 
 test("Leagues IV gaps 3: a Clueless scroll read, the Keep lever's Edgeville pull that lands, the last lighthouse jump and a matching tribal mask and Broodoo shield", async (t) => {

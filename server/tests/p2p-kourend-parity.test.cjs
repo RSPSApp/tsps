@@ -186,7 +186,7 @@ test('Getting Ahead overnight flour fade advances at2 ticks and waits for Contin
 test('Getting Ahead mounts over6 nails and rewards after24-tick private inspection with exact recorded camera rates',(t)=>{
   t.mock.method(Math,'random',()=>0.999);
   const h=harness('GettingAhead'),p=player();h.quest.setStage(p,30);p.moveTo(new core.Location(1238,3683,0));for(const [id,n]of[[I.BLOODY_HEAD,1],[I.PLANK,2],[I.IRON_NAILS,6],[I.HAMMER,1],[I.SAW,1]])p.items.set(id,n);
-  h.namedObjects.get('Mounted Head Space').Build({player:p,objectId:20858});h.tick(5);assert.equal(p.items.get(I.IRON_NAILS),1);assert.equal(p.items.get(I.PLANK),2);h.tick(2);assert.equal(h.quest.getStage(p),32);assert.equal(p.items.get(I.PLANK),0);
+  h.namedObjects.get('Mounted Head Space').Build({player:p,objectId:20858});assert.equal(p.prompt.title,'Mount the bloody head?');h.choose(p,'Yes.');h.tick(5);assert.equal(p.items.get(I.IRON_NAILS),1);assert.equal(p.items.get(I.PLANK),2);h.tick(2);assert.equal(h.quest.getStage(p),32);assert.equal(p.items.get(I.PLANK),0);
   h.talk(p,N.GORDON);h.continueUntil(p,()=>p.text.includes("let's have a look"));p.manager.advance();h.tick(3);const scene=p.getArea();assert.ok(scene instanceof core.TemplatedInstanceArea);h.tick(1);const camera=scene.sourceTile(1238,3677),look=scene.sourceTile(1239,3683);
   assert.deepEqual(p.log.find(row=>row[0]==='sendCameraMoveTo'),['sendCameraMoveTo',camera.x,camera.y,420,{rate:232,rate2:100,heightRelative:false}]);assert.deepEqual(p.log.find(row=>row[0]==='sendCameraLookAt'),['sendCameraLookAt',look.x,look.y,40,{rate:232,rate2:100,heightRelative:false}]);
   h.tick(15);assert.equal(p.getArea(),null);assert.equal(h.quest.getStage(p),32);h.tick(4);assert.equal(h.quest.isComplete(p),false);h.tick(1);assert.equal(h.quest.getStage(p),34);assert.equal(p.items.get(I.COINS),3000);assert.equal(p.blocked,false);assert.equal(p.untargetable,false);
@@ -237,10 +237,27 @@ test('Getting Ahead bending consumes nails without consuming the head/planks; st
   let random=0;t.mock.method(Math,'random',()=>random);
   const h=harness('GettingAhead'),p=player();h.quest.setStage(p,30);p.level=26;p.moveTo(new core.Location(1238,3683,0));
   for(const[id,n]of[[I.BLOODY_HEAD,1],[I.PLANK,2],[I.IRON_NAILS,6],[I.HAMMER,1],[I.SAW,1]])p.items.set(id,n);
-  const build=()=>h.namedObjects.get('Mounted Head Space').Build({player:p,objectId:20858});build();h.tick(7);assert.equal(h.quest.getStage(p),30);assert.equal(p.items.get(I.IRON_NAILS),0);assert.equal(p.items.get(I.PLANK),2);assert.equal(p.items.get(I.BLOODY_HEAD),1);assert.equal(p.messages.filter(text=>text==='You bend the nail.').length,6);assert.equal(p.blocked,false);
+  const build=()=>{h.namedObjects.get('Mounted Head Space').Build({player:p,objectId:20858});if(p.prompt)h.choose(p,'Yes.');};build();h.tick(7);assert.equal(h.quest.getStage(p),30);assert.equal(p.items.get(I.IRON_NAILS),0);assert.equal(p.items.get(I.PLANK),2);assert.equal(p.items.get(I.BLOODY_HEAD),1);assert.equal(p.log.filter(row=>row[0]==='sendTypedMessage'&&row[1]===core.ChatType.SPAM&&row[2]==='You bend the nail.').length,6);assert.equal(p.blocked,false);
   random=0.2;p.level=99;p.items.set(I.IRON_NAILS,6);build();h.tick(7);assert.equal(h.quest.getStage(p),32);
   const q=player();h.quest.setStage(q,30);q.level=26;q.moveTo(p.getLocation());for(const[id,n]of[[I.BLOODY_HEAD,1],[I.PLANK,2],[I.BRONZE_NAILS,10],[I.RUNE_NAILS,6],[I.HAMMER,1],[I.SAW,1]])q.items.set(id,n);
-  h.namedObjects.get('Mounted Head Space').Build({player:q,objectId:20858});h.tick(7);assert.equal(h.quest.getStage(q),32);assert.equal(q.items.get(I.RUNE_NAILS),0);assert.equal(q.items.get(I.BRONZE_NAILS),10);
+  h.namedObjects.get('Mounted Head Space').Build({player:q,objectId:20858});h.choose(q,'Yes.');h.tick(7);assert.equal(h.quest.getStage(q),32);assert.equal(q.items.get(I.RUNE_NAILS),0);assert.equal(q.items.get(I.BRONZE_NAILS),10);
+});
+
+test('Getting Ahead farm searches use the captured option menus and item boxes',()=>{
+  const h=harness('GettingAhead'),p=player();h.quest.setStage(p,26);
+  h.clicks.get(core.ObjectIdentifiers.SHELVES_119)({player:p,objectId:core.ObjectIdentifiers.SHELVES_119});assert.equal(p.prompt.title,'There are some containers of dye on the shelves.');assert.deepEqual(p.prompt.options,['Take some red dye.','Take some yellow dye.','Do nothing.']);
+  h.choose(p,'Take some yellow dye.');assert.equal(p.items.get(I.YELLOW_DYE),1);assert.equal(p.text,'You take some yellow dye from the shelves.');assert.ok(p.log.some(row=>row[0]==='sendItemOnInterfaces'&&row[2]===I.YELLOW_DYE));
+  h.clicks.get(core.ObjectIdentifiers.WORKBENCH_19)({player:p,objectId:core.ObjectIdentifiers.WORKBENCH_19});assert.equal(p.prompt.title,'There are some iron nails on the workbench.');h.choose(p,'Do nothing.');assert.equal(p.items.get(I.IRON_NAILS),undefined);
+  h.clicks.get(core.ObjectIdentifiers.WORKBENCH_19)({player:p,objectId:core.ObjectIdentifiers.WORKBENCH_19});h.choose(p,'Take the nails.');assert.equal(p.items.get(I.IRON_NAILS),20);assert.equal(p.text,'You take some iron nails from the workbench.');
+  h.quest.setStage(p,30);h.namedObjects.get('Mounted Head Space').Build({player:p,objectId:20858});assert.equal(p.prompt,null);assert.match(p.messages.at(-1),/You need a Saw, a Hammer, a Bloody Head, 2 Planks and 6 Nails of any kind/);
+});
+
+test('Getting Ahead shows the fur-head aside as the captured item box',()=>{
+  const h=harness('GettingAhead'),p=player();h.quest.setStage(p,24);
+  const action={player:p,npcId:N.GORDON,stepId:'aLxamJ',text:"It really doesn't, but you let Gordon continue.",handled:false};h.api.emitCustomEvent('npc-dialogue:action',action);
+  assert.equal(action.handled,true);assert.deepEqual(action.steps,[{type:'message',text:action.text,id:'aLxamJ:box'}]);
+  const message={player:p,npcId:N.GORDON,stepId:'aLxamJ:box',kind:'message',text:action.text,handled:false};h.api.emitCustomEvent('npc-dialogue:action',message);
+  assert.deepEqual(message.box,{items:[25149]});assert.equal(message.steps,undefined);
 });
 
 function tanningHarness(){const h=harness('GettingAhead');require('../plugins/npcs/Tanning.plugin').register(h.api);return h;}
@@ -320,7 +337,7 @@ test('Garden preserves the recorded mesbox chat plus native item-dialogue pair',
 
 test('Getting Ahead rejects noted/placeholder tools and accepts equipped Amy saw and Imcando hammer',(t)=>{
   t.mock.method(Math,'random',()=>0.999);const h=harness('GettingAhead'),p=player();h.quest.setStage(p,30);p.moveTo(new core.Location(1238,3683,0));for(const[id,n]of[[I.BLOODY_HEAD,1],[I.PLANK,2],[I.IRON_NAILS,6],[I.HAMMER,1],[I.SAW_2,1],[I.SAW_3,1]])p.items.set(id,n);
-  const build=()=>h.namedObjects.get('Mounted Head Space').Build({player:p,objectId:20858});build();h.tick(7);assert.equal(h.quest.getStage(p),30);assert.equal(p.items.get(I.IRON_NAILS),6);
+  const build=()=>{h.namedObjects.get('Mounted Head Space').Build({player:p,objectId:20858});if(p.prompt)h.choose(p,'Yes.');};build();h.tick(7);assert.equal(h.quest.getStage(p),30);assert.equal(p.items.get(I.IRON_NAILS),6);
   p.items.delete(I.HAMMER);p.weapon=I.AMYS_SAW;p.shield=I.IMCANDO_HAMMER_OFF_HAND_;build();h.tick(7);assert.equal(h.quest.getStage(p),32);assert.equal(p.weapon,I.AMYS_SAW);assert.equal(p.shield,I.IMCANDO_HAMMER_OFF_HAND_);
 });
 

@@ -35,6 +35,8 @@ module.exports = {
     require("./leaguerelics/Toggles.LeagueRelics")(api);
     require("./leaguerelics/Hotfoot.LeagueRelics")(api);
     require("./leaguerelics/Woodsman.LeagueRelics")(api);
+    // Before Endless Harvest: its doubling banks what Infernal Gathering has burnt, smelted or cooked.
+    require("./leaguerelics/InfernalGathering.LeagueRelics")(api);
     require("./leaguerelics/EndlessHarvest.LeagueRelics")(api);
     require("./leaguerelics/Trickster.LeagueRelics")(api);
     require("./leaguerelics/PowerMiner.LeagueRelics")(api);
@@ -59,6 +61,7 @@ module.exports = {
     require("./leaguerelics/BankersNote.LeagueRelics")(api);
     require("./leaguerelics/ClueCompass.LeagueRelics")(api);
     require("./leaguerelics/TotalRecall.LeagueRelics")(api);
+    require("./leaguerelics/CrystalOfMemories.LeagueRelics")(api);
     require("./leaguerelics/Grimoire.LeagueRelics")(api);
     require("./leaguerelics/BankHeist.LeagueRelics")(api);
     require("./leaguerelics/ArcaneGrimoire.LeagueRelics")(api);
@@ -83,5 +86,6 @@ module.exports = {
     // The Knapsack hears gathering after Hotfoot's processing (attached above) and before its delivery.
     require("../items/storage/Knapsack.StorageItems").gathering(api, { product: require("./leaguerelics/Hotfoot.LeagueRelics").product });
     require("./leaguerelics/Hotfoot.LeagueRelics").late(api);
+    require("./leaguerelics/InfernalGathering.LeagueRelics").late(api);
   },
 };

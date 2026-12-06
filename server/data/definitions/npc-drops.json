@@ -1,12 +1,12 @@
 {
   "meta": {
-    "generated": "2026-11-28",
+    "generated": "2026-12-05",
     "source": "https://oldschool.runescape.wiki",
     "license": "CC BY-NC-SA 3.0 \u2014 content from the Old School RuneScape Wiki",
     "id_space": "osrs cache ids (item and npc ids from the osrsreboxed databases)",
-    "npc_count": 3237,
+    "npc_count": 3241,
     "table_count": 1142,
-    "table_refs": 3261,
+    "table_refs": 3265,
     "wiki_pages_scanned": 1663,
     "shared_tables": [
       "combatHerb",
@@ -256410,6 +256410,14 @@
         "tribeswoman"
       ]
     },
+    "11976": {
+      "npc_id": 11976,
+      "name": "Alomone",
+      "wiki_page": "Alomone",
+      "tables": [
+        "alomone"
+      ]
+    },
     "11992": {
       "npc_id": 11992,
       "name": "Artio",
@@ -256629,6 +256637,31 @@
       "wiki_page": "Snake (desert)",
       "tables": [
         "snake_desert"
+      ]
+    },
+    "12092": {
+      "npc_id": 12092,
+      "name": "Alomone",
+      "wiki_page": "Alomone",
+      "tables": [
+        "alomone"
+      ]
+    },
+    "12093": {
+      "npc_id": 12093,
+      "name": "Alomone",
+      "cache_name": "Alomone",
+      "wiki_page": "Alomone",
+      "tables": [
+        "alomone"
+      ]
+    },
+    "12094": {
+      "npc_id": 12094,
+      "name": "Alomone",
+      "wiki_page": "Alomone",
+      "tables": [
+        "alomone"
       ]
     },
     "12095": {

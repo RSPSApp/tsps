@@ -271,6 +271,8 @@ const AXES = [
   axe(ItemIds.INFERNAL_AXE_OR__3, 61, 7, 8778, { requiredFiremaking: 85, speed: 0.3 }),
   // The league's Echo axe (Wiki): a crystal axe with no requirement.
   axe(ItemIds.ECHO_AXE, 1, 7, 8324),
+  // Trailblazer Reloaded's Infernal Gathering axe (custom item 50003, Wiki): the same, with no requirement.
+  axe(50003, 1, 7, 8324),
 ];
 
 // OSRS Wiki "cut chance" charts: [low, high] per axe tier (bronze, iron, steel, black, mithril,
@@ -1648,6 +1650,10 @@ function requestedAxe(event) {
     : candidate && choppingAxeEligible(candidate) && canUseAxe(event.player, candidate) ? candidate : null;
 }
 
+function countRequestedLog({ player }) {
+  if (player) countLog(player);
+}
+
 function pauseWoodcutting(event) {
   pauseForLevelUp(event, activeSessionsRef, (player) => stopWoodcutting(activeSessionsRef, player, false));
 }
@@ -1709,6 +1715,8 @@ module.exports = {
     api.persistAttribute(LOGS_CHOPPED_ATTRIBUTE, 0);
     api.onPlayerLogin(sendLogsChopped);
     api.onCustomEvent("woodcutting:logs-chopped", answerLogsChopped);
+    // A log cut outside this plugin counts too (Animal Magnetism's undead twigs: tracking_logs_chopped moves with each).
+    api.onCustomEvent("woodcutting:count-log", countRequestedLog);
     api.onCustomEvent("equipment:effects", addLumberjackSetText);
 
     api.onItemFirstAction((event) => {

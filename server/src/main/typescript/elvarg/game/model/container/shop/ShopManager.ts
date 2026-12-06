@@ -673,7 +673,7 @@ export class ShopManager {
      * takes no slot, so it can't be bought either.
      */
     private static stockVisible(player: any, shop: RuntimeShop, itemId: number): boolean {
-        const request = { player, shopId: shop.definition.getId(), shopName: shop.definition.getName(), itemId, visible: true };
+        const request = { player, shopId: shop.definition.getId(), shopName: shop.definition.getName(), itemId, amount: shop.stock.get(itemId) ?? 0, visible: true };
         PluginManager.emitCustomEvent("shop:stock-visible", request);
         return request.visible !== false;
     }

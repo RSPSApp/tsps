@@ -100,6 +100,17 @@ function dieInDream(player, phosani) {
 
 const text = (p, name) => p.sent.texts.get(cache.getComponentId(`nightmare_scoreboard:${name}`));
 
+test('a won fight tells a league the kill: the duration in ticks, the team size, and whether it was Phosani', (t) => {
+  const killed = [];
+  const emit = Common.api.emitCustomEvent.bind(Common.api);
+  t.mock.method(Common.api, 'emitCustomEvent', (name, event) => { if (name === 'nightmare:killed') killed.push(event); return emit(name, event); });
+  const [one, two] = [realPlayer(t), realPlayer(t)];
+  kill([one, two], false, 280);
+  kill(one, true, 190);
+  assert.deepEqual(killed.map(({ player, phosani, ticks, team }) => [player, phosani, ticks, team]),
+    [[one, false, 280, 2], [two, false, 280, 2], [one, true, 190, 1]]);
+});
+
 test('the Nightmare board: a new reader sees the cache title, zeros and "-"', (t) => {
   const p = realPlayer(t);
   assert.equal(click(p, NIGHTMARE_BOARD), true);

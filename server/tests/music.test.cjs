@@ -793,6 +793,29 @@ test('login unlocks what completed quests should have, without announcing it', a
   completedQuests = new Set();
 });
 
+test('a completed holiday is backfilled into the login varps it is sent with', async () => {
+  await setup();
+  const Holiday = require('../plugins/world/HolidayUnlocks.Music');
+  const previous = handlers.get('events:completed') ?? [];
+  handlers.set('events:completed', [...previous, (request) => {
+    if (request.completion === 'christmas-2025') request.completed = true;
+  }]);
+  try {
+    const player = makePlayer();
+    for (const handler of loginHandlers) handler({ player });
+    const backfilled = Holiday.tracksFor(3).filter((id) => trackNames[id] !== 'All the Trimmings');
+    for (const id of backfilled) {
+      const slot = catalog.slotByTrackId[id];
+      const sent = player.configs.filter(([varp]) => varp === slot.varp).at(-1)?.[1];
+      assert.ok(sent !== undefined && (sent & (1 << slot.bit)) !== 0,
+        `track ${id} is in the login varps`);
+    }
+    assert.deepEqual(player.messages, [], 'the backfill is silent');
+  } finally {
+    handlers.set('events:completed', previous);
+  }
+});
+
 test('every quest a cache hint names is a registered quest, or a known missing one', async () => {
   await setup();
   const fs = require('node:fs');

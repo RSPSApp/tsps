@@ -3,6 +3,7 @@ const path = require("path");
 const Progress = require("./Progress.Music");
 const QuestUnlocks = require("./QuestUnlocks.Music");
 const Playlists = require("./Playlists.Music");
+const HolidayUnlocks = require("./HolidayUnlocks.Music");
 
 const COINS = 995;
 const CAPE_PRICE = 99000;
@@ -371,6 +372,9 @@ function playChurchOrgan({ player }) {
 
 function onMusicLogin({ player }) {
   unlockCompletedQuestTracks(player);
+  // Silent holiday backfill must run before the varps are sent, or completed players see the
+  // tracks as locked until their next login.
+  HolidayUnlocks.onLogin({ player });
   syncMusicVarps(player);
   Playlists.send(player);
   // "Default to area music mode on login", on unless the player turned it off.

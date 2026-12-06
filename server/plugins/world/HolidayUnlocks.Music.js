@@ -90,7 +90,6 @@ function onCompletionRecorded(event) {
 
 function attachHolidayUnlocks(pluginApi) {
   init(pluginApi);
-  api.onPlayerLogin(onLogin);
   api.onCustomEvent("events:completion-recorded", onCompletionRecorded);
 }
 

@@ -9,7 +9,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const core = PluginManager.getCoreApi();
 const Holiday = require("../plugins/world/HolidayUnlocks.Music");
 
-let login = null;
+
 let listeners = {};
 let active = new Set();
 let completed = new Set();
@@ -19,7 +19,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   const api = {
     core,
-    onPlayerLogin: (handler) => { login = handler; },
+
     onCustomEvent: (name, handler) => { listeners[name] = handler; },
     emitCustomEvent: (name, payload) => {
       if (name === "events:status") payload.active = active.has(payload.key);
@@ -61,7 +61,7 @@ test("logging in inside an active window alone unlocks nothing", () => {
   unlocked = [];
   active = new Set(["christmas-2025"]);
   completed = new Set();
-  login({ player });
+  Holiday.onLogin({ player });
   assert.equal(unlocked.length, 0);
 });
 
@@ -69,7 +69,7 @@ test("completing Christmas unlocks the previous years' tracks, not the current t
   unlocked = [];
   active = new Set(["christmas-2025"]);
   completed = new Set(["christmas-2025"]);
-  login({ player });
+  Holiday.onLogin({ player });
   assert.equal(unlocked.length, Holiday.tracksFor(3).length - 1);
   assert.ok(!unlocked.some((event) => nameOf(event.trackId) === "All the Trimmings"),
     "the current track is left to the Blue Moon Inn's music area");

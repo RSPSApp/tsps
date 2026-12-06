@@ -4,10 +4,14 @@
  * ticks after it appeared). Take on the pile gives snowballs in batches of 3: the first 2 ticks after starting, then
  * every 4 (Wiki), and delays the skilling timer 3 ticks, the F2P tick-manipulation method (Wiki Tick_manipulation).
  * One pile per 8x8 zone, and the zone needs a tick clear before the next (Wiki). The hat's Prance animation is the
- * cache's gub_reindeer_emote and the snowball-making animation the Christmas event's; neither is captured. Snow-
- * restricted areas (Soul Wars, Fairy rings ...) and tiles that already hold scenery are not checked.
+ * cache's gub_reindeer_emote and the snowball-making animation the Christmas event's; neither is captured. Snow does
+ * not fall on a tile that already holds scenery (fairy rings, the Puro-Puro portal ...; Wiki, Snow: Prohibited areas),
+ * and the hat then says "This is not an appropriate place to play with your hat!". Ours: Soul Wars and the other
+ * listed areas without such scenery are not checked. Take stops when the player leaves the pile's reach, as the
+ * Christmas dinner's snowball pile does (it shares that reach check).
  */
 const SkillActions = require("../../skills/SkillActions");
+const { reachable } = require("../../world/seasonal/Snow.ChristmasDinner");
 
 const PILE_IDS = [15615, 15616, 15617, 26703, 26704];
 const SNOWBALL = 10501;
@@ -17,6 +21,8 @@ const FIRST_BATCH_TICKS = 2;
 const BATCH_TICKS = 4;
 const BATCH = 3;
 const MESSAGE = "You made some snow fall!";
+const HAT_REFUSAL = "This is not an appropriate place to play with your hat!";
+const SCENERY_TYPES = [10, 11];
 
 let api = null;
 let core = null;
@@ -27,12 +33,25 @@ const sessions = new Map();
 const zoneKey = (location, area) => `${location.getX() >> 3},${location.getY() >> 3},${location.getZ()},${area ? 1 : 0}`;
 const later = (ticks, run) => core.TaskManager.submit(new core.CountdownTask(null, ticks, run));
 
-/** The pile starts to fall: `player` stands where it will land in 7 ticks. */
-function conjure(player) {
+/** Snow needs a bare tile: no scenery (type 10 or 11) in the map or among the runtime objects. */
+function fallsAt(player, location) {
+  const area = player.getPrivateArea();
+  const isScenery = (object) => SCENERY_TYPES.includes(object.getType());
+  return !core.MapObjects.getObjectsAt(location, area).some(isScenery)
+    && !core.ObjectManager.objectsAt(location).some((object) => object.getPrivateArea() === area && isScenery(object));
+}
+
+/** The pile starts to fall: `player` stands where it will land in 7 ticks. False (and the hat's line) where snow can't fall. */
+function conjure(player, hat = false) {
+  if (hat && !fallsAt(player, player.getLocation())) {
+    player.sendMessage(HAT_REFUSAL);
+    return false;
+  }
   later(APPEAR_TICKS, () => {
     if (!player.isRegistered() || player.getHitpoints() <= 0) return;
     const location = player.getLocation().clone();
     const area = player.getPrivateArea();
+    if (!fallsAt(player, location)) return;
     const key = zoneKey(location, area);
     if (zones.has(key)) return;
     zones.add(key);
@@ -48,6 +67,7 @@ function conjure(player) {
       later(1, () => zones.delete(key));
     });
   });
+  return true;
 }
 
 function stop(player) {
@@ -57,16 +77,18 @@ function stop(player) {
 /** Take: batches of 3 snowballs, the first 2 ticks in then every 4, until the pile melts or the player leaves. */
 function take({ player, object }) {
   if (!piles.has(object)) return false;
+  if (!player.isRegistered() || player.getHitpoints() <= 0 || player.busy() || !reachable(api, player, object)) return true;
   stop(player);
   SkillActions.delaySkilling(api, player, 3);
   const seq = core.CacheDefinitions.getSeqId("gub_xmas_human_snowball_making");
   let tick = 0;
-  const animate = () => player.performAnimation(new core.Animation(seq));
+  let animation = null;
+  const animate = () => { animation = new core.Animation(seq); player.performAnimation(animation); };
   const task = new (class extends core.Task {
     constructor() { super(1, player.getIndex(), false); }
     execute() {
       if (sessions.get(player) !== this) return this.stop();
-      if (!player.isRegistered() || player.getHitpoints() <= 0 || !piles.has(object) || player.busy()) return this.stop();
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || !piles.has(object) || player.busy() || !reachable(api, player, object)) return this.stop();
       ++tick;
       if (tick >= FIRST_BATCH_TICKS && (tick - FIRST_BATCH_TICKS) % BATCH_TICKS === 0) {
         const batch = new core.Item(SNOWBALL, BATCH);
@@ -78,7 +100,9 @@ function take({ player, object }) {
     }
     stop() {
       super.stop();
-      if (sessions.get(player) === this) sessions.delete(player);
+      if (sessions.get(player) !== this) return;
+      sessions.delete(player);
+      if (player.getAnimation() === animation) player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
     }
   })();
   sessions.set(player, task);

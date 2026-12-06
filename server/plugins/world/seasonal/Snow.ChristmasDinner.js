@@ -52,4 +52,4 @@ function take(api,{player,object}){
   return true;
 }
 
-module.exports={take,clear,cancelAll};
+module.exports={take,clear,cancelAll,reachable};

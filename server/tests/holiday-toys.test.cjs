@@ -9,7 +9,7 @@ const {ItemActionPacketListener:Items}=require('../dist/net/packet/impl/ItemActi
 const toys=require('../plugins/items/data/holiday-toys.json');
 let core,c;
 before(async()=>{
- await CachePipeline.initialize(path.resolve(__dirname,'..'));core=PM.getCoreApi();c=core.CacheDefinitions;
+ await CachePipeline.initialize(path.resolve(__dirname,'..'));core=PM.getCoreApi();c=core.CacheDefinitions;core.ObjectDefinition.init();
  require('../plugins/world/HolidayRewards.plugin.js').register(PM.createApi('HolidayRewards'));
  require('../plugins/items/HolidayToys.plugin.js').register(PM.createApi('HolidayToys'));
 });
@@ -98,4 +98,27 @@ test('a snow globe makes a Snow pile 7 ticks later that lasts 24, one per zone; 
  tick(3);assert.equal(p.getInventory().getAmount(10501),3);tick(1);assert.equal(p.getInventory().getAmount(10501),6,'then every 4');
  tick(30);assert.equal(Snow._test.piles.size,0,'melted');
  now+=600;click(p,container,slot,'Snow');tick(8);assert.equal(Snow._test.piles.size,1,'a new pile once the zone has been clear');
+});
+
+test('Take stops when the player leaves the pile, and snow will not fall on a tile with scenery (the hat says so)',(t)=>{
+ let now=2e9;t.mock.method(Date,'now',()=>now);
+ const Snow=require('../plugins/items/holidaytoys/Snow.HolidayToys.js'),tick=n=>{for(let i=0;i<n;i++)core.TaskManager.process();};
+ const {p,container,slot,log}=player('xmas16_snowglobe');
+ p.setLocation(new core.Location(3230,3230,0));p.setRegistered(true);
+ click(p,container,slot,'Snow');tick(7);
+ const [pile]=[...Snow._test.piles];assert.ok(pile,'a pile fell');
+ Snow._test.take({player:p,object:pile});
+ tick(1);p.setLocation(new core.Location(3260,3260,0));tick(12);
+ assert.equal(p.getInventory().getAmount(10501),0,'nothing from a pile that is out of reach');
+ tick(30);
+ // A tile that holds scenery: no snow, and the hat refuses with its line, without the Prance.
+ const scenery=new core.GameObject(core.ObjectIdentifiers.ALTAR_55,new core.Location(3240,3240,0),10,0,null);
+ core.ObjectManager.register(scenery,true);
+ const hat=player('xmas16_snowglobe');hat.p.setLocation(new core.Location(3240,3240,0));hat.p.setRegistered(true);
+ click(hat.p,hat.container,hat.slot,'Snow');tick(8);
+ assert.equal(Snow._test.piles.size,0,'no snow on scenery');
+ hat.p.getEquipment().setItem(core.Equipment.HEAD_SLOT,new core.Item(core.ItemIdentifiers.REINDEER_HAT,1));
+ click(hat.p,hat.p.getEquipment(),core.Equipment.HEAD_SLOT,'Prance');
+ assert.ok(hat.log.messages.includes('This is not an appropriate place to play with your hat!'),hat.log.messages.join(' | '));
+ core.ObjectManager.deregister(scenery,true);
 });

@@ -173,8 +173,8 @@ function useToy(api, event) {
     mapAnim(player, action);
     if (action.snow) Snow.conjure(player);
   } else if (action.kind === "snowhat") {
+    if (!Snow.conjure(player, true)) return;
     player.performAnimation(new core.Animation(action.seq));
-    Snow.conjure(player);
   }
   else if (action.kind === "chase") {
     if (hellRatNearby(player, action)) swap(player, container, item, action.to);

@@ -59,9 +59,9 @@ const swarmers = new WeakSet();
  * from `onNpcDeath` is never encoded, its removal being queued on the same tick).
  */
 function dying({ npc }) {
-  if (!isLesserDemon(npc) || swarm.has(npc) || swarmed) return;
-  const killer = npc.getCombat?.().getKiller?.(true);
-  if (!Common.isPlaying(killer) || !inTower(npc.getLocation())) return;
+  if (!isLesserDemon(npc) || swarm.has(npc) || swarmed || !inTower(npc.getLocation())) return;
+  // Not cleared: the death task reads the damage record after this, and without it the death has no killer.
+  if (!Common.isPlaying(npc.getCombat?.().getKiller?.(false))) return;
   swarmed = true;
   swarmers.add(npc);
   npc.forceChat(LINE);

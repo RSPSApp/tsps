@@ -79,3 +79,32 @@ test("another floor's demon, or a main character's kill, does not start it", () 
   for (const npc of [other, main]) { dying({ npc }); died({ npc }); }
   assert.deepEqual([other.said, main.said, spawned.length], [null, null, count]);
 });
+
+test("a real npc death still has its killer after the swarm line, so the swarm spawns", (t) => {
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const { TaskManager } = require("../dist/game/task/TaskManager");
+  const { NPC } = require("../dist/game/entity/impl/npc/NPC");
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const killer = new Player(null);
+  killer.setUsername("swarmkiller");
+  killer.setProfile("gridmaster");
+  killer.setRegistered(true);
+  const sender = new Proxy({}, { get: () => () => sender });
+  killer.getPacketSender = () => sender;
+  const { emitNpcBeforeDeath, emitNpcDeath } = PluginManager;
+  const deaths = [];
+  PluginManager.emitNpcBeforeDeath = (event) => (dying(event), false);
+  PluginManager.emitNpcDeath = (event) => (deaths.push(event.killer), died(event));
+  t.after(() => {
+    Object.assign(PluginManager, { emitNpcBeforeDeath, emitNpcDeath });
+    killer.setRegistered(false);
+  });
+  Swarm._test.reset();
+  const npc = new NPC(2005, new Location(3110, 3157, 2));
+  const count = spawned.length;
+  npc.getCombat().addDamage(killer, 10);
+  npc.appendDeath();
+  for (let tick = 0; tick < 12; tick++) TaskManager.process();
+  assert.deepEqual(deaths, [killer]);
+  assert.ok(spawned.length >= count + 4, "the swarm spawned");
+});

@@ -39,6 +39,11 @@ function harvested(skill) {
 function gather(request) {
   const { player, itemId, amount, skill, xp } = request;
   if (!harvested(skill) || !active(player)) return;
+  // Infernal Gathering burnt the logs, both sets of them: no banking, but the extra log's XP.
+  if (request.consumed) {
+    if (xp > 0) player.getSkillManager().addExperiences(skill, xp * (effect.multiplier - 1));
+    return;
+  }
   const left = Math.max(0, amount - request.stored);
   const extra = amount * (effect.multiplier - 1);
   let placed = 0;
@@ -50,6 +55,8 @@ function gather(request) {
     if (placed > 0) player.getInventory().adds(itemId, placed);
   }
   if (placed > 0 && xp > 0) player.getSkillManager().addExperiences(skill, (xp * placed) / amount);
+  // What Infernal Gathering made of it (the bar, the cooked fish) pays its own XP for the extra too.
+  if (placed > 0 && request.product?.xp > 0) player.getSkillManager().addExperiences(request.product.skill, request.product.xp * placed);
 }
 
 /** `storage:room`: the bank's room counts for the relic's own skills, so a full inventory keeps gathering. */

@@ -863,7 +863,7 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 
 ### Not in this cache
 
-No unit, and the data says so: **Infernal Gathering** (no Trailblazer tools) and **Ruinous Powers** beyond the book it grants (the server has no
+No unit, and the data says so: **Ruinous Powers** beyond the book it grants (the server has no
 Ruinous Powers prayer book). The Guardian horn, the Sage's greaves and the Crystal of memories are copies of cache items
 this cache has renamed (data/custom-items.json).
 
@@ -982,6 +982,16 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
 
 ### Trailblazer Reloaded's gathering relics
 
+- **Infernal Gathering** (Trailblazer Reloaded tier 5, `InfernalGathering.LeagueRelics.js`): the Trailblazer
+  axe, pickaxe and harpoon (custom items 50003-50005 over the Echo tools, whose ids 25110, 25112 and 25114 were
+  Trailblazer's: the cache renamed them), granted at a bank. Carried or wielded, the axe burns what it chops
+  (Firemaking XP at any level, no fire), the pickaxe smelts what it mines (Smithing XP, no coal: Power Miner's
+  `smeltBars`) and the harpoon cooks what it catches (Cooking XP); the axe's chop is a tick and the harpoon's roll two
+  ticks quicker, the pickaxe's 2-tick roll is Mining's table row, and the wielded harpoon fishes at any spot.
+  Toggle on any tool switches the burning, smelting and cooking (the line is ours); the tools' speed is theirs and stays. The harpoon's speed and cooking apply only when it is the tool in use (wielded, or matched at a harpoon spot). With Endless Harvest two sets of logs burn (the extra log pays Woodcutting XP too) and the
+  doubled bars and cooked fish go to the bank with the Smithing or Cooking XP for both (Wiki; the cooking is by analogy). Not the crystal tools' special attacks the Wiki says they
+  inherit (the server has none for the Echo tools they copy); no recording of Trailblazer Reloaded exists.
+  A lost tool comes back from the Sage (Collect-items gives the held relic's `grants`, #7429).
 - **Endless Harvest** (tier 1): what Mining, Woodcutting and Fishing gather is doubled and banked
   (`storage:gather` with the skill: two go to the bank and the inventory gets nothing; an open
   container such as a coal bag keeps what it took and the rest goes to the bank; when the bank

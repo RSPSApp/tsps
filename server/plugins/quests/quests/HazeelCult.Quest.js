@@ -503,139 +503,157 @@ module.exports = function registerHazeelCultQuest(api) {
   }
 
   /**
-   * Jones's cupboard upstairs: Open swaps 2850 for 2851 (capture 106134 [18090-18092],
-   * sound 58) and Shut swaps it back; searching it after the armour exposes Jones.
+   * Jones's cupboard upstairs. Open and Shut are loc-swaps.json rows (capture 106134 [18090-18093]);
+   * searching it after the armour exposes Jones.
    */
   function handleEvidenceCupboard(event) {
     if (!EVIDENCE_CUPBOARD_IDS.includes(event.objectId)) return;
     const { player } = event;
-    const option = actionOf(event);
-    if (option === "open" || option === "shut" || option === "close") {
-      if (!event.object) return;
-      event.handled = true;
-      const opening = event.objectId === CUPBOARD_CLOSED_ID;
-      if (opening) {
-        player.performAnimation(new Animation(CUPBOARD_ANIMATION));
-        player.getPacketSender().sendSound(CUPBOARD_OPEN_SOUND, 1, 0);
-      }
-      swapObject(event.object, opening ? CUPBOARD_OPEN_ID : CUPBOARD_CLOSED_ID);
-      return;
-    }
-    if (!option.includes("search")) return;
+    if (!actionOf(event).includes("search")) return;
     event.handled = true;
+    // Live hides loc ops for the scene; there is no hidelocops packet here, so refuse the click instead.
+    if (Scenes.get(player)) return;
     if (side(player) === SIDE_HAZEEL || quest.getStage(player) !== STAGE_RETURNED_ARMOUR) {
       player.sendMessage("You search the cupboard but find nothing of interest.");
       return;
     }
     const { startTranscript } = require("../QuestRuntime");
-    arrests.set(player, { actors: [] });
+    arrestPending.add(player);
     startTranscript(api, player, NpcIdentifiers.CERIL_CARNILLEAN, "Hazeel Cult",
       "joining-the-carnillean-side-accusing-the-butler");
   }
 
-  function swapObject(object, newId) {
-    const { ObjectManager, GameObject } = api.core;
-    const location = object.getLocation();
-    ObjectManager.deregister(object, true);
-    ObjectManager.register(new GameObject(newId,
-      new Location(location.getX(), location.getY(), location.getZ()),
-      object.getType(), object.getFace(), object.getPrivateArea?.() ?? null), true);
-  }
-
   /*
-   * Jones's arrest, from capture 106134 ticks [18104-18168]. Live plays it in a copy of
-   * the upstairs; the copy's tiles map onto the mansion at (-7993, -12601), which puts
-   * every actor here on the real first floor. "Ceril!": fade out, then Ceril (12086)
-   * walks in from the stairs, Jones (12091) follows, the camera sits west of the
-   * cupboard; Ceril speaks 16 ticks after the player's line. "Guard!": the guard (12088)
-   * comes up. Jones's last line: fade out, two ticks on everyone gone and the player
-   * downstairs beside Ceril, the fade in two ticks after that, and Ceril carries on.
+   * Jones's arrest, from capture 106134 ticks [18104-18168] (also 106251). Live rebuilds a copy of
+   * the upstairs whose zone table maps source (2568,3264) to (10560,15864), i.e. +7992/+12600; every
+   * tile here is the capture's tile less that offset, and the scene plays on the real first floor
+   * with owner-only actors. "Ceril!": fade out under a held blank box; two ticks on the cutscene
+   * state, the player moved to (2574,3269), the camera west of the cupboard; Ceril (12086) walks in
+   * from the stairs, Jones (12091) follows. "Guard!": the guard (12088) comes up. Jones's last line:
+   * fade out, two ticks on everyone gone and the player downstairs beside Ceril, the fade in two
+   * ticks after that, and Ceril carries on. Any other way out (the chat closed or replaced, logout,
+   * leaving the floor) ends the scene through QuestScenes' end.
    */
-  const arrests = new Map();
+  const arrestPending = new WeakSet();
+  const ARREST_SCENE = "hazeel-arrest";
+  const ARREST_BOUNDS = [[2560, 2583, 3260, 3279, 1]];
   const ARREST_CERIL_ID = NpcIdentifiers.CERIL_CARNILLEAN_2;
   const ARREST_JONES_ID = NpcIdentifiers.BUTLER_JONES_2;
   const ARREST_GUARD_ID = NpcIdentifiers.GUARD_182;
-  const ARREST_ENTRY = { x: 2568, y: 3266, z: 1 };
-  const ARREST_CERIL_STOP = { x: 2572, y: 3267 };
-  const ARREST_JONES_STOP = { x: 2569, y: 3267 };
-  const ARREST_CAMERA = { x: 2566, y: 3272, height: 1400 };
-  const ARREST_LOOK = { x: 2570, y: 3267, height: 100 };
-  const ARREST_CAMERA_RATES = { rate: 232, rate2: 100 };
+  const ARREST_ENTRY = [2569, 3267, 1];
+  const ARREST_PLAYER = [2574, 3269, 1];
+  const ARREST_CERIL_STOP = [2573, 3268, 1];
+  const ARREST_JONES_STOP = [2570, 3268, 1];
+  const ARREST_CAMERA = [2567, 3273, 1400];
+  const ARREST_LOOK = [2571, 3268, 100];
   const ARREST_AFTER_TILE = { x: 2566, y: 3269, z: 0 };
   const ARREST_OPEN_PAUSE_TICKS = 13;
   const ARREST_CLOSE_PAUSE_TICKS = 6;
-  const CUPBOARD_CLOSED_ID = ObjectIdentifiers.CUPBOARD_22;
-  const CUPBOARD_OPEN_ID = ObjectIdentifiers.CUPBOARD_23;
-  const CUPBOARD_ANIMATION = 536;
-  const CUPBOARD_OPEN_SOUND = 58;
 
-  function later(player, ticks, action) {
-    TaskManager.submit(new CountdownTask(player, ticks, () => {
-      if (player.isRegistered?.() !== false && arrests.has(player)) action();
-    }));
+  const { createQuestScenes } = require("../QuestScenes");
+  const Scenes = createQuestScenes(api, { onEnd: arrestEnded });
+
+  function arrestScene(player) {
+    const scene = Scenes.get(player);
+    return scene?.name === ARREST_SCENE ? scene : null;
   }
 
-  function arrestActor(player, scene, id, tile) {
-    const npc = api.spawnNpc({ id, ...ARREST_ENTRY, owner: player, ownerOnly: true, wanderRadius: 0 });
-    if (!npc) return;
-    npc.__skipDefaultRespawn = true;
-    scene.actors.push(npc);
-    if (tile) later(player, 1, () => api.core.PathFinder.calculateWalkRoute(npc, tile.x, tile.y));
+  function arrestActor(scene, id, stop) {
+    const npc = Scenes.actor(scene, id, ARREST_ENTRY);
+    if (npc && stop) Scenes.later(scene, 1, () => Scenes.walk(npc, stop));
+    return npc;
+  }
+
+  /** While the scene plays its conversation must stay up; closing or replacing it ends the scene. */
+  function watchArrestChat(scene) {
+    Scenes.later(scene, 1, () => {
+      if (!Scenes.chatOpen(scene.owner)) {
+        Scenes.end(scene.owner, false);
+        return;
+      }
+      watchArrestChat(scene);
+    });
   }
 
   function beginArrest(player) {
-    const scene = arrests.get(player);
-    if (!scene) return;
-    const sender = player.getPacketSender();
-    raftFade(player, true);
-    player.getMovementQueue().setBlockMovement(true).reset();
-    later(player, 2, () => {
-      sender.sendHideNpcOps(true).sendHideObjOps(true);
-      sender.sendCameraMoveTo(ARREST_CAMERA.x, ARREST_CAMERA.y, ARREST_CAMERA.height, ARREST_CAMERA_RATES)
-        .sendCameraLookAt(ARREST_LOOK.x, ARREST_LOOK.y, ARREST_LOOK.height, ARREST_CAMERA_RATES);
-      arrestActor(player, scene, ARREST_CERIL_ID, ARREST_CERIL_STOP);
-      player.setPositionToFace(new Location(ARREST_JONES_STOP.x, ARREST_JONES_STOP.y, 1));
+    if (!arrestPending.has(player)) return;
+    Scenes.fade(player, true);
+    holdBlankBox(player);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.later(player, 2, () => {
+      if (!arrestPending.has(player) || !Scenes.chatOpen(player)) {
+        // The chat went in the first two ticks: no scene to end, so just give the controls back.
+        arrestPending.delete(player);
+        player.getMovementQueue().setBlockMovement(false);
+        Scenes.closeFade(player);
+        return;
+      }
+      const scene = Scenes.open(player, ARREST_SCENE, ARREST_BOUNDS);
+      scene.jones = null;
+      Scenes.controls(player, true, true);
+      Scenes.hideTabs(player);
+      Scenes.place(player, ARREST_PLAYER);
+      Scenes.camera(player, ARREST_CAMERA, ARREST_LOOK);
+      arrestActor(scene, ARREST_CERIL_ID, ARREST_CERIL_STOP);
+      Scenes.face(player, [ARREST_JONES_STOP[0], ARREST_JONES_STOP[1]]);
+      Scenes.later(scene, 2, () => Scenes.fade(player, false));
+      Scenes.later(scene, 3, () => { scene.jones = arrestActor(scene, ARREST_JONES_ID, ARREST_JONES_STOP); });
+      watchArrestChat(scene);
     });
-    later(player, 4, () => raftFade(player, false));
-    later(player, 5, () => arrestActor(player, scene, ARREST_JONES_ID, ARREST_JONES_STOP));
-    later(player, 6, () => player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID));
+  }
+
+  /**
+   * Live keeps a blank box with no continue under each fade (capture 106134 [18107]). The line's
+   * pause closes the chatbox after `after` runs, so the box goes up a tick later, without a new
+   * conversation (that would replace the one the pause is holding).
+   */
+  function holdBlankBox(player) {
+    Scenes.later(player, 1, () => {
+      if (arrestPending.has(player) && Scenes.chatOpen(player)) api.core.StatementDialogue.send(player, "", false);
+    });
   }
 
   function endArrest(player) {
-    if (!arrests.has(player)) return;
-    raftFade(player, true);
-    later(player, 2, () => {
-      clearArrest(player);
+    const scene = arrestScene(player);
+    if (!scene) return;
+    Scenes.fade(player, true);
+    holdBlankBox(player);
+    Scenes.later(scene, 2, () => {
+      scene.completed = true;
       removeTracked(player, "jones");
+      // Ends the scene (actors, camera, controls) through QuestScenes.
       player.moveTo(new Location(ARREST_AFTER_TILE.x, ARREST_AFTER_TILE.y, ARREST_AFTER_TILE.z));
-    });
-    later(player, 4, () => raftFade(player, false));
-    later(player, 6, () => {
-      player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-      arrests.delete(player);
+      Scenes.end(player, false);
+      Scenes.later(player, 2, () => Scenes.fade(player, false));
     });
   }
 
-  function clearArrest(player) {
-    const scene = arrests.get(player);
-    if (!scene) return;
-    for (const npc of scene.actors) api.removeNpc(npc);
-    scene.actors = [];
+  function arrestEnded(player, scene, logout) {
+    if (scene.name !== ARREST_SCENE) return;
+    arrestPending.delete(player);
+    if (logout) return;
+    Scenes.restoreTabs(player);
     player.getMovementQueue().setBlockMovement(false);
-    player.getPacketSender().sendHideNpcOps(false).sendHideObjOps(false).sendCameraReset();
+    if (!scene.completed) {
+      // Cut short: put the conversation away and the player back where the scene began.
+      Scenes.closeFade(player);
+      player.getPacketSender().sendInterfaceRemoval?.();
+    }
   }
 
   /** Paces the arrest against its lines; only while this player's arrest is playing. */
   function handleArrestLine(request) {
     const { player, step } = request;
-    const scene = player && arrests.get(player);
-    if (!scene) return;
+    if (!player || !arrestPending.has(player)) return;
     const text = String(request.text ?? "");
     if (typeof step?.player === "string" && text === "Ceril!") {
       request.after = () => beginArrest(player);
       request.pauseTicks = ARREST_OPEN_PAUSE_TICKS;
     } else if (step?.speaker === "Ceril Carnillean" && text === "Guard!") {
-      request.after = () => arrestActor(player, scene, ARREST_GUARD_ID, null);
+      request.after = () => {
+        const scene = arrestScene(player);
+        if (scene) arrestActor(scene, ARREST_GUARD_ID, null);
+      };
     } else if (step?.speaker === "Butler Jones" && text.startsWith("Don't think this is over")) {
       request.after = () => endArrest(player);
       request.pauseTicks = ARREST_CLOSE_PAUSE_TICKS;
@@ -872,6 +890,11 @@ module.exports = function registerHazeelCultQuest(api) {
     player.getPacketSender().sendSound(CHEST_OPEN_SOUND, 1, 10);
     TaskManager.submit(new CountdownTask(player, HIDEOUT_CHEST_TICKS, () => {
       if (player.isRegistered?.() === false || has(player, ARMOUR)) return;
+      // The bag can fill during the four ticks: check it again where the armour is given.
+      if (player.getInventory().isFull?.() === true) {
+        player.sendMessage("You search the chest and find some armour, but you don't have enough room to take it.");
+        return;
+      }
       give(player, ARMOUR);
       player.getPacketSender().sendSound(CHEST_CLOSE_SOUND, 1, 45).sendSound(ITEM_FOUND_SOUND, 1, 0);
       const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
@@ -1142,10 +1165,7 @@ module.exports = function registerHazeelCultQuest(api) {
   }
 
   function handleLogout({ player }) {
-    if (player && arrests.has(player)) {
-      clearArrest(player);
-      arrests.delete(player);
-    }
+    if (player) arrestPending.delete(player);
     if (player) clearNpcs(player);
   }
 

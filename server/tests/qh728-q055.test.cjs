@@ -70,7 +70,9 @@ function harness({ realNpcs = false, withNorth = false, northFirst = false } = {
       }
       const npc = { ...definition, removed: false, getId: () => definition.id, getIndex: () => npc.index,
         index: nextIndex++, getLocation: () => new core.Location(definition.x, definition.y, definition.z),
-        isRegistered: () => !npc.removed, performAnimation: noop, forceChat: noop };
+        isRegistered: () => !npc.removed, performAnimation: noop, forceChat: noop,
+        setArea: noop, isPlayer: () => false, isNpc: () => true, setPositionToFace: noop, getAsNpc: () => npc,
+        getArea: () => null, getMovementQueue: () => ({ addCheckpoint: tile => { npc.walkTo = tile; } }) };
       npcs.push(npc); return npc;
     },
     removeNpc: npc => { npc.removed = true; },
@@ -201,9 +203,15 @@ function player() {
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]),
       getCombatLevel: () => 3, getCurrentLevel: () => 99, getMaxLevel: skill => p.levels[skill.getIndex()] ?? 99 }),
     getLocation: () => p.loc, moveTo: loc => { p.loc = loc; }, getUsername: () => 'Q055', getDisplayName: () => 'Q055',
-    getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; } }),
+    getMovementQueue: () => ({ setBlockMovement(blocked) { p.blocked = blocked; return this; }, reset() { return this; } }),
     sendMessage: text => p.messages.push(text), isRegistered: () => true, isPlayerBot: () => false,
+    // QuestScenes (the arrest scene): area, cutscene and side-tab hooks.
+    area: null, getArea: () => p.area, setArea: area => { p.area = area; }, setLocation: loc => { p.loc = loc; },
+    isPlayer: () => true, isNpc: () => false, getIndex: () => 1, getAsPlayer: () => p, setUntargetable: noop, getSpellbook: () => ({ getInterfaceId: () => 218 }),
   };
+  inv.refreshItems = noop;
+  const equipment = p.getEquipment;
+  p.getEquipment = () => ({ ...equipment(), refreshItems: noop });
   p.manager = new DialogueManager(p);
   return p;
 }
@@ -517,6 +525,66 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   assert.equal(p.varbits.get(14770), 2);
 });
 
+function toArrestScene(h, p) {
+  p.setAttribute('quest.hazeel_cult.side', 0);
+  h.quest.setStage(p, 7);
+  h.object(p, O.CUPBOARD_23, 'Search');
+  for (let guard = 0; guard < 200 && !p.blocked; guard++) {
+    if (p.manager.getCurrent()?.constructor?.name === 'ActionDialogue') h.tick(1);
+    else p.manager.advance();
+  }
+  assert.equal(p.blocked, true, 'the arrest scene took the controls');
+  h.tick(3);
+}
+
+test('arrest scene uses the captured tiles (rebuild offset +7992/+12600)', () => {
+  const h = harness();
+  const p = player();
+  toArrestScene(h, p);
+  assert.deepEqual([p.loc.getX(), p.loc.getY(), p.loc.getZ()], [2574, 3269, 1], 'live moves the player to (2574,3269)');
+  const ceril = h.npcs.find(npc => npc.getId() === N.CERIL_CARNILLEAN_2 && npc.owner === p);
+  assert.deepEqual([ceril.x, ceril.y, ceril.z], [2569, 3267, 1], 'Ceril enters at (2569,3267)');
+  assert.deepEqual([ceril.walkTo.getX(), ceril.walkTo.getY()], [2573, 3268]);
+  assert.ok(p.log.some(([kind, x, y, h1]) => kind === 'sendCameraMoveTo' && x === 2567 && y === 3273 && h1 === 1400));
+  assert.ok(p.log.some(([kind, x, y, h1]) => kind === 'sendCameraLookAt' && x === 2571 && y === 3268 && h1 === 100));
+});
+
+test('closing the chat during the arrest pause ends the scene and a re-search leaks nothing', () => {
+  const h = harness();
+  const p = player();
+  toArrestScene(h, p);
+  p.manager.reset();
+  h.tick(40);
+  assert.equal(p.blocked, false, 'controls come back');
+  assert.ok(p.log.some(([kind]) => kind === 'sendCameraReset'), 'camera comes back');
+  for (const id of [N.CERIL_CARNILLEAN_2, N.BUTLER_JONES_2]) {
+    assert.ok(!h.npcs.some(npc => npc.getId() === id && npc.owner === p && !npc.removed), `actor ${id} removed`);
+  }
+  assert.equal(h.quest.getStage(p), 7);
+  h.object(p, O.CUPBOARD_23, 'Search');
+  for (let guard = 0; guard < 400 && (p.manager.getCurrent() || h.quest.getStage(p) < 9); guard++) {
+    if (p.manager.getCurrent()?.constructor?.name === 'ActionDialogue') h.tick(1);
+    else p.manager.advance();
+  }
+  assert.equal(h.quest.getStage(p), 9, 'a second search still completes');
+  assert.ok(!h.npcs.some(npc => npc.owner === p && !npc.removed
+    && [N.CERIL_CARNILLEAN_2, N.BUTLER_JONES_2, N.GUARD_182].includes(npc.getId())), 'no scene actor is left behind');
+});
+
+test('the hideout chest re-checks the bag when it gives the armour', () => {
+  const h = harness();
+  const p = player();
+  p.setAttribute('quest.hazeel_cult.side', 0);
+  h.quest.setStage(p, 6);
+  p.freeSlots = 1;
+  h.object(p, O.CHEST_178, 'Search');
+  p.freeSlots = 0;
+  h.tick(4);
+  assert.equal(p.items.get(I.CARNILLEAN_ARMOUR) ?? 0, 0);
+  assert.ok(p.messages.at(-1).includes("don't have enough room"));
+  assert.ok(!p.manager.getCurrent(), 'no "You find some armour" box');
+});
+
 test('hidden ladders only act on the verified Hazeel tile and Hazeel-side quest state', () => {
   const h = harness();
   const p = player();
@@ -655,7 +723,7 @@ test('mark flag is earned only by a successful handout and survives losing the m
 test('cave and sewer stairs pair real cache footprints with reachable standable landings', () => {
   const h = harness(), p = player();
   const rf = new RsmodRouteFinding(RegionManager.getClipping.bind(RegionManager));
-  const mq = new MovementQueue({ ...p, isPlayer: () => true, isNpc: () => false,
+  const mq = new MovementQueue({ ...p, isPlayer: () => true, isNpc: () => false, getIndex: () => 1, getAsPlayer: () => p,
     getAsPlayer: () => p, getPrivateArea: () => null });
   function verifyReach(id, x, y, fromX, fromY) {
     const object = (MapObjects.mapObjects.get(MapObjects.getHash(x, y, 0)) ?? []).find(o => o.getId() === id);

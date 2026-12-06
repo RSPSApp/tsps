@@ -22,6 +22,8 @@ Both endings completed on fresh accounts: the Carnillean side against live captu
 - **fixed** Armour hand-in, hideout chest and cupboard finds were chat lines, not item boxes; an invented "Alomone falls" line; Alomone dropped nothing (live: bones).
 - **fixed** Staircase landing (2570,3268,1) instead of live's (2568,3267,1); invented chat lines on the cave, sewer stairs and staircase.
 - **fixed** Hazeel ending fell through to "Nope, sorry." after the scroll hand-in.
+- **fixed** (review) The arrest scene now runs through QuestScenes: closing or replacing the chat, logging out or leaving the floor ends it and restores the camera, controls and side tabs. Its tiles follow the rebuild's zone table (+7992/+12600): player at (2574,3269,1), camera (2567,3273) looking at (2571,3268). It now sends cutscene_status, minimap_state and the side tabs; hidelocops has no packet here, so the cupboard refuses clicks during the scene instead.
+- **fixed** (review) Cupboard Open/Shut are `loc-swaps.json` rows (Open: anim and sound at tick 2, swap at tick 3, from 2 recordings; Shut: op 2 from the cache options, no recording). The hideout chest checks the bag again when it gives the armour.
 
 - **fixed** Post-quest Alomone and Jones were unavailable; fixed and natively verified.
 - **fixed** Upstairs door/wall and chest needed a shared-world ownership fix.

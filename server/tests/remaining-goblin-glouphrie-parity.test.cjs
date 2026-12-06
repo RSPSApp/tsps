@@ -423,9 +423,15 @@ test('LOTG potion needs no equipment and the temple route reaches freed Zanik', 
   assert.equal(p.items.get(I.GOBLIN_POTION_4_), 0, 'confirmed dose is consumed');
   assert.equal(p.items.get(I.GOBLIN_POTION_3_), 1, 'next dose is handed back');
 
+  p.moveTo(new core.Location(2581, 9855, 0));
   h.choice(p, N.GOBLIN_GUARD_2, 'Yes, me Barak.');
   assert.equal(h.quest.getStage(p), 20);
-  p.moveTo(new core.Location(3744, 4306, 0));
+  // rsprox 1694 ticks 983-988: walk onto the stairs tile, fade, land at 3744,4305.
+  h.tick(2);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2581, 9851], 'walks onto the staircase tile');
+  h.tick(5);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3744, 4305], 'arrives where the capture lands');
+  assert.equal(p.flags.has('movement:ignore-clipping'), false, 'scoped walk flag is released');
   h.zone(p);
   assert.equal(h.quest.getStage(p), 22);
 
@@ -538,6 +544,31 @@ test('LOTG temple spawns and guard mail use the capture 1694 ids and tiles', () 
   assert.deepEqual([done.getLocation().getX(), done.getLocation().getY()], [3731, 4320],
     'post-quest pass still crosses without progress');
   assert.equal(h.quest.getStage(done), 56);
+});
+
+test('LOTG temple staircase 43261 lets named goblins down and turns humans away', () => {
+  const h = harness('LandOfTheGoblins');
+  const stairs = (p) => object(h, p, core.ObjectIdentifiers.STAIRS_243, 2581, 9852);
+
+  const human = player();
+  h.quest.setStage(human, 34);
+  h.login(human);
+  human.moveTo(new core.Location(2581, 9856, 0));
+  assert.equal(stairs(human).handled, true);
+  assert.equal(human.manager.isActive(), true, 'a guard stops the human');
+  h.tick(6);
+  assert.deepEqual([human.getLocation().getX(), human.getLocation().getY()], [2581, 9856], 'a human stays in the cave');
+
+  const goblin = player();
+  h.quest.setStage(goblin, 34);
+  goblin.attrs.set('quest.land_of_the_goblins.bits', (1 << 6) | (1 << 7));
+  h.login(goblin);
+  goblin.moveTo(new core.Location(2581, 9856, 0));
+  assert.equal(stairs(goblin).handled, true);
+  h.tick(2);
+  assert.deepEqual([goblin.getLocation().getX(), goblin.getLocation().getY()], [2581, 9851], 'walks onto the staircase tile');
+  h.tick(5);
+  assert.deepEqual([goblin.getLocation().getX(), goblin.getLocation().getY()], [3744, 4305], 'a goblin goes down to the temple');
 });
 
 test('LOTG guard pass restores scoped clipping on walk cancel and logout', () => {

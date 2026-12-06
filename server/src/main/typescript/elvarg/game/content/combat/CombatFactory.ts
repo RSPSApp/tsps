@@ -273,9 +273,11 @@ export class CombatFactory {
         if (applyProtectionPrayer && !bypassProtectionPrayer) {
 
             // Check if victim is is using correct protection prayer
-            if (PrayerHandler.isActivated(victim, PrayerHandler.getProtectingPrayer(prayerType))) {
+            if (PrayerHandler.isProtecting(victim, prayerType)) {
 
                 hitDamage.multiplyDamage(CombatFactory.protectionPrayerFactor(entity, victim));
+            } else if (PrayerHandler.dampenWeakness(victim, prayerType)) {
+                hitDamage.setDamage(hitDamage.getDamage() + Math.floor(hitDamage.getDamage() / 10));
             }
         }
         return hitDamage;
@@ -337,10 +339,11 @@ export class CombatFactory {
             ? hit.getProtectionType()
             : hit.getCombatType();
         if (!bypassProtection && protectionType !== undefined) {
-            const prayer = PrayerHandler.getProtectingPrayer(protectionType);
-            if (PrayerHandler.isActivated(victim, prayer)) {
+            if (PrayerHandler.isProtecting(victim, protectionType)) {
                 const reduction = CombatFactory.protectionPrayerFactor(attacker, victim);
                 for (const damage of hits) damage.multiplyDamage(reduction);
+            } else if (PrayerHandler.dampenWeakness(victim, protectionType)) {
+                for (const damage of hits) damage.setDamage(damage.getDamage() + Math.floor(damage.getDamage() / 10));
             }
         }
         if (typeof hit.markImpactProtectionApplied === "function") {
@@ -1221,11 +1224,17 @@ export class CombatFactory {
                     const poisonSeverity = rangedPoison
                         ? CombatPoisonData.getRangedSeverity(poisonType)
                         : CombatPoisonData.getMeleeSeverity(poisonType);
-                    CombatFactory.poisonEntity(
+                    const poisoned = CombatFactory.poisonEntity(
                         target,
                         poisonSeverity,
                         poisonType === PoisonType.VENOM ? 2 : 1
                     );
+                    // Fumus' Vow (Ruinous Powers): the poison's first hit lands at once, a fifth of its severity, when
+                    // the poison took (Wiki: also on a re-poison over a lower severity).
+                    if (poisoned && poisonType !== PoisonType.VENOM && PrayerHandler.isActivated(playerAttacker, PrayerHandler.FUMUS_VOW)) {
+                        const instant = Math.floor(poisonSeverity / 5);
+                        if (instant > 0) target.getCombat().getHitQueue().addPendingDamage([new HitDamage(instant, HitMask.GREEN).setSource(playerAttacker)]);
+                    }
                 }
             }
 
@@ -1368,15 +1377,16 @@ export class CombatFactory {
             other != null && other.getHitpoints() > 0 && registered(other));
     }
 
-    public static poisonEntity(entity: Mobile, poisonSeverity: number, poisonOrbType: number = 1) {
+    /** Whether the poison took: started, or raised over a weaker one (venom always replaces). False for every refusal and for a poison no stronger than the current. */
+    public static poisonEntity(entity: Mobile, poisonSeverity: number, poisonOrbType: number = 1): boolean {
         if (poisonSeverity <= 0) {
-            return;
+            return false;
         }
 
         // Venom can't be re-applied, restacked, or downgraded back to regular
         // poison once active - it only ends via a cure. Matches OSRS.
         if (entity.isVenomed()) {
-            return;
+            return false;
         }
 
         let isVenom = poisonOrbType === 2;
@@ -1389,7 +1399,7 @@ export class CombatFactory {
                 poisonSeverity *= 5;
             }
             if (!isVenom && definition.isPoisonImmune()) {
-                return;
+                return false;
             }
         }
 
@@ -1401,14 +1411,14 @@ export class CombatFactory {
             let player = (entity as Player);
             const protection = player.getCombat().getPoisonClock();
             if (isVenom ? protection.isVenomImmune() : !protection.finished()) {
-                return;
+                return false;
             }
             // Content may make the player immune outright (a league relic): the same question
             // for every status the server applies.
             const status = { target: player, kind: isVenom ? "venom" : "poison", allow: true };
             PluginManager.emitCustomEvent("combat:status-apply", status);
             if (status.allow === false) {
-                return;
+                return false;
             }
             // An accepted venom replaces the ordinary negative poison counter.
             if (isVenom) protection.clearCounter();
@@ -1419,6 +1429,7 @@ export class CombatFactory {
             }
         }
 
+        const raised = isVenom || !alreadyPoisoned || poisonSeverity > entity.getPoisonDamage();
         entity.setVenomed(isVenom);
         // Venom overrides any existing (weaker) poison outright and starts its
         // own escalating curve; regular poison keeps the OSRS re-poison rule of
@@ -1427,6 +1438,7 @@ export class CombatFactory {
         if (!alreadyPoisoned) {
             TaskManager.submit(new CombatPoisonEffect(entity));
         }
+        return raised;
     }
 
     public static disableProtectionPrayers(player: Player, durationSeconds = 5) {
@@ -1466,6 +1478,13 @@ export class CombatFactory {
         return check.allow !== false;
     }
 
+    /** Rebuke (Ruinous Powers, Trailblazer Reloaded): recoil effects deal half as much again, rounded down (Wiki: before the 21 January 2026 Deadman change to 10%). */
+    public static rebuked(player: Mobile, damage: number): number {
+        return player.isPlayer?.() && typeof (player as any).getPrayerActive === "function" && PrayerHandler.isActivated(player.getAsPlayer(), PrayerHandler.REBUKE)
+            ? damage + Math.floor(damage / 2)
+            : damage;
+    }
+
     /**
      * Rebounds ring of recoil damage to the attacker. The ring's 40 charges are
      * tracked per player and its last recoil deals only what is left.
@@ -1481,7 +1500,7 @@ export class CombatFactory {
         if (returnDmg <= 0) {
             return;
         }
-        attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(returnDmg, HitMask.RED).markReflected().setOrigin("recoil").setSource(player)]);
+        attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(CombatFactory.rebuked(player, returnDmg), HitMask.RED).markReflected().setOrigin("recoil").setSource(player)]);
 
         if (used + returnDmg >= CombatFactory.RECOIL_RING_CHARGES) {
             player.getEquipment().set(Equipment.RING_SLOT, new Item(-1));
@@ -1506,7 +1525,7 @@ export class CombatFactory {
             return;
         }
         if (CombatFactory.canReceiveRecoil(attacker)) {
-            const returnDmg = Math.max(1, Math.floor(damage * 0.75));
+            const returnDmg = CombatFactory.rebuked(character, Math.max(1, Math.floor(damage * 0.75)));
             attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(returnDmg, HitMask.RED).markReflected().setOrigin("vengeance").setSource(character)]);
         }
         character.forceChat("Taste vengeance!");
@@ -1619,6 +1638,7 @@ export class CombatFactory {
             player.sendMessage(
                 "@bla@You have received a @red@red skull@bla@! You can no longer use the Protect item prayer!");
             PrayerHandler.deactivatePrayer(player, PrayerHandler.PROTECT_ITEM);
+            PrayerHandler.deactivatePrayer(player, PrayerHandler.RUINOUS_PROTECT_ITEM);
         } else if (type == SkullType.WHITE_SKULL) {
             player.sendMessage("You've been skulled!");
         }
@@ -1871,7 +1891,8 @@ export class CombatFactory {
         }
         const player = victim.getAsPlayer();
         const hitpoints = player.getHitpoints();
-        if (hitpoints <= 0 || !PrayerHandler.isActivated(player, PrayerHandler.REDEMPTION)) {
+        // Wiki: Vindication is identical to Redemption apart from the name.
+        if (hitpoints <= 0 || !(PrayerHandler.isActivated(player, PrayerHandler.REDEMPTION) || PrayerHandler.isActivated(player, PrayerHandler.VINDICATION))) {
             return;
         }
         const skills = player.getSkillManager();

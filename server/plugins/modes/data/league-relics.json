@@ -385,6 +385,7 @@
         "Vorkath": "fremennik", "The Whisperer": "asgarnia", "Zulrah": "tirannwn"
       }
     },
+    "ruinousPowers": { "league": 4, "key": "ruinous-powers" },
     "flowState": {
       "league": 6, "key": "flow-state", "ticks": 2,
       "_skills": "The skills paced (\"skills:action-interval\"), each to the loop kinds it covers, or true for all of them (Wiki, Flow_State_(Demonic_Pacts_League): smelting ores, smithing bars and making cannonballs; Wintertodt's roots and brazier lighting; Tempoross's fishing; the transmutation spells). Fishing's own spots ask `fishing:interval`; Tempoross's harpoons ask this as `tempoross`.",

@@ -1383,3 +1383,13 @@ test("Trailblazer League 2020: Defeat the Nightmare in 3:00 needs the kill time 
   emit("nightmare:killed", { player, phosani: false, ticks: 300, team: 5 });
   assert.ok(completed(player).includes("defeat-the-nightmare-in-3-00"));
 });
+
+test("Trailblazer League 2020: level 5 in every Barbarian Assault role waits for the lowest role", () => {
+  worldLeague = 2;
+  const player = character("league2-ba");
+  worldLeague = 4;
+  emit("barbarian-assault:role-levelled", { player, role: "ATTACKER", level: 5, lowest: 4 });
+  assert.ok(!completed(player).includes("reach-level-5-in-every-barbarian-assault-role"));
+  emit("barbarian-assault:role-levelled", { player, role: "HEALER", level: 5, lowest: 5 });
+  assert.ok(completed(player).includes("reach-level-5-in-every-barbarian-assault-role"));
+});

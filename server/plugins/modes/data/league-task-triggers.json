@@ -4,6 +4,7 @@
     "complete-the-theatre-of-blood-in-20-00": {"kind": "deed", "event": "tob:completed", "where": {"mode": ["normal", "hard"]}, "atMost": {"ticks": 2000, "size": 3}, "count": 1},
     "complete-the-theatre-of-blood-in-16-00": {"kind": "deed", "event": "tob:completed", "where": {"mode": ["normal", "hard"]}, "atMost": {"ticks": 1600, "size": 3}, "count": 1},
     "defeat-the-nightmare-in-3-00": {"kind": "deed", "event": "nightmare:killed", "where": {"phosani": false}, "atMost": {"ticks": 300, "team": 5}, "count": 1},
+    "reach-level-5-in-every-barbarian-assault-role": {"kind": "deed", "event": "barbarian-assault:role-levelled", "atLeast": {"lowest": 5}, "count": 1},
     "earn-some-slayer-points": {"kind": "deed", "event": "slayer:task-completed", "count": 1},
     "unlock-bigger-and-badder": {"kind": "deed", "event": "slayer:unlocked", "where": {"name": "Bigger and Badder"}, "count": 1},
     "steal-a-diamond-in-dorgesh-kaan-misthalin": {"kind": "deed", "event": "thieving:dorgesh-chest-looted", "items": ["Uncut diamond"], "count": 1},

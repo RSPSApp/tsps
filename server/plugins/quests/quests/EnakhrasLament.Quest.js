@@ -276,10 +276,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     [LEFT_LEG, "left leg"],
     [RIGHT_LEG, "right leg"],
   ]);
-  // Capture 105537 (rev 241): limb removal plays 3102; the carving plays 1248 with sound 1553.
+  // Capture 105537 (rev 241): limb removal plays 3102, the carving 1248; both play sound 1553.
   const LIMB_REMOVE_ANIMATION = 3102;
   const CARVE_HEAD_ANIMATION = 1248;
-  const CARVE_HEAD_SOUND = 1553;
+  const CHISEL_STONE_SOUND = 1553;
   // Lazim's carving line is from capture 105537, the camel's from the Wiki transcript.
   // Neither source has the Zamorak or Icthlarin message, so those carve without one.
   const CARVE_MESSAGES = new Map([
@@ -871,13 +871,16 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       // Head menus: what the player said they would carve vs what they carved.
       if (stepId === "6IDCcx") return giantDwarfComplete(player);
       if (stepId === "KYhF8k" || stepId === "jkM8AT") return headChoice(player) === 1;
-      if (stepId === "pggC4K" || stepId === "_TJLa8") return headChoice(player) !== 1;
+      if (stepId === "pggC4K") return headChoice(player) !== 1;
       if (stepId === "LzHrQ-" || stepId === "GT2oyz") return headChoice(player) === 2;
-      if (stepId === "-HBeT_" || stepId === "WCddst") return headChoice(player) !== 2;
+      if (stepId === "-HBeT_") return headChoice(player) !== 2;
       if (stepId === "-td9Ge" || stepId === "-FLSdZ") return headChoice(player) === 3;
-      if (stepId === "29YIki" || stepId === "TrsTIB") return headChoice(player) !== 3;
+      if (stepId === "29YIki") return headChoice(player) !== 3;
       if (stepId === "FG2oTI" || stepId === "WhFQwT") return headChoice(player) === 4;
-      if (stepId === "uY2sZo" || stepId === "JhuK2G") return headChoice(player) !== 4;
+      if (stepId === "uY2sZo") return headChoice(player) !== 4;
+      // "If the player made something else", nested under what they said: the carved head decides.
+      const madeOther = { _TJLa8: 1, WCddst: 2, TrsTIB: 3, JhuK2G: 4 }[stepId];
+      if (madeOther !== undefined) return headMade(player) !== madeOther;
       const madePick = { Oxb3xp: 1, "9uAFYa": 2, BT5NXM: 3, QU2D8a: 4 }[stepId];
       if (madePick !== undefined) {
         if (headMade(player) !== madePick) return false;
@@ -1096,7 +1099,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   function handleChoice(event) {
     const { player, stepId, option } = event;
     if (event.npcId === LAZIM_NPC_ID) {
-      handleLazimChoice(player, stepId, String(option ?? ""));
+      // A started player line must not be replaced by the option's (emptied) remaining steps.
+      if (handleLazimChoice(player, stepId, String(option ?? "")) === true) event.end = true;
       return;
     }
     if (event.npcId === BONEGUARD2_NPC_ID) {
@@ -1175,12 +1179,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       if (option.startsWith("The head of ")) {
         // Carving from the granite reminder menu: consume the block and make it.
         if (!has(player, GRANITE_5KG)) return;
+        // Carved before Lazim asked: the carving is the choice, as on main.
+        if (!headChoice(player)) setAttrNumber(player, ATTR_HEAD_CHOICE, pick);
         const said = headChoice(player);
         take(player, GRANITE_5KG, 1);
         if (give(player, HEAD_ITEM_BY_CHOICE.get(pick), 1)) {
           setAttrNumber(player, ATTR_HEAD_MADE, pick);
           advanceTo(player, STAGE_HEAD_MADE);
-          carveHeadFeedback(player, pick, said);
+          return carveHeadFeedback(player, pick, said);
         }
       }
       return;
@@ -1207,14 +1213,16 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   /** Capture 105537: message, then the player's line, with anim 1248 and sound 1553. */
   function carveHeadFeedback(player, pick, said) {
     player.performAnimation(new Animation(CARVE_HEAD_ANIMATION));
-    player.getPacketSender().sendSound(CARVE_HEAD_SOUND, 1, 0);
+    player.getPacketSender().sendSound(CHISEL_STONE_SOUND, 1, 0);
     const message = CARVE_MESSAGES.get(pick);
     if (message) player.sendMessage(message);
     // Wiki transcript: the matching head gets "There, that looks good."; the camel
     // branch gives the mismatch line. Other mismatches are not in the transcript.
     const line = said === pick ? "There, that looks good."
       : pick === 4 ? "Was it supposed to look like that?" : null;
-    if (line) startDialogue(api, player, { npcId: LAZIM_NPC_ID }, [{ player: [line] }]);
+    if (!line) return false;
+    startDialogue(api, player, { npcId: LAZIM_NPC_ID }, [{ player: [line] }]);
+    return true;
   }
 
   function itemForBaseChoice(stepId) {
@@ -1262,6 +1270,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     // Capture 105537: the message and anim 3102 arrive on the menu pick.
     player.sendMessage(`You carefully remove the statue's ${LIMB_NAMES.get(limbId)}. It's very heavy.`);
     player.performAnimation(new Animation(LIMB_REMOVE_ANIMATION));
+    player.getPacketSender().sendSound(CHISEL_STONE_SOUND, 1, 0);
     if ((bits(player) & ALL_LIMB_BITS) === ALL_LIMB_BITS) advanceTo(player, STAGE_LIMBS_TAKEN);
   }
 

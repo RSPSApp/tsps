@@ -209,12 +209,14 @@ function setup() {
   let activeCastSpell = null;
   const texts = [];
   const animations = [];
+  const synths = [];
   const sender = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     getVarbit(id) { return varbits.get(id) ?? 0; },
     sendString(text) { texts.push(String(text)); return sender; },
     sendConfig() { return sender; },
     sendJingle() { return sender; },
+    sendSound(id) { synths.push(id); return sender; },
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const inventoryApi = {
     getAmount: (id) => inventory.get(id) ?? 0,
@@ -334,7 +336,7 @@ function setup() {
     player, quest, attrs, inventory, messages, xp, varbits, spawned, removed, transcripts, hooks, startRequests,
     fire, variant, condition, choice, action, itemOnItem, itemOnObject, itemOnNpc, door,
     namedObject, namedNpc, spellOnObject, spellOnNpc, castSpell,
-    api, menus, texts, dialogueErrors, animations, groundItems, core: realCore, pendingTasks, accuracyResults, accuracyCalls, selectedSpellAtAccuracy, graphics, sounds, flushTasks,
+    api, menus, texts, dialogueErrors, animations, groundItems, synths, core: realCore, pendingTasks, accuracyResults, accuracyCalls, selectedSpellAtAccuracy, graphics, sounds, flushTasks,
     logout() { online = false; for (const fn of hooks.logout) fn({ player }); },
     login() { online = true; for (const fn of hooks.login) fn({ player }); },
     setLocation(x, y, z = 0) { location = new realCore.Location(x, y, z); },
@@ -1260,4 +1262,31 @@ test('carving and limb removal give the captured messages and animations', () =>
   assert.equal(h.inventory.get(I.STONE_LEFT_ARM), 1);
   assert.ok(h.messages.includes("You carefully remove the statue's left arm. It's very heavy."));
   assert.ok(h.animations.includes(3102));
+  assert.ok(h.synths.includes(1553), 'limb removal plays sound 1553 like the carving');
+});
+
+test('a carved head unlike the promised one reaches the Lazim mismatch branch, and the line survives the menu', () => {
+  const h = setup();
+  const I = PluginManager.getCoreApi().ItemIdentifiers;
+  const N = PluginManager.getCoreApi().NpcIdentifiers;
+  h.quest.setStage(h.player, 8);
+  h.choice(N.LAZIM, 'I think it should have your head.');
+  h.inventory.set(I.GRANITE_5KG_, 1);
+  const pick = { player: h.player, npcId: N.LAZIM, option: 'The head of a camel' };
+  h.api.emitCustomEvent('npc-dialogue:choice', pick);
+  assert.equal(pick.end, true, "the option's emptied steps must not replace the player's line");
+  assert.equal(conditionValue(h, '_TJLa8', N.LAZIM), true,
+    'promised Lazim, carved a camel: the "made something else" branch plays');
+  assert.equal(conditionValue(h, 'JhuK2G', N.LAZIM), false);
+});
+
+test('a head carved before Lazim asks becomes the choice', () => {
+  const h = setup();
+  const I = PluginManager.getCoreApi().ItemIdentifiers;
+  const N = PluginManager.getCoreApi().NpcIdentifiers;
+  h.quest.setStage(h.player, 8);
+  h.inventory.set(I.GRANITE_5KG_, 1);
+  h.choice(N.LAZIM, 'The head of a camel');
+  assert.equal(h.player.getAttribute('quest.enakhras_lament.head-choice'), 4);
+  assert.equal(conditionValue(h, 'JhuK2G', N.LAZIM), false);
 });

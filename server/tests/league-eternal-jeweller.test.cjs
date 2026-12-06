@@ -68,3 +68,23 @@ test("Unnatural Selection offers every task with a typed count, and superiors 1 
   hooks["slayer:superior-spawn"](spawn);
   assert.equal(spawn.chance, 25);
 });
+
+test("Fluid Strikes cuts damage taken by 15% and quadruples hitpoints regen, for its owner only", () => {
+  let incoming;
+  const lists = {};
+  const api = new Proxy({ core, onCustomEvent: (name, handler) => (lists[name] = handler), registerIncomingDamageModifier: (fn) => (incoming = fn) },
+    { get: (target, key) => (key in target ? target[key] : () => {}) });
+  require("../plugins/modes/leaguerelics/Trailblazer2020.LeagueRelics")(api);
+  const owner = new Player(null);
+  leagueOfPlayers.set(owner, 2);
+  owner.setAttribute("league:relics", { 2: 2 });
+  const hit = { damage: 20, getDamage() { return this.damage; }, setDamage(v) { this.damage = v; } };
+  incoming(owner, hit);
+  assert.equal(hit.damage, 17);
+  const other = { damage: 20, getDamage() { return this.damage; }, setDamage(v) { this.damage = v; } };
+  incoming(character(2, 1), other);
+  assert.equal(other.damage, 20);
+  const regen = { player: owner, amount: 1 };
+  lists["stats:hitpoints-regen"](regen);
+  assert.equal(regen.amount, 4);
+});

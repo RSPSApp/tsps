@@ -8,7 +8,7 @@
  * Accuracy is the Wiki's by target (the hit's victim, else the combat target): Quick Shot x2 against
  * NPCs and x1.5 against players, Double Cast x2.25 and x1.5; Double Cast's binding and ice spells
  * always land on a creature at +60 Magic attack bonus (+20 in Void mage). Quick Shot keeps no
- * chinchompas. Fluid Strikes' 15% damage reduction and four-hitpoints-a-minute regeneration are not done.
+ * chinchompas. Fluid Strikes' 15% damage reduction applies to every hit taken (ours), and its regeneration is four times.
  */
 const Common = require("./Common.LeagueRelics");
 
@@ -83,8 +83,21 @@ function bindsLand(roll) {
   roll.forceAccurate = true;
 }
 
+/** Fluid Strikes: 15% less damage from every hit taken (rounded to nearest). */
+function damageTaken(entity, hit) {
+  if (!entity?.isPlayer?.() || !(hit?.getDamage?.() > 0) || !Common.effectActive(entity, fluid)) return;
+  hit.setDamage(Math.round(hit.getDamage() * fluid.damageTakenMultiplier));
+}
+
+/** Fluid Strikes: each hitpoints regen heals four times as much. */
+function regen(event) {
+  if (Common.effectActive(event.player, fluid)) event.amount *= fluid.regenMultiplier;
+}
+
 module.exports = function attach(api) {
   core = api.core;
+  api.registerIncomingDamageModifier(damageTaken);
+  api.onCustomEvent("stats:hitpoints-regen", regen);
   ({ quickShot: quick, fluidStrikes: fluid, doubleCast: cast } = Common.data.effects);
   api.onAttackSpeed(attackSpeed);
   api.registerRangedAttackAccuracyModifier(rangedAccuracy);

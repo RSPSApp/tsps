@@ -140,7 +140,7 @@
     "skillingProdigy": {"league": 2, "key": "skilling-prodigy", "levelBoost": 12, "combatSkills": ["ATTACK", "DEFENCE", "STRENGTH", "HITPOINTS", "RANGED", "PRAYER", "MAGIC", "SAILING"]},
     "treasureSeeker2020": {"league": 2, "key": "treasure-seeker", "clueOneIn": 20, "vesselMultiplier": 10, "implingJars": false, "maxCasketRolls": false, "_perks": "Wiki, Treasure Seeker (Trailblazer League 2020): NPC drops, clue vessels, scroll boxes and the fewest steps only; the impling-jar clue chance and maximum casket rolls are Reloaded's"},
     "quickShot": {"league": 2, "key": "quick-shot", "accuracyMultiplier": 2, "pvpAccuracyMultiplier": 1.5, "damageMultiplier": 1.1, "saveChance": 0.9, "unsaved": ["CHINCHOMPA", "RED_CHINCHOMPA", "CHINCHOMPA_2", "RED_CHINCHOMPA_2", "BLACK_CHINCHOMPA"], "_unsaved": "Wiki: 90% of ammunition is saved when using ranged weapons, excluding chinchompas"},
-    "fluidStrikes": {"league": 2, "key": "fluid-strikes", "accuracyMultiplier": 1.25},
+    "fluidStrikes": {"league": 2, "key": "fluid-strikes", "accuracyMultiplier": 1.25, "damageTakenMultiplier": 0.85, "regenMultiplier": 4, "_regen": "Wiki: hitpoints regenerate four times as fast; the damage cut is on every hit taken (ours: the Wiki says non-lethal sources and the server has no lethal/non-lethal split)."},
     "doubleCast": {"league": 2, "key": "double-cast", "saveChance": 0.9, "accuracyMultiplier": 2.25, "pvpAccuracyMultiplier": 1.5, "bindAttackBonus": 60, "bindVoidBonus": 20, "_bind": "Wiki, Trailblazer League (2020)/Relics: binding and ice spells have 100% accuracy against creatures with +60 Magic attack bonus (+20 in Void mage)", "bindSpells": ["BIND", "SNARE", "ENTANGLE", "ICE_RUSH", "ICE_BURST", "ICE_BLITZ", "ICE_BARRAGE"]},
     "archersEmbrace": { "league": 4, "key": "archers-embrace", "accuracyMultiplier": 2, "extraProjectileChance": 0.1, "ammoSaveChance": 0.9, "boltProcMultiplier": 2 },
     "brawlersResolve": { "league": 4, "key": "brawlers-resolve", "accuracyMultiplier": 1.5, "defenceMultiplier": 1.5, "doubleDamageChance": 0.1, "chargeSaveChance": 0.9, "immuneStatuses": ["poison", "venom", "dragonfire"] },
@@ -549,7 +549,7 @@
               "icon": 6,
               "description": "- Melee weapons attack twice as fast, with +25% accuracy.<br><br>- 15% less damage taken from non-lethal sources, and hitpoints regenerate four times as fast.",
               "grants": [],
-              "_note": "The 15% damage reduction and the faster hitpoint regeneration are not done."
+              "_note": "Done: the 15% damage reduction (on every hit) and 4x hitpoint regeneration."
             },
             {
               "key": "double-cast",

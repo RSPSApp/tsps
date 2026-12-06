@@ -47,6 +47,18 @@ Not covered: neither door has a recorded Close made by the player. The palisade 
 (rec 3027 tick 8871, rec 90 tick 9134) were cut off by the next click, and the gate shut with
 no synth to the recorder. So both still play the generic close sound (60). Ours.
 
+## Rellekka cloth doors
+
+Rellekka's cloth doors (`viking_fur_door` 4250) don't swing. Open replaces the closed loc with
+`viking_fur_door_open` (4251) on the same tile with the same rotation, as the Pollnivneach
+curtains do (`IN_PLACE_DOOR_IDS`). 4251 has no clipping, so the player walks through it. Both
+Open and Close play `curtain_open` (59) as the opener's private synth.
+
+| Operation | Recordings |
+| --- | --- |
+| Open | local 1002313 ticks 86 (2664,3652, rotation 2), 92 (2671,3652, rotation 0), 2355 and 3510 (2627,3675, rotation 0): swap and synth 59 one tick after arrival |
+| Close | local 1001646 tick 1425: synth 59 and `viking_fur_door` back on the same tile |
+
 ## Nicedoor double doors
 
 Some double doors use `nicedoor_open` (81) and `nicedoor_close` (80) instead of the

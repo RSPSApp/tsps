@@ -172,6 +172,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // capture, ticks 1377, 1481) and close with nicedoor_close 80 (rsprox 369 tick 1659).
     [O.DOOR_140, fenkCastleSounds], // fenk_door
     [O.DOOR_141, fenkCastleSounds], // fenk_door_mirror
+    // Rellekka's cloth doors part with curtain_open 59 (local 1002313 ticks 86, 92, 2355, 3510) and
+    // close with the same synth (local 1001646 tick 1425).
+    [core.CacheDefinitions.getLocId("viking_fur_door"), { open: new Sound(59, 1, 0, 0), close: new Sound(59, 1, 0, 0) }],
   ]);
   // Double doors whose leaves open by role rather than as their own id + 1: the clicked leaf as
   // `clicked`, its partner as `partner`. Neitiznot's palisade gate: whichever leaf is clicked opens
@@ -303,7 +306,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // Curtains do not swing: the open loc is a drawn-back curtain model (1534: 879/880 vs the
   // closed 1533's 884/885) that replaces the closed one on the same tile with the same rotation.
   // These floor trapdoors likewise replace their model in place.
-  IN_PLACE_DOOR_IDS = new Set([O.CURTAIN_3, O.TRAPDOOR_4, O.TRAPDOOR_5]);
+  // Rellekka's cloth doors (viking_fur_door 4250 -> viking_fur_door_open 4251) part the same way: the
+  // open loc keeps the tile and rotation (local 1002313 ticks 86, 92, 2355, 3510; local 1001646 tick 1425 closing).
+  IN_PLACE_DOOR_IDS = new Set([O.CURTAIN_3, O.TRAPDOOR_4, O.TRAPDOOR_5, core.CacheDefinitions.getLocId("viking_fur_door")]);
 
   // Doors that swing to the far side of their wall: the open leaf stays on the closed leaf's tile,
   // turned a quarter, instead of stepping onto the next tile. buildDoorCatalog adds every door

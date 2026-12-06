@@ -100,6 +100,10 @@ const KEYS_NEEDED = 3;
 const EXIT_X = 2097; // Live starts the escape when the player reaches this tile.
 const EXIT_ROWS = [4466, 4467];
 const EXIT_WALK_X = 2099;
+const IGNORE_CLIPPING = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
+// Set while the walk-out borrows the flag: the player's earlier value. Flags are saved, so a save
+// made in that window must be able to give the flag back at the next login.
+const WALKOUT_ATTRIBUTE = "random-events:prison-walkout-prior-clipping";
 const FREEDOM_JINGLE = 150;
 const ESCAPE_TICKS = 7;
 const REWARD_DIALOGUE_TICKS = 3;
@@ -748,11 +752,23 @@ module.exports = function attach(api, Events) {
     const { player } = session;
     player.sendMessage("You quickly escape the prison with Pete.");
     player.getPacketSender().sendJingle(FREEDOM_JINGLE);
+    // The cleared barriers are multilocs that still clip server-side; live walks through them.
+    player.setAttribute(WALKOUT_ATTRIBUTE, player.hasFlag?.(IGNORE_CLIPPING) === true);
+    player.setFlag?.(IGNORE_CLIPPING, true);
+    Teleports.onEnd(session, () => settleWalkout({ player }));
     player.getMovementQueue?.().addFirstStep(new api.core.Location(EXIT_WALK_X, location.getY(), 0));
     Teleports.later(session, ESCAPE_TICKS, () => {
       Teleports.finish(session);
       after(player, REWARD_DIALOGUE_TICKS, () => reward(player));
     });
+  }
+
+  /** Gives the borrowed clipping flag back, when the walk-out ends or at a login that missed its end. */
+  function settleWalkout({ player }) {
+    const prior = player.getAttribute(WALKOUT_ATTRIBUTE);
+    if (typeof prior !== "boolean") return;
+    player.setAttribute(WALKOUT_ATTRIBUTE, null);
+    if (!prior) player.removeFlag?.(IGNORE_CLIPPING);
   }
 
   function reward(player) {
@@ -784,6 +800,8 @@ module.exports = function attach(api, Events) {
 
   api.onCustomEvent(Events.DEFINITIONS_EVENT, payload => payload.definitions.push(
     definition("evilbob"), definition("prison")));
+  api.persistAttribute(WALKOUT_ATTRIBUTE, null);
+  api.onPlayerLogin(settleWalkout);
   api.onNpcInteraction("Servant", { "Talk-to": talkServant });
   api.onNpcInteraction("Evil Bob", { "Talk-to": talkIslandBob });
   api.onObjectInteraction(useNet);

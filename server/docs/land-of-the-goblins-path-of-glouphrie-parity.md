@@ -38,7 +38,7 @@ Trouble); no all-32 claim.
 | 12 -> 14 -> 16 | Makeover Mage and pharmakos berry recipe | mage line events |
 | 16 -> 18 | Select and confirm goblin potion (all equipment removed) | native interface 739, type varbit 13615, player appearance transform + varbit 13612 |
 | 18 -> 20 | Guard accepts the goblin name | `Yes, me ...` choice |
-| 20 -> 22 | Enter the Goblin Temple | real Goblin Cave, guard acceptance, temple zone |
+| 20 -> 22 | Enter the Goblin Temple | guard acceptance or staircase loc 43261 (2581,9852): walk to 2581,9851, fade, arrive at 3744,4305 (rsprox 1694 ticks 983-988, 1663-1672); humans get the guard's "Go away, human!" (tick 1654); stage 22 on entering the temple zone |
 | 22 -> 24 -> 26 | Search sphere crate, talk to Zanik, free her | crate object, cell transcript, `Z18uaI`/`EPc9qL` |
 | 26 -> 28 -> 30 -> 32 -> 34 | Bighead: Zanik's location, faith test (True/False/False), crypt lore, six keys | Bighead transcript selector, action `jarIa4`, crypt line |
 | 34 -> 36 -> 38 | Six keys unlock the crypt; enter and summon Snothead | key mask + inventory keys, gate object, crypt teleport |
@@ -96,9 +96,8 @@ migrations, including completed old saves.
 ## Known approximations / gaps
 
 - The Goblin Cave is mapped and walked (loc 2 at 2622,3392, chamber around 2617,9797,
-  guards at 2580,9852). The temple staircase loc is absent from this cache (verified
-  MapObjects empty at 2581,9853), so guard acceptance moves the player inside; this remains a
-  mandatory-route substitution.
+  guards at 2580,9852). The temple staircase is loc 43261 at 2581,9852 (the earlier check
+  looked at 2581,9853), and both it and guard acceptance use the captured walk, fade and arrival.
 - Dorgesh-Kaan doors 6919/6920 are a current shared blocker: after the self-opening door fix
   the leaves rotate but both doorway tiles remain clipped, so native4 cannot walk into the
   city. This is not recorded as a Land of the Goblins pass.

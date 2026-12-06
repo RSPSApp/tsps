@@ -876,9 +876,14 @@ bits of varbit 14827 (`PrayerHandler.sendRuinousMask`). Working: levels and drai
 the stat prayers (`PrayerHandler.ruinousBoost`, read by the accuracy and damage formulas: Ancient
 Strength/Sight/Will +20%, Trinitas +15%, Decimate/Annihilate/Vaporise +30% attack and +27%/+4% damage,
 Will +3% and Trinitas +2% magic damage), Dampen Melee/Ranged/Magic as protection prayers
-(`PrayerHandler.isProtecting`) and Intensify's +50% attack roll. Lit but with no effect yet:
-Rejuvenation, Protect Item, Ruinous Grace, Berserker, Purge, Metabolise, Rebuke, Vindication, the four
-Vows and Wrath. No head icons or quick prayers for the book. No rsprox recording has the book.
+(`PrayerHandler.isProtecting`) and Intensify's +50% attack roll. Also: Rejuvenation (x3 a Hitpoints
+regen, `stats:hitpoints-regen`), Protect Item (one more item kept, `PlayerDeathTask.getAmountToKeep`),
+Ruinous Grace (a Prayer point per 100 run energy units, ours: the Wiki gives no rate), Berserker (Preserve's
+stretch of the boost decay), Purge (33% of damage dealt, from both players' Prayer), Vindication (below 10%
+Hitpoints), Umbra's and Glacies' Vows (5% of the base level a damaging hit, to 85%; Glacies' on NPCs) and
+Cruor's Vow (a kill). Lit but with no effect yet: Metabolise, Rebuke (the server has no player recoil),
+Fumus' Vow (instant poison) and Wrath. No head icons or quick prayers for the book. No rsprox recording has
+the book.
 
 ### Trailblazer Reloaded's combat relics
 

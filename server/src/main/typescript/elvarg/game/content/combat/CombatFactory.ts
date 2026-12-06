@@ -1618,6 +1618,7 @@ export class CombatFactory {
             player.sendMessage(
                 "@bla@You have received a @red@red skull@bla@! You can no longer use the Protect item prayer!");
             PrayerHandler.deactivatePrayer(player, PrayerHandler.PROTECT_ITEM);
+            PrayerHandler.deactivatePrayer(player, PrayerHandler.RUINOUS_PROTECT_ITEM);
         } else if (type == SkullType.WHITE_SKULL) {
             player.sendMessage("You've been skulled!");
         }

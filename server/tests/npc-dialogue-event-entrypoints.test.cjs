@@ -647,6 +647,10 @@ function hansFixture(t) {
   f.current = () => f.player.getDialogueManager().getCurrent();
   f.text = () => f.current()?.getText()?.replace(/\s+/g, ' ');
   f.done = () => f.player.getAttribute('achievement-diaries:tasks')?.lumbridge ?? [];
+  // `hans:age-told`: a league's "Talk to Hans and have him tell you how old you are" listens for it.
+  f.told = 0;
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, 'emitCustomEvent', (name, event) => { if (name === 'hans:age-told' && event.player === f.player) f.told++; return emit(name, event); });
   return f;
 }
 async function hansOp(f, action) {
@@ -905,6 +909,7 @@ test('Hans native Age reads actual online time and account age, credits only the
   await nextLine(f);
   assert.equal(f.text(), "You've spent 1 days, 2 hours, 8 minutes in the world since you arrived 30 days ago.");
   assert.deepEqual(f.done(), [AGE_TASK]);
+  assert.equal(f.told, 1, 'the Age option reaching the age line tells it once');
   await nextLine(f);
   await hansOp(f, 'Age');
   await nextLine(f);
@@ -928,6 +933,7 @@ test('Hans normal Talk-to native choice uses the same filled source line and doe
   await choose(f, 1);
   assert.equal(f.text(), "I'm looking for whoever is in charge of this place.");
   assert.deepEqual(f.done(), []);
+  assert.equal(f.told, 0, 'the greeting and an unrelated answer tell no age');
   f.player.closeInterruptibleInterfaces();
 
   await hansOp(f, 'Talk-to');
@@ -937,9 +943,11 @@ test('Hans normal Talk-to native choice uses the same filled source line and doe
   await nextLine(f);
   assert.equal(f.text(), AGE_INTRO);
   assert.deepEqual(f.done(), []);
+  assert.equal(f.told, 0, 'the question and the introduction are not the age');
   await nextLine(f);
   assert.equal(f.text(), "You've spent 0 days, 0 hours, 0 minutes in the world since you arrived 2 days ago.");
   assert.deepEqual(f.done(), [AGE_TASK]);
+  assert.equal(f.told, 1, 'Talk-to telling the age tells it once');
 });
 
 test('Hans can tell an age outside Lumbridge or in an instance without awarding the location-specific task', async t => {
@@ -957,6 +965,7 @@ test('Hans can tell an age outside Lumbridge or in an instance without awarding 
     await nextLine(f);
     assert.match(f.text() ?? '', /^You've spent 0 days, 0 hours, 0 minutes /);
     assert.deepEqual(f.done(), []);
+    assert.equal(f.told, 1, 'the league task does not depend on the Lumbridge diary region');
   }
 });
 

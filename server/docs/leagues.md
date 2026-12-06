@@ -2950,6 +2950,10 @@ it does not establish client audio rendering or a natural end-to-end World login
   And "Trade in a cat for death runes in Ardougne": the existing civilian sale (CivilianCats) announces `civilian-cats:sold` { itemId, price } once a sale really paid out
   (a refused or full-bag sale does not); the sale itself is unchanged.
 
+### Raging Echoes small tasks
+
+`talk-to-hans` (a new `hans:age-told` event, emitted when Hans's age line is shown, from Talk-to's question or the Age option; Talk-to's greeting alone does not count), `teleport-to-the-fortis-colosseum` (the ring of dueling's `jewellery:teleport-arrival`) and `stroke-your-cat` (a new `cat:stroked` event from the cat Interact menu, `CatInteract.Pets.js`) are overlay rows in `league-task-triggers.json` `"5"`. No rsprox needed: the events are existing content's.
+
 ### Trailblazer League 2020 small tasks
 
 `earn-some-slayer-points` (the new `slayer:points-earned`, emitted by `Tasks.Slayer.js` when a task's points are granted: not Turael's, the free tasks', or another plugin's grant), `unlock-bigger-and-badder` (`slayer:unlocked`, the shop entry's cache name), both Dorgesh-Kaan diamond tasks (`thieving:dorgesh-chest-looted`) and `have-zahur-make-1-000-unfinished-potions-at-once` (`zahur:unfinished-made` with `atLeast: { amount: 1000 }`: one batch, "in one go") are overlay rows in `league-task-triggers.json` `"2"`, from the same events the other leagues' rows use.

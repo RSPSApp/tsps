@@ -1334,6 +1334,22 @@ test("Dorgesh-Kaan chest loot and a six-cow window are overlay rows", () => {
   assert.deepEqual(overlay["4"]["kill-6-cows-in-10-seconds"], { kind: "kill", npcs: ["Cow"], window: { count: 6, ticks: 16 } }, "10 seconds, as 5 is 8 ticks and 6 is 10");
 });
 
+test("Raging Echoes: Talk to Hans, a Fortis Colosseum ring teleport and stroking a cat complete their tasks", () => {
+  worldLeague = 5;
+  const player = character("echoes-small");
+  worldLeague = 4;
+  assert.ok(catalog.leagues["5"].tasks.some((entry) => entry.id === "talk-to-hans"));
+  emit("npc:operated", { player, npc: {}, npcId: 3105, option: "talk-to" });
+  assert.ok(!completed(player).includes("talk-to-hans"), "the greeting is not the age");
+  emit("hans:age-told", { player });
+  emit("jewellery:teleport-arrival", { player, key: "dueling", label: "Fortis Colosseum" });
+  emit("cat:stroked", { player, npcId: 1619 });
+  for (const id of ["talk-to-hans", "teleport-to-the-fortis-colosseum", "stroke-your-cat"]) assert.ok(completed(player).includes(id), id);
+  const another = character("echoes-small-2");
+  emit("jewellery:teleport-arrival", { player: another, key: "dueling", label: "Duel Arena" });
+  assert.ok(!completed(another).includes("teleport-to-the-fortis-colosseum"));
+});
+
 test("Trailblazer League 2020: Slayer points, Bigger and Badder, a Dorgesh-Kaan diamond and Zahur's 1,000 potions", () => {
   const Slayer = require("../plugins/skills/slayer/Data.Slayer");
   Slayer.init({ core });

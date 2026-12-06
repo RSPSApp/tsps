@@ -4975,3 +4975,29 @@ for (const type of [2, 4, 5]) test(`Check a grown Magic Tree in Lumbridge: the p
   check(3193, 3233, "MAGIC");
   assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));
 });
+
+test("Leagues IV gaps 3: clueless scroll, Keep lever to Edgeville, lighthouse rocks and a matching tribal mask and Broodoo shield", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  const emit = (name, data) => PM.emitCustomEvent(name, { player: f.player, ...data });
+  emit("item:operated", { itemId: 20249, option: "Drop" });
+  assert.ok(!done(f, "read-a-clueless-scroll"), "dropping is not reading");
+  emit("item:operated", { itemId: 20249, option: "Read" });
+  assert.ok(done(f, "read-a-clueless-scroll"));
+  emit("object:operated", { objectId: 1815, option: "Ardougne" });
+  assert.ok(!done(f, "use-a-lever-to-teleport-to-edgeville"));
+  emit("object:operated", { objectId: 1815, option: "Edgeville" });
+  assert.ok(done(f, "use-a-lever-to-teleport-to-edgeville"));
+  emit("agility:obstacle", { shortcut: "Basalt rocks (Lighthouse)" });
+  assert.ok(done(f, "reach-the-lighthouse-via-stepping-stones"));
+  const equipment = f.player.getEquipment();
+  const wear = (mask, shield) => {
+    equipment.setItem(core.Equipment.HEAD_SLOT, new core.Item(mask, 1));
+    equipment.setItem(core.Equipment.SHIELD_SLOT, new core.Item(shield, 1));
+    emit("equipment:changed", {});
+  };
+  wear(6335, 6237); // a green mask with an orange shield
+  assert.ok(!done(f, "equip-a-matching-tribal-mask-and-broodoo-shield"), "colours differ");
+  wear(6339, 6259 + 4); // a blue mask and shield, a few charges used
+  assert.ok(done(f, "equip-a-matching-tribal-mask-and-broodoo-shield"));
+});

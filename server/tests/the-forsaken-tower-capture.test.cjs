@@ -793,3 +793,22 @@ function nearest(id, [x, y, z]) {
   assert.ok(best, `loc ${id} on the map`);
   return best.at;
 }
+
+test("the south-west crate gives the Ancient letter once; Read writes the Wiki's lines on the handwritten scroll (222)", async (t) => {
+  const f = midway(t, 4, {}, { tile: [1378, 3820, 0] });
+  const crate = [33565, nearest(33565, [1378, 3820, 0])];
+  const lines = await play(f, () => click(f, crate));
+  assert.deepEqual(lines, ["ItemStatementDialogue: You search the crate and find an ancient letter."]);
+  assert.equal(count(f, 22775), 1);
+  clear(f);
+  await play(f, () => click(f, crate));
+  assert.equal(count(f, 22775), 1, "a second search gives no second letter");
+  assert.ok(f.messages.some((m) => /find nothing/.test(m.text)));
+  clear(f);
+  await itemOption(f, 22775, "Read");
+  const strings = f.calls.filter((c) => c.name === "sendString");
+  assert.ok(strings.length === 11 && strings.every((c) => c.args[1] >>> 16 === 222), "eleven lines on scroll 222");
+  const texts = strings.map((c) => c.args[0]);
+  assert.equal(texts[0], "High Priest Nistirio");
+  assert.equal(texts[10], "Xamphur");
+});

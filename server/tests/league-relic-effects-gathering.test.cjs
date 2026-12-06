@@ -686,6 +686,18 @@ test("Infernal Gathering with Endless Harvest: two sets burnt, the bars and cook
   assert.ok(Math.abs(xp(player, Skill.SMITHING) - both - 2 * (xp(single, Skill.SMITHING) - once)) <= 1, "Smithing XP for both bars (a bar's 17.5 rounds)");
 });
 
+/** Mining's real plugin, registered once on the test's event bus, so `mining:pickaxe-row` and `mining:roll-interval` are the real ones. */
+let miningRegistered = false;
+function registeredMining() {
+  const Mining = require("../plugins/skills/Mining.plugin");
+  if (!miningRegistered) {
+    miningRegistered = true;
+    Mining.register(new Proxy({ core, emitCustomEvent: emit, onCustomEvent: (name, handler) => (custom[name] = (custom[name] ?? []).concat(handler)) },
+      { get: (target, key) => (key in target ? target[key] : () => ({ submit() {} })) }));
+  }
+  return Mining;
+}
+
 test("the Trailblazer tools resolve through the real skill tables and custom items", (t) => {
   const player = character("tools", "league", INFERNAL_GATHERING);
   const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
@@ -703,7 +715,7 @@ test("the Trailblazer tools resolve through the real skill tables and custom ite
   const axe = { player, itemId: TRAILBLAZER.axe, axe: null };
   axes["woodcutting:axe"](axe);
   assert.equal(axe.axe?.id, TRAILBLAZER.axe, "Woodcutting's table chops with the axe");
-  const Mining = require("../plugins/skills/Mining.plugin");
+  const Mining = registeredMining();
   player.getInventory().adds(TRAILBLAZER.pickaxe, 1);
   assert.equal(Mining.findBestPickaxe(player).id, TRAILBLAZER.pickaxe);
   assert.equal(Mining.findBestPickaxe(player).attemptIntervalTicks, 2, "Mining's 2-tick roll");
@@ -735,8 +747,17 @@ test("Infernal Gathering (Trailblazer League 2020): the same tools burn, smelt a
   // No Reloaded speed in 2020 (its relic text gives none), and a crystal pickaxe's pace, not the always-2-tick row.
   assert.equal(emit("skills:action-interval", { player: relic, skill: Skill.WOODCUTTING, kind: "chop", ticks: 4 }).ticks, 4);
   assert.equal(emit("fishing:interval", { player: relic, ticks: 5, tool: HARPOON_SPOT }).ticks, 5);
-  const mined = new Set(Array.from({ length: 200 }, () => emit("skills:action-interval", { player: relic, skill: Skill.MINING, kind: "mine", ticks: 2 }).ticks));
-  assert.ok(mined.has(3) && [...mined].every((ticks) => ticks === 2 || ticks === 3), `crystal pace: 3 ticks, sometimes 2 (${[...mined]})`);
+  // The crystal pace is Mining's own row, given where the pickaxe is chosen, so every loop that paces from it (stars, GotR, rocks) agrees.
+  const Mining = registeredMining();
+  relic.getSkillManager().setCurrentLevel(Skill.AGILITY, 99, false);
+  const row = Mining.findBestPickaxe(relic);
+  assert.equal(row.id, TRAILBLAZER.pickaxe, "still the Trailblazer pickaxe");
+  const paces = (player) => new Set(Array.from({ length: 300 }, () => emit("mining:roll-interval", { pickaxe: Mining.findBestPickaxe(player), ticks: null }).ticks));
+  assert.deepEqual([...paces(relic)].sort(), [2, 3], "league 2: a crystal pickaxe's 3 ticks, 1 in 4 a tick less");
+  const reloaded = character("ig-2023", "league", { 4: 2 }, 4);
+  reloaded.getInventory().adds(TRAILBLAZER.pickaxe, 1);
+  reloaded.getSkillManager().setCurrentLevel(Skill.AGILITY, 99, false);
+  assert.deepEqual([...paces(reloaded)], [2], "league 4: Reloaded's always 2");
   // No Toggle in 2020: the op refuses, changes nothing, and a stale off-attribute does not switch the effect off.
   itemActions.get("Trailblazer axe").Toggle({ player: relic });
   assert.ok(!relic.getAttribute("league:infernal-gathering-off"), "the Toggle did nothing");

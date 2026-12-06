@@ -174,7 +174,7 @@
       "toolNames": ["Trailblazer axe", "Trailblazer pickaxe", "Trailblazer harpoon"],
       "ticksFaster": { "4": { "woodcutting": 1, "fishing": 2 }, "5": { "woodcutting": 1, "fishing": 2 } },
       "_ticksFaster": "Wiki (Trailblazer Reloaded League/Relics, Infernal Gathering): one tick quicker than normal tools for the axe and pickaxe (the pickaxe's 2-tick roll is in Mining's table), two for the harpoon; 2023 only. The Wiki gives no baseline, so the axe's is the 4-tick chop and the harpoon's the spot's roll. Trailblazer League (2020)'s relic text gives no speed: its tools are crystal-tool variants with no requirements (the Wiki says no more), so league 2 has no faster chop or roll, and its pickaxe is Mining's crystal pace (`crystalMining`: 3 ticks, 1 in 4 a tick less on a members world).",
-      "crystalMining": { "leagues": [2], "ticks": 3, "fastChance": 0.25 },
+      "crystalMining": { "leagues": [2] },
       "toggleLeagues": [4, 5],
       "_toggleLeagues": "Wiki (Trailblazer axe, pickaxe, harpoon, Past appearances): the 2020 tools had no Toggle option, the passive effect always active; the option was added on 23 November 2023 (4: Trailblazer Reloaded; 5: a Grid Master character, as before). The op stays on the item (the definitions are shared); in league 2 it refuses and changes nothing.",
       "burnLogs": "burn the logs you chop", "smeltOre": "smelt the ore you mine", "cookFish": "cook the fish you catch",

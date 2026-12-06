@@ -66,11 +66,17 @@ function interval(request) {
   if (request.skill === core.Skill.WOODCUTTING && request.kind === "chop" && active(request.player) && holds(request.player, effect.axe)) {
     request.ticks -= ticksFaster(request.player).woodcutting;
   }
-  // 2020's pickaxe is a crystal pickaxe (Wiki), not Reloaded's always-2-tick one: Mining's row gives 2.
-  if (request.skill === core.Skill.MINING && request.kind === "mine" && request.ticks <= 2 && active(request.player) && holds(request.player, effect.pickaxe)
-    && effect.crystalMining.leagues.includes(Common.effectLeague(request.player))) {
-    request.ticks = effect.crystalMining.ticks - (core.WorldDefinition.isMembersWorld() && Math.random() < effect.crystalMining.fastChance ? 1 : 0);
-  }
+}
+
+/**
+ * 2020's pickaxe is a crystal pickaxe (Wiki), not Reloaded's always-2-tick one: where Mining picks the pickaxe, a league 2
+ * holder gets Mining's own crystal row under the Trailblazer pickaxe's id and level, so every mining loop paces 3 (1 in 4 a tick less).
+ */
+function pickaxeRow(request) {
+  if (request.pickaxe?.id !== effect.pickaxe || !active(request.player) || !effect.crystalMining.leagues.includes(Common.effectLeague(request.player))) return;
+  const crystal = { itemId: core.ItemIdentifiers.CRYSTAL_PICKAXE, pickaxe: null };
+  api.emitCustomEvent("mining:pickaxe", crystal);
+  if (crystal.pickaxe) request.pickaxe = { ...crystal.pickaxe, id: effect.pickaxe, requiredLevel: 1, requiredAgility: undefined };
 }
 
 function fishingInterval(request) {
@@ -150,6 +156,7 @@ module.exports = function attach(pluginApi) {
   for (const name of effect.toolNames) api.onItemAction(name, { Toggle: toggle });
   api.onCustomEvent("skills:action-interval", interval);
   api.onCustomEvent("fishing:interval", fishingInterval);
+  api.onCustomEvent("mining:pickaxe-row", pickaxeRow);
   api.onCustomEvent("fishing:tool", tool);
   api.onCustomEvent("storage:gather", gather);
   api.onCustomEvent("storage:room", room);

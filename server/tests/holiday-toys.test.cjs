@@ -82,3 +82,20 @@ test('the Giant easter egg dances in safe places, worn or held, and refuses in t
  const book=player('easter24_reward_book_easter');book.p.setLocation(new core.Location(3222,3218,0));click(book.p,book.container,book.slot,'Preach');
  assert.deepEqual(book.log.anims,[c.getSeqId('easter24_preach_seq')]);assert.match(book.log.says[0],/^All eggs doth shine glory/);
 });
+test('a snow globe makes a Snow pile 7 ticks later that lasts 24, one per zone; Take gives 3 snowballs after 2 ticks and delays the skilling timer',(t)=>{
+ let now=1e9;t.mock.method(Date,'now',()=>now);
+ const Snow=require('../plugins/items/holidaytoys/Snow.HolidayToys.js'),tick=n=>{for(let i=0;i<n;i++)core.TaskManager.process();};
+ const {p,container,slot,log}=player('xmas16_snowglobe');
+ p.setLocation(new core.Location(3222,3218,0));p.setRegistered(true);
+ const delays=[];PM.createApi('SnowTest').onCustomEvent('skills:delay',e=>delays.push(e.ticks));
+ click(p,container,slot,'Snow');
+ tick(6);assert.equal(Snow._test.piles.size,0,'nothing before the 7th tick');
+ tick(1);assert.equal(Snow._test.piles.size,1);assert.ok(log.messages.includes('You made some snow fall!'));
+ const [pile]=[...Snow._test.piles];assert.ok(Snow.PILE_IDS.includes(pile.getId()));
+ now+=600;click(p,container,slot,'Snow');tick(7);assert.equal(Snow._test.piles.size,1,'one pile per 8x8 zone');
+ Snow._test.take({player:p,object:pile});assert.deepEqual(delays,[3]);
+ tick(1);assert.equal(p.getInventory().getAmount(10501),0);tick(1);assert.equal(p.getInventory().getAmount(10501),3,'first batch 2 ticks in');
+ tick(3);assert.equal(p.getInventory().getAmount(10501),3);tick(1);assert.equal(p.getInventory().getAmount(10501),6,'then every 4');
+ tick(30);assert.equal(Snow._test.piles.size,0,'melted');
+ now+=600;click(p,container,slot,'Snow');tick(8);assert.equal(Snow._test.piles.size,1,'a new pile once the zone has been clear');
+});

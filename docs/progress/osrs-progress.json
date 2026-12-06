@@ -17519,7 +17519,8 @@
           "wiki": "https://oldschool.runescape.wiki/w/Heroes%27_Quest",
           "implementedIn": [
             "server/plugins/quests/quests/HeroesQuest.Quest.js",
-            "server/plugins/quests/QuestRuntime.js"
+            "server/plugins/quests/QuestRuntime.js",
+            "server/tests/heroes-quest-fire-feather.test.cjs"
           ],
           "devNotes": [
             "Missing entirely: status is todo and no HeroesQuest.plugin.js exists. Model the file on DragonSlayer.plugin.js and ShieldOfArrav.plugin.js.",
@@ -17527,7 +17528,8 @@
             "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp).",
             "Main 3b61a15a8 (6 November 2026): #2596 Stop quests losing rewards and payments to a full inventory. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3826 Heroes' Quest: blamish oil needs 25 Herblore and gives 80 XP. #3769 Keep Gerrant's trade available during Heroes' Quest. #3338 fix: the Heroes' Guild door needs Heroes' Quest.",
-            "2026-11-24, main 74609edfe: The gang steps follow the player's answers and Shield of Arrav gang (https://github.com/RSPSApp/tsps/pull/4305), Trobert no longer says he hands over the I.D. papers when a full bag takes none (https://github.com/RSPSApp/tsps/pull/5786), and the solo gang route is documented as a deviation from live's partner requirement (https://github.com/RSPSApp/tsps/pull/5787). Verified by docs/quests/heroes-quest/README.md and server/tests/heroes-quest-gang-stages.test.cjs. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: The gang steps follow the player's answers and Shield of Arrav gang (https://github.com/RSPSApp/tsps/pull/4305), Trobert no longer says he hands over the I.D. papers when a full bag takes none (https://github.com/RSPSApp/tsps/pull/5786), and the solo gang route is documented as a deviation from live's partner requirement (https://github.com/RSPSApp/tsps/pull/5787). Verified by docs/quests/heroes-quest/README.md and server/tests/heroes-quest-gang-stages.test.cjs. All tasks were already done; no status change.",
+            "2026-12-06: The Entrana firebird and the Ice Queen drop the fire feather and the ice gloves to the ground through their drop tables instead of also handing them into the bag. The feather is taken only with ice gloves or smiths gloves (i) worn; otherwise, once the quest has started, \"Ouch!\", a burn of about an eighth of the Hitpoints, and \"It is too hot to take. You need something cold to pick it up with.\" (Wiki: Fire feather; Transcript:Heroes' Quest). Before the quest, the Wiki's pre-quest line; after it or with a feather already owned (inventory or bank), the same line (Ours). After the quest the firebird also drops no feather (Wiki: \"cannot be re-obtained\"; as Lost City's 2004 content does). Telekinetic Grab cannot take it. The burn is floor(HP/8) after pending damage, at least 1, never the last Hitpoint (Ours); no capture shows the feather. Verified by server/tests/heroes-quest-fire-feather.test.cjs (21 pass)."
           ],
           "taskDetails": [
             {

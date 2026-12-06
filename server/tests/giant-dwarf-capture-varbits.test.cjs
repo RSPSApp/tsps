@@ -65,9 +65,9 @@ test('helper varbits follow the captured varp 482 at each stage', (t) => {
 const roll = { value: 0.99 };
 function lightAt(t) {
   const { p, varbits, messages, sounds } = makePlayer(t);
-  const anims = [];
+  const anims = []; const delays = [];
   const perform = p.performAnimation.bind(p);
-  p.performAnimation = (a, ...rest) => { anims.push(a.getId ? a.getId() : a.id); return perform(a, ...rest); };
+  p.performAnimation = (a, ...rest) => { anims.push(a.getId ? a.getId() : a.id); delays.push(a.getDelay ? a.getDelay() : a.delay); return perform(a, ...rest); };
   p.setAttribute(STAGE, 20);
   p.setAttribute('quest.giant_dwarf.clothes', 2);
   p.setAttribute('quest.giant_dwarf.machine', 1);
@@ -85,15 +85,15 @@ function lightAt(t) {
   };
   PM.emitItemOnObject(event);
   assert.equal(event.handled, true);
-  return { p, varbits, messages, sounds, anims };
+  return { p, varbits, messages, sounds, anims, delays };
 }
 
 function ticks(n) { for (let i = 0; i < n; i++) core.TaskManager.process(); }
 
 test('lighting: seq 2143 + sound every 2 ticks, busy, success on a later roll', (t) => {
-  const { p, varbits, messages, sounds, anims } = lightAt(t);
+  const { p, varbits, messages, sounds, anims, delays } = lightAt(t);
   assert.deepEqual(messages, ['You bend down to light the logs...']);
-  assert.deepEqual(sounds, [2594]); assert.deepEqual(anims, [2143]);
+  assert.deepEqual(sounds, [2594]); assert.deepEqual(anims, [2143]); assert.deepEqual(delays, [30]);
   ticks(1); assert.equal(varbits.get(12393), 1, 'busy the next tick');
   ticks(1); assert.equal(sounds.length, 2); assert.equal(anims.length, 2);
   ticks(2); assert.equal(sounds.length, 3);
@@ -113,4 +113,17 @@ test('lighting: six failed rolls fail at +12 even at 47 Firemaking', (t) => {
   assert.equal(sounds.length, 6);
   assert.equal(varbits.get(12393), 0);
   assert.equal(p.getAttribute('quest.giant_dwarf.machine'), 1);
+});
+
+test('lighting: a teleport mid-window keeps its movement hold and does not light the machine', (t) => {
+  const { p, messages } = lightAt(t);
+  ticks(1);
+  core.TeleportHandler.teleport(p, new core.Location(3213, 3424, 0), core.TeleportType.NORMAL, false);
+  assert.equal(p.getMovementQueue().blockMovement, true);
+  roll.value = 0;
+  ticks(1);
+  if (p.getLocation().getX() !== 3213) assert.equal(p.getMovementQueue().blockMovement, true, 'teleport hold kept mid-cast');
+  ticks(12);
+  assert.equal(p.getAttribute('quest.giant_dwarf.machine'), 1);
+  assert.ok(!messages.includes('...and successfully start the engine!'));
 });

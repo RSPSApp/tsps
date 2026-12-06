@@ -440,26 +440,33 @@ module.exports = function registerGiantDwarfQuest(api) {
   }
 
   function lightTry(player) {
-    player.performAnimation(new api.core.Animation(LIGHT_SEQ));
+    player.performAnimation(new api.core.Animation(LIGHT_SEQ, 30));
     player.getPacketSender().sendSound(LIGHT_SOUND, 1, 0);
   }
 
   function lightMachine(player) {
     const { TaskManager, CountdownTask } = api.core;
     const key = { player, unit: LIGHT_TASK_UNIT };
+    const mq = player.getMovementQueue();
+    mq.setBlockMovement(true).reset();
+    // Our own hold only: a teleport cast in the window takes its own and must keep it.
+    const hold = mq.getBlockMovementGeneration();
+    const at = player.getLocation();
+    const tile = { x: at.getX(), y: at.getY(), z: at.getZ() };
     const finish = () => {
       lightingState.delete(player);
-      player.getMovementQueue().setBlockMovement(false);
+      if (mq.getBlockMovementGeneration() === hold) mq.setBlockMovement(false);
       player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
     };
     lightingState.set(player, true);
-    player.getMovementQueue().setBlockMovement(true).reset();
     player.sendMessage("You bend down to light the logs...");
     lightTry(player);
     TaskManager.submit(new CountdownTask(key, 1, () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 1)));
     const roll = (attempt) => TaskManager.submit(new CountdownTask(key, LIGHT_TRY_TICKS, () => {
       try {
-        if (player.isRegistered?.() === false) return finish();
+        // Teleporting (its own hold replaced ours) or moved off: stop without a result.
+        if (player.isRegistered?.() === false || mq.getBlockMovementGeneration() !== hold
+          || !Location.isSameTile(player.getLocation(), tile)) return finish();
         if (skillLevel(player, Skill.FIREMAKING) >= LIGHT_LEVEL && Math.random() < lightChance(player)) {
           finish();
           setMachineState(player, MACHINE_LIT);

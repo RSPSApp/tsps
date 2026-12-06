@@ -100,3 +100,34 @@ test('old saves move to the live stages once', () => {
     assert.equal(quest.getStage(p), 10, 'a migrated save is not moved again');
   }
 });
+
+// The user's rev 243 capture TempleOfIkov: the journal at ikov 10 (tick 525), 50 (1494), 60 (1898) and 70 (2507).
+test('the journal reads as live at each recorded stage', () => {
+  const p = player({ 'temple-of-ikov:stage-layout': 2 });
+  const plain = (stage) => {
+    quest.setStage(p, stage);
+    return quest.buildJournal(p, quest).map((line) => line.replace(/<col=800000>|<\/col>/g, ''));
+  };
+  const start = [
+    'Lucien has asked me to retrieve the Staff of Armadyl from',
+    'the Temple of Ikov. The entrance is near Hemenster. He has',
+    'given me a pendant so I can enter the chamber of fear.',
+  ];
+  const dungeon = [
+    'I have entered the chamber of fear. I found a trap on a lever',
+    'and have disabled it. I pulled the lever; I went into another',
+    'chamber and was attacked by a Fire Warrior! I killed it using',
+    'arrows made of ice and my trusty bow.',
+  ];
+  const str = (lines) => lines.map((line) => `<str>${line}</str>`);
+  assert.deepEqual(plain(10), start);
+  assert.deepEqual(plain(50), [...str(start), ...str(dungeon), '',
+    'My path is blocked by lava. Winelda will teleport me across if I', 'first get her twenty limpwurt roots']);
+  assert.deepEqual(plain(60), [...str(start), ...str(dungeon), '',
+    ...str(['My path was blocked by lava. Winelda teleported me across', 'after I got her twenty limpwurt roots.'])]);
+  p.setAttribute('quest.temple_of_ikov.side', 1);
+  assert.deepEqual(plain(70), [...str(start), ...str(dungeon), '',
+    'I agreed to help the Guardians of Armadyl, I will kill Lucien. The',
+    'guardians gave me a pendant that I will need to enable me to', 'attack him']);
+  assert.equal(quest.buildJournal(p, quest)[8].includes('<col=800000>Guardians of Armadyl</col>'), true, 'highlighted as live');
+});

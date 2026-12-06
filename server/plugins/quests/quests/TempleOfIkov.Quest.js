@@ -23,7 +23,7 @@
  */
 module.exports = function registerTempleOfIkovQuest(api) {
   const { Item, Skill, ItemIdentifiers, NpcIdentifiers } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   ObstacleRunner.init(api);
 
@@ -93,7 +93,9 @@ module.exports = function registerTempleOfIkovQuest(api) {
   // him, turns to the door a tick after his Fire Blast, and comes back 3 ticks after the knock-back.
   const FIRE_WARRIOR_CAMERA_FROM = { x: 2641, y: 9868, height: 1000 };
   const FIRE_WARRIOR_CAMERA_HEIGHT = 50;
-  const FIRE_WARRIOR_CAMERA_RESET_TICKS = 3;
+  const FIRE_WARRIOR_KNOCKBACK_TICKS = 3;
+  // Counted from the scene's end, a tick after the knock-back starts: 3 after it, as live (1360-1363).
+  const FIRE_WARRIOR_CAMERA_RESET_TICKS = 2;
   const PUSH_WALL_ID = 1597;
   const PUSH_WALL_TILE = { x: 2643, y: 9892, z: 0 };
   // Revision-242 cache gamevals ikov_leverbracket / ikov_mendedlever / ikov_leverdown.
@@ -169,7 +171,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const bridgeApproaches = new WeakMap(), bridgePassages = new WeakMap(), bridgeOrigins = new WeakMap();
 
 
-  const START_HOOK = "quest:temple-of-ikov:start";
+  const START_LINE_PREFIX = "Here is my pendant.";
+  const SKILL_WARNING_STEP_ID = "HHJ-zD";
   /** Winelda's root hand-in (UB9hSI) and her repeat teleport (7xhwuW). */
   const WINELDA_ROOT_TELEPORT_STEP_ID = "UB9hSI";
   const WINELDA_REPEAT_TELEPORT_STEP_ID = "7xhwuW";
@@ -377,7 +380,9 @@ module.exports = function registerTempleOfIkovQuest(api) {
   function answerCondition({ player, npcId, text }) {
     if (!LUCIEN_NPC_IDS.has(npcId) && !GUARDIAN_NPC_IDS.has(npcId) && npcId !== WINELDA_NPC_ID && npcId !== FIRE_WARRIOR_NPC_ID) return null;
     const value = String(text).toLowerCase();
-    if (value.includes("inventory is full")) return false;
+    if (value.includes("inventory is full")) return player.getInventory().isFull();
+    // Wiki transcript: a warning before the start, not a refusal; the levels are needed to finish.
+    if (value.includes("skill levels are lower")) return missingSkillRequirements(player).length > 0;
     if (value.includes("lost the pendant")) return !held(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("still has the pendant")) return held(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("with 42 thieving")) return thievingLevel(player) >= 42;
@@ -512,26 +517,13 @@ module.exports = function registerTempleOfIkovQuest(api) {
     return REQUIRED_SKILLS.filter((requirement) => skills.getMaxLevel(requirement.skill) < requirement.level);
   }
 
-  function notifySkillRequirements(player) {
-    for (const requirement of missingSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a ${requirement.label} level of at least ${requirement.level} to start this quest.`
-      );
-    }
-  }
-
-  function handleStartHook({ player, npcId, hook }) {
-    if (!LUCIEN_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) {
-      if (missingSkillRequirements(player).length > 0) {
-        notifySkillRequirements(player);
-        return;
-      }
-      quest.setStage(player, STAGE_STARTED);
-      if (!held(player, PENDANT_OF_LUCIEN_ITEM_ID)) {
-        player.getInventory().adds(PENDANT_OF_LUCIEN_ITEM_ID, 1);
-      }
-    }
+  // The page hooks the start on "Yes."; live starts it, and hands over the pendant, as Lucien's
+  // "Here is my pendant." line opens (the user's rev 243 capture TempleOfIkov tick 276).
+  function startQuest(player) {
+    if (quest.getStage(player) >= STAGE_STARTED) return;
+    quest.setStage(player, STAGE_STARTED);
+    player.sendMessage(questStartMessage(player, PAGE));
+    if (!held(player, PENDANT_OF_LUCIEN_ITEM_ID)) player.getInventory().adds(PENDANT_OF_LUCIEN_ITEM_ID, 1);
   }
 
   /** Agreeing to help the Guardians hands over the Armadyl pendant (9p_LQ7). */
@@ -541,6 +533,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
       && event.step.speaker === "Lucien") {
       // Live heads Lucien's lines with the world NPC's own id (ikov_lucien1/ikov_lucien2).
       event.speakerId = baseId;
+      if (baseId === INN_LUCIEN_BASE_ID && event.text.startsWith(START_LINE_PREFIX)
+        && quest.getStage(event.player) < STAGE_STARTED) {
+        const { player } = event;
+        event.before = () => startQuest(player);
+      }
       if (event.text === LUCIEN_DEFEAT_LINE && lucienDefeats.has(event.player)) event.holdTicks = LUCIEN_DEFEAT_LINE_HOLD_TICKS;
       return;
     }
@@ -561,6 +558,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
       event.actors = scene && scene.npc === event.npc && currentFireWarriorScene(event.player, scene)
         ? [scene.npc] : [];
       const blast = event.text === FIRE_WARRIOR_BLAST_LINE;
+      // Live (ticks 1356-1360): his second line a tick after the first, the knock-back 3 ticks after that.
+      event.overheadTicks = blast ? FIRE_WARRIOR_KNOCKBACK_TICKS : 1;
       event.before = () => {
         if (scene && !currentFireWarriorScene(event.player, scene)) finishFireWarriorScene(event.player, scene);
         else if (scene && blast) playFireWarriorBlast(event.player, scene.npc);
@@ -676,6 +675,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    // The Wiki's warning before the start menu, shown as a box as other quests' start warnings are (Ours).
+    if (stepId === SKILL_WARNING_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
+      event.box = { statement: true };
+      return;
+    }
     if (npcId === WINELDA_NPC_ID) {
       if (stepId === WINELDA_ROOT_TELEPORT_STEP_ID) {
         const stage = quest.getStage(player);
@@ -985,7 +989,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
 
   function handleCanAttack(event) {
     const { attacker, target, method } = event;
-    // The user's capture ticks 1353-1369: he casts nothing at the player while his door scene plays.
+    // He is aggressive (Wiki) but casts nothing at the player while his door scene plays (the user's rev 243
+    // capture ticks 1353-1364).
     if (attacker?.isNpc?.() && attacker.getId?.() === FIRE_WARRIOR_NPC_ID && target?.isPlayer?.()
       && fireWarriorScenes.get(target)?.npc === attacker) {
       event.allow = false;
@@ -1851,7 +1856,6 @@ module.exports = function registerTempleOfIkovQuest(api) {
   api.registerNpcCombatMethodProvider(FIRE_WARRIOR_NPC_ID, fireWarriorCombat());
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onNpcInteraction(handleNpcInteraction);

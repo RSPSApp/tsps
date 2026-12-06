@@ -1324,6 +1324,36 @@ test('Ikov logout while the trapped lever is down restores the owner view', asyn
   assert.equal(trapFlag(a, IKOV_TRAP_UNLOCKED), 1); h.turns(6); h.shared();
 });
 
+// The user's rev 243 capture TempleOfIkov ticks 1159-1230: from the south without the Pendant of Lucien worn, Open
+// on either leaf sends "As you reach to open the door a great terror overcomes you!" and the player stumbles one tile
+// back south (exactmove 30/56, human_stumble_back 846 at delay 30); worn, it is a walk-over gate with grate_open (69).
+test('Ikov door of fear turns back a player without the worn Pendant of Lucien and lets the wearer walk through', async t => {
+  const h = ikovFixture(t);
+  core.RegionManager.loadMapFiles(2662, 9815);
+  const leaf = core.MapObjects.get(94, new core.Location(2662, 9815, 0), null);
+  assert.ok(leaf);
+  const a = h.actor(0, leaf);
+  assert.deepEqual(ikovAt(a.player), [2662, 9814, 0]);
+  await h.operate(a, leaf, 'Open');
+  assert.ok(a.plain.some(row => row.args[0] === 'As you reach to open the door a great terror overcomes you!'));
+  const force = a.player.getForceMovement();
+  assert.ok(force, 'stumbles back');
+  assert.deepEqual([force.getSpeed(), force.getReverseSpeed(), force.getAnimation()], [30, 56, 846]);
+  h.turns(2);
+  assert.deepEqual(ikovAt(a.player), [2662, 9813, 0]);
+  assert.equal(core.MapObjects.get(94, new core.Location(2662, 9815, 0), null), leaf, 'the gate stays shut');
+  a.player.getInventory().adds(core.ItemIdentifiers.PENDANT_OF_LUCIEN, 1);
+  a.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(core.ItemIdentifiers.PENDANT_OF_LUCIEN, 1));
+  a.player.getInventory().deleteNumber(core.ItemIdentifiers.PENDANT_OF_LUCIEN, 1);
+  h.walkOver(a.player);
+  await h.operate(a, leaf, 'Open');
+  for (let turn = 0; turn < 6 && a.player.getLocation().getY() < 9815; turn++) h.turns();
+  assert.equal(a.player.getLocation().getY(), 9815, 'walks over the threshold');
+  assert.ok(a.effects.concat(a.sounds).some(row => row.args[0] === 69), 'grate_open');
+  h.turns(3); h.walkOver(null);
+  assert.equal(core.MapObjects.get(94, new core.Location(2662, 9815, 0), null)?.getId(), 94, 'shut again two ticks later');
+});
+
 // Live: stage 40 when he dies (the user's rev 243 capture tick 1444).
 const warriorDefeated = f => require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'temple_of_ikov').getStage(f.player) >= 40 ? 1 : 0;
 function ikovWarriorFixture(t) {
@@ -1476,6 +1506,11 @@ test('Ikov Fire Warrior arrives in smoke, casts the fire blast on his second lin
   });
   const animation = a.player.performAnimation;
   a.player.performAnimation = anim => { rows.anims.push({ id: anim.getId(), delay: anim.getDelay(), turn: h.now() }); return animation(anim); };
+  const camera = [], cam = a.player.getPacketSender();
+  for (const method of ['sendCameraMoveTo', 'sendCameraLookAt', 'sendCameraReset']) {
+    const original = cam[method].bind(cam);
+    cam[method] = (...args) => { camera.push([method.slice(10), ...args.slice(0, 3), h.now()]); return original(...args); };
+  }
   await h.operate(a, h.door, 'Open');
   const handled = h.now(), npc = h.own(a), tile = npc.getLocation(), start = a.player.getLocation().clone();
   let force = null, forceTurn = null;
@@ -1496,7 +1531,8 @@ test('Ikov Fire Warrior arrives in smoke, casts the fire blast on his second lin
   // His ordinary magic attacks also use human_caststrike; the scene's blast is the one on his line.
   assert.ok(rows.npcAnims.some(row => row.id === 711 && row.turn === blastTurn), 'human_caststrike with the line');
   assert.deepEqual(rows.npcGraphics.filter(row => row.id === 129 && row.turn === blastTurn).map(row => row.height), [92]);
-  // His ordinary attacks may follow once the scene is over (the user's capture tick 1374).
+  // He is aggressive (Wiki), so his ordinary attacks may follow once the scene is over. Those projectiles
+  // currently reach bystanders too: an owner-only NPC's combat broadcast is an engine matter, not this scene.
   assert.deepEqual(rows.projectiles.filter(row => row.args[4] === 130 && row.turn <= forceTurn).map(row => [row.player, row.args[4], row.args[1].getX(), row.args[1].getY(), row.args[3], row.args[8], row.turn]),
     [[a.player.getUsername(), 130, 2646, 9870, 130, 76, blastTurn]], 'fire blast travels to the door');
   const impact = rows.graphics.filter(row => row.args[0].id === 131 && row.turn <= forceTurn);
@@ -1507,6 +1543,15 @@ test('Ikov Fire Warrior arrives in smoke, casts the fire blast on his second lin
   assert.deepEqual([force.getSpeed(), force.getReverseSpeed(), force.getDirection(), force.getAnimation()], [30, 56, 0, 846]);
   assert.deepEqual(rows.anims.filter(row => row.id === 846).map(row => [row.delay, row.turn]), [[30, forceTurn]], 'stumbles back at delay 30');
   assert.deepEqual(ikovAt(a.player), [start.getX(), start.getY() - 1, 0]);
+  // The user's rev 243 capture ticks 1353-1363, from his appearance (1354): the camera cuts to (2641,9868) a tick
+  // before he appears (here on the same tick), looks at the door, pans to him; again on his first line (+2), to the
+  // door a tick after his second (+4), and resets 3 ticks after the knock-back (+9).
+  assert.equal(blastTurn - handled, 3, 'his second line a tick after the first');
+  assert.equal(forceTurn - handled, 6, 'knocked back 3 ticks after it');
+  for (let turn = 0; turn < 6; turn++) h.turns();
+  assert.deepEqual(camera.map(([method, ...rest]) => method === 'Reset' ? [method, rest.at(-1) - handled] : [method, ...rest.slice(0, 3), rest[3] - handled]), [
+    ['MoveTo', 2641, 9868, 1000, 0], ['LookAt', 2646, 9870, 50, 0], ['LookAt', 2646, 9866, 50, 0],
+    ['LookAt', 2646, 9866, 50, 2], ['LookAt', 2646, 9870, 50, 4], ['Reset', 9]]);
   const scene = row => row.player === b.player.getUsername() && row.turn <= forceTurn && [86, 131, 1930, 1629, 155, 156].includes(row.args[0]?.id ?? row.args[0]);
   assert.equal(rows.graphics.some(scene) || rows.sounds.some(scene)
     || rows.projectiles.some(row => row.player === b.player.getUsername() && row.turn <= forceTurn && row.args[4] === 130), false, 'another player sees none of the scene effects');

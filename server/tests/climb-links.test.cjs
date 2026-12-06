@@ -464,6 +464,8 @@ test('Temple of Ikov down stairs refuse darkness and an unlit torch without chan
     let inventory = items(f.player.getInventory()), equipment = items(f.player.getEquipment());
     await f.click(f.down, 'Climb-down', 4);
     assert.deepEqual(bootsWhere(f.player), before, 'darkness refuses descent');
+    // Wiki transcript (going down without a light source); not recorded.
+    assert.deepEqual(f.messages.filter(text => /dark/.test(text)), ["It's a bit dark down here! You decide not to venture far."]);
     assert.deepEqual(items(f.player.getInventory()), inventory); assert.deepEqual(items(f.player.getEquipment()), equipment);
     f.add(bootsCore.ItemIdentifiers.TORCH); // supplied unlit fixture, not an Extinguish action
     inventory = items(f.player.getInventory()); equipment = items(f.player.getEquipment());

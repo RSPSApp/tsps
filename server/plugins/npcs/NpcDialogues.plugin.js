@@ -20,7 +20,8 @@
  * the chatbox and opens the box that many ticks later instead, and `box.pauseTicks` closes it once the
  * box is continued and waits that many ticks before carrying on. A line's `pauseTicks`
  * closes the chatbox after it and waits that many ticks before the conversation carries on (a
- * scene between two lines). "npc-dialogue:start" plays a named variant on demand
+ * scene between two lines); an overhead line's `overheadTicks` replaces the generic 2-tick wait
+ * before the next step. "npc-dialogue:start" plays a named variant on demand
  * and returns an optional request.cancel handle scoped to that playback's chain/chatbox.
  * Speech, choices, random alternatives and named shops run through existing systems; a shop
  * with versions emits "npc-dialogue:shop" ({ player, npcId, target, shops, shop }) to pick one.
@@ -1234,8 +1235,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             } else {
               actors.forEach(actor => actor.forceChat(formatted));
             }
-            // shortcut: generic 2-tick cadence, not a captured OSRS overhead timing.
-            api.core.TaskManager.submit(new api.core.CountdownTask(player, OVERHEAD_CONTINUATION_TICKS, () => {
+            // shortcut: generic 2-tick cadence, not a captured OSRS overhead timing, unless a line
+            // handler sets `overheadTicks` from a capture.
+            const overheadTicks = Number.isInteger(request.overheadTicks) && request.overheadTicks > 0
+              ? request.overheadTicks : OVERHEAD_CONTINUATION_TICKS;
+            api.core.TaskManager.submit(new api.core.CountdownTask(player, overheadTicks, () => {
               const current = manager.getCurrent?.();
               // A replacement dialogue owns the chat now; never close or continue it.
               if (current !== overheadAction) return;

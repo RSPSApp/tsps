@@ -188,6 +188,10 @@ test('another NPC saying the same words unlocks nothing', (t) => {
 
 test('stew: kept, then given for 30 coins; the bowl drops 25 ticks later; Talk to meanwhile', (t) => {
   const p = player(t);
+  const fed = [];
+  const emit = PM.emitCustomEvent;
+  PM.emitCustomEvent = (name, event) => { if (name === 'draynor-guard-tree:fed') fed.push(event); return emit.call(PM, name, event); };
+  t.after(() => { PM.emitCustomEvent = emit; });
   p.getInventory().adds(id('stew'), 1);
   click(p, 2);
   assert.deepEqual(play(p), [
@@ -211,6 +215,7 @@ test('stew: kept, then given for 30 coins; the bowl drops 25 ticks later; Talk t
   ]);
   assert.equal(p.getInventory().getAmount(id('stew')), 0);
   assert.equal(p.getInventory().getAmount(id('coins')), Plugin._test.STEW_REWARD);
+  assert.ok(fed.some((event) => event.player === p), 'the hand-over announces draynor-guard-tree:fed (Leagues IV)');
 
   click(p, 2);
   assert.deepEqual(play(p), ['Player: I think I should leave him in peace to finish his stew!']);

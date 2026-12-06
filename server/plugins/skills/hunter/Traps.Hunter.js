@@ -1,5 +1,6 @@
 "use strict";
 
+const SkillingTimer = require("../SkillingTimer");
 const C = require("./Context.Hunter");
 const { H, ANIM, level, requireLevel, hasTool, distance, nearby, active, available, roll, rewardItems,
   exchange, catchExchange, catchRefusal, drop, xp, chance, begin, hide, removeObject, questComplete } = C;
@@ -14,6 +15,8 @@ const TIMER_COLOURS = { idle: 16765184, caught: 2031427, failed: 16711696 };
 const CLOSING_TICKS = 2;
 // Reset lays the trap again three ticks after the dismantle (captures 1108, 1871, 4002).
 const RESET_LAY_TICKS = 3;
+// The skilling timer a laid trap sets (Wiki Tick_manipulation).
+const TRAP_TIMER_TICKS = 4;
 const DISMANTLE_SOUND = 2632;
 // A full net trap's Check and Reset play the dismantle sound with the animation, 25 client cycles late;
 // dismantling a set net trap plays it at once.
@@ -231,7 +234,10 @@ function lay(player, kind, location, base = null, ground = null, layTicks = null
     if (message) player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, message);
   };
   const step = lead ? { ticks: lead, run: () => { player.performAnimation(new H.core.Animation(def.animation)); announce(); } } : null;
-  if (!begin(player, (layTicks ?? def.layTicks ?? 3) + lead, lead ? null : def.animation, () => {
+  // Wiki (Tick manipulation): laying a trap runs on the skilling timer, 4 ticks by default: it waits out a timer a
+  // delay (herb tar) left, and sets it for the next action. Ours: the captured lay time is the floor.
+  const timerLeft = Math.max(0, (SkillingTimer.readyAt(player, H.tick) ?? 0) - H.tick);
+  if (!begin(player, Math.max((layTicks ?? def.layTicks ?? 3) + lead, timerLeft), lead ? null : def.animation, () => {
     restore();
     if (!canLay(player, kind, location, base, placed)) return;
     if (placed) {
@@ -254,6 +260,7 @@ function lay(player, kind, location, base = null, ground = null, layTicks = null
       }
     }
   }, restore, { reset: !def.keepsAnimation, step })) return;
+  SkillingTimer.roll(player, Math.max(H.tick + TRAP_TIMER_TICKS, timerLeft + H.tick), H.tick);
   if (!placed && def.item && exchange(player, [[def.item, 1]], [])) {
     placed = H.core.ItemOnGroundManager.registerLocation(player, new H.core.Item(def.item, 1), location.clone());
   }

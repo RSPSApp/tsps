@@ -1,5 +1,5 @@
 {
- "_source": "The confirmation's note (and its question, where it is not \"Are you sure you want to destroy this item?\") for each item's Destroy, by obj gameval, as live sends them in confirmdestroy_init (rsprox captures). Few quest items are listed: Garden of Tranquillity's list and trolley (recorded, GardenOfTraquility ticks 1788 and 1795), and At First Light's and the damaged soul bearer, whose notes are their Wiki item pages' destroy text (no capture destroys them). An item not listed gets DestroyItem's own default note.",
+ "_source": "The confirmation's note (and its question, where it is not \"Are you sure you want to destroy this item?\") for each item's Destroy, by obj gameval, as live sends them in confirmdestroy_init (rsprox captures). Few quest items are listed: Garden of Tranquillity's list and trolley (recorded, GardenOfTraquility ticks 1788 and 1795), Animal Magnetism's crone-made amulet, blessed axe and undead twigs (recorded, AnimalMagnetism ticks 1451, 3184 and 3443) and its other items' notes from their Wiki item pages (the three recorded ones match the Wiki's), and At First Light's and the damaged soul bearer, whose notes are their Wiki item pages' destroy text (no capture destroys them). An item not listed gets DestroyItem's own default note.",
  "items": {
   "afl_fur": "You can obtain another from Guild Hunter Fox in the Avium Savannah.",
   "afl_fur_prepped": "You can obtain some more from Atza in Outer Fortis.",
@@ -9,6 +9,15 @@
   "afl_report": "You can obtain another from Guild Hunter Fox in the Avium Savannah.",
   "aide_arrow": "You can get more Training arrows by talking to the Ranged Combat skill tutor north of Lumbridge Castle.",
   "aide_shortbow": "You can get another Training bow by talking to the Ranged Combat skill tutor north of Lumbridge Castle.",
+  "amulet_of_humanspeak": "I can obtain a replacement for this from the crone who lives west of the Port Phasmatys farm.",
+  "anma_axe": "I can obtain a replacement axe from the Burthorpe Slayer Master.",
+  "anma_chicken_sack_full": "The undead farmer near Port Phasmatys will sell me more of these chickens.",
+  "anma_container": "I can make this container using a special pattern, hard leather and polished buttons. Ava in Draynor Manor supplied the pattern.",
+  "anma_iron_bar": "The Witch in Draynor supplies these bars.",
+  "anma_magnet": "I can make another magnet using special iron bars. The Witch in Draynor supplies these bars.",
+  "anma_pattern": "Ava in Draynor Manor supplied this pattern; she can replace it for me.",
+  "anma_trans_notes": "I can translate these notes from a set of garbled notes. Ava in Draynor Manor will supply the garbled notes.",
+  "anma_wood": "I can chop more wood from undead trees using my blessed axe.",
   "arceuus_soulbearer_damaged": "You can dig for another in the crypt of the Arceuus church.",
   "book_of_the_dead": "You can obtain another from Commander Fullore at Kourend Castle.",
   "brut_fishing_rod": "You can search Otto's bed for another.",

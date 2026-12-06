@@ -11,10 +11,11 @@ opens the context menu; a pinch or cancelled touch clears the pending item actio
 a scrolling layer (the bank, the LMS item list) keep swipe scrolling: a finger that moves at
 once scrolls the list, and one that rests on the item for 200 ms before moving drags it.
 
-The mobile chat keyboard uses a hidden HTML input to receive soft-keyboard text. When that input
-is focused, the gameplay viewport follows the keyboard-shrunk visual viewport so the chat input
-stays in view. Forced-landscape sizing follows the smaller viewport while keeping its current
-rotation. Login fields keep their stable layout while the keyboard is open.
+The mobile chat keyboard uses a hidden HTML input to receive soft-keyboard text. While that input
+is focused the app keeps its pre-keyboard size instead of shrinking into the sliver above the
+keyboard; the unrotated app is lifted by the keyboard-covered height so the chat line clears the
+keyboard, and the forced-landscape app keeps the chat line on its visible edge. Login fields keep
+their stable layout while the keyboard is open.
 The keyboard button focuses the input synchronously inside the tap's `touchend` event: WebKit
 [grants user activation on touchend](https://webkit.org/blog/13862/the-user-activation-api/),
 and the later clientscript frame cannot summon the iOS keyboard on its own.

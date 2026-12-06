@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
+    getVirtualKeyboardBottomInset,
     isMobileChatKeyboardFocused,
     shouldFreezeViewportForVirtualKeyboard,
 } from "../common/utils/DeviceUtil";
@@ -11,7 +12,7 @@ import {
     getForcedLandscapeRotation,
 } from "../game/useSafariLandscapeLock";
 
-test("chat keyboard resizes gameplay while login inputs keep the stable viewport", () => {
+test("the chat keyboard keeps the gameplay size and lifts the chat line", () => {
     const original = Object.getOwnPropertyDescriptor(globalThis, "document");
     try {
         Object.defineProperty(globalThis, "document", {
@@ -23,10 +24,14 @@ test("chat keyboard resizes gameplay while login inputs keep the stable viewport
             shouldFreezeViewportForVirtualKeyboard(
                 { width: 800, height: 600 },
                 { width: 800, height: 300 },
-                true,
             ),
-            false,
+            true,
+            "the chat keyboard must not shrink the app",
         );
+        assert.equal(getVirtualKeyboardBottomInset(600, { height: 300, offsetTop: 0 }), 300);
+        assert.equal(getVirtualKeyboardBottomInset(600, { height: 300, offsetTop: 20 }), 280);
+        assert.equal(getVirtualKeyboardBottomInset(600, undefined), 0);
+        assert.equal(getVirtualKeyboardBottomInset(0, { height: 300, offsetTop: 0 }), 0);
         const properties = new Map<string, string>();
         const root = {
             dataset: { iosSafariForceLandscapeRotated: "0" },
@@ -113,6 +118,11 @@ test("chat keyboard resizes gameplay while login inputs keep the stable viewport
         assert.match(rotatedLayout, /left:\s*var\(--ios-safari-center-x/);
         assert.match(rotatedLayout, /width:\s*var\(--ios-safari-landscape-w/);
         assert.match(rotatedLayout, /height:\s*var\(--ios-safari-landscape-h/);
+        assert.match(
+            css,
+            /:root\[data-ios-chat-keyboard="1"\]\s+\.App:not\(\.ios-safari-force-landscape-rotated\)\s*\{[^}]*translateY\(\s*calc\(-1 \* var\(--app-keyboard-shift/,
+            "the unrotated app is lifted by the keyboard inset",
+        );
 
         Object.defineProperty(globalThis, "document", {
             configurable: true,

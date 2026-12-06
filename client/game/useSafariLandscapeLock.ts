@@ -152,9 +152,9 @@ export function useSafariLandscapeLock(enabled: boolean = true): MobileLandscape
                 { width, height },
             );
             // While the on-screen keyboard is open the visual viewport only reflects the
-            // sliver above the keyboard. Login keeps its old layout; gameplay resizes while
-            // preserving the active rotation so the chat input stays above the keyboard.
-            if (keyboardResize && !chatInputFocused) {
+            // sliver above the keyboard. Keep the pre-keyboard size: the unrotated app is
+            // lifted by --app-keyboard-shift so the chat line clears the keyboard.
+            if (keyboardResize) {
                 return;
             }
             lastApplied = { width, height };

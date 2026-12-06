@@ -724,20 +724,20 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
                 (spawn) => spawnStaticEditorNpc(client, spawn), reserveEditorNpcServerId));
         }
     };
-    let persistedNpcSpawnEdits: EditModeEdit[] | undefined;
     /**
      * Turns the saved npc-spawns-custom.json patch into edits so a fresh
      * browser profile starts from what the server already loads, instead of
      * showing canonical spawns only and overwriting the patch on save.
      */
-    const loadPersistedNpcSpawnEdits = async (): Promise<EditModeEdit[]> => {
-        if (isBrowserHostClient()) return [];
-        if (persistedNpcSpawnEdits) return persistedNpcSpawnEdits;
+    const loadPersistedNpcSpawnEdits = async (): Promise<{ edits: EditModeEdit[]; contents: string } | undefined> => {
+        if (isBrowserHostClient()) return undefined;
         const canonical = await loadStandaloneNpcSpawns();
         if (!canonical) throw new Error("NPC spawns are not available yet");
         let records: NpcSpawnRecord[];
+        let contents: string;
         try {
-            records = parseNpcSpawnRecords(await loadLocalEditorData("npc-spawns-custom"));
+            contents = await loadLocalEditorData("npc-spawns-custom");
+            records = parseNpcSpawnRecords(contents);
         } catch (error) {
             throw new Error(`Could not read the saved NPC spawn patch: ${
                 error instanceof Error ? error.message : String(error)
@@ -790,8 +790,7 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
                     ...(direction === undefined ? {} : { direction }),
                 });
         }
-        persistedNpcSpawnEdits = edits;
-        return edits;
+        return { edits, contents };
     };
     const mapIconSprites = new Map<number, HTMLCanvasElement>();
     const mapIconLocs = new WeakMap<MinimapIcon, { locId: number; rotation?: number } | null>();
@@ -2626,6 +2625,7 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
                 return undefined;
             }
         },
+        getLoadedObjectSpawns: () => objectSpawns,
         getLoadedMapData: (id) => editorRegionReplacements.get(id),
         markMapEditsSaved: (packs, spawns) => {
             for (const pack of packs) {

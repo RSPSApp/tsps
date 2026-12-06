@@ -61,6 +61,7 @@ function buildMcpServer(core) {
   require("./mcp/EditGroundItems.AgentMcp")(ctx);
   const terrain = require("./mcp/EditTerrain.AgentMcp")(ctx);
   require("./mcp/EditLandscape.AgentMcp")(ctx);
+  require("./mcp/MapCreator.AgentMcp")(ctx);
   const templates = require("./mcp/EditTemplates.AgentMcp")(ctx, { build, terrain });
   const styles = require("./mcp/EditStyles.AgentMcp")(ctx, { build, terrain, objectsIn: templates.objectsIn });
   require("./mcp/EditGenerators.AgentMcp")(ctx, { build, terrain, styles });

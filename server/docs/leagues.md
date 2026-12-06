@@ -863,10 +863,16 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 
 ### Not in this cache
 
-No unit, and the data says so: the **Crystal of
-Memories** entry (no item) and **Ruinous Powers** beyond the book it grants (the server has no
-Ruinous Powers prayer book). The Guardian horn and the Sage's greaves are copies of cache items
+No unit, and the data says so: **Ruinous Powers** beyond the book it grants (the server has no
+Ruinous Powers prayer book). The Guardian horn, the Sage's greaves and the Crystal of memories are copies of cache items
 this cache has renamed (data/custom-items.json).
+
+**Crystal of memories** (Trailblazer Reloaded's tier 3 passive, `CrystalOfMemories.LeagueRelics.js`, custom item 50006
+over the Crystal of Echoes): every tier 3 relic grants it (the catalog's tier 2 padding slot too, so that pick is not
+a dead one), and Reloaded's Sage (NPC 14144, Lumbridge courtyard, Wiki; `Sage.LeagueRelics.js` now serves both leagues'
+data `sage`) gives it back once a tier 3 relic is held (the relics' `grants`; the Sage's own `items` is the Dramen staff only). Teleport-back goes to where the character last teleported from
+(`teleport:landed`, not from an instance nor a Shattered Relics `noRecall` place: Entrana, the essence mine, Pyramid Plunder...; inferred), with a cooldown of 6 minutes less 1 per 300 total levels (Wiki). No
+recording of Trailblazer Reloaded exists; the options and lines are ours.
 
 ### Trailblazer Reloaded's combat relics
 
@@ -1454,7 +1460,7 @@ crystals give one pair of echo boots). Boosted drops still match the parts' name
 Left out, with why: Raging Echoes' and Demonic Pacts' clue-step progress saved between clues (the trail runtime has
 no per-step save to carry across scrolls); their one-minute farming ticks (Farming's
 growth model has no tick-length seam, and Farming is under active work elsewhere); the
-crystal of memories (not in this cache). The ironman restriction is under "The league character"
+crystal of memories's recording (none exists). The ironman restriction is under "The league character"
 above: every league character is a standard Ironman.
 
 ## Combat masteries (Raging Echoes)

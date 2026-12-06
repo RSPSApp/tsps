@@ -94,10 +94,10 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const FIRE_WARRIOR_CAMERA_FROM = { x: 2641, y: 9868, height: 1000 };
   const FIRE_WARRIOR_CAMERA_HEIGHT = 50;
   const FIRE_WARRIOR_KNOCKBACK_TICKS = 3;
-  // Counted from the scene's end, a tick after the knock-back starts: 3 after it, as live (1360-1363).
-  const FIRE_WARRIOR_CAMERA_RESET_TICKS = 2;
   const PUSH_WALL_ID = 1597;
   const PUSH_WALL_TILE = { x: 2643, y: 9892, z: 0 };
+  // Counted from the scene's end, a tick after the knock-back starts: 3 after it, as live (1360-1363).
+  const FIRE_WARRIOR_CAMERA_RESET_TICKS = 2;
   // Revision-242 cache gamevals ikov_leverbracket / ikov_mendedlever / ikov_leverdown.
   const LEVER_BRACKET_ID = api.core.ObjectIdentifiers.LEVER_BRACKET;
   const FITTED_LEVER_ID = api.core.ObjectIdentifiers.LEVER_5;
@@ -173,6 +173,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
 
   const START_LINE_PREFIX = "Here is my pendant.";
   const SKILL_WARNING_STEP_ID = "HHJ-zD";
+  const LOST_PENDANT_STEP_ID = "BH3ct0";
   /** Winelda's root hand-in (UB9hSI) and her repeat teleport (7xhwuW). */
   const WINELDA_ROOT_TELEPORT_STEP_ID = "UB9hSI";
   const WINELDA_REPEAT_TELEPORT_STEP_ID = "7xhwuW";
@@ -383,8 +384,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (value.includes("inventory is full")) return player.getInventory().isFull();
     // Wiki transcript: a warning before the start, not a refusal; the levels are needed to finish.
     if (value.includes("skill levels are lower")) return missingSkillRequirements(player).length > 0;
-    if (value.includes("lost the pendant")) return !held(player, PENDANT_OF_LUCIEN_ITEM_ID);
-    if (value.includes("still has the pendant")) return held(player, PENDANT_OF_LUCIEN_ITEM_ID);
+    if (value.includes("lost the pendant")) return !ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
+    if (value.includes("still has the pendant")) return ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("with 42 thieving")) return thievingLevel(player) >= 42;
     if (value.includes("without 42 thieving")) return thievingLevel(player) < 42;
     if (value.includes("chest has arrows")) return false;
@@ -675,6 +676,17 @@ module.exports = function registerTempleOfIkovQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    // Wiki transcript: "Lucien has given you another pendant!" as an item box; it drops to the floor
+    // when the inventory is full. Not recorded.
+    if (stepId === LOST_PENDANT_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
+      if (quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)
+        || ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID)) { event.end = true; return; }
+      const pendant = new Item(PENDANT_OF_LUCIEN_ITEM_ID, 1);
+      if (player.getInventory().getAddableAmount(pendant) > 0) player.getInventory().adds(PENDANT_OF_LUCIEN_ITEM_ID, 1);
+      else api.core.ItemOnGroundManager.registerLocation(player, pendant, player.getLocation().clone());
+      event.box = { items: [PENDANT_OF_LUCIEN_ITEM_ID] };
+      return;
+    }
     // The Wiki's warning before the start menu, shown as a box as other quests' start warnings are (Ours).
     if (stepId === SKILL_WARNING_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
       event.box = { statement: true };
@@ -1551,12 +1563,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
       beginFireWarriorEncounter(event);
       return;
     }
+    // The wall to the Guardians is a walk-over door in Doors.plugin.js; Push asks it to open.
     if (objectId === PUSH_WALL_ID && sameTile(location, PUSH_WALL_TILE)) {
+      const wall = api.core.MapObjects.get(PUSH_WALL_ID, constructLocation(PUSH_WALL_TILE), null);
+      if (!wall) return;
       event.handled = true;
-      const here = player.getLocation();
-      const north = here.getY() <= PUSH_WALL_TILE.y;
-      const y = north ? PUSH_WALL_TILE.y + 1 : PUSH_WALL_TILE.y - 1;
-      player.moveTo(new api.core.Location(PUSH_WALL_TILE.x, y, here.getZ()));
+      api.emitCustomEvent("door:open", { player, object: wall, handled: false });
       return;
     }
     if (objectId === ICE_CHEST_CLOSED_ID || objectId === ICE_CHEST_OPEN_ID) {

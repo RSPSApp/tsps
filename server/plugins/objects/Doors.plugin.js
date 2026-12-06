@@ -714,6 +714,20 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // (inacmetalgateopenr/l) on the tiles south, sound 69 (grate_open), the player steps across and the
     // door is back two ticks later. Without the Pendant of Lucien worn TempleOfIkov turns them back first
     // (door:toggle).
+    // Temple of Ikov's wall to the Guardians (the user's rev 243 capture TempleOfIkov ticks 1939-1943): secretdoor2
+    // (1597, face 1) at 2643,9892; Push puts inviswall on its tile and inactivesecretdoor2 on the tile north, turned
+    // a quarter, with scrape (2410); the player steps over and the wall is back two ticks later.
+    Object.freeze({
+      closed: [[O.WALL_5, 2643, 9892, 0, 1]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2643, 9892, 0, 1],
+        [NAMELESS_DOOR_LEAF_IDS.CLOCK_TOWER_SECRET_WALL_OPEN, 2643, 9893, 0, 2],
+      ],
+      crossY: 9893,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 2410,
+    }),
     Object.freeze({
       closed: [[O.GATE_13, 2661, 9815, 0, 3], [O.GATE_12, 2662, 9815, 0, 3]],
       opened: [

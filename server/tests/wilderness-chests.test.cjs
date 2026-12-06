@@ -1354,6 +1354,41 @@ test('Ikov door of fear turns back a player without the worn Pendant of Lucien a
   assert.equal(core.MapObjects.get(94, new core.Location(2662, 9815, 0), null)?.getId(), 94, 'shut again two ticks later');
 });
 
+// The user's rev 243 capture TempleOfIkov ticks 1939-1943: Push on the wall to the Guardians is a walk-over door
+// (inviswall, inactivesecretdoor2 on the tile north, scrape 2410), back two ticks later.
+test('Ikov wall to the Guardians is pushed open, walked over and shuts two ticks later', async t => {
+  const h = ikovFixture(t);
+  core.RegionManager.loadMapFiles(2643, 9892);
+  const wall = core.MapObjects.get(1597, new core.Location(2643, 9892, 0), null);
+  assert.ok(wall); assert.deepEqual([wall.getType(), wall.getFace()], [0, 1]);
+  const a = h.actor(0, wall, false, { stand: new core.Location(2643, 9892, 0) });
+  h.walkOver(a.player);
+  await h.operate(a, wall, 'Push');
+  assert.ok(core.MapObjects.get(1599, new core.Location(2643, 9893, 0), null), 'open wall north of it');
+  assert.ok(a.effects.concat(a.sounds).some(row => row.args[0] === 2410), 'scrape');
+  for (let turn = 0; turn < 4 && a.player.getLocation().getY() < 9893; turn++) h.turns();
+  assert.deepEqual(ikovAt(a.player), [2643, 9893, 0], 'stepped over');
+  h.turns(3); h.walkOver(null);
+  assert.equal(core.MapObjects.get(1597, new core.Location(2643, 9892, 0), null)?.getFace(), 1, 'back two ticks later');
+  assert.equal(core.MapObjects.get(1599, new core.Location(2643, 9893, 0), null), null);
+});
+
+// The user's rev 243 capture TempleOfIkov tick 657-658: the dungeon's double doors at 2645,9828 swing open west
+// (opencastledoubledoorl/r on 2644) with door_open (62) and stay open.
+test('Ikov dungeon double doors open as live and stay open', async t => {
+  const h = ikovFixture(t);
+  core.RegionManager.loadMapFiles(2645, 9828);
+  const door = core.MapObjects.get(1521, new core.Location(2645, 9828, 0), null);
+  assert.ok(door);
+  const a = h.actor(0, door, false, { stand: new core.Location(2646, 9828, 0) });
+  await h.operate(a, door, 'Open');
+  assert.ok(core.MapObjects.get(1522, new core.Location(2644, 9828, 0), null), 'left leaf open');
+  assert.ok(core.MapObjects.get(1525, new core.Location(2644, 9829, 0), null), 'right leaf open');
+  assert.ok(a.effects.concat(a.sounds).some(row => row.args[0] === 62), 'door_open');
+  h.turns(5);
+  assert.ok(core.MapObjects.get(1522, new core.Location(2644, 9828, 0), null), 'still open');
+});
+
 // Live: stage 40 when he dies (the user's rev 243 capture tick 1444).
 const warriorDefeated = f => require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'temple_of_ikov').getStage(f.player) >= 40 ? 1 : 0;
 function ikovWarriorFixture(t) {

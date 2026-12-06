@@ -155,7 +155,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Tai Bwo Wannai Trio](tai-bwo-wannai-trio/README.md) | 🔁 needs recheck | 2026-11-17 | agent | claude-opus-5-5 |  |
 | [Tale of the Righteous](tale-of-the-righteous/README.md) | untested |  |  |  |  |
 | [Tears of Guthix](tears-of-guthix/README.md) | untested |  |  |  | 1 |
-| Temple of Ikov | untested |  |  |  |  |
+| [Temple of Ikov](temple-of-ikov/README.md) | untested |  | agent | claude-opus-5-5 | 3 |
 | [Temple of the Eye](temple-of-the-eye/README.md) | ⚠️ passed with issues | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
 | [The Ascent of Arceuus](the-ascent-of-arceuus/README.md) | ✅ passed |  | agent |  | 1 |
 | [The Blood Moon Rises](the-blood-moon-rises/README.md) | untested |  |  |  |  |

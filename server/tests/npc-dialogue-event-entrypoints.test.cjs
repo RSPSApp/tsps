@@ -4994,11 +4994,15 @@ async function ikovGuardianChoose(f, label) {
   assert.fail(`bounded native continuation did not reach ${label}`);
 }
 async function ikovGuardianFinish(f) {
+  const seen = [];
   for (let n = 0; n < 32 && f.player.getDialogueManager().getCurrent(); n++) {
     assert.equal(MultiChatboxPrompt.getPending(f.player), null, 'no invented choice while finishing the selected branch');
+    const current = f.player.getDialogueManager().getCurrent();
+    seen.push({ text: f.text(), kind: current?.constructor?.name });
     await nextLine(f); f.tick();
   }
   assert.equal(f.player.getDialogueManager().getCurrent(), undefined);
+  return seen;
 }
 const ikovGuardianItems = player => [player.getInventory(), player.getEquipment()].map(container =>
   container.getItems().map(item => item && item.getId() >= 0 ? { id: item.getId(), amount: item.getAmount(), meta: structuredClone(item.getMeta()) } : null));
@@ -5015,6 +5019,9 @@ test('Ikov Guardian worn Lucien pendant selects the hostile transcript and start
 
 test('Ikov Guardian carried pendant leaves the ordinary help branch and physical Armadyl pendant available', async t => {
   const f = ikovGuardianFixture(t), points = f.player.getAttribute('quest.points') ?? 0;
+  const chat = [], packets = f.player.getPacketSender(), box = packets.sendChatboxInterface, str = packets.sendString;
+  t.mock.method(packets, 'sendChatboxInterface', function(...args) { chat.push(['box', args[0]]); return Reflect.apply(box, this, args); });
+  t.mock.method(packets, 'sendString', function(...args) { chat.push(['text', args[0]]); return Reflect.apply(str, this, args); });
   assert.match(await f.talk(), /^Thou hast ventured deep into the tunnels/);
   for (const choice of ['I seek the Staff of Armadyl.', 'Lucien will give me a grand reward for it!',
     "You're right, it's time for my yearly bath.", "Ok! I'll help!"]) await ikovGuardianChoose(f, choice);
@@ -5030,6 +5037,10 @@ test('Ikov Guardian carried pendant leaves the ordinary help branch and physical
     shownItems.push(args); return Reflect.apply(sendItem, this, args);
   });
   await ikovGuardianFinish(f);
+  // Tick 2496: "The guardian splashes holy water over you." is a mesbox (229).
+  const holy = chat.findIndex(row => row[0] === 'text' && String(row[1]).replace(/<br>/g, ' ') === 'The guardian splashes holy water over you.');
+  assert.ok(holy >= 0, 'holy water shown');
+  assert.equal(chat.slice(0, holy).reverse().find(row => row[0] === 'box')?.[1], 229, 'as a mesbox');
   // Tick 2519: "The guardian has given you a pendant." as an objectbox showing the pendant.
   assert.ok(shownItems.some(args => args[0] === ((193 << 16) | 1) && args[1] === core.ItemIdentifiers.ARMADYL_PENDANT),
     'the objectbox shows the Armadyl pendant');
@@ -5623,6 +5634,25 @@ test('Ikov a real bank replacement keeps its UI and staff when the old hand-in C
   assert.equal(f.quest.getStage(f.player), 60); assert.equal(f.quest.isComplete(f.player), false);
   assert.equal(f.player.getAttribute('quest.points') ?? 0, points);
   assert.deepEqual(f.player.getSkillManager().getSkills().getExperiences(), xp);
+});
+
+// Wiki transcript (not recorded): a player who lost the Pendant of Lucien gets another from the inn Lucien, in an
+// item box, on the floor if the bag is full; one wearing it is only reminded of the mission.
+test('Ikov the inn Lucien replaces a lost Pendant of Lucien but not a worn one', async t => {
+  const spec = { id: 13645, talkId: 13609, at: [2574, 3322], stand: [2574, 3321], name: 'Lucien' };
+  const f = wineldaFixture(t, { stage: 10, npc: spec });
+  const pendant = core.ItemIdentifiers.PENDANT_OF_LUCIEN;
+  assert.match(await f.talk(), /^I told you not to meet me here again!/);
+  const lost = await wineldaFinish(f);
+  assert.ok(lost.includes("I've lost the pendant you gave me."), JSON.stringify(lost));
+  assert.ok(lost.includes('Lucien has given you another pendant!'));
+  assert.equal(f.player.getInventory().getAmount(pendant), 1);
+  f.player.getInventory().deleteNumber(pendant, 1);
+  f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(pendant, 1));
+  await f.talk();
+  const worn = await wineldaFinish(f);
+  assert.ok(worn.includes('Sorry! Can you remind me of my mission?'), JSON.stringify(worn));
+  assert.equal(f.player.getInventory().getAmount(pendant), 0, 'no second pendant');
 });
 
 // Wiki transcript (not recorded): with a full inventory Lucien asks for room and the quest does not start.

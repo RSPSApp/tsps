@@ -132,9 +132,10 @@ function packetsOf(_CacheDefinitions, rows) {
   return packets;
 }
 
-function sendCustomAnimations({ player }) {
+function sendCustomAnimations(cache, { player }) {
   const sender = player.getPacketSender();
   for (const rows of content.packets ?? packetsOf(null, content.rows)) sender.sendContentData("server", [{ key: DATASET, rows }]);
+  for (const row of cache?.getAuthoredAnimations?.() ?? []) sender.sendContentData("server", [{ key: DATASET, rows: [row] }]);
 }
 
 function customAnimationsResource() {
@@ -156,13 +157,13 @@ module.exports = {
   _test: {
     loadCustomAnimations, readSeq, frameList, readSpotanim, checkFrame, FIRST_FRAME_GROUP,
     /** The plugin's state and hooks, for tests that register it. */
-    content: () => content, sendCustomAnimations,
+    content: () => content, sendCustomAnimations: sendCustomAnimations.bind(null, null),
   },
   register(api) {
     loadInto(api);
     api.registerContentEndpoint("custom-animations", customAnimationsResource);
     // The rows every player gets at login, for pages that never log in (the cache editor's previews).
-    api.registerContentEndpoint("custom-animations-data", () => ({ rows: [{ kind: "reset" }, ...content.rows] }));
-    api.onPlayerLogin(sendCustomAnimations);
+    api.registerContentEndpoint("custom-animations-data", () => ({ rows: [{ kind: "reset" }, ...content.rows, ...(api.core.CacheDefinitions.getAuthoredAnimations?.() ?? [])] }));
+    api.onPlayerLogin(sendCustomAnimations.bind(null, api.core.CacheDefinitions));
   },
 };

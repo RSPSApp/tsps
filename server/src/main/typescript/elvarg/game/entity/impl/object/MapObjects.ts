@@ -61,20 +61,22 @@ export class MapObjects {
             entry.getLocation().equals(location) && ObjectDefinition.forPlayer(entry.getId(), player)?.id === id
         ) ?? null;
         if (owned) return owned;
-        let object = this.get(id, location, player.getPrivateArea());
+        const area = player.getPrivateArea() as PrivateArea | null;
+        let object = this.get(id, location, area);
         if (!object) {
-            const candidates = player.getPrivateArea()?.getObjects() ?? [];
-            const shared = this.mapObjects.get(this.getHash(location.getX(), location.getY(), location.getZ())) ?? [];
-            object = [...candidates, ...shared].find((entry) => entry.getLocation().equals(location)
+            const candidates = area?.isolatesWorldInteractions?.()
+                ? this.getObjectsAt(location, area)
+                : [...(area?.getObjects() ?? []), ...(this.mapObjects.get(hash) ?? [])];
+            object = candidates.find((entry) => entry.getLocation().equals(location)
                 && ObjectDefinition.forPlayer(entry.getId(), player)?.id === id) ?? null;
         }
         if (!object) {
-            object = player.getPrivateArea()?.resolveObject(id, location, player) ?? null;
+            object = area?.resolveObject(id, location, player) ?? null;
         }
         // Locs on bridge tiles are loaded one plane down (RegionManager), but the player
         // standing beside them - on a castle wall, say - is still on the plane above.
         if (!object && location.getZ() > 0) {
-            object = this.get(id, new Location(location.getX(), location.getY(), location.getZ() - 1), player.getPrivateArea());
+            object = this.get(id, new Location(location.getX(), location.getY(), location.getZ() - 1), area);
         }
         if (object && !ObjectDefinition.forPlayer(object.getId(), player)) return null;
         return object;
@@ -85,6 +87,8 @@ export class MapObjects {
      * nobody removed or changed it while they walked there (a door another player opened).
      */
     public static stillStands(player: Player, id: number, location: Location, object: GameObject, quiet = false): boolean {
+        const area: PrivateArea | null = player.getPrivateArea(), objectArea = object.getPrivateArea();
+        if (area !== objectArea && (area?.isolatesWorldInteractions?.() || objectArea?.isolatesWorldInteractions?.())) return false;
         // quiet: checked every tick of a walk, so no developer notice for a loc that is gone.
         const current = quiet ? this.find(player, id, location) : this.getPrivateArea(player, id, location);
         return current === object || (current != null && current.getId() === object.getId()
@@ -97,6 +101,10 @@ export class MapObjects {
             const instanced = MapObjects.preferReachable(privateArea.getObjects()
                 .filter((object) => object.getId() == id && object.getLocation().equals(location)));
             if (instanced) return instanced;
+            if (privateArea.isolatesWorldInteractions?.()) {
+                return MapObjects.preferReachable(privateArea.getTemplateObjects(location)
+                    .filter((object) => object.getId() === id));
+            }
         }
 
         // Load region..
@@ -139,6 +147,9 @@ export class MapObjects {
                 if (object.getType() == type && object.getLocation().equals(location)) {
                     return object;
                 }
+            }
+            if (privateArea.isolatesWorldInteractions?.()) {
+                return privateArea.getTemplateObjects(location).find(object => object.getType() === type) ?? null;
             }
         }
 
@@ -183,7 +194,7 @@ export class MapObjects {
 
         // countsAsMainWorld controls cross-area visibility, not which map scenery is drawn.
         // Ordinary private encounters still use the cache map; template instances do not.
-        if (!privateArea || !privateArea.usesTemplateMap()) {
+        if (!privateArea || (!privateArea.usesTemplateMap() && !privateArea.isolatesWorldInteractions?.())) {
             RegionManager.loadMapFiles(location.getX(), location.getY());
             const mapLocation = location.getZ() >= 4 ? location.clone().setZ(0) : location;
             const hash = this.getHash(mapLocation.getX(), mapLocation.getY(), mapLocation.getZ());

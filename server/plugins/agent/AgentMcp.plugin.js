@@ -26,9 +26,9 @@ function mcpEnabled() {
  * restored on logout (which runs before persistence), so a later login on a normal server
  * keeps its real rank.
  */
-function grantDeveloperRights({ player }) {
+function grantDeveloperRights({ player, isTransient }) {
   // Bots aren't driven through MCP; a shutdown save would keep the rank in their saves.
-  if (!mcpEnabled() || player?.isPlayerBot?.() === true) return;
+  if (!mcpEnabled() || isTransient || player?.isPlayerBot?.() === true) return;
   if (!savedRights.has(player)) savedRights.set(player, player.getRights());
   player.setRights(pluginApi.core.PlayerRights.DEVELOPER);
   // StaffCrowns may have read the rights before this hook ran.
@@ -74,6 +74,7 @@ function buildMcpServer(core) {
   require("./mcp/Load.AgentMcp")(ctx);
   require("./mcp/Perf.AgentMcp")(ctx);
   require("./mcp/Vision.AgentMcp")(ctx);
+  pluginApi.emitCustomEvent("agent-mcp:register", { server });
   return server;
 }
 

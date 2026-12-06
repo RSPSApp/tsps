@@ -1,6 +1,7 @@
 import { World } from "../../../game/World";
 import { TaskManager } from "../../../game/task/TaskManager";
 import { PluginManager } from "../../../plugins/PluginManager";
+import { PrivateArea } from "../../../game/model/areas/impl/PrivateArea";
 
 export class FollowPlayerPacketListener {
   public static request(player: any, otherPlayersIndex: number): void {
@@ -20,7 +21,7 @@ export class FollowPlayerPacketListener {
     }
 
     const leader = World.getPlayers().get(otherPlayersIndex);
-    if (!leader || leader === player) {
+    if (!leader || leader === player || !PrivateArea.canInteract(player, leader)) {
       return;
     }
 

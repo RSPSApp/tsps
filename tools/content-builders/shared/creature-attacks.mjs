@@ -6,6 +6,24 @@ export function newAttack(project, name = 'New attack') {
     const s=project.settings;
     return {id:crypto.randomUUID(),name,style:s.attackType,weight:1,range:s.attackType==='MELEE'?1:10,speed:s.attackSpeed,delay:s.attackType==='MELEE'?0:2,maxHit:s.maxHit,projectileId:s.projectileId,launchGraphicId:s.launchGraphicId,parts:{}};
 }
+export function removeAttack(project,attackId){
+    project.attacks=project.attacks.filter(attack=>attack.id!==attackId);
+    const role=attackRole(attackId);
+    for(const track of [project.motionTransitions,project.motionGrounding,project.motionPaths,project.motionJoints])
+        if(track)delete track[role];
+    for(const part of project.parts){
+        const motion=part.motion;
+        for(const track of [motion?.keys,motion?.sequences,motion?.roleSettings,motion?.movementSources])
+            if(track)delete track[role];
+    }
+}
+export function removePartMotionReferences(project,partIds){
+    for(const attack of project.attacks??[])for(const id of partIds)delete attack.parts[id];
+    for(const [role,ground] of Object.entries(project.motionGrounding??{})){
+        ground.parts=ground.parts.filter(id=>!partIds.has(id));
+        if(!ground.parts.length)delete project.motionGrounding[role];
+    }
+}
 export function validateAttacks(input, parts, settings) {
     const rows=input??[];
     if(!Array.isArray(rows)||rows.length>ATTACK_LIMIT)throw new Error('Keep at most eight attacks.');

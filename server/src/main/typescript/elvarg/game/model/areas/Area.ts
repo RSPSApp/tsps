@@ -2,6 +2,7 @@ import { Boundary } from '../../../game/model/Boundary';
 import { Player } from '../../entity/impl/player/Player';
 import { NPC } from '../../entity/impl/npc/NPC';
 import { Mobile } from '../../entity/impl/Mobile';
+import type { Entity } from '../../entity/Entity';
 import { Location } from '../Location';
 import { PluginManager } from '../../../plugins/PluginManager';
 import { PluginContext } from '../../../plugins/PluginContext';
@@ -20,7 +21,18 @@ export abstract class Area {
         this.boundaries = boundaries;
     }
 
+    /** Whether an entity may join or relinquish this area's ownership. */
+    allowsAreaEntry(_entity: Entity): boolean { return true; }
+    allowsAreaExit(_entity: Entity): boolean { return true; }
+
+    /** Called on the current area when an attempted entry into another area is refused. */
+    onAreaEntryRefused(_character: Mobile, _destination: Area): void { }
+
     enter(character: Mobile) {
+        if (character.canSetArea?.(this) === false) {
+            character.getArea()?.onAreaEntryRefused?.(character, this);
+            return;
+        }
         // Code that moves an actor straight into another area (an instance claiming a player
         // mid-teleport) bypasses AreaManager, so the area it was in would never hear it left.
         const previous = character.getArea();

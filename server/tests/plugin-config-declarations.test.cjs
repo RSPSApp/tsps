@@ -15,7 +15,9 @@ const COUNT = { type: 'number', label: 'Count', help: 'How many.', default: 5 };
 function fixtureDir(plugins) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugin-config-'));
   for (const [file, body] of Object.entries(plugins)) {
-    fs.writeFileSync(path.join(dir, `${file}.plugin.js`), body);
+    const entry = path.join(dir, `${file}.plugin.js`);
+    fs.mkdirSync(path.dirname(entry), { recursive: true });
+    fs.writeFileSync(entry, body);
   }
   return dir;
 }
@@ -89,6 +91,16 @@ test('actual loader propagates profile conflict and restores the enclosing plugi
     GameConstants.setWorldProfile('main');
     GameConstants.setWorldProfile(original);
   }
+});
+
+test('the shipped Creator supersedes an older authoring ZIP without loading its entry', () => {
+  const { errors } = load({
+    'tools/content-builders/ContentBuilders': plugin('ContentBuilders', {}),
+    'imported/content-builders/ContentBuilders': 'throw new Error("retired Creator was evaluated")',
+    'imported/another-creation/CustomGear': plugin('CustomGear', {}),
+  });
+  assert.deepEqual(loaded(), ['ContentBuilders', 'CustomGear']);
+  assert.deepEqual(errors, []);
 });
 
 test('an ordinary registration error is logged and later plugins still register', () => {

@@ -19,10 +19,17 @@ function addDrops(event) {
   api.emitCustomEvent("npc-drops:roll-table", roll);
   if (!roll.drops.length) return;
   drops.push(...roll.drops);
-  api.emitCustomEvent("gorak:gem-dropped", { player });
+  for (const drop of roll.drops) gems.add(drop);
+}
+
+/** After `npc-drops:roll` (an Ironman's shared kill leaves nothing): the task counts only a gem still there. */
+function creditGem({ player, drops }) {
+  if (drops?.some((drop) => gems.has(drop))) api.emitCustomEvent("gorak:gem-dropped", { player });
 }
 
 let api = null;
+/** The gem rolls' own drop objects, to tell them from any other drop of the same kill. */
+const gems = new WeakSet();
 
 module.exports = {
   name: "Goraks",
@@ -31,6 +38,7 @@ module.exports = {
   register(registry) {
     api = registry;
     registry.onCustomEvent("npc-drops:add", addDrops);
+    registry.onCustomEvent("npc-drops:generated", creditGem);
   },
-  _test: { addDrops },
+  _test: { addDrops, creditGem },
 };

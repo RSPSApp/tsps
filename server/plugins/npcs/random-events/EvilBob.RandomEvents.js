@@ -21,7 +21,6 @@ const ISLAND = { minX: 2500, maxX: 2548, minY: 4758, maxY: 4798 };
 const ISLAND_ARRIVALS = [[2527, 4778], [2528, 4772]]; // rsprox 73, 1718
 const ISLAND_TELEPORT_TICKS = 3;
 const ISLAND_TELEPORT_SOUND = 200;
-const ISLAND_BOB = [2524, 4777]; // His npc-spawns.json tile: he stays there (Wiki).
 const FISHING_SPOT = 23114;
 const UNCOOK_POT = 23113;
 const PORTAL = 23115;
@@ -384,7 +383,11 @@ module.exports = function attach(api, Events) {
     }
     session.data.leaving = true;
     const player = session.player;
-    player.setPositionToFace(new api.core.Location(ISLAND_BOB[0], ISLAND_BOB[1], 0));
+    // Live stands on the portal tile and turns east, at Bob, a tick before the raspberry (rsprox 73,
+    // 1718: face_angle 1536). The portal is solid here, so the walk ends on Bob's own tile, east of
+    // it: facing a tile further east keeps the same heading wherever the player stopped.
+    const here = player.getLocation();
+    player.setPositionToFace(new api.core.Location(here.getX() + 1, here.getY(), here.getZ()));
     player.performAnimation(new api.core.Animation(RASPBERRY_ANIMATION, RASPBERRY_ANIMATION_DELAY));
     Teleports.later(session, PORTAL_SAY_TICKS, () => player.forceChat("Be seeing you!"));
     Teleports.later(session, PORTAL_TELEPORT_TICKS, () => teleportEffects(player, ISLAND_TELEPORT_SOUND));

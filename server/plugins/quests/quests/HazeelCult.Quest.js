@@ -656,7 +656,8 @@ module.exports = function registerHazeelCultQuest(api) {
       // Live holds a blank box a tick before the next line (106134 [18152-18154]).
       request.after = () => {
         const scene = arrestScene(player);
-        if (scene) arrestActor(scene, ARREST_GUARD_ID, null);
+        // The guard comes up a tick after the continue (106134 [18153]).
+        if (scene) Scenes.later(scene, 1, () => arrestActor(scene, ARREST_GUARD_ID, null));
         holdBlankBox(player);
       };
       request.pauseTicks = ARREST_GUARD_PAUSE_TICKS;

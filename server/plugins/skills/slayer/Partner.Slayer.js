@@ -24,11 +24,12 @@
  * - The partnership survives logging out; either player dismisses it from the panel.
  * - Irons can't partner; Group Irons can partner with a member of their own group.
  * - The panel's own text gives no distance rule: the 30-tile, same-world rule is the update post's
- *   and belongs with the shared kills, which are not built yet (docs/slayer.md).
+ *   (shared kills, below; the points split is Tasks.complete's).
  *
  * The partnership is kept in PartnerStore.Slayer.js, one file for both sides, so a dismissal by
  * either player is the same fact for the other while they are offline.
  */
+const Data = require("./Data.Slayer");
 const Store = require("./PartnerStore.Slayer");
 const Tasks = require("./Tasks.Slayer");
 const Choice = require("./Choice.Slayer");
@@ -79,6 +80,16 @@ const MESSAGE = Object.freeze({
   DECLINED: "You declined {name}'s partnership offer.",
   DECLINED_BY: "{name} declined your partnership offer.",
   ENDED_OFFLINE: "Your Slayer partner wasn't here when your tasks were rolled, so you are no longer partners.",
+  // Shared assignment: the Wiki gives the rules ("a message warning you", "both you and your partner
+  // must cancel") but none of the lines.
+  PARTNER_HAS_TASK: "Your Slayer partner still has a task. You both need to be without one before I can give you a new task.",
+  AWAY_WARNING: "Your Slayer partner isn't on this world. If you ask me for a task again, you'll get one on your own and your partnership will end.",
+  ENDED_AWAY: "Your Slayer partner wasn't on this world when you took a new task, so you are no longer partners.",
+  ENDED_GROUP: "You and your Slayer partner are no longer in the same Ironman group, so you are no longer partners.",
+  SHARED_TASK: "Your Slayer partner {name} got you both a new task: {task}.",
+  // Shared kills: the Wiki says "You'll receive an in-game message" and gives no wording; no public
+  // recording has it (capture search, MESSAGE_GAME "partner"/"too far", 1 Dec 2026).
+  TOO_FAR: "Your Slayer partner is too far away to share this kill.",
 });
 
 /** The Ironman plugin's Group Ironman modes (Kinds.Grouping's list); the rest are Irons. */
@@ -430,6 +441,130 @@ function tasksRolled({ player }) {
   tell(player, MESSAGE.ENDED_OFFLINE);
 }
 
+// --- Shared assignment (Wiki: Slayer § Receiving a task; Update: Slayer Partners)
+
+/** Set (to the partner's key) once the player has been warned that a task now ends the partnership. */
+const AWAY_WARNED_ATTRIBUTE = "slayer:partner-away-warned";
+
+/**
+ * "slayer:assignment-partner" (Tasks.partnerFor), asked before a master assigns:
+ * - partner on this world: `partner` gets the same task — refused while they hold a task or an
+ *   unpicked Mortimer roll ("both you and your partner must cancel to receive another one"). A Group
+ *   Ironman's group is checked again, and the partnership ends if they no longer share it.
+ * - partner offline or on another world: the first ask is refused with a warning; asking again ends the
+ *   partnership and the task is the player's alone (Wiki: "Receiving a new task while your partner is
+ *   offline or in another world will also end the partnership, though you'll receive a message
+ *   warning you if this were about to happen").
+ * - Mortimer: only a partner who has unlocked him shares his tasks (changelog, 19 August 2026), and an
+ *   absent partner is the roll's own rule (tasksRolled), so neither gets the warning.
+ */
+function assignmentPartner(request) {
+  const player = request?.player;
+  const partner = player ? partnerOf(player) : null;
+  if (!partner) return;
+  const mortimer = request.master?.id === Data.MORTIMER;
+  const other = playerByKey(partner.key);
+  if (!other) {
+    if (mortimer) return;
+    if (player.getAttribute(AWAY_WARNED_ATTRIBUTE) !== partner.key) {
+      player.setAttribute(AWAY_WARNED_ATTRIBUTE, partner.key);
+      request.refused = MESSAGE.AWAY_WARNING;
+      return;
+    }
+    player.setAttribute(AWAY_WARNED_ATTRIBUTE, null);
+    if (Store.unpair(identity(player)) != null) tell(player, MESSAGE.ENDED_AWAY);
+    return;
+  }
+  player.setAttribute(AWAY_WARNED_ATTRIBUTE, null);
+  if (!ironsMayPartner(player, other)) {
+    Store.unpair(identity(player));
+    tell(player, MESSAGE.ENDED_GROUP);
+    tell(other, MESSAGE.ENDED_GROUP);
+    return;
+  }
+  if (mortimer && !Tasks.meetsMaster(other, request.master)) return;
+  if (Tasks.current(other) || Choice.pending(other)) {
+    request.refused = MESSAGE.PARTNER_HAS_TASK;
+    return;
+  }
+  request.partner = other;
+}
+
+/** "slayer:has-partner": whether the player has a partner, wherever that partner is. */
+function hasPartner(request) {
+  if (request?.player && partnerOf(request.player)) request.partnered = true;
+}
+
+/**
+ * "slayer:partner-task-assigned" (Tasks.sharePartnerTask): both tasks are marked as shared with the
+ * other, and the partner, who wasn't at the master, is told what it is (ours, see MESSAGE).
+ */
+function partnerTaskAssigned({ player, partner, task, amount, area }) {
+  if (!player || !partner) return;
+  Tasks.setPartnerTask(player, identity(partner));
+  Tasks.setPartnerTask(partner, identity(player));
+  const what = area
+    ? `bring balance to ${amount} ${task?.displayName ?? ""} ${area.text}`
+    : `kill ${amount} ${task?.displayName ?? ""}`;
+  tell(partner, MESSAGE.SHARED_TASK.replace("{name}", displayName(player)).replace("{task}", what));
+}
+
+// --- Shared kills (Wiki: Slayer § Getting kills; Update: Slayer Partners)
+
+/** "As long as they are within 30 tiles of one another and on the same world" (update post). */
+const SHARE_DISTANCE = 30;
+
+/** The private instance (core.PrivateArea) a player stands in, or null on the open map. */
+function privateArea(player) {
+  const area = player?.getArea?.();
+  return area && core.PrivateArea && area instanceof core.PrivateArea ? area : null;
+}
+
+/**
+ * A private instance holding one player ("a solo private instance, such as Brutus"). Its players are
+ * the area's own list and the entities it added (PrivateArea.add keeps the second; Area.enter the first).
+ */
+function soloInstance(area) {
+  if (!area) return false;
+  const players = new Set(area.getPlayers?.() ?? []);
+  for (const entity of area.entities ?? []) if (entity?.isPlayer?.()) players.add(entity);
+  return players.size === 1;
+}
+
+/** Within 30 tiles on the same plane, and in the same instance (or both outside one). */
+function closeEnough(a, b) {
+  const here = a.getLocation?.();
+  const there = b.getLocation?.();
+  if (!here || !there || here.getZ() !== there.getZ()) return false;
+  if (privateArea(a) !== privateArea(b)) return false;
+  return Math.max(Math.abs(here.getX() - there.getX()), Math.abs(here.getY() - there.getY())) <= SHARE_DISTANCE;
+}
+
+/**
+ * "slayer:partner-kill" { player, npc, killed, task } (Tasks.npcKilled): a kill that counted for the killer's
+ * task counts for their partner's too when it is still the task they share, the partner is on this
+ * world within 30 tiles, and their task isn't done. A partner who has finished cannot contribute, and the
+ * killer's own count is already taken (Wiki). Otherwise the killer is told the partner is too far, unless
+ * the kill was in a solo private instance. A boss task's kill in an instance is the killer's alone
+ * ("instanced boss Slayer Tasks, where only one player's kills will count").
+ */
+function partnerKill({ player, npc, killed, task }) {
+  const shared = player ? Tasks.partnerTask(player) : null;
+  if (!shared) return;
+  const partner = partnerOf(player);
+  if (!partner || partner.key !== shared) return;
+  const other = playerByKey(partner.key);
+  // Offline or on another world: nothing to compare a distance with, and nothing said (ours).
+  if (!other || Tasks.partnerTask(other) !== identity(player) || !Tasks.current(other)) return;
+  const instance = privateArea(player);
+  if (instance && task?.taskId === Data.BOSS_TASK_ID) return;
+  if (!closeEnough(player, other)) {
+    if (!soloInstance(instance)) tell(player, MESSAGE.TOO_FAR);
+    return;
+  }
+  Tasks.creditPartnerKill(other, npc, killed);
+}
+
 // --- Dismissing
 
 /**
@@ -490,6 +625,10 @@ function attach(pluginApi) {
   pluginApi.onInterfaceActionButton(BUTTON, buttonClick);
   pluginApi.onPlayerLogout(logout);
   pluginApi.onCustomEvent("slayer:tasks-rolled", tasksRolled);
+  pluginApi.onCustomEvent("slayer:assignment-partner", assignmentPartner);
+  pluginApi.onCustomEvent("slayer:has-partner", hasPartner);
+  pluginApi.onCustomEvent("slayer:partner-task-assigned", partnerTaskAssigned);
+  pluginApi.onCustomEvent("slayer:partner-kill", partnerKill);
 }
 
 module.exports = {
@@ -513,6 +652,12 @@ module.exports = {
   openEvent,
   logout,
   tasksRolled,
+  assignmentPartner,
+  hasPartner,
+  partnerTaskAssigned,
+  partnerKill,
+  SHARE_DISTANCE,
+  AWAY_WARNED_ATTRIBUTE,
   PANEL,
   PARTNER_LINE,
   RULES_LINE,

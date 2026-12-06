@@ -1416,16 +1416,25 @@ Tier 1 counts once the character chose its first relic.
   the league multiplies `points` (floored) when the passive's `minigames` (leagues.json) lists it. Other
   minigames ask too, for other content, and the passive leaves them alone: Wintertodt's rewards owed,
   Tempoross permits, Forestry bark, Gnome Restaurant credits, Last Man Standing points, Shades of
-  Mort'ton keys, Tai Bwo Wannai trading sticks, Vale offerings, Hunters' loot sacks, and the Motherlode
-  Mine's nuggets and aerial fishing's molch pearls (both on the Wiki's list below, not yet in `minigames`).
+  Mort'ton keys, Tai Bwo Wannai trading sticks, Vale offerings outside Demonic Pacts, Hunters' loot sacks, and the Motherlode
+  Mine's nuggets (a find's chance instead, below).
   Wired, from the Raging Echoes League page's "Boosted
   minigame points" section (https://oldschool.runescape.wiki/w/Raging_Echoes_League; the
-  Trailblazer Reloaded pages give no list, so both leagues use it): Pest Control
+  Trailblazer Reloaded's own page lists fewer: Trailblazer Reloaded uses the Raging Echoes list, which adds Hallowed marks, marks of grace, stardust, Brimhaven tickets and vouchers, Mastering Mixology resin and Guardians of the Rift points that its own page omits; trimming it is for a separate change): Pest Control
   commendations, Soul Wars zeal, Castle Wars tickets, Guardians of the Rift points, Mage Training
   Arena pizazz points, Volcanic Mine points, Giants' Foundry reputation, Mastering Mixology resin,
   Mahogany Homes points, Tithe Farm points, Brimhaven Agility Arena tickets and vouchers,
-  Warriors' Guild tokens, Hallowed marks, marks of grace, stardust, Barbarian Assault points. Not
-  asked here: Rogues' Den, Trouble Brewing, Tai Bwo Wannai favour, Mining Guild minerals, chompy kills.
+  Warriors' Guild tokens, Hallowed marks, marks of grace, stardust, Barbarian Assault points, and
+  (all three leagues' pages list them) molch pearls (`aerial-fishing`), the queen kills, the
+  abyssal pearls, Tai Bwo Wannai favour, Trouble Brewing, and Vale Totems offerings for Demonic Pacts.
+  The finds the Wiki lists as likelier rather than larger are `chances` (`minigame:chance` { minigame, kind }
+  times the same rate: Motherlode Mine's nuggets, Fossil Island's fossils, the Mining Guild's minerals, the
+  Rogues' Den lobby safe), and a chompy kill counts as many kills as the rate
+  (`big-chompy-bird-hunting:kill-credit`), as Grid Master's. Not here: Kourend Favour (no minigame hook
+  to ask, the favour is the Kourend plugin's own count), and the gout tuber chance during Tai Bwo Wannai Cleanup,
+  which the Wiki lists with these but which stays on the league's Boosted drops (`BoostedDrops`, the drop
+  rate, e.g. x2 not the minigame's x3 in Trailblazer Reloaded tier 2; the rate live used is inferred, no recording),
+  as Grid Master's `_chances` leave it; adding it to `chances` as well would stack with the Boosted drops.
 - **Slayer** (Trailblazer Reloaded tier 4, Raging Echoes and Demonic Pacts tier 3): the Slayer plugin asks
   `slayer:task-reward { player, master, freeTasks, multiplier }` as a task completes (the league
   sets `freeTasks` 0 and x5 the points; every master's, Mortimer's and Krystilia's included, the
@@ -2926,8 +2935,8 @@ it does not establish client audio rendering or a natural end-to-end World login
   Ponts's "proven yourself worthy" line, praying while poisoned at Molch's altar (`altars:prayed-at` now sent for every prayer altar,
   with `x`, `y` and `poisoned`) and eating a Dorgeshuun delicacy (the Wiki's Gourmet rewards: loach, eel sushi, mushrooms, grubs a la mode, roast frog, fillets; plus bat shish, frogspawn gumbo and green gloop soup, which the Wiki's disambiguation pages also call one).
   The herring hook needs a loc named a tree with any woodcutting option (Chop, Chop down, Chop-down, Cut down, Cut), minus stumps, patches, roots, the house's Tree space and the Wiki's no-herring-line trees (Herring, Trivia: bloodwood, darkwood, strong yew, fallen, potted, tropical, Christmas, and the Halloween and Mac's evergreens; ordinary evergreens and blisterwood still answer), so spirit trees, which have no chop option, do nothing. Ponts's two Dragon Slayer II conditions are answered (finished on a members world), which the prove-yourself task needs.
-  None has an rsprox capture of the task itself; the herring-on-tree lines are the Wiki's. Not done: Wise Old Man tasks and anger
-  (the server has no Wise Old Man task system), the Draynor Manor chair that follows, Atlas, Broken Hand'z telescope.
+  None has an rsprox capture of the task itself; the herring-on-tree lines are the Wiki's. Not done: Wise Old Man tasks (the server has no Wise Old Man task system; his anger is batch 4), the Draynor Manor chair that follows, Atlas, Broken Hand'z telescope.
+- **Leagues IV gaps, batch 4** (overlay `4`): the Zanaris advanced jutting wall ("Take the Advanced Shortcut to the Cosmic Altar", `shortcut`) and the Wise Old Man's anger ("Have the Wise Old Man get angry with you": his shouted "EVEN IF SUCH A CREATURE WERE TO EXIST" line, the Sphinx branch of "Days gone by", or "ENOUGH! Begone from me, you foul trickster!", "Three gods?" after the Dig Site and Desert Treasure I; `WiseOldMan.plugin.js` now answers his page's "If the player has completed <quest>[ but not <quest>]:" and "hasn't completed" conditions from the quests' own state, so a player without Icthlarin's Little Helper never reaches the Sphinx lines). No rsprox capture of either; the lines are the dialogue data's. Not done: "Have a conversation with a cat" (Talk-to on a pet cat opens the Interact menu, never the catspeak conversation, and world cats play the variant without catspeak; the conversation has to be reachable first).
 - **Leagues IV gaps, batch 3** (overlay `4`): reading a Clueless scroll (NoveltyUses now answers its Read with the Wiki's line), the
   Deserted Keep lever's Edgeville option (loc 1815; Levers now emits `levers:landed` { objectId, option } once a pull really lands, so a
   teleblocked or cut-short pull credits nothing), the last Lighthouse basalt jump onto the shore (rock 4559, `agility:obstacle`; the earlier jumps

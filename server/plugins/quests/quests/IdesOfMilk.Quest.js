@@ -68,6 +68,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
   const MAGIC_LAMP_ITEM_ID = ItemIdentifiers.MAGIC_LAMP; // 33117
   const ABYSSAL_POTATO_ITEM_ID = ItemIdentifiers.ABYSSAL_POTATO; // 33118
   const LAMP_XP = 1000;
+  const BOSS_MOOSIC_TRACK = 859;
 
   const VARP_COWQUEST = 5412; // "cowquest_main"
   const VARBIT_COWQUEST = 20106; // "cowquest"
@@ -683,6 +684,9 @@ module.exports = function registerIdesOfMilkQuest(api) {
     }
     bullsByPlayer.set(arena.player, npc);
     npc.performAnimation(new Animation(ANIMATION.spawn));
+    // 105374 tick 1165: "You have unlocked a new music track: Boss Moosic" and its song with each bull.
+    api.emitCustomEvent("music:unlock-track", { player: arena.player, trackId: BOSS_MOOSIC_TRACK });
+    arena.player.getPacketSender().sendSong?.(BOSS_MOOSIC_TRACK);
   }
 
   function spawnBull(player) {
@@ -695,8 +699,10 @@ module.exports = function registerIdesOfMilkQuest(api) {
     sender.sendVarbit(6719, 2);
     player.getMovementQueue().reset().setBlockMovement(true);
     player.setUntargetable(true);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, "The bull enters. The cows scatter.")));
-    StatementDialogue.send(player, "The bull enters. The cows scatter.", false);
+    // 105374: "The bull enters." during the quest (tick 1163), "Brutus enters." after it (tick 1555).
+    const entry = quest.isComplete(player) ? "Brutus enters. The cows scatter." : "The bull enters. The cows scatter.";
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, entry)));
+    StatementDialogue.send(player, entry, false);
     player.getCombat().reset();
     later(arena, 2, () => {
       if (arena.isDestroyed() || fightsByPlayer.get(player) !== arena) return;
@@ -799,9 +805,11 @@ module.exports = function registerIdesOfMilkQuest(api) {
     if (request.monster === BRUTUS_MONSTER && best > 0) request.best = best;
   }
 
-  function ringForBull({ player }) {
+  function ringForBull(request) {
+    const { player } = request;
     const arena = fightsByPlayer.get(player);
     if (arena && quest.isComplete(player) && !arena.bull && arena.respawnTask) {
+      request.approaching = true;
       arena.respawnTask.stop();
       arena.respawnTask = later(arena, 13, () => spawnArenaBull(arena));
     }
@@ -936,15 +944,25 @@ module.exports = function registerIdesOfMilkQuest(api) {
     }
   }
 
-  /** The lamp rubs through the shared stat-advance interface (XpReward.plugin.js). */
-  function rubLamp(player, item, slot) {
+  // 105374 ticks 1530-1543: two chat menus, a Yes/No confirmation, then the wish statement.
+  const LAMP_PAGES = [
+    [["Attack.", Skill.ATTACK, "Attack"], ["Strength.", Skill.STRENGTH, "Strength"], ["Defence.", Skill.DEFENCE, "Defence"], ["Ranged.", Skill.RANGED, "Ranged"]],
+    [["Magic.", Skill.MAGIC, "Magic"], ["Hitpoints.", Skill.HITPOINTS, "Hitpoints"], ["Prayer", Skill.PRAYER, "Prayer"]],
+  ];
+  function rubLamp(player, item, slot, page = 0) {
     lampPending.set(player, item);
-    api.emitCustomEvent("xpreward:open", {
-      player,
-      title: "Choose the stat you wish to be advanced!",
-      skills: COMBAT_SKILLS,
-      onConfirm: (skill, name) => confirmLamp(player, item, slot, skill, name),
-    });
+    const pairs = LAMP_PAGES[page].flatMap(([label, skill, name]) => [label, () => askLamp(player, item, slot, skill, name)]);
+    pairs.push(page ? "Previous options..." : "More options...", () => rubLamp(player, item, slot, page ? 0 : 1));
+    api.sendMultiChatboxPrompt(player, "Choose the skill you wish to gain XP in.", ...pairs);
+  }
+
+  function askLamp(player, item, slot, skill, name) {
+    api.sendMultiChatboxPrompt(player, `Use the lamp to receive 1,000 ${name} experience?`,
+      "Yes.", () => {
+        const text = confirmLamp(player, item, slot, skill, name);
+        if (text) player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+      },
+      "No.", () => { lampPending.delete(player); player.getPacketSender().sendInterfaceRemoval(); });
   }
 
   function confirmLamp(player, item, slot, skill, name) {
@@ -960,7 +978,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
     inventory.deleteAtSlot(slot, 1);
     player.setAttribute(LAMP_USED_ATTRIBUTE, 1);
     player.getPacketSender().sendVarbit(LAMP_VARBIT, 1);
-    return `<col=0000ff>Your wish has been granted!</col> You have been awarded 1,000 ${name ?? skill.getName()} experience!`;
+    return `<col=0000ff>Your wish has been granted!</col><br>You have been awarded 1,000 ${name} experience!`;
   }
 
   function searchShelves(player) {
@@ -972,7 +990,15 @@ module.exports = function registerIdesOfMilkQuest(api) {
     const stage = quest.getStage(player);
     if (quest.isComplete(player)) {
       if (player.getAttribute(DONT_ASK_ATTRIBUTE)) { spawnBull(player); return; }
-      startTranscript(api, player, BULL_NPC_ID, PAGE, "facing-the-bull");
+      // 105374 tick 1550: after the quest the prompt names him.
+      api.sendMultiChatboxPrompt(player, "Release Brutus?",
+        "Yes.", () => spawnBull(player),
+        "Yes, and don't ask again.", () => {
+          player.setAttribute(DONT_ASK_ATTRIBUTE, 1);
+          player.getPacketSender().sendVarbit(DONT_ASK_VARBIT, 1);
+          spawnBull(player);
+        },
+        "No.", () => player.getPacketSender().sendInterfaceRemoval());
       return;
     }
     if (stage >= STAGE_BRUTUS_DEAD) {
@@ -994,8 +1020,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
     if (request.handled) return;
     if (EXIT_GATE_IDS.has(request.objectId) && fightsByPlayer.has(request.player)) {
       request.handled = true;
-      leaveFight(request.player);
-      request.player.moveTo(new Location(3252, 3266, 0));
+      useExitGate(request.player, request.clickType);
       return;
     }
     if (!BULL_GATE_OBJECT_IDS.has(request.objectId)) return;
@@ -1006,8 +1031,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
   function handleObjectInteraction(event) {
     if (EXIT_GATE_IDS.has(event.objectId) && fightsByPlayer.has(event.player)) {
       event.handled = true;
-      leaveFight(event.player);
-      event.player.moveTo(new Location(3252, 3266, 0));
+      useExitGate(event.player, event.clickType);
       return;
     }
     if (event.objectId === SHELVES_OBJECT_ID) {
@@ -1021,6 +1045,20 @@ module.exports = function registerIdesOfMilkQuest(api) {
     }
   }
 
+
+  /** The exit gate's "Leave" (op 1) asks first (105374 tick 1972); "Quick-escape" (op 2) does not. */
+  function useExitGate(player, clickType) {
+    const arena = fightsByPlayer.get(player);
+    const go = () => {
+      if (fightsByPlayer.get(player) !== arena) return;
+      leaveFight(player);
+      player.moveTo(new Location(3252, 3266, 0));
+    };
+    if (clickType === 2) { go(); return; }
+    api.sendMultiChatboxPrompt(player, "Are you sure you want to leave?",
+      "Yes.", go,
+      "No.", () => player.getPacketSender().sendInterfaceRemoval());
+  }
 
   function handleLogout({ player }) {
     leaveFight(player);

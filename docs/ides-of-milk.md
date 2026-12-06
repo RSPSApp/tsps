@@ -81,6 +81,27 @@ Hitpoints, the counter-clockwise order at one third, the phase-two orbs, his enc
 exists), the pushing of players away from obstacles, and Brutus's 15-tick anti-safespot behaviour. The Wiki gives no
 tick counts or positions for them.
 
+## 2026-12-05: later captures (105374, 105346, post-quest fights)
+
+Two later full playthroughs (105374, revision 241; 105346, revision 240) and several post-quest
+Brutus sessions (105358-105383) were compared with the plugin. Fixed from 105374:
+
+- After the quest the pen gate asks "Release Brutus?" (tick 1550), not "Release the bull?", and
+  the entry statement is "Brutus enters. The cows scatter." (1555); the quest fight keeps "The
+  bull enters." (1163).
+- Each bull plays Boss Moosic (song 859) and the first unlocks it (1165).
+- Ringing the cowbell while Brutus's return is pending says "You ring the bell... and hear
+  something approaching." (1620); otherwise "You ring the bell."
+- The field's exit gate "Leave" asks "Are you sure you want to leave?" Yes/No (1972); "Quick-escape" still leaves at once.
+- The magic lamp uses two chat menus (Attack./Strength./Defence./Ranged./More options...;
+  Magic./Hitpoints./Prayer/Previous options...), then "Use the lamp to receive 1,000 <skill>
+  experience?", then the "Your wish has been granted!" statement (1530-1543), instead of the
+  stat-advance interface.
+
+Respawn timing: the captures show 35 ticks from the kill-count message to the next bull and 12
+from a ring, against the Wiki's 36 and 13. Those may count from different ticks, so the Wiki's
+figures stay.
+
 ## 2026-11-02 audit
 
 A fresh account replayed the complete 4153 route. The captured state sequence, first-sample

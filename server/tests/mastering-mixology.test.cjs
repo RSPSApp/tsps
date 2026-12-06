@@ -708,8 +708,8 @@ test("Lalo meets the player on the captured line the dumper puts in his first ta
   const steps = dialogues['Supervisor Lalo'].variants[Supervisor.VARIANT.FIRST];
   const meeting = steps.findIndex((step) => step.npc === Supervisor.MEETING_LINE);
   assert.ok(meeting > 0, 'the first talk has the meeting line');
-  assert.equal(steps[meeting - 1].npc?.startsWith('That depends.'), true);
-  assert.equal(steps[meeting + 2].type, 'choice');
+  assert.equal(steps[meeting - 1].npc?.startsWith('Now, as you produce these potions'), true);
+  assert.equal(steps[meeting + 1].type, 'choice');
   assert.ok(!steps.some((step) => step.type === 'message' && !step.text), 'no blank box');
 
   const player = fakePlayer();

@@ -6,8 +6,9 @@
  *
  * - Talk-to plays the Wiki's "Transcript:Supervisor Lalo": the first-time variant until he has
  *   explained the lab, then the after-the-first-interaction one.
- * - Varbit 11336 (mm_met_supervisor) is set as his "Now, as you produce these potions..." line
- *   shows, as captured (recording 4184, tick 147). The dumper takes that line and the next from
+ * - Varbit 11336 (mm_met_supervisor) is set as his "Right, that covers the basics..." line
+ *   shows, after the Continue on "Now, as you produce these potions..." (recordings 821, ticks
+ *   130-131, and 1107, 7850-7851). The dumper takes that line and the next from
  *   the same recording, where the Wiki's transcript has a blank box.
  * - "Can I have some rewards?" and Rewards (op3) open his omnishop, Mixology Rewards.
  * - Using a machine before meeting him plays his "Hey! I haven't given you permission to do
@@ -23,8 +24,8 @@ const VARIANT = {
 };
 /** "Transcript:Supervisor Lalo" steps, by id. */
 const STEP = { OPEN_SHOP: "jXyMMt" };
-/** The first-time line he meets the player on (recording 4184, tick 147). */
-const MEETING_LINE = "Now, as you produce these potions, you'll collect resin from each of the three reagents. This resin will demonstrate how well you've worked and can be traded in for some rewards.";
+/** The first-time line he meets the player on: the varbit goes out just before it (recordings 821, 1107). */
+const MEETING_LINE = "Right, that covers the basics. You can head in and get started now if you want, but first I'd suggest we do a quick run through of the step-by-step process you'll need to follow.";
 const SUPERVISOR_IDS = new Set([Shared.NPC.SUPERVISOR, Shared.NPC.SUPERVISOR_FIRST, Shared.NPC.SUPERVISOR_MET]);
 
 function isSupervisor(npcId) {

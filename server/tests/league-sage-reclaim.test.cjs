@@ -162,6 +162,13 @@ test("Trailblazer Reloaded: the tier 3 relic hands out the crystal of memories w
   assert.deepEqual([count(p, CRYSTAL), count(p, 772)], [1, 1], "nothing twice");
 });
 
+test("Trailblazer Reloaded: the Sage gives no crystal before the tier 3 relic (the Dramen staff only)", (t) => {
+  const { p } = leaguer(t, 4);
+  talk(p); choose(p, 1);
+  assert.equal(count(p, CRYSTAL), 0);
+  assert.equal(count(p, 772), 1);
+});
+
 test("the crystal of memories: the last teleport's origin, not from an instance, a cooldown by total level", (t) => {
   const { p, messages } = leaguer(t, 4);
   const Crystal = require("../plugins/modes/leaguerelics/CrystalOfMemories.LeagueRelics");
@@ -176,4 +183,8 @@ test("the crystal of memories: the last teleport's origin, not from an instance,
   p.setAttribute("league:memories-ready", Date.now() + 90_000);
   rub();
   assert.match(messages.at(-1), /2 minutes left/);
+  // Entrana (the monks' check), like Shattered's crystal: never remembered.
+  p.setAttribute("league:memories", null);
+  PM.emitCustomEvent("teleport:landed", { player: p, from: new core.Location(2834, 3335, 0), fromInstance: false, to: new core.Location(3200, 3200, 0) });
+  assert.equal(p.getAttribute("league:memories") ?? null, null, "Entrana is not remembered");
 });

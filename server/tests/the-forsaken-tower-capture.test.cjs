@@ -13,7 +13,7 @@ const JsonPersistence = require("../plugins/persistence/JsonPlayerPersistence.pl
 
 const KEY = "the_forsaken_tower";
 const VB = { STAGE: 7796, ELECTRICITY: 7797, FURNACE: 7798, REFINERY: 7799, ALTAR: 7800, REWARD: 7801, SHUFFLE: 7803,
-  FOUND_HAMMER: 7804, FOUND_CRANK: 7805, FOUND_JUGS: 7806, PYLON_SETUP: 7807, FOUND_NOTES: 7808, FLUID_SETUP: 7809,
+  FOUND_HAMMER: 7804, FOUND_CRANK: 7805, FOUND_JUGS: 7806, PYLON_SETUP: 7807, FOUND_NOTES: 7808, FLUID_SETUP: 7809, HIDDEN_NOTE: 7810,
   GRID: 7811, PYLON_1: 7847, PYLON_2: 7848, PYLON_3: 7849 };
 const NPC = { VULCANA: 11145, UNKAR: 11146, JORRA: 11147, UNDOR: 8626, IGNISIA: 7374 };
 const LOC = { DOOR: [33491, [1382, 3817]], CASE: [34588, [1381, 3820]], DOWN: [33483, [1382, 3825]], UP: [33484, [1382, 10229]],
@@ -800,6 +800,7 @@ test("the south-west crate gives the Ancient letter once; Read writes the Wiki's
   const lines = await play(f, () => click(f, crate));
   assert.deepEqual(lines, ["ItemStatementDialogue: You search the crate and find an ancient letter."]);
   assert.equal(count(f, 22775), 1);
+  assert.equal(varbit(f, VB.HIDDEN_NOTE), 1, "lovaquest_hidden_note set on the find");
   clear(f);
   await play(f, () => click(f, crate));
   assert.equal(count(f, 22775), 1, "a second search gives no second letter");
@@ -811,4 +812,11 @@ test("the south-west crate gives the Ancient letter once; Read writes the Wiki's
   const texts = strings.map((c) => c.args[0]);
   assert.equal(texts[0], "High Priest Nistirio");
   assert.equal(texts[10], "Xamphur");
+});
+
+test("before the quest the crate gives no letter (the tower's other quest items wait for stage 4 too)", async (t) => {
+  const f = midway(t, 0, {}, { tile: [1378, 3820, 0] });
+  await play(f, () => click(f, [33565, nearest(33565, [1378, 3820, 0])]));
+  assert.equal(count(f, 22775), 0);
+  assert.equal(varbit(f, VB.HIDDEN_NOTE), 0);
 });

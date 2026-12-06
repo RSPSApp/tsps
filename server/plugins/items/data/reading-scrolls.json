@@ -76,6 +76,25 @@
       ]
     }
   },
+  "Ancient letter": {
+    "_wiki": "Wiki item transcript page Transcript:Ancient letter; line breaks and scroll from File:Ancient letter interface.png (no rsprox capture of this read exists)",
+    "handwriting": {
+      "interface": "messagescroll_handwriting",
+      "lines": [
+        "High Priest Nistirio",
+        "",
+        "Cautious of prying eyes, our lord has instructed me to",
+        "investigate possible new locations for our experiments.",
+        "One of the locations I have looked at is Dinh's Redoubt.",
+        "While it has potential, the tower is too small for our",
+        "needs. However, Dinh has left behind many useful pieces",
+        "of equipment. I will have them transported to you at",
+        "Quidamortem at once. Make sure they are kept safe.",
+        "",
+        "Xamphur"
+      ]
+    }
+  },
   "Hazelmere's scroll": {
     "_capture": "Wiki item transcript page Transcript:Hazelmere's scroll (no rsprox capture of this read exists; the long scroll 625 is the generic scroll)",
     "title": "",

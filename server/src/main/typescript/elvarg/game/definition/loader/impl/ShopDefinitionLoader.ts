@@ -182,7 +182,12 @@ export class ShopDefinitionLoader extends DefinitionLoader {
         const name = typeof raw.name === "string" && raw.name.trim()
             ? raw.name.trim()
             : "Shop";
-        PluginManager.emitCustomEvent("shop:load-stock", { shopId: id, shopName: name, stock });
+        PluginManager.emitCustomEvent("shop:load-stock", {
+            shopId: id,
+            shopName: name,
+            generalStore: typeof raw.generalStore === "boolean" ? raw.generalStore : /general store/i.test(name),
+            stock,
+        });
         // Plugins can drop stock entries (e.g. members items on a free-to-play world).
         const allowedStock = stock.filter((entry) => PluginManager.emitCanStockItem(id, entry.id) !== false);
         const configuredCurrency = typeof raw.currency === "string" && raw.currency.trim()

@@ -732,7 +732,17 @@ test("Infernal Gathering (Trailblazer League 2020): the same tools burn, smelt a
   const relic = character("ig-2020", "league", { 4: 2 }, 2);
   for (const id of Object.values(TRAILBLAZER)) relic.getInventory().adds(id, 1);
   assert.equal(gather(relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1, "burnt: no log anywhere");
-  assert.equal(emit("skills:action-interval", { player: relic, skill: Skill.WOODCUTTING, kind: "chop", ticks: 4 }).ticks, 3);
+  // No Reloaded speed in 2020 (its relic text gives none), and a crystal pickaxe's pace, not the always-2-tick row.
+  assert.equal(emit("skills:action-interval", { player: relic, skill: Skill.WOODCUTTING, kind: "chop", ticks: 4 }).ticks, 4);
+  assert.equal(emit("fishing:interval", { player: relic, ticks: 5, tool: HARPOON_SPOT }).ticks, 5);
+  const mined = new Set(Array.from({ length: 200 }, () => emit("skills:action-interval", { player: relic, skill: Skill.MINING, kind: "mine", ticks: 2 }).ticks));
+  assert.ok(mined.has(3) && [...mined].every((ticks) => ticks === 2 || ticks === 3), `crystal pace: 3 ticks, sometimes 2 (${[...mined]})`);
+  // No Toggle in 2020: the op refuses, changes nothing, and a stale off-attribute does not switch the effect off.
+  itemActions.get("Trailblazer axe").Toggle({ player: relic });
+  assert.ok(!relic.getAttribute("league:infernal-gathering-off"), "the Toggle did nothing");
+  assert.equal(gather(relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1, "still burning");
+  relic.setAttribute("league:infernal-gathering-off", true);
+  assert.equal(gather(relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1, "a stale off flag is ignored in league 2");
   const without = character("ig-2020-none", "league", { 4: 1 }, 2);
   without.getInventory().adds(TRAILBLAZER.axe, 1);
   assert.equal(gather(without, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "another tier 5 relic keeps the log");

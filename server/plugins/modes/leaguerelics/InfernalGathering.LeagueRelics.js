@@ -31,9 +31,19 @@ function holds(player, id) {
   return player.getInventory().contains(id) || player.getEquipment().contains(id);
 }
 
-/** The effect needs its tool in hand (carried or wielded) and the toggle on. */
+/** Whether the league has the Toggle option (Wiki: the 2020 tools had none, the effect always on). */
+function togglable(player) {
+  return effect.toggleLeagues.includes(Common.effectLeague(player));
+}
+
+/** The effect needs its tool in hand (carried or wielded) and the toggle on (where there is one). */
 function withTool(player, id) {
-  return active(player) && !player.getAttribute(OFF_ATTRIBUTE) && holds(player, id);
+  return active(player) && !(togglable(player) && player.getAttribute(OFF_ATTRIBUTE)) && holds(player, id);
+}
+
+/** The ticks the tools are quicker by in the character's league (Reloaded's, not 2020's). */
+function ticksFaster(player) {
+  return effect.ticksFaster[Common.effectLeague(player)] ?? { woodcutting: 0, fishing: 0 };
 }
 
 /** Whether the harpoon is the tool doing the fishing: wielded, or the one the spot's tool matched (a carried one at a net spot isn't). */
@@ -42,6 +52,10 @@ function harpooning(player, tool) {
 }
 
 function toggle({ player }) {
+  if (!togglable(player)) {
+    player.sendMessage(Common.message("infernalNoToggle"));
+    return;
+  }
   const off = !player.getAttribute(OFF_ATTRIBUTE);
   player.setAttribute(OFF_ATTRIBUTE, off);
   player.sendMessage(Common.message("infernalToggle", { mode: off ? "leave what you gather as it is" : "burn, smelt and cook what you gather" }));
@@ -50,12 +64,17 @@ function toggle({ player }) {
 /** A tick quicker chops (the pickaxe's is Mining's table row), two quicker fishing rolls. */
 function interval(request) {
   if (request.skill === core.Skill.WOODCUTTING && request.kind === "chop" && active(request.player) && holds(request.player, effect.axe)) {
-    request.ticks -= effect.ticksFaster.woodcutting;
+    request.ticks -= ticksFaster(request.player).woodcutting;
+  }
+  // 2020's pickaxe is a crystal pickaxe (Wiki), not Reloaded's always-2-tick one: Mining's row gives 2.
+  if (request.skill === core.Skill.MINING && request.kind === "mine" && request.ticks <= 2 && active(request.player) && holds(request.player, effect.pickaxe)
+    && effect.crystalMining.leagues.includes(Common.effectLeague(request.player))) {
+    request.ticks = effect.crystalMining.ticks - (core.WorldDefinition.isMembersWorld() && Math.random() < effect.crystalMining.fastChance ? 1 : 0);
   }
 }
 
 function fishingInterval(request) {
-  if (active(request.player) && holds(request.player, effect.harpoon) && harpooning(request.player, request.tool)) request.ticks -= effect.ticksFaster.fishing;
+  if (active(request.player) && holds(request.player, effect.harpoon) && harpooning(request.player, request.tool)) request.ticks -= ticksFaster(request.player).fishing;
 }
 
 /** Wielded, the harpoon fishes at any spot (Wiki: "if equipped"; bait still needed). */

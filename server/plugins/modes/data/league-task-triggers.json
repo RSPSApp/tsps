@@ -1,6 +1,16 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "2": {
+    "complete-the-theatre-of-blood-in-20-00": {"kind": "deed", "event": "tob:completed", "where": {"mode": ["normal", "hard"]}, "atMost": {"ticks": 2000, "size": 3}, "count": 1},
+    "complete-the-theatre-of-blood-in-16-00": {"kind": "deed", "event": "tob:completed", "where": {"mode": ["normal", "hard"]}, "atMost": {"ticks": 1600, "size": 3}, "count": 1},
+    "defeat-the-nightmare-in-3-00": {"kind": "deed", "event": "nightmare:killed", "where": {"phosani": false}, "atMost": {"ticks": 300, "team": 5}, "count": 1},
+    "reach-level-5-in-every-barbarian-assault-role": {"kind": "deed", "event": "barbarian-assault:role-levelled", "atLeast": {"lowest": 5}, "count": 1},
+    "catch-50-red-chinchompas-in-kandarin": {"kind": "hunt", "npcs": ["Carnivorous chinchompa"], "count": 50, "area": 4},
+    "earn-some-slayer-points": {"kind": "deed", "event": "slayer:points-earned", "count": 1},
+    "unlock-bigger-and-badder": {"kind": "deed", "event": "slayer:unlocked", "where": {"name": "Bigger and Badder"}, "count": 1},
+    "steal-a-diamond-in-dorgesh-kaan-misthalin": {"kind": "deed", "event": "thieving:dorgesh-chest-looted", "items": ["Uncut diamond"], "count": 1},
+    "steal-a-diamond-in-dorgesh-kaan-asgarnia": {"kind": "deed", "event": "thieving:dorgesh-chest-looted", "items": ["Uncut diamond"], "count": 1},
+    "have-zahur-make-1-000-unfinished-potions-at-once": {"kind": "deed", "event": "zahur:unfinished-made", "atLeast": {"amount": 1000}, "count": 1},
     "build-a-room-in-your-player-owned-house": {"kind": "deed", "event": "construction:room-built", "count": 1},
     "burn-some-coloured-logs": {"kind": "deed", "event": "firemaking:success", "items": ["Red logs", "Green logs", "Blue logs", "White logs", "Purple logs"], "count": 1},
     "burn-some-normal-logs": {"kind": "burn", "items": ["Logs"], "count": 1},

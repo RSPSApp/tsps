@@ -12,8 +12,8 @@
  *   once, so they are collected over time); `equip-count { items, count }`: that many different ones
  *   of the items over time ("N unique Echo Items"). Both keep what has been worn in
  *   `league:task-worn` (task id -> the worn units' keys), so the same item worn twice does not count
- *   twice and the progress survives a logout. A unit is an item name, an item id, or a list of
- *   either ("any of"); every equip kind understands all three, and `count` on a plain `equip` is the
+ *   twice and the progress survives a logout. A unit is an item name, an item id, a list of
+ *   either ("any of"), or `{ all: [units] }` (every one worn together: a Barrows set); every equip kind understands all three, and `count` on a plain `equip` is the
  *   stack size the item must be worn with ("a stack of at least 100 Black Chinchompas").
  * - `produce { items, count }`: that many of the items made or gathered, whatever the skill:
  *   `skills:produced` { itemId, amount } (cooking, crafting, fletching, herblore, smithing),
@@ -349,6 +349,7 @@ function wornIndexOf(player) {
 /** Whether a trigger unit (an item name, a cache item id, or a list meaning "any of") is worn. */
 function wornUnit(worn, unit) {
   if (Array.isArray(unit)) return unit.some((each) => wornUnit(worn, each));
+  if (unit && typeof unit === "object") return unit.all.every((each) => wornUnit(worn, each)); // `{ all: [...] }`: a set worn together
   if (typeof unit === "number") return worn.byId.has(unit);
   return worn.byName.has(key(unit));
 }

@@ -320,6 +320,12 @@ function wornIds(player) {
   return ids;
 }
 
+/** Whether the player wears any of the items, by name. */
+function wearsAny(player, names) {
+  const wanted = new Set(names.map((name) => String(name).toLowerCase()));
+  return [...wornIds(player)].some((id) => wanted.has(String(Common.core.ItemDefinition.forId(id)?.getName?.() ?? "").toLowerCase()));
+}
+
 /** The server's combat spell by name (CombatSpells' key: EARTH_BLAST is "earth blast"). */
 let spellNames = null;
 function spellNameOf(spell) {
@@ -421,7 +427,7 @@ function windowOf(player, taskId, ticks) {
 }
 function deleteWindow(player, taskId) { killWindows.get(player)?.delete(taskId); }
 
-/** `kill-any-with { items?, spells?, excluding?, count }`: any NPC killed with one of the items, or spells, as the final blow; `excluding` names NPCs that do not count (the Wiki's "Imps do not count"). */
+/** `kill-any-with { items?, spells?, excluding?, without?, count }`: any NPC killed with one of the items, or spells, as the final blow; `excluding` names NPCs that do not count (the Wiki's "Imps do not count"); `without` names items the player must not be wearing ("without wearing boots for protection"). */
 function creditAnyWith(player, type, npc, at) {
   const tasks = indexOf(type).anyWith;
   if (!tasks.length) return;
@@ -434,6 +440,7 @@ function creditAnyWith(player, type, npc, at) {
   for (const task of tasks) {
     if (done.has(task.id) || !inArea(task, type, at ?? tileOf(player))) continue;
     if (task.trigger.excluding?.some((other) => String(other).toLowerCase() === name)) continue;
+    if (task.trigger.without && wearsAny(player, task.trigger.without)) continue;
     if (task.trigger.items && !task.trigger.items.map(Number).includes(blow.weapon)) continue;
     if (task.trigger.spells && !task.trigger.spells.includes(blow.spell)) continue;
     const total = (Number(progress[task.id]) || 0) + 1;

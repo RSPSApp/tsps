@@ -54,7 +54,8 @@ in osrsreboxed-db's `capture-sources.json`.
 - **Heads.** Every line carries the spawn's id as its chathead: 4408 Ava, 4410 the Witch, 4415 Malcolm, 13651
   the Slayer Master; the chat animations per line are in `data/lines.json`, read from the capture.
 - **Malcolm** is understood with a ghostspeak amulet worn or Morytania legs 2 or better (Wiki, Ghostspeak
-  amulet); the crone wants the amulet itself, which she makes hers from.
+  amulet); without either every talk at every stage is "Woo woo!" and items used on him get no
+  remark (the Wiki's general rule; not recorded); the crone wants the amulet itself, which she makes hers from.
 - **Alice** greets and offers her shop menu before every quest line; "I'm here about a quest." is its fourth
   option until stage 80, after which she thanks the player and the menu has three (t1085-t1299, t1649).
 - **The crone.** The hair is a message box (t1418). A lost amulet is given again. From stage 80 she is thanked

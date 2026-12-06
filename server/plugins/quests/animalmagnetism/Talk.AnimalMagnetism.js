@@ -211,6 +211,10 @@ function createTalk(api, common, { scene, devices }) {
 
   function malcolmVariant(player, stage) {
     if (stage <= STAGE.NOT_STARTED) return null; // the "Malcolm" page
+    // A ghost is only understood with the amulet or the legs (Wiki, Ghostspeak amulet; Malcolm's page: "can now be
+    // spoken to when wearing Morytania legs"): without them every talk is the first section's "Woo woo!" branch.
+    // Not recorded: the capture wore the amulet throughout.
+    if (!common.hearsGhosts(player)) return V.MALCOLM_LOVE;
     if (stage >= STAGE.CHICKENS) return MALCOLM_PAGE;
     if (stage >= STAGE.MALCOLM_AMULET) return V.MALCOLM_CATCH; // 80, and 90 after a scene that was cut short
     switch (stage) {
@@ -600,7 +604,7 @@ function createTalk(api, common, { scene, devices }) {
   function itemOnNpc(event) {
     const npcId = event.npcId ?? event.target?.getId?.();
     if (MALCOLMS.has(npcId)) {
-      if (!common.hearsGhosts(event.player) && common.stage(event.player) < STAGE.MALCOLM_AMULET) return;
+      if (!common.hearsGhosts(event.player)) return;
       event.handled = true;
       startTranscript(api, event.player, npcId, "Malcolm", event.itemId === ITEM.CHICKEN ? MALCOLM_ITEM.CHICKEN : MALCOLM_ITEM.OTHER, undefined, event.target);
       return;

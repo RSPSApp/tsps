@@ -186,6 +186,21 @@ test("Morytania legs 2 or better stand in for the ghostspeak amulet with Malcolm
   assert.equal(h.stage(plain), 10);
 });
 
+test("without the amulet or the legs Malcolm is never understood, at any stage (Wiki)", async (t) => {
+  const savings = actor(t, "malcolm", 30, { amulet: false });
+  assert.deepEqual(await talk(savings, ["Your animals don't look too healthy."]), ["Malcolm: Woo woo!"]);
+  assert.equal(h.stage(savings), 30);
+
+  const shop = actor(t, "malcolm", 100, { amulet: false, items: [[I.ECTO_TOKEN, 20]] });
+  assert.deepEqual(await talk(shop, ["Could I buy those chickens now, then?", "Could I buy 2 chickens?"]), ["Malcolm: Woo woo!"]);
+  assert.equal(count(shop, I.UNDEAD_CHICKEN), 0);
+  assert.equal(count(shop, I.ECTO_TOKEN), 20);
+  ready(shop);
+  await shop.connection.dispatch([{ type: "item_on_npc", targetIndex: shop.npc.getIndex(), itemId: I.ECTO_TOKEN, slot: slotOf(shop, I.ECTO_TOKEN), widgetId: 149 << 16 }]);
+  h.ticks(shop, 4);
+  assert.equal(h.shown(shop), null, "no remark on an item either");
+});
+
 test("Alice greets and offers her menu before every quest line; the stage moves on the last continue (1113-1129)", async (t) => {
   const f = actor(t, "alice", 20);
   await h.talk(f, f.npc);

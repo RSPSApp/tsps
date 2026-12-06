@@ -2325,6 +2325,13 @@ test('Prison Pete: balloon shapes by varbit, lever model, keys, barriers, exit, 
   assert.equal(p.messages.at(-1), 'You quickly escape the prison with Pete.');
   assert.ok(flags.has('movement:ignore-clipping'), 'the walk-out goes through the barriers');
   assert.ok(sentWith(p, 'sendJingle', 150));
+  // A save made now keeps the flag and the marker; a login that never saw the session end clears both.
+  const relog = { ...p, attributes: new Map(p.attributes), removeFlag: (flag) => relogFlags.delete(flag) };
+  const relogFlags = new Set(flags);
+  relog.getAttribute = (key) => relog.attributes.get(key);
+  relog.setAttribute = (key, value) => value == null ? relog.attributes.delete(key) : relog.attributes.set(key, value);
+  h.emit('PlayerLogin', { player: relog });
+  assert.equal(relogFlags.size, 0, 'a relog does not keep walking through walls');
   h.ticks(7);
   assert.equal(Teleports.sessionOf(p), undefined);
   assert.equal(flags.size, 0, 'clipping is restored with the session');

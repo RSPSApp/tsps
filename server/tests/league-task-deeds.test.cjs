@@ -5006,3 +5006,57 @@ test("Leagues IV gaps 4: Barrows sets worn together over time, and a kill in Kar
   killWith(f, "Chicken");
   assert.ok(done(f, "kill-a-creature-in-mount-karuulm"), f.messages.join(" | "));
 });
+
+test("Leagues IV gaps 3: a Clueless scroll read, the Keep lever's Edgeville pull that lands, the last lighthouse jump and a matching tribal mask and Broodoo shield", async (t) => {
+  const f = pactsCharacter(t, [3153, 3922, 0], [1, 11, 8]);
+  f.player.setAttribute("league:type", 4);
+  const inventory = f.player.getInventory();
+
+  // Reading the scroll answers with the Wiki's line; Drop is no reading.
+  inventory.adds(20249, 1);
+  PM.emitItemAction({ player: f.player, item: new core.Item(20249), itemId: 20249, slot: 0, interfaceId: 149 << 16, clickType: 5, handled: false });
+  assert.ok(!done(f, "read-a-clueless-scroll"), "Drop is not Read");
+  PM.emitItemAction({ player: f.player, item: new core.Item(20249), itemId: 20249, slot: 0, interfaceId: 149 << 16, clickType: 3, handled: false });
+  assert.ok(f.messages.includes("You attempt to make out the text, but it makes no sense whatsoever."), f.messages.join(" | "));
+  assert.ok(done(f, "read-a-clueless-scroll"));
+
+  // The Keep lever: a teleblocked pull is refused and credits nothing; a real pull credits on landing.
+  core.RegionManager.loadMapFiles(3153, 3923);
+  const lever = core.CacheDefinitions.getLocId("wildoutlever");
+  f.player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("wildoutlever_vis"), 1);
+  f.player.getCombat().getTeleblockTimer().start(300);
+  await send(f, { type: "object_option", id: lever, x: 3153, y: 3923, clickType: 2 }, 12);
+  assert.ok(!done(f, "use-a-lever-to-teleport-to-edgeville"), "teleblocked: no teleport, no credit");
+  f.player.getCombat().getTeleblockTimer().start(0);
+  f.player.moveTo(new core.Location(3153, 3922, 0));
+  f.player.needsPlacement = false;
+  await send(f, { type: "object_option", id: lever, x: 3153, y: 3923, clickType: 2 }, 12);
+  assert.ok(done(f, "use-a-lever-to-teleport-to-edgeville"), `${f.player.getLocation().getX()},${f.player.getLocation().getY()} ${f.messages.join(" | ")}`);
+
+  // The lighthouse: a jump away from the shore is not the task; the last jump onto it is.
+  core.RegionManager.loadMapFiles(2514, 3619);
+  f.player.moveTo(new core.Location(2514, 3620, 0));
+  f.player.needsPlacement = false;
+  await send(f, { type: "object_option", id: 4558, x: 2514, y: 3617, clickType: 1 }, 14);
+  assert.ok(!done(f, "reach-the-lighthouse-via-stepping-stones"), `a jump away: ${f.player.getLocation().getX()},${f.player.getLocation().getY()}`);
+  f.player.moveTo(new core.Location(2514, 3617, 0));
+  f.player.needsPlacement = false;
+  await send(f, { type: "object_option", id: 4559, x: 2514, y: 3619, clickType: 1 }, 14);
+  assert.ok(done(f, "reach-the-lighthouse-via-stepping-stones"), `${f.player.getLocation().getX()},${f.player.getLocation().getY()}`);
+
+  // A tribal mask and Broodoo shield of one colour, worn through the inventory's Wear.
+  for (const skill of [core.Skill.DEFENCE, core.Skill.MAGIC]) { // the shield needs 25 of each
+    f.player.getSkillManager().setMaxLevel(skill, 25);
+    f.player.getSkillManager().setCurrentLevel(skill, 25, true);
+  }
+  const wear = async (id) => {
+    inventory.adds(id, 1);
+    await send(f, { type: "inventory_action", slot: inventory.getSlotForItemId(id), itemId: id, widgetId: 149 << 16, option: "Wear", optionIndex: 2 }, 2);
+  };
+  await wear(6335); // a green mask
+  await wear(6237); // with an orange shield
+  assert.ok(!done(f, "equip-a-matching-tribal-mask-and-broodoo-shield"), "colours differ");
+  await wear(6339); // a blue mask
+  await wear(6259 + 4); // and shield, a few charges used
+  assert.ok(done(f, "equip-a-matching-tribal-mask-and-broodoo-shield"), f.messages.join(" | "));
+});

@@ -76,7 +76,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | Forgettable Tale... | untested |  |  |  |  |
 | [Garden of Tranquillity](garden-of-tranquillity/README.md) | 🔁 needs recheck | 2026-12-03 | agent | claude-opus-5-5 |  |
 | [Gertrude's Cat](gertrudes-cat/README.md) | ⚠️ passed with issues | 2026-11-24 | agent | claude-opus-5-5 | 1 |
-| [Getting Ahead](getting-ahead/README.md) | ✅ passed | 2026-12-05 | agent | claude-opus-5-5 | 3 |
+| [Getting Ahead](getting-ahead/README.md) | ✅ passed | 2026-12-05 | agent | claude-opus-5-5 |  |
 | [Ghosts Ahoy](ghosts-ahoy/README.md) | ⚠️ passed with issues | 2026-11-12 | agent | claude-opus-5-5 |  |
 | [Goblin Diplomacy](goblin-diplomacy/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  |  |
 | [Grim Tales](grim-tales/README.md) | untested |  |  |  |  |

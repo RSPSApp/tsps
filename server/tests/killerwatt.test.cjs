@@ -22,7 +22,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   core = PluginManager.getCoreApi();
   new NpcDefinitionLoader().load();
-  Killerwatt.register({ core, onCombatHitDamage: (fn) => { handler = fn; } });
+  Killerwatt.register({ core, onCombatHitDamage: (fn) => { handler = fn; }, onNpcAttackOption() {}, onPlayerProcess() {}, onPlayerLogout() {}, onPlayerDeath() {}, onNpcDeath() {} });
 });
 
 const npc = (name, maxHits = []) => ({ isNpc: () => true, getCurrentDefinition: () => ({ getName: () => name, getMaxHits: () => maxHits }) });

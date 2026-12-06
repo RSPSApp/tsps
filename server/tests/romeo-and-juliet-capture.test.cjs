@@ -81,6 +81,7 @@ test("the whole quest by the captured conversations: stages, hand-overs, heads a
   let shown = await play(f, romeo, [3, 1, 1, 2, 3]);
   assert.equal(shown.some((s) => s.text.startsWith("Romeo approaches you")), false);
   assert.equal(h.stage(f), 10);
+  assert.equal(f.messages.filter((m) => /^You've started a new quest: .*Romeo & Juliet/.test(m.text)).length, 1);
   assert.equal(line(shown, "Perhaps I can help").head, "player");
 
   // Tick 535: Juliet hands over the message (stage 20), with her own head 6268 outside the scene.
@@ -178,6 +179,8 @@ test("the whole quest by the captured conversations: stages, hand-overs, heads a
   assert.deepEqual(varbits(f, CUTSCENE, sceneStart).filter((v, i, a) => v !== a[i - 1]), [1, 0]);
   assert.deepEqual(varbits(f, MINIMAP, sceneStart).filter((v, i, a) => v !== a[i - 1]).slice(-1), [0]);
   assert.deepEqual(varbits(f, JULIET_VARBIT, sceneStart), [1]);
+  // fov_clamp and the draw distance override go on and off with the scene (ticks 1622, 1691).
+  for (const id of [4606, 18141]) assert.deepEqual(varbits(f, id, sceneStart).filter((v, i, a) => v !== a[i - 1]), [1, 0], `varbit ${id}`);
   assert.ok(f.calls.some((c) => c.tick > sceneStart && c.name === "sendJingle" && c.args[0] === 120));
   assert.deepEqual(loc(f), [3157, 3425, 1]);
   assert.equal(f.player.getPrivateArea?.() ?? null, null);
@@ -221,6 +224,25 @@ test("Juliet's scene packets come in the recorded order and the scene ends clean
   assert.ok(shown.length > 5);
 });
 
+test("Draul comes in behind Juliet's door: the door goes for the player and he steps through it", async (t) => {
+  // Ticks 1675-1679: Draul added on 3158,3427,1 with loc_del of the door at 3158,3426, then a step south.
+  const f = actor(t, { at: [3158, 3426, 1], stage: 50, items: [POTION] });
+  const removals = [];
+  const sender = f.player.getPacketSender();
+  const remove = sender.sendObjectRemoval.bind(sender);
+  sender.sendObjectRemoval = (object) => { removals.push(object); return remove(object); };
+  const juliet = h.spawn(f, JULIET, [3158, 3425, 1]);
+  await play(f, juliet, [], { wait: 2, stopAt: "Oh no! My poor daughter" });
+  const area = f.player.getPrivateArea();
+  const doorway = area.sourceTile(3158, 3426);
+  assert.ok(removals.some((o) => o.getId() === 11773 && o.getLocation().equals(new h.core.Location(doorway.getX(), doorway.getY(), 1))));
+  // The harness ticks the player only; Draul's own queue is stepped here.
+  const draul = h.core.World.getNpcs().toArray?.().find((n) => n?.getId() === DRAUL)
+    ?? [...h.core.World.getNpcs()].find((n) => n?.getId() === DRAUL);
+  for (let i = 0; i < 3; i++) draul.getMovementQueue().process();
+  assert.deepEqual([draul.getLocation().getX(), draul.getLocation().getY()], [doorway.getX(), doorway.getY()]);
+});
+
 test("a logout inside Juliet's scene keeps the potion and the stage, and the relog is on the real balcony", async (t) => {
   const f = actor(t, { at: [3158, 3426, 1], stage: 50, items: [POTION] });
   const juliet = h.spawn(f, JULIET, [3158, 3425, 1]);
@@ -262,12 +284,32 @@ test("the Juliet scene can't be replayed for a second stage change or a second p
   assert.equal(shown.some((s) => s.text.startsWith("Oh, here's Phillipa")), false);
 });
 
+test("during the quest the Apothecary's \"Can you make potions for me?\" still opens his potions", async (t) => {
+  // Ticks 1120-1126: stage 50 with the potion, the first option opens apothecary_potions.
+  const f = actor(t, { at: [3194, 3403, 0], stage: 50, items: [POTION] });
+  const apothecary = h.spawn(f, APOTHECARY, [3195, 3402, 0]);
+  const from = f.tick;
+  await play(f, apothecary, [1]);
+  const group = h.core.CacheDefinitions.getInterfaceId?.("apothecary_potions") ?? 556;
+  assert.ok(f.calls.some((c) => c.tick >= from && c.name === "sendSubInterface" && c.args.includes(group)),
+    JSON.stringify(f.calls.filter((c) => c.name === "sendSubInterface").map((c) => c.args)));
+});
+
 test("drinking the potion: the vial in the potion's slot, the faint and the Apothecary's wake-up line", async (t) => {
   const f = actor(t, { at: [3194, 3403, 0], stage: 50, items: [BERRIES, POTION] });
   h.spawn(f, APOTHECARY, [3195, 3402, 0]);
   const slot = slotOf(f, POTION);
   const hp = f.player.getSkillManager().getCurrentLevel(h.core.Skill.HITPOINTS);
-  await h.dispatch(f, { type: "inventory_action", slot, itemId: POTION, widgetId: 149 << 16, option: "Drink", optionIndex: 1 });
+  const drink = () => h.dispatch(f, { type: "inventory_action", slot, itemId: POTION, widgetId: 149 << 16, option: "Drink", optionIndex: 1 });
+  // Tick 1418: "No" first; a game message, and the potion stays.
+  await drink();
+  for (let i = 0; i < 10 && h.shown(f)?.who !== "menu"; i++) h.tick(f);
+  await h.choose(f, h.shown(f).text.split("|").find((o) => o.startsWith("No")));
+  h.ticks(f, 2);
+  assert.ok(f.messages.some((m) => m.text === "You decide against drinking the potion."), JSON.stringify(f.messages));
+  assert.equal(h.shown(f), null);
+  assert.equal(inv(f, POTION), 1);
+  await drink();
   for (let i = 0; i < 40; i++) {
     const shown = h.shown(f);
     if (shown?.who === "menu") { await h.choose(f, shown.text.split("|").find((o) => o.startsWith("Yes"))); continue; }

@@ -172,6 +172,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // capture, ticks 1377, 1481) and close with nicedoor_close 80 (rsprox 369 tick 1659).
     [O.DOOR_140, fenkCastleSounds], // fenk_door
     [O.DOOR_141, fenkCastleSounds], // fenk_door_mirror
+    // Draul Leptoc's house in Varrock opens with big_wooden_door_open 44 (rsprox: 129 of 132 attempts, 42 recordings) and
+    // closes with big_wooden_door_close 43 (Romeo & Juliet capture tick 2236).
+    [core.CacheDefinitions.getLocId("fai_varrock_castle_door"), { open: new Sound(44, 1, 0, 0), close: new Sound(43, 1, 0, 0) }],
     // Rellekka's cloth doors part with curtain_open 59 (local 1002313 ticks 86, 92, 2355, 3510) and
     // close with the same synth (local 1001646 tick 1425).
     [core.CacheDefinitions.getLocId("viking_fur_door"), { open: new Sound(59, 1, 0, 0), close: new Sound(59, 1, 0, 0) }],

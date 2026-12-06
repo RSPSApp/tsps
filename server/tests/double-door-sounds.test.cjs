@@ -170,3 +170,23 @@ test("the goblin outpost's inner double doors send nicedoor open/close to the op
     { kind: "synth", to: true, id: 80 },
   ]);
 });
+
+test("Draul Leptoc's house doors in Varrock open and close with the big wooden door synths", (t) => {
+  // rsprox: Open fai_varrock_castle_door -> synth 44 (42 recordings, the user's Romeo & Juliet capture at
+  // 3165,3433 ticks 986 and 1495); that capture's Close of fai_varrock_castle_door_open (tick 2236) -> synth 43.
+  RegionManager.loadMapFiles(3165, 3433);
+  const player = addPlayer(t, "draulsdoor", new Location(3166, 3433, 0));
+  const sent = recordSounds(t);
+  const around = [];
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) around.push([3165 + dx, 3433 + dy]);
+  t.after(() => cleanUp(around));
+  operate(player, "fai_varrock_castle_door", 3165, 3433);
+  const openId = CacheDefinitions.getLocId("fai_varrock_castle_door_open");
+  const opened = around.flatMap(([x, y]) => ObjectManager.objectsAt(new Location(x, y, 0))).find((o) => o.getId() === openId);
+  assert.ok(opened, "the door swings open");
+  operate(player, "fai_varrock_castle_door_open", opened.getLocation().getX(), opened.getLocation().getY());
+  assert.deepEqual(sent.map(({ kind, to, id }) => ({ kind, to: to === player, id })), [
+    { kind: "synth", to: true, id: 44 },
+    { kind: "synth", to: true, id: 43 },
+  ]);
+});

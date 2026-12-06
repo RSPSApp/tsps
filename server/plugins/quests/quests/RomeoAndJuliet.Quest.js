@@ -13,7 +13,7 @@ const CHATHEADS = require("../data/romeo-and-juliet-chatheads.json").npcs;
 module.exports = function registerRomeoAndJulietQuest(api) {
   const { Animation, Graphic, World, TaskManager, CountdownTask, DialogueChainBuilder, ActionDialogue, StatementDialogue,
     ItemStatementDialogue, Item, ItemIdentifiers, NpcIdentifiers } = api.core;
-  const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const ROMEO = NpcIdentifiers.ROMEO;
   /** juliet_multi_visible: the Juliet players click (multinpc on romjul_juliet_visible); live heads her lines with it. */
@@ -34,6 +34,7 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   const STAGE = { STARTED: 10, MESSAGE: 20, DELIVERED: 30, LAWRENCE: 40, APOTHECARY: 50, CRYPT: 60, COMPLETE: 100 };
   /** romjul_juliet_visible: 0 Juliet at home, 1 gone to the crypt (stage 60), 2 back after the quest. */
   const JULIET_VARBIT = 1838;
+  const DOOR = api.core.CacheDefinitions.getLocId("fai_varrock_castle_door"); // 11773, Juliet's door
 
   const BERRIES = ItemIdentifiers.CADAVA_BERRIES;
   const MESSAGE = ItemIdentifiers.MESSAGE;
@@ -321,8 +322,14 @@ module.exports = function registerRomeoAndJulietQuest(api) {
 
     // Stage changes on the recorded lines.
     if (npcId === ROMEO && speech === "Oh great! And tell her that I want to kiss her a give.") {
-      // Tick 296: the start comes as this line is continued.
-      chainAfter(event, () => { if (stageOf(player) === 0 && startOffered.has(player)) quest.setStage(player, STAGE.STARTED); startOffered.delete(player); });
+      // Tick 296: the start, and its message, come as this line is continued.
+      chainAfter(event, () => {
+        if (stageOf(player) === 0 && startOffered.has(player)) {
+          quest.setStage(player, STAGE.STARTED);
+          player.sendMessage(questStartMessage(player, "Romeo & Juliet"));
+        }
+        startOffered.delete(player);
+      });
     }
     if (npcId === ROMEO && speech === "Father Lawrence?") {
       // Tick 670: the message goes, and the stage moves, as this line shows.
@@ -395,9 +402,15 @@ module.exports = function registerRomeoAndJulietQuest(api) {
           player.getPacketSender().sendSoundEffect(SOUND.FEMALE_DEATH, 1, 0);
         }));
       } else if (speech.startsWith("OH NO...JULIET HAS...DIED?")) {
-        // Continued at 1674: Draul comes in at 1675 and the camera glides to the door.
+        // Continued at 1674: Draul comes in at 1675 behind the door, which goes (loc_del, rotation 1), and the
+        // camera glides to it.
         chainAfter(event, () => {
           Scenes.actor(scene, DRAUL, [3158, 3427, 1], [3158, 3426]);
+          // The copy's door goes for this player only, with its collision, so Draul can step through (1679).
+          const door = new api.core.GameObject(DOOR, Scenes.tileFor(scene, [3158, 3426, 1]), 0, 1, scene.area);
+          api.core.ObjectManager.deregister(door, false);
+          api.core.RegionManager.removeObjectClipping(door);
+          player.getPacketSender().sendObjectRemoval(door);
           Scenes.camera(player, [3156, 3421, 425], [3157, 3426, 125], glide(5));
         });
       } else if (speech === "What's all that screaming?") {
@@ -724,14 +737,28 @@ module.exports = function registerRomeoAndJulietQuest(api) {
     for (let axis = 0; axis < 5; axis++) CameraShake.send(player.getPacketSender(), "atmospheric", axis, 0, 0, 0);
   }
 
+  // Sent with cutscene_status as each scene starts and ends (ticks 1622, 1691, 1918, 1997).
+  const SCENE_VARBITS = [["fov_clamp", 1], ["draw_distance_max_override", 1]];
+  const SCENE_VARPS = [["option_areasounds_override", 56], ["areasounds_override", 1]];
+  const SETTINGS_SET_DRAW_DISTANCE_SCRIPT = 6021;
+  function sceneVars(player, on) {
+    const sender = player.getPacketSender();
+    const { CacheDefinitions } = api.core;
+    for (const [name, value] of SCENE_VARBITS) sender.sendVarbit(CacheDefinitions.getVarbitId(name), on ? value : 0);
+    for (const [name, value] of SCENE_VARPS) sender.sendConfig(CacheDefinitions.getVarpId(name), on ? value : 0);
+    sender.sendInterfaceScript(SETTINGS_SET_DRAW_DISTANCE_SCRIPT);
+  }
+
   function cutsceneOn(player) {
     Scenes.controls(player, true, true);
+    sceneVars(player, true);
     Scenes.hideTabs(player);
     resetShakes(player);
   }
 
   function cutsceneOff(player) {
     Scenes.controls(player, false);
+    sceneVars(player, false);
     Scenes.restoreTabs(player);
     player.getPacketSender().sendCameraUnlock(false).sendCameraReset();
   }

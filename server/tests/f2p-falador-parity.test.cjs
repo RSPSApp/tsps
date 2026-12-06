@@ -181,7 +181,35 @@ test('Sir Vyvin stops a watched cupboard search; prior Giant Dwarf contact skips
   h.quest.setStage(h.player, 5); h.player.moveTo(new h.core.Location(2985, 3336, 2));
   h.worldNpcs.push({ getId: () => N.SIR_VYVIN, getLocation: () => new h.core.Location(2984, 3336, 2), getPositionToFace: () => h.player.getLocation() });
   h.objects.find(o => o.name === 'Cupboard').actions.Search({ player: h.player, objectId: O.CUPBOARD_9 });
-  assert.equal(h.inventory.get(I.PORTRAIT), undefined); assert.match(h.messages.at(-1), /Sir Vyvin is watching/);
+  assert.equal(h.inventory.get(I.PORTRAIT), undefined);
+  const caught = h.current().getDialogues();
+  assert.equal(caught.get(0).getNpcId(), N.SIR_VYVIN); assert.match(caught.get(0).getText(), /STAY OUT of MY cupboard!/);
+  assert.match(caught.get(1).text ?? caught.get(1).getText?.() ?? '', /further away from his cupboard/);
+  assert.deepEqual(h.packets.filter(row => row.key === 'sendSound').map(row => row.args), [[2739, 1, 0]]);
+});
+
+test('Knight cupboard junk is a statement box; open and shut play the captured anims and sounds', () => {
+  const h = setup('KnightsSword'); h.player.moveTo(new h.core.Location(2985, 3336, 2));
+  const cupboard = h.objects.find(o => o.name === 'Cupboard');
+  for (const stage of [1, 6, 7]) {
+    h.quest.setStage(h.player, stage); cupboard.actions.Search({ player: h.player, objectId: O.CUPBOARD_9 });
+    assert.ok(h.current(), `stage ${stage} opens a statement`); assert.equal(h.messages.some(m => /junk/.test(m)), false);
+  }
+  h.quest.setStage(h.player, 5); h.inventory.set(I.PORTRAIT, 1); cupboard.actions.Search({ player: h.player, objectId: O.CUPBOARD_9 });
+  assert.equal(h.inventory.get(I.PORTRAIT), 1, 'holding the portrait gives junk, not a second one');
+  const fake = { getLocation: () => new h.core.Location(2984, 3336, 2), getType: () => 10, getFace: () => 1, getPrivateArea: () => null };
+  cupboard.actions.Open({ player: h.player, objectId: O.CUPBOARD_8, object: fake });
+  cupboard.actions.Shut({ player: h.player, objectId: O.CUPBOARD_9, object: fake });
+  assert.deepEqual(h.packets.filter(row => row.key === 'sendSound').map(row => row.args), [[58, 1, 0], [57, 1, 0]]);
+});
+
+test('Knight journal uses the captured stage text', () => {
+  const h = setup('KnightsSword');
+  const journal = () => h.quest.buildJournal ? h.quest.buildJournal(h.player, h.quest) : h.quest.getJournal(h.player);
+  h.quest.setStage(h.player, 1); assert.match(journal().join(' '), /suggests I speak to <col=800000>Reldo/);
+  h.quest.setStage(h.player, 4); assert.match(journal().join(' '), /needs a <col=800000>picture of the sword/);
+  h.quest.setStage(h.player, 6); h.inventory.set(I.BLURITE_SWORD, 1); assert.match(journal().join(' '), /smithed me a replica/);
+  h.quest.setStage(h.player, 7); assert.deepEqual(journal().slice(-1), ['<col=ff0000>QUEST COMPLETE!']);
 });
 
 test('Black Knights dossier runs its eight-cycle native countdown without starting or advancing early', () => {

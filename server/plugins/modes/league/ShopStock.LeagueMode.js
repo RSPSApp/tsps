@@ -10,7 +10,9 @@
  * The league can also expand a shop's normal stock at load time. An addition is an amount, priced by the shop's
  * rates, or `{ amount, price, sellPrice, near }`: `price` and `sellPrice` where the item has its own (what it
  * costs, and what a league character is paid for one), `near: [x, y]` for one branch of a shop many places share
- * (the charter ships'), the row hidden from a player more than 16 tiles from there.
+ * (the charter ships', hidden from a player more than 16 tiles away while the stock is no more than the addition:
+ * what a player sold in shows everywhere). `shopStock.generalStores` is the same kind of additions for every
+ * general store ("added to general stores").
  */
 const Common = require("./Common.LeagueMode");
 
@@ -20,10 +22,10 @@ function keepStock(request) {
   if (type !== null && Common.league(type)?.shopStock?.keep === true) request.keep = true;
 }
 
-function addStock({ shopName, stock }) {
+function addStock({ shopName, generalStore, stock }) {
   const type = Common.worldLeague();
-  const additions = type === null ? null : Common.league(type).shopStock?.additions?.[shopName];
-  if (!additions) return;
+  const shopStock = type === null ? null : Common.league(type).shopStock;
+  const additions = { ...(generalStore ? shopStock?.generalStores : null), ...shopStock?.additions?.[shopName] };
   for (const [item, addition] of Object.entries(additions)) {
     const { amount, price = null } = typeof addition === "number" ? { amount: addition } : addition;
     const id = Common.core.ItemIdentifiers[item];
@@ -43,8 +45,8 @@ function sellPrice(request) {
 function stockVisible(request) {
   const type = Common.worldLeague();
   const additions = type === null ? null : Common.league(type).shopStock?.additions?.[request.shopName];
-  for (const [item, { near }] of Object.entries(additions ?? {})) {
-    if (!near || Common.core.ItemIdentifiers[item] !== request.itemId) continue;
+  for (const [item, { amount, near }] of Object.entries(additions ?? {})) {
+    if (!near || Common.core.ItemIdentifiers[item] !== request.itemId || request.amount > amount) continue;
     const at = request.player.getLocation();
     if (Math.max(Math.abs(at.getX() - near[0]), Math.abs(at.getY() - near[1])) > 16) request.visible = false;
   }

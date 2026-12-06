@@ -738,6 +738,7 @@ module.exports = {
     api.onCustomEvent("settings:setting-clicked", wipePlaylistSetting);
     api.onCustomEvent("audio:play-song", onTrackPlayed);
     api.onCustomEvent("music:unlock-track", unlockTrack);
+    require("./HolidayUnlocks.Music").attachHolidayUnlocks(api);
     api.onCustomEvent("quest:completed", onQuestCompleted);
     api.onCustomEvent("music:sync", ({ player }) => player && syncMusicVarps(player));
     api.onCustomEvent("music:air-guitar-unlocked", answerAirGuitarUnlock);

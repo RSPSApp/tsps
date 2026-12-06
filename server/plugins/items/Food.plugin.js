@@ -8,6 +8,7 @@
  * The messages and the food-eaten counter (varp tracking_food_eaten) follow rsprox recordings.
  */
 const DATA = require("./data/food.json");
+const SkillActions = require("../skills/SkillActions");
 const {
   restoreRunEnergy,
   curePoisonAndVenom,
@@ -139,6 +140,9 @@ function answerContainer(request) {
   const container = idsFor(found.food.leaves)[0];
   if (Number.isInteger(container)) request.container = container;
 }
+
+const FOOD_SKILL_DELAY = 3;
+const KARAMBWAN_SKILL_DELAY = 2;
 
 function eatDelay(food, bite) {
   if (Array.isArray(food.eatDelay)) return food.eatDelay[bite] ?? EAT_DELAY;
@@ -396,6 +400,8 @@ function eat(event) {
   startTimers(player, food, bite);
   player.getPacketSender().sendInterfaceRemoval();
   player.getSkillManager().stopSkillable();
+  // Wiki Tick_manipulation: eating delays the skilling timer by 3 ticks, a cooked karambwan by 2.
+  SkillActions.delaySkilling(pluginApi, player, food.combo ? KARAMBWAN_SKILL_DELAY : FOOD_SKILL_DELAY);
   // A drink sends the liquid sound, as potions do (rsprox captures: bottle of wine and fruit blast send
   // 2401, rec 20261111T225402-5ab63b4 ticks 26 and 37).
   core.Sounds.sendSound(player, food.option === "Drink" ? core.Sound.DRINK : core.Sound.FOOD_EAT);

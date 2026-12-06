@@ -377,9 +377,12 @@ The area is the tiles reachable from the cave with the inner doors shut, in the 
   ours send the Wiki's tick count.
 - One skilling timer for Mining, Woodcutting and Fishing (`plugins/skills/SkillingTimer.js`, as the Wiki's Tick
   manipulation describes it): a roll in any of them, or a delay from `SkillActions.delaySkilling`, sets when the next
-  gathering roll is allowed, so a roll while fishing makes a rock clicked next wait, as in the game. Skilling-timer
-  delays sent so far: the knife on teak or mahogany logs and making herb tar. Not yet sent: food, kebbit claws, the
-  antelope antler, celastrus bark, snow, hunter meat on a butterfly, flinching.
+  gathering roll is allowed, so a roll while fishing makes a rock clicked next wait, as in the game. Delays sent
+  (Wiki Tick manipulation): a herb on swamp tar, teak or mahogany logs on a knife, eating (3; a cooked karambwan 2),
+  kebbit claws on vambraces (3), a moonlight antler on a chisel (3), raw hunter meat on a jarred butterfly (3, which
+  also makes the mix), celastrus bark on a knife (4), a needle on leather (4), collecting snow at the Christmas
+  dinner (3), and a player flinching (the retaliation delay, half the weapon's speed). A laid Hunter trap waits out the
+  timer and sets it for 4. Not done: snow from a reindeer hat or snow globe (the server spawns no pile to collect).
 - The first roll after the swing: main-game captures with dragon and infernal pickaxes have it the tick after the
   swing, but slower pickaxes were recorded later (bronze on gold, recording 468: seven ticks after the swing; steel
   and iron on Leagues worlds: interval minus one). Not enough to model; every pickaxe rolls the tick after, except on

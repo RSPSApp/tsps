@@ -38,18 +38,34 @@ function spawned({ player, superior }) {
 }
 
 /** Whether the player may receive a clue of this tier now (Treasure Trails: one of each at a time). */
-function receivable(player, entry) {
+function receivable(emitter, player, entry) {
   const tier = /\(([a-z]+)\)/i.exec(entry.name ?? "")?.[1]?.toLowerCase();
   if (!tier) return false;
   const request = { player, tier, allowed: null };
-  api.emitCustomEvent("treasure-trails:can-receive", request);
+  emitter.emitCustomEvent("treasure-trails:can-receive", request);
   return request.allowed !== false;
+}
+
+/** The tertiary rule that makes a clue scroll certain when the table has one the player can take (shared with Unnatural Selection). */
+function guaranteedClue(emitter, player) {
+  return { pattern: CLUE_SCROLL, guarantee: true, accept: (entry) => receivable(emitter, player, entry) };
+}
+
+/**
+ * Raises `rewards.extraRolls` so the kill has `total` rolls on the normal monster's table; the superior's own table is
+ * already rolled `rolls` times (3 for a superior whose page says so, else 1), so only the rest is added.
+ */
+function topUpRolls(emitter, rewards, total) {
+  const { player, npc } = rewards;
+  const own = { player, npc, npcId: npc.getId?.(), rolls: 1 };
+  emitter.emitCustomEvent("npc-drops:table-rolls", own);
+  rewards.extraRolls = Math.max(rewards.extraRolls, Math.max(0, total - (Number.isInteger(own.rolls) ? Math.max(1, own.rolls) : 1)));
 }
 
 /** A bloodthirsty superior's clue scroll is certain when its table has one the player can take. */
 function clueChance(request) {
   if (Array.isArray(request.rules) && request.npc && bloodthirsty.has(request.npc) && active(request.player)) {
-    request.rules.push({ pattern: CLUE_SCROLL, guarantee: true, accept: (entry) => receivable(request.player, entry) });
+    request.rules.push(guaranteedClue(api, request.player));
   }
 }
 
@@ -73,10 +89,7 @@ function superiorRewards(rewards) {
   // The relic gives "six rolls" (nine for a bloodthirsty variant) on the normal counterpart's table, excluding the
   // unique table (Wiki, Trailblazer Reloaded League/Relics): that is the kill's total. The superior's own table is
   // already rolled `rolls` times (3 for a superior whose page says so, else 1), so only the rest is added.
-  const own = { player, npc, npcId: npc.getId?.(), rolls: 1 };
-  api.emitCustomEvent("npc-drops:table-rolls", own);
-  const total = variant ? effect.variantRolls : effect.superiorRolls;
-  rewards.extraRolls = Math.max(rewards.extraRolls, Math.max(0, total - (Number.isInteger(own.rolls) ? Math.max(1, own.rolls) : 1)));
+  topUpRolls(api, rewards, variant ? effect.variantRolls : effect.superiorRolls);
   if (variant) {
     rewards.uniqueBoost *= effect.variantUniqueBoost;
     const drop = rollTable();
@@ -111,3 +124,5 @@ module.exports = function attach(pluginApi) {
 };
 
 module.exports.bloodthirsty = bloodthirsty;
+module.exports.guaranteedClue = guaranteedClue;
+module.exports.topUpRolls = topUpRolls;

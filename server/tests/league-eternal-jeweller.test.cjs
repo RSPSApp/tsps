@@ -48,21 +48,21 @@ test("the relic grants the Wiki's six pieces, as real items", () => {
 
 test("the covered pieces are free for the relic's owner only; burning amulets are not covered", () => {
   const owner = character(2, 2);
-  for (const key of ["dueling", "returning", "games", "skills", "passage", "slayer", "glory", "digsite", "combat"]) assert.equal(charged(owner, key), false, key);
+  for (const key of ["dueling", "returning", "games", "skills", "passage", "slayer", "glory", "digsite", "combat", "wealth"]) assert.equal(charged(owner, key), false, key);
   assert.equal(charged(owner, "burning"), true);
   assert.equal(charged(character(2, 1), "dueling"), true, "another tier 2 relic");
   assert.equal(charged(character(4, 2), "dueling"), true, "Trailblazer Reloaded has no such relic");
   assert.equal(charged(new Player(null), "dueling"), true, "a main character");
 });
 
-test("Unnatural Selection offers every task with a typed count, and superiors 1 in 25, for its owner only", () => {
+test("Unnatural Selection offers every task with the master's own count, and superiors 1 in 25, for its owner only", () => {
   require("../plugins/modes/leaguerelics/UnnaturalSelection.LeagueRelics")({ onCustomEvent: (name, handler) => (hooks[name] = handler), emitCustomEvent() {} });
   const offer = (player) => { const r = { player, choices: 0, amount: null }; hooks["slayer:task-offer"](r); return r; };
   const owner = new Player(null);
   leagueOfPlayers.set(owner, 2);
   owner.setAttribute("league:relics", { 3: 2 });
   assert.equal(offer(owner).choices, 100);
-  assert.deepEqual(offer(owner).amount, { min: 1, max: 250 });
+  assert.equal(offer(owner).amount, "master", "no typed count");
   assert.equal(offer(character(2, 1)).choices, 0);
   const spawn = { player: owner, chance: 50 };
   hooks["slayer:superior-spawn"](spawn);
@@ -80,24 +80,35 @@ test("Unnatural Selection offers every task with a typed count, and superiors 1 
   assert.equal(plain.rules.length, 0, "not a superior of the relic's");
 });
 
-test("Fluid Strikes cuts damage taken by 15% and quadruples hitpoints regen, for its owner only", () => {
+test("Fluid Strikes cuts non-fatal damage taken by 15% and quadruples hitpoints regen (not on top of a cape), for its owner only", () => {
   let incoming;
   const lists = {};
-  const api = new Proxy({ core, onCustomEvent: (name, handler) => (lists[name] = handler), registerIncomingDamageModifier: (fn) => (incoming = fn) },
+  let cape = false;
+  const api = new Proxy({ core, onCustomEvent: (name, handler) => (lists[name] = handler), registerIncomingDamageModifier: (fn) => (incoming = fn),
+    emitCustomEvent: (name, event) => { if (name === "skillcape:has-perk") event.result = cape; } },
     { get: (target, key) => (key in target ? target[key] : () => {}) });
   require("../plugins/modes/leaguerelics/Trailblazer2020.LeagueRelics")(api);
   const owner = new Player(null);
   leagueOfPlayers.set(owner, 2);
   owner.setAttribute("league:relics", { 2: 2 });
+  owner.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, false);
   const hit = { damage: 20, getDamage() { return this.damage; }, setDamage(v) { this.damage = v; } };
   incoming(owner, hit);
   assert.equal(hit.damage, 17);
+  const hitpoints = owner.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS);
+  const fatal = { damage: hitpoints, getDamage() { return this.damage; }, setDamage(v) { this.damage = v; } };
+  incoming(owner, fatal);
+  assert.equal(fatal.damage, hitpoints, "a fatal hit is not reduced (Wiki, 4 November 2020)");
   const other = { damage: 20, getDamage() { return this.damage; }, setDamage(v) { this.damage = v; } };
   incoming(character(2, 1), other);
   assert.equal(other.damage, 20);
   const regen = { player: owner, amount: 1 };
   lists["stats:hitpoints-regen"](regen);
   assert.equal(regen.amount, 4);
+  cape = true;
+  const withCape = { player: owner, amount: 1, fast: true };
+  lists["stats:hitpoints-regen"](withCape);
+  assert.equal(withCape.amount, 2, "with a Hitpoints cape (30 second regen) it makes 4 a minute, not 8");
 });
 
 test("The Botanist: four-dose potions, 95% secondary saving, no boost decay, for its owner only", (t) => {
@@ -136,4 +147,19 @@ test("The Botanist: four-dose potions, 95% secondary saving, no boost decay, for
   const plain = mixing(character(2, 1));
   fire("herblore:mix", plain);
   assert.equal(plain.consume[1].count, 1);
+});
+
+test("the ring of wealth keeps its charge for the relic's owner (RingOfWealth asks jewellery:use-charge)", () => {
+  const ring = require("../plugins/items/RingOfWealth.plugin");
+  ring.register(new Proxy({ core, emitCustomEvent: (name, event) => hooks[name]?.(event) }, { get: (target, key) => (key in target ? target[key] : () => ({})) }));
+  const spent = (player) => {
+    player.sendMessage = () => {};
+    player.getInventory().refreshItems = () => {};
+    player.getEquipment().refreshItems = () => {};
+    let id = 11980;
+    ring._test.consumeCharge(player, { getId: () => id, setId: (next) => { id = next; } });
+    return id;
+  };
+  assert.equal(spent(character(2, 2)), 11980, "the owner's ring stays (5)");
+  assert.equal(spent(character(2, 1)), 11982, "another tier 2 relic loses a charge");
 });

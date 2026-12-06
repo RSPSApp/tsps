@@ -119,6 +119,14 @@ test('Hitpoints above base drop a point a minute, and Rapid Heal restarts that t
   assert.equal(f.level('HITPOINTS'), 106, 'still a point a minute with Rapid Heal on');
 });
 
+test('Hitpoints above base do not drop while "stats:boost-decay" holds boosts (a relic, an area)', (t) => {
+  const f = fixture(t, { HITPOINTS: 115 });
+  const prior = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, payload) => (name === 'stats:boost-decay' ? (payload.allowed = false) : prior(name, payload)));
+  f.run(0, 1000);
+  assert.equal(f.level('HITPOINTS'), 115, 'held');
+});
+
 test('a Hitpoints cape heals every 30 seconds and does not stack with Rapid Heal', (t) => {
   const capeOnly = (regen) => Passive._test.hitpointsRegen(regen);
   t.mock.method(require('../plugins/items/skillcapes/Common.SkillCapes'), 'hasPerk', (_, skill) => skill === 'HITPOINTS');

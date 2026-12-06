@@ -9,7 +9,7 @@ import { JSDOM, VirtualConsole } from "jsdom";
  */
 test("both viewport hooks keep their pre-keyboard size while the chat input is focused", async () => {
     const dom = new JSDOM(
-        "<!doctype html><html><body><input data-mobile-chat-input /><div id='root'></div></body></html>",
+        "<!doctype html><html><body><input data-mobile-chat-input='true' /><div id='root'></div></body></html>",
         { pretendToBeVisual: true, url: "http://localhost/?mobile=1", virtualConsole: new VirtualConsole() },
     );
     const { window } = dom;
@@ -58,7 +58,7 @@ test("both viewport hooks keep their pre-keyboard size while the chat input is f
             return null;
         }
 
-        const settle = () => new Promise((resolve) => window.setTimeout(resolve, 0));
+        const settle = () => new Promise((resolve) => window.setTimeout(resolve, 60));
         const container = window.document.getElementById("root")!;
         const root = createRoot(container);
         await React.act(async () => root.render(React.createElement(Harness)));

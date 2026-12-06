@@ -1764,6 +1764,12 @@ export class CombatFactory {
                     CombatFactory.getMethod(target).attackSpeed(target) | 0,
                 );
                 target.getCombat().extendAttackDelay(Math.floor(attackSpeed / 2));
+                // Wiki (Tick manipulation): a player flinching, auto-retaliating while out of combat, delays the
+                // skilling timer by that same retaliation delay: 2-tick fishing and woodcutting with a 2- or
+                // 3-tick weapon (1 tick every other tick).
+                if (target.isPlayer()) {
+                    PluginManager.emitCustomEvent("skills:delay", { player: target, ticks: Math.floor(attackSpeed / 2) });
+                }
             }
             TaskManager.submit(new CombatFactoryTask(1, target, false, () => {
                 if (!attackable()) return;

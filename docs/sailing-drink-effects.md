@@ -1,6 +1,7 @@
 # Sailing sealed-crate drink effects
 
-Baseline: upstream01db39d9cd. All65 cache charting entries have a gameplay dispatcher.
+Originally implemented on upstream 01db39d9cd; rebased and retested on 6c073d0099.
+All 65 cache charting entries have a gameplay dispatcher.
 This is a functional implementation, not a claim that every presentation matches a retail capture.
 No generated item, NPC, dialogue or shop exports are edited.
 
@@ -75,12 +76,17 @@ These are implemented functional approximations, not verified capture-derived co
   damage/cadence. These are isolated approximations, not measured retail values.
 - Death's two-branch conversation is shortened/paraphrased. Its first/second-drink state,
  90%damage and Vengeance presentation are implemented; full dialogue/presentation needs a capture.
-- Crystal vodka's damage is implemented; its specific high-pitched ringing sound is not yet
-  identified. Alone at sea's blackout/story/control hold is implemented; its precise ambient audio
-  and full line timing are not yet captured. Other unmapped cosmetic sounds remain unclaimed.
+- Crystal vodka's damage is implemented; its ringing sound is not wired in this patch. Subsequent
+  RSProx recording 944 research identifies synth 7524 (5 loops, delay 0) and synth 519
+  (1 loop, delay 20) at the drink's tick 4816; both assets exist in revision 242. They still need
+  audible in-client acceptance before being added.
+- **The sound file for Alone at Sea has not been identified.** Its blackout/story/control hold
+  is implemented. Recording 940 has a music transition 11 ticks after drinking, but this does
+  not identify the ambience or prove that it is a standalone sound effect. Exact line timing
+  and other unmapped cosmetic sounds remain unclaimed.
 
-Voidburn's separate unlimited-run policy can refill energy drained by Kharazi cooler. This
-content does not disable that world policy, change quest XP, or add a second Sailing XP bonus.
+A world's unlimited-run policy can refill energy drained by Kharazi cooler. The content leaves
+world policies and existing charting XP ownership intact; no XP multiplier is included.
 
 ## Verification
 

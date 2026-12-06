@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 26 · ⚠️ passed with issues: 36 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 55 · untested: 67
+200 quests · ✅ passed: 26 · ⚠️ passed with issues: 34 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 57 · untested: 67
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -130,7 +130,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Recipe for Disaster](recipe-for-disaster/README.md) | 🔄 in progress |  | agent |  | 1 |
 | [Recruitment Drive](recruitment-drive/README.md) | 🔁 needs recheck | 2026-11-12 | agent | claude-opus-5-5 | 4 |
 | Regicide | untested |  |  |  |  |
-| [Romeo & Juliet](romeo-and-juliet/README.md) | 🔄 in progress | 2026-12-06 | agent | claude-opus-5-5 | 1 |
+| [Romeo & Juliet](romeo-and-juliet/README.md) | 🔄 in progress | 2026-12-06 | agent | claude-opus-5-5 | 2 |
 | [Roving Elves](roving-elves/README.md) | untested |  |  |  |  |
 | [Royal Trouble](royal-trouble/README.md) | 🔁 needs recheck | 2026-11-05 | agent | DeepSeek V4.1 Flash |  |
 | [Rum Deal](rum-deal/README.md) | 🔄 in progress | 2026-11-19 | agent | claude-opus-5-5 |  |
@@ -181,10 +181,10 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Hand in the Sand](hand-in-the-sand/README.md) | untested |  |  |  |  |
 | [The Heart of Darkness](the-heart-of-darkness/README.md) | untested |  |  |  |  |
 | [The Ides of Milk](the-ides-of-milk/README.md) | ✅ passed | 2026-12-05 | agent | claude-opus-5-5 |  |
-| [The Knight's Sword](the-knights-sword/README.md) | ⚠️ passed with issues | 2026-12-05 | agent | claude-opus-5-5 | 6 |
+| [The Knight's Sword](the-knights-sword/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-opus-5-5 | 6 |
 | [The Lost Tribe](the-lost-tribe/README.md) | 🔁 needs recheck | 2026-11-12 | agent | claude-opus-5-5 | 4 |
 | [The Path of Glouphrie](the-path-of-glouphrie/README.md) | untested |  |  |  |  |
-| [The Queen of Thieves](the-queen-of-thieves/README.md) | ⚠️ passed with issues | 2026-12-02 | agent | claude-fable-5-2 | 4 |
+| [The Queen of Thieves](the-queen-of-thieves/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-fable-5-2 | 4 |
 | [The Red Reef](the-red-reef/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-fable-5-2 |  |
 | [The Restless Ghost](the-restless-ghost/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-fable-5-2 | 2 |
 | [The Ribbiting Tale of a Lily Pad Labour Dispute](the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md) | ⚠️ passed with issues | 2026-12-02 | agent | claude-sonnet-5-5 | 2 |

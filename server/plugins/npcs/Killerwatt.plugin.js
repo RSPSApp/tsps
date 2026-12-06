@@ -19,7 +19,8 @@ const IDLE_KILLERWATT = 470;
 const ATTACKING_KILLERWATT = 469;
 const KILLERWATT_IDS = new Set([IDLE_KILLERWATT, ATTACKING_KILLERWATT]);
 const KEEP_TARGET_FLAG = "combat:keep-target";
-const AGGRESSION_RANGE = 20; // Wiki: max range 7 + attack range 13
+/** The plane's tile bounds (z=2): all 26 spawns are inside 2642-2675 x 5197-5230. */
+const PLANE_BOUNDARY = [2600, 2700, 5150, 5300, 2];
 const ATTACK_ANIMATION = 3163; // killerwatt_biped_attack
 const CAST_ANIMATION = 3164; // killerwatt_biped_cast
 const TRANSFORM_GRAPHIC = 2651; // killerwatt_transform: the ball's model breaking apart
@@ -205,7 +206,8 @@ function combatMethod() {
       let onlyMelee = activeOwner(meleeOnly, character, target) !== null;
       // The killerwatt's first attack before the player's first hit is the melee break: from
       // then on it stays melee-only. A normal fight where the player hit first keeps the 50/50.
-      if (chaser && !onlyMelee && playerHits.get(character) !== target) {
+      if (chaser && !onlyMelee && playerHits.get(character) !== target
+          && target.getCombat?.().getTarget?.() !== character) {
         meleeOnly.set(character, target);
         engaged.add(character);
         onlyMelee = true;
@@ -228,33 +230,7 @@ function combatMethod() {
   return MethodClass;
 }
 
-/** End a chase once the player is gone, dead or beyond the Wiki's 20-tile aggression range. */
-function leash({ player }) {
-  if (!player) return;
-  for (const npc of [...engaged]) {
-    const target = npc.getCombat?.().getTarget?.();
-    if (target == null) {
-      npc.removeFlag?.(KEEP_TARGET_FLAG);
-      chase.delete(npc);
-      meleeOnly.delete(npc);
-      playerHits.delete(npc);
-      engaged.delete(npc);
-      continue;
-    }
-    if (target !== player) continue;
-    const samePlane = player.getLocation?.().getZ?.() === npc.getLocation?.().getZ?.();
-    const far = !samePlane || (npc.getLocation?.().getDistance?.(player.getLocation?.()) ?? 0) > AGGRESSION_RANGE;
-    if (!far) continue;
-    npc.removeFlag?.(KEEP_TARGET_FLAG);
-    npc.getCombat?.().reset?.();
-    chase.delete(npc);
-    meleeOnly.delete(npc);
-    playerHits.delete(npc);
-    engaged.delete(npc);
-  }
-}
-
-function forgetDead({ npc }) {
+function forgetNpc(npc) {
   npc?.removeFlag?.(KEEP_TARGET_FLAG);
   chase.delete(npc);
   meleeOnly.delete(npc);
@@ -262,20 +238,41 @@ function forgetDead({ npc }) {
   engaged.delete(npc);
 }
 
-/** The player who caused a chase logged out or died: drop it for the next player. */
-function forgetForPlayer({ player }) {
+function forgetDead({ npc }) {
+  forgetNpc(npc);
+}
+
+function forgetForPlayer(player) {
   for (const npc of [...engaged]) {
-    if (currentPlayer(npc) !== player) {
-      if (!npc.isRegistered?.()) engaged.delete(npc);
-      continue;
-    }
-    npc.removeFlag?.(KEEP_TARGET_FLAG);
+    if (currentPlayer(npc) !== player) continue;
     npc.getCombat?.().reset?.();
-    chase.delete(npc);
-    meleeOnly.delete(npc);
-    playerHits.delete(npc);
-    engaged.delete(npc);
+    forgetNpc(npc);
   }
+}
+
+/** The plane's own edges end the chase; a distance check from the moving NPC is not the Wiki's rule. */
+function createPlaneArea(planeApi) {
+  const { Area, Boundary } = planeApi.core;
+  return new (class KillerwattPlaneArea extends Area {
+    constructor() {
+      super([new Boundary(...PLANE_BOUNDARY)]);
+    }
+
+    postLeave(character) {
+      if (character?.isPlayer?.()) forgetForPlayer(character.getAsPlayer());
+    }
+
+    process(character) {
+      if (!character?.isNpc?.()) return;
+      const npc = character.getAsNpc();
+      if (isKillerwatt(npc) && npc.getCombat?.().getTarget?.() == null) forgetNpc(npc);
+    }
+  })();
+}
+
+/** The player who caused a chase logged out or died: drop it for the next player. */
+function forgetPlayerEvent({ player }) {
+  forgetForPlayer(player);
 }
 
 module.exports = {
@@ -283,7 +280,7 @@ module.exports = {
   description: "Killerwatts grow into their armed form when clicked, chase on a melee first attack, and answer at range with magical ranged attacks; hits are re-rolled to the Wiki's boots maxima.",
   members: true,
   _test: {
-    wake, attackOption, wakeOnHit, combatMethod, adjacent, chase, meleeOnly, playerHits,
+    wake, attackOption, wakeOnHit, combatMethod, adjacent, chase, meleeOnly, playerHits, createPlaneArea,
     IDLE_KILLERWATT, ATTACKING_KILLERWATT, RANGED_DISTANCE, ATTACK_SPEED, ATTACK_ANIMATION, CAST_ANIMATION, TRANSFORM_GRAPHIC,
   },
   register(api) {
@@ -292,9 +289,9 @@ module.exports = {
     api.onCombatHitDamage(wakeOnHit);
     api.onNpcAttackOption(attackOption);
     api.onNpcDeath(forgetDead);
-    api.onPlayerProcess(leash);
-    api.onPlayerLogout(forgetForPlayer);
-    api.onPlayerDeath(forgetForPlayer);
+    api.onPlayerLogout(forgetPlayerEvent);
+    api.onPlayerDeath(forgetPlayerEvent);
+    api.registerArea(createPlaneArea(api));
     api.registerNpcCombatMethodProvider([ATTACKING_KILLERWATT], combatMethod(), { singleton: false });
   },
 };

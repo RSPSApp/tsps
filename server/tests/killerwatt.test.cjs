@@ -20,8 +20,8 @@ let core;
 let handler = null;
 let attackOption = null;
 let logoutHandler = null;
-let playerProcess = null;
 const providers = [];
+const areas = [];
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -32,9 +32,9 @@ before(async () => {
     onCombatHitDamage: (fn) => { if (!handler) handler = fn; },
     onNpcAttackOption: (fn) => { attackOption = fn; },
     onNpcDeath: () => {},
-    onPlayerProcess: (fn) => { playerProcess = fn; },
     onPlayerLogout: (fn) => { logoutHandler = fn; },
     onPlayerDeath: () => {},
+    registerArea: (area) => areas.push(area),
     registerNpcCombatMethodProvider: (ids, ctor, options) => providers.push({ ids, ctor, options }),
   });
 });
@@ -153,6 +153,7 @@ function idleNpc() {
 }
 
 function fakePlayer(name = "P") {
+  let combatTarget = null;
   const self = {
     isPlayer: () => true,
     getAsPlayer: () => self,
@@ -160,6 +161,12 @@ function fakePlayer(name = "P") {
     isRegistered: () => true,
     getHitpoints: () => 99,
     getLocation: () => ({ getZ: () => 0 }),
+    getCombat: () => ({
+      getTarget: () => combatTarget,
+      attack: (who) => { combatTarget = who; },
+      reset: () => { combatTarget = null; },
+    }),
+    setCombatTarget: (who) => { combatTarget = who; },
   };
   return self;
 }
@@ -249,23 +256,22 @@ test("a chase belongs to the player who started it and ends when they leave", ()
   assert.equal(Killerwatt._test.chase.has(npc), false, "the stale owner is dropped");
 });
 
-test("a click keeps the target to the Wiki's 20-tile range, then the leash drops it", () => {
-  const near = fakePlayer("Near");
-  near.getLocation = () => ({ getZ: () => 0, getDistance: () => 1 });
+test("leaving the plane ends the chase; an idle killerwatt is cleared by the area process", () => {
+  const area = areas[0];
   const npc = idleNpc();
-  const getMethod = core.CombatFactory.getMethod;
-  core.CombatFactory.getMethod = () => ({ type: () => core.CombatType.MELEE });
-  try { allowAttacks(() => attackOption({ player: near, npc })); }
-  finally { core.CombatFactory.getMethod = getMethod; }
-  assert.equal(npc.flags.has("combat:keep-target"), true);
-  assert.equal(Killerwatt._test.chase.get(npc), near);
-
-  const far = fakePlayer("Far");
-  far.getLocation = () => ({ getZ: () => 0, getDistance: () => 21 });
-  npc.getCombat().attack(far);
-  playerProcess({ player: far });
-  assert.equal(npc.flags.has("combat:keep-target"), false, "the 20-tile leash clears it");
+  const player = fakePlayer("Leaver");
+  Killerwatt._test.wakeOnHit({ attacker: player, target: npc, combatType: core.CombatType.MELEE });
+  npc.getCombat().attack(player);
+  Killerwatt._test.meleeOnly.set(npc, player);
+  area.postLeave(player, false);
+  assert.equal(Killerwatt._test.chase.has(npc), false);
+  assert.equal(Killerwatt._test.meleeOnly.has(npc), false);
   assert.equal(npc.getCombat().getTarget(), null);
+
+  const idle = idleNpc();
+  Killerwatt._test.chase.set(idle, player);
+  area.process(idle);
+  assert.equal(Killerwatt._test.chase.has(idle), false, "no target means no chase");
 });
 
 test("logging out drops the chase and melee-only state for that player", () => {
@@ -294,6 +300,7 @@ test("the melee break is melee-only; a normal fight where the player hit first i
   const fighter = fakePlayer("Fighter");
   fighter.getLocation = () => ({ getX: () => 1, getY: () => 0, getZ: () => 0 });
   normal.getCombat().attack(fighter);
+  fighter.setCombatTarget(normal);
   Killerwatt._test.chase.set(normal, fighter);
   Killerwatt._test.playerHits.set(normal, fighter);
   const random = Math.random;

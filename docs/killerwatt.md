@@ -46,13 +46,12 @@ Wiki (Killerwatt#Strategy):
   melee attack clicked from a distance also counts; this is the melee break.
 - Ranged from at least two tiles, it answers with magical ranged attacks and does not close
   into melee.
-- In melee range without a melee first attack, it alternates between the two. The melee-only
-  style is for the break: the killerwatt's first attack must land before the player's first hit.
-- It keeps its target out to the Wiki's 20-tile aggression range with `combat:keep-target`; a
-  per-player process hook drops the chase when the target is gone, dies, changes plane or moves
-  more than 20 tiles away.
-- A chase belongs to the player who started it. It ends for that player when they leave the
-  plane, die or log out; a later player does not inherit it.
+- In melee range without the break, it alternates between the two. The melee-only style is for
+  the break: the killerwatt's first attack must land before the player's first hit, and the
+  player must have walked away from it (their combat target is no longer the killerwatt).
+- `combat:keep-target` keeps the chase from giving up on distance. The plane's own `Area` clears
+  the chase when the player leaves the plane, dies or logs out, or when the killerwatt loses its
+  target; a later player does not inherit it.
 
 The plugin registers a combat method for 469: attack speed 2, melee distance 1 while chasing
 and otherwise the Wiki's 13-tile reach; adjacent without the melee break, it picks melee or

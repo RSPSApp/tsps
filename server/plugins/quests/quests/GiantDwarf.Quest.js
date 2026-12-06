@@ -117,7 +117,6 @@ module.exports = function registerGiantDwarfQuest(api) {
   const VERMUNDI_RETURN_VARIANT = "clothes-fit-for-a-king-returning-to-vermundi";
   const VERMUNDI_BOOK_VARIANT = "clothes-fit-for-a-king-talking-to-vermundi-after-giving-her-the-book";
   const BOOK_VARIANT = "clothes-fit-for-a-king-retrieving-the-book";
-  const LIGHT_VARIANT = "clothes-fit-for-a-king-lighting-the-spinning-machine";
   const LIGHT_AGAIN_VARIANT =
     "clothes-fit-for-a-king-attempting-to-light-the-spinning-machine-after-it-is-already-lit";
   const WEARING_CLOTHES_VARIANT = "clothes-fit-for-a-king-wearing-the-clothes";
@@ -320,10 +319,15 @@ module.exports = function registerGiantDwarfQuest(api) {
 
   const VARP_GIANT_DWARF = 482; // "giantdwarf_main"
   const VARBIT_STAGE = 571; // "giantdwarf_quest", bits 0-6
+  const VARBIT_VELDABAN_INTRODUCED = 572; // bit 7
+  const VARBIT_SCULPTOR_INTRODUCED = 573; // bit 8
+  const VARBIT_STATUE_INVIS = 575; // bit 10, the broken statue is gone until Riki's model is finished
   const VARBIT_MODEL_STATE = 576; // "giantdwarf_model_state", bits 11-14
   const VARBIT_ORIGINAL_COMPANY = 577; // "giantdwarf_original_company", bits 15-18
   const VARBIT_CURRENT_COMPANY = 578; // "giantdwarf_current_company", bits 19-22
   const VARBIT_PIE_GIVEN = 580; // "giantdwarf_pie_given", bit 24
+  const VARBIT_RED_TRADERS_GONE = 581; // bit 25
+  const VARBIT_RED_AXE_GONE = 582; // bit 26
   const VARBIT_VERMUNDI_BOOK = 584; // "giantdwarf_vermundi_givenbook", bit 28
   const VARBIT_FIXED_AXE = 2781; // bit 29, fully restored the axe at least once
   const VARBIT_GOT_PAIR = 2782; // bit 30, obtained the boot pair
@@ -376,6 +380,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   const PAIR_ATTRIBUTE = "quest.giant_dwarf.pair";
   const FIXED_AXE_ATTRIBUTE = "quest.giant_dwarf.fixed-axe";
   const DECLINED_ATTRIBUTE = "quest.giant_dwarf.declined";
+  const VELDABAN_INTRODUCED_ATTRIBUTE = "quest.giant_dwarf.veldaban-introduced";
   const COMPANY_ATTRIBUTE = "quest.giant_dwarf.company";
   const POINTS_ATTRIBUTE = "quest.giant_dwarf.points";
   const COMPANY_POINTS_ATTRIBUTE = "giant-dwarf:company-points";
@@ -418,6 +423,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   const watchState = new WeakMap(); // player -> Dromund is looking
   const bootCase = new WeakMap(); // player -> "inside" | "los" | "clear"
   const lightingState = new WeakMap(); // player -> lighting succeeded
+  const LIGHT_SOUND = 2594;
   const skipReturnState = new WeakSet(); // player chose "Explore the area..."
   const meetingCompany = new WeakMap(); // player -> company id during the meeting
 
@@ -436,7 +442,9 @@ module.exports = function registerGiantDwarfQuest(api) {
   }
 
   function setStage(player, value) {
-    if (quest.getStage(player) !== value) quest.setStage(player, value);
+    if (quest.getStage(player) === value) return;
+    quest.setStage(player, value);
+    syncVarbits(player);
   }
 
   function numberAttribute(player, key) {
@@ -660,16 +668,25 @@ module.exports = function registerGiantDwarfQuest(api) {
   // Varbit sync
   // ==========================================================================
 
+  // Capture 105545 (a full retail run) shows varp 482 at every step: 572 is set by
+  // Veldaban's task offer, 573 by Blasidar's commission, 575 is 1 from the start until
+  // the model is finished (stage 30), and completion clears 576/2781/2782 and sets 581/582.
   function syncVarbits(player) {
     const sender = player.getPacketSender();
     const stage = stageOf(player);
-    sender.sendVarbit(VARBIT_MODEL_STATE, modelState(player));
+    const complete = stage >= STAGE_COMPLETE;
+    sender.sendVarbit(VARBIT_VELDABAN_INTRODUCED, stage >= STAGE_BLASIDAR || flag(player, VELDABAN_INTRODUCED_ATTRIBUTE) ? 1 : 0);
+    sender.sendVarbit(VARBIT_SCULPTOR_INTRODUCED, stage >= STAGE_ITEMS || flag(player, DECLINED_ATTRIBUTE) ? 1 : 0);
+    sender.sendVarbit(VARBIT_STATUE_INVIS, stage >= STAGE_STARTED && stage < STAGE_CONSORTIUM ? 1 : 0);
+    sender.sendVarbit(VARBIT_RED_TRADERS_GONE, complete ? 1 : 0);
+    sender.sendVarbit(VARBIT_RED_AXE_GONE, complete ? 1 : 0);
+    sender.sendVarbit(VARBIT_MODEL_STATE, complete ? 0 : modelState(player));
     sender.sendVarbit(VARBIT_ORIGINAL_COMPANY, stage >= STAGE_STARTED ? COMPANY_OUTSIDER : 0);
     sender.sendVarbit(VARBIT_CURRENT_COMPANY, companyId(player) || (stage >= STAGE_STARTED ? COMPANY_OUTSIDER : 0));
     sender.sendVarbit(VARBIT_PIE_GIVEN, flag(player, PIE_ATTRIBUTE) ? 1 : 0);
     sender.sendVarbit(VARBIT_VERMUNDI_BOOK, flag(player, BOOK_GIVEN_ATTRIBUTE) ? 1 : 0);
-    sender.sendVarbit(VARBIT_FIXED_AXE, flag(player, FIXED_AXE_ATTRIBUTE) ? 1 : 0);
-    sender.sendVarbit(VARBIT_GOT_PAIR, flag(player, PAIR_ATTRIBUTE) ? 1 : 0);
+    sender.sendVarbit(VARBIT_FIXED_AXE, !complete && flag(player, FIXED_AXE_ATTRIBUTE) ? 1 : 0);
+    sender.sendVarbit(VARBIT_GOT_PAIR, !complete && flag(player, PAIR_ATTRIBUTE) ? 1 : 0);
   }
 
   function handleLogin({ player }) {
@@ -1542,12 +1559,14 @@ module.exports = function registerGiantDwarfQuest(api) {
         event.end = true;
         meetingCompany.delete(player);
         if (!quest.isComplete(player)) quest.complete(player);
+        syncVarbits(player);
         return;
       case "IZ752f":
         event.handled = true;
         if (!hasItem(player, MEETING_NOTES_ITEM)) player.getInventory().adds(MEETING_NOTES_ITEM, 1);
         meetingCompany.delete(player);
         if (!quest.isComplete(player) && stageOf(player) >= STAGE_VELDABAN) quest.complete(player);
+        syncVarbits(player);
         return;
       case "n9xSMg":
       case "vjghj9":
@@ -1618,6 +1637,10 @@ module.exports = function registerGiantDwarfQuest(api) {
   function handleChoice(event) {
     const { player, npcId, option } = event;
     if (anotherTaskOffer(event)) return;
+    if ((VELDABAN_NPC_IDS.has(npcId) || BOATMAN_NPC_IDS.has(npcId)) && option === "No, I can't be bothered.") {
+      player.setAttribute(VELDABAN_INTRODUCED_ATTRIBUTE, true);
+      syncVarbits(player);
+    }
     if (VELDABAN_NPC_IDS.has(npcId)) {
       if (option === "Yes, I will do this." && stageOf(player) < STAGE_BLASIDAR) setStage(player, STAGE_BLASIDAR);
       return;
@@ -1645,6 +1668,7 @@ module.exports = function registerGiantDwarfQuest(api) {
         if (stageOf(player) < STAGE_ITEMS) setStage(player, STAGE_ITEMS);
       } else if (option === "No, I can't be bothered.") {
         player.setAttribute(DECLINED_ATTRIBUTE, true);
+        syncVarbits(player);
       }
       return;
     }
@@ -1806,11 +1830,27 @@ module.exports = function registerGiantDwarfQuest(api) {
         return;
       }
       event.handled = true;
+      if (lightingState.has(player)) return; // already bending down to light it
+      // Capture 105545: two chat messages four ticks apart and synth 2594 on the first and
+      // third tick; the transcript's message boxes are chat lines in game.
       const success = skillLevel(player, Skill.FIREMAKING) >= LIGHT_LEVEL;
       lightingState.set(player, success);
-      if (success) setMachineState(player, MACHINE_LIT);
-      startTranscript(api, player, VERMUNDI_NPC_ID, PAGE, LIGHT_VARIANT);
-      lightingState.delete(player);
+      const sender = player.getPacketSender();
+      player.sendMessage("You bend down to light the logs...");
+      sender.sendSound(LIGHT_SOUND, 1, 0);
+      const { TaskManager, CountdownTask } = api.core;
+      TaskManager.submit(new CountdownTask(player, 2, () => sender.sendSound(LIGHT_SOUND, 1, 0)));
+      TaskManager.submit(new CountdownTask(player, 4, () => {
+        lightingState.delete(player);
+        if (player.isRegistered?.() === false) return;
+        if (success) {
+          setMachineState(player, MACHINE_LIT);
+          player.sendMessage("...and successfully start the engine!");
+        } else {
+          player.sendMessage("...but fail miserably.");
+          player.sendMessage("Perhaps you should improve your firemaking skill? Or just try again...");
+        }
+      }));
     }
   }
 
@@ -2061,6 +2101,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     PAIR_ATTRIBUTE,
     FIXED_AXE_ATTRIBUTE,
     DECLINED_ATTRIBUTE,
+    VELDABAN_INTRODUCED_ATTRIBUTE,
     COMPANY_ATTRIBUTE,
     POINTS_ATTRIBUTE,
     JOINED_ATTRIBUTE,

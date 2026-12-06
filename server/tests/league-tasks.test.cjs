@@ -1333,3 +1333,19 @@ test("Dorgesh-Kaan chest loot and a six-cow window are overlay rows", () => {
   assert.deepEqual(overlay["4"]["steal-a-diamond-in-dorgesh-kaan"], { kind: "deed", event: "thieving:dorgesh-chest-looted", items: ["Uncut diamond"], count: 1 });
   assert.deepEqual(overlay["4"]["kill-6-cows-in-10-seconds"], { kind: "kill", npcs: ["Cow"], window: { count: 6, ticks: 16 } }, "10 seconds, as 5 is 8 ticks and 6 is 10");
 });
+
+test("Raging Echoes' Lumbridge kills read the killing blow: fists, a spear, one hit, a fire or earth spell (the conditions the Demonic Pacts deeds tests prove)", () => {
+  const overlay = require("../plugins/modes/data/league-task-triggers.json")["5"];
+  assert.deepEqual(overlay["kill-a-chicken-with-your-fists"], { kind: "kill", npcs: ["Chicken"], weapons: [-1], style: "melee", count: 1 });
+  assert.equal(overlay["kill-a-cow-in-one-hit"].oneHit, true);
+  assert.ok(overlay["kill-a-duck-with-a-fire-spell"].spells.every((spell) => spell.startsWith("fire ")));
+  assert.ok(overlay["kill-an-imp-with-an-earth-spell"].spells.every((spell) => spell.startsWith("earth ")));
+  for (const id of overlay["kill-a-goblin-holding-a-spear"].worn) {
+    assert.match(core.CacheDefinitions.getItem(id).name, /spear/i, `item ${id}`);
+  }
+  assert.equal(overlay["kill-5-spinners"].count, 5);
+  // The spell names are the server's own combat spells'.
+  for (const spell of overlay["kill-an-imp-with-an-earth-spell"].spells.concat(overlay["kill-a-duck-with-a-fire-spell"].spells)) {
+    assert.ok(core.CombatSpells[spell.toUpperCase().replace(/ /g, "_")], spell);
+  }
+});

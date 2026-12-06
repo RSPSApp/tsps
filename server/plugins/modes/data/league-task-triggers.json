@@ -622,6 +622,14 @@
     "kill-a-creature-in-mount-karuulm": {"kind": "kill-any-with", "without": ["Boots of stone", "Boots of brimstone", "Granite boots"], "place": "karuulm-slayer-dungeon", "count": 1}
   },
   "5": {
+    "kill-a-chicken-with-your-fists": {"kind": "kill", "npcs": ["Chicken"], "weapons": [-1], "style": "melee", "count": 1},
+    "kill-a-spider-by-kicking-it": {"kind": "kill", "npcs": ["Spider"], "weapons": [-1], "style": "melee", "count": 1},
+    "kill-a-cow-in-one-hit": {"kind": "kill", "npcs": ["Cow", "Cow calf"], "oneHit": true, "count": 1},
+    "kill-a-duck-with-a-fire-spell": {"kind": "kill", "npcs": ["Duck"], "spells": ["fire strike", "fire bolt", "fire blast", "fire wave", "fire surge"], "count": 1},
+    "kill-an-imp-with-an-earth-spell": {"kind": "kill", "npcs": ["Imp"], "spells": ["earth strike", "earth bolt", "earth blast", "earth wave", "earth surge"], "count": 1},
+    "kill-a-goblin-holding-a-spear": {"kind": "kill", "npcs": ["Goblin"], "worn": [1237, 1239, 1241, 1243, 1245, 1247, 1249, 4580, 3170, 3171, 3172, 3173, 3174, 3175, 3176, 4584], "count": 1},
+    "kill-a-barbarian-in-the-barbarian-village": {"kind": "kill", "npcs": ["Barbarian"], "count": 1},
+    "kill-5-spinners": {"kind": "kill", "npcs": ["Spinner"], "count": 5},
     "pickpocket-a-varrock-guard": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [11911, 11912, 11913, 11914, 11915, 11916, 11917]}, "area": 1, "count": 1},
     "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
     "attach-a-holy-ornament-kit-to-the-scythe-of-vitur": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Holy ornament kit", "result": [25736, 25738]}, "count": 1},

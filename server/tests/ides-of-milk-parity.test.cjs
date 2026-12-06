@@ -394,7 +394,7 @@ test('postquest release, entry, ring and leave lines follow 105374', () => {
   const arena = p.getArea();
   assert.equal(arena.getMusicTrack(p), 859, 'Boss Moosic while Brutus is in the field');
   h.hooks.onNpcDeath[0]({ killer: p, npc: h.npcs[0] });
-  assert.equal(arena.getMusicTrack(p), null, 'area music returns at the kill (105374 tick 1610)');
+  assert.equal(arena.getMusicTrack(p), 859, 'Boss Moosic stays between bulls (105374 ticks 1610-1632)');
   const ring = { player: p, approaching: false };
   h.emit('ides-of-milk:cowbell-ring', ring); assert.equal(ring.approaching, true);
   h.hooks.onObjectInteraction?.forEach(handler => handler({ player: p, objectId: O.GATE_323, clickType: 1 }));

@@ -167,10 +167,11 @@ module.exports = function registerIdesOfMilkQuest(api) {
     }
     npcAggression(player, npc) { return player === this.player && npc === this.bull; }
     /**
-     * Boss Moosic while a bull is in the field (105374: song 859 at each spawn, area song 147 at
-     * the kill, tick 1610). The session unlocks it and restores area music when the bull or the field goes.
+     * Boss Moosic from the first bull until the player leaves the field (105374 tick 1165; it stays
+     * between bulls, and 147 at the tick-1610 kill is the silent track before a jingle). The session
+     * unlocks it and restores area music when the field goes.
      */
-    getMusicTrack() { return this.bull ? BOSS_MOOSIC_TRACK : null; }
+    getMusicTrack() { return this.bossMusic ? BOSS_MOOSIC_TRACK : null; }
     postLeave(mobile, logout) {
       if (mobile === this.player) {
         const sender = mobile.getPacketSender();
@@ -676,6 +677,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
     const npc = api.spawnNpc({ id: QUEST_BRUTUS_NPC_ID, ...BULL_TILE, wanderRadius: 0, owner: arena.player, ownerOnly: true });
     if (!npc) return;
     arena.bull = npc;
+    arena.bossMusic = true;
     npc.setCombatXpMultiplier(2);
     arena.meleeRemaining = quest.isComplete(arena.player) ? 4 + Math.floor(Math.random() * 2) : 3;
     arena.nextSpecial = quest.isComplete(arena.player) && Math.random() < 0.5 ? "stomp" : "charge";

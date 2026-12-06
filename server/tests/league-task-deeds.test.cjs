@@ -4975,3 +4975,22 @@ for (const type of [2, 4, 5]) test(`Check a grown Magic Tree in Lumbridge: the p
   check(3193, 3233, "MAGIC");
   assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));
 });
+
+test("Leagues IV gaps 5: Open on bone seeds raises a Skeleton Mage beside the player that is gone a few ticks later", async (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  const inventory = f.player.getInventory();
+  inventory.adds(7950, 1);
+  const definition = core.CacheDefinitions.getItem(7950);
+  const open = definition.inventoryActions.indexOf("Open") + 1;
+  assert.ok(open > 0, "the pot has an Open option");
+  assert.equal(PM.emitItemAction({ player: f.player, item: new core.Item(7950), itemId: 7950, slot: 0, interfaceId: 149 << 16, clickType: open, handled: false }), true);
+  const mages = () => { const found = []; for (const npc of core.World.getNpcs()) if (npc?.getId() === 4318) found.push(npc); return found; };
+  const mage = mages()[0];
+  assert.ok(mage, "a Skeleton Mage stands there");
+  assert.equal(Math.max(Math.abs(mage.getLocation().getX() - f.player.getLocation().getX()), Math.abs(mage.getLocation().getY() - f.player.getLocation().getY())), 1, "one tile away");
+  assert.equal(inventory.getAmount(7950), 1, "the pot stays");
+  assert.ok(done(f, "spawn-a-skeletal-mage"), f.messages.join(" | "));
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  assert.equal(mages().length, 0, "and is gone");
+});

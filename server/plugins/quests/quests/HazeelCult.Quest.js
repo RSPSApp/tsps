@@ -549,6 +549,7 @@ module.exports = function registerHazeelCultQuest(api) {
   const ARREST_AFTER_TILE = { x: 2566, y: 3269, z: 0 };
   const ARREST_OPEN_PAUSE_TICKS = 13;
   const ARREST_CLOSE_PAUSE_TICKS = 6;
+  const ARREST_GUARD_PAUSE_TICKS = 2;
 
   const { createQuestScenes } = require("../QuestScenes");
   const Scenes = createQuestScenes(api, { onEnd: arrestEnded });
@@ -593,11 +594,13 @@ module.exports = function registerHazeelCultQuest(api) {
       Scenes.controls(player, true, true);
       Scenes.hideTabs(player);
       Scenes.place(player, ARREST_PLAYER);
-      Scenes.camera(player, ARREST_CAMERA, ARREST_LOOK);
-      arrestActor(scene, ARREST_CERIL_ID, ARREST_CERIL_STOP);
       Scenes.face(player, [ARREST_JONES_STOP[0], ARREST_JONES_STOP[1]]);
+      // From the fade out (106134 [18107], 106251 [4309]): scene +2, camera +3, fade in +4,
+      // Ceril +7, Jones +10; Ceril's line comes at +13.
+      Scenes.later(scene, 1, () => Scenes.camera(player, ARREST_CAMERA, ARREST_LOOK));
       Scenes.later(scene, 2, () => Scenes.fade(player, false));
-      Scenes.later(scene, 3, () => { scene.jones = arrestActor(scene, ARREST_JONES_ID, ARREST_JONES_STOP); });
+      Scenes.later(scene, 5, () => arrestActor(scene, ARREST_CERIL_ID, ARREST_CERIL_STOP));
+      Scenes.later(scene, 8, () => { scene.jones = arrestActor(scene, ARREST_JONES_ID, ARREST_JONES_STOP); });
       watchArrestChat(scene);
     });
   }
@@ -635,7 +638,7 @@ module.exports = function registerHazeelCultQuest(api) {
     Scenes.restoreTabs(player);
     player.getMovementQueue().setBlockMovement(false);
     if (!scene.completed) {
-      // Cut short: put the conversation away and the player back where the scene began.
+      // Cut short: put the conversation and the fade away; the player stays where they stand.
       Scenes.closeFade(player);
       player.getPacketSender().sendInterfaceRemoval?.();
     }
@@ -650,10 +653,13 @@ module.exports = function registerHazeelCultQuest(api) {
       request.after = () => beginArrest(player);
       request.pauseTicks = ARREST_OPEN_PAUSE_TICKS;
     } else if (step?.speaker === "Ceril Carnillean" && text === "Guard!") {
+      // Live holds a blank box a tick before the next line (106134 [18152-18154]).
       request.after = () => {
         const scene = arrestScene(player);
         if (scene) arrestActor(scene, ARREST_GUARD_ID, null);
+        holdBlankBox(player);
       };
+      request.pauseTicks = ARREST_GUARD_PAUSE_TICKS;
     } else if (step?.speaker === "Butler Jones" && text.startsWith("Don't think this is over")) {
       request.after = () => endArrest(player);
       request.pauseTicks = ARREST_CLOSE_PAUSE_TICKS;

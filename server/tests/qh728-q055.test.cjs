@@ -542,6 +542,16 @@ test('arrest scene uses the captured tiles (rebuild offset +7992/+12600)', () =>
   const p = player();
   toArrestScene(h, p);
   assert.deepEqual([p.loc.getX(), p.loc.getY(), p.loc.getZ()], [2574, 3269, 1], 'live moves the player to (2574,3269)');
+  // toArrestScene stops 3 ticks after the lock (fade out +3); live adds Ceril at +7 and Jones at +10.
+  h.tick(3);
+  assert.ok(!h.npcs.some(npc => npc.getId() === N.CERIL_CARNILLEAN_2 && npc.owner === p), 'no Ceril before +7');
+  h.tick(1);
+  assert.ok(h.npcs.some(npc => npc.getId() === N.CERIL_CARNILLEAN_2 && npc.owner === p), 'Ceril at +7');
+  h.tick(2);
+  assert.ok(!h.npcs.some(npc => npc.getId() === N.BUTLER_JONES_2 && npc.owner === p), 'no Jones before +10');
+  h.tick(1);
+  assert.ok(h.npcs.some(npc => npc.getId() === N.BUTLER_JONES_2 && npc.owner === p), 'Jones at +10');
+  h.tick(1);
   const ceril = h.npcs.find(npc => npc.getId() === N.CERIL_CARNILLEAN_2 && npc.owner === p);
   assert.deepEqual([ceril.x, ceril.y, ceril.z], [2569, 3267, 1], 'Ceril enters at (2569,3267)');
   assert.deepEqual([ceril.walkTo.getX(), ceril.walkTo.getY()], [2573, 3268]);

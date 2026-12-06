@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 26 · ⚠️ passed with issues: 37 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 56 · untested: 66
+200 quests · ✅ passed: 26 · ⚠️ passed with issues: 35 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 58 · untested: 66
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -181,10 +181,10 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Hand in the Sand](hand-in-the-sand/README.md) | untested |  |  |  |  |
 | [The Heart of Darkness](the-heart-of-darkness/README.md) | untested |  |  |  |  |
 | [The Ides of Milk](the-ides-of-milk/README.md) | ✅ passed | 2026-12-05 | agent | claude-opus-5-5 |  |
-| [The Knight's Sword](the-knights-sword/README.md) | ⚠️ passed with issues | 2026-12-05 | agent | claude-opus-5-5 | 6 |
+| [The Knight's Sword](the-knights-sword/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-opus-5-5 | 6 |
 | [The Lost Tribe](the-lost-tribe/README.md) | 🔁 needs recheck | 2026-11-12 | agent | claude-opus-5-5 | 4 |
 | [The Path of Glouphrie](the-path-of-glouphrie/README.md) | untested |  |  |  |  |
-| [The Queen of Thieves](the-queen-of-thieves/README.md) | ⚠️ passed with issues | 2026-12-02 | agent | claude-fable-5-2 | 4 |
+| [The Queen of Thieves](the-queen-of-thieves/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-fable-5-2 | 4 |
 | [The Red Reef](the-red-reef/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-fable-5-2 |  |
 | [The Restless Ghost](the-restless-ghost/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-fable-5-2 | 2 |
 | [The Ribbiting Tale of a Lily Pad Labour Dispute](the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md) | ⚠️ passed with issues | 2026-12-02 | agent | claude-sonnet-5-5 | 2 |

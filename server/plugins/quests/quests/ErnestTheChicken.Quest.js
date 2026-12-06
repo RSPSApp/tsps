@@ -19,6 +19,9 @@ module.exports = function registerErnestTheChickenQuest(api) {
   const VERONICA_NPC_ID = NpcIdentifiers.VERONICA;
   const ODDENSTEIN_NPC_ID = NpcIdentifiers.PROFESSOR_ODDENSTEIN;
   const ERNEST_NPC_ID = NpcIdentifiers.ERNEST;
+  /** The machine room's actors (rsprox 106205): the chicken is ernest_multichicken, Ernest ernest_multiernest. */
+  const MACHINE_CHICKEN_NPC_ID = 2831;
+  const MACHINE_ERNEST_NPC_ID = 6142;
 
   const VARP_ERNEST = 32;
   /** varp "ernestlever": levers A-F are bits 1-6 (varbits 1788-1793). */
@@ -77,7 +80,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
 
   /** The 9 puzzle door base ids (137-145 are nameless in the cache), in DOOR_TILES order. */
   const PUZZLE_DOOR_IDS = [137, 138, 139, 140, 141, 142, 143, 144, 145];
-  /** iron_door_open (Wiki, List of sound IDs), as seen live with Visual Sounds (reported in #2270; no capture). */
+  /** iron_door_open; rsprox 106205 sends it on every crossing with delay 15. */
   const PUZZLE_DOOR_SOUND = 71;
   const DOORS = [...PUZZLE_DOOR_IDS, ObjectIdentifiers.DOOR_274];
   /** Resolved door variants: 11449 closed, 11450 ajar (offers Open). */
@@ -144,25 +147,28 @@ module.exports = function registerErnestTheChickenQuest(api) {
       if (npc) scene.enter(npc);
       return npc;
     };
-    const professor = actor(ODDENSTEIN_NPC_ID, 3110, 3367);
-    const chicken = actor(NpcIdentifiers.CHICKEN_16, 3110, 3365);
+    // rsprox 106205: the professor stands at 3111,3367 throughout; he does not walk.
+    const professor = actor(ODDENSTEIN_NPC_ID, 3111, 3367);
+    const chicken = actor(MACHINE_CHICKEN_NPC_ID, 3110, 3365);
     player.getMovementQueue().reset().setBlockMovement(true); player.setUntargetable(true);
-    later(scene, 1, () => professor?.moveTo(new Location(3111, 3367, 2)));
     later(scene, 2, () => { player.sendMessage("Oddenstein starts up the machine."); professor?.performAnimation(new Animation(832)); });
     later(scene, 4, () => { player.sendMessage("The machine hums and shakes."); player.getPacketSender().sendSoundEffect(1790, 1, 0); });
     later(scene, 7, () => {
       const at = new Location(3111, 3366, 2);
-      player.getPacketSender().sendGraphic(new Graphic(173), at);
+      // rsprox 106205 [12445]: MapAnim 173 height 50; projectile 174 heights 50->0, cycles 15-45,
+      // locked on the professor but ending on the chicken's tile; the chicken's spot anim 80 lands
+      // with it (delay 45, height 0).
+      player.getPacketSender().sendGraphic(new Graphic(173, GraphicHeight.MIDDLE), at);
       if (chicken) {
-        // stunned (80): height 124 with no delay in 148 of 164 recordings; this scene itself is not recorded.
-        chicken.performGraphic(new Graphic(80, GraphicHeight.SURGE_IMPACT));
-        player.getPacketSender().sendProjectile(at, chicken.getLocation(), 0, 45, 174, 12, 0, chicken, 15, 0);
+        chicken.performGraphic(Graphic.delayed(80, 45, GraphicHeight.LOW));
+        player.getPacketSender().sendProjectile(at, chicken.getLocation(), 0, 45, 174, 12.5, 0, professor ?? chicken, 15, 0);
       }
       player.getPacketSender().sendSoundEffect(187, 2, 0);
     });
     later(scene, 9, () => {
       if (chicken) api.removeNpc(chicken);
-      actor(ERNEST_NPC_ID, 3110, 3365);
+      actor(MACHINE_ERNEST_NPC_ID, 3110, 3365);
+      player.sendMessage("The machine turns Ernest back into human form.");
       player.setAttribute(TRANSFORMED_ATTRIBUTE, 1);
       player.getPacketSender().sendConfig(VARP_ERNEST, 3).sendSoundEffect(1564, 1, 0);
       player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);
@@ -292,7 +298,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
   function useManorDoor({ player, objectId, location }) {
     if (!MANOR_ENTRANCE_DOORS.includes(objectId) && objectId !== MANOR_EXIT_DOOR) return false;
     if (MANOR_ENTRANCE_DOORS.includes(objectId) && player.getLocation().getY() >= location.y) {
-      player.sendMessage("The doors won't open. You need to find another way out.");
+      player.sendMessage("The doors won't open.");
       return true;
     }
     crossDoor(player, location, { x: 0, y: 1 });
@@ -380,6 +386,30 @@ module.exports = function registerErnestTheChickenQuest(api) {
     player.getCombat().getHitQueue().addPendingDamage([new HitDamage(1, HitMask.RED)]);
   }
 
+  /** Sounds and locs from rsprox 106205 / 105337. */
+  const SOUND_COMPOST_DIG = 1470;
+  const SOUND_FOOD_POUR = 1566;
+  const SOUND_FOUNTAIN = 2601;
+  const SOUND_DOOR_LOCKED = 2402;
+  const SOUND_DOOR_UNLOCK = 2419;
+  const SOUND_DOOR_OPEN = 58;
+  const SOUND_BOOKCASE = 54;
+  const SOUND_SECRET_DOOR = 42;
+  const SOUND_LEVER = 2400;
+  const CLOSET_DOOR_OPEN = 38848;
+  const SECRET_ROOM_LEVER_DOWN = 161;
+  const PULL_LEVER_ANIMATION = 834;
+
+  /** Show a loc variant at a base loc's tile to one player, then put the base back. */
+  function flashLoc(player, baseId, tile, variantId, ticks) {
+    const location = new Location(tile.x, tile.y, tile.z ?? player.getLocation().getZ());
+    const base = MapObjects.get(baseId, location, null);
+    if (!base) return;
+    const send = (id) => player.getPacketSender().sendObject(new GameObject(id, location, base.getType(), base.getFace(), null));
+    send(variantId);
+    later(player, ticks, () => send(baseId));
+  }
+
   function searchCompost(player) {
     player.sendMessage("You find nothing but rotting vegetables. Perhaps a spade would help.");
   }
@@ -391,6 +421,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
     if (actions.has(player)) return;
     const token = {}; actions.set(player, token);
     player.performAnimation(new Animation(830));
+    player.getPacketSender().sendSoundEffect(SOUND_COMPOST_DIG, 1, 0);
     player.sendMessage("You dig through the compost...");
     later(player, 3, () => {
       if (actions.get(player) !== token) return;
@@ -407,6 +438,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
     if (hasItem(player, GAUGE)) { player.sendMessage("There is nothing else in the fountain."); return; }
     const token = {}; actions.set(player, token);
     player.performAnimation(new Animation(881));
+    player.getPacketSender().sendSoundEffect(SOUND_FOUNTAIN, 1, 0);
     later(player, 1, () => {
       if (actions.get(player) !== token) return;
       actions.delete(player);
@@ -416,12 +448,17 @@ module.exports = function registerErnestTheChickenQuest(api) {
           bite(player, "Something in the water bites you.");
           player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, "... and a lot of piranhas! I can't get the gauge out.")));
         } else {
-          if (!hasItem(player, GAUGE) && !player.getInventory().isFull()) {
-            player.getInventory().adds(GAUGE, 1);
-            player.sendMessage("You get the pressure gauge from the fountain.");
-          } else if (player.getInventory().isFull()) player.sendMessage("You need a free inventory slot.");
-          player.getDialogueManager().reset();
-          player.getPacketSender().sendInterfaceRemoval();
+          // rsprox 106205 [12357]: "... and a lot of dead fish." comes before the gauge.
+          player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+            .add(new PlayerDialogue(0, "... and a lot of dead fish."))
+            .add(new ActionDialogue(1, { execute: () => {
+              if (!hasItem(player, GAUGE) && !player.getInventory().isFull()) {
+                player.getInventory().adds(GAUGE, 1);
+                player.sendMessage("You get the pressure gauge from the fountain.");
+              } else if (player.getInventory().isFull()) player.sendMessage("You need a free inventory slot.");
+              player.getDialogueManager().reset();
+              player.getPacketSender().sendInterfaceRemoval();
+            } })));
         }
       } }));
       player.getDialogueManager().startDialogues(chain);
@@ -434,9 +471,14 @@ module.exports = function registerErnestTheChickenQuest(api) {
     const token = {}; actions.set(player, token);
     player.getInventory().deleteNumber(item, 1);
     player.performAnimation(new Animation(881));
+    player.getPacketSender().sendSoundEffect(SOUND_FOOD_POUR, 1, 0);
     player.sendMessage(`You pour the ${poisoned ? "poisoned " : ""}fish food into the fountain.`);
     if (poisoned) setAttr(player, FOUNTAIN_ATTRIBUTE, 1);
-    later(player, 2, () => { if (actions.get(player) === token) player.sendMessage("The piranhas start eating the food..."); });
+    later(player, 2, () => {
+      if (actions.get(player) !== token) return;
+      player.getPacketSender().sendSoundEffect(SOUND_FOUNTAIN, 1, 0);
+      player.sendMessage("The piranhas start eating the food...");
+    });
     later(player, 5, () => {
       if (actions.get(player) !== token) return;
       actions.delete(player);
@@ -456,15 +498,27 @@ module.exports = function registerErnestTheChickenQuest(api) {
   }
 
   function searchBookcase(player, tile) {
-    player.sendMessage("You pull a book and the bookcase swings aside.");
+    // rsprox 106205 [11740]. The bookcase's open/close loc swap is not sent yet.
+    player.sendMessage("You've found a secret door!");
+    player.getPacketSender().sendSoundEffect(SOUND_BOOKCASE, 1, 0);
     player.moveTo(new Location(tile.x + (player.getLocation().getX() < tile.x ? 1 : -1), player.getLocation().getY(), tile.z ?? player.getLocation().getZ()));
   }
 
   function openClosetDoor(player, tile) {
     if (!hasItem(player, KEY)) {
       player.sendMessage("The door is locked.");
+      player.getPacketSender().sendSoundEffect(SOUND_DOOR_LOCKED, 1, 0);
       return;
     }
+    unlockClosetDoor(player, tile);
+  }
+
+  /** rsprox 106205 [12159]: unlock message and sound, then the door opens (38848) for two ticks. */
+  function unlockClosetDoor(player, tile) {
+    player.sendMessage("You unlock the door.");
+    player.getPacketSender().sendSoundEffect(SOUND_DOOR_UNLOCK, 1, 0);
+    flashLoc(player, CLOSET_DOOR, tile, CLOSET_DOOR_OPEN, 2);
+    player.getPacketSender().sendSoundEffect(SOUND_DOOR_OPEN, 1, 30);
     crossDoor(player, tile, CLOSET_THROUGH);
   }
 
@@ -513,7 +567,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
     const wallSide = (position.getX() - tile.x) * step.x + (position.getY() - tile.y) * step.y > 0;
     const direction = wallSide ? -1 : 1;
     player.moveTo(new Location(tile.x + direction * step.x, tile.y + direction * step.y, tile.z ?? position.getZ()));
-    player.getPacketSender().sendSoundEffect(PUZZLE_DOOR_SOUND, 1, 0);
+    player.getPacketSender().sendSoundEffect(PUZZLE_DOOR_SOUND, 1, 15);
   }
 
   /**
@@ -545,9 +599,15 @@ module.exports = function registerErnestTheChickenQuest(api) {
   }
 
   /** The secret room's eastern-wall lever opens the bookcase and moves you out through it. */
-  function exitSecretRoom(player) {
+  function exitSecretRoom(player, tile) {
     if (player.getLocation().getX() >= SECRET_ROOM_EXIT_X) return;
+    // rsprox 106205 [12004]: seq 834, lever down (161) for three ticks, sound 2400; the bookcase
+    // opens four ticks later with sound 42.
     player.sendMessage("The lever opens the secret door!");
+    player.performAnimation(new Animation(PULL_LEVER_ANIMATION));
+    player.getPacketSender().sendSoundEffect(SOUND_LEVER, 1, 0);
+    if (tile) flashLoc(player, SECRET_ROOM_LEVER, tile, SECRET_ROOM_LEVER_DOWN, 3);
+    player.getPacketSender().sendSoundEffect(SOUND_SECRET_DOOR, 1, 120);
     player.moveTo(new Location(SECRET_ROOM_EXIT_X, player.getLocation().getY(), 0));
   }
 
@@ -582,7 +642,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
   }
 
   function reward(player) {
-    giveReward(player, COINS, 300);
+    giveReward(player, COINS, 500);
   }
 
   function selectVariant({ npcId, player }) {
@@ -655,6 +715,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
         player.setAttribute(HANDIN_ATTRIBUTE, 1);
         player.getPacketSender().sendVarbit(HANDIN_VARBIT, 1);
         player.sendMessage("You give a rubber tube, a pressure gauge, ");
+        player.sendMessage("and a can of oil to the professor.");
       }
       return;
     }
@@ -694,7 +755,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
       return;
     }
     if (objectId === CLOSET_DOOR && itemId === KEY) {
-      crossDoor(player, event.location, CLOSET_THROUGH);
+      unlockClosetDoor(player, event.location);
       event.handled = true;
       return;
     }
@@ -734,7 +795,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
       return;
     }
     if (objectId === SECRET_ROOM_LEVER && option.includes("pull")) {
-      exitSecretRoom(player);
+      exitSecretRoom(player, location);
       event.handled = true;
       return;
     }
@@ -779,10 +840,12 @@ module.exports = function registerErnestTheChickenQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 4,
-    otherRewards: ["An antique lamp giving 500 XP"],
+    otherRewards: ["An Antique Lamp"],
     scrollItemId: ItemIdentifiers.FEATHER,
     completionJingleId: 153,
-    rewardItemLabel: "300 Coins",
+    rewardItemLabel: "500 Coins",
+    // rsprox 106205 [12458]: the scroll lists the lamp, then the coins.
+    rewardOrder: ["xp", "other", "item"],
     buildJournal,
     onReward: rewardOnCompletion,
   });

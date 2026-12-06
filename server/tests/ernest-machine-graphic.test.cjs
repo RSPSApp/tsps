@@ -28,7 +28,7 @@ before(async () => {
   }, { get: (target, key) => (key in target ? target[key] : () => {}) }));
 });
 
-test("the machine's stun graphic on the chicken plays at height 124 with no delay", (t) => {
+test("the machine's stun graphic on the chicken lands with the projectile: delay 45, height 0 (rsprox 106205)", (t) => {
   const player = new Player(null);
   player.setRegistered(true);
   t.mock.method(player, 'getSession', () => ({ sendClientPacket: () => true, write() {} }));
@@ -39,11 +39,11 @@ test("the machine's stun graphic on the chicken plays at height 124 with no dela
   const event = { player, npcId: core.NpcIdentifiers.PROFESSOR_ODDENSTEIN, stepId: 'ig6Dot', handled: false };
   onAction(event);
   assert.equal(event.handled, true, 'the machine step starts the scene');
-  const chicken = spawned.find((npc) => npc.getId() === core.NpcIdentifiers.CHICKEN_16);
+  const chicken = spawned.find((npc) => npc.getId() === 2831);
   assert.ok(chicken, 'the scene spawns its chicken');
   for (let tick = 0; tick < 8 && chicken.graphics.length === 0; tick++) TaskManager.process();
   assert.equal(chicken.graphics.length, 1, 'the machine fires once');
   const [graphic] = chicken.graphics;
-  // stunned (80): height 124 with no delay in 148 of 164 recordings.
-  assert.deepEqual([graphic.getId(), graphic.getDelay(), graphic.getHeight()], [80, 0, 124]);
+  // rsprox 106205 [12445]: Spotanim(id=80, delay=45, height=0) on this scene's chicken.
+  assert.deepEqual([graphic.getId(), graphic.getDelay(), graphic.getHeight()], [80, 45, 0]);
 });

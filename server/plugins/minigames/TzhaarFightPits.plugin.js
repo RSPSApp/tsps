@@ -148,8 +148,9 @@ function restoreFighter(player) {
 }
 
 /**
- * A fighter leaves before the game ends (logout, disconnect or a walk out of the arena): they
- * forfeit rather than counting as defeated, and the last remaining fighter wins.
+ * A fighter leaves before the game ends (logout or disconnect): they forfeit rather than
+ * counting as defeated, and the last remaining fighter wins. Walking out is blocked by the
+ * arena door instead.
  */
 function forfeitFight(player) {
   if (state.phase !== "active" || !state.participants.delete(player)) return;
@@ -168,11 +169,13 @@ function endGame(winner) {
       state.defeatedLevels += player.getSkillManager().getCombatLevel();
     }
   }
-  // Restore everyone the game leaves behind. The winner stays in the arena (Wiki), but an
-  // abandoned game has nobody to keep there. A fighter at 0 hp is still mid-death: pitDeath
-  // keeps their items and moves them out safely, so leave them in the arena for it.
+  // Restore fighters the game leaves in the arena. The winner stays (Wiki); anyone who has left
+  // the arena was already cleaned up by leaveArena/leavePit, so touching them here would clear
+  // another activity's 161:8 overlay and Attack option. A fighter at 0 hp is still mid-death:
+  // pitDeath keeps their items and moves them out safely, so leave them for it.
   for (const player of [...state.participants]) {
     if (player === winner && winner) continue;
+    if (!inside(player, ARENA)) continue;
     if (player.isRegistered() && player.getHitpoints() <= 0) continue;
     restoreFighter(player);
   }

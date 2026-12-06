@@ -182,18 +182,16 @@ test('TzHaar-Mej-Kah toggles combat experience inside the arena', () => {
   assert.equal(outside.allow, null, 'nothing is blocked outside the arena');
 });
 
-test('the end of a game restores the loser to the waiting room and leaves the winner in the arena', () => {
+test('a fighter who left the arena is not touched when the game ends', () => {
   resetPit();
-  const winner = fighter('winner'), loser = fighter('loser');
+  const winner = fighter('winner'), left = fighter('left', [2399, 5172]); // waiting room
   T.state.phase = 'active';
-  T.state.participants = new Set([winner, loser]);
+  T.state.participants = new Set([winner, left]);
   T.endGame(winner);
   assert.equal(T.state.participants.size, 0, 'the game is cleared');
-  assert.equal(T.state.phase, 'idle');
-  assert.deepEqual([winner.getLocation().getX(), winner.getLocation().getY()], ARENA_TILE, 'the winner may wait for the next game');
-  assert.deepEqual([loser.getLocation().getX(), loser.getLocation().getY()], [2399, 5170], 'the loser is put back in the waiting room');
-  assert.deepEqual(loser.options.at(-1), [T.ATTACK_OPTION_SLOT, '', false], 'the attack option is removed');
-  assert.deepEqual(loser.closed, [(161 << 16) | 8], 'the arena HUD is closed');
+  assert.deepEqual(left.options, [], 'no player option is sent where they are now');
+  assert.deepEqual(left.closed, [], 'another activity\'s HUD is not closed');
+  assert.deepEqual([left.getLocation().getX(), left.getLocation().getY()], [2399, 5172]);
 });
 
 test('an abandoned game with no winner clears everyone out of the arena', () => {

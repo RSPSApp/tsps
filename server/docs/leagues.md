@@ -1400,15 +1400,21 @@ Tier 1 counts once the character chose its first relic.
   minigames ask too, for other content, and the passive leaves them alone: Wintertodt's rewards owed,
   Tempoross permits, Forestry bark, Gnome Restaurant credits, Last Man Standing points, Shades of
   Mort'ton keys, Tai Bwo Wannai trading sticks, Vale offerings, Hunters' loot sacks, and the Motherlode
-  Mine's nuggets and aerial fishing's molch pearls (both on the Wiki's list below, not yet in `minigames`).
+  Mine's nuggets (a find's chance instead, below).
   Wired, from the Raging Echoes League page's "Boosted
   minigame points" section (https://oldschool.runescape.wiki/w/Raging_Echoes_League; the
   Trailblazer Reloaded pages give no list, so both leagues use it): Pest Control
   commendations, Soul Wars zeal, Castle Wars tickets, Guardians of the Rift points, Mage Training
   Arena pizazz points, Volcanic Mine points, Giants' Foundry reputation, Mastering Mixology resin,
   Mahogany Homes points, Tithe Farm points, Brimhaven Agility Arena tickets and vouchers,
-  Warriors' Guild tokens, Hallowed marks, marks of grace, stardust, Barbarian Assault points. Not
-  asked here: Rogues' Den, Trouble Brewing, Tai Bwo Wannai favour, Mining Guild minerals, chompy kills.
+  Warriors' Guild tokens, Hallowed marks, marks of grace, stardust, Barbarian Assault points, and
+  (all three leagues' pages list them) molch pearls (`aerial-fishing`), the queen kills, the
+  abyssal pearls, Tai Bwo Wannai favour, Trouble Brewing, and Vale Totems offerings for Demonic Pacts.
+  The finds the Wiki lists as likelier rather than larger are `chances` (`minigame:chance` { minigame, kind }
+  times the same rate: Motherlode Mine's nuggets, Fossil Island's fossils, the Mining Guild's minerals, the
+  Rogues' Den lobby safe), and a chompy kill counts as many kills as the rate
+  (`big-chompy-bird-hunting:kill-credit`), as Grid Master's. Not here: Kourend Favour (no minigame hook
+  to ask, the favour is the Kourend plugin's own count).
 - **Slayer** (Trailblazer Reloaded tier 4, Raging Echoes and Demonic Pacts tier 3): the Slayer plugin asks
   `slayer:task-reward { player, master, freeTasks, multiplier }` as a task completes (the league
   sets `freeTasks` 0 and x5 the points; every master's, Mortimer's and Krystilia's included, the

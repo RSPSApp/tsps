@@ -73,3 +73,12 @@ test('a chaos core alone binds, and no other altar takes it', () => {
   craft(other, core.ObjectIdentifiers.ALTAR_39);
   assert.equal(other.getInventory().getAmount(ItemIdentifiers.CHAOS_CORE), 1, 'the Cosmic Altar leaves it');
 });
+
+test('a Guardians of the Rift trip to the Chaos Altar leaves chaos cores in the pack (Wiki: Chaos core)', () => {
+  const { ItemIdentifiers } = core;
+  const player = crafter(74, [[ItemIdentifiers.CHAOS_CORE, 3]]);
+  player.__gotrTrip = { key: 'chaos' };
+  craft(player, core.ObjectIdentifiers.ALTAR_55);
+  assert.equal(player.getInventory().getAmount(ItemIdentifiers.CHAOS_CORE), 3);
+  assert.equal(player.getInventory().getAmount(ItemIdentifiers.CHAOS_RUNE), 0);
+});

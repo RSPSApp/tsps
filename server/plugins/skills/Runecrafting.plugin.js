@@ -662,6 +662,9 @@ function handleCraftRunes(event) {
  * "runecrafting:cores-bound" { player, itemId, cores, runeAmount }.
  */
 function bindCores(player, event, runeData, level) {
+  // Wiki (Chaos core): cores "cannot be taken through the altar portals at Guardians of the Rift", so a
+  // trip's altar leaves them in the pack (the portal's own refusal line is not recorded).
+  if (player.__gotrTrip) return false;
   const core = runeData.core;
   const inventory = player.getInventory();
   const cores = core ? inventory.getAmount(core.itemId) : 0;

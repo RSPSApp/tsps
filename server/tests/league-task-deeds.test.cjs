@@ -5077,7 +5077,7 @@ test("Leagues IV gaps 3: a Clueless scroll read, the Keep lever's Edgeville pull
   assert.ok(done(f, "equip-a-matching-tribal-mask-and-broodoo-shield"), f.messages.join(" | "));
 });
 
-test("Leagues IV gaps 5: Open on bone seeds raises a Skeleton Mage beside the player that is gone a few ticks later", async (t) => {
+test("Leagues IV gaps 5: Open on bone seeds raises a Skeleton Mage beside the player that dies a few ticks later", async (t) => {
   const f = pactsCharacter(t, [3222, 3218, 0], [1]);
   f.player.setAttribute("league:type", 4);
   const inventory = f.player.getInventory();
@@ -5092,8 +5092,10 @@ test("Leagues IV gaps 5: Open on bone seeds raises a Skeleton Mage beside the pl
   assert.equal(Math.max(Math.abs(mage.getLocation().getX() - f.player.getLocation().getX()), Math.abs(mage.getLocation().getY() - f.player.getLocation().getY())), 1, "one tile away");
   assert.equal(inventory.getAmount(7950), 1, "the pot stays");
   assert.ok(done(f, "spawn-a-skeletal-mage"), f.messages.join(" | "));
-  for (let i = 0; i < 8; i++) core.TaskManager.process();
-  assert.equal(mages().length, 0, "and is gone");
+  assert.equal(PM.emitItemAction({ player: f.player, item: new core.Item(7950), itemId: 7950, slot: 0, interfaceId: 149 << 16, clickType: open, handled: false }), true, "handled");
+  assert.equal(mages().length, 1, "no second mage while one is out");
+  for (let i = 0; i < 7; i++) core.TaskManager.process();
+  assert.equal(mage.getHitpoints(), 0, "it finishes its emote and dies");
 });
 
 test("Leagues IV gaps 5: a cat sold to a West Ardougne civilian", (t) => {

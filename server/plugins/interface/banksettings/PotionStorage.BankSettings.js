@@ -216,10 +216,19 @@ function routing(player) {
 function openStorage(player) {
   const known = lookup();
   const sender = player.getPacketSender();
+  const bankItemsComponent = (core.Bank.MAIN_INTERFACE_ID << 16) | core.Bank.ITEMS_CHILD;
+
   sender.sendVarbit(known.previousTab, player.getCurrentBankTab());
   sender.sendVarbit(known.currentTab, POTION_TAB);
+
+  sender.sendInterfaceDisplayState(bankItemsComponent, true);
+  sender.sendInterfaceFlagsRange(bankItemsComponent, 0, 1409, 0, 0);
+
+  sender.sendInterfaceFlagsRange(known.items, 0, 600, 0x7fe, 0x7ff);
   viewing.add(player);
 }
+
+
 
 const stackable = (id) => core.ItemDefinition.forId(id).isStackable();
 
@@ -420,9 +429,21 @@ function widgetAction(event) {
   if (!player || !packet || packet.groupId !== core.Bank.MAIN_INTERFACE_ID) return;
   const known = lookup();
   if (packet.widgetId === known.tabs) {
-    viewing.delete(player);
+    if (viewing.delete(player)) {
+      const sender = player.getPacketSender();
+      const bankItemsComponent = (core.Bank.MAIN_INTERFACE_ID << 16) | core.Bank.ITEMS_CHILD;
+      sender.sendInterfaceDisplayState(bankItemsComponent, false);
+      sender.sendInterfaceFlagsRange(
+        bankItemsComponent,
+        0,
+        1409,
+        core.Bank.ITEM_SLOT_FLAGS,
+        core.Bank.ITEM_SLOT_OPS
+      );
+    }
     return;
   }
+
   // Not handled: the bank's own Deposit inventory runs after and banks what is left.
   if (packet.widgetId === known.depositInventory) {
     if (packet.buttonNum === 1 && routing(player)) depositInventory(player);

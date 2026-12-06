@@ -56,6 +56,7 @@
     "lastStandNoFood": { "text": "You cannot eat while making your last stand.", "source": "ours" },
     "lastStandSaved": { "text": "<col=20c2fe>Your Last Stand Relic saves your life. The Relic has lost power for {minutes} minutes.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
     "lastStandReady": { "text": "<col=20c2fe>Your Last Stand Relic's cooldown has ended and you may now benefit from its effect.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
+    "infernalToggle": { "text": "Your Trailblazer tools will now {mode}.", "source": "ours" },
     "echoToggle": { "text": "Your {tool} will now {mode}.", "source": "ours" },
     "foragerFound": { "text": "You find a herb whilst gathering and stash it in your Forager's Pouch.", "source": "rsprox 237/01098 (spam); 'You find some herbs whilst gathering and stash them in your Forager's Pouch.' when one action finds several" },
     "foragerHolds": { "text": "You look in your forager's pouch and see:", "source": "rsprox 237 (Check: this line, then one '{amount} x {herb}' line per herb)" },
@@ -163,6 +164,14 @@
       "league": [2, 4, 6], "key": "endless-harvest", "skills": ["MINING", "WOODCUTTING", "FISHING"], "multiplier": 2,
       "_demonicPacts": "Demonic Pacts' (Wiki, cache text): banking is the relic's toggle (cache row league_relic_endless_harvest_toggle_bank, on by default), and rocks and trees no longer deplete while the relic's owner gathers from them (ours: they stay standing for everyone, as Power Miner's rocks do).",
       "bankToggle": { "6": "league_relic_endless_harvest_toggle_bank" }, "endlessLeagues": [6]
+    },
+    "infernalGathering": {
+      "league": 4, "key": "infernal-gathering", "axe": 50003, "pickaxe": 50004, "harpoon": 50005,
+      "toolNames": ["Trailblazer axe", "Trailblazer pickaxe", "Trailblazer harpoon"],
+      "ticksFaster": { "woodcutting": 1, "fishing": 2 },
+      "_ticksFaster": "Wiki (Trailblazer axe, pickaxe, harpoon): one tick quicker than normal tools for the axe and pickaxe (the pickaxe's 2-tick roll is in Mining's table), two for the harpoon. The Wiki gives no baseline, so the axe's is the 4-tick chop and the harpoon's the spot's roll.",
+      "burnLogs": "burn the logs you chop", "smeltOre": "smelt the ore you mine", "cookFish": "cook the fish you catch",
+      "_comment": "plugins/modes/leaguerelics/InfernalGathering.LeagueRelics.js: the tools' Toggle option switches all three effects together (Wiki); the toggle's lines are ours. Smelting follows Power Miner's smeltBars (no coal needed, Wiki). The tools are custom items 50003-50005 over the Echo tools (the cache renamed Trailblazer's 25110, 25112 and 25114)."
     },
     "trickster": { "league": 4, "key": "trickster", "pouchLimitMultiplier": 3, "lootMultiplier": 2, "boxTrapMultiplier": 2, "boxTrapLureTicks": 2, "logsPerAction": 9 },
     "powerMiner": {
@@ -677,7 +686,7 @@
           "relics": [
             { "key": "treasure-seeker", "name": "Treasure Seeker", "icon": 9, "description": "- NPCs that drop clues have a 1 in 15 chance to drop one, including impling jars, and clue vessels are 10x as common.<br><br>- Clue scrolls have the fewest steps and reward caskets roll the most rewards, with a chance of another casket.", "grants": [] },
             { "key": "bloodthirsty", "name": "Bloodthirsty", "icon": 10, "description": "- Slayer tasks can be taken and cancelled remotely.<br><br>- Expeditious bracelets and bracelets of slaughter proc 35% of the time without using charges.<br><br>- Superior slayer monsters spawn 1 in 25 with extra drops, and may spawn as bloodthirsty variants.", "grants": [] },
-            { "key": "infernal-gathering", "name": "Infernal Gathering", "icon": 11, "description": "- Grants the Trailblazer axe, pickaxe and harpoon, which burn, smelt and cook what you gather for XP and work a tick faster.", "grants": [], "_missing": "The Trailblazer tools are not in this cache." }
+            { "key": "infernal-gathering", "name": "Infernal Gathering", "icon": 11, "description": "- Grants the Trailblazer axe, pickaxe and harpoon, which burn, smelt and cook what you gather for XP and work a tick faster.", "grants": [50003, 50004, 50005], "requiresBank": true }
           ]
         },
         {

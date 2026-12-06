@@ -607,3 +607,58 @@ for (const config of [
   else if(!config.refused)assert.ok(messages.some(text=>text.includes('miss your chance')));
   if(config.level===64)assert.ok(messages.some(text=>text.includes('Thieving level of at least65')||text.includes('Thieving level of at least 65')));
 });
+
+const INFERNAL_GATHERING = { 4: 3 };
+const TRAILBLAZER = { axe: 50003, pickaxe: 50004, harpoon: 50005 };
+
+test("Infernal Gathering: the tools burn, smelt and cook what they gather, a tick faster, one Toggle for all three", () => {
+  const who = cases(INFERNAL_GATHERING);
+  for (const id of Object.values(TRAILBLAZER)) who.relic.getInventory().adds(id, 1);
+  const firemaking = xp(who.relic, Skill.FIREMAKING);
+  assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1, "burnt: no log anywhere");
+  assert.equal(banked(who.relic, I.LOGS), 0);
+  assert.ok(xp(who.relic, Skill.FIREMAKING) > firemaking, "the Firemaking XP");
+  // Iron comes as a steel bar with no coal, inventory-bound here (no banking relic): the bar replaces the ore.
+  const smithing = xp(who.relic, Skill.SMITHING);
+  const ore = gather(who.relic, I.IRON_ORE, 1, Skill.MINING, 35);
+  assert.equal(ore.itemId, I.STEEL_BAR);
+  assert.equal(ore.stored, 1);
+  assert.equal(who.relic.getInventory().getAmount(I.STEEL_BAR), 1, "late delivery as the bar");
+  assert.ok(xp(who.relic, Skill.SMITHING) > smithing);
+  const cooking = xp(who.relic, Skill.COOKING);
+  assert.equal(gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10).itemId, I.SHRIMPS);
+  assert.ok(xp(who.relic, Skill.COOKING) > cooking);
+  assert.equal(emit("fishing:interval", { player: who.relic, ticks: 5 }).ticks, 3, "the harpoon is two ticks quicker");
+  assert.equal(emit("skills:action-interval", { player: who.relic, skill: Skill.WOODCUTTING, kind: "chop", ticks: 4 }).ticks, 3);
+  assert.equal(emit("skills:action-interval", { player: who.relic, skill: Skill.MINING, kind: "mine", ticks: 4 }).ticks, 4, "the pickaxe's is Mining's own table");
+  // Any one of the tools toggles all three.
+  itemActions.get("Trailblazer pickaxe").Toggle({ player: who.relic });
+  assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "off: the log stays a log");
+  assert.equal(gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10).itemId, I.RAW_SHRIMPS);
+  itemActions.get("Trailblazer harpoon").Toggle({ player: who.relic });
+  assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1, "on again");
+  who.relic.getInventory().deleteNumber(TRAILBLAZER.axe, 1);
+  assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "the axe's effect needs the axe");
+  for (const player of others(who)) {
+    player.getInventory().adds(TRAILBLAZER.axe, 1);
+    assert.equal(gather(player, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, `${player.getUsername()} keeps the log`);
+  }
+});
+
+test("Infernal Gathering with Endless Harvest: two sets burnt, the bars and cooked fish the doubling banks", () => {
+  const player = character("both", "league", { 0: 1, 4: 3 });
+  for (const id of Object.values(TRAILBLAZER)) player.getInventory().adds(id, 1);
+  const firemaking = xp(player, Skill.FIREMAKING);
+  const logs = gather(player, I.LOGS, 1, Skill.WOODCUTTING, 25);
+  assert.equal(banked(player, I.LOGS), 0, "no logs banked");
+  assert.equal(logs.stored, 1);
+  const single = character("single", "league", INFERNAL_GATHERING);
+  single.getInventory().adds(TRAILBLAZER.axe, 1);
+  gather(single, I.LOGS, 1, Skill.WOODCUTTING, 25);
+  assert.equal(xp(player, Skill.FIREMAKING) - firemaking, 2 * xp(single, Skill.FIREMAKING), "both sets pay Firemaking XP");
+  gather(player, I.IRON_ORE, 1, Skill.MINING, 35);
+  assert.equal(banked(player, I.STEEL_BAR), 2, "two bars banked");
+  assert.equal(banked(player, I.IRON_ORE), 0);
+  gather(player, I.RAW_SHRIMPS, 1, Skill.FISHING, 10);
+  assert.equal(banked(player, I.SHRIMPS), 2, "two cooked fish banked");
+});

@@ -315,7 +315,7 @@ import { ChatTextMetrics } from "./chat/ChatTextMetrics";
 import { isInTouchScrollLayer } from "./widgets/input/widgetTouchScrollInput";
 import { MobileChatKeyboard } from "./chat/MobileChatKeyboard";
 import { KeyboardButtonProbe } from "./chat/keyboardButtonProbe";
-import { isKeyboardMenuEntryAt } from "./chat/keyboardMenuTarget";
+import { keyboardMenuEntryAt } from "./chat/keyboardMenuTarget";
 import { keyboardTapKindAt, pendingKeyboardTapFor, type KeyboardTapKind } from "./chat/keyboardTap";
 import { collectInputWidgetsAtPoint } from "./widgets/interaction/widgetClickProbe";
 import { isChatboxClickThroughActive } from "./widgets/interaction/chatboxClickThrough";
@@ -2641,10 +2641,15 @@ export class OsrsClient {
                 const menuOpen =
                     this.menuOpen || (this.renderer.canvas as any)?.__ui?.menu?.open;
                 const kind = menuOpen ? undefined : keyboardTapAt(x, y);
-                pendingKeyboardTap = pendingKeyboardTapFor(
-                    kind ?? (isKeyboardMenuEntryAt(this.renderer.canvas, x, y) ? "menu" : undefined),
-                    this.mobileChatKeyboard.isOpen,
-                );
+                const menu = keyboardMenuEntryAt(this.renderer.canvas, x, y);
+                const toggleWillClose = this.mobileChatKeyboard.toggleWillClose;
+                pendingKeyboardTap = pendingKeyboardTapFor(kind, toggleWillClose);
+                // The main chat button's "Start chatting" row runs the same toggle as the button,
+                // so it must not keep a click that would reopen what the row just closed.
+                if (pendingKeyboardTap === undefined && kind === undefined && menu
+                    && !(menu === "toggle" && toggleWillClose)) {
+                    pendingKeyboardTap = "menu";
+                }
                 return pendingKeyboardTap !== undefined;
             };
             this.inputManager.onCanvasTapClick = () => {

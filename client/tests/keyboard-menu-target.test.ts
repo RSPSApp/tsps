@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { isKeyboardMenuEntryAt } from "../game/chat/keyboardMenuTarget";
+import { isKeyboardMenuEntryAt, keyboardMenuEntryAt } from "../game/chat/keyboardMenuTarget";
 
 function canvasWith(
     menuOpen: boolean,
@@ -29,6 +29,14 @@ test("a context-menu row offering the keyboard is recognised before the frame ru
     assert.deepEqual(shown.calls, [[20, 60]], "input pixels scale to the menu's UI pixels");
 
     assert.equal(isKeyboardMenuEntryAt(canvasWith(true, { hoverText: "Cancel" }).canvas, 1, 2), false);
+    const startChatting = canvasWith(true, { hoverText: "Start chatting" });
+    assert.equal(isKeyboardMenuEntryAt(startChatting.canvas, 1, 2), true);
+    assert.equal(keyboardMenuEntryAt(startChatting.canvas, 1, 2), "toggle",
+        "the main chat button's row runs the toggle, unlike a show-only search field");
+    assert.equal(
+        keyboardMenuEntryAt(canvasWith(true, { hoverText: "Show keyboard" }).canvas, 1, 2),
+        "show",
+    );
     assert.equal(
         isKeyboardMenuEntryAt(canvasWith(true, { hoverText: "Hide keyboard" }).canvas, 1, 2),
         false,

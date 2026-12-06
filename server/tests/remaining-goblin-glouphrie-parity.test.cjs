@@ -423,13 +423,18 @@ test('LOTG potion needs no equipment and the temple route reaches freed Zanik', 
   assert.equal(p.items.get(I.GOBLIN_POTION_4_), 0, 'confirmed dose is consumed');
   assert.equal(p.items.get(I.GOBLIN_POTION_3_), 1, 'next dose is handed back');
 
-  p.moveTo(new core.Location(2581, 9855, 0));
+  p.moveTo(new core.Location(2582, 9851, 0));
   h.choice(p, N.GOBLIN_GUARD_2, 'Yes, me Barak.');
   assert.equal(h.quest.getStage(p), 20);
-  // rsprox 1694 ticks 983-988: walk onto the stairs tile, fade, land at 3744,4305.
-  h.tick(2);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2581, 9851], 'walks onto the staircase tile');
-  h.tick(5);
+  const intoTemple = h.line(p, N.GOBLIN_GUARD_2, 'You go into temple now, Barak.');
+  h.tick(3);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2582, 9851], 'nothing moves before the continue');
+  // rsprox 1694 ticks 983-988: the continue, a step onto the stairs tile, fade, land at 3744,4305.
+  intoTemple.after();
+  h.tick(1);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2581, 9851], 'steps onto the staircase tile');
+  assert.equal(p.blocked, true, 'held on the stairs');
+  h.tick(4);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3744, 4305], 'arrives where the capture lands');
   assert.equal(p.flags.has('movement:ignore-clipping'), false, 'scoped walk flag is released');
   h.zone(p);
@@ -549,26 +554,72 @@ test('LOTG temple spawns and guard mail use the capture 1694 ids and tiles', () 
 test('LOTG temple staircase 43261 lets named goblins down and turns humans away', () => {
   const h = harness('LandOfTheGoblins');
   const stairs = (p) => object(h, p, core.ObjectIdentifiers.STAIRS_243, 2581, 9852);
+  const at = (p) => [p.getLocation().getX(), p.getLocation().getY()];
 
   const human = player();
   h.quest.setStage(human, 34);
   h.login(human);
-  human.moveTo(new core.Location(2581, 9856, 0));
+  human.moveTo(new core.Location(2581, 9851, 0));
   assert.equal(stairs(human).handled, true);
   assert.equal(human.manager.isActive(), true, 'a guard stops the human');
   h.tick(6);
-  assert.deepEqual([human.getLocation().getX(), human.getLocation().getY()], [2581, 9856], 'a human stays in the cave');
+  assert.deepEqual(at(human), [2581, 9851], 'a human stays in the cave');
 
-  const goblin = player();
-  h.quest.setStage(goblin, 34);
-  goblin.attrs.set('quest.land_of_the_goblins.bits', (1 << 6) | (1 << 7));
-  h.login(goblin);
-  goblin.moveTo(new core.Location(2581, 9856, 0));
-  assert.equal(stairs(goblin).handled, true);
-  h.tick(2);
-  assert.deepEqual([goblin.getLocation().getX(), goblin.getLocation().getY()], [2581, 9851], 'walks onto the staircase tile');
-  h.tick(5);
-  assert.deepEqual([goblin.getLocation().getX(), goblin.getLocation().getY()], [3744, 4305], 'a goblin goes down to the temple');
+  const named = () => {
+    const p = player();
+    h.quest.setStage(p, 34);
+    p.attrs.set('quest.land_of_the_goblins.bits', (1 << 6) | (1 << 7));
+    h.login(p);
+    return p;
+  };
+
+  // rsprox 1694 ticks 1668-1673: on the tile, face the stairs (north), land 3 ticks after the
+  // handler, fade in a tick after landing.
+  const goblin = named();
+  const faced = [];
+  goblin.setPositionToFace = (loc) => faced.push([loc.getX(), loc.getY()]);
+  const fades = [];
+  const sender = goblin.getPacketSender;
+  goblin.getPacketSender = () => {
+    const packet = sender();
+    return new Proxy(packet, { get: (target, key) => key === 'mountSubInterface'
+      ? (...args) => { fades.push([tick, JSON.stringify(args.at(-1)?.postScripts?.[0]?.args)]); return {}; }
+      : target[key] });
+  };
+  let tick = 0;
+  const step = (n) => { while (n-- > 0) { h.tick(1); tick++; } };
+  goblin.moveTo(new core.Location(2581, 9851, 0));
+  stairs(goblin);
+  step(1);
+  assert.deepEqual(faced.at(-1), [2581, 9852], 'faces the staircase to the north');
+  assert.equal(goblin.blocked, true, 'held for the descent');
+  step(1);
+  assert.deepEqual(at(goblin), [2581, 9851]);
+  step(1);
+  assert.deepEqual(at(goblin), [3744, 4305], 'a goblin goes down to the temple');
+  assert.equal(goblin.blocked, false, 'released on landing');
+  const fadeInTick = fades.find(([, args]) => args?.startsWith('[0,0'))?.[0];
+  step(1);
+  const fadeIn = fades.filter(([, args]) => args?.startsWith('[0,0')).map(([t]) => t);
+  assert.ok(fadeIn.length === 1 && fadeIn[0] === 3 && fadeInTick === undefined, `fade-in a tick after landing (${JSON.stringify(fades)})`);
+
+  // Walking off before the hold starts cancels the descent.
+  const leaver = named();
+  leaver.moveTo(new core.Location(2581, 9851, 0));
+  stairs(leaver);
+  for (const fn of h.hooks.onWalkRoute ?? []) fn({ player: leaver });
+  leaver.moveTo(new core.Location(2581, 9846, 0));
+  h.tick(6);
+  assert.deepEqual(at(leaver), [2581, 9846], 'a player who walked off stays where they went');
+
+  // The guards' line only sends a player down from beside the stairs.
+  const away = named();
+  away.moveTo(new core.Location(2582, 9851, 0));
+  const line = h.line(away, N.GOBLIN_GUARD_2, 'You go into temple now, Barak.');
+  away.moveTo(new core.Location(3222, 3218, 0));
+  line.after();
+  h.tick(7);
+  assert.deepEqual(at(away), [3222, 3218], 'a player who teleported away is not pulled back');
 });
 
 test('LOTG guard pass restores scoped clipping on walk cancel and logout', () => {

@@ -57,8 +57,9 @@
  *  - The Goblin Cave map exists (the chamber around 2617,9797 and guards at 2580,9852
  *    are walkable), so the cave is entered (loc 2, mcannoncave, played by LocTeleports as
  *    captured) and walked normally. The temple staircase (loc 43261 at 2581,9852) takes a goblin
- *    the guards have named down to 3744,4305 as rsprox 1694 does: walk to 2581,9851, fade, arrive
- *    five ticks after setting off. Accepting the guards' guess starts the same descent.
+ *    the guards have named down to 3744,4305 as rsprox 1694 does: step onto 2581,9851, face the
+ *    stairs, fade, land four ticks later. The continue on the guards' "You go into temple now"
+ *    starts the same descent.
  *  - Goblin form uses the supported player appearance transform
  *    (setNpcTransformationId with the six lotg unarmoured goblins), the type varbit and
  *    transform graphic/animation. Sunlight/combat reversal and the custom name chathead
@@ -444,7 +445,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   /** Where Oldak's free trip lands (rsprox 1694, revision 226, tick 569). */
   const OLDAK_TRIP_TILE = { x: 2610, y: 9807 };
   const TEMPLE_INSIDE_TILE = { x: 3744, y: 4306 };
-  /** The staircase walk stops on this tile, facing south (rsprox 1694, ticks 636, 983 and 1668). */
+  /** The staircase walk stops on this tile, facing the stairs to the north (rsprox 1694, ticks 985 and 1669). */
   const TEMPLE_STAIRS_TILE = { x: 2581, y: 9851 };
   /** Where the staircase lands in the temple (rsprox 1694, ticks 988 and 1672). */
   const TEMPLE_ARRIVAL_TILE = { x: 3744, y: 4305 };
@@ -814,43 +815,52 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     pollGuardPass(player, token, 4);
   }
 
-  const pendingTempleEntry = new WeakSet();
-
   /**
-   * rsprox 1694: the player walks onto the staircase tile (2581,9851), faces south, the screen
-   * fades (clientscript 948) and they land at 3744,4305 four ticks after reaching the tile
-   * (ticks 1668 -> 1672; after the guards' chat 983 -> 988). An object handler already runs a
-   * tick after the last step, so a player standing on the tile lands three ticks later.
+   * rsprox 1694: the player steps onto the staircase tile (2581,9851), faces the stairs (north,
+   * angle 1024), the screen fades (clientscript 948), they land at 3744,4305 four ticks after
+   * reaching the tile and the fade-in follows a tick later (ticks 1668 -> 1672 -> 1673; after
+   * the guards' chat 983 -> 988 -> 989; 1702 ticks 4536 and 4733 the same). An object handler
+   * already runs a tick after the last step, so a player standing on the tile lands three ticks
+   * later. The player is held from the tile to the landing; one who is not on the tile by then
+   * (walked off, teleported) is not moved.
    */
   function descendToTemple(player) {
-    pendingTempleEntry.delete(player);
-    const here = player.getLocation();
-    const onTile = here.getX() === TEMPLE_STAIRS_TILE.x && here.getY() === TEMPLE_STAIRS_TILE.y;
-    const land = onTile ? 3 : 5;
-    if (!onTile) walkGuardPass(player, TEMPLE_STAIRS_TILE);
-    Scenes.later(player, land - 4 > 0 ? land - 4 : 1, () =>
-      player.setPositionToFace?.(new Location(TEMPLE_STAIRS_TILE.x, TEMPLE_STAIRS_TILE.y - 1, 0)));
-    if (onTile) Scenes.fade(player, true);
-    else Scenes.later(player, land - 3, () => Scenes.fade(player, true));
-    Scenes.later(player, land, () => {
+    const onStairs = () => {
+      const here = player.getLocation();
+      return here.getX() === TEMPLE_STAIRS_TILE.x && here.getY() === TEMPLE_STAIRS_TILE.y;
+    };
+    const hold = (land) => {
+      Scenes.controls(player, true);
+      player.setPositionToFace?.(new Location(TEMPLE_STAIRS_TILE.x, TEMPLE_STAIRS_TILE.y + 1, 0));
+      if (land === 3) Scenes.fade(player, true);
+      else Scenes.later(player, land - 4, () => Scenes.fade(player, true));
+      Scenes.later(player, land - 1, () => {
+        Scenes.controls(player, false);
+        if (!onStairs()) {
+          Scenes.closeFade(player);
+          return;
+        }
+        teleport(player, TEMPLE_ARRIVAL_TILE);
+        Scenes.later(player, 1, () => Scenes.fade(player, false));
+      });
+    };
+    if (onStairs()) {
+      Scenes.later(player, 1, () => (onStairs() ? hold(3) : undefined));
+      return;
+    }
+    // From a guard's side the walk is one step: hold on arrival, give up if they went elsewhere.
+    walkGuardPass(player, TEMPLE_STAIRS_TILE);
+    Scenes.later(player, 1, () => {
       finishGuardPass(player);
-      teleport(player, TEMPLE_ARRIVAL_TILE);
-      Scenes.fade(player, false);
+      if (onStairs()) hold(5);
     });
   }
 
-  /** After "Yes, me ...": descend once the guard's closing line is continued (rsprox 1694 tick 983). */
-  function awaitTempleEntry(player, ticks) {
-    if (!pendingTempleEntry.has(player)) return;
-    if (player.getDialogueManager?.()?.isActive?.() !== true) {
-      descendToTemple(player);
-      return;
-    }
-    if (ticks <= 0) {
-      pendingTempleEntry.delete(player); // the staircase still takes them down
-      return;
-    }
-    Scenes.later(player, 1, () => awaitTempleEntry(player, ticks - 1));
+  /** The guards' route only descends from beside the stairs (the guards stand at 2580/2582,9852). */
+  function besideTempleStairs(player) {
+    const here = player.getLocation();
+    return here.getZ() === 0
+      && Math.max(Math.abs(here.getX() - TEMPLE_STAIRS_TILE.x), Math.abs(here.getY() - TEMPLE_STAIRS_TILE.y)) <= 1;
   }
 
   /** Climb-down on loc 43261: goblins the guards have let in go down; anyone else is stopped. */
@@ -1407,9 +1417,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (ENTRANCE_GUARD_NPC_IDS.has(npcId) && /^Yes, me/.test(text)) {
       setBit(player, BIT_GOBLIN_NAME);
       setStage(player, STAGE_TEMPLE);
-      // "You go into temple now, <name>." follows; the descent starts when the chat closes.
-      pendingTempleEntry.add(player);
-      Scenes.later(player, 1, () => awaitTempleEntry(player, 200));
+      // "You go into temple now, <name>." follows; its continue starts the descent (handleDialogueLine).
       return;
     }
     if (OLDAK_LAB_NPC_IDS.has(npcId) || npcId === OLDAK_RING_NPC_ID) {
@@ -1608,6 +1616,13 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
         return;
       }
       if (quest.getStage(player) === STAGE_REFUSED) setStage(player, STAGE_MAGE);
+      return;
+    }
+    if (ENTRANCE_GUARD_NPC_IDS.has(npcId) && value.startsWith("You go into temple now")) {
+      // rsprox 1694 tick 983: the descent follows the continue on this line.
+      event.after = () => {
+        if (quest.getStage(player) >= STAGE_TEMPLE && besideTempleStairs(player)) descendToTemple(player);
+      };
       return;
     }
     if (ENTRANCE_GUARD_NPC_IDS.has(npcId) && value.includes("Only goblins allowed")) {

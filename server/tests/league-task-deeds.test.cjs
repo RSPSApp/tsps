@@ -5025,3 +5025,12 @@ test("Leagues IV gaps 5: Open on bone seeds raises a Skeleton Mage beside the pl
   for (let i = 0; i < 8; i++) core.TaskManager.process();
   assert.equal(mages().length, 0, "and is gone");
 });
+
+test("Leagues IV gaps 5: a chaos core bound at the Chaos Altar", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  PM.emitCustomEvent("runecrafting:cores-bound", { player: f.player, itemId: 26000, cores: 1, runeAmount: 11 });
+  assert.ok(!done(f, "craft-a-chaos-rune-using-a-chaos-core"), "some other item");
+  PM.emitCustomEvent("runecrafting:cores-bound", { player: f.player, itemId: core.ItemIdentifiers.CHAOS_CORE, cores: 1, runeAmount: 11 });
+  assert.ok(done(f, "craft-a-chaos-rune-using-a-chaos-core"), f.messages.join(" | "));
+});

@@ -208,7 +208,8 @@ function initialize(api) {
     [ObjectIdentifiers.ALTAR_37, { runeId: ItemIdentifiers.FIRE_RUNE, level: 14, xp: 7, essence: ANY_ESSENCE, multiplier: [[35, 2], [70, 3]] }],
     [ObjectIdentifiers.ALTAR_38, { runeId: ItemIdentifiers.BODY_RUNE, level: 20, xp: 7.5, essence: ANY_ESSENCE, multiplier: [[46, 2], [92, 3]] }],
     [ObjectIdentifiers.ALTAR_39, { runeId: ItemIdentifiers.COSMIC_RUNE, level: 27, xp: 8, essence: PURE_ESSENCE_ONLY, multiplier: [[59, 2]] }],
-    [ObjectIdentifiers.ALTAR_55, { runeId: ItemIdentifiers.CHAOS_RUNE, level: 35, xp: 8.5, essence: PURE_ESSENCE_ONLY, multiplier: [[74, 2]] }],
+    // Wiki (Chaos core): a core binds like eleven essence into chaos runes only, for 85 experience; not capture-checked.
+    [ObjectIdentifiers.ALTAR_55, { runeId: ItemIdentifiers.CHAOS_RUNE, level: 35, xp: 8.5, essence: PURE_ESSENCE_ONLY, multiplier: [[74, 2]], core: { itemId: ItemIdentifiers.CHAOS_CORE, essence: 11, xp: 85 } }],
     [ObjectIdentifiers.ALTAR_57, { runeId: ItemIdentifiers.ASTRAL_RUNE, level: 40, xp: 8.7, essence: PURE_ESSENCE_ONLY, multiplier: [[82, 2]] }],
     [ObjectIdentifiers.ALTAR_46, { runeId: ItemIdentifiers.NATURE_RUNE, level: 44, xp: 9, essence: PURE_ESSENCE_ONLY, multiplier: [[91, 2]] }],
     [ObjectIdentifiers.ALTAR_40, { runeId: ItemIdentifiers.LAW_RUNE, level: 54, xp: 9.5, essence: PURE_ESSENCE_ONLY, multiplier: [[95, 2]] }],
@@ -565,6 +566,8 @@ function handleCraftRunes(event) {
     return true;
   }
 
+  const coresBound = bindCores(player, event, runeData, level);
+  if (coresBound === "full") return true;
   const { essence } = runeData;
   let essenceIds = bindable(player, essence);
   // Wiki (Daeyalt essence): every altar that binds pure essence binds daeyalt essence too, for 50%
@@ -575,6 +578,7 @@ function handleCraftRunes(event) {
     essenceIds = [ItemIdentifiers.DAEYALT_ESSENCE];
   }
   if (!essenceIds.some((essenceId) => player.getInventory().contains(essenceId))) {
+    if (coresBound) { event.handled = true; return true; }
     // The true Blood Altar's and Kourend's refusals are message boxes (rsprox captures 1636, 1673).
     if (essence.mesbox) {
       const { DialogueChainBuilder, StatementDialogue } = pluginApi.core;
@@ -649,6 +653,34 @@ function handleCraftRunes(event) {
   }
 
   event.handled = true;
+  return true;
+}
+
+/**
+ * Golem cores an altar binds (`core`: the chaos core, eleven essence and 85 experience each, Wiki: Chaos core). Every core
+ * held is bound at the click, with the runes of eleven essence each; false when none, "full" when the runes will not fit.
+ * "runecrafting:cores-bound" { player, itemId, cores, runeAmount }.
+ */
+function bindCores(player, event, runeData, level) {
+  const core = runeData.core;
+  const inventory = player.getInventory();
+  const cores = core ? inventory.getAmount(core.itemId) : 0;
+  if (cores <= 0) return false;
+  const runeAmount = cores * core.essence * runeMultiplier(level, runeData);
+  const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
+  preview.deleted(core.itemId, cores, false);
+  if (preview.getAddableAmount(new Item(runeData.runeId, runeAmount)) < runeAmount) {
+    inventory.full();
+    event.handled = true;
+    return "full";
+  }
+  inventory.deleteNumber(core.itemId, cores);
+  inventory.addItem(new Item(runeData.runeId, runeAmount));
+  player.performGraphic(CRAFT_RUNES_GRAPHIC);
+  player.performAnimation(CRAFT_RUNES_ANIMATION);
+  Sounds.sendSound(player, Sound.CRAFT_RUNES);
+  player.getSkillManager().addExperiences(Skill.RUNECRAFTING, cores * core.xp);
+  pluginApi.emitCustomEvent("runecrafting:cores-bound", { player, itemId: core.itemId, cores, runeAmount });
   return true;
 }
 

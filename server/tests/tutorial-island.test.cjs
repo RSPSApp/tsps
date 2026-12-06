@@ -614,3 +614,28 @@ test("the Magic Instructor's leaving talk shows the captured Adventurer Jon box 
   assert.ok(seen.some((text) => /look out for Adventurer Jon, he can be found outside of the Sheared Ram pub/.test(text)), seen.join(" | "));
   assert.equal(progress(player), 680);
 });
+
+test("a returning player who already chose an Ironman mode moves on to 680 at the Magic Instructor's Yes.", () => {
+  const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+  const { player } = tutorialPlayer(671, 3141, 3088);
+  player.setAttribute("tutorial-island:experience", "experienced");
+  player.setAttribute("ironman:mode", "ironman");
+  const npc = new NPCClass(NPC.MAGIC_INSTRUCTOR, player.getLocation().clone());
+  const at = npc.getLocation();
+  assert.ok(PluginManager.emitNpcInteraction({ player, npc, npcId: NPC.MAGIC_INSTRUCTOR, npcIndex: 1, clickType: 1, location: { x: at.getX(), y: at.getY(), z: 0 }, handled: false }));
+  const dialogues = player.getDialogueManager();
+  const seen = [];
+  let chose = false;
+  for (let i = 0; i < 20; i++) {
+    if (!dialogues.isActive()) {
+      if (chose) break;
+      assert.ok(MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: 1 }));
+      chose = true;
+      continue;
+    }
+    seen.push(dialogueTexts(player));
+    dialogues.advance();
+  }
+  assert.ok(!seen.some((text) => /Were you planning to become an Ironman/.test(text)), "the Paul clause skips the Ironman question");
+  assert.equal(progress(player), 680);
+});

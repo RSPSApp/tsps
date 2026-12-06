@@ -416,7 +416,10 @@ function answerCondition(player, npcId, text) {
   if (value.includes("brand new") && value.includes("first time here")) {
     return experience === "new" && (value.includes("has not chosen") ? !iron : value.includes("has chosen") ? iron : true);
   }
-  if (value.includes("played in the past") || value.includes("experienced player")) return experience !== "new";
+  if (value.includes("played in the past") || value.includes("experienced player")) {
+    // "...and has not already chosen to be an Ironman by talking to Paul".
+    return experience !== "new" && (value.includes("not already chosen to be an ironman") ? !iron : true);
+  }
   if (value.includes("regular account")) return !iron;
   if (value.includes("has not chosen to be an ironman")) return !iron;
   if (value.includes("has chosen to be an ironman")) return iron;
@@ -426,6 +429,18 @@ function answerCondition(player, npcId, text) {
   if (value.includes("members")) return T.core.WorldDefinition.isMembersWorld();
   if (value.includes("poll booth before talking to the banker")) return false;
   return null;
+}
+
+/**
+ * "Yes." to "Do you want to go to the mainland?" for a returning Ironman: the Wiki has no leaving
+ * branch with the last line for them (none is recorded), so the step moves on here, as before.
+ */
+function onDialogueChoice(event) {
+  const player = event.player;
+  if (!MAGIC.has(event.npcId) || !T.isActive(player) || event.option !== "Yes.") return;
+  if ((player.getAttribute(T.EXPERIENCE_ATTRIBUTE) ?? "new") !== "new" && ironman(player).mode !== "none") {
+    T.advanceFrom(player, STEP.LEAVE_TALK, STEP.HOME_TELEPORT);
+  }
 }
 
 function onDialogueVariant({ player, npcId }) {
@@ -439,5 +454,6 @@ module.exports = function attach(api) {
   api.onNpcDialogueVariant(onDialogueVariant);
   api.onNpcDialogueCondition(({ player, npcId, text }) => answerCondition(player, npcId, text));
   api.onCustomEvent("npc-dialogue:action", onDialogueAction);
+  api.onCustomEvent("npc-dialogue:choice", onDialogueChoice);
   api.onCustomEvent("npc-dialogue:line", onDialogueLine);
 };

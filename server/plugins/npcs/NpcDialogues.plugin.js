@@ -164,8 +164,6 @@ const GENDERED_ALTERNATIVE = /\[([^\[\]]*\/[^\[\]]*)\]/g;
 const PLATFORM_ALTERNATIVE = /\[([^\[\]\/]+)\]\/\[([^\[\]\/]+)\]|\[([^\[\]\/]+)\/([^\[\]\/]+)\]/g;
 const DESKTOP_WORDS = /\bclick/i;
 const MOBILE_WORDS = /\btap/i;
-/** ClientProtocol's MOBILE_CLIENT_ATTRIBUTE, set by Settings from the client's own report. */
-const MOBILE_CLIENT_ATTRIBUTE = "mobile-client";
 
 /** One "[desktop/mobile]" group's words for this player's client, or null when it is no such group. */
 function platformForm(first, second, mobile) {
@@ -209,7 +207,7 @@ function formatPlayerText(text, player) {
   // "[player.]" keeps the sentence's closing period.
   if (name) out = out.replace(PLAYER_NAME_PLACEHOLDER, (_, period) => `${name}${period ?? ""}`);
   if (!out.includes("/")) return out;
-  const mobile = player?.getAttribute?.(MOBILE_CLIENT_ATTRIBUTE) === true;
+  const mobile = player?.getAttribute?.(PluginManager.getCoreApi().MOBILE_CLIENT_ATTRIBUTE) === true;
   out = out.replace(PLATFORM_ALTERNATIVE, (whole, a, b, c, d) =>
     platformForm((a ?? c).trim(), (b ?? d).trim(), mobile) ?? whole);
   const appearance = player?.getAppearance?.();

@@ -829,11 +829,15 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       const here = player.getLocation();
       return here.getX() === TEMPLE_STAIRS_TILE.x && here.getY() === TEMPLE_STAIRS_TILE.y;
     };
-    const hold = (land) => {
+    // `faceAt`/`fadeAt` are ticks after the hold starts: on the stairs 0/0 (1669/1670 from the
+    // handler at 1669), after the guards' continue 1/2 (the step at 983, face 985, fade 986).
+    const hold = (land, faceAt = 0, fadeAt = 0) => {
       Scenes.controls(player, true);
-      player.setPositionToFace?.(new Location(TEMPLE_STAIRS_TILE.x, TEMPLE_STAIRS_TILE.y + 1, 0));
-      if (land === 3) Scenes.fade(player, true);
-      else Scenes.later(player, land - 4, () => Scenes.fade(player, true));
+      const face = () => player.setPositionToFace?.(new Location(TEMPLE_STAIRS_TILE.x, TEMPLE_STAIRS_TILE.y + 1, 0));
+      if (faceAt) Scenes.later(player, faceAt, face);
+      else face();
+      if (fadeAt) Scenes.later(player, fadeAt, () => Scenes.fade(player, true));
+      else Scenes.fade(player, true);
       Scenes.later(player, land - 1, () => {
         Scenes.controls(player, false);
         if (!onStairs()) {
@@ -852,7 +856,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     walkGuardPass(player, TEMPLE_STAIRS_TILE);
     Scenes.later(player, 1, () => {
       finishGuardPass(player);
-      if (onStairs()) hold(5);
+      if (onStairs()) hold(5, 1, 2);
     });
   }
 

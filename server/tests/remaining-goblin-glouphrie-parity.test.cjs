@@ -430,12 +430,22 @@ test('LOTG potion needs no equipment and the temple route reaches freed Zanik', 
   h.tick(3);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2582, 9851], 'nothing moves before the continue');
   // rsprox 1694 ticks 983-988: the continue, a step onto the stairs tile, fade, land at 3744,4305.
+  // Ticks after the continue (T): face T+2, fade out T+3, land T+5, fade in T+6 (1694: 985/986/988/989).
+  let t = 0;
+  const seen = [];
+  p.setPositionToFace = (loc) => seen.push([t, 'face', loc.getX(), loc.getY()]);
+  const sender = p.getPacketSender;
+  p.getPacketSender = () => new Proxy(sender(), { get: (target, key) => key === 'mountSubInterface'
+    ? (...args) => { seen.push([t, String(args.at(-1)?.postScripts?.[0]?.args)]); return {}; }
+    : target[key] });
   intoTemple.after();
-  h.tick(1);
+  t = 1; h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2581, 9851], 'steps onto the staircase tile');
   assert.equal(p.blocked, true, 'held on the stairs');
-  h.tick(4);
+  for (t = 2; t <= 5; t++) h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3744, 4305], 'arrives where the capture lands');
+  t = 6; h.tick(1);
+  assert.deepEqual(seen, [[2, 'face', 2581, 9852], [3, '0,255,0,0,50'], [6, '0,0,0,255,50']], 'captured face and fade ticks');
   assert.equal(p.flags.has('movement:ignore-clipping'), false, 'scoped walk flag is released');
   h.zone(p);
   assert.equal(h.quest.getStage(p), 22);

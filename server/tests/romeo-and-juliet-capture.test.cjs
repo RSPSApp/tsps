@@ -1,0 +1,316 @@
+// From server/: node --test tests/romeo-and-juliet-capture.test.cjs (after yarn build).
+// Romeo & Juliet against the user's revision 243 recording of a whole run (rjquest 0 -> 100); ticks
+// below are that recording's (docs/quests/romeo-and-juliet/README.md). Every conversation is played
+// through the real packet path: npc_option, dialogue_continue and the option menu.
+const assert = require("node:assert/strict");
+const { test, before, after } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const MESSAGE = 755, BERRIES = 753, POTION = 756, VIAL = 229, LAMP = 34754;
+const ROMEO = 5037, JULIET = 6268, JULIET_ACTOR = 5035, PHILLIPA = 5040, DRAUL = 5039, LAWRENCE = 5038, APOTHECARY = 5036;
+const BUSH = 33183, BUSH_VARBIT = 6530, JULIET_VARBIT = 1838, CUTSCENE = 542, MINIMAP = 6719;
+const EXTRA = ["sendJingle", "sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendCameraUnlock", "mountSubInterface",
+  "sendInterfaceAnimation", "sendPlayerHeadOnInterface", "sendNpcHeadOnInterface", "sendSoundEffect"];
+
+before(async () => {
+  h.key = "romeo_and_juliet";
+  await h.setup([[3214, 3425], [3158, 3430], [3254, 3482], [3195, 3404], [3264, 3366], [2333, 4646]]);
+});
+after(() => h.teardown());
+
+function actor(t, options) {
+  const f = h.actor(t, { done: [], ...options });
+  const sender = f.player.getPacketSender();
+  for (const name of EXTRA) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { f.calls.push({ tick: f.tick, name, args }); return original(...args); };
+  }
+  f.player.getPacketSender().sendInterfaceRemoval();
+  return f;
+}
+const inv = (f, id) => f.player.getInventory().getAmount(id);
+const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
+const varbits = (f, id, from = 0) => f.calls.filter((c) => c.tick >= from && c.name === "sendVarbit" && c.args[0] === id).map((c) => c.args[1]);
+const loc = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
+
+/**
+ * Talks to `npc` and plays the conversation: each menu is answered with the next 1-based pick (as the
+ * capture's resume_pausebutton sub), each line continued after `wait` ticks. Returns the lines shown
+ * with the chathead and animation sent for each.
+ */
+async function play(f, npc, picks = [], { wait = 0, stopAt } = {}) {
+  const queue = [...picks], shown = [];
+  let last = null;
+  await h.talk(f, npc);
+  for (let i = 0, idle = 0; i < 900 && idle < 30; i++) {
+    const line = h.shown(f);
+    if (!line) { idle++; h.tick(f); continue; }
+    idle = 0;
+    const key = `${line.who}|${line.text}`;
+    if (key !== last) {
+      const heads = f.calls.filter((c) => c.name === "sendNpcHeadOnInterface" || c.name === "sendPlayerHeadOnInterface");
+      const anims = f.calls.filter((c) => c.name === "sendInterfaceAnimation");
+      const head = heads.at(-1);
+      shown.push({ tick: f.tick, who: line.who, text: line.text,
+        head: head?.name === "sendPlayerHeadOnInterface" ? "player" : head?.args[0], anim: anims.at(-1)?.args[1] });
+      last = key;
+      if (stopAt && line.text.startsWith(stopAt)) return shown;
+    }
+    if (line.who === "menu") {
+      if (!queue.length) break;
+      await h.MultiChatboxPrompt.getPending(f.player) && f.connection.dispatch([{ type: "dialogue_continue",
+        widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: queue.shift() }]);
+      h.tick(f);
+      continue;
+    }
+    if (f.player.getPacketSender().getChatboxGroupId() > 0) {
+      h.ticks(f, wait);
+      await h.continueLine(f);
+    } else h.tick(f);
+  }
+  return shown;
+}
+const line = (shown, start) => shown.find((s) => s.text.startsWith(start));
+const at = (f, [x, y, z]) => f.player.moveTo(new h.core.Location(x, y, z));
+
+test("the whole quest by the captured conversations: stages, hand-overs, heads and the bush", async (t) => {
+  const f = actor(t, { at: [3215, 3425, 0] });
+  const romeo = h.spawn(f, ROMEO, [3214, 3425, 0]);
+
+  // Tick 277: Romeo's start; no "Romeo approaches you..." on a Talk-to, and the quest starts on his last request.
+  let shown = await play(f, romeo, [3, 1, 1, 2, 3]);
+  assert.equal(shown.some((s) => s.text.startsWith("Romeo approaches you")), false);
+  assert.equal(h.stage(f), 10);
+  assert.equal(line(shown, "Perhaps I can help").head, "player");
+
+  // Tick 535: Juliet hands over the message (stage 20), with her own head 6268 outside the scene.
+  at(f, [3158, 3426, 1]);
+  const juliet = h.spawn(f, JULIET, [3158, 3425, 1]);
+  shown = await play(f, juliet);
+  assert.equal(h.stage(f), 20);
+  assert.equal(inv(f, MESSAGE), 1);
+  for (const s of shown.filter((s) => s.who === "Juliet")) assert.equal(s.head, JULIET, s.text);
+
+  // Ticks 643-670: the message stays in the pack through Romeo's reading and the fold box (663), and goes
+  // with stage 30 as "Father Lawrence?" shows (670).
+  at(f, [3215, 3425, 0]);
+  shown = await play(f, romeo, [1, 2, 3, 4], { stopAt: "FATHER LAWRENCE!" });
+  assert.ok(line(shown, "Romeo folds the message away"));
+  assert.equal(inv(f, MESSAGE), 1, "kept until the line that names Father Lawrence");
+  assert.equal(h.stage(f), 20);
+  await h.continueLine(f);
+  assert.equal(h.shown(f).text, "Father Lawrence?");
+  assert.equal(h.stage(f), 30);
+  assert.equal(inv(f, MESSAGE), 0);
+  for (let i = 0; i < 60 && h.shown(f) && h.shown(f).who !== "menu"; i++) await h.continueLine(f);
+  assert.equal(h.shown(f)?.who, "menu");
+  f.player.getPacketSender().sendInterfaceRemoval(); // the player walks off from Romeo's questions
+  h.tick(f);
+
+  // Ticks 744-781: the sermon, the Congregation's timed line, stage 40 on "Then Romeo can collect...".
+  at(f, [3253, 3482, 0]);
+  const lawrence = h.spawn(f, LAWRENCE, [3252, 3482, 0]);
+  const sermon = f.tick;
+  shown = await play(f, lawrence, [], { wait: 1 });
+  assert.equal(h.stage(f), 40);
+  // The Congregation's "Zzzzzzzzz" and the player's timed reply are sent as chatbox packets the player can't
+  // continue: the Congregation's head (5042) with its sleeping animation 13977, then the player's head.
+  const timed = f.calls.filter((c) => c.tick > sermon && (c.name === "sendNpcHeadOnInterface" || c.name === "sendInterfaceAnimation"));
+  assert.ok(timed.some((c) => c.name === "sendNpcHeadOnInterface" && c.args[0] === 5042), "the Congregation's head");
+  assert.ok(timed.some((c) => c.name === "sendInterfaceAnimation" && c.args[1] === 13977), "the sleeping chathead");
+  assert.ok(line(shown, "Ok, okay... what do you want"));
+  assert.match(shown.at(-1).text, /^Apart from the strong overtones of death/);
+  // Tick 781: talked to again, his reminder and the player's reply.
+  shown = await play(f, lawrence);
+  assert.deepEqual(shown.map((s) => s.who), ["Father Lawrence", "PLAYER"]);
+  assert.equal(shown.at(-1).text, "I'll get right on it.");
+
+  // Ticks 1065-1074: the Apothecary; stage 50 and the tailored bush is full again.
+  at(f, [3194, 3403, 0]);
+  const apothecary = h.spawn(f, APOTHECARY, [3195, 3402, 0]);
+  const fill = f.tick;
+  shown = await play(f, apothecary, [2, 1, 1, 2, 3, 4]);
+  assert.equal(h.stage(f), 50);
+  assert.deepEqual(varbits(f, BUSH_VARBIT, fill), [0]);
+  assert.equal(shown.at(-1).text, "Okay, thanks.");
+
+  // The tailored bush: one berry a pick, varbit 6530 0 -> 1 -> 2, then empty.
+  at(f, [3265, 3366, 0]);
+  for (const expected of [1, 2]) {
+    const from = f.tick;
+    await h.clickObject(f, BUSH, [3264, 3366], 1);
+    h.ticks(f, 4);
+    assert.deepEqual(varbits(f, BUSH_VARBIT, from), [expected]);
+  }
+  assert.equal(inv(f, BERRIES), 2);
+  f.messages.length = 0;
+  await h.clickObject(f, BUSH, [3264, 3366], 1);
+  h.ticks(f, 3);
+  assert.ok(f.messages.some((m) => /no berries on this bush/.test(m.text)), JSON.stringify(f.messages));
+  assert.equal(inv(f, BERRIES), 2);
+
+  // Ticks 1103-1116 and 1454: one berry becomes the potion in its own slot (with two, one stays); the Apothecary
+  // mixes it after the box.
+  at(f, [3194, 3403, 0]);
+  const slot = slotOf(f, BERRIES);
+  const mixed = [];
+  const animate = apothecary.performAnimation.bind(apothecary);
+  apothecary.performAnimation = (animation) => { mixed.push({ tick: f.tick, id: animation.getId() }); return animate(animation); };
+  shown = await play(f, apothecary, [2, 1]);
+  assert.equal(inv(f, BERRIES), 1);
+  assert.equal(inv(f, POTION), 1);
+  assert.equal(slotOf(f, POTION), slot);
+  const hand = line(shown, "You hand over the berries");
+  assert.ok(hand && line(shown, "Phew!").tick - hand.tick >= 3, "the pause before Phew!");
+  const mix = mixed.find((m) => m.id === 3283);
+  assert.ok(mix && mix.tick > hand.tick && mix.tick < line(shown, "Phew!").tick, JSON.stringify(mixed));
+
+  // Ticks 1598-1691: Juliet's scene.
+  at(f, [3158, 3426, 1]);
+  const sceneStart = f.tick;
+  shown = await play(f, juliet, [], { wait: 2 });
+  assert.equal(h.stage(f), 60);
+  assert.equal(inv(f, POTION), 0);
+  h.ticks(f, 12);
+  const inScene = shown.filter((s) => s.tick > shown.find((x) => x.text.startsWith("Oh, here's Phillipa")).tick - 1);
+  for (const s of inScene.filter((s) => s.who === "Juliet")) assert.equal(s.head, JULIET_ACTOR, s.text);
+  assert.ok(inScene.some((s) => s.who === "Draul Leptoc"), "Draul comes in");
+  assert.deepEqual(varbits(f, CUTSCENE, sceneStart).filter((v, i, a) => v !== a[i - 1]), [1, 0]);
+  assert.deepEqual(varbits(f, MINIMAP, sceneStart).filter((v, i, a) => v !== a[i - 1]).slice(-1), [0]);
+  assert.deepEqual(varbits(f, JULIET_VARBIT, sceneStart), [1]);
+  assert.ok(f.calls.some((c) => c.tick > sceneStart && c.name === "sendJingle" && c.args[0] === 120));
+  assert.deepEqual(loc(f), [3157, 3425, 1]);
+  assert.equal(f.player.getPrivateArea?.() ?? null, null);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+
+  // Ticks 1907-1999: the crypt and the completion on the tile the talk started on.
+  at(f, [3215, 3425, 0]);
+  const crypt = f.tick;
+  shown = await play(f, romeo, [], { wait: 1 });
+  h.ticks(f, 15);
+  assert.equal(h.stage(f), 100);
+  assert.deepEqual(loc(f), [3215, 3425, 0]);
+  assert.deepEqual(varbits(f, JULIET_VARBIT, crypt), [2]);
+  assert.ok(f.calls.some((c) => c.tick > crypt && c.name === "sendJingle" && c.args[0] === 168));
+  assert.ok(shown.some((s) => s.who === "Phillipa"), "Phillipa comes into the crypt");
+  assert.equal(varbits(f, CUTSCENE, crypt).at(-1), 0);
+  assert.equal(varbits(f, MINIMAP, crypt).at(-1), 0);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(inv(f, LAMP), 1);
+});
+
+test("Juliet's scene packets come in the recorded order and the scene ends clean", async (t) => {
+  const f = actor(t, { at: [3158, 3426, 1], stage: 50, items: [POTION] });
+  const juliet = h.spawn(f, JULIET, [3158, 3425, 1]);
+  const shown = await play(f, juliet, [], { stopAt: "Please go to Romeo" });
+  await h.continueLine(f);
+  const start = f.tick;
+  h.ticks(f, 8);
+  const order = f.calls.filter((c) => c.tick >= start).map((c) => {
+    if (c.name === "sendVarbit" && [CUTSCENE, MINIMAP].includes(c.args[0])) return `${c.tick - start}:varbit ${c.args[0]}=${c.args[1]}`;
+    if (c.name === "mountSubInterface" && c.args[1] === 174) return `${c.tick - start}:fade ${c.args[3].postScripts[0].args[1]}`;
+    if (c.name === "sendJingle") return `${c.tick - start}:jingle ${c.args[0]}`;
+    if (c.name === "sendCameraMoveTo") return `${c.tick - start}:camera`;
+    return null;
+  }).filter(Boolean).filter((v, i, a) => v !== a[i - 1]);
+  // Tick 1622: the cutscene, minimap and fade out; 1625: the room, the fade in and jingle 120; 1628: the shot.
+  assert.deepEqual(order.filter((s) => /fade|jingle|camera/.test(s)), ["0:fade 255", "3:fade 0", "3:jingle 120", "6:camera"]);
+  assert.ok(order.includes("0:varbit 542=1"), order.join(" "));
+  assert.ok(order.includes(`0:varbit ${MINIMAP}=2`), order.join(" "));
+  assert.equal(h.shown(f)?.text?.startsWith("Oh, here's Phillipa"), true);
+  assert.ok(shown.length > 5);
+});
+
+test("a logout inside Juliet's scene keeps the potion and the stage, and the relog is on the real balcony", async (t) => {
+  const f = actor(t, { at: [3158, 3426, 1], stage: 50, items: [POTION] });
+  const juliet = h.spawn(f, JULIET, [3158, 3425, 1]);
+  await play(f, juliet, [], { stopAt: "Right...bottoms up!" });
+  assert.ok(f.player.getPrivateArea?.(), "inside the copied room");
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  h.ticks(f, 5);
+  assert.equal(h.stage(f), 50);
+  assert.equal(inv(f, POTION), 1);
+  assert.deepEqual(loc(f), [3157, 3425, 1]);
+});
+
+test("a logout in the crypt leaves stage 60 on the tile the talk started on, and the crypt plays again to one completion", async (t) => {
+  const f = actor(t, { at: [3215, 3425, 0], stage: 60 });
+  const romeo = h.spawn(f, ROMEO, [3214, 3425, 0]);
+  await play(f, romeo, [], { stopAt: "We're here. Look, Juliet is over there!" });
+  assert.ok(f.player.getPrivateArea?.(), "inside the copied crypt");
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  h.ticks(f, 12);
+  assert.equal(h.stage(f), 60);
+  assert.deepEqual(loc(f), [3215, 3425, 0]);
+  const g = actor(t, { at: loc(f), stage: 60 });
+  const again = h.spawn(g, ROMEO, [3214, 3425, 0]);
+  await play(g, again, [], { wait: 1 });
+  h.ticks(g, 15);
+  assert.equal(h.stage(g), 100);
+  assert.equal(inv(g, LAMP), 1);
+  await play(g, again);
+  h.ticks(g, 15);
+  assert.equal(inv(g, LAMP), 1, "no second reward");
+});
+
+test("the Juliet scene can't be replayed for a second stage change or a second potion", async (t) => {
+  const f = actor(t, { at: [3158, 3426, 1], stage: 60 });
+  const juliet = h.spawn(f, JULIET, [3158, 3425, 1]);
+  const shown = await play(f, juliet);
+  assert.equal(h.stage(f), 60);
+  assert.equal(f.player.getPrivateArea?.() ?? null, null);
+  assert.equal(shown.some((s) => s.text.startsWith("Oh, here's Phillipa")), false);
+});
+
+test("drinking the potion: the vial in the potion's slot, the faint and the Apothecary's wake-up line", async (t) => {
+  const f = actor(t, { at: [3194, 3403, 0], stage: 50, items: [BERRIES, POTION] });
+  h.spawn(f, APOTHECARY, [3195, 3402, 0]);
+  const slot = slotOf(f, POTION);
+  const hp = f.player.getSkillManager().getCurrentLevel(h.core.Skill.HITPOINTS);
+  await h.dispatch(f, { type: "inventory_action", slot, itemId: POTION, widgetId: 149 << 16, option: "Drink", optionIndex: 1 });
+  for (let i = 0; i < 40; i++) {
+    const shown = h.shown(f);
+    if (shown?.who === "menu") { await h.choose(f, shown.text.split("|").find((o) => o.startsWith("Yes"))); continue; }
+    if (shown && f.player.getPacketSender().getChatboxGroupId() > 0) await h.continueLine(f); else h.tick(f);
+    if (inv(f, VIAL)) break;
+  }
+  assert.equal(inv(f, POTION), 0);
+  assert.equal(slotOf(f, VIAL), slot);
+  for (let i = 0; i < 60 && !/out for hours/.test(h.shown(f)?.text ?? ""); i++) {
+    if (h.shown(f) && f.player.getPacketSender().getChatboxGroupId() > 0) await h.continueLine(f); else h.tick(f);
+  }
+  assert.match(h.shown(f)?.text ?? "", /out for hours/);
+  assert.equal(f.player.getSkillManager().getCurrentLevel(h.core.Skill.HITPOINTS), hp);
+  assert.equal(h.stage(f), 50);
+});
+
+test("the tailored bush: a relog keeps what was picked, and a long absence regrows it", async (t) => {
+  const f = actor(t, { at: [3265, 3366, 0], stage: 50 });
+  h.PM.emitCustomEvent("berry-bushes:fill-tailored", { player: f.player });
+  await h.clickObject(f, BUSH, [3264, 3366], 1);
+  h.ticks(f, 4);
+  assert.equal(inv(f, BERRIES), 1);
+  const picked = f.player.getAttribute("berry-bushes:tailored-cadava-picked");
+  const pickedAt = f.player.getAttribute("berry-bushes:tailored-cadava-picked-at");
+  assert.equal(picked, 1);
+  // A new session: the login sends the saved count, or a full bush once the regrow time has passed.
+  for (const [at, expected] of [[pickedAt, 1], [pickedAt - 10 * 60 * 1000, 0]]) {
+    const g = actor(t, { at: [3265, 3366, 0], stage: 50, attributes: {
+      "berry-bushes:tailored-cadava-picked": picked, "berry-bushes:tailored-cadava-picked-at": at } });
+    const from = g.tick;
+    h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername() });
+    h.tick(g);
+    assert.deepEqual(varbits(g, BUSH_VARBIT, from).slice(-1), [expected]);
+  }
+});
+
+test("the journal at each stage uses live's struck lines and highlights", async (t) => {
+  const f = actor(t, { at: [3215, 3425, 0] });
+  const quest = h.quest();
+  for (const stage of [10, 20, 30, 40, 50, 60]) {
+    quest.setStage(f.player, stage);
+    const lines = quest.buildJournal(f.player, quest, {});
+    assert.ok(Array.isArray(lines) && lines.length, `stage ${stage}`);
+    assert.ok(lines.some((l) => /@qj_highlight@|<str>/.test(l)) || stage === 10, `stage ${stage}: ${lines.join(" / ")}`);
+  }
+});

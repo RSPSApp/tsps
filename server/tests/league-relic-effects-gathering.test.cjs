@@ -708,12 +708,22 @@ test("the Trailblazer tools resolve through the real skill tables and custom ite
   assert.equal(Mining.findBestPickaxe(player).id, TRAILBLAZER.pickaxe);
   assert.equal(Mining.findBestPickaxe(player).attemptIntervalTicks, 2, "Mining's 2-tick roll");
   const Fishing = require("../plugins/skills/Fishing.plugin");
+  // Fishing's own catchInterval and giveCatch, so the `tool` field they pass is what the relic reads.
+  Fishing.register(new Proxy({ core, emitCustomEvent: emit, onCustomEvent() {} }, { get: (target, key) => (key in target ? target[key] : () => ({ submit() {} })) }));
   player.getInventory().adds(TRAILBLAZER.harpoon, 1);
   const harpoon = Fishing.findTool(player, Fishing.TOOLS.HARPOON);
   assert.ok(harpoon?.ids.includes(TRAILBLAZER.harpoon), "a harpoon spot matches it, carried");
-  assert.equal(emit("fishing:interval", { player, ticks: 5, tool: Fishing.TOOLS.HARPOON }).ticks, 3);
-  assert.equal(emit("fishing:interval", { player, ticks: 5, tool: Fishing.TOOLS.NET }).ticks, 5, "not at a net spot, carried");
+  const interval = (tool) => Fishing.catchInterval(player, tool);
+  assert.equal(interval(Fishing.TOOLS.HARPOON), Fishing.rollInterval(Fishing.TOOLS.HARPOON) - 2, "the harpoon's spot rolls two ticks quicker");
+  assert.equal(interval(Fishing.TOOLS.NET), Fishing.rollInterval(Fishing.TOOLS.NET), "not at a net spot, carried");
+  const catches = (tool) => {
+    const before = player.getInventory().getAmount(I.SHRIMPS);
+    Fishing.giveCatch(player, I.RAW_SHRIMPS, 1, 10, tool);
+    return player.getInventory().getAmount(I.SHRIMPS) - before;
+  };
+  assert.deepEqual([catches(Fishing.TOOLS.HARPOON), catches(Fishing.TOOLS.NET)], [1, 0], "cooked at the harpoon spot only");
   player.getInventory().deleteNumber(TRAILBLAZER.harpoon, 1);
   player.getEquipment().set(3, new core.Item(TRAILBLAZER.harpoon, 1));
-  assert.equal(emit("fishing:interval", { player, ticks: 5, tool: Fishing.TOOLS.NET }).ticks, 3, "at a net spot, wielded");
+  assert.equal(interval(Fishing.TOOLS.NET), Fishing.rollInterval(Fishing.TOOLS.NET) - 2, "at a net spot, wielded");
+  assert.equal(catches(Fishing.TOOLS.NET), 1, "and it cooks there");
 });

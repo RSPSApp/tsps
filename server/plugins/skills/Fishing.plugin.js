@@ -1205,6 +1205,8 @@ module.exports = {
   rollCatch,
   rollTable,
   findTool,
+  catchInterval,
+  giveCatch,
   getSpotTool,
   hasHarpoon,
   spotTools,

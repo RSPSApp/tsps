@@ -10,13 +10,16 @@
  *
  * The idle form (470) is the floating ball. Clicking Attack turns it into the biped form (469)
  * with the cache's killerwatt_transform graphic, and the biped attacks with killerwatt_biped_attack
- * or killerwatt_biped_cast. Wiki (Killerwatt#Strategy): a killerwatt attacked in melee keeps
- * trying to reach melee range; ranged from two or more tiles it answers with magical ranged
- * attacks (13-tile range) and does not close in. In melee range without a melee first attack it
- * alternates between the two styles.
+ * or killerwatt_biped_cast. Wiki (Killerwatt#Strategy): a click immediately grows the limbs and
+ * makes it hostile; a melee or adjacent attack starts a chase into melee range; the
+ * click-and-walk-away melee break leaves it melee-only for the player who did it. The chase and
+ * the melee-only state are per player, so a later player does not inherit them.
  */
 const IDLE_KILLERWATT = 470;
 const ATTACKING_KILLERWATT = 469;
+const KILLERWATT_IDS = new Set([IDLE_KILLERWATT, ATTACKING_KILLERWATT]);
+const KEEP_TARGET_FLAG = "combat:keep-target";
+const AGGRESSION_RANGE = 20; // Wiki: max range 7 + attack range 13
 const ATTACK_ANIMATION = 3163; // killerwatt_biped_attack
 const CAST_ANIMATION = 3164; // killerwatt_biped_cast
 const TRANSFORM_GRAPHIC = 2651; // killerwatt_transform: the ball's model breaking apart
@@ -31,8 +34,14 @@ const FALLBACK_UNINSULATED_MAX_HIT = 15;
 
 let core = null;
 let MethodClass = null;
-/** Killerwatts first attacked in melee stay on the melee chase until combat ends. */
-const forcedMelee = new WeakSet();
+/** npc -> the player who started the melee chase. */
+const chase = new WeakMap();
+/** npc -> the player against whom it is melee-only (it attacked before the player did). */
+const meleeOnly = new WeakMap();
+/** npc -> the player who has already hit it in this fight. */
+const playerHits = new WeakMap();
+/** Engaged NPCs, so logout/death can drop their maps (WeakMaps cannot be iterated). */
+const engaged = new Set();
 
 function wearsInsulatedBoots(player) {
   const boots = player.getEquipment().get(core.Equipment.FEET_SLOT);
@@ -85,6 +94,10 @@ function adjacent(npc, target) {
   return (gapX === 1 && gapY === 0) || (gapY === 1 && gapX === 0);
 }
 
+function isKillerwatt(npc) {
+  return !!npc && KILLERWATT_IDS.has(npc.getId?.());
+}
+
 function isIdle(npc) {
   return npc.getCurrentDefinition?.()?.getId?.() === IDLE_KILLERWATT;
 }
@@ -97,27 +110,72 @@ function wake(npc) {
   return true;
 }
 
-/** A first attack from melee range, or with a melee weapon, starts the melee chase. */
-function forcesMelee(player, npc) {
-  return core.CombatFactory.getMethod(player)?.type?.() === core.CombatType.MELEE || adjacent(npc, player);
+function currentPlayer(npc) {
+  const target = npc.getCombat?.().getTarget?.();
+  return target?.isPlayer?.() ? target.getAsPlayer() : null;
 }
 
-function attackOption(event) {
-  const { player, npc } = event;
-  if (!player || !npc) return;
+/** The owner of `map` while they are still the NPC's target, alive and on its plane. */
+function activeOwner(map, npc, target = currentPlayer(npc)) {
+  const owner = map.get(npc);
+  if (!owner) return null;
+  if (owner !== target) {
+    map.delete(npc);
+    if (map === chase) npc.removeFlag?.(KEEP_TARGET_FLAG);
+    return null;
+  }
+  if (owner.isRegistered?.() === false || (owner.getHitpoints?.() ?? 1) <= 0
+      || owner.getLocation?.().getZ() !== npc.getLocation?.().getZ()) {
+    map.delete(npc);
+    if (map === chase) npc.removeFlag?.(KEEP_TARGET_FLAG);
+    return null;
+  }
+  return owner;
+}
+
+function allowed(player, npc) {
+  // Without the method: canAttackPermission then runs the spell's canCast, which sends the
+  // refusal on the click and again on the swing.
+  return core.CombatFactory.canAttackPermission(player, npc) === core.CanAttackResponse.CAN_ATTACK;
+}
+
+function startChase(npc, player) {
+  if (chase.get(npc) !== player) {
+    playerHits.delete(npc);
+    meleeOnly.delete(npc);
+  }
+  chase.set(npc, player);
+  // The default follow distance only reaches 8; the click must hold to the Wiki's 20 tiles.
+  npc.setFlag?.(KEEP_TARGET_FLAG);
+  engaged.add(npc);
+}
+
+/**
+ * The Wiki's on-click hostility. Only a click the game would accept may turn it: the Slayer and
+ * area checks have not run at this hook, so ask them here. A click also starts the melee chase
+ * when it is a melee or edge-adjacent attack.
+ */
+function attackOption({ player, npc }) {
+  if (!player || !isKillerwatt(npc)) return;
+  if (!allowed(player, npc)) return;
   wake(npc);
-  // Every attack on an armed form can start the chase, not only the click that wakes the ball.
-  if (forcesMelee(player, npc)) forcedMelee.add(npc);
+  const combat = npc.getCombat?.();
+  if (combat && combat.getTarget() == null) combat.attack(player, true);
+  const melee = core.CombatFactory.getMethod(player)?.type?.() === core.CombatType.MELEE;
+  if (melee || adjacent(npc, player)) startChase(npc, player);
 }
 
 /** A hit that did not come from a clicked attack (a spell splash, a multi-target hit) still wakes it. */
 function wakeOnHit({ attacker, target, combatType }) {
   if (!target?.isNpc?.()) return;
   const npc = target.getAsNpc();
+  if (!isKillerwatt(npc)) return;
   wake(npc);
-  if (attacker?.isPlayer?.() && (combatType === core.CombatType.MELEE || adjacent(npc, attacker))) {
-    forcedMelee.add(npc);
-  }
+  if (!attacker?.isPlayer?.()) return;
+  const player = attacker.getAsPlayer();
+  engaged.add(npc);
+  if (combatType === core.CombatType.MELEE || adjacent(npc, player)) startChase(npc, player);
+  playerHits.set(npc, player);
 }
 
 function combatMethod() {
@@ -133,9 +191,9 @@ function combatMethod() {
       return this.ranged ? CombatType.RANGED : CombatType.MELEE;
     }
 
-    /** Forced melee closes in; otherwise it answers from the Wiki's 13-tile range. */
+    /** A chase closes to melee; otherwise it answers from the Wiki's 13-tile range. */
     attackDistance(character) {
-      return forcedMelee.has(character) ? 1 : RANGED_DISTANCE;
+      return activeOwner(chase, character) ? 1 : RANGED_DISTANCE;
     }
 
     attackSpeed() {
@@ -143,8 +201,16 @@ function combatMethod() {
     }
 
     start(character, target) {
-      const mustMelee = forcedMelee.has(character);
-      this.ranged = !mustMelee && (!adjacent(character, target) || Math.random() < 0.5);
+      const chaser = activeOwner(chase, character, target);
+      let onlyMelee = activeOwner(meleeOnly, character, target) !== null;
+      // The killerwatt's first attack before the player's first hit is the melee break: from
+      // then on it stays melee-only. A normal fight where the player hit first keeps the 50/50.
+      if (chaser && !onlyMelee && playerHits.get(character) !== target) {
+        meleeOnly.set(character, target);
+        engaged.add(character);
+        onlyMelee = true;
+      }
+      this.ranged = !onlyMelee && (!adjacent(character, target) || Math.random() < 0.5);
       character.performAnimation(new Animation(this.ranged ? CAST_ANIMATION : ATTACK_ANIMATION));
       if (!this.ranged) return;
       const configured = character.getCurrentDefinition?.()?.getProjectileId?.() ?? -1;
@@ -162,8 +228,54 @@ function combatMethod() {
   return MethodClass;
 }
 
+/** End a chase once the player is gone, dead or beyond the Wiki's 20-tile aggression range. */
+function leash({ player }) {
+  if (!player) return;
+  for (const npc of [...engaged]) {
+    const target = npc.getCombat?.().getTarget?.();
+    if (target == null) {
+      npc.removeFlag?.(KEEP_TARGET_FLAG);
+      chase.delete(npc);
+      meleeOnly.delete(npc);
+      playerHits.delete(npc);
+      engaged.delete(npc);
+      continue;
+    }
+    if (target !== player) continue;
+    const samePlane = player.getLocation?.().getZ?.() === npc.getLocation?.().getZ?.();
+    const far = !samePlane || (npc.getLocation?.().getDistance?.(player.getLocation?.()) ?? 0) > AGGRESSION_RANGE;
+    if (!far) continue;
+    npc.removeFlag?.(KEEP_TARGET_FLAG);
+    npc.getCombat?.().reset?.();
+    chase.delete(npc);
+    meleeOnly.delete(npc);
+    playerHits.delete(npc);
+    engaged.delete(npc);
+  }
+}
+
 function forgetDead({ npc }) {
-  forcedMelee.delete(npc);
+  npc?.removeFlag?.(KEEP_TARGET_FLAG);
+  chase.delete(npc);
+  meleeOnly.delete(npc);
+  playerHits.delete(npc);
+  engaged.delete(npc);
+}
+
+/** The player who caused a chase logged out or died: drop it for the next player. */
+function forgetForPlayer({ player }) {
+  for (const npc of [...engaged]) {
+    if (currentPlayer(npc) !== player) {
+      if (!npc.isRegistered?.()) engaged.delete(npc);
+      continue;
+    }
+    npc.removeFlag?.(KEEP_TARGET_FLAG);
+    npc.getCombat?.().reset?.();
+    chase.delete(npc);
+    meleeOnly.delete(npc);
+    playerHits.delete(npc);
+    engaged.delete(npc);
+  }
 }
 
 module.exports = {
@@ -171,7 +283,7 @@ module.exports = {
   description: "Killerwatts grow into their armed form when clicked, chase on a melee first attack, and answer at range with magical ranged attacks; hits are re-rolled to the Wiki's boots maxima.",
   members: true,
   _test: {
-    wake, attackOption, wakeOnHit, combatMethod, adjacent, forcedMelee,
+    wake, attackOption, wakeOnHit, combatMethod, adjacent, chase, meleeOnly, playerHits,
     IDLE_KILLERWATT, ATTACKING_KILLERWATT, RANGED_DISTANCE, ATTACK_SPEED, ATTACK_ANIMATION, CAST_ANIMATION, TRANSFORM_GRAPHIC,
   },
   register(api) {
@@ -180,6 +292,9 @@ module.exports = {
     api.onCombatHitDamage(wakeOnHit);
     api.onNpcAttackOption(attackOption);
     api.onNpcDeath(forgetDead);
+    api.onPlayerProcess(leash);
+    api.onPlayerLogout(forgetForPlayer);
+    api.onPlayerDeath(forgetForPlayer);
     api.registerNpcCombatMethodProvider([ATTACKING_KILLERWATT], combatMethod(), { singleton: false });
   },
 };

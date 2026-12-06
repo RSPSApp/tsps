@@ -37,18 +37,25 @@ The cache has two Killerwatt NPCs: **470** is the floating ball (`killerwatt_bal
 and **469** is the biped (`killerwatt_biped_ready`, attack `killerwatt_biped_attack`, cast
 `killerwatt_biped_cast`). The plane spawns 470. `server/plugins/npcs/Killerwatt.plugin.js`
 turns 470 into 469 when Attack is clicked (or when a hit lands without a click), playing the
-cache's `killerwatt_transform` graphic (2651) on the old ball as the limbs appear.
+cache's `killerwatt_transform` graphic (2651) on the old ball as the limbs appear. A click the
+game accepts also makes it hostile immediately, as the Wiki says.
 
 Wiki (Killerwatt#Strategy):
 
-- Attacked in melee, it keeps trying to reach melee range. A melee attack clicked from a
-  distance also counts; this is the melee break.
+- Attacked in melee (or from an edge-adjacent tile), it keeps trying to reach melee range. A
+  melee attack clicked from a distance also counts; this is the melee break.
 - Ranged from at least two tiles, it answers with magical ranged attacks and does not close
   into melee.
-- In melee range without a melee first attack, it alternates between the two.
+- In melee range without a melee first attack, it alternates between the two. The melee-only
+  style is for the break: the killerwatt's first attack must land before the player's first hit.
+- It keeps its target out to the Wiki's 20-tile aggression range with `combat:keep-target`; a
+  per-player process hook drops the chase when the target is gone, dies, changes plane or moves
+  more than 20 tiles away.
+- A chase belongs to the player who started it. It ends for that player when they leave the
+  plane, die or log out; a later player does not inherit it.
 
-The plugin registers a combat method for 469: attack speed 2, melee distance 1 when forced
-to melee and otherwise the Wiki's 13-tile reach; adjacent and not forced, it picks melee or
+The plugin registers a combat method for 469: attack speed 2, melee distance 1 while chasing
+and otherwise the Wiki's 13-tile reach; adjacent without the melee break, it picks melee or
 ranged at random. The cast uses the cache's cast animation and core's generic NPC magic
 projectile (91) because no capture or cache spotanim identifies Killerwatt's own projectile.
 
@@ -58,6 +65,9 @@ projectile (91) because no capture or cache spotanim identifies Killerwatt's own
   generic magic projectile and `Projectile.LEGACY_MAGIC_END_BASE` timing are the engine's
   standard NPC cast, not a captured Killerwatt value. The 8-with-boots ranged maximum is the
   dump's; the boots plugin leaves ranged hits alone with boots and rerolls them to 15 without.
+- **Magical ranged accuracy.** The cast rolls as `RANGED`, so it checks the player's ranged
+  defence. The Wiki calls it magical ranged, which should use magic defence and Protect from
+  Missiles; core has no magical-ranged accuracy roll.
 - Other insulated-boots effects (Verzik's electric ball, rune dragon electricity) belong to
   other fights.
 

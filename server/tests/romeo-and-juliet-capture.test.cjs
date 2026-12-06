@@ -304,13 +304,20 @@ test("the tailored bush: a relog keeps what was picked, and a long absence regro
   }
 });
 
-test("the journal at each stage uses live's struck lines and highlights", async (t) => {
+test("the journal at each stage: live's struck lines and @qj_ highlights", async (t) => {
   const f = actor(t, { at: [3215, 3425, 0] });
   const quest = h.quest();
+  let struck = -1;
   for (const stage of [10, 20, 30, 40, 50, 60]) {
     quest.setStage(f.player, stage);
     const lines = quest.buildJournal(f.player, quest, {});
-    assert.ok(Array.isArray(lines) && lines.length, `stage ${stage}`);
-    assert.ok(lines.some((l) => /@qj_highlight@|<str>/.test(l)) || stage === 10, `stage ${stage}: ${lines.join(" / ")}`);
+    const done = lines.filter((l) => l.startsWith("<str>")).length;
+    assert.ok(done > struck, `stage ${stage}: more lines struck than before`);
+    struck = done;
+    assert.ok(lines.some((l) => !l.startsWith("<str>") && l.includes("@qj_highlight@")), `stage ${stage}: ${lines.join(" / ")}`);
   }
+  // Tick 1381, with the potion: the one recorded stage-50 line.
+  quest.setStage(f.player, 50);
+  f.player.getInventory().add(new h.core.Item(POTION, 1), true);
+  assert.equal(quest.buildJournal(f.player, quest, {}).at(-1), "@qj_normal@I should take this @qj_highlight@cadava potion@qj_normal@ to @qj_highlight@Juliet.");
 });

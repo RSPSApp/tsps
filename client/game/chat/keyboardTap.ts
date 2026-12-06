@@ -19,6 +19,18 @@ export const CHATBOX_TAB_UIDS: ReadonlySet<number> = new Set(
 
 export type KeyboardTapKind = "button" | "chat";
 
+/**
+ * The pending keyboard tap after the keyboard's own state is considered. The button toggles, so
+ * a tap on it while the keyboard is open must NOT keep the touch default: the frame's script
+ * closes the keyboard, and the compatibility click would immediately reopen it.
+ */
+export function pendingKeyboardTapFor(
+    kind: KeyboardTapKind | "menu" | undefined,
+    keyboardOpen: boolean,
+): KeyboardTapKind | "menu" | undefined {
+    return kind === "button" && keyboardOpen ? undefined : kind;
+}
+
 /** What a tap at these hits should open: the keyboard button, the chat line, or neither. */
 export function keyboardTapKindAt(
     hits: readonly any[],

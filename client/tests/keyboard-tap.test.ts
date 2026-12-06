@@ -4,11 +4,21 @@ import { test } from "node:test";
 import {
     CHATBOX_TAB_UIDS,
     keyboardTapKindAt,
+    pendingKeyboardTapFor,
 } from "../game/chat/keyboardTap";
 
 const uid = (group: number, child: number) => (group << 16) | child;
 const probe = (shows: ReadonlySet<number>) => ({
     widgetShowsKeyboard: (widget: any) => shows.has(widget?.uid),
+});
+
+test("a keyboard-button tap while the keyboard is open does not keep the click", () => {
+    assert.equal(pendingKeyboardTapFor("button", true), undefined,
+        "the frame's toggle must close it, not the click reopen it");
+    assert.equal(pendingKeyboardTapFor("button", false), "button");
+    assert.equal(pendingKeyboardTapFor("chat", true), "chat");
+    assert.equal(pendingKeyboardTapFor("menu", true), "menu",
+        "a menu row decides for itself, including Hide keyboard");
 });
 
 test("chat tabs switch instead of opening the keyboard", () => {

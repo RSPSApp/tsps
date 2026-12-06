@@ -8,7 +8,7 @@ import { JSDOM } from "jsdom";
  * touchend. A keyboard tap must therefore keep its touch default so the browser delivers that
  * click, and a drag must cancel it again.
  */
-test("a keyboard tap keeps its default so the compatibility click can focus the input", async () => {
+test("a keyboard tap keeps its default so the compatibility click can focus the input", async (t) => {
     const dom = new JSDOM("", { url: "http://localhost/?mobile=1", pretendToBeVisual: true });
     const originals = ["window", "document"].map((name) =>
         Object.getOwnPropertyDescriptor(globalThis, name),
@@ -23,6 +23,8 @@ test("a keyboard tap keeps its default so the compatibility click can focus the 
         canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 400 }) as DOMRect;
         document.body.appendChild(canvas);
 
+        let now = 1000;
+        t.mock.method(performance, "now", () => now);
         const manager = new InputManager();
         manager.init(canvas);
 
@@ -67,9 +69,9 @@ test("a keyboard tap keeps its default so the compatibility click can focus the 
         };
 
         assert.equal(touch("touchstart", 100, 100), false, "the tap must keep its default");
-        assert.equal(mousedown(), true, "the compatibility mousedown must not steal focus");
         assert.equal(touch("touchend", 100, 100), false, "touchend must keep the click");
         assert.equal(taps, 1, "touchend still focuses where older iOS allows it");
+        assert.equal(mousedown(), true, "the compatibility mousedown must not steal focus");
         assert.deepEqual(clicks, [], "no click yet");
         click(100, 100);
         assert.deepEqual(clicks, [[100, 100]], "the click focuses inside the user activation");
@@ -92,6 +94,16 @@ test("a keyboard tap keeps its default so the compatibility click can focus the 
         assert.equal(touch("touchend", 200, 200), true);
         click(200, 200);
         assert.deepEqual(clicks, []);
+
+        // A kept-default tap whose click never arrives must not swallow a later real mouse press.
+        manager.onCanvasTapKeepsDefault = () => true;
+        clicks = [];
+        assert.equal(touch("touchstart", 300, 300), false);
+        assert.equal(touch("touchend", 300, 300), false);
+        now += 10_000;
+        assert.equal(mousedown(), false, "a stale pending tap does not cancel a real mouse press");
+        click(300, 300);
+        assert.deepEqual(clicks, [], "a stale pending tap does not open the keyboard");
 
         manager.cleanUp();
     } finally {

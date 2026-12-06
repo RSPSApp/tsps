@@ -21,7 +21,10 @@ Safari 27 (iOS 27) no longer opens the keyboard for that focus, though; it only 
 tap's compatibility `click`. On iOS the keyboard-tap gesture therefore keeps its touch default so
 the click is delivered, a synthetic `mousedown` cannot move focus back to the canvas, and the
 click refocuses the input before the clientscript frame runs. A "Show keyboard" context-menu row
-is recognised the same way, because its option also runs in the later frame.
+is recognised the same way, because its option also runs in the later frame. With the keyboard
+already open a button tap does not keep its default, so the toggle's own script closes it instead
+of the click reopening it, and a pending tap whose click never arrives expires with the
+synthetic-mouse window.
 Menu cleanup preserves focus on that input so subsequent frames cannot dismiss the keyboard.
 The bridge initializes an unset chat-keyboard toggle to closed before the tap's script runs and
 clears it on explicit hide, so the first tap and taps after closing both open chat.

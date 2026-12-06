@@ -958,10 +958,16 @@ export class InputManager {
      */
     private onMouseDown = (event: MouseEvent) => {
         // The compatibility mousedown of a keyboard tap would move focus back to the canvas and
-        // hide the keyboard; cancel its default and keep it out of the game.
+        // hide the keyboard; cancel its default and keep it out of the game. Only honour it in
+        // the synthetic-mouse window: a tap whose click never reached the canvas must not swallow
+        // a later real mouse press (iPad trackpad/mouse).
         if (this.keyboardClickPending) {
-            event.preventDefault();
-            return;
+            if (!this.shouldSuppressSyntheticMouse()) {
+                this.keyboardClickPending = false;
+            } else {
+                event.preventDefault();
+                return;
+            }
         }
         if (this.filterInput("mousePressed", event)) return;
         if (!this.element) return;
@@ -1450,6 +1456,12 @@ export class InputManager {
      */
     private onClick = (event: MouseEvent) => {
         if (!this.keyboardClickPending || !this.element) return;
+        // A click outside the synthetic-mouse window is a later real press, not this tap's
+        // compatibility click: forget the pending tap rather than focusing the keyboard.
+        if (!this.shouldSuppressSyntheticMouse()) {
+            this.keyboardClickPending = false;
+            return;
+        }
         this.keyboardClickPending = false;
         const [x, y] = getMousePos(this.element, event);
         try {

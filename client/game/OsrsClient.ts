@@ -316,7 +316,7 @@ import { isInTouchScrollLayer } from "./widgets/input/widgetTouchScrollInput";
 import { MobileChatKeyboard } from "./chat/MobileChatKeyboard";
 import { KeyboardButtonProbe } from "./chat/keyboardButtonProbe";
 import { isKeyboardMenuEntryAt } from "./chat/keyboardMenuTarget";
-import { keyboardTapKindAt, type KeyboardTapKind } from "./chat/keyboardTap";
+import { keyboardTapKindAt, pendingKeyboardTapFor, type KeyboardTapKind } from "./chat/keyboardTap";
 import { collectInputWidgetsAtPoint } from "./widgets/interaction/widgetClickProbe";
 import { isChatboxClickThroughActive } from "./widgets/interaction/chatboxClickThrough";
 import { CombatOptionsController } from "./combat/CombatOptionsController";
@@ -2638,9 +2638,13 @@ export class OsrsClient {
         let pendingKeyboardTap: "button" | "chat" | "menu" | undefined;
         if (isIos) {
             this.inputManager.onCanvasTapKeepsDefault = (x, y) => {
-                pendingKeyboardTap =
-                    keyboardTapAt(x, y) ??
-                    (isKeyboardMenuEntryAt(this.renderer.canvas, x, y) ? "menu" : undefined);
+                const menuOpen =
+                    this.menuOpen || (this.renderer.canvas as any)?.__ui?.menu?.open;
+                const kind = menuOpen ? undefined : keyboardTapAt(x, y);
+                pendingKeyboardTap = pendingKeyboardTapFor(
+                    kind ?? (isKeyboardMenuEntryAt(this.renderer.canvas, x, y) ? "menu" : undefined),
+                    this.mobileChatKeyboard.isOpen,
+                );
                 return pendingKeyboardTap !== undefined;
             };
             this.inputManager.onCanvasTapClick = () => {

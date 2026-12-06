@@ -4975,3 +4975,30 @@ for (const type of [2, 4, 5]) test(`Check a grown Magic Tree in Lumbridge: the p
   check(3193, 3233, "MAGIC");
   assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));
 });
+
+test("Leagues IV gaps 2: each deed event completes its task, and only the right one", (t) => {
+  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  const emit = (name, data) => PM.emitCustomEvent(name, { player: f.player, ...data });
+  emit("novelty:used", { use: "ghast-fed" });
+  assert.ok(!done(f, "use-a-herring-on-a-tree"), "another novelty use");
+  emit("novelty:used", { use: "herring-on-tree" });
+  assert.ok(done(f, "use-a-herring-on-a-tree"));
+  emit("draynor-guard-tree:fed", {});
+  assert.ok(done(f, "feed-a-draynor-guard-some-stew"));
+  emit("queen-of-thieves:conrad-murdered", {});
+  assert.ok(done(f, "brutally-murder-conrad-king"));
+  emit("shantay-pass:port-sarim-jailed", {});
+  assert.ok(done(f, "get-sent-to-port-sarim-jail"));
+  emit("gertrude:kitten-colour-chosen", { colour: "grey" });
+  assert.ok(done(f, "charm-gertrude"));
+  // Molch's altar (y 3677), poisoned; not the same altar at Xeric's Shrine (y 3619), nor unpoisoned.
+  const altar = (x, y, poisoned) => emit("altars:prayed-at", { objectId: 29941, x, y, poisoned });
+  altar(1282, 3677, false);
+  altar(1310, 3619, true);
+  assert.ok(!done(f, "pray-at-an-altar-in-molch-while-poisoned"));
+  altar(1282, 3677, true);
+  assert.ok(done(f, "pray-at-an-altar-in-molch-while-poisoned"));
+  PM.emitCustomEvent("food:eaten", { player: f.player, itemId: core.ItemIdentifiers.BAT_SHISH });
+  assert.ok(done(f, "taste-a-dorgeshuun-delicacy"));
+});

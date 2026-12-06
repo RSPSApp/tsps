@@ -5,6 +5,9 @@
  * - A gold ring used on the Volcanic Forge is lost ("My Precious!!! NOOOOO!!!", Wiki: Gold ring;
  *   the punching goblin is not spawned).
  * - A herring used on the Grand Tree's doors: "It can't be done!" (Wiki: Grand Tree).
+ * - A herring (raw or cooked) used on a tree: "This is not the mightiest tree in the forest" (Wiki: Herring, Trivia;
+ *   the blisterwood tree's own line). The Wiki's fully grown Farming Guild redwood line is not done. The Draynor
+ *   guard's tree answers for itself.
  * - Purple sweets used on a ghast are eaten by it (ours: the Wiki gives no line).
  * Each emits "novelty:used" { player, use }.
  */
@@ -88,6 +91,19 @@ function herringOnGrandTree(event) {
   used(event.player, "herring-on-grand-tree");
 }
 
+const TREE_LINE = "This is not the mightiest tree in the forest";
+const BLISTERWOOD_LINE = "This is indeed a mighty tree. But alas, it is not the mightiest tree in the forest.";
+
+function herringOnTree(event) {
+  if (event.handled || event.objectId === core.CacheDefinitions.getLocId("wom_tree")) return;
+  const { RAW_HERRING, HERRING } = core.ItemIdentifiers;
+  const name = core.ObjectDefinition.forPlayer(event.objectId, event.player)?.getName?.() ?? "";
+  if (!/\btree\b/i.test(name) || /door/i.test(name) || ![RAW_HERRING, HERRING].includes(event.itemId)) return;
+  event.handled = true;
+  event.player.sendMessage(/blisterwood/i.test(name) ? BLISTERWOOD_LINE : TREE_LINE);
+  used(event.player, "herring-on-tree");
+}
+
 function onNpc(event) {
   const { player, itemId } = event;
   if (!PURPLE_SWEETS.includes(itemId) || event.definition?.getName?.() !== "Ghast") return;
@@ -108,6 +124,7 @@ module.exports = {
     api.onPlayerLogin(restoreLight);
     api.onItemOnObject("Gold ring", "Volcanic Forge", loseRing, { noted: false });
     for (const herring of ["Raw herring", "Herring"]) api.onItemOnObject(herring, "Tree Door", herringOnGrandTree, { noted: false });
+    api.onItemOnObject(herringOnTree, { noted: false });
     api.onItemOnNpc(onNpc);
   },
 };

@@ -600,7 +600,15 @@
     "check-a-grown-magic-tree-in-lumbridge": {"kind": "check-health", "crops": ["MAGIC"], "place": "lumbridge-tree-patch", "count": 1},
     "chop-a-log-from-a-potato-tree": {"kind": "deed", "event": "woodcutting:success", "place": "potato-trees", "count": 1},
     "steal-a-diamond-in-dorgesh-kaan": {"kind": "deed", "event": "thieving:dorgesh-chest-looted", "items": ["Uncut diamond"], "count": 1},
-    "kill-6-cows-in-10-seconds": {"kind": "kill", "npcs": ["Cow"], "window": {"count": 6, "ticks": 16}}
+    "kill-6-cows-in-10-seconds": {"kind": "kill", "npcs": ["Cow"], "window": {"count": 6, "ticks": 16}},
+    "brutally-murder-conrad-king": {"kind": "deed", "event": "queen-of-thieves:conrad-murdered", "count": 1},
+    "charm-gertrude": {"kind": "deed", "event": "gertrude:kitten-colour-chosen", "count": 1},
+    "get-sent-to-port-sarim-jail": {"kind": "deed", "event": "shantay-pass:port-sarim-jailed", "count": 1},
+    "prove-yourself-to-ponts": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 7951, "text": "Oh go on then. I suppose you have proven yourself worthy."}, "count": 1},
+    "taste-a-dorgeshuun-delicacy": {"kind": "eat", "items": ["Bat shish", "Frogspawn gumbo", "Green gloop soup", "Grubs à la mode", "Fillets"], "count": 1},
+    "use-a-herring-on-a-tree": {"kind": "deed", "event": "novelty:used", "where": {"use": "herring-on-tree"}, "count": 1},
+    "feed-a-draynor-guard-some-stew": {"kind": "deed", "event": "draynor-guard-tree:fed", "count": 1},
+    "pray-at-an-altar-in-molch-while-poisoned": {"kind": "deed", "event": "altars:prayed-at", "where": {"objectId": 29941, "poisoned": true}, "atLeast": {"y": 3650}, "count": 1}
   },
   "5": {
     "pickpocket-a-varrock-guard": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [11911, 11912, 11913, 11914, 11915, 11916, 11917]}, "area": 1, "count": 1},

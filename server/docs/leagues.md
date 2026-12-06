@@ -991,8 +991,7 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   Toggle on any tool switches the burning, smelting and cooking (the line is ours); the tools' speed is theirs and stays. The harpoon's speed and cooking apply only when it is the tool in use (wielded, or matched at a harpoon spot). With Endless Harvest two sets of logs burn (the extra log pays Woodcutting XP too) and the
   doubled bars and cooked fish go to the bank with the Smithing or Cooking XP for both (Wiki; the cooking is by analogy). Not the crystal tools' special attacks the Wiki says they
   inherit (the server has none for the Echo tools they copy); no recording of Trailblazer Reloaded exists.
-  Not done: the Sage's reclaim of a destroyed tool (the Wiki's correction of the Destroy text; Trailblazer Reloaded has no
-  Sage reclaim here, as with the Globetrotter pendant), so a destroyed tool is gone.
+  A lost tool comes back from the Sage (Collect-items gives the held relic's `grants`, #7429).
 - **Endless Harvest** (tier 1): what Mining, Woodcutting and Fishing gather is doubled and banked
   (`storage:gather` with the skill: two go to the bank and the inventory gets nothing; an open
   container such as a coal bag keeps what it took and the rest goes to the bank; when the bank

@@ -1,6 +1,10 @@
 import { useEffect } from "react";
 
-import { shouldFreezeViewportForVirtualKeyboard } from "../common/utils/DeviceUtil";
+import {
+    getVirtualKeyboardBottomInset,
+    isMobileChatKeyboardFocused,
+    shouldFreezeViewportForVirtualKeyboard,
+} from "../common/utils/DeviceUtil";
 
 function readViewportCssSize(): { width: number; height: number } {
     if (typeof window === "undefined") {
@@ -33,10 +37,26 @@ export function useViewportCssVars(): void {
 
         const applyViewportMetrics = () => {
             const { width, height } = readViewportCssSize();
+            const chatKeyboardOpen = isMobileChatKeyboardFocused();
+            if (chatKeyboardOpen) {
+                const viewport = window.visualViewport;
+                const inset = getVirtualKeyboardBottomInset(window.innerHeight, viewport);
+                if (inset > 30) {
+                    root.dataset.iosChatKeyboard = "1";
+                    root.style.setProperty("--app-keyboard-shift", `${inset}px`);
+                } else {
+                    delete root.dataset.iosChatKeyboard;
+                    root.style.removeProperty("--app-keyboard-shift");
+                }
+            } else {
+                delete root.dataset.iosChatKeyboard;
+                root.style.removeProperty("--app-keyboard-shift");
+            }
             // Keep the app at its pre-keyboard size while the on-screen keyboard is open;
             // otherwise the whole layout (and the canvas-rendered login panel) collapses
-            // into the sliver of viewport left above the keyboard.
-            if (shouldFreezeViewportForVirtualKeyboard(lastApplied, { width, height }, true)) {
+            // into the sliver of viewport left above the keyboard. The unrotated app is
+            // lifted by --app-keyboard-shift so the chat line clears the keyboard.
+            if (shouldFreezeViewportForVirtualKeyboard(lastApplied, { width, height })) {
                 return;
             }
             lastApplied = { width, height };
@@ -80,6 +100,8 @@ export function useViewportCssVars(): void {
             }
             root.style.removeProperty("--app-vw");
             root.style.removeProperty("--app-vh");
+            root.style.removeProperty("--app-keyboard-shift");
+            delete root.dataset.iosChatKeyboard;
         };
     }, []);
 }

@@ -591,6 +591,7 @@ function complete(player, task) {
   // Whole points, as the message shows them: a multiplier may be fractional (a league fragment's +10%).
   const points = Math.floor(base * multiplier(streak) * reward.multiplier);
   grantPoints(player, points);
+  taskPointsEarned(player, points);
   player.sendMessage(fill(POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
 }
 
@@ -625,6 +626,7 @@ function completeMortimer(player, taskModifier) {
   }
   const points = Math.floor(taskModifier.value * taskReward(player, MORTIMER).multiplier);
   grantPoints(player, points);
+  taskPointsEarned(player, points);
   player.sendMessage(fill(MORTIMER_POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
 }
 
@@ -643,6 +645,11 @@ function multiplier(streak) {
     if (streak % every === 0) return times;
   }
   return 1;
+}
+
+/** "slayer:points-earned" { player, points }: a task's points granted (not Turael's, the free tasks', or another plugin's grant): a league's "Earn some Slayer points". */
+function taskPointsEarned(player, points) {
+  if (points > 0) api.emitCustomEvent("slayer:points-earned", { player, points });
 }
 
 /** Adds points, capped at what slayer_points can hold. */

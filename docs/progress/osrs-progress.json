@@ -23577,7 +23577,7 @@
             "done",
             "done",
             "done",
-            "in-progress"
+            "done"
           ],
           "plugin": {
             "name": "TzHaarFightPit",
@@ -23597,7 +23597,8 @@
             "Main 82657e165: #1639 TzHaar-Mej-Kah's combat XP toggle inside the arena. Teleport/trade/bank suppression still keeps cleanup partial.",
             "Main 3b61a15a8 (6 November 2026): #2493 Credit supported Karamja Diary gameplay and correct spider cooking. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3153 fix: the Fight Pits champion's skull is cosmetic.",
-            "2026-11-24, main 74609edfe: PvP presets can no longer be loaded in the waiting room or arena (https://github.com/RSPSApp/tsps/pull/4800, server/tests/tzhaar-fight-pit.test.cjs). Arena mechanics and cleanup remains in-progress: teleport/trade/bank suppression is still partial. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: PvP presets can no longer be loaded in the waiting room or arena (https://github.com/RSPSApp/tsps/pull/4800, server/tests/tzhaar-fight-pit.test.cjs). Arena mechanics and cleanup remains in-progress: teleport/trade/bank suppression is still partial. Existing task statuses are unchanged.",
+            "2026-12-06, fix/fight-pit-cleanup: a fighter who logs out or disconnects mid-game forfeits and is returned to the waiting room, and ending a game puts every remaining fighter back outside the arena (the winner may stay, as the Wiki allows). A fighter whose death task is still running is left to the normal safe-death path, so they keep their items. Verified by server/tests/tzhaar-fight-pit.test.cjs (15/15). Arena mechanics and cleanup now meets its acceptance (no item loss on death, elimination and restoration). Trade, bank and teleport suppression were not added: the OSRS Wiki's Fight Pit page documents safe death and a champion skull that disappears on a teleport of any kind, and records no trade or bank restriction, so blocking them would be unsourced."
           ],
           "taskDetails": [
             {

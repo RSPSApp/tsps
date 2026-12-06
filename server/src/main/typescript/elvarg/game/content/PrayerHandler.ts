@@ -29,6 +29,8 @@ export class PrayerHandler {
     /** Bitmask of lit Ruinous Powers prayers (prayer_allactive_ruinous). */
     public static readonly RUINOUS_ACTIVE_VARBIT = 14827;
     public static readonly RUINOUS_BOOK_ATTRIBUTE = "prayer:ruinous-book";
+    /** When Metabolise was switched on (epoch ms): its food bonus waits 15 seconds (ours: wall-clock, not 25 ticks). */
+    public static readonly METABOLISE_SINCE_ATTRIBUTE = "prayer:metabolise-since";
     public static readonly RUINOUS_FIRST = 30;
     public static readonly RUINOUS_COUNT = 24;
 
@@ -197,13 +199,16 @@ export class PrayerHandler {
     /** Wiki: the stat prayers replace one another; Dampen/Purge/Rebuke/Vindication/Wrath are the overheads. */
     public static RUINOUS_COMBAT: number[] = [31, 32, 33, 39, 45, 46, 47];
     public static RUINOUS_OVERHEADS: number[] = [36, 37, 38, 41, 43, 44, 52];
+    /** Wiki, on each Vow's page: only one Ancient Vow can be activated at a time. */
+    public static RUINOUS_VOWS: number[] = [48, 49, 50, 51];
     public static DEFENCE_PRAYERS: number[] = [PrayerHandler.THICK_SKIN, PrayerHandler.ROCK_SKIN, PrayerHandler.STEEL_SKIN, PrayerHandler.CHIVALRY, PrayerHandler.PIETY, PrayerHandler.ZEAL, PrayerHandler.RIGOUR, PrayerHandler.AUGURY];
     public static STRENGTH_PRAYERS: number[] = [PrayerHandler.BURST_OF_STRENGTH, PrayerHandler.SUPERHUMAN_STRENGTH, PrayerHandler.ULTIMATE_STRENGTH, PrayerHandler.CHIVALRY, PrayerHandler.PIETY, PrayerHandler.ZEAL];
     public static ATTACK_PRAYERS: number[] = [PrayerHandler.CLARITY_OF_THOUGHT, PrayerHandler.IMPROVED_REFLEXES, PrayerHandler.INCREDIBLE_REFLEXES, PrayerHandler.CHIVALRY, PrayerHandler.PIETY, PrayerHandler.ZEAL];
     public static RANGED_PRAYERS: number[] = [PrayerHandler.SHARP_EYE, PrayerHandler.HAWK_EYE, PrayerHandler.EAGLE_EYE, PrayerHandler.RIGOUR];
     public static MAGIC_PRAYERS: number[] = [PrayerHandler.MYSTIC_WILL, PrayerHandler.MYSTIC_LORE, PrayerHandler.MYSTIC_MIGHT, PrayerHandler.AUGURY];
     public static OVERHEAD_PRAYERS: number[] = [PrayerHandler.PROTECT_FROM_MAGIC, PrayerHandler.PROTECT_FROM_MISSILES, PrayerHandler.PROTECT_FROM_MELEE, PrayerHandler.RETRIBUTION, PrayerHandler.REDEMPTION, PrayerHandler.SMITE];
-    public static PROTECTION_PRAYERS: number[] = [PrayerHandler.PROTECT_FROM_MAGIC, PrayerHandler.PROTECT_FROM_MISSILES, PrayerHandler.PROTECT_FROM_MELEE];
+    /** The protection prayers prayer-disables take away: the standard three and Ruinous Powers' Dampen. */
+    public static PROTECTION_PRAYERS: number[] = [PrayerHandler.PROTECT_FROM_MAGIC, PrayerHandler.PROTECT_FROM_MISSILES, PrayerHandler.PROTECT_FROM_MELEE, PrayerHandler.DAMPEN_MAGIC, PrayerHandler.DAMPEN_RANGED, PrayerHandler.DAMPEN_MELEE];
 
     private static getActivationSound(prayerId: number): Sound | null {
         switch (prayerId) {
@@ -260,6 +265,15 @@ export class PrayerHandler {
     }
 
     /**
+     * Trailblazer Reloaded's Dampen prayers (Wiki, before 21 January 2026's Deadman: Annihilation change): a
+     * Dampen prayer on takes 10% more, rounded down, from the other two styles than it protects against.
+     */
+    public static dampenWeakness(c: Mobile, type: CombatType): boolean {
+        const dampened = this.isActivated(c, this.DAMPEN_MAGIC) === true || this.isActivated(c, this.DAMPEN_RANGED) === true || this.isActivated(c, this.DAMPEN_MELEE) === true;
+        return dampened && !this.isProtecting(c, type);
+    }
+
+    /**
      * Wiki: Ruinous Powers. A Ruinous prayer's boost as a percentage (100 = none) for one stat:
      * attack, strength, rangedAttack, rangedStrength, magicAttack; magicDamage is in tenths of a percent.
      */
@@ -268,15 +282,17 @@ export class PrayerHandler {
         const melee = stat === "attack" || stat === "strength";
         const ranged = stat === "rangedAttack" || stat === "rangedStrength";
         const attack = stat === "attack" || stat === "rangedAttack" || stat === "magicAttack";
-        if (stat === "magicDamage") return on(this.VAPORISE) ? 40 : on(this.ANCIENT_WILL) ? 30 : on(this.TRINITAS) ? 20 : 0;
+        // Trailblazer Reloaded's values (Wiki, Changes 21 January 2026: Deadman: Annihilation raised the attack to 30%, and gave
+        // Ancient Will and Trinitas their magic damage): Vaporise's 4% is the only one.
+        if (stat === "magicDamage") return on(this.VAPORISE) ? 40 : 0;
         if (melee) {
-            if (on(this.DECIMATE)) return attack ? 130 : 127;
+            if (on(this.DECIMATE)) return attack ? 125 : 127;
             if (on(this.ANCIENT_STRENGTH)) return 120;
         } else if (ranged) {
-            if (on(this.ANNIHILATE)) return attack ? 130 : 127;
+            if (on(this.ANNIHILATE)) return attack ? 125 : 127;
             if (on(this.ANCIENT_SIGHT)) return 120;
         } else {
-            if (on(this.VAPORISE)) return 130;
+            if (on(this.VAPORISE)) return 125;
             if (on(this.ANCIENT_WILL)) return 120;
         }
         return on(this.TRINITAS) ? 115 : 100;
@@ -386,6 +402,12 @@ export class PrayerHandler {
             case PrayerHandler.WRATH:
                 PrayerHandler.resetPrayersC(character, PrayerHandler.RUINOUS_OVERHEADS, prayerId);
                 break;
+            case PrayerHandler.FUMUS_VOW:
+            case PrayerHandler.UMBRAS_VOW:
+            case PrayerHandler.CRUORS_VOW:
+            case PrayerHandler.GLACIES_VOW:
+                PrayerHandler.resetPrayersC(character, PrayerHandler.RUINOUS_VOWS, prayerId);
+                break;
             case PrayerHandler.ANCIENT_STRENGTH:
             case PrayerHandler.ANCIENT_SIGHT:
             case PrayerHandler.ANCIENT_WILL:
@@ -397,7 +419,7 @@ export class PrayerHandler {
                 break;
         }
         character.setPrayerActive(prayerId, true);
-        if (prayerId === PrayerHandler.METABOLISE) character.setAttribute("prayer:metabolise-since", Date.now());
+        if (prayerId === PrayerHandler.METABOLISE) character.setAttribute(PrayerHandler.METABOLISE_SINCE_ATTRIBUTE, Date.now());
 
 
         if (character.isPlayer()) {
@@ -496,7 +518,7 @@ export class PrayerHandler {
             }
             return false;
         }
-        if (prayer === PrayerData.PROTECT_ITEM) {
+        if (prayer === PrayerData.PROTECT_ITEM || prayer === PrayerData.RUINOUS_PROTECT_ITEM) {
             if (player.isSkulled() && player.getSkullType() === SkullType.RED_SKULL) {
                 if (msg) {
                     PrayerHandler.sendState(player, prayer, false);
@@ -506,8 +528,7 @@ export class PrayerHandler {
             }
         }
         if (!player.getCombat().getPrayerBlockTimer().finished()) {
-            if (prayer == PrayerData.PROTECT_FROM_MELEE || prayer == PrayerData.PROTECT_FROM_MISSILES
-                || prayer == PrayerData.PROTECT_FROM_MAGIC) {
+            if (PrayerHandler.PROTECTION_PRAYERS.includes(prayer.prayerId)) {
                 if (msg) {
                     PrayerHandler.sendState(player, prayer, false);
                     player.sendMessage("You have been disabled and can no longer use protection prayers.");
@@ -530,7 +551,7 @@ export class PrayerHandler {
     /** Metabolise (Wiki): once on for 15 seconds, food's action delay is one tick shorter. */
     public static metabolising(c: Mobile): boolean {
         return typeof c.getPrayerActive === "function" && PrayerHandler.isActivated(c, PrayerHandler.METABOLISE) === true
-            && Date.now() - Number(c.getAttribute("prayer:metabolise-since") ?? Date.now()) >= 15000;
+            && Date.now() - Number(c.getAttribute(PrayerHandler.METABOLISE_SINCE_ATTRIBUTE) ?? Date.now()) >= 15000;
     }
 
     public static deactivatePrayer(c: Mobile, prayerId: number, audible = true): void {

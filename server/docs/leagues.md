@@ -878,19 +878,36 @@ recording of Trailblazer Reloaded exists; the options and lines are ours.
 `leaguerelics/RuinousPowers.LeagueRelics.js`: the Ruinous powers book's **Change Prayerbook** swaps
 the prayer tab (varbit prayerbook 14826; every prayer goes off). The client draws the 24 prayers from
 the cache; they are prayer ids 30-53 in `PrayerData` in the order of the book's children 9-32, lit as
-bits of varbit 14827 (`PrayerHandler.sendRuinousMask`). Working: levels and drain effects (Wiki table),
-the stat prayers (`PrayerHandler.ruinousBoost`, read by the accuracy and damage formulas: Ancient
-Strength/Sight/Will +20%, Trinitas +15%, Decimate/Annihilate/Vaporise +30% attack and +27%/+4% damage,
-Will +3% and Trinitas +2% magic damage), Dampen Melee/Ranged/Magic as protection prayers
-(`PrayerHandler.isProtecting`) and Intensify's +50% attack roll. Also: Rejuvenation (x3 a Hitpoints
-regen, `stats:hitpoints-regen`), Protect Item (one more item kept, `PlayerDeathTask.getAmountToKeep`),
-Ruinous Grace (a Prayer point per 100 run energy units, ours: the Wiki gives no rate), Berserker (Preserve's
-stretch of the boost decay), Purge (33% of damage dealt, from both players' Prayer), Vindication (below 10%
-Hitpoints), Umbra's and Glacies' Vows (5% of the base level a damaging hit, to 85%; Glacies' on NPCs) and
-Cruor's Vow (a kill), Metabolise (food's action delay 1 tick shorter after 15 seconds on,
-`PrayerHandler.metabolising`), Rebuke (recoil, ring of suffering and Vengeance +10%,
-`CombatFactory.rebuked`), Fumus' Vow (a fifth of a non-venom poison's severity at once) and Wrath (the
-Retribution plugin over a 5x5 area). No head icons or quick prayers for the book. No rsprox recording has
+bits of varbit 14827 (`PrayerHandler.sendRuinousMask`). Working: levels and drain effects (Wiki table).
+
+**The numbers are Trailblazer Reloaded's, not the Wiki table's.** On 21 January 2026 ("Holy Moleys and the
+Hooded Slayer Helm are Here!") the Ruinous Powers values were changed for Deadman: Annihilation, so the
+table now states those; the Changes rows give the earlier ones, which are used here: Decimate/Annihilate/
+Vaporise +25% attack (not 30%), Intensify +40% (not 50%), Rebuke recoil +50% (not 10%), no magic damage
+bonus on Ancient Will and Trinitas (3%/2% are Deadman's), Dampen taking 10% more (rounded down) from the other
+styles, and Glacies' Vow working on players. Inferred from "from X to Y" and "no longer"; no recording of
+either mode.
+
+The stat prayers (`PrayerHandler.ruinousBoost`, read by the accuracy and damage formulas: Ancient
+Strength/Sight/Will +20%, Trinitas +15%, Decimate/Annihilate/Vaporise +25% attack and +27% strength/+4%
+magic damage for Vaporise), Dampen Melee/Ranged/Magic as protection prayers (`PrayerHandler.isProtecting`,
+with the other styles' +10%: `PrayerHandler.dampenWeakness`) and Intensify's +40% attack roll. A prayer-disable
+(Sever, Nex, Vardorvis, ToA, Yama, ...) takes Dampen away and blocks it too: `PROTECTION_PRAYERS` now holds the
+three Dampens, so every mechanic that reads it covers them (a plugin that reads `PROTECT_FROM_*` directly does
+not). Also: Rejuvenation (x3 a Hitpoints regen, `stats:hitpoints-regen`; the Wiki describes a faster timer, the
+total over time is the same), Protect Item (one more item kept, `PlayerDeath.getAmountToKeep`, refused under a
+red skull as the standard one is, and counted by the Items Kept on Death preview),
+Ruinous Grace (a Prayer point per 100 run energy units of the step's own cost, before stamina and the league's
+free running: `movement:run-step`; the Wiki gives no rate, and says stamina potions are not taken into account;
+the energy itself is never spent), Berserker (Preserve's stretch of the boost decay), Purge (33% of damage dealt,
+from both players' Prayer), Vindication (Redemption's: `CombatFactory.handleRedemption` after the damage lands,
+with its heal, graphic, sound and prayers off), Umbra's and Glacies' Vows (5% of the damage dealt off Defence/
+Magic, to 85% of the base; Glacies' on players too; only one Ancient Vow at a time) and Cruor's Vow (a kill),
+Metabolise (food's action delay 1 tick shorter after 15 seconds on, wall-clock time and not 25 ticks,
+`PrayerHandler.metabolising`), Rebuke (recoil, ring of suffering and Vengeance +50%, `CombatFactory.rebuked`),
+Fumus' Vow (a fifth of a non-venom poison's severity at once, only when the poison took or raised a lower one)
+and Wrath (the Retribution plugin over a 5x5 area). The quick-prayer orb and setup do nothing while the book is
+open (the quick prayers are the standard book's). No head icons for the book. No rsprox recording has the book. No rsprox recording has
 the book.
 
 ### Trailblazer Reloaded's combat relics

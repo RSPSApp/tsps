@@ -65,22 +65,22 @@ test("stat prayers replace each other; overheads replace each other", (t) => {
   assert.equal(mask(), (1 << 3) | (1 << 9));
 });
 
-test("boosts follow the Wiki table", (t) => {
+test("boosts follow Trailblazer Reloaded's values (25% attack; Ancient Will and Trinitas add no magic damage)", (t) => {
   const { player } = nativePlayer(t);
   const on = (id) => { PrayerHandler.deactivatePrayers(player, false); PrayerHandler.activatePrayerPrayerId(player, id); };
   assert.equal(PrayerHandler.ruinousBoost(player, "attack"), 100);
   on(PrayerHandler.ANCIENT_STRENGTH);
   assert.deepEqual(["attack", "strength", "rangedAttack"].map((s) => PrayerHandler.ruinousBoost(player, s)), [120, 120, 100]);
   on(PrayerHandler.DECIMATE);
-  assert.deepEqual(["attack", "strength"].map((s) => PrayerHandler.ruinousBoost(player, s)), [130, 127]);
+  assert.deepEqual(["attack", "strength"].map((s) => PrayerHandler.ruinousBoost(player, s)), [125, 127]);
   on(PrayerHandler.ANNIHILATE);
-  assert.deepEqual(["rangedAttack", "rangedStrength"].map((s) => PrayerHandler.ruinousBoost(player, s)), [130, 127]);
+  assert.deepEqual(["rangedAttack", "rangedStrength"].map((s) => PrayerHandler.ruinousBoost(player, s)), [125, 127]);
   on(PrayerHandler.VAPORISE);
-  assert.deepEqual(["magicAttack", "magicDamage"].map((s) => PrayerHandler.ruinousBoost(player, s)), [130, 40]);
+  assert.deepEqual(["magicAttack", "magicDamage"].map((s) => PrayerHandler.ruinousBoost(player, s)), [125, 40]);
   on(PrayerHandler.TRINITAS);
-  assert.deepEqual(["attack", "rangedStrength", "magicAttack", "magicDamage"].map((s) => PrayerHandler.ruinousBoost(player, s)), [115, 115, 115, 20]);
+  assert.deepEqual(["attack", "rangedStrength", "magicAttack", "magicDamage"].map((s) => PrayerHandler.ruinousBoost(player, s)), [115, 115, 115, 0]);
   on(PrayerHandler.ANCIENT_WILL);
-  assert.deepEqual(["magicAttack", "magicDamage", "attack"].map((s) => PrayerHandler.ruinousBoost(player, s)), [120, 30, 100]);
+  assert.deepEqual(["magicAttack", "magicDamage", "attack"].map((s) => PrayerHandler.ruinousBoost(player, s)), [120, 0, 100]);
 });
 
 test("Dampen protects against its combat type only", (t) => {

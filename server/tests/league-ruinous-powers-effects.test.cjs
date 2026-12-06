@@ -70,13 +70,26 @@ test("Purge takes 33% of the damage dealt from the attacker's Prayer, and from a
   assert.equal(prayer(attacker), 90, "a splash drains nothing");
 });
 
-test("Umbra's Vow drains 5% of Defence a hit, to 85% of the base; Glacies' drains an NPC's Magic", (t) => {
-  const attacker = on(on(fighter(t), PrayerHandler.UMBRAS_VOW), PrayerHandler.GLACIES_VOW);
-  const levels = { current: {}, [Skill.DEFENCE.getIndex()]: 200, [Skill.MAGIC.getIndex()]: 100 };
+test("Umbra's Vow drains 5% of the damage dealt off Defence, to 85% of the base; Glacies' does the same to Magic, players too", (t) => {
+  const attacker = on(fighter(t), PrayerHandler.UMBRAS_VOW);
+  const levels = { current: {}, [Skill.DEFENCE.getIndex()]: 300, [Skill.MAGIC.getIndex()]: 100 };
   const target = npcWith(levels);
-  for (let i = 0; i < 10; i++) hooks.onCombatHitResolved({ attacker, target, hit: hit(5) });
-  assert.equal(levels.current[Skill.DEFENCE.getIndex()], 170, "200 - 15% = 170, no lower");
-  assert.equal(levels.current[Skill.MAGIC.getIndex()], 85);
+  for (let i = 0; i < 3; i++) hooks.onCombatHitResolved({ attacker, target, hit: hit(1) });
+  assert.equal(levels.current[Skill.DEFENCE.getIndex()] ?? 300, 300, "a 1 damage hit takes nothing");
+  hooks.onCombatHitResolved({ attacker, target, hit: hit(40) });
+  assert.equal(levels.current[Skill.DEFENCE.getIndex()], 298, "5% of 40");
+  for (let i = 0; i < 100; i++) hooks.onCombatHitResolved({ attacker, target, hit: hit(100) });
+  assert.equal(levels.current[Skill.DEFENCE.getIndex()], 255, "300 - 15%, no lower");
+
+  const glacies = on(fighter(t), PrayerHandler.GLACIES_VOW);
+  const npc = { current: {}, [Skill.MAGIC.getIndex()]: 100 };
+  hooks.onCombatHitResolved({ attacker: glacies, target: npcWith(npc), hit: hit(60) });
+  assert.equal(npc.current[Skill.MAGIC.getIndex()], 97);
+  const victim = fighter(t);
+  victim.getSkillManager().setMaxLevel(Skill.MAGIC, 100, false);
+  victim.getSkillManager().setCurrentLevel(Skill.MAGIC, 100, false);
+  hooks.onCombatHitResolved({ attacker: glacies, target: victim, hit: hit(60) });
+  assert.equal(victim.getSkillManager().getCurrentLevel(Skill.MAGIC), 97, "Trailblazer Reloaded's worked on players");
 });
 
 test("Cruor's Vow heals 3 Hitpoints and drains 3 Prayer on a kill", (t) => {
@@ -89,34 +102,43 @@ test("Cruor's Vow heals 3 Hitpoints and drains 3 Prayer on a kill", (t) => {
   assert.equal(prayer(killer), 96);
 });
 
-test("Vindication below 10% Hitpoints heals a quarter of the base Prayer level and empties Prayer", (t) => {
-  const victim = on(fighter(t, 80), PrayerHandler.VINDICATION);
+test("Vindication is Redemption's: below 10% Hitpoints after the damage, a quarter of the base Prayer level heals and every prayer goes off", (t) => {
+  const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+  const victim = on(on(fighter(t, 80), PrayerHandler.VINDICATION), PrayerHandler.RAPID_HEAL);
   const skills = victim.getSkillManager();
   skills.setMaxLevel(Skill.HITPOINTS, 100, false);
+  skills.setCurrentLevel(Skill.HITPOINTS, 20, false);
+  CombatFactory.handleRedemption(victim);
+  assert.equal(prayer(victim), 80, "not below 10%");
   skills.setCurrentLevel(Skill.HITPOINTS, 9, false);
-  victim.setHitpoints?.(9);
-  hooks.onCombatHitResolved({ attacker: npcWith({ current: {} }), target: victim, hit: hit(1) });
+  CombatFactory.handleRedemption(victim);
   assert.equal(prayer(victim), 0);
   assert.equal(skills.getCurrentLevel(Skill.HITPOINTS), 29);
+  assert.equal(PrayerHandler.isActivated(victim, PrayerHandler.VINDICATION), false, "the prayers switch off");
 });
 
 test("Ruinous Grace spends a Prayer point per 100 run energy units and no run energy", (t) => {
   const player = on(fighter(t), PrayerHandler.RUINOUS_GRACE);
   const drain = hooks.registerRunEnergyDrainModifier;
-  assert.equal(drain(player, 60), 0);
+  const step = (who, units) => { hooks["movement:run-step"]({ player: who, units }); return drain(who, 0); };
+  assert.equal(step(player, 60), 0);
   assert.equal(prayer(player), 99, "the remainder is kept");
-  assert.equal(drain(player, 60), 0);
+  assert.equal(step(player, 60), 0);
   assert.equal(prayer(player), 98);
-  assert.equal(drain(fighter(t), 60), 60, "off: the normal drain");
+  assert.equal(drain(player, 60), 0, "and no energy is spent");
+  const other = fighter(t);
+  step(other, 60);
+  assert.equal(prayer(other), 99, "off: no prayer spent");
+  assert.equal(drain(other, 60), 60, "off: the normal drain");
 });
 
-test("Rebuke adds 10% (rounded down) to recoil damage; Metabolise needs 15 seconds on", (t) => {
+test("Rebuke adds half again (rounded down) to recoil damage; Metabolise needs 15 seconds on", (t) => {
   const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
   const player = fighter(t);
   assert.equal(CombatFactory.rebuked(player, 25), 25);
   on(player, PrayerHandler.REBUKE);
-  assert.equal(CombatFactory.rebuked(player, 25), 27);
-  assert.equal(CombatFactory.rebuked(player, 9), 9);
+  assert.equal(CombatFactory.rebuked(player, 25), 37);
+  assert.equal(CombatFactory.rebuked(player, 9), 13);
 
   const meta = fighter(t);
   assert.equal(PrayerHandler.metabolising(meta), false);

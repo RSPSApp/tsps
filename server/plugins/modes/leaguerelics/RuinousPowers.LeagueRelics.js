@@ -7,16 +7,20 @@
  *
  * Here: the book's Change Prayerbook, the stat prayers (Ancient Strength/Sight/Will, Trinitas,
  * Decimate, Annihilate, Vaporise: PrayerHandler.ruinousBoost, read by the combat formulas),
- * Dampen Melee/Ranged/Magic as protection prayers, and Intensify's +50% attack roll in every style.
+ * Dampen Melee/Ranged/Magic as protection prayers (with the other styles' extra 10%), and Intensify's
+ * +40% attack roll in every style. The numbers are Trailblazer Reloaded's, not the Wiki table's
+ * (Deadman: Annihilation's, from 21 January 2026).
  * Also: Rejuvenation (x3 Hitpoints per regen), Protect Item (one more item kept: PlayerDeath),
- * Ruinous Grace (prayer for run energy), Berserker (the Preserve stretch of boost decay: Potions).
- * Purge, Vindication, Umbra's, Glacies' and Cruor's Vows (hits and kills). Not here yet:
- * Metabolise (Food.plugin.js), Rebuke (CombatFactory.rebuked), Fumus' Vow (instant poison in
- * CombatFactory) and Wrath (Retribution.plugin.js, 5x5). Not here: head icons and quick prayers.
+ * Ruinous Grace (prayer for run energy), Berserker (the Preserve stretch of boost decay: Potions),
+ * Purge, Umbra's, Glacies' and Cruor's Vows (hits and kills), Vindication (Redemption's, in
+ * CombatFactory.handleRedemption), Metabolise (Food.plugin.js), Rebuke (CombatFactory.rebuked), Fumus'
+ * Vow (instant poison in CombatFactory) and Wrath (Retribution.plugin.js, 5x5). Not here: head icons
+ * and quick prayers.
  */
 const Common = require("./Common.LeagueRelics");
 
-const INTENSIFY_PERCENT = 150;
+// Trailblazer Reloaded's +40% (Wiki, Changes 21 January 2026: Deadman: Annihilation made it 50%).
+const INTENSIFY_PERCENT = 140;
 let effect;
 let PrayerHandler;
 let api;
@@ -24,6 +28,8 @@ let api;
 function active(player) {
   return Common.effectActive(player, effect);
 }
+
+const on = (entity, id) => entity?.isPlayer?.() === true && PrayerHandler.isActivated(entity, id) === true;
 
 function swap({ player }) {
   if (!active(player)) return;
@@ -43,35 +49,41 @@ function rejuvenate(regen) {
 }
 
 /**
- * Ruinous Grace: running costs prayer points, not run energy (Wiki). Ours: a point for each
- * 100 energy units (1%) the step would have cost, the remainder kept; the Wiki gives no rate.
+ * Ruinous Grace: running costs prayer points, not run energy (Wiki). Ours: a point for each 100 energy units (1%)
+ * the step would have cost, the remainder kept; the Wiki gives no rate. The cost is the step's own, before any
+ * modifier ("movement:run-step": the Wiki says stamina potions are not taken into account, and a league's free
+ * running must not make Grace free), so the order modifiers were registered in does not matter. With Grace on the
+ * energy itself is never spent.
  */
 const GRACE_UNITS_ATTRIBUTE = "prayer:ruinous-grace-units";
-function grace(entity, units) {
-  if (!entity?.isPlayer?.() || !PrayerHandler.isActivated(entity, PrayerHandler.RUINOUS_GRACE)) return units;
-  const total = (entity.getAttribute(GRACE_UNITS_ATTRIBUTE) ?? 0) + units;
+function graceStep({ player, units }) {
+  if (!on(player, PrayerHandler.RUINOUS_GRACE)) return;
+  const total = (player.getAttribute(GRACE_UNITS_ATTRIBUTE) ?? 0) + units;
   const points = Math.floor(total / 100);
-  entity.setAttribute(GRACE_UNITS_ATTRIBUTE, total % 100);
-  if (points > 0) entity.getSkillManager().decreaseCurrentLevel(api.core.Skill.PRAYER, points, 0);
-  return 0;
+  player.setAttribute(GRACE_UNITS_ATTRIBUTE, total % 100);
+  drainPrayer(player, points);
 }
 
-const on = (entity, id) => entity?.isPlayer?.() === true && PrayerHandler.isActivated(entity, id) === true;
+function grace(entity, units) {
+  return on(entity, PrayerHandler.RUINOUS_GRACE) ? 0 : units;
+}
+
 
 function drainPrayer(player, points) {
   if (points > 0) player.getSkillManager().decreaseCurrentLevel(api.core.Skill.PRAYER, points, 0);
 }
 
-/** Umbra's and Glacies' Vows: 5% of the base level a hit, to 85% of it (Wiki: "up to 15% of their base level"). */
-function weaken(target, skill) {
+/** Umbra's and Glacies' Vows: 5% of the damage dealt off the level, to 85% of the base level (Wiki: "up to 15% of their base level"). */
+function weaken(target, skill, damage) {
   const levels = target.isPlayer() ? target.getAsPlayer().getSkillManager() : target.getAsNpc();
   const base = levels.getMaxLevel(skill);
   const floor = Math.ceil(base * 0.85);
   const current = levels.getCurrentLevel(skill);
-  if (current > floor) levels.setCurrentLevels(skill, Math.max(floor, current - Math.max(1, Math.floor(base * 0.05))));
+  const drain = Math.floor(damage * 0.05);
+  if (drain > 0 && current > floor) levels.setCurrentLevels(skill, Math.max(floor, current - drain));
 }
 
-/** What a landed hit does for its attacker's Purge and Vows, and for its target's Vindication. */
+/** What a landed hit does for its attacker's Purge and Vows (Vindication is Redemption's: CombatFactory.handleRedemption). */
 function hitResolved({ attacker, target, hit }) {
   const { Skill } = api.core;
   const damage = Number(hit?.getTotalDamage?.() ?? 0);
@@ -81,16 +93,9 @@ function hitResolved({ attacker, target, hit }) {
     drainPrayer(attacker.getAsPlayer(), points);
     if (target?.isPlayer?.()) drainPrayer(target.getAsPlayer(), points);
   }
-  if (on(attacker, PrayerHandler.UMBRAS_VOW) && damage > 0) weaken(target, Skill.DEFENCE);
-  if (on(attacker, PrayerHandler.GLACIES_VOW) && damage > 0 && target?.isNpc?.()) weaken(target, Skill.MAGIC);
-  if (on(target, PrayerHandler.VINDICATION)) {
-    const skills = target.getAsPlayer().getSkillManager();
-    const hitpoints = target.getHitpoints();
-    if (hitpoints > 0 && hitpoints < skills.getMaxLevel(Skill.HITPOINTS) * 0.1) {
-      skills.increaseCurrentLevel(Skill.HITPOINTS, Math.floor(skills.getMaxLevel(Skill.PRAYER) * 0.25), skills.getMaxLevel(Skill.HITPOINTS));
-      skills.setCurrentLevel(Skill.PRAYER, 0, true);
-    }
-  }
+  // Trailblazer Reloaded's Glacies' Vow worked on players too (Wiki, Changes 21 January 2026: no longer, for Deadman).
+  if (on(attacker, PrayerHandler.UMBRAS_VOW) && damage > 0) weaken(target, Skill.DEFENCE, damage);
+  if (on(attacker, PrayerHandler.GLACIES_VOW) && damage > 0) weaken(target, Skill.MAGIC, damage);
 }
 
 /** Cruor's Vow: a kill heals 3 Hitpoints and drains 3 Prayer points. */
@@ -118,6 +123,7 @@ module.exports = function attach(pluginApi) {
   api.registerMagicAttackAccuracyModifier(intensify);
   api.onCustomEvent("stats:hitpoints-regen", rejuvenate);
   api.registerRunEnergyDrainModifier(grace);
+  api.onCustomEvent("movement:run-step", graceStep);
   api.onCombatHitResolved(hitResolved);
   api.onNpcDeath(killed);
 };

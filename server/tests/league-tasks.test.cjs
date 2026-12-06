@@ -1357,3 +1357,29 @@ test("Trailblazer League 2020: Slayer points, Bigger and Badder, a Dorgesh-Kaan 
     assert.ok(completed(player).includes(id), id);
   }
 });
+
+test("Trailblazer League 2020: the Theatre of Blood timed tasks need the challenge time and three players or fewer", () => {
+  worldLeague = 2;
+  const player = character("league2-tob");
+  worldLeague = 4;
+  emit("tob:completed", { player, mode: "normal", deaths: 0, ticks: 2001, size: 3 });
+  emit("tob:completed", { player, mode: "normal", deaths: 0, ticks: 1900, size: 4 });
+  assert.ok(!completed(player).includes("complete-the-theatre-of-blood-in-20-00"), "too slow, then too many players");
+  emit("tob:completed", { player, mode: "normal", deaths: 0, ticks: 2000, size: 3 });
+  assert.ok(completed(player).includes("complete-the-theatre-of-blood-in-20-00"));
+  assert.ok(!completed(player).includes("complete-the-theatre-of-blood-in-16-00"));
+  emit("tob:completed", { player, mode: "normal", deaths: 1, ticks: 1599, size: 1 });
+  assert.ok(completed(player).includes("complete-the-theatre-of-blood-in-16-00"));
+});
+
+test("Trailblazer League 2020: Defeat the Nightmare in 3:00 needs the kill time and five players or fewer, not Phosani's", () => {
+  worldLeague = 2;
+  const player = character("league2-nightmare");
+  worldLeague = 4;
+  emit("nightmare:killed", { player, phosani: false, ticks: 301, team: 2 });
+  emit("nightmare:killed", { player, phosani: false, ticks: 250, team: 6 });
+  emit("nightmare:killed", { player, phosani: true, ticks: 200, team: 1 });
+  assert.ok(!completed(player).includes("defeat-the-nightmare-in-3-00"));
+  emit("nightmare:killed", { player, phosani: false, ticks: 300, team: 5 });
+  assert.ok(completed(player).includes("defeat-the-nightmare-in-3-00"));
+});

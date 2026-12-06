@@ -65,8 +65,8 @@
  *    crypt's lower floors (Strange Tiles here; stairs, ropes and lifts in Ladders
  *    and LocTeleports) are walkable from then on, and the lift platform activates
  *    when inspected, as captured at stage 54.
- *  - Post-quest: Itzla's lost-blade repurchase checks the inventory (not the
- *    bank) for the Arkan blade and sells it back for 250,000 coins.
+ *  - Post-quest: Itzla sells a lost Arkan blade back for 250,000 coins only
+ *    when none is carried, wielded or banked (one blade at a time, per the Wiki).
  *
  * Source: OSRS Wiki "The Final Dawn", its quick guide, transcript and journal;
  * every id via scripts/lookup-gameval.ts and the cache definitions.
@@ -682,6 +682,18 @@ module.exports = function registerTheFinalDawnQuest(api) {
    * The safehouse sack in any fill: farming's Fill, Remove-one and use-potato change Potatoes(3) to another count,
    * and that sack must still stop the ground one respawning.
    */
+  /** The bank only, every tab but the search view. */
+  function banked(player, itemId) {
+    return (player.getBanks?.() ?? []).some((bank, tab) =>
+      tab !== api.core.Bank.BANK_SEARCH_TAB_INDEX && bank?.getAmount?.(itemId) > 0);
+  }
+
+  /** Only one Arkan blade may exist (Wiki): carried, wielded or banked all count. */
+  function ownsBlade(player) {
+    return held(player, ARKAN_BLADE_ITEM) || player.getEquipment().getAmount(ARKAN_BLADE_ITEM) > 0
+      || banked(player, ARKAN_BLADE_ITEM);
+  }
+
   function heldPotatoSack(player) {
     for (let count = 1; count <= 10; count++) {
       const id = api.core.CacheDefinitions.getObjId(`sack_potato_${count}`);
@@ -2849,7 +2861,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return;
     }
     if (ITZLA_IDS.has(npcId) && quest.isComplete(player) && option === "Yes.") {
-      if (held(player, ARKAN_BLADE_ITEM)) return;
+      if (ownsBlade(player)) return;
       if (player.getInventory().getAmount(COINS_ITEM) < BLADE_PRICE) return;
       // Paying exactly the price frees the coins' slot. The Wiki says dropped blades are deleted on
       // repurchase, so this refuses rather than drops. No capture of this: the wording is ours.
@@ -2912,10 +2924,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (stepId === COND_BOTH_CHAMBERS) return sun >= 3 && moon >= 3;
       if (stepId === COND_ITZLA_IN_COMBAT) return false;
       if (stepId === COND_ITZLA_IDLE) return true;
-      if (stepId === COND_INV_FULL_BLADE) return freeSlots(player) <= 0;
-      if (stepId === COND_INV_SPACE_BLADE) return freeSlots(player) > 0;
-      if (stepId === COND_BLADE_LOST) return !held(player, ARKAN_BLADE_ITEM);
-      if (stepId === COND_BLADE_STORED) return false;
+      if (stepId === COND_INV_FULL_BLADE) return freeSlots(player) < REWARD_SLOTS;
+      if (stepId === COND_INV_SPACE_BLADE) return freeSlots(player) >= REWARD_SLOTS;
+      if (stepId === COND_BLADE_LOST) return !ownsBlade(player);
+      if (stepId === COND_BLADE_STORED) return ownsBlade(player);
       if (stepId === COND_NOT_ENOUGH_MONEY) return player.getInventory().getAmount(COINS_ITEM) < BLADE_PRICE;
       if (stepId === COND_ENOUGH_MONEY) return player.getInventory().getAmount(COINS_ITEM) >= BLADE_PRICE;
     }
@@ -3076,9 +3088,12 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
   }
 
+  // The Arkan blade and the antique lamp each need a slot, so neither is dropped or skipped.
+  const REWARD_SLOTS = 2;
+
   function completeQuest(player) {
     if (quest.isComplete(player)) return;
-    if (freeSlots(player) <= 0) {
+    if (freeSlots(player) < REWARD_SLOTS) {
       setBit(player, BIT_BLADE_PENDING);
       return;
     }
@@ -3198,7 +3213,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     skills.addExperiences(Skill.THIEVING, 55000);
     skills.addExperiences(Skill.RUNECRAFTING, 25000);
     skills.addExperiences(Skill.FLETCHING, 25000);
-    if (freeSlots(player) > 0) player.getInventory().adds(ANTIQUE_LAMP_ITEM, 1);
+    player.getInventory().adds(ANTIQUE_LAMP_ITEM, 1);
   }
 
   api.persistAttribute(BITS_ATTRIBUTE);

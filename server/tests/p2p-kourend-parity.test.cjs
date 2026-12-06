@@ -87,7 +87,7 @@ function player() {
     setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => {p.forceMovement=movement;}, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
-    getCombat: () => ({getHitQueue:()=>({addPendingDamage: damage=>{p.damage=damage;}})}),
+    getCombat: () => ({reset: noop, getHitQueue:()=>({addPendingDamage: damage=>{p.damage=damage;}})}), getForceMovement: () => p.forceMovement ?? null,
     getUsername: () => 'Parity', getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
     performAnimation: a => p.animations.push(a.getId()), sendMessage: text => p.messages.push(text),
   }; p.manager = new DialogueManager(p); return p;
@@ -122,7 +122,7 @@ test('Garden uses native journal/tablet/translation interfaces and never auto-so
 test('Garden replays all27 captured typed answers, vines, full-inventory note recovery and reward on closing warning',()=>{
   const h=harness('GardenOfDeath'),p=player();h.quest.setStage(p,14);p.items.set(I.WORD_TRANSLATIONS,1);p.items.set(I.SECATEURS,1);
   for(const word of ['island','water','time','vessel','north'])translate(h,p,word);assert.equal(h.quest.getStage(p),16);
-  object(h,p,46434,1364,3637,'Climb-down');assert.equal(h.quest.getStage(p),18);h.tick(1);assert.equal(h.quest.getStage(p),20);
+  object(h,p,46434,1364,3637,'Climb-down');assert.equal(h.quest.getStage(p),20);h.tick(1);assert.equal(h.quest.getStage(p),20);
   object(h,p,46437,1375,10024,'Inspect');assert.equal(h.quest.getStage(p),22);assert.equal(p.items.get(I.DIRTY_NOTE_2),1);
   h.hooks.onItemOnObject[0]({player:p,objectId:46437,itemId:I.SECATEURS});h.tick(2);assert.equal(h.quest.getStage(p),22);h.tick(1);assert.equal(h.quest.getStage(p),24);assert.ok(p.animations.includes(2275));
   object(h,p,core.ObjectIdentifiers.STONE_TABLE_36,1373,10014);read(h,p,I.STONE_TABLET_7);assert.equal(h.quest.getStage(p),28);
@@ -140,6 +140,22 @@ test('Garden replays all27 captured typed answers, vines, full-inventory note re
   close(h,p,625);assert.equal(p.xp.length,1);assert.equal(p.log.filter(row=>/sendCamera(MoveTo|LookAt)/.test(row[0])).length,0);
 });
 
+test('Garden solves tablets 3 and 4 in the captured 106172/105966 orders without Arrive, Sun or Air',()=>{
+  for(const [third,fourth] of [[['east','make','south','no','yes','move'],['moon','mind','life','few','arrive','fire','death','air','sun','big','home']],[['no','arrive','yes','make','move','south','east'],['mind','few','death','fire','life','big','home','moon']]]){
+    const h=harness('GardenOfDeath'),p=player();h.quest.setStage(p,38);p.items.set(I.WORD_TRANSLATIONS,1);
+    p.attrs.set('garden-of-death:translations','island|water|time|vessel|north|west|poison|body|food|earth');
+    third.forEach((word,i)=>{translate(h,p,word);assert.equal(h.quest.getStage(p),i===third.length-1?40:38,word);});
+    h.quest.setStage(p,48);
+    fourth.forEach((word,i)=>{translate(h,p,word);assert.equal(h.quest.getStage(p),i===fourth.length-1?50:48,word);});
+  }
+});
+test('Garden vines squeeze one tile across the wall with the captured seq and sound',()=>{
+  const h=harness('GardenOfDeath'),p=player();h.quest.setStage(p,24);
+  p.moveTo(new core.Location(1375,10025,0));object(h,p,46437,1375,10024,'Squeeze-through');
+  assert.ok(p.messages.includes('You squeeze through the vines.'));assert.equal(p.forceMovement.getAnimation(),1237);assert.equal(p.forceMovement.getEnd().getY(),-1);assert.equal(p.forceMovement.getStart().getY(),10025);
+  h.tick(1);assert.equal(p.getLocation().getY(),10024);
+  object(h,p,46437,1375,10024,'Squeeze-through');assert.equal(p.forceMovement.getEnd().getY(),1);h.tick(1);assert.equal(p.getLocation().getY(),10025);
+});
 test('Garden keeps full-inventory searches retryable and migrates old completed saves without another reward',()=>{
   const h=harness('GardenOfDeath'),p=player();h.quest.setStage(p,6);p.full=true;object(h,p,core.ObjectIdentifiers.STONE_TABLE_35,1306,9885);assert.equal(h.quest.getStage(p),6);p.full=false;object(h,p,core.ObjectIdentifiers.STONE_TABLE_35,1306,9885);assert.equal(h.quest.getStage(p),8);
   const old=player();h.quest.setStage(old,7);old.attrs.set('quest.the_garden_of_death.words',(1<<28)-1);h.hooks.onPlayerLogin[0]({player:old});assert.equal(h.quest.getStage(old),56);assert.deepEqual(old.xp,[]);

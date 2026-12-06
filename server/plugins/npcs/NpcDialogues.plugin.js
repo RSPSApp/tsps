@@ -265,6 +265,16 @@ function listedSpeakerId(step, definition, speakerIdByName) {
   return ids.includes(named) ? named : ids[0];
 }
 
+/**
+ * The dialogue index entry for a talked-to actor: its own id, the spawned
+ * definition's id, a retired predecessor, or an indexed NPC of the same cache
+ * name (a multi-NPC form the dump never lists as a separate NPC).
+ */
+function indexEntryFor(index, { npcId, definitionId, predecessorId, sameNameId } = {}) {
+  return [npcId, definitionId, predecessorId, sameNameId]
+    .map((id) => index[String(id)]).find(Array.isArray) ?? [];
+}
+
 /** Transcript page name -> an NPC id that speaks it, so cutscene/paired speakers
  * get their own chathead instead of borrowing the NPC being talked to. */
 function speakerIdIndex(index, NpcDefinition) {
@@ -1604,6 +1614,7 @@ module.exports = {
   collectPageLines,
   collectPageOptions,
   collectMenuBefore,
+  indexEntryFor,
   speakerIdIndex,
   listedSpeakerId,
   register(api) {
@@ -1665,8 +1676,14 @@ module.exports = {
       const npcId = event.npcId;
       // A transform the index doesn't know (Dr Harlow 16277) falls back to the spawned parent (3480),
       // and a successor of a retired NPC (Captain Harlan 16821) to the NPC it replaced (3216).
-      const entries = [npcId, event.npc?.getId?.(), PREDECESSOR.get(npcId)]
-        .map((id) => index[String(id)]).find(Array.isArray) ?? [];
+      // A multi-NPC form the index never lists (Gnormadium's glider destinations 10445-10451)
+      // falls back to an indexed NPC of the same cache name, which carries its quest pages too.
+      const entries = indexEntryFor(index, {
+        npcId,
+        definitionId: event.npc?.getId?.(),
+        predecessorId: PREDECESSOR.get(npcId),
+        sameNameId: speakerIdByName.get(event.definition?.getName?.()),
+      });
       const pages = entries
         .map((entry) => ({ page: String(entry.page ?? "").replace(/^Transcript:/, ""), variants: Array.isArray(entry.variants) ? entry.variants : [] }))
         .filter((entry) => Object.hasOwn(data, entry.page));

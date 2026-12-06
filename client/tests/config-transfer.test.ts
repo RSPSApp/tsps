@@ -46,8 +46,8 @@ const SecretConfig = ConfigGroup("secretplugin", {
     token: ConfigItem({ name: "Token", default: "", secret: true }),
 });
 
-function manager(initial: Record<string, string> = {}) {
-    const storage = new MemoryStorage();
+function manager(initial: Record<string, string> = {}, supplied?: ConfigStorage) {
+    const storage = supplied ?? new MemoryStorage();
     for (const [key, value] of Object.entries(initial)) storage.setItem(key, value);
     const bus = new EventBus();
     const config = new ConfigManager(bus, storage);
@@ -66,8 +66,10 @@ function manager(initial: Record<string, string> = {}) {
         "rl.config.runelite.xpglobesplugin": "true",
         "rl.config.migrated.xpglobes": "true",
         "rl.config.secretplugin.token": "private",
+        "rl.config.rsprofile.player.label": "account tracking",
     });
-    const file = exportSettings(source.config, new Date("2026-12-01T12:00:00Z"));
+    source.storage.setItem("osrs.plugin.menu_swapper.v1", '{"swaps":{"left":{"option":"Trade","name":"Bob"}}}');
+    const file = exportSettings(source.config, new Date("2026-12-01T12:00:00Z"), source.storage);
     assert.equal(file.format, SETTINGS_TRANSFER_FORMAT);
     assert.equal(file.version, SETTINGS_TRANSFER_VERSION);
     assert.equal(file.exportedAt, "2026-12-01T12:00:00.000Z");
@@ -77,12 +79,15 @@ function manager(initial: Record<string, string> = {}) {
         { group: "transfer", key: "enabled", value: "false" },
         { group: "transfer", key: "label", value: "a.b" },
         { group: "transfer", key: "size", value: "55" },
-    ], "migrated flags and secret items are not exported");
+    ], "migrated flags, rsprofile tracking and secret items are not exported");
+    assert.deepEqual(file.stores, [
+        { key: "osrs.plugin.menu_swapper.v1", value: '{"swaps":{"left":{"option":"Trade","name":"Bob"}}}' },
+    ]);
 
     const target = manager({ "rl.config.transfer.size": "1", "rl.config.local.keep": "yes" });
     const changes: string[] = [];
     target.bus.subscribe(ConfigChanged, (event) => changes.push(`${event.getGroup()}.${event.getKey()}`));
-    const result = importSettings(target.config, serializeSettings(file));
+    const result = importSettings(target.config, serializeSettings(file), target.storage);
     assert.deepEqual(result, { applied: 5, skipped: 0 });
     assert.equal(target.config.getConfiguration("transfer", "enabled"), "false");
     assert.equal(target.config.getConfiguration("transfer", "size"), "55");
@@ -92,6 +97,9 @@ function manager(initial: Record<string, string> = {}) {
     assert.equal(target.config.getConfiguration("local", "keep"), "yes", "the import merges over local settings");
     assert.equal(target.config.getConfiguration("migrated", "xpglobes"), undefined);
     assert.equal(target.config.getConfiguration("secretplugin", "token"), undefined);
+    assert.equal(target.config.getConfiguration("rsprofile", "player.label"), undefined);
+    assert.equal(target.storage.getItem("osrs.plugin.menu_swapper.v1"),
+        '{"swaps":{"left":{"option":"Trade","name":"Bob"}}}');
     assert.ok(changes.includes("transfer.size"), "imported values post ConfigChanged");
 }
 
@@ -115,6 +123,37 @@ function manager(initial: Record<string, string> = {}) {
     assert.equal(target.config.getConfiguration("secretplugin", "token"), undefined);
     assert.equal(target.config.getConfiguration("transfer", "label"), "kept");
     assert.equal(target.config.getConfiguration("unknown", "value"), "forward-compatible");
+}
+
+// A full origin refuses the whole import and restores the values already written.
+class FullStorage extends MemoryStorage {
+    failOnKey: string | null = null;
+    override setItem(key: string, value: string): void {
+        if (key === this.failOnKey) {
+            const error = new Error("quota");
+            error.name = "QuotaExceededError";
+            throw error;
+        }
+        super.setItem(key, value);
+    }
+}
+{
+    const storage = new FullStorage();
+    storage.setItem("rl.config.transfer.label", "keep");
+    const target = manager({}, storage);
+    storage.failOnKey = "rl.config.transfer.size";
+    const text = serializeSettings({
+        format: SETTINGS_TRANSFER_FORMAT,
+        version: SETTINGS_TRANSFER_VERSION,
+        exportedAt: "",
+        entries: [
+            { group: "transfer", key: "label", value: "new" },
+            { group: "transfer", key: "size", value: "55" },
+        ],
+    });
+    assert.throws(() => importSettings(target.config, text), /storage is full/);
+    assert.equal(target.config.getConfiguration("transfer", "label"), "keep");
+    assert.equal(target.config.getConfiguration("transfer", "size"), undefined);
 }
 
 // An empty export is valid and imports nothing.
@@ -149,6 +188,9 @@ function manager(initial: Record<string, string> = {}) {
         entries: Array.from({ length: MAX_TRANSFER_ENTRIES + 1 }, () => ({ group: "a", key: "b", value: "c" })),
     })), /too many entries/);
     assert.throws(() => parseSettings("x".repeat(MAX_TRANSFER_BYTES + 1)), /too large/);
+    assert.throws(() => parseSettings(JSON.stringify({
+        format: SETTINGS_TRANSFER_FORMAT, version: 1, entries: [], stores: [{ key: "unknown", value: "x" }],
+    })), /unknown store/);
 }
 
 console.info("Client settings transfer round-trips, merges, filters and validates");

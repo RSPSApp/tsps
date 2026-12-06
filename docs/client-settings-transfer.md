@@ -23,7 +23,10 @@ chooses when the file moves.
 - It includes display and quality settings (`gpu`, `hd`, `performance`, camera, layout) and may
   include personal plugin text such as notes. Treat the file like a settings backup and do not
   share it.
-- It excludes the local `migrated.*` flags (they record one-shot migrations) and `secret` config
+- It includes Menu Entry Swapper's swaps from `osrs.plugin.menu_swapper.v1` under `stores`;
+  that plugin keeps its live data outside `rl.config.*`.
+- It excludes the local `migrated.*` flags (they record one-shot migrations), `rsprofile.*`
+  account-tracking data (XP Tracker and Run Energy writes it on page hide), and `secret` config
   items (for example an API token), which stay in the browser that owns them.
 
 The JSON shape is:
@@ -36,14 +39,21 @@ The JSON shape is:
   "entries": [
     { "group": "xpglobes", "key": "Orb size", "value": "55" },
     { "group": "runelite", "key": "xpglobesplugin", "value": "true" }
+  ],
+  "stores": [
+    { "key": "osrs.plugin.menu_swapper.v1", "value": "{\"swaps\":{}}" }
   ]
 }
 ```
 
 Import is a merge: every value in the file replaces the matching local value through
-`ConfigManager.setConfiguration`, so the settings UI and running plugins react immediately.
-Local settings the file does not mention stay as they are. The importer refuses malformed files,
-unknown versions, more than 4096 entries, values over 1 MiB and files over 4 MiB.
+`ConfigManager.setConfiguration`, then the client reloads. The reload is deliberate: Inventory
+Setups, Loot Tracker, tile packs and Menu Entry Swapper parse their data once in their
+constructors, so a running plugin would otherwise save its stale in-memory copy over the
+imported data. Local settings the file does not mention stay as they are. If storage is full,
+the importer restores everything it had written and reports that nothing was imported. It
+refuses malformed files, unknown versions, more than 4096 entries, values over 1 MiB and files
+over 4 MiB.
 
 ## Relationship to the game's own settings
 
@@ -56,7 +66,7 @@ no save path. It does not duplicate or replace the native settings.
 ## Tests
 
 - `client/tests/config-transfer.test.ts`: export/import round-trip, dotted key names, merge
-  behaviour, `migrated.*`/`secret` exclusion, `ConfigChanged`, empty files and every validation
-  limit.
-- `client/tests/settings-transfer-view.test.ts`: the view prepares an export and imports it
-  over changed local settings.
+  behaviour, `migrated.*`/`rsprofile.*`/`secret` exclusion, Menu Entry Swapper's store,
+  `ConfigChanged`, empty files, a full-storage rollback and every validation limit.
+- `client/tests/settings-transfer-view.test.ts`: the view prepares an export, imports it over
+  changed local settings and triggers the reload.

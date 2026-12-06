@@ -6,7 +6,16 @@ export const SETTINGS_TRANSFER_VERSION = 1;
 export const MAX_TRANSFER_ENTRIES = 4096;
 export const MAX_TRANSFER_VALUE_LENGTH = 1024 * 1024;
 export const MAX_TRANSFER_BYTES = 4 * 1024 * 1024;
-const LOCAL_ONLY_GROUP = "migrated";
+export const MAX_TRANSFER_STORES = 16;
+const LOCAL_ONLY_GROUPS = new Set(["migrated", "rsprofile"]);
+/** Non-`rl.config` stores that carry settings, e.g. Menu Entry Swapper's swaps. */
+export const TRANSFER_STORE_KEYS = ["osrs.plugin.menu_swapper.v1"] as const;
+export type SettingsTransferStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+export interface SettingsTransferStore {
+    key: string;
+    value: string;
+}
 
 export interface SettingsTransferEntry {
     group: string;
@@ -19,6 +28,8 @@ export interface SettingsTransferFile {
     version: number;
     exportedAt: string;
     entries: SettingsTransferEntry[];
+    /** Non-`rl.config` stores (menu swaps); absent in files from before this field. */
+    stores?: SettingsTransferStore[];
 }
 
 export interface SettingsImportResult {
@@ -31,21 +42,31 @@ export interface SettingsImportResult {
  * This is deliberately the whole config, including renderer/display settings: the file is
  * user-chosen, and the transfer view warns before it is applied on another device.
  */
-export function exportSettings(config: ConfigManager, now: Date = new Date()): SettingsTransferFile {
+export function exportSettings(
+    config: ConfigManager,
+    now: Date = new Date(),
+    storage?: SettingsTransferStorage,
+): SettingsTransferFile {
     const entries: SettingsTransferEntry[] = [];
     for (const full of config.getConfigurationKeys("")) {
         const split = splitStoredKey(full);
-        if (!split || split.group === LOCAL_ONLY_GROUP || isSecret(config, full)) continue;
+        if (!split || LOCAL_ONLY_GROUPS.has(split.group) || isSecret(config, full)) continue;
         const value = config.getConfiguration(split.group, split.key);
         if (value === undefined) continue;
         entries.push({ group: split.group, key: split.key, value });
     }
     entries.sort((a, b) => a.group.localeCompare(b.group) || a.key.localeCompare(b.key));
+    const stores: SettingsTransferStore[] = [];
+    for (const key of TRANSFER_STORE_KEYS) {
+        const value = storage?.getItem(key);
+        if (value !== undefined && value !== null) stores.push({ key, value });
+    }
     return {
         format: SETTINGS_TRANSFER_FORMAT,
         version: SETTINGS_TRANSFER_VERSION,
         exportedAt: now.toISOString(),
         entries,
+        ...(stores.length > 0 ? { stores } : {}),
     };
 }
 
@@ -58,20 +79,53 @@ export function serializeSettings(file: SettingsTransferFile): string {
  * and the settings UI and running plugins react. This is a merge: local settings the file does
  * not mention stay as they are.
  */
-export function importSettings(config: ConfigManager, text: string): SettingsImportResult {
+export function importSettings(
+    config: ConfigManager,
+    text: string,
+    storage?: SettingsTransferStorage,
+): SettingsImportResult {
     const file = parseSettings(text);
+    const rollback: Array<() => void> = [];
     let applied = 0;
     let skipped = 0;
-    for (const entry of file.entries) {
-        const full = `${entry.group}.${entry.key}`;
-        if (entry.group === LOCAL_ONLY_GROUP || isSecret(config, full)) {
-            skipped++;
-            continue;
+    try {
+        for (const entry of file.entries) {
+            const full = `${entry.group}.${entry.key}`;
+            if (LOCAL_ONLY_GROUPS.has(entry.group) || isSecret(config, full)) {
+                skipped++;
+                continue;
+            }
+            const previous = config.getConfiguration(entry.group, entry.key);
+            config.setConfiguration(entry.group, entry.key, entry.value);
+            rollback.push(() => {
+                if (previous === undefined) config.unsetConfiguration(entry.group, entry.key);
+                else config.setConfiguration(entry.group, entry.key, previous);
+            });
+            applied++;
         }
-        config.setConfiguration(entry.group, entry.key, entry.value);
-        applied++;
+        for (const store of file.stores ?? []) {
+            if (!storage) continue;
+            const previous = storage.getItem(store.key);
+            storage.setItem(store.key, store.value);
+            rollback.push(() => {
+                if (previous === null) storage.removeItem(store.key);
+                else storage.setItem(store.key, previous);
+            });
+        }
+        return { applied, skipped };
+    } catch (error) {
+        for (const undo of rollback.reverse()) {
+            try { undo(); } catch {}
+        }
+        const quota = error instanceof Error && (
+            error.name === "QuotaExceededError" ||
+            error.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+            (error as { code?: number }).code === 22 ||
+            (error as { code?: number }).code === 1014
+        );
+        if (quota) throw new Error("Nothing was imported: this browser's storage is full.");
+        throw error;
     }
-    return { applied, skipped };
 }
 
 /** Validates a settings file before anything is written. Throws a user-readable error. */
@@ -113,11 +167,35 @@ export function parseSettings(text: string): SettingsTransferFile {
         }
         entries.push(entry);
     }
+    let stores: SettingsTransferStore[] | undefined;
+    if (value.stores !== undefined) {
+        if (!Array.isArray(value.stores) || value.stores.length > MAX_TRANSFER_STORES) {
+            throw new Error("The settings file contains an invalid store list.");
+        }
+        stores = [];
+        for (const raw of value.stores) {
+            if (!isRecord(raw) || typeof raw.key !== "string" || typeof raw.value !== "string") {
+                throw new Error("The settings file contains an invalid store.");
+            }
+            if (!(TRANSFER_STORE_KEYS as readonly string[]).includes(raw.key)) {
+                throw new Error("The settings file contains an unknown store.");
+            }
+            if (raw.value.length > MAX_TRANSFER_VALUE_LENGTH) {
+                throw new Error("The settings file is too large.");
+            }
+            bytes += raw.key.length + raw.value.length + 8;
+            if (bytes > MAX_TRANSFER_BYTES) {
+                throw new Error("The settings file is too large.");
+            }
+            stores.push({ key: raw.key, value: raw.value });
+        }
+    }
     return {
         format: SETTINGS_TRANSFER_FORMAT,
         version: SETTINGS_TRANSFER_VERSION,
         exportedAt: typeof value.exportedAt === "string" ? value.exportedAt : "",
         entries,
+        ...(stores && stores.length > 0 ? { stores } : {}),
     };
 }
 

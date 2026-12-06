@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { exportSettings, importSettings, serializeSettings } from "@runelite/client/config/ConfigTransfer";
-import type { PluginManager } from "@runelite/client/plugins/PluginManager";
 
 /**
  * Moves `rl.config.*` settings between browser origins and devices as a JSON file or text.
@@ -11,19 +10,20 @@ import type { PluginManager } from "@runelite/client/plugins/PluginManager";
  */
 export function SettingsTransferView({
     configManager,
-    pluginManager,
     onBack,
+    onImported,
 }: {
     configManager: ConfigManager;
-    pluginManager: PluginManager;
     onBack: () => void;
+    /** Reloads the client so imported plugin data is read from storage, not a stale instance. */
+    onImported?: () => void;
 }): JSX.Element {
     const [text, setText] = useState("");
     const [status, setStatus] = useState("");
     const fileInput = useRef<HTMLInputElement>(null);
 
     const prepare = (): string => {
-        const file = exportSettings(configManager);
+        const file = exportSettings(configManager, new Date(), window.localStorage);
         const json = serializeSettings(file);
         setText(json);
         setStatus(`Prepared ${file.entries.length} settings. Copy or download the text.`);
@@ -74,14 +74,16 @@ export function SettingsTransferView({
             "other local settings are kept.",
         )) return;
         try {
-            const result = importSettings(configManager, text);
-            // Imported plugin on/off keys take effect now, not at the next boot.
-            void pluginManager.applyEnabledFromConfig();
+            const result = importSettings(configManager, text, window.localStorage);
             setStatus(
                 `Imported ${result.applied} settings` +
                 (result.skipped > 0 ? `; skipped ${result.skipped} local-only or secret entries.` : ".") +
-                " Graphics and worker settings may need a reload.",
+                " Reloading to load the imported plugin data.",
             );
+            // Some plugins parse their data once in their constructor (Inventory Setups, Loot
+            // Tracker, tile packs, Menu Entry Swapper); a reload before they can save avoids
+            // the imported values being replaced by a stale in-memory copy.
+            (onImported ?? (() => window.location.reload()))();
         } catch (error) {
             setStatus(error instanceof Error ? error.message : String(error));
         }

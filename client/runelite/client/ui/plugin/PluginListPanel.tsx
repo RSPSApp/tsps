@@ -70,11 +70,7 @@ export function PluginListPanel({
     }
     if (view.kind === "transfer") {
         return (
-            <SettingsTransferView
-                configManager={configManager}
-                pluginManager={pluginManager}
-                onBack={back}
-            />
+            <SettingsTransferView configManager={configManager} onBack={back} />
         );
     }
     if (view.kind === "plugin" && view.pluginClass.config) {

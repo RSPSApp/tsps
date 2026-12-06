@@ -6,7 +6,6 @@ import { JSDOM } from "jsdom";
 
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
-import { PluginManager } from "@runelite/client/plugins/PluginManager";
 import { SettingsTransferView } from "@runelite/client/ui/plugin/SettingsTransferView";
 
 async function main(): Promise<void> {
@@ -19,9 +18,9 @@ async function main(): Promise<void> {
     dom.window.confirm = () => true;
     const bus = new EventBus();
     const config = new ConfigManager(bus, dom.window.localStorage);
-    const plugins = new PluginManager(bus, config);
     const root = createRoot(document.getElementById("root")!);
     let back = 0;
+    let reloads = 0;
 
     const button = (label: string): HTMLButtonElement => {
         const found = [...document.querySelectorAll("button")]
@@ -35,8 +34,8 @@ async function main(): Promise<void> {
     await act(() => root.render(
         React.createElement(SettingsTransferView, {
             configManager: config,
-            pluginManager: plugins,
             onBack: () => { back++; },
+            onImported: () => { reloads++; },
         }),
     ));
 
@@ -59,6 +58,7 @@ async function main(): Promise<void> {
         config.setConfiguration("xpglobes", "Orb size", "60");
         await act(() => button("Import").click());
         assert.equal(config.getConfiguration("xpglobes", "Orb size"), "55");
+        assert.equal(reloads, 1, "a successful import reloads before plugins can overwrite it");
         assert.ok(document.body.textContent?.includes("Imported 2 settings"));
 
         const backButton = document.querySelector<HTMLButtonElement>(".rl-plugin-config-back")!;

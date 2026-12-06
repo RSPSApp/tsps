@@ -1,6 +1,6 @@
 /** The Knight's Sword: revision 240 capture 20260817T113003 and the OSRS Wiki. */
 module.exports = function registerKnightsSwordQuest(api) {
-  const { Skill, Equipment, Location, GameObject, ObjectManager, Animation, CountdownTask, TaskManager, World, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, NpcDialogue, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
+  const { Skill, Equipment, Location, GameObject, ObjectManager, Animation, CountdownTask, TaskManager, World, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, NpcDialogue, Item, ItemOnGroundManager, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const SQUIRE_NPC_ID = NpcIdentifiers.SQUIRE_14;
@@ -34,13 +34,12 @@ module.exports = function registerKnightsSwordQuest(api) {
   const CUPBOARD_CLOSED_ID = ObjectIdentifiers.CUPBOARD_8;
   const CUPBOARD_OPEN_ID = ObjectIdentifiers.CUPBOARD_9;
   // Capture 105344: open plays 536 + sound 58, shut 535 + sound 57; the pie eat box plays 2393.
-  // Capture 105412: Sir Vyvin catching the player plays 2739 with chathead anim 615.
+  // Capture 105412: Sir Vyvin catching the player uses chathead anim 615 and no sound; both turn to face.
   const CUPBOARD_OPEN_ANIM = 536;
   const CUPBOARD_SHUT_ANIM = 535;
   const CUPBOARD_OPEN_SOUND = 58;
   const CUPBOARD_SHUT_SOUND = 57;
   const PIE_EAT_SOUND = 2393;
-  const VYVIN_CAUGHT_SOUND = 2739;
   const VYVIN_ANGRY_ANIM = 615;
 
 
@@ -421,7 +420,7 @@ module.exports = function registerKnightsSwordQuest(api) {
       }
       if (stepId === PORTRAIT_GIVE_ACTION_ID) {
         if (quest.getStage(player) !== STAGE_FIND_PORTRAIT || !hasItem(player, PORTRAIT_ITEM_ID)) { event.end = true; event.handled = true; return; }
-        player.getInventory().deleteNumber(PORTRAIT_ITEM_ID, 1);
+        player.getInventory().deleteNumber(PORTRAIT_ITEM_ID, player.getInventory().getAmount(PORTRAIT_ITEM_ID)); // Wiki Portrait: Thurgo takes every copy
         quest.setStage(player, STAGE_FIND_MATERIALS);
         event.handled = true;
         return;
@@ -459,9 +458,10 @@ module.exports = function registerKnightsSwordQuest(api) {
     player.getDialogueManager().startDialogues(chain);
   }
 
-  // Capture 105412: Sir Vyvin's line (anim 615, sound 2739), then a statement.
-  function caughtByVyvin(player) {
-    player.getPacketSender().sendSound(VYVIN_CAUGHT_SOUND, 1, 0);
+  // Capture 105412: Sir Vyvin's line (anim 615), then a statement; player and Vyvin face each other.
+  function caughtByVyvin(player, vyvin) {
+    player.setPositionToFace?.(vyvin.getLocation());
+    vyvin.setPositionToFace?.(player.getLocation());
     const chain = new DialogueChainBuilder();
     chain.add(new NpcDialogue(0, SIR_VYVIN_NPC_ID, "HEY! Just WHAT do you THINK you are DOING??? STAY OUT of MY cupboard!", undefined, VYVIN_ANGRY_ANIM));
     chain.add(new StatementDialogue(1, "Maybe you need to get Sir Vyvin further away from his cupboard..."));
@@ -475,10 +475,6 @@ module.exports = function registerKnightsSwordQuest(api) {
       statement(player, "There is just a load of junk in here.");
       return;
     }
-    if (player.getInventory().isFull()) {
-      player.sendMessage("You need a free inventory space.");
-      return;
-    }
     for (const npc of World.getNpcs()) {
       if (npc.getId() !== SIR_VYVIN_NPC_ID) continue;
       const at = npc.getLocation();
@@ -488,7 +484,7 @@ module.exports = function registerKnightsSwordQuest(api) {
       const dx = target ? target.getX() - at.getX() : face?.getX() ?? 0;
       const dy = target ? target.getY() - at.getY() : face?.getY() ?? 0;
       if ((player.getLocation().getX() - at.getX()) * dx + (player.getLocation().getY() - at.getY()) * dy >= 0) {
-        caughtByVyvin(player);
+        caughtByVyvin(player, npc);
         return;
       }
     }
@@ -496,8 +492,9 @@ module.exports = function registerKnightsSwordQuest(api) {
     chain.add(new StatementDialogue(0, "You find a small portrait in here which you take."));
     chain.add(new ActionDialogue(1, { execute: () => {
       if (!hasItem(player, PORTRAIT_ITEM_ID) && quest.getStage(player) >= STAGE_FIND_PORTRAIT && !quest.isComplete(player)) {
+        // Capture 105412 tick 4473: a full inventory drops the portrait on the player's tile.
         if (!player.getInventory().isFull()) player.getInventory().adds(PORTRAIT_ITEM_ID, 1);
-        else player.getInventory().full();
+        else ItemOnGroundManager.registerNonGlobals(player, new Item(PORTRAIT_ITEM_ID, 1), player.getLocation().clone());
       }
       player.getDialogueManager().reset();
     } }));

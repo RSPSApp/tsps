@@ -11,11 +11,12 @@ before(async () => require('../dist/game/cache/CachePipeline').CachePipeline.ini
 let index = 300;
 
 function setup(module) {
-  const custom = new Map(), named = new Map(), objects = [], items = [], itemActions = [], logout = [], routes = [], variants = [], conditions = [], tasks = [], spawned = [], removed = [], worldNpcs = [];
+  const custom = new Map(), named = new Map(), objects = [], items = [], itemActions = [], logout = [], routes = [], variants = [], conditions = [], tasks = [], spawned = [], removed = [], worldNpcs = [], grounds = [];
   const core = { ...actualCore,
     CountdownTask: class { constructor(key, ticks, run) { Object.assign(this, { key, ticks, run }); } },
     TaskManager: { submit(task) { tasks.push(task); } }, World: { getNpcs: () => worldNpcs },
     ObjectManager: { deregister() {}, register() {} },
+    ItemOnGroundManager: { registerNonGlobals(owner, item, at) { grounds.push({ id: item.getId(), x: at.getX(), y: at.getY(), z: at.getZ() }); } },
   };
   const api = new Proxy({ core, persistAttribute() {},
     onCustomEvent(name, fn) { const handlers = custom.get(name) ?? []; handlers.push(fn); custom.set(name, handlers); },
@@ -58,7 +59,7 @@ function setup(module) {
   const action = (npcId, stepId) => { const e = { player, npcId, stepId }; api.emitCustomEvent('npc-dialogue:action', e); return e; };
   const line = (npcId, text, speaker) => { const e = { player, npcId, text, step: { speaker } }; api.emitCustomEvent('npc-dialogue:line', e); return e; };
   function runAt(ticks) { const matched = tasks.filter(task => task.ticks === ticks); for (const task of matched) tasks.splice(tasks.indexOf(task), 1); for (const task of matched) task.run(); }
-  return { api, core, quest, player, attrs, inventory, equipment, varbits, configs, xp, messages, animations, graphics, packets, spawned, removed, tasks, named, objects, items, itemActions, worldNpcs, routes,
+  return { api, core, quest, player, attrs, inventory, equipment, varbits, configs, xp, messages, animations, graphics, packets, grounds, spawned, removed, tasks, named, objects, items, itemActions, worldNpcs, routes,
     emit, action, line, runAt, current: () => current, variant: npcId => variants[0]({ player, npcId }),
     condition: (npcId, text) => conditions[0]({ player, npcId, text }), setMining(value) { mining = value; }, setCombat(value) { combat = value; }, setFull(value) { full = value; },
     logout() { for (const fn of logout) fn({ player }); },
@@ -179,13 +180,25 @@ test('Sir Vyvin stops a watched cupboard search; prior Giant Dwarf contact skips
   const h = setup('KnightsSword'); h.attrs.set('quest.giant_dwarf.pie', 1);
   h.emit('npc-dialogue:hook', { npcId: N.SQUIRE_14, hook: 'quest:the-knight-s-sword:start' }); assert.equal(h.quest.getStage(h.player), 2);
   h.quest.setStage(h.player, 5); h.player.moveTo(new h.core.Location(2985, 3336, 2));
-  h.worldNpcs.push({ getId: () => N.SIR_VYVIN, getLocation: () => new h.core.Location(2984, 3336, 2), getPositionToFace: () => h.player.getLocation() });
+  const faced = [];
+  h.player.setPositionToFace = (at) => faced.push(['player', at.getX(), at.getY()]);
+  h.worldNpcs.push({ getId: () => N.SIR_VYVIN, getLocation: () => new h.core.Location(2984, 3336, 2), getPositionToFace: () => h.player.getLocation(), setPositionToFace: (at) => faced.push(['vyvin', at.getX(), at.getY()]) });
   h.objects.find(o => o.name === 'Cupboard').actions.Search({ player: h.player, objectId: O.CUPBOARD_9 });
   assert.equal(h.inventory.get(I.PORTRAIT), undefined);
   const caught = h.current().getDialogues();
   assert.equal(caught.get(0).getNpcId(), N.SIR_VYVIN); assert.match(caught.get(0).getText(), /STAY OUT of MY cupboard!/);
   assert.match(caught.get(1).text ?? caught.get(1).getText?.() ?? '', /further away from his cupboard/);
-  assert.deepEqual(h.packets.filter(row => row.key === 'sendSound').map(row => row.args), [[2739, 1, 0]]);
+  assert.deepEqual(h.packets.filter(row => row.key === 'sendSound'), [], 'the catch has no sound (2739 in the capture was a drop)');
+  assert.deepEqual(faced, [['player', 2984, 3336], ['vyvin', 2985, 3336]]);
+});
+
+test('Knight portrait drops on the player tile with a full inventory; Thurgo takes every copy', () => {
+  const h = setup('KnightsSword'); h.quest.setStage(h.player, 5); h.player.moveTo(new h.core.Location(2984, 3335, 2)); h.setFull(true);
+  h.objects.find(o => o.name === 'Cupboard').actions.Search({ player: h.player, objectId: O.CUPBOARD_9 });
+  assert.equal(h.messages.length, 0); h.current().getDialogues().get(1).send(h.player);
+  assert.deepEqual(h.grounds, [{ id: I.PORTRAIT, x: 2984, y: 3335, z: 2 }]); assert.equal(h.inventory.get(I.PORTRAIT), undefined);
+  h.setFull(false); h.inventory.set(I.PORTRAIT, 2); h.action(N.THURGO, '3_D_pF');
+  assert.equal(h.inventory.get(I.PORTRAIT), 0); assert.equal(h.quest.getStage(h.player), 6);
 });
 
 test('Knight cupboard junk is a statement box; open and shut play the captured anims and sounds', () => {

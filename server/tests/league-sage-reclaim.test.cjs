@@ -201,3 +201,23 @@ test("the crystal of memories: the last teleport's origin, not from an instance,
   PM.emitCustomEvent("teleport:landed", { player: p, from: new core.Location(2834, 3335, 0), fromInstance: false, to: new core.Location(3200, 3200, 0) });
   assert.equal(p.getAttribute("league:memories") ?? null, null, "Entrana is not remembered");
 });
+
+test("Trailblazer League 2020: Last Recall hands out the crystal at a bank, and its Teleport-back returns with no cooldown, not from Entrana", (t) => {
+  const { p, messages } = leaguer(t, 2);
+  const tiers = data.leagues["2"].tiers;
+  const tier = tiers.findIndex((each) => each.relics.some((relic) => relic.key === "last-recall"));
+  const slot = tiers[tier].relics.findIndex((relic) => relic.key === "last-recall") + 1;
+  assert.equal(Unlock.unlock(p, tier, slot, { bankOpen: true }), true);
+  assert.equal(count(p, CRYSTAL), 1, "the pick delivered the crystal");
+  p.setAttribute("league:areas", Object.keys(require("../plugins/modes/data/league-areas.json").areas).map(Number)); // every area open
+  const land = (x, y) => PM.emitCustomEvent("teleport:landed", { player: p, from: new core.Location(x, y, 0), fromInstance: false, to: new core.Location(3200, 3200, 0) });
+  land(3213, 3428);
+  assert.deepEqual(p.getAttribute("league:memories"), { x: 3213, y: 3428, z: 0 });
+  land(2834, 3335); // Entrana: refused for 2020 too (Wiki: Last Recall (Trailblazer))
+  assert.deepEqual(p.getAttribute("league:memories"), { x: 3213, y: 3428, z: 0 }, "Entrana is not remembered");
+  const rub = () => PM.emitItemAction({ player: p, item: new core.Item(CRYSTAL, 1), itemId: CRYSTAL, slot: 0, clickType: 1, option: "Teleport-back", action: "Teleport-back", handled: false });
+  rub();
+  for (let i = 0; i < 12; i++) core.World.process();
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3213, 3428], `a real Teleport-back put the player on the remembered tile: ${JSON.stringify(messages.slice(-3))}`);
+  assert.ok((p.getAttribute("league:memories-ready") ?? 0) <= Date.now(), "and set no cooldown");
+});

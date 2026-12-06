@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 25 · ⚠️ passed with issues: 36 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 56 · untested: 68
+200 quests · ✅ passed: 26 · ⚠️ passed with issues: 35 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 56 · untested: 68
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -76,7 +76,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | Forgettable Tale... | untested |  |  |  |  |
 | [Garden of Tranquillity](garden-of-tranquillity/README.md) | 🔁 needs recheck | 2026-12-03 | agent | claude-opus-5-5 |  |
 | [Gertrude's Cat](gertrudes-cat/README.md) | ⚠️ passed with issues | 2026-11-24 | agent | claude-opus-5-5 | 1 |
-| [Getting Ahead](getting-ahead/README.md) | ⚠️ passed with issues | 2026-10-23 | agent |  | 3 |
+| [Getting Ahead](getting-ahead/README.md) | ✅ passed | 2026-12-05 | agent | claude-opus-5-5 | 3 |
 | [Ghosts Ahoy](ghosts-ahoy/README.md) | ⚠️ passed with issues | 2026-11-12 | agent | claude-opus-5-5 |  |
 | [Goblin Diplomacy](goblin-diplomacy/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  |  |
 | [Grim Tales](grim-tales/README.md) | untested |  |  |  |  |

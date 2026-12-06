@@ -5,7 +5,7 @@ status: passed-with-issues # passed | passed-with-issues | in-progress | failed 
 tested: 2026-12-05        # date of the latest run
 tester: agent             # agent | human | community
 model: claude-opus-5-5    # the model that ran it (agents), else leave empty
-commit: 994c4945bbc17e1c423d0d457dfe8723e5d03c0b
+commit: 8187d7854fb3bf5884810826532e0ed68272d888
 cache: osrs-242_2026-11-03
 start: checkpoint         # fresh | checkpoint (say from which stage under Runs)
 travel: travel_to         # travel_to | walk_to | manual; never ::tele after the start

@@ -267,12 +267,13 @@ function listedSpeakerId(step, definition, speakerIdByName) {
 
 /**
  * The dialogue index entry for a talked-to actor: its own id, the spawned
- * definition's id, a retired predecessor, or an indexed NPC of the same cache
- * name (a multi-NPC form the dump never lists as a separate NPC).
+ * definition's id, a retired predecessor, the spawned parent, or an indexed
+ * child of that parent (a multi-NPC form the dump never lists as a separate NPC).
  */
-function indexEntryFor(index, { npcId, definitionId, predecessorId, sameNameId } = {}) {
-  return [npcId, definitionId, predecessorId, sameNameId]
-    .map((id) => index[String(id)]).find(Array.isArray) ?? [];
+function indexEntryFor(index, { npcId, definitionId, predecessorId, parentId, transformIds = [] } = {}) {
+  return [npcId, definitionId, predecessorId, parentId, ...transformIds]
+    .map((id) => (id === undefined ? undefined : index[String(id)]))
+    .find(Array.isArray) ?? [];
 }
 
 /** Transcript page name -> an NPC id that speaks it, so cutscene/paired speakers
@@ -1676,13 +1677,20 @@ module.exports = {
       const npcId = event.npcId;
       // A transform the index doesn't know (Dr Harlow 16277) falls back to the spawned parent (3480),
       // and a successor of a retired NPC (Captain Harlan 16821) to the NPC it replaced (3216).
-      // A multi-NPC form the index never lists (Gnormadium's glider destinations 10445-10451)
-      // falls back to an indexed NPC of the same cache name, which carries its quest pages too.
+      // An unindexed child of a multi-NPC (Gnormadium's glider destinations 10445-10451 under
+      // parent 1359) falls back to an indexed child of that same clicked parent, never to an
+      // unrelated NPC that merely shares its cache name.
+      const parentId = event.npc?.getRealId?.() ?? npcId;
+      // A dialogue-only test may register this plugin before the cache is loaded; play always has it.
+      const transforms = api.core.CachePipeline?.isInitialized?.() === false
+        ? undefined
+        : api.core.CacheDefinitions.getNpc(parentId)?.transforms;
       const entries = indexEntryFor(index, {
         npcId,
         definitionId: event.npc?.getId?.(),
         predecessorId: PREDECESSOR.get(npcId),
-        sameNameId: speakerIdByName.get(event.definition?.getName?.()),
+        parentId,
+        transformIds: Array.isArray(transforms) ? transforms : [],
       });
       const pages = entries
         .map((entry) => ({ page: String(entry.page ?? "").replace(/^Transcript:/, ""), variants: Array.isArray(entry.variants) ? entry.variants : [] }))

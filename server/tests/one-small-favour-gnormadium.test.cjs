@@ -55,3 +55,49 @@ test("the pilot forms are the cache's Gnormadium transforms", () => {
     assert.equal(definition.getName(), "Gnormadium Avlafrim", `npc ${npcId}`);
   }
 });
+
+/** Register the real dialogue runtime and route its variant choice to the quest handler. */
+function dialogueHandlers(t) {
+  const handlers = {};
+  const api = new Proxy({
+    core,
+    onCustomEvent(name, handler) { handlers[name] = handler; },
+  }, { get: (object, key) => object[key] ?? (() => {}) });
+  require("../plugins/npcs/NpcDialogues.plugin").register(api);
+  t.mock.method(PluginManager, "emitNpcDialogueVariant", (context) => variant(context));
+  return handlers;
+}
+
+function startNpc(player, npcId, parentId) {
+  let steps = null;
+  const request = {
+    player,
+    npc: { getId: () => npcId, getRealId: () => parentId },
+    npcId,
+    select: (value) => { steps = value; return []; },
+    handled: false,
+  };
+  const { CacheDefinitions } = core;
+  assert.equal(CacheDefinitions.getNpc(parentId)?.transforms?.includes(npcId) || parentId === npcId, true,
+    `${npcId} is a child of ${parentId}`);
+  return { request, steps: () => steps };
+}
+
+test("Talk-to on an unindexed glider child reaches the quest transcript through its clicked parent", (t) => {
+  const handlers = dialogueHandlers(t);
+  const player = new Player(null);
+  player.setAttribute(STAGE_ATTRIBUTE, STAGE_RANTZ);
+  const { request, steps } = startNpc(player, 10445, 1359);
+  handlers["npc-dialogue:start"](request);
+  assert.ok(steps(), "the transcript resolves for the unindexed child");
+  assert.ok(JSON.stringify(steps()).includes("Rantz said I should help you finish this project."));
+});
+
+test("an unrelated NPC sharing a cache name keeps its own transcript", (t) => {
+  const handlers = dialogueHandlers(t);
+  const { request, steps } = startNpc(new Player(null), 3298, 3298);
+  handlers["npc-dialogue:start"](request);
+  const text = JSON.stringify(steps());
+  assert.ok(text.includes("Hello, how's it going?"), "the generic Man conversation plays");
+  assert.ok(!text.includes("What? Can't you see I'm busy?"), "it does not borrow Avan's page");
+});

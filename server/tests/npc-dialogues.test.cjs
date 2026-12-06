@@ -57,15 +57,15 @@ test('canonical speaker names take precedence over earlier transcript aliases', 
   assert.equal(speakers.get('Hops (Biohazard)'), 20);
 });
 
-test('an unindexed multi-NPC form uses an indexed NPC of the same cache name', () => {
+test('an unindexed multi-NPC child uses an indexed child of the clicked parent', () => {
   const page = [{ page: 'Transcript:One Small Favour', variants: ['the-various-favours-are-asked-helping-gnormadium-with-the-gnome-glider'] }];
   const index = { 7516: page, 10445: [{ page: 'Transcript:Other NPC' }] };
   // The clicked id itself wins when the dump does list it.
-  assert.equal(indexEntryFor(index, { npcId: 10445, definitionId: 10445, sameNameId: 7516 }), index[10445]);
-  // An unlisted glider form reaches the indexed form's quest page.
-  assert.equal(indexEntryFor(index, { npcId: 10446, definitionId: 10446, sameNameId: 7516 }), page);
-  // Without any indexed name it stays empty rather than borrowing a stranger's transcript.
-  assert.deepEqual(indexEntryFor(index, { npcId: 10447, definitionId: 10447 }), []);
+  assert.equal(indexEntryFor(index, { npcId: 10445, definitionId: 10445, transformIds: [7516] }), index[10445]);
+  // An unlisted glider form reaches the indexed child of its parent.
+  assert.equal(indexEntryFor(index, { npcId: 10446, definitionId: 10446, parentId: 1359, transformIds: [7516, 7517] }), page);
+  // No indexed child means no transcript: an unrelated NPC sharing a name never borrows one.
+  assert.deepEqual(indexEntryFor(index, { npcId: 3298, definitionId: 3298, transformIds: [] }), []);
 });
 
 test('prose conditions take their first branch and dead jumps fall through', () => {

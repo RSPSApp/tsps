@@ -145,7 +145,7 @@
     "skillingProdigy": {"league": 2, "key": "skilling-prodigy", "levelBoost": 12, "combatSkills": ["ATTACK", "DEFENCE", "STRENGTH", "HITPOINTS", "RANGED", "PRAYER", "MAGIC", "SAILING"]},
     "treasureSeeker2020": {"league": 2, "key": "treasure-seeker", "clueOneIn": 20, "vesselMultiplier": 10, "implingJars": false, "maxCasketRolls": false, "_perks": "Wiki, Treasure Seeker (Trailblazer League 2020): NPC drops, clue vessels, scroll boxes and the fewest steps only; the impling-jar clue chance and maximum casket rolls are Reloaded's"},
     "quickShot": {"league": 2, "key": "quick-shot", "accuracyMultiplier": 2, "pvpAccuracyMultiplier": 1.5, "damageMultiplier": 1.1, "saveChance": 0.9, "unsaved": ["CHINCHOMPA", "RED_CHINCHOMPA", "CHINCHOMPA_2", "RED_CHINCHOMPA_2", "BLACK_CHINCHOMPA"], "_unsaved": "Wiki: 90% of ammunition is saved when using ranged weapons, excluding chinchompas"},
-    "fluidStrikes": {"league": 2, "key": "fluid-strikes", "accuracyMultiplier": 1.25},
+    "fluidStrikes": {"league": 2, "key": "fluid-strikes", "accuracyMultiplier": 1.25, "damageTakenMultiplier": 0.85, "regenMultiplier": 4, "_regen": "Wiki: hitpoints regenerate four times as fast, stacking with Rapid Heal (8 a minute) but not with a Hitpoints or Max cape (4 a minute). The 15% cut is on the combat hits taken that are not fatal (the Wiki, Changes 4 November 2020: no reduction when the damage is fatal); it is decided when the hit is rolled, so a poison tick or another hit landing first can change whether it was fatal."},
     "doubleCast": {"league": 2, "key": "double-cast", "saveChance": 0.9, "accuracyMultiplier": 2.25, "pvpAccuracyMultiplier": 1.5, "bindAttackBonus": 60, "bindVoidBonus": 20, "_bind": "Wiki, Trailblazer League (2020)/Relics: binding and ice spells have 100% accuracy against creatures with +60 Magic attack bonus (+20 in Void mage)", "bindSpells": ["BIND", "SNARE", "ENTANGLE", "ICE_RUSH", "ICE_BURST", "ICE_BLITZ", "ICE_BARRAGE"]},
     "archersEmbrace": { "league": 4, "key": "archers-embrace", "accuracyMultiplier": 2, "extraProjectileChance": 0.1, "ammoSaveChance": 0.9, "boltProcMultiplier": 2 },
     "brawlersResolve": { "league": 4, "key": "brawlers-resolve", "accuracyMultiplier": 1.5, "defenceMultiplier": 1.5, "doubleDamageChance": 0.1, "chargeSaveChance": 0.9, "immuneStatuses": ["poison", "venom", "dragonfire"] },
@@ -282,6 +282,19 @@
       "freeItems": ["RUNE_POUCH", "HERB_SACK", "LOOTING_BAG"], "bonusKill": 100, "bonusXp": [1000, 15000]
     },
     "_itemsComment": "The item and teleport relics (docs/leagues.md). Wiki numbers unless marked ours: the menus' grouping and wording, the tool leprechauns named after their nearest fairy ring, the banker's note's default quantities (all) and its Toggle (Activate between noting and unnoting) are ours; Reloaded's extra pick comes from tiers 1-3 (tier indexes 0-2).",
+    "botanist": {
+      "league": 2, "key": "the-botanist", "secondarySaveChance": 0.95, "farmingMultiplier": 2,
+      "_note": "Wiki: potions come as their four-dose version, 95% chance to save the secondary (Friendly Forager's mix, with this chance); boosts above base do not drain. Doubled farming resources are done; farming ticks every minute are not (the growth clock is the world's)."
+    },
+    "unnaturalSelection": {
+      "league": 2, "key": "unnatural-selection", "superiorOneIn": 25, "superiorRolls": 6, "taskChoices": 100,
+      "_taskOffer": "Wiki: you choose your assignment. Ours: Culling Spree's offer (Offer.Slayer.js) with every task the master could give listed five to a page; the count stays the master's own roll (the Wiki gives the relic no count choice)."
+    },
+    "eternalJeweller": {
+      "league": 2, "key": "eternal-jeweller",
+      "_pieces": "The Jewellery plugin's pieces that spend no charge (Wiki, Eternal Jeweller): dueling, returning, games, skills, passage, slayer, glory (and trimmed), Digsite pendant, combat bracelet and the ring of wealth (its teleports are RingOfWealth.plugin.js's, which asks `jewellery:use-charge` with key `wealth`). Burning amulets are not listed.",
+      "pieces": ["dueling", "returning", "games", "skills", "passage", "slayer", "glory", "glory_trimmed", "digsite", "combat", "wealth"]
+    },
     "fairysFlight": { "league": [2, 4, 5, 6], "key": "fairys-flight", "aliases": ["nature-s-accord"], "toolName": "Fairy mushroom",
       "cast": { "tick": 0, "landTick": 3, "animation": "human_fairy_vanish", "graphic": "fairy_flower_ring", "sound": 1098, "source": "rsprox 234/3275: the spirit tree pick" },
       "completes": { "4": ["Tree Gnome Village"], "5": ["Tree Gnome Village"], "6": ["Tree Gnome Village"] }, "completes$source": "Wiki: Fairy's Flight (Trailblazer Reloaded, Raging Echoes), Nature's Accord (Demonic Pacts); not Trailblazer 2020's, whose Tree Gnome Village completes with the Kandarin unlock (Trailblazer League (2020)/Guide/Quests)" },
@@ -528,8 +541,9 @@
               "name": "Eternal Jeweller",
               "icon": 4,
               "description": "- Grants a ring of dueling, ring of returning, ring of wealth, games necklace, skills necklace and necklace of passage; they and several other teleport items no longer use charges.",
-              "grants": [],
-              "_note": "No effect yet."
+              "grants": [2552, 21129, 11980, 3853, 11968, 21146],
+              "requiresBank": true,
+              "_note": "The master scroll book's charges are not done (it is not a Jewellery piece here)."
             },
             {
               "key": "last-recall",
@@ -560,7 +574,7 @@
               "icon": 6,
               "description": "- Melee weapons attack twice as fast, with +25% accuracy.<br><br>- 15% less damage taken from non-lethal sources, and hitpoints regenerate four times as fast.",
               "grants": [],
-              "_note": "The 15% damage reduction and the faster hitpoint regeneration are not done."
+              "_note": "Done: the 15% damage reduction on combat hits that are not fatal, and 4x hitpoint regeneration (not stacking with the cape's)."
             },
             {
               "key": "double-cast",
@@ -590,7 +604,7 @@
               "icon": 10,
               "description": "- You choose your Slayer assignment.<br><br>- Superior slayer monsters appear 1 in 25 and always drop a clue if they can, rolling their standard drop table six times.",
               "grants": [],
-              "_note": "No effect yet."
+              "_note": "Choice, 1 in 25, the guaranteed clue and six rolls."
             }
           ]
         },
@@ -604,7 +618,7 @@
               "icon": 14,
               "description": "- Farming ticks occur every minute, and farming resources are doubled.<br><br>- Potions are made as their four-dose version, with a 95% chance to save the secondary; boosts above base do not drain.",
               "grants": [],
-              "_note": "No effect yet."
+              "_note": "Four-dose potions, 95% secondary saving and no boost decay and doubled farming picks; farming ticks every minute are not done."
             },
             {
               "key": "infernal-gathering",

@@ -419,6 +419,11 @@ export class InputManager {
      */
     private touchTapReleaseAfterFrames: number = 0;
     private touchWidgetDragging = false;
+    /**
+     * This gesture may open the soft keyboard, so its default is kept: Safari 27 only opens the
+     * keyboard from the tap's click, and cancelling the touch suppresses that click.
+     */
+    private keyboardClickPending = false;
 
     // === Keyboard State ===
 
@@ -466,6 +471,13 @@ export class InputManager {
     onCanvasTouchStart?: (x: number, y: number) => TouchItemDrag;
     /** A stationary tap inside the real touchend event, where iOS permits keyboard focus. */
     onCanvasTouchTap?: (x: number, y: number) => void;
+    /**
+     * True when the gesture starting here can open the soft keyboard. Its touch default is kept
+     * so the browser delivers the compatibility click that Safari 27 requires for keyboard focus.
+     */
+    onCanvasTapKeepsDefault?: (x: number, y: number) => boolean;
+    /** The compatibility click of a keyboard tap (canvas coordinates), before any frame runs. */
+    onCanvasTapClick?: (x: number, y: number) => void;
     onCanvasTouchCancel?: () => void;
 
     // === Delta tracking for camera ===
@@ -539,6 +551,7 @@ export class InputManager {
         element.addEventListener("touchcancel", this.onTouchCancel, nonPassive);
         element.addEventListener("contextmenu", this.onContextMenu);
         element.addEventListener("focusout", this.onFocusOut);
+        element.addEventListener("click", this.onClick);
     }
 
     cleanUp() {
@@ -561,6 +574,7 @@ export class InputManager {
         this.element.removeEventListener("touchcancel", this.onTouchCancel);
         this.element.removeEventListener("contextmenu", this.onContextMenu);
         this.element.removeEventListener("focusout", this.onFocusOut);
+        this.element.removeEventListener("click", this.onClick);
         this.cancelRightGesture();
         this.removeDocumentGrab();
         this.touchAdapter.destroy();
@@ -943,6 +957,12 @@ export class InputManager {
      * Mouse button pressed - OSRS GameApplet.mousePressed
      */
     private onMouseDown = (event: MouseEvent) => {
+        // The compatibility mousedown of a keyboard tap would move focus back to the canvas and
+        // hide the keyboard; cancel its default and keep it out of the game.
+        if (this.keyboardClickPending) {
+            event.preventDefault();
+            return;
+        }
         if (this.filterInput("mousePressed", event)) return;
         if (!this.element) return;
         if (this.shouldSuppressSyntheticMouse()) return;
@@ -1287,6 +1307,7 @@ export class InputManager {
         // Two-finger pinch gesture starts here, from game-surface fingers only.
         if (game.length === 2) {
             this.touchAdapter.onCancel();
+            this.keyboardClickPending = false;
             this.isPinching = true;
             const distance = this.getTouchDistance(game[0], game[1]);
             this.pinchStartDistance = distance;
@@ -1313,8 +1334,13 @@ export class InputManager {
         try {
             widgetDrag = this.onCanvasTouchStart?.(x, y) ?? false;
         } catch {}
+        let keepsDefault = false;
+        try {
+            keepsDefault = this.onCanvasTapKeepsDefault?.(x, y) ?? false;
+        } catch {}
+        this.keyboardClickPending = keepsDefault && widgetDrag === false;
         this.touchAdapter.onFingerDown(x, y, this.lastInputTimeMs, false, widgetDrag);
-        event.preventDefault();
+        if (!this.keyboardClickPending) event.preventDefault();
     };
 
     private onTouchMove = (event: TouchEvent) => {
@@ -1354,6 +1380,12 @@ export class InputManager {
         if (game.length === 1 && !this.isPinching) {
             const [x, y] = getMousePos(this.element, game[0]);
             this.touchAdapter.onFingerMove(x, y, this.lastInputTimeMs);
+            // A keyboard tap keeps the browser's default until it stops being a tap, so the
+            // browser can still deliver its click. Once it drags, cancel like any other touch.
+            if (this.keyboardClickPending) {
+                if (this.touchAdapter.isTapPending()) return;
+                this.keyboardClickPending = false;
+            }
         }
         event.preventDefault();
     };
@@ -1367,6 +1399,7 @@ export class InputManager {
         const game = this.gameTouches(event);
         if (this.isPinching && game.length < 2) {
             this.isPinching = false;
+            this.keyboardClickPending = false;
             this.pinchStartDistance = 0;
             this.lastPinchDistance = 0;
             // If one game finger remains, start a fresh one-finger gesture: it may orbit the camera,
@@ -1387,26 +1420,41 @@ export class InputManager {
         // (movement joystick) must not cancel an active camera drag or tap.
         const ended = Array.from(event.changedTouches).find((touch) => touch.target === this.element);
         if (ended && this.element) {
+            // Keep the default only for a keyboard tap: its compatibility click is what opens
+            // the keyboard in Safari 27, where focus from touchend alone does not.
+            const keepsDefault = this.keyboardClickPending && this.touchAdapter.isTapPending();
+            if (!keepsDefault) this.keyboardClickPending = false;
             const [x, y] = getMousePos(this.element, ended);
             this.touchAdapter.onFingerUp(x, y, this.lastInputTimeMs);
-        } else {
-            // Only a HUD finger lifted; the game gesture, if any, is untouched.
-            return;
+            // Reset touch scroll tracking (but keep velocity for momentum)
+            this.prevTouchY = -1;
+            this.prevTouchTime = 0;
+            // Note: touchScrollVelocityY is intentionally kept for momentum scrolling
+            if (!keepsDefault) event.preventDefault();
         }
-
-        // Reset touch scroll tracking (but keep velocity for momentum)
-        this.prevTouchY = -1;
-        this.prevTouchTime = 0;
-        // Note: touchScrollVelocityY is intentionally kept for momentum scrolling
-        event.preventDefault();
+        // Only a HUD finger lifted; the game gesture, if any, is untouched.
     };
 
     private onTouchCancel = (event: TouchEvent) => {
         this.touchAdapter.onCancel();
+        this.keyboardClickPending = false;
         this.isPinching = false;
         this.touchScrollVelocityY = 0;
         this.isTouchScrolling = false;
         event.preventDefault();
+    };
+
+    /**
+     * The compatibility click of a keyboard tap. Safari 27 shows the soft keyboard only for a
+     * focus made inside the click, not inside touchend, so this focuses before the next frame.
+     */
+    private onClick = (event: MouseEvent) => {
+        if (!this.keyboardClickPending || !this.element) return;
+        this.keyboardClickPending = false;
+        const [x, y] = getMousePos(this.element, event);
+        try {
+            this.onCanvasTapClick?.(x, y);
+        } catch {}
     };
 
     private onContextMenu = (event: MouseEvent) => {

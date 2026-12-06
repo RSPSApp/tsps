@@ -40,9 +40,9 @@ export class MobileChatKeyboard {
     }
 
     /**
-     * Focus from the touchend of the chatbox input line. A server-run search may already have
-     * focused the input outside a gesture, which iOS accepts without opening the keyboard;
-     * blurring first makes the in-gesture focus show it.
+     * Focus from a user activation (the tap's touchend or its compatibility click). A server-run
+     * search may already have focused the input outside a gesture, which iOS accepts without
+     * opening the keyboard; blurring first makes the in-gesture focus show it.
      */
     showFromGesture(): void {
         if (!this.canShow()) return;

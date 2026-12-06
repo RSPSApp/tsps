@@ -16,8 +16,12 @@ is focused, the gameplay viewport follows the keyboard-shrunk visual viewport so
 stays in view. Forced-landscape sizing follows the smaller viewport while keeping its current
 rotation. Login fields keep their stable layout while the keyboard is open.
 The keyboard button focuses the input synchronously inside the tap's `touchend` event: WebKit
-[grants user activation on touchend](https://webkit.org/blog/13862/the-user-activation-api/),
-and the later clientscript frame cannot summon the iOS keyboard on its own.
+[grants user activation on touchend](https://webkit.org/blog/13862/the-user-activation-api/).
+Safari 27 (iOS 27) no longer opens the keyboard for that focus, though; it only opens it from the
+tap's compatibility `click`. On iOS the keyboard-tap gesture therefore keeps its touch default so
+the click is delivered, a synthetic `mousedown` cannot move focus back to the canvas, and the
+click refocuses the input before the clientscript frame runs. A "Show keyboard" context-menu row
+is recognised the same way, because its option also runs in the later frame.
 Menu cleanup preserves focus on that input so subsequent frames cannot dismiss the keyboard.
 The bridge initializes an unset chat-keyboard toggle to closed before the tap's script runs and
 clears it on explicit hide, so the first tap and taps after closing both open chat.

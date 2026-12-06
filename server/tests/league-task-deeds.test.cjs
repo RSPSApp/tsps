@@ -4975,3 +4975,22 @@ for (const type of [2, 4, 5]) test(`Check a grown Magic Tree in Lumbridge: the p
   check(3193, 3233, "MAGIC");
   assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));
 });
+
+test("Trailblazer Reloaded: transform into Uri, flex by The Guns, talk to a cat", async (t) => {
+  core.RegionManager.loadMapFiles(3210, 3420);
+  const f = pactsCharacter(t, [3210, 3420, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  const sender = f.player.getPacketSender();
+  sender.sendVarbit(core.CacheDefinitions.getVarbitId("emote_uri_transform"), 1);
+  sender.sendVarbit(core.CacheDefinitions.getVarbitId("emote_flex"), 1);
+  await emote(f, 45);
+  assert.ok(done(f, "transform-into-uri"), f.messages.join(" | "));
+  await emote(f, 40);
+  assert.ok(!done(f, "flex-in-front-of-the-guns"), "no Guns beside you");
+  const guns = npcAt(t, f, "'The Guns'", 2, 0);
+  await emote(f, 40);
+  assert.ok(done(f, "flex-in-front-of-the-guns"), `${guns ? "beside The Guns" : ""} ${f.messages.slice(-3)}`);
+  const cat = npcBeside(t, f, "Cat", "talk-to");
+  await send(f, { type: "npc_option", index: cat.npc.getIndex(), clickType: cat.clickType }, 4);
+  assert.ok(done(f, "have-a-conversation-with-a-cat"), f.messages.join(" | "));
+});

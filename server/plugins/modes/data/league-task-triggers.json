@@ -600,7 +600,10 @@
     "check-a-grown-magic-tree-in-lumbridge": {"kind": "check-health", "crops": ["MAGIC"], "place": "lumbridge-tree-patch", "count": 1},
     "chop-a-log-from-a-potato-tree": {"kind": "deed", "event": "woodcutting:success", "place": "potato-trees", "count": 1},
     "steal-a-diamond-in-dorgesh-kaan": {"kind": "deed", "event": "thieving:dorgesh-chest-looted", "items": ["Uncut diamond"], "count": 1},
-    "kill-6-cows-in-10-seconds": {"kind": "kill", "npcs": ["Cow"], "window": {"count": 6, "ticks": 16}}
+    "kill-6-cows-in-10-seconds": {"kind": "kill", "npcs": ["Cow"], "window": {"count": 6, "ticks": 16}},
+    "transform-into-uri": {"kind": "emote", "slots": [45], "count": 1},
+    "flex-in-front-of-the-guns": {"kind": "emote", "slots": [40], "near": {"npcs": ["'The Guns'"], "distance": 3}, "count": 1},
+    "have-a-conversation-with-a-cat": {"kind": "npc-op", "npcs": ["Cat"], "option": "talk-to", "count": 1}
   },
   "5": {
     "pickpocket-a-varrock-guard": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [11911, 11912, 11913, 11914, 11915, 11916, 11917]}, "area": 1, "count": 1},

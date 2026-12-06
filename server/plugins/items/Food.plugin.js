@@ -142,6 +142,7 @@ function answerContainer(request) {
 }
 
 const FOOD_SKILL_DELAY = 3;
+// Wiki (Tick manipulation): only the cooked karambwan; other combo foods (battas, crunchies, paddlefish...) delay by 3.
 const KARAMBWAN_SKILL_DELAY = 2;
 
 function eatDelay(food, bite) {
@@ -401,7 +402,7 @@ function eat(event) {
   player.getPacketSender().sendInterfaceRemoval();
   player.getSkillManager().stopSkillable();
   // Wiki Tick_manipulation: eating delays the skilling timer by 3 ticks, a cooked karambwan by 2.
-  SkillActions.delaySkilling(pluginApi, player, food.combo ? KARAMBWAN_SKILL_DELAY : FOOD_SKILL_DELAY);
+  SkillActions.delaySkilling(pluginApi, player, itemId === core.ItemIdentifiers.COOKED_KARAMBWAN ? KARAMBWAN_SKILL_DELAY : FOOD_SKILL_DELAY);
   // A drink sends the liquid sound, as potions do (rsprox captures: bottle of wine and fruit blast send
   // 2401, rec 20261111T225402-5ab63b4 ticks 26 and 37).
   core.Sounds.sendSound(player, food.option === "Drink" ? core.Sound.DRINK : core.Sound.FOOD_EAT);

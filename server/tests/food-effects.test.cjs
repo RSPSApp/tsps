@@ -282,6 +282,19 @@ test("a karambwan follows food in the same tick; a fast pie's 1-tick delay ends 
   assert.deepEqual(pie.messages, ["spam: You eat half the meat pie.", "spam: It heals some health."]);
 });
 
+test("eating delays skilling 3 ticks, the cooked karambwan 2, and a combo food that is no karambwan 3 (Wiki: Tick manipulation)", () => {
+  const delays = (name) => {
+    const player = createPlayer({ hp: 10 });
+    const before = customEvents.length;
+    player.give(0, id(name));
+    player.eat(0);
+    return customEvents.slice(before).filter((event) => event.name === "skills:delay").map((event) => event.request.ticks);
+  };
+  assert.deepEqual(delays("SHARK"), [3]);
+  assert.deepEqual(delays("COOKED_KARAMBWAN"), [2]);
+  assert.deepEqual(delays("CHOCOLATE_BOMB"), [3]);
+});
+
 test("boosts and effects: wild pie, summer pie, jangerberries", () => {
   const player = createPlayer();
   player.give(0, id("WILD_PIE"));

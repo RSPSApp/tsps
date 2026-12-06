@@ -54,3 +54,17 @@ test("the covered pieces are free for the relic's owner only; burning amulets ar
   assert.equal(charged(character(4, 2), "dueling"), true, "Trailblazer Reloaded has no such relic");
   assert.equal(charged(new Player(null), "dueling"), true, "a main character");
 });
+
+test("Unnatural Selection offers every task with a typed count, and superiors 1 in 25, for its owner only", () => {
+  require("../plugins/modes/leaguerelics/UnnaturalSelection.LeagueRelics")({ onCustomEvent: (name, handler) => (hooks[name] = handler) });
+  const offer = (player) => { const r = { player, choices: 0, amount: null }; hooks["slayer:task-offer"](r); return r; };
+  const owner = new Player(null);
+  leagueOfPlayers.set(owner, 2);
+  owner.setAttribute("league:relics", { 3: 2 });
+  assert.equal(offer(owner).choices, 100);
+  assert.deepEqual(offer(owner).amount, { min: 1, max: 250 });
+  assert.equal(offer(character(2, 1)).choices, 0);
+  const spawn = { player: owner, chance: 50 };
+  hooks["slayer:superior-spawn"](spawn);
+  assert.equal(spawn.chance, 25);
+});

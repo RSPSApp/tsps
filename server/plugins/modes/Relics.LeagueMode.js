@@ -56,6 +56,7 @@ module.exports = {
     require("./leaguerelics/SlayerMaster.LeagueRelics")(api);
     require("./leaguerelics/FairysFlight.LeagueRelics")(api);
     require("./leaguerelics/EternalJeweller.LeagueRelics")(api);
+    require("./leaguerelics/UnnaturalSelection.LeagueRelics")(api);
     require("./leaguerelics/Globetrotter.LeagueRelics")(api);
     require("./leaguerelics/BankersNote.LeagueRelics")(api);
     require("./leaguerelics/ClueCompass.LeagueRelics")(api);

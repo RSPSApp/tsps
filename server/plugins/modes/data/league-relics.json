@@ -57,6 +57,7 @@
     "lastStandSaved": { "text": "<col=20c2fe>Your Last Stand Relic saves your life. The Relic has lost power for {minutes} minutes.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
     "lastStandReady": { "text": "<col=20c2fe>Your Last Stand Relic's cooldown has ended and you may now benefit from its effect.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
     "infernalToggle": { "text": "Your Trailblazer tools will now {mode}.", "source": "ours" },
+    "infernalNoToggle": { "text": "Nothing interesting happens.", "source": "ours" },
     "echoToggle": { "text": "Your {tool} will now {mode}.", "source": "ours" },
     "foragerFound": { "text": "You find a herb whilst gathering and stash it in your Forager's Pouch.", "source": "rsprox 237/01098 (spam); 'You find some herbs whilst gathering and stash them in your Forager's Pouch.' when one action finds several" },
     "foragerHolds": { "text": "You look in your forager's pouch and see:", "source": "rsprox 237 (Check: this line, then one '{amount} x {herb}' line per herb)" },
@@ -169,10 +170,13 @@
       "bankToggle": { "6": "league_relic_endless_harvest_toggle_bank" }, "endlessLeagues": [6]
     },
     "infernalGathering": {
-      "league": 4, "key": "infernal-gathering", "axe": 50003, "pickaxe": 50004, "harpoon": 50005,
+      "league": [2, 4], "key": "infernal-gathering", "axe": 50003, "pickaxe": 50004, "harpoon": 50005,
       "toolNames": ["Trailblazer axe", "Trailblazer pickaxe", "Trailblazer harpoon"],
-      "ticksFaster": { "woodcutting": 1, "fishing": 2 },
-      "_ticksFaster": "Wiki (Trailblazer axe, pickaxe, harpoon): one tick quicker than normal tools for the axe and pickaxe (the pickaxe's 2-tick roll is in Mining's table), two for the harpoon. The Wiki gives no baseline, so the axe's is the 4-tick chop and the harpoon's the spot's roll.",
+      "ticksFaster": { "4": { "woodcutting": 1, "fishing": 2 }, "5": { "woodcutting": 1, "fishing": 2 } },
+      "_ticksFaster": "Wiki (Trailblazer Reloaded League/Relics, Infernal Gathering): one tick quicker than normal tools for the axe and pickaxe (the pickaxe's 2-tick roll is in Mining's table), two for the harpoon; 2023 only. The Wiki gives no baseline, so the axe's is the 4-tick chop and the harpoon's the spot's roll. Trailblazer League (2020)'s relic text gives no speed: its tools are crystal-tool variants with no requirements (the Wiki says no more), so league 2 has no faster chop or roll, and its pickaxe is Mining's crystal pace (`crystalMining`: 3 ticks, 1 in 4 a tick less on a members world).",
+      "crystalMining": { "leagues": [2] },
+      "toggleLeagues": [4, 5],
+      "_toggleLeagues": "Wiki (Trailblazer axe, pickaxe, harpoon, Past appearances): the 2020 tools had no Toggle option, the passive effect always active; the option was added on 23 November 2023 (4: Trailblazer Reloaded; 5: a Grid Master character, as before). The op stays on the item (the definitions are shared); in league 2 it refuses and changes nothing.",
       "burnLogs": "burn the logs you chop", "smeltOre": "smelt the ore you mine", "cookFish": "cook the fish you catch",
       "_comment": "plugins/modes/leaguerelics/InfernalGathering.LeagueRelics.js: the tools' Toggle option switches all three effects together (Wiki); the toggle's lines are ours. Smelting follows Power Miner's smeltBars (no coal needed, Wiki). The tools are custom items 50003-50005 over the Echo tools (the cache renamed Trailblazer's 25110, 25112 and 25114)."
     },
@@ -607,8 +611,9 @@
               "name": "Infernal Gathering",
               "icon": 11,
               "description": "- Grants Trailblazer tools that burn, smelt and cook what you gather for XP.",
-              "grants": [],
-              "_note": "No effect yet; the Trailblazer tools are not in this cache."
+              "grants": [50003, 50004, 50005],
+              "requiresBank": true,
+              "_note": "The same tools as Trailblazer Reloaded's (custom items 50003-50005), burning, smelting and cooking what they gather, always on (no Toggle in 2020) and without Reloaded's extra speed: the 2020 relic text gives none (crystal-tool variants), so the pickaxe mines at a crystal pickaxe's pace."
             },
             {
               "key": "equilibrium",

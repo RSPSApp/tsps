@@ -1349,3 +1349,12 @@ test("Raging Echoes: Talk to Hans, a Fortis Colosseum ring teleport and stroking
   emit("jewellery:teleport-arrival", { player: another, key: "dueling", label: "Duel Arena" });
   assert.ok(!completed(another).includes("teleport-to-the-fortis-colosseum"));
 });
+
+test("the Zanaris advanced jutting wall completes 'Take the Advanced Shortcut to the Cosmic Altar'; the medium one does not (Trailblazer Reloaded)", () => {
+  const walker = character("cosmicshortcut");
+  const cross = (shortcut) => { for (const handler of custom["agility:obstacle"] ?? []) handler({ player: walker, objectId: 17002, shortcut, location: { x: 2400, y: 4404, z: 0 } }); };
+  cross("Jutting wall (Zanaris, medium)");
+  assert.ok(!completed(walker).includes("take-the-advanced-shortcut-to-the-cosmic-altar"));
+  cross("Jutting wall (Zanaris, advanced)");
+  assert.ok(completed(walker).includes("take-the-advanced-shortcut-to-the-cosmic-altar"));
+});

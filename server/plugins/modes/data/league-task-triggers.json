@@ -267,6 +267,8 @@
     "check-a-grown-magic-tree-in-lumbridge": {"kind": "check-health", "crops": ["MAGIC"], "place": "lumbridge-tree-patch", "count": 1}
   },
   "4": {
+    "have-the-wise-old-man-get-angry-with-you": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": [2108, 2110, 2111, 2112, 2113, 4306, 4307, 8052, 8154, 8162, 8170, 8407, 8409, 8410], "text": ["EVEN IF SUCH A CREATURE WERE TO EXIST it would be terribly dangerous for you to get involved in its business.", "ENOUGH! Begone from me, you foul trickster!"]}, "count": 1},
+    "take-the-advanced-shortcut-to-the-cosmic-altar": {"kind": "shortcut", "shortcuts": ["Jutting wall (Zanaris, advanced)"], "count": 1},
     "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "count": 250},
     "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
     "attach-a-holy-ornament-kit-to-the-scythe-of-vitur": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Holy ornament kit", "result": [25736, 25738]}, "count": 1},

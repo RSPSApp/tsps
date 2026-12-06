@@ -88,3 +88,35 @@ test("Fluid Strikes cuts damage taken by 15% and quadruples hitpoints regen, for
   lists["stats:hitpoints-regen"](regen);
   assert.equal(regen.amount, 4);
 });
+
+test("The Botanist: four-dose potions, 95% secondary saving, no boost decay, for its owner only", (t) => {
+  const lists = {};
+  const api = new Proxy({ core, persistAttribute() {}, onCustomEvent: (name, handler) => (lists[name] = [...(lists[name] ?? []), handler]) },
+    { get: (target, key) => (key in target ? target[key] : () => {}) });
+  require("../plugins/modes/leaguerelics/FriendlyForager.LeagueRelics")(api);
+  require("../plugins/modes/leaguerelics/Botanist.LeagueRelics")(api);
+  const fire = (name, event) => lists[name].forEach((handler) => handler(event));
+  const owner = new Player(null);
+  leagueOfPlayers.set(owner, 2);
+  owner.setAttribute("league:relics", { 4: 1 });
+  const pause = { player: owner, allowed: true };
+  fire("stats:boost-decay", pause);
+  assert.equal(pause.allowed, false);
+  const other = { player: character(2, 1), allowed: true };
+  fire("stats:boost-decay", other);
+  assert.equal(other.allowed, true);
+
+  t.mock.method(Math, "random", () => 0.5);
+  const id = (gameval) => core.CacheDefinitions.getObjId(gameval);
+  const mixing = (player) => ({
+    player, recipe: { product: "3dose1attack" }, productId: id("3dose1attack"),
+    consume: [{ id: id("guam_potion_unf"), count: 1 }, { id: id("eye_of_newt"), count: 1 }], returns: [],
+  });
+  const request = mixing(owner);
+  fire("herblore:mix", request);
+  assert.equal(request.consume[1].count, 0, "the secondary is saved at 95%");
+  assert.match(core.ItemDefinition.forId(request.productId).getName(), /\(4\)$/);
+  const plain = mixing(character(2, 1));
+  fire("herblore:mix", plain);
+  assert.equal(plain.consume[1].count, 1);
+});

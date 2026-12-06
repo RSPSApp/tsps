@@ -38,8 +38,8 @@ clicking one "quite far away" then walking off is the melee break. `Killerwatt.p
 registers `onNpcAttackOption`: for forms 470/469 only, when the click's real permission check
 allows the attack (Slayer, area, single combat), it wakes the ball and gives the monster the
 clicker as its target. It keeps the target with `combat:keep-target` out to the Wiki's 20-tile
-aggression range, and a per-player process hook drops it once the target is gone, dead, on
-another plane or farther than 20 tiles. The check is called without the combat method so a
+aggression range measured from its **static spawn**, and a per-player process hook drops it once
+the target is gone, dead, on another plane or farther than 20 tiles from that spawn. The check is called without the combat method so a
 spell's own `canCast` cannot send its refusal a second time.
 
 ## Not done

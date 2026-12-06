@@ -50,6 +50,7 @@ function killerwatt(id = 470) {
     flags,
     getId: () => self.id,
     getLocation: () => ({ getZ: () => 0, getDistance: (other) => other?.getDistance?.() ?? 0 }),
+    getSpawnPosition: () => ({ getZ: () => 0, getDistance: (other) => other?.getDistance?.() ?? 0 }),
     setFlag: (flag) => flags.add(flag),
     removeFlag: (flag) => flags.delete(flag),
     getCombat: () => ({
@@ -117,8 +118,10 @@ test("the click holds the target to the Wiki's 20-tile range and then lets it go
 
   const far = player(21);
   npc.target = far;
+  // The leash is from the static spawn, not where the Killerwatt has walked to.
+  npc.getLocation = () => ({ getZ: () => 0, getDistance: () => 1 });
   playerProcess({ player: far });
-  assert.equal(npc.flags.has("combat:keep-target"), false, "the 20-tile leash clears it");
+  assert.equal(npc.flags.has("combat:keep-target"), false, "the 20-tile spawn leash clears it");
   assert.equal(npc.getCombat().getTarget(), null);
 });
 

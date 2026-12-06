@@ -88,8 +88,10 @@ function leash({ player }) {
       continue;
     }
     if (target !== player) continue;
-    const samePlane = player.getLocation?.().getZ?.() === npc.getLocation?.().getZ?.();
-    const far = !samePlane || (npc.getLocation?.().getDistance?.(player.getLocation?.()) ?? 0) > AGGRESSION_RANGE;
+    const spawn = npc.getSpawnPosition?.() ?? npc.getLocation?.();
+    const samePlane = player.getLocation?.().getZ?.() === spawn?.getZ?.();
+    // The Wiki's aggression range starts at the static spawn, not wherever it has walked to.
+    const far = !samePlane || (spawn?.getDistance?.(player.getLocation?.()) ?? 0) > AGGRESSION_RANGE;
     if (!far) continue;
     npc.removeFlag?.(KEEP_TARGET_FLAG);
     npc.getCombat?.().reset?.();

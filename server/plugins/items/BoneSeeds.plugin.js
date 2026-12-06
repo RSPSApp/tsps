@@ -31,7 +31,6 @@ function open({ player }) {
   core.TaskManager.submit(new core.CountdownTask(null, LIFETIME_TICKS, () => {
     out.delete(player);
     if (!npc.isRegistered()) return;
-    npc.setOwner?.(null);
     npc.setHitpoints(0);
   }));
   api.emitCustomEvent("bone-seeds:opened", { player });

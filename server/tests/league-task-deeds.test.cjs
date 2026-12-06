@@ -5096,6 +5096,8 @@ test("Leagues IV gaps 5: Open on bone seeds raises a Skeleton Mage beside the pl
   assert.equal(mages().length, 1, "no second mage while one is out");
   for (let i = 0; i < 7; i++) core.TaskManager.process();
   assert.equal(mage.getHitpoints(), 0, "it finishes its emote and dies");
+  core.World.updateLocalNpcs(f.player, [mage]);
+  assert.ok(f.player.getLocalNpcs().includes(mage), "the owner sees it collapse");
 });
 
 test("Leagues IV gaps 5: a cat sold to a West Ardougne civilian", (t) => {

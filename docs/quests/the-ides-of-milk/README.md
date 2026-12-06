@@ -5,7 +5,7 @@ status: passed
 tested: 2026-12-05
 tester: agent
 model: claude-opus-5-5
-commit: c500ed2fb
+commit: 6bb4947e9
 cache: osrs-242_2026-11-03
 start: checkpoint
 travel: walk_to

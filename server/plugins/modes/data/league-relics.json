@@ -267,8 +267,8 @@
     },
     "_itemsComment": "The item and teleport relics (docs/leagues.md). Wiki numbers unless marked ours: the menus' grouping and wording, the tool leprechauns named after their nearest fairy ring, the banker's note's default quantities (all) and its Toggle (Activate between noting and unnoting) are ours; Reloaded's extra pick comes from tiers 1-3 (tier indexes 0-2).",
     "botanist": {
-      "league": 2, "key": "the-botanist", "secondarySaveChance": 0.95,
-      "_note": "Wiki: potions come as their four-dose version, 95% chance to save the secondary (Friendly Forager's mix, with this chance); boosts above base do not drain. Farming ticks every minute and doubled farming resources are not done."
+      "league": 2, "key": "the-botanist", "secondarySaveChance": 0.95, "farmingMultiplier": 2,
+      "_note": "Wiki: potions come as their four-dose version, 95% chance to save the secondary (Friendly Forager's mix, with this chance); boosts above base do not drain. Doubled farming resources are done; farming ticks every minute are not (the growth clock is the world's)."
     },
     "unnaturalSelection": {
       "league": 2, "key": "unnatural-selection", "superiorOneIn": 25, "superiorRolls": 6, "taskChoices": 100, "taskAmount": [1, 250],
@@ -597,7 +597,7 @@
               "icon": 14,
               "description": "- Farming ticks occur every minute, and farming resources are doubled.<br><br>- Potions are made as their four-dose version, with a 95% chance to save the secondary; boosts above base do not drain.",
               "grants": [],
-              "_note": "Four-dose potions, 95% secondary saving and no boost decay; farming ticks and doubled resources are not done."
+              "_note": "Four-dose potions, 95% secondary saving and no boost decay and doubled farming picks; farming ticks every minute are not done."
             },
             {
               "key": "infernal-gathering",

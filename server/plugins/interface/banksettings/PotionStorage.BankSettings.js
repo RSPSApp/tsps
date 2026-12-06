@@ -428,7 +428,7 @@ function widgetAction(event) {
   const { player, packet } = event;
   if (!player || !packet || packet.groupId !== core.Bank.MAIN_INTERFACE_ID) return;
   const known = lookup();
-    if (packet.widgetId === known.tabs) {
+  if (packet.widgetId === known.tabs) {
     if (viewing.delete(player)) {
       const sender = player.getPacketSender();
       const bankItemsComponent = (core.Bank.MAIN_INTERFACE_ID << 16) | core.Bank.ITEMS_CHILD;

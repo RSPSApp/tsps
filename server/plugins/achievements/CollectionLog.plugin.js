@@ -172,6 +172,7 @@ module.exports = {
   register(api) {
     Data(api);
     Progress(api);
+    require("./collectionlog/ItemVarbits.CollectionLog")(api);
     Interface(api);
     api.onCustomEvent("npc-drops:roll", onLoot);
     api.onCustomEvent("collection-log:obtain", onObtain);

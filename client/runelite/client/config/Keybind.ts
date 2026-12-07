@@ -19,6 +19,9 @@ const FIREFOX_KEY_CODES: Record<string, readonly [number, number]> = {
     ";": [59, 186], ":": [59, 186], "=": [61, 187], "+": [61, 187], "-": [173, 189], _: [173, 189],
 };
 
+/** Keybinds saved with Firefox's codes, before presses were read as the common ones. */
+const SAVED_FIREFOX_KEY_CODES = new Map(Object.values(FIREFOX_KEY_CODES));
+
 /** The browser's key codes the settings panel names; letters, digits and F-keys name themselves. */
 const KEY_NAMES: Record<number, string> = {
     9: "Tab", 13: "Enter", 20: "Caps Lock", 27: "Esc", 32: "Space", 33: "Page Up", 34: "Page Down", 35: "End", 36: "Home",
@@ -55,7 +58,9 @@ export class Keybind {
 
     static parse(raw: string | undefined | null, fallback: Keybind = Keybind.NOT_SET): Keybind {
         const match = /^(\d+):(\d+)$/.exec(String(raw ?? "").trim());
-        return match ? new Keybind(Number(match[1]), Number(match[2])) : fallback;
+        if (!match) return fallback;
+        const keyCode = Number(match[1]);
+        return new Keybind(SAVED_FIREFOX_KEY_CODES.get(keyCode) ?? keyCode, Number(match[2]));
     }
 
     /** The modifiers held for a browser key event, as Java's getModifiersEx. */

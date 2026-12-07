@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 25 · ⚠️ passed with issues: 33 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 61 · untested: 66
+200 quests · ✅ passed: 25 · ⚠️ passed with issues: 34 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 61 · untested: 65
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -57,7 +57,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | Dream Mentor | untested |  |  |  |  |
 | [Druidic Ritual](druidic-ritual/README.md) | ✅ passed | 2026-10-22 | agent |  |  |
 | [Dwarf Cannon](dwarf-cannon/README.md) | ⚠️ passed with issues | 2026-12-06 | agent | claude-opus-5-5 | 3 |
-| [Eadgar's Ruse](eadgars-ruse/README.md) | untested |  |  |  |  |
+| [Eadgar's Ruse](eadgars-ruse/README.md) | ⚠️ passed with issues | 2026-12-06 | agent | claude-opus-5-5 | 1 |
 | [Eagles' Peak](eagles-peak/README.md) | ⚠️ passed with issues | 2026-11-27 | agent | claude-opus-5-5 | 1 |
 | [Elemental Workshop I](elemental-workshop-i/README.md) | ✅ passed | 2026-11-19 | agent | claude-opus-5-5 |  |
 | [Elemental Workshop II](elemental-workshop-ii/README.md) | 🔄 in progress | 2026-11-19 | agent | claude-opus-5-5 |  |

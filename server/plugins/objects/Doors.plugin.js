@@ -1127,6 +1127,21 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // Eadgar's Ruse storeroom door (3810 at 2869,10085): a walk-through like the prison door above.
+    // Recordings 105679 tick 6351 and 739 ticks 3751/4921: the open leaf 3811 on the tile south,
+    // inviswall on the doorway and sound 62 while the player steps across; shut two ticks later.
+    // EadgarsRuse.Quest.js checks the key first (door:toggle).
+    Object.freeze({
+      closed: [[O.STOREROOM_DOOR, 2869, 10085, 0, 3]],
+      opened: [
+        [O.STOREROOM_DOOR + 1, 2869, 10084, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2869, 10085, 0, 3],
+      ],
+      crossY: 10085,
+      carry: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     // Underground Pass, the witch Kardia's door (a full-run recording, ticks 4403-4408): once her cat
     // is back the player walks in. 3271 swings to the tile west, inviswall 38848 holds the doorway,
     // sound 62, and the door shuts two ticks later. UndergroundPass.Quest's guard keeps it shut

@@ -33,12 +33,16 @@ function fakeDevice() {
     return { device, sync, pending };
 }
 
+/** A background compile starts a turn after its handle is made. */
+const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+
 const descriptor = (label: string) =>
     ({ label, layout: "auto", vertex: {} } as unknown as GPURenderPipelineDescriptor);
 
 test("a scene pipeline compiles in the background and is used once ready", async () => {
     const { device, sync, pending } = fakeDevice();
     const handle = createScenePipeline(device, descriptor("main"));
+    await flush();
     assert.equal(sync.length, 0, "creating it builds nothing on the GPU thread");
     assert.equal(pending.length, 1);
     assert.equal(pending[0].descriptor.multisample?.count, 1);
@@ -65,6 +69,7 @@ test("a scene pipeline compiles in the background and is used once ready", async
 test("a pipeline drawn before its compile finishes is built at once and kept", async () => {
     const { device, sync, pending } = fakeDevice();
     const handle = createScenePipeline(device, descriptor("early"));
+    await flush();
     const early = withSampleCount(handle, 1) as unknown as { how: string };
     assert.equal(early.how, "sync");
     assert.equal(sync.length, 1);
@@ -77,8 +82,18 @@ test("a pipeline drawn before its compile finishes is built at once and kept", a
 test("a failed background compile leaves the synchronous path", async () => {
     const { device, sync, pending } = fakeDevice();
     const handle = createScenePipeline(device, descriptor("lost"));
-    pending[0].reject();
-    await scenePipelinesCompiled();
+    await flush();
+    const warnings: unknown[][] = [];
+    const warn = console.warn;
+    console.warn = (...args: unknown[]) => { warnings.push(args); };
+    try {
+        pending[0].reject();
+        await scenePipelinesCompiled();
+    } finally {
+        console.warn = warn;
+    }
+    assert.equal(warnings.length, 1, "the failure is reported");
+    assert.match(String(warnings[0][0]), /"lost"/);
     assert.equal(sync.length, 0);
     assert.equal((withSampleCount(handle, 1) as unknown as { how: string }).how, "sync");
 });
@@ -88,6 +103,7 @@ test("scenePipelinesCompiled waits only for the pipelines created so far", async
     createScenePipeline(device, descriptor("startup"));
     const startup = scenePipelinesCompiled();
     createScenePipeline(device, descriptor("later"));
+    await flush();
     pending[0].resolve();
     await startup;
     pending[1].resolve();
@@ -104,7 +120,6 @@ test("pipelines of one shader compile one after another, others side by side", a
     const punch = createScenePipeline(device, of("world punch", world));
     createScenePipeline(device, of("actor", actor));
     createScenePipeline(device, of("world depth", world, "vs_depth"));
-    const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
     await flush();
     assert.deepEqual(pending.map(p => p.descriptor.label), ["world", "actor", "world depth"],
         "the second pipeline of the same shader and entry points waits for the first");
@@ -124,12 +139,24 @@ test("a queued pipeline that was drawn meanwhile is not compiled a second time",
         ({ label, layout: "auto", vertex: { module, entryPoint: "vs" }, fragment: { module, entryPoint: "fs", targets: [] } } as GPURenderPipelineDescriptor);
     createScenePipeline(device, of("first"));
     const second = createScenePipeline(device, of("second"));
+    await flush();
     const drawn = withSampleCount(second, 1);
     pending[0].resolve();
     await scenePipelinesCompiled();
     assert.equal(pending.length, 1);
     assert.equal(sync.length, 1);
     assert.equal(withSampleCount(second, 1), drawn);
+});
+
+test("a handle made and drawn in one go is not compiled in the background as well", async () => {
+    const { device, sync, pending } = fakeDevice();
+    // The skybox and the editor grid make their pipeline in the draw that first needs it.
+    const twin = withSampleCount(createScenePipeline(device, descriptor("skybox")), WEBGPU_MSAA_SAMPLES);
+    const single = withSampleCount(createScenePipeline(device, descriptor("grid")), 1);
+    await scenePipelinesCompiled();
+    assert.equal(pending.length, 0);
+    assert.deepEqual(sync.map(d => [d.label, d.multisample?.count]), [["skybox msaa", WEBGPU_MSAA_SAMPLES], ["grid", 1]]);
+    assert.ok(twin && single);
 });
 
 test("other pipelines pass through withSampleCount", () => {

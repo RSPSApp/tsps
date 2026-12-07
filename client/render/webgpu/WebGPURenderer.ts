@@ -104,6 +104,8 @@ export interface LocReloadBatch {
 
 const SKY_BLEND_PER_FRAME = 0.15;
 const MAP_APPLY_BUDGET_MS = 4;
+/** The longest the world waits for its pipelines' background compile; a cold cache needs about 2 s. */
+const SCENE_PIPELINE_WAIT_MS = 15_000;
 
 /**
  * WebGPU backend. Stage 2 renders the main world pass (terrain, locs, doors) over the
@@ -366,7 +368,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         // overlay init above still leaves a world to draw, as it did before.
         const world = this.world;
         if (!world) return;
-        void scenePipelinesCompiled().then(() => {
+        // A compile that never settles must not keep the world away for good: after the limit
+        // the draws build what is still missing themselves.
+        const limit = new Promise<void>((resolve) => setTimeout(resolve, SCENE_PIPELINE_WAIT_MS));
+        void Promise.race([scenePipelinesCompiled(), limit]).then(() => {
             if (this.world === world) this.scenePipelinesReady = true;
         });
     }
@@ -1015,15 +1020,17 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const timeSec = time / 1000;
         const loggedIn = this.osrsClient.isLoggedIn();
         const scenePreview = !loggedIn && this.osrsClient.scenePreviewEnabled && !!this.osrsClient.loadedCache;
+        const sceneActive = loggedIn || scenePreview;
         // Until the scene pipelines have compiled the world is not drawn: drawing it would
         // build each one on the GPU thread and hold every frame back until they are done.
-        const drawScene = (loggedIn || scenePreview) && this.scenePipelinesReady;
+        // Input, the camera and map streaming carry on meanwhile.
+        const drawScene = sceneActive && this.scenePipelinesReady;
         // A held world is of this session; the next login starts without one.
         if (!loggedIn) this.heldScene?.invalidate();
         const sceneViewport = this.getSceneViewportWidgetRect();
         let restoreCamera: (() => void) | undefined;
 
-        if (drawScene) {
+        if (sceneActive) {
             syncCameraViewportUnitScale(this);
             const inputManager = this.osrsClient.inputManager;
             this.handleInput(deltaTime);

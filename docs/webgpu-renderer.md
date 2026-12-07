@@ -131,8 +131,11 @@ traces of Chrome on Windows, D3D12, categories `gpu`, `gpu.dawn`.)
   frame, the title screen's included, so the pipelines are resolved by the draw that reads
   them (`opaquePipeline`, `alphaPipeline`, `mapPipeline`).
 - The renderer does not draw the world until the pipelines made at startup have compiled
-  (`scenePipelinesReady`); the title screen and the interface draw meanwhile. With the cold
-  cache above they are ready about 1.9 s after they are created.
+  (`scenePipelinesReady`); the title screen and the interface draw meanwhile, and input, the
+  camera and map streaming carry on. With the cold cache above they are ready about 1.9 s
+  after they are created. After 15 s the world is drawn regardless, building what is missing.
+- The multisampled twins are still built by the first draw that needs them. Their shaders are
+  compiled by then: in the trace above a twin took 0-1 ms after its single-sampled pipeline.
 - Pipelines with one shader share one compile: the punch pipelines use their twin's shader
   module, the actor painter passes the module of the pass they split, and pipelines of the
   same module and entry points compile one after another, the later ones from Chrome's cache.

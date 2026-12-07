@@ -33,6 +33,7 @@ interface Entry {
 
 const entries = new WeakMap<object, Entry>();
 const compiling = new Set<Promise<void>>();
+const warned = new WeakSet<GPUDevice>();
 /**
  * The compile in flight for each shader (module and entry points). Pipelines that differ only
  * in state (blend, depth test, write mask) share the compiled shader, so they queue behind
@@ -42,12 +43,12 @@ const shaderCompiles = new WeakMap<GPUShaderModule, Map<string, Promise<void>>>(
 
 function afterSameShader(descriptor: GPURenderPipelineDescriptor, compile: () => Promise<void>): Promise<void> {
     const module = descriptor.vertex.module;
-    if (!module || typeof module !== "object") return compile();
+    if (!module || typeof module !== "object") return Promise.resolve().then(compile);
     const key = `${descriptor.vertex.entryPoint}|${descriptor.fragment?.module === module ? "" : "other:"}${descriptor.fragment?.entryPoint}`;
     let byEntry = shaderCompiles.get(module);
     if (!byEntry) shaderCompiles.set(module, (byEntry = new Map()));
-    const previous = byEntry.get(key);
-    const queued = previous ? previous.then(compile) : compile();
+    // Always a turn later, so a handle that is made and drawn in one go (the skybox) can skip it.
+    const queued = (byEntry.get(key) ?? Promise.resolve()).then(compile);
     byEntry.set(key, queued);
     return queued;
 }
@@ -59,15 +60,20 @@ export function createScenePipeline(device: GPUDevice, descriptor: GPURenderPipe
     entries.set(handle, entry);
     if (typeof device.createRenderPipelineAsync === "function") {
         const compile: Promise<void> = afterSameShader(descriptor, () => {
-            // Drawn while it waited its turn: the synchronous pipeline is in use.
-            if (entry.single) return Promise.resolve();
+            // Drawn while it waited its turn: the pipeline built for that draw is in use.
+            if (entry.single || entry.twin) return Promise.resolve();
             return device.createRenderPipelineAsync({ ...descriptor, multisample: { count: 1 } }).then(
                 (pipeline) => {
                     // A draw may have built it synchronously meanwhile; that one is in use.
                     entry.single ??= pipeline;
                 },
-                // A lost device, or a descriptor error the synchronous path reports on draw.
-                () => undefined,
+                (error) => {
+                    // The synchronous path still builds it on draw. One line per device: a lost
+                    // device fails every pending compile.
+                    if (warned.has(device)) return;
+                    warned.add(device);
+                    console.warn(`[webgpu] background compile of "${handle.label}" failed`, error);
+                },
             );
         }).finally(() => compiling.delete(compile));
         compiling.add(compile);

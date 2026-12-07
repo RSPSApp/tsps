@@ -6,7 +6,8 @@
  *   34755 Shield of Arrav, 34750 Ernest the Chicken, 34754 Romeo & Juliet: 500 XP, any skill
  *   34748 Black Knights' Fortress, 34749 Demon Slayer: 1,000 XP in a combat skill or Prayer
  *
- * The quests hand them out ("quest-lamps:give" { player, lamp, count }). No recording rubs one; the
+ * The quests hand them out ("quest-lamps:give" { player, lamp, count }), may refuse a rub ("quest-lamps:use"
+ * { player, itemId, allowed }) and hear of each lamp used ("quest-lamps:used" { player, itemId }). No recording rubs one; the
  * line is the Ides of Milk lamp's recorded "Your wish has been granted!" form (rsprox 238/239).
  */
 const LAMP_IDS = Object.freeze({
@@ -39,7 +40,13 @@ function rub({ player, item, itemId, slot }) {
   const lamp = LAMPS?.get(itemId);
   if (!lamp) return false;
   if (player.getInventory().get(slot) !== item) return true;
-  const request = { item, slot, lamp };
+  const use = { player, itemId, allowed: true };
+  pluginApi.emitCustomEvent("quest-lamps:use", use);
+  if (!use.allowed) {
+    player.sendMessage("Nothing interesting happens.");
+    return true;
+  }
+  const request = { item, slot, lamp, itemId };
   pending.set(player, request);
   pluginApi.emitCustomEvent("xpreward:open", {
     player, skills: lamp.skills, onConfirm: (skill, name) => grant(player, request, skill, name),
@@ -62,6 +69,7 @@ function grant(player, request, skill, name = skill.getName()) {
     return null;
   }
   inventory.deleteAtSlot(request.slot, 1);
+  pluginApi.emitCustomEvent("quest-lamps:used", { player, itemId: request.itemId });
   return `<col=0000ff>Your wish has been granted!</col> You have been awarded ${request.lamp.xp.toLocaleString("en-GB")} ${name} experience!`;
 }
 

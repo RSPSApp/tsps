@@ -8,9 +8,12 @@ double accuracy roll, without Demonic Pacts' burn), the Amulet of the monarchs a
 each from the Dagannoth Kings' Echo; the cache's stats), all guaranteed at twice the rate, from
 `plugins/modes/data/league-5-echo-equipment.json`. The Devil's element (1/25, Thermonuclear smoke devil's Echo) doubles the weakness a spell meets and supplies the
 runes; the crystal blessing (1/15, Hunllef's Echo) is melee only there; the Gloves of the Damned (1/25,
-Grotesque Guardians' Echo) are Barrows.ts's. Missing: the dogsword, Thunder khopesh, Thousand-dragon
-ward, Nature's
-reprisal, Sol Heredit's Echo with the Sunlight spear and Sunlit bracers, and the Raging Echoes stats and
+Grotesque Guardians' Echo) are Barrows.ts's. The dogsword (1/25, Cerberus' Echo), the Thunder khopesh
+and the Thousand-dragon ward (1/25 each, King Black Dragon's Echo) are listed too; with the Sunlight spear and
+the Sunlit bracers they are Grid Master's items, so `EchoBosses.plugin.js` attaches `Weapons.GridMaster` and
+`Items.GridMaster` for a Raging Echoes character as well (a Grid Master world attaches them itself; the
+plugins register once). Missing: Nature's reprisal (Hespori's Echo, a salamander-type weapon),
+Sol Heredit's Echo with the Sunlight spear and Sunlit bracers (the items work, but no Echo drops them), and the Raging Echoes stats and
 models where they differ (the cache carries only Demonic Pacts' Echo stubs, so
 the Echoes look and fight as Demonic Pacts' do).
 

@@ -113,7 +113,7 @@ test('Rune interrupted package/research conversations resume instead of treating
 test('Restless Ghost warns low combat players and grants no amulet or stage on a full inventory', () => {
   const h=harness('RestlessGhost'),p=player();h.talk(p,N.FATHER_AERECK);continueToMenu(h,p);h.choose(p,"I'm looking for a quest!");
   h.continueUntil(p,()=>p.text.includes('Before starting this quest'));assert.equal(p.prompt,null);p.manager.advance();assert.match(p.prompt.title,/Start The Restless Ghost/);
-  h.choose(p,'Yes');assert.equal(h.quest.getStage(p),1);p.full=true;h.action(p,N.FATHER_URHNEY,'Nn953X');assert.equal(h.quest.getStage(p),1);assert.equal(p.items.get(I.GHOSTSPEAK_AMULET),undefined);
+  h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),1);p.full=true;h.action(p,N.FATHER_URHNEY,'Nn953X');assert.equal(h.quest.getStage(p),1);assert.equal(p.items.get(I.GHOSTSPEAK_AMULET),undefined);
   p.full=false;assert.deepEqual(h.action(p,N.FATHER_URHNEY,'Nn953X').box.items,[I.GHOSTSPEAK_AMULET]);assert.equal(h.quest.getStage(p),2);
   p.items.set(I.GHOSTSPEAK_AMULET,0);p.bank=new Map([[I.GHOSTSPEAK_AMULET,1]]);h.action(p,N.FATHER_URHNEY,'TkNeQZ');assert.equal(p.items.get(I.GHOSTSPEAK_AMULET),0);
   assert.equal(h.hooks.onNpcDialogueCondition[0]({player:p,npcId:N.FATHER_URHNEY,text:"If the amulet if stored in a bank, Death's Office, Item Retrieval Service:"}),true);

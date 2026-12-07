@@ -5,7 +5,7 @@ import { LoginAction } from "./LoginAction";
 import type { LoginState } from "./LoginState";
 import { LOGIN_LAYOUT } from "./renderer/constants";
 import { FALLBACK_SERVERS } from "./renderer/constants";
-import type { LoginRendererHost } from "./renderer/host";
+import type { LoginRendererHost, LoginViewportMetrics } from "./renderer/host";
 import type { LoginLayoutConfig, LoginStretch, ServerListEntry, World } from "./renderer/types";
 import * as assets from "./renderer/assets";
 import { fetchLoginScreenAppearance } from "../../network/serverConnection/contentApi";
@@ -201,6 +201,14 @@ export class LoginRenderer implements LoginRendererHost {
     setMousePosition(x: number, y: number): void {
         hover.setMousePosition(this, x, y);
     }
+    /** The visual viewport in CSS pixels; its height shrinks while the soft keyboard is open. */
+    readMobileLoginViewportMetrics(): LoginViewportMetrics | undefined {
+        const viewport = typeof window === "undefined" ? undefined : window.visualViewport;
+        if (!viewport || !(viewport.width > 0) || !(viewport.height > 0)) return undefined;
+        const { width, height, offsetLeft, offsetTop } = viewport;
+        return { width, height, offsetLeft, offsetTop };
+    }
+
     updateLayout(
         canvasWidth: number,
         canvasHeight: number,

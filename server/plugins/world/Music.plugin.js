@@ -3,6 +3,7 @@ const path = require("path");
 const Progress = require("./Progress.Music");
 const QuestUnlocks = require("./QuestUnlocks.Music");
 const Playlists = require("./Playlists.Music");
+const HolidayUnlocks = require("./HolidayUnlocks.Music");
 
 const COINS = 995;
 const CAPE_PRICE = 99000;
@@ -371,6 +372,9 @@ function playChurchOrgan({ player }) {
 
 function onMusicLogin({ player }) {
   unlockCompletedQuestTracks(player);
+  // Silent holiday backfill must run before the varps are sent, or completed players see the
+  // tracks as locked until their next login.
+  HolidayUnlocks.onLogin({ player });
   syncMusicVarps(player);
   Playlists.send(player);
   // "Default to area music mode on login", on unless the player turned it off.
@@ -738,6 +742,7 @@ module.exports = {
     api.onCustomEvent("settings:setting-clicked", wipePlaylistSetting);
     api.onCustomEvent("audio:play-song", onTrackPlayed);
     api.onCustomEvent("music:unlock-track", unlockTrack);
+    require("./HolidayUnlocks.Music").attachHolidayUnlocks(api);
     api.onCustomEvent("quest:completed", onQuestCompleted);
     api.onCustomEvent("music:sync", ({ player }) => player && syncMusicVarps(player));
     api.onCustomEvent("music:air-guitar-unlocked", answerAirGuitarUnlock);

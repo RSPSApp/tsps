@@ -182,7 +182,9 @@ test("diary remainder credits every producer event only when its full condition 
     [],
   );
 
-  assert.deepEqual(diaryEvents(api, "rogues-den:lobby-safe-cracked", { player: makePlayer() }), [KEYS.wallSafe]);
+  for (const safe of ["lobby", "maze"]) {
+    assert.deepEqual(diaryEvents(api, `rogues-den:${safe}-safe-cracked`, { player: makePlayer() }), [KEYS.wallSafe]);
+  }
   assert.deepEqual(
     diaryEvents(api, "shop:purchase", {
       player: makePlayer(), shopId: 1376, itemId: 6609, amount: 1, originalStock: true,

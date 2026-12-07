@@ -2,10 +2,10 @@
 quest: Dwarf Cannon
 key: dwarf_cannon
 status: passed-with-issues
-tested: 2026-11-17
+tested: 2026-12-06
 tester: agent
 model: claude-opus-5-5
-commit: b2e77194316d11779a27595cf65aedc65a4b21b1
+commit: 940d547efe215c7c39ad1efd7768cd1fda4f6e50
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -16,8 +16,9 @@ travel: travel_to
 The latest run is scripted and unwatched: [route.cjs](https://github.com/RSPSApp/tsps/blob/main/docs/quests/dwarf-cannon/route.cjs) plays the whole quest over the
 agent MCP from a fresh account, checks Quest Helper's step before each leg and the stage after
 it, and finishes with the rewards, a repeat talk and a relog. It passed from stage 0 to 11 with
-no quest code changes. The railing failure's stat drain (the sources disagree), headless Quest
-Helper gaps and the `travel_to` no-route issue are still open.
+no quest code changes; the cannon puzzle now follows Quest Helper's own steps. Still open: the
+helper's once-per-scene `unavailable`, the `travel_to` no-route near the log balance, and the
+unhandled Catherby Rocks shortcut on the way to Nulodion.
 
 To re-run it (needs the Quest Helper bridge and a server with `AGENT_MCP=1`), from `server/`:
 
@@ -119,9 +120,12 @@ if the talk is abandoned before he runs off; the crate also works at varp 0 = 4 
 
 Newest first.
 
-- **open** #1963: the X on the cannon repair interface (IF1 409, component 11, buttonType 3)
-  does not close it. The client gives IF1 buttonType 1, 4, 5 and 6 components actions but not
-  3 (close), so the button has no menu entry or click. Shared client code, not quest code.
+- **open** The Catherby agility shortcut Rocks (62423, 2867,3428, 68 Agility) do nothing on
+  Climb: the loc has no handler, but the travel data lists it, so `travel_to` between Lawgof and
+  Nulodion stalls there. Not quest code; the 2026-12-06 run used a Falador teleport tablet to get past.
+- **fixed** #1963: the X on the cannon repair interface (IF1 409, component 11, buttonType 3)
+  did not close it. The client now closes the modal on an IF1 buttonType 3 click
+  (`handleWidgetActionCloseButton`).
 - **not reproduced** #1963: "tool selection does not work". The server recovered from seven
   wrong orders (gear first, pliers on the spring, a part with no tool, spring before safety,
   switching tools, the same tool twice) and the correct clicks still repaired the cannon; in a
@@ -132,11 +136,14 @@ Newest first.
   resolved).
 - **fixed** Railing repair failure: now the Wiki's four effects (1 or 2 damage, Crafting or Strength
   -1), each with the message and cry the captures pair it with; see "Live behaviour" above.
-- **open** Headless Quest Helper does not see the cannon repair interface (IF1 409): its
+- **fixed** Headless Quest Helper did not see the cannon repair interface (IF1 409): its
   puzzle steps need `WidgetPresenceRequirement(McannonInterface.ROOT_RECT0)`, but the server's
   snapshot (`Snapshot.QuestHelper.js`) only lists widgets that have text, so the helper stays on
   its blank "use the toolkit" sub-step while the interface is open. Shared helper integration,
   not quest code; a browser client sends its own widgets.
+  The snapshot now also lists the open modal's root component (409:0), so the helper (whose puzzle
+  check is on component 0; checks on other components still need text) gives
+  "Click the pliers and use it on the safety switch at the bottom." and the route follows it.
 - **open** Headless `quest_helper` returns `unavailable` once after moving into a new scene
   (`MISSING_STATE` for 5-104 `objectDefinitions`); the next call is `active`. Headless request
   filling (`Requests.QuestHelper.js`) answers varbit requests only. Shared helper integration.
@@ -163,6 +170,19 @@ Newest first.
   which landed at (2623, 3391).
 
 ## Runs
+
+### 2026-12-06 · agent · claude-opus-5-5
+
+- **Start:** fresh account; the route's declared setup (`::master`, `::maxgear melee`, `::tele` beside
+  Lawgof), Quest Helper `06da90f` headless through the bridge.
+- **Route:** [route.cjs](https://github.com/RSPSApp/tsps/blob/main/docs/quests/dwarf-cannon/route.cjs).
+  The cannon puzzle now follows the helper's own steps (pliers/safety, hook/spring, toothed/gear) instead
+  of the fallback Wiki order.
+- **Result:** passed, 15 of 15 steps. Step 11 stopped first at the Catherby Rocks shortcut (62423, above);
+  the account broke a Falador teleport tablet and the route resumed from step 11 to the end. Quest points
+  +1, Crafting XP +750, notes and mould taken, a repeat talk and a relog changed nothing.
+- **Capture check:** completion in local recording 1001565 matches: varp 0 = 11, varp 1 = 0, the notes and
+  mould removed, the same four scroll lines.
 
 ### 2026-11-17 · agent · claude-opus-5-5
 

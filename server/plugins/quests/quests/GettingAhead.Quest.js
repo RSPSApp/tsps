@@ -2,7 +2,7 @@
 * RSProx1692 (rev226); current-cache ids. See docs/p2p-kourend-parity.md.
 */
 module.exports = function registerGettingAheadQuest(api) {
-  const { Animation, Boundary, CountdownTask, TaskManager, TemplatedInstanceArea, StatementDialogue, DialogueChainBuilder, ActionDialogue, GameObject, ObjectManager, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, MeleeCombatMethod, Graphic, HitDamage, HitMask, PrivateArea, Equipment } = api.core;
+  const { Animation, Boundary, ChatType, ItemStatementDialogue, CountdownTask, TaskManager, TemplatedInstanceArea, StatementDialogue, DialogueChainBuilder, ActionDialogue, GameObject, ObjectManager, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, MeleeCombatMethod, Graphic, HitDamage, HitMask, PrivateArea, Equipment } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const PAGE = "Getting Ahead";
   const GORDON_PAGE = "Gordon";
@@ -94,7 +94,10 @@ module.exports = function registerGettingAheadQuest(api) {
     ["wT3s4c", 25148], ["jl91sv", 25148], ["w0k-Ii", 25148],
     ["9iNdir", 25149], ["o0A-RH", 25149], ["OPtAA-", 25149],
     ["_RfAUL", 25150], ["ILAeKi", 25150], ["fvoksk", 25150],
+    ["aLxamJ:box", 25149],
   ]); // Cache ga_clayhead_large / ga_furhead_large / ga_bloodhead_large.
+  // The Wiki writes this fur-head box as an action; captures 1692 and 105565 show it as an item box.
+  const FUR_HEAD_ASIDE_STEP_ID = "aLxamJ";
   const CAVE_ENTER_TILE = { x: 1211, y: 3646 };
   const CAVE_EXIT_TILE = { x: 1189, y: 10029 };
   const CAVE_INSIDE_TILE = { x: 1190, y: 10028, z: 0 };
@@ -159,6 +162,11 @@ module.exports = function registerGettingAheadQuest(api) {
       postScripts: [{ scriptId: 948, args: out ? [0, 255, 0, 0, duration] : [0, 0, 0, 255, duration] }],
     });
     if (!out) later({}, Math.ceil(duration / 30) + 1, () => player.getPacketSender().closeSubInterfaceMount(mount));
+  }
+
+  /** The captured item boxes (193) for the farm's searches; the box logs its own chat line. */
+  function itemBox(player, itemId, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
   }
 
   function confirm(player, title, yes) {
@@ -468,6 +476,11 @@ module.exports = function registerGettingAheadQuest(api) {
       event.handled = true;
       event.end = true;
       waitOvernight(player);
+      return;
+    }
+    if (stepId === FUR_HEAD_ASIDE_STEP_ID && event.kind !== "message") {
+      event.handled = true;
+      event.steps = [{ type: "message", text: event.text, id: `${FUR_HEAD_ASIDE_STEP_ID}:box` }];
       return;
     }
     if (stepId === RECLAIM_COINS_ACTION_ID) {
@@ -825,19 +838,38 @@ module.exports = function registerGettingAheadQuest(api) {
   function searchShelves(event) {
     const { player } = event;
     event.handled = true;
+    api.sendMultiChatboxPrompt(player, "There are some containers of dye on the shelves.",
+      "Take some red dye.", () => takeDye(player, RED_DYE_ITEM_ID, "red"),
+      "Take some yellow dye.", () => takeDye(player, ItemIdentifiers.YELLOW_DYE, "yellow"),
+      "Do nothing.", () => player.getPacketSender().sendInterfaceRemoval());
+  }
+
+  function takeDye(player, itemId, colour) {
     if (player.getInventory().getFreeSlots() < 1) {
+      player.getPacketSender().sendInterfaceRemoval();
       player.sendMessage("You don't have enough inventory space.");
       return;
     }
-    player.getInventory().adds(RED_DYE_ITEM_ID, 1);
-    player.sendMessage("You take some red dye from the shelves.");
+    player.getInventory().adds(itemId, 1);
+    itemBox(player, itemId, `You take some ${colour} dye from the shelves.`);
   }
   /** ga_workbench in the shed north of the house: nails for the mounting. */
 
   function searchWorkbench(event) {
     const { player } = event;
     event.handled = true;
+    if (player.getAttribute(NAILS_TAKEN_ATTRIBUTE)) {
+      player.sendMessage("You have already taken all the nails here.");
+      return;
+    }
+    api.sendMultiChatboxPrompt(player, "There are some iron nails on the workbench.",
+      "Take the nails.", () => takeNails(player),
+      "Do nothing.", () => player.getPacketSender().sendInterfaceRemoval());
+  }
+
+  function takeNails(player) {
     const inventory = player.getInventory();
+    player.getPacketSender().sendInterfaceRemoval();
     if (player.getAttribute(NAILS_TAKEN_ATTRIBUTE)) {
       player.sendMessage("You have already taken all the nails here.");
       return;
@@ -849,7 +881,7 @@ module.exports = function registerGettingAheadQuest(api) {
     inventory.adds(ItemIdentifiers.IRON_NAILS, 20);
     player.setAttribute(NAILS_TAKEN_ATTRIBUTE, 1);
     player.getPacketSender().sendVarbit(9684, 1);
-    player.sendMessage("You take some iron nails from the workbench.");
+    itemBox(player, ItemIdentifiers.IRON_NAILS, "You take some iron nails from the workbench.");
   }
   /** ga_rocks_pickaxe at the Kebos mine: the stuck pickaxe, one per player. */
 
@@ -865,7 +897,7 @@ module.exports = function registerGettingAheadQuest(api) {
     }
     player.setAttribute(PICKAXE_TAKEN_ATTRIBUTE, 1);
     player.getInventory().adds(ItemIdentifiers.BRONZE_PICKAXE, 1);
-    player.sendMessage("You take a bronze pickaxe from the rocks.");
+    itemBox(player, ItemIdentifiers.BRONZE_PICKAXE, "You take a bronze pickaxe from the rocks.");
   }
 
   function canMountHead(player) {
@@ -883,7 +915,7 @@ module.exports = function registerGettingAheadQuest(api) {
     const level = Math.max(1,Math.min(99,player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION)));
     // shortcut: Wiki confirms the quality/level trend, not rates; replace this estimated roll with measured OSRS rates.
     const bent = Math.random() < NAIL_BEND_BASE[index] / 100 * (100-level) / 100;
-    player.sendMessage(bent ? "You bend the nail." : "You use a nail.");
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, bent ? "You bend the nail." : "You use a nail.");
     return !bent;
   }
 
@@ -892,7 +924,13 @@ module.exports = function registerGettingAheadQuest(api) {
     if (event.objectId !== MOUNTED_HEAD_OBJECT_ID) return;
     event.handled = true;
     if (quest.getStage(player) !== STAGE_BLOODY_SHOWN || actions.has(player)) return;
-    if (!canMountHead(player)) { player.sendMessage("You need the bloody head, two planks, six nails, a hammer and a saw."); return; }
+    if (!canMountHead(player)) { player.sendMessage("You do not have the required items to do that. You need a Saw, a Hammer, a Bloody Head, 2 Planks and 6 Nails of any kind."); return; }
+    confirm(player, "Mount the bloody head?", () => startMounting(player));
+  }
+
+  function startMounting(player) {
+    player.getPacketSender().sendInterfaceRemoval();
+    if (quest.getStage(player) !== STAGE_BLOODY_SHOWN || actions.has(player) || !canMountHead(player)) return;
     const token = { nailed:0, attempts:0 }, origin = player.getLocation().clone();
     actions.set(player,token);
     player.getMovementQueue().reset().setBlockMovement(true);

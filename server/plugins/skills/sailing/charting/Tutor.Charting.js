@@ -9,6 +9,8 @@
 //   "Yes, it looks like I can...", one of his seven lectures over a fade, and "You are awarded
 //   <col=0090bc>{xp}</col> Sailing XP for sharing charting information from the entire ocean!"
 //   (rsprox 948: every owed bonus at once, 213,000), the owed variables back to 0.
+// His introduction hands a spyglass to a player without one in their inventory: "Charles thrusts a
+// spyglass into your hands." (rsprox 242, 20261105T101904). A full inventory drops it underfoot.
 const common = require("./Common.Charting");
 
 const NPC_CHARLES = 15151;
@@ -19,9 +21,12 @@ const VARBIT_FULL_XP_OWED = 18571;
 const FULL_LEVEL = 78;
 const FADE_BACK_TICKS = 2;
 const NAME = "Chartin' Charles McAtless";
+const ITEM_SPYGLASS = 31803;
 
 /** His transcript's training branch: the condition steps and the lectures (message step ids). */
-const CONDITION = Object.freeze({ NOTHING: "dx41Cr", TOO_LOW: "CDpkRB", OWED: "jBl-4T" });
+const CONDITION = Object.freeze({ NOTHING: "dx41Cr", TOO_LOW: "CDpkRB", OWED: "jBl-4T", NO_SPYGLASS: "EjKWJ1" });
+/** His introduction's hand-out line (message step id). */
+const SPYGLASS_HANDOUT = "yor4rf";
 const LECTURES = Object.freeze({
   oHHhft: "Charles gives a long-winded lecture on luffing.",
   "oF8Z-N": "Charles deep dives into the known history of mermaids.",
@@ -59,6 +64,7 @@ function claimable(player) {
 
 function answerCondition({ player, npcId, stepId }) {
   if (npcId !== NPC_CHARLES && npcId !== NPC_TRAINING_FORM && npcId !== 288) return null;
+  if (stepId === CONDITION.NO_SPYGLASS) return !player.getInventory().contains(ITEM_SPYGLASS);
   const claim = claimable(player);
   if (stepId === CONDITION.NOTHING) return !claim.owed;
   if (stepId === CONDITION.TOO_LOW) return claim.owed && claim.xp === 0;
@@ -70,6 +76,14 @@ function answerCondition({ player, npcId, stepId }) {
 function onLecture(event) {
   if (!LECTURES[event.stepId]) return;
   pay(event.player);
+}
+
+/** "Charles thrusts a spyglass into your hands.": the spyglass his condition offered. */
+function onSpyglassHandout(event) {
+  if (event.kind !== "message" || event.stepId !== SPYGLASS_HANDOUT || !event.player) return;
+  const { player } = event;
+  if (player.getInventory().contains(ITEM_SPYGLASS)) return;
+  player.getInventory().forceAdd(player, new (common.core().Item)(ITEM_SPYGLASS, 1));
 }
 
 function pay(player) {
@@ -134,6 +148,7 @@ function attach(api) {
   common.init(api);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", onLecture);
+  api.onCustomEvent("npc-dialogue:action", onSpyglassHandout);
   api.onCustomEvent("charting:complete", onCharted);
   api.onNpcInteraction(NAME, { "Get-training": getTraining });
   api.onPlayerLogin(onLogin);
@@ -144,3 +159,4 @@ module.exports.claimable = claimable;
 module.exports.answerCondition = answerCondition;
 module.exports.getTraining = getTraining;
 module.exports.pay = pay;
+module.exports.onSpyglassHandout = onSpyglassHandout;

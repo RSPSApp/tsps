@@ -984,6 +984,17 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   function handleDeath(player) {
     lockpicking.cancel(player);
     leaveHornRoom(player); // dt2_hornroom clears as the player leaves the vault
+    // A death mid-scene ends it: its later steps would otherwise run on after the respawn.
+    const playing = scenes.get(player);
+    scenes.delete(player);
+    if (playing === "altar" || playing === "fight") {
+      const actors = owned(player);
+      if (actors.altarFigure) { api.removeNpc(actors.altarFigure); actors.altarFigure = null; }
+      player.setAttribute("desert-treasure-ii:final-altar-scene", false);
+      setCutsceneInterface(player, false);
+      blockMovement(player, false);
+      closeFade(player);
+    }
   }
   function handleLogout(player) {
     lockpicking.cancel(player);

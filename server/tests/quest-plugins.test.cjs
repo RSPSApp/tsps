@@ -8175,7 +8175,7 @@ test('Desert Treasure II enters the cache Ancient Vault and requires the four st
   const interactions = [];
   const objectInteractions = [];
   const logoutHooks = [];
-  const { api: base } = mockApi();
+  const { api: base, handlers } = mockApi();
   const chunks = [];
   class TestInstance {
     constructor(width, height) { this.width = width; this.height = height; this.entities = []; }
@@ -8247,7 +8247,12 @@ test('Desert Treasure II enters the cache Ancient Vault and requires the four st
     assert.equal(quest.getStage(player), 1);
     const doorBox = statements.at(-1).getDialogues();
     assert.match(doorBox.get(0).text ?? doorBox.get(0).getText?.() ?? JSON.stringify(doorBox.get(0)), /distinct energy of Ancient Magicks/);
-    doorBox.get(1).send(player);
+    // Leaving the door's box (a teleport) leaves its flag set outside the vault: no chat guard there,
+    // and the door plays the missed scene instead of skipping it.
+    const guard = { player: { ...player, getDialogueManager: () => ({ isActive: () => true }) }, handled: false };
+    handlers.custom.get('interface:close').forEach((h) => h(guard));
+    assert.equal(guard.handled, false, 'Escape still closes a chat outside the vault');
+    assert.equal(objectInteractions.find(h => h.name === 'handleObjectInteraction')(outerDoor), true);
     const ticks = (n) => { for (let i = 0; i < n; i++) base.core.TaskManager.process(); };
     ticks(2);
     const area = attrs.get('desert-treasure-ii:ancient-vault');
@@ -10025,7 +10030,9 @@ test('Desert Treasure II scenes refuse Escape and world clicks while their chat 
   const p = { getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getDialogueManager: () => ({ isActive: () => active }) };
   const close = (name) => { const event = { player: p, handled: false }; handlers.custom.get(name).forEach(h => h(event)); return event.handled; };
   assert.equal(close('interface:close'), false, 'outside a scene a close is a close');
-  for (const [key, set] of [['vault', () => attrs.set('desert-treasure-ii:vault-scene', true)],
+  attrs.set('desert-treasure-ii:vault-scene', true);
+  assert.equal(close('interface:close'), false, 'the vault flag guards only inside the vault copy (its door box can be left)');
+  for (const [key, set] of [
     ['boarding', () => { p.__dt2BoardingScene = {}; }], ['altar', () => attrs.set('desert-treasure-ii:final-altar-scene', true)],
     ['Kasonde', () => { p.__dt2KasondeScene = true; }]]) {
     attrs.clear(); p.__dt2BoardingScene = null; p.__dt2KasondeScene = false;

@@ -5719,6 +5719,13 @@ module.exports = function registerDesertTreasureII(api) {
     }
     if (s >= S.STARTED && s < S.COMPLETE && [O.VAULT_DOOR_2, O.VAULT_DOOR_3].includes(objectId)
       && !vaultTile && Math.abs(location.x - 3511) <= 4 && Math.abs(location.y - 2970) <= 4) {
+      // The door's box was left before the walk-in (a teleport): the door plays the missed scene,
+      // which ends the flag with dt2 4.
+      if (s === S.STARTED && p.getAttribute(opening.VAULT_SCENE) === true && !p.getAttribute(ATTR_SMITH_INTRO)
+        && !inVaultCopy(p)) {
+        opening.playVaultScene(p);
+        return true;
+      }
       // Each medallion before the last meets the Mysterious Figure on its way back (Wiki:
       // "Acquiring the second and third medallions may result in her ambushing you").
       // The first return is the transcript's interrupted scene; the transcript's final action
@@ -7162,10 +7169,16 @@ module.exports = function registerDesertTreasureII(api) {
    * As Temple of the Eye's protectScene: while a scene's chat is up, nothing closes it.
    */
   function inDt2Scene(p) {
-    return p.getAttribute("desert-treasure-ii:vault-scene") === true // Opening.DesertTreasureII.js VAULT_SCENE
+    // The flag is set at the door's box, before the scene: guard only inside the vault's copy, or a
+    // player who left that box (a teleport) could never close a chat again.
+    return (p.getAttribute("desert-treasure-ii:vault-scene") === true && inVaultCopy(p)) // Opening.DesertTreasureII.js VAULT_SCENE
       || !!p.__dt2BoardingScene // Scar.DesertTreasureII.js boardingScene
       || stranglewood?.inCutscene?.(p) === true
       || p.getAttribute("desert-treasure-ii:final-altar-scene") === true;
+  }
+  function inVaultCopy(p) {
+    const vault = p.getAttribute(ATTR_VAULT_AREA);
+    return vault instanceof AncientVaultArea && !vault.isDestroyed() && p.getPrivateArea?.() === vault;
   }
   function protectDt2Scene(event) {
     const p = event?.player;

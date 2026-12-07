@@ -169,7 +169,6 @@ module.exports = function registerErnestTheChickenQuest(api) {
     later(scene, 9, () => {
       if (chicken) api.removeNpc(chicken);
       actor(MACHINE_ERNEST_NPC_ID, 3110, 3365);
-      player.sendMessage("The machine turns Ernest back into human form.");
       player.setAttribute(TRANSFORMED_ATTRIBUTE, 1);
       player.getPacketSender().sendConfig(VARP_ERNEST, 3).sendSoundEffect(1564, 1, 0);
       player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);

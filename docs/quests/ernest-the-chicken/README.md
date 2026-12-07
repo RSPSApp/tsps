@@ -26,8 +26,8 @@ Three local captures play the whole quest: 106205 and 105728 (start to completio
   3111,3367 (as in 106205; in 105337 he walks there first). Map anim 173 is at height 50, and
   projectile 174 goes from 50 to 0 over cycles 15-45 with progress 0, locked on the chicken. The
   chicken's spot anim 80 now has delay 45 and height 0, which reverses the generic 124/no-delay
-  value from #4591. The Wiki's "The machine turns Ernest back into human form." is added; none of
-  the three recordings sends it.
+  value from #4591. The Wiki transcript's "The machine turns Ernest back into human form." is a
+  stage direction ({{Qact}}), not a chat message, and no recording sends it, so it is not sent.
 - **fixed** The fountain search adds "... and a lot of dead fish." before the gauge.
 - **fixed** Added the captured sounds: compost 1470, fountain 1566/2601, closet 2402/2419/58,
   bookcase 54, lever 2400/42, and the puzzle doors' 71 now has delay 15.

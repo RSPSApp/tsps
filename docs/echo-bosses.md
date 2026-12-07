@@ -7,8 +7,9 @@ own Echo equipment beyond the Drygore blowpipe (1/20 from the Kalphite Queen's E
 double accuracy roll, without Demonic Pacts' burn), the Amulet of the monarchs and the Emperor ring (1/25
 each from the Dagannoth Kings' Echo; the cache's stats), all guaranteed at twice the rate, from
 `plugins/modes/data/league-5-echo-equipment.json`. The Devil's element (1/25, Thermonuclear smoke devil's Echo) doubles the weakness a spell meets and supplies the
-runes; the crystal blessing (1/15, Hunllef's Echo) is melee only there. Missing: the dogsword, Thunder khopesh, Thousand-dragon
-ward, Gloves of the Damned, Nature's
+runes; the crystal blessing (1/15, Hunllef's Echo) is melee only there; the Gloves of the Damned (1/25,
+Grotesque Guardians' Echo) are Barrows.ts's. Missing: the dogsword, Thunder khopesh, Thousand-dragon
+ward, Nature's
 reprisal, Sol Heredit's Echo with the Sunlight spear and Sunlit bracers, and the Raging Echoes stats and
 models where they differ (the cache carries only Demonic Pacts' Echo stubs, so
 the Echoes look and fight as Demonic Pacts' do).

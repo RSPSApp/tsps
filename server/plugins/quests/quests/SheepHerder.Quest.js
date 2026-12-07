@@ -33,7 +33,7 @@ module.exports = function registerSheepHerderQuest(api) {
     Task,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
 
   const HALGRIVE_NPC_IDS = new Set([
     NpcIdentifiers.COUNCILLOR_HALGRIVE,
@@ -635,7 +635,8 @@ module.exports = function registerSheepHerderQuest(api) {
     const entering = player.getLocation().getX() <= location.x;
     if (!entering || wearingSuit(player)) return;
     request.handled = true;
-    player.sendMessage("You cannot enter without protective clothing.");
+    // Transcript:Sheep Herder, "Opening the gate without protect clothing".
+    startTranscript(api, player, BRUMTY_NPC_ID, "Sheep Herder", "herding-the-sheep-opening-the-gate-without-protect-clothing");
   }
 
   function handleZoneEnter({ player }) {

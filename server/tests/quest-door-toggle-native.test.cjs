@@ -2,7 +2,7 @@
 // Quest-locked doors and gates whose names are in Doors.plugin's list. Doors.plugin registers its
 // Open before the quests do, so a quest's own onObjectInteraction never saw these clicks and the
 // door simply opened. Each quest now guards its door on "door:toggle". The clicks below are real
-// object_option packets on the real map; `handledBy` records the plugin that took each one.
+// object_option packets on the real map; watchHandlers records the plugin that took each one.
 const assert = require('node:assert/strict');
 const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
@@ -34,17 +34,41 @@ function actor(t, key, stage, at, items = []) {
   return h.actor(t, { at, stage, items, done: [] });
 }
 
-const texts = (f) => f.messages.map((m) => m.text);
+/** Game messages and dialogue lines, as plain text. */
+const heard = (f) => [...f.messages.map((m) => String(m.text).replace(/^[^|]*\|/, '')), ...f.said.map((s) => s.text)];
 
-test('Sheep Herder: the pen gate turns away a player without the protective suit', async (t) => {
+/** Plays out whatever dialogue is open, then lets the world settle. */
+async function closeChat(f) {
+  for (let i = 0; i < 10 && h.shown(f); i++) await h.continueLine(f);
+  h.ticks(f, 3);
+}
+
+test('Sheep Herder: without the suit the pen gate stays shut, with the Wiki line', async (t) => {
   const seen = watchHandlers(t);
   const f = actor(t, 'sheep_herder', 1, [2593, 3361, 0]);
   await h.clickObject(f, 167, [2594, 3361]);
-  h.ticks(f, 3);
+  await closeChat(f);
   assert.deepEqual(seen, ['Doors'], 'Doors takes the click and asks the quest on door:toggle');
-  assert.ok(texts(f).includes('You cannot enter without protective clothing.'), JSON.stringify(texts(f)));
+  assert.ok(heard(f).includes("It doesn't look very safe in there. I'm not going in without decent protective clothing."),
+    JSON.stringify(heard(f)));
   assert.ok(where(f)[0] <= 2594, 'still west of the gate, outside the pen');
   assert.ok(h.core.MapObjects.get(167, tile(2594, 3361), null), 'the gate stays shut');
+});
+
+test('Sheep Herder: a suited player is taken through and the gate shuts behind them', async (t) => {
+  const { Equipment, Item, ItemIdentifiers: I } = h.core;
+  const suited = actor(t, 'sheep_herder', 1, [2593, 3361, 0]);
+  suited.player.getEquipment().setItem(Equipment.BODY_SLOT, new Item(I.PLAGUE_JACKET, 1));
+  suited.player.getEquipment().setItem(Equipment.LEG_SLOT, new Item(I.PLAGUE_TROUSERS, 1));
+  await h.clickObject(suited, 167, [2594, 3361]);
+  h.ticks(suited, 4);
+  assert.ok(where(suited)[0] >= 2595, `inside the pen, at ${where(suited)}`);
+  assert.ok(h.core.MapObjects.get(167, tile(2594, 3361), null), 'the gate is shut again');
+
+  const unsuited = actor(t, 'sheep_herder', 1, [2593, 3362, 0]);
+  await h.dispatch(unsuited, { type: 'move', x: 2596, y: 3362 });
+  h.ticks(unsuited, 8);
+  assert.ok(where(unsuited)[0] <= 2594, `nobody follows in unsuited, at ${where(unsuited)}`);
 });
 
 test('Watchtower: the enclave gate is locked tight', async (t) => {
@@ -53,7 +77,7 @@ test('Watchtower: the enclave gate is locked tight', async (t) => {
   await h.clickObject(f, 2815, [2588, 9408]);
   h.ticks(f, 3);
   assert.deepEqual(seen, ['Doors'], 'Doors takes the click and asks the quest on door:toggle');
-  assert.ok(texts(f).some((m) => /locked tight/.test(m)), JSON.stringify(texts(f)));
+  assert.ok(heard(f).some((m) => /locked tight/.test(m)), JSON.stringify(heard(f)));
   assert.ok(h.core.MapObjects.get(2815, tile(2588, 9408), null), 'the gate stays shut');
 });
 
@@ -63,24 +87,44 @@ test("Underground Pass: the witch's door stays shut and the witch is heard insid
   await h.clickObject(f, 3270, [2158, 4566]);
   h.ticks(f, 3);
   assert.deepEqual(seen, ['Doors'], 'Doors takes the click and asks the quest on door:toggle');
-  assert.ok(texts(f).some((m) => /Inside you hear a witch/.test(m)), JSON.stringify(texts(f)));
+  assert.ok(heard(f).some((m) => /Inside you hear a witch/.test(m)), JSON.stringify(heard(f)));
   assert.ok(h.core.MapObjects.get(3270, tile(2158, 4566, 1), null), 'the door stays shut');
 });
 
-test('Curse of Arrav: the base inner door needs the base key, used up on the way through', async (t) => {
+test('Underground Pass: the cat goes back, then the player walks in, takes the doll and walks out', async (t) => {
+  const { ItemIdentifiers: I } = h.core;
+  const f = actor(t, 'underground_pass', 6, [2158, 4565, 1], [I.WITCHS_CAT]);
+  await h.clickObject(f, 3270, [2158, 4566]);
+  await closeChat(f);
+  assert.equal(f.player.getInventory().getAmount(I.WITCHS_CAT), 0, 'Open with the cat returns it');
+  assert.ok(h.core.MapObjects.get(3270, tile(2158, 4566, 1), null), 'still shut after the cat');
+
+  await h.clickObject(f, 3270, [2158, 4566]);
+  h.ticks(f, 4);
+  assert.ok(heard(f).includes('...the witch is busy talking to her cat.'), JSON.stringify(heard(f)));
+  assert.ok(where(f)[0] < 2158, `inside the house, at ${where(f)}`);
+  assert.ok(h.core.MapObjects.get(3270, tile(2158, 4566, 1), null), 'the door shut behind them');
+
+  await h.clickObject(f, 3272, [2157, 4564]);
+  await closeChat(f);
+  assert.equal(f.player.getInventory().getAmount(I.DOLL_OF_IBAN), 1, 'the doll from the chest');
+  assert.equal(h.stage(f), 7);
+
+  await h.clickObject(f, 3270, [2158, 4566]);
+  h.ticks(f, 4);
+  assert.ok(where(f)[0] >= 2158, `out again, at ${where(f)}`);
+});
+
+test('Curse of Arrav: the base inner door is securely locked and leaves the base key alone', async (t) => {
   const BASE_KEY = 30311;
   const DOOR = [3589, 4568];
-  const locked = actor(t, 'curse_of_arrav', 44, [3590, 4568, 0]);
-  const seenLocked = watchHandlers(t);
-  await h.clickObject(locked, 50529, DOOR);
-  h.ticks(locked, 3);
-  assert.deepEqual(seenLocked, ['Doors']);
-  assert.ok(where(locked)[0] >= 3589, 'no key: still east of the door');
-  assert.ok(h.core.MapObjects.get(50529, tile(...DOOR), null), 'the door stays shut');
-
+  const seen = watchHandlers(t);
   const f = actor(t, 'curse_of_arrav', 44, [3590, 4568, 0], [BASE_KEY]);
   await h.clickObject(f, 50529, DOOR);
-  h.ticks(f, 3);
-  assert.equal(f.player.getInventory().getAmount(BASE_KEY), 0, 'the key is used');
-  assert.ok(where(f)[0] < 3589, 'stepped across, west of the door');
+  await closeChat(f);
+  assert.deepEqual(seen, ['Doors']);
+  assert.ok(heard(f).includes('The door is securely locked.'), JSON.stringify(heard(f)));
+  assert.equal(f.player.getInventory().getAmount(BASE_KEY), 1, 'the key is kept');
+  assert.ok(where(f)[0] >= 3589, 'not let through');
+  assert.ok(h.core.MapObjects.get(50529, tile(...DOOR), null), 'the door stays shut');
 });

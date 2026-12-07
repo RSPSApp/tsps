@@ -26,6 +26,8 @@ type TimerWidgetPath = {
     containerUid?: number;
 };
 
+type ShortcutWidgetPath = { widget: WidgetNode; parent?: ShortcutWidgetPath };
+
 const NO_WIDGETS: readonly WidgetNode[] = Object.freeze([]);
 
 /** ContentType constants from OSRS client */
@@ -106,6 +108,10 @@ export class WidgetManager {
     private readonly timerWidgets = new Map<number, WidgetNode>();
     private timerWidgetPaths?: TimerWidgetPath[];
     private timerRootInterface = -1;
+    /** The registered widgets with key bindings, by uid. */
+    private readonly shortcutWidgets = new Map<number, WidgetNode>();
+    private shortcutWidgetPaths?: ShortcutWidgetPath[];
+    private shortcutRootInterface = -1;
     private widgetUidsByGroup: Map<number, Set<number>> = new Map();
     /**
      * Dynamic UID allocator per group for CC_CREATE/CC_COPY.
@@ -1258,6 +1264,62 @@ export class WidgetManager {
         return this.getTimerWidgetPaths().some(path => path.widget === widget && this.isTimerPathVisible(path));
     }
 
+    /** Called after registering a widget or changing its key bindings. */
+    updateShortcutWidget(widget: WidgetNode): void {
+        if (this.widgetByUid.get(widget.uid) !== widget) return;
+        if (widget.hasKeyBindings) {
+            if (this.shortcutWidgets.get(widget.uid) === widget) return;
+            this.shortcutWidgets.set(widget.uid, widget);
+        } else if (!this.shortcutWidgets.delete(widget.uid)) {
+            return;
+        }
+        this.shortcutWidgetPaths = undefined;
+    }
+
+    /**
+     * Where each widget with key bindings sits in the open interfaces, in the order shortcuts are
+     * handled: a widget, its static children, its dynamic children, then what is mounted on it.
+     * Hidden branches are included, so showing a tab doesn't need another tree walk.
+     */
+    private getShortcutWidgetPaths(): ShortcutWidgetPath[] {
+        if (this.shortcutWidgetPaths && this.shortcutRootInterface === this.rootInterface) {
+            return this.shortcutWidgetPaths;
+        }
+        const paths: ShortcutWidgetPath[] = [];
+        // Per mount: a group can be mounted in a hidden place and in a visible one.
+        const visitedByMount = new Map<number | undefined, Set<WidgetNode>>();
+        const visit = (widget: WidgetNode, parent: ShortcutWidgetPath | undefined, mountUid?: number) => {
+            let visited = visitedByMount.get(mountUid);
+            if (!visited) visitedByMount.set(mountUid, visited = new Set());
+            if (!widget || visited.has(widget)) return;
+            visited.add(widget);
+            const path = { widget, parent };
+            if (this.shortcutWidgets.get(widget.uid) === widget) paths.push(path);
+            for (const child of this.getStaticChildrenByParentUid(widget.uid)) visit(child, path, mountUid);
+            for (const child of widget.children ?? []) if (child) visit(child, path, mountUid);
+            const mounted = this.interfaceParents.get(widget.uid);
+            if (mounted) for (const root of this.getAllGroupRoots(mounted.group)) visit(root, path, widget.uid);
+        };
+        if (this.shortcutWidgets.size > 0) {
+            for (const root of this.getAllGroupRoots(this.rootInterface)) visit(root, undefined);
+        }
+        this.shortcutRootInterface = this.rootInterface;
+        return this.shortcutWidgetPaths = paths;
+    }
+
+    /** The visible widgets with key bindings (CC_SETOPKEY...), in the order shortcuts are handled. */
+    getActiveShortcutWidgets(): WidgetNode[] {
+        const active = new Set<WidgetNode>();
+        for (const path of this.getShortcutWidgetPaths()) {
+            let shown = !active.has(path.widget);
+            for (let current: ShortcutWidgetPath | undefined = path; shown && current; current = current.parent) {
+                if (current.widget.hidden) shown = false;
+            }
+            if (shown && !this.isEffectivelyHidden(path.widget.uid)) active.add(path.widget);
+        }
+        return [...active];
+    }
+
     /**
      * Return whether a RESUME_PAUSEBUTTON click should be sent now.
      *
@@ -1416,6 +1478,7 @@ export class WidgetManager {
             this.structureVersion++;
             this.modelWidgets = undefined;
             this.updateTimerWidget(widget);
+            this.updateShortcutWidget(widget);
             this.maybeInvalidateDynamicChildrenCache(widget);
         }
     }
@@ -1430,6 +1493,7 @@ export class WidgetManager {
         this.structureVersion++;
         this.modelWidgets = undefined;
         if (this.timerWidgets.delete(uid)) this.timerWidgetPaths = undefined;
+        if (this.shortcutWidgets.delete(uid)) this.shortcutWidgetPaths = undefined;
         this.onWidgetUnregistered?.(uid);
     }
 
@@ -1444,6 +1508,7 @@ export class WidgetManager {
             this.structureVersion++;
             this.modelWidgets = undefined;
             if (this.timerWidgets.delete(widget.uid)) this.timerWidgetPaths = undefined;
+            if (this.shortcutWidgets.delete(widget.uid)) this.shortcutWidgetPaths = undefined;
             this.onWidgetUnregistered?.(widget.uid);
         }
         if (Array.isArray(widget.children)) {
@@ -1504,7 +1569,9 @@ export class WidgetManager {
         this.widgetByUid.clear();
         this.modelWidgets = undefined;
         this.timerWidgets.clear();
+        this.shortcutWidgets.clear();
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         this.widgetUidsByGroup.clear();
         this.staticChildrenByParent.clear();
         this.rootsByGroup.clear();
@@ -1819,6 +1886,7 @@ export class WidgetManager {
                 this.widgetByUid.set(uid, node);
                 this.modelWidgets = undefined;
                 this.updateTimerWidget(node);
+                this.updateShortcutWidget(node);
                 uids.add(uid);
             }
             const nodeGroupId = typeof node.groupId === "number" ? node.groupId | 0 : groupId;
@@ -1869,8 +1937,12 @@ export class WidgetManager {
 
     private clearGroupIndex(groupId: number) {
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         for (const uid of this.timerWidgets.keys()) {
             if ((uid >>> 16) === (groupId | 0)) this.timerWidgets.delete(uid);
+        }
+        for (const uid of this.shortcutWidgets.keys()) {
+            if ((uid >>> 16) === (groupId | 0)) this.shortcutWidgets.delete(uid);
         }
         const tracked = this.widgetUidsByGroup.get(groupId);
         if (!tracked) {
@@ -1929,6 +2001,7 @@ export class WidgetManager {
             this.groupToContainerUid.set(parent.group, target);
         }
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         // Mounted interfaces keep their server flags when only the gameframe changes (e.g. an open bank).
         const gameframes = [161, 164, 165, 548, 601];
         if (gameframes.includes(this.rootInterface) && gameframes.includes(groupId)) {
@@ -2090,6 +2163,7 @@ export class WidgetManager {
         this.interfaceParents.set(targetUid, { group: groupId, type, closeOnOutsideClick });
         this.structureVersion++;
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         // PERF: Maintain reverse lookup for O(1) visibility checks
         this.groupToContainerUid.set(groupId, targetUid);
 
@@ -2197,6 +2271,7 @@ export class WidgetManager {
         this.interfaceParents.delete(targetUid);
         this.structureVersion++;
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         // PERF: Maintain reverse lookup for O(1) visibility checks
         this.groupToContainerUid.delete(parent.group);
         // Clear any widget flag overrides for the closed interface group.

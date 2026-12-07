@@ -57,3 +57,42 @@ test("the dynamic child list is kept until the children change", () => {
     const again = create(first, 0);
     assert.deepEqual(manager.getDynamicChildrenByParent(first), [again], "a rebuild doesn't see the old children");
 });
+
+test("shortcut widgets come from an index, not a tree walk each frame", () => {
+    const { manager, root, first, second, create, deleteAll } = setup();
+    const bind = (widget: WidgetNode, bound = true) => {
+        widget.hasKeyBindings = bound;
+        manager.updateShortcutWidget(widget);
+    };
+    const onRoot = create(root, 0);
+    const container = create(first, 0);
+    const nested = create(container, 0);
+    for (const widget of [onRoot, nested, second]) bind(widget);
+    assert.deepEqual(manager.getActiveShortcutWidgets(), [nested, second, onRoot],
+        "tree order: static children before dynamic ones, not the order they were bound in");
+
+    let lookups = 0;
+    const original = manager.getStaticChildrenByParentUid;
+    manager.getStaticChildrenByParentUid = function (parentUid: number) {
+        lookups++;
+        return original.call(this, parentUid);
+    };
+    // The mouseover box: rebuilt every cycle, without key bindings.
+    for (let i = 0; i < 10; i++) {
+        deleteAll(second);
+        create(second, 0);
+        assert.equal(manager.getActiveShortcutWidgets().length, 3);
+    }
+    first.hidden = true;
+    assert.deepEqual(manager.getActiveShortcutWidgets(), [second, onRoot], "a hidden ancestor");
+    first.hidden = false;
+    assert.deepEqual(manager.getActiveShortcutWidgets(), [nested, second, onRoot], "shown again");
+    assert.equal(lookups, 0, "none of this walks the tree");
+
+    bind(second, false);
+    assert.deepEqual(manager.getActiveShortcutWidgets(), [nested, onRoot], "its last binding removed");
+    deleteAll(first);
+    assert.deepEqual(manager.getActiveShortcutWidgets(), [onRoot], "deleted with its container");
+    manager.clear();
+    assert.deepEqual(manager.getActiveShortcutWidgets(), [], "logout");
+});

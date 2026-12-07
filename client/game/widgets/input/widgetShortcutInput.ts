@@ -1,5 +1,4 @@
 import type { WidgetManager } from "../../../widgets/WidgetManager";
-import type { WidgetNode } from "../../../widgets/WidgetNode";
 import type { WidgetInputControllerDeps, WidgetInputFrame } from "./widgetInputTypes";
 
 /** Cache key pairs use internal key codes and Ctrl/Alt/Shift/no-modifier mask bits. */
@@ -7,26 +6,6 @@ function modifiersMatch(mask: number, input: WidgetInputFrame["input"]): boolean
     const ctrl = input.isKeyHeld(82), alt = input.isKeyHeld(86), shift = input.isKeyHeld(81);
     return (!(mask & 8) || !(ctrl || alt || shift)) &&
         (!(mask & 1) || ctrl) && (!(mask & 2) || alt) && (!(mask & 4) || shift);
-}
-
-/** Bounds and mouse position do not gate shortcuts: e.g. worldmap:esckey is a zero-size layer. */
-export function collectShortcutWidgets(frame: WidgetInputFrame, manager: WidgetManager): WidgetNode[] {
-    const seen = new Set<WidgetNode>();
-    const result: WidgetNode[] = [];
-    const visit = (widget: WidgetNode) => {
-        if (!widget || seen.has(widget)) return;
-        seen.add(widget);
-        if (widget.hidden || frame.visibleMap.get(widget.uid) === false) return;
-        if (widget.hasKeyBindings) result.push(widget);
-        for (const child of frame.getStaticChildren(widget.uid)) visit(child);
-        for (const child of widget.children ?? []) if (child) visit(child);
-        const parent = manager.interfaceParents.get(widget.uid);
-        if (parent) for (const root of manager.getAllGroupRoots(parent.group)) visit(root);
-    };
-    for (const root of frame.allRoots) {
-        if (!manager.isEffectivelyHidden(root.uid)) visit(root);
-    }
-    return result;
 }
 
 /**
@@ -42,7 +21,8 @@ export function processWidgetShortcutInput(
     const input = frame.input;
     const vm = deps.getCs2Vm();
     const consumed = new Set<number>();
-    const widgets = collectShortcutWidgets(frame, manager);
+    // Bounds and mouse position do not gate shortcuts: e.g. worldmap:esckey is a zero-size layer.
+    const widgets = manager.getActiveShortcutWidgets();
     if (!widgets.length) return consumed;
     const cycle = deps.getTransmitCycles().cycleCntr;
     for (const widget of widgets) {

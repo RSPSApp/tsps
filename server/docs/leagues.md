@@ -2435,6 +2435,14 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   CKQ; the two named voyages are `charter-ships:arrived` by `fromPort` and `toPort`; Molch Island
   is the Boaty's `lake-molch:travelled` { player, dock }; a polar kebbit is `hunter:success` by its
   `creature` (tracking names no NPC); the red salamander is an ordinary `hunt`.
+- **Forthos Dungeon's temple key** (Demonic Pacts "Obtain the Temple Key"; `ForthosTempleKey` plugin): Olbertus'
+  transcript trades the temple coin for five unnoted dragonstones (and gives it again when it is lost);
+  the coin used on the closed Stone Relief opens it for good and Travel crosses it; bones used on the
+  Sacred Bone Burner count 1 point (baby, regular), 2 (lava) or 3 (superior), 3x Prayer experience from
+  100 points, and the 200th puts a temple key on the ground for that player (`forthos:temple-key-taken`
+  when taken, which Brother Aimeri's "received a temple key" check reads). Wiki only, no recording: the
+  Shaeded Beast fight branch (curses the Altar of the Sun, faith from 1), the lever and the burner gate
+  are not here, so faith starts at the dragonstone trade's 100.
 - **Farming contracts** (overlay): `farming:contract-completed` { player, completed }, sent when
   Guildmaster Jane takes a finished contract; the tasks ask `completed` to be at least 1, 10 or 50.
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was

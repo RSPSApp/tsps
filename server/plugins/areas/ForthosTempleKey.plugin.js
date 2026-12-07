@@ -1,0 +1,213 @@
+"use strict";
+
+/**
+ * Forthos Dungeon's temple key (OSRS Wiki: Temple key, Olbertus, Temple coin, Stone Relief, Sacred
+ * Bone Burner). Leagues VI's "Obtain the Temple Key".
+ *
+ * The chain: Olbertus trades the temple coin for five unnoted dragonstones (his transcript, played by
+ * NpcDialogues; this unit answers its dragonstone conditions and takes the stones on its message
+ * line, and gives the coin again, as his reclaim transcript says); the coin used on the closed
+ * Stone Relief opens it for good and is consumed; Travel on it crosses to the burner's chamber and
+ * back; bones used on the Sacred Bone Burner raise the faith level (baby and regular dragon bones 1,
+ * lava 2, superior 3), the burner gives 3x the Prayer experience from 100 points, and the 200th point
+ * puts a temple key on the ground for that player.
+ *
+ * Ours, for want of a recording: the Shaeded Beast fight (Olbertus' other branch, which curses the
+ * Altar of the Sun and starts the faith at 1) is not here, so the faith starts at 100 as the dragonstone
+ * trade's does; the lever and the gate south of the burner are not; the offering uses the bone altars'
+ * loop (one bone every few ticks, the Wiki gives no pace); the Check-Faith wording is the Wiki's table.
+ */
+
+const KEY_ATTRIBUTE = "forthos:temple-key-received";
+const TRADED_ATTRIBUTE = "forthos:olbertus-traded";
+const RELIEF_ATTRIBUTE = "forthos:relief-open";
+const FAITH_ATTRIBUTE = "forthos:faith";
+
+/** Faith points the dragonstone trade starts at, and the points the key is offered at (Wiki). */
+const TRADED_FAITH = 100;
+const KEY_FAITH = 200;
+const XP_FAITH = 100;
+const DRAGONSTONES = 5;
+const XP_SCALE = 3;
+
+const GIVE_LINE = "You give Olbertus a dragonstone and receive a very worn coin in return.";
+const COIN_LINE = "For some reason the coin returned to me. Here, take it before it corrupts me again!";
+/** Wiki: each kind of draconic bone's faith points. */
+const BONE_POINTS = { "Babydragon bones": 1, "Dragon bones": 1, "Lava dragon bones": 2, "Superior dragon bones": 3 };
+const SITE = "hosdun_bone_burner";
+/** Faith messages by the lowest points they show from (Wiki: Sacred bone burner, Faith level). */
+const FAITH_MESSAGES = [
+  [200, "The shrine is hot to the touch as it swells with Ralos' power."],
+  [150, "The shrine is warm to the touch, Ralos' power is growing."],
+  [100, "The shrine is smooth to the touch. You faintly sense Ralos' power."],
+  [50, "The shrine is cold to the touch, you do not sense any divine presence."],
+  [0, "The shrine is icy to the touch, you do not sense any divine presence."],
+];
+const BANK_TABS = 10;
+const BURNER_TILE = { x: 1810, y: 9951, z: 0 };
+
+let api;
+let core;
+let ids;
+
+function resolved() {
+  const { CacheDefinitions } = core;
+  ids ||= {
+    coin: CacheDefinitions.getObjId("hosdun_temple_coin"),
+    key: CacheDefinitions.getObjId("hosdun_temple_key"),
+    burner: CacheDefinitions.getLocId("hosdun_bone_burner"),
+    olbertus: [CacheDefinitions.getNpcId("hosdun_olbertus_corrupted"), CacheDefinitions.getNpcId("hosdun_olbertus_restored"), CacheDefinitions.getNpcId("hosdun_olbertus_cutscene")],
+  };
+  return ids;
+}
+
+function faithOf(player) {
+  return player.getAttribute(FAITH_ATTRIBUTE) ?? 0;
+}
+
+function faithMessage(points) {
+  return FAITH_MESSAGES.find(([from]) => points >= from)[1];
+}
+
+function dragonstones(player) {
+  return player.getInventory().getAmount(core.ItemIdentifiers.DRAGONSTONE);
+}
+
+function holdsCoin(player) {
+  const { coin } = resolved();
+  if (player.getInventory().contains(coin)) return true;
+  for (let tab = 0; tab < BANK_TABS; tab++) if (player.getBank(tab)?.contains(coin)) return true;
+  return false;
+}
+
+/** Olbertus' transcript for the player's state: possessed until the trade, then freed (the coin again if it is lost). */
+function selectVariant({ player, npcId }) {
+  if (!resolved().olbertus.includes(npcId) || player.getAttribute(TRADED_ATTRIBUTE) !== 1) return null;
+  return player.getAttribute(RELIEF_ATTRIBUTE) !== 1 && !holdsCoin(player)
+    ? "reclaiming-the-coin-if-the-player-traded-for-the-coin"
+    : "after-being-freed-from-possession-if-the-player-traded-for-the-coin";
+}
+
+function answerCondition({ player, npcId, text }) {
+  if (!resolved().olbertus.includes(npcId)) return null;
+  const key = String(text).replace(/:\s*$/, "");
+  if (key === "If the player has five dragonstones") return dragonstones(player) >= DRAGONSTONES;
+  if (key === "If the player has less than five dragonstones") return dragonstones(player) < DRAGONSTONES;
+  return null;
+}
+
+/** The trade's message line takes the stones and gives the coin; the reclaim line gives it again. */
+function tradeLine(message) {
+  if (!resolved().olbertus.includes(message.npcId)) return;
+  const { player } = message;
+  if (message.kind === "message" && message.text === GIVE_LINE) {
+    if (dragonstones(player) < DRAGONSTONES) return;
+    player.getInventory().delete(core.ItemIdentifiers.DRAGONSTONE, DRAGONSTONES);
+    player.getInventory().adds(resolved().coin, 1);
+    player.setAttribute(TRADED_ATTRIBUTE, 1);
+    player.setAttribute(FAITH_ATTRIBUTE, Math.max(faithOf(player), TRADED_FAITH));
+    player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("hosdun_olbertus_status"), 1);
+  }
+}
+
+function reclaimLine(request) {
+  if (!resolved().olbertus.includes(request.npcId) || request.text !== COIN_LINE) return;
+  const { player } = request;
+  request.after = () => {
+    if (!holdsCoin(player)) player.getInventory().adds(resolved().coin, 1);
+  };
+}
+
+/** The coin on the closed relief opens it for good (the coin is spent). */
+function useCoin(event) {
+  const { player } = event;
+  event.handled = true;
+  if (player.getAttribute(RELIEF_ATTRIBUTE) === 1) return;
+  player.getInventory().delete(resolved().coin, 1);
+  player.setAttribute(RELIEF_ATTRIBUTE, 1);
+  syncVarbits({ player });
+}
+
+/** Travel on an open relief, from either side, crosses the wall. */
+function travel({ player, object }) {
+  if (player.getAttribute(RELIEF_ATTRIBUTE) !== 1) return true;
+  const at = object.getLocation();
+  const north = player.getLocation().getY() > at.getY();
+  player.moveTo(new core.Location(at.getX(), at.getY() + (north ? -1 : 1), at.getZ()));
+  return true;
+}
+
+function checkFaith({ player }) {
+  player.sendMessage(faithMessage(faithOf(player)));
+  return true;
+}
+
+/** A bone used on the burner is offered by the bone altars' loop, with the burner's blessing. */
+function useBone(event) {
+  const { player, object, itemId } = event;
+  if (object.getId() !== resolved().burner) return;
+  const altar = {
+    blessing: (bone) => {
+      const points = faithOf(player);
+      return { experience: points >= XP_FAITH ? bone.xp * XP_SCALE : 0, message: faithMessage(points), site: SITE };
+    },
+  };
+  const request = { player, object, itemId, altar, handled: false };
+  api.emitCustomEvent("bone-altars:offer", request);
+  if (request.handled) event.handled = true;
+}
+
+/** One bone offered: its points, and the key at the 200th. */
+function offered({ player, itemId, site }) {
+  if (site !== SITE) return;
+  const points = BONE_POINTS[core.ItemDefinition.forId(itemId)?.getName?.()] ?? 0;
+  if (points <= 0) return;
+  const before = faithOf(player);
+  const after = before + points;
+  player.setAttribute(FAITH_ATTRIBUTE, after);
+  if (before >= KEY_FAITH || after < KEY_FAITH || player.getAttribute(KEY_ATTRIBUTE) === 1) return;
+  const at = new core.Location(BURNER_TILE.x, BURNER_TILE.y, BURNER_TILE.z);
+  core.ItemOnGroundManager.registerLocation(player, new core.Item(resolved().key, 1), at);
+}
+
+/** Taking the key off the ground: the first one is the one Aimeri's transcript asks about. */
+function takeKey(event) {
+  const { player, groundItemId } = event;
+  if (groundItemId !== resolved().key || player.getInventory().getFreeSlots() < 1) return;
+  if (player.getAttribute(KEY_ATTRIBUTE) !== 1) {
+    player.setAttribute(KEY_ATTRIBUTE, 1);
+    api.emitCustomEvent("forthos:temple-key-taken", { player });
+  }
+}
+
+function syncVarbits({ player }) {
+  const { CacheDefinitions } = core;
+  const sender = player.getPacketSender();
+  sender.sendVarbit(CacheDefinitions.getVarbitId("hosdun_olbertus_status"), player.getAttribute(TRADED_ATTRIBUTE) === 1 ? 1 : 0);
+  sender.sendVarbit(CacheDefinitions.getVarbitId("hosdun_relief_status"), player.getAttribute(RELIEF_ATTRIBUTE) === 1 ? 1 : 0);
+}
+
+module.exports = {
+  name: "ForthosTempleKey",
+  description: "Forthos Dungeon's temple key: Olbertus' coin for dragonstones, the Stone Relief, the Sacred Bone Burner's faith and the key.",
+  members: true,
+  register(pluginApi) {
+    api = pluginApi;
+    core = pluginApi.core;
+    api.persistAttribute(KEY_ATTRIBUTE, 0);
+    api.persistAttribute(TRADED_ATTRIBUTE, 0);
+    api.persistAttribute(RELIEF_ATTRIBUTE, 0);
+    api.persistAttribute(FAITH_ATTRIBUTE, 0);
+    api.onPlayerLogin(syncVarbits);
+    api.onNpcDialogueVariant(selectVariant);
+    api.onNpcDialogueCondition(answerCondition);
+    api.onCustomEvent("npc-dialogue:action", tradeLine);
+    api.onCustomEvent("npc-dialogue:line", reclaimLine);
+    api.onItemOnObject("Temple coin", "Stone Relief", useCoin);
+    api.onItemOnObject(useBone, { noted: false });
+    api.onObjectInteraction("Stone Relief", { Travel: travel });
+    api.onObjectInteraction("Sacred Bone Burner", { "Check-Faith": checkFaith });
+    api.onCustomEvent("bone-altars:offered", offered);
+    api.onGroundItemPickup(takeKey);
+  },
+};

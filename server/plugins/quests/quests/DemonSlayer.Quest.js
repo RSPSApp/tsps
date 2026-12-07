@@ -1,9 +1,10 @@
 /** Demon Slayer. Capture evidence and remaining presentation gaps: docs/demon-slayer.md. */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { hideSideTabs, restoreSideTabs } = require("../QuestScenes");
 
 module.exports = function registerDemonSlayerQuest(api) {
-  const { Item, Location, World, Area, PrivateArea, Boundary, Animation, Graphic, NpcDialogue, PlayerDialogue, DialogueChainBuilder, ActionDialogue, ForceMovement, ForceMovementTask, Task, TaskManager, StatementDialogue, ItemStatementDialogue, GameObject, ObjectManager, Music, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, startDialogue, questStartMessage } = require("../QuestRuntime");
+  const { Location, World, Area, PrivateArea, Boundary, Animation, Graphic, NpcDialogue, PlayerDialogue, DialogueChainBuilder, ActionDialogue, ForceMovement, ForceMovementTask, Task, TaskManager, StatementDialogue, ItemStatementDialogue, GameObject, ObjectManager, Music, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
+  const { registerQuest, refreshQuestList, startTranscript, startDialogue, questStartMessage, loadTranscripts } = require("../QuestRuntime");
 
   const ARIS_NPC_ID = NpcIdentifiers.ARIS;
   /** Aris' legacy cache id 5082 has no generated NpcIdentifiers member. */
@@ -59,6 +60,8 @@ module.exports = function registerDemonSlayerQuest(api) {
   const VISION_END_FADE_TICKS = 4;
   const INCANTATION_WORD_TICKS = 3;
   const VORTEX_TICKS = 16;
+  /** The quick fade either side of the scurry away (clientscript 948's last argument, capture 105929 23264-23266). */
+  const BANISHMENT_FADE_CYCLES = 15;
   const WIZARDS_TILE = new Location(3227, 3367, 0);
   const DENATH_TILE = new Location(3229, 3368, 0);
   const DENATH_EXIT_TILE = new Location(3239, 3368, 0);
@@ -116,7 +119,9 @@ module.exports = function registerDemonSlayerQuest(api) {
     ObjectIdentifiers.DRAIN_6,
     ObjectIdentifiers.DRAIN_7,
   ]);
-  const SEWER_KEY_TILE = new Location(3227, 9898, 0);
+  /** qip_ds_sewer_key: the mud by the sewer stream, showing the key while the drain varbit is 1 (flushed). */
+  const SEWER_KEY_LOC_IDS = new Set([17431, ObjectIdentifiers.RUSTY_KEY]);
+  const SOUND_PICK_UP = 2582;
 
   const DRAIN_ATTRIBUTE = "demon_slayer.drain";
   const INCANTATION_ATTRIBUTE = "demon-slayer:incantation";
@@ -147,8 +152,6 @@ module.exports = function registerDemonSlayerQuest(api) {
   const WEAKENED_DELRITH_TICKS = 100;
 
   let quest;
-  let itemOnGroundManager;
-  let pluginApi;
 
   /** player -> { delrith, weakened, weakenedExpiresAt }; owner-only instanced fight. */
   const demonEncounters = new WeakMap();
@@ -167,10 +170,25 @@ module.exports = function registerDemonSlayerQuest(api) {
     TaskManager.submit(new SceneTask());
   }
 
-  function fade(player, out) {
+  function fade(player, out, cycles = 50) {
     player.getPacketSender().sendSubInterface(FADE_UID, FADE_INTERFACE, 1, {
-      postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, 50] : [0, 0, 0, 255, 50] }],
+      postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, cycles] : [0, 0, 0, 255, cycles] }],
     });
+  }
+
+  /**
+   * The vision and the summoning close the side tabs as they start and reopen them all as they end
+   * (capture 105929: 21838 and 21891; 23120 and 23179). `holder` is the scene that hid them.
+   */
+  function hideTabs(player, holder) {
+    holder.tabsHidden = true;
+    hideSideTabs(player);
+  }
+
+  function showTabs(player, holder) {
+    if (!holder?.tabsHidden) return;
+    holder.tabsHidden = false;
+    restoreSideTabs(player);
   }
 
   function blankChatbox(player) {
@@ -234,6 +252,7 @@ module.exports = function registerDemonSlayerQuest(api) {
     visions.set(player, scene);
     setSceneControls(player, true);
     blankChatbox(player);
+    hideTabs(player, scene);
     fade(player, true);
     later(scene, VISION_FADE_TICKS, () => {
       scene.enter(player);
@@ -278,6 +297,7 @@ module.exports = function registerDemonSlayerQuest(api) {
     player.setForceMovement(null);
     player.performAnimation(new Animation(-1));
     setSceneControls(player, false);
+    showTabs(player, scene);
     player.getPacketSender().sendCameraReset();
     if (!scene.keepFade) player.getPacketSender().closeSubInterface(FADE_UID);
     if (player.getArea() === scene) scene.leave(player, false);
@@ -336,21 +356,25 @@ module.exports = function registerDemonSlayerQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_DRAIN_KEY, Math.max(0, Math.min(2, value - 1)));
   };
 
-  /** The drained state (=2) means the key is lying in the sewer. Ground items
-   * despawn after ~3 minutes, so re-place the owner's key whenever they are in the
-   * sewer and it is missing; the drain stage itself is persisted on the player. */
-  function inSewer(player) {
-    const location = player.getLocation();
-    return Math.abs(location.getX() - SEWER_KEY_TILE.getX()) <= 64
-      && Math.abs(location.getY() - SEWER_KEY_TILE.getY()) <= 64;
-  }
-
-  function ensureSewerKey(player) {
-    if (drainState(player) !== 2) return;
-    if (hasItem(player, PRYSIN_KEY_ITEM_ID) || bankHasItem(player, PRYSIN_KEY_ITEM_ID)) return;
-    if (!inSewer(player)) return;
-    if (itemOnGroundManager.getGroundItem(player.getUsername(), PRYSIN_KEY_ITEM_ID, SEWER_KEY_TILE, player.getPrivateArea())) return;
-    itemOnGroundManager.registerLocation(player, new Item(PRYSIN_KEY_ITEM_ID, 1), SEWER_KEY_TILE);
+  /**
+   * The washed-down key lies in the mud by the sewer stream: loc 17431 at (3225,9897), which shows it while the drain
+   * varbit is 1. Captures 1704, 100664, 105346, 105628, 105683 and 105929 click it (op 1) and get the key at once with
+   * an item box, sound 2582 and the varbit at 2.
+   */
+  function pickUpSewerKey(event) {
+    if (!SEWER_KEY_LOC_IDS.has(event.objectId)) return;
+    const { player } = event;
+    event.handled = true;
+    if (drainState(player) !== 2 || hasItem(player, PRYSIN_KEY_ITEM_ID)) return;
+    if (player.getInventory().isFull()) {
+      player.getInventory().full?.();
+      return;
+    }
+    player.getInventory().adds(PRYSIN_KEY_ITEM_ID, 1);
+    setDrainState(player, 3);
+    player.getPacketSender().sendSound(SOUND_PICK_UP, 1, 0);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, PRYSIN_KEY_ITEM_ID, "You pick up an old rusty key.")));
   }
 
   function buildJournal(player, questHandle) {
@@ -739,6 +763,113 @@ module.exports = function registerDemonSlayerQuest(api) {
     player.getPacketSender().sendSound(SOUND.coin, 1, 0);
   }
 
+  /** Aris's two "What would you like to say?" menus in the reading, as every capture draws them (see shapeArisMenu). */
+  const ARIS_ASK = Object.freeze({
+    how: "How am I meant to fight a demon who can destroy cities?",
+    where: "Okay, where is he? I'll kill him for you!",
+    wally: "Wally doesn't sound like a very heroic name.",
+    vision: "So how did Wally kill Delrith?",
+    incantation: "What is the magical incantation?",
+    silverlight: "Where can I find Silverlight?",
+    thanks: "Okay, thanks. I'll do my best to stop the demon.",
+  });
+  const ARIS_PROMPT = "What would you like to say?";
+  const ARIS_TITLED_OPTIONS = new Set(["How do you know I killed it?", "Ok but how old are you?"]);
+  /** Before the vision: the first draw holds back the vision; later draws drop only the option just picked. */
+  const ARIS_VISION_FIRST = [ARIS_ASK.how, ARIS_ASK.where, ARIS_ASK.wally];
+  const ARIS_VISION_ALL = [ARIS_ASK.how, ARIS_ASK.where, ARIS_ASK.wally, ARIS_ASK.vision];
+  /** After the vision: four at first, then all six but the option just picked. */
+  const ARIS_AFTER_FIRST = [ARIS_ASK.how, ARIS_ASK.where, ARIS_ASK.incantation, ARIS_ASK.silverlight];
+  const ARIS_AFTER_ALL = [ARIS_ASK.how, ARIS_ASK.where, ARIS_ASK.wally, ARIS_ASK.incantation, ARIS_ASK.silverlight, ARIS_ASK.thanks];
+
+  const ROVIN_SAY = Object.freeze({
+    guard: "I am one of the palace guards.",
+    king: "What about the King?",
+    important: "Yes I know, but this is important.",
+    demon: "There's a demon who wants to invade this city.",
+    forgot: "Erm I forgot.",
+    ale: "The castle has just received its ale delivery.",
+    why: "Why did he give you one of the keys then?",
+    fortune: "Fortune-teller Aris said I was destined to kill the demon.",
+    aris: "Aris said I was destined to kill the demon.",
+    otherwise: "Otherwise the demon will destroy the city!",
+  });
+
+  /** An option node with this text from the menu on screen or one shown earlier in the conversation. */
+  function menuOption(notice, text) {
+    const menus = [{ step: { options: notice.options } }, ...[...(notice.history ?? [])].reverse()];
+    for (const menu of menus) {
+      const found = (menu?.step?.options ?? []).find((option) => option?.text === text);
+      if (found) return found;
+    }
+    // A scene resumes the reading as a new conversation, with no earlier menus: take the option from the page.
+    return findOptionNode(loadTranscripts(api)?.["Demon Slayer"]?.variants?.["starting-demon-slayer"], text);
+  }
+
+  function findOptionNode(steps, text) {
+    for (const step of steps ?? []) {
+      for (const option of step?.options ?? []) {
+        if (option?.text === text) return option;
+        const nested = findOptionNode(option.steps, text);
+        if (nested) return nested;
+      }
+      const inner = findOptionNode(step?.steps, text);
+      if (inner) return inner;
+    }
+    return null;
+  }
+
+  function pickOptions(notice, texts) {
+    const options = texts.map((text) => menuOption(notice, text));
+    if (options.every(Boolean)) notice.options = options;
+  }
+
+  /**
+   * Live draws Aris's menus differently from the Wiki transcript: captures 1723, 100663, 101177, 105346, 105628,
+   * 105683 and 105929 all open the first with three options, holding back "So how did Wally kill Delrith?", then drop
+   * just the option picked. After the vision the menu is titled "What would you like to say?", opens with four, then
+   * offers all six (Wally's question again among them) but the one picked.
+   */
+  function shapeArisMenu(notice) {
+    const texts = (notice.options ?? []).map((option) => option?.text);
+    const chosen = notice.chosen;
+    // Capture 3219 (rev 232): her after-quest menu and the "Stop calling me that!" one carry the same title.
+    if (texts.some((text) => ARIS_TITLED_OPTIONS.has(text))) notice.prompt = ARIS_PROMPT;
+    if (texts.includes(ARIS_ASK.vision) && texts.includes(ARIS_ASK.wally)) {
+      pickOptions(notice, ARIS_VISION_ALL.includes(chosen) ? ARIS_VISION_ALL.filter((text) => text !== chosen) : ARIS_VISION_FIRST);
+      return;
+    }
+    if (texts.includes(ARIS_ASK.thanks) && texts.includes(ARIS_ASK.incantation)) {
+      notice.prompt = ARIS_PROMPT;
+      pickOptions(notice, ARIS_AFTER_ALL.includes(chosen) && chosen !== ARIS_ASK.vision ? ARIS_AFTER_ALL.filter((text) => text !== chosen) : ARIS_AFTER_FIRST);
+    }
+  }
+
+  /**
+   * Captain Rovin as every capture draws him: the Wiki's first menu also lists "Erm I forgot." and the ale delivery,
+   * which live offers a step later beside the demon; and the last menu reads "Fortune-teller Aris said...".
+   */
+  function shapeRovinMenu(notice) {
+    const texts = (notice.options ?? []).map((option) => option?.text);
+    if (texts.includes(ROVIN_SAY.guard) && texts.includes(ROVIN_SAY.important)) {
+      pickOptions(notice, [ROVIN_SAY.guard, ROVIN_SAY.king, ROVIN_SAY.important]);
+      return;
+    }
+    if (texts.includes(ROVIN_SAY.demon) && !texts.includes(ROVIN_SAY.forgot)) {
+      pickOptions(notice, [ROVIN_SAY.demon, ROVIN_SAY.forgot, ROVIN_SAY.ale]);
+      return;
+    }
+    if (texts.includes(ROVIN_SAY.why) && texts.includes(ROVIN_SAY.aris)) {
+      pickOptions(notice, [ROVIN_SAY.why, ROVIN_SAY.fortune, ROVIN_SAY.otherwise]);
+    }
+  }
+
+  function shapeMenu(notice) {
+    if (notice.npcId === ARIS_NPC_ID || notice.npcId === ARIS_LEGACY_NPC_ID) shapeArisMenu(notice);
+    else if (ROVIN_NPC_IDS.has(notice.npcId)) shapeRovinMenu(notice);
+    warnBeforeStart(notice);
+  }
+
   function warnBeforeStart(event) {
     if (String(event.prompt).includes("Start the Demon Slayer quest") && event.player.getSkillManager().getCombatLevel() < RECOMMENDED_COMBAT_LEVEL) {
       event.warning = `Before starting this quest, be aware that your combat level is lower than the recommended level of ${RECOMMENDED_COMBAT_LEVEL}.`;
@@ -990,7 +1121,6 @@ module.exports = function registerDemonSlayerQuest(api) {
     event.handled = true;
     if (!keyIsInDrain(player)) return;
     setDrainState(player, 2);
-    ensureSewerKey(player);
     startTranscript(api, player, ARIS_NPC_ID, "Demon Slayer", "searching-the-drain-near-the-palace-kitchen-pouring-water-in-the-drain");
   }
 
@@ -1039,6 +1169,7 @@ module.exports = function registerDemonSlayerQuest(api) {
     const fight = { arena, actors: [], summoning: true };
     demonEncounters.set(player, fight);
     setSceneControls(player, true);
+    hideTabs(player, fight);
     for (const [id, x, y, faceX, faceY] of SUMMONERS) {
       const actor = api.spawnNpc({ id, x, y, z: 0, wanderRadius: 0, owner: player, ownerOnly: true });
       if (!actor) continue;
@@ -1113,6 +1244,7 @@ module.exports = function registerDemonSlayerQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_SUMMONING_SEEN, 1);
     player.getPacketSender().sendCameraReset();
     setSceneControls(player, false);
+    showTabs(player, fight);
   }
 
   function spawnWeakenedDelrith(player, npc) {
@@ -1156,6 +1288,7 @@ module.exports = function registerDemonSlayerQuest(api) {
     for (const actor of tracked.actors ?? []) api.removeNpc(actor);
     if (tracked.arena && player.getArea() === tracked.arena) tracked.arena.leave(player, false);
     setSceneControls(player, false);
+    showTabs(player, tracked);
   }
 
   /**
@@ -1214,13 +1347,31 @@ module.exports = function registerDemonSlayerQuest(api) {
     tracked.delrith = npc;
   }
 
+  /**
+   * Capture 105929 (23264-23267): Continue on the last box closes the chat and fades out quickly; two ticks
+   * later the player has scurried off ("You scurry away..." and the fade lifts), and a tick after that the
+   * sword pose, the glint and the quest's completion. A logout in between still completes it (handlePlayerLogout).
+   */
   function finishBanishment(player) {
+    const tracked = demonEncounters.get(player);
+    if (!tracked) return;
+    player.getPacketSender().sendInterfaceRemoval();
+    fade(player, true, BANISHMENT_FADE_CYCLES);
+    later(tracked, 2, () => {
+      player.moveTo(new Location(3226, 3368, 0));
+      player.sendMessage("You scurry away from the enraged dark wizards having defeated the demon.");
+      fade(player, false, BANISHMENT_FADE_CYCLES);
+      later(tracked, 1, () => completeBanishment(player));
+    });
+  }
+
+  function completeBanishment(player) {
     clearDemonEncounter(player);
-    player.moveTo(new Location(3226, 3368, 0));
+    player.getPacketSender().closeSubInterface(FADE_UID);
     player.performAnimation(new Animation(ANIMATION.sword));
     player.performGraphic(new Graphic(GRAPHIC.glint));
     player.getPacketSender().sendSound(SOUND.glint, 1, 0);
-    quest.complete(player);
+    if (quest.getStage(player) === STAGE_SILVERLIGHT) quest.complete(player);
   }
 
   function banishWeakenedDelrith({ player, npc }) {
@@ -1284,25 +1435,16 @@ module.exports = function registerDemonSlayerQuest(api) {
   }
 
   function handlePlayerLogout({ player }) {
-    if (player) { endVision(player); clearDemonEncounter(player); }
-  }
-
-  function handleSewerKeyPickup(event) {
-    if (event.groundItem?.getItem?.()?.getId?.() !== PRYSIN_KEY_ITEM_ID || event.player.getInventory().isFull()) return;
-    const tile = event.groundItem.getPosition();
-    if (!tile.equals(SEWER_KEY_TILE)) return;
-    setDrainState(event.player, 3);
-    event.player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-      .add(new ItemStatementDialogue(0, PRYSIN_KEY_ITEM_ID, "You pick up an old rusty key.")));
-  }
-
-  function ensureSewerKeyOnMapChange({ player }) {
-    ensureSewerKey(player);
+    if (!player) return;
+    endVision(player);
+    // Delrith is already banished (the vortex, the last box or the scurry): the quest is done.
+    const banished = demonEncounters.get(player)?.banished === true;
+    clearDemonEncounter(player);
+    if (banished && quest.getStage(player) === STAGE_SILVERLIGHT) quest.complete(player);
   }
 
   function handlePlayerLogin({ player }) {
     refreshQuestList(player);
-    ensureSewerKey(player);
     if (player.getAttribute(INCANTATION_ATTRIBUTE)) sendIncantation(player);
     player.getPacketSender().sendVarbit(VARBIT_DRAIN_KEY, Math.max(0, Math.min(2, drainState(player) - 1)));
     player.getPacketSender().sendVarbit(VARBIT_SILVERLIGHT_CASE, quest.getStage(player) >= STAGE_SILVERLIGHT ? 1 : 0);
@@ -1324,21 +1466,19 @@ module.exports = function registerDemonSlayerQuest(api) {
     buildJournal,
   });
 
-  itemOnGroundManager = api.getItemOnGroundManager();
-  pluginApi = api;
   api.persistAttribute(DRAIN_ATTRIBUTE, 0);
   api.persistAttribute(INCANTATION_ATTRIBUTE);
 
   api.onNpcDialogueVariant(selectDialogueVariant);
   api.onNpcDialogueCondition(answerDialogueCondition);
-  api.onCustomEvent("npc-dialogue:menu", warnBeforeStart);
+  api.onCustomEvent("npc-dialogue:menu", shapeMenu);
   api.onCustomEvent("npc-dialogue:line", renderDialogueLine);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onCustomEvent("npc-dialogue:hook", handleDialogueHook);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:condition", restoreSilverlightCondition);
   api.onItemOnNpc(handBonesToTraiborn);
-  api.onGroundItemPickup(handleSewerKeyPickup);
+  api.onObjectInteraction(pickUpSewerKey);
 
   // Delrith: owner-only summon in the stone circle, weaken then banish.
   delrithCircle = new DelrithArea([new Boundary(DELRITH_ZONE.minX, DELRITH_ZONE.maxX, DELRITH_ZONE.minY, DELRITH_ZONE.maxY, 0)]);
@@ -1352,5 +1492,4 @@ module.exports = function registerDemonSlayerQuest(api) {
 
   api.onPlayerLogin(handlePlayerLogin);
   api.onPlayerLogout(handlePlayerLogout);
-  api.onPlayerMapSquareChange(ensureSewerKeyOnMapChange);
 };

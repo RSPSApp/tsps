@@ -157,7 +157,7 @@ module.exports = function registerHolyGrailQuest(api) {
 
   const NAPKIN_ACTION_ID = "IWEKeT";
   const FEATHER_ACTION_ID = "QFSQAR";
-  const WHISTLE_ACTION_IDS = new Set(["xUC5cW", "RwrmfE"]);
+  const WHISTLE_ACTION_IDS = new Set(["xUC5cW", "2gqQDZ"]);
   const COMPLETE_ACTION_ID = "MtgzHp";
   const TELEPORT_ACTION_ID = "jbdCvp";
   const TEA_RECEIVE_ACTION_IDS = new Set(["7SPxqF", "rAfHgn"]);

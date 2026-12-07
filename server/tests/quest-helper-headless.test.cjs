@@ -145,6 +145,18 @@ test('every mapped widget survives the bridge protocol shape',()=>{
  assert.deepEqual(collectQuestHelperSnapshot(sceneDeps(scene),noUpdater).widgets,[]);
 });
 
+test('an open text-less modal lists its root component (Dwarf Cannon repair, 409:0)',()=>{
+ const player=scenePlayer();
+ player.getFrameUpdater=()=>({interfaceTextMap:new Map()});
+ player.getInterfaceId=()=>409;
+ assert.deepEqual(collectQuestHelperSnapshot(sceneDeps(scene),player).widgets,[{id:409<<16}]);
+ player.getInterfaceId=()=>-1;
+ assert.deepEqual(collectQuestHelperSnapshot(sceneDeps(scene),player).widgets,[]);
+ const texted=scenePlayer();
+ texted.getInterfaceId=()=>1;
+ assert.deepEqual(collectQuestHelperSnapshot(sceneDeps(scene),texted).widgets,[{id:65536,text:'Hello'}]);
+});
+
 test('targets resolve against the cache, the scene and the containers',()=>{
  const snapshot={localPlayer:{x:10,y:10},inventory:[{id:100}],equipment:[],npcs:[{id:2,x:10,y:11,plane:0}],objects:[{id:9,x:5,y:5,plane:0}],groundItems:[{id:200,x:10,y:10,plane:0}]};
  const known=new Set([2,9,100]);

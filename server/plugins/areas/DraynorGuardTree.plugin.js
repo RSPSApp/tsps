@@ -189,6 +189,8 @@ function takeStew(player) {
   if (isEating(player) || !inventory.contains(stew)) return;
   inventory.deleteNumber(stew, 1);
   inventory.adds(CacheDefinitions.getObjId(COINS), STEW_REWARD);
+  // Leagues' "Feed a Draynor guard some stew".
+  api.emitCustomEvent("draynor-guard-tree:fed", { player });
   Sounds.sendSound(player, Sound.FOOD_EAT);
   player.setAttribute(EATING_ATTRIBUTE, true);
   later(player, EATING_TICKS, () => dropBowl(player));

@@ -429,6 +429,18 @@ class ColosseumRun {
     if (!won) Rewards.bringOutMinimus(this);
   }
 
+  /**
+   * The intermission screen's Claim, once its popup is confirmed: the same early forfeit as
+   * Minimus's Leave, with the loot earned so far. No loot before wave 1, so nothing to claim.
+   */
+  claim() {
+    if (this.stage !== "intermission" || this.dying || this.wave === 0
+      || this.player.getInterfaceId() !== Shared.INTERFACE.INTERMISSION) return false;
+    this.closeIntermission();
+    this.finish();
+    return true;
+  }
+
   // ---------------------------------------------------------------- leaving
 
   /**

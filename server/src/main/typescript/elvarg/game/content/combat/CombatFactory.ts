@@ -340,7 +340,14 @@ export class CombatFactory {
             const prayer = PrayerHandler.getProtectingPrayer(protectionType);
             if (PrayerHandler.isActivated(victim, prayer)) {
                 const reduction = CombatFactory.protectionPrayerFactor(attacker, victim);
-                for (const damage of hits) damage.multiplyDamage(reduction);
+                // The prayer takes its share of each roll before the cap to the victim's health: the
+                // splats share what the unprotected hit would have dealt, so a later splat can use
+                // the health an earlier, now smaller, one leaves.
+                let left = hits.reduce((sum, damage) => sum + damage.getDamage(), 0);
+                for (const damage of hits) {
+                    damage.multiplyDamage(reduction, left);
+                    left -= damage.getDamage();
+                }
             }
         }
         if (typeof hit.markImpactProtectionApplied === "function") {
@@ -468,7 +475,8 @@ export class CombatFactory {
             true,
             false
         );
-        hit.getHits()[0].setDamage(Math.max(0, Math.min(rolled.getDamage(), target.getHitpoints())));
+        hit.getHits()[0].setDamage(Math.max(0, rolled.getDamage()));
+        hit.getHits()[0].capTo(target.getHitpoints());
         hit.updateTotalDamage();
     }
 
@@ -1764,6 +1772,12 @@ export class CombatFactory {
                     CombatFactory.getMethod(target).attackSpeed(target) | 0,
                 );
                 target.getCombat().extendAttackDelay(Math.floor(attackSpeed / 2));
+                // Wiki (Tick manipulation): a player flinching, auto-retaliating while out of combat, delays the
+                // skilling timer by that same retaliation delay: 2-tick fishing and woodcutting with a 2- or
+                // 3-tick weapon (1 tick every other tick).
+                if (target.isPlayer()) {
+                    PluginManager.emitCustomEvent("skills:delay", { player: target, ticks: Math.floor(attackSpeed / 2) });
+                }
             }
             TaskManager.submit(new CombatFactoryTask(1, target, false, () => {
                 if (!attackable()) return;

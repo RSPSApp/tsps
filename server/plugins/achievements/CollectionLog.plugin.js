@@ -17,6 +17,7 @@
  *   ask "collection-log:kill-count" { player, category } -> count: a category's kill count (0 for none)
  *   ask "collection-log:stored-count" { player, category } -> count: the log's own fallback tally (migration)
  *   hear "collection-log:slot-filled" { player, itemId }: any slot filled, silent and ensured ones too
+ *   hear "collection-log:item-obtained" { player, itemId, amount }: every obtain, repeats included
  *   hear "collection-log:new-item" { player, itemId }: an item newly earned and announced, from any source
  *   api.emitCustomEvent("collection-log:open", { player, category? })  open it, at a category by name
  *
@@ -172,6 +173,7 @@ module.exports = {
   register(api) {
     Data(api);
     Progress(api);
+    require("./collectionlog/ItemVarbits.CollectionLog")(api);
     Interface(api);
     api.onCustomEvent("npc-drops:roll", onLoot);
     api.onCustomEvent("collection-log:obtain", onObtain);

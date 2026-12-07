@@ -8346,7 +8346,7 @@ module.exports = function registerDesertTreasureII(api) {
       const current = p.getAttribute(LASSAR) ?? {};
       setLassar(p, { ...current, ringShown: true });
     }
-    if (["5mQjA2", "FLyW0o", "WWa1TU"].includes(stepId) && inChapter(p, "whisperer")) {
+    if (["5mQjA2", "FLyW0o"].includes(stepId) && inChapter(p, "whisperer")) {
       const current = p.getAttribute(LASSAR) ?? {};
       if (!current.cameTo || !current.ringShown && !current.blackstone) return;
       if (!ownsBlackstoneFragment(p)) p.getInventory().adds(I.BLACKSTONE_FRAGMENT, 1);

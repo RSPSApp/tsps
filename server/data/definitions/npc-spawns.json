@@ -3375,7 +3375,7 @@
   {"level":0,"name":"Mine cart","x":2791,"y":4456,"id":3620,"wanderRadius":0},
   {"level":0,"name":"Mine cart","x":2793,"y":4446,"id":3620,"wanderRadius":0},
   {"level":0,"name":"Loading crane","x":2793,"y":4458,"id":3618,"wanderRadius":0},
-  {"level":0,"name":"Evil Bob","x":2524,"y":4777,"id":391},
+  {"level":0,"name":"Evil Bob","x":2524,"y":4777,"id":391,"wanderRadius":0},
   {"level":0,"name":"Servant","x":2527,"y":4777,"id":393},
   {"level":0,"name":"Goblin","x":2562,"y":9657,"id":3046},
   {"level":0,"name":"Goblin","x":2562,"y":9659,"id":3045},

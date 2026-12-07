@@ -76,8 +76,8 @@ Inspecting one with both kinds in the pack asks to combine them (BA1406); using 
 at once. King Roald takes the full certificate by Talk-to (BA1452) or by using it on him (PH1902). Wiki: he
 refuses one whose holder hasn't done the quest. The curator gives more halves as often as asked, until
 the reward. Ours: with a certificate or half in hand, he is left to The Dig Site's letter and, once that
-quest is done, to Bone Voyage and his own page. The first menu of those talks has "I'm here about the
-Shield of Arrav."; the talk about a letter he is stamping has no menu. Combining two stacks of two or more needs a free slot.
+quest is done, to Bone Voyage and his own page. His general menu then has "I'm here about
+the Shield of Arrav.", also in the letter talks. Combining two stacks of two or more needs a free slot.
 
 **Everyday options.** From joining a gang on, Reldo offers only his trade and goodbye options. That menu
 is recorded after the quest (BA1530); its use between joining and the reward is inferred. During the
@@ -96,15 +96,33 @@ refusal is the game's usual line), but one banked earlier can be taken out.
 
 ## Recorded text that differs from the Wiki
 
-| Text | Here | Other source |
+| Text | Wiki | Here (recorded) |
 |---|---|---|
-| Destroying a shield half | Wiki: take it to King Roald | search the gang's hideout for another (PH1367, BA1245) |
-| Katrine's member menu | "Who are all the other people here?" (BA1186) | Wiki: "Who are all those people in there?" |
-| Katrine's answer | "No. Teach yourself." (BA1216) | Wiki: "Teach yourself." |
-| Phoenix chest | no box before it opens (PH1354) | Wiki: "You search the chest." |
-| Black Arm member to the curator | "I wonder if the Phoenix Gang might have the other half." (BA1364) | Wiki: names the Black Arm Gang first |
+| Reldo's first menu, last option | "What do you do?" | "I'd better get going." |
+| Charlie's coin | no box | "You give a coin to Charlie." box |
+| Charlie, the hint question | "So...don't I get some sort of quest hint…" | "Don't I get some sort of quest hint…" |
+| Katrine's task | "aquire" (marked sic) | "acquire" |
+| Player, on joining Katrine's gang | no reply | "Will do! Thanks!" |
+| Katrine's member menu | "So I'm a part of the gang now?" | "So I'm part of the gang now?" |
+| Katrine's member menu | "Who are all those people in there?" | "Who are all the other people here?" |
+| Katrine's answer | "Teach yourself." | "No. Teach yourself." |
+| Baraek, paying for directions | "Okay. Have 20 gold coins.", no box | "Okay, here's 20 coins.", then a "You give 20 coins to Baraek." box |
+| Baraek, refusing to pay | "No, I don't like things like bribery." | "No, I don't do things like bribery." |
+| Baraek, third answer | "Yes. I'd like to be 20 coins richer too." | "Yes, I'd like to be 20 coins richer too." |
+| Baraek, asking for a quest | "Hello. I am in search of a quest." (his own page: "Hello! I am…") | "Hello! I'm in search of a quest." |
+| Baraek, buying a fur | "Yeah, OK, here you go." | "Yeah, okay, here you go." |
+| Straven during his task, without the report | "How's your little mission going?" twice | once |
+| Phoenix chest | a "You search the chest." box first | no box |
+| Player, after the Phoenix chest | no line | "This must be the Shield of Arrav! Well... half of it at least. I wonder where the other half is..." |
+| Curator's greeting | none in the hand-in talk | "Welcome to the museum of Varrock." |
+| Black Arm member to the curator | "…The Phoenix Gang might have the other half." | "…I wonder if the Phoenix Gang might have the other half." |
+| Curator's hand-over box | "The curator gives you two half-certificates." | "You give the shield half to the curator and he gives you two half-certificates." |
 
-The dialogue rows come from the merged RSPSApp/osrsreboxed-db#193.
+The other way round: destroying a shield half shows the Wiki's note (take it to King Roald). The recordings send
+the player back to the gang's hideout for another (PH1367, BA1245).
+
+The dialogue comes from the merged RSPSApp/osrsreboxed-db#193. Keeping it over the Wiki's is a maintainer's call
+on RSPSApp/tsps#7488.
 
 ## Not recorded
 

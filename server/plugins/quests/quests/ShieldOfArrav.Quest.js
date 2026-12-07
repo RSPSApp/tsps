@@ -611,7 +611,8 @@ module.exports = function registerShieldOfArravQuest(api) {
   /** Ours: the curator's other talks offer the shield talk first, in its own words. */
   function offerCuratorShield(event) {
     const { player, npcId } = event;
-    if (npcId !== CURATOR_NPC_ID || event.via || event.chosen || event.history?.length) return;
+    // Only his general menu: not a question of its own, such as trading a salvaged relic.
+    if (npcId !== CURATOR_NPC_ID || !event.options.some((option) => option.text === "Have you any interesting news?")) return;
     if (!ownShieldAndCert(player) || quest.getStage(player) !== STAGE_CERTIFICATE || theGolemOwnsCurator(player)) return;
     event.options = [{ text: CURATOR_SHIELD_OPTION, steps: [{ player: CURATOR_SHIELD_OPTION }] }, ...event.options];
   }
@@ -1136,7 +1137,6 @@ module.exports = function registerShieldOfArravQuest(api) {
     return id === WEAPON_STORE_DOOR_ID ? y >= doorY : id === BLACKARM_DOOR_ID ? y < doorY : y > doorY;
   }
 
-  /** Who may open a gang's door, asked before Doors.plugin.js lets them through (PASS_THROUGH_GATES). Leaving is free. */
   /** BA1049-1050: the message on reaching the door, which opens a tick later. */
   function unlockStore(player, object, message) {
     if (unlockingStore.has(player)) return;
@@ -1149,6 +1149,7 @@ module.exports = function registerShieldOfArravQuest(api) {
     }));
   }
 
+  /** Who may open a gang's door, asked before Doors.plugin.js lets them through (PASS_THROUGH_GATES). Leaving is free. */
   function handleGangDoor(request) {
     const { player, objectId, object } = request;
     if (request.handled || ![WEAPON_STORE_DOOR_ID, BLACKARM_DOOR_ID, PHOENIX_HIDEOUT_DOOR_ID].includes(objectId)) return;

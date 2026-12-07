@@ -49,7 +49,7 @@ data in `data/charting.json`. Tests: `server/tests/sea-charting.test.cjs`.
 | `Weather` | Meaty Aura Logist's Collect-data (station, hand-in, refusals), Take-reading's wind and the filled station, the empty station's Inspect. |
 | `DrinkCrate` | The 65 sealed crates (Pry-open from the deck), the drinks, the drinking warning. |
 | `Mermaid` | The five mermaid guides: Talk-to, Dive (gear, level, riddle, item-search answers, the dive). |
-| `Tutor` | Chartin' Charles's training: his transcript's conditions and lectures, Get-training, the owed bonuses paid. |
+| `Tutor` | Chartin' Charles's training: his transcript's conditions and lectures, Get-training, the owed bonuses paid, and the spare spyglass he hands a player without one. |
 | `Generic` | The 92 Chart locs, the Port Sarim task board and salvaging station, the crab statue's Medallion fragment. |
 | `Dev` | `::chart go <task>`, `::chart done <task>`, `::chart reset [task]`, `::chart find <text>` (developers). |
 

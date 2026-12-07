@@ -47,6 +47,8 @@ function notice(guard, player) {
   const chase = { player, seen: now() };
   noticed.set(guard, chase);
   guard.setScriptedMovement(true);
+  // It stays on its tile as it notices (local 1001704 ticks 5476-5477).
+  guard.getMovementQueue().reset();
   TaskManager.submit(new (class extends Task {
     constructor() { super(1); }
     execute() {
@@ -76,9 +78,9 @@ function approach(guard, player) {
   const to = player.getLocation();
   const dx = Math.sign(to.getX() - from.getX());
   const dy = Math.sign(to.getY() - from.getY());
-  const diagonal = distance(from, to) > 1 ? [[dx, dy]] : [];
+  const direct = distance(from, to) > 1 ? [[dx, dy]] : [[dx, 0], [0, dy]];
   const movement = guard.getMovementQueue();
-  const step = [...diagonal, [dx, 0], [0, dy]].find(([x, y]) => (x !== 0 || y !== 0) && movement.canWalk(x, y))
+  const step = direct.find(([x, y]) => (x !== 0 || y !== 0) && movement.canWalk(x, y))
     ?? stepRound(from, to);
   movement.reset();
   if (step) movement.walkStep(...step);

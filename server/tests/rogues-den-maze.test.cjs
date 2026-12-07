@@ -484,8 +484,13 @@ test('a chase keeps its own steps, rounds corners, and gives the guard back', (t
   const { World } = require('../dist/game/World');
   let cycle = World.getProcessCycle();
   t.mock.method(World, 'getProcessCycle', () => cycle);
-  // The recorded catch (local 1001704 tick 5476), and one past the blocked tile 3010,5070.
-  for (const [stand, start, within] of [[[3009, 5063, 1], [3012, 5064, 1], 5], [[3009, 5070, 1], [3012, 5070, 1], 8]]) {
+  // The recorded catch (local 1001704 tick 5476), then three round corners.
+  for (const [stand, start, within] of [
+    [[3009, 5063, 1], [3012, 5064, 1], 5],
+    [[3009, 5070, 1], [3012, 5070, 1], 8],
+    [[3008, 5070, 1], [3008, 5067, 1], 10],
+    [[3013, 5069, 1], [3011, 5066, 1], 10],
+  ]) {
     const guard = new NPC(3191, new Location(3016, 5061, 1));
     guard.setLocation(new Location(...start));
     guard.performAnimation = () => {};

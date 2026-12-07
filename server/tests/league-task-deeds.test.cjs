@@ -5198,3 +5198,19 @@ test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit 
   talk();
   assert.ok(done(f, "prove-yourself-to-ponts"), f.messages.join(" | "));
 });
+
+test("Leagues IV: Dance in a graveyard counts beside a gravestone, not far from one (RSProx 237/1718 tick 600, Lumbridge graveyard)", async (t) => {
+  core.RegionManager.loadMapFiles(3241, 3195);
+  const f = pactsCharacter(t, [3241, 3195, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  await emote(f, 0);
+  assert.ok(!done(f, "dance-in-a-graveyard"), "another emote");
+  f.player.moveTo(new core.Location(3222, 3218, 0)); // the castle courtyard
+  f.player.needsPlacement = false;
+  await emote(f, 12);
+  assert.ok(!done(f, "dance-in-a-graveyard"), "a dance away from the graves");
+  f.player.moveTo(new core.Location(3241, 3195, 0));
+  f.player.needsPlacement = false;
+  await emote(f, 12);
+  assert.ok(done(f, "dance-in-a-graveyard"), `danced among the graves: ${f.messages}`);
+});

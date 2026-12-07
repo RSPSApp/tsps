@@ -40,7 +40,11 @@ new attribute is absent, so a pre-upgrade save keeps its successful pool claims.
 the Kalphite Queen, Guardians of the Rift, clue tiers and the pages above).
 
 - **The log's own tally** (`clog.counts`) is the fallback for a category nobody answers for.
-- **Still absent:** the per-item `collection_item_*` varbits.
+- **Page and item varbits:** `collection_other_*_completed` is sent for the 31 pages that map
+  unambiguously to a current category (gorillas, chaos, venators and barbarian_notes remain
+  unmapped), 0/1 at login and 1 when the page completes. The `collection_item_*` varbits are the
+  obtained counts, clamped to each varbit's width, sent at login and after every obtain (repeat
+  fills included), not only when a slot first fills.
 
 From another plugin:
 
@@ -133,7 +137,9 @@ A boss category's **Combat Achievements button** (621:21) closes the log and ope
 - **The book's return to a POH bookcase** (captured in local 1001237 at tick 2251: `poh_larder_examine`, sound 1412, "You return the book to the bookcase."): left to Construction.
 - **The worn book's options** ("Collection Log", "Collections Overview" on the equipment tab): no recording, so unhandled. Whether a later click cancels the book's one-tick Read is not captured either; ours doesn't.
 - **`current_runeday` from the side journal's summary tab**, which live also sends; that tab is not part of the log.
-- **The per-item varbits** OSRS sends at login for a few items (`collection_item_*`, e.g. Zulrah's scales) and the `collection_other_*_completed` flags.
+- **The per-item varbits' unresolved symbols and the four unmapped page names** (gorillas,
+  chaos, venators, barbarian_notes) stay unsent until a capture or cache mapping says what they
+  mean.
 - **Loot that doesn't go through `npc-drops:roll` yet:** additional reward sources, raids chests and clue caskets. Each needs a `collection-log:obtain` in a follow-up; unimplemented content has no acquisition route yet.
 - **The remaining "opened" and "completed" counts:** boss pages (including Dagannoth Kings and The
   Mad Angel) and Last Man Standing's games played, wins and kills now answer (see "A category's

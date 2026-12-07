@@ -252,6 +252,7 @@ module.exports = function registerUndergroundPassQuest(api) {
   const WITCH_CHEST_IDS = new Set([ObjectIdentifiers.CHEST_28, ObjectIdentifiers.CHEST_29]);
   const SHADOW_CHEST = ObjectIdentifiers.CHEST_30;
   const WITCH_DOOR_IDS = new Set([ObjectIdentifiers.DOOR_107, ObjectIdentifiers.DOOR_108]);
+  const WITCH_DOOR_X = 2158; // the doorway's tile at 2158,4566,1; the house is west of it
   const WITCH_WINDOW = ObjectIdentifiers.WINDOW_2;
   const TOMB_IDS = new Set([ObjectIdentifiers.TOMB, ObjectIdentifiers.TOMB_2]);
   const BREW_BARREL = ObjectIdentifiers.BREW_BARREL;
@@ -1395,9 +1396,7 @@ module.exports = function registerUndergroundPassQuest(api) {
         player.sendMessage("The witch is busy playing with her other cat...");
         return;
       }
-      take(player, WITCHS_CAT, 1);
-      setBit(player, BIT_DROPPED_CAT);
-      playVariant(player, UP + "opening-the-witch-s-door-after-finding-the-cat");
+      returnWitchsCat(player);
       return;
     }
 
@@ -1485,8 +1484,49 @@ module.exports = function registerUndergroundPassQuest(api) {
     travel(player, objectId);
   }
 
+  /** The witch's door and window stay shut; what is heard inside follows the quest. */
+  function listenAtWitchHouse(player) {
+    if (testBit(player, BIT_DROPPED_CAT)) {
+      player.sendMessage("The witch is busy talking to her cat.");
+    } else if (quest.getStage(player) < STAGE_SPOKEN_NILOOF) {
+      player.sendMessage("Inside you hear a witch. She sounds angry.");
+    } else {
+      player.sendMessage("Inside you hear a witch. It sounds like she's looking for something.");
+    }
+  }
+
+  /** The cat placed at the witch's door; she lets it in and is kept busy with it. */
+  function returnWitchsCat(player) {
+    take(player, WITCHS_CAT, 1);
+    setBit(player, BIT_DROPPED_CAT);
+    playVariant(player, UP + "opening-the-witch-s-door-after-finding-the-cat");
+  }
+
+  /**
+   * The witch's door: shut until her cat is back (Open with the cat in the inventory returns it, as
+   * the full-run recording does at tick 4373), then Doors carries the player in, and out again from
+   * inside (the PASS_THROUGH_GATES entry, ticks 4403-4408).
+   */
+  function guardWitchDoor(event) {
+    const { player } = event;
+    if (player.getLocation().getX() < WITCH_DOOR_X) return;
+    if (testBit(player, BIT_DROPPED_CAT)) {
+      player.sendMessage("You open the door...");
+      player.sendMessage("...the witch is busy talking to her cat.");
+      return;
+    }
+    event.handled = true;
+    if (hasItem(player, WITCHS_CAT)) returnWitchsCat(player);
+    else listenAtWitchHouse(player);
+  }
+
   /** Doors' generic name hook claims "Door" locs; claim the quest doors first. */
   function handleDoorToggle(event) {
+    if (event.handled || !event.player) return;
+    if (WITCH_DOOR_IDS.has(event.objectId)) {
+      guardWitchDoor(event);
+      return;
+    }
     if (UNICORN_DOOR_IDS.has(event.objectId)) {
       event.handled = true;
       useUnicornDoor(event.player, event.objectId);
@@ -1756,15 +1796,9 @@ module.exports = function registerUndergroundPassQuest(api) {
       return;
     }
 
-    if (WITCH_DOOR_IDS.has(objectId) || objectId === WITCH_WINDOW) {
+    if (objectId === WITCH_WINDOW) {
       event.handled = true;
-      if (testBit(player, BIT_DROPPED_CAT)) {
-        player.sendMessage("The witch is busy talking to her cat.");
-      } else if (stage < STAGE_SPOKEN_NILOOF) {
-        player.sendMessage("Inside you hear a witch. She sounds angry.");
-      } else {
-        player.sendMessage("Inside you hear a witch. It sounds like she's looking for something.");
-      }
+      listenAtWitchHouse(player);
       return;
     }
 

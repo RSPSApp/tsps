@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 26 · ⚠️ passed with issues: 38 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 55 · untested: 66
+200 quests · ✅ passed: 28 · ⚠️ passed with issues: 37 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 57 · untested: 63
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -19,7 +19,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [A Tail of Two Cats](a-tail-of-two-cats/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | [A Taste of Hope](taste-of-hope/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | Alfred Grimhand's Barcrawl | untested |  |  |  |  |
-| [Animal Magnetism](animal-magnetism/README.md) | untested |  |  |  |  |
+| [Animal Magnetism](animal-magnetism/README.md) | ✅ passed | 2026-12-05 | agent | claude-fable-5-2 |  |
 | [Another Slice of H.A.M.](another-slice-of-ham/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash | 3 |
 | [At First Light](at-first-light/README.md) | 🔄 in progress | 2026-11-28 | agent | claude-opus-5-5 | 1 |
 | [Bear Your Soul](bear-your-soul/README.md) | ⚠️ passed with issues | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |
@@ -48,7 +48,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Death to the Dorgeshuun](death-to-the-dorgeshuun/README.md) | untested |  |  |  | 1 |
 | [Defender of Varrock](defender-of-varrock/README.md) | 🔁 needs recheck | 2026-11-05 | agent | DeepSeek V4.1 Flash |  |
 | [Demon Slayer](demon-slayer/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 7 |
-| [Desert Treasure I](desert-treasure-i/README.md) | untested |  |  |  |  |
+| [Desert Treasure I](desert-treasure-i/README.md) | ⚠️ passed with issues | 2026-12-07 | agent | claude-opus-5-5 | 2 |
 | [Desert Treasure II - The Fallen Empire](desert-treasure-ii/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 9 |
 | [Devious Minds](devious-minds/README.md) | untested |  |  |  |  |
 | [Doric's Quest](dorics-quest/README.md) | ✅ passed | 2026-10-25 | community |  |  |
@@ -56,8 +56,8 @@ how to record the result is in [_template/README.md](_template/README.md).
 | Dragon Slayer II | untested |  |  |  |  |
 | Dream Mentor | untested |  |  |  |  |
 | [Druidic Ritual](druidic-ritual/README.md) | ✅ passed | 2026-10-22 | agent |  |  |
-| [Dwarf Cannon](dwarf-cannon/README.md) | 🔁 needs recheck | 2026-11-17 | agent | claude-opus-5-5 | 4 |
-| [Eadgar's Ruse](eadgars-ruse/README.md) | untested |  |  |  |  |
+| [Dwarf Cannon](dwarf-cannon/README.md) | ⚠️ passed with issues | 2026-12-06 | agent | claude-opus-5-5 | 3 |
+| [Eadgar's Ruse](eadgars-ruse/README.md) | ⚠️ passed with issues | 2026-12-06 | agent | claude-opus-5-5 | 1 |
 | [Eagles' Peak](eagles-peak/README.md) | ⚠️ passed with issues | 2026-11-27 | agent | claude-opus-5-5 | 1 |
 | [Elemental Workshop I](elemental-workshop-i/README.md) | ✅ passed | 2026-11-19 | agent | claude-opus-5-5 |  |
 | [Elemental Workshop II](elemental-workshop-ii/README.md) | 🔄 in progress | 2026-11-19 | agent | claude-opus-5-5 |  |
@@ -71,17 +71,17 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Fallen From Grace](fallen-from-grace/README.md) | 🔁 needs recheck | 2026-10-30 | agent | claude-haiku-5-5 | 8 |
 | [Family Crest](family-crest/README.md) | 🔄 in progress | 2026-11-26 | agent | claude-opus-5-5 | 1 |
 | [Family Pest](family-pest/README.md) | 🔄 in progress | 2026-11-26 | agent | claude-opus-5-5 |  |
-| [Fight Arena](fight-arena/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
+| [Fight Arena](fight-arena/README.md) | ✅ passed | 2026-12-06 | agent | claude-opus-5-5 | 1 |
 | [Fishing Contest](fishing-contest/README.md) | ✅ passed |  | agent |  |  |
 | Forgettable Tale... | untested |  |  |  |  |
 | [Garden of Tranquillity](garden-of-tranquillity/README.md) | 🔁 needs recheck | 2026-12-03 | agent | claude-opus-5-5 |  |
 | [Gertrude's Cat](gertrudes-cat/README.md) | ⚠️ passed with issues | 2026-11-24 | agent | claude-opus-5-5 | 1 |
-| [Getting Ahead](getting-ahead/README.md) | ⚠️ passed with issues | 2026-10-23 | agent |  | 3 |
+| [Getting Ahead](getting-ahead/README.md) | ✅ passed | 2026-12-05 | agent | claude-opus-5-5 |  |
 | [Ghosts Ahoy](ghosts-ahoy/README.md) | ⚠️ passed with issues | 2026-11-12 | agent | claude-opus-5-5 |  |
 | [Goblin Diplomacy](goblin-diplomacy/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  |  |
 | [Grim Tales](grim-tales/README.md) | untested |  |  |  |  |
 | Haunted Mine | untested |  |  |  |  |
-| [Hazeel Cult](hazeel-cult/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
+| [Hazeel Cult](hazeel-cult/README.md) | ✅ passed | 2026-12-05 | agent | claude-opus-5-5 |  |
 | [Heroes' Quest](heroes-quest/README.md) | untested |  |  |  | 1 |
 | [His Faithful Servants](his-faithful-servants/README.md) | untested |  |  |  |  |
 | [Holy Grail](holy-grail/README.md) | 🔁 needs recheck | 2026-11-02 | agent | claude-opus-5-5 | 4 |
@@ -155,7 +155,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Tai Bwo Wannai Trio](tai-bwo-wannai-trio/README.md) | 🔁 needs recheck | 2026-11-17 | agent | claude-opus-5-5 |  |
 | [Tale of the Righteous](tale-of-the-righteous/README.md) | untested |  |  |  |  |
 | [Tears of Guthix](tears-of-guthix/README.md) | untested |  |  |  | 1 |
-| [Temple of Ikov](temple-of-ikov/README.md) | ⚠️ passed with issues | 2026-12-06 | agent | claude-opus-5-5 | 5 |
+| [Temple of Ikov](temple-of-ikov/README.md) | 🔁 needs recheck | 2026-12-06 | agent | claude-opus-5-5 | 5 |
 | [Temple of the Eye](temple-of-the-eye/README.md) | ⚠️ passed with issues | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
 | [The Ascent of Arceuus](the-ascent-of-arceuus/README.md) | ✅ passed |  | agent |  | 1 |
 | [The Blood Moon Rises](the-blood-moon-rises/README.md) | untested |  |  |  |  |
@@ -181,10 +181,10 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Hand in the Sand](hand-in-the-sand/README.md) | untested |  |  |  |  |
 | [The Heart of Darkness](the-heart-of-darkness/README.md) | untested |  |  |  |  |
 | [The Ides of Milk](the-ides-of-milk/README.md) | ✅ passed | 2026-12-05 | agent | claude-opus-5-5 |  |
-| [The Knight's Sword](the-knights-sword/README.md) | ⚠️ passed with issues | 2026-12-05 | agent | claude-opus-5-5 | 6 |
+| [The Knight's Sword](the-knights-sword/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-opus-5-5 | 6 |
 | [The Lost Tribe](the-lost-tribe/README.md) | 🔁 needs recheck | 2026-11-12 | agent | claude-opus-5-5 | 4 |
 | [The Path of Glouphrie](the-path-of-glouphrie/README.md) | untested |  |  |  |  |
-| [The Queen of Thieves](the-queen-of-thieves/README.md) | ⚠️ passed with issues | 2026-12-02 | agent | claude-fable-5-2 | 4 |
+| [The Queen of Thieves](the-queen-of-thieves/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-fable-5-2 | 4 |
 | [The Red Reef](the-red-reef/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-fable-5-2 |  |
 | [The Restless Ghost](the-restless-ghost/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-fable-5-2 | 2 |
 | [The Ribbiting Tale of a Lily Pad Labour Dispute](the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md) | ⚠️ passed with issues | 2026-12-02 | agent | claude-sonnet-5-5 | 2 |

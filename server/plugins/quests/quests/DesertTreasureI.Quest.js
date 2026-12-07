@@ -50,7 +50,7 @@
  */
 module.exports = function registerDesertTreasureIQuest(api) {
   const {
-    Skill, Equipment, Location, GameObject, Item,
+    Skill, Equipment, Location, GameObject, Item, Bank, CombatFactory, HitDamage, HitMask,
     ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
     ObjectManager, RegionManager, Sound, Sounds, Task, TaskManager,
   } = api.core;
@@ -177,7 +177,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const VARBIT_MALAK = 373; // fdvw_subquest: 1 met, 2 asked how to kill Dessous, 3 Dessous killed, 4 diamond given
   const VARBIT_FAREED_KILLED = 376; // fd_killed_firewarrior
   const VARBIT_KAMIL_KILLED = 377; // fd_icewarrior_dead
-  const VARBIT_RASOLO = 383; // fd_shadowwarrior_quest: 2 bargain agreed, 3 ring given, 5 Damis killed
+  const VARBIT_RASOLO = 383; // fd_shadowwarrior_quest: 2 bargain agreed, 3 ring given, 4 first form killed, 5 Damis killed
   const VARBIT_BANDIT_CHEST = 384; // fd_banditchest_disarmed
   const VARBIT_FAREED_GATE = 386; // fd_firewargate: the warm key opened Fareed's gate
   // Varbit 358's values, as Quest Helper's Desert Treasure steps read them (3 is not used here).
@@ -233,6 +233,17 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const SPIKED_BOOTS = ItemIdentifiers.SPIKED_BOOTS;
   const RING_OF_CHAROS_A = ItemIdentifiers.RING_OF_CHAROS_A_;
   const ANCIENT_STAFF_PRICE = 80000; // post-quest-eblis: "a mere 80,000 gold"
+  // Wiki (Secure chest): each of the three locks opens with 52/256 at Thieving 1 to 128/256 at 99,
+  // linear between; opening gives 150 Thieving XP. A failure resets the locks, snaps the lockpick and
+  // hits for 2-3, and "may also apply up to 6 points of recurrent poison damage".
+  const CHEST_LOCK_CHANCE_LOW = 52;
+  const CHEST_LOCK_CHANCE_HIGH = 128;
+  const CHEST_THIEVING_XP = 150;
+  const CHEST_TRAP_DAMAGE = [2, 3];
+  // No source gives how often the trap poisons ("may"); one live failure in the reviewer's recording
+  // poisoned. Ordinary poison stores five severity points per starting damage (CombatFactory).
+  const CHEST_TRAP_POISON_CHANCE = 0.5;
+  const CHEST_TRAP_POISON_SEVERITY = 6 * 5;
   const SWEET_FOODS = new Set([
     ItemIdentifiers.CAKE,
     ItemIdentifiers._2_3_CAKE,
@@ -282,6 +293,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
 
   // Pieces of world state the single quest varp cannot express.
   const ATTR_MALAK_MET = "desert-treasure-i:malak-met";
+  /** Malak told the player how to kill Dessous (varbit 373 = 2): Ruantun makes the pot only after it. */
+  const ATTR_MALAK_ASKED = "desert-treasure-i:malak-asked";
   const ATTR_POT_BLOODED = "desert-treasure-i:pot-blooded";
   const ATTR_POT_GARLIC = "desert-treasure-i:pot-garlic";
   const ATTR_POT_SPICE = "desert-treasure-i:pot-spice";
@@ -302,6 +315,10 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const ATTR_SHADOW_KILLED = "desert-treasure-i:shadow-killed";
   const ATTR_EBLIS_GIVEN = "desert-treasure-i:eblis-given";
   const ATTR_ICE_GATE_ENTERED = "desert-treasure-i:ice-gate-entered";
+  /** The warm key opened Fareed's gate, for good (Wiki, Warm key; varbit 386). */
+  const ATTR_FAREED_GATE = "desert-treasure-i:fareed-gate";
+  /** The smoke warning at the well has played once during the hunt. */
+  const ATTR_WELL_WARNED = "desert-treasure-i:well-warned";
   /** Rasolo's bargain: 1 agreed to fetch the cross, 2 declined, 3 traded the cross for the ring. */
   const ATTR_RASOLO = "desert-treasure-i:rasolo";
   const RASOLO_AGREED = 1;
@@ -316,7 +333,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const ATTR_STAGE_VERSION = "desert-treasure-i:stage-version";
   /** Attributes the sub-quest varbits are read from: a change re-sends them. */
   const SUB_QUEST_ATTRS = new Set([ATTR_SMOKE_KILLED, ATTR_KAMIL_KILLED, ATTR_RASOLO, ATTR_DAMIS_FIRST_KILLED,
-    ATTR_SHADOW_KILLED, ATTR_CHEST_UNLOCKED, ATTR_MALAK_MET, ATTR_DESSOUS_KILLED, ATTR_BLOOD_CLAIMED]);
+    ATTR_SHADOW_KILLED, ATTR_CHEST_UNLOCKED, ATTR_MALAK_MET, ATTR_MALAK_ASKED, ATTR_DESSOUS_KILLED, ATTR_BLOOD_CLAIMED,
+    ATTR_FAREED_GATE]);
   // Varbit 382 (fd_icewarrior_subquest), as the cache's troll multinpcs read it: 0 the child
   // crying (1968 -> 697), 1 sweet food given, 2 his deal agreed, 3 Kamil killed, 4 both parents
   // freed (they show beside him: 1971/1972), 5 the diamond given. 380/381 are one bit each in the
@@ -355,6 +373,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const ICE_BRIDGE_LANDING = new Location(2851, 3810, 2);
   // Shortest Path (live): Enter on the cave mouth 6440 lands at (2874,3720,0); Enter on
   // the cave exit 6447 at (2867,3719,0).
+  /** Beside the troll child (2836,3740), outside the ice gate: the freed parents take the player back to him. */
+  const TROLL_CHILD_LANDING = new Location(2835, 3739, 0);
   const ICE_CAVE_ID = 6440;
   const ICE_CAVE_EXIT_ID = 6447;
   const ICE_CAVE_FAR_SIDE = new Location(2874, 3720, 0);
@@ -399,6 +419,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const LADDER_OBJECT_ID = 6560; // fd_shadowladder1 at (2547,3421)
 
   let quest;
+  const random = () => Math.random();
 
   const has = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const give = (player, itemId, amount = 1) => player.getInventory().adds(itemId, amount);
@@ -511,6 +532,18 @@ module.exports = function registerDesertTreasureIQuest(api) {
     ];
   }
 
+  /** Fareed's gate stays unlocked once the warm key opened it (a kill means it was opened, for older saves). */
+  const fareedGateOpened = (player) => attr(player, ATTR_FAREED_GATE) !== 0 || attr(player, ATTR_SMOKE_KILLED) !== 0;
+
+  /**
+   * Malak has told the player how to kill Dessous. Saves from before the attribute: any pot
+   * already made, or Dessous dead, means the plan was followed.
+   */
+  function malakAsked(player) {
+    if (attr(player, ATTR_MALAK_ASKED) || attr(player, ATTR_DESSOUS_KILLED) || attr(player, ATTR_BLOOD_CLAIMED)) return true;
+    return has(player, SILVER_POT) || [...BLESSED_POTS].some((id) => has(player, id));
+  }
+
   const bothParentsFreed = (player) =>
     (attr(player, ATTR_ICE_PARENTS) & (FATHER_FREED | MOTHER_FREED)) === (FATHER_FREED | MOTHER_FREED);
 
@@ -520,6 +553,17 @@ module.exports = function registerDesertTreasureIQuest(api) {
     if (!bothParentsFreed(player)) return false;
     return has(player, ICE_DIAMOND) || quest.getStage(player) >= STAGE_PLACED
       || (placedDiamondMask(player) & DIAMOND_PLACED_BITS[ICE_DIAMOND]) !== 0;
+  }
+
+  /** Each diamond has been earned once (live: varbit 358 goes 11 -> 12 as the fourth is handed over). */
+  const allDiamondsEarned = (player) => attr(player, ATTR_SMOKE_KILLED) !== 0 && attr(player, ATTR_SHADOW_KILLED) !== 0
+    && attr(player, ATTR_BLOOD_CLAIMED) !== 0 && iceDiamondGiven(player);
+
+  /** Stage 12 once the fourth diamond is earned, whatever has been placed: Quest Helper's step 12 is "place them". */
+  function checkAllDiamondsEarned(player) {
+    if (quest.getStage(player) !== STAGE_HUNT || !allDiamondsEarned(player)) return;
+    quest.setStage(player, STAGE_PLACING);
+    player.sendMessage("I should make sure I have all four diamonds with me before speaking to Eblis again.");
   }
 
   /** Varbit 382's value from the saved state (see TROLL_CHILD_*). */
@@ -534,7 +578,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
   function syncWorldVarbits(player) {
     const stage = quest.getStage(player);
     // Eblis sets the scrying glasses up east of the camp once he has every ingredient.
-    if (stage >= STAGE_MIRRORS && stage < STAGE_COMPLETE) sendVarbit(player, VARBIT_MIRRORS, 1);
+    // Wiki (Eblis): he stays "at the mystical mirrors after Desert Treasure I is completed".
+    if (stage >= STAGE_MIRRORS) sendVarbit(player, VARBIT_MIRRORS, 1);
     if (stage < STAGE_HUNT) return;
     sendVarbit(player, VARBIT_ICE_CAVE, Math.min(ICE_CAVE_THAWED, attr(player, ATTR_ICE_TROLLS)));
     const parents = attr(player, ATTR_ICE_PARENTS);
@@ -548,19 +593,19 @@ module.exports = function registerDesertTreasureIQuest(api) {
     syncSubQuestVarbits(player);
   }
 
-  /** The sub-quest varbits, from the attributes (Fareed's gate is also sent when the key opens it). */
+  /** The sub-quest varbits, from the attributes. */
   function syncSubQuestVarbits(player) {
     if (quest.getStage(player) < STAGE_HUNT) return;
-    const fareedKilled = attr(player, ATTR_SMOKE_KILLED) ? 1 : 0;
-    sendVarbit(player, VARBIT_FAREED_KILLED, fareedKilled);
-    if (fareedKilled) sendVarbit(player, VARBIT_FAREED_GATE, 1);
+    sendVarbit(player, VARBIT_FAREED_KILLED, attr(player, ATTR_SMOKE_KILLED) ? 1 : 0);
+    sendVarbit(player, VARBIT_FAREED_GATE, fareedGateOpened(player) ? 1 : 0);
     sendVarbit(player, VARBIT_KAMIL_KILLED, attr(player, ATTR_KAMIL_KILLED) ? 1 : 0);
     const bargain = attr(player, ATTR_RASOLO);
     sendVarbit(player, VARBIT_RASOLO, attr(player, ATTR_SHADOW_KILLED) ? 5
+      : attr(player, ATTR_DAMIS_FIRST_KILLED) ? 4
       : bargain === RASOLO_TRADED ? 3 : bargain === RASOLO_AGREED ? 2 : 0);
     sendVarbit(player, VARBIT_BANDIT_CHEST, attr(player, ATTR_CHEST_UNLOCKED) ? 1 : 0);
     sendVarbit(player, VARBIT_MALAK, attr(player, ATTR_BLOOD_CLAIMED) ? 4 : attr(player, ATTR_DESSOUS_KILLED) ? 3
-      : attr(player, ATTR_MALAK_MET) ? 2 : 0);
+      : malakAsked(player) ? 2 : attr(player, ATTR_MALAK_MET) ? 1 : 0);
   }
 
   /** Wiki: 50 Magic, 50 Firemaking, 53 Thieving and 10 Slayer. */
@@ -787,6 +832,9 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const rasoloAsked = new WeakSet();
 
   function rasoloVariant(player) {
+    // A question asked in an earlier talk is no longer pending: this talk's own Yes/No (his
+    // wares) must not answer it.
+    rasoloAsked.delete(player);
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return "standard-dialogue-after-desert-treasure-i";
     if (stage < STAGE_HUNT) return null;
@@ -811,6 +859,22 @@ module.exports = function registerDesertTreasureIQuest(api) {
     return "shadow-diamond-talking-to-rasolo";
   }
 
+  /**
+   * "I will take that silver pot from you as well, humans are not meant to possess such artefacts."
+   * Wiki: Malak takes the pots from the bank too, and again when a lost diamond is reclaimed.
+   */
+  function confiscatePots(player) {
+    const banks = (player.getBanks?.() ?? []).filter((bank, tab) => bank && tab !== Bank.BANK_SEARCH_TAB_INDEX);
+    for (const potId of [SILVER_POT, ...BLESSED_POTS]) {
+      const carried = player.getInventory().getAmount(potId);
+      if (carried > 0) take(player, potId, carried);
+      for (const bank of banks) {
+        const banked = bank.getAmount?.(potId) ?? 0;
+        if (banked > 0) bank.delete(potId, banked);
+      }
+    }
+  }
+
   function malakVariant(player) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return "standard-dialogue-after-desert-treasure-i";
@@ -821,18 +885,13 @@ module.exports = function registerDesertTreasureIQuest(api) {
       // handover while the message still played: it lands under the player instead.
       giveOrDrop(player, BLOOD_DIAMOND);
       player.sendMessage("Malak hands you the Diamond of Blood.");
+      confiscatePots(player);
       if (!attr(player, ATTR_BLOOD_CLAIMED)) {
         setAttr(player, ATTR_BLOOD_CLAIMED, 1);
-        // "I will take that silver pot from you as well, humans are not meant to possess such artefacts."
-        for (const potId of BLESSED_POTS) {
-          const amount = player.getInventory().getAmount(potId);
-          if (amount > 0) take(player, potId, amount);
-        }
+        checkAllDiamondsEarned(player);
         return "blood-diamond-talking-to-malak-after-defeating-dessous";
       }
-      return attr(player, ATTR_BLOOD_CLAIMED)
-        ? "blood-diamond-talking-to-malak-after-losing-the-blood-diamond"
-        : "blood-diamond-talking-to-malak-after-defeating-dessous";
+      return "blood-diamond-talking-to-malak-after-losing-the-blood-diamond";
     }
     if (has(player, BLESSED_POT) && !attr(player, ATTR_POT_BLOODED)) {
       take(player, BLESSED_POT);
@@ -876,8 +935,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
       player.sendMessage("The troll child gives you another Diamond of Ice.");
       return "ice-diamond-talking-to-the-troll-child-after-losing-the-ice-diamond";
     }
-    // Both parents freed, the diamond still to come from them (they stand beside him now).
-    if (bothParentsFreed(player)) return "ice-diamond-talking-to-the-troll-child-after-receiving-the-ice-diamond";
+    // Both parents freed, their talk cut short before he handed the diamond over: it plays again.
+    if (bothParentsFreed(player)) return PARENTS_FREED_VARIANT;
     if (attr(player, ATTR_ICE_AGREED)) return "ice-diamond-talking-to-the-troll-child-after-agreeing-to-help";
     if (attr(player, ATTR_ICE_SWEET)) return "ice-diamond-talking-to-the-troll-child-after-giving-them-sweet-food";
     return "ice-diamond-talking-to-the-troll-child";
@@ -900,11 +959,38 @@ module.exports = function registerDesertTreasureIQuest(api) {
         ? "ice-diamond-talking-to-the-troll-father-at-the-ice-gate"
         : "ice-diamond-talking-to-the-troll-mother-at-the-ice-gate";
     }
-    giveOrDrop(player, ICE_DIAMOND);
-    setAttr(player, ATTR_ICE_DIAMOND_GIVEN, 1);
-    syncWorldVarbits(player);
-    player.sendMessage("The troll parents give you the Diamond of Ice.");
-    return "ice-diamond-talking-to-the-troll-parents-after-freeing-them";
+    // Their talk after the second block was cut short: it plays again (iceParentsLine hands the diamond over).
+    return PARENTS_FREED_VARIANT;
+  }
+
+  const PARENTS_FREED_VARIANT = "ice-diamond-talking-to-the-troll-parents-after-freeing-them";
+
+  /**
+   * Wiki: "After freeing the troll parents, they will take you back outside the gate and give you
+   * the ice diamond." Live (reviewer's recording): the talk starts on the second smash, the player
+   * is moved beside the child, and he hands the diamond over on his "Here ya go!".
+   */
+  function iceParentsLine(request) {
+    const { player, text } = request;
+    // Matched on the lines themselves (only this variant has them): a transcript the quest starts
+    // itself (play) carries no `playing`.
+    if (typeof text !== "string" || !player) return;
+    if (quest.getStage(player) < STAGE_HUNT || quest.getStage(player) >= STAGE_COMPLETE) return;
+    if (!bothParentsFreed(player) || iceDiamondGiven(player)) return;
+    // The conversation is built ahead of time: `before` runs as the line is shown.
+    if (text.startsWith("Mommy! Daddy!")) {
+      request.before = () => player.moveTo(TROLL_CHILD_LANDING.clone());
+      return;
+    }
+    if (!text.startsWith("Here ya go!")) return;
+    request.before = () => {
+      if (iceDiamondGiven(player)) return;
+      giveOrDrop(player, ICE_DIAMOND);
+      setAttr(player, ATTR_ICE_DIAMOND_GIVEN, 1);
+      syncWorldVarbits(player);
+      player.sendMessage("The troll child gives you the Diamond of Ice.");
+      checkAllDiamondsEarned(player);
+    };
   }
 
   function selectVariant({ npcId, player }) {
@@ -931,13 +1017,16 @@ module.exports = function registerDesertTreasureIQuest(api) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return { page: "Ruantun" };
     if (stage < STAGE_HUNT) return null;
+    // Wiki: "Make sure to ask Malak how to kill Dessous before you go to Ruantun or he won't make
+    // the silver pot for you." Until then he is his own page.
+    if (!malakAsked(player)) return { page: "Ruantun" };
     // The bar becomes a pot when the transcript's "If the player has a silver bar." branch
     // plays (handleCondition), so the branch is chosen while the bar is still carried.
     return "blood-diamond-talking-to-ruantun";
   }
 
   function ruantunCraftsPot(player) {
-    if (quest.getStage(player) < STAGE_HUNT || !has(player, SILVER_BAR)) return;
+    if (quest.getStage(player) < STAGE_HUNT || !has(player, SILVER_BAR) || !malakAsked(player)) return;
     if (has(player, SILVER_POT) || [...BLESSED_POTS].some((id) => has(player, id))) return;
     take(player, SILVER_BAR);
     give(player, SILVER_POT);
@@ -1028,6 +1117,13 @@ module.exports = function registerDesertTreasureIQuest(api) {
       } else if (rasoloAsked.has(player) && /^(yes|no)$/i.test(label.trim()) && attr(player, ATTR_RASOLO) !== RASOLO_TRADED) {
         rasoloAsked.delete(player);
         setAttr(player, ATTR_RASOLO, /^yes$/i.test(label.trim()) ? RASOLO_AGREED : RASOLO_DECLINED);
+      }
+      return;
+    }
+    if (npcId === MALAK_NPC_ID) {
+      // "How can I kill Dessous?" (first talk) / "How do I kill Dessous again?": his plan, the pot from Ruantun.
+      if (/how (can|do) i kill dessous/i.test(label) && quest.getStage(player) >= STAGE_HUNT && !attr(player, ATTR_MALAK_ASKED)) {
+        setAttr(player, ATTR_MALAK_ASKED, 1);
       }
       return;
     }
@@ -1218,13 +1314,9 @@ module.exports = function registerDesertTreasureIQuest(api) {
       return;
     }
     if (npcId === RUANTUN_NPC_ID && itemId === SILVER_BAR && quest.getStage(player) >= STAGE_HUNT
+      && quest.getStage(player) < STAGE_COMPLETE && malakAsked(player)
       && !has(player, SILVER_POT) && ![...BLESSED_POTS].some((id) => has(player, id))) {
-      take(player, SILVER_BAR);
-      give(player, SILVER_POT);
-      setAttr(player, ATTR_POT_BLOODED, 0);
-      setAttr(player, ATTR_POT_GARLIC, 0);
-      setAttr(player, ATTR_POT_SPICE, 0);
-      player.sendMessage("Ruantun crafts you a silver pot.");
+      ruantunCraftsPot(player);
       event.handled = true;
       return;
     }
@@ -1337,7 +1429,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
   function raiseKamil({ player }) {
     const stage = quest.getStage(player);
     if (stage < STAGE_HUNT || stage >= STAGE_COMPLETE || attr(player, ATTR_KAMIL_KILLED)) return;
-    raiseBoss(player, BOSS_KAMIL, KAMIL_NPC_ID, KAMIL_SPAWN);
+    // Wiki: "You'll get a message saying "You can feel an evil presence nearby..." when you enter the area."
+    if (raiseBoss(player, BOSS_KAMIL, KAMIL_NPC_ID, KAMIL_SPAWN)) player.sendMessage("You can feel an evil presence nearby...");
   }
 
   function dismissKamil({ player }) {
@@ -1361,6 +1454,15 @@ module.exports = function registerDesertTreasureIQuest(api) {
     player.sendMessage("'You... do not be... long in this... place...");
     player.sendMessage("Turn... back now, or... prepare... to meet your... doom...'");
     raiseBoss(player, BOSS_DAMIS, DAMIS_FIRST_NPC_ID, DAMIS_SPAWN)?.forceChat?.("You should... have listened to me!");
+  }
+
+  const inArea = (location, zone) => !!location && location.getX() >= zone.minX && location.getX() <= zone.maxX
+    && location.getY() >= zone.minY && location.getY() <= zone.maxY && zone.levels.includes(location.getZ());
+
+  /** Wiki: "Un-equipping and re-equipping the ring of visibility may help": a ring put on inside his area shows him. */
+  function handleEquipmentChanged({ player }) {
+    if (!player || !wearingRing(player) || !inArea(player.getLocation?.(), SHADOW_DIAMOND_ZONE)) return;
+    raiseDamis(player);
   }
 
   function dismissDamis({ player }) {
@@ -1451,7 +1553,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
       setAttr(player, ATTR_PLACED_MASK, mask | bit);
       player.getPacketSender().sendVarbit(DIAMOND_COLUMN_VARBITS[itemId], 1);
       player.sendMessage("The diamond is absorbed into the pillar...");
-      if (quest.getStage(player) < STAGE_PLACING) quest.setStage(player, STAGE_PLACING);
+      // Stage 12 comes with the fourth diamond earned (checkAllDiamondsEarned), not the first placed.
       if (placed >= 4) {
         if (quest.getStage(player) < STAGE_PLACED) quest.setStage(player, STAGE_PLACED);
         player.sendMessage("The force preventing access to the Pyramid has now vanished.");
@@ -1527,14 +1629,29 @@ module.exports = function registerDesertTreasureIQuest(api) {
   // Object interactions
   // ==========================================================================
 
+  function warnOfSmoke(player) {
+    if (!play(player, "smoke-diamond-climbing-down-the-smokey-well")) {
+      player.sendMessage("You can see a lot of foul looking smoke at the bottom of this well.");
+      player.sendMessage("I don't think breathing it in directly would be very good for my health.");
+    }
+  }
+
+  /**
+   * During the hunt the smoke warning plays once, and the next climb goes down (Wiki: "if it stops
+   * you with a warning about the air inside, just try to climb down again"; live: the warning,
+   * then "You climb down the well.").
+   */
   function climbSmokeyWell({ player }) {
     if (quest.getStage(player) < STAGE_HUNT) {
-      if (!play(player, "smoke-diamond-climbing-down-the-smokey-well")) {
-        player.sendMessage("You can see a lot of foul looking smoke at the bottom of this well.");
-        player.sendMessage("I don't think breathing it in directly would be very good for my health.");
-      }
+      warnOfSmoke(player);
       return false;
     }
+    if (!attr(player, ATTR_WELL_WARNED)) {
+      setAttr(player, ATTR_WELL_WARNED, 1);
+      warnOfSmoke(player);
+      return true;
+    }
+    player.sendMessage("You climb down the well.");
     player.moveTo(SMOKE_DUNGEON_LANDING.clone());
     return true;
   }
@@ -1545,18 +1662,18 @@ module.exports = function registerDesertTreasureIQuest(api) {
       player.sendMessage("There seems to be no way to open this chest. Engraved where the keyhole should be is a message; 'Light the path, and find the key...'");
       return true;
     }
+    // Wiki (Warm key): once it has opened the gate, "There is nothing inside the chest."
+    if (fareedGateOpened(player)) {
+      player.sendMessage("There is nothing inside the chest.");
+      return true;
+    }
     if (has(player, WARM_KEY)) {
       player.sendMessage("The chest is empty.");
       return true;
     }
-    // As the secure chest: a full inventory used to print "You open the chest and take a key."
-    // with no key.
-    if (player.getInventory().isFull?.() === true) {
-      player.sendMessage("You don't have enough inventory space.");
-      return true;
-    }
-    give(player, WARM_KEY);
+    // Wiki: "If your inventory is full, the key will be dropped on the ground."
     player.sendMessage("You open the chest and take a key.");
+    giveOrDrop(player, WARM_KEY);
     return true;
   }
 
@@ -1567,12 +1684,14 @@ module.exports = function registerDesertTreasureIQuest(api) {
       player.sendMessage("The bars are frozen tightly shut and a sturdy layer of ice prevents you from slipping through.");
       return true;
     }
+    // Wiki: "Attempt to enter the Ice Gate, the Troll child will explain why it is frozen. Enter the
+    // Ice Gate once more to squeeze through it." The first click is his lines alone.
     if (!attr(player, ATTR_ICE_GATE_ENTERED)) {
       setAttr(player, ATTR_ICE_GATE_ENTERED, 1);
       play(player, "ice-diamond-entering-the-ice-gate-for-the-first-time", NpcIdentifiers.TROLL_CHILD_2);
-    } else {
-      player.sendMessage("You squeeze through the large icy bars of the gate.");
+      return true;
     }
+    player.sendMessage("You squeeze through the large icy bars of the gate.");
     const location = player.getLocation();
     if (location.getX() <= 2838) {
       player.moveTo(new Location(2843, 3736, 0));
@@ -1765,6 +1884,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
    * ("Fareed spawns and attacks the player.", then his line); from inside, where a click
    * stands on the gate's own tile (3305), it lets them out. It used to count 3305 as
    * outside and put the player back in, so the room could not be left.
+   * Wiki (Warm key): it is "used to permanently unlock the gate" and "consumed upon use";
+   * (Fareed) leaving the fight means you "will NOT need to get the Warm Key again".
    */
   function handleSmokeGate(player) {
     if (quest.getStage(player) < STAGE_HUNT) return;
@@ -1773,12 +1894,15 @@ module.exports = function registerDesertTreasureIQuest(api) {
       player.moveTo(new Location(FAREED_GATE_OUTSIDE, location.getY(), location.getZ()));
       return;
     }
-    if (!has(player, WARM_KEY)) {
-      player.sendMessage("This gate is locked.");
-      return;
+    if (!fareedGateOpened(player)) {
+      if (!has(player, WARM_KEY)) {
+        player.sendMessage("This gate is locked.");
+        return;
+      }
+      take(player, WARM_KEY);
+      setAttr(player, ATTR_FAREED_GATE, 1);
+      player.sendMessage("You unlock the gate and enter the room.");
     }
-    player.sendMessage("You unlock the gate and enter the room.");
-    sendVarbit(player, VARBIT_FAREED_GATE, 1);
     player.moveTo(new Location(FAREED_GATE_ENTERED, location.getY(), location.getZ()));
     reclaimSmokeDiamond(player);
     if (!attr(player, ATTR_SMOKE_KILLED) && quest.getStage(player) < STAGE_COMPLETE) {
@@ -1788,11 +1912,17 @@ module.exports = function registerDesertTreasureIQuest(api) {
 
   /**
    * Laheeb's chest, in the transcript's words: the booby-trap warning, "Try to open the
-   * chest?", then the three locks. The transcript also has failed picks and snapping
-   * lockpicks, but no chances for them, so every pick succeeds here.
+   * chest?", then the three locks, each rolled with the Wiki's chance (CHEST_LOCK_CHANCE_*).
+   * Wiki: "Rasolo must be spoken to before the chest can be picked open."
    */
   function openSecureChest({ player }) {
     if (quest.getStage(player) < STAGE_HUNT) return false;
+    // A Damis kill means Rasolo was met (saves from before the bargain was recorded).
+    if (!attr(player, ATTR_RASOLO) && !attr(player, ATTR_SHADOW_KILLED) && !attr(player, ATTR_CHEST_UNLOCKED)) {
+      // The Wiki's line for the chest without a reason to rob it (Secure chest); no source has one for the hunt.
+      player.sendMessage("These bandits are hostile enough without me trying to rob them!");
+      return true;
+    }
     const crossTaken = has(player, GILDED_CROSS) || attr(player, ATTR_RASOLO) === RASOLO_TRADED;
     if (attr(player, ATTR_CHEST_UNLOCKED)) {
       if (crossTaken) {
@@ -1814,6 +1944,23 @@ module.exports = function registerDesertTreasureIQuest(api) {
     return true;
   }
 
+  /** One lock's chance at the player's Thieving level (Wiki, Secure chest: 52/256 at 1 to 128/256 at 99). */
+  function chestLockChance(player) {
+    const level = Math.max(1, Math.min(99, player.getSkillManager().getCurrentLevel(Skill.THIEVING)));
+    return (CHEST_LOCK_CHANCE_LOW + (CHEST_LOCK_CHANCE_HIGH - CHEST_LOCK_CHANCE_LOW) * (level - 1) / 98) / 256;
+  }
+
+  /** The trap (transcript "If unsuccessful"): the locks reset, the lockpick snaps, 2-3 damage, maybe poison. */
+  function springChestTrap(player) {
+    player.sendMessage("...and fail. The locking mechanism has reset itself.");
+    const [low, high] = CHEST_TRAP_DAMAGE;
+    const damage = low + Math.floor(random() * (high - low + 1));
+    player.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([new HitDamage(damage, HitMask.RED)]);
+    if (random() < CHEST_TRAP_POISON_CHANCE) CombatFactory.poisonEntity?.(player, CHEST_TRAP_POISON_SEVERITY);
+    take(player, LOCKPICK);
+    player.sendMessage("Your lock pick snapped while attempting to pick the lock.");
+  }
+
   function pickSecureChest(player) {
     if (!has(player, LOCKPICK)) {
       player.sendMessage("You will need a lockpick for this lock.");
@@ -1823,13 +1970,22 @@ module.exports = function registerDesertTreasureIQuest(api) {
       player.sendMessage("You don't have enough inventory space.");
       return;
     }
-    player.sendMessage("You attempt to pick the first lock...");
-    player.sendMessage("...You successfully picked the first lock!");
-    player.sendMessage("You attempt to pick the second lock...");
-    player.sendMessage("...You successfully picked the second lock!");
-    player.sendMessage("You attempt to pick the final lock...");
-    player.sendMessage("You manage to pick final lock.");
+    const chance = chestLockChance(player);
+    const locks = [
+      ["You attempt to pick the first lock...", "...You successfully picked the first lock!"],
+      ["You attempt to pick the second lock...", "...You successfully picked the second lock!"],
+      ["You attempt to pick the final lock...", "You manage to pick final lock."],
+    ];
+    for (const [attempt, success] of locks) {
+      player.sendMessage(attempt);
+      if (random() >= chance) {
+        springChestTrap(player);
+        return;
+      }
+      player.sendMessage(success);
+    }
     setAttr(player, ATTR_CHEST_UNLOCKED, 1);
+    player.getSkillManager().addExperiences(Skill.THIEVING, CHEST_THIEVING_XP);
     give(player, GILDED_CROSS);
     player.sendMessage("Inside the chest, hidden under some rags, you find a Gilded Cross.");
   }
@@ -1963,6 +2119,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
     setAttr(player, ATTR_ICE_PARENTS, freed);
     syncWorldVarbits(player);
     player.sendMessage("You smash the ice block, freeing a troll!");
+    if (bothParentsFreed(player) && !iceDiamondGiven(player)) play(player, PARENTS_FREED_VARIANT, TROLL_FATHER_ID, npc);
     return true;
   }
 
@@ -2019,6 +2176,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
     }
     if (killedId === DAMIS_SECOND_NPC_ID || event.npc?.getId?.() === DAMIS_SECOND_NPC_ID) {
       setAttr(player, ATTR_SHADOW_KILLED, 1);
+      checkAllDiamondsEarned(player);
       if (!has(player, SHADOW_DIAMOND)) {
         const deathTile = event.npc?.getLocation?.() ?? SHADOW_DIAMOND_RECOVERY_TILE;
         ensureGroundItem(player, SHADOW_DIAMOND,
@@ -2034,6 +2192,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
         give(player, SMOKE_DIAMOND);
         player.sendMessage("You take the Diamond of Smoke from the ashes of the warrior.");
       }
+      checkAllDiamondsEarned(player);
     }
   }
 
@@ -2086,6 +2245,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
 
   function handleLogin({ player }) {
     migrateStage(player);
+    checkAllDiamondsEarned(player);
     refreshQuestList(player);
     replayVarbits(player);
   }
@@ -2155,6 +2315,9 @@ module.exports = function registerDesertTreasureIQuest(api) {
   api.persistAttribute(ATTR_DAMIS_FIRST_KILLED, 0);
   api.persistAttribute(ATTR_ICE_DIAMOND_GIVEN, 0);
   api.persistAttribute(ATTR_STAGE_VERSION, 0);
+  api.persistAttribute(ATTR_MALAK_ASKED, 0);
+  api.persistAttribute(ATTR_FAREED_GATE, 0);
+  api.persistAttribute(ATTR_WELL_WARNED, 0);
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
@@ -2168,6 +2331,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
   api.onBeforeObjectInteraction(claimPyramidAltar);
   api.onCustomEvent("npc-dialogue:line", fillOwedAmounts);
   api.onCustomEvent("npc-dialogue:line", replaceLostRing);
+  api.onCustomEvent("npc-dialogue:line", iceParentsLine);
+  api.onCustomEvent("equipment:changed", handleEquipmentChanged);
   api.onNpcsInteraction(["Ice block"], { "Talk-to": talkToFrozenTroll });
   api.onNpcDeath(handleNpcDeath);
   api.onNpcBeforeDeath(handleNpcBeforeDeath);

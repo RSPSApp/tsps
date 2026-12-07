@@ -27,8 +27,8 @@ bosses' own mechanics and a few transcript branches are still missing.
 - **fixed** The stage values differed from the ones Quest Helper reads from varbit 358: Terry's first talk
   left stage 1, the translation set 2 (Quest Helper's "talk to Terry again"), and the obelisks stayed at 12
   ("place the diamonds") with all four placed. Stages now follow Quest Helper (2 etchings given, 4
-  translation, 5 delivered, 6 agreed, 7 drink bought, 8 sent to Eblis, 12 placing, 13 all placed, 14
-  inside); saves from the earlier values move over once at login.
+  translation, 5 delivered, 6 agreed, 7 drink bought, 8 sent to Eblis, 12 all four diamonds earned, 13
+  all placed, 14 inside); saves from the earlier values move over once at login.
 - **fixed** After a relog the obelisks lost their diamonds: the login bootstrap rewrites varp 440 after the
   login hooks. The column varbits are sent again once it completes.
 - **fixed** Azzanadra's portal (6550, shown as Portal 6551 at stage 15) did nothing; Use now leads out to
@@ -36,9 +36,7 @@ bosses' own mechanics and a few transcript branches are still missing.
 - **open** The bosses' own mechanics are not modelled: their spell immunities, Fareed's weapon drop,
   smoke damage without a facemask in the Smoke Dungeon and its
   torches burning out. Only the transcript's messages exist.
-- **open** No lockpick failures or snapping on the bandit camp chest (the transcript has the lines, no
-  source gives the chances), no Stranger encounter, no scrying view through the mirrors, no
-  Translation Read text.
+- **open** No Stranger encounter, no scrying view through the mirrors, no Translation Read text.
 - **fixed** The generated drop table mapped the Shadow diamond to Damis' first form 682 as well as 683:
   the dumper ignored the Wiki row's `dropversion=Second form`. The regenerated import gives the table to
   683 only, and `npc-drop-overrides.json` removes 683's copy because the quest drops the diamond itself
@@ -62,6 +60,29 @@ bosses' own mechanics and a few transcript branches are still missing.
   diamond; the chest, the burnt chest and the bridge gate lost items or skipped transcript lines; the
   obelisks did not check 50 Magic; the Ancient staff was given at completion instead of sold by Eblis
   for 80,000 coins.
+
+- **fixed** (review of [#7475](https://github.com/RSPSApp/tsps/pull/7475)) The warm key opened Fareed's
+  gate on every entry and was never used up. It is now taken on the first unlock and the gate stays open
+  (varbit 386, sent again at login); the burnt chest then says "There is nothing inside the chest." (Wiki,
+  Warm key and Fareed). A full inventory drops the key on the ground instead of refusing it (Wiki).
+- **fixed** (review) The bandit chest always opened. Each of its three locks now opens with the Wiki's
+  chance (52/256 at Thieving 1 to 128/256 at 99, linear); a failure plays the transcript's lines, snaps the
+  lockpick, hits for 2-3 and may poison (6). The Wiki gives no poison chance; one in two is used. Opening
+  gives 150 Thieving XP, and Rasolo must have been spoken to first ("These bandits are hostile enough
+  without me trying to rob them!" until then, the Wiki's line for the chest without a reason to rob it).
+- **fixed** (review) Stage 12 came with the first diamond placed; it now comes with the fourth diamond
+  earned (Fareed and Damis dead, Malak's and the troll child's hand-overs), as live does, with "I should
+  make sure I have all four diamonds with me before speaking to Eblis again."
+- **fixed** (review) The first try at the ice gate is the troll child's lines alone; the next squeezes
+  through (Wiki). After the second frozen troll is smashed, the parents' talk starts, they take the player
+  back beside the child, and the child hands the Ice diamond over on his "Here ya go!".
+- **fixed** (review) Damis appears when the Ring of visibility is put on inside his area (Wiki); the
+  mirrors stay up after the quest (Wiki, Eblis); Rasolo's earlier question no longer turns his wares'
+  Yes/No into an answer to his bargain; Kamil's area says "You can feel an evil presence nearby..."
+  (Wiki); the Smokey well warns of the smoke once during the hunt, then "You climb down the well.".
+- **fixed** (review) Ruantun makes the pot only after Malak has told the player how to kill Dessous
+  (Wiki; varbit 373 is 1 when met, 2 when told); Malak takes the pots from the bank too, and again when a
+  lost Blood diamond is reclaimed (Wiki); varbit 383 is 4 once Damis' first form is dead (live).
 
 - **Fixed** exterior Pyramid entrance Open ([#2163](https://github.com/RSPSApp/tsps/issues/2163)).
   The two top entrance leaves remain outdoor passages, separate from Ladder6497 and

@@ -92,6 +92,20 @@ function makePlayer() {
   };
 }
 
+/**
+ * The second smash starts the freed parents' talk; on the child's "Here ya go!" he hands the Ice
+ * diamond over. Where this harness's dialogue stops short of it, the lines are fed as the engine sends them.
+ */
+function assertParentsHandOver(h, p) {
+  if ((p.items.get(I.ICE_DIAMOND) ?? 0) === 0) for (const text of ["Mommy! Daddy!  You're free!", 'Here ya go! Thanks for getting my mom and dad away from the bad man!']) {
+    const line = { player: p, npcId: core.NpcIdentifiers.TROLL_FATHER, text,
+      playing: { page: 'Desert Treasure I', variant: 'ice-diamond-talking-to-the-troll-parents-after-freeing-them' } };
+    fire(h.events['npc-dialogue:line'], line);
+    line.before?.(); // the engine runs it as the line is shown
+  }
+  assert.equal(p.items.get(I.ICE_DIAMOND), 1, 'the child hands over the ice diamond');
+}
+
 function harness() {
   const events = {}, variants = [], conditions = [], itemOnNpc = [], itemOnItem = [],
     itemOnObject = [], objectInteraction = [], npcDeaths = [], npcBeforeDeaths = [],
@@ -179,7 +193,7 @@ test('obelisk placement rejects the wrong diamond and duplicate hand-ins without
   fire(h.itemOnObject, { player: p, objectId: 6482, itemId: I.BLOOD_DIAMOND });
   assert.equal(p.items.get(I.BLOOD_DIAMOND), 1);
   assert.equal(p.attrs.get('desert-treasure-i:placed'), 1);
-  assert.equal(h.quest.getStage(p), 12, 'the first diamond placed moves to stage 12, as Quest Helper reads it');
+  assert.equal(h.quest.getStage(p), 11, 'placing is not earning: stage 12 waits for the fourth diamond earned');
 });
 
 test('legacy diamond counts retain progress and old saves with all four placed restore the columns', () => {
@@ -211,6 +225,7 @@ test('blood-diamond pot chain keeps the real item ids and Malak hands in the dia
   const p = makePlayer();
   h.quest.setStage(p, 11);
   p.items.set(I.SILVER_BAR, 1);
+  fire(h.events['npc-dialogue:choice'], { player: p, npcId: core.NpcIdentifiers.MALAK, option: 'How can I kill Dessous?' });
 
   fire(h.itemOnNpc, { player: p, npcId: core.NpcIdentifiers.RUANTUN, itemId: I.SILVER_BAR, handled: false });
   assert.equal(p.items.get(I.SILVER_POT_3), 1, 'Ruantun makes the empty silver pot (4658)');
@@ -287,9 +302,8 @@ test('Kamil does not drop the ice diamond; freeing both troll parents earns it',
   fire(h.objectInteraction, { player: p, objectId: 6462, handled: false });
   assert.deepEqual(p.moves.at(-1), [2851, 3810, 2], 'the small ice gate leads onto the ice bridge');
 
-  const parentVariant = variantOf(h, p, core.NpcIdentifiers.TROLL_FATHER);
-  assert.equal(parentVariant, 'ice-diamond-talking-to-the-troll-parents-after-freeing-them');
-  assert.equal(p.items.get(I.ICE_DIAMOND), 1, 'the freed parents hand over the ice diamond');
+  assertParentsHandOver(h, p);
+  assert.equal(variantOf(h, p, core.NpcIdentifiers.TROLL_FATHER), 'ice-diamond-talking-to-the-troll-father-at-the-ice-gate');
 });
 
 test('shadow ladder is the real 6560 object and is gated on the ring', () => {
@@ -469,6 +483,8 @@ test('registered-dispatch chain reaches completion from a fresh stage 0 (not a l
   assert.equal(p.items.get(I.SHADOW_DIAMOND), 1, 'the natural ground pickup supplies the route');
 
   p.items.set(I.SILVER_BAR, 1);
+  variantOf(h, p, core.NpcIdentifiers.MALAK);
+  fire(h.events['npc-dialogue:choice'], { player: p, npcId: core.NpcIdentifiers.MALAK, option: 'How can I kill Dessous?' });
   fire(h.itemOnNpc, { player: p, npcId: core.NpcIdentifiers.RUANTUN, itemId: I.SILVER_BAR, handled: false });
   fire(h.itemOnNpc, { player: p, npcId: core.NpcIdentifiers.HIGH_PRIEST, itemId: I.SILVER_POT_3, handled: false });
   fire(h.itemOnNpc, { player: p, npcId: core.NpcIdentifiers.MALAK, itemId: I.BLESSED_POT, handled: false });
@@ -496,8 +512,8 @@ test('registered-dispatch chain reaches completion from a fresh stage 0 (not a l
   h.npcs.push(block1, block2);
   h.events['any-npc']['Smash-ice']({ player: p, npc: block1, npcId: 1969 });
   h.events['any-npc']['Smash-ice']({ player: p, npc: block2, npcId: 1970 });
-  assert.equal(variantOf(h, p, core.NpcIdentifiers.TROLL_FATHER), 'ice-diamond-talking-to-the-troll-parents-after-freeing-them');
-  assert.equal(p.items.get(I.ICE_DIAMOND), 1);
+  assertParentsHandOver(h, p);
+  assert.equal(h.quest.getStage(p), 12, 'the fourth diamond earned');
 
   const obelisks = [[I.BLOOD_DIAMOND, 6482], [I.SMOKE_DIAMOND, 6485], [I.ICE_DIAMOND, 6488], [I.SHADOW_DIAMOND, 6491]];
   for (const [itemId, objectId] of obelisks) {
@@ -582,7 +598,7 @@ test('native pyramid controls retain the diamond gate, exterior passage and pair
   function cleanup(test, f) {
     test.after(() => { f.player.setRegistered(false); core.TaskManager.cancelTasks(f.player.getIndex()); });
   }
-  for (const [stage, placed, after] of [[0, 0, 0], [11, 3, 12]]) await t.test(`entry refuses stage ${stage} with ${placed} diamonds placed`, async test => {
+  for (const [stage, placed, after] of [[0, 0, 0], [11, 3, 11]]) await t.test(`entry refuses stage ${stage} with ${placed} diamonds placed`, async test => {
     const f = playerAt(stage, placed); cleanup(test, f);
     const start = await click(f, 6497, [3233, 2897, 0]);
     assert.deepEqual(position(f.player.getLocation()), start);

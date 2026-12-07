@@ -82,10 +82,16 @@ test("Shadow Dungeon: Climb-up on the dungeon's ladder 6450 reaches the surface 
   assert.deepEqual(at(player), [2547, 3422, 0]);
 });
 
-test("Smoke Dungeon: the well lands beside the rope, and the rope climbs back to the well", () => {
+test("Smoke Dungeon: the well warns of the smoke once, then lands beside the rope, and the rope climbs back to the well", () => {
   const player = actor(11, 3310, 2962, 0);
   click(player, core.ObjectIdentifiers.SMOKEY_WELL, 3310, 2962, 0, "Climb-down");
   tick(player, 2);
+  assert.deepEqual(at(player), [3310, 2962, 0], "the smoke warning first");
+  assert.match(shown(player) ?? "", /foul looking smoke/);
+  playThrough(player);
+  click(player, core.ObjectIdentifiers.SMOKEY_WELL, 3310, 2962, 0, "Climb-down");
+  tick(player, 2);
+  assert.equal(player.log.messages.at(-1), "You climb down the well.");
   assert.deepEqual(at(player), [3206, 9379, 0]);
   click(player, 6439, 3205, 9379, 0, "Climb-up");
   tick(player, 4);
@@ -112,7 +118,7 @@ test("ice cave: Enter is refused while iced over, and moves the player once thaw
   assert.deepEqual(at(player), [2874, 3720, 0]);
 });
 
-test("the troll child's first-time lines play as his dialogue when squeezing through the gate", () => {
+test("the troll child's first-time lines play as his dialogue on the first try at the gate; the next squeezes through", () => {
   const player = actor(11, 2837, 3738, 0);
   player.setAttribute("desert-treasure-i:ice-sweet", 1);
   player.setAttribute("desert-treasure-i:ice-agreed", 1);
@@ -122,7 +128,11 @@ test("the troll child's first-time lines play as his dialogue when squeezing thr
   const loc = object.getLocation();
   click(player, gate, loc.getX(), loc.getY(), 0, "Go-through");
   assert.match(shown(player) ?? "", /My mommy says that we ice trolls are so cold/);
+  assert.deepEqual(at(player), [2837, 3738, 0], "Wiki: \"Enter the Ice Gate once more to squeeze through it.\"");
+  playThrough(player);
+  click(player, gate, loc.getX(), loc.getY(), 0, "Go-through");
   assert.deepEqual(at(player), [2843, 3736, 0]);
+  assert.equal(player.log.messages.at(-1), "You squeeze through the large icy bars of the gate.");
 });
 
 test("Eblis' list of what he still needs shows the amounts", () => {
@@ -156,15 +166,18 @@ test("Fareed's gate: in with the warm key, and out again from the gate's own til
   click(player, 6451, 3305, 9375, 0, "Open");
   assert.deepEqual(at(player), [3307, 9375, 0]);
   assert.equal(player.log.messages.at(-1), "You unlock the gate and enter the room.");
+  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.WARM_KEY), 0, "the key is used up");
   player.setLocation(new core.Location(3305, 9375, 0));
   click(player, 6451, 3305, 9375, 0, "Open");
   assert.deepEqual(at(player), [3304, 9375, 0]);
+  click(player, 6451, 3305, 9375, 0, "Open");
+  assert.deepEqual(at(player), [3307, 9375, 0], "the gate stays unlocked");
 });
 
 // --- lost items and gates ----------------------------------------------------------------------
 
 /** Plays the open conversation to its end, choosing nothing; returns every text shown. */
-function playThrough(player, limit = 12) {
+function playThrough(player, limit = 30) {
   const seen = [];
   for (let i = 0; i < limit && current(player); i++) {
     seen.push(shown(player));
@@ -202,16 +215,57 @@ test("the warm key used on Fareed's gate enters as Open does, and raises Fareed"
   assert.ok(fareed, "Fareed raised for the player");
 });
 
-test("the burnt chest keeps its key while the inventory is full", () => {
+test("the burnt chest drops its key under the player when the inventory is full", () => {
   const player = actor(11, 3248, 9363, 0);
   player.setAttribute("desert-treasure-i:torches", 0xf);
   for (let slot = 0; slot < 28; slot++) player.getInventory().setItem?.(slot, new core.Item(core.ItemIdentifiers.SHARK, 1));
   assert.equal(player.getInventory().isFull(), true);
   click(player, core.ObjectIdentifiers.BURNT_CHEST, 3248, 9364, 0, "Open");
-  assert.equal(player.log.messages.at(-1), "You don't have enough inventory space.");
+  assert.ok(player.log.messages.includes("You open the chest and take a key."));
   assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.WARM_KEY), 0);
-  player.getInventory().setItem(0, new core.Item(-1, 0));
-  click(player, core.ObjectIdentifiers.BURNT_CHEST, 3248, 9364, 0, "Open");
-  assert.equal(player.log.messages.at(-1), "You open the chest and take a key.");
-  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.WARM_KEY), 1);
+  assert.ok(core.ItemOnGroundManager.getGroundItem(player.getUsername(), core.ItemIdentifiers.WARM_KEY, player.getLocation(), null),
+    "Wiki: \"If your inventory is full, the key will be dropped on the ground.\"");
+});
+
+test("the bandit chest's trap: a failed lock snaps the lockpick, hits and may poison", () => {
+  const player = actor(11, 3169, 2968, 0);
+  player.setAttribute("desert-treasure-i:rasolo", 1);
+  player.getSkillManager().setMaxLevel(core.Skill.THIEVING, 53).setCurrentLevel(core.Skill.THIEVING, 53, false);
+  player.getInventory().adds(core.ItemIdentifiers.LOCKPICK, 1);
+  const chest = core.MapObjects.get(core.ObjectIdentifiers.SECURE_CHEST, new core.Location(3169, 2967, 0));
+  assert.ok(chest, "the secure chest at 3169,2967");
+  const event = { player, object: chest, objectId: chest.getId(), option: "Open", clickType: 1, location: chest.getLocation(), handled: false };
+  PluginManager.emitObjectInteraction(event);
+  assert.equal(event.handled, true);
+  assert.match(player.log.messages.at(-1), /booby trapped locking mechanism/);
+  const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+  assert.deepEqual(MultiChatboxPrompt.getPending(player), { title: "Try to open the chest?", options: ["Yes", "No"] });
+  const random = Math.random;
+  Math.random = () => 0.4; // fails the first lock (about 0.36 at Thieving 53), 2 damage, poisoned
+  try {
+    assert.equal(MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1 }), true);
+  } finally {
+    Math.random = random;
+  }
+  assert.ok(player.log.messages.includes("Your lock pick snapped while attempting to pick the lock."), player.log.messages.join(" | "));
+  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.LOCKPICK), 0);
+  assert.ok(player.getPoisonDamage() > 0, "poisoned");
+  assert.ok(player.log.messages.includes("You have been poisoned!"));
+  assert.equal(player.getAttribute("desert-treasure-i:chest-unlocked") ?? 0, 0);
+});
+
+test("the freed troll parents take the player back to their son, who hands the Ice diamond over", () => {
+  const player = actor(11, 2826, 3809, 2);
+  for (const [key, value] of [["ice-sweet", 1], ["ice-agreed", 1], ["kamil-killed", 1], ["ice-parents", 3]]) {
+    player.setAttribute(`desert-treasure-i:${key}`, value);
+  }
+  assert.ok(QuestRuntime.startTranscript(api, player, core.NpcIdentifiers.TROLL_FATHER, PAGE,
+    "ice-diamond-talking-to-the-troll-parents-after-freeing-them"));
+  assert.deepEqual(at(player), [2826, 3809, 2], "still on the bridge while the parents talk");
+  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.ICE_DIAMOND), 0, "not before the child's line");
+  const seen = playThrough(player);
+  assert.ok(seen.some((text) => text?.startsWith("Here ya go!")), seen.join(" | "));
+  assert.deepEqual(at(player), [2835, 3739, 0], "outside the gate, beside the child");
+  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.ICE_DIAMOND), 1);
+  assert.equal(player.getAttribute("desert-treasure-i:ice-diamond-given"), 1);
 });

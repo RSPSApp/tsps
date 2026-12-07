@@ -80,6 +80,10 @@ function makePlayer() {
   const moves = [];
   const log = [];
   const dropped = [];
+  const xp = [];
+  const banks = [];
+  const hits = [];
+  let poison = 0;
   let full = false;
   let location = new core.Location(0, 0, 0);
   const inventory = {
@@ -103,18 +107,29 @@ function makePlayer() {
   };
   const sender = new Proxy({}, { get: (_target, prop) => (...args) => { log.push([String(prop), ...args]); return sender; } });
   return {
-    attrs, items, levels, equipment, messages, moves, log, dropped,
+    attrs, items, levels, equipment, messages, moves, log, dropped, xp, banks, hits,
+    get poison() { return poison; },
+    getCombat: () => ({
+      getHitQueue: () => ({ addPendingDamage: list => hits.push(...list.map(hit => hit.getDamage())) }),
+      getPoisonClock: () => ({ finished: () => true, isVenomImmune: () => false }),
+    }),
+    isNpc: () => false,
+    isVenomed: () => false,
+    setVenomed: noop,
+    isPoisoned: () => poison > 0,
+    getPoisonDamage: () => poison,
+    setPoisonDamage: value => { poison = value; },
     setFull(value) { full = value; },
     setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
     getAttribute: key => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory,
     getEquipment: () => ({ get: slot => equipment.get(slot) ?? null }),
-    getBanks: () => [],
+    getBanks: () => banks,
     getSkillManager: () => ({
       getCurrentLevel: skill => levels.get(skill?.getIndex?.() ?? skill) ?? 99,
       getMaxLevel: skill => levels.get(skill?.getIndex?.() ?? skill) ?? 99,
-      addExperiences: noop,
+      addExperiences: (skill, amount) => xp.push([skill?.getIndex?.() ?? skill, amount]),
     }),
     getUsername: () => username,
     isPlayer: () => true,
@@ -181,6 +196,21 @@ const answer = (h, p, npcId, text) => h.conditions.at(-1)({ player: p, npcId, te
 const varbit = (p, id) => p.log.filter(row => row[0] === 'sendVarbit' && row[1] === id).at(-1)?.[2];
 const noted = id => core.ItemDefinition.forId(id).getNoteId();
 const object = (id, x, y, z = 0) => ({ getLocation: () => new core.Location(x, y, z), getId: () => id });
+/** Runs `fn` with Math.random returning `value`. */
+function withRandom(value, fn) {
+  const original = Math.random;
+  Math.random = () => value;
+  try { return fn(); } finally { Math.random = original; }
+}
+const PARENTS_FREED = 'ice-diamond-talking-to-the-troll-parents-after-freeing-them';
+/** The freed parents' talk reaching the child's lines, as the dialogue engine reports them. */
+function playParentsTalk(h, p) {
+  for (const text of ["Mommy! Daddy!  You're free!", 'Here ya go! Thanks for getting my mom and dad away from the bad man!']) {
+    const line = { player: p, npcId: N.TROLL_FATHER, text, playing: { page: 'Desert Treasure I', variant: PARENTS_FREED } };
+    fire(h.events['npc-dialogue:line'], line);
+    line.before?.(); // the engine runs it as the line is shown
+  }
+}
 
 test('the dungeons\' own ways up are claimed before the generic climb (Shadow ladder 6450, Smoke rope 6439)', () => {
   const h = harness();
@@ -200,12 +230,18 @@ test('the dungeons\' own ways up are claimed before the generic climb (Shadow la
   assert.equal(elsewhere.handled, false, 'the same loc elsewhere is not ours');
 });
 
-test('Smokey well lands beside the rope (Shortest Path)', () => {
+test('Smokey well: the smoke warning once during the hunt, then down beside the rope (Shortest Path)', () => {
   const h = harness();
   const p = makePlayer();
   h.quest.setStage(p, 11);
-  fire(h.objectInteraction, { player: p, objectId: core.ObjectIdentifiers.SMOKEY_WELL, handled: false });
+  const well = () => fire(h.objectInteraction, { player: p, objectId: core.ObjectIdentifiers.SMOKEY_WELL, handled: false });
+  well();
+  assert.equal(p.moves.length, 0, 'live: the warning first');
+  well();
+  assert.equal(p.messages.at(-1), 'You climb down the well.');
   assert.deepEqual(p.moves.at(-1), [3206, 9379, 0]);
+  well();
+  assert.equal(p.moves.length, 2, 'the warning plays once');
 });
 
 test('ice cave: iced over until five trolls, thawing a step per kill; Enter and the exit move through', () => {
@@ -249,9 +285,16 @@ test('frozen trolls: smashing shows the parent in place; each parent speaks its 
   h.events['any-npc']['Smash-ice']({ player: p, npc: { getId: () => 1970 }, npcId: 707 });
   assert.equal(varbit(p, 381), 1);
   assert.equal(varbit(p, 382), 4, 'both freed: they show beside the child (1971/1972)');
-  assert.equal(variantOf(h, p, N.TROLL_MOTHER), 'ice-diamond-talking-to-the-troll-parents-after-freeing-them');
-  assert.equal(p.items.get(I.ICE_DIAMOND), 1);
+  // Their talk was cut short before the child's lines: talking to either plays it again, nothing handed over yet.
+  assert.equal(variantOf(h, p, N.TROLL_MOTHER), PARENTS_FREED);
+  assert.equal(variantOf(h, p, N.TROLL_CHILD), PARENTS_FREED, 'the child too');
+  assert.equal(p.items.get(I.ICE_DIAMOND) ?? 0, 0);
+  playParentsTalk(h, p);
+  assert.deepEqual(p.moves.at(-1), [2835, 3739, 0], 'Wiki: they "take you back outside the gate"');
+  assert.equal(p.items.get(I.ICE_DIAMOND), 1, 'the child hands it over on "Here ya go!"');
   assert.equal(varbit(p, 382), 5, 'the diamond given');
+  playParentsTalk(h, p);
+  assert.equal(p.items.get(I.ICE_DIAMOND), 1, 'once');
   // 380/381 are one bit each (varp 442 bits 17, 18): a 2 stored 0, the ice block.
   assert.equal(varbit(p, 380), 1, 'the father stays shown as the father on the bridge');
   assert.equal(varbit(p, 381), 1, 'the mother too');
@@ -283,9 +326,10 @@ test('troll child and ice gate: other items are refused, the gate opens only aft
   fire(h.events['npc-dialogue:choice'], { player: p, npcId: N.TROLL_CHILD, option: 'Yes' });
   assert.equal(varbit(p, 382), 2);
   fire(h.objectInteraction, { player: p, objectId: core.ObjectIdentifiers.ICE_GATE, handled: false });
-  assert.deepEqual(p.moves.at(-1), [2843, 3736, 0]);
+  assert.equal(p.moves.length, 0, 'Wiki: the first try is the child explaining; "Enter the Ice Gate once more"');
   assert.ok(!p.messages.some(text => /My mommy says/.test(text)), "the child's lines are not game messages");
   fire(h.objectInteraction, { player: p, objectId: core.ObjectIdentifiers.ICE_GATE, handled: false });
+  assert.deepEqual(p.moves.at(-1), [2843, 3736, 0]);
   assert.equal(p.messages.at(-1), 'You squeeze through the large icy bars of the gate.');
 });
 
@@ -340,6 +384,11 @@ test('Rasolo: his bargain is remembered; a lost ring is replaced without his who
   assert.equal(variantOf(h, p, N.RASOLO), 'shadow-diamond-talking-to-rasolo');
   fire(h.events['npc-dialogue:choice'], { player: p, npcId: N.RASOLO, option: 'Yes' }); // his wares
   assert.equal(variantOf(h, p, N.RASOLO), 'shadow-diamond-talking-to-rasolo', 'browsing his wares is no bargain');
+  // Asked about the diamonds, then the chat closed: the next talk's wares Yes/No is not his bargain.
+  fire(h.events['npc-dialogue:choice'], { player: p, npcId: N.RASOLO, option: 'Ask about the Diamonds of Azzanadra' });
+  assert.equal(variantOf(h, p, N.RASOLO), 'shadow-diamond-talking-to-rasolo');
+  fire(h.events['npc-dialogue:choice'], { player: p, npcId: N.RASOLO, option: 'No' });
+  assert.equal(p.attrs.get('desert-treasure-i:rasolo') ?? 0, 0, 'declining his wares declines nothing else');
   fire(h.events['npc-dialogue:choice'], { player: p, npcId: N.RASOLO, option: 'Ask about the Diamonds of Azzanadra' });
   fire(h.events['npc-dialogue:choice'], { player: p, npcId: N.RASOLO, option: 'Yes' });
   assert.equal(variantOf(h, p, N.RASOLO), 'shadow-diamond-talking-to-rasolo-after-agreeing-to-help-him');
@@ -351,26 +400,61 @@ test('Rasolo: his bargain is remembered; a lost ring is replaced without his who
   assert.equal(answer(h, p, N.RASOLO, 'If the player lost the ring of visibility:'), true);
 });
 
-test('bandit chest: warning and choice, three locks, no cross lost to a full inventory, nothing the second time', () => {
+test('bandit chest: Rasolo first, then the warning and choice; each lock rolled, a failure snaps the lockpick', () => {
   const h = harness();
   const p = makePlayer();
   h.quest.setStage(p, 11);
   const chest = () => fire(h.objectInteraction, { player: p, objectId: core.ObjectIdentifiers.SECURE_CHEST, handled: false });
+  chest();
+  assert.equal(p.messages.at(-1), 'These bandits are hostile enough without me trying to rob them!',
+    'Wiki: "Rasolo must be spoken to before the chest can be picked open."');
+  assert.equal(h.prompts.length, 0);
+  fire(h.events['npc-dialogue:choice'], { player: p, npcId: N.RASOLO, option: 'Ask about the Diamonds of Azzanadra' });
+  fire(h.events['npc-dialogue:choice'], { player: p, npcId: N.RASOLO, option: 'No' });
   chest();
   assert.match(p.messages.at(-1), /booby trapped locking mechanism/);
   const prompt = h.prompts.at(-1);
   assert.equal(prompt.title, 'Try to open the chest?');
   prompt.pairs[1](); // Yes, without a lockpick
   assert.equal(p.messages.at(-1), 'You will need a lockpick for this lock.');
-  p.items.set(I.LOCKPICK, 1);
+  p.items.set(I.LOCKPICK, 2);
   p.setFull(true);
   prompt.pairs[1]();
   assert.equal(p.items.get(I.GILDED_CROSS) ?? 0, 0);
   assert.equal(p.messages.at(-1), "You don't have enough inventory space.");
   p.setFull(false);
-  prompt.pairs[1]();
+
+  // Thieving 53: (52 + 76 * 52 / 98) / 256 per lock, about 0.36. A roll of 0.5 fails the first.
+  p.levels.set(core.Skill.THIEVING.getIndex(), 53);
+  let from = p.messages.length;
+  withRandom(0.6, () => prompt.pairs[1]());
+  assert.deepEqual(p.messages.slice(from), ['You attempt to pick the first lock...',
+    '...and fail. The locking mechanism has reset itself.', 'Your lock pick snapped while attempting to pick the lock.']);
+  assert.equal(p.items.get(I.LOCKPICK), 1, 'the lockpick snaps');
+  assert.deepEqual(p.hits, [3], 'Wiki: 2-3 damage');
+  assert.equal(p.poison, 0, 'the poison is a chance');
+  assert.equal(p.items.get(I.GILDED_CROSS) ?? 0, 0);
+  assert.deepEqual(p.xp, []);
+  // 0.3 opens all three at 53, but not at 1 (52/256, about 0.2).
+  p.levels.set(core.Skill.THIEVING.getIndex(), 1);
+  from = p.messages.length;
+  withRandom(0.3, () => prompt.pairs[1]());
+  assert.equal(p.messages.at(-1), 'Your lock pick snapped while attempting to pick the lock.');
+  assert.equal(p.items.get(I.LOCKPICK), 0);
+  assert.deepEqual(p.hits, [3, 2]);
+  assert.equal(p.poison, 30, 'Wiki: "up to 6 points of recurrent poison damage"');
+  p.items.set(I.LOCKPICK, 1);
+  p.levels.set(core.Skill.THIEVING.getIndex(), 53);
+  from = p.messages.length;
+  withRandom(0.3, () => prompt.pairs[1]());
+  assert.deepEqual(p.messages.slice(from), ['You attempt to pick the first lock...', '...You successfully picked the first lock!',
+    'You attempt to pick the second lock...', '...You successfully picked the second lock!',
+    'You attempt to pick the final lock...', 'You manage to pick final lock.',
+    'Inside the chest, hidden under some rags, you find a Gilded Cross.']);
   assert.equal(p.items.get(I.GILDED_CROSS), 1);
-  assert.ok(p.messages.includes('You manage to pick final lock.'));
+  assert.equal(p.items.get(I.LOCKPICK), 1, 'kept on success');
+  assert.deepEqual(p.xp, [[core.Skill.THIEVING.getIndex(), 150]], 'Wiki: 150 Thieving XP');
+  assert.equal(varbit(p, 384), 1);
   chest();
   assert.equal(p.messages.at(-1), 'You find nothing of interest inside the chest.');
   p.items.delete(I.GILDED_CROSS);
@@ -378,11 +462,21 @@ test('bandit chest: warning and choice, three locks, no cross lost to a full inv
   assert.equal(p.items.get(I.GILDED_CROSS), 1, 'a lost cross is found again in the unlocked chest');
 });
 
-test('blood diamond: Ruantun takes the bar as his "has a silver bar" branch plays; the priest blesses an empty pot plainly', () => {
+test('blood diamond: Ruantun makes the pot only once Malak has told the plan; he takes the bar as his "has a silver bar" branch plays; the priest blesses an empty pot plainly', () => {
   const h = harness();
   const p = makePlayer();
   h.quest.setStage(p, 11);
   p.items.set(I.SILVER_BAR, 1);
+  assert.deepEqual(variantOf(h, p, N.RUANTUN), { page: 'Ruantun' }, 'Wiki: ask Malak first "or he won\'t make the silver pot"');
+  const early = { player: p, npcId: N.RUANTUN, itemId: I.SILVER_BAR, handled: false };
+  fire(h.itemOnNpc, early);
+  assert.equal(early.handled, false);
+  assert.equal(p.items.get(I.SILVER_BAR), 1);
+  variantOf(h, p, N.MALAK);
+  assert.equal(varbit(p, 373), 1, 'fdvw_subquest: met');
+  assert.deepEqual(variantOf(h, p, N.RUANTUN), { page: 'Ruantun' }, 'meeting Malak is not enough');
+  fire(h.events['npc-dialogue:choice'], { player: p, npcId: N.MALAK, option: 'How can I kill Dessous?' });
+  assert.equal(varbit(p, 373), 2, 'fdvw_subquest: told how to kill Dessous');
   assert.equal(variantOf(h, p, N.RUANTUN), 'blood-diamond-talking-to-ruantun');
   assert.equal(p.items.get(I.SILVER_BAR), 1, 'not taken before the conversation picks its branch');
   assert.equal(answer(h, p, N.RUANTUN, 'If the player has a silver bar.'), true);
@@ -419,9 +513,18 @@ test("Dessous: the pot is kept empty, only the player's own Dessous counts, and 
   assert.equal(h.spawned.length, 1, 'an empty pot raises nothing');
   fire(h.npcDeaths, { player: p, killer: p, npcId: N.DESSOUS, npc: h.spawned[0] });
   assert.equal(p.attrs.get('desert-treasure-i:dessous-killed'), 1);
+  const bank = new Map([[I.BLESSED_POT, 1], [I.BLESSED_POT_2, 1]]);
+  p.banks.push({ getAmount: id => bank.get(id) ?? 0, delete: (id, amount) => bank.set(id, (bank.get(id) ?? 0) - amount) });
   assert.equal(variantOf(h, p, N.MALAK), 'blood-diamond-talking-to-malak-after-defeating-dessous');
   assert.equal(p.items.get(I.BLOOD_DIAMOND), 1);
   assert.equal(p.items.get(I.BLESSED_POT), 0, '"I will take that silver pot from you as well"');
+  assert.deepEqual([...bank.values()], [0, 0], 'Wiki: from the bank too');
+  // A lost diamond reclaimed: he takes any pot again.
+  p.items.delete(I.BLOOD_DIAMOND);
+  p.items.set(I.BLESSED_POT, 1);
+  assert.equal(variantOf(h, p, N.MALAK), 'blood-diamond-talking-to-malak-after-losing-the-blood-diamond');
+  assert.equal(p.items.get(I.BLOOD_DIAMOND), 1);
+  assert.equal(p.items.get(I.BLESSED_POT), 0);
 });
 
 test('Damis: his first form splits once, for the player fighting him, owner-only', () => {
@@ -519,6 +622,8 @@ test("Fareed: the gate lets the player out from inside; the key lets them in and
   fire(h.objectInteraction, { player: p, objectId: 6451, handled: false });
   assert.deepEqual(p.moves.at(-1), [3307, 9375, 0]);
   assert.equal(p.messages.at(-1), 'You unlock the gate and enter the room.');
+  assert.equal(p.items.get(I.WARM_KEY), 0, 'Wiki (Warm key): "consumed upon use"');
+  assert.equal(varbit(p, 386), 1, 'fd_firewargate');
   assert.equal(h.spawned.length, 1);
   assert.equal(h.spawned[0].id, N.FAREED);
   assert.equal(h.spawned[0].owner, p);
@@ -531,10 +636,34 @@ test("Fareed: the gate lets the player out from inside; the key lets them in and
   assert.deepEqual(p.moves.at(-1), [3304, 9375, 0]);
   leaveFrom(h, p, [3305, 9375, 0]);
   assert.deepEqual(h.removed, [h.spawned[0]], 'leaving the room takes Fareed away');
+  // Wiki (Fareed): leaving the fight, "you will NOT need to get the Warm Key again".
+  p.setLocation(3304, 9375, 0);
+  fire(h.objectInteraction, { player: p, objectId: 6451, handled: false });
+  assert.deepEqual(p.moves.at(-1), [3307, 9375, 0], 'in without a key');
+  assert.equal(h.spawned.length, 2, 'his fight again');
+  p.log.length = 0;
+  fire(h.login, { player: p });
+  assert.equal(varbit(p, 386), 1, 'the gate stays open after a relog');
+  p.attrs.set('desert-treasure-i:torches', 0xf);
+  fire(h.objectInteraction, { player: p, objectId: core.ObjectIdentifiers.BURNT_CHEST, handled: false });
+  assert.equal(p.messages.at(-1), 'There is nothing inside the chest.', 'Wiki (Warm key): not reobtainable');
+  assert.equal(p.items.get(I.WARM_KEY), 0);
+  leaveFrom(h, p, [3305, 9375, 0]);
   p.attrs.set('desert-treasure-i:smoke-killed', 1);
   p.setLocation(3304, 9375, 0);
   fire(h.objectInteraction, { player: p, objectId: 6451, handled: false });
-  assert.equal(h.spawned.length, 1, 'not again once he is dead');
+  assert.equal(h.spawned.length, 2, 'not again once he is dead');
+});
+
+test("Fareed's gate: an older save with Fareed dead counts as opened, with no key", () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 11);
+  p.attrs.set('desert-treasure-i:smoke-killed', 1);
+  p.setLocation(3304, 9375, 0);
+  fire(h.objectInteraction, { player: p, objectId: 6451, handled: false });
+  assert.deepEqual(p.moves.at(-1), [3307, 9375, 0]);
+  assert.equal(h.spawned.length, 0);
 });
 
 test('Kamil: raised past the central boulder, once; gone when the player leaves the path; the blocks wait for his death', () => {
@@ -546,6 +675,7 @@ test('Kamil: raised past the central boulder, once; gone when the player leaves 
   enterAt(h, p, [2860, 3757, 0]);
   assert.equal(h.spawned.length, 1);
   assert.equal(h.spawned[0].id, N.KAMIL);
+  assert.equal(p.messages.at(-1), 'You can feel an evil presence nearby...', 'Wiki: the message on entering his area');
   assert.deepEqual([h.spawned[0].x, h.spawned[0].y, h.spawned[0].z], [2853, 3760, 0]);
   assert.equal(h.spawned[0].owner, p);
   enterAt(h, p, [2855, 3765, 0]);
@@ -646,6 +776,7 @@ test('the warm key on Fareed\'s gate raises Fareed, as Open with the key does', 
   p.items.set(I.WARM_KEY, 1);
   fire(h.itemOnObject, { player: p, objectId: 6451, itemId: I.WARM_KEY, handled: false });
   assert.deepEqual(p.moves.at(-1), [3307, 9375, 0]);
+  assert.equal(p.items.get(I.WARM_KEY), 0);
   assert.equal(h.spawned.length, 1);
   assert.equal(h.spawned[0].id, N.FAREED);
   assert.equal(h.spawned[0].owner, p);
@@ -669,19 +800,20 @@ test('Damis stays while the player steps off his spawn row, and goes only when t
   assert.deepEqual(h.removed, [h.spawned[0]], 'run off: he vanishes');
 });
 
-test('the burnt chest keeps its key while the inventory is full', () => {
+test('the burnt chest drops its key on the ground when the inventory is full', () => {
   const h = harness();
   const p = makePlayer();
   h.quest.setStage(p, 11);
   p.attrs.set('desert-treasure-i:torches', 0xf);
   p.setFull(true);
   fire(h.objectInteraction, { player: p, objectId: core.ObjectIdentifiers.BURNT_CHEST, handled: false });
-  assert.equal(p.messages.at(-1), "You don't have enough inventory space.");
-  assert.equal(p.items.get(I.WARM_KEY) ?? 0, 0);
+  assert.equal(p.messages.at(-1), 'You open the chest and take a key.');
+  assert.deepEqual(p.dropped, [I.WARM_KEY], 'Wiki: "If your inventory is full, the key will be dropped on the ground."');
   p.setFull(false);
   fire(h.objectInteraction, { player: p, objectId: core.ObjectIdentifiers.BURNT_CHEST, handled: false });
-  assert.equal(p.messages.at(-1), 'You open the chest and take a key.');
-  assert.equal(p.items.get(I.WARM_KEY), 1);
+  assert.equal(p.items.get(I.WARM_KEY), 1, 'a dropped key not picked up can be taken again');
+  fire(h.objectInteraction, { player: p, objectId: core.ObjectIdentifiers.BURNT_CHEST, handled: false });
+  assert.equal(p.messages.at(-1), 'The chest is empty.');
 });
 
 // --- Quest Helper's view of the quest --------------------------------------------------------------
@@ -696,13 +828,17 @@ test("the sub-quest varbits Quest Helper reads follow the hunt, and are sent aga
   fire(h.npcDeaths, { player: p, killer: p, npcId: N.KAMIL, npc: { getId: () => N.KAMIL } });
   assert.equal(varbit(p, 377), 1, 'fd_icewarrior_dead');
   variantOf(h, p, N.MALAK);
-  assert.equal(varbit(p, 373), 2, 'fdvw_subquest: sent to kill Dessous');
+  assert.equal(varbit(p, 373), 1, 'fdvw_subquest: met, when the first talk opens');
+  fire(h.events['npc-dialogue:choice'], { player: p, npcId: N.MALAK, option: 'How can I kill Dessous?' });
+  assert.equal(varbit(p, 373), 2, 'fdvw_subquest: told how to kill Dessous');
   fire(h.events['npc-dialogue:choice'], { player: p, npcId: N.RASOLO, option: 'Ask about the Diamonds of Azzanadra' });
   fire(h.events['npc-dialogue:choice'], { player: p, npcId: N.RASOLO, option: 'Yes' });
   assert.equal(varbit(p, 383), 2, 'fd_shadowwarrior_quest: the bargain agreed');
   p.items.set(I.GILDED_CROSS, 1);
   variantOf(h, p, N.RASOLO);
   assert.equal(varbit(p, 383), 3, 'the ring given');
+  fire(h.npcDeaths, { player: p, killer: p, npcId: N.DAMIS, npc: { getId: () => N.DAMIS } });
+  assert.equal(varbit(p, 383), 4, "live: Damis' first form killed");
 
   const back = makePlayer();
   h.quest.setStage(back, 11);
@@ -757,4 +893,63 @@ test("Azzanadra's portal leads out of the pyramid once he is freed", () => {
   fire(h.objectInteraction, after);
   assert.equal(after.handled, true);
   assert.deepEqual(p.moves.at(-1), [3233, 2887, 0]);
+});
+
+// --- review of #7475 -------------------------------------------------------------------------------
+
+test('Damis: a ring of visibility put on inside his area shows him (Wiki: re-equipping the ring)', () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 11);
+  enterAt(h, p, [2717, 5081, 0]);
+  assert.equal(h.spawned.length, 0);
+  p.equipment.set(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_VISIBILITY, 1));
+  fire(h.events['equipment:changed'], { player: p, equipped: true, itemId: I.RING_OF_VISIBILITY });
+  assert.equal(h.spawned.length, 1);
+  assert.equal(h.spawned[0].id, N.DAMIS);
+  fire(h.events['equipment:changed'], { player: p });
+  assert.equal(h.spawned.length, 1, 'one Damis');
+  const outside = makePlayer();
+  h.quest.setStage(outside, 11);
+  outside.setLocation(2547, 3422, 0);
+  outside.equipment.set(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_VISIBILITY, 1));
+  fire(h.events['equipment:changed'], { player: outside, equipped: true, itemId: I.RING_OF_VISIBILITY });
+  assert.equal(h.spawned.length, 1, 'not outside his area');
+});
+
+test('the mirrors stay after the quest (Wiki: Eblis is at the mystical mirrors after it)', () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 15);
+  p.attrs.set('desert-treasure-i:stage-version', 1);
+  fire(h.login, { player: p });
+  assert.equal(varbit(p, 392), 1);
+});
+
+test('stage 12 comes with the fourth diamond earned, not the first placed', () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 11);
+  p.attrs.set('desert-treasure-i:stage-version', 1);
+  p.items.set(I.SMOKE_DIAMOND, 1);
+  fire(h.itemOnObject, { player: p, objectId: 6485, itemId: I.SMOKE_DIAMOND, handled: false });
+  assert.equal(p.items.get(I.SMOKE_DIAMOND), 0, 'placed');
+  assert.equal(h.quest.getStage(p), 11, 'three still to earn');
+  fire(h.npcDeaths, { player: p, killer: p, npcId: N.FAREED });
+  fire(h.npcDeaths, { player: p, killer: p, npcId: N.DAMIS_2, npc: { getId: () => N.DAMIS_2, getLocation: () => new core.Location(2740, 5110, 0) } });
+  p.attrs.set('desert-treasure-i:dessous-killed', 1);
+  variantOf(h, p, N.MALAK);
+  assert.equal(h.quest.getStage(p), 11, 'the Ice diamond still to come');
+  p.attrs.set('desert-treasure-i:ice-parents', 3);
+  playParentsTalk(h, p);
+  assert.equal(h.quest.getStage(p), 12, 'live: 358 goes 11 -> 12 as the fourth is handed over');
+  assert.equal(p.messages.at(-1), 'I should make sure I have all four diamonds with me before speaking to Eblis again.');
+
+  // An older save holding all four at stage 11 moves at login.
+  const old = makePlayer();
+  h.quest.setStage(old, 11);
+  old.attrs.set('desert-treasure-i:stage-version', 1);
+  for (const key of ['smoke-killed', 'shadow-killed', 'blood-claimed', 'ice-diamond-given']) old.attrs.set(`desert-treasure-i:${key}`, 1);
+  fire(h.login, { player: old });
+  assert.equal(h.quest.getStage(old), 12);
 });

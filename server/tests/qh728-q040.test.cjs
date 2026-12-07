@@ -97,6 +97,8 @@ function playerFixture(inventory = inventoryFixture()) {
   const messages = [];
   const configs = [];
   const varbits = [];
+  const sounds = [];
+  const animations = [];
   const xp = [];
   const equipment = new Map();
   /** The first line of every chain the plugin opens: its boxes and the player's own lines. */
@@ -109,6 +111,7 @@ function playerFixture(inventory = inventoryFixture()) {
   const sender = new Proxy({}, { get: (_target, key) => {
     if (key === 'sendConfig') return (id, value) => { configs.push({ id, value }); return sender; };
     if (key === 'sendVarbit') return (id, value) => { varbits.push({ id, value }); return sender; };
+    if (key === 'sendSound' || key === 'sendSoundEffect') return (id, _volume, delay) => { sounds.push({ id, delay }); return sender; };
     return () => sender;
   } });
   const player = {
@@ -117,6 +120,8 @@ function playerFixture(inventory = inventoryFixture()) {
     boxes,
     configs,
     varbits,
+    sounds,
+    animations,
     xp,
     equipment,
     getUsername: () => 'qh728-q040', getDisplayName: () => 'qh728-q040',
@@ -130,6 +135,7 @@ function playerFixture(inventory = inventoryFixture()) {
     getDialogueManager: () => dialogueManager,
     setDialogueManager: (manager) => { dialogueManager = manager; },
     getPacketSender: () => sender,
+    performAnimation: (animation) => animations.push({ id: animation.getId(), delay: animation.getDelay() }),
     sendMessage: (message) => messages.push(message),
   };
   return player;
@@ -397,7 +403,7 @@ test('WALKTHROUGH: Fight Arena runs fresh stage 0 to the cache completion thresh
     assert.equal(inventory.getAmount(I().KHAZARD_HELMET), 0, 'live hands the pieces over a tick after the open sound');
     core.TaskManager.process();
     assert.equal(player.boxes.at(-1), 'You search the chest and find a helmet and platebody.',
-      'live (capture 106141 tick 11339) shows both pieces in an item box');
+      'live (local 1002138 tick 11339) shows both pieces in an item box');
     assert.equal(inventory.getAmount(I().KHAZARD_HELMET), 1);
     assert.equal(inventory.getAmount(I().KHAZARD_ARMOUR), 1);
     assert.equal(quest.getStage(player), 2);
@@ -727,6 +733,48 @@ test('the chest, the gates and the wrong cell answer in boxes, as the Wiki shows
     assert.equal(player.boxes.at(-1), "The gate is locked, but Sammy's not in there anyway.", "the player's own line");
     assert.deepEqual(player.messages, [], 'none of them is a game message');
   } finally {
+    cleanup();
+  }
+});
+
+test('the chest search plays as live: open, hand-over, shut', () => {
+  // Rev 241 capture ticks 7009-7013, rev 242 ticks 11338-11344.
+  const { quest, cleanup } = registerQuestPlugin();
+  const swaps = [];
+  const replaceInPlace = core.ObjectManager.replaceInPlace;
+  core.ObjectManager.replaceInPlace = (from, to) => swaps.push([from.getId(), to.getId()]);
+  try {
+    const inventory = inventoryFixture();
+    const player = playerFixture(inventory);
+    quest.setStage(player, 1);
+    const location = new core.Location(2613, 3189, 0);
+    const chest = { getId: () => core.ObjectIdentifiers.CHEST, getLocation: () => location, getType: () => 10, getFace: () => 0 };
+    const busy = core.CacheDefinitions.getVarbitId('busy');
+    PluginManager.emitObjectInteraction({
+      player, objectId: core.ObjectIdentifiers.CHEST, object: chest,
+      definition: { getName: () => 'Chest', getInteractions: () => ['Search'] }, clickType: 1, handled: false,
+    });
+    assert.deepEqual(player.animations, [{ id: core.CacheDefinitions.getSeqId('human_openchest'), delay: 10 }]);
+    assert.deepEqual(player.sounds, [{ id: 52, delay: 10 }], 'the open sound, delay 10');
+    assert.deepEqual(player.varbits.filter((v) => v.id === busy).map((v) => v.value), [1], 'busy while it opens');
+    assert.deepEqual(swaps, [], 'the chest is still shut on the opening tick');
+
+    core.TaskManager.process();
+    assert.equal(inventory.getAmount(I().KHAZARD_HELMET), 1);
+    assert.equal(inventory.getAmount(I().KHAZARD_ARMOUR), 1);
+    assert.equal(quest.getStage(player), 2);
+    assert.deepEqual(player.sounds.slice(1), [{ id: 51, delay: 45 }, { id: 2582, delay: 0 }], 'close and take sounds');
+    assert.deepEqual(swaps, [[core.ObjectIdentifiers.CHEST, core.ObjectIdentifiers.CHEST_2]], 'open for the hand-over');
+
+    core.TaskManager.process();
+    assert.equal(swaps.length, 1, 'still open the next tick');
+    core.TaskManager.process();
+    assert.deepEqual(swaps.at(-1), [core.ObjectIdentifiers.CHEST_2, core.ObjectIdentifiers.CHEST], 'shut two ticks later');
+
+    PluginManager.emitCustomEvent('interface:closed', { player, interfaceId: 11 });
+    assert.deepEqual(player.varbits.filter((v) => v.id === busy).map((v) => v.value), [1, 0], 'busy clears with the box');
+  } finally {
+    core.ObjectManager.replaceInPlace = replaceInPlace;
     cleanup();
   }
 });

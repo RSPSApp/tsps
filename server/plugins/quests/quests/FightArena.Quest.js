@@ -64,9 +64,13 @@ module.exports = function registerFightArenaQuest(api) {
   // Fight Arena objects (cache ids 75-82; the generated names are generic).
   const ARMOUR_CHEST = ObjectIdentifiers.CHEST; // 75, shut, "Search"
   const ARMOUR_CHEST_OPEN = ObjectIdentifiers.CHEST_2; // 76, the same chest open
-  // The search as live plays it (captures 105683 tick 7010, 106141 ticks 11338-11341): the open sound on
-  // arrival, the next tick the chest opens with the pieces and their box (close and take sounds), and it
-  // shuts two ticks later.
+  // The search as live plays it (rev 241 capture ticks 7009-7013, rev 242 ticks 11338-11344): on arrival
+  // human_openchest and the open sound, both delay 10, and varbit busy 1; the next tick the chest opens with
+  // the pieces and their box (close and take sounds); it shuts two ticks later, and busy goes back to 0 when
+  // the box closes.
+  const CHEST_OPEN_SEQ = "human_openchest";
+  const CHEST_OPEN_DELAY = 10;
+  const BUSY_VARBIT = "busy";
   const CHEST_OPEN_SOUND = 52;
   const CHEST_CLOSE_SOUND = 51;
   const CHEST_CLOSE_SOUND_DELAY = 45;
@@ -702,11 +706,6 @@ module.exports = function registerFightArenaQuest(api) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, text)).add(new EndDialogue(1)));
   }
 
-  /**
-   * The armour chest. Live (rev 241/242 captures 105683 and 106141, tick 11339 in the latter) gives both pieces
-   * in a two-item box, "You search the chest and find a helmet and platebody."; the locked chest and the full
-   * bag are the Wiki transcript's boxes. One missing piece is ours: no source shows it.
-   */
   /** The chest open for its two ticks, then shut again (a ground loc everyone sees, as live). */
   let openChest = null;
   function openArmourChest(shut) {
@@ -721,16 +720,36 @@ module.exports = function registerFightArenaQuest(api) {
     }));
   }
 
-  /** The pieces handed over a tick after the open sound, with the box and sounds live sends with them. */
+  /** Players searching the chest or reading its box: busy until the box closes, by any route. */
+  const searching = new WeakSet();
+
+  function setBusy(player, value) {
+    player.getPacketSender().sendVarbit(api.core.CacheDefinitions.getVarbitId(BUSY_VARBIT), value);
+  }
+
+  function chestBoxClosed({ player }) {
+    if (!player || !searching.has(player)) return;
+    searching.delete(player);
+    setBusy(player, 0);
+  }
+
+  /** The pieces handed over a tick after the opening, with the box and sounds live sends with them. */
   function takeArmour(player, chest, missing, text) {
+    const { Animation, CacheDefinitions } = api.core;
     const sender = player.getPacketSender();
-    sender.sendSound(CHEST_OPEN_SOUND, 1, 0);
+    player.performAnimation(new Animation(CacheDefinitions.getSeqId(CHEST_OPEN_SEQ), CHEST_OPEN_DELAY));
+    sender.sendSound(CHEST_OPEN_SOUND, 1, CHEST_OPEN_DELAY);
+    searching.add(player);
+    setBusy(player, 1);
     player.getMovementQueue?.()?.reset?.();
     TaskManager.submit(new CountdownTask(player, 1, () => {
       if (player.isRegistered?.() === false) return;
       // A second click in the same tick, or the bag filled meanwhile: nothing more is handed out.
       const still = missing.filter((itemId) => itemId === KHAZARD_HELMET ? !hasHelmet(player) : !hasArmour(player));
-      if (still.length === 0 || freeSlots(player) < still.length) return;
+      if (still.length === 0 || freeSlots(player) < still.length) {
+        if (!player.getDialogueManager().isActive?.()) chestBoxClosed({ player });
+        return;
+      }
       for (const itemId of still) player.getInventory().adds(itemId, 1);
       if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_OBTAINED_ARMOUR);
       openArmourChest(chest);
@@ -740,6 +759,11 @@ module.exports = function registerFightArenaQuest(api) {
     }));
   }
 
+  /**
+   * The armour chest. Live (local 1001680 and 1002138, tick 11339 in the latter) gives both pieces
+   * in a two-item box, "You search the chest and find a helmet and platebody."; the locked chest and the full
+   * bag are the Wiki transcript's boxes. One missing piece is ours: no source shows it.
+   */
   function searchArmourChest(player, chest) {
     const stage = quest.getStage(player);
     if (stage < STAGE_STARTED) {
@@ -1010,6 +1034,7 @@ module.exports = function registerFightArenaQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("door:toggle", handleDoorToggle);
+  api.onCustomEvent("interface:closed", chestBoxClosed);
   api.onNpcInteraction(handleNpcInteraction);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });

@@ -45,12 +45,13 @@ Khazard's defeat.
 
 ## Findings
 
-- **fixed** The armour chest gave the pieces at once with a game message. Live (captures 105683 tick 7010,
-  106141 ticks 11338-11341) plays the open sound (52), the next tick swaps the chest to its open form (76),
+- **fixed** The armour chest gave the pieces at once with a game message. Live (local 1001680 ticks
+  7009-7013, local 1002138 ticks 11338-11344) plays `human_openchest` and the open sound (52), both delay 10,
+  with varbit `busy` 1; the next tick swaps the chest to its open form (76),
   gives both pieces in a two-item box "You search the chest and find a helmet and platebody." with the close
   (51, delay 45) and take (2582) sounds, and shuts it two ticks later. The locked chest, a full bag, the
   locked arena door and the prison gates were game messages where the Wiki shows boxes; keys on the wrong
-  cell are the player's own line.
+  cell are the player's own line. `busy` goes back to 0 when the box closes.
 - **open** The quest journal text is ours: no capture opens it.
 
 ## Runs

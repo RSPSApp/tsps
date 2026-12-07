@@ -6,7 +6,7 @@ const { hasKey } = require("../../items/KeyAvailability");
  */
 module.exports = function registerShieldOfArravQuest(api) {
   const { giveReward } = require("../QuestRuntime");
-  const { Item, Area, Boundary, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, ItemStatementDialogue, StatementDialogue, NpcDialogue, PlayerDialogue, DialogueChainBuilder, Animation, GameObject, TaskManager, CountdownTask } = api.core;
+  const { Item, Area, Boundary, NpcDefinition, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, ItemStatementDialogue, StatementDialogue, NpcDialogue, PlayerDialogue, DialogueChainBuilder, Animation, GameObject, TaskManager, CountdownTask } = api.core;
   const { registerQuest, startTranscript, openBook, questStartMessage } = require("../QuestRuntime");
   const { buildJournal: journalLines } = require("../shieldofarrav/Journal.ShieldOfArrav");
   const CHATHEADS = require("../data/shield-of-arrav-chatheads.json").talks;
@@ -100,12 +100,6 @@ module.exports = function registerShieldOfArravQuest(api) {
   const PICK_UP_SOUND = 2582;
   const LOCKED_SOUND = 2402;
   const COMBINE_SOUND = 1413;
-  /** What the library's other bookcases say. */
-  const NO_BOOK_LINES = [
-    "You find nothing to interest you.",
-    "None of them look very interesting.",
-    "You don't find anything that you'd ever want to read.",
-  ];
   const WEAPON_STORE_DOOR_ID = ObjectIdentifiers.DOOR_70;
   const BLACKARM_DOOR_ID = ObjectIdentifiers.DOOR_71;
   const PHOENIX_HIDEOUT_DOOR_ID = ObjectIdentifiers.DOOR_69;
@@ -153,6 +147,8 @@ module.exports = function registerShieldOfArravQuest(api) {
   const BARAEK_COINS_TEXT = "You give 20 coins to Baraek.";
   const CHARLIE_COIN_TEXT = "You give a coin to Charlie.";
   const CHARLIE_PAYMENTS = new Map([["You give ten coins to Charlie.", CHARLIE_FULL_PAYMENT], ["You give five coins to Charlie.", 5]]);
+  /** The first five coins buy nothing yet, and live's one bit (11511) can't remember them for a later talk. */
+  const CHARLIE_FIRST_FIVE_MESSAGE = "4B02GK";
   const STRAVEN_KEY_MESSAGE = "G02Ai7";
   const STRAVEN_LOST_KEY_MESSAGES = new Set(["zyd3U3", "xWwA_D"]);
   const KATRINE_HANDIN_MESSAGE = "i8Y3sS";
@@ -415,7 +411,8 @@ module.exports = function registerShieldOfArravQuest(api) {
           ? { page: PAGE, variant: "phoenix-gang-talking-to-reldo-with-half-of-the-shield" }
           : { page: PAGE, variant: "black-arm-gang-talking-to-reldo-with-half-of-the-shield" };
       }
-      return null;
+      // BA1530: from joining on he no longer talks about quests.
+      return stage >= STAGE_JOINED_GANG ? { page: PAGE, variant: "shared-starting-talking-to-reldo-after-joining-a-gang" } : null;
     }
 
     if (BARAEK_NPC_IDS.has(npcId)) {
@@ -605,6 +602,16 @@ module.exports = function registerShieldOfArravQuest(api) {
     }
   }
 
+  /** The quest's menu shares Baraek's everyday options with his own page, which answers them (PH917-931). */
+  function askBaraek(event) {
+    const { player, npcId, option } = event;
+    if (!BARAEK_NPC_IDS.has(npcId) || !event.pages?.some((entry) => entry.page === PAGE)) return;
+    if (option !== "Can you sell me some furs?" && option !== "Hello! I'm in search of a quest.") return;
+    event.end = true;
+    startTranscript(api, player, npcId, "Baraek", "standard-dialogue",
+      (steps) => steps[0].options.find((entry) => entry.text === option).steps, event.npc ?? null);
+  }
+
   function handleGangChoice({ player, npcId, option }) {
     if (joinedGang(player) || quest.getStage(player) < STAGE_READ_BOOK) return;
     if (npcId === KATRINE_NPC_ID && (option === "Okay, no problem." || option === "Okay, I'll do it.")) {
@@ -726,8 +733,7 @@ module.exports = function registerShieldOfArravQuest(api) {
         return;
       }
       player.getInventory().deleteNumber(COINS_ID, cost);
-      // Five coins only buys half the information; the second five completes it.
-      player.setAttribute(CHARLIE_PAID_ATTRIBUTE, Math.min(CHARLIE_FULL_PAYMENT, charliePaid(player) + cost));
+      if (stepId !== CHARLIE_FIRST_FIVE_MESSAGE) player.setAttribute(CHARLIE_PAID_ATTRIBUTE, CHARLIE_FULL_PAYMENT);
       syncGangProgress(player);
       event.box = { items: [COINS_PICTURE] };
       return;
@@ -1033,7 +1039,10 @@ module.exports = function registerShieldOfArravQuest(api) {
     const { player, objectId } = event;
 
     if (objectId === BOOKCASE_ID && option.includes("search")) {
-      searchBookcase(player, quest);
+      // Without the book to find it is an ordinary bookcase (ScenerySearch). BA144: the book is there again
+      // after it has been read and dropped.
+      if (quest.getStage(player) < STAGE_STARTED || hasItem(player, BOOK_ID)) return;
+      searchBookcase(player);
       event.handled = true;
       return;
     }
@@ -1115,6 +1124,13 @@ module.exports = function registerShieldOfArravQuest(api) {
   }
 
   class WeaponsStoreArea extends Area {
+    /** The Weaponsmaster is spawned as his nameless multinpc, and the Wiki's combat stats are under his visible id. */
+    postEnter(character) {
+      if (!character.isNpc() || character.getId() !== WEAPONSMASTER_REFERENCE_NPC_ID) return;
+      const shown = NpcDefinition.forId(NpcIdentifiers.WEAPONSMASTER);
+      character.setCombatOverride({ stats: shown.getStats(), maxHit: shown.getMaxHit(), attackSpeed: shown.getAttackSpeed() });
+    }
+
     canAttack(attacker, target) {
       if (!attacker.isPlayer() || !WEAPONSMASTER_NPC_IDS.has(target.getId?.())) return null;
       if (joinedGang(attacker) && isPhoenix(attacker) && !quest.isComplete(attacker)) {
@@ -1143,12 +1159,7 @@ module.exports = function registerShieldOfArravQuest(api) {
     weaponsmaster.getCombat().attack(event.player);
   }
 
-  function searchBookcase(player, questHandle) {
-    // BA144: it gives the book again after it has been read and dropped.
-    if (questHandle.getStage(player) < STAGE_STARTED || hasItem(player, BOOK_ID)) {
-      player.sendMessage(NO_BOOK_LINES[Math.floor(Math.random() * NO_BOOK_LINES.length)]);
-      return;
-    }
+  function searchBookcase(player) {
     if (player.getInventory().isFull()) {
       player.sendMessage("You need a free inventory space.");
       return;
@@ -1236,6 +1247,7 @@ module.exports = function registerShieldOfArravQuest(api) {
   api.onCustomEvent("npc-dialogue:menu", warnBeforeStart);
   api.onCustomEvent("npc-dialogue:menu", trimMenu);
   api.onCustomEvent("npc-dialogue:choice", handleGangChoice);
+  api.onCustomEvent("npc-dialogue:choice", askBaraek);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:line", fillReldoPlayerName);
   api.onCustomEvent("npc-dialogue:line", renderQuestLine);

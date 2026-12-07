@@ -16,7 +16,7 @@ const { TaskManager } = require("../dist/game/task/TaskManager");
 const BOOK_LINES = [
   "None of them look very interesting.",
   "You find nothing to interest you.",
-  "You don't find anything you'd ever want to read.",
+  "You don't find anything that you'd ever want to read.",
 ];
 let core, C, api;
 const ownClaims = [];

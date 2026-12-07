@@ -98,7 +98,7 @@ test('Reldo dispatches both half-of-shield transcript branches', () => {
   const blackArm = player(); blackArm.attributes.set('shield-of-arrav.gang', 2); q.quest.setStage(blackArm, 4); blackArm.items.set(765, 1);
   assert.equal(variantFor(q, blackArm, reldo).variant, 'black-arm-gang-talking-to-reldo-with-half-of-the-shield');
   q.quest.setStage(blackArm, 7);
-  assert.equal(variantFor(q, blackArm, reldo), null);
+  assert.equal(variantFor(q, blackArm, reldo).variant, 'shared-starting-talking-to-reldo-after-joining-a-gang');
 });
 
 test('Charlie first-ask and payment conditions do not leak the location after five coins', () => {

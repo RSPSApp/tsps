@@ -273,7 +273,7 @@
     "5206": {"name": "Goblin", "anims": {"attack": 6185, "block": 6183, "death": 6182}, "sounds": {"death": 512}},
     "5207": {"name": "Goblin", "anims": {"attack": 6185, "block": 6183, "death": 6182}, "sounds": {"death": 512}},
     "5208": {"name": "Goblin", "anims": {"attack": 6185, "block": 6183, "death": 6182}, "sounds": {"death": 512}},
-    "5211": {"name": "Weaponsmaster", "anims": {"attack": 390, "block": 388, "death": 836}, "sounds": {"death": 512}},
+    "5211": {"name": "Weaponsmaster", "anims": {"attack": 390, "block": 388, "death": 836}, "sounds": {"death": 512}, "respawn": 350},
     "5228": {"name": "Kharid Scorpion", "anims": {"attack": 6254, "block": 6255, "death": 6256}, "sounds": {"death": 512}},
     "5229": {"name": "Kharid Scorpion", "anims": {"attack": 6254, "block": 6255, "death": 6256}, "sounds": {"death": 512}},
     "5230": {"name": "Kharid Scorpion", "anims": {"attack": 6254, "block": 6255, "death": 6256}, "sounds": {"death": 512}},

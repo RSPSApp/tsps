@@ -128384,7 +128384,7 @@
                       "text": "Yeah, okay, here you go.",
                       "steps": [
                         {
-                          "player": "Yeah, OK, here you go."
+                          "player": "Yeah, okay, here you go."
                         },
                         {
                           "type": "condition",
@@ -128493,7 +128493,7 @@
               "text": "Hello! I'm in search of a quest.",
               "steps": [
                 {
-                  "player": "Hello! I am in search of a quest."
+                  "player": "Hello! I'm in search of a quest."
                 },
                 {
                   "npc": "Sorry kiddo, I'm a fur trader not a damsel in distress."
@@ -1112587,10 +1112587,22 @@
               ]
             },
             {
-              "text": "Do you have anything to trade?"
+              "text": "Do you have anything to trade?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "E-5bHF"
+                }
+              ]
             },
             {
-              "text": "I'd better get going."
+              "text": "I'd better get going.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "JpsEac"
+                }
+              ]
             }
           ]
         }
@@ -1112635,7 +1112647,13 @@
               ]
             },
             {
-              "text": "I'd better get going."
+              "text": "I'd better get going.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "JpsEac"
+                }
+              ]
             }
           ]
         }
@@ -1112690,7 +1112708,13 @@
               ]
             },
             {
-              "text": "I'd better get going."
+              "text": "I'd better get going.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "JpsEac"
+                }
+              ]
             }
           ]
         }
@@ -1112771,7 +1112795,13 @@
               ]
             },
             {
-              "text": "I'd better get going."
+              "text": "I'd better get going.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "JpsEac"
+                }
+              ]
             }
           ]
         }
@@ -1112840,7 +1112870,47 @@
               ]
             },
             {
-              "text": "I'd better get going."
+              "text": "I'd better get going.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "JpsEac"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shared-starting-talking-to-reldo-after-joining-a-gang": [
+        {
+          "type": "line",
+          "speaker": "Reldo",
+          "text": "Hello there, [player name].",
+          "speaker_ids": [
+            4242,
+            4243
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "Do you have anything to trade?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "E-5bHF"
+                }
+              ]
+            },
+            {
+              "text": "I'd better get going.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "JpsEac"
+                }
+              ]
             }
           ]
         }
@@ -1114117,7 +1114187,13 @@
               ]
             },
             {
-              "text": "I'd better get going."
+              "text": "I'd better get going.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "JpsEac"
+                }
+              ]
             }
           ]
         }
@@ -1115004,7 +1115080,13 @@
               ]
             },
             {
-              "text": "I'd better get going."
+              "text": "I'd better get going.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "JpsEac"
+                }
+              ]
             }
           ]
         }
@@ -1115349,7 +1115431,13 @@
               ]
             },
             {
-              "text": "Not really."
+              "text": "Not really.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "mFRlX3"
+                }
+              ]
             }
           ]
         }
@@ -1115422,7 +1115510,13 @@
               ]
             },
             {
-              "text": "Not really."
+              "text": "Not really.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "mFRlX3"
+                }
+              ]
             }
           ]
         }
@@ -1116304,6 +1116398,20 @@
           "player": "Ah well."
         }
       ],
+      "JpsEac": [
+        {
+          "player": "I'd better get going."
+        },
+        {
+          "type": "line",
+          "speaker": "Reldo",
+          "text": "Until next time.",
+          "speaker_ids": [
+            4242,
+            4243
+          ]
+        }
+      ],
       "BjBECD": [
         {
           "player": "Who are you?"
@@ -1116374,6 +1116482,24 @@
           "text": "You startin? I hope your nose falls off!",
           "speaker_ids": [
             5209
+          ]
+        }
+      ],
+      "mFRlX3": [
+        {
+          "player": "Not really."
+        },
+        {
+          "type": "line",
+          "speaker": "King Roald",
+          "text": "You will have to excuse me then. I am very busy as I have a kingdom to run!",
+          "speaker_ids": [
+            1399,
+            4163,
+            5215,
+            8042,
+            11019,
+            12621
           ]
         }
       ]

@@ -16,11 +16,11 @@ before(async () => {
 });
 
 function register() {
-  const hooks = new Map(), custom = new Map(), ground = [], prompts = [], tasks = [];
+  const hooks = new Map(), custom = new Map(), ground = [], prompts = [], tasks = [], areas = [];
   const on = (map, key, fn) => map.set(key, [...(map.get(key) ?? []), fn]);
   const api = new Proxy({
     core: { ...core, TaskManager: { submit: (task) => { task.setRunning(true); tasks.push(task); } } },
-    persistAttribute() {}, registerArea() {},
+    persistAttribute() {}, registerArea: (area) => areas.push(area),
     onCustomEvent: (event, fn) => on(custom, event, fn),
     emitCustomEvent: (event, payload) => { for (const fn of custom.get(event) ?? []) fn(payload); },
     getItemOnGroundManager: () => ({ registerLocation: (...args) => ground.push(args) }),
@@ -31,7 +31,7 @@ function register() {
     if (fn) on(hooks, prop, fn);
   }) });
   require('../plugins/quests/quests/ShieldOfArrav.Quest')(api);
-  return { hooks, ground, prompts, tasks,
+  return { hooks, ground, prompts, tasks, areas,
     quest: getRegisteredQuests().findLast((quest) => quest.key === 'shield_of_arrav'),
     emit: (event, payload) => { api.emitCustomEvent(event, payload); return payload; },
     call: (event, payload) => { for (const fn of hooks.get(event) ?? []) fn(payload); return payload; },
@@ -232,10 +232,10 @@ test('a lost lamp comes back from the king until it has been used', () => {
 
 test('the bookcase gives the book again after it was read, and nothing before the quest', () => {
   const q = register(), p = player();
-  const search = () => { try { q.call('onObjectInteraction', { player: p, objectId: 2402, clickType: 1, definition: { getInteractions: () => ['Search'] } }); } catch { return 'talk'; } return p.messages.pop(); };
-  assert.match(search(), /nothing to interest you|very interesting|want to read/);
+  const search = () => q.call('onObjectInteraction', { player: p, objectId: 2402, clickType: 1, definition: { getInteractions: () => ['Search'] } }).handled;
+  assert.ok(!search(), 'an ordinary bookcase');
   q.quest.setStage(p, 2); p.items.set(757, 1);
-  assert.match(search(), /nothing to interest you|very interesting|want to read/);
+  assert.ok(!search(), 'already carried');
   const found = q.emit('npc-dialogue:action', { player: (p.items.clear(), p), stepId: 'SIJP5j' });
   assert.deepEqual(found.box, { items: [757] }); assert.deepEqual(sounds(p).at(-1), [2582, 0]);
 });
@@ -259,4 +259,35 @@ test('the journal strikes finished parts and lists the contact not asked yet', (
     const done = buildJournal({ stage: 'complete', phoenix });
     assert.equal(done.at(-1), '<col=ff0000>QUEST COMPLETE!'); assert.ok(done.slice(0, -1).every((text) => text.startsWith('<str>')));
   }
+});
+
+test('Reldo stops offering the quest once a gang is joined, and no quest option is left without an answer', () => {
+  const q = register(), p = player({ gang: 2 });
+  const variants = require('../data/definitions/npc-dialogues.json')['Shield of Arrav'].variants;
+  for (const stage of [4, 6, 7]) {
+    q.quest.setStage(p, stage);
+    const { variant } = q.hooks.get('onNpcDialogueVariant')[0]({ player: p, npcId: N.RELDO });
+    assert.deepEqual(variants[variant].find((step) => step.options).options.map((option) => option.text),
+      ['Do you have anything to trade?', "I'd better get going."], 'BA1530');
+  }
+  const silent = [];
+  const walk = (steps) => { for (const step of steps ?? []) { walk(step.steps);
+    for (const option of step.options ?? []) option.steps?.length ? walk(option.steps) : silent.push(option.text); } };
+  for (const [name, steps] of Object.entries(variants)) if (!name.startsWith('tradeable-items')) walk(steps);
+  assert.deepEqual(silent, ['Can you sell me some furs?', "Hello! I'm in search of a quest."], "both play Baraek's own page");
+});
+
+test("Charlie's first five coins are not remembered and the second five pay him in full", () => {
+  const q = register(), p = player(); q.quest.setStage(p, 3); p.items.set(995, 20);
+  const pay = (stepId) => q.emit('npc-dialogue:action', { player: p, npcId: N.CHARLIE_THE_TRAMP, stepId, text: 'You give five coins to Charlie.' });
+  pay('4B02GK'); pay('4B02GK'); assert.notEqual(varbit(p, 11511), 1);
+  pay('-8uDmL'); assert.equal(varbit(p, 11511), 1); assert.equal(p.items.get(995), 5);
+});
+
+test("the Weaponsmaster keeps the Wiki's stats and respawn under his multinpc", () => {
+  const q = register(); let override;
+  q.areas[0].postEnter({ isNpc: () => true, getId: () => 5211, setCombatOverride: (value) => { override = value; } });
+  assert.equal(override.maxHit, 3); assert.equal(override.attackSpeed, 5);
+  assert.deepEqual(override.stats.slice(10, 15), [21, 23, 21, -6, 20]);
+  assert.equal(core.NpcDefinition.forId(5211).getRespawn(), 350);
 });

@@ -7,8 +7,8 @@
  *   34748 Black Knights' Fortress, 34749 Demon Slayer: 1,000 XP in a combat skill or Prayer
  *
  * The quests hand them out ("quest-lamps:give" { player, lamp, count }), may refuse a rub ("quest-lamps:use"
- * { player, itemId, allowed }) and hear of each lamp used ("quest-lamps:used" { player, itemId }). No recording rubs one; the
- * line is the Ides of Milk lamp's recorded "Your wish has been granted!" form (rsprox 238/239).
+ * { player, itemId, allowed }) and hear of each lamp used ("quest-lamps:used" { player, itemId }). The line is
+ * Shield of Arrav's recorded one (revision 243 capture ShieldOfArrav-BlackArmGang tick 1474).
  */
 const LAMP_IDS = Object.freeze({
   BLACK_KNIGHTS_FORTRESS: 34748,
@@ -70,7 +70,7 @@ function grant(player, request, skill, name = skill.getName()) {
   }
   inventory.deleteAtSlot(request.slot, 1);
   pluginApi.emitCustomEvent("quest-lamps:used", { player, itemId: request.itemId });
-  return `<col=0000ff>Your wish has been granted!</col> You have been awarded ${request.lamp.xp.toLocaleString("en-GB")} ${name} experience!`;
+  return `<col=0000ff>Your wish has been granted!</col><br>You have been awarded ${request.lamp.xp.toLocaleString("en-GB")} ${name} experience!`;
 }
 
 /** "quest-lamps:give" { player, lamp (a LAMP_IDS key), count }: what fits goes in the pack, the rest to the floor. */

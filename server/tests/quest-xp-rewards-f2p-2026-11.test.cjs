@@ -109,7 +109,7 @@ test('rubbing a lamp: any skill for 500, a combat skill or Prayer for 1,000; the
   const romeo = make(34754);
   assert.equal(rub({ player: romeo.p, item: romeo.item, itemId: 34754, slot: 3 }), true);
   assert.equal(xpreward.skills, undefined, 'any skill');
-  assert.equal(xpreward.onConfirm(S.FLETCHING, 'Fletching'), '<col=0000ff>Your wish has been granted!</col> You have been awarded 500 Fletching experience!');
+  assert.equal(xpreward.onConfirm(S.FLETCHING, 'Fletching'), '<col=0000ff>Your wish has been granted!</col><br>You have been awarded 500 Fletching experience!');
   assert.deepEqual(romeo.gained, [[S.FLETCHING, 500]]);
   assert.deepEqual(romeo.removed, [[3, 1]]);
   const knights = make(34748);

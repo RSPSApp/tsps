@@ -480,6 +480,41 @@ for (const [name, random, expected] of [
   });
 }
 
+test('a chase keeps its own steps, rounds corners, and gives the guard back', (t) => {
+  const { World } = require('../dist/game/World');
+  let cycle = World.getProcessCycle();
+  t.mock.method(World, 'getProcessCycle', () => cycle);
+  // The recorded catch (local 1001704 tick 5476), and one past the blocked tile 3010,5070.
+  for (const [stand, start, within] of [[[3009, 5063, 1], [3012, 5064, 1], 5], [[3009, 5070, 1], [3012, 5070, 1], 8]]) {
+    const guard = new NPC(3191, new Location(3016, 5061, 1));
+    guard.setLocation(new Location(...start));
+    guard.performAnimation = () => {};
+    const player = account(t, stand);
+    player.getLocalNpcs().push(guard);
+    let caught = 0;
+    for (let i = 1; i <= 12 && !caught; i++) {
+      cycle++;
+      guard.getMovementQueue().process();
+      tick(player);
+      if (Run.runOf(player).exit) caught = i;
+      else assert.equal(guard.isScriptedMovement(), true, 'it does not wander off');
+    }
+    assert.ok(caught > 0 && caught <= within, `caught on tick ${caught}`);
+    cycle++;
+    core.TaskManager.process();
+    assert.equal(guard.isScriptedMovement(), false, 'free again after the catch');
+
+    const gone = account(t, start);
+    gone.getLocalNpcs().push(guard);
+    cycle++;
+    tick(gone);
+    assert.equal(guard.isScriptedMovement(), true);
+    Run.finish(gone, { logout: true });
+    for (let i = 0; i < 2; i++) { cycle++; core.TaskManager.process(); }
+    assert.equal(guard.isScriptedMovement(), false, 'and after the player logs out');
+  }
+});
+
 test('a guard notices at three tiles, not four, and knocks out whoever it reaches', (t) => {
   const guard = new NPC(3191, new Location(3016, 5061, 1));
   guard.performAnimation = () => {};

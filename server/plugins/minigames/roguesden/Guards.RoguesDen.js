@@ -21,7 +21,7 @@ const STARS = { id: 348, height: 92, ticks: 3 };
 /** The projectile's packet: launch and landing cycles, heights (quarter units), angle, progress. */
 const FLIGHT = { start: 41, base: 46, perTile: 5, startHeight: 163 / 4, endHeight: 146 / 4, angle: 15, progress: 11 };
 
-/** Guard -> { player }: who it has noticed. NPCs move before players, so it steps two ticks after. */
+/** Guard -> { player, seen }: who it has noticed, and the last tick it saw them. NPCs move before players, so it steps two ticks after. */
 const noticed = new WeakMap();
 
 const now = () => Common.core().World.getProcessCycle();
@@ -37,6 +37,39 @@ function sees(guard, player) {
     && RegionManager.canProjectileAttack(guard, guard.getLocation(), player.getLocation());
 }
 
+/**
+ * Starts a chase. Its own wandering (and the walk home past its wander radius) would replace the
+ * chase's steps, so that is off until the guard loses sight of the player, whatever the reason:
+ * caught, out of view, logged out or teleported.
+ */
+function notice(guard, player) {
+  const { Task, TaskManager } = Common.core();
+  const chase = { player, seen: now() };
+  noticed.set(guard, chase);
+  guard.setScriptedMovement(true);
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1); }
+    execute() {
+      const current = noticed.get(guard);
+      // Tasks run before players, so a live chase was last seen on the previous tick.
+      if (current === chase && now() - chase.seen <= 1) return;
+      this.stop();
+      if (current === chase) noticed.delete(guard);
+      // A newer chase has its own task and keeps the guard.
+      if (!noticed.has(guard)) guard.setScriptedMovement(false);
+    }
+  })());
+}
+
+/** The first step of a walk round whatever stands between them. */
+function stepRound(from, to) {
+  const { waypoints: [next] } = new (Common.core().RsmodRouteFinding)().findRoute({
+    level: from.getZ(), srcX: from.getX(), srcY: from.getY(), srcSize: 1,
+    destX: to.getX(), destY: to.getY(), privateArea: null, moveNear: false,
+  });
+  return next ? [Math.sign(next.x - from.getX()), Math.sign(next.y - from.getY())] : null;
+}
+
 /** One tile towards the player, ending beside them rather than at a corner. */
 function approach(guard, player) {
   const from = guard.getLocation();
@@ -45,7 +78,8 @@ function approach(guard, player) {
   const dy = Math.sign(to.getY() - from.getY());
   const diagonal = distance(from, to) > 1 ? [[dx, dy]] : [];
   const movement = guard.getMovementQueue();
-  const step = [...diagonal, [dx, 0], [0, dy]].find(([x, y]) => (x !== 0 || y !== 0) && movement.canWalk(x, y));
+  const step = [...diagonal, [dx, 0], [0, dy]].find(([x, y]) => (x !== 0 || y !== 0) && movement.canWalk(x, y))
+    ?? stepRound(from, to);
   movement.reset();
   if (step) movement.walkStep(...step);
 }
@@ -72,9 +106,10 @@ function tick(player) {
     if (target && target.player !== player && Run.runOf(target.player) && !Run.runOf(target.player).exit
       && sees(guard, target.player)) continue;
     if (target?.player !== player) {
-      noticed.set(guard, { player });
+      notice(guard, player);
       continue;
     }
+    target.seen = now();
     const a = guard.getLocation();
     const b = player.getLocation();
     if (Math.abs(a.getX() - b.getX()) + Math.abs(a.getY() - b.getY()) <= 1) {

@@ -75,16 +75,30 @@ Inspecting one with both kinds in the pack asks to combine them (BA1406); using 
 at once. King Roald takes the full certificate by Talk-to (BA1452) or by using it on him (PH1902). Wiki: he
 refuses one whose holder hasn't done the quest. The curator gives more halves as often as asked, until
 the reward. Ours: with a certificate or half in hand, he is left to The Dig Site's letter and, once that
-quest is done, to Bone Voyage and his own page. Combining two stacks of two or more needs a free slot.
+quest is done, to Bone Voyage and his own page. The first menu of those talks has "I'm here about the
+Shield of Arrav."; the talk about a letter he is stamping has no menu. Combining two stacks of two or more needs a free slot.
 
-**Everyday options.** From joining a gang on, Reldo offers only his trade and goodbye options (BA1530). During the
+**Everyday options.** From joining a gang on, Reldo offers only his trade and goodbye options. That menu
+is recorded after the quest (BA1530); its use between joining and the reward is inferred. During the
 quest, Baraek's fur and quest options play his own page (PH917-931). Charlie doesn't remember a first five coins
 from an earlier talk: live has one bit for the full payment.
 
-**The lamp.** Wiki: King Roald replaces a lost one. It is tracked from this change on, so an earlier
-completion has no replacement.
+**The lamp.** Wiki: King Roald replaces a lost one. It is tracked from this change on. A player who
+finished earlier is covered from their next login, if they still have the lamp.
 
 **Journal** text is in `server/plugins/quests/shieldofarrav/data/journal.json`, split into recorded lines and ours.
+
+## Recorded text that differs from the Wiki
+
+| Text | Here | Other source |
+|---|---|---|
+| Destroying a shield half | Wiki: take it to King Roald | search the gang's hideout for another (PH1367, BA1245) |
+| Katrine's member menu | "Who are all the other people here?" (BA1186) | Wiki: "Who are all those people in there?" |
+| Katrine's answer | "No. Teach yourself." (BA1216) | Wiki: "Teach yourself." |
+| Phoenix chest | no box before it opens (PH1354) | Wiki: "You search the chest." |
+| Black Arm member to the curator | "I wonder if the Phoenix Gang might have the other half." (BA1364) | Wiki: names the Black Arm Gang first |
+
+The dialogue rows come from the merged RSPSApp/osrsreboxed-db#193.
 
 ## Not recorded
 
@@ -99,6 +113,9 @@ completion has no replacement.
 
 ## Open
 
+- Wiki: Jonny drops no report when a ring of recoil kills him, the lamp can't be banked, and Inspect has other texts for
+  accounts restricted from trading. None of these is done.
+- The weapons store door's unlock message comes with the door; live sends it a tick earlier (BA1049).
 - Reldo is spawned as 4242. Live spawns the multinpc 6203, seen as 4243 here; 4242 is his A Tail of Two Cats form.
 - Bookcase 6916 answers with The Lost Tribe's own "nothing" lines; BA87 shows the ordinary ones.
 - Baraek's own menu offers to buy furs the player doesn't have, and shows the Ring of Charos options without the ring.

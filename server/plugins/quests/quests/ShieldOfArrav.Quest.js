@@ -182,6 +182,7 @@ module.exports = function registerShieldOfArravQuest(api) {
   const charlieFirstAsk = new WeakMap();
   const openingCache = new WeakSet();
   const DIG_SITE_LETTER_STAGE = 1;
+  const CURATOR_SHIELD_OPTION = "I'm here about the Shield of Arrav.";
 
   const attr = (player, key) => Number(player.getAttribute(key)) || 0;
   const questStage = (player, key) => {
@@ -199,8 +200,8 @@ module.exports = function registerShieldOfArravQuest(api) {
   };
   /**
    * The Wiki lets a player ask for half-certificates as often as they like. Ours: with one in hand, he is left to
-   * The Dig Site's letter and, once that quest is done, to Bone Voyage and his own page. The wait for a partner
-   * would otherwise hold them up.
+   * The Dig Site's letter and, once that quest is done, to Bone Voyage and his own page, whose menu then has the
+   * shield talk as an option (offerCuratorShield). The wait for a partner would otherwise hold them up.
    */
   const curatorGivesMoreHalves = (player) => {
     const own = ownShieldAndCert(player);
@@ -604,6 +605,22 @@ module.exports = function registerShieldOfArravQuest(api) {
         (event.player.getSkillManager().getCombatLevel?.() ?? 10) < 10) {
       event.warning = "Before starting this quest, be aware that your combat level is lower than the recommended level of 10.";
     }
+  }
+
+  /** Ours: the curator's other talks offer the shield talk first, in its own words. */
+  function offerCuratorShield(event) {
+    const { player, npcId } = event;
+    if (npcId !== CURATOR_NPC_ID || event.via || event.chosen || event.history?.length) return;
+    if (!ownShieldAndCert(player) || quest.getStage(player) !== STAGE_CERTIFICATE || theGolemOwnsCurator(player)) return;
+    event.options = [{ text: CURATOR_SHIELD_OPTION, steps: [{ player: CURATOR_SHIELD_OPTION }] }, ...event.options];
+  }
+
+  function askCuratorAboutShield(event) {
+    const { player, npcId, option } = event;
+    if (npcId !== CURATOR_NPC_ID || option !== CURATOR_SHIELD_OPTION || quest.getStage(player) !== STAGE_CERTIFICATE) return;
+    event.end = true;
+    // From the player's line: he has already said his greeting.
+    startTranscript(api, player, npcId, PAGE, CURATOR_REPLACE_VARIANT, (steps) => steps.slice(1), event.npc ?? null);
   }
 
   /**
@@ -1114,10 +1131,13 @@ module.exports = function registerShieldOfArravQuest(api) {
       refuseDoor(player, "The door is securely locked.");
     } else if (objectId === BLACKARM_DOOR_ID) {
       if (isBlackArm(player) && joinedGang(player)) return;
-      // The Wiki's words for each. BA653 has the Phoenix members' text for a player on Katrine's task.
-      refuseDoor(player, isPhoenix(player) && joinedGang(player)
-        ? "The door is securely locked."
-        : "This door seems to be locked from the inside.");
+      // The Wiki's: a box for Phoenix members, a chat message before joining. BA653 has the box for a player on
+      // Katrine's task.
+      if (isPhoenix(player) && joinedGang(player)) refuseDoor(player, "The door is securely locked.");
+      else {
+        player.getPacketSender().sendSound(LOCKED_SOUND, 1, 0);
+        player.sendMessage("This door seems to be locked from the inside.");
+      }
     } else {
       if (isPhoenix(player) && joinedGang(player)) return;
       stravenStopsPlayer(player);
@@ -1282,6 +1302,8 @@ module.exports = function registerShieldOfArravQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:menu", warnBeforeStart);
   api.onCustomEvent("npc-dialogue:menu", trimMenu);
+  api.onCustomEvent("npc-dialogue:menu", offerCuratorShield);
+  api.onCustomEvent("npc-dialogue:choice", askCuratorAboutShield);
   api.onCustomEvent("npc-dialogue:choice", handleGangChoice);
   api.onCustomEvent("npc-dialogue:choice", askBaraek);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);

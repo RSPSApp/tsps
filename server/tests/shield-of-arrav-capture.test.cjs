@@ -75,7 +75,7 @@ test('gang doors refuse outsiders in a box, let members through to Doors and nev
   const q = register();
   const stranger = player({ at: [3185, 3387, 0] });
   assert.equal(door(q, stranger, 2399, 3185, 3388, 3).handled, true);
-  assert.equal(boxText(stranger), 'This door seems to be locked from the inside.');
+  assert.equal(stranger.messages.at(-1), 'This door seems to be locked from the inside.');
   assert.deepEqual(sounds(stranger), [[2402, 0]], 'BA653');
   const inside = player({ at: [3185, 3388, 0] });
   assert.equal(door(q, inside, 2399, 3185, 3388, 3).handled, false);
@@ -306,6 +306,11 @@ test('the curator gives more halves on top of a stack, and combining two full st
   assert.ok(!variant() && !talk(), "The Dig Site's letter comes first");
   digSite = 5; assert.ok(variant() && talk());
   done = true; assert.ok(!variant() && !talk(), 'then Bone Voyage and his own page');
+  const menu = (extra) => q.emit('npc-dialogue:menu', { player: p, npcId: N.CURATOR_HAIG_HALEN, history: [], via: null, chosen: null, options: [{ text: 'News' }], ...extra }).options.map((option) => option.text);
+  assert.deepEqual(menu(), ["I'm here about the Shield of Arrav.", 'News'], 'which offer the shield talk');
+  assert.deepEqual(menu({ chosen: 'News' }), ['News'], 'only in his first menu');
+  assert.equal(q.emit('npc-dialogue:choice', { player: p, npcId: N.CURATOR_HAIG_HALEN, option: "I'm here about the Shield of Arrav." }).end, true);
+  q.quest.setStage(p, 7); assert.deepEqual(menu(), ['News']); q.quest.setStage(p, 6);
   p.items.set(11173, 0); p.items.set(769, 0); assert.ok(variant() && talk(), 'lost halves always come back');
 });
 

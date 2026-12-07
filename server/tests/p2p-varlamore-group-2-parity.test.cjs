@@ -216,6 +216,15 @@ test('EAA starts from the display notice, then Herminius, the tools and the disp
   p.manager.advance(); assert.match(p.text, /find much more just lying/); assert.equal(h.quest.getStage(p), 6);
 });
 
+test('EAA start needs 25 base Thieving: a boost from 24 does not count (Wiki: not boostable)', () => {
+  const { h, p } = eaa(); at(p, 1720, 3165); p.level = 24; p.magic = 30;
+  h.namedObjects.get('Empty display').Inspect({ player: p, definition: { id: core.ObjectIdentifiers.EMPTY_DISPLAY_5 } });
+  h.tick(4);
+  h.continueUntil(p, () => Boolean(p.prompt) || !p.manager.getCurrent());
+  try { h.choose(p, 'Yes.'); } catch {}
+  assert.equal(h.quest.getStage(p), 0);
+});
+
 test('EAA visitors: any museum Citizen/Tourist/Academic answers by kind; the informant alone moves the quest to 8', () => {
   const { h, p } = eaa(); at(p, 1712, 3162); h.quest.setStage(p, 6); p.attrs.set('quest.ethically_acquired_antiquities.informant', 'citizen');
   talkName(h, p, 'Tourist', N.TOURIST); assert.equal(p.text, 'Hello there.'); p.manager.advance(); assert.equal(p.text, 'Hi! Can I help you?');

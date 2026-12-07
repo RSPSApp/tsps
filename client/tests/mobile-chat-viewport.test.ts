@@ -11,7 +11,7 @@ import {
     getForcedLandscapeRotation,
 } from "../game/useSafariLandscapeLock";
 
-test("chat keyboard resizes gameplay while login inputs keep the stable viewport", () => {
+test("the chat keyboard keeps the gameplay size", () => {
     const original = Object.getOwnPropertyDescriptor(globalThis, "document");
     try {
         Object.defineProperty(globalThis, "document", {
@@ -23,9 +23,9 @@ test("chat keyboard resizes gameplay while login inputs keep the stable viewport
             shouldFreezeViewportForVirtualKeyboard(
                 { width: 800, height: 600 },
                 { width: 800, height: 300 },
-                true,
             ),
-            false,
+            true,
+            "the chat keyboard must not shrink the app",
         );
         const properties = new Map<string, string>();
         const root = {

@@ -134,8 +134,12 @@ function setup() {
   const accuracyCalls = [];
   const selectedSpellAtAccuracy = [];
   const menus = [];
+  const groundItems = [];
   const api = new Proxy({
     core,
+    getItemOnGroundManager: () => ({
+      registerLocation(owner, item, at) { groundItems.push({ owner, id: item.getId(), amount: item.getAmount(), at }); },
+    }),
     persistAttribute() {},
     onNpcDialogueVariant(fn) { hooks.variants.push(fn); },
     onNpcDialogueCondition(fn) { hooks.conditions.push(fn); },
@@ -204,12 +208,15 @@ function setup() {
   let location = new realCore.Location(3190, 2925, 0), full = false, prayerOn = false, online = true;
   let activeCastSpell = null;
   const texts = [];
+  const animations = [];
+  const synths = [];
   const sender = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     getVarbit(id) { return varbits.get(id) ?? 0; },
     sendString(text) { texts.push(String(text)); return sender; },
     sendConfig() { return sender; },
     sendJingle() { return sender; },
+    sendSound(id) { synths.push(id); return sender; },
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const inventoryApi = {
     getAmount: (id) => inventory.get(id) ?? 0,
@@ -267,6 +274,7 @@ function setup() {
     moveTo: (value) => { location = value; },
     getPrayerActive: () => ({ [realCore.PrayerHandler.PROTECT_FROM_MELEE]: prayerOn }),
     sendMessage: (text) => messages.push(text),
+    performAnimation: (animation) => animations.push(animation.getId()),
     getUsername: () => 'qh728-q032', getDisplayName: () => 'qh728-q032',
     getIndex: () => 1,
     getPrivateArea: () => null,
@@ -328,7 +336,7 @@ function setup() {
     player, quest, attrs, inventory, messages, xp, varbits, spawned, removed, transcripts, hooks, startRequests,
     fire, variant, condition, choice, action, itemOnItem, itemOnObject, itemOnNpc, door,
     namedObject, namedNpc, spellOnObject, spellOnNpc, castSpell,
-    api, menus, texts, dialogueErrors, core: realCore, pendingTasks, accuracyResults, accuracyCalls, selectedSpellAtAccuracy, graphics, sounds, flushTasks,
+    api, menus, texts, dialogueErrors, animations, groundItems, synths, core: realCore, pendingTasks, accuracyResults, accuracyCalls, selectedSpellAtAccuracy, graphics, sounds, flushTasks,
     logout() { online = false; for (const fn of hooks.logout) fn({ player }); },
     login() { online = true; for (const fn of hooks.login) fn({ player }); },
     setLocation(x, y, z = 0) { location = new realCore.Location(x, y, z); },
@@ -938,6 +946,9 @@ test('the boneguard only falls to Crumble Undead', () => {
   assert.equal(h.quest.getStage(h.player), 16, 'selecting the spell alone frees nobody');
   h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD');
   assert.equal(h.quest.getStage(h.player), 17, 'Crumble Undead frees the boneguard');
+  // Capture 105537: five single big bones at the boneguard's tile, the player's drop.
+  assert.deepEqual(h.groundItems.map((d) => [d.id, d.amount, d.at.getX(), d.at.getY(), d.at.getZ()]),
+    Array(5).fill([532, 1, 3104, 9307, 2]));
 });
 
 test('spell puzzles resolve at projectile impact, and a Boneguard splash can be retried', () => {
@@ -1231,4 +1242,51 @@ test('the full bag at the reward waits for room, through the real transcript run
   } finally {
     runtime.startTranscript = stubbedStartTranscript;
   }
+});
+
+test('carving and limb removal give the captured messages and animations', () => {
+  const h = setup();
+  const I = PluginManager.getCoreApi().ItemIdentifiers;
+  const N = PluginManager.getCoreApi().NpcIdentifiers;
+  h.quest.setStage(h.player, 8);
+  h.choice(N.LAZIM, "I think it should have a camel's head.");
+  h.inventory.set(I.GRANITE_5KG_, 1);
+  h.choice(N.LAZIM, 'The head of Lazim, the sculptor');
+  assert.ok(h.messages.includes('You carefully chisel the granite block into the likeness of Lazim the sculptor.'));
+  assert.ok(h.animations.includes(1248));
+  assert.equal(h.player.getAttribute('quest.enakhras_lament.head-choice'), 4,
+    'the carving menu does not overwrite the head the player told Lazim about');
+
+  h.quest.setStage(h.player, 11);
+  h.choice(N.LAZIM, "Remove the statue's left arm", 'M6XzRN');
+  assert.equal(h.inventory.get(I.STONE_LEFT_ARM), 1);
+  assert.ok(h.messages.includes("You carefully remove the statue's left arm. It's very heavy."));
+  assert.ok(h.animations.includes(3102));
+  assert.ok(h.synths.includes(1553), 'limb removal plays sound 1553 like the carving');
+});
+
+test('a carved head unlike the promised one reaches the Lazim mismatch branch, and the line survives the menu', () => {
+  const h = setup();
+  const I = PluginManager.getCoreApi().ItemIdentifiers;
+  const N = PluginManager.getCoreApi().NpcIdentifiers;
+  h.quest.setStage(h.player, 8);
+  h.choice(N.LAZIM, 'I think it should have your head.');
+  h.inventory.set(I.GRANITE_5KG_, 1);
+  const pick = { player: h.player, npcId: N.LAZIM, option: 'The head of a camel' };
+  h.api.emitCustomEvent('npc-dialogue:choice', pick);
+  assert.equal(pick.end, true, "the option's emptied steps must not replace the player's line");
+  assert.equal(conditionValue(h, '_TJLa8', N.LAZIM), true,
+    'promised Lazim, carved a camel: the "made something else" branch plays');
+  assert.equal(conditionValue(h, 'JhuK2G', N.LAZIM), false);
+});
+
+test('a head carved before Lazim asks becomes the choice', () => {
+  const h = setup();
+  const I = PluginManager.getCoreApi().ItemIdentifiers;
+  const N = PluginManager.getCoreApi().NpcIdentifiers;
+  h.quest.setStage(h.player, 8);
+  h.inventory.set(I.GRANITE_5KG_, 1);
+  h.choice(N.LAZIM, 'The head of a camel');
+  assert.equal(h.player.getAttribute('quest.enakhras_lament.head-choice'), 4);
+  assert.equal(conditionValue(h, 'JhuK2G', N.LAZIM), false);
 });

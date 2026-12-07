@@ -16,6 +16,7 @@ const Scoreboard = require("./Scoreboard.Colosseum");
 
 const MOD_BUTTONS = Shared.COMPONENT.MOD_BUTTONS.map((component) => (Shared.INTERFACE.INTERMISSION << 16) | component);
 const CONFIRM_BUTTON = (Shared.INTERFACE.INTERMISSION << 16) | Shared.COMPONENT.CONFIRM;
+const CLAIM_CONFIRM_BUTTON = (Shared.INTERFACE.INTERMISSION << 16) | Shared.COMPONENT.CLAIM_CONFIRM;
 
 function ownRun(event) {
   const run = Run.runOf(event.player);
@@ -56,6 +57,13 @@ function confirm(event) {
   const run = Run.runOf(event.player);
   if (!run) return false;
   run.confirm();
+  return true;
+}
+
+function claim(event) {
+  const run = Run.runOf(event.player);
+  if (!run) return false;
+  run.claim();
   return true;
 }
 
@@ -122,6 +130,7 @@ module.exports = function registerColosseumArena(api) {
   api.onNpcInteraction("Minimus", { "Start-wave": startWave, Leave: leave });
   api.onInterfaceActionButton(MOD_BUTTONS, pickModifier);
   api.onInterfaceActionButton(CONFIRM_BUTTON, confirm);
+  api.onInterfaceActionButton(CLAIM_CONFIRM_BUTTON, claim);
   api.onCustomEvent("gravestones:grave-location", graveInLobby);
   api.onPlayerDeath(dieInRun);
   api.onCustomEvent("player:dying", dyingInRun);

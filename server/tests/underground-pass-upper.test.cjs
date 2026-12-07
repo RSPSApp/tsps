@@ -7,6 +7,7 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const H = require("./between-a-rock-harness.cjs");
+const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const { STAGE, BIT, ITEM, BITS_ATTRIBUTE } = require("../plugins/quests/undergroundpass/Common.UndergroundPass");
 const Upper = require("../plugins/quests/undergroundpass/Upper.UndergroundPass");
@@ -54,7 +55,7 @@ function player(t, { stage = STAGE.KOFTIK, items = [], at, bits = 0, worn = [], 
 /** One game tick, with the player-process hook World.process runs after movement. */
 function step(f, count = 1) {
   for (let i = 0; i < count; i++) H.tick(f);
-  H.PM.emitPlayerProcess({ player: f.player });
+  AreaManager.process(f.player); // after movement, as Player.process runs the pass's Area
 }
 const ticks = (f, count) => { for (let i = 0; i < count; i++) step(f); };
 const bitOn = (f, bit) => ((Number(f.player.getAttribute(BITS_ATTRIBUTE)) >>> bit) & 1) === 1;
@@ -77,7 +78,7 @@ async function useOn(f, itemId, objectId, [x, y]) {
   await f.connection.dispatch([{ type: "item_on_object", objectId, x, y, itemId, slot, widgetId: core.Inventory.INTERFACE_ID }]);
   step(f);
 }
-async function choose(f, text) { await H.choose(f, text); H.PM.emitPlayerProcess({ player: f.player }); }
+async function choose(f, text) { await H.choose(f, text); AreaManager.process(f.player); }
 async function moveTo(f, tile) {
   f.player.setLocation(new core.Location(...tile));
   step(f);

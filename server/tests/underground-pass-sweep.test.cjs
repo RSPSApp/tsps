@@ -127,6 +127,43 @@ test("interruption: a logout mid-swing never lands the player across with the ro
   if (xy(g)[0] >= Upper.TILE.SWING_TO[0]) assert.equal(count(g, ITEM.ROPE), 0, `across at ${xy(g)}`);
 });
 
+test("interruption: a logout while stepping through the temple doors saves no clipping bypass", async (t) => {
+  const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4647, 1], items: [ITEM.DOLL],
+    worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+  await H.objectOption(f, 3334, [2143, 4647]);
+  H.ticks(f, 1);
+  const g = relog(t, f);
+  assert.equal(g.player.hasFlag?.("movement:ignore-clipping") ?? false, false);
+  assert.equal(f.player.hasFlag?.("movement:ignore-clipping") ?? false, false);
+});
+
+/** Loc ids on a tile of the shared world. */
+const locsAt = (x, y, z = 0) => (core.MapObjects.mapObjects.get(core.MapObjects.getHash(x, y, z)) ?? []).map((o) => o.getId());
+
+test("interruption: a logout mid-picklock puts the cell gate back for everyone (world clock)", async (t) => {
+  const f = player(t, { stage: STAGE.WELL, at: [2393, 9656, 0] });
+  const other = player(t, { stage: STAGE.WELL, at: [2400, 9660, 0] });
+  await H.objectOption(f, 3266, [2393, 9656]);
+  H.ticks(f, 1);
+  f.player.onLogout();
+  f.player.setRegistered?.(false);
+  H.ticks(other, 10);
+  assert.ok(!locsAt(2393, 9656).includes(38848), `no invisible wall left: ${locsAt(2393, 9656)}`);
+  assert.ok(!locsAt(2393, 9657).includes(3269), `no open gate left: ${locsAt(2393, 9657)}`);
+  assert.ok(locsAt(2393, 9656).includes(3266), "the locked gate is back");
+});
+
+test("interruption: a logout mid-dig puts the loose mud back for everyone (world clock)", async (t) => {
+  const f = player(t, { stage: STAGE.WELL, at: [2393, 9651, 0], items: [ITEM.SPADE] });
+  const other = player(t, { stage: STAGE.WELL, at: [2400, 9660, 0] });
+  await use(f, ITEM.SPADE, 3216, [2393, 9650]);
+  H.ticks(f, 2);
+  f.player.onLogout();
+  f.player.setRegistered?.(false);
+  H.ticks(other, 10);
+  assert.ok(locsAt(2393, 9650).includes(3216), `the mud is back: ${locsAt(2393, 9650)}`);
+});
+
 test("interruption: a double click on Kardia's chest gives its contents once", async (t) => {
   const f = player(t, { stage: STAGE.NILOOF, bits: 1 << BIT.GAVECAT, at: [2157, 4565, 1] });
   await f.connection.dispatch([{ type: "object_option", id: LOC.WITCH_CHEST, x: 2157, y: 4564, clickType: 1 }]);

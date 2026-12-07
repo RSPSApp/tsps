@@ -156,6 +156,8 @@ function register(api, common) {
   /** Held, worn or banked: what the Wiki's "If the player has Iban's staff" asks. */
   const ownsAnywhere = (player, id) => common.has(player, id) || wearing(player, id)
     || (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount?.(id) ?? 0) > 0);
+  /** Any form of Iban's staff, held, worn or banked. */
+  const ownsStaff = (player) => ITEM.STAFF_FORMS.some((id) => ownsAnywhere(player, id));
   const level = (player, skill) => player.getSkillManager().getMaxLevel(skill);
   const otherQuest = (key) => getRegisteredQuests().find((entry) => entry.key === key);
   const otherStage = (player, key) => otherQuest(key)?.getStage(player) ?? 0;
@@ -168,7 +170,8 @@ function register(api, common) {
   // ---- requirements (Wiki: 25 Ranged, Biohazard) ---------------------------------------------
   function startRequirementsMissing(player) {
     const missing = [];
-    if (level(player, Skill.RANGED) < 25) missing.push("You need a Ranged level of at least 25 to start this quest.");
+    // Wiki: 25 Ranged, boostable, so the current level counts.
+    if (player.getSkillManager().getCurrentLevel(Skill.RANGED) < 25) missing.push("You need a Ranged level of at least 25 to start this quest.");
     if (!common.questComplete(player, "biohazard")) missing.push("You must complete Biohazard to start this quest.");
     return missing;
   }
@@ -310,7 +313,7 @@ function register(api, common) {
     }
   }
   function answerCondition({ player, stepId, pages }) {
-    if (player && KOFTIK_STAFF_STEPS.has(stepId)) return KOFTIK_STAFF_STEPS.get(stepId) === ownsAnywhere(player, ITEM.STAFF);
+    if (player && KOFTIK_STAFF_STEPS.has(stepId)) return KOFTIK_STAFF_STEPS.get(stepId) === ownsStaff(player);
     if (!player || !stepId || (pages && !pages.some((entry) => entry.page === PAGE))) return null;
     const result = answer(player, stepId);
     return typeof result === "boolean" ? result : null;
@@ -519,10 +522,11 @@ function register(api, common) {
       queueMicrotask(() => openBook(player, DIARY.title, DIARY.pages));
       return;
     }
-    // Koftik's own page after the quest: "Koftik gives you a staff." (Ours: a full pack drops it at the player's feet).
+    // Koftik's own page after the quest: "Koftik gives you a staff." The Wiki (Iban's staff, Reobtaining) says it
+    // is the broken staff, repaired by the Dark Mage. Ours: a full pack drops it at the player's feet.
     if (event.kind === "message" && KOFTIK_GIVES_STAFF.has(event.stepId)) {
-      if (!ownsAnywhere(player, ITEM.STAFF)) give(player, ITEM.STAFF);
-      event.box = { items: [ITEM.STAFF] }; // a hand-out's item box, as the quest's other hand-outs
+      if (!ownsStaff(player)) give(player, ITEM.BROKEN_STAFF);
+      event.box = { items: [ITEM.BROKEN_STAFF] }; // a hand-out's item box, as the quest's other hand-outs
       return;
     }
     if (!ours(event)) return;
@@ -648,7 +652,7 @@ function register(api, common) {
   }
   let voices = null;
   const voiceLines = () => (voices ??= flat(steps(V.VOICE)).filter((step) => step.type === "line").map((step) => step.text));
-  function voice({ player }) {
+  function voice(player) {
     const s = stage(player);
     // From the bridge's fall until the doll is in the pit: the capture's last voice is t5675, none follows t5752 in
     // the pass, and Koftik says they've stopped (t5798).
@@ -669,7 +673,7 @@ function register(api, common) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("underground-pass:entered-lair", enteredLair);
   api.onCustomEvent("underground-pass:entrance", entrance);
-  api.onPlayerProcess(voice);
+  common.onPassTick(voice);
 
   return { V, STEP, talkTo, entrance, conversationFor, answer, sayVoice, voiceLines, inThePass };
 }

@@ -104,6 +104,11 @@ test("No. leaves it unstarted; without 25 Ranged or Biohazard he is not asked", 
   assert.equal(h.shown(weak), null);
   assert.deepEqual(messages(weak).filter((text) => /start this quest/.test(text)), [
     "You need a Ranged level of at least 25 to start this quest.", "You must complete Biohazard to start this quest."]);
+  // Wiki: the 25 Ranged is boostable, so a boosted 20 starts the quest's talk.
+  const boosted = actor(t, "lathas", 0, { ranged: 20 });
+  boosted.player.getSkillManager().setCurrentLevel(Skill.RANGED, 25, false);
+  await h.talk(boosted, boosted.npc);
+  assert.ok(!messages(boosted).some((text) => /Ranged level/.test(text)), "a boost meets the requirement");
 });
 
 test("Lathas completes the quest once 'For now, I thank you' is continued, then carries on (t5954-5985)", async (t) => {
@@ -328,7 +333,7 @@ test("The Mysterious Voice is an npc_say line in the pass from the bridge on (t6
   t.after(() => { Math.random = random; });
   const voice = () => {
     f.messages.length = 0;
-    h.PM.emitPlayerProcess({ player: f.player });
+    require("../dist/game/model/areas/AreaManager").AreaManager.process(f.player); // the pass's Area, as Player.process runs it
     return f.messages.filter((m) => m.type !== undefined).map((m) => [m.type, m.text]);
   };
   assert.deepEqual(voice(), [[h.core.ChatType.NPC_SAY, "Mysterious Voice|Join us..."]]);
@@ -430,11 +435,23 @@ test("Koftik outside after the quest: his own page's lines; a lost Iban's staff 
   assert.ok(!kept.said.some((line) => /found this by the way/.test(line)), "no second staff while one is held");
   assert.equal(count(kept, STAFF), 1);
 
+  // An upgraded (u) staff counts as the staff: no replacement.
+  const upgraded = actor(t, "outside", 11);
+  upgraded.player.getInventory().add(new core.Item(12658, 1), false);
+  await h.talk(upgraded, upgraded.npc);
+  await until(upgraded, "I'm good... just keeping an eye out.");
+  await h.continueLine(upgraded);
+  for (let i = 0; i < 4; i++) h.tick(upgraded);
+  assert.ok(!upgraded.said.some((line) => /found this by the way/.test(line)), "the (u) staff is the staff");
+
+  // A lost staff comes back broken (Wiki: Iban's staff, Reobtaining), to be repaired by the Dark Mage.
+  const BROKEN = 1410;
   const lost = actor(t, "outside", 11);
   await h.talk(lost, lost.npc);
   await until(lost, "I found this by the way. I guess you'll be wanting it back.");
   await until(lost, "Koftik gives you a staff.");
-  assert.deepEqual(boxItems(lost), [STAFF]);
-  assert.equal(count(lost, STAFF), 1);
+  assert.deepEqual(boxItems(lost), [BROKEN]);
+  assert.equal(count(lost, BROKEN), 1);
+  assert.equal(count(lost, STAFF), 0);
   await until(lost, "Thanks Koftik.");
 });

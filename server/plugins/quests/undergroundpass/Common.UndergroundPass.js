@@ -103,6 +103,9 @@ const ITEM = Object.freeze({
   DWARF_BREW: 1501, // upassdwarfbrew
   ASHES: 1502, // ibans_ashes (only shown in a box)
   STAFF: 1409, // ibanstaff
+  BROKEN_STAFF: 1410, // Iban's staff (broken): Koftik's replacement (Wiki: Iban's staff, Reobtaining)
+  /** Every carried form of the staff (cache: 1409, 1410, (u) 12658, (o) 33330/33333, (u) (o) 33332; no placeholders). */
+  STAFF_FORMS: Object.freeze([1409, 1410, 12658, 33330, 33332, 33333]),
   STEEL_ARROW: 886,
   STEEL_UNLIT: 2534, // steel_unlitarrow
   STEEL_LIT: 2535, // steel_litarrow
@@ -332,6 +335,33 @@ function createCommon(api) {
       fn(player);
     }));
   }
+  /**
+   * The pass as one Area, so its per-tick checks (the Mysterious Voice, the traps underfoot) run only for players
+   * in it: the upper pass and the maze (x 2370-2500, y 9550-9950), the lower lair west of them (x 2300-2369,
+   * y 9581-9950, clear of Song of the Elves' area at y 9570-9580) and Iban's lair (plane 1). Areas run after
+   * movement, as the process hook did.
+   */
+  const passTicks = [];
+  const { Area, Boundary } = api.core;
+  if (Area && Boundary && typeof api.registerArea === "function") {
+    class PassArea extends Area {
+      process(actor) {
+        if (!actor?.isPlayer?.()) return;
+        const player = actor.getAsPlayer();
+        for (const fn of passTicks) fn(player);
+      }
+    }
+    api.registerArea(new PassArea([
+      new Boundary(2370, 2500, 9550, 9950, 0), new Boundary(2300, 2369, 9581, 9950, 0), new Boundary(2100, 2200, 4540, 4760, 1),
+    ]));
+  }
+  /** Runs fn(player) each tick for every player in the pass. */
+  const onPassTick = (fn) => passTicks.push(fn);
+
+  /** A world change undone on the world's clock: it runs whether or not the player is still logged in. */
+  function worldLater(ticks, fn) {
+    TaskManager.submit(new CountdownTask({ unit: "underground-pass:world" }, ticks, fn));
+  }
   const anim = (mobile, id) => mobile.performAnimation(new Animation(id));
   // Graphic(id, delay, height) reads heights 0-2 as a Priority, so a ground-level one passes no height.
   const gfx = (mobile, id, height = 0, delay = 0) =>
@@ -352,7 +382,9 @@ function createCommon(api) {
    * The quest's fighters spawn as their multinpc base ids (upass_paladin1-3, kalrag, the demons, ibanmonk), whose
    * definitions carry no monsters-complete stats: those are keyed on the shown ids. Without them the base ids
    * fight with a max hit of 1 and never aggress, so each base id takes its shown form's combat fields once the
-   * definitions are loaded (each spawn copies them again; eight small copies).
+   * definitions are loaded (each spawn copies them again; eight small copies). The definitions carry no
+   * per-id alias to another id's stats, and NPC.setCombatOverride has no aggression, so this follows Animal
+   * Magnetism's trees (Items.AnimalMagnetism.js, Object.assign on NpcDefinition.forId).
    */
   const SHOWN_FORM = new Map([
     [9210, 8987], [9211, 8988], [9212, 8989], [9216, 8993], [9217, 8994], [9218, 8995], [9219, 8996], [9220, 8997],
@@ -380,7 +412,7 @@ function createCommon(api) {
     quest: () => quest,
     stage, advance, bits, hasBit, setBit, koftik, sendBits, orbsDestroyed, badgesThrown, dollElements, login,
     has, freeSlots, replaceInSlot, play, chain, mesbox, itemBox, doubleBox, menu, closeChat,
-    later, anim, gfx, sound, message, moveTo, fade, minimap, questComplete, inheritCombat, SHOWN_FORM,
+    later, worldLater, onPassTick, anim, gfx, sound, message, moveTo, fade, minimap, questComplete, inheritCombat, SHOWN_FORM,
   };
 }
 

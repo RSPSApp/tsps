@@ -257,3 +257,37 @@ test("the railing used on the boulder pushes it as Push does (Quest Helper's ste
   settle(g, 10);
   assert.equal(upass().getStage(g.player), STAGE.BOULDER);
 });
+
+test("the shortcut gate wants 50 Thieving (Wiki: Gate (Underground Pass Shortcut)); below it, no loc change", async (t) => {
+  const { Skill } = H.core;
+  const low = player(t, { at: [2405, 9620, 0] });
+  low.player.getSkillManager().setCurrentLevel(Skill.THIEVING, 49, true);
+  await H.objectOption(low, 3268, [2404, 9620]);
+  settle(low, 6);
+  assert.ok(texts(low).includes(TEXT.SHORTCUT_LEVEL));
+  assert.ok(!texts(low).includes(TEXT.PICKLOCK));
+  assert.ok(!H.callsNamed(low, "sendObject").some((call) => call.args[0]?.getId?.() === 3269), "no open gate");
+  assert.ok(low.player.getLocation().getX() >= 2404, "not through the gate");
+
+  const ok = player(t, { at: [2405, 9620, 0] });
+  ok.player.getSkillManager().setMaxLevel?.(Skill.THIEVING, 50);
+  ok.player.getSkillManager().setCurrentLevel(Skill.THIEVING, 50, true);
+  await H.objectOption(ok, 3268, [2404, 9620]);
+  settle(ok, 6);
+  assert.ok(texts(ok).includes(TEXT.PICKLOCK));
+  assert.ok(ok.player.getLocation().getX() < 2404, `through the gate: ${H.xy(ok.player.getLocation())}`);
+});
+
+test("the rockpile by the well's landing and the cave out move the player (older plugin's landings; Ours)", async (t) => {
+  for (const [x, y] of [[2423, 9661], [2438, 9607]]) H.core.RegionManager.loadMapFiles(x, y);
+  const f = player(t, { at: [2423, 9660, 0] });
+  await H.objectOption(f, 3307, [2423, 9661]);
+  settle(f, 3);
+  assert.ok(texts(f).includes(TEXT.ROCKPILE));
+  assert.deepEqual(H.xy(f.player.getLocation()), [2420, 9667, 0]);
+
+  const g = player(t, { stage: STAGE.COMPLETE, at: [2439, 9607, 0] });
+  await H.objectOption(g, 3224, [2438, 9607]);
+  settle(g, 3);
+  assert.deepEqual(H.xy(g.player.getLocation()), [2428, 9607, 0]);
+});

@@ -1056,7 +1056,7 @@ function register(api, common) {
   // Traps underfoot: the grid's cells, the spear traps and the flat rocks. Checked on every tile the
   // player's step crossed this tick, so a run step over a trap sets it off too (t1695).
   const lastTile = new WeakMap();
-  api.onPlayerProcess(({ player }) => stepped(player));
+  common.onPassTick(stepped);
 
   function inPass(at) {
     return at.getZ() === PLANE && at.getX() >= PASS_BOUNDS.minX && at.getX() <= PASS_BOUNDS.maxX

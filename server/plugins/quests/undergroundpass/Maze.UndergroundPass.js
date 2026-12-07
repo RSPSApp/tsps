@@ -30,6 +30,8 @@ const LOC = Object.freeze({
   WELL: 3305, // bloodwell_upass
   DOORS: [3220, 3221], // cavetempledoor2l/r
   OLD_CRATES: [356, 357, 358], // crate_old, crate2_old, crate3_old by the paladins
+  ROCKPILE: 3307, // mudpile_upass "Rockpile", Climb, by the well's landing
+  LAST_OUT: 3224, // upass_last_out "Cave", Enter
 });
 
 const SEQ = Object.freeze({
@@ -44,7 +46,12 @@ const SEQ = Object.freeze({
   LONGCRAWL: 2796, // human_longcrawl
 });
 
+/** Wiki: Gate (Underground Pass Shortcut), Thieving info level 50. */
+const SHORTCUT_THIEVING = 50;
+
 const TEXT = Object.freeze({
+  ROCKPILE: "You climb over the rocks.",
+  SHORTCUT_LEVEL: `You need a Thieving level of ${SHORTCUT_THIEVING} to pick this lock.`,
   CRATE_FOOD: "You search the crate and find some food.",
   CRATE_FULL: "You search the crate and find some food but you don't have enough room to take it.",
   CRATE_EMPTY: "You search the crate but find nothing of interest.",
@@ -190,10 +197,14 @@ function register(api, common) {
    * t2489 (cell gate) and t2966 (shortcut gate): the line and lockeddoor, then a tick later an invisible
    * wall on the gate's tile and the open gate drawn across it, the door sounds, 3 Thieving XP and the
    * step through; two ticks after that the gate is back. Wiki: the cell lock is on a success chart
-   * (128-400) and the shortcut gate wants 50 Thieving yet always opens at 48; neither page nor capture
-   * shows a failure, so the lock always gives.
+   * (128-400); the shortcut gate "require[s] 50 Thieving to successfully unlock" (Wiki: Gate (Underground
+   * Pass Shortcut)). Neither page nor capture shows a failure, so the lock always gives at the level.
    */
   function picklock(player, object, location) {
+    if (object.getId() === LOC.SHORTCUT_GATE && player.getSkillManager().getCurrentLevel(Skill.THIEVING) < SHORTCUT_THIEVING) {
+      // Ours: the refusal's words (the older plugin's; no capture or Wiki text), before any loc change.
+      return common.message(player, TEXT.SHORTCUT_LEVEL);
+    }
     const rotation = object.getFace?.() ?? 0;
     const type = object.getType?.() ?? 0;
     const gateTile = [location.x, location.y];
@@ -214,7 +225,8 @@ function register(api, common) {
       { sound: SOUND.grate_close, delay: 50 },
       { walk: [destination], arrive: true },
     ], object);
-    common.later(player, 3, () => {
+    // On the world's clock: the gate is everyone's, so a logout mid-step must not leave it open.
+    common.worldLater(3, () => {
       ObjectManager.deregister(openGate, true);
       ObjectManager.register(new GameObject(object.getId(), new Location(location.x, location.y, z), type, rotation, null), true);
     });
@@ -234,8 +246,21 @@ function register(api, common) {
       { msg: TEXT.MUD },
       { tele: MUD_LANDING },
     ]);
-    common.later(player, 4, () => ObjectManager.register(new GameObject(LOC.MUD, new Location(location.x, location.y, z), type, rotation, null), true));
+    common.worldLater(4, () => ObjectManager.register(new GameObject(LOC.MUD, new Location(location.x, location.y, z), type, rotation, null), true));
   }
+
+  /**
+   * Ours throughout (no capture, no Wiki text): the older plugin's landings for the rockpile by the well's landing
+   * (2423,9660 <-> 2420,9667) and the cave out (to 2428,9607), and the rockslides' line for the rockpile.
+   */
+  const ROCKPILE_SOUTH = [2423, 9660];
+  const ROCKPILE_NORTH = [2420, 9667];
+  const LAST_OUT_LANDING = [2428, 9607];
+  function climbRockpile(player) {
+    common.message(player, TEXT.ROCKPILE);
+    common.moveTo(player, player.getLocation().getY() < 9664 ? ROCKPILE_NORTH : ROCKPILE_SOUTH);
+  }
+  const enterLastOut = (player) => common.moveTo(player, LAST_OUT_LANDING);
 
   /** Wiki transcript: the way back up is a line and the mud's tile (no capture). */
   function climbCave(player) {
@@ -508,7 +533,7 @@ function register(api, common) {
 
   // ---- hooks -----------------------------------------------------------------------------------
   const CLICK_IDS = new Set([LOC.CRATE, ...LOC.PIPE_BLOCKED, LOC.PIPE, LOC.CELL_GATE, LOC.SHORTCUT_GATE, LOC.CAVE,
-    LOC.LEDGE, LOC.BRIDGE, LOC.CAGE, LOC.SMASHED_CAGE, ...LOC.TUNNELS, LOC.WELL, ...LOC.DOORS]);
+    LOC.LEDGE, LOC.BRIDGE, LOC.CAGE, LOC.SMASHED_CAGE, ...LOC.TUNNELS, LOC.WELL, ...LOC.DOORS, LOC.ROCKPILE, LOC.LAST_OUT]);
 
   // Ahead of the generic hooks: plain "Door"/"Gate"/"Crate" handlers elsewhere would claim these first.
   api.onBeforeObjectInteraction((event) => {
@@ -533,6 +558,8 @@ function register(api, common) {
       case LOC.CAGE: return searchCage(player);
       case LOC.SMASHED_CAGE: return searchRemains(player);
       case LOC.WELL: return searchWell(player);
+      case LOC.ROCKPILE: return climbRockpile(player);
+      case LOC.LAST_OUT: return enterLastOut(player);
       default:
         if (LOC.PIPE_BLOCKED.includes(objectId)) return common.mesbox(player, TEXT.PIPE_BLOCKED);
         if (LOC.TUNNELS.includes(objectId)) return passTunnel(player, location);

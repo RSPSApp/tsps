@@ -519,13 +519,27 @@ function register(api, common) {
   // ---- the temple --------------------------------------------------------------------------
   const robed = (player) => wearing(player, ITEM.ZAMORAK_TOP) && wearing(player, ITEM.ZAMORAK_BOTTOM);
 
-  /** Moves the player a tile or two through the doorway, clipping aside, as live's walk does. */
+  /** Players stepping through the doorway: whether they had the (saved) clipping flag before. */
+  const IGNORE_CLIPPING = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
+  const steppingThrough = new WeakMap();
+  function endStep(player) {
+    if (!steppingThrough.has(player)) return;
+    if (!steppingThrough.get(player)) player.removeFlag?.(IGNORE_CLIPPING);
+    steppingThrough.delete(player);
+  }
+
+  /**
+   * Moves the player a tile or two through the doorway, clipping aside, as live's walk does. The flag is a
+   * saved one, so it is taken back on logout too (as Darkness of Hallowvale's stepAcross does).
+   */
   function stepThrough(player, to) {
     const queue = player.getMovementQueue();
-    player.setFlag?.("movement:ignore-clipping", true);
+    endStep(player);
+    steppingThrough.set(player, player.hasFlag?.(IGNORE_CLIPPING) === true);
+    player.setFlag?.(IGNORE_CLIPPING, true);
     queue.reset();
     queue.addSteps(at(to));
-    common.later(player, 3, () => player.removeFlag?.("movement:ignore-clipping"));
+    common.later(player, 3, () => endStep(player));
   }
 
   /** t5708-5743, and the Wiki's refusals. */
@@ -727,6 +741,7 @@ function register(api, common) {
   });
   api.onItemOnObject(itemOnObject);
   api.onPlayerLogout(({ player }) => {
+    endStep(player);
     const settle = throwing.get(player);
     throwing.delete(player);
     settle?.();

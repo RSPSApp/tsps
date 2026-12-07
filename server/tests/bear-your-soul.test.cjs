@@ -266,7 +266,7 @@ test('Bear Your Soul: library book, Aretha, crypt dig and Key Master repair', ()
   assert.equal(h.items.get(SOUL_BEARER), 1);
   // Once done, Talk-to plays the post-quest greeting.
   assert.equal(h.keyMasterTalk(), true);
-  assert.deepEqual(h.transcripts.at(-1), { npcId: KEY_MASTER, page: 'Key Master', variant: 'standard-dialogue' });
+  assert.deepEqual(h.transcripts.at(-1), { npcId: KEY_MASTER, page: 'Key Master', variant: 'after-bear-your-soul' });
 
   // A lost soul bearer can be dug up and repaired again.
   h.items.set(SOUL_BEARER, 0);

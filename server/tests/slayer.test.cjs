@@ -591,7 +591,10 @@ for (const { standard, wilderness, masterId, expectedPoints, expectedStreak } of
     assert.equal(task.masterId, masterId);
     assert.ok(task.count > 0);
     assert.equal(varbit(player, "slayer_points"), 0);
+    emitted.length = 0;
     Tasks.complete(player, task);
+    assert.deepEqual(emitted.filter(([name]) => name === "slayer:points-earned").map(([, payload]) => [payload.player, payload.points]),
+      expectedPoints > 0 ? [[player, expectedPoints]] : [], "the points event only when points were granted (a league's Earn some Slayer points)");
     assert.equal(Tasks.current(player), null, "completion clears the held task");
     const own = masterId === 7 ? "slayer_wilderness_tasks_completed" : "slayer_tasks_completed";
     const other = masterId === 7 ? "slayer_tasks_completed" : "slayer_wilderness_tasks_completed";

@@ -632,6 +632,8 @@ test("each pickaxe swings its own animation", () => {
     [ItemIds.GILDED_PICKAXE]: 8313, [ItemIds.DRAGON_PICKAXE_3]: 642, [ItemIds._3RD_AGE_PICKAXE]: 7283,
     [ItemIds.DRAGON_PICKAXE_OR_]: 8346, [ItemIds.DRAGON_PICKAXE_OR__3]: 8887, [ItemIds.DRAGON_PICKAXE_OR__5]: 11833,
     [ItemIds.INFERNAL_PICKAXE_OR_]: 11831, [ItemIds.INFERNAL_PICKAXE_OR__3]: 11832,
+    // Infernal Gathering's Trailblazer pickaxe (custom item 50004) swings the crystal pickaxe's.
+    50004: 8347,
     [ItemIds.INFERNAL_PICKAXE_UNCHARGED_]: 4482, [ItemIds.INFERNAL_PICKAXE_UNCHARGED__2]: 11831,
     [ItemIds.INFERNAL_PICKAXE_UNCHARGED__4]: 11832, [ItemIds.CRYSTAL_PICKAXE_INACTIVE_]: 8347,
   };

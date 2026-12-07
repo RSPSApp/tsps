@@ -2,10 +2,10 @@
 quest: Fight Arena
 key: fight_arena
 status: passed
-tested: 2026-10-23
+tested: 2026-12-06
 tester: agent
-model:
-commit:
+model: claude-opus-5-5
+commit: 940d547efe
 cache: osrs-241_2026-10-20
 start: checkpoint
 travel:
@@ -45,9 +45,23 @@ Khazard's defeat.
 
 ## Findings
 
-None recorded.
+- **fixed** The armour chest gave the pieces at once with a game message. Live (local 1001680 ticks
+  7009-7013, local 1002138 ticks 11338-11344) plays `human_openchest` and the open sound (52), both delay 10,
+  with varbit `busy` 1; the next tick swaps the chest to its open form (76),
+  gives both pieces in a two-item box "You search the chest and find a helmet and platebody." with the close
+  (51, delay 45) and take (2582) sounds, and shuts it two ticks later. The locked chest, a full bag, the
+  locked arena door and the prison gates were game messages where the Wiki shows boxes; keys on the wrong
+  cell are the player's own line. `busy` goes back to 0 when the box closes.
+- **open** The quest journal text is ours: no capture opens it.
 
 ## Runs
+
+### 2026-12-06 · agent · claude-opus-5-5
+
+- **Start:** checkpoint, stage 1 set with `::quest`, placed beside the armour chest with `::tele`.
+- **Route:** searched the armour chest only; the rest of the quest was checked by its test files, not played.
+- **Result:** varp 17 1 -> 2; Khazard helmet and armour taken; chest 75 -> 76 -> 75; box text as live.
+- **Not checked:** a full playthrough, the fights, rewards, relog.
 
 ### 2026-10-23 · agent · model not recorded
 

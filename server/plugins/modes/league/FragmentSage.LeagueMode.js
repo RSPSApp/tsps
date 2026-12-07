@@ -75,13 +75,18 @@ function inBox(location, box) {
   return x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY && (box.z === undefined || z === box.z) && (box.minZ === undefined || z >= box.minZ);
 }
 
+/** Whether the crystal can return to `from`: not one of the Wiki's `noRecall` places (Trailblazer Reloaded's crystal shares them). */
+function recallAllowed(from) {
+  return !effects().noRecall.some((box) => inBox(from, box));
+}
+
 /**
  * `teleport:landed`: a Shattered character remembers where a teleport began, unless in an instance or
  * a place the crystal can't return to. The crystal's own teleport counts too, so a second
  * Teleport-back returns to where the first was used.
  */
 function rememberTeleport({ player, from, fromInstance }) {
-  if (!isShattered(player) || fromInstance || !from || effects().noRecall.some((box) => inBox(from, box))) return;
+  if (!isShattered(player) || fromInstance || !from || !recallAllowed(from)) return;
   player.setAttribute(RECALL_ATTRIBUTE, { x: from.getX(), y: from.getY(), z: from.getZ() });
 }
 
@@ -163,4 +168,5 @@ module.exports = function attach(api) {
   api.onItemAction("Portable waystone", { Teleport: waystone });
 };
 
+module.exports.recallAllowed = recallAllowed;
 module.exports._test = { grantItems, holds, rememberTeleport, teleportBack, checkMemory, goToWaystone, waystoneMenu, RECALL_ATTRIBUTE };

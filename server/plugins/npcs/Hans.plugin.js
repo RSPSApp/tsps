@@ -26,6 +26,8 @@ function fillAge(api, request) {
     Math.max(0, Math.floor((Date.now() - player.getCreationDate().getTime()) / DAY_MS))];
   request.text = AGE_LINE.replace(/\[amount\]/g, () => amounts.shift());
   request.before = () => {
+    // A league's "Talk to Hans and have him tell you how old you are": both the Talk-to question and the Age option reach this line.
+    api.emitCustomEvent("hans:age-told", { player });
     const location = player.getLocation();
     if (player.getPrivateArea() === null && (location.getX() >> 6) === 50 && (location.getY() >> 6) === 50) {
       api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: AGE_TASK });

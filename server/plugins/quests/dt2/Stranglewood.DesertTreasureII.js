@@ -76,6 +76,11 @@ module.exports = function createStranglewood(api, ctx) {
     const [at, value] = String(p.getAttribute(STEP) ?? "").split(":").map(Number);
     return at === progress(p) ? value || 0 : 0;
   }
+  /** Saved: the key went to Kasonde (46) and the argument hasn't ended yet. */
+  const KEY_GIVEN = "desert-treasure-ii:temple-key-given";
+  function keyGiven(p) {
+    return progress(p) === 18 && (stepValue(p) >= 46 || p.getAttribute(KEY_GIVEN) === true);
+  }
 
   // ------------------------------------------------------------------ the ruins
 
@@ -156,13 +161,25 @@ module.exports = function createStranglewood(api, ctx) {
    */
   function enterArena(p) {
     const at = progress(p);
-    if (!inChapter(p, "vardorvis") || (at !== 16 && !(at === 17 && !has(p, I.TEMPLE_KEY_3)))) return false;
-    p.getMovementQueue?.().reset?.();
-    ghorrock.fadeOut(p);
-    if (at !== 16) {
-      nextTicks(p, ARENA_SCENE.fadeTicks, () => enterSite(p));
+    if (!inChapter(p, "vardorvis")) return false;
+    // Wiki: "If you die at the same time as Vardorvis or die before picking up the key, it can still
+    // be found by searching the rocks." So can a key lost later, until Kasonde has it.
+    if ((at === 17 || at === 18) && !has(p, I.TEMPLE_KEY_3) && !keyGiven(p)) {
+      if (p.getInventory().getFreeSlots() < 1) {
+        p.sendMessage("You need inventory space for the Temple key.");
+        return true;
+      }
+      p.getInventory().adds(I.TEMPLE_KEY_3, 1);
+      if (at === 17) {
+        p.setAttribute(keys.VARDORVIS_PROGRESS, 18);
+        syncNativeProgress(p);
+      }
+      p.sendMessage("You search the rocks and recover the Temple key.");
       return true;
     }
+    if (at !== 16) return false;
+    p.getMovementQueue?.().reset?.();
+    ghorrock.fadeOut(p);
     nextTicks(p, ARENA_SCENE.fadeTicks, () => {
       setCutsceneInterface(p, true);
       const [vx, vy] = ARENA_SCENE.vardorvisTile;
@@ -241,6 +258,7 @@ module.exports = function createStranglewood(api, ctx) {
     // rsprox 1703 [3971]: objectbox (193) with the key, and 44 -> 46.
     if (has(p, I.TEMPLE_KEY_3)) p.getInventory().deleteNumber(I.TEMPLE_KEY_3, 1);
     event.box = { items: [I.TEMPLE_KEY_3] };
+    p.setAttribute(KEY_GIVEN, true);
     setStep(p, 46);
     return true;
   }
@@ -393,7 +411,7 @@ module.exports = function createStranglewood(api, ctx) {
   api.onCustomEvent("npc-drops:roll", templeKeyDrop);
 
   return {
-    STEP, setStep, stepValue, ruinsAction, guardTemple, templeCleared, templeKasondeTile,
+    STEP, KEY_GIVEN, setStep, stepValue, keyGiven, inCutscene: (p) => !!owned(p).cutsceneKasonde, ruinsAction, guardTemple, templeCleared, templeKasondeTile,
     enterArena, arenaOf, keyAction, keyLine, kasondeCutscene, kasondeFight, ambush, startPursuerMeeting, endPursuerMeeting,
   };
 };

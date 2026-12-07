@@ -5862,7 +5862,8 @@ module.exports = function registerDesertTreasureII(api) {
     if (inChapter(p, "vardorvis") && objectId === O.ENTRY_21
       && Math.abs(location.x - 1174) <= 2 && Math.abs(location.y - 3428) <= 2) {
       const progress = Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0;
-      if ((progress >= 13 && progress <= 16) || (progress === 18 && has(p, I.TEMPLE_KEY_3)) || progress >= 19) {
+      if ((progress >= 13 && progress <= 16) || (progress === 18 && (has(p, I.TEMPLE_KEY_3) || stranglewood.keyGiven(p)))
+        || progress >= 19) {
         enterStranglewoodTemple(p);
         return true;
       }
@@ -6865,7 +6866,7 @@ module.exports = function registerDesertTreasureII(api) {
       const area = p.getAttribute(ATTR_STRANGLEWOOD_TEMPLE);
       // The key went to Kasonde at icxaam (Stranglewood.DesertTreasureII.js); a save from before that
       // still holds it here.
-      const keyGiven = stranglewood.stepValue(p) >= 46 || has(p, I.TEMPLE_KEY_3);
+      const keyGiven = stranglewood.keyGiven(p) || has(p, I.TEMPLE_KEY_3);
       if (!(area instanceof StranglewoodTempleArea) || area.isDestroyed() || !keyGiven) {
         event.handled = true;
         event.end = true;
@@ -6875,6 +6876,7 @@ module.exports = function registerDesertTreasureII(api) {
       const owned = spawned.get(p);
       if (owned?.templeKasonde) { api.removeNpc(owned.templeKasonde); owned.templeKasonde = null; }
       p.setAttribute(VARDORVIS_PROGRESS, 19);
+      p.setAttribute(stranglewood.KEY_GIVEN, null);
       // rsprox 1703 [3997-3999]: a fade, then the fight in a new copy with Kasonde (12262) 5 tiles north.
       stranglewood.kasondeFight(p, (fightArea, tile) => spawnTempleKasonde(p, fightArea, tile));
     }
@@ -6989,6 +6991,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.persistAttribute(INSTANCE_EXIT, null);
   api.persistAttribute(GOLEM_FOUND, 0);
   api.persistAttribute(VARDORVIS_PROGRESS);
+  api.persistAttribute("desert-treasure-ii:temple-key-given"); // Stranglewood.DesertTreasureII.js KEY_GIVEN
   api.persistAttribute(STRANGLEWOOD_CITY_ENTERED);
   api.persistAttribute(ATTR_SMITH_INTRO);
   api.persistAttribute(STATUES_PLACED);
@@ -7143,6 +7146,24 @@ module.exports = function registerDesertTreasureII(api) {
   });
   api.registerArea(infection.createArea());
   api.onCombatHitResolved(infection.hitResolved);
+  /**
+   * DT2's scenes end from their own last lines: Escape (interface:close) or a world click that
+   * dropped the chat would leave the player in the scene, its camera, hidden minimap and tabs.
+   * As Temple of the Eye's protectScene: while a scene's chat is up, nothing closes it.
+   */
+  function inDt2Scene(p) {
+    return p.getAttribute("desert-treasure-ii:vault-scene") === true // Opening.DesertTreasureII.js VAULT_SCENE
+      || !!p.__dt2BoardingScene // Scar.DesertTreasureII.js boardingScene
+      || stranglewood?.inCutscene?.(p) === true
+      || p.getAttribute("desert-treasure-ii:final-altar-scene") === true;
+  }
+  function protectDt2Scene(event) {
+    const p = event?.player;
+    if (p && inDt2Scene(p) && p.getDialogueManager?.().isActive?.()) event.handled = true;
+  }
+  api.onCustomEvent("interface:close", protectDt2Scene);
+  api.onCustomEvent("player:world-input", protectDt2Scene);
+
   stranglewood = require("../dt2/Stranglewood.DesertTreasureII")(api, {
     I, N, inChapter, has, syncNativeProgress, markBossStarted, showChapterTitle, ghorrock, nextTicks, infection,
     copyTemple: copyStranglewoodTemple,

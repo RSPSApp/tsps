@@ -7306,6 +7306,22 @@ test('DT2 Stranglewood infection grips, then retreats at 100 to the last ingredi
   } finally { Math.random = random; }
 });
 
+test('DT2 Stranglewood infection retreat leaves a player who teleported out during the fade', () => {
+  const random = Math.random;
+  try {
+    const rig = dt2InfectionRig();
+    rig.infection.areaEnter(rig.player);
+    Math.random = () => 0.99;
+    for (let i = 0; i < 34; i++) rig.hit(3);
+    assert.equal(rig.messages.at(-1), "<col=e00a19>You're almost overwhelmed by the Strangler infection, but you manage to retreat!");
+    const moves = rig.moves.length;
+    rig.tick(2);
+    rig.infection.areaLeave(rig.player); // a teleport out lands before the move
+    rig.tick(10);
+    assert.equal(rig.moves.length, moves, 'not pulled back into the Stranglewood');
+  } finally { Math.random = random; }
+});
+
 test('DT2 Stranglewood strange shrines restore run energy while the chapter needs them', () => {
   const rig = dt2InfectionRig();
   assert.deepEqual(rig.infection.SHRINE_LOCS, [49553, 49548]);
@@ -9965,6 +9981,41 @@ test('Desert Treasure II fights the boss plugin Vardorvis at the ritual site and
   handlers.ground.forEach(h => h(pickup));
   assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'), 18, 'picking it up sends 44');
   assert.equal(counts.get(I.VARDORVIS_MEDALLION) ?? 0, 0, 'Vardorvis does not skip the Temple key and Kasonde aftermath');
+  // Wiki: a key not picked up, or lost later, "can still be found by searching the rocks" (no second fight).
+  const enteredBefore = entered.length;
+  counts.set(I.TEMPLE_KEY_3, 0);
+  attrs.set('desert-treasure-ii:vardorvis-progress', 17);
+  assert.equal(rocks(), true);
+  ticks(25);
+  assert.equal(entered.length, enteredBefore, 'no second Vardorvis');
+  assert.equal(counts.get(I.TEMPLE_KEY_3), 1, 'the rocks give the key back');
+  assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'), 18);
+  counts.set(I.TEMPLE_KEY_3, 0);
+  assert.equal(rocks(), true);
+  assert.equal(counts.get(I.TEMPLE_KEY_3), 1, 'a key lost at 18 comes back too');
+  counts.set(I.TEMPLE_KEY_3, 0);
+  attrs.set('desert-treasure-ii:temple-key-given', true);
+  rocks();
+  assert.equal(counts.get(I.TEMPLE_KEY_3), 0, 'not once Kasonde has it (saved over a relog)');
+});
+
+test('Desert Treasure II scenes refuse Escape and world clicks while their chat is up', () => {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+  const attrs = new Map();
+  let active = true;
+  const p = { getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getDialogueManager: () => ({ isActive: () => active }) };
+  const close = (name) => { const event = { player: p, handled: false }; handlers.custom.get(name).forEach(h => h(event)); return event.handled; };
+  assert.equal(close('interface:close'), false, 'outside a scene a close is a close');
+  for (const [key, set] of [['vault', () => attrs.set('desert-treasure-ii:vault-scene', true)],
+    ['boarding', () => { p.__dt2BoardingScene = {}; }], ['altar', () => attrs.set('desert-treasure-ii:final-altar-scene', true)]]) {
+    attrs.clear(); p.__dt2BoardingScene = null;
+    set();
+    assert.equal(close('interface:close'), true, `${key}: Escape keeps the scene's chat`);
+    assert.equal(close('player:world-input'), true, `${key}: so does a world click`);
+  }
+  active = false;
+  assert.equal(close('interface:close'), false, 'with no chat up there is nothing to protect');
 });
 
 test('Desert Treasure II enters the Scar through the Catalytic Guardian and requires the six opening demons', () => {
@@ -11335,6 +11386,7 @@ test('DT2 Lassar: Ketla hand-ins show their item boxes and give the plain fragme
   h.give(I.SHADOW_BLOCKER_SCHEMATIC);
   assert.deepEqual(h.emit('npc-dialogue:action', { player, npcId: N.KETLA, stepId: 'tOep7b' }).box, { items: [I.SHADOW_BLOCKER_SCHEMATIC] });
   assert.equal(h.counts.get(I.SHADOW_BLOCKER_SCHEMATIC), 0);
+  assert.equal(h.state().blockerDesigned, true, 'saved with the deletion, so a logout keeps it');
   h.advance(1);
   assert.equal(h.state().blockerDesigned, true, 'the varbit follows a tick later');
 });

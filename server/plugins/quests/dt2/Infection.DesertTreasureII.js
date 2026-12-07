@@ -226,6 +226,8 @@ module.exports = function createInfection(api, ctx) {
       ghorrock.fadeOut(p);
     });
     nextTicks(p, RETREAT.move, () => {
+      // A teleport out during the fade ends the retreat there: it must not pull the player back.
+      if (!inside.has(p)) return;
       ctx.leaveTemple?.(p);
       const [x, y, dx, dy] = CHECKPOINTS[checkpoint(p)];
       p.getCombat?.()?.reset?.();
@@ -236,7 +238,7 @@ module.exports = function createInfection(api, ctx) {
     nextTicks(p, RETREAT.hud, () => {
       s.retreating = false;
       if (inForest(p.getLocation?.())) inside.add(p);
-      showHud(p);
+      if (inside.has(p)) showHud(p);
     });
   }
 

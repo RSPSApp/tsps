@@ -232,13 +232,32 @@ test("the sapphire chest is lock 809 and gives its key in an objectbox", () => {
   assert.deepEqual(t.scripts.at(-1).args, [(809 << 16) | 1, (809 << 16) | 4, 6, 3413, 1]);
   t.answer(214013);
   assert.equal(t.state(), 26);
-  assert.equal(t.inventory.getAmount(28416), 0, "the key comes a tick later");
+  assert.equal(t.inventory.getAmount(28416), 1, "the key comes with the step, so a logout can't lose it");
   t.tick();
   assert.equal(t.inventory.getAmount(28416), 1);
   const box = t.dialogues.at(-1)[0];
   assert.equal(box.kind, "objectbox");
   assert.deepEqual(box.args, [0, 28416, "You unlock the chest and find a sapphire key inside."]);
   assert.ok(t.sounds.some(({ id, delay }) => id === 51 && delay === 45));
+});
+
+test("a full inventory keeps the sapphire lock shut rather than losing its key", () => {
+  const t = setup(24);
+  t.inventory.getFreeSlots = () => 0;
+  t.click(50000, 2980, 6346);
+  assert.equal(t.messages.at(-1), "You need an empty inventory slot to take the key.");
+  assert.notEqual(t.interfaces.at(-1), 809, "the lock doesn't open without room");
+  assert.equal(t.inventory.getAmount(28416), 0);
+  assert.equal(t.state(), 24);
+});
+
+test("a lost sapphire key is still in its chest until the gear chest", () => {
+  const t = setup(28);
+  t.click(50000, 2980, 6346);
+  assert.equal(t.inventory.getAmount(28416), 1, "the chest gives the missing key back");
+  assert.equal(t.state(), 28);
+  t.click(50000, 2980, 6346);
+  assert.equal(t.inventory.getAmount(28416), 1, "only one");
 });
 
 test("the emerald chest asks first, then the ruby lock is 810", () => {

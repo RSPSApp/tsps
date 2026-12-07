@@ -175,14 +175,30 @@ module.exports = function registerSucellusPrison(api) {
     });
   }
 
-  /** The key chests (1703): sounds 2419 x2 and 52, then the key's objectbox with sound 51. */
+  /** Room for one more of `itemId` (`adds` never reports a failure). */
+  function hasRoom(player, itemId) {
+    const inventory = player.getInventory();
+    if (typeof inventory.getAddableAmount === "function") return inventory.getAddableAmount(new api.core.Item(itemId, 1)) >= 1;
+    return (inventory.getFreeSlots?.() ?? 1) > 0;
+  }
+  function roomForKey(player, chest) {
+    if (hasRoom(player, KEYS[chest.key])) return true;
+    player.sendMessage("You need an empty inventory slot to take the key.");
+    return false;
+  }
+
+  /**
+   * The key chests (1703): sounds 2419 x2 and 52, then the key's objectbox with sound 51. The key and
+   * the step are given together, so a logout before the box can't lose the key; only the box waits.
+   */
   function openCodeChest(player, chest) {
+    if (!roomForKey(player, chest)) return;
     openLock(player, chest.key, () => {
-      if (state(player) !== chest.from) return;
+      if (state(player) !== chest.from || !roomForKey(player, chest)) return;
       sound(player, 52, 10);
+      player.getInventory().adds(KEYS[chest.key], 1);
       setState(player, chest.to);
       later(player, 1, () => {
-        player.getInventory().adds(KEYS[chest.key], 1);
         sound(player, 51, 45);
         objectbox(player, KEYS[chest.key], `You unlock the chest and find ${chest.article} ${chest.key} key inside.`);
         if (chest.key === "ruby") spawnAssassin(player, player.getAttribute(AREA));
@@ -453,6 +469,15 @@ module.exports = function registerSucellusPrison(api) {
     }
 
     const chest = CODE_CHESTS[tile?.join(",")];
+    // A key lost after its chest (dropped, destroyed) is still in the chest until the gear chest (50)
+    // takes the keys back; ours, as live's loss isn't captured.
+    if (chest && progress > chest.from && progress < 50 && !has(player, KEYS[chest.key])) {
+      event.handled = true;
+      if (!roomForKey(player, chest)) return true;
+      player.getInventory().adds(KEYS[chest.key], 1);
+      objectbox(player, KEYS[chest.key], `You unlock the chest and find ${chest.article} ${chest.key} key inside.`);
+      return true;
+    }
     if (chest && progress === chest.from && !has(player, KEYS[chest.key])) {
       event.handled = true;
       if (chest.note) {

@@ -1004,8 +1004,10 @@ module.exports = function registerLassar(api, ctx) {
     const found = order.find(([id]) => has(p, id));
     if (!found) return;
     p.getInventory().deleteNumber(found[0], 1);
-    // The varbit follows a tick later (rsprox 1703, 247090).
-    nextTicks(p, 1, () => update(p, { ...found[1], ketlaBriefed: true }));
+    // Saved with the deletion, so a logout can't lose both; the varbits follow a tick later
+    // (rsprox 1703, 247090).
+    p.setAttribute(LASSAR, { ...stateOf(p), ...found[1], ketlaBriefed: true });
+    nextTicks(p, 1, () => update(p, {}));
   }
   function dialogueLine(event) {
     const p = event?.player;

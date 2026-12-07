@@ -58,6 +58,12 @@ From 1703 and Quest Helper (`DesertTreasureII.java:518-521`). Ids are rev 241's.
 
 Newest first.
 
+- **fixed** (2026-12-07, review of #7496) A Temple key lost or not picked up comes back from the
+  rocks (Wiki) instead of a second Vardorvis, and the hand-over to Kasonde is saved; the Ghorrock
+  chest keys come with their step and need a free slot, and a lost one is in its chest until the
+  gear chest; a schematic's hand-in is saved with its deletion; Escape or a world click can't end a
+  scene's chat; the infection retreat doesn't pull back a player who teleported out; the quest
+  Vardorvis uses the Wiki's Defence 180-130 and max hit 30-37.
 - **fixed** (2026-12-07) Ghorrock: the key gates open without keys once the gear chest takes
   them (sound 71, 1703 9779-10222); the arena gate turns into Leave (49139) at the Duke's kill and
   leads to 3039,6432; the west gate opens again in a new instance; the west-room Assassin (12414,

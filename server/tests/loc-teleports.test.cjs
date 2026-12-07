@@ -2039,15 +2039,25 @@ test("all three Taverley Dungeon caves crawl into the Key Master's hall with the
   for (const [id, y] of [[26567, 9846], [26569, 9847], [26568, 9848]]) {
     const entry = data.locs.find((loc) => loc.id === id);
     assert.ok(entry, `cave ${id} has an entry`);
-    assert.deepEqual([entry.x, entry.y, entry.z, entry.anim], [2874, y, 0, 2796], `cave ${id}`);
-    assert.equal(entry.messages[0].text, "You squeeze carefully through the narrow passage.");
+    assert.deepEqual([entry.x, entry.y, entry.z], [2874, y, 0], `cave ${id}`);
     const visit = explorer([2873, y, 0]);
+    const said = [];
+    const sender = visit.player.getPacketSender();
+    visit.player.getPacketSender = () => new Proxy(sender, {
+      get: (target, key) => key === "sendTypedMessage" ? (_type, text) => (said.push([visit.ticks.length - 1, String(text)]), target) : target[key],
+    });
     const request = { player: visit.player, object: locAt(id, 2874, y, 0), objectId: id, clickType: 1, handled: false };
     hooks.object(request);
     assert.equal(request.handled, true, `cave ${id} is taken`);
     runTicks(visit, entry.tick + 2);
     const at = visit.player.getLocation();
     assert.deepEqual([at.getX(), at.getY(), at.getZ()], [1310, 1237, 0], `cave ${id}`);
+    // Recorded (rsprox 1702, 3250, local 1000286): crawl, squeeze line and fade on one tick, the move two ticks later.
+    const tickOf = (line) => visit.ticks.findIndex((entries) => entries.includes(line));
+    const crawl = tickOf("anim 2796");
+    assert.ok(crawl >= 0, `cave ${id} plays the crawl`);
+    assert.equal(tickOf("move 1310,1237,0") - crawl, 2, `cave ${id}: move two ticks after the crawl`);
+    assert.deepEqual(said, [[crawl, "You squeeze carefully through the narrow passage."]], `cave ${id}: the line with the crawl`);
   }
 });
 

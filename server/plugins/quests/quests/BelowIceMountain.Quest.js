@@ -1434,6 +1434,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
       event.handled = true;
       if (!held(player, COINS_ITEM_ID, 25000)) return;
       player.getInventory().deleteNumber(COINS_ITEM_ID, 25000);
+      // Leagues IV's "Pay Atlas to re-train you".
+      api.emitCustomEvent("league:complete-task", { player, id: "pay-atlas-to-re-train-you" });
       startTraining(player);
       return;
     }

@@ -2435,6 +2435,9 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   CKQ; the two named voyages are `charter-ships:arrived` by `fromPort` and `toPort`; Molch Island
   is the Boaty's `lake-molch:travelled` { player, dock }; a polar kebbit is `hunter:success` by its
   `creature` (tracking names no NPC); the red salamander is an ordinary `hunt`.
+- **Below Ice Mountain's re-training** (Trailblazer Reloaded "Pay Atlas to re-train you"): paying Atlas
+  the 25,000 coins for another workout sends `league:complete-task` (Wiki: the task has no
+  recording; the payment is the quest plugin's own coin check).
 - **Farming contracts** (overlay): `farming:contract-completed` { player, completed }, sent when
   Guildmaster Jane takes a finished contract; the tasks ask `completed` to be at least 1, 10 or 50.
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was

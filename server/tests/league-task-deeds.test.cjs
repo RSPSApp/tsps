@@ -5198,3 +5198,17 @@ test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit 
   talk();
   assert.ok(done(f, "prove-yourself-to-ponts"), f.messages.join(" | "));
 });
+
+test("deed: paying Atlas 25,000 coins to train again completes Leagues IV's re-train task; too few coins do not", (t) => {
+  const f = pactsCharacter(t, [3029, 3464, 0], [1, 3]);
+  f.player.setAttribute("league:type", 4);
+  const inventory = f.player.getInventory();
+  const pay = () => PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: core.NpcIdentifiers.ATLAS, stepId: "zwa0Ry", step: { id: "zwa0Ry" }, kind: "action", handled: false });
+  inventory.add(new core.Item(core.ItemIdentifiers.COINS, 24999), false);
+  pay();
+  assert.ok(!done(f, "pay-atlas-to-re-train-you"), "24,999 coins pay for nothing");
+  inventory.add(new core.Item(core.ItemIdentifiers.COINS, 1), false);
+  pay();
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 0, "25,000 taken");
+  assert.ok(done(f, "pay-atlas-to-re-train-you"), `${f.messages}`);
+});

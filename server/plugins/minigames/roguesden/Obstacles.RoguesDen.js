@@ -4,8 +4,8 @@
  * Crossing the maze's obstacles, as the user's recordings show them (docs/rogues-den.md): the
  * contortion bars, the two kinds of ledge, pendulums and blades, the one-way grills, the
  * passageways and disarming a trap. Each is a step list for the Agility obstacle runner, which
- * holds the player meanwhile. A drain the player cannot afford refuses a click (the Wiki's
- * message) and, part-way over or at a pendulum or blade, throws them out of the maze.
+ * holds the player meanwhile. A drain the player cannot afford ends the run (Wiki: Rogues' Den);
+ * only the contortion bars refuse instead, with a message (Wiki: Contortion Bars).
  */
 const Obstacles = require("../../skills/agility/ObstacleRunner.Agility");
 const Common = require("./Common.RoguesDen");
@@ -32,10 +32,6 @@ const PASSAGE_TILES = 4;
 /** An arrival takes its own tick: the obstacle starts on the next one. */
 function settleStep(player) {
   return player.getMovementQueue().didMoveThisCycle() ? [{ wait: 1 }] : [];
-}
-
-function refuse(player, skill) {
-  player.sendMessage(Common.message(skill === "AGILITY" ? "noAgility" : "noThieving"));
 }
 
 function runFor(event) {
@@ -71,7 +67,6 @@ function cross(run, context, steps, options) {
 function ledgeDrain(run) {
   return { run: () => {
     if (run.drain("AGILITY", Common.DATA.drains.ledgeStep)) return;
-    refuse(run.player, "AGILITY");
     Run.leave(run.player, { lead: [{ anim: ANIM.spiked }] });
   } };
 }
@@ -86,7 +81,7 @@ function contortionBars(event) {
   const dy = at.getY() - here.getY();
   if (Math.abs(dx) + Math.abs(dy) !== 1) return true;
   if (Common.level(player, "AGILITY") < Common.DATA.drains.contortionBars) {
-    refuse(player, "AGILITY");
+    player.sendMessage(Common.message("noAgility"));
     return true;
   }
   // The one obstacle that starts on the tick the player reaches it.
@@ -115,10 +110,6 @@ function ledge(event) {
     ? [here.getX(), group.minX, group.maxX, here.getY(), group.minY]
     : [here.getY(), group.minY, group.maxY, here.getX(), group.minX];
   if (lane !== line || (position !== min - 1 && position !== max + 1)) return true;
-  if (Common.level(player, "AGILITY") < Common.DATA.drains.ledgeStep) {
-    refuse(player, "AGILITY");
-    return true;
-  }
   const direction = position < min ? 1 : -1;
   const tiles = Array.from({ length: max - min + 2 }, (_, step) => position + direction * (step + 1));
   const steps = [...settleStep(player), { face: [object.getLocation().getX(), object.getLocation().getY()] }, { wait: 1 }];
@@ -169,7 +160,6 @@ function dive(run, crossing) {
     [ids.wallSaw]: { drain: DATA.drains.wallSaw, spin: LOC_ANIM.saw },
   }[crossing.id];
   if (!run.drain("AGILITY", drain)) {
-    refuse(player, "AGILITY");
     Run.leave(player, { lead: [{ anim: ANIM.spiked }] });
     return;
   }
@@ -218,8 +208,6 @@ function grill(event) {
     { walk: [[at.getX() + dx, at.getY() + dy]], arrive: true },
     { wait: 1 },
     { face: [at.getX(), at.getY()] },
-    // Clicks count again here, but the next step is a tick later (each recorded grill).
-    { run: () => player.getMovementQueue().holdStepsFor(1) },
   ]);
   return true;
 }
@@ -251,7 +239,7 @@ function shortcutDoor(event) {
   const inside = here.equals(at);
   if (!inside && (here.getX() !== at.getX() + dx || here.getY() !== at.getY() + dy)) return true;
   if (!run.drain("THIEVING", Common.DATA.drains.shortcutDoor)) {
-    refuse(player, "THIEVING");
+    Run.leave(player);
     return true;
   }
   player.sendMessage("You pick the lock.");
@@ -280,7 +268,8 @@ function searchTrap(event) {
   const key = Common.tileKey(...tile);
   if (distance(tile) > 1 || run.safeTile === key) return true;
   if (!run.drain("THIEVING", Common.DATA.drains.trap)) {
-    refuse(player, "THIEVING");
+    // Ours: the trap they fumble is what gets them.
+    springTrap(run, trap, 1);
     return true;
   }
   Obstacles.run({ player, object }, [

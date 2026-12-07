@@ -16,7 +16,7 @@ const RETURN_ATTRIBUTE = "rogues-den:return";
 const ACCESS_ATTRIBUTE = "rogues-den:access";
 const LAST_XP_ATTRIBUTE = "rogues-den:last-xp";
 
-/** Ticks from the fade to the lobby, and from there to Brian's line (every recorded exit). */
+/** Ticks from the fade to the lobby (every recorded exit), and from there to Brian's line (half take 1, half 2). */
 const FADE_TICKS = 2;
 const ARRIVE_TICKS = 1;
 
@@ -44,6 +44,9 @@ class Run {
     this.ticks = 0;
     /** The tile stood on last tick, and the tile whose trap the player has disarmed. */
     this.lastTile = null;
+    this.lastLocation = null;
+    /** A dive that starts a tick later than usual (Traps). */
+    this.lateDive = false;
     this.safeTile = null;
     /** The obstacle being crossed, so running out of Agility half-way can cut it short. */
     this.crossing = null;

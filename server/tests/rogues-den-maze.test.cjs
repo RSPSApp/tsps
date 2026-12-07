@@ -314,6 +314,55 @@ test('a floor trap: run over it, stop on it, walk onto it', (t) => {
   }
 });
 
+test('a runner whose last step off a trap is onto another trap is caught, as recorded', (t) => {
+  const { World } = require('../dist/game/World');
+  const { PathFinder } = require('../dist/game/model/movement/path/PathFinder');
+  let cycle = World.getProcessCycle() + 100;
+  t.mock.method(World, 'getProcessCycle', () => cycle);
+  const step = (player) => { cycle++; tick(player); };
+  // Local 1001658 ticks 22404-22408: the click on tick 22407 is ignored.
+  const player = account(t, [3017, 5003, 1]);
+  PathFinder.calculateWalkRoute(player, 3010, 5005);
+  for (let i = 0; i < 3; i++) step(player);
+  assert.deepEqual(at(player), [3011, 5004, 1]);
+  PathFinder.calculateWalkRoute(player, 3011, 5005);
+  step(player);
+  step(player);
+  assert.deepEqual([at(player), spam(player)], [[3011, 5004, 1], ['You triggered a floor trap!']]);
+
+  // One step left onto the clear tile 3011,5005 is safe.
+  const safe = account(t, [3014, 5003, 1]);
+  PathFinder.calculateWalkRoute(safe, 3011, 5005);
+  for (let i = 0; i < 6; i++) step(safe);
+  assert.deepEqual([at(safe), Run.runOf(safe).exit], [[3011, 5005, 1], null]);
+});
+
+test('a two-tile run into a north-south pendulum starts a tick later', (t) => {
+  for (const [from, arrive] of [[[3028, 5056, 1], 2], [[3028, 5055, 1], 1]]) {
+    const player = account(t, from);
+    tick(player);
+    tick(player, [3028, 5054, 1]);
+    ticks(player, arrive - 1);
+    assert.equal(level(player, 'AGILITY'), 60);
+    tick(player);
+    assert.equal(level(player, 'AGILITY'), 57, `from ${from}`);
+  }
+});
+
+test('a search or a ledge the player has no level left for ends the run', (t) => {
+  const trap = [...Common.wallTraps.values()].find((entry) => entry.id === 7249);
+  const searcher = account(t, [2993, 5088, 1]);
+  searcher.getSkillManager().setCurrentLevel(core.Skill.THIEVING, 0);
+  Maze().searchTrap({ player: searcher, object: trap.object, option: 'Search' });
+  const climber = account(t, [2958, 5030, 1]);
+  climber.getSkillManager().setCurrentLevel(core.Skill.AGILITY, 0);
+  click(climber, 7239, 2958, 5031);
+  for (const player of [searcher, climber]) {
+    ticks(player, 12);
+    assert.deepEqual([at(player), Run.runOf(player)], [EXIT, null]);
+  }
+});
+
 test('wall traps act on the corridor: vents under themselves, spikes in front of their wall', (t) => {
   const player = account(t, [2969, 5100, 1]);
   ticks(player, 3);

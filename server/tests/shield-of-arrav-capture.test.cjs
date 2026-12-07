@@ -86,7 +86,9 @@ test('gang doors refuse outsiders in a box, let members through to Doors and nev
   assert.equal(door(q, store, 2398, 3251, 3386, 3).handled, true);
   assert.equal(boxText(store), 'The door is securely locked.');
   store.items.set(759, 1);
-  assert.equal(door(q, store, 2398, 3251, 3386, 3).handled, false);
+  const opened = []; q.on('door:open', (event) => opened.push(event.player));
+  assert.equal(door(q, store, 2398, 3251, 3386, 3).handled, true); door(q, store, 2398, 3251, 3386, 3);
+  assert.equal(opened.length, 0, 'BA1049: the message first'); q.tick(); assert.deepEqual(opened, [store], 'BA1050: then the door');
   assert.deepEqual(store.messages, ["You unlock the door using the key you're carrying."]);
   store.moveTo(new core.Location(3251, 3385, 0));
   door(q, store, 2398, 3251, 3386, 3);
@@ -342,4 +344,15 @@ test('leaving during the chest delay finds nothing', () => {
   assert.equal(q.tasks.length, 1);
   p.moveTo(new core.Location(3222, 3218, 0)); q.tick(); q.tick(); q.tick();
   assert.equal(p.packets.filter(([method]) => method === 'sendObject').length, 0);
+});
+
+test("Inspect has the Wiki's texts for Ironmen, and the lamp can't be banked", () => {
+  const q = register(), p = player(); let mode = 'none'; q.on('ironman:mode', (query) => { query.mode = mode; });
+  const inspect = (itemId) => { p.items.set(itemId, 1); q.call('onItemAction', { player: p, itemId, option: 'Inspect' }); p.items.set(itemId, 0); return boxText(p); };
+  for (const id of [759, 767, 11173]) assert.match(inspect(id), /player who's restricted from trading/);
+  mode = 'standard';
+  for (const id of [759, 767, 11173]) assert.match(inspect(id), /^It's .* Although your account is restricted from trading, you can still give /);
+  const lamp = require('../plugins/items/QuestRewardLamps.plugin').LAMP_IDS.SHIELD_OF_ARRAV;
+  const bank = (id) => q.call('onCanBankItem', { player: p, item: new core.Item(id, 1) }).allow;
+  assert.equal(bank(lamp), false); assert.equal(bank(995), undefined);
 });

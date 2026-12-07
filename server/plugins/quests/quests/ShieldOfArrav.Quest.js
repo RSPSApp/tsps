@@ -181,6 +181,7 @@ module.exports = function registerShieldOfArravQuest(api) {
   const pendingKatrineTask = new WeakSet();
   const charlieFirstAsk = new WeakMap();
   const openingCache = new WeakSet();
+  const unlockingStore = new WeakSet();
   const DIG_SITE_LETTER_STAGE = 1;
   const CURATOR_SHIELD_OPTION = "I'm here about the Shield of Arrav.";
 
@@ -941,6 +942,13 @@ module.exports = function registerShieldOfArravQuest(api) {
       (steps) => steps.find((step) => step.options)?.options[0].steps, event.npc ?? event.target ?? null);
   }
 
+  /** Wiki: it can't be banked. One banked earlier can still be taken out. */
+  function refuseLampBanking(event) {
+    if (event.item?.getId?.() !== LAMP_ID) return;
+    event.allow = false;
+    if (!event.quiet) event.player.sendMessage("A magical force prevents you from banking this item!");
+  }
+
   function lampUsed({ player, itemId }) {
     if (itemId !== LAMP_ID) return;
     player.setAttribute(LAMP_ATTRIBUTE, LAMP_USED);
@@ -1003,22 +1011,33 @@ module.exports = function registerShieldOfArravQuest(api) {
     player.getPacketSender().sendInterfaceRemoval();
   }
 
+  /** Every kind of Ironman; the server has no other accounts that can't trade. */
+  function tradeRestricted(player) {
+    const query = { player, mode: "none" };
+    api.emitCustomEvent("ironman:mode", query);
+    return query.mode !== "none";
+  }
+
   function inspectQuestItem(event) {
     if (String(event.option).toLowerCase() !== "inspect") return;
     const { player, itemId } = event;
     if (!hasItem(player, itemId)) return;
+    const restricted = tradeRestricted(player);
+    const giveByUsing = `${restricted ? "Although your account is restricted from trading" : "If you're working with a player who's restricted from trading"}, you can still give them this item by <col=7f0000>using</col> it on them.`;
     if (itemId === PHOENIX_CERT_ID || itemId === BLACKARM_CERT_ID) {
       if (hasItem(player, PHOENIX_CERT_ID) && hasItem(player, BLACKARM_CERT_ID)) {
         api.sendMultiChatboxPrompt(player, "Combine the two half-certificates?",
           "Yes.", () => combineCertificateHalves({ player, usedItemId: PHOENIX_CERT_ID, usedWithItemId: BLACKARM_CERT_ID }),
           "No.", () => {});
       } else {
-        showItemBox(player, itemId, "It's half of a certificate for claiming a reward from King Roald. If you're working with a player who's restricted from trading, you can still give them this item by <col=7f0000>using</col> it on them.");
+        showItemBox(player, itemId, `It's half of a certificate for claiming a reward from King Roald. ${giveByUsing}`);
       }
     } else if (itemId === KEY_ID) {
-      showItemBox(player, itemId, "It's the key to the Phoenix Gang's weapons store. If you're working with a player who's restricted from trading, you can still give them this item by <col=7f0000>using</col> it on them.");
+      showItemBox(player, itemId, `It's the key to the Phoenix Gang's weapons store. ${giveByUsing}`);
     } else if (itemId === CROSSBOW_ID) {
-      showItemBox(player, itemId, "If you need to give this item to a player who's restricted from trading, you can give them the item by using it on them.");
+      showItemBox(player, itemId, restricted
+        ? "It's a crossbow used by members of the Phoenix Gang. Although your account is restricted from trading, you can still give this item to another player by <col=7f0000>using</col> it on them."
+        : "If you need to give this item to a player who's restricted from trading, you can give them the item by using it on them.");
     } else return;
     event.handled = true;
   }
@@ -1056,8 +1075,8 @@ module.exports = function registerShieldOfArravQuest(api) {
     const { player, itemId, object, objectId } = event;
     if (itemId !== KEY_ID || objectId !== WEAPON_STORE_DOOR_ID || !hasItem(player, KEY_ID)) return;
     event.handled = true;
-    if (outsideDoor(player, object)) player.sendMessage("You unlock the door using the key you're carrying.");
-    api.emitCustomEvent("door:open", { player, object, handled: false });
+    if (outsideDoor(player, object)) unlockStore(player, object, "You unlock the door using the key you're carrying.");
+    else api.emitCustomEvent("door:open", { player, object, handled: false });
   }
 
   // These quest items can be traded between players despite their cache exchange flag.
@@ -1118,14 +1137,27 @@ module.exports = function registerShieldOfArravQuest(api) {
   }
 
   /** Who may open a gang's door, asked before Doors.plugin.js lets them through (PASS_THROUGH_GATES). Leaving is free. */
+  /** BA1049-1050: the message on reaching the door, which opens a tick later. */
+  function unlockStore(player, object, message) {
+    if (unlockingStore.has(player)) return;
+    unlockingStore.add(player);
+    player.sendMessage(message);
+    TaskManager.submit(new CountdownTask(null, 1, () => {
+      unlockingStore.delete(player);
+      if (!player.isRegistered() || !player.getLocation().isWithinDistance(object.getLocation(), 1) || !outsideDoor(player, object)) return;
+      api.emitCustomEvent("door:open", { player, object, handled: false });
+    }));
+  }
+
   function handleGangDoor(request) {
     const { player, objectId, object } = request;
     if (request.handled || ![WEAPON_STORE_DOOR_ID, BLACKARM_DOOR_ID, PHOENIX_HIDEOUT_DOOR_ID].includes(objectId)) return;
     if (!outsideDoor(player, object)) return;
     if (objectId === WEAPON_STORE_DOOR_ID) {
       if (hasKey(api, player, KEY_ID)) {
-        player.sendMessage(!player.getInventory().contains(KEY_ID)
-          ? "You use your keyring to unlock the door." : "You unlock the door using the key you're carrying.");
+        unlockStore(player, object, player.getInventory().contains(KEY_ID)
+          ? "You unlock the door using the key you're carrying." : "You use your keyring to unlock the door.");
+        request.handled = true;
         return;
       }
       refuseDoor(player, "The door is securely locked.");
@@ -1325,6 +1357,7 @@ module.exports = function registerShieldOfArravQuest(api) {
   api.onCustomEvent("quest-lamps:used", lampUsed);
   api.onItemOnObject(useKeyOnDoor);
   api.onItemOnPlayer(handleItemOnPlayer);
+  api.onCanBankItem(refuseLampBanking);
   api.onCustomEvent("trade:item-eligibility", allowTradeItem);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("door:toggle", handleGangDoor);

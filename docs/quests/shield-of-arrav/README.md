@@ -48,7 +48,8 @@ handing in the report or the crossbows does.
 
 **Gang doors** are pass-through gates in `Doors.plugin.js`. The player walks over and the door is back
 two ticks later. Leaving is never refused.
-- Weapons store: needs the key, carried or on the keyring (BA1046). Without it, a box says the door is locked
+- Weapons store: needs the key, carried or on the keyring. The unlock message comes on arrival and the door
+  opens a tick later (BA1049-1050). Without it, a box says the door is locked
   (local 1001349 tick 669). The key used on the door works like Open (local 1001353 tick 471).
 - Phoenix hideout: Straven stops anyone who isn't a member, with his own talk (PH1180, local 1001349 tick 639).
 - Black Arm ganghouse: the Wiki gives "This door seems to be locked from the inside." to a player who hasn't
@@ -84,7 +85,12 @@ quest, Baraek's fur and quest options play his own page (PH917-931). Charlie doe
 from an earlier talk: live has one bit for the full payment.
 
 **The lamp.** Wiki: King Roald replaces a lost one. It is tracked from this change on. A player who
-finished earlier is covered from their next login, if they still have the lamp.
+finished earlier is covered from their next login, if they still have the lamp. It can't be banked (Wiki; the
+refusal is the game's usual line), but one banked earlier can be taken out.
+
+**Ironmen** get the Wiki's Inspect texts for accounts restricted from trading.
+
+**Ring of recoil.** Wiki: Jonny killed with one drops no report. A kill by recoil damage alone credits nobody.
 
 **Journal** text is in `server/plugins/quests/shieldofarrav/data/journal.json`, split into recorded lines and ours.
 
@@ -113,9 +119,6 @@ The dialogue rows come from the merged RSPSApp/osrsreboxed-db#193.
 
 ## Open
 
-- Wiki: Jonny drops no report when a ring of recoil kills him, the lamp can't be banked, and Inspect has other texts for
-  accounts restricted from trading. None of these is done.
-- The weapons store door's unlock message comes with the door; live sends it a tick earlier (BA1049).
 - Reldo is spawned as 4242. Live spawns the multinpc 6203, seen as 4243 here; 4242 is his A Tail of Two Cats form.
 - Bookcase 6916 answers with The Lost Tribe's own "nothing" lines; BA87 shows the ordinary ones.
 - Baraek's own menu offers to buy furs the player doesn't have, and shows the Ring of Charos options without the ring.

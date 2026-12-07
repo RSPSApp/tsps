@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 25 · ⚠️ passed with issues: 34 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 62 · untested: 64
+200 quests · ✅ passed: 25 · ⚠️ passed with issues: 33 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 64 · untested: 63
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -91,7 +91,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Imp Catcher](imp-catcher/README.md) | ✅ passed | 2026-12-05 | agent | claude-opus-5-5 |  |
 | [In Aid of the Myreque](in-aid-of-the-myreque/README.md) | untested |  |  |  |  |
 | [In Search of Knowledge](in-search-of-knowledge/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 1 |
-| [In Search of the Myreque](in-search-of-the-myreque/README.md) | ⚠️ passed with issues | 2026-11-20 | agent | claude-opus-5-5 | 1 |
+| [In Search of the Myreque](in-search-of-the-myreque/README.md) | 🔁 needs recheck | 2026-11-20 | agent | claude-opus-5-5 | 1 |
 | [Jungle Potion](jungle-potion/README.md) | ✅ passed |  | agent |  |  |
 | [King's Ransom](kings-ransom/README.md) | untested |  |  |  | 1 |
 | Land of the Goblins | untested |  |  |  |  |
@@ -155,7 +155,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Tai Bwo Wannai Trio](tai-bwo-wannai-trio/README.md) | 🔁 needs recheck | 2026-11-17 | agent | claude-opus-5-5 |  |
 | [Tale of the Righteous](tale-of-the-righteous/README.md) | untested |  |  |  |  |
 | [Tears of Guthix](tears-of-guthix/README.md) | untested |  |  |  | 1 |
-| Temple of Ikov | untested |  |  |  |  |
+| [Temple of Ikov](temple-of-ikov/README.md) | 🔁 needs recheck | 2026-12-06 | agent | claude-opus-5-5 | 5 |
 | [Temple of the Eye](temple-of-the-eye/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
 | [The Ascent of Arceuus](the-ascent-of-arceuus/README.md) | ✅ passed |  | agent |  | 1 |
 | [The Blood Moon Rises](the-blood-moon-rises/README.md) | untested |  |  |  |  |

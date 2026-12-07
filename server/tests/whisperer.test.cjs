@@ -618,6 +618,48 @@ test('postquest entry needs a fragment, owns both realms and cleans actors and U
     assert.equal(f.player.getLocation().getX(), 2656);
     assert.equal(f.player.getLocation().getY(), 6386);
 });
+test('Desert Treasure II disturbs into the ordinary fight without the orb, and its kill hands the death tile to the quest', () => {
+    const f = fixture();
+    const events = [];
+    let eligible = false;
+    Common.init({ core,
+        emitCustomEvent(name, event) {
+            events.push([name, event]);
+            if (name === 'quest:is-complete')
+                event.complete = false;
+            if (name === 'whisperer:quest-eligible')
+                event.allow = eligible;
+        },
+        removeNpc() { },
+        spawnNpc({ id, x, y }) { return f.session.spawn(id, x, y); },
+    });
+    const messages = [];
+    f.player.sendMessage = message => messages.push(message);
+    const figure = f.session.spawn(Common.data.npcs.figure, 2655, 6369);
+    f.player.getInventory().adds(core.ItemIdentifiers.BLACKSTONE_FRAGMENT_2, 1);
+    f.player.getInventory().adds(Common.data.items.awakenerOrb, 1);
+    assert.equal(Site.disturb({ player: f.player, npc: figure }), false, 'outside the chapter the quest player is not let in');
+    eligible = true;
+    let prompted = false;
+    Common.api.sendMultiChatboxPrompt = () => { prompted = true; };
+    assert.equal(Site.disturb({ player: f.player, npc: figure }), true);
+    const session = Site.sessionOf(f.player);
+    assert.ok(session?.quest, 'the quest kill is a session of the boss plugin');
+    assert.equal(prompted, false, 'no awakener orb offer in the quest fight');
+    assert.equal(session.awakened, false);
+    const fight = session.fight;
+    fight.boss.moveTo(new core.Location(2652 - Common.data.site.realmOffset, 6364, 0));
+    fight.finish();
+    fight.boss.moveTo(new core.Location(2652 - Common.data.site.realmOffset, 6364, 0));
+    const { onDeath } = require('../plugins/bosses/whisperer/Fight.Whisperer');
+    onDeath({ npc: fight.boss });
+    const kill = events.find(([name]) => name === 'whisperer:quest-kill')?.[1];
+    assert.deepEqual(kill && { x: kill.x, y: kill.y, z: kill.z }, { x: 2652, y: 6364, z: 0 },
+        'the shadow death tile is handed over as its material twin');
+    assert.equal(events.some(([name]) => name === 'boss:personal-best'), false, 'no personal best for the quest kill');
+    assert.equal(messages.some(message => /Fight duration/.test(message)), false, 'rsprox 1703, 16251: only the kill count');
+    session.end();
+});
 test('the placeholder fragment is not accepted and a real fragment glows only during specials', () => {
     const f = fixture();
     assert.ok(core.CacheDefinitions.getItem(core.ItemIdentifiers.BLACKSTONE_FRAGMENT_3).placeholderTemplate >= 0);

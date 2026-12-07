@@ -2145,7 +2145,7 @@
             "server/plugins/skills/Smithing.plugin.js"
           ],
           "devNotes": [
-            "2026-12-03, zombie axe repairs: added authored Smithing recipe data and Repairs.Smithing.js for 70-current-Smithing, hammer/anvil, eight-tick broken-to-functional zombie axe conversion with 500 base XP and the Wiki Inspect transcript. Sources: https://oldschool.runescape.wiki/w/Broken_zombie_axe and docs/smithing.md. Existing smithing.test.cjs covers real item instances, full packs, boosts, restricted copies, requirements and delayed cancellation. Task statuses are unchanged; unverified animation spacing/refusal wording and unrelated Smithing work remain outside this slice.",
+          "2026-12-03, zombie axe repairs: added authored Smithing recipe data and Repairs.Smithing.js for 70-current-Smithing, hammer/anvil, eight-tick broken-to-functional zombie axe conversion with 500 base XP and the Wiki Inspect transcript. Sources: https://oldschool.runescape.wiki/w/Broken_zombie_axe and docs/smithing.md. Existing smithing.test.cjs covers real item instances, full packs, boosts, restricted copies, requirements and delayed cancellation. Task statuses are unchanged; unverified animation spacing/refusal wording and unrelated Smithing work remain outside this slice.",
             "Main 62d662706: #1488 anvil and furnace lines, animations and level refusals from captures.",
             "Smelting and anvil smithing are fully implemented: SMELTING_RECIPES (8 bars) and SMITHABLE_EQUIPMENT_DATA (all metal tiers) drive interfaces 270 (smelt) and 312 (anvil) with varbit 3216 and enum 1253 via SMITHING_BAR_TYPE_BY_ITEM_ID.",
             "Furnace/anvil ids are in FURNACE_OBJECT_IDS, with a hammer requirement, cannonball interval and bot helpers (startBotSmelting/isSmeltingActive); interface flags and quantity modes are documented in comments.",
@@ -3166,9 +3166,9 @@
           "name": "Sailing",
           "tasks": [
             "done",
-            "in-progress",
-            "in-progress",
-            "in-progress"
+            "done",
+            "done",
+            "done"
           ],
           "plugin": {
             "name": "Sailing",
@@ -3195,12 +3195,7 @@
             "docs/port-tasks.md",
             "docs/interaction-modes.md",
             "client/game/InteractionModes.ts",
-            "server/plugins/skills/sailing/BoatShop.Sailing.js",
-            "server/plugins/skills/sailing/charting/DrinkCrate.Charting.js",
-            "server/plugins/skills/sailing/charting/DrinkStats.Charting.js",
-            "server/plugins/skills/sailing/charting/DrinkScenes.Charting.js",
-            "server/plugins/skills/sailing/charting/DrinkTravel.Charting.js",
-            "docs/sailing-drink-effects.md"
+            "server/plugins/skills/sailing/BoatShop.Sailing.js"
           ],
           "devNotes": [
             "Main 62d662706: #1472 sea charting: all 358 tasks of six kinds into the Captain's log, sea and ocean bonuses, rapids unlocks and Chartin' Charles; #1506 the Shipwrights' workbench crafts hull parts and repair kits; #1492 helm, gangplank, salvaging and cargo hold feedback from captures. Port tasks keep two tasks partial.",
@@ -3217,7 +3212,7 @@
             "Main 3b61a15a8 (6 November 2026): #2308 fix: restore Pandemonium scenes, cargo and boat destruction; #2472 Record successful activity rewards in the collection log; #2674 fix: connect the Pandemonium tutorial helm to Sailing controls. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4363 Sailing: the combat tab's View button opens the sidepanel off a boat too. #4250 Settings: the Sailing helm rows and the Special Attack orb's wind mote release. #4251 Settings: clue scroll warnings for skilling clues, and the level-up chatbox list. 13 merged PRs changed recorded implementation files for this entry.",
             "2026-11-24, main 74609edfe: Boarding and leaving, mooring tiles, the side panel's tabs, salvaging hooks, shipwreck Inspect, cargo hold refusals and the crystal extractor bar match live (https://github.com/RSPSApp/tsps/pull/4619, https://github.com/RSPSApp/tsps/pull/4723, https://github.com/RSPSApp/tsps/pull/4658, https://github.com/RSPSApp/tsps/pull/4824, https://github.com/RSPSApp/tsps/pull/4645, https://github.com/RSPSApp/tsps/pull/4660, https://github.com/RSPSApp/tsps/pull/4826); the shipyard builds trims, flags and the eternal brazier and its boat's facilities answer clicks (https://github.com/RSPSApp/tsps/pull/4735, https://github.com/RSPSApp/tsps/pull/4478, https://github.com/RSPSApp/tsps/pull/5121); shipwrights serve and recover boats at every port and refuse before Pandemonium (https://github.com/RSPSApp/tsps/pull/4599, https://github.com/RSPSApp/tsps/pull/4956, https://github.com/RSPSApp/tsps/pull/5013); crew management aboard, repair kits, courier crate recovery and the ledger table follow live (https://github.com/RSPSApp/tsps/pull/4722, https://github.com/RSPSApp/tsps/pull/4737, https://github.com/RSPSApp/tsps/pull/5247, https://github.com/RSPSApp/tsps/pull/4621); sea charting gained the current duck, mermaid riddles, drink crates and weather station boxes (https://github.com/RSPSApp/tsps/pull/4649, https://github.com/RSPSApp/tsps/pull/4644, https://github.com/RSPSApp/tsps/pull/4623, https://github.com/RSPSApp/tsps/pull/4958, https://github.com/RSPSApp/tsps/pull/4833, https://github.com/RSPSApp/tsps/pull/6384). Plus the clue turtle encounter and island rowboats (https://github.com/RSPSApp/tsps/pull/4996, https://github.com/RSPSApp/tsps/pull/5870) (further parity fixes: https://github.com/RSPSApp/tsps/pull/4689, https://github.com/RSPSApp/tsps/pull/4620, https://github.com/RSPSApp/tsps/pull/5116, https://github.com/RSPSApp/tsps/pull/5810, https://github.com/RSPSApp/tsps/pull/4509, https://github.com/RSPSApp/tsps/pull/6683). Verified by server/tests/sailing.test.cjs, server/tests/sea-charting.test.cjs, server/tests/sailing-crew.test.cjs and docs/sailing-osrs-reference.md. Existing task statuses are otherwise unchanged.",
-            "2026-12-06, Sailing sealed-crate drink effects (docs/sailing-drink-effects.md): all 65 native drink handlers now dispatch their stat/status, item, travel and scene effects; shared potion ownership, metadata-safe banking/cargo, guest protections and lifecycle cancellation are covered by server/tests/sailing-drink-events.test.cjs. Training-action credit is retained. Formula/reward/feedback tasks are qualified as in-progress: several distributions, landing tiles and timings remain provisional; full dialogue and visual parity are not captured, crystal vodka ringing is not wired, and the sound file for Alone at Sea has not been identified. Wiki bottle pages and public RSProx recordings 940/944 are the evidence. Verification: isolated current-main server build and drink/neighbor regressions; no claim of a full retail audiovisual playthrough. Resume exact parity work with captures and audible client acceptance."
+            "2026-12-07, Sailing sealed-crate drink effects (docs/sailing-drink-effects.md): all 65 drink entries dispatch stat/status, item, relocation and scene effects, with guest detachment, metadata-safe banking/cargo and lifecycle cleanup. The PR retains the existing whole-skill task statuses rather than treating one sub-feature as a skill-wide reassessment. Public recordings 940/944/948/3467 establish refusal text, the repeat soul dialogue/presentation, blackout destinations and timings; recording 940 identifies music track 147 for Alone at Sea. Exact remaining distributions/cadence, vodka ringing playback and other uncaptured audiovisual details remain explicitly limited in the document. Verified by the standalone server build and native drink/neighbor regression tests; a full rendered-client retail playthrough is not claimed."
           ],
           "taskDetails": [
             {

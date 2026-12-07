@@ -1,6 +1,6 @@
 # Sailing sealed-crate drink effects
 
-Originally implemented on upstream 01db39d9cd; rebased and retested on 6c073d0099.
+Originally implemented on upstream 01db39d9cd; rebased and retested on 84cd0b08b0.
 All 65 cache charting entries have a gameplay dispatcher.
 This is a functional implementation, not a claim that every presentation matches a retail capture.
 No generated item, NPC, dialogue or shop exports are edited.
@@ -53,7 +53,8 @@ are cleared on login, and are not saved as references to player or session objec
 
 These are implemented functional approximations, not verified capture-derived constants:
 
-- Most repeated actions use3tick spacing; short blackouts use8ticks. Exact timings, NPC approach
+- Most uncaptured repeated actions use3tick spacing; purely cosmetic short blackouts use8ticks.
+  Relocation drinks instead follow the recorded +3 move/+6 wake; KGP uses +6/+9. Exact remaining timings, NPC approach
   offsets and several animation/sound selections need additional first-person captures.
 - Sea spray lasts34game ticks (20.4seconds), the nearest complete server tick to the Wiki20seconds.
 - Smuggled rum uses1+floor(level*5%), capped5; Dognose uses1+floor(level*3%), capped3. These fit
@@ -67,23 +68,34 @@ These are implemented functional approximations, not verified capture-derived co
   exact distribution/cadence and the consumed water quantity need a capture.
 - Random arrowtip, impling and ensouled-head choices use uniform distributions among listed
   eligible types. Published sources do not establish their exact relative weights.
-- Isafdar arrival2192,3152 is a provisional walkable point northeast of Tyras Camp; KGP arrival
- 2723,3849 is provisional within the Rellekka Hunter area; Abyss arrival3039,4835 uses the existing
-  central destination. Exact drink landing tiles require captures. Winter sun and Lunar
-  destinations are cache/canonical spell data, not guesses.
+- Relocation landings now follow recordings: elven wine2216,3158 (948), KGP2701,3806
+  (948), portal perry3039,4829 (944), slug balm2697,3283 (3467). Winter sun remains the
+  Wiki/cache elite-clue tile3302,2988 over recording948's3317,2982; Lunar destinations
+  are canonical spell data.
 - Barracuda's raft-water case uses one backward tile,3ticks of stun and5%maxHP per3ticks of
   continued immersion. The Wiki confirms the possibility and lethality, not exact movement or
   damage/cadence. These are isolated approximations, not measured retail values.
-- Death's two-branch conversation is shortened/paraphrased. Its first/second-drink state,
- 90%damage and Vengeance presentation are implemented; full dialogue/presentation needs a capture.
+- The soul drinks use the Wiki first conversation and recording948's repeat conversation,
+  including message boxes, animation8317 and graphic726 in slot1, preserving drink graphic2871
+  in slot0. Repeat damage is on the drink tick. The first branch has no complete capture.
 - Crystal vodka's damage is implemented; its ringing sound is not wired in this patch. Subsequent
   RSProx recording 944 research identifies synth 7524 (5 loops, delay 0) and synth 519
   (1 loop, delay 20) at the drink's tick 4816; both assets exist in revision 242. They still need
   audible in-client acceptance before being added.
-- **The sound file for Alone at Sea has not been identified.** Its blackout/story/control hold
-  is implemented. Recording 940 has a music transition 11 ticks after drinking, but this does
-  not identify the ambience or prove that it is a standalone sound effect. Exact line timing
-  and other unmapped cosmetic sounds remain unclaimed.
+- Alone at Sea's music is identified: recording940 sends track147 at +11. The implementation
+  sends the full recorded message-box schedule at +0/13/26/41/58/77/98/121/146, fade-out
+  at +11 and fade-in at +146 with50 client cycles, releasing scene controls after fade-in.
+  This follows the recorded scene timeline rather than the Wiki's approximate75seconds.
+  No separate ambience sound file has been identified; do not confuse that remaining question
+  with the now-implemented music packet. Other unmapped cosmetic sounds remain unclaimed.
+
+## Recorded/Wiki conflicts
+
+Slug balm and Sea Shandy's recorded lines say the boat is lost at sea and all cargo lost.
+The implementation retains the Wiki table's safe docking and preserves ordinary cargo, losing
+only courier crates through the ledger event. This difference is deliberate and is not proof
+that the old recording text describes current retail behavior. Winter sun's destination and
+Alone at Sea's duration differences are documented above.
 
 A world's unlimited-run policy can refill energy drained by Kharazi cooler. The content leaves
 world policies and existing charting XP ownership intact; no XP multiplier is included.

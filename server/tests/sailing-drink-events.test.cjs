@@ -143,10 +143,10 @@ test('drinks cannot be consumed ashore or while personally navigating',t=>{
  f.boat.helmPlayerId=undefined;travel.relocate(p,'port_sarim');
  drinks.drink({player:p,itemId:spot.item,slot:0,option:'Drink',handled:false});assert.equal(p.getInventory().getAmount(spot.item),1);assert.equal(common.isCharted(p,spot),false);
 });
-test('alone at sea holds logout and control for125ticks without mooring the ship',t=>{
+test('alone at sea holds control through the recorded 146-tick scene and fade-in without mooring the ship',t=>{
  const f=captain(t);f.boat.moveMode=2;apply(f,'alone_at_sea');
  const ask=()=>{const q={player:f.p,allow:true};for(const hook of PM.canLogoutHooks)hook.handler(q);return q.allow;};
- assert.equal(ask(),false);ticks(124);assert.equal(ask(),false);assert.equal(f.boat.moveMode,2);
+ assert.equal(ask(),false);ticks(147);assert.equal(ask(),false);assert.equal(f.boat.moveMode,2);
  ticks(1);assert.equal(ask(),true);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
 });
 test('banker draught puts ordinary charting tools into the tools compartment',t=>{
@@ -205,7 +205,7 @@ test('winter sun uses the cache-confirmed elite-clue tile and chooses a safe doc
  travel.travel(g.p,'winter_sun');assert.equal(g.owned.location.dock,'ruins_of_unkah');
 });
 test('elven wine preserves its land destination while unsupported vessels dock at Port Sarim',t=>{
- const f=captain(t);completed(f.p,'regicide');travel.travel(f.p,'elven_wine');assert.equal(f.owned.location.dock,'port_sarim');assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],[2192,3152]);
+ const f=captain(t);completed(f.p,'regicide');travel.travel(f.p,'elven_wine');assert.equal(f.owned.location.dock,'port_sarim');assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],[2216,3158]);
  const g=captain(t);completed(g.p,'regicide');g.owned.parts={...g.owned.parts,keel:4};assert.ok(require('../plugins/skills/sailing/BoatParts.Sailing').boatStats(g.owned).crystalFleckedResistance>0);
  travel.travel(g.p,'elven_wine');assert.equal(g.owned.location.dock,'port_tyras');
 });
@@ -228,7 +228,14 @@ test('a guest relocation cannot dock or strip cargo from the captain boat',t=>{
  travel.relocate(host.p,'the_pandemonium');assert.equal(c.Sailing.board(host.p,'the_pandemonium'),null);
  const boat=c.Sailing.instanceAboard(host.p);host.owned.cargo=[{id:c.ItemIdentifiers.CANNONBALL,amount:7}];
  assert.equal(c.Sailing.boardAsGuest(guest.p,host.p,'the_pandemonium',3),null);
- travel.relocate(guest.p,'port_sarim');assert.equal(c.Sailing.instanceAboard(host.p),boat);assert.deepEqual(host.owned.cargo,[{id:c.ItemIdentifiers.CANNONBALL,amount:7}]);
+ apply(guest,'sea_shandy');ticks(12);
+ assert.equal(c.Sailing.instanceAboard(host.p),boat);
+ assert.deepEqual(host.owned.cargo,[{id:c.ItemIdentifiers.CANNONBALL,amount:7}]);
+ assert.equal(c.Sailing.guestBoat(guest.p),undefined);
+ assert.equal(c.BoatManager.getBoatAboard(guest.p),undefined);
+ assert.equal(c.BoatManager.getDeck(boat).hasMember(guest.p),false);
+ assert.equal(c.Sailing.guestsOf(boat).includes(guest.p),false);
+ assert.deepEqual(guest.p.getSailing().returnPoint,c.Sailing.getDock('port_sarim').landing);
 });
 test('Barracuda brew can knock a raft occupant into the water and its continuing damage stops at disembark',t=>{
  const f=captain(t,'raft'),before=f.p.getLocation().clone();const mock=t.mock.method(c.RegionManager,'blocked',()=>true);
@@ -278,4 +285,62 @@ test('alco-sol respects the colourful-fades setting and sends the correct final 
 test('warm-clothing recognition for drinks does not depend on the Wintertodt minigame being enabled',t=>{
  const f=captain(t);t.mock.method(require('../plugins/minigames/wintertodt/Shared.Wintertodt'),'core',()=>null);
  apply(f,'weiss_meltwater');assert.equal(hitTotal(f.p),33);
+});
+
+
+test('recorded aboard/navigation message boxes precede the warning and retain the bottle',t=>{
+ const f=captain(t),spot=common.spotByKey('drink_crate_smuggled_rum'),boxes=[];
+ f.p.getInventory().adds(spot.item,1);f.p.setAttribute('charting:drink-no-warning',false);
+ const dm=f.p.getDialogueManager(),original=dm.startDialogues.bind(dm);
+ t.mock.method(dm,'startDialogues',chain=>{boxes.push([...chain.getDialogues().values()].map(d=>d.getText?.()));return original(chain);});
+ f.boat.helmPlayerId=f.p.getIndex();drinks.drink({player:f.p,itemId:spot.item,slot:0,option:'Drink',handled:false});
+ assert.deepEqual(boxes,[["You shouldn't drink whilst navigating a boat."]]);
+ f.boat.helmPlayerId=undefined;travel.relocate(f.p,'port_sarim');boxes.length=0;
+ drinks.drink({player:f.p,itemId:spot.item,slot:0,option:'Drink',handled:false});
+ assert.deepEqual(boxes,[["The label on the bottle indicates the drink would be best appreciated on deck. You should return to your boat before you drink it."]]);
+ assert.equal(f.p.getInventory().getAmount(spot.item),1);assert.equal(common.isCharted(f.p,spot),false);
+});
+
+test('soul dialogue uses the Wiki first branch, captured repeat, and independent graphic slots',t=>{
+ const f=captain(t),chains=[],dm=f.p.getDialogueManager(),original=dm.startDialogues.bind(dm),slots=[];
+ t.mock.method(dm,'startDialogues',chain=>{chains.push([...chain.getDialogues().values()].map(d=>d.getText()));return original(chain);});
+ const originalSlot=f.p.performGraphicInSlot.bind(f.p);
+ t.mock.method(f.p,'performGraphicInSlot',(slot,graphic)=>{slots.push([slot,graphic.getId()]);return originalSlot(slot,graphic);});
+ stats.apply(f.p,common.spotByKey('drink_crate_soul_bottle'));
+ assert.deepEqual(chains[0],[
+  'Something taps you on the shoulder. You feel the presence of Death.','What do you think you are doing?',"Death? I'm just charting the sea!",'That was a trapped soul, you fool.','Hold still whilst I extract your unfortunate victim.','It is done. Do not be so careless again, or I shall not be so forgiving.',"I'm so sorry!"
+ ]);
+ f.p.performGraphic(new c.Graphic(2871,0,92));const originalGraphic=f.p.performGraphic.bind(f.p),ordinary=[];
+ t.mock.method(f.p,'performGraphic',g=>{ordinary.push(g.getId());return originalGraphic(g);});
+ stats.apply(f.p,common.spotByKey('drink_crate_soul_juice'));
+ assert.deepEqual(chains[1],[
+  'Something grips you hard on the shoulder. You shiver in agony.','Did you forget our last little chat?',"Not at all! This isn't another real soul is it?",'You feel death nod inside your head.','Let me extract this poor soul.','You feel a painful shiver in your spine.','It is done. Consider this pain next time you uncork any bottle. Do not let me have to talk to you a third time.',"I'll be more careful, I promise!",'Hmph.'
+ ]);
+ assert.equal(f.p.getAnimation().getId(),8317);assert.deepEqual(slots,[[1,726]]);assert.deepEqual(ordinary,[],'repeat does not replace the drink graphic in slot 0');assert.equal(hitTotal(f.p),89);
+});
+
+test('Alone at Sea message boxes, music and fades follow recording 940',t=>{
+ const f=captain(t),lines=[],out=f.p.getPacketSender(),start=c.World.processCycle,fades=[],songs=[],dm=f.p.getDialogueManager(),original=dm.startDialogues.bind(dm);
+ t.mock.method(dm,'startDialogues',chain=>{for(const d of chain.getDialogues().values())lines.push([c.World.processCycle-start,d.getText()]);return original(chain);});
+ const sub=out.sendSubInterface.bind(out);t.mock.method(out,'sendSubInterface',(...args)=>{if(args[0]===((161<<16)|1)&&args[1]===174&&args[3]?.postScripts?.[0]?.scriptId===948)fades.push([c.World.processCycle-start,args[3].postScripts[0].args]);return sub(...args);});
+ t.mock.method(out,'sendSong',(id,fade)=>{songs.push([c.World.processCycle-start,id,fade]);return out;});
+ const script=out.sendInterfaceScript.bind(out);t.mock.method(out,'sendInterfaceScript',(id,args)=>{if(id===948)fades.push([c.World.processCycle-start,args]);return script(id,args);});
+ apply(f,'alone_at_sea');ticks(148);
+ assert.deepEqual(lines,[[0,'You close your eyes and sip the drink.'],[13,'This moment is just for you.'],[26,'Enjoy it.'],[41,'Savour it.'],[58,'Cast your worries aside.'],[77,'Take a deep breath.'],[98,'Take another deep breath.'],[121,'Just relax, you have nowhere to be.'],[146,'You are not sure how much time has passed, but the drink was lovely.']]);
+ assert.deepEqual(fades,[[11,[0,255,0,0,50]],[146,[0,0,0,255,50]]]);
+ assert.deepEqual(songs,[[11,147,{fadeOutDelay:0,fadeOutSpeed:50,fadeInDelay:0,fadeInSpeed:0}]]);
+ assert.equal(scenes.states.has(f.p),false);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+});
+
+for(const [key,quest,destination,wake]of [['elven_wine','regicide',[2216,3158],'And wake up somewhere strange.'],['portal_perry','enter_the_abyss',[3039,4829],'And wake up somewhere strange.'],['slug_balm',null,[2697,3283],'You wake up somewhere strange with your strength and mind sapped.']])test(`recorded ${key} relocation lands at +3 and wakes at +6`,t=>{
+ const f=captain(t);if(quest)completed(f.p,quest);const before=f.p.getLocation().clone();apply(f,key);ticks(2);assert.ok(f.p.getLocation().equals(before));ticks(1);
+ assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],destination);assert.equal(f.messages.includes(wake),false);
+ ticks(3);assert.equal(f.messages.filter(s=>s===wake).length,1);ticks(1);assert.equal(scenes.states.has(f.p),false);
+});
+
+test('KGP blackout at +5, relocation at +6 and wake-up at +9 match recording 948',t=>{
+ const f=captain(t),before=f.p.getLocation().clone();apply(f,'kgp_martini');ticks(5);
+ assert.ok(f.p.getLocation().equals(before));assert.ok(f.messages.includes('... something cold and wet hits you, and you black out...'));
+ ticks(1);assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],[2701,3806]);
+ assert.equal(f.messages.includes('And wake up somewhere strange.'),false);ticks(3);assert.ok(f.messages.includes('And wake up somewhere strange.'));ticks(1);assert.equal(scenes.states.has(f.p),false);
 });

@@ -134,6 +134,7 @@ function drink(event) {
   // Until Prying Times is done its stout is the quest's to drink.
   if (spot.key === PRYING_TIMES_DRINK && !questComplete(player, "prying_times")) return;
   event.handled = true;
+  if (!aboardAllowed(player)) return;
   const target = { slot: event.slot, item: player.getInventory().getItems()[event.slot] };
   pendingChoices.set(player, target);
   const consume = () => swallow(player, spot, target);
@@ -158,6 +159,18 @@ function choose(player, consume) {
     "No.", () => {});
 }
 
+/** Captured refusals precede the warning; rechecked when its answer resumes. */
+function aboardAllowed(player) {
+  const boat = common.core().BoatManager.getBoatAboard(player);
+  const text = !boat
+    ? "The label on the bottle indicates the drink would be best appreciated on deck. You should return to your boat before you drink it."
+    : boat.helmPlayerId === player.getIndex() ? "You shouldn't drink whilst navigating a boat." : null;
+  if (!text) return true;
+  const { DialogueChainBuilder, StatementDialogue } = common.core();
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+  return false;
+}
+
 function swallow(player, spot, target) {
   const { PlayerStatus } = common.core();
   if (player.isRegistered?.() === false || player.getHitpoints?.() <= 0
@@ -165,9 +178,7 @@ function swallow(player, spot, target) {
   if (target && (target.cancelled || pendingChoices.get(player) !== target
     || player.getInventory().getItems()[target.slot] !== target.item
     || target.item?.getId() !== spot.item || target.item.getAmount() < 1)) return;
-  const boat = common.core().BoatManager.getBoatAboard(player);
-  if (!boat) { player.sendMessage("You need to be aboard a boat to sample this drink."); return; }
-  if (boat.helmPlayerId === player.getIndex()) { player.sendMessage("You cannot sample this drink while navigating the boat."); return; }
+  if (!aboardAllowed(player)) return;
   if (!player.getInventory().contains(spot.item)) return;
   pendingChoices.delete(player);
   const { Animation, Graphic } = common.core();

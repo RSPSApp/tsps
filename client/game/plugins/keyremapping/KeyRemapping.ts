@@ -138,7 +138,7 @@ export class KeyRemapping implements KeyRemapper {
 
     /** The key a press stands for; as in RuneLite, a later match replaces an earlier one. */
     private mappedKey(event: KeyboardEvent): ArrowKey | undefined {
-        // Cmd shortcuts are the browser's, and macOS sends no release for a key pressed with Cmd.
+        // Not with Cmd: macOS sends no release for a key pressed with it.
         if (event.metaKey && Keybind.fromEvent(event).keyCode !== VK_UNDEFINED) return undefined;
         const config = this.config;
         const dialogOpen = this.isDialogOpen();

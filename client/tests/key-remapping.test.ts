@@ -166,7 +166,7 @@ async function main() {
     release({ ...SHIFT, shiftKey: false } as any);
     assert.deepEqual([ClientState.isCtrlPressed(), ClientState.isShiftPressed()], [false, false]);
     delete values.control;
-    assert.equal(tap(key("KeyD", "d", 68, { metaKey: true })).held.includes("ArrowRight"), false, "Cmd+D is the browser's");
+    assert.equal(tap(key("KeyD", "d", 68, { metaKey: true })).held.includes("ArrowRight"), false, "Cmd+D isn't remapped");
 
     // Enter opens the line; keys type; a key held since before is released as the camera key.
     press(W);

@@ -30,6 +30,6 @@ sends and locks it; Escape clears and locks it; Backspace on an empty line locks
 - Remapping is also off in First Person, the editor's free camera, the construction build menu and
   the client's own prompts.
 - RuneLite also checks for a focused input-field widget, which this client doesn't have.
-- Keys pressed with Cmd are left to the browser; macOS never sends their release.
+- Keys pressed with Cmd aren't remapped; macOS never sends their release.
 - The browser closes the tab on Ctrl+W, which a page can't stop. Bind Control to another key to run
   with Ctrl-click while turning the camera.

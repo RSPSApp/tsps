@@ -103,6 +103,11 @@ const KAMEN_FREE_BOX = { type: "message", text: "The dwarf gives you some food."
 
 /** Koftik's own page, before the quest: the cave entrance (Upper asks through `underground-pass:entrance`). */
 const KOFTIK_PAGE_ENTER = "standard-dialogue-attempting-to-enter-the-underground-pass";
+/** Koftik's own page after the quest: its staff conditions (true = "has Iban's staff") and the box that gives one. */
+const KOFTIK_PAGE = "Koftik";
+const KOFTIK_AFTER = "after-underground-pass";
+const KOFTIK_STAFF_STEPS = new Map([["3Fpogc", true], ["gWDyy-", false], ["fL6gBJ", true], ["U_RQve", false]]);
+const KOFTIK_GIVES_STAFF = new Set(["I9dDfC", "RcPkDh"]);
 const KLANK_ATTRIBUTE = "quest.underground_pass.klank_gauntlets";
 const ENTRANCE = [2481, 9717, 0]; // t5830: the teleport after Koftik's last box
 const CATSPEAK = [4677, 6544];
@@ -148,6 +153,9 @@ function register(api, common) {
   const coins = (player) => inventory(player).getAmount(ITEM.COINS);
   const take = (player, id, amount) => { inventory(player).delete(id, amount); };
   const give = (player, id, amount = 1) => giveReward(player, id, amount);
+  /** Held, worn or banked: what the Wiki's "If the player has Iban's staff" asks. */
+  const ownsAnywhere = (player, id) => common.has(player, id) || wearing(player, id)
+    || (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount?.(id) ?? 0) > 0);
   const level = (player, skill) => player.getSkillManager().getMaxLevel(skill);
   const otherQuest = (key) => getRegisteredQuests().find((entry) => entry.key === key);
   const otherStage = (player, key) => otherQuest(key)?.getStage(player) ?? 0;
@@ -223,6 +231,9 @@ function register(api, common) {
       const variant = lathasVariant(player);
       return variant && { variant };
     }
+    // After the quest Koftik outside talks from his own page (Wiki: Koftik, "After Underground Pass"), where he
+    // hands back a lost Iban's staff; stage 10 keeps the quest page's "informed the king" lines.
+    if (spawn === NPC.KOFTIK_OUTSIDE && s >= STAGE.COMPLETE) return { page: KOFTIK_PAGE, variant: KOFTIK_AFTER };
     if (KOFTIKS.includes(spawn)) {
       const variant = koftikVariant(player, spawn);
       return variant && { variant };
@@ -259,7 +270,7 @@ function register(api, common) {
     if (!found) return false;
     talking.set(player, spawn);
     const contentId = npc?.getContentId?.(player) ?? spawn;
-    return startTranscript(api, player, contentId, PAGE, found.variant, found.select, npc) !== false;
+    return startTranscript(api, player, contentId, found.page ?? PAGE, found.variant, found.select, npc) !== false;
   }
 
   // ---- conditions -----------------------------------------------------------------------------
@@ -299,6 +310,7 @@ function register(api, common) {
     }
   }
   function answerCondition({ player, stepId, pages }) {
+    if (player && KOFTIK_STAFF_STEPS.has(stepId)) return KOFTIK_STAFF_STEPS.get(stepId) === ownsAnywhere(player, ITEM.STAFF);
     if (!player || !stepId || (pages && !pages.some((entry) => entry.page === PAGE))) return null;
     const result = answer(player, stepId);
     return typeof result === "boolean" ? result : null;
@@ -507,6 +519,12 @@ function register(api, common) {
       queueMicrotask(() => openBook(player, DIARY.title, DIARY.pages));
       return;
     }
+    // Koftik's own page after the quest: "Koftik gives you a staff." (Ours: a full pack drops it at the player's feet).
+    if (event.kind === "message" && KOFTIK_GIVES_STAFF.has(event.stepId)) {
+      if (!ownsAnywhere(player, ITEM.STAFF)) give(player, ITEM.STAFF);
+      event.box = { items: [ITEM.STAFF] }; // a hand-out's item box, as the quest's other hand-outs
+      return;
+    }
     if (!ours(event)) return;
     const id = event.stepId;
     if (event.kind === "message") {
@@ -632,7 +650,9 @@ function register(api, common) {
   const voiceLines = () => (voices ??= flat(steps(V.VOICE)).filter((step) => step.type === "line").map((step) => step.text));
   function voice({ player }) {
     const s = stage(player);
-    if (s < STAGE.BRIDGE || s >= STAGE.COMPLETE) return;
+    // From the bridge's fall until the doll is in the pit: the capture's last voice is t5675, none follows t5752 in
+    // the pass, and Koftik says they've stopped (t5798).
+    if (s < STAGE.BRIDGE || s >= STAGE.DOLL) return;
     const location = player.getLocation?.();
     if (!location || !inThePass(location) || Math.random() >= VOICE_CHANCE) return;
     const lines = voiceLines();

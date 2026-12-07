@@ -239,6 +239,16 @@ test("the brew barrel fills a bucket in its slot (t5170-5171)", async (t) => {
   assert.equal(H.shown(f)?.text, "You fill a bucket with dwarf brew.");
 });
 
+test("a bucket used on the brew barrel fills as Search does (Quest Helper's step)", async (t) => {
+  const f = player(t, { stage: STAGE.CHEST, at: [2326, 9799, 0], items: [ITEM.BUCKET] });
+  await H.useOnObject(f, ITEM.BUCKET, LOC.BREW_BARREL, [2327, 9799]);
+  H.ticks(f, 2);
+  assert.equal(count(f, ITEM.DWARF_BREW), 1);
+  assert.equal(count(f, ITEM.BUCKET), 0);
+  assert.equal(H.shown(f)?.text, "You fill a bucket with dwarf brew.");
+  assert.ok(!texts(f).includes("Nothing interesting happens."));
+});
+
 test("Kalrag's death smears the doll with venom after the book (t5401); without the doll it seeps away (Wiki)", (t) => {
   const kill = (f) => {
     const kalrag = H.spawn(f, NPC.KALRAG, [2356, 9911, 0]);
@@ -292,6 +302,23 @@ test("the temple doors: the Wiki's refusals, then robed with the finished doll, 
   assert.equal(stage(f), STAGE.TEMPLE);
   assert.ok(f.player.getLocation().getX() < 2143, "inside the temple");
   assert.ok(H.callsNamed(f, "sendString").some((call) => String(call.args[0]).startsWith("The doll? You mean to destroy Iban?")));
+});
+
+test("a click during the step through the temple doors still lands inside and Iban blasts twice (t5709, t5737-5739)", async (t) => {
+  const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
+    worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+  f.player.getSkillManager().setCurrentLevel(H.core.Skill.HITPOINTS, 50);
+  f.player.setRunning(false);
+  await f.connection.dispatch([{ type: "object_option", id: 3333, x: 2143, y: 4648, clickType: 1 }]);
+  H.tick(f);
+  // The player clicks the doors' tile while the step is under way.
+  await f.connection.dispatch([{ type: "move", worldX: 2143, worldY: 4648, modifierFlags: 0, run: false }]);
+  H.ticks(f, 4);
+  assert.equal(stage(f), STAGE.TEMPLE);
+  assert.deepEqual(H.xy(f.player.getLocation()), [2142, 4648, 1], "inside the doors");
+  H.ticks(f, 30);
+  assert.equal(f.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS), 50 - 16, "two blasts of 8");
+  assert.deepEqual(H.xy(f.player.getLocation()), [2140, 4649, 1], "knocked north a tile, then two west");
 });
 
 test("the doll into the well: stage 10, the Koftik bits, the staff and the cave below (t5743-5761)", async (t) => {

@@ -551,11 +551,12 @@ function register(api, common) {
     if (!robed(player)) return common.message(player, "The door refuses to open. Only followers of Zamorak may enter.");
     common.message(player, "You pull open the large doors...");
     open();
-    stepThrough(player, [TEMPLE_ENTRY_X - 1, location.getY(), location.getZ()]);
+    const indoors = [TEMPLE_ENTRY_X - 1, location.getY(), location.getZ()];
+    stepThrough(player, indoors);
     common.later(player, 1, () => {
       common.message(player, "...and enter the temple.");
       common.advance(player, STAGE.TEMPLE);
-      ibanSpeaks(player);
+      ibanSpeaks(player, indoors);
     });
   }
 
@@ -564,10 +565,15 @@ function register(api, common) {
    * player back. The two hits of 8 are the capture's; Ours: the bolts' scatter is a fixed set of
    * tiles near the player.
    */
-  function ibanSpeaks(player) {
-    // Held once the step through the doorway is taken (a held player's queued steps wait).
+  function ibanSpeaks(player, inside) {
+    // Held once the step through the doorway is taken (a held player's queued steps wait). A click in
+    // the step's first ticks cancels it; the player is then put on the tile it was taking them to
+    // (t5709: inside the doors), so stage 9 never leaves them outside or on the doors' tile, unblasted.
     let token = null;
-    common.later(player, 2, () => { token = hold(player); });
+    common.later(player, 2, () => {
+      token = hold(player);
+      if (inside && player.getLocation().getX() >= TEMPLE_ENTRY_X) common.moveTo(player, inside);
+    });
     const iban = nearestNpc([NPC.IBAN], player.getLocation(), 15);
     player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(new api.core.ActionDialogue(0, {
       execute: () => {
@@ -683,6 +689,10 @@ function register(api, common) {
       brewOnTomb(player);
     } else if (LOC.TOMBS.includes(objectId) && itemId === ITEM.TINDERBOX) {
       if (lightTomb(player)) event.handled = true;
+    } else if (objectId === LOC.BREW_BARREL && itemId === ITEM.BUCKET) {
+      // Quest Helper's step uses the bucket on the barrel; it fills as Search does (t5170-5171).
+      event.handled = true;
+      brewBarrel(player);
     } else if (objectId === LOC.WITCH_DOOR && itemId === ITEM.CAT) {
       // The Wiki's quick guide and Quest Helper use the cat on the door; it plays Open's knock with the cat.
       event.handled = true;

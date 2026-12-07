@@ -68,12 +68,12 @@ module.exports = function registerUndergroundPassQuest(api) {
   Maze.register(api, common);
   Lair.register(api, common);
 
+  api.onServerStartup(() => common.inheritCombat());
   api.onCustomEvent("npc:added", ({ npc }) => {
     if (common.SHOWN_FORM.has(npc.getId())) common.inheritCombat();
   });
 
   api.onPlayerLogin(({ player }) => {
-    common.inheritCombat(); // spawns placed before this plugin registered raise no npc:added here
     common.login(player);
     refreshQuestList(player);
   });

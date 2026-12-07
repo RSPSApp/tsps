@@ -586,3 +586,13 @@ test("a tinderbox lights unlit fire arrows as the fire does (Wiki: Fire arrows)"
   assert.equal(count(f, ITEM.TINDERBOX), 1);
   assert.ok(texts(f).includes(TEXT.LIGHT));
 });
+
+test("no Orb of light lies on the ground: the orbs are the caveorb locs (capture t1926-2139 takes them by oploc1; obj_add only for the journal, plank and rocks)", () => {
+  const spawns = require("../data/definitions/ground-items.json");
+  const orbs = spawns.filter((entry) => ITEM.ORBS.includes(entry.id));
+  assert.deepEqual(orbs, []);
+  // The capture's ground spawns of the pass stay: the journal, the plank and the swamp rocks.
+  for (const [id, x, y] of [[1493, 2417, 9673], [960, 2435, 9726], [1480, 2443, 9653], [1480, 2448, 9639]]) {
+    assert.ok(spawns.some((entry) => entry.id === id && entry.location.x === x && entry.location.y === y), `${id} at ${x},${y}`);
+  }
+});

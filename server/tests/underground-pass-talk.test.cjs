@@ -335,6 +335,10 @@ test("The Mysterious Voice is an npc_say line in the pass from the bridge on (t6
   // Before the bridge falls, and outside the pass: nothing.
   h.quest().setStage(f.player, 2);
   assert.deepEqual(voice(), []);
+  // Once the doll is in the pit (stage 10) the voices stop: none in the pass after t5752 (last at t5675), and
+  // Koftik's "But they've stopped" (t5798).
+  h.quest().setStage(f.player, 10);
+  assert.deepEqual(voice(), []);
   h.quest().setStage(f.player, 3);
   f.player.setLocation(new core.Location(2435, 3314, 0));
   assert.deepEqual(voice(), []);
@@ -405,4 +409,32 @@ test("Refusing Kamen's brew, 'Okay then.' to his meal is the food sale, not the 
   const refused = await h.converse(no, () => h.talk(no, no.npc), ["No thanks.", "No thanks."]);
   assert.deepEqual(refused.slice(-2), ["PLAYER: No thanks.", "Kamen: Well come back any time."]);
   assert.ok(!refused.includes("Kamen: Here you go... Hic!"));
+});
+
+// ---- Koftik after the quest ------------------------------------------------------------------------
+
+test("Koftik outside after the quest: his own page's lines; a lost Iban's staff is handed back once (Wiki: Koftik)", async (t) => {
+  const STAFF = 1409;
+  // Stage 10: the quest page's "Have you informed the king about Iban?".
+  const before = actor(t, "outside", 10);
+  await h.talk(before, before.npc);
+  await until(before, "Always a pleasure. Have you informed the king about Iban?");
+
+  const kept = actor(t, "outside", 11);
+  kept.player.getInventory().add(new core.Item(STAFF, 1), false);
+  await h.talk(kept, kept.npc);
+  assert.equal(h.shown(kept).text, "Hello Koftik.");
+  await until(kept, "I'm good... just keeping an eye out.");
+  await h.continueLine(kept);
+  for (let i = 0; i < 4; i++) h.tick(kept);
+  assert.ok(!kept.said.some((line) => /found this by the way/.test(line)), "no second staff while one is held");
+  assert.equal(count(kept, STAFF), 1);
+
+  const lost = actor(t, "outside", 11);
+  await h.talk(lost, lost.npc);
+  await until(lost, "I found this by the way. I guess you'll be wanting it back.");
+  await until(lost, "Koftik gives you a staff.");
+  assert.deepEqual(boxItems(lost), [STAFF]);
+  assert.equal(count(lost, STAFF), 1);
+  await until(lost, "Thanks Koftik.");
 });

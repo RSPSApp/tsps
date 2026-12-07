@@ -10466,8 +10466,11 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
     assert.equal(axonActions.Hit({ player: {}, npc: axons[0] }), false, 'another player cannot move the owned axon');
     player.moveTo(middle.tile(firstStart[0] - 1696 - firstDx, firstStart[1] - 6400 - firstDy, 0));
     axonActions.Hit({ player, npc: axons[0] });
-    axons[0].location = middle.tile(firstMove[0] - 1696, firstMove[1] - 6400, 0);
-    assert.equal(axons[0].__dt2AxonIndex, 1);
+    const firstCorner = axons[0].__dt2AxonPath.corners[1];
+    axons[0].location = middle.tile(axons[0].__dt2AxonPath.points[firstCorner][0] - 1696, axons[0].__dt2AxonPath.points[firstCorner][1] - 6400, 0);
+    assert.equal(axons[0].__dt2AxonIndex, firstCorner, 'rsprox 1703 [7261]: one Hit carries it to the next bend');
+    assert.ok(firstCorner > 1);
+    void firstMove;
     axonActions.Reset({ player, npc: axons[0] });
     assert.equal(axons[0].__dt2AxonIndex, 0, 'the actual Reset menu restores the start');
     assert.deepEqual([axons[0].location.x, axons[0].location.y],
@@ -10475,10 +10478,11 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
     for (const axon of axons) {
       while (axon.__dt2AxonIndex < axon.__dt2AxonPath.points.length - 1) {
         const current = axon.__dt2AxonPath.points[axon.__dt2AxonIndex];
-        const next = axon.__dt2AxonPath.points[axon.__dt2AxonIndex + 1];
-        const dx = Math.sign(next[0] - current[0]), dy = Math.sign(next[1] - current[1]);
+        const step = axon.__dt2AxonPath.points[axon.__dt2AxonIndex + 1];
+        const dx = Math.sign(step[0] - current[0]), dy = Math.sign(step[1] - current[1]);
         player.moveTo(middle.tile(current[0] - 1696 - dx, current[1] - 6400 - dy, 0));
         axonActions.Hit({ player, npc: axon });
+        const next = axon.__dt2AxonPath.points[axon.__dt2AxonIndex];
         axon.location = middle.tile(next[0] - 1696, next[1] - 6400, 0);
       }
       assert.equal(axon.__dt2AxonComplete, true);

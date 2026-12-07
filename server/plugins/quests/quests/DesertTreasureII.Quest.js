@@ -758,13 +758,15 @@ module.exports = function registerDesertTreasureII(api) {
     { terminal: 49440, points: [[1735, 6422], [1743, 6422], [1743, 6417], [1736, 6417], [1736, 6414]] },
   ].map((path) => {
     const points = [path.points[0]];
+    const corners = [0];
     for (const [x, y] of path.points.slice(1)) {
       const [lastX, lastY] = points.at(-1);
       const steps = Math.max(Math.abs(x - lastX), Math.abs(y - lastY));
       const dx = Math.sign(x - lastX), dy = Math.sign(y - lastY);
       for (let step = 1; step <= steps; step++) points.push([lastX + dx * step, lastY + dy * step]);
+      corners.push(points.length - 1);
     }
-    return { ...path, points };
+    return { ...path, points, corners };
   });
   const SCAR_NERVE_RECIPES = [
     [I.AIR_NERVE, I.EARTH_NERVE, I.DUST_NERVE],
@@ -1649,20 +1651,19 @@ module.exports = function registerDesertTreasureII(api) {
     if (npc.__dt2AxonComplete || (npc.getMovementQueue?.().size?.() ?? 0) > 0) return;
     const path = npc.__dt2AxonPath;
     const index = Number(npc.__dt2AxonIndex) || 0;
-    const next = Math.min(index + 1, path.points.length - 1);
+    // 1703 [7261]: one Hit carries the axon along a whole segment, to the next bend.
+    const next = path.corners.find((corner) => corner > index) ?? path.points.length - 1;
     const [x, y] = path.points[index];
     const [nextX, nextY] = path.points[next];
-    const directionX = Math.sign(nextX - x), directionY = Math.sign(nextY - y);
+    const [stepX, stepY] = path.points[Math.min(index + 1, path.points.length - 1)];
+    const directionX = Math.sign(stepX - x), directionY = Math.sign(stepY - y);
     const playerLocation = p.getLocation?.();
     const playerX = playerLocation ? playerLocation.getX() - area.getBaseX() + 1696 : NaN;
     const playerY = playerLocation ? playerLocation.getY() - area.getBaseY() + 6400 : NaN;
     const adjacent = Math.max(Math.abs(playerX - x), Math.abs(playerY - y)) === 1;
     const pushesTowardTerminal = (directionX === 0 || Math.sign(playerX - x) === -directionX)
       && (directionY === 0 || Math.sign(playerY - y) === -directionY);
-    if (!adjacent || !pushesTowardTerminal) {
-      p.sendMessage(`Push the ${npc.__dt2AxonElement} axon from the opposite side so it moves toward its terminal.`);
-      return;
-    }
+    if (!adjacent || !pushesTowardTerminal) return; // shortcut: 1703 has no line for a push from the wrong side
     npc.__dt2AxonIndex = next;
     npc.getMovementQueue?.().addSteps(area.tile(nextX - 1696, nextY - 6400, 0));
     if (next !== path.points.length - 1 || npc.__dt2AxonComplete) return;
@@ -1692,7 +1693,6 @@ module.exports = function registerDesertTreasureII(api) {
     npc.getMovementQueue?.().reset?.();
     const [x, y] = npc.__dt2AxonPath.points[0];
     npc.moveTo(area.tile(x - 1696, y - 6400, 0));
-    p.sendMessage(`The ${npc.__dt2AxonElement} axon returns to its starting point.`);
   }
 
   function preventScarSummonProtection({ npc, hit }) {

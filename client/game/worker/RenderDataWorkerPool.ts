@@ -8,6 +8,7 @@ import { WorkerDescriptor } from "threads/dist/master/pool-types";
 import { ObservablePromise } from "threads/dist/observable-promise";
 
 import { canUseSharedArrayBuffer, LoadedCache } from "../Caches";
+import { getWorkerPerformancePolicy } from "../performance/PerformancePolicy";
 import { CustomItemRegistry } from "../../custom/items/CustomItemRegistry";
 import { CustomModelRegistry } from "../../custom/items/CustomModelRegistry";
 import { getDefinitionArchives } from "../../custom/archives/ArchivedDefinitionStore";
@@ -76,6 +77,13 @@ export class RenderDataWorkerPool {
         for (const cancel of this.npcPoseRequests) cancel();
         for (const reservation of this.npcPoseWorkers.values()) this.releasePoseWorker(reservation, false);
         void this.runAll(w => {
+            // Older worker modules (and test doubles) may predate the Performance policy hook.
+            if (typeof (w as any).setPerformancePolicy === "function") {
+                (w as any).setPerformancePolicy(getWorkerPerformancePolicy());
+            }
+            if (this.paletteBrightness !== undefined && typeof (w as any).setPaletteBrightness === "function") {
+                (w as any).setPaletteBrightness(this.paletteBrightness);
+            }
             w.initCache(cache, npcInstances, getDefinitionArchives());
             return w.setCustomContent({ gamemodeId: "custom-items", datasets: [
                 { key: "customItems", rows: Array.from(CustomItemRegistry.getAll(), item => item.definition) },
@@ -273,6 +281,19 @@ export class RenderDataWorkerPool {
 
     async preloadWorldTextures(ids: number[], size: number): Promise<Map<number, Int32Array>> {
         return this.pool.queue((worker) => worker.preloadWorldTextures(ids, size));
+    }
+
+    private paletteBrightness?: number;
+
+    /**
+     * The brightness the workers draw minimap and world map tiles with. World map tiles they
+     * already drew are dropped; the caller drops the images it holds.
+     */
+    setPaletteBrightness(gamma: number): Promise<void> {
+        this.paletteBrightness = gamma;
+        this.cancelWorldMapTiles(true);
+        return this.runAll((w) => typeof (w as any).setPaletteBrightness === "function"
+            ? (w as any).setPaletteBrightness(gamma) : undefined);
     }
 
     setVars(vars: Int32Array): Promise<void> {

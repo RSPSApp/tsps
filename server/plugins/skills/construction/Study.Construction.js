@@ -1,6 +1,6 @@
 "use strict";
 
-const { api, ItemIdentifiers, DialogueChainBuilder, StatementDialogue, PlayerDialogue } = require("./Core.Construction");
+const { api, Animation, ItemIdentifiers, DialogueChainBuilder, StatementDialogue, PlayerDialogue } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 const Menu = require("./Menu.Construction");
@@ -112,6 +112,19 @@ function changeStaff(player, itemId, staff, element, used) {
   player.getInventory().refreshItems?.();
 }
 
+// The alchemical, astronomical and infernal wall charts: Study plays human_study_ready and sends
+// nothing else, no message, sound or interface (rsprox.net rec 2804, rev 229: Study on all three
+// at ticks 6353, 6406 and 6444). The S.T.A.S.H chart's View is its own handler.
+const STUDY_CHARTS = new Set(["ALCHEMICAL_CHART", "ASTRONOMICAL_CHART", "INFERNAL_CHART"]);
+const STUDY_CHART_NAMES = ["Alchemical chart", "Astronomical chart", "Infernal chart"];
+const STUDY_SEQ = Ids.seq("human_study_ready");
+
+function studyChart(event) {
+  if (!STUDY_CHARTS.has(furnitureAt(event)?.buildableKey)) return false;
+  event.player.performAnimation(new Animation(STUDY_SEQ));
+  return true;
+}
+
 // Clocks: "It's Rune o'clock." (captures).
 function readClock(event) {
   if (!House.houseFor(event.player)) return false;
@@ -136,6 +149,7 @@ function readLog(event) {
     }
     const open = { player, owner: house.owner ?? player, handled: false };
     if (LOGS[index] === "Champions log") api.emitCustomEvent("champions-challenge:open-log", open);
+    if (LOGS[index] === "Slayer log") api.emitCustomEvent("kill-log:open", Object.assign(open, { log: "slayer" }));
     if (LOGS[index] === "Boss log") api.emitCustomEvent("kill-log:open", Object.assign(open, { log: "boss" }));
     if (!open.handled) player.sendMessage("Nothing interesting happens.");
   });
@@ -145,6 +159,7 @@ function readLog(event) {
 function attachStudy(api) {
   api.onObjectInteraction("Telescope", { Observe: observe });
   api.onObjectInteraction("Clock", { Read: readClock });
+  for (const name of STUDY_CHART_NAMES) api.onObjectInteraction(name, { Study: studyChart });
   for (const name of ADVENTURE_LOGS) api.onObjectInteraction(name, { Read: readLog });
   api.onItemOnObject(staffOn, { noted: false });
 }

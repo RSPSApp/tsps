@@ -68,6 +68,8 @@ function milkCow(event) {
     player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
     // rsprox: a spam line (10 recordings).
     player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, "You milk the cow.");
+    // `dairy-cow:milked` { player }: a bucket filled (a league's "Milk a Cow").
+    pluginApi.emitCustomEvent("dairy-cow:milked", { player });
   }));
 }
 
@@ -159,6 +161,7 @@ function stealCowbell(event) {
           player.getInventory().adds(ItemIdentifiers.COWBELLS, 1);
           player.getSkillManager().addExperiences(Skill.THIEVING, STEAL_XP);
           player.sendMessage("You steal a cowbell.");
+          pluginApi.emitCustomEvent("dairy-cow:cowbell-stolen", { player });
         } else {
           // rsprox 227/00075.txt:338001-338002, :338122-338123 (Leagues V): both lines, then the cow's
           // "MOO" as a chathead line two ticks later (not modelled: the cow is a loc, not an NPC).

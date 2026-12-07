@@ -25,6 +25,9 @@ const AROUND = [...CARDINAL, [1, 1], [1, -1], [-1, -1], [-1, 1]];
 const randomRotation = () => Math.floor(Math.random() * 4);
 const key = ([x, y]) => `${x},${y}`;
 
+/** The fight's own data: the Muspah's, or the Strange Creature's (StrangeCreature unit). */
+const dataOf = (fight) => fight?.data ?? Common.data;
+
 class SpikeField {
   constructor(fight) {
     this.fight = fight;
@@ -37,6 +40,10 @@ class SpikeField {
 
   get player() {
     return this.fight.player;
+  }
+
+  get data() {
+    return dataOf(this.fight);
   }
 
   location([x, y]) {
@@ -86,7 +93,7 @@ class SpikeField {
 
   /** A wave of spikes on lair tiles: warned now, rising in two ticks, standing in three. */
   wave(tiles) {
-    const { spikes } = Common.data;
+    const { spikes } = this.data;
     const unique = [...new Map(tiles.filter(Boolean).map((tile) => [key(tile), tile])).values()];
     const fresh = unique.filter((tile) => !this.has(tile));
     if (fresh.length === 0) return;
@@ -112,7 +119,7 @@ class SpikeField {
       this.spikes.delete(key(tile));
       return;
     }
-    const { locs, spikes } = Common.data;
+    const { locs, spikes } = this.data;
     spike.state = "rising";
     spike.object = this.place(tile, locs.spikePre, spike.rotation);
     this.graphic(tile, spikes.riseSpot);
@@ -124,13 +131,13 @@ class SpikeField {
     const spike = this.spikes.get(key(tile));
     if (!spike || spike.state !== "rising" || this.cleared) return false;
     spike.state = "up";
-    spike.object = this.place(tile, Common.data.locs.spike, spike.rotation);
+    spike.object = this.place(tile, this.data.locs.spike, spike.rotation);
     return true;
   }
 
   /** The ground shakes as spikes stand (sounds 1678 and 6780, a short camera shake). */
   rumble() {
-    const { riseSounds, cameraShake } = Common.data.spikes;
+    const { riseSounds, cameraShake } = this.data.spikes;
     const { player } = this;
     const sender = player.getPacketSender();
     Common.sounds(player, riseSounds);
@@ -141,7 +148,7 @@ class SpikeField {
 
   /** Two near the edge as the Muspah appears. */
   spawnWave() {
-    const { spawnCount, spawnMinDistance } = Common.data.spikes;
+    const { spawnCount, spawnMinDistance } = this.data.spikes;
     const candidates = Common.shuffle(Common.arena().tiles)
       .filter(([dx, dy]) => Math.max(Math.abs(dx), Math.abs(dy)) >= spawnMinDistance)
       .map(Common.fromCentre)
@@ -226,7 +233,7 @@ class SpikeField {
   /** A spike comes up under the player: knocked aside, hit, and the Muspah heals 75% of it. */
   knock(from) {
     const { player } = this;
-    const { knock } = Common.data.spikes;
+    const { knock } = this.data.spikes;
     const { ForceMovement, ForceMovementTask, TaskManager, Location } = Common.core;
     // Already being thrown aside this tick: one knock-back at a time.
     const to = player.getForceMovement() ? null : this.knockTile(from);
@@ -259,7 +266,7 @@ class SpikeField {
 
   /** The special: two to four standing spikes sink, and come back homing on the player. */
   startHoming() {
-    const { homing } = Common.data;
+    const { homing } = this.data;
     const player = this.playerTile();
     const sources = Common.shuffle(this.standing()).filter(({ tile }) =>
       Math.max(Math.abs(tile[0] - player[0]), Math.abs(tile[1] - player[1])) > 1 && !this.fight.underBoss(tile));
@@ -279,7 +286,7 @@ class SpikeField {
   sink(tile) {
     const spike = this.spikes.get(key(tile));
     if (!spike) return;
-    const { locs, spikes } = Common.data;
+    const { locs, spikes } = this.data;
     this.spikes.delete(key(tile));
     this.block(tile, false);
     const post = this.place(tile, locs.spikePost, spike.rotation);
@@ -289,7 +296,7 @@ class SpikeField {
 
   follow(tile) {
     if (this.cleared || this.has(tile)) return;
-    const { homing } = Common.data;
+    const { homing } = this.data;
     const follower = { tile, state: "homing", object: null, rotation: randomRotation(), until: this.fight.tick + homing.lifetimeTicks, nextStep: this.fight.tick + homing.stepTicks };
     this.spikes.set(key(tile), follower);
     this.homing.push(follower);
@@ -298,7 +305,7 @@ class SpikeField {
   }
 
   showFollower(follower) {
-    const { locs, homing } = Common.data;
+    const { locs, homing } = this.data;
     follower.object = this.place(follower.tile, locs.spikeFollow, follower.rotation);
     const at = this.location(follower.tile);
     Common.tileGraphic(this.player, at, homing.stepSpot);
@@ -319,7 +326,7 @@ class SpikeField {
 
   /** One tile towards the player, never diagonally, never through a spike. */
   step(follower) {
-    const { homing } = Common.data;
+    const { homing } = this.data;
     follower.nextStep = this.fight.tick + homing.stepTicks;
     const target = this.playerTile();
     const dx = Math.sign(target[0] - follower.tile[0]);
@@ -356,7 +363,7 @@ class SpikeField {
     const index = this.homing.indexOf(follower);
     if (index >= 0) this.homing.splice(index, 1);
     if (this.spikes.get(key(follower.tile)) !== follower) return;
-    const { locs, spikes } = Common.data;
+    const { locs, spikes } = this.data;
     follower.state = "rising";
     follower.object = this.place(follower.tile, locs.spikePre, follower.rotation);
     this.graphic(follower.tile, spikes.riseSpot);
@@ -384,7 +391,7 @@ class SpikeField {
     if (this.cleared) return;
     this.cleared = true;
     this.homing = [];
-    const { locs, spikes } = Common.data;
+    const { locs, spikes } = this.data;
     for (const spike of this.spikes.values()) {
       this.block(spike.tile, false);
       if (!spike.object) continue;

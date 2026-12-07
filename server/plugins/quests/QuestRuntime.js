@@ -384,6 +384,9 @@ function openJournal(player, quest, row = questMetadata(quest, coreApi?.CacheDef
       openOverview(player, { name: row.displayname?.[0] ?? quest.name }, row, start);
       return;
     }
+    // A quest that asks for it (`hideEmptyJournal`: The Enchanted Key before Making History) opens
+    // nothing while it has no start text and no journal lines, rather than an empty journal.
+    if (quest.hideEmptyJournal && lines.length === 0) return;
   }
   const packet = player.getPacketSender();
   const updater = player.getFrameUpdater?.();
@@ -590,10 +593,12 @@ function registerQuestWidgets(api) {
   // Overview close / "Show on Map".
   api.onInterfaceActionButton([OVERVIEW_CLOSE], (event) => event.player.getPacketSender().closeSubInterface(FLOATER_OVERLAY_UID));
   api.onInterfaceActionButton([OVERVIEW_CONTENT_INNER], showStartOnMap);
-  // Completion scroll close.
-  api.onInterfaceActionButton([(COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD], (event) =>
-    event.player.getPacketSender().sendInterfaceRemoval()
-  );
+  // Completion scroll close. A quest with something to say once the scroll is gone (Lady
+  // Shauna's last line) listens for quest:completed-scroll-closed.
+  api.onInterfaceActionButton([(COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD], (event) => {
+    event.player.getPacketSender().sendInterfaceRemoval();
+    api.emitCustomEvent("quest:completed-scroll-closed", { player: event.player });
+  });
   // SideJournalDefaults asks for the list when it mounts the quest tab.
   api.onCustomEvent("quest:list-refresh", ({ player }) => refreshQuestList(player, true));
   api.onPlayerLevelUp?.(refreshQuestRequirements);
@@ -730,9 +735,13 @@ function showIndexedBookPage(player) {
     for (let line = 0; line < INDEXED_BOOK_LINES; line++) {
       const entry = lines[line];
       const index = typeof entry === "object" && entry ? entry.index : null;
-      packet.sendInterfaceDisplayState(indexedUid(side.model + line), true);
+      // `{ model: objId, zoom? }`: the line's slot shows that item's model, as live draws the bird book's birds
+      // (Eagles' Peak capture t247: if_setobject on page_*_model_4, zoom 200).
+      const model = typeof entry === "object" && entry && Number.isInteger(entry.model) ? entry.model : null;
+      packet.sendInterfaceDisplayState(indexedUid(side.model + line), model === null);
+      if (model !== null) packet.sendItemOnInterfaces(indexedUid(side.model + line), model, entry.zoom ?? 200);
       packet.sendInterfaceDisplayState(indexedUid(side.index + line), !index);
-      packet.sendString(index ? "" : (entry ?? ""), indexedUid(side.text + line));
+      packet.sendString(index || model !== null ? "" : (entry ?? ""), indexedUid(side.text + line));
       if (index) packet.sendString(index, indexedUid(side.index + line));
     }
   }
@@ -834,6 +843,7 @@ function sendQuestVarps({ player }) {
  *               rewardOrder? (the scroll's groups after the points: "xp", "item", "other"),
  *               scrollItemId? (item id or function of player),
  *               buildJournal?(player, quest, { row }?), onReward?(player, quest),
+ *               hideEmptyJournal? (open nothing while not started with no start text or journal lines),
  *               varpValue?(stage, player) }
  */
 function registerQuest(api, def) {
@@ -933,18 +943,21 @@ function registerQuest(api, def) {
 // Steps are plain objects, played in order:
 //   { npc: ["line", ...] }        NPC chatbox lines
 //   { player: ["line", ...] }     player chatbox lines
-//   { options: [{ text, echo?, next: [...] }] }   option menu
+//   { options: [{ text, echo?, expression?, next: [...] }] }   option menu
 //   { exec: (player, ctx) => {} } side effect
+// A line step or an option's echo can name its chathead animation (`expression`).
 // Option branches splice their own steps in front of whatever follows, so every
 // branch converges on the remaining sequence.
 // ============================================================================
 
-function speak(api, player, npcId, speaker, lines, onDone) {
+function speak(api, player, npcId, speaker, lines, onDone, expression) {
   const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, ActionDialogue } = api.core;
   const builder = new DialogueChainBuilder();
   lines.forEach((line, index) => {
     builder.add(
-      speaker === "npc" ? new NpcDialogue(index, npcId, line) : new PlayerDialogue(index, line)
+      speaker === "npc"
+        ? new NpcDialogue(index, npcId, line, undefined, expression)
+        : new PlayerDialogue(index, line, expression)
     );
   });
   builder.add(new ActionDialogue(lines.length, { execute: () => onDone() }));
@@ -973,7 +986,7 @@ function runSteps(api, player, context, steps) {
     const pairs = [];
     for (const option of step.options) {
       pairs.push(option.text, () => {
-        const echoed = option.echo === false ? [] : [{ player: [option.text] }];
+        const echoed = option.echo === false ? [] : [{ player: [option.text], expression: option.expression }];
         runSteps(api, player, context, [...echoed, ...(option.next || []), ...rest]);
       });
     }
@@ -985,7 +998,7 @@ function runSteps(api, player, context, steps) {
   }
   const speaker = step.npc ? "npc" : "player";
   const lines = step.npc || step.player || [];
-  speak(api, player, context.npcId, speaker, lines, () => runSteps(api, player, context, rest));
+  speak(api, player, context.npcId, speaker, lines, () => runSteps(api, player, context, rest), step.expression);
 }
 
 /** Starts a conversation. `context` needs `npcId`. */

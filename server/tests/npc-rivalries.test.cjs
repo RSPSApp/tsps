@@ -24,6 +24,14 @@ const FIELD = { x: 1480, y: 3700 };
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   new NpcDefinitionLoader().load();
+  Rivalries.register(PluginManager.createApi("NpcRivalries"));
+  require("../plugins/npcs/ElderChaosDruid.plugin").register(PluginManager.createApi("ElderChaosDruid"));
+  let startPirates;
+  require("../plugins/npcs/ZombiePirates.plugin").register({
+    ...PluginManager.createApi("ZombiePirates"),
+    onServerStartup(handler) { startPirates = handler; },
+  });
+  startPirates();
   const submit = core.TaskManager.submit;
   core.TaskManager.submit = () => {};
   try {
@@ -173,4 +181,84 @@ test("a player is watched only in a rival square", () => {
   assert.equal(watched.has(inCanyon), true);
   assert.equal(watched.has(inLumbridge), false);
   watched.delete(inCanyon);
+});
+
+
+const TEMPLE = { x: 3239, y: 3613 };
+const PIRATE = 13489; // Chaos Temple zombie pirate; other four variants share the rivalry.
+const DRUID = core.NpcIdentifiers.ELDER_CHAOS_DRUID;
+
+test("Chaos Temple rivalry covers all five pirates, but no island pirates or ordinary chaos druids", () => {
+  for (const id of [13489,13490,13491,13492,13493]) {
+    assert.ok(enemies.get(id)?.has(DRUID));
+    assert.ok(enemies.get(DRUID)?.has(id));
+    assert.equal(enemies.get(id)?.has(13489), false);
+  }
+  assert.equal(enemies.get(563)?.has(DRUID) ?? false, false);
+  assert.equal(enemies.get(core.NpcIdentifiers.CHAOS_DRUID)?.has(PIRATE) ?? false, false);
+  assert.ok(rivalSquares.has(`${TEMPLE.x >> 6},${TEMPLE.y >> 6},0`));
+});
+
+test("a Chaos Temple pirate and Elder Chaos druid hunt each other and land real hits", t => {
+  const pirate=spawn(t,PIRATE,TEMPLE.x,TEMPLE.y);
+  const druid=spawn(t,DRUID,TEMPLE.x+1,TEMPLE.y);
+  pirate.setHitpoints(500);druid.setHitpoints(500);
+  const ticks=world(t,[pirate,druid]);
+  for(let i=0;i<400&&(pirate.getHitpoints()===500||druid.getHitpoints()===500);i++)ticks(1);
+  assert.ok(pirate.getHitpoints()<500,"the druid casts damaging magic at a pirate, not Tele Block");
+  assert.ok(druid.getHitpoints()<500,"the pirate hits the druid");
+  assert.ok(druid.hasFlag("combat:prefer-players"),"the real druid combat method opts into player priority");
+});
+
+let templePlayerIndex = 19230;
+function templePlayer(t,druid,dx=2) {
+  const player=new Player(null);player.setIndex(++templePlayerIndex);player.setUsername(`pirate-priority-${templePlayerIndex}`);
+  const sender=new Proxy({getVarbit:()=>0,getVarp:()=>0},{get:(o,k)=>o[k]??(()=>sender)});
+  player.getPacketSender=()=>sender;player.setRegistered(true);player.setNeedsPlacement(false);
+  player.setLocation(new core.Location(TEMPLE.x+dx,TEMPLE.y,0));
+  player.getLocalNpcs=()=>[druid];player.autoRetaliateReturn=()=>false;
+  t.after(()=>core.World.unregisterPlayerPosition(player));
+  return player;
+}
+
+test("a druid already fighting a pirate chooses an eligible player without being hit by them",t=>{
+  const {NpcAggression}=require("../dist/game/entity/impl/npc/NpcAggression");
+  const pirate=spawn(t,PIRATE,TEMPLE.x,TEMPLE.y),druid=spawn(t,DRUID,TEMPLE.x+1,TEMPLE.y);
+  pirate.setHitpoints(500);druid.setHitpoints(500);
+  const ticks=world(t,[pirate,druid]);ticks(12);
+  assert.equal(druid.getCombat().getTarget(),pirate);
+  const player=templePlayer(t,druid);
+  NpcAggression.process(player);
+  assert.equal(druid.getCombat().getTarget(),player);
+  ticks(1);
+  assert.equal(druid.getCombat().getTarget(),player,"the rivalry task cannot steal the druid back");
+});
+
+test("player priority does not bypass range and does not switch away from an existing player",t=>{
+  const {NpcAggression}=require("../dist/game/entity/impl/npc/NpcAggression");
+  const pirate=spawn(t,PIRATE,TEMPLE.x,TEMPLE.y),druid=spawn(t,DRUID,TEMPLE.x+1,TEMPLE.y);
+  pirate.setHitpoints(500);druid.setHitpoints(500);world(t,[pirate,druid])(12);
+  const player=templePlayer(t,druid,40);
+  NpcAggression.process(player);assert.equal(druid.getCombat().getTarget(),pirate,"out-of-range players do not take priority");
+  player.setLocation(new core.Location(TEMPLE.x+2,TEMPLE.y,0));
+  druid.setFlag("combat:prefer-players",false);
+  NpcAggression.process(player);assert.equal(druid.getCombat().getTarget(),pirate,"ordinary hunters keep their NPC target");
+  druid.setFlag("combat:prefer-players",true);
+  NpcAggression.process(player);assert.equal(druid.getCombat().getTarget(),player);
+  const other=templePlayer(t,druid,3);
+  NpcAggression.process(other);assert.equal(druid.getCombat().getTarget(),player,"an existing player target is retained");
+});
+
+
+test("player priority does not steal a fight against an owned NPC", t => {
+  const { NpcAggression } = require("../dist/game/entity/impl/npc/NpcAggression");
+  const pirate = spawn(t, PIRATE, TEMPLE.x, TEMPLE.y);
+  const druid = spawn(t, DRUID, TEMPLE.x + 1, TEMPLE.y);
+  pirate.setHitpoints(500);
+  druid.setHitpoints(500);
+  world(t, [pirate, druid])(12);
+  pirate.setOwner(new Player(null));
+  const player = templePlayer(t, druid);
+  NpcAggression.process(player);
+  assert.equal(druid.getCombat().getTarget(), pirate);
 });

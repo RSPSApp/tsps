@@ -672,49 +672,70 @@ module.exports = function registerMisthalinMysteryQuest(api) {
         "There are no requirements for this quest.",
       ];
     }
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>Abigale and her friends were attacked in a manor on an island off</str>",
-        "<str>the coast of Lumbridge Swamp.</str>",
-        "<str>I took the boat to the island and solved the killer's riddles.</str>",
-        "<str>I unmasked Abigale and Hewey and helped Mandy defeat them.</str>",
-        "",
-        "I was rewarded with an <col=800000>uncut ruby</col>, an <col=800000>uncut emerald</col>",
-        "and an <col=800000>uncut sapphire</col>, plus <col=800000>600 Crafting XP</col>.",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    const lines = [
-      "<str>Abigale and her friends were attacked in a manor on an island</str>",
-      "<str>off the coast of Lumbridge Swamp.</str>",
+    // Lines, wraps, blank separators and colour tags from the live journal (rsprox capture 105338,
+    // also recording 1001334) at stage 10 before and after rowing, 25, 120, 130 and 135.
+    // Stages 30-115 were not opened in a capture.
+    const intro = [
+      "<str>I have spoken to Abigale, she and her friends were attacked",
+      "<str>on an island just off the coast of Lumbridge swamp.",
       "",
     ];
-    if (stage < STAGE_SID_DEAD) {
-      lines.push("I agreed to take the <col=800000>boat</col> from the south-eastern shore to the island.");
-      return lines;
-    }
-    lines.push("<str>I saw the killer murder Sid at the water barrel.</str>");
     if (stage < STAGE_INSIDE_MANOR) {
-      lines.push("I need to find a way into the <col=800000>manor</col>.");
+      if (stage < 15 && !islands.has(player)) {
+        return [
+          ...intro,
+          "<col=000080>I agreed to sail to the island in search of the attacker, and",
+          "<col=000080>her friends that were left behind. Abigale says the <col=800000>boat<col=000080> she",
+          "<col=000080>used to escape can be found on the <col=800000>South-Eastern shore of",
+          "<col=800000>Lumbridge swamp<col=000080>.",
+        ];
+      }
+      const lines = [
+        ...intro,
+        "<str>Using the boat in Lumbridge swamp, I found the island where",
+        "<str>Abigale and her friends were attacked.",
+        "",
+      ];
+      if (stage >= STAGE_SID_DEAD) {
+        lines.push("<str>I witnessed the killer claim their first victim - Sid - around the", "<str>West side of the manor.", "");
+      }
+      lines.push("<col=000080>I need to stop the killer, I'll have to find a way into the manor.");
       return lines;
     }
-    lines.push("<str>I entered the manor and found the first clues left by the killer.</str>");
-    if (stage < STAGE_WALL_BLOWN) {
-      lines.push("I must solve the <col=800000>riddles</col> hidden around the manor.");
-      return lines;
-    }
-    lines.push("<str>I followed the killer's clues through the manor.</str>");
+    const lines = [...intro, "<str>I found the island where Abigale and her friends were", "<str>attacked.", ""];
     if (stage < STAGE_HEWEY_DEAD) {
-      lines.push("I must confront the <col=800000>killer</col> in the sapphire room.");
+      lines.push(
+        "<col=000080>I made my way into the manor. The killer has left me a series of",
+        "<col=800000>clues<col=000080> to solve.",
+      );
       return lines;
     }
-    lines.push("<str>The killer was Abigale, helped by Hewey. Hewey is dead.</str>");
+    lines.push(
+      "<str>The killer left me a series of clues to solve, leading me to a",
+      "<str>final showdown.",
+      "",
+      "<str>I confronted the killer, and discovered that it was in fact",
+      "<str>Abigale and Hewey working together.",
+      "",
+    );
     if (stage < STAGE_MANDY_WAITING) {
-      lines.push("I should take Hewey's <col=800000>knife</col> and defeat Abigale.");
+      lines.push(
+        "<col=000080>They turned on one another, and Hewey was killed. I should",
+        "<col=000080>find a way to <col=800000>take advantage of the situation<col=000080>.",
+      );
       return lines;
     }
-    lines.push("<str>With Mandy's help I defeated Abigale and Hewey.</str>");
-    lines.push("I should meet <col=800000>Mandy</col> outside the manor.");
+    lines.push("<str>With help from Mandy, one of the apparent victims, I", "<str>defeated the killers.");
+    if (stage < STAGE_COMPLETE) {
+      lines.push("", "<col=000080>Mandy left to tend to her wounds, I should meet her outside", "<col=000080>the manor.", "");
+      return lines;
+    }
+    lines.push(
+      "<col=ff0000>QUEST COMPLETE!",
+      "",
+      "<col=000080>I've defeated the killers and been rewarded with some <col=800000>uncut",
+      "<col=800000>gems<col=000080>, <col=800000>1 Quest Point<col=000080> and <col=800000>600 Crafting XP<col=000080>.",
+    );
     return lines;
   }
 
@@ -1673,6 +1694,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     rewardItemLabel: "An Uncut Ruby",
     otherRewards: ["An Uncut Emerald", "An Uncut Sapphire"],
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 

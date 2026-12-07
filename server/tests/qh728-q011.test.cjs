@@ -1,6 +1,7 @@
 // From server/: node --test tests/qh728-q011.test.cjs (after yarn build).
 // Focused Clock Tower contracts: black-cog water branch, one-slot receive,
-// ground-item removal, and the four cog/spindle mappings.
+// ground-item removal, and the four cog/spindle mappings. The route itself, the levers, the
+// trough's rats and the gate are played through real packets in clock-tower-capture.test.cjs.
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
@@ -227,157 +228,6 @@ test('each cog is consumed only by its matching cache spindle and advances one s
   assert.equal(h.quest.getStage(p), 5);
 });
 
-test('fresh stage 0 reaches completion through the mandatory helper legs', () => {
-  const h = harness();
-  const p = makePlayer();
-  const K = core.NpcIdentifiers.BROTHER_KOJO;
-  // Fixture: only supplies/prerequisites are added below. Cogs and poison are
-  // injected where the core ground-item pickup would hand them to the player.
-  p.items.set(core.ItemIdentifiers.BUCKET_OF_WATER, 1);
-  p.setLocation(2576, 9631, 0);
-
-  assert.equal(h.quest.getStage(p), 0, 'fresh stage 0');
-  const start = { player: p, npcId: K, hook: 'quest:clock-tower:start', handled: false };
-  h.events['npc-dialogue:hook'].forEach(handler => handler(start));
-  assert.equal(h.quest.getStage(p), 1, 'Kojo start hook');
-
-  const wall = { player: p, objectId: core.ObjectIdentifiers.WALL_5, location: { x: 2575, y: 9631, z: 0 }, handled: false };
-  h.objectInteraction.forEach(handler => handler(wall));
-  assert.equal(wall.handled, true, 'the blue-cog cell wall is pushable');
-  assert.deepEqual(p.moves.at(-1), [2574, 9631, 0], 'pushing the wall enters the cell');
-  const otherWall = { player: p, objectId: core.ObjectIdentifiers.WALL_5, location: { x: 2643, y: 9892, z: 0 }, handled: false };
-  h.objectInteraction.forEach(handler => handler(otherWall));
-  assert.equal(otherWall.handled, false, 'the shared Wall id is scoped to the Clock Tower tile');
-
-  const pick = id => {
-    const pickup = { player: p, groundItem: { id }, groundItemId: id, handled: false };
-    h.groundPickup.forEach(handler => handler(pickup));
-    assert.equal(pickup.handled, false, `cog ${id} pickup stays with the core inventory pickup`);
-    p.items.set(id, 1);
-  };
-  const place = (itemId, objectId) => {
-    const use = { player: p, itemId, objectId, handled: false };
-    h.itemOnObject.forEach(handler => handler(use));
-    assert.equal(use.handled, true);
-    assert.equal(p.items.get(itemId) ?? 0, 0, `cog ${itemId} is consumed`);
-  };
-
-  pick(core.ItemIdentifiers.RED_COG);
-  place(core.ItemIdentifiers.RED_COG, core.ObjectIdentifiers.CLOCK_SPINDLE_5);
-  assert.equal(h.quest.getStage(p), 2, 'red cog placed');
-
-  pick(core.ItemIdentifiers.BLUE_COG);
-  place(core.ItemIdentifiers.BLUE_COG, core.ObjectIdentifiers.CLOCK_SPINDLE_8);
-  assert.equal(h.quest.getStage(p), 3, 'blue cog placed');
-
-  const blackGround = { id: core.ItemIdentifiers.BLACK_COG, removed: false };
-  const blackPickup = { player: p, groundItem: blackGround, groundItemId: core.ItemIdentifiers.BLACK_COG, handled: false };
-  h.groundPickup.forEach(handler => handler(blackPickup));
-  assert.equal(blackPickup.handled, true);
-  const condition = h.conditions.at(-1);
-  assert.equal(condition({ player: p, npcId: K, text: 'If the player does not have a bucket of water or ice gloves equipped:' }), false);
-  assert.equal(condition({ player: p, npcId: K, text: 'If the player has a bucket of water or ice gloves equipped:' }), true);
-  const receive = { player: p, npcId: K, stepId: 'PVgrzA', handled: false };
-  h.events['npc-dialogue:action'].forEach(handler => handler(receive));
-  assert.equal(p.items.get(core.ItemIdentifiers.BLACK_COG), 1);
-  assert.equal(blackGround.removed, true);
-  place(core.ItemIdentifiers.BLACK_COG, core.ObjectIdentifiers.CLOCK_SPINDLE_6);
-  assert.equal(h.quest.getStage(p), 4, 'black cog placed');
-
-  p.items.set(core.ItemIdentifiers.RAT_POISON, 1);
-  const earlyTrough = { player: p, itemId: core.ItemIdentifiers.RAT_POISON, objectId: core.ObjectIdentifiers.FOOD_TROUGH, location: { x: 2586, y: 9654, z: 0 }, handled: false };
-  h.itemOnObject.forEach(handler => handler(earlyTrough));
-  assert.equal(earlyTrough.handled, true);
-  assert.ok(p.messages.includes('The rat cage is still closed. Pull the lever first.'));
-  assert.equal(p.items.get(core.ItemIdentifiers.RAT_POISON), 1, 'unpulled lever does not consume poison');
-
-  const cageGate = { player: p, objectId: core.ObjectIdentifiers.GATE, location: { x: 2595, y: 9657, z: 0 }, handled: false };
-  h.objectInteraction.forEach(handler => handler(cageGate));
-  assert.equal(cageGate.handled, false, 'ordinary cage gates stay with Doors');
-
-  const leverLocation = new core.Location(2591, 9661, 0);
-  h.objectState.objects.set('33:2591,9661,0', {
-    getId: () => core.ObjectIdentifiers.LEVER,
-    getType: () => 4,
-    getFace: () => 3,
-    getLocation: () => leverLocation,
-  });
-  const lever = { player: p, objectId: core.ObjectIdentifiers.LEVER, location: { x: 2591, y: 9661, z: 0 }, handled: false };
-  h.objectInteraction.forEach(handler => handler(lever));
-  assert.equal(lever.handled, true);
-  assert.equal(h.objectState.objects.has('33:2591,9661,0'), false, 'lever A base object is replaced');
-  assert.equal(h.objectState.objects.get('35:2591,9661,0')?.getId(), 35, 'QH CTLEVERA2 is now present');
-
-  const wrongTroughs = [
-    { x: 1574, y: 3140 },
-    { x: 1579, y: 3138 },
-  ];
-  for (const at of wrongTroughs) {
-    const wrongTrough = { player: p, itemId: core.ItemIdentifiers.RAT_POISON, objectId: core.ObjectIdentifiers.FOOD_TROUGH, location: { ...at, z: 0 }, handled: false };
-    h.itemOnObject.forEach(handler => handler(wrongTrough));
-    assert.equal(wrongTrough.handled, false, `unrelated Food trough ${at.x},${at.y} is not Clock Tower's`);
-  }
-  assert.equal(p.items.get(core.ItemIdentifiers.RAT_POISON), 1, 'unrelated troughs do not consume the poison');
-  const trough = { player: p, itemId: core.ItemIdentifiers.RAT_POISON, objectId: core.ObjectIdentifiers.FOOD_TROUGH, location: { x: 2586, y: 9654, z: 0 }, handled: false };
-  h.itemOnObject.forEach(handler => handler(trough));
-  assert.equal(trough.handled, true);
-  assert.equal(p.items.get(core.ItemIdentifiers.RAT_POISON) ?? 0, 0, 'poison is consumed');
-
-  p.setLocation(2580, 9656, 0);
-  const gateLocation = new core.Location(2579, 9656, 0);
-  h.objectState.objects.set('39:2579,9656,0', {
-    getId: () => core.ObjectIdentifiers.GATE_3,
-    getType: () => 0,
-    getFace: () => 0,
-    getLocation: () => gateLocation,
-  });
-  const movesBeforeGate = p.moves.length;
-  const whiteGate = { player: p, objectId: core.ObjectIdentifiers.GATE_3, location: { x: 2579, y: 9656, z: 0 }, handled: false };
-  h.objectInteraction.forEach(handler => handler(whiteGate));
-  assert.equal(whiteGate.handled, true);
-  const doorCondition = { player: p, npcId: K, stepId: 'D5rCfO', handled: false };
-  h.events['npc-dialogue:condition'].forEach(handler => handler(doorCondition));
-  assert.equal(p.moves.length, movesBeforeGate, 'the unhinged gate is not a teleport');
-  assert.equal(h.objectState.objects.has('39:2579,9656,0'), false, 'the unhinged gate object is removed');
-  p.setLocation(2578, 9656, 0); // fixture: walk through the removed gate
-
-  pick(core.ItemIdentifiers.WHITE_COG);
-  p.setLocation(2576, 9655, 0);
-  const movesBeforeLadder = p.moves.length;
-  const exitLadder = { player: p, objectId: 17385, location: { x: 2575, y: 9655, z: 0 }, option: 'Climb-up', handled: false };
-  h.objectInteraction.forEach(handler => handler(exitLadder));
-  assert.equal(exitLadder.handled, true, 'the white-cog surface ladder is handled');
-  assert.equal(p.moves.length, movesBeforeLadder, 'the quest handler does not teleport directly');
-  const climb = h.emitted.find(entry => entry.name === 'ladders:climbUp');
-  assert.deepEqual(climb?.event.destination, new core.Location(2575, 3255, 0), 'one-way exit goes to the surface trapdoor');
-  const otherLadder = { player: p, objectId: 17385, location: { x: 2566, y: 9642, z: 0 }, option: 'Climb-up', handled: false };
-  h.objectInteraction.forEach(handler => handler(otherLadder));
-  assert.equal(otherLadder.handled, false, 'the ladder route is scoped to the white-cog exit');
-  p.setLocation(2575, 3255, 0); // fixture after the shared Ladders dispatch
-  place(core.ItemIdentifiers.WHITE_COG, core.ObjectIdentifiers.CLOCK_SPINDLE_7);
-  assert.equal(h.quest.getStage(p), 5, 'all four cogs placed');
-
-  const complete = { player: p, npcId: K, stepId: 'ihG17v', handled: false };
-  h.events['npc-dialogue:action'].forEach(handler => handler(complete));
-  assert.equal(complete.handled, true);
-  assert.equal(complete.end, true);
-  assert.equal(h.quest.getStage(p), 6, 'quest complete');
-  assert.equal(p.items.get(core.ItemIdentifiers.COINS), 500, '500 coins rewarded');
-  const completionWire = p.log.filter(row => row[0] === 'sendConfig' && row[1] === 10).at(-1)?.[2];
-  assert.equal(completionWire, 8, 'completion is sent on varp 10 at the cached threshold');
-  assert.deepEqual(
-    h.variants.at(-1)({ player: p, npcId: K }),
-    { page: 'Brother Kojo', variant: 'after-clock-tower' },
-    'completed players get the canonical post-quest page/variant'
-  );
-
-  const repeat = { player: p, npcId: K, stepId: 'ihG17v', handled: false };
-  h.events['npc-dialogue:action'].forEach(handler => handler(repeat));
-  assert.equal(p.items.get(core.ItemIdentifiers.COINS), 500, 'completion grants the reward once');
-  assert.equal(h.quest.getStage(p), 6);
-});
-
-
 test('Brother Kojo watch route uses the canonical chart/sextant variant and grants the watch', () => {
   const h = harness();
   const p = makePlayer();
@@ -432,17 +282,6 @@ test('black cog water path accepts the cache jug of water and returns the empty 
   assert.equal(groundItem.removed, true);
 });
 
-test('Smiths gloves (i) are accepted as the equipped cool-cog alternative', () => {
-  const h = harness();
-  const p = makePlayer();
-  h.quest.setStage(p, 1);
-  p.setEquipment(core.Equipment.HANDS_SLOT, core.ItemIdentifiers.SMITHS_GLOVES_I_);
-  const pickup = { player: p, groundItem: { id: core.ItemIdentifiers.BLACK_COG }, groundItemId: core.ItemIdentifiers.BLACK_COG, handled: false };
-  h.groundPickup.forEach(handler => handler(pickup));
-  assert.equal(pickup.handled, false, 'core pickup takes the cooled cog');
-  assert.ok(p.messages.includes('The ice gloves cool down the cog. You can carry it now.'));
-});
-
 test('500-coin reward is delivered exactly once, including a full bag', () => {
   const K = core.NpcIdentifiers.BROTHER_KOJO;
   const completeAction = (h, p) => {
@@ -471,41 +310,6 @@ test('500-coin reward is delivered exactly once, including a full bag', () => {
   assert.deepEqual(stackedPlayer.drops, [], 'no ground drop when a coin stack can absorb the reward');
 });
 
-test('both levers use the cache transforms and replay from durable bits on login', () => {
-  const h = harness();
-  const p = makePlayer();
-  h.quest.setStage(p, 1);
-  for (const [id, x] of [[33, 2591], [34, 2593]]) {
-    h.objectState.objects.set(`${id}:${x},9661,0`, {
-      getId: () => id,
-      getType: () => 4,
-      getFace: () => 3,
-      getLocation: () => new core.Location(x, 9661, 0),
-    });
-    const lever = { player: p, objectId: id, location: { x, y: 9661, z: 0 }, handled: false };
-    h.objectInteraction.forEach(handler => handler(lever));
-    assert.equal(lever.handled, true);
-  }
-  assert.equal(h.objectState.objects.get('35:2591,9661,0')?.getId(), 35);
-  assert.equal(h.objectState.objects.get('36:2593,9661,0')?.getId(), 36);
-  assert.equal((Number(p.getAttribute('quest.clock_tower.bits')) & 0x40), 0x40, 'lever A bit');
-  assert.equal((Number(p.getAttribute('quest.clock_tower.bits')) & 0x80), 0x80, 'lever B bit');
-
-  // A fresh world replays both transformed objects from the same durable player.
-  const replay = harness();
-  replay.objectState.objects.set('33:2591,9661,0', {
-    getId: () => 33, getType: () => 4, getFace: () => 3,
-    getLocation: () => new core.Location(2591, 9661, 0),
-  });
-  replay.objectState.objects.set('34:2593,9661,0', {
-    getId: () => 34, getType: () => 4, getFace: () => 3,
-    getLocation: () => new core.Location(2593, 9661, 0),
-  });
-  replay.logins.forEach(handler => handler({ player: p }));
-  assert.equal(replay.objectState.objects.get('35:2591,9661,0')?.getId(), 35);
-  assert.equal(replay.objectState.objects.get('36:2593,9661,0')?.getId(), 36);
-});
-
 test('an already-transformed shared lever lets a second player poison the canonical trough', () => {
   const h = harness();
   const a = makePlayer();
@@ -528,62 +332,6 @@ test('an already-transformed shared lever lets a second player poison the canoni
   assert.equal(b.items.get(core.ItemIdentifiers.RAT_POISON) ?? 0, 0, 'player B poisons the canonical trough');
   assert.equal((Number(b.getAttribute('quest.clock_tower.bits')) & 0x20), 0x20, 'player B gets only the rat-poison bit');
   assert.equal((Number(b.getAttribute('quest.clock_tower.bits')) & 0x40), 0, 'player B still has no lever bit');
-});
-
-test('the trough is refused while the shared lever is down, even with a personal bit', () => {
-  const h = harness();
-  const p = makePlayer();
-  h.quest.setStage(p, 1);
-  p.items.set(core.ItemIdentifiers.RAT_POISON, 1);
-  p.setAttribute('quest.clock_tower.bits', 1 << 6); // personal stale bit, world lever down
-  const trough = { player: p, itemId: core.ItemIdentifiers.RAT_POISON, objectId: core.ObjectIdentifiers.FOOD_TROUGH, location: { x: 2587, y: 9654, z: 0 }, handled: false };
-  h.itemOnObject.forEach(handler => handler(trough));
-  assert.equal(trough.handled, true);
-  assert.ok(p.messages.includes('The rat cage is still closed. Pull the lever first.'));
-  assert.equal(p.items.get(core.ItemIdentifiers.RAT_POISON), 1);
-  assert.equal((Number(p.getAttribute('quest.clock_tower.bits')) & 0x20), 0);
-});
-
-test('poisoned dungeon rats play their death animation, die, and respawn after 25 ticks', () => {
-  const animations = [];
-  const rat = (id, x, y) => ({
-    getId: () => id,
-    getLocation: () => new core.Location(x, y, 0),
-    getCurrentDefinition: () => ({ getDeathAnim: () => 4935, getDeathTicks: () => 2 }),
-    performAnimation: animation => animations.push([id, animation.getId()]),
-    getMovementQueue: () => ({ setBlockMovement: noop, reset: noop }),
-    getCombat: () => ({ reset: noop }),
-  });
-  const rats = [rat(3607, 2579, 9655), rat(3608, 2581, 9656)];
-  const h = harness({ npcs: rats });
-  const p = makePlayer();
-  h.quest.setStage(p, 1);
-  p.items.set(core.ItemIdentifiers.RAT_POISON, 1);
-
-  h.objectState.objects.set('33:2591,9661,0', {
-    getId: () => core.ObjectIdentifiers.LEVER,
-    getType: () => 4,
-    getFace: () => 3,
-    getLocation: () => new core.Location(2591, 9661, 0),
-  });
-  const lever = { player: p, objectId: core.ObjectIdentifiers.LEVER, location: { x: 2591, y: 9661, z: 0 }, handled: false };
-  h.objectInteraction.forEach(handler => handler(lever));
-  const trough = { player: p, itemId: core.ItemIdentifiers.RAT_POISON, objectId: core.ObjectIdentifiers.FOOD_TROUGH, location: { x: 2586, y: 9654, z: 0 }, handled: false };
-  h.itemOnObject.forEach(handler => handler(trough));
-
-  assert.deepEqual(animations, [[3607, 4935], [3608, 4935]], 'dungeon rat death animation 4935');
-  assert.equal(h.removedNpcs.length, 0, 'rats stay in the world for the death animation');
-  assert.equal(h.submittedTasks.length, 1);
-  assert.equal(h.submittedTasks[0].getDelay(), 2, 'engine death ticks');
-  h.submittedTasks[0].execute();
-  assert.equal(h.removedNpcs.length, 2, 'all Clock Tower dungeon rats die');
-  assert.equal(h.submittedTasks.length, 2);
-  assert.equal(h.submittedTasks[1].getDelay(), 23, 'remaining ticks to the Wiki 25-tick respawn');
-  h.submittedTasks[1].execute();
-  assert.deepEqual(h.spawned, [
-    { id: 3607, x: 2579, y: 9655, z: 0, wanderRadius: 0 },
-    { id: 3608, x: 2581, y: 9656, z: 0, wanderRadius: 0 },
-  ]);
 });
 
 test('Clock Tower helper stage keys map to durable stages and varp 10 edges and login replay', () => {

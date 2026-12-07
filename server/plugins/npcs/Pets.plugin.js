@@ -29,6 +29,7 @@ const GiantSquirrel = require("./pets/GiantSquirrel.Pets");
 const Rocky = require("./pets/Rocky.Pets");
 const RockGolem = require("./pets/RockGolem.Pets");
 const Phoenix = require("./pets/Phoenix.Pets");
+const CatInteract = require("./pets/CatInteract.Pets");
 
 const CURRENT_PET_ATTRIBUTE = "pets:current";
 /** The item of the follower the player logged out with; re-summoned on login. */
@@ -1020,6 +1021,17 @@ const CAT_ATTENTION_WARN_MS = 7 * 60 * 1000;
 const CAT_WOOL_MS = 51 * 60 * 1000;
 const CAT_STROKE_MS = 18 * 60 * 1000;
 const CAT_STROKE_SATIATED_MS = 25 * 60 * 1000;
+/** Wiki (Transcript:Kitten): the item-on-kitten lines and the purr they carry. */
+const CAT_PURR = "Purr!";
+const CAT_MILK_PURR = "Purpurr";
+const CAT_PURR_SOUND = 340; // purr, the same sound the Stroke interaction uses
+const CAT_GOBBLE = "The kitten gobbles up the fish.";
+const CAT_LAP = "The kitten laps up the milk.";
+const CAT_WOOL_LINE = "That kitten loves to play with that ball of wool. I think it is its favourite.";
+/** The recorded item-on-kitten sequence: the player reaches down, the kitten rolls over, the line uses chathap2. */
+const CAT_PICKUP_SEQ = "human_pickupfloor";
+const CAT_ROLL_SEQ = "cat_rollingover";
+const CAT_ITEM_LINE_HEAD = 568;
 // Wiki "Wily cat" / "Lazy cat": a 50% and about 33% base success rate. Their extra
 // activity-level roll is not modelled. Wiki "Overgrown cat": it "will lose its ability to
 // catch vermin", so its chase never succeeds.
@@ -1439,7 +1451,6 @@ function shooCat(player, npc) {
   clearCatState(player);
   stopCatTask(player);
   syncFollowerIndex(player, null);
-  player.sendMessage("You shoo your pet away.");
 }
 
 /** The Wiki's kitten food: any raw or cooked fish except the eel family. */
@@ -1453,6 +1464,31 @@ function catNoun(info) {
   return info.stage === "hellkitten" ? "hell-kitten" : info.stage === "kitten" ? "kitten" : "cat";
 }
 
+/** The kitten's overhead purr and sound, shared by feeding and the ball of wool (Transcript:Kitten). */
+function kittenPurr(player, npc, line) {
+  npc.forceChat(line);
+  player.getPacketSender().sendSoundEffect(CAT_PURR_SOUND, 1, 0);
+}
+
+function catSeq(name) {
+  return pluginApi.core.CacheDefinitions.getSeqId(name);
+}
+
+function startWoolLine(player) {
+  const { DialogueChainBuilder, PlayerDialogue } = pluginApi.core;
+  player.getDialogueManager().startDialogues(
+    new DialogueChainBuilder().add(new PlayerDialogue(0, CAT_WOOL_LINE, CAT_ITEM_LINE_HEAD)));
+}
+
+/** Commit the colour and follower together with milk consumption. */
+function revertHellKitten(player, npc, state) {
+  const baseStage = CAT_BASE_OF[state.stage];
+  const { npcId, itemId: baseItemId } = stagePetIds(baseStage, state.colour);
+  state.stage = baseStage;
+  setCatState(player, state);
+  replaceFollowerNpc(player, npc, npcId, baseItemId);
+}
+
 function handleItemOnCat(event) {
   const { player, target: npc, itemId } = event;
   const pet = getPetByNpcId(npc?.getId?.());
@@ -1461,7 +1497,42 @@ function handleItemOnCat(event) {
   const state = getCatState(player);
   if (!state || state.stage !== info.stage) return;
 
+  // Wiki (Transcript:Kitten, Ball of wool): the kitten purrs and the player comments; the wool
+  // stays in the inventory and the attention timer is put back 51 minutes. Captures 3213/3216/
+  // 3219: the reach and face at once, the roll a tick later, the purr a tick after that and the
+  // player's line (chathap2) six ticks after the click.
+  if (itemId === ItemIdentifiers.BALL_OF_WOOL) {
+    if (state.stage !== "kitten" && state.stage !== "hellkitten") return;
+    event.handled = true;
+    state.attentionAt = Date.now() + CAT_WOOL_MS;
+    state.attentionStage = 0;
+    setCatState(player, state);
+    CatInteract.playItemResponse(player, npc, [
+      { at: 1, run: () => npc.performAnimation(new Animation(catSeq(CAT_ROLL_SEQ))) },
+      { at: 2, run: () => kittenPurr(player, npc, CAT_PURR) },
+      { at: 6, run: () => startWoolLine(player) },
+    ]);
+    return;
+  }
+
   if (itemId === ItemIdentifiers.BUCKET_OF_MILK) {
+    if (state.stage === "hellkitten") {
+      event.handled = true;
+      player.getInventory().deleteNumber(itemId, 1);
+      player.getInventory().adds(ItemIdentifiers.BUCKET, 1);
+      revertHellKitten(player, npc, state);
+      const reverted = player.getAttribute(CURRENT_PET_ATTRIBUTE);
+      CatInteract.playItemResponse(player, reverted, [{
+        at: 1,
+        run: () => {
+          player.sendMessage(CAT_LAP);
+          kittenPurr(player, reverted, CAT_MILK_PURR);
+          player.sendMessage("Your cat returns to its original colour.");
+        },
+      }]);
+      return;
+    }
+    // An adult hell-cat only transforms (Transcript:Hellcat: no lap line and no overhead).
     if (CAT_HELL_STAGES.has(state.stage)) {
       event.handled = true;
       player.getInventory().deleteNumber(itemId, 1);
@@ -1481,7 +1552,10 @@ function handleItemOnCat(event) {
       state.hungerAt = Date.now() + CAT_FEED_MS;
       state.hungerStage = 0;
       setCatState(player, state);
-      player.sendMessage("Your kitten drinks the milk.");
+      // Captures 3219: the reach and swap at once, the lap and purr a tick later.
+      CatInteract.playItemResponse(player, npc, [
+        { at: 1, run: () => { player.sendMessage(CAT_LAP); kittenPurr(player, npc, CAT_MILK_PURR); } },
+      ]);
     }
     return;
   }
@@ -1492,8 +1566,10 @@ function handleItemOnCat(event) {
   state.hungerAt = Date.now() + CAT_FEED_MS;
   state.hungerStage = 0;
   setCatState(player, state);
-  const name = ItemDefinitionClass?.forId?.(itemId)?.getName?.() ?? "fish";
-  player.sendMessage(`Your kitten eats the ${name.toLowerCase()}.`);
+  // Captures 3213/3216/3219: the reach and item removal at once, the gobble and purr a tick later.
+  CatInteract.playItemResponse(player, npc, [
+    { at: 1, run: () => { player.sendMessage(CAT_GOBBLE); kittenPurr(player, npc, CAT_PURR); } },
+  ]);
 }
 
 /** Feeding Gull raw or cooked fish counts toward the 50 needed for Gulliver (Wiki). */
@@ -1511,37 +1587,19 @@ function handleGullFeed(event) {
     : `Gull eats the fish. (${fed}/50)`);
 }
 
+/** The stroke's attention clock (Wiki); CatInteract plays what the player sees. False with no cat record. */
 function strokeCat(player, npc) {
   const pet = getPetByNpcId(npc?.getId?.());
   const info = catInfoOf(pet);
   const state = getCatState(player);
-  if (!info || !state || state.stage !== info.stage) return;
+  if (!info || !state || state.stage !== info.stage) return false;
   const now = Date.now();
   const satiated = state.lastStrokeAt && now - state.lastStrokeAt < 60_000;
   state.lastStrokeAt = now;
   state.attentionAt = now + (satiated ? CAT_STROKE_SATIATED_MS : CAT_STROKE_MS);
   state.attentionStage = 0;
   setCatState(player, state);
-  player.sendMessage(`You stroke the ${catNoun(info)}.`);
-}
-
-function guessCatAge(player) {
-  const state = getCatState(player);
-  if (!state) {
-    player.sendMessage("You don't have a kitten.");
-    return;
-  }
-  if (state.stage === "cat" || state.stage === "hellcat") {
-    const remaining = Math.max(0, CAT_ADULT_GROWTH - (Number(state.growth) || 0));
-    player.sendMessage(`Your cat will become overgrown in about ${Math.ceil(remaining * 1.5)} minutes.`);
-    return;
-  }
-  if (state.stage === "kitten" || state.stage === "hellkitten") {
-    const remaining = Math.max(0, CAT_KITTEN_GROWTH - (Number(state.growth) || 0));
-    player.sendMessage(`Your kitten will grow into a cat in about ${Math.ceil(remaining * 1.5)} minutes.`);
-    return;
-  }
-  player.sendMessage("Your cat is fully grown.");
+  return true;
 }
 
 function findVermin(npc) {
@@ -1606,31 +1664,6 @@ function chaseVermin(player, npc, pet) {
   }
   player.sendMessage(`Your ${catNoun(info)} catches the ${name.toLowerCase()}.`);
   return true;
-}
-
-function openCatInteract(player, npc, pet) {
-  if (!catInfoOf(pet)) return false;
-  if (typeof pluginApi?.sendMultiChatboxPrompt !== "function") return true;
-  // Recall and growth replace the NPC while this non-interrupting prompt stays
-  // open. Keep the logical cat session, then resolve its live follower per choice.
-  const state = getCatState(player);
-  const withCurrentCat = (action) => () => {
-    const current = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
-    const entry = getPetByNpcId(current?.getId?.());
-    if (!current?.isRegistered?.() || !current.isPet?.() || current.getOwner?.() !== player
-        || World.getRemoveNPCQueue().includes(current) || !catInfoOf(entry)
-        || getCatState(player) !== state || (!state && current !== npc)) return;
-    action(current, entry);
-  };
-  const opened = pluginApi.sendMultiChatboxPrompt(
-    player,
-    "Interact",
-    "Stroke", withCurrentCat(current => strokeCat(player, current)),
-    "Chase vermin", withCurrentCat((current, entry) => chaseVermin(player, current, entry)),
-    "Guess age", withCurrentCat(() => guessCatAge(player)),
-    "Shoo away", withCurrentCat(current => shooCat(player, current))
-  );
-  return opened !== false;
 }
 
 /** Cats are generic pets: they run off on death rather than waiting to catch up. */
@@ -1732,6 +1765,11 @@ function spawnPetNpc(npc) {
     alreadyQueued,
     addNpcQueueSize: addQueue.length,
   };
+}
+
+/** The NPC is queued to leave the world this tick. */
+function isBeingRemoved(npc) {
+  return World.getRemoveNPCQueue().includes(npc);
 }
 
 function despawnPetNpc(npc) {
@@ -2027,9 +2065,9 @@ function interact(player, npc, action = "Interact") {
   pluginApi?.emitCustomEvent?.("pets:interact", request);
   if (request.handled) return true;
 
-  // Cats get the OSRS Interact menu (Stroke / Chase vermin / Guess age / Shoo away).
+  // Cats get the OSRS Interact menu (Stroke / Chase Vermin / Guess age / Shoo away).
   if (catInfoOf(pet)) {
-    return openCatInteract(player, npc, pet);
+    return CatInteract.open(player, npc, pet);
   }
 
   // Missing or ambiguous source variants remain a no-op; never guess a quest,
@@ -2369,6 +2407,7 @@ module.exports = {
     Call.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere, replaceFollowerNpc});
     CatchUp.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere});
     Dialogue.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId});
+    CatInteract.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, getCatState, strokeCat, chaseVermin, shooCat, removing: isBeingRemoved, kittenGrowth: CAT_KITTEN_GROWTH});
     TaskClass = api.core?.Task ?? null;
     TaskManagerRef = api.core?.TaskManager ?? null;
     NPCRespawnTaskRef = api.core?.NPCRespawnTask ?? null;
@@ -2463,7 +2502,6 @@ module.exports = {
     handleItemOnCat,
     handleGullFeed,
     strokeCat,
-    guessCatAge,
     chaseVermin,
     shooCat,
     runAwayCat,

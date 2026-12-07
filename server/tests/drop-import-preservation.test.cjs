@@ -5,12 +5,23 @@ const dump = require('../data/definitions/npc-drops.json');
 const subtables = require('../data/definitions/npc-drop-subtables.json');
 const { REVENANT_IDS } = require('../plugins/npcs/revenants/Data.Revenants');
 
+const ZAROS_SPIRITUAL_TABLES = {
+    11290: 'spiritual_warrior_drop_table_zaros',
+    11291: 'spiritual_ranger_drop_table_zaros',
+    11292: 'spiritual_mage_drop_table_zaros',
+};
+const ANCIENT_CEREMONIAL_ROBE_IDS = [26221, 26223, 26225, 26227, 26229];
+
 test('the conditional-quantity import preserves upstream table identities and NPC variants', () => {
     // Exclude audited obsolete Wiki titles: five nonattackable cultists and the
     // old manta variant lose stale mappings; current encounters remain intact.
     // RSPSApp/osrsreboxed-db#145 adds 11 ordinary revenants and 22 task variant tables.
-    assert.equal(Object.keys(dump.tables).length, 1137);
-    assert.equal(Object.keys(dump.npcs).length, 3237);
+    // RSPSApp/osrsreboxed-db#158 adds five canonical tables, including the Ancient Prison variants.
+    // RSPSApp/osrsreboxed-db#189 gives Alomone its four ids.
+    // A row's own dropversion splits six pages' tables by version (six more tables) and leaves
+    // Damis' first form and four of the Scar's lesser demons, with no row of their own, no table.
+    assert.equal(Object.keys(dump.tables).length, 1148);
+    assert.equal(Object.keys(dump.npcs).length, 3236);
     for (const id of [8058, 8060, 13686]) assert.ok(dump.npcs[id], `upstream variant ${id}`);
     for (const id of [8058, 8060, 13686]) assert.deepEqual(dump.npcs[id].tables, [], `quest variant ${id} has no normal boss loot`);
     for (const id of [8059, 8061, 13685]) assert.ok(dump.npcs[id].tables.length > 0, `post-quest variant ${id} retains its table`);
@@ -18,6 +29,15 @@ test('the conditional-quantity import preserves upstream table identities and NP
         'canonical NPC table keeps the plank; the existing Mimic handler owns casket rewards');
     assert.deepEqual(dump.tables.bandit_champion.entries.map(entry => entry.item_id), [526, 4600, 1331],
         'canonical conditional rows remain intact; the quest owns the two exclusive rewards');
+    for (const [npcId, tableId] of Object.entries(ZAROS_SPIRITUAL_TABLES)) {
+        assert.deepEqual(dump.npcs[npcId].tables, [tableId], `${npcId} uses its Ancient Prison table`);
+        const robeRows = dump.tables[tableId].entries
+            .filter(entry => ANCIENT_CEREMONIAL_ROBE_IDS.includes(entry.item_id))
+            .map(({ item_id, weight, out_of }) => [item_id, weight, out_of])
+            .sort((a, b) => a[0] - b[0]);
+        assert.deepEqual(robeRows, ANCIENT_CEREMONIAL_ROBE_IDS.map(itemId => [itemId, 1, 640]),
+            `${tableId} contains each Ancient ceremonial piece at 1/640`);
+    }
     const occult = dump.tables.thermonuclear_smoke_devil.entries.find(e => e.item_id === 12002);
     assert.deepEqual([occult.weight, occult.out_of], [1, 350]);
 });

@@ -5,6 +5,14 @@ import type { LoginLayoutConfig, LoginStretch, ServerListEntry, World, WorldGrid
 
 export type RenderContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
+/** The visual viewport in physical CSS pixels; its height shrinks while the keyboard is open. */
+export type LoginViewportMetrics = {
+    width: number;
+    height: number;
+    offsetLeft: number;
+    offsetTop: number;
+};
+
 export interface LoginRendererHost {
     readonly LOGIN_BOX_X: number;
     readonly LOGIN_BOX_CENTER: number;
@@ -86,6 +94,8 @@ export interface LoginRendererHost {
     loginScreenRunesAnimation: LoginScreenAnimation | undefined;
     canvas: HTMLCanvasElement | undefined;
     ctx: CanvasRenderingContext2D | undefined;
+    /** Visual viewport metrics; the browser host provides these when the soft keyboard can open. */
+    readMobileLoginViewportMetrics: () => LoginViewportMetrics | undefined;
     spriteCache: WeakMap<IndexedSprite, OffscreenCanvas>;
     textMeasureCache: WeakMap<BitmapFont, Map<string, number>>;
     worldSelectCache: OffscreenCanvas | null;

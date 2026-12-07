@@ -216,6 +216,9 @@ function obtain(player, itemId, amount = 1, { ensure = false, silent = false } =
   if (ensure && before > 0) return false;
   all[itemId] = ensure ? Math.max(before, 1) : before + amount;
   player.setAttribute(ITEMS_ATTRIBUTE, all);
+  // "collection-log:item-obtained" { player, itemId, amount }: every obtain, repeats included,
+  // so a count varbit can be resent. (slot-filled below is the first fill only.)
+  pluginApi.emitCustomEvent("collection-log:item-obtained", { player, itemId, amount: all[itemId] });
   if (before > 0) return false;
   // "collection-log:slot-filled" { player, itemId }: any slot filled, silent ones too (a league's "Fill 15 slots...").
   pluginApi.emitCustomEvent("collection-log:slot-filled", { player, itemId });

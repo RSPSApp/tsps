@@ -15,12 +15,15 @@
  * shows it, so its menu, animation, "You make ..." line and thread use are ours, as leather's.
  */
 const Shared = require("./Shared.Crafting");
+const SkillActions = require("../SkillActions");
 // A combine takes its pieces by id and gives a fresh product: only plain copies count, so a preset piece (PvP
 // presets) can't come out as a plain, tradeable one.
 const { plainAmount, takePlain, PRESET_TEXT } = require("../../items/PoweredStaff");
 
 const THREAD_USES_ATTRIBUTE = "crafting:thread-uses";
 const CRAFTS_PER_THREAD = 5;
+const NEEDLE_DELAY_TICKS = 4;
+const KEBBIT_CLAWS_DELAY_TICKS = 3;
 const LEATHER_MENU_TITLE = "How many do you wish to make?";
 // skillmulti_setup's first argument for leather menus, as captured.
 const LEATHER_MENU_MODE = 0;
@@ -33,7 +36,8 @@ let tables = null;
 function data() {
   if (tables) return tables;
   const { ItemIds: I, Animation } = Shared.getCore();
-  const { leather, combine } = Shared.DATA;
+  const { leather, combine, leatherKeyOnly = [] } = Shared.DATA;
+  const keyOnly = new Set(leatherKeyOnly);
   // Each recipe's `needs` is every material one item takes: the keyed one, then its `materials`.
   const needle = (materialId) => (recipe) => ({
     ...recipe,
@@ -41,11 +45,15 @@ function data() {
     needs: [[materialId, recipe.leather], ...(recipe.materials ?? []).map(([name, amount]) => [Shared.itemId(name), amount])],
   });
   // A needle on any material a menu's recipes take opens that menu (bark or fine cloth for splitbark).
+  // A key-only group (mixed hide) is opened by its keyed material alone; its furs belong to the
+  // Hunters' Guild pouches.
   const byMaterial = new Map();
   for (const [material, recipes] of Object.entries(leather)) {
     if (material === "$comment") continue;
     const materialId = Shared.itemId(material);
     const menu = recipes.map(needle(materialId));
+    byMaterial.set(materialId, menu);
+    if (keyOnly.has(material)) continue;
     for (const id of new Set(menu.flatMap((recipe) => recipe.needs.map(([needId]) => needId)))) byMaterial.set(id, menu);
   }
   return tables = {
@@ -71,9 +79,20 @@ function hasLeatherMaterials(player, recipe, needleId) {
     recipe.needs.every(([id, amount]) => inventory.getAmount(id) >= amount);
 }
 
-/** The most items the menu offers: the fewest carried of the materials its recipes take (the leather carried, for leather). */
+/**
+ * The most items the menu offers. When every recipe takes the same materials (leather, dragonhide,
+ * splitbark), it is the fewest carried of those materials. When the recipes take different
+ * materials (mixed hide's four furs), it is the most any one recipe could make, so a player
+ * carrying one fur type still gets a full batch; `startMaking`'s own check stops each piece.
+ */
 function menuMaximum(player, recipes) {
   const inventory = player.getInventory();
+  const materialSet = (recipe) => recipe.needs.map(([id]) => id).sort().join(",");
+  if (new Set(recipes.map(materialSet)).size > 1) {
+    return Math.max(0, ...recipes.map((recipe) => Math.min(
+      ...recipe.needs.map(([id, amount]) => Math.floor(inventory.getAmount(id) / amount)),
+    )));
+  }
   const materials = new Set(recipes.flatMap((recipe) => recipe.needs.map(([id]) => id)));
   return Math.min(...[...materials].map((id) => inventory.getAmount(id)));
 }
@@ -119,6 +138,8 @@ function startLeatherCrafting(player, recipe, amount, needleId) {
     tooLowStatement(player, recipe.level, recipe.made);
     return;
   }
+  // Wiki Tick_manipulation: a needle on leather with thread delays the skilling timer by 4 ticks (Make-X cleared).
+  SkillActions.delaySkilling(Shared.getApi(), player, NEEDLE_DELAY_TICKS);
   // Items on ticks 2, 5, 8 ... after the choice; the animation restarts with each one.
   Shared.startMaking(player, {
     amount, startTick: 0, firstTick: 2, interval: 3, animation: data().animation, resetAnimation: true, kind: "leather",
@@ -352,6 +373,8 @@ function startCombining(player, recipe, amount) {
     tooLowStatement(player, recipe.level, `a ${name}`);
     return;
   }
+  // Wiki Tick_manipulation: kebbit claws on vambraces delay the skilling timer by 3 ticks.
+  if (recipe.pair.includes(Shared.getCore().ItemIdentifiers.KEBBIT_CLAWS)) SkillActions.delaySkilling(Shared.getApi(), player, KEBBIT_CLAWS_DELAY_TICKS);
   Shared.startMaking(player, {
     amount, startTick: 0, firstTick: recipe.ticks - 1, interval: recipe.ticks,
     animation: recipe.animation, resetAnimation: true, kind: "leather",

@@ -13,13 +13,16 @@
  * an `after` callback run once the player continues
  * past it. A message step's "npc-dialogue:action" (`kind: "message"`) can set
  * `box: { items }` (one or two item ids) to show it as an item box, as OSRS shows
- * hand-outs, instead of a chat message, and `after` to run once the player continues past
- * that box. A statement box can also hold its continue for `box.holdTicks` while a scene
- * plays, then continue normally or, with `box.advance`, move on by itself; `box.delayTicks` closes
+ * hand-outs, instead of a chat message, `steps` to replace the box with transcript
+ * lines (a refusal the Wiki writes as speech), and `after` to run once the player continues past
+ * that box. Any other action step's handler can likewise set `steps` to play in its place (a box
+ * the Wiki marks as missing). A statement box or one-item box can also hold its continue for `box.holdTicks` while a
+ * scene plays, then continue normally or, with `box.advance`, move on by itself; `box.delayTicks` closes
  * the chatbox and opens the box that many ticks later instead, and `box.pauseTicks` closes it once the
  * box is continued and waits that many ticks before carrying on. A line's `pauseTicks`
  * closes the chatbox after it and waits that many ticks before the conversation carries on (a
- * scene between two lines). "npc-dialogue:start" plays a named variant on demand
+ * scene between two lines); an overhead line's `overheadTicks` replaces the generic 2-tick wait
+ * before the next step. "npc-dialogue:start" plays a named variant on demand
  * and returns an optional request.cancel handle scoped to that playback's chain/chatbox.
  * Speech, choices, random alternatives and named shops run through existing systems; a shop
  * with versions emits "npc-dialogue:shop" ({ player, npcId, target, shops, shop }) to pick one.
@@ -155,6 +158,21 @@ const reportedDialogueGaps = new Set();
 const PLAYER_NAME_PLACEHOLDER = /\[(?:player name|playername|player|player vampyre name)(\.?)\]|<player name>/gi;
 const PLAYER_NAME_ALTERNATIVE = /^(?:player name|playername|player vampyre name)$/i;
 const GENDERED_ALTERNATIVE = /\[([^\[\]]*\/[^\[\]]*)\]/g;
+/**
+ * The Wiki's desktop/mobile wording, "[click/tap]" or "[Click]/[Tap]": live shows the desktop
+ * words on desktop ("By clicking on them", RSProx 105388) and the tap words on the mobile client.
+ */
+const PLATFORM_ALTERNATIVE = /\[([^\[\]\/]+)\]\/\[([^\[\]\/]+)\]|\[([^\[\]\/]+)\/([^\[\]\/]+)\]/g;
+const DESKTOP_WORDS = /\bclick/i;
+const MOBILE_WORDS = /\btap/i;
+
+/** One "[desktop/mobile]" group's words for this player's client, or null when it is no such group. */
+function platformForm(first, second, mobile) {
+  const desktop = DESKTOP_WORDS.test(first) && MOBILE_WORDS.test(second) ? first
+    : DESKTOP_WORDS.test(second) && MOBILE_WORDS.test(first) ? second : null;
+  if (desktop === null) return null;
+  return mobile ? (desktop === first ? second : first) : desktop;
+}
 
 /** The address words the wiki templates use for each gender. */
 const MALE_ADDRESS_WORDS = new Set([
@@ -190,6 +208,9 @@ function formatPlayerText(text, player) {
   // "[player.]" keeps the sentence's closing period.
   if (name) out = out.replace(PLAYER_NAME_PLACEHOLDER, (_, period) => `${name}${period ?? ""}`);
   if (!out.includes("/")) return out;
+  const mobile = player?.getAttribute?.(PluginManager.getCoreApi().MOBILE_CLIENT_ATTRIBUTE) === true;
+  out = out.replace(PLATFORM_ALTERNATIVE, (whole, a, b, c, d) =>
+    platformForm((a ?? c).trim(), (b ?? d).trim(), mobile) ?? whole);
   const appearance = player?.getAppearance?.();
   const pronouns = appearance?.getPronouns?.() ?? (appearance?.isMale?.() === false ? 1 : 0);
   return out.replace(GENDERED_ALTERNATIVE, (whole, body) => {
@@ -243,6 +264,17 @@ function listedSpeakerId(step, definition, speakerIdByName) {
   if (ids.includes(clicked)) return clicked;
   const named = speakerIdByName?.get(step.speaker);
   return ids.includes(named) ? named : ids[0];
+}
+
+/**
+ * The dialogue index entry for a talked-to actor: its own id, the spawned
+ * definition's id, a retired predecessor, the spawned parent, or an indexed
+ * child of that parent (a multi-NPC form the dump never lists as a separate NPC).
+ */
+function indexEntryFor(index, { npcId, definitionId, predecessorId, parentId, transformIds = [] } = {}) {
+  return [npcId, definitionId, predecessorId, parentId, ...transformIds]
+    .map((id) => (id === undefined ? undefined : index[String(id)]))
+    .find(Array.isArray) ?? [];
 }
 
 /** Transcript page name -> an NPC id that speaks it, so cutscene/paired speakers
@@ -1113,6 +1145,9 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     for (let position = 0; position < queue.length; position++) {
       const step = queue[position];
       const rest = [...(step.steps || []), ...queue.slice(position + 1)];
+      // A "Note" line annotates the Wiki transcript ("Talking to Movario or Darve yields the following
+      // conversation:"); nobody in the game says it.
+      if (step.type === "line" && step.speaker === "Note") continue;
       if (step.type === "jump_to") {
         const after = queue.slice(position + 1);
         chain.add(new ActionDialogue(index++, { execute: () => {
@@ -1230,8 +1265,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             } else {
               actors.forEach(actor => actor.forceChat(formatted));
             }
-            // shortcut: generic 2-tick cadence, not a captured OSRS overhead timing.
-            api.core.TaskManager.submit(new api.core.CountdownTask(player, OVERHEAD_CONTINUATION_TICKS, () => {
+            // shortcut: generic 2-tick cadence, not a captured OSRS overhead timing, unless a line
+            // handler sets `overheadTicks` from a capture.
+            const overheadTicks = Number.isInteger(request.overheadTicks) && request.overheadTicks > 0
+              ? request.overheadTicks : OVERHEAD_CONTINUATION_TICKS;
+            api.core.TaskManager.submit(new api.core.CountdownTask(player, overheadTicks, () => {
               const current = manager.getCurrent?.();
               // A replacement dialogue owns the chat now; never close or continue it.
               if (current !== overheadAction) return;
@@ -1367,6 +1405,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             return;
           }
           if (message.end) return close();
+          // A handler can replace a message-only step with transcript speech (the
+          // Wiki's refusal lines), then continue the step's own tail.
+          if (Array.isArray(message.steps) && message.steps.length) {
+            return run([...message.steps, ...rest], currentRecord);
+          }
           playedAny = true;
           const [first, second] = Array.isArray(message.box?.items) ? message.box.items : [];
           if (first !== undefined || message.box?.statement === true) {
@@ -1374,15 +1417,17 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             const words = message.text === step.text && typeof step.styled === "string" ? step.styled : message.text;
             const text = formatPlayerText(String(words ?? ""), player);
             const box = new DialogueChainBuilder();
-            // `box.holdTicks` (statement boxes): the box first shows that many ticks without
-            // "Click here to continue" while a scene plays out, as live sends it; then it gains
-            // its continue, or with `box.advance` the conversation moves on by itself.
-            const holdTicks = message.box?.statement === true && Number.isInteger(message.box.holdTicks)
+            // `box.holdTicks` (statement and one-item boxes): the box first shows that many ticks
+            // without "Click here to continue" while a scene plays out, as live sends it; then it
+            // gains its continue, or with `box.advance` the conversation moves on by itself.
+            const holdTicks = second === undefined && Number.isInteger(message.box?.holdTicks)
               && message.box.holdTicks > 0 ? message.box.holdTicks : 0;
             let boxIndex = 0;
             if (holdTicks) {
               const held = new ActionDialogue(boxIndex++, { execute: () => {
-                presentOwned(() => api.core.StatementDialogue.send(player, text, false));
+                presentOwned(() => message.box.statement === true
+                  ? api.core.StatementDialogue.send(player, text, false)
+                  : ItemStatementDialogue.send(player, first, text, false));
                 api.core.TaskManager.submit(new api.core.CountdownTask(player, holdTicks, () => {
                   if (manager.getCurrent?.() === held) manager.advance();
                 }));
@@ -1449,6 +1494,9 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         // Quest actions may start a different conversation (for example, after
         // a cutscene action). Do not let this transcript's remaining tail replace it.
         if (current && manager.getCurrent() !== current) return;
+        // A handler can fill an action-only step with steps of its own (a box the Wiki marks
+        // as missing), then the branch carries on.
+        if (Array.isArray(action.steps) && action.steps.length) return run([...action.steps, ...rest], currentRecord);
         // A handler can hold the conversation with `wait(resume)`: the chatbox closes, an idle
         // entry holds the chain, and the transcript carries on when the handler calls resume()
         // (a document it opened is closed, say). Another conversation meanwhile owns the chat.
@@ -1571,6 +1619,7 @@ module.exports = {
   collectPageLines,
   collectPageOptions,
   collectMenuBefore,
+  indexEntryFor,
   speakerIdIndex,
   listedSpeakerId,
   register(api) {
@@ -1632,8 +1681,27 @@ module.exports = {
       const npcId = event.npcId;
       // A transform the index doesn't know (Dr Harlow 16277) falls back to the spawned parent (3480),
       // and a successor of a retired NPC (Captain Harlan 16821) to the NPC it replaced (3216).
-      const entries = [npcId, event.npc?.getId?.(), PREDECESSOR.get(npcId)]
-        .map((id) => index[String(id)]).find(Array.isArray) ?? [];
+      // An unindexed child of a multi-NPC (Gnormadium's glider destinations 10445-10451 under
+      // parent 1359) falls back to an indexed child of that same clicked parent, never to an
+      // unrelated NPC that merely shares its cache name.
+      const parentId = event.npc?.getRealId?.() ?? npcId;
+      // A dialogue-only test may register this plugin before the cache is loaded; play always has it.
+      const transforms = api.core.CachePipeline?.isInitialized?.() === false
+        ? undefined
+        : api.core.CacheDefinitions.getNpc(parentId)?.transforms;
+      // Multi-NPC children often swap between different characters or states (Ice block 706 and
+      // Troll father 708). Only a sibling with the clicked child's own cache name is a form of
+      // the same NPC; anything else keeps its own page.
+      const clickedName = event.definition?.getName?.();
+      const cacheReady = api.core.CachePipeline?.isInitialized?.() !== false;
+      const sameName = (id) => cacheReady && api.core.NpcDefinition?.forId?.(Number(id))?.getName?.() === clickedName;
+      const entries = indexEntryFor(index, {
+        npcId,
+        definitionId: event.npc?.getId?.(),
+        predecessorId: PREDECESSOR.get(npcId),
+        parentId: sameName(parentId) ? parentId : undefined,
+        transformIds: (Array.isArray(transforms) ? transforms : []).filter((id) => id >= 0 && sameName(id)),
+      });
       const pages = entries
         .map((entry) => ({ page: String(entry.page ?? "").replace(/^Transcript:/, ""), variants: Array.isArray(entry.variants) ? entry.variants : [] }))
         .filter((entry) => Object.hasOwn(data, entry.page));

@@ -197,7 +197,9 @@ export class RangedCombatMethod extends CombatMethod {
             shot.sendProjectile();
         }
         const profileSound = arrows < 2 && profile?.singleFireSound ? profile.singleFireSound : profile?.fireSound;
-        Sounds.sendSound(character, this.fireSound(character) ?? profileSound ?? Sound.SHOOT_ARROW);
+        const launchSound = this.fireSound(character) ?? profileSound ?? Sound.SHOOT_ARROW;
+        if (profile?.privateFireSound) Sounds.sendSound(character, launchSound);
+        else Sounds.playAttackSound(character, target, launchSound);
 
         if (character.isPlayer()) {
             // Paid in finished(), on this tick but after hits(): the swing rolls with the ammo it fired (a last
@@ -246,7 +248,8 @@ export class RangedCombatMethod extends CombatMethod {
     }
 
     attackDistance(character: Mobile): number {
-        return character.isPlayer() ? WeaponProfiles.attackDistance(character.getAsPlayer(), 6) : 6;
+        if (character.isPlayer()) return WeaponProfiles.attackDistance(character.getAsPlayer(), 6);
+        return character.getAsNpc().getCurrentDefinition()?.getAttackRange(6) ?? 6;
     }
 
 }

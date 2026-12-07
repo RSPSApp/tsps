@@ -30,6 +30,21 @@ function leagueOf(player) {
   return type !== null && data.leagues[type] && leagues[type] ? Number(type) : null;
 }
 
+/** The league whose numbers Grid Master's perks take: Raging Echoes, which most of them come from. */
+const GRID_EFFECT_LEAGUE = 5;
+
+/** A Grid Master character's claimed perks as relic keys (`gridmaster:relics`), or null for anyone else. */
+function gridPerks(player) {
+  const query = { player, keys: null };
+  api.emitCustomEvent("gridmaster:relics", query);
+  return Array.isArray(query.keys) ? query.keys : null;
+}
+
+/** The league whose per-league effect settings apply: the character's, or Grid Master's. */
+function effectLeague(player) {
+  return leagueOf(player) ?? (gridPerks(player) ? GRID_EFFECT_LEAGUE : null);
+}
+
 /** Catalogs built from the cache (data `fromCache`), by league type. */
 const cacheCatalogs = new Map();
 
@@ -125,7 +140,7 @@ function highestTier(player) {
 /** Whether the character chose relic `key` in its own league's catalog. */
 function hasRelic(player, key) {
   const type = leagueOf(player);
-  if (type === null) return false;
+  if (type === null) return gridPerks(player)?.includes(key) === true;
   const picks = chosen(player);
   if (catalog(type).tiers.some((tier, tierIndex) => tier.relics[picks[tierIndex] - 1]?.key === key)) return true;
   return reloadedPick(player, type, picks)?.key === key;
@@ -156,8 +171,14 @@ function reloadedPick(player, type = leagueOf(player), picks = chosen(player)) {
 function effectActive(player, effect) {
   if (player?.isPlayer?.() !== true) return false;
   const league = leagueOf(player);
-  if (league === null || ![].concat(effect.league).includes(league)) return false;
-  return [effect.key, ...(effect.aliases ?? [])].some((key) => hasRelic(player, key));
+  const keys = [effect.key, ...(effect.aliases ?? [])];
+  // A Grid Master perk is its relic's effect, whichever league the effect is listed under.
+  if (league === null) {
+    const perks = gridPerks(player);
+    return perks !== null && keys.some((key) => perks.includes(key));
+  }
+  if (![].concat(effect.league).includes(league)) return false;
+  return keys.some((key) => hasRelic(player, key));
 }
 
 /** Virtual struct and enum ids for a league's catalog: the client reads them as if from the cache. */
@@ -257,12 +278,15 @@ function hasStackableSecondary(recipe) {
 /**
  * A production relic's answer to `skills:actions-per-cycle`: the loop's kind in the relic's
  * `batch` list for that skill makes up to `maxActions` at once (a capped kind, `capped`), else
- * nothing changes. A potion with a stackable secondary is made one at a time.
+ * nothing changes. A potion with a stackable secondary is made one at a time. A league's own
+ * list (`leagueBatch`, keyed by league type; `mixStackable` lifts the potion rule) replaces it.
  */
 function batchActions(effect, request) {
+  const own = request.player ? effect.leagueBatch?.[effectLeague(request.player)] : null;
+  if (own) effect = { ...effect, ...own };
   const skill = Object.keys(effect.batch).find((name) => core.Skill[name] === request.skill);
   if (!skill || !effect.batch[skill].includes(request.kind)) return null;
-  if (request.kind === "mix" && hasStackableSecondary(request.recipe)) return null;
+  if (request.kind === "mix" && !effect.mixStackable && hasStackableSecondary(request.recipe)) return null;
   return effect.capped?.[request.kind] ?? effect.maxActions;
 }
 
@@ -279,7 +303,7 @@ function message(key, values = {}, type = null) {
 }
 
 module.exports = {
-  init, leagueOf, catalog, league, relic, chosen, points, highestTier, hasRelic, effectActive, reloadedPick,
+  init, leagueOf, effectLeague, gridPerks, GRID_EFFECT_LEAGUE, catalog, league, relic, chosen, points, highestTier, hasRelic, effectActive, reloadedPick,
   RELOADED_ATTRIBUTE, reloadedTiers, cacheLeague, slug, ids, message, maxHitFor, restoreSpecial, bankHasRoom, bank, noted, multipliable,
   multipliedLoot, isPotion, hasStackableSecondary, batchActions, derivedHit, isBuildingDerivedHit,
   RELICS_ATTRIBUTE, structIds,

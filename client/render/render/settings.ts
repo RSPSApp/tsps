@@ -1,4 +1,5 @@
 import Denque from "denque";
+import { hdMsaaSamples } from "../../game/plugins/hd/HdConfig";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
 import { Schema } from "leva/dist/declarations/src/types";
@@ -51,7 +52,6 @@ import { Model } from "../../rs/model/Model";
 import { ModelData } from "../../rs/model/ModelData";
 import { Scene } from "../../rs/scene/Scene";
 import { getUiScale } from "../../ui/UiScale";
-import { ClickCrossOverlay } from "../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../ui/devoverlay/HitsplatOverlay";
@@ -188,6 +188,7 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS } from "./constants";
+import { requestedMsaaSamples } from "../../game/performance/PerformancePolicy";
 
 export function setSkyColor(host: WebGLOsrsRendererHost, r: number, g: number, b: number, explicit = false) {
 
@@ -248,11 +249,12 @@ export function setMsaa(host: WebGLOsrsRendererHost, enabled: boolean): void {
     
 }
 
-/** The GPU plugin's MSAA samples while it is on, else every sample the GPU has when MSAA is. */
+/** Resolve the active graphics plugin's requested sample count before hardware limits. */
 export function getRequestedMsaaSamples(host: WebGLOsrsRendererHost): number {
     const gpu = host.osrsClient.clientPlugins.gpuSettings();
-    if (gpu) return gpu.msaaSamples;
-    return host.msaaEnabled ? Number.MAX_SAFE_INTEGER : 0;
+    const hd = host.osrsClient.clientPlugins.hdSettings?.();
+    return requestedMsaaSamples(gpu?.msaaSamples ?? (hd ? hdMsaaSamples(hd.antiAliasingMode) : undefined),
+        host.msaaEnabled, host.performanceMsaaSamples ?? 0);
 }
 
 export function setFxaa(host: WebGLOsrsRendererHost, enabled: boolean): void {
@@ -349,7 +351,7 @@ export function onResize(host: WebGLOsrsRendererHost, width: number, height: num
 
             // Sync widgetManager dimensions with the current UI layout space.
             const uiMetrics = host.computeUiRenderMetrics(width, height);
-            host.osrsClient?.widgetManager?.resize(uiMetrics.layoutW, uiMetrics.layoutH, uiMetrics.renderScaleX);
+            host.osrsClient?.widgetManager?.resize(uiMetrics.layoutW, uiMetrics.layoutH);
 
             // All in-world overlays render in buffer pixel space, so their scale must match
             // renderScaleX (uiScale × DPR) so sprites/text appear the correct physical size.
@@ -362,7 +364,6 @@ export function onResize(host: WebGLOsrsRendererHost, width: number, height: num
                 host.healthBarOverlay.scale =
                     overlayScale * RENDER_CONSTANTS.HEALTH_BAR_VISUAL_SCALE;
             }
-            if (host.clickCrossOverlay) host.clickCrossOverlay.scale = overlayScale;
             if (host.groundItemOverlay) host.groundItemOverlay.scale = overlayScale;
             (host.canvas as any).__uiRenderScale = overlayScale;
 

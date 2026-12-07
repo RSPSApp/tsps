@@ -7,14 +7,14 @@ import { checkInteractions } from "../render/render/interact/check";
 import { buildSimpleMenuEntries } from "../render/render/interact/menu";
 import { MenuState } from "../ui/menu/MenuState";
 
-// OSRS, two players on one tile and both under the cursor: each is listed once for itself and
-// once as the other's tile-mate (the nearest hit's rows on top), and the player you are fighting
-// is added last, so on top.
+// OSRS draws one actor per tile centre, so players stacked on a tile are in the menu once each:
+// the drawn one lists its tile-mates and then itself. The player you are fighting is drawn
+// first and added last, so their rows are on top. Orders below are top first.
 
 const { createCacheVm } = require("../scripts/cache/cs2-sweep");
 const { vm } = createCacheVm();
 
-function attackOrder(hitOrder: number[], combatTarget: number): number[] {
+function attackOrder(hitOrder: number[], combatTarget: number, players: number[] = [2, 3]): number[] {
     const tileX = 2427, tileY = 3078, mapId = ((tileX >> 6) << 8) | (tileY >> 6);
     const input = { getInteractionMouseX: () => 100, getInteractionMouseY: () => 100,
         dragX: -1, dragY: -1, pickX: -1, pickY: -1, leftClickX: -1, leftClickY: -1 };
@@ -26,9 +26,9 @@ function attackOrder(hitOrder: number[], combatTarget: number): number[] {
         hoveredTile: { tileX, tileY, plane: 0 }, npcTypeLoader: vm.context.npcTypeLoader, varManager: vm.context.varManager,
         controlledPlayerServerId: 1, menuState: new MenuState(), settings: {}, menuActiveSimpleEntries: [],
         npcEcs: { queryByTile: () => [] },
-        playerEcs: { getAllActiveIndices: () => [2, 3], getServerIdForIndex: (index: number) => index, getName: (index: number) => `P${index}`,
+        playerEcs: { getAllActiveIndices: () => players, getServerIdForIndex: (index: number) => index, getName: (index: number) => `P${index}`,
             getLevel: () => 0, getCombatLevel: () => 126, getTeam: (index: number) => index,
-            getIndexForServerId: () => 0, getX: () => (tileX << 7) + 64, getY: () => (tileY << 7) + 64 },
+            getIndexForServerId: (sid: number) => (sid === 1 ? 0 : sid), getX: () => (tileX << 7) + 64, getY: () => (tileY << 7) + 64 },
     };
     const canvas = {};
     const host: any = {
@@ -55,12 +55,18 @@ function attackOrder(hitOrder: number[], combatTarget: number): number[] {
     }
 }
 
-test("two stacked players are each listed twice, the nearest on top", () => {
-    assert.deepEqual(attackOrder([2, 3], -1), [2, 3, 3, 2]);
+test("two stacked players are each listed once", () => {
+    assert.deepEqual(attackOrder([2, 3], -1), [3, 2]);
+    assert.deepEqual(attackOrder([3, 2], -1), [2, 3]);
 });
 
-test("the player being fought is on top whichever was hit last", () => {
-    assert.deepEqual(attackOrder([2, 3], 3), [3, 2, 3, 2]);
-    assert.deepEqual(attackOrder([3, 2], 3), [3, 2, 2, 3]);
-    assert.deepEqual(attackOrder([2, 3], 2), [2, 3, 3, 2]);
+test("three stacked players are each listed once", () => {
+    assert.deepEqual(attackOrder([2, 3, 4], -1, [2, 3, 4]), [4, 3, 2]);
+});
+
+test("the player being fought is on top of a stack whichever was hit", () => {
+    assert.deepEqual(attackOrder([2, 3], 3), [3, 2]);
+    assert.deepEqual(attackOrder([3, 2], 3), [3, 2]);
+    assert.deepEqual(attackOrder([2, 3], 2), [2, 3]);
+    assert.deepEqual(attackOrder([3, 2], 2), [2, 3]);
 });

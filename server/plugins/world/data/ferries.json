@@ -1,9 +1,9 @@
 {
-  "$comment": "NPC ferries, as rsprox recordings play them (226-239; see plugins/world/Ferries.plugin.js for which recording each comes from). A route is a travel style, its timings, its landing tile and its lines. ship_journey is interface 299 with script 1131's route arg; longship is misc_shipjourney 224 with a model animation; galleon is quest_lunar_galleon 431; fade is fade_overlay 174 / script 948; a fade route's face is the tile the player turns to on landing; rowing is seaslug_boat_travel 461 (arriveTick: the message box tick when the leg is longer than 8; song: played before the jingle). The fossil-barge-* routes are the Bone Voyage barge (the user's rev 242 capture BoneVoyage-CursedVoyage: board/off ticks 116/151, the navigators' crossings 784/829), and the Junior Navigator's row is fossil-island (tick 738). The sea-slug-* routes are Holgart's legs in Sea Slug (capture 20261110T112750 ticks 78, 172, 220, 427); SeaSlug.Quest.js sends them with ferries:travel. Triggers: an NPC option (name, label, which dock by its base npc gameval or nearest tile), or a transcript step id from npc-dialogues.json. A loc option (locs: the visible loc's name and label, the loc by its base gameval) starts one too. A fade route's minimap and busy pairs are the ticks the minimap goes off/on and varbit busy is set/cleared. talk: per NPC name, the Talk-to variant its dock (base npc gameval) plays once its gate passes (Jardric's post-Dragon Slayer II rowboat, 231/711). The Jardric routes are rsprox 231/711 tick 5876 (Travel at Fossil Island: the message and fade on the click, the move on the third tick facing north, angle 1024) and tick 5863 (Talk-to at Lithkren, Yes please.: the same timeline to Fossil Island facing east, angle 1536). Their Travel waits for Dragon Slayer II's own arrival on Lithkren: the cache shows it from varbit 6104 65 (rowboat built), mid-quest. Their steps are the transcript's message steps, so the ferry says the line once, as spam. here: per NPC name, a transcript's \"If not already at X:\" condition text and the base npc gameval standing at X (the option is hidden there). The rowboat-* routes are the Sailing island amenity rowboats (Wiki: Rowboat (amenity)), not captured: each pair is one varbit (amenity_rowboat_*, set by Amenities.Sailing.js once built), its _out multiloc on the island and its _in one on the mainland; the landings are the tiles RuneLite shortest-path uses for them, checked walkable in the cache, and the fade timings are the Ungael boat's. A locs entry's gate refuses with the gate's message (Ynysdail's needs Song of the Elves, per the Wiki; the text is ours). The rowboat-custodia-* routes are the lake rowboat between the Custodia Mountains and the Custodia Pass (Wiki: Rowboat (Custodia), no requirements); the rowboat-conch-* routes are the Great Conch's three rowboats (Wiki: Rowboat (The Great Conch)), whose menu (a locs entry's menu: [label, route] pairs), labels and gate (Troubled Tortugans' stage varbit tt above 3, a gate's varbit/above) are RuneLite shortest-path's; their landings are its tiles too, checked walkable, and their timings and refusal text are ours like the island rowboats'.",
+  "$comment": "NPC ferries, as rsprox recordings play them (226-239; see plugins/world/Ferries.plugin.js for which recording each comes from). A route is a travel style, its timings, its landing tile and its lines. ship_journey is interface 299 with script 1131's route arg; longship is misc_shipjourney 224 with a model animation; galleon is quest_lunar_galleon 431; fade is fade_overlay 174 / script 948; a fade route's face is the tile the player turns to on landing; rowing is seaslug_boat_travel 461 (arriveTick: the message box tick when the leg is longer than 8; song: played before the jingle). The fossil-barge-* routes are the Bone Voyage barge (the user's rev 242 capture BoneVoyage-CursedVoyage: board/off ticks 116/151, the navigators' crossings 784/829), and the Junior Navigator's row is fossil-island (tick 738). The sea-slug-* routes are Holgart's legs in Sea Slug (capture 20261110T112750 ticks 78, 172, 220, 427); SeaSlug.Quest.js sends them with ferries:travel. Triggers: an NPC option (name, label, which dock by its base npc gameval or nearest tile), or a transcript step id from npc-dialogues.json. A loc option (locs: the visible loc's name and label, the loc by its base gameval) starts one too. A fade route's minimap and busy pairs are the ticks the minimap goes off/on and varbit busy is set/cleared. talk: per NPC name, the Talk-to variant its dock (base npc gameval) plays once its gate passes (Jardric's post-Dragon Slayer II rowboat, 231/711). The Jardric routes are rsprox 231/711 tick 5876 (Travel at Fossil Island: the message and fade on the click, the move on the third tick facing north, angle 1024) and tick 5863 (Talk-to at Lithkren, Yes please.: the same timeline to Fossil Island facing east, angle 1536). Their Travel waits for Dragon Slayer II's own arrival on Lithkren: the cache shows it from varbit 6104 65 (rowboat built), mid-quest. Their steps are the transcript's message steps, so the ferry says the line once, as spam. here: per NPC name, a transcript's \"If not already at X:\" condition text and the base npc gameval standing at X (the option is hidden there). The rowboat-* routes are the Sailing island amenity rowboats (Wiki: Rowboat (amenity)), not captured: each pair is one varbit (amenity_rowboat_*, set by Amenities.Sailing.js once built), its _out multiloc on the island and its _in one on the mainland; the landings are the tiles RuneLite shortest-path uses for them, checked walkable in the cache, and the fade timings are the Ungael boat's. A locs entry's gate refuses with the gate's message (Ynysdail's needs Song of the Elves, per the Wiki; the text is ours). The rowboat-custodia-* routes are the lake rowboat between the Custodia Mountains and the Custodia Pass (Wiki: Rowboat (Custodia), no requirements); the rowboat-conch-* routes are the Great Conch's three rowboats (Wiki: Rowboat (The Great Conch)), whose menu (a locs entry's menu: [label, route] pairs), labels and gate (Troubled Tortugans' stage varbit tt above 3, a gate's varbit/above) are RuneLite shortest-path's; their landings are its tiles too, checked walkable, and their timings and refusal text are ours like the island rowboats'. The piscatoris routes are Kathy Corkat's boat between the Tree Gnome Stronghold and the Piscatoris Fishing Colony (ferries/Kathy.Ferries.js), not captured: a Swan Song guide's footage on YouTube, at double speed (inferred; docs/kathy-corkat-boat.md), shows the northbound box without its continue and the fade out on the click, the fade back in five ticks later and the continue three ticks after that, and the way back copies it; the move's tick fits the footage's minimap (and is the Ungael boat's), the overlay's close is the Ungael boat's, and the minimap stays on; the landings are RuneLite shortest-path's tiles beside each dock's row boat, checked walkable. The antonia-* routes are Antonia's boat between the Sunset Coast and Aldarin (Wiki: Antonia: Talk-to and Travel, 20 coins; the [Charm] option with a ring of charos(a) worn is free, not the Travel option), not captured (no rsprox.net recording has her options clicked: 944, 1001, 1002, 1004, 1006, 1007, 1098, 1102 searched): the landings are RuneLite shortest-path's tiles beside the other dock's Antonia, the timings Achilka's (the other Varlamore boat, captured), with no trip message. An ops entry's fare is taken before the trip; short of it, the transcript's own \"short\" condition lines play in the dock's talk variant. conditions: per NPC name, a transcript condition's text and what answers it (coins / coinsBelow the carried coins, wearing an item's gameval).",
   "routes": {
     "larry-weiss": { "style": "larry_weiss", "ticks": 9, "to": [2849, 3968, 0] },
     "larry-iceberg": { "style": "larry_iceberg", "ticks": 7, "to": [2660, 3989, 1] },
-    "barnaby-ardougne": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "message": { "at": 3, "text": "You board the ship and sail to Ardougne." }, "to": [2680, 3274, 0] },
+    "barnaby-ardougne": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "message": { "at": 3, "text": "You board the ship and sail to Ardougne." }, "to": [2683, 3263, 1] },
     "barnaby-brimhaven": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "message": { "at": 3, "text": "You board the ship and sail to Brimhaven." }, "to": [2775, 3233, 1] },
     "barnaby-rimmington": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "message": { "at": 3, "text": "You board the ship and sail to Rimmington." }, "to": [2916, 3225, 0] },
     "entrana": { "style": "ship_journey", "route": 1, "ticks": 14, "board": "After a quick search, the monk smiles at you and allows you to board.", "arrive": "The ship arrives at Entrana.", "to": [2834, 3331, 1] },
@@ -45,6 +45,8 @@
     "varla-kastori": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "busy": [1, 5], "message": { "at": 3, "text": "Achilka takes you along the river to Kastori.", "spam": true }, "to": [1390, 3074, 0] },
     "varla-tal-teklan": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "busy": [1, 5], "message": { "at": 3, "text": "Achilka takes you along the river to Tal Teklan.", "spam": true }, "to": [1257, 3126, 0] },
     "varla-gloomthorn": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "busy": [1, 5], "message": { "at": 3, "text": "Achilka takes you along the river to the Gloomthorn Trail.", "spam": true }, "to": [1400, 3246, 0] },
+    "antonia-aldarin": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "busy": [1, 5], "to": [1443, 2977, 0] },
+    "antonia-sunset-coast": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "busy": [1, 5], "to": [1494, 2985, 0] },
     "slepe": { "style": "fade", "teleport": 2, "fadeIn": 4, "close": 6, "face": [3660, 3277], "to": [3661, 3277, 0] },
     "slepe-back": { "style": "fade", "teleport": 2, "fadeIn": 4, "close": 6, "to": [3671, 3542, 0] },
     "lithkren": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "message": { "at": 0, "text": "You board the boat and travel to Lithkren.", "spam": true }, "face": [3583, 3974], "to": [3583, 3973, 0] },
@@ -60,6 +62,8 @@
     "sea-slug-island": { "style": "rowing", "layer": "seaslug_boat_travel:seaslug_fishpier_to_isle_layer", "to": [2800, 3320, 0], "arrive": "You arrive on a small island.", "arriveTick": 9, "song": 147 },
     "sea-slug-island-return": { "style": "rowing", "layer": "seaslug_boat_travel:seaslug_isle_to_fishpier_layer", "to": [2782, 3273, 0], "arrive": "You arrive at the fishing platform.", "song": 147 },
     "sea-slug-witchaven": { "style": "rowing", "layer": "seaslug_boat_travel:seaslug_fishpier_to_witchhaven_layer", "to": [2722, 3305, 0], "arrive": "The boat arrives at Witchaven.", "arriveTick": 11, "song": 147 },
+    "piscatoris": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "box": { "text": "Kathy Corkat rows you down the river to the sea...", "continue": 8 }, "to": [2357, 3641, 0] },
+    "piscatoris-back": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "box": { "text": "Kathy Corkat rows you up the river...", "continue": 8 }, "to": [2368, 3486, 0] },
     "morytania-burgh": { "style": "fade", "teleport": 10, "fadeIn": 12, "close": 14, "minimap": [1, 12], "jingle": 137, "messageBox": "", "message": { "at": 1, "text": "You board the boat and sail to Burgh de Rott." }, "face": [3526, 3170], "to": [3525, 3170, 0] },
     "morytania-meiyerditch": { "style": "fade", "teleport": 10, "fadeIn": 12, "close": 14, "minimap": [1, 12], "jingle": 137, "messageBox": "", "message": { "at": 1, "text": "You board the boat and sail to Meiyerditch." }, "face": [3605, 3162], "to": [3605, 3161, 1] },
     "morytania-icyene": { "style": "fade", "teleport": 10, "fadeIn": 12, "close": 14, "minimap": [1, 12], "jingle": 137, "messageBox": "", "message": { "at": 1, "text": "You board the boat and sail to the Icyene Graveyard." }, "face": [3684, 3177], "to": [3684, 3176, 0] },
@@ -101,7 +105,9 @@
     { "npc": "Maria Gunnars", "option": "Rellekka", "route": "neitiznot-back", "gate": "fremennikIsles" },
     { "npc": "Achilka", "option": "Kastori", "from": ["tlati_riverboat_owner_west", "tlati_riverboat_owner_north"], "route": "varla-kastori" },
     { "npc": "Achilka", "option": "Tal Teklan", "from": ["tlati_riverboat_owner_south", "tlati_riverboat_owner_north"], "route": "varla-tal-teklan" },
-    { "npc": "Achilka", "option": "Gloomthorn Trail", "from": ["tlati_riverboat_owner_south", "tlati_riverboat_owner_west"], "route": "varla-gloomthorn" }
+    { "npc": "Achilka", "option": "Gloomthorn Trail", "from": ["tlati_riverboat_owner_south", "tlati_riverboat_owner_west"], "route": "varla-gloomthorn" },
+    { "npc": "Antonia", "option": "Travel", "from": ["sunset_coast_to_aldarin_sailor"], "route": "antonia-aldarin", "fare": 20, "short": "If the player does not have at least 20 coins:" },
+    { "npc": "Antonia", "option": "Travel", "from": ["aldarin_to_sunset_coast_sailor"], "route": "antonia-sunset-coast", "fare": 20, "short": "If the player does not have at least 20 coins:" }
   ],
   "locs": [
     { "loc": "Fremennik Boat", "option": "Travel", "from": ["fremennik_boat_ungael"], "route": "ungael" },
@@ -149,6 +155,10 @@
     "JHL4rr": "varla-tal-teklan",
     "Fj-emV": "varla-kastori",
     "WjyUrt": "varla-gloomthorn",
+    "OeCJGu": { "route": "antonia-aldarin", "fare": 20 },
+    "225rCR": "antonia-aldarin",
+    "XhDB6R": { "route": "antonia-sunset-coast", "fare": 20 },
+    "XvYnfE": "antonia-sunset-coast",
     "OoijAs": "lithkren",
     "0P4s9G": "lithkren-back",
     "95ddFK": "fossil-barge-board",
@@ -162,6 +172,10 @@
     "vZONeo": "fossil-barge-digsite"
   },
   "talk": {
+    "Antonia": [
+      { "from": "sunset_coast_to_aldarin_sailor", "variant": "standard-dialogue-sunset-coast" },
+      { "from": "aldarin_to_sunset_coast_sailor", "variant": "standard-dialogue-aldarin" }
+    ],
     "Jardric": [
       { "from": "jardric_boat", "gate": "dragonSlayerII", "variant": "standard-dialogue-after-dragon-slayer-ii-fossil-island" },
       { "from": "jardric_lithkren", "gate": "dragonSlayerII", "variant": "standard-dialogue-after-dragon-slayer-ii-lithkren" }
@@ -174,29 +188,45 @@
       "If not already at Gloomthorn Trail:": "tlati_riverboat_owner_north"
     }
   },
+  "conditions": {
+    "Antonia": {
+      "If the player has at least 20 coins:": { "coins": 20 },
+      "If the player does not have at least 20 coins:": { "coinsBelow": 20 },
+      "If the Ring of Charos(a) is equipped:": { "wearing": "ring_of_charos_unlocked" }
+    }
+  },
   "lines": [
     { "npc": "Veos", "after": "As you wish, I hope you don't get seasick, it is a long voyage.", "choices": { "I'd like to travel to Port Piscarilius, please.": "kourend-piscarilius", "I'd like to travel to Land's End, please.": "kourend-landsend", "Travel to Port Sarim.": "kourend-sarim", "Travel to Land's End.": "kourend-landsend" } },
     { "npc": "Captain Bentley", "after": "Sure matey!", "route": "lunar-isle" },
     { "npc": "Captain Bentley", "after": "I'll take you as far as Pirates' Cove. You'll have to find the rest of the way back yourself.", "route": "pirates-cove-bentley" }
   ],
   "gates": {
-    "fremennikTrials": { "quest": "fremennik_trials", "complete": true, "refusal": "before-the-fremennik-trials" },
-    "fremennikIsles": { "quest": "the_fremennik_isles", "started": true, "refusal": "before-the-fremennik-trials" },
+    "fremennikTrials": { "quest": "fremennik_trials", "complete": true, "refusal": "before-the-fremennik-trials",
+      "refusals": [
+        { "quest": "fremennik_trials", "state": "started", "page": "The Fremennik Trials", "variant": "the-non-council-members-sailor-travelling-to-miscellania-during-the-trials" }
+      ] },
+    "fremennikIsles": { "quest": "the_fremennik_isles", "started": true, "refusal": "before-the-fremennik-trials",
+      "refusals": [
+        { "quest": "fremennik_trials", "state": "complete", "npc": "Mord Gunnars", "page": "Mord Gunnars", "variant": "travelling-to-jatizso-before-the-fremennik-isles" },
+        { "quest": "fremennik_trials", "state": "complete", "npc": "Maria Gunnars", "page": "Maria Gunnars", "variant": "travelling-to-neitiznot-before-the-fremennik-isles" }
+      ] },
     "dragonSlayerII": { "quest": "dragon_slayer_ii", "complete": true },
     "dragonSlayerIILithkren": { "quest": "dragon_slayer_ii", "complete": true, "orAttribute": "dragon-slayer-ii:lithkren-arrived" },
-    "sinsOfTheFather": { "quest": "sins_of_the_father", "complete": true },
+    "sinsOfTheFatherBoats": { "varbit": "myq5", "above": 41 },
+    "sinsOfTheFatherSlepeBoat": { "varbit": "myq5", "above": 79 },
+    "swanSongStarted": { "quest": "swan_song" },
     "songOfTheElves": { "quest": "song_of_the_elves", "complete": true, "message": "You need to complete Song of the Elves to use this rowboat." },
     "troubledTortugans": { "varbit": "tt", "above": 3, "message": "You need to make more progress in Troubled Tortugans to use this rowboat." }
   },
   "morytania": {
-    "$comment": "The boats between Burgh de Rott, Meiyerditch, the Icyene Graveyard and Slepe once Sins of the Father is complete (rsprox 231/392 ticks 5337-8060, 239/4266 tick 786). Board on any dock's boat asks title and lists the other three docks in this order. docks: the clicked loc's base gameval (the multilocs show their Boat from Darkness of Hallowvale's and Sins of the Father's varbits). The Meiyerditch boat is boarded from the rock beside it: on the pick's tick the player jumps onto the boat tile, and the trip starts jump.depart ticks after the pick (239/4266 tick 788; rev 231's 392 tick 7363 jumped a tick later with 58/70 and started at pick+4). rock: Jump-onto from the boat tile back to the rock, with its own delays and speeds (231/392 tick 7213, 231/393 ticks 62 and 298).",
-    "gate": "sinsOfTheFather",
+    "$comment": "The boats between Burgh de Rott, Meiyerditch, the Icyene Graveyard and Slepe, from Sins of the Father's stage 42 (rsprox 231/392 ticks 5337-8060, 239/4266 tick 786, and the quest captures). Board on any dock's boat asks title and lists the other docks in this order; a dock with a gate of its own (Slepe, from stage 80) is listed once it passes. docks: the clicked loc's base gameval (the multilocs show their Boat from Darkness of Hallowvale's and Sins of the Father's varbits). The Meiyerditch boat is boarded from the rock beside it: on the pick's tick the player jumps onto the boat tile, and the trip starts jump.depart ticks after the pick (239/4266 tick 788; rev 231's 392 tick 7363 jumped a tick later with 58/70 and started at pick+4). rock: Jump-onto from the boat tile back to the rock, with its own delays and speeds (231/392 tick 7213, 231/393 ticks 62 and 298).",
+    "gate": "sinsOfTheFatherBoats",
     "title": "Where would you like to go?",
     "docks": [
       { "option": "Burgh de Rott.", "loc": "sang_boat_water_multiloc", "route": "morytania-burgh" },
       { "option": "Meiyerditch.", "loc": "sang_boat_edge_jump", "route": "morytania-meiyerditch" },
       { "option": "Icyene Graveyard.", "loc": "ig_boat", "route": "morytania-icyene" },
-      { "option": "Slepe.", "loc": "myq5_slepe_boat", "route": "morytania-slepe" }
+      { "option": "Slepe.", "loc": "myq5_slepe_boat", "route": "morytania-slepe", "gate": "sinsOfTheFatherSlepeBoat" }
     ],
     "jump": { "boat": [3605, 3161, 1], "depart": 2, "animation": "human_steppingstonejump", "sound": 2461, "animationDelay": 0, "soundDelay": 10, "speeds": [28, 40] },
     "rock": { "loc": "sang_boat_jump_rock", "from": [3605, 3161, 1], "to": [3605, 3163, 1], "message": "You jump onto the rocky wall.", "messageAt": 2, "animationDelay": 30, "soundDelay": 30, "speeds": [58, 70], "standing": "You're standing there!" }

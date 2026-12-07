@@ -54,9 +54,12 @@ plus the delivery (11183/11184: 1 asked … 4 sent), recipe portion (11185-11188
   unlocks it (sound 2419, plain box).
 - **Wolf den:** the den was never enterable before (the alpha was a public spawn nobody could
   reach). Entering crawls (11580) with the captured fades into a private den with the alpha at
-  its captured tile and the exit hidden (`opFlags` 0) until the alpha falls; the alpha calls one
-  pack wolf ("The dire wolf calls to its pack!"); its death sets meat 3 at once, the pack wolf
-  flees, and the exit opens.
+  its captured tile. The instance `Cave` (54691) is placed over the map's own at the mouth, as
+  captured: Exit and Quick-exit during the fight, Exit alone once the alpha falls. Exit asks for
+  confirmation while the alpha lives (Wiki: "the Wolf Den requires confirmation to exit");
+  Quick-exit leaves at once, closing the question it interrupts, and after the kill Exit does
+  too. A click during the crawl is ignored. The alpha calls one pack wolf ("The dire wolf
+  calls to its pack!"); its death sets meat 3 at once and the pack wolf flees.
 - **Recipe:** Emelio's menus show the current portions ("Adjust meat (currently at four
   portions).", "Four (current)."), set each portion varbit as chosen and speak the summary in
   words; 4/2/1/3 passes the taste test. Connoisseurs eat (829) and keep their own heads.
@@ -67,8 +70,19 @@ plus the delivery (11183/11184: 1 asked … 4 sent), recipe portion (11185-11188
   minotaur fights as captured: melee, a "Moo!" magic attack every fourth swing (gfx 2950, impact
   2951 or splash 85) and the "Moooooo!" shout with a camera shake at 50%/25% that makes it a tick
   faster. The kill returns the player to Lelia (22, 24) and Emelio completes (26).
+- **Revision 242 recheck (RSProx 105797, ticks 1107-2653):** a second full run agrees on every
+  stage, dialogue line and the minotaur's cadence. From it: the test kebab is used on a
+  connoisseur (`OpNpcT`, the Wiki's "give"), which now plays the taste test as Talk-to does; the
+  alpha's call plays sound 1736 (in both captures; its 6559 there is just its attack); the shout
+  plays sound 9707, and the magic swing has no sound of its own (8035 is the minotaur's defend
+  growl on the player's hits); the advert hides NPC
+  and ground-item ops until the fight (`HideLocOps` has no packet here yet). A death in the fight
+  is a dangerous Fortis Colosseum death (Wiki): the respawn and the grave are in the lobby, and
+  Lelia lets the player back in.
 
 ## At First Light (ticks 5134-5763)
+
+Since aligned with the user's revision 243 capture of the whole quest: [docs/quests/at-first-light](quests/at-first-light/README.md) holds the current facts (Fox as live's world multinpcs, Apatura's first meeting, the journal and the captured expressions and sounds).
 
 The old stage numbering drifted from the capture from 4 on, and bushes could only be picked at
 stage 5 while talking to Fox moved the quest to 6, so the poultice was unreachable after

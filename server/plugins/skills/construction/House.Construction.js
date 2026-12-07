@@ -13,6 +13,7 @@ const Storage = require("./Storage.Construction");
 const BossLair = require("./BossLair.Construction");
 const Portals = require("./Portals.Construction");
 const Altars = require("./Altars.Construction");
+const Bedroom = require("./Bedroom.Construction");
 const Data = require("./Data.Construction");
 const Instance = require("./Instance.Construction");
 const Commands = require("./Commands.Construction");
@@ -1740,6 +1741,9 @@ function handleFurnitureAction(event) {
   }
   if (Servants.useServantFurniture(event) || Portals.useHousePortal(event)
     || (["light", "re-light"].includes(action ?? "") && Altars.lightHouseBurner(event))
+    || (["preen", "haircut", "shave"].includes(action ?? "") && Bedroom.useHouseMirror(event, action))
+    || (action === "change-clothes" && Bedroom.useHouseWardrobe(event))
+    || (action === "play" && Altars.playHouseInstrument(event))
     || (action === "open" && Storage.openHouseFurniture(event))
     || (action === "close" && Storage.closeHouseFurniture(event))
     || (["search", "view", "jars"].includes(action ?? "") && Storage.openHouseStorage(event))) event.handled = true;
@@ -2084,6 +2088,7 @@ function attach(api) {
   Kitchen.attachKitchen(api);
   Workbench.attachWorkbench(api);
   Study.attachStudy(api);
+  Bedroom.attachBedroom(api);
   CombatRoom.attachCombatRoom(api);
   Dungeon.attachDungeon(api);
   ThroneRoom.attachThroneRoom(api);

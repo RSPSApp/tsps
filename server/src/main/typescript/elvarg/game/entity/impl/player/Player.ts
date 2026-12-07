@@ -44,6 +44,7 @@ import { CreationMenu } from "../../../model/menu/CreationMenu"
 import { MovementQueue } from "../../../model/movement/MovementQueue";
 import { DonatorRights } from "../../../model/rights/DonatorRights"
 import { PlayerRights } from "../../../model/rights/PlayerRights";
+import { PlayerRanks } from "../../../model/rights/PlayerRanks";
 import { TaskManager } from "../../../task/TaskManager";
 import { CombatPoisonEffect } from "../../../task/impl/CombatPoisonEffect";
 import { PlayerDeathTask } from "../../../task/impl/PlayerDeath"
@@ -113,6 +114,8 @@ export class Player extends Mobile {
     public static readonly STAT_RESTORE_LEFT_ATTRIBUTE = "stats:restore-ticks-left";
     /** Cycle the next drained-stat restore is due on (-1: not started). */
     private statRestoreDue = -1;
+    /** Until this world cycle the player is delayed (delayFor). */
+    private delayedUntil = -1;
     /** Cycle Rapid Restore's own restore is due on; it starts when the prayer is switched on. */
     private rapidRestoreDue = -1;
     /** Cycle the Hitpoints countdown started on; switching Rapid Heal on or off restarts it. */
@@ -286,6 +289,7 @@ export class Player extends Mobile {
 
     // Rights
     public rights = PlayerRights.NONE;
+    private rankId: number;
     private chatIcons: number[] = [];
     public donatorRights = DonatorRights.NONE;
     public id: number;
@@ -356,7 +360,13 @@ export class Player extends Mobile {
      * Actions that should be done when this character is removed from the world.
      */
     public onRemove() {
-        this.onLogout();
+        try {
+            this.onLogout();
+        } finally {
+            // The NPCs and players it fought forget it, so they don't keep it in memory after it leaves,
+            // even when a logout step fails.
+            this.getCombat().forgetFights();
+        }
     }
 
     public appendDeath() {
@@ -612,7 +622,8 @@ export class Player extends Mobile {
         this.processSkullTimer();
 
         // Increase run energy every tick not spent running (Wiki: Recovery).
-        if (!isBot && this.runEnergy < GameConstants.RUN_ENERGY_MAX_UNITS
+        const delayed = this.isDelayed();
+        if (!isBot && !delayed && this.runEnergy < GameConstants.RUN_ENERGY_MAX_UNITS
             && !this.getMovementQueue().didRunThisCycle()) {
             const restored = MovementQueue.runEnergyRestoreUnits(this);
             if (restored > 0) {
@@ -630,6 +641,25 @@ export class Player extends Mobile {
         if (this.getHitpoints() > 0) {
             timed("stats", () => this.processStatRestoration(World.getProcessCycle()));
         }
+    }
+
+    /**
+     * Delays the player for `ticks` ticks from now (isDelayed): run energy does not recover (an
+     * inference from Wiki: Energy and osrs-docs: Delays), and poison, venom and disease halt at 0
+     * (osrs-docs: Timers).
+     * Content that delays a player also holds their clicks and hits itself.
+     */
+    public delayFor(ticks: number): void {
+        this.delayedUntil = World.getProcessCycle() + Math.max(0, ticks | 0);
+    }
+
+    /** Ends a delay from delayFor early. */
+    public endDelay(): void {
+        this.delayedUntil = -1;
+    }
+
+    public isDelayed(): boolean {
+        return World.getProcessCycle() < this.delayedUntil;
     }
 
     /**
@@ -690,7 +720,10 @@ export class Player extends Mobile {
         } else if (elapsed < Player.STAT_RESTORE_TICKS) {
             return;
         } else if (current > max && !this.isPlayerBot()) {
-            skills.decreaseCurrentLevel(Skill.HITPOINTS, 1, max);
+            // Hitpoints above base are a temporary boost like the others: a relic that holds those holds this; `skill` lets an area (Rogues' Den, where Hitpoints still drain) tell them apart.
+            const pause = { player: this, skill: "HITPOINTS", allowed: true };
+            PluginManager.emitCustomEvent("stats:boost-decay", pause);
+            if (pause.allowed) skills.decreaseCurrentLevel(Skill.HITPOINTS, 1, max);
         }
         this.restartHitpointsTimer(cycle);
     }
@@ -875,6 +908,8 @@ export class Player extends Mobile {
         }
         CombatPoisonEffect.resume(this);
         ArceuusSpells.syncDeathCharge(this);
+        // 3109 also holds All Settings row 316 (bit 31), which this copy may hold stale: the Settings
+        // plugin's login restore sends the row after this, so nothing may resend 3109 from here later.
         for (const [varpId, value] of Object.entries(this.audioSettings)) {
             const id = Number(varpId);
             // The music settings share varp 19 with bits the server owns.
@@ -998,7 +1033,7 @@ export class Player extends Mobile {
     }
 
     isStaff(): boolean {
-        return this.rights !== PlayerRights.NONE;
+        return this.getRights() !== PlayerRights.NONE;
     }
 
     isDonator(): boolean {
@@ -1131,10 +1166,21 @@ export class Player extends Mobile {
     }
 
     public getRights(): PlayerRights {
-        return this.rights;
+        return this.rankId === undefined ? this.rights : PlayerRanks.rights(this.rankId);
+    }
+
+    public getRankId(): number {
+        return PlayerRanks.resolve(this.rankId ?? this.rights.getId()).id;
+    }
+
+    public setRankId(rankId: number): this {
+        this.rankId = PlayerRanks.resolve(rankId).id;
+        this.rights = PlayerRanks.rights(this.rankId);
+        return this;
     }
 
     public setRights(rights: PlayerRights): this {
+        this.rankId = undefined;
         this.rights = rights;
         return this;
     }

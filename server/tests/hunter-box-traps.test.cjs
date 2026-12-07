@@ -8,6 +8,7 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const C = require('../plugins/skills/hunter/Context.Hunter');
+const SkillingTimer = require('../plugins/skills/SkillingTimer');
 const { H } = C;
 const Traps = require('../plugins/skills/hunter/Traps.Hunter');
 const Runtime = require('../plugins/skills/hunter/Runtime.Hunter');
@@ -16,7 +17,10 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   core = PluginManager.getCoreApi();
   H.data = require('../plugins/skills/hunter/Data.Hunter').build(core);
-  H.api = { emitCustomEvent() {} };
+  // Eagles' Peak answers whether box traps are unlocked (its ferret lesson, native stage 35); here, from the stage.
+  H.api = { emitCustomEvent(name, request) {
+    if (name === 'eagles-peak:box-traps') request.unlocked = Number(request.player.getAttribute('quest.eagles_peak.stage')) >= 35;
+  } };
   // Isolate placement physics and the world's NPC/sound fan-out; actor, inventory, timers and trap logic are real.
   H.core = { ...core,
     MapObjects: { getType: () => null }, RegionManager: { blocked: () => false },
@@ -38,7 +42,7 @@ function actor(t, level = 99) {
   p.setIndex(index++); p.setUsername('boxtrap' + p.getIndex()); p.setRegistered(true);
   p.setLocation(new core.Location(3200, 3200, 0)); p.needsPlacement = false;
   p.getSkillManager().setCurrentLevels(core.Skill.HUNTER, level).setMaxLevel(core.Skill.HUNTER, level);
-  p.setAttribute('quest.eagles_peak.stage', 8);
+  p.setAttribute('quest.eagles_peak.stage', 40);
   const messages = [], spam = [], sounds = [];
   const sender = p.getPacketSender();
   t.mock.method(sender, 'sendMessage', text => { messages.push(text); return sender; });
@@ -48,7 +52,7 @@ function actor(t, level = 99) {
   return { p, messages, spam, sounds };
 }
 
-function tick() { H.tick++; C.processActions(); }
+function tick() { H.tick++; SkillingTimer.step('hunter'); C.processActions(); }
 
 /** Lays a trap from the inventory where the player stands, then steps off it; returns the trap and the tick it stood. */
 function layTrap(p, kind, item) {

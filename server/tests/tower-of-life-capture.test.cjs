@@ -30,9 +30,12 @@ before(async () => {
   new NpcDefinitionLoader().load();
 });
 const transcriptCalls = [];
+/** Called as a transcript starts, while its context (The Guns' drink) is set. */
+let onTranscript = null;
 const realStartTranscript = runtime.startTranscript;
 runtime.startTranscript = (_api, _player, npcId, page, variant) => {
   transcriptCalls.push({ npcId, page, variant });
+  onTranscript?.();
   return true;
 };
 
@@ -141,6 +144,7 @@ function setup(options = {}) {
   const attributes = new Map();
   const items = new Map();
   const equipment = new Map();
+  const banked = new Map();
   const varbits = new Map();
   const messages = [];
   const xp = [];
@@ -221,7 +225,13 @@ function setup(options = {}) {
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
-    getEquipment: () => ({ get: (slot) => equipment.get(slot) ?? null, refreshItems() {} }),
+    getEquipment: () => ({
+      get: (slot) => equipment.get(slot) ?? null,
+      getAmount: (id) => [...equipment.values()].filter((item) => item?.getId?.() === id).length,
+      refreshItems() {},
+    }),
+    // Bank tab 0, for Bank.owns.
+    getBanks: () => [{ getAmount: (id) => banked.get(id) ?? 0 }],
     getMovementQueue() { return { reset() { return this; }, setBlockMovement() { return this; } }; },
     setUntargetable() {},
     // An instance scene's area bookkeeping (the creation's copy of the tower).
@@ -287,7 +297,7 @@ function setup(options = {}) {
 
   return {
     npcOption: (name, option, event = {}) => { const payload = { player, handled: false, ...event }; npcOptions.get(name)?.[option]?.(payload); return payload; },
-    quest, player, statements, animations, attributes, items, equipment, varbits, messages, xp, rawModels, positions, emitted, transcriptCalls, custom, itemOnNpc, conditions,
+    quest, player, statements, animations, attributes, items, banked, equipment, varbits, messages, xp, rawModels, positions, emitted, transcriptCalls, custom, itemOnNpc, conditions,
     persistedAttributes,
     interfaceButtons, subInterfaces, subInterfaceSends, customInterfaces, action, selectVariant, objectAction, npcInteraction, login, closeInterface, interfaceAction, flushTasks, queuedTicks,
     getInterfaceId: () => interfaceId,
@@ -584,16 +594,72 @@ test('the dungeon hand-in completes the quest and clears the puzzle varbits (tic
   assert.equal(h.varbits.get(3358), 0);
 });
 
-test('No fingers is pickpocketed for the boots: two messages a tick apart and 8 Thieving xp (ticks 691-692)', () => {
+// The pickpocket itself is the Thieving plugin's (tests/tower-of-life-boots.test.cjs plays it through the real engine);
+// the quest swaps in the boots while they are due, and the boots bring the flag and the beckon line (ticks 691-692).
+test("No fingers' boots: the quest swaps in the boots pickpocket while they are due, and the boots set the flag", () => {
+  const h = setup();
+  const builder = { key: 'builder', name: 'builder', always: [{ id: I.TRIANGLE_SANDWICH, name: 'Triangle sandwich', amount: 1 }] };
+  const swap = (npcId = N.NO_FINGERS) => {
+    const request = { player: h.player, npcId, target: builder };
+    PluginManager.emitCustomEvent('thieving:pickpocket-target', request);
+    return request.target;
+  };
+  const ASKED = 1 << 9;
+  at(h, 4);
+  assert.equal(swap(), builder, 'not yet refused');
+  h.attributes.set(FLAGS, ASKED);
+  const boots = swap();
+  assert.equal(boots.fixedChance, 1 / 4);
+  assert.equal(boots.successLine, "You pick the man's pocket...and find some boots!");
+  assert.deepEqual(boots.always.map((item) => item.id), [I.BUILDERS_BOOTS]);
+  assert.equal(boots.key, 'builder', 'the rest is the builder pickpocket');
+  assert.equal(swap(N.BLACK_EYE), builder, 'only No fingers');
+  for (const [where, own] of [['carried', () => h.items.set(I.BUILDERS_BOOTS, 1)], ['worn', () => h.equipment.set(core.Equipment.FEET_SLOT, { getId: () => I.BUILDERS_BOOTS })], ['banked', () => h.banked.set(I.BUILDERS_BOOTS, 1)]]) {
+    own();
+    assert.equal(swap(), builder, where);
+    h.items.delete(I.BUILDERS_BOOTS); h.equipment.clear(); h.banked.clear();
+  }
+  at(h, 17);
+  h.attributes.set(FLAGS, 0);
+  assert.equal(swap(), builder, 'stage 17, not refused');
+  at(h, 18);
+  assert.notEqual(swap(), builder, 'after the quest: no refusal needed');
+  h.banked.set(I.BUILDERS_BOOTS, 1);
+  assert.equal(swap(), builder, 'after the quest, owned');
+  h.banked.clear();
+  at(h, 4);
+  PluginManager.emitCustomEvent('thieving:looted', { player: h.player, target: 'builder', loot: [{ id: I.BUILDERS_BOOTS, amount: 1 }] });
+  assert.ok((h.attributes.get(FLAGS) & (1 << 3)) !== 0, 'FLAG_BOOTS');
+  assert.deepEqual(h.messages, ["Try the beckon emote while wearing an item of builders' clothing!"]);
+  PluginManager.emitCustomEvent('thieving:looted', { player: h.player, target: 'builder', loot: [{ id: I.TRIANGLE_SANDWICH, amount: 1 }] });
+  assert.equal(h.messages.length, 1, 'a sandwich brings no line');
+});
+
+// ::quest reset leaves the flags behind: before the outfit stage the login clears tol_nofingers_asked too, so the
+// boots wait for his refusal again.
+test('before the outfit stage, the login clears tol_nofingers_asked', () => {
+  const h = setup();
+  at(h, 0);
+  h.attributes.set(FLAGS, 1 << 9);
+  h.login();
+  assert.equal(h.attributes.get(FLAGS) & (1 << 9), 0);
+  assert.equal(h.varbits.get(3376), 0);
+});
+
+// Wiki (RuneScape:Varbit/3376): the boots need his refusal and the tower needs the boots, so past the outfit stage
+// the login sets it, also on a save that got the boots before the refusal was needed.
+test('past the outfit stage, the login sets tol_nofingers_asked', () => {
+  for (const stage of [6, 18]) {
+    const h = setup();
+    at(h, stage);
+    h.login();
+    assert.notEqual(h.attributes.get(FLAGS) & (1 << 9), 0, `stage ${stage}`);
+    assert.equal(h.varbits.get(3376), 1, `stage ${stage}`);
+  }
   const h = setup();
   at(h, 4);
-  assert.equal(h.npcOption("'No fingers'", 'Pickpocket', { npcId: N.NO_FINGERS }).handled, true);
-  assert.deepEqual(h.messages, ["You attempt to pick the man's pocket."]);
-  h.flushTasks();
-  assert.equal(h.items.get(I.BUILDERS_BOOTS), 1);
-  assert.deepEqual(h.messages.slice(1), ["You pick the man's pocket...and find some boots!", "Try the beckon emote while wearing an item of builders' clothing!"]);
-  assert.deepEqual(h.animations, [881]);
-  assert.equal(h.xp.at(-1)[1], 8);
+  h.login();
+  assert.equal(h.attributes.get(FLAGS) & (1 << 9), 0, 'stage 4 waits for his refusal');
 });
 
 test('saves from before tol_prog stages move onto it once', () => {
@@ -765,4 +831,165 @@ test('"Flee for your lives!" fades a tick after its continue, leaves the copy at
   assert.equal(h.varbits.get(542), 0);
   const at2 = h.player.getLocation();
   assert.deepEqual([at2.getX(), at2.getY(), at2.getZ()], [2648, 3221, 2]);
+});
+
+// Wiki (Transcript:'Black-eye' 15255818, "After Tower of Life"; Hard hat 15226468: "If you have destroyed or lost your
+// hard hat, talk to 'Black-eye' and answer his questions"): the quiz while no hat is in the bank or inventory, then the
+// hat (no beckon line on this page); his line for a banked or a carried hat otherwise. Ours: a worn hat counts as
+// carried.
+test("after the quest, Black-eye's page answers by where the hat is and the quiz hands out the hat again", () => {
+  const h = setup();
+  at(h, 18);
+  assert.equal(h.selectVariant(N.BLACK_EYE), 'standard-dialogue-after-tower-of-life');
+  const ask = (stepId) => h.conditions.map((handler) => handler({ player: h.player, npcId: N.BLACK_EYE, stepId })).find((v) => v !== null && v !== undefined);
+  const answers = () => ['NJ3jFE', 'TCVmSy', 'ZztDpv'].map(ask);
+  assert.deepEqual(answers(), [true, false, false], 'no hat');
+  h.equipment.set(core.Equipment.HEAD_SLOT, { getId: () => I.HARD_HAT });
+  assert.deepEqual(answers(), [false, false, true], 'worn only: counts as carried');
+  h.equipment.clear();
+  h.banked.set(I.HARD_HAT, 1);
+  assert.deepEqual(answers(), [false, true, false], 'banked');
+  h.banked.clear();
+  h.items.set(I.HARD_HAT, 1);
+  assert.deepEqual(answers(), [false, false, true], 'carried');
+  h.items.delete(I.HARD_HAT);
+  assert.equal(h.action('DD5hXm').handled, true);
+  assert.equal(h.items.get(I.HARD_HAT), 1);
+  assert.deepEqual(h.messages, []);
+  h.action('DD5hXm');
+  assert.equal(h.items.get(I.HARD_HAT), 1, 'one hat at a time');
+});
+
+// Wiki (Builder's shirt 15182925): "If you have destroyed or lost your builder's shirt, talk to 'The Guns'. He will
+// tell you he wants you to go to Yanille and buy him a cheap beer and then you can get your shirt back".
+test("after the quest, The Guns asks for a beer again while no shirt is owned, and a beer used on him starts it", () => {
+  const h = setup();
+  at(h, 18);
+  const shirtTalk = { page: 'Tower of Life', variant: 'accessing-the-tower-obtaining-builder-s-shirt' };
+  assert.deepEqual(h.selectVariant(N.THE_GUNS), shirtTalk, 'no shirt');
+  for (const [where, own] of [['carried', () => h.items.set(I.BUILDERS_SHIRT, 1)], ['worn', () => h.equipment.set(core.Equipment.BODY_SLOT, { getId: () => I.BUILDERS_SHIRT })], ['banked', () => h.banked.set(I.BUILDERS_SHIRT, 1)]]) {
+    own();
+    assert.equal(h.selectVariant(N.THE_GUNS), 'standard-dialogue-after-tower-of-life', where);
+    h.items.delete(I.BUILDERS_SHIRT); h.equipment.clear(); h.banked.clear();
+  }
+  const useBeer = () => {
+    const event = { player: h.player, npcId: N.THE_GUNS, itemId: I.BEER, item: { getDefinition: () => ({ isNoted: () => false }) }, handled: false };
+    for (const handler of h.itemOnNpc) handler(event);
+    return event;
+  };
+  h.items.set(I.BEER, 1);
+  assert.equal(useBeer().handled, true);
+  assert.deepEqual(h.transcriptCalls.at(-1), { npcId: N.THE_GUNS, ...shirtTalk });
+  h.banked.set(I.BUILDERS_SHIRT, 1);
+  let again = null;
+  onTranscript = () => { again = h.conditions.map((handler) => handler({ player: h.player, npcId: N.THE_GUNS, stepId: '8iScoh' })).find((v) => v !== null && v !== undefined); };
+  try { useBeer(); } finally { onTranscript = null; }
+  assert.equal(h.transcriptCalls.at(-1).variant, 'accessing-the-tower-obtaining-builder-s-shirt-attempting-to-give-other-beverages');
+  assert.equal(again, true, 'a banked shirt: the "again" branch');
+  at(h, 2);
+  h.banked.clear();
+  assert.equal(h.selectVariant(N.THE_GUNS), 'standard-dialogue-before-tower-of-life', 'before the outfit stage');
+  useBeer();
+  assert.notDeepEqual(h.transcriptCalls.at(-1), { npcId: N.THE_GUNS, ...shirtTalk }, 'no shirt talk before the outfit stage');
+});
+
+// Wiki (Builder's trousers 15182926): "search the plants to the south-east of the tower"; the lines are the quest's
+// (ticks 731-815). Ours: the one-in-four rate, after the quest as during it.
+test("after the quest, the plants give the trousers again while none are owned", (t) => {
+  t.mock.method(Math, 'random', () => 0);
+  const search = (h) => {
+    h.messages.length = 0;
+    h.statements.length = 0;
+    const event = h.objectAction('Plant', 'Search', { objectId: O.PLANT_80 });
+    h.flushTasks();
+    return event;
+  };
+  const h = setup();
+  at(h, 18);
+  assert.equal(search(h).handled, true);
+  assert.equal(h.items.get(I.BUILDERS_TROUSERS), 1);
+  assert.deepEqual(h.messages, ['You search the plant...', "Try the beckon emote while wearing an item of builders' clothing!"]);
+  assert.deepEqual(h.statements, ['Aha! You find some trousers!']);
+  const owned = setup();
+  at(owned, 18);
+  owned.banked.set(I.BUILDERS_TROUSERS, 1);
+  search(owned);
+  assert.equal(owned.items.get(I.BUILDERS_TROUSERS) ?? 0, 0);
+  assert.deepEqual(owned.messages, ['You search the plant...', 'Nope, nothing here.'], 'banked trousers count as owned');
+  const early = setup();
+  at(early, 2);
+  search(early);
+  assert.equal(early.items.get(I.BUILDERS_TROUSERS) ?? 0, 0, 'before the outfit stage');
+});
+
+// Wiki (Builder's costume 15226467: "After the quest, players may re-obtain the costume pieces by searching any crates
+// on the ground floor of the Tower of Life"; Tower of Life (building) 15360136). The search plays as during the quest
+// (ticks 1297-2397). Ours: one missing piece a search, in the costume enum's order (hat, shirt, trousers, boots), and
+// "You have no need to search the crates." (tick 3047) once none is missing.
+test("after the quest, a crate gives one missing costume piece a search, hat first, until none is missing", () => {
+  const h = setup();
+  at(h, 18);
+  const search = () => {
+    h.messages.length = 0;
+    h.animations.length = 0;
+    h.objectAction('Crate', 'Search', { objectId: O.CRATE_189, object: { getLocation: () => new core.Location(2651, 3213, 0) } });
+    const queued = h.queuedTicks();
+    h.flushTasks();
+    return queued;
+  };
+  assert.deepEqual(search(), [8]);
+  assert.deepEqual(h.animations, [5819, 855]);
+  assert.deepEqual(h.messages, ['You found something!']);
+  assert.equal(h.items.get(I.HARD_HAT), 1, 'the hat first, not the crate\'s binding fluid');
+  assert.equal(h.items.get(I.BINDING_FLUID) ?? 0, 0);
+  h.banked.set(I.BUILDERS_SHIRT, 1);
+  search();
+  assert.equal(h.items.get(I.BUILDERS_TROUSERS), 1, 'a banked shirt is owned: the trousers next');
+  h.equipment.set(core.Equipment.FEET_SLOT, { getId: () => I.BUILDERS_BOOTS });
+  assert.deepEqual(search(), []);
+  assert.deepEqual(h.messages, ['You have no need to search the crates.'], 'none missing');
+  at(h, 12);
+  h.items.clear(); h.banked.clear(); h.equipment.clear();
+  h.attributes.set('quest.tower_of_life.pressure', 0);
+  search();
+  assert.deepEqual(h.messages, ['You have no need to search the crates.'], 'in the quest past the machines, as before');
+  at(h, 17);
+  search();
+  assert.deepEqual(h.messages, ['You have no need to search the crates.'], 'stage 17, nothing owned');
+});
+
+// Ours (user decision): a builder's piece counts as owned while carried, worn or banked, during the quest too, so the
+// talks, the hand-outs, the journal and the login agree.
+test("during the quest, a banked costume piece counts as owned by the talks, the hat's hand-out, the journal and the login", () => {
+  const h = setup();
+  at(h, 4);
+  h.banked.set(I.HARD_HAT, 1);
+  assert.deepEqual(h.selectVariant(N.BLACK_EYE), { page: 'Tower of Life', variant: 'accessing-the-tower-obtaining-hard-hat-talking-to-black-eye-again' });
+  assert.equal(h.action('g0D-tI').handled, true);
+  assert.equal(h.items.get(I.HARD_HAT) ?? 0, 0, 'no second hat');
+  assert.ok(h.attributes.get(FLAGS) & 1, 'the hat flag set');
+  at(h, 8);
+  assert.equal(h.selectVariant(N.BLACK_EYE), 'standard-dialogue-after-tower-of-life');
+  at(h, 4);
+  h.banked.set(I.BUILDERS_TROUSERS, 1);
+  assert.equal(h.selectVariant(N.GUMMY), 'standard-dialogue-after-tower-of-life', "Gummy doesn't point at the plants");
+  h.banked.set(I.BUILDERS_BOOTS, 1);
+  assert.deepEqual(h.selectVariant(N.NO_FINGERS), { page: 'Tower of Life', variant: 'accessing-the-tower-obtaining-builder-s-boots-talking-to-no-fingers-again' });
+  h.banked.set(I.BUILDERS_SHIRT, 1);
+  h.attributes.set(FLAGS, 0b1111);
+  h.login();
+  assert.equal(h.attributes.get(FLAGS) & 0b1111, 0b1111, 'banked pieces keep their flags');
+  const journal = h.quest.buildJournal(h.player, h.quest, {}).join('\n');
+  for (const words of ['A hardhat.', 'A shirt.', 'Some trousers.', 'A pair of boots.']) {
+    assert.ok(journal.includes(`<str>${words}`), `${words} struck through: ${journal}`);
+  }
+  h.attributes.set(FLAGS, 0);
+  const unflagged = h.quest.buildJournal(h.player, h.quest, {}).join('\n');
+  for (const words of ['A hardhat.', 'A shirt.', 'Some trousers.', 'A pair of boots.']) {
+    assert.ok(unflagged.includes(`<str>${words}`), `${words} struck through with no flag: ${unflagged}`);
+  }
+  h.attributes.set(FLAGS, 0b1111);
+  h.banked.clear();
+  h.login();
+  assert.equal(h.attributes.get(FLAGS) & 0b1111, 0, 'none owned: the flags clear');
 });

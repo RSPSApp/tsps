@@ -16,6 +16,9 @@ Status:
   - the wave (tethering, masts and totems breaking, repairs), lightning and spreading fires,
     the torrent;
   - points, permits, kill count, personal bests; the reward pool, its net and casket;
+  - the eight Combat Achievements: the subdued counts, five fires doused in one fight, a mast
+    or totem repaired, both cannons on both ships loaded, a solo win with no fire, torrent or
+    wave hit, ten permits from one win, and the angler outfit;
   - the `::teleports` Minigames entry and `::tempoross` developer commands.
 - **Not done:** listed under "Not captured" and "Follow-ups".
 
@@ -210,8 +213,10 @@ here; this is an approximation, not the exact OSRS formula.
 The captured fights ran the Raging Echoes relic that makes fishing attempts 1 tick faster and
 cooks half the catch, so their fishing is quicker than on a normal world:
 - **Harpooning harpoonfish:** a roll every 3 ticks (captured every 2, one faster).
-- **Spirit pool:** a scatter every 4 ticks (Wiki: run energy "3% every four ticks"; about 18
-  scatters per submerge, as Tempoross/Strategies counts).
+- **Spirit pool:** normal-world captures 1001559 and 1001832 show a scatter every 4 ticks, matching
+  the Wiki's "3% every four ticks" run-energy timing. League captures 552, 1858 and 3275 show a
+  scatter every 2 ticks. Animal Wrangler's one-tick speedup predicts a 3-tick interval from the
+  4-tick base, leaving the League's additional reduction to 2 ticks unexplained and unmodeled.
 - **Cooking at the shrine:** every 3 ticks (capture and the Wiki's 3-tick harpoonfish).
 - **Filling a crate:** a fish every 2 ticks (capture; no relic touches it).
 
@@ -226,8 +231,9 @@ cooks half the catch, so their fishing is quicker than on a normal world:
   they're caught (the cooked fish is kept): 5 Cooking XP (half the shrine's 10) and one charge a
   cook, no shrine points. The jumping spot's bonus fish rolls its own cook. An uncharged one
   fishes as a dragon harpoon only.
-- **Damage:** raw and crystallised 10 energy, cooked 15. A spirit pool scatter takes up to 12
-  essence (boosts don't help).
+- **Damage:** raw and crystallised 10 energy, cooked 15. A spirit pool scatter deals 8-12 essence
+  in captures 552, 1858 and 3275, including at Fishing 40-42; the Wiki confirms a maximum of 12
+  and that boosts don't help.
 - **Points:** fish 5, cook 10, load raw 20 / crystallised 20 / cooked 65, repair 40, douse 40,
   survive a wave 10, scatter 55. Capped at 32,000.
 - **Permits:** 1 at 2,000 points, +1 per 700 more; the remainder is a linear chance at one
@@ -253,7 +259,8 @@ cooks half the catch, so their fishing is quicker than on a normal world:
   stunned with `human_stunned` and the circling stars `stunned_thieving` (245, captured on the
   struck cannon's cannoneer in 552) and held for the stars' 8 ticks (seq 1054), not the cannon's
   24-tick disable. No capture shows a stunned player, so the length is inferred.
-- **Spirit pool damage:** 10-120 a scatter (the Wiki's maximum of 12, ten times over).
+- **Spirit pool damage:** 80-120 stored (8-12 essence) per scatter, matching captures 552, 1858
+  and 3275; the Wiki confirms the maximum of 12.
 - **Energy regeneration for a crew:** every captured fight is solo (35 a tick of 2683). Ours
   scales it with the maximum, so any crew gets the same 77 ticks; a flat 35 gave a crew of
   several minutes of essence fishing.
@@ -272,5 +279,5 @@ cooks half the catch, so their fishing is quicker than on a normal world:
 - Item perks the loot gives: tome of water charging, fish barrel, tackle box, spirit flakes'
   extra fish (if not already in tsps).
 - Harpoon special attacks.
-- Combat achievements, the Spirit Angler stats board, the Retired sailor's exchange, the hosts'
-  Talk-to variants in the cove.
+- The Spirit Angler stats board, the Retired sailor's exchange, the hosts' Talk-to variants in
+  the cove.

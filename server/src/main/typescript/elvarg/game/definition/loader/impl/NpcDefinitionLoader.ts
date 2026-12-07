@@ -5,6 +5,14 @@ import { GameConstants } from "../../../GameConstants";
 import { NpcDefinition, NpcProjectileArc } from "../../NpcDefinition";
 import { DefinitionLoader } from "../DefinitionLoader";
 import { CombatType } from "../../../content/combat/CombatType";
+import {
+    animationRoleByName,
+    animationWords,
+    CombatAnimationRole,
+    isCastAnimationName,
+    MOTION_WORDS,
+    NON_COMBAT_WORDS,
+} from "../../CombatAnimationRoles";
 
 type CombatStats = {
     name?: string;
@@ -47,7 +55,7 @@ type CombatStats = {
 
 type CombatAnimation = {
     anims?: { spawn?: number | null; attack?: number; block?: number; death?: number };
-    sounds?: { death?: number };
+    sounds?: { death?: number; hit?: number };
     projectile?: number;
     /** The spotanim the npc plays on its own tick when it fires a ranged shot (an arrow drawn on a bow). */
     launchGraphic?: number;
@@ -59,57 +67,28 @@ type CombatAnimation = {
     respawn?: number;
     /** Tiles an aggressive NPC searches for a target from its current south-west tile; 3 when absent. */
     huntRange?: number;
+    /** Tiles its ranged or magic attack reaches; the combat method's 6 or 10 when absent. */
+    attackRange?: number;
     /** Manager-authored combat values, applied only to cloned custom NPC IDs. */
     maxHit?: number;
     attackType?: string;
 };
-
-type CombatAnimationRole = "attack" | "block" | "death";
-
-const DEATH_WORDS = new Set(["death", "die", "dies", "dying", "dead"]);
-const BLOCK_WORDS = new Set(["block", "blocking", "defend", "defending", "defence", "defense", "def", "parry"]);
-const ATTACK_WORDS = new Set([
-    "attack", "att", "slash", "stab", "crush", "lunge", "pound", "swipe", "smash", "slam", "bite",
-    "claw", "sting", "peck", "scratch", "whip", "headbutt", "shoot", "throw", "spit", "spell",
-]);
-/** Combat style words: an attack, unless the name also stands or moves (`top_spider_ranged_idle`). */
-const STYLE_WORDS = new Set(["melee", "ranged", "range", "magic", "mage"]);
-const MOTION_WORDS = new Set(["idle", "ready", "walk", "run", "stand", "standing"]);
-/** An observed entrance or movement is not evidence for an otherwise missing combat role. */
-const NON_COMBAT_WORDS = new Set([...MOTION_WORDS, "tele", "teleport", "appear", "disappear", "spawn"]);
-
-const animationWords = (name: string) => name.split("_").map((word) => word.replace(/\d+$/, "")).filter(Boolean);
-
-/**
- * The combat role an animation's gameval name gives it (`snake_death`, `specter_parry`,
- * `human_unarmedpunch`), or null when the name does not say. Death and block words win over
- * attack words, so `npc_x_melee_death` is a death.
- */
-function animationRoleByName(name: string | null): CombatAnimationRole | null {
-    if (!name) return null;
-    const words = animationWords(name);
-    if (words.some((word) => DEATH_WORDS.has(word) || word.startsWith("death") || word.endsWith("death"))) return "death";
-    if (words.some((word) => BLOCK_WORDS.has(word) || /(block|parry|defend)$/.test(word))) return "block";
-    if (words.some((word) => ATTACK_WORDS.has(word) || /attack|punch|kick|strike/.test(word) || word.startsWith("cast"))) {
-        return "attack";
-    }
-    if (words.some((word) => STYLE_WORDS.has(word)) && !words.some((word) => MOTION_WORDS.has(word))) return "attack";
-    return null;
-}
 
 /** Words that make an animation a poor default for its role (`dragon_attack_special`). */
 const VARIANT_WORDS = new Set(["special", "spec", "cutscene", "loop", "reverse", "fake", "quick", "fast", "transition"]);
 /** Family names too broad to pick from: every human NPC shares `human_ready`, and the defaults are human. */
 const BROAD_FAMILIES = new Set(["human"]);
 
-let animationFamilies: Map<string, { id: number; words: string[]; role: CombatAnimationRole }[]> | null = null;
+let animationFamilies: Map<string, { id: number; name: string; words: string[]; role: CombatAnimationRole }[]> | null = null;
 
 /**
  * Each role's animation for an NPC that nothing else covers, from the family its stand animation
  * names: `npc_kraken01_idle01` gives `npc_kraken01_melee01` and `npc_kraken01_death01`,
- * `zombie_update_ready_weapon` gives `zombie_update_attack_weapon`. A role takes the family
- * animation with the fewest extra words, so a weapon or phase variant may differ from live; an
- * animation of the right creature still beats the human default.
+ * `zombie_update_ready_weapon` gives `zombie_update_attack_weapon`. A role first takes an
+ * animation numbered like the stand's family words, since the number can be another model
+ * (`npc_custodian_stalker04` does not move like `stalker02`), then the one with the fewest extra
+ * words, so a weapon variant may differ from live; an animation of the right creature still beats
+ * the human default.
  */
 function familyRoles(standAnimation: number): NonNullable<CombatAnimation["anims"]> {
     const standName = standAnimation >= 0 ? CacheDefinitions.getSeqName(standAnimation) : null;
@@ -123,20 +102,27 @@ function familyRoles(standAnimation: number): NonNullable<CombatAnimation["anims
             if (!role) continue;
             const words = animationWords(name);
             const members = animationFamilies.get(words[0]) ?? [];
-            members.push({ id, words, role });
+            members.push({ id, name, words, role });
             animationFamilies.set(words[0], members);
         }
     }
-    const best: Partial<Record<CombatAnimationRole, { id: number; extra: number }>> = {};
-    for (const { id, words, role } of animationFamilies.get(family[0]) ?? []) {
+    const numbered = standName.split("_").filter((word) => /\D\d+$/.test(word) && family.includes(word.replace(/\d+$/, "")));
+    const best: Partial<Record<CombatAnimationRole, { id: number; own: number; extra: number }>> = {};
+    for (const { id, name, words, role } of animationFamilies.get(family[0]) ?? []) {
         if (!family.every((word) => words.includes(word))) continue;
         const extra = words.length - family.length + (words.some((word) => VARIANT_WORDS.has(word)) ? 3 : 0);
+        if (extra > 2) continue;
+        const raw = name.split("_");
+        const own = numbered.filter((word) => raw.includes(word)).length;
         const current = best[role];
-        if (!current || extra < current.extra || (extra === current.extra && id < current.id)) best[role] = { id, extra };
+        if (!current || own > current.own
+            || (own === current.own && (extra < current.extra || (extra === current.extra && id < current.id)))) {
+            best[role] = { id, own, extra };
+        }
     }
     const roles: NonNullable<CombatAnimation["anims"]> = {};
     for (const role of ["attack", "block", "death"] as const) {
-        if (best[role] && best[role]!.extra <= 2) roles[role] = best[role]!.id;
+        if (best[role]) roles[role] = best[role]!.id;
     }
     return roles;
 }
@@ -324,6 +310,18 @@ export class NpcDefinitionLoader extends DefinitionLoader {
     }
 
     /**
+     * An NPC's observed animations with the casts moved to the style they fit: last for an NPC that
+     * attacks in melee (the Chaos druid's human_castentangle after its human_unarmedpunch), first for
+     * one that attacks with magic. Each role takes the first animation that has it, so a melee NPC
+     * whose list also holds its spell no longer swings with the cast. The order is otherwise kept.
+     */
+    public static byStyleFit(observed: number[], monster: any): number[] {
+        const magic = monster != null && NpcDefinitionLoader.resolveAttackType(monster.attack_type) === CombatType.MAGIC;
+        const fits = (id: number) => isCastAnimationName(CacheDefinitions.getSeqName(id)) === magic;
+        return [...observed.filter(fits), ...observed.filter((id) => !fits(id))];
+    }
+
+    /**
      * The melee style an NPC's hits roll against: the one of stab, slash and crush anywhere in its
      * attack types (Yama's "melee, slash, ..."). None, or more than one (Tekton's stab, slash and
      * crush), gives "", the best of the three.
@@ -431,14 +429,16 @@ export class NpcDefinitionLoader extends DefinitionLoader {
             if (!Array.isArray(observed) || observed.length === 0) continue;
             // An observed list has no order to trust: a role comes from the same animation's role
             // in a configured or captured entry, then from the animation's cache name, and only
-            // then by guess.
+            // then by guess. Where two animations could both be the attack, the one fitting the NPC's
+            // own style is looked at first (byStyleFit).
+            const fitted = NpcDefinitionLoader.byStyleFit(observed, monsters[npcId]);
             const inferred: NonNullable<CombatAnimation["anims"]> = {};
-            for (const animationId of observed) {
+            for (const animationId of fitted) {
                 const role = roleByAnimation.get(animationId);
                 if (role && inferred[role] === undefined) inferred[role] = animationId;
             }
             const namedRoles = new Map<number, CombatAnimationRole>();
-            for (const animationId of observed) {
+            for (const animationId of fitted) {
                 const role = animationRoleByName(CacheDefinitions.getSeqName(animationId));
                 if (role) namedRoles.set(animationId, role);
             }
@@ -574,6 +574,9 @@ export class NpcDefinitionLoader extends DefinitionLoader {
             const huntRange = animationFile.npcs?.[key]?.huntRange;
             if (Number.isInteger(huntRange) && huntRange >= 1) definition.setHuntRange(huntRange);
 
+            const attackRange = animationFile.npcs?.[key]?.attackRange;
+            if (Number.isInteger(attackRange) && attackRange >= 1) definition.setAttackRange(attackRange);
+
             const animation = animations[key];
             if (animation) {
                 Object.assign(definition, {
@@ -582,6 +585,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
                     deathAnim: animation.anims?.death ?? definition.getDeathAnim(),
                     spawnAnim: animation.anims?.spawn ?? definition.getSpawnAnim(),
                     deathSound: animation.sounds?.death ?? definition.getDeathSound(),
+                    hitSound: animation.sounds?.hit ?? definition.getHitSound(),
                 });
             }
             // A hand-set deathTicks wins, then this NPC's captured timing, then the timing every

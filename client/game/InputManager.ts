@@ -43,6 +43,99 @@ export function wheelNotches(delta: number): number {
     return Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta) / WHEEL_NOTCH_DELTA));
 }
 
+/** Wheel events further apart than this, or turning the other way, start a new gesture. */
+export const WHEEL_GESTURE_GAP_MS = 200;
+
+/**
+ * Turns browser wheel events into whole notches, the unit the native client scrolls in.
+ *
+ * A mouse wheel reports about 100 per notch on Windows and a few pixels per notch on macOS; a
+ * trackpad reports a stream of small pixel deltas, many per frame. Counting every frame that
+ * had any movement as a notch made a trackpad scroll a list several rows per frame.
+ *
+ * A wheel's clicks are told from a pixel stream per event (see discreteWheelNotches) and count
+ * as they come, however small their delta and however fast the spin. For a pixel stream the
+ * travel of one gesture is added up: its first event is a notch at once, and each further 100
+ * of travel is another.
+ */
+export class WheelNotchCounter {
+    private travel = 0;
+    private emitted = 0;
+    private lastEventMs = Number.NEGATIVE_INFINITY;
+
+    /** The whole notches (signed) a wheel event adds. */
+    addEvent(event: WheelEventDeltas, timeMs: number): number {
+        const clicks = discreteWheelNotches(event);
+        if (clicks === undefined) return this.add(event.deltaY, timeMs);
+        this.reset();
+        return clicks;
+    }
+
+    /** The whole notches (signed) this much pixel travel adds. */
+    add(deltaY: number, timeMs: number): number {
+        if (!deltaY || !Number.isFinite(deltaY)) return 0;
+        const sign = Math.sign(deltaY);
+        if (timeMs - this.lastEventMs > WHEEL_GESTURE_GAP_MS || sign !== Math.sign(this.travel)) {
+            this.travel = 0;
+            this.emitted = 0;
+        }
+        this.lastEventMs = timeMs;
+        this.travel += deltaY;
+        // Half a unit of slack: wheels report 100.0002 and the like.
+        const due = Math.max(1, Math.ceil((Math.abs(this.travel) - 0.5) / WHEEL_NOTCH_DELTA));
+        const notches = due - this.emitted;
+        this.emitted = due;
+        return notches === 0 ? 0 : notches * sign;
+    }
+
+    reset(): void {
+        this.travel = 0;
+        this.emitted = 0;
+        this.lastEventMs = Number.NEGATIVE_INFINITY;
+    }
+}
+
+export interface WheelEventDeltas {
+    deltaY: number;
+    /** 0 pixels, 1 lines, 2 pages. */
+    deltaMode?: number;
+    /** The legacy value Chrome and Safari still send: 120 per wheel click, upwards positive. */
+    wheelDeltaY?: number;
+}
+
+/** The lines a wheel click scrolls by default where the browser reports lines (Firefox). */
+const LINES_PER_WHEEL_CLICK = 3;
+const LEGACY_WHEEL_CLICK = 120;
+
+/**
+ * The clicks (signed, down positive) of an event that comes from a wheel with detents, or
+ * undefined for a pixel stream (a trackpad or a free-spinning wheel).
+ *
+ * - Lines or pages: a wheel; three lines a click, a page one.
+ * - Pixels with a legacy delta that is a whole number of 120s: Chrome and Safari send that for a
+ *   wheel click whatever the pixel delta (about 100 on Windows, a few on macOS). A trackpad's
+ *   legacy delta is three times its pixels, which is left to the pixel count even when it
+ *   happens to land on 120.
+ */
+export function discreteWheelNotches(event: WheelEventDeltas): number | undefined {
+    const { deltaY } = event;
+    if (!deltaY || !Number.isFinite(deltaY)) return undefined;
+    const sign = Math.sign(deltaY);
+    if (event.deltaMode === 1) return sign * Math.max(1, Math.round(Math.abs(deltaY) / LINES_PER_WHEEL_CLICK));
+    if (event.deltaMode === 2) return sign * Math.max(1, Math.round(Math.abs(deltaY)));
+    const legacy = Math.abs(event.wheelDeltaY ?? 0);
+    if (legacy === 0 || legacy % LEGACY_WHEEL_CLICK !== 0 || legacy === Math.abs(deltaY) * 3) return undefined;
+    return sign * (legacy / LEGACY_WHEEL_CLICK);
+}
+
+/**
+ * The whole notches the wheel turned this frame. An input source without a counter (a test
+ * double) falls back to one notch per 100 of delta, at least one.
+ */
+export function inputWheelNotches(input: { wheelDeltaY: number; wheelNotchesY?: number }): number {
+    return typeof input.wheelNotchesY === "number" ? input.wheelNotchesY : wheelNotches(input.wheelDeltaY);
+}
+
 /**
  * Forced-landscape portrait mode (useSafariLandscapeLock) rotates the root 90deg clockwise.
  * getBoundingClientRect then returns swapped (rotated) dimensions.
@@ -272,6 +365,18 @@ export class InputManager {
 
     /** Accumulated wheel delta for current frame */
     wheelDeltaY: number = 0;
+    private readonly wheelNotchCounter = new WheelNotchCounter();
+    private countedWheelNotches = 0;
+    /** The wheelDeltaY the counted notches belong to. */
+    private countedWheelDeltaY = 0;
+
+    /**
+     * The whole wheel notches of this frame (see WheelNotchCounter); cleared with the wheel. A
+     * wheelDeltaY set from outside the wheel events counts one notch per 100, at least one.
+     */
+    get wheelNotchesY(): number {
+        return this.wheelDeltaY === this.countedWheelDeltaY ? this.countedWheelNotches : wheelNotches(this.wheelDeltaY);
+    }
     /** Continuous wheel/pinch delta accepted by viewport zoom, after foreground UI ownership. */
     viewportWheelDeltaY: number = 0;
     wheelCamDeltaX: number = 0;
@@ -314,6 +419,11 @@ export class InputManager {
      */
     private touchTapReleaseAfterFrames: number = 0;
     private touchWidgetDragging = false;
+    /**
+     * This gesture may open the soft keyboard, so its default is kept: Safari 27 only opens the
+     * keyboard from the tap's click, and cancelling the touch suppresses that click.
+     */
+    private keyboardClickPending = false;
 
     // === Keyboard State ===
 
@@ -335,6 +445,13 @@ export class InputManager {
     keyEvents: { keyTyped: number; keyPressed: number; code: string; chatBlocked?: true }[] = [];
     /** At most one: WASD camera's (All Settings > Controls). */
     keyRemapper?: KeyRemapper;
+    /**
+     * The Key Remapping plugin's, used in place of `keyRemapper` while it is on. Keys pressed on the
+     * game are remapped before the side-panel hotkeys see them (onRemappedHotkey).
+     */
+    keyRemapping?: KeyRemapper;
+    /** The F-key and Esc hotkeys, for a key Key Remapping let through; true when they took it. */
+    onRemappedHotkey?: (event: KeyboardEvent) => boolean;
     /** OSRS key codes pressed this frame, for widget key-down listeners (if_setonkeydown). */
     keyDownCodes: number[] = [];
     /** OSRS key codes released this frame, for widget key-up listeners (if_setonkeyup). */
@@ -361,6 +478,13 @@ export class InputManager {
     onCanvasTouchStart?: (x: number, y: number) => TouchItemDrag;
     /** A stationary tap inside the real touchend event, where iOS permits keyboard focus. */
     onCanvasTouchTap?: (x: number, y: number) => void;
+    /**
+     * True when the gesture starting here can open the soft keyboard. Its touch default is kept
+     * so the browser delivers the compatibility click that Safari 27 requires for keyboard focus.
+     */
+    onCanvasTapKeepsDefault?: (x: number, y: number) => boolean;
+    /** The compatibility click of a keyboard tap (canvas coordinates), before any frame runs. */
+    onCanvasTapClick?: (x: number, y: number) => void;
     onCanvasTouchCancel?: () => void;
 
     // === Delta tracking for camera ===
@@ -434,6 +558,7 @@ export class InputManager {
         element.addEventListener("touchcancel", this.onTouchCancel, nonPassive);
         element.addEventListener("contextmenu", this.onContextMenu);
         element.addEventListener("focusout", this.onFocusOut);
+        element.addEventListener("click", this.onClick);
     }
 
     cleanUp() {
@@ -456,6 +581,7 @@ export class InputManager {
         this.element.removeEventListener("touchcancel", this.onTouchCancel);
         this.element.removeEventListener("contextmenu", this.onContextMenu);
         this.element.removeEventListener("focusout", this.onFocusOut);
+        this.element.removeEventListener("click", this.onClick);
         this.cancelRightGesture();
         this.removeDocumentGrab();
         this.touchAdapter.destroy();
@@ -614,9 +740,18 @@ export class InputManager {
         return () => this.keyHandlers.delete(handler);
     }
 
+    activeKeyRemapper(): KeyRemapper | undefined {
+        return this.keyRemapping ?? this.keyRemapper;
+    }
+
+    /** This key's hotkeys wait until it is remapped: Key Remapping is on and the game has the key. */
+    remapsBeforeHotkeys(event: KeyboardEvent): boolean {
+        return this.keyRemapping !== undefined && event.target === this.element;
+    }
+
     /** The key to process in place of `event`, or null when the remapper dropped it. */
     private remapKey(event: KeyboardEvent, down: boolean): KeyboardEvent | null {
-        const remapper = this.keyRemapper;
+        const remapper = this.activeKeyRemapper();
         if (!remapper) return event;
         const remapped = down ? remapper.remapKeyDown(event) : remapper.remapKeyUp(event);
         return remapped === undefined ? event : remapped;
@@ -838,6 +973,18 @@ export class InputManager {
      * Mouse button pressed - OSRS GameApplet.mousePressed
      */
     private onMouseDown = (event: MouseEvent) => {
+        // The compatibility mousedown of a keyboard tap would move focus back to the canvas and
+        // hide the keyboard; cancel its default and keep it out of the game. Only honour it in
+        // the synthetic-mouse window: a tap whose click never reached the canvas must not swallow
+        // a later real mouse press (iPad trackpad/mouse).
+        if (this.keyboardClickPending) {
+            if (!this.shouldSuppressSyntheticMouse()) {
+                this.keyboardClickPending = false;
+            } else {
+                event.preventDefault();
+                return;
+            }
+        }
         if (this.filterInput("mousePressed", event)) return;
         if (!this.element) return;
         if (this.shouldSuppressSyntheticMouse()) return;
@@ -1128,7 +1275,9 @@ export class InputManager {
             this.wheelCamDeltaX += event.deltaX;
             this.wheelCamDeltaY += event.deltaY;
         } else {
+            this.addWheelNotches(this.wheelNotchCounter.addEvent(event as WheelEventDeltas, this.lastInputTimeMs));
             this.wheelDeltaY += event.deltaY;
+            this.countedWheelDeltaY = this.wheelDeltaY;
         }
     };
 
@@ -1180,6 +1329,7 @@ export class InputManager {
         // Two-finger pinch gesture starts here, from game-surface fingers only.
         if (game.length === 2) {
             this.touchAdapter.onCancel();
+            this.keyboardClickPending = false;
             this.isPinching = true;
             const distance = this.getTouchDistance(game[0], game[1]);
             this.pinchStartDistance = distance;
@@ -1206,8 +1356,13 @@ export class InputManager {
         try {
             widgetDrag = this.onCanvasTouchStart?.(x, y) ?? false;
         } catch {}
+        let keepsDefault = false;
+        try {
+            keepsDefault = this.onCanvasTapKeepsDefault?.(x, y) ?? false;
+        } catch {}
+        this.keyboardClickPending = keepsDefault && widgetDrag === false;
         this.touchAdapter.onFingerDown(x, y, this.lastInputTimeMs, false, widgetDrag);
-        event.preventDefault();
+        if (!this.keyboardClickPending) event.preventDefault();
     };
 
     private onTouchMove = (event: TouchEvent) => {
@@ -1226,7 +1381,9 @@ export class InputManager {
             this.pinchNotchRemainder += -delta;
             while (Math.abs(this.pinchNotchRemainder) >= PINCH_PX_PER_WHEEL_NOTCH) {
                 const sign = Math.sign(this.pinchNotchRemainder);
+                this.addWheelNotches(sign);
                 this.wheelDeltaY += sign * WHEEL_NOTCH_DELTA;
+                this.countedWheelDeltaY = this.wheelDeltaY;
                 this.pinchWheelDeltaY += sign * WHEEL_NOTCH_DELTA;
                 this.pinchNotchRemainder -= sign * PINCH_PX_PER_WHEEL_NOTCH;
             }
@@ -1245,6 +1402,12 @@ export class InputManager {
         if (game.length === 1 && !this.isPinching) {
             const [x, y] = getMousePos(this.element, game[0]);
             this.touchAdapter.onFingerMove(x, y, this.lastInputTimeMs);
+            // A keyboard tap keeps the browser's default until it stops being a tap, so the
+            // browser can still deliver its click. Once it drags, cancel like any other touch.
+            if (this.keyboardClickPending) {
+                if (this.touchAdapter.isTapPending()) return;
+                this.keyboardClickPending = false;
+            }
         }
         event.preventDefault();
     };
@@ -1258,6 +1421,7 @@ export class InputManager {
         const game = this.gameTouches(event);
         if (this.isPinching && game.length < 2) {
             this.isPinching = false;
+            this.keyboardClickPending = false;
             this.pinchStartDistance = 0;
             this.lastPinchDistance = 0;
             // If one game finger remains, start a fresh one-finger gesture: it may orbit the camera,
@@ -1278,26 +1442,47 @@ export class InputManager {
         // (movement joystick) must not cancel an active camera drag or tap.
         const ended = Array.from(event.changedTouches).find((touch) => touch.target === this.element);
         if (ended && this.element) {
+            // Keep the default only for a keyboard tap: its compatibility click is what opens
+            // the keyboard in Safari 27, where focus from touchend alone does not.
+            const keepsDefault = this.keyboardClickPending && this.touchAdapter.isTapPending();
+            if (!keepsDefault) this.keyboardClickPending = false;
             const [x, y] = getMousePos(this.element, ended);
             this.touchAdapter.onFingerUp(x, y, this.lastInputTimeMs);
-        } else {
-            // Only a HUD finger lifted; the game gesture, if any, is untouched.
-            return;
+            // Reset touch scroll tracking (but keep velocity for momentum)
+            this.prevTouchY = -1;
+            this.prevTouchTime = 0;
+            // Note: touchScrollVelocityY is intentionally kept for momentum scrolling
+            if (!keepsDefault) event.preventDefault();
         }
-
-        // Reset touch scroll tracking (but keep velocity for momentum)
-        this.prevTouchY = -1;
-        this.prevTouchTime = 0;
-        // Note: touchScrollVelocityY is intentionally kept for momentum scrolling
-        event.preventDefault();
+        // Only a HUD finger lifted; the game gesture, if any, is untouched.
     };
 
     private onTouchCancel = (event: TouchEvent) => {
         this.touchAdapter.onCancel();
+        this.keyboardClickPending = false;
         this.isPinching = false;
         this.touchScrollVelocityY = 0;
         this.isTouchScrolling = false;
         event.preventDefault();
+    };
+
+    /**
+     * The compatibility click of a keyboard tap. Safari 27 shows the soft keyboard only for a
+     * focus made inside the click, not inside touchend, so this focuses before the next frame.
+     */
+    private onClick = (event: MouseEvent) => {
+        if (!this.keyboardClickPending || !this.element) return;
+        // A click outside the synthetic-mouse window is a later real press, not this tap's
+        // compatibility click: forget the pending tap rather than focusing the keyboard.
+        if (!this.shouldSuppressSyntheticMouse()) {
+            this.keyboardClickPending = false;
+            return;
+        }
+        this.keyboardClickPending = false;
+        const [x, y] = getMousePos(this.element, event);
+        try {
+            this.onCanvasTapClick?.(x, y);
+        } catch {}
     };
 
     private onContextMenu = (event: MouseEvent) => {
@@ -1311,13 +1496,17 @@ export class InputManager {
         this.setShiftHeld(event.shiftKey === true || event.keyCode === 16);
         // Read before remapping, so the Enter that ends typing still reaches the chat it sends.
         // The construction build menu (prioritizeChat) owns every key: nothing is remapped there.
-        const chatBlocked = !prioritizeChat && this.keyRemapper?.isChatInputBlocked() === true;
+        let chatBlocked = !prioritizeChat && this.activeKeyRemapper()?.isChatInputBlocked() === true;
+        const hotkeysWait = !prioritizeChat && this.remapsBeforeHotkeys(event);
         const remapped = prioritizeChat ? event : this.remapKey(event, true);
         if (!remapped) {
             event.preventDefault();
             return;
         }
         event = remapped;
+        if (hotkeysWait && this.onRemappedHotkey?.(event)) return;
+        // A character that opened the chat line ("/" with Key Remapping) is typed into it.
+        if (chatBlocked && event.key.length === 1) chatBlocked = this.activeKeyRemapper()?.isChatInputBlocked() === true;
         const tag = chatBlocked ? { chatBlocked: true as const } : undefined;
         if (this.filterInput("keyPressed", event)) return;
         event.preventDefault();
@@ -1393,6 +1582,8 @@ export class InputManager {
     };
 
     private onKeyUp = (event: KeyboardEvent) => {
+        // Shift is read from the raw key, as on press.
+        if (event.keyCode === 16) this.setShiftHeld(false);
         // A remapped key is released as the key it was pressed as.
         const remapped = this.remapKey(event, false);
         if (!remapped) {
@@ -1403,12 +1594,18 @@ export class InputManager {
         // Consuming a release must not leave native camera, modifier or CS2 keys held.
         const keyCode = event.keyCode;
 
-        // Clear shift state
-        if (keyCode === 16) {
-            // VK_SHIFT
-            this.setShiftHeld(false);
-        }
+        this.releaseKey(keyCode, event.code);
 
+        if (this.filterInput("keyReleased", event)) return;
+        event.preventDefault();
+        this.idleTime = 0;
+        this.lastInputTimeMs = this.nowMs();
+
+        for (const handler of this.keyHandlers) if (handler.onKeyUp?.(event)) return;
+    };
+
+    /** Stops holding a key, for the camera, Ctrl and the cache's key-up listeners. */
+    releaseKey(keyCode: number, code: string): void {
         const osrsKeyCode = toOsrsKeyCode(keyCode);
         if (osrsKeyCode !== -1) {
             if (osrsKeyCode > 0 && osrsKeyCode < 128) {
@@ -1420,16 +1617,8 @@ export class InputManager {
             }
             this.keyUpCodes.push(osrsKeyCode);
         }
-
-        this.keys.delete(event.code);
-
-        if (this.filterInput("keyReleased", event)) return;
-        event.preventDefault();
-        this.idleTime = 0;
-        this.lastInputTimeMs = this.nowMs();
-
-        for (const handler of this.keyHandlers) if (handler.onKeyUp?.(event)) return;
-    };
+        this.keys.delete(code);
+    }
 
     private onFocusOut = () => {
         // Clear all key states on focus loss (OSRS: focusLost)
@@ -1490,8 +1679,16 @@ export class InputManager {
         return whole * Math.sign(this.getCameraZoomDelta());
     }
 
+    /** Adds counted notches; a delta set from outside before them is counted the simple way first. */
+    private addWheelNotches(notches: number): void {
+        if (this.wheelDeltaY !== this.countedWheelDeltaY) this.countedWheelNotches = wheelNotches(this.wheelDeltaY);
+        this.countedWheelNotches += notches;
+    }
+
     clearWheel(): void {
         this.wheelDeltaY = 0;
+        this.countedWheelDeltaY = 0;
+        this.countedWheelNotches = 0;
         this.pinchZoomDelta = 0;
         this.pinchWheelDeltaY = 0;
     }
@@ -1528,7 +1725,7 @@ export class InputManager {
         this.lastMouseY = this.mouseY;
 
         // Clear key events queue
-        this.keyRemapper?.keysProcessed?.();
+        this.activeKeyRemapper()?.keysProcessed?.();
         this.keyEvents.length = 0;
         this.keyDownCodes.length = 0;
         this.keyUpCodes.length = 0;

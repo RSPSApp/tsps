@@ -126,7 +126,9 @@ function freePlayer(name) {
   return player;
 }
 async function openChest(player) {
-  await send(player, { type: 'object_option', id: 26193, x: 3054, y: 3376, clickType: 1 });
+  // The chest stands open after the first Open: Deposit (op 2 of 2418) from then on.
+  const isOpen = core.ObjectManager.objectsAt(new core.Location(3054, 3376, 0)).some((object) => object.getId() === 2418);
+  await send(player, { type: 'object_option', id: isOpen ? 2418 : 26193, x: 3054, y: 3376, clickType: isOpen ? 2 : 1 });
   assert.equal(player.getPacketSender().isSubInterfaceOpen(265), true);
 }
 async function offerCoins(player) {
@@ -159,11 +161,14 @@ test('new free player can inspect the chest but cannot donate before account req
   const QuestRuntime = require('../plugins/quests/QuestRuntime');
   for (const quest of QuestRuntime.getRegisteredQuests()) {
     if ((Number(player.getAttribute('quest.points')) || 0) >= 10) break;
-    if (!(quest.questPoints > 0) || quest.onReward || quest.rewardItemId !== undefined ||
-        (quest.varpId === undefined && quest.varbitId === undefined)) continue;
+    // Rewards included: too few quests lack an onReward to reach 10 points without them.
+    if (!(quest.questPoints > 0) || (quest.varpId === undefined && quest.varbitId === undefined)) continue;
     quest.complete(player, { experience: false, scroll: false, announce: false });
   }
   assert.ok(Number(player.getAttribute('quest.points')) >= 10, 'real quest completion produces points');
+  inventory.resetItems().adds(995, 100); // drop what the rewards gave, back to the 100 coins on offer
+  player.getPacketSender().sendInterfaceRemoval(); // a reward may have closed or covered the chest
+  await openChest(player);
   assert.ok(player.getSkillManager().getTotalLevel() < 100, 'control starts below total level 100');
   await offerCoins(player);
   assert.equal(inventory.getAmount(995), 100, 'total level is still required');

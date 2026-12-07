@@ -51,7 +51,6 @@ import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -293,6 +292,8 @@ export function resolveSceneFramebuffer(host: WebGLOsrsRendererHost): void {
         host.app.readFramebuffer(host.sceneResolveFramebuffer);
         host.gl.readBuffer(PicoGL.COLOR_ATTACHMENT0);
     }
+    const unscaled = host.sceneRenderWidth === host.app.width && host.sceneRenderHeight === host.app.height;
+    const nearest = host.osrsClient.clientPlugins.hdSettings?.()?.sceneScalingMode === "NEAREST";
     host.app.drawFramebuffer(host.textureFramebuffer!);
     host.app.blitFramebuffer(PicoGL.COLOR_BUFFER_BIT, {
         srcStartX: 0,
@@ -303,7 +304,6 @@ export function resolveSceneFramebuffer(host: WebGLOsrsRendererHost): void {
         dstStartY: 0,
         dstEndX: host.app.width | 0,
         dstEndY: host.app.height | 0,
-        filter: host.sceneRenderWidth === host.app.width && host.sceneRenderHeight === host.app.height
-            ? PicoGL.NEAREST : PicoGL.LINEAR,
+        filter: unscaled || nearest ? PicoGL.NEAREST : PicoGL.LINEAR,
     });
 }

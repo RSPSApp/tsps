@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { importSpawns } from "../scripts/import-osrs-ground-spawns.mjs";
+import { importSpawns, projectMapSpawns, loadProjectedMapAreas } from "../scripts/import-osrs-ground-spawns.mjs";
 const row = (extra={}) => ({page:"Fire rune",id:554,x:3304,y:3311,plane:0,members:false,
   quantity:3,infobox_respawn_ticks:100,tile_respawn_raw:null,location:"[[Al Kharid mine]]",
   unresolved_reasons:[],...extra});
@@ -301,4 +301,85 @@ test("a capture-confirmed second spawn beside a same-item legacy spawn is added;
  assert.equal(result.report.counts.added,1);assert.deepEqual(result.definitions[1].location,{x:2959,y:3205,z:0});
  const other=importSpawns(source([row({page:"Logs",id:1511,x:2959,y:3206})]),[legacy]);
  assert.equal(other.report.counts["near-legacy-placement-review"],1);
+});
+
+test("a row with an empty coordinate names no tile and holds no other row of the item",()=>{
+ const placed=row({page:"Beer glass",id:1919,x:1380,y:2932,quantity:1,members:true});
+ const blank=row({page:"Beer glass",id:1919,x:null,y:null,quantity:1,members:true,coordinate_raw:"",
+  unresolved_reasons:["unparsed-coordinate"]});
+ const result=importSpawns(source([placed,blank]),[]);
+ assert.deepEqual(result.report.rows.map(r=>r.status),["added","unresolved-source"]);
+ // A coordinate that was written but could not be read may still be any tile.
+ const garbled=importSpawns(source([placed,{...blank,coordinate_raw:"x:?"}]),[]);
+ assert.equal(garbled.definitions.length,0);
+ assert.equal(garbled.report.counts["conflicting-source-alias-state"],2);
+});
+
+test("a capture-confirmed untyped respawn tile takes the infobox timer; others stay held",()=>{
+ const chaos=extra=>row({page:"Chaos rune",id:562,x:3021,y:3640,quantity:5,infobox_respawn_ticks:200,
+  tile_respawn_raw:"50",unresolved_reasons:["untyped-tile-respawn"],...extra});
+ const result=importSpawns(source([chaos()]),[]);
+ assert.deepEqual(result.definitions.map(d=>[d.amt,d.respawn]),[[5,200]]);
+ assert.deepEqual(importSpawns(source([chaos()]),result.definitions).definitions,result.definitions);
+ assert.equal(importSpawns(source([chaos({x:3022})]),[]).definitions.length,0);
+ const second=chaos({unresolved_reasons:["untyped-tile-respawn","coordinate-condition-or-unknown-qualifier"]});
+ assert.equal(importSpawns(source([second]),[]).definitions.length,0);
+});
+
+test("a capture-confirmed tile swaps its legacy item in place; other occupants stay held",()=>{
+ const candle=extra=>row({page:"Candle",id:33,x:2547,y:3114,quantity:1,members:true,...extra});
+ const legacy={id:36,location:{x:2547,y:3114,z:0},amt:1,respawn:100,description:"UNDIFINED"};
+ const neighbor={id:995,location:{x:3000,y:3000,z:0},amt:1,respawn:100};
+ const result=importSpawns(source([candle()]),[legacy,neighbor]);
+ assert.deepEqual(result.definitions,[{...legacy,id:33,members:true},neighbor]);
+ assert.equal(result.report.counts["replaced-capture-confirmed-id"],1);
+ assert.deepEqual(importSpawns(source([candle()]),result.definitions).definitions,result.definitions);
+ for (const held of [[{...legacy,id:34}],[legacy,{...legacy,id:34}]]) {
+  const kept=importSpawns(source([candle()]),held);
+  assert.deepEqual(kept.definitions,held);
+  assert.equal(kept.report.counts["possible-replaced-id-review"],1);
+ }
+ const axe={id:1351,location:{x:3368,y:3238,z:0},amt:1,respawn:100};
+ const coins=importSpawns(source([row({page:"Coins",id:995,x:3368,y:3238,quantity:1})]),[axe]);
+ assert.deepEqual(coins.definitions,[axe]);
+});
+
+test("committed swapped tiles hold only the item the captures show",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ const at=(x,y,z=0)=>data.filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);
+ for (const [x,y,z] of [[1500,3431,0],[2547,3114,0],[2598,3211,0],[3208,3395,1],[3644,3360,0],[3698,3339,1],[3715,3302,0],[3750,3339,1]])
+  assert.deepEqual(at(x,y,z),[33]);
+ assert.deepEqual(at(2691,3203),[1895]);
+ assert.deepEqual(at(2691,3218),[1895]);
+ assert.deepEqual(at(3042,3952),[2333]);
+});
+
+
+test("audited dungeon display coordinates project before legacy matching, without duplicate spawns", () => {
+ const r=row({id:3138,x:3172,y:9484,plane:0,row_parameters:[{name:"mapID",value:"42"}]});
+ const ordinary=row();
+ const legacy=[{id:3138,location:{x:3172,y:9484,z:0},amt:1,respawn:100,members:true},
+   {id:995,location:{x:3000,y:3000,z:0},amt:5,respawn:45}];
+ const areas=new Map([[42,{coord:(x,y)=>({x:x+288,y,plane:2})}]]);
+ const projected=projectMapSpawns(source([r,ordinary]),legacy,areas);
+ assert.deepEqual(projected.source.rows[0],{...r,x:3460,plane:2});
+ assert.deepEqual(projected.source.rows[1],ordinary);
+ assert.deepEqual(projected.definitions[0],{...legacy[0],location:{x:3460,y:9484,z:2}});
+ assert.deepEqual(projected.definitions[1],legacy[1]);
+ assert.equal(legacy[0].location.x,3172,"inputs remain unchanged");
+ const twice=projectMapSpawns(source([r,ordinary]),projected.definitions,areas);
+ assert.deepEqual(twice.definitions,projected.definitions,"repeat projection is idempotent");
+ assert.throws(()=>projectMapSpawns(source([r]),legacy,new Map()),/Missing audited map/);
+ assert.throws(()=>projectMapSpawns(source([r]),legacy,new Map([[42,{coord:()=>undefined}]])),/Unmapped/);
+});
+
+
+test("rev242 map42 projects all eight Wiki potato cactus positions onto the Hive's real floors",async()=>{
+ const areas=await loadProjectedMapAreas();
+ const display=[[3179,9421],[3182,9428],[3186,9437],[3191,9411],[3198,9445],[3172,9484],[3173,9480],[3177,9477]];
+ const rows=display.map(([x,y])=>row({id:3138,x,y,plane:0,members:true,row_parameters:[{name:"mapID",value:"42"}]}));
+ const result=projectMapSpawns(source(rows),[],areas);
+ assert.deepEqual(result.source.rows.map(r=>[r.x,r.y,r.plane]),[
+  [3467,9493,0],[3470,9500,0],[3474,9509,0],[3479,9483,0],[3486,9517,0],
+  [3460,9484,2],[3461,9480,2],[3465,9477,2]]);
 });

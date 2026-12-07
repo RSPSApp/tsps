@@ -1244,6 +1244,20 @@ test("Chartin' Charles pays the owed ocean bonuses at once (rsprox 948)", () => 
   assert.deepEqual(player.xp, [2000]);
 });
 
+test("Chartin' Charles hands a spyglass to a player without one (rsprox 242, 20261105T101904)", () => {
+  const player = captain();
+  assert.equal(tutor.answerCondition({ player, npcId: 15151, stepId: "EjKWJ1" }), true, "no spyglass: he offers his spare");
+  tutor.onSpyglassHandout({ player, kind: "message", stepId: "yor4rf" });
+  assert.equal(player.getInventory().getAmount(31803), 1, "the thrust spyglass is in the inventory");
+  assert.equal(tutor.answerCondition({ player, npcId: 15151, stepId: "EjKWJ1" }), false, "carrying one: no offer");
+  tutor.onSpyglassHandout({ player, kind: "message", stepId: "yor4rf" });
+  assert.equal(player.getInventory().getAmount(31803), 1, "never a second one");
+  const other = captain();
+  tutor.onSpyglassHandout({ player: other, stepId: "yor4rf" });
+  tutor.onSpyglassHandout({ player: other, kind: "message", stepId: "UmW_wU" });
+  assert.equal(other.getInventory().getAmount(31803), 0, "only his hand-out message gives it");
+});
+
 test("Chartin' Charles pays no bonus without the captain's log in the inventory (Wiki)", () => {
   // Wiki (Chartin' Charles, Training): "You must have the captain's log in your inventory to receive the bonus XP."
   const player = captain();
@@ -1317,4 +1331,26 @@ test("All Settings' Current duck hint arrow off: the released duck gets no arrow
       leave(player);
     }
   }
+});
+
+test('cargo cannot reclaim a lost current duck while its real charting deadline is active', () => {
+  const p = captain();
+  const api = PluginManager.createApi('CargoDuckReclaimTest');
+  let click;
+  require('../plugins/skills/sailing/CargoHold.Sailing').register({
+    ...api, persistAttribute() {}, onObjectInteraction() {}, onCustomEvent() {},
+    onInterfaceActionClick(handler) { click = handler; },
+  });
+  Sailing.giveBoat(p, 'raft', 'the_pandemonium');
+  assert.equal(Sailing.board(p, 'the_pandemonium'), null);
+  try {
+    p.interfaceId = 943;
+    p.getPacketSender().sendVarbit(18314, 50).sendVarbit(18282, 40);
+    p.getSailing().tools = [];
+    p.setAttribute('charting:duck-reset-at', Date.now() + 60000);
+    click({player:p,groupId:943,childId:18,slot:2,action:1,handled:false});
+    assert.equal(p.getInventory().getAmount(31805), 0);
+    assert.match(p.messages().at(-1), /current duck out at sea/);
+    assert.deepEqual(p.getSailing().tools, []);
+  } finally { leave(p); }
 });

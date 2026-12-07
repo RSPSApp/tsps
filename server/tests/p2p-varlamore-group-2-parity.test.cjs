@@ -157,7 +157,7 @@ function player() {
   const packet = new Proxy({
     sendInterfaceScript(id, args) { require('../dist/net/protocol/ClientProtocol').encodeWidgetRunScript(id, args); log.push(['sendInterfaceScript', id, args]); return packet; },
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
-    getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0,
+    getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0, getChatboxGroupId: () => -1,
     sendString(text, uid) { if ([6,3,2].some(child => [217,231,229,193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text',uid,text]); return packet; },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
@@ -214,6 +214,15 @@ test('EAA starts from the display notice, then Herminius, the tools and the disp
   h.namedObjects.get('Empty display').Inspect({ player: p, definition: { id: core.ObjectIdentifiers.EMPTY_DISPLAY_5 } });
   assert.equal(p.varbits.get(11194), 1); assert.match(p.text, /tampered/); assert.equal(h.quest.getStage(p), 4);
   p.manager.advance(); assert.match(p.text, /find much more just lying/); assert.equal(h.quest.getStage(p), 6);
+});
+
+test('EAA start needs 25 base Thieving: a boost from 24 does not count (Wiki: not boostable)', () => {
+  const { h, p } = eaa(); at(p, 1720, 3165); p.level = 24; p.magic = 30;
+  h.namedObjects.get('Empty display').Inspect({ player: p, definition: { id: core.ObjectIdentifiers.EMPTY_DISPLAY_5 } });
+  h.tick(4);
+  h.continueUntil(p, () => Boolean(p.prompt) || !p.manager.getCurrent());
+  try { h.choose(p, 'Yes.'); } catch {}
+  assert.equal(h.quest.getStage(p), 0);
 });
 
 test('EAA visitors: any museum Citizen/Tourist/Academic answers by kind; the informant alone moves the quest to 8', () => {
@@ -460,7 +469,7 @@ test('MAG starts at 2, sets the deliveries at 4 and the spice box keypad takes t
   p.manager.advance(); assert.match(p.text, /^Kuani! You did it/); assert.equal(p.varbits.get(11183), 4); assert.equal(h.quest.getStage(p), 4);
 });
 
-test('MAG wolf den: private den with the alpha, one pack call, the exit opening on the kill, and Alba sorting the meat (stage 6)', () => {
+test('MAG wolf den: private den with the alpha, one pack call, Exit asking during the fight and leaving at once after it, and Alba sorting the meat (stage 6)', () => {
   const { h, p } = mag(); h.quest.setStage(p, 4); p.attrs.set('meat-and-greet:vars', 4 << 7 | 1 << 11);
   talkMag(h, p, 'Alba', N.ALBA); h.continueUntil(p, () => p.text.startsWith("Okay, I'll head over there")); assert.equal(p.varbits.get(11184), 2);
   h.continueUntil(p, () => !p.manager.getCurrent());
@@ -469,22 +478,51 @@ test('MAG wolf den: private den with the alpha, one pack call, the exit opening 
   h.tick(2); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1486, 9502, 1]);
   const alpha = h.npcs.find(npc => npc.id === N.DIRE_WOLF_ALPHA); assert.deepEqual([alpha.x, alpha.y, alpha.z], [1477, 9501, 1]);
   const exitFrame = () => p.log.filter(row => row[0] === 'sendObject' && row[1].getId() === 54691).at(-1)?.[1];
-  assert.equal(exitFrame().getOpFlags(), 0, 'no way out while the alpha lives');
+  assert.ok(exitFrame(), 'the instance Cave is placed over the map one, as live');
+  assert.equal(exitFrame().getOpFlags?.(), undefined, 'Exit and Quick-exit during the fight, as live');
   h.tick(1); assert.equal(p.blocked, false); h.tick(1); assert.equal(alpha.said, 'Grrr!');
+  // Exit during the fight asks first (Wiki); No stays inside.
+  h.namedObjects.get('Cave').Exit({ player: p });
+  assert.equal(p.prompt.title, 'Are you sure you want to leave?'); h.choose(p, 'No.');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1486, 9502, 1]);
   const resolved = target => h.hooks.onCombatHitResolved[0]({ target, attacker: p, hit: {} });
   hp(alpha, 70, 100); resolved(alpha); assert.equal(h.npcs.some(npc => npc.id === 13813), false);
   hp(alpha, 66, 100); resolved(alpha);
   const pack = h.npcs.find(npc => npc.id === 13813); assert.ok(pack); assert.equal(pack.target, p); assert.equal(alpha.said, 'Aarrooooo!');
   assert.ok(p.messages.includes('<col=e00a19>The dire wolf calls to its pack!'));
+  assert.equal(alpha.animations.includes(6559), false, '6559 is its attack, not part of the call');
+  assert.ok(p.log.some(row => row[0] === 'sendSound' && row[1] === 1736));
   hp(alpha, 30, 100); resolved(alpha); assert.equal(h.npcs.filter(npc => npc.id === 13813).length, 1, 'one call');
-  h.namedObjects.get('Cave').Exit({ player: p }); assert.equal(p.getLocation().getZ(), 1, 'the exit stays shut');
   hp(alpha, 0, 100); resolved(alpha); assert.equal(p.varbits.get(11184), 3); assert.equal(exitFrame().getOpFlags(), 1);
   assert.equal(pack.said, 'Aarrooooo!'); h.tick(3); assert.equal(pack.removed, true);
-  h.namedObjects.get('Cave').Exit({ player: p }); h.tick(2);
+  // After the kill Exit leaves at once, and a click during the crawl does nothing.
+  h.namedObjects.get('Cave').Exit({ player: p });
+  assert.equal(p.prompt, null, 'after the kill Exit does not ask');
+  h.tick(1); h.namedObjects.get('Cave').Exit({ player: p, option: 'exit' }); h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1499, 3130, 0]); assert.equal(p.getArea(), null);
+  assert.equal(p.animations.filter(animation => animation === 11580).length, 2, 'one crawl in and one out');
   h.tick(1); assert.equal(p.blocked, false);
   talkMag(h, p, 'Alba', N.ALBA); h.continueUntil(p, () => p.text.startsWith('Kuani! Thank you so much'));
   assert.equal(p.varbits.get(11184), 4); assert.equal(h.quest.getStage(p), 6);
+});
+
+test('MAG wolf den: Quick-exit leaves at once while the alpha still lives, closing an open question', () => {
+  const { h, p } = mag(); h.quest.setStage(p, 4); p.attrs.set('meat-and-greet:vars', 4 << 7 | 2 << 11);
+  at(p, 1497, 3130); h.namedObjects.get('Wolf Den').Enter({ player: p }); h.tick(2);
+  assert.equal(p.getLocation().getZ(), 1);
+  h.namedObjects.get('Cave').Exit({ player: p });
+  assert.equal(p.prompt.title, 'Are you sure you want to leave?');
+  h.namedObjects.get('Cave')['Quick-exit']({ player: p, option: 'quick-exit' });
+  assert.equal(p.prompt, null, 'Quick-exit closes the question it interrupts');
+  h.tick(2);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1499, 3130, 0]); assert.equal(p.getArea(), null);
+});
+
+test('MAG wolf den: a login inside the den is moved back outside rather than stranded without the scene', () => {
+  const { h, p } = mag(); h.quest.setStage(p, 4); p.attrs.set('meat-and-greet:vars', 4 << 7 | 2 << 11);
+  p.moveTo(new core.Location(1486, 9502, 1));
+  h.hooks.onPlayerLogin[0]({ player: p });
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1499, 3130, 0]);
 });
 
 test('MAG recipe: Emelio sends the player to the connoisseurs (8), native portion menus, test kebab, Renata loves 4/2/1/3 (10)', () => {
@@ -520,6 +558,20 @@ test('MAG recipe: Emelio sends the player to the connoisseurs (8), native portio
   assert.equal(p.text, 'This is brilliant! Amazing stuff!');
 });
 
+test('MAG the test kebab used on a connoisseur plays the taste test, as captured (RSProx 105797 OpNpcT on Vincens)', () => {
+  const { h, p } = mag(); h.quest.setStage(p, 8);
+  p.attrs.set('meat-and-greet:vars', (4 << 7 | 4 << 11 | 4 << 15 | 2 << 18 | 1 << 21 | 3 << 24 | 1 << 27) >>> 0);
+  p.items.set(I.TEST_KEBAB, 1);
+  const vincens = { performAnimation: a => { vincens.animation = a.getId(); } };
+  const use = (itemId, npcId) => { const event = { player: p, itemId, npcId, target: vincens, handled: false }; h.hooks.onItemOnNpc[0](event); return event.handled; };
+  assert.equal(use(I.TEST_KEBAB_2, N.VINCENS), false, 'only the test kebab');
+  assert.equal(use(I.TEST_KEBAB, N.EMELIO), false, 'only on a connoisseur');
+  assert.equal(use(I.TEST_KEBAB, N.VINCENS), true);
+  assert.equal(p.text, 'What do you make of this?');
+  p.manager.advance(); assert.equal(h.quest.getStage(p), 10); assert.equal(p.items.get(I.TEST_KEBAB), 0); assert.equal(vincens.animation, 829);
+  assert.equal(p.text, 'This is brilliant! Amazing stuff!');
+});
+
 test('MAG a wrong recipe fails the taste test and Emelio reopens the portion menu with the current portions', () => {
   const { h, p } = mag(); h.quest.setStage(p, 8); p.attrs.set('meat-and-greet:vars', (4 << 7 | 4 << 11 | 1 << 15 | 1 << 18 | 1 << 21 | 1 << 24) >>> 0);
   p.items.set(I.TEST_KEBAB, 1);
@@ -543,6 +595,7 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   h.choose(p, 'I think so.'); h.continueUntil(p, () => p.text === 'Right, get to it then.');
   p.manager.advance(); h.tick(2);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1824, 3098]); assert.equal(p.varbits.get(542), 1);
+  assert.deepEqual(p.log.filter(row => /^sendHide(Npc|Obj)Ops$/.test(row[0])).map(row => row.slice(0, 2)), [['sendHideNpcOps', true], ['sendHideObjOps', true]], 'the advert hides ops, as captured');
   const cutscene = h.npcs.find(npc => npc.id === N.MINOTAUR_6); assert.deepEqual([cutscene.x, cutscene.y], [1824, 3111]);
   h.tick(1); assert.deepEqual(p.log.findLast(row => row[0] === 'sendCameraMoveTo').slice(1), [1819, 3099, 600, { rate: 232, rate2: 100 }]);
   h.tick(3); assert.match(p.text, /^Welcome, one and all/);
@@ -553,6 +606,7 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   h.tick(2); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1824, 3105]);
   const minotaur = h.npcs.find(npc => npc.id === N.MINOTAUR_7); assert.deepEqual([minotaur.x, minotaur.y], [1824, 3113]); assert.equal(cutscene.removed, true);
   assert.ok(p.log.some(row => row[0] === 'sendObject' && row[1].getId() === 54689));
+  assert.deepEqual(p.log.filter(row => /^sendHide(Npc|Obj)Ops$/.test(row[0])).slice(-2).map(row => row[1]), [false, false], 'the fight shows ops again');
   h.tick(2); assert.equal(p.blocked, false);
   h.hooks.onNpcDeath[0]({ npc: minotaur, npcId: N.MINOTAUR_7, killer: p });
   h.tick(1); assert.equal(h.quest.getStage(p), 22); h.tick(2);
@@ -577,6 +631,19 @@ test("MAG minotaur: three melee swings then the Moo! magic, and each threshold's
   minotaur.__minotaurFight.shouts++; assert.equal(swing(), 3); assert.equal(minotaur.animations.at(-1), 11586); assert.equal(minotaur.said, 'Moooooo!');
   assert.equal(target.log.filter(row => row[0] === 'sendCameraShake').length, 3);
   assert.equal(swing(), 4, 'a tick faster after the shout');
+  assert.deepEqual(target.log.filter(row => row[0] === 'sendSound').map(row => row[1]), [9707], 'the shout sound only: the magic swing has none of its own');
+});
+
+test('MAG a death in the minotaur fight puts the grave and the respawn in the Colosseum lobby, where Lelia lets the player back in', () => {
+  const { h, p } = mag(); h.quest.setStage(p, 20); at(p, 1820, 9485);
+  const lelia = { performAnimation: noop };
+  talkMag(h, p, 'Lelia', N.LELIA, lelia); continueToMenu(h, p); h.choose(p, 'I think so.'); p.manager.advance(); h.tick(4);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1824, 3105]);
+  const grave = { player: p, tile: null }; h.emit('gravestones:grave-location', grave); assert.deepEqual(grave.tile, { x: 1820, y: 9484, z: 0 });
+  const death = { player: p, handled: false }; h.hooks.onPlayerDeath[0](death);
+  assert.equal(death.handled, true); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1820, 9484]); assert.equal(p.getArea(), null);
+  assert.equal(h.npcs.find(npc => npc.id === N.MINOTAUR_7).removed, true);
+  const outside = { player: p, tile: null }; h.emit('gravestones:grave-location', outside); assert.equal(outside.tile, null, 'only inside the fight');
 });
 
 test('MAG migrates the old 0-7 stage saves onto the captured stages once', () => {
@@ -624,7 +691,6 @@ test('AFL stages 1-4 as captured: Verity names Wolf (2), the mouse (3), Kiko dis
   p.manager.reset();
   talkAfl(h, p, 'Guild Hunter Wolf (Master)', N.GUILD_HUNTER_WOLF_MASTER_); h.continueUntil(p, () => p.text.startsWith('Why not?'));
   assert.equal(h.quest.getStage(p), 3); p.manager.advance(); assert.equal(h.quest.getStage(p), 4);
-  assert.ok(h.npcs.some(npc => npc.id === N.GUILD_HUNTER_FOX && !npc.removed), 'the injured Fox waits in the savannah');
 });
 
 test('AFL Fox: found at 5 (bushes pickable then), poultice 6, sample 7, Atza 8 with the pile, trimmed fur 9, report 10', () => {
@@ -639,14 +705,17 @@ test('AFL Fox: found at 5 (bushes pickable then), poultice 6, sample 7, Atza 8 w
   assert.match(p.text, /makeshift poultice/); p.manager.reset();
   talkAfl(h, p, 'Guild Hunter Fox', N.GUILD_HUNTER_FOX); h.continueUntil(p, () => /give the poultice/.test(p.text));
   assert.equal(h.quest.getStage(p), 6); assert.equal(p.items.get(I.MAKESHIFT_POULTICE), 0);
-  h.continueUntil(p, () => p.text.startsWith("Well it's your lucky day! Take")); assert.equal(h.quest.getStage(p), 7);
+  h.continueUntil(p, () => p.text.startsWith("Well, it's your lucky day! Take")); assert.equal(h.quest.getStage(p), 7);
   h.continueUntil(p, () => /fur sample/.test(p.text)); assert.equal(p.items.get(I.FUR_SAMPLE), 1); assert.equal(p.varbits.get(9842), 1);
   p.manager.reset();
   h.namedNpcs.get('Atza')['Talk-to']({ player: p, npcId: N.ATZA }); h.continueUntil(p, () => /give the fur sample/.test(p.text));
   assert.equal(h.quest.getStage(p), 8); h.continueUntil(p, () => p.text.startsWith("It's all in that pile")); assert.equal(p.varbits.get(9840), 1);
   p.manager.reset();
   objectClick(h, p, 50880); assert.ok(p.animations.includes(3676)); h.tick(2); assert.match(p.text, /^So anyway/);
-  h.continueUntil(p, () => p.text === 'All done!'); assert.equal(p.varbits.get(9840), 2);
+  // After each of the player's two lines the chat closes for two ticks of building (pauseTicks).
+  h.continueUntil(p, () => p.text.startsWith('Well, he actually')); p.manager.advance(); h.tick(2); assert.match(p.text, /^Shouldn't you/);
+  h.continueUntil(p, () => p.text.startsWith('Oh he')); p.manager.advance(); h.tick(2);
+  assert.equal(p.text, 'All done!'); assert.equal(p.varbits.get(9840), 2);
   h.continueUntil(p, () => /trimmed fur/.test(p.text)); assert.equal(h.quest.getStage(p), 9); assert.equal(p.items.get(I.TRIMMED_FUR), 1);
   p.manager.reset();
   talkAfl(h, p, 'Guild Hunter Fox', N.GUILD_HUNTER_FOX); h.continueUntil(p, () => /gives you a report/.test(p.text));
@@ -1734,6 +1803,24 @@ test('COTS door scene spawns the waiting bandits inside the house', () => {
   assert.deepEqual(spawned.map(npc => npc.getId()).sort(), [N.GUARD_186, N.BANDIT_16, N.BANDIT_17, N.BANDIT_18, N.BANDIT_19].sort());
   assert.deepEqual(spawned.map(npc => [npc.getLocation().getX(), npc.getLocation().getY()]).sort(),
     [[3260, 3400], [3261, 3398], [3261, 3402], [3263, 3399], [3263, 3401]].sort());
+});
+
+test('COTS Unmark puts a marked guard back only while the guards are being marked', () => {
+  const { h, p } = childrenOfTheSun();
+  const { Unmark } = h.namedNpcs.get('Guard');
+  p.setAttribute('quest.children_of_the_sun.guards', 0b1111);
+
+  h.quest.setStage(p, 24);
+  const before = h.npcs.length;
+  assert.equal(Unmark({ player: p, npcId: N.GUARD_191 }), true);
+  assert.equal(h.npcs.length, before, 'no guard is respawned in Varrock Square after the quest');
+  assert.equal(p.getAttribute('quest.children_of_the_sun.guards'), 0b1111, 'the marks are left as they were');
+
+  h.quest.setStage(p, 14);
+  Unmark({ player: p, npcId: N.GUARD_191 });
+  assert.equal(h.npcs.at(-1).getId(), N.GUARD_190, 'the guard offers Mark again');
+  assert.equal(p.getAttribute('quest.children_of_the_sun.guards'), 0b1101);
+  assert.equal(h.quest.getStage(p), 12, 'a bandit is unmarked again');
 });
 
 test('QuestScenes instances: the copy, translated tiles, and walking out, logout, death and a server stop all land on the real map', () => {

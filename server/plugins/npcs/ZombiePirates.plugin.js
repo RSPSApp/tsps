@@ -37,13 +37,22 @@ function chooseTable(request) {
   if (diary) request.table = diary;
 }
 
+/** Wiki: the Chaos Temple pirates and Elder Chaos druids fight each other. */
+function addTempleRivalry() {
+  api.emitCustomEvent("npc-rivalries:add", {
+    name: "Chaos Temple zombie pirates and Elder Chaos druids",
+    sides: [[...ZOMBIE_PIRATE_IDS], [api.core.NpcIdentifiers.ELDER_CHAOS_DRUID]],
+  });
+}
+
 module.exports = {
   name: "ZombiePirates",
-  description: "Picks the Medium Wilderness Diary drop table for Chaos Temple zombie pirates once the player has completed that diary.",
+  description: "Registers Chaos Temple pirate/druid hostility and selects the Medium Wilderness Diary pirate drop table.",
   members: true,
   register(pluginApi) {
     api = pluginApi;
     pluginApi.onCustomEvent("npc-drops:table", chooseTable);
+    pluginApi.onServerStartup(addTempleRivalry);
   },
   _test: { chooseTable, diaryComplete, ZOMBIE_PIRATE_IDS, DIARY_TABLE, DIARY, TIER },
 };

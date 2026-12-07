@@ -1,0 +1,43 @@
+name: Reporter replied to an evidence request
+
+# Companion to stale-needs-evidence.yml. When an issue's author comments on it:
+# - on an open issue labelled needs-evidence or question, the labels come off,
+#   because the reporter answered and the issue now waits on us;
+# - on an issue that workflow closed (it carries the stale label), the issue is
+#   reopened and stale, needs-evidence and question come off.
+# Comments from anyone else, and comments on pull requests, change nothing.
+
+on:
+    issue_comment:
+        types: [created]
+
+permissions:
+    issues: write
+
+jobs:
+    reply:
+        if: >-
+            github.event.issue.pull_request == null &&
+            github.event.comment.user.login == github.event.issue.user.login &&
+            (
+              (github.event.issue.state == 'open' &&
+                (contains(github.event.issue.labels.*.name, 'needs-evidence') ||
+                 contains(github.event.issue.labels.*.name, 'question'))) ||
+              (github.event.issue.state == 'closed' &&
+                contains(github.event.issue.labels.*.name, 'stale'))
+            )
+        runs-on: ubuntu-latest
+        env:
+            GH_TOKEN: ${{ github.token }}
+            GH_REPO: ${{ github.repository }}
+            ISSUE: ${{ github.event.issue.number }}
+            STATE: ${{ github.event.issue.state }}
+        steps:
+            - name: Reopen an issue the stale job closed
+              if: env.STATE == 'closed'
+              run: gh issue reopen "$ISSUE"
+            - name: Remove the waiting labels
+              run: |
+                  for label in stale needs-evidence question; do
+                      gh api -X DELETE "repos/$GH_REPO/issues/$ISSUE/labels/$label" --silent 2>/dev/null || true
+                  done

@@ -1,5 +1,5 @@
 import { updateGearVisuals } from "../../custom/items/GearVisualRuntime";
-import { lowEndDeviceModeEnabled } from "../../game/plugins/lowenddevice/LowEndDeviceMode";
+import { getPerformancePolicy } from "../../game/performance/PerformancePolicy";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -53,7 +53,6 @@ import { Model } from "../../rs/model/Model";
 import { ModelData } from "../../rs/model/ModelData";
 import { Scene } from "../../rs/scene/Scene";
 import { getUiScale } from "../../ui/UiScale";
-import { ClickCrossOverlay } from "../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../ui/devoverlay/HitsplatOverlay";
@@ -97,8 +96,6 @@ import {
     getCanvasCssSize,
     isIos,
     isMobileMode,
-    isTouchDevice,
-    isLowEndDevice,
     isWebGL2Supported,
 } from "../../common/utils/DeviceUtil";
 import { clamp } from "../../common/utils/MathUtil";
@@ -133,6 +130,7 @@ import {
     parseInteractionTarget,
 } from "../../game/movement/NpcClientTick";
 import type { TileMarkersPluginConfig } from "../../game/plugins/tilemarkers/types";
+import { roofRangeVisible, type RoofPlaneMask } from "../RoofCutaway";
 import { computeRoofPlaneLimit } from "../../game/roof/RoofVisibility";
 import { sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
 import {
@@ -156,13 +154,15 @@ import { RAD_TO_RS_UNITS, computeFacingRotation } from "../../game/utils/rotatio
 import { AnimationFrames } from "../AnimationFrames";
 import { ChatheadFactory } from "../ChatheadFactory";
 import { type DrawBackend, createDrawBackend } from "../DrawBackend";
-import { DrawRange, NULL_DRAW_RANGE, newDrawRange } from "../DrawRange";
+import { DrawRange, NULL_DRAW_RANGE, hdSceneryPassMatches, newDrawRange } from "../DrawRange";
 import { InteractType } from "../InteractType";
 import { profiler } from "../PerformanceProfiler";
 import { PlayerChatheadFactory } from "../PlayerChatheadFactory";
-import { fogSettings, resolveFogRange } from "../RenderDistancePolicy";
+import { MAX_HD_DRAW_DISTANCE, resolveTerrainCutoff } from "../RenderDistancePolicy";
 import { WebGLMapSquare } from "../WebGLMapSquare";
 import { sceneryRangeVisible } from "../SceneryVisibility";
+import { hdTerrainGapsActive } from "../../game/plugins/hd/HdSceneArea";
+import { environmentViewPlane } from "./environment";
 import { WorldEntityAnimator } from "../WorldEntityAnimator";
 import { SceneBuffer } from "../buffer/SceneBuffer";
 import { getModelFaces, isModelFaceTransparent } from "../buffer/SceneBuffer";
@@ -315,7 +315,9 @@ export function drawWithRoofPlaneFilter(host: WebGLOsrsRendererHost,
         roofPlaneLimit: number,
         map?: WebGLMapSquare,
         lod: boolean = false,
+        alpha: boolean = false,
         gearTexturesByOffset?: ReadonlyMap<number, readonly number[]>,
+        roofMask?: RoofPlaneMask,
     ): void {
 
         const totalRanges = drawRanges.length | 0;
@@ -324,25 +326,33 @@ export function drawWithRoofPlaneFilter(host: WebGLOsrsRendererHost,
             return;
         }
 
-        const cullPlanes = !!drawRangePlanes && roofPlaneLimit < 3;
+        const cullPlanes = !!drawRangePlanes && (roofPlaneLimit < 3 || roofMask !== undefined);
         const cullLimit = roofPlaneLimit | 0;
         const filtered = host.roofFilteredDrawIndices;
         filtered.length = 0;
         const moving = map && host.mapManager.worldEntityMapIds.has(map.id);
         const point = map ? host.getRenderCullTile() : undefined;
-        const distance = map ? resolveFogRange({ renderDistance: host.getFrameRenderDistanceTiles(),
-            ...fogSettings(host), hd: host.osrsClient.clientPlugins.hdEnabled() }).fogEnd : 0;
+        const renderDistance = map ? host.getFrameRenderDistanceTiles() : 0;
+        const distance = resolveTerrainCutoff(renderDistance, host.frameFogEnd, host.frameFogHeight);
         const lodDistance = map ? host.getFrameLodThresholdTiles() : 0;
         const baseX = map?.getRenderBaseTileX() ?? 0, baseZ = map?.getRenderBaseTileY() ?? 0;
+        let fillTerrainGaps: boolean | undefined;
+        const hdBlendReady = (slot: number) => host.osrsClient.clientPlugins.hdAuthoredAlphaReady(host, slot);
+        let hdActive: boolean | undefined;
+        const hdEnabled = () => hdActive ??= host.osrsClient.clientPlugins.hdEnabled();
 
         for (let i = 0; i < totalRanges; i++) {
             // An empty range (an animated loc on an empty frame) is still a draw call where
             // multi-draw is emulated (ANGLE on D3D11).
             if (((drawRanges[i]?.[1] ?? 0) | 0) === 0) continue;
+            if (!hdSceneryPassMatches(drawRanges[i], alpha, hdBlendReady, hdEnabled)) continue;
+            if (drawRanges[i].hdTerrainGap && (moving || !(fillTerrainGaps ??= hdTerrainGapsActive(host,
+                host.playerPosUni[0], host.playerPosUni[1], environmentViewPlane(host),
+                host.osrsClient.clientPlugins.hdSettings?.())))) continue;
             // Missing plane metadata should never happen, but default to visible to avoid
             // accidentally dropping geometry.
             const plane = cullPlanes && i < drawRangePlanes!.length ? drawRangePlanes![i] : 0;
-            if (plane <= cullLimit && (!map || moving || sceneryRangeVisible(drawRanges[i], baseX, baseZ,
+            if (roofRangeVisible(drawRanges[i], plane, cullLimit, roofMask) && (!map || moving || sceneryRangeVisible(drawRanges[i], baseX, baseZ,
                 point!.x, point!.y, distance, lodDistance, lod, host.osrsClient.camera.frustum, host.hdShadowFrustum))) {
                 filtered.push(i);
             }
@@ -453,14 +463,22 @@ export function resolveEffectiveRenderDistanceTiles(host: WebGLOsrsRendererHost,
         }
 
         const gpu = host.osrsClient.clientPlugins.gpuSettings();
-        const base = clamp((gpu?.drawDistance ?? host.osrsClient.renderDistance) | 0, 25, host.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
+        const hd = host.osrsClient.clientPlugins.hdSettings();
+        const base = clamp((hd?.drawDistance ?? gpu?.drawDistance ?? host.osrsClient.renderDistance) | 0,
+            25, host.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
         if ((host.effectiveRenderDistanceFrame | 0) === (frameId | 0)) {
             return host.effectiveRenderDistanceTiles | 0;
         }
         const profile = host.syncBrowserQualityProfile();
-        const capToProfile = !gpu?.overrideDeviceCaps &&
-            (isTouchDevice || isLowEndDevice || lowEndDeviceModeEnabled);
-        const target = capToProfile ? Math.min(base, profile.renderDistanceCap | 0) : base;
+        const policy = getPerformancePolicy();
+        if (policy.explicitDrawDistance !== null) {
+            const target = clamp(policy.explicitDrawDistance, 25, host.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
+            host.effectiveRenderDistanceTiles = Math.max(0, target | 0);
+            host.effectiveRenderDistanceFrame = frameId | 0;
+            return host.effectiveRenderDistanceTiles | 0;
+        }
+        const capToProfile = gpu ? gpu.overrideDeviceCaps === false : true;
+        const target = capToProfile ? Math.min(base, hd && policy.preset === "high" ? MAX_HD_DRAW_DISTANCE : policy.drawDistanceCap) : base;
         host.effectiveRenderDistanceTiles = Math.max(0, target | 0);
         host.effectiveRenderDistanceFrame = frameId | 0;
         return host.effectiveRenderDistanceTiles | 0;
@@ -485,7 +503,7 @@ export function resolveEffectiveGroundItemOverlayMaxEntries(host: WebGLOsrsRende
             return host.effectiveGroundItemOverlayMaxEntries | 0;
         }
         const profile = host.syncBrowserQualityProfile();
-        const target = isTouchDevice ? profile.groundItemOverlayMaxEntries | 0 : 40;
+        const target = profile.groundItemOverlayMaxEntries | 0;
         host.effectiveGroundItemOverlayMaxEntries = target;
         host.effectiveGroundItemOverlayFrame = frameId | 0;
         return target;
@@ -504,7 +522,7 @@ export function resolveEffectiveGroundItemOverlayRadius(host: WebGLOsrsRendererH
             return host.effectiveGroundItemOverlayRadius | 0;
         }
         const profile = host.syncBrowserQualityProfile();
-        const target = isTouchDevice ? profile.groundItemOverlayRadius | 0 : 12;
+        const target = profile.groundItemOverlayRadius | 0;
         host.effectiveGroundItemOverlayRadius = target;
         host.effectiveGroundItemOverlayRadiusFrame = frameId | 0;
         return target;
@@ -519,28 +537,24 @@ export function getFrameGroundItemOverlayRadius(host: WebGLOsrsRendererHost, ): 
 
 export function getFrameHitsplatMaxEntries(host: WebGLOsrsRendererHost, ): number {
 
-        if (!isTouchDevice) return RENDER_CONSTANTS.MAX_HIT_ENTRIES;
         return host.syncBrowserQualityProfile().hitsplatMaxEntries | 0;
     
 }
 
 export function getFrameHealthBarMaxEntries(host: WebGLOsrsRendererHost, ): number {
 
-        if (!isTouchDevice) return 256;
         return host.syncBrowserQualityProfile().healthBarMaxEntries | 0;
     
 }
 
 export function getFrameOverheadTextMaxEntries(host: WebGLOsrsRendererHost, ): number {
 
-        if (!isTouchDevice) return 256;
         return host.syncBrowserQualityProfile().overheadTextMaxEntries | 0;
     
 }
 
 export function getFrameOverheadPrayerMaxEntries(host: WebGLOsrsRendererHost, ): number {
 
-        if (!isTouchDevice) return 256;
         return host.syncBrowserQualityProfile().overheadPrayerMaxEntries | 0;
     
 }

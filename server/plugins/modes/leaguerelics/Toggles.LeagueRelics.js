@@ -58,7 +58,7 @@ function on(player, rowName) {
 }
 
 function inLeague(player) {
-  return [].concat(config.league).includes(Common.leagueOf(player));
+  return [].concat(config.league).includes(Common.effectLeague(player));
 }
 
 function send(player) {
@@ -70,19 +70,24 @@ function toggled(event) {
   const { player } = event;
   if (!event.scriptTrigger || !inLeague(player)) return false;
   const [rowId] = triggerInts(event.argsData);
+  flip(player, rowId);
+  return true;
+}
+
+/** Flips a toggle row by cache row id, with its message; a relic not held only re-sends the varp. */
+function flip(player, rowId) {
   const found = Number.isInteger(rowId) ? row(rowId) : null;
   const bit = found?.int(resolve().bit, -1) ?? -1;
   const relicName = found ? String(Common.core.CacheDefinitions.getStructParams(found.int(resolve().relic, -1)).get(Common.data.params.relicName) ?? "") : "";
   if (!found || bit < 0 || bit > 31 || !relicName || !Common.hasRelic(player, Common.slug(relicName))) {
     send(player);
-    return true;
+    return;
   }
   player.setAttribute(TOGGLES_ATTRIBUTE, bits(player) ^ (1 << bit));
   send(player);
   const now = rowState(player, found);
   const colour = now ? config.toggles.onColour : config.toggles.offColour;
   player.sendMessage(`<col=${colour}>${relicName} - ${found.string(now ? resolve().on : resolve().off)}`);
-  return true;
 }
 
 function login({ player }) {
@@ -97,5 +102,6 @@ module.exports = function attach(api) {
 };
 
 module.exports.on = on;
+module.exports.flip = flip;
 module.exports.TOGGLES_ATTRIBUTE = TOGGLES_ATTRIBUTE;
 module.exports.triggerInts = triggerInts;

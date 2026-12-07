@@ -12,8 +12,6 @@
 const Common = require("./Common.Ferries");
 const Voyages = require("./Voyages.Ferries");
 
-/** Worn or carried, these slots' items with any combat bonus count as weapons or armour. */
-const COMBAT_SLOTS = ["HEAD_SLOT", "CAPE_SLOT", "WEAPON_SLOT", "BODY_SLOT", "SHIELD_SLOT", "LEG_SLOT", "HANDS_SLOT", "FEET_SLOT", "AMMUNITION_SLOT"];
 const ENTRANA_ROUTE = "entrana";
 
 /** Players who sailed to Entrana this login (the transcript searches only the first time). */
@@ -25,33 +23,21 @@ function definitionName(event) {
   return event.definition?.getName?.() ?? "";
 }
 
-function itemsOf(player) {
-  return [...player.getInventory().getItems(), ...player.getEquipment().getItems()]
-    .filter((item) => item && item.getId?.() > 0);
-}
-
-function isWeaponOrArmour(definition) {
-  const { Equipment } = Common.core;
-  const slot = definition?.getEquipmentType?.()?.getSlot?.() ?? -1;
-  if (!COMBAT_SLOTS.some((name) => Equipment[name] === slot)) return false;
-  return (definition.getBonuses?.() ?? []).some((bonus) => Number(bonus) !== 0);
-}
-
-/** What the monks object to, by the transcript's conditions. */
+/**
+ * What the monks object to, by the transcript's conditions: the Entrana plugin's item rule
+ * ("entrana:check-items"), which the balloon and the monks' dialogue use too, with the Wiki's exceptions such as
+ * ice gloves. Nobody answering refuses, as the balloon does.
+ */
 function contraband(player) {
-  const { ItemDefinition } = Common.core;
-  const found = { forbidden: false, saradomin: false, implingJar: false, supplyCrate: false };
-  for (const item of itemsOf(player)) {
-    const definition = ItemDefinition.forId(item.getId());
-    const name = definition?.getName?.() ?? "";
-    if (/impling jar$/i.test(name)) found.implingJar = true;
-    if (/^supply crate$/i.test(name)) found.supplyCrate = true;
-    if (isWeaponOrArmour(definition)) {
-      found.forbidden = true;
-      if (/saradomin/i.test(name)) found.saradomin = true;
-    }
-  }
-  return found;
+  const request = { player, allowed: false, reason: null, handled: false };
+  Common.api.emitCustomEvent("entrana:check-items", request);
+  const reason = request.handled && request.allowed ? null : (request.reason ?? "gear");
+  return {
+    forbidden: reason === "gear" || reason === "saradomin",
+    saradomin: reason === "saradomin",
+    implingJar: reason === "jar",
+    supplyCrate: reason === "supply",
+  };
 }
 
 function refused(found) {
@@ -112,11 +98,48 @@ function npcOption(event) {
   event.handled = true;
   if (Common.travelling(player)) return;
   if (!Common.passes(player, entry.gate)) {
-    Common.playTranscript(player, Common.speaker(event), { variant: Common.data.gates[entry.gate].refusal, exact: true });
+    Common.playTranscript(player, Common.speaker(event), { variant: Common.refusal(player, entry.gate, entry.npc), exact: true });
     return;
   }
   if (entry.check === "entrana") {
     takeEntranaBoat(player, event);
+    return;
+  }
+  if (entry.fare) {
+    payAndSail(player, event, entry);
+    return;
+  }
+  sail(player, entry.route);
+}
+
+/**
+ * Takes a ferryman's fare from the inventory; false (nothing taken) when the player carries less. A destination the
+ * passenger may not go to refuses before the fare is taken.
+ */
+function payFare(player, route, fare) {
+  if (!Voyages.canGo(player, route)) return false;
+  const inventory = player.getInventory();
+  const coins = Common.core.ItemIdentifiers.COINS;
+  if (inventory.getAmount(coins) < fare) return false;
+  inventory.deleteNumber(coins, fare);
+  inventory.refreshItems?.();
+  return true;
+}
+
+/**
+ * A paid travel option (ops entry `fare`; Antonia's Travel, 20 coins, Wiki: Antonia): the fare, then the trip. Short
+ * of it, the ferryman says the transcript's own line for that (`short`, the condition it sits under, in the variant
+ * her dock plays).
+ */
+function payAndSail(player, event, entry) {
+  if (!Voyages.canGo(player, entry.route)) return;
+  if (!payFare(player, entry.route, entry.fare)) {
+    if (!entry.short) return;
+    Common.playTranscript(player, Common.speaker(event), {
+      variant: talkVariant({ player, npc: event.npc, npcId: event.npcId, definition: event.definition }),
+      exact: true,
+      select: (all) => Common.conditionSteps(all, entry.short) ?? [],
+    });
     return;
   }
   sail(player, entry.route);
@@ -170,15 +193,7 @@ function transcriptStep(event) {
   event.handled = true;
   event.end = true;
   if (Common.travelling(player)) return;
-  // A destination the passenger may not go to refuses before the fare is taken.
-  if (!Voyages.canGo(player, route)) return;
-  if (fare) {
-    const inventory = player.getInventory();
-    const coins = Common.core.ItemIdentifiers.COINS;
-    if (inventory.getAmount(coins) < fare) return;
-    inventory.deleteNumber(coins, fare);
-    inventory.refreshItems?.();
-  }
+  if (fare ? !payFare(player, route, fare) : !Voyages.canGo(player, route)) return;
   sail(player, route);
 }
 
@@ -191,6 +206,25 @@ function answerHere(event) {
   if (!conditions || !Object.hasOwn(conditions, event.text ?? "")) return undefined;
   const gameval = Common.npcGameval(event.npc, event.npcId);
   return gameval ? gameval !== conditions[event.text] : undefined;
+}
+
+/**
+ * A ferryman's prose conditions (ferries.json `conditions`, by NPC name): `coins` / `coinsBelow` the carried coins
+ * against a fare, `wearing` an equipped item by gameval (Antonia's 20 coins and her [Charm] option's ring of charos(a)).
+ */
+function answerCondition(event) {
+  const condition = Common.data.conditions?.[definitionName(event)]?.[event.text ?? ""];
+  if (!condition) return undefined;
+  const { player } = event;
+  const { CacheDefinitions, ItemIdentifiers } = Common.core;
+  if (condition.wearing) {
+    const id = CacheDefinitions.getObjId(condition.wearing);
+    return player.getEquipment().getItems().some((item) => item?.getId?.() === id);
+  }
+  const carried = player.getInventory().getAmount(ItemIdentifiers.COINS);
+  if (condition.coins != null) return carried >= condition.coins;
+  if (condition.coinsBelow != null) return carried < condition.coinsBelow;
+  return undefined;
 }
 
 /** Veos's ordinary Sarim menu remains usable when quest plugins are disabled. */
@@ -253,6 +287,7 @@ function attach(api) {
   api.onObjectInteraction(locOption);
   api.onNpcDialogueCondition(answerEntrana);
   api.onNpcDialogueCondition(answerHere);
+  api.onNpcDialogueCondition(answerCondition);
   api.onNpcDialogueCondition(answerVeosMembership);
   api.onNpcDialogueVariant(talkVariant);
   api.onCustomEvent("npc-dialogue:action", transcriptStep);
@@ -261,4 +296,4 @@ function attach(api) {
   api.onCustomEvent("ferries:travel", travelEvent);
 }
 
-module.exports = { attach, npcOption, talkVariant, locOption, transcriptStep, answerEntrana, answerHere, contraband, sailAfterLine, rememberChoice, travelEvent };
+module.exports = { attach, npcOption, talkVariant, locOption, transcriptStep, answerEntrana, answerHere, answerCondition, contraband, sailAfterLine, rememberChoice, travelEvent };

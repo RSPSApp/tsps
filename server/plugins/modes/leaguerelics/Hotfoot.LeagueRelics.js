@@ -116,35 +116,59 @@ function minigamePoints(request) {
   if (multiplier && active(request.player)) request.points *= multiplier;
 }
 
-/** Owners whose run is being watched: their last tile and the run ticks counted. */
-const runners = new WeakMap();
+/**
+ * Agility XP for running in a relic's boots (Wiki, Searing boots; Corner Cutter's Sage's greaves
+ * too): a tick counts when the player moved `step` squares in it, and every `ticks`th one pays
+ * `xp(level)`. Returns { watch(player), tick(player) }; `watch` starts one tick task per owner.
+ */
+function runWatch(rules) {
+  const { owns, wears, xp } = rules;
+  /** Owners whose run is being watched: their last tile and the run ticks counted. */
+  const runners = new WeakMap();
 
-/** One tick of an owner's run: a 2-tile move in the boots counts; every 10th pays. */
-function runTick(player) {
-  const watch = runners.get(player);
-  const here = player.getLocation();
-  const moved = watch.last && watch.last.getZ() === here.getZ()
-    && Math.max(Math.abs(here.getX() - watch.last.getX()), Math.abs(here.getY() - watch.last.getY())) === effect.runStepTiles;
-  watch.last = here.clone();
-  if (!moved || !wearsBoots(player)) return;
-  if (++watch.ticks < effect.runXpTicks) return;
-  watch.ticks = 0;
-  const level = player.getSkillManager().getMaxLevel(core.Skill.AGILITY);
-  player.getSkillManager().addExperiences(core.Skill.AGILITY, effect.runXpBase + Math.floor((level * effect.runXpLevelFraction[0]) / effect.runXpLevelFraction[1]));
+  function tick(player) {
+    const watch = runners.get(player);
+    const here = player.getLocation();
+    const moved = watch.last && watch.last.getZ() === here.getZ()
+      && Math.max(Math.abs(here.getX() - watch.last.getX()), Math.abs(here.getY() - watch.last.getY())) === rules.step;
+    watch.last = here.clone();
+    if (!moved || !wears(player)) return;
+    if (++watch.ticks < rules.ticks) return;
+    watch.ticks = 0;
+    player.getSkillManager().addExperiences(core.Skill.AGILITY, xp(player, player.getSkillManager().getMaxLevel(core.Skill.AGILITY)));
+  }
+
+  function watch(player) {
+    if (runners.has(player) || !owns(player)) return;
+    runners.set(player, { last: null, ticks: 0 });
+    const next = () => core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
+      if (!player.isRegistered?.() || !owns(player)) {
+        runners.delete(player);
+        return;
+      }
+      tick(player);
+      next();
+    }));
+    next();
+  }
+
+  return { watch, tick, runners };
 }
 
+const runs = runWatch({
+  owns: (player) => active(player),
+  wears: (player) => wearsBoots(player),
+  get ticks() { return effect.runXpTicks; },
+  get step() { return effect.runStepTiles; },
+  xp: (player, level) => effect.runXpBase + Math.floor((level * effect.runXpLevelFraction[0]) / effect.runXpLevelFraction[1]),
+});
+
 function watchRuns(player) {
-  if (runners.has(player) || !active(player)) return;
-  runners.set(player, { last: null, ticks: 0 });
-  const next = () => core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
-    if (!player.isRegistered?.() || !active(player)) {
-      runners.delete(player);
-      return;
-    }
-    runTick(player);
-    next();
-  }));
-  next();
+  runs.watch(player);
+}
+
+function runTick(player) {
+  runs.tick(player);
 }
 
 function watchFromEvent({ player }) {
@@ -176,7 +200,8 @@ module.exports = function attach(pluginApi) {
 module.exports.product = (player, skill, itemId) => (wearsBoots(player) ? processed(skill, itemId)?.itemId ?? null : null);
 module.exports.runTick = runTick;
 module.exports.watchRuns = watchRuns;
-module.exports.runners = runners;
+module.exports.runWatch = runWatch;
+module.exports.runners = runs.runners;
 
 /** The last `storage:gather` listener: attached after every other gathering relic. */
 module.exports.late = function attachLate(pluginApi) {

@@ -6,28 +6,32 @@
  * (7906), the Queen of Thieves (7908) and the poor-looking locals (6982-6985/7923),
  * the prose-condition answers, the start hook, the stew hand-in, the sewers manhole
  * and Warrens tent doorway, the non-combat murder of Conrad King (7907, "Murder"
- * option -> "Brutally"/"Softly" choice, no combat), the Councillor Hughes chest,
+ * option -> "Brutally."/"Softly." choice, no combat), the Councillor Hughes chest,
  * the letter hand-in and the Lady Shauna reward.
  *
- * Stages (varp 1672 "piscquest_main", varbit 6037 "piscquest" bits 0-5; both
- * confirmed from the cache gameval dump, which also names 6038
- * "piscquest_reward", 6039 "piscquest_favour", 12144 "tomas_lawry_location" and
- * 12145 "piscquest_queen_vis"):
+ * Timings, messages, sounds and varbit values marked "capture" are from RSProx
+ * capture 106155 (revision 242, 11 November 2026), a full run of the quest; tick
+ * numbers are that capture's.
+ *
+ * Stages (varp 1672 "piscquest_main", varbit 6037 "piscquest" bits 0-5; the same
+ * varp holds 6038 "piscquest_reward", 6039 "piscquest_favour", 12143
+ * "sophia_hughes_vis", 12144 "tomas_lawry_location" and 12145
+ * "piscquest_queen_vis"):
  *   0 not started, 1 Tomas accepted, 2 locals named Robert, 3 Robert asked for
  *   stew, 4 stew given (Warrens known), 5 Devan's task (kill Conrad King),
  *   6 Conrad killed, 7 queen impressed (go in), 8 queen revealed (search
  *   Hughes), 9 letter found, 10 letter handed to Tomas, 11 complete.
  * The durable stages above keep their old saves' meaning, but they are not the
- * values the cache reads: the varbit 6037 wire follows Quest Helper's
- * loadSteps keys (the helper reads the same varbit), whose final active step is
- * 12 (talk to Lady Shauna) and whose completion threshold is 13 (quest DB row
- * 113, read by script 4029). stageWireValue below maps the durable stages:
- * 5->6, 6->7, 7->8, 8->10, 9->11, 10->12, 11->13; 0-4 are unchanged. Helper
- * keys 5 (inside the Warrens) and 9 (another talk-to-queen step) are duplicate
- * guide states this plugin does not store separately, so they are not emitted.
+ * values the cache reads. Live's varbit 6037 runs 1, 3, 4, 5, 6 ... 13 (capture
+ * ticks 3738-4759; 2 is the locals' hint, which the recorded run skipped), and the
+ * cache keys on it: Conrad's map NPC (7928) only shows at 6, Tomas's (7926) hides
+ * at 13, quest DB row 113 completes at 13. stageWireValue maps the durable
+ * stages: 5->6, 6->7, 7->8, 8->10, 9->11, 10->12, 11->13; 0-4 are unchanged.
+ * Live's 5 (first climb down the manhole, tick 3842) and 9 (the Queen names
+ * herself, tick 4193) are saved as flags beside the durable stage, so old saves
+ * need no migration.
  * Varbit 6039 "piscquest_favour" is deliberately NOT set: the wiki's 10 January
- * 2024 change removed Kourend favour and the Piscarilius favour certificate
- * from the rewards.
+ * 2024 change removed Kourend favour, and the capture's completion leaves it 0.
  *
  * Requirements (wiki): Client of Kourend complete, 20 Thieving, required to
  * start (not boostable). Rewards (wiki): 1 Quest point, 2,000 Thieving XP,
@@ -37,9 +41,9 @@
  * Source: https://oldschool.runescape.wiki/w/The_Queen_of_Thieves (+ quick guide).
  *
  * The cache map already places transform parents for Tomas, Conrad and the
- * Queen; the plugin does not add duplicate static children. The Queen's reveal
- * enables the post-reveal Lady Shauna form for this player. The Hughes chest
- * uses an owner-only visual over the unchanged map chest and clipping.
+ * Queen; the plugin does not add duplicate static children. The Hughes chest is
+ * the map's own loc 10084, which the cache shows as "Picklock" (41760) for
+ * everyone until A Kingdom Divided's varbit moves it on.
  * The letter-reading interface remains unimplemented.
  */
 module.exports = function registerQueenOfThievesQuest(api) {
@@ -52,8 +56,14 @@ module.exports = function registerQueenOfThievesQuest(api) {
     ItemIdentifiers,
     NpcIdentifiers,
     ObjectIdentifiers,
+    Animation,
+    ChatType,
+    TaskManager,
+    CountdownTask,
+    TimedObjectReplacementTask,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
   const PAGE = "The Queen of Thieves";
   const START_HOOK = "quest:the-queen-of-thieves:start";
@@ -63,6 +73,11 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const VARBIT_QUEEN_VISIBLE = 12145; // piscquest_queen_vis
   const VARBIT_MEMOIR_PAGE_ADDED = 7921; // kourend_diary_pisc_teleport
   const VARBIT_PISCQUEST_REWARD = 6038; // piscquest_reward, bit 6
+  // Set with the reward (capture tick 4759: varp 1672 gains 256, 512 and 64): the map's Sophia
+  // Hughes (7930) shows at 1, and Tomas leaves the bank for the castle (7927 shows at 1).
+  const VARBIT_SOPHIA_HUGHES_VISIBLE = 12143; // sophia_hughes_vis, bit 8
+  const VARBIT_TOMAS_LOCATION = 12144; // tomas_lawry_location, bits 9-11
+  const TOMAS_AT_CASTLE = 1;
   // 6039 piscquest_favour: unused, Kourend favour was removed in January 2024.
 
   const THIEVING_REQUIREMENT = 20;
@@ -84,27 +99,45 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const STAGE_LETTER_GIVEN = 10;
   const STAGE_COMPLETE = 11;
 
-  // Quest Helper loadSteps keys, which are varbit 6037 values: 5 is the
-  // in-the-Warrens duplicate of step 4 and 9 is a second talk-to-queen step.
-  // The cache's completion threshold is 13 (quest DB row 113, script 4029).
+  // Varbit 6037 as live sends it (capture). The cache's completion threshold is 13
+  // (quest DB row 113, script 4029).
+  const WIRE_IN_WARRENS = 5;
   const WIRE_CONRAD_TASK = 6;
   const WIRE_CONRAD_KILLED = 7;
   const WIRE_QUEEN_VIS = 8;
+  const WIRE_QUEEN_NAMED = 9;
   const WIRE_QUEEN_REVEALED = 10;
   const WIRE_LETTER_FOUND = 11;
   const WIRE_LETTER_GIVEN = 12;
   const WIRE_COMPLETE = 13;
 
-  /** Durable stage (old saves keep their meaning) -> canonical varbit value. */
-  function stageWireValue(stage) {
+  /** Saved beside the stage: the player has climbed down into the Warrens (live's 5, at durable stage 4). */
+  const WARRENS_ENTERED_ATTRIBUTE = "the-queen-of-thieves:warrens-entered";
+  /** Saved beside the stage: the Queen has named herself but not finished (live's 9, at durable stage 7). */
+  const QUEEN_NAMED_ATTRIBUTE = "the-queen-of-thieves:queen-named";
+
+  const flagged = (player, key) => !!player && Number(player.getAttribute(key)) === 1;
+
+  /** Durable stage (old saves keep their meaning) -> the varbit value live sends. */
+  function stageWireValue(stage, player) {
     if (stage >= STAGE_COMPLETE) return WIRE_COMPLETE;
     if (stage === STAGE_LETTER_GIVEN) return WIRE_LETTER_GIVEN;
     if (stage === STAGE_LETTER_FOUND) return WIRE_LETTER_FOUND;
     if (stage === STAGE_QUEEN_REVEALED) return WIRE_QUEEN_REVEALED;
-    if (stage === STAGE_QUEEN_VIS) return WIRE_QUEEN_VIS;
+    if (stage === STAGE_QUEEN_VIS) return flagged(player, QUEEN_NAMED_ATTRIBUTE) ? WIRE_QUEEN_NAMED : WIRE_QUEEN_VIS;
     if (stage === STAGE_CONRAD_KILLED) return WIRE_CONRAD_KILLED;
     if (stage === STAGE_CONRAD_TASK) return WIRE_CONRAD_TASK;
-    return stage; // 0-4 match the helper's wire values
+    if (stage === STAGE_STEW_GIVEN && flagged(player, WARRENS_ENTERED_ATTRIBUTE)) return WIRE_IN_WARRENS;
+    return stage; // 0-4 are live's own values
+  }
+
+  /** Sets one of the two flags above and resends the varbit it changes. */
+  function raiseFlag(player, key) {
+    if (flagged(player, key)) return;
+    player.setAttribute(key, 1);
+    player.getPacketSender().sendVarbit(VARBIT_PISCQUEST_STAGE, stageWireValue(quest.getStage(player), player));
+    syncAppearance(player);
+    refreshQuestList(player);
   }
 
   const TOMAS_LAWRY_NPC_ID = NpcIdentifiers.TOMAS_LAWRY; // 7904
@@ -131,25 +164,68 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const MANHOLE_OPEN_OBJECT_ID = ObjectIdentifiers.MANHOLE_8; // 31707 piscquest_manhole_open
   const MANHOLE_LADDER_OBJECT_ID = ObjectIdentifiers.LADDER_367; // 31708 piscquest_manhole_ladder
   const TENT_DOOR_OBJECT_ID = ObjectIdentifiers.DOORWAY_10; // 31709 piscquest_tentdoor
-  const CHEST_PICKLOCK_OBJECT_ID = ObjectIdentifiers.CHEST_136; // 41760 piscquest_chest_closed_picklock
-  const CHEST_SEARCH_OBJECT_ID = ObjectIdentifiers.CHEST_137; // 41761 piscquest_chest_closed_search
-
-  // Owner visuals share the map's 10084 chest geometry and never remove its clipping.
+  // The map's chest in Councillor Hughes' house: a multiloc on A Kingdom Divided's varbit 12296
+  // whose first nine forms are 41760 "Picklock". The click arrives with the map id (capture tick
+  // 4449: OpLoc 10084, op 1).
+  const HUGHES_CHEST_OBJECT_ID = 10084;
+  const CHEST_OPEN_OBJECT_ID = ObjectIdentifiers.CHEST_110; // 31711, the open chest live shows for two ticks
+  const CHEST_PICKLOCK_OPTION = "picklock";
   const CHEST_TILE = { x: 1681, y: 3677, z: 1 };
-  const CHEST_REGION_ID = ((CHEST_TILE.x >> 6) << 8) | (CHEST_TILE.y >> 6);
-  // The placed 10084 chest is shape 10 rotation 0 (dump:loc); every runtime
-  // state is registered with the same pose so the client keeps seeing a chest.
+  // The placed 10084 chest is shape 10 rotation 0 (dump:loc; the capture's LocAddChange agrees).
   const CHEST_TYPE = 10;
   const CHEST_FACE = 0;
-  // Saved lock progress rebuilds this player's menu on login.
-  const CHEST_ATTRIBUTE = "quest.the_queen_of_thieves.chest";
-  const CHEST_LOCKED = 0;
-  const CHEST_PICKLOCKED = 1;
-  const CHEST_SEARCHED = 2;
+  /**
+   * The one-click picklock (capture ticks 4450-4458, the player beside the chest at 4450): two
+   * ticks on human_lockedchest (537) and "You attempt to picklock the chest."; two more "You
+   * manage to unlock the chest." and synth 52; two more human_openchest (536), "You steal an
+   * important looking letter.", the letter, varbit 11 and the open chest; synth 51 (delay 15) a
+   * tick later; the closed chest back a tick after that. The handler itself runs a tick after
+   * the player arrives, so its delays are one shorter.
+   */
+  const PICKLOCK = {
+    attemptTicks: 1, attemptAnimation: 537, attemptMessage: "You attempt to picklock the chest.",
+    unlockTicks: 3, unlockMessage: "You manage to unlock the chest.", unlockSound: 52,
+    stealTicks: 5, stealAnimation: 536, stealMessage: "You steal an important looking letter.",
+    openSoundTicks: 6, openSound: 51, openSoundDelay: 15,
+    openForTicks: 2,
+  };
 
   const MANHOLE_TILE = { x: 1813, y: 3745, z: 0 };
-  const MANHOLE_SURFACE_LANDING = { x: 1813, y: 3746, z: 0 };
+  // Capture ticks 3994 and 4324: the ladder puts the player west of the manhole.
+  const MANHOLE_SURFACE_LANDING = { x: 1812, y: 3745, z: 0 };
+  // Capture ticks 3843 and 4076: down the manhole lands on the ladder's own tile.
+  const WARRENS_LANDING = { x: 1813, y: 10145, z: 0 };
+  const MANHOLE_OPEN_MESSAGE = "You pull back the cover from over the manhole."; // capture tick 3839
+  const MANHOLE_OPEN_SOUND = 54;
+  const MANHOLE_DOWN_MESSAGE = "You climb down through the manhole."; // capture tick 3842
+  const LADDER_UP_MESSAGE = "You climb up the ladder."; // capture tick 3993
+  // The doorway is on the tent's south edge: the player stands on its tile outside and one tile
+  // north of it inside (capture ticks 4119-4124 going in, 4275-4276 coming out).
   const TENT_DOOR_TILE = { x: 1765, y: 10149, z: 0 };
+  const TENT_ENTER_MESSAGE = "You enter the tent.";
+  const TENT_EXIT_MESSAGE = "You exit the tent.";
+  // Where the Queen stands (capture: NPC 7929 at 1764,10158).
+  const QUEEN_TILE = { x: 1764, y: 10158, z: 0 };
+  const QUEEN_EARSHOT_TILES = 10;
+
+  /**
+   * Conrad's murder (capture ticks 4035-4040): the box without a continue; a tick later
+   * human_unarmedpunch (422) and synth 2566; a tick later Conrad's human_death (836), his shout
+   * and synth 512; varbit 7 four ticks after the box, which takes him off the map; the box
+   * again with its continue a tick after that.
+   */
+  const MURDER = {
+    punchTicks: 1, punchAnimation: 422, punchSound: 2566,
+    deathTicks: 2, deathAnimation: 836, deathSound: 512,
+    stageTicks: 4, boxTicks: 5,
+  };
+  // The Wiki's four (Conrad King, Trivia). The capture's one shout reads "Oh wow!" (tick 4037).
+  const CONRAD_LAST_WORDS = ["I'm coming Elizabeth!", "Here I go!", "Not like this!", "Oh, wow!"];
+  const COMPLETION_JINGLE = 152; // capture tick 4759
+  // The scroll shows the letter, placed by if_setposition (capture tick 4759).
+  const SCROLL_ITEM_POSITION = [78, 128];
+  const REWARD_TEXT = ["1 Quest Point", "2,000 Coins", "2,000 Thieving XP", "A Memoir Page"];
+  const FAREWELL_LINE = "Why are you still here?";
 
   // Variant keys on the "The Queen of Thieves" page.
   const TOMAS_START_VARIANT = "a-bit-of-tomas-and-lawry-talking-to-tomas";
@@ -160,6 +236,7 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const POOR_LOOKING_AGAIN_VARIANT = "questioning-the-locals-talking-to-the-poor-looking-man-woman-again";
   const ROBERT_PREFIX = "i-ll-stew-over-it-talking-to-robert";
   const ROBERT_FIRST_VARIANT = ROBERT_PREFIX;
+  const ROBERT_OWN_PAGE = { page: "Robert O'Reilly", variant: "after-queen-of-thieves" };
   const ROBERT_AGAIN_VARIANT = `${ROBERT_PREFIX}-again-before-giving-him-stew`;
   const ROBERT_AFTER_VARIANT = `${ROBERT_PREFIX}-again-after-giving-him-stew`;
   const DEVAN_PREFIX = "stewing-in-the-sewers-talking-to-devan";
@@ -169,6 +246,7 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const DEVAN_AFTER_VARIANT = "revelation-of-a-redhead-talking-to-devan-again";
   const CONRAD_KILL_VARIANT = "revelation-of-a-redhead-killing-conrad-king";
   const QUEEN_REVEAL_VARIANT = "revelation-of-a-redhead-talking-to-the-queen-of-thieves";
+  const QUEEN_INTERRUPTED_VARIANT = "revelation-of-a-redhead-interrupting-the-queen-of-thieves-after-she-reveals-who-she-is";
   const QUEEN_AGAIN_VARIANT = "revelation-of-a-redhead-talking-to-the-queen-of-thieves-again";
   const QUEEN_REWARD_VARIANT = "bringing-down-the-law-ry-returning-to-lady-piscarilius";
 
@@ -179,12 +257,30 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const HAS_STEW_STEP_IDS = new Set(["3xoB3Z", "QqVuJ4"]);
   // Action/message step ids.
   const STEW_GIVEN_MESSAGE_ID = "SuV2zA"; // "You give Robert O'Reilly some stew."
-  const CONRAD_KILLED_MESSAGE_IDS = new Set(["29NrrK", "ekB1KV"]); // brutal / "softly" murder
+  // Brutal / "softly" murder: the ids before and after the options gain their recorded full stops.
+  const CONRAD_KILLED_MESSAGE_IDS = new Set(["29NrrK", "ekB1KV", "We79QI", "bjKEMf"]);
   const LETTER_TAKEN_MESSAGE_ID = "CI6IE4"; // "Tomas takes the letter."
   const QUEST_COMPLETE_ACTION_ID = "4FEXH_"; // "Congratulations! Quest complete!"
 
   let quest;
-  const chestObjects = new WeakMap();
+  /** Players in the middle of the picklock or the murder: a second click does nothing. */
+  const busy = new WeakSet();
+  /** Players Devan is letting into the tent once his line is continued. */
+  const enteringTent = new WeakSet();
+  /** Players whose completion scroll is up: closing it brings Lady Shauna's last line. */
+  const awaitingFarewell = new WeakSet();
+
+  const spam = (player, text) => player.getPacketSender().sendTypedMessage(ChatType.SPAM, text);
+  const later = (player, ticks, run) => TaskManager.submit(new CountdownTask(player, ticks, run));
+
+  /** Adds `run` to a dialogue step's `before` or `after`, keeping one another handler set. */
+  function chain(event, key, run) {
+    const previous = event[key];
+    event[key] = () => {
+      previous?.();
+      run();
+    };
+  }
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const hasStew = (player) => held(player, STEW_ITEM_ID) || held(player, STEW_ITEM_ID_2);
@@ -227,6 +323,8 @@ module.exports = function registerQueenOfThievesQuest(api) {
     }
     if (npcId === ROBERT_OREILLY_NPC_ID) {
       if (quest.isComplete(player)) return null; // "Robert O'Reilly" post-quest page
+      // Before the quest he has nothing to sell: his own page's brush-off, not the stew talk.
+      if (stage < STAGE_STARTED) return ROBERT_OWN_PAGE;
       if (stage >= STAGE_STEW_GIVEN) return ROBERT_AFTER_VARIANT;
       if (stage >= STAGE_TOLD_STEW) return ROBERT_AGAIN_VARIANT;
       return ROBERT_FIRST_VARIANT;
@@ -243,7 +341,9 @@ module.exports = function registerQueenOfThievesQuest(api) {
         ? { page: "Lady Shauna Piscarilius", variant: "if-the-player-lost-the-memoir-page-before-using-it-on-the-memoir" } : null; // Lady Shauna's standard dialogue
       if (stage >= STAGE_LETTER_GIVEN) return QUEEN_REWARD_VARIANT;
       if (stage >= STAGE_QUEEN_REVEALED) return QUEEN_AGAIN_VARIANT;
-      if (stage === STAGE_QUEEN_VIS) return QUEEN_REVEAL_VARIANT;
+      if (stage === STAGE_QUEEN_VIS) {
+        return flagged(player, QUEEN_NAMED_ATTRIBUTE) ? QUEEN_INTERRUPTED_VARIANT : QUEEN_REVEAL_VARIANT;
+      }
       return QUEEN_AGAIN_VARIANT; // no dedicated pre-task variant in the transcript
     }
     return null;
@@ -267,48 +367,73 @@ module.exports = function registerQueenOfThievesQuest(api) {
     quest.setStage(player, STAGE_STARTED);
   }
 
-  /** Robert's "no stew" branch means he has asked for one. */
-  function handleConditionStep(event) {
-    if (!NO_STEW_STEP_IDS.has(event.stepId)) return;
-    advance(event.player, STAGE_TOLD_STEW);
-  }
-
   /**
-   * Stage changes that only become true once a specific wiki line has played:
-   * Devan directions, Devan's "queen is impressed", and the end of the reveal.
+   * Stage changes on the line live makes them on. The event arrives as the conversation is
+   * built, so each change waits in the line's `before`, which runs as the line comes up.
    */
   function handleDialogueLine(event) {
     const text = String(event.text ?? "");
     const player = event.player;
-    if ([THE_QUEEN_OF_THIEVES_NPC_ID, LADY_SHAUNA_NPC_ID].includes(event.npcId)
-      && text === "Looking for your reward, idiot? Take it and get lost." && lostMemoirPage(player)) {
-      const previous = event.after;
-      event.after = () => {
-        previous?.();
+    const queen = [THE_QUEEN_OF_THIEVES_NPC_ID, LADY_SHAUNA_NPC_ID].includes(event.npcId);
+    if (queen && text === "Looking for your reward, idiot? Take it and get lost." && lostMemoirPage(player)) {
+      chain(event, "after", () => {
         if (!lostMemoirPage(player)) return;
         if (player.getInventory().getFreeSlots() < 1) {
           player.sendMessage("You need a free inventory space.");
           return;
         }
         player.getInventory().adds(FISHERS_FLUTE_ITEM_ID, 1);
-      };
+      });
     }
-    if (event.npcId === DEVAN_RUTTER_NPC_ID) {
-      if (/find Conrad King south of the Piscarilius Foodhall/i.test(text)) {
-        advance(player, STAGE_CONRAD_TASK);
-        return;
-      }
-      if (/queen is impressed/i.test(text) && quest.getStage(player) === STAGE_CONRAD_KILLED) {
-        quest.setStage(player, STAGE_QUEEN_VIS);
+    if (event.npcId === ROBERT_OREILLY_NPC_ID) {
+      // Capture tick 3783: varbit 3 as Robert names his price, stew in the inventory or not.
+      if (/Bring me a nice stew/i.test(text)) {
+        chain(event, "before", () => {
+          const stage = quest.getStage(player);
+          if (stage === STAGE_STARTED || stage === STAGE_ASKED_LOCALS) quest.setStage(player, STAGE_TOLD_STEW);
+        });
       }
       return;
     }
-    if (
-      [THE_QUEEN_OF_THIEVES_NPC_ID, LADY_SHAUNA_NPC_ID].includes(event.npcId) &&
-      /now get lost/i.test(text) &&
-      quest.getStage(player) === STAGE_QUEEN_VIS
-    ) {
-      quest.setStage(player, STAGE_QUEEN_REVEALED);
+    if (event.npcId === DEVAN_RUTTER_NPC_ID) {
+      // Both answers name Conrad: "Good. You'll find..." (capture tick 3949) and, after "I don't
+      // think I can do it.", "If you change your mind, you'll find..." (Wiki). Either way Conrad
+      // is there to be found, so both set the task; only from Robert's directions.
+      if (/you'll find Conrad King south of the Piscarilius Foodhall/i.test(text)) {
+        chain(event, "before", () => {
+          if (quest.getStage(player) === STAGE_STEW_GIVEN) quest.setStage(player, STAGE_CONRAD_TASK);
+        });
+        return;
+      }
+      if (/queen is impressed/i.test(text)) {
+        // Capture tick 4120, on the line itself.
+        chain(event, "before", () => {
+          if (quest.getStage(player) === STAGE_CONRAD_KILLED) quest.setStage(player, STAGE_QUEEN_VIS);
+        });
+        // From the doorway he lets the player in as the line is continued (tick 4124).
+        if (enteringTent.has(player)) {
+          chain(event, "after", () => {
+            if (!enteringTent.delete(player)) return;
+            if (quest.getStage(player) >= STAGE_QUEEN_VIS && atTentDoor(player)) passTentDoor(player, true);
+          });
+        }
+      }
+      return;
+    }
+    if (!queen) return;
+    if (/^Okay, you've got my attention\./.test(text)) {
+      // Capture tick 4193: varbit 9 and piscquest_queen_vis 1 on the player's line; the next
+      // line is Lady Shauna's.
+      chain(event, "before", () => {
+        if (quest.getStage(player) === STAGE_QUEEN_VIS) raiseFlag(player, QUEEN_NAMED_ATTRIBUTE);
+      });
+      return;
+    }
+    if (/^Once you have the evidence/.test(text)) {
+      // Capture tick 4260: varbit 10 two lines before she is done.
+      chain(event, "before", () => {
+        if (quest.getStage(player) === STAGE_QUEEN_VIS) quest.setStage(player, STAGE_QUEEN_REVEALED);
+      });
     }
   }
 
@@ -316,25 +441,47 @@ module.exports = function registerQueenOfThievesQuest(api) {
   function handleDialogueAction(event) {
     const { player, stepId } = event;
     if (stepId === STEW_GIVEN_MESSAGE_ID) {
-      if (!hasStew(player)) return;
+      const stage = quest.getStage(player);
+      if (!hasStew(player) || stage < STAGE_STARTED || stage >= STAGE_STEW_GIVEN) return;
+      // Capture tick 3804: the stew goes, varbit 4, and the words are an object box of the stew.
+      event.box = { items: [STEW_ITEM_ID] };
       takeStew(player);
       advance(player, STAGE_STEW_GIVEN);
       return;
     }
     if (CONRAD_KILLED_MESSAGE_IDS.has(stepId)) {
-      advance(player, STAGE_CONRAD_KILLED);
+      murder(event);
       return;
     }
     if (stepId === LETTER_TAKEN_MESSAGE_ID) {
       if (!hasLetter(player)) return;
+      // Capture tick 4615: the letter goes, varbit 12, in an object box of the letter.
+      event.box = { items: [LETTER_ITEM_ID] };
       player.getInventory().deleteNumber(LETTER_ITEM_ID, 1);
       advance(player, STAGE_LETTER_GIVEN);
       return;
     }
     if (stepId === QUEST_COMPLETE_ACTION_ID) {
       event.handled = true;
-      if (quest.getStage(player) >= STAGE_LETTER_GIVEN) quest.complete(player);
+      // Capture tick 4759: the chatbox closes for the scroll; her last line waits for it to close.
+      event.end = true;
+      if (quest.getStage(player) < STAGE_LETTER_GIVEN || quest.isComplete(player)) return;
+      awaitingFarewell.add(player);
+      quest.complete(player);
     }
+  }
+
+  const near = (player, tile, distance) => {
+    const at = player.getLocation();
+    return at.getZ() === tile.z && Math.max(Math.abs(at.getX() - tile.x), Math.abs(at.getY() - tile.y)) <= distance;
+  };
+
+  /** Closing the completion scroll beside Lady Shauna brings "Why are you still here?" (capture tick 4763). */
+  function closeCompletedScroll({ player }) {
+    if (!awaitingFarewell.delete(player)) return;
+    if (!near(player, QUEEN_TILE, QUEEN_EARSHOT_TILES)) return;
+    startTranscript(api, player, LADY_SHAUNA_NPC_ID, PAGE, QUEEN_REWARD_VARIANT,
+      (steps) => steps.filter((step) => step.text === FAREWELL_LINE));
   }
 
   /** The poor-looking locals are unindexed for the quest page, so claim Talk-to. */
@@ -352,10 +499,22 @@ module.exports = function registerQueenOfThievesQuest(api) {
     startTranscript(api, player, event.npcId, PAGE, POOR_LOOKING_FIRST_VARIANT);
   }
 
+  /** The transcript's steps without Conrad's overhead line: his shout is timed by the murder itself. */
+  function withoutOverhead(steps) {
+    return steps
+      .filter((step) => step.presentation !== "overhead")
+      .map((step) => ({
+        ...step,
+        ...(Array.isArray(step.steps) ? { steps: withoutOverhead(step.steps) } : {}),
+        ...(Array.isArray(step.options) ? { options: withoutOverhead(step.options) } : {}),
+      }));
+  }
+
   /** Conrad is killed through his non-combat "Murder" option, not a fight. */
   function murderConrad(event) {
     const { player } = event;
     event.handled = true;
+    if (busy.has(player)) return;
     if (quest.getStage(player) !== STAGE_CONRAD_TASK) {
       player.sendMessage(
         quest.getStage(player) > STAGE_CONRAD_TASK
@@ -364,7 +523,36 @@ module.exports = function registerQueenOfThievesQuest(api) {
       );
       return;
     }
-    startTranscript(api, player, CONRAD_KING_NPC_ID, PAGE, CONRAD_KILL_VARIANT);
+    startTranscript(api, player, CONRAD_KING_NPC_ID, PAGE, CONRAD_KILL_VARIANT, withoutOverhead, event.npc ?? null);
+  }
+
+  /** The murder itself, under the box that tells it (see MURDER). */
+  function murder(event) {
+    const { player, npc } = event;
+    if (quest.getStage(player) !== STAGE_CONRAD_TASK || busy.has(player)) return;
+    busy.add(player);
+    event.box = { statement: true, holdTicks: MURDER.boxTicks };
+    player.getMovementQueue().reset().setBlockMovement(true);
+    later(player, MURDER.punchTicks, () => {
+      player.performAnimation(new Animation(MURDER.punchAnimation));
+      player.getPacketSender().sendSound(MURDER.punchSound, 1, 0);
+    });
+    later(player, MURDER.deathTicks, () => {
+      npc?.performAnimation?.(new Animation(MURDER.deathAnimation));
+      npc?.forceChat?.(CONRAD_LAST_WORDS[Math.floor(Math.random() * CONRAD_LAST_WORDS.length)]);
+      player.getPacketSender().sendSound(MURDER.deathSound, 1, 0);
+    });
+    later(player, MURDER.stageTicks, () => {
+      advance(player, STAGE_CONRAD_KILLED);
+      // Leagues' "Brutally murder Conrad King": both murder options end in the brutal killing.
+      api.emitCustomEvent("queen-of-thieves:conrad-murdered", { player });
+      // Everyone on the task sees the same map NPC, so he stands back up for them.
+      npc?.performAnimation?.(new Animation(-1));
+    });
+    later(player, MURDER.boxTicks, () => {
+      busy.delete(player);
+      player.getMovementQueue().setBlockMovement(false);
+    });
   }
 
   function replaceObject(object, newId) {
@@ -382,35 +570,20 @@ module.exports = function registerQueenOfThievesQuest(api) {
     );
   }
 
-  /** wiki: pick the lock (may take a few tries), then search for the letter. */
-  function picklockChest(player) {
-    if (quest.getStage(player) < STAGE_QUEEN_REVEALED) {
+  /**
+   * The chest keeps "Picklock" for the whole quest, and one click does it all (see PICKLOCK). It
+   * gives the letter again to a player who has lost it before the hand-in (the letter's destroy
+   * text: "You can reobtain this from the chest in Councillor Hughes' house.").
+   */
+  function picklockChest(player, chest) {
+    if (busy.has(player)) return;
+    const stage = quest.getStage(player);
+    // No capture or Wiki line covers these three refusals; the wording is ours.
+    if (stage < STAGE_QUEEN_REVEALED || stage >= STAGE_LETTER_GIVEN) {
       player.sendMessage("You have no reason to pick the lock on this chest.");
       return;
     }
-    if (chestState(player) >= CHEST_PICKLOCKED) {
-      // A repeated stale Picklock click only restores this player's Search menu.
-      dressChest(player);
-      return;
-    }
-    setChestState(player, CHEST_PICKLOCKED);
-    dressChest(player);
-    player.sendMessage("You pick the lock on the chest.");
-  }
-
-  function searchChest(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_QUEEN_REVEALED) {
-      player.sendMessage("You have no reason to search through this chest.");
-      return;
-    }
-    if (chestState(player) < CHEST_PICKLOCKED) {
-      player.sendMessage("The chest is locked.");
-      return;
-    }
-    // Once the letter is handed in the quest no longer needs it; before that,
-    // an empty hand may search again after destroying or losing the letter.
-    if (stage >= STAGE_LETTER_GIVEN || hasLetter(player)) {
+    if (hasLetter(player)) {
       player.sendMessage("The chest is empty.");
       return;
     }
@@ -418,78 +591,131 @@ module.exports = function registerQueenOfThievesQuest(api) {
       player.sendMessage("You need a free inventory space.");
       return;
     }
-    player.getInventory().adds(LETTER_ITEM_ID, 1);
-    setChestState(player, CHEST_SEARCHED);
-    dressChest(player);
-    player.sendMessage("You search the chest and find a letter.");
-    advance(player, STAGE_LETTER_FOUND);
+    busy.add(player);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    later(player, PICKLOCK.attemptTicks, () => {
+      player.performAnimation(new Animation(PICKLOCK.attemptAnimation));
+      player.sendMessage(PICKLOCK.attemptMessage);
+    });
+    later(player, PICKLOCK.unlockTicks, () => {
+      player.sendMessage(PICKLOCK.unlockMessage);
+      player.getPacketSender().sendSound(PICKLOCK.unlockSound, 1, 0);
+    });
+    later(player, PICKLOCK.stealTicks, () => {
+      player.performAnimation(new Animation(PICKLOCK.stealAnimation));
+      player.sendMessage(PICKLOCK.stealMessage);
+      player.getInventory().adds(LETTER_ITEM_ID, 1);
+      advance(player, STAGE_LETTER_FOUND);
+      // The swap is in place and puts the map's own chest back, so its clipping never lapses.
+      const open = new GameObject(CHEST_OPEN_OBJECT_ID,
+        new Location(CHEST_TILE.x, CHEST_TILE.y, CHEST_TILE.z), CHEST_TYPE, CHEST_FACE, chest.getPrivateArea?.() ?? null);
+      TaskManager.submit(new TimedObjectReplacementTask(chest, open, PICKLOCK.openForTicks, true));
+      busy.delete(player);
+      player.getMovementQueue().setBlockMovement(false);
+    });
+    later(player, PICKLOCK.openSoundTicks, () =>
+      player.getPacketSender().sendSound(PICKLOCK.openSound, 1, PICKLOCK.openSoundDelay));
   }
 
-  function chestState(player) {
-    return Number(player.getAttribute(CHEST_ATTRIBUTE)) || CHEST_LOCKED;
+  const atTentDoor = (player) => {
+    const at = player.getLocation();
+    return at.getX() === TENT_DOOR_TILE.x && at.getY() === TENT_DOOR_TILE.y && at.getZ() === TENT_DOOR_TILE.z;
+  };
+
+  /** One step across the tent's south wall, with live's message. */
+  function passTentDoor(player, entering) {
+    spam(player, entering ? TENT_ENTER_MESSAGE : TENT_EXIT_MESSAGE);
+    const target = TENT_DOOR_TILE.y + (entering ? 1 : 0);
+    const step = target - player.getLocation().getY();
+    if (step === 0) return;
+    // Live walks the one tile through the doorway (capture ticks 4124 and 4276).
+    ObstacleRunner.run({ player }, [{ walk: [[TENT_DOOR_TILE.x, target]] }]);
   }
 
-  function setChestState(player, state) {
-    if (chestState(player) < state) player.setAttribute(CHEST_ATTRIBUTE, state);
-  }
-
-  /** Keep the map chest and its clipping intact; only this player's menu changes. */
-  function dressChest(player) {
-    const previous = chestObjects.get(player);
-    const objectId = chestState(player) >= CHEST_PICKLOCKED
-      ? CHEST_SEARCH_OBJECT_ID : CHEST_PICKLOCK_OBJECT_ID;
-    if (previous?.getId() === objectId) return;
-    if (previous) ObjectManager.deregister(previous, true);
-    const object = new GameObject(objectId,
-      new Location(CHEST_TILE.x, CHEST_TILE.y, CHEST_TILE.z), CHEST_TYPE, CHEST_FACE, null).setOwner(player);
-    ObjectManager.register(object, true);
-    chestObjects.set(player, object);
-  }
-
-  function clearChest({ player }) {
-    const object = chestObjects.get(player);
-    if (object) ObjectManager.deregister(object, true);
-    chestObjects.delete(player);
-  }
-
-  /** The tent doorway drops the player on the far side of its wall. */
+  /**
+   * Devan keeps the doorway. With Conrad dead he says the Queen is impressed and lets the player
+   * in as the line is continued (capture ticks 4117-4124); after that the doorway is open both
+   * ways. Before it he answers as he does to Talk-to and nobody goes in: no capture shows that
+   * click, so it is our reading of the same script.
+   */
   function goThroughTentDoor(event) {
-    const { player, location } = event;
-    // event.location is a plain { x, y, z }; Doors.plugin.js reads it the same way.
-    const doorX = location.getX?.() ?? location.x;
-    const doorY = location.getY?.() ?? location.y;
-    const from = player.getLocation();
-    const destinationY = from.getY() <= doorY ? doorY + 2 : doorY - 1;
-    player.moveTo(new Location(doorX, destinationY, from.getZ()));
+    const { player } = event;
+    if (player.getLocation().getY() > TENT_DOOR_TILE.y) {
+      passTentDoor(player, false);
+      return;
+    }
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_QUEEN_VIS) {
+      passTentDoor(player, true);
+      return;
+    }
+    const variant = selectVariant({ npcId: DEVAN_RUTTER_NPC_ID, player });
+    if (stage === STAGE_CONRAD_KILLED) enteringTent.add(player);
+    else enteringTent.delete(player);
+    startTranscript(api, player, DEVAN_RUTTER_NPC_ID, PAGE, variant);
+  }
+
+  /** Down the manhole: live's 5 the first time it is climbed with Robert's directions (capture tick 3842). */
+  function climbDownManhole(event) {
+    const { player } = event;
+    spam(player, MANHOLE_DOWN_MESSAGE);
+    if (quest.getStage(player) === STAGE_STEW_GIVEN) raiseFlag(player, WARRENS_ENTERED_ATTRIBUTE);
+    api.emitCustomEvent("ladders:climbDown", {
+      player,
+      object: event.object,
+      location: event.location ?? event.object?.getLocation?.(),
+      animate: true,
+      destination: new Location(WARRENS_LANDING.x, WARRENS_LANDING.y, WARRENS_LANDING.z),
+    });
+  }
+
+  /** Back up the Warrens ladder; the manhole above is left open. */
+  function climbUpLadder(event) {
+    const { player } = event;
+    spam(player, LADDER_UP_MESSAGE);
+    const surfaceManhole = MapObjects.get(MANHOLE_CLOSED_OBJECT_ID, new Location(MANHOLE_TILE.x, MANHOLE_TILE.y, MANHOLE_TILE.z), null);
+    if (surfaceManhole) replaceObject(surfaceManhole, MANHOLE_OPEN_OBJECT_ID);
+    api.emitCustomEvent("ladders:climbUp", {
+      player,
+      object: event.object,
+      location: event.location ?? event.object?.getLocation?.(),
+      destination: new Location(MANHOLE_SURFACE_LANDING.x, MANHOLE_SURFACE_LANDING.y, MANHOLE_SURFACE_LANDING.z),
+    });
+  }
+
+  /**
+   * The open manhole and the ladder under it. The generic ladder plugin offers every climb to
+   * its owner first (ladders:climb), so this answers both that and a direct object click.
+   */
+  function useManhole(event) {
+    const { objectId } = event;
+    if (objectId === MANHOLE_LADDER_OBJECT_ID) {
+      climbUpLadder(event);
+      return true;
+    }
+    if (objectId !== MANHOLE_OPEN_OBJECT_ID) return false;
+    const option = event.object?.getDefinition?.()?.getInteractions?.()?.[event.clickType - 1];
+    if (option === "Close") replaceObject(event.object, MANHOLE_CLOSED_OBJECT_ID);
+    else climbDownManhole(event);
+    return true;
+  }
+
+  function claimManholeClimb(request) {
+    if (request.handled) return;
+    request.handled = useManhole(request);
   }
 
   function handleObjectInteraction(event) {
     const { player, objectId } = event;
     if (objectId === MANHOLE_CLOSED_OBJECT_ID) {
       event.handled = true;
+      spam(player, MANHOLE_OPEN_MESSAGE);
+      player.getPacketSender().sendSound(MANHOLE_OPEN_SOUND, 1, 0);
       replaceObject(event.object, MANHOLE_OPEN_OBJECT_ID);
       return;
     }
-    if (objectId === MANHOLE_OPEN_OBJECT_ID) {
-      // Climb-down is left to the Ladders plugin, which maps the underground
-      // shaft (the Warrens ladder sits 6400 tiles north). Only Close is ours.
-      const option = event.definition?.getInteractions?.()?.[event.clickType - 1];
-      if (option === "Close") {
-        event.handled = true;
-        replaceObject(event.object, MANHOLE_CLOSED_OBJECT_ID);
-      }
-      return;
-    }
-    if (objectId === MANHOLE_LADDER_OBJECT_ID) {
-      event.handled = true;
-      const surfaceManhole = MapObjects.get(MANHOLE_CLOSED_OBJECT_ID, new Location(MANHOLE_TILE.x, MANHOLE_TILE.y, MANHOLE_TILE.z), null);
-      if (surfaceManhole) replaceObject(surfaceManhole, MANHOLE_OPEN_OBJECT_ID);
-      api.emitCustomEvent("ladders:climbUp", {
-        player,
-        object: event.object,
-        location: event.location,
-        destination: new Location(MANHOLE_SURFACE_LANDING.x, MANHOLE_SURFACE_LANDING.y, MANHOLE_SURFACE_LANDING.z),
-      });
+    if (objectId === MANHOLE_OPEN_OBJECT_ID || objectId === MANHOLE_LADDER_OBJECT_ID) {
+      event.handled = useManhole(event);
       return;
     }
     if (objectId === TENT_DOOR_OBJECT_ID) {
@@ -497,21 +723,11 @@ module.exports = function registerQueenOfThievesQuest(api) {
       goThroughTentDoor(event);
       return;
     }
-    if (objectId === CHEST_PICKLOCK_OBJECT_ID) {
+    if (objectId === HUGHES_CHEST_OBJECT_ID && event.option === CHEST_PICKLOCK_OPTION
+      && event.location?.x === CHEST_TILE.x && event.location?.y === CHEST_TILE.y && event.location?.z === CHEST_TILE.z) {
       event.handled = true;
-      picklockChest(player);
-      return;
+      picklockChest(player, event.object);
     }
-    if (objectId === CHEST_SEARCH_OBJECT_ID) {
-      event.handled = true;
-      searchChest(player);
-    }
-  }
-
-  /** Register owner visuals when the map region first loads. */
-  function handleRegionLoaded({ regionId }) {
-    if (regionId !== CHEST_REGION_ID) return;
-    for (const player of api.getWorld().getPlayers()) dressChest(player);
   }
 
   function buildJournal(player, questHandle) {
@@ -646,17 +862,21 @@ module.exports = function registerQueenOfThievesQuest(api) {
     const kingdom = { player, key: "a_kingdom_divided", stage: null };
     api.emitCustomEvent("quest:get-stage", kingdom);
     const kingdomStage = kingdom.stage ?? Number(player.getAttribute("quest.a_kingdom_divided.stage") ?? 0);
-    if ((quest.getStage(player) >= STAGE_QUEEN_REVEALED || kingdomStage >= KINGDOM_DIVIDED_HOUSES_STAGE)
+    const named = quest.getStage(player) >= STAGE_QUEEN_REVEALED || flagged(player, QUEEN_NAMED_ATTRIBUTE);
+    if ((named || kingdomStage >= KINGDOM_DIVIDED_HOUSES_STAGE)
       && sender.getVarbit(VARBIT_QUEEN_VISIBLE) === 0) {
       sender.sendVarbit(VARBIT_QUEEN_VISIBLE, 1);
     }
   }
 
+  /** The three varbits live sets with the reward (capture tick 4759), re-sent from the saved stage. */
   function syncRewardFlag(player) {
+    if (!quest.isComplete(player)) return;
     const sender = player.getPacketSender();
-    if (quest.isComplete(player) && sender.getVarbit(VARBIT_PISCQUEST_REWARD) !== 1) {
-      sender.sendVarbit(VARBIT_PISCQUEST_REWARD, 1);
-    }
+    if (sender.getVarbit(VARBIT_PISCQUEST_REWARD) !== 1) sender.sendVarbit(VARBIT_PISCQUEST_REWARD, 1);
+    if (sender.getVarbit(VARBIT_SOPHIA_HUGHES_VISIBLE) !== 1) sender.sendVarbit(VARBIT_SOPHIA_HUGHES_VISIBLE, 1);
+    // A Kingdom Divided moves Tomas on from the castle; only an unset location is ours to fill.
+    if (sender.getVarbit(VARBIT_TOMAS_LOCATION) === 0) sender.sendVarbit(VARBIT_TOMAS_LOCATION, TOMAS_AT_CASTLE);
   }
 
   function handleAppearanceStageChanged({ player, key }) {
@@ -671,17 +891,17 @@ module.exports = function registerQueenOfThievesQuest(api) {
   function grantReward(player) {
     player.getSkillManager().addExperiences(Skill.THIEVING, THIEVING_XP);
     player.getInventory().forceAdd(player, new api.core.Item(COINS_ITEM_ID, COINS_REWARD));
-    player.getPacketSender().sendVarbit(VARBIT_PISCQUEST_REWARD, 1);
+    syncRewardFlag(player);
   }
 
   function handleLogin({ player }) {
     syncAppearance(player);
     syncRewardFlag(player);
     refreshQuestList(player);
-    dressChest(player);
   }
 
-  api.persistAttribute(CHEST_ATTRIBUTE);
+  api.persistAttribute(WARRENS_ENTERED_ATTRIBUTE, 0);
+  api.persistAttribute(QUEEN_NAMED_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
     key: "the_queen_of_thieves",
@@ -693,8 +913,10 @@ module.exports = function registerQueenOfThievesQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.THIEVING.getIndex(), amount: THIEVING_XP, label: "Thieving" }],
     rewardItemId: FISHERS_FLUTE_ITEM_ID,
-    rewardItemLabel: "The Fisher's Flute",
-    otherRewards: ["2,000 Coins"],
+    rewardText: REWARD_TEXT,
+    scrollItemId: LETTER_ITEM_ID,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
     varbitValue: stageWireValue,
@@ -705,14 +927,14 @@ module.exports = function registerQueenOfThievesQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:condition", handleConditionStep);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onNpcInteraction("Conrad King", { Murder: murderConrad });
   api.onNpcInteraction("Poor looking man", { "Talk-to": talkPoorLooking });
   api.onNpcInteraction("Poor looking woman", { "Talk-to": talkPoorLooking });
+  ObstacleRunner.init(api);
   api.onObjectInteraction(handleObjectInteraction);
-  api.onRegionLoaded(handleRegionLoaded);
+  api.onCustomEvent("ladders:climb", claimManholeClimb);
+  api.onCustomEvent("quest:completed-scroll-closed", closeCompletedScroll);
   api.onPlayerLogin(handleLogin);
-  api.onPlayerLogout(clearChest);
 };

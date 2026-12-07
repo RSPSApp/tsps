@@ -177,6 +177,98 @@ test("hunt ranges load per NPC from npc-combat-defs.json, defaulting to 3", () =
   assert.equal(range(core.NpcIdentifiers.DAGANNOTH_16), 3, "one recorded sample is not enough to set one");
 });
 
+// A range set for an NPC is its hunt range, however far it can cast or shoot (docs/npc-hunt-range.md).
+// Before, a magic NPC hunted at its 10-tile casting distance and a ranged one at 6.
+test("an NPC with its own hunt range does not hunt as far as it can attack", (t) => {
+  const definition = new core.NpcDefinition();
+  assert.equal(definition.getHuntRangeFor(1), 3, "no entry, melee: the default");
+  assert.equal(definition.getHuntRangeFor(10), 10, "no entry, magic: still as far as it can cast");
+  definition.setHuntRange(3);
+  assert.equal(definition.getHuntRangeFor(10), 3, "an entry equal to the default still counts");
+  definition.setHuntRange(2);
+  assert.equal(definition.getHuntRangeFor(10), 2, "and one below it");
+  definition.setHuntRange(8);
+  assert.equal(definition.getHuntRangeFor(6), 8, "and may be further than the attack reaches");
+
+  const range = (id) => core.NpcDefinition.forId(id).getHuntRange();
+  for (const id of [512, 5086, 5087]) assert.equal(range(id), 3, `level 7 dark wizard ${id}`);
+  for (const id of [510, 5088, 5089]) assert.equal(range(id), 5, `level 20 dark wizard ${id}`);
+  assert.equal(range(5938), 4, "Wallasalki");
+  assert.equal(range(2259), 4, "level 88 dagannoth");
+  for (const id of [2, 3, 4, 5, 6, 7]) assert.equal(range(id), 2, `aberrant spectre ${id}`);
+  for (const id of [13787, 13788]) assert.equal(range(id), 5, `Frost Nagua ${id}`);
+  assert.equal(range(796), 7, "locust rider: further than its six-tile shot");
+});
+
+test("a level 7 dark wizard takes a player three tiles away, not four", (t) => {
+  const x = FIELD.x, y = FIELD.y;
+  const wizard = scene(t, {
+    npcId: 5086,
+    spawn: new core.Location(x, y, 0),
+    playerAt: new core.Location(x, y - 4, 0),
+  });
+  assert.equal(core.CombatFactory.getMethod(wizard.npc).attackDistance(wizard.npc), 10, "it casts from ten tiles");
+  NpcAggression.runAggression(wizard.player, [wizard.npc]);
+  assert.equal(wizard.npc.getCombat().getTarget(), null, "four tiles is beyond its hunt range");
+  wizard.player.setLocation(new core.Location(x + 3, y - 3, 0));
+  NpcAggression.runAggression(wizard.player, [wizard.npc]);
+  assert.equal(wizard.npc.getCombat().getTarget(), wizard.player, "three tiles (Chebyshev) is inside it");
+});
+
+test("a magic NPC without its own hunt range still hunts as far as it can cast", (t) => {
+  const x = FIELD.x, y = FIELD.y;
+  const UNMEASURED = 2058; // Dark wizard (level 11): no huntRange entry
+  assert.equal(core.NpcDefinition.forId(UNMEASURED).getHuntRangeFor(10), 10);
+  const wizard = scene(t, {
+    npcId: UNMEASURED,
+    spawn: new core.Location(x, y, 0),
+    playerAt: new core.Location(x, y - 10, 0),
+  });
+  NpcAggression.runAggression(wizard.player, [wizard.npc]);
+  assert.equal(wizard.npc.getCombat().getTarget(), wizard.player);
+});
+
+// Thrower trolls throw from up to eight tiles on the tick they turn (docs/npc-hunt-range.md): the
+// hunt range and the attack range are both 8, so a troll never holds a player it cannot hit.
+test("a thrower troll takes and can hit a player eight tiles away, not nine", (t) => {
+  const THROWER = core.NpcIdentifiers.THROWER_TROLL_6;
+  const definition = core.NpcDefinition.forId(THROWER);
+  for (const id of [4135, 4136, 4137, 4138, 4139]) {
+    assert.equal(core.NpcDefinition.forId(id).getHuntRange(), 8, `thrower ${id} hunt range`);
+    assert.equal(core.NpcDefinition.forId(id).getAttackRange(6), 8, `thrower ${id} attack range`);
+  }
+  assert.equal(definition.getHuntRangeFor(8), 8);
+
+  const x = FIELD.x, y = FIELD.y;
+  const troll = scene(t, {
+    npcId: THROWER,
+    spawn: new core.Location(x, y, 0),
+    playerAt: new core.Location(x - 9, y, 0),
+  });
+  const method = core.CombatFactory.getMethod(troll.npc);
+  assert.equal(method.attackDistance(troll.npc), 8);
+  assert.equal(core.CombatRange.attackDistance(troll.npc, method, troll.player), 8);
+  NpcAggression.runAggression(troll.player, [troll.npc]);
+  assert.equal(troll.npc.getCombat().getTarget(), null, "nine tiles is beyond its hunt range");
+
+  troll.player.setLocation(new core.Location(x - 8, y + 4, 0));
+  NpcAggression.runAggression(troll.player, [troll.npc]);
+  assert.equal(troll.npc.getCombat().getTarget(), troll.player, "eight tiles (Chebyshev) is inside it");
+  assert.equal(core.CombatRange.canReach(troll.npc, method, troll.player), true, "and it can throw from there");
+});
+
+test("an NPC without an attack range keeps its combat method's reach", (t) => {
+  const definition = new core.NpcDefinition();
+  assert.equal(definition.getAttackRange(6), 6);
+  assert.equal(definition.getAttackRange(10), 10);
+  definition.setAttackRange(8);
+  assert.equal(definition.getAttackRange(6), 8);
+  const wizard = scene(t, { npcId: 5086 });
+  assert.equal(core.CombatFactory.getMethod(wizard.npc).attackDistance(wizard.npc), 10, "dark wizard: magic, no entry");
+  const horror = scene(t, { npcId: core.NpcIdentifiers.JUNGLE_HORROR_3 });
+  assert.equal(core.CombatFactory.getMethod(horror.npc).attackDistance(horror.npc), 1, "melee is untouched");
+});
+
 test("a jungle horror hunts a player five tiles away but not six", (t) => {
   const x = FIELD.x, y = FIELD.y;
   const horror = scene(t, {
@@ -579,6 +671,84 @@ test("in single-combat, only one hunter engages the player", (t) => {
   NpcAggression.runAggression(s.player, [s.npc, second]);
   assert.equal(s.npc.getCombat().getTarget(), s.player);
   assert.equal(second.getCombat().getTarget(), null, "the second hunter leaves the player to the first");
+});
+
+// #6922: on main, three chaos druids took the player within 4 ticks of arriving and stood around them,
+// refused. Ours: the Wiki's single-way rule (one monster at a time) read as holding from when a hunter takes the
+// player, before its first hit starts the PJ timer.
+test("in single-combat, a hunter that took the player on an earlier tick still holds them", (t) => {
+  const at = (dx, dy) => new core.Location(FIELD.x + dx, FIELD.y + dy, 0);
+  const s = scene(t, { spawn: at(0, 2) });
+  const second = secondHunter(t, MUGGER, at(2, 0));
+  s.player.getLocalNpcs = () => [s.npc, second];
+  assert.equal(AreaManager.inMulti(s.player), false, "the field is single-combat");
+
+  NpcAggression.process(s.player);
+  assert.equal(s.npc.getCombat().getTarget(), s.player);
+  assert.equal(s.player.getCombat().getAttacker(), null, "no hit has landed yet");
+
+  NpcAggression.process(s.player);
+  assert.equal(second.getCombat().getTarget(), null, "the next tick, the second hunter still leaves the player alone");
+
+  s.npc.setHitpoints(0);
+  NpcAggression.process(s.player);
+  assert.equal(second.getCombat().getTarget(), s.player, "once the first dies, the next one engages");
+});
+
+// A hunter that never reaches the player (behind a rock) must not keep every other hunter off them; the hold
+// lasts the PJ timer's 8 ticks from when it took them.
+test("in single-combat, a hunter that cannot reach the player holds them for 8 ticks only", (t) => {
+  const at = (dx, dy) => new core.Location(FIELD.x + dx, FIELD.y + dy, 0);
+  const s = scene(t, { spawn: at(0, 3) });
+  s.npc.getMovementQueue().setBlockMovement(true);
+  const second = secondHunter(t, MUGGER, at(2, 2));
+  s.player.getLocalNpcs = () => [s.npc, second];
+
+  NpcAggression.process(s.player);
+  assert.equal(s.npc.getCombat().getTarget(), s.player, "the stuck hunter takes the player");
+  s.ticks(7);
+  NpcAggression.process(s.player);
+  assert.equal(s.player.getCombat().getAttacker(), null, "it never reached them");
+  assert.equal(second.getCombat().getTarget(), null, "7 ticks on, it still holds them");
+  s.ticks(1);
+  NpcAggression.process(s.player);
+  assert.equal(second.getCombat().getTarget(), s.player, "8 ticks on, the next hunter takes them");
+});
+
+// #6922, rsprox capture (rev 243, Edgeville Dungeon chaos druids): the druid the player switched away from (tick
+// 192) kept walking after them, was beside them at 198 and gave them up at 199.
+test("in single-combat, a hunter whose player another takes walks in and gives up the tick after arriving", (t) => {
+  const at = (dx, dy) => new core.Location(FIELD.x + dx, FIELD.y + dy, 0);
+  const s = scene(t, { spawn: at(0, 3) });
+  const other = secondHunter(t, MUGGER, at(5, 5));
+  s.player.getLocalNpcs = () => [s.npc];
+  NpcAggression.process(s.player);
+  assert.equal(s.npc.getCombat().getTarget(), s.player, "the hunter takes the player");
+  s.player.getCombat().setUnderAttack(other);
+
+  const adjacent = () => s.npc.getLocation().getDistance(s.player.getLocation()) <= 1;
+  let ticks = 0;
+  while (!adjacent() && ticks++ < 10) {
+    s.tick();
+    assert.equal(s.npc.getCombat().getTarget(), s.player, `still walking in (tick ${ticks})`);
+  }
+  assert.ok(adjacent(), "it walked up beside the player");
+  s.tick();
+  assert.equal(s.npc.getCombat().getTarget(), null, "and gave them up the tick after it arrived");
+  assert.equal(s.player.getHitpoints(), s.player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS), "without attacking");
+});
+
+test("in single-combat, a refused hunter that stops short of the player gives them up", (t) => {
+  const at = (dx, dy) => new core.Location(FIELD.x + dx, FIELD.y + dy, 0);
+  const s = scene(t, { spawn: at(0, 3) });
+  const other = secondHunter(t, MUGGER, at(5, 5));
+  s.player.getLocalNpcs = () => [s.npc];
+  NpcAggression.process(s.player);
+  assert.equal(s.npc.getCombat().getTarget(), s.player);
+  s.npc.getMovementQueue().setBlockMovement(true);
+  s.player.getCombat().setUnderAttack(other);
+  s.tick();
+  assert.equal(s.npc.getCombat().getTarget(), null, "it can't step, so it gives up instead of standing there");
 });
 
 test("in single-combat, an always-multi hunter still engages after a single-combat one", (t) => {

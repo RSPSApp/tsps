@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
-const { directionOf, pairSpawns, changesFor } = require("../scripts/npc-spawn-refine.cjs");
+const { directionOf, pairSpawns, changesFor, widestRanges } = require("../scripts/npc-spawn-refine.cjs");
 
 const site = (fields) => ({ id: 1, display: "Guard", x: 10, y: 10, z: 0, labels: [], watched: 10, still_share: 1, facing: "south", facing_share: 1, ...fields });
 
@@ -74,15 +74,28 @@ test("the Shayzien drill formation stands still: the rows face north, the Drill 
 
 test("an NPC that walks and can't be attacked gets the range its sightings stayed in, never wider", () => {
   const spawn = { id: 1, name: "Bartender", x: 10, y: 10, level: 0 };
-  const walking = (fields) => site({ still_share: 0.12, range_p90: 2, ...fields });
+  const walking = (fields) => site({ still_share: 0.12, range_p90: 1, range_max: 2, ...fields });
   assert.deepEqual(changesFor(spawn, walking({}), { attackable: false }), { wanderRadius: 2 }, "the default 5 tightens to 2");
-  assert.deepEqual(changesFor(spawn, walking({ range_p90: 0 }), { attackable: false }), { wanderRadius: 1 }, "a walker keeps at least 1");
+  assert.deepEqual(changesFor(spawn, walking({ range_max: 0 }), { attackable: false }), { wanderRadius: 1 }, "a walker keeps at least 1");
   assert.deepEqual(changesFor({ ...spawn, wanderRadius: 2 }, walking({}), { attackable: false }), {}, "already there");
   assert.deepEqual(changesFor({ ...spawn, wanderRadius: 1 }, walking({}), { attackable: false }), {}, "never widened");
-  assert.deepEqual(changesFor(spawn, walking({ range_p90: 9 }), { attackable: false }), {}, "never past the default either");
+  assert.deepEqual(changesFor(spawn, walking({ range_max: 9 }), { attackable: false }), {}, "never past the default either");
   assert.deepEqual(changesFor(spawn, walking({}), { attackable: true }), {}, "a monster's sightings include chases");
   assert.deepEqual(changesFor(spawn, walking({ labels: ["unnamed"] }), { attackable: false }), { wanderRadius: 2 }, "a nameless multinpc parent (Aubury)");
   assert.deepEqual(changesFor(spawn, walking({ labels: ["roaming"] }), { attackable: false }), {});
+});
+
+test("rerunning the wander step keeps radii measured from the widest ground covered", () => {
+  const gull = { id: 1, name: "Gull", x: 10, y: 10, level: 0, wanderRadius: 8 };
+  const walking = (fields) => site({ still_share: 0.12, ...fields });
+  const sites = [walking({ range_p90: 5, range_max: 8 }), walking({ x: 40, range_p90: 3, range_max: 4 })];
+  const widest = widestRanges(sites).get(1);
+  assert.equal(widest, 8);
+  for (const each of sites) {
+    assert.deepEqual(changesFor(gull, each, { attackable: false, widest }), {}, "a little-watched site doesn't narrow it either");
+  }
+  assert.deepEqual(changesFor(gull, walking({ range_p90: 5 }), { attackable: false }), {}, "no range_max: a percentile narrows nothing");
+  assert.equal(widestRanges([walking({ range_max: 30, labels: ["roaming"] })]).size, 0, "labelled sites don't count");
 });
 
 test("the Blue Moon Inn bartender and Aubury stay in their rooms (#1706)", () => {

@@ -291,8 +291,9 @@ class Run {
     completions[number] = (completions[number] ?? 0) + 1;
     player.setAttribute(Common.data.attributes.completions, completions);
     player.sendMessage(Common.message("completed", { floor: number, count: completions[number] }));
-    // "hallowed-sepulchre:floor-completed" { player, floor }: a floor done (a league's "Complete floor 3").
-    Common.api?.emitCustomEvent?.("hallowed-sepulchre:floor-completed", { player, floor: number });
+    // "hallowed-sepulchre:floor-completed" { player, floor, time }: a floor done (a league's "Complete floor 3");
+    // `time` is the whole run so far in ticks ("Complete the Hallowed Sepulchre in 6:30").
+    Common.api?.emitCustomEvent?.("hallowed-sepulchre:floor-completed", { player, floor: number, time: this.spent });
     if (timed) {
       const pbs = Common.record(player, "pbs");
       const time = this.floorSpent;

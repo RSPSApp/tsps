@@ -144,6 +144,35 @@ function grant(player, relic) {
   }
 }
 
+/** A Grid Master perk's relic: Raging Echoes' catalog's, or else Trailblazer Reloaded's. */
+function perkRelic(key) {
+  return [Common.GRID_EFFECT_LEAGUE, 4]
+    .flatMap((type) => Common.catalog(type)?.tiers.flatMap((tier) => tier.relics) ?? [])
+    .find((relic) => relic.key === key);
+}
+
+/** `league:relic-items` { relic: key } -> items: what that perk hands out, for a tutor to give back. */
+function perkItems(query) {
+  const found = perkRelic(query?.relic);
+  if (found) query.items = grantedItems(found);
+}
+
+/**
+ * `league:grant-relic` { player, relic: key } -> found: a Grid Master perk just claimed hands out
+ * its relic's items (the inventory, else the bank), taken from Raging Echoes' catalog or else
+ * Trailblazer Reloaded's, and tells the relic's listeners (`league:relic-unlocked`).
+ */
+function grantPerk(request) {
+  const { player } = request ?? {};
+  if (!player || Common.gridPerks(player) === null) return;
+  const found = perkRelic(request.relic);
+  request.found = found !== undefined;
+  if (!found) return;
+  if (canDeliver(player, found)) grant(player, found);
+  else for (const id of grantedItems(found)) player.getInventory().forceAdd(player, new (Common.core.Item)(id, 1));
+  Common.api.emitCustomEvent("league:relic-unlocked", { player, league: Common.GRID_EFFECT_LEAGUE, relic: found.key });
+}
+
 /**
  * What a cache-read league says after an unlock, as captured (237/01098): "Congratulations, you've
  * unlocked a new Relic: ..." and, for each item it gave, the item box "You receive an Evil eye.".
@@ -303,7 +332,30 @@ function reset(player) {
   Common.api.emitCustomEvent("league:relics-reset", { player, league: Common.leagueOf(player) });
 }
 
+/** Ordinary items a relic also hands out (Trailblazer Reloaded's rune pouch) keep their own death rule. */
+const NOT_RELIC_ITEMS = new Set(["rune pouch"]);
+
+/**
+ * A league's relic items are never lost on death (rsprox 1161, 1156: the Evil eye and the Arcane grimoire;
+ * 1749: the Crystal of Echoes and the Clue compass, all beyond the kept count), so a grave never holds one
+ * for the Leagues Tutor to hand out a second. Matched by name too: another form of the item is the same item.
+ */
+function keepRelicItem(event) {
+  const type = Common.leagueOf(event.player);
+  if (type === null || event.keep === false) return;
+  const { ItemDefinition } = Common.core;
+  const nameOf = (id) => String(ItemDefinition.forId(id)?.getName?.() ?? "").toLowerCase();
+  const ids = Common.catalog(type).tiers.flatMap((tier) => tier.relics).flatMap(grantedItems);
+  const id = event.item.getId();
+  const name = nameOf(id);
+  if (NOT_RELIC_ITEMS.has(name)) return;
+  if (ids.includes(id) || (name !== "" && ids.some((granted) => nameOf(granted) === name))) event.keep = true;
+}
+
 module.exports = function attach(api) {
+  api.onShouldKeepItemOnDeath(keepRelicItem);
+  api.onCustomEvent("league:grant-relic", grantPerk);
+  api.onCustomEvent("league:relic-items", perkItems);
   api.persistAttribute(Common.RELICS_ATTRIBUTE, {});
   api.persistAttribute(Common.RELOADED_ATTRIBUTE, null);
   api.onCustomEvent("league:login", login);

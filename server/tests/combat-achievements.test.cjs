@@ -85,6 +85,13 @@ function createPlayer({ freeSlots = 28 } = {}) {
 
 const named = (name) => Data.taskNamed(name);
 
+test("Into the Den of Giants is the cache's conditioned Giants task, left to its area unit", () => {
+  const task = named("Into the Den of Giants");
+  assert.equal(task.id, 398);
+  assert.equal(task.monster.name, "Giants");
+  assert.equal(task.killCount, null, "conditioned on the Giants' Den");
+});
+
 test("the tasks come from the cache: 655 in six tiers, thresholds as captured live", () => {
   assert.equal(Data.tasks().size, 655);
   assert.deepEqual(Data.tiers().map((tier) => tier.name), ["Easy", "Medium", "Hard", "Elite", "Master", "Grandmaster"]);
@@ -217,6 +224,7 @@ test("kill counts: the Nightmare, Phosani's Nightmare and the Hueycoatl count on
     ["Nightmare, The", "The Nightmare", "The Nightmare"],
     ["Phosani's Nightmare", "Phosani's Nightmare", "Phosani's Nightmare"],
     ["Hueycoatl, The", "The Hueycoatl", "Hueycoatl, The"],
+    ["Zalcano", "Zalcano", "Zalcano"],
   ]) {
     const player = createPlayer();
     const monster = Data.monsterNamed(monsterName);
@@ -335,6 +343,26 @@ test("fights: a rule reads how the monster died", () => {
   Fights.onNpcDeath({ npc, killer: player, damagers: [player] });
   assert.equal(Progress.isComplete(player, named("Claw Clipper").id), true);
   assert.equal(Progress.isComplete(player, named("Hide Penetration").id), true);
+});
+
+test("Preparation Is Key: a poison splat during the Bryophyta kill fails it", () => {
+  const killed = (poison) => {
+    const player = createPlayer();
+    player.getFightType = () => ({ getBonusType: () => 0 });
+    player.getEquipment = () => ({ getItems: () => [] });
+    let splats = 0;
+    player.getCombat = () => ({ getHitQueue: () => ({ getPoisonSplatCount: () => splats }) });
+    const npc = { isNpc: () => true, isPlayer: () => false, getId: () => 8195,
+      getHitpoints: () => 1, getMaxHitpoints: () => 115,
+      getCombat: () => ({ getHitQueue: () => ({ getQueuedDamage: () => 0 }) }),
+      getCurrentDefinition: () => ({ getName: () => "Bryophyta" }) };
+    Fights.onDealt({ player, target: npc, hit: { getCombatType: () => 0, getTotalDamage: () => 1 } });
+    splats = poison;
+    Fights.onNpcDeath({ npc, killer: player, damagers: [player] });
+    return Progress.isComplete(player, named("Preparation Is Key").id);
+  };
+  assert.equal(killed(0), true, "no poison damage: completes");
+  assert.equal(killed(1), false, "one poison splat: does not complete");
 });
 
 /** An NPC and a hit for the fight tracker. */

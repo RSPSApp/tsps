@@ -1,21 +1,92 @@
 ---
 quest: Desert Treasure I
 key: desert_treasure_i
-status: untested
-tested:
-tester:
-model:
-commit:
-cache:
-start:
-travel:
+status: passed-with-issues
+tested: 2026-12-07
+tester: agent
+model: claude-opus-5-5
+commit: 62be69bb904b
+cache: osrs-242_2026-11-03
+start: fresh
+travel: travel_to
 ---
 
 # Desert Treasure I
 
-Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
+A 2026-12-06/07 agent run completed the quest from a fresh quest state with player tools only, Quest
+Helper as the route and no teleport, item or stage command after the start. Quest Helper lost track of
+the diamond hunt and of the early stages; those findings are fixed below and checked live in game. The
+bosses' own mechanics and a few transcript branches are still missing.
 
 ## Findings
+
+- **fixed** The diamond hunt's sub-quest varbits were never sent (373 Malak, 376 Fareed killed, 377 Kamil
+  killed, 383 Rasolo and Damis, 384 the bandit chest, 386 Fareed's gate), so Quest Helper stayed on "Enter
+  the smokey well" from Fareed's death to the last diamond. They are now sent from the quest's state, and
+  again at login.
+- **fixed** The stage values differed from the ones Quest Helper reads from varbit 358: Terry's first talk
+  left stage 1, the translation set 2 (Quest Helper's "talk to Terry again"), and the obelisks stayed at 12
+  ("place the diamonds") with all four placed. Stages now follow Quest Helper (2 etchings given, 4
+  translation, 5 delivered, 6 agreed, 7 drink bought, 8 sent to Eblis, 12 all four diamonds earned, 13
+  all placed, 14 inside); saves from the earlier values move over once at login.
+- **fixed** After a relog the obelisks lost their diamonds: the login bootstrap rewrites varp 440 after the
+  login hooks. The column varbits are sent again once it completes.
+- **fixed** Azzanadra's portal (6550, shown as Portal 6551 at stage 15) did nothing; Use now leads out to
+  3233,2887 by the back tunnel, as the live transport table has it.
+- **open** The bosses' own mechanics are not modelled: their spell immunities, Fareed's weapon drop,
+  smoke damage without a facemask in the Smoke Dungeon and its
+  torches burning out. Only the transcript's messages exist.
+- **open** No Stranger encounter, no scrying view through the mirrors, no Translation Read text.
+- **fixed** The generated drop table mapped the Shadow diamond to Damis' first form 682 as well as 683:
+  the dumper ignored the Wiki row's `dropversion=Second form`. The regenerated import gives the table to
+  683 only, and `npc-drop-overrides.json` removes 683's copy because the quest drops the diamond itself
+  ([npc-drops.md](../../npc-drops.md#a-rows-own-drop-version)).
+- **fixed** The Shadow Dungeon's ladder landed in a one-tile rock pocket (2688,5088) and its exit was an
+  invented ladder behind the same rock; the Smokey well landed away from the dungeon's own rope and
+  exited by another invented ladder. They now use the live transport table's tiles (2630,5071 and the
+  dungeon ladder 6450 to 2547,3422; 3206,9379 and the rope 6439 to 3310,2961).
+- **fixed** The Ice Path ledge landed outside the path (2840,3806,1) and the ice gate outside the bridge
+  walls (2854,3810,2), so the second frozen troll was unreachable. They land at 2838,3803,1 and
+  2851,3810,2, inside Quest Helper's `icePath` and `iceBridge` zones.
+- **fixed** Smashing a frozen troll removed the world block for every player and spawned the parent
+  outside the bridge; the ice cave's entrance was deregistered instead of thawing. Both now follow the
+  cache's varbits per player (380/381, 378), as do the troll child (382), the mirrors (392), the Smoke
+  Dungeon torches (360-363) and Azzanadra's chamber spawn (1973).
+- **fixed** Kamil, Damis, Dessous and Fareed were permanent world spawns that anyone could kill, and
+  Damis' split spawned an unowned second form. Each is now raised owner-only for the fighting player at
+  the Wiki's trigger and removed when they leave; Damis' first form no longer drops a Shadow diamond.
+- **fixed** Eblis took everything on one item and ignored noted items; Rasolo replayed his introduction
+  and never replaced a lost ring; Malak's opening never played and a full inventory lost the Blood
+  diamond; the chest, the burnt chest and the bridge gate lost items or skipped transcript lines; the
+  obelisks did not check 50 Magic; the Ancient staff was given at completion instead of sold by Eblis
+  for 80,000 coins.
+
+- **fixed** (review of [#7475](https://github.com/RSPSApp/tsps/pull/7475)) The warm key opened Fareed's
+  gate on every entry and was never used up. It is now taken on the first unlock and the gate stays open
+  (varbit 386, sent again at login); the burnt chest then says "There is nothing inside the chest." (Wiki,
+  Warm key and Fareed). A full inventory drops the key on the ground instead of refusing it (Wiki).
+- **fixed** (review) The bandit chest always opened. Each of its three locks now opens with the Wiki's
+  chance (52/256 at Thieving 1 to 128/256 at 99, linear); a failure plays the transcript's lines, snaps the
+  lockpick, hits for 2-3 and may poison (6). The Wiki gives no poison chance; one in two is used. Opening
+  gives 150 Thieving XP, and Rasolo must have been spoken to first ("These bandits are hostile enough
+  without me trying to rob them!" until then, the Wiki's line for the chest without a reason to rob it).
+- **fixed** (review) Stage 12 came with the first diamond placed; it now comes with the fourth diamond
+  earned (Fareed and Damis dead, Malak's and the troll child's hand-overs), as live does, with "I should
+  make sure I have all four diamonds with me before speaking to Eblis again."
+- **fixed** (review) The first try at the ice gate is the troll child's lines alone; the next squeezes
+  through (Wiki). After the second frozen troll is smashed, the parents' talk starts, they take the player
+  back beside the child, and the child hands the Ice diamond over on his "Here ya go!".
+- **fixed** (review) Damis appears when the Ring of visibility is put on inside his area (Wiki); the
+  mirrors stay up after the quest (Wiki, Eblis); Rasolo's earlier question no longer turns his wares'
+  Yes/No into an answer to his bargain; Kamil's area says "You can feel an evil presence nearby..."
+  (Wiki); the Smokey well warns of the smoke once during the hunt, then "You climb down the well.".
+- **fixed** (review) Ruantun makes the pot only after Malak has told the player how to kill Dessous
+  (Wiki; varbit 373 is 1 when met, 2 when told); Malak takes the pots from the bank too, and again when a
+  lost Blood diamond is reclaimed (Wiki); varbit 383 is 4 once Damis' first form is dead (live).
+- **fixed** (second review) A boss was taken away only after a check that threw while the boss was dying
+  (`isDying` is a field; the method is `isDyingFunction()`), so a player who logged out or left during the
+  death of Damis' first form left his second form standing. A dying boss is now left to die, the rest are
+  taken away, and no fresh boss rises in the place of a dying one.
 
 - **Fixed** exterior Pyramid entrance Open ([#2163](https://github.com/RSPSApp/tsps/issues/2163)).
   The two top entrance leaves remain outdoor passages, separate from Ladder6497 and
@@ -42,6 +113,41 @@ Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
   or visual rendering check; the quest's overall status remains untested.
 
 ## Runs
+
+### 2026-12-07 · agent · claude-opus-5-5
+
+- **Start:** a fresh quest state (stage 0, no quest attributes, nothing of the quest in the bank,
+  inventory, equipment, grave or Death's office) on an account with the requirements met; supplies
+  spawned and `::tele` to Bedabin Camp before the start. Main `62be69bb904b` with the Desert Treasure I
+  change of this PR, before its Quest Helper fixes. One logout and relog at stage 11, for a pause.
+- **Route:** Asgarnia Smith to Azzanadra, following Quest Helper, with player tools only and no `::tele`,
+  `::item` or stage command after the start: jewellery teleports, the Shantay gate, magic carpet, ferry,
+  Entrana boat and the quest's own wells, ropes, cave, ledge, gates and ladders. Smoke, Ice, Blood and
+  Shadow diamonds in that order. One death to Fareed, recovered through the grave and the burnt chest.
+- **Result:** varbit 358 = 15; +3 quest points; +20,000 Magic XP, once. Praying at the altar switches to
+  the Ancient spellbook. Eblis sells the Ancient staff for 80,000 coins. Relog kept the stage and the ice
+  varbits.
+- **Quest Helper fixes checked live afterwards,** with the state set before each check: a save at the
+  earlier stage 3 moved to 5 at login; Terry's two talks gave stages 2 and 4; at stage 11 Quest Helper
+  followed Fareed, Rasolo's bargain and ring, Damis and Malak; the first diamond gave 12, the fourth 13,
+  and the obelisks kept their diamonds over a relog; the portal led out at stage 15. Quest Helper agreed
+  with the stage at every check.
+- **Not checked:** the chests with a full inventory in game; Rasolo's replacement ring in game; two
+  players on the ice bridge.
+
+### 2026-12-03 · agent · claude-opus-5-5
+
+- **Start:** an account with the requirements met; not a fresh account. Run on main `99bbfe5f8` with the
+  fixes above applied in rounds, then re-run end to end.
+- **Route:** Asgarnia Smith to the reward scroll with the agent MCP's player tools; no `::quest` stage
+  was set. Not protocol travel: `::tele` between regions, ingredients and supplies spawned, `::mortal`
+  for the four bosses. The Shadow Dungeon, Smokey well, ice cave, Ice Path, ice bridge, pyramid entry
+  and ladders were all walked.
+- **Result:** completed. Two deaths exercised the recovery paths: Malak gave the Blood diamond again, the
+  burnt chest a new key, the gate the Smoke diamond, and the Shadow diamond reappeared on re-entry.
+- **Not checked:** the last fixes (Rasolo's in-quest ring, the warm key used on Fareed's gate, Damis'
+  leash, the burnt chest with a full inventory) have offline tests only; two players on the ice bridge;
+  whether the client shows a boss's line on the tick it is raised.
 
 ### 2026-11-03 — bounded native ladder regression
 

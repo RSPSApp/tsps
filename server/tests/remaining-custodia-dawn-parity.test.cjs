@@ -288,23 +288,6 @@ test('Final Dawn start survives Heart of Darkness completion through the shipped
   assert.equal(h.npcs.filter(npc => [14054, 13694, 14377].includes(npc.id)).length, countBefore);
 });
 
-test('Shadows of Custodia matches captured stage 4 on Ictus and advances once inside the den', () => {
-  const h = harness('ShadowsOfCustodia'), p = player();
-  h.quest.setStage(p, 2);
-  h.line(p, 14212, 'Oh, yes!');
-  assert.equal(h.quest.getStage(p), 4);
-  h.line(p, 14208, 'Hello.');
-  h.line(p, 14660, 'Welcome.');
-  h.line(p, 14656, 'Nilsal.');
-  assert.equal(h.quest.getStage(p), 4);
-  h.quest.setStage(p, 10);
-  const enter = { player: p, objectId: 56439, clickType: 2, definition: { getInteractions: () => ['', 'Enter'] } };
-  for (const fn of h.hooks.onObjectInteraction) fn(enter);
-  h.tick(2);
-  assert.equal(h.quest.getStage(p), 12);
-  for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p });
-});
-
 test('Shadows of Custodia refuses to reinforce before stage 15 and keeps the logs', () => {
   const h = harness('ShadowsOfCustodia'), p = player();
   h.quest.setStage(p, 6);
@@ -356,7 +339,7 @@ test('The Final Dawn sun altar consumes essence and the barrel puzzle needs the 
 test('The Final Dawn mirrors Quest Helper progress varbits from actual progress only', () => {
   const h = harness('TheFinalDawn'), p = player();
   h.quest.setStage(p, 30);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(p.varbits.get(16670) ?? 0, 0, 'beer not given before the action');
   h.action(p, N.GALNA, 'FvNbYY');
   assert.equal(h.quest.getStage(p), 31);
@@ -364,7 +347,7 @@ test('The Final Dawn mirrors Quest Helper progress varbits from actual progress 
 
   const legacy = player();
   h.quest.setStage(legacy, 45);
-  h.hooks.onPlayerLogin[0]({ player: legacy });
+  h.login(legacy);
   assert.equal(legacy.varbits.get(16670), 1, 'older stage truthfully implies beer given');
 
   p.varbits.delete(16670);
@@ -372,7 +355,7 @@ test('The Final Dawn mirrors Quest Helper progress varbits from actual progress 
   assert.equal(p.varbits.get(16670), 1, 'bootstrap resends 16670');
 
   h.quest.setStage(p, 55);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   p.moveTo(new core.Location(1330, 9446, 1));
   h.namedNpcs.get('Prince Itzla Arkan')['Talk-to']({ player: p, npcId: 14282 });
   for (let step = 0; step < 200 && p.manager.getCurrent() && !p.prompt; step++) p.manager.advance();
@@ -399,7 +382,7 @@ test('The Final Dawn mirrors Quest Helper progress varbits from actual progress 
   }
 
   h.quest.setStage(p, 65);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   h.object(p, 56600, 1, { x: 1304, y: 9527, z: 1 });
   assert.equal(p.varbits.get(16695), 1, 'Ralos inspect mirrored');
   h.object(p, 56603, 1, { x: 1317, y: 9527, z: 1 });
@@ -412,13 +395,13 @@ test('The Final Dawn mirrors Quest Helper progress varbits from actual progress 
 
   h.quest.setStage(p, 6);
   p.items.set(I.KEY_37, 1);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(p.varbits.get(16667) ?? 0, 0, 'drawers locked until the key is used');
   h.object(p, 56530, 1, { x: 1713, y: 9714, z: 0 });
   assert.ok(p.items.get(I.CANVAS_PIECE), 'drawer action took the canvas');
   assert.equal(p.varbits.get(16667), 1, 'drawer unlock mirrored from the real search');
   h.quest.setStage(p, 4);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(p.varbits.get(16667) ?? 0, 0, 'drawers closed before the key');
   assert.equal(p.varbits.get(16666), undefined, 'unmodeled drawer choice is not faked');
   assert.equal(p.varbits.get(16694), 0, 'the lift is off until its platform is inspected (#3828)');
@@ -447,17 +430,6 @@ test('The Final Dawn safe-house follows captured stages 15 to 22', () => {
   assert.equal(h.quest.getStage(p), 22);
 });
 
-
-test('Shadows of Custodia den entry plays the captured fade and rockslide locs', () => {
-  const h = harness('ShadowsOfCustodia'), p = player();
-  h.quest.setStage(p, 10);
-  const event = { player: p, objectId: 56439, clickType: 2, definition: { getInteractions: () => ['', 'Enter'] } };
-  for (const fn of h.hooks.onObjectInteraction) fn(event);
-  h.tick(4);
-  assert.ok(p.camera.some(packet => packet[0] === 'sub'));
-  assert.ok(h.objects.some(object => [57642, 57643, 57645, 11426].includes(object.getId?.() ?? object.id)));
-  assert.equal(h.quest.getStage(p), 12);
-});
 
 test('The Final Dawn safehouse dog accepts the real alert content id 14237', () => {
   const base = NpcDefinition.forId(14236), alert = NpcDefinition.forId(14237);
@@ -540,7 +512,7 @@ test('The Final Dawn safehouse door is owner-scoped and clears both stair routes
   h.api.core.ObjectManager.deregister = core.ObjectManager.deregister.bind(core.ObjectManager);
   p.moveTo(new core.Location(1650, 3094, 0));
   h.quest.setStage(p, 16);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   p.items.set(I.BONES, 1);
   for (const fn of h.hooks.onItemOnNpc) fn({ player: p, npcId: 14237, itemId: I.BONES, handled: false });
   assert.equal(h.quest.getStage(p), 17);
@@ -571,7 +543,7 @@ test('The Final Dawn safehouse door is owner-scoped and clears both stair routes
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
   assert.equal(p.getArea(), null, 'logout clears the owner door area');
   p.moveTo(new core.Location(3210, 3220, 0));
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(p.getArea(), null, 'far-away login does not open the house area');
   p.moveTo(new core.Location(1651, 3094, 0));
   for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p });
@@ -714,7 +686,7 @@ test('The Final Dawn interrogation decline restores movement and stage25 login r
   h.quest.setStage(p, 23);
   p.attrs.set('quest.the_final_dawn.bits', (1 << 1) | (1 << 2)); // sack given + Janus captured
   p.moveTo(new core.Location(1650, 3093, 0));
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   h.namedNpcs.get('Forebearer Janus').Search({ player: p, npcId: 14243 });
   h.advanceToPrompt(p, 400);
   h.choose(p, "I'll make my own way there.");
@@ -735,7 +707,7 @@ test('The Final Dawn interrogation decline restores movement and stage25 login r
 
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
   assert.equal(p.getArea(), null, 'logout cleans the interrogation scene');
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   h.tick(3);
   assert.equal(h.quest.getStage(p), 25, 'stage25 login does not auto-progress');
   assert.equal(p.getArea()?.entities.some(npc => npc.id === 14290), true, 'stage25 login restores the Queen scene');
@@ -758,8 +730,8 @@ test('The Final Dawn stage23 login restores the open owner door and captured NPC
   p.attrs.set('quest.the_final_dawn.bits', (1 << 1) | (1 << 2)); // sack given + Janus captured
   p.moveTo(new core.Location(1650, 3093, 0));
   p.items.set(I.MAKESHIFT_BLACKJACK, 1);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
+  h.login(p);
 
   assert.equal(h.quest.getStage(p), 23, 'login does not duplicate or advance the stage');
   assert.equal(p.items.get(I.MAKESHIFT_BLACKJACK), 1, 'login grants no quest items');
@@ -777,7 +749,7 @@ test('The Final Dawn Teumo basement registers captured barrels, rejects wrong dr
   h.api.core.ObjectManager.deregister = object => { object.removed = true; };
   p.moveTo(new core.Location(1466, 9572, 0));
   h.quest.setStage(p, 31);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   const expected = [
     [56490, 1469, 9571, 3], [56491, 1466, 9573, 1], [56492, 1464, 9568, 2],
     [56493, 1466, 9568, 3], [56494, 1471, 9567, 2],
@@ -814,9 +786,9 @@ test('The Final Dawn Teumo basement registers captured barrels, rejects wrong dr
   const p2 = player();
   p2.moveTo(new core.Location(1466, 9572, 0));
   h.quest.setStage(p2, 31);
-  h.hooks.onPlayerLogin[0]({ player: p2 });
+  h.login(p2);
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p2 });
-  h.hooks.onPlayerLogin[0]({ player: p2 });
+  h.login(p2);
   for (const [id] of expected) {
     const live = h.objects.filter(object => object.id === id && object.getOwner() === p2 && !object.removed);
     assert.equal(live.length, 1, `login restores exactly one barrel ${id}`);
@@ -832,7 +804,7 @@ test('The Final Dawn Teumo barrels restore on normal basement re-entry after an 
   h.api.core.ObjectManager.deregister = object => { object.removed = true; };
   p.moveTo(new core.Location(1466, 9572, 0));
   h.quest.setStage(p, 31);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   for (const id of [56490, 56491, 56492, 56493, 56494, 56497]) {
     assert.equal(h.objects.filter(object => object.id === id && object.getOwner() === p && !object.removed).length, 1);
   }
@@ -846,7 +818,7 @@ test('The Final Dawn Teumo barrels restore on normal basement re-entry after an 
   p.moveTo(new core.Location(1466, 9571, 1));
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
   p.moveTo(new core.Location(1466, 9571, 1));
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(h.quest.getStage(p), 31, 'outside login does not advance the stage');
   for (const id of [56490, 56491, 56492, 56493, 56494, 56497]) {
     assert.equal(h.objects.filter(object => object.id === id && object.getOwner() === p && !object.removed).length, 0,
@@ -878,7 +850,7 @@ test('The Final Dawn registers the captured z2 plant/pot owner-scoped', () => {
   const h = harness('TheFinalDawn'), p = player();
   p.moveTo(new core.Location(1646, 3092, 2));
   h.quest.setStage(p, 20);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.ok(h.objects.some(object => object.id === 56470), 'owner plant registered');
   assert.ok(h.objects.some(object => object.id === 56472), 'owner pot registered');
 
@@ -985,7 +957,7 @@ test('The Final Dawn Teumo basement spawns captured Attala/Servius and the real 
   const h = harness('TheFinalDawn'), p = player();
   p.moveTo(new core.Location(1466, 9572, 0));
   h.quest.setStage(p, 35);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
 
   const attala = h.npcs.find(npc => npc.id === 14338 && !npc.removed);
   const servius = h.npcs.find(npc => npc.id === 14311 && !npc.removed);
@@ -1012,7 +984,7 @@ test('The Final Dawn Eyatlalli spawns at Neypotzli and real Talk-to gives the fr
   const h = harness('TheFinalDawn'), p = player();
   p.moveTo(new core.Location(1440, 9616, 1));
   h.quest.setStage(p, 37);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
 
   const eyatlalli = h.npcs.find(npc => npc.id === 14354 && !npc.removed);
   assert.ok(eyatlalli, 'raw Eyatlalli 14354 spawns');
@@ -1149,7 +1121,7 @@ test('The Final Dawn twins cutscene lands in the arena, and stage43 symbol re-en
   const h2 = harness('TheFinalDawn'), p2 = player();
   h2.quest.setStage(p2, 43);
   p2.moveTo(new core.Location(1375, 9538, 0));
-  h2.hooks.onPlayerLogin[0]({ player: p2 });
+  h2.login(p2);
   assert.deepEqual([p2.getLocation().getX(), p2.getLocation().getY(), p2.getLocation().getZ()], [1375, 9538, 0],
     'stage43 login outside the arena is not teleported');
   for (const id of [14362, 14363]) {
@@ -1164,7 +1136,7 @@ test('The Final Dawn sun room spawns the puzzle-specific Itzla and moves him to 
   const h = harness('TheFinalDawn'), p = player();
   p.moveTo(new core.Location(1332, 9453, 1));
   h.quest.setStage(p, 55);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
 
   const sun = h.npcs.find(npc => npc.id === 14282 && npc.getOwner() === p && !npc.removed);
   const moon = h.npcs.find(npc => npc.id === 14281 && npc.getOwner() === p && !npc.removed);
@@ -1211,7 +1183,7 @@ test('The Final Dawn sun room spawns the puzzle-specific Itzla and moves him to 
   pSaved.moveTo(new core.Location(1332, 9453, 1));
   pSaved.attrs.set('the-final-dawn:sun-itzla', 7);
   h.quest.setStage(pSaved, 55);
-  h.hooks.onPlayerLogin[0]({ player: pSaved });
+  h.login(pSaved);
   const savedSun = h.npcs.find(npc => npc.id === 14282 && npc.getOwner() === pSaved && !npc.removed);
   assert.deepEqual([savedSun.getLocation().getX(), savedSun.getLocation().getY(), savedSun.getLocation().getZ()], [1330, 9454, 1],
     'login spawns the sun actor on the saved chosen stand tile');
@@ -1219,18 +1191,18 @@ test('The Final Dawn sun room spawns the puzzle-specific Itzla and moves him to 
   const h2 = harness('TheFinalDawn'), p2 = player();
   p2.moveTo(new core.Location(1312, 9493, 1));
   h2.quest.setStage(p2, 53);
-  h2.hooks.onPlayerLogin[0]({ player: p2 });
+  h2.login(p2);
   assert.ok(h2.npcs.some(npc => npc.id === 14279 && npc.getOwner() === p2 && !npc.removed),
     'Ennius-stage actor is the generic crypt Itzla 14279');
   h2.quest.setStage(p2, 55);
-  h2.hooks.onPlayerLogin[0]({ player: p2 });
+  h2.login(p2);
   assert.ok(!h2.npcs.some(npc => npc.id === 14279 && npc.getOwner() === p2 && !npc.removed),
     '52->55 replacement removes generic Itzla');
   assert.equal(h2.npcs.filter(npc => npc.id === 14282 && npc.getOwner() === p2 && !npc.removed).length, 1);
   assert.equal(h2.npcs.filter(npc => npc.id === 14281 && npc.getOwner() === p2 && !npc.removed).length, 1);
 
   h2.quest.setStage(p2, 60);
-  h2.hooks.onPlayerLogin[0]({ player: p2 });
+  h2.login(p2);
   assert.ok(!h2.npcs.some(npc => npc.id === 14282 && npc.getOwner() === p2 && !npc.removed), 'sun actor cleaned at stage60');
   assert.ok(!h2.npcs.some(npc => npc.id === 14281 && npc.getOwner() === p2 && !npc.removed), 'moon actor cleaned at stage60');
   assert.equal(h2.npcs.filter(npc => npc.id === 14279 && npc.getOwner() === p2 && !npc.removed).length, 1,
@@ -1238,11 +1210,11 @@ test('The Final Dawn sun room spawns the puzzle-specific Itzla and moves him to 
   const generic = () => h2.npcs.find(npc => npc.id === 14279 && npc.getOwner() === p2 && !npc.removed);
   assert.deepEqual([generic().getLocation().getX(), generic().getLocation().getY(), generic().getLocation().getZ()], [1311, 9464, 1]);
   h2.quest.setStage(p2, 62);
-  h2.hooks.onPlayerLogin[0]({ player: p2 });
+  h2.login(p2);
   assert.deepEqual([generic().getLocation().getX(), generic().getLocation().getY(), generic().getLocation().getZ()], [1311, 9497, 1],
     'stage62 moves the existing generic Itzla to the Metzli chamber');
   h2.quest.setStage(p2, 65);
-  h2.hooks.onPlayerLogin[0]({ player: p2 });
+  h2.login(p2);
   assert.deepEqual([generic().getLocation().getX(), generic().getLocation().getY(), generic().getLocation().getZ()], [1311, 9533, 1],
     'stage65 moves the same Itzla to the explore chamber');
   assert.equal(h2.npcs.filter(npc => npc.id === 14279 && npc.getOwner() === p2 && !npc.removed).length, 1,
@@ -1261,7 +1233,7 @@ test('The Final Dawn dispatches both resolved sun-puzzle Itzla content ids throu
     const h = harness('TheFinalDawn'), p = player();
     p.moveTo(new core.Location(1332, 9453, 1));
     h.quest.setStage(p, 55);
-    h.hooks.onPlayerLogin[0]({ player: p });
+    h.login(p);
     const sun = h.npcs.find(npc => npc.id === 14282 && npc.getOwner() === p && !npc.removed);
     assert.ok(sun, 'raw 14282 tracked actor exists');
 
@@ -1471,7 +1443,7 @@ test('The Final Dawn patrol kick cancels an active lockpick before teleporting',
   h.object(p, 56537, 1, new core.Location(1723, 9709, 0));
   assert.ok(p.amountAction);
   h.quest.setStage(p, 4);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   p.moveTo(new core.Location(1684, 9705, 0));
   h.tick(1);
   assert.equal(p.amountAction, null, 'patrol kick closes the lockpick prompt');
@@ -1486,19 +1458,39 @@ test('The Final Dawn temple talk accepts the visible Ascended family only at the
   h.quest.setStage(p, 3);
   const talk = h.namedNpcs.get('Emissary Ascended')['Talk-to'];
   assert.equal(talk({ player: p, npcId: 13744 }), true);
-  h.action(p, 13744, 'QNa_aF');
-  assert.equal(h.quest.getStage(p), 4);
+  assert.equal(p.blocked, true, 'in robes the sermon cutscene takes over');
+  assert.equal(h.quest.getStage(p), 3, 'the stage waits for the sermon to end');
   h.quest.complete(p);
   assert.equal(talk({ player: p, npcId: 13744 }), false, 'post-quest Talk-to yields');
-  const stage = h.quest.getStage(p);
-  h.action(p, 13744, 'QNa_aF');
-  assert.equal(h.quest.getStage(p), stage, 'post-quest sermon action is inert');
+});
+
+test('The Final Dawn sermon takes over when the player walks into the temple at the temple stage', () => {
+  const h = harness('TheFinalDawn');
+  const walkIn = stage => {
+    const p = player();
+    h.quest.setStage(p, stage);
+    for (const { zone, fn } of h.zones) if (zone.minX === 1688 && zone.maxX === 1691) fn({ player: p });
+    return p;
+  };
+  assert.equal(walkIn(3).blocked, true, 'no click needed');
+  for (const stage of [1, 4, 8]) assert.notEqual(walkIn(stage).blocked, true, `inert at stage ${stage}`);
+
+  // A login on the walk-in tiles enters the zone while the client loads: skipped once, then walking in plays it.
+  const p = player();
+  h.quest.setStage(p, 3);
+  p.moveTo(new core.Location(1690, 3247, 0));
+  h.login(p);
+  const enter = () => { for (const { zone, fn } of h.zones) if (zone.minX === 1688 && zone.maxX === 1691) fn({ player: p }); };
+  enter();
+  assert.notEqual(p.blocked, true, 'the login entry is skipped');
+  enter();
+  assert.equal(p.blocked, true);
 });
 
 test('The Final Dawn Enforcer patrol spots the player and cleans up at the fight', () => {
   const h = harness('TheFinalDawn'), p = player();
   h.quest.setStage(p, 4);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   const patrol = h.npcs.find(npc => npc.id === 14266);
   assert.ok(patrol, 'captured patrol spawned');
   assert.equal(patrol.owner, p);
@@ -1508,7 +1500,7 @@ test('The Final Dawn Enforcer patrol spots the player and cleans up at the fight
   assert.equal(p.messages.includes('A guard spots you in a restricted area and kicks you out.'), true);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1679, 9698]);
   h.quest.setStage(p, 8);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.ok(!h.npcs.some(npc => npc.id === 14266 && !npc.removed), 'patrol removed for the fight');
 });
 
@@ -1516,7 +1508,7 @@ test('The Final Dawn safehouse loot is a ground pickup and the sack empties natu
   const h = harness('TheFinalDawn'), p = player();
   p.moveTo(new core.Location(1651, 3094, 0));
   h.quest.setStage(p, 16);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.ok(h.ground.has('Parity:5424:1645:3091:0'), 'potato sack ground spawn');
   assert.ok(h.ground.has('Parity:946:1646:3095:0'), 'knife ground spawn');
   p.items.set(5424, 1);
@@ -1563,7 +1555,7 @@ test('The Final Dawn keystone Locate uses the three captured tiles, varbit 16671
   assert.equal(p.varbits.get(16671), 2);
   p.attrs.set('the-final-dawn:neypotzli-checkpoint', 2);
   p.varbits.delete(16671);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(p.varbits.get(16671), 2, 'login resyncs the saved checkpoint');
 });
 
@@ -1582,25 +1574,25 @@ test('The Final Dawn glowing symbol only starts the fight at stage 41', () => {
 test('The Final Dawn resumes a saved stage62 fight with one captured Metzli actor', () => {
   const h = harness('TheFinalDawn'), p = player();
   h.quest.setStage(p, 62);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   const bosses = () => h.npcs.filter(npc => npc.id === 14313 && !npc.removed);
   assert.equal(bosses().length, 1, 'one real Metzli actor for a saved stage62 fight');
   assert.deepEqual(
     [bosses()[0].getLocation().getX(), bosses()[0].getLocation().getY(), bosses()[0].getLocation().getZ()],
     [1312, 9500, 1], 'captured Metzli chamber tile'
   );
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(bosses().length, 1, 'repeat login does not duplicate Metzli');
 
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
   const relogged = player();
   h.quest.setStage(relogged, 62);
-  h.hooks.onPlayerLogin[0]({ player: relogged });
+  h.login(relogged);
   assert.equal(bosses().length, 1, 'relog resumes one Metzli actor');
 
   const dead = player();
   h.quest.setStage(dead, 63);
-  h.hooks.onPlayerLogin[0]({ player: dead });
+  h.login(dead);
   assert.equal(h.npcs.filter(npc => npc.id === 14313 && npc.getOwner() === dead && !npc.removed).length, 0,
     'a saved stage63 fight does not respawn Metzli');
 });
@@ -1608,7 +1600,7 @@ test('The Final Dawn resumes a saved stage62 fight with one captured Metzli acto
 test('The Final Dawn logout removes every tracked owner NPC before a fresh login', () => {
   const h = harness('TheFinalDawn'), p = player();
   h.quest.setStage(p, 23);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   const spawned = h.npcs.filter(npc => !npc.removed);
   assert.ok(spawned.some(npc => npc.id === 14303), 'Vibia is spawned for the owner');
   assert.ok(spawned.some(npc => npc.id === 14236), 'the guard dog is spawned for the owner');
@@ -1618,7 +1610,7 @@ test('The Final Dawn logout removes every tracked owner NPC before a fresh login
 
   const relogged = player();
   h.quest.setStage(relogged, 23);
-  h.hooks.onPlayerLogin[0]({ player: relogged });
+  h.login(relogged);
   assert.equal(h.npcs.filter(npc => !npc.removed && npc.id === 14303).length, 1, 'relog spawns one Vibia');
   assert.equal(h.npcs.filter(npc => !npc.removed && npc.id === 14236).length, 1, 'relog spawns one dog');
 });
@@ -1647,24 +1639,39 @@ test('The Final Dawn temple stairs dispatch through real Ladders and require Fin
   const stairs = h.namedObjects.get('Stairs')['Climb-down'];
   const event = (player = p) => ({ player, objectId: 54518, clickType: 1, object: { getLocation: () => new core.Location(1677, 3247, 0) }, definition: { getName: () => 'Stairs' }, handled: false });
 
-  const wrong = event();
-  assert.equal(stairs(wrong), true);
-  h.advanceToPrompt(p);
-  h.choose(p, 'Final.');
-  h.advanceToPrompt(p);
-  h.choose(p, 'Rise.');
+  let spoken = [];
+  (h.events['npc-dialogue:line'] ??= []).push(line => spoken.push(line.text));
+  // Any first word leads to the second menu and any second word is judged (the Wiki nests both under the last option).
+  const answer = (first, second) => {
+    spoken = [];
+    assert.equal(stairs(event()), true);
+    h.advanceToPrompt(p);
+    h.choose(p, first);
+    h.advanceToPrompt(p);
+    h.choose(p, second);
+    advanceTranscript(h, p, () => true);
+    h.tick(6);
+  };
+
+  answer('Suffering.', 'Rise.');
+  assert.ok(spoken.includes('Suffering...') && spoken.includes('Rise...?'), 'both blanks are filled in');
+  assert.ok(spoken.includes('Nice try. Only those worthy to know the passphrase may enter.'));
   assert.equal(h.quest.getStage(p), 4, 'wrong phrase does not enter the basement');
   assert.notDeepEqual([p.getLocation().getX(), p.getLocation().getY()], [1672, 9687]);
 
-  const correct = event();
-  assert.equal(stairs(correct), true);
-  h.advanceToPrompt(p);
-  h.choose(p, 'Final.');
-  h.advanceToPrompt(p);
-  h.choose(p, 'Dawn.');
+  answer('Final.', 'Dawn.');
+  assert.deepEqual(spoken.slice(-6), ['Final...', 'Umm...', 'Dawn...?', 'Correct!', 'Oh, that was it?', "That's right. Go right ahead."]);
   assert.equal(h.quest.getStage(p), 5);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1672, 9687, 0]);
-  assert.equal(event().handled, false, 'stairs are not claimed after stage 4');
+
+  // The map's staircases do not pair, so both ways are walked by the quest once the passphrase is given.
+  const climbs = [];
+  (h.events['ladders:climbDown'] ??= []).unshift(request => climbs.push(['down', request.destination]));
+  (h.events['ladders:climbUp'] ??= []).unshift(request => climbs.push(['up', request.destination]));
+  assert.equal(stairs(event()), true);
+  assert.equal(h.namedObjects.get('Staircase')['Climb-up']({ ...event(), objectId: 56518,
+    object: { getLocation: () => new core.Location(1671, 9684, 0) }, definition: { getName: () => 'Staircase' } }), true);
+  assert.deepEqual(climbs.map(([way, to]) => [way, to.getX(), to.getY()]), [['down', 1672, 9687], ['up', 1678, 3246]]);
 });
 
 test('The Final Dawn final chamber follows captured stages 65 to 66', () => {

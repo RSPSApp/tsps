@@ -6,18 +6,25 @@
  * no sampler (a depth texture cannot share group(1)'s filtering sampler), so hdShadow() takes its
  * 9 taps with textureLoad, matching the GLSL PCF and CLAMP_TO_EDGE reads.
  */
+import { HD_PARALLAX_WGSL } from "./hd-parallax.wgsl";
+import { HD_SHADOW_FILTER_WGSL } from "../hdShadowFilter";
+
+import { HD_SKY_VECTORS } from "../HdSky";
+import { HD_SURFACE_ENVIRONMENT_VECTORS } from "../HdSurfaceEnvironment";
+import { HD_AREA_UNIFORM_VECTORS } from "../HdSceneArea";
+import { HD_SKY_WGSL } from "./hd-sky.wgsl";
 
 export const HD_BINDINGS_WGSL = `
 struct HdUniforms {
     u_hdInverseView: mat4x4<f32>,
     u_hdShadowMatrix: mat4x4<f32>,
-    u_hdLightDirection: vec4<f32>,
+    u_hdLightDirection: vec4<f32>, // XYZ direction, underwater caustics atlas layer
     u_hdAmbient: vec4<f32>,
-    u_hdDirectional: vec4<f32>,
+    u_hdDirectional: vec4<f32>, // RGB light strength, model shading mode
     u_hdFogColor: vec4<f32>,
-    u_hdFog: vec4<f32>,          // start, end (tiles), curve exponent
+    u_hdFog: vec4<f32>,          // start, end (tiles), atmospheric density
     u_hdGroundFog: vec4<f32>,    // start, end, opacity
-    u_hdGrading: vec4<f32>,      // saturation, contrast, brightness, rim
+    u_hdSurfaceOptions: vec4<f32>, // parallax mapping, caustics, water reflections, rim
     u_hdSpecular: f32,
     u_hdShadowStrength: f32,
     u_hdLightCount: i32,
@@ -25,7 +32,18 @@ struct HdUniforms {
     u_hdLightPositions: array<vec4<f32>, 16>,
     u_hdLightColors: array<vec4<f32>, 16>,
     u_hdMist: vec4<f32>,         // mist level (tiles, y down), strength, wind x, wind z (HdMist.ts)
-    u_hdQuality: vec4<f32>,      // x = mipmapped anisotropic filtering
+    u_hdQuality: vec4<f32>,      // anisotropic filtering, model textures, ground textures, normal mapping
+    u_hdSky: array<vec4<f32>, ${HD_SKY_VECTORS}>,
+    u_hdExtraOptions: vec4<f32>, // color banding, winter theme, flat shading, independent water color
+    u_hdShadowFeatures: vec4<f32>, // filter, transparency, terrain casters, roof casters
+    u_hdFogBounds: vec4<f32>,
+    u_hdLightGridInfo: vec4<f32>, // world-tile origin x/z, indices per tile
+    u_hdWind: vec4<f32>, // phase, wind strength, angle, character count
+    u_hdWindActors: array<vec4<f32>, 50>,
+    u_hdArea: array<vec4<f32>, ${HD_AREA_UNIFORM_VECTORS}>,
+    u_hdGroundOptions: vec4<f32>, // texture blending, color blending, color-matched objects, TzHaar reskin
+    u_hdSurfaceEnvironment: array<vec4<f32>, ${HD_SURFACE_ENVIRONMENT_VECTORS}>, // water tint, caustics, underglow
+    u_hdVoid: vec4<f32>, // area enabled, cache texture layer
 };
 
 @group(1) @binding(6) var<uniform> hd: HdUniforms;
@@ -34,6 +52,7 @@ struct HdUniforms {
 @group(1) @binding(9) var u_hdShadowMap: texture_depth_2d;
 @group(1) @binding(10) var u_hdDetailTextures: texture_2d_array<f32>;
 @group(1) @binding(11) var u_hdSampler: sampler;
+@group(1) @binding(12) var u_hdLightGrid: texture_2d<f32>;
 `;
 
 /**
@@ -66,12 +85,41 @@ fn hdMistAmount(position: vec3<f32>) -> f32 {
     let banks = hdMistNoise(drift) * 0.65 + hdMistNoise(drift * 2.3 + 17.0) * 0.35;
     // Clear around the player: none within 4 tiles, full by 14 (mirrored in hd-lighting.glsl).
     let clear = smoothstep(4.0, 14.0, length(position.xz - scene.u_playerPos));
-    return clamp(low * depth * clear * mix(0.4, 1.0, banks) * ${mist}.y, 0.0, 1.0);
+    return clamp(low * depth * clear * mix(0.4, 1.0, banks) * ${mist}.y, 0.0, 1.0) * sceneFogHeight(position.y);
 }
 `;
 }
 
+export const HD_ATMOSPHERIC_FOG_WGSL = `
+fn hdAtmosphericFog(delta: vec3<f32>, drawDistance: f32, density: f32) -> f32 {
+    if (density <= 0.0) { return 0.0; }
+    let distance = length(delta.xz);
+    let linear = clamp((distance - drawDistance * 0.85) / max(drawDistance * 0.15, 1.0), 0.0, 1.0);
+    let maxDepth = min(drawDistance, 90.0);
+    let fogStart = (0.3 - 0.3 * clamp(density / 1000.0, 0.0, 1.0)) * maxDepth;
+    let airDistance = max(length(delta * vec3<f32>(1.0, 0.5, 1.0)) - fogStart, 0.0) / max(maxDepth - fogStart, 1.0);
+    return max(linear, 1.0 - exp(-airDistance * density / 100.0));
+}
+
+fn hdSceneEdgeFog(position: vec2<f32>, minEdge: vec2<f32>, maxEdge: vec2<f32>) -> f32 {
+    let edgeDistance = min(position - minEdge, maxEdge - position);
+    let nearest = min(edgeDistance.x, edgeDistance.y);
+    let rounding = 1.5 * max(0.0, (nearest + 0.01758) / max(0.01758, max(edgeDistance.x, edgeDistance.y) + 0.01758));
+    return 1.0 - clamp((nearest - rounding) / 5.0, 0.0, 1.0);
+}`;
+
 export const HD_LIGHTING_WGSL = `
+fn hdAreaVisible(tile: vec3<f32>) -> bool {
+    let count = i32(hd.u_hdArea[0].x);
+    if (count == 0) { return true; }
+    for (var i = 0; i < count; i++) {
+        let b = hd.u_hdArea[i * 2 + 1];
+        let p = hd.u_hdArea[i * 2 + 2].xy;
+        if (all(tile.xy >= b.xy) && all(tile.xy < b.zw) && tile.z >= p.x && tile.z <= p.y) { return true; }
+    }
+    return false;
+}
+
 // Unlit HD materials (lava, fire, the infernal cape) are emissive: they bypass lighting and
 // feed the HDR target above 1 so bloom catches them.
 const HD_EMISSIVE_GAIN: f32 = 2.2;
@@ -86,15 +134,43 @@ fn hdSampleTexture(layer: f32, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> v
     return textureSampleLevel(u_hdTextures, u_sampler, uv, i32(layer), 0.0);
 }
 
+fn hdVanillaBanding(color: vec3<f32>) -> vec3<f32> {
+    let value = max(color.r, max(color.g, color.b));
+    if (value <= 0.0) { return color; }
+    return color * (floor(value * 127.0) / 127.0 / value);
+}
 
-fn hdFogAmount(position: vec2<f32>) -> f32 {
-    let delta = abs(position - scene.u_playerPos);
-    let squareDist = max(delta.x, delta.y);
-    return pow(smoothstep(hd.u_hdFog.x, hd.u_hdFog.y, squareDist), hd.u_hdFog.z);
+${HD_PARALLAX_WGSL}
+
+
+${HD_SKY_WGSL}
+${HD_ATMOSPHERIC_FOG_WGSL}
+
+fn hdFogAmount(position: vec3<f32>) -> f32 {
+    if (hd.u_hdFog.z <= 0.0 || hd.u_hdFog.y <= 0.0) { return 0.0; }
+    if (scene.u_fogHeight > 0.0) {
+        let offset = position.xz - scene.u_playerPos;
+        let edgeFog = hdSceneEdgeFog(position.xz, hd.u_hdFogBounds.xy, hd.u_hdFogBounds.zw);
+        let ringFog = hdAtmosphericFog(vec3<f32>(offset.x, 0.0, offset.y), hd.u_hdFog.y, hd.u_hdFog.z);
+        return max(edgeFog, ringFog) * sceneFogHeight(position.y);
+    }
+    let camera = hd.u_hdInverseView[3].xyz;
+    let minEdge = max(hd.u_hdFogBounds.xy, camera.xz - hd.u_hdFog.y);
+    let maxEdge = min(hd.u_hdFogBounds.zw, camera.xz + hd.u_hdFog.y - 1.0);
+    return max(hdSceneEdgeFog(position.xz, minEdge, maxEdge), hdAtmosphericFog(position - camera, hd.u_hdFog.y, hd.u_hdFog.z));
 }
 
 ${hdMistWgsl("hd.u_hdMist")}
-fn hdShadow(position: vec3<f32>, normal: vec3<f32>) -> f32 {
+${HD_SHADOW_FILTER_WGSL}
+
+fn hdCastsShadow(alpha: f32, pixel: vec2<f32>) -> bool {
+    if (hd.u_hdGroundFog.w > 0.5 || hd.u_hdShadowFeatures.y < 0.5) { return alpha >= 0.5; }
+    let noise = fract(52.9829189 * fract(dot(floor(pixel), vec2<f32>(0.06711056, 0.00583715))));
+    return alpha > noise;
+}
+
+fn hdShadow(position: vec3<f32>, normal: vec3<f32>, pixel: vec2<f32>) -> f32 {
+    if (hd.u_hdShadowStrength <= 0.0) { return 1.0; }
     let size = vec2<i32>(textureDimensions(u_hdShadowMap, 0));
     // Bias in the shadow map's own units, so it holds whatever area the map covers: a texel's
     // width in tiles (the ortho's x scale) and depth per tile (its z scale, halved to 0..1).
@@ -106,7 +182,7 @@ fn hdShadow(position: vec3<f32>, normal: vec3<f32>) -> f32 {
     // Normal offset: sample a little off the surface, more the further it tilts from the sun.
     let projected = m * vec4<f32>(position + normal * (texelWorld * 1.5 * sinAngle), 1.0);
     let p = projected.xyz / projected.w * 0.5 + 0.5;
-    if (hd.u_hdShadowStrength == 0.0 || any(p < vec3<f32>(0.0)) || any(p > vec3<f32>(1.0))) {
+    if (any(p < vec3<f32>(0.0)) || any(p > vec3<f32>(1.0))) {
         return 1.0;
     }
     // Slope-scaled depth bias covering the 3x3 filter's reach (two texels) plus a constant,
@@ -116,27 +192,15 @@ fn hdShadow(position: vec3<f32>, normal: vec3<f32>) -> f32 {
     let bias = (0.03 + texelWorld * 2.0 * slope) * depthPerTile;
     // GL texture rows start at NDC y = -1, WebGPU's at y = +1: flip v or every shadow is
     // mirrored across the player-centred shadow map.
-    let base = vec2<i32>(vec2<f32>(p.x, 1.0 - p.y) * vec2<f32>(size));
-    var shadow = 0.0;
-    for (var x = -1; x <= 1; x++) {
-        for (var y = -1; y <= 1; y++) {
-            // textureLoad takes integer texel coords; clamp to match the GLSL sampler's
-            // CLAMP_TO_EDGE instead of the zero an out-of-bounds load returns.
-            let coord = clamp(base + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
-            let depth = textureLoad(u_hdShadowMap, coord, 0);
-            if (p.z - bias > depth) {
-                shadow += 1.0;
-            }
-        }
-    }
+    let base = vec2<f32>(p.x, 1.0 - p.y) * vec2<f32>(size);
+    let shadow = hdFilteredShadow(base, size, p.z - bias, i32(hd.u_hdShadowFeatures.x), pixel);
     let edge = min(min(p.x, 1.0 - p.x), min(p.y, 1.0 - p.y));
-    return 1.0 - shadow / 9.0 * hd.u_hdShadowStrength * smoothstep(0.0, 0.05, edge);
+    return 1.0 - shadow * hd.u_hdShadowStrength * smoothstep(0.0, 0.05, edge);
 }
 
 fn hdMappedNormal(
     normal: vec3<f32>,
-    uv: vec2<f32>,
-    layer: f32,
+    detail: vec3<f32>,
     dx: vec3<f32>,
     dy: vec3<f32>,
     ux: vec2<f32>,
@@ -153,10 +217,24 @@ fn hdMappedNormal(
     if (min(dot(tangent, tangent), dot(bitangent, bitangent)) < 1e-10) {
         return normal;
     }
-    // 117 HD maps encode signed tangent X/Y, with an unsigned normal Z.
-    var detail = hdSampleTexture(layer, uv, ux, uy).xyz;
-    detail = vec3<f32>(detail.xy * 2.0 - 1.0, detail.z);
     return normalize(normalize(tangent) * detail.x + normalize(bitangent) * detail.y + normal * detail.z);
+}
+
+fn hdSceneDirectionalLight(position: vec3<f32>, dx: vec2<f32>, dy: vec2<f32>, lightDotNormal: f32) -> vec3<f32> {
+    let directional = hd.u_hdDirectional.xyz;
+    let layer = i32(hd.u_hdLightDirection.w);
+    let caustics = hd.u_hdSurfaceEnvironment[1];
+    if (layer <= 0 || caustics.w <= 0.0 || lightDotNormal <= 0.0) { return directional; }
+    let uv = -position.xz / 12.8;
+    let drift = fract(scene.u_currentTime / 231.0) * vec2<f32>(1.0, -2.0);
+    let flow1 = uv + fract(scene.u_currentTime / 19.0) * vec2<f32>(1.0, -1.0) + drift;
+    let flow2 = uv * 1.25 + fract(scene.u_currentTime / 37.0) * vec2<f32>(-1.0, 1.0) + drift;
+    let pattern = min(
+        textureSampleGrad(u_hdTextures, u_hdSampler, flow1, layer, -dx / 12.8, -dy / 12.8).r,
+        textureSampleGrad(u_hdTextures, u_hdSampler, flow2, layer, -dx * (1.25 / 12.8), -dy * (1.25 / 12.8)).r
+    );
+    let strength = dot(directional, vec3<f32>(0.2126, 0.7152, 0.0722));
+    return directional + caustics.rgb * (2.0 * pattern * caustics.w * lightDotNormal * pow(max(strength, 0.0), 1.5));
 }
 
 fn hdShade(
@@ -167,7 +245,9 @@ fn hdShade(
     metadata: vec4<f32>,
     uv: vec2<f32>,
     frontFacing: bool,
+    pixel: vec2<f32>,
     dx: vec3<f32>, dy: vec3<f32>, ux: vec2<f32>, uy: vec2<f32>,
+    groundNormal: vec3<f32>,
 ) -> vec3<f32> {
     // Bit 2 marks the source faces of lamps/torches, separate from their lit frames.
     if ((i32(metadata.y) & 4) != 0) {
@@ -196,7 +276,7 @@ fn hdShade(
         faceNormal = -faceNormal;
     }
     var normal = faceNormal;
-    if (dot(vNormal, vNormal) > 1e-8) {
+    if (hd.u_hdExtraOptions.z < 0.5 && dot(vNormal, vNormal) > 1e-8) {
         normal = normalize(vNormal);
         // A smooth normal may point past the camera at a visible silhouette.
         // Flipping there makes lighting jump; orient using triangle facing.
@@ -208,23 +288,58 @@ fn hdShade(
     let detail = 1.0 - smoothstep(24.0, 48.0, max(offset.x, offset.y));
     var shadow = 1.0;
     if (detail > 0.0) {
-        shadow = mix(1.0, hdShadow(position, faceNormal), detail);
-        if (metadata.x != 0.0 && metadata.z > 0.0) {
-            normal = normalize(mix(normal, hdMappedNormal(normal, uv, metadata.z, dx, dy, ux, uy), detail));
+        shadow = mix(1.0, hdShadow(position, faceNormal, pixel), detail);
+        if (hd.u_hdQuality.w > 0.5) {
+            if (groundNormal.z > 0.0) {
+                normal = normalize(mix(normal, hdMappedNormal(normal, groundNormal, dx, dy, dx.xz, dy.xz), detail));
+            } else if (metadata.x != 0.0 && metadata.z > 0.0) {
+                // 117 HD maps encode signed tangent X/Y, with an unsigned normal Z.
+                let sampledNormal = hdSampleTexture(metadata.z, uv, ux, uy).xyz;
+                let tangentNormal = vec3<f32>(sampledNormal.xy * 2.0 - 1.0, sampledNormal.z);
+                normal = normalize(mix(normal, hdMappedNormal(normal, tangentNormal, dx, dy, ux, uy), detail));
+            }
         }
     }
     let base = pow(max(surfaceIn, vec3<f32>(0.0)), vec3<f32>(2.2));
-    let diffuse = max(dot(normal, hd.u_hdLightDirection.xyz), 0.0);
+    let mode = i32(hd.u_hdDirectional.w) & 3;
+    let diffuse = select(max(dot(normal, hd.u_hdLightDirection.xyz), 0.0), 0.7, mode == 1 || mode == 2);
+    let directional = hdSceneDirectionalLight(position, dx.xz, dy.xz, diffuse);
+    let underglow = hd.u_hdSurfaceEnvironment[2];
+    let ambient = hd.u_hdAmbient.xyz + vec3<f32>(0.25 * max(-normal.y, 0.0) * hd.u_hdSky[11].w)
+        + underglow.rgb * (underglow.w * max(normal.y, 0.0));
     if (detail <= 0.0) {
-        return base * (hd.u_hdAmbient.xyz + hd.u_hdDirectional.xyz * diffuse);
+        return base * (ambient + directional * diffuse);
     }
     var pointLight = vec3<f32>(0.0);
+    let tiled = hd.u_hdLightGridInfo.z > 0.0;
+    let tile = vec2<i32>(floor(position.xz) - hd.u_hdLightGridInfo.xy);
+    var lightRow = 0;
+    var lightCount = hd.u_hdLightCount;
+    if (tiled) {
+        let gridSize = vec2<i32>(textureDimensions(u_hdLightGrid));
+        lightRow = gridSize.y - 1;
+        let tileVisible = all(tile >= vec2<i32>(0)) && all(tile < vec2<i32>(gridSize.x / 3, lightRow));
+        lightCount = select(0, i32(hd.u_hdLightGridInfo.z), tileVisible);
+    }
+    var indices = vec4<f32>(0.0);
     for (var i = 0; i < 16; i++) {
-        if (i >= hd.u_hdLightCount) {
-            break;
+        if (i >= lightCount) { break; }
+        var lightPos: vec4<f32>;
+        var lightColor: vec4<f32>;
+        if (tiled) {
+            if ((i & 3) == 0) {
+                indices = textureLoad(u_hdLightGrid, vec2<i32>(tile.x * 3 + i / 4, tile.y), 0);
+            }
+            let index = i32(indices[i & 3]) - 1;
+            if (index < 0) { break; }
+            lightPos = textureLoad(u_hdLightGrid, vec2<i32>(index * 2, lightRow), 0);
+            lightColor = textureLoad(u_hdLightGrid, vec2<i32>(index * 2 + 1, lightRow), 0);
+        } else {
+            lightPos = hd.u_hdLightPositions[i];
+            lightColor = hd.u_hdLightColors[i];
         }
-        let delta = hd.u_hdLightPositions[i].xyz - position;
-        let radius = hd.u_hdLightPositions[i].w;
+        let delta = lightPos.xyz - position;
+        let radius = lightPos.w;
         let distanceSquared = dot(delta, delta);
         // Most fragments lie outside each local light's radius.
         if (distanceSquared >= radius * radius) {
@@ -232,12 +347,12 @@ fn hdShade(
         }
         let distance = max(sqrt(distanceSquared), 0.001);
         let attenuation = max(1.0 - distance / radius, 0.0);
-        pointLight += hd.u_hdLightColors[i].rgb * hd.u_hdLightColors[i].w * attenuation * attenuation * max(dot(normal, delta / distance), 0.0);
+        pointLight += lightColor.rgb * lightColor.w * attenuation * attenuation * max(dot(normal, delta / distance), 0.0);
     }
     pointLight *= 1.1 * detail;
     let baseLuma = dot(base, vec3<f32>(0.2126, 0.7152, 0.0722));
     let additiveFloor = mix(0.035, 0.085, smoothstep(0.10, 0.45, baseLuma));
-    var color = base * (hd.u_hdAmbient.xyz + hd.u_hdDirectional.xyz * diffuse * shadow + pointLight) + pointLight * additiveFloor;
+    var color = base * (ambient + directional * diffuse * shadow + pointLight) + pointLight * additiveFloor;
     // Upstream gloss (material.y) is a Blinn-Phong specular exponent; map it to a
     // Cook-Torrance GGX roughness with the standard conversion
     // roughness = sqrt(2 / (exponent + 2)), clamped away from a perfect mirror.
@@ -260,9 +375,9 @@ fn hdShade(
         // Rounded unit-vector dots can exceed 1: a negative pow base produces NaN in HDR.
         let f = vec3<f32>(0.04) + vec3<f32>(0.96) * pow(1.0 - clamp(dot(viewDir, half), 0.0, 1.0), 5.0);
         let specular = d * gv * gl * f / max(4.0 * ndv * ndl, 1e-4);
-        color += hd.u_hdDirectional.xyz * specular * ndl * material.x * hd.u_hdSpecular * shadow * detail;
+        color += directional * specular * ndl * material.x * hd.u_hdSpecular * shadow * detail;
     }
-    color += vec3<f32>(pow(1.0 - clamp(dot(normal, viewDir), 0.0, 1.0), 2.0) * hd.u_hdGrading.w);
+    color += vec3<f32>(pow(1.0 - clamp(dot(normal, viewDir), 0.0, 1.0), 2.0) * hd.u_hdSurfaceOptions.w);
     // Linear HDR: saturation/contrast/exposure and the display encode moved to the HDR
     // tonemap pass (hd-tonemap), which replaces the old per-surface grade that clipped.
     return color;

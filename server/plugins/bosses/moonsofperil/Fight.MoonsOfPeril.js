@@ -6,6 +6,7 @@
  */
 const Common = require("./Common.MoonsOfPeril");
 const Curses = require("./Curses.MoonsOfPeril");
+const Pieces = require("./Pieces.MoonsOfPeril");
 
 class Fight {
   constructor(arena, player) {
@@ -71,17 +72,17 @@ class Fight {
     special.tick(this, offset);
   }
 
-  stopSpecial() {
+  stopSpecial(completed = false) {
     const special = this.special;
     this.special = null;
-    if (special) special.stop(this);
+    if (special) special.stop(this, completed);
     this.state = {};
   }
 
   /** Every tick: a special that has ended is cleaned up, curses wear off. */
   process(where) {
     if (this.ended) return;
-    if (this.special && !where.segment.special) this.stopSpecial();
+    if (this.special && !where.segment.special) this.stopSpecial(true);
     Curses.decay(this);
   }
 
@@ -111,6 +112,13 @@ class Fight {
   selfDamage(amount) {
     if (this.killed) return;
     this.setHp(Math.max(1, this.hp - Math.max(0, Math.floor(amount))));
+  }
+
+  /** A chunk of the Moon's health at once (Frost Storm), shown with a heal splat of 0 (capture). */
+  drain(amount) {
+    if (this.killed || amount <= 0) return;
+    this.selfDamage(amount);
+    this.arena.npc?.showHitsplat(0, { mine: HEAL_SPLAT, others: HEAL_SPLAT }, this.headBar());
   }
 
   setHp(value) {
@@ -150,6 +158,7 @@ class Fight {
     if (this.ended) return;
     this.ended = true;
     this.stopSpecial();
+    Pieces.clear(this);
     this.arena.fights.delete(this.player);
     const { player } = this;
     if (!player.isRegistered?.() && !quiet) return;

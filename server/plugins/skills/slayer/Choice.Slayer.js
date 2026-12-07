@@ -88,6 +88,8 @@ function roll(player, master, random = Math.random) {
   }
   varbits.slayer_choose_rolled_master = master.id;
   State.update(player, varbits);
+  // Partner.Slayer.js ends a partnership whose partner is away for this (Wiki, Slayer changelog).
+  api.emitCustomEvent("slayer:tasks-rolled", { player, master: master.id });
   return choices.length;
 }
 
@@ -140,7 +142,10 @@ function pick(event) {
   const master = Data.get().masters.get(State.varbit(player, "slayer_choose_rolled_master"));
   const entry = chosen && master?.tasks.find((row) => row.task.id === chosen.taskId);
   if (!entry || Tasks.current(player)) return;
-  Tasks.assignChosen(player, master, entry, chosen.bossId, chosen.modifier);
+  // A Slayer partner who has unlocked Mortimer and has no task gets the same pick (Partner.Slayer.js);
+  // otherwise the pick is the player's alone.
+  const { partner, refused } = Tasks.partnerFor(player, master);
+  Tasks.assignChosen(player, master, entry, chosen.bossId, chosen.modifier, Math.random, refused ? null : partner);
   clearRoll(player);
   player.getPacketSender().sendInterfaceRemoval();
   api.emitCustomEvent("slayer:task-chosen", { player, master: master.id, npcId: player.getAttribute(NPC_ATTRIBUTE) });

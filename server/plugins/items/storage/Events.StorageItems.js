@@ -134,11 +134,14 @@ module.exports = (api) => {
   api.onCustomEvent(Storage.AMOUNT_EVENT, Storage.answerAmount);
   api.onCustomEvent(Storage.TAKE_EVENT, Storage.answerTake);
   api.onCustomEvent(Storage.BANK_EMPTY_EVENT, Storage.answerBankEmpty);
+  api.onCustomEvent(Storage.OWNED_EVENT, Storage.answerOwned);
   api.onCustomEvent(Storage.core.Bank.INVENTORY_OP_EVENT, bankOp);
   api.onCustomEvent(Storage.core.Bank.REFRESHED_EVENT, bankRefreshed);
   api.onCustomEvent("destroy-item:destroyed", Storage.destroyed);
-  api.onPlayerDeathDrops(deathDrops);
 };
+
+/** Death's handling of the containers' contents: members worlds only (StorageItemsMembers.plugin.js). */
+module.exports.attachDeaths = (api) => api.onPlayerDeathDrops(deathDrops);
 
 /** For a death-drops hook that takes the lost items before this one runs (a boss's deathbank). */
 module.exports.deathDrops = deathDrops;

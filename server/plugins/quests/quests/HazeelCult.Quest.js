@@ -15,7 +15,7 @@
  * by this runtime.
  */
 module.exports = function registerHazeelCultQuest(api) {
-  const { Skill, Location, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CountdownTask, TaskManager } = api.core;
+  const { Skill, Location, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CountdownTask, TaskManager } = api.core;
   const { registerQuest, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
 
   const CERIL_IDS = new Set([NpcIdentifiers.CERIL_CARNILLEAN]);
@@ -56,6 +56,10 @@ module.exports = function registerHazeelCultQuest(api) {
   const MANSION_BASEMENT_LADDER_ID = ObjectIdentifiers.LADDER_428; // 46717
   const BASEMENT_LADDER_ID = ObjectIdentifiers.LADDER_427; // 46716
   const HIDEOUT_CHEST_ID = ObjectIdentifiers.CHEST_178; // 46713
+  const HIDEOUT_CHEST_TICKS = 4;
+  const CHEST_OPEN_SOUND = 52;
+  const CHEST_CLOSE_SOUND = 51;
+  const ITEM_FOUND_SOUND = 2582;
   const MANSION_STAIRS_UP_ID = ObjectIdentifiers.STAIRCASE_203; // 46704
   const MANSION_STAIRS_DOWN_ID = ObjectIdentifiers.STAIRCASE_204; // 46705
   const CRATE_ID = ObjectIdentifiers.CRATE_21; // 2858
@@ -94,12 +98,12 @@ module.exports = function registerHazeelCultQuest(api) {
 
   // Both staircase objects sit in collision, so neither is reached by a plain
   // click. The up route walks to the walkable tile south of the ground-floor base
-  // (2568,3271) and climbs to the first-floor landing east of the top (2570,3268),
-  // from which the corridor through door 1540 reaches the cupboard at (2573,3267).
+  // (2568,3271) and climbs to the first-floor landing (2568,3267): captures 106134
+  // tick [18076] and 106251 tick [4278] both land there, two ticks after the click.
   // Climbing down mirrors it.
   const STAIRS_UP_FROM = { x: 2568, y: 3271, z: 0 };
-  const STAIRS_UP_TO = { x: 2570, y: 3268, z: 1 };
-  const STAIRS_DOWN_FROM = { x: 2570, y: 3268, z: 1 };
+  const STAIRS_UP_TO = { x: 2568, y: 3267, z: 1 };
+  const STAIRS_DOWN_FROM = { x: 2568, y: 3267, z: 1 };
   const STAIRS_DOWN_TO = { x: 2568, y: 3271, z: 0 };
 
   // The placed old ids resolve to Fight Arena actors (1198/1203/1204/1206).
@@ -108,7 +112,7 @@ module.exports = function registerHazeelCultQuest(api) {
   const CERIL_TILE = { x: 2565, y: 3271, z: 0 };
   const JONES_TILE = { x: 2569, y: 3272, z: 0 };
   const CLIVET_TILE = { x: 2566, y: 9683, z: 0 };
-  const ALOMONE_TILE = { x: 2609, y: 9670, z: 0 };
+  const ALOMONE_TILE = { x: 2609, y: 9673, z: 0 }; // capture 106134 [17787]
   const MANSION_ZONE = { minX: 2555, maxX: 2585, minY: 3258, maxY: 3285, levels: [0, 1] };
   const SEWER_ZONE = { minX: 2540, maxX: 2630, minY: 9615, maxY: 9725, levels: [0] };
   const npcsByPlayer = new Map();
@@ -161,6 +165,19 @@ module.exports = function registerHazeelCultQuest(api) {
     ["k4IIqS", CHEST_KEY],
     ["4avyol", HAZEEL_SCROLL],
   ]);
+
+  // Transcript messages that live shows as item boxes (capture 106134): the armour
+  // hand-in [18011] (193 with 2405) and the cupboard find [18096] (11 with 273 and 2406).
+  const MESSAGE_BOX_ITEMS = new Map([
+    ["ht4uSq", [ARMOUR]],
+    ["IX61mv", [POISON, HAZEEL_MARK]],
+  ]);
+  // "Clivet jumps onto the nearby raft..." [17540-17544]: the box without its continue
+  // under a fade out, varp 223 = 4 and Clivet gone three ticks later, then the fade
+  // back in with the box continuable a tick after that.
+  const CLIVET_LEAVES_MESSAGE_ID = "sTL_Dc";
+  const CLIVET_LEAVES_HOLD_TICKS = 4;
+  const CLIVET_LEAVES_REMOVE_TICKS = 3;
 
   const START_HOOK = "quest:hazeel-cult:start";
   const CARNILLEAN_COMPLETE_ACTION = "LtuQhV";
@@ -384,7 +401,12 @@ module.exports = function registerHazeelCultQuest(api) {
     }
     if (value.includes("full inventory")) return full;
     if (value.includes("inventory space") || value.includes("enough space") || value.includes("enough room")) return !full;
-    if (value.includes("does not have the scroll") || value.includes("without the scroll")) return !has(player, HAZEEL_SCROLL);
+    // Alomone's page tests "has the scroll" and then "does not have the scroll" as two
+    // separate conditions; the first hands the scroll in and completes the quest, so
+    // the second must not then play "Nope, sorry." after Hazeel's return.
+    if (value.includes("does not have the scroll") || value.includes("without the scroll")) {
+      return !has(player, HAZEEL_SCROLL) && !quest.isComplete(player);
+    }
     if (value.includes("has the scroll")) return has(player, HAZEEL_SCROLL);
     if (value.includes("does not have the amulet") || value.includes("lost that amulet") || value.includes("does not have hazeel's mark")) {
       return !has(player, HAZEEL_MARK);
@@ -403,8 +425,8 @@ module.exports = function registerHazeelCultQuest(api) {
       setAttr(player, SIDE_ATTR, SIDE_HAZEEL);
       setStage(player, STAGE_CHOSEN_SIDE);
     } else if (text.includes("won't help you") || text.includes("i will stop you") || text.includes("i won't help")) {
+      // Varp 223 moves to 4 while Clivet leaves on the raft (clivetLeaves).
       setAttr(player, SIDE_ATTR, SIDE_CARNILLEAN);
-      setStage(player, STAGE_CHOSEN_SIDE);
     }
   }
 
@@ -416,7 +438,17 @@ module.exports = function registerHazeelCultQuest(api) {
     }
   }
 
-  function handleAction({ player, npcId, stepId, kind }) {
+  function handleAction(event) {
+    const { player, npcId, stepId, kind } = event;
+    if (kind === "message" && MESSAGE_BOX_ITEMS.has(stepId)) {
+      event.box = { items: MESSAGE_BOX_ITEMS.get(stepId) };
+      return;
+    }
+    if (kind === "message" && stepId === CLIVET_LEAVES_MESSAGE_ID) {
+      clivetLeaves(player);
+      event.box = { statement: true, holdTicks: CLIVET_LEAVES_HOLD_TICKS };
+      return;
+    }
     if (kind === "message" && MESSAGE_ITEMS.has(stepId)) {
       const itemId = MESSAGE_ITEMS.get(stepId);
       if (!has(player, itemId) && player.getInventory().isFull?.() !== true) {
@@ -470,18 +502,169 @@ module.exports = function registerHazeelCultQuest(api) {
     event.handled = true;
   }
 
-  /** Searching the cupboard after returning the armour exposes Jones. */
+  /**
+   * Jones's cupboard upstairs. Open and Shut are loc-swaps.json rows (capture 106134 [18090-18093]);
+   * searching it after the armour exposes Jones.
+   */
   function handleEvidenceCupboard(event) {
     if (!EVIDENCE_CUPBOARD_IDS.includes(event.objectId)) return;
     const { player } = event;
+    if (!actionOf(event).includes("search")) return;
     event.handled = true;
+    // Live hides loc ops for the scene; there is no hidelocops packet here, so refuse the click instead.
+    if (Scenes.get(player)) return;
     if (side(player) === SIDE_HAZEEL || quest.getStage(player) !== STAGE_RETURNED_ARMOUR) {
       player.sendMessage("You search the cupboard but find nothing of interest.");
       return;
     }
     const { startTranscript } = require("../QuestRuntime");
+    arrestPending.add(player);
     startTranscript(api, player, NpcIdentifiers.CERIL_CARNILLEAN, "Hazeel Cult",
       "joining-the-carnillean-side-accusing-the-butler");
+  }
+
+  /*
+   * Jones's arrest, from capture 106134 ticks [18104-18168] (also 106251). Live rebuilds a copy of
+   * the upstairs whose zone table maps source (2568,3264) to (10560,15864), i.e. +7992/+12600; every
+   * tile here is the capture's tile less that offset, and the scene plays on the real first floor
+   * with owner-only actors. "Ceril!": fade out under a held blank box; two ticks on the cutscene
+   * state, the player moved to (2574,3269), the camera west of the cupboard; Ceril (12086) walks in
+   * from the stairs, Jones (12091) follows. "Guard!": the guard (12088) comes up. Jones's last line:
+   * fade out, two ticks on everyone gone and the player downstairs beside Ceril, the fade in two
+   * ticks after that, and Ceril carries on. Any other way out (the chat closed or replaced, logout,
+   * leaving the floor) ends the scene through QuestScenes' end.
+   */
+  const arrestPending = new WeakSet();
+  const ARREST_SCENE = "hazeel-arrest";
+  const ARREST_BOUNDS = [[2560, 2583, 3260, 3279, 1]];
+  const ARREST_CERIL_ID = NpcIdentifiers.CERIL_CARNILLEAN_2;
+  const ARREST_JONES_ID = NpcIdentifiers.BUTLER_JONES_2;
+  const ARREST_GUARD_ID = NpcIdentifiers.GUARD_182;
+  const ARREST_ENTRY = [2569, 3267, 1];
+  const ARREST_PLAYER = [2574, 3269, 1];
+  const ARREST_CERIL_STOP = [2573, 3268, 1];
+  const ARREST_JONES_STOP = [2570, 3268, 1];
+  const ARREST_CAMERA = [2567, 3273, 1400];
+  const ARREST_LOOK = [2571, 3268, 100];
+  const ARREST_AFTER_TILE = { x: 2566, y: 3269, z: 0 };
+  const ARREST_OPEN_PAUSE_TICKS = 13;
+  const ARREST_CLOSE_PAUSE_TICKS = 6;
+  const ARREST_GUARD_PAUSE_TICKS = 2;
+
+  const { createQuestScenes } = require("../QuestScenes");
+  const Scenes = createQuestScenes(api, { onEnd: arrestEnded });
+
+  function arrestScene(player) {
+    const scene = Scenes.get(player);
+    return scene?.name === ARREST_SCENE ? scene : null;
+  }
+
+  function arrestActor(scene, id, stop) {
+    const npc = Scenes.actor(scene, id, ARREST_ENTRY);
+    if (npc && stop) Scenes.later(scene, 1, () => Scenes.walk(npc, stop));
+    return npc;
+  }
+
+  /** While the scene plays its conversation must stay up; closing or replacing it ends the scene. */
+  function watchArrestChat(scene) {
+    Scenes.later(scene, 1, () => {
+      if (!Scenes.chatOpen(scene.owner)) {
+        Scenes.end(scene.owner, false);
+        return;
+      }
+      watchArrestChat(scene);
+    });
+  }
+
+  function beginArrest(player) {
+    if (!arrestPending.has(player)) return;
+    Scenes.fade(player, true);
+    holdBlankBox(player);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.later(player, 2, () => {
+      if (!arrestPending.has(player) || !Scenes.chatOpen(player)) {
+        // The chat went in the first two ticks: no scene to end, so just give the controls back.
+        arrestPending.delete(player);
+        player.getMovementQueue().setBlockMovement(false);
+        Scenes.closeFade(player);
+        return;
+      }
+      const scene = Scenes.open(player, ARREST_SCENE, ARREST_BOUNDS);
+      scene.jones = null;
+      Scenes.controls(player, true, true);
+      Scenes.hideTabs(player);
+      Scenes.place(player, ARREST_PLAYER);
+      Scenes.face(player, [ARREST_JONES_STOP[0], ARREST_JONES_STOP[1]]);
+      // From the fade out (106134 [18107], 106251 [4309]): scene +2, camera +3, fade in +4,
+      // Ceril +7, Jones +10; Ceril's line comes at +13.
+      Scenes.later(scene, 1, () => Scenes.camera(player, ARREST_CAMERA, ARREST_LOOK));
+      Scenes.later(scene, 2, () => Scenes.fade(player, false));
+      Scenes.later(scene, 5, () => arrestActor(scene, ARREST_CERIL_ID, ARREST_CERIL_STOP));
+      Scenes.later(scene, 8, () => { scene.jones = arrestActor(scene, ARREST_JONES_ID, ARREST_JONES_STOP); });
+      watchArrestChat(scene);
+    });
+  }
+
+  /**
+   * Live keeps a blank box with no continue under each fade (capture 106134 [18107]). The line's
+   * pause closes the chatbox after `after` runs, so the box goes up a tick later, without a new
+   * conversation (that would replace the one the pause is holding).
+   */
+  function holdBlankBox(player) {
+    Scenes.later(player, 1, () => {
+      if (arrestPending.has(player) && Scenes.chatOpen(player)) api.core.StatementDialogue.send(player, "", false);
+    });
+  }
+
+  function endArrest(player) {
+    const scene = arrestScene(player);
+    if (!scene) return;
+    Scenes.fade(player, true);
+    holdBlankBox(player);
+    Scenes.later(scene, 2, () => {
+      scene.completed = true;
+      removeTracked(player, "jones");
+      // Ends the scene (actors, camera, controls) through QuestScenes.
+      player.moveTo(new Location(ARREST_AFTER_TILE.x, ARREST_AFTER_TILE.y, ARREST_AFTER_TILE.z));
+      Scenes.end(player, false);
+      Scenes.later(player, 2, () => Scenes.fade(player, false));
+    });
+  }
+
+  function arrestEnded(player, scene, logout) {
+    if (scene.name !== ARREST_SCENE) return;
+    arrestPending.delete(player);
+    if (logout) return;
+    Scenes.restoreTabs(player);
+    player.getMovementQueue().setBlockMovement(false);
+    if (!scene.completed) {
+      // Cut short: put the conversation and the fade away; the player stays where they stand.
+      Scenes.closeFade(player);
+      player.getPacketSender().sendInterfaceRemoval?.();
+    }
+  }
+
+  /** Paces the arrest against its lines; only while this player's arrest is playing. */
+  function handleArrestLine(request) {
+    const { player, step } = request;
+    if (!player || !arrestPending.has(player)) return;
+    const text = String(request.text ?? "");
+    if (typeof step?.player === "string" && text === "Ceril!") {
+      request.after = () => beginArrest(player);
+      request.pauseTicks = ARREST_OPEN_PAUSE_TICKS;
+    } else if (step?.speaker === "Ceril Carnillean" && text === "Guard!") {
+      // Live holds a blank box a tick before the next line (106134 [18152-18154]).
+      request.after = () => {
+        const scene = arrestScene(player);
+        // The guard comes up a tick after the continue (106134 [18153]).
+        if (scene) Scenes.later(scene, 1, () => arrestActor(scene, ARREST_GUARD_ID, null));
+        holdBlankBox(player);
+      };
+      request.pauseTicks = ARREST_GUARD_PAUSE_TICKS;
+    } else if (step?.speaker === "Butler Jones" && text.startsWith("Don't think this is over")) {
+      request.after = () => endArrest(player);
+      request.pauseTicks = ARREST_CLOSE_PAUSE_TICKS;
+    }
   }
 
   /** Crate in the mansion kitchen: the Hazeel-side chest key. */
@@ -566,8 +749,8 @@ module.exports = function registerHazeelCultQuest(api) {
       || event.npc !== npcsByPlayer.get(player)?.alomone) return;
     const stage = quest.getStage(player);
     if (side(player) !== SIDE_CARNILLEAN || stage < STAGE_CHOSEN_SIDE || stage >= STAGE_FINISHED_SIDE_TASK) return;
+    // Capture 106134 [17850]: the stage moves with no chat line.
     setStage(player, STAGE_FINISHED_SIDE_TASK);
-    player.sendMessage("Alomone falls. The Carnillean armour is now unguarded.");
   }
 
   /**
@@ -586,6 +769,8 @@ module.exports = function registerHazeelCultQuest(api) {
   }
 
   /** Cave entrance, sewer stairs and the mansion basement ladder travel. */
+  // Captures 106134 [17418, 17552, 18073] and 106251 [3781, 3792, 4274]: the cave, the
+  // sewer stairs and the mansion staircase send no chat line.
   function handleTravel(event) {
     const option = actionOf(event);
     const { player } = event;
@@ -604,10 +789,8 @@ module.exports = function registerHazeelCultQuest(api) {
       && quest.getStage(player) >= STAGE_FINISHED_SIDE_TASK;
     if (event.objectId === CAVE_ENTRANCE_ID && option.includes("enter")) {
       player.moveTo(new Location(SEWER_LANDING.x, SEWER_LANDING.y, SEWER_LANDING.z));
-      player.sendMessage("You climb down into the Ardougne sewers.");
     } else if (event.objectId === SEWER_STAIRS_ID && option.includes("climb-up")) {
       player.moveTo(new Location(SEWER_STAIRS_SURFACE.x, SEWER_STAIRS_SURFACE.y, SEWER_STAIRS_SURFACE.z));
-      player.sendMessage("You climb up the stairs to the surface.");
     } else if (event.objectId === MANSION_BASEMENT_LADDER_ID && option.includes("climb-down")) {
       player.moveTo(new Location(MANSION_BASEMENT.x, MANSION_BASEMENT.y, MANSION_BASEMENT.z));
       player.sendMessage("You climb down into the mansion basement.");
@@ -616,10 +799,8 @@ module.exports = function registerHazeelCultQuest(api) {
       player.sendMessage("You climb up into the mansion.");
     } else if (event.objectId === MANSION_STAIRS_UP_ID && option.includes("climb-up")) {
       player.moveTo(new Location(STAIRS_UP_TO.x, STAIRS_UP_TO.y, STAIRS_UP_TO.z));
-      player.sendMessage("You climb the stairs to the first floor.");
     } else if (event.objectId === MANSION_STAIRS_DOWN_ID && option.includes("climb-down")) {
       player.moveTo(new Location(STAIRS_DOWN_TO.x, STAIRS_DOWN_TO.y, STAIRS_DOWN_TO.z));
-      player.sendMessage("You climb down the stairs.");
     } else if (event.objectId === HIDDEN_LADDER_UP_ID && option.includes("climb-up")
       && atHiddenLadderBottom && hazeelHiddenRoom) {
       player.moveTo(new Location(HIDDEN_LADDER_TOP_TILE.x, HIDDEN_LADDER_TOP_TILE.y, HIDDEN_LADDER_TOP_TILE.z));
@@ -640,6 +821,8 @@ module.exports = function registerHazeelCultQuest(api) {
    * interaction then fires there and the ladders:climb claim below moves the player.
    */
   function routeMansionStairs(event) {
+    // Not in Secrets of the North's copy of the upstairs, where these tiles are elsewhere.
+    if (northOwnsStairs(event.player)) return;
     const location = event.player.getLocation();
     if (event.objectId === MANSION_STAIRS_UP_ID && location.getZ() === 0) {
       event.destination = { ...STAIRS_UP_FROM };
@@ -648,8 +831,16 @@ module.exports = function registerHazeelCultQuest(api) {
     }
   }
 
+  /** While Secrets of the North's guard is upstairs, the stairs lead into that quest's crime scene. */
+  function northOwnsStairs(player) {
+    const request = { player, key: "secrets_of_the_north", stage: 0 };
+    api.emitCustomEvent("quest:get-stage", request);
+    return request.stage >= 4 && request.stage <= 14;
+  }
+
   /** Claims the mansion staircase click before Ladders' generic fallback guesses a landing. */
   function claimMansionStairs(request) {
+    if (request.handled || northOwnsStairs(request.player)) return;
     const location = request.player.getLocation();
     if (request.objectId === MANSION_STAIRS_UP_ID && location.getZ() === 0) {
       request.player.moveTo(new Location(STAIRS_UP_TO.x, STAIRS_UP_TO.y, STAIRS_UP_TO.z));
@@ -702,8 +893,37 @@ module.exports = function registerHazeelCultQuest(api) {
       player.sendMessage("You search the chest and find some armour, but you don't have enough room to take it.");
       return;
     }
-    give(player, ARMOUR);
-    player.sendMessage("Inside the chest you find the Carnillean family armour.");
+    // Capture 106134 [17853-17857]: chest sounds, then the armour and its item box four ticks on.
+    player.getPacketSender().sendSound(CHEST_OPEN_SOUND, 1, 10);
+    TaskManager.submit(new CountdownTask(player, HIDEOUT_CHEST_TICKS, () => {
+      if (player.isRegistered?.() === false || has(player, ARMOUR)) return;
+      // The bag can fill during the four ticks: check it again where the armour is given.
+      if (player.getInventory().isFull?.() === true) {
+        player.sendMessage("You search the chest and find some armour, but you don't have enough room to take it.");
+        return;
+      }
+      give(player, ARMOUR);
+      player.getPacketSender().sendSound(CHEST_CLOSE_SOUND, 1, 45).sendSound(ITEM_FOUND_SOUND, 1, 0);
+      const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+      player.getDialogueManager().startDialogues(
+        new DialogueChainBuilder().add(new ItemStatementDialogue(0, ARMOUR, "You find some armour in the chest.")));
+    }));
+  }
+
+  /** Clivet rides off on the raft after the player refuses him; he does not come back. */
+  function clivetLeaves(player) {
+    raftFade(player, true);
+    TaskManager.submit(new CountdownTask(player, CLIVET_LEAVES_REMOVE_TICKS, () => {
+      if (player.isRegistered?.() === false) return;
+      if (side(player) === SIDE_CARNILLEAN && quest.getStage(player) < STAGE_CHOSEN_SIDE) setStage(player, STAGE_CHOSEN_SIDE);
+      removeTracked(player, "clivet");
+    }));
+    TaskManager.submit(new CountdownTask(player, CLIVET_LEAVES_HOLD_TICKS, () => {
+      if (player.isRegistered?.() !== false) raftFade(player, false);
+    }));
+    TaskManager.submit(new CountdownTask(player, RAFT_CLOSE_OVERLAY_TICKS + 1, () => {
+      if (player.isRegistered?.() !== false) player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+    }));
   }
 
   function correctValves(value) {
@@ -838,22 +1058,32 @@ module.exports = function registerHazeelCultQuest(api) {
     npcsByPlayer.set(player, entry);
   }
 
-  /** SOTN supplies its own Alomone only during its cult investigation. */
-  function northOwnsAlomone(player) {
+  /** Sir Ceril is murdered as Secrets of the North starts. */
+  function cerilMurdered(player) {
     const request = { player, key: "secrets_of_the_north", stage: 0 };
     api.emitCustomEvent("quest:get-stage", request);
-    return request.stage >= 7 && request.stage < 13;
+    return request.stage > 0;
+  }
+
+  function removeTracked(player, key) {
+    const entry = npcsByPlayer.get(player);
+    if (!entry?.[key]) return;
+    api.removeNpc(entry[key]);
+    delete entry[key];
   }
 
   /** Hazeel allies retain their living contacts; killed Alomone and arrested Jones do not return. */
   function ensureQuestNpcs(player) {
     if (!player || player.isPlayerBot?.() === true) return;
-    spawnTracked(player, "ceril", NpcIdentifiers.CERIL_CARNILLEAN, CERIL_TILE);
-    spawnTracked(player, "clivet", NpcIdentifiers.CLIVET, CLIVET_TILE);
+    if (cerilMurdered(player)) removeTracked(player, "ceril");
+    else spawnTracked(player, "ceril", NpcIdentifiers.CERIL_CARNILLEAN, CERIL_TILE);
+    // Capture 106134: Clivet leaves on the raft [17543] and is not in the cave again.
+    if (side(player) === SIDE_CARNILLEAN && quest.getStage(player) >= STAGE_CHOSEN_SIDE) removeTracked(player, "clivet");
+    else spawnTracked(player, "clivet", NpcIdentifiers.CLIVET, CLIVET_TILE);
     if (quest.isComplete(player) && side(player) === SIDE_CARNILLEAN) return;
     spawnTracked(player, "jones", NpcIdentifiers.BUTLER_JONES, JONES_TILE);
     const alomoneDead = side(player) === SIDE_CARNILLEAN && quest.getStage(player) >= STAGE_FINISHED_SIDE_TASK;
-    if (!alomoneDead && !northOwnsAlomone(player)) {
+    if (!alomoneDead) {
       spawnTracked(player, "alomone", NpcIdentifiers.ALOMONE, ALOMONE_TILE);
     } else {
       const entry = npcsByPlayer.get(player);
@@ -942,6 +1172,7 @@ module.exports = function registerHazeelCultQuest(api) {
   }
 
   function handleLogout({ player }) {
+    if (player) arrestPending.delete(player);
     if (player) clearNpcs(player);
   }
 
@@ -961,7 +1192,6 @@ module.exports = function registerHazeelCultQuest(api) {
   });
 
   api.onCustomEvent("player:bootstrap-complete", handleBootstrapComplete);
-  api.onCustomEvent("quest:stage-changed", handleSharedStageChanged);
   api.persistAttribute(MARK_GIVEN_ATTRIBUTE, false);
   api.persistAttribute(ALOMONE_HOSTILE_ATTRIBUTE, false);
   api.persistAttribute(SIDE_ATTR);
@@ -974,7 +1204,9 @@ module.exports = function registerHazeelCultQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleAlomoneLine);
   api.onCustomEvent("npc-dialogue:line", fillPlayerName);
+  api.onCustomEvent("npc-dialogue:line", handleArrestLine);
   api.onCustomEvent("hazeel-cult:get-side", answerPublicSideQuery);
+  api.onCustomEvent("quest:stage-changed", handleSharedStageChanged);
   api.onCustomEvent("ladders:climb", claimMansionStairs);
   api.onCustomEvent("ladders:climb", claimMansionBasementLadder);
   api.onItemOnObject(handlePoisonRange, { noted: false });

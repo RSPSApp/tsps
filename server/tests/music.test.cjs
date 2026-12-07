@@ -124,18 +124,26 @@ test('music unlocks pack complete cache bitfields and restore from persisted tra
   assert.deepEqual(player.configs.find(([id]) => id === 20), [20, (1 << firstBit) | (1 << secondBit)]);
 });
 
-test('Olaf keeps his Trials dialogue reachable while the quest is active', async () => {
+test("Olaf's own after-the-Trials talk sells the cape: its conditions and hand-outs (Transcript:Olaf the Bard)", async () => {
   await setup();
-  const player = makePlayer();
-  player.trialsStarted = true;
-  assert.equal(MusicPlugin._test.talkToOlaf({ player }), false);
-  assert.deepEqual(player.prompts, []);
-  player.trialsComplete = true;
-  assert.equal(MusicPlugin._test.talkToOlaf({ player }), true);
-  assert.equal(player.prompts.at(-1).title, 'Music cape');
-  player.trialsStarted = false;
-  player.trialsComplete = false;
-  assert.equal(MusicPlugin._test.talkToOlaf({ player }), true);
+  questAnswer = undefined;
+  diaryAnswer = undefined;
+  const OLAF = api.core.NpcIdentifiers.OLAF_THE_BARD;
+  const poor = makePlayer({ coins: 10 });
+  const answer = (player, text, npcId = OLAF) => MusicPlugin._test.answerOlafCondition({ player, npcId, text });
+  assert.equal(answer(poor, "If the player has unlocked all the songs:"), false);
+  assert.equal(answer(poor, "If the player has not unlocked all songs:"), true);
+  assert.equal(answer(poor, "If the player does not have at least 99,000 coins in their inventory:"), true);
+  assert.equal(answer(poor, "If the player has unlocked all the songs:", 3924), null, "another NPC's condition");
+  const rich = makePlayer({ tracks: catalog.nonHolidayTrackIds, coins: 99000 });
+  assert.equal(answer(rich, "If the player has unlocked all the songs:"), true);
+  assert.equal(answer(rich, "If the player has at least 99,000 coins in their inventory:"), true);
+  const sale = { player: rich, npcId: OLAF, stepId: "5oO1bZ", handled: false };
+  MusicPlugin._test.olafCapeAction(sale);
+  assert.equal(sale.handled, true);
+  assert.deepEqual(rich.items, [[api.core.ItemIdentifiers.MUSIC_CAPE, 1], [api.core.ItemIdentifiers.MUSIC_HOOD, 1]]);
+  MusicPlugin._test.olafCapeAction({ player: rich, npcId: OLAF, stepId: "NC7XvX" });
+  assert.deepEqual(rich.items.at(-1), [api.core.ItemIdentifiers.MUSIC_HOOD, 1]);
 });
 
 test('an unlock names the track in the chatbox-transparency colour, unclosed and without a full stop', async () => {
@@ -785,6 +793,29 @@ test('login unlocks what completed quests should have, without announcing it', a
   completedQuests = new Set();
 });
 
+test('a completed holiday is backfilled into the login varps it is sent with', async () => {
+  await setup();
+  const Holiday = require('../plugins/world/HolidayUnlocks.Music');
+  const previous = handlers.get('events:completed') ?? [];
+  handlers.set('events:completed', [...previous, (request) => {
+    if (request.completion === 'christmas-2025') request.completed = true;
+  }]);
+  try {
+    const player = makePlayer();
+    for (const handler of loginHandlers) handler({ player });
+    const backfilled = Holiday.tracksFor(3).filter((id) => trackNames[id] !== 'All the Trimmings');
+    for (const id of backfilled) {
+      const slot = catalog.slotByTrackId[id];
+      const sent = player.configs.filter(([varp]) => varp === slot.varp).at(-1)?.[1];
+      assert.ok(sent !== undefined && (sent & (1 << slot.bit)) !== 0,
+        `track ${id} is in the login varps`);
+    }
+    assert.deepEqual(player.messages, [], 'the backfill is silent');
+  } finally {
+    handlers.set('events:completed', previous);
+  }
+});
+
 test('every quest a cache hint names is a registered quest, or a known missing one', async () => {
   await setup();
   const fs = require('node:fs');
@@ -794,11 +825,15 @@ test('every quest a cache hint names is a registered quest, or a known missing o
   for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.Quest.js'))) {
     const source = fs.readFileSync(path.join(dir, file), 'utf8');
     // registerQuest(api, { key, name, ... }) opens the def literal; its name is the first one in it.
-    for (const match of source.matchAll(/registerQuest\(\w+,\s*\{[^]*?\bname:\s*"([^"]+)"/g)) registered.add(match[1]);
+    // The name is a string, or a constant of the file (`name: PAGE` with `const PAGE = "Eagles' Peak"`).
+    for (const match of source.matchAll(/registerQuest\(\w+,\s*\{[^]*?\bname:\s*(?:"([^"]+)"|(\w+))/g)) {
+      const constant = match[2] && new RegExp(`const ${match[2]}\\s*=\\s*"([^"]+)"`).exec(source);
+      if (match[1] ?? constant?.[1]) registered.add(match[1] ?? constant[1]);
+    }
   }
   assert.ok(registered.size > 100, `found ${registered.size} quest definitions`);
   // Quests the server has not got yet; their tracks stay locked until it does.
-  const knownMissing = ['A Night at the Theatre', 'Blood Moon Rises', 'Garden of Death', "General's Shadow",
+  const knownMissing = ['A Night at the Theatre', 'Blood Moon Rises', 'Garden of Death',
     'Lair of Tarn Razorlor', 'Song of the Elves', 'While Guthix Sleeps',
     // Rev 242: The Writing's on the Wall (its track hint drops the "The").
     "Writing's on the Wall"];

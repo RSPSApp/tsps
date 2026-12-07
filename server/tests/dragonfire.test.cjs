@@ -142,6 +142,50 @@ test("registered chromatic and metallic providers keep their custom prayer damag
   }
 });
 
+test("the Scrambled! red dragon breathes for at most 10, an ordinary red dragon for 50 (Wiki)", () => {
+  const registered = [];
+  require("../plugins/npcs/Dragons.plugin").register({
+    core,
+    getPrayerHandler: () => PrayerHandler,
+    getCombatFactory: () => core.CombatFactory,
+    emitCustomEvent() {},
+    registerNpcCombatMethodProvider: (_ids, method) => registered.push(method),
+  });
+  const [Chromatic] = registered;
+  const originalBounds = core.DamageFormulas.sourceHitBounds;
+  const originalRandomInclusive = core.Misc.randomInclusive;
+  core.DamageFormulas.sourceHitBounds = () => ({ minimum: 0, maximum: 0 });
+  core.Misc.randomInclusive = (_min, max) => max;
+  ({ shield = false, prayer = false, accurate = false } = {});
+  try {
+    const victim = player();
+    Object.assign(victim, {
+      isPlayer: () => true,
+      getHitpoints: () => 99,
+      getAsPlayer: () => victim,
+      getEquipment: () => ({ getItems: () => Array.from({ length: 14 }, () => ({ getId: () => -1 })) }),
+      performGraphic() {},
+      getLocation: () => new core.Location(3200, 3205, 0),
+      getSize: () => 1,
+    });
+    const breath = (id) => {
+      const method = new Chromatic();
+      method.useDragonfire = true;
+      method.currentAttackType = core.CombatType.MAGIC;
+      const attacker = {
+        getId: () => id, isPlayer: () => false, isNpc: () => true, isRegistered: () => true, getHitpoints: () => 100,
+        getLocation: () => new core.Location(3200, 3200, 0), getSize: () => 1,
+      };
+      return method.hits(attacker, victim)[0].getTotalDamage();
+    };
+    assert.equal(breath(core.NpcIdentifiers.RED_DRAGON_9), 10);
+    assert.equal(breath(core.NpcIdentifiers.RED_DRAGON), 50);
+  } finally {
+    core.DamageFormulas.sourceHitBounds = originalBounds;
+    core.Misc.randomInclusive = originalRandomInclusive;
+  }
+});
+
 test("antifire is subtracted after the damage roll", () => {
   ({ shield, prayer, accurate } = { shield: false, prayer: false, accurate: false });
   const target = player({ potion: Tier.ANTIFIRE });

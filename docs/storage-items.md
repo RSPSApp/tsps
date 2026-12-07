@@ -1,6 +1,7 @@
 # Storage items
 
-`server/plugins/items/StorageItems.plugin.js`, with one unit per container in
+`server/plugins/items/StorageItems.plugin.js` (every world: the Forestry kit and what the containers share) and
+`server/plugins/items/StorageItemsMembers.plugin.js` (members worlds: the rest, and death), with one unit per container in
 `server/plugins/items/storage/`: the coal bag, gem bag, gem pouch and its upgrades, gem sack, fish barrel
 (and fish sack barrel), log basket (and forestry basket), Forestry kit, plank sack, tackle box, and the
 Hunters' Guild meat and fur pouches (`HunterPouches.StorageItems.js`).
@@ -168,12 +169,14 @@ Barbarian Gathering's container in the Demonic Pacts League (Wiki: Knapsack;
   (`bank:empty-containers`) and the bank panel's Empty (its param 595) bank the contents. There is no
   Empty op elsewhere.
 - **Lines:** all ours. rsprox.net's database has no recording with either Knapsack item.
-- **Not here:** getting a lost Knapsack back from the Leagues Tutor in Yama's Lair (Wiki); nothing
-  replaces lost relic items yet.
+- **A lost Knapsack:** the Leagues Tutor's Collect-items in Yama's Lair gives it back, open (Wiki;
+  `Collect.LeagueRelics.js`). Either form, carried, worn or banked, counts as owning it
+  (`storage:owned`), so a closed one isn't replaced by a second bag. The contents are kept on the
+  player, so a replacement holds them unless the bag was destroyed.
 
 ## Coffins and the Flamtaer bag
 
-Dampe's transcript supplies his dialogue. The broken coffin is handed out once (he refuses a second while any coffin is owned, bank included), and locks are fitted from the dialogue or by using them on him. A lock below the coffin's tier does not downgrade it and is not consumed. Remove lock (Configure) returns the tier's lock, turns the coffin back into a broken one and loses the stored remains. An open coffin takes remains picked up from the floor; Empty withdraws the highest tier first. The quest's temple repair counts a carried bag's materials after the inventory's and takes them through `storage:amount` / `storage:take`. The bag is lost with its contents on death.
+Dampe's transcript supplies his dialogue. The broken coffin is handed out once (he refuses a second while any coffin is owned, bank included), and locks are fitted from the dialogue or by using them on him. A lock below the coffin's tier does not downgrade it and is not consumed. Remove lock (Configure) returns the tier's lock, turns the coffin back into a broken one and loses the stored remains. An open coffin takes remains picked up from the floor; Empty withdraws the highest tier first. The bank panel's op 9 — the slot the cache labels from param 595 ("Empty") — deposits every stored remain into the bank, and as many as fit when the bank is short; the coffin is not a wearable whose bank op is Wear, and it is excluded from the bank's "Empty Containers" button (Wiki: Update:Deadman: Annihilation Drops This Friday!, 28 January 2026). The quest's temple repair counts a carried bag's materials after the inventory's and takes them through `storage:amount` / `storage:take`. The bag is lost with its contents on death.
 
 The barrel's and basket's Check opens a box that starts "The barrel contains:" or "The basket
 contains:" and lists "# x Item" per kind.
@@ -235,9 +238,24 @@ is ours, as neither the Wiki nor a capture shows it.
 The Lumberjack and Forestry outfits and the Woodcutting cape are also in enum 817, but only
 with the clothes or cape pouch installed (Wiki); tsps has no pouches, so they stay out.
 
+## The Forestry kit on free-to-play worlds
+
+The kit is a free-to-play item (Wiki: Free-to-play, "The forestry kit and felling axe handle are also available in
+free-to-play."), and of what it stores only the bark is (Wiki: Forestry, "only available to members (except for the
+reward currency which can be collected by free-to-play players"; Wiki: Update:Forestry Q&A Summary 09/06/23, "The
+Forestry Kit itself will be F2P. The items that go in it will be members."); the cache marks the rest of enum 817 as
+members items. A free-to-play video shows the kit worn and viewed, and a Struggling Sapling's bark going into the worn
+kit (https://www.youtube.com/watch?v=VDCJGRqp2g8 at 8:38-8:57). So on a free-to-play world the kit takes earned bark and
+stores bark, and takes no leaves; the client already marks the members items in it. Ours:
+
+- a members item is refused with the members line, "To use this item please login to a members' server.", as anywhere
+  on a free-to-play world;
+- what is already inside still comes out (View, Empty, the bank's Use), as only using a members item is members-only;
+- a forestry basket, a members item, holds no kit there.
+
 ## Death
 
-`deathDrops` in `Events.StorageItems.js` decides, once per death, what happens to the contents of
+`deathDrops` in `Events.StorageItems.js`, which `StorageItemsMembers.plugin.js` attaches on members worlds only, decides, once per death, what happens to the contents of
 the fish barrel and tackle box, and of the containers other plugins add through
 `storage:death-containers`: the rune pouch, the essence pouches, the herb sack and the seed box
 (`tests/container-death.test.cjs`).

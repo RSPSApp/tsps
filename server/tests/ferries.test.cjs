@@ -168,6 +168,7 @@ function createPlayer({ at = new Location(3046, 3236, 0), items = [], worn = [],
   const container = (slots) => ({
     get: (slot) => slots[slot],
     getItems: () => slots,
+    getValidItems: () => slots.filter((item) => item && item.getId() > 0 && item.getAmount() > 0),
     getAmount: (id) => slots.reduce((sum, item) => sum + (item.getId() === id ? item.getAmount() : 0), 0),
     deleteNumber: (id, amount) => { const item = slots.find((slot) => slot.getId() === id); item.setAmount(item.getAmount() - amount); },
     refreshItems: () => {},
@@ -221,6 +222,12 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   ObjectDefinition.init();
   Ferries.register(api);
+  // The monks' item rule is the Entrana plugin's ("entrana:check-items"); only that hook is wired here.
+  require("../plugins/npcs/Entrana.plugin").register(new Proxy({
+    ...api,
+    onNpcDialogueVariant() {}, onNpcDialogueCondition() {}, onPlayerLogin() {}, onPlayerLogout() {},
+    onCustomEvent: (name, handler) => { if (name === "entrana:check-items") api.onCustomEvent(name, handler); },
+  }, { get: (target, key) => target[key] ?? (() => {}) }));
   BarnabyFerry.register({ ...api, onNpcInteraction() {}, onNpcDialogueVariant() {}, onNpcDialogueCondition() {}, onCustomEvent() {} });
 });
 
@@ -292,6 +299,64 @@ test("the monks turn back weapons or armour, worn or carried, with the transcrip
   assert.equal(answer(clean, "If the player has not taken the boat to entrana during their current login session:"), true);
   const worn = createPlayer({ worn: [ItemIdentifiers.BRONZE_FULL_HELM] });
   assert.equal(answer(worn, "If the player has a forbidden item:"), true);
+});
+
+test("ice gloves, worn or carried, board for Entrana (Wiki, Heroes' Quest: \"keep the gloves\")", () => {
+  for (const setup of [{ worn: [ItemIdentifiers.ICE_GLOVES] }, { items: [ItemIdentifiers.ICE_GLOVES] }]) {
+    const player = createPlayer(setup);
+    click(player, "Monk of Entrana", "Take-boat", { gameval: "shipmonk1_b" });
+    assert.ok(player.sent.interfaces.length > 0, `the boat for ${JSON.stringify(setup)}`);
+  }
+});
+
+test("a Saradomin weapon is turned back too, and answers the transcript's Saradomin condition", () => {
+  const player = createPlayer({ items: [ItemIdentifiers.SARADOMIN_SWORD] });
+  click(player, "Monk of Entrana", "Take-boat", { gameval: "shipmonk1_b" });
+  assert.equal(player.sent.interfaces.length, 0, "no boat");
+  const answer = (text) => hooks.conditions.map((handler) => handler({ player, definition: { getName: () => "Monk of Entrana" }, text })).find((value) => value != null);
+  assert.equal(answer("If the player has a forbidden item dedicated to Saradomin:"), true);
+});
+
+test("a thrown dart, an impling jar, and supply crates are turned back, each answering its own condition", () => {
+  const named = (name) => [...CacheDefinitions.getObjNames()].find(([id]) => CacheDefinitions.getItem(id).name?.toLowerCase() === name.toLowerCase() && CacheDefinitions.getItem(id).noteTemplate < 0)?.[0];
+  for (const [name, condition] of [
+    ["Rune dart", "If the player has a forbidden item:"],
+    ["Dragon impling jar", "If the player has an impling jar which may contain something dangerous:"],
+    ["Extra supply crate", "If the player has a supply crate:"],
+    ["Supply crate", "If the player has a supply crate:"],
+  ]) {
+    const player = createPlayer({ items: [named(name)] });
+    click(player, "Monk of Entrana", "Take-boat", { gameval: "shipmonk1_b" });
+    assert.equal(player.sent.interfaces.length, 0, `no boat with a ${name}`);
+    const answer = (text) => hooks.conditions.map((handler) => handler({ player, definition: { getName: () => "Monk of Entrana" }, text })).find((value) => value != null);
+    assert.equal(answer(condition), true, `${name}: ${condition}`);
+    if (name !== "Rune dart") assert.equal(answer("If the player has a forbidden item:"), false, `${name} is no weapon`);
+  }
+});
+
+test("an item rule that refuses without naming a reason still refuses", () => {
+  const refuse = (request) => { request.handled = true; request.allowed = false; request.reason = null; };
+  const rule = hooks.events.get("entrana:check-items");
+  hooks.events.set("entrana:check-items", [refuse]);
+  try {
+    const player = createPlayer({ items: [ItemIdentifiers.LOBSTER] });
+    click(player, "Monk of Entrana", "Take-boat", { gameval: "shipmonk1_b" });
+    assert.equal(player.sent.interfaces.length, 0, "no boat");
+  } finally {
+    hooks.events.set("entrana:check-items", rule);
+  }
+});
+
+test("with no Entrana item rule answering, the monks refuse everyone, as the balloon does", () => {
+  const rule = hooks.events.get("entrana:check-items");
+  hooks.events.delete("entrana:check-items");
+  try {
+    const player = createPlayer({ items: [ItemIdentifiers.LOBSTER] });
+    click(player, "Monk of Entrana", "Take-boat", { gameval: "shipmonk1_b" });
+    assert.equal(player.sent.interfaces.length, 0, "no boat");
+  } finally {
+    hooks.events.set("entrana:check-items", rule);
+  }
 });
 
 test("the transcript's travel steps sail; Jarvald's paid trip takes 1,000 coins first", () => {
@@ -637,7 +702,7 @@ test("quest plugins hand crossings over with ferries:travel", () => {
 
 test("Barnaby's three destinations fade, sail and arrive without casting a teleport or charging twice", () => {
   // rsprox 224/01440.txt ticks 15777-15780: Brimhaven lands on the ship's deck.
-  const destinations = [[2680, 3274, 0], [2775, 3233, 1], [2916, 3225, 0]];
+  const destinations = [[2683, 3263, 1], [2775, 3233, 1], [2916, 3225, 0]];
   for (const [index, port] of BarnabyFerry._test.PORTS.entries()) {
     const player = createPlayer({ coins: 100 });
     const sail = () => BarnabyFerry._test.sail(player, port, BarnabyFerry._test.fareFor(player));
@@ -730,6 +795,85 @@ test("every Achilka offers the other two stops; her transcript rides and hides t
   assert.equal(ask("Hans", "If not already at Kastori:"), undefined);
 });
 
+test("Antonia's Travel takes 20 coins and sails between the Sunset Coast and Aldarin (Wiki: Antonia)", () => {
+  const minimap = CacheDefinitions.getVarbitId("minimap_state");
+  for (const [gameval, from, to] of [
+    ["sunset_coast_to_aldarin_sailor", [1494, 2984, 0], [1443, 2977, 0]],
+    ["aldarin_to_sunset_coast_sailor", [1443, 2978, 0], [1494, 2985, 0]],
+  ]) {
+    tasks = [];
+    assert.equal(CacheDefinitions.getNpc(npcId(gameval)).actions[2], "Travel", gameval);
+    const spawns = JSON.parse(require("node:fs").readFileSync(path.resolve(__dirname, "../data/definitions/npc-spawns.json"), "utf8"));
+    assert.ok(spawns.some((spawn) => spawn.id === npcId(gameval) && Math.hypot(spawn.x - from[0], spawn.y - from[1]) <= 2), `${gameval} stands at her dock`);
+    const player = createPlayer({ at: new Location(...from), coins: 25 });
+    const event = click(player, "Antonia", "Travel", { gameval, at: from });
+    assert.equal(event.handled, true, gameval);
+    assert.equal(player.getInventory().getAmount(ItemIdentifiers.COINS), 5, "the fare is 20 coins");
+    assert.deepEqual(player.sent.subs.at(-1).options.postScripts[0].args, [0, 255, 0, 0, 50], "fades out");
+    tick(1);
+    assert.equal(player.sent.varbits.get(minimap), 2);
+    tick(2);
+    assert.deepEqual(at(player), to, gameval);
+    tick(4);
+    assert.equal(player.sent.varbits.get(minimap), 0);
+    assert.equal(player.blocked, false);
+    assert.equal(arrivals.at(-1).route, gameval.startsWith("sunset") ? "antonia-aldarin" : "antonia-sunset-coast");
+  }
+});
+
+test("Antonia's Travel without 20 coins takes nothing and plays her own line from her dock's variant", () => {
+  const player = createPlayer({ at: new Location(1443, 2978, 0), coins: 19 });
+  const event = click(player, "Antonia", "Travel", { gameval: "aldarin_to_sunset_coast_sailor", at: [1442, 2977] });
+  assert.equal(event.handled, true);
+  assert.equal(player.getInventory().getAmount(ItemIdentifiers.COINS), 19);
+  tick(7);
+  assert.deepEqual(at(player), [1443, 2978, 0], "no trip");
+  assert.equal(starts.at(-1).variant, "standard-dialogue-aldarin");
+  const steps = [
+    { type: "condition", text: "If the player has at least 20 coins:", steps: [{ type: "action" }] },
+    { type: "condition", text: "If the player does not have at least 20 coins:", steps: [{ npc: "Come back when you've got 20 coins for me." }] },
+  ];
+  assert.deepEqual(starts.at(-1).select(steps), [{ npc: "Come back when you've got 20 coins for me." }]);
+});
+
+test("Antonia's Talk-to: her dock's variant, the coin and ring of charos(a) conditions, and the transcript's trips", () => {
+  const variant = (gameval) => hooks.variants.map((handler) => handler({
+    player: createPlayer(), npcId: npcId(gameval), definition: { getName: () => "Antonia" },
+  })).find((answer) => answer != null);
+  assert.equal(variant("sunset_coast_to_aldarin_sailor"), "standard-dialogue-sunset-coast");
+  assert.equal(variant("aldarin_to_sunset_coast_sailor"), "standard-dialogue-aldarin");
+
+  const ask = (player, text) => hooks.conditions.map((handler) => handler({
+    player, npcId: npcId("sunset_coast_to_aldarin_sailor"), text, definition: { getName: () => "Antonia" },
+  })).find((answer) => answer != null);
+  const poor = createPlayer({ coins: 19 });
+  const paying = createPlayer({ coins: 20 });
+  assert.equal(ask(poor, "If the player has at least 20 coins:"), false);
+  assert.equal(ask(poor, "If the player does not have at least 20 coins:"), true);
+  assert.equal(ask(paying, "If the player has at least 20 coins:"), true);
+  assert.equal(ask(paying, "If the player does not have at least 20 coins:"), false);
+  assert.equal(ask(paying, "If the Ring of Charos(a) is equipped:"), false, "no [Charm] without the ring");
+  assert.equal(ask(createPlayer({ worn: [ItemIdentifiers.RING_OF_CHAROS] }), "If the Ring of Charos(a) is equipped:"), false, "the uncharged ring");
+  assert.equal(ask(createPlayer({ worn: [ItemIdentifiers.RING_OF_CHAROS_A_] }), "If the Ring of Charos(a) is equipped:"), true);
+
+  const step = (player, stepId) => {
+    const event = { player, stepId, handled: false, npcId: -1 };
+    for (const handler of hooks.events.get("npc-dialogue:action")) handler(event);
+    return event;
+  };
+  // "Yes please." with the fare: 20 coins, then Aldarin.
+  assert.equal(step(paying, "OeCJGu").handled, true);
+  assert.equal(paying.getInventory().getAmount(ItemIdentifiers.COINS), 0);
+  tick(7);
+  assert.deepEqual(at(paying), [1443, 2977, 0]);
+  // [Charm] "How about I pay you nothing at all...": free, back to the Sunset Coast.
+  tasks = [];
+  const charmed = createPlayer({ at: new Location(1443, 2978, 0), worn: [ItemIdentifiers.RING_OF_CHAROS_A_] });
+  assert.equal(step(charmed, "XvYnfE").handled, true);
+  tick(7);
+  assert.deepEqual(at(charmed), [1494, 2985, 0]);
+});
+
 test("every route's gamevals resolve in the cache", () => {
   for (const [name, route] of Object.entries(Common.data.routes)) {
     if (route.seq) assert.ok(CacheDefinitions.getSeqId(route.seq) != null, `${name}: ${route.seq}`);
@@ -754,7 +898,7 @@ test("a departure receipt preserves the origin and is not emitted for refused tr
   assert.equal(departures.length, 1);
   assert.equal(departures[0].route, "barnaby-ardougne");
   tick(3);
-  assert.deepEqual(at(player), [2680, 3274, 0]);
+  assert.deepEqual(at(player), [2683, 3263, 1]);
   assert.deepEqual([departures[0].from.getX(), departures[0].from.getY(), departures[0].from.getZ()], [2773, 3229, 0]);
 });
 
@@ -1020,4 +1164,28 @@ test("mid Dragon Slayer II, Jardric's Travel is the quest's until it lands the p
   assert.equal(later.handled, true);
   tick(3);
   assert.deepEqual(at(player), [3583, 3973, 0]);
+});
+
+test("the Sailor mid-Trials and Mord and Maria between the Trials and the Isles refuse in their own words (rsprox 1002313 t3630, t7989-t8014)", () => {
+  quests.complete.delete("fremennik_trials");
+  quests.started.delete("the_fremennik_isles");
+  // The Trials started: the Sailor's "not a council member" lines from the quest page.
+  quests.started.add("fremennik_trials");
+  const sailor = createPlayer({ at: new Location(2629, 3693, 0) });
+  click(sailor, "Sailor", "Miscellania");
+  assert.deepEqual(starts.at(-1).variant, { page: "The Fremennik Trials", variant: "the-non-council-members-sailor-travelling-to-miscellania-during-the-trials" });
+  assert.equal(sailor.sent.interfaces.length, 0);
+  // The Trials done, the Isles not started: each Gunnar's own message box.
+  quests.complete.add("fremennik_trials");
+  const ferry = createPlayer({ at: new Location(2644, 3709, 0) });
+  click(ferry, "Mord Gunnars", "Jatizso");
+  assert.deepEqual(starts.at(-1).variant, { page: "Mord Gunnars", variant: "travelling-to-jatizso-before-the-fremennik-isles" });
+  click(ferry, "Maria Gunnars", "Neitiznot");
+  assert.deepEqual(starts.at(-1).variant, { page: "Maria Gunnars", variant: "travelling-to-neitiznot-before-the-fremennik-isles" });
+  assert.equal(ferry.sent.interfaces.length, 0);
+  // Before the Trials: the old refusal.
+  quests.complete.delete("fremennik_trials");
+  quests.started.delete("fremennik_trials");
+  click(ferry, "Mord Gunnars", "Jatizso");
+  assert.equal(starts.at(-1).variant, "before-the-fremennik-trials");
 });

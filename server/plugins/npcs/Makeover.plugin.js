@@ -27,6 +27,11 @@ const TYPE_ARMS = 4;
 const TYPE_LEGS = 5;
 const TYPE_SHOES = 6;
 const TYPE_WRISTWEAR = 7;
+/** The categories other providers name: exported as TYPES and read by `makeover:open`. */
+const MAKEOVER_TYPES = Object.freeze({
+  HAIR: TYPE_HAIR, FACIAL_HAIR: TYPE_FACIAL_HAIR, TOP: TYPE_TOP, ARMS: TYPE_ARMS,
+  LEGS: TYPE_LEGS, SHOES: TYPE_SHOES, WRISTWEAR: TYPE_WRISTWEAR,
+});
 
 /** makeover_init: enum18 (styles, int -> dbrow) and enum16 (colour rgbs) per category. */
 const ENUM_HAIR_STYLES = 496;
@@ -322,6 +327,16 @@ function shave({ player }) {
   return openMakeover(player, TYPE_FACIAL_HAIR);
 }
 
+/**
+ * `makeover:open` { player, category, handled }: another plugin's provider (a POH shaving stand or
+ * dresser) opens a category by its TYPES key ("HAIR", "FACIAL_HAIR", ...).
+ */
+function openForProvider(event) {
+  const type = Object.hasOwn(MAKEOVER_TYPES, event.category ?? "") ? MAKEOVER_TYPES[event.category] : undefined;
+  if (type === undefined || !event.player) return;
+  event.handled = openMakeover(event.player, type);
+}
+
 function isHairdresser(npcId) {
   const { HAIRDRESSER, EMMA, SONALO } = core.NpcIdentifiers;
   return npcId === HAIRDRESSER || npcId === EMMA || npcId === SONALO;
@@ -334,11 +349,24 @@ function hairdresserCondition({ player, npcId, text }) {
   return null;
 }
 
+/**
+ * Yrsa's "I'd like to change my shoes" (Transcript:Yrsa, after The Fremennik Trials): the transcript's
+ * "catalogue" opens the makeover on shoes (rsprox 1002313 t8292: makeover_interface_type 6, interface 516).
+ */
+const YRSA_SHOES = "rAqrea";
+
+function isYrsa(npcId) {
+  return npcId === core.NpcIdentifiers.YRSA || npcId === core.NpcIdentifiers.YRSA_2;
+}
+
 function hairdresserAction(event) {
-  if (!isHairdresser(event.npcId)) return;
-  const type = HAIRDRESSER_ACTIONS.get(event.stepId);
+  const type = isHairdresser(event.npcId) ? HAIRDRESSER_ACTIONS.get(event.stepId)
+    : isYrsa(event.npcId) && event.stepId === YRSA_SHOES ? TYPE_SHOES : undefined;
   if (type === undefined) return;
   event.handled = true;
+  // Yrsa's record goes on after the catalogue ("After selecting shoe colour and style"); no capture
+  // shows a selection (1002313 closed it at t8296), so her talk ends with the makeover open.
+  if (isYrsa(event.npcId)) event.end = true;
   event.player.getPacketSender().sendInterfaceRemoval();
   openMakeover(event.player, type);
 }
@@ -352,10 +380,7 @@ module.exports = {
   name: "Makeover",
   description: "Opens the clothes, hair and shoe makeover interface that providers use, with live previews and restore-on-cancel.",
   openMakeover,
-  TYPES: Object.freeze({
-    HAIR: TYPE_HAIR, FACIAL_HAIR: TYPE_FACIAL_HAIR, TOP: TYPE_TOP, ARMS: TYPE_ARMS,
-    LEGS: TYPE_LEGS, SHOES: TYPE_SHOES, WRISTWEAR: TYPE_WRISTWEAR,
-  }),
+  TYPES: MAKEOVER_TYPES,
   register(pluginApi) {
     init(pluginApi);
     pluginApi.onNpcInteraction("Thessalia", { Makeover: thessaliaMakeover });
@@ -368,5 +393,6 @@ module.exports = {
     pluginApi.onInterfaceActionButton(ids().selectAndClose, confirm);
     pluginApi.onInterfaceActionButton(ids().burgerMenuFrame, switchCategory);
     pluginApi.onCustomEvent("interface:closed", closed);
+    pluginApi.onCustomEvent("makeover:open", openForProvider);
   },
 };

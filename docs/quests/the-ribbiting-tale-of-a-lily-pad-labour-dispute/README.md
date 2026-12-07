@@ -1,24 +1,88 @@
 ---
 quest: The Ribbiting Tale of a Lily Pad Labour Dispute
 key: the_ribbiting_tale_of_a_lily_pad_labour_dispute
-status: untested
-tested:
-tester:
-model:
-commit:
-cache:
-start:
-travel:
+status: passed-with-issues
+tested: 2026-12-02
+tester: agent
+model: claude-sonnet-5-5
+commit: 4de376dcd47f
+cache: osrs-242_2026-11-03
+start: fresh
+travel: travel_to
 ---
 
 # The Ribbiting Tale of a Lily Pad Labour Dispute
 
-No native playthrough recorded; natural completion pending.
+The quest was compared with four whole live runs and played from a fresh account to completion,
+with a relog and repeat talks afterwards. The stage varbit 9844 (varp 4152) went 0, 2, 4, 6, 8,
+10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32 exactly as in the recordings, and the rewards
+(1 quest point, 2,000 Woodcutting XP, the hardwood patch) landed once. The recorded dialogue
+wording differs from the generated transcript in a few dozen lines, which waits for a dumper
+change, and nothing was checked on screen.
+
+Evidence: RSProx database recordings 1102 (Leagues, rev 237), 1695, 105696 and 106075 (whole runs;
+105696 and 106075 are not on rsprox.net). None of them searches Marcellus's bed, reads the love
+letter, talks to Dave, Jane or Cuthbert out of order, or talks to anyone after completion, so those
+stay on the Wiki transcript.
 
 ## Findings
 
-None recorded.
+- **open** The recorded wording differs from the Wiki transcript the dialogue is generated from:
+  "Well," with a comma in about twenty lines ("Well, provided that doesn't happen", "Well, I had a
+  chat with them"), "Cuthbert." in place of "Cuthbert?", "This is a dark day" in place of "This is
+  dark day", and the introduction line that ends "Mr Lonesome over there is" / "Cuthbert." as two
+  lines. The dumper correction is merged (RSPSApp/osrsreboxed-db#181) but not imported yet, so the
+  quest still says the Wiki's words.
+- **open** The love letter's "Read" shows three chat lines; no recording shows how live displays it.
+  The bed search and its message were also not recorded (plain message here, a plushy-style item box
+  is likely).
+- **fixed** Talking to Sue and Gary as the unnamed "Frog" (12938, 12946; transform parents 13402,
+  13404) answered with Kiss the Frog's "Hurrah for the frog prince!", because the dialogue index has
+  no entry for that form. The quest could not get past its first frog conversation. Recorded:
+  106075 tick 433.
+- **fixed** The lily pad could not be reached ("I can't reach that!"): water lies beside it, and
+  live sabotages it from (1694, 2983), two tiles away (1102, 105696, 106075).
+- **fixed** At stage 18 Marcellus played the "Do you have the proof?" repeat instead of hearing
+  Sue's terms, so the stage never reached 20 (106075 tick 998).
+- **fixed** Cuthbert, Lord of Dread appeared on 1688, 2977 on the planting tick, with no hint
+  arrow, chat line or music. Live shows the plushy box first (stage 26 lands with it), and when it
+  is continued he appears on 1689, 2979 with the shout in the chatbox, an arrow on him, the
+  "Attack 6" track unlocked and played, and walks to the player (all four recordings). If the box
+  is closed any other way (a walk click, Escape), he still comes the next tick, rather than only
+  after a relog.
+- **fixed** The chest and the dung opened plain messages; live shows a plushy item box for both.
+- **fixed** The orange tree swing had no "You swing your axe at the tree." line, played one fixed
+  animation whatever axe was held, chopped with an axe above the player's level, and gave "You need
+  an axe to chop this tree." in place of live's two-line refusal.
+- **fixed** Marcellus's one-off post-quest greeting ("Hello again. You helped forge my alliance...")
+  never played, because the farming plugin answers his Talk-to with the farmer's menu first.
 
 ## Runs
 
-No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q097); PRs: [#1159](https://github.com/RSPSApp/tsps/pull/1159).
+### 2026-12-02 · agent · claude-sonnet-5-5
+
+- **Start:** checkpoint, not fresh: an account set to stage 24 with `::quest`, given the plushy, and
+  placed by the dung with `::tele`, to check the review fixes on #7170.
+- **Route:** planted the plushy, then walked away from the item box instead of continuing.
+- **Result:** stage 26 with the box; Cuthbert appeared on the next tick with his shout and the
+  "Attack 6" unlock and walked to the player. The unusable-axe refusal is covered by a test only.
+- **Not checked:** the rest of the quest, which the 2026-12-01 run below covers.
+
+### 2026-12-01 · agent · claude-sonnet-5-5
+
+- **Start:** fresh account with Children of the Sun completed by `::quest`, level 99 skills by
+  `::master` and `::infhp` (declared setup), placed at 1684, 2976 with `::tele` (the only teleport).
+  Baseline: varbit 9844 = 0, 9845 = 0, quest points 1, Woodcutting XP 13,034,431, empty inventory.
+- **Route:** `travel_to` between the frogs (1695, 2992) and Marcellus (1684, 2975) for every leg;
+  Marcellus, Sue (the introduction, then the election plan), Dave, the bronze axe from the logs, the orange
+  tree, the lily pad, the hop-off scene, Marcellus's terms, Sue, the bed, the love letter, the chest
+  with the NALIA code (334490), Sue with the plushy, the dung, Cuthbert (one hit), Marcellus's
+  proof, then Sue for the finish.
+- **Result:** every stage and message above; at completion 9844 = 32, 9845 = 1, quest points 2,
+  Woodcutting XP +2,000, bronze axe and love letter kept. A relog kept all of it; Marcellus then
+  greeted once and opened the farmer's menu, Sue and Dave gave their post-quest lines, and a second
+  talk went straight to the menu. A second account set to stage 24 with `::quest` checked the plushy
+  box, Cuthbert's arrival and the relog respawn (a labelled shortcut, not a natural run).
+- **Not checked:** anything on screen (the hop-off camera, chat heads, the scroll, the hint arrow);
+  a full bag at each hand-out beyond the unit tests; dying to Cuthbert; the Quest Helper route
+  (the bridge is not built here); Dave, Jane and Cuthbert talked to out of order.

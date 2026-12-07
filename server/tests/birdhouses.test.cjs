@@ -100,3 +100,13 @@ test("making a birdhouse in the inventory plays the make sound and says nothing"
   assert.equal(f.inventory.getAmount(I.BIRD_HOUSE), 1);
   assert.deepEqual(f.messages, [], "no chat line");
 });
+
+test("league events: a filled house emptied, then the rebuilt oak one set up (rsprox 1851 tick 18056, 1835 tick 7139)", () => {
+  const f = fixture();
+  const events = [];
+  C.H.api = {emitCustomEvent: (name, event) => events.push([name, event])};
+  fullBagReset(f);
+  assert.deepEqual(events.map(([name]) => name).filter((name) => name.startsWith("birdhouse:")), ["birdhouse:emptied", "birdhouse:placed"]);
+  assert.equal(events.find(([name]) => name === "birdhouse:placed")[1].itemId, I.OAK_BIRD_HOUSE);
+  assert.equal(events.find(([name]) => name === "birdhouse:emptied")[1].player, f.player);
+});

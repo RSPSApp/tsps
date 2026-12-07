@@ -244,6 +244,7 @@ function init(pluginApi) {
 
 module.exports = {
   name: "BankSettings",
+  description: "The bank settings menu: its toggles, tab display, placeholder release, bank fillers, potion storage and deposit locks.",
   register(pluginApi) {
     init(pluginApi);
     pluginApi.onPlayerLogin(restoreSettings);

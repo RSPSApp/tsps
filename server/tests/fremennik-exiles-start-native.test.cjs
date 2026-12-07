@@ -104,6 +104,9 @@ test('registered Brundt start respects actual quest prerequisites and non-Mining
       PluginManager.createApi('ExilesStartPrerequisiteCheck').emitCustomEvent('quest:is-complete', request);
       assert.equal(request.complete, key !== missingQuest, `real prerequisite response: ${key}`);
     }
+    // Every real Exiles player has finished The Fremennik Trials; its after-quest Brundt menu must not
+    // swallow the Exiles start (review of #6942).
+    p.setAttribute('quest.fremennik_trials.stage', handle('fremennik_trials').completionValue);
     if (seal) p.getInventory().add(new core.Item(core.ItemIdentifiers.SEAL_OF_PASSAGE), false);
     assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.SEAL_OF_PASSAGE), seal ? 1 : 0);
     const messages = [], sendMessage = p.sendMessage.bind(p);

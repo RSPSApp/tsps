@@ -52,7 +52,6 @@ import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -207,7 +206,10 @@ export async function init(host: WebGLOsrsRendererHost, ): Promise<void> {
             window.visualViewport?.addEventListener("scroll", host.onMobileLoginViewportChange);
         }
 
-        host.app = PicoGL.createApp(host.canvas);
+        // The default framebuffer only receives the composited frame texture and 2D overlays:
+        // depth is tested only in the offscreen scene target, and canvas MSAA would smooth
+        // nothing the UI does not already draw at native size. Both cost memory/fill rate.
+        host.app = PicoGL.createApp(host.canvas, { antialias: false, depth: false });
         // Ensure app dimensions are initialized from canvas
         (host.app as any).width = host.canvas.width;
         (host.app as any).height = host.canvas.height;
@@ -219,7 +221,7 @@ export async function init(host: WebGLOsrsRendererHost, ): Promise<void> {
                 host.canvas.width | 0,
                 host.canvas.height | 0,
             );
-            host.osrsClient.widgetManager.resize(metrics.layoutW, metrics.layoutH, metrics.renderScaleX);
+            host.osrsClient.widgetManager.resize(metrics.layoutW, metrics.layoutH);
         }
 
         host.hitsplatTickUnsub = subscribeTick((tick) => host.onServerTick(tick));
@@ -286,6 +288,9 @@ export async function init(host: WebGLOsrsRendererHost, ): Promise<void> {
             PicoGL.FLOAT, // float u_brightness;
             PicoGL.FLOAT, // float u_colorBanding;
             PicoGL.FLOAT, // float u_isNewTextureAnim;
+            PicoGL.FLOAT, // float u_fogHeight;
+            PicoGL.FLOAT, // float u_fogBaseHeight;
+            PicoGL.FLOAT, // float u_smoothBanding;
         ]);
 
         host.initFramebuffers();

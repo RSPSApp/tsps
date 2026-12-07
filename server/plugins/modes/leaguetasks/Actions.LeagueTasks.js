@@ -12,8 +12,8 @@
  *   once, so they are collected over time); `equip-count { items, count }`: that many different ones
  *   of the items over time ("N unique Echo Items"). Both keep what has been worn in
  *   `league:task-worn` (task id -> the worn units' keys), so the same item worn twice does not count
- *   twice and the progress survives a logout. A unit is an item name, an item id, or a list of
- *   either ("any of"); every equip kind understands all three, and `count` on a plain `equip` is the
+ *   twice and the progress survives a logout. A unit is an item name, an item id, a list of
+ *   either ("any of"), or `{ all: [units] }` (every one worn together: a Barrows set); every equip kind understands all three, and `count` on a plain `equip` is the
  *   stack size the item must be worn with ("a stack of at least 100 Black Chinchompas").
  * - `produce { items, count }`: that many of the items made or gathered, whatever the skill:
  *   `skills:produced` { itemId, amount } (cooking, crafting, fletching, herblore, smithing),
@@ -57,6 +57,7 @@
  * - `slayer-tasks { count }` (`slayer:task-completed`), `superior-kills { count }`
  *   (`slayer:superior-killed`), `temple-trek { difficulty, count }` (`temple-trekking:completed`),
  *   `pest-control { boats, count }` (`pest-control:won`).
+ * - `prayer { all }`: every prayer named is on at once, checked as each is switched on ("Superhuman Strength and Improved Reflexes").
  * - `prayer { prayers, count }`: a prayer switched on, `prayer:activated` { prayerId }, named as
  *   PrayerHandler's PrayerData names it ("Protect from Melee").
  * - `pet { skilling, count }`: a new pet, a skilling pet's if `skilling`, `pets:obtained` { skill }.
@@ -77,7 +78,7 @@
  *   (`player:emote`, by the emote tab's slot), `take { items, source, count }` (`ground-items:taken`,
  *   picked up by hand, "pickup", or by Telekinetic Grab, "telegrab"), `pickpocket-loot { npcs, items,
  *   count }` (`thieving:looted`, the loot handed over holding one of the items), `bird-nest { count }`
- *   (`woodcutting:nest-drop`, a nest from a tree), `buy { items, shops, count }` (`shop:purchase`, that
+ *   (`woodcutting:nest-drop` or `woodcutting:clue-nest`, a nest from a tree), `buy { items, shops, count }` (`shop:purchase`, that
  *   item bought from one of those shops, by their names), `alch { coins, count }`
  *   (`magic:alchemy-completed`, an alchemy paying at least that many coins), `bank { place, count }`
  *   (`bank:opened`, the bank opened inside the place: a town's bank), `npc-op { npcs, option, count }`
@@ -107,6 +108,10 @@
  * items, its pickpocket `target` one of the NPCs, if named) starts the count again: "Cook 5 pieces of food
  * in a row without burning them" (`cooking:burnt`), "10 times in a row without failing"
  * (`thieving:failure`).
+ *
+ * A `deed` may bound the event's fields (`atLeast`, `atMost`), an `obtain` of `source: "drop"` may
+ * name whose drop it must be (`from`: NPC names), and any counted trigger may add `wearingAll`
+ * (every one of those worn).
  *
  * Any counted trigger may add `wearing { items }` (one of them worn as the deed happens) and
  * `near { npcs?, objects?, options?, distance }` (an NPC or loc of one of the names, or a loc with
@@ -141,7 +146,7 @@ function add(map, name, task) {
 
 function indexOf(type) {
   if (index.has(type)) return index.get(type);
-  const entry = { enter: new Map(), deeds: new Map(), rifts: [], equip: [], produce: new Map(), hunt: new Map(), pickpocket: new Map(), clue: new Map(), laps: new Map(), eat: new Map(), drink: new Map(), eatHeal: [], burn: new Map(), bury: new Map(), buryAny: [], burnFood: [], cast: new Map(), steal: [], pick: new Map(), pickEach: [], collectionLog: [], checkHealth: new Map(), events: new Map(), prayer: new Map(), prayerAny: [], obtain: new Map(), obtainAll: [] };
+  const entry = { enter: new Map(), deeds: new Map(), rifts: [], equip: [], produce: new Map(), hunt: new Map(), pickpocket: new Map(), clue: new Map(), laps: new Map(), eat: new Map(), drink: new Map(), eatHeal: [], burn: new Map(), bury: new Map(), buryAny: [], burnFood: [], cast: new Map(), steal: [], pick: new Map(), pickEach: [], collectionLog: [], checkHealth: new Map(), events: new Map(), prayer: new Map(), prayerAll: new Map(), prayerAny: [], obtain: new Map(), obtainAll: [] };
   for (const task of Common.catalog(type).tasks) {
     const trigger = task.trigger;
     if (trigger?.kind === "enter") entry.enter.set(trigger.place, (entry.enter.get(trigger.place) ?? []).concat(task));
@@ -166,6 +171,7 @@ function indexOf(type) {
     else if (trigger?.kind === "deed") entry.deeds.set(trigger.event, (entry.deeds.get(trigger.event) ?? []).concat(task));
     else if (EVENT_KINDS.has(trigger?.kind)) add(entry.events, trigger.kind, task);
     else if (trigger?.kind === "prayer" && trigger.any) entry.prayerAny.push(task);
+    else if (trigger?.kind === "prayer" && trigger.all) for (const prayer of trigger.all) add(entry.prayerAll, prayer, task);
     else if (trigger?.kind === "prayer") for (const prayer of trigger.prayers ?? []) add(entry.prayer, prayer, task);
     else if (trigger?.kind === "check-health") {
       for (const cropType of trigger.types ?? []) add(entry.checkHealth, `type:${cropType}`, task);
@@ -196,6 +202,11 @@ function countTasks(player, type, tasks, amount = 1) {
   const done = new Set(Common.completedIds(player));
   const open = tasks.filter((task) => !done.has(task.id) && inArea(player, type, task) && conditionsMet(player, task));
   if (!open.length) return;
+  const external = Common.catalog(type).external;
+  if (external) {
+    for (const task of open) external.advance(player, task, amount);
+    return;
+  }
   const progress = { ...progressOf(player) };
   const reached = [];
   for (const task of open) {
@@ -239,6 +250,8 @@ function conditionsMet(player, task) {
   // `wearing: [items]`, or `wearing: { items }` as other kinds name their lists.
   const wearing = Array.isArray(task.trigger.wearing) ? task.trigger.wearing : task.trigger.wearing?.items;
   if (wearing && !wearing.some((unit) => wornUnit(wornIndexOf(player), unit))) return false;
+  const { wearingAll } = task.trigger;
+  if (wearingAll && !wearingAll.every((unit) => wornUnit(wornIndexOf(player), unit))) return false;
   if (near && !isNear(player, near)) return false;
   // `outside { rects, z? }`: not inside those boxes (a server area restated: "outside of the Mage Arena").
   const outside = task.trigger.outside;
@@ -336,6 +349,7 @@ function wornIndexOf(player) {
 /** Whether a trigger unit (an item name, a cache item id, or a list meaning "any of") is worn. */
 function wornUnit(worn, unit) {
   if (Array.isArray(unit)) return unit.some((each) => wornUnit(worn, each));
+  if (unit && typeof unit === "object") return unit.all.every((each) => wornUnit(worn, each)); // `{ all: [...] }`: a set worn together
   if (typeof unit === "number") return worn.byId.has(unit);
   return worn.byName.has(key(unit));
 }
@@ -430,6 +444,9 @@ function hunted({ player, npcId }) {
   if (player) count(player, "hunt", npcName(npcId));
 }
 
+/** The cache names the bakery stall both ways (Ardougne's, Fortis' and Cam Torum's are "Baker's stall"). */
+const stallKey = (name) => key(name).replace("baker's stall", "bakery stall");
+
 function stole({ player, method, target, stall, itemId, objectId }) {
   if (!player) return;
   if (method === "pickpocket") count(player, "pickpocket", target);
@@ -439,7 +456,7 @@ function stole({ player, method, target, stall, itemId, objectId }) {
   const stolen = key(itemName(itemId));
   // `objectIds`: that stall only, where another of the same name stands in the same area (Civitas' and
   // Port Roberts' Spice stalls are both in Varlamore).
-  const tasks = indexOf(type).steal.filter((task) => task.trigger.stalls.some((each) => key(each) === key(stall))
+  const tasks = indexOf(type).steal.filter((task) => task.trigger.stalls.some((each) => stallKey(each) === stallKey(stall))
     && (!task.trigger.objectIds || task.trigger.objectIds.includes(Number(objectId)))
     && (!task.trigger.items || task.trigger.items.some((each) => key(each) === stolen)));
   countTasks(player, type, tasks);
@@ -560,7 +577,7 @@ function checkedHealth({ player, type, crop }) {
  * told apart so a deed is not credited from the wrong one: "logged" (any `collection-log:obtain`:
  * NPC drops, minigame and content rewards, shops), "drop" (an actually awarded `npc-drops:roll`:
  * Zalcano, the Revenants), "mining" (`mining:gem`: a rock's gem pre-roll), "geode"
- * (`treasure-trails:clue-item`: a clue geode), "fishing" (`fishing:junk`: a casket, an old boot),
+ * (`treasure-trails:clue-item`: a clue geode), "fishing" (`fishing:junk`: a casket, an old boot), "drift-net" (`drift-net:caught`: a collected catch),
  * "impling" / "crystal-impling" (`hunter:impling-loot`), "random-event" (`random-events:reward`),
  * "nuggets" (`motherlode:nuggets`), "nest" (`woodcutting:nest-search`), "rogues-chest"
  * (`rogues-chest:loot`) and "cache-open" (`phantom-muspah:frozen-cache`). A task naming no source
@@ -575,22 +592,23 @@ function obtained(source, { player, itemId, amount }) {
 }
 
 /** As `count`, but for a trigger that names a source, only the tasks wanting that source (or none). */
-function countSourced(player, kind, name, amount, source) {
+function countSourced(player, kind, name, amount, source, npc = null) {
   const type = Common.leagueOf(player);
   if (type === null || !(amount > 0)) return;
-  const tasks = (indexOf(type)[kind].get(key(name)) ?? []).filter((task) => !task.trigger.source || task.trigger.source === source);
+  const tasks = (indexOf(type)[kind].get(key(name)) ?? []).filter((task) => (!task.trigger.source || task.trigger.source === source)
+    && (!task.trigger.from || task.trigger.from.some((each) => key(each) === key(npc))));
   countTasks(player, type, tasks, amount);
 }
 
 /** An awarded loot roll (`npc-drops:roll`, source "drop") or the Rogue's Castle chest's loot
  * (`rogues-chest:loot`, source "rogues-chest") for every drop: each one the roll really granted
  * counts, never a potential one. */
-function rolled(source, { player, drops }) {
+function rolled(source, { player, drops, npcId }) {
   if (!player || !Array.isArray(drops)) return;
   for (const drop of drops) {
     const itemId = Number(drop?.itemId ?? drop?.id);
     if (!Number.isInteger(itemId)) continue;
-    countSourced(player, "obtain", itemName(itemId), Number(drop.amount ?? 1) || 1, source);
+    countSourced(player, "obtain", itemName(itemId), Number(drop.amount ?? 1) || 1, source, npcName(npcId));
     checkObtainAll(player, itemId);
   }
 }
@@ -835,9 +853,20 @@ function didDeed(name, event) {
   const tasks = (indexOf(type).deeds.get(name) ?? []).filter((task) => (!task.trigger.items || task.trigger.items.some((each) => key(each) === key(itemName(event.itemId))))
     // `atLeast`: the event's fields at least those values ("26 herbs at the same time").
     && Object.entries(task.trigger.atLeast ?? {}).every(([field, value]) => Number(event[field]) >= Number(value))
+    && Object.entries(task.trigger.atMost ?? {}).every(([field, value]) => Number(event[field]) <= Number(value))
     && Object.entries(task.trigger.where ?? {}).every(([field, value]) => (Array.isArray(value) ? value : [value]).some((each) => String(event[field]).toLowerCase() === String(each).toLowerCase()))
+    // `level`: the skill's real (unboosted) level, for a line that plays whatever the level is.
+    && (!task.trigger.level || player.getSkillManager().getMaxLevel(Common.core.Skill[task.trigger.level.skill]) >= task.trigger.level.level)
     // `notWhere`: none of those values ("Smith a Runite Item": rune dart tips and the like don't count).
     && Object.entries(task.trigger.notWhere ?? {}).every(([field, value]) => !(Array.isArray(value) ? value : [value]).some((each) => String(event[field]).toLowerCase() === String(each).toLowerCase())));
+  // A spoken line is queued with the whole run of dialogue: its deed lands when the player continues
+  // past it, as live awards it (rsprox 1858 t7707, 1723 t10863).
+  if (name === "npc-dialogue:line") {
+    if (!tasks.length) return;
+    const prior = event.after;
+    event.after = (...args) => { prior?.(...args); countTasks(player, type, tasks); };
+    return;
+  }
   // `sum`: the event's field adds that much ("Steal 25 Valuables": a shiny object is 14), else one per event.
   const summed = tasks.filter((task) => task.trigger.sum);
   countTasks(player, type, tasks.filter((task) => !task.trigger.sum));
@@ -845,10 +874,10 @@ function didDeed(name, event) {
 }
 
 /**
- * `hit { min, spells?, weapons? }`: one hit a player lands on an NPC of at least `min` damage (its total,
+ * `hit { min, spells?, weapons?, npcs? }`: one hit a player lands on an NPC of at least `min` damage (its total,
  * as the hitsplats show it), with one of the spells (by the `cast` kind's names) or wielding one of the
  * weapons (cache ids) if named: "In a single hit deal at least 66 damage ... using elemental spells",
- * "Hit 150 damage or more with the Keris Partisan".
+ * "Hit 150 damage or more with the Keris Partisan". `npcs` (names) limits the target; `min` 0 takes a splash.
  */
 function hitLanded({ attacker, target, hit }) {
   if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return;
@@ -868,7 +897,8 @@ function hitLanded({ attacker, target, hit }) {
   const weapon = player.getEquipment?.().getItems?.()[Common.core.Equipment.WEAPON_SLOT]?.getId?.();
   countTasks(player, type, tasks.filter((task) => damage >= Number(task.trigger.min)
     && (!task.trigger.spells || task.trigger.spells.includes(spell))
-    && (!task.trigger.weapons || task.trigger.weapons.includes(weapon))));
+    && (!task.trigger.weapons || task.trigger.weapons.includes(weapon))
+    && (!task.trigger.npcs || task.trigger.npcs.some((each) => key(each) === key(npcName(target.getId()))))));
 }
 
 /** `resetOn`: the task's progress starts again on that event (a burn, a failed pick). */
@@ -924,6 +954,15 @@ function prayed({ player, prayerId }) {
   const handler = Common.core.PrayerHandler;
   if (prayerId === handler?.EAGLE_EYE && handler.deadeyeActive?.(player)) count(player, "prayer", "Deadeye");
   if (prayerId === handler?.MYSTIC_MIGHT && handler.mysticVigourActive?.(player)) count(player, "prayer", "Mystic Vigour");
+  // `prayer { all }`: this one switched on with the others of its task already on.
+  const type0 = Common.leagueOf(player);
+  const prayerIds = Common.core.PrayerData?.prayerData;
+  if (name && type0 !== null && prayerIds) {
+    for (const task of indexOf(type0).prayerAll.get(key(name)) ?? []) {
+      const active = (each) => [...prayerIds].some(([id, data]) => key(data.name) === key(each) && handler?.isActivated?.(player, id));
+      if (task.trigger.all.every(active)) Complete.complete(player, task.id, type0);
+    }
+  }
   // `prayer { any: true }`: whichever prayer it is ("Activate a prayer near an altar").
   const type = Common.leagueOf(player);
   if (type !== null) countTasks(player, type, indexOf(type).prayerAny);
@@ -984,6 +1023,8 @@ module.exports = function attach(api) {
   // The loot as given, not as rolled: "thieving:loot" listeners may still replace it (the 40-pick house key).
   api.onCustomEvent("thieving:looted", onEvent("pickpocket-loot"));
   api.onCustomEvent("woodcutting:nest-drop", onEvent("bird-nest"));
+  // A clue nest counts too (rsprox 237/01098: the empty nest on the ground completed "Obtain a Bird Nest").
+  api.onCustomEvent("woodcutting:clue-nest", onEvent("bird-nest"));
   api.onCustomEvent("shop:purchase", onEvent("buy"));
   api.onCustomEvent("magic:alchemy-completed", onEvent("alch"));
   api.onCustomEvent("altars:prayed", onEvent("prayer-restore"));
@@ -1020,6 +1061,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("prayer:buried", buried);
   api.onCustomEvent("potions:drunk", drank);
   api.onCustomEvent("league:login", login);
+  api.onCustomEvent("tasks:login", login);
   // Obtain: each source event, told apart so a deed is only ever credited from the right one.
   api.onCustomEvent("collection-log:obtain", (event) => obtained("logged", event));
   api.onCustomEvent("npc-drops:roll", (event) => rolled("drop", event));
@@ -1028,6 +1070,7 @@ module.exports = function attach(api) {
   // A gem rock's own find is a plain mining:success, so its gem counts here too ("Obtain a Gem While Mining").
   api.onCustomEvent("mining:success", (event) => obtained("mining", { player: event.player, itemId: event.itemId, amount: 1 }));
   api.onCustomEvent("mining:geode", (event) => obtained("geode", { player: event.player, itemId: event.itemId, amount: 1 }));
+  api.onCustomEvent("drift-net:caught", (event) => obtained("drift-net", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("fishing:junk", (event) => obtained("fishing", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("hunter:impling-loot", implingLoot);
   api.onCustomEvent("random-events:reward", (event) => obtained("random-event", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
@@ -1047,3 +1090,5 @@ module.exports = function attach(api) {
 };
 
 module.exports.PROGRESS_ATTRIBUTE = PROGRESS_ATTRIBUTE;
+/** Forget the built trigger index (a test that swaps a catalog trigger). */
+module.exports.reindex = () => index.clear();

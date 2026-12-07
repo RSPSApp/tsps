@@ -38,11 +38,13 @@ test("permits are asked as minigame:points: unanswered they are as earned, an an
   assert.equal(Records.permits(player), 2);
   assert.equal(Records.totalPermits(player), 2);
   answer = (request) => { request.points *= 3; };
+  let credited;
   try {
-    Records.addPermits(player, 2);
+    credited = Records.addPermits(player, 2);
   } finally {
     answer = null;
   }
+  assert.equal(credited, 6, "the answer is what the victory line and Combat Achievements count");
   assert.equal(Records.permits(player), 8);
   assert.equal(Records.totalPermits(player), 8);
 });

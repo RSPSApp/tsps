@@ -85,6 +85,7 @@ function welcomeHarness({ mobile = false, wilderness = false, bot = false, newAc
       sendInterfaceFlags: (...args) => packets.push(['flags', ...args]),
       sendString: (text, uid) => packets.push(['text', uid, text]),
       getVarbit: id => (id === 4084 && orbsHidden ? 1 : 0),
+      sendClientScript: (id, ...args) => packets.push(['script', id, ...args]),
       sendUrlOpen() {},
     }),
   };
@@ -94,7 +95,7 @@ function welcomeHarness({ mobile = false, wilderness = false, bot = false, newAc
       resolveGameframeRoot, dataOrbsHidden, Wilderness: { isInLocation: location => location.wilderness } },
     onPlayerLogin: fn => { hooks.login = fn; },
     onCustomEvent: (name, fn) => { hooks[name] = fn; },
-    onInterfaceActionButton: (id, fn) => { hooks.play = fn; },
+    onInterfaceActionButton: (id, fn) => { hooks.play ??= fn; }, // Play registers first; the banner's button follows
     onPlayerDisconnect: fn => { hooks.disconnect = fn; },
     onPlayerLogout: fn => { hooks.logout = fn; },
     emitCustomEvent: (name, payload) => { events.push(name); if (name === 'welcome-screen:greeting') greeting?.(payload); },
@@ -109,7 +110,7 @@ test('welcome screen Play leaves the orbs closed while Show data orbs is off', a
   const h = welcomeHarness({ orbsHidden: true });
   await Promise.resolve();
   h.hooks.play({ player: h.player });
-  const sent = h.packets.slice(3).map(row => row[1]);
+  const sent = h.packets.slice(5).map(row => row[1]);
   assert.deepEqual(sent, encodeGameframeBootstrap('WelcomeTester', 161, false, 'REGULAR', false, 4321));
   assert.equal(sent.length, encodeGameframeBootstrap('WelcomeTester', 161).length - 1, 'one mount fewer: the orbs');
 });
@@ -123,11 +124,14 @@ test('welcome screen waits for synchronous login initialization and restores the
     assert.equal(h.hooks['player:gameframe-bootstrap'], undefined, 'core does not delegate bootstrap control to Welcome');
     await Promise.resolve();
     assert.deepEqual(h.packets, [['root', 378], ['flags', (378 << 16) | 72, 2],
-      ['text', (378 << 16) | 6, 'Welcome to Old School RuneScape!']]);
+      ['text', (378 << 16) | 6, 'Welcome to Old School RuneScape!'],
+      // The banner (7c430c3a6): its click flags, then its fallback script.
+      h.packets[3], h.packets[4]]);
+    assert.deepEqual(h.packets.slice(3).map(row => row[0]), ['flags', 'script']);
     assert.deepEqual(h.events, ['welcome-screen:greeting', 'welcome-screen:greeted', 'welcome-screen:shown']);
     h.hooks.play({ player: h.player });
     h.hooks.play({ player: h.player });
-    assert.deepEqual(h.packets.slice(3).map(row => row[1]), encodeGameframeBootstrap('WelcomeTester', root, false, 'REGULAR', true, 4321));
+    assert.deepEqual(h.packets.slice(5).map(row => row[1]), encodeGameframeBootstrap('WelcomeTester', root, false, 'REGULAR', true, 4321));
     assert.deepEqual(h.events, ['welcome-screen:greeting', 'welcome-screen:greeted', 'welcome-screen:shown', 'gameframe:ready']);
     assert.deepEqual(h.messages, ['Welcome to Old School RuneScape.'], 'Play does not send it again');
   }

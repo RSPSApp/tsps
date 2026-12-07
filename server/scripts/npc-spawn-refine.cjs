@@ -72,9 +72,9 @@ function pairSpawns(spawns, sites, reach) {
  * Sites with labels (follower, roaming, prop, instance, special worlds…) or too few watched
  * sightings change nothing.
  */
-function changesFor(spawn, site, { minWatched = 3, still = 0.9, facing = 0.5, defaultDirection = 1, attackable = true } = {}) {
+function changesFor(spawn, site, { minWatched = 3, still = 0.9, facing = 0.5, defaultDirection = 1, attackable = true, widest = 0 } = {}) {
   if ((site.watched ?? 0) < minWatched || site.still_share == null) return {};
-  if (site.still_share < still) return attackable ? {} : wanderChanges(spawn, site);
+  if (site.still_share < still) return attackable ? {} : wanderChanges(spawn, site, widest);
   if ((site.labels ?? []).length) return {};
   const changes = {};
   if (spawn.wanderRadius !== 0) changes.wanderRadius = 0;
@@ -92,20 +92,35 @@ const DEFAULT_WANDER_RADIUS = 5;
  */
 const NAMING_LABELS = new Set(["unnamed"]);
 
+/** Whether a site's walking says where its NPC wanders: no labels but the naming ones. */
+function saysWhereItWalks(site) {
+  return !(site.labels ?? []).some((label) => !NAMING_LABELS.has(label));
+}
+
+/** The farthest any site of each NPC id was walked from (`range_max`): Map of id to tiles. */
+function widestRanges(sites) {
+  const widest = new Map();
+  for (const site of sites) {
+    if (!saysWhereItWalks(site) || !Number.isInteger(site.range_max)) continue;
+    widest.set(site.id, Math.max(widest.get(site.id) ?? 0, site.range_max));
+  }
+  return widest;
+}
+
 /**
- * A walking NPC's `wanderRadius`: how far from its site 90% of its sightings were (`range_p90`),
- * at least 1, when that is less than what the spawn gets now. Blue Moon Inn's bartender stays
- * within 2 tiles behind the bar and Aubury within 3 in his shop, where the default 5 walked them
- * out through the counter and the door. Only for NPCs that can't be attacked (`attackable`
- * false): a monster's sightings include chasing players, which says nothing about its wander.
- * Never widened, for the same reason. Roaming NPCs, followers and the like are left alone.
+ * A walking NPC's `wanderRadius`: the farthest it was seen from its site (`range_max`), or from
+ * any site of the same NPC (`widest`, since the radius belongs to the NPC's config), at least 1,
+ * when that is less than what the spawn gets now. Wander steps stay inside the radius, so it can't
+ * be narrower than ground the NPC covered; a percentile such as `range_p90` can be, and isn't
+ * used. A site without `range_max` changes nothing. Only for NPCs that can't be attacked
+ * (`attackable` false): a monster's sightings include chasing players. Never widened, for the
+ * same reason. Roaming NPCs, followers and the like are left alone.
  */
-function wanderChanges(spawn, site) {
-  if ((site.labels ?? []).some((label) => !NAMING_LABELS.has(label))) return {};
-  if (!Number.isInteger(site.range_p90)) return {};
-  const radius = Math.max(1, site.range_p90);
+function wanderChanges(spawn, site, widest) {
+  if (!saysWhereItWalks(site) || !Number.isInteger(site.range_max)) return {};
+  const radius = Math.max(1, site.range_max, widest);
   const current = Number.isInteger(spawn.wanderRadius) ? spawn.wanderRadius : DEFAULT_WANDER_RADIUS;
   return radius < current ? { wanderRadius: radius } : {};
 }
 
-module.exports = { DIRECTIONS, directionOf, pairSpawns, changesFor, DEFAULT_WANDER_RADIUS };
+module.exports = { DIRECTIONS, directionOf, pairSpawns, changesFor, widestRanges, DEFAULT_WANDER_RADIUS };

@@ -1,14 +1,20 @@
 import type { DrawRange } from "../DrawRange";
+import { VertexBuffer } from "../buffer/VertexBuffer";
 import type { LocGeometryData, SdMapData } from "./SdMapData";
 
 /** Retain only vertices and indices addressed by the far draw lists. Offsets are byte offsets. */
 export function compactFarGeometry(vertices: Uint8Array, indices: Int32Array,
-    lists: readonly DrawRange[][], stride = 12): { vertices: Uint8Array; indices: Int32Array; ranges: DrawRange[][] } {
+    lists: readonly DrawRange[][], stride = VertexBuffer.STRIDE): { vertices: Uint8Array; indices: Int32Array; ranges: DrawRange[][] } {
     const sourceVertices: number[] = [], packedIndices: number[] = [];
     const remap = new Map<number, number>();
+    const blendedOffsets = new Map<string, number>();
     const ranges = lists.map(list => list.map(range => {
-        const next = Object.assign([packedIndices.length * 4, range[1], range[2]], range) as DrawRange;
-        next[0] = packedIndices.length * 4;
+        const next = Object.assign([0, range[1], range[2]], range) as DrawRange;
+        const key = range.hdBlendSlot === undefined ? undefined : `${range[0]}:${range[1]}`;
+        const previous = key === undefined ? undefined : blendedOffsets.get(key);
+        next[0] = previous ?? packedIndices.length * 4;
+        if (previous !== undefined) return next;
+        if (key !== undefined) blendedOffsets.set(key, next[0]);
         for (let i = range[0] / 4; i < range[0] / 4 + range[1]; i++) {
             const source = indices[i];
             let target = remap.get(source);
@@ -27,7 +33,7 @@ export function compactFarGeometry(vertices: Uint8Array, indices: Int32Array,
 }
 
 function compactGroup(group: LocGeometryData): void {
-    const packed = compactFarGeometry(group.vertices, group.indices, [group.drawRangesLod, group.drawRangesLodAlpha]);
+    const packed = compactFarGeometry(group.vertices, group.indices, [group.drawRangesLod, group.drawRangesLodAlpha], group.vertexStride);
     group.vertices = packed.vertices;
     group.indices = packed.indices;
     group.drawRanges = group.drawRangesLod = packed.ranges[0];
@@ -60,6 +66,7 @@ export function compactFarMap(data: SdMapData): SdMapData {
     }
     data.farOnly = true;
     data.objSurfaceHeights = undefined;
+    data.roofLocPlanes = undefined;
     data.tileLocOffsetsByLevel = []; data.tileLocIdsByLevel = []; data.tileLocTypeRotByLevel = [];
     data.locsAnimated = []; data.npcs = [];
     data.npcVertices = new Uint8Array(0); data.npcIndices = new Int32Array(0);

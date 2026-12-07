@@ -48,7 +48,7 @@ before(() => {
 function harness() {
   const hooks = new Map();
   const h = { hooks, objects: [], variants: [], conditions: [], items: [], deaths: [], logins: [], logouts: [],
-    spawned: [], removed: [], tasks: [] };
+    spawned: [], removed: [], tasks: [], npcClicks: [], routes: [] };
   const taskManager = {
     submit(task) { task.setRunning?.(true); h.tasks.push(task); return task; },
     cancelTasks(key) { for (const task of h.tasks) if (task.key === key) task.stop(); },
@@ -61,6 +61,8 @@ function harness() {
     onNpcDialogueCondition(handler) { h.conditions.push(handler); },
     onItemAction(handler) { h.items.push(handler); },
     onNpcDeath(handler) { h.deaths.push(handler); },
+    onNpcClick(ids, clickType, handler) { h.npcClicks.push({ ids: Array.isArray(ids) ? ids : [ids], clickType, handler }); },
+    onObjectRoute(handler) { h.routes.push(handler); },
     onPlayerLogin(handler) { h.logins.push(handler); },
     onPlayerLogout(handler) { h.logouts.push(handler); },
     onCustomEvent(name, handler) {
@@ -231,6 +233,11 @@ test('mandatory handler stage graph: stage 0 to the cache completion value 32', 
   const h = harness();
   const player = makePlayer({ items: [[BRONZE_AXE, 1]] });
   const hook = 'quest:the-ribbiting-tale-of-a-lily-pad-labour-dispute:start';
+  const unlocked = [];
+  h.hooks.set('music:unlock-track', [(event) => unlocked.push(event.trackId)]);
+  h.hooks.set('woodcutting:axe', [(request) => {
+    if (request.player.inventory.get(BRONZE_AXE)) request.axe = { animationId: 879 };
+  }]);
 
   // Start.
   assert.equal(h.variants[0]({ player, npcId: MARCELLUS }), 'crazy-frogs-talking-to-marcellus');
@@ -256,6 +263,7 @@ test('mandatory handler stage graph: stage 0 to the cache completion value 32', 
 
   // 10 -> 12: chop the orange tree (real object hook, then its 4-tick action).
   objectClick(h, player, ORANGE_TREE, new core.Location(1695, 2980, 0));
+  assert.deepEqual(player.messages.slice(-1), ['You swing your axe at the tree.'], 'captures 1695/106075: the swing line');
   tick(h, 4);
   assert.equal(player.attrs.get(STAGE), 12);
 
@@ -296,11 +304,21 @@ test('mandatory handler stage graph: stage 0 to the cache completion value 32', 
   assert.equal(player.inventory.get(PLUSHY), 1);
 
   // 24 -> 26: plant the plushy in the dung; Cuthbert attacks.
-  message(h, player, CUTHBERT_COMBAT, '6_EtxY');
+  const planted = message(h, player, CUTHBERT_COMBAT, '6_EtxY');
   assert.equal(player.attrs.get(STAGE), 26);
   assert.equal(player.inventory.get(PLUSHY), 0);
+  assert.equal(h.spawned.find((npc) => npc.id === CUTHBERT_COMBAT), undefined, 'he waits for the box to be continued');
+  planted.after();
   const cuthbert = h.spawned.find((npc) => npc.id === CUTHBERT_COMBAT);
-  assert.ok(cuthbert, 'Cuthbert is spawned by the planting message');
+  assert.ok(cuthbert, 'Cuthbert is spawned when the planting box is continued');
+  // Captures 1102, 1695, 105696 and 106075: he appears on (1689, 2979) with a hint arrow, the
+  // chatbox shout and the Attack 6 track (unlocked, then played).
+  assert.deepEqual([cuthbert.x, cuthbert.y, cuthbert.z], [1689, 2979, 0]);
+  assert.ok(player.sent.some(([name, npc]) => name === 'sendEntityHint' && npc === cuthbert));
+  assert.ok(player.sent.some(([name, type, text]) => name === 'sendTypedMessage' && type === core.ChatType.NPC_SAY
+    && text === 'Cuthbert, Lord of Dread|You! Prepare to face the Lord of Dread!'));
+  assert.ok(player.sent.some(([name, id]) => name === 'sendSong' && id === 29));
+  assert.deepEqual(unlocked, [29]);
 
   // 26 -> 28: defeat Cuthbert through the registered onNpcDeath handler.
   for (const handler of h.deaths) handler({ npcId: CUTHBERT_COMBAT, npc: cuthbert, killer: player });
@@ -375,4 +393,79 @@ test('yellow frog variant uses the transform parent id for Jane', () => {
   assert.equal(select({ player, npcId: JANE }), 'democracy-at-work-after-chopping-down-the-orange-tree');
   assert.equal(select({ player, npcId: DAVE }),
     'democracy-at-work-after-chopping-down-the-orange-tree-talking-to-dave-or-jane-after-chopping-down-the-orange-tree');
+});
+
+test('the unnamed Sue and Gary are claimed so Talk-to does not fall to Kiss the Frog', () => {
+  const h = harness();
+  const player = makePlayer({ stage: 2 });
+  const FROG_SUE = 12946;
+  const entry = h.npcClicks.find((click) => click.ids.includes(FROG_SUE) && click.clickType === 1);
+  assert.ok(entry, 'the unnamed Frog forms and their parents are registered');
+  assert.ok(entry.ids.includes(13404) && entry.ids.includes(12938) && entry.ids.includes(13402));
+  const npc = { getId: () => 13404 };
+  const unnamed = { player, npc, definition: { getName: () => 'Frog', getId: () => FROG_SUE }, handled: false };
+  assert.notEqual(entry.handler(unnamed), false);
+  assert.equal(unnamed.handled, true);
+  assert.deepEqual(transcriptCalls.at(-1), { player, npcId: FROG_SUE, page: 'The Ribbiting Tale of a Lily Pad Labour Dispute',
+    variant: 'crazy-frogs-talking-to-the-blue-frogs' });
+  // Once named they are indexed, so the ordinary dialogue path owns them; before the quest they stay frogs.
+  const named = { player, npc, definition: { getName: () => 'Sue', getId: () => 12947 }, handled: false };
+  assert.equal(entry.handler(named), false);
+  const fresh = { player: makePlayer({ stage: 0 }), npc, definition: { getName: () => 'Frog', getId: () => FROG_SUE }, handled: false };
+  assert.equal(entry.handler(fresh), false);
+});
+
+test('Marcellus hears the terms at stage 18, and the lily pad is approached from the shore', () => {
+  const h = harness();
+  const variant = (stage) => h.variants[0]({ player: makePlayer({ stage }), npcId: MARCELLUS });
+  assert.equal(variant(16), 'crazy-frogs-talking-to-marcellus-after-talking-to-gary-and-sue-talking-to-marcellus-again');
+  assert.equal(variant(18), 'peace-talks-talking-to-marcellus-after-talking-to-gary-and-sue');
+  for (const stage of [20, 22, 24]) {
+    assert.equal(variant(stage), 'peace-talks-talking-to-marcellus-after-talking-to-gary-and-sue-talking-to-marcellus-again');
+  }
+  assert.equal(variant(26), 'peace-talks-talking-to-dave-jane-or-marcellus-before-defeating-cuthbert');
+  assert.equal(variant(28), 'peace-talks-telling-marcellus-of-the-evidence');
+  // Captures 1102, 105696, 106075: the pad is clicked from (1694, 2983), two tiles off.
+  const route = { objectId: LILY_PAD };
+  for (const handler of h.routes) handler(route);
+  assert.equal(route.approachRange, 2);
+  const other = { objectId: CHEST };
+  for (const handler of h.routes) handler(other);
+  assert.equal(other.approachRange, undefined);
+});
+
+test('the chest and the dung show the recorded plushy item box, and the first post-quest talk greets once', () => {
+  const h = harness();
+  const player = makePlayer({ stage: 22 });
+  assert.deepEqual(message(h, player, MARCELLUS, '5F55jc').box, { items: [PLUSHY] });
+  const planted = message(h, player, CUTHBERT_COMBAT, '6_EtxY');
+  assert.deepEqual(planted.box, { items: [PLUSHY] });
+
+  const done = makePlayer({ stage: 32 });
+  const entry = h.npcClicks.find((click) => click.ids.includes(12935));
+  const talk = () => ({ player: done, npc: { getId: () => 12935 }, definition: { getId: () => 12936 }, handled: false });
+  const first = talk();
+  entry.handler(first);
+  assert.equal(first.handled, true);
+  assert.match(transcriptCalls.at(-1).variant, /^standard-dialogue-once-after-completing/);
+  const again = talk();
+  assert.equal(entry.handler(again), false, 'the farmer menu answers every talk after the greeting');
+  assert.equal(again.handled, false);
+  const unfinished = { player: makePlayer({ stage: 24 }), npc: { getId: () => 12935 }, definition: {}, handled: false };
+  assert.equal(entry.handler(unfinished), false);
+});
+
+test('the orange tree refuses an axe above the player level with the live two-line message', () => {
+  const h = harness();
+  const MITHRIL_AXE = 1355; // needs Woodcutting 21
+  const player = makePlayer({ stage: 10, woodcutting: 15, items: [[MITHRIL_AXE, 1]] });
+  // The woodcutting plugin names no usable axe for this player.
+  h.hooks.set('woodcutting:axe', [(request) => { request.axe = null; }]);
+  const click = objectClick(h, player, ORANGE_TREE, new core.Location(1695, 2980, 0));
+  assert.equal(click.handled, true);
+  assert.deepEqual(player.messages, [
+    'You need an axe to chop down this tree.<br>You do not have an axe which you have the woodcutting level to use.',
+  ]);
+  tick(h, 6);
+  assert.equal(player.attrs.get(STAGE), 10, 'no swing, no oranges');
 });

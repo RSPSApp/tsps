@@ -71,7 +71,7 @@ for(const distance of[1,3])for(const accurate of[true,false])test(`Fire Wave NPC
   assert.equal(g.getDelay(),distance===1?56:76);
   assert.equal(g.getHeight(),accurate?f.spell.endGraphic().getHeight():core.MagicCombatMethod.SPLASH_GRAPHIC.getHeight());
   assert.equal(f.target.getHitpoints(),f.beforeHP);assert.equal(f.callbacks.length,0);
-  assert.equal(f.castSounds.length,1,"the cast sound's area copy at the caster");assert.equal(f.castSounds[0].args[0].exclude,f.caster);
+  assert.equal(f.castSounds.length,0,"a cast on an npc has no area copy");
   assert.equal(f.sounds.length,1,"the impact sound goes out with the cast");assert.equal(f.sounds[0].delay,distance===1?56:76,"delayed to the projectile's end, as the graphic");
   const castCycle=f.cycle();
   assert.equal(f.land(),distance===1?102:103,"unchanged NPC hit processing deadline");
@@ -144,4 +144,26 @@ for(const accurate of[true,false])test(`a higher-priority NPC graphic keeps the 
   assert.equal(f.target.getGraphic().getId(),accurate?f.spell.endGraphic().getId():core.MagicCombatMethod.SPLASH_GRAPHIC.getId());
   assert.equal(f.target.getGraphic().getDelay(),0,"the existing impact-time path remains available");
   assert.equal(f.callbacks.length,1);assert.equal(f.sounds.length,1,"the sound went out with the cast, whatever graphic won the tick");
+});
+
+// rsprox 1545: the same flight at every distance, sound 202 at the cast and 203 at cycle 85; 106026 (t5839):
+// graphic 345 is queued on the target with the cast, 85 cycles late. A splash is not recorded: it keeps the
+// usual splash, timed with its projectile like other standard spells.
+for(const distance of[1,6])for(const accurate of[true,false])test(`Tele Block ${accurate?"landing":"splash"} on a player waits for the sphere at distance${distance}`,t=>{
+  const f=fixture(t,{distance,pvp:true,accurate,spellName:"TELEBLOCK"});
+  assert.equal(f.projectiles.length,1);
+  assert.deepEqual([f.projectiles[0][3],f.projectiles[0][8]],[85,46],"end/start cycles");
+  assert.deepEqual([f.projectiles[0][5],f.projectiles[0][6]],[43,31],"heights");
+  assert.equal(f.graphics.length,1,"target visual sent in cast tick");
+  assert.equal(f.graphics[0].g.getId(),accurate?345:core.MagicCombatMethod.SPLASH_GRAPHIC.getId());
+  assert.equal(f.graphics[0].g.getDelay(),85);
+  // A cast on a player is one area sound at the caster, then the delayed impact or splash at the target.
+  assert.equal(f.sounds.length,2);
+  assert.deepEqual([f.sounds[0].args[0],f.sounds[0].args[1].getId()],[f.caster,202]);
+  assert.deepEqual([f.sounds[1].args[0].soundId,f.sounds[1].delay],[accurate?203:227,85]);
+  assert.equal(f.hit.getDelay(),distance===1?1:3,"the usual magic hit delay");
+  assert.equal(f.hit.getHits().length,0,"no hitsplat, not even a 0");
+  assert.equal(core.TeleBlock.isBlocked(f.target),false);
+  f.land();assert.equal(f.target.getHitpoints(),f.beforeHP);
+  assert.equal(core.TeleBlock.isBlocked(f.target),accurate,"the block takes hold with the splat-less hit");assert.equal(f.graphics.length,1,"no second graphic");assert.equal(f.sounds.length,2,"no second sound");
 });

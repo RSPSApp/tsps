@@ -2,8 +2,6 @@
 
 #include "./includes/multi-draw.glsl";
 
-#define TEXTURE_ANIM_UNIT (1.0f / 128.0f)
-
 #define PI  3.141592653589793238462643383279
 #define TAU 6.283185307179586476925286766559
 // TAU / 2048.0
@@ -36,6 +34,9 @@ layout(location = 0) in uvec3 a_vertex;
 layout(location = 3) in uint a_positionFraction;
 
 out vec4 v_color;
+// (hsl, 1) * w: dividing the two in the fragment shader gives the HSL interpolated in screen
+// space, as the native rasteriser does (GLSL ES 3.00 has no noperspective).
+centroid out vec2 v_hslScreen;
 out vec2 v_texCoord;
 out vec2 v_worldUv;
 out vec3 v_worldPos;
@@ -58,10 +59,12 @@ flat out float v_transparency;
 #include "./includes/vertex.glsl";
 
 struct NpcInfo {
+    float elevation;
     vec2 tilePos;
     uint plane;
     uint rotation;
     vec4 hslOverride; // per-actor HSL override (hue, sat, lum, amount)
+    float footprintHalf; // half its footprint, in units (0: the ground under its centre)
     float transparency; // 0 opaque to 1 invisible
 };
 
@@ -79,6 +82,8 @@ NpcInfo decodeNpcInfo(int offset) {
     uvec4 data1 = texelFetch(u_npcDataTexture, getDataTexCoordFromIndex(baseTexel + 1), 0);
 
     NpcInfo info;
+    info.elevation = decodeSignedU16(data1.a);
+    info.footprintHalf = float(data1.b >> 8);
 
     info.tilePos = vec2(decodeSignedU16(data.r), decodeSignedU16(data.g));
     info.plane = data.b & 0x3u;
@@ -115,18 +120,15 @@ void main() {
     Material material = getMaterial(vertex.textureId);
     vec2 textureAnimation = vec2(material.animU, material.animV);
 
-    if (u_isNewTextureAnim > 0.5) {
-        v_texCoord = vertex.texCoord + mod(mod(u_currentTime, 128.0) * textureAnimation / 64.0, 1.0);
-    } else {
-        v_texCoord = vertex.texCoord + (u_currentTime / 0.02) * textureAnimation * TEXTURE_ANIM_UNIT;
-    }
+    v_texCoord = vertex.texCoord + textureScroll(textureAnimation);
     v_texId = vertex.textureId;
     v_alphaCutOff = material.alphaCutOff;
 
     vec4 localPos = vec4(vertex.pos, 1.0) * rotationY(float(npcInfo.rotation) * RS_TO_RADIANS) + vec4(npcInfo.tilePos.x, 0, npcInfo.tilePos.y, 0.0);
 
-    localPos.y -= getActorHeightInterp(npcInfo.tilePos, npcInfo.plane);
+    localPos.y -= getActorFootprintHeight(npcInfo.tilePos, npcInfo.plane, npcInfo.footprintHalf);
     localPos.y -= u_modelYOffset;
+    localPos.y -= npcInfo.elevation;
     vec4 groundedPos = localPos;
 
     localPos /= vec4(vec3(128.0), 1.0);
@@ -138,13 +140,10 @@ void main() {
     float loadAlpha = smoothstep(0.0, 1.0, min((u_currentTime - u_timeLoaded), 1.0));
     float isLoading = when_neq(loadAlpha, 1.0);
 
-    // OSRS-style fog: rounded-square boundary around the player
-    vec2 playerOffset = vec2(localPos.x - u_playerPos.x, localPos.z - u_playerPos.y);
-
     // Boat decks are drawn from their own deck coordinates, so their distance to the player
     // can't be measured here; decks are always around the player, so leave them unfogged.
     bool isWorldEntityDraw = u_worldEntityTransform != mat4(1.0);
-    v_fogAmount = isWorldEntityDraw ? 0.0 : fogFactorOSRS(playerOffset);
+    v_fogAmount = isWorldEntityDraw ? 0.0 : sceneFogFactor(localPos.xyz);
     v_fogAmount = isLoading * max(1.0 - loadAlpha, v_fogAmount) +
         (1.0 - isLoading) * v_fogAmount;
 
@@ -169,6 +168,7 @@ void main() {
     vec4 floorClipPos = u_projectionMatrix * floorViewPos;
     gl_Position = u_projectionMatrix * viewPos;
     gl_Position.z = floorClipPos.z * gl_Position.w / floorClipPos.w;
+    v_hslScreen = vec2(vertex.hsl, 1.0) * gl_Position.w;
     v_plane = float(npcInfo.plane);
     v_transparency = npcInfo.transparency;
 }

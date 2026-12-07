@@ -56,3 +56,11 @@ Material getMaterial(uint textureId) {
 
     return material;
 }
+
+// How far a scrolling texture has moved, in texture widths (animU, animV from its material).
+vec2 textureScroll(vec2 animation) {
+    if (u_isNewTextureAnim > 0.5) {
+        return mod(mod(u_currentTime, 128.0) * animation / 64.0, 1.0);
+    }
+    return (u_currentTime / 0.02) * animation * (1.0 / 128.0);
+}

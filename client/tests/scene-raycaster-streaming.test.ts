@@ -139,14 +139,15 @@ for (const x of [0, 16, 55, 63, 64, 79, 90, 103]) {
 // Distinct outer-room heights catch clamping or wrapping local coordinates at 63.
 house.heightMapData[104 * 104 + 80 * 104 + 85] = 320;
 assert.equal(sampleBridgeHeightForWorldTile(maps, 6493, 6504, 1).height, -20);
-// Actors use the native bilinear floor; scenery keeps its rendered terrain surface.
+// This map carries no surface layers, so actors get the smooth blend (a plain tile's own
+// triangles are covered by actor-ground-surface); scenery keeps its rendered terrain surface.
 const slopeBase = 104 * 104 + 40 * 104 + 40;
 house.heightMapData[slopeBase] = 0;
 house.heightMapData[slopeBase + 1] = 0;
 house.heightMapData[slopeBase + 104] = 0;
 house.heightMapData[slopeBase + 105] = 16;
 assert.equal(sampleActorHeightForWorldTile(maps, 6448.5, 6464.5, 1).height, -0.25,
-    "follow height matches the actor shader's bilinear surface");
+    "follow height matches the actor shader's surface");
 assert.equal(houseRaycaster.sampleHeightAt(6448.5, 6464.5, 1, true), -0.25,
     "actor picking samples the actor shader surface too");
 assert.equal(sampleBridgeHeightForWorldTile(maps, 6448.5, 6464.5, 1).height, -0.5,
@@ -340,7 +341,7 @@ const { interpolateActorHeight } = require("../game/scene/BridgeHeightSampler");
 for (let i = 0; i <= 128; i++) {
     const x = i / 128;
     assert.equal(interpolateActorHeight(640, 616, 840, 856, x, 0.5), 740 - 4 * x,
-        `rope grounding follows the bilinear height at fine x=${i}`);
+        `rope grounding follows the blended height at fine x=${i}`);
 }
 assert.equal(interpolateActorHeight(1008, 1080, 1040, 880, 0.5, 0.5), 1002,
     "diagonal Falador rope does not acquire a 58-unit terrain-diagonal lift");

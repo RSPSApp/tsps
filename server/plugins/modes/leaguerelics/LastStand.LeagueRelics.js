@@ -6,6 +6,8 @@
  * 1 (food is refused; any other heal is undone on the next tick: ours, the Wiki names no means).
  * When the window closes they are healed by the damage their hits did as they landed in it, up to their max (ours:
  * the Wiki shows a bar and gives no formula). Once every three minutes or death.
+ * It says so as it saves the player, and when the cooldown ends (both lines as recorded on Grid
+ * Master worlds, rsprox rev 234, e.g. 3281).
  */
 const Common = require("./Common.LeagueRelics");
 
@@ -97,7 +99,29 @@ function begin(player, now) {
   player.setAttribute(DRAINING_ATTRIBUTE, true);
   player.setAttribute(READY_AT_ATTRIBUTE, now + effect.cooldownMs);
   watch(player);
+  player.sendMessage(Common.message("lastStandSaved", { minutes: effect.cooldownMs / 60000 }));
+  announceReady(player, now + effect.cooldownMs);
   api.emitCustomEvent("league:relic-triggered", { player, relic: effect.key });
+}
+
+/**
+ * Says the relic is ready again, unless a death or a later stand moved the time meanwhile.
+ * ponytail: a character that logs out first is not told at its next login.
+ */
+function announceReady(player, readyAt) {
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() {
+      // Not keyed to the player: a click must not cancel it.
+      super(Math.ceil(effect.cooldownMs / 600));
+    }
+
+    execute() {
+      this.stop();
+      if (player.isRegistered() && Number(player.getAttribute(READY_AT_ATTRIBUTE)) === readyAt) {
+        player.sendMessage(Common.message("lastStandReady"));
+      }
+    }
+  })());
 }
 
 function beforeDeath(event) {
@@ -158,7 +182,10 @@ function settleOnLogin({ player }) {
 
 /** A real death ends the cooldown (Wiki). */
 function death({ player }) {
-  if (Number(player?.getAttribute?.(READY_AT_ATTRIBUTE)) > 0) player.setAttribute(READY_AT_ATTRIBUTE, 0);
+  const readyAt = Number(player?.getAttribute?.(READY_AT_ATTRIBUTE)) || 0;
+  // A death that cuts the cooldown short says so there and then (rsprox 227/00543); the pending notice then finds the time moved.
+  if (readyAt > Date.now()) player.sendMessage(Common.message("lastStandReady"));
+  if (readyAt > 0) player.setAttribute(READY_AT_ATTRIBUTE, 0);
   if (player) end(player);
 }
 

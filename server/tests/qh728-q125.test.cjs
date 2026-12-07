@@ -22,6 +22,7 @@ function setup() {
   const hooks = {
     custom: new Map(), variants: [], conditions: [], login: [], itemOnItem: [],
     itemOnObject: [], itemOnNpc: [], itemAction: [], objects: [], startup: [], worldObjects: [],
+    talk: [], deaths: [], drops: [],
   };
   const core = PluginManager.getCoreApi();
   const api = new Proxy({
@@ -40,8 +41,8 @@ function setup() {
     onItemOnNpc: (fn) => hooks.itemOnNpc.push(fn),
     onItemAction: (fn) => hooks.itemAction.push(fn),
     onObjectInteraction: (fn) => hooks.objects.push(fn),
-    onNpcInteraction() {},
-    onNpcDeath() {},
+    onNpcInteraction: (fn) => hooks.talk.push(fn),
+    onNpcDeath: (fn) => hooks.deaths.push(fn),
     onNpcBeforeDeath() {},
     onNpcHitModify() {},
     onPlayerLogin: (fn) => hooks.login.push(fn),
@@ -63,7 +64,7 @@ function setup() {
     removeNpc() {},
     getWorld: () => ({ getNpcs: () => [] }),
     getObjectManager: () => ({ register: (object) => hooks.worldObjects.push(object) }),
-    getItemOnGroundManager: () => ({ registerLocation() {} }),
+    getItemOnGroundManager: () => ({ registerLocation: (_owner, item) => hooks.drops.push(item.getId()) }),
   }, { get(target, key) { return target[key] ?? (() => {}); } });
   require('../plugins/quests/quests/WhatLiesBelow.Quest')(api);
   const quest = runtime.getRegisteredQuests().at(-1);
@@ -119,34 +120,67 @@ function setup() {
     }
     return null;
   };
-  return { api, core, quest, player, items, bankItems, equipment, attributes, varbits, messages, hooks, emit, condition };
+  /** A transcript line about to play: what the quest hangs on it runs as the chatbox reaches it. */
+  const line = (npcId, text) => {
+    const event = { player, npcId, text };
+    api.emitCustomEvent('npc-dialogue:line', event);
+    event.before?.();
+    return event;
+  };
+  return { api, core, quest, player, items, bankItems, equipment, attributes, varbits, messages, hooks, emit, condition, line };
 }
 
-test('What Lies Below completion dispatch sends cache varbit 3523 = 150 and survives login replay', () => {
+const LINES = {
+  kill: "Kill the outlaws and get those papers back from them for me. Here's a folder in which you can put the pages. Be careful, though; those outlaws are tough.",
+  job: "Yes, well, I'm sure that may be the case. However, what I want you to do is take this letter to someone for me.",
+  gotIt: 'Letter. Wizard. Varrock. Library. Got it!',
+  secret: 'My secret is this. I have been spending time here in the palace library trying to discover some ancient spells and magics.',
+  wand: 'Take this metal wand. You will also need 15 chaos runes.',
+  excellent: 'Excellent! Well done! I knew that you would not let me down.',
+  treason: 'This letter is treasonous! This does indeed confirm my worst fears.',
+  getting: "I'm just getting to that.",
+  plan: "Okay, here's what I need you to do.",
+  zaff: 'His name is Zaff. He runs a staff shop in Varrock.',
+  whatNow: 'Okay, so what do I do now?',
+  ring: 'Take this beacon ring and some instructions.',
+  thanks: 'Okay, thanks, Zaff!',
+  guard: "So! You're with the Secret Guard, eh?",
+};
+
+test('What Lies Below completes at live stage 150 and an old save is converted once at login', () => {
   const h = setup();
-  const I = h.core.ItemIdentifiers;
-  h.quest.setStage(h.player, 120);
-  assert.equal(h.varbits.get(VARBIT_SUROK_QUEST), 120);
-  assert.equal(h.quest.isComplete(h.player), false);
+  h.quest.setStage(h.player, 140);
+  assert.equal(h.varbits.get(VARBIT_SUROK_QUEST), 140);
+  assert.equal(h.quest.isComplete(h.player), false, 'Surok is sealed but the reward is still to claim');
 
   h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.RAT_BURGISS, stepId: 'ZJvcFu' });
-  assert.equal(h.quest.getStage(h.player), 140, 'durable completion stage is preserved');
+  assert.equal(h.quest.getStage(h.player), 150);
   assert.equal(h.quest.isComplete(h.player), true);
-  assert.equal(h.varbits.get(VARBIT_SUROK_QUEST), 150, 'cache completion threshold');
 
+  // Saves from before live's values: 30 meant briefed, 140 complete.
+  for (const [saved, expected] of [[10, 10], [20, 30], [30, 50], [55, 55], [60, 60], [70, 80], [80, 110], [110, 110], [120, 140], [140, 150]]) {
+    const legacy = setup();
+    legacy.player.setAttribute('quest.what_lies_below.stage', saved);
+    for (let repeat = 0; repeat < 2; repeat++) for (const login of legacy.hooks.login) login({ player: legacy.player });
+    assert.equal(legacy.quest.getStage(legacy.player), expected, 'saved stage ' + saved);
+    assert.equal(legacy.items.get(legacy.core.ItemIdentifiers.BEACON_RING) ?? 0, 0, 'conversion grants nothing');
+  }
+});
+
+test('What Lies Below sends the rest of varp 992 as live does', () => {
+  const h = setup();
+  h.quest.setStage(h.player, 72);
+  h.emit('quest:stage-changed', { key: 'what_lies_below' });
+  assert.equal(h.varbits.get(9654), 0, 'surok_vis before Zaff');
+  h.quest.setStage(h.player, 80);
+  h.emit('quest:stage-changed', { key: 'what_lies_below' });
+  assert.equal(h.varbits.get(9654), 1, 'surok_vis from stage 80');
+
+  h.player.setAttribute('what-lies-below:tunnel', 1);
   h.varbits.clear();
   for (const login of h.hooks.login) login({ player: h.player });
-  assert.equal(h.varbits.get(VARBIT_SUROK_QUEST), 150, 'login resends the completion value');
-
-  // A save written by the old plugin still carries stage 140.
-  const legacy = setup();
-  legacy.player.setAttribute('quest.what_lies_below.stage', 140);
-  legacy.varbits.clear();
-  runtime.sendQuestVarps({ player: legacy.player });
-  assert.equal(legacy.quest.getStage(legacy.player), 140);
-  assert.equal(legacy.quest.isComplete(legacy.player), true);
-  assert.equal(legacy.varbits.get(VARBIT_SUROK_QUEST), 150);
-  assert.equal(legacy.items.get(I.BEACON_RING) ?? 0, 0, 'replay does not grant rewards again');
+  assert.equal(h.varbits.get(3524), 1, 'dug statue');
+  assert.equal(h.varbits.get(3529), 1);
 });
 
 test('What Lies Below startup and login use the cached statue without adding another', () => {
@@ -156,28 +190,49 @@ test('What Lies Below startup and login use the cached statue without adding ano
   assert.deepEqual(h.hooks.worldObjects, [], 'the cache already supplies the Tunnel of Chaos statue');
 });
 
-test('What Lies Below Surok hand-in consumes the infused wand and bowl', () => {
+test('What Lies Below Surok takes the infused wand and bowl as he praises them', () => {
   const h = setup();
   const I = h.core.ItemIdentifiers;
   h.quest.setStage(h.player, 55);
   h.items.set(I.INFUSED_WAND, 1);
   h.items.set(I.BOWL, 1);
   h.player.freeSlots = 0;
-  h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.SUROK_MAGIS, stepId: 'PepH7r' });
+  h.line(h.core.NpcIdentifiers.SUROK_MAGIS, LINES.excellent);
   assert.equal(h.items.get(I.INFUSED_WAND) ?? 0, 0);
   assert.equal(h.items.get(I.BOWL) ?? 0, 0);
   assert.equal(h.items.get(I.SUROKS_LETTER), 1);
   assert.equal(h.quest.getStage(h.player), 60);
 });
 
-test("What Lies Below replaces a lost Surok's letter", () => {
+test("What Lies Below replaces a lost Surok's letter and tracks whether it was read", () => {
   const h = setup();
   const I = h.core.ItemIdentifiers;
+  const surok = h.core.NpcIdentifiers.SUROK_MAGIS;
   h.quest.setStage(h.player, 60);
-  assert.equal(h.condition('au4yB2', h.core.NpcIdentifiers.SUROK_MAGIS), true);
-  h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.SUROK_MAGIS, stepId: 'pRyGCh' });
+  assert.equal(h.condition('au4yB2', surok), true);
+  assert.equal(h.condition('ku3VvI', surok), false);
+  h.emit('npc-dialogue:action', { npcId: surok, stepId: 'pRyGCh' });
   assert.equal(h.items.get(I.SUROKS_LETTER), 1);
   assert.equal(h.quest.getStage(h.player), 60);
+
+  h.hooks.itemAction[0]({ player: h.player, itemId: I.SUROKS_LETTER, option: 'Read' });
+  h.items.set(I.SUROKS_LETTER, 0);
+  assert.equal(h.condition('au4yB2', surok), false);
+  assert.equal(h.condition('ku3VvI', surok), true, 'destroyed after reading');
+});
+
+test('What Lies Below offers to accuse Rat only after the letter was read', () => {
+  const h = setup();
+  const options = [{ text: 'Yes! I have a letter for you.' }, { text: 'Yes, and you have some explaining to do!' }, { text: "What, you're still here?" }];
+  // The quest narrows the menu through the event itself, so it is emitted as it is.
+  const unread = { player: h.player, npcId: h.core.NpcIdentifiers.RAT_BURGISS, options };
+  h.api.emitCustomEvent('npc-dialogue:menu', unread);
+  assert.deepEqual(unread.options.map(option => option.text), ['Yes! I have a letter for you.', "What, you're still here?"]);
+
+  h.player.setAttribute('what-lies-below:read-letter', 1);
+  const read = { player: h.player, npcId: h.core.NpcIdentifiers.RAT_BURGISS, options };
+  h.api.emitCustomEvent('npc-dialogue:menu', read);
+  assert.equal(read.options.length, 3);
 });
 
 test('What Lies Below folder retry branch grants a replacement folder', () => {
@@ -187,12 +242,12 @@ test('What Lies Below folder retry branch grants a replacement folder', () => {
   h.player.setAttribute('what-lies-below:papers', 4);
   assert.equal(h.condition('c2lR7V'), true);
   assert.equal(h.items.get(I.AN_EMPTY_FOLDER) ?? 0, 0, 'checking a branch does not grant its item');
-  assert.equal(h.player.getAttribute('what-lies-below:papers'), 4);
-  h.emit('npc-dialogue:condition', { npcId: h.core.NpcIdentifiers.RAT_BURGISS, stepId: 'c2lR7V' });
+  h.line(h.core.NpcIdentifiers.RAT_BURGISS, LINES.kill);
   assert.equal(h.items.get(I.AN_EMPTY_FOLDER), 1);
   assert.equal(h.player.getAttribute('what-lies-below:papers'), 0);
   assert.equal(h.varbits.get(VARBIT_FOLDER_CHECK), 0);
   assert.equal(h.condition('c2lR7V'), false, 'an owned folder is not duplicated');
+  h.line(h.core.NpcIdentifiers.RAT_BURGISS, LINES.kill);
   assert.equal(h.items.get(I.AN_EMPTY_FOLDER), 1);
 });
 
@@ -202,19 +257,36 @@ test('a banked folder keeps its pages and is not replaced by Rat', () => {
   h.player.setAttribute('what-lies-below:papers', 4);
   h.bankItems.set(h.core.ItemIdentifiers.USED_FOLDER, 1);
   assert.equal(h.condition('c2lR7V'), false);
-  h.emit('npc-dialogue:condition', { npcId: h.core.NpcIdentifiers.RAT_BURGISS, stepId: 'c2lR7V' });
+  h.line(h.core.NpcIdentifiers.RAT_BURGISS, LINES.kill);
   assert.equal(h.player.getAttribute('what-lies-below:papers'), 4);
   assert.equal(h.items.get(h.core.ItemIdentifiers.AN_EMPTY_FOLDER) ?? 0, 0);
+});
+
+test('What Lies Below outlaws drop a page only while pages are still needed', () => {
+  const h = setup();
+  const I = h.core.ItemIdentifiers;
+  const outlaw = { killer: h.player, npcId: h.core.NpcIdentifiers.OUTLAW, npc: { getLocation: () => new h.core.Location(3118, 3474) } };
+  const kill = () => h.hooks.deaths[0]({ ...outlaw });
+  kill();
+  assert.deepEqual(h.hooks.drops, [], 'no page before the quest');
+  h.quest.setStage(h.player, 10);
+  kill();
+  assert.deepEqual(h.hooks.drops, [I.RATS_PAPER]);
+  assert.ok(h.messages.includes("<col=ef1020>Untradeable drop: Rat's paper</col>"));
+  h.items.set(I.RATS_PAPER, 1);
+  h.player.setAttribute('what-lies-below:papers', 4);
+  kill();
+  assert.equal(h.hooks.drops.length, 1, 'five pages are enough');
 });
 
 test('post-quest Zaff reclaims a missing Beacon ring once, with bank, worn and capacity guards', () => {
   const h = setup();
   const N = h.core.NpcIdentifiers;
   const ring = h.core.ItemIdentifiers.BEACON_RING;
-  h.quest.setStage(h.player, 140);
+  h.quest.setStage(h.player, 150);
   const select = (npcId) => h.hooks.variants.map(fn => fn({ player: h.player, npcId })).find(value => value != null);
   assert.deepEqual(select(N.ZAFF), { page: 'Zaff', variant: 'standard-dialogue-members-worlds' });
-  assert.equal(select(N.ANNA_JONES), 'after-completing-what-lies-below-while-the-statue-is-intact');
+  assert.deepEqual(select(N.ANNA_JONES), { page: 'Anna Jones', variant: 'after-completing-what-lies-below-while-the-statue-is-intact' });
   h.bankItems.set(ring, 1);
   assert.equal(h.condition('S2p6HZ', N.ZAFF), true);
   h.emit('npc-dialogue:action', { npcId: N.ZAFF, stepId: '-qkbDJ' });
@@ -236,83 +308,51 @@ test('post-quest Zaff reclaims a missing Beacon ring once, with bank, worn and c
   assert.equal(h.items.get(ring), 1);
 });
 
-test('What Lies Below alternate Surok briefing branch still hands over the wand and diary', () => {
-  const h = setup();
-  const I = h.core.ItemIdentifiers;
-  h.quest.setStage(h.player, 20);
-  h.items.set(I.LETTER_TO_SUROK, 1);
-  h.emit('npc-dialogue:line', {
-    npcId: h.core.NpcIdentifiers.SUROK_MAGIS,
-    text: "I have also given you a copy of a diary I...uh...acquired. It may also help you to find that which you seek.",
-  });
-  assert.equal(h.items.get(I.LETTER_TO_SUROK) ?? 0, 0);
-  assert.equal(h.items.get(I.WAND), 1);
-  assert.equal(h.items.get(I.SINKETHS_DIARY), 1);
-  assert.equal(h.quest.getStage(h.player), 30);
-
-  const before = h.items.get(I.WAND);
-  h.emit('npc-dialogue:line', {
-    npcId: h.core.NpcIdentifiers.SUROK_MAGIS,
-    text: "I have also given you a copy of a diary I...uh...acquired. It may also help you to find that which you seek.",
-  });
-  assert.equal(h.items.get(I.WAND), before, 'the first branch action is not repeated');
-});
-
-test('What Lies Below accusatory letter answer hands Surok\'s letter to Rat', () => {
-  const h = setup();
-  const I = h.core.ItemIdentifiers;
-  h.quest.setStage(h.player, 60);
-  h.items.set(I.SUROKS_LETTER, 1);
-  h.emit('npc-dialogue:line', {
-    npcId: h.core.NpcIdentifiers.RAT_BURGISS,
-    text: "I'm sure I don't know what you mean. Let me see the letter, please.",
-  });
-  assert.equal(h.items.get(I.SUROKS_LETTER) ?? 0, 0);
-  assert.equal(h.quest.getStage(h.player), 70);
-
-  const missing = setup();
-  missing.quest.setStage(missing.player, 60);
-  missing.emit('npc-dialogue:line', {
-    npcId: missing.core.NpcIdentifiers.RAT_BURGISS,
-    text: "I'm sure I don't know what you mean. Let me see the letter, please.",
-  });
-  assert.equal(missing.quest.getStage(missing.player), 60, 'no advance without the letter');
-});
-
-test('What Lies Below mandatory route handlers run from fresh stage 0 to completion', () => {
+test('What Lies Below walks the captured stages from 0 to 150', () => {
   const h = setup();
   const I = h.core.ItemIdentifiers;
   const N = h.core.NpcIdentifiers;
-  assert.equal(h.quest.getStage(h.player), 0);
-
-  h.emit('npc-dialogue:hook', { npcId: N.RAT_BURGISS, hook: 'quest:what-lies-below:start' });
-  assert.equal(h.quest.getStage(h.player), 10);
-  h.emit('npc-dialogue:action', { npcId: N.RAT_BURGISS, stepId: '9OiX8O' });
+  const at = (stage) => assert.equal(h.quest.getStage(h.player), stage);
+  at(0);
+  h.line(N.RAT_BURGISS, LINES.kill);
+  at(10);
   assert.equal(h.items.get(I.AN_EMPTY_FOLDER), 1);
 
   h.items.set(I.RATS_PAPER, 5);
-  h.player.freeSlots = 23;
+  h.player.freeSlots = 22;
   const itemOnItem = h.hooks.itemOnItem[0];
   for (let page = 0; page < 5; page++) {
     const event = { player: h.player, usedItemId: I.RATS_PAPER, usedWithItemId: page === 0 ? I.AN_EMPTY_FOLDER : I.USED_FOLDER, handled: false };
     itemOnItem(event);
     assert.equal(event.handled, true, 'page ' + (page + 1) + ' added');
+    assert.equal(h.varbits.get(VARBIT_FOLDER_CHECK), page + 1);
   }
   assert.equal(h.items.get(I.RATS_PAPER) ?? 0, 0);
   assert.equal(h.items.get(I.FULL_FOLDER), 1);
-  assert.equal(h.varbits.get(VARBIT_FOLDER_CHECK), 5);
+  assert.ok(h.messages.includes('You add the page to the folder that Rat gave to you.'));
+  assert.ok(h.messages.includes('You need to find 1 more page.'));
 
   h.emit('npc-dialogue:action', { npcId: N.RAT_BURGISS, stepId: 'hNHQSL' });
+  at(20);
   assert.equal(h.items.get(I.FULL_FOLDER) ?? 0, 0);
-  assert.equal(h.quest.getStage(h.player), 20);
-  h.emit('npc-dialogue:action', { npcId: N.RAT_BURGISS, stepId: 'PtkroE' });
+  assert.equal(h.varbits.get(VARBIT_FOLDER_CHECK), 0);
+  h.line(N.RAT_BURGISS, LINES.job);
+  at(25);
+  h.line(N.RAT_BURGISS, LINES.gotIt);
+  at(30);
   assert.equal(h.items.get(I.LETTER_TO_SUROK), 1);
 
-  h.emit('npc-dialogue:action', { npcId: N.SUROK_MAGIS, stepId: 'fO5C1F' });
+  const here = h.line(N.SUROK_MAGIS, 'Here it is!');
+  assert.equal(here.pauseTicks, 6, 'the letter burns before Surok answers');
+  here.after();
+  at(40);
   assert.equal(h.items.get(I.LETTER_TO_SUROK) ?? 0, 0);
+  h.line(N.SUROK_MAGIS, LINES.secret);
+  at(45);
+  h.line(N.SUROK_MAGIS, LINES.wand);
+  at(50);
   assert.equal(h.items.get(I.WAND), 1);
   assert.equal(h.items.get(I.SINKETHS_DIARY), 1);
-  assert.equal(h.quest.getStage(h.player), 30);
 
   h.items.set(I.CHAOS_RUNE, 15);
   const altar = { player: h.player, itemId: I.WAND, objectId: h.core.ObjectIdentifiers.ALTAR_55, handled: false };
@@ -321,30 +361,75 @@ test('What Lies Below mandatory route handlers run from fresh stage 0 to complet
   assert.equal(h.items.get(I.CHAOS_RUNE) ?? 0, 0);
   assert.equal(h.items.get(I.WAND) ?? 0, 0);
   assert.equal(h.items.get(I.INFUSED_WAND), 1);
-  assert.equal(h.quest.getStage(h.player), 55);
+  at(55);
 
   h.items.set(I.BOWL, 1);
-  h.emit('npc-dialogue:action', { npcId: N.SUROK_MAGIS, stepId: 'PepH7r' });
-  assert.equal(h.items.get(I.INFUSED_WAND) ?? 0, 0);
-  assert.equal(h.items.get(I.BOWL) ?? 0, 0);
+  h.line(N.SUROK_MAGIS, LINES.excellent);
+  at(60);
   assert.equal(h.items.get(I.SUROKS_LETTER), 1);
-  assert.equal(h.quest.getStage(h.player), 60);
 
-  h.emit('npc-dialogue:action', { npcId: N.RAT_BURGISS, stepId: 'T1DY8H' });
+  h.line(N.RAT_BURGISS, LINES.treason);
+  at(70);
   assert.equal(h.items.get(I.SUROKS_LETTER) ?? 0, 0);
-  assert.equal(h.quest.getStage(h.player), 70);
+  h.line(N.RAT_BURGISS, LINES.getting);
+  at(71);
+  h.line(N.RAT_BURGISS, LINES.plan);
+  at(72);
+  h.line(N.RAT_BURGISS, LINES.zaff);
+  at(80);
 
-  h.emit('npc-dialogue:action', { npcId: N.ZAFF, stepId: 'ZpM2H-' });
+  h.line(N.ZAFF, LINES.whatNow);
+  at(81);
+  h.line(N.ZAFF, LINES.ring);
   assert.equal(h.items.get(I.BEACON_RING), 1);
   assert.equal(h.items.get(I.ZAFFS_INSTRUCTIONS), 1);
-  assert.equal(h.quest.getStage(h.player), 80);
+  h.line(N.ZAFF, LINES.thanks);
+  at(110);
+  h.line(N.SUROK_MAGIS, LINES.guard);
+  at(115);
 
-  h.emit('npc-dialogue:action', { npcId: N.SUROK_MAGIS, stepId: 'dkELhA' });
-  assert.equal(h.quest.getStage(h.player), 110);
-  h.emit('npc-dialogue:action', { npcId: N.SUROK_MAGIS, stepId: 'GG-gcf' });
-  assert.equal(h.quest.getStage(h.player), 120);
+  // The fight and cure need the library copy; the live playthrough covers them.
+  h.quest.setStage(h.player, 140);
   h.emit('npc-dialogue:action', { npcId: N.RAT_BURGISS, stepId: 'ZJvcFu' });
-  assert.equal(h.quest.getStage(h.player), 140);
-  assert.equal(h.varbits.get(VARBIT_SUROK_QUEST), 150);
+  at(150);
   assert.equal(h.quest.isComplete(h.player), true);
+});
+
+test('What Lies Below boxes the confirm and altar messages', () => {
+  const h = setup();
+  for (const stepId of ['24Bsbw', '-7Corj', 'YIsrvp']) {
+    const message = { player: h.player, npcId: h.core.NpcIdentifiers.RAT_BURGISS, kind: 'message', stepId };
+    h.api.emitCustomEvent('npc-dialogue:action', message);
+    assert.deepEqual(message.box, { statement: true }, stepId);
+  }
+});
+
+test('What Lies Below starts the "Talk-To" conversations the shared player never answers', () => {
+  const h = setup();
+  const N = h.core.NpcIdentifiers;
+  const started = [];
+  h.api.onCustomEvent('npc-dialogue:start', (request) => { started.push(request.variant); request.handled = true; });
+  const talk = (npcId, action) => {
+    const event = { player: h.player, npcId, npc: null, clickType: 1, definition: { getActions: () => [action] }, handled: false };
+    h.hooks.talk[0](event);
+    return event.handled;
+  };
+
+  h.quest.setStage(h.player, 50);
+  assert.equal(talk(N.ANNA_JONES, 'Talk-To'), true);
+  assert.deepEqual(started, ['statue-of-saradomin-talking-to-anna-jones-before-digging-the-statue-of-saradomin']);
+  h.quest.setStage(h.player, 80);
+  assert.equal(talk(N.SUROK_MAGIS_2, 'Talk-To'), true);
+  assert.equal(started.at(-1), 'confronting-surok-magis');
+  assert.equal(talk(N.SUROK_MAGIS, 'Talk-to'), false, 'the shared player answers "Talk-to" itself');
+  assert.equal(started.length, 2);
+});
+
+test('Anna Jones does not also say "you have one" about the pickaxe she just handed over', () => {
+  const h = setup();
+  const I = h.core.ItemIdentifiers;
+  const N = h.core.NpcIdentifiers;
+  h.emit('npc-dialogue:action', { npcId: N.ANNA_JONES, stepId: 'nPRrax' });
+  assert.equal(h.items.get(I.BRONZE_PICKAXE), 1);
+  assert.equal(h.condition('L6FzLy', N.ANNA_JONES), false);
 });

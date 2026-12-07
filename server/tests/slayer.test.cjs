@@ -60,6 +60,8 @@ Slayer.register({
   onItemOnNpc() {},
   onItemOnItem() {},
   registerCommand: (name, fn) => { commands[name] = fn; },
+  registerDefinitionSource() {},
+  onCanShop() {},
   spawnNpc: (definition) => { spawned.push(definition); return { getCombat: () => ({ attack() {} }) }; },
   onCustomEvent: (name, fn) => handlers.events.set(name, [...(handlers.events.get(name) ?? []), fn]),
   emitCustomEvent: (name, payload) => {
@@ -285,6 +287,24 @@ test("demonic gorillas count for Black Demons as well as Monkeys", () => {
   }
 });
 
+// Sand crabs carry the cache's separate "Sand Crabs" task id (118), but the Wiki lists them under the Crabs
+// task (Slayer_task/Crabs: Sand Crab, 60 Slayer XP; Sand_Crab: "cat = Crabs"), which Vannaka assigns.
+test("sand crabs count for a Crabs task and give Slayer XP", () => {
+  const crabs = taskId("Crabs");
+  const beach = { getX: () => 1750, getY: () => 3470, getZ: () => 0 };
+  for (const id of [core.NpcIdentifiers.SAND_CRAB, core.NpcIdentifiers.SAND_CRAB_2]) {
+    const name = CacheDefinitions.getNpc(id).name;
+    assert.equal(name, "Sand Crab");
+    assert.ok(Data.npcCountsFor(crabs, id, name), "variant " + id + " counts for Crabs");
+  }
+  const player = createPlayer();
+  giveTask(player, Data.get().masterByName.get("Vannaka").id, "Crabs", 10);
+  kill(player, npc(core.NpcIdentifiers.SAND_CRAB, beach));
+  assert.equal(varp(player, "slayer_count"), 9, "the kill counts down the task");
+  assert.equal(player.xp.length, 1);
+  assert.deepEqual(player.xp[0], [Skill.SLAYER, 60], "a sand crab's 60 Slayer XP");
+});
+
 test("the Royal Titans count for Fire and Ice Giants as they died, though their death turns them into corpses", () => {
   const arena = { getX: () => 2951, getY: () => 9574, getZ: () => 0 };
   const titans = [
@@ -393,7 +413,9 @@ test("Konar's Taverley Dungeon hellhounds count Cerberus in her lair, the task's
 });
 
 test("every Konar task has spawns inside each of its areas", () => {
-  const spawns = require("../data/definitions/npc-spawns.json");
+  // A dormant spawn (a zygomite's Fungi, a crab's rocks) is fought as its awake form.
+  const awakeIds = Object.assign({}, ...require("../data/definitions/dormant-npcs.json").families.map((family) => family.awake));
+  const spawns = require("../data/definitions/npc-spawns.json").map((spawn) => ({ ...spawn, id: Number(awakeIds[spawn.id] ?? spawn.id) }));
   const missing = [];
   for (const entry of master(8).tasks) {
     const own = spawns.filter((spawn) => Data.npcCountsFor(entry.task.id, spawn.id, CacheDefinitions.getNpc(spawn.id)?.name));
@@ -569,7 +591,10 @@ for (const { standard, wilderness, masterId, expectedPoints, expectedStreak } of
     assert.equal(task.masterId, masterId);
     assert.ok(task.count > 0);
     assert.equal(varbit(player, "slayer_points"), 0);
+    emitted.length = 0;
     Tasks.complete(player, task);
+    assert.deepEqual(emitted.filter(([name]) => name === "slayer:points-earned").map(([, payload]) => [payload.player, payload.points]),
+      expectedPoints > 0 ? [[player, expectedPoints]] : [], "the points event only when points were granted (a league's Earn some Slayer points)");
     assert.equal(Tasks.current(player), null, "completion clears the held task");
     const own = masterId === 7 ? "slayer_wilderness_tasks_completed" : "slayer_tasks_completed";
     const other = masterId === 7 ? "slayer_tasks_completed" : "slayer_wilderness_tasks_completed";
@@ -652,6 +677,26 @@ test("monsters with a Slayer level can't be attacked below it", () => {
   assert.equal(event.message, "You need a higher Slayer level to know how to wound this monster.");
   assert.deepEqual(player.messages, [], "the core says it on the player's own attack, not the check (cannons, scanners)");
   const able = { attacker: createPlayer({ slayer: 85 }), target: npcNamed("Abyssal demon"), allow: null };
+  Combat.canAttack(able);
+  assert.equal(able.allow, null);
+});
+
+test("a zygomite turned back into its Fungi forgets its last-legs line (issue 6867)", () => {
+  const attributes = new Map([[Finishers.LAST_LEGS_ATTRIBUTE, true]]);
+  const zygomite = { getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value) };
+  assert.ok((handlers.events.get("dormant-npcs:slept") ?? []).length > 0, "Finishers listens for it");
+  handlers.events.get("dormant-npcs:slept").forEach((fn) => fn({ npc: zygomite }));
+  assert.equal(attributes.get(Finishers.LAST_LEGS_ATTRIBUTE), false);
+});
+
+test("a zygomite's refusal names its Slayer level (rsprox captures, issue 6867)", () => {
+  for (const id of [537, 1024]) {
+    const event = { attacker: createPlayer({ slayer: 56 }), target: npc(id), allow: null };
+    Combat.canAttack(event);
+    assert.equal(event.allow, false, `${id}`);
+    assert.equal(event.message, "You need a Slayer level of 57 to know how to wound this monster.");
+  }
+  const able = { attacker: createPlayer({ slayer: 57 }), target: npc(1024), allow: null };
   Combat.canAttack(able);
   assert.equal(able.allow, null);
 });
@@ -1020,6 +1065,26 @@ test("protective gear: a dust devil hits a bare face for 16 and drains", () => {
   assert.equal(Equipment.protectedFrom(helmet, Equipment.GEAR.monsters[0]), true, "a Slayer helmet covers earmuffs");
 });
 
+test("a Slayer helmet shields from sourhogs once A Porcine of Interest is complete", () => {
+  const sourhog = Equipment.GEAR.monsters.find((monster) => monster.names.includes("Sourhog"));
+  assert.ok(sourhog, "the Sourhog protection rule is loaded");
+  let complete = false;
+  handlers.events.set("quest:is-complete", [(request) => {
+    if (request.key === "a_porcine_of_interest") request.complete = complete;
+  }]);
+  try {
+    const helmeted = equip(createPlayer(), { 0: core.ItemIdentifiers.SLAYER_HELMET });
+    assert.equal(Equipment.protectedFrom(helmeted, sourhog), false, "before the quest a helmet has no goggles");
+    complete = true;
+    assert.equal(Equipment.protectedFrom(helmeted, sourhog), true, "after the quest every helmet carries them");
+    // The goggles themselves protect whether or not a helmet is worn, and before the quest.
+    const goggled = equip(createPlayer(), { 0: core.ItemIdentifiers.REINFORCED_GOGGLES });
+    assert.equal(Equipment.protectedFrom(goggled, sourhog), true);
+  } finally {
+    handlers.events.delete("quest:is-complete");
+  }
+});
+
 test("every recolour of the Slayer helmet protects like the plain one", () => {
   const ids = core.ItemIdentifiers;
   const banshee = Equipment.GEAR.monsters[0];
@@ -1070,13 +1135,22 @@ test("a sourhog without reinforced goggles hits 20-30, drains Attack and Defence
   assert.equal(player.current.get("DEFENCE"), 10);
   assert.equal(player.current.get("STRENGTH"), 99, "only Attack and Defence drain");
   assert.equal(player.said[0], "Argh! My eyes!");
-  for (const slots of [{ 0: core.ItemIdentifiers.REINFORCED_GOGGLES }, { 0: core.ItemIdentifiers.RED_SLAYER_HELMET_I_ }]) {
-    const safe = gearVictim(slots);
-    const { roll, damage } = landedHit("Sourhog", safe);
-    assert.equal(roll.forceAccurate, false);
-    assert.equal(damage, 2);
-    assert.equal(safe.current.get("ATTACK"), 99);
-    assert.deepEqual(safe.said, []);
+  // A helmet carries the goggles' protection once A Porcine of Interest is complete (Wiki,
+  // A Porcine of Interest: "Existing slayer helmets will have reinforced goggles added to them").
+  handlers.events.set("quest:is-complete", [(request) => {
+    if (request?.key === "a_porcine_of_interest") request.complete = true;
+  }]);
+  try {
+    for (const slots of [{ 0: core.ItemIdentifiers.REINFORCED_GOGGLES }, { 0: core.ItemIdentifiers.RED_SLAYER_HELMET_I_ }]) {
+      const safe = gearVictim(slots);
+      const { roll, damage } = landedHit("Sourhog", safe);
+      assert.equal(roll.forceAccurate, false);
+      assert.equal(damage, 2);
+      assert.equal(safe.current.get("ATTACK"), 99);
+      assert.deepEqual(safe.said, []);
+    }
+  } finally {
+    handlers.events.delete("quest:is-complete");
   }
 });
 
@@ -1171,6 +1245,34 @@ test("a gargoyle waits at 0 hitpoints for the rock hammer", () => {
   const auto = { npc: fresh, preventDeath: false };
   Finishers.beforeDeath(auto);
   assert.equal(auto.preventDeath, false, "Gargoyle Smasher with a hammer finishes it");
+
+  // Wiki (Gargoyle, Granite hammer): the granite hammer smashes it by itself while wielded, with
+  // no Gargoyle Smasher unlock and no hammer in the pack.
+  const wieldedPlayer = equip(createPlayer(), { 3: 21742 });
+  wieldedPlayer.performAnimation = () => {};
+  const smashed = npcNamed("Gargoyle");
+  Object.assign(smashed, {
+    getAttribute: () => undefined, setAttribute() {},
+    getHitpoints: () => 0, setHitpoints() {},
+    getCombat: () => ({ getKiller: () => wieldedPlayer }),
+  });
+  const wielded = { npc: smashed, preventDeath: false };
+  Finishers.beforeDeath(wielded);
+  assert.equal(wielded.preventDeath, false, "a wielded granite hammer smashes a gargoyle without the unlock");
+  assert.equal(wieldedPlayer.messages.at(-1), "The gargoyle cracks apart.");
+  assert.equal(wieldedPlayer.inventory.length, 0, "the wielded hammer is not an inventory item");
+
+  // The granite maul is not a finishing item (Wiki: Gargoyle lists rock/granite hammer and
+  // thrownhammer only), so a maul-wielding player without the unlock still leaves it waiting.
+  const mauledPlayer = equip(createPlayer(), { 3: 4153 });
+  const mauled = npcNamed("Gargoyle");
+  Object.assign(mauled, {
+    getAttribute: () => undefined, setAttribute() {},
+    getCombat: () => ({ getKiller: () => mauledPlayer }),
+  });
+  const maul = { npc: mauled, preventDeath: false };
+  Finishers.beforeDeath(maul);
+  assert.equal(maul.preventDeath, true, "a granite maul alone does not finish it");
 });
 
 test("a bag of salt or ice cooler is consumed when used too early, and salt works from 4 hitpoints", () => {
@@ -2008,6 +2110,7 @@ function caveHorrorFight({ baseHitpoints = 99, icon = false } = {}) {
   player.performAnimation = (animation) => played.push(["player", animation.getId()]);
   player.getEquipment = () => ({ get: () => (icon ? { getId: () => core.ItemIdentifiers.WITCHWOOD_ICON } : null) });
   const npc = {
+    isPlayer: () => false,
     performAnimation: (animation) => played.push(["npc", animation.getId()]),
     getAttackAnim: () => 4235,
     getAttackSound: () => new core.Sound(1, 1, 0, 0),
@@ -2135,7 +2238,7 @@ test("registered Wilderness assignment and NPC death keep the first-four points 
   assert.equal(require("../dist/game/definition/WorldDefinition").isMembersWorld(), true);
   PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   assert.deepEqual(PluginManager.npcDeathHooks.filter((hook) => hook.pluginName === "Slayer").map((hook) => hook.handlerName),
-    ["npcKilled", "npcKilled"], "one full Slayer registration attaches both task and superior death handlers");
+    ["npcKilled", "npcKilled", "npcKilled"], "one full Slayer registration attaches its task, superior and Slayer-log death handlers");
   RegionManager.init();
   RegionManager.loadMapFiles(3222, 3218);
   PluginManager.emitServerStartup({}); started = true;

@@ -12,14 +12,14 @@
  * Stages: varp 423 "mdaughter_var", varbit 260 "mdaughter_quest_var" bits 0-7
  * (scripts/lookup-gameval.ts; the sibling varbits 261-274 name the relations,
  * food, mud, burial and bear state). QuestHelper's stage map (0/10/20/30/40/50/
- * 60) fixes the milestone values; completion is 70 because the wiki's last
- * guided stage is 60 (Hamal's burial task), and the server needs a distinct
- * complete value. Stage map:
+ * 60) fixes the milestone values; live completes at 70 (rsprox 105827 rev 242
+ * t24421, varp 423 = 0xcfda7946). Stage map:
  *   0 not started, 10 Hamal allows a search, 20 Asleif's two tasks active,
  *   30 tasks done - find the creature that killed her, 40 the Kendal attacked,
  *   50 the Kendal dead, 60 Hamal asked for the burial, 70 complete (cairn built).
- * Sibling state lives in persisted "mountain-daughter:*" attributes because the
- * quest stage is a single varbit.
+ * Sibling state lives in persisted "mountain-daughter:*" attributes and is sent
+ * to the client as varp 423's other varbits (261-274), as live sends them; the
+ * client draws Asleif's burial mound and cairn from varbit 273 (loc 5861).
  *
  * Requirements (OSRS Wiki): 20 Agility (not required to start; 10 Agility to
  * enter the camp initially, checked against visible Agility at the rope boulder),
@@ -45,10 +45,12 @@
  * - The transcript's "another corpse" and "rock already split" flavour steps
  *   are unreachable (one corpse and one rock are issued, and re-taking after a
  *   drop would otherwise soft-lock); a dropped half a rock can be mined again.
- * - Crossing the lake teleports between shores/islands (no pathfinding over the
- *   pool), the rope boulder drops the player into the camp, both lair exits
- *   return to the surface cave mouth, and the dead trees open via the shared
- *   Woodcutting plugin rather than quest-specific stumps.
+ * - Crossing the lake moves the player to the tiles live lands on (rsprox 105827)
+ *   with live's animations, but in one step rather than live's exact-move and
+ *   walk frames; the flat-stone fall lands on the north shore without the wade.
+ *   Both lair exits return to the surface cave mouth.
+ * - The 'tree bar' and 'plant your staff' wordings are the wiki transcript's;
+ *   live says 'tree bark' and names the pole. They need a dumper fix.
  * - Other skill requirements are not enforced (no failed-check dialogue exists
  *   in the transcript). The rope-entry refusal uses local descriptive wording.
  * - Journal lines are written here (the wiki publishes no journal text).
@@ -56,14 +58,19 @@
 module.exports = function registerMountainDaughterQuest(api) {
   const {
     Equipment,
-    GameObject,
     Item,
     ItemDefinition,
     ItemIdentifiers,
     Location,
+    Animation,
+    CountdownTask,
+    TaskManager,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
+    GameObject,
+    ObjectManager,
+    MapObjects,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
 
@@ -149,8 +156,23 @@ module.exports = function registerMountainDaughterQuest(api) {
     ObjectIdentifiers.CAVE_EXIT_14, // 5858
     ObjectIdentifiers.CAVE_EXIT_15, // 5859
   ]);
-  const BURIAL_MOUND_OBJECT_ID = ObjectIdentifiers.BURIAL_MOUND; // 5862
-  const BURIAL_CAIRN_OBJECT_ID = ObjectIdentifiers.BURIAL_CAIRN; // 5863
+  const BURIAL_SITE_MULTILOC_OBJECT_ID = 5861; // unnamed in the cache, so no generated identifier
+  // 5861 is the multiloc on the island that the client shows as nothing, the Burial mound
+  // (5862) or the Burial cairn (5863) from varbit 273; live targets 5861 (rsprox 105827 t24416).
+  const BURIAL_SITE_OBJECT_IDS = new Set([
+    ObjectIdentifiers.BURIAL_MOUND, // 5862
+    ObjectIdentifiers.BURIAL_CAIRN, // 5863
+    BURIAL_SITE_MULTILOC_OBJECT_ID,
+  ]);
+  /**
+   * The two dead trees (2802,3703 and 2807,3703) on the path to the Kendal's cave: live swings
+   * the axe for two ticks, splinters the wood and steps the player directly across the stump. The
+   * tree turns into its stump (5905, Step-over) for 11 ticks; no logs or experience are given
+   * (rsprox 105827 t23477-t23493, t23794-t23806).
+   */
+  const PASSAGE_DEAD_TREE_OBJECT_ID = ObjectIdentifiers.DEAD_TREE_20; // 5904
+  const PASSAGE_TREE_STUMP_OBJECT_ID = ObjectIdentifiers.TREE_STUMP_28; // 5905
+  const PASSAGE_TREE_RESPAWN_TICKS = 11; // rsprox 105827: stump t23482, tree back t23493
   const MUD_OBJECT_ID = ObjectIdentifiers.MUD_2; // 5883, "Dig-up"
   const ANCIENT_ROCK_OBJECT_ID = ObjectIdentifiers.ANCIENT_ROCK; // 5895
   const SHINING_POOL_OBJECT_IDS = new Set([
@@ -158,21 +180,63 @@ module.exports = function registerMountainDaughterQuest(api) {
     ObjectIdentifiers.SHINING_POOL_2, // 5897
   ]);
 
-  /** Moving the rope boulder lands the player inside the camp. */
+  // Landing tiles are the recorder's tiles in rsprox 105827 (rev 242, 2026-11-06).
   const ROCKSLIDE_TILE = new Location(2760, 3658, 0);
-  const CAMP_DROP_TILE = new Location(2764, 3667, 0);
+  /** The rope boulder (2765,3666): t21598 lands on 2766,3663 (from 2766,3665). */
+  const CAMP_DROP_TILE = new Location(2766, 3663, 0);
   const CAMP_ENTRY_AGILITY_LEVEL = 10;
-  const CAMP_TILE = new Location(2761, 3661, 0);
-  const OUTSIDE_TILE = new Location(2760, 3655, 0);
-  const SHORE_TILE = new Location(2771, 3680, 0);
-  const ISLAND_ONE_TILE = new Location(2773, 3684, 0);
+  /** The rockslide: t21183 climbs from 2761,3660 to 2761,3657 (x kept). */
+  const CAMP_SIDE_Y = 3660;
+  const OUTSIDE_SIDE_Y = 3657;
+  /** Back to shore over the flat stones with a plank: t20976 lands on 2772,3678. */
+  const SHORE_TILE = new Location(2772, 3678, 0);
+  /** Falling off the flat stone without a plank: t23449-t23457 wades to 2776,3699. */
+  const NORTH_SHORE_TILE = new Location(2776, 3699, 0);
+  const ISLAND_ONE_TILE = new Location(2772, 3684, 0);
   const ISLAND_TWO_TILE = new Location(2773, 3691, 0);
-  const ISLAND_THREE_TILE = new Location(2778, 3692, 0);
-  const BURIAL_TILE = new Location(2783, 3694, 0);
+  const ISLAND_THREE_TILE = new Location(2778, 3691, 0);
   const CORPSE_TILE = new Location(2784, 10078, 0);
   const KENDAL_TILE = new Location(2788, 10081, 0);
-  const LAIR_ENTRY_TILE = new Location(2804, 10098, 0);
-  const CAVE_MOUTH_TILE = new Location(2809, 3706, 0);
+  /** Cave entrance 2809,3703 -> 2807,10104 (t23496); cave exit -> 2808,3703 (t23790). */
+  const LAIR_ENTRY_TILE = new Location(2807, 10104, 0);
+  const CAVE_MOUTH_TILE = new Location(2808, 3703, 0);
+
+  // Animations seen in rsprox 105827.
+  const TREE_CLIMB_SEQ = 1765; // t20728
+  const POLE_VAULT_SEQ = 1766; // t20744
+  const CROUCH_SEQ = 1767; // mud (t20665), plank (t20755), rope (t21597), cairn (t24417)
+  const BURY_SEQ = 1768; // t24402
+  const ROPE_DROP_SEQ = 1772; // t21598
+  const ROCKSLIDE_CLIMB_SEQ = 839; // t21183
+
+  // Varp 423's other varbits (cache: 261-274 share it with the stage, 260). Live sets them
+  // through the quest (rsprox 105827 t20719-t24421); the client draws the burial site from 273.
+  const VARBIT_MUD_ON_TREE = 261;
+  const VARBIT_RELATIONS = 262;
+  const VARBIT_FOOD = 263;
+  const VARBIT_HAMAL_BRIEFED = 264;
+  const VARBIT_HAMAL_TOLD_PEACE = 266;
+  const VARBIT_KENDAL_ADVICE = 267;
+  const VARBIT_KENDAL_CHALLENGED = 268;
+  const VARBIT_KENDAL_ATTACKED = 269;
+  const VARBIT_HAMAL_CONVINCED = 270;
+  const VARBIT_NECKLACE = 271;
+  const VARBIT_BURIAL = 273; // 0 nothing, 1 mound, 2 cairn
+  const VARBIT_KENDAL_MET = 274;
+
+  /**
+   * Message steps live shows as a statement box (MessageGame type 115) rather than a chat line:
+   * the voice in the centre pool (t20820-t20954, t23359-t23438), the ancient rock (t21651,
+   * t21662), the white pearl bush (t22859) and the burial (t24403).
+   */
+  const STATEMENT_BOX_STEP_IDS = new Set(["zff_6e", "TSkyF9", "jq0n0d", "JV0dSu", "rJwhi8"]);
+  const STATEMENT_BOX_VARIANTS = [
+    "crisis-using-the-mud-on-the-tree-listening-to-the-center-shining-pool",
+    "fighting-the-kendal-shining-pool",
+    "fighting-the-kendal-talking-to-shining-pool-before-hamal",
+    "fighting-the-kendal-listening-to-the-shining-pool-before-laying-asleif-to-rest",
+    "fighting-the-kendal-listening-to-the-shining-pool-before-building-the-cairn",
+  ];
   const LAIR_ZONE = { minX: 2746, maxX: 2828, minY: 10047, maxY: 10118, levels: [0] };
   /** Island three (centre of the pool) bounds from QuestHelper's zone. */
   const ISLAND_ZONE = { minX: 2776, maxX: 2787, minY: 3688, maxY: 3698 };
@@ -190,6 +254,23 @@ module.exports = function registerMountainDaughterQuest(api) {
   const BURIAL_TASK_ATTRIBUTE = "mountain-daughter:burial-task";
   const BURIED_ATTRIBUTE = "mountain-daughter:buried";
 
+  /** Message step ids of the pool variants plus the single boxed steps (see STATEMENT_BOX_VARIANTS). */
+  const STATEMENT_BOX_STEPS = collectMessageSteps(STATEMENT_BOX_VARIANTS, STATEMENT_BOX_STEP_IDS);
+
+  function collectMessageSteps(variants, extra) {
+    const ids = new Set(extra);
+    const page = require("../../../data/definitions/npc-dialogues.json")[PAGE];
+    const walk = (steps) => {
+      for (const step of Array.isArray(steps) ? steps : []) {
+        if (step?.type === "message" && step.id) ids.add(step.id);
+        walk(step?.steps);
+        for (const option of step?.options ?? []) walk(option?.steps);
+      }
+    };
+    for (const name of variants) walk(page?.variants?.[name]);
+    return ids;
+  }
+
   // ==========================================================================
   // Transient dialogue context (WeakMap so a logout sheds it)
   // ==========================================================================
@@ -206,8 +287,6 @@ module.exports = function registerMountainDaughterQuest(api) {
   // ==========================================================================
 
   const kendalByPlayer = new Map();
-  let burialMound = null;
-  let burialCairn = null;
 
   let quest;
 
@@ -217,11 +296,83 @@ module.exports = function registerMountainDaughterQuest(api) {
 
   const state = (player, key) => Number(player.getAttribute(key)) || 0;
   const flag = (player, key) => player.getAttribute(key) === true || player.getAttribute(key) === 1;
-  const setFlag = (player, key, value) => player.setAttribute(key, value === true);
   const relationsOf = (player) => state(player, RELATIONS_ATTRIBUTE);
   const foodOf = (player) => state(player, FOOD_ATTRIBUTE);
-  const setRelations = (player, value) => player.setAttribute(RELATIONS_ATTRIBUTE, Math.max(relationsOf(player), value | 0));
-  const setFood = (player, value) => player.setAttribute(FOOD_ATTRIBUTE, Math.max(foodOf(player), value | 0));
+
+  function setFlag(player, key, value) {
+    player.setAttribute(key, value === true);
+    sendNativeVarbits(player);
+  }
+
+  function setRelations(player, value) {
+    player.setAttribute(RELATIONS_ATTRIBUTE, Math.max(relationsOf(player), value | 0));
+    sendNativeVarbits(player);
+  }
+
+  function setFood(player, value) {
+    player.setAttribute(FOOD_ATTRIBUTE, Math.max(foodOf(player), value | 0));
+    sendNativeVarbits(player);
+  }
+
+  /**
+   * Varp 423's sibling varbits, derived from the saved state. Bits live sets on a conversation
+   * the server does not record (264, 266-270, 274) follow the stage that comes right after it;
+   * at completion the varp is 0xcfda7946, as live sends it (t24421).
+   */
+  function sendNativeVarbits(player) {
+    const sender = player.getPacketSender?.();
+    if (!sender?.sendVarbit || !quest) return;
+    const stage = quest.getStage(player);
+    const complete = stage >= STAGE_COMPLETE;
+    const bit = (value) => (value ? 1 : 0);
+    sender.sendVarbit(VARBIT_MUD_ON_TREE, bit(flag(player, MUD_ATTRIBUTE) || complete));
+    sender.sendVarbit(VARBIT_RELATIONS, complete ? 60 : relationsOf(player));
+    sender.sendVarbit(VARBIT_FOOD, complete ? 20 : foodOf(player));
+    sender.sendVarbit(VARBIT_HAMAL_BRIEFED, bit(stage >= STAGE_KENDAL || relationsOf(player) >= 10));
+    sender.sendVarbit(VARBIT_HAMAL_TOLD_PEACE, bit(stage >= STAGE_KENDAL || foodOf(player) >= 10));
+    sender.sendVarbit(VARBIT_KENDAL_MET, bit(stage >= STAGE_FIGHT));
+    sender.sendVarbit(VARBIT_KENDAL_ADVICE, bit(stage >= STAGE_FIGHT));
+    sender.sendVarbit(VARBIT_KENDAL_CHALLENGED, bit(stage >= STAGE_CORPSE || kendalByPlayer.get(player)?.getId?.() === KENDAL_FIGHTING_NPC_ID));
+    sender.sendVarbit(VARBIT_KENDAL_ATTACKED, bit(stage >= STAGE_CORPSE || kendalByPlayer.get(player)?.getId?.() === KENDAL_FIGHTING_NPC_ID));
+    sender.sendVarbit(VARBIT_HAMAL_CONVINCED, bit(stage >= STAGE_BURIAL));
+    sender.sendVarbit(VARBIT_NECKLACE, bit(flag(player, NECKLACE_ATTRIBUTE) || complete));
+    sender.sendVarbit(VARBIT_BURIAL, complete ? 2 : flag(player, BURIED_ATTRIBUTE) ? 1 : 0);
+  }
+
+  function animate(player, seq) {
+    player.performAnimation?.(new Animation(seq));
+  }
+
+  function later(player, ticks, action) {
+    TaskManager.submit(new CountdownTask(player, ticks, () => {
+      if (player.isRegistered?.() !== false) action();
+    }));
+  }
+
+  /**
+   * Live sets busy for these delayed moves and drops walk clicks until they end (rsprox 105827
+   * t21600). Movement is blocked for the window, and the move is skipped if the player was
+   * teleported away meanwhile.
+   */
+  /** Blocks movement and returns the hold's generation, for `unlockMovement`. */
+  function lockMovement(player) {
+    return player.getMovementQueue().reset().setBlockMovement(true).getBlockMovementGeneration();
+  }
+
+  /** Releases only our own hold, never one another system took inside the window. */
+  function unlockMovement(player, generation) {
+    const movement = player.getMovementQueue();
+    if (movement.getBlockMovementGeneration() === generation) movement.setBlockMovement(false);
+  }
+
+  /** Wiki, Tree stump (Mountain Daughter): stepping over always lands directly across. */
+  function acrossFrom(from, middle) {
+    return new Location(2 * middle.getX() - from.getX(), 2 * middle.getY() - from.getY(), from.getZ());
+  }
+
+  function stillAt(player, tile) {
+    return player.getLocation().equals(tile);
+  }
 
   const has = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
   const rockCount = (player) => player.getInventory().getAmount(MUDDY_ROCK_ITEM_ID);
@@ -519,6 +670,11 @@ module.exports = function registerMountainDaughterQuest(api) {
         return;
       }
     }
+    // Live moves to 40 on this answer, before the fight (rsprox 105827 t23667).
+    if (npcId === KENDAL_NPC_ID && option === "Can I see that corpse?" && quest.getStage(player) === STAGE_KENDAL) {
+      quest.setStage(player, STAGE_FIGHT);
+      return;
+    }
     if (npcId === SVIDI_NPC_ID && option === "Can't I persuade you to go in there somehow?") {
       setRelations(player, 20);
       return;
@@ -574,6 +730,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   function handleAction(event) {
     const { player, stepId } = event;
     if (stepId === undefined) return;
+    if (event.kind === "message" && STATEMENT_BOX_STEPS.has(stepId)) event.box = { statement: true };
     switch (stepId) {
       case "iKqP0b":
         receiveSafetyGuarantee(player);
@@ -661,42 +818,26 @@ module.exports = function registerMountainDaughterQuest(api) {
   // Hamal's burial
   // ==========================================================================
 
-  function registerBurialMound() {
-    if (burialMound || burialCairn) return;
-    burialMound = new GameObject(BURIAL_MOUND_OBJECT_ID, BURIAL_TILE.clone(), 10, 0, null);
-    api.getObjectManager().register(burialMound, true);
-  }
-
-  function registerBurialCairn() {
-    if (burialCairn) return;
-    if (burialMound) {
-      api.getObjectManager().deregister(burialMound, true);
-      burialMound = null;
-    }
-    burialCairn = new GameObject(BURIAL_CAIRN_OBJECT_ID, BURIAL_TILE.clone(), 10, 0, null);
-    api.getObjectManager().register(burialCairn, true);
-  }
-
   function buryCorpse(player) {
     if (!has(player, CORPSE_ITEM_ID)) return;
     player.getInventory().deleteNumber(CORPSE_ITEM_ID, 1);
     if (has(player, NECKLACE_ITEM_ID)) player.getInventory().deleteNumber(NECKLACE_ITEM_ID, 1);
     setFlag(player, CORPSE_ATTRIBUTE, false);
     // The necklace flag stays set so Ragnar does not offer a second one.
+    // The varbit draws the mound on this player's client only (5861 multiloc).
     setFlag(player, BURIED_ATTRIBUTE, true);
-    registerBurialMound();
-    player.moveTo(new Location(BURIAL_TILE.getX() - 1, BURIAL_TILE.getY(), 0));
   }
 
   function buildCairnNow(player) {
     player.getInventory().deleteNumber(MUDDY_ROCK_ITEM_ID, 5);
-    registerBurialCairn();
+    animate(player, CROUCH_SEQ);
   }
 
   function buryAsleif(event) {
     const { player, itemId } = event;
     if (itemId !== CORPSE_ITEM_ID) return false;
     event.handled = true;
+    if (flag(player, BURIAL_TASK_ATTRIBUTE) && hasNecklace(player) && onIsland(player)) animate(player, BURY_SEQ);
     if (!flag(player, BURIAL_TASK_ATTRIBUTE)) {
       playVariant(player, KENDAL_NPC_ID, "fighting-the-kendal-the-kendal-trying-to-bury-the-corpse-before-talking-to-hamal");
       return;
@@ -750,8 +891,10 @@ module.exports = function registerMountainDaughterQuest(api) {
     fighting.__skipDefaultRespawn = true;
     api.removeNpc(npc);
     kendalByPlayer.set(player, fighting);
+    player.sendMessage("The time for talk is over!"); // rsprox 105827 t23698
     fighting.getCombat().attack(player);
     if (quest.getStage(player) < STAGE_FIGHT) quest.setStage(player, STAGE_FIGHT);
+    sendNativeVarbits(player);
   }
 
   function ensureCorpse(player) {
@@ -828,8 +971,25 @@ module.exports = function registerMountainDaughterQuest(api) {
       player.sendMessage(`You need an Agility level of ${CAMP_ENTRY_AGILITY_LEVEL} to climb down here.`);
       return;
     }
-    playVariant(player, SCENERY_SPEAKER_NPC_ID, "entering-the-camp");
-    player.moveTo(CAMP_DROP_TILE);
+    // Live: crouch to tie it, drop down the slope a tick later, the rope comes loose on landing
+    // (t21597 rope tied, t21598 exact move to 2766,3663, t21602 rope loose). The rope is kept.
+    animate(player, CROUCH_SEQ);
+    player.sendMessage("You tie the rope around the boulder and prepare to climb down.");
+    const start = player.getLocation().clone();
+    const hold = lockMovement(player);
+    let dropped = false;
+    later(player, 1, () => {
+      if (!stillAt(player, start)) return;
+      dropped = true;
+      player.moveTo(CAMP_DROP_TILE);
+      animate(player, ROPE_DROP_SEQ);
+    });
+    TaskManager.submit(new CountdownTask(player, 5, () => {
+      unlockMovement(player, hold);
+      if (dropped && player.isRegistered?.() !== false && stillAt(player, CAMP_DROP_TILE)) {
+        player.sendMessage("You pull on the rope and miraculously, it comes loose.");
+      }
+    }));
   }
 
   function climbRockslide(event) {
@@ -838,6 +998,9 @@ module.exports = function registerMountainDaughterQuest(api) {
     event.handled = true;
     const stage = quest.getStage(player);
     const entering = player.getLocation().getY() < ROCKSLIDE_TILE.getY();
+    // The rockslide is 2 tiles wide (2760-2761); the climb keeps the column the player stands in.
+    const column = Math.min(ROCKSLIDE_TILE.getX() + 1, Math.max(ROCKSLIDE_TILE.getX(), player.getLocation().getX()));
+    const landing = new Location(column, entering ? CAMP_SIDE_Y : OUTSIDE_SIDE_Y, 0);
     if (stage >= STAGE_COMPLETE) {
       playVariant(player, GUARD_ENTRANCE_NPC_ID, "guard-at-entrance-to-mountain-camp-climbing-over-the-rockslide-entering-or-exiting-after-mountain-daughter-quest");
     } else if (stage >= STAGE_STARTED) {
@@ -852,7 +1015,8 @@ module.exports = function registerMountainDaughterQuest(api) {
       playVariant(player, GUARD_ENTRANCE_NPC_ID, "guard-at-entrance-to-mountain-camp-climbing-over-the-rockslide-entering-before-mountain-daughter-quest");
       return;
     }
-    player.moveTo(entering ? CAMP_TILE : OUTSIDE_TILE);
+    animate(player, ROCKSLIDE_CLIMB_SEQ);
+    player.moveTo(landing);
   }
 
   function digMud(event) {
@@ -860,6 +1024,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (objectId !== MUD_OBJECT_ID) return;
     event.handled = true;
     if (has(player, MUD_ITEM_ID)) return;
+    animate(player, CROUCH_SEQ);
     playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-the-shining-pool-gathering-the-mud");
     give(player, MUD_ITEM_ID);
   }
@@ -873,6 +1038,7 @@ module.exports = function registerMountainDaughterQuest(api) {
       return;
     }
     playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-using-the-mud-on-the-tree-climbing-the-tree");
+    animate(player, TREE_CLIMB_SEQ);
     player.moveTo(ISLAND_ONE_TILE);
   }
 
@@ -893,7 +1059,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     event.handled = true;
     clumpUse.set(player, use);
     playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-using-the-mud-on-the-tree-jumping-across-the-clump-of-rocks");
-    if (use === "ok") player.moveTo(ISLAND_TWO_TILE);
+    if (use === "ok") vaultClump(player);
     if (use === "bad") player.moveTo(SHORE_TILE);
   }
 
@@ -905,8 +1071,13 @@ module.exports = function registerMountainDaughterQuest(api) {
     const use = isPoleOrStaff(equipped) || hasPoleOrStaff(player) ? "ok" : "bad";
     clumpUse.set(player, use);
     playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-using-the-mud-on-the-tree-jumping-across-the-clump-of-rocks");
-    if (use === "ok") player.moveTo(ISLAND_TWO_TILE);
+    if (use === "ok") vaultClump(player);
     else player.moveTo(SHORE_TILE);
+  }
+
+  function vaultClump(player) {
+    animate(player, POLE_VAULT_SEQ);
+    player.moveTo(ISLAND_TWO_TILE);
   }
 
   function hasPoleOrStaff(player) {
@@ -917,11 +1088,65 @@ module.exports = function registerMountainDaughterQuest(api) {
     return false;
   }
 
+  /** Jump-across without a plank: live falls in and wades out on the north shore (t23447-t23457). */
   function jumpFlatStone(event) {
     const { player, objectId } = event;
     if (objectId !== FLAT_STONE_RETURN_OBJECT_ID) return;
     event.handled = true;
-    player.moveTo(SHORE_TILE);
+    plankUse.set(player, "no");
+    playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-using-the-mud-on-the-tree-using-the-plank-on-the-flat-stones");
+    player.moveTo(NORTH_SHORE_TILE);
+  }
+
+  function chopPassageTree(event) {
+    const { player, object } = event;
+    event.handled = true;
+    const request = { player, itemId: null, axe: null };
+    api.emitCustomEvent("woodcutting:axe", request);
+    if (!request.axe) {
+      player.sendMessage("You need an axe to chop down this tree.");
+      return;
+    }
+    const tree = object?.getLocation?.() ?? player.getLocation();
+    const from = player.getLocation().clone();
+    player.sendMessage("You swing your axe at the tree.");
+    animate(player, request.axe.animationId);
+    const hold = lockMovement(player);
+    TaskManager.submit(new CountdownTask(player, 2, () => {
+      unlockMovement(player, hold);
+      if (player.isRegistered?.() === false || !stillAt(player, from)) return;
+      player.sendMessage("The dead wood splinters into useless pieces.");
+      player.sendMessage("You step over the tree stump.");
+      animate(player, -1);
+      stumpPassageTree(tree);
+      player.moveTo(acrossFrom(from, tree));
+    }));
+  }
+
+  /** The stump's Step-over while the tree is down (wiki; no recording of a 5905 click). */
+  function stepOverStump(event) {
+    const { player, object } = event;
+    event.handled = true;
+    const stump = object?.getLocation?.();
+    if (!stump) return;
+    player.sendMessage("You step over the tree stump.");
+    player.moveTo(acrossFrom(player.getLocation(), stump));
+  }
+
+  /** Live swaps the tree for its stump (5905, shared zone update) as the player steps over and
+   *  puts it back 11 ticks later (rsprox 105827 t23482-t23493). */
+  function stumpPassageTree(location) {
+    const tree = MapObjects.get(PASSAGE_DEAD_TREE_OBJECT_ID, location);
+    if (!tree) return;
+    const stump = new GameObject(PASSAGE_TREE_STUMP_OBJECT_ID, tree.getLocation().clone(), tree.getType(),
+      tree.getFace(), tree.getPrivateArea?.());
+    ObjectManager.deregister(tree, true);
+    ObjectManager.register(stump, true);
+    TaskManager.submit(new CountdownTask(stump, PASSAGE_TREE_RESPAWN_TICKS, () => {
+      const current = MapObjects.get(PASSAGE_TREE_STUMP_OBJECT_ID, stump.getLocation());
+      if (current) ObjectManager.deregister(current, true);
+      ObjectManager.register(tree, true);
+    }));
   }
 
   function usePlankOnFlatStone(event) {
@@ -930,6 +1155,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (objectId === FLAT_STONE_OBJECT_ID) {
       event.handled = true;
       plankUse.set(player, "yes");
+      animate(player, CROUCH_SEQ);
       playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-using-the-mud-on-the-tree-using-the-plank-on-the-flat-stones");
       player.moveTo(ISLAND_THREE_TILE);
       return;
@@ -1011,7 +1237,7 @@ module.exports = function registerMountainDaughterQuest(api) {
 
   function useRocksOnMound(event) {
     const { player, objectId, itemId } = event;
-    if (objectId !== BURIAL_MOUND_OBJECT_ID || itemId !== MUDDY_ROCK_ITEM_ID) return;
+    if (!BURIAL_SITE_OBJECT_IDS.has(objectId) || itemId !== MUDDY_ROCK_ITEM_ID) return;
     event.handled = true;
     if (!flag(player, BURIED_ATTRIBUTE) || quest.getStage(player) < STAGE_BURIAL) return;
     playVariant(player, SCENERY_SPEAKER_NPC_ID, "fighting-the-kendal-listening-to-the-shining-pool-before-building-the-cairn-building-the-cairn");
@@ -1051,6 +1277,8 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (objectId === THORNY_BUSHES_OBJECT_ID) return pickThornyBush(event);
     if (objectId === CAVE_ENTRANCE_OBJECT_ID) return enterCave(event);
     if (CAVE_EXIT_OBJECT_IDS.has(objectId)) return exitCave(event);
+    if (objectId === PASSAGE_DEAD_TREE_OBJECT_ID) return chopPassageTree(event);
+    if (objectId === PASSAGE_TREE_STUMP_OBJECT_ID) return stepOverStump(event);
   }
 
   function handleItemOnObject(event) {
@@ -1060,7 +1288,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (objectId === CLUMP_OF_ROCKS_OBJECT_ID) return useItemOnClump(event);
     if (objectId === FLAT_STONE_OBJECT_ID || objectId === FLAT_STONE_RETURN_OBJECT_ID) return usePlankOnFlatStone(event);
     if (objectId === ANCIENT_ROCK_OBJECT_ID) return usePickaxeOnAncientRock(event);
-    if (objectId === BURIAL_MOUND_OBJECT_ID) return useRocksOnMound(event);
+    if (BURIAL_SITE_OBJECT_IDS.has(objectId)) return useRocksOnMound(event);
   }
 
   // ==========================================================================
@@ -1098,8 +1326,11 @@ module.exports = function registerMountainDaughterQuest(api) {
     refreshQuestList(player);
     removeOwnedKendal(player);
     if (insideLair(player.getLocation())) handleLairEnter({ player });
-    if (flag(player, BURIED_ATTRIBUTE)) registerBurialMound();
-    if (quest.isComplete(player)) registerBurialCairn();
+    sendNativeVarbits(player);
+  }
+
+  function handleStageChanged({ player, key }) {
+    if (key === quest.key) sendNativeVarbits(player);
   }
 
   function handleLogout({ player }) {
@@ -1234,6 +1465,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcInteraction("Brundt the Chieftain", { "Talk-to": talkToBrundt });
   api.onCanAttack(handleCanAttack);
   api.onNpcDeath(handleNpcDeath);

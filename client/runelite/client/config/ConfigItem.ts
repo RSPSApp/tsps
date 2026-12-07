@@ -1,3 +1,4 @@
+import type { ConfigManager } from "./ConfigManager";
 import type { EventClass } from "../../api/events";
 
 export interface ConfigSectionDef {
@@ -20,9 +21,13 @@ export interface ConfigItemDef<T = unknown> {
     hidden?: boolean;
     secret?: boolean;
     textArea?: boolean;
-    warning?: string;
+    /** A caution under the item; a function for one that depends on the moment. */
+    warning?: string | ((configManager: ConfigManager) => string | undefined);
     /** Mark value as a colour; serialised as #RRGGBB / #AARRGGBB. */
     color?: boolean;
+    /** Hide/disable an item based on runtime state (e.g. a renderer without support). */
+    disabled?: () => boolean;
+    disabledReason?: string;
     /** Accept an alpha channel in the generated colour picker. */
     alpha?: boolean;
     units?: string;

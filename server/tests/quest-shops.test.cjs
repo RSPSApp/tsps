@@ -16,8 +16,8 @@ const DATA = require("../plugins/quests/data/quest-shops.json");
 const shopsJson = require("../data/definitions/shops.json");
 
 /** Quests this fake server has, and which of them the player finished or started. */
-const KNOWN = new Set(["Dragon Slayer I", "The Fremennik Trials", "Cabin Fever", "Enter the Abyss", "Regicide", "Watchtower"]);
-const state = { complete: new Set(), started: new Set() };
+const KNOWN = new Set(["Dragon Slayer I", "The Fremennik Trials", "Cabin Fever", "Enter the Abyss", "Regicide", "Watchtower", "What Lies Below"]);
+const state = { complete: new Set(), started: new Set(), stages: new Map() };
 const dialogues = [];
 
 function api() {
@@ -34,6 +34,7 @@ function api() {
       if (!KNOWN.has(request.name)) return;
       if (name === "quest:is-complete") request.complete = state.complete.has(request.name);
       if (name === "quest:is-started") request.started = state.started.has(request.name) || state.complete.has(request.name);
+      if (name === "quest:get-stage") request.stage = state.stages.get(request.name) ?? 0;
     },
   };
 }
@@ -63,6 +64,7 @@ beforeEach(() => {
   Shops._test.setApi(api());
   state.complete.clear();
   state.started.clear();
+  state.stages.clear();
   dialogues.length = 0;
 });
 
@@ -116,6 +118,18 @@ test("gated stock is hidden until its quest is done", () => {
   const after = { ...event, visible: true };
   Shops._test.stockVisible(after);
   assert.equal(after.visible, true);
+});
+
+test("Zaff sells battlestaves once Surok is sealed, before What Lies Below is complete", () => {
+  const stock = () => {
+    const event = { player: player(), shopName: "Zaff's Superior Staffs!", itemId: ItemIdentifiers.BATTLESTAFF, visible: true };
+    Shops._test.stockVisible(event);
+    return event.visible;
+  };
+  state.stages.set("What Lies Below", 120);
+  assert.equal(stock(), false);
+  state.stages.set("What Lies Below", 140);
+  assert.equal(stock(), true);
 });
 
 test("Battle Runes opens its post-miniquest version once Enter the Abyss is done", () => {

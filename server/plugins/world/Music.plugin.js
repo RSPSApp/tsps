@@ -3,6 +3,7 @@ const path = require("path");
 const Progress = require("./Progress.Music");
 const QuestUnlocks = require("./QuestUnlocks.Music");
 const Playlists = require("./Playlists.Music");
+const HolidayUnlocks = require("./HolidayUnlocks.Music");
 
 const COINS = 995;
 const CAPE_PRICE = 99000;
@@ -172,8 +173,10 @@ function unlockQuestTracks(player, questName, { silent = false } = {}) {
   }
 }
 
-function onQuestCompleted({ player, quest }) {
-  if (player && quest?.name) unlockQuestTracks(player, quest.name);
+function onQuestCompleted({ player, quest, options }) {
+  // Only a mode's quiet batch (`autoCompleted`) unlocks without the line, and "music:sync" sends the varps after it;
+  // a played quest that announces later (`announce: false` alone) keeps its line and varp.
+  if (player && quest?.name) unlockQuestTracks(player, quest.name, { silent: options?.autoCompleted === true });
 }
 
 /** Saves from before quest unlocks existed: what their completed quests should have unlocked. */
@@ -225,20 +228,39 @@ function buyMusicCape(player) {
   player.sendMessage("You buy a music cape and music hood.");
 }
 
-function talkToOlaf({ player }) {
-  const trials = { player, key: "fremennik_trials", started: false, complete: false };
-  pluginApi.emitCustomEvent("quest:is-started", trials);
-  pluginApi.emitCustomEvent("quest:is-complete", trials);
-  if (trials.started && !trials.complete) return false;
-  pluginApi.sendMultiChatboxPrompt(
-    player,
-    "Music cape",
-    "Buy a music cape and hood (99,000 coins)",
-    buyMusicCape,
-    "Cancel",
-    () => {},
-  );
-  return true;
+/**
+ * Olaf sells the cape from his own after-the-Trials talk (Transcript:Olaf the Bard, "About the Music
+ * Cape..."; rsprox 1002313 t7799-7817 shows the talk). These answer its conditions and do its hand-outs.
+ */
+const OLAF_PAGE_CONDITIONS = new Map([
+  ["If the player has unlocked all the songs:", (player) => Progress.allUnlocked(player, nonHolidayTrackIds)],
+  ["If the player has not unlocked all songs:", (player) => !Progress.allUnlocked(player, nonHolidayTrackIds)],
+  ["If the player has at least 99,000 coins in their inventory:", (player) => player.getInventory().getAmount(COINS) >= CAPE_PRICE],
+  ["If the player does not have at least 99,000 coins in their inventory:", (player) => player.getInventory().getAmount(COINS) < CAPE_PRICE],
+]);
+const OLAF_SELLS_CAPE = "5oO1bZ";
+const OLAF_GIVES_HOOD = "NC7XvX";
+
+function isOlaf(npcId) {
+  return npcId === core.NpcIdentifiers.OLAF_THE_BARD || npcId === core.NpcIdentifiers.OLAF_THE_BARD_2;
+}
+
+function answerOlafCondition({ player, npcId, text }) {
+  if (!isOlaf(npcId)) return null;
+  return OLAF_PAGE_CONDITIONS.get(String(text ?? "").trim())?.(player) ?? null;
+}
+
+function olafCapeAction(event) {
+  if (!isOlaf(event.npcId)) return;
+  if (event.stepId === OLAF_SELLS_CAPE) {
+    event.handled = true;
+    buyMusicCape(event.player);
+  } else if (event.stepId === OLAF_GIVES_HOOD) {
+    // "The bard hands you another hood": what does not fit goes on the floor (forceAdd).
+    const inventory = event.player.getInventory();
+    if (typeof inventory.forceAdd === "function") inventory.forceAdd(event.player, new core.Item(core.ItemIdentifiers.MUSIC_HOOD, 1));
+    else inventory.adds(core.ItemIdentifiers.MUSIC_HOOD, 1);
+  }
 }
 
 function hasMusicCape(player) {
@@ -350,6 +372,9 @@ function playChurchOrgan({ player }) {
 
 function onMusicLogin({ player }) {
   unlockCompletedQuestTracks(player);
+  // Silent holiday backfill must run before the varps are sent, or completed players see the
+  // tracks as locked until their next login.
+  HolidayUnlocks.onLogin({ player });
   syncMusicVarps(player);
   Playlists.send(player);
   // "Default to area music mode on login", on unless the player turned it off.
@@ -658,7 +683,7 @@ function describeTeleports({ list }) {
 
 module.exports = {
   name: "Music",
-  description: "The music tab: track unlocking, jukebox selection, now-playing, the music cape from Olaf the Bard and air guitar unlock.",
+  description: "The music tab: track unlocking, jukebox selection, now-playing, the music cape from Olaf the Bard's after-the-Trials talk and air guitar unlock.",
   register(api) {
     core = api.core;
     pluginApi = api;
@@ -717,14 +742,17 @@ module.exports = {
     api.onCustomEvent("settings:setting-clicked", wipePlaylistSetting);
     api.onCustomEvent("audio:play-song", onTrackPlayed);
     api.onCustomEvent("music:unlock-track", unlockTrack);
+    require("./HolidayUnlocks.Music").attachHolidayUnlocks(api);
     api.onCustomEvent("quest:completed", onQuestCompleted);
+    api.onCustomEvent("music:sync", ({ player }) => player && syncMusicVarps(player));
     api.onCustomEvent("music:air-guitar-unlocked", answerAirGuitarUnlock);
-    api.onNpcInteraction("Olaf the Bard", { "Talk-to": talkToOlaf });
+    api.onNpcDialogueCondition(answerOlafCondition);
+    api.onCustomEvent("npc-dialogue:action", olafCapeAction);
     api.onItemAction(capeAction);
     api.onCanEquip(canEquipMusicCape);
   },
   _test: {
-    unlockTrack, syncMusicVarps, allDiariesComplete, canTrim, buyMusicCape, talkToOlaf, capeAction,
+    unlockTrack, syncMusicVarps, allDiariesComplete, canTrim, buyMusicCape, answerOlafCondition, olafCapeAction, capeAction,
     enableMusicActions, removeInvalidEquippedCape,
     getCatalog: () => ({ allTrackIds, nonHolidayTrackIds, slotByTrackId, canonicalTrackBySlot, autoUnlockTrackIds, questUnlocks }),
     canEquipMusicCape, onMusicLogin, onMusicWelcomeAction, answerAirGuitarUnlock,

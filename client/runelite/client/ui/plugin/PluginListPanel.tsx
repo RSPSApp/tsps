@@ -68,6 +68,13 @@ export function PluginListPanel({
         return (
             <PluginConfigView
                 name={pluginClass.descriptor.name}
+                description={pluginClass.descriptor.description}
+                enabled={pluginManager.isEnabled(pluginClass)}
+                onToggle={
+                    pluginClass.descriptor.toggleable === false
+                        ? undefined
+                        : (enabled) => void pluginManager.setPluginEnabled(pluginClass, enabled)
+                }
                 descriptor={pluginClass.config!}
                 configManager={configManager}
                 onBack={back}
@@ -145,7 +152,7 @@ export function PluginListPanel({
                             setPluginPinned(configManager, pluginClass.descriptor.name, pin)
                         }
                         enabled={pluginManager.isEnabled(pluginClass)}
-                        onToggle={(enabled) =>
+                        onToggle={pluginClass.descriptor.toggleable === false ? undefined : (enabled) =>
                             void pluginManager.setPluginEnabled(pluginClass, enabled)
                         }
                         onOpenConfig={

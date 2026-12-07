@@ -772,6 +772,9 @@ export class PluginManager {
     }
     const membersWorld = isMembersWorld();
     let membersOnlyCount = 0;
+    const kept = new Set((membersWorld ? [] : candidates.flatMap((candidate) => candidate.plugin.freeWorldPlugins?.(
+      <T>(key: string, defaultValue?: T) => PluginManager.getPluginConfig<T>(key, defaultValue),
+    ) ?? [])).map((name) => normalizePluginName(name)));
     const toLoad = candidates.filter((candidate) => {
         // The exported name wins over the filename when they differ.
         const enabled = resolvePluginEnabled(
@@ -786,7 +789,7 @@ export class PluginManager {
           return false;
         }
         // Members content stays unloaded on a free-to-play world.
-        if (!membersWorld && candidate.plugin.members === true) {
+        if (!membersWorld && candidate.plugin.members === true && !kept.has(normalizePluginName(candidate.pluginName))) {
           membersOnlyCount++;
           return false;
         }
@@ -2874,6 +2877,7 @@ export class PluginManager {
       EndDialogue: require(`${model}/dialogues/entries/impl/EndDialogue`).EndDialogue,
       CreationMenu: require(`${model}/menu/CreationMenu`).CreationMenu,
       PlayerRights: require("../game/model/rights/PlayerRights").PlayerRights,
+      PlayerRanks: require("../game/model/rights/PlayerRanks").PlayerRanks,
       Server: require("../Server").Server,
       PluginManager: require("./PluginManager").PluginManager,
       CustomInterfaceRegistry,

@@ -426,17 +426,27 @@ function migrateLegacyAmmoToggle({ player }) {
   });
 }
 
-/** With the toggle on, ground ammo matching the worn ammo slot stacks there, not in the bag. */
+/**
+ * With the toggle on, ground ammo matching a worn stack goes onto it, not into the bag: the
+ * ammo slot (arrows, bolts, javelins) or a stackable weapon (darts, knives, thrownaxes).
+ * Live captures don't show the weapon slot either way; the setting covers "all ranged ammo"
+ * (issue 7365).
+ */
 function autoEquipPickedUpAmmo(event) {
   const player = event.player;
   if (player?.getPacketSender?.().getVarbit?.(AMMO_PICKUP_VARBIT) !== 1) return;
   const equipment = player.getEquipment();
-  const worn = equipment.get(core.Equipment.AMMUNITION_SLOT);
-  if (!worn || worn.getId() !== event.groundItemId) return;
+  const slot = [core.Equipment.AMMUNITION_SLOT, core.Equipment.WEAPON_SLOT].find((candidate) => {
+    const item = equipment.get(candidate);
+    return item && item.getId() === event.groundItemId
+      && (candidate === core.Equipment.AMMUNITION_SLOT || core.ItemDefinition.forId(item.getId())?.isStackable?.() === true);
+  });
+  if (slot === undefined) return;
+  const worn = equipment.get(slot);
   // The worn stack's meta (preset ammo) must match, so a pickup never changes what it is.
   takeInto(pluginApi, event, {
     meta: worn.getMeta?.() ?? null,
-    room: () => (equipment.get(core.Equipment.AMMUNITION_SLOT) === worn ? MAX_STACK - worn.getAmount() : 0),
+    room: () => (equipment.get(slot) === worn ? MAX_STACK - worn.getAmount() : 0),
     store: (amount) => {
       worn.incrementAmountBy(amount);
       equipment.refreshItems();

@@ -103,17 +103,16 @@ export function isMobileChatKeyboardFocused(): boolean {
 /**
  * Decide whether a new viewport measurement should be ignored because it only reflects
  * the on-screen keyboard shrinking the visual viewport (iOS/Android). Resizing the app
- * to the keyboard-shrunk viewport collapses the whole layout (the login panel becomes
- * unreadably small and forced-landscape mode can even un-rotate), so viewport-derived
- * CSS variables are frozen at their pre-keyboard values while an editable element is
- * focused. Rotations/real resizes change the width and are applied normally.
+ * to the keyboard-shrunk viewport collapses the whole layout (the login panel and the
+ * game become unreadably small and forced-landscape mode can even un-rotate), so
+ * viewport-derived CSS variables are frozen at their pre-keyboard values while an
+ * editable element is focused. Rotations/real resizes change the width and are applied
+ * normally.
  */
 export function shouldFreezeViewportForVirtualKeyboard(
     prev: { width: number; height: number } | undefined,
     next: { width: number; height: number },
-    allowChatResize: boolean = false,
 ): boolean {
-    if (allowChatResize && isMobileChatKeyboardFocused()) return false;
     if (!prev || prev.width <= 0 || prev.height <= 0) return false;
     if (!isEditableElementFocused()) return false;
     const widthUnchanged = Math.abs(next.width - prev.width) <= 40;
@@ -152,12 +151,15 @@ export function prefersMobileGameframe(): boolean {
 }
 
 /**
- * Phones, tablets (including one on "desktop site": touch with a coarse main pointer) and iOS:
- * tight tab memory and modest GPUs. They get the lean setup: one render worker, an
- * on-demand-only cache, no 117 HD, a reduced 3D resolution and a capped view distance.
+ * The coarse-pointer hardware fact. A touchscreen laptop with a mouse is fine; a tablet's
+ * main pointer is coarse. Kept separate from the performance tier: hardware facts describe
+ * the device, the Performance setting decides how much work to do.
  */
-export const isLowEndDevice = isMobileMode || isIos ||
-    (isTouchDevice && typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
+export const hasCoarsePointer =
+    isTouchDevice && typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+
+/** True on handheld-memory platforms: phones, tablets, iOS and coarse-pointer touch devices. */
+export const isHandheldDevice = isMobileMode || isIos || hasCoarsePointer;
 
 // Hover tooltips (and the world mouseover text they feed) are a desktop-mouse feature;
 // mobile opens the menu on tap. Touch hardware alone must not turn them off, or a

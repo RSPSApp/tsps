@@ -89,6 +89,7 @@ function initialize(api) {
 
 module.exports = {
   name: "NaturesRecurve",
+  description: "Nature's recurve: in Leagues VI, a chance to restore Hitpoints and Prayer from the damage dealt.",
   members: true,
   register(api) {
     initialize(api);

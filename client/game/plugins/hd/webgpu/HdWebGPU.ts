@@ -8,6 +8,7 @@
  */
 import { mat4, vec3 } from "gl-matrix";
 import { Frustum } from "../../../Frustum";
+import { ProjectionType } from "../../../Camera";
 
 import {
     GPU_BUFFER_USAGE,
@@ -15,8 +16,8 @@ import {
     GPU_TEXTURE_USAGE,
 } from "../../../../render/webgpu/bindings";
 import { resolveWebGPURenderDistance } from "../../../../render/webgpu/frameConfig";
-import { fogSettings, resolveFogRange } from "../../../../render/RenderDistancePolicy";
-import { HD_AUTO_FOG_DEPTH_FACTOR } from "../../../../render/render/constants";
+import { fogSettings, hdFogBounds, resolveFogRange, resolveHdFogDensity } from "../../../../render/RenderDistancePolicy";
+import { HD_AUTO_FOG_DEPTH_FACTOR, WATER_CAUSTICS_ASSET } from "../../../../render/render/constants";
 import {
     SCENE_EXTENSION_FIRST_BINDING,
     type WebGPUSceneExtension,
@@ -24,18 +25,30 @@ import {
     type WebGPUSceneFrameTargets,
 } from "../../../../render/webgpu/sceneExtension";
 import type { WebGPURenderer } from "../../../../render/webgpu/WebGPURenderer";
-import { environmentAt } from "../../../../render/render/environment";
-import { HdLights } from "../HdLights";
-import { HD_GROUND_MATERIALS, HD_MATERIALS, HD_DETAIL_TEXTURES, type HdMaterial } from "../HdMaterialData";
-import {
-    createHdReadbackContext, HD_LOOKUP_WIDTH, HD_TEXTURE_FILES, HD_TEXTURE_SIZE, HD_DETAIL_TEXTURE_SIZE,
-} from "../HdMaterials";
+import { environmentAt, environmentViewPlane } from "../../../../render/render/environment";
+import { HdLights, hdLightSourceMask } from "../HdLights";
+import { HdLightGrid, hdLightBudgets, hdLightGridEnabled, HD_FALLBACK_LIGHTS, HD_LIGHT_GRID_HEIGHT,
+    HD_LIGHT_GRID_RADIUS, HD_LIGHT_GRID_WIDTH, HD_MAX_SCENE_LIGHTS } from "../HdLightGrid";
+import { HD_DETAIL_TEXTURES } from "../HdMaterialData";
+import { HD_LOOKUP_WIDTH, HD_LOOKUP_ROWS, HD_TEXTURE_FILES, HD_DETAIL_TEXTURE_SIZE, fillHdMaterialLookup, hdAuthoredImageReady,
+    hdMaterialMappingKey, resolveHdTextureSize, uploadHdTextureMips } from "../HdMaterials";
 import { HdClutterLayer } from "./hd-clutter";
 import { HD_SCENE_SHADERS } from "./hdSceneShaders";
-import type { HdOptions } from "../HdConfig";
+import type { HdInfernalCape, HdOptions, HdTextureResolution } from "../HdConfig";
 import { HdMist } from "../HdMist";
 import { HdSceneInputs } from "../HdSceneInputs";
 import { HdPostProcess } from "./hdPostProcess";
+import { HdSky, HD_SKY_FLOATS } from "../HdSky";
+import { resolveHdSkyArea } from "../HdSkyAreas";
+import { HD_VOID_TEXTURE } from "../HdVoidMaterial";
+import { HdSceneAreaMask, HD_AREA_UNIFORM_FLOATS } from "../HdSceneArea";
+import { HD_SURFACE_ENVIRONMENT_FLOATS, resolveHdSceneCausticsLayer } from "../HdSurfaceEnvironment";
+import { HdSurfaceEnvironmentTransition } from "../HdSurfaceEnvironmentTransition";
+import { HdWind, hdWindMode, HD_WIND_UNIFORM_FLOATS } from "../HdWind";
+import type { HdWindProfile } from "../HdWindProfiles";
+import { HdSkyPass } from "./hd-sky";
+import { resolveHdLightingEnvironment, resolveHdSeason, type HdSeason } from "../HdSeasons";
+import { hdModelShadingSettings } from "../HdModelShading";
 
 /** group(1) bindings, matching HD_BINDINGS_WGSL. */
 const HD_BINDINGS = {
@@ -45,15 +58,24 @@ const HD_BINDINGS = {
     shadowMap: SCENE_EXTENSION_FIRST_BINDING + 3,
     detailTextures: SCENE_EXTENSION_FIRST_BINDING + 4,
     sampler: SCENE_EXTENSION_FIRST_BINDING + 5,
+    lightGrid: SCENE_EXTENSION_FIRST_BINDING + 6,
 } as const;
 
 /** Matches HdUniforms in hd-lighting.wgsl.ts, including mist and quality flags. */
-const HD_UNIFORM_FLOATS = 200;
+const OFF_SKY = 200;
+const OFF_EXTRA_OPTIONS = OFF_SKY + HD_SKY_FLOATS;
+const OFF_SHADOW_FEATURES = OFF_EXTRA_OPTIONS + 4;
+const OFF_FOG_BOUNDS = OFF_SHADOW_FEATURES + 4;
+const OFF_LIGHT_GRID = OFF_FOG_BOUNDS + 4;
+const OFF_WIND = OFF_LIGHT_GRID + 4;
+const OFF_AREA = OFF_WIND + HD_WIND_UNIFORM_FLOATS;
+const OFF_GROUND_OPTIONS = OFF_AREA + HD_AREA_UNIFORM_FLOATS;
+const OFF_SURFACE_ENVIRONMENT = OFF_GROUND_OPTIONS + 4;
+const OFF_VOID = OFF_SURFACE_ENVIRONMENT + HD_SURFACE_ENVIRONMENT_FLOATS;
+const HD_UNIFORM_FLOATS = OFF_VOID + 4;
 const HD_UNIFORM_BYTES = HD_UNIFORM_FLOATS * 4;
-const LIGHT_LIMIT = 16;
 const LIGHT_INTERVAL_MS = 1000 / 30;
 const SHADOW_INTERVAL_MS = 1000 / 15;
-const SHADOW_MAP_SIZE = 2048;
 const SHADER_STAGES = GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT;
 
 // Field offsets in the uniform buffer, matching HdUniforms in hd-lighting.wgsl.ts.
@@ -65,7 +87,7 @@ const OFF_DIRECTIONAL = 40;
 const OFF_FOG_COLOR = 44;
 const OFF_FOG = 48;
 const OFF_GROUND_FOG = 52;
-const OFF_GRADING = 56;
+const OFF_SURFACE_OPTIONS = 56;
 const OFF_SPECULAR = 60;
 const OFF_SHADOW_STRENGTH = 61;
 const OFF_LIGHT_COUNT = 62; // i32 bit pattern
@@ -75,124 +97,108 @@ const OFF_LIGHT_COLORS = 128;
 const OFF_MIST = 192;
 const OFF_QUALITY = 196;
 
-/** Port of HdMaterials: the 2-row RGBA32F lookup plus the HD texture array. */
+/** Port of HdMaterials: the RGBA32F lookup plus the HD texture array. */
 export class HdMaterialsGpu {
     readonly lookup: GPUTexture;
-    readonly textures: GPUTexture;
+    textures: GPUTexture;
     readonly detailTextures: GPUTexture;
     private readonly device: GPUDevice;
-    private readonly lookupData = new Float32Array(HD_LOOKUP_WIDTH * 2 * 4);
-    private readonly loaded = new Set<string>();
+    private readonly lookupData = new Float32Array(HD_LOOKUP_WIDTH * HD_LOOKUP_ROWS * 4);
+    private readonly loaded = new Map<string, HTMLImageElement>();
     private started = false;
     private dirty = true;
     private mapping = "";
     private filtered = false;
     private disposed = false;
 
+    authoredAlphaReady(slot: number, modelTextures: boolean): boolean {
+        return hdAuthoredImageReady(this.lookupData, slot, modelTextures);
+    }
+
+    get sceneCausticsLayer(): number {
+        return this.loaded.has(WATER_CAUSTICS_ASSET) ? HD_TEXTURE_FILES.indexOf(WATER_CAUSTICS_ASSET) + 1 : 0;
+    }
+
     constructor(device: GPUDevice) {
         this.device = device;
         this.lookup = device.createTexture({
             label: "webgpu hd material lookup",
-            size: [HD_LOOKUP_WIDTH, 2],
+            size: [HD_LOOKUP_WIDTH, HD_LOOKUP_ROWS],
             format: "rgba32float",
             usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
         });
-        this.textures = device.createTexture({
-            label: "webgpu hd textures",
-            size: [HD_TEXTURE_SIZE, HD_TEXTURE_SIZE, HD_TEXTURE_FILES.length + 1],
-            format: "rgba8unorm",
-            mipLevelCount: Math.log2(HD_TEXTURE_SIZE) + 1,
-            usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
-        });
-        this.detailTextures = device.createTexture({
-            label: "webgpu hd detail textures",
-            size: [HD_DETAIL_TEXTURE_SIZE, HD_DETAIL_TEXTURE_SIZE, HD_DETAIL_TEXTURES.length + 1],
-            format: "rgba8unorm",
-            mipLevelCount: Math.log2(HD_DETAIL_TEXTURE_SIZE) + 1,
-            usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
-        });
-        for (const texture of [this.textures, this.detailTextures]) {
-            for (let mipLevel = 0; mipLevel < texture.mipLevelCount; mipLevel++) {
-                const size = texture.width >> mipLevel;
-                const white = new Uint8Array(size * size * 4).fill(255);
-                device.queue.writeTexture({ texture, mipLevel }, white,
-                    { bytesPerRow: size * 4, rowsPerImage: size }, [size, size, 1]);
-            }
-        }
+        // WorldResources builds complete bind groups at startup and expands the material
+        // atlas through updateBindings on the first active HD frame.
+        this.textures = this.createAtlas(1, 1, "webgpu hd material placeholder");
+        this.detailTextures = this.createAtlas(HD_DETAIL_TEXTURES.length ? HD_DETAIL_TEXTURE_SIZE : 1,
+            HD_DETAIL_TEXTURES.length + 1, "webgpu hd detail textures");
     }
 
-    update(layers: Map<number, number>, filtered: boolean): void {
+    private createAtlas(size: number, layers: number, label: string): GPUTexture {
+        const texture = this.device.createTexture({
+            label, size: [size, size, layers], format: "rgba8unorm",
+            mipLevelCount: Math.log2(size) + 1,
+            usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
+        });
+        const white = new Uint8Array(size * size * 4).fill(255);
+        for (let mip = 0; mip < texture.mipLevelCount; mip++) {
+            const width = size >> mip;
+            this.device.queue.writeTexture({ texture, mipLevel: mip }, white,
+                { bytesPerRow: width * 4, rowsPerImage: width }, [width, width, 1]);
+        }
+        return texture;
+    }
+
+    resizeAtlas(resolution: HdTextureResolution): boolean {
+        const size = resolveHdTextureSize(resolution, this.device.limits.maxTextureDimension2D);
+        if (this.textures.width === size) return false;
+        const replacement = this.createAtlas(size, HD_TEXTURE_FILES.length + 1, "webgpu hd textures");
+        for (const [file, image] of this.loaded) {
+            if (!this.uploadMips(replacement, file, image, HD_TEXTURE_FILES.indexOf(file) + 1)) this.loaded.delete(file);
+        }
+        const previous = this.textures;
+        this.textures = replacement;
+        previous.destroy();
+        this.dirty = true;
+        return true;
+    }
+
+    private uploadMips(texture: GPUTexture, file: string, image: HTMLImageElement, layer: number): boolean {
+        return uploadHdTextureMips(file, image, texture.width, (pixels, size, mipLevel) => {
+            this.device.queue.writeTexture({ texture, mipLevel, origin: [0, 0, layer] }, pixels,
+                { bytesPerRow: size * 4, rowsPerImage: size }, [size, size, 1]);
+        });
+    }
+
+    update(layers: Map<number, number>, filtered: boolean, cape: HdInfernalCape, season: HdSeason, foliage: boolean): void {
         if (!this.started) {
             this.started = true;
             HD_TEXTURE_FILES.forEach((file, index) => {
                 const image = new Image();
                 image.onload = () => {
-                    if (this.disposed) return;
-                    const context = createHdReadbackContext(HD_TEXTURE_SIZE);
-                    if (!context) return;
-                    const canvas = context.canvas;
-                    try {
-                        const upload = (texture: GPUTexture, layer: number) => {
-                            for (let mipLevel = 0; mipLevel < texture.mipLevelCount; mipLevel++) {
-                                const size = texture.width >> mipLevel;
-                                // Each level is resampled from the source, once at load time.
-                                canvas.width = canvas.height = size;
-                                context.imageSmoothingQuality = "high";
-                                context.drawImage(image, 0, 0, size, size);
-                                const pixels = context.getImageData(0, 0, size, size).data;
-                                this.device.queue.writeTexture({ texture, mipLevel, origin: [0, 0, layer] }, pixels,
-                                    { bytesPerRow: size * 4, rowsPerImage: size }, [size, size, 1]);
-                            }
-                        };
-                        upload(this.textures, index + 1);
-                        const detail = HD_DETAIL_TEXTURES.indexOf(file);
-                        if (detail >= 0) upload(this.detailTextures, detail + 1);
-                        this.loaded.add(file);
-                        this.dirty = true;
-                    } catch (error) {
-                        console.warn("117 HD: texture unavailable", error);
-                    }
+                    if (this.disposed || !this.uploadMips(this.textures, file, image, index + 1)) return;
+                    const detail = HD_DETAIL_TEXTURES.indexOf(file);
+                    if (detail >= 0 && !this.uploadMips(this.detailTextures, file, image, detail + 1)) return;
+                    this.loaded.set(file, image);
+                    this.dirty = true;
                 };
                 image.onerror = () => { console.warn("117 HD: texture unavailable", file); };
                 image.src = file;
             });
         }
-        const mapping = HD_MATERIALS.map(m => layers.get(m.id) ?? 0).join(",");
+        const mapping = hdMaterialMappingKey(layers, cape, season, foliage);
         if (!this.dirty && this.mapping === mapping && this.filtered === filtered) return;
-        this.lookupData.fill(0);
-        for (let layer = 0; layer < HD_LOOKUP_WIDTH; layer++) {
-            this.lookupData[(HD_LOOKUP_WIDTH + layer) * 4 + 3] = 1;
-        }
         const readyLayer = (file: string | null) => {
             if (!file || !this.loaded.has(file)) return 0;
             const detail = HD_DETAIL_TEXTURES.indexOf(file);
             return filtered && detail >= 0 ? -(detail + 1) : HD_TEXTURE_FILES.indexOf(file) + 1;
         };
-        const write = (material: HdMaterial, layer: number) => {
-            this.lookupData.set(material.params, layer * 4);
-            // metadata.y is a bitfield, matching HdMaterials.ts: bit 0 unlit, bit 1 worldUv.
-            this.lookupData.set(
-                [
-                    readyLayer(material.file),
-                    (material.unlit ? 1 : 0) | (material.worldUv ? 2 : 0),
-                    readyLayer(material.normal),
-                    material.brightness,
-                ],
-                (HD_LOOKUP_WIDTH + layer) * 4,
-            );
-        };
-        for (const material of HD_MATERIALS) {
-            const layer = layers.get(material.id);
-            // Layer zero is shared by untextured faces and capacity fallbacks.
-            if (layer === undefined || layer <= 0 || layer >= 1024) continue;
-            write(material, layer);
-        }
-        for (const material of HD_GROUND_MATERIALS) write(material, 1024 + material.id);
+        fillHdMaterialLookup(this.lookupData, layers, readyLayer, cape, season, foliage);
         this.device.queue.writeTexture(
             { texture: this.lookup },
             this.lookupData,
-            { bytesPerRow: HD_LOOKUP_WIDTH * 4 * 4, rowsPerImage: 2 },
-            { width: HD_LOOKUP_WIDTH, height: 2, depthOrArrayLayers: 1 },
+            { bytesPerRow: HD_LOOKUP_WIDTH * 4 * 4, rowsPerImage: HD_LOOKUP_ROWS },
+            { width: HD_LOOKUP_WIDTH, height: HD_LOOKUP_ROWS, depthOrArrayLayers: 1 },
         );
         this.mapping = mapping;
         this.filtered = filtered;
@@ -201,6 +207,7 @@ export class HdMaterialsGpu {
 
     dispose(): void {
         this.disposed = true;
+        this.loaded.clear();
         this.lookup.destroy();
         this.textures.destroy();
         this.detailTextures.destroy();
@@ -219,31 +226,46 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     private readonly device: GPUDevice;
     private readonly textureIdIndexMap: Map<number, number>;
     private readonly materials: HdMaterialsGpu;
+    private readonly samplerBinding: GPUBindGroupEntry;
+    private readonly lightGridBinding: GPUBindGroupEntry;
+    private readonly lightGridFallback: GPUTextureView;
+    private readonly materialTextureBinding: GPUBindGroupEntry;
+    private samplerAnisotropy: number;
     private readonly uniformBuffer: GPUBuffer;
     private readonly uniforms = new Float32Array(HD_UNIFORM_FLOATS);
     private readonly mist = new HdMist();
     private readonly inputs = new HdSceneInputs();
     private readonly lights = new HdLights();
     private readonly uniformInts = new DataView(this.uniforms.buffer);
-    private readonly lightPositions = new Float32Array(LIGHT_LIMIT * 4);
-    private readonly lightColors = new Float32Array(LIGHT_LIMIT * 4);
+    private readonly lightPositions = new Float32Array(HD_MAX_SCENE_LIGHTS * 4);
+    private readonly lightColors = new Float32Array(HD_MAX_SCENE_LIGHTS * 4);
+    private lightGrid?: { data: HdLightGrid; texture: GPUTexture };
     private readonly inverseView = mat4.create();
     private readonly shadowMatrix = mat4.create();
-    /** 2048x2048 depth32float shadow map, the depth attachment of the shadow pass. */
-    private readonly shadowTexture: GPUTexture;
-    private readonly shadowView: GPUTextureView;
-    private readonly worldShadowTexture: GPUTexture;
-    private readonly worldShadowView: GPUTextureView;
+    private readonly sky = new HdSky();
+    private readonly surfaceEnvironment = new HdSurfaceEnvironmentTransition();
+    private readonly areaMask = new HdSceneAreaMask();
+    private readonly wind = new HdWind();
+    private skyPass?: HdSkyPass;
+    private shadowMaps?: {
+        size: number;
+        combined: GPUTexture;
+        combinedView: GPUTextureView;
+        world: GPUTexture;
+        worldView: GPUTextureView;
+    };
+    private readonly shadowBinding: GPUBindGroupEntry;
     private readonly shadowFrustum = new Frustum();
     private shadowPrepared = false;
     private refreshWorldShadow = false;
     private lastShadow?: { time: number; x: number; z: number; plane: number;
-        environment: unknown; distance: number; roof: number };
+        environment: unknown; distance: number; roof: number; cutawayRevision: number; mode: HdOptions["shadowMode"]; windMode: number;
+        windProfile?: HdWindProfile };
     /** Binding 9 is a 1x1 placeholder while drawing the shadow map into its own texture. */
     readonly depthBindGroupEntries: GPUBindGroupEntry[];
     private readonly shadowPlaceholder: GPUTexture;
     private lightCount = 0;
-    private lastLights?: { time: number; x: number; z: number; plane: number; revision: number };
+    private lastLights?: { time: number; x: number; z: number; plane: number; revision: number; limit: number; sources: number };
     private post?: HdPostProcess;
     private clutter?: HdClutterLayer;
     private destroyed = false;
@@ -256,36 +278,27 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         this.device = device;
         this.textureIdIndexMap = textureIdIndexMap;
         this.materials = new HdMaterialsGpu(device);
+        this.materialTextureBinding = { binding: HD_BINDINGS.textures,
+            resource: this.materials.textures.createView({ dimension: "2d-array" }) };
 
         this.uniformBuffer = device.createBuffer({
             label: "webgpu hd uniforms",
             size: HD_UNIFORM_BYTES,
             usage: GPU_BUFFER_USAGE.UNIFORM | GPU_BUFFER_USAGE.COPY_DST,
         });
-        this.shadowTexture = device.createTexture({
-            label: "webgpu hd shadow map",
-            size: [SHADOW_MAP_SIZE, SHADOW_MAP_SIZE],
-            format: "depth32float",
-            usage: GPU_TEXTURE_USAGE.RENDER_ATTACHMENT | GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
-        });
-        this.shadowView = this.shadowTexture.createView();
-        this.worldShadowTexture = device.createTexture({
-            label: "webgpu hd cached world shadow", size: [SHADOW_MAP_SIZE, SHADOW_MAP_SIZE],
-            format: "depth32float", usage: GPU_TEXTURE_USAGE.RENDER_ATTACHMENT | GPU_TEXTURE_USAGE.COPY_SRC,
-        });
-        this.worldShadowView = this.worldShadowTexture.createView();
         this.shadowPlaceholder = device.createTexture({
             label: "webgpu hd shadow placeholder",
             size: [1, 1],
             format: "depth32float",
             usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING,
         });
+        const shadowPlaceholderView = this.shadowPlaceholder.createView();
+        this.shadowBinding = { binding: HD_BINDINGS.shadowMap, resource: shadowPlaceholderView };
 
-        const sampler = device.createSampler({
-            label: "webgpu hd anisotropic sampler",
-            addressModeU: "repeat", addressModeV: "repeat",
-            minFilter: "linear", magFilter: "linear", mipmapFilter: "linear", maxAnisotropy: 8,
-        });
+        this.samplerAnisotropy = Math.max(1, options().anisotropicFilteringLevel);
+        this.samplerBinding = { binding: HD_BINDINGS.sampler, resource: this.createMaterialSampler(this.samplerAnisotropy) };
+        this.lightGridFallback = this.materials.lookup.createView();
+        this.lightGridBinding = { binding: HD_BINDINGS.lightGrid, resource: this.lightGridFallback };
         this.layoutEntries = [
             {
                 binding: HD_BINDINGS.uniforms,
@@ -310,6 +323,8 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
             { binding: HD_BINDINGS.detailTextures, visibility: SHADER_STAGES,
                 texture: { sampleType: "float", viewDimension: "2d-array" } },
             { binding: HD_BINDINGS.sampler, visibility: SHADER_STAGES, sampler: { type: "filtering" } },
+            { binding: HD_BINDINGS.lightGrid, visibility: GPU_SHADER_STAGE.FRAGMENT,
+                texture: { sampleType: "unfilterable-float", viewDimension: "2d" } },
         ];
         this.bindGroupEntries = [
             {
@@ -317,29 +332,101 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
                 resource: { buffer: this.uniformBuffer, offset: 0, size: HD_UNIFORM_BYTES },
             },
             { binding: HD_BINDINGS.materials, resource: this.materials.lookup.createView() },
-            {
-                binding: HD_BINDINGS.textures,
-                resource: this.materials.textures.createView({ dimension: "2d-array" }),
-            },
-            { binding: HD_BINDINGS.shadowMap, resource: this.shadowView },
+            this.materialTextureBinding,
+            this.shadowBinding,
             { binding: HD_BINDINGS.detailTextures, resource: this.materials.detailTextures.createView({ dimension: "2d-array" }) },
-            { binding: HD_BINDINGS.sampler, resource: sampler },
+            this.samplerBinding,
+            this.lightGridBinding,
         ];
         this.depthBindGroupEntries = [
             ...this.bindGroupEntries.filter(entry => entry.binding !== HD_BINDINGS.shadowMap),
-            { binding: HD_BINDINGS.shadowMap, resource: this.shadowPlaceholder.createView() },
+            { binding: HD_BINDINGS.shadowMap, resource: shadowPlaceholderView },
         ];
     }
 
+    authoredAlphaReady(slot: number): boolean {
+        return this.materials.authoredAlphaReady(slot, this.options().modelTextures);
+    }
+
     isActive(): boolean {
-        return this.isEnabled();
+        const active = this.isEnabled();
+        if (!active) {
+            this.surfaceEnvironment.reset();
+            this.post?.dispose();
+            this.post = undefined;
+        }
+        return active;
+    }
+
+    updateBindings(): boolean {
+        const options = this.options();
+        const shadowChanged = this.updateShadowBindings();
+        const gridChanged = this.updateLightGridBinding(options);
+        const textureChanged = this.materials.resizeAtlas(options.textureResolution);
+        if (textureChanged) this.materialTextureBinding.resource = this.materials.textures.createView({ dimension: "2d-array" });
+        const anisotropy = Math.max(1, options.anisotropicFilteringLevel);
+        if (anisotropy === this.samplerAnisotropy) return shadowChanged || textureChanged || gridChanged;
+        this.samplerAnisotropy = anisotropy;
+        this.samplerBinding.resource = this.createMaterialSampler(anisotropy);
+        return true;
+    }
+
+    private updateLightGridBinding(options: HdOptions): boolean {
+        const enabled = hdLightBudgets(options.dynamicLights).tile > 0 &&
+            hdLightGridEnabled(options.tiledLighting, this.device.limits?.maxTextureDimension2D ?? 0);
+        if (enabled === !!this.lightGrid) return false;
+        this.lastLights = undefined;
+        if (enabled) {
+            const texture = this.device.createTexture({
+                label: "webgpu hd light grid", size: [HD_LIGHT_GRID_WIDTH, HD_LIGHT_GRID_HEIGHT],
+                format: "rgba32float", usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
+            });
+            this.lightGrid = { data: new HdLightGrid(), texture };
+            this.lightGridBinding.resource = texture.createView();
+        } else {
+            this.lightGrid!.texture.destroy();
+            this.lightGrid = undefined;
+            this.lightGridBinding.resource = this.lightGridFallback;
+        }
+        return true;
+    }
+
+    private updateShadowBindings(): boolean {
+        const { shadowMode, shadowResolution } = this.options();
+        const size = shadowMode === "OFF" ? 0 : Math.min(shadowResolution, this.device.limits.maxTextureDimension2D);
+        if ((this.shadowMaps?.size ?? 0) === size) return false;
+        this.shadowMaps?.world.destroy();
+        this.shadowMaps?.combined.destroy();
+        this.shadowMaps = undefined;
+        this.lastShadow = undefined;
+        if (size) {
+            const combined = this.device.createTexture({
+                label: "webgpu hd shadow map", size: [size, size], format: this.depthFormat,
+                usage: GPU_TEXTURE_USAGE.RENDER_ATTACHMENT | GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
+            });
+            const world = this.device.createTexture({
+                label: "webgpu hd cached world shadow", size: [size, size], format: this.depthFormat,
+                usage: GPU_TEXTURE_USAGE.RENDER_ATTACHMENT | GPU_TEXTURE_USAGE.COPY_SRC,
+            });
+            this.shadowMaps = { size, combined, combinedView: combined.createView(), world, worldView: world.createView() };
+        }
+        this.shadowBinding.resource = this.shadowMaps?.combinedView ?? this.shadowPlaceholder.createView();
+        return true;
+    }
+
+    private createMaterialSampler(anisotropy: number): GPUSampler {
+        return this.device.createSampler({
+            label: "webgpu hd material sampler",
+            addressModeU: "repeat", addressModeV: "repeat",
+            minFilter: "linear", magFilter: "linear", mipmapFilter: "linear", maxAnisotropy: anisotropy,
+        });
     }
 
     prepareActorVisibility(renderer: WebGPURenderer): Frustum | undefined {
         if (this.destroyed) return undefined;
         this.refreshWorldShadow = this.update(renderer);
         this.shadowPrepared = true;
-        return this.shadowFrustum;
+        return this.shadowMaps ? this.shadowFrustum : undefined;
     }
 
     /**
@@ -349,27 +436,34 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         if (this.destroyed) return;
         const refreshShadow = this.shadowPrepared ? this.refreshWorldShadow : this.update(renderer);
         this.shadowPrepared = false;
+        const maps = this.shadowMaps;
+        if (!maps) return;
         if (refreshShadow) {
             const worldPass = encoder.beginRenderPass({
                 colorAttachments: [],
-                depthStencilAttachment: { view: this.worldShadowView,
+                depthStencilAttachment: { view: maps.worldView,
                     depthClearValue: 1.0, depthLoadOp: "clear", depthStoreOp: "store" },
             });
             renderer.drawWorldDepth(worldPass, this.shadowFrustum);
             worldPass.end();
         }
-        encoder.copyTextureToTexture({ texture: this.worldShadowTexture },
-            { texture: this.shadowTexture }, [SHADOW_MAP_SIZE, SHADOW_MAP_SIZE]);
+        encoder.copyTextureToTexture({ texture: maps.world }, { texture: maps.combined }, [maps.size, maps.size]);
         const pass = encoder.beginRenderPass({
             colorAttachments: [],
             depthStencilAttachment: {
-                view: this.shadowView,
+                view: maps.combinedView,
                 depthLoadOp: "load",
                 depthStoreOp: "store",
             },
         });
         renderer.drawActorDepth(pass);
         pass.end();
+    }
+
+    drawBackground(renderer: WebGPURenderer, pass: GPURenderPassEncoder, sampleCount: number): void {
+        if (this.destroyed || !this.sky.enabled) return;
+        this.skyPass ??= new HdSkyPass(this.device, this.sceneColorFormat);
+        this.skyPass.draw(pass, renderer.osrsClient.camera, this.sky.uniforms, sampleCount);
     }
 
     /**
@@ -379,123 +473,177 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     afterScene(renderer: WebGPURenderer, encoder: GPUCommandEncoder, frame: WebGPUSceneFrameTargets): void {
         if (this.destroyed) return;
         const post = (this.post ??= new HdPostProcess(this.device, renderer.format));
-        // Ground clutter draws into the HDR scene before it is tonemapped. Only in game: the
-        // world pass has nothing to stand the blades on at the login screen.
+        // Ground clutter draws into the HDR scene before it is tonemapped. Only onto a drawn
+        // world: at the login screen, and in game while the scene pipelines compile, the world
+        // pass has nothing to stand the blades on and beforeScene has not set their light.
         this.clutter ??= new HdClutterLayer(this.device);
         const options = this.options();
-        if (options.grass && renderer.osrsClient.isLoggedIn()) {
+        if (options.grass && frame.worldDrawn && renderer.osrsClient.isLoggedIn()) {
             try {
                 const u = this.uniforms;
                 this.clutter.setLight(
-                    u.subarray(OFF_AMBIENT, OFF_AMBIENT + 3),
+                    u.subarray(OFF_AMBIENT, OFF_AMBIENT + 4),
                     u.subarray(OFF_DIRECTIONAL, OFF_DIRECTIONAL + 3),
                     u.subarray(OFF_LIGHT_DIRECTION, OFF_LIGHT_DIRECTION + 3),
                     u.subarray(OFF_FOG_COLOR, OFF_FOG_COLOR + 3),
-                    u.subarray(OFF_FOG, OFF_FOG + 3),
+                    u.subarray(OFF_FOG, OFF_FOG + 4),
                     u.subarray(OFF_MIST, OFF_MIST + 4),
+                    u.subarray(OFF_FOG_BOUNDS, OFF_FOG_BOUNDS + 4),
                 );
-                if (this.clutter.update(renderer)) this.clutter.draw(encoder, frame);
+                if (this.clutter.update(renderer, this.areaMask)) this.clutter.draw(encoder, frame);
             } catch (error) {
                 console.warn("117 HD: ground clutter unavailable", error);
             }
         }
         // The GPU plugin's anti-aliasing replaces HD's own: FXAA here, MSAA in the world pass.
         const gpu = renderer.osrsClient.clientPlugins.gpuSettings();
-        post.encode(renderer, encoder, frame, gpu ? { ...options, antiAliasing: gpu.fxaa } : options);
+        post.encode(renderer, encoder, frame, options, gpu?.fxaa ?? options.antiAliasingMode === "FXAA");
     }
 
     /** Port of HdPlugin.beforeSceneRender's uniform + shadow matrix block. */
     private update(renderer: WebGPURenderer): boolean {
         if (this.destroyed) return false;
         const options = this.options();
-        this.materials.update(this.textureIdIndexMap, options.textureFiltering);
-        this.uniforms[OFF_QUALITY] = options.textureFiltering ? 1 : 0;
+        const filtered = options.anisotropicFilteringLevel > 0;
+        const season = resolveHdSeason(options);
+        this.materials.update(this.textureIdIndexMap, filtered, options.infernalCape, season, options.seasonalFoliage);
+        this.uniforms[OFF_QUALITY] = filtered ? 1 : 0;
+        this.uniforms[OFF_EXTRA_OPTIONS] = options.vanillaColorBanding ? 1 : 0;
+        this.uniforms[OFF_EXTRA_OPTIONS + 1] = season === "WINTER" ? 1 : 0;
+        this.uniforms[OFF_EXTRA_OPTIONS + 2] = Number(options.flatShading);
+        this.uniforms[OFF_EXTRA_OPTIONS + 3] = Number(options.decoupleSkyAndWaterColor);
+        this.uniforms[OFF_QUALITY + 1] = options.modelTextures === false ? 0 : 1;
+        this.uniforms[OFF_QUALITY + 2] = options.groundTextures === false ? 0 : 1;
+        this.uniforms[OFF_QUALITY + 3] = options.normalMapping === false ? 0 : 1;
+        this.uniforms[OFF_GROUND_OPTIONS] = Number(options.groundBlending !== "OFF");
+        this.uniforms[OFF_GROUND_OPTIONS + 1] = Number(options.groundBlending === "ON");
+        this.uniforms[OFF_GROUND_OPTIONS + 2] = Number(options.recolorGroundObjects);
+        this.uniforms[OFF_GROUND_OPTIONS + 3] = Number(options.legacyTzHaarReskin);
 
         const x = renderer.playerPosUni[0];
         const z = renderer.playerPosUni[1];
         const environment = environmentAt(renderer, x, z);
-        mat4.invert(this.inverseView, renderer.osrsClient.camera.viewMatrix);
-
-        const pitch = environment.lightPitch * Math.PI / 180;
-        const yaw = environment.lightYaw * Math.PI / 180;
-        const direction = vec3.fromValues(
-            Math.cos(pitch) * Math.sin(yaw),
-            Math.sin(pitch),
-            Math.cos(pitch) * Math.cos(yaw),
-        );
-
+        this.uniforms[OFF_VOID] = Number(environment.voidShader === true);
+        this.uniforms[OFF_VOID + 1] = this.textureIdIndexMap.get(HD_VOID_TEXTURE) ?? 0;
+        const camera = renderer.osrsClient.camera;
+        mat4.invert(this.inverseView, camera.viewMatrix);
         const fogEnd = Math.max(1, resolveWebGPURenderDistance(renderer));
-        const plane = renderer.getPlayerRawPlane();
+        const plane = environmentViewPlane(renderer);
+        if (this.areaMask.update(renderer, options.hideUnrelatedAreas, x, z, plane)) this.lastShadow = undefined;
+        this.uniforms.set(this.areaMask.uniforms, OFF_AREA);
+        const scriptedSkybox = renderer.shouldDrawScriptedSkybox?.() ?? false;
+        const fogInput = { renderDistance: fogEnd, ...fogSettings({ osrsClient: renderer.osrsClient,
+            autoFogDepth: true, autoFogDepthFactor: HD_AUTO_FOG_DEPTH_FACTOR, fogDepth: 0 }, environment.fogDepth, scriptedSkybox), hd: true };
+        const fog = resolveFogRange(fogInput);
+        const fogColor = renderer.getSceneSkyColor();
+        const area = resolveHdSkyArea(renderer, x, z, plane, options);
+        this.uniforms[OFF_LIGHT_DIRECTION + 3] = resolveHdSceneCausticsLayer(environment,
+            options.underwaterCaustics, this.materials.sceneCausticsLayer);
+        this.sky.update(options, environment, {
+            now: Date.now(), perspective: camera.projectionType === ProjectionType.PERSPECTIVE,
+            scriptedSkybox, fogEnabled: fog.fogEnd > 0, fogHeight: fogInput.fogHeight, fogColor,
+            area, position: [x, z], season,
+        });
+        const direction = this.sky.lightDirection;
         const now = performance.now();
+        this.surfaceEnvironment.update(environment, { now, x, z, useLighting: !options.disableEnvironmentalLighting ||
+            area.forceLighting === true, instantTransition: area.instantTransition,
+            fixedSun: options.daylightCycle === "off" ? undefined : this.sky.fixedSun });
+        this.uniforms.set(this.surfaceEnvironment.surface, OFF_SURFACE_ENVIRONMENT);
         const revision = this.inputs.update(renderer, plane, environment, options);
-        const roof = renderer.getRoofPlaneLimit();
+        const roofShadows = options.roofShadows && environment.allowRoofShadows !== false;
+        const roof = roofShadows ? 3 : renderer.getRoofPlaneLimit();
+        const cutawayRevision = roofShadows ? 0 : renderer.roofCutaway.revision;
         const previous = this.lastShadow;
-        const refreshShadow = !previous || now - previous.time >= SHADOW_INTERVAL_MS ||
+        const shadowDistance = Math.min(options.shadowDistance, fogEnd);
+        const maps = this.shadowMaps;
+        const windMode = hdWindMode(options);
+        const windProfile = resolveHdLightingEnvironment(environment, season,
+            options.disableEnvironmentalLighting, area.forceLighting).wind;
+        const refreshShadow = !!maps && (!previous || now - previous.time >= SHADOW_INTERVAL_MS ||
             Math.abs(x - previous.x) >= 2 || Math.abs(z - previous.z) >= 2 ||
             plane !== previous.plane || environment !== previous.environment ||
-            fogEnd !== previous.distance || roof !== previous.roof;
+            shadowDistance !== previous.distance || roof !== previous.roof || options.shadowMode !== previous.mode ||
+            cutawayRevision !== previous.cutawayRevision || windMode !== previous.windMode || windProfile !== previous.windProfile);
+        if (!maps || refreshShadow) this.wind.update(renderer, options, now, windProfile, area.instantTransition, plane);
+        this.uniforms.set(this.wind.params, OFF_WIND);
+        this.uniforms.set(this.wind.actors, OFF_WIND + 4);
 
-        this.uniforms.set(this.mist.uniform(x, z, this.inputs.groundAt, now, options.surfaceFog, revision), OFF_MIST);
-        if (refreshShadow) {
+        const surfaceFog = options.surfaceFog && fogInput.sceneryFog?.mode !== "off";
+        const [groundFogStart, groundFogEnd, authoredGroundFogOpacity] = this.surfaceEnvironment.groundFog;
+        const groundFogOpacity = surfaceFog ? authoredGroundFogOpacity : 0;
+        this.uniforms.set(this.mist.uniform(x, z, this.inputs.groundAt, now, groundFogOpacity, revision), OFF_MIST);
+        if (maps && refreshShadow) {
             const target = vec3.fromValues(x, renderer.sampleHeightAtExactPlane(x, z, plane), z);
             const eye = vec3.scaleAndAdd(vec3.create(), target, direction, 100);
             const view = mat4.lookAt(mat4.create(), eye, target, Math.abs(direction[1]) > 0.99 ? [0, 0, 1] : [0, -1, 0]);
-            const extent = Math.min(48, fogEnd);
+            const extent = shadowDistance;
             mat4.multiply(this.shadowMatrix, mat4.ortho(mat4.create(), -extent, extent, -extent, extent, 1, 220), view);
             for (const component of [12, 13]) {
                 this.shadowMatrix[component] =
-                    Math.round(this.shadowMatrix[component] * SHADOW_MAP_SIZE / 2) * 2 / SHADOW_MAP_SIZE;
+                    Math.round(this.shadowMatrix[component] * maps.size / 2) * 2 / maps.size;
             }
             this.shadowFrustum.setPlanes(this.shadowMatrix);
-            this.lastShadow = { time: now, x, z, plane, environment, distance: fogEnd, roof };
+            this.lastShadow = { time: now, x, z, plane, environment, distance: shadowDistance, roof, cutawayRevision, mode: options.shadowMode,
+                windMode, windProfile };
         }
 
         this.uniforms.set(this.inverseView, OFF_INVERSE_VIEW);
         this.uniforms.set(this.shadowMatrix, OFF_SHADOW_MATRIX);
-        this.uniforms[OFF_LIGHT_DIRECTION] = direction[0];
-        this.uniforms[OFF_LIGHT_DIRECTION + 1] = direction[1];
-        this.uniforms[OFF_LIGHT_DIRECTION + 2] = direction[2];
-        this.uniforms[OFF_AMBIENT] = environment.ambientColor[0] * environment.ambient * 0.74;
-        this.uniforms[OFF_AMBIENT + 1] = environment.ambientColor[1] * environment.ambient * 0.74;
-        this.uniforms[OFF_AMBIENT + 2] = environment.ambientColor[2] * environment.ambient * 0.74;
-        this.uniforms[OFF_DIRECTIONAL] = environment.directionalColor[0] * environment.lightStrength * 0.9;
-        this.uniforms[OFF_DIRECTIONAL + 1] = environment.directionalColor[1] * environment.lightStrength * 0.9;
-        this.uniforms[OFF_DIRECTIONAL + 2] = environment.directionalColor[2] * environment.lightStrength * 0.9;
+        this.uniforms.set(direction, OFF_LIGHT_DIRECTION);
+        this.uniforms.set(this.sky.ambient, OFF_AMBIENT);
+        this.uniforms[OFF_AMBIENT + 3] = season === "WINTER" ? 1 : 0;
+        this.uniforms.set(this.sky.directional, OFF_DIRECTIONAL);
+        this.uniforms[OFF_DIRECTIONAL + 3] = hdModelShadingSettings(options);
+        this.uniforms.set(this.sky.uniforms, OFF_SKY);
         // The extended pipeline is linear HDR, so the display-referred fog colour is linearised
         // here; hdSceneShaders' fog blend re-encodes nothing.
-        this.uniforms[OFF_FOG_COLOR] = Math.pow(Math.max(environment.fogColor[0], 0), 2.2);
-        this.uniforms[OFF_FOG_COLOR + 1] = Math.pow(Math.max(environment.fogColor[1], 0), 2.2);
-        this.uniforms[OFF_FOG_COLOR + 2] = Math.pow(Math.max(environment.fogColor[2], 0), 2.2);
+        this.uniforms[OFF_FOG_COLOR] = Math.pow(Math.max(fogColor[0], 0), 2.2);
+        this.uniforms[OFF_FOG_COLOR + 1] = Math.pow(Math.max(fogColor[1], 0), 2.2);
+        this.uniforms[OFF_FOG_COLOR + 2] = Math.pow(Math.max(fogColor[2], 0), 2.2);
         this.uniforms[OFF_FOG_COLOR + 3] = 1;
         // Same haze as the WebGL path (HdPlugin): one range for both backends.
-        const fog = resolveFogRange({ renderDistance: fogEnd, ...fogSettings({ osrsClient: renderer.osrsClient,
-            autoFogDepth: true, autoFogDepthFactor: HD_AUTO_FOG_DEPTH_FACTOR, fogDepth: 0 }), hd: true });
         this.uniforms[OFF_FOG] = fog.fogDepth;
         this.uniforms[OFF_FOG + 1] = fog.fogEnd;
-        this.uniforms[OFF_FOG + 2] = Math.max(0.6, Math.min(1.2, 1.2 - environment.fogDepth * environment.fogScale * 0.08));
-        this.uniforms[OFF_GROUND_FOG] = environment.groundFogStart / 128;
-        this.uniforms[OFF_GROUND_FOG + 1] = environment.groundFogEnd / 128;
-        this.uniforms[OFF_GROUND_FOG + 2] = environment.groundFogOpacity;
-        // Saturation/contrast/exposure moved to the tonemap pass (hd-tonemap); only the rim
-        // term is still applied per-surface in hdShade.
-        this.uniforms[OFF_GRADING] = 1;
-        this.uniforms[OFF_GRADING + 1] = 1;
-        this.uniforms[OFF_GRADING + 2] = 1;
-        this.uniforms[OFF_GRADING + 3] = 0;
+        this.uniforms[OFF_FOG + 2] = resolveHdFogDensity(fogInput);
+        this.uniforms[OFF_FOG + 3] = this.inverseView[13];
+        this.uniforms.set(hdFogBounds(renderer.mapManager.getGridTileBounds?.()), OFF_FOG_BOUNDS);
+        this.uniforms[OFF_GROUND_FOG] = groundFogStart;
+        this.uniforms[OFF_GROUND_FOG + 1] = groundFogEnd;
+        this.uniforms[OFF_GROUND_FOG + 2] = groundFogOpacity;
+        this.uniforms[OFF_GROUND_FOG + 3] = Number(options.shadowMode === "FAST");
+        this.uniforms[OFF_SURFACE_OPTIONS] = options.parallaxOcclusionMapping === false ? 0 : 1;
+        this.uniforms[OFF_SURFACE_OPTIONS + 1] = options.underwaterCaustics === false ? 0 : 1;
+        this.uniforms[OFF_SURFACE_OPTIONS + 2] = options.waterSpecularReflections === false ? 0 : 1;
+        this.uniforms[OFF_SURFACE_OPTIONS + 3] = 0;
         this.uniforms[OFF_SPECULAR] = 1;
-        this.uniforms[OFF_SHADOW_STRENGTH] = 0.5;
+        this.uniforms[OFF_SHADOW_STRENGTH] = maps ? 0.5 : 0;
+        this.uniforms.set([options.shadowFiltering, Number(options.shadowTransparency), Number(options.terrainShadows),
+            Number(roofShadows)], OFF_SHADOW_FEATURES);
         this.uniforms[OFF_ENABLED] = 1;
 
+        const budget = hdLightBudgets(options.dynamicLights);
+        const lightLimit = this.lightGrid ? budget.scene : budget.tile;
+        const sources = hdLightSourceMask(options);
         const lastLights = this.lastLights;
         if (!lastLights || now - lastLights.time >= LIGHT_INTERVAL_MS ||
             Math.abs(x - lastLights.x) >= 1 || Math.abs(z - lastLights.z) >= 1 || plane !== lastLights.plane ||
-            revision !== lastLights.revision) {
-            this.lightCount = this.lights.collect(renderer, this.lightPositions, this.lightColors, Date.now(), revision);
-            this.lastLights = { time: now, x, z, plane, revision };
+            revision !== lastLights.revision || lightLimit !== lastLights.limit || sources !== lastLights.sources) {
+            this.lightCount = lightLimit === 0 || sources === 0 ? 0 : this.lights.collect(renderer, this.lightPositions,
+                this.lightColors, Date.now(), revision, options, now, lightLimit, this.lightGrid ? HD_LIGHT_GRID_RADIUS : 16, plane);
+            if (this.lightGrid) {
+                const { data, texture } = this.lightGrid;
+                data.update(x, z, budget.tile, this.lightCount, this.lightPositions, this.lightColors);
+                if (this.lightCount > 0) this.device.queue.writeTexture({ texture }, data.pixels,
+                    { bytesPerRow: HD_LIGHT_GRID_WIDTH * 4 * 4 }, [HD_LIGHT_GRID_WIDTH, HD_LIGHT_GRID_HEIGHT]);
+            }
+            this.lastLights = { time: now, x, z, plane, revision, limit: lightLimit, sources };
         }
-        this.uniformInts.setInt32(OFF_LIGHT_COUNT * 4, this.lightCount, true);
-        this.uniforms.set(this.lightPositions, OFF_LIGHT_POSITIONS);
-        this.uniforms.set(this.lightColors, OFF_LIGHT_COLORS);
+        if (this.lightGrid) this.uniforms.set(this.lightGrid.data.info, OFF_LIGHT_GRID);
+        else this.uniforms.fill(0, OFF_LIGHT_GRID, OFF_LIGHT_GRID + 4);
+        this.uniformInts.setInt32(OFF_LIGHT_COUNT * 4, Math.min(this.lightCount, HD_FALLBACK_LIGHTS), true);
+        this.uniforms.set(this.lightPositions.subarray(0, HD_FALLBACK_LIGHTS * 4), OFF_LIGHT_POSITIONS);
+        this.uniforms.set(this.lightColors.subarray(0, HD_FALLBACK_LIGHTS * 4), OFF_LIGHT_COLORS);
 
         this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniforms);
         return refreshShadow;
@@ -504,13 +652,16 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     dispose(): void {
         if (this.destroyed) return;
         this.destroyed = true;
+        this.skyPass?.dispose();
+        this.skyPass = undefined;
         this.post?.dispose();
         this.post = undefined;
         this.clutter?.dispose();
         this.clutter = undefined;
         this.uniformBuffer.destroy();
-        this.shadowTexture.destroy();
-        this.worldShadowTexture.destroy();
+        this.lightGrid?.texture.destroy();
+        this.shadowMaps?.combined.destroy();
+        this.shadowMaps?.world.destroy();
         this.shadowPlaceholder.destroy();
         this.materials.dispose();
         this.inputs.dispose();

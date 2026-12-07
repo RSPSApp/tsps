@@ -1,3 +1,4 @@
+import { DEFAULT_CAMERA_TURN_SETTINGS, type CameraTurnSettings } from "../input/NativeCameraTurn";
 import type { WidgetActionEvent } from "../widgets/widgetActionPayload";
 import type { Camera } from "../Camera";
 import type { HitsplatEventPayload } from "../GameRenderer";
@@ -26,6 +27,9 @@ import type { WebGLOsrsRendererHost } from "../../render/render/hostInterface";
 import type { OverheadTextEntry } from "../../ui/devoverlay/Overlay";
 import type { GpuSettings } from "./gpu/GpuPlugin";
 import type { CosmeticNpc, ScenerySettings } from "./ScenePresentation";
+import type { RoofCutawayContext, RoofTile } from "../roof/RoofVisibility";
+import type { HdOptions } from "./hd/HdConfig";
+import type { HdColorGradeOptions } from "./hd/HdColorGrade";
 import type { ShaderFxRuntime } from "./shaderfx/ShaderFxState";
 import type { InteractHighlightPluginConfig } from "./interacthighlight/InteractHighlightConfig";
 import type { FixedStretch } from "./stretchedmode/StretchedModePlugin";
@@ -216,6 +220,8 @@ export type CameraRotation = {
     keyPitch: number;
     dragYaw: number;
     dragPitch: number;
+    /** A mouse camera drag's sideways cursor travel this frame, in game pixels, signed like dragYaw. */
+    dragCursorX?: number;
 };
 
 export type GamepadContext = {
@@ -266,6 +272,7 @@ export interface ClientPlugin {
     transformSceneProgram?(source: ProgramSource): ProgramSource;
     sceneProgramsReady?(renderer: WebGLOsrsRenderer, programs: Program[]): void;
     beforeSceneRender?(renderer: WebGLOsrsRenderer, drawActors: () => void): void;
+    drawSceneBackground?(renderer: WebGLOsrsRenderer): boolean;
     /**
      * A frame is drawn, scene and interface (WebGL and WebGPU). The scene canvas holds it only
      * until this task ends, so read it here (a screenshot).
@@ -274,6 +281,7 @@ export interface ClientPlugin {
     /** Draws over the finished scene (depth test and blending still active). */
     afterSceneRender?(renderer: WebGLOsrsRenderer): void;
     configureSceneDrawCall?(renderer: WebGLOsrsRenderer, drawCall: DrawCall): void;
+    hdAuthoredAlphaReady?(renderer: WebGLOsrsRenderer, slot: number): boolean;
     disposeRenderer?(renderer: WebGLOsrsRenderer): void;
     /** WebGPU: extra scene pipelines, resources and passes (see render/webgpu/sceneExtension.ts). */
     createWebGPUSceneExtension?(context: WebGPUSceneExtensionContext): WebGPUSceneExtension | undefined;
@@ -282,6 +290,8 @@ export interface ClientPlugin {
     handleCameraScroll?(context: CameraInputContext): boolean;
     updateInteractionPointer?(camera: Camera): void;
     transformCameraRotation?(rotation: CameraRotation): void;
+    /** Camera speed and inverted drag axes for the arrow keys and the middle-mouse drag. */
+    cameraTurnSettings?(): CameraTurnSettings | undefined;
     handleCameraFollow?(context: CameraFollowContext): boolean;
     /**
      * The tile roof hiding treats as the camera's (world tiles): roofs on the line from it to
@@ -292,6 +302,10 @@ export interface ClientPlugin {
         cameraTile: { x: number; y: number },
         playerTile: { x: number; y: number },
     ): { x: number; y: number } | undefined;
+    /** Whether map workers need tile-local roof geometry. */
+    roofCutawayEnabled?(): boolean;
+    /** Selects local roof cutaways. An empty result still overrides stock roof hiding. */
+    roofCutaway?(context: RoofCutawayContext): RoofTile[] | undefined;
     /** A connected standard-mapping controller, each frame; return true to take it over. */
     handleGamepad?(context: GamepadContext): boolean;
     /** A hitsplat arrived from the server (before it is drawn). */
@@ -359,8 +373,10 @@ export interface ClientPlugin {
     gpuSettings?(): GpuSettings | undefined;
     /** Screen shader effects for the WebGPU post chain (first answer wins). */
     shaderFx?(): ShaderFxRuntime | undefined;
-    /** Whether HD lighting is on, which widens draw distance and fog. */
+    /** Whether HD lighting is on. */
     hdEnabled?(): boolean;
+    hdSettings?(): Readonly<HdOptions> | undefined;
+    hdColorGrade?(): Readonly<HdColorGradeOptions> | undefined;
     /** How scenery animations are baked when a map square loads (first answer wins). */
     objectSettings?(): { smoothLocAnimations: boolean; smoothLocAnimationSteps: number };
     smoothsPlayer?(seqId: number): boolean;
@@ -409,8 +425,8 @@ export interface ClientPlugin {
 
 export class ClientPluginManager {
     scenerySettings(): ScenerySettings | undefined {
-        // Graphics plugins own the scenery pipeline while active. Cosmetic actors are independent.
-        if (this.gpuSettings() || this.hdEnabled()) return undefined;
+        // The legacy GPU plugin owns its rendering policy. HD supports a separate scenery provider.
+        if (this.gpuSettings() && !this.hdEnabled()) return undefined;
         for (const plugin of this.implementing("scenerySettings")) {
             const settings = plugin.scenerySettings!();
             if (settings) return settings;
@@ -495,6 +511,10 @@ export class ClientPluginManager {
         for (const plugin of this.plugins) plugin.beforeSceneRender?.(renderer, drawActors);
     }
 
+    drawSceneBackground(renderer: WebGLOsrsRenderer): boolean {
+        return this.implementing("drawSceneBackground").some(plugin => plugin.drawSceneBackground!(renderer));
+    }
+
     afterSceneRender(renderer: WebGLOsrsRenderer): void {
         for (const plugin of this.plugins) plugin.afterSceneRender?.(renderer);
     }
@@ -541,6 +561,14 @@ export class ClientPluginManager {
         for (const plugin of this.plugins) plugin.transformCameraRotation?.(rotation);
     }
 
+    cameraTurnSettings(): Readonly<CameraTurnSettings> {
+        for (const plugin of this.plugins) {
+            const settings = plugin.cameraTurnSettings?.();
+            if (settings) return settings;
+        }
+        return DEFAULT_CAMERA_TURN_SETTINGS;
+    }
+
     handleCameraFollow(context: CameraFollowContext): boolean {
         return this.plugins.some((plugin) => plugin.handleCameraFollow?.(context) === true);
     }
@@ -555,6 +583,18 @@ export class ClientPluginManager {
             if (tile) return tile;
         }
         return cameraTile;
+    }
+
+    roofCutawayEnabled(): boolean {
+        return this.implementing("roofCutawayEnabled").some(plugin => plugin.roofCutawayEnabled!());
+    }
+
+    roofCutaway(context: RoofCutawayContext): RoofTile[] | undefined {
+        for (const plugin of this.implementing("roofCutaway")) {
+            const tiles = plugin.roofCutaway!(context);
+            if (tiles !== undefined) return tiles;
+        }
+        return undefined;
     }
 
     handleGamepad(context: GamepadContext): boolean {
@@ -686,6 +726,27 @@ export class ClientPluginManager {
     hdEnabled(): boolean {
         for (const plugin of this.implementing("hdEnabled")) if (plugin.hdEnabled!()) return true;
         return false;
+    }
+
+    hdAuthoredAlphaReady(renderer: WebGLOsrsRenderer, slot: number): boolean {
+        for (const plugin of this.implementing("hdAuthoredAlphaReady")) {
+            if (plugin.hdAuthoredAlphaReady!(renderer, slot)) return true;
+        }
+        return false;
+    }
+
+    hdSettings(): Readonly<HdOptions> | undefined {
+        for (const plugin of this.implementing("hdSettings")) {
+            const settings = plugin.hdSettings!();
+            if (settings) return settings;
+        }
+    }
+
+    hdColorGrade(): Readonly<HdColorGradeOptions> | undefined {
+        for (const plugin of this.implementing("hdColorGrade")) {
+            const grade = plugin.hdColorGrade!();
+            if (grade) return grade;
+        }
     }
 
     objectSettings(): { smoothLocAnimations: boolean; smoothLocAnimationSteps: number } | undefined {

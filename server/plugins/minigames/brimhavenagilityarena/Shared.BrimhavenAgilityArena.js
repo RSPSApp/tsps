@@ -132,6 +132,7 @@ const DIARY_TASK = { diary: "karamja", task: "claim-a-ticket-from-the-agility-ar
 const DIARY_DOUBLE_CHANCE = 0.1;
 const REPEAT_MESSAGE = "You can only get one ticket at a time, wait till the arrow moves again.";
 const INACTIVE_MESSAGE = "You can only get a ticket when the flashing arrow is above the pillar.";
+const SPIKES_FAIL_MESSAGE = "You were hit by some floor spikes!";
 const BLADES_FAIL_MESSAGE = "You were hit by the spinning blades!";
 const DARTS_FAIL_MESSAGE = "You were hit by some darts, something on them makes you feel dizzy!";
 const FEE_MESSAGE = "You give Cap'n Izzy the 200 coin entrance fee.";
@@ -316,6 +317,9 @@ function rewardTag(player) {
   const count = diaryComplete(player, "elite") && random() < DIARY_DOUBLE_CHANCE ? 2 : 1;
   const award = { player, minigame: "brimhaven-agility-arena", points: count };
   api.emitCustomEvent("minigame:points", award);
+  // Content that pays more vouchers but no more tickets (Corner Cutter) answers for the vouchers alone.
+  const vouchers = { player, minigame: "brimhaven-vouchers", points: award.points };
+  api.emitCustomEvent("minigame:points", vouchers);
   // "brimhaven-agility-arena:streak" { player, tickets }: the run of clean tags so far, for a
   // league's "Receive 30 Agility Arena Tickets without missing any pillars".
   state.ticketStreak += count;
@@ -325,16 +329,16 @@ function rewardTag(player) {
   player.sendMessage(LAP_MESSAGE(laps));
   api.emitCustomEvent("diary:task", { player, ...DIARY_TASK });
   player.getInventory().forceAdd(player, new core.Item(Items.AGILITY_ARENA_TICKET_3, award.points));
-  player.getInventory().forceAdd(player, new core.Item(Items.BRIMHAVEN_VOUCHER, award.points));
+  player.getInventory().forceAdd(player, new core.Item(Items.BRIMHAVEN_VOUCHER, vouchers.points));
   // The cache's collection log still uses the original ticket ID for this slot.
   api.emitCustomEvent("collection-log:obtain", { player, itemId: Items.AGILITY_ARENA_TICKET, amount: award.points });
-  api.emitCustomEvent("collection-log:obtain", { player, itemId: Items.BRIMHAVEN_VOUCHER, amount: award.points });
+  api.emitCustomEvent("collection-log:obtain", { player, itemId: Items.BRIMHAVEN_VOUCHER, amount: vouchers.points });
   addXp(player, tagXp(agilityLevel(player)));
   // ponytail: the main game's wording for more than one is not recorded; the Leagues one is
   // "You have received 1 Agility Arena Tickets and 8 Brimhaven Vouchers!" (rsprox 75).
-  const text = award.points === 1
+  const text = award.points === 1 && vouchers.points === 1
     ? RECEIVED_MESSAGE
-    : `You have received ${award.points} Agility Arena Tickets and ${award.points} Brimhaven Vouchers!`;
+    : `You have received ${award.points} Agility Arena Tickets and ${vouchers.points} Brimhaven Vouchers!`;
   const sender = player.getPacketSender();
   if (sender.sendTypedMessage && core.ChatType) sender.sendTypedMessage(core.ChatType.SPAM, text);
   else player.sendMessage(text);
@@ -364,7 +368,7 @@ module.exports = {
   DARTS_SUCCESS, BLADES_SUCCESS, FLOOR_SPIKES_NEVER_FAIL, GLOVES_XP_BONUS,
   PRESSURE_PAD_COOLDOWN_TICKS, PRESSURE_PAD_USES, LAPS_ATTRIBUTE, LAP_MESSAGE,
   HIGHLIGHTED_COURSE_VARBIT, HELPER_COURSE, setObstacleHighlights,
-  RECEIVED_MESSAGE, REPEAT_MESSAGE, INACTIVE_MESSAGE, BLADES_FAIL_MESSAGE,
+  RECEIVED_MESSAGE, REPEAT_MESSAGE, INACTIVE_MESSAGE, SPIKES_FAIL_MESSAGE, BLADES_FAIL_MESSAGE,
   DARTS_FAIL_MESSAGE, FEE_MESSAGE,
   cycle, sessions, tileKey, stateOf, hasSession, clearState, agilityLevel, tagXp, addXp,
   addObstacleXp, wearsBonusGloves, trapDamage, hit, drainAgility, successChance, roll,

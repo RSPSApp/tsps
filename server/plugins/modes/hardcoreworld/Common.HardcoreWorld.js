@@ -9,6 +9,8 @@
 const fs = require("fs");
 const path = require("path");
 
+/** The world config key that makes a world Hardcore (also `config` in the data file, which the tests read). */
+const ENABLED_KEY = "HardcoreWorld:enabled";
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "hardcore-world.json"), "utf8"));
 const HARDCORE_PROFILE = "hardcore";
 
@@ -39,7 +41,7 @@ const ids = { varbits: {}, objs: {} };
 /** Reads the world's config; on a Hardcore world claims its profile and world type. Returns whether it is one. */
 function init(pluginApi) {
   api = pluginApi;
-  enabled = api.getPluginConfig(DATA.config, false) === true;
+  enabled = api.getPluginConfig(ENABLED_KEY, false) === true;
   if (!enabled) return false;
   api.setWorldProfile(HARDCORE_PROFILE);
   api.setWorldType(DATA.worldType);

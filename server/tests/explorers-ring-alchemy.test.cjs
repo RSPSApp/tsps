@@ -149,15 +149,18 @@ test("item used on ring warns by default and the native disabled-warning bit per
   await use();assert.equal(used(f),1);
 });
 test("native All Settings inventory-alchemy warning toggle persists and restores",async t=>{
-  const f=actor(t),rows=[];
+  // The row is clicked in its own category, where its slot is its index in that category (Settings.plugin.js settingForRow).
+  const f=actor(t);let category,slot=-1;
   for(const [,st]of [...core.CacheDefinitions.getEnumValues(422)].sort(([a],[b])=>a-b)){
     const cat=core.CacheDefinitions.getStructParams(st);
-    for(const [,row]of [...core.CacheDefinitions.getEnumValues(cat.get(745))].sort(([a],[b])=>a-b)) rows.push(core.CacheDefinitions.getStructParams(row).get(1077));
+    const ids=[...core.CacheDefinitions.getEnumValues(cat.get(745))].sort(([a],[b])=>a-b).map(([,row])=>core.CacheDefinitions.getStructParams(row).get(1077));
+    if(ids.includes(432)){category=Number(cat.get(743));slot=ids.indexOf(432);break;}
   }
+  assert.ok(slot>=0,"the cache lists the inventory-alchemy warning row");
   require("../plugins/interface/Settings.plugin").openAllSettings(f.p);
-  f.p.setAttribute("settings-view",-1);
+  f.p.setAttribute("settings-view",category);
   const w=(134<<16)|20;
-  await f.c.dispatch([{type:"widget_action",widgetId:w,groupId:134,childId:20,buttonNum:1,slot:rows.indexOf(432)}]);f.c.processTurnPackets();
+  await f.c.dispatch([{type:"widget_action",widgetId:w,groupId:134,childId:20,buttonNum:1,slot}]);f.c.processTurnPackets();
   const warning=core.CacheDefinitions.getVarbitId("alchemy_warning_forinventory_disabled");
   assert.equal(f.p.getPacketSender().getVarbit(warning),1);
   assert.equal(f.p.getAttribute("settings:values")["varbit:"+warning],1);

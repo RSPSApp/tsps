@@ -1,5 +1,6 @@
 import { SampledAnimationRegistry } from "../../custom/animations/SampledAnimationRegistry";
 import { WorkerInputUpdates } from "./WorkerInputUpdates";
+import { setPaletteBrightness } from "../../rs/util/ColorUtil";
 import { BuildSteps } from "../../common/utils/BuildSteps";
 import JSZip from "jszip";
 import type { SdMapData } from "../../render/loader/SdMapData";
@@ -10,11 +11,13 @@ import {
     isCacheable,
     readSquare,
     recordVarReads,
+    setMapSquareCacheLimit,
     shouldStore,
     trackVarReads,
     varReadsMatch,
     writeSquare,
 } from "./MapSquareCache";
+import { setSceneChunkCacheLimits } from "../../render/loader/SceneChunkCache";
 import { isDefinitionDataset, loadFromPayload } from "../../common/gamemode/GamemodeContentStore";
 import { getDefinitionArchiveKey, replaceDefinitionArchives } from "../../custom/archives/ArchivedDefinitionStore";
 import type { ArchivedDefinitionBundle } from "../../rs/config/ArchivedDefinitionRegistry";
@@ -341,6 +344,18 @@ const mapBuilds = new Map<number, AbortController>();
 const inputUpdates = new WorkerInputUpdates();
 
 const worker = {
+    setPerformancePolicy(policy: {
+        mapSquareCacheLimit: number;
+        sceneChunkMaxSquares: number;
+        sceneChunkMaxBytes: number;
+    }): void {
+        setMapSquareCacheLimit(policy.mapSquareCacheLimit);
+        setSceneChunkCacheLimits(policy.sceneChunkMaxSquares, policy.sceneChunkMaxBytes);
+    },
+    /** This worker's palette: minimap and world map tiles are drawn from it. */
+    setPaletteBrightness(gamma: number): void {
+        setPaletteBrightness(gamma);
+    },
     cancelLoad(id: number): void { mapBuilds.get(id)?.abort(); },
     addCacheChunk(index: number, chunk: ArrayBuffer): void {
         if (!sparseDat2) {

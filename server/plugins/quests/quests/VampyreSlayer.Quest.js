@@ -4,26 +4,19 @@
  * Words come from npc-dialogues.json. The "Vampyre Slayer" page mixes the quest
  * NPCs, so each branch is selected by the speaker's cache id:
  *   Morgan 3479, Dr Harlow 3480, Count Draynor 3481.
- *   stage 0     -> Morgan "Vampyre Slayer" / "starting-off" (hook starts quest)
- *   stage 1     -> Morgan "…/starting-off-talking-to-morgan-again"
- *                  Harlow "…/dr-harlow" (no beer) or "…/dr-harlow-talking-to-him-again"
- *   stage 2     -> Morgan "…/dr-harlow-returning-to-morgan" (until garlic held)
- *                  Harlow "…/dr-harlow-talking-to-dr-harlow-after-getting-the-stake"
+ *   stage 0     -> Morgan "starting-off" (hook starts quest)
+ *   stage 1     -> Morgan "starting-off-talking-to-morgan-again", Harlow "dr-harlow"
+ *   stage 2     -> Morgan "dr-harlow-returning-to-morgan" (until garlic held)
+ *                  Harlow "dr-harlow-talking-to-him-again" (no beer given),
+ *                  "dr-harlow-after-giving-the-beer", or
+ *                  "...-after-getting-the-stake"
  *   complete    -> Morgan page "Morgan" first/subsequent; Harlow generic "Dr Harlow"
  *
- * This plugin supplies the variant selector, the condition answers, the start
- * hook, the beer/stake hand-overs, the garlic cupboard and the Count Draynor
- * kill resolution.
+ * Progress within stage 2 lives in the second quest varp 5662 (vampire_secondary),
+ * as rsprox 105341 and 105381 set it.
  *
- * Not covered here:
- *   - Count Draynor's spawn / coffin / the garlic cupboard placement are map
- *     content (the existing bosses/CountDraynor.plugin.js owns the instance).
- *   - No stake shop exists: Harlow hands out the stake; hammers come from the
- *     general stores; garlic from Morgan's cupboard (or spice stalls).
- *   - Harlow has no post-quest transcript variant, so completion falls back to
- *     his generic "Dr Harlow" / "standard-dialogue".
- *   - The captured Harlow dialogue predates the rev 241 Wiki transcript; current words
- *     come from that transcript, while the captured beer-request stage remains 2.
+ * Count Draynor's coffin, fight, garlic and the crypt's candles are in
+ * bosses/CountDraynor.plugin.js.
  */
 module.exports = function registerVampyreSlayerQuest(api) {
   const { Skill, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, ObjectManager, GameObject } = api.core;
@@ -38,22 +31,37 @@ module.exports = function registerVampyreSlayerQuest(api) {
     NpcIdentifiers.MORGAN_3,
   ]);
   const HARLOW_NPC_IDS = new Set([NpcIdentifiers.DR_HARLOW, NpcIdentifiers.DR_HARLOW_2]);
-  const COUNT_NPC_IDS = new Set([NpcIdentifiers.COUNT_DRAYNOR]);
+  // COUNT_DRAYNOR_4 is the cache's "count_draynor_done", worn from the stake to his removal.
+  const COUNT_NPC_IDS = new Set([NpcIdentifiers.COUNT_DRAYNOR, NpcIdentifiers.COUNT_DRAYNOR_4]);
 
   const VARP_VAMPYRE_SLAYER = 178;
   const STAGE_STARTED = 1;
   const STAGE_HARLOW = 2;
   const STAGE_COMPLETE = 3;
 
+  // Cache varbits of vampire_secondary (5662).
+  const VARBIT_MORGAN_EXTRA_DIALOGUE = 15608;
+  const VARBIT_HARLOW_GIVEN_BEER = 15609;
+  const VARBIT_HARLOW_GIVEN_STAKE = 15610;
+  const VARBIT_MORGAN_POSTQUEST_DIALOGUE = 15611;
+
   const STAKE_ITEM_ID = ItemIdentifiers.STAKE;
   const GARLIC_ITEM_ID = ItemIdentifiers.GARLIC;
   const BEER_ITEM_ID = ItemIdentifiers.BEER;
   const HAMMER_ITEM_ID = ItemIdentifiers.HAMMER;
 
-  /** Morgan's garlic cupboard (the only searchable garlic source in the quest). */
+  /** Morgan's garlic cupboard, closed and open; the cache places it nowhere else. */
   const GARLIC_CUPBOARD_IDS = [ObjectIdentifiers.CUPBOARD_18, ObjectIdentifiers.CUPBOARD_19];
+  // rsprox 105381: Open says its message, animates a tick later and swaps the loc the tick after.
+  const CUPBOARD_OPEN_ANIMATION = 536;
+  const CUPBOARD_OPEN_SOUND = 58;
+  const GARLIC_SEARCH_SOUND = 2582;
+  const FIRST_CLOVE_MESSAGE = "The cupboard contains garlic. You take a clove.";
+  const NEXT_CLOVE_MESSAGE = "You take a clove of garlic from the cupboard.";
 
   const MORGAN_GREET_ATTR = "vampyre-slayer:morgan-greeted";
+  const MORGAN_LEGENDS_ATTRIBUTE = "vampyre-slayer:legends-heard";
+  const BEER_GIVEN_ATTRIBUTE = "vampyre-slayer:beer-given";
   const STAKE_RECEIVED_ATTRIBUTE = "vampyre-slayer:stake-received";
 
   const QUEST_START_HOOK = "quest:vampyre-slayer:start";
@@ -61,9 +69,19 @@ module.exports = function registerVampyreSlayerQuest(api) {
   const HARLOW_BEER_MESSAGE_ID = "BokFvm";
   /** "Dr Harlow hands you a stake." (both the beer and lost-stake branches). */
   const HARLOW_STAKE_MESSAGE_IDS = new Set(["jJK9QV", "Za1uIb"]);
+  const AFTER_BEER_VARIANT = "dr-harlow-after-giving-the-beer";
+  const USE_BEER_VARIANT = "dr-harlow-using-a-beer-on-him";
+  const LAST_LEGENDS_LINE = "Even if the people here don't realise it, we will never be at peace until we know he's dead!";
 
   const REGENERATE_HITPOINTS = 20;
   const HEAL_HITSPLAT = 6;
+  // rsprox 105381, 105341, counted from the last hit: the hammering and the Count's "done" form
+  // a tick later, his death animation and sound the tick after, completion on the fifth tick.
+  const STAKE_ANIMATION = 806;
+  const COUNT_DEATH_SOUND = 882;
+  const STAKE_MESSAGE = "<col=ff3045>You hammer the stake into the vampyre's chest!";
+  /** Counts whose killing blow already has its stake. */
+  const stakedCounts = new WeakSet();
 
   let quest;
 
@@ -73,55 +91,105 @@ module.exports = function registerVampyreSlayerQuest(api) {
   }
 
   const hasItem = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
+  const flag = (player, attribute) => player.getAttribute(attribute) === true;
 
   const ownsStake = (player) => hasItem(player, STAKE_ITEM_ID) ||
     (player.getBanks?.() ?? []).some((bank) => bank?.getAmount?.(STAKE_ITEM_ID) > 0);
 
-  const r = (text) => `<col=800000>${text}</col>`;
-  const JOURNAL_SPOKE_TO_MORGAN = `I spoke to ${r("Morgan")} at his home in ${r("Draynor Village")}. He told me about ${r("Count Draynor")}, a vampyre living in ${r("Draynor Manor")} north of the village. At his request, I agreed to try and kill ${r("Count Draynor")}. ${r("Morgan")} suggested I begin by seeking out ${r("Dr Harlow")}, a retired vampyre hunter, at the ${r("Blue Moon Inn")} in ${r("Varrock")}.`;
-  const JOURNAL_FOUND_HARLOW = `I travelled to the ${r("Blue Moon Inn")} in ${r("Varrock")} and found ${r("Dr Harlow")}.`;
-  const JOURNAL_GOT_STAKE = `${JOURNAL_FOUND_HARLOW} He told me that vampyres are hard to kill due to their ability to regenerate. However, he gave me a ${r("Stake")} and told me I could use it to prevent the regeneration.`;
-  const JOURNAL_GARLIC = `${r("Dr Harlow")} also suggested I carry some ${r("Garlic")} on me. ${r("Morgan")} might have some.`;
+  // The journal as live sends it, line breaks and colour tags included (rsprox 105381). Only
+  // the lost-stake lines are wrapped by hand, from the Wiki journal.
+  const NAVY = "<col=000080>";
+  const RED = "<col=800000>";
+  const MORGAN_LINES = [
+    `${NAVY}I spoke to ${RED}Morgan${NAVY} at his home in ${RED}Draynor Village${NAVY}. He told me`,
+    `${NAVY}about ${RED}Count Draynor${NAVY}, a vampyre living in ${RED}Draynor Manor${NAVY} north`,
+    `${NAVY}of the village. At his request, I agreed to try and kill ${RED}Count`,
+    `${RED}Draynor${NAVY}. ${RED}Morgan${NAVY} suggested I begin by seeking out ${RED}Dr Harlow${NAVY},`,
+    `${NAVY}a retired vampyre hunter, at the ${RED}Blue Moon Inn${NAVY} in ${RED}Varrock${NAVY}.`,
+  ];
+  const FOUND_HARLOW = `${NAVY}I travelled to the ${RED}Blue Moon Inn${NAVY} in ${RED}Varrock${NAVY} and found ${RED}Dr`;
+  const NEEDS_BEER_LINES = [
+    FOUND_HARLOW,
+    `${RED}Harlow${NAVY}. However, he doesn't seem willing to talk to me unless I`,
+    `${NAVY}buy him a ${RED}Beer${NAVY} first.`,
+  ];
+  const GAVE_BEER_LINES = [
+    FOUND_HARLOW,
+    `${RED}Harlow${NAVY}. I should see what he can tell me about killing`,
+    `${NAVY}vampyres.`,
+  ];
+  const STAKE_LINES = [
+    FOUND_HARLOW,
+    `${RED}Harlow${NAVY}. He told me that vampyres are hard to kill due to their`,
+    `${NAVY}ability to regenerate. However, he gave me a ${RED}Stake${NAVY} and told`,
+    `${NAVY}me I could use it to prevent the regeneration. I'll now need to`,
+    `${NAVY}head to ${RED}Draynor Manor${NAVY}, find ${RED}Count Draynor${NAVY} and kill him. I`,
+  ];
+  const WITH_STAKE_LINES = [
+    `${NAVY}should make sure to take the ${RED}Stake${NAVY} with me, along with a`,
+    `${NAVY}${RED}Hammer${NAVY}. Most ${RED}General Stores${NAVY} should stock a ${RED}Hammer${NAVY}. ${RED}Dr`,
+    `${RED}Harlow${NAVY} also suggested I carry some ${RED}Garlic${NAVY} on me. ${RED}Morgan${NAVY}`,
+    `${NAVY}might have some.`,
+  ];
+  const LOST_STAKE_LINES = [
+    `${NAVY}should make sure to take the ${RED}Stake${NAVY} with me. If I lose it, I'll`,
+    `${NAVY}need to ask ${RED}Dr Harlow${NAVY} for another. I'll also need a ${RED}Hammer${NAVY}.`,
+    `${NAVY}Most ${RED}General Stores${NAVY} should stock one. ${RED}Dr Harlow${NAVY} also`,
+    `${NAVY}suggested I carry some ${RED}Garlic${NAVY} on me. ${RED}Morgan${NAVY} might have some.`,
+  ];
+  const HUNT_LINES = [
+    "I travelled to the Blue Moon Inn in Varrock and found Dr",
+    "Harlow. He told me that vampyres are hard to kill due to their",
+    "ability to regenerate. However, he gave me a Stake and told",
+    "me I could use it to prevent the regeneration.",
+    "I entered Draynor Manor and found Count Draynor in the",
+    "basement. However, I was able to use the Stake that Dr Harlow",
+    "gave me to kill him for good.",
+  ];
 
-  /** Word-wrap journal prose to the journal's width; colour tags take no space. */
-  function wrap(text, strike = false) {
-    const visible = (value) => value.replace(/<[^>]*>/g, "").length;
-    const lines = [];
-    let line = "";
-    for (const word of text.split(" ")) {
-      if (line && visible(line) + 1 + visible(word) > 58) { lines.push(line); line = word; }
-      else line = line ? `${line} ${word}` : word;
-    }
-    if (line) lines.push(line);
-    return strike ? lines.map((value) => `<str>${value.replace(/<[^>]*>/g, "")}</str>`) : lines;
-  }
+  const struck = (lines) => lines.map((line) => `<str>${line.replace(/<[^>]*>/g, "")}`);
+  const beerGiven = (player, stage) => stage >= STAGE_COMPLETE ||
+    flag(player, BEER_GIVEN_ATTRIBUTE) || flag(player, STAKE_RECEIVED_ATTRIBUTE);
 
-  // Transcript:Vampyre_Slayer/Journal (the 30 June 2026 rewrite).
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
     if (stage >= STAGE_COMPLETE) {
-      return [
-        ...wrap(JOURNAL_SPOKE_TO_MORGAN, true), "",
-        ...wrap(JOURNAL_GOT_STAKE, true), "",
-        ...wrap("I entered Draynor Manor and found Count Draynor in the basement. However, I was able to use the Stake that Dr Harlow gave me to kill him for good.", true), "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_HARLOW && player.getAttribute(STAKE_RECEIVED_ATTRIBUTE) === true) {
-      const hunt = `I'll now need to head to ${r("Draynor Manor")}, find ${r("Count Draynor")} and kill him.`;
-      const tools = ownsStake(player)
-        ? `I should make sure to take the ${r("Stake")} with me, along with a ${r("Hammer")}. Most ${r("General Stores")} should stock a ${r("Hammer")}.`
-        : `I should make sure to take the ${r("Stake")} with me. If I lose it, I'll need to ask ${r("Dr Harlow")} for another. I'll also need a ${r("Hammer")}. Most ${r("General Stores")} should stock one.`;
-      return [...wrap(JOURNAL_SPOKE_TO_MORGAN, true), "", ...wrap(`${JOURNAL_GOT_STAKE} ${hunt} ${tools} ${JOURNAL_GARLIC}`)];
+      return [...struck(MORGAN_LINES), ...struck(HUNT_LINES), "", "<col=ff0000>QUEST COMPLETE!"];
     }
     if (stage >= STAGE_HARLOW) {
-      return [
-        ...wrap(JOURNAL_SPOKE_TO_MORGAN, true), "",
-        ...wrap(`${JOURNAL_FOUND_HARLOW} However, he doesn't seem willing to talk to me unless I buy him a ${r("Beer")} first.`),
-      ];
+      let harlow = beerGiven(player, stage) ? GAVE_BEER_LINES : NEEDS_BEER_LINES;
+      if (flag(player, STAKE_RECEIVED_ATTRIBUTE)) {
+        harlow = [...STAKE_LINES, ...(ownsStake(player) ? WITH_STAKE_LINES : LOST_STAKE_LINES)];
+      }
+      return [...struck(MORGAN_LINES), ...harlow];
     }
-    if (stage >= STAGE_STARTED) return wrap(JOURNAL_SPOKE_TO_MORGAN);
-    return wrap(`I can start this quest by talking to ${r("Morgan")} at his home in ${r("Draynor Village")}.`);
+    if (stage >= STAGE_STARTED) return MORGAN_LINES;
+    return [
+      `${NAVY}I can start this quest by talking to ${RED}Morgan${NAVY} at his home in`,
+      `${RED}Draynor Village${NAVY}.`,
+    ];
+  }
+
+  /** vampire_secondary's quest bits, from what is saved on the player. */
+  function syncVarbits(player) {
+    const stage = quest.getStage(player);
+    const packet = player.getPacketSender();
+    const bit = (varbit, set) => packet.sendVarbit?.(varbit, set ? 1 : 0);
+    bit(VARBIT_MORGAN_EXTRA_DIALOGUE, flag(player, MORGAN_LEGENDS_ATTRIBUTE));
+    bit(VARBIT_HARLOW_GIVEN_BEER, beerGiven(player, stage));
+    bit(VARBIT_HARLOW_GIVEN_STAKE, stage >= STAGE_COMPLETE || flag(player, STAKE_RECEIVED_ATTRIBUTE));
+    // Morgan's multi-npc shows his relieved form (16275) once he has been told.
+    bit(VARBIT_MORGAN_POSTQUEST_DIALOGUE, flag(player, MORGAN_GREET_ATTR));
+  }
+
+  function remember(player, attribute) {
+    if (flag(player, attribute)) return;
+    player.setAttribute(attribute, true);
+    syncVarbits(player);
+  }
+
+  function restoreVarbits({ player }) {
+    syncVarbits(player);
   }
 
   function reward(player) {
@@ -133,8 +201,8 @@ module.exports = function registerVampyreSlayerQuest(api) {
 
     if (MORGAN_NPC_IDS.has(npcId)) {
       if (stage >= STAGE_COMPLETE) {
-        const greeted = player.getAttribute(MORGAN_GREET_ATTR) === true;
-        if (!greeted) player.setAttribute(MORGAN_GREET_ATTR, true);
+        const greeted = flag(player, MORGAN_GREET_ATTR);
+        if (!greeted) remember(player, MORGAN_GREET_ATTR);
         return {
           page: "Morgan",
           variant: greeted
@@ -157,13 +225,12 @@ module.exports = function registerVampyreSlayerQuest(api) {
         return { page: "Dr Harlow", variant: "standard-dialogue" };
       }
       if (stage >= STAGE_HARLOW) {
-        if (ownsStake(player)) player.setAttribute(STAKE_RECEIVED_ATTRIBUTE, true);
-        return {
-          page: "Vampyre Slayer",
-          variant: player.getAttribute(STAKE_RECEIVED_ATTRIBUTE) === true
-            ? "dr-harlow-talking-to-dr-harlow-after-getting-the-stake"
-            : "dr-harlow-talking-to-him-again",
-        };
+        if (ownsStake(player)) remember(player, STAKE_RECEIVED_ATTRIBUTE);
+        let variant = beerGiven(player, stage) ? AFTER_BEER_VARIANT : "dr-harlow-talking-to-him-again";
+        if (flag(player, STAKE_RECEIVED_ATTRIBUTE)) {
+          variant = "dr-harlow-talking-to-dr-harlow-after-getting-the-stake";
+        }
+        return { page: "Vampyre Slayer", variant };
       }
       if (stage >= STAGE_STARTED) {
         return {
@@ -215,7 +282,7 @@ module.exports = function registerVampyreSlayerQuest(api) {
         return;
       }
       player.getInventory().deleteNumber(BEER_ITEM_ID, 1);
-      player.performAnimation(new Animation(3116));
+      remember(player, BEER_GIVEN_ATTRIBUTE);
       event.box = { items: [BEER_ITEM_ID] };
       return;
     }
@@ -229,57 +296,97 @@ module.exports = function registerVampyreSlayerQuest(api) {
         return;
       }
       player.getInventory().adds(STAKE_ITEM_ID, 1);
-      player.setAttribute(STAKE_RECEIVED_ATTRIBUTE, true);
+      remember(player, STAKE_RECEIVED_ATTRIBUTE);
       event.box = { items: [STAKE_ITEM_ID] };
-      if (quest.getStage(player) < STAGE_HARLOW) quest.setStage(player, STAGE_HARLOW);
-      // Transcript prints "Dr Harlow hands you a stake."
     }
   }
 
   function handleDialogueLine(event) {
-    if (!HARLOW_NPC_IDS.has(event.npcId) || quest.getStage(event.player) !== STAGE_STARTED) return;
-    if (event.text === "Huh? No, I don't think ssho. Now, buy ush a beer.") {
-      event.after = () => quest.setStage(event.player, STAGE_HARLOW);
+    const { player, npcId, text } = event;
+    if (MORGAN_NPC_IDS.has(npcId) && text === LAST_LEGENDS_LINE) remember(player, MORGAN_LEGENDS_ATTRIBUTE);
+    if (!HARLOW_NPC_IDS.has(npcId) || quest.getStage(player) !== STAGE_STARTED) return;
+    if (text === "Huh? No, I don't think ssho. Now, buy ush a beer.") {
+      event.after = () => quest.setStage(player, STAGE_HARLOW);
     }
+  }
+
+  /** rsprox 105341: a beer used on Dr Harlow once he has asked for one is handed straight over. */
+  function useBeerOnHarlow(event) {
+    const { player, npcId, itemId, target } = event;
+    if (itemId !== BEER_ITEM_ID || !HARLOW_NPC_IDS.has(npcId)) return;
+    if (quest.getStage(player) !== STAGE_HARLOW || beerGiven(player, STAGE_HARLOW)) return;
+    api.emitCustomEvent("npc-dialogue:start", {
+      player, npc: target, npcId, variant: { page: "Vampyre Slayer", variant: USE_BEER_VARIANT }, exact: true,
+    });
+    event.handled = true;
+  }
+
+  function itemBox(player, itemId, text) {
+    const { DialogueChainBuilder, ItemStatementDialogue, EndDialogue } = api.core;
+    player.getDialogueManager().startDialogues(
+      new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)).add(new EndDialogue(1)));
+  }
+
+  function swapCupboard(object, id) {
+    ObjectManager.deregister(object, true);
+    ObjectManager.register(new GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea()), true);
+  }
+
+  function openCupboard(player, object) {
+    player.sendMessage("You open the cupboard.");
+    later(1, () => {
+      player.performAnimation(new Animation(CUPBOARD_OPEN_ANIMATION));
+      player.getPacketSender().sendSoundEffect(CUPBOARD_OPEN_SOUND, 1, 0, 0);
+    });
+    later(2, () => swapCupboard(object, ObjectIdentifiers.CUPBOARD_19));
+  }
+
+  function searchCupboard(player) {
+    if (player.getInventory().isFull()) {
+      player.sendMessage("You need a free inventory slot for the garlic.");
+      return;
+    }
+    const text = hasItem(player, GARLIC_ITEM_ID) ? NEXT_CLOVE_MESSAGE : FIRST_CLOVE_MESSAGE;
+    player.getInventory().adds(GARLIC_ITEM_ID, 1);
+    player.getPacketSender().sendSoundEffect(GARLIC_SEARCH_SOUND, 1, 0, 0);
+    // rsprox 105381: the box is the only chat line; it logs its own words.
+    itemBox(player, GARLIC_ITEM_ID, text);
   }
 
   function useGarlicCupboard(event) {
     if (!GARLIC_CUPBOARD_IDS.includes(event.objectId)) return false;
     const { object, player } = event;
     const action = object.getDefinition().getInteractions()[event.clickType - 1];
-    if (action === "Search") {
-      if (player.getInventory().isFull()) {
-        player.sendMessage("You need a free inventory slot for the garlic.");
-      } else {
-        player.getInventory().adds(GARLIC_ITEM_ID, 1);
-        player.sendMessage("The cupboard contains garlic. You take a clove.");
-      }
-    } else if (action === "Open" || action === "Close") {
-      const id = action === "Open" ? ObjectIdentifiers.CUPBOARD_19 : ObjectIdentifiers.CUPBOARD_18;
-      ObjectManager.deregister(object, true);
-      ObjectManager.register(new GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea()), true);
-    }
+    if (action === "Search") searchCupboard(player);
+    else if (action === "Open") openCupboard(player, object);
+    else if (action === "Close") swapCupboard(object, ObjectIdentifiers.CUPBOARD_18);
     event.handled = true;
     return true;
   }
 
-  // Without a stake (or a hammer to drive it in) the vampyre regenerates.
+  function finishWithStake(npc, killer) {
+    if (npc.isRegistered?.() === false || killer.isRegistered?.() === false) return;
+    killer.sendMessage(STAKE_MESSAGE);
+    killer.performAnimation(new Animation(STAKE_ANIMATION));
+    npc.setNpcTransformationId(NpcIdentifiers.COUNT_DRAYNOR_4);
+    npc.appendDeath();
+    later(1, () => killer.getPacketSender().sendSoundEffect(COUNT_DEATH_SOUND, 1, 0, 0));
+  }
+
+  // Without a stake (or a hammer to drive it in) the vampyre regenerates. With both, his death
+  // waits a tick for the hammering.
   function handleNpcBeforeDeath(event) {
     const npc = event.npc;
-    if (!COUNT_NPC_IDS.has(npc?.getId?.())) return;
+    if (!COUNT_NPC_IDS.has(npc?.getId?.()) || stakedCounts.has(npc)) return;
     const killer = npc.getCombat?.().getKiller?.(false);
     if (!killer || typeof killer.getInventory !== "function") return;
     const stage = quest.getStage(killer);
     if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE) return;
     const hasStake = hasItem(killer, STAKE_ITEM_ID);
-    const hasHammer = hasItem(killer, HAMMER_ITEM_ID);
-    if (hasStake && hasHammer) {
-      // rsprox 3275, 1710: the message and the hammering come the tick after the last hit,
-      // with the Count's death animation; completion follows with the death (onNpcDeath).
-      later(1, () => {
-        killer.sendMessage("<col=ff3045>You hammer the stake into the vampyre's chest!");
-        killer.performAnimation(new Animation(806));
-      });
+    event.preventDeath = true;
+    if (hasStake && hasItem(killer, HAMMER_ITEM_ID)) {
+      stakedCounts.add(npc);
+      later(1, () => finishWithStake(npc, killer));
       return;
     }
     if (hasStake) killer.sendMessage("<col=ff3045>You're unable to push the stake far enough in!");
@@ -288,18 +395,21 @@ module.exports = function registerVampyreSlayerQuest(api) {
     const healed = Math.min(REGENERATE_HITPOINTS, npc.getMaxHitpoints?.() ?? npc.getDefinition().getHitpoints());
     npc.setHitpoints(healed);
     npc.showHitsplat?.(healed, { mine: HEAL_HITSPLAT, others: HEAL_HITSPLAT });
-    event.preventDeath = true;
   }
 
-  // With a stake and hammer, the killing blow frees the village.
-  function handleNpcDeath({ killer, npcId }) {
-    if (!COUNT_NPC_IDS.has(npcId)) return;
-    if (!killer || typeof killer.getInventory !== "function") return;
+  function completeQuest(killer) {
     const stage = quest.getStage(killer);
     if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE) return;
-    if (!hasItem(killer, STAKE_ITEM_ID) || !hasItem(killer, HAMMER_ITEM_ID)) return;
-    killer.getInventory().deleteNumber(STAKE_ITEM_ID, 1);
+    if (hasItem(killer, STAKE_ITEM_ID)) killer.getInventory().deleteNumber(STAKE_ITEM_ID, 1);
     quest.complete(killer);
+    syncVarbits(killer);
+  }
+
+  // The staked Count's death frees the village a tick after he is gone.
+  function handleNpcDeath({ killer, npc }) {
+    if (!npc || !stakedCounts.has(npc)) return;
+    if (!killer || typeof killer.getInventory !== "function") return;
+    later(1, () => completeQuest(killer));
   }
 
   quest = registerQuest(api, {
@@ -312,10 +422,13 @@ module.exports = function registerVampyreSlayerQuest(api) {
     xpRewards: [{ skillId: Skill.ATTACK.getIndex(), amount: 4825, label: "Attack" }],
     scrollItemId: STAKE_ITEM_ID,
     completionJingleId: 154,
+    journalAsSent: true,
     buildJournal,
     onReward: reward,
   });
   api.persistAttribute(MORGAN_GREET_ATTR, false);
+  api.persistAttribute(MORGAN_LEGENDS_ATTRIBUTE, false);
+  api.persistAttribute(BEER_GIVEN_ATTRIBUTE, false);
   api.persistAttribute(STAKE_RECEIVED_ATTRIBUTE, false);
 
   api.onNpcDialogueVariant(selectVariant);
@@ -324,6 +437,9 @@ module.exports = function registerVampyreSlayerQuest(api) {
   api.onCustomEvent("npc-dialogue:menu", warnBeforeStart);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onPlayerLogin(restoreVarbits);
+  api.onCustomEvent("player:bootstrap-complete", restoreVarbits);
+  api.onItemOnNpc(useBeerOnHarlow);
   api.onObjectInteraction(useGarlicCupboard);
   api.onNpcBeforeDeath(handleNpcBeforeDeath);
   api.onNpcDeath(handleNpcDeath);

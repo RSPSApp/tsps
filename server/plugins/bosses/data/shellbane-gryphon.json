@@ -3,6 +3,7 @@
   "names": {
     "npcs": {
       "boss": "gryphon_boss",
+      "questBoss": "tt_pearl_gryphon",
       "nama": "slayer_gryphon_boss_guardian_vis"
     },
     "locs": {

@@ -51,7 +51,6 @@ import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -131,7 +130,8 @@ import {
 } from "../../../game/movement/NpcClientTick";
 import type { TileMarkersPluginConfig } from "../../../game/plugins/tilemarkers/types";
 import { computeRoofPlaneLimit } from "../../../game/roof/RoofVisibility";
-import { sampleActorHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../../game/scene/BridgeHeightSampler";
+import { sampleActorHeightForWorldTile, sampleActorStandingHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../../game/scene/BridgeHeightSampler";
+import { npcFootprint } from "../../../game/scene/ActorFootprint";
 import {
     BridgePlaneStrategy,
     resolveBridgePromotedPlane,
@@ -441,12 +441,12 @@ export function buildNpcModelHighlightTriangles(host: WebGLOsrsRendererHost,
         target.plane = plane;
         // Match NPC rendering height: bridge-aware sampling, ground clearance,
         // and deck height for world entities.
-        let baseY = sampleActorHeightForWorldTile(
+        let baseY = sampleActorStandingHeightForWorldTile(
             host.mapManager,
             centerSceneX / 128.0,
             centerSceneZ / 128.0,
             plane | 0,
-            BridgePlaneStrategy.RENDER,
+            npcFootprint(npcEcs, host.osrsClient.npcTypeLoader, ecsId),
         ).height;
         baseY += RENDER_CONSTANTS.ACTOR_GROUND_CLEARANCE_MODEL_UNITS / 128.0;
         const wvId = npcEcs.getWorldViewId?.(ecsId) ?? -1;

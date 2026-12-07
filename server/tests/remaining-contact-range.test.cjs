@@ -393,7 +393,7 @@ test('item-on-NPC dispatch allows overlap and keeps route and target validity ch
     });
     check([[2559, 3019], [2560, 3019]], ({ calls }) => {
       assert.equal(PathFinder.reachedEntity(
-        { getLocation: () => new Location(2559, 3019, 0), getSize: () => 1, getPrivateArea: () => null, isPlayer: () => true },
+        { getLocation: () => new Location(2559, 3019, 0), getSize: () => 1, getPrivateArea: () => null, isPlayer: () => true, getAsPlayer: () => ({ getAttribute: () => undefined }) },
         { getLocation: () => new Location(2560, 3019, 0), getSize: () => 1, getPrivateArea: () => null, isNpc: () => true }
       ), false, 'cache clipping blocks this adjacent edge');
       assert.equal(calls.length, 0, 'overlap allowance does not bypass an adjacent clipped edge immediately');

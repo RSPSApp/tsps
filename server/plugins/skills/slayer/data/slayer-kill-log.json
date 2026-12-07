@@ -1,0 +1,226 @@
+{
+  "title": "Slayer Kill Log",
+  "rows": [
+    {
+      "name": "Aberrant spectres",
+      "task": 41
+    },
+    {
+      "name": "Abyssal demons",
+      "task": 42
+    },
+    {
+      "name": "Aquanites",
+      "task": 129
+    },
+    {
+      "name": "Araxytes",
+      "task": 124
+    },
+    {
+      "name": "Banshees",
+      "task": 38
+    },
+    {
+      "name": "Basilisk knights",
+      "task": 43,
+      "nameMatch": "knight"
+    },
+    {
+      "name": "Basilisks",
+      "task": 43
+    },
+    {
+      "name": "Bloodvelds",
+      "task": 48
+    },
+    {
+      "name": "Brine rats",
+      "task": 84
+    },
+    {
+      "name": "Brutal black dragons",
+      "task": 117
+    },
+    {
+      "name": "Cave bugs",
+      "task": 63
+    },
+    {
+      "name": "Cave crawlers",
+      "task": 37
+    },
+    {
+      "name": "Cave horrors",
+      "task": 80
+    },
+    {
+      "name": "Cave kraken",
+      "task": 92
+    },
+    {
+      "name": "Cave slime",
+      "task": 62
+    },
+    {
+      "name": "Cockatrice",
+      "task": 44
+    },
+    {
+      "name": "Crawling hands",
+      "task": 39
+    },
+    {
+      "name": "Custodian stalkers",
+      "task": 126
+    },
+    {
+      "name": "Dark beasts",
+      "task": 66
+    },
+    {
+      "name": "Drakes",
+      "task": 112
+    },
+    {
+      "name": "Dust devils",
+      "task": 49
+    },
+    {
+      "name": "Fever spiders",
+      "task": 69
+    },
+    {
+      "name": "Fossil Island Wyverns",
+      "task": 106
+    },
+    {
+      "name": "Frost Dragons",
+      "task": 130
+    },
+    {
+      "name": "Gargoyles",
+      "task": 46
+    },
+    {
+      "name": "Gryphons",
+      "task": 128
+    },
+    {
+      "name": "Harpie bug swarms",
+      "task": 70
+    },
+    {
+      "name": "Hydras",
+      "task": 113
+    },
+    {
+      "name": "Infernal mages",
+      "task": 40
+    },
+    {
+      "name": "Jellies",
+      "task": 50
+    },
+    {
+      "name": "Killerwatts",
+      "task": 73
+    },
+    {
+      "name": "Kurask",
+      "task": 45
+    },
+    {
+      "name": "Lesser nagua",
+      "task": 123
+    },
+    {
+      "name": "Lizards",
+      "task": 68
+    },
+    {
+      "name": "Mogres",
+      "task": 67
+    },
+    {
+      "name": "Molanisks",
+      "task": 87
+    },
+    {
+      "name": "Mutated zygomites",
+      "task": 74
+    },
+    {
+      "name": "Nechryael",
+      "task": 52
+    },
+    {
+      "name": "Pyrefiends",
+      "task": 47
+    },
+    {
+      "name": "Revenants",
+      "task": 107
+    },
+    {
+      "name": "Rockslugs",
+      "task": 51
+    },
+    {
+      "name": "Sea snakes",
+      "task": 71
+    },
+    {
+      "name": "Skeletal wyverns",
+      "task": 72
+    },
+    {
+      "name": "Smoke devils",
+      "task": 95
+    },
+    {
+      "name": "Spiritual mages",
+      "task": 89,
+      "nameMatch": "mage"
+    },
+    {
+      "name": "Spiritual rangers",
+      "task": 89,
+      "nameMatch": "ranger"
+    },
+    {
+      "name": "Spiritual warriors",
+      "task": 89,
+      "nameMatch": "warrior"
+    },
+    {
+      "name": "Superior creatures",
+      "superior": true
+    },
+    {
+      "name": "Terror dogs",
+      "task": 86
+    },
+    {
+      "name": "Turoth",
+      "task": 36
+    },
+    {
+      "name": "Vyrewatch",
+      "task": 34,
+      "nameMatch": "vyre"
+    },
+    {
+      "name": "Wall beasts",
+      "task": 61
+    },
+    {
+      "name": "Warped Creatures",
+      "task": 122
+    },
+    {
+      "name": "Wyrms",
+      "task": 111
+    }
+  ]
+}

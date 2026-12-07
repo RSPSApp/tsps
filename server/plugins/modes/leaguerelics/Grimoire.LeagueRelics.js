@@ -19,7 +19,7 @@ function unlocked(request) {
 }
 
 function prayersUnlocked(request) {
-  if (effect.prayersLeagues?.includes(Common.leagueOf(request.player)) && Common.effectActive(request.player, effect)) request.bypass = true;
+  if (effect.prayersLeagues?.includes(Common.effectLeague(request.player)) && Common.effectActive(request.player, effect)) request.bypass = true;
 }
 
 /**
@@ -27,12 +27,12 @@ function prayersUnlocked(request) {
  * Knight Waves state and the three scroll flags with the relic's message (capture 237/01107).
  */
 function arceuusUnlocked(request) {
-  if (effect.arceuusLeagues?.includes(Common.leagueOf(request.player)) && Common.effectActive(request.player, effect)) request.unlocked = true;
+  if (effect.arceuusLeagues?.includes(Common.effectLeague(request.player)) && Common.effectActive(request.player, effect)) request.unlocked = true;
 }
 
 function syncPrayerBook({ player, relic }) {
   if (relic !== undefined && ![effect.key, ...(effect.aliases ?? [])].includes(relic)) return;
-  if (!effect.prayersLeagues?.includes(Common.leagueOf(player))) return;
+  if (!effect.prayersLeagues?.includes(Common.effectLeague(player))) return;
   Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
 }
 

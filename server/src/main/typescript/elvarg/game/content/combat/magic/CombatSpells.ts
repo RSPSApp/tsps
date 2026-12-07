@@ -182,8 +182,14 @@ class DarkLureSpell extends CombatArceuusEffectSpell {
     }
 }
 
+/** The Bind, Snare and Entangle cast graphic sits higher than other spells' (rsprox 95, 1837, 100688: on players). */
+const BIND_CAST_HEIGHT = 120;
+
 const TELE_BLOCK_HIT = 1299;
 const TELE_BLOCK_FAIL = 1300;
+/** Client cycles from the cast. The flight is the same at any distance (rsprox 1545, 105690, 106026). */
+const TELE_BLOCK_START = 46;
+const TELE_BLOCK_END = 85;
 
 /**
  * Tele Block's projectile shows whether it lands (Wiki: since 25 February 2016): teleport_reverse, a
@@ -197,8 +203,14 @@ class TeleBlockSpell extends CombatEffectSpell {
 
     public onHitCalc(hit: PendingHit): void {
         super.onHitCalc(hit);
+        // Live shows no hitsplat, not even a 0, on a Tele Blocked target (rsprox 435, 106026, 105917).
+        hit.withoutHitsplat();
+        const caster = hit.getAttacker();
+        const target = hit.getTarget();
         const projectile = hit.isAccurate() ? TELE_BLOCK_HIT : TELE_BLOCK_FAIL;
-        Projectile.createProjectile(hit.getAttacker(), hit.getTarget(), projectile, 0, 20, 43, 31).sendProjectile();
+        Projectile.createProjectile(caster, target, projectile, TELE_BLOCK_START, TELE_BLOCK_END, 43, 31).sendProjectile();
+        const context = hit.getSpellContext();
+        if (context && caster.isPlayer()) this.setProjectileVisual(context, target, TELE_BLOCK_END);
     }
 }
 
@@ -419,7 +431,7 @@ export class CombatSpells {
             return 2;
         },
         startGraphic() {
-            return new Graphic(90, GraphicHeight.HIGH);
+            return new Graphic(90, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 5.5;
@@ -451,7 +463,7 @@ export class CombatSpells {
             return new Graphic(104, GraphicHeight.HIGH);
         },
         startGraphic() {
-            return new Graphic(102, GraphicHeight.HIGH);
+            return new Graphic(102, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 13;
@@ -481,7 +493,7 @@ export class CombatSpells {
             return 4;
         },
         startGraphic: () => {
-            return new Graphic(93, GraphicHeight.HIGH);
+            return new Graphic(93, GraphicHeight.SPELL_CAST);
         },
         baseExperience: () => {
             return 7.5;
@@ -514,7 +526,7 @@ export class CombatSpells {
             return 6;
         },
         startGraphic() {
-            return new Graphic(96, GraphicHeight.HIGH);
+            return new Graphic(96, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 9.5;
@@ -548,7 +560,7 @@ export class CombatSpells {
         },
 
         startGraphic() {
-            return new Graphic(105, GraphicHeight.HIGH);
+            return new Graphic(105, GraphicHeight.SPELL_CAST);
         },
 
         baseExperience() {
@@ -591,7 +603,7 @@ export class CombatSpells {
         },
 
         startGraphic() {
-            return new Graphic(99, GraphicHeight.HIGH);
+            return new Graphic(99, GraphicHeight.SPELL_CAST);
         },
 
         baseExperience() {
@@ -633,7 +645,7 @@ export class CombatSpells {
         },
 
         startGraphic: () => {
-            return new Graphic(117, GraphicHeight.HIGH);
+            return new Graphic(117, GraphicHeight.SPELL_CAST);
         },
 
         baseExperience: () => {
@@ -672,7 +684,7 @@ export class CombatSpells {
         },
 
         startGraphic() {
-            return new Graphic(108, GraphicHeight.HIGH);
+            return new Graphic(108, GraphicHeight.SPELL_CAST);
         },
 
         baseExperience() {
@@ -707,7 +719,7 @@ export class CombatSpells {
         },
 
         startGraphic: () => {
-            return new Graphic(177, GraphicHeight.HIGH);
+            return Graphic.atHeight(177, BIND_CAST_HEIGHT);
         },
 
         baseExperience: () => {
@@ -742,7 +754,7 @@ export class CombatSpells {
             return 10;
         },
         startGraphic() {
-            return new Graphic(120, GraphicHeight.HIGH);
+            return new Graphic(120, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 16.5;
@@ -775,7 +787,7 @@ export class CombatSpells {
             return 11;
         },
         startGraphic() {
-            return new Graphic(123, GraphicHeight.HIGH);
+            return new Graphic(123, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 19.5;
@@ -808,7 +820,7 @@ export class CombatSpells {
             return 12;
         },
         startGraphic() {
-            return new Graphic(126, GraphicHeight.HIGH);
+            return new Graphic(126, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 22.5;
@@ -854,7 +866,7 @@ export class CombatSpells {
             return 15;
         },
         startGraphic() {
-            return new Graphic(145, GraphicHeight.HIGH);
+            return new Graphic(145, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 24.5;
@@ -891,7 +903,7 @@ export class CombatSpells {
             return 13;
         },
         startGraphic() {
-            return new Graphic(132, GraphicHeight.HIGH);
+            return new Graphic(132, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 25.5;
@@ -927,7 +939,7 @@ export class CombatSpells {
             return 14;
         },
         startGraphic() {
-            return new Graphic(135, GraphicHeight.HIGH);
+            return new Graphic(135, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 28.5;
@@ -965,7 +977,7 @@ export class CombatSpells {
             return 25;
         },
         startGraphic() {
-            return new Graphic(87, GraphicHeight.HIGH);
+            return new Graphic(87, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 30;
@@ -1000,7 +1012,7 @@ export class CombatSpells {
             return new Graphic(180, GraphicHeight.HIGH);
         },
         startGraphic() {
-            return new Graphic(177, GraphicHeight.HIGH);
+            return Graphic.atHeight(177, BIND_CAST_HEIGHT);
         },
         baseExperience() {
             return 61;
@@ -1062,7 +1074,7 @@ export class CombatSpells {
             return 15;
         },
         startGraphic: () => {
-            return new Graphic(138, GraphicHeight.HIGH);
+            return new Graphic(138, GraphicHeight.SPELL_CAST);
         },
         baseExperience: () => {
             return 31.5;
@@ -1095,7 +1107,7 @@ export class CombatSpells {
             return 16;
         },
         startGraphic: () => {
-            return new Graphic(129, GraphicHeight.HIGH);
+            return new Graphic(129, GraphicHeight.SPELL_CAST);
         },
         baseExperience: () => {
             return 34.5;
@@ -1232,7 +1244,7 @@ export class CombatSpells {
             return 17;
         },
         startGraphic: (): Graphic => {
-            return new Graphic(158, GraphicHeight.HIGH);
+            return new Graphic(158, GraphicHeight.SPELL_CAST);
         },
         baseExperience: (): number => {
             return 36;
@@ -1266,7 +1278,7 @@ export class CombatSpells {
             return 18;
         },
         startGraphic() {
-            return new Graphic(161, GraphicHeight.HIGH);
+            return new Graphic(161, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 37.5;
@@ -1298,7 +1310,7 @@ export class CombatSpells {
             return new Graphic(169);
         },
         startGraphic() {
-            return new Graphic(167, GraphicHeight.HIGH);
+            return new Graphic(167, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 76;
@@ -1329,7 +1341,7 @@ export class CombatSpells {
             return 19;
         },
         startGraphic() {
-            return new Graphic(164, GraphicHeight.HIGH);
+            return new Graphic(164, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 40;
@@ -1361,7 +1373,7 @@ export class CombatSpells {
             return new Graphic(172);
         },
         startGraphic: function () {
-            return new Graphic(170, GraphicHeight.HIGH);
+            return new Graphic(170, GraphicHeight.SPELL_CAST);
         },
         baseExperience: function () {
             return 83;
@@ -1397,7 +1409,7 @@ export class CombatSpells {
         },
 
         startGraphic() {
-            return new Graphic(155, GraphicHeight.HIGH);
+            return new Graphic(155, GraphicHeight.SPELL_CAST);
         },
 
         baseExperience() {
@@ -1427,7 +1439,7 @@ export class CombatSpells {
         castProjectile: (cast, castOn) => Projectile.createProjectile(cast, castOn, 1456, 0, 20, 43, 31),
         endGraphic: () => new Graphic(1457, GraphicHeight.HIGH),
         maximumHit: () => 21,
-        startGraphic: () => new Graphic(1455, GraphicHeight.SURGE_CAST),
+        startGraphic: () => new Graphic(1455, GraphicHeight.SPELL_CAST),
         baseExperience: () => 44.5,
         itemsRequired: () => [new Item(556, 7), new Item(21880)],
         levelRequired: () => 81,
@@ -1440,7 +1452,7 @@ export class CombatSpells {
         castProjectile: (cast, castOn) => Projectile.createProjectile(cast, castOn, 1459, 0, 20, 43, 31),
         endGraphic: () => new Graphic(1460, GraphicHeight.SURGE_IMPACT),
         maximumHit: () => 22,
-        startGraphic: () => new Graphic(1458, GraphicHeight.SURGE_CAST),
+        startGraphic: () => new Graphic(1458, GraphicHeight.SPELL_CAST),
         baseExperience: () => 46.5,
         itemsRequired: () => [new Item(556, 7), new Item(555, 10), new Item(21880)],
         levelRequired: () => 85,
@@ -1453,7 +1465,7 @@ export class CombatSpells {
         castProjectile: (cast, castOn) => Projectile.createProjectile(cast, castOn, 1462, 0, 20, 43, 31),
         endGraphic: () => new Graphic(1463, GraphicHeight.HIGH),
         maximumHit: () => 23,
-        startGraphic: () => new Graphic(1461, GraphicHeight.SURGE_CAST),
+        startGraphic: () => new Graphic(1461, GraphicHeight.SPELL_CAST),
         baseExperience: () => 48.2,
         itemsRequired: () => [new Item(556, 7), new Item(557, 10), new Item(21880)],
         levelRequired: () => 90,
@@ -1466,7 +1478,7 @@ export class CombatSpells {
         castProjectile: (cast, castOn) => Projectile.createProjectile(cast, castOn, 1465, 0, 20, 43, 31),
         endGraphic: () => new Graphic(1466, GraphicHeight.SURGE_IMPACT),
         maximumHit: () => 24,
-        startGraphic: () => new Graphic(1464, GraphicHeight.SURGE_CAST),
+        startGraphic: () => new Graphic(1464, GraphicHeight.SPELL_CAST),
         baseExperience: () => 50.5,
         itemsRequired: () => [new Item(556, 7), new Item(554, 10), new Item(21880)],
         levelRequired: () => 95,
@@ -1621,7 +1633,7 @@ export class CombatSpells {
             return new Graphic(179, GraphicHeight.HIGH);
         },
         startGraphic() {
-            return new Graphic(177, GraphicHeight.HIGH);
+            return Graphic.atHeight(177, BIND_CAST_HEIGHT);
         },
         baseExperience() {
             return 89;
@@ -1651,7 +1663,7 @@ export class CombatSpells {
             return new Graphic(80, GraphicHeight.HIGH); // Live, a Stun that lands shows stunned; 107 is Weaken's impact.
         },
         startGraphic() {
-            return new Graphic(173, GraphicHeight.HIGH);
+            return new Graphic(173, GraphicHeight.SPELL_CAST);
         },
         baseExperience() {
             return 90;
@@ -1948,7 +1960,8 @@ export class CombatSpells {
     public static ICE_BLITZ = new CombatAncientSpellExtend(
 
         () => { return new Animation(1978); },
-        () => { return new Graphic(366, GraphicHeight.HIGH); },
+        // The cast graphic is sent at height 124, not 100 (rsprox 227/01833, 227/01779). #3241
+        () => { return new Graphic(366, 124 as GraphicHeight); },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { getCombatFactory().freezeTicks(castOn, Math.floor(24 * multiplier), null, cast, "ice"); },
         () => { return 0; },
         (cast: Mobile, castOn: Mobile) => { return null; },

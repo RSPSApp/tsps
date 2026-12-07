@@ -2194,6 +2194,7 @@ test('Evil Bob island: nets on the ground, servant cutscene, fish, uncook, feed,
   h.ticks(3);
   const session = Teleports.sessionOf(p);
   assert.ok(session, 'on the island three ticks later');
+  assert.equal(p.animation, 65535, 'the teleport animation ends on landing (#7444)');
   assert.equal(p.messages.at(-1), ' <br>Welcome to ScapeRune.');
   assert.deepEqual(pageTexts(p).slice(0, 3), ['Huh?', 'Where am I?', 'On my island.']);
   assert.equal(h.drops.filter(drop => drop.getItem().getId() === 6209).length, 7, 'seven nets lie on the island');
@@ -2234,14 +2235,18 @@ test('Evil Bob island: nets on the ground, servant cutscene, fish, uncook, feed,
   h.ticks(2);
   assert.equal(bob.chat, 'ZZZzzz');
   p.levels.set(apiSkillMagic(h), 1);
+  // The portal is solid here, so the walk to it ends on Bob's tile, 2524,4777.
+  p.location = new Location(2524, 4777, 0);
   assert.equal(fireRaw(h, 'objectRaw', { player: p, object: { getId: () => 23115,
     getLocation: () => new Location(2523, 4777, 0) } }), true);
-  assert.equal(p.animation, 2110, 'a raspberry at the servant');
+  assert.equal(p.animation, 2110, 'a raspberry at Evil Bob');
+  assert.deepEqual([p.face.getX(), p.face.getY()], [2525, 4777], 'faces east, as live does (rsprox 73, 1718: face_angle 1536)');
   h.ticks(3);
   assert.equal(p.chat, 'Be seeing you!');
   h.ticks(5);
   assert.equal(p.xp.get(apiSkillFishing(h)), 650);
   assert.equal(Teleports.sessionOf(p), undefined);
+  assert.equal(p.animation, 65535, 'home without the shrunk teleport frame');
   assert.equal(p.getInventory().containsNumber(6209), false, 'the net stays behind');
   assert.deepEqual(pageTexts(p), ['Now what was that all about? Did any of that really happen?',
     "You feel somehow that you've become better at Fishing."]);
@@ -2257,6 +2262,7 @@ test('Evil Bob eats the wrong fish and wants one more, and leaving early pays no
   assert.equal(fireRaw(h, 'itemOnNpc', { player: p, itemId: 6204, npcId: N.EVIL_BOB_2 }), true);
   assert.equal(session.data.required, 2);
   assert.equal(pageTexts(p)[0], 'What was this? That was absolutely disgusting!');
+  assert.equal(pageHeads(p)[0], 567, "an unrecorded Bob line uses his own plain head, not the calm human one");
   assert.equal(fireRaw(h, 'objectRaw', { player: p, object: { getId: () => 23115,
     getLocation: () => new Location(2523, 4777, 0) } }), true);
   assert.equal(Teleports.sessionOf(p), undefined);
@@ -2281,6 +2287,7 @@ test('Prison Pete: balloon shapes by varbit, lever model, keys, barriers, exit, 
   h.ticks(6);
   const session = Teleports.sessionOf(p);
   assert.ok(session);
+  assert.equal(p.animation, 65535, 'the teleport animation ends in the prison');
   assert.equal(p.messages.at(-1), ' <br>Welcome to ScapeRune.');
   assert.ok(p.varbits.get(1549) >= 1 && p.varbits.get(1549) <= 24, 'the balloons take an arrangement');
   assert.equal(pageTexts(p)[0], "So you've been captured too?");
@@ -2317,12 +2324,24 @@ test('Prison Pete: balloon shapes by varbit, lever model, keys, barriers, exit, 
   }
   assert.equal(session.data.correct, 3);
   assert.match(pageTexts(p)[0], /^You did it/);
+  const flags = new Set();
+  p.setFlag = (flag) => flags.add(flag);
+  p.removeFlag = (flag) => flags.delete(flag);
   p.location = new Location(2097, 4466, 0);
   h.emit('PlayerProcess', { player: p });
   assert.equal(p.messages.at(-1), 'You quickly escape the prison with Pete.');
+  assert.ok(flags.has('movement:ignore-clipping'), 'the walk-out goes through the barriers');
   assert.ok(sentWith(p, 'sendJingle', 150));
+  // A save made now keeps the flag and the marker; a login that never saw the session end clears both.
+  const relog = { ...p, attributes: new Map(p.attributes), removeFlag: (flag) => relogFlags.delete(flag) };
+  const relogFlags = new Set(flags);
+  relog.getAttribute = (key) => relog.attributes.get(key);
+  relog.setAttribute = (key, value) => value == null ? relog.attributes.delete(key) : relog.attributes.set(key, value);
+  h.emit('PlayerLogin', { player: relog });
+  assert.equal(relogFlags.size, 0, 'a relog does not keep walking through walls');
   h.ticks(7);
   assert.equal(Teleports.sessionOf(p), undefined);
+  assert.equal(flags.size, 0, 'clipping is restored with the session');
   assert.ok(p.location.equals(new Location(3222, 3222, 0)), 'the pair escape to the return tile');
   const rewardsBefore = p.rewards.length;
   h.ticks(3);
@@ -2394,6 +2413,7 @@ function enterEvilTwin(h, p, npc) {
   h.ticks(3);
   const session = Teleports.sessionOf(p);
   assert.ok(p.location.equals(new Location(1862, 5137, 0)));
+  assert.equal(p.animation, 65535, 'the cast ends on arrival (rsprox 75: sequence -1)');
   return session;
 }
 
@@ -3219,4 +3239,20 @@ test('a Rotten potato start skips the duel check only for the player who asked (
   const own = { player: p, index: 0, result: null };
   Events.startEvent(own);
   assert.equal(own.result, 'started', 'the user still can');
+});
+
+// Transcript:Genie and Transcript:Mysterious_Old_Man: their line when talked to again after the reward.
+test('Genie and Mysterious Old Man say their after-reward line when talked to again', t => {
+  const h = harness(t);
+  for (const [kind, name, line] of [
+    [0, 'Genie', "I hope you're happy with your wish. I must be leaving now, though."],
+    [5, 'Mysterious Old Man', 'Hope you like your present. I must be leaving now though.']]) {
+    const p = h.player(), npc = h.spawn(p, kind); h.random(0);
+    h.hooks[name]['Talk-to']({ player: p, npc });
+    assert.equal(p.rewards.length, 1);
+    p.dialogue = null;
+    h.hooks[name]['Talk-to']({ player: p, npc });
+    assert.deepEqual(npcLines(p), [line]);
+    assert.equal(p.rewards.length, 1, 'no second reward');
+  }
 });

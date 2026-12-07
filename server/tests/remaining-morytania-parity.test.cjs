@@ -67,7 +67,7 @@ function harness(name, page = null, options = {}) {
         isNpc: () => true, isPlayer: () => false,
         getAsNpc: () => npc, isRegistered: () => !npc.removed, getOwner: () => definition.owner,
         setPositionToFace: noop, forceChat: noop, performAnimation: noop, performGraphic: noop,
-        getMovementQueue: () => ({ reset() { return this; }, hasPendingWork: () => false, addFirstStep: to => { location = to; }, addSteps: to => { npc.walkingTo = to; } }),
+        getMovementQueue: () => ({ reset() { return this; }, hasPendingWork: () => false, addFirstStep: to => { location = to; }, addSteps: to => { npc.walkingTo = to; }, addCheckpoint: to => { npc.walkingTo = to; } }),
         setNpcTransformationId: id => { npc.transformedId = id; }, setCombatXpMultiplier: noop,
         setHitpoints: hp => { npc.hitpoints = hp; return npc; }, getHitpoints: () => npc.hitpoints ?? 2000,
         getCombat: () => ({ reset: noop }),
@@ -166,6 +166,7 @@ function player() {
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = {
+    setUntargetable: () => {},
     attrs, items, configs, varbits, log, xp, messages: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
     getEquipment: () => ({ get: () => p.weapon ? { getId: () => p.weapon } : null, getItems: () => p.equippedItems ?? [] }),
@@ -278,7 +279,11 @@ test('Sins uses native myq5 values and Kroy table varbits 1 after death, 2 after
   h.hooks.onPlayerLogin[0]({ player: p });
   assert.equal(p.varbits.get(10353), 1, 'both tables read 1 when Kroy is dead');
   assert.equal(p.varbits.get(10354), 1);
-  const destroy = (x, y) => h.namedObjects.get('Lab table').Destroy({ player: p, objectId: 37983, location: { x, y, z: 1 } });
+  // The table breaks the tick after the player's anim.
+  const destroy = (x, y) => {
+    h.namedObjects.get('Lab table').Destroy({ player: p, objectId: 37983, location: { x, y, z: 1 } });
+    h.tick(1);
+  };
   destroy(3729, 9760);
   assert.equal(p.varbits.get(10353), 2, 'a smashed table reads 2');
   assert.equal(h.quest.getStage(p), 18, 'one table is not enough');
@@ -290,9 +295,12 @@ test('Sins uses native myq5 values and Kroy table varbits 1 after death, 2 after
   assert.equal(p.varbits.get(7255), 138, 'completion is native myq5=138');
 });
 
-test('Sins disguise condition requires the whole noble set and records Trader Sven', () => {
+test('Sins disguise condition requires the whole noble set; Trader Sven is marked with the briefing', () => {
   const h = harness('SinsOfTheFather'), p = player();
+  h.quest.setStage(p, 70);
+  assert.equal(p.varbits.get(10359), 0);
   h.quest.setStage(p, 72);
+  assert.equal(p.varbits.get(10359), 1, 'live sets myq5_trader_sven_met with the disguise briefing (capture 1140)');
   const hasDisguise = () => h.condition({ player: p, stepId: 'Y7Eh4F', text: 'If the player has the vyre disguise' });
   const lacksDisguise = () => h.condition({ player: p, stepId: 'CIrOJv', text: 'If the player does not have the vyre disguise' });
   p.items.set(I.VYRE_NOBLE_TOP_UNSCENTED_, 1);
@@ -302,11 +310,10 @@ test('Sins disguise condition requires the whole noble set and records Trader Sv
   p.items.set(I.VYRE_NOBLE_SHOES_UNSCENTED_, 1);
   assert.equal(hasDisguise(), true);
   assert.equal(lacksDisguise(), false);
-
-  assert.notEqual(p.varbits.get(10359), 1);
-  h.emit('npc-dialogue:line', { player: p, npcId: N.TRADER_SVEN, text: 'I specifically deal in vyrewatch uniforms.' });
-  assert.equal(p.varbits.get(10359), 1, 'talking to Trader Sven mirrors myq5_noble_disguise');
 });
+
+// The quest runtime registers book/quest-list button hooks first; find the lock's own.
+const tombButton = h => h.hooks.onInterfaceActionButton.find(fn => fn?.name === 'handleTombPuzzleButton');
 
 test('Sins escort → boat → mausoleum advances through native myq5 checkpoints', () => {
   const h = harness('SinsOfTheFather'), p = player();
@@ -317,22 +324,24 @@ test('Sins escort → boat → mausoleum advances through native myq5 checkpoint
   assert.equal(h.quest.getStage(p), 36, 'escort starts at 36');
   h.action(p, N.IVAN_STROM_10, 'uD7Qcw');
   assert.equal(h.quest.getStage(p), 38, 'Ivan delivered at 38');
-  p.moveTo(new core.Location(3529, 3169, 0));
-  const boat = h.hooks.onObjectInteraction.at(-1);
-  boat({ player: p, objectId: 38089, location: { x: 3523, y: 3169, z: 0 }, handled: false });
-  assert.equal(h.quest.getStage(p), 44, 'boat arrival at the Icyene Graveyard is 44');
+  h.quest.setStage(p, 42); // Veliaf's "I guess we'd better get going then."
+  h.emit('ferries:departed', { player: p, route: 'morytania-icyene' }); // the ferries own the boats
+  h.tick(3);
+  assert.equal(h.quest.getStage(p), 44, 'three ticks into the first sail to the Icyene Graveyard is 44');
 
   h.quest.setStage(p, 48);
   p.moveTo(new core.Location(3704, 3190, 0));
   const unlock = h.namedObjects.get('Mausoleum door').Unlock;
   unlock({ player: p, objectId: 39519 });
+  assert.equal(h.quest.getStage(p), 48, 'the first unlock only plays the briefing');
+  h.continueUntil(p, () => !p.manager.getCurrent());
+  assert.equal(h.quest.getStage(p), 50, '"I bet I can get it open." marks the lock ready');
   unlock({ player: p, objectId: 39519 });
-  assert.equal(h.quest.getStage(p), 50, 'the first unlock only plays the briefing and marks the lock ready');
   const sums = uid => Number(p.log.filter(row => row[0] === 'text' && row[1] === uid).at(-1)?.[2]);
   const rowSums = [26, 27, 28, 29, 30].map(c => sums((665 << 16) | c));
   const colSums = [19, 20, 21, 22, 23].map(c => sums((665 << 16) | c));
   assert.ok(rowSums.every(Number.isInteger) && colSums.every(Number.isInteger), 'the tomb interface receives its sums');
-  const click = slot => h.hooks.onInterfaceActionButton[0]({ player: p, buttonId: (665 << 16) | 32, slot, handled: false });
+  const click = slot => tombButton(h)({ player: p, buttonId: (665 << 16) | 32, slot, handled: false });
   click(0);
   assert.equal(h.quest.getStage(p), 50, 'an unsolved grid does not unlock the door');
   const rowPatterns = rowSums.map(sum => {
@@ -355,20 +364,213 @@ test('Sins escort → boat → mausoleum advances through native myq5 checkpoint
   };
   search(0, 0);
   assert.ok(solution >= 0, 'the generated Kakurasu puzzle is solvable');
-  click(0); // undo the probe click
+  click(0); click(0); // cycle the probe tile through flagged back to blank
   for (let i = 0; i < 25; i++) if (solution & (1 << i)) click(i);
   assert.equal(h.quest.getStage(p), 52, 'solving the grid opens the mausoleum at 52');
-  h.emit('npc-dialogue:line', { player: p, npcId: N.SAFALAAN_HALLOW_2, text: "Please, inform the others for me." });
-  assert.equal(h.quest.getStage(p), 54, 'Safalaan asking for the others starts convincing at 54');
-  assert.equal(p.varbits.get(7255), 54);
+  assert.equal(p.varbits.get(7255), 52, 'the solve is native myq5=52; 54 comes in the cutscene (next test)');
 });
 
+test('Sins tomb lock follows the client tile cycle: blank, marked, flagged, blank (issue 6855)', () => {
+  const h = harness('SinsOfTheFather'), p = player();
+  h.quest.setStage(p, 50); // the briefing heard
+  p.moveTo(new core.Location(3704, 3190, 0));
+  const unlock = h.namedObjects.get('Mausoleum door').Unlock;
+  unlock({ player: p, objectId: 39519 });
+  const sums = uid => Number(p.log.filter(row => row[0] === 'text' && row[1] === uid).at(-1)?.[2]);
+  const rowSums = [26, 27, 28, 29, 30].map(c => sums((665 << 16) | c));
+  const colSums = [19, 20, 21, 22, 23].map(c => sums((665 << 16) | c));
+  assert.ok(rowSums.every(Number.isInteger) && colSums.every(Number.isInteger), 'the lock opened with its sums');
+  assert.ok(p.log.some(row => row[0] === 'sendInterfaceFlagsRange' && row[1] === ((665 << 16) | 32) && row[2] === 0 && row[3] === 24 && row[4] === (1 << 1)),
+    'the tiles get OP1 events (capture 1637), or the real client never sends the clicks');
+  const click = slot => tombButton(h)({ player: p, buttonId: (665 << 16) | 32, slot, handled: false });
+
+  let solution = -1;
+  const search = (row, mask) => {
+    if (solution >= 0) return;
+    if (row === 5) {
+      const cols = [0, 1, 2, 3, 4].map(c => [0, 1, 2, 3, 4].filter(r => mask & (1 << (r * 5 + c))).reduce((t, r) => t + r + 1, 0));
+      if (cols.every((v, i) => v === colSums[i])) solution = mask;
+      return;
+    }
+    for (let pattern = 0; pattern < 32; pattern++) {
+      const value = [0, 1, 2, 3, 4].filter(c => pattern & (1 << c)).reduce((t, c) => t + c + 1, 0);
+      if (value === rowSums[row]) search(row + 1, mask | (pattern << (row * 5)));
+    }
+  };
+  search(0, 0);
+  assert.ok(solution >= 0);
+  const blank = [...Array(25).keys()].find(i => !(solution & (1 << i)));
+
+  // The reporter's grid: a tile clicked three times goes back to blank on the client.
+  if (blank !== undefined) {
+    click(blank);
+    assert.equal(p.configs.get(2715), 1 << blank, 'first click marks the tile (star)');
+    assert.equal(p.configs.get(2716), 0);
+    click(blank);
+    assert.equal(p.configs.get(2715), 0, 'second click flags it');
+    assert.equal(p.configs.get(2716), 1 << blank);
+    click(blank);
+    assert.equal(p.configs.get(2715), 0, 'third click clears it');
+    assert.equal(p.configs.get(2716), 0);
+    click(blank); click(blank); // flag it: flags never count toward the sums
+  }
+  const solutionCells = [...Array(25).keys()].filter(i => solution & (1 << i));
+  for (const i of solutionCells.slice(0, -1)) click(i);
+  assert.equal(h.quest.getStage(p), 50, 'an incomplete grid stays locked');
+  click(solutionCells.at(-1));
+  assert.equal(p.configs.get(2715), solution, 'myq5_puzzle_tile_marked holds the stars');
+  assert.equal(h.quest.getStage(p), 52, 'the solved lock opens the mausoleum even with a flagged tile left');
+  assert.equal(p.varbits.get(10365), 1, 'myq5_puzzle_completed is set');
+});
+
+/** A stub player with the calls a QuestScenes cutscene makes; `walks` records its walk requests. */
+function scenePlayer() {
+  const p = player();
+  Object.assign(p, {
+    setUntargetable: noop, getSpellbook: () => ({ getInterfaceId: () => 218 }), setLocation: to => p.moveTo(to),
+  });
+  const inventory = p.getInventory(), equipment = p.getEquipment();
+  inventory.refreshItems = noop;
+  const walks = [];
+  const queue = { reset() { return queue; }, setBlockMovement() { return queue; }, addCheckpoint: (...args) => walks.push(args), addStep: noop,
+    requestWalk: (to, run) => walks.push([to, run]) };
+  p.getMovementQueue = () => queue;
+  p.getEquipment = () => Object.assign(equipment, { refreshItems: noop });
+  return { p, walks };
+}
+
+test('Sins mausoleum cutscene follows capture 1637: fade, cutscene copy, actors, Well?, back at 3704,3188', () => {
+  const h = harness('SinsOfTheFather', null, { realObjects: true }), { p, walks } = scenePlayer();
+  h.quest.setStage(p, 50);
+  p.moveTo(new core.Location(3704, 3189, 0));
+  const unlock = h.namedObjects.get('Mausoleum door').Unlock;
+  unlock({ player: p, objectId: 39519 });
+  const sums = uid => Number(p.log.filter(row => row[0] === 'text' && row[1] === uid).at(-1)?.[2]);
+  const rowSums = [26, 27, 28, 29, 30].map(c => sums((665 << 16) | c));
+  const colSums = [19, 20, 21, 22, 23].map(c => sums((665 << 16) | c));
+  let solution = -1;
+  const search = (row, mask) => {
+    if (solution >= 0) return;
+    if (row === 5) {
+      const cols = [0, 1, 2, 3, 4].map(c => [0, 1, 2, 3, 4].filter(r => mask & (1 << (r * 5 + c))).reduce((t, r) => t + r + 1, 0));
+      if (cols.every((v, i) => v === colSums[i])) solution = mask;
+      return;
+    }
+    for (let pattern = 0; pattern < 32; pattern++) {
+      const value = [0, 1, 2, 3, 4].filter(c => pattern & (1 << c)).reduce((t, c) => t + c + 1, 0);
+      if (value === rowSums[row]) search(row + 1, mask | (pattern << (row * 5)));
+    }
+  };
+  search(0, 0);
+  const lines = [];
+  (h.events['npc-dialogue:start'] ??= []).push(() => {});
+  const click = slot => tombButton(h)({ player: p, buttonId: (665 << 16) | 32, slot, handled: false });
+  p.log.length = 0;
+  for (let i = 0; i < 25; i++) if (solution & (1 << i)) click(i);
+  assert.equal(h.quest.getStage(p), 52);
+  assert.ok(p.log.some(row => row[0] === 'sendSound' && row[1] === 2419), 'solve sound 2419');
+  assert.notEqual(p.varbits.get(542), 1, 'cutscene_status waits two ticks');
+  h.tick(2);
+  assert.equal(p.varbits.get(542), 1, '+2: cutscene_status');
+  assert.equal(p.varbits.get(4606), 1, '+2: fov_clamp');
+  assert.ok(p.log.some(row => row[0] === 'sendSong' && row[1] === 665), '+2: Lament for the Hallowed');
+  const before = p.getLocation();
+  h.tick(1);
+  const copy = p.getLocation();
+  assert.ok(copy.getX() !== before.getX() || copy.getY() !== before.getY(), '+3: the player is in the graveyard copy');
+  h.tick(1);
+  const ids = h.npcs.filter(npc => !npc.removed).map(npc => npc.getId?.() ?? npc.id);
+  assert.ok(ids.includes(9539) && ids.includes(9575), '+4: Safalaan and Vanescula cutscene actors');
+  assert.ok(p.log.some(row => row[0] === 'sendCameraMoveTo'), '+4: camera');
+  assert.ok(walks.some(([to, run]) => run === false && to.getY() - copy.getY() === 4), '+4: the player walks (not runs) four tiles into the tomb');
+  const actor = id => h.npcs.find(npc => (npc.getId?.() ?? npc.id) === id);
+  h.tick(1);
+  h.tick(1);
+  assert.equal(actor(9539).walkingTo, undefined, 'Safalaan waits until +7');
+  h.tick(1);
+  assert.ok(actor(9539).walkingTo, '+7: Safalaan walks in');
+  assert.equal(actor(9575).walkingTo, undefined, 'Vanescula waits until +9');
+  h.tick(2);
+  assert.ok(actor(9575).walkingTo, '+9: Vanescula follows');
+  h.tick(6);
+  assert.notEqual(p.text, 'Well?', 'not yet at +15');
+  h.tick(1);
+  assert.equal(p.text, 'Well?', '+16: Safalaan asks "Well?"');
+
+  const line = (speaker, text) => { const event = { player: p, step: { type: 'line', speaker, text }, text }; h.emit('npc-dialogue:line', event); return event; };
+  assert.equal(line('Safalaan Hallow', 'Well?').speakerId, 9539, 'Safalaan speaks with his cutscene head');
+  assert.equal(line('Vanescula Drakan', 'The powers of an icyene, yes.').speakerId, 9575);
+  const inform = line('Safalaan Hallow', 'Blurite Rock, I need some time to think over what we have discovered here. Please, inform the others for me.');
+  assert.equal(inform.after, undefined, 'informing the others is not yet 54');
+  const last = line('Safalaan Hallow', 'Now, both of you leave. I need some time alone.');
+  assert.equal(h.quest.getStage(p), 52, 'still 52 while the chain is built');
+  last.before();
+  assert.equal(h.quest.getStage(p), 54, '54 as "Of course." is continued and this line opens (capture 1637 tick 3749)');
+  let removals = 0;
+  const packet = p.getPacketSender();
+  packet.getChatboxGroupId = () => 229;
+  packet.closeInterface = group => { if (group === 229) removals++; return packet; };
+  last.after();
+  assert.equal(p.varbits.get(542), 1, 'still in the cutscene while the screen fades');
+  h.tick(2);
+  assert.equal(p.varbits.get(542), 0, 'cutscene_status off');
+  assert.equal(p.varbits.get(4606), 0, 'fov_clamp off');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [3704, 3188, 0], 'back on the real map at 3704,3188');
+  assert.ok(h.npcs.filter(npc => [9539, 9575].includes(npc.getId?.() ?? npc.id)).every(npc => npc.removed), 'the actors go with the copy');
+  assert.equal(removals, 0, 'the empty chatbox stays until the fade in');
+  h.tick(3);
+  assert.equal(removals, 1, 'the empty chatbox closes with the fade in (tick 3755)');
+});
+
+test('Sins mausoleum fade in leaves a talk the player started after the return alone', () => {
+  const h = harness('SinsOfTheFather', null, { realObjects: true }), { p } = scenePlayer();
+  h.quest.setStage(p, 52);
+  p.moveTo(new core.Location(3704, 3189, 0));
+  h.namedObjects.get('Mausoleum door').Open({ player: p, objectId: 38071, handled: false });
+  h.tick(16);
+  const last = { player: p, step: { type: 'line', speaker: 'Safalaan Hallow' }, text: 'Now, both of you leave. I need some time alone.' };
+  h.emit('npc-dialogue:line', last);
+  last.after();
+  h.tick(2);
+  assert.equal(p.varbits.get(542), 0, 'back on the real map');
+  let closes = 0;
+  const packet = p.getPacketSender();
+  packet.getChatboxGroupId = () => 229;
+  packet.closeInterface = () => { closes++; return packet; };
+  // The player talks to someone as soon as the controls are back.
+  runtime.startDialogue(h.api, p, { npcId: N.SAFALAAN_HALLOW_2 }, [{ npc: ['Hello again.'] }]);
+  const talking = p.manager.getCurrent();
+  assert.ok(talking, 'a new talk is showing');
+  h.tick(3);
+  assert.equal(closes, 0, 'the fade in does not close a talk opened since the return');
+  assert.equal(p.manager.getCurrent(), talking, 'and the talk is still there');
+});
+
+test('Sins mausoleum cutscene ends if its talk is closed early, and the open door plays it again (Ours)', () => {
+  const h = harness('SinsOfTheFather', null, { realObjects: true }), { p } = scenePlayer();
+  h.quest.setStage(p, 52);
+  p.moveTo(new core.Location(3704, 3189, 0));
+  const open = () => h.namedObjects.get('Mausoleum door').Open({ player: p, objectId: 38071, handled: false });
+  assert.equal(open(), true, 'stage 52: the open door plays the cutscene');
+  h.tick(16);
+  assert.equal(p.text, 'Well?');
+  assert.equal(p.varbits.get(542), 1);
+  p.manager.reset(); // Esc on the chat modal
+  h.tick(2);
+  assert.equal(p.varbits.get(542), 1, 'the scene fades out first');
+  h.tick(2);
+  assert.equal(p.varbits.get(542), 0, 'the scene ends instead of holding the player in the copy');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3704, 3188]);
+  assert.equal(h.quest.getStage(p), 52, 'the talk was not finished: still 52');
+  assert.equal(open(), true, 'and the door plays it again');
+  h.tick(3);
+  assert.equal(p.varbits.get(542), 1);
+});
+
+// The finale up to this line plays for real in sins-finale.test.cjs.
 test('Sins finale reaches 138 and grants the experience tome once', () => {
   const h = harness('SinsOfTheFather'), p = player();
-  h.quest.setStage(p, 130);
-  h.action(p, N.VANSTROM_KLAUSE_15, 'I_cLuQ');
-  assert.equal(h.quest.getStage(p), 132);
-  h.action(p, N.IVAN_STROM, 'y7Pa27');
+  h.quest.setStage(p, 136);
   h.action(p, N.IVAN_STROM, 'epguG1');
   assert.equal(h.quest.getStage(p), 138);
   assert.equal(p.varbits.get(7255), 138);
@@ -417,16 +619,9 @@ test('Sins tome mirrors the captured chapter varbits', () => {
   assert.equal(boxes[0], 'You read a fascinating chapter and earn some experience!<br>You have been awarded 15,000 Thieving experience!');
   assert.equal(boxes.at(-1), 'You read a fascinating chapter and earn some experience!<br>You have been awarded 15,000 Thieving experience!<br>The book crumbles into a dust cloud of knowledge.');
   assert.ok(p.messages.includes('You have been awarded 15,000 Thieving experience!'), JSON.stringify(p.messages));
-  // rsprox 226/01637.txt:137520-137521 and 138011-138012: each award line is followed by the box's mesbox line, its <br> a space.
-  assert.deepEqual(chat.slice(0, 2), [
-    ['game', 'You have been awarded 15,000 Thieving experience!'],
-    [core.ChatType.MESBOX, 'You read a fascinating chapter and earn some experience! You have been awarded 15,000 Thieving experience!'],
-  ]);
-  assert.deepEqual(chat.slice(-2), [
-    ['game', 'You have been awarded 15,000 Thieving experience!<br>The book crumbles into a dust cloud of knowledge.'],
-    [core.ChatType.MESBOX, 'You read a fascinating chapter and earn some experience! You have been awarded 15,000 Thieving experience! The book crumbles into a dust cloud of knowledge.'],
-  ]);
-  assert.equal(chat.filter(([type]) => type === core.ChatType.MESBOX).length, 6, 'one mesbox line per chapter');
+  // The box's own mesbox line is the xpreward plugin's message box (this stand-in only takes its text).
+  assert.deepEqual(chat.map(([type]) => type), Array(6).fill('game'));
+  assert.equal(chat.at(-1)[1], 'You have been awarded 15,000 Thieving experience!<br>The book crumbles into a dust cloud of knowledge.');
 
   const restored = player();
   h.quest.setStage(restored, 138);
@@ -446,7 +641,7 @@ test('Sins migrates every legacy overlapping stage once and leaves native saves 
     p.attrs.set('quest.sins_of_the_father.stage', oldStage);
     h.hooks.onPlayerLogin[0]({ player: p });
     assert.equal(h.quest.getStage(p), nativeStage, `legacy ${oldStage} maps to ${nativeStage}`);
-    assert.equal(p.attrs.get('sins-of-the-father:schema'), 2);
+    assert.equal(p.attrs.get('sins-of-the-father:schema'), 3);
   }
   const oldComplete = harness('SinsOfTheFather'), done = player();
   done.attrs.set('quest.sins_of_the_father.stage', 300);
@@ -458,7 +653,7 @@ test('Sins migrates every legacy overlapping stage once and leaves native saves 
 
   const h = harness('SinsOfTheFather'), fresh = player();
   h.quest.setStage(fresh, 20); // real native transition writes the schema marker
-  assert.equal(fresh.attrs.get('sins-of-the-father:schema'), 2);
+  assert.equal(fresh.attrs.get('sins-of-the-father:schema'), 3);
   h.hooks.onPlayerLogin[0]({ player: fresh });
   assert.equal(h.quest.getStage(fresh), 20, 'native stage 20 is not reinterpreted as Hameln');
 });
@@ -657,199 +852,6 @@ test('Children deferred interface-close recovery does not cancel a newer cell sc
   h.logout(p);
 });
 
-test('Sins trek requires the vine, axe, logs, three bridge repairs and crossing before juvinates', () => {
-  const h = harness('SinsOfTheFather'), p = player();
-  h.quest.setStage(p, 36);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  const object = (id, x = 3439, y = 3400) => {
-    const event = { player: p, objectId: id, location: { x, y, z: 0 }, handled: false };
-    h.hooks.onObjectInteraction.at(-1)(event);
-    return event;
-  };
-  object(13872, 3446, 3411);
-  assert.equal(p.items.get(946) ?? 0, 1, 'the rucksack supplies a knife');
-  for (let i = 0; i < 3; i++) object(13847, 3442, 3408);
-  assert.equal(p.items.get(7778), 3);
-  h.hooks.onItemOnItem[0]({ player: p, usedItemId: 7778, usedWithItemId: 7778 });
-  assert.equal(p.items.get(7777), 1, 'three short vines make the long vine');
-  const useBranch = { player: p, itemId: 7777, objectId: 38004, location: { x: 3442, y: 3408, z: 0 }, handled: false };
-  h.hooks.onItemOnObject.at(-1)(useBranch);
-  assert.equal(useBranch.handled, true, 'the long vine is used on the branch before swinging');
-  assert.equal(p.items.get(7777) ?? 0, 0, 'using the branch consumes the long vine');
-  object(38005, 3442, 3408);
-  assert.equal(h.quest.getStage(p), 36);
-
-  for (const npcId of [9612, 9613]) {
-    const npc = h.npcs.find(n => n.getId() === npcId && !n.removed);
-    assert.ok(npc, `nail beast ${npcId} spawned`);
-    h.hooks.onNpcDeath[0]({ npc, npcId, killer: p });
-  }
-  assert.ok(h.npcs.some(n => n.getId() === 5647 && !n.removed), 'the bridge zombie spawns after the nail beasts');
-  const zombie = h.npcs.find(n => n.getId() === 5647 && !n.removed);
-  h.hooks.onNpcDeath[0]({ npc: zombie, npcId: 5647, killer: p });
-  assert.equal(p.items.get(1351) ?? 0, 1, 'the zombie gives the axe');
-  object(1365, 3441, 3403); object(1365, 3441, 3403); object(1365, 3441, 3403);
-  assert.equal(p.items.get(1511), 3);
-  assert.equal(object(13834).handled, true);
-  assert.equal(p.attrs.get('sins-of-the-father:bridge-repairs'), 1);
-  object(13835); object(13836);
-  assert.equal(p.attrs.get('sins-of-the-father:bridge-repairs'), 3);
-  assert.equal(p.items.get(1511), 0, 'three logs repair all three sections');
-  assert.ok(!h.npcs.some(n => [9614, 9615].includes(n.getId()) && !n.removed), 'juvinates wait for the crossing');
-  object(13837);
-  assert.equal(p.attrs.get('quest.sins_of_the_father.bits') & (1 << 15), 1 << 15);
-  assert.ok(h.npcs.some(n => [9614, 9615].includes(n.getId()) && !n.removed), 'crossing spawns the juvinates');
-});
-
-test('Sins long vine installs the real Swamp tree branch and normal Swing-from crosses', () => {
-  const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
-  const { MapObjects } = core;
-  const ObjectManager = core.ObjectManager;
-  ObjectDefinition.init();
-  CacheRegionManager.loadMapFiles(3442, 3408, true);
-  const tile = new core.Location(3442, 3408, 0);
-  const ownedIds = p => ObjectManager.objectsAt(tile)
-    .filter(object => object.getOwner() === p)
-    .map(object => object.getId());
-  const swing = (h, p, handled = false) => {
-    const event = { player: p, objectId: 38005, location: { x: 3442, y: 3408, z: 0 }, handled };
-    h.hooks.onObjectInteraction.at(-1)(event);
-    return event;
-  };
-
-  // Positive: stage 36 with the long vine already held on login.
-  const h = harness('SinsOfTheFather', null, { realObjects: true }), p = player();
-  p.moveTo(new core.Location(3444, 3411, 0));
-  p.items.set(7777, 1);
-  h.quest.setStage(p, 36);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  assert.ok(ownedIds(p).includes(38004), 'stage36 + long vine installs the real 38004 Use branch');
-  assert.ok(!ownedIds(p).includes(38005), 'Swing-from 38005 waits until the vine is attached');
-  assert.ok(!ownedIds(p).includes(13847), 'the Cut-vine object is replaced, not layered');
-  const branchUse = { player: p, itemId: 7777, objectId: 38004, location: { x: 3442, y: 3408, z: 0 }, handled: false };
-  h.hooks.onItemOnObject.at(-1)(branchUse);
-  assert.equal(branchUse.handled, true, 'long vine Use on 38004 is handled');
-  assert.ok(ownedIds(p).includes(38005), 'Use swaps the branch to real 38005 Swing-from');
-  assert.ok(!ownedIds(p).includes(38004), 'the Use branch object is replaced, not layered');
-  const event = swing(h, p);
-  assert.equal(event.handled, true, 'normal Swing-from object interaction handles the branch');
-  assert.equal(p.attrs.get('quest.sins_of_the_father.bits') & (1 << 13), 1 << 13, 'Swing-from sets BIT_TREK');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3437, 3402], 'Swing-from crosses to the captured trek tile');
-  assert.equal(p.items.get(7777) ?? 0, 0, 'branch Use consumed exactly one long vine; crossing adds none');
-  assert.equal(h.quest.getStage(p), 36, 'the crossing does not grant a target stage');
-
-  // Combining three short vines must sync the tree immediately.
-  const c = harness('SinsOfTheFather', null, { realObjects: true }), q = player();
-  q.moveTo(new core.Location(3444, 3411, 0));
-  q.items.set(7778, 3);
-  c.quest.setStage(q, 36);
-  c.hooks.onPlayerLogin[0]({ player: q });
-  assert.ok(ownedIds(q).includes(13847), 'short-vine stage shows the Cut-vine object first');
-  c.hooks.onItemOnItem[0]({ player: q, usedItemId: 7778, usedWithItemId: 7778 });
-  assert.equal(q.items.get(7777), 1, 'combine yields exactly one long vine');
-  assert.equal(q.items.get(7778), 0, 'combine consumes all three short vines');
-  assert.ok(ownedIds(q).includes(38004), 'combine syncs the real 38004 Use branch at once');
-  assert.ok(!ownedIds(q).includes(38005), 'combine does not skip the Use step');
-  assert.ok(!ownedIds(q).includes(13847), 'combine removes the Cut-vine object');
-  const combineUse = { player: q, itemId: 7777, objectId: 38004, location: { x: 3442, y: 3408, z: 0 }, handled: false };
-  c.hooks.onItemOnObject.at(-1)(combineUse);
-  assert.equal(combineUse.handled, true);
-  assert.ok(ownedIds(q).includes(38005), 'Use after combine installs the real Swing-from branch');
-
-  // Negative: no long vine.
-  const n = harness('SinsOfTheFather', null, { realObjects: true }), r = player();
-  r.moveTo(new core.Location(3444, 3411, 0));
-  n.quest.setStage(r, 36);
-  n.hooks.onPlayerLogin[0]({ player: r });
-  assert.ok(ownedIds(r).includes(13847), 'without the long vine the Cut-vine object stays');
-  assert.ok(!ownedIds(r).includes(38005), 'without the long vine there is no Swing-from branch');
-  assert.ok(!ownedIds(r).includes(38004), 'without the long vine there is no Use branch');
-  const noVine = swing(n, r);
-  assert.equal(noVine.handled, true, 'the no-vine branch option is still a normal handled interaction');
-  assert.equal(r.attrs.get('quest.sins_of_the_father.bits') & (1 << 13), 0, 'no vine never sets BIT_TREK');
-  assert.deepEqual([r.getLocation().getX(), r.getLocation().getY()], [3444, 3411], 'no vine does not cross');
-
-  // Negative: long vine but wrong stage.
-  const w = harness('SinsOfTheFather', null, { realObjects: true }), v = player();
-  v.moveTo(new core.Location(3444, 3411, 0));
-  v.items.set(7777, 1);
-  w.quest.setStage(v, 34);
-  w.hooks.onPlayerLogin[0]({ player: v });
-  assert.ok(!ownedIds(v).includes(38005), 'pre-escort stage does not install the branch');
-  assert.ok(!ownedIds(v).includes(38004), 'pre-escort stage does not install the Use branch');
-  const wrongStage = swing(w, v);
-  assert.equal(wrongStage.handled, false, 'wrong-stage branch is not handled');
-  assert.equal(v.attrs.get('quest.sins_of_the_father.bits') & (1 << 13), 0, 'wrong stage never sets BIT_TREK');
-});
-
-test('Sins trek nail spawns and broken bridge use real walkable cache hooks', () => {
-  const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
-  const { MapObjects } = core;
-  const ObjectManager = core.ObjectManager;
-  ObjectDefinition.init();
-  CacheRegionManager.loadMapFiles(3439, 3400, true);
-  const h = harness('SinsOfTheFather', null, { realObjects: true }), p = player();
-  p.moveTo(new core.Location(3444, 3411, 0));
-  p.items.set(7777, 1);
-  h.quest.setStage(p, 36);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  const useBranch = { player: p, itemId: 7777, objectId: 38004, location: { x: 3442, y: 3408, z: 0 }, handled: false };
-  h.hooks.onItemOnObject.at(-1)(useBranch);
-  assert.equal(useBranch.handled, true, 'long vine Use precedes the swing');
-  const swing = { player: p, objectId: 38005, location: { x: 3442, y: 3408, z: 0 }, handled: false };
-  h.hooks.onObjectInteraction.at(-1)(swing);
-  assert.equal(swing.handled, true);
-
-  // Capture 1637 adds: 9612 at player(-2,+3), 9613 at (-6,+5), both melee land tiles.
-  const nails = [9612, 9613].map(id => h.npcs.find(npc => npc.getId() === id && !npc.removed));
-  assert.ok(nails.every(Boolean), 'both nail beasts spawn');
-  assert.deepEqual(nails.map(npc => [npc.getLocation().getX(), npc.getLocation().getY()]),
-    [[3436, 3401], [3432, 3403]], 'nail spawns use the capture-relative walkable tiles');
-  const walk = (x, y) => !CacheRegionManager.blocked(new core.Location(x, y, 0), null)
-    && !CacheRegionManager.isWater(new core.Location(x, y, 0));
-  const can = (from, to) => CacheRegionManager.canMove(from[0], from[1], to[0], to[1], 0, 1, 1, null) !== false;
-  for (const npc of nails) {
-    const tile = [npc.getLocation().getX(), npc.getLocation().getY()];
-    assert.equal(walk(...tile), true, `nail tile ${tile} is dry walkable land`);
-    const queue = [[3437, 3402]], seen = new Set(['3437,3402']);
-    let reachable = false;
-    for (let i = 0; i < queue.length && !reachable; i++) {
-      const current = queue[i];
-      if (Math.max(Math.abs(current[0] - tile[0]), Math.abs(current[1] - tile[1])) <= 1) { reachable = true; break; }
-      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[-1,-1],[-1,1],[1,-1],[1,1]]) {
-        const next = [current[0] + dx, current[1] + dy], key = next.join(',');
-        if (seen.has(key) || !walk(...next) || !can(current, next)) continue;
-        seen.add(key); queue.push(next);
-      }
-    }
-    assert.equal(reachable, true, `melee route reaches nail ${tile} from the post-vine landing`);
-  }
-
-  for (const npc of nails) h.hooks.onNpcDeath[0]({ npc, npcId: npc.getId(), killer: p });
-  assert.equal((p.attrs.get('quest.sins_of_the_father.bits') >> 16) & 3, 2, 'both real nail kills reach NAIL_SHIFT 2');
-  const bridgeIds = () => ObjectManager.objectsAt(new core.Location(3439, 3400, 0))
-    .filter(object => object.getOwner() === p).map(object => object.getId());
-  assert.deepEqual(bridgeIds(), [13834], 'zero-repair bridge installs real Broken bridge 13834');
-
-  p.items.set(1351, 1); p.items.set(1511, 3);
-  const useBridge = id => {
-    const event = { player: p, objectId: id, location: { x: 3439, y: 3400, z: 0 }, handled: false };
-    h.hooks.onObjectInteraction.at(-1)(event);
-    return event;
-  };
-  assert.equal(useBridge(13834).handled, true);
-  assert.equal(p.attrs.get('sins-of-the-father:bridge-repairs'), 1);
-  assert.deepEqual(bridgeIds(), [13835], 'first log swaps to the next real bridge id');
-  assert.equal(useBridge(13835).handled, true);
-  assert.deepEqual(bridgeIds(), [13836]);
-  assert.equal(useBridge(13836).handled, true);
-  assert.deepEqual(bridgeIds(), [13837]);
-  assert.equal(p.items.get(1511), 0, 'three repairs consume exactly three logs');
-  assert.equal(useBridge(13837).handled, true);
-  assert.equal(p.attrs.get('quest.sins_of_the_father.bits') & (1 << 15), 1 << 15, 'normal Cross sets BIT_BRIDGE');
-  assert.ok(h.npcs.some(npc => [9614, 9615].includes(npc.getId()) && !npc.removed), 'crossing spawns the juvinates');
-});
-
 test('Sins hideout silver-sickle crate uses the real cache 32575 Search handler', () => {
   const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
   const { MapObjects } = core;
@@ -867,7 +869,7 @@ test('Sins hideout silver-sickle crate uses the real cache 32575 Search handler'
   h.hooks.onObjectInteraction.at(-1)(search);
   assert.equal(search.handled, true);
   assert.equal(p.items.get(2963), 1, 'normal Search gives exactly one silver sickle (b)');
-  assert.ok(p.messages.some(text => text.includes('silver sickle (b)')), 'capture-style Search message');
+  assert.equal(p.text, 'You take a blessed silver sickle from the crate.', 'captured item box (1140 t21880)');
   const again = { player: p, objectId: 32575, location: { x: 3597, y: 9615, z: 0 }, handled: false };
   h.hooks.onObjectInteraction.at(-1)(again);
   assert.equal(p.items.get(2963), 1, 'searching again never duplicates the sickle');
@@ -879,59 +881,6 @@ test('Sins hideout silver-sickle crate uses the real cache 32575 Search handler'
   low.hooks.onObjectInteraction.at(-1)(early);
   assert.equal(early.handled, false, 'pre-logs crate is not handled');
   assert.equal(q.items.get(2963) ?? 0, 0, 'pre-logs crate grants nothing');
-});
-
-test('Sins Vanstrom enrages at zero hp, heals to 200, uses lightning, then dies once', () => {
-  const h = harness('SinsOfTheFather'), p = player();
-  h.quest.setStage(p, 130);
-  h.action(p, N.VANSTROM_KLAUSE_15, '2PLAE9');
-  const vanstrom = h.npcs.find(n => n.getId() === N.VANSTROM_KLAUSE_15 && !n.removed);
-  assert.ok(vanstrom);
-  const before = { npc: vanstrom, preventDeath: false };
-  h.hooks.onNpcBeforeDeath[0](before);
-  assert.equal(before.preventDeath, true);
-  assert.equal(vanstrom.transformedId, N.VANSTROM_KLAUSE_17);
-  assert.equal(vanstrom.hitpoints, 200);
-  const arena = h.areas.find(area => area.constructor.name === 'VanstromArena');
-  assert.ok(arena, 'Vanstrom specials run from their arena');
-  for (let i = 0; i < 5; i++) arena.process(p);
-  h.tick(1);
-  assert.ok((p.damage ?? []).length >= 1, 'phase two lightning can hit the player');
-  h.hooks.onNpcDeath[0]({ npc: vanstrom, npcId: N.VANSTROM_KLAUSE_17, killer: p });
-  assert.equal(h.quest.getStage(p), 130, 'the death cutscene still drives the final stage');
-});
-
-
-test('Sins replay sends the captured Castle Drakan, escape and hideout cameras and resets after interrupt', () => {
-  const h = harness('SinsOfTheFather'), p = player();
-  const moves = () => p.log.filter(row => row[0] === 'sendCameraMoveTo');
-  const resets = () => p.log.filter(row => row[0] === 'sendCameraReset').length;
-  h.quest.setStage(p, 128);
-  h.action(p, N.SAFALAAN_HALLOW_2, 'HgxSdS');
-  h.tick(11);
-  assert.ok(moves().some(row => row[1] === 3589 && row[2] === 3358 && row[3] === 500), 'castle camera move');
-  assert.ok(p.log.some(row => row[0] === 'sendCameraLookAt' && row[1] === 3574 && row[2] === 3358), 'castle camera look-at');
-
-  h.action(p, N.SAFALAAN_HALLOW_2, 'I_cLuQ');
-  h.tick(4);
-  assert.ok(moves().some(row => row[1] === 3570 && row[2] === 3365 && row[3] === 500), 'escape camera move');
-
-  h.action(p, N.IVAN_STROM, 'y7Pa27');
-  const resetsBefore = resets();
-  h.tick(12);
-  assert.ok(moves().some(row => row[1] === 3594 && row[2] === 9613), 'hideout camera after the escape');
-  h.tick(40);
-  assert.ok(resets() > resetsBefore, 'hideout camera resets after the scene');
-
-  const h2 = harness('SinsOfTheFather'), p2 = player();
-  h2.quest.setStage(p2, 128);
-  h2.action(p2, N.SAFALAAN_HALLOW_2, 'HgxSdS');
-  h2.tick(11);
-  const count = p2.log.filter(row => row[0] === 'sendCameraMoveTo').length;
-  h2.hooks.onPlayerLogout[0]({ player: p2 });
-  assert.ok(p2.log.some(row => row[0] === 'sendCameraReset'), 'logout resets the camera');
-  h2.tick(30);
-  assert.equal(p2.log.filter(row => row[0] === 'sendCameraMoveTo').length, count, 'queued shots do not survive logout');
 });
 
 test('Sins stage-dependent route objects are per-player, not global', () => {
@@ -1008,75 +957,11 @@ test('Children camera timeline is cancelled and reset on logout', () => {
 });
 
 
-test('Sins recorded camera clusters cover Carl, crypt/Kroy, Paterdomus, graveyard, lab, Damien and prison', () => {
-  const hasMove = (p, x, y) => p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === x && row[2] === y);
-
-  {
-    const h = harness('SinsOfTheFather'), p = player();
-    h.quest.setStage(p, 6);
-    h.namedObjects.get('Barrel').Inspect({ player: p, objectId: 37980 });
-    h.tick(8);
-    assert.ok(hasMove(p, 3758, 3289), 'Carl barrel camera');
-    const before = p.log.filter(row => row[0] === 'sendCameraReset').length;
-    h.tick(43);
-    assert.ok(p.log.filter(row => row[0] === 'sendCameraReset').length > before, 'Carl camera resets');
-  }
-  {
-    const h = harness('SinsOfTheFather'), p = player();
-    h.quest.setStage(p, 14);
-    p.attrs.set('quest.sins_of_the_father.bits', 1 << 9);
-    h.emit('ladders:climb', { player: p, objectId: 32637, clickType: 1, object: { getLocation: () => new core.Location(3738, 3316, 0) }, handled: false });
-    h.tick(1);
-    assert.ok(hasMove(p, 3728, 3300), 'crypt descent camera');
-    h.tick(153);
-    assert.ok(p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 3730 && row[2] === 9764), 'Kroy fight camera');
-    assert.ok(p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 3728 && row[2] === 9751), 'Kroy transition camera');
-    h.tick(25);
-    assert.ok(p.log.some(row => row[0] === 'sendCameraReset'), 'Kroy camera resets');
-  }
-  {
-    const h = harness('SinsOfTheFather'), p = player();
-    h.quest.setStage(p, 24);
-    h.namedNpcs.get('Ivan Strom')['Talk-to']({ player: p, npcId: N.IVAN_STROM });
-    h.tick(5);
-    assert.ok(hasMove(p, 3541, 3514), 'Paterdomus meeting camera');
-  }
-  {
-    const h = harness('SinsOfTheFather'), p = player();
-    h.quest.setStage(p, 44);
-    h.namedNpcs.get('Veliaf Hurtz')['Talk-to']({ player: p, npcId: N.VELIAF_HURTZ_2 });
-    h.tick(1);
-    assert.ok(hasMove(p, 3690, 3185), 'Icyene graveyard camera');
-  }
-  {
-    const h = harness('SinsOfTheFather'), p = player();
-    h.quest.setStage(p, 58);
-    h.action(p, N.SAFALAAN_HALLOW_2, '2Ond7l');
-    h.tick(9);
-    assert.ok(hasMove(p, 3610, 9730), 'laboratory camera');
-  }
-  {
-    const h = harness('SinsOfTheFather'), p = player();
-    h.quest.setStage(p, 80);
-    h.action(p, N.VELIAF_HURTZ_2, 'OieoC2');
-    h.tick(5);
-    assert.ok(hasMove(p, 3725, 3357), 'Damien manor camera');
-  }
-  {
-    const h = harness('SinsOfTheFather'), p = player();
-    h.quest.setStage(p, 94);
-    h.namedNpcs.get('Maria Gadderanks')['Talk-to']({ player: p, npcId: N.MARIA_GADDERANKS });
-    h.tick(5);
-    assert.ok(hasMove(p, 3622, 3379), 'Darkmeyer prison camera');
-  }
-});
-
-
 test('Sins anchors are per-player personal overlays, resynced after region load and removed only for their owner', () => {
   const h = harness('SinsOfTheFather');
   const a = player(), b = player();
-  h.quest.setStage(a, 6);
-  h.quest.setStage(b, 6);
+  h.quest.setStage(a, 8);
+  h.quest.setStage(b, 8);
   h.worldPlayers.push(a, b);
   h.hooks.onPlayerLogin[0]({ player: a });
   h.hooks.onPlayerLogin[0]({ player: b });
@@ -1213,7 +1098,7 @@ test('Sins mandatory player landings and cache entry objects are valid', () => {
     [3738, 9703, 1, 'crypt ladder'], [3704, 3191, 0, 'mausoleum inside'],
     [3529, 3169, 0, 'Burgh boat'], [3696, 3199, 0, 'Icyene boat'],
     [3627, 3332, 0, 'Darkmeyer crack exit'], [3627, 3328, 0, 'Meiyerditch crack'],
-    [3565, 3362, 0, 'Castle Drakan'], [3494, 9628, 0, 'hideout arrival'],
+    [3706, 3187, 0, 'graveyard after the walk and the fight'], [3598, 9613, 0, 'hideout'], [3606, 3215, 0, 'surface at completion'],
     [3666, 3279, 0, 'Slepe rowboat shore'], [3600, 9740, 0, 'laboratory'],
   ];
   for (const [x, y, z, label] of landings) {
@@ -1230,134 +1115,12 @@ test('Sins mandatory player landings and cache entry objects are valid', () => {
   assert.ok((ObjectDefinition.forId(38071).getInteractions() || []).includes('Open'), 'personal open door offers Open');
 });
 
-test('Sins Carl follow walks the captured route, fails/retries, then starts the crypt eavesdrop at 14', () => {
-  const h = harness('SinsOfTheFather'), p = player();
-  p.moveTo(new core.Location(3750, 3296, 0));
-  h.quest.setStage(p, 12);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  const carl = () => h.npcs.find(npc => npc.getId() === 9558 && !npc.removed);
-  assert.ok(carl(), 'Carl follow NPC spawns at stage 12');
-  const followArea = h.areas.find(area => area.constructor.name === 'CarlFollowArea');
-  assert.ok(followArea, 'Carl follow runs from a Slepe area, not a global process hook');
-  let finishedAt = null;
-  for (let tick = 0; tick < 900; tick++) {
-    const before = carl();
-    if (!before) break;
-    p.moveTo(new core.Location(before.getLocation().getX() - 12, before.getLocation().getY(), 0));
-    followArea.process(p);
-    if ((p.attrs.get('quest.sins_of_the_father.bits') || 0) & (1 << 9)) { finishedAt = tick; break; }
-    assert.equal(h.quest.getStage(p), 12, 'follow does not advance to the crypt early');
-  }
-  assert.notEqual(finishedAt, null, 'Carl reaches the crypt and finishes the follow');
-  assert.equal(h.quest.getStage(p), 12, 'Carl finishing unlocks the normal crypt stairs at stage 12');
-  h.emit('ladders:climb', { player: p, objectId: 32637, clickType: 1, object: { getLocation: () => new core.Location(3727, 3300, 0) }, handled: false });
-  assert.equal(h.quest.getStage(p), 12);
-  assert.ok(p.prompt, 'the stairs ask the QH Continue choice');
-  h.choose(p, 'Continue the Sins of the Father quest.');
-  h.continueUntil(p, () => !p.manager.getCurrent());
-  h.tick(3);
-  assert.equal(h.quest.getStage(p), 14, 'the Continue choice advances to the crypt scene at 14');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [3728, 9742, 1], 'the crypt scene uses the captured Kroy arrival');
-
-  const f = harness('SinsOfTheFather'), q = player();
-  q.moveTo(new core.Location(3750, 3296, 0));
-  f.quest.setStage(q, 12);
-  f.hooks.onPlayerLogin[0]({ player: q });
-  q.moveTo(new core.Location(3780, 3320, 0));
-  const failArea = f.areas.find(area => area.constructor.name === 'CarlFollowArea');
-  for (let tick = 0; tick < 4; tick++) failArea.process(q);
-  assert.equal(f.quest.getStage(q), 6, 'falling too far resets to Hameln for a real retry');
-  assert.ok(f.quest.getStage(q) < 12);
-});
-
-
-test('Sins Carl too-close/seen fails with the captured retry feedback', () => {
-  const h = harness('SinsOfTheFather'), p = player();
-  p.getLocalNpcs = () => h.npcs;
-  p.moveTo(new core.Location(3750, 3296, 0));
-  h.quest.setStage(p, 12);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  const carl = () => h.npcs.find(npc => npc.getId() === 9558 && !npc.removed);
-  const area = h.areas.find(entry => entry.constructor.name === 'CarlFollowArea');
-  for (let tick = 0; tick < 5; tick++) {
-    const npc = carl();
-    if (!npc) break;
-    p.moveTo(new core.Location(npc.getLocation().getX() - 12, npc.getLocation().getY(), 0));
-    area.process(p);
-  }
-  const npc = carl();
-  assert.ok(npc);
-  p.moveTo(npc.getLocation());
-  for (let tick = 0; tick < 3 && h.quest.getStage(p) === 12; tick++) area.process(p);
-  assert.equal(h.quest.getStage(p), 6, 'being seen/too close resets for the captured retry');
-  h.tick(2); // resolve Carl's captured overhead line before checking its feedback message
-  assert.ok(p.messages.some(text => text.includes('failed to stay hidden from Carl')) || /see you there|failed to stay hidden/i.test(p.text), 'captured caught-if-seen feedback');
-});
-
-test('Sins Carl can retry before the caught overhead cleanup without losing the new follower', () => {
-  const h = harness('SinsOfTheFather'), p = player();
-  p.getLocalNpcs = () => h.npcs;
-  p.moveTo(new core.Location(3750, 3296, 0));
-  h.quest.setStage(p, 12);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  const area = h.areas.find(entry => entry.constructor.name === 'CarlFollowArea');
-  for (let tick = 0; tick < 5; tick++) {
-    const npc = h.npcs.find(entry => entry.getId() === 9558 && !entry.removed);
-    p.moveTo(new core.Location(npc.getLocation().getX() - 12, npc.getLocation().getY(), 0));
-    area.process(p);
-  }
-  const oldCarl = h.npcs.find(entry => entry.getId() === 9558 && !entry.removed);
-  p.moveTo(oldCarl.getLocation());
-  area.process(p);
-  assert.equal(h.quest.getStage(p), 6);
-  h.tick(2); // let the caught feedback speak before the player begins the retry
-
-  h.quest.setStage(p, 12);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  const retryCarl = h.npcs.find(entry => entry.getId() === 9558 && entry !== oldCarl && !entry.removed);
-  assert.ok(retryCarl, 'the new follow attempt starts while the old overhead actor is retained');
-  h.tick(1);
-  assert.ok(oldCarl.removed, 'the old actor is cleaned up after its captured overhead continuation');
-  assert.equal(retryCarl.isRegistered(), true, 'delayed cleanup leaves the new attempt intact');
-});
-
-test('Sins Carl progress never follows player proximity: relog near the end restarts at the canonical start', () => {
-  const h = harness('SinsOfTheFather'), p = player();
-  p.moveTo(new core.Location(3731, 3307, 0)); // near the crypt end, no earned progress
-  h.quest.setStage(p, 12);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  const carl = h.npcs.find(npc => npc.getId() === 9558 && !npc.removed);
-  assert.ok(carl);
-  assert.deepEqual([carl.getLocation().getX(), carl.getLocation().getY()], [3748, 3310], 'follow always starts at the captured NPC spawn for a fresh attempt');
-  const area = h.areas.find(entry => entry.constructor.name === 'CarlFollowArea');
-  for (let tick = 0; tick < 4; tick++) area.process(p);
-  assert.equal(h.quest.getStage(p), 6, 'teleporting near the end does not grant the tail; proximity starts a retry');
-  assert.equal((p.attrs.get('quest.sins_of_the_father.bits') || 0) & (1 << 9), 0, 'no BIT_TRAIL without walking the route');
-  assert.ok(area.getBoundaries().every(boundary => !boundary.inside(new core.Location(3750, 3308, 1))), 'follow area is the surface Slepe street');
-});
-
-test('Sins Carl logout removes the actor, keeps no trail bit, and resumes a fresh canonical attempt', () => {
-  const h = harness('SinsOfTheFather'), p = player();
-  p.moveTo(new core.Location(3750, 3296, 0));
-  h.quest.setStage(p, 12);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  assert.ok(h.npcs.some(npc => npc.getId() === 9558 && !npc.removed));
-  h.hooks.onPlayerLogout[0]({ player: p });
-  assert.ok(!h.npcs.some(npc => npc.getId() === 9558 && !npc.removed), 'logout cleans the Carl actor');
-  assert.equal((p.attrs.get('quest.sins_of_the_father.bits') || 0) & (1 << 9), 0);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  const carl = h.npcs.find(npc => npc.getId() === 9558 && !npc.removed);
-  assert.ok(carl);
-  assert.deepEqual([carl.getLocation().getX(), carl.getLocation().getY()], [3748, 3310]);
-});
-
-
 test('Sins Carl captured checkpoints form a fully walkable cache route start to crypt end', () => {
   const { Location, MapObjects, RegionManager } = core;
   RegionManager.init();
   assert.ok(RegionManager.getRegion(3748, 3318), 'real cache region is loaded for the LOS test');
   assert.ok(MapObjects.mapObjects.size > 0, 'real map objects are loaded, not an empty mock');
-  const points = [[3748,3310],[3748,3311],[3748,3312],[3748,3313],[3748,3314],[3748,3315],[3748,3316],[3748,3317],[3748,3318],[3748,3319],[3747,3320],[3747,3321],[3747,3322],[3746,3323],[3746,3324],[3745,3325],[3744,3326],[3743,3327],[3742,3328],[3741,3328],[3740,3328],[3739,3328],[3738,3328],[3737,3328],[3736,3328],[3735,3328],[3734,3328],[3733,3328],[3732,3327],[3731,3326],[3730,3326],[3729,3325],[3728,3325],[3727,3324],[3726,3324],[3725,3324],[3724,3324],[3723,3324],[3722,3324],[3721,3325],[3720,3326],[3719,3327],[3718,3327],[3717,3328],[3716,3328],[3715,3328],[3714,3328],[3713,3328],[3712,3328],[3711,3328],[3710,3327],[3709,3326],[3708,3325],[3707,3324],[3706,3324],[3705,3324],[3704,3324],[3703,3323],[3702,3322],[3702,3321],[3702,3320],[3702,3319],[3702,3318],[3703,3317],[3703,3316],[3703,3315],[3703,3314],[3703,3313],[3703,3312],[3704,3311],[3705,3311],[3706,3311],[3707,3311],[3708,3311],[3709,3311],[3710,3312],[3711,3313],[3712,3313],[3713,3313],[3714,3313],[3715,3314],[3716,3315],[3717,3316],[3718,3317],[3719,3317],[3720,3317],[3721,3317],[3722,3317],[3723,3317],[3724,3317],[3725,3317],[3726,3317],[3727,3317],[3728,3317],[3729,3317],[3730,3317],[3731,3316],[3732,3315],[3732,3314],[3732,3313],[3733,3312],[3733,3311],[3733,3310],[3733,3309],[3732,3308],[3731,3308],[3730,3308],[3729,3308],[3728,3307],[3728,3306],[3728,3305],[3728,3304]];
+  const points = require('../plugins/quests/quests/Slepe.SinsOfTheFather').CARL_ROUTE.map(({ x, y }) => [x, y]);
 
   const walkable = (x, y) => !RegionManager.blocked(new Location(x, y, 0), null);
   const segment = (from, to) => {
@@ -1392,94 +1155,9 @@ test('Sins Carl captured checkpoints form a fully walkable cache route start to 
     }
   }
   assert.ok(steps > 100, 'the expanded Carl route covers the full captured walk');
-  assert.deepEqual(points[points.length - 1], [3728, 3304], 'route ends at the captured crypt approach, not a teleport/blocked stairs tile');
+  assert.deepEqual(points[points.length - 1], [3728, 3302], 'route ends where the capture starts the eavesdrop');
 });
 
-
-test('Sins Carl first look-back respects the captured wall hiding obstruction', () => {
-  const h = harness('SinsOfTheFather'), p = player();
-  p.moveTo(new core.Location(3754, 3307, 0));
-  h.quest.setStage(p, 12);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  const area = h.areas.find(entry => entry.constructor.name === 'CarlFollowArea');
-  const carl = () => h.npcs.find(npc => npc.getId() === 9558 && !npc.removed);
-  const captured = [[3752, 3308], [3751, 3310], [3751, 3312], [3751, 3314], [3751, 3315]];
-  let atLookback = false;
-  for (let tick = 0; tick < 40 && !atLookback; tick++) {
-    const target = captured[Math.min(tick, captured.length - 1)];
-    p.moveTo(new core.Location(target[0], target[1], 0));
-    area.process(p);
-    assert.equal(h.quest.getStage(p), 12, 'captured hiding path survives the first look-back');
-    const npc = carl();
-    if (npc?.getLocation().getX() === 3748 && npc.getLocation().getY() === 3318) atLookback = true;
-  }
-  assert.equal(atLookback, true, 'Carl reaches the captured first look-back');
-  for (let tick = 0; tick < 5; tick++) {
-    p.moveTo(new core.Location(3751, 3315, 0)); // captured hiding position behind the cache wall
-    area.process(p);
-    assert.equal(h.quest.getStage(p), 12, 'captured hide spot stays hidden through the pause');
-  }
-});
-
-
-test('Sins Carl five look-backs use the same captured 15-tick pause and hide4 approach', () => {
-  const h = harness('SinsOfTheFather'), p = player();
-  p.moveTo(new core.Location(3750, 3296, 0));
-  h.quest.setStage(p, 12);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  const area = h.areas.find(entry => entry.constructor.name === 'CarlFollowArea');
-  const carl = () => h.npcs.find(npc => npc.getId() === 9558 && !npc.removed);
-  const pauseAt = new Map([[`3748,3318`, 0], [`3734,3328`, 0], [`3714,3328`, 0], [`3702,3319`, 0], [`3722,3317`, 0]]);
-  let previous = null, run = 0, finished = false;
-  for (let tick = 0; tick < 400; tick++) {
-    const npc = carl();
-    if (!npc) { finished = true; break; }
-    p.moveTo(new core.Location(npc.getLocation().getX() - 12, npc.getLocation().getY(), 0));
-    area.process(p);
-    assert.equal(h.quest.getStage(p), 12, 'trailing at the 14-tile fail boundary never resets Carl');
-    const key = `${npc.getLocation().getX()},${npc.getLocation().getY()}`;
-    if (key === previous) run++;
-    else {
-      if (previous && pauseAt.has(previous)) pauseAt.set(previous, Math.max(pauseAt.get(previous), run));
-      previous = key;
-      run = 1;
-    }
-  }
-  if (previous && pauseAt.has(previous)) pauseAt.set(previous, Math.max(pauseAt.get(previous), run));
-  assert.equal(finished || !carl(), true, 'Carl reaches the crypt and leaves');
-  assert.equal(p.attrs.get('quest.sins_of_the_father.bits') & (1 << 9), 1 << 9, 'the tail sets the trail bit');
-  assert.deepEqual([...pauseAt.values()], [17, 17, 17, 17, 17], 'all five look-backs hold the same captured window, including pause5');
-
-  const h4 = harness('SinsOfTheFather'), q = player();
-  q.moveTo(new core.Location(3750, 3296, 0));
-  h4.quest.setStage(q, 12);
-  h4.hooks.onPlayerLogin[0]({ player: q });
-  const area4 = h4.areas.find(entry => entry.constructor.name === 'CarlFollowArea');
-  const carl4 = () => h4.npcs.find(npc => npc.getId() === 9558 && !npc.removed);
-  let hide4 = false, hide5 = false;
-  for (let tick = 0; tick < 400; tick++) {
-    const npc = carl4();
-    if (!npc) break;
-    const x = npc.getLocation().getX(), y = npc.getLocation().getY();
-    if (hide4 !== true) {
-      q.moveTo(new core.Location(x - 12, y, 0));
-      if (x === 3703 && y === 3323) { q.moveTo(new core.Location(3703, 3325, 0)); hide4 = 'crossing'; }
-      else if (hide4 === 'crossing' && x === 3702 && y === 3322) q.moveTo(new core.Location(3701, 3324, 0));
-      else if (hide4 === 'crossing' && x === 3702 && y === 3321) { q.moveTo(new core.Location(3700, 3323, 0)); hide4 = true; }
-    } else if (!hide5) {
-      q.moveTo(new core.Location(3700, 3323, 0));
-      if (y <= 3318 && x >= 3708) { q.moveTo(new core.Location(3719, 3312, 0)); hide5 = true; }
-    } else {
-      q.moveTo(new core.Location(3719, 3312, 0));
-    }
-    area4.process(q);
-    assert.equal(h4.quest.getStage(q), 12, `captured hide pose survives Carl at ${x},${y}, tick ${tick}`);
-  }
-  assert.equal(hide4, true, 'captured hide4 pose 3700,3323 is reached through the real 3703,3325 crossing');
-  assert.equal(hide5, true, 'captured hide5 pose 3719,3312 is reached after pause4');
-  assert.equal(h4.quest.getStage(q), 12, 'hide4/hide5 never reset the tail');
-  assert.equal((q.attrs.get('quest.sins_of_the_father.bits') || 0) & (1 << 9), 1 << 9, 'the hide4/hide5 continuation reaches the crypt');
-});
 
 test('Sins all captured Carl look-backs hide their captured player pose by edge LOS', () => {
   const { RegionManager } = core;

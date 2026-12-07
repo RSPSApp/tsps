@@ -4,11 +4,13 @@ import { CacheIndex } from "../../rs/cache/CacheIndex";
 import { CacheSystem } from "../../rs/cache/CacheSystem";
 import { BitmapFont } from "../../rs/font/BitmapFont";
 import { ClientState } from "../../game/ClientState";
-import { getCanvasCssSize, isLowEndDevice, isTouchDevice } from "../../common/utils/DeviceUtil";
+import { getCanvasCssSize, isTouchDevice } from "../../common/utils/DeviceUtil";
+import { getPerformancePolicy } from "../../game/performance/PerformancePolicy";
 import { mobileHudScale } from "../../game/widgets/MobileHudLayout";
 import { getUiScale } from "../UiScale";
 import { FONT_BOLD_12, FONT_VERDANA_13 } from "../fonts";
 import { getChooseOptionMenuRect } from "../../widgets/gl/choose-option";
+import { clickCrossOverlay } from "../ClickCross";
 import { MINIMAP_REFRESH_MS, minimapSignature } from "../../widgets/gl/minimapSignature";
 
 import { GLRenderer } from "../../widgets/gl/renderer";
@@ -84,6 +86,22 @@ export type OverlayRedrawPlan = {
     /** Where the changed overlays were and will be, when every one of them could say. */
     dirtyRects: DirtyRect[];
 };
+
+/** The Welcome Screen ("Click here to play"), shown as the root interface after login. */
+const WELCOME_SCREEN_GROUP_ID = 378;
+
+/**
+ * The overlays to draw under this root interface. The Welcome Screen hides the scene, which
+ * natively it covers; the overlays that draw over the scene and under interfaces (ground item
+ * labels, NPC highlights, tile markers) would show around its widgets, so they wait for the game.
+ */
+export function overlaysForRootInterface<T extends { drawBelowWidgets?: boolean }>(
+    overlays: readonly T[],
+    rootInterface: number,
+): T[] {
+    if (rootInterface !== WELCOME_SCREEN_GROUP_ID) return [...overlays];
+    return overlays.filter((overlay) => overlay.drawBelowWidgets !== true);
+}
 
 /**
  * Decides how the overlays' changes since the last pass redraw. Polls every overlay's
@@ -595,12 +613,13 @@ export class WidgetsOverlay implements Overlay {
     private lastDrawMouse = -1;
 
     private getOverlayRenderSize(): { width: number; height: number } {
-        // Low-end: clientWidth/getBoundingClientRect force layout every frame; the host
-        // size only changes on resize, so re-read at most twice a second.
-        if (isLowEndDevice) {
+        // Low/Medium can cache the measured size: clientWidth/getBoundingClientRect force
+        // layout every frame, and the host size only changes on resize.
+        const cacheMs = getPerformancePolicy().hudSizeCacheMs;
+        if (cacheMs > 0) {
             const now = performance.now();
             const c = this.sizeCache;
-            if (c && c.w === this.app.width && c.h === this.app.height && now - c.at < 500) return c.size;
+            if (c && c.w === this.app.width && c.h === this.app.height && now - c.at < cacheMs) return c.size;
             const size = this.computeOverlayRenderSize();
             this.sizeCache = { w: this.app.width, h: this.app.height, at: now, size };
             return size;
@@ -849,14 +868,15 @@ export class WidgetsOverlay implements Overlay {
             return;
         }
 
-        // Low-end: cap HUD redraws at ~25/s, while frame-synchronized input still
-        // reaches the persistent targets on every frame.
-        if (isLowEndDevice) {
+        // Low/Medium can cap HUD redraws, while frame-synchronized input still reaches the
+        // persistent targets on every frame.
+        const hudMaxHz = getPerformancePolicy().hudMaxHz;
+        if (hudMaxHz > 0) {
             const now = performance.now();
             const im: any = this.ctx.getGameContext?.()?.osrsClient?.inputManager;
             const mouse = im ? ((im.mouseX | 0) << 16) | (im.mouseY | 0) : 0;
             const urgent = (this.app.gl.canvas as any)?.__ui?.menu?.open || mouse !== this.lastDrawMouse;
-            if (!urgent && this.hasPresentedFrame && now - this.lastDrawAt < 40) {
+            if (!urgent && this.hasPresentedFrame && now - this.lastDrawAt < 1000 / hudMaxHz) {
                 processWidgetUiInput(this.glRenderer, im);
                 return;
             }
@@ -865,9 +885,18 @@ export class WidgetsOverlay implements Overlay {
         }
 
         // A plugin may supply an alternate gameframe (e.g. the classic 317 frame).
-        const gameFrame = this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.activeGameFrame?.();
-        const allWidgetOverlays: WidgetOverlay[] =
-            this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.widgetOverlays?.() ?? [];
+        const plugins = this.ctx.getGameContext?.()?.osrsClient?.clientPlugins;
+        const uiScalingMode = plugins?.hdSettings?.()?.uiScalingMode ?? "HYBRID";
+        if (this.glRenderer.setUiScalingMode(uiScalingMode)) {
+            this.hasPresentedFrame = false;
+            this.rootSetChanged = true;
+        }
+        const gameFrame = plugins?.activeGameFrame?.();
+        // The click cross goes last: over the interfaces and every plugin overlay, under the menu.
+        const allWidgetOverlays: WidgetOverlay[] = overlaysForRootInterface([
+            ...(this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.widgetOverlays?.() ?? []),
+            clickCrossOverlay,
+        ], this.ctx.getWidgetManager?.()?.rootInterface ?? -1);
         // Below-widget overlays draw first in a full pass; the rest draw in or above the tree.
         const belowWidgetOverlays = allWidgetOverlays.filter((overlay) => overlay.drawBelowWidgets === true);
         const widgetOverlays = allWidgetOverlays.filter(

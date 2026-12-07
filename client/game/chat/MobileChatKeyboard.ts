@@ -20,11 +20,18 @@ export class MobileChatKeyboard {
     private input?: HTMLInputElement;
     private open = false;
     private lastValue = "";
+    /** True around the deliberate blur() in focusInput(true), so the blur handler does not reset. */
+    private refocusing = false;
 
     constructor(private readonly deps: MobileChatKeyboardDeps) {}
 
     get isOpen(): boolean {
         return this.open;
+    }
+
+    /** Script 2251 hides the keyboard when varc 1226 is 1; the chat button is a toggle. */
+    get toggleWillClose(): boolean {
+        return this.deps.varManager.getVarcInt(OSM_CHAT_KEYBOARD) === 1;
     }
 
     show(hint: string = "", keyboardType: number = 0): void {
@@ -40,9 +47,9 @@ export class MobileChatKeyboard {
     }
 
     /**
-     * Focus from the touchend of the chatbox input line. A server-run search may already have
-     * focused the input outside a gesture, which iOS accepts without opening the keyboard;
-     * blurring first makes the in-gesture focus show it.
+     * Focus from a user activation (the tap's touchend or its compatibility click). A server-run
+     * search may already have focused the input outside a gesture, which iOS accepts without
+     * opening the keyboard; blurring first makes the in-gesture focus show it.
      */
     showFromGesture(): void {
         if (!this.canShow()) return;
@@ -69,9 +76,12 @@ export class MobileChatKeyboard {
         const input = this.input;
         if (!input) return;
         if (force && document.activeElement === input) {
+            this.refocusing = true;
             try {
                 input.blur();
-            } catch {}
+            } catch {} finally {
+                this.refocusing = false;
+            }
         }
         try {
             input.focus({ preventScroll: true });
@@ -117,6 +127,11 @@ export class MobileChatKeyboard {
                 event.preventDefault();
                 this.deps.inputManager.enqueueOsrsKeyPress(OSRS_KEY_ENTER, "Enter");
             }
+        });
+        // iOS's Done blurs the input without running hide(); reset the toggle's varc so the next
+        // tap on a search field still counts as "will show" rather than "will close".
+        input.addEventListener("blur", () => {
+            if (!this.refocusing) this.deps.varManager.setVarcInt(OSM_CHAT_KEYBOARD, 0);
         });
         document.body.appendChild(input);
         this.input = input;

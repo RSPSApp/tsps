@@ -21,7 +21,9 @@ QuestRuntime.getRegisteredQuests = () => quests;
 
 let core;
 let grown = [];
+const travelled = [];
 let loginHook = null;
+let houseTreeBuilt = false;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -36,6 +38,8 @@ before(async () => {
     onPlayerLogin: (hook) => { loginHook = hook; },
     emitCustomEvent: (name, request) => {
       if (name === "spirit-trees:grown") request.patches.push(...grown);
+      if (name === "spirit-trees:travelled") travelled.push(request);
+      if (name === "construction:spirit-tree") Object.assign(request, { owns: houseTreeBuilt, built: houseTreeBuilt, location: "Rimmington" });
     },
   };
   SpiritTrees.register(api);
@@ -202,6 +206,33 @@ test("a grown, checked spirit tree patch is offered, and lands where the capture
   choose(visit, 187, 3, 6);
   runTicks(visit, 2);
   assert.ok(visit.ticks.flat().includes("move 3058,3257,0"));
+  grown = [];
+});
+
+test("a trip says whether it left one grown tree for another (Leagues: between two trees you've grown)", () => {
+  quests = [{ name: "Tree Gnome Village", isComplete: () => true }];
+  grown = [{ x: 3059, y: 3257, z: 0 }, { x: 1693, y: 3542, z: 0 }]; // Port Sarim, Hosidius
+  travelled.length = 0;
+  const visit = traveller([3058, 3257, 0]);
+  SpiritTrees._test.travelOption({ player: visit.player, object: tree(3059, 3257) });
+  choose(visit, 187, 3, 9); // Hosidius
+  runTicks(visit, 4);
+  const elsewhere = traveller([3185, 3508, 0]); // the Grand Exchange tree
+  SpiritTrees._test.travelOption({ player: elsewhere.player, object: tree(3184, 3509) });
+  choose(elsewhere, 187, 3, 9);
+  runTicks(elsewhere, 4);
+  assert.deepEqual(travelled.map(({ planted, fromPlanted }) => ({ planted, fromPlanted })),
+    [{ planted: true, fromPlanted: true }, { planted: true, fromPlanted: false }]);
+  // From the tree built in the player's own house to a grown patch counts.
+  houseTreeBuilt = true;
+  travelled.length = 0;
+  const home = traveller([1900, 5700, 0]);
+  home.player.getPrivateArea = () => ({ owner: home.player });
+  SpiritTrees._test.travelOption({ player: home.player, object: tree(1900, 5701) });
+  choose(home, 187, 3, 9);
+  runTicks(home, 4);
+  assert.deepEqual(travelled.map(({ planted, fromPlanted }) => ({ planted, fromPlanted })), [{ planted: true, fromPlanted: true }]);
+  houseTreeBuilt = false;
   grown = [];
 });
 

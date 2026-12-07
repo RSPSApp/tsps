@@ -59,7 +59,8 @@ function rollNest(core) {
   return roll < 92 ? ids.BIRD_NEST_5 : ids.BIRD_NEST_6;
 }
 
-function tradeMoleParts(core, event) {
+function tradeMoleParts(api, event) {
+  const { core } = api;
   if (!TRADE_STEPS.has(event.stepId) || !isWyson(core, event)) return;
   event.handled = true;
   // Membership may change while the dialogue is open.
@@ -81,11 +82,14 @@ function tradeMoleParts(core, event) {
   // Each immaculate skin's nests need four slots beyond its own. Ours: skins with no room stay
   // (live hands out nest boxes instead, not implemented).
   const traded = immaculateSlots.slice(0, Math.floor(inventory.getFreeSlots() / (IMMACULATE_NESTS - 1)));
+  const claws = partSlots.filter((slot) => items[slot].getId() === core.ItemIdentifiers.MOLE_CLAW).length;
   // Live takes the parts out, then the nests fill the first free slots.
   for (const slot of [...partSlots, ...traded]) inventory.deleteAtSlot(slot, 1, false);
   const nests = partSlots.length + traded.length * IMMACULATE_NESTS;
   for (let n = 0; n < nests; n++) inventory.add(new core.Item(rollNest(core), 1), false);
   inventory.refreshItems();
+  // `wyson:mole-claws-traded` { player, amount }: mole claws handed to Wyson (skins not counted).
+  if (claws > 0) api.emitCustomEvent("wyson:mole-claws-traded", { player: event.player, amount: claws });
   if (traded.length < immaculateSlots.length) event.player.sendMessage(NO_ROOM_MESSAGE);
 }
 
@@ -129,6 +133,6 @@ module.exports = {
     api.onNpcDialogueVariant(selectVariant.bind(null, api.core));
     api.onNpcDialogueCondition(dialogueCondition.bind(null, api.core));
     api.onCustomEvent("npc-dialogue:action", sellWoad.bind(null, api.core));
-    api.onCustomEvent("npc-dialogue:action", tradeMoleParts.bind(null, api.core));
+    api.onCustomEvent("npc-dialogue:action", tradeMoleParts.bind(null, api));
   },
 };

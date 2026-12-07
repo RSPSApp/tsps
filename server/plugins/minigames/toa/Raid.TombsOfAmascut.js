@@ -227,8 +227,9 @@ function onADiet(event) {
     event.allow = false;
     return;
   }
-  // Wiki: no food at all, honey locusts included (the spirit and the paths stop giving them).
-  if (raid.settings.isActive("ON_A_DIET")) {
+  // Wiki: no food at all, honey locusts included (the spirit and the paths stop giving them). The
+  // one exception is Grid Master's corrupted shark (Wiki "Corrupted shark").
+  if (raid.settings.isActive("ON_A_DIET") && event.itemId !== Shared.core().CacheDefinitions.getObjId("event_corrupted_shark")) {
     event.player.sendMessage("You've been prevented from consuming food within the Tombs of Amascut.");
     event.allow = false;
     return;
@@ -346,4 +347,4 @@ module.exports = function registerTombsRaid(api) {
   api.onCustomEvent("toa:in-tombs", answerInTombs);
 };
 
-Object.assign(module.exports, { collectionLogCount });
+Object.assign(module.exports, { collectionLogCount, onADiet });

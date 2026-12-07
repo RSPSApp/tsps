@@ -2,24 +2,117 @@
 quest: Clock Tower
 key: clock_tower
 status: passed
-tested: 2026-10-23
+tested: 2026-11-29
 tester: agent
-model:
-commit:
-cache: osrs-241_2026-10-20
-start: checkpoint
-travel:
+model: claude-opus-5-5
+commit: 86530be4d
+cache: osrs-242_2026-11-03
+start: fresh
+travel: travel_to
 ---
 
 # Clock Tower
 
-From a saved stage-3 checkpoint the black and white cogs were placed naturally and Kojo completed the quest. Rewards were not duplicated on repeat or relog.
+Rebuilt from a whole live run: the user's rsprox capture, revision 242, local recording 1002024 in
+the osrs-captures index (ticks 10796-11566, varp 10 `cogquest` 0 -> 8). The plugin is
+`server/plugins/quests/quests/ClockTower.Quest.js`; the words are the "Clock Tower" and "Brother
+Kojo" transcript pages. The latest playthrough is under Runs.
+
+## What live sends
+
+Ticks are the capture's.
+
+- **State.** Varp 10 goes 0, 1 (10849), 2 (10997, red), 3 (11206, blue), 4 (11332, black), 5 (11522,
+  white), 8 (11560, the reward). Nothing else is sent for which cogs are placed, the black cog's cooling
+  or the poisoned rats; tsps keeps those in the `quest.clock_tower.bits` attribute.
+- **The start** (10796-10854): Kojo's lines as the transcript has them ("Oh, thank you kindly!"), the menu
+  "Start the Clock Tower quest?" `Yes.|No.`. Varp 10 -> 1 and "You've started a new quest: Clock Tower"
+  come as "Well, I'll do my best." is continued, the same tick his "Thank you again! ..." line opens; not
+  when "Yes." is picked. The chathead animations of every line are in
+  `server/plugins/quests/data/chathead-animations.json`.
+- **Ladders and stairs.** Every cellar ladder lands on the tile across from where the player stood, 6400
+  tiles north or south: the tower's (2566,3242 from 2566,3243 to 2566,9643; back up from 2566,9641 to
+  2566,3241), Brother Cedric's (2621,3261 to 2621,9660), the blue cog cell's (2572,9631 to 2572,3232) and
+  the white cog room's (2575,9655 from 2576,9655 to 2576,3255; a loc-teleports entry). Climb-down plays
+  `human_pickupfloor`, Climb-up `human_reachforladder`, 3 ticks to the move. The tower's stairs land on
+  fixed tiles: up from the ground floor at 2571,3241,1; down from the first floor at 2572,3242,0; up from
+  it at 2571,3241,2; down from the top at 2572,3242,1. tsps lands within a tile of these, which the loc
+  teleport sync counts as the same landing (docs/loc-teleports.md).
+- **Cogs.** The four cogs and the rat poison are ground spawns (red 2583,9613; blue 2574,9633; black
+  2613,9639; white 2577,9655 in the capture, 2578,9655 on the Wiki, which tsps keeps; rat poison
+  2564,9662). Taken ones were back 91 ticks later (blue 11143 -> 11234, rat poison 11377 -> 11468); tsps
+  keeps the Wiki import's 100. Using a cog on its spindle: "The cog fits perfectly." and the next stage,
+  red on the ground floor (2568,3243), blue on the first floor (2569,3240,1), white on the top floor
+  (2567,3241,2), black in the cellar (2570,9642).
+- **The black cog** (11288-11293): Take with a bucket of water opens the message box "You pour water over
+  the cog. It quickly cools down enough to take."; as it is continued the cog is taken (`pick2`) and the
+  bucket is empty, in its own slot.
+- **The blue cog cell's wall** (11135-11139): Push on secretdoor2 (2575,9631) puts inviswall on its tile
+  and inactivesecretdoor2 on 2576,9631, `scrape` (2410); the player steps on to 2575,9631 the same tick
+  and the wall is back two ticks later.
+- **The rat cage** (11405-11408): Pull on ctlevera (2591,9661, from its own tile) plays
+  `lever_switch_up_down` and `lever` (2400) two ticks after arriving, puts ctlevera2 in its place and
+  opens the cage gate: ctratgatea at 2595,9657 goes, inactiveprisondoor 1548 is put on 2596,9657.
+- **The trough** (11414-11464): rat poison on the trough (2586,9654) sends four game messages on arrival:
+  "The rats swarm towards the poisoned food...", "... and devour it hungrily.", "You see them smashing
+  against the gates in a panic.", "They seem to be dying." The rats walk to the trough, then on towards
+  the white cog room's gate; each plays `giant_rat_update_death` (4935) 11 to 13 ticks after the messages,
+  is gone 3 ticks later and back on its spawn tile 24 ticks after that.
+- **The unhinged gate** (11457-11469): Go-through on ctratgatec (2579,9656), standing on its tile: the
+  message box "The death throes of the rats seem to have shaken the door loose of its hinges. You pick it
+  up and go through." As it is continued: inviswall on the gate's tile, inactiveprisondoor on 2578,9656,
+  `iron_door_open` (71), the player walks west, and the gate is back two ticks later.
+- **The end** (11537-11566): "I have replaced all the cogs!", Kojo's two lines; as the second is continued
+  varp 10 5 -> 8, "Congratulations, you've completed a quest: Clock Tower", jingle 152 and the scroll:
+  "You have completed Clock Tower!", the black cog at 78,125, "1 Quest Point", "1,000 Firemaking XP",
+  "500 Coins". Closing it opens the quest rating box (983), which tsps does not have yet.
+
+## Not from the capture
+
+- Kojo between cogs, after the quest and with a chart and sextant; the "No." answer (Transcript:Clock
+  Tower, Transcript:Brother Kojo).
+- The black cog without water: "The cog is red hot from the flames. You cannot pick it up." in a message
+  box (Transcript:Clock Tower). Ice gloves or smiths gloves (i) worn take the water's branch, as the
+  transcript's condition reads; a jug of water works like the bucket, and the bucket used on the cog
+  like Take (Black cog, Clock Tower).
+- The gate before the poison: "This door does not seem to be openable." (Transcript:Clock Tower).
+- Duplicates before completion and none after (the four cog pages).
+- The cage gate's own Open (not recorded): from outside "The door doesn't seem to open from here..."
+  (2004 wording, ours); from inside it opens as lever A does and lever A goes up with it. Left as an
+  ordinary Doors gate it let players in without the lever and put lever and gate out of step.
+- Ours, from the 2004 script wording, with no OSRS source: "The cog doesn't seem to fit.", "You have
+  already placed a cog here.", "The cogs are too heavy to carry more than one at a time.", "You must speak
+  to Brother Kojo to begin this quest.", "You have already completed this quest."; a full pack refused
+  before the black cog's box; lever A pulled back down shuts the cage; lever B only moves itself.
+
+## Recorded differences
+
+- The gate's box: the recording says "loose of its hinges", the transcript "loose its hinges"; tsps
+  shows the transcript's (the Wiki wins on stated text).
+- The white cog lies at 2577,9655 in the recording, 2578,9655 on the Wiki.
 
 ## Findings
 
+- **fixed** Open on the rat cage gate (37) bypassed the lever and left lever and gate out of step; the
+  quest owns the gate now (feat/quest-clock-tower).
+- **open** The Firemaking level-up from the reward is sent with the scroll; live sends it after the scroll
+  and the quest rating box (983, not in tsps) are closed.
 - **fixed** An earlier attempt stopped at stage 3; cog handling, shared lever, trough scope and white-ladder surface exit were then fixed.
 
 ## Runs
+
+### 2026-11-29 · agent · claude-opus-5-5
+
+- **Start:** fresh account, 50 melee stats, rune gear, a bucket of water, stamina potions and lobsters;
+  placed by Brother Kojo with `::tele` (the only teleport).
+- **Route:** every ladder, the stairs, the cell's wall, the lever, the trough and the gate through their
+  normal options with `travel_to`/`walk_to`; off-route tries: wrong spindles, two cogs, the gate before the
+  poison, the black cog without water.
+- **Result:** varp 10 0, 1 (on "Well, I'll do my best."), 2, 3, 4, 5, 8; 1 QP, 500 coins, 1,000 Firemaking
+  XP, once. Kojo after the quest, relog (varp 10 = 8, Quest Helper FINISHED), offline save checked.
+- **Found:** the cage gate bypass (fixed, above).
+- **Not checked:** a full pack at the black cog or the reward, the quest scroll and Quest Helper overlay
+  visually; the dungeon's ogres were not fought.
 
 ### 2026-10-23 · agent · model not recorded
 

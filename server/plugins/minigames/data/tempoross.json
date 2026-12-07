@@ -103,7 +103,7 @@
     "impactDelay": 100,
     "untetherAfterWave": 2
   },
-  "damage": { "raw": 100, "cooked": 150, "crystallised": 100, "poolMax": 120 },
+  "damage": { "raw": 100, "cooked": 150, "crystallised": 100, "poolMin": 80, "poolMax": 120 },
   "points": {
     "fish": 5, "cook": 10, "loadRaw": 20, "loadCrystallised": 20, "loadCooked": 65,
     "repair": 40, "douse": 40, "wave": 10, "scatter": 55, "max": 32000,

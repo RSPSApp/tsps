@@ -62,7 +62,7 @@ function inventory(contents) {
       const held = self.getAmount(item.getId());
       return held > 0 && core.ItemDefinition.forId(item.getId()).isStackable()
         ? Math.min(item.getAmount(), 2 ** 31 - 1 - held)
-        : self.getFreeSlots() > 0 ? item.getAmount() : 0;
+        : self.getFreeSlots() > 0 ? Math.min(item.getAmount(), 2 ** 31 - 1) : 0;
     },
     full() { return self; },
     getItems: () => slots.map((item) => item ?? new core.Item(-1, 0)),
@@ -74,8 +74,10 @@ function inventory(contents) {
     addItem(item) {
       const stack = core.ItemDefinition.forId(item.getId()).isStackable();
       const existing = stack && slots.find((slot) => slot?.getId() === item.getId());
-      if (existing) existing.setAmount(existing.getAmount() + item.getAmount());
-      else for (let n = 0; n < (stack ? 1 : item.getAmount()); n++) slots[slots.indexOf(null)] = new core.Item(item.getId(), stack ? item.getAmount() : 1);
+      // Trim like ItemContainer.add: a stack caps at 2^31-1 and a non-stackable item takes one slot.
+      if (existing) existing.setAmount(Math.min(2 ** 31 - 1, existing.getAmount() + item.getAmount()));
+      else if (stack && slots.includes(null)) slots[slots.indexOf(null)] = new core.Item(item.getId(), Math.min(item.getAmount(), 2 ** 31 - 1));
+      else for (let n = 0; n < item.getAmount() && slots.includes(null); n++) slots[slots.indexOf(null)] = new core.Item(item.getId(), 1);
       return self;
     },
     deleteNumber(id, amount) {
@@ -743,6 +745,44 @@ test("crystal grinding can reuse the consumed shard slot or an existing dust sta
   }
 });
 
+test("grinding keeps going in a full inventory that already holds the product (issue 6895)", () => {
+  const who = player([
+    ["pestle_and_mortar"], ["chocolate_bar"], ["chocolate_bar"], ["chocolate_dust"],
+    ...Array(24).fill(["unicorn_horn"]),
+  ]);
+  assert.equal(who.inv.getFreeSlots(), 0);
+  use(who, "pestle_and_mortar", "chocolate_bar");
+  assert.equal(who.inv.count("chocolate_dust"), 2);
+  assert.equal(who.inv.count("chocolate_bar"), 1);
+  ticks(2);
+  assert.equal(who.inv.count("chocolate_dust"), 3);
+  assert.equal(who.inv.count("chocolate_bar"), 0);
+  core.TaskManager.cancelTasks(who.getIndex());
+});
+
+test("a whole-stack grind beside a near-full product stack keeps the ingredient", () => {
+  const cases = [
+    { ingredient: "prif_crystal_shard", product: "prif_crystal_shard_crushed", stack: 5, existing: 2 ** 31 - 3, request: 5 },
+    { ingredient: "nihil_shard", product: "nihil_dust", stack: 1, existing: 2 ** 31 - 1 },
+  ];
+  for (const { ingredient, product, stack, existing, request } of cases) {
+    const who = player([["pestle_and_mortar"], [ingredient, stack], [product, existing]]);
+    use(who, "pestle_and_mortar", ingredient);
+    who.sent.amountAction?.execute(request ?? stack);
+    assert.equal(who.inv.count(ingredient), stack, `${ingredient} kept`);
+    assert.equal(who.inv.count(product), existing, `${product} unchanged`);
+  }
+});
+
+test("an over-max whole-stack grind is refused even with a free slot", () => {
+  const who = player([["pestle_and_mortar"], ["prif_crystal_shard", 214748365]]);
+  assert.ok(who.inv.getFreeSlots() > 0);
+  use(who, "pestle_and_mortar", "prif_crystal_shard");
+  who.sent.amountAction.execute(214748365);
+  assert.equal(who.inv.count("prif_crystal_shard"), 214748365);
+  assert.equal(who.inv.count("prif_crystal_shard_crushed"), 0);
+});
+
 test("grinding does not spend shards when the dust would overflow its stack", () => {
   const who = player([["pestle_and_mortar"], ["prif_crystal_shard", 5], ["prif_crystal_shard_crushed", 2 ** 31 - 6]]);
   use(who, "pestle_and_mortar", "prif_crystal_shard");
@@ -781,6 +821,20 @@ test("Zahur cleans every grimy herb for 200 coins each, with no XP", () => {
   const nothing = player([["coins", 1000]]);
   Zahur._test.cleanAll(nothing, 4753);
   assert.match(nothing.sent.dialogue, /I didn't find anything that I could clean\./);
+});
+
+test("Zahur's unfinished potions tell the league how many he made (Have Zahur make 1,000 Unfinished Potions)", () => {
+  world.diaries.add("desert:hard");
+  const made = [];
+  hooks.customEvents.set("zahur:unfinished-made", [(event) => made.push(event.amount)]);
+  const who = player([["ranarr_weed"], ["ranarr_weed"], ["ranarr_weed"], ["vial_water"], ["vial_water"], ["vial_water"], ["vial_water"], ["coins", 1000]], 1);
+  Zahur._test.makeUnfinished({ player: who, npcId: 4753 });
+  assert.equal(who.inv.count("ranarrvial"), 3);
+  assert.deepEqual(made, [3]);
+  made.length = 0;
+  Zahur._test.makeUnfinished({ player: player([["coins", 1000]], 1), npcId: 4753 });
+  assert.deepEqual(made, [], "nothing made, nothing said");
+  hooks.customEvents.delete("zahur:unfinished-made");
 });
 
 // Amulet of chemistry (recordings 4211 and 4213, rev 238; Wiki Amulet_of_chemistry).
@@ -926,4 +980,35 @@ test("Break shatters the amulet and the next one starts afresh from 5 charges", 
   assert.equal(who.getAttribute(CHARGES), 5);
   assert.match(who.sent.dialogue, new RegExp(`"itemId":${obj("amulet_of_chemistry")}\\b`), "the object box shows the amulet");
   assert.match(who.sent.dialogue, /The amulet shatters\. Your next amulet of chemistry will<br>start afresh from 5 charges\./);
+});
+
+test("15 swamp tar and a herb make 15 herb tar after 3 ticks, and set the skilling timer 3 ticks for 3-tick mining", () => {
+  const ids = core.ItemIdentifiers;
+  const delays = [];
+  hooks.customEvents.set("skills:delay", [...(hooks.customEvents.get("skills:delay") ?? []), (event) => delays.push(event.ticks)]);
+  const swampTar = (extra) => [["swamp_tar", 15], ...extra];
+  const make = (who, herb) => {
+    assert.equal(use(who, "swamp_tar", herb), true);
+    ticks(2);
+    assert.equal(who.inv.getAmount(ids.GUAM_TAR) + who.inv.getAmount(ids.HARRALANDER_TAR), 0, "not before the third tick");
+    ticks(2);
+  };
+  const guam = player(swampTar([["guam_leaf"], ["pestle_and_mortar"]]));
+  make(guam, "guam_leaf");
+  assert.equal(guam.inv.getAmount(ids.GUAM_TAR), 15);
+  assert.deepEqual([guam.inv.count("swamp_tar"), guam.inv.count("guam_leaf"), guam.sent.xp], [0, 0, 30]);
+  assert.deepEqual(delays, [3]);
+  const low = player(swampTar([["harralander"], ["pestle_and_mortar"]]), 43);
+  use(low, "swamp_tar", "harralander");
+  ticks(4);
+  assert.equal(low.inv.getAmount(ids.HARRALANDER_TAR), 0);
+  const noPestle = player(swampTar([["harralander"]]));
+  use(noPestle, "swamp_tar", "harralander");
+  ticks(4);
+  assert.equal(noPestle.inv.getAmount(ids.HARRALANDER_TAR), 0, "no pestle and mortar, rsprox 2348 tick 93");
+  const few = player([["swamp_tar", 14], ["guam_leaf"], ["pestle_and_mortar"]]);
+  use(few, "swamp_tar", "guam_leaf");
+  ticks(4);
+  assert.equal(few.inv.getAmount(ids.GUAM_TAR), 0);
+  assert.deepEqual(delays, [3], "a refused make does not touch the timer");
 });

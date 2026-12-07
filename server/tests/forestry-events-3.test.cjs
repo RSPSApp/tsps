@@ -479,6 +479,42 @@ test('an egg nest with the haircuts line: 20% for each fully pruned entling, cer
   assert.deepEqual(two.nests.map(([, id]) => id), [5071], 'two entlings: 40%, hit');
 });
 
+// Wiki (Forestry): "Members will additionally receive a random assortment of tree leaves and some Fletching experience";
+// no egg nest (Wiki: Forestry, "as long as eligible members prune"; Bird nest, "members only"). Ours: the haircuts line
+// stays whole, as the bark and Woodcutting XP are still a gift.
+test('on a free-to-play world the entlings give the haircuts line, bark and XP, but no egg nest and no leaves', () => {
+  const members = core.WorldDefinition.isMembersWorld;
+  core.WorldDefinition.isMembersWorld = () => false;
+  const real = Math.random;
+  try {
+    const p = fakePlayer({ level: 50 });
+    const event = startEvent('entlings', [p]);
+    for (const entling of event.entlings) {
+      entling.needs = { top: 1 };
+      ticks(2);
+      prune(p, entling, 'Prune-top');
+    }
+    ticks(1);
+    drops.length = 0;
+    p.scripts.length = 0;
+    const pruned = xp(p, 'Woodcutting');
+    const barked = bark(p);
+    ticks(199 - 2 * 5 + 1);
+    Math.random = () => 0; // a certain nest with all five, and the first leaves tier
+    ticks(2);
+    assert.ok(p.messages.includes("<col=3366ff>Well done, you've given 5 entlings haircuts! The entlings have left you a gift...</col>"));
+    assert.equal(bark(p) - barked, 125, '25 bark an entling');
+    assert.ok(xp(p, 'Woodcutting') > pruned, 'the Woodcutting XP');
+    assert.deepEqual(drops.filter(([owner]) => owner === p), [], 'no egg nest');
+    assert.ok(!p.messages.some((m) => m.includes('piles of')), 'no leaves line');
+    for (const id of Object.values(Common.data.leaves)) assert.equal(p.inventory.getAmount(id), 0, `no leaves (${id})`);
+    assert.deepEqual(p.scripts.map(([script, npc, , item, amount]) => [script, npc, item, amount]), [[7192, 12543, 28134, 125]], 'only the bark in the loot tracker');
+  } finally {
+    Math.random = real;
+    core.WorldDefinition.isMembersWorld = members;
+  }
+});
+
 test("the nest lands on a real player's tile, owner-only and never turning public (neverturnpublic, as recorded)", () => {
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const { World } = require('../dist/game/World');

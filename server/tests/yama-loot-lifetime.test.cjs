@@ -11,6 +11,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { World } = require("../dist/game/World");
 const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+const ItemDefinitionLoader = require("../plugins/items/ItemDefinitionLoader.plugin");
 const NpcDrops = require("../plugins/npcs/NpcDrops.plugin");
 const Common = require("../plugins/bosses/yama/Common.Yama");
 const Fight = require("../plugins/bosses/yama/Fight.Yama");
@@ -22,6 +23,8 @@ let core;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  // Player-trade policy stays closed until the item loader has run, and the drop lifetime asks it.
+  ItemDefinitionLoader.register({ log() {}, registerContentEndpoint() {}, onPlayerLogin() {} });
   core = PluginManager.getCoreApi();
   const listeners = new Map();
   const api = new Proxy({
@@ -59,4 +62,28 @@ test("Yama's loot tile: tradeable loot lasts 200 ticks, an untradeable drop 300"
   assert.deepEqual(on(SHARK).map((item) => item.getDespawnDelay()), [200, 200]);
   assert.equal(on(COINS)[0].getDespawnDelay(), 200);
   assert.equal(on(ECUMENICAL_KEY)[0].getDespawnDelay(), 300, "untradeable: the Wiki's 3 minutes");
+});
+
+test("each contract's Read is registered on its item's cache name", () => {
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const hooks = new Map();
+  const Contracts = require("../plugins/bosses/yama/Contracts.Yama");
+  const called = [];
+  const custom = [];
+  const api = new Proxy({ onItemAction: (name, actions) => hooks.set(name, actions), onCustomEvent: (name) => custom.push(name) }, {
+    get: (target, key) => target[key] ?? (() => { called.push(key); }),
+  });
+  Contracts.attachContracts(api);
+  // A consumable is marked once its eat or drink goes ahead, not at the permission check (a refused
+  // click, or the phoenix necklace asking whether food is allowed, is no consumable).
+  assert.ok(!called.includes("onCanEat") && !called.includes("onCanDrink"));
+  assert.ok(custom.includes("food:eating") && custom.includes("potions:drinking"));
+  const list = Object.values(Common.data.contracts.list);
+  assert.equal(list.length, 11);
+  for (const contract of list) {
+    const definition = CacheDefinitions.getItem(contract.item);
+    assert.equal(contract.name, definition.name, `item ${contract.item}`);
+    assert.ok(definition.inventoryActions.includes("Read"), contract.name);
+    assert.equal(typeof hooks.get(definition.name)?.Read, "function", contract.name);
+  }
 });

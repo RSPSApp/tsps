@@ -206,6 +206,12 @@ The pickaxe decides how often the game rolls, the Mining level decides the chanc
   (Wiki Pickaxe changes, 4 May 2022).
 - **The timer carries over:** a roll on the next rock waits for the previous roll's interval to run out
   (Wiki https://oldschool.runescape.wiki/w/Tick_manipulation, skilling timer).
+- **Tick manipulation:** an action that delays the skilling timer (`skills:delay`, `SkillActions.delaySkilling`; a
+  knife on teak or mahogany logs, 3 ticks) clears the interval the last roll left and sets the timer to its own
+  delay, so a rock clicked meanwhile rolls when it runs out, whatever the pickaxe (Wiki Tick manipulation: an adamant
+  pickaxe's 4 ticks become 3). While the timer is still running a delay does nothing (Wiki: it is set "if the
+  timer is not positive"), so a delay used partway through an interval doesn't push the roll back and one already
+  running is not extended; a roll's own tick counts as run out. Ash piles keep their own fresh timer.
 - **Chance per roll** (Wiki https://oldschool.runescape.wiki/w/Skilling_success_rate):
   `(1 + floor(low × (99 − L) / 98 + high × (L − 1) / 98 + 0.5)) / 256`, capped to 0-1. The visible level counts
   up to 99; invisible boosts (the celestial ring's +4) add on top and count past 99 (Wiki Skilling success rate,
@@ -369,8 +375,14 @@ The area is the tiles reachable from the cave with the inner doors shut, in the 
   members' area shortens a respawn so far.
 - The live respawn timers read one tick less than the Wiki times for the long rocks (mithril 199, recording 3285);
   ours send the Wiki's tick count.
-- The skilling timer is Mining's own: other skills' actions (herb tar, food) don't delay it, so tick
-  manipulation is not modelled.
+- One skilling timer for Mining, Woodcutting and Fishing (`plugins/skills/SkillingTimer.js`, as the Wiki's Tick
+  manipulation describes it): a roll in any of them, or a delay from `SkillActions.delaySkilling`, sets when the next
+  gathering roll is allowed, so a roll while fishing makes a rock clicked next wait, as in the game. Delays sent
+  (Wiki Tick manipulation): a herb on swamp tar, teak or mahogany logs on a knife, eating (3; a cooked karambwan 2),
+  kebbit claws on vambraces (3), a moonlight antler on a chisel (3), raw hunter meat on a jarred butterfly (3, which
+  also makes the mix), celastrus bark on a knife (4), a needle on leather (4), collecting snow at the Christmas
+  dinner or from a pile a reindeer hat's Prance or a snow globe's Snow makes (3; `holidaytoys/Snow.HolidayToys.js`), and a player flinching (the retaliation delay, half the weapon's speed). A laid Hunter trap waits out the
+  timer and sets it for 4.
 - The first roll after the swing: main-game captures with dragon and infernal pickaxes have it the tick after the
   swing, but slower pickaxes were recorded later (bronze on gold, recording 468: seven ticks after the swing; steel
   and iron on Leagues worlds: interval minus one). Not enough to model; every pickaxe rolls the tick after, except on

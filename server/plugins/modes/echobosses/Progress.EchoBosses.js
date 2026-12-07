@@ -5,6 +5,7 @@
  * idempotent API so its points, completion bits, Pact points and reset grants stay authoritative.
  */
 const League = require("../league/Common.LeagueMode");
+const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const PROGRESS_ATTRIBUTE = "echo-boss:progress";
 const ENCOUNTER_ATTRIBUTE = "echo-boss:encounter";
 const MAX_COUNT = 2147483647;
@@ -90,7 +91,7 @@ function credited({player,boss,token,killCount,ticks}) {
   const previous = state.best[boss] ?? 0, beaten = time !== null && (previous === 0 || time < previous);
   const next = {version:1,kills:{...state.kills,[boss]:killCount},best:beaten?{...state.best,[boss]:time}:state.best};
   player.setAttribute(PROGRESS_ATTRIBUTE,next);
-  player.sendMessage(`Your <col=a53fff>${NAMES[boss]}</col> kill count is:${killCount === 1 ? "" : " "}<col=ff3045>${killCount}</col>`);
+  sendBossKillCount(player, `Your <col=a53fff>${NAMES[boss]}</col> kill count is:${killCount === 1 ? "" : " "}<col=ff3045>${killCount}</col>`);
   if (beaten) player.sendMessage(`You have set a new personal best: <col=ff3045>${formatTicks(time)}</col>`);
   else if (time !== null) player.sendMessage(`Duration: <col=ff3045>${formatTicks(time)}</col>`);
   const count=publish(player,next);tasks(player,count);

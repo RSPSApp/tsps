@@ -1,12 +1,16 @@
 /**
- * Phase 3 (Wiki: Yama/Strategies; the beat pattern from the scim.gg Yama simulator, an estimate):
- * Yama stays in the centre and attacks every 7 ticks, alternating ranged and magic from the
- * element of the glyphs that were more abundant in phase 2, or swinging at an adjacent player
- * (and summoning a flare with each swing). His beats come every 7 ticks from 4 ticks in, 10 a
- * cycle: Shadow Crash on beats 0, 3 and 7 when the player is out of melee reach, two flares on
- * beat 8. A pair of shadow waves follows the last crash, and two pairs the flares, 7 ticks apart
- * (captured); the 2nd and 3rd cross a column east or west at random (Wiki). Protection prayers
- * let 22 of a swing and 3 of a cast through.
+ * Phase 3 (Wiki: Yama/Strategies; captured: rsprox 3285, 3340, 799 and five more, docs/yama.md):
+ * Yama stays in the centre and takes a turn every 7 ticks, 10 turns a cycle, alternating ranged
+ * and magic from the element of the glyphs that were more abundant in phase 2, or swinging at an
+ * adjacent player (and summoning a flare with each swing).
+ * - Turns 0, 3 and 7 are a Shadow Crash, unless he swings: on 0 and 7 it takes the cast's place
+ *   (his cast animation with no spell), on 3 too in the first cycle, beside the cast after it.
+ *   The element changes with each real cast only.
+ * - Two flares on turn 8.
+ * - A wave from both corners on turns 1, 3 and 4, the first cycle only on 3; the later ones of a
+ *   cycle cross a column east or west at random (Wiki).
+ * A contract moves these (the fight's rules). Protection prayers let 48% of a swing and 8% of a
+ * cast through.
  */
 const Common = require("./Common.Yama");
 const Attacks = require("./Attacks.Yama");
@@ -14,33 +18,44 @@ const Hazards = require("./Hazards.Yama");
 const Flares = require("./Flares.Yama");
 
 
+const TURN_TICKS = 7;
+
 function start(fight, opening) {
   fight.phaseThree = { element: opening, beat: 0 };
 }
 
-/** Yama's turn in phase 3: a standard attack, and the beat's special. */
+/** Yama's turn in phase 3: a standard attack or a Shadow Crash, and the turn's flares and waves. */
 function beat(fight) {
-  const { phase3 } = Common.data;
+  const { phase3, attacks } = Common.data;
+  const rules = Common.rules(fight);
   const state = fight.phaseThree;
   const position = state.beat % phase3.beatsPerCycle;
+  const firstCycle = state.beat < phase3.beatsPerCycle;
   state.beat++;
+  const cast = () => {
+    const element = rules.randomElement ? (Math.random() < 0.5 ? "fire" : "shadow") : state.element;
+    Attacks.cast(fight, Attacks.STYLE_OF[element], element);
+    state.element = Attacks.OTHER[state.element];
+  };
   if (Attacks.adjacent(fight)) {
     Attacks.swing(fight);
-    Flares.spawn(fight, 1);
+    Flares.spawn(fight, 1, { kind: "swing" });
+  } else if (rules.crash.beats.includes(position)) {
+    if ((firstCycle ? rules.crash.firstCycleWithCast : rules.crash.withCast).includes(position)) cast();
+    else Attacks.animate(fight.yama, attacks.magic.anim);
+    Hazards.shadowCrash(fight);
   } else {
-    Attacks.cast(fight, Attacks.STYLE_OF[state.element], state.element);
-    state.element = Attacks.OTHER[state.element];
-    if (phase3.crashBeats.includes(position)) {
-      Hazards.shadowCrash(fight);
-      if (position === phase3.crashBeats[phase3.crashBeats.length - 1]) {
-        fight.at(phase3.waveAfterCrashTicks, () => waves(fight, 0));
-      }
-    }
+    cast();
   }
-  if (phase3.flareBeats.includes(position)) {
-    Flares.spawn(fight, 2);
-    for (const ticks of phase3.wavesAfterFlaresTicks) fight.at(ticks, () => waves(fight, randomShift()));
-  }
+  if (rules.flares.beats.includes(position)) Flares.spawn(fight, rules.flares.phase3Count);
+  const due = firstCycle ? rules.waves.firstCycle : rules.waves.ticks;
+  due.forEach((ticks, i) => {
+    if (Math.floor(ticks / TURN_TICKS) !== position) return;
+    const shift = i === 0 ? 0 : randomShift();
+    const wait = ticks - position * TURN_TICKS;
+    if (wait > 0) fight.at(wait, () => waves(fight, shift));
+    else waves(fight, shift);
+  });
 }
 
 const randomShift = () => Math.floor(Math.random() * 3) - 1;

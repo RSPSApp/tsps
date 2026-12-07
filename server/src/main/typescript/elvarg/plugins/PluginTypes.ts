@@ -59,7 +59,7 @@ export interface PluginPlayerLoginEvent {
   username: string;
   /** True only when login created a player because no saved account exists (or no save for this profile). */
   isNewAccount?: boolean;
-  /** "main", or the world's own character chosen at login: "league" or "hardcore" (persistence/PlayerProfile). */
+  /** "main", or the world's own character chosen at login, such as "league" or "hardcore" (persistence/PlayerProfile). */
   profile?: string;
 }
 
@@ -151,6 +151,8 @@ export interface PluginObjectInteractionEvent {
   objectId: number;
   clickType: number;
   option?: string;
+  /** The 1-based sub-menu row picked under the option (a fairy ring's favourite), if any. */
+  subOpId?: number;
   location: { x: number; y: number; z: number };
   sourceLocation?: { x: number; y: number; z: number };
   handled: boolean;
@@ -1819,6 +1821,7 @@ export interface PluginCoreApi {
   EndDialogue: any;
   CreationMenu: any;
   PlayerRights: any;
+  PlayerRanks: any;
   Server: any;
   PluginManager: any;
   CustomInterfaceRegistry: any;
@@ -1864,6 +1867,11 @@ export interface PluginModule {
   dependsOn?: string[];
   /** Members content: skipped when the FreeToPlay plugin is enabled. */
   members?: boolean;
+  /**
+   * Names of plugins, members ones too, that a free-to-play world still loads: a world mode that
+   * runs on free worlds names what it is built on. Asked before any plugin registers.
+   */
+  freeWorldPlugins?(getPluginConfig: <T>(key: string, defaultValue?: T) => T | undefined): string[];
   /** False keeps the plugin off unless world.json `plugins` turns it on. */
   enabled?: boolean;
   register(api: PluginApi): void;

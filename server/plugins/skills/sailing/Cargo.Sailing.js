@@ -7,6 +7,15 @@ const { content } = require("./SailingContent.Sailing");
 const { cargoCapacityOf } = require("./BoatFacilities.Sailing");
 
 const REPAIR_KIT = 31964;
+
+/** The plugin api, for the one event this module emits (`init`, as Common.PortTasks does). */
+let core = null;
+let warnedNoCore = false;
+
+function init(pluginApi) {
+  core = pluginApi.core;
+}
+
 /**
  * Each repair kit and the hitpoints it repairs (Wiki: Repair kits). The sidepanel counts the
  * hold's kits by what they repair: 5 per (wooden) repair kit, as captured.
@@ -30,8 +39,8 @@ const OTHER_INVENTORY = 32768;
 
 /**
  * Script 9138 shows a tool in the tools compartment once its quest progress varbit is reached
- * (the captain's log always). tsps has none of these quests yet, so only the developer command
- * `::sailingtools` sets them, for the player's own client.
+ * (the captain's log always). Quest plugins normally publish them; the developer command
+ * `::sailingtools` can also unlock them for testing.
  */
 const TOOL_UNLOCK_VARBITS = { 18314: 50, 18282: 40, 18317: 20, 1895: 40 };
 const TOOLS_UNLOCKED_ATTRIBUTE = "sailing:tools-unlocked";
@@ -172,16 +181,47 @@ function holdsLostOnRecovery(boat) {
   return (boat?.cargo ?? []).some((slot) => slot && categories[categoryOf(slot.id)]?.lostOnRecovery);
 }
 
-/** Drops what a shipwright's recovery loses (salvage, courier crates, fish). */
+/** Drops what a shipwright's recovery loses (salvage, courier crates, fish), and says what went. */
 function dropLostOnRecovery(boat) {
   const categories = content().cargo.categories;
-  boat.cargo = boat.cargo.map((slot) =>
-    slot && categories[categoryOf(slot.id)]?.lostOnRecovery ? null : slot);
+  const dropped = [];
+  boat.cargo = boat.cargo.map((slot) => {
+    if (!slot) return null;
+    if (!categories[categoryOf(slot.id)]?.lostOnRecovery) return slot;
+    dropped.push({ id: slot.id, amount: slot.amount ?? 1 });
+    return null;
+  });
+  return dropped;
+}
+
+/**
+ * The one way a boat loses hold cargo. Live loses courier crates, bounty items, salvage and
+ * trawling fish whenever the boat goes down or is moved with the hold full - a death at sea, a
+ * capsize, a teleport off it, Summon Boat, a shipwright's recovery (Wiki: Sailing -> Death &
+ * Capsizing; Cargo hold) - and keeps supplies. Every one of those paths calls this, so a lost
+ * courier crate's task slot takes the crate back and the source ledger can hand out another
+ * (#6878); the port-task plugin does that accounting off `sailing:cargo-lost`.
+ */
+function loseCargo(player, boat) {
+  const crates = dropLostOnRecovery(boat);
+  if (crates.length === 0) return crates;
+  const emit = core?.PluginManager?.emitCustomEvent;
+  if (typeof emit !== "function" || !player) {
+    if (!warnedNoCore) {
+      warnedNoCore = true;
+      console.warn("[sailing cargo] a lost crate was not reported: no plugin api (init) or player, so its task slot still counts it");
+    }
+    return crates;
+  }
+  emit.call(core.PluginManager, "sailing:cargo-lost", { player, boat, crates });
+  return crates;
 }
 
 module.exports = {
   REPAIR_KIT,
   REPAIR_KITS,
+  init,
+  loseCargo,
   TOOLS_UNLOCKED_ATTRIBUTE,
   sendToolUnlocks,
   categoryOf,

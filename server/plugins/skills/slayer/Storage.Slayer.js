@@ -81,6 +81,8 @@ function store(player) {
   const previous = takeStored(player);
   if (previous) putCurrent(player, previous);
   else Tasks.clear(player);
+  // A stored task stops being a partner task, and a swapped-in one never was (Wiki: Slayer § Receiving a task).
+  Tasks.setPartnerTask(player, null);
   putStored(player, current);
   return true;
 }
@@ -91,6 +93,7 @@ function unstore(player) {
   const task = takeStored(player);
   if (!task) return false;
   putCurrent(player, task);
+  Tasks.setPartnerTask(player, null);
   putStored(player, null);
   return true;
 }

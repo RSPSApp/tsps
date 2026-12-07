@@ -75,6 +75,9 @@ function rollClueNests(player, tree) {
       if (core.WorldDefinition.isMembersWorld()) core.ItemOnGroundManager.registers(player, new core.Item(core.ItemIdentifiers.BIRD_NEST_6, 1));
     } else core.ItemOnGroundManager.registers(player, new core.Item(tier.nestId, 1));
     player.sendMessage("<col=ff0000>A bird's nest falls out of the tree.");
+    // "woodcutting:clue-nest" { player }: a clue nest, or a scroll box and its empty nest, fell. Not
+    // "woodcutting:nest-drop", whose listeners may take the nest.
+    pluginApi?.emitCustomEvent?.("woodcutting:clue-nest", { player });
   }
 }
 

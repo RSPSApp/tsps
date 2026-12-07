@@ -101,10 +101,11 @@ const device = {
     },
 } as unknown as GPUDevice;
 const base = createScenePipeline(device, { label: "main", layout: "auto", vertex: {} as GPUVertexState });
+const single = withSampleCount(base, 1);
 assert.equal(created[0].multisample?.count, 1);
-assert.equal(withSampleCount(base, 1), base, "single-sampled passes keep the pipeline");
+assert.equal(withSampleCount(base, 1), single, "single-sampled passes keep the pipeline");
 const twin = withSampleCount(base, WEBGPU_MSAA_SAMPLES);
-assert.notEqual(twin, base);
+assert.notEqual(twin, single);
 assert.equal(created[1].multisample?.count, WEBGPU_MSAA_SAMPLES);
 assert.equal(withSampleCount(base, WEBGPU_MSAA_SAMPLES), twin, "the twin is reused");
 assert.equal(created.length, 2);

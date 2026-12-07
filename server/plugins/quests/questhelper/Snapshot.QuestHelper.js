@@ -14,17 +14,25 @@ const MAX_WIDGETS = 2000;
 /** The 8-aligned scene base the client derives from the server's REBUILD packet. */
 const sceneBase = (tile) => ((tile >> 3) - 6) * 8;
 
-/** Interface text the server has sent, so steps that read an interface are not blank. */
+/**
+ * Interface text the server has sent, so steps that read an interface are not blank, and the open
+ * modal's root (component 0), so a WidgetPresenceRequirement on a text-less interface sees it open:
+ * Dwarf Cannon's repair puzzle steps need McannonInterface.ROOT_RECT0 (409:0).
+ */
 function widgetTexts(player) {
-  const map = player.getFrameUpdater?.()?.interfaceTextMap;
-  if (!map || typeof map.forEach !== "function") return [];
   const widgets = [];
-  map.forEach((entry, id) => {
-    const text = entry?.currentState;
-    if (typeof text === "string" && text.length > 0 && widgets.length < MAX_WIDGETS) {
-      widgets.push({ id: Number(id), text });
-    }
-  });
+  const modal = Number(player.getInterfaceId?.());
+  const modalRoot = Number.isInteger(modal) && modal > 0 && modal < 0x10000 ? modal << 16 : -1;
+  const map = player.getFrameUpdater?.()?.interfaceTextMap;
+  if (map && typeof map.forEach === "function") {
+    map.forEach((entry, id) => {
+      const text = entry?.currentState;
+      if (typeof text === "string" && text.length > 0 && widgets.length < MAX_WIDGETS) {
+        widgets.push({ id: Number(id), text });
+      }
+    });
+  }
+  if (modalRoot >= 0 && !widgets.some((widget) => widget.id === modalRoot)) widgets.push({ id: modalRoot });
   return widgets;
 }
 

@@ -6864,6 +6864,7 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
   const interactions = [];
   const widgetActions = [];
   const dialogueActions = [];
+  const dialogueChoices = [];
   const closedHooks = [];
   const { api: base } = mockApi();
   const api = new Proxy(base, {
@@ -6876,6 +6877,7 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
       if (prop === 'onCustomEvent') return (name, handler) => {
         if (name === 'player:widget-action') widgetActions.push(handler);
         if (name === 'npc-dialogue:action') dialogueActions.push(handler);
+        if (name === 'npc-dialogue:choice') dialogueChoices.push(handler);
         if (name === 'interface:closed') closedHooks.push(handler);
       };
       return target[prop];
@@ -7000,6 +7002,10 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
     assert.ok(player.syntaxAction, 'the transcript prompt asks for a search term');
     player.syntaxAction.execute('zaros');
     assert.deepEqual(lastLines(), ['Checking...', 'Error: No data found.', 'Please specify another search term.']);
+    runLastAction();
+    player.syntaxAction.execute('                      vardorvis');
+    assert.deepEqual(lastLines(), ['Checking...', 'Error: No data found.', 'Please specify another search term.'],
+      'rsprox 1703 [1336]: the term is not trimmed');
     for (const term of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
       runLastAction();
       player.syntaxAction.execute(term);
@@ -7016,6 +7022,20 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
       runLastAction();
       assert.ok(packetCalls.some(([name, id]) => name === 'sendInterface' && id === 748), 'the record opens the stoneplaque');
       closedHooks.forEach((handler) => handler({ player, interfaceId: 748 }));
+      if (term === 'Vardorvis') {
+        // "Do you wish to specify another search term?" Yes. (rsprox 1703 [1375-1377]).
+        const other = { player, option: 'No.', pages: [{ variants: [searches.at(-1)] }] };
+        dialogueChoices.forEach((handler) => handler(other));
+        assert.equal(other.end, undefined, 'No. is left to the transcript');
+        const again = { player, option: 'Yes.', pages: [{ variants: [searches.at(-1)] }] };
+        player.syntaxAction = null;
+        dialogueChoices.forEach((handler) => handler(again));
+        assert.equal(again.end, true);
+        assert.deepEqual(lastLines(), ['Please specify a search term.']);
+        runLastAction();
+        assert.ok(player.syntaxAction, 'Yes. asks for the next term');
+        continue;
+      }
       object(O.GOLEM, golem, 'inspect');
     }
     assert.equal(attrs.get('desert-treasure-ii:searched-names'), 15);
@@ -7975,7 +7995,15 @@ test('Desert Treasure II requires the four matching ancient combat spells to cha
     ticks(1);
     let area = attrs.get('desert-treasure-ii:war-room');
     assert.equal(p.getAttribute('desert-treasure-ii:war-room'), area);
-    const guardian = area.entities[0];
+    // Dying (or leaving) takes the room and its Guardian with it; coming back meets a new one.
+    const first = area.entities[0];
+    area.destroy();
+    area.isDestroyed = () => true; // the mock instance keeps no destroyed flag
+    assert.equal(objectHooks[0]({ player: p, objectId: O.CREVICE_45, location: { x: 3411, y: 9811, z: 0 } }), true);
+    ticks(1);
+    area = attrs.get('desert-treasure-ii:war-room');
+    const guardian = area.entities.find((npc) => npc.__dt2Guardian);
+    assert.ok(guardian && guardian !== first, 'a new war room spawns a new Guardian');
     deathHooks[0]({ killer: p, npc: guardian });
     assert.equal(quest.getStage(p), 5, 'rsprox 1703 [1204-1209]: 24 comes five ticks after the death');
     ticks(5);
@@ -7983,7 +8011,10 @@ test('Desert Treasure II requires the four matching ancient combat spells to cha
     assert.equal(area.entities.filter((npc) => npc.__dt2Totem).length, 4);
     const onRoomObject = (id, x, y) => objectHooks[0]({ player: p, objectId: id, location: area.tile(x - 2760, y - 6424, 0) });
     onRoomObject(49511, 2782, 6443);
-    onRoomObject(49512, 2772, 6441);
+    assert.equal(attrs.get('desert-treasure-ii:golem-inspected'), undefined,
+      'rsprox 1703 [1240]: 30 comes with the sixth line of the inspection, not the click');
+    // The transcript's "We'll need to power it up I guess..." line (Opening.dialogueLine).
+    attrs.set('desert-treasure-ii:golem-inspected', true);
     const spells = core.CombatSpells;
     const entries = [
       ['blood', 12344, 'BLOOD_BURST'], ['shadow', 12342, 'SHADOW_BURST'],
@@ -7995,7 +8026,7 @@ test('Desert Treasure II requires the four matching ancient combat spells to cha
       assert.equal(target.getOwner(), p);
       assert.equal(area.entities.includes(target), true);
       assert.equal(attrs.get('desert-treasure-ii:golem-inspected'), true);
-      assert.equal(attrs.get('desert-treasure-ii:altar-inspected'), true);
+      assert.equal(attrs.get('desert-treasure-ii:altar-inspected'), undefined, 'rsprox 1703 [1228-1274]: no altar inspection first');
       assert.equal(area.canCastOnNpc(p, target, spell), true, 'the actionless NPC accepts its matching spell');
       assert.equal(area.canCastOnNpc(p, target, spells.FIRE_STRIKE), false, 'ordinary spells cannot charge it');
       assert.equal(area.canCastOnNpc({getUsername:()=> 'other-player'},target,spell),false, 'only the owner can charge the totem');
@@ -18177,8 +18208,12 @@ test('DT2 keeps internal stages separate from native progress and the cache comp
   handlers.playerProcess[0]({ player });
   assert.deepEqual(sent.findLast(([id]) => id === 14862), [14862,8]);
   attrs.set('desert-treasure-ii:golem-solved', true);
-  assert.equal(quest.varbitValue(6,player),36);
+  assert.equal(quest.varbitValue(6,player),34, 'rsprox 1703 [1323]: 34 as it powers up');
+  attrs.set('desert-treasure-ii:opening-step', '6:36');
+  assert.equal(quest.varbitValue(6,player),36, 'rsprox 1703 [1329]: 36 once it asks for a term');
   attrs.set('desert-treasure-ii:searched-names',15);
+  assert.equal(quest.varbitValue(6,player),36, 'rsprox 1703 [1387-1433]: still 36 through the last record');
+  attrs.set('desert-treasure-ii:opening-step', '6:38');
   assert.equal(quest.varbitValue(6,player),38);
   attrs.set('desert-treasure-ii:banikan-left',true);
   assert.equal(quest.varbitValue(6,player),40);
@@ -18525,6 +18560,7 @@ test('DT2 completes Banikan departure during dialogue and reveals the last searc
     attrs.set('desert-treasure-ii:golem-solved',true);
     attrs.set('desert-treasure-ii:banikan-briefed',true);
     attrs.set('desert-treasure-ii:searched-names',15);
+    attrs.set('desert-treasure-ii:opening-step','6:38'); // Banikan's "I'd appreciate that..." (rsprox 1703 [1439])
     handlers.npcInteractions.get('Dr Banikan')['Talk-to']({player,npcId:api.core.NpcIdentifiers.DR_BANIKAN});
     assert.equal(attrs.get('desert-treasure-ii:banikan-left'),undefined,'opening the conversation does not finish it');
     assert.equal(quest.varbitValue(6,player),38);

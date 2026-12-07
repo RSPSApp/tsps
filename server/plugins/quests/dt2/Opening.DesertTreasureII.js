@@ -190,6 +190,16 @@ module.exports = function createOpening(api, ctx) {
       p.getPacketSender().sendVarbit(BANIKAN_WAR_ROOM_VARBIT, 0);
       syncNativeProgress(p);
       banikanFollow(p, ctx.warRoomBanikan?.(p)); // rsprox 1703 [1225]
+    } else if (stage(p) === S.MACHINE && text === "We'll need to power it up I guess. Let me see what I can do." && !p.getAttribute(keys.GOLEM_INSPECTED)) {
+      // rsprox 1703 [1240]: 28 -> 30 with this line, the sixth of the golem's inspection.
+      p.setAttribute(keys.GOLEM_INSPECTED, true);
+      syncNativeProgress(p);
+    } else if (stage(p) === S.MACHINE && p.getAttribute(keys.GOLEM_SOLVED) && stepValue(p) !== 36
+      && (text === "I guess you should do as it asks." || text === "Please specify a search term.")) {
+      setStep(p, 36); // rsprox 1703 [1329]: 34 -> 36
+    } else if (stage(p) === S.MACHINE && ctx.allNamesSearched?.(p)
+      && text === "I'd appreciate that. Anyway, time to see if this golem has what I'm after as well...") {
+      setStep(p, 38); // rsprox 1703 [1439]: 36 -> 38
     }
   }
 
@@ -252,6 +262,7 @@ module.exports = function createOpening(api, ctx) {
   function processGuardian(player, boss, protectedFromMelee) {
     const state = boss?.__dt2Guardian;
     if (!state || boss.getHitpoints() <= 0 || player.getHitpoints() <= 0) return;
+    if (boss.isRegistered?.() === false && !api.core.World.getAddNPCQueue().includes(boss)) return;
     const cycle = api.core.World.getProcessCycle();
     if (state.lastCycle === cycle) return;
     state.lastCycle = cycle;

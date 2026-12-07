@@ -82,8 +82,10 @@ module.exports = function registerDesertTreasureII(api) {
     }
     if (stage === S.MACHINE) {
       if (attr(BANIKAN_LEFT)) return 40;
-      if (Number(attr(SEARCHED_NAMES)) === 15) return 38;
-      if (attr(GOLEM_SOLVED)) return 36;
+      // rsprox 1703 [1439]: 38 on Banikan's "I'd appreciate that...", not as the last record closes.
+      if (Number(attr(SEARCHED_NAMES)) === 15 && player && opening?.stepValue(player, rawStage) === 38) return 38;
+      // rsprox 1703 [1323], [1329]: 34 when it powers up, 36 once it is asked for a search term.
+      if (attr(GOLEM_SOLVED)) return player && opening?.stepValue(player, rawStage) === 36 ? 36 : 34;
       if (attr(CELLS_INSERTED)) return 32;
       if (attr(GOLEM_INSPECTED)) return 30;
       if (attr(BANIKAN_BRIEFED)) return 28;
@@ -980,7 +982,7 @@ module.exports = function registerDesertTreasureII(api) {
       if (!npc?.__dt2Totem) return null;
       if (player.getUsername() !== this.owner || npc.getOwner?.() !== player || !this.entities.includes(npc)
         || stage(player) < S.MACHINE || stage(player) >= S.CHAPTERS
-        || !player.getAttribute(GOLEM_INSPECTED) || !player.getAttribute(ALTAR_INSPECTED)) return false;
+        || !player.getAttribute(GOLEM_INSPECTED)) return false;
       if (!totemSpellIds.get(npc.__dt2Totem)?.has(spell?.spellId?.())) {
         // Wiki transcript "empowering the totems".
         const rush = totemRushSpellIds.get(npc.__dt2Totem)?.has(spell?.spellId?.());
@@ -1490,7 +1492,9 @@ module.exports = function registerDesertTreasureII(api) {
     p.moveTo(area.tile(...WAR_ROOM_ARRIVAL));
     let owned = spawned.get(p);
     if (!owned) spawned.set(p, owned = {});
-    if (stage(p) === S.GUARDIAN && !owned.guardian) {
+    // A new war room always gets a new Guardian: the one from a room the player died in or left
+    // went with that room, and kept here it would still be fought (and still hit) unseen.
+    if (stage(p) === S.GUARDIAN) {
       const guardian = opening.spawnGuardian(p, area, area.tile(22, 8, 0));
       owned.guardian = guardian;
       p.setAttribute(ATTR, guardian);
@@ -1561,7 +1565,7 @@ module.exports = function registerDesertTreasureII(api) {
     const area = player.getAttribute(ATTR_WAR_ROOM);
     if (s < S.MACHINE || s >= S.CHAPTERS || !(area instanceof WarRoomArea) || area.isDestroyed?.()
       || !area.entities?.includes(target) || target.getOwner?.() !== player
-      || !player.getAttribute(GOLEM_INSPECTED) || !player.getAttribute(ALTAR_INSPECTED)) return;
+      || !player.getAttribute(GOLEM_INSPECTED)) return;
     const totem = TOTEMS.find((entry) => entry.kind === kind);
     if (!totem || !totemSpellIds.get(kind)?.has(spell?.spellId?.()) || target.__dt2TotemCharged) return;
     const mask = (Number(player.getAttribute(TOTEM_MASK)) || 0) | totem.mask;
@@ -1620,7 +1624,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (!kind || event.combatType !== api.core.CombatType.MAGIC || !player?.isPlayer?.()
       || stage(player) < S.MACHINE || stage(player) >= S.CHAPTERS
       || !(area instanceof WarRoomArea) || !area.entities?.includes(npc) || npc.getOwner?.() !== player
-      || !player.getAttribute(GOLEM_INSPECTED) || !player.getAttribute(ALTAR_INSPECTED)) return;
+      || !player.getAttribute(GOLEM_INSPECTED)) return;
     const combat = player.getCombat?.();
     const selected = combat?.getSelectedSpell?.() ?? combat?.getCastSpell?.() ?? combat?.getPreviousCast?.();
     if (totemSpellIds.get(kind)?.has(selected?.spellId?.())) event.forceAccurate = true;
@@ -1698,6 +1702,8 @@ module.exports = function registerDesertTreasureII(api) {
   const VAULT_DOOR_TOUCH = "You can feel the distinct energy of Ancient Magicks emanating from the door. You reach out and touch it. The symbol on the door starts to glow in response...";
   function startAtVaultDoor(p) {
     if (stage(p) !== 0) return;
+    // rsprox 1703 [721-750]: dt2 reads 2 from the start, through the door's box and the walk-in, and 4 on landing.
+    p.setAttribute(opening.VAULT_SCENE, true);
     quest.setStage(p, S.STARTED);
     p.setAttribute(ATTR_SMITH_INTRO, false);
     p.sendMessage(questStartMessage(p, PAGE));
@@ -4813,6 +4819,19 @@ module.exports = function registerDesertTreasureII(api) {
     const variant = `familiar-faces-powering-up-the-golem-machine-${key === "whisperer" ? "the-whisperer-true-name-classified" : key}`;
     startTranscript(api, p, N.GOLEM_3, PAGE, variant, (steps) => steps.filter((step, i) => !(i === 0 && step.type === "message")));
   }
+  /**
+   * "Do you wish to specify another search term?" Yes. jumps back into the main transcript (HvcjUM),
+   * which a record's transcript cannot reach. Live plays the golem's prompt with no echo of the
+   * choice (rsprox 1703 [1375-1377]).
+   */
+  function golemSearchAgain(choice) {
+    const p = choice?.player;
+    if (!p || choice.option !== "Yes." || stage(p) !== S.MACHINE || !p.getAttribute(GOLEM_SOLVED)) return;
+    const variants = (choice.pages ?? []).flatMap((page) => page?.variants ?? []);
+    if (!variants.some((variant) => String(variant).startsWith("familiar-faces-powering-up-the-golem-machine-"))) return;
+    choice.end = true;
+    golemLines(p, ["Please specify a search term."], () => promptGolemSearch(p));
+  }
   function onWidgetAction(event) {
     const p = event?.player, packet = event?.packet;
     const area = p?.getAttribute(ATTR_WAR_ROOM);
@@ -4851,11 +4870,14 @@ module.exports = function registerDesertTreasureII(api) {
       (steps) => steps.slice(0, steps.findIndex((step) => step.id === GOLEM_PROMPT_STEP) + 1));
   }
   function promptGolemSearch(p) {
+    // rsprox 1703 [1329]: 36 by the first prompt; the line hook sets it on the first power-up.
+    if (p.getAttribute(GOLEM_SOLVED) && opening.stepValue(p) !== 36) opening.setStep(p, 36);
     p.setEnteredSyntaxAction({ execute: (term) => searchGolem(p, term) });
     p.getPacketSender().sendEnterInputPrompt("Specify a search term");
   }
   function searchGolem(p, input) {
-    const term = String(input ?? "").trim().toLowerCase();
+    // Not trimmed: rsprox 1703 [1336] "                      vardorvis" found no data.
+    const term = String(input ?? "").toLowerCase();
     // Own keys only: inherited names such as constructor/__proto__ are not records.
     const record = Object.hasOwn(GOLEM_RECORDS, term) ? GOLEM_RECORDS[term] : null;
     const searched = Number(p.getAttribute(SEARCHED_NAMES)) || 0;
@@ -5851,11 +5873,10 @@ module.exports = function registerDesertTreasureII(api) {
         return true;
       }
       if (!p.getAttribute(GOLEM_INSPECTED)) {
-        p.setAttribute(GOLEM_INSPECTED, true);
+        // GOLEM_INSPECTED (dt2 30) comes with the transcript's sixth line: Opening.dialogueLine.
         talk(p, N.DR_BANIKAN_2, "familiar-faces-inspecting-the-golem-machine");
         return true;
       }
-      if (!p.getAttribute(ALTAR_INSPECTED)) return p.sendMessage("Inspect the altar before operating the machine.");
       if (!p.getAttribute(TOTEMS_CHARGED)) return p.sendMessage("Cast the matching ancient burst spell or higher on each elemental totem.");
       if (p.getAttribute(CELLS_INSERTED)) { openGolemPuzzle(p); return true; }
       if (p.getInventory().getAmount(CHARGED_CELL) >= 8) { insertCells(p); return true; }
@@ -6830,6 +6851,8 @@ module.exports = function registerDesertTreasureII(api) {
   api.persistAttribute(STRANGLEWOOD_CITY_ENTERED);
   api.persistAttribute(ATTR_SMITH_INTRO);
   api.persistAttribute(STATUES_PLACED);
+  // dt2 14, 16, 22 and 26 are steps inside a stage; live keeps them over a relog (varp 3786).
+  api.persistAttribute("desert-treasure-ii:opening-step"); // Opening.DesertTreasureII.js OPENING_STEP
   [MEDALLIONS_FOUND, BOSSES_STARTED, MEDALLION_ORDER, PURSUER_EVENTS, FINAL_AFTERMATH_PROGRESS].forEach((key) => api.persistAttribute(key, 0));
   [STRANGLEWOOD_HERB_TAKEN, STRANGLEWOOD_BERRIES_TAKEN, REWARD_LAMP_USED].forEach((key) => api.persistAttribute(key, false));
   api.persistAttribute(ATTR_FIRST_MEDALLION_MEETING);
@@ -6873,6 +6896,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onCanBankItem(preventBankingMedallions);
   api.onCustomEvent("player:widget-action", onWidgetAction);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+  api.onCustomEvent("npc-dialogue:choice", golemSearchAgain);
   api.onCustomEvent("npc-dialogue:action", handleSucellusCellBox);
   api.onCustomEvent("npc-dialogue:action", handleSucellusAssassinLeaves);
   api.onCustomEvent("dt2:sucellus-progress", ({ player }) => player && syncNativeProgress(player));
@@ -6954,7 +6978,7 @@ module.exports = function registerDesertTreasureII(api) {
   require("../dt2/Prison.DesertTreasureII")(api);
   opening = require("../dt2/Opening.DesertTreasureII")(api, {
     S, N, I, stage, setStage, syncNativeProgress, ghorrock, nextTicks, talk, enterVault, spawnVaultSmith,
-    keys: { ATTR_SMITH_INTRO, BANIKAN_BRIEFED, BANIKAN_LEFT },
+    keys: { ATTR_SMITH_INTRO, BANIKAN_BRIEFED, BANIKAN_LEFT, GOLEM_INSPECTED, GOLEM_SOLVED },
     warRoomBanikan: (p) => spawned.get(p)?.banikan ?? null,
     allNamesSearched: (p) => Number(p.getAttribute(SEARCHED_NAMES)) === 15,
     banikanLeft: (p) => {

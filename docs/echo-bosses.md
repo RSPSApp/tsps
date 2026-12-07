@@ -3,9 +3,13 @@
 **Raging Echoes (Leagues V)** runs the same encounters, orbs and kill counts for the eight bosses the
 two leagues share (`plugins/modes/echobosses/Leagues.EchoBosses.js` says which league has which
 orb); its tasks are "Kill N unique Echo bosses" and "Kill 25 / 75 Echo bosses". Not yet for it: its
-own Echo equipment (the Drygore blowpipe, the dogsword and the rest are different items from
-Demonic Pacts', so no equipment drops in Raging Echoes yet), Sol Heredit's Echo (Varlamore), and the
-Raging Echoes stats and models where they differ (the cache carries only Demonic Pacts' Echo stubs, so
+own Echo equipment beyond the Drygore blowpipe (1/20 from the Kalphite Queen's Echo; the
+double accuracy roll, without Demonic Pacts' burn), the Amulet of the monarchs and the Emperor ring (1/25
+each from the Dagannoth Kings' Echo; the cache's stats), all guaranteed at twice the rate, from
+`plugins/modes/data/league-5-echo-equipment.json`. Missing: the dogsword, Thunder khopesh, Thousand-dragon
+ward, Gloves of the Damned, the Devil's element and crystal blessing as Raging Echoes has them, Nature's
+reprisal, Sol Heredit's Echo with the Sunlight spear and Sunlit bracers, and the Raging Echoes stats and
+models where they differ (the cache carries only Demonic Pacts' Echo stubs, so
 the Echoes look and fight as Demonic Pacts' do).
 
 

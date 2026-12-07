@@ -150,5 +150,17 @@ test('the storeroom door stays locked without the key, and the key opens it at s
   assert.ok(said.includes('You unlock the door.'), JSON.stringify(said));
   assert.equal(h.stage(f), 100);
   assert.equal(f.player.getInventory().getAmount(STOREROOM_KEY), 0, 'the key is used up');
-  assert.equal(h.core.MapObjects.get(3810, tile(...DOOR), null), null, 'the door swung open');
+  assert.equal(f.player.getLocation().getY(), 10085, 'the opener was walked through the doorway');
+  h.ticks(f, 4);
+  assert.notEqual(h.core.MapObjects.get(3810, tile(...DOOR), null), null, 'the door shut again behind them');
+
+  // From inside the lock never applies: a player below stage 100 is let out.
+  const inside = actor(t, 0, [2869, 10085]);
+  const heard = [];
+  const sendI = inside.player.sendMessage.bind(inside.player);
+  inside.player.sendMessage = (m) => { heard.push(m); return sendI(m); };
+  await h.clickObject(inside, 3810, DOOR);
+  h.ticks(inside, 3);
+  assert.ok(!heard.includes('You need to find the right key to open this door.'), JSON.stringify(heard));
+  assert.equal(inside.player.getLocation().getY(), 10084, 'the player inside walked out');
 });

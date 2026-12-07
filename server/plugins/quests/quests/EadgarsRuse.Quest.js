@@ -180,9 +180,15 @@ module.exports = function registerEadgarsRuseQuest(api) {
     [2892, 3686],
     [2902, 3674],
   ];
-  /** Recording 105679: the pick (2581), drying (386), grinding (364, 2608) and mixing (363, 2608). */
+  /**
+   * Recording 105679: the pick (2581), drying (sound 2577, the cooking sound), grinding (364, 2608)
+   * and mixing (363, 2608). The drying animation is hidden behind a troll fight in the only recording;
+   * LostCity dries the thistle through its cooking script, so it is human_firecooking (897).
+   */
   const PICK_SOUND = 2581;
-  const DRY_ANIMATION = 386;
+  const DRY_ANIMATION = 897;
+  const DRY_SOUND = 2577;
+  const UNLOCK_SOUND = 1631; // recording 105679 tick 6351
   const GRIND_ANIMATION = 364;
   const MIX_ANIMATION = 363;
   const HERB_SOUND = 2608;
@@ -856,6 +862,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       player.getInventory().deleteNumber(TROLL_THISTLE, 1);
       player.getInventory().adds(DRIED_THISTLE, 1);
       player.performAnimation(new api.core.Animation(DRY_ANIMATION));
+      player.getPacketSender().sendSound(DRY_SOUND, 1, 0);
       player.sendMessage("You dry the troll thistle over the fire.");
     }
   }
@@ -983,6 +990,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       player.getInventory().deleteNumber(STOREROOM_KEY, 1);
       quest.setStage(player, STAGE_STOREROOM_OPEN);
       player.sendMessage("You unlock the door.");
+      player.getPacketSender().sendSound(UNLOCK_SOUND, 1, 0); // recording 105679 tick 6351
       return true;
     }
     player.sendMessage("You need to find the right key to open this door.");
@@ -998,6 +1006,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
     const objectId = request.objectId ?? request.object?.getId?.();
     if (objectId !== STOREROOM_DOOR_LOC_ID) return;
     if (quest.getStage(request.player) >= STAGE_STOREROOM_OPEN) return;
+    // The lock only faces the corridor: from inside (y >= 10085) the door always lets the player out.
+    if (request.player.getLocation().getY() >= 10085) return;
     request.handled = true;
     if (useStoreroomDoor(request.player) && request.object) {
       api.emitCustomEvent("door:open", { player: request.player, object: request.object, handled: false });

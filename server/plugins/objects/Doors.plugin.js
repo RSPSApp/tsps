@@ -1127,6 +1127,21 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // Eadgar's Ruse storeroom door (3810 at 2869,10085): a walk-through like the prison door above.
+    // Recordings 105679 tick 6351 and 739 ticks 3751/4921: the open leaf 3811 on the tile south,
+    // inviswall on the doorway and sound 62 while the player steps across; shut two ticks later.
+    // EadgarsRuse.Quest.js checks the key first (door:toggle).
+    Object.freeze({
+      closed: [[O.STOREROOM_DOOR, 2869, 10085, 0, 3]],
+      opened: [
+        [O.STOREROOM_DOOR + 1, 2869, 10084, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2869, 10085, 0, 3],
+      ],
+      crossY: 10085,
+      carry: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     // Forthos Dungeon's east Temple Door (hosdun_east_door at 1825,9973, face 0; rsprox capture 3926
     // ticks 613-616): inviswall on the doorway and hosdun_grubby_door_open on the tile west, sound
     // 62, the opener's plain walk step east (no exactmove in player_info, tick 614) over the

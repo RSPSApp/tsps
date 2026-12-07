@@ -222,29 +222,47 @@ test('Quench-preform follows the same fast steps with the opposite sign', (t) =>
   }
 });
 
-test('Heat-preform dips before changing heat, then follows the four inferred increases', (t) => {
-  const run = temperatureRun(t, 500);
-  run.lava('Heat-preform');
-  assert.deepEqual(run.tick(), { step: 0, temperatures: [], sequences: [827], sounds: [1019] });
-  assert.equal(run.temperature(), 500);
-  for (const step of [7, 8, 9, 11]) assert.equal(run.tick().step, step);
-});
+const recordedSlowSteps = [0, 7, 8, 9, 11, 13, 15, 17, 19, 21, 24, 27, 30, 33, 37, 41, 45, 49, 53, 57, 62, 67, 72, 77, 83, 89];
 
-test('Cool-preform dips before changing heat, then cools by seven', (t) => {
-  const run = temperatureRun(t, 993);
-  run.waterfall('Cool-preform');
-  assert.deepEqual(run.tick(), { step: 0, temperatures: [], sequences: [832], sounds: [1006] });
-  assert.equal(run.temperature(), 993);
-  assert.deepEqual(run.tick(), { step: -7, temperatures: [992, 985], sequences: [832], sounds: [1006] });
-});
+for (const [option, station, direction] of [['Heat-preform', 'lava', 1], ['Cool-preform', 'waterfall', -1]]) {
+  test(`${option} follows the shared ramp through 89 (Heat recorded; Cool parity after 41)`, (t) => {
+    const run = temperatureRun(t, direction > 0 ? 0 : 1000);
+    run[station](option);
+    for (const [i, step] of recordedSlowSteps.entries()) {
+      assert.equal(run.tick().step, step === 0 ? 0 : direction * step, `dip ${i + 1}`);
+    }
+    // Make room to check the inferred slow continuation from the matching fast ramp.
+    run.setTemperature(500);
+    assert.equal(run.tick().step, direction * 95);
+    assert.equal(run.tick().step, direction * 95);
+  });
 
-test('Dunk-preform keeps its pace when clicked again during a run', (t) => {
-  const run = temperatureRun(t, 500);
-  run.lava('Dunk-preform');
-  for (const step of [27, 30, 33, 37]) assert.equal(run.tick().step, step);
-  run.lava('Dunk-preform');
-  assert.equal(run.tick().step, 41);
-});
+  test(`${option} restarts at seven on a same-option re-click`, (t) => {
+    const run = temperatureRun(t, 500);
+    run[station](option);
+    for (const step of [0, 7, 8, 9, 11]) assert.equal(run.tick().step, step === 0 ? 0 : direction * step);
+    run[station](option);
+    for (const step of [7, 8, 9, 11, 13]) assert.equal(run.tick().step, step === 0 ? 0 : direction * step);
+  });
+
+  test(`${option} re-click before the first dip retains the zero dip`, (t) => {
+    const run = temperatureRun(t, 500);
+    run[station](option);
+    run[station](option);
+    assert.equal(run.tick().step, 0);
+    assert.equal(run.tick().step, direction * 7);
+  });
+}
+
+for (const [option, station, direction] of [['Dunk-preform', 'lava', 1], ['Quench-preform', 'waterfall', -1]]) {
+  test(`${option} restarts at 27 on a same-option re-click`, (t) => {
+    const run = temperatureRun(t, 500);
+    run[station](option);
+    for (const step of [27, 30, 33, 37]) assert.equal(run.tick().step, step === 0 ? 0 : direction * step);
+    run[station](option);
+    assert.equal(run.tick().step, direction * 27);
+  });
+}
 
 test('Dunk-preform starts at 27 after the previous run has stopped', (t) => {
   const run = temperatureRun(t, 500);

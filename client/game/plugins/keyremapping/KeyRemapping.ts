@@ -1,6 +1,7 @@
-import { BANKPIN_KEYPAD, CHATMENU, REPORTABUSE } from "@runelite/api/gameval/InterfaceID";
+import { BANKPIN_KEYPAD, CHATMENU, REPORTABUSE, WORLDMAP } from "@runelite/api/gameval/InterfaceID";
 import { CHATINPUT, DISPLAYNAME_INPUT_LISTENING, WORLDMAP_SEARCHING } from "@runelite/api/gameval/VarClientID";
 import type { ConfigOf } from "@runelite/client/config/ConfigItem";
+import { Keybind, VK_UNDEFINED } from "@runelite/client/config/Keybind";
 import type { KeyRemapper } from "../../InputManager";
 import { type ArrowKey, asArrowKey } from "../../input/CameraKeys";
 import { CHAT_LINE_PARTS, drawLockedChatLine, hasKeyListener, redrawChatLine, type WasdCameraClient } from "../../input/WasdCamera";
@@ -8,6 +9,8 @@ import type { KeyRemappingConfig } from "./KeyRemappingConfig";
 
 /** chatbox:universe, whose key listener (script 73) types into the chat line. */
 const CHATBOX_UNIVERSE_UID = 162 << 16;
+/** The name-change screen (displayname_menu). */
+const DISPLAYNAME_GROUP = 980;
 /** The construction build menu, which sends every key to chat. */
 const BUILD_MENU_GROUP = 458;
 /** All Settings, full and side panel, and the varbits both set while their search has the keys (script 1701). */
@@ -83,6 +86,9 @@ export class KeyRemapping implements KeyRemapper {
         const mapped = this.held.get(event.code);
         if (mapped === undefined) return undefined;
         this.held.delete(event.code);
+        // Its repeats went through as itself once a prompt or the chat line took the keys.
+        const input = this.client.inputManager;
+        if (input.keys.has(event.code)) input.releaseKey(event.keyCode, event.code);
         return mapped && asArrowKey(event, mapped);
     }
 
@@ -132,6 +138,8 @@ export class KeyRemapping implements KeyRemapper {
 
     /** The key a press stands for; as in RuneLite, a later match replaces an earlier one. */
     private mappedKey(event: KeyboardEvent): ArrowKey | undefined {
+        // Cmd shortcuts are the browser's, and macOS sends no release for a key pressed with Cmd.
+        if (event.metaKey && Keybind.fromEvent(event).keyCode !== VK_UNDEFINED) return undefined;
         const config = this.config;
         const dialogOpen = this.isDialogOpen();
         const optionsOpen = this.isOpen(CHATMENU);
@@ -167,7 +175,9 @@ export class KeyRemapping implements KeyRemapper {
         if (client.isWidgetTextInputActive() || this.keysTakenElsewhere()) return false;
         if (!hasKeyListener(widgets.getWidgetByUid(CHATBOX_UNIVERSE_UID))) return false;
         const vars = client.varManager;
-        if (vars.getVarcInt(WORLDMAP_SEARCHING) === 1 || vars.getVarcInt(DISPLAYNAME_INPUT_LISTENING) === 1) return false;
+        // Closing either screen with its input focused leaves its varc at 1.
+        if (vars.getVarcInt(WORLDMAP_SEARCHING) === 1 && this.isOpen(WORLDMAP)) return false;
+        if (vars.getVarcInt(DISPLAYNAME_INPUT_LISTENING) === 1 && this.isOpen(DISPLAYNAME_GROUP)) return false;
         if (this.isOpen(REPORTABUSE) || widgets.rootInterface === BUILD_MENU_GROUP || this.isOpen(BUILD_MENU_GROUP)) return false;
         return !(SETTINGS_SEARCHING_VARBITS.every((id) => vars.getVarbit(id) === 1) && SETTINGS_GROUPS.some((id) => this.isOpen(id)));
     }

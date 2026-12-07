@@ -1382,6 +1382,8 @@ export class OsrsClient {
         document.addEventListener(
             "keydown",
             (event) => {
+                // A keybind setting waiting for its key takes any key, F-keys included.
+                if ((event.target as HTMLElement | null)?.dataset?.capturesKeys) return;
                 if (handleCommandShortcut(event, this.isLoggedIn())) return;
                 // Capture build-menu chat before tab shortcuts, plugin handlers,
                 // or focus on a non-input component can swallow the event.

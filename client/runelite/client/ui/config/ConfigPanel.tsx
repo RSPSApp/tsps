@@ -351,6 +351,7 @@ function KeybindButton({ value, onChange }: { value: Keybind; onChange: (next: K
         <button
             type="button"
             className="rl-sidebar-keybind"
+            data-captures-keys={listening || undefined}
             onKeyUp={(event) => {
                 if (event.key === " " && boundSpace.current) event.preventDefault();
                 boundSpace.current = false;

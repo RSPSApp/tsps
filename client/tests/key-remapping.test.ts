@@ -159,7 +159,14 @@ async function main() {
     remapping.releaseHeld();
     assert.equal(ClientState.isCtrlPressed(), false);
     release(X);
+    values.control = ModifierlessKeybind.parse("0:64");
+    const SHIFT = key("ShiftLeft", "Shift", 16, { shiftKey: true });
+    press(SHIFT);
+    assert.equal(ClientState.isCtrlPressed(), true);
+    release({ ...SHIFT, shiftKey: false } as any);
+    assert.deepEqual([ClientState.isCtrlPressed(), ClientState.isShiftPressed()], [false, false]);
     delete values.control;
+    assert.equal(tap(key("KeyD", "d", 68, { metaKey: true })).held.includes("ArrowRight"), false, "Cmd+D is the browser's");
 
     // Enter opens the line; keys type; a key held since before is released as the camera key.
     press(W);
@@ -167,8 +174,7 @@ async function main() {
     assert.ok(remapping.isTyping() && opened.events.every((event) => event.chatBlocked), "the opening Enter sends nothing");
     press({ ...W, repeat: true } as any);
     release(W);
-    assert.equal(input.keys.has("ArrowUp"), false);
-    input.keys.clear();
+    assert.equal(input.keys.size, 0, "neither ArrowUp nor the KeyW its repeats held");
     assert.deepEqual(tap(ONE).events, [{ keyTyped: -1, keyPressed: 49, code: "Digit1" }]);
     frame();
     assert.equal(line.text, "tester: *");
@@ -191,7 +197,14 @@ async function main() {
     state.prompt = true; typesW("an amount"); state.prompt = false;
     state.elsewhere = true; typesW("First Person"); state.elsewhere = false;
     chatbox.onKey = null; typesW("a chatbox prompt"); chatbox.onKey = [73];
-    for (const varc of [WORLDMAP_SEARCHING, DISPLAYNAME_INPUT_LISTENING]) { varcs.set(varc, 1); typesW(`varc ${varc}`); varcs.set(varc, 0); }
+    for (const [varc, group] of [[WORLDMAP_SEARCHING, 595], [DISPLAYNAME_INPUT_LISTENING, 980]]) {
+        varcs.set(varc, 1);
+        assert.deepEqual(tap(W).held, ["ArrowUp"], `${group} closed with its input focused`);
+        interfaceParents.set(1, { group });
+        typesW(`${group}'s input`);
+        interfaceParents.clear();
+        varcs.set(varc, 0);
+    }
     interfaceParents.set(1, { group: 134 });
     assert.deepEqual(tap(W).held, ["ArrowUp"], "All Settings open, search not focused");
     varbits.set(16073, 1);

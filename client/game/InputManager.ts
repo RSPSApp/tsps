@@ -1582,6 +1582,8 @@ export class InputManager {
     };
 
     private onKeyUp = (event: KeyboardEvent) => {
+        // Shift is read from the raw key, as on press.
+        if (event.keyCode === 16) this.setShiftHeld(false);
         // A remapped key is released as the key it was pressed as.
         const remapped = this.remapKey(event, false);
         if (!remapped) {
@@ -1591,12 +1593,6 @@ export class InputManager {
         event = remapped;
         // Consuming a release must not leave native camera, modifier or CS2 keys held.
         const keyCode = event.keyCode;
-
-        // Clear shift state
-        if (keyCode === 16) {
-            // VK_SHIFT
-            this.setShiftHeld(false);
-        }
 
         this.releaseKey(keyCode, event.code);
 

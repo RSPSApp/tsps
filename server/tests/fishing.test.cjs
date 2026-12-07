@@ -1273,6 +1273,30 @@ test("Civitas illa Fortis's park pond: Cast with a big net lands its table, 7.5 
   assert.equal(FISH.PARK_LOOP_HALF.experience, 0, "a tertiary gives no experience of its own");
 });
 
+test("The Stranglewood's dock: Cast with a rod and bait lands its table, 7.5 XP a catch, and an old boot is a junk catch", async () => {
+  const { core, Fishing, fisher, amount, spot, start, ticks } = await fishingLoop();
+  const { ItemIdentifiers: I, NpcIdentifiers: N, NpcDefinition } = core;
+  const { TOOLS, FISH, rollTable, getSpotTool } = Fishing;
+  const dock = NpcDefinition.forId(N.FISHING_SPOT_96);
+  assert.equal(getSpotTool(N.FISHING_SPOT_96, dock, dock.getActions().indexOf("Cast") + 1), TOOLS.STRANGLEWOOD_ROD);
+  await withRandom(0.02, async () => {
+    const caster = fisher({ level: 1, items: [[I.FISHING_ROD], [I.FISHING_BAIT, 50]] });
+    assert.equal(start(caster, spot(N.FISHING_SPOT_96, 9), "Cast"), true, "the fishing loop takes the dock");
+    ticks(12);
+    assert.ok(amount(caster, I.NEWSPAPER) >= 1, "the first weighted item");
+    assert.equal(caster.xp % 7.5, 0, "7.5 XP a catch");
+  });
+  const rolls = (...values) => () => values.shift() ?? 0.5;
+  assert.deepEqual(rollTable(TOOLS.STRANGLEWOOD_ROD.table, rolls(0.001)), [FISH.STRANGLE_ACORN], "acorn, 1/500");
+  assert.deepEqual(rollTable(TOOLS.STRANGLEWOOD_ROD.table, rolls(0.5, 0.0001)), [FISH.STRANGLE_RED_TOPAZ], "red topaz, 1/5000");
+  assert.deepEqual(rollTable(TOOLS.STRANGLEWOOD_ROD.table, rolls(0.5, 0.5, 0.0000001)), [FISH.STRANGLE_CHROMIUM_INGOT], "chromium ingot, 1/500000");
+  for (const [pick, fish] of [[0.29, FISH.STRANGLE_NEWSPAPER], [0.4, FISH.STRANGLE_PIKE], [0.6, FISH.STRANGLE_LOBSTER_POT], [0.75, FISH.STRANGLE_OLD_BOOT], [0.95, FISH.STRANGLE_CASKET]]) {
+    assert.deepEqual(rollTable(TOOLS.STRANGLEWOOD_ROD.table, rolls(0.5, 0.5, 0.5, pick, 0.5)), [fish], `${pick}`);
+  }
+  assert.equal(FISH.STRANGLE_OLD_BOOT.junk, true);
+  assert.equal(FISH.STRANGLE_PIKE.junk, false, "a pike is a fish");
+});
+
 test("Gita Prymes upgrades angler kit to spirit kit for 1,200 flakes, then both ways free", async () => {
   const { CachePipeline } = require("../dist/game/cache/CachePipeline");
   const { PluginManager } = require("../dist/plugins/PluginManager");

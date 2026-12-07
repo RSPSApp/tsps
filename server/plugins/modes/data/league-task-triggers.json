@@ -279,6 +279,7 @@
   "4": {
     "fully-deplete-a-blood-essence": {"kind": "deed", "event": "runecrafting:blood-essence-depleted", "count": 1},
     "read-a-prayer-book-near-a-lectern": {"kind": "deed", "event": "prayer-book:read", "where": {"nearLectern": true}, "count": 1},
+    "fish-an-old-boot-in-stranglewood": {"kind": "deed", "event": "fishing:junk", "where": {"itemId": 685, "place": "stranglewood"}, "count": 1},
     "build-a-gold-sink": {"kind": "deed", "event": "construction:furniture-built", "where": {"key": "GOLD_SINK"}, "count": 1},
     "have-the-wise-old-man-get-angry-with-you": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": [2108, 2110, 2111, 2112, 2113, 4306, 4307, 8052, 8154, 8162, 8170, 8407, 8409, 8410], "text": ["EVEN IF SUCH A CREATURE WERE TO EXIST it would be terribly dangerous for you to get involved in its business.", "ENOUGH! Begone from me, you foul trickster!"]}, "count": 1},
     "take-the-advanced-shortcut-to-the-cosmic-altar": {"kind": "shortcut", "shortcuts": ["Jutting wall (Zanaris, advanced)"], "count": 1},

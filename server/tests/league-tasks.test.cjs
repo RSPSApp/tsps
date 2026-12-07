@@ -1460,3 +1460,14 @@ test("reading the prayer book near a lectern completes 'Read a prayer book near 
   emit("prayer-book:read", { player, nearLectern: true });
   assert.ok(completed(player).includes("read-a-prayer-book-near-a-lectern"));
 });
+
+test("an old boot fished in the Stranglewood completes 'Fish an old boot in stranglewood'; the park pond's or another catch does not (Trailblazer Reloaded)", () => {
+  const player = character("stranglewoodboot");
+  const catchOf = (itemId, place) => emit("fishing:junk", { player, itemId, amount: 1, place });
+  catchOf(core.ItemIdentifiers.OLD_BOOT, "fortis-park");
+  assert.ok(!completed(player).includes("fish-an-old-boot-in-stranglewood"), "not the park pond's");
+  catchOf(core.ItemIdentifiers.CASKET, "stranglewood");
+  assert.ok(!completed(player).includes("fish-an-old-boot-in-stranglewood"), "a casket is not a boot");
+  catchOf(core.ItemIdentifiers.OLD_BOOT, "stranglewood");
+  assert.ok(completed(player).includes("fish-an-old-boot-in-stranglewood"));
+});

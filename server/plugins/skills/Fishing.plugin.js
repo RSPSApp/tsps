@@ -319,6 +319,17 @@ const FISH = Object.freeze({
   // The moon key's loop half: a tertiary, on top of the catch and its experience.
   PARK_LOOP_HALF: new Fish({ id: ItemIds.LOOP_HALF_OF_KEY_4, ...parkFind("a loop half of a key"), xp: 0 }),
 
+  // The Stranglewood's dock (Wiki: Fishing spot (The Stranglewood)): 7.5 XP a catch, whatever it lands.
+  // "You find <what>." is the park pond's wording, ours here (no capture of the Stranglewood).
+  STRANGLE_NEWSPAPER: new Fish({ id: ItemIds.NEWSPAPER, ...parkFind("a newspaper") }),
+  STRANGLE_PIKE: new Fish({ id: ItemIds.RAW_PIKE, ...parkFind("a raw pike"), junk: false, message: () => "You catch a pike." }),
+  STRANGLE_LOBSTER_POT: new Fish({ id: ItemIds.LOBSTER_POT, ...parkFind("a lobster pot") }),
+  STRANGLE_OLD_BOOT: new Fish({ id: ItemIds.OLD_BOOT, ...parkFind("an old boot") }),
+  STRANGLE_CASKET: new Fish({ id: ItemIds.CASKET, ...parkFind("a casket") }),
+  STRANGLE_ACORN: new Fish({ id: ItemIds.ACORN, ...parkFind("an acorn") }),
+  STRANGLE_RED_TOPAZ: new Fish({ id: ItemIds.RED_TOPAZ, ...parkFind("a red topaz") }),
+  STRANGLE_CHROMIUM_INGOT: new Fish({ id: ItemIds.CHROMIUM_INGOT, ...parkFind("a chromium ingot") }),
+
   LEAPING_TROUT: new Fish({ id: ItemIds.LEAPING_TROUT, level: 48, rolls: [[32, 192]], xp: 50, caught: "a leaping trout", petBase: 1280862, ...barbarian(15, 5) }),
   LEAPING_SALMON: new Fish({ id: ItemIds.LEAPING_SALMON, level: 58, rolls: [[16, 96]], xp: 70, caught: "a leaping salmon", petBase: 1280862, ...barbarian(30, 6) }),
   LEAPING_STURGEON: new Fish({ id: ItemIds.LEAPING_STURGEON, level: 70, rolls: [[8, 64]], xp: 80, caught: "a leaping sturgeon", petBase: 1280862, ...barbarian(45, 7) }),
@@ -464,6 +475,20 @@ const TOOLS = Object.freeze({
     startMessage: CAST_NET,
     noToolMessage: "This is the wrong size net for fishing here.",
   }),
+  // The Stranglewood's dock (Wiki: Fishing spot (The Stranglewood)): a fishing rod and bait at level 1, a
+  // spot that never moves, one item off its table a catch. The Wiki gives the table's rates, not the
+  // catch rate: the park pond's chart, slower (a roll every 5 ticks as at any bait spot), is ours.
+  STRANGLEWOOD_ROD: new FishingTool({
+    id: ItemIds.FISHING_ROD, level: 1, variants: FISHING_RODS, bait: [ItemIds.FISHING_BAIT], stationary: true, ...BAIT_ROD,
+    fish: [FISH.STRANGLE_NEWSPAPER, FISH.STRANGLE_PIKE, FISH.STRANGLE_LOBSTER_POT, FISH.STRANGLE_OLD_BOOT, FISH.STRANGLE_CASKET,
+      FISH.STRANGLE_ACORN, FISH.STRANGLE_RED_TOPAZ, FISH.STRANGLE_CHROMIUM_INGOT, FISH.PARK_LOOP_HALF],
+    table: {
+      rolls: [[20, 20]],
+      preRoll: [[FISH.STRANGLE_ACORN, 1 / 500], [FISH.STRANGLE_RED_TOPAZ, 1 / 5000], [FISH.STRANGLE_CHROMIUM_INGOT, 1 / 500000]],
+      weighted: [[FISH.STRANGLE_NEWSPAPER, 3], [FISH.STRANGLE_PIKE, 2], [FISH.STRANGLE_LOBSTER_POT, 2], [FISH.STRANGLE_OLD_BOOT, 2], [FISH.STRANGLE_CASKET, 1]],
+      tertiary: [[FISH.PARK_LOOP_HALF, 1 / 660]],
+    },
+  }),
   // Wiki (Fishing): the spots never move. Captures 75, 83, 96, 792 and 1779 for the messages.
   KARAMBWAN_VESSEL: new FishingTool({
     id: ItemIds.KARAMBWAN_VESSEL, level: 65, animation: ANIM.VESSEL, fish: [FISH.KARAMBWAN],
@@ -538,6 +563,8 @@ const SPOT_TOOLS_BY_NPC = new Map([
   [NpcIds.FISHING_SPOT_62, { Fish: TOOLS.KARAMBWAN_VESSEL }],
   // Civitas illa Fortis's park pond (civitas_park_fishingspot_hmm), its lone "Cast".
   [NpcIds.FISHING_SPOT_101, { Cast: TOOLS.PARK_NET }],
+  // The Stranglewood's dock (Desert Treasure II's Fishing spot, "Cast").
+  [NpcIds.FISHING_SPOT_96, { Cast: TOOLS.STRANGLEWOOD_ROD }],
 ]);
 
 // Clue bottle bases are the documented heron bases for these catches. Other catches with no
@@ -891,7 +918,8 @@ function landCatch(player, tool, variant, caught, spotId = null) {
       spam(player, fish.message(amount));
       // Junk (a casket, an old boot) is no fish, so it is its own event: "fishing:junk"
       // { player, itemId, amount }, for a league's "Obtain a Casket from Fishing" or an old boot.
-      if (fish.junk) pluginApi.emitCustomEvent("fishing:junk", { player, itemId: fish.id, amount });
+      // `place` names the spot with a table of its own: "stranglewood" or "fortis-park".
+      if (fish.junk) pluginApi.emitCustomEvent("fishing:junk", { player, itemId: fish.id, amount, place: tool === TOOLS.STRANGLEWOOD_ROD ? "stranglewood" : tool === TOOLS.PARK_NET ? "fortis-park" : undefined });
     }
     if (variant.crystal) {
       CrystalHarpoon.tryUseCharge(player);

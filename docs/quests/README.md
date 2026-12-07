@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 25 · ⚠️ passed with issues: 34 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 61 · untested: 65
+200 quests · ✅ passed: 25 · ⚠️ passed with issues: 34 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 62 · untested: 64
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -48,7 +48,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Death to the Dorgeshuun](death-to-the-dorgeshuun/README.md) | untested |  |  |  | 1 |
 | [Defender of Varrock](defender-of-varrock/README.md) | 🔁 needs recheck | 2026-11-05 | agent | DeepSeek V4.1 Flash |  |
 | [Demon Slayer](demon-slayer/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 7 |
-| [Desert Treasure I](desert-treasure-i/README.md) | untested |  |  |  |  |
+| [Desert Treasure I](desert-treasure-i/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 | 2 |
 | [Desert Treasure II - The Fallen Empire](desert-treasure-ii/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 9 |
 | [Devious Minds](devious-minds/README.md) | untested |  |  |  |  |
 | [Doric's Quest](dorics-quest/README.md) | ✅ passed | 2026-10-25 | community |  |  |
@@ -57,7 +57,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | Dream Mentor | untested |  |  |  |  |
 | [Druidic Ritual](druidic-ritual/README.md) | ✅ passed | 2026-10-22 | agent |  |  |
 | [Dwarf Cannon](dwarf-cannon/README.md) | ⚠️ passed with issues | 2026-12-06 | agent | claude-opus-5-5 | 3 |
-| [Eadgar's Ruse](eadgars-ruse/README.md) | ⚠️ passed with issues | 2026-12-06 | agent | claude-opus-5-5 | 1 |
+| [Eadgar's Ruse](eadgars-ruse/README.md) | 🔁 needs recheck | 2026-12-06 | agent | claude-opus-5-5 | 1 |
 | [Eagles' Peak](eagles-peak/README.md) | ⚠️ passed with issues | 2026-11-27 | agent | claude-opus-5-5 | 1 |
 | [Elemental Workshop I](elemental-workshop-i/README.md) | ✅ passed | 2026-11-19 | agent | claude-opus-5-5 |  |
 | [Elemental Workshop II](elemental-workshop-ii/README.md) | 🔄 in progress | 2026-11-19 | agent | claude-opus-5-5 |  |
@@ -91,7 +91,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Imp Catcher](imp-catcher/README.md) | ✅ passed | 2026-12-05 | agent | claude-opus-5-5 |  |
 | [In Aid of the Myreque](in-aid-of-the-myreque/README.md) | untested |  |  |  |  |
 | [In Search of Knowledge](in-search-of-knowledge/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 1 |
-| [In Search of the Myreque](in-search-of-the-myreque/README.md) | 🔁 needs recheck | 2026-11-20 | agent | claude-opus-5-5 | 1 |
+| [In Search of the Myreque](in-search-of-the-myreque/README.md) | ⚠️ passed with issues | 2026-11-20 | agent | claude-opus-5-5 | 1 |
 | [Jungle Potion](jungle-potion/README.md) | ✅ passed |  | agent |  |  |
 | [King's Ransom](kings-ransom/README.md) | untested |  |  |  | 1 |
 | Land of the Goblins | untested |  |  |  |  |

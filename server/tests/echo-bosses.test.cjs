@@ -207,6 +207,7 @@ test("Raging Echoes equipment: its own table, 1/20 Drygore and 1/25 monarchs, ri
   assert.deepEqual(roll('kalphite-queen', 1, {}, () => 1.5 / 20), []);
   assert.deepEqual(roll('dagannoth-kings', 50), [ItemIdentifiers.AMULET_OF_THE_MONARCHS, ItemIdentifiers.EMPEROR_RING], 'both on the 50th');
   assert.deepEqual(roll('thermonuclear-smoke-devil', 50), [ItemIdentifiers.DEVILS_ELEMENT], "the Devil's element, 1/25");
+  assert.deepEqual(roll('corrupted-hunllef', 30), [ItemIdentifiers.CRYSTAL_BLESSING], 'the crystal blessing, 1/15');
   assert.deepEqual(roll('cerberus', 500), [], 'the dogsword is not implemented, so it is not listed');
   assert.notDeepEqual(Loot.rollUniques('kalphite-queen', 60, {}, () => 0.99, 6).map(drop => drop.itemId), [ItemIdentifiers.DRYGORE_BLOWPIPE], "Demonic Pacts' table is its own");
 });

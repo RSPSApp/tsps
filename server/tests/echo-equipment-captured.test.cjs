@@ -484,6 +484,24 @@ test("Explosive Shatter hits the target and up to 11 more within 3 tiles: magic 
 const FULL_SET = () => [[core.Equipment.HEAD_SLOT, I.CRYSTAL_HELM], [core.Equipment.BODY_SLOT, I.CRYSTAL_BODY], [core.Equipment.LEG_SLOT, I.CRYSTAL_LEGS]];
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message ?? ""} ${actual} vs ${expected}`);
 
+test("Raging Echoes' crystal blessing extends the armour's bonus to melee only: no powered staves, no magic bonuses", () => {
+  const p = player();
+  p.setAttribute("league:type", 5);
+  for (const [slot, id] of FULL_SET()) wear(p, slot, id);
+  wear(p, AMMO(), I.CRYSTAL_BLESSING);
+  near(CrystalArmour._test.blessedMeleeAccuracy(p, 100), 130, "melee accuracy");
+  near(CrystalArmour._test.blessedMeleeDamage(p, 100), 115, "melee damage");
+  near(CrystalArmour._test.blessedMagicAccuracy(p, 100), 100, "no powered staves");
+  near(CrystalArmour._test.blessedMagicDamage(p, 100), 100, "no powered staves");
+  const bonuses = new Array(20).fill(0);
+  CrystalArmour._test.blessingBonuses({ player: p, bonuses });
+  assert.equal(bonuses[3], 0, "no +20 magic attack a piece");
+  const main = player({ league: false });
+  for (const [slot, id] of FULL_SET()) wear(main, slot, id);
+  wear(main, AMMO(), I.CRYSTAL_BLESSING);
+  near(CrystalArmour._test.blessedMeleeAccuracy(main, 100), 100, "a main character has nothing");
+});
+
 test("the crystal blessing extends the armour's bonus to melee (unarmed too) and powered staves", () => {
   const p = player();
   for (const [slot, id] of FULL_SET()) wear(p, slot, id);

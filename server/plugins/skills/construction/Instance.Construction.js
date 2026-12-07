@@ -393,7 +393,8 @@ class PlayerHouseInstance extends PrivateArea {
     if (!room) return "There is no room there.";
     if (!this.isRoomPosition(to)) return "That room location is outside your house.";
     if (this.getRoom(to)) return "There is already a room there.";
-    if (!this.fitsHouseDimensions(to, this.owner?.getSkillManager().getMaxLevel(Skill.CONSTRUCTION) ?? 99, from)) return messageBox("Your house is already the maximum length.");
+    const level = this.owner && House.isCreative(this.owner) ? 99 : this.owner?.getSkillManager().getMaxLevel(Skill.CONSTRUCTION) ?? 99;
+    if (!this.fitsHouseDimensions(to, level, from)) return messageBox("Your house is already the maximum length.");
     if (from.plane === 1 && this.getRoom({ ...from, plane: 2 })) return messageBox("That room is supporting something else, so it can't be moved.");
     const definition = Data.ROOM_BY_KEY.get(room.roomKey);
     if (definition.basement && to.plane !== 0) return messageBox("That room can only go underground.");

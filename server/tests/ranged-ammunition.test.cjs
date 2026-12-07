@@ -769,6 +769,9 @@ test('Fire Warrior ordinary attack eligibility and queued hits', async t => {
     assert.equal(queued,false,'the ordinary attack must not queue a hit');
     assert.equal(p.getEquipment().get(core.Equipment.AMMUNITION_SLOT).getAmount(),ammo);
     assert.equal(core.CombatFactory.canAttackPermission(p,npc,false,method),C.CANT_ATTACK_IN_AREA);
+    // The user's rev 243 capture TempleOfIkov tick 1431: the refusal brings up his boast as a chathead line.
+    assert.equal(p.getDialogueManager().getCurrent()?.getText?.()?.replace(/\s+/g,' '),
+      'Your puny weapons do nothing against me human! Come back when you can give me a real fight!');
   });
   await t.test('melee and self-charging bows do not qualify from a quiver alone',st=>{
     const {p,npc}=actors(st);
@@ -1008,6 +1011,7 @@ test('mithril crossbow fires mithril-shaft gem bolts while preserving other ammo
       getCombat: () => ({
         getRangedWeapon: () => RangedWeapon.getFor(player),
         getAmmunition: () => Ammunition.getFor(player),
+        getTarget: () => null,
       }),
       sendMessage: message => messages.push(message),
     };

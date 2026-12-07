@@ -5,6 +5,9 @@ It is the camera part of RuneLite's Key Remapping (`keyremapping`), built into t
 client. Upstream issue: RSPSApp/tsps#4424. Players on the official client through the RuneLite
 gateway use RuneLite's own Key Remapping plugin; the gateway doesn't translate this one.
 
+The full plugin is [Key Remapping](../keyremapping/README.md) in the plugin list. While that is on,
+WASD Camera does nothing.
+
 ## Who gets it
 
 - **Server owners** switch it on or off with the `WasdCamera` plugin on the world config page

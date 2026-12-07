@@ -57,6 +57,29 @@ function minigamePoints(request) {
   if (multiplier) request.points = Math.floor(request.points * multiplier);
 }
 
+/**
+ * `minigame:chance` { player, minigame, kind, multiplier }: a find the passive lists (`chances`, minigame:kind: the
+ * Mining Guild's minerals, Motherlode Mine's nuggets, the Rogues' Den lobby safe, Fossil Island's fossils) is that
+ * many times as likely, at the points' rate (the Wiki's "Boosted minigame points" lists them with the others).
+ */
+function minigameChance(request) {
+  if (!request?.player) return;
+  const type = Common.leagueOf(request.player);
+  const rules = type === null ? null : Common.passives(type).minigamePoints;
+  if (!rules?.chances?.includes(`${request.minigame}:${request.kind}`)) return;
+  const multiplier = tierValue(request.player, "minigamePoints");
+  if (multiplier) request.multiplier = (Number(request.multiplier) || 1) * multiplier;
+}
+
+/** `big-chompy-bird-hunting:kill-credit` { player, kills }: a chompy kill counts as many as the points' rate (the Wiki's "Chompy bird killcount"). */
+function chompyKills(request) {
+  if (!request?.player) return;
+  const type = Common.leagueOf(request.player);
+  if (type === null || !Common.passives(type).minigamePoints?.chompyKills) return;
+  const multiplier = tierValue(request.player, "minigamePoints");
+  if (multiplier) request.kills = Math.max(request.kills, multiplier);
+}
+
 /** Demonic Pacts' starting master is Chaeldar: master levels do not gate assignments. Task requirements still apply. */
 function slayerMasterAccess(request) {
   if (request?.player && Common.leagueOf(request.player) === 6) request.allowed = true;
@@ -89,6 +112,8 @@ module.exports = function attach(api) {
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);
   api.onCustomEvent("minigame:points", minigamePoints);
+  api.onCustomEvent("minigame:chance", minigameChance);
+  api.onCustomEvent("big-chompy-bird-hunting:kill-credit", chompyKills);
   api.onCustomEvent("slayer:master-access", slayerMasterAccess);
   api.onCustomEvent("slayer:task-reward", slayerTaskReward);
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);

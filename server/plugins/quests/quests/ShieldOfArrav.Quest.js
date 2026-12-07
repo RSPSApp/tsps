@@ -1,16 +1,39 @@
 const { hasKey } = require("../../items/KeyAvailability");
-/** Shield of Arrav. Capture evidence and remaining presentation gaps: docs/shield-of-arrav.md. */
+/**
+ * Shield of Arrav, as the revision 243 captures ShieldOfArrav-BlackArmGang ("BA") and
+ * ShieldOfArrav-PhoenixGang ("PH") play it; ticks below are theirs. Evidence and gaps:
+ * docs/quests/shield-of-arrav/README.md.
+ */
 module.exports = function registerShieldOfArravQuest(api) {
   const { giveReward } = require("../QuestRuntime");
-  const { Location, Item, Area, Boundary, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, ItemStatementDialogue, DialogueChainBuilder, Animation, GameObject, TaskManager, CountdownTask } = api.core;
+  const { Item, Area, Boundary, NpcDefinition, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, ItemStatementDialogue, StatementDialogue, NpcDialogue, PlayerDialogue, DialogueChainBuilder, Animation, GameObject, TaskManager, CountdownTask } = api.core;
   const { registerQuest, startTranscript, openBook, questStartMessage } = require("../QuestRuntime");
-  const { crossingFor } = require("../../objects/WallDoor.Doors");
+  const { buildJournal: journalLines } = require("../shieldofarrav/Journal.ShieldOfArrav");
+  const CHATHEADS = require("../data/shield-of-arrav-chatheads.json").talks;
 
   const VARP_SHIELD_OF_ARRAV = 145;
   const VARP_BLACK_ARM_GANG = 146;
   const BOOK_PAGES = require("../data/shield-of-arrav-book.json");
   const CERTIFICATE_INTERFACE = 526;
   const CERTIFICATE_TEXT = "The bearer of this certificate has brought half of the legendary Shield of Arrav to me, Haig Halen, Curator of the Varrock Museum. I have examined the shield and am satisfied as to its authenticity. I recommend to His Majesty, King Roald III, that the bearer is rewarded as per Proclimation 262 of the year 143 of the 5th Age, by King Roald II.";
+
+  /** The VTAM plaque's interface, all in the cache (rsprox 3218 tick 96, local 1001349 tick 597); close is component 3. */
+  const PLAQUE_INTERFACE = 531;
+  /** The intelligence report (PH1242): interface `note`, line1 is component 5 and close component 3. */
+  const NOTE_INTERFACE = 291;
+  const NOTE_FIRST_LINE = 5;
+  const REPORT_LINES = [
+    "", "Intelligence Report", "",
+    "There is an archeologist with mining equipment hanging",
+    "around the statue outside of the city. Could she be on to",
+    "a hidden treasure buried near the statue?",
+    "",
+    "A new channel has been dug and a barge has been",
+    "assembled near the digsite. The Varrock museum seems",
+    "to be paying for it. Could they have information about",
+    "new treasures?",
+    "",
+  ];
 
   const STAGE_NOT_STARTED = 0;
   const STAGE_STARTED = 1;
@@ -31,6 +54,10 @@ module.exports = function registerShieldOfArravQuest(api) {
   const BLACKARM_CERT_ID = ItemIdentifiers.HALF_CERTIFICATE_2;
   const HANDOVER_ITEM_IDS = new Set([KEY_ID, CROSSBOW_ID, PHOENIX_CERT_ID, BLACKARM_CERT_ID]);
   const COINS_ID = ItemIdentifiers.COINS;
+  /** The coin piles live's boxes draw: coins_1 for one (BA398), coins_5 for 20 (PH948). */
+  const ONE_COIN_PICTURE = 30327;
+  const COINS_PICTURE = 999;
+  const LAMP_ID = require("../../items/QuestRewardLamps.plugin").LAMP_IDS.SHIELD_OF_ARRAV;
 
   // Reference cache ids the generated NpcIdentifiers enum has no member for
   // (grep by number found nothing); kept as named constants.
@@ -55,8 +82,24 @@ module.exports = function registerShieldOfArravQuest(api) {
   const JONNY_NPC_IDS = new Set([JONNY_REFERENCE_NPC_ID, NpcIdentifiers.JONNY_THE_BEARD, NpcIdentifiers.JONNY_THE_BEARD_2]);
 
   const BOOKCASE_ID = ObjectIdentifiers.BOOKCASE_10;
-  const PHOENIX_CHEST_IDS = new Set([ObjectIdentifiers.CHEST_11, ObjectIdentifiers.CHEST_12]);
-  const BLACKARM_CUPBOARD_IDS = new Set([ObjectIdentifiers.CUPBOARD_12, ObjectIdentifiers.CUPBOARD_13]);
+  const PLAQUE_ID = api.core.CacheDefinitions.getLocId("qip_soa_vtam_corporation_sign");
+  /** Each gang's half of the shield: where it lies, and the sounds of opening and finding (PH1353, BA1238). */
+  const PHOENIX_CACHE = {
+    phoenix: true, shut: ObjectIdentifiers.CHEST_11, open: ObjectIdentifiers.CHEST_12, half: PHOENIX_HALF_ID,
+    openSound: 52, findSound: 51, variant: "phoenix-gang-searching-the-phoenix-gang-s-chest", npc: NpcIdentifiers.STRAVEN,
+    // The Wiki's text for a full inventory.
+    fullText: "You open the chest and find half of a shield inside, but you don't have enough room to take it.",
+  };
+  const BLACKARM_CACHE = {
+    phoenix: false, shut: ObjectIdentifiers.CUPBOARD_12, open: ObjectIdentifiers.CUPBOARD_13, half: BLACKARM_HALF_ID,
+    openSound: 58, findSound: 57, variant: "black-arm-gang-searching-the-black-arm-gang-s-cupboard", npc: NpcIdentifiers.KATRINE,
+    // Ours: the Wiki has this text for the chest only.
+    fullText: "You open the cupboard and find half of a shield inside, but you don't have enough room to take it.",
+  };
+  const OPEN_CACHE_ANIMATION = 536;
+  const PICK_UP_SOUND = 2582;
+  const LOCKED_SOUND = 2402;
+  const COMBINE_SOUND = 1413;
   const WEAPON_STORE_DOOR_ID = ObjectIdentifiers.DOOR_70;
   const BLACKARM_DOOR_ID = ObjectIdentifiers.DOOR_71;
   const PHOENIX_HIDEOUT_DOOR_ID = ObjectIdentifiers.DOOR_69;
@@ -74,11 +117,24 @@ module.exports = function registerShieldOfArravQuest(api) {
   const RELDO_MET_VARBIT = 11509;
   const CHARLIE_MET_VARBIT = 11510;
   const CHARLIE_PAID_VARBIT = 11511;
+  const WEAPONSMASTER_DEAD_VARBIT = 11513;
+  const SHIELD_GIVEN_VARBIT = 11514;
+  const STRAVEN_TRAMP_CHAT_VARBIT = 11515;
+  const STRAVEN_SHIELD_CHAT_VARBIT = 11516;
+  const LAMP_USED_VARBIT = 16795;
   const CHARLIE_FULL_PAYMENT = 10;
 
   const DIRECTIONS_ATTRIBUTE = "shield-of-arrav:reldo-directions";
   const PHOENIX_TASK_ATTRIBUTE = "shield-of-arrav:phoenix-task";
   const BLACKARM_TASK_ATTRIBUTE = "shield-of-arrav:black-arm-task";
+
+  const WEAPONSMASTER_DEAD_ATTRIBUTE = "shield-of-arrav:weaponsmaster-dead";
+  const STRAVEN_TRAMP_CHAT_ATTRIBUTE = "shield-of-arrav:straven-tramp-chat";
+  const STRAVEN_SHIELD_CHAT_ATTRIBUTE = "shield-of-arrav:straven-shield-chat";
+  /** 0 for a completion from before the lamp was tracked, 1 while the lamp is unused, 2 once it is used. */
+  const LAMP_ATTRIBUTE = "shield-of-arrav:lamp";
+  const LAMP_OWED = 1;
+  const LAMP_USED = 2;
 
   const TAIL_OF_TWO_CATS_QUEST_KEY = "a_tail_of_two_cats";
   const TAIL_OF_TWO_CATS_RELDO_STAGES = new Set([4, 5]);
@@ -88,39 +144,34 @@ module.exports = function registerShieldOfArravQuest(api) {
 
   // Transcript step ids. Message steps keep handled=false so their text still
   // shows; action-type steps are consumed with handled=true.
-  const BARAEK_PAY_ACTIONS = new Set(["6ECylA", "5UTIVW"]);
-  const CHARLIE_TEN_COIN_MESSAGES = new Set(["-YbdFO", "OfFGS6"]);
-  const CHARLIE_FIVE_COIN_MESSAGES = new Set(["24Nlqb", "Fo_zeD", "DSC-L4", "7GfBwz"]);
-  /** "Okay, here you go." to Charlie's "Spare some change, guv?": a one-coin gift, not the hint payment. */
-  const CHARLIE_HAS_COINS_CONDITION = "Vd68yh";
-  const CHARLIE_NO_COINS_CONDITION = "jyd1Up";
-  const CHARLIE_GIFT_ACTION = "SPAjYU";
-  const STRAVEN_HANDIN_ACTIONS = new Set(["XSi6qr"]);
+  const BARAEK_COINS_TEXT = "You give 20 coins to Baraek.";
+  const CHARLIE_COIN_TEXT = "You give a coin to Charlie.";
+  const CHARLIE_PAYMENTS = new Map([["You give ten coins to Charlie.", CHARLIE_FULL_PAYMENT], ["You give five coins to Charlie.", 5]]);
+  /** The first five coins buy nothing yet, and live's one bit (11511) can't remember them for a later talk. */
+  const CHARLIE_FIRST_FIVE_MESSAGE = "4B02GK";
   const STRAVEN_KEY_MESSAGE = "G02Ai7";
   const STRAVEN_LOST_KEY_MESSAGES = new Set(["zyd3U3", "xWwA_D"]);
   const KATRINE_HANDIN_MESSAGE = "i8Y3sS";
-  const KATRINE_HANDIN_ACTION = "q34K2Z";
-  const CURATOR_CERT_MESSAGE = "2pltJk";
+  const STRAVEN_SHOW_MESSAGE = "yTjspJ";
+  const CURATOR_CERT_MESSAGE = "uVC1_f";
   const CURATOR_REPLACE_MESSAGE = "g7REXu";
   const CURATOR_SHIELD_VARIANT = "finishing-up-talking-to-curator-haig-halen";
   const CURATOR_REPLACE_VARIANT = "finishing-up-talking-to-the-curator-again-after-giving-him-the-shield-half";
-  const KING_COMPLETE_ACTIONS = new Set(["25_j1f", "e0pTWp"]);
+  const KING_COMPLETE_ACTION = "25_j1f";
   const BOOKCASE_FIND_MESSAGE = "SIJP5j";
-  const BARAEK_COINS_MESSAGE = "shield-of-arrav:baraek-coins";
-  const CUPBOARD_FIND_MESSAGE = "OVz4IP";
-  const CUPBOARD_EMPTY_MESSAGE = "fxdAOt";
-  const CUPBOARD_NO_HALF_CONDITION = "T17vKO";
-  const CUPBOARD_HAS_HALF_CONDITION = "ZP1-L8";
+  const CACHE_FIND_MESSAGES = new Map([["1Bl-Ee", PHOENIX_CACHE], ["OVz4IP", BLACKARM_CACHE]]);
+  const CACHE_EMPTY_MESSAGES = new Set(["J-Hv6T", "fxdAOt"]);
+  const CACHE_FIND_CONDITIONS = new Map([["PCs1ps", PHOENIX_CACHE], ["T17vKO", BLACKARM_CACHE]]);
+  /** A full inventory is answered before the transcript starts (openCache). */
+  const CACHE_FULL_CONDITIONS = new Set(["JaT1Z6", "Vl3BPs"]);
+  const CACHE_EMPTY_CONDITIONS = new Map([["e9Vp8e", PHOENIX_CACHE], ["ZP1-L8", BLACKARM_CACHE]]);
   const CURATOR_SHOW_MESSAGE = "qmfYSC";
   const KING_SHOW_MESSAGE = "kE3cQ-";
+  const KING_SHOW_HALF_MESSAGE = "NZqVr2";
+  const KING_CERTIFICATE_VARIANT = "finishing-up-talking-to-king-roald-with-a-full-certificate";
   /** rsprox 1710: the completion scroll shows the Phoenix crossbow picture item. */
   const SCROLL_ITEM_ID = 11165;
-  /** rsprox 1710: opening the Black Arm cupboard. */
-  const OPEN_CUPBOARD_ANIMATION = 536;
-  const CUPBOARD_OPEN_SOUND = 58;
-  const CUPBOARD_FIND_SOUND = 57;
   const WEAPONMASTER_ATTACK_STEP = "12WBZW";
-
 
   let quest;
   let groundItems;
@@ -129,6 +180,10 @@ module.exports = function registerShieldOfArravQuest(api) {
   const pendingStart = new WeakSet();
   const pendingKatrineTask = new WeakSet();
   const charlieFirstAsk = new WeakMap();
+  const openingCache = new WeakSet();
+  const unlockingStore = new WeakSet();
+  const DIG_SITE_LETTER_STAGE = 1;
+  const CURATOR_SHIELD_OPTION = "I'm here about the Shield of Arrav.";
 
   const attr = (player, key) => Number(player.getAttribute(key)) || 0;
   const questStage = (player, key) => {
@@ -144,6 +199,22 @@ module.exports = function registerShieldOfArravQuest(api) {
     api.emitCustomEvent("the-golem:curator-step", request);
     return request.active === true;
   };
+  /**
+   * The Wiki lets a player ask for half-certificates as often as they like. Ours: with one in hand, he is left to
+   * The Dig Site's letter and, once that quest is done, to Bone Voyage and his own page, whose menu then has the
+   * shield talk as an option (offerCuratorShield). The wait for a partner would otherwise hold them up.
+   */
+  const curatorGivesMoreHalves = (player) => {
+    const own = ownShieldAndCert(player);
+    if (!own || quest.getStage(player) !== STAGE_CERTIFICATE) return false;
+    if (!hasItem(player, CERTIFICATE_ID) && !hasItem(player, own.half)) return true;
+    return questStage(player, "the_dig_site") !== DIG_SITE_LETTER_STAGE && !questComplete(player, "the_dig_site");
+  };
+  const questComplete = (player, key) => {
+    const request = { player, key, complete: false };
+    api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === true;
+  };
   const charliePaid = (player) => {
     const value = player.getAttribute(CHARLIE_PAID_ATTRIBUTE);
     return value === true ? CHARLIE_FULL_PAYMENT : Number(value) || 0;
@@ -152,12 +223,18 @@ module.exports = function registerShieldOfArravQuest(api) {
   const gangChosen = (player) => gang(player) !== 0;
   const isPhoenix = (player) => gang(player) === GANG_PHOENIX;
   const joinedGang = (player) => gangChosen(player) && quest.getStage(player) >= STAGE_JOINED_GANG;
+  /** A completion not played through (league quest packs) has no gang, and must not be taken back to a gang's task. */
+  const canJoinGang = (player) => !joinedGang(player) && quest.getStage(player) >= STAGE_READ_BOOK && !quest.isComplete(player);
   const phoenixTask = (player) => !!attr(player, PHOENIX_TASK_ATTRIBUTE) || (isPhoenix(player) && quest.getStage(player) === STAGE_GANG_TASK);
   const blackArmTask = (player) => !!attr(player, BLACKARM_TASK_ATTRIBUTE) || (isBlackArm(player) && quest.getStage(player) === STAGE_GANG_TASK);
   const bankHasItem = (player, itemId) => player.getBanks?.()?.some((bank) => bank && bank.getAmount(itemId) > 0) === true;
   const isBlackArm = (player) => gang(player) === GANG_BLACKARM;
   const hasItem = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const coins = (player) => player.getInventory().getAmount(COINS_ID);
+
+  /** Reldo's directions, or a save that already worked for a gang before they were tracked. */
+  const knowsOfGangs = (player) => !!attr(player, DIRECTIONS_ATTRIBUTE) || !!attr(player, PHOENIX_LOCATION_ATTRIBUTE)
+    || phoenixTask(player) || blackArmTask(player);
 
   function phoenixProgress(player) {
     const stage = quest.getStage(player);
@@ -180,6 +257,30 @@ module.exports = function registerShieldOfArravQuest(api) {
     packet.sendVarbit(RELDO_MET_VARBIT, attr(player, RELDO_MET_ATTRIBUTE) ? 1 : 0);
     packet.sendVarbit(CHARLIE_MET_VARBIT, attr(player, CHARLIE_MET_ATTRIBUTE) ? 1 : 0);
     packet.sendVarbit(CHARLIE_PAID_VARBIT, charliePaid(player) >= CHARLIE_FULL_PAYMENT ? 1 : 0);
+    // Hides the Weaponsmaster (5211's multinpc) from whoever killed him for Katrine until the hand-in (BA1072, 1180).
+    packet.sendVarbit(WEAPONSMASTER_DEAD_VARBIT, weaponsmasterDead(player) ? 1 : 0);
+    packet.sendVarbit(SHIELD_GIVEN_VARBIT, stage < STAGE_CERTIFICATE || !gangChosen(player) ? 0 : isPhoenix(player) ? 1 : 2);
+    packet.sendVarbit(STRAVEN_TRAMP_CHAT_VARBIT, attr(player, STRAVEN_TRAMP_CHAT_ATTRIBUTE) ? 1 : 0);
+    packet.sendVarbit(STRAVEN_SHIELD_CHAT_VARBIT, attr(player, STRAVEN_SHIELD_CHAT_ATTRIBUTE) ? 1 : 0);
+    packet.sendVarbit(LAMP_USED_VARBIT, attr(player, LAMP_ATTRIBUTE) === LAMP_USED ? 1 : 0);
+  }
+
+  function weaponsmasterDead(player) {
+    return !!attr(player, WEAPONSMASTER_DEAD_ATTRIBUTE);
+  }
+
+  function setFlag(player, key) {
+    if (attr(player, key)) return;
+    player.setAttribute(key, true);
+    syncGangProgress(player);
+  }
+
+  function showItemBox(player, itemId, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
+  }
+
+  function showBox(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
   }
 
   function markCharlieMet(player) {
@@ -208,13 +309,13 @@ module.exports = function registerShieldOfArravQuest(api) {
     return inventory.isFull() ? 0 : 1;
   }
 
-  function giveItems(player, itemId, quantity, message) {
-    if (freeSlots(player) < quantity) {
-      player.sendMessage("You need more inventory space.");
+  /** Two of the player's half-certificates, which stack. */
+  function giveHalfCertificates(player, itemId) {
+    if (freeSlots(player) < 1 && !hasItem(player, itemId)) {
+      player.sendMessage("You need a free inventory space.");
       return false;
     }
-    player.getInventory().adds(itemId, quantity);
-    if (message) player.sendMessage(message);
+    player.getInventory().adds(itemId, 2);
     return true;
   }
 
@@ -238,6 +339,8 @@ module.exports = function registerShieldOfArravQuest(api) {
     if (!hasItem(player, REPORT_ID)) return false;
     player.getInventory().deleteNumber(REPORT_ID, 1);
     giveItem(player, KEY_ID);
+    // Ours: he is back for a player who had killed him for Katrine and joined the Phoenix Gang instead.
+    player.setAttribute(WEAPONSMASTER_DEAD_ATTRIBUTE, false);
     setGang(player, GANG_PHOENIX);
     questHandle.setStage(player, STAGE_JOINED_GANG);
     return true;
@@ -247,12 +350,9 @@ module.exports = function registerShieldOfArravQuest(api) {
     const own = ownShieldAndCert(player);
     if (!own || questHandle.getStage(player) !== STAGE_JOINED_GANG) return false;
     if (!hasItem(player, own.shield)) return false;
-    if (freeSlots(player) < 1) {
-      player.sendMessage("You need a free inventory space.");
-      return false;
-    }
+    // The shield half leaves the slot the stack of half-certificates needs.
     player.getInventory().deleteNumber(own.shield, 1);
-    giveItems(player, own.half, 2);
+    giveHalfCertificates(player, own.half);
     questHandle.setStage(player, STAGE_CERTIFICATE);
     return true;
   }
@@ -261,6 +361,7 @@ module.exports = function registerShieldOfArravQuest(api) {
     if (!blackArmTask(player) || joinedGang(player) || questHandle.getStage(player) !== STAGE_GANG_TASK) return false;
     if (!hasItem(player, CROSSBOW_ID, 2)) return false;
     player.getInventory().deleteNumber(CROSSBOW_ID, 2);
+    player.setAttribute(WEAPONSMASTER_DEAD_ATTRIBUTE, false);
     setGang(player, GANG_BLACKARM);
     questHandle.setStage(player, STAGE_JOINED_GANG);
     return true;
@@ -268,47 +369,41 @@ module.exports = function registerShieldOfArravQuest(api) {
 
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
-    if (stage === STAGE_NOT_STARTED) {
-      return ["I can start this quest by speaking to", "<col=800000>Reldo</col> in Varrock Palace library."];
-    }
-    if (stage >= STAGE_COMPLETE) {
-      return ["<str>I returned the Shield of Arrav to Varrock.</str>", "", "<col=ff0000>QUEST COMPLETE!</col>"];
-    }
-
-    const lines = ["Reldo told me about the stolen Shield of Arrav."];
-    if (stage === STAGE_STARTED) {
-      lines.push("I should search the marked bookcase and read the book.");
-      return lines;
-    }
-    if (stage < STAGE_JOINED_GANG) {
-      if (!attr(player, DIRECTIONS_ATTRIBUTE)) lines.push("I should speak to Reldo about the gangs in the book.");
-      else lines.push("I can investigate the Phoenix Gang through Baraek,", "or the Black Arm Gang through Charlie the Tramp.");
-      if (phoenixTask(player)) lines.push("Straven wants Jonny the Beard's intelligence report.");
-      if (blackArmTask(player)) lines.push("Katrine wants two Phoenix crossbows.");
-      return lines;
-    }
-
-    const phoenix = isPhoenix(player);
-    lines.push(`I chose to work with the <col=800000>${phoenix ? "Phoenix" : "Black Arm"} Gang</col>.`);
-    if (stage === STAGE_JOINED_GANG) {
-      const shield = phoenix ? PHOENIX_HALF_ID : BLACKARM_HALF_ID;
-      lines.push(
-        hasItem(player, shield)
-          ? "I have my half of the shield and should take it to the curator."
-          : `I should search the ${phoenix ? "Phoenix chest" : "Black Arm cupboard"} for my half of the shield.`
-      );
-    } else if (stage >= STAGE_CERTIFICATE) {
-      if (hasItem(player, CERTIFICATE_ID)) {
-        lines.push("I have a completed certificate to show King Roald.");
-      } else {
-        lines.push("I need to exchange a certificate half with a member", "of the opposite gang, then combine the two halves.");
-      }
-    }
-    return lines;
+    const own = ownShieldAndCert(player);
+    return journalLines({
+      stage: stage === STAGE_NOT_STARTED ? "start"
+        : stage === STAGE_STARTED ? "book"
+        : stage >= STAGE_COMPLETE ? "complete"
+        : stage >= STAGE_CERTIFICATE ? "certificate"
+        : stage >= STAGE_JOINED_GANG ? "joined"
+        : knowsOfGangs(player) ? "gangs" : "read",
+      phoenix: isPhoenix(player),
+      charlieMet: !!attr(player, CHARLIE_MET_ATTRIBUTE),
+      baraekPaid: !!attr(player, PHOENIX_LOCATION_ATTRIBUTE),
+      katrineTask: blackArmTask(player),
+      stravenTask: phoenixTask(player),
+      crossbows: hasItem(player, CROSSBOW_ID, 2),
+      shieldHalf: !!own && hasItem(player, own.shield),
+      certificate: hasItem(player, CERTIFICATE_ID),
+    });
   }
 
   function reward(player) {
     giveReward(player, COINS_ID, 600);
+  }
+
+  function stravenVariant(player) {
+    if (joinedGang(player)) {
+      if (isBlackArm(player)) return "black-arm-gang-talking-to-straven-after-joining-the-black-arm-gang";
+      const complete = quest.getStage(player) >= STAGE_COMPLETE;
+      if (!hasKey(api, player, KEY_ID)) {
+        return complete ? "post-quest-if-you-lost-the-weapon-store-key" : "phoenix-gang-talking-to-straven-after-losing-the-weapon-store-key";
+      }
+      return complete ? "post-quest-talking-to-straven-as-a-member-of-the-phoenix-gang" : "phoenix-gang-talking-to-straven-after-joining-the-phoenix-gang";
+    }
+    return phoenixTask(player)
+      ? "phoenix-gang-talking-to-straven-or-opening-the-door-after-accepting-his-task"
+      : "phoenix-gang-talking-to-straven-or-attempting-to-open-the-door";
   }
 
   function selectDialogueVariant({ npcId, player }) {
@@ -328,18 +423,21 @@ module.exports = function registerShieldOfArravQuest(api) {
           : { page: PAGE, variant: "shared-starting-talking-to-reldo-before-finding-the-book" };
       }
       if (stage >= STAGE_READ_BOOK && stage < STAGE_JOINED_GANG) {
-        return { page: PAGE, variant: "shared-starting-talking-to-reldo-after-reading-the-book" };
+        return { page: PAGE, variant: attr(player, DIRECTIONS_ATTRIBUTE)
+          ? "shared-starting-talking-to-reldo-after-asking-about-the-gangs"
+          : "shared-starting-talking-to-reldo-after-reading-the-book" };
       }
       if (stage >= STAGE_JOINED_GANG && stage < STAGE_COMPLETE && hasShieldHalf(player)) {
         return hasItem(player, PHOENIX_HALF_ID)
           ? { page: PAGE, variant: "phoenix-gang-talking-to-reldo-with-half-of-the-shield" }
           : { page: PAGE, variant: "black-arm-gang-talking-to-reldo-with-half-of-the-shield" };
       }
-      return null;
+      // BA1530: from joining on he no longer talks about quests.
+      return stage >= STAGE_JOINED_GANG ? { page: PAGE, variant: "shared-starting-talking-to-reldo-after-joining-a-gang" } : null;
     }
 
     if (BARAEK_NPC_IDS.has(npcId)) {
-      if (stage >= STAGE_READ_BOOK && stage < STAGE_JOINED_GANG && !attr(player, PHOENIX_LOCATION_ATTRIBUTE)) {
+      if (stage >= STAGE_READ_BOOK && stage < STAGE_JOINED_GANG && knowsOfGangs(player) && !attr(player, PHOENIX_LOCATION_ATTRIBUTE)) {
         return { page: PAGE, variant: "phoenix-gang-talking-to-baraek" };
       }
       return null;
@@ -376,17 +474,7 @@ module.exports = function registerShieldOfArravQuest(api) {
         : "black-arm-gang-talking-to-katrine" };
     }
 
-    if (npcId === STRAVEN_NPC_ID) {
-      if (joinedGang(player)) {
-        if (isBlackArm(player)) return { page: PAGE, variant: "black-arm-gang-talking-to-straven-after-joining-the-black-arm-gang" };
-        return { page: PAGE, variant: stage >= STAGE_COMPLETE
-          ? hasItem(player, KEY_ID) ? "post-quest-talking-to-straven-as-a-member-of-the-phoenix-gang" : "post-quest-if-you-lost-the-weapon-store-key"
-          : hasItem(player, KEY_ID) ? "phoenix-gang-talking-to-straven-after-joining-the-phoenix-gang" : "phoenix-gang-talking-to-straven-after-losing-the-weapon-store-key" };
-      }
-      return { page: PAGE, variant: phoenixTask(player)
-        ? "phoenix-gang-talking-to-straven-or-opening-the-door-after-accepting-his-task"
-        : "phoenix-gang-talking-to-straven-or-attempting-to-open-the-door" };
-    }
+    if (npcId === STRAVEN_NPC_ID) return { page: PAGE, variant: stravenVariant(player) };
 
     if (WEAPONSMASTER_NPC_IDS.has(npcId)) {
       return isPhoenix(player)
@@ -401,15 +489,15 @@ module.exports = function registerShieldOfArravQuest(api) {
       if (stage === STAGE_JOINED_GANG && hasItem(player, own.shield)) {
         return { page: PAGE, variant: "finishing-up-talking-to-curator-haig-halen" };
       }
-      if (stage === STAGE_CERTIFICATE && !hasItem(player, CERTIFICATE_ID) && !hasItem(player, own.half)) {
+      if (curatorGivesMoreHalves(player)) {
         return { page: PAGE, variant: "finishing-up-talking-to-the-curator-again-after-giving-him-the-shield-half" };
       }
       return null;
     }
 
     if (KING_ROALD_NPC_IDS.has(npcId)) {
-      if (stage >= STAGE_JOINED_GANG && stage < STAGE_COMPLETE && hasItem(player, CERTIFICATE_ID)) {
-        return { page: PAGE, variant: "finishing-up-talking-to-king-roald-with-a-full-certificate" };
+      if (stage === STAGE_CERTIFICATE && hasItem(player, CERTIFICATE_ID)) {
+        return { page: PAGE, variant: KING_CERTIFICATE_VARIANT };
       }
       if (stage >= STAGE_JOINED_GANG && stage < STAGE_COMPLETE && (hasShieldHalf(player) || hasCertHalf(player))) {
         return { page: PAGE, variant: "finishing-up-talking-to-king-roald-without-a-full-certificate" };
@@ -426,9 +514,11 @@ module.exports = function registerShieldOfArravQuest(api) {
     // shares the same wording; direct hook calls without pages keep the legacy
     // single-quest behaviour.
     const onShieldPage = Array.isArray(pages) ? pages.some(entry => entry.page === PAGE) : undefined;
-    if (["Vl3BPs", "JaT1Z6"].includes(stepId) && onShieldPage !== false) return player.getInventory().isFull();
-    if (stepId === CUPBOARD_NO_HALF_CONDITION && onShieldPage !== false) return !hasItem(player, BLACKARM_HALF_ID);
-    if (stepId === CUPBOARD_HAS_HALF_CONDITION && onShieldPage !== false) return hasItem(player, BLACKARM_HALF_ID);
+    if (onShieldPage !== false) {
+      if (CACHE_FULL_CONDITIONS.has(stepId)) return false;
+      if (CACHE_FIND_CONDITIONS.has(stepId)) return shieldHalfWaits(player, CACHE_FIND_CONDITIONS.get(stepId));
+      if (CACHE_EMPTY_CONDITIONS.has(stepId)) return !shieldHalfWaits(player, CACHE_EMPTY_CONDITIONS.get(stepId));
+    }
     const value = String(text).toLowerCase();
 
     if (RELDO_NPC_IDS.has(npcId)) {
@@ -453,8 +543,8 @@ module.exports = function registerShieldOfArravQuest(api) {
     if (npcId === CHARLIE_NPC_ID) {
       if (value.includes("combat level is less than 10")) return player.getSkillManager().getCombatLevel() < 10;
       if (onShieldPage === false) return null;
-      if (stepId === CHARLIE_HAS_COINS_CONDITION) return coins(player) > 0;
-      if (stepId === CHARLIE_NO_COINS_CONDITION) return coins(player) <= 0;
+      if (value.includes("does not have coins in their inventory")) return coins(player) <= 0;
+      if (value.includes("has coins in their inventory")) return coins(player) > 0;
       if (value.includes("haven't yet paid charlie") || value.includes("hasn't yet paid charlie")) {
         return charliePaid(player) < CHARLIE_FULL_PAYMENT;
       }
@@ -480,6 +570,12 @@ module.exports = function registerShieldOfArravQuest(api) {
       if (value.includes("has the intel report")) return report;
       if (value.includes("intel report is in the bank")) return !hasItem(player, REPORT_ID) && bankHasItem(player, REPORT_ID);
       if (value.includes("intel report is in the inventory")) return hasItem(player, REPORT_ID);
+      return null;
+    }
+
+    if (npcId === CURATOR_NPC_ID && onShieldPage !== false) {
+      if (value.includes("is in the phoenix gang")) return isPhoenix(player);
+      if (value.includes("is in the black arm gang")) return isBlackArm(player);
       return null;
     }
 
@@ -512,33 +608,99 @@ module.exports = function registerShieldOfArravQuest(api) {
     }
   }
 
-  function handleGangChoice({ player, npcId, option }) {
-    if (joinedGang(player) || quest.getStage(player) < STAGE_READ_BOOK) return;
-    if (npcId === STRAVEN_NPC_ID && option === "I'd like to offer you my services.") {
-      player.setAttribute(PHOENIX_TASK_ATTRIBUTE, true);
-      quest.setStage(player, STAGE_GANG_TASK);
-      syncGangProgress(player);
+  /** Ours: the curator's other talks offer the shield talk first, in its own words. */
+  function offerCuratorShield(event) {
+    const { player, npcId } = event;
+    // Only his general menu: not a question of its own, such as trading a salvaged relic.
+    if (npcId !== CURATOR_NPC_ID || !event.options.some((option) => option.text === "Have you any interesting news?")) return;
+    if (!ownShieldAndCert(player) || quest.getStage(player) !== STAGE_CERTIFICATE || theGolemOwnsCurator(player)) return;
+    event.options = [{ text: CURATOR_SHIELD_OPTION, steps: [{ player: CURATOR_SHIELD_OPTION }] }, ...event.options];
+  }
+
+  function askCuratorAboutShield(event) {
+    const { player, npcId, option } = event;
+    if (npcId !== CURATOR_NPC_ID || option !== CURATOR_SHIELD_OPTION || quest.getStage(player) !== STAGE_CERTIFICATE) return;
+    event.end = true;
+    // From the player's line: he has already said his greeting.
+    startTranscript(api, player, npcId, PAGE, CURATOR_REPLACE_VARIANT, (steps) => steps.slice(1), event.npc ?? null);
+  }
+
+  /**
+   * "I know who you are!" needs Baraek's directions: offered at varp 145 = 4 (PH1132), not at 3 (BA1115, local
+   * 1001349 tick 627). Straven's and Charlie's "other options" leave out the one just asked (PH1308-1324, BA376).
+   */
+  function trimMenu(event) {
+    const { player, npcId } = event;
+    if (npcId === KATRINE_NPC_ID && quest.isComplete(player) && !joinedGang(player)) {
+      event.options = event.options.filter((option) => !KATRINE_ACCEPTS.has(option.text));
+      return;
     }
-    if (npcId === KATRINE_NPC_ID && (option === "Okay, no problem." || option === "Okay, I'll do it.")) {
+    if (npcId !== STRAVEN_NPC_ID && npcId !== CHARLIE_NPC_ID) return;
+    if (npcId === STRAVEN_NPC_ID && !joinedGang(player) && !attr(player, PHOENIX_LOCATION_ATTRIBUTE)) {
+      event.options = event.options.filter((option) => option.text !== "I know who you are!");
+    }
+    if (event.via === "other" && event.chosen) {
+      event.options = event.options.filter((option) => option.text !== event.chosen);
+    }
+  }
+
+  /** The quest's menu shares Baraek's everyday options with his own page, which answers them (PH917-931). */
+  function askBaraek(event) {
+    const { player, npcId, option } = event;
+    if (!BARAEK_NPC_IDS.has(npcId) || !event.pages?.some((entry) => entry.page === PAGE)) return;
+    if (option !== "Can you sell me some furs?" && option !== "Hello! I'm in search of a quest.") return;
+    event.end = true;
+    startTranscript(api, player, npcId, "Baraek", "standard-dialogue",
+      (steps) => steps[0].options.find((entry) => entry.text === option).steps, event.npc ?? null);
+  }
+
+  const KATRINE_ACCEPTS = new Set(["Okay, no problem.", "Okay, I'll do it."]);
+
+  function handleGangChoice({ player, npcId, option }) {
+    if (!canJoinGang(player)) return;
+    if (npcId === KATRINE_NPC_ID && KATRINE_ACCEPTS.has(option)) {
       pendingKatrineTask.add(player);
     }
   }
 
+  function acceptStravenTask(player) {
+    if (!canJoinGang(player) || phoenixTask(player)) return;
+    player.setAttribute(PHOENIX_TASK_ATTRIBUTE, true);
+    quest.setStage(player, STAGE_GANG_TASK);
+    syncGangProgress(player);
+  }
+
   function acceptKatrineTask(player) {
-    if (joinedGang(player) || quest.getStage(player) < STAGE_READ_BOOK) return;
+    if (!canJoinGang(player)) return;
     player.setAttribute(BLACKARM_TASK_ATTRIBUTE, true);
     quest.setStage(player, STAGE_GANG_TASK);
     syncGangProgress(player);
   }
 
+  const TALKS = new Map([
+    ...[...RELDO_NPC_IDS].map((id) => [id, "reldo"]), ...[...BARAEK_NPC_IDS].map((id) => [id, "baraek"]),
+    ...[...KING_ROALD_NPC_IDS].map((id) => [id, "king"]),
+    [CHARLIE_NPC_ID, "charlie"], [KATRINE_NPC_ID, "katrine"], [STRAVEN_NPC_ID, "straven"], [CURATOR_NPC_ID, "curator"],
+  ]);
+
+  /** The recorded chat-head animation of one of the quest's lines. */
+  function capturedExpression({ npcId, step, pages }) {
+    if (!step || !pages?.some((entry) => entry.page === PAGE)) return undefined;
+    const speaker = typeof step.player === "string" ? "player" : "npc";
+    const line = step.player ?? step.npc ?? step.text;
+    return CHATHEADS[TALKS.get(npcId)]?.[speaker]?.[line] ?? CHATHEADS.search[speaker]?.[line];
+  }
+
   function renderQuestLine(request) {
     if (!request?.player || typeof request.text !== "string") return;
     const { player, text, npcId } = request;
+    const expression = capturedExpression(request);
+    if (expression !== undefined) request.expression = expression;
     if (RELDO_NPC_IDS.has(npcId) && pendingStart.has(player) && text.startsWith("Well, if you look around for book")) {
       request.after = () => { pendingStart.delete(player); startQuest(player); };
     }
     // rsprox 1705: Katrine's task (varp 146 = 2) lands on Continue past the accepting line.
-    if (npcId === KATRINE_NPC_ID && pendingKatrineTask.has(player) && typeof request.step?.player === "string") {
+    if (npcId === KATRINE_NPC_ID && pendingKatrineTask.has(player) && KATRINE_ACCEPTS.has(request.step?.player)) {
       request.after = () => { pendingKatrineTask.delete(player); acceptKatrineTask(player); };
     }
     // rsprox 1705: the met bits are set on these lines, not when the talk opens.
@@ -546,23 +708,19 @@ module.exports = function registerShieldOfArravQuest(api) {
       request.after = () => { player.setAttribute(RELDO_MET_ATTRIBUTE, true); syncGangProgress(player); };
     }
     if (npcId === CHARLIE_NPC_ID && text.startsWith("You never know") && !attr(player, CHARLIE_MET_ATTRIBUTE)) {
-      request.after = () => markCharlieMet(player);
+      request.before = () => markCharlieMet(player);
     }
-    // rsprox 1705, 1710: these pages are replaced in the same tick, so live never shows them.
-    if ((npcId === KATRINE_NPC_ID && text.startsWith("Thinking about it"))
-      || (npcId === CURATOR_NPC_ID && text.startsWith("The two of you can then swap"))) {
-      request.skip = true;
-      return;
+    if (npcId === STRAVEN_NPC_ID) {
+      // PH1176: the task (varp 145 = 8) comes as this line shows; PH1306 and 1322 his two chat bits.
+      if (text.startsWith("Now, obviously I know nothing")) request.before = () => acceptStravenTask(player);
+      if (text.startsWith("This other group?")) request.before = () => setFlag(player, STRAVEN_SHIELD_CHAT_ATTRIBUTE);
+      if (text.startsWith("Still, if you really want to go there")) request.before = () => setFlag(player, STRAVEN_TRAMP_CHAT_ATTRIBUTE);
     }
     if (RELDO_NPC_IDS.has(request.npcId) && request.text.startsWith("There are rumours that they are based")) {
       request.before = () => {
         request.player.setAttribute(DIRECTIONS_ATTRIBUTE, true);
         syncGangProgress(request.player);
       };
-    }
-    if (request.text.includes("[Phoenix Gang/Black Arm Gang]")) {
-      request.text = request.text.replace("[Phoenix Gang/Black Arm Gang]", isPhoenix(request.player) ? "Phoenix Gang" : "Black Arm Gang")
-        .replace("[Black Arm Gang/Phoenix Gang]", isPhoenix(request.player) ? "Black Arm Gang" : "Phoenix Gang");
     }
   }
 
@@ -585,23 +743,19 @@ module.exports = function registerShieldOfArravQuest(api) {
 
     if (!stepId) return;
 
-    if (BARAEK_NPC_IDS.has(npcId) && BARAEK_PAY_ACTIONS.has(stepId)) {
-      if (coins(player) < 20) return;
+    if (BARAEK_NPC_IDS.has(npcId) && event.text === BARAEK_COINS_TEXT) {
+      if (coins(player) < 20) {
+        event.handled = true;
+        event.end = true;
+        return;
+      }
       player.getInventory().deleteNumber(COINS_ID, 20);
-      player.setAttribute(PHOENIX_LOCATION_ATTRIBUTE, true);
-      syncGangProgress(player);
-      // rsprox 1705: an item box with the coins. The transcript has only an action here,
-      // so play a message step for the box before Baraek goes on.
-      event.handled = true;
-      event.steps = [{ type: "message", text: "You give 20 coins to Baraek.", id: BARAEK_COINS_MESSAGE }];
-      return;
-    }
-    if (stepId === BARAEK_COINS_MESSAGE) {
-      event.box = { items: [COINS_ID] };
+      setFlag(player, PHOENIX_LOCATION_ATTRIBUTE);
+      event.box = { items: [COINS_PICTURE] };
       return;
     }
 
-    if (npcId === CHARLIE_NPC_ID && stepId === CHARLIE_GIFT_ACTION) {
+    if (npcId === CHARLIE_NPC_ID && event.text === CHARLIE_COIN_TEXT) {
       // Rechecked here: the coins may have gone since the condition was answered.
       if (coins(player) <= 0) {
         event.handled = true;
@@ -609,18 +763,24 @@ module.exports = function registerShieldOfArravQuest(api) {
         return;
       }
       player.getInventory().deleteNumber(COINS_ID, 1);
-      event.handled = true;
+      event.box = { items: [ONE_COIN_PICTURE] };
       return;
     }
 
-    if (npcId === CHARLIE_NPC_ID && (CHARLIE_TEN_COIN_MESSAGES.has(stepId) || CHARLIE_FIVE_COIN_MESSAGES.has(stepId))) {
-      const cost = CHARLIE_TEN_COIN_MESSAGES.has(stepId) ? CHARLIE_FULL_PAYMENT : 5;
-      if (coins(player) < cost) return;
+    if (npcId === CHARLIE_NPC_ID && CHARLIE_PAYMENTS.has(event.text)) {
+      const cost = CHARLIE_PAYMENTS.get(event.text);
+      if (coins(player) < cost) {
+        // Ours: his one-coin gift's answer to empty pockets; nothing records this refusal.
+        event.handled = true;
+        event.steps = [{ player: "Oh wait. I haven't got any, sorry." },
+          { type: "line", speaker: "Charlie the Tramp", text: "Thanks anyway." }, { type: "end" }];
+        return;
+      }
       player.getInventory().deleteNumber(COINS_ID, cost);
-      // Five coins only buys half the information; the second five completes it.
-      player.setAttribute(CHARLIE_PAID_ATTRIBUTE, Math.min(CHARLIE_FULL_PAYMENT, charliePaid(player) + cost));
+      if (stepId !== CHARLIE_FIRST_FIVE_MESSAGE) player.setAttribute(CHARLIE_PAID_ATTRIBUTE, CHARLIE_FULL_PAYMENT);
       syncGangProgress(player);
-      return; // leave the message to the runtime
+      event.box = { items: [COINS_PICTURE] };
+      return;
     }
 
     if (WEAPONSMASTER_NPC_IDS.has(npcId) && stepId === WEAPONMASTER_ATTACK_STEP) {
@@ -630,35 +790,47 @@ module.exports = function registerShieldOfArravQuest(api) {
     }
 
     if (npcId === STRAVEN_NPC_ID) {
-      if (stepId === STRAVEN_KEY_MESSAGE || STRAVEN_HANDIN_ACTIONS.has(stepId)) {
-        handInReport(player, quest);
-        if (STRAVEN_HANDIN_ACTIONS.has(stepId)) event.handled = true;
+      if (stepId === STRAVEN_SHOW_MESSAGE) {
+        event.box = { items: [REPORT_ID] };
+        return;
+      }
+      if (stepId === STRAVEN_KEY_MESSAGE) {
+        // PH1281: the report goes, the key comes and the player joins as this box shows.
+        if (handInReport(player, quest)) event.box = { items: [KEY_ID] };
+        else { event.handled = true; event.end = true; }
         return;
       }
       if (STRAVEN_LOST_KEY_MESSAGES.has(stepId)) {
-        giveItem(player, KEY_ID);
+        if (giveItem(player, KEY_ID)) event.box = { items: [KEY_ID] };
+        else { event.handled = true; event.end = true; }
         return;
       }
     }
 
-    if (npcId === KATRINE_NPC_ID && (stepId === KATRINE_HANDIN_MESSAGE || stepId === KATRINE_HANDIN_ACTION)) {
-      const handedIn = handInCrossbows(player, quest);
-      if (stepId === KATRINE_HANDIN_ACTION) event.handled = true;
-      else if (handedIn) event.box = { items: [CROSSBOW_ID] };
+    if (npcId === KATRINE_NPC_ID && stepId === KATRINE_HANDIN_MESSAGE) {
+      if (handInCrossbows(player, quest)) event.box = { items: [CROSSBOW_ID] };
+      else { event.handled = true; event.end = true; }
       return;
     }
 
     if (stepId === BOOKCASE_FIND_MESSAGE) {
       if (!giveItem(player, BOOK_ID)) { event.handled = true; event.end = true; return; }
+      player.getPacketSender().sendSound(PICK_UP_SOUND, 1, 0);
       event.box = { items: [BOOK_ID] };
       return;
     }
-    if (stepId === CUPBOARD_FIND_MESSAGE) {
-      if (!giveItem(player, BLACKARM_HALF_ID)) { event.handled = true; event.end = true; return; }
-      event.box = { items: [BLACKARM_HALF_ID] };
+    if (CACHE_FIND_MESSAGES.has(stepId)) {
+      const { half } = CACHE_FIND_MESSAGES.get(stepId);
+      if (!giveItem(player, half)) { event.handled = true; event.end = true; return; }
+      // A half left in the bank goes as the new one is found (Wiki).
+      for (const bank of player.getBanks?.() ?? []) {
+        const banked = bank?.getAmount(half) ?? 0;
+        if (banked > 0) bank.deleteNumber(half, banked);
+      }
+      event.box = { items: [half] };
       return;
     }
-    if (stepId === CUPBOARD_EMPTY_MESSAGE) {
+    if (CACHE_EMPTY_MESSAGES.has(stepId)) {
       event.box = { statement: true };
       return;
     }
@@ -672,30 +844,30 @@ module.exports = function registerShieldOfArravQuest(api) {
       if (hasItem(player, CERTIFICATE_ID)) event.box = { items: [CERTIFICATE_ID] };
       return;
     }
+    if (KING_ROALD_NPC_IDS.has(npcId) && stepId === KING_SHOW_HALF_MESSAGE) {
+      event.box = { items: [hasItem(player, PHOENIX_CERT_ID) ? PHOENIX_CERT_ID : BLACKARM_CERT_ID] };
+      return;
+    }
 
     if (npcId === CURATOR_NPC_ID) {
       if (stepId === CURATOR_CERT_MESSAGE) {
         const own = ownShieldAndCert(player);
-        if (!handInShieldHalf(player, quest)) event.handled = true;
-        else {
-          event.text = "You give the shield half to the curator and he gives you two half-certificates.";
-          event.box = { items: [own.shield, own.half] };
-        }
+        if (!handInShieldHalf(player, quest)) { event.handled = true; event.end = true; } else event.box = { items: [own.shield, own.half] };
         return;
       }
       if (stepId === CURATOR_REPLACE_MESSAGE) {
         const own = ownShieldAndCert(player);
-        if (!own || quest.getStage(player) !== STAGE_CERTIFICATE || hasItem(player, own.half)) {
+        if (!own || quest.getStage(player) !== STAGE_CERTIFICATE) {
           event.handled = true;
           return;
         }
-        if (!giveItems(player, own.half, 2)) event.handled = true;
+        if (!giveHalfCertificates(player, own.half)) { event.handled = true; event.end = true; } else event.box = { items: [own.half, own.half] };
         return;
       }
     }
 
-    if (KING_ROALD_NPC_IDS.has(npcId) && KING_COMPLETE_ACTIONS.has(stepId)) {
-      if (!hasItem(player, CERTIFICATE_ID)) return;
+    if (KING_ROALD_NPC_IDS.has(npcId) && stepId === KING_COMPLETE_ACTION) {
+      if (quest.getStage(player) !== STAGE_CERTIFICATE || !hasItem(player, CERTIFICATE_ID)) return;
       player.getInventory().deleteNumber(CERTIFICATE_ID, 1);
       quest.complete(player);
       event.handled = true;
@@ -710,7 +882,8 @@ module.exports = function registerShieldOfArravQuest(api) {
    * the hand-in above with the real curator id and chathead.
    */
   function handleNpcInteraction(event) {
-    if (event.npcId !== CURATOR_NPC_ID) return;
+    if (KING_ROALD_NPC_IDS.has(event.npcId)) return talkToKing(event);
+    if (event.handled || event.npcId !== CURATOR_NPC_ID) return;
     const action = String(event.definition?.getActions?.()?.[event.clickType - 1] ?? "");
     if (action.toLowerCase() !== "talk-to") return;
 
@@ -725,10 +898,67 @@ module.exports = function registerShieldOfArravQuest(api) {
       startTranscript(api, player, CURATOR_NPC_ID, PAGE, CURATOR_SHIELD_VARIANT);
       return;
     }
-    if (stage === STAGE_CERTIFICATE && !hasItem(player, CERTIFICATE_ID) && !hasItem(player, own.half)) {
+    if (curatorGivesMoreHalves(player)) {
       event.handled = true;
       startTranscript(api, player, CURATOR_NPC_ID, PAGE, CURATOR_REPLACE_VARIANT);
     }
+  }
+
+  /** A lamp destroyed before it was used is the king's to give again (Wiki: Antique lamp (Shield of Arrav)). */
+  function talkToKing(event) {
+    const { player, npcId } = event;
+    const action = String(event.definition?.getActions?.()?.[event.clickType - 1] ?? "");
+    if (event.handled || action.toLowerCase() !== "talk-to") return;
+    const stage = quest.getStage(player);
+    // Not before the quest starts, so the certificate can't hold up another quest's talk with him.
+    if (hasItem(player, CERTIFICATE_ID) && stage >= STAGE_STARTED && stage < STAGE_CERTIFICATE) {
+      event.handled = true;
+      refuseCertificate(player, npcId);
+      return;
+    }
+    if (!quest.isComplete(player) || attr(player, LAMP_ATTRIBUTE) !== LAMP_OWED || hasItem(player, LAMP_ID) || bankHasItem(player, LAMP_ID)) return;
+    if (player.getInventory().isFull()) return;
+    event.handled = true;
+    api.emitCustomEvent("quest-lamps:give", { player, lamp: "SHIELD_OF_ARRAV", count: 1 });
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new NpcDialogue(0, npcId, "Here, citizen. I have this lamp for you."), new PlayerDialogue(1, "Thanks!")));
+  }
+
+  /** Wiki: a certificate made from other players' halves earns nothing. */
+  function refuseCertificate(player, npcId) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, npcId,
+      "The name on this certificate isn't yours! I can't give you the reward unless you do the quest yourself!")));
+  }
+
+  /** PH1902-1913: the certificate used on the king starts at the player's line about the shield. */
+  function showCertificateToKing(event) {
+    const npcId = event.npcId ?? event.target?.getId?.();
+    if (event.itemId !== CERTIFICATE_ID || !KING_ROALD_NPC_IDS.has(npcId)) return;
+    const { player } = event;
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_COMPLETE || !hasItem(player, CERTIFICATE_ID)) return;
+    event.handled = true;
+    if (stage < STAGE_CERTIFICATE) refuseCertificate(player, npcId);
+    else startTranscript(api, player, npcId, PAGE, KING_CERTIFICATE_VARIANT,
+      (steps) => steps.find((step) => step.options)?.options[0].steps, event.npc ?? event.target ?? null);
+  }
+
+  /** Wiki: it can't be banked. One banked earlier can still be taken out. */
+  function refuseLampBanking(event) {
+    if (event.item?.getId?.() !== LAMP_ID) return;
+    event.allow = false;
+    if (!event.quiet) event.player.sendMessage("A magical force prevents you from banking this item!");
+  }
+
+  function lampUsed({ player, itemId }) {
+    if (itemId !== LAMP_ID) return;
+    player.setAttribute(LAMP_ATTRIBUTE, LAMP_USED);
+    syncGangProgress(player);
+  }
+
+  /** One lamp's experience per player: a second one (kept on a grave while the king gave another) does nothing. */
+  function allowLamp(event) {
+    if (event.itemId === LAMP_ID && attr(event.player, LAMP_ATTRIBUTE) === LAMP_USED) event.allowed = false;
   }
 
   /** Fill the wiki transcript's "[player name]" blanks in Reldo's lines. */
@@ -740,6 +970,10 @@ module.exports = function registerShieldOfArravQuest(api) {
   }
 
   function handleLogin({ player }) {
+    // Finished before the lamp was tracked, and still has it: the king replaces that one too.
+    if (quest.isComplete(player) && attr(player, LAMP_ATTRIBUTE) === 0 && (hasItem(player, LAMP_ID) || bankHasItem(player, LAMP_ID))) {
+      player.setAttribute(LAMP_ATTRIBUTE, LAMP_OWED);
+    }
     syncGangProgress(player);
   }
 
@@ -766,24 +1000,45 @@ module.exports = function registerShieldOfArravQuest(api) {
     event.handled = true;
   }
 
-  function closeCertificate({ player }) {
+  function readReport(event) {
+    if (event.itemId !== REPORT_ID || String(event.option).toLowerCase() !== "read" || !hasItem(event.player, REPORT_ID)) return;
+    const packet = event.player.getPacketSender();
+    REPORT_LINES.forEach((line, index) => packet.sendString(line, (NOTE_INTERFACE << 16) | (NOTE_FIRST_LINE + index)));
+    packet.sendInterface(NOTE_INTERFACE);
+    event.handled = true;
+  }
+
+  function closeModal({ player }) {
     player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /** Every kind of Ironman; the server has no other accounts that can't trade. */
+  function tradeRestricted(player) {
+    const query = { player, mode: "none" };
+    api.emitCustomEvent("ironman:mode", query);
+    return query.mode !== "none";
   }
 
   function inspectQuestItem(event) {
     if (String(event.option).toLowerCase() !== "inspect") return;
     const { player, itemId } = event;
     if (!hasItem(player, itemId)) return;
+    const restricted = tradeRestricted(player);
+    const giveByUsing = `${restricted ? "Although your account is restricted from trading" : "If you're working with a player who's restricted from trading"}, you can still give them this item by <col=7f0000>using</col> it on them.`;
     if (itemId === PHOENIX_CERT_ID || itemId === BLACKARM_CERT_ID) {
       if (hasItem(player, PHOENIX_CERT_ID) && hasItem(player, BLACKARM_CERT_ID)) {
         api.sendMultiChatboxPrompt(player, "Combine the two half-certificates?",
           "Yes.", () => combineCertificateHalves({ player, usedItemId: PHOENIX_CERT_ID, usedWithItemId: BLACKARM_CERT_ID }),
           "No.", () => {});
-      } else player.sendMessage("It's half of a certificate for claiming a reward from King Roald. If you're working with a player who's restricted from trading, you can still give them this item by using it on them.");
+      } else {
+        showItemBox(player, itemId, `It's half of a certificate for claiming a reward from King Roald. ${giveByUsing}`);
+      }
     } else if (itemId === KEY_ID) {
-      player.sendMessage("It's the key to the Phoenix Gang's weapons store. If you're working with a player who's restricted from trading, you can still give them this item by using it on them.");
+      showItemBox(player, itemId, `It's the key to the Phoenix Gang's weapons store. ${giveByUsing}`);
     } else if (itemId === CROSSBOW_ID) {
-      player.sendMessage("If you need to give this item to a player who's restricted from trading, you can give them the item by using it on them.");
+      showItemBox(player, itemId, restricted
+        ? "It's a crossbow used by members of the Phoenix Gang. Although your account is restricted from trading, you can still give this item to another player by <col=7f0000>using</col> it on them."
+        : "If you need to give this item to a player who's restricted from trading, you can give them the item by using it on them.");
     } else return;
     event.handled = true;
   }
@@ -792,28 +1047,37 @@ module.exports = function registerShieldOfArravQuest(api) {
     const { player, usedItemId, usedWithItemId } = event;
     const pair = new Set([usedItemId, usedWithItemId]);
     if (!pair.has(PHOENIX_CERT_ID) || !pair.has(BLACKARM_CERT_ID)) return;
-    if (quest.getStage(player) !== STAGE_CERTIFICATE) return;
     if (!hasItem(player, PHOENIX_CERT_ID) || !hasItem(player, BLACKARM_CERT_ID)) return;
+    event.handled = true;
+    // Two stacks that both stay leave no slot for the certificate.
+    if (freeSlots(player) < 1 && hasItem(player, PHOENIX_CERT_ID, 2) && hasItem(player, BLACKARM_CERT_ID, 2)) {
+      player.sendMessage("You need a free inventory space.");
+      return;
+    }
     player.getInventory().deleteNumber(PHOENIX_CERT_ID, 1);
     player.getInventory().deleteNumber(BLACKARM_CERT_ID, 1);
     player.getInventory().adds(CERTIFICATE_ID, 1);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ItemStatementDialogue(0, CERTIFICATE_ID, "You combine the two halves to make a complete certificate.")));
-    event.handled = true;
+    player.getPacketSender().sendSound(COMBINE_SOUND, 1, 0);
+    showItemBox(player, CERTIFICATE_ID, "You combine the two halves to make a complete certificate.");
   }
 
+  /** Ours: the report used on Straven starts the talk that hands it in. */
   function handReportToStraven(event) {
     if (event.itemId !== REPORT_ID) return;
     if ((event.npcId ?? event.target?.getId?.()) !== STRAVEN_NPC_ID) return;
-    if (handInReport(event.player, quest)) event.handled = true;
+    const { player } = event;
+    if (!phoenixTask(player) || joinedGang(player) || !hasItem(player, REPORT_ID)) return;
+    event.handled = true;
+    startTranscript(api, player, STRAVEN_NPC_ID, PAGE, stravenVariant(player), undefined, event.npc ?? event.target ?? null);
   }
 
+  /** Local 1001353 tick 471: the key used on the door unlocks it as Open does. */
   function useKeyOnDoor(event) {
-    if (event.itemId !== KEY_ID || event.objectId !== WEAPON_STORE_DOOR_ID) return;
-    if (!hasItem(event.player, KEY_ID)) return;
-    event.player.sendMessage("You unlock the door using the key you're carrying.");
-    crossDoor(event.player, event.object);
+    const { player, itemId, object, objectId } = event;
+    if (itemId !== KEY_ID || objectId !== WEAPON_STORE_DOOR_ID || !hasItem(player, KEY_ID)) return;
     event.handled = true;
+    if (outsideDoor(player, object)) unlockStore(player, object, "You unlock the door using the key you're carrying.");
+    else api.emitCustomEvent("door:open", { player, object, handled: false });
   }
 
   // These quest items can be traded between players despite their cache exchange flag.
@@ -846,45 +1110,84 @@ module.exports = function registerShieldOfArravQuest(api) {
     const { player, objectId } = event;
 
     if (objectId === BOOKCASE_ID && option.includes("search")) {
-      searchBookcase(player, quest);
+      // Without the book to find it is an ordinary bookcase (ScenerySearch). BA144: the book is there again
+      // after it has been read and dropped.
+      if (quest.getStage(player) < STAGE_STARTED || hasItem(player, BOOK_ID)) return;
+      searchBookcase(player);
       event.handled = true;
       return;
     }
-    if (PHOENIX_CHEST_IDS.has(objectId) && (option.includes("open") || option.includes("search"))) {
-      searchShieldCache(player, quest, true);
+    if (objectId === PLAQUE_ID && option === "read") {
+      player.getPacketSender().sendInterface(PLAQUE_INTERFACE);
       event.handled = true;
       return;
     }
-    if (BLACKARM_CUPBOARD_IDS.has(objectId) && (option.includes("open") || option.includes("search"))) {
-      if (quest.getStage(player) === STAGE_JOINED_GANG && isBlackArm(player)) openBlackArmCupboard(player, event.object);
-      else searchShieldCache(player, quest, false);
+    const cache = [PHOENIX_CACHE, BLACKARM_CACHE].find((entry) => objectId === entry.shut || objectId === entry.open);
+    if (cache && (option.includes("open") || option.includes("search"))) {
+      openCache(player, event.object, cache);
       event.handled = true;
-      return;
     }
   }
 
-  /** Doors.plugin.js claims every "Door" first; the gang doors are claimed here through door:toggle. */
+  /** Whether the player is on the street side of a gang's door (for the hideout, Straven's side). */
+  function outsideDoor(player, object) {
+    const y = player.getLocation().getY();
+    const doorY = object.getLocation().getY();
+    const id = object.getId();
+    return id === WEAPON_STORE_DOOR_ID ? y >= doorY : id === BLACKARM_DOOR_ID ? y < doorY : y > doorY;
+  }
+
+  /** BA1049-1050: the message on reaching the door, which opens a tick later. */
+  function unlockStore(player, object, message) {
+    if (unlockingStore.has(player)) return;
+    unlockingStore.add(player);
+    player.sendMessage(message);
+    TaskManager.submit(new CountdownTask(null, 1, () => {
+      unlockingStore.delete(player);
+      if (!player.isRegistered() || !player.getLocation().isWithinDistance(object.getLocation(), 1) || !outsideDoor(player, object)) return;
+      api.emitCustomEvent("door:open", { player, object, handled: false });
+    }));
+  }
+
+  /** Who may open a gang's door, asked before Doors.plugin.js lets them through (PASS_THROUGH_GATES). Leaving is free. */
   function handleGangDoor(request) {
     const { player, objectId, object } = request;
     if (request.handled || ![WEAPON_STORE_DOOR_ID, BLACKARM_DOOR_ID, PHOENIX_HIDEOUT_DOOR_ID].includes(objectId)) return;
-    request.handled = true;
+    if (!outsideDoor(player, object)) return;
     if (objectId === WEAPON_STORE_DOOR_ID) {
-      if (!hasKey(api, player, KEY_ID)) {
-        player.sendMessage("The door is securely locked.");
+      if (hasKey(api, player, KEY_ID)) {
+        unlockStore(player, object, player.getInventory().contains(KEY_ID)
+          ? "You unlock the door using the key you're carrying." : "You use your keyring to unlock the door.");
+        request.handled = true;
         return;
       }
-      player.sendMessage(!player.getInventory().contains(KEY_ID)
-        ? "You use your keyring to unlock the door." : "You unlock the door using the key you're carrying.");
-    } else if (objectId === BLACKARM_DOOR_ID && (!isBlackArm(player) || quest.getStage(player) < STAGE_JOINED_GANG)) {
-      player.sendMessage(isPhoenix(player) && joinedGang(player)
-        ? "The door is securely locked."
-        : "This door seems to be locked from the inside.");
-      return;
-    } else if (objectId === PHOENIX_HIDEOUT_DOOR_ID && (!isPhoenix(player) || quest.getStage(player) < STAGE_JOINED_GANG)) {
-      player.sendMessage("The door is securely locked.");
-      return;
+      refuseDoor(player, "The door is securely locked.");
+    } else if (objectId === BLACKARM_DOOR_ID) {
+      if (isBlackArm(player) && joinedGang(player)) return;
+      // The Wiki's: a box for Phoenix members, a chat message before joining. BA653 has the box for a player on
+      // Katrine's task.
+      if (isPhoenix(player) && joinedGang(player)) refuseDoor(player, "The door is securely locked.");
+      else {
+        player.getPacketSender().sendSound(LOCKED_SOUND, 1, 0);
+        player.sendMessage("This door seems to be locked from the inside.");
+      }
+    } else {
+      if (isPhoenix(player) && joinedGang(player)) return;
+      stravenStopsPlayer(player);
     }
-    crossDoor(player, object);
+    request.handled = true;
+  }
+
+  function refuseDoor(player, text) {
+    player.getPacketSender().sendSound(LOCKED_SOUND, 1, 0);
+    showBox(player, text);
+  }
+
+  /** Opening the hideout's door starts Straven's talk, without the player's question (PH1180, local 1001349 tick 640). */
+  function stravenStopsPlayer(player) {
+    const straven = [...(api.getWorld()?.getNpcs?.() ?? [])].find((npc) => npc?.getId?.() === STRAVEN_NPC_ID) ?? null;
+    startTranscript(api, player, STRAVEN_NPC_ID, PAGE, stravenVariant(player),
+      (steps) => steps[0]?.player === "What's through that door?" ? steps.slice(1) : steps, straven);
   }
 
   function handleNpcDeath({ killer, npc, npcId }) {
@@ -895,12 +1198,26 @@ module.exports = function registerShieldOfArravQuest(api) {
     if (JONNY_NPC_IDS.has(npcId)) {
       if (!phoenixTask(killer) || joinedGang(killer) || quest.getStage(killer) !== STAGE_GANG_TASK) return;
       if (hasItem(killer, REPORT_ID)) return;
-      groundItems.registerLocation(killer, new Item(REPORT_ID, 1), location);
+      // PH1234: the killer's alone, never public.
+      groundItems.registerLocation(killer, new Item(REPORT_ID, 1), location, killer.getPrivateArea(), { goesGlobal: false, despawnDelay: 200 });
+      killer.sendMessage("<col=ef1020>Untradeable drop: Intel report</col>");
       return;
+    }
+    // Ours: only while Katrine's task is open, as her hand-in is the only thing seen to bring him back.
+    if (WEAPONSMASTER_NPC_IDS.has(npcId) && blackArmTask(killer) && !joinedGang(killer)) {
+      // Once this death's other handlers have run: they still look him up as the killer sees him.
+      queueMicrotask(() => setFlag(killer, WEAPONSMASTER_DEAD_ATTRIBUTE));
     }
   }
 
   class WeaponsStoreArea extends Area {
+    /** The Weaponsmaster is spawned as his nameless multinpc, and the Wiki's combat stats are under his visible id. */
+    postEnter(character) {
+      if (!character.isNpc() || character.getId() !== WEAPONSMASTER_REFERENCE_NPC_ID) return;
+      const shown = NpcDefinition.forId(NpcIdentifiers.WEAPONSMASTER);
+      character.setCombatOverride({ stats: shown.getStats(), maxHit: shown.getMaxHit(), attackSpeed: shown.getAttackSpeed() });
+    }
+
     canAttack(attacker, target) {
       if (!attacker.isPlayer() || !WEAPONSMASTER_NPC_IDS.has(target.getId?.())) return null;
       if (joinedGang(attacker) && isPhoenix(attacker) && !quest.isComplete(attacker)) {
@@ -915,6 +1232,8 @@ module.exports = function registerShieldOfArravQuest(api) {
     if (event.groundItem?.getItem?.()?.getId?.() !== CROSSBOW_ID) return;
     const tile = event.groundItem.getPosition();
     if (tile.getZ() !== 1 || tile.getX() < 3242 || tile.getX() > 3253 || tile.getY() < 3380 || tile.getY() > 3390) return;
+    // Gone for this player until Katrine has the crossbows.
+    if (weaponsmasterDead(event.player)) return;
     const weaponsmaster = [...(api.getWorld()?.getNpcs?.() ?? [])].find((npc) =>
       WEAPONSMASTER_NPC_IDS.has(npc?.getId?.()) && npc.getHitpoints() > 0 && !npc.isDyingFunction());
     if (!weaponsmaster) return;
@@ -927,71 +1246,49 @@ module.exports = function registerShieldOfArravQuest(api) {
     weaponsmaster.getCombat().attack(event.player);
   }
 
-  function searchBookcase(player, questHandle) {
-    if (questHandle.getStage(player) !== STAGE_STARTED) {
-      player.sendMessage("A large collection of books.");
-      return;
-    }
-    if (hasItem(player, BOOK_ID)) {
-      player.sendMessage("You already have The Shield of Arrav.");
-      return;
-    }
+  function searchBookcase(player) {
     if (player.getInventory().isFull()) {
       player.sendMessage("You need a free inventory space.");
       return;
     }
-    // rsprox 1705: an item box with the book, then "Aha! Exactly what I was looking for."
     startTranscript(api, player, RELDO_REFERENCE_NPC_ID, PAGE, "shared-starting-searching-the-right-bookcase");
   }
 
-  /** rsprox 1710: the cupboard opens a tick after the click, shows its contents and shuts again. */
-  function openBlackArmCupboard(player, object) {
+  /** Whether this gang's half is there for the player to find. */
+  function shieldHalfWaits(player, cache) {
+    return quest.getStage(player) === STAGE_JOINED_GANG && gangChosen(player) && isPhoenix(player) === cache.phoenix
+      && !hasItem(player, cache.half);
+  }
+
+  /** PH1353-1356, BA1238-1241: it opens a tick after the click, shows its contents and shuts two ticks later. */
+  function openCache(player, object, cache) {
+    if (openingCache.has(player)) return;
+    openingCache.add(player);
     const location = object.getLocation().clone();
-    const swap = (id) => player.getPacketSender().sendObject(new GameObject(id, location.clone(), object.getType(), object.getFace(), null));
-    player.performAnimation(new Animation(OPEN_CUPBOARD_ANIMATION));
-    player.getPacketSender().sendSound(CUPBOARD_OPEN_SOUND, 1, 0);
+    const packet = player.getPacketSender();
+    const swap = (id) => packet.sendObject(new GameObject(id, location.clone(), object.getType(), object.getFace(), null));
+    player.performAnimation(new Animation(OPEN_CACHE_ANIMATION, 10));
+    packet.sendSound(cache.openSound, 1, 10);
     TaskManager.submit(new CountdownTask(null, 1, () => {
-      if (!player.isRegistered()) return;
-      swap(ObjectIdentifiers.CUPBOARD_13);
-      player.getPacketSender().sendSound(CUPBOARD_FIND_SOUND, 1, 45);
-      if (!hasItem(player, BLACKARM_HALF_ID) && player.getInventory().isFull()) {
-        player.sendMessage("You need a free inventory space.");
-      } else {
-        startTranscript(api, player, KATRINE_NPC_ID, PAGE, "black-arm-gang-searching-the-black-arm-gang-s-cupboard");
-      }
+      openingCache.delete(player);
+      if (!player.isRegistered() || !player.getLocation().isWithinDistance(location, 2)) return;
+      swap(cache.open);
+      packet.sendSound(cache.findSound, 1, 45);
+      if (shieldHalfWaits(player, cache) && player.getInventory().isFull()) showItemBox(player, cache.half, cache.fullText);
+      else startTranscript(api, player, cache.npc, PAGE, cache.variant);
       TaskManager.submit(new CountdownTask(null, 2, () => {
-        if (player.isRegistered()) swap(ObjectIdentifiers.CUPBOARD_12);
+        // Any floor: the open loc stays in the client's scene. Further away the scene has been rebuilt.
+        const here = player.getLocation();
+        if (player.isRegistered() && Math.abs(here.getX() - location.getX()) <= 32 && Math.abs(here.getY() - location.getY()) <= 32) swap(cache.shut);
       }));
     }));
-  }
-
-  function searchShieldCache(player, questHandle, phoenix) {
-    if (questHandle.getStage(player) !== STAGE_JOINED_GANG || isPhoenix(player) !== phoenix) {
-      player.sendMessage("You find nothing of interest.");
-      return;
-    }
-    const itemId = phoenix ? PHOENIX_HALF_ID : BLACKARM_HALF_ID;
-    if (hasItem(player, itemId)) {
-      player.sendMessage(phoenix
-        ? "You open the chest, but don't find anything of interest inside."
-        : "You open the cupboard, but don't find anything of interest inside.");
-      return;
-    }
-    if (phoenix) player.sendMessage("You search the chest.");
-    giveItem(player, itemId, phoenix
-      ? "You open the chest and find half of a shield inside."
-      : "You open the cupboard and find half of a shield inside.");
-  }
-
-  function crossDoor(player, door) {
-    const crossing = crossingFor(door, player.getLocation());
-    if (crossing) player.moveTo(new Location(crossing.destination.x, crossing.destination.y, crossing.destination.z));
   }
 
   // The 3 November 2026 update's quest XP: lamps (plugins/items/QuestRewardLamps.plugin.js) (Wiki: Update:Quest Month Kick Off, TFA Tweaks & More),
   // paid on completion; held back for a completion not played through (experience: false).
   function grantCompletionLamps(player, _quest, options = {}) {
     if (options.experience === false) return;
+    player.setAttribute(LAMP_ATTRIBUTE, LAMP_OWED);
     api.emitCustomEvent("quest-lamps:give", { player, lamp: "SHIELD_OF_ARRAV", count: 1 });
   }
 
@@ -1010,17 +1307,21 @@ module.exports = function registerShieldOfArravQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
-    otherRewards: ["An antique lamp giving 500 XP"],
+    otherRewards: ["An Antique Lamp", "600 Coins"],
     xpRewards: [],
     scrollItemId: SCROLL_ITEM_ID,
-    rewardItemLabel: "600 Coins",
     buildJournal,
+    journalAsSent: true,
     onReward: rewardOnCompletion,
   });
 
   api.persistAttribute(DIRECTIONS_ATTRIBUTE, false);
   api.persistAttribute(PHOENIX_TASK_ATTRIBUTE, false);
   api.persistAttribute(BLACKARM_TASK_ATTRIBUTE, false);
+  api.persistAttribute(WEAPONSMASTER_DEAD_ATTRIBUTE, false);
+  api.persistAttribute(STRAVEN_TRAMP_CHAT_ATTRIBUTE, false);
+  api.persistAttribute(STRAVEN_SHIELD_CHAT_ATTRIBUTE, false);
+  api.persistAttribute(LAMP_ATTRIBUTE, 0);
   api.persistAttribute(GANG_ATTRIBUTE);
   api.persistAttribute(PHOENIX_LOCATION_ATTRIBUTE);
   api.persistAttribute(CHARLIE_PAID_ATTRIBUTE, 0);
@@ -1033,7 +1334,11 @@ module.exports = function registerShieldOfArravQuest(api) {
   api.onNpcDialogueCondition(answerDialogueCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:menu", warnBeforeStart);
+  api.onCustomEvent("npc-dialogue:menu", trimMenu);
+  api.onCustomEvent("npc-dialogue:menu", offerCuratorShield);
+  api.onCustomEvent("npc-dialogue:choice", askCuratorAboutShield);
   api.onCustomEvent("npc-dialogue:choice", handleGangChoice);
+  api.onCustomEvent("npc-dialogue:choice", askBaraek);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:line", fillReldoPlayerName);
   api.onCustomEvent("npc-dialogue:line", renderQuestLine);
@@ -1043,11 +1348,17 @@ module.exports = function registerShieldOfArravQuest(api) {
   api.onItemAction(readBook);
   api.onItemAction(inspectQuestItem);
   api.onItemAction(readCertificate);
-  api.onInterfaceActionButton([(CERTIFICATE_INTERFACE << 16) | 4], closeCertificate);
+  api.onItemAction(readReport);
+  api.onInterfaceActionButton([(PLAQUE_INTERFACE << 16) | 3, (NOTE_INTERFACE << 16) | 3], closeModal);
+  api.onInterfaceActionButton([(CERTIFICATE_INTERFACE << 16) | 4], closeModal);
   api.onItemOnItem(combineCertificateHalves);
   api.onItemOnNpc(handReportToStraven);
+  api.onItemOnNpc(showCertificateToKing);
+  api.onCustomEvent("quest-lamps:use", allowLamp);
+  api.onCustomEvent("quest-lamps:used", lampUsed);
   api.onItemOnObject(useKeyOnDoor);
   api.onItemOnPlayer(handleItemOnPlayer);
+  api.onCanBankItem(refuseLampBanking);
   api.onCustomEvent("trade:item-eligibility", allowTradeItem);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("door:toggle", handleGangDoor);

@@ -1,5 +1,7 @@
 const fs = require("fs");
 const path = require("path");
+const Assets = require("../tools/cache-editor/Assets.CacheEditor.cjs");
+const ROOT = path.resolve(__dirname, "../..");
 const { readArtwork, readLoginScreenSettings } = require("./ClientArtwork");
 
 /**
@@ -25,13 +27,13 @@ function loadSprites(directory = SPRITES_DIRECTORY) {
 /** GET /api/sprites lists the ids; /api/sprites/<id> is { id, png } with the PNG in base64. */
 function spritesResource(_query, segments) {
   if (!segments.length) {
-    const ids = [...sprites.keys()];
+    const ids = [...new Set([...sprites.keys(), ...Assets.assetsOf(ROOT).filter(asset => asset.kind === "sprite").map(asset => asset.id)])];
     if (!sprites.has(WELCOME_BANNER_SPRITE) && readArtwork("banner")) ids.push(WELCOME_BANNER_SPRITE);
     return ids;
   }
   if (segments.length !== 1) return undefined;
   const id = Number(segments[0]);
-  const png = (id === WELCOME_BANNER_SPRITE ? readArtwork("banner") : null) ?? sprites.get(id);
+  const png = (id === WELCOME_BANNER_SPRITE ? readArtwork("banner") : null) ?? sprites.get(id) ?? Assets.sprite(ROOT, id)?.png;
   return png === undefined ? undefined : { id, png };
 }
 

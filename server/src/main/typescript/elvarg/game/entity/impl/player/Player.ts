@@ -44,6 +44,7 @@ import { CreationMenu } from "../../../model/menu/CreationMenu"
 import { MovementQueue } from "../../../model/movement/MovementQueue";
 import { DonatorRights } from "../../../model/rights/DonatorRights"
 import { PlayerRights } from "../../../model/rights/PlayerRights";
+import { PlayerRanks } from "../../../model/rights/PlayerRanks";
 import { TaskManager } from "../../../task/TaskManager";
 import { CombatPoisonEffect } from "../../../task/impl/CombatPoisonEffect";
 import { PlayerDeathTask } from "../../../task/impl/PlayerDeath"
@@ -288,6 +289,7 @@ export class Player extends Mobile {
 
     // Rights
     public rights = PlayerRights.NONE;
+    private rankId: number;
     private chatIcons: number[] = [];
     public donatorRights = DonatorRights.NONE;
     public id: number;
@@ -718,7 +720,10 @@ export class Player extends Mobile {
         } else if (elapsed < Player.STAT_RESTORE_TICKS) {
             return;
         } else if (current > max && !this.isPlayerBot()) {
-            skills.decreaseCurrentLevel(Skill.HITPOINTS, 1, max);
+            // Hitpoints above base are a temporary boost like the others: a relic that holds those holds this; `skill` lets an area (Rogues' Den, where Hitpoints still drain) tell them apart.
+            const pause = { player: this, skill: "HITPOINTS", allowed: true };
+            PluginManager.emitCustomEvent("stats:boost-decay", pause);
+            if (pause.allowed) skills.decreaseCurrentLevel(Skill.HITPOINTS, 1, max);
         }
         this.restartHitpointsTimer(cycle);
     }
@@ -1028,7 +1033,7 @@ export class Player extends Mobile {
     }
 
     isStaff(): boolean {
-        return this.rights !== PlayerRights.NONE;
+        return this.getRights() !== PlayerRights.NONE;
     }
 
     isDonator(): boolean {
@@ -1161,10 +1166,21 @@ export class Player extends Mobile {
     }
 
     public getRights(): PlayerRights {
-        return this.rights;
+        return this.rankId === undefined ? this.rights : PlayerRanks.rights(this.rankId);
+    }
+
+    public getRankId(): number {
+        return PlayerRanks.resolve(this.rankId ?? this.rights.getId()).id;
+    }
+
+    public setRankId(rankId: number): this {
+        this.rankId = PlayerRanks.resolve(rankId).id;
+        this.rights = PlayerRanks.rights(this.rankId);
+        return this;
     }
 
     public setRights(rights: PlayerRights): this {
+        this.rankId = undefined;
         this.rights = rights;
         return this;
     }

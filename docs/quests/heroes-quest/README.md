@@ -1,19 +1,20 @@
 ---
 quest: Heroes' Quest
 key: heroes_quest
-status: untested
-tested:
-tester:
-model:
+status: in-progress
+tested: 2026-12-07
+tester: agent
+model: claude-opus-5-5
 commit:
-cache:
-start:
-travel:
+cache: osrs-242_2026-11-03
+start: checkpoint
+travel: manual
 ---
 
 # Heroes' Quest
 
-No native playthrough recorded.
+No native playthrough recorded. A checkpoint run checked the fire feather and ice gloves drops, taking
+the feather, and the Port Sarim boat to Entrana; the rest of the quest is unplayed.
 
 ## Deviations
 
@@ -29,6 +30,40 @@ No native playthrough recorded.
 
 ## Findings
 
+- **fixed** (2026-12-07) The Entrana firebird and the Ice Queen put the fire feather and the ice
+  gloves into the inventory as well as dropping them, and the feather was taken without gloves,
+  before the quest, and by Telekinetic Grab. Now both only drop to the ground; the feather needs
+  ice gloves or smiths gloves (i) worn and burns otherwise (Wiki: Fire feather; Transcript:Heroes'
+  Quest), and after the quest the firebird no longer drops it (Wiki: "cannot be re-obtained").
+  Take-boat at Port Sarim turned back worn ice gloves; it now uses the Entrana item rule.
 - **open** The solo route above is a documented deviation from live, not a defect to fix. #4305
 
 ## Runs
+
+### 2026-12-07 · agent · claude-opus-5-5
+
+- **Start:** four fresh accounts, set up with `::master`, `::mortal` (developers take no damage)
+  and `::quest` (stage 1, started; also 0, not started, and 15, complete); every location reached
+  with `::tele`. Driven through the agent MCP.
+- **Route:** killed the Ice Queen and the Entrana firebird; took the feather with no gloves, with
+  ice gloves only carried, with ice gloves worn, and with smiths gloves (i) worn; cast Telekinetic
+  Grab on it (and, as a control, on a plank); took a second feather with one in the inventory and
+  with one in the bank, and one before the quest; killed the firebird after the quest and took a
+  feather left from an earlier kill; took the boat at Port Sarim (Take-boat) with ice gloves worn
+  and carried, a rune dart, a bronze sword, two plain supply crates (24884, 20703), and a holy
+  symbol (4682); talked to the Port Sarim monks after a Take-boat trip and again after a relog.
+- **Result:** both items dropped to the ground only; the ice gloves were taken normally. With no
+  gloves at 99 Hitpoints, taking the feather took 12 Hitpoints and gave "It is too hot to take. You
+  need something cold to pick it up with.", and the feather stayed; with gloves only carried, the
+  same. With ice gloves or smiths gloves (i) worn it was taken with no message or damage.
+  Telekinetic Grab gave "I can't use Telekinetic Grab on this object." with ice gloves worn, while
+  the plank landed. A second feather (inventory or bank) and the quest not started each gave "It
+  looks dangerously hot, and you have no reason to take it.". With the quest complete, the
+  firebird's kill dropped bones and no feather, and a feather left from a kill before completion
+  gave the same line with ice gloves worn and stayed. Take-boat boarded with ice gloves worn or
+  carried and with the holy symbol, and gave the dart, the sword, and both supply crates the "NO
+  WEAPONS OR ARMOUR" refusal. After a Take-boat trip the monks' Talk-to went straight to "All is
+  satisfactory."; after a relog it said "Very well. One moment please." first.
+- **Not checked:** the "Ouch!" overhead and the hitsplat colour (the agent MCP does not report a
+  player's own; a manual run in a client showed both), the burn at low Hitpoints, the rest of the
+  quest.

@@ -48,6 +48,8 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const customEvents = [];
 /** Players the Colosseum plugin would say have the Hero title. */
 const colosseumHeroes = new Set();
+/** Pieces a league relic (Eternal Jeweller) makes free of charges. */
+const freePieces = new Set();
 /** Quest keys "quest:is-complete" answers done. */
 const doneQuestKeys = new Set();
 class DialogueChainBuilder {
@@ -75,6 +77,7 @@ Jewellery.register({
     customEvents.push([name, payload]);
     if (name === "colosseum:has-rank" && payload.rank === "Hero") payload.reached = colosseumHeroes.has(payload.player);
     if (name === "quest:is-complete") payload.complete = doneQuestKeys.has(payload.key);
+    if (name === "jewellery:use-charge") payload.free = freePieces.has(payload.key);
     if (name === "respawn-point:location" && respawnPoints.has(payload.player)) payload.location = respawnPoints.get(payload.player);
   },
   sendMultiChatboxPrompt: (player, title, ...pairs) => {
@@ -320,6 +323,26 @@ test("eternal jewellery never loses a charge", () => {
   player.equipment.setItem(Equipment.AMULET_SLOT, glory);
   equippedClick(player, glory, 2, "Edgeville");
   assert.equal(glory.getId(), ItemIds.AMULET_OF_ETERNAL_GLORY);
+});
+
+test("a relic that makes a piece free keeps its charges, and only that piece's (Eternal Jeweller)", () => {
+  freePieces.add("glory");
+  try {
+    const player = createPlayer();
+    const glory = new Item(ItemIds.AMULET_OF_GLORY_4_, 1);
+    const games = new Item(ItemIds.GAMES_NECKLACE_8_, 1);
+    player.inventory.setItem(0, glory);
+    player.inventory.setItem(1, games);
+    inventoryClick(player, glory, "Rub");
+    pick("Karamja");
+    assert.equal(glory.getId(), ItemIds.AMULET_OF_GLORY_4_);
+    assert.ok(player.messages.includes("<col=7f007f>No charges were used since it holds unlimited charges.</col>"));
+    inventoryClick(player, games, "Rub");
+    pick(prompts.at(-1).options[0].text);
+    assert.equal(games.getId(), ItemIds.GAMES_NECKLACE_7_, "a piece the relic does not cover still spends one");
+  } finally {
+    freePieces.clear();
+  }
 });
 
 test("the ring of returning rubs straight to the respawn point", () => {

@@ -1,5 +1,5 @@
-/** An arrow key a camera key stands for. */
-export type ArrowKey = { readonly code: string; readonly keyCode: number };
+/** An arrow key a camera key stands for (or another key, for Key Remapping); `key` is `code` unless set. */
+export type ArrowKey = { readonly code: string; readonly keyCode: number; readonly key?: string };
 
 /** RuneLite Key Remapping's default camera keybinds: W up, S down, A left, D right. */
 const CAMERA_KEYS: Readonly<Record<string, ArrowKey>> = {
@@ -27,7 +27,7 @@ export function asArrowKey(event: KeyboardEvent, arrow: ArrowKey): KeyboardEvent
     return {
         type: event.type,
         code: arrow.code,
-        key: arrow.code,
+        key: arrow.key ?? arrow.code,
         keyCode: arrow.keyCode,
         which: arrow.keyCode,
         charCode: 0,

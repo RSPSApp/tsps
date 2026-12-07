@@ -106,3 +106,53 @@ test("the Jolly Boar Inn bartender takes 2 coins for a beer, and refuses without
     assert.equal(inventory.getAmount(I.COINS), coins >= 2 ? coins - 2 : coins);
   }
 });
+
+/** Fills slots 1-27 with logs (slot 0 holds the coins). */
+function fill(inventory) {
+  for (let slot = 1; slot < 28; slot++) inventory.setItem(slot, new core.Item(core.ItemIdentifiers.LOGS, 1));
+}
+
+test("pubs other plugins sell are left to them: the Forester's Arms stew and the Khazard barman's beer", async (t) => {
+  const I = core.ItemIdentifiers;
+  let f = fixture(t), inventory = f.player.getInventory();
+  inventory.setItem(0, new core.Item(I.COINS, 20));
+  f.player.setLocation(new core.Location(2690, 3492));
+  let lines = await talk(f, 1318, new core.Location(2691, 3492));
+  lines.push(...(await converse(f, [/What do/i, /stew/i])));
+  assert.equal(inventory.getAmount(I.STEW), 1, `Forester's Arms: ${JSON.stringify(lines)}`);
+  assert.equal(inventory.getAmount(I.COINS), 0, "charged once");
+
+  f = fixture(t); inventory = f.player.getInventory();
+  inventory.setItem(0, new core.Item(I.COINS, 10));
+  f.player.setLocation(new core.Location(2566, 3142));
+  lines = await talk(f, 1214, new core.Location(2567, 3142));
+  lines.push(...(await converse(f, [/beer/i])));
+  assert.equal(inventory.getAmount(I.BEER), 1, `Khazard barman: ${JSON.stringify(lines)}`);
+  assert.equal(inventory.getAmount(I.COINS), 8, "charged once");
+});
+
+test("the Ratpit barman sells the stew without then saying the player can't afford it", async (t) => {
+  const I = core.ItemIdentifiers;
+  const f = fixture(t), inventory = f.player.getInventory();
+  inventory.setItem(0, new core.Item(I.COINS, 30));
+  f.player.setLocation(new core.Location(2915, 10193));
+  const lines = await talk(f, 1013, new core.Location(2916, 10193));
+  lines.push(...(await converse(f, [/food/i, /^Pay/i])));
+  assert.equal(inventory.getAmount(I.STEW), 1, JSON.stringify(lines));
+  assert.equal(inventory.getAmount(I.COINS), 10);
+  assert.ok(!lines.some((line) => /don't have 20 coins/i.test(line ?? "")), JSON.stringify(lines));
+});
+
+test("Bast refuses a full inventory and takes nothing", async (t) => {
+  const I = core.ItemIdentifiers;
+  const f = fixture(t), inventory = f.player.getInventory();
+  inventory.setItem(0, new core.Item(I.COINS, 10));
+  fill(inventory);
+  assert.equal(inventory.getFreeSlots(), 0);
+  f.player.setLocation(new core.Location(1640, 3674));
+  const lines = await talk(f, 5894, new core.Location(1641, 3674));
+  lines.push(...(await converse(f, [/pint/i])));
+  assert.equal(inventory.getAmount(I.COINS), 10, JSON.stringify(lines));
+  assert.equal(inventory.getAmount(I.BEER), 0);
+  assert.ok(lines.some((line) => /room/i.test(line ?? "")), `his refusal: ${JSON.stringify(lines)}`);
+});

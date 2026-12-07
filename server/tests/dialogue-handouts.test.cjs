@@ -100,8 +100,8 @@ test("the Jolly Boar sells a beer for two coins, and refuses only players withou
   assert.equal(condition(player({ coins: 1 }), page, "If the player does not have two coins:", "byW9Fc"), true);
 });
 
-test("pub conditions are left alone outside the default talk (the barcrawl's are the quest's)", () => {
-  assert.equal(T.answerCondition({ player: player({ coins: 10 }), text: "If the player has 2 coins:", ...at("Bartender (Rusty Anchor Inn)", "treasure-trails-easy") }), null);
+test("pub conditions are left alone outside the default variant", () => {
+  assert.equal(T.answerCondition({ player: player({ coins: 10 }), text: "If the player has 2 coins:", ...at("Bartender (Flying Horse Inn)", "treasure-trails-easy") }), null);
   assert.equal(condition(player({ coins: 10 }), "Some other page", "If the player has 2 coins:"), null);
 });
 
@@ -121,15 +121,12 @@ test("the Rising Sun barmaids sell at 3 coins and buy back empty glasses at 2 ea
   assert.equal(p.held.get(I.COINS), 8);
 });
 
-test("Megan pours once though her transcript says it twice; the Khazard barman's message sells it", () => {
+test("Megan pours once though her transcript says it twice", () => {
   const megan = player({ coins: 5 });
   action(megan, "Megan", { type: "message", text: "Megan has given you a beer.", id: "nj__7s" }, "message");
   action(megan, "Megan", { type: "action", action: "receive", text: "beer", id: "RMp8aC" });
   assert.equal(megan.held.get(I.BEER), 1);
   assert.equal(megan.held.get(I.COINS), 3);
-  const khazard = player({ coins: 5 });
-  action(khazard, "Khazard Barman", { type: "message", text: "The barman gives you a beer in exchange for two coins.", id: "rrtfiM" }, "message");
-  assert.equal(khazard.held.get(I.BEER), 1);
 });
 
 test("monks heal 2 + 20% and Abbot Langley 4 + 12%, never above the maximum", () => {
@@ -188,18 +185,64 @@ test("the silk trader and the Flower Girl charge their prices", () => {
   assert.equal(p.held.get(I.MIXED_FLOWERS), 1);
 });
 
-test("one Hunter kit per player, from either expert; Fritz's bucket moves him on to his later talk", () => {
+test("one Hunter kit per player, from either expert; one bucket from Fritz", () => {
   const p = player();
   assert.equal(condition(p, "Hunting expert", "", "MlYQUf"), true);
   action(p, "Hunting expert", { type: "message", text: "...", id: "CWHR-2" }, "message");
   assert.equal(p.held.get(I.HUNTER_KIT), 1);
   assert.equal(condition(p, "Hunting expert (Rellekka Hunter area)", "", "wGdCQE"), false);
   assert.equal(condition(p, "Hunting expert (Rellekka Hunter area)", "", "O57vBG"), true);
-  const pages = [{ page: "Fritz the Glassblower" }];
-  assert.equal(T.selectVariant({ player: p, pages }), null);
   action(p, "Fritz the Glassblower", { type: "action", action: "receive", text: "bucket", id: "sC8-cm" });
   assert.equal(p.held.get(I.BUCKET), 1);
-  assert.deepEqual(T.selectVariant({ player: p, pages }), { page: "Fritz the Glassblower", variant: "subsequent-dialogue-after-discussing-glassmaking" });
+  action(p, "Fritz the Glassblower", { type: "action", action: "receive", text: "bucket", id: "sC8-cm" });
+  assert.equal(p.held.get(I.BUCKET), 1, "his talk again gives no second bucket");
+});
+
+/** A player whose other 27 (or 28) slots are full of logs. */
+function full(options = {}, used = 28) {
+  const p = player(options);
+  const taken = [...p.held.values()].filter((n) => n > 0).length;
+  for (let i = 0; i < used - taken; i++) p.held.set(100000 + i, 1);
+  return p;
+}
+
+test("nothing is charged or handed out without room; paying with every coin frees a slot", () => {
+  const packed = full({ coins: 10 });
+  action(packed, "Bartender (Jolly Boar Inn)", { type: "action", action: "receive", text: "beer", id: "x" });
+  assert.equal(packed.held.get(I.COINS), 10, "no room: no coins taken");
+  assert.equal(packed.held.get(I.BEER) ?? 0, 0);
+  assert.match(packed.messages.at(-1), /inventory space/);
+  const exact = full({ coins: 2 });
+  action(exact, "Bartender (Jolly Boar Inn)", { type: "action", action: "receive", text: "beer", id: "x" });
+  assert.equal(exact.held.get(I.BEER), 1, "the last two coins free their slot for the beer");
+  const silk = full({ coins: 10 });
+  action(silk, "Silk trader", { type: "action", action: "receive", text: "silk", id: "1lib8I" });
+  assert.equal(silk.held.get(I.COINS), 10);
+  assert.equal(silk.held.get(I.SILK) ?? 0, 0);
+  const hunter = full();
+  action(hunter, "Hunting expert", { type: "message", text: "...", id: "CWHR-2" }, "message");
+  assert.equal(hunter.held.get(I.HUNTER_KIT) ?? 0, 0);
+  assert.equal(condition(hunter, "Hunting expert", "", "MlYQUf"), true, "a kit missed for want of room is still owed");
+});
+
+test("Bast refuses a full inventory with his own branch", () => {
+  const packed = full({ coins: 10 });
+  assert.equal(condition(packed, "Bast", "If the player has 4 coins:", "qKrnvL"), false);
+  assert.equal(condition(packed, "Bast", "If the player does not have enough inventory space:", "NDmAIr"), true);
+  const roomy = player({ coins: 10 });
+  assert.equal(condition(roomy, "Bast", "If the player has 4 coins:", "qKrnvL"), true);
+  assert.equal(condition(roomy, "Bast", "If the player does not have enough inventory space:", "NDmAIr"), false);
+});
+
+test("the Ratpit barman's stew is not followed by its can't-afford branch", () => {
+  const p = player({ coins: 30 });
+  const playing = { page: "Barman (Ratpit bar)", variant: "standard-dialogue" };
+  T.onAction({ player: p, step: { type: "action", action: "receive", text: "stew", id: "s" }, text: "stew", stepId: "s", playing });
+  assert.equal(p.held.get(I.STEW), 1);
+  assert.equal(p.held.get(I.COINS), 10);
+  const ask = () => T.answerCondition({ player: p, text: "If the player does not have at least 20 coins on them:", stepId: "WxPt3K", playing });
+  assert.equal(ask(), false, "right after the sale");
+  assert.equal(ask(), true, "later in the same talk the coins count again");
 });
 
 test("Keldagrim's 'With 2 gp' pubs and Eira's menu sell at their prices", () => {

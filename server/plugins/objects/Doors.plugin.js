@@ -1142,6 +1142,37 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // Underground Pass, the witch Kardia's door (a full-run recording, ticks 4403-4408): once her cat
+    // is back the player walks in. 3271 swings to the tile west, inviswall 38848 holds the doorway,
+    // sound 62, and the door shuts two ticks later. UndergroundPass.Quest's guard keeps it shut
+    // until then (door:toggle).
+    Object.freeze({
+      closed: [[O.DOOR_107, 2158, 4566, 1, 0]],
+      opened: [
+        [O.DOOR_108, 2157, 4566, 1, 1],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2158, 4566, 1, 0],
+      ],
+      crossX: 2158,
+      carry: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
+    // Sheep Herder's pen gate (plaguesheep_gatel/r): 12 openings in six local recordings, e.g. 1001592
+    // tick 22511 and 1001677 tick 6574. The opener steps across, inviswall 38848 goes on both gate
+    // tiles and the open leaves on 2595-2596,3362, and the gate is back two ticks later, so nobody
+    // follows in unsuited. SheepHerder.Quest's suit check runs first (door:toggle).
+    Object.freeze({
+      closed: [[O.GATE_14, 2594, 3362, 0, 2], [O.GATE_15, 2594, 3361, 0, 2]],
+      opened: [
+        [core.CacheDefinitions.getLocId("plaguesheep_gatel_open"), 2595, 3362, 0, 1],
+        [core.CacheDefinitions.getLocId("plaguesheep_gater_open"), 2596, 3362, 0, 1],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2594, 3362, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2594, 3361, 0, 2],
+      ],
+      crossX: 2595,
+      carry: true,
+      closeTicks: 2,
+    }),
     // Forthos Dungeon's east Temple Door (hosdun_east_door at 1825,9973, face 0; rsprox capture 3926
     // ticks 613-616): inviswall on the doorway and hosdun_grubby_door_open on the tile west, sound
     // 62, the opener's plain walk step east (no exactmove in player_info, tick 614) over the

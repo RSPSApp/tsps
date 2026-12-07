@@ -1471,3 +1471,14 @@ test("an old boot fished in the Stranglewood completes 'Fish an old boot in stra
   catchOf(core.ItemIdentifiers.OLD_BOOT, "stranglewood");
   assert.ok(completed(player).includes("fish-an-old-boot-in-stranglewood"));
 });
+
+test("a rune crossbow from a lucky impling jar completes its task in Trailblazer 2020; another reward or impling does not", () => {
+  worldLeague = 2;
+  const player = character("luckycbow");
+  emit("hunter:impling-reward", { player, impling: "LUCKY", itemId: 995 });
+  emit("hunter:impling-reward", { player, impling: "DRAGON", itemId: 9185 });
+  assert.ok(!completed(player).includes("obtain-a-rune-crossbow-from-a-lucky-impling"));
+  emit("hunter:impling-reward", { player, impling: "LUCKY", itemId: 9185 });
+  assert.ok(completed(player).includes("obtain-a-rune-crossbow-from-a-lucky-impling"));
+  worldLeague = 4;
+});

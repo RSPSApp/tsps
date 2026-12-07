@@ -46,7 +46,9 @@ staff) was not recorded anywhere and follows the Wiki and Quest Helper.
   afterwards until the player attacks him or answers "A mighty hero!" (Wiki walkthrough; player's
   attack 1370, first cast 1374; 1838 and 1842 in recording 1002171). Only
   ice arrows hurt him; any other attack is refused with "Your puny weapons do nothing against me
-  human! ..." (tick 1431).
+  human! ..." (tick 1431),
+  which also ends his attack (Wiki). Firing the last ice arrow brings it up the next tick (1430, 1431),
+  with no empty-quiver message; that arrow landing starts him again (hit 1432, cast 1434).
 - **Wall to the Guardians (ticks 1939-1943):** secretdoor2 1597 at 2643,9892, Push: inviswall on its
   tile, inactivesecretdoor2 on the tile north, `scrape` (2410), the player steps over, the wall is
   back two ticks later.

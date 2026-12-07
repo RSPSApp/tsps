@@ -255,7 +255,7 @@ export class WidgetTransmitProcessor {
                 }
             }
 
-            if (!node.onInvTransmit || node.eventHandlers?.onInvTransmit) {
+            if (node.onInvTransmit || node.eventHandlers?.onInvTransmit) {
                 const lastInvCount = node.lastChangedInvCount ?? 0;
                 const currentInvCount = cycles.changedInvCount;
                 const definitionRevision = cycles.itemDefinitionRevision ?? 0;

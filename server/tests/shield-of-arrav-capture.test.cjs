@@ -31,7 +31,7 @@ function register() {
     if (fn) on(hooks, prop, fn);
   }) });
   require('../plugins/quests/quests/ShieldOfArrav.Quest')(api);
-  return { hooks, ground, prompts, tasks, areas,
+  return { hooks, on: (event, fn) => on(custom, event, fn), ground, prompts, tasks, areas,
     quest: getRegisteredQuests().findLast((quest) => quest.key === 'shield_of_arrav'),
     emit: (event, payload) => { api.emitCustomEvent(event, payload); return payload; },
     call: (event, payload) => { for (const fn of hooks.get(event) ?? []) fn(payload); return payload; },
@@ -104,7 +104,7 @@ test('the chest and cupboard open, show their contents and shut on the recorded 
   for (const [gang, id, open, tile, half, opening, finding, text] of [
     [1, 2403, 2404, [3235, 9761, 0], 763, 52, 51, 'chest'], [2, 2400, 2401, [3189, 3385, 1], 765, 58, 57, 'cupboard'],
   ]) {
-    const q = register(), p = player({ gang }); q.quest.setStage(p, 4); p.items.set(526, 28);
+    const q = register(), p = player({ gang, at: tile }); q.quest.setStage(p, 4); p.items.set(526, 28);
     const object = new core.GameObject(id, new core.Location(...tile), 10, 0, null);
     const click = () => q.call('onObjectInteraction', { player: p, objectId: id, object, clickType: 1, definition: { getInteractions: () => ['Open'] } });
     click(); click();
@@ -290,4 +290,47 @@ test("the Weaponsmaster keeps the Wiki's stats and respawn under his multinpc", 
   assert.equal(override.maxHit, 3); assert.equal(override.attackSpeed, 5);
   assert.deepEqual(override.stats.slice(10, 15), [21, 23, 21, -6, 20]);
   assert.equal(core.NpcDefinition.forId(5211).getRespawn(), 350);
+});
+
+test('the curator gives more halves on top of a stack, and combining two full stacks needs a slot', () => {
+  const q = register(), p = player({ gang: 1 }); q.quest.setStage(p, 6); p.items.set(11173, 2); p.items.set(11174, 2); p.items.set(526, 26);
+  const talk = () => q.call('onNpcInteraction', { player: p, npcId: N.CURATOR_HAIG_HALEN, clickType: 1, handled: false, definition: { getActions: () => ['Talk-to'] } }).handled;
+  const variant = () => q.hooks.get('onNpcDialogueVariant')[0]({ player: p, npcId: N.CURATOR_HAIG_HALEN });
+  assert.match(variant().variant, /curator-again/);
+  q.emit('npc-dialogue:action', { player: p, npcId: N.CURATOR_HAIG_HALEN, stepId: 'g7REXu' }); assert.equal(p.items.get(11173), 4);
+  const combine = () => q.call('onItemOnItem', { player: p, usedItemId: 11173, usedWithItemId: 11174 });
+  combine(); assert.equal(p.items.get(769) ?? 0, 0); assert.equal(p.items.get(11173), 4); assert.equal(p.items.get(11174), 2);
+  p.items.set(526, 25); combine(); assert.equal(p.items.get(769), 1); assert.equal(p.items.get(11174), 1);
+  q.on('quest:get-stage', (request) => { if (request.key === 'the_dig_site') request.stage = 1; });
+  assert.ok(!variant() && !talk(), "The Dig Site's letter comes first");
+});
+
+test('a completion without a gang cannot be undone by Katrine or Straven, and a stale accept does nothing', () => {
+  const q = register(), p = player(); q.quest.setStage(p, 7);
+  q.emit('npc-dialogue:choice', { player: p, npcId: N.KATRINE, option: 'Okay, no problem.' });
+  line(q, p, N.KATRINE, 'Okay, no problem.', { player: 'Okay, no problem.' }).after?.();
+  line(q, p, N.STRAVEN, 'Now, obviously I know nothing').before?.();
+  assert.equal(q.quest.getStage(p), 7);
+  const fresh = player(); q.quest.setStage(fresh, 2);
+  q.emit('npc-dialogue:choice', { player: fresh, npcId: N.KATRINE, option: 'Okay, no problem.' });
+  line(q, fresh, N.KATRINE, 'What is this place?', { player: 'What is this place?' }).after?.();
+  assert.equal(q.quest.getStage(fresh), 2);
+  line(q, fresh, N.KATRINE, 'Okay, no problem.', { player: 'Okay, no problem.' }).after();
+  assert.equal(q.quest.getStage(fresh), 3);
+});
+
+test('a lamp kept from before it was tracked is replaceable after a login, a used one is not', () => {
+  const q = register(), lamp = require('../plugins/items/QuestRewardLamps.plugin').LAMP_IDS.SHIELD_OF_ARRAV;
+  const login = (p) => { q.quest.setStage(p, 7); q.call('onPlayerLogin', { player: p }); return p.attributes.get('shield-of-arrav:lamp') ?? 0; };
+  const banked = player({ gang: 1 }); banked.bank.set(lamp, 1); assert.equal(login(banked), 1);
+  assert.equal(login(player({ gang: 1 })), 0);
+});
+
+test('leaving during the chest delay finds nothing', () => {
+  const q = register(), p = player({ gang: 1, at: [3235, 9760, 0] }); q.quest.setStage(p, 4);
+  q.call('onObjectInteraction', { player: p, objectId: 2403, clickType: 1, definition: { getInteractions: () => ['Open'] },
+    object: new core.GameObject(2403, new core.Location(3235, 9761, 0), 10, 0, null) });
+  assert.equal(q.tasks.length, 1);
+  p.moveTo(new core.Location(3222, 3218, 0)); q.tick(); q.tick(); q.tick();
+  assert.equal(p.packets.filter(([method]) => method === 'sendObject').length, 0);
 });

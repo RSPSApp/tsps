@@ -181,6 +181,7 @@ module.exports = function registerShieldOfArravQuest(api) {
   const pendingKatrineTask = new WeakSet();
   const charlieFirstAsk = new WeakMap();
   const openingCache = new WeakSet();
+  const DIG_SITE_LETTER_STAGE = 1;
 
   const attr = (player, key) => Number(player.getAttribute(key)) || 0;
   const questStage = (player, key) => {
@@ -196,6 +197,22 @@ module.exports = function registerShieldOfArravQuest(api) {
     api.emitCustomEvent("the-golem:curator-step", request);
     return request.active === true;
   };
+  /**
+   * The Wiki lets a player ask for half-certificates as often as they like. Ours: with one in hand, he is left to
+   * The Dig Site's letter and to the start of Bone Voyage, which the wait for a partner would otherwise hold up.
+   */
+  const curatorGivesMoreHalves = (player) => {
+    const own = ownShieldAndCert(player);
+    if (!own || quest.getStage(player) !== STAGE_CERTIFICATE) return false;
+    if (!hasItem(player, CERTIFICATE_ID) && !hasItem(player, own.half)) return true;
+    return questStage(player, "the_dig_site") !== DIG_SITE_LETTER_STAGE
+      && !(questComplete(player, "the_dig_site") && questStage(player, "bone_voyage") === 0);
+  };
+  const questComplete = (player, key) => {
+    const request = { player, key, complete: false };
+    api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === true;
+  };
   const charliePaid = (player) => {
     const value = player.getAttribute(CHARLIE_PAID_ATTRIBUTE);
     return value === true ? CHARLIE_FULL_PAYMENT : Number(value) || 0;
@@ -204,6 +221,8 @@ module.exports = function registerShieldOfArravQuest(api) {
   const gangChosen = (player) => gang(player) !== 0;
   const isPhoenix = (player) => gang(player) === GANG_PHOENIX;
   const joinedGang = (player) => gangChosen(player) && quest.getStage(player) >= STAGE_JOINED_GANG;
+  /** A completion not played through (league quest packs) has no gang, and must not be taken back to a gang's task. */
+  const canJoinGang = (player) => !joinedGang(player) && quest.getStage(player) >= STAGE_READ_BOOK && !quest.isComplete(player);
   const phoenixTask = (player) => !!attr(player, PHOENIX_TASK_ATTRIBUTE) || (isPhoenix(player) && quest.getStage(player) === STAGE_GANG_TASK);
   const blackArmTask = (player) => !!attr(player, BLACKARM_TASK_ATTRIBUTE) || (isBlackArm(player) && quest.getStage(player) === STAGE_GANG_TASK);
   const bankHasItem = (player, itemId) => player.getBanks?.()?.some((bank) => bank && bank.getAmount(itemId) > 0) === true;
@@ -290,7 +309,7 @@ module.exports = function registerShieldOfArravQuest(api) {
 
   /** Two of the player's half-certificates, which stack. */
   function giveHalfCertificates(player, itemId) {
-    if (freeSlots(player) < 1) {
+    if (freeSlots(player) < 1 && !hasItem(player, itemId)) {
       player.sendMessage("You need a free inventory space.");
       return false;
     }
@@ -468,7 +487,7 @@ module.exports = function registerShieldOfArravQuest(api) {
       if (stage === STAGE_JOINED_GANG && hasItem(player, own.shield)) {
         return { page: PAGE, variant: "finishing-up-talking-to-curator-haig-halen" };
       }
-      if (stage === STAGE_CERTIFICATE && !hasItem(player, CERTIFICATE_ID) && !hasItem(player, own.half)) {
+      if (curatorGivesMoreHalves(player)) {
         return { page: PAGE, variant: "finishing-up-talking-to-the-curator-again-after-giving-him-the-shield-half" };
       }
       return null;
@@ -593,6 +612,10 @@ module.exports = function registerShieldOfArravQuest(api) {
    */
   function trimMenu(event) {
     const { player, npcId } = event;
+    if (npcId === KATRINE_NPC_ID && quest.isComplete(player) && !joinedGang(player)) {
+      event.options = event.options.filter((option) => !KATRINE_ACCEPTS.has(option.text));
+      return;
+    }
     if (npcId !== STRAVEN_NPC_ID && npcId !== CHARLIE_NPC_ID) return;
     if (npcId === STRAVEN_NPC_ID && !joinedGang(player) && !attr(player, PHOENIX_LOCATION_ATTRIBUTE)) {
       event.options = event.options.filter((option) => option.text !== "I know who you are!");
@@ -612,22 +635,24 @@ module.exports = function registerShieldOfArravQuest(api) {
       (steps) => steps[0].options.find((entry) => entry.text === option).steps, event.npc ?? null);
   }
 
+  const KATRINE_ACCEPTS = new Set(["Okay, no problem.", "Okay, I'll do it."]);
+
   function handleGangChoice({ player, npcId, option }) {
-    if (joinedGang(player) || quest.getStage(player) < STAGE_READ_BOOK) return;
-    if (npcId === KATRINE_NPC_ID && (option === "Okay, no problem." || option === "Okay, I'll do it.")) {
+    if (!canJoinGang(player)) return;
+    if (npcId === KATRINE_NPC_ID && KATRINE_ACCEPTS.has(option)) {
       pendingKatrineTask.add(player);
     }
   }
 
   function acceptStravenTask(player) {
-    if (joinedGang(player) || phoenixTask(player) || quest.getStage(player) < STAGE_READ_BOOK) return;
+    if (!canJoinGang(player) || phoenixTask(player)) return;
     player.setAttribute(PHOENIX_TASK_ATTRIBUTE, true);
     quest.setStage(player, STAGE_GANG_TASK);
     syncGangProgress(player);
   }
 
   function acceptKatrineTask(player) {
-    if (joinedGang(player) || quest.getStage(player) < STAGE_READ_BOOK) return;
+    if (!canJoinGang(player)) return;
     player.setAttribute(BLACKARM_TASK_ATTRIBUTE, true);
     quest.setStage(player, STAGE_GANG_TASK);
     syncGangProgress(player);
@@ -656,7 +681,7 @@ module.exports = function registerShieldOfArravQuest(api) {
       request.after = () => { pendingStart.delete(player); startQuest(player); };
     }
     // rsprox 1705: Katrine's task (varp 146 = 2) lands on Continue past the accepting line.
-    if (npcId === KATRINE_NPC_ID && pendingKatrineTask.has(player) && typeof request.step?.player === "string") {
+    if (npcId === KATRINE_NPC_ID && pendingKatrineTask.has(player) && KATRINE_ACCEPTS.has(request.step?.player)) {
       request.after = () => { pendingKatrineTask.delete(player); acceptKatrineTask(player); };
     }
     // rsprox 1705: the met bits are set on these lines, not when the talk opens.
@@ -813,7 +838,7 @@ module.exports = function registerShieldOfArravQuest(api) {
       }
       if (stepId === CURATOR_REPLACE_MESSAGE) {
         const own = ownShieldAndCert(player);
-        if (!own || quest.getStage(player) !== STAGE_CERTIFICATE || hasItem(player, own.half)) {
+        if (!own || quest.getStage(player) !== STAGE_CERTIFICATE) {
           event.handled = true;
           return;
         }
@@ -839,7 +864,7 @@ module.exports = function registerShieldOfArravQuest(api) {
    */
   function handleNpcInteraction(event) {
     if (KING_ROALD_NPC_IDS.has(event.npcId)) return talkToKing(event);
-    if (event.npcId !== CURATOR_NPC_ID) return;
+    if (event.handled || event.npcId !== CURATOR_NPC_ID) return;
     const action = String(event.definition?.getActions?.()?.[event.clickType - 1] ?? "");
     if (action.toLowerCase() !== "talk-to") return;
 
@@ -854,7 +879,7 @@ module.exports = function registerShieldOfArravQuest(api) {
       startTranscript(api, player, CURATOR_NPC_ID, PAGE, CURATOR_SHIELD_VARIANT);
       return;
     }
-    if (stage === STAGE_CERTIFICATE && !hasItem(player, CERTIFICATE_ID) && !hasItem(player, own.half)) {
+    if (curatorGivesMoreHalves(player)) {
       event.handled = true;
       startTranscript(api, player, CURATOR_NPC_ID, PAGE, CURATOR_REPLACE_VARIANT);
     }
@@ -919,6 +944,10 @@ module.exports = function registerShieldOfArravQuest(api) {
   }
 
   function handleLogin({ player }) {
+    // Finished before the lamp was tracked, and still has it: the king replaces that one too.
+    if (quest.isComplete(player) && attr(player, LAMP_ATTRIBUTE) === 0 && (hasItem(player, LAMP_ID) || bankHasItem(player, LAMP_ID))) {
+      player.setAttribute(LAMP_ATTRIBUTE, LAMP_OWED);
+    }
     syncGangProgress(player);
   }
 
@@ -982,12 +1011,17 @@ module.exports = function registerShieldOfArravQuest(api) {
     const pair = new Set([usedItemId, usedWithItemId]);
     if (!pair.has(PHOENIX_CERT_ID) || !pair.has(BLACKARM_CERT_ID)) return;
     if (!hasItem(player, PHOENIX_CERT_ID) || !hasItem(player, BLACKARM_CERT_ID)) return;
+    event.handled = true;
+    // Two stacks that both stay leave no slot for the certificate.
+    if (freeSlots(player) < 1 && hasItem(player, PHOENIX_CERT_ID, 2) && hasItem(player, BLACKARM_CERT_ID, 2)) {
+      player.sendMessage("You need a free inventory space.");
+      return;
+    }
     player.getInventory().deleteNumber(PHOENIX_CERT_ID, 1);
     player.getInventory().deleteNumber(BLACKARM_CERT_ID, 1);
     player.getInventory().adds(CERTIFICATE_ID, 1);
     player.getPacketSender().sendSound(COMBINE_SOUND, 1, 0);
     showItemBox(player, CERTIFICATE_ID, "You combine the two halves to make a complete certificate.");
-    event.handled = true;
   }
 
   /** Ours: the report used on Straven starts the talk that hands it in. */
@@ -1184,13 +1218,15 @@ module.exports = function registerShieldOfArravQuest(api) {
     packet.sendSound(cache.openSound, 1, 10);
     TaskManager.submit(new CountdownTask(null, 1, () => {
       openingCache.delete(player);
-      if (!player.isRegistered()) return;
+      if (!player.isRegistered() || !player.getLocation().isWithinDistance(location, 2)) return;
       swap(cache.open);
       packet.sendSound(cache.findSound, 1, 45);
       if (shieldHalfWaits(player, cache) && player.getInventory().isFull()) showItemBox(player, cache.half, cache.fullText);
       else startTranscript(api, player, cache.npc, PAGE, cache.variant);
       TaskManager.submit(new CountdownTask(null, 2, () => {
-        if (player.isRegistered()) swap(cache.shut);
+        // Any floor: the open loc stays in the client's scene. Further away the scene has been rebuilt.
+        const here = player.getLocation();
+        if (player.isRegistered() && Math.abs(here.getX() - location.getX()) <= 32 && Math.abs(here.getY() - location.getY()) <= 32) swap(cache.shut);
       }));
     }));
   }

@@ -1437,3 +1437,11 @@ test("the Zanaris advanced jutting wall completes 'Take the Advanced Shortcut to
   cross("Jutting wall (Zanaris, advanced)");
   assert.ok(completed(walker).includes("take-the-advanced-shortcut-to-the-cosmic-altar"));
 });
+
+test("building a Gold sink completes 'Build a Gold Sink'; another sink does not (Trailblazer Reloaded)", () => {
+  const player = character("goldsink");
+  emit("construction:furniture-built", { player, key: "SINK" });
+  assert.ok(!completed(player).includes("build-a-gold-sink"));
+  emit("construction:furniture-built", { player, key: "GOLD_SINK" });
+  assert.ok(completed(player).includes("build-a-gold-sink"));
+});

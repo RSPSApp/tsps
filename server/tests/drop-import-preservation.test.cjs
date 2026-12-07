@@ -17,8 +17,11 @@ test('the conditional-quantity import preserves upstream table identities and NP
     // old manta variant lose stale mappings; current encounters remain intact.
     // RSPSApp/osrsreboxed-db#145 adds 11 ordinary revenants and 22 task variant tables.
     // RSPSApp/osrsreboxed-db#158 adds five canonical tables, including the Ancient Prison variants.
-    assert.equal(Object.keys(dump.tables).length, 1142);
-    assert.equal(Object.keys(dump.npcs).length, 3237);
+    // RSPSApp/osrsreboxed-db#189 gives Alomone its four ids.
+    // A row's own dropversion splits six pages' tables by version (six more tables) and leaves
+    // Damis' first form and four of the Scar's lesser demons, with no row of their own, no table.
+    assert.equal(Object.keys(dump.tables).length, 1148);
+    assert.equal(Object.keys(dump.npcs).length, 3236);
     for (const id of [8058, 8060, 13686]) assert.ok(dump.npcs[id], `upstream variant ${id}`);
     for (const id of [8058, 8060, 13686]) assert.deepEqual(dump.npcs[id].tables, [], `quest variant ${id} has no normal boss loot`);
     for (const id of [8059, 8061, 13685]) assert.ok(dump.npcs[id].tables.length > 0, `post-quest variant ${id} retains its table`);

@@ -103,6 +103,12 @@ test("Paterdomus temple's spiral staircases come down on their outer side, not t
     assert.deepEqual(lands(mapObject(3417, 3484, 0, 61190), ClimbLinks.UP, new Location(3416, 3485, 0)), [3416, 3484, 1]);
 });
 
+// The user's rev 243 capture TempleOfIkov ticks 538-549 and 1602-1608: Hemenster's ladder to the Temple of Ikov.
+test("the Temple of Ikov ladder at Hemenster lands where live puts the player, both ways", () => {
+    assert.deepEqual(lands(mapObject(2677, 3405, 0, 17384), ClimbLinks.DOWN, new Location(2677, 3404, 0)), [2677, 9804, 0]);
+    assert.deepEqual(lands(mapObject(2677, 9805, 0, 17385), ClimbLinks.UP, new Location(2676, 9805, 0)), [2676, 3405, 0]);
+});
+
 test("a trapdoor leads underground, 6400 tiles north, and the ladder there back up (Lumbridge castle)", () => {
     assert.deepEqual(lands(mapObject(3209, 3216, 0, 14880), ClimbLinks.DOWN, new Location(3209, 3217, 0)), [3209, 9617, 0]);
     assert.deepEqual(lands(mapObject(3209, 9616, 0, 17385), ClimbLinks.UP, new Location(3208, 9616, 0)), [3210, 3216, 0]);
@@ -464,6 +470,8 @@ test('Temple of Ikov down stairs refuse darkness and an unlit torch without chan
     let inventory = items(f.player.getInventory()), equipment = items(f.player.getEquipment());
     await f.click(f.down, 'Climb-down', 4);
     assert.deepEqual(bootsWhere(f.player), before, 'darkness refuses descent');
+    // Wiki transcript (going down without a light source); not recorded.
+    assert.deepEqual(f.messages.filter(text => /dark/.test(text)), ["It's a bit dark down here! You decide not to venture far."]);
     assert.deepEqual(items(f.player.getInventory()), inventory); assert.deepEqual(items(f.player.getEquipment()), equipment);
     f.add(bootsCore.ItemIdentifiers.TORCH); // supplied unlit fixture, not an Extinguish action
     inventory = items(f.player.getInventory()); equipment = items(f.player.getEquipment());

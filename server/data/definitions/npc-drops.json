@@ -1,12 +1,12 @@
 {
   "meta": {
-    "generated": "2026-12-05",
+    "generated": "2026-12-07",
     "source": "https://oldschool.runescape.wiki",
     "license": "CC BY-NC-SA 3.0 \u2014 content from the Old School RuneScape Wiki",
     "id_space": "osrs cache ids (item and npc ids from the osrsreboxed databases)",
-    "npc_count": 3241,
-    "table_count": 1142,
-    "table_refs": 3265,
+    "npc_count": 3236,
+    "table_count": 1148,
+    "table_refs": 3260,
     "wiki_pages_scanned": 1663,
     "shared_tables": [
       "combatHerb",
@@ -8122,21 +8122,6 @@
           ]
         },
         {
-          "item_id": 11941,
-          "name": "Looting bag",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 3,
-          "rarity": 0.3333333,
-          "section": "Tertiary",
-          "notes": [
-            "Looting bags are only dropped in the Forgotten Cemetery."
-          ]
-        },
-        {
           "item_id": 2722,
           "name": "Clue scroll (hard)",
           "quantity": [
@@ -8842,6 +8827,327 @@
           ]
         }
       ]
+    },
+    "ankou_drop_table_level86": {
+      "table_id": "ankou_drop_table_level86",
+      "label": "Level 86",
+      "table_name": "Ankou Level 86",
+      "wiki_page": "Ankou",
+      "main_max_roll": 141,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 869,
+          "name": "Black knife",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 141,
+          "rarity": 0.0070922,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 581,
+          "name": "Black robe",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 141,
+          "rarity": 0.0070922,
+          "section": "Weapons and armour",
+          "notes": [
+            "Black robes are not dropped in the Forgotten Cemetery."
+          ]
+        },
+        {
+          "item_id": 560,
+          "name": "Death rune",
+          "quantity": [
+            10,
+            10
+          ],
+          "weight": 10,
+          "out_of": 141,
+          "rarity": 0.070922,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 565,
+          "name": "Blood rune",
+          "quantity": [
+            11,
+            11
+          ],
+          "weight": 6,
+          "out_of": 141,
+          "rarity": 0.0425532,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 890,
+          "name": "Adamant arrow",
+          "quantity": [
+            5,
+            14
+          ],
+          "weight": 4,
+          "out_of": 141,
+          "rarity": 0.0283688,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 563,
+          "name": "Law rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 7,
+          "out_of": 141,
+          "rarity": 0.0496454,
+          "section": "Runes and ammunition",
+          "notes": [
+            "Law runes drop at a rate of 3/100 in the Forgotten Cemetery, 4/100 in the Stronghold of Security, and 7/100 elsewhere."
+          ]
+        },
+        {
+          "item_id": 565,
+          "name": "Blood rune",
+          "quantity": [
+            5,
+            5
+          ],
+          "weight": 3,
+          "out_of": 141,
+          "rarity": 0.0212766,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 7936,
+          "name": "Pure essence",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 5,
+          "out_of": 141,
+          "rarity": 0.035461,
+          "section": "Materials",
+          "noted": true
+        },
+        {
+          "item_id": 447,
+          "name": "Mithril ore",
+          "quantity": [
+            3,
+            7
+          ],
+          "weight": 2,
+          "out_of": 141,
+          "rarity": 0.0141844,
+          "section": "Materials",
+          "noted": true
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            8,
+            8
+          ],
+          "weight": 33,
+          "out_of": 141,
+          "rarity": 0.2340426,
+          "section": "Coins",
+          "notes": [
+            "The standalone eight coins do not drop in the Forgotten Cemetery."
+          ]
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            5,
+            204
+          ],
+          "weight": 10,
+          "out_of": 141,
+          "rarity": 0.070922,
+          "section": "Coins"
+        },
+        {
+          "item_id": 11940,
+          "name": "Dark fishing bait",
+          "quantity": [
+            60,
+            60
+          ],
+          "weight": 38,
+          "out_of": 141,
+          "rarity": 0.2695035,
+          "section": "Other",
+          "notes": [
+            "Dark fishing bait is only dropped in the Forgotten Cemetery."
+          ]
+        },
+        {
+          "nothing": true,
+          "weight": 7,
+          "out_of": 141
+        },
+        {
+          "item_id": 9008,
+          "name": "Left skull half",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 141,
+          "rarity": 0.0212766,
+          "section": "Other",
+          "notes": [
+            "Left skull halves are only dropped in the Stronghold of Security."
+          ]
+        },
+        {
+          "item_id": 365,
+          "name": "Bass",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 141,
+          "rarity": 0.0141844,
+          "section": "Other"
+        },
+        {
+          "item_id": 187,
+          "name": "Weapon poison",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 141,
+          "rarity": 0.0141844,
+          "section": "Other"
+        },
+        {
+          "item_id": 7082,
+          "name": "Fried mushrooms",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 141,
+          "rarity": 0.0070922,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 3,
+          "out_of": 100,
+          "rarity": 0.03,
+          "section": "Herbs"
+        },
+        {
+          "shared_table": "gem",
+          "weight": 2,
+          "out_of": 100,
+          "rarity": 0.02,
+          "section": "Gem drop table"
+        },
+        {
+          "shared_table": "uncommonSeed",
+          "weight": 1,
+          "out_of": 100,
+          "rarity": 0.01,
+          "section": "Seeds"
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 12113,
+          "name": "Clue scroll (elite)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Tertiary",
+          "notes": [
+            "The elite clue scroll and casket are only dropped when completing an elite cryptic clue asking you to kill an ankou."
+          ]
+        },
+        {
+          "item_id": 20543,
+          "name": "Reward casket (elite)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Tertiary",
+          "notes": [
+            "The elite clue scroll and casket are only dropped when completing an elite cryptic clue asking you to kill an ankou."
+          ]
+        },
+        {
+          "item_id": 11941,
+          "name": "Looting bag",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 3,
+          "rarity": 0.3333333,
+          "section": "Tertiary",
+          "notes": [
+            "Looting bags are only dropped in the Forgotten Cemetery."
+          ]
+        },
+        {
+          "item_id": 2722,
+          "name": "Clue scroll (hard)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 512,
+          "rarity": 0.0019531,
+          "section": "Tertiary",
+          "clue_scroll_box": true,
+          "notes": [
+            "The hard clue scroll drop rate increases to 1/486 after unlocking the hard Combat Achievements rewards tier.",
+            "The hard clue scroll drop rate is increased to 1/256 if a ring of wealth (i) is worn and fought in the Wilderness.",
+            "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "brimstone_key_roll": true
     },
     "apparition": {
       "table_id": "apparition",
@@ -76826,6 +77132,43 @@
           "section": "100%"
         },
         {
+          "item_id": 7893,
+          "name": "Experiment bone",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 4,
+          "rarity": 0.25,
+          "section": "Other",
+          "notes": [
+            "Experiment bones are only dropped during Rag and Bone Man II.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_ragandboneman2, mode=RequiresDuring)"
+          ]
+        }
+      ],
+      "tertiary": []
+    },
+    "experiment_drop_table_level51": {
+      "table_id": "experiment_drop_table_level51",
+      "label": "Level 51",
+      "table_name": "Experiment Level 51",
+      "wiki_page": "Experiment",
+      "main_max_roll": 4,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
           "item_id": 4184,
           "name": "Cavern key",
           "quantity": [
@@ -84818,6 +85161,31 @@
       "entries": [],
       "tertiary": [
         {
+          "item_id": 23182,
+          "name": "Clue scroll (beginner)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 90,
+          "rarity": 0.0111111,
+          "section": "Tertiary",
+          "clue_scroll_box": true,
+          "notes": [
+            "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ]
+    },
+    "ghost_drop_table_level19": {
+      "table_id": "ghost_drop_table_level19",
+      "label": "Level 19",
+      "table_name": "Ghost Level 19",
+      "wiki_page": "Ghost",
+      "entries": [],
+      "tertiary": [
+        {
           "item_id": 11941,
           "name": "Looting bag",
           "quantity": [
@@ -89029,12 +89397,12 @@
         }
       ]
     },
-    "goblin_goblin_village": {
-      "table_id": "goblin_goblin_village",
-      "label": "Drops",
-      "table_name": "Goblin (Goblin Village) Drops",
+    "goblin_goblin_village_drop_table_green": {
+      "table_id": "goblin_goblin_village_drop_table_green",
+      "label": "Green",
+      "table_name": "Goblin (Goblin Village) Green",
       "wiki_page": "Goblin (Goblin Village)",
-      "main_max_roll": 138,
+      "main_max_roll": 128,
       "entries": [
         {
           "item_id": 526,
@@ -89055,8 +89423,8 @@
             1
           ],
           "weight": 3,
-          "out_of": 138,
-          "rarity": 0.0217391,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Weapons and armour"
         },
         {
@@ -89067,8 +89435,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -89079,8 +89447,8 @@
             1
           ],
           "weight": 9,
-          "out_of": 138,
-          "rarity": 0.0652174,
+          "out_of": 128,
+          "rarity": 0.0703125,
           "section": "Weapons and armour"
         },
         {
@@ -89091,8 +89459,8 @@
             7
           ],
           "weight": 3,
-          "out_of": 138,
-          "rarity": 0.0217391,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Runes and ammunition"
         },
         {
@@ -89103,8 +89471,8 @@
             2
           ],
           "weight": 3,
-          "out_of": 138,
-          "rarity": 0.0217391,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Runes and ammunition"
         },
         {
@@ -89115,8 +89483,8 @@
             4
           ],
           "weight": 3,
-          "out_of": 138,
-          "rarity": 0.0217391,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Runes and ammunition"
         },
         {
@@ -89127,8 +89495,8 @@
             2
           ],
           "weight": 3,
-          "out_of": 138,
-          "rarity": 0.0217391,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Runes and ammunition"
         },
         {
@@ -89139,8 +89507,8 @@
             5
           ],
           "weight": 2,
-          "out_of": 138,
-          "rarity": 0.0144928,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Runes and ammunition"
         },
         {
@@ -89151,8 +89519,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Runes and ammunition"
         },
         {
@@ -89163,8 +89531,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Runes and ammunition"
         },
         {
@@ -89175,8 +89543,8 @@
             8
           ],
           "weight": 34,
-          "out_of": 138,
-          "rarity": 0.2463768,
+          "out_of": 128,
+          "rarity": 0.265625,
           "section": "Coins"
         },
         {
@@ -89187,8 +89555,8 @@
             5
           ],
           "weight": 8,
-          "out_of": 138,
-          "rarity": 0.057971,
+          "out_of": 128,
+          "rarity": 0.0625,
           "section": "Coins"
         },
         {
@@ -89199,8 +89567,8 @@
             16
           ],
           "weight": 7,
-          "out_of": 138,
-          "rarity": 0.0507246,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Coins"
         },
         {
@@ -89211,8 +89579,8 @@
             24
           ],
           "weight": 3,
-          "out_of": 138,
-          "rarity": 0.0217391,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Coins"
         },
         {
@@ -89223,24 +89591,9 @@
             1
           ],
           "weight": 13,
-          "out_of": 138,
-          "rarity": 0.0942029,
+          "out_of": 128,
+          "rarity": 0.1015625,
           "section": "Other"
-        },
-        {
-          "item_id": 9054,
-          "name": "Red goblin mail",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 10,
-          "out_of": 138,
-          "rarity": 0.0724638,
-          "section": "Other",
-          "notes": [
-            "Only dropped by goblins wearing red goblin mail."
-          ]
         },
         {
           "item_id": 9057,
@@ -89250,8 +89603,8 @@
             1
           ],
           "weight": 10,
-          "out_of": 138,
-          "rarity": 0.0724638,
+          "out_of": 128,
+          "rarity": 0.078125,
           "section": "Other",
           "notes": [
             "Only dropped by goblins wearing green goblin mail."
@@ -89265,14 +89618,14 @@
             1
           ],
           "weight": 9,
-          "out_of": 138,
-          "rarity": 0.0652174,
+          "out_of": 128,
+          "rarity": 0.0703125,
           "section": "Other"
         },
         {
           "nothing": true,
           "weight": 8,
-          "out_of": 138
+          "out_of": 128
         },
         {
           "item_id": 10999,
@@ -89282,8 +89635,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 138,
-          "rarity": 0.0144928,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -89294,8 +89647,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Other"
         },
         {
@@ -89306,8 +89659,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Other"
         },
         {
@@ -89318,8 +89671,353 @@
             1
           ],
           "weight": 1,
-          "out_of": 138,
-          "rarity": 0.0072464,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Herbs"
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 7812,
+          "name": "Goblin skull",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Tertiary",
+          "notes": [
+            "Goblin skulls are only dropped during Rag and Bone Man I.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_ragandboneman1, mode=RequiresDuring)"
+          ]
+        },
+        {
+          "item_id": 13448,
+          "name": "Ensouled goblin head",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 30,
+          "rarity": 0.0333333,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 6801,
+          "name": "Goblin champion scroll",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 5000,
+          "rarity": 0.0002,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 23182,
+          "name": "Clue scroll (beginner)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 80,
+          "rarity": 0.0125,
+          "section": "Tertiary",
+          "clue_scroll_box": true,
+          "notes": [
+            "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ]
+    },
+    "goblin_goblin_village_drop_table_red": {
+      "table_id": "goblin_goblin_village_drop_table_red",
+      "label": "Red",
+      "table_name": "Goblin (Goblin Village) Red",
+      "wiki_page": "Goblin (Goblin Village)",
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1351,
+          "name": "Bronze axe",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1321,
+          "name": "Bronze scimitar",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1237,
+          "name": "Bronze spear",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 559,
+          "name": "Body rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 825,
+          "name": "Bronze javelin",
+          "quantity": [
+            5,
+            5
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 561,
+          "name": "Nature rune",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            8,
+            8
+          ],
+          "weight": 34,
+          "out_of": 128,
+          "rarity": 0.265625,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            5,
+            5
+          ],
+          "weight": 8,
+          "out_of": 128,
+          "rarity": 0.0625,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            16,
+            16
+          ],
+          "weight": 7,
+          "out_of": 128,
+          "rarity": 0.0546875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            24,
+            24
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3012,
+          "name": "Energy potion(2)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 13,
+          "out_of": 128,
+          "rarity": 0.1015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 9054,
+          "name": "Red goblin mail",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 10,
+          "out_of": 128,
+          "rarity": 0.078125,
+          "section": "Other",
+          "notes": [
+            "Only dropped by goblins wearing red goblin mail."
+          ]
+        },
+        {
+          "item_id": 2347,
+          "name": "Hammer",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 10999,
+          "name": "Goblin book",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1987,
+          "name": "Grapes",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "item_id": 1007,
+          "name": "Red cape",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "item_id": 438,
+          "name": "Tin ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Other"
         },
         {
@@ -102842,6 +103540,434 @@
       "label": "Drops",
       "table_name": "Hill Giant Drops",
       "wiki_page": "Hill Giant",
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 532,
+          "name": "Big bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 20754,
+          "name": "Giant key",
+          "quantity": [
+            1,
+            1
+          ],
+          "pre_roll": true,
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Pre-roll",
+          "notes": [
+            "The drop rate is doubled in the Wilderness."
+          ]
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1153,
+          "name": "Iron full helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Weapons and armour",
+          "notes": [
+            "Only dropped by giants not on the Giants' Plateau."
+          ]
+        },
+        {
+          "item_id": 1191,
+          "name": "Iron kiteshield",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1295,
+          "name": "Steel longsword",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour",
+          "notes": [
+            "Only dropped by giants not on the Giants' Plateau."
+          ]
+        },
+        {
+          "item_id": 884,
+          "name": "Iron arrow",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 6,
+          "out_of": 128,
+          "rarity": 0.046875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 555,
+          "name": "Water rune",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 563,
+          "name": "Law rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 886,
+          "name": "Steel arrow",
+          "quantity": [
+            10,
+            10
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 564,
+          "name": "Cosmic rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 561,
+          "name": "Nature rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 560,
+          "name": "Death rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            38,
+            38
+          ],
+          "weight": 14,
+          "out_of": 128,
+          "rarity": 0.109375,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            52,
+            52
+          ],
+          "weight": 10,
+          "out_of": 128,
+          "rarity": 0.078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 8,
+          "out_of": 128,
+          "rarity": 0.0625,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            8,
+            8
+          ],
+          "weight": 6,
+          "out_of": 128,
+          "rarity": 0.046875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            88,
+            88
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Coins"
+        },
+        {
+          "item_id": 225,
+          "name": "Limpwurt root",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 11,
+          "out_of": 128,
+          "rarity": 0.0859375,
+          "section": "Other"
+        },
+        {
+          "item_id": 1917,
+          "name": "Beer",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 6,
+          "out_of": 128,
+          "rarity": 0.046875,
+          "section": "Other"
+        },
+        {
+          "item_id": 1446,
+          "name": "Body talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 1,
+          "out_of": 128
+        },
+        {
+          "shared_table": "herb",
+          "weight": 7,
+          "out_of": 128,
+          "rarity": 0.0546875,
+          "section": "Herbs"
+        },
+        {
+          "shared_table": "gem",
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Gem drop table"
+        },
+        {
+          "shared_table": "seed",
+          "weight": 18,
+          "out_of": 128,
+          "rarity": 0.140625,
+          "section": "Seeds"
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 2832,
+          "name": "Key (medium)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Tertiary",
+          "notes": [
+            "The key is only dropped when completing a medium clue scroll asking the player to kill a Hill Giant."
+          ]
+        },
+        {
+          "item_id": 11941,
+          "name": "Looting bag",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 5,
+          "rarity": 0.2,
+          "section": "Tertiary",
+          "notes": [
+            "Only dropped in the Wilderness (looting bag)"
+          ]
+        },
+        {
+          "item_id": 13475,
+          "name": "Ensouled giant head",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 25,
+          "rarity": 0.04,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 10976,
+          "name": "Long bone",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 400,
+          "rarity": 0.0025,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 6800,
+          "name": "Giant champion scroll",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 5000,
+          "rarity": 0.0002,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 10977,
+          "name": "Curved bone",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 5013,
+          "rarity": 0.0001995,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 23182,
+          "name": "Clue scroll (beginner)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 50,
+          "rarity": 0.02,
+          "section": "Tertiary",
+          "clue_scroll_box": true,
+          "notes": [
+            "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ]
+    },
+    "hill_giant_drop_table_giants_plateau": {
+      "table_id": "hill_giant_drop_table_giants_plateau",
+      "label": "Giants' Plateau",
+      "table_name": "Hill Giant Giants' Plateau",
+      "wiki_page": "Hill Giant",
       "main_max_roll": 134,
       "entries": [
         {
@@ -108174,6 +109300,110 @@
       "table_id": "icefiend",
       "label": "Drops",
       "table_name": "Icefiend Drops",
+      "wiki_page": "Icefiend",
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 556,
+          "name": "Air rune",
+          "quantity": [
+            1,
+            5
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes"
+        },
+        {
+          "item_id": 555,
+          "name": "Water rune",
+          "quantity": [
+            1,
+            5
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Runes"
+        },
+        {
+          "nothing": true,
+          "weight": 112,
+          "out_of": 128
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1,
+            30
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Other"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1,
+            20
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "gem",
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Gem drop table"
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 11941,
+          "name": "Looting bag",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 8,
+          "rarity": 0.125,
+          "section": "Tertiary",
+          "notes": [
+            "Only dropped in the Wilderness (looting bag)"
+          ]
+        },
+        {
+          "item_id": 2677,
+          "name": "Clue scroll (easy)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Tertiary",
+          "clue_scroll_box": true,
+          "notes": [
+            "The easy clue scroll drop rate increases to 1/121 after unlocking the easy Combat Achievements rewards tier.",
+            "The easy clue scroll drop rate inceases to 1/64 if a Ring of wealth (i) is worn and fought in the Wilderness.",
+            "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ]
+    },
+    "icefiend_drop_table_level13": {
+      "table_id": "icefiend_drop_table_level13",
+      "label": "Level 13",
+      "table_name": "Icefiend Level 13",
       "wiki_page": "Icefiend",
       "main_max_roll": 128,
       "entries": [
@@ -232807,7 +234037,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "86": {
@@ -232816,7 +234046,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "87": {
@@ -232825,7 +234055,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "88": {
@@ -232834,7 +234064,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "89": {
@@ -232843,7 +234073,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "90": {
@@ -232852,7 +234082,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "91": {
@@ -232861,7 +234091,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "92": {
@@ -232870,7 +234100,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "93": {
@@ -232879,7 +234109,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "95": {
@@ -232888,7 +234118,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "97": {
@@ -232897,7 +234127,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "99": {
@@ -232906,7 +234136,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "100": {
@@ -234133,7 +235363,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "473": {
@@ -234142,7 +235372,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "474": {
@@ -234151,7 +235381,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "475": {
@@ -234310,7 +235540,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "506": {
@@ -234319,7 +235549,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "507": {
@@ -234328,7 +235558,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "508": {
@@ -235146,7 +236376,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_red"
       ]
     },
     "656": {
@@ -235155,7 +236385,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_red"
       ]
     },
     "657": {
@@ -235164,7 +236394,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_red"
       ]
     },
     "658": {
@@ -235173,7 +236403,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_red"
       ]
     },
     "659": {
@@ -235182,7 +236412,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_red"
       ]
     },
     "660": {
@@ -235191,7 +236421,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_red"
       ]
     },
     "661": {
@@ -235200,7 +236430,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_red"
       ]
     },
     "662": {
@@ -235209,7 +236439,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_green"
       ]
     },
     "663": {
@@ -235218,7 +236448,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_green"
       ]
     },
     "664": {
@@ -235227,7 +236457,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_green"
       ]
     },
     "665": {
@@ -235236,7 +236466,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_green"
       ]
     },
     "666": {
@@ -235245,7 +236475,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_green"
       ]
     },
     "667": {
@@ -235254,7 +236484,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_green"
       ]
     },
     "668": {
@@ -235263,7 +236493,7 @@
       "cache_name": "Goblin",
       "wiki_page": "Goblin (Goblin Village)",
       "tables": [
-        "goblin_goblin_village"
+        "goblin_goblin_village_drop_table_green"
       ]
     },
     "680": {
@@ -235282,15 +236512,6 @@
       "wiki_page": "Giant skeleton (Shadow Dungeon)",
       "tables": [
         "giant_skeleton_shadow_dungeon"
-      ]
-    },
-    "682": {
-      "npc_id": 682,
-      "name": "Damis",
-      "cache_name": "Damis",
-      "wiki_page": "Damis",
-      "tables": [
-        "damis"
       ]
     },
     "683": {
@@ -236912,7 +238133,7 @@
       "cache_name": "Experiment",
       "wiki_page": "Experiment",
       "tables": [
-        "experiment"
+        "experiment_drop_table_level51"
       ]
     },
     "1274": {
@@ -239731,7 +240952,7 @@
       "cache_name": "Ankou",
       "wiki_page": "Ankou",
       "tables": [
-        "ankou",
+        "ankou_drop_table_level86",
         "ankou_2"
       ]
     },
@@ -239761,7 +240982,7 @@
       "cache_name": "Ankou",
       "wiki_page": "Ankou",
       "tables": [
-        "ankou",
+        "ankou_drop_table_level86",
         "ankou_2"
       ]
     },
@@ -244949,7 +246170,7 @@
       "cache_name": "Icefiend",
       "wiki_page": "Icefiend",
       "tables": [
-        "icefiend"
+        "icefiend_drop_table_level13"
       ]
     },
     "4819": {
@@ -249443,7 +250664,7 @@
       "cache_name": "Ankou",
       "wiki_page": "Ankou",
       "tables": [
-        "ankou",
+        "ankou_drop_table_level86",
         "ankou_2"
       ]
     },
@@ -250569,7 +251790,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "7264": {
@@ -250578,7 +251799,7 @@
       "cache_name": "Ghost",
       "wiki_page": "Ghost",
       "tables": [
-        "ghost"
+        "ghost_drop_table_level19"
       ]
     },
     "7265": {
@@ -254072,7 +255293,7 @@
       "cache_name": "Hill Giant",
       "wiki_page": "Hill Giant",
       "tables": [
-        "hill_giant"
+        "hill_giant_drop_table_giants_plateau"
       ]
     },
     "10375": {
@@ -254081,7 +255302,7 @@
       "cache_name": "Hill Giant",
       "wiki_page": "Hill Giant",
       "tables": [
-        "hill_giant"
+        "hill_giant_drop_table_giants_plateau"
       ]
     },
     "10376": {
@@ -254090,7 +255311,7 @@
       "cache_name": "Hill Giant",
       "wiki_page": "Hill Giant",
       "tables": [
-        "hill_giant"
+        "hill_giant_drop_table_giants_plateau"
       ]
     },
     "10397": {
@@ -256941,33 +258162,6 @@
         "verac_the_defiled"
       ]
     },
-    "12361": {
-      "npc_id": 12361,
-      "name": "Lesser demon (The Scar)",
-      "cache_name": "Lesser demon",
-      "wiki_page": "Lesser demon (The Scar)",
-      "tables": [
-        "lesser_demon_the_scar"
-      ]
-    },
-    "12363": {
-      "npc_id": 12363,
-      "name": "Lesser demon (The Scar)",
-      "cache_name": "Lesser demon",
-      "wiki_page": "Lesser demon (The Scar)",
-      "tables": [
-        "lesser_demon_the_scar"
-      ]
-    },
-    "12365": {
-      "npc_id": 12365,
-      "name": "Lesser demon (The Scar)",
-      "cache_name": "Lesser demon",
-      "wiki_page": "Lesser demon (The Scar)",
-      "tables": [
-        "lesser_demon_the_scar"
-      ]
-    },
     "12369": {
       "npc_id": 12369,
       "name": "Crimson sanguisphera",
@@ -256984,15 +258178,6 @@
       "wiki_page": "Radiant sanguisphera",
       "tables": [
         "radiant_sanguisphera"
-      ]
-    },
-    "12376": {
-      "npc_id": 12376,
-      "name": "Lesser demon (The Scar)",
-      "cache_name": "Lesser demon",
-      "wiki_page": "Lesser demon (The Scar)",
-      "tables": [
-        "lesser_demon_the_scar"
       ]
     },
     "12389": {

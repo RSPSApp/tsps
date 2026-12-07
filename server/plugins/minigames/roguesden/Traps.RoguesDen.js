@@ -44,7 +44,10 @@ function tick(run, here) {
     else if (trap) Maze.springTrap(run, trap, TRAP_TICKS - 1);
     return;
   }
-  if (trap && !player.getMovementQueue().isRunToggled()) Maze.springTrap(run, trap, TRAP_TICKS);
+  const movement = player.getMovementQueue();
+  // A walker is kept on the trap for the next tick, so it counts as stopping there; a Search
+  // clicked on the way still goes first. A Ctrl-run's toggle is already off on its last step.
+  if (trap && !movement.isRunToggled() && !movement.didRunThisCycle()) movement.holdStepsFor(2);
 }
 
 module.exports = { tick };

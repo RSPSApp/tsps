@@ -58,7 +58,13 @@ rewards. Plugin: `plugins/minigames/RoguesDen.plugin.js`; data:
 - Not recorded, so ours: crossing wall blades and saws, springs, explosives, wall spikes and
   crushers going off (the cache's sequences named for them, no synth), searching anything but a
   crusher, the 80-Thieving doors' movement, a grill tried from its far side ("Nothing interesting
-  happens."), the north handhold rows, and falling off a ledge.
+  happens."), the long north handhold row (y 5090), and falling off a ledge. The short north row
+  is recorded (local 1001658 ticks 21150-21166).
+- The floor blade at 3003,5090 lands an eastbound player on the saw at 3005,5090, which then
+  carries them on for another 10 Agility unless they move at once. That is the cache's layout;
+  no recording crosses it.
+- Wiki pages disagree on the Falador diary: "Falador Diary" says the maze safes do not count,
+  "Wall safe" (edited 12 March 2026, after a player tried it) says they do. The newer one is used.
 - The moving spin blades (NPCs 3195/3196) stand still and catch nobody: only part of their patrol
   is recorded (3044,5094 to 3058,5090), in an optional corridor.
 - The viewing gallery (doors 7222, passageways 7220, ladders 7221 and the floor above) has no

@@ -200,14 +200,20 @@ function grill(event) {
   const { player, object } = event;
   if (!runFor(event)) return true;
   const at = object.getLocation();
-  if (!player.getLocation().equals(at)) {
+  const here = player.getLocation();
+  const [dx, dy] = Common.FACING[object.getFace() & 3];
+  const [x, y] = [at.getX() - here.getX(), at.getY() - here.getY()];
+  // A wall can also be reached from the tile beside it along the same wall: step over first.
+  const beside = Math.abs(x) + Math.abs(y) === 1 && x * dx + y * dy === 0
+    && player.getMovementQueue().canWalk(x, y);
+  if (!beside && !here.equals(at)) {
     // Ours: no recording tries a grill from its far side.
     player.sendMessage("Nothing interesting happens.");
     return true;
   }
-  const [dx, dy] = Common.FACING[object.getFace() & 3];
   Obstacles.run({ player, object }, [
     ...settleStep(player),
+    ...(beside ? [{ walk: [[at.getX(), at.getY()]], arrive: true }, { wait: 1 }] : []),
     { run: () => shutBehind(player, object) },
     { walk: [[at.getX() + dx, at.getY() + dy]], arrive: true },
     { wait: 1 },

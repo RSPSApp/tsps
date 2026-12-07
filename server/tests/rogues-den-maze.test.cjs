@@ -24,7 +24,7 @@ const CAUGHT = /^while-inside-the-maze-getting-caught/;
 const FIRST = 'while-inside-the-maze-hit-by-the-first-pendulum';
 const SAFE = 'while-inside-the-maze-interacting-with-the-wall-safes';
 
-let core, Player, NPC, Location, Listener, PluginManager, Run, Lobby, Common, starts;
+let core, Player, NPC, Location, Listener, PluginManager, Run, Lobby, Common, Obstacles, AreaManager, starts;
 
 before(async () => {
   await require('../dist/game/cache/CachePipeline').CachePipeline.initialize(ROOT);
@@ -43,6 +43,8 @@ before(async () => {
   [Run, Lobby, Common] = ['Run', 'Lobby', 'Common']
     .map((unit) => require(`../plugins/minigames/roguesden/${unit}.RoguesDen`));
   Common.scan();
+  Obstacles = require('../plugins/skills/agility/ObstacleRunner.Agility');
+  ({ AreaManager } = require('../dist/game/model/areas/AreaManager'));
 });
 
 let nextIndex = 1;
@@ -269,6 +271,16 @@ test('grills let a player out across their own edge and nobody back', (t) => {
   assert.deepEqual(at(player), [x + dx, y + dy, 1]);
 });
 
+test('a grill clicked from beside it on its own side still opens', (t) => {
+  const player = account(t, [2989, 5057, 1]);
+  click(player, 7255, 2989, 5058);
+  ticks(player, 4);
+  const grill = Common.objectsById.get(7255).find((object) => (
+    object.getLocation().getX() === 2989 && object.getLocation().getY() === 5058));
+  const [dx, dy] = Common.FACING[grill.getFace() & 3];
+  assert.deepEqual(at(player), [2989 + dx, 5058 + dy, 1]);
+});
+
 test('a passageway places the player four tiles on', (t) => {
   const player = account(t, [2957, 5068, 1]);
   click(player, 7219, 2957, 5069);
@@ -370,6 +382,40 @@ test('experience rates match the recordings, and nothing is paid before the firs
   assert.deepEqual([Run.outcome(Run.runOf(early)).numbers.agility, Run.outcome(Run.runOf(early)).variant], [0, FIRST]);
 });
 
+test('a walker who clicked Search on wall spikes disarms them', (t) => {
+  const trap = [...Common.wallTraps.values()].find((entry) => entry.id === 7228);
+  const [tile] = trap.tiles;
+  const player = account(t, [tile[0], tile[1] + 40, 1], { run: false });
+  tick(player, tile);
+  assert.equal(Run.runOf(player).exit, null, 'the trap leaves the arrival tick to the click');
+  Maze().searchTrap({ player, object: trap.object, option: 'Search' });
+  ticks(player, 6);
+  assert.deepEqual([spam(player), Run.runOf(player).exit], [['You temporarily disarm the trap!'], null]);
+});
+
+test('a Ctrl-run onto a trap and off again is running', (t) => {
+  const [tile] = trapOf(7227).tiles;
+  const player = account(t, [tile[0], tile[1] + 40, 1], { run: false });
+  player.getMovementQueue().didRunThisCycle = () => true;
+  tick(player, tile);
+  assert.equal(player.getMovementQueue().isStepHeld(), false);
+});
+
+test('a real logout half-way over an obstacle saves the player in the lobby', (t) => {
+  for (const [from, id, x, y, wait] of [[[2982, 5087, 1], 7240, 2983, 5087, 6], [[2958, 5030, 1], 7239, 2958, 5031, 2]]) {
+    const player = account(t, from);
+    AreaManager.process(player);
+    click(player, id, x, y);
+    ticks(player, wait);
+    assert.ok(Obstacles.isBusy(player));
+    // The area is left first and Agility's hook lands what is still running, as Player.onLogout does.
+    PluginManager.callArea(player.getArea(), 'leave', player, true);
+    Obstacles.completeNow(player);
+    assert.deepEqual(at(player), EXIT);
+    assert.equal(Run.runOf(player), null);
+  }
+});
+
 test('logging out during the way out saves the player paid, once, in the lobby', (t) => {
   for (const wait of [3, 5]) {
     const player = account(t, [2969, 5100, 1]);
@@ -377,8 +423,8 @@ test('logging out during the way out saves the player paid, once, in the lobby',
     const before = xp(player, 'AGILITY');
     ticks(player, wait);
     player.isLoggingOut = () => true;
-    require('../plugins/skills/agility/ObstacleRunner.Agility').completeNow(player);
     if (Run.runOf(player)) Run.finish(player, { logout: true });
+    Obstacles.completeNow(player);
     ticks(player, 6);
     assert.deepEqual([at(player), xp(player, 'AGILITY') - before, level(player, 'AGILITY')], [EXIT, 45, 60]);
     assert.deepEqual(starts, [], 'no dialogue');

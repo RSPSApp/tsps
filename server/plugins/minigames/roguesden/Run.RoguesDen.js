@@ -162,7 +162,10 @@ function settle(run, exit) {
 function finish(player, { logout = false } = {}) {
   const run = runOf(player);
   if (!run || !settle(run, run.exit ?? outcome(run))) return;
-  if (logout) teleportLobby(player);
+  if (!logout) return;
+  // Agility's own logout hook runs later and would land an unfinished obstacle back in the maze.
+  Obstacles.completeNow(player);
+  teleportLobby(player);
 }
 
 /**

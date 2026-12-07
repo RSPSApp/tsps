@@ -216,6 +216,7 @@ module.exports = function createInfection(api, ctx) {
   function retreat(p) {
     const s = state(p);
     s.retreating = true;
+    const from = p.getLocation?.();
     p.sendMessage(RETREAT_MESSAGE);
     p.performAnimation?.(new api.core.Animation(RETREAT_ANIM));
     p.getMovementQueue?.().reset?.();
@@ -227,7 +228,8 @@ module.exports = function createInfection(api, ctx) {
     });
     nextTicks(p, RETREAT.move, () => {
       // A teleport out during the fade ends the retreat there: it must not pull the player back.
-      if (!inside.has(p)) return;
+      // `inside` changes as areas process, so a move earlier this tick is caught by its distance.
+      if (!inside.has(p) || movedAway(from, p.getLocation?.())) return;
       ctx.leaveTemple?.(p);
       const [x, y, dx, dy] = CHECKPOINTS[checkpoint(p)];
       p.getCombat?.()?.reset?.();
@@ -240,6 +242,13 @@ module.exports = function createInfection(api, ctx) {
       if (inForest(p.getLocation?.())) inside.add(p);
       if (inside.has(p)) showHud(p);
     });
+  }
+
+  function movedAway(from, to) {
+    if (!from || !to) return false;
+    const at = (l, k) => l[`get${k}`]?.() ?? l[k.toLowerCase()];
+    return (at(from, "Z") ?? 0) !== (at(to, "Z") ?? 0)
+      || Math.max(Math.abs(at(from, "X") - at(to, "X")), Math.abs(at(from, "Y") - at(to, "Y"))) > 16;
   }
 
   function checkpoint(p) {

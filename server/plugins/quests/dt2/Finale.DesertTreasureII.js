@@ -8,6 +8,7 @@
  */
 module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const { createQuestLockpicking } = require("../QuestLockpicking");
+  const { setCutsceneInterface } = require("../QuestScenes");
   const core = api.core;
   const { I, N, S, PAGE, attrs: A } = dt2;
 
@@ -333,7 +334,9 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       }],
       [3, () => {
         sender(p).sendInterfaceRemoval();
-        sender(p).sendHideNpcOps?.(true);
+        // rsprox 1703 [16418] (344124-344246): cutscene_status 1, minimap_state 2, the options
+        // hidden and the side tabs closed, so nothing can end the altar's chat halfway.
+        setCutsceneInterface(p, true);
         p.moveTo(tile(...FIGHT_LANDING));
         face(p, 1536);
         const figure = spawnOwned(p, N.MYSTERIOUS_FIGURE_3, FIGURE_SCENE_TILE);
@@ -360,7 +363,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       [2, () => {
         const actors = owned(p);
         if (actors.altarFigure) { api.removeNpc(actors.altarFigure); actors.altarFigure = null; }
-        sender(p).sendHideNpcOps?.(false);
+        setCutsceneInterface(p, false); // rsprox 1703 [16443] (344584-344734): the tabs come back
         placeFightLocs(p);
         p.moveTo(tile(...FIGHT_LANDING));
         blockMovement(p, false);

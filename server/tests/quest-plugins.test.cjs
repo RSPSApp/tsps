@@ -7322,6 +7322,21 @@ test('DT2 Stranglewood infection retreat leaves a player who teleported out duri
   } finally { Math.random = random; }
 });
 
+test('DT2 Stranglewood infection retreat also skips a move away earlier in its own tick', () => {
+  const random = Math.random;
+  try {
+    const rig = dt2InfectionRig();
+    rig.infection.areaEnter(rig.player);
+    Math.random = () => 0.99;
+    for (let i = 0; i < 34; i++) rig.hit(3);
+    const moves = rig.moves.length;
+    rig.tick(2);
+    rig.player.getLocation = () => ({ getX: () => 3222, getY: () => 3218, getZ: () => 0 }); // still "inside" this tick
+    rig.tick(10);
+    assert.equal(rig.moves.length, moves, 'not pulled back from Lumbridge');
+  } finally { Math.random = random; }
+});
+
 test('DT2 Stranglewood strange shrines restore run energy while the chapter needs them', () => {
   const rig = dt2InfectionRig();
   assert.deepEqual(rig.infection.SHRINE_LOCS, [49553, 49548]);
@@ -8777,7 +8792,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
       getMovementQueue() { return { setBlockMovement: value => { this.movementBlocked = value; return this.getMovementQueue(); }, reset() { return this; } }; },
       getCombat() { return { getHitQueue: () => ({ addPendingDamage: hits => pendingPlayerHits.push(...hits) }) }; },
       getSkillManager: () => ({ getMaxLevel: () => 99 }),
-      getInventory: () => inventory, getEquipment: () => equipment,
+      getInventory: () => inventory, getEquipment: () => equipment, getSpellbook: () => ({ getInterfaceId: () => 218 }),
       getPacketSender() {
         // Chained like PacketSender, so a held chat line can be drawn.
         const sender = new Proxy({}, { get: (_target, method) => (...args) => {
@@ -8871,6 +8886,8 @@ test('Desert Treasure II last medallion route traps the player, requires solving
       'the actual transformed cache Altar is the visible Inspect target');
     assert.equal(quest.varbitValue(7, p), 90, 'inspecting the altar is not yet the fight');
     tick(10);
+    assert.equal(varbit(542), 1, 'rsprox 1703 [16418]: cutscene_status 1 at the altar');
+    assert.ok(packets.some(([method]) => method === 'closeSubInterface'), 'the side tabs close, so nothing can end the chat halfway');
     assert.equal(transcripts.at(-1).variant, 'the-desert-treasure-inspecting-the-altar-in-the-temple');
     assert.equal(transcripts.at(-1).npcId, core.NpcIdentifiers.MYSTERIOUS_FIGURE_3, 'the cutscene Figure is 12298');
     assert.equal(sceneActors.at(-1).id, core.NpcIdentifiers.MYSTERIOUS_FIGURE_3, 'she waits east of the altar during the talk');
@@ -8880,6 +8897,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
     assert.equal(quest.varbitValue(7, p), 92, '"Very well..." starts the fight: dt2 92');
     assert.equal(spawnedFigure, undefined, 'the fight starts behind the fade');
     tick(2);
+    assert.equal(varbit(542), 0, 'rsprox 1703 [16443]: the scene ends as the fight starts');
     assert.equal(spawnedFigure.id, core.NpcIdentifiers.MYSTERIOUS_FIGURE_5, 'dt2_pursuer_hideout_combat (12301)');
     assert.equal(spawnedFigure.maxHitpoints, 450);
     assert.equal(spawnedFigure.target, p, 'the Figure starts attacking only after the altar transcript ends');
@@ -10008,14 +10026,39 @@ test('Desert Treasure II scenes refuse Escape and world clicks while their chat 
   const close = (name) => { const event = { player: p, handled: false }; handlers.custom.get(name).forEach(h => h(event)); return event.handled; };
   assert.equal(close('interface:close'), false, 'outside a scene a close is a close');
   for (const [key, set] of [['vault', () => attrs.set('desert-treasure-ii:vault-scene', true)],
-    ['boarding', () => { p.__dt2BoardingScene = {}; }], ['altar', () => attrs.set('desert-treasure-ii:final-altar-scene', true)]]) {
-    attrs.clear(); p.__dt2BoardingScene = null;
+    ['boarding', () => { p.__dt2BoardingScene = {}; }], ['altar', () => attrs.set('desert-treasure-ii:final-altar-scene', true)],
+    ['Kasonde', () => { p.__dt2KasondeScene = true; }]]) {
+    attrs.clear(); p.__dt2BoardingScene = null; p.__dt2KasondeScene = false;
     set();
     assert.equal(close('interface:close'), true, `${key}: Escape keeps the scene's chat`);
     assert.equal(close('player:world-input'), true, `${key}: so does a world click`);
   }
   active = false;
   assert.equal(close('interface:close'), false, 'with no chat up there is nothing to protect');
+});
+
+test('Desert Treasure II a death mid-scene ends the scene and its close guard', () => {
+  const { api, handlers } = mockApi();
+  const deaths = [];
+  const proxied = new Proxy(api, { get: (target, prop) => prop === 'onPlayerDeath' ? (h) => deaths.push(h)
+    : typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop] });
+  require('../plugins/quests/quests/DesertTreasureII.Quest')(proxied);
+  const attrs = new Map([['desert-treasure-ii:final-altar-scene', true]]);
+  const varbits = new Map();
+  const p = {
+    getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
+    getDialogueManager: () => ({ isActive: () => true }), __dt2BoardingScene: {}, __dt2KasondeScene: true,
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getInventory: () => ({ refreshItems() {} }), getEquipment: () => ({ refreshItems() {} }),
+    getPacketSender() { const sender = new Proxy({}, { get: (_t, name) => name === 'sendVarbit' ? (id, value) => { varbits.set(id, value); return sender; } : () => sender }); return sender; },
+  };
+  deaths.forEach((h) => h({ player: p }));
+  assert.equal(attrs.get('desert-treasure-ii:final-altar-scene'), false);
+  assert.equal(p.__dt2BoardingScene, null);
+  assert.equal(p.__dt2KasondeScene, false);
+  assert.equal(varbits.get(542), 0, 'the cutscene interface is lifted');
+  const event = { player: p, handled: false };
+  handlers.custom.get('interface:close').forEach((h) => h(event));
+  assert.equal(event.handled, false, 'the next unrelated chat closes normally');
 });
 
 test('Desert Treasure II enters the Scar through the Catalytic Guardian and requires the six opening demons', () => {

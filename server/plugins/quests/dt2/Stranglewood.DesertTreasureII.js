@@ -297,6 +297,7 @@ module.exports = function createStranglewood(api, ctx) {
         area.add(kasonde);
         api.core.World.getAddNPCQueue().push(kasonde);
         owned(p).cutsceneKasonde = kasonde;
+        p.__dt2KasondeScene = true; // the quest's protectDt2Scene
         const sender = p.getPacketSender();
         const x = (tile) => tile.getX?.() ?? tile.x, y = (tile) => tile.getY?.() ?? tile.y;
         const move = at(KASONDE_CUTSCENE.move[0], KASONDE_CUTSCENE.move[1]), look = at(KASONDE_CUTSCENE.look[0], KASONDE_CUTSCENE.look[1]);
@@ -317,6 +318,7 @@ module.exports = function createStranglewood(api, ctx) {
       const previous = owned(p).cutsceneKasonde;
       if (previous?.isRegistered?.()) api.removeNpc?.(previous);
       owned(p).cutsceneKasonde = null;
+      p.__dt2KasondeScene = false;
       const { area, local } = ctx.copyTemple(p);
       setCutsceneInterface(p, false);
       p.getPacketSender().sendCameraReset?.();
@@ -411,7 +413,13 @@ module.exports = function createStranglewood(api, ctx) {
   api.onCustomEvent("npc-drops:roll", templeKeyDrop);
 
   return {
-    STEP, KEY_GIVEN, setStep, stepValue, keyGiven, inCutscene: (p) => !!owned(p).cutsceneKasonde, ruinsAction, guardTemple, templeCleared, templeKasondeTile,
+    STEP, KEY_GIVEN, setStep, stepValue, keyGiven, inCutscene: (p) => p.__dt2KasondeScene === true,
+    clearCutscene(p) {
+      const kasonde = owned(p).cutsceneKasonde;
+      if (kasonde?.isRegistered?.()) api.removeNpc?.(kasonde);
+      owned(p).cutsceneKasonde = null;
+      p.__dt2KasondeScene = false;
+    }, ruinsAction, guardTemple, templeCleared, templeKasondeTile,
     enterArena, arenaOf, keyAction, keyLine, kasondeCutscene, kasondeFight, ambush, startPursuerMeeting, endPursuerMeeting,
   };
 };

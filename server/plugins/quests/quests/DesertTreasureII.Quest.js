@@ -4366,6 +4366,16 @@ module.exports = function registerDesertTreasureII(api) {
 
   function handleLassarPlayerDeath({ player: p }) {
     if (!p) return;
+    // A death mid-scene (poison, say) ends the scene: its flag would otherwise refuse the next
+    // unrelated chat's Escape, and its tabs and minimap would stay hidden.
+    if (inDt2Scene(p)) {
+      p.setAttribute("desert-treasure-ii:vault-scene", false);
+      p.setAttribute("desert-treasure-ii:final-altar-scene", false);
+      p.__dt2BoardingScene = null;
+      stranglewood?.clearCutscene?.(p);
+      setCutsceneInterface(p, false);
+      p.getPacketSender().sendCameraReset?.();
+    }
     // Dying in the Stranglewood clears the meter and its HUD, and the Kasonde fight's boss HUD.
     infection.areaLeave(p);
     infection.reset(p);

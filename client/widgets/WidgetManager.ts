@@ -77,19 +77,35 @@ const REBUILD_SIGNATURE_SKIP = new Set([
     "modelFrameCycle",
 ]);
 
-/** Where the renderer last drew a widget. */
+/** Where the renderer last drew a widget and its text. */
 const DRAWN_POSITION = [
     "_absX", "_absY", "_absLogicalX", "_absLogicalY", "_absWidth", "_absHeight", "_absScaleX", "_absScaleY",
+    "_textBounds",
 ] as const;
 
-/** Gives an identical rebuild the drawn positions of the children it replaced. */
-function keepDrawnPositions(from: readonly any[] | null | undefined, to: readonly any[] | null | undefined): void {
+/** Computed layout, which hit testing reads; a rebuilt child is 0x0 until it is laid out. */
+const COMPUTED_LAYOUT = ["x", "y", "width", "height"] as const;
+
+/**
+ * Gives an identical rebuild, which isn't redrawn, what drawing gave the children it replaced:
+ * their screen position, measured text and size. `onKept` gets each replaced pair.
+ */
+function keepDrawnState(
+    from: readonly any[] | null | undefined,
+    to: readonly any[] | null | undefined,
+    onKept?: (before: WidgetNode, after: WidgetNode) => void,
+): void {
     if (!from || !to || from === to) return;
     for (let i = 0; i < to.length; i++) {
         const before = from[i], after = to[i];
         if (!before || !after || before === after) continue;
         for (const key of DRAWN_POSITION) if (before[key] !== undefined) after[key] = before[key];
-        keepDrawnPositions(before.children, after.children);
+        // Left marked invalid: the next layout pass still computes it.
+        if (before._absX !== undefined && !after.isLayoutValid) {
+            for (const key of COMPUTED_LAYOUT) after[key] = before[key];
+        }
+        onKept?.(before, after);
+        keepDrawnState(before.children, after.children, onKept);
     }
 }
 
@@ -268,6 +284,8 @@ export class WidgetManager {
      * each time they are created, so whatever is keyed by uid must be dropped here.
      */
     onWidgetUnregistered?: (uid: number) => void;
+    /** A child was rebuilt identically and won't be redrawn: `after` stands where `before` was drawn. */
+    onWidgetRebuildKept?: (before: WidgetNode, after: WidgetNode) => void;
     onResizeListener?: (scriptId: number, sourceWidget: WidgetNode) => void;
     /** Invoker for runtime-set onResize handlers (set via IF_SETONRESIZE) */
     onResizeInvoker?: (sourceWidget: WidgetNode) => void;
@@ -497,7 +515,7 @@ export class WidgetManager {
                 this.invalidateWidgetRender(parent, "dynamic-children");
             } else {
                 // Still on screen as drawn; plugins read where (Item Stats avoids the mouseover box).
-                keepDrawnPositions(children, parent.children);
+                keepDrawnState(children, parent.children, this.onWidgetRebuildKept);
             }
         }
     }
@@ -1523,7 +1541,7 @@ export class WidgetManager {
         this.structureVersion++;
         this.modelWidgets = undefined;
         if (this.timerWidgets.delete(uid)) this.timerWidgetPaths = undefined;
-        if (this.shortcutWidgets.delete(uid)) this.shortcutWidgetPaths = undefined;
+        if (this.shortcutWidgets.delete(uid) || this.interfaceParents.has(uid)) this.shortcutWidgetPaths = undefined;
         this.onWidgetUnregistered?.(uid);
     }
 
@@ -1538,7 +1556,10 @@ export class WidgetManager {
             this.structureVersion++;
             this.modelWidgets = undefined;
             if (this.timerWidgets.delete(widget.uid)) this.timerWidgetPaths = undefined;
-            if (this.shortcutWidgets.delete(widget.uid)) this.shortcutWidgetPaths = undefined;
+            // A deleted mount container takes the shortcuts of what is mounted on it along.
+            if (this.shortcutWidgets.delete(widget.uid) || this.interfaceParents.has(widget.uid)) {
+                this.shortcutWidgetPaths = undefined;
+            }
             this.onWidgetUnregistered?.(widget.uid);
         }
         if (Array.isArray(widget.children)) {

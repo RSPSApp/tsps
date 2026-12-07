@@ -7,7 +7,8 @@
  *
  * The far eyries' own eagles (1491-1493) are multinpcs the cache shows at eaglepeak_quest 40, which
  * the Eagles' Peak plugin sends on completion, so their spawns are the Quick-travel eagles there.
- * Without a rope the eagle refuses first, as live does at stage 20 (Eagles' Peak capture t1972).
+ * Without a rope the eagle refuses first, as live does at stage 20 (Eagles' Peak capture t1972). A flight is the
+ * capture's (data "_flight"): the lasso and its sound, a fade out, the move, the fade back, then the player let go.
  */
 const Common = require("./Common.EagleTransport");
 
@@ -32,6 +33,16 @@ function destinationEyrie(npc) {
   return outbound ? outbound[0] : null;
 }
 
+/** The flight's fades and release: the common schedule, with its landing eyrie's own timing where it differs. */
+function schedule(flight, eyrie) {
+  const landing = flight.arrivals?.[eyrie] ?? {};
+  return {
+    fadeOut: flight.fadeOut,
+    fadeIn: { ...flight.fadeIn, after: landing.fadeInAfter ?? flight.fadeIn.after },
+    endAfter: landing.endAfter ?? flight.endAfter,
+  };
+}
+
 function fly(player, npc) {
   const to = destination(npc);
   if (!to) return false;
@@ -45,15 +56,18 @@ function fly(player, npc) {
     return true;
   }
   const eyrie = destinationEyrie(npc);
+  const { flight } = Common.data;
+  const { Animation } = Common.core;
   player.setPositionToFace?.(npc.getLocation());
-  player.performAnimation(new Common.core.Animation(Common.ids.seqs.lasso));
-  player.sendMessage(Common.message("lasso"));
+  player.performAnimation(new Animation(Common.ids.seqs.lasso, flight.lassoDelay));
+  player.getPacketSender().sendSoundEffect(flight.lassoSound, 1, 0);
   const desert = Common.data.eyries.desert.arrive;
   const toDesert = to[0] === desert[0] && to[1] === desert[1] && to[2] === desert[2];
-  Common.travel(player, to, Common.data.flightTicks, () => {
+  Common.travel(player, to, flight.moveTicks, () => {
+    player.performAnimation(new Animation(-1));
     Common.api.emitCustomEvent("eagle-transport:arrived", { player, eyrie, to });
     if (toDesert) Common.api.emitCustomEvent("diary:task", { player, diary: "desert", task: "travel-to-the-desert-via-eagle" });
-  });
+  }, schedule(flight, eyrie));
   return true;
 }
 

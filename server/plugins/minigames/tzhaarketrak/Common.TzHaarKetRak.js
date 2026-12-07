@@ -18,6 +18,8 @@ const LAST_COMPLETED_ATTRIBUTE = "tzhaar-ket-rak:last-completed";
 const SIX = 6;
 /** The Infinite Challenge: menu option and challenge number 7 (data `infinite`). */
 const INFINITE = 7;
+/** The Leagues-only Challenge (data `special`). */
+const SPECIAL = 8;
 /** The most Jads killed in one Infinite Challenge. */
 const INFINITE_BEST_ATTRIBUTE = "tzhaar-ket-rak:infinite-best-kills";
 
@@ -106,6 +108,7 @@ function formatCentis(ticks) {
 
 /** "First" to "Sixth", and "Infinite" for the Infinite Challenge. */
 function ordinal(number) {
+  if (number === SPECIAL) return data.special.ordinal;
   return number === INFINITE ? data.infinite.ordinal : data.ordinals[number - 1];
 }
 
@@ -152,7 +155,7 @@ function honorific(player) {
 
 module.exports = {
   init, later, cycle, toLocation, fade, closeFade, formatTicks, formatCentis, ordinal, message, NUMBER_WORDS, randomInt, inBox, completions, completedAllSix, defeatedZuk, caste, honorific,
-  completionsAttribute, PET_UNLOCK_ATTRIBUTE, MET_ATTRIBUTE, BEST_TIMES_ATTRIBUTE, LAST_COMPLETED_ATTRIBUTE, SIX, INFINITE, INFINITE_BEST_ATTRIBUTE,
+  completionsAttribute, PET_UNLOCK_ATTRIBUTE, MET_ATTRIBUTE, BEST_TIMES_ATTRIBUTE, LAST_COMPLETED_ATTRIBUTE, SIX, INFINITE, SPECIAL, INFINITE_BEST_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

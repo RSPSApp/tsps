@@ -673,6 +673,14 @@ export class World {
             }
             else World.combatActiveNpcs.delete(npc);
         }
+        // Always process every online player's active follower pet even if its previous region went
+        // inactive (e.g. after teleporting away alone or leaving a barred area).
+        World.players.forEach((player) => {
+            const pet = player?.getAttribute?.("pets:current") as NPC | undefined;
+            if (pet && pet.isRegistered()) {
+                activeNpcs.add(pet);
+            }
+        });
         return Array.from(activeNpcs).sort((a, b) => a.getIndex() - b.getIndex());
     }
 

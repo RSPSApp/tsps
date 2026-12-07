@@ -296,7 +296,11 @@ module.exports = function registerErnestTheChickenQuest(api) {
       return true;
     }
     crossDoor(player, location, { x: 0, y: 1 });
-    if (MANOR_ENTRANCE_DOORS.includes(objectId)) player.sendMessage("The doors slam shut behind you.");
+    if (MANOR_ENTRANCE_DOORS.includes(objectId)) {
+      player.sendMessage("The doors slam shut behind you.");
+      // A league's "Enter Draynor Manor (through the front door)".
+      api.emitCustomEvent("draynor-manor:front-door", { player });
+    }
     return true;
   }
 

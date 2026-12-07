@@ -426,8 +426,9 @@ their engagements start beyond 3 tiles.
 
 Left at 3:
 
-- Ranged and magic monsters that engage from further out (the level-88 Waterbirth dagannoths,
-  Wallasalki) already hunt as far as they can attack, so they need no entry.
+- Ranged and magic monsters without an entry hunt as far as they can attack. The level-88
+  Waterbirth dagannoths and Wallasalki were left on that; they now have measured entries (4), and
+  an entry is used as it is ([npc-hunt-range.md](../npc-hunt-range.md)).
 - The level-90 Waterbirth dagannoths and the Stronghold greater demons never engage beyond 3; the
   Barrows brothers and crypt skeletons never beyond 2.
 - Other greater demons (4 of 17 engagements beyond 3) and level-122 hellhounds (4 of 36) are

@@ -163,7 +163,11 @@ test('Rune Mysteries dispatches every QH stage branch and its item conditions', 
 
   q.quest.setStage(p, 1);
   assert.deepEqual(variant(duke), { page: 'Rune Mysteries', variant: 'starting-off-talking-to-duke-horacio-talking-to-duke-horacio-again' });
+  // "Welcome back" is for a player who already went through the first talk without the talisman.
+  assert.deepEqual(variant(sedridor), { page: 'Rune Mysteries', variant: 'delivering-the-talisman-talking-to-archmage-sedridor' });
+  p.setAttribute('rune-mysteries:met-without-talisman', 1);
   assert.deepEqual(variant(sedridor), { page: 'Rune Mysteries', variant: 'delivering-the-talisman-talking-to-archmage-sedridor-talking-to-sedridor-again-after-not-having-the-talisman-when-first-going-through-the-dialogue' });
+  p.setAttribute('rune-mysteries:met-without-talisman', 0);
   p.items.set(I.AIR_TALISMAN, 1);
   assert.deepEqual(variant(sedridor), { page: 'Rune Mysteries', variant: 'delivering-the-talisman-talking-to-archmage-sedridor' });
 

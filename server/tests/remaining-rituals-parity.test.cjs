@@ -991,6 +991,36 @@ test('Tai completion merges the extra coins into an existing stack and adds on o
 });
 
 
+test("Shades: sanctity reaching 100% is reported once, and a build at 100% reports nothing (league task, rsprox 1846)", () => {
+  /** One repair on a fresh player whose sanctity starts at `tenths`; the full-sanctity reports it heard. */
+  const build = (tenths) => {
+    const a = setup('../plugins/quests/quests/ShadesOfMortton.Quest');
+    const I = a.core.ItemIdentifiers, O = a.core.ObjectIdentifiers;
+    a.quest.setStage(a.player, 55);
+    const full = [];
+    a.hooks.custom.set("shades-of-mortton:full-sanctity", [(event) => full.push(event.player)]);
+    a.attrs.set("shades-of-mortton:sanctity-tenths", tenths);
+    for (const [id, count] of [[I.HAMMER, 1], [I.LIMESTONE_BRICK, 1], [I.PLANK, 1], [I.SWAMP_PASTE, 5]]) a.give(id, count);
+    const random = Math.random;
+    Math.random = () => 0; // the build roll succeeds
+    try {
+      a.object(O.BROKEN_WALL);
+    } finally {
+      Math.random = random;
+    }
+    return { sanctity: a.attrs.get("shades-of-mortton:sanctity-tenths"), full, player: a.player };
+  };
+  const short = build(960);
+  assert.equal(short.sanctity, 980, "a build adds 3% at once and 1% four ticks later");
+  assert.deepEqual(short.full, [], "98% is not full");
+  const crossing = build(990);
+  assert.equal(crossing.sanctity, 1000);
+  assert.deepEqual(crossing.full, [crossing.player], "reaching 100% reports it once");
+  const already = build(1000);
+  assert.equal(already.sanctity, 1000);
+  assert.deepEqual(already.full, [], "already full: nothing to report");
+});
+
 // Separate registration contexts model separate server-world lifecycles, not
 // two live worlds in one server process.
 test("Shades repair registrations do not seed a new world from player saves", () => {

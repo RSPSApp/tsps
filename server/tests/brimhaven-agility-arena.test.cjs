@@ -23,11 +23,13 @@ const {
 } = plugin._test;
 
 const collectionAwards = [];
+const streakEvents = [];
 let voucherBoost = 1;
 init({
   core: PluginManager.getCoreApi(),
   emitCustomEvent(event, award) {
     if (event === "collection-log:obtain") collectionAwards.push(award);
+    if (event === "brimhaven-agility-arena:streak") streakEvents.push(award);
     if (event === "minigame:points" && award.minigame === "brimhaven-vouchers") award.points *= voucherBoost;
   },
 });
@@ -286,13 +288,24 @@ test("floor spikes jump the whole span for 24 XP once, never fail at 50+ and ref
   settle();
   assert.equal(low.xp, 0);
   assert.ok(low.messages.some((message) => message.includes("at least 20")));
+  assert.deepEqual([low.hits.length, low.x, low.y], [1, 2772, 9550], "under level: hurt and thrown back");
 
   const unlucky = player({ agility: 30, hitpoints: 99, x: 2772, y: 9551 });
   setRandom(() => 0.99);
   stepTrap(unlucky, trapSpanAt(2772, 9551), { x: 2772, y: 9550 });
-  settle();
+  // rsprox 75 13586: the message is on the knock-back's tick, the hit two ticks later.
+  let told, hit;
+  for (let i = 0; i < 12; i++) {
+    TaskManager.process();
+    if (unlucky.messages.includes("You were hit by some floor spikes!")) told ??= i;
+    if (unlucky.hits.length) hit ??= i;
+  }
+  assert.equal(hit - told, 2);
   assert.equal(unlucky.xp, 0);
   assert.equal(unlucky.hits.length, 1);
+  // rsprox 75 13586: a miss knocks the player back off the spikes.
+  assert.deepEqual([unlucky.x, unlucky.y], [2772, 9550]);
+  assert.ok(unlucky.messages.includes("You were hit by some floor spikes!"));
   assert.equal(trapDamage(99), 6);
 });
 
@@ -318,6 +331,8 @@ test("spinning blades need 40 Agility, use their own chart and knock a miss back
   const low = player({ agility: 30, x: 2783, y: 9573 });
   stepTrap(low, trapSpanAt(2783, 9573), { x: 2783, y: 9572 });
   assert.ok(low.messages.some((message) => message.includes("at least 40")));
+  settle();
+  assert.deepEqual([low.hits.length, low.xp], [1, 0]);
   assert.equal(low.xp, 0);
 
   // rsprox 4308 2173-2175: 1114 back to 9572, the message, then the hit.
@@ -565,4 +580,62 @@ test("a Climbing rope on the lower floor takes a player who fell through a plank
   assert.equal(plugin._test.climbRope({ player: away, object: rope(2805, 9591, 3), objectId: 3610 }), false);
   assert.equal(plugin._test.climbRope({ player: away, object: rope(2805, 9591, 0), objectId: 3576 }), false);
   assert.deepEqual([away.x, away.y, away.z], [3200, 3200, 0]);
+});
+
+test("the arena's giant bats fly: stuck over the void until a player's tick sees them (rsprox 1735, 1738)", () => {
+  const core = PluginManager.getCoreApi();
+  core.RegionManager.loadMapFiles(2801, 9593);
+  const bat = core.NPC.create(5791, new Location(2801, 9593, 3));
+  const steps = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const can = () => steps.filter(([x, y]) => bat.getMovementQueue().canWalk(x, y)).length;
+  assert.equal(can(), 0, "nothing walks out there");
+  const p = player();
+  p.isPlayer = () => true;
+  p.getAsPlayer = () => p;
+  p.getLocalNpcs = () => [bat];
+  processPlayer(p);
+  assert.equal(can(), 4);
+  assert.ok(bat.getMovementQueue().canWalkTo(new Location(2802, 9593, 3)));
+});
+
+test("every plank rotation leaves exactly one unbroken lane in each bank", () => {
+  const { advancePlanks } = require("../plugins/minigames/brimhavenagilityarena/Obstacles.BrimhavenAgilityArena");
+  const { MapObjects } = PluginManager.getCoreApi();
+  const whole = (xs, y) => xs.every((x) => MapObjects.getType(new Location(x, y, 3), 22, null).getId() !== 3576);
+  for (let turn = 0; turn < 12; turn++) {
+    setRandom(() => (turn % 2 ? 0 : 0.99));
+    assert.equal(advancePlanks(), true);
+    assert.equal([9556, 9557, 9558].filter((y) => whole([2765, 2766, 2767, 2768], y)).length, 1, `west bank, turn ${turn}`);
+    assert.equal([9589, 9590, 9591].filter((y) => whole([2798, 2799, 2800, 2801], y)).length, 1, `east bank, turn ${turn}`);
+  }
+});
+
+test("a missed pressure pad knocks the player back off it", () => {
+  const p = player({ agility: 30, hitpoints: 99, x: 2800, y: 9557 });
+  setRandom(() => 0.99);
+  stepTrap(p, trapSpanAt(2800, 9557), { x: 2801, y: 9557 });
+  settle();
+  assert.deepEqual([p.x, p.y, p.hits.length, p.xp], [2801, 9557, 1, 0]);
+});
+
+test("30 tags in a row tell Leagues 30 tickets, and one missed pillar starts the count over", () => {
+  advanceCycle();
+  const runner = player({ agility: 50 });
+  streakEvents.length = 0;
+  setActive(tileOfId(3608));
+  for (let i = 0; i < 30; i++) {
+    tagActive(runner);
+    advanceCycle();
+    setActive(tileOfId(3608));
+  }
+  const mine = streakEvents.filter((event) => event.player === runner).map((event) => event.tickets);
+  assert.equal(mine.length, 30);
+  assert.equal(mine.at(-1), 30, "the 30th clean tag reports a streak of 30 (the task's threshold)");
+  assert.deepEqual(mine.slice(0, 3), [1, 2, 3]);
+
+  // A cycle that ends with no tag, then tags again: the run starts over at 1, not 31.
+  advanceCycle();
+  setActive(tileOfId(3608));
+  tagActive(runner);
+  assert.equal(streakEvents.filter((event) => event.player === runner).at(-1).tickets, 1);
 });

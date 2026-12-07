@@ -97,20 +97,31 @@ function playerFixture(inventory = inventoryFixture()) {
   const messages = [];
   const configs = [];
   const varbits = [];
+  const sounds = [];
+  const animations = [];
   const xp = [];
   const equipment = new Map();
-  let dialogueManager = { startDialogues() {}, isActive: () => false, getCurrent: () => null, reset() {} };
+  /** The first line of every chain the plugin opens: its boxes and the player's own lines. */
+  const boxes = [];
+  let dialogueManager = {
+    startDialogues: (chain) => boxes.push(chain?.getDialogues?.().get(0)?.getText?.()),
+    isActive: () => false, getCurrent: () => null, reset() {},
+  };
   let location = new core.Location(2565, 3199, 0);
   const sender = new Proxy({}, { get: (_target, key) => {
     if (key === 'sendConfig') return (id, value) => { configs.push({ id, value }); return sender; };
     if (key === 'sendVarbit') return (id, value) => { varbits.push({ id, value }); return sender; };
+    if (key === 'sendSound' || key === 'sendSoundEffect') return (id, _volume, delay) => { sounds.push({ id, delay }); return sender; };
     return () => sender;
   } });
   const player = {
     inventory,
     messages,
+    boxes,
     configs,
     varbits,
+    sounds,
+    animations,
     xp,
     equipment,
     getUsername: () => 'qh728-q040', getDisplayName: () => 'qh728-q040',
@@ -124,6 +135,7 @@ function playerFixture(inventory = inventoryFixture()) {
     getDialogueManager: () => dialogueManager,
     setDialogueManager: (manager) => { dialogueManager = manager; },
     getPacketSender: () => sender,
+    performAnimation: (animation) => animations.push({ id: animation.getId(), delay: animation.getDelay() }),
     sendMessage: (message) => messages.push(message),
   };
   return player;
@@ -388,6 +400,10 @@ test('WALKTHROUGH: Fight Arena runs fresh stage 0 to the cache completion thresh
     assert.equal(talkVariant(player, N().LADY_SERVIL), 'getting-started-talking-to-lady-servil-after-starting-the-quest');
 
     assert.equal(searchChest(player), true, 'the armour chest interaction is handled');
+    assert.equal(inventory.getAmount(I().KHAZARD_HELMET), 0, 'live hands the pieces over a tick after the open sound');
+    core.TaskManager.process();
+    assert.equal(player.boxes.at(-1), 'You search the chest and find a helmet and platebody.',
+      'live (local 1002138 tick 11339) shows both pieces in an item box');
     assert.equal(inventory.getAmount(I().KHAZARD_HELMET), 1);
     assert.equal(inventory.getAmount(I().KHAZARD_ARMOUR), 1);
     assert.equal(quest.getStage(player), 2);
@@ -623,7 +639,7 @@ test('the arena door is locked before the fight and open afterwards', () => {
     quest.setStage(player, 5);
     const locked = doorToggle(player, core.ObjectIdentifiers.DOOR_9);
     assert.equal(locked.handled, true, 'Fight Arena claims the arena door before stage 6');
-    assert.ok(player.messages.includes('The door is securely locked.'));
+    assert.ok(player.boxes.includes('The door is securely locked.'), 'the Wiki shows it in a box');
 
     quest.setStage(player, 6);
     const open = doorToggle(player, core.ObjectIdentifiers.DOOR_9);
@@ -667,13 +683,13 @@ test('Secrets of the North keeps the barman and its General Khazard forms', () =
   try {
     const player = playerFixture();
     quest.setStage(player, 3);
-    player.setAttribute('quest.secrets_of_the_north.stage', 3);
+    player.setAttribute('quest.secrets_of_the_north.stage', 18);
 
     transcripts.length = 0;
-    assert.equal(barmanTalk(player), false, 'Fight Arena yields the barman during the SOTN 3-5 window');
+    assert.equal(barmanTalk(player), false, 'Fight Arena yields the barman during the SOTN 14-24 trail');
     assert.equal(transcripts.length, 0);
 
-    player.setAttribute('quest.secrets_of_the_north.stage', 6);
+    player.setAttribute('quest.secrets_of_the_north.stage', 28);
     assert.equal(barmanTalk(player), true, 'Fight Arena takes the barman outside the SOTN window');
 
     assert.equal(
@@ -690,6 +706,75 @@ test('Secrets of the North keeps the barman and its General Khazard forms', () =
     kill(player, N().GENERAL_KHAZARD);
     assert.equal(quest.getStage(player), 13, 'the arena fight form still advances the quest');
   } finally {
+    cleanup();
+  }
+});
+
+test('the chest, the gates and the wrong cell answer in boxes, as the Wiki shows them', () => {
+  const { quest, cleanup } = registerQuestPlugin();
+  try {
+    const player = playerFixture();
+    assert.equal(searchChest(player), true);
+    assert.equal(player.boxes.at(-1), 'The chest is securely locked.', 'before the quest');
+    assert.equal(player.getInventory().getAmount(I().KHAZARD_HELMET), 0);
+
+    const full = playerFixture(inventoryFixture(new Map(), 1));
+    quest.setStage(full, 1);
+    assert.equal(searchChest(full), true);
+    assert.equal(full.boxes.at(-1),
+      "You search the chest and find a helmet and platebody. However, you don't have enough room to take them.");
+    assert.equal(quest.getStage(full), 1, 'nothing taken, the stage stays');
+
+    assert.equal(clickObject(player, core.ObjectIdentifiers.PRISON_GATE_3, 'Open', { x: 2617, y: 3167, z: 0 }), true);
+    assert.equal(player.boxes.at(-1), 'The gate is securely locked.');
+
+    quest.setStage(player, 5);
+    assert.equal(useKeysOnDoor(player, core.ObjectIdentifiers.PRISON_GATE_3), true);
+    assert.equal(player.boxes.at(-1), "The gate is locked, but Sammy's not in there anyway.", "the player's own line");
+    assert.deepEqual(player.messages, [], 'none of them is a game message');
+  } finally {
+    cleanup();
+  }
+});
+
+test('the chest search plays as live: open, hand-over, shut', () => {
+  // Rev 241 capture ticks 7009-7013, rev 242 ticks 11338-11344.
+  const { quest, cleanup } = registerQuestPlugin();
+  const swaps = [];
+  const replaceInPlace = core.ObjectManager.replaceInPlace;
+  core.ObjectManager.replaceInPlace = (from, to) => swaps.push([from.getId(), to.getId()]);
+  try {
+    const inventory = inventoryFixture();
+    const player = playerFixture(inventory);
+    quest.setStage(player, 1);
+    const location = new core.Location(2613, 3189, 0);
+    const chest = { getId: () => core.ObjectIdentifiers.CHEST, getLocation: () => location, getType: () => 10, getFace: () => 0 };
+    const busy = core.CacheDefinitions.getVarbitId('busy');
+    PluginManager.emitObjectInteraction({
+      player, objectId: core.ObjectIdentifiers.CHEST, object: chest,
+      definition: { getName: () => 'Chest', getInteractions: () => ['Search'] }, clickType: 1, handled: false,
+    });
+    assert.deepEqual(player.animations, [{ id: core.CacheDefinitions.getSeqId('human_openchest'), delay: 10 }]);
+    assert.deepEqual(player.sounds, [{ id: 52, delay: 10 }], 'the open sound, delay 10');
+    assert.deepEqual(player.varbits.filter((v) => v.id === busy).map((v) => v.value), [1], 'busy while it opens');
+    assert.deepEqual(swaps, [], 'the chest is still shut on the opening tick');
+
+    core.TaskManager.process();
+    assert.equal(inventory.getAmount(I().KHAZARD_HELMET), 1);
+    assert.equal(inventory.getAmount(I().KHAZARD_ARMOUR), 1);
+    assert.equal(quest.getStage(player), 2);
+    assert.deepEqual(player.sounds.slice(1), [{ id: 51, delay: 45 }, { id: 2582, delay: 0 }], 'close and take sounds');
+    assert.deepEqual(swaps, [[core.ObjectIdentifiers.CHEST, core.ObjectIdentifiers.CHEST_2]], 'open for the hand-over');
+
+    core.TaskManager.process();
+    assert.equal(swaps.length, 1, 'still open the next tick');
+    core.TaskManager.process();
+    assert.deepEqual(swaps.at(-1), [core.ObjectIdentifiers.CHEST_2, core.ObjectIdentifiers.CHEST], 'shut two ticks later');
+
+    PluginManager.emitCustomEvent('interface:closed', { player, interfaceId: 11 });
+    assert.deepEqual(player.varbits.filter((v) => v.id === busy).map((v) => v.value), [1, 0], 'busy clears with the box');
+  } finally {
+    core.ObjectManager.replaceInPlace = replaceInPlace;
     cleanup();
   }
 });
@@ -801,7 +886,7 @@ test('registered dispatch: the arena door lock survives the shared Doors handlin
 
     const locked = clickObject(player, core.ObjectIdentifiers.DOOR_9);
     assert.equal(locked, true, 'the arena door click is handled');
-    assert.ok(player.messages.includes('The door is securely locked.'));
+    assert.ok(player.boxes.includes('The door is securely locked.'), 'the Wiki shows it in a box');
     assert.deepEqual(doors.opened, [], 'the shared Doors handling did not open the locked door');
 
     // Negative: another door, the same id on another tile and another option
@@ -811,7 +896,7 @@ test('registered dispatch: the arena door lock survives the shared Doors handlin
     clickObject(other, core.ObjectIdentifiers.DOOR_8, 'Open', { x: 2585, y: 3141, z: 0 });
     clickObject(other, core.ObjectIdentifiers.DOOR_9, 'Open', { x: 2600, y: 3200, z: 0 });
     clickObject(other, core.ObjectIdentifiers.DOOR_9, 'Close');
-    assert.ok(!other.messages.includes('The door is securely locked.'),
+    assert.ok(!other.boxes.includes('The door is securely locked.'),
       'unrelated doors, tiles and options are not claimed');
     assert.deepEqual(doors.opened, [
       core.ObjectIdentifiers.DOOR_8,
@@ -835,7 +920,7 @@ test('registered dispatch: the arena door lock survives the shared Doors handlin
     assert.equal(clickObject(outside, core.ObjectIdentifiers.DOOR_9), true);
     assert.equal(doors.opened.length, openedBefore, 'the door does not open from outside mid-quest');
     assert.equal(asked.length, 1, '"Return to the arena?" is asked');
-    assert.equal(player.messages.filter((message) => message === 'The door is securely locked.').length, 1,
+    assert.equal(player.boxes.filter((text) => text === 'The door is securely locked.').length, 1,
       'the unlocked door is not reported as locked');
   } finally {
     cleanup();

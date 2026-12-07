@@ -268,6 +268,12 @@ function player(overrides = {}) {
       getFreeSlots: () => 28,
       isFull: () => false,
       adds: (id, amount = 1) => items.set(id, (items.get(id) ?? 0) + amount),
+      deleteAtSlot: (slot, amount = 1) => {
+        const [id] = [...items.entries()].filter(([, count]) => count > 0)[slot] ?? [-1, 0];
+        assert.notEqual(id, -1, `missing item in inventory slot ${slot}`);
+        assert.ok((items.get(id) ?? 0) >= amount, `missing item ${id}`);
+        items.set(id, (items.get(id) ?? 0) - amount);
+      },
       deleteNumber: (id, amount = 1) => {
         assert.ok((items.get(id) ?? 0) >= amount, `missing item ${id}`);
         items.set(id, (items.get(id) ?? 0) - amount);
@@ -310,7 +316,7 @@ function player(overrides = {}) {
     sendMessage: (text) => messages.push(text),
     ...overrides,
   };
-  p.attrs.set('land-of-the-goblins:migration', 2);
+  p.attrs.set('land-of-the-goblins:migration', 3);
   p.attrs.set('the-path-of-glouphrie:migration', 2);
   p.manager = new DialogueManager(p);
   return p;
@@ -357,22 +363,30 @@ test('LOTG start requires only Another Slice of H.A.M. and Fishing Contest plus 
   assert.equal(p.varbits.get(13599), 2);
 });
 
-test('LOTG early route walks 2 -> 4 -> 6 -> 8 -> 10 through Zanik, Grubfoot and Oldak', () => {
+test('LOTG early route walks 2 -> 4 -> 6 -> 8 through Zanik and Grubfoot', () => {
   const h = harness('LandOfTheGoblins');
   const p = player();
   h.quest.setStage(p, 2);
 
   assert.equal(h.variant(p, N.ZANIK_17), 'grubfoot-s-dream-talking-to-zanik-oldak');
+  assert.equal(h.quest.getStage(p), 2, 'the first talk keeps stage 2');
+  const question = { player: p, npcId: N.ZANIK_17, text: 'What was this new dream?', step: { player: 'What was this new dream?' } };
+  h.emit('npc-dialogue:line', question);
+  assert.equal(h.quest.getStage(p), 2, 'not before the player continues');
+  question.after();
   assert.equal(h.quest.getStage(p), 4);
   assert.equal(h.variant(p, N.ZANIK_17), 'grubfoot-s-dream-talking-to-zanik-oldak-after-the-cutscene');
 
-  h.action(p, N.ZANIK_17, '5Ck1fo');
+  h.action(p, N.ZANIK_17, 'YUdQ2P');
   assert.equal(h.quest.getStage(p), 6);
-  h.choice(p, N.OLDAK, 'Can you teleport me to the temple again?');
+  assert.equal(h.variant(p, N.ZANIK_17), 'grubfoot-s-dream-talking-to-zanik-oldak-after-the-cutscene');
+
+  const leaves = h.action(p, N.ZANIK_17, '5Ck1fo');
   assert.equal(h.quest.getStage(p), 8);
-  h.action(p, N.OLDAK, '8mebE2');
-  assert.equal(h.quest.getStage(p), 10);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2617, 9797]);
+  assert.equal(leaves.steps?.[0]?.text, '[player name], Zanik, are you ready to leave?', 'the conversation goes on');
+  assert.equal(h.variant(p, N.ZANIK_17), 'grubfoot-s-dream-talking-to-zanik-oldak-after-grubfoot-leaves');
+  // The same route through the real dialogue runtime: tests/land-of-the-goblins-dream-route.test.cjs.
+  // Oldak's free trip (8mebE2) and its arrival at stage 10: tests/land-of-the-goblins-oldak-trips.test.cjs.
   // The cave entrance (loc 2, mcannoncave) is LocTeleports' captured crawl to (2620, 9797), not this quest's.
   p.moveTo(new core.Location(2624, 3393, 0));
   assert.equal(object(h, p, 2).handled, undefined, 'the quest leaves the cave entrance to LocTeleports');
@@ -409,9 +423,30 @@ test('LOTG potion needs no equipment and the temple route reaches freed Zanik', 
   assert.equal(p.items.get(I.GOBLIN_POTION_4_), 0, 'confirmed dose is consumed');
   assert.equal(p.items.get(I.GOBLIN_POTION_3_), 1, 'next dose is handed back');
 
+  p.moveTo(new core.Location(2582, 9851, 0));
   h.choice(p, N.GOBLIN_GUARD_2, 'Yes, me Barak.');
   assert.equal(h.quest.getStage(p), 20);
-  p.moveTo(new core.Location(3744, 4306, 0));
+  const intoTemple = h.line(p, N.GOBLIN_GUARD_2, 'You go into temple now, Barak.');
+  h.tick(3);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2582, 9851], 'nothing moves before the continue');
+  // rsprox 1694 ticks 983-988: the continue, a step onto the stairs tile, fade, land at 3744,4305.
+  // Ticks after the continue (T): face T+2, fade out T+3, land T+5, fade in T+6 (1694: 985/986/988/989).
+  let t = 0;
+  const seen = [];
+  p.setPositionToFace = (loc) => seen.push([t, 'face', loc.getX(), loc.getY()]);
+  const sender = p.getPacketSender;
+  p.getPacketSender = () => new Proxy(sender(), { get: (target, key) => key === 'mountSubInterface'
+    ? (...args) => { seen.push([t, String(args.at(-1)?.postScripts?.[0]?.args)]); return {}; }
+    : target[key] });
+  intoTemple.after();
+  t = 1; h.tick(1);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2581, 9851], 'steps onto the staircase tile');
+  assert.equal(p.blocked, true, 'held on the stairs');
+  for (t = 2; t <= 5; t++) h.tick(1);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3744, 4305], 'arrives where the capture lands');
+  t = 6; h.tick(1);
+  assert.deepEqual(seen, [[2, 'face', 2581, 9852], [3, '0,255,0,0,50'], [6, '0,0,0,255,50']], 'captured face and fade ticks');
+  assert.equal(p.flags.has('movement:ignore-clipping'), false, 'scoped walk flag is released');
   h.zone(p);
   assert.equal(h.quest.getStage(p), 22);
 
@@ -524,6 +559,77 @@ test('LOTG temple spawns and guard mail use the capture 1694 ids and tiles', () 
   assert.deepEqual([done.getLocation().getX(), done.getLocation().getY()], [3731, 4320],
     'post-quest pass still crosses without progress');
   assert.equal(h.quest.getStage(done), 56);
+});
+
+test('LOTG temple staircase 43261 lets named goblins down and turns humans away', () => {
+  const h = harness('LandOfTheGoblins');
+  const stairs = (p) => object(h, p, core.ObjectIdentifiers.STAIRS_243, 2581, 9852);
+  const at = (p) => [p.getLocation().getX(), p.getLocation().getY()];
+
+  const human = player();
+  h.quest.setStage(human, 34);
+  h.login(human);
+  human.moveTo(new core.Location(2581, 9851, 0));
+  assert.equal(stairs(human).handled, true);
+  assert.equal(human.manager.isActive(), true, 'a guard stops the human');
+  h.tick(6);
+  assert.deepEqual(at(human), [2581, 9851], 'a human stays in the cave');
+
+  const named = () => {
+    const p = player();
+    h.quest.setStage(p, 34);
+    p.attrs.set('quest.land_of_the_goblins.bits', (1 << 6) | (1 << 7));
+    h.login(p);
+    return p;
+  };
+
+  // rsprox 1694 ticks 1668-1673: on the tile, face the stairs (north), land 3 ticks after the
+  // handler, fade in a tick after landing.
+  const goblin = named();
+  const faced = [];
+  goblin.setPositionToFace = (loc) => faced.push([loc.getX(), loc.getY()]);
+  const fades = [];
+  const sender = goblin.getPacketSender;
+  goblin.getPacketSender = () => {
+    const packet = sender();
+    return new Proxy(packet, { get: (target, key) => key === 'mountSubInterface'
+      ? (...args) => { fades.push([tick, JSON.stringify(args.at(-1)?.postScripts?.[0]?.args)]); return {}; }
+      : target[key] });
+  };
+  let tick = 0;
+  const step = (n) => { while (n-- > 0) { h.tick(1); tick++; } };
+  goblin.moveTo(new core.Location(2581, 9851, 0));
+  stairs(goblin);
+  step(1);
+  assert.deepEqual(faced.at(-1), [2581, 9852], 'faces the staircase to the north');
+  assert.equal(goblin.blocked, true, 'held for the descent');
+  step(1);
+  assert.deepEqual(at(goblin), [2581, 9851]);
+  step(1);
+  assert.deepEqual(at(goblin), [3744, 4305], 'a goblin goes down to the temple');
+  assert.equal(goblin.blocked, false, 'released on landing');
+  const fadeInTick = fades.find(([, args]) => args?.startsWith('[0,0'))?.[0];
+  step(1);
+  const fadeIn = fades.filter(([, args]) => args?.startsWith('[0,0')).map(([t]) => t);
+  assert.ok(fadeIn.length === 1 && fadeIn[0] === 3 && fadeInTick === undefined, `fade-in a tick after landing (${JSON.stringify(fades)})`);
+
+  // Walking off before the hold starts cancels the descent.
+  const leaver = named();
+  leaver.moveTo(new core.Location(2581, 9851, 0));
+  stairs(leaver);
+  for (const fn of h.hooks.onWalkRoute ?? []) fn({ player: leaver });
+  leaver.moveTo(new core.Location(2581, 9846, 0));
+  h.tick(6);
+  assert.deepEqual(at(leaver), [2581, 9846], 'a player who walked off stays where they went');
+
+  // The guards' line only sends a player down from beside the stairs.
+  const away = named();
+  away.moveTo(new core.Location(2582, 9851, 0));
+  const line = h.line(away, N.GOBLIN_GUARD_2, 'You go into temple now, Barak.');
+  away.moveTo(new core.Location(3222, 3218, 0));
+  line.after();
+  h.tick(7);
+  assert.deepEqual(at(away), [3222, 3218], 'a player who teleported away is not pulled back');
 });
 
 test('LOTG guard pass restores scoped clipping on walk cancel and logout', () => {
@@ -691,10 +797,11 @@ test('LOTG dream cutscene drives camera, fade, minimap and interruption cleanup'
   assert.equal(p.varbits.get(6719), 0);
   assert.equal(p.varbits.get(542), 0);
   assert.equal(p.varbits.get(12139), 0, 'shared cinematic marker clears with 542');
-  assert.equal(h.quest.getStage(p), 4, 'cleanup does not advance the quest');
+  assert.equal(h.quest.getStage(p), 6, 'the cutscene\'s end is stage 6 (rsprox 1694 tick 509)');
   assert.equal(p.blocked, false);
 
   // Logging out mid-scene cancels the camera and re-enables controls.
+  h.quest.setStage(p, 4);
   h.action(p, N.ZANIK_17, 'zSUlVq');
   for (const fn of h.hooks.onPlayerLogout ?? []) fn({ player: p });
   assert.equal(p.varbits.get(6719), 0);
@@ -1085,6 +1192,69 @@ test('POG relog keeps progress bits and rebuilds the storeroom without duplicate
   assert.equal(h.npcs.filter((npc) => [N.COL_00FFFF_BIG_MONOLITH_COL, N.COL_00FFFF_SMALL_MONOLITH_COL].includes(npc.getId?.())).length, 5);
 });
 
+test('POG reclaims a destroyed lamp without reissuing a rubbed lamp or paying twice', () => {
+  const h = harness('PathOfGlouphrie');
+  const experience = new Map();
+  const p = player({
+    getSkillManager: () => ({
+      getMaxLevel: (skill) => p.skills[skill.getIndex?.() ?? skill] ?? 99,
+      getExperience: (skill) => experience.get(skill.getIndex?.() ?? skill) ?? 0,
+      addExperiences: (skill, amount) => {
+        const index = skill.getIndex?.() ?? skill;
+        experience.set(index, (experience.get(index) ?? 0) + amount);
+        p.xp.push([index, amount]);
+      },
+    }),
+  });
+  h.login(p);
+  h.quest.setStage(p, 50);
+  const lamps = [I.MAGIC_LAMP_STRENGTH_, I.MAGIC_LAMP_SLAYER_, I.MAGIC_LAMP_THIEVING_, I.MAGIC_LAMP_MAGIC_];
+  p.attrs.set('quest.the_path_of_glouphrie.lamps', lamps.length);
+  lamps.forEach((lamp) => p.items.set(lamp, 1));
+
+  const rub = (itemId) => {
+    const slot = [...p.items.entries()].filter(([, amount]) => amount > 0).findIndex(([id]) => id === itemId);
+    const event = { player: p, itemId, slot, handled: false };
+    for (const handler of h.hooks.onItemFirstAction ?? []) handler(event);
+    return event;
+  };
+  assert.equal(rub(lamps[0]).handled, true);
+  assert.equal(p.items.get(lamps[0]), 0, 'rubbing consumes the lamp');
+  assert.deepEqual(p.xp, [[2, 30000]], 'first use pays its reward');
+
+  p.items.set(lamps[1], 0); // Destroy the unused Slayer lamp.
+  const hasOneLamp = (h.hooks.onNpcDialogueCondition ?? []).some((condition) => condition({ player: p, stepId: '801q-d' }) === true);
+  assert.equal(hasOneLamp, true, 'the missing unspent lamp is claimable');
+  h.action(p, N.HAZELMERE, 'dydZII');
+  assert.equal(p.items.get(lamps[0]), 0, 'the rubbed Strength lamp is not reissued');
+  assert.equal(p.items.get(lamps[1]), 1, 'only the destroyed Slayer lamp is reissued');
+  assert.equal(p.items.get(lamps[2]), 1);
+  assert.equal(p.items.get(lamps[3]), 1);
+
+  p.items.set(lamps[0], 1); // Simulate a stray duplicate after the first was redeemed.
+  assert.equal(rub(lamps[0]).handled, true);
+  assert.equal(p.items.get(lamps[0]), 1, 'a redeemed duplicate is not consumed');
+  assert.deepEqual(p.xp, [[2, 30000]], 'a redeemed duplicate cannot award XP again');
+});
+
+test('POG migrates old completed saves without reissuing lamps already used or destroyed', () => {
+  const h = harness('PathOfGlouphrie');
+  const p = player();
+  h.quest.setStage(p, 50);
+  p.attrs.set('quest.the_path_of_glouphrie.lamps', 4);
+  h.login(p);
+
+  assert.equal(p.attrs.get('quest.the_path_of_glouphrie.redeemed_lamps'), 0b1111);
+  const hasOneLamp = (h.hooks.onNpcDialogueCondition ?? []).some((condition) => condition({ player: p, stepId: '801q-d' }) === true);
+  assert.equal(hasOneLamp, false, 'legacy missing lamps are conservatively treated as already used');
+  h.action(p, N.HAZELMERE, 'HCknfU');
+  h.action(p, N.HAZELMERE, 'dydZII');
+  assert.equal(p.items.size, 0, 'no duplicate reward lamps are granted');
+
+  h.login(p);
+  assert.equal(p.attrs.get('quest.the_path_of_glouphrie.redeemed_lamps'), 0b1111, 'migration is stable on later logins');
+});
+
 
 test('LOTG migrates pre-capture stage saves without regressing or double-rewarding', () => {
   const h = harness('LandOfTheGoblins');
@@ -1093,7 +1263,7 @@ test('LOTG migrates pre-capture stage saves without regressing or double-rewardi
   p.attrs.set('quest.land_of_the_goblins.stage', 15);
   h.login(p);
   assert.equal(h.quest.getStage(p), 4, 'old city stage maps to the captured Zanik-talk stage');
-  assert.equal(p.attrs.get('land-of-the-goblins:migration'), 2);
+  assert.equal(p.attrs.get('land-of-the-goblins:migration'), 3);
 
   const q = player();
   q.attrs.delete('land-of-the-goblins:migration');
@@ -1101,7 +1271,7 @@ test('LOTG migrates pre-capture stage saves without regressing or double-rewardi
   q.attrs.set('quest.land_of_the_goblins.bits', 1 << 12);
   h.login(q);
   assert.equal(h.quest.getStage(q), 38);
-  assert.equal(q.attrs.get('land-of-the-goblins:migration'), 2);
+  assert.equal(q.attrs.get('land-of-the-goblins:migration'), 3);
 
   const done = player();
   done.attrs.delete('land-of-the-goblins:migration');
@@ -1340,7 +1510,7 @@ test('stage-2 city arrival spawns canonical Zanik in the lab and Talk-to plays t
   const current = p.manager.getCurrent();
   assert.ok(current, 'Talk-to starts the shipped Zanik dialogue');
   assert.match(String(current.getText?.() ?? ''), /Hello, Parity!/);
-  assert.equal(h.quest.getStage(p), 4, 'talking to Zanik advances stage 2 -> 4');
+  assert.equal(h.quest.getStage(p), 2, 'stage 4 waits for the dream question');
 });
 
 
@@ -1465,9 +1635,14 @@ test('EOG Brimstail counts a banked crystal saw or seed: no second seed to hand 
   assert.equal(condition({ player: none, npcId: brimstail, text }), true, 'none owned: Brimstail offers one');
 });
 
-test('EOG Brimstail replacement discs become available after all carried discs are dropped', () => {
+test('EOG Brimstail replacement discs are random non-red non-circles after all carried discs are dropped', (t) => {
   const h = harness('EyesOfGlouphrie');
   const p = player();
+  const draws = [7, 9, 5, 0, 1, 2, 15, 16, 17];
+  const random = t.mock.method(core.Misc, 'getRandom', (maximum) => {
+    assert.equal(maximum, 17, 'the eligible pool has six colours and three non-circle shapes');
+    return draws.shift();
+  });
   const condition = h.hooks.onNpcDialogueCondition.find((fn) => fn.name === 'answerCondition');
   const action = (player) => h.emit('npc-dialogue:action', {
     player, npcId: N.BRIMSTAIL_2, stepId: 'zghUpW', handled: false,
@@ -1485,12 +1660,16 @@ test('EOG Brimstail replacement discs become available after all carried discs a
   assert.equal(eligible(), true, 'the first extra-disc award is available');
   action(p);
   assert.deepEqual([p.items.get(9611), p.items.get(9614), p.items.get(9608)], [1, 1, 1]);
-  assert.equal(eligible(), false, 'holding the discs does not duplicate the bundle');
+  p.items.set(I.RED_SQUARE, 1);
+  p.items.set(I.YELLOW_TRIANGLE, 1);
+  p.items.set(I.VIOLET_PENTAGON, 1);
+  assert.equal(eligible(), false, 'a sufficient carried value closes the extra-bundle branch');
 
   for (const id of discIds) p.items.delete(id); // the guide says to drop the discs before asking again
   assert.equal(eligible(), true, 'the cache dialogue condition reopens after the carried discs are dropped');
   action(p);
-  assert.deepEqual([p.items.get(9611), p.items.get(9614), p.items.get(9608)], [1, 1, 1]);
+  assert.deepEqual([I.ORANGE_TRIANGLE, I.ORANGE_SQUARE, I.ORANGE_PENTAGON].map((id) => p.items.get(id)), [1, 1, 1],
+    'the replacement roll differs from the first bundle');
 
   let freeSlots = 2;
   p.getInventory = () => ({
@@ -1504,11 +1683,16 @@ test('EOG Brimstail replacement discs become available after all carried discs a
   assert.equal(p.items.has(9611), false, 'a full bag receives no partial bundle');
   freeSlots = 3;
   action(p);
-  assert.deepEqual([p.items.get(9611), p.items.get(9614), p.items.get(9608)], [1, 1, 1],
+  assert.deepEqual([I.VIOLET_TRIANGLE, I.VIOLET_SQUARE, I.VIOLET_PENTAGON].map((id) => p.items.get(id)), [1, 1, 1],
     'the award can be retried after making three slots');
+  assert.equal(draws.length, 0, 'full inventory and holding discs never roll or give a partial bundle');
+  random.mock.restore();
 });
 
-test('EOG Brimstail can replenish discs after the stage-8 lock panel is unlocked', () => {
+test('EOG Brimstail can replenish discs after the stage-8 lock panel is unlocked', (t) => {
+  let draw = 0;
+  const random = core.Misc.getRandom;
+  t.mock.method(core.Misc, 'getRandom', (max) => max === 17 ? [7, 9, 5][draw++ % 3] : random(max));
   const h = harness('EyesOfGlouphrie');
   const p = player();
   let open = -1;
@@ -1602,6 +1786,7 @@ test('EOG Brimstail can replenish discs after the stage-8 lock panel is unlocked
     'stage 9 recovery reaches the existing dialogue action');
   assert.equal(h.quest.getStage(p), 9, 'the recovery does not regress puzzle progress');
 
+  inventory.adds(I.VIOLET_PENTAGON, 2);
   p.manager.reset();
   const normalOptions = talkOptions();
   assert.ok(normalOptions.includes("I think Oaknock's machine is now unlocked, what do I do now?"),
@@ -1924,4 +2109,178 @@ test('Eyes machine native widget inputs reserve stacked copies and pay each rese
   await click(189, 39);
   assert.equal(inventory.getAmount(green), 1, 'a repeated native activation cannot pay again');
   assert.ok(packets.length > 0, 'real PacketSender output was emitted');
+});
+
+test('Eyes exchanger native packets preview, reroll and commit a value-conserving exchange once', async (t) => {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { ClientConnection } = require('../dist/net/NetworkBuilder');
+  const { decodeClientPackets } = require('../dist/net/protocol/ClientProtocol');
+  const api = PluginManager.createApi('EyesExchangerNative');
+  require('../plugins/quests/quests/EyesOfGlouphrie.Quest')(api);
+  const quest = runtime.getRegisteredQuests().at(-1);
+  const packets = [], channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
+    send: (packet) => { packets.push(packet); return true; }, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(9002); p.setUsername('oaknockexchange'); p.setRegistered(true); p.setNeedsPlacement(false);
+  p.setLocation(new core.Location(2391, 9825, 0));
+  const connection = new ClientConnection(channel); connection.player = p;
+  const inventory = p.getInventory(), sender = p.getPacketSender(), previews = new Map();
+  const sendInventory = sender.sendInventory.bind(sender);
+  t.mock.method(sender, 'sendInventory', (id, size, items, group) => {
+    previews.set(id, Array.from({ length: size }, (_, index) => items[index]?.id ?? -1));
+    return sendInventory(id, size, items, group);
+  });
+  let draw = 0;
+  t.mock.method(core.Misc, 'getRandom', (max) => Math.min(max, draw));
+  quest.setStage(p, 8);
+  t.after(() => { p.closeInterruptibleInterfaces(); p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
+  const open = () => {
+    p.closeInterruptibleInterfaces();
+    const objectId = 17283, definition = ObjectDefinition.forPlayer(objectId, p);
+    assert.equal(PluginManager.emitObjectInteraction({ player: p, objectId, definition,
+      clickType: definition.getInteractions().indexOf('Use') + 1, option: 'use',
+      object: new core.GameObject(objectId, new core.Location(2391, 9826, 0), 10, 0), handled: false }), true);
+    assert.equal(p.getInterfaceId(), 111, 'ordinary Use opens the real cache exchanger');
+  };
+  const click = async (group, child, slot = 0xffff, itemId = 0xffff) => {
+    const frame = Buffer.alloc(9); frame[0] = 23;
+    frame.writeInt32BE((group << 16) | child, 1); frame.writeUInt16BE(slot, 5); frame.writeUInt16BE(itemId, 7);
+    const decoded = decodeClientPackets(frame); assert.equal(decoded.length, 1);
+    await connection.dispatch(decoded); connection.processTurnPackets();
+  };
+  const button = (child) => click(111, child);
+  const insert = async (slot) => { await click(185, 0, slot, inventory.getItems()[slot].getId()); await button(14); };
+  const values = new Map(Array.from({ length: 28 }, (_, i) => [9597 + i, (Math.floor(i / 4) + 1) * [1, 3, 4, 5][i % 4]]));
+  const output = () => (previews.get(439) ?? []).filter((id) => id >= 0);
+  const input = () => (previews.get(438) ?? []).filter((id) => id >= 0);
+  const total = (items) => items.reduce((sum, id) => sum + values.get(id), 0);
+  const contents = () => inventory.getItems().map((item) => [item.getId(), item.getAmount(), item.getMeta()]);
+
+  inventory.setItem(0, new core.Item(I.VIOLET_PENTAGON, 1));
+  const original = contents();
+  await click(111, 17); assert.deepEqual(contents(), original, 'forged Accept without an open session does nothing');
+  open();
+  await insert(0); assert.deepEqual(input(), [I.VIOLET_PENTAGON]);
+  assert.deepEqual(contents(), original, 'insertion is a reservation, not a payment');
+  await button(13);
+  const first = output();
+  assert.ok(first.length >= 1 && first.length <= 4); assert.equal(total(first), 35);
+  assert.ok(!first.includes(I.YELLOW_CIRCLE));
+  draw = 1; await button(13);
+  assert.notDeepEqual(output(), first, 'Exchange can reroll without consuming or reinserting the input');
+  assert.equal(total(output()), 35); assert.deepEqual(contents(), original);
+  await button(15);
+  assert.deepEqual(input(), []); assert.deepEqual(output(), []); assert.deepEqual(contents(), original);
+
+  // One stack can provide three physical tokens, but not a fourth or a fourth copy it does not own.
+  inventory.setItem(0, new core.Item(I.RED_CIRCLE, 2));
+  await insert(0); await insert(0); await insert(0);
+  assert.deepEqual(input(), [I.RED_CIRCLE, I.RED_CIRCLE]);
+  inventory.getItems()[0].setAmount(3); await insert(0); await insert(0);
+  assert.equal(input().length, 3);
+  await button(13); assert.equal(total(output()), 3);
+  inventory.getItems()[0].setAmount(2);
+  const stale = contents(); await button(17);
+  assert.deepEqual(contents(), stale, 'a reduced stack invalidates all payment atomically');
+  inventory.getItems()[0].setId(I.ORANGE_CIRCLE); await button(17);
+  assert.equal(inventory.getAmount(I.ORANGE_CIRCLE), 2, 'changing the reserved slot id cannot pay');
+  await button(15);
+
+  inventory.setItem(0, new core.Item(I.INDIGO_PENTAGON, 1));
+  inventory.setItem(1, new core.Item(I.RED_PENTAGON, 1));
+  inventory.setItem(2, new core.Item(I.RED_CIRCLE, 1));
+  await insert(0); await insert(1); await insert(2);
+  assert.equal(total(input()), 35, 'a third token above the 35-point cap is refused');
+  await button(15); assert.deepEqual(input(), []);
+
+  // Equal values retain all obtainable shapes, including the circles added to live in 2020.
+  for (const [from, to] of [[I.RED_PENTAGON, I.BLUE_CIRCLE], [I.ORANGE_TRIANGLE, I.INDIGO_CIRCLE], [I.RED_TRIANGLE, I.RED_TRIANGLE]]) {
+    inventory.setItems(Array.from({ length: 28 }, () => new core.Item(-1, 0)));
+    inventory.setItem(0, new core.Item(from, 1)); open(); await insert(0);
+    draw = Number.MAX_SAFE_INTEGER; await button(13);
+    assert.deepEqual(output(), [to], 'equivalent shapes and an unchanged offer remain available');
+    assert.ok(!output().includes(I.YELLOW_CIRCLE));
+    await button(17); assert.equal(inventory.getAmount(to), 1);
+  }
+  inventory.setItems(Array.from({ length: 28 }, () => new core.Item(-1, 0)));
+
+  inventory.setItem(0, new core.Item(I.VIOLET_PENTAGON, 1));
+  inventory.setItem(1, new core.Item(-1, 0)); inventory.setItem(2, new core.Item(-1, 0));
+  await insert(0); draw = 0; await button(13);
+  const offer = output(), expected = new Map();
+  for (const id of offer) expected.set(id, (expected.get(id) ?? 0) + 1);
+  await button(17);
+  assert.equal(inventory.getAmount(I.VIOLET_PENTAGON), expected.get(I.VIOLET_PENTAGON) ?? 0);
+  for (const [id, amount] of expected) assert.equal(inventory.getAmount(id), amount);
+  const paid = contents(); await button(17);
+  assert.deepEqual(contents(), paid, 'replayed Accept cannot give output twice');
+  assert.deepEqual(input(), []); assert.deepEqual(output(), []); assert.equal(p.getInterfaceId(), 111);
+
+  // A filled bag cannot lose input when a split needs additional distinct output stacks.
+  inventory.setItems(Array.from({ length: 28 }, (_, slot) => new core.Item(slot === 0 ? I.VIOLET_PENTAGON : I.COINS, 1)));
+  open(); await insert(0); await button(13);
+  assert.ok(new Set(output()).size > 1, 'control: this offer needs multiple stacks');
+  const full = contents(); await button(17); assert.deepEqual(contents(), full);
+  assert.ok(input().length > 0 && output().length > 0, 'the refused offer remains available after making room');
+  inventory.setItem(1, new core.Item(-1, 0)); inventory.setItem(2, new core.Item(-1, 0)); inventory.setItem(3, new core.Item(-1, 0));
+  await button(17); assert.deepEqual(input(), []);
+
+  inventory.setItems(Array.from({ length: 28 }, () => new core.Item(-1, 0)));
+  inventory.setItem(0, new core.Item(I.VIOLET_PENTAGON, 1));
+  open(); await insert(0); await button(13);
+  const overflowing = output()[0];
+  inventory.setItem(1, new core.Item(overflowing, 2147483647));
+  const overflow = contents(); await button(17);
+  assert.deepEqual(contents(), overflow, 'an overflowing output stack also refuses the entire trade');
+
+  inventory.setItems(Array.from({ length: 28 }, () => new core.Item(-1, 0)));
+  inventory.setItem(0, new core.Item(I.GREEN_SQUARE, 1));
+  open(); await insert(0); await button(13); const cancelled = contents();
+  p.closeInterruptibleInterfaces(); await button(17); assert.deepEqual(contents(), cancelled, 'closing discards reservations and offers');
+  open(); await insert(0); await button(13);
+  PluginManager.emitPlayerLogout({ player: p, username: p.getUsername() });
+  await button(17); assert.deepEqual(contents(), cancelled, 'logout clears the transient offer without taking the input');
+  const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
+  const fresh = new Player(new PlayerSession(channel));
+  PlayerSave.fromPlayer(p).applyToPlayer(fresh);
+  assert.deepEqual(fresh.getInventory().getItems().map((item) => [item.getId(), item.getAmount(), item.getMeta()]), cancelled,
+    'relogging restores the unconsumed input without a transient preview');
+  assert.equal(fresh.getInterfaceId(), -1);
+  // Worst-case bundles must still complete the fixed panel without banking or dropping discs.
+  inventory.setItems(Array.from({ length: 28 }, () => new core.Item(-1, 0)));
+  for (const id of [I.RED_SQUARE, I.YELLOW_TRIANGLE, I.VIOLET_PENTAGON]) inventory.adds(id, 1);
+  quest.setStage(p, 9);
+  draw = 0;
+  for (let i = 0; i < 3; i++) PluginManager.emitCustomEvent('npc-dialogue:action', {
+    player: p, npcId: N.BRIMSTAIL_2, stepId: 'zghUpW', handled: false,
+  });
+  assert.equal(inventory.getAmount(I.ORANGE_TRIANGLE), 9, 'low rolls can be replenished while discs are held');
+  for (const desired of [[I.GREEN_SQUARE, I.ORANGE_CIRCLE], [I.BLUE_TRIANGLE, I.RED_TRIANGLE], [I.YELLOW_PENTAGON, I.RED_TRIANGLE]]) {
+    open();
+    const slot = inventory.getItems().findIndex((item) => item.getId() === I.ORANGE_TRIANGLE);
+    for (let i = 0; i < 3; i++) await insert(slot);
+    for (draw = 0; draw < 10000; draw++) {
+      await button(13);
+      if (JSON.stringify(output().sort()) === JSON.stringify(desired.slice().sort())) break;
+    }
+    assert.ok(draw < 10000, 'the required equal-value offer is reachable');
+    await button(17);
+  }
+  p.closeInterruptibleInterfaces();
+  const machineId = 17282, machineDefinition = ObjectDefinition.forPlayer(machineId, p);
+  PluginManager.emitObjectInteraction({ player: p, objectId: machineId, definition: machineDefinition,
+    clickType: machineDefinition.getInteractions().indexOf('Operate') + 1, option: 'operate',
+    object: new core.GameObject(machineId, new core.Location(2390, 9826, 0), 10, 0), handled: false });
+  assert.equal(p.getInterfaceId(), 189);
+  for (const [group, ids] of [[0, [I.GREEN_SQUARE]], [1, [I.BLUE_TRIANGLE, I.YELLOW_PENTAGON]],
+    [2, [I.RED_SQUARE, I.YELLOW_TRIANGLE, I.VIOLET_PENTAGON]]]) {
+    for (const id of ids) {
+      await click(185, 0, inventory.getItems().findIndex((item) => item.getId() === id), id);
+      await click(189, 24 + group);
+    }
+  }
+  await click(189, 39);
+  assert.equal(quest.getStage(p), 10, 'low rolls finish activation through the exchanger and native panel');
+  assert.ok(packets.length > 0, 'all interactions produced actual PacketSender output');
 });

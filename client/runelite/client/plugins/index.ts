@@ -21,8 +21,10 @@ import { TickCounterPlugin } from "../../../game/plugins/tickcounter/TickCounter
 import { WikiPlugin } from "../../../game/plugins/wiki/WikiPlugin";
 import { CombatLevelPlugin } from "../../../game/plugins/combatlevel/CombatLevelPlugin";
 import { CameraPlugin } from "../../../game/plugins/camera/CameraPlugin";
+import { ImmersiveRoofsPlugin } from "../../../game/plugins/immersiveroofs/ImmersiveRoofsPlugin";
 import { IsometricCameraPlugin } from "../../../game/plugins/isometric/IsometricCameraPlugin";
 import { WasdCameraPlugin } from "../../../game/plugins/wasdcamera/WasdCameraPlugin";
+import { KeyRemappingPlugin } from "../../../game/plugins/keyremapping/KeyRemappingPlugin";
 import { QuestHelperPlugin } from "../../../game/plugins/questhelper/QuestHelperPlugin";
 import { FirstPersonPlugin } from "../../../game/plugins/firstperson/FirstPersonPlugin";
 import { TouchControlsPlugin } from "../../../game/plugins/touchcontrols/TouchControlsPlugin";
@@ -46,6 +48,7 @@ import { ItemStatsPlugin } from "../../../game/plugins/itemstats/ItemStatsPlugin
 import { ItemPricesPlugin } from "../../../game/plugins/itemprices/ItemPricesPlugin";
 import { ItemRarityPlugin } from "../../../game/plugins/itemrarity/ItemRarityPlugin";
 import { MenuSwapperPlugin } from "../../../game/plugins/menuswapper/MenuSwapperPlugin";
+import { keepMenuSwapperForSavedSwaps } from "../../../game/plugins/menuswapper/migrateMenuSwapper";
 import { DoorKickerPlugin } from "../../../game/plugins/doorkicker/DoorKickerPlugin";
 import { MonsterExaminePlugin } from "../../../game/plugins/monsterexamine/MonsterExaminePlugin";
 import { InventorySetupsPlugin } from "../../../game/plugins/inventorysetups/InventorySetupsPlugin";
@@ -150,7 +153,10 @@ export const CORE_PLUGINS: ReadonlyArray<PluginClass> = [
     ShaderFxPlugin,
     CameraPlugin,
     IsometricCameraPlugin,
+    ImmersiveRoofsPlugin,
     WasdCameraPlugin,
+    // After WASD Camera, which it switches off while it is on.
+    KeyRemappingPlugin,
     QuestHelperPlugin,
     XpTrackerPlugin,
     XpGlobesPlugin,
@@ -226,6 +232,7 @@ export const LEGACY_CONFIG_MIGRATIONS: ReadonlyArray<LegacyConfigMigration> = [
         name: "menuswapper",
         legacyKey: "osrs.plugin.menu_swapper.v1",
         enabledKey: "menuentryswapper",
+        migrate: keepMenuSwapperForSavedSwaps,
     },
     {
         name: "notes",

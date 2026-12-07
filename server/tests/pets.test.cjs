@@ -12,6 +12,7 @@ const { ItemDefinition } = require("../dist/game/definition/ItemDefinition");
 const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
 const { NpcIdentifiers } = require("../dist/util/NpcIdentifiers");
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+const { Animation } = require("../dist/game/model/Animation");
 
 const events = new Map();
 const broadcasts = [];
@@ -20,6 +21,7 @@ const logoutHooks = [];
 const deathHooks = [];
 const collectionLogObtains = [];
 const prompts = [];
+const dialogues = [];
 const npcApi = {};
 let processCycle = 0;
 const world = {
@@ -39,8 +41,32 @@ npcApi[Symbol.iterator] = function* () {
 };
 
 const Pets = require("../plugins/npcs/Pets.plugin");
+class PlayerDialogue {
+  constructor(index, text, head) { this.index = index; this.text = text; this.head = head; }
+}
+class DialogueChainBuilder {
+  add(entry) { this.entry = entry; return this; }
+}
+/** Runs CatInteract's delayed item reactions when the test advances ticks. */
+const pendingTasks = [];
+class CountdownTask {
+  constructor(key, ticks, onComplete) { this.ticks = ticks; this.onComplete = onComplete; }
+}
+const taskManager = {
+  submit(task) { pendingTasks.push(task); },
+  cancelTasks() {},
+};
+function advance(ticks) {
+  for (let i = 0; i < ticks; i++) {
+    for (const task of pendingTasks.splice(0)) {
+      if (--task.ticks <= 0) task.onComplete();
+      else pendingTasks.push(task);
+    }
+  }
+}
+const catStrokes = [];
 Pets.register({
-  core: { ItemIdentifiers, NpcIdentifiers, ItemDefinition, CacheDefinitions },
+  core: { ItemIdentifiers, NpcIdentifiers, ItemDefinition, CacheDefinitions, PlayerDialogue, DialogueChainBuilder, Animation, CountdownTask, TaskManager: taskManager },
   getWorld: () => world,
   getRegionManager: () => ({ blocked: () => true }),
   getItemOnGroundManager: () => ({ registerNonGlobal() {}, registerLocation() {} }),
@@ -54,6 +80,7 @@ Pets.register({
       collectionLogObtains.push(request);
       request.player.messages?.push?.(`[log ${request.itemId}${request.silent ? " silent" : ""}]`);
     }
+    if (name === "cat:stroked") catStrokes.push(request);
     // Stub the public diary query here; real service coverage is in chompy-pet-acquisition.
     if (name === "diary:is-reward-claimed") request.claimed = request.player.getAttribute("achievement-diaries:rewards")?.western?.includes("elite") === true;
   },
@@ -106,8 +133,15 @@ function createPlayer({ level = 99, xp = 13034431 } = {}) {
   const attributes = new Map([["pets:current", { isRegistered: () => true, getId: () => -1 }]]);
   const inventory = [];
   const messages = [];
+  const chats = [];
+  const sounds = [];
+  const animations = [];
+  let location = new Location(0, 0, 0);
   return {
     messages,
+    chats,
+    sounds,
+    animations,
     inventory,
     getUsername: () => "Tester", getDisplayName: () => "Tester",
     getIndex: () => 1,
@@ -128,14 +162,18 @@ function createPlayer({ level = 99, xp = 13034431 } = {}) {
     getBank: () => ({ adds: () => true, contains: () => false }),
     getPacketSender: () => ({
       sendConfig() {},
-      sendSoundEffect() {},
+      sendVarbit() {},
+      sendSoundEffect(id) { sounds.push(id); },
     }),
+    getDialogueManager: () => ({ startDialogues: (chain) => dialogues.push(chain?.entry ?? null) }),
+    forceChat: (message) => chats.push(message),
     getArea: () => null,
     getPrivateArea: () => null,
     outterTiles: () => [new Location(1, 1, 0)],
-    getLocation: () => new Location(0, 0, 0),
+    getLocation: () => location,
+    setLocation: (next) => { location = next; },
     setPositionToFace() {},
-    performAnimation() {},
+    performAnimation: (anim) => animations.push(anim.getId()),
     getMovementQueue: () => ({ reset() {} }),
     sendMessage: (message) => messages.push(message),
   };
@@ -145,6 +183,7 @@ function createPetNpc(player, npcId) {
   return {
     id: npcId,
     transformed: undefined,
+    chats: [],
     isRegistered: () => true,
     isPet: () => true,
     getId() {
@@ -164,6 +203,9 @@ function createPetNpc(player, npcId) {
     performAnimation(anim) {
       this.animations.push(anim.getId());
     },
+    forceChat(message) {
+      this.chats.push(message);
+    },
   };
 }
 
@@ -173,6 +215,8 @@ beforeEach(() => {
   broadcasts.length = 0;
   collectionLogObtains.length = 0;
   prompts.length = 0;
+  dialogues.length = 0;
+  pendingTasks.length = 0;
   npcApi.npcs.length = 0;
   npcApi.addQueue.length = 0;
   npcApi.removeQueue.length = 0;
@@ -584,8 +628,13 @@ test("feeding resets hunger and milk reverts a hell-kitten to its colour", () =>
   player.inventory.push(ItemIdentifiers.RAW_SARDINE);
   Pets.__internals.handleItemOnCat({ player, target: kittenNpc, itemId: ItemIdentifiers.RAW_SARDINE });
   assert.equal(state.hungerStage, 0);
-  assert.deepEqual(player.inventory, []);
-  assert.match(player.messages.at(-1), /eats the raw sardine/);
+  assert.deepEqual(player.inventory, [], "the fish is eaten at once");
+  assert.ok(player.animations.includes(CacheDefinitions.getSeqId("human_pickupfloor")), "the player reaches down");
+  assert.equal(player.messages.length, 0, "the gobble waits for its tick");
+  advance(1);
+  assert.equal(player.messages.at(-1), "The kitten gobbles up the fish.");
+  assert.equal(kittenNpc.chats.at(-1), "Purr!");
+  assert.equal(player.sounds.at(-1), 340);
 
   const hellNpc = createPetNpc(player, 5597);
   player.setAttribute("pets:current", hellNpc);
@@ -593,11 +642,122 @@ test("feeding resets hunger and milk reverts a hell-kitten to its colour", () =>
   player.setAttribute("pets:cat", { stage: "hellkitten", colour: 2, growth: 3, hungerAt: 0, attentionAt: 0 });
   player.inventory.push(ItemIdentifiers.BUCKET_OF_MILK);
   Pets.__internals.handleItemOnCat({ player, target: hellNpc, itemId: ItemIdentifiers.BUCKET_OF_MILK });
+  assert.deepEqual(player.inventory, [ItemIdentifiers.BUCKET], "the milk becomes a bucket at once");
+  advance(1);
   const reverted = player.getAttribute("pets:current");
   assert.equal(reverted.getId(), 5593);
   assert.equal(player.getAttribute("pets:cat").stage, "kitten");
-  assert.deepEqual(player.inventory, [ItemIdentifiers.BUCKET]);
+  assert.equal(player.messages.at(-2), "The kitten laps up the milk.");
+  assert.equal(reverted.getForcedChat(), "Purpurr", "the purr is on the replacement NPC, not the removed one");
+  assert.equal(hellNpc.chats.length, 0);
+  assert.equal(player.sounds.at(-1), 340);
   assert.equal(player.messages.at(-1), "Your cat returns to its original colour.");
+});
+
+for (const interrupt of ["walk", "logout", "pickup", "repeat"]) test(`milk reversion commits before delayed dialogue interrupted by ${interrupt}`, () => {
+  const player = createPlayer(), hellNpc = createPetNpc(player, 5597);
+  player.setAttribute("pets:current", hellNpc);
+  Pets.__internals.trackCatFollower(player, hellNpc, Pets.__internals.PET_BY_ID.get(5597));
+  player.setAttribute("pets:cat", { stage: "hellkitten", colour: 2, growth: 3, hungerAt: 0, attentionAt: 0 });
+  player.inventory.push(ItemIdentifiers.BUCKET_OF_MILK, ItemIdentifiers.BUCKET_OF_MILK);
+  Pets.__internals.handleItemOnCat({ player, target: hellNpc, itemId: ItemIdentifiers.BUCKET_OF_MILK });
+  assert.equal(player.getAttribute("pets:cat").stage, "kitten");
+  assert.equal(player.getAttribute("pets:current").getId(), 5593);
+  if (interrupt === "walk") player.setLocation(new Location(5, 5, 0));
+  if (interrupt === "logout") player.isRegistered = () => false;
+  if (interrupt === "pickup") player.setAttribute("pets:current", null);
+  if (interrupt === "repeat") Pets.__internals.handleItemOnCat({ player, target: hellNpc, itemId: ItemIdentifiers.BUCKET_OF_MILK });
+  advance(3);
+  assert.equal(player.getAttribute("pets:cat").stage, "kitten");
+  assert.deepEqual(player.inventory, [ItemIdentifiers.BUCKET_OF_MILK, ItemIdentifiers.BUCKET]);
+});
+
+test("milk on an adult hell-cat only transforms it, without the kitten's lap line or purr", () => {
+  const player = createPlayer();
+  const hellcat = createPetNpc(player, 1625);
+  player.setAttribute("pets:current", hellcat);
+  Pets.__internals.trackCatFollower(player, hellcat, Pets.__internals.PET_BY_ID.get(1625));
+  player.setAttribute("pets:cat", { stage: "hellcat", colour: 1, growth: 3, hungerAt: 0, attentionAt: 0 });
+  player.inventory.push(ItemIdentifiers.BUCKET_OF_MILK);
+
+  Pets.__internals.handleItemOnCat({ player, target: hellcat, itemId: ItemIdentifiers.BUCKET_OF_MILK });
+  assert.deepEqual(player.messages, ["Your cat returns to its original colour."]);
+  assert.equal(player.getAttribute("pets:current").getId(), 1620);
+  assert.deepEqual(player.inventory, [ItemIdentifiers.BUCKET]);
+  assert.deepEqual(hellcat.chats, []);
+  assert.deepEqual(player.sounds, []);
+});
+
+test("a ball of wool plays with the kitten, keeps the wool and resets attention for 51 minutes", () => {
+  const player = createPlayer();
+  const kittenNpc = createPetNpc(player, 5591);
+  player.setAttribute("pets:current", kittenNpc);
+  Pets.__internals.trackCatFollower(player, kittenNpc, Pets.__internals.PET_BY_ID.get(5591));
+  const state = player.getAttribute("pets:cat");
+  state.attentionStage = 2;
+  state.attentionAt = 0;
+  player.inventory.push(ItemIdentifiers.BALL_OF_WOOL);
+  const before = Date.now();
+  Pets.__internals.handleItemOnCat({ player, target: kittenNpc, itemId: ItemIdentifiers.BALL_OF_WOOL });
+  assert.deepEqual(player.inventory, [ItemIdentifiers.BALL_OF_WOOL], "the wool is not used up");
+  assert.equal(state.attentionStage, 0);
+  assert.ok(state.attentionAt >= before + 50 * 60 * 1000, "attention is pushed back 51 minutes");
+  assert.ok(state.attentionAt <= Date.now() + 51 * 60 * 1000);
+  assert.ok(player.animations.includes(CacheDefinitions.getSeqId("human_pickupfloor")), "the player reaches down");
+  advance(1);
+  assert.deepEqual(kittenNpc.animations, [CacheDefinitions.getSeqId("cat_rollingover")], "the kitten rolls over");
+  advance(1);
+  assert.equal(kittenNpc.chats.at(-1), "Purr!");
+  assert.equal(player.sounds.at(-1), 340);
+  advance(4);
+  assert.equal(dialogues.at(-1).head, 568, "the line uses chathap2");
+  assert.match(dialogues.at(-1).text, /loves to play with that ball of wool/);
+
+  // Adult cats no longer need attention, so the wool does nothing for them.
+  const adult = createPetNpc(player, 1619);
+  player.setAttribute("pets:current", adult);
+  Pets.__internals.trackCatFollower(player, adult, Pets.__internals.PET_BY_ID.get(1619));
+  const beforeAdult = player.chats.length;
+  Pets.__internals.handleItemOnCat({ player, target: adult, itemId: ItemIdentifiers.BALL_OF_WOOL });
+  assert.equal(adult.chats.length, 0);
+  assert.equal(player.chats.length, beforeAdult);
+});
+
+test("a kitten's wool reaction stops when the player walks away, logs out or loses the cat", () => {
+  const useWool = () => {
+    const player = createPlayer();
+    const npc = createPetNpc(player, 5591);
+    player.setAttribute("pets:current", npc);
+    Pets.__internals.trackCatFollower(player, npc, Pets.__internals.PET_BY_ID.get(5591));
+    player.getAttribute("pets:cat").attentionAt = 0;
+    player.inventory.push(ItemIdentifiers.BALL_OF_WOOL);
+    Pets.__internals.handleItemOnCat({ player, target: npc, itemId: ItemIdentifiers.BALL_OF_WOOL });
+    return { player, npc };
+  };
+
+  const control = useWool();
+  advance(2);
+  assert.deepEqual(control.npc.chats, ["Purr!"], "the uninterrupted reaction plays");
+  control.player.isRegistered = () => false;
+
+  const walked = useWool();
+  advance(1);
+  walked.player.setLocation(new Location(5, 5, 0));
+  advance(5);
+  assert.deepEqual(walked.npc.chats, [], "walking away drops the purr");
+  assert.equal(dialogues.length, 0, "and the player's line");
+
+  const loggedOut = useWool();
+  loggedOut.player.isRegistered = () => false;
+  advance(6);
+  assert.deepEqual(loggedOut.npc.chats, [], "logging out drops the purr");
+  assert.equal(dialogues.length, 0);
+
+  const lost = useWool();
+  lost.player.setAttribute("pets:current", createPetNpc(lost.player, 1619));
+  advance(6);
+  assert.deepEqual(lost.npc.chats, [], "losing the follower drops the purr");
+  assert.equal(dialogues.length, 0);
 });
 
 test("an adult cat's Interact menu has no Guess age, and Shoo away asks first (rsprox.net 3216, 3219)", () => {
@@ -611,9 +771,17 @@ test("an adult cat's Interact menu has no Guess age, and Shoo away asks first (r
   assert.equal(prompt.title, "Interact with cat");
   assert.deepEqual(prompt.pairs.filter((_, index) => index % 2 === 0), ["Stroke", "Chase Vermin", "Shoo away"]);
 
-  // The stroke's attention clock (what the player sees is CatInteract's, tested natively).
-  assert.equal(Pets.__internals.strokeCat(player, npc), true);
+  // The Stroke option (CatInteract.stroke): an accepted stroke emits `cat:stroked` once, a refused one (the services
+  // refuse a cat of another stage) emits nothing. The attention clock is the services' own.
+  catStrokes.length = 0;
+  prompt.pairs[1](player);
+  assert.deepEqual(catStrokes.map(({ player: who, npcId }) => [who, npcId]), [[player, 1619]], "one stroke, one event");
   assert.ok(player.getAttribute("pets:cat").attentionAt > Date.now());
+  const state = player.getAttribute("pets:cat");
+  player.setAttribute("pets:cat", { ...state, stage: "kitten" }); // not this cat's stage: the services refuse
+  prompt.pairs[1](player);
+  assert.equal(catStrokes.length, 1, "a refused stroke is no event");
+  player.setAttribute("pets:cat", state);
 
   const shoo = prompt.pairs[5];
   shoo(player);

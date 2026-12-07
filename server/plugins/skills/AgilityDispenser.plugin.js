@@ -208,6 +208,8 @@ function redeem({ player }) {
   inventory.deleteNumber(ticketId(), count);
   inventory.refreshItems();
   player.getSkillManager().addExperiences(core().Skill.AGILITY, xp);
+  // `agility-dispenser:tickets-redeemed` { player, count }: that many tickets traded at once.
+  api.emitCustomEvent("agility-dispenser:tickets-redeemed", { player, count });
   player.getPacketSender().sendSoundEffect(DATA.redeemSound, 1, 0, 1);
   player.sendMessage(count === 1 ? message("redeemOne", { xp: xp.toLocaleString("en-US") })
     : message("redeemMany", { count, xp: xp.toLocaleString("en-US") }));

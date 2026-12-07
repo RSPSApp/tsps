@@ -985,6 +985,98 @@ test("Varrock armour's second bar takes the full coal once the catalysts are gon
   assert.equal(player.xp, 60 + 30);
 });
 
+// Exercise equipment repairs with real inventory instances: a replacement/preset must never be consumed.
+function repairPlayer(t, { level = 70, hammer = true, full = false } = {}) {
+  const c = PluginManager.getCoreApi();
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const p = new Player(new PlayerSession({ kind: 'test', isOpen: () => true, send: () => true }));
+  p.setUsername('axerepair' + players.length).setIndex(16000 + players.length);
+  p.setRegistered(true); p.setNeedsPlacement(false); p.setLocation(new c.Location(3078, 3403, 0));
+  p.getSkillManager().setExperience(Skill.SMITHING, 737627);
+  p.getSkillManager().setCurrentLevels(Skill.SMITHING, level).setMaxLevel(Skill.SMITHING, level);
+  p.getInventory().adds(I.BROKEN_ZOMBIE_AXE, 1);
+  if (hammer) p.getInventory().adds(I.HAMMER, 1);
+  if (full) p.getInventory().adds(I.BRONZE_AXE, p.getInventory().getFreeSlots());
+  p.statements = [];
+  t.mock.method(p.getDialogueManager(), 'startDialogues', chain => p.statements.push(chain));
+  players.push(p);
+  t.after(() => p.setRegistered(false));
+  const object = new c.GameObject(c.ObjectIdentifiers.ANVIL_2, new c.Location(3078, 3404, 0), 10, 0);
+  assert.equal(object.getDefinition().getName(), 'Anvil');
+  const input = p.getInventory().get(0);
+  const use = () => itemOnObject({ player: p, object, objectId: object.getId(),
+    item: p.getInventory().get(0), slot: 0, itemId: I.BROKEN_ZOMBIE_AXE, handled: false });
+  return { p, c, object, input, use, xp: () => p.getSkillManager().getExperience(Skill.SMITHING) };
+}
+
+function repairPrompt(p) { return p.statements.at(-1).getDialogues().get(0); }
+function answerRepair(p, answer = 1) {
+  const prompt = repairPrompt(p);
+  assert.equal(prompt.getTitle(), 'Repair your zombie axe?');
+  assert.deepEqual(prompt.getOptions(), ['Yes.', 'No.']);
+  prompt.execute(answer);
+}
+
+test('zombie axe: active cache confirms normal broken/repaired IDs and Inspect operation', t => {
+  const { c } = repairPlayer(t);
+  assert.equal(I.BROKEN_ZOMBIE_AXE, 28813); assert.equal(I.ZOMBIE_AXE, 28810);
+  assert.ok(c.CacheDefinitions.getItem(I.BROKEN_ZOMBIE_AXE).inventoryActions.includes('Inspect'));
+});
+for (const level of [69, 70]) test(`zombie axe Inspect reports repair ability at current Smithing ${level}`, t => {
+  const { p, input } = repairPlayer(t, { level });
+  itemActions.get('Broken zombie axe').Inspect({ player: p, item: input, itemId: I.BROKEN_ZOMBIE_AXE });
+  assert.match(statementText(p), level < 70 ? /you'll need 70 Smithing/ : /hammer and an anvil/);
+  assert.equal(repairPrompt(p).getItemId(), I.BROKEN_ZOMBIE_AXE);
+  assert.equal(p.getInventory().getAmount(I.BROKEN_ZOMBIE_AXE), 1);
+});
+for (const full of [false, true]) test(`zombie axe repairs exactly once after eight ticks, full pack=${full}`, t => {
+  const { p, input, use, xp } = repairPlayer(t, { full });
+  const before = xp(); use(); answerRepair(p); ticks(1); // animation begins on admission's processing tick
+  ticks(7);
+  assert.equal(p.getInventory().get(0), input, 'no early conversion'); assert.equal(xp(), before);
+  ticks(1);
+  assert.equal(p.getInventory().getAmount(I.BROKEN_ZOMBIE_AXE), 0);
+  assert.equal(p.getInventory().getAmount(I.ZOMBIE_AXE), 1);
+  assert.equal(p.getInventory().getAmount(I.HAMMER), 1);
+  assert.equal(xp() - before, 500);
+  assert.equal(repairPrompt(p).getItemId(), I.ZOMBIE_AXE);
+  assert.equal(statementText(p), 'You successfully repair your zombie axe.');
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+  ticks(20); assert.equal(xp() - before, 500); assert.equal(p.getInventory().getAmount(I.ZOMBIE_AXE), 1);
+});
+for (const reason of ['level', 'hammer', 'preset', 'access', 'f2p']) test(`zombie axe refuses ${reason} without consuming anything`, t => {
+  const f = repairPlayer(t, { level: reason === 'level' ? 69 : 70, hammer: reason !== 'hammer' });
+  if (reason === 'preset') f.input.setMetaValue(f.c.Item.PRESET_META, true);
+  if (reason === 'access') { denyAnvil = true; t.after(() => { denyAnvil = false; }); }
+  if (reason === 'f2p') t.mock.method(f.c.WorldDefinition, 'isMembersWorld', () => false);
+  const xp = f.xp(); f.use(); ticks(12);
+  assert.equal(f.p.getInventory().get(0), f.input); assert.equal(f.xp(), xp);
+  assert.equal(f.p.getInventory().getAmount(I.ZOMBIE_AXE), 0);
+});
+for (const change of ['teleport', 'logout', 'death', 'input', 'replacement', 'hammer', 'level', 'access'])
+  test(`zombie axe pending repair cancels on ${change}`, t => {
+    const f = repairPlayer(t), before = f.xp(); f.use(); answerRepair(f.p); ticks(1);
+    if (change === 'teleport') f.p.moveTo(f.p.getLocation().clone());
+    if (change === 'logout') disconnect({ player: f.p });
+    if (change === 'death') f.p.setHitpoints(0);
+    if (change === 'input') f.p.getInventory().deleteNumber(I.BROKEN_ZOMBIE_AXE, 1);
+    if (change === 'replacement') f.p.getInventory().setItem(0, new f.c.Item(I.BROKEN_ZOMBIE_AXE));
+    if (change === 'hammer') f.p.getInventory().deleteNumber(I.HAMMER, 1);
+    if (change === 'level') f.p.getSkillManager().setCurrentLevels(Skill.SMITHING, 69);
+    if (change === 'access') { denyAnvil = true; t.after(() => { denyAnvil = false; }); }
+    ticks(12);
+    assert.equal(f.p.getInventory().getAmount(I.ZOMBIE_AXE), 0); assert.equal(f.xp(), before);
+    if (change !== 'input') assert.equal(f.p.getInventory().getAmount(I.BROKEN_ZOMBIE_AXE), 1);
+  });
+test('zombie axe accepts a temporary Smithing boost and equipped Imcando hammer', t => {
+  const f = repairPlayer(t, { level: 65, hammer: false });
+  f.p.getSkillManager().setCurrentLevels(Skill.SMITHING, 70);
+  f.p.getEquipment().setItem(f.c.Equipment.WEAPON_SLOT, new f.c.Item(I.IMCANDO_HAMMER));
+  const before = f.xp(); f.use(); answerRepair(f.p); ticks(9);
+  assert.equal(f.p.getInventory().getAmount(I.ZOMBIE_AXE), 1); assert.equal(f.xp() - before, 500);
+});
+
 // Private append to the existing smithing.test.cjs; selected native phases, not full World.step.
 test("native furnace smelting admission and one-step cancellation", async t => {
   process.env.DISABLE_PLAYER_BOTS = "1"; // excludes bot startup and dependent bot coverage
@@ -1136,4 +1228,70 @@ test("native furnace smelting admission and one-step cancellation", async t => {
     assert.equal(total(I.BRONZE_BAR),cancelled?0:1,"bronze conservation");
     assert.equal(Sessions.typeOf(p),null);
   });
+});
+
+test('zombie axe native plugin dispatch handles the cached Inspect op and item-on-anvil conversion', t => {
+  // The preceding native admission test loaded the real plugin registry.
+  const f = repairPlayer(t), definition = CacheDefinitions.getItem(I.BROKEN_ZOMBIE_AXE);
+  const inspectOp = definition.inventoryActions.indexOf('Inspect') + 1;
+  assert.ok(inspectOp > 0);
+  assert.equal(PluginManager.emitItemAction({ player: f.p, interfaceId: f.c.Inventory.INTERFACE_ID,
+    item: f.input, itemId: I.BROKEN_ZOMBIE_AXE, slot: 0, clickType: inspectOp, handled: false }), true);
+  assert.match(statementText(f.p), /hammer and an anvil/);
+  f.p.getDialogueManager().reset();
+  const before = f.xp();
+  assert.equal(PluginManager.emitItemOnObject({ player: f.p, object: f.object, objectId: f.object.getId(),
+    item: f.input, itemId: I.BROKEN_ZOMBIE_AXE, slot: 0, handled: false }), true);
+  answerRepair(f.p); ticks(9);
+  assert.equal(f.p.getInventory().getAmount(I.BROKEN_ZOMBIE_AXE), 0);
+  assert.equal(f.p.getInventory().getAmount(I.ZOMBIE_AXE), 1);
+  assert.equal(f.xp() - before, 500);
+});
+
+for (const answer of [null, 2]) test(`zombie axe awaits confirmation and No leaves it unchanged (${answer})`, t => {
+ const f=repairPlayer(t),before=f.xp();f.use();
+ assert.equal(repairPrompt(f.p).getTitle(),'Repair your zombie axe?');
+ if(answer!==null) answerRepair(f.p,answer);
+ ticks(12);assert.equal(f.p.getInventory().get(0),f.input);assert.equal(f.xp(),before);
+ assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+});
+test('zombie axe Yes rechecks materials and cannot be replayed', t=>{
+ const f=repairPlayer(t),before=f.xp();f.use();const prompt=repairPrompt(f.p);
+ f.p.getInventory().deleteNumber(I.HAMMER,1);answerRepair(f.p);ticks(12);
+ assert.equal(f.xp(),before);assert.equal(f.p.getInventory().get(0),f.input);
+ f.p.getInventory().adds(I.HAMMER,1);prompt.execute(1);ticks(12);
+ assert.equal(f.xp(),before);assert.equal(f.p.getInventory().get(0),f.input);
+});
+test('zombie axe Smith option offers the same confirmation and recorded hammer refusal', t=>{
+ const f=repairPlayer(t);objects.get('Anvil').Smith({player:f.p,object:f.object});
+ assert.equal(repairPrompt(f.p).getTitle(),'Repair your zombie axe?');answerRepair(f.p);ticks(9);
+ assert.equal(f.p.getInventory().getAmount(I.ZOMBIE_AXE),1);
+ const g=repairPlayer(t,{hammer:false});objects.get('Anvil').Smith({player:g.p,object:g.object});
+ assert.equal(statementText(g.p),"You'll need a hammer if you wish to repair your zombie axe.");
+});
+test('zombie axe repair sounds play at +6 on the anvil and not before', t=>{
+ const f=repairPlayer(t),sounds=[];
+ t.mock.method(f.c.Sounds,'playAreaSound',sound=>sounds.push(sound));
+ f.use();answerRepair(f.p);ticks(6);assert.deepEqual(sounds,[]);ticks(1);
+ assert.deepEqual(sounds,[2396,2384].map(soundId=>({soundId,delay:25,x:3078,y:3404,level:0,radius:1})));
+ ticks(2);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+});
+test('zombie axe cancellation releases its hold but never a newer movement hold', t=>{
+ const f=repairPlayer(t);f.use();answerRepair(f.p);ticks(1);
+ disconnect({player:f.p});assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+ const g=repairPlayer(t);g.use();answerRepair(g.p);ticks(1);
+ g.p.getMovementQueue().setBlockMovement(true);disconnect({player:g.p});
+ assert.equal(g.p.getMovementQueue().isMovementBlocked(),true);g.p.getMovementQueue().setBlockMovement(false);
+});
+test('zombie axe repair ignores a real native walk click and still completes', async t=>{
+ const f=repairPlayer(t),before=f.xp();f.p.setNeedsPlacement(false);
+ const {ClientConnection}=require('../dist/net/NetworkBuilder');
+ const channel={kind:'test',remoteAddress:'127.0.0.1',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}};
+ const client=new ClientConnection(channel);client.player=f.p;
+ f.use();answerRepair(f.p);ticks(3);
+ await client.dispatch([{type:'move',worldX:3079,worldY:3403,modifierFlags:0,run:false}]);
+ assert.equal(f.p.getMovementQueue().size(),0,'walk must not be queued');
+ assert.equal(f.p.getLocation().getX(),3078);ticks(6);
+ assert.equal(f.p.getInventory().getAmount(I.ZOMBIE_AXE),1);assert.equal(f.xp()-before,500);
+ assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
 });

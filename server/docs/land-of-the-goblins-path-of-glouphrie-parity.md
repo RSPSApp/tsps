@@ -30,14 +30,15 @@ Trouble); no all-32 claim.
 | Stage | Route node | Implementation |
 | --- | --- | --- |
 | 0 -> 2 | Grubfoot outside the Dorgesh-Kaan mine, accept | start hook checks Another Slice of H.A.M., Fishing Contest, 38 Agility / 40 Fishing / 45 Thieving / 48 Herblore |
-| 2 -> 4 | Follow Grubfoot, talk to Zanik in Oldak's lab | Grubfoot following flag, Zanik transcript selector |
-| 4 -> 6 | Grubfoot's dream cutscene, Grubfoot leaves | captured camera/fade/minimap track, action `zSUlVq`/`YUdQ2P`, then `5Ck1fo` |
-| 6 -> 8 -> 10 | Oldak teleports the pair to the Goblin Cave | teleport dialogue choice, action `8mebE2` |
+| 2 -> 4 | Follow Grubfoot, talk to Zanik or Oldak in Oldak's lab, ask "What was this new dream?" | Grubfoot following flag, Zanik and Oldak transcript selector, stage 4 on the resume after the question (rsprox 1694 tick 439) |
+| 4 -> 6 | Grubfoot's dream cutscene | captured camera/fade/minimap track, action `zSUlVq`/`YUdQ2P`, stage 6 at `YUdQ2P` (tick 509), then "So... What's Yu'biusk?" opens by itself 7 ticks later (tick 516) |
+| 6 -> 8 | Grubfoot leaves | action `5Ck1fo` (tick 552): Grubfoot is gone and Oldak's "are you ready to leave?" follows |
+| 8 -> 10 | Zanik's or Oldak's "I'm ready.": Oldak's spheres take the pair to the Goblin Cave, stage 10 on arrival | action `8mebE2`, the sphere break captured in rsprox 1694 |
 | 10 -> 12 | Enter the real Goblin Cave (loc 2) and have the cave guards turn the human away | cave entrance, cave guards, Zanik-enters action `gge_be` |
 | 12 -> 14 -> 16 | Makeover Mage and pharmakos berry recipe | mage line events |
 | 16 -> 18 | Select and confirm goblin potion (all equipment removed) | native interface 739, type varbit 13615, player appearance transform + varbit 13612 |
 | 18 -> 20 | Guard accepts the goblin name | `Yes, me ...` choice |
-| 20 -> 22 | Enter the Goblin Temple | real Goblin Cave, guard acceptance, temple zone |
+| 20 -> 22 | Enter the Goblin Temple | guard acceptance or staircase loc 43261 (2581,9852): walk to 2581,9851, fade, arrive at 3744,4305 (rsprox 1694 ticks 983-988, 1663-1672); humans get the guard's "Go away, human!" (tick 1654); stage 22 on entering the temple zone |
 | 22 -> 24 -> 26 | Search sphere crate, talk to Zanik, free her | crate object, cell transcript, `Z18uaI`/`EPc9qL` |
 | 26 -> 28 -> 30 -> 32 -> 34 | Bighead: Zanik's location, faith test (True/False/False), crypt lore, six keys | Bighead transcript selector, action `jarIa4`, crypt line |
 | 34 -> 36 -> 38 | Six keys unlock the crypt; enter and summon Snothead | key mask + inventory keys, gate object, crypt teleport |
@@ -69,7 +70,8 @@ relog restoration are implemented and covered by the focused test.
 | 46 -> 48 -> 50 | Peek through the heavy door, final cutscene, Hazelmere, complete | heavy door, captured multi-move camera/fade track, actions `5N6PuB`/`Lv5xyo`, four lamps |
 
 Checks: monolith pushes/reset, one-time chests, disc conversion, strongroom gate,
-owned NPC recovery on relog and lamp recovery from Hazelmere are implemented. The
+owned NPC recovery on relog and missing/unspent lamp recovery from Hazelmere are implemented.
+Used lamps are marked redeemed and cannot be reclaimed for duplicate XP. The
 focused test drives the mandatory stage route, puzzle gates, sewer/bird/final
 cutscene order, camera/fade packets, logout interruption, relog restoration and
 completion/reward-once.
@@ -85,7 +87,8 @@ both quest plugins and dispatches the Uzer and Goblin Cave placements in real ha
 ## Save migration
 
 On login, pre-capture odd/linear stages are migrated once and stamped with a version:
-LOTG `10,15,20,25,27,30,32,35,40,49,50,51,52,55,60` map onto the captured stages;
+LOTG `10,15,20,25,27,30,32,35,40,49,50,51,52,55,60` map onto the captured stages, and
+LOTG version 3 moves a save at stage 4 or 6 whose Grubfoot has left to stage 8;
 POG `1..12` map onto the captured even stages. Migration only changes the stage varbit,
 never calls completion, so quest points, XP and lamps are not replayed. Tests cover both
 migrations, including completed old saves.
@@ -93,9 +96,8 @@ migrations, including completed old saves.
 ## Known approximations / gaps
 
 - The Goblin Cave is mapped and walked (loc 2 at 2622,3392, chamber around 2617,9797,
-  guards at 2580,9852). The temple staircase loc is absent from this cache (verified
-  MapObjects empty at 2581,9853), so guard acceptance moves the player inside; this remains a
-  mandatory-route substitution.
+  guards at 2580,9852). The temple staircase is loc 43261 at 2581,9852 (the earlier check
+  looked at 2581,9853), and both it and guard acceptance use the captured walk, fade and arrival.
 - Dorgesh-Kaan doors 6919/6920 are a current shared blocker: after the self-opening door fix
   the leaves rotate but both doorway tiles remain clipped, so native4 cannot walk into the
   city. This is not recorded as a Land of the Goblins pass.

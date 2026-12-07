@@ -37,7 +37,7 @@ function load() {
     items: source.items.map(matcher),
     leagues: source.leagues ? new Set(source.leagues.map(Number)) : null,
   }));
-  rollers = Object.fromEntries(Object.entries(data.rollers ?? {}).map(([key, roller]) => [key, roller.items.map(matcher)]));
+  rollers = Object.fromEntries(Object.entries(data.rollers ?? {}).map(([key, roller]) => [key, { items: roller.items.map(matcher), leagues: roller.leagues ? new Set(roller.leagues.map(Number)) : null }]));
 }
 
 /** The item patterns boosted for `source` (an NPC's name, a source's name or a roller's key) in league `type`. */
@@ -49,17 +49,29 @@ function patternsFor(type, source) {
     if (entry.leagues && !entry.leagues.has(type)) continue;
     if (entry.name.test(name) || entry.npcs.some((npc) => npc.test(name))) patterns.push(...entry.items);
   }
-  if (Object.hasOwn(rollers, name)) patterns.push(...rollers[name]);
+  if (Object.hasOwn(rollers, name) && (!rollers[name].leagues || rollers[name].leagues.has(type))) patterns.push(...rollers[name].items);
   return patterns;
 }
 
-/** The one rule for this roll, or null: the league's rate at the tier reached, on the source's boosted items. */
-function rule(player, source) {
+/**
+ * Which rows of the data a character takes, and at what rate: its league's at the tier reached,
+ * or what another mode with boosted drops answers to `drops:boost-profile` { player } -> { rows:
+ * league types or other row marks, multiplier } (Grid Master's).
+ */
+function profileOf(player) {
   const type = Common.leagueOf(player);
-  if (type === null) return null;
-  const multiplier = Passives.tierValue(player, "dropRate");
-  if (!multiplier || multiplier <= 1) return null;
-  const patterns = patternsFor(type, source);
+  if (type !== null) return { rows: [type], multiplier: Passives.tierValue(player, "dropRate") };
+  const query = { player, rows: null, multiplier: 1 };
+  Common.api?.emitCustomEvent?.("drops:boost-profile", query);
+  return query.rows ? query : null;
+}
+
+/** The one rule for this roll, or null: the character's rate, on the source's boosted items. */
+function rule(player, source) {
+  const profile = profileOf(player);
+  if (!profile || !(profile.multiplier > 1)) return null;
+  const { multiplier } = profile;
+  const patterns = profile.rows.flatMap((type) => patternsFor(type, source));
   if (patterns.length === 0) return null;
   return { pattern: { test: (name) => patterns.some((pattern) => pattern.test(String(name ?? ""))) }, multiplier };
 }

@@ -531,13 +531,14 @@ function mayCastApeAtoll(player, name) {
 }
 
 /**
- * Teleport to House's "Outside" lands at the house portal in the house's town (Construction says where), and tells
- * Construction on arrival not to take the player in. Cast is left to the usual cast: it follows the house's setting.
+ * Teleport to House goes to the house portal in the house's town (Construction says where), as the tablet does, so
+ * the teleport's rules (a league area still locked) are asked of that town, not of the spell's fixed Rimmington.
+ * Cast follows the house's setting on arrival; "Outside" tells Construction on arrival not to take the player in.
  */
-function castHouseOutside(event, name) {
-  const request = { player: event.player, option: "outside", destination: null, onArrival: null };
+function castHouse(event, name, option) {
+  const request = { player: event.player, option: option ?? "break", destination: null, onArrival: null };
   pluginApi.emitCustomEvent("construction:house-tablet", request);
-  if (!request.destination || core.SpellTeleports.handleSelf(event.player, name, request.destination, "outside")) {
+  if (!request.destination || core.SpellTeleports.handleSelf(event.player, name, request.destination, option)) {
     event.handled = true;
   }
 }
@@ -546,12 +547,16 @@ function castHouseOutside(event, name) {
 function castStandard(event, name) {
   if (!mayCastApeAtoll(event.player, name)) { event.handled = true; return; }
   if (name === HOUSE_TABLET && event.opId === HOUSE_OUTSIDE_OP && event.player.getSpellbook() === core.MagicSpellbook.NORMAL) {
-    castHouseOutside(event, name);
+    castHouse(event, name, "outside");
     return;
   }
   if (name === HOUSE_TABLET && [HOUSE_GROUP_CHOOSE_OP, HOUSE_GROUP_PREVIOUS_OP].includes(event.opId)
     && event.player.getSpellbook() === core.MagicSpellbook.NORMAL) {
     castHouseGroup(event, name);
+    return;
+  }
+  if (name === HOUSE_TABLET && event.player.getSpellbook() === core.MagicSpellbook.NORMAL) {
+    castHouse(event, name);
     return;
   }
   const centre = standardCentre(name);
@@ -561,6 +566,10 @@ function castStandard(event, name) {
 function castSpell(event) {
   const name = spellName(event)?.trim().toLowerCase();
   if (!mayCastApeAtoll(event.player, name)) { event.handled = true; return; }
+  if (name === HOUSE_TABLET && event.player.getSpellbook() === core.MagicSpellbook.NORMAL) {
+    castHouse(event, name);
+    return;
+  }
   const destination = landing(standardCentre(name));
   if (core.SpellTeleports.handleSelf(event.player, name, destination)) {
     event.handled = true;

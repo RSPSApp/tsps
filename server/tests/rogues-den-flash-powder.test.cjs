@@ -82,11 +82,8 @@ test('the real item-on-NPC packet blinds a Rogue Guard with flash powder', () =>
     useOnNpc(player, guard);
 
     assert.equal(player.getInventory().getAmount(FLASH_POWDER), 0, 'one dose is consumed');
-    assert.equal(guard.__roguesDenStunnedUntil, World.getProcessCycle() + 10, 'ten ticks on the shared world clock');
-    assert.deepEqual(messages, [
-      'You throw the flash powder at the rogue guard.',
-      'The rogue guard is blinded!',
-    ]);
+    assert.equal(guard.__roguesDenStunnedUntil, World.getProcessCycle() + 12, 'twelve ticks on the shared world clock');
+    assert.deepEqual(messages, [], 'live sends no message');
     assert.equal(seen.length, 0, 'the handler marks the event handled, so no later hook runs');
   } finally {
     World.getNpcs().remove(guard);
@@ -112,7 +109,7 @@ test('using the powder on a non-guard NPC is not consumed and stays unhandled', 
 
 test('guard blindness follows the shared world clock, not each player\'s run age', () => {
   const Run = require('../plugins/minigames/roguesden/Run.RoguesDen');
-  const Traps = require('../plugins/minigames/roguesden/Traps.RoguesDen');
+  const Guards = require('../plugins/minigames/roguesden/Guards.RoguesDen');
   const at = [3061, 4985, 1];
   const caster = account(...at).player;
   const fresh = account(...at).player;
@@ -125,14 +122,17 @@ test('guard blindness follows the shared world clock, not each player\'s run age
   casterRun.ticks = 100;
   freshRun.ticks = 1;
   olderRun.ticks = 120;
-  for (const player of [caster, fresh, older]) player.getLocalNpcs().push(guard);
+  for (const player of [caster, fresh, older]) {
+    player.setRegistered(true);
+    player.getLocalNpcs().push(guard);
+  }
 
   try {
     assert.equal(
-      Traps.useFlashPowder({ player: caster, target: guard, itemId: FLASH_POWDER, handled: false }),
+      Guards.useFlashPowder({ player: caster, target: guard, itemId: FLASH_POWDER, handled: false }),
       true,
     );
-    assert.equal(guard.__roguesDenStunnedUntil, World.getProcessCycle() + 10,
+    assert.equal(guard.__roguesDenStunnedUntil, World.getProcessCycle() + 12,
       'the deadline is the guard\'s, on the shared world clock');
 
     Run.tick(fresh);
@@ -142,12 +142,14 @@ test('guard blindness follows the shared world clock, not each player\'s run age
 
     guard.__roguesDenStunnedUntil = World.getProcessCycle();
     Run.tick(fresh);
-    assert.equal(Run.runOf(fresh), null, 'the fresh run is caught once the shared deadline passes');
+    Run.tick(fresh);
+    assert.ok(Run.runOf(fresh).exit, 'the fresh run is caught once the shared deadline passes');
     Run.tick(older);
-    assert.equal(Run.runOf(older), null, 'the older run is caught too');
+    Run.tick(older);
+    assert.ok(Run.runOf(older).exit, 'the older run is caught too');
   } finally {
     for (const player of [caster, fresh, older]) {
-      Run.finish(player, { reason: 'left', silent: true });
+      Run.finish(player);
       player.getLocalNpcs().length = 0;
     }
   }

@@ -11,6 +11,8 @@ import { embeddedWallDecorationShift, wallDecorationNudge } from "../../rs/scene
 import { getIdFromTag } from "../../rs/scene/entity/EntityTag";
 import { LocEntity } from "../../rs/scene/entity/LocEntity";
 import { INVALID_HSL_COLOR } from "../../rs/util/ColorUtil";
+import { hasHdGroundObjectColor } from "../../game/plugins/hd/HdGroundObjectColors";
+import type { HdLocFaceProfileResolver } from "../../game/plugins/hd/HdFaceOverrides";
 import { getBridgeAdjustedPlane, getBridgeLinkedBelow } from "../../game/scene/BridgeTiles";
 import { clampPlane } from "../../game/utils/PlaneUtil";
 import { InteractType } from "../../render/InteractType";
@@ -20,6 +22,8 @@ import { SceneLocEntity } from "./SceneLocEntity";
 export type SceneLocs = {
     locs: SceneModel[];
     locEntities: SceneLocEntity[];
+    /** Low nibble: roof surface planes. High nibble: upper loc attachment planes. */
+    roofLocPlanes?: Uint8Array;
 };
 
 const FIRST_ROOF_TYPE = LocModelType.ROOF_SLOPED;
@@ -159,6 +163,8 @@ export function createSceneModel(
     tileY: number,
     priority: number,
     planeCullLevel?: number,
+    faceProfileAt?: HdLocFaceProfileResolver,
+    roofTile?: [number, number],
 ): SceneModel {
     const id = getIdFromTag(sceneLoc.tag);
     const type: LocModelType = sceneLoc.flags & 0x3f;
@@ -174,6 +180,8 @@ export function createSceneModel(
 
     return {
         model,
+        hdFaceProfile: faceProfileAt?.(id, tileX, tileY, level),
+        hdGroundTile: faceProfileAt && hasHdGroundObjectColor(id) ? [tileX, tileY] : undefined,
         doubleSided: isRoofLocModelType(type),
         groundConforming: locType.contourGroundType > 0,
         sceneHeight,
@@ -185,6 +193,7 @@ export function createSceneModel(
         heightOffset: 0,
         level,
         planeCullLevel,
+        roofTile,
         contourGround: contourGroundType,
         priority,
         interactType: InteractType.LOC,
@@ -201,6 +210,7 @@ export function createSceneLocEntity(
     level: number,
     priority: number,
     planeCullLevel?: number,
+    roofTile?: [number, number],
 ): SceneLocEntity {
     const id = getIdFromTag(sceneLoc.tag);
     const locType = locTypeLoader.load(id);
@@ -222,11 +232,36 @@ export function createSceneLocEntity(
         heightOffset: 0,
         level,
         planeCullLevel,
+        roofTile,
         contourGround: contourGroundType,
         priority,
         interactType: InteractType.LOC,
         interactId: id,
     };
+}
+
+/**
+ * The parts of a bridge-demoted tile that its replica does not hold, which were added after the
+ * bridge was linked (LOC_ADD_CHANGE). Replica locs are copies, so they match by tag; walls and
+ * decorations are the same objects.
+ */
+function addedSinceBridgeLink(tile: SceneTile, replica: SceneTile): SceneTile | undefined {
+    const locs = tile.locs.filter((loc) => !replica.locs.some((mapLoc) => mapLoc.tag === loc.tag));
+    const floorDecoration =
+        tile.floorDecoration !== replica.floorDecoration ? tile.floorDecoration : undefined;
+    const wall = tile.wall !== replica.wall ? tile.wall : undefined;
+    const wallDecoration =
+        tile.wallDecoration !== replica.wallDecoration ? tile.wallDecoration : undefined;
+    if (!locs.length && !floorDecoration && !wall && !wallDecoration) return undefined;
+
+    const added = new SceneTile(tile.level, tile.x, tile.y);
+    added.originalLevel = tile.originalLevel;
+    added.minLevel = tile.minLevel;
+    added.locs = locs;
+    added.floorDecoration = floorDecoration;
+    added.wall = wall;
+    added.wallDecoration = wallDecoration;
+    return added;
 }
 
 export function getSceneLocs(
@@ -236,6 +271,8 @@ export function getSceneLocs(
     maxLevel: number,
     coreSize: number = Scene.MAP_SQUARE_SIZE,
     worldTileOffset: number = borderSize,
+    faceProfileAt?: HdLocFaceProfileResolver,
+    roofCutawayGeometry = false,
 ): SceneLocs {
     const locs: SceneModel[] = [];
     const locEntities: SceneLocEntity[] = [];
@@ -246,6 +283,20 @@ export function getSceneLocs(
     const endY = borderSize + coreSize;
 
     const sceneOffset = worldTileOffset * -128;
+    const roofLocPlanes = roofCutawayGeometry ? new Uint8Array(coreSize * coreSize) : undefined;
+    const markGeometry = (loc: SceneLoc, anchor: [number, number] | undefined, plane: number) => {
+        if (!roofLocPlanes || !anchor || plane <= 0) return;
+        const isRoof = isRoofLocModelType(loc.flags & 0x3f);
+        const bits = 1 << (plane + (isRoof ? 0 : 4));
+        const [x, y] = anchor;
+        const maxX = loc instanceof Loc ? x + loc.endX - loc.startX : x;
+        const maxY = loc instanceof Loc ? y + loc.endY - loc.startY : y;
+        for (let ty = Math.max(y, 0); ty <= Math.min(maxY, coreSize - 1); ty++) {
+            for (let tx = Math.max(x, 0); tx <= Math.min(maxX, coreSize - 1); tx++) {
+                roofLocPlanes[ty * coreSize + tx] |= bits;
+            }
+        }
+    };
 
     const addTileLocs = (tile: SceneTile, tileLevel: number, tileX: number, tileY: number) => {
         const originalLevel = tile.originalLevel ?? tileLevel;
@@ -259,9 +310,12 @@ export function getSceneLocs(
             }
         } else {
             const demoted = originalLevel > tileLevel;
-            const hasReplicaAtOriginal = scene.getBridgeReplicaTile(originalLevel, tileX, tileY);
-            if (demoted && originalLevel >= 2 && roofVisible && hasReplicaAtOriginal) {
-                return;
+            const replica = scene.getBridgeReplicaTile(originalLevel, tileX, tileY);
+            if (demoted && originalLevel >= 2 && roofVisible && replica) {
+                // The replica draws the map's own contents; only later additions are drawn here.
+                const added = addedSinceBridgeLink(tile, replica);
+                if (!added) return;
+                tile = added;
             }
         }
 
@@ -294,6 +348,10 @@ export function getSceneLocs(
             planeCullLevel: number,
             startLocsOverride?: Loc[],
         ) => {
+            const roofTile: [number, number] | undefined = roofCutawayGeometry
+                ? [tileX - worldTileOffset, tileY - worldTileOffset] : undefined;
+            const firstModel = locs.length;
+            const firstEntity = locEntities.length;
             // Use originalLevel for rendering bridge-demoted tiles
             const renderLevel = sourceTile.originalLevel ?? sourceLevel;
             const startLocList =
@@ -323,6 +381,8 @@ export function getSceneLocs(
                             tileY,
                             3,
                             planeCullLevel,
+                            faceProfileAt,
+                            roofTile,
                         ),
                     );
                 } else if (sourceTile.floorDecoration.entity instanceof LocEntity) {
@@ -336,6 +396,7 @@ export function getSceneLocs(
                             renderLevel,
                             3,
                             planeCullLevel,
+                            roofTile,
                         ),
                     );
                 }
@@ -356,6 +417,8 @@ export function getSceneLocs(
                             tileY,
                             1,
                             planeCullLevel,
+                            faceProfileAt,
+                            roofTile,
                         ),
                     );
                 } else if (sourceTile.wall.entity0 instanceof LocEntity) {
@@ -369,6 +432,7 @@ export function getSceneLocs(
                             renderLevel,
                             1,
                             planeCullLevel,
+                            roofTile,
                         ),
                     );
                 }
@@ -387,6 +451,8 @@ export function getSceneLocs(
                             tileY,
                             1,
                             planeCullLevel,
+                            faceProfileAt,
+                            roofTile,
                         ),
                     );
                 } else if (sourceTile.wall.entity1 instanceof LocEntity) {
@@ -400,6 +466,7 @@ export function getSceneLocs(
                             renderLevel,
                             1,
                             planeCullLevel,
+                            roofTile,
                         ),
                     );
                 }
@@ -452,6 +519,8 @@ export function getSceneLocs(
                             tileY,
                             10,
                             planeCullLevel,
+                            faceProfileAt,
+                            roofTile,
                         ),
                     );
                 } else if (sourceTile.wallDecoration.entity0 instanceof LocEntity) {
@@ -465,6 +534,7 @@ export function getSceneLocs(
                             renderLevel,
                             10,
                             planeCullLevel,
+                            roofTile,
                         ),
                     );
                 }
@@ -483,6 +553,8 @@ export function getSceneLocs(
                             tileY,
                             10,
                             planeCullLevel,
+                            faceProfileAt,
+                            roofTile,
                         ),
                     );
                 } else if (sourceTile.wallDecoration.entity1 instanceof LocEntity) {
@@ -496,9 +568,16 @@ export function getSceneLocs(
                             renderLevel,
                             10,
                             planeCullLevel,
+                            roofTile,
                         ),
                     );
                 }
+            }
+
+            // Wall and decoration models already passed the native visibility checks.
+            if (roofLocPlanes && roofTile && planeCullLevel > 0 &&
+                (locs.length > firstModel || locEntities.length > firstEntity)) {
+                roofLocPlanes[roofTile[1] * coreSize + roofTile[0]] |= 1 << (planeCullLevel + 4);
             }
 
             const originalLevel = sourceTile.originalLevel ?? renderLevel;
@@ -511,6 +590,9 @@ export function getSceneLocs(
                     originalLevel,
                     locModelType,
                 );
+                if (roofTile && (loc.entity instanceof Model || loc.entity instanceof LocEntity)) {
+                    markGeometry(loc, roofTile, locPlaneCullLevel);
+                }
                 if (loc.entity instanceof Model) {
                     locs.push(
                         createSceneModel(
@@ -525,6 +607,8 @@ export function getSceneLocs(
                             tileY,
                             1,
                             locPlaneCullLevel,
+                            faceProfileAt,
+                            roofTile,
                         ),
                     );
                 } else if (loc.entity instanceof LocEntity) {
@@ -538,6 +622,7 @@ export function getSceneLocs(
                             renderLevel,
                             1,
                             locPlaneCullLevel,
+                            roofTile,
                         ),
                     );
                 } else {
@@ -597,5 +682,6 @@ export function getSceneLocs(
     return {
         locs: locs,
         locEntities: locEntities,
+        roofLocPlanes,
     };
 }

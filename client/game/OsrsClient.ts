@@ -1,4 +1,5 @@
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
+import { toggleDisplayFps } from "./performance/DisplayFps";
 import { GearTextureLoader } from "../custom/items/GearTextureLoader";
 import { subscribePluginMessages } from '../network/serverConnection/domain/pluginMessages';
 import { receiveActorVisual } from '../render/gfx/ActorVisuals';
@@ -27,6 +28,7 @@ import {
     SIDE_JOURNAL_GROUP_ID,
 } from "../common/ui/sideJournal";
 import {
+    isIos,
     isMobileChatKeyboardFocused,
     isMobileMode,
     isTouchDevice,
@@ -247,6 +249,8 @@ import {
     loadScreenBrightness,
     normalizeScreenBrightness,
     saveScreenBrightness,
+    applyPaletteBrightness,
+    WorkerPaletteSync,
 } from "../ui/ScreenBrightness";
 import {
     setHelmSteeringHandler,
@@ -311,6 +315,8 @@ import { ChatTextMetrics } from "./chat/ChatTextMetrics";
 import { isInTouchScrollLayer } from "./widgets/input/widgetTouchScrollInput";
 import { MobileChatKeyboard } from "./chat/MobileChatKeyboard";
 import { KeyboardButtonProbe } from "./chat/keyboardButtonProbe";
+import { keyboardMenuEntryAt } from "./chat/keyboardMenuTarget";
+import { keyboardTapKindAt, pendingKeyboardTapFor, type KeyboardTapKind } from "./chat/keyboardTap";
 import { collectInputWidgetsAtPoint } from "./widgets/interaction/widgetClickProbe";
 import { isChatboxClickThroughActive } from "./widgets/interaction/chatboxClickThrough";
 import { CombatOptionsController } from "./combat/CombatOptionsController";
@@ -495,10 +501,6 @@ const SCRIPT_HIGHLIGHT_TEXTBOX_DEFAULT = 2465;
 // Chatbox search: its title says whether this one is a spawn search, and 138 closes it.
 const SCRIPT_CHATBOX_SEARCH = 750;
 const SCRIPT_CHATBOX_SEARCH_CLOSE = 138;
-// chatbox:meslayerinput (44) and its container (39). A server-run search (GE, bank) opens the
-// soft keyboard outside the touch that started it, which iOS refuses; tapping the text line is
-// the trusted gesture that brings it back.
-const CHATBOX_INPUT_UIDS: ReadonlySet<number> = new Set([(162 << 16) | 39, (162 << 16) | 44]);
 
 // Use shared OSRS rotation scale
 
@@ -632,6 +634,16 @@ export class OsrsClient {
     // Device option 6 (screen brightness) starts from the saved setting, so the Settings slider
     // shows it.
     deviceOptions: Map<number, number> = new Map([[DEVICE_OPTION_SCREEN_BRIGHTNESS, loadScreenBrightness()]]);
+    /** The palette starts at the saved brightness too, before the first icon is drawn. */
+    private readonly paletteSeeded = applyPaletteBrightness(gammaFromScreenBrightness(loadScreenBrightness()));
+    /** Minimap and world map tiles are drawn in the map workers, which keep their own palette. */
+    private readonly workerPalette = new WorkerPaletteSync(
+        (gamma) => this.workerPool.setPaletteBrightness(gamma),
+        () => {
+            this.clearMinimapImageUrls();
+            this.clearWorldMapImages();
+        },
+    );
 
     // Client-side gameplay/UI preferences that affect input semantics.
     // Exposed for UI semantics (e.g., tap-to-drop, left-click menu). Shift-click drop is
@@ -756,6 +768,11 @@ export class OsrsClient {
      * Default true per OSRS reference.
      */
     renderSelf: boolean = true;
+
+    /** `::displayfps`: shows or hides the frame-rate readout (kept as the Display FPS setting). */
+    toggleDisplayFps(): void {
+        toggleDisplayFps(this.runeLite.configManager);
+    }
 
     /** True while the first-person plugin renders the local player's arms and equipment. */
     firstPersonArmsVisible: boolean = false;
@@ -1121,10 +1138,6 @@ export class OsrsClient {
     // Camera behavior
     // When true, disables free-cam and keeps camera focused on Player[0]
     followPlayerCamera: boolean = true;
-    // OSRS-style zoom shape parameters (match vanilla defaults)
-    // Used to convert pitch into camera distance with viewport scaling
-    zoomHeight: number = 256;
-    zoomWidth: number = 320;
     // OSRS `camFollowHeight` (world units): height offset from tile height for camera focal Y.
     // Set via CAM_SETFOLLOWHEIGHT/CAM_GETFOLLOWHEIGHT opcodes.
     camFollowHeight: number = 50;
@@ -1369,6 +1382,8 @@ export class OsrsClient {
         document.addEventListener(
             "keydown",
             (event) => {
+                // A keybind setting waiting for its key takes any key, F-keys included.
+                if ((event.target as HTMLElement | null)?.dataset?.capturesKeys) return;
                 if (handleCommandShortcut(event, this.isLoggedIn())) return;
                 // Capture build-menu chat before tab shortcuts, plugin handlers,
                 // or focus on a non-input component can swallow the event.
@@ -1382,16 +1397,12 @@ export class OsrsClient {
                     event.stopImmediatePropagation();
                     return;
                 }
-                // An open custom panel's declared hotkeys (e.g. F1-F6) come before the side-panel keys.
-                if (this.isLoggedIn() && this.customInterfaces?.handleHotkey(event)) {
-                    event.preventDefault();
-                    event.stopImmediatePropagation();
-                    return;
-                }
-                this.handleSidePanelHotkey(event);
+                // With Key Remapping on, the game's keys come back through onRemappedHotkey.
+                if (!this.inputManager.remapsBeforeHotkeys(event)) this.handleHotkeys(event);
             },
             true,
         );
+        this.inputManager.onRemappedHotkey = (event) => this.handleHotkeys(event);
         this.varcPersistence = new VarcPersistence({
             getVarManager: () => this.varManager,
         });
@@ -2596,8 +2607,17 @@ export class OsrsClient {
             this.mobileChatKeyboard.show(hint, keyboardType);
         };
         this.cs2Vm.context.hideMobileKeyboard = () => this.mobileChatKeyboard.hide();
-        // iOS permits keyboard focus in touchend, before the frame loop runs the script.
+        // iOS permits keyboard focus in a user activation before the frame loop runs the script.
         const keyboardButtons = new KeyboardButtonProbe((id) => this.cs2Vm.context.loadScript(id));
+        const keyboardTapAt = (x: number, y: number): KeyboardTapKind | undefined => {
+            const widgetManager = this.widgetManager;
+            if (!this.isLoggedIn() || !widgetManager) return undefined;
+            return keyboardTapKindAt(
+                collectInputWidgetsAtPoint(widgetManager, x, y),
+                keyboardButtons,
+                (uid) => widgetManager.isEffectivelyHidden(uid),
+            );
+        };
         this.inputManager.onCanvasTouchStart = (x, y) => {
             if (!this.isLoggedIn() || this.menuOpen || (this.renderer.canvas as any)?.__ui?.menu?.open) return false;
             const hits = collectInputWidgetsAtPoint(this.widgetManager, x, y);
@@ -2611,21 +2631,40 @@ export class OsrsClient {
             return false;
         };
         this.inputManager.onCanvasTouchCancel = () => this.widgetInteraction.clearWidgetInteractionState();
+        // Safari 27 opens the keyboard only for a focus made inside the tap's click, not its
+        // touchend. Keeping the default lets the browser deliver that click for keyboard taps.
+        let pendingKeyboardTap: "button" | "chat" | "menu" | undefined;
+        if (isIos) {
+            this.inputManager.onCanvasTapKeepsDefault = (x, y) => {
+                const menuOpen =
+                    this.menuOpen || (this.renderer.canvas as any)?.__ui?.menu?.open;
+                const kind = menuOpen ? undefined : keyboardTapAt(x, y);
+                const menu = keyboardMenuEntryAt(this.renderer.canvas, x, y);
+                const toggleWillClose = this.mobileChatKeyboard.toggleWillClose;
+                pendingKeyboardTap = pendingKeyboardTapFor(kind, toggleWillClose);
+                // The main chat button's "Start chatting" row runs the same toggle as the button,
+                // so it must not keep a click that would reopen what the row just closed.
+                if (pendingKeyboardTap === undefined && kind === undefined && menu
+                    && !(menu === "toggle" && toggleWillClose)) {
+                    pendingKeyboardTap = "menu";
+                }
+                return pendingKeyboardTap !== undefined;
+            };
+            this.inputManager.onCanvasTapClick = () => {
+                const kind = pendingKeyboardTap;
+                pendingKeyboardTap = undefined;
+                if (!kind) return;
+                this.mobileChatKeyboard.showFromGesture();
+            };
+        }
         this.inputManager.onCanvasTouchTap = (x, y) => {
-            const widgetManager = this.widgetManager;
-            if (!this.isLoggedIn() || !widgetManager) return;
-            const hits = collectInputWidgetsAtPoint(widgetManager, x, y);
-            for (let i = hits.length - 1; i >= 0; i--) {
-                const widget = hits[i];
-                if (widgetManager.isEffectivelyHidden((widget?.uid ?? 0) | 0)) continue;
-                if (keyboardButtons.widgetShowsKeyboard(widget)) {
+            switch (keyboardTapAt(x, y)) {
+                case "button":
                     this.mobileChatKeyboard.show();
                     return;
-                }
-                if (CHATBOX_INPUT_UIDS.has((widget?.uid ?? 0) | 0)) {
+                case "chat":
                     this.mobileChatKeyboard.showFromGesture();
                     return;
-                }
             }
         };
 
@@ -4695,14 +4734,25 @@ export class OsrsClient {
         this.cs2Vm.run(script, args, []);
     }
 
-    /** Switch the side panel for a keybinding's key (F-keys and Esc). */
-    private handleSidePanelHotkey(event: KeyboardEvent): void {
+    /** A custom panel's hotkeys, then the side panel's. True when the key goes no further. */
+    private handleHotkeys(event: KeyboardEvent): boolean {
+        // An open custom panel's declared hotkeys (e.g. F1-F6) come before the side-panel keys.
+        if (this.isLoggedIn() && this.customInterfaces?.handleHotkey(event)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return true;
+        }
+        return this.handleSidePanelHotkey(event);
+    }
+
+    /** Switch the side panel for a keybinding's key (F-keys and Esc). True when the key goes no further. */
+    private handleSidePanelHotkey(event: KeyboardEvent): boolean {
         const shortcut = this.resolveKeyShortcut(event);
         if (!this.isLoggedIn() || event.repeat || shortcut === undefined) {
-            return;
+            return false;
         }
         if ((event.key === "Escape" || event.code === "Escape") && this.escapeLeavesSidePanel()) {
-            return;
+            return false;
         }
 
         // A hotkey, Esc included, closes its own open side panel unless "Side panel can be
@@ -4710,7 +4760,9 @@ export class OsrsClient {
         const keepsPanelOpen = this.varManager?.getVarbit(VARBIT_HOTKEY_CANNOT_CLOSE_SIDEPANEL) === 1;
         this.switchToTab(shortcut, false, !keepsPanelOpen);
         event.preventDefault();
-        if (event.key !== "Escape") event.stopImmediatePropagation();
+        if (event.key === "Escape") return false;
+        event.stopImmediatePropagation();
+        return true;
     }
 
     /**
@@ -4929,7 +4981,11 @@ export class OsrsClient {
         const brightness = normalizeScreenBrightness(value);
         this.deviceOptions.set(DEVICE_OPTION_SCREEN_BRIGHTNESS, brightness);
         saveScreenBrightness(brightness);
-        if (this.renderer) this.renderer.brightness = gammaFromScreenBrightness(brightness);
+        const gamma = gammaFromScreenBrightness(brightness);
+        if (this.renderer) this.renderer.brightness = gamma;
+        // Item icons and interface models are drawn from the palette, which follows the setting too.
+        applyPaletteBrightness(gamma, this.renderer);
+        this.workerPalette.request(gamma);
         this.screenBrightnessListener?.(brightness);
     }
 
@@ -7143,6 +7199,9 @@ export class OsrsClient {
             this.workerPool.addCacheChunk(index, chunk));
 
         // Initialize worker pool early - it needs cache files but not indices
+        const paletteGamma = gammaFromScreenBrightness(loadScreenBrightness());
+        this.workerPalette.seed(paletteGamma);
+        void this.workerPool.setPaletteBrightness(paletteGamma).catch(() => {});
         this.workerPool.initCache(cache, []);
 
         this.initWorldMapController();

@@ -45,7 +45,7 @@ module.exports = function registerTheGeneralsShadowQuest(api) {
   const SIN_SEER_FEE = 40;
   const SLAYER_XP = 2000;
 
-  /** Spawned ids: the nameless multis the world holds (SOTN spawns its own Khazard, 3510). */
+  /** Spawned ids: the nameless multis the world holds. */
   const KHAZARD_SPAWN = 6129;
   const SIN_SEER = 3515;
   const GHOST = 3516;
@@ -171,21 +171,12 @@ module.exports = function registerTheGeneralsShadowQuest(api) {
     return play(player, npc, npcId, "talking-to-sin-seer-talking-to-the-sin-seer-after-getting-the-note", noteMenu);
   }
 
-  /**
-   * The page writes "I lost the note.", its two conditions and "Yes, I should get to that." at one
-   * bullet depth, so the export holds two one-option menus. They are one menu.
-   */
+  /** The page's menu leaves out the player saying the chosen option; each option opens with it. */
   function noteMenu(steps) {
-    const [lost, stay] = steps.filter((step) => step.type === "choice").map((step) => step.options[0]);
-    const replies = steps.filter((step) => step.type === "condition");
-    if (!lost || !stay || replies.length === 0) return steps;
-    return [
-      ...steps.slice(0, steps.findIndex((step) => step.type === "choice")),
-      { type: "choice", options: [
-        { text: lost.text, steps: [{ player: lost.text }, ...replies] },
-        { text: stay.text, steps: [{ player: stay.text }] },
-      ] },
-    ];
+    return steps.map((step) => step.type !== "choice" ? step : {
+      ...step,
+      options: step.options.map((option) => ({ ...option, steps: [{ player: option.text }, ...(option.steps ?? [])] })),
+    });
   }
 
   function talkToScout(event) {

@@ -40,7 +40,7 @@ type PendingHitConfig = {
     hitAmount?: number;
     /** Per-splat reveal offsets, in ticks. */
     hitDelays?: readonly number[];
-    /** Split the final maximum across this many splats using integer arithmetic. */
+    /** Split the final maximum into this many integer shares; a single hit takes the first share. */
     hitMaximumSplitCount?: number;
     /** Later splats cannot roll accuracy when the first splat missed. */
     requireFirstAccurate?: boolean;
@@ -271,9 +271,8 @@ export class PendingHit {
     public capDamageToBudget(): void {
         if (!this.damageBudget) return;
         for (const damage of this.hits) {
-            const value = Math.max(0, Math.min(damage.getDamage(), this.damageBudget.remaining));
-            damage.setDamage(value);
-            this.damageBudget.remaining -= value;
+            damage.capTo(this.damageBudget.remaining);
+            this.damageBudget.remaining -= damage.getDamage();
         }
         this.updateTotalDamage();
     }
@@ -436,7 +435,8 @@ export class PendingHit {
         // lands leaves the already-capped damage non-lethal. It also keeps XP
         // honest, since XP is awarded from this total at swing time rather than
         // from an uncapped overkill roll. Protection, Elysian and incoming-damage
-        // reactions are deliberately not applied here: they are read at impact.
+        // reactions are deliberately not applied here: they are read later, and scale
+        // the roll this cap cut rather than the capped amount (HitDamage.capTo).
         let remaining = Math.max(0, this.target.getHitpoints());
         const capToRemaining = (damage: HitDamage): HitDamage => {
             // Final per-splat roll adjustments precede HP/budget caps and swing-time XP.
@@ -444,9 +444,7 @@ export class PendingHit {
             PluginManager.emitCustomEvent("combat:hit-finalize", {
                 attacker: this.attacker, target: this.target, hit: this, damage,
             });
-            if (damage.getDamage() > remaining) {
-                damage.setDamage(remaining);
-            }
+            damage.capTo(remaining);
             remaining -= damage.getDamage();
             return damage;
         };
@@ -470,6 +468,9 @@ export class PendingHit {
             this.accurate = false;
             for (let attempt = fixedDamage === undefined ? this.bestOf : 1; attempt > 0; attempt--) {
                 const resolved = PendingHit.withForcedMax(this.rollSpecialTraits(traits, roll.forceAccurate, rollAccuracy, 0), roll.forceMaxHit);
+                if (this.hitMaximumSplitCount > 1) {
+                    resolved.bounds = { ...resolved.bounds, maximumSplit: { index: 0, count: this.hitMaximumSplitCount } };
+                }
                 const rolled: HitDamage = resolved.accurate
                     ? ServerPerf.measurePhase(
                         "combat.process.method_hits.damage",

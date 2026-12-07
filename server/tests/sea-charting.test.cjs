@@ -1318,3 +1318,25 @@ test("All Settings' Current duck hint arrow off: the released duck gets no arrow
     }
   }
 });
+
+test('cargo cannot reclaim a lost current duck while its real charting deadline is active', () => {
+  const p = captain();
+  const api = PluginManager.createApi('CargoDuckReclaimTest');
+  let click;
+  require('../plugins/skills/sailing/CargoHold.Sailing').register({
+    ...api, persistAttribute() {}, onObjectInteraction() {}, onCustomEvent() {},
+    onInterfaceActionClick(handler) { click = handler; },
+  });
+  Sailing.giveBoat(p, 'raft', 'the_pandemonium');
+  assert.equal(Sailing.board(p, 'the_pandemonium'), null);
+  try {
+    p.interfaceId = 943;
+    p.getPacketSender().sendVarbit(18314, 50).sendVarbit(18282, 40);
+    p.getSailing().tools = [];
+    p.setAttribute('charting:duck-reset-at', Date.now() + 60000);
+    click({player:p,groupId:943,childId:18,slot:2,action:1,handled:false});
+    assert.equal(p.getInventory().getAmount(31805), 0);
+    assert.match(p.messages().at(-1), /current duck out at sea/);
+    assert.deepEqual(p.getSailing().tools, []);
+  } finally { leave(p); }
+});

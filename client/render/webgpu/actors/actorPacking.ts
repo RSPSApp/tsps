@@ -1,4 +1,5 @@
 import { npcInterpolation } from "../../npc/NpcInterpolation";
+import { npcFootprint, packFadeAndFootprint, playerFootprint } from "../../../game/scene/ActorFootprint";
 import { getClientCycle } from "../../../network/ServerConnection";
 import { clamp } from "../../../common/utils/MathUtil";
 import type { NpcEcs } from "../../../game/ecs/NpcEcs";
@@ -251,36 +252,19 @@ export function getNpcGeometryRequest(
         renderSeqId >= 0 ? npcInterpolation(client, ecsId, renderSeqId, frameId, overlaySeqId, overlayFrameId) : undefined];
 }
 
-/** Port of render/render/anim/npc2.ts resolveUnbatchedNpcGeometry (including animation smoothing). */
+/** Builds the current pose on the main thread, with a base model while frame data streams in. */
 export function resolveUnbatchedNpcGeometry(
-    client: OsrsClient,
     loader: DynamicNpcAnimLoader,
-    ecsId: number,
-    request?: Parameters<DynamicNpcAnimLoader["getFrameGeometry"]>,
+    request: Parameters<DynamicNpcAnimLoader["getFrameGeometry"]>,
 ): DynamicNpcFrameGeometry | undefined {
     if (!loader.isReady()) return undefined;
 
-    const npcTypeId = client.npcEcs.getNpcTypeId(ecsId) | 0;
-
-    let geometry: DynamicNpcFrameGeometry | undefined;
     try {
-        request ??= getNpcGeometryRequest(client, ecsId);
-        if (request[1] >= 0) {
-            geometry = loader.getFrameGeometry(...request);
-        }
-        const hasGraphics =
-            !!geometry &&
-            ((geometry.opaqueVertices.length > 0 && geometry.opaqueIndices.length > 0) ||
-                (geometry.alphaVertices.length > 0 && geometry.alphaIndices.length > 0));
-        if (!hasGraphics) geometry = loader.getBaseGeometry(npcTypeId);
-    } catch {
-        try {
-            geometry = loader.getBaseGeometry(npcTypeId);
-        } catch {
-            geometry = undefined;
-        }
-    }
-    return geometry;
+        const geometry = request[1] >= 0 ? loader.getFrameGeometry(...request) : undefined;
+        if (geometry && (geometry.opaqueIndices.length || geometry.alphaIndices.length)) return geometry;
+    } catch {}
+    try { return loader.getBaseGeometry(request[0], request[6]); }
+    catch { return undefined; }
 }
 
 /** Port of PlayerRenderer.getRenderPlayersForMap (first-person selection omitted). */
@@ -374,7 +358,9 @@ export function packNpcActorData(
     writer.data[offset + 3] = ecs.getServerId(ecsId);
     packActorColorOverride(writer, index, ecs.getColorOverride(ecsId));
     // Its fade (OSRS npc transparency): 0 opaque to 255 invisible.
-    writer.data[index * 8 + 6] = ecs.getTransparency?.(ecsId, getClientCycle() | 0) ?? 0;
+    writer.data[index * 8 + 6] = packFadeAndFootprint(
+        ecs.getTransparency?.(ecsId, getClientCycle() | 0) ?? 0, npcFootprint(ecs, client.npcTypeLoader, ecsId));
+    writer.data[offset + 7] = 0;
     return index;
 }
 
@@ -416,6 +402,7 @@ export function packPlayerActorData(
     writer.data[offset + 2] = renderPlane | (rot << 2);
     writer.data[offset + 3] = PLAYER_INTERACT_BASE + (indexInMap & 0x7fff);
     packActorColorOverride(writer, index, pe.getColorOverride(pid));
+    writer.data[offset + 6] = packFadeAndFootprint(0, playerFootprint(pe, pid));
     return index;
 }
 

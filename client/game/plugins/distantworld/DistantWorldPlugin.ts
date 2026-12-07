@@ -19,27 +19,36 @@ import { MenuOpcode } from "../../../ui/menu/MenuState";
 import { osrsTargetLabel } from "../../../ui/menu/MenuBridge";
 import { MINIMENU_BLOCK_ENTITY, MINIMENU_BLOCK_EXAMINE } from "../../../ui/menu/minimenuFilters";
 import { getNpcMenuOptions } from "../../menu/WorldMenuBuilder";
-import type { CosmeticNpc, ScenerySettings } from "../ScenePresentation";
+import type { CosmeticNpc, SceneryFog, ScenerySettings } from "../ScenePresentation";
 import type { WidgetOverlay, WidgetOverlayDrawContext } from "../ClientPluginManager";
 import { WorkerSearchBackend } from "../shortestpath/pathfinder/WorkerSearchBackend";
 import { getEffectiveNpcType } from "../../../render/webgpu/actors/actorPacking";
-import { DistantWorldConfig } from "./DistantWorldConfig";
-import { DistantWorldState, MAX_DISTANT_SPAWNS, cosmeticActor, distanceTo, idleFrame, type DistantSpawn, type Tile } from "./DistantWorldState";
+import { clampDistantWorldNumber, DistantWorldConfig, MAX_RENDER_DISTANCE, scalingOptions,
+    type DistantWorldConfigKey, type DistantWorldNumberKey } from "./DistantWorldConfig";
+import { DistantWorldState, MAX_DISTANT_SPAWNS, cosmeticActor, distanceTo, idleFrame, selectDistantSpawns,
+    type DistantSpawn, type Tile } from "./DistantWorldState";
 import { DistantApproach, type ApproachIntent } from "./DistantApproach";
 import { createDistantWorldNavigationButton } from "./DistantWorldPanel";
 import { DistantNpcMotion } from "./DistantNpcMotion";
+import { DistantWorldPerformance, type ScalingRanges } from "./DistantWorldPerformance";
+import { FOG_DISTANCE_PRESETS, FOG_RATE_PRESETS, NPC_DENSITIES, type NpcDensity } from "./DistantWorldPresets";
 
 const CHANNEL = "distant-world";
 const MAX_POSE_UPDATES = 64;
+const POSE_INTERVAL_MS = 100;
+const REDUCED_SCENERY_RETENTION_MS = 5000;
+const OFFSCREEN_TRIM_RECOVERY_RATIO = 0.75;
+const OFFSCREEN_TRIM_RECOVERY_MS = 5000;
+const fogDistances: readonly number[] = Object.values(FOG_DISTANCE_PRESETS);
+const fogRates: readonly number[] = Object.values(FOG_RATE_PRESETS);
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
-type ConfigKey = keyof typeof DistantWorldConfig.items;
 type ClickFeedbackHost = Pick<WebGLOsrsRenderer, "spawnClickCross" | "toGLClickXY">;
 
 /** Optional scenery and spawn previews. Server NPCs remain the sole interaction targets. */
 export class DistantWorldPlugin extends Plugin {
     static descriptor: PluginDescriptor = {
-        name: "Distant World", description: "Stream distant scenery and animated NPC spawn previews",
-        tags: ["draw distance", "scenery", "npc", "lod"], enabledByDefault: false, configKey: "distantworldplugin",
+        name: "Distant World", description: "Set terrain distance and fog, and see animated previews of distant NPCs",
+        tags: ["draw distance", "scenery", "fog", "npc", "lod"], enabledByDefault: false, configKey: "distantworldplugin",
     };
     static config = DistantWorldConfig;
     readonly client = inject<OsrsClient>(CLIENT_TOKEN);
@@ -47,6 +56,7 @@ export class DistantWorldPlugin extends Plugin {
     readonly config = this.manager.getConfig(DistantWorldConfig);
     private readonly toolbar = inject(ClientToolbar);
     private navigation?: NavigationButton;
+    private unsubscribeConfig?: () => void;
     private inputCanvas?: HTMLCanvasElement;
     readonly world = new DistantWorldState();
     private backend?: WorkerSearchBackend;
@@ -58,36 +68,35 @@ export class DistantWorldPlugin extends Plugin {
     private serverUnavailable = false;
     private nextTick = 0;
     private nextBudget = 0;
-    private lastGrowth = 0;
-    private pressure = 0;
-    private npcPressure = 0;
-    private lastPreviewGrowth = 0;
     private context = "";
     private actors: CosmeticNpc[] = [];
-    private effective = 128;
-    private previewLimit = 256;
+    private visibleDensity?: NpcDensity;
+    private retainReducedSceneryUntil?: number;
+    private trimOffscreenScenery = false;
+    private trimBelowSince?: number;
+    private performanceRenderer?: OsrsClient["renderer"];
+    private readonly performance = new DistantWorldPerformance();
     private eligible = 0;
     private readonly poses = new Map<string, { seqId: number; frameId: number }>();
     private readonly motion = new DistantNpcMotion();
     private poseCursor = 0;
-    private poseInterval = 100;
-    private status = "Scenery enabled. Waiting for public spawn data.";
+    private approachStatus?: string;
     private readonly listeners = new Set<() => void>();
-    private snapshot = { status: this.status, distance: this.effective, previews: 0, eligible: 0, catalog: 0,
-        previewLimit: this.previewLimit, truncated: false, gpuMiB: 0, sceneryOwner: undefined as string | undefined, version: 0 };
     private dispatching = false;
     readonly approach = new DistantApproach({
-        enabled: () => this.config.deferredActions(),
+        enabled: intent => this.config.npcs() && (!(intent.action || intent.examine) || this.config.deferredActions()),
         backend: () => this.backend ??= new WorkerSearchBackend(new URL(`${process.env.PUBLIC_URL || ""}/shortestpath/collision-map.zip`, window.location.href).href),
         position: () => this.player(),
         walk: (x, y) => this.client.routePlayerTo(x, y, this.client.runMode, true),
         stop: () => this.client.stopPlayerWalking(),
         resolve: intent => this.resolve(intent),
-        status: text => { this.status = text; this.publish(); }, now: () => performance.now(),
+        status: text => { this.approachStatus = text; this.publish(); }, now: () => performance.now(),
     });
+    private snapshot = this.readSnapshot();
     private readonly cancelInput = (event: Event) => {
         if (!this.approach.intent) return;
         if (event.type === "keydown") {
+            if ((event.target as Element | null)?.closest?.("input, select, textarea, [contenteditable]")) return;
             if (!["Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes((event as KeyboardEvent).key)) return;
         } else {
             const pointer = event as PointerEvent;
@@ -105,15 +114,25 @@ export class DistantWorldPlugin extends Plugin {
     readonly widgetOverlay: WidgetOverlay = new RangeOverlay(this);
 
     protected async startUp(): Promise<void> {
-        this.effective = 128; this.context = ""; this.nextCatalog = 0; this.catalogAt = 0; this.serverUnavailable = false;
-        this.previewLimit = this.requestedPreviewLimit(); this.pressure = this.npcPressure = 0; this.poseCursor = 0;
+        this.performance.reset();
+        this.trimOffscreenScenery = false;
+        this.trimBelowSince = undefined;
+        this.performanceRenderer = undefined;
+        this.context = "";
+        this.nextTick = this.nextBudget = this.nextCatalog = this.catalogAt = 0;
+        this.serverUnavailable = false;
+        this.poseCursor = 0;
         this.world.clear(); this.world.supported = true;
+        this.unsubscribeConfig = this.manager.addListener(event => this.updateConfig(event));
+        this.publish();
         this.navigation = createDistantWorldNavigationButton(this);
         this.toolbar.addNavigation(this.navigation);
         this.bindCanvas();
         window.addEventListener("keydown", this.cancelInput);
     }
     protected async shutDown(): Promise<void> {
+        this.unsubscribeConfig?.();
+        this.unsubscribeConfig = undefined;
         this.reset(); this.backend?.dispose(); this.backend = undefined;
         if (this.navigation) this.toolbar.removeNavigation(this.navigation);
         this.navigation = undefined;
@@ -130,28 +149,76 @@ export class DistantWorldPlugin extends Plugin {
     }
     subscribe(listener: () => void): () => void { this.listeners.add(listener); return () => this.listeners.delete(listener); }
     getState() { return this.snapshot; }
-    setConfig(key: ConfigKey, value: unknown): void {
-        this.manager.setConfiguration(DistantWorldConfig.group, key, String(value));
-        this.cancelDisabledApproach();
-        if (key === "npcLimit") this.previewLimit = this.requestedPreviewLimit();
-        this.actors = []; this.nextCatalog = 0; this.publish();
+    setConfig<K extends DistantWorldConfigKey>(key: K, value: ReturnType<DistantWorldPlugin["config"][K]>): void {
+        this.manager.setConfigValue(DistantWorldConfig, key, value);
     }
-    private requestedPreviewLimit(): number { return Math.trunc(clamp(Number(this.config.npcLimit()), 16, MAX_DISTANT_SPAWNS)); }
+    getNumber(key: DistantWorldNumberKey): number {
+        return clampDistantWorldNumber(key, this.config[key]());
+    }
+    private scalingFloor(key: keyof typeof scalingOptions): number | undefined {
+        const mode = this.config.performanceMode();
+        if (mode === "off") return;
+        const option = scalingOptions[key];
+        if (mode !== "custom") return option.minimum;
+        return this.config[option.toggle]() ? this.getNumber(option.floor) : undefined;
+    }
+    private scaledDistance(key: "distance" | "npcDistance"): number {
+        const maximum = this.getNumber(key);
+        const floor = this.scalingFloor(key);
+        return floor === undefined ? maximum : this.performance.limit(key, { maximum, floor });
+    }
+    requestedDensity() {
+        const requested = this.config.npcDensity();
+        return NPC_DENSITIES.includes(requested) ? requested : "full";
+    }
+    private npcDensity() {
+        const requested = this.requestedDensity();
+        return this.scalingFloor("npcLimit") === undefined ? requested : this.performance.density(requested);
+    }
     private sceneryOwner(): string | undefined {
-        if (this.client.clientPlugins?.hdEnabled?.()) return "117 HD";
+        if (this.client.editorRenderDistance !== undefined) return "Scene editor";
+        if (this.client.clientPlugins?.hdEnabled?.()) return undefined;
         if (this.client.clientPlugins?.gpuSettings?.()) return "GPU";
         return undefined;
     }
-    private previewDistance(): number {
-        if (!this.sceneryOwner()) return this.effective;
+    private terrainDistance(owner = this.sceneryOwner()): number {
+        if (!owner) return this.scaledDistance("distance");
         const renderer = this.client.renderer;
         return clamp(renderer?.resolveEffectiveRenderDistanceTiles?.(renderer.stats?.frameCount ?? 0)
-            ?? this.client.clientPlugins.gpuSettings()?.drawDistance ?? this.client.renderDistance, 0, 1024);
+            ?? this.client.editorRenderDistance ?? this.client.clientPlugins?.gpuSettings?.()?.drawDistance
+            ?? this.client.renderDistance, 0, MAX_RENDER_DISTANCE);
+    }
+    private previewDistance(terrainDistance = this.terrainDistance()): number {
+        return Math.min(terrainDistance, this.scaledDistance("npcDistance"));
+    }
+    private previewStatus(available: boolean, distance: number): string | undefined {
+        if (!this.isStarted() || !this.client.isLoggedIn()) return "Log in to apply these settings.";
+        if (!ClientState.scenePositionReady) return "Waiting for the scene to load.";
+        if (!available) return "Distant World is inactive in this area.";
+        if (distance === 0) return "Only live NPCs are shown at Vanilla distance.";
+        if (this.serverUnavailable) return "This server has not loaded NPC previews.";
+        if (this.world.request < 0) return "Waiting for NPC spawn data.";
+        if (distance <= this.world.viewDistance + 3) return "The preview distance is too short to show distant NPCs.";
+    }
+    private readSnapshot() {
+        const sceneryOwner = this.sceneryOwner();
+        const sceneryActive = !!this.player() && this.world.supported;
+        const distance = sceneryActive ? this.terrainDistance(sceneryOwner) : this.getNumber("distance");
+        const npcDistance = this.previewDistance(distance);
+        const stats = this.client.renderer?.stats;
+        const fps = stats?.frameTimeFps;
+        return {
+            distance, sceneryActive, sceneryOwner, status: this.previewStatus(sceneryActive, npcDistance),
+            npcDistance, npcDistanceTier: this.scaledDistance("npcDistance"), npcDensity: this.visibleDensity ?? this.npcDensity(),
+            previews: this.actors.length, eligible: this.eligible, previewLimit: this.getNumber("npcLimit"),
+            truncated: this.world.truncated, fps: fps && Number.isFinite(fps) ? Math.round(fps) : undefined,
+            fpsCap: stats && stats.frameBudgetMs > 0 ? Math.round(1000 / stats.frameBudgetMs) : undefined,
+            gpuMiB: Math.round((stats?.geometryGpuBytes ?? 0) / 1048576),
+            approaching: !!this.approach.intent, approachStatus: this.approachStatus,
+        };
     }
     private publish(): void {
-        this.snapshot = { status: this.status, distance: this.previewDistance(), sceneryOwner: this.sceneryOwner(), previews: this.actors.length,
-            eligible: this.eligible, catalog: this.world.spawns.length, previewLimit: this.previewLimit, truncated: this.world.truncated,
-            gpuMiB: Math.round((this.client.renderer?.stats.geometryGpuBytes ?? 0) / 1048576), version: this.snapshot.version + 1 };
+        this.snapshot = this.readSnapshot();
         this.listeners.forEach(listener => listener());
     }
     player(): Tile | undefined {
@@ -160,9 +227,28 @@ export class DistantWorldPlugin extends Plugin {
         if (id === undefined || this.client.playerEcs.getWorldViewId(id) >= 0) return;
         return { x: Math.floor(this.client.playerEcs.getX(id) / 128), y: Math.floor(this.client.playerEcs.getY(id) / 128), plane: this.client.playerEcs.getLevel(id) };
     }
+    getFog(): SceneryFog {
+        const mode = this.config.fogMode();
+        if (mode === "off") return { mode };
+        if (mode === "custom") return { mode, start: this.getNumber("fogStart"), end: this.getNumber("fogEnd") };
+        const distance = this.config.fogDistance();
+        const rate = this.config.fogRate();
+        return {
+            mode: "relative",
+            endFraction: fogDistances.includes(distance) ? distance : FOG_DISTANCE_PRESETS.Distant,
+            fadeFraction: fogRates.includes(rate) ? rate : FOG_RATE_PRESETS.Sharp,
+        };
+    }
     scenerySettings(): ScenerySettings | undefined {
         if (!this.player() || !this.world.supported || this.sceneryOwner()) return;
-        return { drawDistance: this.effective, detailDistance: Math.max(40, this.world.viewDistance + 8) };
+        const hd = this.client.clientPlugins?.hdSettings?.();
+        return {
+            drawDistance: this.terrainDistance(), detailDistance: hd?.detailDistance ?? Math.max(40, this.world.viewDistance + 8),
+            retainReducedSceneryUntil: this.retainReducedSceneryUntil,
+            trimOffscreenScenery: this.trimOffscreenScenery,
+            fog: this.getFog(),
+            fogHeight: this.getNumber("fogHeight"),
+        };
     }
     cosmeticNpcs(): readonly CosmeticNpc[] {
         if (!this.isStarted() || !this.player()) return [];
@@ -172,22 +258,49 @@ export class DistantWorldPlugin extends Plugin {
     }
     private reset(): void {
         this.approach.cancel(undefined, true); this.world.clear(); this.actors = []; this.eligible = 0; this.poses.clear(); this.motion.clear(); this.poseCursor = 0;
+        this.visibleDensity = undefined;
+        this.retainReducedSceneryUntil = undefined;
+        this.trimOffscreenScenery = false;
+        this.trimBelowSince = undefined;
+        this.performanceRenderer = undefined;
+        this.approachStatus = undefined;
         this.catalogRequest = -1; this.pendingResolve = undefined; this.nonce++;
     }
     onGameStateChanged(event: GameStateChanged): void {
         if (event.getGameState() === GameState.LOADING || event.getGameState() === GameState.LOGGED_IN) return;
         this.reset(); this.context = ""; this.nextCatalog = 0; this.catalogAt = 0; this.serverUnavailable = false; this.world.supported = true;
+        this.performance.reset();
+        this.publish();
     }
-    onConfigChanged(event: ConfigChanged): void {
+    private updateConfig(event: ConfigChanged): void {
         if (event.getGroup() !== DistantWorldConfig.group) return;
-        this.cancelDisabledApproach();
-        this.previewLimit = this.requestedPreviewLimit();
-        this.nextCatalog = 0; this.actors = []; this.publish();
+        const key = event.getKey();
+        if (key === "deferredActions") this.cancelDisabledApproach();
+        if (key === "distance" || key === "npcDistance" || key === "npcDensity" || key === "npcs" || key === "performanceMode"
+            || Object.values(scalingOptions).some(({ toggle, floor }) => key === toggle || key === floor)) {
+            this.performance.reset();
+            this.retainReducedSceneryUntil = undefined;
+            this.visibleDensity = undefined;
+        }
+        if (key === "distance" || key === "performanceMode" || key === "scaleTerrain" || key === "terrainFloor" || key === "memoryBudget") {
+            this.trimOffscreenScenery = false;
+            this.trimBelowSince = undefined;
+        }
+        if (key === "npcs" && !this.config.npcs()) this.approach.cancel(undefined, true);
+        if (key === "distance" || key === "npcDistance" || key === "npcs") {
+            this.nextCatalog = Math.min(this.nextCatalog, performance.now() + 750);
+        }
+        if (key === "distance" || key === "npcDistance" || key === "npcDensity" || key === "npcs" || key === "npcLimit") {
+            this.actors = [];
+            this.eligible = 0;
+        }
+        this.publish();
     }
     private cancelDisabledApproach(): void {
         if (this.config.deferredActions()) return;
         this.pendingResolve = undefined;
-        if (this.approach.intent) this.approach.cancel("Approach and interact disabled.", true);
+        const intent = this.approach.intent;
+        if (intent?.action || intent?.examine) this.approach.cancel("Interaction on arrival disabled.", true);
     }
     onMenuOptionClicked(action: MenuActionData): boolean {
         const opcode = action.opcode >= MENU_ACTION_DEPRIORITIZE_OFFSET
@@ -206,83 +319,139 @@ export class DistantWorldPlugin extends Plugin {
         this.bindCanvas();
         const player = this.player();
         const context = player ? `${player.plane}:${player.x >> 6}:${player.y >> 6}` : "unavailable";
-        if (context !== this.context) {
+        const contextChanged = context !== this.context;
+        if (contextChanged) {
             const previous = this.context;
             this.context = context; this.nextCatalog = 0; this.actors = [];
             // Walking over a region boundary keeps its route. Planes and submaps cancel it.
             if (!player || previous.split(":")[0] !== context.split(":")[0]) this.reset();
         }
         if (!player) {
-            const status = "Unavailable in instances, boat decks or while logged out.";
-            if (this.status !== status) { this.status = status; this.publish(); }
+            this.performance.resetSample();
+            this.trimBelowSince = undefined;
+            if (contextChanged || now >= this.nextBudget) {
+                this.nextBudget = now + 1000;
+                this.publish();
+            }
             return;
         }
-        if (now - this.catalogAt > 8000) {
-            // Do not repeatedly erase a partially received first catalog between network pages.
-            if (this.world.request >= 0) this.world.clear();
-            if (!this.serverUnavailable) this.status = "Scenery active. Waiting for public NPC data from the DistantWorld server plugin.";
-        }
+        const budgetDue = now >= this.nextBudget;
+        if (budgetDue) this.nextBudget = now + 1000;
+        if (!this.world.supported) this.trimBelowSince = undefined;
+        const performanceChanged = this.world.supported && this.updatePerformance(now);
+        if (performanceChanged) this.nextCatalog = Math.min(this.nextCatalog, now + 750);
         if (now >= this.nextCatalog) {
             this.catalogRequest = ++this.nonce; this.nextCatalog = now + 3000;
-            const maps = this.client.renderer?.mapManager.visibleMaps.slice(0, 1024).map(map => (map.mapX << 8) | map.mapY);
-            send({ type: "plugin_message", payload: { channel: CHANNEL, data: {
-                type: "catalog", request: this.catalogRequest, revision: this.world.revision, radius: this.previewDistance(), maps,
-            } } });
+            let radius = this.config.npcs() ? this.previewDistance() : 0;
+            if (this.approach.intent) radius = Math.max(radius, this.world.viewDistance);
+            const maps = radius > 0
+                ? this.client.renderer?.mapManager.visibleMaps.slice(0, 1024).map(map => (map.mapX << 8) | map.mapY)
+                : undefined;
+            send({ type: "plugin_message", payload: { channel: CHANNEL, data: { type: "catalog", request: this.catalogRequest, revision: this.world.revision, radius, maps } } });
         }
-        if (now >= this.nextBudget) { this.nextBudget = now + 1000; this.budget(now); this.publish(); }
+        if (now - this.catalogAt > 8000) {
+            if (this.world.request >= 0) this.world.expireCatalog();
+            if (!this.serverUnavailable) this.approachStatus = undefined;
+        }
         this.buildActors(player, now);
         this.approach.tick(this.world.viewDistance);
+        if (budgetDue || contextChanged || performanceChanged) this.publish();
     }
-    private budget(now: number): void {
-        const stats = this.client.renderer?.stats;
-        const frame = stats?.frameTimeJs ?? 0;
-        // Scenery memory pressure must not silently erase NPCs on otherwise fast frames.
-        this.npcPressure = frame > 28 ? this.npcPressure + 1 : 0;
-        if (this.npcPressure >= 3) {
-            this.previewLimit = Math.max(16, Math.floor(this.previewLimit / 2)); this.poseInterval = 200;
-            this.npcPressure = 0; this.lastPreviewGrowth = now;
-        } else if (now - this.lastPreviewGrowth > 5000 && frame < 20) {
-            this.previewLimit = Math.min(this.requestedPreviewLimit(), this.previewLimit + 32);
-            this.poseInterval = 100; this.lastPreviewGrowth = now;
+    private updatePerformance(now: number): boolean {
+        const renderer = this.client.renderer;
+        if (this.performanceRenderer !== renderer) {
+            this.performanceRenderer = renderer;
+            this.performance.resetSample();
+            this.trimOffscreenScenery = false;
+            this.trimBelowSince = undefined;
         }
-        // External graphics plugins own distance, LOD, fog and scenery memory decisions.
-        if (this.sceneryOwner()) { this.pressure = 0; return; }
-        const requested = clamp(Number(this.config.distance()), 128, 1024);
-        const bytes = clamp(Number(this.config.memoryBudget()), 64, 512) * 1048576;
-        this.pressure = (stats?.geometryGpuBytes ?? 0) > bytes || frame > 28 ? this.pressure + 1 : 0;
-        if (this.pressure >= 3) { this.effective = Math.max(96, this.effective - 64); this.pressure = 0; this.lastGrowth = now; }
-        else if (now - this.lastGrowth > 5000 && frame < 20 && (stats?.geometryGpuBytes ?? 0) < bytes * .75
-            && !this.client.renderer?.mapManager.loadingMapIds.size) {
-            this.effective = Math.min(requested, this.effective + 32); this.lastGrowth = now;
+        if (!renderer || renderer.running === false || this.config.performanceMode() === "off"
+            || renderer.shouldPauseAdaptiveQuality?.(now)
+            || (typeof document !== "undefined" && document.hidden)) {
+            this.performance.resetSample();
+            this.trimBelowSince = undefined;
+            return false;
         }
-        this.effective = Math.min(this.effective, requested);
+        const { stats } = renderer;
+        const geometryMiB = stats.geometryGpuBytes / 1048576;
+        const memoryBudget = this.getNumber("memoryBudget");
+        const geometryAtBudget = geometryMiB >= memoryBudget;
+        const owner = this.sceneryOwner();
+        const terrainFloor = this.scalingFloor("distance");
+        const canTrim = !owner && terrainFloor !== undefined;
+        const wasTrimming = this.trimOffscreenScenery;
+        if (canTrim && geometryAtBudget) this.trimOffscreenScenery = true;
+        // Leave room for the warm ring to rebuild without immediately hitting the budget again.
+        if (canTrim && this.trimOffscreenScenery && geometryMiB < memoryBudget * OFFSCREEN_TRIM_RECOVERY_RATIO) {
+            this.trimBelowSince ??= now;
+            if (now - this.trimBelowSince >= OFFSCREEN_TRIM_RECOVERY_MS) {
+                this.trimOffscreenScenery = false;
+                this.trimBelowSince = undefined;
+            }
+        } else this.trimBelowSince = undefined;
+        const trimChanged = wasTrimming !== this.trimOffscreenScenery;
+        if (geometryAtBudget) this.retainReducedSceneryUntil = undefined;
+        const fps = this.performance.measureFps(now, stats.frameCount, stats.lastFrameTime);
+        if (fps === undefined) return trimChanged;
+        const distance = this.terrainDistance(owner);
+        const ranges: ScalingRanges = {};
+        const requestedDistance = this.getNumber("distance");
+        if (!owner && terrainFloor !== undefined) ranges.distance = { maximum: requestedDistance, floor: terrainFloor };
+        const showNpcs = this.config.npcs();
+        if (showNpcs) {
+            const npcDistanceFloor = this.scalingFloor("npcDistance");
+            if (npcDistanceFloor !== undefined) ranges.npcDistance = {
+                maximum: this.getNumber("npcDistance"), floor: npcDistanceFloor,
+            };
+            if (this.scalingFloor("npcLimit") !== undefined) ranges.density = this.requestedDensity();
+        }
+        const changed = this.performance.updateFps(now, fps, this.getNumber("targetFps"), this.getNumber("minimumFps"), stats.frameBudgetMs,
+            ranges, {
+                npcDistance: showNpcs ? this.previewDistance(distance) : 0,
+                handoff: this.world.viewDistance + 3,
+                geometryAtBudget,
+                terrainSettled: !renderer.mapManager.hasPendingVisibleMapLoads(stats.frameCount),
+                eligiblePreviews: showNpcs && this.world.request >= 0 && now - this.catalogAt <= 8000
+                    ? this.eligible : undefined,
+            });
+        if (changed && !owner && !geometryAtBudget && !this.trimOffscreenScenery && this.terrainDistance() < distance) {
+            // Keep ready geometry available for the retry, including its backoff.
+            this.retainReducedSceneryUntil = Math.max(now, this.performance.nextRecoveryAt) + REDUCED_SCENERY_RETENTION_MS;
+        }
+        return changed || trimChanged;
     }
     private buildActors(player: Tile, now: number): void {
-        if (!this.config.npcs() || !this.world.supported || now - this.catalogAt > 8000) { this.actors = []; this.eligible = 0; this.poses.clear(); this.motion.clear(); return; }
+        const active = this.config.npcs() && this.world.supported && now - this.catalogAt <= 8000;
+        const previewLimit = active ? this.getNumber("npcLimit") : 0;
+        const distance = previewLimit > 0 ? this.previewDistance() : 0;
+        if (distance <= this.world.viewDistance + 3) {
+            this.actors = []; this.eligible = 0; this.visibleDensity = undefined; this.poses.clear(); this.motion.clear(); return;
+        }
         const maps = this.client.renderer?.mapManager.visibleMaps;
-        const loaded = maps ? new Set(maps.map(map => `${map.mapX}:${map.mapY}`)) : undefined;
+        const loaded = maps ? new Set(maps.map(map => (map.mapX << 8) | map.mapY)) : undefined;
         const scene = this.client.sceneGeometry, canvas = this.client.renderer?.canvas;
+        const allowed = (x: number, y: number) => {
+            const tiles = Math.max(Math.abs(x - player.x), Math.abs(y - player.y));
+            return tiles > this.world.viewDistance + 3 && tiles <= distance;
+        };
         const sample = { x: 0, y: 0 };
         const priorityOf = (spawn: DistantSpawn) => {
             sample.x = spawn.x + .5; sample.y = spawn.y + .5;
             this.motion.position(spawn.key, now, sample);
             const { x, y } = sample;
-            if (loaded && !loaded.has(`${Math.floor(x) >> 6}:${Math.floor(y) >> 6}`)) return 2;
+            if (loaded && !loaded.has(((Math.floor(x) >> 6) << 8) | (Math.floor(y) >> 6))) return;
             if (!scene || !canvas?.width || !canvas.height) return 0;
             const h = scene.tileHeight(x, y, spawn.plane);
             const foot = scene.worldToScreen(x, h, y), head = scene.worldToScreen(x, h - 6, y);
-            if (!foot || !head) return 1;
+            if (!foot || !head) return;
             const pad = 24;
             return Math.max(foot[0], head[0]) >= -pad && Math.min(foot[0], head[0]) <= canvas.width + pad
-                && Math.max(foot[1], head[1]) >= -pad && Math.min(foot[1], head[1]) <= canvas.height + pad ? 0 : 1;
+                && Math.max(foot[1], head[1]) >= -pad && Math.min(foot[1], head[1]) <= canvas.height + pad ? 0 : undefined;
         };
-        const priorities = new Map<string, number>();
-        const visible = this.world.visible(player, this.previewDistance(), MAX_DISTANT_SPAWNS, index => {
+        const visible = this.world.visible(player, distance, MAX_DISTANT_SPAWNS, index => {
             const ecs = this.client.npcEcs.getEcsIdForServer(index);
             return ecs !== undefined && this.client.npcEcs.isActive(ecs) && this.client.npcEcs.isLinked(ecs);
-        }, spawn => {
-            const priority = priorityOf(spawn); priorities.set(spawn.key, priority); return priority;
-        });
+        }, priorityOf);
         // A walking real NPC may enter range before the next catalog response links its index.
         // Suppression may hide a preview; it never selects an interaction target.
         const live: { typeId: number; x: number; y: number; plane: number }[] = [];
@@ -293,7 +462,7 @@ export class DistantWorldPlugin extends Plugin {
             if (typeId !== undefined) live.push({ typeId, x: this.client.npcEcs.getWorldX(id) / 128, y: this.client.npcEcs.getWorldY(id) / 128, plane: this.client.npcEcs.getLevel(id) });
         }
         // Reject unloaded/off-screen bodies before asking either renderer to build a model or pose.
-        const eligible = visible.filter(spawn => priorities.get(spawn.key) === 0).filter(spawn => {
+        const eligible = visible.filter(spawn => {
             let nearest = -1, distance = Infinity;
             live.forEach((npc, index) => {
                 const d = npc.typeId === spawn.typeId ? distanceTo(npc, spawn) : Infinity;
@@ -304,8 +473,10 @@ export class DistantWorldPlugin extends Plugin {
             return false;
         });
         this.eligible = eligible.length;
-        const selected = eligible.slice(0, Math.min(this.previewLimit, this.requestedPreviewLimit()));
-        const poseTime = Math.floor(now / this.poseInterval) * this.poseInterval;
+        const { selected, density } = selectDistantSpawns(eligible, previewLimit, this.npcDensity(), this.requestedDensity(),
+            this.scalingFloor("npcLimit") ?? 0);
+        this.visibleDensity = density;
+        const poseTime = Math.floor(now / POSE_INTERVAL_MS) * POSE_INTERVAL_MS;
         const types = new Map<number, NonNullable<ReturnType<typeof getEffectiveNpcType>>>();
         for (const spawn of selected) {
             if (types.has(spawn.typeId)) continue;
@@ -324,13 +495,11 @@ export class DistantWorldPlugin extends Plugin {
         const sequences = new Map([...types].map(([id, type]) => [id, {
             idle: type.getIdleSeqId(this.client.basTypeLoader), walk: type.getWalkSeqId(this.client.basTypeLoader),
         }]));
-        const outsideLocalRange = (x: number, y: number) => Math.max(Math.abs(x - player.x), Math.abs(y - player.y)) > this.world.viewDistance + 3;
         for (const spawn of selected) {
             const type = types.get(spawn.typeId);
             if (!type) continue;
             const { idle, walk } = sequences.get(spawn.typeId)!;
-            const movement = this.motion.advance(spawn, Math.max(1, type.size), walk >= 0 && walk !== idle, now, flags,
-                outsideLocalRange);
+            const movement = this.motion.advance(spawn, Math.max(1, type.size), walk >= 0 && walk !== idle, now, flags, allowed);
             const seqId = movement.moving && walk >= 0 ? walk : idle;
             const key = `${spawn.typeId}:${seqId}`;
             groups.set(key, { seqId }); actorPoses.set(spawn.key, key);
@@ -339,7 +508,7 @@ export class DistantWorldPlugin extends Plugin {
         for (const key of this.poses.keys()) if (!groups.has(key)) this.poses.delete(key);
         // Bound animation work, not which types exist. Walking and idle actors share separate poses.
         const ids = [...groups.keys()];
-        const updates = Math.min(this.poseInterval > 100 ? MAX_POSE_UPDATES / 2 : MAX_POSE_UPDATES, ids.length);
+        const updates = Math.min(MAX_POSE_UPDATES, ids.length);
         for (let i = 0; i < updates; i++) {
             const id = ids[(this.poseCursor + i) % ids.length], { seqId } = groups.get(id)!;
             let frame = 0;
@@ -366,16 +535,12 @@ export class DistantWorldPlugin extends Plugin {
             this.world.clear(); this.actors = []; this.eligible = 0; this.poses.clear(); this.motion.clear();
             this.approach.cancel(undefined, true); this.pendingResolve = undefined;
             this.serverUnavailable = true;
-            this.status = "NPC previews unavailable: the connected world has not loaded the DistantWorld server plugin.";
             this.publish(); return;
         }
         if (this.world.accept(data, this.catalogRequest)) {
             if (data.type === "catalog") this.motion.retain(this.world.spawns);
             this.serverUnavailable = false;
             this.catalogAt = performance.now();
-            if (!this.approach.intent || !this.world.supported) {
-                this.status = this.world.supported ? "Public spawn previews. Their live state is known only when in range." : "Previews are unavailable in this map.";
-            }
             if (!this.world.supported) { this.actors = []; this.approach.cancel(undefined, true); }
             this.publish(); return;
         }
@@ -410,7 +575,7 @@ export class DistantWorldPlugin extends Plugin {
         send({ type: "plugin_message", payload: { channel: CHANNEL, data: { type: "resolve", request, key: intent.spawn.key } } });
     }
     transformMenuEntries(entries: SimpleMenuEntry[], context: MenuTransformContext): SimpleMenuEntry[] {
-        if (context.surface !== "world" || !this.config.deferredActions() || !this.player() || !this.actors.length
+        if (context.surface !== "world" || !this.config.npcs() || !this.player() || !this.actors.length
             || !entries.some(row => row.opcode !== MenuOpcode.Cancel && row.option !== "Cancel")) return entries;
         const mouseX = this.client.inputManager.getInteractionMouseX(), mouseY = this.client.inputManager.getInteractionMouseY();
         const scene = this.client.sceneGeometry;
@@ -432,6 +597,8 @@ export class DistantWorldPlugin extends Plugin {
         const type = getEffectiveNpcType(this.client, spawn.typeId);
         if (!type) return entries;
         const normal: SimpleMenuEntry[] = [], low: SimpleMenuEntry[] = [], examine: SimpleMenuEntry[] = [];
+        const showEntityOptions = this.client.minimenuBlockModes?.[MINIMENU_BLOCK_ENTITY] !== 0;
+        const interactOnArrival = this.config.deferredActions();
         const makeRow = (option: string, intent: ApproachIntent): SimpleMenuEntry => ({
             option,
             target: `${osrsTargetLabel({ option, targetName: spawn.name, targetType: MenuTargetType.NPC,
@@ -441,7 +608,8 @@ export class DistantWorldPlugin extends Plugin {
             targetType: MenuTargetType.NPC, targetId: type.id, cosmeticNpcKey: spawn.key,
             opcode: MenuOpcode.Custom, deprioritized: true,
             onClick: (gx, gy, context) => {
-                if (context?.source !== "menu" || !this.config.deferredActions()) return;
+                if (context?.source !== "menu" || !this.config.npcs() || !this.player()
+                    || ((intent.action || intent.examine) && !this.config.deferredActions())) return;
                 // Custom preview rows bypass the native world-entry handler. Reuse
                 // its cached click sprites immediately, before asynchronous routing.
                 const renderer = this.client.renderer as unknown as ClickFeedbackHost & { interactionHost?: ClickFeedbackHost };
@@ -449,12 +617,14 @@ export class DistantWorldPlugin extends Plugin {
                 const xy = gx !== undefined && gy !== undefined ? { sx: gx, sy: gy } : host?.toGLClickXY?.();
                 if (xy && closest) host?.spawnClickCross?.(
                     { tileX: Math.floor(closest.x), tileY: Math.floor(closest.y), plane: closest.plane },
-                    xy, "red",
+                    xy, intent.action || intent.examine ? "red" : "yellow",
                 );
                 void this.approach.begin(intent);
             },
         });
-        if (this.client.minimenuBlockModes?.[MINIMENU_BLOCK_ENTITY] !== 0) {
+        if (!interactOnArrival && showEntityOptions) {
+            normal.push(makeRow("Walk to", { spawn }));
+        } else if (showEntityOptions) {
             // Display order matches the world menu: Attack, then cache slots 0..4.
             const options = getNpcMenuOptions(type).sort((a, b) => Number(b.isAttack) - Number(a.isAttack) || a.actionIndex - b.actionIndex);
             for (const { option, actionIndex, isAttack } of options) {
@@ -466,7 +636,7 @@ export class DistantWorldPlugin extends Plugin {
                 (deprioritized ? low : normal).push(row);
             }
         }
-        if (this.client.minimenuBlockModes?.[MINIMENU_BLOCK_EXAMINE] !== 0) {
+        if (interactOnArrival && this.client.minimenuBlockModes?.[MINIMENU_BLOCK_EXAMINE] !== 0) {
             examine.push(makeRow("Examine", { spawn, examine: true }));
         }
         const last = entries.at(-1);

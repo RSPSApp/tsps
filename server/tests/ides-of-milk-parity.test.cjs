@@ -237,7 +237,7 @@ test('leaving a post-quest fight restores the cow-field gates so Brutus can be r
   const h = harness(), p = player(); h.quest.setStage(p, 22);
   h.action(p, N.BULL, 'mKQNRL'); h.tick(4);
   assert.equal(h.eventCounts.get('ides-of-milk:brutus-spawn'), 1, 'post-quest release starts an achievement encounter');
-  h.hooks.onObjectInteraction[0]({ player: p, objectId: O.GATE_323 });
+  h.hooks.onObjectInteraction[0]({ player: p, objectId: O.GATE_323, clickType: 2 });
   assert.equal(p.getArea(), null, 'the exit gate ends the private field');
   assert.deepEqual(p.objectsSent.slice(-4).map(object => [object.getId(), object.getLocation().getX(), object.getLocation().getY(), object.getFace()])
     .sort((a, b) => a[0] - b[0]),
@@ -307,7 +307,7 @@ test('private gates hide moved world leaves and restore the current world state 
       : [[O.GATE_20, 3253, 3267, 0], [O.GATE_18, 3253, 3266, 0]], 'entry hides the leaves at their current world tiles');
     open = openOnExit; p.objectsRemoved.length = 0;
     if (logout) h.hooks.onPlayerLogout[0]({ player: p });
-    else h.hooks.onObjectInteraction[0]({ player: p, objectId: O.GATE_323 });
+    else h.hooks.onObjectInteraction[0]({ player: p, objectId: O.GATE_323, clickType: 2 });
     assert.equal(p.getArea(), null);
     assert.deepEqual(p.objectsSent.slice(0, 4).map(object => object.getId()), [O.GATE_319, O.GATE_322, O.GATE_20, O.GATE_18],
       'first replace the private identities with their map identities');
@@ -364,15 +364,44 @@ test('the bull tag has one game message and one continued message box', () => {
   assert.equal(h.action(p, N.BULL, 'fc4Kit').handled, true);
 });
 
-test('lamp offers only combat skills including Prayer and rejects forged noncombat confirmations', () => {
+test('lamp uses the captured chat menus, confirmation and wish statement (105374)', () => {
   const h = harness(), p = player(); h.quest.setStage(p, 22); p.lamp = {};
-  let request; h.api.onCustomEvent('xpreward:open', value => { request = value; });
   h.item(p, I.MAGIC_LAMP, 'Rub', p.lamp, 0);
-  assert.ok(request.skills.includes(core.Skill.PRAYER)); assert.ok(!request.skills.includes(core.Skill.COOKING));
-  assert.equal(request.onConfirm(core.Skill.COOKING, 'Cooking'), null); assert.equal(p.xp, undefined);
-  assert.match(request.onConfirm(core.Skill.PRAYER, 'Prayer'), /1,000 Prayer experience/);
+  const first = h.prompts.at(-1);
+  assert.equal(first[1], 'Choose the skill you wish to gain XP in.');
+  assert.deepEqual(first.slice(2).filter((_, i) => i % 2 === 0), ['Attack.', 'Strength.', 'Defence.', 'Ranged.', 'More options...']);
+  first[11]();
+  const second = h.prompts.at(-1);
+  assert.deepEqual(second.slice(2).filter((_, i) => i % 2 === 0), ['Magic.', 'Hitpoints.', 'Prayer', 'Previous options...']);
+  second[7]();
+  const confirm = h.prompts.at(-1);
+  assert.equal(confirm[1], 'Use the lamp to receive 1,000 Prayer experience?');
+  confirm[5](); assert.equal(p.xp, undefined, 'No keeps the lamp');
+  h.item(p, I.MAGIC_LAMP, 'Rub', p.lamp, 0); h.prompts.at(-1)[3]();
+  h.prompts.at(-1)[3]();
   assert.equal(p.xp, 1000); assert.equal(p.varbits.get(20110), 1); assert.equal(p.lamp, null);
-  assert.equal(request.onConfirm(core.Skill.PRAYER, 'Prayer'), null); assert.equal(p.xp, 1000);
+  h.prompts.at(-1)[3](); assert.equal(p.xp, 1000, 'a stale confirmation cannot award twice');
+});
+
+test('postquest release, entry, ring and leave lines follow 105374', () => {
+  const h = harness(), p = player(); h.quest.setStage(p, 22);
+  h.hooks.onObjectInteraction?.forEach(handler => handler({ player: p, objectId: O.GATE_319, option: 'Release' }));
+  const release = h.prompts.at(-1);
+  assert.equal(release[1], 'Release Brutus?');
+  assert.deepEqual(release.slice(2).filter((_, i) => i % 2 === 0), ['Yes.', "Yes, and don't ask again.", 'No.']);
+  release[3](); h.tick(2);
+  assert.equal(h.npcs.length, 1);
+  const arena = p.getArea();
+  assert.equal(arena.getMusicTrack(p), 859, 'Boss Moosic while Brutus is in the field');
+  h.hooks.onNpcDeath[0]({ killer: p, npc: h.npcs[0] });
+  assert.equal(arena.getMusicTrack(p), 859, 'Boss Moosic stays between bulls (105374 ticks 1610-1632)');
+  const ring = { player: p, approaching: false };
+  h.emit('ides-of-milk:cowbell-ring', ring); assert.equal(ring.approaching, true);
+  h.hooks.onObjectInteraction?.forEach(handler => handler({ player: p, objectId: O.GATE_323, clickType: 1 }));
+  const leave = h.prompts.at(-1);
+  assert.equal(leave[1], 'Are you sure you want to leave?');
+  assert.ok(p.getArea(), 'still in the field until Yes');
+  leave[3](); assert.equal(p.getArea(), null);
 });
 
 test('simultaneous bulls choose their own next attack and cooldown before its animation starts', () => {

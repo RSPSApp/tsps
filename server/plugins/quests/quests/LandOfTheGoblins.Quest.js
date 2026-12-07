@@ -18,9 +18,9 @@
  * Stages (varbit 13599):
  *   0  not started (talk to Grubfoot by the Dorgesh-Kaan mine entrance)
  *   2  agreed to take Grubfoot into the city
- *   4  Grubfoot's dream cutscene played in Oldak's lab
- *   6  Grubfoot left for Goblin Village
- *   8  ready to travel to the secret temple (Oldak teleports the pair)
+ *   4  asked Grubfoot about his new dream in Oldak's lab (the dream cutscene plays)
+ *   6  the dream cutscene ended
+ *   8  Grubfoot left for Goblin Village (Oldak asks whether the pair is ready to leave)
  *   10 Oldak teleported the player and Zanik to the Goblin Cave (temple entrance)
  *   12 the temple guards refused a human entry
  *   14 the Makeover Mage was asked about becoming a goblin
@@ -56,8 +56,10 @@
  * Gaps / approximations:
  *  - The Goblin Cave map exists (the chamber around 2617,9797 and guards at 2580,9852
  *    are walkable), so the cave is entered (loc 2, mcannoncave, played by LocTeleports as
- *    captured) and walked normally. The temple staircase loc is absent from this cache (MapObjects is empty
- *    at 2581,9853), so accepting the guards moves the player inside the temple.
+ *    captured) and walked normally. The temple staircase (loc 43261 at 2581,9852) takes a goblin
+ *    the guards have named down to 3744,4305 as rsprox 1694 does: step onto 2581,9851, face the
+ *    stairs, fade, land four ticks later. The continue on the guards' "You go into temple now"
+ *    starts the same descent.
  *  - Goblin form uses the supported player appearance transform
  *    (setNpcTransformationId with the six lotg unarmoured goblins), the type varbit and
  *    transform graphic/animation. Sunlight/combat reversal and the custom name chathead
@@ -67,9 +69,9 @@
  *    mage's LOTG conversation is started when the player enters his house at stage 12
  *    and the whitefish is caught by using a raw slimy eel on the Hemenster fishing
  *    spots (FishingContest owns their Bait option).
- *  - Grubfoot's follower walk is talk-driven: he is teleported to the lab when the
- *    player enters the city; the walk-in cutscene lines and the pet-following lines
- *    are not simulated (pet conditions answer false).
+ *  - Grubfoot's follower walk is talk-driven: he is moved to the lab when the player
+ *    talks to Zanik or Oldak there; the walk-in cutscene lines and the pet-following
+ *    lines are not simulated (pet conditions answer false).
  *  - Temple/enclave NPC ids and tiles come from the RSProx 1694 actor adds, cross-checked
  *    against Quest Helper's guard/priest names (the ids are not sequential by tribe).
  *    Each tribe's priest/guard pair stands in its enclave. The Preacher's sermon has no
@@ -88,7 +90,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { loadTranscripts, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
 
   const PAGE = "Land of the Goblins";
@@ -132,13 +134,13 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const GOBLIN_TRANSFORM_ANIMATION = 9286;
   const GOBLIN_TYPE_ATTRIBUTE = "land-of-the-goblins:goblin-type";
   const MIGRATION_ATTRIBUTE = "land-of-the-goblins:migration";
-  const MIGRATION_VERSION = 2;
+  const MIGRATION_VERSION = 3;
   const GOBLIN_CAVE_TILE = { x: 2617, y: 9797 };
 
   const STAGE_STARTED = 2;
   const STAGE_CUTSCENE = 4;
-  const STAGE_ZANIK_TALK = 6;
-  const STAGE_CITY = 8;
+  const STAGE_DREAM_OVER = 6;
+  const STAGE_GRUBFOOT_LEFT = 8;
   const STAGE_CAVE = 10;
   const STAGE_REFUSED = 12;
   const STAGE_MAGE = 14;
@@ -169,7 +171,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const CRYPT_ATTRIBUTE = "quest.land_of_the_goblins.crypt";
 
   const BIT_FOLLOWING = 1 << 0;
-  const BIT_MET_ZANIK = 1 << 1;
+  // 1 << 1 is set in older saves (the first talk with Zanik): do not reuse it.
+  // Grubfoot left; set only in older saves, read by migrateSave.
   const BIT_GRUBFOOT_LEFT = 1 << 2;
   const BIT_GUARDS_REFUSED = 1 << 3;
   const BIT_ASKED_OLDAK = 1 << 4;
@@ -301,6 +304,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const DORGESH_KAAN_SPHERE_ITEM_ID = ItemIdentifiers.DORGESH_KAAN_SPHERE; // 10972
   const LAW_RUNE_ITEM_ID = ItemIdentifiers.LAW_RUNE; // 563
   const MOLTEN_GLASS_ITEM_ID = ItemIdentifiers.MOLTEN_GLASS; // 1775
+  const NOTED_MOLTEN_GLASS_ITEM_ID = ItemIdentifiers.MOLTEN_GLASS_2; // 1776
+  const GOBLIN_VILLAGE_SPHERE_ITEM_ID = ItemIdentifiers.GOBLIN_VILLAGE_SPHERE; // 11060
+  const PLAIN_OF_MUD_SPHERE_ITEM_ID = ItemIdentifiers.PLAIN_OF_MUD_SPHERE; // 26577
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
   const FISHING_ROD_ITEM_ID = ItemIdentifiers.FISHING_ROD; // 307
   const RAW_SLIMY_EEL_ITEM_ID = ItemIdentifiers.RAW_SLIMY_EEL; // 3379
@@ -350,7 +356,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const BLACK_MUSHROOMS_OBJECT_ID = ObjectIdentifiers.BLACK_MUSHROOMS; // 6311, Pick (black dye)
   const STRANGE_BOX_OBJECT_ID = ObjectIdentifiers.STRANGE_BOX; // 43246, Open
   const CRYPT_GATE_OBJECT_ID = ObjectIdentifiers.GATE_231; // 43278, Open
+  /** Goblin Cave staircase down to the Temple of Tribes (rsprox 1694, revision 226, ticks 1649-1672). */
+  const TEMPLE_STAIRCASE_OBJECT_ID = ObjectIdentifiers.STAIRS_243; // 43261, Climb-down
   const QUEST_OBJECT_IDS = new Set([
+    TEMPLE_STAIRCASE_OBJECT_ID,
     SPHERE_CRATE_OBJECT_ID,
     ARMOUR_CRATE_OBJECT_ID,
     TEMPLE_DOOR_OBJECT_ID,
@@ -395,6 +404,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const CUTSCENE_START_ACTION_ID = "FS_LnE";
   const DREAM_CUTSCENE_START_ACTION_ID = "zSUlVq";
   const DREAM_CUTSCENE_END_ACTION_ID = "YUdQ2P";
+  // Ticks from the dream cutscene's end to the player's "So... What's Yu'biusk?" (rsprox 1694 ticks 509-516).
+  const DREAM_QUESTION_DELAY = 7;
   const ARRIVE_YUBIUSK_ACTION_ID = "UszKmx";
   const BOX_SUCKED_ACTION_ID = "Eh5lL0";
   const BOX_PLAYER_PORTAL_ACTION_ID = "oeHSHw";
@@ -423,14 +434,21 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const GRUBFOOT_LAB_TILE = { x: 2702, y: 5369 };
   const GRUBFOOT_VILLAGE_TILE = { x: 2957, y: 3514 };
   const ZANIK_LAB_TILE = { x: 2703, y: 5366 };
-  const ZANIK_CAVE_TILE = { x: 2617, y: 9797 };
+  /** Where Zanik arrives with the player, facing west (rsprox 1694, revision 226, tick 569). */
+  const ZANIK_CAVE_TILE = { x: 2611, y: 9807 };
   const ZANIK_PRISON_TILE = { x: 3755, y: 4340 };
   const ENTRANCE_GUARD_TILES = [
     { x: 2580, y: 9852 },
     { x: 2582, y: 9852 },
   ];
   const CAVE_TELEPORT_TILE = GOBLIN_CAVE_TILE;
+  /** Where Oldak's free trip lands (rsprox 1694, revision 226, tick 569). */
+  const OLDAK_TRIP_TILE = { x: 2610, y: 9807 };
   const TEMPLE_INSIDE_TILE = { x: 3744, y: 4306 };
+  /** The staircase walk stops on this tile, facing the stairs to the north (rsprox 1694, ticks 985 and 1669). */
+  const TEMPLE_STAIRS_TILE = { x: 2581, y: 9851 };
+  /** Where the staircase lands in the temple (rsprox 1694, ticks 988 and 1672). */
+  const TEMPLE_ARRIVAL_TILE = { x: 3744, y: 4305 };
   const HIGH_PRIEST_TILE = { x: 3744, y: 4326 };
   const PREACHER_TILE = { x: 3748, y: 4317 };
   // Temple spawn tiles are the capture 1694 actor adds (not the Quest Helper
@@ -482,8 +500,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const REQUIREMENTS_MESSAGE =
     "You must complete Another Slice of H.A.M. and Fishing Contest, and have 38 Agility, " +
     "40 Fishing, 45 Thieving and 48 Herblore to start this quest.";
-  const OLDAK_MATERIALS_HINT =
-    "Oldak needs two law runes and a piece of molten glass to make a moving-over-distance sphere.";
   const PHARMAKOS_MESSAGE =
     "You shouldn't just go picking berries from bushes that don't belong to you.";
 
@@ -565,7 +581,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   /** The powered staves' wording for a preset copy (Presets.PvpMode tags them untradeable, unbankable and preset). */
   const PRESET_TEXT = "Preset items cannot be used for this.";
   const restricted = (item) => !!item && (item.isPresetItem?.() === true || item.isUntradeable?.() === true || item.isUnbankable?.() === true);
-  /** Plain copies only: a preset law rune never pays for a fresh, tradeable sphere. */
+  /** Plain copies only: a preset law rune or molten glass never pays Oldak. */
   const plainHeld = (player, itemId) => {
     const items = player.getInventory().getItems?.();
     // A container without slots (a test stand-in) holds no preset copies.
@@ -642,17 +658,15 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     return banks.reduce((total, bank) => total + Number(bank?.getAmount?.(itemId) ?? 0), 0);
   }
 
-  function hasOldakMaterials(player) {
-    return plainHeld(player, LAW_RUNE_ITEM_ID) >= 2 && plainHeld(player, MOLTEN_GLASS_ITEM_ID) >= 1;
-  }
-
   /**
-   * Any copies, preset ones too: Oldak's "has the materials" branch then reaches the paid teleport,
-   * whose payForTeleport says "Preset items cannot be used for this." rather than sending the player
-   * off to fetch runes and glass they already hold.
+   * Any copies, noted glass and preset ones too: Oldak's "has the materials" branch then reaches the
+   * paid trip, which says "Preset items cannot be used for this." rather than sending the player off
+   * to fetch runes and glass they already hold.
    */
   function holdsOldakMaterials(player) {
-    return held(player, LAW_RUNE_ITEM_ID, 2) && held(player, MOLTEN_GLASS_ITEM_ID, 1);
+    const inventory = player.getInventory();
+    return held(player, LAW_RUNE_ITEM_ID, 2)
+      && inventory.getAmount(MOLTEN_GLASS_ITEM_ID) + inventory.getAmount(NOTED_MOLTEN_GLASS_ITEM_ID) >= 1;
   }
 
   function wornBodyId(player) {
@@ -737,22 +751,23 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     return npc;
   }
 
-  function spawnTracked(player, key, npcId, tile, wanderRadius = 0) {
+  function spawnTracked(player, key, npcId, tile, wanderRadius = 0, face) {
     const npc = api.spawnNpc({
       id: npcId,
       x: tile.x,
       y: tile.y,
       z: 0,
       wanderRadius,
+      face,
       owner: player,
       ownerOnly: true,
     });
     return trackNpc(player, key, npc);
   }
 
-  function moveTracked(player, key, npcId, tile, wanderRadius = 0) {
+  function moveTracked(player, key, npcId, tile, wanderRadius = 0, face) {
     const npc = tracked(player).get(key);
-    if (!npc) return spawnTracked(player, key, npcId, tile, wanderRadius);
+    if (!npc) return spawnTracked(player, key, npcId, tile, wanderRadius, face);
     const location = npc.getLocation();
     if (location.getX() !== tile.x || location.getY() !== tile.y || location.getZ() !== 0) {
       npc.moveTo(new Location(tile.x, tile.y, 0));
@@ -800,6 +815,80 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     pollGuardPass(player, token, 4);
   }
 
+  /**
+   * rsprox 1694: the player steps onto the staircase tile (2581,9851), faces the stairs (north,
+   * angle 1024), the screen fades (clientscript 948), they land at 3744,4305 four ticks after
+   * reaching the tile and the fade-in follows a tick later (ticks 1668 -> 1672 -> 1673; after
+   * the guards' chat 983 -> 988 -> 989; 1702 ticks 4536 and 4733 the same). An object handler
+   * already runs a tick after the last step, so a player standing on the tile lands three ticks
+   * later. The player is held from the tile to the landing; one who is not on the tile by then
+   * (walked off, teleported) is not moved.
+   */
+  function descendToTemple(player) {
+    const onStairs = () => {
+      const here = player.getLocation();
+      return here.getX() === TEMPLE_STAIRS_TILE.x && here.getY() === TEMPLE_STAIRS_TILE.y;
+    };
+    // `faceAt`/`fadeAt` are ticks after the hold starts: on the stairs 0/0 (1669/1670 from the
+    // handler at 1669), after the guards' continue 1/2 (the step at 983, face 985, fade 986).
+    const hold = (land, faceAt = 0, fadeAt = 0) => {
+      Scenes.controls(player, true);
+      const face = () => player.setPositionToFace?.(new Location(TEMPLE_STAIRS_TILE.x, TEMPLE_STAIRS_TILE.y + 1, 0));
+      if (faceAt) Scenes.later(player, faceAt, face);
+      else face();
+      if (fadeAt) Scenes.later(player, fadeAt, () => Scenes.fade(player, true));
+      else Scenes.fade(player, true);
+      Scenes.later(player, land - 1, () => {
+        Scenes.controls(player, false);
+        if (!onStairs()) {
+          Scenes.closeFade(player);
+          return;
+        }
+        teleport(player, TEMPLE_ARRIVAL_TILE);
+        Scenes.later(player, 1, () => Scenes.fade(player, false));
+      });
+    };
+    if (onStairs()) {
+      Scenes.later(player, 1, () => (onStairs() ? hold(3) : undefined));
+      return;
+    }
+    // From a guard's side the walk is one step: hold on arrival, give up if they went elsewhere.
+    walkGuardPass(player, TEMPLE_STAIRS_TILE);
+    Scenes.later(player, 1, () => {
+      finishGuardPass(player);
+      if (onStairs()) hold(5, 1, 2);
+    });
+  }
+
+  /** The guards' route only descends from beside the stairs (the guards stand at 2580/2582,9852). */
+  function besideTempleStairs(player) {
+    const here = player.getLocation();
+    return here.getZ() === 0
+      && Math.max(Math.abs(here.getX() - TEMPLE_STAIRS_TILE.x), Math.abs(here.getY() - TEMPLE_STAIRS_TILE.y)) <= 1;
+  }
+
+  /** Climb-down on loc 43261: goblins the guards have let in go down; anyone else is stopped. */
+  function climbTempleStairs(player) {
+    const stage = quest.getStage(player);
+    const complete = quest.isComplete(player);
+    const goblin = hasBit(player, BIT_GOBLIN_FORM);
+    if (goblin && (complete || stage >= STAGE_TEMPLE)) {
+      descendToTemple(player);
+      return;
+    }
+    const guardId = NpcIdentifiers.GOBLIN_GUARD_2;
+    if (goblin && questActive(player) && stage >= STAGE_MAGE) {
+      // Not named yet: the guards' "What you want?" chat, as talking to them.
+      startTranscript(api, player, guardId, PAGE, "the-temple-of-tribes-talking-to-goblin-guards");
+      return;
+    }
+    // rsprox 1694 tick 1654, a human at stage 34: chathead 11314, animation 614.
+    const refused = complete || stage >= STAGE_REFUSED || hasBit(player, BIT_GUARDS_REFUSED);
+    oldakChat(player, guardId, [["npc", refused
+      ? "Go away, human! We already tell you not to come in!"
+      : "Humans not allowed! Only goblins allowed!", CHATANGRY1]]);
+  }
+
   /** Any ordinary walk request cancels the scoped pass movement. */
   function cancelGuardPass(event) {
     finishGuardPass(event.player);
@@ -811,8 +900,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const stage = quest.getStage(player);
     const complete = quest.isComplete(player);
 
-    const hideGrubfoot =
-      complete || stage >= STAGE_CAVE || hasBit(player, BIT_GRUBFOOT_LEFT);
+    const hideGrubfoot = complete || stage >= STAGE_GRUBFOOT_LEFT;
     if (hideGrubfoot) {
       removeTracked(player, "grubfoot");
     } else if (stage >= STAGE_CUTSCENE) {
@@ -831,7 +919,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
 
     if (questActive(player) && stage >= STAGE_CAVE && stage < STAGE_TEMPLE) {
-      moveTracked(player, "zanik-cave", ZANIK_CAVE_NPC_ID, ZANIK_CAVE_TILE);
+      moveTracked(player, "zanik-cave", ZANIK_CAVE_NPC_ID, ZANIK_CAVE_TILE, 0, api.core.Direction.WEST.getId());
       moveTracked(player, "entrance-guard-1", NpcIdentifiers.GOBLIN_GUARD_2, ENTRANCE_GUARD_TILES[0]);
       moveTracked(player, "entrance-guard-2", NpcIdentifiers.GOBLIN_GUARD_3, ENTRANCE_GUARD_TILES[1]);
     } else {
@@ -892,7 +980,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   function selectGrubfootVariant(player, stage) {
     if (stage >= STAGE_CAVE) return null;
-    if (stage >= STAGE_CUTSCENE) return "grubfoot-s-dream-walking-with-grubfoot-in-oldak-s-lab";
+    if (stage >= STAGE_CUTSCENE || inLab(tracked(player).get("grubfoot"))) {
+      return "grubfoot-s-dream-walking-with-grubfoot-in-oldak-s-lab";
+    }
     if (stage >= STAGE_STARTED) {
       return hasBit(player, BIT_FOLLOWING)
         ? "grubfoot-s-dream-walking-with-grubfoot-whilst-following-the-player"
@@ -901,20 +991,27 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     return "grubfoot-s-dream-talking-to-grubfoot-mistag";
   }
 
-  function selectZanikVariant(player, stage) {
+  function inLab(npc) {
+    const location = npc?.getLocation?.();
+    return location?.getX() === GRUBFOOT_LAB_TILE.x && location?.getY() === GRUBFOOT_LAB_TILE.y;
+  }
+
+  /**
+   * The Wiki's "Talking to Zanik/Oldak" sections, from either of them: the first talk (stage 4 comes with the
+   * dream), after the cutscene, and after Grubfoot leaves.
+   */
+  function selectDreamVariant(player, stage) {
     if (stage === STAGE_STARTED) {
-      if (!hasBit(player, BIT_MET_ZANIK)) {
-        setBit(player, BIT_MET_ZANIK);
-        setStage(player, STAGE_CUTSCENE);
-        return "grubfoot-s-dream-talking-to-zanik-oldak";
-      }
+      // Grubfoot joins the talk in the lab.
+      moveTracked(player, "grubfoot", GRUBFOOT_NPC_ID, GRUBFOOT_LAB_TILE);
       return "grubfoot-s-dream-talking-to-zanik-oldak";
     }
-    if (stage >= STAGE_CUTSCENE && stage < STAGE_CAVE) {
-      return hasBit(player, BIT_GRUBFOOT_LEFT)
-        ? "grubfoot-s-dream-talking-to-zanik-oldak-after-grubfoot-leaves"
-        : "grubfoot-s-dream-talking-to-zanik-oldak-after-the-cutscene";
-    }
+    if (stage >= STAGE_GRUBFOOT_LEFT) return "grubfoot-s-dream-talking-to-zanik-oldak-after-grubfoot-leaves";
+    return "grubfoot-s-dream-talking-to-zanik-oldak-after-the-cutscene";
+  }
+
+  function selectZanikVariant(player, stage) {
+    if (stage >= STAGE_STARTED && stage < STAGE_CAVE) return selectDreamVariant(player, stage);
     if (stage >= STAGE_FREED && stage < STAGE_YUBIUSK_KNOWN) {
       return "the-temple-of-tribes-talking-to-zanik-in-oldak-s-lab";
     }
@@ -924,9 +1021,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   function selectOldakLabVariant(player, stage) {
     if (stage >= STAGE_COMPLETE) return "post-quest-dialogue-oldak";
-    if (stage >= STAGE_CUTSCENE && stage < STAGE_CAVE) {
-      return "grubfoot-s-dream-talking-to-zanik-oldak-after-the-cutscene";
-    }
+    if (stage >= STAGE_STARTED && stage < STAGE_CAVE) return selectDreamVariant(player, stage);
     if (stage >= STAGE_CAVE && stage < STAGE_REFUSED) {
       return "grubfoot-s-dream-talking-to-oldak-again-before-entering-the-goblin-temple";
     }
@@ -1116,15 +1211,194 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
   }
 
-  function payForTeleport(player) {
-    if (!hasOldakMaterials(player)) {
-      player.sendMessage(holdsOldakMaterials(player) ? PRESET_TEXT : OLDAK_MATERIALS_HINT);
-      return false;
+  // Oldak's trips to the Goblin Cave. The free one is captured (rsprox 1694, revision 226, ticks
+  // 558-569): the chat closes, the player plays TeleportSpheres' Break animation, spot animation and
+  // sound (the sound sent again without its delay), Zanik breaks her sphere, and both arrive 11 ticks
+  // later, the animation reset sent once. The paid one plays the same, as Oldak makes "a sphere to
+  // take you there" (Transcript:Land of the Goblins).
+  const TRIP_SEQUENCE = 6064; // dorgesh_artifact_spell_human
+  const TRIP_SPOTANIM = 1034; // dorgesh_artifact_spell_spot
+  const TRIP_SOUND = 3496; // dorg_artifact_teleport
+  const ZANIK_TRIP_SEQUENCE = 6084; // slice_zanik_teleport_sphere_breaking
+  const TRIP_CLIENT_DELAY = 22;
+  const TRIP_LAND_TICK = 11;
+  let tripTeleport = null;
+
+  function tripType() {
+    if (tripTeleport) return tripTeleport;
+    const { Animation, Graphic, Priority, Sound, TeleportType } = api.core;
+    const animation = new Animation(TRIP_SEQUENCE, TRIP_CLIENT_DELAY);
+    animation.priority = Priority.HIGH;
+    tripTeleport = new TeleportType(TRIP_LAND_TICK, animation, null, Animation.DEFAULT_RESET_ANIMATION,
+      new Graphic(TRIP_SPOTANIM).withDelay(TRIP_CLIENT_DELAY), null, null,
+      { sound: new Sound(TRIP_SOUND, 1, TRIP_CLIENT_DELAY, 0) });
+    return tripTeleport;
+  }
+
+  /** The free trip takes Zanik along and moves the quest on as they arrive. */
+  function oldakTrip(player, free) {
+    const { Animation, Graphic, TeleportHandler } = api.core;
+    if (free) {
+      const zanik = tracked(player).get("zanik-lab");
+      zanik?.performAnimation?.(new Animation(ZANIK_TRIP_SEQUENCE));
+      zanik?.performGraphic?.(new Graphic(TRIP_SPOTANIM));
     }
-    takePlain(player, LAW_RUNE_ITEM_ID, 2);
-    takePlain(player, MOLTEN_GLASS_ITEM_ID, 1);
-    player.getInventory().adds(DORGESH_KAAN_SPHERE_ITEM_ID, 1);
-    return true;
+    TeleportHandler.teleport(player, new Location(OLDAK_TRIP_TILE.x, OLDAK_TRIP_TILE.y, 0), tripType(), false,
+      free ? () => setStage(player, STAGE_CAVE) : undefined);
+    player.getPacketSender().sendSound(TRIP_SOUND, 1, 0);
+  }
+
+  /** "Okay." on the paid trip: two law runes and a piece of molten glass, noted or not. */
+  function payForTrip(player) {
+    if (sphereMaterials(player).sets < 1) {
+      if (holdsOldakMaterials(player)) player.sendMessage(PRESET_TEXT);
+      return;
+    }
+    takeSphereMaterials(player, 1);
+    oldakTrip(player, false);
+  }
+
+  // Oldak's spheres: Buy-sphere and Talk-to's "Can I buy a teleport sphere please?" lead to one
+  // menu (Transcript:Oldak; rsprox 3191 for the lines the Wiki lacks, the chathead animations and
+  // the item box).
+  const CHATANGRY1 = 614;
+  const CHATQUIZ1 = 554;
+  const CHATHAP1 = 567;
+  const CHATHAP2 = 568;
+  const CHATCON1 = 575;
+  const CHATNEU1 = 588;
+  const CHATNEU2 = 589;
+  /** Another Slice of H.A.M.'s stage once Oldak has teleported the player to Goblin Village. */
+  const SLICE_VILLAGE_STAGE = 5;
+  const SPHERES = [
+    { option: "Dorgesh-Kaan.", itemId: DORGESH_KAAN_SPHERE_ITEM_ID, offered: () => true },
+    { option: "Goblin Village.", itemId: GOBLIN_VILLAGE_SPHERE_ITEM_ID, offered: (player) => sliceStage(player) >= SLICE_VILLAGE_STAGE },
+    { option: "The Plain of Mud.", itemId: PLAIN_OF_MUD_SPHERE_ITEM_ID, offered: (player) => quest.isComplete(player) },
+  ];
+
+  function sliceStage(player) {
+    const request = { player, name: "Another Slice of H.A.M.", stage: undefined };
+    api.emitCustomEvent("quest:get-stage", request);
+    return Number(request.stage) || 0;
+  }
+
+  /** Plain law runes and molten glass, noted glass too (Wiki: Oldak), and how many spheres they make. */
+  function sphereMaterials(player) {
+    const laws = plainHeld(player, LAW_RUNE_ITEM_ID);
+    const glass = plainHeld(player, MOLTEN_GLASS_ITEM_ID) + plainHeld(player, NOTED_MOLTEN_GLASS_ITEM_ID);
+    return { laws, glass, sets: Math.min(Math.floor(laws / 2), glass) };
+  }
+
+  /** Two plain law runes and a plain molten glass for each, the unnoted glass first. */
+  function takeSphereMaterials(player, count) {
+    const unnoted = Math.min(count, plainHeld(player, MOLTEN_GLASS_ITEM_ID));
+    takePlain(player, LAW_RUNE_ITEM_ID, count * 2);
+    takePlain(player, MOLTEN_GLASS_ITEM_ID, unnoted);
+    if (count > unnoted) takePlain(player, NOTED_MOLTEN_GLASS_ITEM_ID, count - unnoted);
+  }
+
+  /** Plays `lines` ([speaker, text, animation], the speaker "player" or Oldak), then `then`. */
+  function oldakChat(player, npcId, lines, then) {
+    const { ActionDialogue, DialogueChainBuilder, NpcDialogue, PlayerDialogue } = api.core;
+    const chain = new DialogueChainBuilder();
+    lines.forEach(([speaker, text, animation], index) => chain.add(speaker === "player"
+      ? new PlayerDialogue(index, text, animation)
+      : new NpcDialogue(index, npcId, text, undefined, animation)));
+    if (then) chain.add(new ActionDialogue(lines.length, { execute: () => then() }));
+    player.getDialogueManager().startDialogues(chain);
+  }
+
+  function closeChat(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /** Oldak's question, then the destinations the player has unlocked and "Nowhere.". */
+  function offerSpheres(player, npcId, talked) {
+    const question = talked
+      ? [["player", "Can I buy a teleport sphere please?", CHATQUIZ1], ["oldak", "Of course. Where would you like one to?", CHATNEU1]]
+      : [["oldak", "Where do you want a sphere to?", CHATQUIZ1]];
+    oldakChat(player, npcId, question, () => {
+      const pairs = SPHERES.filter((sphere) => sphere.offered(player))
+        .flatMap((sphere) => [sphere.option, () => chooseSphere(player, npcId, sphere)]);
+      pairs.push("Nowhere.", () => oldakChat(player, npcId, [["player", "Nowhere.", CHATNEU1], ["oldak", "Oh... Fair enough.", CHATCON1]]));
+      player.getDialogueManager().reset();
+      api.sendMultiChatboxPrompt(player, "Select an option", ...pairs);
+    });
+  }
+
+  function chooseSphere(player, npcId, sphere) {
+    const { laws, glass, sets } = sphereMaterials(player);
+    const asked = [["player", sphere.option, CHATNEU1], ["oldak", "You'll need to get me two law runes and a piece of molten glass.", CHATNEU2]];
+    if (sets < 1) {
+      if (holdsOldakMaterials(player)) {
+        // Preset copies would do: the preset line, as Oldak does not send a player holding them for more (#5438).
+        oldakChat(player, npcId, asked, () => {
+          closeChat(player);
+          player.sendMessage(PRESET_TEXT);
+        });
+        return;
+      }
+      oldakChat(player, npcId, [...asked, ["player", "I'll have to go and get some then.", CHATNEU1]]);
+      return;
+    }
+    if (sets === 1) {
+      oldakChat(player, npcId, [...asked, ["player", "I have the right materials here!", CHATHAP1],
+        ["oldak", "Excellent! Now, just a minute...", CHATHAP1]], () => makeSpheres(player, npcId, sphere, 1));
+      return;
+    }
+    const counts = `I have ${laws} law runes and ${glass} pieces of molten glass here!`;
+    // rsprox 3191: chathap2 where the line wraps to two lines, chathap1 where it fits on one (tick 2510).
+    const countsAnimation = api.core.ChatTextLayout.wrap(counts).length > 1 ? CHATHAP2 : CHATHAP1;
+    oldakChat(player, npcId, [...asked,
+      ["player", counts, countsAnimation],
+      ["oldak", `Excellent! I can make you ${sets} moving-over-distance spheres with them! How many do you want?`, CHATHAP2]], () => {
+      // Oldak's line closes as the prompt opens (rsprox 3191); closing aborts a prompt, so it goes first.
+      closeChat(player);
+      player.setEnteredAmountAction({
+        acceptsZero: true,
+        execute: (amount) => {
+          const wanted = Math.floor(Number(amount)) || 0;
+          if (wanted < 1) {
+            oldakChat(player, npcId, [["oldak", "Alright, now where was I...", CHATHAP1]]);
+            return;
+          }
+          oldakChat(player, npcId, [["oldak", "Excellent! Now, just a minute...", CHATHAP1]],
+            () => makeSpheres(player, npcId, sphere, wanted));
+        },
+      });
+      player.getPacketSender().sendEnterAmountPrompt(`How many do you want? (0 - ${sets})`);
+    });
+  }
+
+  /** The materials go as the item box opens (rsprox 3191), so Oldak uses what the player holds then. */
+  function makeSpheres(player, npcId, sphere, wanted) {
+    const inventory = player.getInventory();
+    const count = Math.min(wanted, sphereMaterials(player).sets);
+    if (count < 1) {
+      closeChat(player);
+      return;
+    }
+    const unnoted = Math.min(count, plainHeld(player, MOLTEN_GLASS_ITEM_ID));
+    // A stack of the sphere held takes them up to its limit. With none, unnoted glass frees its slots, and so does
+    // a stack of materials used up; otherwise the spheres need a free slot.
+    const fits = inventory.getAddableAmount(new api.core.Item(sphere.itemId, count)) >= count
+      || (inventory.getAmount(sphere.itemId) === 0 && (unnoted > 0 || plainHeld(player, LAW_RUNE_ITEM_ID) === count * 2
+        || plainHeld(player, NOTED_MOLTEN_GLASS_ITEM_ID) === count - unnoted));
+    if (!fits) {
+      closeChat(player);
+      player.sendMessage("You don't have enough inventory space.");
+      return;
+    }
+    takeSphereMaterials(player, count);
+    inventory.adds(sphere.itemId, count);
+    const { DialogueChainBuilder, ItemStatementDialogue, NpcDialogue, PlayerDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, sphere.itemId, count === 1
+        ? "Oldak makes you a moving-over-distance sphere."
+        : `Oldak makes you ${count} moving-over-distance spheres.`))
+      .add(new PlayerDialogue(1, "Thank you!", CHATHAP1))
+      .add(new NpcDialogue(2, npcId, "You're quite welcome! Now, where was I...", undefined, CHATHAP1)));
   }
 
   function handleDialogueChoice(event) {
@@ -1140,27 +1414,20 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
     if (npcId === GRUBFOOT_NPC_ID && text === "I need to do something else.") {
       clearBit(player, BIT_FOLLOWING);
+      // "Okay. I go back to wait in Dorgesh-mines.": at stage 2 he leaves the lab.
+      syncQuestNpcs(player);
       return;
     }
     if (ENTRANCE_GUARD_NPC_IDS.has(npcId) && /^Yes, me/.test(text)) {
       setBit(player, BIT_GOBLIN_NAME);
       setStage(player, STAGE_TEMPLE);
-      teleport(player, TEMPLE_INSIDE_TILE);
+      // "You go into temple now, <name>." follows; its continue starts the descent (handleDialogueLine).
       return;
     }
     if (OLDAK_LAB_NPC_IDS.has(npcId) || npcId === OLDAK_RING_NPC_ID) {
-      if (text === "Can you teleport me to the temple again?") {
-        if (quest.getStage(player) === STAGE_ZANIK_TALK) setStage(player, STAGE_CITY);
-        // The refusal conversation pays for the trip in its own branch (condition
-        // 4j8klO + action 6cDx_0); later variants lost the jump target, so pay here.
-        const firstOldakVisit =
-          quest.getStage(player) === STAGE_REFUSED && !hasBit(player, BIT_ASKED_OLDAK);
-        if (firstOldakVisit) return;
-        if (payForTeleport(player)) teleport(player, CAVE_TELEPORT_TILE);
-        return;
-      }
       if (text === "Can I buy a teleport sphere please?") {
-        payForTeleport(player);
+        event.end = true;
+        offerSpheres(player, npcId, true);
         return;
       }
       if (text === "I'll go and see this mage.") {
@@ -1225,21 +1492,21 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const { player, stepId } = event;
     if (!stepId || !ACTION_STEP_IDS.has(stepId)) return;
     if (stepId === GRUBFOOT_LEAVES_ACTION_ID) {
+      // rsprox 1694 tick 552: stage 8 and Grubfoot gone on the resume after his last line, and Oldak's question opens
+      // straight away (the Wiki's "continue" into "after Grubfoot leaves").
       event.handled = true;
-      setBit(player, BIT_GRUBFOOT_LEFT);
-      if (quest.getStage(player) < STAGE_ZANIK_TALK) setStage(player, STAGE_ZANIK_TALK);
-      syncQuestNpcs(player);
+      if (quest.getStage(player) < STAGE_GRUBFOOT_LEFT) setStage(player, STAGE_GRUBFOOT_LEFT);
+      event.steps = loadTranscripts(api)?.[PAGE]?.variants?.["grubfoot-s-dream-talking-to-zanik-oldak-after-grubfoot-leaves"];
       return;
     }
     if (stepId === TELEPORT_TO_CAVE_ACTION_ID) {
       event.handled = true;
-      setStage(player, STAGE_CAVE);
-      teleport(player, CAVE_TELEPORT_TILE);
+      oldakTrip(player, true);
       return;
     }
     if (stepId === PAID_TELEPORT_ACTION_ID) {
       event.handled = true;
-      if (payForTeleport(player)) teleport(player, CAVE_TELEPORT_TILE);
+      payForTrip(player);
       return;
     }
     if (stepId === ZANIK_ENTERS_TEMPLE_ACTION_ID) {
@@ -1269,6 +1536,14 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (stepId === DREAM_CUTSCENE_END_ACTION_ID) {
       event.handled = true;
       finishCutscene(player);
+      // rsprox 1694 ticks 509-516: stage 6 on the resume after the last dream line, then the player's "So... What's
+      // Yu'biusk?" opens by itself 7 ticks later.
+      setStage(player, STAGE_DREAM_OVER);
+      const { npcId } = event;
+      Scenes.later(player, DREAM_QUESTION_DELAY, () => {
+        if (quest.getStage(player) !== STAGE_DREAM_OVER || Scenes.chatOpen(player)) return;
+        startTranscript(api, player, npcId, PAGE, "grubfoot-s-dream-talking-to-zanik-oldak-after-the-cutscene");
+      });
       return;
     }
     if (stepId === ARRIVE_YUBIUSK_ACTION_ID) {
@@ -1319,6 +1594,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const { player, npcId, text } = event;
     if (!text) return;
     const value = String(text);
+    if (value === "What was this new dream?") {
+      // rsprox 1694 tick 439: stage 4 on the resume after the player's question (only the stage-2 talk asks it).
+      event.after = () => setStage(player, STAGE_CUTSCENE);
+      return;
+    }
     if (AGGIE_NPC_IDS.has(npcId) && value.includes("bring me a Hemenster Whitefish and five coins")) {
       setBit(player, BIT_KNOWS_WHITEFISH);
       syncQuestVarbits(player);
@@ -1340,6 +1620,13 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
         return;
       }
       if (quest.getStage(player) === STAGE_REFUSED) setStage(player, STAGE_MAGE);
+      return;
+    }
+    if (ENTRANCE_GUARD_NPC_IDS.has(npcId) && value.startsWith("You go into temple now")) {
+      // rsprox 1694 tick 983: the descent follows the continue on this line.
+      event.after = () => {
+        if (quest.getStage(player) >= STAGE_TEMPLE && besideTempleStairs(player)) descendToTemple(player);
+      };
       return;
     }
     if (ENTRANCE_GUARD_NPC_IDS.has(npcId) && value.includes("Only goblins allowed")) {
@@ -1428,10 +1715,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (allKeysHeld(player)) player.sendMessage("You have taken the keys of all six tribes.");
   }
 
-  function buySphere(player) {
-    payForTeleport(player);
-  }
-
   /**
    * Quest NPC ids the dialogue index does not map to the "Land of the Goblins" page
    * (11255/11259 Grubfoot, 11260/11261/11264 Zanik, 11314/11315 entrance guards):
@@ -1475,7 +1758,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
     if (option === "Buy-sphere" && npcId === OLDAK_RING_NPC_ID) {
       event.handled = true;
-      buySphere(player);
+      offerSpheres(player, npcId, false);
       return;
     }
     if (option === "Pass" && GUARD_TRIBE_BY_ID.has(npcId)) {
@@ -1708,6 +1991,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
     if (objectId === ARMOUR_CRATE_OBJECT_ID) {
       searchArmourCrate(player);
+      return;
+    }
+    if (objectId === TEMPLE_STAIRCASE_OBJECT_ID) {
+      climbTempleStairs(player);
       return;
     }
     if (objectId === TEMPLE_DOOR_OBJECT_ID) {
@@ -1943,24 +2230,33 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     syncQuestNpcs(player);
   }
 
-  /** Old odd stages (10/15/20/25/.../60) -> captured even stages. Idempotent by version. */
+  /**
+   * Version 2: old odd stages (10/15/20/25/.../60) -> captured even stages. Version 3: Grubfoot gone at stage 4 or 6
+   * (the bit that recorded it) -> stage 8. Idempotent by version.
+   */
   function migrateSave(player) {
-    if ((Number(player.getAttribute(MIGRATION_ATTRIBUTE)) || 0) >= MIGRATION_VERSION) return;
+    const version = Number(player.getAttribute(MIGRATION_ATTRIBUTE)) || 0;
+    if (version >= MIGRATION_VERSION) return;
     const old = quest.getStage(player);
     let next = old;
-    if (old === 40) next = hasBit(player, BIT_CRYPT_UNLOCKED) ? STAGE_SNOTHEAD : STAGE_KEYS;
-    else if (old === 10) next = STAGE_STARTED;
-    else if (old === 15) next = STAGE_CUTSCENE;
-    else if (old === 20) next = STAGE_CAVE;
-    else if (old === 25) next = STAGE_REFUSED;
-    else if (old === 27) next = STAGE_POTION;
-    else if (old === 30) next = STAGE_TEMPLE;
-    else if (old === 32) next = STAGE_FREED;
-    else if (old === 35) next = STAGE_TEST;
-    else if (old === 49) next = STAGE_YUBIUSK_KNOWN;
-    else if (old === 51) next = STAGE_YUBIUSK;
-    else if (old === 55) next = STAGE_BOX;
-    else if (old === 60) next = STAGE_COMPLETE;
+    if (version < 2) {
+      if (old === 40) next = hasBit(player, BIT_CRYPT_UNLOCKED) ? STAGE_SNOTHEAD : STAGE_KEYS;
+      else if (old === 10) next = STAGE_STARTED;
+      else if (old === 15) next = STAGE_CUTSCENE;
+      else if (old === 20) next = STAGE_CAVE;
+      else if (old === 25) next = STAGE_REFUSED;
+      else if (old === 27) next = STAGE_POTION;
+      else if (old === 30) next = STAGE_TEMPLE;
+      else if (old === 32) next = STAGE_FREED;
+      else if (old === 35) next = STAGE_TEST;
+      else if (old === 49) next = STAGE_YUBIUSK_KNOWN;
+      else if (old === 51) next = STAGE_YUBIUSK;
+      else if (old === 55) next = STAGE_BOX;
+      else if (old === 60) next = STAGE_COMPLETE;
+    }
+    if ((next === STAGE_CUTSCENE || next === STAGE_DREAM_OVER) && hasBit(player, BIT_GRUBFOOT_LEFT)) {
+      next = STAGE_GRUBFOOT_LEFT;
+    }
     if (next !== old) quest.setStage(player, next);
     player.setAttribute(MIGRATION_ATTRIBUTE, MIGRATION_VERSION);
   }
@@ -2093,11 +2389,20 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
         "I should find the temple entrance north-west of the cave.",
       ];
     }
-    if (stage >= STAGE_CITY) {
+    if (stage >= STAGE_GRUBFOOT_LEFT) {
       return [
-        "<str>I took Grubfoot into Dorgesh-Kaan.</str>",
+        "<str>Grubfoot told us of a secret goblin temple on the Plain of Mud,</str>",
+        "<str>and went back to Goblin Village.</str>",
         "",
-        "I should take him to <col=800000>Zanik</col> in Oldak's lab.",
+        "I should tell <col=800000>Zanik</col> or <col=800000>Oldak</col> when I am ready to leave.",
+      ];
+    }
+    if (stage >= STAGE_CUTSCENE) {
+      return [
+        "<str>I brought Grubfoot to Zanik in Oldak's lab, and he told us</str>",
+        "<str>his dream of Yu'biusk, the Land of the Goblins.</str>",
+        "",
+        "I should talk to <col=800000>Zanik</col> or <col=800000>Oldak</col> about the dream.",
       ];
     }
     if (stage >= STAGE_STARTED) {

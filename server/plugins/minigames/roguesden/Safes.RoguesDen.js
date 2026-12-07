@@ -5,12 +5,17 @@
  *
  * - The eight at the end of the maze (7237) use the Wiki's 0-199 roll against visible Thieving,
  *   then 3/8 Rogue kit or 5/8 Rogue's equipment crate; a failure ejects with no loot, a drain
- *   still gets a roll. Cracking one ends the run and pays 12 XP per drained level.
+ *   still gets a roll. Either way the run ends and pays 12 XP per drained level.
  * - The four in the lobby (7236) need 50 Thieving, pay 70 XP, and give coins or uncut gems. A
  *   stethoscope in the inventory improves the odds; a failure can set off a floor trap for 2-6.
  */
 const Common = require("./Common.RoguesDen");
 const Run = require("./Run.RoguesDen");
+const Maze = require("./Obstacles.RoguesDen");
+const Obstacles = require("../../skills/agility/ObstacleRunner.Agility");
+
+/** rogue_player_crack_safe_start and safe_crack; ours: how long the open safe or the spikes show. */
+const SAFE = { animation: 2247, sound: 1243, shownTicks: 4 };
 
 function freeFor(player, itemId, amount) {
   const definition = Common.core().ItemDefinition.forId(itemId);
@@ -19,45 +24,54 @@ function freeFor(player, itemId, amount) {
   return Common.freeSlots(player) >= amount;
 }
 
+/**
+ * Recorded (2026-12-07 recording ticks 442-447, local 1001658 ticks 19768-19775): the message,
+ * animation and synth, then two ticks later the result.
+ */
 function crackMaze(event) {
-  const { player } = event;
-  const run = Run.runOf(player);
+  const { player, object } = event;
   event.handled = true;
-  if (!run) {
+  if (!Run.runOf(player)) {
     player.sendMessage(Common.message("notInMaze"));
     return true;
   }
-  const roll = Common.randomInt(0, Common.DATA.mazeSafe.rollMax);
-  const thieving = Common.level(player, "THIEVING");
-  let loot = roll <= thieving;
-  if (!loot) {
-    if (Math.random() < 0.5) {
-      player.sendMessage(Common.message("safeFail"));
-      Run.caught(player);
-      return true;
-    }
-    if (!run.drain("THIEVING", Common.DATA.drains.mazeSafe)) {
-      player.sendMessage(Common.message("noThieving"));
-      Run.caught(player);
-      return true;
-    }
-    loot = true;
-  }
-  if (!loot) return true;
-
-  player.sendMessage(Common.message("safeSearch"));
-  const kit = Common.randomInt(1, Common.DATA.mazeSafe.kitWeight + Common.DATA.mazeSafe.crateWeight) <= Common.DATA.mazeSafe.kitWeight;
-  const itemId = kit ? Common.itemIds.rogueKit : Common.itemIds.rogueCrate;
-  if (!freeFor(player, itemId, 1)) {
+  if (Obstacles.isBusy(player)) return true;
+  if (Common.freeSlots(player) < 1) {
     player.sendMessage(Common.message("safeFull"));
     return true;
   }
-  Common.give(player, itemId, 1);
-  const name = Common.core().ItemDefinition.forId(itemId)?.getName?.() ?? "reward";
-  player.sendMessage(Common.message("safeSuccess"));
-  player.sendMessage(`You find a ${name}.`);
-  Run.safe(player);
+  Obstacles.run({ player, object }, [
+    ...Maze.settleStep(player),
+    { msg: { spam: Common.message("mazeSafeStart") } },
+    { anim: SAFE.animation },
+    { sound: SAFE.sound },
+    { wait: 2 },
+  ], { agility: true, keepAnimation: true, onFinish: (completed) => completed && mazeSafeResult(player, object) });
   return true;
+}
+
+/** Mod Ash's roll (Wiki: Wall safe): over the visible level, half slip and half lose a level. */
+function mazeSafeResult(player, object) {
+  const run = Run.runOf(player);
+  if (!run || run.exit || player.isLoggingOut?.()) return;
+  const sender = player.getPacketSender();
+  sender.sendSoundEffect(SAFE.sound, 1, 0);
+  const over = Common.randomInt(0, Common.DATA.mazeSafe.rollMax) > Common.level(player, "THIEVING");
+  if (over && Math.random() < 0.5) {
+    const at = player.getLocation();
+    const spikes = Common.showBriefly(null, Common.ids.floorSpikes, at, 10, 0, SAFE.shownTicks);
+    Run.leave(player, { lead: Maze.hurtSteps(spikes, "mazeSafeSlip") });
+    return;
+  }
+  // The one drain that is not refused: at 0 Thieving there is nothing left to take.
+  if (over) run.drain("THIEVING", Common.DATA.drains.mazeSafe);
+  const { kitWeight, crateWeight } = Common.DATA.mazeSafe;
+  const kit = Common.randomInt(1, kitWeight + crateWeight) <= kitWeight;
+  Common.give(player, kit ? Common.itemIds.rogueKit : Common.itemIds.rogueCrate, 1);
+  Common.spam(player, Common.message(kit ? "mazeSafeKit" : "mazeSafeCrate"));
+  Common.showBriefly(object, Common.ids.safeOpen, object.getLocation(), object.getType(), object.getFace(), SAFE.shownTicks);
+  Common.core().PluginManager.emitCustomEvent("rogues-den:maze-safe-cracked", { player });
+  Run.leave(player, { lead: [{ anim: SAFE.animation }], hold: 0 });
 }
 
 function spawnLobbyTrap(player) {
@@ -153,7 +167,10 @@ function lobbyAttempt(attempt, tries) {
     if (attempts.get(player) === attempt) attempts.delete(player);
     return;
   }
-  if (Math.random() < lobbyChance(player)) {
+  // Content may make the safe likelier to open ("minigame:chance").
+  const find = { player, minigame: "rogues-den", kind: "lobby-safe", multiplier: 1 };
+  Common.core().PluginManager.emitCustomEvent("minigame:chance", find);
+  if (Math.random() < lobbyChance(player) * find.multiplier) {
     attempts.delete(player);
     if (!lootLobbySafe(player)) return;
     player.getSkillManager().addExperience(Common.core().Skill.THIEVING, Common.DATA.lobbySafe.xp);

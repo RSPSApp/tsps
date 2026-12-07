@@ -109,9 +109,12 @@ before(async () => {
   Unlock = require("../plugins/modes/leaguerelics/Unlock.LeagueRelics");
   // The storage containers (the Knapsack): the Tutor asks storage:owned whether a closed one is owned.
   require("../plugins/items/StorageItems.plugin").register(api);
+  require("../plugins/items/StorageItemsMembers.plugin").register(api);
   // The fairy mushroom opens the real fairy ring dials and spirit tree menu.
   require("../plugins/world/FairyRings.plugin").register(api);
   require("../plugins/world/SpiritTrees.plugin").register(api);
+  // Mor Ul Rek's inner city: its doors' gate answers the relic teleports' `teleport:destination-refusal`.
+  require("../plugins/areas/MorUiRek.plugin").register(api);
   require("../plugins/skills/smithing/Data.Smithing").load(core);
   custom["smithing:bar-for-ore"] = [require("../plugins/skills/smithing/Smelting.Smithing").answerBarForOre];
   custom["cooking:cooked"] = [(request) => { if (request.rawId === I.RAW_SHRIMPS) Object.assign(request, { cookedId: I.SHRIMPS, xp: 30 }); }];
@@ -134,8 +137,9 @@ function character(name, profile, picks = {}, leagueType = DP) {
   player.setProfile(profile);
   player.setLocation(new Location(3200, 3200, 0));
   player.setRegistered(true);
-  const sent = { messages: [], configs: new Map(), varbits: new Map(), scripts: [], interfaces: [], flags: [] };
+  const sent = { messages: [], configs: new Map(), varbits: new Map(), scripts: [], interfaces: [], flags: [], sounds: [] };
   const record = {
+    sendSoundEffect: (id, loops, delay) => sent.sounds.push({ id, delay }),
     sendConfig: (id, value) => sent.configs.set(id, value),
     sendVarbit: (id, value) => sent.varbits.set(id, value),
     sendClientScript: (id, ...args) => sent.scripts.push({ id, args }),
@@ -1699,6 +1703,8 @@ test("Evil Eye and Map of Alacrity: the data's areas are the items' submenus, ev
   }
   for (const destination of ALACRITY_DATA.areas.flatMap((entry) => entry.destinations)) {
     // A name can cover several entries (the Slayer Tower's chains, medium and advanced): one has the level.
+    // A row with no `shortcut` has no agility-shortcuts.json entry (the crossing may live elsewhere, e.g. the GodWars plugin): the note says.
+    if (destination.shortcut === undefined) { assert.ok(destination.note, `${destination.name}: a row with no agility-shortcuts.json entry says why`); continue; }
     const named = SHORTCUTS.filter((entry) => entry.name === destination.shortcut);
     assert.ok(named.length > 0, `${destination.name}: the server's ${destination.shortcut}`);
     assert.ok(named.some((entry) => entry.level === destination.level), `${destination.name}: the shortcut's own level`);
@@ -1721,6 +1727,13 @@ test("Map of Alacrity: every destination is open floor to walk from, landed on a
   }
   const picked = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations).filter((destination) => destination.note);
   assert.ok(picked.length >= 15, "the explicit picks keep their note");
+  const rows = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations);
+  assert.equal(rows.length, 78, "74 with an agility-shortcuts.json entry, 4 without (two of those cross in the GodWars plugin)");
+  const rope = rows.find((destination) => destination.name === "God wars dungeon: Saradomin rope");
+  assert.deepEqual([rope.x, rope.y, rope.z], [2912, 5299, 2], "the rope's top on plane 2: plane 0 there is a closed-off map square");
+  const stones = rows.find((destination) => destination.name === "Waterfall: Stepping stones");
+  assert.deepEqual([stones.x, stones.y, stones.shortcut], [2925, 2947, "Stepping stones (Karamja)"], "the stones' south end");
+  assert.equal(rows.find((destination) => destination.name === "Viyeldi caves: Rope").quest, "Legends' Quest");
 });
 
 test("Evil Eye: Teleport's area submenu, carried or worn, lists its destinations; a pick casts the eye's recorded teleport to the tile, and Last-destination goes back", () => {
@@ -1860,6 +1873,200 @@ test("Evil Eye: a destination in an area not unlocked is refused, from the menu 
     click(player, I.EVIL_EYE, "Teleport", { subOp: EVIL_EYE_DATA.areas.indexOf(varlamore) });
     pick(player, varlamore.destinations[0].name);
     assert.equal(player.sent.messages.at(-1), Common.message("areaLocked"));
+  });
+});
+
+test("Evil Eye: the cast plays live's two synths on its own tick (rsprox.net 1098-1162, 4190: every cast)", () => {
+  const player = character("synth-eye", "league", EVIL_EYE);
+  const varlamore = area(EVIL_EYE_DATA, "Varlamore");
+  const target = varlamore.destinations.at(-1);
+  const cast = core.CacheDefinitions.getSeqId("evil_eye_cast01");
+  withLeague({}, () => {
+    click(player, I.EVIL_EYE, "Teleport", { subOp: EVIL_EYE_DATA.areas.indexOf(varlamore) });
+    pick(player, target.name);
+    assert.deepEqual(player.sent.sounds, [], "nothing on the pick's own tick");
+    let castTick = -1;
+    for (let tick = 1; tick <= 3 && castTick < 0; tick++) {
+      core.TaskManager.process();
+      if (player.getAnimation()?.getId() === cast) castTick = tick;
+      else assert.deepEqual(player.sent.sounds, [], "no sound before the cast");
+    }
+    assert.ok(castTick > 0, "the eye's cast plays");
+    assert.deepEqual(player.sent.sounds, [{ id: 11467, delay: 36 }, { id: 11466, delay: 76 }], "with the cast, as live sends them");
+    assert.ok(ticksTo(player, target) > 0, `landed on ${target.name}`);
+    assert.equal(player.sent.sounds.length, 2, "once a cast");
+  });
+});
+
+test("Evil Eye: being attacked doesn't stop the cast (rsprox.net 1137 ticks 6238-6254: hit, the cast, a block, the landing)", (t) => {
+  const player = character("fighting-eye", "league", EVIL_EYE);
+  const varlamore = area(EVIL_EYE_DATA, "Varlamore");
+  const target = varlamore.destinations.at(-1);
+  // Under attack the whole cast (the home teleport's rule would end it before its lock).
+  t.mock.method(core.CombatFactory, "inCombat", () => true);
+  withLeague({}, () => {
+    click(player, I.EVIL_EYE, "Teleport", { subOp: EVIL_EYE_DATA.areas.indexOf(varlamore) });
+    pick(player, target.name);
+    assert.ok(ticksTo(player, target) > 0, `landed on ${target.name} while in combat`);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false, "free to move after landing");
+  });
+});
+
+test("Evil Eye: destinations live lands elsewhere take live's tile (the Abyssal Sire by the Nexus fairy ring, rsprox.net 1149, 4190)", () => {
+  // The centre of each destination's recorded landings (rsprox.net 1098-1162, rev 237; 4190, rev 238).
+  const recorded = {
+    "Abyssal Sire": [3038, 4772, 0],
+    "Thermonuclear smoke devil": [2412, 3060, 0],
+    "The Gauntlet": [3033, 6126, 1],
+    "Fortis Colosseum": [1806, 9505, 0],
+    "The Hueycoatl": [1529, 3290, 0],
+    "Theatre of Blood": [3666, 3219, 0],
+  };
+  const all = EVIL_EYE_DATA.areas.flatMap((entry) => entry.destinations);
+  for (const [name, tile] of Object.entries(recorded)) {
+    const destination = all.find((entry) => entry.name === name);
+    assert.deepEqual([destination.x, destination.y, destination.z ?? 0], tile, `${name}: live's landing`);
+  }
+  // The Nexus's fairy ring (29495 at 3037,4763, used straight after the teleport in 1149) is nine tiles away.
+  const sire = all.find((entry) => entry.name === "Abyssal Sire");
+  assert.ok(Math.max(Math.abs(sire.x - 3037), Math.abs(sire.y - 4763)) <= 10, "the Sire's landing is by the fairy ring");
+  const player = character("sire-eye", "league", EVIL_EYE);
+  withLeague({}, () => {
+    click(player, I.EVIL_EYE, "Teleport", { subOp: EVIL_EYE_DATA.areas.indexOf(area(EVIL_EYE_DATA, "Varlamore")) });
+    pick(player, "Abyssal Sire");
+    assert.ok(ticksTo(player, sire) > 0, "lands on live's tile");
+  });
+});
+
+test("Evil Eye and Bank Heist: Mor Ul Rek's inner city is struck through and refused until the Fight Caves are completed (rsprox.net 1098, 3270, 3276)", () => {
+  core.RegionManager.init();
+  const MorUlRek = require("../plugins/areas/MorUiRek.plugin");
+  const karamja = area(EVIL_EYE_DATA, "Karamja");
+  const inferno = karamja.destinations.find((entry) => entry.name === "Inferno");
+  const ketRak = karamja.destinations.find((entry) => entry.name === "TzHaar-Ket-Rak's Challenges");
+  const fightCave = karamja.destinations.find((entry) => entry.name === "Fight Cave");
+  const bank = HEIST_DATA.destinations.find((entry) => entry.name === "Mor Ul Rek");
+  const tzhaarBank = HEIST_DATA.destinations.find((entry) => entry.name === "Tzhaar City");
+  // The inner city is what the vent doors close off: the Inferno, TzHaar-Ket-Rak and the inner bank,
+  // not the outer city (the Fight Cave, its bank, the cave exit).
+  for (const tile of [inferno, ketRak, bank]) assert.equal(MorUlRek.inInnerCity(tile.x, tile.y, 0), true, `${tile.name}: inner city`);
+  for (const tile of [fightCave, tzhaarBank, { name: "cave exit", x: 2479, y: 5175 }]) assert.equal(MorUlRek.inInnerCity(tile.x, tile.y, 0), false, `${tile.name}: outer city`);
+  assert.equal(MorUlRek.inInnerCity(2436, 5121, 0), false, "north of a vent door");
+  assert.equal(MorUlRek.inInnerCity(2436, 5119, 0), true, "south of it");
+  assert.equal(MorUlRek.inInnerCity(inferno.x, inferno.y, 1), false, "plane 0 only");
+
+  // The Fight Caves' completions, as Combat Achievements counts them (a TzTok-Jad kill), by player name.
+  const jadKills = new Map();
+  const savedCount = custom["combat-achievements:count"];
+  custom["combat-achievements:count"] = [(request) => {
+    if (request.monster === "TzTok-Jad") request.total = jadKills.get(request.player.getUsername()) ?? 0;
+  }];
+  const gate = "You need to show a fire cape to a TzHaar-Ket guard before entering the inner city.";
+  const struck = ["Fight Caves", "<str>Inferno</str>", "<str>TzHaar-Ket-Rak</str>", "Back"];
+  const open = ["Fight Caves", "Inferno", "TzHaar-Ket-Rak", "Back"];
+  const karamjaMenu = (player) => {
+    click(player, I.EVIL_EYE, "Teleport", { subOp: EVIL_EYE_DATA.areas.indexOf(karamja) });
+    return menuOf(player).labels;
+  };
+  try {
+    withLeague({}, () => {
+      // Not completed, no cape: struck through, refused with the doors' own message, from the menu and Last-destination.
+      const fresh = character("gate-fresh", "league", EVIL_EYE);
+      assert.deepEqual(karamjaMenu(fresh), struck, "live's menu without a Jad kill (1098)");
+      const before = fresh.getLocation().clone();
+      pick(fresh, "Inferno");
+      assert.equal(fresh.sent.messages.at(-1), gate, "the doors' own message");
+      for (let tick = 0; tick < 10; tick++) core.TaskManager.process();
+      assert.ok(fresh.getLocation().equals(before), "stayed");
+      fresh.setAttribute("league:last-destination:evil-eye", { label: ketRak.name, x: ketRak.x, y: ketRak.y, z: 0 });
+      click(fresh, I.EVIL_EYE, "Last-destination");
+      assert.equal(fresh.sent.messages.at(-1), gate);
+      for (let tick = 0; tick < 10; tick++) core.TaskManager.process();
+      assert.ok(fresh.getLocation().equals(before), "Last-destination stayed too");
+      // The Fight Caves, outside the doors, stay open.
+      karamjaMenu(fresh);
+      pick(fresh, "Fight Caves");
+      assert.ok(ticksTo(fresh, fightCave) > 0, "the Fight Caves");
+
+      // Completed, with no cape and access never given: the cape lost, or sacrificed to the Inferno. Open.
+      const veteran = character("gate-veteran", "league", EVIL_EYE);
+      jadKills.set("gate-veteran", 1);
+      assert.equal(veteran.getInventory().contains(I.FIRE_CAPE), false);
+      assert.notEqual(veteran.getAttribute("mor-ul-rek:access"), true);
+      assert.deepEqual(karamjaMenu(veteran), open, "live's menu after a Jad kill (3276, 1158, 1161)");
+      pick(veteran, "Inferno");
+      assert.ok(ticksTo(veteran, inferno) > 0, "the Inferno, the cape gone");
+      relocate(veteran, new Location(3200, 3200, 0));
+      karamjaMenu(veteran);
+      pick(veteran, "TzHaar-Ket-Rak");
+      assert.ok(ticksTo(veteran, ketRak) > 0, "TzHaar-Ket-Rak");
+
+      // The other ways the doors open: access already given, or a fire cape carried.
+      const shown = character("gate-shown", "league", EVIL_EYE);
+      shown.setAttribute("mor-ul-rek:access", true);
+      assert.deepEqual(karamjaMenu(shown), open, "access given");
+      const caped = character("gate-caped", "league", EVIL_EYE);
+      caped.getInventory().adds(I.FIRE_CAPE, 1);
+      assert.deepEqual(karamjaMenu(caped), open, "a fire cape carried");
+    });
+
+    withLeague({}, () => {
+      custom["quest:is-complete"] = [(query) => { query.complete = true; }];
+      const heist = character("gate-heist", "league", BANK_HEIST);
+      click(heist, I.BANKERS_BRIEFCASE, "Teleport");
+      const labels = menuOf(heist).labels;
+      assert.ok(labels.includes("<str>Mor Ul Rek</str>"), "struck without a Jad kill (3270, 3275, 3276)");
+      assert.ok(labels.includes("Tzhaar City"), "the outer city's bank stays open");
+      pick(heist, "Mor Ul Rek");
+      assert.equal(heist.sent.messages.at(-1), gate);
+      jadKills.set("gate-heist", 1);
+      click(heist, I.BANKERS_BRIEFCASE, "Teleport");
+      assert.ok(menuOf(heist).labels.includes("Mor Ul Rek"), "open once completed, with no cape (3276)");
+      pick(heist, "Mor Ul Rek");
+      assert.ok(ticksTo(heist, bank) > 0, "the inner city's bank");
+    });
+  } finally {
+    if (savedCount === undefined) delete custom["combat-achievements:count"];
+    else custom["combat-achievements:count"] = savedCount;
+  }
+});
+
+test("Evil Eye: Amoxliatl is struck through and refused until The Heart of Darkness is complete (rsprox.net 1098-1140)", () => {
+  const varlamore = area(EVIL_EYE_DATA, "Varlamore");
+  const amoxliatl = varlamore.destinations.find((entry) => entry.name === "Amoxliatl");
+  assert.equal(amoxliatl.quest, "The Heart of Darkness");
+  const player = character("amox-eye", "league", EVIL_EYE);
+  let complete = false;
+  withLeague({}, () => {
+    custom["quest:is-complete"] = [(query) => { if (query.name === "The Heart of Darkness") query.complete = complete; }];
+    click(player, I.EVIL_EYE, "Teleport", { subOp: EVIL_EYE_DATA.areas.indexOf(varlamore) });
+    assert.equal(menuOf(player).labels[1], "<str>Amoxliatl</str>", "live's menu before the quest (1098-1140)");
+    const before = player.getLocation().clone();
+    pick(player, "Amoxliatl");
+    assert.equal(player.sent.messages.at(-1), "You need to complete The Heart of Darkness to teleport there.");
+    for (let tick = 0; tick < 10; tick++) core.TaskManager.process();
+    assert.ok(player.getLocation().equals(before), "stayed");
+    player.setAttribute("league:last-destination:evil-eye", { label: amoxliatl.name, x: amoxliatl.x, y: amoxliatl.y, z: 0 });
+    click(player, I.EVIL_EYE, "Last-destination");
+    assert.equal(player.sent.messages.at(-1), "You need to complete The Heart of Darkness to teleport there.", "Last-destination too");
+
+    complete = true;
+    click(player, I.EVIL_EYE, "Teleport", { subOp: EVIL_EYE_DATA.areas.indexOf(varlamore) });
+    assert.equal(menuOf(player).labels[1], "Amoxliatl", "open once the quest is done (1140)");
+    pick(player, "Amoxliatl");
+    assert.ok(ticksTo(player, amoxliatl) > 0, "lands by her door");
+  });
+});
+
+test("Evil Eye: Doom of Mokhaiotl is struck through and refused until The Final Dawn is complete (Wiki)", () => {
+  const varlamore = area(EVIL_EYE_DATA, "Varlamore");
+  const player = character("doom-eye", "league", EVIL_EYE);
+  withLeague({}, () => {
+    custom["quest:is-complete"] = [(query) => { if (query.name === "The Final Dawn") query.complete = false; else query.complete = true; }];
+    click(player, I.EVIL_EYE, "Teleport", { subOp: EVIL_EYE_DATA.areas.indexOf(varlamore) });
+    assert.equal(menuOf(player).labels[2], "<str>Doom of Mokhaiotl</str>");
+    pick(player, "Doom of Mokhaiotl");
+    assert.equal(player.sent.messages.at(-1), "You need to complete The Final Dawn to teleport there.");
   });
 });
 
@@ -2148,6 +2355,19 @@ test("Transmute: with the bank toggle a stack's products go to the bank; with th
   assert.equal(inventory.getAmount(I.UNCUT_SAPPHIRE_2), 10, "no transmute");
 });
 
+test("Transmute: the spells' Swap-Effect op flips the alchemy toggle; their other ops do not", () => {
+  const player = cases(TRANSMUTE).relic;
+  const click = (child, action) => hooks[`button:${(218 << 16) | child}`]({ player, action });
+  const sent = player.sent.messages.length;
+  click(199, 1);
+  assert.equal(player.sent.messages.length, sent);
+  click(199, 10);
+  const first = player.sent.messages.at(-1);
+  assert.match(first, /Transmute - /);
+  click(200, 10);
+  assert.notEqual(player.sent.messages.at(-1), first, "flipped back");
+});
+
 test("Transmute: the ledger, carried or worn, is endless nature runes; an item used on it shows its row with its own tier in red", () => {
   const who = cases(TRANSMUTE);
   const bypass = (player) => {
@@ -2173,9 +2393,17 @@ test("Transmute: the ledger, carried or worn, is endless nature runes; an item u
   assert.equal(strings.get(4), "1. Logs");
   assert.equal(strings.get(8), "<col=ff3045>5. Maple logs (Current)</col>");
   assert.equal(strings.get(12), "9. Redwood logs");
+  const boxes = [];
+  player.getDialogueManager = () => ({ startDialogues: (chain) => boxes.push(...chain.getDialogues().values()) });
   const none = { player, usedItemId: I.BRONZE_BAR, usedWithItemId: I.TRANSMUTATION_LEDGER, handled: false };
   hooks.onItemOnItem(none);
-  assert.equal(none.handled, false, "the game's own answer");
+  assert.equal(none.handled, true);
+  assert.equal(boxes.at(-1).getText(), "The book doesn't react to that item.", "Wiki transcript: an untransmutable item");
+  strings.clear();
+  assert.equal(itemActions.get("Transmutation ledger").Read({ player }), true);
+  assert.equal(boxes.at(-1).getText(), "The book eminates energy, using items on it will show you more about your new found power.", "Wiki transcript: Reading the ledger");
+  assert.equal(boxes.at(-1).getItemId(), I.TRANSMUTATION_LEDGER);
+  assert.equal(strings.size, 0, "no journal scroll");
 });
 
 test("Transmute: the spells are left alone for a character without the relic, another league's or a main character", (t) => {
@@ -2904,6 +3132,10 @@ test("Bank Heist: live's menu, its 113 banks in live's order, an area not unlock
   for (const other of others(who)) assert.equal(click(other, I.BANKERS_BRIEFCASE, "Teleport").handled, false);
 });
 
+test("Bank Heist: Cam Torum's bank is on the city's plane (#7169)", () => {
+  assert.equal(HEIST_DATA.destinations.find((bank) => bank.name === "Cam Torum").z, 1);
+});
+
 test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff asked) and spirit tree menu; the mushroom's own cast; Tree Gnome Village on unlock", () => {
   const who = cases(NATURES_ACCORD);
   const player = who.relic;
@@ -2983,6 +3215,21 @@ test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff aske
   assert.deepEqual(quests, [["Tree Gnome Village"]], "Wiki: unlocking it autocompletes Tree Gnome Village");
 });
 
+test("Fairy's Flight completes Tree Gnome Village for Reloaded, Raging Echoes and Demonic Pacts, not Trailblazer 2020 (its Kandarin unlock does)", () => {
+  const quests = [];
+  const saved = custom["league:complete-quests"];
+  custom["league:complete-quests"] = [(request) => quests.push(request.quests)];
+  try {
+    for (const type of [2, 4, 5]) {
+      const player = character(`gnome${type}`, "league", {}, type);
+      emit("league:relic-unlocked", { player, league: type, relic: "fairys-flight" });
+    }
+  } finally {
+    custom["league:complete-quests"] = saved;
+  }
+  assert.deepEqual(quests, [["Tree Gnome Village"], ["Tree Gnome Village"]], "types 4 and 5 only");
+});
+
 test("Bank Heist: a guild's levels (current, as its door counts them), the Cooks' Guild bank's diary and Alchemy Guild's Herblore strike it, as live does", () => {
   const who = cases(BANK_HEIST);
   const player = who.relic;
@@ -3018,4 +3265,19 @@ test("Bank Heist: a guild's levels (current, as its door counts them), the Cooks
       custom["diary:is-complete"] = saved;
     }
   });
+});
+
+test("A league's relic items are kept on death in every form; other items, other leagues' relics and mains are not", () => {
+  const keeps = (player, id) => {
+    const event = { player, item: new core.Item(id, 1) };
+    hooks.onShouldKeepItemOnDeath(event);
+    return event.keep === true;
+  };
+  const dp = character("deathkeeper", "league");
+  for (const id of [I.FORAGERS_POUCH, core.CacheDefinitions.getObjId("barbarian_knapsack_closed")]) assert.equal(keeps(dp, id), true, `item ${id}`);
+  assert.equal(keeps(dp, Unlock.grantedItems(Common.relic(DP, 1, 2))[0]), true, "a relic item read from the cache (Evil eye)");
+  assert.equal(keeps(dp, I.SHARK), false);
+  assert.equal(keeps(character("deathraging", "league", {}, 5), I.CRYSTAL_OF_ECHOES), true);
+  assert.equal(keeps(character("deathreloaded", "league", {}, 4), I.RUNE_POUCH), false, "an ordinary item a relic hands out keeps its own rule");
+  assert.equal(keeps(character("deathmain", "main"), I.FORAGERS_POUCH), false);
 });

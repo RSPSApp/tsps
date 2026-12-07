@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import { test } from "node:test";
 import Denque from "denque";
+import "./register-render-assets";
 
 import { ClientState } from "../game/ClientState";
 import { MapManager } from "../game/MapManager";
@@ -17,8 +17,6 @@ import { initPerformancePolicy } from "../game/performance/PerformancePolicy";
     config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.HIGH);
     initPerformancePolicy(config);
 }
-require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
-for (const ext of [".png", ".jpg", ".webp"]) require.extensions[ext] = (module, file) => { module.exports = file; };
 const { updateWebGPUMapStreaming } = require("../render/webgpu/frameConfig");
 const { WebGPURenderer } = require("../render/webgpu/WebGPURenderer");
 const { hasPendingMapStreamingWork: hasPendingWebGLStreaming } = require("../render/render/streaming");
@@ -82,13 +80,14 @@ test("the first player sync starts the same scene workers before interface rende
         const renderer = {
             mapManager: maps, stats: { frameCount: 0 }, playerPosUni: new Float32Array([3079.5, 3490.5]),
             resolveEffectiveRenderDistanceTiles: () => 25,
+            syncHdMapStreamingPolicy: GameRenderer.prototype.syncHdMapStreamingPolicy,
             osrsClient: {
                 mapRadius: 1, expandedMapLoading: 0, renderDistance: 25,
                 camera: { getPosX: () => 3079.5, getPosZ: () => 3490.5 },
                 isLoggedIn: () => true,
                 playerEcs: { getIndexForServerId: () => 0, getWorldViewId: () => -1 },
                 controlledPlayerServerId: 1,
-                clientPlugins: { gpuSettings: () => undefined, hdEnabled: () => false },
+                clientPlugins: { gpuSettings: () => undefined, hdEnabled: () => false, scenerySettings: () => undefined },
             },
         } as any;
         // LOADING_GAME counts as logged in, but frames before player_sync must not
@@ -144,7 +143,7 @@ test("WebGPU streams the server scene around the player across camera orbits and
                 camera: { getPosX: () => cameraX, getPosZ: () => cameraY },
                 playerEcs: { getIndexForServerId: () => 0, getWorldViewId: () => worldView },
                 controlledPlayerServerId: 1,
-                clientPlugins: { gpuSettings: () => undefined, hdEnabled: () => false },
+                clientPlugins: { gpuSettings: () => undefined, hdEnabled: () => false, scenerySettings: () => undefined },
             },
         } as any;
         updateWebGPUMapStreaming(renderer, 0);
@@ -204,7 +203,7 @@ test("non-HD streaming covers the full visible footprint before the server rebas
                             camera: { getPosX: () => x - 25, getPosZ: () => y },
                             playerEcs: { getIndexForServerId: () => 0, getWorldViewId: () => -1 },
                             controlledPlayerServerId: 1,
-                            clientPlugins: { gpuSettings: () => ({ drawDistance: distance }), hdEnabled: () => false },
+                            clientPlugins: { gpuSettings: () => ({ drawDistance: distance }), hdEnabled: () => false, scenerySettings: () => undefined },
                         },
                     } as any;
                     updateWebGPUMapStreaming(renderer, 0);
@@ -220,6 +219,68 @@ test("non-HD streaming covers the full visible footprint before the server rebas
     } finally {
         [ClientState.baseX, ClientState.baseY, ClientState.inInstance, ClientState.scenePositionReady] = previous;
         MapManager.lowEnd = previousLowEnd;
+    }
+});
+
+test("geometry pressure trims warm terrain with or without HD while preserving the requested view", t => {
+    const previousLowEnd = MapManager.lowEnd;
+    const previousInstance = ClientState.inInstance;
+    MapManager.lowEnd = false;
+    ClientState.inInstance = false;
+    t.after(() => { MapManager.lowEnd = previousLowEnd; ClientState.inInstance = previousInstance; });
+    for (const hd of [false, true]) {
+        let trim = false;
+        let lowMemoryMode = false;
+        const requested: number[] = [];
+        const maps = new MapManager(4, (x, y) => requested.push(getMapSquareId(x, y)));
+        const camera = { getPosX: () => 3240, getPosZ: () => 3240 } as any;
+        const host = {
+            mapManager: maps,
+            isHdPowerSaving: () => false,
+            osrsClient: {
+                clientPlugins: {
+                    hdSettings: () => hd ? { zoneStreaming: false, cpuUsageLimit: "MEDIUM", lowMemoryMode } : undefined,
+                    scenerySettings: () => ({ drawDistance: 138, detailDistance: 40, trimOffscreenScenery: trim }),
+                },
+            },
+        };
+        const update = (frame: number) => {
+            GameRenderer.prototype.syncHdMapStreamingPolicy.call(host);
+            maps.update(3240, 3240, camera, frame, 3, 3180, 3180, MapManager.getSceneryPadding(138), 138);
+        };
+        const addMap = (mapId: number) => {
+            maps.addMap(mapId >> 8, mapId & 255, {
+                mapX: mapId >> 8, mapY: mapId & 255, canRender: () => true, delete() {},
+            });
+        };
+        update(0);
+        assert.equal(requested.length, hd ? 2 : 25, "HD CPU worker limits retain precedence");
+        for (const mapId of maps.getGridMapIdsSnapshot()) addMap(mapId);
+        update(1);
+        assert.equal(maps.mapSquares.size, 49);
+        assert.equal(maps.visibleMapCount, 25);
+        const visible = new Set(maps.visibleMaps);
+        const latePreload = maps.getGridMapIdsSnapshot().find(id => !maps.visibleMaps.some(map =>
+            id === getMapSquareId(map.mapX, map.mapY)));
+        assert.ok(latePreload !== undefined);
+
+        trim = true;
+        update(2);
+        assert.equal(maps.mapSquares.size, 25);
+        assert.deepEqual(new Set(maps.visibleMaps), visible);
+        assert.equal(maps.isSceneReady(2), true);
+        const previousRequests = requested.length;
+        addMap(latePreload);
+        update(3);
+        assert.equal(maps.mapSquares.size, 25, "late offscreen preload is reclaimed");
+        assert.equal(maps.hasPendingVisibleMapLoads(3), false);
+        assert.equal(requested.length, previousRequests, "pressure prevents the evicted preload from being requeued");
+
+        trim = false;
+        lowMemoryMode = hd;
+        update(4);
+        assert.equal(requested.length, previousRequests + (hd ? 0 : 1),
+            "releasing pressure resumes ordinary preload policy, respecting HD's own low-memory mode");
     }
 });
 

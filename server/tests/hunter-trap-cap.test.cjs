@@ -8,6 +8,7 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const C = require('../plugins/skills/hunter/Context.Hunter');
+const SkillingTimer = require('../plugins/skills/SkillingTimer');
 const { H } = C;
 const Traps = require('../plugins/skills/hunter/Traps.Hunter');
 let core, index = 8900;
@@ -41,7 +42,7 @@ function actor(t, level = 1) {
 function lay(p, kind, x) {
   p.setLocation(new core.Location(x, 3200, 0));
   Traps.lay(p, kind, p.getLocation());
-  for (let i = 0; i < 3; i++) { H.tick++; C.processActions(); }
+  for (let i = 0; i < 3; i++) { H.tick++; SkillingTimer.step('hunter'); C.processActions(); }
 }
 
 test('current Hunter table applies to every shared multi-trap kind at each boundary', t => {
@@ -119,7 +120,7 @@ test('a deadfall set up and baited keeps its animation running and lays the bait
   const base = new core.GameObject(core.CacheDefinitions.getLocId('hunting_deadfall_boulder'), new core.Location(1613, 3002, 0), 10, 1, p.getPrivateArea());
   p.setLocation(new core.Location(1613, 3001, 0));
   Traps.lay(p, 'deadfall', base.getLocation(), base);
-  for (let i = 0; i < 3; i++) { H.tick++; C.processActions(); }
+  for (let i = 0; i < 3; i++) { H.tick++; SkillingTimer.step('hunter'); C.processActions(); }
   const trap = [...H.traps].find(entry => entry.player === p);
   assert.ok(trap, 'the deadfall stands');
   assert.deepEqual(animations, [5212], 'no reset after the setting-up animation');
@@ -154,7 +155,7 @@ test('a deadfall refused for want of logs or a knife says the captured deadfall 
     p.getInventory().adds(item, 1);
     const base = deadfallBase(t, p);
     Traps.lay(p, 'deadfall', base.getLocation(), base);
-    for (let i = 0; i < 3; i++) { H.tick++; C.processActions(); }
+    for (let i = 0; i < 3; i++) { H.tick++; SkillingTimer.step('hunter'); C.processActions(); }
     assert.equal(H.traps.size, 0);
     assert.equal(messages.at(-1), 'You need some logs and a knife to set a deadfall trap.');
     assert.equal(p.getInventory().getAmount(item), 1, 'nothing is used up');
@@ -167,7 +168,7 @@ test('an untouched deadfall collapses with the captured game message', t => {
   p.getInventory().adds(I.KNIFE, 1); p.getInventory().adds(I.LOGS, 1);
   const base = deadfallBase(t, p);
   Traps.lay(p, 'deadfall', base.getLocation(), base);
-  for (let i = 0; i < 3; i++) { H.tick++; C.processActions(); }
+  for (let i = 0; i < 3; i++) { H.tick++; SkillingTimer.step('hunter'); C.processActions(); }
   const trap = [...H.traps].find(entry => entry.player === p);
   assert.ok(trap, 'the deadfall stands');
   const typed = [];

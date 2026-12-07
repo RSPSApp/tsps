@@ -10,6 +10,7 @@ import { mobileHudScale } from "../../game/widgets/MobileHudLayout";
 import { getUiScale } from "../UiScale";
 import { FONT_BOLD_12, FONT_VERDANA_13 } from "../fonts";
 import { getChooseOptionMenuRect } from "../../widgets/gl/choose-option";
+import { clickCrossOverlay } from "../ClickCross";
 import { MINIMAP_REFRESH_MS, minimapSignature } from "../../widgets/gl/minimapSignature";
 
 import { GLRenderer } from "../../widgets/gl/renderer";
@@ -85,6 +86,22 @@ export type OverlayRedrawPlan = {
     /** Where the changed overlays were and will be, when every one of them could say. */
     dirtyRects: DirtyRect[];
 };
+
+/** The Welcome Screen ("Click here to play"), shown as the root interface after login. */
+const WELCOME_SCREEN_GROUP_ID = 378;
+
+/**
+ * The overlays to draw under this root interface. The Welcome Screen hides the scene, which
+ * natively it covers; the overlays that draw over the scene and under interfaces (ground item
+ * labels, NPC highlights, tile markers) would show around its widgets, so they wait for the game.
+ */
+export function overlaysForRootInterface<T extends { drawBelowWidgets?: boolean }>(
+    overlays: readonly T[],
+    rootInterface: number,
+): T[] {
+    if (rootInterface !== WELCOME_SCREEN_GROUP_ID) return [...overlays];
+    return overlays.filter((overlay) => overlay.drawBelowWidgets !== true);
+}
 
 /**
  * Decides how the overlays' changes since the last pass redraw. Polls every overlay's
@@ -868,9 +885,18 @@ export class WidgetsOverlay implements Overlay {
         }
 
         // A plugin may supply an alternate gameframe (e.g. the classic 317 frame).
-        const gameFrame = this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.activeGameFrame?.();
-        const allWidgetOverlays: WidgetOverlay[] =
-            this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.widgetOverlays?.() ?? [];
+        const plugins = this.ctx.getGameContext?.()?.osrsClient?.clientPlugins;
+        const uiScalingMode = plugins?.hdSettings?.()?.uiScalingMode ?? "HYBRID";
+        if (this.glRenderer.setUiScalingMode(uiScalingMode)) {
+            this.hasPresentedFrame = false;
+            this.rootSetChanged = true;
+        }
+        const gameFrame = plugins?.activeGameFrame?.();
+        // The click cross goes last: over the interfaces and every plugin overlay, under the menu.
+        const allWidgetOverlays: WidgetOverlay[] = overlaysForRootInterface([
+            ...(this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.widgetOverlays?.() ?? []),
+            clickCrossOverlay,
+        ], this.ctx.getWidgetManager?.()?.rootInterface ?? -1);
         // Below-widget overlays draw first in a full pass; the rest draw in or above the tree.
         const belowWidgetOverlays = allWidgetOverlays.filter((overlay) => overlay.drawBelowWidgets === true);
         const widgetOverlays = allWidgetOverlays.filter(

@@ -44,6 +44,7 @@ before(async () => {
     },
     onNpcInteraction: (name, actions) => Object.entries(actions).forEach(([option, handler]) => (handlers[`${name}:${option}`] = handler)),
     getTaskManager: () => ({ submit: (task) => { task.setRunning(true); tasks.push(task); } }),
+    onItemAction: (name, actions) => Object.entries(actions).forEach(([option, handler]) => (handlers[`item ${name}:${option}`] = handler)),
     onPlayerDeath: (handler) => (handlers.death = handler),
     emitCustomEvent: (name, payload) => {
       emitted.push([name, payload]);
@@ -867,4 +868,13 @@ test("Ourania refuses the whole mixed batch when a later rolled stack is full", 
   assert.equal(amount(player, ItemIdentifiers.AIR_RUNE), 0);
   assert.deepEqual(player.xp, []);
   assert.equal(emitted.filter(([name, event]) => name === "runecrafting:success" && event.player === player).length, 0);
+});
+
+test("Locate pulls towards the altar's ruins in the live words, and tells the league (rsprox 83, tick 269)", () => {
+  const { Location } = PluginManager.getCoreApi();
+  const player = { ...visitor(), getLocation: () => new Location(3000, 3300, 0) };
+  emitted.length = 0;
+  assert.equal(handlers["item Air talisman:Locate"]({ player, itemId: 1438 }), true);
+  assert.deepEqual(player.log, ["message The talisman pulls towards the south-west."]);
+  assert.deepEqual(emitted.filter(([name]) => name === "runecrafting:located"), [["runecrafting:located", { player, itemId: 1438 }]]);
 });

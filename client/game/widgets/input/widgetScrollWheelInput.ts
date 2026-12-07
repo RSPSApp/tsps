@@ -1,4 +1,4 @@
-import { wheelNotches } from "../../InputManager";
+import { inputWheelNotches } from "../../InputManager";
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
 import { isVisibleWidgetSurfaceAt } from "../../../widgets/menu/utils";
 import type { WidgetInputControllerDeps, WidgetInputFrame } from "./widgetInputTypes";
@@ -15,9 +15,21 @@ import { CAMERA_ZOOM_BIG, CAMERA_ZOOM_SMALL } from "../../../runelite/api/gameva
 const ATMOSPHERE_SLOTS = new Set([(161 << 16) | 1, (164 << 16) | 1, (165 << 16) | 9, (548 << 16) | 27]);
 
 function isAtmosphereEffect(widgetManager: WidgetManager, w: { uid?: number; groupId?: number }): boolean {
-    const groupId = typeof w.groupId === "number" ? w.groupId | 0 : ((w.uid ?? 0) >>> 16);
-    const container = widgetManager.getContainerUidForGroup?.(groupId);
-    return container !== undefined && ATMOSPHERE_SLOTS.has(container);
+    let groupId = typeof w.groupId === "number" ? w.groupId | 0 : ((w.uid ?? 0) >>> 16);
+    const seen = new Set<number>();
+    // A screen effect may mount its own layer inside itself: Fossil Island's underwater water
+    // layer (169) is mounted at 609:2, and 609 itself in overlay_atmosphere 161:1. Walk the
+    // mount chain so the nested layer is still recognised as part of the effect.
+    while (!seen.has(groupId)) {
+        seen.add(groupId);
+        const container = widgetManager.getContainerUidForGroup?.(groupId);
+        if (container === undefined) return false;
+        if (ATMOSPHERE_SLOTS.has(container)) return true;
+        const parentGroup = container >>> 16;
+        if (parentGroup === 0 || parentGroup === groupId) return false;
+        groupId = parentGroup;
+    }
+    return false;
 }
 
 export function processWidgetScrollWheelInput(
@@ -29,7 +41,8 @@ export function processWidgetScrollWheelInput(
     const { input, mx, my, hits } = frame;
     const wheelDelta = input.wheelDeltaY;
     const pinchDelta = input.pinchZoomDelta ?? 0;
-    if ((wheelDelta !== 0 || pinchDelta !== 0) && hits.length > 0 && !widgetInteraction.isDraggingWidget) {
+    // Also while a widget is dragged, as natively: the bank scrolls under a held item.
+    if ((wheelDelta !== 0 || pinchDelta !== 0) && hits.length > 0) {
         let consumedWheel = false;
         let blockedByVisibleWidget = false;
 
@@ -79,7 +92,14 @@ export function processWidgetScrollWheelInput(
             // A script gets the number of notches turned, not just the direction.
             const wheelStep = pinchZoom
                 ? (input.getCameraZoomDelta() > 0 ? 1 : -1)
-                : wheelNotches(wheelDelta);
+                : inputWheelNotches(input);
+            if (wheelStep === 0) {
+                // Part of a notch (a trackpad mid-gesture): the listener owns the wheel but has
+                // nothing to scroll by yet, and the travel must not reach the camera instead.
+                consumedWheel = true;
+                if (isViewportZoom || (w.noScrollThrough && w.isIf3 !== false)) break;
+                continue;
+            }
             const scrollCtx: Partial<ScriptEvent> = {
                 mouseX: mx - (w._absX ?? w.x ?? 0),
                 mouseY: wheelStep,

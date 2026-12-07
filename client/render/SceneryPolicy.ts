@@ -28,7 +28,7 @@ export function syncSceneryDetail<T extends MapSquare>(renderer: GameRenderer<T>
     // Approaching squares must upgrade before optional memory-saving downgrades.
     const maps = [...renderer.mapManager.mapSquares.entries()].sort((a, b) => Number(!!b[1].farOnly) - Number(!!a[1].farOnly));
     for (const [id, map] of maps) {
-        if (renderer.mapManager.worldEntityMapIds.has(id)) continue;
+        if (renderer.mapManager.worldEntityMapIds.has(id) || !renderer.mapManager.isMapInTargetGrid(map.mapX, map.mapY)) continue;
         const expected = sceneryBuildOptions(renderer.osrsClient, map.mapX, map.mapY).farOnly;
         if (!!map.farOnly === expected) { state.requested.delete(id); continue; }
         // Leave a full square detailed for one more square of travel to avoid boundary churn.
@@ -43,8 +43,7 @@ export function syncSceneryDetail<T extends MapSquare>(renderer: GameRenderer<T>
             }
         }
         if (renderer.mapManager.loadingMapIds.has(id) || now - (state.requested.get(id) ?? -Infinity) < 10000) continue;
-        state.requested.set(id, now);
-        renderer.mapManager.loadMap(map.mapX, map.mapY, true);
+        if (renderer.mapManager.loadMap(map.mapX, map.mapY, true)) state.requested.set(id, now);
         break;
     }
 }

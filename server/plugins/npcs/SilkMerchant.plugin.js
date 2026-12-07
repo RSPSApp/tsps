@@ -87,6 +87,16 @@ function inArdougneMarket(npc) {
     && location.getY() >= ARDOUGNE_MARKET_BOX.minY && location.getY() <= ARDOUGNE_MARKET_BOX.maxY;
 }
 
+/**
+ * Silk sold into a silk trader's shop. Live counts the Civitas stall's as selling silk to a silk
+ * trader (rsprox 1098 t28353).
+ */
+const SILK_SHOPS = new Set(["Fortis Silk Stall"]);
+
+function shopSale({ player, shopName, itemId, amount }) {
+  if (itemId === ItemIdentifiers.SILK && SILK_SHOPS.has(shopName)) api.emitCustomEvent("silk-merchant:sold", { player, amount });
+}
+
 /** The whole business: every un-noted silk in the inventory for the agreed price each. */
 function sellSilk(player, price) {
   const inventory = player.getInventory();
@@ -102,6 +112,7 @@ function sellSilk(player, price) {
   inventory.delete(ItemIdentifiers.SILK, silk);
   inventory.adds(ItemIdentifiers.COINS, payout);
   clearAgreement(player);
+  api.emitCustomEvent("silk-merchant:sold", { player, amount: silk });
   return silk;
 }
 
@@ -133,6 +144,7 @@ module.exports = {
   register(pluginApi) {
     api = pluginApi;
     api.onNpcDialogueVariant(onDialogueVariant);
+    api.onCustomEvent("shop:sale", shopSale);
     api.onCustomEvent("npc-dialogue:choice", onDialogueChoice);
     api.onCustomEvent("npc-dialogue:line", onDialogueLine);
   },

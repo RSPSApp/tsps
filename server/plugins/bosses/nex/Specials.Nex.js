@@ -566,7 +566,12 @@ function prison(fight) {
   fight.at(Common.landsIn(cycles), () => {
     if (fight.stage !== "fighting" || target.getHitpoints() <= 0 || !fight.players().includes(target)) return;
     const centre = target.getLocation().clone();
-    const inside = alive(fight).filter((player) => player.getLocation().equals(centre));
+    // A status like any other: content may make a player immune to the prison (a worn ward).
+    const inside = alive(fight).filter((player) => {
+      const status = { target: player, kind: "ice-prison", allow: true };
+      Common.api.emitCustomEvent("combat:status-apply", status);
+      return player.getLocation().equals(centre) && status.allow !== false;
+    });
     const { Location, RegionManager } = Common.core;
     const stalagmites = [];
     for (const [x, y] of ring(centre.getX() - 1, centre.getY() - 1, centre.getX() + 1, centre.getY() + 1)) {

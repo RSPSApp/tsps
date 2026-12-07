@@ -17,6 +17,8 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 | `Offer.Slayer.js` | A choice of tasks with a typed kill count, where content offers one (`slayer:task-offer`) |
 | `Combat.Slayer.js` | The Slayer level needed to attack |
 | `Checks.Slayer.js` | The enchanted (and eternal) gem's and slayer ring's Check |
+| `Partner.Slayer.js` | Slayer Partners: the `slayer_partner` panel, the invitation, and the partnership |
+| `PartnerStore.Slayer.js` | The partnerships, both sides in one file (`data/saves/slayer-partners.json`) |
 | `Helper.Slayer.js` | The Slayer helper overlay: opened by the gem's Check, an assignment or a task kill |
 | `Rewards.Slayer.js` | The Slayer Rewards interface |
 | `Equipment.Slayer.js` | Protective gear; kurask and turoth weaknesses |
@@ -352,6 +354,107 @@ rsprox captures, rev 242 (recordings 1002084 t127, 1002067 t185-t2842, 1001683, 
   then the overlay closes. Completing the task doesn't close it; the next task kill after it
   closed opens it again (on the closing tick too, recording 1001788 t2702).
 
+### Slayer Partners
+
+Co-op Slayer (#6960): the `slayer_partner` panel (68), the invitation, and a partnership that
+survives logging out. Sources: rsprox **67** (rev 227.1, a Leagues V world) and **724** (231.1),
+which open the panel from the gem's inventory Partner and the worn ring's fifth op; the 2024
+[update post](https://oldschool.runescape.wiki/w/Update:Slayer_Partners) and
+[devblog](https://oldschool.runescape.wiki/w/Update:Re-introducing:_Slayer_Partners) with their
+screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w/Slayer#Slayer_Partners).
+
+- **Entry points:** the enchanted gem and eternal gem (`onItemAction` Partner), an equipped
+  slayer ring (`jewellery:action` "Partner", from its Rub row and its fifth worn op — item param
+  454), and the slayer helmet, whose item actions hand the click over as `slayer:partner`
+  (`SlayerHelmet.plugin.js`).
+- **Opening (captured, both recordings):** `runclientscript 2524 [-1,-1]`, `if_opensub 161:16
+  id=68`, `if_settext 68:4` = `Current partner: <col=ff0000>(none)</col>`, `if_settext 68:5` =
+  the rules, then `runclientscript 746 ["New partner"]`. Script 746 writes the button's label and
+  its op (68:7), so the label is data, not a string sent as text.
+- **Partnered:** the panel reads `Current partner: <col=ffffff><name></col>` (the name white after
+  the line's orange label), drops the "Use the button" line, and
+  the button's label becomes `Dismiss partner` (the devblog's partnership screenshot; live's own
+  partnered panel was never recorded).
+- **Inviting:** the button opens the chatbox name prompt and the typed name sends the offer. The
+  inviter sees the chatbox statement `Sending partnership offer...`; the target gets a dialogue
+  titled `Slayer Partner offer: <name> (<combat level>)` with `Accept.` / `Decline.` (both from
+  the devblog's and the reporter's screenshots; the packets are uncaptured). Both boxes are owned
+  by the offer (`withChatboxOwner` / `startDialogues(…, owner)`), so ending it — an answer, a new
+  offer from the same inviter, a logout — closes those two and never a dialogue either player has
+  opened since; an answer to an offer that has been replaced only tells the target it is gone.
+- **Conditions (Wiki and update post):** neither player may hold a task or an unselected Mortimer
+  roll, neither may already have a partner, and Irons may not partner (Group Irons may, with a
+  member of their own group — asked of `ironman:mode` and `grouping:get`). A target holding a
+  dialogue, an interface or a chatbox input prompt is refused with the trade request's own line (`That player is currently
+  busy.`) rather than having their conversation taken over; the offer ends, and the inviter's
+  statement goes with it, if the target closes it unanswered.
+- **Ending:** either player dismisses from the panel. Mortimer rolling a player's tasks while
+  their partner is offline or on another world ends it for both (Slayer changelog, 19 August
+  2026): `Choice.Slayer.js` emits `slayer:tasks-rolled` and `Partner.Slayer.js` unpairs. Asking any
+  other master for a task while the partner is offline or on another world ends it too, after a
+  warning (Wiki): the first ask is refused with the warning, and asking again unpairs both and gives
+  the task to the asker alone. The warning is per absence (not saved): a partner who comes back
+  clears it.
+- **Shared assignment** (Wiki, Slayer § Receiving a task; update post). Every master's assignment
+  goes through `Tasks.assign`, which first asks `slayer:assignment-partner`:
+  - **Same task, both players:** the row, boss, Konar's area and the rolled count (the asker's,
+    with the asker's extension unlocks) are written to both players' task varps, and both tasks are
+    marked with the other's key in the persisted `slayer:partner-task` attribute, which phase 3's
+    shared kills will read. The partner, who wasn't at the master, gets a game message naming it.
+  - **Which tasks:** rows the asker could get (their levels, quests, block list and unlocks, and
+    content's `slayer:task-available`) that the partner can also do with their own Slayer, combat
+    (their own combat-check setting) and stat levels and quests, with `slayer:task-available` asked
+    for the partner too (a league's unlocked areas: the task, a boss, and for Konar an area open to
+    both, which is the one picked). The partner's block list and
+    unlocks don't count, except Like a Boss: a boss task needs it on both sides (changelog, 14 August
+    2024), and a boss both can fight. At least 15 such rows (`MIN_PARTNER_TASKS`), or no task is
+    given to either.
+  - **Both without a task:** while the partner holds a task or an unpicked Mortimer roll, the asker
+    is refused ("both you and your partner must cancel to receive another one"). Turael's
+    replacement asks the partner gate and counts the shared tasks before taking the held task
+    away, so either refusal leaves the task and the streak in place.
+  - **Group Ironmen** are checked again at each assignment: a pair no longer in the same group is
+    unpaired and both are told.
+  - **Mortimer:** his pick is shared, modifier included, with a partner who has unlocked him
+    (`Tasks.meetsMaster`) and is without a task; it skips the both-can-do filter (Wiki). A new roll
+    waits while such a partner holds a task. An absent partner gets no warning there: the roll's own
+    rule above ends it.
+  - **Only the asker's task changes afterwards:** cancelling, blocking, completing, or storing it
+    drops the mark on that player's task only, and a task unstored or swapped back in is never a
+    partner task (Wiki: "stored tasks will no longer count as partner tasks when unstored").
+  - **Content's choice of tasks** (`slayer:task-offer`, a league relic) is not offered to a
+    partnered player, who gets the shared assignment instead (ours: the offer is one player's pick).
+  - The Wiki's "TzHaar but not TzTok-Jad or TzKal-Zuk" rule has nothing to act on here: no master
+    offers those two in tsps yet.
+- **State:** `PartnerStore.Slayer.js` keeps both sides in `data/saves/slayer-partners.json`
+  (git-ignored, `TSPS_SLAYER_PARTNERS_FILE` for tests), keyed `profile|encoded` the way the
+  grouping store keys accounts, so a dismissal by one player is the same fact for an offline
+  partner — the record of an offline partner cannot be read out of their save.
+- **Ours:** the name prompt's wording, every refusal line, and the four offer-answer lines — the
+  acceptor's `You accepted <name>'s partnership offer.`, the inviter's `<name> accepted your
+  partnership offer.`, the decliner's `You declined <name>'s partnership offer.` and the inviter's
+  `<name> declined your partnership offer.` — the line when a Mortimer roll ends a partnership
+  (`Your Slayer partner wasn't here when your tasks were rolled, so you are no longer partners.`),
+  the shared assignment's lines — the master's refusals `I don't have enough tasks that both you and
+  your Slayer partner can do. Try another Slayer master, or unlock more tasks.` and `Your Slayer
+  partner still has a task. You both need to be without one before I can give you a new task.`, the
+  warning `Your Slayer partner isn't on this world. If you ask me for a task again, you'll get one on
+  your own and your partnership will end.` (said by the master), and the game messages `Your Slayer
+  partner wasn't on this world when you took a new task, so you are no longer partners.`, `You and
+  your Slayer partner are no longer in the same Ironman group, so you are no longer partners.` and
+  `Your Slayer partner <name> got you both a new task: kill <amount> <monster>.` —
+  plus the redraw of the panel in place after a
+  dismissal. No capture, Wiki page or transcript has any of them; nothing is said when a
+  partnership is dismissed, since the panel itself redraws. The button's op is enabled with
+  `if_setevents`, which live does not send: this client transmits an op only when its flag is set,
+  and live's answers the click without one.
+- **Not built:** shared kills (30 tiles and the same world, with the too-far line), the
+  contribution split of points and streaks, and showing how many kills a partner has on the
+  current task — one phase, since shared kills without the split would pay each partner full
+  points for about half the kills. Changelog rules for it: the 5,000 XP boss task bonus needs the
+  player's own boss kills. Offers don't check the target's ignore list; no source says whether
+  live does.
+
 ## Captured messages (rsprox captures)
 
 - **Assigning:** "Your new task is to kill # X."
@@ -511,5 +614,6 @@ Streak (`slayer:kill-log-bases`), the boss log's model.
   Disassemble gives none back); the Tztok, Vampyric and Tzkal recolours (Ghommal, Laidee Gnonock);
   making, reverting and disassembling the Radiant helmet.
 - **Slayer helper:** the slayer ring's and helmet's Check (no rev 242 capture of them) don't open it.
-- **Equipment and monsters:** the gem's, ring's and helmet's Partner (#6960), killerwatts, fever
-  spiders, harpie bug swarms and mogres. Zygomites don't regenerate.
+- **Equipment and monsters:** killerwatts, fever spiders, harpie bug swarms and mogres.
+  Zygomites don't regenerate. Slayer Partners' shared kills and points are not built (its panel,
+  invitation, partnership and shared assignment are; Slayer Partners above).

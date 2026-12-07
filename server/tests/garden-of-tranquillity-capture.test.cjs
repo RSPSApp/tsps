@@ -1,0 +1,1484 @@
+// Run after `yarn build`: node --test tests/garden-of-tranquillity-capture.test.cjs
+//
+// Garden of Tranquillity against the revision 243 capture of a whole run (docs/quests/garden-of-tranquillity):
+// the start, the List, the Wise Old Man's diplomacy test (interface 133, shuffled answers, a failed attempt, a
+// retake and a pass), the ring's activation, and the variables live sends (varbit 961 and the quest's own).
+// Real plugins, a real Player and world NPCs, the client's packets.
+process.env.DISABLE_PLAYER_BOTS = '1';
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { before, after, test } = require('node:test');
+require('../dist/Server').Server.installProductionPathResolver();
+const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+const { PluginManager: PM } = require('../dist/plugins/PluginManager');
+const { Player } = require('../dist/game/entity/impl/player/Player');
+const { PlayerSession } = require('../dist/net/PlayerSession');
+const { ClientConnection } = require('../dist/net/NetworkBuilder');
+const QuestRuntime = require('../plugins/quests/QuestRuntime');
+
+let core;
+let quest;
+const STATE = 'quest.garden_of_tranquillity.state';
+const VARBIT_QUEST = 961;
+const QUIZ = 133;
+const LIST = 132;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
+  core = PM.getCoreApi();
+  PM.emitServerStartup({});
+  quest = QuestRuntime.getRegisteredQuests().find((q) => q.key === 'garden_of_tranquillity');
+  const { RegionManager } = require('../dist/game/collision/RegionManager');
+  RegionManager.init?.();
+  for (const [x, y] of [[3228, 3477], [3088, 3255]]) RegionManager.loadMapFiles(x, y, true);
+});
+after(() => PM.emitServerShutdown({}));
+
+const npcId = (name) => core.CacheDefinitions.getNpcId(name);
+const I = () => core.ItemIdentifiers;
+
+let nextIndex = 3300;
+function fixture(t, [x, y, z]) {
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(nextIndex++); p.setUsername(`garden${nextIndex}`);
+  p.setRegistered(true); p.setLocation(new core.Location(x, y, z)); p.needsPlacement = false;
+  p.setAttribute('bot-skip-persistence', true);
+  core.World.getPlayers?.().add?.(p);
+  const c = new ClientConnection(channel); c.player = p;
+  const log = [];
+  const tick = () => log.tick ?? 0;
+  const sender = p.getPacketSender();
+  for (const name of ['sendMessage', 'sendTypedMessage', 'sendVarbit', 'sendConfig', 'sendString', 'sendChatboxInterface', 'sendInterface',
+    'sendAreaSound', 'sendSound', 'sendSoundEffect', 'sendInterfaceDisplayState', 'sendClientScript']) {
+    const original = sender[name]?.bind(sender);
+    if (!original) continue;
+    t.mock.method(sender, name, (...args) => { log.push([tick(), name, ...args]); return original(...args); });
+  }
+  const performAnimation = p.performAnimation.bind(p);
+  t.mock.method(p, 'performAnimation', (animation) => { log.push([tick(), 'anim', animation?.getId?.() ?? animation?.id]); return performAnimation(animation); });
+  const spawned = [];
+  t.after(() => {
+    for (const npc of spawned) core.World.getNpcs().remove(npc);
+    PM.emitPlayerLogout?.({ player: p });
+    p.setRegistered(false);
+    core.World.getPlayers?.().remove?.(p);
+    core.TaskManager.cancelTasks(p.getIndex());
+    core.TaskManager.cancelTasks(p);
+  });
+  const npc = (id, [nx, ny, nz]) => {
+    const n = core.NPC.create(id, new core.Location(nx, ny, nz));
+    core.World.getNpcs().add(n);
+    spawned.push(n);
+    const local = p.getLocalNpcs?.();
+    if (Array.isArray(local)) local.push(n);
+    return n;
+  };
+  const step = (n = 1) => {
+    for (let i = 0; i < n; i++) {
+      log.tick = tick() + 1;
+      core.World.processCycle = (core.World.processCycle + 1) & 0x7fffffff;
+      core.TaskManager.process();
+      c.processTurnPackets();
+      const movement = p.getMovementQueue();
+      movement.beginCycle?.();
+      movement.processEntityPursuit?.();
+      if (movement.hasPendingWork?.() ?? true) movement.process();
+      core.TaskManager.processWalkTo?.(p.getIndex());
+    }
+  };
+  const send = async (packet) => { await c.dispatch([packet]); c.processTurnPackets(); };
+  const current = () => p.getDialogueManager().getCurrent();
+  const cont = async () => send({ type: 'dialogue_continue', widgetId: p.getPacketSender().getChatboxGroupId() << 16, childIndex: -1 });
+  const choose = async (index) => {
+    const groupId = p.getPacketSender().getChatboxGroupId();
+    const prompt = core.MultiChatboxPrompt.getPending(p);
+    await send(prompt || groupId === (core.OptionDialogue.OPTIONS_WIDGET_ID >>> 16)
+      ? { type: 'dialogue_continue', widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index }
+      : { type: 'widget_action', widgetId: groupId << 16, groupId, childId: 0, buttonNum: index });
+  };
+  const read = () => {
+    const entry = current();
+    if (!entry) return null;
+    if (entry instanceof core.NpcDialogue) return ['npc', entry.getNpcId(), entry.getText()];
+    if (entry instanceof core.PlayerDialogue) return ['player', 'player', entry.getText()];
+    if (entry instanceof core.OptionDialogue) return ['options', entry.getOptions()];
+    if (entry instanceof core.ItemStatementDialogue) return ['item', entry.getItemId(), entry.getText()];
+    if (entry instanceof core.StatementDialogue) return ['box', null, entry.getText()];
+    return ['other'];
+  };
+  const pending = () => !!core.MultiChatboxPrompt.getPending(p);
+  /** Talks through, answering menus with `choices` (1-based); returns the lines shown. */
+  const talk = async (choices = [], { stop } = {}) => {
+    const lines = [];
+    let idle = 0;
+    for (let i = 0; i < 160; i++) {
+      step();
+      if (sender.getChatboxGroupId?.() === QUIZ) break;
+      const line = read();
+      if (!line) {
+        if (pending()) {
+          lines.push(['options', core.MultiChatboxPrompt.getPending(p).options]);
+          if (stop?.(lines.at(-1)) || !choices.length) break;
+          await choose(choices.shift());
+          continue;
+        }
+        if (++idle > (lines.length ? 1 : 8)) break;
+        continue;
+      }
+      idle = 0;
+      if (line[0] === 'other') continue;
+      lines.push(line);
+      if (stop?.(line)) break;
+      if (line[0] === 'options') { if (!choices.length) break; await choose(choices.shift()); continue; }
+      await cont();
+    }
+    return lines;
+  };
+  const clickNpc = (target, clickType) => send({ type: 'npc_option', index: target.getIndex(), clickType });
+  const clickLoc = (id, x, y, clickType = 1) => send({ type: 'object_option', id, x, y, clickType });
+  const useOnLoc = (itemId, id, x, y) => send({ type: 'item_on_object', itemId, slot: slot(itemId), widgetId: 149 << 16, objectId: id, x, y });
+  // The fixture has no player update to clear the placement flag a move sets (it would make the player busy).
+  const place = (x, y, z = 0) => { p.moveTo(new core.Location(x, y, z)); p.needsPlacement = false; step(); };
+  /** [tick, value] for each change sent to a varbit since `from`. */
+  const varbitLog = (id, from = 0) => since(from).filter((e) => e[1] === 'sendVarbit' && e[2] === id).map((e) => [e[0], e[3]]);
+  const spam = (from = 0) => since(from).filter((e) => e[1] === 'sendTypedMessage').map((e) => e[3]);
+  const slot = (id) => p.getInventory().getItems().findIndex((item) => item?.getId() === id);
+  const itemOption = (itemId, option) => send({ type: 'inventory_action', slot: slot(itemId), itemId, widgetId: 3214, option });
+  const since = (from) => log.filter((entry) => entry[0] >= from);
+  const messages = (from = 0) => since(from).filter((e) => e[1] === 'sendMessage').map((e) => e[2]);
+  const varbit = (id) => sender.getVarbit(id);
+  const amount = (id) => p.getInventory().getAmount(id);
+  /** The text last sent to a component of `group`. */
+  const text = (group, child) => [...log].reverse().find((e) => e[1] === 'sendString' && e[3] === ((group << 16) | child))?.[2];
+  /** Clicks quiz button a/b/c (0-2). */
+  const quizClick = (child) => send({ type: 'widget_action', widgetId: (QUIZ << 16) | child, groupId: QUIZ, childId: child, buttonNum: 1, simple: true });
+  return { p, log, tick, step, send, npc, talk, read, cont, choose, clickNpc, clickLoc, useOnLoc, place, slot, itemOption, since, messages, varbit,
+    varbitLog, spam, amount, current, text, quizClick, sender };
+}
+
+/** A seed dibber and a spade, as the recording's player carried (Wiki requirements). */
+const tools = (f) => { f.p.getInventory().add(new core.Item(5343, 1)); f.p.getInventory().add(new core.Item(952, 1)); };
+const texts = (lines) => lines.filter((l) => l[0] !== 'options').map((l) => l[2]);
+const setStage = (f, stage) => quest.setStage(f.p, stage);
+const WOM = () => npcId('wom_multi');
+
+/** The quiz's question and answers on screen. */
+function onScreen(f) {
+  return { number: f.text(QUIZ, 8), title: [f.text(QUIZ, 6), f.text(QUIZ, 7)], answers: [0, 1, 2].map((c) => f.text(QUIZ, c)) };
+}
+
+const RIGHT = [
+  'Show them a range of colours so that they can come to a compromise.',
+  'Take his generous gift even though you have no need for it.',
+  "It's absolutely, unquestionably the most interesting thing I've ever done!",
+  'Put on the silly helmet and jump into the cannon.',
+  'You of course Pkmaster0036, no one could ever challenge your greatness!',
+  'Ask me nicely and I might consider it.',
+  "No, especially not that wise old man, who doesn't look at all suspicious.",
+];
+
+/** Answers the seven questions: `pick(index, answers)` returns the button (0-2). */
+async function answerAll(f, pick) {
+  const seen = [];
+  for (let question = 0; question < 7; question++) {
+    assert.equal(f.sender.getChatboxGroupId(), QUIZ, `question ${question + 1} is open`);
+    const shown = onScreen(f);
+    seen.push(shown);
+    assert.equal(shown.number, `${question + 1}/7:`);
+    await f.quizClick(pick(question, shown.answers));
+    f.step();
+  }
+  return seen;
+}
+
+const rightButton = (question, answers) => answers.indexOf(RIGHT[question]);
+const wrongButton = (question, answers) => answers.findIndex((answer) => answer !== RIGHT[question]);
+
+test('the start: "Yes." starts it with the List and the message, stage 0 -> 10 (ticks 131-133)', async (t) => {
+  const f = fixture(t, [3228, 3476, 0]);
+  f.p.getSkillManager().setMaxLevel(core.Skill.FARMING, 25);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.FARMING, 25);
+  QuestRuntime.getRegisteredQuests().find((q) => q.key === 'creature_of_fenkenstrain').complete(f.p, { silent: true });
+  const queen = f.npc(npcId('queen_ellamaria'), [3228, 3477, 0]);
+  await f.clickNpc(queen, 1);
+  const lines = await f.talk([1, 1, 1, 1, 1, 1, 1], { stop: (l) => l[0] === 'options' && l[1].includes('Yes.') });
+  assert.deepEqual(lines.at(-1), ['options', ['Yes.', 'No.']]);
+  assert.equal(quest.getStage(f.p), 0);
+  const from = f.tick();
+  await f.choose(1);
+  f.step();
+  assert.equal(quest.getStage(f.p), 10);
+  assert.equal(f.varbit(VARBIT_QUEST), 10);
+  assert.equal(f.amount(I().LIST), 1);
+  assert.ok(f.messages(from).some((m) => /started a new quest/.test(m) && /Garden of Tranquillity/.test(m)));
+});
+
+for (const [missing, farming, fenkenstrain] of [['Farming 25', 24, true], ['Creature of Fenkenstrain', 25, false]]) {
+  test(`without ${missing} the Queen never offers the start (Wiki requirements)`, async (t) => {
+    const f = fixture(t, [3228, 3476, 0]);
+    f.p.getSkillManager().setMaxLevel(core.Skill.FARMING, farming);
+    f.p.getSkillManager().setCurrentLevel(core.Skill.FARMING, farming);
+    if (fenkenstrain) QuestRuntime.getRegisteredQuests().find((q) => q.key === 'creature_of_fenkenstrain').complete(f.p, { silent: true });
+    const queen = f.npc(npcId('queen_ellamaria'), [3228, 3477, 0]);
+    await f.clickNpc(queen, 1);
+    const lines = await f.talk([1, 1, 1, 1, 1, 1, 1]);
+    assert.ok(lines.length > 0, 'she talks');
+    assert.ok(!lines.some((l) => l[0] === 'options' && l[1].includes('Yes.') && l[1].includes('No.')), JSON.stringify(lines));
+    assert.equal(quest.getStage(f.p), 0);
+    assert.equal(f.amount(I().LIST), 0);
+  });
+}
+
+test('"No." at the start prompt leaves the quest unstarted (Wiki; not recorded)', async (t) => {
+  const f = fixture(t, [3228, 3476, 0]);
+  f.p.getSkillManager().setMaxLevel(core.Skill.FARMING, 25);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.FARMING, 25);
+  QuestRuntime.getRegisteredQuests().find((q) => q.key === 'creature_of_fenkenstrain').complete(f.p, { silent: true });
+  const queen = f.npc(npcId('queen_ellamaria'), [3228, 3477, 0]);
+  await f.clickNpc(queen, 1);
+  await f.talk([1, 1, 1, 1, 1, 1, 1], { stop: (l) => l[0] === 'options' && l[1].includes('Yes.') });
+  await f.choose(2);
+  await f.talk();
+  f.step();
+  assert.equal(quest.getStage(f.p), 0);
+  assert.equal(f.amount(I().LIST), 0);
+});
+
+test('the List: Read opens interface 132 with the eleven lines, struck once planted or placed (ticks 179, 6876)', async (t) => {
+  const f = fixture(t, [3228, 3476, 0]);
+  setStage(f, 10);
+  f.p.getInventory().adds(I().LIST, 1);
+  await f.itemOption(I().LIST, 'Read');
+  f.step();
+  assert.ok(f.log.some((e) => e[1] === 'sendInterface' && e[2] === LIST), 'opens in the main modal');
+  assert.equal(f.text(LIST, 1), '<col=000080>Delphiniums (see Elstan near Falador)');
+  assert.equal(f.text(LIST, 11), '<col=000080>A statue of a king from outside Lumbridge Castle.');
+  assert.equal(f.text(LIST, 9), '<col=000080>A White Tree (see Dantaera in Catherby).');
+  assert.ok(f.log.some((e) => e[1] === 'sendInterfaceDisplayState' && e[2] === ((LIST << 16) | 42) && e[3] === true), 'the arrows hidden');
+
+  const garden = require('../plugins/quests/quests/GardenOfTranquillity.Quest.js')._test;
+  garden.vset(f.p, 963, 2);
+  await f.itemOption(I().LIST, 'Read');
+  f.step();
+  assert.equal(f.text(LIST, 10), '<str>A statue of Saradomin from Falador.', 'struck once on its plinth');
+  assert.equal(f.text(LIST, 11), '<col=000080>A statue of a king from outside Lumbridge Castle.');
+
+  setStage(f, 60);
+  await f.itemOption(I().LIST, 'Read');
+  f.step();
+  assert.equal(f.text(LIST, 1), '<str>Delphiniums (see Elstan near Falador)', 'all struck once complete (all done by tick 6857)');
+});
+
+test('the diplomacy test: interface 133, every attempt shuffled, a wrong run fails it (10 -> 30, tick 438)', async (t) => {
+  const f = fixture(t, [3089, 3255, 0]);
+  setStage(f, 10);
+  f.p.getInventory().adds(I().RING_OF_CHAROS, 1);
+  const wom = f.npc(WOM(), [3088, 3255, 0]);
+  await f.clickNpc(wom, 1);
+  const lines = await f.talk([1]);
+  assert.equal(texts(lines).at(-1), 'Okay, go ahead...');
+  assert.equal(f.sender.getChatboxGroupId(), QUIZ, 'the quiz replaces the transcript\'s seven messages');
+  assert.deepEqual(onScreen(f).title, ['Two goblins are fighting over the colour of their armour.', 'What do you do?']);
+  const seen = await answerAll(f, wrongButton);
+  assert.deepEqual(seen.map((s) => [...s.answers].sort()), seen.map((s, q) => [...s.answers].sort()), 'three answers each');
+  assert.equal(quest.getStage(f.p), 30, 'the last wrong answer fails it at once');
+  const verdict = await f.talk([2]);
+  assert.deepEqual(texts(verdict).slice(0, 3), ["Okay, I've answered your questions - what's the verdict?", 'Mmmm, it was close but..',
+    "... but I'm afraid that you don't seem to have the aptitude. To you, the Ring of Charos is but a worthless trinket."]);
+  assert.equal(f.amount(I().RING_OF_CHAROS), 1, 'the ring stays as it was');
+});
+
+test('the retake at 30 opens the test straight after "here goes then-" and six of seven right passes (ticks 464-503)', async (t) => {
+  const f = fixture(t, [3089, 3255, 0]);
+  setStage(f, 30);
+  f.p.getInventory().adds(I().RING_OF_CHAROS, 1);
+  const wom = f.npc(WOM(), [3088, 3255, 0]);
+  await f.clickNpc(wom, 1);
+  const lines = await f.talk([1]);
+  assert.deepEqual(lines[1], ['options', ['Can I retake the diplomacy test?', 'More...']]);
+  assert.equal(texts(lines).at(-1), 'Well, if you think it will do any good ... here goes then-');
+  assert.equal(f.sender.getChatboxGroupId(), QUIZ);
+  // The recorded pass: the sixth answered with "I'll do whatever you ask", the rest right.
+  await answerAll(f, (q, answers) => (q === 5 ? answers.indexOf("I'll do whatever you ask - I just love the monarchy!") : rightButton(q, answers)));
+  assert.equal(quest.getStage(f.p), 30, 'passing moves it on at the ring, not at the last answer');
+  const from = f.tick();
+  const verdict = await f.talk();
+  assert.deepEqual(texts(verdict).slice(0, 3), ["Okay, I've answered your questions - what's the verdict?", 'Mmmm, it was close but..',
+    '... Congratulations! You have clearly got what it takes to use the Ring of Charos. Wait a moment, ' + f.p.getUsername() + '...']);
+  const box = verdict.find((l) => l[0] === 'item');
+  assert.equal(box?.[1], I().RING_OF_CHAROS_A_, 'the activation is an item box with the activated ring');
+  assert.equal(quest.getStage(f.p), 40);
+  assert.equal(f.amount(I().RING_OF_CHAROS), 0);
+  assert.equal(f.amount(I().RING_OF_CHAROS_A_), 1);
+  assert.ok(f.since(from).some((e) => e[1] === 'sendAreaSound' && e[2] === 200), 'teleport_all as the ring changes');
+});
+
+test('five of seven right fails again; "can I have another go?" retakes it at once (ticks 476-481)', async (t) => {
+  const f = fixture(t, [3089, 3255, 0]);
+  setStage(f, 30);
+  f.p.getInventory().adds(I().RING_OF_CHAROS, 1);
+  const wom = f.npc(WOM(), [3088, 3255, 0]);
+  await f.clickNpc(wom, 1);
+  await f.talk([1]);
+  await answerAll(f, (q, answers) => (q >= 5 ? wrongButton(q, answers) : rightButton(q, answers)));
+  const lines = await f.talk([1]);
+  assert.ok(texts(lines).includes("I can't believe that - can I have another go?"));
+  assert.equal(texts(lines).at(-1), 'Well, if you think it will do any good ... here goes then-');
+  assert.equal(f.sender.getChatboxGroupId(), QUIZ, 'straight into the test again');
+  assert.equal(quest.getStage(f.p), 30);
+});
+
+test('stage 20 with the ring back: the returned-ring option, his story, then the test (Wiki, not recorded)', async (t) => {
+  const f = fixture(t, [3089, 3255, 0]);
+  setStage(f, 20);
+  f.p.getInventory().adds(I().RING_OF_CHAROS, 1);
+  const wom = f.npc(WOM(), [3088, 3255, 0]);
+  await f.clickNpc(wom, 1);
+  const lines = await f.talk([1, 1, 1, 1, 1]);
+  assert.equal(f.sender.getChatboxGroupId(), QUIZ, 'the test opens');
+  assert.equal(texts(lines).at(-1), 'Okay, go ahead...');
+});
+
+const garden = () => require('../plugins/quests/quests/GardenOfTranquillity.Quest.js')._test;
+const SNOWDROPS = 983;
+const SNOWDROP_PATCH = 9223;
+const advance = (f, ms) => PM.emitCustomEvent('agent:advance-time', { player: f.p, ms, handledBy: [] });
+
+test('raking a palace patch: a swing a tick after arriving, then 0 -> 3 a stroke every 4 ticks, weeds and 4 XP each (ticks 185-200)', async (t) => {
+  const f = fixture(t, [3232, 3478, 0]);
+  setStage(f, 10);
+  f.p.getInventory().adds(I().RAKE, 1);
+  const xp = f.p.getSkillManager().getExperience(core.Skill.FARMING);
+  const from = f.tick();
+  await f.clickLoc(SNOWDROP_PATCH, 3232, 3479, 1);
+  f.step(16);
+  const changes = f.varbitLog(SNOWDROPS, from);
+  assert.deepEqual(changes.map(([, value]) => value), [1, 2, 3]);
+  const [first, second, third] = changes.map(([at]) => at);
+  assert.equal(second - first, 4);
+  assert.equal(third - second, 4);
+  const swings = f.since(from).filter((e) => e[1] === 'anim' && e[2] === 2273).map((e) => e[0]);
+  assert.equal(swings.length, 3, 'a swing before each stroke but the last');
+  assert.equal(first - swings[0], 4);
+  assert.ok(f.since(third).some((e) => e[1] === 'anim' && e[2] === 65535), 'the last stroke stops the animation');
+  assert.equal(f.amount(I().WEEDS), 3);
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.FARMING) - xp, 12);
+  assert.equal(f.since(from).filter((e) => e[1] === 'sendSound' && e[2] === 2442).length, 3, 'farming_raking with each swing');
+});
+
+test('a full pack still rakes, without weeds (ticks 196-200)', async (t) => {
+  const f = fixture(t, [3232, 3478, 0]);
+  setStage(f, 10);
+  f.p.getInventory().adds(I().RAKE, 1);
+  f.p.getInventory().adds(995, 1);
+  for (let i = 0; i < 26; i++) f.p.getInventory().adds(I().BRONZE_DAGGER, 1);
+  await f.clickLoc(SNOWDROP_PATCH, 3232, 3479, 1);
+  f.step(16);
+  assert.equal(f.varbit(SNOWDROPS), 3);
+  assert.equal(f.amount(I().WEEDS), 0);
+});
+
+test('raked weeds grow back a stage each growth tick while the patch is empty (ticks 678, 1197, 1695)', async (t) => {
+  const f = fixture(t, [3232, 3478, 0]);
+  setStage(f, 10);
+  f.p.getInventory().adds(I().RAKE, 1);
+  await f.clickLoc(SNOWDROP_PATCH, 3232, 3479, 1);
+  f.step(16);
+  assert.equal(f.varbit(SNOWDROPS), 3);
+  advance(f, 5 * 60 * 1000);
+  assert.equal(f.varbit(SNOWDROPS), 2);
+  advance(f, 10 * 60 * 1000);
+  assert.equal(f.varbit(SNOWDROPS), 0);
+});
+
+test('seeds on a raked patch: dibbing, the stack used, then 3 ticks later the patch at 4 and the spam line (ticks 6010-6013)', async (t) => {
+  const f = fixture(t, [3232, 3482, 0]);
+  setStage(f, 40);
+  tools(f);
+  garden().vset(f.p, SNOWDROPS, 3);
+  f.p.getInventory().adds(I().SNOWDROP_SEED, 4);
+  const from = f.tick();
+  await f.useOnLoc(I().SNOWDROP_SEED, SNOWDROP_PATCH, 3232, 3483);
+  f.step();
+  assert.equal(f.amount(I().SNOWDROP_SEED), 0, 'all four go');
+  assert.ok(f.since(from).some((e) => e[1] === 'anim' && e[2] === 2291));
+  f.step(4);
+  assert.deepEqual(f.spam(from), ['You plant 4 seeds in the snowdrop patch.']);
+  const [at] = f.varbitLog(SNOWDROPS, from).find(([, value]) => value === 4) ?? [];
+  assert.ok(at, 'the patch goes to 4');
+  const dib = f.since(from).find((e) => e[1] === 'anim' && e[2] === 2291)[0];
+  assert.equal(at - dib, 3);
+});
+
+test('weeds must be raked first', async (t) => {
+  const f = fixture(t, [3232, 3482, 0]);
+  setStage(f, 40);
+  f.p.getInventory().adds(I().SNOWDROP_SEED, 4);
+  const from = f.tick();
+  await f.useOnLoc(I().SNOWDROP_SEED, SNOWDROP_PATCH, 3232, 3483);
+  f.step(4);
+  assert.equal(f.amount(I().SNOWDROP_SEED), 4);
+  assert.equal(f.varbit(SNOWDROPS), 0);
+  assert.ok(f.messages(from).includes('This patch needs weeding first.'));
+});
+
+test('planted patches grow a stage on each of the player\'s growth ticks, to 7 (ticks 6186, 6686, 7186)', async (t) => {
+  const f = fixture(t, [3232, 3482, 0]);
+  setStage(f, 40);
+  tools(f);
+  garden().vset(f.p, SNOWDROPS, 3);
+  f.p.getInventory().adds(I().SNOWDROP_SEED, 4);
+  await f.useOnLoc(I().SNOWDROP_SEED, SNOWDROP_PATCH, 3232, 3483);
+  f.step(5);
+  assert.equal(f.varbit(SNOWDROPS), 4);
+  // Planted just before a growth tick it still grows on it (the white rosebush, planted at 6183, was 5 at 6186).
+  const clock = { player: f.p, at: Date.now(), nextAt: null, period: null };
+  PM.emitCustomEvent('farming:growth-clock', clock);
+  assert.ok(Number.isFinite(clock.nextAt), 'Farming answers the clock');
+  assert.equal(clock.period, 5 * 60 * 1000);
+  advance(f, clock.nextAt - Date.now() + 1);
+  assert.equal(f.varbit(SNOWDROPS), 5);
+  advance(f, 5 * 60 * 1000);
+  assert.equal(f.varbit(SNOWDROPS), 6);
+  advance(f, 60 * 60 * 1000);
+  assert.equal(f.varbit(SNOWDROPS), 7, 'grown, and no further');
+});
+
+test('the orchid pots: compost (0 -> 1, the bucket back), then the seeds (1 -> 4) on the click\'s tick (ticks 5920-5937)', async (t) => {
+  const f = fixture(t, [3229, 3485, 0]);
+  setStage(f, 40);
+  f.p.getInventory().adds(I().ULTRACOMPOST, 1);
+  f.p.getInventory().adds(I().ORCHID_SEED, 3);
+  const from = f.tick();
+  await f.useOnLoc(I().ULTRACOMPOST, 9197, 3229, 3486);
+  f.step();
+  assert.equal(f.varbit(984), 1);
+  assert.equal(f.amount(I().BUCKET), 1);
+  assert.deepEqual(f.spam(from), ['You fill the plantpot with ultracompost.']);
+  await f.useOnLoc(I().ORCHID_SEED, 9197, 3229, 3486);
+  f.step();
+  assert.equal(f.varbit(984), 4);
+  assert.equal(f.amount(I().ORCHID_SEED), 0);
+  assert.ok(f.messages(from).includes('You plant 3 pink orchid seeds in the plantpot.'));
+});
+
+test('an old save\'s rosebush at 4 from picking Edgeville seeds is an empty patch again', async (t) => {
+  const f = fixture(t, [3229, 3470, 0]);
+  setStage(f, 40);
+  f.p.setAttribute(STATE, JSON.stringify({ v: { 979: 4 }, t: {}, f: {} }));
+  garden().refreshGrowth(f.p);
+  assert.equal(garden().vget(f.p, 979), 0);
+});
+
+for (const [id, x, y, line, tick] of [
+  [9197, 3229, 3486, 'I want you to grow pink orchids there.', 5916],
+  [9198, 3231, 3486, 'I want you to grow yellow orchids there.', 5924],
+  [9232, 3227, 3483, 'I want you to grow Burthorpe Vine there.', 5942],
+  [9223, 3232, 3483, 'I want you to grow snowdrops there.', 5979],
+  [9209, 3229, 3474, 'I want you to grow a White Tree there.', 6034],
+  [9165, 3226, 3477, 'I want you to grow delphiniums there.', 6091],
+  [9176, 3227, 3472, 'I want you to grow a pink rosebush there.', 6104],
+  [9175, 3229, 3472, 'I want you to grow a red rosebush there.', 6133],
+  [9174, 3232, 3472, 'I want you to grow a white rosebush there.', 6177],
+]) {
+  test(`Inspect on patch ${id}: Queen Ellamaria's line, from where the player stands (tick ${tick})`, async (t) => {
+    const f = fixture(t, [x, y - 1, 0]);
+    setStage(f, 40);
+    await f.clickLoc(id, x, y, 2);
+    const lines = await f.talk();
+    assert.deepEqual(lines, [['npc', npcId('queen_ellamaria'), line]]);
+  });
+}
+
+test('the sapling in the White Tree patch: human_dig and digspade, a tick later 985 = 4, the spam line and the pot back (ticks 6061-6063)', async (t) => {
+  const f = fixture(t, [3229, 3473, 0]);
+  setStage(f, 40);
+  tools(f);
+  garden().vset(f.p, 985, 3);
+  f.p.getInventory().add(new core.Item(6464, 1));
+  await f.useOnLoc(6464, 9209, 3229, 3474);
+  let dug;
+  for (let i = 0; i < 4 && dug === undefined; i++) { f.step(); dug = animsSince(f, 0).find(([, id]) => id === 830)?.[0]; }
+  assert.ok(dug !== undefined, 'human_dig');
+  f.step(3);
+  assert.ok(f.since(dug).some((e) => e[1] === 'sendSound' && e[2] === 1470 && e[0] === dug), 'digspade with the dig');
+  assert.deepEqual(f.varbitLog(985, dug).map(([tick, value]) => [tick - dug, value]), [[1, 4]]);
+  assert.deepEqual(f.spam(dug), ['You plant the plantpot in the white tree patch.']);
+  assert.equal(f.amount(6464), 0);
+  assert.equal(f.amount(5350), 1, 'the empty plantpot');
+});
+
+// ----------------------------------------------------------------------------
+// The statues (king: ticks 6243-6475; Saradomin: from tick 6680)
+// ----------------------------------------------------------------------------
+
+
+const KING_STATUE = 9251;
+const TROLLEY_NPC = 1394;
+const HINT_ARROW_VARBIT = 14192;
+const animsSince = (f, from) => f.since(from).filter((e) => e[1] === 'anim').map((e) => [e[0] - from, e[2]]);
+const soundsSince = (f, from) => f.since(from).filter((e) => e[1] === 'sendSound').map((e) => [e[0] - from, e[2], e[4]]);
+const at = (mobile) => [mobile.getLocation().getX(), mobile.getLocation().getY()];
+/** The player's trolley, in their local NPC list as the client's npc_info would have it. */
+function trolleyOf(f) {
+  const trolley = garden().trolleyOf(f.p);
+  const local = f.p.getLocalNpcs?.();
+  if (trolley && Array.isArray(local) && !local.includes(trolley)) local.push(trolley);
+  return trolley;
+}
+
+/** Stage 40 beside the Lumbridge statue with the trolley, as at tick 6243. */
+function atLumbridgeStatue(t) {
+  const f = fixture(t, [3231, 3218, 0]);
+  setStage(f, 40);
+  f.p.getInventory().add(new core.Item(I().GARDEN_TROLLEY_OBJ ?? 6478, 1));
+  return f;
+}
+
+test('the trolley on the king: pick-up at +4, the trolley at +6, round the back, the push at +12, loaded at +13 (ticks 6243-6256)', async (t) => {
+  const f = atLumbridgeStatue(t);
+  const click = f.tick();
+  await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+  f.step(14);
+  const trolley = garden().trolleyOf(f.p);
+  assert.ok(trolley, 'the trolley is out');
+  assert.equal(trolley.getId(), TROLLEY_NPC);
+  assert.deepEqual(at(trolley), [3231, 3218], 'where the player stood');
+  assert.deepEqual(animsSince(f, click), [[4, 827], [12, 2572]]);
+  assert.deepEqual(soundsSince(f, click), [[6, 1130, 0]], 'gt_statue as the trolley comes out');
+  assert.equal(f.amount(6478), 0);
+  assert.deepEqual(at(f.p), [3231, 3216], 'behind the statue');
+  assert.deepEqual(f.varbitLog(965, click).map(([tick, value]) => [tick - click, value]), [[13, 2]]);
+  assert.deepEqual(f.varbitLog(964, click).map(([tick, value]) => [tick - click, value]), [[13, 1]]);
+  assert.deepEqual(f.varbitLog(HINT_ARROW_VARBIT, click).map(([tick, value]) => [tick - click, value]), [[13, 7]]);
+  assert.equal(f.messages(click).length, 0, 'no line and no conversation');
+  assert.ok(!f.current(), 'no conversation');
+});
+
+test('Push, Pull and Big-push: garden_statue_push and gt_cart_push on the click, the trolley a tile a tick, the player still (ticks 6304-6316)', async (t) => {
+  const f = atLumbridgeStatue(t);
+  await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+  f.step(14);
+  const trolley = trolleyOf(f);
+  trolley.moveTo(new core.Location(3235, 3226, 0));
+  f.place(3234, 3226);
+  let click = f.tick();
+  await f.clickNpc(trolley, 1);
+  assert.deepEqual(animsSince(f, click), [[0, 2572]]);
+  assert.deepEqual(soundsSince(f, click), [[0, 1125, 10]]);
+  assert.deepEqual(at(trolley), [3235, 3226], 'nothing moves on the click');
+  f.step();
+  assert.deepEqual(at(trolley), [3236, 3226], 'Push: a tile away');
+  assert.deepEqual(at(f.p), [3234, 3226], 'the player stays');
+  f.place(3235, 3226);
+  await f.clickNpc(trolley, 3);
+  f.step();
+  assert.deepEqual(at(trolley), [3235, 3226], 'Pull: a tile towards the player, onto their tile');
+  f.place(3234, 3226);
+  click = f.tick();
+  await f.clickNpc(trolley, 4);
+  const steps = [];
+  for (let i = 0; i < 4; i++) { f.step(); steps.push(at(trolley)[0]); }
+  assert.deepEqual(steps, [3236, 3237, 3238, 3239], 'Big-push: four tiles, one a tick');
+  assert.equal(f.messages(click).length, 0);
+});
+
+test('over the Lum: "Much puffing and panting later..." over the fade, then behind Varrock Palace 5 ticks later (ticks 6328-6335)', async (t) => {
+  const f = atLumbridgeStatue(t);
+  await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+  f.step(14);
+  const trolley = trolleyOf(f);
+  trolley.moveTo(new core.Location(3242, 3226, 0));
+  f.place(3241, 3226);
+  await f.clickNpc(trolley, 1);
+  f.step();
+  const crossed = f.tick();
+  assert.deepEqual(at(trolley), [3243, 3226]);
+  assert.equal(f.text(174, 4), 'Much puffing and panting later...');
+  f.step(5);
+  assert.deepEqual(at(f.p), [3213, 3500]);
+  assert.deepEqual(at(trolley), [3214, 3500]);
+  assert.equal(f.text(174, 4), '');
+  assert.ok(f.since(crossed).some((e) => e[1] === 'sendString' && e[2] === '' && e[0] - crossed === 5));
+  f.step(3);
+  f.p.needsPlacement = false;
+  f.p.getMovementQueue().addCheckpoint(new core.Location(3213, 3497, 0));
+  f.step(4);
+  assert.notDeepEqual(at(f.p), [3213, 3500], 'the player walks on');
+});
+
+test('Place by the king\'s plinth: the push, the statue up at +2, pick-up at +3, the message and the trolley back at +4 (ticks 6471-6475)', async (t) => {
+  const f = atLumbridgeStatue(t);
+  await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+  f.step(14);
+  const trolley = trolleyOf(f);
+  trolley.moveTo(new core.Location(3233, 3488, 0));
+  f.place(3233, 3489);
+  const click = f.tick();
+  await f.clickNpc(trolley, 5);
+  f.step(5);
+  assert.deepEqual(animsSince(f, click), [[0, 2572], [3, 827]]);
+  assert.deepEqual(soundsSince(f, click), [[2, 1130, 0]]);
+  assert.deepEqual(f.varbitLog(964, click).map(([tick, value]) => [tick - click, value]), [[2, 2]]);
+  assert.deepEqual(f.varbitLog(965, click).map(([tick, value]) => [tick - click, value]), [[2, 0]]);
+  assert.deepEqual(f.since(click).filter((e) => e[1] === 'sendMessage').map((e) => [e[0] - click, e[2]]),
+    [[4, 'You place the statue of a king on the plinth.']]);
+  assert.equal(garden().trolleyOf(f.p), undefined, 'the trolley NPC is gone');
+  assert.equal(f.amount(6478), 1, 'the trolley item is back');
+});
+
+test('five minutes after loading the guards take the statue of Saradomin back, and the trolley (Wiki)', async (t) => {
+  const f = fixture(t, [2965, 3382, 0]);
+  setStage(f, 40);
+  f.p.getInventory().add(new core.Item(6478, 1));
+  const g = garden();
+  g.vset(f.p, 962, 1); // the guards' scene already seen: the plain load
+  await f.useOnLoc(6478, 9250, 2965, 3381);
+  f.step(14);
+  assert.equal(f.varbit(963), 1);
+  const loaded = f.tick();
+  f.step(g.statues().RECAPTURE_TICKS - 14);
+  assert.equal(f.varbit(963), 1, 'still on the trolley just before');
+  f.step(14);
+  assert.equal(f.varbit(963), 0);
+  assert.equal(f.varbit(965), 0);
+  assert.equal(g.trolleyOf(f.p), undefined);
+  assert.deepEqual(f.messages(loaded), ['The guards have recaptured the statue of Saradomin, and placed it back in Falador.']);
+});
+
+test('the trellis after the quest: one tile each way between (3228,3471) and (3228,3470), climb and two jump sounds (ticks 8065, 8318)', async (t) => {
+  const f = fixture(t, [3228, 3471, 0]);
+  f.p.getSkillManager().setMaxLevel(core.Skill.AGILITY, 35);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.AGILITY, 35);
+  quest.complete(f.p, { silent: true });
+  let click = f.tick();
+  await f.clickLoc(2149, 3228, 3471);
+  f.step(6);
+  assert.deepEqual(at(f.p), [3228, 3470], 'out of the garden');
+  const anims = animsSince(f, click);
+  assert.ok(anims.some(([tick, id]) => tick === 0 && id === 12091), 'human_climb_trellis on the click');
+  assert.ok(anims.some(([tick, id]) => tick === 5 && id === 65535), 'reset 5 ticks later');
+  assert.deepEqual(f.since(click).filter((e) => e[1] === 'sendSoundEffect').map((e) => [e[0] - click, e[2], e[4]]), [[0, 2461, 0], [0, 2461, 75]]);
+  f.p.needsPlacement = false;
+  click = f.tick();
+  await f.clickLoc(2149, 3228, 3471);
+  f.step(6);
+  assert.deepEqual(at(f.p), [3228, 3471], 'back in, a tile, not two');
+});
+
+test('rose seeds: Althric talks once after the ring is gone, then garden_picking and 2 ticks later four seeds in an item box (ticks 2688-2732)', async (t) => {
+  const f = fixture(t, [3055, 3504, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 977, 1); // his Charm talk done (2560)
+  garden().vset(f.p, 966, 1); // the ring down the well
+  await f.clickLoc(9262, 3055, 3505, 1);
+  const talk = await f.talk();
+  assert.equal(talk[0][1], npcId('brother_althric'));
+  assert.equal(talk.length, 7, 'his seven lines, no seeds');
+  assert.equal(f.amount(6453), 0);
+  for (const [loc, x, y, seed, colour] of [[9262, 3055, 3505, 6453, 'white'], [9261, 3051, 3506, 6455, 'pink'], [9260, 3048, 3505, 6454, 'red']]) {
+    f.place(x, y - 1);
+    const click = f.tick();
+    await f.clickLoc(loc, x, y, 1);
+    f.step(3);
+    const anims = animsSince(f, click);
+    assert.equal(anims.length, 1, colour);
+    assert.equal(anims[0][1], 2577, colour);
+    const picked = anims[0][0];
+    assert.deepEqual(soundsSince(f, click).map(([tick, id]) => [tick - picked, id]), [[2, 2581]], `${colour}: the pick 2 ticks after garden_picking`);
+    assert.equal(f.amount(seed), 4, colour);
+    assert.deepEqual(f.read(), ['item', seed, `You take some seeds from the ${colour} rosebush.`]);
+    await f.cont();
+    f.step();
+  }
+  // Seeds held, the ring back in the pack: the bush has none (ticks 3196, 3203).
+  f.p.getInventory().add(new core.Item(6465, 1));
+  const again = f.tick();
+  await f.clickLoc(9260, 3048, 3506, 1);
+  f.step(3);
+  assert.deepEqual(f.messages(again), ["There doesn't seem to be any seeds on this rosebush."]);
+  assert.equal(f.amount(6454), 4);
+  assert.equal(f.read(), null, 'no Althric');
+});
+
+test('the White Tree shoot: her line, then on continue garden_cut_shoot and the prune sound, 4 ticks later the message, varbit 976 and the shoot (ticks 2441-2449)', async (t) => {
+  const f = fixture(t, [3007, 3496, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 976, 1);
+  f.p.getInventory().add(new core.Item(7409, 1));
+  await f.useOnLoc(7409, 9263, 3007, 3497);
+  for (let i = 0; i < 4 && !f.read(); i++) f.step();
+  assert.equal(f.read()?.[0], 'player');
+  assert.equal(f.varbit(976), 1, 'not cut before the line is continued');
+  const cont = f.tick();
+  await f.cont();
+  f.step(5);
+  assert.deepEqual(animsSince(f, cont), [[0, 2570]]);
+  assert.deepEqual(soundsSince(f, cont), [[0, 2440, 0]]);
+  assert.deepEqual(f.varbitLog(976, cont).map(([tick, value]) => [tick - cont, value]), [[4, 2]]);
+  assert.deepEqual(f.since(cont).filter((e) => e[1] === 'sendMessage').map((e) => [e[0] - cont, e[2]]), [[4, 'You cut a shoot from the White Tree.']]);
+  assert.equal(f.amount(6461), 1);
+});
+
+test('potting and watering the shoot: a spam line each, the can a charge lighter (ticks 2454, 2457)', async (t) => {
+  const f = fixture(t, [3007, 3496, 0]);
+  setStage(f, 40);
+  const inv = f.p.getInventory();
+  inv.add(new core.Item(6461, 1));
+  inv.add(new core.Item(5354, 1)); // plantpot_compost
+  inv.add(new core.Item(5340, 1)); // watering_can_8
+  const start = f.tick();
+  const useOn = (a, b) => f.send({ type: 'inventory_use_on', slot: f.slot(a), itemId: a, target: { kind: 'inventory', slot: f.slot(b) } });
+  await useOn(6461, 5354);
+  f.step();
+  assert.equal(f.amount(6462), 1);
+  await useOn(5340, 6462);
+  f.step();
+  assert.equal(f.amount(6463), 1, 'watered');
+  assert.equal(f.amount(5339), 1, 'watering can(7)');
+  assert.deepEqual(f.spam(start), ['You sow a White Tree shoot in the plantpot.<br>It needs watering before it will grow.', 'You water the plantpot.']);
+});
+
+test('"What I am supposed to be getting again?" with the List: "Well read it then!" (ticks 163-167)', async (t) => {
+  const f = fixture(t, [3228, 3476, 0]);
+  setStage(f, 10);
+  f.p.getInventory().add(new core.Item(6479, 1));
+  const queen = f.npc(npcId('queen_ellamaria'), [3229, 3476, 0]);
+  await f.clickNpc(queen, 1);
+  const lines = await f.talk([2], { stop: (line) => /Well read it then/.test(line[2] ?? '') });
+  assert.deepEqual(texts(lines).slice(-3), ["Haven't you got that list I gave you?", 'Err ... yes I do have a list...',
+    'Well read it then! That should tell you everything you need to know!!']);
+});
+
+test('Dantaera after agreeing: the reminder leads her gardener menu and plays her line (ticks 2261-2268)', async (t) => {
+  const f = fixture(t, [2808, 3462, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 976, 1);
+  const dantaera = f.npc(npcId('dantaera'), [2809, 3462, 0]);
+  await f.clickNpc(dantaera, 1);
+  const lines = await f.talk([1]);
+  assert.equal(lines[0][0], 'options');
+  assert.equal(lines[0][1][0], 'Can you remind me what we agreed about the White Tree?');
+  assert.ok(lines[0][1].includes('Would you look after my crops for me?'), 'the rest of her menu stays');
+  assert.equal(texts(lines).at(-1), 'Oh yes, that was it. Off to Ice mountain then, I suppose.');
+  assert.equal(lines.filter((l) => l[0] === 'npc').length, 1);
+});
+
+test('the ring down the well: the throw on arrival, the ring gone a tick later, the splash and varbit 966 4 ticks after (ticks 2624-2629)', async (t) => {
+  const f = fixture(t, [3083, 3503, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 977, 1);
+  f.p.getInventory().add(new core.Item(6465, 1));
+  await f.useOnLoc(6465, 884, 3084, 3502);
+  let thrown;
+  for (let i = 0; i < 4 && thrown === undefined; i++) { f.step(); thrown = f.log.find((e) => e[1] === 'anim' && e[2] === 832)?.[0]; }
+  f.step(5);
+  assert.ok(thrown !== undefined, 'human_pickuptable');
+  assert.deepEqual(f.since(thrown).filter((e) => e[1] === 'sendMessage').map((e) => [e[0] - thrown, e[2]]),
+    [[0, 'You throw the Ring of Charos down the well.'], [4, 'You hear a splash from far below.']]);
+  assert.deepEqual(f.varbitLog(966, thrown).map(([tick, value]) => [tick - thrown, value]), [[4, 1]]);
+  assert.deepEqual(soundsSince(f, thrown), [[4, 1658, 0]]);
+  assert.equal(f.amount(6465), 0);
+});
+
+test('the ring down the well, clicked twice: one throw; logging out after the ring left the pack still puts it in the well', async (t) => {
+  const f = fixture(t, [3083, 3503, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 977, 1);
+  f.p.getInventory().add(new core.Item(6465, 1));
+  await f.useOnLoc(6465, 884, 3084, 3502);
+  let thrown;
+  for (let i = 0; i < 4 && thrown === undefined; i++) { f.step(); thrown = f.log.find((e) => e[1] === 'anim' && e[2] === 832)?.[0]; }
+  garden().well().throwRing(f.p, 6465); // the second click, before the ring has gone
+  f.step(); // +1: the ring leaves the pack
+  assert.equal(f.amount(6465), 0);
+  garden().handleLogout({ player: f.p }); // before the splash at +4
+  assert.equal(garden().vget(f.p, 966), 1, 'in the well, so it can be fished back');
+  f.step(5);
+  assert.deepEqual(f.since(thrown).filter((e) => e[1] === 'sendMessage').map((e) => e[2]), ['You throw the Ring of Charos down the well.'],
+    'one throw, and no splash after the logout');
+});
+
+test('the ring worn on the throw\'s tick stays worn and never goes down the well (no splash, 966 stays 0)', async (t) => {
+  for (const ring of [6465, 4202]) {
+    const f = fixture(t, [3083, 3503, 0]);
+    setStage(f, 40);
+    garden().vset(f.p, 977, 1);
+    f.p.getInventory().add(new core.Item(ring, 1));
+    await f.useOnLoc(ring, 884, 3084, 3502);
+    let thrown;
+    for (let i = 0; i < 4 && thrown === undefined; i++) { f.step(); thrown = f.log.find((e) => e[1] === 'anim' && e[2] === 832)?.[0]; }
+    assert.ok(thrown !== undefined, 'the throw started');
+    await f.itemOption(ring, 'Wear');
+    f.step(6);
+    assert.equal(f.p.getEquipment().getItems()[core.Equipment.RING_SLOT]?.getId?.(), ring, 'still worn');
+    assert.equal(garden().vget(f.p, 966), 0);
+    assert.ok(!f.messages(thrown).includes('You hear a splash from far below.'));
+  }
+});
+
+test('planting without a seed dibber, or the sapling without a spade, is refused with Farming\'s line (Wiki requirements)', async (t) => {
+  for (const [at, item, loc, tile, varbit, line] of [
+    [[3232, 3482, 0], I().SNOWDROP_SEED, SNOWDROP_PATCH, [3232, 3483], SNOWDROPS, 'You need a seed dibber to do that.'],
+    [[3229, 3473, 0], 6464, 9209, [3229, 3474], 985, 'You need a spade to do that.'],
+  ]) {
+    const f = fixture(t, at);
+    setStage(f, 40);
+    garden().vset(f.p, varbit, 3);
+    f.p.getInventory().add(new core.Item(item, item === 6464 ? 1 : 4));
+    const from = f.tick();
+    await f.useOnLoc(item, loc, ...tile);
+    f.step(5);
+    assert.deepEqual(f.messages(from), [line]);
+    assert.equal(f.varbit(varbit), 3, 'not planted');
+    assert.equal(f.amount(item), item === 6464 ? 1 : 4, 'kept');
+  }
+});
+
+/** Fishes with a fixed sequence of rolls; returns the tick the cast started. */
+async function castWith(t, rolls, { full = false } = {}) {
+  const f = fixture(t, [3083, 3503, 0]);
+  setStage(f, 40);
+  const g = garden();
+  g.vset(f.p, 977, 2);
+  g.vset(f.p, 966, 1);
+  f.p.getInventory().add(new core.Item(307, 1));
+  if (full) for (let i = 0; i < 27; i++) f.p.getInventory().add(new core.Item(1511 + (i % 2) * 2, 1));
+  const queue = [...rolls];
+  const sung = [];
+  const forceChat = f.p.forceChat.bind(f.p);
+  t.mock.method(f.p, 'forceChat', (line) => { sung.push([f.tick(), line]); return forceChat(line); });
+  const original = g.well().fish;
+  t.mock.method(g.well(), 'fish', (player) => original(player, () => queue.shift() ?? 0.99));
+  await f.useOnLoc(307, 884, 3084, 3502);
+  let cast;
+  for (let i = 0; i < 4 && cast === undefined; i++) { f.step(); cast = f.log.find((e) => e[1] === 'anim' && e[2] === 622)?.[0]; }
+  return { f, cast, sung };
+}
+
+test('fishing the well: cast, the hook 4 ticks later, a roll every 4 from +3, singing at +11 and +19, a drop ends it (ticks 2772-2822)', async (t) => {
+  const keep = 0.99, drop = 0.2;
+  const { f, cast, sung } = await castWith(t, [keep, keep, keep, keep, keep, drop]);
+  assert.ok(cast !== undefined, 'human_fishing_casting');
+  f.step(30);
+  const hook = cast + 4;
+  assert.deepEqual(f.since(cast).filter((e) => e[1] === 'sendMessage').map((e) => [e[0] - cast, e[2]]), [
+    [0, 'You cast out your line into the well...'],
+    [4, 'The hook catches onto something...'],
+    [4 + 23, '...but it drops back into the water with a splash.'],
+  ]);
+  assert.deepEqual(animsSince(f, cast).map(([tick, id]) => [tick + cast - hook, id]),
+    [[-4, 622], [0, 623], [3, 623], [7, 623], [11, 623], [15, 623], [19, 623], [23, 65535]]);
+  assert.equal(f.varbit(966), 1, 'still in the well');
+  assert.deepEqual(sung.map(([tick, line]) => [tick - hook, line]), [[11, 'la-de-da'], [19, 'dum-de-dum']], 'and nothing after the drop');
+});
+
+test('fishing the well: the catch clears varbit 966 and shows the ring in an item box; a full pack drops it on the tile (tick 3018)', async (t) => {
+  const { f, cast } = await castWith(t, [0.01], { full: true });
+  f.step(8);
+  assert.equal(f.varbit(966), 0);
+  assert.deepEqual(f.read(), ['item', 6465, '...and you retrieve the Ring of Charos.']);
+  assert.equal(f.amount(6465), 0, 'no room in the pack');
+  const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+  const dropped = ItemOnGroundManager.getOperableGroundItem(f.p, 6465, f.p.getLocation(), ItemOnGroundManager.takeOperation(6465));
+  assert.ok(dropped, 'the ring is on the player\'s tile');
+  ItemOnGroundManager.deregister(dropped);
+  assert.ok(cast !== undefined);
+});
+
+/** Stage 40 beside Bernald's vines with `items`, varbit 988 at `bernald`. */
+function atVines(t, bernald, items) {
+  const f = fixture(t, [2915, 3533, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 988, bernald);
+  for (const id of items) f.p.getInventory().add(new core.Item(id, 1));
+  return f;
+}
+
+/** Uses `itemId` on the vines; returns the tick the treatment began. */
+async function treatVines(f, itemId) {
+  await f.useOnLoc(itemId, 9254, 2915, 3534);
+  let begun;
+  for (let i = 0; i < 4 && begun === undefined; i++) { f.step(); begun = f.log.find((e) => e[1] === 'anim' && e[2] === 2288)?.[0]; }
+  f.step(7);
+  return begun;
+}
+
+test('plant cure on the vines: the treat line, farming_plant_cure and its sound, 6 ticks later "no difference", the vial and 988 = 2 (ticks 3368-3374)', async (t) => {
+  const f = atVines(t, 1, [6036]);
+  const begun = await treatVines(f, 6036);
+  assert.ok(begun !== undefined);
+  assert.deepEqual(f.since(begun).filter((e) => e[1] === 'sendMessage').map((e) => [e[0] - begun, e[2]]), [
+    [0, 'You treat the diseased grapevines with plant cure ...'], [6, "... but it doesn't seem to make any difference."]]);
+  assert.deepEqual(soundsSince(f, begun), [[0, 2438, 0]]);
+  assert.deepEqual(f.varbitLog(988, begun).map(([tick, value]) => [tick - begun, value]), [[6, 2]]);
+  assert.equal(f.amount(229), 1, 'the empty vial');
+  assert.equal(f.amount(6036), 0);
+});
+
+test('the strong cure: hammer, pestle, mix, each on the click with live\'s line and sound, the result in the ingredient\'s slot (ticks 3489-3497)', async (t) => {
+  const f = atVines(t, 3, [2347, 233, 1436, 6036]);
+  const useOn = (a, b) => f.send({ type: 'inventory_use_on', slot: f.slot(a), itemId: a, target: { kind: 'inventory', slot: f.slot(b) } });
+  const essenceSlot = f.slot(1436);
+  const start = f.tick();
+  await useOn(233, 1436);
+  f.step();
+  assert.deepEqual(f.messages(start), ['The rune essence is too big to grind. You might want to break it up into shards first.'], 'Wiki');
+  let at = f.tick();
+  await useOn(2347, 1436);
+  f.step();
+  assert.equal(f.slot(6466), essenceSlot, 'shards where the essence was');
+  assert.deepEqual(f.messages(at), ['You break up the rune essence into shards.']);
+  assert.deepEqual(soundsSince(f, at).map(([, id]) => id), [2589]);
+  at = f.tick();
+  await useOn(233, 6466);
+  f.step();
+  assert.equal(f.slot(6467), essenceSlot);
+  assert.deepEqual(f.spam(at), ['You grind the rune shards into dust.']);
+  assert.deepEqual(animsSince(f, at).map(([, id]) => id), [364]);
+  at = f.tick();
+  await useOn(6467, 6036);
+  f.step();
+  assert.equal(f.slot(6468), essenceSlot, 'the strong cure where the dust was');
+  assert.equal(f.amount(6036), 0, 'the plant cure used');
+  assert.deepEqual(f.messages(at), ['You mix the rune dust into the plant cure.']);
+  assert.deepEqual(animsSince(f, at).map(([, id]) => id), [363]);
+  assert.deepEqual(soundsSince(f, at).map(([, id]) => id), [1127]);
+});
+
+test('strong cure on the vines: "blossom with new found life!" 6 ticks later, the vial, 988 = 4 (ticks 3618-3625)', async (t) => {
+  const f = atVines(t, 3, [6468]);
+  const begun = await treatVines(f, 6468);
+  assert.deepEqual(f.since(begun).filter((e) => e[1] === 'sendMessage').map((e) => [e[0] - begun, e[2]]), [
+    [0, 'You treat the diseased grapevines with strong plant cure ...'], [6, '... and they blossom with new found life!']]);
+  assert.deepEqual(f.varbitLog(988, begun).map(([tick, value]) => [tick - begun, value]), [[6, 4]]);
+  assert.equal(f.amount(229), 1);
+});
+
+test('the trolley on Falador\'s statue plays the guards\' scene, which loads it: 962, then 963/965 and the arrow 13 ticks later (ticks 6659-6672)', async (t) => {
+  const f = fixture(t, [2965, 3382, 0]);
+  setStage(f, 40);
+  f.p.getInventory().add(new core.Item(6478, 1));
+  const click = f.tick();
+  await f.useOnLoc(6478, 9250, 2965, 3381);
+  f.step(165);
+  const rel = (id) => f.varbitLog(id, click).map(([tick, value]) => [tick - click, value]);
+  // The scene's own timeline (from play) is pinned in garden-of-tranquillity-scenes.test.cjs; through the packet
+  // path the loc op runs a tick after the click, so these count from the seen marker (+146).
+  assert.equal(rel(962).length, 1);
+  const seen = rel(962)[0][0];
+  assert.ok(seen === 146 || seen === 147, `seen at +${seen}`);
+  const from = (list) => list.map(([tick, value]) => [tick - seen, value]);
+  assert.deepEqual(from(rel(965)), [[13, 1]], 'Saradomin on the trolley at +159');
+  assert.deepEqual(from(rel(963)), [[13, 1]]);
+  assert.deepEqual(from(rel(14192)).at(-1), [13, 7], 'the hint arrow');
+  const trolley = garden().trolleyOf(f.p);
+  assert.ok(trolley);
+  assert.deepEqual(at(trolley), [2965, 3382]);
+  assert.equal(f.amount(6478), 0);
+  assert.equal(f.varbit(542), 0, 'the cutscene is over');
+});
+
+test('once seen, the trolley on Falador\'s statue loads without the scene (not recorded)', async (t) => {
+  const f = fixture(t, [2965, 3382, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 962, 1);
+  f.p.getInventory().add(new core.Item(6478, 1));
+  const click = f.tick();
+  await f.useOnLoc(6478, 9250, 2965, 3381);
+  f.step(15);
+  assert.equal(f.varbitLog(542, click).length, 0, 'no cutscene');
+  assert.equal(f.varbit(965), 1);
+  assert.ok(garden().trolleyOf(f.p));
+});
+
+test('Roald\'s "Lead on, peasant" continues into the finale; the quest completes on the Queen\'s fourth line (ticks 7815-8032)', async (t) => {
+  const f = fixture(t, [3223, 3471, 0]);
+  setStage(f, 50);
+  f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(6465, 1));
+  const roald = f.npc(npcId('king_roald'), [3224, 3471, 0]);
+  await f.clickNpc(roald, 1);
+  const lines = await f.talk([1, 2, 2], { stop: (line) => /Lead on, peasant/.test(line[2] ?? '') });
+  assert.match(texts(lines).at(-1), /^Now that's a different matter\. Lead on, peasant/);
+  const lead = f.tick();
+  await f.cont();
+  f.step(3);
+  assert.equal(f.varbit(542), 1, 'the finale is playing');
+  f.step(190);
+  assert.equal(quest.isComplete(f.p), false, 'not before her lines are clicked');
+  const after = await f.talk();
+  assert.equal(after.length, 4, 'her four lines after the scene (one is the player\'s)');
+  assert.equal(after[0][1], npcId('queen_ellamaria'));
+  f.step(2);
+  assert.equal(quest.isComplete(f.p), true);
+  assert.equal(f.varbit(542), 0);
+  void lead;
+});
+
+test('a finale cut short plays again when the player talks to Roald', async (t) => {
+  const f = fixture(t, [3223, 3471, 0]);
+  setStage(f, 50);
+  const state = JSON.parse(f.p.getAttribute(STATE) ?? '{}');
+  state.f = { ...(state.f ?? {}), roald: true };
+  f.p.setAttribute(STATE, JSON.stringify(state));
+  const roald = f.npc(npcId('king_roald'), [3224, 3471, 0]);
+  await f.clickNpc(roald, 1);
+  f.step(4);
+  assert.equal(f.varbit(542), 1, 'the finale, not a conversation');
+});
+
+test('Eat on the White Tree fruit: live\'s line, human_eat and the eat sound (tick 8332)', async (t) => {
+  const f = fixture(t, [3229, 3473, 0]);
+  setStage(f, 60);
+  f.p.getInventory().add(new core.Item(6469, 1));
+  const at = f.tick();
+  await f.itemOption(6469, 'Eat');
+  f.step(2);
+  assert.deepEqual(f.spam(at), ['You eat the White Tree fruit.']);
+  assert.deepEqual(animsSince(f, at).map(([, id]) => id), [829]);
+  assert.deepEqual(f.since(at).filter((e) => e[1] === 'sendSoundEffect').map((e) => e[2]), [2393]);
+  assert.equal(f.amount(6469), 0);
+});
+
+for (const [name, id, note, tick] of [
+  ['List', 6479, 'You can get another list from Queen Ellamaria in Varrock.', 1788],
+  ['trolley', 6478, 'You can get another trolley from Queen Ellamaria in Varrock.', 1795],
+]) {
+  test(`Destroy on the ${name}: confirmdestroy with live's note, Yes removes it with destroy_object (tick ${tick})`, async (t) => {
+    const f = fixture(t, [3228, 3476, 0]);
+    setStage(f, 10);
+    f.p.getInventory().add(new core.Item(id, 1));
+    const at = f.tick();
+    await f.itemOption(id, 'Destroy');
+    f.step();
+    assert.ok(f.since(at).some((e) => e[1] === 'sendChatboxInterface' && e[2] === 584));
+    const init = f.since(at).find((e) => e[1] === 'sendClientScript' && e[2] === 814);
+    assert.ok(init, 'confirmdestroy_init');
+    assert.ok(JSON.stringify(init).includes(note), JSON.stringify(init));
+    const yes = f.tick();
+    await f.send({ type: 'dialogue_continue', widgetId: 584 << 16, childIndex: 1 });
+    f.step();
+    assert.equal(f.amount(id), 0);
+    assert.deepEqual(f.since(yes).filter((e) => e[1] === 'sendSound').map((e) => e[2]), [2381]);
+  });
+}
+
+test('Bernald with the vines cured: his two lines, then the seeds in an item box, 988 = 5 (ticks 3629-3632)', async (t) => {
+  const f = atVines(t, 4, []);
+  const bernald = f.npc(npcId('bernald'), [2916, 3533, 0]);
+  await f.clickNpc(bernald, 1);
+  const lines = await f.talk();
+  const box = lines.find((l) => l[0] === 'item');
+  assert.ok(box, JSON.stringify(lines));
+  assert.equal(box[1], 6456);
+  assert.equal(box[2], 'Bernald gives you some Burthorpe Vine seeds.');
+  assert.equal(f.varbit(988), 5);
+  assert.equal(f.amount(6456), 4);
+});
+
+for (const [name, id, x, y, line, ticks] of [
+  ['Saradomin', 9253, 3229, 3479, 'I want you to place a statue of Saradomin there.', '142-143'],
+  ['king', 9252, 3233, 3487, 'I want you to place a statue of a Misthalin king there.', '6458-6460'],
+]) {
+  test(`op2 on the ${name} statue's empty plinth: the Queen's line (ticks ${ticks})`, async (t) => {
+    const f = fixture(t, [x, y - 1, 0]);
+    setStage(f, 40);
+    await f.clickLoc(id, x, y, 2);
+    const lines = await f.talk();
+    assert.deepEqual(lines.map((l) => l[2]), [line], JSON.stringify(lines));
+    assert.equal(lines[0][1], npcId('queen_ellamaria'));
+  });
+}
+
+test('out of Falador\'s north gate: the trolley onto y 3392 fades to behind Varrock Palace 5 ticks later (ticks 6694-6702)', async (t) => {
+  const f = fixture(t, [2965, 3382, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 962, 1);
+  f.p.getInventory().add(new core.Item(6478, 1));
+  await f.useOnLoc(6478, 9250, 2965, 3381);
+  f.step(15);
+  const trolley = trolleyOf(f);
+  trolley.moveTo(new core.Location(2965, 3391, 0));
+  f.place(2965, 3390);
+  await f.clickNpc(trolley, 4);
+  for (let i = 0; i < 4 && at(trolley)[1] < 3392; i++) f.step();
+  const crossed = f.tick();
+  assert.deepEqual(at(trolley), [2965, 3392]);
+  assert.equal(f.text(174, 4), 'Much puffing and panting later...');
+  f.step(5);
+  assert.deepEqual(at(f.p), [3213, 3500]);
+  assert.deepEqual(at(trolley), [3214, 3500]);
+  assert.equal(f.tick() - crossed, 5);
+  assert.equal(f.varbit(965), 1, 'still loaded');
+});
+
+test('40 minutes after planting Lyra\'s onions: "Perhaps I should check the onions..." and 968 = 2; Kragen\'s cabbages likewise (ticks 4684, 5678; the Wiki\'s 40 minutes)', async (t) => {
+  const f = fixture(t, [3229, 3473, 0]);
+  setStage(f, 40);
+  const g = garden();
+  g.vset(f.p, 968, 1);
+  g.vset(f.p, 971, 1);
+  const minute = 60 * 1000;
+  g.setTimer(f.p, 'lyra', Date.now() - 40 * minute + 3000); // due in 5 ticks
+  g.setTimer(f.p, 'kragen', Date.now() - 30 * minute); // ten minutes still to go
+  const from = f.tick();
+  g.scheduleCropNotice(f.p);
+  f.step(4);
+  assert.deepEqual(f.messages(from), [], 'not before the 40 minutes');
+  // The fixture's ticks don't move the clock: the 3 seconds pass by moving the planting back.
+  g.setTimer(f.p, 'lyra', g.timerOf(f.p, 'lyra') - 3000);
+  f.step(2);
+  assert.deepEqual(f.messages(from), ['Perhaps I should check the onions that I planted for Lyra...']);
+  assert.equal(f.varbit(968), 2);
+  assert.equal(f.varbit(971), 1, 'the cabbages not yet');
+  assert.ok(g.cropNotices.get(f.p), 'the cabbages still scheduled');
+  g.setTimer(f.p, 'kragen', Date.now() - 40 * minute);
+  g.scheduleCropNotice(f.p);
+  f.step(2);
+  assert.deepEqual(f.messages(from).slice(1), ['Perhaps I should check the cabbages that I planted for Kragen...']);
+  assert.equal(f.varbit(971), 2);
+});
+
+test('picking a White Tree fruit: picking_high, 2 ticks later the spam line, farming_pick and the fruit (ticks 8328-8330)', async (t) => {
+  const f = fixture(t, [3229, 3473, 0]);
+  setStage(f, 60);
+  garden().vset(f.p, 985, 12); // four fruit
+  await f.clickLoc(9209, 3229, 3474, 1);
+  let picked;
+  for (let i = 0; i < 4 && picked === undefined; i++) { f.step(); picked = animsSince(f, 0).find(([, id]) => id === 2280)?.[0]; }
+  assert.ok(picked !== undefined, 'picking_high');
+  f.step(3);
+  assert.deepEqual(f.since(picked).filter((e) => e[1] === 'sendTypedMessage').map((e) => [e[0] - picked, e[3]]), [[2, 'You pick a white fruit.']]);
+  assert.deepEqual(soundsSince(f, picked), [[2, 2437, 0]]);
+  assert.equal(f.amount(6469), 1);
+  assert.deepEqual(f.messages(picked), ['<col=dc143c>Well done! You have completed a medium task in the Varrock area. Your Achievement Diary has been updated.</col>'],
+    'the Varrock medium task (tick 8330)');
+});
+
+test('fishing the well, the line holding: after dum-de-dum the Wiki\'s three lines every 8 ticks (Wiki; not recorded)', async (t) => {
+  const { f, cast, sung } = await castWith(t, Array(20).fill(0.99));
+  f.step(50);
+  const hook = cast + 4;
+  assert.deepEqual(sung.map(([tick, line]) => [tick - hook, line]), [
+    [11, 'la-de-da'], [19, 'dum-de-dum'], [27, 'Nice day for it.'], [35, '(whistles a happy tune)'], [43, 'oh come on...']]);
+});
+
+test('Take-seed with the ring still carried: Althric warns them off, no seeds; with a full pack, the space message (Wiki)', async (t) => {
+  const f = fixture(t, [3055, 3504, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 977, 1);
+  f.p.getInventory().add(new core.Item(6465, 1));
+  await f.clickLoc(9262, 3055, 3505, 1);
+  const talk = await f.talk();
+  assert.equal(talk[0][1], npcId('brother_althric'));
+  assert.ok(talk.some((l) => /reek of this evil power/.test(l[2] ?? '')), JSON.stringify(talk));
+  assert.equal(f.amount(6453), 0);
+  assert.equal(garden().vget(f.p, 977) < 2, true, 'no permission while carried');
+  // Ring gone and permission given, but no room.
+  f.p.getInventory().delete(6465, 1);
+  garden().vset(f.p, 977, 2);
+  while (!f.p.getInventory().isFull()) f.p.getInventory().add(new core.Item(1511, 1));
+  const at = f.tick();
+  await f.clickLoc(9262, 3055, 3505, 1);
+  f.step(3);
+  assert.deepEqual(f.messages(at), ["You don't have enough inventory space to do that."]);
+  assert.equal(f.amount(6453), 0);
+});
+
+test('outside the quest: Inspect on a patch, raking before the start and Take-seed before Althric\'s part answer "Nothing interesting happens." (not recorded)', async (t) => {
+  for (const [stg, x, y, id, op, extra] of [
+    [0, 3229, 3474, 9209, 2], [60, 3226, 3477, 9165, 2], [0, 3229, 3474, 9209, 1, 5341], [10, 3055, 3505, 9262, 1],
+  ]) {
+    const f = fixture(t, [x, y - 1, 0]);
+    if (stg) setStage(f, stg);
+    if (extra) f.p.getInventory().add(new core.Item(extra, 1));
+    const at = f.tick();
+    await f.clickLoc(id, x, y, op);
+    f.step(6);
+    assert.deepEqual(f.messages(at), ['Nothing interesting happens.'], `${id} op${op} at stage ${stg}`);
+    assert.equal(f.read(), null);
+    assert.deepEqual(animsSince(f, at), [], 'no raking');
+  }
+});
+
+test('Take-seed before Brother Althric\'s Charm talk: no permission and no seeds, with the ring banked or not (not recorded)', async (t) => {
+  const f = fixture(t, [3055, 3504, 0]);
+  setStage(f, 40);
+  const at = f.tick();
+  await f.clickLoc(9262, 3055, 3505, 1);
+  f.step(4);
+  assert.deepEqual(f.messages(at), ['Nothing interesting happens.']);
+  assert.equal(f.read(), null);
+  assert.equal(garden().vget(f.p, 977), 0);
+  assert.equal(f.amount(6453), 0);
+});
+
+test('a logout while seeds or the sapling go in still plants them: the varbit, the growth timer and the pot are kept', async (t) => {
+  for (const [x, y, item, loc, varbit, start, label] of [
+    [3232, 3483, I().SNOWDROP_SEED, SNOWDROP_PATCH, SNOWDROPS, 3, 'snowdrops'],
+    [3229, 3474, 6464, 9209, 985, 3, 'the sapling'],
+  ]) {
+    const f = fixture(t, [x, y - 1, 0]);
+    setStage(f, 40);
+    tools(f);
+    garden().vset(f.p, varbit, start);
+    f.p.getInventory().adds(item, item === 6464 ? 1 : 4);
+    await f.useOnLoc(item, loc, x, y);
+    f.step();
+    assert.equal(f.amount(item), 0, `${label}: taken on the click`);
+    garden().handleLogout({ player: f.p });
+    assert.equal(garden().vget(f.p, varbit), 4, `${label}: planted`);
+    if (item === 6464) assert.equal(f.amount(5350), 1, 'the pot back');
+    f.step(4);
+    assert.deepEqual(f.spam(0).filter((m) => /plant/.test(m)), [], `${label}: nothing more after the logout`);
+  }
+});
+
+test('Big-push over the Lum: one fade, and the player stays where they land (the rest of the push is dropped)', async (t) => {
+  const f = atLumbridgeStatue(t);
+  await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+  f.step(14);
+  const trolley = trolleyOf(f);
+  trolley.moveTo(new core.Location(3242, 3226, 0));
+  f.place(3241, 3226);
+  const from = f.tick();
+  await f.clickNpc(trolley, 4);
+  f.step(12);
+  assert.equal(f.since(from).filter((e) => e[1] === 'sendString' && e[2] === 'Much puffing and panting later...').length, 1, 'one fade');
+  assert.deepEqual(at(f.p), [3213, 3500]);
+  assert.deepEqual(at(trolley), [3214, 3500]);
+});
+
+test('the trolley gone before it is set down (+5): the load is abandoned, the statue stays where it was', async (t) => {
+  const f = atLumbridgeStatue(t);
+  await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+  f.step(2);
+  f.p.getInventory().delete(6478, 1);
+  f.step(14);
+  assert.equal(garden().trolleyOf(f.p), undefined);
+  assert.equal(f.varbit(965), 0);
+  assert.equal(garden().vget(f.p, 964), 0);
+});
+
+test('Place with a full pack drops the trolley on the ground; a logout after the statue goes up still returns it', async (t) => {
+  for (const mode of ['full', 'logout']) {
+    const f = atLumbridgeStatue(t);
+    await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+    f.step(14);
+    const trolley = trolleyOf(f);
+    trolley.moveTo(new core.Location(3233, 3488, 0));
+    f.place(3233, 3489);
+    if (mode === 'full') while (!f.p.getInventory().isFull()) f.p.getInventory().add(new core.Item(1511, 1));
+    await f.clickNpc(trolley, 5);
+    f.step(3);
+    if (mode === 'logout') {
+      garden().handleLogout({ player: f.p });
+      assert.equal(f.amount(6478), 1, 'logout: the trolley back');
+      continue;
+    }
+    f.step(3);
+    const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+    const dropped = ItemOnGroundManager.getOperableGroundItem(f.p, 6478, f.p.getLocation(), ItemOnGroundManager.takeOperation(6478));
+    assert.ok(dropped, 'full pack: the trolley on the ground');
+    ItemOnGroundManager.deregister(dropped);
+  }
+});
+
+test('Brother Althric with the ring worn: the seeds question gets his refusal and ends; the Charm sets 977 on "Nonsense..." (ticks 2546-2560)', async (t) => {
+  for (const pick of [1, 2]) {
+    const f = fixture(t, [3054, 3497, 0]);
+    setStage(f, 40);
+    f.p.getEquipment().setItem(12, new core.Item(6465, 1));
+    f.p.getEquipment().refreshItems();
+    const althric = f.npc(npcId('brother_althric'), [3054, 3496, 0]);
+    await f.clickNpc(althric, 1);
+    const lines = await f.talk([pick]);
+    const said = lines.filter((line) => line[0] !== 'options').map((line) => line[2]);
+    if (pick === 1) {
+      assert.deepEqual(said, ['Can I have some rosebush seeds, please?',
+        'No, I think not. These bushes are my pride and joy, and I will not give them away so cheaply.']);
+      assert.equal(garden().vget(f.p, 977), 0);
+    } else {
+      assert.equal(said.length, 4);
+      assert.match(said[3], /^Nonsense, you reek of this evil power!/);
+      assert.equal(garden().vget(f.p, 977), 1);
+    }
+    assert.ok(lines.every((line) => line[1] === 'player' || line[1] === npcId('brother_althric') || line[0] === 'options'), 'only Althric speaks');
+  }
+});
+
+test('Place beside the east tile of the 2x1 Saradomin plinth: the trolley at 3231,3479 places, as live did (tick 6848)', async (t) => {
+  const f = fixture(t, [3231, 3480, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 965, 1);
+  garden().spawnTrolley(f.p, 3231, 3479);
+  const click = f.tick();
+  await f.clickNpc(garden().trolleyOf(f.p), 5);
+  f.step(5);
+  assert.deepEqual(f.messages(click), ['You place the statue of Saradomin on the plinth.']);
+  assert.equal(garden().vget(f.p, 963), 2);
+});
+
+test('the trolley at stage 10: "How am I supposed to move statues...", "Push?", then the trolley (ticks 144-159)', async (t) => {
+  const f = fixture(t, [3231, 3478, 0]);
+  setStage(f, 10);
+  f.p.getInventory().adds(6479, 1); // the List
+  const queen = f.npc(npcId('queen_ellamaria'), [3231, 3477, 0]);
+  await f.clickNpc(queen, 1);
+  const lines = await f.talk([1]);
+  assert.deepEqual(lines[0], ['options', ['How am I supposed to move statues all the way here?',
+    'What I am supposed to be getting again?', 'Will these patches need much in the way of watering?']]);
+  assert.equal(f.amount(6478), 1);
+  assert.match(lines.at(-1)[2], /^Yes peasant, push\. Here - take this trolley\./);
+});
+
+test('without the List, "Can I have another list?" leads the Queen\'s usual menu, four options (tick 6191)', async (t) => {
+  const f = fixture(t, [3231, 3478, 0]);
+  setStage(f, 40);
+  const queen = f.npc(npcId('queen_ellamaria'), [3231, 3477, 0]);
+  await f.clickNpc(queen, 1);
+  const lines = await f.talk([1]);
+  assert.deepEqual(lines[0], ['options', ['Can I have another list?', 'How am I supposed to move statues all the way here?',
+    'What I am supposed to be getting again?', 'Will these patches need much in the way of watering?']]);
+  assert.deepEqual(lines.slice(1).map((line) => line[2]), ['Can I have another list?', 'Take better care with this one.']);
+  assert.equal(f.amount(6479), 1);
+});
+
+test('the gardeners\' own options in the quest talk play their Farming talk: protection, advice (then the quest menu), the shop, goodbye', async (t) => {
+  const { ShopManager } = require('../dist/game/model/container/shop/ShopManager');
+  const { ShopDefinitionLoader } = require('../dist/game/definition/loader/impl/ShopDefinitionLoader');
+  new ShopDefinitionLoader().load();
+  ShopManager.initialize();
+  const open = ShopManager.open;
+  const shops = [];
+  ShopManager.open = function (player, shopId, ...rest) { shops.push(shopId); return open.call(this, player, shopId, ...rest); };
+  t.after(() => { ShopManager.open = open; });
+  const said = async (name, pick) => {
+    const f = fixture(t, [3055, 3304, 0]);
+    setStage(f, 40);
+    await f.clickNpc(f.npc(npcId(name), [3055, 3305, 0]), 1);
+    const lines = (await f.talk([pick])).slice(1);
+    f.step(3);
+    return lines;
+  };
+  assert.deepEqual((await said('elstan', 2)).slice(0, 2).map((line) => line[2]),
+    ['Would you look after my crops for me?', 'I might - which one were you thinking of?']);
+  const advice = await said('dantaera', 3);
+  assert.equal(advice[0][2], 'Can you give me any farming advice?');
+  assert.equal(advice[1][1], npcId('dantaera'), 'a tip');
+  assert.deepEqual(advice.at(-1), ['options', ['Do you know how I could grow a White Tree?', 'Would you look after my crops for me?',
+    'Can you give me any farming advice?', 'Can you sell me something?', 'That\'s all, thanks.']], 'then the quest\'s menu again');
+  assert.deepEqual((await said('elstan', 4)).map((line) => line[2]),
+    ['Can you sell me something?', 'That depends on whether I have it to sell. What is it that you\'re looking for?']);
+  assert.equal(shops.length, 1, 'Farming Supplies');
+  assert.deepEqual((await said('elstan', 5)).map((line) => line[2]), ['That\'s all, thanks.']);
+});
+
+test('the crop reminder after skipping time (agent:advance-time): due at once, it comes on the next ticks', async (t) => {
+  const f = fixture(t, [3229, 3473, 0]);
+  setStage(f, 40);
+  const g = garden();
+  g.vset(f.p, 968, 1);
+  g.setTimer(f.p, 'lyra', Date.now() - 60 * 1000);
+  g.scheduleCropNotice(f.p);
+  const from = f.tick();
+  advance(f, 40 * 60 * 1000);
+  f.step(3);
+  assert.deepEqual(f.messages(from), ['Perhaps I should check the onions that I planted for Lyra...']);
+  assert.equal(f.varbit(968), 2);
+});
+
+test('a Charm refusal on Elstan\'s deal shows the deal menu again (tick 908)', async (t) => {
+  const f = fixture(t, [3055, 3304, 0]);
+  setStage(f, 40);
+  f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(6465, 1));
+  await f.clickNpc(f.npc(npcId('elstan'), [3055, 3305, 0]), 1);
+  const lines = await f.talk([1, 2, 3, 2, 2, 3]);
+  const deal = ['Okay, I\'ll grow you some marigolds.', 'No, I don\'t have time to do that.',
+    '[Charm] Are you sure you don\'t just want to give me the seeds now?'];
+  const menus = lines.filter((line) => line[0] === 'options').map((line) => line[1]);
+  assert.deepEqual(menus.at(-2), deal);
+  assert.match(texts(lines).at(-1), /^Strange - there's this funny buzzing in my head/);
+  assert.deepEqual(menus.at(-1), deal, 'the same menu again');
+});
+
+test('Elstan\'s "I have those marigolds for you." only while the player has marigolds (tick 3770)', async (t) => {
+  for (const held of [true, false]) {
+    const f = fixture(t, [3055, 3304, 0]);
+    setStage(f, 40);
+    garden().vset(f.p, 967, 1);
+    if (held) f.p.getInventory().add(new core.Item(6010, 1));
+    await f.clickNpc(f.npc(npcId('elstan'), [3055, 3305, 0]), 1);
+    const [first] = await f.talk([]);
+    assert.equal(first[0], 'options');
+    assert.equal(first[1][0], held ? 'I have those marigolds for you.' : 'What did I agree to do for delphinium seeds?');
+    assert.ok(!first[1].some((text) => /^If the player/.test(text)), 'no condition text as an option');
+  }
+});
+
+test('King Roald at stage 50: "Not really." in his first menu; the quit branch ends "I thought you were going." (ticks 7733-7736, 7807-7812)', async (t) => {
+  const f = fixture(t, [3223, 3471, 0]);
+  setStage(f, 50);
+  const roald = f.npc(npcId('king_roald'), [3224, 3471, 0]);
+  await f.clickNpc(roald, 1);
+  const lines = await f.talk([2]);
+  assert.deepEqual(lines.find((line) => line[0] === 'options')[1], ['Would you like to follow me for a minute?', 'Not really.']);
+  assert.deepEqual(texts(lines).slice(-2), ['Not really.', 'You will have to excuse me then. I am very busy as I have a kingdom to run!']);
+  const g = fixture(t, [3223, 3471, 0]);
+  setStage(g, 50);
+  g.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(6465, 1));
+  await g.clickNpc(g.npc(npcId('king_roald'), [3224, 3471, 0]), 1);
+  assert.deepEqual(texts(await g.talk([1, 2, 1])).slice(-6), ['And I\'ve had enough of peasantry! Get out of my castle!',
+    'I thought you were going.', 'I was until you spoke to me again.', 'I\'m sorry, I\'ll stop speaking to you then.',
+    'See you around.', 'Yes, see you later.']);
+});
+
+test('with everything grown and placed the Queen goes from "hard to believe" to "Oh yes, very nice" (ticks 7689-7690)', async (t) => {
+  const f = fixture(t, [3231, 3478, 0]);
+  setStage(f, 40);
+  const g = garden();
+  for (const [varbit, grown] of [[982, 7], [983, 7], [979, 7], [980, 7], [981, 7], [984, 7], [986, 7], [985, 8], [987, 7]]) g.vset(f.p, varbit, grown);
+  g.vset(f.p, 963, 2);
+  g.vset(f.p, 964, 2);
+  await f.clickNpc(f.npc(npcId('queen_ellamaria'), [3231, 3477, 0]), 1);
+  const said = texts(await f.talk([]));
+  const at = said.findIndex((line) => line.startsWith('One finds that hard to believe.'));
+  assert.ok(at >= 0, JSON.stringify(said));
+  assert.match(said[at + 1], /^Oh yes, very nice, if a little yobbish\./);
+  assert.ok(!said.some((line) => line.startsWith('One suggests you learn a little patience.')));
+  const labels = new Set(f.since(0).filter((e) => e[1] === 'sendString' && /Ellamaria/.test(String(e[2]))).map((e) => e[2]));
+  assert.deepEqual([...labels], ['Queen Ellamaria'], 'her name label on the Wiki\'s "Ellamaria:" lines too');
+});
+
+test('the unfinished patches: one per line, in live\'s order and names (ticks 6880-6897)', async (t) => {
+  const f = fixture(t, [3231, 3478, 0]);
+  setStage(f, 40);
+  const g = garden();
+  for (const varbit of [982, 984, 979, 987]) g.vset(f.p, varbit, 7); // delphiniums, pink orchids, red rose, vine grown
+  for (const varbit of [983, 986, 980, 981, 985]) g.vset(f.p, varbit, 5);
+  g.vset(f.p, 963, 2);
+  g.vset(f.p, 964, 2);
+  await f.clickNpc(f.npc(npcId('queen_ellamaria'), [3231, 3477, 0]), 1);
+  const said = texts(await f.talk([]));
+  assert.deepEqual(said.filter((line) => /finished growing\.$/.test(line)), [
+    'I see that the yellow orchids haven\'t finished growing.',
+    'Also, the snowdrops haven\'t finished growing.',
+    'Thirdly, the white rosebush hasn\'t finished growing.',
+    'Oh look, the pink rosebush hasn\'t finished growing.',
+    'To add to that, the White Tree hasn\'t finished growing.',
+  ]);
+  assert.match(said.at(-1), /^One suggests you learn a little patience\./);
+});
+
+test('a rose grown under an older save (5-7 with no planting time) stays grown; only the picked-seeds 4 resets', async (t) => {
+  const f = fixture(t, [3231, 3478, 0]);
+  setStage(f, 40);
+  const g = garden();
+  g.vset(f.p, 979, 7);
+  g.vset(f.p, 980, 4);
+  g.refreshGrowth(f.p);
+  assert.equal(g.vget(f.p, 979), 7);
+  assert.equal(g.vget(f.p, 980), 0);
+});

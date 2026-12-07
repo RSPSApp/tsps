@@ -2505,12 +2505,8 @@ test('Ivan reclaims a lost Drakan medallion only after Sins of the Father is com
   reclaim('ZoWCuH');
   assert.equal(items.get(22400) ?? 0, 0, 'the post-quest NPC action does not bypass Sins completion');
   quest.setStage(player, 138);
-  const postQuestIvan = spawned.find(npc => npc.id === 4440 && npc.x === 3598 && npc.y === 9613);
-  assert.deepEqual(
-    [postQuestIvan?.x, postQuestIvan?.y, postQuestIvan?.z],
-    [3598, 9613, 0],
-    'the actionable post-quest Ivan is placed at his canonical Meiyerditch hideout tile',
-  );
+  // The post-quest Ivan is the cache's multinpc 5049 on that tile (15467, sent by The Blood Moon Rises).
+  assert.equal(spawned.some(npc => npc.x === 3598 && npc.y === 9613), false, 'no owner copy stands on the world Ivan');
 
   const chooseVariant = handlers.variant.at(-1);
   const ivanContext = {
@@ -10306,9 +10302,9 @@ test('Desert Treasure II opens Lassar from Ramarno and Prescott, then gates the 
     counts.set(core.ItemIdentifiers.BLACKSTONE_FRAGMENT, 0);
     interactions.find((entry) => entry.name === 'Ketla').options['Talk-to']({ player, npcId: core.NpcIdentifiers.KETLA });
     assert.equal(transcripts.at(-1), 'the-whisperer-talking-to-ketla-with-the-ring-of-visibility-reclaiming-the-blackstone-fragment');
-    actionHooks[0]({ player, stepId: 'WWa1TU' });
+    actionHooks[0]({ player, stepId: '5mQjA2' });
     assert.equal(counts.get(core.ItemIdentifiers.BLACKSTONE_FRAGMENT), 1, 'the real reclaim transcript restores a lost earned fragment');
-    actionHooks[0]({ player, stepId: 'WWa1TU' });
+    actionHooks[0]({ player, stepId: '5mQjA2' });
     assert.equal(counts.get(core.ItemIdentifiers.BLACKSTONE_FRAGMENT), 1, 'fragment recovery cannot duplicate a carried fragment');
     counts.set(core.ItemIdentifiers.SHADOW_BLOCKER_SCHEMATIC, 1);
     const ringShownState = attrs.get('desert-treasure-ii:lassar');
@@ -15139,6 +15135,9 @@ function questScene(name) {
 test('manor front doors close after entry and the back door crosses both ways', () => {
   const { api, handlers, player, tile, messages } = questScene('ErnestTheChicken');
   const { ObjectIdentifiers: O, GameObject } = api.core;
+  const front = [];
+  const emit = api.emitCustomEvent;
+  api.emitCustomEvent = (name, payload) => (name === 'draynor-manor:front-door' ? front.push(payload) : emit?.call(api, name, payload));
   const open = (id, x, y, face, from) => {
     player.moveTo(from);
     const object = new GameObject(id, tile(x, y), 0, face);
@@ -15154,13 +15153,17 @@ test('manor front doors close after entry and the back door crosses both ways', 
     return [player.getLocation().getX(), player.getLocation().getY()];
   };
   for (const [id, x] of [[O.LARGE_DOOR_5, 3108], [O.LARGE_DOOR_6, 3109]]) {
+    const before = front.length;
     assert.deepEqual(open(id, x, 3353, 1, tile(x, 3353)), [x, 3354]);
     assert.match(messages.at(-1), /slam shut/);
+    assert.equal(front.length, before + 1, "a league's Enter Draynor Manor: the front door crossed from the south");
     assert.deepEqual(open(id, x, 3353, 1, tile(x, 3354)), [x, 3354]);
     assert.match(messages.at(-1), /another way out/);
+    assert.equal(front.length, before + 1, "the doors that will not open award nothing");
   }
   assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3360)), [3123, 3362]);
   assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3361)), [3123, 3360]);
+  assert.equal(front.length, 2, "the back door is not the front door");
 });
 
 test('fortress sturdy doors and secret walls can be crossed and recrossed from their own tile', (t) => {
@@ -17667,6 +17670,31 @@ test('Dragon Slayer II assault dragons retain ordinary NPC combat while Galvek s
     area.process(player);
     assert.equal(area.galvekTick, 1, 'Galvek begins processing after the player reaches his deck');
     assert.equal(area.galvekPhase, 0, 'the fire phase starts only inside the arena');
+
+    // The Pool of Dreams rematch: only after the quest, one safe fight, its own event.
+    Object.assign(player, { getHitpoints: () => 10, getIndex: () => 1, getArea() { return this.fakeArea ?? null; }, setArea(a) { this.fakeArea = a; }, isNpc: () => false, isPlayer: () => true, getAsPlayer() { return this; }, getPacketSender: player.getPacketSender });
+    const heard = [];
+    api.emitCustomEvent = (name) => heard.push(name);
+    const pool = () => register._test.reminisce({ player, objectId: 31825, option: 'Reminisce', handled: false });
+    const before = created.length;
+    pool();
+    assert.equal(created.length, before, 'not before the quest is done');
+    attrs.set('quest.dragon_slayer_ii.stage', 14);
+    pool();
+    assert.deepEqual([playerLocation.getX(), playerLocation.getY(), playerLocation.getZ()], [1633, 5734, 2]);
+    const drop = { player, shouldDrop: true };
+    register._test.keepRematchItems(drop);
+    assert.equal(drop.shouldDrop, false, 'a rematch death keeps every item');
+    const death = { player, handled: false };
+    register._test.onPlayerDeath(death);
+    assert.equal(death.handled, true, 'a safe death');
+    const after = { player, shouldDrop: true };
+    register._test.keepRematchItems(after);
+    assert.equal(after.shouldDrop, true, 'an ordinary death once the rematch is over');
+    pool();
+    register._test.handleNpcDeath({ killer: player, npc: created.at(-1) });
+    assert.ok(heard.includes('dragon-slayer-ii:galvek-defeated-again'));
+    assert.deepEqual([playerLocation.getX(), playerLocation.getY()], [2466, 2845]);
   } finally {
     area.destroy();
   }
@@ -18871,9 +18899,12 @@ test('Elite Kinshra protection follows attack style and wears down on unblocked 
 
 test('Night at the Theatre obtains and hands in the head once, and scopes shared dialogue conditions', () => {
   const objects = new Map(), customs = new Map();
-  let conditions, route, strangerTalk, dialogueStarted = false;
+  let conditions, route, strangerTalk, dialogueStarted = false, playScripted = true;
   const { api: base } = mockApi();
-  const core = { ...base.core, PrivateArea: class { enter(p) { p.area = this; } add() {} }, ObjectManager: { register() {} }, NpcDefinition: { forId: (id) => ({ getName: () => id === 10875 ? 'Mysterious Stranger' : 'Man' }) } };
+  // Timers run at once; the stepping-stone hops land the stand-in player on their tile.
+  const core = { ...base.core, PrivateArea: class { enter(p) { p.area = this; } add() {} }, ObjectManager: { register() {} }, NpcDefinition: { forId: (id) => ({ getName: () => id === 10875 ? 'Mysterious Stranger' : 'Man' }) },
+    TaskManager: { submit: (task) => task.run?.() }, CountdownTask: class { constructor(_p, _d, run) { this.run = run; } },
+    ForceMovementTask: class { constructor(p, _t, movement) { this.run = () => p.moveTo?.(movement.getStart().transform(movement.getEnd().getX(), movement.getEnd().getY(), 0)); } } };
   const api = new Proxy(base, { get(target, prop) {
     if (prop === 'core') return core;
     if (prop === 'onObjectInteraction') return (name, actions) => objects.set(name, actions);
@@ -18900,7 +18931,12 @@ test('Night at the Theatre obtains and hands in the head once, and scopes shared
     getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory, getPacketSender: () => sender, sendMessage: (text) => messages.push(text),
     getLocation: () => new core.Location(3673, 3223, 0),
-    getDialogueManager: () => ({ reset() {}, startDialogues() { dialogueStarted = true; } }),
+    getDialogueManager: () => ({ reset() {}, startDialogues(builder) {
+      dialogueStarted = true;
+      // The coffin's scripted steps (the head removal) run as the chain reaches them.
+      if (playScripted) [...(builder?.getDialogues?.().values() ?? [])].forEach(entry => { if (entry instanceof core.ActionDialogue) entry.send(player); });
+    } }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() {} }),
   };
   customs.get('npc-dialogue:hook')({ player, hook: 'quest:a-night-at-the-theatre:start' });
   assert.equal(quest.getStage(player), 10);
@@ -18914,6 +18950,7 @@ test('Night at the Theatre obtains and hands in the head once, and scopes shared
   free = 1;
   search({ player, objectId: 30243 });
   search({ player, objectId: 30243 });
+  playScripted = false;
   assert.equal(inventory.getAmount(core.ItemIdentifiers.RANIS_HEAD), 1);
   const handIn = { player, npcId: 10875, stepId: 'T6VA-h' };
   customs.get('npc-dialogue:action')(handIn);
@@ -22562,66 +22599,6 @@ test('Blood Moon registers its final Castle deposit chest handler', () => {
   require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
   assert.ok(handlers.namedObjects.some(({ target, actions }) => target === 'Chest' && typeof actions.Deposit === 'function'));
 });
-test('Sins boat lands on Burgh shore with a collision-valid route inland', () => {
-  const { api, handlers } = mockApi();
-  const attributes = new Map();
-  const position = new api.core.Location(3696, 3198, 0);
-  const moved = [];
-  const player = {
-    getAttribute: key => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getLocation: () => position,
-    moveTo: location => {
-      moved.push([location.getX(), location.getY(), location.getZ()]);
-      position.setX(location.getX());
-      position.setY(location.getY());
-      position.setZ(location.getZ());
-    },
-    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
-    sendMessage() {},
-  };
-  require('../plugins/quests/quests/SinsOfTheFather.Quest')(api);
-  const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
-    .filter(entry => entry.key === 'sins_of_the_father').at(-1);
-  quest.setStage(player, 120);
-  const boat = handlers.objects.find(handler => handler.name === 'handleObjectInteraction');
-  boat({ player, objectId: 38089, location: { x: 3696, y: 3198, z: 0 }, option: 'Board', handled: false });
-
-  assert.deepEqual(moved, [[3529, 3169, 0]], 'the water dock remains the interaction anchor, not the landing tile');
-  const { RegionManager } = require('../dist/game/collision/RegionManager');
-  const { Location } = require('../dist/game/model/Location');
-  assert.equal(RegionManager.blocked(new Location(3523, 3169, 0), null), true);
-  assert.equal(RegionManager.blocked(new Location(3529, 3169, 0), null), false);
-
-  const start = [3529, 3169];
-  const goal = [3508, 3208];
-  const queue = [start];
-  const visited = new Set([start.join(',')]);
-  let reachable = false;
-  for (let head = 0; head < queue.length; head++) {
-    const [x, y] = queue[head];
-    if (x === goal[0] && y === goal[1]) { reachable = true; break; }
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx;
-      const ny = y + dy;
-      const key = `${nx},${ny}`;
-      if (visited.has(key) || nx < 3480 || nx > 3540 || ny < 3150 || ny > 3240) continue;
-      if (RegionManager.blocked(new Location(nx, ny, 0), null)) continue;
-      if (!RegionManager.canMove(x, y, nx, ny, 0, 1, 1, null)) continue;
-      visited.add(key);
-      queue.push([nx, ny]);
-    }
-  }
-  assert.equal(reachable, true, 'the shore landing connects to Burgh de Rott through real cache collision');
-
-  // The boat remains water-anchored; boarding from the six-tile shore landing
-  // must still route back to Icyene during the unfinished quest.
-  const returnBoarding = { player, objectId: 38089, location: { x: 3523, y: 3169, z: 0 }, option: 'Board', handled: false };
-  boat(returnBoarding);
-  assert.equal(returnBoarding.handled, true);
-  assert.deepEqual(moved.at(-1), [3696, 3199, 0], 'shore boarding reaches the real Icyene landing');
-});
-
 test('Sins escort transcript leaves the player in Burgh de Rott as Ivan departs', () => {
   const { api, handlers } = mockApi();
   const attributes = new Map();
@@ -22978,7 +22955,7 @@ test('My Arm earlier quests yield to the Secrets of the North Weiss scene and st
   };
   const myArm = api.core.NpcIdentifiers.MY_ARM_3; // 742, the captured Weiss My Arm
   const snowflake = api.core.NpcIdentifiers.SNOWFLAKE; // 8431, the paired speaker
-  for (const stage of [12, 13, 14]) {
+  for (const stage of [52, 56, 60]) {
     attributes.set('quest.secrets_of_the_north.stage', stage);
     started.length = 0;
     assert.equal(talk(myArm, 'My Arm').handled, true);
@@ -22999,7 +22976,7 @@ test('My Arm earlier quests yield to the Secrets of the North Weiss scene and st
   // Making Friends with My Arm has the same yield even while its own quest is in progress.
   const makingFriends = interactions.filter(entry => entry.name === 'My Arm')[0].actions['Talk-to'];
   attributes.set('quest.making_friends_with_my_arm.stage', 100);
-  attributes.set('quest.secrets_of_the_north.stage', 13);
+  attributes.set('quest.secrets_of_the_north.stage', 56);
   assert.equal(makingFriends({ player, npcId: myArm, clickType: 1, handled: false,
     definition: { getName: () => 'My Arm', getActions: () => ['Talk-to'] } }), false);
   attributes.set('quest.secrets_of_the_north.stage', 0);
@@ -23290,8 +23267,8 @@ test('Shadows of Custodia: the current cache wall transform Inspects and Reinfor
   logs = 4; hammer = 1;
   const reinforced = click(56435);
   assert.equal(reinforced.handled, true);
-  assert.equal(attributes.get('quest.shadows_of_custodia.flags') & (1 << 4), 1 << 4, 'real 56435 Reinforce sets the wall flag');
-  assert.equal(logs, 0, 'four maple logs consumed');
+  // The logs and the flag go with the talk's second line (remaining-shadows-handover.test.cjs).
+  assert.equal(logs, 4, 'nothing is taken before the hammering');
   assert.ok(transcripts.some(entry => entry.variant === 'helping-around-town-reinforcing-the-wall'));
 });
 

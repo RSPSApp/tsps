@@ -16,7 +16,7 @@ import {
     VertexBuffer,
 } from "picogl";
 
-import { ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
+import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
 import {
     getClientCycle,
     getCurrentTick,
@@ -52,7 +52,6 @@ import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -248,6 +247,8 @@ export function initDynamicNpcAnimLoader(host: WebGLOsrsRendererHost, ): void {
                 host.osrsClient.seqFrameLoader,
                 host.osrsClient.skeletalSeqLoader,
                 host.osrsClient.varManager,
+                undefined,
+                () => host.osrsClient.clientPlugins.hdSettings?.(),
             );
             host.dynamicNpcAnimLoader.setTextureIdIndexMap(host.textureIdIndexMap);
         } catch (e) {
@@ -297,6 +298,10 @@ export async function initPlayerGeometry(host: WebGLOsrsRendererHost, ): Promise
                 type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
                 offset: 16, integer: true as any,
             })
+            .vertexAttributeBuffer(4, interleavedBuffer, {
+                type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
+                offset: ACTOR_AUTHORED_MATERIAL_OFFSET, integer: true as any,
+            })
             .instanceAttributeBuffer(1, playerSlotBuffer, {
                 type: PicoGL.INT,
                 size: 1,
@@ -327,6 +332,10 @@ export async function initPlayerGeometry(host: WebGLOsrsRendererHost, ): Promise
             .vertexAttributeBuffer(3, interleavedBufferAlpha, {
                 type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
                 offset: 16, integer: true as any,
+            })
+            .vertexAttributeBuffer(4, interleavedBufferAlpha, {
+                type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
+                offset: ACTOR_AUTHORED_MATERIAL_OFFSET, integer: true as any,
             })
             .instanceAttributeBuffer(1, playerSlotBuffer, {
                 type: PicoGL.INT,

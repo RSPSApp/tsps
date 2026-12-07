@@ -13,8 +13,11 @@
  */
 const Common = require("./Common.LeagueRelics");
 
-/** The herbs a pouch holds: item meta { grimyId: count }. */
-const POUCH_STORE_META = "league:forager-pouch";
+/**
+ * The herbs the player's pouch holds: { grimyId: count }. Kept on the player, not the pouch (Wiki: destroy the pouch and
+ * the herbs still appear in the replacement from the Leagues Tutor), as the storage containers keep theirs.
+ */
+const POUCH_STORE_ATTRIBUTE = "league:forager-pouch";
 
 let api;
 let core;
@@ -49,8 +52,31 @@ function clicked(event) {
   return item?.getId?.() === pouchId() ? item : pouchOf(event.player);
 }
 
-function stored(pouch) {
-  const value = pouch.getMetaValue?.(POUCH_STORE_META);
+/**
+ * Herbs used to live on the pouch item's meta (before they moved to the player). Once, at login, every pouch
+ * the player carries, wears or banks gives its herbs to the player's store (up to the cap), and the old meta
+ * is cleared. Without it, a save from before the move would lose its herbs.
+ */
+function migrateItemMeta(player) {
+  if (!player?.getInventory) return; // a login of another kind of player (the test harness's fakes have no inventory)
+  const id = pouchId();
+  const containers = [player.getInventory(), player.getEquipment(), ...(player.getBanks?.() ?? []).filter(Boolean)];
+  const contents = stored(player);
+  let moved = false;
+  for (const item of containers.flatMap((container) => container.getItems())) {
+    const old = item?.getId?.() === id ? item.getMetaValue?.(POUCH_STORE_ATTRIBUTE) : null;
+    if (!old || typeof old !== "object") continue;
+    for (const [herb, amount] of Object.entries(old)) {
+      contents[herb] = Math.min(herbCap(player), (contents[herb] ?? 0) + amount);
+    }
+    item.setMetaValue(POUCH_STORE_ATTRIBUTE, null);
+    moved = true;
+  }
+  if (moved) player.setAttribute(POUCH_STORE_ATTRIBUTE, contents);
+}
+
+function stored(player) {
+  const value = player.getAttribute?.(POUCH_STORE_ATTRIBUTE);
   return value && typeof value === "object" ? { ...value } : {};
 }
 
@@ -66,7 +92,7 @@ function herbName(itemId) {
 
 /** How many of each herb the player's pouch holds: the league's own (Demonic Pacts' 100), else 30. */
 function herbCap(player) {
-  return effect.leagueHerbCap?.[Common.leagueOf(player)] ?? effect.herbCap;
+  return effect.leagueHerbCap?.[Common.effectLeague(player)] ?? effect.herbCap;
 }
 
 let herbOrder = null;
@@ -93,7 +119,7 @@ function find({ player, source, method }) {
   const cycle = core.World.getProcessCycle();
   if (cycle < (nextFind.get(player) ?? 0)) return;
   const level = player.getSkillManager().getCurrentLevel(core.Skill.HERBLORE) + effect.levelRange;
-  const contents = stored(pouch);
+  const contents = stored(player);
   const cleanable = herbs().filter((herb) => herb.level <= level);
   const candidates = cleanable.filter((herb) => (contents[herb.grimyId] ?? 0) < herbCap(player));
   if (candidates.length === 0) {
@@ -104,7 +130,7 @@ function find({ player, source, method }) {
   }
   const herb = candidates[Math.floor(Math.random() * candidates.length)];
   contents[herb.grimyId] = (contents[herb.grimyId] ?? 0) + 1;
-  pouch.setMetaValue(POUCH_STORE_META, contents);
+  player.setAttribute(POUCH_STORE_ATTRIBUTE, contents);
   nextFind.set(player, cycle + effect.cooldownTicks);
   if (herb.xp > 0) player.getSkillManager().addExperiences(core.Skill.HERBLORE, herb.xp);
   spam(player, Common.message("foragerFound"));
@@ -115,7 +141,7 @@ function check(event) {
   const { player } = event;
   const pouch = clicked(event);
   if (!pouch) return;
-  const contents = stored(pouch);
+  const contents = stored(player);
   const held = pouchHerbs().filter((herb) => (contents[herb.id] ?? 0) > 0);
   player.sendMessage(Common.message("foragerHolds"));
   if (held.length === 0) player.sendMessage(Common.message("foragerEmpty"));
@@ -134,7 +160,7 @@ function fill(event) {
     return;
   }
   spam(player, Common.message("foragerSearch"));
-  const contents = stored(pouch);
+  const contents = stored(player);
   let moved = 0;
   for (const { id } of carried) {
     const amount = Math.min(herbCap(player) - (contents[id] ?? 0), inventory.getAmount(id));
@@ -143,14 +169,14 @@ function fill(event) {
     contents[id] = (contents[id] ?? 0) + amount;
     moved += amount;
   }
-  pouch.setMetaValue(POUCH_STORE_META, contents);
+  player.setAttribute(POUCH_STORE_ATTRIBUTE, contents);
   if (moved > 0) spam(player, Common.message("foragerFilled"));
   else player.sendMessage(Common.message("foragerFillNoRoom"));
 }
 
 /** Up to `wanted` of one herb comes out as notes: how many, or -1 when the inventory has no room for them. */
-function takeOut(player, pouch, id, wanted) {
-  const contents = stored(pouch);
+function takeOut(player, id, wanted) {
+  const contents = stored(player);
   const amount = Math.min(wanted, contents[id] ?? 0);
   if (amount <= 0) return 0;
   const note = Common.noted(id);
@@ -158,13 +184,13 @@ function takeOut(player, pouch, id, wanted) {
   player.getInventory().adds(note, amount);
   contents[id] -= amount;
   if (contents[id] <= 0) delete contents[id];
-  pouch.setMetaValue(POUCH_STORE_META, contents);
+  player.setAttribute(POUCH_STORE_ATTRIBUTE, contents);
   return amount;
 }
 
 /** Empty Pouch: every herb comes out as notes. */
-function emptyPouch(player, pouch) {
-  const contents = stored(pouch);
+function emptyPouch(player) {
+  const contents = stored(player);
   const held = pouchHerbs().filter((herb) => (contents[herb.id] ?? 0) > 0);
   if (held.length === 0) {
     player.sendMessage(Common.message("foragerEmpty"));
@@ -172,12 +198,40 @@ function emptyPouch(player, pouch) {
   }
   spam(player, Common.message("foragerRummage"));
   for (const herb of held) {
-    if (takeOut(player, pouch, herb.id, contents[herb.id]) < 0) {
+    if (takeOut(player, herb.id, contents[herb.id]) < 0) {
       player.sendMessage(Common.message("foragerNoRoom"));
       break;
     }
   }
   player.getInventory().refreshItems();
+}
+
+/** The last herb and amount each player withdrew, for the worn Withdraw-last. */
+const lastWithdrawn = new WeakMap();
+
+/** The worn Withdraw-all (cache param 456, the equipment tab): every herb out, as the menu's Empty Pouch. Ours: not captured. */
+function withdrawAll(event) {
+  if (clicked(event)) emptyPouch(event.player);
+}
+
+/** The worn Withdraw-last (param 457): the last herb and amount again; with none yet (a new session), the Withdraw menu so a pick makes it the last. Ours: not captured. */
+function withdrawLast(event) {
+  const { player } = event;
+  if (!clicked(event)) return;
+  const last = lastWithdrawn.get(player);
+  if (last) withdrawHerb(player, last.herb, last.amount);
+  else withdraw(event);
+}
+
+function withdrawHerb(player, herb, entered) {
+  const name = herbName(herb.id);
+  const taken = takeOut(player, herb.id, Math.floor(entered));
+  if (taken === 0) player.sendMessage(Common.message("foragerNoneOf", { herb: name }));
+  else if (taken < 0) player.sendMessage(Common.message("foragerNoRoom"));
+  else {
+    player.getInventory().refreshItems();
+    player.sendMessage(Common.message("foragerWithdrew", { amount: taken, herb: name }));
+  }
 }
 
 /** One herb: how many (a count dialog), then that many as notes, at most what the pouch holds. */
@@ -187,14 +241,8 @@ function askAmount(player, herb) {
       // The pouch carried or worn when the amount comes in.
       const pouch = pouchOf(player);
       if (!Number.isFinite(entered) || entered <= 0 || !pouch) return;
-      const name = herbName(herb.id);
-      const taken = takeOut(player, pouch, herb.id, Math.floor(entered));
-      if (taken === 0) player.sendMessage(Common.message("foragerNoneOf", { herb: name }));
-      else if (taken < 0) player.sendMessage(Common.message("foragerNoRoom"));
-      else {
-        player.getInventory().refreshItems();
-        player.sendMessage(Common.message("foragerWithdrew", { amount: taken, herb: name }));
-      }
+      lastWithdrawn.set(player, { herb, amount: entered });
+      withdrawHerb(player, herb, entered);
     },
   });
   player.getPacketSender().sendEnterAmountPrompt(Common.message("foragerHowMany"));
@@ -216,7 +264,7 @@ function withdraw(event) {
   const { player } = event;
   const pouch = clicked(event);
   if (!pouch) return;
-  const contents = stored(pouch);
+  const contents = stored(player);
   const herbList = pouchHerbs();
   const labels = [
     Common.message("foragerMenuEmpty"),
@@ -252,7 +300,7 @@ function chooseMenu(event) {
   const pouch = pouchOf(player);
   if (!pouch) return;
   const index = Number(event.action);
-  if (index === 0) emptyPouch(player, pouch);
+  if (index === 0) emptyPouch(player);
   else if (index >= 1 && index <= menu.herbs.length) askAmount(player, menu.herbs[index - 1]);
 }
 
@@ -269,7 +317,7 @@ function bankEmpty(event) {
   if (!core.Bank.isOpen(player)) return;
   event.handled = true;
   const pouch = event.item;
-  const contents = stored(pouch);
+  const contents = stored(player);
   const held = pouchHerbs().filter((herb) => (contents[herb.id] ?? 0) > 0);
   if (held.length === 0) {
     player.sendMessage(Common.message("foragerEmpty"));
@@ -284,7 +332,7 @@ function bankEmpty(event) {
     contents[id] -= amount;
     if (contents[id] <= 0) delete contents[id];
   }
-  pouch.setMetaValue(POUCH_STORE_META, contents);
+  player.setAttribute(POUCH_STORE_ATTRIBUTE, contents);
   // A bank search shows the search results, not the tab.
   if (player.isSearchingBank()) player.getBank(core.Bank.BANK_SEARCH_TAB_INDEX).refreshItems();
   else player.getBank(player.getCurrentBankTab()).refreshItems();
@@ -322,8 +370,8 @@ function fourDoseOf(product) {
  * potion being made: a haemostatic poultice, an unfinished potion) that is not a potion or a vial,
  * or the Wiki's torstol potion (unf) in an upgrade; a 3-dose potion comes as a 4-dose one.
  */
-function mix(request) {
-  if (!active(request.player)) return;
+function mix(request, relic = effect) {
+  if (!Common.effectActive(request.player, relic)) return;
   if (!alsoSaved) {
     alsoSaved = gamevals(effect.alsoSaved);
     neverSaved = gamevals(effect.neverSaved);
@@ -331,11 +379,15 @@ function mix(request) {
   const name = (id) => core.ItemDefinition.forId(id)?.getName?.() ?? "";
   const unfinished = /\(unf\)$/i.test(name(request.productId));
   if (!unfinished) {
+    // Other sources add to the relic's chance (Wiki: "this stacks additively with other sources").
+    const bonus = { player: request.player, chance: 0 };
+    api.emitCustomEvent("herblore:secondary-save-chance", bonus);
+    const chance = relic.secondarySaveChance + bonus.chance;
     request.consume.forEach((item, index) => {
-      // Already kept by another listener (Prescription goggles): no second roll, and no second vial back.
+      // Already kept by another listener (Prescription goggles' own roll): no second vial back.
       if (item.count <= 0) return;
       const secondary = index > 0 && (alsoSaved.has(item.id) || !Common.isPotion(item.id));
-      if (!secondary || neverSaved.has(item.id) || Math.random() >= effect.secondarySaveChance) return;
+      if (!secondary || neverSaved.has(item.id) || Math.random() >= chance) return;
       item.count = 0;
       // A kept ingredient that came in a vial (the torstol potion (unf)) keeps its vial too.
       if (Common.isPotion(item.id)) {
@@ -356,7 +408,7 @@ function mix(request) {
 /** A league's batch (`leagueBatch`, Demonic Pacts' Herblore all at once), as the production relics answer. */
 function allAtOnce(request) {
   if (!active(request.player)) return;
-  const batch = effect.leagueBatch?.[Common.leagueOf(request.player)];
+  const batch = effect.leagueBatch?.[Common.effectLeague(request.player)];
   const actions = batch ? Common.batchActions(batch, request) : null;
   if (actions) request.actions = Math.max(request.actions, actions);
 }
@@ -365,13 +417,17 @@ module.exports = function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
   effect = Common.data.effects.friendlyForager;
+  api.persistAttribute(POUCH_STORE_ATTRIBUTE, {});
+  api.onPlayerLogin(({ player }) => migrateItemMeta(player));
   for (const name of effect.triggers) api.onCustomEvent(name, find);
-  api.onItemAction(effect.toolName, { Check: check, Fill: fill, Withdraw: withdraw });
+  api.onItemAction(effect.toolName, { Check: check, Fill: fill, Withdraw: withdraw, "Withdraw-all": withdrawAll, "Withdraw-last": withdrawLast });
   api.onInterfaceActionClick(chooseMenu);
   api.onCustomEvent("interface:closed", menuClosed);
   api.onCustomEvent(core.Bank.INVENTORY_OP_EVENT, bankEmpty);
-  api.onCustomEvent("herblore:mix", mix);
+  api.onCustomEvent("herblore:mix", (request) => mix(request));
   api.onCustomEvent("skills:actions-per-cycle", allAtOnce);
 };
 
-module.exports.POUCH_STORE_META = POUCH_STORE_META;
+module.exports.POUCH_STORE_ATTRIBUTE = POUCH_STORE_ATTRIBUTE;
+module.exports.migrateItemMeta = migrateItemMeta;
+module.exports.mix = mix;

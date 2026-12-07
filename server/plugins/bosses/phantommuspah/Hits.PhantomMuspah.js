@@ -62,12 +62,12 @@ function damage(player, amount) {
 }
 
 /** The Muspah heals, with the heal hitsplat (capped at its full hitpoints). */
-function heal(npc, amount) {
+function heal(npc, amount, data = Common.data) {
   const value = Math.max(0, Math.floor(amount));
   if (value <= 0 || !npc?.isRegistered?.()) return;
-  const max = Common.data.boss.hitpoints;
+  const max = data.boss.hitpoints;
   npc.setHitpoints(Math.min(max, npc.getHitpoints() + value));
-  const splat = Common.data.shield.healSplat;
+  const splat = data.shield.healSplat;
   npc.showHitsplat(value, { mine: splat, others: splat });
 }
 

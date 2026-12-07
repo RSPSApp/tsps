@@ -121,7 +121,8 @@ export type TouchControlsClient = {
 function detectTouchDevice(): boolean {
     if (typeof window === "undefined" || typeof navigator === "undefined") return false;
     const params = new URLSearchParams(window.location.search);
-    // ?touch=1 forces the joystick on for desktop testing; ?touch=0 hides it on a phone.
+    // While the plugin is on: ?touch=1 forces the joystick on for desktop testing; ?touch=0
+    // hides it on a phone.
     if (params.get("touch") === "0") return false;
     if (params.get("touch") === "1") return true;
     // A laptop may have a touchscreen while its primary input remains a mouse.
@@ -145,6 +146,7 @@ export class TouchControlsPlugin extends Plugin implements ClientPlugin {
         name: "Touch Controls",
         description: "On-screen joystick and action button for touch screens.",
         tags: ["input", "mobile"],
+        enabledByDefault: false,
         configKey: "touchcontrolsplugin",
     };
 

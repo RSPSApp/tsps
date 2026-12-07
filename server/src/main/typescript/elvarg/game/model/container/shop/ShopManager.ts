@@ -673,7 +673,7 @@ export class ShopManager {
      * takes no slot, so it can't be bought either.
      */
     private static stockVisible(player: any, shop: RuntimeShop, itemId: number): boolean {
-        const request = { player, shopId: shop.definition.getId(), shopName: shop.definition.getName(), itemId, visible: true };
+        const request = { player, shopId: shop.definition.getId(), shopName: shop.definition.getName(), itemId, amount: shop.stock.get(itemId) ?? 0, visible: true };
         PluginManager.emitCustomEvent("shop:stock-visible", request);
         return request.visible !== false;
     }
@@ -941,6 +941,7 @@ export class ShopManager {
         const keep = { player, shopId: shop.definition.getId(), itemId: stockId, amount: quantity, keep: false, selling: true };
         PluginManager.emitCustomEvent("shop:keep-stock", keep);
         if (!keep.keep) this.addStock(shop, stockId, quantity);
+        PluginManager.emitCustomEvent("shop:sale", { player, shopId: shop.definition.getId(), shopName: shop.definition.getName(), itemId: stockId, amount: quantity });
         Sounds.sendSound(player, Sound.DROP_ITEM);
         this.refresh(shop.definition.getId());
         this.ensureRestockTask();

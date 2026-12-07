@@ -13,6 +13,7 @@ const { PlayerSession } = require('../dist/net/PlayerSession');
 const { NPC } = require('../dist/game/entity/impl/npc/NPC');
 const { ObjectActionPacketListener } = require('../dist/net/packet/impl/ObjectActionPacketListener');
 const C = require('../plugins/skills/hunter/Context.Hunter');
+const SkillingTimer = require('../plugins/skills/SkillingTimer');
 const { H } = C;
 const Traps = require('../plugins/skills/hunter/Traps.Hunter');
 const Pitfalls = require('../plugins/skills/hunter/Pitfalls.Hunter');
@@ -75,7 +76,7 @@ function tick(n = 1) {
   for (let i = 0; i < n; i++) {
     // The world's update clears a moved player's placement flag each tick.
     for (const player of H.players) player.setNeedsPlacement(false);
-    H.tick++; C.processActions(); Traps.process(); C.processHidden(); Pitfalls.process();
+    H.tick++; SkillingTimer.step('hunter'); C.processActions(); Traps.process(); C.processHidden(); Pitfalls.process();
   }
 }
 

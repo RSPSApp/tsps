@@ -47,6 +47,8 @@ const RAN_AWAY = "The cat has run away.";
 const KITTEN_STAGES = new Set(["kitten", "hellkitten"]);
 /** player -> the stroke or line that last set BUSY; only it clears BUSY, and only its line may open. */
 const busyOwners = new WeakMap();
+/** player -> the item use whose delayed reactions may still play; a newer use replaces it. */
+const itemOwners = new WeakMap();
 const isKitten = (info) => KITTEN_STAGES.has(info?.stage);
 
 function attach(pluginApi, petServices) {
@@ -102,6 +104,7 @@ function stroke(player, npc, entry) {
   const info = services.catInfoOf(entry);
   if (!services.strokeCat(player, npc)) return;
   player.sendMessage(STROKED);
+  api.emitCustomEvent("cat:stroked", { player, npcId: npc.getId() });
   player.performAnimation(new api.core.Animation(seq(PICKUP_SEQ)));
   npc.performAnimation(new api.core.Animation(seq(ROLL_SEQ)));
   const token = setBusy(player);
@@ -127,6 +130,33 @@ function stroke(player, npc, entry) {
         (index) => new NpcDialogue(index, npc.getId(), CAT_STROKE_LINES.cat, undefined, HAPPY_HEAD)];
     busyChain(player, lines, token);
   });
+}
+
+/**
+ * Plays an item-on-cat reaction the way the captures do: the player's reach down and facing the
+ * cat at once, then each step on its tick. A walk, another conversation, a second use or losing
+ * the cat inside the delays drops the rest, as the stroke's line does.
+ */
+function playItemResponse(player, npc, steps) {
+  const token = {};
+  itemOwners.set(player, token);
+  const from = player.getLocation().clone();
+  player.performAnimation(new api.core.Animation(seq(PICKUP_SEQ)));
+  player.setPositionToFace(npc.getLocation());
+  for (const { at, run } of steps) {
+    later(player, at, () => {
+      if (itemOwners.get(player) !== token) return;
+      const stillHere = player.getLocation().equals?.(from) ?? true;
+      const stillOut = npc.isRegistered?.() !== false && player.getAttribute?.(services.currentAttribute) === npc;
+      const chatOpen = player.getDialogueManager().getCurrent?.() || api.core.MultiChatboxPrompt?.getPending?.(player)
+        || (player.getPacketSender().getChatboxGroupId?.() ?? -1) >= 0;
+      if (!stillHere || !stillOut || chatOpen || player.busy?.()) {
+        itemOwners.delete(player);
+        return;
+      }
+      run();
+    });
+  }
 }
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -207,5 +237,6 @@ function open(player, npc, pet) {
 module.exports = {
   attach,
   open,
+  playItemResponse,
   _test: { ageText, duration, STROKED, PURR, KITTEN_STROKE_LINE, CAT_STROKE_LINES, WONDER, SHOO_PROMPT, SHOO_REFUSED, SHOO, RAN_AWAY, RUN_MEW },
 };

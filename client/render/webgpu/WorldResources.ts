@@ -1,4 +1,5 @@
 import type { OsrsClient } from "../../game/OsrsClient";
+import { VertexBuffer } from "../buffer/VertexBuffer";
 import { GEAR_TEXTURE_START } from "../../custom/items/GearVisualRegistry";
 import {
     DEFAULT_WATER_MATERIAL,
@@ -21,6 +22,7 @@ import {
     GPU_TEXTURE_USAGE,
     MAP_TEXTURE_BINDINGS,
     SCENE_DEPTH_FORMAT,
+    SCENE_UNIFORM_BYTES,
     SCENE_UNIFORM_FLOATS,
     WORLD_TEXTURE_BINDINGS,
 } from "./bindings";
@@ -34,8 +36,6 @@ import {
     createMainShaderModule,
 } from "./shaders";
 
-const SCENE_UNIFORM_BYTES =
-    Math.ceil((SCENE_UNIFORM_FLOATS * 4) / 16) * 16;
 const MAP_UNIFORM_MIN_BINDING_SIZE = 96;
 const SHADER_STAGES = GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT;
 
@@ -173,6 +173,15 @@ async function loadWaterLayer(src: string): Promise<ImageBitmap> {
     return createImageBitmap(canvas);
 }
 
+type WorldPipelinePair = [GPURenderPipeline, GPURenderPipeline];
+type CompactWorldPipelines = {
+    base: WorldPipelinePair;
+    punch: WorldPipelinePair;
+    extended?: WorldPipelinePair;
+    extendedPunch?: WorldPipelinePair;
+    depth?: WorldPipelinePair;
+};
+
 export class WorldResources {
     static async create(
         device: GPUDevice,
@@ -237,11 +246,6 @@ export class WorldResources {
                     binding: MAP_TEXTURE_BINDINGS.waterMask,
                     visibility: SHADER_STAGES,
                     texture: { sampleType: "float", viewDimension: "2d-array" },
-                },
-                {
-                    binding: MAP_TEXTURE_BINDINGS.groundMaterial,
-                    visibility: SHADER_STAGES,
-                    texture: { sampleType: "uint", viewDimension: "2d-array" },
                 },
             ],
         });
@@ -489,23 +493,30 @@ export class WorldResources {
             alpha: boolean,
             mode: "base" | "extended" | "depth",
             punch: boolean = false,
+            compact: boolean = false,
         ): GPURenderPipeline => {
             const depth = mode === "depth";
             const module = createMainShaderModule(device, {
                 alpha,
                 ext: mode === "base" ? undefined : extension!.shaders,
                 depth,
+                compact,
             });
             return createScenePipeline(device, {
-                label: `webgpu main${alpha ? " alpha" : ""}${punch ? " punch" : ""} pipeline${mode === "base" ? "" : ` ${mode}`}`,
+                label: `webgpu main${alpha ? " alpha" : ""}${punch ? " punch" : ""} pipeline${mode === "base" ? "" : ` ${mode}`}${compact ? " compact" : ""}`,
                 layout: mode === "base" ? pipelineLayout : extendedPipelineLayout!,
                 vertex: {
                     module,
                     entryPoint: depth ? MAIN_DEPTH_VERTEX_ENTRY : MAIN_VERTEX_ENTRY,
                     buffers: [
                         {
-                            arrayStride: 12,
-                            attributes: [{ shaderLocation: 0, offset: 0, format: "uint32x3" }],
+                            arrayStride: compact ? VertexBuffer.STRIDE : VertexBuffer.HD_STRIDE,
+                            attributes: compact || mode === "base" || !extension?.shaders.world.materialAttribute
+                                ? [{ shaderLocation: 0, offset: 0, format: "uint32x3" }]
+                                : [
+                                    { shaderLocation: 0, offset: 0, format: "uint32x3" },
+                                    { shaderLocation: 1, offset: 12, format: "uint32" },
+                                ],
                         },
                     ],
                 },
@@ -549,9 +560,23 @@ export class WorldResources {
             });
         };
 
+        const compactPipelines: CompactWorldPipelines = {
+            base: [createMainPipeline(false, "base", false, true), createMainPipeline(true, "base", false, true)],
+            punch: [createMainPipeline(false, "base", true, true), createMainPipeline(true, "base", true, true)],
+            extended: extension
+                ? [createMainPipeline(false, "extended", false, true), createMainPipeline(true, "extended", false, true)]
+                : undefined,
+            extendedPunch: extension
+                ? [createMainPipeline(false, "extended", true, true), createMainPipeline(true, "extended", true, true)]
+                : undefined,
+            depth: depthTextureBindGroup
+                ? [createMainPipeline(false, "depth", false, true), createMainPipeline(true, "depth", false, true)]
+                : undefined,
+        };
         const world = new WorldResources({
             device,
             canvasFormat,
+            compactPipelines,
             sceneData,
             sceneUniformBuffer,
             basePipelines: [createMainPipeline(false, "base"), createMainPipeline(true, "base")],
@@ -568,6 +593,7 @@ export class WorldResources {
             extension,
             sceneBindGroup,
             worldTextureBindGroup,
+            createExtensionBindGroup: extendedGroup,
             extensionTextureBindGroup,
             extensionTexturesLayout,
             depthTextureBindGroup,
@@ -588,7 +614,7 @@ export class WorldResources {
         return world;
     }
 
-    /** 66 floats matching the SceneUniforms layout in bindings.ts. */
+    /** Float array matching the SceneUniforms layout in bindings.ts. */
     readonly sceneData: Float32Array;
 
     /** Selected per frame by `selectExtension`; map draws always read these fields. */
@@ -607,10 +633,10 @@ export class WorldResources {
     readonly canvasFormat: GPUTextureFormat;
     /** The extension's group(1) layout and bind group; extended actor pipelines use these. */
     readonly extensionTexturesLayout?: GPUBindGroupLayout;
-    readonly extensionTextureBindGroup?: GPUBindGroup;
+    extensionTextureBindGroup?: GPUBindGroup;
     /** Depth pipelines (opaque, alpha) and their group(1), when the extension has a depth shader. */
     readonly depthPipelines?: [GPURenderPipeline, GPURenderPipeline];
-    readonly depthTextureBindGroup?: GPUBindGroup;
+    depthTextureBindGroup?: GPUBindGroup;
     readonly sceneBindGroup: GPUBindGroup;
     /** Base group(1) bind group, also used by the base actor pipelines. */
     readonly worldTextureBindGroup: GPUBindGroup;
@@ -625,6 +651,7 @@ export class WorldResources {
 
     private readonly device: GPUDevice;
     private readonly sceneUniformBuffer: GPUBuffer;
+    private readonly compactPipelines: CompactWorldPipelines;
     private readonly basePipelines: [GPURenderPipeline, GPURenderPipeline];
     private readonly extendedPipelines?: [GPURenderPipeline, GPURenderPipeline];
     private readonly basePunchPipelines: [GPURenderPipeline, GPURenderPipeline];
@@ -633,6 +660,7 @@ export class WorldResources {
     private readonly textureArray: GPUTexture;
     private readonly textureLayerCount: number;
     private readonly textureIdIndexMap: Map<number, number>;
+    private readonly createExtensionBindGroup: (label: string, entries: GPUBindGroupEntry[]) => GPUBindGroup;
     private destroyed = false;
 
     private constructor(parts: {
@@ -640,6 +668,7 @@ export class WorldResources {
         canvasFormat: GPUTextureFormat;
         sceneData: Float32Array;
         sceneUniformBuffer: GPUBuffer;
+        compactPipelines: CompactWorldPipelines;
         basePipelines: [GPURenderPipeline, GPURenderPipeline];
         extendedPipelines?: [GPURenderPipeline, GPURenderPipeline];
         basePunchPipelines: [GPURenderPipeline, GPURenderPipeline];
@@ -648,6 +677,7 @@ export class WorldResources {
         extension?: WebGPUSceneExtension;
         sceneBindGroup: GPUBindGroup;
         worldTextureBindGroup: GPUBindGroup;
+        createExtensionBindGroup: (label: string, entries: GPUBindGroupEntry[]) => GPUBindGroup;
         extensionTextureBindGroup?: GPUBindGroup;
         extensionTexturesLayout?: GPUBindGroupLayout;
         depthTextureBindGroup?: GPUBindGroup;
@@ -664,6 +694,7 @@ export class WorldResources {
         this.canvasFormat = parts.canvasFormat;
         this.sceneData = parts.sceneData;
         this.sceneUniformBuffer = parts.sceneUniformBuffer;
+        this.compactPipelines = parts.compactPipelines;
         this.basePipelines = parts.basePipelines;
         this.extendedPipelines = parts.extendedPipelines;
         this.basePunchPipelines = parts.basePunchPipelines;
@@ -674,6 +705,7 @@ export class WorldResources {
         this.extension = parts.extension;
         this.sceneBindGroup = parts.sceneBindGroup;
         this.worldTextureBindGroup = parts.worldTextureBindGroup;
+        this.createExtensionBindGroup = parts.createExtensionBindGroup;
         this.mapWorldTextureBindGroup = parts.worldTextureBindGroup;
         this.extensionTextureBindGroup = parts.extensionTextureBindGroup;
         this.extensionTexturesLayout = parts.extensionTexturesLayout;
@@ -719,6 +751,17 @@ export class WorldResources {
      */
     selectExtension(active: boolean, sampleCount: number = 1): void {
         const extended = active ? this.extendedPipelines : undefined;
+        const extension = this.extension;
+        if (extended && extension?.updateBindings?.()) {
+            this.extensionTextureBindGroup = this.createExtensionBindGroup(
+                "webgpu world textures extended", extension.bindGroupEntries,
+            );
+            if (this.depthPipelines) {
+                this.depthTextureBindGroup = this.createExtensionBindGroup(
+                    "webgpu world textures depth pass", extension.depthBindGroupEntries ?? extension.bindGroupEntries,
+                );
+            }
+        }
         this.extensionActive = !!extended;
         this.sampleCount = sampleCount;
         const [opaque, alpha] = extended ?? this.basePipelines;
@@ -729,6 +772,20 @@ export class WorldResources {
         this.mapWorldTextureBindGroup = extended
             ? this.extensionTextureBindGroup!
             : this.worldTextureBindGroup;
+    }
+
+    mapPipeline(stride: number, alpha: boolean, depth = false, punch = false): GPURenderPipeline | undefined {
+        const index = Number(alpha);
+        if (stride === VertexBuffer.HD_STRIDE) {
+            if (depth) return this.depthPipelines?.[index];
+            if (punch) return this.punchPipelines[index];
+            return alpha ? this.alphaPipeline : this.opaquePipeline;
+        }
+        const compact = this.compactPipelines;
+        if (depth) return compact.depth?.[index];
+        const base = punch ? compact.punch : compact.base;
+        const extended = punch ? compact.extendedPunch : compact.extended;
+        return withSampleCount(((this.extensionActive && extended) || base)[index], this.sampleCount);
     }
 
     destroy(): void {

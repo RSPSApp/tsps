@@ -3,7 +3,8 @@
  * hitpoints (1666 or 833 to reach a phase change at his next attack, a few to finish him off);
  * ::yamajudgehp <hitpoints> sets the Judge of Yama's; ::yamajudgekill deals it its remaining
  * hitpoints past its prayers; ::yamakill lands a hit of Yama's remaining hitpoints from the player
- * (in phase 3; earlier the next phase change comes first).
+ * (in phase 3; earlier the next phase change comes first); ::yamacontract <name> hands over a
+ * contract by a word of its name (divine, bloodied, shard, ...), or lists them.
  */
 const Common = require("./Common.Yama");
 const Domain = require("./Domain.Yama");
@@ -65,7 +66,21 @@ function killYama({ player }) {
   return true;
 }
 
+function giveContract({ player, parts }) {
+  const { list } = Common.data.contracts;
+  const word = String(parts?.[1] ?? "").toLowerCase();
+  const key = word ? Object.keys(list).find((name) => name.split("-").includes(word) || name === word) : null;
+  if (!key) {
+    player.sendMessage(`Use ::yamacontract <${Object.keys(list).map((name) => name.split("-")[0]).join("|")}>.`);
+    return true;
+  }
+  player.getInventory().add(new Common.core.Item(list[key].item, 1));
+  player.sendMessage(`You are handed the ${list[key].name}.`);
+  return true;
+}
+
 module.exports = function attachCommands(api) {
+  api.registerCommand("yamacontract", giveContract, api.core.PlayerRights.DEVELOPER, "Hand yourself one of Yama's contracts");
   api.registerCommand("yamahp", setYamaHitpoints, api.core.PlayerRights.DEVELOPER, "Set your Yama's hitpoints");
   api.registerCommand("yamajudgehp", setJudgeHitpoints, api.core.PlayerRights.DEVELOPER, "Set the Judge of Yama's hitpoints");
   api.registerCommand("yamajudgekill", killJudge, api.core.PlayerRights.DEVELOPER, "Kill the Judge of Yama");

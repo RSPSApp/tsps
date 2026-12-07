@@ -144,3 +144,40 @@ Ours (not captured): sieve on eight or more paste makes the oil like paste on th
 vial gives the oil the same way (first free slot); the too-few line is shared by every order; a
 missing sieve says "You need a sieve to make anchovy oil." and a missing vial "You need an empty vial
 to make anchovy oil."; the repellent is made the same tick as the click, not the next.
+
+## Imp defenders
+
+`Defenders.ImpetuousImpulses.js`: the imp defenders (npc 5738) free jarred implings.
+
+From rsprox database 100688 (rev 227, Leagues V, ticks 1649-1654), the one theft in the recordings:
+
+| tick | what happens |
+| --- | --- |
+| 1651 | "The imp tried to steal one of your implings, but you stopped him!"; the defender faces the player, seq 6629, area sound 3724 (range 10) |
+| 1652 | "The imp steals one of your imps and sets it free!"; it lets go of the player, seq 6630, spotanim 1136, "Be free!", projectile 1146 to the landing tile, sound 3725, the jar leaves the inventory |
+| 1653 | the freed impling (the overworld npc, here 1637) appears on the defender's tile with seq 6617; map anim 1126, sound 3722 (range 8) and an empty impling jar (despawn 99, public) on the landing tile |
+| 1654 | the defender walks on |
+
+The player stood one tile away, had 62 Thieving and no repellent, and held three gourmet jars; the
+first went. Elnock's warning is already in his transcript (rsprox database 1104, 101492).
+
+From the Wiki (Imp defender, Imp repellent): they try whenever the player is near; the lowest tier
+jarred impling goes first, never a crystal one; Thieving and carried imp repellent lower the chance;
+the freed impling can't be caught by another player; the jar is knocked a few steps away.
+
+The Wiki's Bug note says a defender that has freed one impling never tries again until the server
+restarts, even if it respawns. That is how the live game plays, so it is copied: each of the map's
+defenders gets one theft per server run. Failed tries don't use it up.
+
+Guessed (no capture or Wiki figure; constants at the top of the file):
+
+- A defender works from one tile away.
+- An idle one in range starts trying with 1 in 50 a tick. 100688 and 101492 have one start in 117
+  ticks with a defender beside a player holding jars.
+- It tries at most twice, one tick apart, and then waits 10 ticks before it can start again.
+- The chance a try works runs from 75% at 1 Thieving to 25% at 99 (current level), halved by a
+  carried repellent. The repellent isn't used up.
+- The jar lands one or two clear steps away in a straight line.
+- A freed impling stays for 100 ticks and isn't replaced.
+- Another player trying to catch it reads "You can't catch that impling."
+

@@ -1,3 +1,7 @@
+import { HEIGHT_MAP_LAYERS, withSurfaceLayers } from "../../../game/scene/TileSurface";
+import { HD_WIREFRAME } from "../../../game/plugins/hd/HdWireframe";
+import { ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
+import { packTriangleCorners } from "../../buffer/TriangleCorners";
 import { Scene } from "../../../rs/scene/Scene";
 import type { SdMapData } from "../../loader/SdMapData";
 import { GPU_BUFFER_USAGE, GPU_TEXTURE_USAGE } from "../bindings";
@@ -109,11 +113,12 @@ export class ActorDataTexture {
 function createHeightMapTexture(device: GPUDevice, mapData: SdMapData): GPUTexture {
     const borderSize = mapData.borderSize | 0;
     const size = mapData.heightMapSize ?? Scene.MAP_SQUARE_SIZE + borderSize * 2;
-    const data = mapData.heightMapTextureData ?? new Int16Array(0);
-    const expected = size * size * Scene.MAX_LEVELS;
+    // Heights, then the tiles' surface kinds the actor shader grounds by (game/scene/TileSurface.ts).
+    const data = withSurfaceLayers(mapData.heightMapTextureData ?? new Int16Array(0), size);
+    const expected = size * size * HEIGHT_MAP_LAYERS;
     const texture = device.createTexture({
         label: "webgpu actor height map",
-        size: data.length >= expected && size > 0 ? [size, size, Scene.MAX_LEVELS] : [1, 1, 1],
+        size: data.length >= expected && size > 0 ? [size, size, HEIGHT_MAP_LAYERS] : [1, 1, 1],
         format: "r16sint",
         usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
     });
@@ -122,7 +127,7 @@ function createHeightMapTexture(device: GPUDevice, mapData: SdMapData): GPUTextu
             { texture },
             new Uint8Array(data.buffer, data.byteOffset, expected * 2),
             { bytesPerRow: size * 2, rowsPerImage: size },
-            { width: size, height: size, depthOrArrayLayers: Scene.MAX_LEVELS },
+            { width: size, height: size, depthOrArrayLayers: HEIGHT_MAP_LAYERS },
         );
     } else {
         device.queue.writeTexture(
@@ -360,6 +365,9 @@ export class ActorGeometryCache {
         const existing = this.get(key);
         if (existing) return existing;
         this.emptyEntries.delete(key);
+        if (HD_WIREFRAME) {
+            ({ vertices, indices, labels } = packTriangleCorners(vertices, indices, ACTOR_VERTEX_STRIDE, labels));
+        }
         const geometry: GpuGeometry = {
             vertices: this.createBuffer(
                 vertices,

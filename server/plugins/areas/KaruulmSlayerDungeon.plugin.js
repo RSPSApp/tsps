@@ -63,7 +63,9 @@ function hasEliteDiaryReward(player) {
 }
 
 function isProtected(player) {
-  return wearsProtectiveBoots(player) || hasEliteDiaryReward(player);
+  const status = { target: player, kind: "karuulm-heat", allow: true };
+  pluginApi.emitCustomEvent("combat:status-apply", status);
+  return status.allow === false || wearsProtectiveBoots(player) || hasEliteDiaryReward(player);
 }
 
 function burn(player) {

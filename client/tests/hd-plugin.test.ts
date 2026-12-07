@@ -1,12 +1,22 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { inflateSync } from "node:zlib";
+import { HD_AUTHORED_LOOKUP_OFFSET, HD_AUTHORED_FORCE, HD_AUTHORED_NONE, HD_AUTHORED_METADATA_ONLY,
+    HD_AUTHORED_CACHE_LAYER_SHIFT, HD_MATERIAL_ALPHA_CUTOUT } from "../game/plugins/hd/HdAuthoredMaterialLayout";
+import { HD_LOC_HIDDEN, HD_LOC_HIDE_EXCEPT_WINTER } from "../game/plugins/hd/HdFaceOverrides";
+import { HdConfig, migrateHdConfig, readHdOptions } from "../game/plugins/hd/HdConfig";
+import { HD_FULL_UNLIT_HSL, HD_LIGHT_SOURCE_FACE, packHdModelColor } from "../game/plugins/hd/HdModelShading";
 import { createHdProgram } from "../game/plugins/hd/HdShader";
 import { resolveHdEnvironment } from "../game/plugins/hd/HdEnvironment";
 import { animateHdLight, hdLightOffset } from "../game/plugins/hd/HdLights";
 import { HD_OBJECT_LIGHTS_BY_ID } from "../game/plugins/hd/hdObjectLightData";
-import { resolveFogRange } from "../render/RenderDistancePolicy";
 import { prependDefines } from "../render/shaders/ShaderUtil";
+import { VertexBuffer } from "../render/buffer/VertexBuffer";
+import { HD_SCENE_SHADERS, createHdSceneShaders } from "../game/plugins/hd/webgpu/hdSceneShaders";
+import { createActorShaderModule, type ActorShaderOptions } from "../render/webgpu/shaders/actor.wgsl";
+import { createMainVertexWgsl } from "../render/webgpu/shaders/main.vert.wgsl";
+import { createMainFragmentWgsl } from "../render/webgpu/shaders/main.frag.wgsl";
 
 function shader(file: string): string {
     return fs.readFileSync(file, "utf8").replace(/^#include "([^"]+)";?/gm,
@@ -14,6 +24,8 @@ function shader(file: string): string {
 }
 
 const lighting = shader(path.resolve(__dirname, "../game/plugins/hd/hd-lighting.glsl"));
+assert.match(lighting, /max\(edgeFog, ringFog\) \* sceneFogHeight\(position\.y\)/,
+    "The WebGL HD ring fades at the stream edge without fogging terrain above its height limit");
 const programs: string[][] = [];
 for (const kind of ["main", "npc", "projectile", "player"]) {
     const vertex = shader(path.resolve(__dirname, `../render/shaders/${kind}.vert.glsl`));
@@ -26,10 +38,27 @@ for (const kind of ["main", "npc", "projectile", "player"]) {
             "Only terrain draws may replace geometric lighting normals");
         assert.match(result[0], /flat out float v_hdTerrain;/);
         assert.match(result[1], /flat in float v_hdTerrain;/);
+        assert.match(result[0], /layout\(location = 4\) in uint a_hdMaterial;/);
+        assert.match(result[0], /v_hdSurfaceMaterial = [\s\S]*?a_hdMaterial >> 22u/);
+        assert.match(result[0], /unpackFloat11\(a_hdMaterial & 2047u\), unpackFloat11\(\(a_hdMaterial >> 11u\) & 2047u\)/);
+        assert.ok(result[1].includes(`int hdAuthoredIndex = ${HD_AUTHORED_LOOKUP_OFFSET} + int(hdAuthoredSlot)`));
+        assert.match(result[1], /if \(!hdPreserveShadowAlpha \|\| u_hdFastShadows\)/);
+        assert.match(result[1], /bool hdLoadedAuthoredImage = hdAuthoredTexture && hdLayer != 0.0;/);
+        assert.match(result[1], /hdLoadedAuthoredImage \? alpha <= 0\.0 : .*textureColor\.a < v_alphaCutOff/);
+        assert.ok(result[1].includes(`if (!u_hdShadowPass && hdLayer != 0.0 && v_color.a >= 1.0 && (hdMaterialFlags & ${HD_MATERIAL_ALPHA_CUTOUT}) != 0)`));
         if (kind === "main") assert.match(result[0], /if \(modelInfo.contourGround < CONTOUR_GROUND_NONE\) \{\s*localPos.y -= getHeightInterp/);
         if (kind === "main") {
+            assert.ok(result[0].includes(`(flags & ${HD_LOC_HIDDEN}u) != 0u && (!u_hdWinterTheme || (flags & ${HD_LOC_HIDE_EXCEPT_WINTER}u) == 0u)`));
+            assert.ok(/if \(u_hdShadowPass\) gl_Position = u_hdShadowMatrix[^;]*;\s*if \(u_hdEnabled && v_hdTerrain < 0\.5 &&\s*\(hdHideLoc\(drawInfo\.g\) \|\| hdHideModelFace[^\n]*\{\s*gl_Position = vec4\(0\.0\);/
+                .test(result[0]), "scenery clips in the main and shadow passes while 117 HD is enabled");
+            assert.ok(!vertex.includes("hdHideLoc"), "the stock world program ignores the hide flag");
+            assert.match(result[1], /sampleModelTexture\(hdTextureId, hdCacheUv\)/);
             assert.match(result[1], /hdMetadata\.y = 5\.0/);
             assert.match(result[1], /\(int\(metadata\.y\) & 4\) != 0/);
+        } else {
+            assert.ok(!result[0].includes("hdHideLoc"), "the scenery flag does not consume actor data");
+            assert.match(result[1], /else textureColor = (?:sampleModelTexture\(hdTextureId, hdCacheUv\)|texture\(u_textures, vec3\(hdCacheUv, hdTextureId\))/);
+            assert.match(result[1], /!u_hdShadowPass && hdAuthoredTexture && textureColor.a < 0.5/);
         }
         assert.match(result[1], /if \(u_hdEnabled &&/);
         assert.ok(result[1].indexOf("if (hdDistanceFog >= 1.0) discard;") < result[1].indexOf("vec4 textureColor ="),
@@ -37,19 +66,83 @@ for (const kind of ["main", "npc", "projectile", "player"]) {
         assert.match(result[1], /else textureColor = (sampleModelTexture|texture)\(/,
             "The original albedo sample is only needed when no HD replacement is ready");
         assert.match(result[1], /if \(!gl_FrontFacing\) normal = -normal;/);
+        assert.match(result[1], /vec3 directional = hdSceneDirectionalLight\(position, dx\.xz, dy\.xz, diffuse\)/);
         assert.ok(!result[1].includes("if (dot(normal, viewDir) < 0.0) normal = -normal;"),
             "Smooth normals must not flip at grazing camera angles");
         if (kind !== "player") {
             assert.match(result[1], /if \(u_hdEnabled && !isFloorWater\)/);
             assert.ok(fragment.includes("const bool hdWater = false;"), "Core water is vanilla without 117 HD");
             assert.ok(result[1].includes("bool hdWater = u_hdEnabled;"), "117 HD switches floor water on");
-            const waterFunction = fragment.slice(fragment.indexOf("vec3 shadeWater("), fragment.indexOf("vec4 sampleModelTexture("));
-            assert.ok(result[1].includes(waterFunction), "Water shading must remain byte-for-byte unchanged");
+            assert.match(result[1], /lightSpecularOut = hdWaterSpecular\(viewDir, normals/);
+            assert.match(result[1], /hdWaterColor\(WATER_COLOR_DARK, 0\.05\)/);
+            assert.match(result[1], /caustics = u_hdWaterFeatures\.x > 0\.5 && u_hdSurfaceEnvironment\[1\]\.w > 0\.0 \? sampleCaustics/);
         }
         programs.push(result);
     }
 }
 assert.throws(() => createHdProgram(["invalid", "invalid"], lighting), /unsupported/);
+// The WebGPU minimum is 16 fragment inputs. Count front_facing and other
+// built-ins that consume a slot, along with the user-defined locations.
+const wireframeShaders = createHdSceneShaders(true);
+function captureActorWgsl(options: ActorShaderOptions): string {
+    let source = "";
+    createActorShaderModule({ createShaderModule: ({ code }: GPUShaderModuleDescriptor) => {
+        source = code;
+    } } as GPUDevice, options);
+    return source;
+}
+function checkFragmentInputLimit(source: string, output: string, entry: string): void {
+    const outputs = source.match(new RegExp(`struct ${output} \\{([\\s\\S]*?)\\};`))?.[1];
+    const inputs = source.match(new RegExp(`fn ${entry}\\(([\\s\\S]*?)\\s*->`))?.[1];
+    assert.ok(outputs && inputs);
+    assert.match(outputs, /v_hdTriangleCorner: vec3<f32>/);
+    assert.match(outputs, /v_hdAuthoredUv: vec2<f32>/);
+    assert.match(inputs, /@builtin\(front_facing\)/);
+    const fragmentInputs = outputs + inputs;
+    const locations = Array.from(fragmentInputs.matchAll(/@location\(\d+\)/g)).length;
+    const builtins = Array.from(fragmentInputs.matchAll(/@builtin\((\w+)\)/g)).filter(match => match[1] !== "position").length;
+    assert.ok(locations + builtins <= 16, "Wireframe must fit the minimum WebGPU fragment input limit");
+}
+const wireframeFragment = createMainFragmentWgsl(false, wireframeShaders);
+checkFragmentInputLimit(createMainVertexWgsl(wireframeShaders) + wireframeFragment, "VertexOutput", "fs_main");
+const actorColor = captureActorWgsl({ alpha: false, ext: wireframeShaders });
+checkFragmentInputLimit(actorColor, "ActorVertexOutput", "fs_actor");
+assert.match(actorColor, /if \(authored\.useTexture && textureColor\.a < 0\.5\)/);
+assert.doesNotMatch(captureActorWgsl({ alpha: false }), /a_hdMaterial/);
+const actorDepth = captureActorWgsl({ alpha: false, ext: wireframeShaders, depth: true });
+assert.match(actorDepth, /fn vs_npc_depth\([^\n]*@location\(4\) a_hdMaterial: u32/);
+assert.match(actorDepth, /let hdPreserveShadowAlpha = authored\.useTexture/);
+assert.match(actorDepth, /if \(!hdCastsShadow\(alpha, input\.position\.xy\)\)/);
+for (const source of [
+    createMainFragmentWgsl(true, HD_SCENE_SHADERS),
+    captureActorWgsl({ alpha: true, ext: HD_SCENE_SHADERS }),
+]) {
+    assert.match(source, /textureColor\.a < input\.v_alphaCutOff, alpha <= 0\.0, authored\.useTexture && hdLayer != 0\.0/);
+    assert.ok(source.includes(`if (hdLayer != 0.0 && input.v_color.a >= 1.0 && (i32(hdMetadata.y) & ${HD_MATERIAL_ALPHA_CUTOUT}) != 0)`));
+}
+assert.match(wireframeFragment, /hdFogAmount\(input\.v_hdPosition\), 0\.0, mapU\.u_isWorldEntity != 0u/);
+assert.match(HD_SCENE_SHADERS.world.declarations, /max\(edgeFog, ringFog\) \* sceneFogHeight\(position\.y\)/,
+    "The WebGPU HD ring uses the same stream edge and height limit");
+assert.ok(HD_SCENE_SHADERS.world.declarations.includes(
+    `(flags & ${HD_LOC_HIDDEN}u) != 0u && (hd.u_hdExtraOptions.y <= 0.5 || (flags & ${HD_LOC_HIDE_EXCEPT_WINTER}u) == 0u)`));
+assert.match(HD_SCENE_SHADERS.world.vertex, /if \(hd.u_hdEnabled > 0\.5 && out.v_hdTerrain < 0\.5 &&\s*\(hdHideLoc\(drawInfo\.g\) \|\| hdHideModelFace[^\n]*\{\s*out.position = vec4<f32>\(0\.0\);/);
+assert.match(HD_SCENE_SHADERS.world.depthVertex!, /if \(hd.u_hdEnabled > 0\.5 && out.v_terrain == 0u &&\s*\(hdHideLoc\(drawInfo\.g\) \|\| hdHideModelFace[^\n]*\{\s*out.position = vec4<f32>\(0\.0\);/);
+assert.match(createMainVertexWgsl(HD_SCENE_SHADERS, true), /fn vs_main_depth\([\s\S]*?@location\(1\) a_hdMaterial: u32/);
+assert.match(createMainFragmentWgsl(false, HD_SCENE_SHADERS, true), /let hdPreserveShadowAlpha = authored\.useTexture/);
+assert.match(createMainFragmentWgsl(false, HD_SCENE_SHADERS), /if \(authored\.useTexture && textureColor\.a < 0\.5\)/);
+assert.doesNotMatch(createMainVertexWgsl(), /hdHideLoc|a_hdMaterial/);
+assert.doesNotMatch(HD_SCENE_SHADERS.actor.vertex, /hdHideLoc/);
+const hdWaterShader = createMainFragmentWgsl(false, HD_SCENE_SHADERS);
+assert.ok(hdWaterShader.includes("if (hd.u_hdSurfaceOptions.y > 0.5 && hd.u_hdSurfaceEnvironment[1].w > 0.0) {"), "WebGPU gates the caustics samples");
+assert.ok(HD_SCENE_SHADERS.world.declarations?.includes("if (hd.u_hdSurfaceOptions.z <= 0.5)"),
+    "WebGPU gates the reflection calculation");
+assert.ok(hdWaterShader.includes("hdWaterColor(WATER_COLOR_DARK, 0.05)"));
+assert.ok(hdWaterShader.includes("let lightSpecularOut = hdWaterSpecular("));
+for (const slots of [HD_SCENE_SHADERS.world, HD_SCENE_SHADERS.actor]) {
+    assert.match(slots.declarations, /let directional = hdSceneDirectionalLight\(position, dx\.xz, dy\.xz, diffuse\)/);
+}
+assert.ok(!/hdWaterSpecular|u_hdSurfaceOptions/.test(createMainFragmentWgsl(false)),
+    "The base WebGPU shader does not depend on HD water settings");
 assert.equal(resolveHdEnvironment(0, 0).name, "default");
 assert.equal(resolveHdEnvironment(2595 >> 8 << 6, (2595 & 255) << 6).name, "OVERWORLD");
 const torch = HD_OBJECT_LIGHTS_BY_ID[196][0];
@@ -58,6 +151,25 @@ assert.equal(animateHdLight({ ...torch, type: "STATIC" }, 1, 0), 1);
 assert.deepEqual(hdLightOffset("CENTER", 3, 2, 4), [0, 0]);
 assert.deepEqual(hdLightOffset("NORTH", 3, 2, 4), [0, 2]);
 assert.ok(Math.abs(hdLightOffset("FRONT", 0, 2, 4)[1] + 2) < 1e-6);
+
+const packedModelVertices = new VertexBuffer(2);
+const bakedModelHsl = 0x5d14;
+const unlitModelHsl = 0x5d36;
+const shadeData = packHdModelColor(bakedModelHsl, unlitModelHsl, 1, true);
+assert.equal(shadeData, HD_LIGHT_SOURCE_FACE | (59 << 7) | 0x36);
+assert.equal(packHdModelColor(bakedModelHsl, 0x7d36, 1, false), HD_FULL_UNLIT_HSL | 0x7d36);
+const packedModelIdx = packedModelVertices.addVertex(5, -11, 7, bakedModelHsl, 128, 0, 0, -1, true, 6, true, 0, shadeData);
+const packedTerrainIdx = packedModelVertices.addVertex(5, -11, 7, bakedModelHsl, 128, -1, 0, -1, true, 6, true);
+assert.notEqual(packedModelIdx, packedTerrainIdx);
+const modelWord0 = packedModelVertices.view.getUint32(packedModelIdx * VertexBuffer.STRIDE, true);
+const modelWord1 = packedModelVertices.view.getUint32(packedModelIdx * VertexBuffer.STRIDE + 4, true);
+const modelWord2 = packedModelVertices.view.getUint32(packedModelIdx * VertexBuffer.STRIDE + 8, true);
+const packedU = ((modelWord0 >>> 11) & 63) | ((modelWord2 & 31) << 6);
+assert.equal((packedU << 9) | (modelWord0 & 511), shadeData);
+assert.equal(modelWord0 & 0x600, 0x600);
+assert.equal((modelWord1 >>> 15) & 0xffff, bakedModelHsl);
+assert.equal((modelWord2 >>> 6) & 7, 6);
+assert.equal((modelWord2 >>> 9) & 255, 128);
 assert.ok(Math.abs(hdLightOffset("FRONT", 1, 2, 4)[0] + 1) < 1e-6);
 
 // Stub only asset loading; exercise the real plugin and its renderer lifecycle.
@@ -71,6 +183,13 @@ const storage = new Map<string, string>();
 (globalThis as any).localStorage = { getItem: (key: string) => storage.get(key), setItem: (key: string, value: string) => storage.set(key, value) };
 (globalThis as any).Image = class { onload = null; onerror = null; src = ""; };
 const plugin = new HdPlugin();
+plugin.configManager.setConfiguration("hd", "legacyGreyColors", "true");
+migrateHdConfig(plugin.configManager);
+assert.equal(plugin.configManager.getConfiguration("hd", "legacyGreyColors"), undefined);
+assert.equal(plugin.configManager.getConfig(HdConfig).legacyGreyColors(), true);
+plugin.configManager.unsetConfiguration("hd", "reduceOverExposure");
+plugin.configManager.setConfigValue(HdConfig, "seasonalTheme", "SUMMER");
+plugin.onConfigChanged({ getGroup: () => HdConfig.group });
 let frameTime = 0;
 const originalNow = performance.now;
 performance.now = () => frameTime;
@@ -81,16 +200,31 @@ let actorShadows = 0;
 let shadowCopies = 0;
 let viewport: number[] = [];
 let created = 0;
+let atlasUploads = 0;
+const changedTextureParameters: number[][] = [];
+const textureGl = {
+    getExtension: () => null, getParameter: () => null,
+    TEXTURE_2D_ARRAY: 0x8c1a, TEXTURE_BINDING_2D_ARRAY: 0x8c1d,
+    TEXTURE_MIN_FILTER: 0x2801, TEXTURE_MAG_FILTER: 0x2800,
+    LINEAR_MIPMAP_LINEAR: 0x2703, LINEAR: 0x2601, NEAREST: 0x2600,
+    bindTexture() {},
+    texSubImage3D() { atlasUploads++; },
+    texParameteri(target: number, name: number, value: number) {
+        changedTextureParameters.push([target, name, value]);
+    },
+};
 const resource = () => {
     created++;
-    return { delete: () => deleted++, data() {}, resize() {}, depthTarget() { return this; } };
+    return { gl: textureGl, texture: {}, delete: () => deleted++, data() {}, bind() {}, resize() {}, depthTarget() { return this; } };
 };
 const values = new Map<string, unknown>();
 let programBinds = 0;
 const program = { bind() { programBinds++; }, uniform: (name: string, value: unknown) => values.set(name, value), samplers: { u_textures: 0 } as Record<string, number> };
 let rebuilds = 0, terrainSamples = 0;
+let sceneryFog: import("../game/plugins/ScenePresentation").SceneryFog | undefined;
 let finishRebuild = () => {};
 const app = {
+    gl: textureGl,
     createTexture2D: resource, createTextureArray: resource, createFramebuffer: resource,
     drawFramebuffer(value: unknown) { this.target = value; return this; }, target: undefined as unknown,
     readFramebuffer() { return this; }, defaultReadFramebuffer() { return this; },
@@ -99,10 +233,14 @@ const app = {
 };
 const renderer = {
     app, gl: { getParameter: () => [0, 0, 640, 480], isEnabled: () => false, clear() {}, drawBuffers() {} },
+    skyboxModel: -1,
     autoFogDepth: true, autoFogDepthFactor: 0.85, fogDepth: 24,
     playerPosUni: [0, 0], getFrameRenderDistanceTiles: () => 50, getPlayerRawPlane: () => 0,
-    osrsClient: { clientPlugins: { gpuSettings: () => undefined }, camera: { viewMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } },
-    mapManager: { visibleMapCount: 0 }, textureIdIndexMap: new Map(),
+    osrsClient: { clientPlugins: { gpuSettings: () => undefined, realWeather: () => undefined, hdSettings: () => plugin.hdSettings(),
+        scenerySettings: () => sceneryFog ? { drawDistance: 50, detailDistance: 25, fog: sceneryFog, fogHeight: 16 } : undefined },
+        camera: { viewMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } },
+    mapManager: { visibleMapCount: 0, getGridTileBounds: () => ({ minX: -16, minY: -24, maxX: 80, maxY: 104 }) },
+    textureIdIndexMap: new Map(),
     sampleHeightAtExactPlane: () => { terrainSamples++; return 0; }, shouldUseDirectTextureScenePass: () => true,
     framebuffer: {}, textureFramebuffer: {},
     // The swap lands when the test calls finishRebuild (a real compile takes frames).
@@ -112,13 +250,14 @@ const renderer = {
         assert.equal(values.get("u_hdShadowPass"), true);
         assert.equal(values.get("u_hdEnabled"), true);
         assert.equal(values.get("u_hdShadowStrength"), 0.5);
-        assert.deepEqual(values.get("u_hdGrading"), [1.12, 1, 0.6, 0]);
+        assert.deepEqual(values.get("u_hdGrading"), [1, 1, 0.6, 0]);
         shadows++;
     }, renderTransparentPass() {},
 };
 assert.equal(plugin.transformSceneProgram(["vertex", "fragment"])[1], "fragment", "HD off compiles no HD code");
 plugin.sceneProgramsReady(renderer, [program]);
-assert.deepEqual(program.samplers, { u_textures: 0, u_hdShadowMap: 1, u_hdMaterials: 2, u_hdTextures: 3, u_hdDetailTextures: 4 },
+assert.deepEqual(program.samplers, { u_textures: 0, u_hdShadowMap: 1, u_hdMaterials: 2, u_hdTextures: 3, u_hdDetailTextures: 4,
+    u_hdLightGrid: 5 },
     "Keep units free for the HD samplers so draw calls already hold their textures");
 plugin.beforeSceneRender(renderer, () => actorShadows++);
 assert.equal(shadows, 0);
@@ -136,11 +275,9 @@ plugin.beforeSceneRender(renderer, () => actorShadows++);
 assert.equal(programBinds, 2, "Bind once for shadow uniforms and once to restore the scene pass");
 assert.equal(shadows, 1);
 assert.equal(terrainSamples, 82, "first frame samples 81 mist points and the shadow target");
-const programFog = values.get("u_hdFog") as number[];
-const expectedFog = resolveFogRange({ renderDistance: 50, autoFogDepth: true,
-    autoFogDepthFactor: 0.85, manualFogDepth: 24, hd: true });
-assert.ok(programFog[0] === expectedFog.fogDepth && programFog[1] === expectedFog.fogEnd && Math.abs(programFog[2] - 0.8) < 1e-9,
-    "HD programs must use the same gradual fog range as geometry culling");
+assert.deepEqual(values.get("u_hdFog"), [45, 50, 25], "HD uses the upstream environment depth at a 50-tile view");
+assert.deepEqual(values.get("u_hdFogBounds"), [-15, -23, 79, 103], "Standalone HD uses the padded scene boundary");
+assert.deepEqual((values.get("u_hdWaterFeatures") as number[]).slice(0, 2), [1, 1], "Caustics and celestial reflections start enabled");
 assert.deepEqual(viewport, [0, 0, 640, 480], "Restore scene viewport after the smaller shadow pass");
 assert.equal(actorShadows, 1);
 assert.equal(shadowCopies, 1);
@@ -166,6 +303,29 @@ assert.equal(terrainSamples, 164, "stationary frames reuse mist samples while re
 renderer.playerPosUni[0] = 10;
 plugin.beforeSceneRender(renderer, () => actorShadows++);
 assert.equal(shadows, 3, "Teleporting must refresh shadows immediately");
+plugin.configManager.setConfigValue(HdConfig, "underwaterCaustics", false);
+plugin.onConfigChanged({ getGroup: () => HdConfig.group });
+plugin.beforeSceneRender(renderer, () => {});
+assert.deepEqual((values.get("u_hdWaterFeatures") as number[]).slice(0, 2), [0, 1], "Disabling caustics keeps water reflections");
+plugin.configManager.setConfigValue(HdConfig, "waterSpecularReflections", false);
+plugin.onConfigChanged({ getGroup: () => HdConfig.group });
+plugin.beforeSceneRender(renderer, () => {});
+assert.deepEqual((values.get("u_hdWaterFeatures") as number[]).slice(0, 2), [0, 0], "Water reflections have their own toggle");
+renderer.playerPosUni = [3600, 3350]; // Darkmeyer has authored ground fog.
+renderer.skyboxModel = 61359;
+plugin.beforeSceneRender(renderer, () => {});
+assert.deepEqual(values.get("u_hdFog"), [0, -1, 0]);
+assert.equal((values.get("u_hdGroundFog") as number[])[2], 0.5);
+sceneryFog = { mode: "off" };
+plugin.beforeSceneRender(renderer, () => {});
+assert.deepEqual(values.get("u_hdFog"), [0, -1, 0]);
+assert.equal((values.get("u_hdGroundFog") as number[])[2], 0, "Distant World Fog Off clears ground fog even with a retained skybox");
+assert.equal((values.get("u_hdMist") as number[])[1], 0);
+sceneryFog = { mode: "custom", start: 30, end: 40 };
+plugin.beforeSceneRender(renderer, () => actorShadows++);
+assert.deepEqual(values.get("u_hdFog"), [30, 40, 0], "Distant World's fog range bypasses HD haze and edge fading");
+sceneryFog = undefined;
+renderer.skyboxModel = -1;
 frameTime = 136;
 renderer.renderOpaquePass = () => { throw new Error("draw failed"); };
 assert.throws(() => plugin.beforeSceneRender(renderer, () => {}), /draw failed/);
@@ -175,17 +335,26 @@ plugin.setEnabledState(false);
 plugin.beforeSceneRender(renderer, () => {});
 assert.equal(rebuilds, 2, "Disabling HD recompiles the plain programs");
 assert.equal(values.get("u_hdEnabled"), false, "The HD programs draw plain until the swap");
+assert.equal(deleted, 7, "Disabling HD frees the shadow targets, lookup and material arrays");
 finishRebuild();
 programBinds = 0;
 plugin.beforeSceneRender(renderer, () => {});
 assert.equal(programBinds, 0);
+assert.equal(deleted, 7, "Plain frames retain their placeholders without disposing HD resources twice");
+const createdWhileDisabled = created;
+renderer.renderOpaquePass = () => {};
+plugin.setEnabledState(true);
+plugin.beforeSceneRender(renderer, () => {});
+finishRebuild();
+plugin.beforeSceneRender(renderer, () => {});
+assert.equal(created - createdWhileDisabled, 7, "Re-enabling HD rebuilds the released scene resources");
 plugin.disposeRenderer(renderer);
-assert.equal(deleted, 9, "Dispose both shadow framebuffers/depth textures, both material arrays, the lookup and both placeholders");
+assert.equal(deleted, created, "Disposing the renderer releases both rebuilt resources and placeholders");
 assert.equal(new HdPlugin().isEnabled(), false, "Disabled by default");
 performance.now = originalNow;
 
-const { HdMaterials, HD_LOOKUP_WIDTH, HD_TEXTURE_SIZE } = require("../game/plugins/hd/HdMaterials");
-const { HD_MATERIALS, HD_GROUND_MATERIALS, HD_DETAIL_TEXTURES } = require("../game/plugins/hd/HdMaterialData");
+const { HdMaterials, HD_LOOKUP_WIDTH, HD_TEXTURE_SIZE, resolveHdModelMaterial, resolveHdTextureSize, uploadHdTextureMips } = require("../game/plugins/hd/HdMaterials");
+const { HD_MATERIALS, HD_GROUND_MATERIALS, HD_DETAIL_TEXTURES, HD_DISPLACEMENT_MAPS, HD_SEASONAL_MODEL_MATERIALS } = require("../game/plugins/hd/HdMaterialData");
 assert.equal(HD_DETAIL_TEXTURES.length, 0, "The upstream pack uses the normal 256px atlas");
 for (const material of [...HD_MATERIALS, ...HD_GROUND_MATERIALS]) {
     for (const file of [material.file, material.normal]) {
@@ -202,41 +371,291 @@ for (const id of [1, 2, 3, 4, 5]) {
 }
 const images: any[] = [];
 (globalThis as any).Image = class { onload: any; src = ""; constructor() { images.push(this); } };
-(globalThis as any).document = { createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: (_x: number, _y: number, width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4).fill(192) }) }) }) };
+(globalThis as any).document = { createElement: () => ({ getContext: () => ({
+    setTransform() {}, drawImage() {},
+    getImageData: (_x: number, _y: number, width: number, height: number) => ({
+        data: new Uint8ClampedArray(width * height * 4).fill(192),
+    }),
+}) }) };
 let lookup: Float32Array;
-let atlasUploads = 0;
+let atlasDeletes = 0;
+const atlasWidths: number[] = [];
 const materialState = new HdMaterials({
+    gl: textureGl,
     createTexture2D: () => ({ data: (data: Float32Array) => { lookup = data.slice(); }, delete() {} }),
-    createTextureArray: (data: Uint8Array, width: number, height: number, depth: number, options: any) => {
-        assert.ok(width === HD_TEXTURE_SIZE || width === 512); assert.equal(height, width); assert.ok(depth <= width);
-        assert.equal(data.length, width * height * depth * 4, "A texture array smaller than its depth fails to upload and samples black");
+    createTextureArray: (mips: unknown[], width: number, height: number, depth: number, options: any) => {
+        assert.ok(width === 128 || width === HD_TEXTURE_SIZE || width === 512);
+        assert.equal(height, width);
+        assert.ok(depth <= 256 && depth < width * 2, "Stay within the minimum layer limit and PicoGL's mip allocation");
+        assert.deepEqual(mips, []);
         assert.equal(options.maxAnisotropy, 8);
-        return { data: () => atlasUploads++, delete() {} };
+        atlasWidths.push(width);
+        return { width, texture: {}, bind() {}, delete: () => atlasDeletes++ };
     },
 } as any);
-const layers = new Map([[2, 5], [3, 0]]);
-materialState.update(layers);
+const layers = new Map([[2, 5], [3, 0], [8, 12]]);
+const { HD_AUTHORED_MATERIALS, HD_AUTHORED_MATERIAL_VARIANTS } = require("../game/plugins/hd/HdMaterialData");
+materialState.update(layers, 8, "HD");
 const metadata = (layer: number) => Array.from(lookup!.slice((HD_LOOKUP_WIDTH + layer) * 4, (HD_LOOKUP_WIDTH + layer + 1) * 4));
 assert.deepEqual(metadata(0), [0, 0, 0, 1], "An exhausted cache layer must not turn every untextured floor into wood");
 assert.equal(metadata(5)[0], 0, "Use the cache texture until the HD image loads");
+const authored = (slot: number) => metadata(HD_AUTHORED_LOOKUP_OFFSET + slot);
+assert.equal(authored(1)[1], HD_AUTHORED_FORCE | HD_AUTHORED_NONE);
+assert.equal(authored(2)[1], HD_AUTHORED_FORCE | HD_AUTHORED_METADATA_ONLY);
+assert.equal(authored(7)[1] >> HD_AUTHORED_CACHE_LAYER_SHIFT, 12, "Resolve the authored cache ID to its atlas layer");
+assert.equal(authored(129)[0], 0, "An authored file remains inactive until its upload");
+assert.equal(materialState.authoredAlphaReady(129, true), false);
+const projectedRock = HD_AUTHORED_MATERIALS.find((m: any) => m.id === 129);
+images.find(image => image.src === projectedRock.file).onload();
+images.find(image => image.src === projectedRock.displacementMap.file).onload();
+materialState.update(layers, 8, "HD");
+assert.ok(authored(129)[0] > 0);
+assert.equal(materialState.authoredAlphaReady(129, true), true);
+assert.equal(materialState.authoredAlphaReady(129, false), false, "Model textures off keeps the stock draw pass");
+assert.equal(materialState.authoredAlphaReady(1, true), false, "Explicit NONE has no image to move to a blend pass");
+const projectedOffset = (2 * HD_LOOKUP_WIDTH + HD_AUTHORED_LOOKUP_OFFSET + 129) * 4;
+assert.ok(lookup![projectedOffset] > 0);
+assert.equal(lookup![projectedOffset + 2], 2);
+assert.ok(Math.abs(lookup![projectedOffset + 3] - 1.3) < 1e-6);
+
 const brick = HD_MATERIALS.find((m: any) => m.id === 2);
+const redLeaves = HD_AUTHORED_MATERIAL_VARIANTS.find(([season, , material]: [string, boolean, any]) =>
+    season === "AUTUMN" && material.id === 22)[2];
+const redLeavesPng = fs.readFileSync(redLeaves.file);
+assert.deepEqual([...redLeavesPng.subarray(24, 26)], [8, 3], "The bundled PNG uses 8-bit palette indices");
+const redLeavesData: Buffer[] = [];
+let redLeavesAlpha = Buffer.alloc(0);
+for (let offset = 8; offset < redLeavesPng.length;) {
+    const length = redLeavesPng.readUInt32BE(offset);
+    const type = redLeavesPng.toString("ascii", offset + 4, offset + 8);
+    const data = redLeavesPng.subarray(offset + 8, offset + 8 + length);
+    if (type === "IDAT") redLeavesData.push(data);
+    if (type === "tRNS") redLeavesAlpha = data;
+    offset += length + 12;
+}
+const redLeavesRow = inflateSync(Buffer.concat(redLeavesData));
+const filter = redLeavesRow[0];
+assert.ok(filter <= 4);
+const rowAlpha = new Uint8Array(128);
+let left = 0;
+for (let x = 0; x < rowAlpha.length; x++) {
+    // On the PNG's first row the previous row is zero, including its Paeth predictor inputs.
+    const predictor = filter === 1 || filter === 4 ? left : filter === 3 ? left >> 1 : 0;
+    left = (redLeavesRow[x + 1] + predictor) & 255;
+    rowAlpha[x] = redLeavesAlpha[left] ?? 255;
+}
+// Cache oak 10820 uses U=0 on its upper side seam. Both shaders scale around the texture centre.
+const seam = Math.floor((0.5 - 0.5 / redLeaves.params[2]) * rowAlpha.length);
+assert.equal(rowAlpha[seam], 0);
+assert.equal(rowAlpha[rowAlpha.length - 1 - seam], 255);
+const materialDocument = (globalThis as any).document;
+let transforms: number[][];
+try {
+    (globalThis as any).document = {
+        createElement: () => {
+            let reflected = false;
+            return {
+                set width(_value: number) { reflected = false; },
+                set height(_value: number) { reflected = false; },
+                getContext: () => ({
+                    setTransform(...transform: number[]) {
+                        reflected = transform[0] === -1;
+                        transforms.push(transform);
+                    },
+                    drawImage() {},
+                    getImageData(_x: number, _y: number, width: number, height: number) {
+                        const data = new Uint8ClampedArray(width * height * 4);
+                        if (width === rowAlpha.length) {
+                            for (let column = 0; column < width; column++) {
+                                data[column * 4 + 3] = rowAlpha[reflected ? width - 1 - column : column];
+                            }
+                        }
+                        return { data };
+                    },
+                }),
+            };
+        },
+    };
+    const uploadedSeam = (file: string) => {
+        transforms = [];
+        let alpha = -1;
+        assert.ok(uploadHdTextureMips(file, {}, 128, (pixels: Uint8ClampedArray, _width: number, mip: number) => {
+            if (mip === 0) alpha = pixels[seam * 4 + 3];
+        }));
+        return alpha;
+    };
+    assert.equal(uploadedSeam(redLeaves.file), 255, "The real leaf image keeps the oak's upper seam opaque");
+    assert.deepEqual(transforms!, Array.from({ length: 8 }, (_, mip) => [-1, 0, 0, 1, 128 >> mip, 0]),
+        "Each mip uses the same source orientation");
+    const legacyWillow = HD_SEASONAL_MODEL_MATERIALS.find(([season, , material]: [string, boolean, any]) =>
+        season === "AUTUMN" && material.id === 30)[2];
+    const baseLeaf = HD_AUTHORED_MATERIALS.find((m: any) => m.id === 16);
+    assert.equal(uploadedSeam(legacyWillow.file), 255);
+    assert.equal(uploadedSeam(baseLeaf.file), 255, "The alternate base image shares its seasonal material convention");
+    const roof = HD_SEASONAL_MODEL_MATERIALS.find(([, , material]: [string, boolean, any]) => material.id === 27)[2];
+    for (const file of [brick.file, roof.file, HD_AUTHORED_MATERIALS.find((m: any) => m.id === 232).file]) {
+        assert.equal(uploadedSeam(file), 0, "Non-foliage atlas images retain their source orientation");
+        assert.equal(transforms!.length, 0);
+    }
+} finally {
+    (globalThis as any).document = materialDocument;
+}
+
 images.find(image => image.src === brick.file).onload();
-materialState.update(layers);
+materialState.update(layers, 8, "HD");
 assert.ok(metadata(5)[0] > 0, "A loaded upstream wall selects the 256px array");
 assert.equal(metadata(5)[1], 0, "Upstream masonry retains cache UVs and normal lighting");
 assert.equal(metadata(5)[2], 0, "Keep geometric normals until the normal image loads");
 images.find(image => image.src === brick.normal).onload();
-materialState.update(layers);
+materialState.update(layers, 8, "HD");
 assert.ok(metadata(5)[2] > 0);
+const displacementOffset = (2 * HD_LOOKUP_WIDTH + 5) * 4;
+assert.equal(lookup![displacementOffset], 0, "A material samples no height layer before upload");
+const displacement = HD_DISPLACEMENT_MAPS.get(brick.file);
+images.find(image => image.src === displacement.file).onload();
+materialState.update(layers, 8, "HD");
+assert.ok(lookup![displacementOffset] > 0, "The displacement image is published once loaded");
+assert.ok(Math.abs(lookup![displacementOffset + 1] - 0.05) < 1e-6);
 const uploadsBeforeRemap = atlasUploads;
 layers.set(2, 9);
-materialState.update(layers);
+materialState.update(layers, 8, "HD");
 assert.equal(metadata(5)[0], 0);
 assert.ok(metadata(9)[0] > 0, "Follow cache-layer remaps without reuploading image pixels");
 assert.equal(atlasUploads, uploadsBeforeRemap);
+const cape = HD_MATERIALS.find((material: any) => material.id === 59);
+const legacyCape = resolveHdModelMaterial(cape, "LEGACY");
+layers.set(59, 7);
+for (const file of [cape.file, legacyCape.file]) images.find(image => image.src === file).onload();
+materialState.update(layers, 8, "HD");
+const capeLayer = metadata(7)[0];
+assert.ok(capeLayer > 0);
+materialState.update(layers, 8, "LEGACY");
+assert.ok(metadata(7)[0] > 0 && metadata(7)[0] !== capeLayer, "The legacy cape selects its own atlas layer");
+materialState.update(layers, 8, "VANILLA");
+assert.deepEqual(metadata(7), [0, 0, 0, 1], "Vanilla cape uses the cache material and original shading");
+const uploadsBeforeDispose = atlasUploads;
+changedTextureParameters.length = 0;
+materialState.update(layers, 0, "VANILLA");
+assert.deepEqual(changedTextureParameters, [
+    [textureGl.TEXTURE_2D_ARRAY, textureGl.TEXTURE_MIN_FILTER, textureGl.NEAREST],
+    [textureGl.TEXTURE_2D_ARRAY, textureGl.TEXTURE_MAG_FILTER, textureGl.NEAREST],
+    [textureGl.TEXTURE_2D_ARRAY, textureGl.TEXTURE_MIN_FILTER, textureGl.NEAREST],
+    [textureGl.TEXTURE_2D_ARRAY, textureGl.TEXTURE_MAG_FILTER, textureGl.NEAREST],
+], "Turning filtering off changes both sampler configurations");
+assert.equal(atlasUploads, uploadsBeforeDispose, "Sampler changes reuse existing pixels");
+layers.set(30, 10);
+layers.set(27, 11);
+for (const [, , material] of HD_SEASONAL_MODEL_MATERIALS) {
+    if (material.id === 30 || material.id === 27) images.find(image => image.src === material.file).onload();
+}
+materialState.update(layers, 8, "VANILLA", "AUTUMN", true);
+const autumnWillow = metadata(10)[0];
+assert.ok(autumnWillow > 0 && metadata(11)[0] === 0);
+assert.equal(metadata(10)[1] & 8, 8, "Seasonal foliage uses its own texture gate");
+assert.equal(metadata(10)[1] & HD_MATERIAL_ALPHA_CUTOUT, HD_MATERIAL_ALPHA_CUTOUT, "The legacy willow replacement uses cutout depth writes");
+images.find(image => image.src === redLeaves.file).onload();
+materialState.update(layers, 8, "VANILLA", "AUTUMN", true);
+assert.ok(authored(22)[0] > 0);
+assert.equal(authored(22)[1] & HD_MATERIAL_ALPHA_CUTOUT, HD_MATERIAL_ALPHA_CUTOUT, "Authored foliage uses the same cutoff");
+assert.equal(authored(232)[1] & HD_MATERIAL_ALPHA_CUTOUT, 0, "Authored droplets keep smooth alpha blending");
+materialState.update(layers, 8, "VANILLA", "WINTER", true);
+assert.ok(metadata(10)[0] > 0 && metadata(10)[0] !== autumnWillow && metadata(11)[0] > 0);
+materialState.update(layers, 8, "VANILLA", "WINTER", false);
+assert.ok(metadata(10)[0] === 0 && metadata(11)[0] > 0, "Foliage does not control winter roofs");
+assert.equal(authored(22)[1] & HD_MATERIAL_ALPHA_CUTOUT, 0, "The stock fallback keeps its cache alpha rules");
+const winterRoofLayer = metadata(11)[0];
+const originalAtlas = materialState.textures;
+materialState.update(layers, 8, "VANILLA", "WINTER", false, "RES_128");
+assert.notEqual(materialState.textures, originalAtlas);
+assert.equal(atlasWidths.at(-1), 128);
+assert.equal(atlasDeletes, 1, "A resolution change releases the previous atlas");
+assert.equal(metadata(11)[0], winterRoofLayer, "The resized atlas republishes decoded source images");
+materialState.update(layers, 8, "VANILLA", "WINTER", false, "RES_128");
+assert.equal(atlasDeletes, 1, "Repeated frames reuse the resized atlas");
+materialState.update(layers, 8, "VANILLA", "WINTER", false, "RES_256");
+assert.equal(atlasWidths.at(-1), 256);
+assert.equal(metadata(11)[0], winterRoofLayer);
+assert.equal(resolveHdTextureSize("RES_256", 128), 128);
+const uploadsAfterSeasonalImages = atlasUploads;
 materialState.dispose();
 images.find(image => image.src === brick.file).onload();
-assert.equal(atlasUploads, uploadsBeforeRemap, "Ignore image completions after renderer disposal");
+assert.equal(atlasUploads, uploadsAfterSeasonalImages, "Ignore image completions after renderer disposal");
+
+const { createHdWebGPUExtension } = require("../game/plugins/hd/webgpu/HdWebGPU");
+const gpuOptions = readHdOptions(plugin.configManager.getConfig(HdConfig));
+gpuOptions.shadowMode = "OFF";
+gpuOptions.dynamicLights = "NONE";
+gpuOptions.textureResolution = "RES_256";
+gpuOptions.seasonalTheme = "SUMMER";
+let gpuLookup: Float32Array;
+const uploadedGpuLayers = new Map<unknown, Set<number>>();
+const gpuDevice = {
+    limits: { maxTextureDimension2D: 4096 },
+    createBuffer: () => ({ destroy() {} }), createSampler: () => ({}),
+    queue: {
+        writeBuffer() {},
+        writeTexture(destination: { texture: unknown; origin?: number[] }, data: ArrayBufferView) {
+            if (data instanceof Float32Array) gpuLookup = data.slice();
+            const layer = destination.origin?.[2];
+            if (layer === undefined) return;
+            const layers = uploadedGpuLayers.get(destination.texture) ?? new Set<number>();
+            layers.add(layer);
+            uploadedGpuLayers.set(destination.texture, layers);
+        },
+    },
+    createTexture({ size, mipLevelCount }: { size: number[]; mipLevelCount?: number }) {
+        return { width: size[0], depthOrArrayLayers: size[2] ?? 1, mipLevelCount: mipLevelCount ?? 1, destroyed: false,
+            createView({ dimension }: GPUTextureViewDescriptor = {}) { return { texture: this, dimension }; },
+            destroy() { this.destroyed = true; } };
+    },
+};
+let hdGpuEnabled = false;
+const hdGpu = createHdWebGPUExtension(() => hdGpuEnabled, () => gpuOptions, { device: gpuDevice, textureIdIndexMap: layers });
+const hdGpuAtlas = () => hdGpu.bindGroupEntries.find((entry: GPUBindGroupEntry) => entry.binding === 8).resource;
+const depthAtlas = () => hdGpu.depthBindGroupEntries.find((entry: GPUBindGroupEntry) => entry.binding === 8).resource;
+const gpuPlaceholder = hdGpuAtlas();
+assert.equal(hdGpu.isActive(), false);
+assert.equal(gpuPlaceholder.texture.width, 1, "A cold disabled WebGPU client only binds a one-pixel material atlas");
+assert.equal(gpuPlaceholder.texture.depthOrArrayLayers, 1);
+assert.equal(gpuPlaceholder.texture.mipLevelCount, 1);
+assert.equal(gpuPlaceholder.dimension, "2d-array");
+assert.equal(depthAtlas(), gpuPlaceholder);
+const gpuDetail = hdGpu.bindGroupEntries.find((entry: GPUBindGroupEntry) => entry.binding === 10).resource;
+assert.equal(gpuDetail.texture.width, 1, "The upstream pack has no detail textures, so only a fallback is needed");
+hdGpuEnabled = true;
+assert.equal(hdGpu.isActive(), true);
+assert.equal(hdGpu.updateBindings(), true, "Activation replaces the small atlas in both bind groups");
+const oldGpuAtlas = hdGpuAtlas();
+assert.equal(oldGpuAtlas.texture.width, 256);
+assert.equal(gpuPlaceholder.texture.destroyed, true);
+assert.equal(depthAtlas(), oldGpuAtlas);
+assert.equal(hdGpu.updateBindings(), false);
+
+const gpuRenderer = { ...renderer, getRoofPlaneLimit: () => 3, getSceneSkyColor: () => [0.6, 0.7, 1],
+    osrsClient: { ...renderer.osrsClient, clientPlugins: { ...renderer.osrsClient.clientPlugins,
+        hdEnabled: () => hdGpuEnabled, hdSettings: () => gpuOptions } } };
+const newImagesAt = images.length;
+hdGpu.prepareActorVisibility(gpuRenderer);
+const winterRoof = HD_SEASONAL_MODEL_MATERIALS.find(([season, , material]: [string, boolean, any]) =>
+    season === "WINTER" && material.id === 27)[2];
+const gpuWinterRoof = () => gpuLookup![(HD_LOOKUP_WIDTH + 11) * 4];
+images.slice(newImagesAt).find(image => image.src === winterRoof.file).onload();
+hdGpu.prepareActorVisibility(gpuRenderer);
+assert.equal(gpuWinterRoof(), 0, "Summer keeps the stock roof material");
+gpuOptions.seasonalTheme = "WINTER";
+hdGpu.prepareActorVisibility(gpuRenderer);
+assert.ok(gpuWinterRoof() > 0, "Winter selects the asynchronously loaded roof texture");
+const originalWinterGpuLayer = gpuWinterRoof();
+gpuOptions.textureResolution = "RES_128";
+assert.equal(hdGpu.updateBindings(), true, "The renderer must refresh bind groups when the HD atlas changes");
+assert.equal(oldGpuAtlas.texture.destroyed, true);
+assert.equal(hdGpuAtlas().texture.width, 128);
+assert.equal(depthAtlas(), hdGpuAtlas());
+hdGpu.prepareActorVisibility(gpuRenderer);
+assert.equal(gpuWinterRoof(), originalWinterGpuLayer, "The new atlas retains the selected winter texture");
+assert.ok(uploadedGpuLayers.get(hdGpuAtlas().texture)?.has(originalWinterGpuLayer), "The replacement atlas receives the ready pixels");
+assert.equal(hdGpu.updateBindings(), false);
+hdGpu.dispose();
 
 const { hdGroundMaterial, HdGroundMaterial } = require("../game/plugins/hd/HdGroundMaterials");
 const { SceneTileModel } = require("../rs/scene/SceneTileModel");
@@ -279,11 +698,11 @@ const tile = new SceneTile(0, 1, 1);
 tile.tileModel = new SceneTileModel(2, 0, -1, 1, 1, 0, 0, 0, 0, 96, 96, 96, 96, 10000, 10000, 10000, 10000, 10000, 10000, 0, 0);
 tile.tileModel.underlayId = 7;
 tile.tileModel.overlayId = 10;
-const sceneBuffer = new SceneBuffer({} as any, new Map(), 16);
+const sceneBuffer = new SceneBuffer({} as any, new Map(), 16, false, true);
 sceneBuffer.addTerrainTile(tile, 0, 0);
 let index = 0;
 for (const face of tile.tileModel.faces) for (const vertex of face.vertices) {
-    const offset = sceneBuffer.indices[index++] * 12;
+    const offset = sceneBuffer.indices[index++] * sceneBuffer.vertexBuf.stride;
     const v0 = sceneBuffer.vertexBuf.view.getUint32(offset, true);
     const v2 = sceneBuffer.vertexBuf.view.getUint32(offset + 8, true);
     const material = Math.round(-FloatUtil.unpackFloat11((v0 >>> 11 & 63) | (v2 & 31) << 6) * 64);

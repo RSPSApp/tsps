@@ -87,14 +87,17 @@ function endThroneActions(action) {
   }
 }
 
+/** Before his own contract is signed, a challenge (or a contract held out to him) gets his offer of it. */
+function offerFirst(player, npc) {
+  const request = { player, npc, npcId: Common.data.npcs.throneYama, variant: VARIANTS.challengeUnsigned, handled: false };
+  Common.api.emitCustomEvent("npc-dialogue:start", request);
+  return request.handled;
+}
+
 function challenge({ player, npc }) {
   const session = Domain.sessionOf(player);
   if (!session || npc?.__yamaSession !== session || session.fight) return false;
-  if (!signed(player)) {
-    const request = { player, npc, npcId: Common.data.npcs.throneYama, variant: VARIANTS.challengeUnsigned, handled: false };
-    Common.api.emitCustomEvent("npc-dialogue:start", request);
-    return request.handled;
-  }
+  if (!signed(player)) return offerFirst(player, npc);
   player.getMovementQueue().reset();
   player.setPositionToFace(npc.getLocation());
   Fight.challenge(session);
@@ -112,4 +115,4 @@ function attachThrone(api) {
   api.onNpcInteraction("Yama", { Challenge: challenge });
 }
 
-module.exports = { attachThrone };
+module.exports = { attachThrone, signed, offerFirst };

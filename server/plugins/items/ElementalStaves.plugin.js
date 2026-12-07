@@ -1,6 +1,6 @@
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
-const { inDemonicPacts } = require("./EchoItems");
+const { inDemonicPacts, inGridMaster } = require("./EchoItems");
 
 const STAFF_GROUPS = [
   [[ItemIdentifiers.STAFF_OF_AIR, ItemIdentifiers.AIR_BATTLESTAFF, ItemIdentifiers.MYSTIC_AIR_STAFF], [ItemIdentifiers.AIR_RUNE]],
@@ -38,7 +38,7 @@ function suppliedRunes(player) {
   const weapon = STAFF_GROUPS.find(([staffIds]) => staffIds.includes(weaponId))?.[1] ?? [];
   const shieldId = wornId(player, Equipment.SHIELD_SLOT);
   const offhand = OFFHAND_GROUPS.find(([ids]) => ids.includes(shieldId))?.[1] ?? [];
-  if (!offhand.length || !pluginApi || !inDemonicPacts(pluginApi, player)) return weapon;
+  if (!offhand.length || !pluginApi || !(inDemonicPacts(pluginApi, player) || inGridMaster(pluginApi, player))) return weapon;
   return [...new Set([...weapon, ...offhand])];
 }
 

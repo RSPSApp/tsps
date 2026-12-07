@@ -1,6 +1,6 @@
 /** The Knight's Sword: revision 240 capture 20260817T113003 and the OSRS Wiki. */
 module.exports = function registerKnightsSwordQuest(api) {
-  const { Skill, Equipment, Location, GameObject, ObjectManager, Animation, CountdownTask, TaskManager, World, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
+  const { Skill, Equipment, Location, GameObject, ObjectManager, Animation, CountdownTask, TaskManager, World, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, NpcDialogue, Item, ItemOnGroundManager, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const SQUIRE_NPC_ID = NpcIdentifiers.SQUIRE_14;
@@ -33,6 +33,14 @@ module.exports = function registerKnightsSwordQuest(api) {
 
   const CUPBOARD_CLOSED_ID = ObjectIdentifiers.CUPBOARD_8;
   const CUPBOARD_OPEN_ID = ObjectIdentifiers.CUPBOARD_9;
+  // Capture 105344: open plays 536 + sound 58, shut 535 + sound 57; the pie eat box plays 2393.
+  // Capture 105412: Sir Vyvin catching the player uses chathead anim 615 and no sound; both turn to face.
+  const CUPBOARD_OPEN_ANIM = 536;
+  const CUPBOARD_SHUT_ANIM = 535;
+  const CUPBOARD_OPEN_SOUND = 58;
+  const CUPBOARD_SHUT_SOUND = 57;
+  const PIE_EAT_SOUND = 2393;
+  const VYVIN_ANGRY_ANIM = 615;
 
 
   const QUEST_START_HOOK = "quest:the-knight-s-sword:start";
@@ -104,6 +112,21 @@ module.exports = function registerKnightsSwordQuest(api) {
     );
   }
 
+  // Journal text from captures 105410 (stages 1-2), 105412 (stages 3-5, 7) and 105344 (stage 6
+  // with the sword). Stage 6 before the sword is not captured; it keeps the stage-6 history
+  // and states Thurgo's request from his dialogue.
+  const START_HISTORY = [
+    "<str>I told the Squire I would help him to replace the sword <str>he had",
+    "<str>lost. It could only be made by an Imcando Dwarf.",
+  ];
+  const PIE_HISTORY = [
+    "<str>I found an Imcando Dwarf named Thurgo thanks to <str>information",
+    "<str>provided by Reldo. He wasn't very talkative <str>until I gave him a",
+  ];
+  const PORTRAIT_HISTORY = [
+    "<str>Redberry pie, which he gobbled up. <str>Thurgo needed a picture of",
+  ];
+
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
     if (stage === STAGE_NOT_STARTED) {
@@ -114,47 +137,74 @@ module.exports = function registerKnightsSwordQuest(api) {
         "I need <col=800000>level 10 Mining</col> to obtain blurite ore.",
       ];
     }
-
-    const lines = ["<str>I agreed to help replace Sir Vyvin's lost family sword.</str>", ""];
+    if (stage >= STAGE_COMPLETE) {
+      return [
+        "<str>Thurgo needed a picture of the sword before he could start",
+        "<str>work on a replacement. I took him a portrait of it. After",
+        "<str>bringing Thurgo two iron bars and some blurite ore he made",
+        "<str>me a fine replica of Sir Vyvin's Sword, which I returned to the",
+        "<str>Squire for a reward.",
+        "",
+        "<col=ff0000>QUEST COMPLETE!",
+      ];
+    }
+    const lines = [...START_HISTORY];
     if (stage === STAGE_FIND_RELDO) {
-      lines.push("I should ask <col=800000>Reldo</col> in Varrock Palace about Imcando dwarves.");
-    } else if (stage === STAGE_FIND_IMCANDO_DWARF) {
       lines.push(
-        "Reldo said an Imcando dwarf lives on Asgarnia's southern peninsula.",
-        "A <col=800000>redberry pie</col> may help me earn his trust."
+        "<col=000080>The Squire suggests I speak to <col=800000>Reldo<col=000080> in the <col=800000>Varrock <col=800000>Palace",
+        "<col=800000>Library<col=000080> for information about the <col=800000>Imcando Dwarves."
       );
-    } else if (stage === STAGE_GAVE_THURGO_PIE) {
-      lines.push("I earned <col=800000>Thurgo's</col> trust. I should ask him to make the sword.");
+      return lines;
+    }
+    if (stage === STAGE_FIND_IMCANDO_DWARF) {
+      lines.push(
+        "<col=000080>Reldo couldn't give me much information about the <col=800000>Imcando",
+        "<col=800000><col=000080>except a few live on the <col=800000>southern peninsula of Asgarnia, <col=000080>they",
+        "<col=000080>dislike strangers, and LOVE <col=800000>redberry pies."
+      );
+      return lines;
+    }
+    lines.push(...PIE_HISTORY);
+    if (stage === STAGE_GAVE_THURGO_PIE) {
+      lines.push("<str>Redberry pie, which he gobbled up.", "<col=000080>He will help me now I have gained his trust through <col=800000>pie.");
     } else if (stage === STAGE_ASK_SQUIRE_FOR_PORTRAIT) {
-      lines.push("Thurgo needs a picture. I should ask the <col=800000>Squire</col> where to find one.");
-    } else if (stage === STAGE_FIND_PORTRAIT) {
-      const carrying = hasItem(player, PORTRAIT_ITEM_ID);
       lines.push(
-        carrying
-          ? "<str>I found Sir Vyvin's portrait showing the sword.</str>"
-          : "I need the <col=800000>portrait</col> from the cupboard in Sir Vyvin's room.",
-        carrying
-          ? "I should take it to <col=800000>Thurgo</col>."
-          : "I must search it while Sir Vyvin is distracted."
+        "<str>Redberry pie, which he gobbled up.",
+        "<col=800000>Thurgo<col=000080> needs a <col=800000>picture of the sword<col=000080> before he can help.",
+        "<col=000080>I should probably ask the <col=800000>Squire<col=000080> about obtaining one."
       );
-    } else if (stage === STAGE_FIND_MATERIALS) {
-      if (ownsSword(player)) {
+    } else if (stage === STAGE_FIND_PORTRAIT) {
+      lines.push(...PORTRAIT_HISTORY, "<str>the sword to replace.");
+      if (hasItem(player, PORTRAIT_ITEM_ID)) {
         lines.push(
-          "<str>Thurgo made the replacement blurite sword.</str>",
-          "I should return it to the <col=800000>Squire</col>."
+          "<col=000080>I now have a picture of the <col=800000>Knight's Sword<col=000080> - I should take it to",
+          "<col=000080><col=800000>Thurgo<col=000080> so that he can duplicate it."
         );
       } else {
         lines.push(
-          "Thurgo needs <col=800000>one blurite ore</col> and <col=800000>two iron bars</col>.",
-          "Blurite is found in the icy cave beneath the cliffs near his home."
+          "<col=000080>The Squire told me about a <col=800000>portrait<col=000080> of Sir Vyvin's father which",
+          "<col=000080>has a <col=800000>picture of the sword<col=000080> in <col=800000>Sir Vyvin's room."
         );
       }
-    } else if (stage >= STAGE_COMPLETE) {
+    } else if (stage === STAGE_FIND_MATERIALS) {
       lines.push(
-        "<str>Thurgo made a replacement and I returned it to the Squire.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>"
+        ...PORTRAIT_HISTORY,
+        "<str>the sword before he could <str>start work on a replacement. I took",
+        "<str>him a portrait of it."
       );
+      if (ownsSword(player)) {
+        lines.push(
+          "<str>Thurgo has now smithed me a replica of Sir Vyvin's sword.",
+          "",
+          "<col=000080>I should return it to the <col=800000>Squire<col=000080> for my <col=800000>reward."
+        );
+      } else {
+        lines.push(
+          "",
+          "<col=800000>Thurgo<col=000080> needs <col=800000>two iron bars<col=000080> and some <col=800000>blurite ore<col=000080> to make",
+          "<col=000080>the sword. Blurite can be found in the caves below his home."
+        );
+      }
     }
     return lines;
   }
@@ -332,6 +382,7 @@ module.exports = function registerKnightsSwordQuest(api) {
     if (quest.getStage(player) !== STAGE_FIND_IMCANDO_DWARF || !hasItem(player, REDBERRY_PIE_ITEM_ID)) { event.end = true; return; }
     player.getInventory().deleteNumber(REDBERRY_PIE_ITEM_ID, 1);
     quest.setStage(player, STAGE_GAVE_THURGO_PIE);
+    api.emitCustomEvent("knights-sword:pie-given", { player });
     const manager = player.getDialogueManager(), chain = new DialogueChainBuilder();
     chain.add(new ItemStatementDialogue(0, REDBERRY_PIE_ITEM_ID, "You hand over the pie.<br> <br> "));
     manager.startDialogues(chain);
@@ -342,6 +393,7 @@ module.exports = function registerKnightsSwordQuest(api) {
     TaskManager.submit(new CountdownTask(player, 3, () => {
       if (!valid()) return;
       ItemStatementDialogue.send(player, REDBERRY_PIE_ITEM_ID, "You hand over the pie.<br>Thurgo eats the pie.<br> ");
+      player.getPacketSender().sendSound(PIE_EAT_SOUND, 1, 0);
       disableContinue();
     }));
     TaskManager.submit(new CountdownTask(player, 9, () => {
@@ -368,7 +420,7 @@ module.exports = function registerKnightsSwordQuest(api) {
       }
       if (stepId === PORTRAIT_GIVE_ACTION_ID) {
         if (quest.getStage(player) !== STAGE_FIND_PORTRAIT || !hasItem(player, PORTRAIT_ITEM_ID)) { event.end = true; event.handled = true; return; }
-        player.getInventory().deleteNumber(PORTRAIT_ITEM_ID, 1);
+        player.getInventory().deleteNumber(PORTRAIT_ITEM_ID, player.getInventory().getAmount(PORTRAIT_ITEM_ID)); // Wiki Portrait: Thurgo takes every copy
         quest.setStage(player, STAGE_FIND_MATERIALS);
         event.handled = true;
         return;
@@ -400,17 +452,33 @@ module.exports = function registerKnightsSwordQuest(api) {
     }
   }
 
+  function statement(player, text) {
+    const chain = new DialogueChainBuilder();
+    chain.add(new StatementDialogue(0, text));
+    player.getDialogueManager().startDialogues(chain);
+  }
+
+  // Capture 105412: Sir Vyvin's line (anim 615), then a statement; player and Vyvin face each other.
+  function caughtByVyvin(player, vyvin) {
+    player.setPositionToFace?.(vyvin.getLocation());
+    // Face the player for the catch only: a kept tile face would make the watch gate below
+    // treat Sir Vyvin as looking at that tile after he walks away.
+    const at = player.getLocation().clone();
+    vyvin.setPositionToFace?.(at);
+    TaskManager.submit(new CountdownTask(vyvin, 1, () => {
+      if (vyvin.getPositionToFace?.()?.equals?.(at)) vyvin.setPositionToFace(null);
+    }));
+    const chain = new DialogueChainBuilder();
+    chain.add(new NpcDialogue(0, SIR_VYVIN_NPC_ID, "HEY! Just WHAT do you THINK you are DOING??? STAY OUT of MY cupboard!", undefined, VYVIN_ANGRY_ANIM));
+    chain.add(new StatementDialogue(1, "Maybe you need to get Sir Vyvin further away from his cupboard..."));
+    player.getDialogueManager().startDialogues(chain);
+  }
+
   function searchCupboard(player) {
-    if (quest.getStage(player) < STAGE_FIND_PORTRAIT || quest.isComplete(player)) {
-      player.sendMessage("There is just a load of junk in here.");
-      return;
-    }
-    if (hasItem(player, PORTRAIT_ITEM_ID)) {
-      player.sendMessage("You have already taken the portrait.");
-      return;
-    }
-    if (player.getInventory().isFull()) {
-      player.sendMessage("You need a free inventory space.");
+    // Capture 105412: both outside the portrait stage and while already holding the portrait
+    // the search gives this statement box, not a chat message.
+    if (quest.getStage(player) !== STAGE_FIND_PORTRAIT || hasItem(player, PORTRAIT_ITEM_ID)) {
+      statement(player, "There is just a load of junk in here.");
       return;
     }
     for (const npc of World.getNpcs()) {
@@ -422,7 +490,7 @@ module.exports = function registerKnightsSwordQuest(api) {
       const dx = target ? target.getX() - at.getX() : face?.getX() ?? 0;
       const dy = target ? target.getY() - at.getY() : face?.getY() ?? 0;
       if ((player.getLocation().getX() - at.getX()) * dx + (player.getLocation().getY() - at.getY()) * dy >= 0) {
-        player.sendMessage("You can't search the cupboard while Sir Vyvin is watching you.");
+        caughtByVyvin(player, npc);
         return;
       }
     }
@@ -430,8 +498,9 @@ module.exports = function registerKnightsSwordQuest(api) {
     chain.add(new StatementDialogue(0, "You find a small portrait in here which you take."));
     chain.add(new ActionDialogue(1, { execute: () => {
       if (!hasItem(player, PORTRAIT_ITEM_ID) && quest.getStage(player) >= STAGE_FIND_PORTRAIT && !quest.isComplete(player)) {
+        // Capture 105412 tick 4473: a full inventory drops the portrait on the player's tile.
         if (!player.getInventory().isFull()) player.getInventory().adds(PORTRAIT_ITEM_ID, 1);
-        else player.getInventory().full();
+        else ItemOnGroundManager.registerLocation(player, new Item(PORTRAIT_ITEM_ID, 1), player.getLocation().clone(), undefined, { goesGlobal: false, despawnDelay: 200 });
       }
       player.getDialogueManager().reset();
     } }));
@@ -443,7 +512,8 @@ module.exports = function registerKnightsSwordQuest(api) {
   function openCupboard(event) {
     if (event.objectId !== CUPBOARD_CLOSED_ID) return false;
     event.handled = true;
-    event.player.performAnimation(new Animation(536));
+    event.player.performAnimation(new Animation(CUPBOARD_OPEN_ANIM));
+    event.player.getPacketSender().sendSound(CUPBOARD_OPEN_SOUND, 1, 0);
     replaceObject(event.object, CUPBOARD_OPEN_ID);
     return true;
   }
@@ -458,6 +528,8 @@ module.exports = function registerKnightsSwordQuest(api) {
   function shutCupboard(event) {
     if (event.objectId !== CUPBOARD_OPEN_ID) return false;
     event.handled = true;
+    event.player.performAnimation(new Animation(CUPBOARD_SHUT_ANIM));
+    event.player.getPacketSender().sendSound(CUPBOARD_SHUT_SOUND, 1, 0);
     replaceObject(event.object, CUPBOARD_CLOSED_ID);
     return true;
   }

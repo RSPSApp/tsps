@@ -49,6 +49,10 @@ test('Ring shows the captured charged model and all three bell sounds; no-air us
   assert.equal(s.p.dialogue.getItemId(), I.COWBELL_AMULET_2);
   assert.equal(s.p.dialogue.getText(), 'You ring the bell.');
   assert.equal(s.events[0][0], 'ides-of-milk:cowbell-ring');
+  const approaching = scene();
+  approaching.events.push = function (entry) { entry[1].approaching = true; return Array.prototype.push.call(this, entry); };
+  approaching.actions.Ring({ player: approaching.p, item: approaching.items[0] });
+  assert.equal(approaching.p.dialogue.getText(), 'You ring the bell... and hear something approaching.', '105374 tick 1620');
   s.actions.Charge(event);
   assert.ok(s.p.dialogue instanceof core.StatementDialogue);
   assert.equal(s.p.dialogue.getText(), "You don't have any Air Runes to charge the amulet with.");
@@ -99,10 +103,12 @@ test('Steal-cowbell is refused before Cold War starts, then keeps its success an
   const originalRandom = Math.random;
   let started = false;
   try {
-    const tasks = [], handlers = {};
+    const tasks = [], handlers = {}, stolen = [];
     require('../plugins/objects/DairyCow.plugin').register({ core, onCustomEvent: noop, getTaskManager: () => ({ submit: task => tasks.push(task) }),
       onObjectInteraction: (name, actions) => { handlers[name] = actions; }, onItemOnObject: noop,
       emitCustomEvent: (name, request) => {
+        // The league's "Steal a Cow bell in Rellekka" hears a success, and only a success.
+        if (name === 'dairy-cow:cowbell-stolen') { stolen.push(request); return; }
         assert.equal(name, 'quest:is-started');
         assert.equal(request.key, 'cold_war');
         request.started = started;
@@ -141,6 +147,7 @@ test('Steal-cowbell is refused before Cold War starts, then keeps its success an
     tasks[0].execute();
     assert.equal(counts.get(I.COWBELLS), 1);
     assert.deepEqual(xp, [[core.Skill.THIEVING, 16]]);
+    assert.deepEqual(stolen.map((event) => event.player), [p], 'one steal event for the success');
 
     click(); tasks[1].execute();
     assert.equal(counts.get(I.COWBELLS), 2, 'started and completed players can steal duplicates');
@@ -155,15 +162,16 @@ test('Steal-cowbell is refused before Cold War starts, then keeps its success an
     assert.equal(stuns.length, 1);
     assert.equal(stuns[0][3].message, false, 'no stun line');
     assert.equal(stuns[0][3].graphic.id, 245, 'stunned_thieving');
+    assert.equal(stolen.length, 2, 'the two successes sent an event; the failure sent none');
   } finally {
     Math.random = originalRandom;
   }
 });
 
 test('milking takes seven ticks, six with either worn cowbell, and never consumes a cancelled bucket', () => {
-  const tasks = [], handlers = {};
+  const tasks = [], handlers = {}, emitted = [];
   require('../plugins/objects/DairyCow.plugin').register({ core, onCustomEvent: noop, getTaskManager: () => ({ submit: task => tasks.push(task) }),
-    onObjectInteraction: (name, actions) => { handlers[name] = actions; }, onItemOnObject: noop, emitCustomEvent: noop,
+    onObjectInteraction: (name, actions) => { handlers[name] = actions; }, onItemOnObject: noop, emitCustomEvent: name => emitted.push(name),
   });
   for (const [amuletId, delay] of [[0, 7], [I.COWBELL_AMULET, 6], [I.COWBELL_AMULET_2, 6]]) {
     const s = scene(); s.p.performAnimation = noop; s.p.isRegistered = () => true;
@@ -174,6 +182,7 @@ test('milking takes seven ticks, six with either worn cowbell, and never consume
     const task = tasks.at(-1); assert.equal(task.getDelay(), delay); task.execute();
     assert.equal(s.counts.get(I.BUCKET), 0); assert.equal(s.counts.get(I.BUCKET_OF_MILK), 1);
     assert.equal(s.messages.at(-1), 'spam: You milk the cow.', 'a spam line (rsprox)');
+    assert.equal(emitted.at(-1), 'dairy-cow:milked');
   }
   const bare = scene();
   handlers['Dairy cow'].Milk({ player: bare.p });

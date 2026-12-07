@@ -26,9 +26,10 @@ async function main(): Promise<void> {
     assert.equal(getPerformancePolicy().sceneMsaaSamples, 0, "Auto mobile has no scene MSAA");
 
     let gpu: { fpsLimit: number } | undefined = undefined;
+    let hd: { unlockFps: boolean; fpsTarget: number; powerSaving?: boolean } | undefined;
     const host: any = {
         fpsLimit: 120,
-        osrsClient: { targetFps: 20, clientPlugins: { gpuSettings: () => gpu } },
+        osrsClient: { targetFps: 20, clientPlugins: { gpuSettings: () => gpu, hdSettings: () => hd } },
     };
     const limit = () => (GameRenderer.prototype as any).getEffectiveFpsLimit.call(host);
     assert.equal(limit(), 20, "the mobile battery cap still lowers the preset cap");
@@ -37,6 +38,43 @@ async function main(): Promise<void> {
     gpu = { fpsLimit: 10 };
     assert.equal(limit(), 10, "an explicit GPU cap still applies");
     gpu = undefined;
+    hd = { unlockFps: true, fpsTarget: 60 };
+    assert.equal(limit(), 60, "an active HD plugin uses its selected cap");
+    host.osrsClient.targetFps = 20;
+    assert.equal(limit(), 20, "the battery cap also lowers the HD cap");
+    host.osrsClient.targetFps = 240;
+    hd.powerSaving = true;
+    const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+    const oldNow = performance.now;
+    let now = 100;
+    let focused = false;
+    host.isHdPowerSaving = GameRenderer.prototype.isHdPowerSaving;
+    let sceneReady = true;
+    host.mapManager = { isWaitingForFullScene: () => false, isSceneReady: () => sceneReady };
+    host.stats = { frameCount: 0 };
+    Object.defineProperty(globalThis, "document", { configurable: true, value: { hidden: false, hasFocus: () => focused } });
+    performance.now = () => now;
+    try {
+        assert.equal(limit(), 60);
+        now = 15_099;
+        assert.equal(limit(), 60, "Unfocused pacing waits 15 seconds");
+        now = 15_100;
+        assert.equal(limit(), 30);
+        assert.equal(GameRenderer.prototype.shouldPauseAdaptiveQuality.call(host, now), true);
+        focused = true;
+        assert.equal(limit(), 60, "Focus immediately restores the player's requested cap");
+        assert.equal(GameRenderer.prototype.shouldPauseAdaptiveQuality.call(host, now), false);
+        sceneReady = false;
+        assert.equal(GameRenderer.prototype.shouldPauseAdaptiveQuality.call(host, now), true,
+            "A held near scene must pause quality adaptation even with HD zone streaming enabled");
+        sceneReady = true;
+        assert.equal(GameRenderer.prototype.shouldPauseAdaptiveQuality.call(host, now), false);
+    } finally {
+        performance.now = oldNow;
+        if (previousDocument) Object.defineProperty(globalThis, "document", previousDocument);
+        else delete (globalThis as any).document;
+    }
+    hd = undefined;
 
     config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.HIGH);
     refreshPerformancePolicy();
@@ -51,8 +89,8 @@ async function main(): Promise<void> {
     refreshPerformancePolicy();
     assert.equal(getPerformancePolicy().fpsLimit, 30);
     assert.equal(getPerformancePolicy().sceneMsaaSamples, 0);
-    assert.equal(GpuConfig.items.antiAliasingMode.default, AntiAliasingMode.MSAA_4,
-        "the GPU config's desktop default is unchanged");
+    assert.equal(GpuConfig.items.antiAliasingMode.default, AntiAliasingMode.MSAA_2,
+        "the GPU config's desktop default (RuneLite's x2) is unchanged by the preset");
     assert.equal(getPerformancePolicy().sceneMsaaSamples, 0,
         "Low uses the preset default until the GPU plugin's AA is changed");
 

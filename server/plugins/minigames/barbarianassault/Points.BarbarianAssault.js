@@ -74,8 +74,9 @@ function upgradeRole(player, role) {
   addPoints(player, role, -cost);
   setLevel(player, role, level(player, role) + 1);
   player.sendMessage(`Your ${data.ROLE_LABEL[role]} level is now ${level(player, role)}.`);
-  // `barbarian-assault:role-levelled` { player, role, level } (a league's "Reach level 5 in any role").
-  api?.emitCustomEvent("barbarian-assault:role-levelled", { player, role, level: level(player, role) });
+  // `barbarian-assault:role-levelled` { player, role, level, lowest } (a league's "Reach level 5 in any role"; `lowest`,
+  // the least of the four roles' levels, for "in every role").
+  api?.emitCustomEvent("barbarian-assault:role-levelled", { player, role, level: level(player, role), lowest: Math.min(...data.ROLES.map((each) => level(player, each))) });
   return true;
 }
 
@@ -107,11 +108,18 @@ function setQueenKilled(player, value) {
   player?.setAttribute?.(QUEEN_KILLED_ATTRIBUTE, value === true);
 }
 
+/** `value` after content's say ("minigame:points": a game mode's boost). */
+function boosted(player, minigame, value) {
+  const request = { player, minigame, points: value };
+  api?.emitCustomEvent?.("minigame:points", request);
+  return request.points;
+}
+
 function recordQueenKill(player, { awardPoints = true } = {}) {
   if (!player) return false;
   setQueenKilled(player, true);
-  player.setAttribute(data.ATTRIBUTE.QUEEN_KILLS, queenKills(player) + 1);
-  if (awardPoints) addLegacyHonour({ player, points: QUEEN_KILL_HONOUR });
+  player.setAttribute(data.ATTRIBUTE.QUEEN_KILLS, queenKills(player) + boosted(player, "barbarian-assault-queen-kills", 1));
+  if (awardPoints) addLegacyHonour({ player, points: boosted(player, "barbarian-assault", QUEEN_KILL_HONOUR) });
   sync(player);
   return true;
 }
@@ -127,7 +135,7 @@ function award(player, role, amount) {
 function awardQueen(player, role) {
   const gains = {};
   for (const other of data.ROLES) {
-    const amount = other === role ? 80 : 5;
+    const amount = boosted(player, "barbarian-assault", other === role ? 80 : 5);
     gains[other] = award(player, other, amount);
   }
   player.setAttribute(LAST_ROLE_ATTRIBUTE, role);

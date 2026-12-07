@@ -216,6 +216,15 @@ test('EAA starts from the display notice, then Herminius, the tools and the disp
   p.manager.advance(); assert.match(p.text, /find much more just lying/); assert.equal(h.quest.getStage(p), 6);
 });
 
+test('EAA start needs 25 base Thieving: a boost from 24 does not count (Wiki: not boostable)', () => {
+  const { h, p } = eaa(); at(p, 1720, 3165); p.level = 24; p.magic = 30;
+  h.namedObjects.get('Empty display').Inspect({ player: p, definition: { id: core.ObjectIdentifiers.EMPTY_DISPLAY_5 } });
+  h.tick(4);
+  h.continueUntil(p, () => Boolean(p.prompt) || !p.manager.getCurrent());
+  try { h.choose(p, 'Yes.'); } catch {}
+  assert.equal(h.quest.getStage(p), 0);
+});
+
 test('EAA visitors: any museum Citizen/Tourist/Academic answers by kind; the informant alone moves the quest to 8', () => {
   const { h, p } = eaa(); at(p, 1712, 3162); h.quest.setStage(p, 6); p.attrs.set('quest.ethically_acquired_antiquities.informant', 'citizen');
   talkName(h, p, 'Tourist', N.TOURIST); assert.equal(p.text, 'Hello there.'); p.manager.advance(); assert.equal(p.text, 'Hi! Can I help you?');
@@ -481,6 +490,8 @@ test('MAG wolf den: private den with the alpha, one pack call, Exit asking durin
   hp(alpha, 66, 100); resolved(alpha);
   const pack = h.npcs.find(npc => npc.id === 13813); assert.ok(pack); assert.equal(pack.target, p); assert.equal(alpha.said, 'Aarrooooo!');
   assert.ok(p.messages.includes('<col=e00a19>The dire wolf calls to its pack!'));
+  assert.equal(alpha.animations.includes(6559), false, '6559 is its attack, not part of the call');
+  assert.ok(p.log.some(row => row[0] === 'sendSound' && row[1] === 1736));
   hp(alpha, 30, 100); resolved(alpha); assert.equal(h.npcs.filter(npc => npc.id === 13813).length, 1, 'one call');
   hp(alpha, 0, 100); resolved(alpha); assert.equal(p.varbits.get(11184), 3); assert.equal(exitFrame().getOpFlags(), 1);
   assert.equal(pack.said, 'Aarrooooo!'); h.tick(3); assert.equal(pack.removed, true);
@@ -547,6 +558,20 @@ test('MAG recipe: Emelio sends the player to the connoisseurs (8), native portio
   assert.equal(p.text, 'This is brilliant! Amazing stuff!');
 });
 
+test('MAG the test kebab used on a connoisseur plays the taste test, as captured (RSProx 105797 OpNpcT on Vincens)', () => {
+  const { h, p } = mag(); h.quest.setStage(p, 8);
+  p.attrs.set('meat-and-greet:vars', (4 << 7 | 4 << 11 | 4 << 15 | 2 << 18 | 1 << 21 | 3 << 24 | 1 << 27) >>> 0);
+  p.items.set(I.TEST_KEBAB, 1);
+  const vincens = { performAnimation: a => { vincens.animation = a.getId(); } };
+  const use = (itemId, npcId) => { const event = { player: p, itemId, npcId, target: vincens, handled: false }; h.hooks.onItemOnNpc[0](event); return event.handled; };
+  assert.equal(use(I.TEST_KEBAB_2, N.VINCENS), false, 'only the test kebab');
+  assert.equal(use(I.TEST_KEBAB, N.EMELIO), false, 'only on a connoisseur');
+  assert.equal(use(I.TEST_KEBAB, N.VINCENS), true);
+  assert.equal(p.text, 'What do you make of this?');
+  p.manager.advance(); assert.equal(h.quest.getStage(p), 10); assert.equal(p.items.get(I.TEST_KEBAB), 0); assert.equal(vincens.animation, 829);
+  assert.equal(p.text, 'This is brilliant! Amazing stuff!');
+});
+
 test('MAG a wrong recipe fails the taste test and Emelio reopens the portion menu with the current portions', () => {
   const { h, p } = mag(); h.quest.setStage(p, 8); p.attrs.set('meat-and-greet:vars', (4 << 7 | 4 << 11 | 1 << 15 | 1 << 18 | 1 << 21 | 1 << 24) >>> 0);
   p.items.set(I.TEST_KEBAB, 1);
@@ -570,6 +595,7 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   h.choose(p, 'I think so.'); h.continueUntil(p, () => p.text === 'Right, get to it then.');
   p.manager.advance(); h.tick(2);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1824, 3098]); assert.equal(p.varbits.get(542), 1);
+  assert.deepEqual(p.log.filter(row => /^sendHide(Npc|Obj)Ops$/.test(row[0])).map(row => row.slice(0, 2)), [['sendHideNpcOps', true], ['sendHideObjOps', true]], 'the advert hides ops, as captured');
   const cutscene = h.npcs.find(npc => npc.id === N.MINOTAUR_6); assert.deepEqual([cutscene.x, cutscene.y], [1824, 3111]);
   h.tick(1); assert.deepEqual(p.log.findLast(row => row[0] === 'sendCameraMoveTo').slice(1), [1819, 3099, 600, { rate: 232, rate2: 100 }]);
   h.tick(3); assert.match(p.text, /^Welcome, one and all/);
@@ -580,6 +606,7 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   h.tick(2); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1824, 3105]);
   const minotaur = h.npcs.find(npc => npc.id === N.MINOTAUR_7); assert.deepEqual([minotaur.x, minotaur.y], [1824, 3113]); assert.equal(cutscene.removed, true);
   assert.ok(p.log.some(row => row[0] === 'sendObject' && row[1].getId() === 54689));
+  assert.deepEqual(p.log.filter(row => /^sendHide(Npc|Obj)Ops$/.test(row[0])).slice(-2).map(row => row[1]), [false, false], 'the fight shows ops again');
   h.tick(2); assert.equal(p.blocked, false);
   h.hooks.onNpcDeath[0]({ npc: minotaur, npcId: N.MINOTAUR_7, killer: p });
   h.tick(1); assert.equal(h.quest.getStage(p), 22); h.tick(2);
@@ -604,6 +631,19 @@ test("MAG minotaur: three melee swings then the Moo! magic, and each threshold's
   minotaur.__minotaurFight.shouts++; assert.equal(swing(), 3); assert.equal(minotaur.animations.at(-1), 11586); assert.equal(minotaur.said, 'Moooooo!');
   assert.equal(target.log.filter(row => row[0] === 'sendCameraShake').length, 3);
   assert.equal(swing(), 4, 'a tick faster after the shout');
+  assert.deepEqual(target.log.filter(row => row[0] === 'sendSound').map(row => row[1]), [9707], 'the shout sound only: the magic swing has none of its own');
+});
+
+test('MAG a death in the minotaur fight puts the grave and the respawn in the Colosseum lobby, where Lelia lets the player back in', () => {
+  const { h, p } = mag(); h.quest.setStage(p, 20); at(p, 1820, 9485);
+  const lelia = { performAnimation: noop };
+  talkMag(h, p, 'Lelia', N.LELIA, lelia); continueToMenu(h, p); h.choose(p, 'I think so.'); p.manager.advance(); h.tick(4);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1824, 3105]);
+  const grave = { player: p, tile: null }; h.emit('gravestones:grave-location', grave); assert.deepEqual(grave.tile, { x: 1820, y: 9484, z: 0 });
+  const death = { player: p, handled: false }; h.hooks.onPlayerDeath[0](death);
+  assert.equal(death.handled, true); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1820, 9484]); assert.equal(p.getArea(), null);
+  assert.equal(h.npcs.find(npc => npc.id === N.MINOTAUR_7).removed, true);
+  const outside = { player: p, tile: null }; h.emit('gravestones:grave-location', outside); assert.equal(outside.tile, null, 'only inside the fight');
 });
 
 test('MAG migrates the old 0-7 stage saves onto the captured stages once', () => {

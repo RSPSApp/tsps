@@ -22,6 +22,7 @@ const RUINS_DATA = require("./data/runecrafting-ruins.json");
 const OURANIA_DATA = require("./data/ourania-altar.json");
 const Pouches = require("./runecrafting/Pouches.Runecrafting");
 const Combination = require("./runecrafting/Combination.Runecrafting");
+const ElementalAmulets = require("./runecrafting/ElementalAmulets.Runecrafting");
 const Raiments = require("./runecrafting/Raiments.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
@@ -93,7 +94,7 @@ function riftGuardianBase(altarId) {
 /** The Ourania Altar's rift guardian base, whatever rune is made (Wiki: Rift guardian). */
 const OURANIA_RIFT_GUARDIAN_BASE = 1487213;
 const ABYSS_TELEPORT_STEP = "o8m7y6";
-const ESSENCE_TELEPORT_STEPS = new Set(["ILlRUH", "SvUvek", "PDYldg"]);
+const ESSENCE_TELEPORT_STEPS = new Set(["ILlRUH", "SvUvek", "PDYldg", "ervkx7"]);
 const CROMPERTY_ESSENCE_TELEPORT_STEP = "EkCGKW";
 const ARDOUGNE_ESSENCE_TELEPORT_TASK = "have-wizard-cromperty-teleport-you-to-the-rune-e";
 const VARROCK_ESSENCE_TELEPORT_TASK = "have-aubury-teleport-you-to-the-essence-mine";
@@ -114,6 +115,10 @@ const ESSENCE_PORTAL_IMPACT = 110;
  * the player after 100 cycles, area sounds 127 and 126, and the landing four ticks later.
  */
 const ESSENCE_TELEPORT_LINE = "Senventior Disthine Molenko!";
+/** The wizards whose transcripts' teleport this plugin casts, chant included. */
+const CHANTING_WIZARDS = new Set(["Archmage Sedridor", "Aubury", "Brimstail", "Wizard Cromperty", "Wizard Distentor"]);
+/** A teleport before Rune Mysteries is complete (rsprox captures 105650, 105652). */
+const ESSENCE_REFUSAL = "You need to have completed the Rune Mysteries Quest to use this feature.";
 const CURSE_CASTING = 108;
 const CURSE_SOUND_CAST = 127;
 const CURSE_SOUND_IMPACT = 126;
@@ -203,7 +208,8 @@ function initialize(api) {
     [ObjectIdentifiers.ALTAR_37, { runeId: ItemIdentifiers.FIRE_RUNE, level: 14, xp: 7, essence: ANY_ESSENCE, multiplier: [[35, 2], [70, 3]] }],
     [ObjectIdentifiers.ALTAR_38, { runeId: ItemIdentifiers.BODY_RUNE, level: 20, xp: 7.5, essence: ANY_ESSENCE, multiplier: [[46, 2], [92, 3]] }],
     [ObjectIdentifiers.ALTAR_39, { runeId: ItemIdentifiers.COSMIC_RUNE, level: 27, xp: 8, essence: PURE_ESSENCE_ONLY, multiplier: [[59, 2]] }],
-    [ObjectIdentifiers.ALTAR_55, { runeId: ItemIdentifiers.CHAOS_RUNE, level: 35, xp: 8.5, essence: PURE_ESSENCE_ONLY, multiplier: [[74, 2]] }],
+    // Wiki (Chaos core): a core binds like eleven essence into chaos runes only, for 85 experience; not capture-checked.
+    [ObjectIdentifiers.ALTAR_55, { runeId: ItemIdentifiers.CHAOS_RUNE, level: 35, xp: 8.5, essence: PURE_ESSENCE_ONLY, multiplier: [[74, 2]], core: { itemId: ItemIdentifiers.CHAOS_CORE, essence: 11, xp: 85 } }],
     [ObjectIdentifiers.ALTAR_57, { runeId: ItemIdentifiers.ASTRAL_RUNE, level: 40, xp: 8.7, essence: PURE_ESSENCE_ONLY, multiplier: [[82, 2]] }],
     [ObjectIdentifiers.ALTAR_46, { runeId: ItemIdentifiers.NATURE_RUNE, level: 44, xp: 9, essence: PURE_ESSENCE_ONLY, multiplier: [[91, 2]] }],
     [ObjectIdentifiers.ALTAR_40, { runeId: ItemIdentifiers.LAW_RUNE, level: 54, xp: 9.5, essence: PURE_ESSENCE_ONLY, multiplier: [[95, 2]] }],
@@ -491,7 +497,13 @@ function craftOurania(player) {
       objectId: OURANIA_ALTAR,
       essenceIds: [...essenceIds],
     });
+    reportDaeyalt(player, [...essenceIds]);
   }
+}
+
+/** "runecrafting:daeyalt-used" { player }: runes were just bound from daeyalt essence. */
+function reportDaeyalt(player, essenceIds) {
+  if (essenceIds.includes(ItemIdentifiers.DAEYALT_ESSENCE)) pluginApi.emitCustomEvent("runecrafting:daeyalt-used", { player });
 }
 
 /**
@@ -554,6 +566,8 @@ function handleCraftRunes(event) {
     return true;
   }
 
+  const coresBound = bindCores(player, event, runeData, level);
+  if (coresBound === "full") return true;
   const { essence } = runeData;
   let essenceIds = bindable(player, essence);
   // Wiki (Daeyalt essence): every altar that binds pure essence binds daeyalt essence too, for 50%
@@ -564,6 +578,7 @@ function handleCraftRunes(event) {
     essenceIds = [ItemIdentifiers.DAEYALT_ESSENCE];
   }
   if (!essenceIds.some((essenceId) => player.getInventory().contains(essenceId))) {
+    if (coresBound) { event.handled = true; return true; }
     // The true Blood Altar's and Kourend's refusals are message boxes (rsprox captures 1636, 1673).
     if (essence.mesbox) {
       const { DialogueChainBuilder, StatementDialogue } = pluginApi.core;
@@ -634,9 +649,41 @@ function handleCraftRunes(event) {
       essenceIds: craftedEssenceIds,
       altarId: event.objectId,
     });
+    reportDaeyalt(player, craftedEssenceIds);
   }
 
   event.handled = true;
+  return true;
+}
+
+/**
+ * Golem cores an altar binds (`core`: the chaos core, eleven essence and 85 experience each, Wiki: Chaos core). Every core
+ * held is bound at the click, with the runes of eleven essence each; false when none, "full" when the runes will not fit.
+ * "runecrafting:cores-bound" { player, itemId, cores, runeAmount }.
+ */
+function bindCores(player, event, runeData, level) {
+  // Wiki (Chaos core): cores "cannot be taken through the altar portals at Guardians of the Rift", so a
+  // trip's altar leaves them in the pack (the portal's own refusal line is not recorded).
+  if (player.__gotrTrip) return false;
+  const core = runeData.core;
+  const inventory = player.getInventory();
+  const cores = core ? inventory.getAmount(core.itemId) : 0;
+  if (cores <= 0) return false;
+  const runeAmount = cores * core.essence * runeMultiplier(level, runeData);
+  const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
+  preview.deleted(core.itemId, cores, false);
+  if (preview.getAddableAmount(new Item(runeData.runeId, runeAmount)) < runeAmount) {
+    inventory.full();
+    event.handled = true;
+    return "full";
+  }
+  inventory.deleteNumber(core.itemId, cores);
+  inventory.addItem(new Item(runeData.runeId, runeAmount));
+  player.performGraphic(CRAFT_RUNES_GRAPHIC);
+  player.performAnimation(CRAFT_RUNES_ANIMATION);
+  Sounds.sendSound(player, Sound.CRAFT_RUNES);
+  player.getSkillManager().addExperiences(Skill.RUNECRAFTING, cores * core.xp);
+  pluginApi.emitCustomEvent("runecrafting:cores-bound", { player, itemId: core.itemId, cores, runeAmount });
   return true;
 }
 
@@ -679,11 +726,13 @@ function handleTalismanLocate(event) {
   }
 
   const direction = locateDirection(player, talisman.ruinX, talisman.ruinY);
+  // Live words: "The talisman pulls towards the south-west." (rsprox 83, tick 269, which also awards Leagues' locate task).
   player.sendMessage(
     direction
-      ? `The talisman pulls to the ${direction}.`
+      ? `The talisman pulls towards the ${direction.toLowerCase()}.`
       : "The talisman is having trouble pin-pointing the location."
   );
+  if (direction) pluginApi.emitCustomEvent("runecrafting:located", { player, itemId: event.itemId });
   return true;
 }
 
@@ -793,11 +842,21 @@ function handleEnterRuins({ player, objectId }) {
 function handleRuneEssenceTeleport(event) {
   const player = event.player;
   if (!hasCompletedRuneMysteries(player)) {
-    player.sendMessage("You need to complete Rune Mysteries before using this teleport.");
+    player.sendMessage(ESSENCE_REFUSAL);
     return true;
   }
   teleportToEssenceMine(player, event.npc);
   return true;
+}
+
+/**
+ * The transcripts write the chant as an overhead line before the teleport action; the cast says it
+ * itself, on one tick with the rest (rsprox 105338 tick 3662).
+ */
+function skipTranscriptChant(event) {
+  if (event.step?.presentation !== "overhead") return;
+  if (String(event.text).toLowerCase() !== ESSENCE_TELEPORT_LINE.toLowerCase()) return;
+  if (CHANTING_WIZARDS.has(event.definition?.getName?.())) event.skip = true;
 }
 
 /**
@@ -1030,13 +1089,13 @@ function handleDialogueAction(event) {
     const npcName = event.npc?.getCurrentDefinition?.(player)?.getName?.();
     if (npcName !== "Wizard Cromperty") return;
     if (!hasCompletedRuneMysteries(player)) {
-      player.sendMessage("You need to complete Rune Mysteries before using this teleport.");
+      player.sendMessage(ESSENCE_REFUSAL);
     } else {
       teleportToEssenceMine(player, event.npc);
     }
   } else if (ESSENCE_TELEPORT_STEPS.has(event.stepId)) {
     if (!hasCompletedRuneMysteries(player)) {
-      player.sendMessage("You need to complete Rune Mysteries before using this teleport.");
+      player.sendMessage(ESSENCE_REFUSAL);
     } else {
       teleportToEssenceMine(player, event.npc);
     }
@@ -1195,6 +1254,7 @@ module.exports = {
 
     Pouches.attach(api);
     Combination.attach(api, { standIns });
+    ElementalAmulets.attach(api);
     Raiments.attach(api);
     DarkEssence.attach(api);
     BarkArmour.attach(api);
@@ -1209,6 +1269,7 @@ module.exports = {
     }
     api.onNpcInteraction("Mage of Zamorak", { Teleport: handleZamorakTeleport });
     api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+    api.onCustomEvent("npc-dialogue:line", skipTranscriptChant);
 
     for (const objectName of RIFT_OBJECT_NAMES) {
       api.onObjectInteraction(objectName, {

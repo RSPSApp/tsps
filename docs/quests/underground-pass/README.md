@@ -17,7 +17,7 @@ Rebuilt from the user's whole-quest capture "Underground Pass" (rev 243.1, one r
 What the capture lacks comes from the OSRS Wiki (the quest page, its quick guide and transcript, and
 the pages of its obstacles, items and NPCs); anything with neither source is marked **Ours** below.
 Dialogue is the "Underground Pass" page of npc-dialogues.json, aligned with the capture by
-osrsreboxed-db#192.
+osrsreboxed-db#192 and #194.
 
 ## State
 
@@ -61,7 +61,8 @@ osrsreboxed-db#192.
 - Kamen's overhead "Hic!" cadence (t5176, no trigger source).
 - The quest-tracking varps (last started/completed quest ids) are not sent by the quest runtime for any quest.
 - Logging out in the first 2 ticks of a lair-bridge fall skips the fall's damage.
-- Ours: a lost Iban's staff that Koftik replaces drops at the player's feet when the pack is full.
+- Ours: a lost Iban's staff that Koftik replaces (the broken staff, Wiki) drops at the player's feet when the pack is full.
+- Ours: the shortcut gate's 50 Thieving refusal line, and rockpile 3307 and cave 3224's landings (the old plugin's).
 - The eastward rope swing 23123 (only its line is known).
 
 ## Findings

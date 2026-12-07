@@ -16,7 +16,7 @@ import type { SdMapData } from "../../loader/SdMapData";
 import { MAX_TEXTURES, RENDER_CONSTANTS } from "../../render/constants";
 import { GPU_SHADER_STAGE, SCENE_DEPTH_FORMAT, SCENE_UNIFORM_BYTES } from "../bindings";
 import { resolveWebGPURenderDistance } from "../frameConfig";
-import { createScenePipeline, withSampleCount } from "../multisample";
+import { createScenePipeline, withSampleCount, type ScenePipeline } from "../multisample";
 import type { WebGPUMapSquare } from "../WebGPUMapSquare";
 import type { WebGPURenderer } from "../WebGPURenderer";
 import type { WorldResources } from "../WorldResources";
@@ -74,7 +74,7 @@ const ACTOR_GEOMETRY_CACHE_ENTRIES = 2048;
 
 interface ActorDrawItem {
     /** The base pipeline; extended/depth twins are looked up from it. */
-    pipeline: GPURenderPipeline;
+    pipeline: ScenePipeline;
     geometry: GpuGeometry;
     entry: number;
     priorityPass?: boolean;
@@ -139,15 +139,15 @@ export class WebGPUActors {
     private actorUniformLayout?: GPUBindGroupLayout;
     private actorDataLayout?: GPUBindGroupLayout;
     /** Base pipelines per kind: [opaque, alpha]. Draw items record the base pipeline. */
-    private readonly pipelines = new Map<ActorKind, [GPURenderPipeline, GPURenderPipeline]>();
+    private readonly pipelines = new Map<ActorKind, [ScenePipeline, ScenePipeline]>();
     /** Base pipeline -> its scene-extension twin and depth twin (see ../sceneExtension.ts). */
     private readonly variants = new Map<
-        GPURenderPipeline,
-        { extended: GPURenderPipeline; depth?: GPURenderPipeline }
+        ScenePipeline,
+        { extended: ScenePipeline; depth?: ScenePipeline }
     >();
-    private posePipelines = new Set<GPURenderPipeline>();
+    private posePipelines = new Set<ScenePipeline>();
     /** Base player pipeline -> the same vertex stage writing a coverage mask (Shader Effects aura). */
-    private readonly maskPipelines = new Map<GPURenderPipeline, GPURenderPipeline>();
+    private readonly maskPipelines = new Map<ScenePipeline, GPURenderPipeline>();
     private maskPipelineLayout?: GPUPipelineLayout;
     /** The base actor shader modules ([opaque, alpha]); they already hold the mask fragment entry. */
     private readonly baseModules: (GPUShaderModule | undefined)[] = [undefined, undefined];
@@ -157,9 +157,9 @@ export class WebGPUActors {
      * museum lizard's opaque NPC mesh, and translucent graphics that mix priorities (r241
      * Model's depthSorted mode).
      */
-    private readonly priorityPasses = new Map<GPURenderPipeline, {
-        base: [GPURenderPipeline, GPURenderPipeline];
-        extended?: [GPURenderPipeline, GPURenderPipeline];
+    private readonly priorityPasses = new Map<ScenePipeline, {
+        base: [ScenePipeline, ScenePipeline];
+        extended?: [ScenePipeline, ScenePipeline];
     }>();
     /** This frame's GPU actor poses: pose key -> pose texture row, packed into poseUpload. */
     private readonly poseRows = new Map<string, ActorPose>();
@@ -300,15 +300,23 @@ export class WebGPUActors {
             { kind: "projectile", stride: ACTOR_VERTEX_STRIDE, cullMode: "none" },
             { kind: "player", stride: ACTOR_VERTEX_STRIDE, cullMode: "back" },
         ];
+        const actorModules = new Map<string, GPUShaderModule>();
         const createPipelines = (alpha: boolean, mode: Mode, priorityPass?: "color" | "depth") => {
             const depth = mode === "depth";
-            const module = createActorShaderModule(device, {
-                alpha,
-                ext: mode === "base" ? undefined : extension!.shaders,
-                depth,
-            });
+            // The painter passes have the shader of the pass they split: sharing the module lets
+            // them share one compile (../multisample.ts).
+            const moduleKey = `${alpha}|${mode}`;
+            let module = actorModules.get(moduleKey);
+            if (!module) {
+                module = createActorShaderModule(device, {
+                    alpha,
+                    ext: mode === "base" ? undefined : extension!.shaders,
+                    depth,
+                });
+                actorModules.set(moduleKey, module);
+            }
             if (mode === "base" && !priorityPass) this.baseModules[alpha ? 1 : 0] = module;
-            const out = new Map<ActorKind, GPURenderPipeline>();
+            const out = new Map<ActorKind, ScenePipeline>();
             for (const { kind, stride, cullMode } of KINDS) {
                 // Painter passes: opaque NPCs (the lizard) and translucent graphics only.
                 if (priorityPass && kind !== (alpha ? "gfx" : "npc")) continue;
@@ -374,7 +382,7 @@ export class WebGPUActors {
             const extended = extendedPipelineLayout ? createPipelines(alpha, "extended") : undefined;
             const depth = extendedPipelineLayout && world.depthPipelines ? createPipelines(alpha, "depth") : undefined;
             for (const [kind, pipeline] of base) {
-                const pair = this.pipelines.get(kind) ?? ([] as unknown as [GPURenderPipeline, GPURenderPipeline]);
+                const pair = this.pipelines.get(kind) ?? ([] as unknown as [ScenePipeline, ScenePipeline]);
                 pair[alpha ? 1 : 0] = pipeline;
                 this.pipelines.set(kind, pair);
                 if (extended) this.variants.set(pipeline, { extended: extended.get(kind)!, depth: depth?.get(kind) });
@@ -392,7 +400,7 @@ export class WebGPUActors {
 
         this.priorityPasses.clear();
         for (const [kind, alpha] of [["npc", false], ["gfx", true]] as const) {
-            const passes = (mode: "base" | "extended"): [GPURenderPipeline, GPURenderPipeline] => [
+            const passes = (mode: "base" | "extended"): [ScenePipeline, ScenePipeline] => [
                 createPipelines(alpha, mode, "color").get(kind)!,
                 createPipelines(alpha, mode, "depth").get(kind)!,
             ];
@@ -1171,7 +1179,7 @@ export class WebGPUActors {
             if (!posed) continue;
             if (posed.logicalHeight !== undefined) client.playerEcs.setAnimatedHeight(pid, posed.logicalHeight);
             const timeLoaded = map.timeLoaded;
-            const passes: [GpuGeometry | undefined, ActorDrawItem[], GPURenderPipeline][] = [
+            const passes: [GpuGeometry | undefined, ActorDrawItem[], ScenePipeline][] = [
                 [
                     this.geometry?.getOrCreate(`p:${posed.key}|o`, posed.opaqueVertices, posed.opaqueIndices, posed.opaqueLabels),
                     state.opaque,

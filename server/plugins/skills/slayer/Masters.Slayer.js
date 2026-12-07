@@ -108,6 +108,8 @@ function waitingElsewhere(player, master) {
  */
 function offersChoice(player, master) {
   if (Tasks.current(player) || waitingElsewhere(player, master) || !Tasks.meetsMaster(player, master)) return false;
+  // Ours: a partnered player gets the shared assignment instead; content's choice of tasks is one player's.
+  if (Tasks.partnered(player)) return false;
   return Offer.offerFor(player, master) != null;
 }
 
@@ -120,6 +122,12 @@ function offerLater(player, master, npcId) {
 function offerChoice(player, master, definition, npcId) {
   if (!Tasks.meetsMaster(player, master)) {
     say(player, definition, tooWeak(master));
+    return;
+  }
+  // A new roll waits while a partner who would share it still has a task (Partner.Slayer.js).
+  const refused = Choice.pending(player) ? null : Tasks.partnerFor(player, master).refused;
+  if (refused) {
+    say(player, definition, refused);
     return;
   }
   if (!Choice.open(player, master, npcId)) {
@@ -442,7 +450,15 @@ function action(request) {
   if (step?.type === "missing" && player.getAttribute(REPLACE_ATTRIBUTE) === master.id) {
     player.setAttribute(REPLACE_ATTRIBUTE, null);
     request.handled = true;
-    const line = replaceTask(player, master);
+    // Asked before the held task goes, so a partner refusal (or the warning), or too few tasks both
+    // partners can do, leaves it and the streak in place (review of PR #7111, finding 1).
+    const gate = Tasks.partnerFor(player, master);
+    const refused = gate.refused ?? (gate.partner ? Tasks.partnerShortfall(player, master, gate.partner) : null);
+    if (refused) {
+      request.steps = [{ npc: refused }];
+      return;
+    }
+    const line = replaceTask(player, master, gate);
     if (line) request.steps = Tasks.current(player) ? [{ npc: line }, afterTaskMenu(player, master)] : [{ npc: line }];
     else {
       request.end = true;
@@ -531,14 +547,18 @@ function findOption(steps, text) {
  * Turael/Aya replace a task from another master's list; the held task's streak resets (Wiki, Slayer
  * reward point: changing a Krystilia task "will only reset your Wilderness Slayer task streak").
  */
-function replaceTask(player, master) {
+function replaceTask(player, master, gate = Tasks.partnerFor(player, master)) {
+  // A partner refusal or too few shared tasks: said before anything is cleared, so the held task and
+  // streak stay (review of PR #7111, finding 1).
+  const refused = gate.refused ?? (gate.partner ? Tasks.partnerShortfall(player, master, gate.partner) : null);
+  if (refused) return refused;
   const held = Tasks.current(player);
   const wilderness = held != null && Data.get().masters.get(held.masterId)?.wilderness === true;
   Tasks.clear(player);
   State.setVarbit(player, wilderness ? "slayer_wilderness_tasks_completed" : "slayer_tasks_completed", 0);
   // Null when content offers a choice instead (the caller shows it).
   if (offersChoice(player, master)) return null;
-  const result = Tasks.assign(player, master);
+  const result = Tasks.assign(player, master, Math.random, gate);
   return result.line ?? result.refused;
 }
 

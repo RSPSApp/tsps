@@ -4,7 +4,8 @@
     "rules": "https://oldschool.runescape.wiki/w/Entrana#Rules",
     "notes": "https://oldschool.runescape.wiki/w/Banker%27s_Note_%28Trailblazer_Reloaded_League%29#Strategy",
     "ids": "Exact cache item names resolve every unnoted variant at runtime; equipment slots/bonuses come from active cache. Exceptions do not match arbitrary robe/cape substrings.",
-    "deviousMinds": "https://oldschool.runescape.wiki/w/Devious_Minds#A_gift_for_Entrana"
+    "deviousMinds": "https://oldschool.runescape.wiki/w/Devious_Minds#A_gift_for_Entrana",
+    "supplyCrate": "https://oldschool.runescape.wiki/w/Transcript:Monk_of_Entrana?oldid=15294628 (\"If the player has a supply crate:\")"
   },
   "allowedNames": [
     "3rd Age cloak",
@@ -165,6 +166,7 @@
   ],
   "supplyNames": [
     "Extra supply crate",
+    "Supply crate",
     "Spoils of war",
     "Forgotten lockbox"
   ],

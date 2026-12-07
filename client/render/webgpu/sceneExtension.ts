@@ -106,6 +106,12 @@ export interface WebGPUSceneFrameTargets {
     depthView: GPUTextureView;
     /** The frame's swapchain view; write the composited image here exactly once. */
     canvasView: GPUTextureView;
+    /**
+     * Whether this frame's world pass drew the world. False at the title screen, and in game
+     * while the scene pipelines still compile (../multisample.ts): `beforeScene` has not run
+     * then and the targets hold only the clear colour, so nothing may be drawn onto the world.
+     */
+    worldDrawn: boolean;
 }
 
 export interface WebGPUSceneExtension {

@@ -1,9 +1,10 @@
 /**
  * Using one ingredient on another: flour and water into the four doughs, pastry dough into a pie
- * dish, the pie fillings and part pies, the pizza steps and toppings, and the bowl foods chopped
- * with a knife and mixed for the potato toppings and kebabs. Recipes, levels and XP
- * are the Wiki's (plugins/skills/data/cooking.json); the menus, lines and timing are from rsprox
- * captures (recordings 75, 564, 1858). None of these steps plays an animation or sound.
+ * dish, the pie fillings and part pies, the pizza steps and toppings, the chocolate cake, and the
+ * bowl foods chopped with a knife and mixed for the potato toppings and kebabs. Recipes, levels and
+ * XP are the Wiki's (plugins/skills/data/cooking.json); the menus, lines and timing are from rsprox
+ * captures (recordings 75, 564, 1858); no capture shows the chocolate cake, which takes the toppings'
+ * timing and Lost City's line. None of these steps plays an animation or sound.
  */
 const Common = require("./Common.Cooking");
 const FreeToPlay = require("../../modes/FreeToPlay.plugin");

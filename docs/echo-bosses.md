@@ -1,4 +1,13 @@
-# Leagues VI Echo bosses
+# Leagues V and VI Echo bosses
+
+**Raging Echoes (Leagues V)** runs the same encounters, orbs and kill counts for the eight bosses the
+two leagues share (`plugins/modes/echobosses/Leagues.EchoBosses.js` says which league has which
+orb); its tasks are "Kill N unique Echo bosses" and "Kill 25 / 75 Echo bosses". Not yet for it: its
+own Echo equipment (the Drygore blowpipe, the dogsword and the rest are different items from
+Demonic Pacts', so no equipment drops in Raging Echoes yet), Sol Heredit's Echo (Varlamore), and the
+Raging Echoes stats and models where they differ (the cache carries only Demonic Pacts' Echo stubs, so
+the Echoes look and fight as Demonic Pacts' do).
+
 
 A Demonic Pacts League (Leagues VI) character carrying a region's Echo orb is asked at the
 boss's entrance whether to fight its Echo. Yes starts a private encounter with that boss's

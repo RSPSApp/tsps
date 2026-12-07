@@ -160,8 +160,20 @@ test("the Corrupted Gauntlet's chest rolls the Tirannwn orb (1/15); the normal G
 test("no orbs for a main character, another league, or another NPC", () => {
   Math.random = () => 0;
   assert.deepEqual(kill(character("main", "main"), "Cerberus", 1), []);
-  assert.deepEqual(kill(character("echoes", "league", 5), "Cerberus", 1), []);
+  assert.deepEqual(kill(character("reloaded", "league", 4), "Cerberus", 1), []);
   assert.deepEqual(kill(character("other"), "Hellhound", 1), []);
+});
+
+test("Raging Echoes has the same regional orbs, but not Amoxliatl's, which is Demonic Pacts' Varlamore Echo", () => {
+  Math.random = () => 0;
+  const echoes = character("echoes-orbs", "league", 5);
+  const cerberus = kill(echoes, "Cerberus", 1);
+  assert.equal(cerberus.length, 1);
+  assert.equal(cerberus[0].itemId, ORB().ASGARNIA_ECHO_ORB);
+  const amoxliatl = emit("npc-drops:add", { player: echoes, npc: npc("Amoxliatl", core.NpcIdentifiers.AMOXLIATL), npcId: core.NpcIdentifiers.AMOXLIATL, drops: [] }).drops;
+  assert.deepEqual(amoxliatl, []);
+  const pacts = emit("npc-drops:add", { player: character("pacts-orbs"), npc: npc("Amoxliatl", core.NpcIdentifiers.AMOXLIATL), npcId: core.NpcIdentifiers.AMOXLIATL, drops: [] }).drops;
+  assert.equal(pacts.length, 1);
 });
 
 test("carrying the orb, the entrance asks first: No enters as usual; Yes with no Echo fight to start is refused", () => {

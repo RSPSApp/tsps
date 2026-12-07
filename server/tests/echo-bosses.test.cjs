@@ -22,8 +22,8 @@ function pluginApi() {
     getPluginConfig: (key, fallback) => config.has(key) ? config.get(key) : fallback,
     emitCustomEvent: (name, event) => events.push({ name, event }) };
 }
-function leaguePlayer(name, { orb = true } = {}) {
-  const attributes = new Map([['league:type', 6]]);
+function leaguePlayer(name, { orb = true, league = 6 } = {}) {
+  const attributes = new Map([['league:type', league]]);
   return { name, getProfile: () => 'league', getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     isRegistered: () => true, getHitpoints: () => 99, getInventory: () => ({ contains: () => orb }) };
 }
@@ -232,4 +232,30 @@ test('Loot counts completions, remembers what was received and delivers through 
   player.setAttribute(Loot.LOOT_ATTRIBUTE, { version: 2 });
   assert.deepEqual(Loot.complete({ player, boss: 'cerberus', npcs: [] }), { success: false }, 'a malformed save is never overwritten');
   assert.equal(ItemIdentifiers.COINS > 0, true);
+});
+
+test("Raging Echoes: the shared Echoes run, credit and count toward its own tasks; Amoxliatl's is Demonic Pacts' only; no Pacts equipment drops", () => {
+  const Progress = require('../plugins/modes/echobosses/Progress.EchoBosses');
+  const api = pluginApi(); Actors.attach(api); Loot.attach(api); Sessions.attach(api); Progress.attach(api);
+  const player = leaguePlayer('EchoRagingEchoes', { league: 5 });
+  Object.assign(player, { sendMessage() {}, getPacketSender: () => ({ sendVarbit() {} }) });
+  const claim = { player, boss: 'cerberus', token: null };
+  Sessions.claim(claim);
+  assert.ok(claim.token, 'a Raging Echoes character with the orb may fight the Echo');
+  const amoxliatl = { player, boss: 'amoxliatl', token: null };
+  Sessions.release({ player, token: claim.token });
+  Sessions.claim(amoxliatl);
+  assert.equal(amoxliatl.token, null, "Amoxliatl's Echo is Demonic Pacts'");
+  const again = { player, boss: 'cerberus', token: null };
+  Sessions.claim(again);
+  const npc = spawn('cerberus_attacking');
+  Sessions.configure({ player, boss: 'cerberus', role: 'boss', npc, token: again.token, configured: false });
+  const done = { player, boss: 'cerberus', token: again.token, npcs: [npc], location: npc.getLocation() };
+  Sessions.completed(done);
+  assert.equal(done.completed, true);
+  const credited = events.find(row => row.name === 'echo-boss:credited').event;
+  Progress.credited(credited);
+  const completes = events.filter(row => row.name === 'league:complete-task').map(row => row.event.id);
+  assert.deepEqual(completes, ['kill-1-unique-echo-boss'], "Raging Echoes' own task names, not Demonic Pacts'");
+  assert.equal(events.some(row => row.name === 'npc-drops:roll'), false, "Demonic Pacts' equipment table is not rolled for it");
 });

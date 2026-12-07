@@ -14,6 +14,10 @@
  * destroying an item never restarts its guarantee.
  */
 const variants = require("../../../data/definitions/npc-encounter-variants.json");
+const League = require("../league/Common.LeagueMode");
+
+/** The league whose Echo equipment the table holds (Demonic Pacts'); Raging Echoes' is its own items, not here yet. */
+const EQUIPMENT_LEAGUE = 6;
 
 const LOOT_ATTRIBUTE = "echo-boss:loot";
 const BOSS_RARE_MULTIPLIER_CONFIG = "NpcDrops:bossRareMultiplier";
@@ -83,7 +87,7 @@ function complete(event, random = Math.random) {
   const state = stateOf(event.player);
   if (!state) return { success: false };
   const killCount = Math.min(MAX_COUNT, (state.kills[event.boss] ?? 0) + 1);
-  const drops = rollUniques(event.boss, killCount, state.received, random);
+  const drops = League.leagueOf(event.player) === EQUIPMENT_LEAGUE ? rollUniques(event.boss, killCount, state.received, random) : [];
   const received = { ...state.received };
   for (const drop of drops) received[drop.key] = true;
   event.player.setAttribute(LOOT_ATTRIBUTE, { version: 1, kills: { ...state.kills, [event.boss]: killCount }, received });

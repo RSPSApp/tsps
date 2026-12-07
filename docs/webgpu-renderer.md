@@ -139,8 +139,12 @@ traces of Chrome on Windows, D3D12, categories `gpu`, `gpu.dawn`.)
 - Pipelines with one shader share one compile: the punch pipelines use their twin's shader
   module, the actor painter passes the module of the pass they split, and pipelines of the
   same module and entry points compile one after another, the later ones from Chrome's cache.
-- Not covered: the 117 HD post-process pipelines (bloom, SSAO, tone map, depth of field, sky,
-  clutter) and the small overlay ones are still made with `createRenderPipeline`.
+- A frame that skipped the world says so: `WebGPUSceneFrameTargets.worldDrawn` is false, the
+  117 HD grass is not drawn onto it, and it is not kept as the held scene.
+- Not covered: the 117 HD post-process pipelines and the small overlay ones are still made
+  with `createRenderPipeline`. With 117 HD on, the tone map, SSAO and bloom pipelines (and the
+  MSAA depth resolve) are built at the title screen: seven pipelines, about 0.2 s on a cold
+  cache, in one 224 ms GPU-thread task. Depth of field, sky and clutter were not measured.
 
 ## Stages
 

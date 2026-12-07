@@ -1311,10 +1311,13 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 depthTexture: this.depthTexture!,
                 depthView: this.depthView!,
                 canvasView,
+                worldDrawn: drawScene,
             });
         }
 
-        if (playerSquareReady) {
+        // Only a frame that drew the world is worth holding: while the scene pipelines compile
+        // the canvas has the interface over the clear colour.
+        if (playerSquareReady && drawScene) {
             (this.heldScene ??= new WebGPUHeldScene(this.device)).maybeSnapshot(
                 encoder,
                 canvasTexture,

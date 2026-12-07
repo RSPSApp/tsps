@@ -42,14 +42,18 @@ staff) was not recorded anywhere and follows the Wiki and Quest Helper.
   and a stumble back (anim 846); worn, a walk-over gate with `grate_open` (69), shut two ticks later.
 - **Fire Warrior (ticks 1353-1444):** camera move to 2641,9868,1000 and look at the door, then pan
   to him as he arrives in smoke; his first line two ticks on, "Amitus" and the fire blast a tick
-  later, the knock-back at +6, the camera reset at +9. He casts nothing while the scene plays. Only
+  later, the knock-back at +6, the camera reset at +9. He casts nothing while the scene plays, nor
+  afterwards until the player attacks him or answers "A mighty hero!" (Wiki walkthrough; player's
+  attack 1370, first cast 1374; 1838 and 1842 in recording 1002171). Only
   ice arrows hurt him; any other attack is refused with "Your puny weapons do nothing against me
   human! ..." (tick 1431).
 - **Wall to the Guardians (ticks 1939-1943):** secretdoor2 1597 at 2643,9892, Push: inviswall on its
   tile, inactivesecretdoor2 on the tile north, `scrape` (2410), the player steps over, the wall is
   back two ticks later.
 - **Guardians (ticks 2213-2519):** the holy water line is a message box (2496); "The guardian has
-  given you a pendant." an objectbox with the pendant (2519).
+  given you a pendant." an objectbox with the pendant (2519), dropped on the floor when the
+  inventory is full (Wiki). After the quest (Wiki, not recorded) a Guardian replaces a helper's lost
+  pendant and attacks a player who sided with Lucien.
 - **Lucien's death (ticks 3164-3173):** counted from hitpoints 0 (T): his line at T+1, held with no
   continue; at T+3 the smoke puff (animation 804, a smokepuff graphic on his tile and the smokepuff
   area sound, range 10); gone, and the line continuable, at T+7; the quest completes at

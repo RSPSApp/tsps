@@ -24,6 +24,7 @@ const Pouches = require("./runecrafting/Pouches.Runecrafting");
 const Combination = require("./runecrafting/Combination.Runecrafting");
 const ElementalAmulets = require("./runecrafting/ElementalAmulets.Runecrafting");
 const Raiments = require("./runecrafting/Raiments.Runecrafting");
+const BloodEssence = require("./runecrafting/BloodEssence.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
 let RUINS;
@@ -470,7 +471,9 @@ function craftOurania(player) {
   }
   // The raiments' bonus runes, a share of each colour's base runes and no XP (Wiki: Ourania Altar).
   for (const [rune, entry] of crafted) {
-    const bonus = Raiments.bonusRunes(player, entry.essence);
+    const blood = BloodEssence.roll(player, rune.runeId, entry.essence);
+    BloodEssence.spend(player, blood);
+    const bonus = Raiments.bonusRunes(player, entry.essence) + blood.amount;
     if (bonus <= 0) continue;
     inventory.addItem(new Item(rune.runeId, bonus));
     entry.runeAmount += bonus;
@@ -596,8 +599,10 @@ function handleCraftRunes(event) {
   const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
   const plan = [];
   // The raiments' bonus runes (no XP) come with the first stack, rolled once for the whole craft.
-  let bonus = Raiments.bonusRunes(
-    player, essenceIds.reduce((sum, essenceId) => sum + essenceCount(preview, essenceId), 0) * amountPerEssence);
+  const essences = essenceIds.reduce((sum, essenceId) => sum + essenceCount(preview, essenceId), 0);
+  // The active blood essence's extra blood runes, charged once the craft goes through.
+  const blood = BloodEssence.roll(player, runeData.runeId, essences);
+  let bonus = Raiments.bonusRunes(player, essences * amountPerEssence) + blood.amount;
   const bonusRunes = bonus;
   for (const essenceId of essenceIds) {
     // Simulate each complete input stack in order: its freed slot can hold the runes.
@@ -627,6 +632,7 @@ function handleCraftRunes(event) {
   }
 
   if (craftedEssence > 0) {
+    BloodEssence.spend(player, blood);
     player.performGraphic(CRAFT_RUNES_GRAPHIC);
     player.performAnimation(CRAFT_RUNES_ANIMATION);
     Sounds.sendSound(player, Sound.CRAFT_RUNES);
@@ -1256,6 +1262,7 @@ module.exports = {
     Combination.attach(api, { standIns });
     ElementalAmulets.attach(api);
     Raiments.attach(api);
+    BloodEssence.attach(api);
     DarkEssence.attach(api);
     BarkArmour.attach(api);
     api.onCustomEvent("runecrafting:altar-rune", answerAltarRune);

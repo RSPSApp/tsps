@@ -1445,3 +1445,10 @@ test("building a Gold sink completes 'Build a Gold Sink'; another sink does not 
   emit("construction:furniture-built", { player, key: "GOLD_SINK" });
   assert.ok(completed(player).includes("build-a-gold-sink"));
 });
+
+test("spending a blood essence's last charge completes 'Fully deplete a Blood Essence' (Trailblazer Reloaded)", () => {
+  const player = character("bloodessence");
+  assert.ok(!completed(player).includes("fully-deplete-a-blood-essence"));
+  emit("runecrafting:blood-essence-depleted", { player });
+  assert.ok(completed(player).includes("fully-deplete-a-blood-essence"));
+});

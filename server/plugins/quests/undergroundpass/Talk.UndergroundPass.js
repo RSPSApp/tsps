@@ -91,9 +91,9 @@ const STEP = Object.freeze({
   SIP: ["AohvL6", "52VkCl"], BURNS: ["oXUJYQ", "1F36O4"],
   KAMEN_FREE_ROOM: ["Hk4An_", "SpKAkM"], KAMEN_FREE_NO_ROOM: ["RibTsL", "pQkckP"],
   KAMEN_FREE_MISSING: "QTjJcV", KAMEN_FREE_GIVEN: "Vj8ttE", KAMEN_FREE_REFUSED: ["1WL-Yx", "EcMgXd"],
-  // The sale after the brew, then its copy under the "Well maybe a good meal?" menu (the Wiki's {{tact|above}}).
-  KAMEN_SALE_NO_ROOM: ["sZpzIc", "HmpTLZ"], KAMEN_SALE_NO_COINS: ["Wfkek9", "dgISVb"],
-  KAMEN_SALE_OK: ["SoqzZq", "BNFEFA"], KAMEN_SALE_GIVEN: ["W5Jrt0", "lMfS6o"],
+  // The sale after the brew; the "Well maybe a good meal?" menu reaches the same steps (osrsreboxed-db#194 anchors).
+  KAMEN_SALE_NO_ROOM: ["sZpzIc"], KAMEN_SALE_NO_COINS: ["Wfkek9"],
+  KAMEN_SALE_OK: ["SoqzZq"], KAMEN_SALE_GIVEN: ["W5Jrt0"],
   REGICIDE_NO_REQS: "eumAOL", REGICIDE_UNKNOWN: "Mw_lTN", REGICIDE_REQS: "JFOT5p", REGICIDE_YES: "W65Mvn",
   DISCIPLE_ATTACKS: "gLZYTX",
   CAT_CATSPEAK: "44HR14",

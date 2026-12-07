@@ -1518933,8 +1518933,25 @@
                           "text": "Without enough inventory space:",
                           "steps": [
                             {
-                              "type": "call",
-                              "branch": "fUU8Iw"
+                              "type": "line",
+                              "speaker": "Kamen",
+                              "text": "75 coins pleashe.",
+                              "speaker_ids": [
+                                4553,
+                                8942
+                              ]
+                            },
+                            {
+                              "type": "line",
+                              "speaker": "Kamen",
+                              "text": "You'll need to make some room in your inventory first.",
+                              "speaker_ids": [
+                                4553,
+                                8942
+                              ]
+                            },
+                            {
+                              "type": "end"
                             }
                           ],
                           "id": "sZpzIc"
@@ -1518944,8 +1518961,28 @@
                           "text": "Without enough coins:",
                           "steps": [
                             {
-                              "type": "call",
-                              "branch": "LSFkt5"
+                              "type": "line",
+                              "speaker": "Kamen",
+                              "text": "75 coins pleashe.",
+                              "speaker_ids": [
+                                4553,
+                                8942
+                              ]
+                            },
+                            {
+                              "player": "Oh dear, I haven't enough money..."
+                            },
+                            {
+                              "type": "line",
+                              "speaker": "Kamen",
+                              "text": "Sorry, I can't just give it away to anyone that walks past.",
+                              "speaker_ids": [
+                                4553,
+                                8942
+                              ]
+                            },
+                            {
+                              "type": "end"
                             }
                           ],
                           "id": "Wfkek9"
@@ -1519037,59 +1519074,14 @@
                       "text": "Okay then.",
                       "steps": [
                         {
-                          "type": "condition",
-                          "text": "Without enough inventory space:",
+                          "type": "jump",
+                          "id": "sElbe9",
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "fUU8Iw"
+                              "branch": "jump-fa94dfc0eadc0915"
                             }
-                          ],
-                          "id": "HmpTLZ"
-                        },
-                        {
-                          "type": "condition",
-                          "text": "Without enough coins:",
-                          "steps": [
-                            {
-                              "type": "call",
-                              "branch": "LSFkt5"
-                            }
-                          ],
-                          "id": "dgISVb"
-                        },
-                        {
-                          "type": "condition",
-                          "text": "With enough coins and inventory space:",
-                          "steps": [
-                            {
-                              "player": "Okay then."
-                            },
-                            {
-                              "type": "line",
-                              "speaker": "Kamen",
-                              "text": "75 coins pleashe.",
-                              "speaker_ids": [
-                                4553,
-                                8942
-                              ]
-                            },
-                            {
-                              "type": "message",
-                              "text": "The dwarf gives you some food.",
-                              "id": "lMfS6o"
-                            },
-                            {
-                              "type": "line",
-                              "speaker": "Kamen",
-                              "text": "Enjoy.",
-                              "speaker_ids": [
-                                4553,
-                                8942
-                              ]
-                            }
-                          ],
-                          "id": "BNFEFA"
+                          ]
                         }
                       ]
                     },
@@ -1519097,15 +1519089,13 @@
                       "text": "No thanks.",
                       "steps": [
                         {
-                          "player": "No thanks."
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "Kamen",
-                          "text": "Well come back any time.",
-                          "speaker_ids": [
-                            4553,
-                            8942
+                          "type": "jump",
+                          "id": "yITedy",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-8bf73b01d84e04b1"
+                            }
                           ]
                         }
                       ]
@@ -1521457,6 +1521447,120 @@
       ]
     },
     "branches": {
+      "jump-fa94dfc0eadc0915": [
+        {
+          "type": "condition",
+          "text": "Without enough inventory space:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Kamen",
+              "text": "75 coins pleashe.",
+              "speaker_ids": [
+                4553,
+                8942
+              ]
+            },
+            {
+              "type": "line",
+              "speaker": "Kamen",
+              "text": "You'll need to make some room in your inventory first.",
+              "speaker_ids": [
+                4553,
+                8942
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "sZpzIc"
+        },
+        {
+          "type": "condition",
+          "text": "Without enough coins:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Kamen",
+              "text": "75 coins pleashe.",
+              "speaker_ids": [
+                4553,
+                8942
+              ]
+            },
+            {
+              "player": "Oh dear, I haven't enough money..."
+            },
+            {
+              "type": "line",
+              "speaker": "Kamen",
+              "text": "Sorry, I can't just give it away to anyone that walks past.",
+              "speaker_ids": [
+                4553,
+                8942
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "Wfkek9"
+        },
+        {
+          "type": "condition",
+          "text": "With enough coins and inventory space:",
+          "steps": [
+            {
+              "player": "Okay then."
+            },
+            {
+              "type": "line",
+              "speaker": "Kamen",
+              "text": "75 coins pleashe.",
+              "speaker_ids": [
+                4553,
+                8942
+              ]
+            },
+            {
+              "type": "message",
+              "text": "The dwarf gives you some food.",
+              "id": "W5Jrt0"
+            },
+            {
+              "type": "line",
+              "speaker": "Kamen",
+              "text": "Enjoy.",
+              "speaker_ids": [
+                4553,
+                8942
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "SoqzZq"
+        }
+      ],
+      "jump-8bf73b01d84e04b1": [
+        {
+          "player": "No thanks."
+        },
+        {
+          "type": "line",
+          "speaker": "Kamen",
+          "text": "Well come back any time.",
+          "speaker_ids": [
+            4553,
+            8942
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ],
       "jump-59e1ff80760a33e2": [
         {
           "player": "Elves? I've never seen an elf before."
@@ -1522120,55 +1522224,6 @@
               ]
             }
           ]
-        }
-      ],
-      "fUU8Iw": [
-        {
-          "type": "line",
-          "speaker": "Kamen",
-          "text": "75 coins pleashe.",
-          "speaker_ids": [
-            4553,
-            8942
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Kamen",
-          "text": "You'll need to make some room in your inventory first.",
-          "speaker_ids": [
-            4553,
-            8942
-          ]
-        },
-        {
-          "type": "end"
-        }
-      ],
-      "LSFkt5": [
-        {
-          "type": "line",
-          "speaker": "Kamen",
-          "text": "75 coins pleashe.",
-          "speaker_ids": [
-            4553,
-            8942
-          ]
-        },
-        {
-          "player": "Oh dear, I haven't enough money..."
-        },
-        {
-          "type": "line",
-          "speaker": "Kamen",
-          "text": "Sorry, I can't just give it away to anyone that walks past.",
-          "speaker_ids": [
-            4553,
-            8942
-          ]
-        },
-        {
-          "type": "end"
         }
       ]
     }

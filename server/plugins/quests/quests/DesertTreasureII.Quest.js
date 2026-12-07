@@ -10,6 +10,7 @@ module.exports = function registerDesertTreasureII(api) {
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
   const PAGE = "Desert Treasure II - The Fallen Empire";
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
+  const { createJournal } = require("../dt2/Journal.DesertTreasureII");
   const WAR_ROOM_GOLEM_LOC = 49511; // Cache multiloc bases are the actual map objects.
   const WAR_ROOM_ALTAR_LOC = 49512;
   const DIGSITE_CREVICE_LOC = 49510; // Cache dt2_digsite_crevice multiloc has no generated constant.
@@ -4699,12 +4700,6 @@ module.exports = function registerDesertTreasureII(api) {
     spawned.delete(p);
   }
 
-  const CHAPTER_DONE_JOURNAL = {
-    vardorvis: "I returned Vardorvis' medallion to the Ancient Vault.",
-    leviathan: "I returned Perseriya's medallion to the Ancient Vault.",
-    sucellus: "I returned Sucellus' medallion to the Ancient Vault.",
-    whisperer: "I returned the Whisperer's medallion to the Ancient Vault.",
-  };
   const CHAPTER_RETURN_JOURNAL = {
     vardorvis: ["Return Vardorvis' medallion to its statue in the Ancient Vault."],
     leviathan: ["Return Perseriya's medallion to its statue in the Ancient Vault."],
@@ -4820,40 +4815,41 @@ module.exports = function registerDesertTreasureII(api) {
     if (progress === 16) return ["Climb over the rocks into Vardorvis' ritual site and defeat him."];
     return ["Follow Kasonde's trail and defeat Vardorvis."];
   }
-  function buildJournal(player) {
-    const s = stage(player);
-    if (s >= S.COMPLETE) return ["<str>I found the Elder Horn and stopped Sliske.</str>", "", "<col=ff0000>QUEST COMPLETE!</col>"];
-    if (s >= S.FINALE) {
-      if (player.getAttribute(FINAL_WIGHTS_COMPLETE)) return ["Speak to Azzanadra as Sliske's plan concludes."];
-      if (player.getAttribute(FINAL_WIGHTS_STARTED)) return [`Defeat Sliske's four wights (${Math.min(4, (Number(player.getAttribute(FINAL_WIGHT_INDEX)) || 0) + 1)}/4).`];
-      if (player.getAttribute("desert-treasure-ii:final-cutscene-started")) return ["Descend into the vault and stop Sliske taking the Elder Horn."];
-      return ["Return to the Ancient Vault and speak to Asgarnia Smith."];
-    }
-    if (s === S.CHAPTERS) {
-      if (inLastMedallionTrial(player) && player.getAttribute(FINAL_FIGURE_DEFEATED)) {
-        return has(player, lastMedallion(player)) ? ["Take the last medallion back to the Ancient Vault."]
-          : ["Pick up the last medallion the Mysterious Figure dropped."];
-      }
-      if (inLastMedallionTrial(player) && player.getAttribute(FINAL_CELL_ACTIVE)) return journalLastMedallionCell(player);
-      if (inLastMedallionTrial(player)) return ["Take the last medallion back to the Ancient Vault."];
-      // Free order: every chapter shows its own state, in the Wiki's order.
-      const lines = [];
-      for (const key of CHAPTER_KEYS) {
-        if (lines.length) lines.push("");
-        if (chapterPlaced(player, key)) lines.push(`<str>${CHAPTER_DONE_JOURNAL[key]}</str>`);
-        else if (chapterFound(player, key)) lines.push(...CHAPTER_RETURN_JOURNAL[key]);
-        else lines.push(...CHAPTER_JOURNAL[key](player));
-      }
-      return lines;
-    }
-    if (s >= S.MACHINE) return ["Use the golem to learn the forgotten four's names."];
-    if (s >= S.GUARDIAN) return ["Search the military installation beneath the Digsite."];
-    if (s >= S.ROCKS) return ["Mine through the rocks and defeat the Ancient Guardian."];
-    if (s >= S.DIG) return ["Find Dr Banikan at the Digsite excavation."];
-    if (s >= S.VAULT) return ["Speak to Asgarnia Smith about the statues and plaque."];
-    if (s >= S.STARTED) return ["Inspect the four statues and plaque in the Ancient Vault."];
-    return ["I can start this quest by investigating the <col=800000>Ancient Vault</col> north-east of <col=800000>Nardah</col>."];
+  function finaleJournalLines(player) {
+    if (player.getAttribute(FINAL_WIGHTS_COMPLETE)) return ["Speak to Azzanadra as Sliske's plan concludes."];
+    if (player.getAttribute(FINAL_WIGHTS_STARTED)) return [`Defeat Sliske's four wights (${Math.min(4, (Number(player.getAttribute(FINAL_WIGHT_INDEX)) || 0) + 1)}/4).`];
+    if (player.getAttribute("desert-treasure-ii:final-cutscene-started")) return ["Descend into the vault and stop Sliske taking the Elder Horn."];
+    return ["Return to the Ancient Vault and speak to Asgarnia Smith."];
   }
+  function lastMedallionJournalLines(player) {
+    if (player.getAttribute(FINAL_FIGURE_DEFEATED)) {
+      return has(player, lastMedallion(player)) ? ["Take the last medallion back to the Ancient Vault."]
+        : ["Pick up the last medallion the Mysterious Figure dropped."];
+    }
+    if (player.getAttribute(FINAL_CELL_ACTIVE)) return journalLastMedallionCell(player);
+    return ["Take the last medallion back to the Ancient Vault."];
+  }
+  /** The chapters whose medallions are on their statues, in the order they were placed. */
+  function placementOrder(player) {
+    return medallionSlots(player).map(code => CHAPTER_KEYS.find(key => CHAPTERS[key].code === code))
+      .filter(key => key && chapterPlaced(player, key));
+  }
+  // Live's journal (rsprox 1703): see ../dt2/Journal.DesertTreasureII.js.
+  const { buildJournal } = createJournal({
+    S, CHAPTER_KEYS, CHAPTER_UNLOCKED, placementOrder,
+    // Arrows: stage and others are declared further down.
+    stage: (p) => stage(p), chapterValue: (p, key) => chapterValue(p, key),
+    chapterPlaced: (p, key) => chapterPlaced(p, key), chapterFound: (p, key) => chapterFound(p, key),
+    pursuerMeetings: (p) => pursuerMeetings(p),
+    smithIntroDone: (p) => stage(p) > S.STARTED || p.getAttribute(ATTR_SMITH_INTRO) === true,
+    vardorvisProgress: (p) => Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0,
+    lastChapter: (p) => lastChapter(p), inLastMedallionTrial: (p) => inLastMedallionTrial(p),
+    cellActive: (p) => p.getAttribute(FINAL_CELL_ACTIVE) === true,
+    figureDefeated: (p) => p.getAttribute(FINAL_FIGURE_DEFEATED) === true,
+    stepLines: (p, key) => (chapterFound(p, key) ? CHAPTER_RETURN_JOURNAL[key] : CHAPTER_JOURNAL[key](p)),
+    lastMedallionLines: lastMedallionJournalLines,
+    finaleLines: finaleJournalLines,
+  });
 
   // Old saves at stages 8-10 read as the open chapters until migrateChapterStage rewrites them.
   const chapterStage = (s) => (LEGACY_CHAPTER_STAGES[s] !== undefined ? S.CHAPTERS : s);
@@ -8989,7 +8985,7 @@ module.exports = function registerDesertTreasureII(api) {
 
   quest = registerQuest(api, {
     key: "desert_treasure_ii", name: "Desert Treasure II - The Fallen Empire", varpId: 3786, varbitId: 14862,
-    startedValue: S.STARTED, completionValue: S.COMPLETE, questPoints: 5, varbitValue: nativeProgress,
+    startedValue: S.STARTED, completionValue: S.COMPLETE, questPoints: 5, varbitValue: nativeProgress, journalAsSent: true,
     otherRewards: ["Ring of shadows", "Three ancient lamps", "Access to Vardorvis, the Leviathan, Duke Sucellus and the Whisperer"], buildJournal,
   });
   ["desert-treasure-ii:statues", CELLS_INSERTED, CELL_POSITIONS,

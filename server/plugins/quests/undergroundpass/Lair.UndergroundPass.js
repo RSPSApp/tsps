@@ -399,12 +399,13 @@ function register(api, common) {
     if (!common.has(player, ITEM.DOLL)) return common.message(player, "Nothing interesting happens.");
     common.message(player, "The three amulets glow red so you place them on the chest.");
     for (const id of ITEM.AMULETS) player.getInventory().delete(id, 1);
+    // The shadow is the amulets' price: set with them, so a logout before the box keeps it (sweep: split commit).
+    common.setBit(player, BIT.SHADOW);
     common.later(player, 1, () => {
       if (object) swapLoc(player, object, LOC.SHADOW_CHEST_OPEN, 9);
       common.sound(player, SOUND.chest_open);
     });
     common.later(player, 2, () => {
-      common.setBit(player, BIT.SHADOW);
       common.itemBox(player, ITEM.SHADOW, "The chest opens and inside you find a strange dark liquid. You pour it over the doll.");
     });
   }
@@ -608,6 +609,9 @@ function register(api, common) {
     });
   }
 
+  /** Players mid-throw, with what settles the ending if they log out before the landing. */
+  const throwing = new WeakMap();
+
   /** t5743-5761: the doll into the well, the temple falls, the player thrown below with the staff. */
   function dollIntoWell(player) {
     if (stage(player) >= STAGE.DOLL) return common.message(player, "Iban is already dead...");
@@ -625,17 +629,22 @@ function register(api, common) {
       common.fade(player, FADE.TO_BLACK);
     });
     common.later(player, 8, () => common.minimap(player, true));
-    common.later(player, 9, () => {
+    const ending = () => {
+      if (stage(player) >= STAGE.DOLL) return;
       common.advance(player, STAGE.DOLL);
       common.koftik(player, { end: 0, temple: 1, outside: 0 });
       const staff = new Item(ITEM.STAFF, 1);
       if (common.freeSlots(player) > 0) player.getInventory().add(staff);
       else api.getItemOnGroundManager?.()?.registerLocation(player, staff, at(IBAN_THROWN_TO)); // Ours
-    });
+    };
+    // The doll is gone at the throw, so a logout before the landing finishes the ending where it saves.
+    throwing.set(player, () => { ending(); common.moveTo(player, IBAN_THROWN_TO); });
+    common.later(player, 9, ending);
     common.later(player, 10, () => {
       heldBox(player, "You're thrown from the temple platform and down into the depths...");
       common.moveTo(player, IBAN_THROWN_TO);
       player.getPacketSender().sendCameraReset();
+      throwing.delete(player);
     });
     common.later(player, 15, () => {
       common.minimap(player, false);
@@ -707,6 +716,11 @@ function register(api, common) {
     if (request.objectId === LOC.WITCH_DOOR && request.player && witchDoor(request.player)) request.handled = true;
   });
   api.onItemOnObject(itemOnObject);
+  api.onPlayerLogout(({ player }) => {
+    const settle = throwing.get(player);
+    throwing.delete(player);
+    settle?.();
+  });
   api.onBeforeNpcInteraction(npcClicked);
   api.onItemAction(itemAction);
   api.onItemDropPolicy(dropCat);

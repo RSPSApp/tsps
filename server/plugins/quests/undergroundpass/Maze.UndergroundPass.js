@@ -104,7 +104,7 @@ const PASS_DOOR_TILE = [2370, 9718]; // the old route data's door tile: the way 
 const LEDGE_X = 2374;
 const LEDGE_NORTH = [2375, 9644];
 const LEDGE_SOUTH_Y = 9638;
-const FALL_DAMAGE = 5; // t2863 (ledge) and t3014 (bridge): both falls hit 5
+const FALL_DAMAGE = 5; // Ours: t2863 (ledge) and t3014 (bridge), both falls hit 5; no source gives a rule
 
 /** The paladins' spawned multinpcs (varbit 9128-9130 hides them once their badge is in the well) and their visible ids. */
 const PALADINS = [9210, 9211, 9212];
@@ -130,8 +130,8 @@ function register(api, common) {
   const ownsAnywhere = (player, itemId) => common.has(player, itemId)
     || (player.getEquipment?.().getItems?.() ?? []).some((item) => item?.getId?.() === itemId)
     || (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount?.(itemId) ?? 0) > 0);
-  const runSteps = (player, steps, object) => ObstacleRunner.run({ player, object }, steps.filter(Boolean),
-    { busyVarbit: true, keepAnimation: true });
+  const runSteps = (player, steps, object, options = {}) => ObstacleRunner.run({ player, object }, steps.filter(Boolean),
+    { busyVarbit: true, keepAnimation: true, ...options });
 
   // ---- crate ------------------------------------------------------------------------------
   /** t2415: the food is taken once (Wiki: Crate), as two salmon and two meat pies in an objectbox_double. */
@@ -347,6 +347,20 @@ function register(api, common) {
     npc?.setAttribute?.("upass.rolling", true);
     const roll = (dy) => npc && home && npc.moveTo(new Location(home.getX(), home.getY() + dy, home.getZ()));
     holdBox(player, TEXT.BOULDER_LEVER);
+    const pushed = () => {
+      if (common.stage(player) !== STAGE.WELL) return;
+      common.advance(player, STAGE.BOULDER);
+      common.koftik(player, { maze: 1, temple: 0 });
+      const tile = here(player);
+      common.moveTo(player, [tile.getX() - ROOM_SHIFT, tile.getY(), tile.getZ()]);
+    };
+    // The boulder is the world's: home again however the push ends (a logout or teleport mid-roll); a logout
+    // (completed by the runner's fast-forward) lands the player in the second room as the push does.
+    const settle = (completed) => {
+      if (npc && home) npc.moveTo(home);
+      npc?.setAttribute?.("upass.rolling", false);
+      if (completed && player.isLoggingOut?.()) pushed();
+    };
     runSteps(player, [
       { anim: SEQ.PICKUP },
       { wait: 1 },
@@ -361,10 +375,7 @@ function register(api, common) {
       { run: () => roll(4) },
       { wait: 1 },
       { run: () => {
-        common.advance(player, STAGE.BOULDER);
-        common.koftik(player, { maze: 1, temple: 0 });
-        const tile = here(player);
-        common.moveTo(player, [tile.getX() - ROOM_SHIFT, tile.getY(), tile.getZ()]);
+        pushed();
         common.sound(player, SOUND.smash_machine);
         if (npc && home) npc.moveTo(home);
         npc?.setAttribute?.("upass.rolling", false);
@@ -374,7 +385,7 @@ function register(api, common) {
         common.fade(player, FADE.FROM_BLACK);
         common.mesbox(player, TEXT.BOULDER_CRASH, closeFade);
       } },
-    ]);
+    ], undefined, { onFinish: settle });
   }
 
   /**
@@ -489,7 +500,7 @@ function register(api, common) {
         common.mesbox(player, TEXT.DOORS, closeFade);
         common.later(player, 4, () => api.emitCustomEvent("underground-pass:entered-lair", { player, first }));
       } },
-    ]);
+    ], undefined, { onFinish: (completed) => { if (completed && common.stage(player) < STAGE.LAIR) common.advance(player, STAGE.LAIR); } });
   }
 
   const inPaladinCamp = (location) => location && location.x >= 2400 && location.x <= 2440

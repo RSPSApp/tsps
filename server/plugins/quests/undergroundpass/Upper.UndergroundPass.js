@@ -552,7 +552,14 @@ function register(api, common) {
       } },
       { varbit: [BUSY, 0] },
       { tele: TILE.BRIDGE_WEST },
-    ]);
+    ], {
+      // A logout fast-forwards to the west bank: the stage goes with the landing.
+      onFinish: (completed) => {
+        if (!completed || common.stage(player) >= STAGE.BRIDGE) return;
+        common.advance(player, STAGE.BRIDGE);
+        common.koftik(player, { grid: 0 });
+      },
+    });
   }
 
   /** Wiki lines; Ours: the timing, the lever's down form and the bridge's fall played the other way. */
@@ -601,6 +608,13 @@ function register(api, common) {
   function ropeOnRock(player) {
     if (player.getLocation().getX() >= TILE.SWING_FROM[0]) return false;
     const success = Math.random() < swingChance(player);
+    let ropeTied = false;
+    const tieRope = () => {
+      if (ropeTied) return;
+      ropeTied = true;
+      player.getInventory().delete(ITEM.ROPE, 1);
+      player.getInventory().refreshItems();
+    };
     const steps = [
       { wait: 1 },
       { varbit: [BUSY, 1] },
@@ -612,8 +626,7 @@ function register(api, common) {
       { anim: SEQ.THROW_ROPE },
       { wait: 1 },
       { run: () => {
-        player.getInventory().delete(ITEM.ROPE, 1);
-        player.getInventory().refreshItems();
+        tieRope();
         swapLoc(LOC.ROCK_NO_ROPE, TILE.ROPE_ROCK, LOC.ROCK_WITH_ROPE, 4);
       } },
       { wait: 1 },
@@ -643,7 +656,8 @@ function register(api, common) {
         { varbit: [BUSY, 0] },
       );
     }
-    run(player, steps);
+    // A logout fast-forwards to the far side or the pit: the rope is spent either way.
+    run(player, steps, { onFinish: (completed) => { if (completed) tieRope(); } });
     return true;
   }
 
@@ -941,7 +955,13 @@ function register(api, common) {
       } },
       { varbit: [BUSY, 0] },
       { tele: TILE.WELL_LANDING },
-    ]);
+    ], {
+      onFinish: (completed) => {
+        if (!completed || common.stage(player) >= STAGE.WELL) return;
+        common.advance(player, STAGE.WELL);
+        common.koftik(player, { maze: 0, grid: 1 });
+      },
+    });
   }
 
   // ---- hooks -------------------------------------------------------------------------------------------

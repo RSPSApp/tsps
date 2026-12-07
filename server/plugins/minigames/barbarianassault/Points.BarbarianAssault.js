@@ -74,8 +74,9 @@ function upgradeRole(player, role) {
   addPoints(player, role, -cost);
   setLevel(player, role, level(player, role) + 1);
   player.sendMessage(`Your ${data.ROLE_LABEL[role]} level is now ${level(player, role)}.`);
-  // `barbarian-assault:role-levelled` { player, role, level } (a league's "Reach level 5 in any role").
-  api?.emitCustomEvent("barbarian-assault:role-levelled", { player, role, level: level(player, role) });
+  // `barbarian-assault:role-levelled` { player, role, level, lowest } (a league's "Reach level 5 in any role"; `lowest`,
+  // the least of the four roles' levels, for "in every role").
+  api?.emitCustomEvent("barbarian-assault:role-levelled", { player, role, level: level(player, role), lowest: Math.min(...data.ROLES.map((each) => level(player, each))) });
   return true;
 }
 

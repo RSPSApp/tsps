@@ -419,6 +419,11 @@ export class InputManager {
      */
     private touchTapReleaseAfterFrames: number = 0;
     private touchWidgetDragging = false;
+    /**
+     * This gesture may open the soft keyboard, so its default is kept: Safari 27 only opens the
+     * keyboard from the tap's click, and cancelling the touch suppresses that click.
+     */
+    private keyboardClickPending = false;
 
     // === Keyboard State ===
 
@@ -440,6 +445,13 @@ export class InputManager {
     keyEvents: { keyTyped: number; keyPressed: number; code: string; chatBlocked?: true }[] = [];
     /** At most one: WASD camera's (All Settings > Controls). */
     keyRemapper?: KeyRemapper;
+    /**
+     * The Key Remapping plugin's, used in place of `keyRemapper` while it is on. Keys pressed on the
+     * game are remapped before the side-panel hotkeys see them (onRemappedHotkey).
+     */
+    keyRemapping?: KeyRemapper;
+    /** The F-key and Esc hotkeys, for a key Key Remapping let through; true when they took it. */
+    onRemappedHotkey?: (event: KeyboardEvent) => boolean;
     /** OSRS key codes pressed this frame, for widget key-down listeners (if_setonkeydown). */
     keyDownCodes: number[] = [];
     /** OSRS key codes released this frame, for widget key-up listeners (if_setonkeyup). */
@@ -466,6 +478,13 @@ export class InputManager {
     onCanvasTouchStart?: (x: number, y: number) => TouchItemDrag;
     /** A stationary tap inside the real touchend event, where iOS permits keyboard focus. */
     onCanvasTouchTap?: (x: number, y: number) => void;
+    /**
+     * True when the gesture starting here can open the soft keyboard. Its touch default is kept
+     * so the browser delivers the compatibility click that Safari 27 requires for keyboard focus.
+     */
+    onCanvasTapKeepsDefault?: (x: number, y: number) => boolean;
+    /** The compatibility click of a keyboard tap (canvas coordinates), before any frame runs. */
+    onCanvasTapClick?: (x: number, y: number) => void;
     onCanvasTouchCancel?: () => void;
 
     // === Delta tracking for camera ===
@@ -539,6 +558,7 @@ export class InputManager {
         element.addEventListener("touchcancel", this.onTouchCancel, nonPassive);
         element.addEventListener("contextmenu", this.onContextMenu);
         element.addEventListener("focusout", this.onFocusOut);
+        element.addEventListener("click", this.onClick);
     }
 
     cleanUp() {
@@ -561,6 +581,7 @@ export class InputManager {
         this.element.removeEventListener("touchcancel", this.onTouchCancel);
         this.element.removeEventListener("contextmenu", this.onContextMenu);
         this.element.removeEventListener("focusout", this.onFocusOut);
+        this.element.removeEventListener("click", this.onClick);
         this.cancelRightGesture();
         this.removeDocumentGrab();
         this.touchAdapter.destroy();
@@ -719,9 +740,18 @@ export class InputManager {
         return () => this.keyHandlers.delete(handler);
     }
 
+    activeKeyRemapper(): KeyRemapper | undefined {
+        return this.keyRemapping ?? this.keyRemapper;
+    }
+
+    /** This key's hotkeys wait until it is remapped: Key Remapping is on and the game has the key. */
+    remapsBeforeHotkeys(event: KeyboardEvent): boolean {
+        return this.keyRemapping !== undefined && event.target === this.element;
+    }
+
     /** The key to process in place of `event`, or null when the remapper dropped it. */
     private remapKey(event: KeyboardEvent, down: boolean): KeyboardEvent | null {
-        const remapper = this.keyRemapper;
+        const remapper = this.activeKeyRemapper();
         if (!remapper) return event;
         const remapped = down ? remapper.remapKeyDown(event) : remapper.remapKeyUp(event);
         return remapped === undefined ? event : remapped;
@@ -943,6 +973,18 @@ export class InputManager {
      * Mouse button pressed - OSRS GameApplet.mousePressed
      */
     private onMouseDown = (event: MouseEvent) => {
+        // The compatibility mousedown of a keyboard tap would move focus back to the canvas and
+        // hide the keyboard; cancel its default and keep it out of the game. Only honour it in
+        // the synthetic-mouse window: a tap whose click never reached the canvas must not swallow
+        // a later real mouse press (iPad trackpad/mouse).
+        if (this.keyboardClickPending) {
+            if (!this.shouldSuppressSyntheticMouse()) {
+                this.keyboardClickPending = false;
+            } else {
+                event.preventDefault();
+                return;
+            }
+        }
         if (this.filterInput("mousePressed", event)) return;
         if (!this.element) return;
         if (this.shouldSuppressSyntheticMouse()) return;
@@ -1287,6 +1329,7 @@ export class InputManager {
         // Two-finger pinch gesture starts here, from game-surface fingers only.
         if (game.length === 2) {
             this.touchAdapter.onCancel();
+            this.keyboardClickPending = false;
             this.isPinching = true;
             const distance = this.getTouchDistance(game[0], game[1]);
             this.pinchStartDistance = distance;
@@ -1313,8 +1356,13 @@ export class InputManager {
         try {
             widgetDrag = this.onCanvasTouchStart?.(x, y) ?? false;
         } catch {}
+        let keepsDefault = false;
+        try {
+            keepsDefault = this.onCanvasTapKeepsDefault?.(x, y) ?? false;
+        } catch {}
+        this.keyboardClickPending = keepsDefault && widgetDrag === false;
         this.touchAdapter.onFingerDown(x, y, this.lastInputTimeMs, false, widgetDrag);
-        event.preventDefault();
+        if (!this.keyboardClickPending) event.preventDefault();
     };
 
     private onTouchMove = (event: TouchEvent) => {
@@ -1354,6 +1402,12 @@ export class InputManager {
         if (game.length === 1 && !this.isPinching) {
             const [x, y] = getMousePos(this.element, game[0]);
             this.touchAdapter.onFingerMove(x, y, this.lastInputTimeMs);
+            // A keyboard tap keeps the browser's default until it stops being a tap, so the
+            // browser can still deliver its click. Once it drags, cancel like any other touch.
+            if (this.keyboardClickPending) {
+                if (this.touchAdapter.isTapPending()) return;
+                this.keyboardClickPending = false;
+            }
         }
         event.preventDefault();
     };
@@ -1367,6 +1421,7 @@ export class InputManager {
         const game = this.gameTouches(event);
         if (this.isPinching && game.length < 2) {
             this.isPinching = false;
+            this.keyboardClickPending = false;
             this.pinchStartDistance = 0;
             this.lastPinchDistance = 0;
             // If one game finger remains, start a fresh one-finger gesture: it may orbit the camera,
@@ -1387,26 +1442,47 @@ export class InputManager {
         // (movement joystick) must not cancel an active camera drag or tap.
         const ended = Array.from(event.changedTouches).find((touch) => touch.target === this.element);
         if (ended && this.element) {
+            // Keep the default only for a keyboard tap: its compatibility click is what opens
+            // the keyboard in Safari 27, where focus from touchend alone does not.
+            const keepsDefault = this.keyboardClickPending && this.touchAdapter.isTapPending();
+            if (!keepsDefault) this.keyboardClickPending = false;
             const [x, y] = getMousePos(this.element, ended);
             this.touchAdapter.onFingerUp(x, y, this.lastInputTimeMs);
-        } else {
-            // Only a HUD finger lifted; the game gesture, if any, is untouched.
-            return;
+            // Reset touch scroll tracking (but keep velocity for momentum)
+            this.prevTouchY = -1;
+            this.prevTouchTime = 0;
+            // Note: touchScrollVelocityY is intentionally kept for momentum scrolling
+            if (!keepsDefault) event.preventDefault();
         }
-
-        // Reset touch scroll tracking (but keep velocity for momentum)
-        this.prevTouchY = -1;
-        this.prevTouchTime = 0;
-        // Note: touchScrollVelocityY is intentionally kept for momentum scrolling
-        event.preventDefault();
+        // Only a HUD finger lifted; the game gesture, if any, is untouched.
     };
 
     private onTouchCancel = (event: TouchEvent) => {
         this.touchAdapter.onCancel();
+        this.keyboardClickPending = false;
         this.isPinching = false;
         this.touchScrollVelocityY = 0;
         this.isTouchScrolling = false;
         event.preventDefault();
+    };
+
+    /**
+     * The compatibility click of a keyboard tap. Safari 27 shows the soft keyboard only for a
+     * focus made inside the click, not inside touchend, so this focuses before the next frame.
+     */
+    private onClick = (event: MouseEvent) => {
+        if (!this.keyboardClickPending || !this.element) return;
+        // A click outside the synthetic-mouse window is a later real press, not this tap's
+        // compatibility click: forget the pending tap rather than focusing the keyboard.
+        if (!this.shouldSuppressSyntheticMouse()) {
+            this.keyboardClickPending = false;
+            return;
+        }
+        this.keyboardClickPending = false;
+        const [x, y] = getMousePos(this.element, event);
+        try {
+            this.onCanvasTapClick?.(x, y);
+        } catch {}
     };
 
     private onContextMenu = (event: MouseEvent) => {
@@ -1420,13 +1496,17 @@ export class InputManager {
         this.setShiftHeld(event.shiftKey === true || event.keyCode === 16);
         // Read before remapping, so the Enter that ends typing still reaches the chat it sends.
         // The construction build menu (prioritizeChat) owns every key: nothing is remapped there.
-        const chatBlocked = !prioritizeChat && this.keyRemapper?.isChatInputBlocked() === true;
+        let chatBlocked = !prioritizeChat && this.activeKeyRemapper()?.isChatInputBlocked() === true;
+        const hotkeysWait = !prioritizeChat && this.remapsBeforeHotkeys(event);
         const remapped = prioritizeChat ? event : this.remapKey(event, true);
         if (!remapped) {
             event.preventDefault();
             return;
         }
         event = remapped;
+        if (hotkeysWait && this.onRemappedHotkey?.(event)) return;
+        // A character that opened the chat line ("/" with Key Remapping) is typed into it.
+        if (chatBlocked && event.key.length === 1) chatBlocked = this.activeKeyRemapper()?.isChatInputBlocked() === true;
         const tag = chatBlocked ? { chatBlocked: true as const } : undefined;
         if (this.filterInput("keyPressed", event)) return;
         event.preventDefault();
@@ -1502,6 +1582,8 @@ export class InputManager {
     };
 
     private onKeyUp = (event: KeyboardEvent) => {
+        // Shift is read from the raw key, as on press.
+        if (event.keyCode === 16) this.setShiftHeld(false);
         // A remapped key is released as the key it was pressed as.
         const remapped = this.remapKey(event, false);
         if (!remapped) {
@@ -1512,12 +1594,18 @@ export class InputManager {
         // Consuming a release must not leave native camera, modifier or CS2 keys held.
         const keyCode = event.keyCode;
 
-        // Clear shift state
-        if (keyCode === 16) {
-            // VK_SHIFT
-            this.setShiftHeld(false);
-        }
+        this.releaseKey(keyCode, event.code);
 
+        if (this.filterInput("keyReleased", event)) return;
+        event.preventDefault();
+        this.idleTime = 0;
+        this.lastInputTimeMs = this.nowMs();
+
+        for (const handler of this.keyHandlers) if (handler.onKeyUp?.(event)) return;
+    };
+
+    /** Stops holding a key, for the camera, Ctrl and the cache's key-up listeners. */
+    releaseKey(keyCode: number, code: string): void {
         const osrsKeyCode = toOsrsKeyCode(keyCode);
         if (osrsKeyCode !== -1) {
             if (osrsKeyCode > 0 && osrsKeyCode < 128) {
@@ -1529,16 +1617,8 @@ export class InputManager {
             }
             this.keyUpCodes.push(osrsKeyCode);
         }
-
-        this.keys.delete(event.code);
-
-        if (this.filterInput("keyReleased", event)) return;
-        event.preventDefault();
-        this.idleTime = 0;
-        this.lastInputTimeMs = this.nowMs();
-
-        for (const handler of this.keyHandlers) if (handler.onKeyUp?.(event)) return;
-    };
+        this.keys.delete(code);
+    }
 
     private onFocusOut = () => {
         // Clear all key states on focus loss (OSRS: focusLost)
@@ -1645,7 +1725,7 @@ export class InputManager {
         this.lastMouseY = this.mouseY;
 
         // Clear key events queue
-        this.keyRemapper?.keysProcessed?.();
+        this.activeKeyRemapper()?.keysProcessed?.();
         this.keyEvents.length = 0;
         this.keyDownCodes.length = 0;
         this.keyUpCodes.length = 0;

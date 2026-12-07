@@ -292,10 +292,10 @@ test('the task is asked about as her attacking form, which carries the hellhound
 test("the Key Master's task conditions follow the player's task", () => {
   westArena();
   onTaskAnswer = () => true;
-  assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: '2429x7' }), true);
-  assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: 'eLHU2R' }), false);
+  assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: 'CspKCd' }), true);
+  assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: 'DoOeSZ' }), false);
   onTaskAnswer = () => false;
-  assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: 'eLHU2R' }), true);
+  assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: 'DoOeSZ' }), true);
   assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: 'other' }), null);
 });
 

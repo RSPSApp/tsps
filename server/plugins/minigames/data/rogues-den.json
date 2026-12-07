@@ -10,7 +10,10 @@
     "trapdoorTile": [2905, 3537, 0],
     "entryTile": [3061, 4985, 1],
     "pubTile": [2906, 3537, 0],
-    "safeRoom": [3013, 3018, 5045, 5050, 1]
+    "exitTile": [3056, 4988, 1],
+    "doorTile": [3056, 4991, 1],
+    "firstTile": [3056, 4992, 1],
+    "safeRoom": [3011, 3022, 5041, 5053, 1]
   },
 
   "mosaic": {
@@ -43,13 +46,13 @@
       "mosaicDoor": 7234,
       "shortcutDoor": 7246,
       "grill": 7255,
-      "grillClosed": 7254,
+      "grillShut": 7254,
       "passagewayA": 7219,
       "passagewayB": 7220,
       "contortionBars": 7251,
       "pendulum": 7241,
-      "ledgeWall": 7239,
-      "ledgeBridge": 7240,
+      "ledgeBalance": 7239,
+      "ledgeHandholds": 7240,
       "spinningBlades": 7224,
       "floorBlade": 7252,
       "wallBlade": 7225,
@@ -63,6 +66,7 @@
       "floorTrapdoor": 7250,
       "lobbySafe": 7236,
       "mazeSafe": 7237,
+      "safeOpen": 7238,
       "chest": 11735
     },
     "npcs": {
@@ -97,25 +101,24 @@
   "drains": {
     "contortionBars": 5,
     "pendulum": 3,
-    "ledge": 4,
-    "longLedge": 7,
+    "ledgeStep": 1,
     "floorBlade": 3,
     "wallBlade": 10,
     "wallSaw": 10,
     "wallCrusherFail": 5,
-    "wallCrusherSuccess": 1,
     "trap": 1,
     "shortcutDoor": 10,
     "mazeSafe": 1
   },
 
   "xp": {
-    "perLevel": 12,
-    "failFraction": {
-      "beforeFirstPendulum": 0,
-      "afterFirstPendulum": 0.5,
-      "safeRoom": 1
-    }
+    "_source": "Tenths of a point per drained level. The user's recordings: local 1001658 ticks 22414 and 24755 (8 levels, 2 XP, at 3011,5004), 22646 and 26818 (25 levels, 45 XP, at 2969,5100), 21023 and local 1001704 tick 5486 (35 levels, 385 XP, at 3022,5060 and 3009,5063); 120 at the safes, as the Wiki. Ours: the areas between those spots pay the last recorded rate.",
+    "safeTenths": 120,
+    "defaultTenths": 18,
+    "zones": [
+      { "tenths": 110, "areas": [[2999, 3031, 5055, 5075], [3023, 3031, 5041, 5056]] },
+      { "tenths": 3, "areas": [[2944, 3071, 4992, 5030], [2944, 2972, 5031, 5070]] }
+    ]
   },
 
   "lobbySafe": {
@@ -142,47 +145,38 @@
     "rollMax": 199
   },
 
-  "grillRoom": {
-    "bounds": [3028, 3046, 5065, 5082, 1],
-    "start": [3046, 5082, 1],
-    "correct": [
-      [3030, 5079], [3032, 5078], [3034, 5076], [3036, 5076],
-      [3038, 5069], [3039, 5079], [3040, 5070], [3041, 5068],
-      [3042, 5076], [3044, 5069]
-    ]
+  "guards": {
+    "_source": "The user's recordings: a guard three tiles away turns on the player and reaches them a tile a tick (local 1001704 ticks 5476-5480); thrown from up to six tiles in sight (local 1001658 tick 23875); blinded guards stand still for 12 ticks (2026-12-07 recording ticks 401-413).",
+    "noticeRange": 3,
+    "throwRange": 6,
+    "blindTicks": 12
   },
 
   "messages": {
     "notInMaze": "You don't really need my help do you? You're not even in the maze yet!",
     "needLevels": "You need level 50 Agility and level 50 Thieving to enter the maze.",
-    "trapEject": "You trigger a trap and are thrown out of the maze!",
-    "bladeEject": "You are hit by a blade and thrown out of the maze!",
-    "guardEject": "A rogue guard catches you and throws you out of the maze!",
     "noAgility": "You don't have enough Agility skill left!",
-    "noThieving": "You don't have enough Thieving skill left!",
-    "searchTrap": "You search the trap...",
-    "disarmTrap": "You disarm the trap.",
+    "disarmTrap": "You temporarily disarm the trap!",
+    "floorTrap": "You triggered a floor trap!",
+    "wallTrap": "You triggered a wall trap!",
+    "enterMaze": "Brian O'Richard gives you a jewel as you enter the maze.",
+    "mazeSafeStart": "You start cracking the safe.",
+    "mazeSafeSlip": "You slip and trigger a trap!",
+    "mazeSafeCrate": "You find a crate of equipment.",
+    "mazeSafeKit": "You find a handy Rogue kit.",
     "safeSearch": "You search the wall safe...",
-    "safeFail": "You fail to crack the safe and trigger a trap!",
-    "safeSuccess": "You crack the safe open.",
     "safeFull": "You need a free inventory space to hold the reward.",
     "lobbySafeFail": "You fail to crack the safe and trigger a trap!",
     "lobbySafeSuccess": "You crack the safe open.",
     "lobbySafeLevel": "You need level 50 Thieving to crack this safe.",
     "shortcutLevel": "You need level 80 Thieving to pick this lock.",
-    "shortcutFail": "You fail to pick the lock.",
-    "wrongGrill": "You find yourself back at the start of the grill room.",
     "chestCoins": "You find 10 coins inside the chest.",
-    "jewelLeft": "You activate the mystic jewel and leave the maze.",
     "jewelOutside": "You don't really need my help do you? You're not even in the maze yet!",
-    "enterMaze": "You enter the maze.",
     "full": "You need a free inventory space for that.",
     "noTile": "You need a tile to repair the mosaic.",
     "mosaicWrong": "The tile does not fit the mosaic.",
     "mosaicRight": "A perfect match!",
     "gearWrong": "The gears grind and the door stays shut.",
-    "gearRight": "The gears click into place and the door opens.",
-    "flashBlind": "You throw the flash powder at the rogue guard.",
-    "guardBlinded": "The rogue guard is blinded!"
+    "gearRight": "The gears click into place and the door opens."
   }
 }

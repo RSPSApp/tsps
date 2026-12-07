@@ -192,7 +192,15 @@ module.exports = function registerTempleOfIkovQuest(api) {
   /** Every hostile Guardian action in the imported Temple of Ikov transcript. */
   const GUARDIAN_ATTACK_STEP_IDS = new Set([
     "ir-ZYZ", "Z00rUz", "GUJaTp", "yrI1iq", "yPcDYb", "yW7QWI", "KcVBoC", TAKE_STAFF_ACTION_ID,
+    "1rbR2r", // after the quest, to a player who sided with Lucien
   ]);
+  /** The Guardians' conversations after the quest are on their own page. */
+  const GUARDIAN_PAGE = "Guardian of Armadyl";
+  const GUARDIAN_AFTER_HELPING_VARIANT = "standard-dialogue-after-the-completion-of-temple-of-ikov-if-sided-against-lucien";
+  const GUARDIAN_AFTER_LUCIEN_VARIANT = "standard-dialogue-after-the-completion-of-temple-of-ikov-if-sided-with-lucien";
+  const ANOTHER_ARMADYL_PENDANT_STEP_ID = "ASjFMa"; // "The guardian gives you another pendant."
+  const GIVE_STAFF_STEP_ID = "VBn1hb"; // "You give Lucien the Staff of Armadyl."
+  const FIRE_WARRIOR_ATTACK_STEP_ID = "Ro3B9M"; // "A mighty hero!"
   const GUARDIAN_INTRO_VARIANT = "inside-the-dungeon-talking-to-a-guardian-of-armadyl-while-not-wearing-the-pendant-of-lucien";
   const HELP_GUARDIANS_OPTION = "Ok! I'll help!";
   const LOST_ARMADYL_PENDANT_LINE = "Not yet, I've lost the pendant you gave me!";
@@ -249,6 +257,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const ownsQuestItem = (player, itemId) =>
     held(player, itemId) || player.getEquipment().getAmount(itemId) > 0
       || player.getBanks().some(bank => bank?.getAmount(itemId) > 0);
+  /** Into the inventory, or on the floor when it is full (the Wiki transcript's note on both pendants). */
+  function giveOrDrop(player, itemId) {
+    const item = new Item(itemId, 1);
+    if (player.getInventory().getAddableAmount(item) > 0) player.getInventory().adds(itemId, 1);
+    else api.core.ItemOnGroundManager.registerLocation(player, item, player.getLocation().clone());
+  }
   const wearingLucienPendant = player =>
     player.getEquipment().getItems().some(item => item?.getId?.() === PENDANT_OF_LUCIEN_ITEM_ID);
 
@@ -368,6 +382,9 @@ module.exports = function registerTempleOfIkovQuest(api) {
       if (wearingLucienPendant(player)) {
         return "inside-the-dungeon-talking-to-a-guardian-of-armadyl-while-wearing-the-pendant-of-lucien";
       }
+      if (quest.isComplete(player)) {
+        return sideOf(player) === SIDE_LUCIEN ? GUARDIAN_AFTER_LUCIEN_VARIANT : GUARDIAN_AFTER_HELPING_VARIANT;
+      }
       if (sideOf(player) === SIDE_LUCIEN && held(player, STAFF_OF_ARMADYL_ITEM_ID)) {
         return "inside-the-dungeon-talking-to-a-guardian-of-armadyl-while-carrying-the-staff-of-armadyl";
       }
@@ -392,7 +409,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     const value = String(text).toLowerCase();
     if (value.includes("inventory is full")) return player.getInventory().isFull();
     // Wiki transcript: a warning before the start, not a refusal; the levels are needed to finish.
-    if (value.includes("skill levels are lower")) return missingSkillRequirements(player).length > 0;
+    if (value.includes("skill levels are lower")) return startWarning(player) !== null;
     if (value.includes("lost the pendant")) return !ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("still has the pendant")) return ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("with 42 thieving")) return thievingLevel(player) >= 42;
@@ -407,6 +424,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (value.includes("20 limpwurt roots")) return limpwurtCount(player) >= LIMPWURT_REQUIRED;
     if (value.includes("lost the armadyl pendant")) return !ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID);
     if (value.includes("still has the armadyl pendant")) return ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID);
+    // The Guardians' page after the quest; a worn pendant counts as carried.
+    if (value.includes("armadyl pendant in their")) {
+      const owns = value.includes("bank") ? ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID)
+        : held(player, ARMADYL_PENDANT_ITEM_ID) || wearingArmadylPendant(player);
+      return value.includes("does not have") ? !owns : owns;
+    }
     if (value.includes("does not have the staff")) return !held(player, STAFF_OF_ARMADYL_ITEM_ID);
     if (value.includes("has the staff")) return held(player, STAFF_OF_ARMADYL_ITEM_ID);
     return null;
@@ -517,6 +540,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   // ==========================================================================
 
   /** Wiki: 42 Thieving and 40 Ranged. */
+  const RECOMMENDED_COMBAT_LEVEL = 45;
   const REQUIRED_SKILLS = [
     { skill: Skill.THIEVING, level: 42, label: "Thieving" },
     { skill: Skill.RANGED, level: 40, label: "Ranged" },
@@ -525,6 +549,20 @@ module.exports = function registerTempleOfIkovQuest(api) {
   function missingSkillRequirements(player) {
     const skills = player.getSkillManager();
     return REQUIRED_SKILLS.filter((requirement) => skills.getMaxLevel(requirement.skill) < requirement.level);
+  }
+
+  /**
+   * The Wiki shows the start warning "without the required skills or recommended combat level" but gives only the
+   * text for lacking both; the single-cause texts are the ones other quests' transcripts have.
+   */
+  function startWarning(player) {
+    const skills = missingSkillRequirements(player).length > 0;
+    const combat = player.getSkillManager().getCombatLevel() < RECOMMENDED_COMBAT_LEVEL;
+    if (!skills && !combat) return null;
+    const level = `lower than the recommended level of ${RECOMMENDED_COMBAT_LEVEL}.`;
+    if (!skills) return `Before starting this quest, be aware that your combat level is ${level}`;
+    return "Before starting this quest, be aware that one or more of your skill levels are lower than what is required to fully complete it."
+      + (combat ? ` Your combat level is also ${level}` : "");
   }
 
   // The page hooks the start on "Yes."; live starts it, and hands over the pendant, as Lucien's
@@ -585,11 +623,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
       event.before = () => {
         if (quest.getStage(player) !== STAGE_HELPING_GUARDIANS || sideOf(player) !== SIDE_GUARDIANS
           || ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID)) return;
-        if (player.getInventory().getAddableAmount(new Item(ARMADYL_PENDANT_ITEM_ID, 1)) < 1) {
-          player.getInventory().full();
-          return;
-        }
-        player.getInventory().adds(ARMADYL_PENDANT_ITEM_ID, 1);
+        giveOrDrop(player, ARMADYL_PENDANT_ITEM_ID);
         player.sendMessage("The guardian has given you a pendant.");
       };
       return;
@@ -633,16 +667,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
       finishHandover();
       return;
     }
-    if (!ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID)) {
-      const inventory = player.getInventory();
-      if (inventory.getAddableAmount(new Item(ARMADYL_PENDANT_ITEM_ID, 1)) < 1) {
-        // Talking to a guardian again gives it (the lost-pendant branch).
-        inventory.full();
-        finishHandover();
-        return;
-      }
-      inventory.adds(ARMADYL_PENDANT_ITEM_ID, 1);
-    }
+    if (!ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID)) giveOrDrop(player, ARMADYL_PENDANT_ITEM_ID);
     event.box = { items: [ARMADYL_PENDANT_ITEM_ID] };
   }
 
@@ -690,15 +715,28 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (stepId === LOST_PENDANT_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
       if (quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)
         || ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID)) { event.end = true; return; }
-      const pendant = new Item(PENDANT_OF_LUCIEN_ITEM_ID, 1);
-      if (player.getInventory().getAddableAmount(pendant) > 0) player.getInventory().adds(PENDANT_OF_LUCIEN_ITEM_ID, 1);
-      else api.core.ItemOnGroundManager.registerLocation(player, pendant, player.getLocation().clone());
+      giveOrDrop(player, PENDANT_OF_LUCIEN_ITEM_ID);
       event.box = { items: [PENDANT_OF_LUCIEN_ITEM_ID] };
       return;
     }
     // The Wiki's warning before the start menu, shown as a box as other quests' start warnings are (Ours).
     if (stepId === SKILL_WARNING_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
+      event.text = startWarning(player) ?? event.text;
       event.box = { statement: true };
+      return;
+    }
+    // An item box with the staff (Wiki transcript); the staff itself goes with the completion below.
+    if (stepId === GIVE_STAFF_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
+      event.box = { items: [STAFF_OF_ARMADYL_ITEM_ID] };
+      return;
+    }
+    if (npcId === FIRE_WARRIOR_NPC_ID && stepId === FIRE_WARRIOR_ATTACK_STEP_ID) {
+      const npc = event.npc;
+      if (!npc?.isRegistered() || npc.getHitpoints() <= 0 || npc.getOwner() !== player) return;
+      event.handled = true;
+      event.end = true;
+      player.getPacketSender().sendInterfaceRemoval();
+      npc.getCombat().attack(player);
       return;
     }
     if (npcId === WINELDA_NPC_ID) {
@@ -749,6 +787,13 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (GUARDIAN_NPC_IDS.has(npcId) && event.kind === "message") {
       if (stepId === PENDANT_GIVEN_STEP_ID) handOverArmadylPendant(event);
       else if (stepId === HOLY_WATER_STEP_ID) event.box = { statement: true };
+      else if (stepId === ANOTHER_ARMADYL_PENDANT_STEP_ID) {
+        // Wiki (Armadyl pendant): replaced after the quest for a player who sided with the Guardians.
+        if (!quest.isComplete(player) || sideOf(player) === SIDE_LUCIEN
+          || ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID)) { event.end = true; return; }
+        giveOrDrop(player, ARMADYL_PENDANT_ITEM_ID);
+        event.box = { items: [ARMADYL_PENDANT_ITEM_ID] };
+      }
       return;
     }
     if (GUARDIAN_NPC_IDS.has(npcId) && GUARDIAN_ATTACK_STEP_IDS.has(stepId)) {
@@ -1014,8 +1059,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
 
   function handleCanAttack(event) {
     const { attacker, target, method } = event;
-    // He is aggressive (Wiki) but casts nothing at the player while his door scene plays (the user's rev 243
-    // capture ticks 1353-1364).
+    // He answers no attack while his door scene plays (the user's rev 243 capture ticks 1353-1364).
     if (attacker?.isNpc?.() && attacker.getId?.() === FIRE_WARRIOR_NPC_ID && target?.isPlayer?.()
       && fireWarriorScenes.get(target)?.npc === attacker) {
       event.allow = false;
@@ -1076,7 +1120,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
         || npc.getLocation().getZ() !== player.getLocation().getZ()) return;
       guardianConversations.delete(player);
       const variant = selectVariant({ player, npcId });
-      if (startTranscript(api, player, npcId, PAGE, variant, undefined, npc, { scoped: true })) {
+      const page = [GUARDIAN_AFTER_HELPING_VARIANT, GUARDIAN_AFTER_LUCIEN_VARIANT].includes(variant) ? GUARDIAN_PAGE : PAGE;
+      if (startTranscript(api, player, npcId, page, variant, undefined, npc, { scoped: true })) {
         const owner = player.getDialogueManager().getOwner();
         if (owner) guardianConversations.set(player, { owner, npc, npcId, npcIndex: npc.getIndex(),
           privateArea: player.getPrivateArea(), plane: player.getLocation().getZ(), stage: quest.getStage(player) });
@@ -1835,6 +1880,14 @@ module.exports = function registerTempleOfIkovQuest(api) {
     postEnter(mobile) {
       if (!mobile.isPlayer()) return;
       // AreaManager assigns getArea() after enter; provenance binds in process.
+    }
+    /**
+     * Wiki walkthrough: after interrupting the player, the Fire Warrior "will not attack until you either attack him
+     * first or talk to him". Recorded too: knock-back 1360, the player's attack 1370, his first cast 1374 (the user's
+     * rev 243 capture); 1786, 1838 and 1842 in local recording 1002171.
+     */
+    npcAggression(player, npc) {
+      return npc.getId() === FIRE_WARRIOR_NPC_ID ? false : null;
     }
     process(mobile) {
       if (mobile.isPlayer() && !bridgePassages.has(mobile.getAsPlayer())) bridgeOrigin(mobile.getAsPlayer());

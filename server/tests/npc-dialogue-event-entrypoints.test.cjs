@@ -5094,7 +5094,8 @@ test('Ikov Guardian cancelled before the pendant: the choice stands and a guardi
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.ARMADYL_PENDANT), 1, 'only one');
 });
 
-test('Ikov Guardian full inventory refuses the reached pendant handover without committing the branch', async t => {
+// Wiki transcript, on "The guardian has given you a pendant.": "Drops to floor on full inventory".
+test('Ikov Guardian full inventory drops the pendant on the floor and still shows its box', async t => {
   const f = ikovGuardianFixture(t);
   for (let slot = 0; slot < 28 && !f.player.getInventory().isFull(); slot++)
     f.player.getInventory().adds(core.ItemIdentifiers.BRONZE_DAGGER, 1);
@@ -5104,12 +5105,79 @@ test('Ikov Guardian full inventory refuses the reached pendant handover without 
   for (const choice of ['I seek the Staff of Armadyl.', 'Lucien will give me a grand reward for it!',
     "You're right, it's time for my yearly bath.", "Ok! I'll help!"]) await ikovGuardianChoose(f, choice);
   assert.equal(f.text(), "Ok! I'll help!");
-  await ikovGuardianFinish(f);
+  const dropped = [], register = core.ItemOnGroundManager.registerLocation;
+  t.mock.method(core.ItemOnGroundManager, 'registerLocation', function(player, item, at, ...rest) {
+    dropped.push([player === f.player, item.getId(), item.getAmount(), at.equals(f.player.getLocation())]);
+    const entry = Reflect.apply(register, this, [player, item, at, ...rest]);
+    if (entry) t.after(() => core.ItemOnGroundManager.deregister(entry));
+    return entry;
+  });
+  const seen = await ikovGuardianFinish(f), pendant = core.ItemIdentifiers.ARMADYL_PENDANT;
+  assert.ok(seen.some(row => row.text === 'The guardian has given you a pendant.'), JSON.stringify(seen));
   assert.deepEqual(ikovGuardianItems(f.player), before);
-  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 1);
-  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.ARMADYL_PENDANT), 0);
+  assert.deepEqual(dropped, [[true, pendant, 1, true]], 'one pendant at the player\'s feet');
   assert.equal(f.quest.getStage(f.player), 70);
-  assert.equal(await f.talk(), 'Have you killed Lucien?', 'a later talk gives the pendant once there is room');
+  assert.equal(await f.talk(), 'Have you killed Lucien?');
+  await ikovGuardianFinish(f);
+  assert.deepEqual(dropped.at(-1), [true, pendant, 1, true], 'the lost-pendant branch drops it too');
+});
+
+// Wiki (Armadyl pendant; Transcript:Guardian of Armadyl): after the quest a Guardian replaces a helper's lost pendant
+// and attacks a player who sided with Lucien.
+test('Ikov Guardian after the quest thanks a helper and replaces a lost Armadyl pendant once', async t => {
+  const f = ikovGuardianFixture(t, { side: 1 }), pendant = core.ItemIdentifiers.ARMADYL_PENDANT;
+  f.quest.setStage(f.player, 80);
+  assert.equal(await f.talk(), 'I have defeated Lucien!');
+  await ikovGuardianChoose(f, 'Can I have another pendant?');
+  const seen = (await ikovGuardianFinish(f)).map(row => row.text);
+  assert.ok(seen.includes('The guardian gives you another pendant.') && seen.includes('Cheers. Catch you later.'), JSON.stringify(seen));
+  assert.equal(f.player.getInventory().getAmount(pendant), 1);
+  for (const worn of [false, true]) {
+    if (worn) {
+      f.player.getInventory().deleteNumber(pendant, 1);
+      f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(pendant, 1));
+    }
+    await f.talk();
+    assert.ok((await ikovGuardianFinish(f)).some(row => row.text === 'Great. Thanks for the pendant.'));
+  }
+  assert.equal(f.player.getInventory().getAmount(pendant), 0, 'no second while one is worn');
+  f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(-1, 0));
+  f.player.getBank(0).add(new core.Item(pendant, 1), false);
+  await f.talk(); await ikovGuardianChoose(f, 'Can I have another pendant?');
+  assert.ok((await ikovGuardianFinish(f)).some(row => row.text === "I'm sure you've got one stored somewhere."));
+  assert.equal(f.player.getInventory().getAmount(pendant), 0);
+  assert.equal(f.npc.getCombat().getTarget(), null);
+});
+
+test('Ikov Guardian after the quest attacks a player who sided with Lucien', async t => {
+  const f = ikovGuardianFixture(t, { side: 2 });
+  f.quest.setStage(f.player, 80);
+  assert.equal(await f.talk(), 'Thou is a foul agent of Lucien! Such an agent must die!');
+  await ikovGuardianFinish(f);
+  assert.equal(f.npc.getCombat().getTarget() === f.player, true);
+});
+
+// Wiki transcript: warned "without the required skills or recommended combat level" (45).
+test('Ikov start warning names the skills, the combat level or both, and is absent when neither is low', async t => {
+  const start = 'Before starting this quest, be aware that ';
+  const skillText = 'one or more of your skill levels are lower than what is required to fully complete it.';
+  for (const [skills, combat, expected] of [
+    [1, 3, start + skillText + ' Your combat level is also lower than the recommended level of 45.'],
+    [1, 45, start + skillText],
+    [50, 44, start + 'your combat level is lower than the recommended level of 45.'],
+    [50, 45, undefined],
+  ]) {
+    const f = wineldaFixture(t, { stage: 0, npc: { id: 13645, talkId: 13609, at: [2574, 3322], stand: [2574, 3321], name: 'Lucien' } });
+    const manager = f.player.getSkillManager();
+    for (const skill of [core.Skill.THIEVING, core.Skill.RANGED]) manager.setMaxLevel(skill, skills);
+    t.mock.method(manager, 'getCombatLevel', () => combat);
+    await f.talk();
+    for (let turn = 0; turn < 8 && !MultiChatboxPrompt.getPending(f.player); turn++) await nextLine(f);
+    await choose(f, 1);
+    const seen = [];
+    for (let turn = 0; turn < 8 && !MultiChatboxPrompt.getPending(f.player); turn++) { seen.push(f.text()); await nextLine(f); }
+    assert.equal(seen.find(text => text?.startsWith(start)), expected);
+  }
 });
 
 async function ikovGuardianAcceptHelp(f) {
@@ -5587,7 +5655,8 @@ test('Ikov actually acquired staff completes the produced Lucien hand-in once th
   });
   await ikovAcceptStaffHandIn(f);
   const oldGroup = f.player.getPacketSender().getChatboxGroupId();
-  await ikovGuardianFinish(f);
+  const handIn = await ikovGuardianFinish(f);
+  assert.equal(handIn.find(row => row.text === 'You give Lucien the Staff of Armadyl.')?.kind, 'ItemStatementDialogue', 'an item box (Wiki transcript)');
   assert.equal(f.quest.isComplete(f.player), true);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.STAFF_OF_ARMADYL), 0);
   assert.equal(f.player.getAttribute('quest.points'), points + 1);

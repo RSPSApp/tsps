@@ -1563,11 +1563,8 @@ test('Ikov Fire Warrior arrives in smoke, casts the fire blast on his second lin
   assert.deepEqual(lines.map(row => row.text), ['You will not pass!', 'Amitus! Setitii!']);
   assert.equal(lines[0].turn, handled + 2, 'first line 2 ticks after he appears');
   const blastTurn = lines[1].turn;
-  // His ordinary magic attacks also use human_caststrike; the scene's blast is the one on his line.
   assert.ok(rows.npcAnims.some(row => row.id === 711 && row.turn === blastTurn), 'human_caststrike with the line');
   assert.deepEqual(rows.npcGraphics.filter(row => row.id === 129 && row.turn === blastTurn).map(row => row.height), [92]);
-  // He is aggressive (Wiki), so his ordinary attacks may follow once the scene is over. Those projectiles
-  // currently reach bystanders too: an owner-only NPC's combat broadcast is an engine matter, not this scene.
   assert.deepEqual(rows.projectiles.filter(row => row.args[4] === 130 && row.turn <= forceTurn).map(row => [row.player, row.args[4], row.args[1].getX(), row.args[1].getY(), row.args[3], row.args[8], row.turn]),
     [[a.player.getUsername(), 130, 2646, 9870, 130, 76, blastTurn]], 'fire blast travels to the door');
   const impact = rows.graphics.filter(row => row.args[0].id === 131 && row.turn <= forceTurn);
@@ -1590,6 +1587,32 @@ test('Ikov Fire Warrior arrives in smoke, casts the fire blast on his second lin
   const scene = row => row.player === b.player.getUsername() && row.turn <= forceTurn && [86, 131, 1930, 1629, 155, 156].includes(row.args[0]?.id ?? row.args[0]);
   assert.equal(rows.graphics.some(scene) || rows.sounds.some(scene)
     || rows.projectiles.some(row => row.player === b.player.getUsername() && row.turn <= forceTurn && row.args[4] === 130), false, 'another player sees none of the scene effects');
+});
+
+// Wiki walkthrough: after the knock-back he "will not attack until you either attack him first or talk to him";
+// recorded: knock-back 1360, the player's attack 1370, his first cast 1374 (the user's rev 243 capture TempleOfIkov).
+test('Ikov Fire Warrior stays passive after his scene until he is challenged or attacked', async t => {
+  for (const provoke of ['talk', 'attack']) {
+    const h = ikovWarriorFixture(t), a = h.actor();
+    await h.operate(a, h.door, 'Open'); const npc = h.own(a); assert.ok(npc);
+    h.turns(12);
+    const hp = a.player.getHitpoints();
+    h.turns(40);
+    assert.equal(h.own(a), npc); assert.equal(npc.getDefinition().isAggressive(), true, 'the definition alone would attack');
+    assert.equal(npc.getCombat().getTarget(), null, 'left alone for 40 ticks');
+    assert.equal(a.player.getHitpoints(), hp);
+    if (provoke === 'talk') {
+      const action = { player: a.player, npc, npcId: 3448, stepId: 'Ro3B9M' };
+      PM.emitCustomEvent('npc-dialogue:action', action);
+      assert.equal(action.handled, true);
+    } else {
+      const hit = new core.PendingHit(a.player, npc, core.CombatFactory.getMethod(a.player), { statusDamage: true, damage: 1, handleAfterHitEffects: true });
+      core.CombatFactory.addPendingHit(hit);
+      h.turns(4);
+    }
+    assert.equal(npc.getCombat().getTarget() === a.player, true, `${provoke} starts his attack`);
+    PM.removeNpc(npc);
+  }
 });
 
 test('Ikov foreign death cannot credit a live encounter and relocated authorized carry still restores shared93', async t => {

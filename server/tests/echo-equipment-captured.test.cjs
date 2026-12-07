@@ -164,6 +164,23 @@ test("the Devil's element adds 30% weakness to every element, on top of the exis
   assert.equal(other.max(), 24 + Math.floor(24 * 60 / 100), "the quadrant counts it as the air weakness, plus 30%");
 });
 
+test("Raging Echoes' Devil's element doubles the weakness a spell meets, adds none, and supplies the runes", (t) => {
+  const air = caster(t, "WIND_SURGE", { type: 1, percent: 30 });
+  air.p.setAttribute("league:type", 5);
+  assert.equal(air.max(), 24 + Math.floor(24 * 30 / 100), "30% natural without the shield");
+  wear(air.p, SHIELD(), I.DEVILS_ELEMENT);
+  assert.equal(air.max(), 24 + Math.floor(24 * 60 / 100), "doubled to 60%");
+  const other = caster(t, "FIRE_SURGE", { type: 1, percent: 30 });
+  other.p.setAttribute("league:type", 5);
+  wear(other.p, SHIELD(), I.DEVILS_ELEMENT);
+  assert.equal(other.max(), 24, "another element: no weakness to double");
+  const none = caster(t, "FIRE_SURGE", { type: 0, percent: 0 });
+  none.p.setAttribute("league:type", 5);
+  wear(none.p, SHIELD(), I.DEVILS_ELEMENT);
+  assert.equal(none.max(), 24, "no weakness at all: nothing added, unlike Demonic Pacts' 30%");
+  assert.equal(PluginManager.emitSpellRuneBypass(none.p, core.MagicSpellbook.NORMAL, 0, I.FIRE_RUNE), true, "unlimited runes");
+});
+
 test("the Devil's element's accuracy bonus follows the weakness", (t) => {
   const f = caster(t, "FIRE_SURGE", { type: 0, percent: 0 });
   const base = f.roll();

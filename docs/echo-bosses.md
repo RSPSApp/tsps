@@ -6,8 +6,9 @@ orb); its tasks are "Kill N unique Echo bosses" and "Kill 25 / 75 Echo bosses". 
 own Echo equipment beyond the Drygore blowpipe (1/20 from the Kalphite Queen's Echo; the
 double accuracy roll, without Demonic Pacts' burn), the Amulet of the monarchs and the Emperor ring (1/25
 each from the Dagannoth Kings' Echo; the cache's stats), all guaranteed at twice the rate, from
-`plugins/modes/data/league-5-echo-equipment.json`. Missing: the dogsword, Thunder khopesh, Thousand-dragon
-ward, Gloves of the Damned, the Devil's element and crystal blessing as Raging Echoes has them, Nature's
+`plugins/modes/data/league-5-echo-equipment.json`. The Devil's element (1/25, Thermonuclear smoke devil's Echo) doubles the weakness a spell meets and supplies the
+runes. Missing: the dogsword, Thunder khopesh, Thousand-dragon
+ward, Gloves of the Damned, the crystal blessing as Raging Echoes has it, Nature's
 reprisal, Sol Heredit's Echo with the Sunlight spear and Sunlit bracers, and the Raging Echoes stats and
 models where they differ (the cache carries only Demonic Pacts' Echo stubs, so
 the Echoes look and fight as Demonic Pacts' do).

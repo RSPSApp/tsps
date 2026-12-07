@@ -198,7 +198,7 @@ test('Echo equipment: listed rate, guarantee at twice it, boss rare multiplier o
   assert.deepEqual(roll('thermonuclear-smoke-devil', 1, {}, sequence([0, 0.99])), [thermy[0]], 'each Thermy item rolls on its own');
 });
 
-test("Raging Echoes equipment: its own table, 1/20 Drygore and 1/25 monarchs and ring, guaranteed at twice that", () => {
+test("Raging Echoes equipment: its own table, 1/20 Drygore and 1/25 monarchs, ring and Devil's element, guaranteed at twice that", () => {
   const api = pluginApi(); Loot.attach(api);
   const roll = (boss, kills, received = {}, random = () => 0.99) => Loot.rollUniques(boss, kills, received, random, 5).map(drop => drop.itemId);
   assert.deepEqual(roll('kalphite-queen', 39), [], 'not before 40');
@@ -206,6 +206,7 @@ test("Raging Echoes equipment: its own table, 1/20 Drygore and 1/25 monarchs and
   assert.deepEqual(roll('kalphite-queen', 1, {}, () => 0.99 / 20), [ItemIdentifiers.DRYGORE_BLOWPIPE], '1/20');
   assert.deepEqual(roll('kalphite-queen', 1, {}, () => 1.5 / 20), []);
   assert.deepEqual(roll('dagannoth-kings', 50), [ItemIdentifiers.AMULET_OF_THE_MONARCHS, ItemIdentifiers.EMPEROR_RING], 'both on the 50th');
+  assert.deepEqual(roll('thermonuclear-smoke-devil', 50), [ItemIdentifiers.DEVILS_ELEMENT], "the Devil's element, 1/25");
   assert.deepEqual(roll('cerberus', 500), [], 'the dogsword is not implemented, so it is not listed');
   assert.notDeepEqual(Loot.rollUniques('kalphite-queen', 60, {}, () => 0.99, 6).map(drop => drop.itemId), [ItemIdentifiers.DRYGORE_BLOWPIPE], "Demonic Pacts' table is its own");
 });

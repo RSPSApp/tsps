@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 25 · ⚠️ passed with issues: 33 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 64 · untested: 62
+200 quests · ✅ passed: 25 · ⚠️ passed with issues: 32 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 65 · untested: 62
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -64,7 +64,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Enakhra's Lament](enakhras-lament/README.md) | untested |  |  |  |  |
 | [Enlightened Journey](enlightened-journey/README.md) | 🔁 needs recheck | 2026-11-23 | agent | claude-opus-5-5 |  |
 | [Enter the Abyss](enter-the-abyss/README.md) | ✅ passed | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |
-| [Ernest the Chicken](ernest-the-chicken/README.md) | ⚠️ passed with issues | 2026-12-06 | agent | claude-opus-5-5 | 4 |
+| [Ernest the Chicken](ernest-the-chicken/README.md) | 🔁 needs recheck | 2026-12-06 | agent | claude-opus-5-5 | 4 |
 | [Ethically Acquired Antiquities](ethically-acquired-antiquities/README.md) | untested |  |  |  |  |
 | [Fairytale I - Growing Pains](fairytale-i-growing-pains/README.md) | ⚠️ passed with issues | 2026-11-16 | agent | claude-opus-5-5 |  |
 | [Fairytale II - Cure a Queen](fairytale-ii-cure-a-queen/README.md) | ⚠️ passed with issues | 2026-11-16 | agent | claude-opus-5-5 |  |

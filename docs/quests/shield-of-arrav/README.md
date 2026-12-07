@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-12-07
 tester: agent
 model: claude-opus-5-5
-commit: d2b70108a
+commit: 8d603d316
 cache: osrs-243
 start: fresh
 travel: walk_to

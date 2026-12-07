@@ -301,8 +301,12 @@ test('the curator gives more halves on top of a stack, and combining two full st
   const combine = () => q.call('onItemOnItem', { player: p, usedItemId: 11173, usedWithItemId: 11174 });
   combine(); assert.equal(p.items.get(769) ?? 0, 0); assert.equal(p.items.get(11173), 4); assert.equal(p.items.get(11174), 2);
   p.items.set(526, 25); combine(); assert.equal(p.items.get(769), 1); assert.equal(p.items.get(11174), 1);
-  q.on('quest:get-stage', (request) => { if (request.key === 'the_dig_site') request.stage = 1; });
+  q.on('quest:get-stage', (request) => { if (request.key === 'the_dig_site') request.stage = digSite; });
+  let digSite = 1, done = false; q.on('quest:is-complete', (request) => { if (request.key === 'the_dig_site') request.complete = done; });
   assert.ok(!variant() && !talk(), "The Dig Site's letter comes first");
+  digSite = 5; assert.ok(variant() && talk());
+  done = true; assert.ok(!variant() && !talk(), 'then Bone Voyage and his own page');
+  p.items.set(11173, 0); p.items.set(769, 0); assert.ok(variant() && talk(), 'lost halves always come back');
 });
 
 test('a completion without a gang cannot be undone by Katrine or Straven, and a stale accept does nothing', () => {

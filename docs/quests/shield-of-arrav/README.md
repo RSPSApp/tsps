@@ -74,8 +74,8 @@ after the chest's).
 Inspecting one with both kinds in the pack asks to combine them (BA1406); using one on the other combines
 at once. King Roald takes the full certificate by Talk-to (BA1452) or by using it on him (PH1902). Wiki: he
 refuses one whose holder hasn't done the quest. The curator gives more halves as often as asked, until
-the reward. Ours: with a certificate or half in hand, he is left to The Dig Site's letter and to the start of
-Bone Voyage. Combining two stacks of two or more needs a free slot.
+the reward. Ours: with a certificate or half in hand, he is left to The Dig Site's letter and, once that
+quest is done, to Bone Voyage and his own page. Combining two stacks of two or more needs a free slot.
 
 **Everyday options.** From joining a gang on, Reldo offers only his trade and goodbye options (BA1530). During the
 quest, Baraek's fur and quest options play his own page (PH917-931). Charlie doesn't remember a first five coins

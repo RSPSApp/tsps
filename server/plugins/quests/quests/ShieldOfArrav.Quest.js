@@ -199,14 +199,14 @@ module.exports = function registerShieldOfArravQuest(api) {
   };
   /**
    * The Wiki lets a player ask for half-certificates as often as they like. Ours: with one in hand, he is left to
-   * The Dig Site's letter and to the start of Bone Voyage, which the wait for a partner would otherwise hold up.
+   * The Dig Site's letter and, once that quest is done, to Bone Voyage and his own page. The wait for a partner
+   * would otherwise hold them up.
    */
   const curatorGivesMoreHalves = (player) => {
     const own = ownShieldAndCert(player);
     if (!own || quest.getStage(player) !== STAGE_CERTIFICATE) return false;
     if (!hasItem(player, CERTIFICATE_ID) && !hasItem(player, own.half)) return true;
-    return questStage(player, "the_dig_site") !== DIG_SITE_LETTER_STAGE
-      && !(questComplete(player, "the_dig_site") && questStage(player, "bone_voyage") === 0);
+    return questStage(player, "the_dig_site") !== DIG_SITE_LETTER_STAGE && !questComplete(player, "the_dig_site");
   };
   const questComplete = (player, key) => {
     const request = { player, key, complete: false };

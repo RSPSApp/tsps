@@ -554,6 +554,25 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // Shield of Arrav's gang doors (revision 243 captures): inviswall in the doorway, the open leaf on the tile
+    // across, and the door back two ticks later. The quest decides who may go in (door:toggle).
+    // The Phoenix Gang's hideout (ShieldOfArrav-PhoenixGang ticks 1330-1332), their weapons store
+    // (ShieldOfArrav-BlackArmGang ticks 1050-1052, 1095-1097) and the Black Arm Gang's (ticks 1220-1222).
+    ...[
+      ["phoenixdoor", 3247, 9779, 1, "fai_varrock_poor_door_inactive", 9780, 2, 9780, 62],
+      ["phoenixdoor2", 3251, 3386, 3, "fai_varrock_poor_door_inactive", 3385, 0, 3386, 81],
+      ["blackarmdoor", 3185, 3388, 3, "blackarmdoor_open", 3387, 0, 3388, 81],
+    ].map(([door, x, y, face, leaf, leafY, leafFace, crossY, openSoundId]) => Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId(door), x, y, 0, face]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, face],
+        [core.CacheDefinitions.getLocId(leaf), x, leafY, 0, leafFace],
+      ],
+      crossY,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId,
+    })),
     // Museum cleaning gate: captures 1702 (rev226) and 1704 (rev227) show this shared
     // swap and three-tick restore; MuseumEntrance owns the admission check.
     Object.freeze({
@@ -713,6 +732,38 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       carry: true,
       guardCarry: true,
       closeTicks: 2,
+    }),
+    // Temple of Ikov's door of fear (ikov_dooroffearr 95 / ikov_dooroffearl 94), the user's rev 243 capture
+    // TempleOfIkov ticks 1227-1230: Open puts inviswall 38848 on both doorway tiles and the open leaves
+    // (inacmetalgateopenr/l) on the tiles south, sound 69 (grate_open), the player steps across and the
+    // door is back two ticks later. Without the Pendant of Lucien worn TempleOfIkov turns them back first
+    // (door:toggle).
+    // Temple of Ikov's wall to the Guardians (the user's rev 243 capture TempleOfIkov ticks 1939-1943): secretdoor2
+    // (1597, face 1) at 2643,9892; Push puts inviswall on its tile and inactivesecretdoor2 on the tile north, turned
+    // a quarter, with scrape (2410); the player steps over and the wall is back two ticks later.
+    Object.freeze({
+      closed: [[O.WALL_5, 2643, 9892, 0, 1]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2643, 9892, 0, 1],
+        [NAMELESS_DOOR_LEAF_IDS.CLOCK_TOWER_SECRET_WALL_OPEN, 2643, 9893, 0, 2],
+      ],
+      crossY: 9893,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 2410,
+    }),
+    Object.freeze({
+      closed: [[O.GATE_13, 2661, 9815, 0, 3], [O.GATE_12, 2662, 9815, 0, 3]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2661, 9815, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.MORT_MYRE_GATE_LEFT_OPEN, 2661, 9814, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2662, 9815, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.MORT_MYRE_GATE_RIGHT_OPEN, 2662, 9814, 0, 2],
+      ],
+      crossY: 9815,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 69,
     }),
     // Braindeath Island: the compound's north gate by 50% Luke (Rum Deal capture ticks 1467-1469, 1579-1581).
     // Inviswall 38848 in the doorway and the open leaf the tile north with door_open (62); the player walks

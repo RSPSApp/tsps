@@ -14,6 +14,7 @@ const { refuseOffTask, PEEVE, REFUSAL_MESSAGE, PEEVE_LINE, GHOSTLY_LINE } = plug
 const CAVE_IDS = [11238, 11239, 11240, 11241, 11242, 11243, 11244, 11245];
 
 const handlers = [];
+const custom = {};
 let task = null;
 
 before(() => {
@@ -24,6 +25,7 @@ before(() => {
       NpcDialogue: class { constructor(index, npcId, line, name) { Object.assign(this, { npcId, line, name }); } },
     },
     onCanAttack: (handler) => handlers.push(handler),
+    onCustomEvent: (name, handler) => { custom[name] = handler; },
     emitCustomEvent: (name, request) => {
       if (name === "slayer:on-task") request.onTask = task === request.npc.getId();
     },
@@ -63,6 +65,20 @@ test("a matching task lets the player attack, a task for something else does not
   assert.equal(attempt(player(), npc(11241)).allow, null);
   assert.equal(attempt(player(), npc(11241)).message, undefined);
   assert.equal(attempt(player(), npc(11239)).allow, false);
+});
+
+test("slayer:task-only: an off-task player is refused the cave's monsters, silently", () => {
+  task = 11241;
+  const attacker = player({}, { attacking: npc(11239) });
+  const refused = (id) => {
+    const request = { player: attacker, npc: npc(id), refused: false };
+    custom["slayer:task-only"](request);
+    return request.refused;
+  };
+  assert.equal(refused(11239), true);
+  assert.equal(refused(11241), false, "on task");
+  assert.equal(refused(415), false, "not one of the cave's");
+  assert.deepEqual(attacker.said, []);
 });
 
 test("an off-task attack gets the guardian's game message and Peeve's line over his chat head", () => {

@@ -118,11 +118,16 @@ function createArea(arena) {
       arena.fight?.tick(players);
     }
 
+    /** `slayer:task-only` (Tasks.Slayer.js): what canAttack refuses for want of a task, asked without a word to the player. */
+    refusesOffTask(player, npc) {
+      return npc === arena.cerberus && !Common.onTask(player, npc);
+    }
+
     canAttack(attacker, target) {
       if (Common.isSoul(target)) return false;
       if (!attacker?.isPlayer?.() || target !== arena.cerberus) return null;
       if (!arena.fight) return false;
-      if (!Common.onTask(attacker.getAsPlayer(), target)) {
+      if (this.refusesOffTask(attacker.getAsPlayer(), target)) {
         attacker.sendMessage(Common.message("noTask"));
         return false;
       }

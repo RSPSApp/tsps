@@ -150,13 +150,13 @@ function sellArtefact(event) {
   if (inventory.get(slot)?.getId() !== itemId) return;
   const coins = core.ItemIdentifiers.COINS;
   // Every refusal comes before the artefact leaves: the coins need a stack to join or a slot, and room under the stack limit.
-  const frees = inventory.getAmount(itemId) === 1;
+  const frees = inventory.get(slot)?.getAmount() === 1;
   const room = inventory.contains(coins) || inventory.getFreeSlots() > 0 || frees;
   if (!room || inventory.getAmount(coins) + price > 2147483647) {
     inventory.full();
     return;
   }
-  inventory.delete(itemId, 1);
+  inventory.deleteAtSlot(slot, 1);
   inventory.adds(coins, price);
   pluginApi.emitCustomEvent("emblem-trader:artefact-sold", { player, itemId, price });
 }

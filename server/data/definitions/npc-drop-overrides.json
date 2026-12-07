@@ -5,7 +5,8 @@
   "7234": "Ent: as above.",
   "9474": "Ent: as above.",
   "6406": "Tai Bwo Wannai Cleanup's tribesman (hiding form): it drops nothing.",
-  "6407": "Tai Bwo Wannai Cleanup's tribesman: only bones (Wiki, and every recorded kill), dropped by plugins/minigames/taibwowannaicleanup/Events."
+  "6407": "Tai Bwo Wannai Cleanup's tribesman: only bones (Wiki, and every recorded kill), dropped by plugins/minigames/taibwowannaicleanup/Events.",
+  "683": "Damis, second form: Desert Treasure I drops the Shadow diamond itself (plugins/quests/quests/DesertTreasureI.Quest.js: on his death tile, and again on re-entry when lost), so the table's copy doubled it."
  },
  "addNpcs": {
   "$comment": "NPC ids the dumper doesn't map to their table: variants and versions it misses (added 2026-09-15, 'import missing NPC tables with corrected variant mappings'). An NPC the dump already maps gets the tables it lacks appended, in the order listed, so the dump's own first table stays the default (the zombie pirates' Medium Wilderness Diary table).",

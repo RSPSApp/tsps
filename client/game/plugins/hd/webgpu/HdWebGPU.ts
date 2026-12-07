@@ -473,11 +473,12 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     afterScene(renderer: WebGPURenderer, encoder: GPUCommandEncoder, frame: WebGPUSceneFrameTargets): void {
         if (this.destroyed) return;
         const post = (this.post ??= new HdPostProcess(this.device, renderer.format));
-        // Ground clutter draws into the HDR scene before it is tonemapped. Only in game: the
-        // world pass has nothing to stand the blades on at the login screen.
+        // Ground clutter draws into the HDR scene before it is tonemapped. Only onto a drawn
+        // world: at the login screen, and in game while the scene pipelines compile, the world
+        // pass has nothing to stand the blades on and beforeScene has not set their light.
         this.clutter ??= new HdClutterLayer(this.device);
         const options = this.options();
-        if (options.grass && renderer.osrsClient.isLoggedIn()) {
+        if (options.grass && frame.worldDrawn && renderer.osrsClient.isLoggedIn()) {
             try {
                 const u = this.uniforms;
                 this.clutter.setLight(

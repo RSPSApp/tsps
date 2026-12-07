@@ -182,6 +182,11 @@ async function main() {
     tap(BACKSPACE);
     assert.equal(remapping.isTyping(), true, "Backspace with text only deletes");
     assert.deepEqual(tap(ESCAPE), { events: [], held: [], tabs: [] }, "Esc leaves the message and opens no tab");
+    tap(ENTER);
+    press(ESCAPE);
+    assert.deepEqual(press({ ...ESCAPE, repeat: true } as any).events, [], "nor does holding it close anything");
+    release(ESCAPE);
+    assert.equal(tap(ESCAPE).events[0].keyTyped, 13, "the next Esc is Esc again");
     frame();
     assert.deepEqual([varcs.get(CHATINPUT), line.text], ["", "tester: Press Enter to Chat..."]);
     // "/" opens the line and is typed into it.
@@ -265,6 +270,7 @@ async function main() {
     assert.equal(bound.describe(), "-");
     const read = parseConfigValue(item, serializeConfigValue(item, bound));
     assert.ok(read instanceof ModifierlessKeybind && read.equals(bound));
+    assert.equal(Keybind.parse("173:0").describe(), "-", "saved in Firefox before");
     assert.ok(config.control().matches(key("ControlLeft", "Control", 17, { ctrlKey: true })));
     assert.equal(config.control().matches(key("ShiftLeft", "Shift", 16, { shiftKey: true })), false);
     console.log("key remapping ok");

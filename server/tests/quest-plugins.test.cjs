@@ -11196,6 +11196,23 @@ test('DT2 Lassar: tentacle barriers burn on Destroy for a good enough torch; loc
   assert.equal(again.handled, false);
 });
 
+test('DT2 Lassar: a lost blackstone fragment comes back from the workbench (Wiki)', () => {
+  const h = lassarHarness();
+  const { I } = h;
+  h.attrs.set('desert-treasure-ii:lassar', { entered: true, blackstone: true, animaSchematic: true });
+  h.give(I.ANIMA_PORTAL);
+  h.object(48247, 2645, 6440, 'search');
+  assert.equal(h.prompts.at(-1).title, "There's a blackstone fragment on the workbench.");
+  h.answer(h.prompts.at(-1), 'Take it.');
+  assert.equal(h.counts.get(I.BLACKSTONE_FRAGMENT_2), 1, 'the plain fragment Ketla gives (1703, 246724)');
+  const before = h.prompts.length;
+  h.object(48247, 2645, 6440, 'search');
+  assert.equal(h.prompts.length, before, 'no second fragment while one is held');
+  h.counts.set(I.ANIMA_PORTAL, 0);
+  h.object(48247, 2645, 6440, 'search');
+  assert.equal(h.prompts.at(-1).title, "There's an Anima Portal on the workbench.", 'rsprox 1703 t14024');
+});
+
 test('DT2 Lassar: the workbench, placed devices, recall and the idol send the recorded prompts', () => {
   const h = lassarHarness();
   const { I, player } = h;

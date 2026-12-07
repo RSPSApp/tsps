@@ -88,7 +88,8 @@ module.exports = function registerLassar(api, ctx) {
     sound(p, 1774);
     strangeVoice(p, "Come... Come... Come... Down into the depths... Come...");
     update(p, { ropeTied: true, rope: true });
-    itemBox(p, I.VERY_LONG_ROPE, "You attach the rope to the rock.");
+    // rsprox 1703 [11920]-[11923]: the item box, then straight into "Climb down the rope?".
+    itemBox(p, I.VERY_LONG_ROPE, "You attach the rope to the rock.", () => askToDescend(p));
     return true;
   }
   function askToDescend(p) {
@@ -241,6 +242,8 @@ module.exports = function registerLassar(api, ctx) {
     const sanity = Math.max(0, Math.min(100, Number(state.sanity ?? 100)));
     if (state.inShadow) {
       if (shielded(p, state)) return; // next to a shadow blocker (Wiki)
+      // shortcut: a conversation holds the drain (1703: 43 at t14627, 42 at t14637, over the remnant's talk).
+      if (p.getDialogueManager?.()?.isActive?.()) return;
       if (sanity === 0) p.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([new core.HitDamage(2, core.HitMask.RED)]);
       else update(p, { sanity: sanity - 1 });
       return;
@@ -415,8 +418,9 @@ module.exports = function registerLassar(api, ctx) {
   const BARRIER_IDS = [48205, 48208, 48211];
   const BURNING_IDS = [48206, 48209, 48212];
   const BARRIERS = [
-    ...[[2417, 6413], [2424, 6439]].map(([x, y]) => ({ x, y, tier: 1 })),
-    ...[[2392, 6411], [2383, 6408], [2349, 6343], [2351, 6386], [2322, 6398]].map(([x, y]) => ({ x, y, tier: 2 })),
+    // 2349,6343 is a tier 1 (48205) in 1703 (282235).
+    ...[[2417, 6413], [2424, 6439], [2349, 6343]].map(([x, y]) => ({ x, y, tier: 1 })),
+    ...[[2392, 6411], [2383, 6408], [2351, 6386], [2322, 6398]].map(([x, y]) => ({ x, y, tier: 2 })),
     ...[2396, 2397, 2398, 2399, 2400, 2401, 2402, 2403, 2404].map((x) => ({ x, y: 6393, tier: 3, cathedral: true })),
   ];
   const TORCHES = () => [[I.BASIC_SHADOW_TORCH, 1], [I.SUPERIOR_SHADOW_TORCH, 2], [I.PERFECTED_SHADOW_TORCH, 3]];
@@ -562,6 +566,10 @@ module.exports = function registerLassar(api, ctx) {
     if (torch) add(true, torch, "Shadow Torch");
     add(state.idolSchematic, I.REVITALISING_IDOL, "Revitalising Idol");
     add(state.animaSchematic, I.ANIMA_PORTAL, "Anima Portal");
+    // Wiki: a lost blackstone fragment comes back from Ketla or her workbench. From the vision on
+    // she can't be spoken to (12399 has no options, as live), so the workbench has it.
+    const ownsFragment = FRAGMENTS().some((id) => has(p, id) || ctx.hasBanked?.(p, id));
+    if (state.blackstone && !ownsFragment) out.push({ itemId: I.BLACKSTONE_FRAGMENT_2, name: "blackstone fragment" });
     return out;
   }
   function take(p, items) {
@@ -593,7 +601,7 @@ module.exports = function registerLassar(api, ctx) {
     if (!items.length) return true;
     const close = () => sender(p).sendInterfaceRemoval?.();
     if (items.length === 1) {
-      api.sendMultiChatboxPrompt(p, `There's a ${items[0].name} on the workbench.`,
+      api.sendMultiChatboxPrompt(p, `There's ${/^[AEIOU]/.test(items[0].name) ? "an" : "a"} ${items[0].name} on the workbench.`,
         "Take it.", () => { close(); take(p, items); }, "Leave it.", close);
       return true;
     }
@@ -955,6 +963,12 @@ module.exports = function registerLassar(api, ctx) {
         // "Ketla gives you the blackstone fragment." (rsprox 1703, 246724): the plain fragment.
         if (!state.cameTo || !state.ringShown && !state.blackstone) return;
         const owns = FRAGMENTS().some((id) => has(p, id) || ctx.hasBanked?.(p, id));
+        if (!owns && freeSlots(p) < 1) {
+          // shortcut: 1703 had room; with none the fragment and its step wait for the next talk.
+          event.text = "You don't have enough inventory space.";
+          event.box = { statement: true };
+          return;
+        }
         if (!owns) p.getInventory().adds(I.BLACKSTONE_FRAGMENT_2, 1);
         event.box = { items: [I.BLACKSTONE_FRAGMENT_2] };
         update(p, { blackstone: true, fragmentShown: true });

@@ -4408,8 +4408,12 @@ module.exports = function registerDesertTreasureII(api) {
       spawned.get(p).finalFigure = null;
     }
     const state = p.getAttribute(LASSAR) ?? {};
-    // The Shadow Realm and its sanity do not outlast a death; the boss plugin owns its fight's.
-    if (state.inShadow || (state.entered && Number(state.sanity) < 100)) setLassar(p, { ...state, inShadow: false, sanity: 100 });
+    // The Shadow Realm and its sanity do not outlast a death. The Whisperer fight sends its own
+    // sanity and realm varbits, so they are sent again once its session has ended.
+    if (state.entered) {
+      setLassar(p, { ...state, inShadow: false, sanity: 100 });
+      nextTicks(p, 2, () => setLassar(p, { ...(p.getAttribute(LASSAR) ?? {}), inShadow: false, sanity: 100 }));
+    }
   }
   /** The public tile a player leaves a DT2 instance for, as a normal logout chooses it. */
   function instanceExit(p, current) {
@@ -6955,7 +6959,8 @@ module.exports = function registerDesertTreasureII(api) {
 
   function routeLassarSinkhole(event) {
     const location = event.object?.getLocation?.();
-    if (!inChapter(event.player, "whisperer") || event.clickType !== 1 || !location
+    // Option 1 (Attach-rope/Climb-rope) and the rope used on it (item-on-loc, clickType 0; 1703 [11915] OpLocT).
+    if (!inChapter(event.player, "whisperer") || ![0, 1].includes(event.clickType ?? 0) || !location
       || location.getX() !== 2922 || location.getY() !== 5827 || location.getZ() !== 0
       || ![49477, 48195, 48196, 48197].includes(event.objectId)) return;
     // The cache rock occupies the only tile adjacent to the hole. Route the

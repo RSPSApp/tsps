@@ -94,6 +94,7 @@ Object.assign(renderer, {
     applyReadyMaps: noop,
     updateSkyColor: noop,
     writeSceneUniforms: noop,
+    scenePipelinesReady: true,
 });
 
 const fills: number[][] = [];
@@ -122,6 +123,11 @@ function render() {
     if (loggedIn) presentation.updateHudFx(1000, 16, renderer.canvas.width, renderer.canvas.height);
 }
 
+// The world waits for its pipelines' background compile; the frame still draws the interface.
+renderer.scenePipelinesReady = false;
+render();
+assert.deepEqual(scissors, [], "No world pass while the scene pipelines compile");
+renderer.scenePipelinesReady = true;
 render();
 assert.deepEqual(scissors, [[354, 4, 512, 334]], "World geometry stays inside the fixed viewport");
 assert.equal(renderer.osrsClient.camera.viewportWidth, 512);

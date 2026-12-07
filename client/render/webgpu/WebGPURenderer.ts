@@ -39,6 +39,7 @@ import { RoofCutaway } from "../RoofCutaway";
 import { WebGPUMapSquare, type SceneryDrawContext } from "./WebGPUMapSquare";
 import { fogSettings, resolveFogRange, resolveTerrainCutoff, smoothBandingEnabled } from "../RenderDistancePolicy";
 import { WorldResources } from "./WorldResources";
+import { scenePipelinesCompiled } from "./multisample";
 import { WebGPUSkybox } from "./WebGPUSkybox";
 import { resolveHdResolutionScale, resolveSceneRenderSize } from "../SceneResolution";
 import { WebGPUActors } from "./actors/WebGPUActors";
@@ -120,6 +121,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     format!: GPUTextureFormat;
 
     private world?: WorldResources;
+    /** False while `world`'s pipelines still compile in the background; see `initWorldResources`. */
+    private scenePipelinesReady = false;
     /** Animation Smoothing state the loaded scenery was baked with (syncLocAnimationSmoothing). */
     private smoothLocAnimations?: number;
     /** This frame's roof limit and culling inputs, reused by scene and shadow draws. */
@@ -358,6 +361,14 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         } catch (error) {
             console.error("[webgpu] world resources init failed", error);
         }
+        // The world and actor pipelines compile off the GPU thread (./multisample.ts); the
+        // title screen needs none of them and keeps drawing meanwhile. A failed actor or
+        // overlay init above still leaves a world to draw, as it did before.
+        const world = this.world;
+        if (!world) return;
+        void scenePipelinesCompiled().then(() => {
+            if (this.world === world) this.scenePipelinesReady = true;
+        });
     }
 
     override getCanvasResolutionScale(cssWidth: number, cssHeight: number): number {
@@ -1004,7 +1015,9 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const timeSec = time / 1000;
         const loggedIn = this.osrsClient.isLoggedIn();
         const scenePreview = !loggedIn && this.osrsClient.scenePreviewEnabled && !!this.osrsClient.loadedCache;
-        const drawScene = loggedIn || scenePreview;
+        // Until the scene pipelines have compiled the world is not drawn: drawing it would
+        // build each one on the GPU thread and hold every frame back until they are done.
+        const drawScene = (loggedIn || scenePreview) && this.scenePipelinesReady;
         // A held world is of this session; the next login starts without one.
         if (!loggedIn) this.heldScene?.invalidate();
         const sceneViewport = this.getSceneViewportWidgetRect();
@@ -1599,6 +1612,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         super.cleanUp();
         this.world?.destroy();
         this.world = undefined;
+        this.scenePipelinesReady = false;
         this.depthTexture?.destroy();
         this.depthTexture = undefined;
         this.depthView = undefined;

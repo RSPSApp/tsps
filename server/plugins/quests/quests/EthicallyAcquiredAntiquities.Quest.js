@@ -420,7 +420,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   }
 
   function meetsRequirements(player) {
-    if (player.getSkillManager().getCurrentLevel(Skill.THIEVING) < 25) return false;
+    // Wiki: the 25 Thieving cannot be boosted.
+    if (player.getSkillManager().getMaxLevel(Skill.THIEVING) < 25) return false;
     return isQuestComplete(player, "children_of_the_sun") && isQuestComplete(player, "shield_of_arrav");
   }
 

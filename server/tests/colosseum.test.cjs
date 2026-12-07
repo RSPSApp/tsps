@@ -1383,6 +1383,28 @@ test('forfeiting between waves brings out the chest; teleporting out loses it al
   assert.equal(first.player.getAttribute(Scoreboard.ATTR.DEATHS), 1, 'the death is counted');
 });
 
+test("the intermission screen's Claim, once confirmed (865:22), forfeits like Minimus's Leave", () => {
+  const { player, run } = runWith({}, 'Claimer');
+  const claimUid = (865 << 16) | 22;
+  const claim = () => hooks.buttons.find((b) => b.ids.includes(claimUid)).handler({ player, buttonId: claimUid });
+  run.completeWave();
+  if (player.getInterfaceId() !== 865) run.openIntermission();
+  assert.equal(player.getInterfaceId(), 865);
+  claim();
+  assert.equal(run.stage, 'finished', 'the chest comes out');
+  assert.notEqual(player.getInterfaceId(), 865, 'the screen closes');
+  assert.equal(Shared.gloryOf(player), run.glory, 'the Glory is kept');
+  run.end('left');
+
+  const early = runWith({}, 'EarlyClaimer');
+  early.run.stage = 'intermission';
+  early.run.wave = 0;
+  early.run.openIntermission();
+  assert.equal(early.player.getInterfaceId(), 865);
+  hooks.buttons.find((b) => b.ids.includes(claimUid)).handler({ player: early.player, buttonId: claimUid });
+  assert.equal(early.run.stage, 'intermission', 'nothing to claim before wave 1');
+});
+
 test('rewards chest supports captured item withdrawals and bank-all (rsprox 4117 and 1227)', () => {
   const { player, run } = runWith({}, 'Rewards');
   run.completeWave();

@@ -341,7 +341,14 @@ export class CombatFactory {
         if (!bypassProtection && protectionType !== undefined) {
             if (PrayerHandler.isProtecting(victim, protectionType)) {
                 const reduction = CombatFactory.protectionPrayerFactor(attacker, victim);
-                for (const damage of hits) damage.multiplyDamage(reduction);
+                // The prayer takes its share of each roll before the cap to the victim's health: the
+                // splats share what the unprotected hit would have dealt, so a later splat can use
+                // the health an earlier, now smaller, one leaves.
+                let left = hits.reduce((sum, damage) => sum + damage.getDamage(), 0);
+                for (const damage of hits) {
+                    damage.multiplyDamage(reduction, left);
+                    left -= damage.getDamage();
+                }
             } else if (PrayerHandler.dampenWeakness(victim, protectionType)) {
                 for (const damage of hits) damage.setDamage(damage.getDamage() + Math.floor(damage.getDamage() / 10));
             }
@@ -471,7 +478,8 @@ export class CombatFactory {
             true,
             false
         );
-        hit.getHits()[0].setDamage(Math.max(0, Math.min(rolled.getDamage(), target.getHitpoints())));
+        hit.getHits()[0].setDamage(Math.max(0, rolled.getDamage()));
+        hit.getHits()[0].capTo(target.getHitpoints());
         hit.updateTotalDamage();
     }
 

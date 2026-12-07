@@ -1,7 +1,7 @@
 import { getOrientation, isMobileMode, isTouchDevice } from "../../../../common/utils/DeviceUtil";
 import { LoginIndex } from "../../GameState";
 import type { LoginState } from "../../LoginState";
-import type { LoginRendererHost, RenderContext } from "../host";
+import type { LoginRendererHost, LoginViewportMetrics, RenderContext } from "../host";
 import type { LoginLayoutConfig } from "../types";
 
 export function computeLayoutConfig(host: LoginRendererHost, canvasWidth: number, canvasHeight: number) {
@@ -105,7 +105,45 @@ function clampFocusedOffset(offset: number, scaledSceneSize: number, surfaceSize
     
 }
 
-export function getMobileKeyboardFocusTransform(host: LoginRendererHost, viewportWidth: number, viewportHeight: number, drawSurfaceWidth: number, drawSurfaceHeight: number, safeSurfaceScale: number, layoutScale: number) {
+/**
+ * Centre of the visible (keyboard-shrunk) area in draw-surface pixels. The forced-landscape app
+ * is rotated 90 degrees, so the physical y axis is the app's x axis and the physical x axis is its
+ * reversed y axis.
+ */
+export function mobileKeyboardFocusTarget(
+    visible: LoginViewportMetrics | undefined,
+    physical: { width: number; height: number },
+    layout: { width: number; height: number },
+    surface: { width: number; height: number },
+    rotated: boolean,
+): { x: number; y: number } | undefined {
+    if (!visible || physical.width <= 0 || physical.height <= 0) return undefined;
+    const visibleWidth = Math.max(1, Math.min(visible.width, physical.width));
+    const visibleHeight = Math.max(1, Math.min(visible.height, physical.height));
+    const layoutX = rotated
+        ? visible.offsetTop + visibleHeight / 2
+        : visible.offsetLeft + visibleWidth / 2;
+    const layoutY = rotated
+        ? physical.width - visible.offsetLeft - visibleWidth / 2
+        : visible.offsetTop + visibleHeight / 2;
+    // layoutX/Y are CSS pixels; the surface scale is device pixels per CSS pixel on the axis the
+    // keyboard does not shrink. Using surface/layout mis-centres phones whose DPR is snapped and
+    // whose login layout units differ from CSS pixels.
+    const surfacePerCssPixel = (rotated ? surface.height : surface.width) / Math.max(1, physical.width);
+    return {
+        x: layoutX * surfacePerCssPixel,
+        y: layoutY * surfacePerCssPixel,
+    };
+}
+
+function isForcedLandscapeRotated(): boolean {
+    return (
+        typeof document !== "undefined" &&
+        document.documentElement?.dataset?.iosSafariForceLandscapeRotated === "1"
+    );
+}
+
+export function getMobileKeyboardFocusTransform(host: LoginRendererHost, viewportWidth: number, viewportHeight: number, drawSurfaceWidth: number, drawSurfaceHeight: number, safeSurfaceScale: number, layoutScale: number, visibleViewport?: LoginViewportMetrics) {
 
         if (!host.mobileKeyboardFocusActive || !host.layoutConfig.isMobile) {
             return undefined;
@@ -126,8 +164,19 @@ export function getMobileKeyboardFocusTransform(host: LoginRendererHost, viewpor
             host.contentOriginY +
             (host.TITLEBOX_Y + (host.mobileKeyboardFocusField === 1 ? 86 : 71)) *
                 host.contentScale;
-        const targetFocusX = drawSurfaceWidth / 2;
-        const targetFocusY = drawSurfaceHeight * 0.46;
+        const physical =
+            typeof window !== "undefined"
+                ? { width: window.innerWidth, height: window.innerHeight }
+                : { width: viewportWidth, height: viewportHeight };
+        const target = mobileKeyboardFocusTarget(
+            visibleViewport,
+            physical,
+            { width: viewportWidth, height: viewportHeight },
+            { width: drawSurfaceWidth, height: drawSurfaceHeight },
+            isForcedLandscapeRotated(),
+        );
+        const targetFocusX = target?.x ?? drawSurfaceWidth / 2;
+        const targetFocusY = target?.y ?? drawSurfaceHeight * 0.46;
         const renderOffsetX = clampFocusedOffset(
             targetFocusX - focusX * renderScale,
             scaledSceneWidth,

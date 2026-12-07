@@ -89,8 +89,8 @@ Newest first.
 - **open** (2026-12-07) Ghorrock: Duke message colours come from the boss data; the Jhallan
   pursuer hits much harder than live; the defence copies do no damage.
 - **open** (2026-12-07) Finale: empty aftermath boxes and speakers; the Assassin wight doesn't
-  move; Smith restarts the wights after a death. Stranglewood: the ruins scene can break while
-  pathing to a target; Vardorvis colours come from the boss data; some varbits land a line early.
+  move; Smith restarts the wights after a death. Stranglewood: Vardorvis colours come from the
+  boss data; the Kasonde ids differ.
 - **open** (2026-12-07) Transcript data, not fixed here: "beleve" in Ketla's line and a few
   Stranglewood dialogue lines.
 - **fixed** (2026-11-01) The chapters can be done in any order, together: one open-chapters

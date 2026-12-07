@@ -1011,6 +1011,7 @@ test('mithril crossbow fires mithril-shaft gem bolts while preserving other ammo
       getCombat: () => ({
         getRangedWeapon: () => RangedWeapon.getFor(player),
         getAmmunition: () => Ammunition.getFor(player),
+        getTarget: () => null,
       }),
       sendMessage: message => messages.push(message),
     };

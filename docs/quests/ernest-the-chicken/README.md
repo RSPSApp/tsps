@@ -23,25 +23,31 @@ Three local captures play the whole quest: 106205 and 105728 (start to completio
 - **fixed** Hand-in sent only the first of its two messages; "and a can of oil to the
   professor." added.
 - **fixed** Machine scene: chicken 2831 and Ernest 6142 as captured; the professor stands at
-  3111,3367 and no longer walks. Map anim 173 is at height 50, and projectile 174 goes from 50 to 0
-  over cycles 15-45. The chicken's spot anim 80 now has delay 45 and height 0, which reverses the
-  generic 124/no-delay value from #4591. The Wiki's "The machine turns Ernest back into human
-  form." is added.
+  3111,3367 (as in 106205; in 105337 he walks there first). Map anim 173 is at height 50, and
+  projectile 174 goes from 50 to 0 over cycles 15-45 with progress 0, locked on the chicken. The
+  chicken's spot anim 80 now has delay 45 and height 0, which reverses the generic 124/no-delay
+  value from #4591. The Wiki's "The machine turns Ernest back into human form." is added; none of
+  the three recordings sends it.
 - **fixed** The fountain search adds "... and a lot of dead fish." before the gauge.
 - **fixed** Added the captured sounds: compost 1470, fountain 1566/2601, closet 2402/2419/58,
   bookcase 54, lever 2400/42, and the puzzle doors' 71 now has delay 15.
-- **fixed** The closet door now sends "You unlock the door." and shows its open loc (38848). The
+- **fixed** The closet door now sends "You unlock the door." and opens for two ticks as captured:
+  the inviswall 38848 replaces door 131 and the open leaf 11445 appears at 3108,3367 (rotation 3),
+  with sound 58 on the same tick. The
   bookcase now sends "You've found a secret door!". The secret-room lever now plays seq 834 and
   shows its down loc (161). The front doors from inside now say only "The doors won't open."
 - **open** The bookcase's open/close loc swap (156 to 157, across two zones) is not sent.
-- **open** The 14 January 2026 quest-journal rewrite has no capture in the archive (interface
-  119 never opens in the three route captures), so the journal still has the pre-rewrite wording.
+- **open** The journal's not-started and stage 1 pages have no capture. 105337 opens the journal
+  at stage 2 [489] and complete [1347], after the January 2026 rewrite, and `buildJournal` matches
+  both pages line for line.
+- **open** The secret-room lever still moves the player out on the same tick; live steps to
+  3096,3358 at +2 and leaves at +4 with sound 42 (106205 [12004]-[12008]).
+- **open** The hand-in line says "a rubber tube" as in all three recordings; the Wiki transcript
+  has "the rubber tube".
 
 - **fixed** Added Professor Oddenstein's captured post-quest chat-head animations from 3209.
 - **fixed** The reward's access to the Killerwatt plane: the portal machine's portal never appeared after the
   quest, and neither it nor the plane's Portal Home could be entered. See [killerwatt-plane.md](../../killerwatt-plane.md).
-- **open** The 14 January 2026 quest-journal rewrite has no capture in the archive, so the
-  journal text is still the pre-rewrite wording. Needs a post-update journal capture.
 
 ## Runs
 

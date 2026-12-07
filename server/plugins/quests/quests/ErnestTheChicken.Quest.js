@@ -147,7 +147,8 @@ module.exports = function registerErnestTheChickenQuest(api) {
       if (npc) scene.enter(npc);
       return npc;
     };
-    // rsprox 106205: the professor stands at 3111,3367 throughout; he does not walk.
+    // rsprox 106205: the professor stands at 3111,3367 throughout. In 105337 he walks there first;
+    // standing still is one of the recorded cases.
     const professor = actor(ODDENSTEIN_NPC_ID, 3111, 3367);
     const chicken = actor(MACHINE_CHICKEN_NPC_ID, 3110, 3365);
     player.getMovementQueue().reset().setBlockMovement(true); player.setUntargetable(true);
@@ -156,12 +157,12 @@ module.exports = function registerErnestTheChickenQuest(api) {
     later(scene, 7, () => {
       const at = new Location(3111, 3366, 2);
       // rsprox 106205 [12445]: MapAnim 173 height 50; projectile 174 heights 50->0, cycles 15-45,
-      // locked on the professor but ending on the chicken's tile; the chicken's spot anim 80 lands
-      // with it (delay 45, height 0).
+      // progress 0, locked on the chicken (2831); the chicken's spot anim 80 lands with it
+      // (delay 45, height 0).
       player.getPacketSender().sendGraphic(new Graphic(173, GraphicHeight.MIDDLE), at);
       if (chicken) {
         chicken.performGraphic(Graphic.delayed(80, 45, GraphicHeight.LOW));
-        player.getPacketSender().sendProjectile(at, chicken.getLocation(), 0, 45, 174, 12.5, 0, professor ?? chicken, 15, 0);
+        player.getPacketSender().sendProjectile(at, chicken.getLocation(), 0, 45, 174, 12.5, 0, chicken, 15, 0, 0);
       }
       player.getPacketSender().sendSoundEffect(187, 2, 0);
     });
@@ -396,7 +397,8 @@ module.exports = function registerErnestTheChickenQuest(api) {
   const SOUND_BOOKCASE = 54;
   const SOUND_SECRET_DOOR = 42;
   const SOUND_LEVER = 2400;
-  const CLOSET_DOOR_OPEN = 38848;
+  const INVISWALL = 38848;
+  const CLOSET_DOOR_OPEN_LEAF = 11445;
   const SECRET_ROOM_LEVER_DOWN = 161;
   const PULL_LEVER_ANIMATION = 834;
 
@@ -513,12 +515,19 @@ module.exports = function registerErnestTheChickenQuest(api) {
     unlockClosetDoor(player, tile);
   }
 
-  /** rsprox 106205 [12159]: unlock message and sound, then the door opens (38848) for two ticks. */
+  /**
+   * rsprox 106205 [12159]-[12160]: unlock message and sound, then the door opens for two ticks:
+   * 38848 (inviswall) replaces 131 and the open leaf 11445 appears at the next tile east
+   * (shape 0, rotation 3), with sound 58 on the same tick. Then 131 returns and the leaf goes.
+   */
   function unlockClosetDoor(player, tile) {
     player.sendMessage("You unlock the door.");
     player.getPacketSender().sendSoundEffect(SOUND_DOOR_UNLOCK, 1, 0);
-    flashLoc(player, CLOSET_DOOR, tile, CLOSET_DOOR_OPEN, 2);
-    player.getPacketSender().sendSoundEffect(SOUND_DOOR_OPEN, 1, 30);
+    flashLoc(player, CLOSET_DOOR, tile, INVISWALL, 2);
+    const leaf = new GameObject(CLOSET_DOOR_OPEN_LEAF, new Location(tile.x + 1, tile.y, tile.z ?? player.getLocation().getZ()), 0, 3, null);
+    player.getPacketSender().sendObject(leaf);
+    later(player, 2, () => player.getPacketSender().sendObjectRemoval(leaf));
+    player.getPacketSender().sendSoundEffect(SOUND_DOOR_OPEN, 1, 0);
     crossDoor(player, tile, CLOSET_THROUGH);
   }
 

@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/ernest-machine-graphic.test.cjs
-// Ernest the Chicken: the chicken's stun graphic in Oddenstein's machine plays at height 124 at once. `new Graphic(80, 45)`
-// read 45 as a delay (only GraphicHeight members are heights), so it played 45 cycles late at ground height.
+// Ernest the Chicken: Oddenstein's machine fires projectile 174 at the chicken (2831), and the chicken's stun
+// graphic 80 lands with it: delay 45, height 0 (rsprox 106205 [12445]).
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 require('../dist/Server').Server.installProductionPathResolver();
@@ -32,6 +32,9 @@ test("the machine's stun graphic on the chicken lands with the projectile: delay
   const player = new Player(null);
   player.setRegistered(true);
   t.mock.method(player, 'getSession', () => ({ sendClientPacket: () => true, write() {} }));
+  const projectiles = [];
+  const sender = player.getPacketSender();
+  t.mock.method(sender, 'sendProjectile', (...args) => { projectiles.push(args); return sender; });
   t.mock.method(player, 'sendMessage', () => {});
   t.after(() => { player.setRegistered(false); TaskManager.cancelTasks(player); });
   player.setLocation(new core.Location(3110, 3366, 2));
@@ -46,4 +49,9 @@ test("the machine's stun graphic on the chicken lands with the projectile: delay
   const [graphic] = chicken.graphics;
   // rsprox 106205 [12445]: Spotanim(id=80, delay=45, height=0) on this scene's chicken.
   assert.deepEqual([graphic.getId(), graphic.getDelay(), graphic.getHeight()], [80, 45, 0]);
+  // rsprox 106205 [12445]: projectile 174 targets ernest_multichicken (2831), progress 0.
+  assert.equal(projectiles.length, 1, 'one projectile');
+  assert.equal(projectiles[0][4], 174);
+  assert.equal(projectiles[0][7], chicken, 'the projectile locks on the chicken');
+  assert.equal(projectiles[0][10], 0, 'the projectile starts at the source');
 });

@@ -1368,6 +1368,20 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 46,
     }),
+    // Warriors' Guild's front door: cache warguild_door_front (24318, west edge) and
+    // warguild_dooropen_front (24319, same model). Keep the guild's existing three-tick
+    // crossing window; the requirement hook runs before opening, and the blocker stops followers.
+    Object.freeze({
+      closed: [[O.DOOR_485, 2877, 3546, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2877, 3546, 0, 0],
+        [O.DOOR_486, 2876, 3546, 0, 1],
+      ],
+      crossX: 2877,
+      walkOver: true,
+      closeTicks: 3,
+      silent: true,
+    }),
     // Tower of Life's entrance (21814 tol_tower_wall_door, a south-edge wall, face 3, at 2649,3225; the
     // tower is south). The Wiki: the builder's outfit is needed to enter the tower at any time during the
     // quest, so the door lets only the checked player through and shuts behind them, as the guild doors

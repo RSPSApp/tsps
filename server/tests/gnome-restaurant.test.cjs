@@ -55,7 +55,8 @@ const DATA = require("../plugins/minigames/gnomerestaurant/data/gnome-restaurant
 const {
   init, reset, sessions, sessionOf, talkTo, acceptOrder, declineOrder, abandon,
   tick, advanceTime, rollOrder, isLocked, creditsOf, deliver, rollEasyTip,
-  rollHardReward, eligibleRewards, awardCredits,
+  rollHardReward, eligibleRewards, awardCredits, tokenItems, ensureToken,
+  activateToken, deliverFood, cancelPendingDelivery, pendingDeliveries,
 } = GnomeRestaurant._test;
 
 let prompt = null;
@@ -63,6 +64,8 @@ let dialogueVariant = null;
 const obtains = [];
 /** A test's own view of (and answer to) every event the restaurant emits. */
 let emitted = null;
+/** The gnome a test's Activate spawns, if it wants one. */
+let spawnNpcStub = null;
 init({
   core: {
     ...core,
@@ -72,6 +75,7 @@ init({
     if (name === "collection-log:obtain") obtains.push(event);
     emitted?.(name, event);
   },
+  spawnNpc: (options) => spawnNpcStub?.(options),
   sendMultiChatboxPrompt: (player, title, ...pairs) => {
     const options = [];
     for (let i = 0; i < pairs.length; i += 2) options.push({ text: pairs[i], pick: pairs[i + 1] });
@@ -84,6 +88,7 @@ beforeEach(() => {
   reset();
   prompt = null;
   dialogueVariant = null;
+  spawnNpcStub = null;
   obtains.length = 0;
 });
 
@@ -112,6 +117,11 @@ function player({ cooking = 99, items = {} } = {}) {
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
+    getLocation: () => new core.Location(3222, 3218, 0),
+    getDisplayName: () => "Cook",
+    getUsername: () => "cook",
+    isRegistered: () => true,
+    getHitpoints: () => 99,
     getSkillManager: () => ({
       getCurrentLevel: () => cooking,
       addExperiences: (_, xp) => { p.xp += xp; },
@@ -351,14 +361,119 @@ test("a hard roll only ever picks entries its customer can give", () => {
 
 // --- Credits and the reward token
 
-test("every 12 credits earns a reward token", () => {
+test("12 credits earns one token, and more credits do not add a second", () => {
   const cook = player();
   for (let delivery = 0; delivery < 4; delivery++) awardCredits(cook, 3);
   assert.equal(creditsOf(cook), 12);
   assert.equal(cook.inventory.getAmount(TOKEN), 1);
   for (let delivery = 0; delivery < 4; delivery++) awardCredits(cook, 3);
   assert.equal(creditsOf(cook), 24);
-  assert.equal(cook.inventory.getAmount(TOKEN), 2);
+  assert.equal(cook.inventory.getAmount(TOKEN), 1, "one token at a time");
+  assert.equal(tokenItems(cook), 2, "the token holds two food items");
+});
+
+test("the token caps at ten food items", () => {
+  const cook = player();
+  cook.setAttribute("gnome-restaurant:credits", 120);
+  assert.equal(tokenItems(cook), 10);
+  cook.setAttribute("gnome-restaurant:credits", 240);
+  assert.equal(tokenItems(cook), 10);
+});
+
+test("talking to Gianne returns a token when credits are stored and none is carried", () => {
+  const cook = player();
+  cook.setAttribute("gnome-restaurant:credits", 12);
+  ensureToken(cook);
+  assert.equal(cook.inventory.getAmount(TOKEN), 1);
+  ensureToken(cook);
+  assert.equal(cook.inventory.getAmount(TOKEN), 1, "no second token");
+});
+
+test("activating the token spends it and delivers one food per 12, keeping the credits until then", () => {
+  const cook = player({ items: { [TOKEN]: 1 } });
+  cook.setAttribute("gnome-restaurant:credits", 36);
+  assert.equal(activateToken({ player: cook, itemId: TOKEN }), true);
+  assert.equal(cook.inventory.getAmount(TOKEN), 0, "the token is spent");
+  assert.equal(creditsOf(cook), 36, "the credits stay on the player until the food is handed over");
+  assert.ok(cook.messages.includes("You have made your order, please be patient while the gnome finds you."));
+  const order = pendingDeliveries.get(cook);
+  assert.equal(order.count, 3);
+  deliverFood(cook, order);
+  assert.equal(pendingDeliveries.has(cook), false);
+  assert.equal(creditsOf(cook), 0, "the credits are spent only when the food is handed over");
+  const foods = DATA.items.hard.map((item) => item.id);
+  const delivered = [...cook.inventory.store.entries()].filter(([id]) => foods.includes(id));
+  assert.equal(delivered.reduce((sum, [, amount]) => sum + amount, 0), 3, "three food items");
+  assert.ok(cook.messages.includes("Here you go Cook, your food delivery - still warm!"));
+});
+
+test("a save while the gnome is on its way keeps the credits, and Gianne can reissue the token", () => {
+  const cook = player({ items: { [TOKEN]: 1 } });
+  cook.setAttribute("gnome-restaurant:credits", 36);
+  activateToken({ player: cook, itemId: TOKEN });
+  // What an online save in the three-tick window writes: no token, but the credits remain.
+  const saved = { credits: creditsOf(cook), token: cook.inventory.getAmount(TOKEN) };
+  assert.deepEqual(saved, { credits: 36, token: 0 });
+  const restarted = player();
+  restarted.setAttribute("gnome-restaurant:credits", saved.credits);
+  ensureToken(restarted);
+  assert.equal(restarted.inventory.getAmount(TOKEN), 1, "Gianne replaces the lost token");
+  assert.equal(creditsOf(restarted), 36);
+});
+
+test("an order on its way blocks a second token until the food is handed over", () => {
+  const cook = player({ items: { [TOKEN]: 1 } });
+  cook.setAttribute("gnome-restaurant:credits", 12);
+  activateToken({ player: cook, itemId: TOKEN });
+  ensureToken(cook);
+  assert.equal(cook.inventory.getAmount(TOKEN), 0, "no token while the gnome is on its way");
+  awardCredits(cook, 12);
+  assert.equal(cook.inventory.getAmount(TOKEN), 0, "an earned credit does not mint a second token");
+  deliverFood(cook, pendingDeliveries.get(cook));
+  assert.equal(creditsOf(cook), 12, "only the ordered 12 credits were spent");
+});
+
+test("the delivery line is the gnome's overhead chat, not a game message", () => {
+  const chats = [], removed = [];
+  spawnNpcStub = () => ({ forceChat: (line) => chats.push(line) });
+  const submit = core.TaskManager.submit;
+  core.TaskManager.submit = (task) => { removed.push(task); };
+  try {
+    const cook = player({ items: { [TOKEN]: 1 } });
+    cook.setAttribute("gnome-restaurant:credits", 12);
+    activateToken({ player: cook, itemId: TOKEN });
+    assert.deepEqual(chats, ["Delivery for Cook!!!"], "the gnome announces its delivery when it appears");
+    cook.messages.length = 0;
+    removed.length = 0;
+    deliverFood(cook, pendingDeliveries.get(cook));
+    assert.deepEqual(chats, ["Delivery for Cook!!!", "Here you go Cook, your food delivery - still warm!"]);
+    assert.equal(cook.messages.includes("Here you go Cook, your food delivery - still warm!"), false,
+      "the line is not repeated in the chatbox");
+    assert.equal(removed.length, 1, "the gnome is removed a tick later so the overhead can render");
+  } finally {
+    core.TaskManager.submit = submit;
+  }
+});
+
+test("activating the token with too little room keeps it and the credits", () => {
+  const full = {};
+  for (let id = 1; id <= 28; id++) full[id] = 1;
+  const cook = player({ items: { ...full, [TOKEN]: 1 } });
+  cook.setAttribute("gnome-restaurant:credits", 24);
+  assert.equal(activateToken({ player: cook, itemId: TOKEN }), true);
+  assert.equal(cook.inventory.getAmount(TOKEN), 1);
+  assert.equal(creditsOf(cook), 24);
+  assert.ok(cook.messages.some((message) => /free inventory slots/i.test(message)));
+});
+
+test("cancelling a pending order returns the token and its credits", () => {
+  const cook = player({ items: { [TOKEN]: 1 } });
+  cook.setAttribute("gnome-restaurant:credits", 12);
+  activateToken({ player: cook, itemId: TOKEN });
+  cancelPendingDelivery({ player: cook });
+  assert.equal(cook.inventory.getAmount(TOKEN), 1);
+  assert.equal(creditsOf(cook), 12);
+  assert.equal(pendingDeliveries.has(cook), false);
 });
 
 test("a hard delivery asks minigame:chance for the goggles and scarf and minigame:points for its credits", (t) => {
@@ -692,6 +807,17 @@ test("registered tutor training gates all Gianne order entry paths", async (t) =
   assert.equal(tokenDialogue.getText(), "You can use this token to order gnome food to deliver. You can currently order 2 items.");
   assert.equal(tokenHolder.getInventory().getAmount(TOKEN), 1);
   assert.equal(tokenHolder.getAttribute("gnome-restaurant:credits"), 25);
+  // Activate through the registered item action, then read the save before any tick hands the
+  // food over: the credits must still be there, so a save in the window cannot lose them.
+  tokenHolder.setAttribute("gnome-restaurant:credits", 36);
+  action(tokenHolder, TOKEN, "Activate");
+  assert.equal(tokenHolder.getInventory().getAmount(TOKEN), 0, "the token is spent");
+  const midFlight = PlayerSave.fromPlayer(tokenHolder);
+  assert.equal(midFlight.attributes["gnome-restaurant:credits"], 36, "the save keeps the credits while the gnome is on its way");
+  GnomeRestaurant._test.cancelPendingDelivery({ player: tokenHolder });
+  assert.equal(tokenHolder.getInventory().getAmount(TOKEN), 1, "cancelling returns the token");
+  assert.equal(tokenHolder.getAttribute("gnome-restaurant:credits"), 36, "and leaves the credits");
+  tokenHolder.setAttribute("gnome-restaurant:credits", 25);
   await drive(tokenHolder, junior);
   async function widget(p, widgetId, child, row) {
     await clients.get(p).dispatch([{ type: "widget_action", widgetId, groupId: 49, childId: child, slot: row, buttonNum: 1 }]);

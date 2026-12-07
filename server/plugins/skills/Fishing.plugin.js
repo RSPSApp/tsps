@@ -18,6 +18,7 @@ const KarambwanVessel = require("./fishing/Karambwan.Fishing");
 const ClueBottles = require("./fishing/ClueBottles.Fishing");
 const Relocation = require("./fishing/Relocation.Fishing");
 const { pauseForLevelUp, modalPause } = require("./SkillActions");
+const SkillingTimer = require("./SkillingTimer");
 
 // Ticks per resource roll (Wiki: Game tick/Action lengths): rods 5, net, cage and harpoon
 // spots 6, karambwan vessels 4. Spots the table leaves out keep the rods' 5.
@@ -35,10 +36,6 @@ const FISHING_ANIMATION_INTERVAL_TICKS = 5;
 // miss, and the loop is back the tick after.
 const BAREHAND_MISS_SEQ = "brut_player_hand_fishing_end_blank";
 let fishingTick = 0;
-// The tick each player's skilling timer next allows a roll, while it runs (see firstCatchTick).
-const ROLL_READY_TICKS = new Map();
-// The tick of each player's last roll, when a skilling delay may still replace the interval it left (delaySkillingTimer).
-const LAST_ROLL_TICKS = new Map();
 
 // Rods cast once (human_fishing_casting), then wait on the spot (human_fish_onspot) on every
 // roll; the barbarian rod has its own pair (rsprox captures 75, 1098, 1102, 1149).
@@ -191,6 +188,8 @@ function rollInterval(tool) {
 const HARPOONS = Object.freeze([
   // The league's Echo harpoon (Wiki): a crystal harpoon with no requirement and no charges.
   { ids: [ItemIds.ECHO_HARPOON], level: 1, bonus: 135 },
+  // Trailblazer Reloaded's Infernal Gathering harpoon (custom item 50005, Wiki): the same.
+  { ids: [50005], level: 1, bonus: 135 },
   // Charged crystal harpoons consume one charge per fish (./fishing/CrystalHarpoon.Fishing.js).
   { ids: [ItemIds.CRYSTAL_HARPOON, ItemIds.CRYSTAL_HARPOON_3], level: 71, agility: 50, bonus: 135, crystal: true },
   // Charged infernal harpoons can cook what they catch (./fishing/InfernalHarpoon.Fishing.js).
@@ -651,7 +650,7 @@ function findTool(player, tool) {
 
 /** Ticks to the next catch roll: the tool's, as content adjusts it ("fishing:interval", a league relic's faster harpoon). */
 function catchInterval(player, tool) {
-  const request = { player, ticks: rollInterval(tool) };
+  const request = { player, ticks: rollInterval(tool), tool };
   pluginApi?.emitCustomEvent("fishing:interval", request);
   return Math.max(1, request.ticks | 0);
 }
@@ -692,8 +691,8 @@ function storageRoom(player, itemId) {
 }
 
 /** An open container takes the catch first ("storage:gather"); the rest goes to the inventory. */
-function giveCatch(player, itemId, amount, xp = 0) {
-  const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp };
+function giveCatch(player, itemId, amount, xp = 0, tool = null) {
+  const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool };
   pluginApi?.emitCustomEvent("storage:gather", request);
   if (amount > request.stored) {
     player.getInventory().addItem(new Item(itemId, amount - request.stored));
@@ -864,7 +863,7 @@ function inventoryBlocks(player, tool) {
  * Wiki (Spirit flakes): non-fish catches and tertiary items are eligible for the flakes' double
  * catch, so big net junk doubles; Rada's blessing text is silent on junk, so it stays fish-only.
  */
-function landExtra(player, variant, fish, amount, flaked) {
+function landExtra(player, tool, variant, fish, amount, flaked) {
   const source = RadasBlessing.rollExtraFish(player, flaked ? SpiritFlakes.EXTRA_FISH_CHANCE : 0);
   if (!source || (source === "blessing" && fish.junk)) return;
   const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : null;
@@ -873,7 +872,7 @@ function landExtra(player, variant, fish, amount, flaked) {
     return;
   }
   if (!hasRoom(player, fish)) return;
-  giveCatch(player, fish.id, amount);
+  giveCatch(player, fish.id, amount, 0, tool);
   if (message) spam(player, message);
 }
 
@@ -888,7 +887,7 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     const amount = fish.amount(player);
     landed.push({ fish, kind, amount, flaked: tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player) });
     if (!variant.infernal || !InfernalHarpoon.tryCookFish(player, fish.id)) {
-      giveCatch(player, fish.id, amount, fish.experience * xpMultiplier);
+      giveCatch(player, fish.id, amount, fish.experience * xpMultiplier, tool);
       spam(player, fish.message(amount));
       // Junk (a casket, an old boot) is no fish, so it is its own event: "fishing:junk"
       // { player, itemId, amount }, for a league's "Obtain a Casket from Fishing" or an old boot.
@@ -904,7 +903,7 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   }
   // Rada's blessing and the flakes roll once for each fish, after the whole catch has its slots.
   for (const { fish, amount, flaked } of landed) {
-    landExtra(player, variant, fish, amount, flaked);
+    landExtra(player, tool, variant, fish, amount, flaked);
   }
   // One bottle roll set per natural catch batch; Rada's extra is not another action.
   // The tutorial pond is outside the supported scope; no retail exclusion is inferred.
@@ -974,7 +973,7 @@ function startFishing(player, npc, tool, activeSessions) {
  * after the start line, as recorded with the timer clear.
  */
 function firstCatchTick(player, tool) {
-  const ready = ROLL_READY_TICKS.get(player);
+  const ready = SkillingTimer.readyAt(player, fishingTick);
   if (ready !== undefined && ready >= fishingTick) return Math.max(ready, fishingTick + 1);
   return fishingTick + Math.min(tool.firstRoll ?? Infinity, catchInterval(player, tool));
 }
@@ -996,6 +995,7 @@ class FishingTask extends Task {
   execute() {
     this.cycle++;
     fishingTick = this.cycle;
+    SkillingTimer.step("fishing");
 
     // A session restarted this tick is re-added to the map, which the loop would visit again.
     const restarted = new Set();
@@ -1085,8 +1085,7 @@ class FishingTask extends Task {
         continue;
       }
       session.nextCatchTick = this.cycle + catchInterval(player, session.tool);
-      ROLL_READY_TICKS.set(player, session.nextCatchTick);
-      LAST_ROLL_TICKS.set(player, this.cycle);
+      SkillingTimer.roll(player, session.nextCatchTick, this.cycle);
       if (animateOnRoll && !barehand) player.performAnimation(new Animation(session.tool.loopAnimationId));
 
       let caught = rollCatch(player, session.tool, Math.random, variant.bonus);
@@ -1152,22 +1151,7 @@ function pauseFishing(event) {
 
 function endFishingSession({ player }) {
   stopFishing(activeSessionsRef, player, false);
-  ROLL_READY_TICKS.delete(player);
-  LAST_ROLL_TICKS.delete(player);
-}
-
-/**
- * A skilling delay (SkillActions.delaySkilling) sets the timer to `ticks` from now, clearing the interval the last
- * roll left; a spot clicked meanwhile rolls when it runs out (Wiki Tick_manipulation, 3-tick fishing: on the tick of
- * an XP drop, set the timer to three and fish again, turning a rod's 5 ticks into 3).
- * While the timer is positive a delay does nothing (Wiki: it is set "if the timer is not positive"), so a delay used
- * mid-interval doesn't push the roll back and a delay already running is not extended. A roll's own tick counts as
- * run out: the Wiki's timer is 0 there, though the task has already set the next interval.
- */
-function delaySkillingTimer({ player, ticks }) {
-  const ready = ROLL_READY_TICKS.get(player);
-  if (ready !== undefined && ready > fishingTick && LAST_ROLL_TICKS.get(player) !== fishingTick) return;
-  ROLL_READY_TICKS.set(player, fishingTick + ticks);
+  SkillingTimer.clear(player);
 }
 
 module.exports = {
@@ -1192,7 +1176,7 @@ module.exports = {
     Relocation.attach(api, { spotTools: npcSpotTools, names: FISHING_SPOT_NAMES });
 
     api.onPlayerDisconnect(endFishingSession);
-    api.onCustomEvent("skills:delay", delaySkillingTimer);
+    api.onCustomEvent("skills:delay", SkillingTimer.delay);
     api.onCustomEvent("level-up:popup-opened", pauseFishing);
     api.onCustomEvent("player:interaction-cleared", interruptFishingForInteraction);
     api.onCustomEvent("player:emote", interruptFishingForEmote);
@@ -1221,6 +1205,8 @@ module.exports = {
   rollCatch,
   rollTable,
   findTool,
+  catchInterval,
+  giveCatch,
   getSpotTool,
   hasHarpoon,
   spotTools,

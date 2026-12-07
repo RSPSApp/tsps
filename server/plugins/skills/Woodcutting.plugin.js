@@ -20,6 +20,7 @@ const Sulliuscep = require("./woodcutting/Sulliuscep.Woodcutting");
 const KandarinHeadgear = require("./woodcutting/KandarinHeadgear.Woodcutting");
 const FarmedRedwood = require("./farming/Redwood.Farming");
 const { pauseForLevelUp, modalPause, actionInterval } = require("./SkillActions");
+const SkillingTimer = require("./SkillingTimer");
 
 const DEFAULT_TREE_STUMP_ID = ObjectIds.TREE_STUMP_2;
 // Older trees share models but not stumps, and some sit next to an unrelated stump id; key their
@@ -77,10 +78,6 @@ const MULTI_TREE_DEPLETION_THRESHOLD = 2;
 // and regenerates one per tick while nobody is; it falls on the first log after reaching 0.
 const treeDespawnTimers = new Map();
 const BIRD_NEST_DROP_CHANCE = 256;
-// The tick each player's skilling timer next allows a roll, while it runs (see firstRollTick).
-const ROLL_READY_TICKS = new Map();
-// The tick of each player's last roll, when a skilling delay may still replace the interval it left (delaySkillingTimer).
-const LAST_ROLL_TICKS = new Map();
 let woodcuttingTick = 0;
 let activeSessionsRef = null;
 let pluginApi;
@@ -274,6 +271,8 @@ const AXES = [
   axe(ItemIds.INFERNAL_AXE_OR__3, 61, 7, 8778, { requiredFiremaking: 85, speed: 0.3 }),
   // The league's Echo axe (Wiki): a crystal axe with no requirement.
   axe(ItemIds.ECHO_AXE, 1, 7, 8324),
+  // Trailblazer Reloaded's Infernal Gathering axe (custom item 50003, Wiki): the same, with no requirement.
+  axe(50003, 1, 7, 8324),
 ];
 
 // OSRS Wiki "cut chance" charts: [low, high] per axe tier (bronze, iron, steel, black, mithril,
@@ -1406,7 +1405,7 @@ function startWoodcutting(player, treeObject, tree, activeSessions) {
  * felled tree leaves no timer (clearSkillingTimer): in 363 main-game captures the next tree rolled 2 after its swing.
  */
 function firstRollTick(player, tree) {
-  const ready = ROLL_READY_TICKS.get(player);
+  const ready = SkillingTimer.readyAt(player, woodcuttingTick);
   if (ready !== undefined && ready >= woodcuttingTick) return ready;
   return woodcuttingTick + (tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS);
 }
@@ -1509,8 +1508,7 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
     }
     // Content may chop faster ("skills:action-interval", a league relic's 2-tick pace).
     state.nextActionTick = currentTick + actionInterval(pluginApi, player, Skill.WOODCUTTING, "chop", state.tree.actionTicks ?? WOODCUTTING_ACTION_INTERVAL_TICKS);
-    ROLL_READY_TICKS.set(player, state.nextActionTick);
-    LAST_ROLL_TICKS.set(player, currentTick);
+    SkillingTimer.roll(player, state.nextActionTick, currentTick);
     // Content may turn a miss into a hit ("woodcutting:attempt", a league relic's second chance).
     const attempt = { player, object: activeTree, logId: state.tree.logId, success: rollLog(player, state.tree, state.axe, state) };
     pluginApi.emitCustomEvent("woodcutting:attempt", attempt);
@@ -1612,6 +1610,7 @@ class WoodcuttingTask extends Task {
   execute() {
     this.currentTick++;
     woodcuttingTick = this.currentTick;
+    SkillingTimer.step("woodcutting");
     processWoodcuttingTick(this.activeSessions, this.currentTick);
     regenerateTreeDespawnTimers(this.currentTick);
   }
@@ -1651,6 +1650,10 @@ function requestedAxe(event) {
     : candidate && choppingAxeEligible(candidate) && canUseAxe(event.player, candidate) ? candidate : null;
 }
 
+function countRequestedLog({ player }) {
+  if (player) countLog(player);
+}
+
 function pauseWoodcutting(event) {
   pauseForLevelUp(event, activeSessionsRef, (player) => stopWoodcutting(activeSessionsRef, player, false));
 }
@@ -1666,27 +1669,12 @@ function interruptForEmote({ player }) {
 }
 
 function clearSkillingTimer(player) {
-  ROLL_READY_TICKS.delete(player);
-  LAST_ROLL_TICKS.delete(player);
+  SkillingTimer.clear(player);
 }
 
 function endWoodcuttingSession({ player }) {
   stopWoodcutting(activeSessionsRef, player, false);
   clearSkillingTimer(player);
-}
-
-/**
- * A skilling delay (SkillActions.delaySkilling, a knife on teak logs) sets the timer to `ticks` from now, clearing
- * the interval the last roll left; a tree clicked meanwhile rolls when it runs out (Wiki Tick_manipulation: 3-tick
- * woodcutting turns the axe's 4 ticks into 3).
- * While the timer is positive a delay does nothing (Wiki: it is set "if the timer is not positive"), so a delay used
- * mid-interval doesn't push the roll back and a delay already running is not extended. A roll's own tick counts as
- * run out: the Wiki's timer is 0 there, though the task has already set the next interval.
- */
-function delaySkillingTimer({ player, ticks }) {
-  const ready = ROLL_READY_TICKS.get(player);
-  if (ready !== undefined && ready > woodcuttingTick && LAST_ROLL_TICKS.get(player) !== woodcuttingTick) return;
-  ROLL_READY_TICKS.set(player, woodcuttingTick + ticks);
 }
 
 module.exports = {
@@ -1720,13 +1708,15 @@ module.exports = {
     });
 
     api.onPlayerDisconnect(endWoodcuttingSession);
-    api.onCustomEvent("skills:delay", delaySkillingTimer);
+    api.onCustomEvent("skills:delay", SkillingTimer.delay);
     api.onCustomEvent("level-up:popup-opened", pauseWoodcutting);
     api.onCustomEvent("player:emote", interruptForEmote);
     api.onCustomEvent("player:interaction-cleared", interruptForInteraction);
     api.persistAttribute(LOGS_CHOPPED_ATTRIBUTE, 0);
     api.onPlayerLogin(sendLogsChopped);
     api.onCustomEvent("woodcutting:logs-chopped", answerLogsChopped);
+    // A log cut outside this plugin counts too (Animal Magnetism's undead twigs: tracking_logs_chopped moves with each).
+    api.onCustomEvent("woodcutting:count-log", countRequestedLog);
     api.onCustomEvent("equipment:effects", addLumberjackSetText);
 
     api.onItemFirstAction((event) => {

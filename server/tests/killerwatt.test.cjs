@@ -31,6 +31,7 @@ before(async () => {
     core,
     onCombatHitDamage: (fn) => { if (!handler) handler = fn; },
     onNpcAttackOption: (fn) => { attackOption = fn; },
+    onPlayerProcess: () => {},
     onNpcDeath: () => {},
     onPlayerLogout: (fn) => { logoutHandler = fn; },
     onPlayerDeath: () => {},

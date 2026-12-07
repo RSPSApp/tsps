@@ -37,8 +37,14 @@ The cache has two Killerwatt NPCs: **470** is the floating ball (`killerwatt_bal
 and **469** is the biped (`killerwatt_biped_ready`, attack `killerwatt_biped_attack`, cast
 `killerwatt_biped_cast`). The plane spawns 470. `server/plugins/npcs/Killerwatt.plugin.js`
 turns 470 into 469 when Attack is clicked (or when a hit lands without a click), playing the
-cache's `killerwatt_transform` graphic (2651) on the old ball as the limbs appear. A click the
-game accepts also makes it hostile immediately, as the Wiki says.
+cache's `killerwatt_transform` graphic (2651) on the old ball as the limbs appear.
+
+The plugin's `onNpcAttackOption` also makes the click hostile, as the Wiki says
+(Killerwatt#Strategy: once clicked it grows limbs and turns on the player). It applies to
+forms 470/469 only, and only when the click's real permission check allows the attack (Slayer,
+area, single combat). The check is called without the combat method so a spell's own `canCast`
+cannot send its refusal a second time. An accepted click that finds the monster idle gives it
+the clicker as its target.
 
 Wiki (Killerwatt#Strategy):
 
@@ -49,9 +55,11 @@ Wiki (Killerwatt#Strategy):
 - In melee range without the break, it alternates between the two. The melee-only style is for
   the break: the killerwatt's first attack must land before the player's first hit, and the
   player must have walked away from it (their combat target is no longer the killerwatt).
-- `combat:keep-target` keeps the chase from giving up on distance. The plane's own `Area` clears
-  the chase when the player leaves the plane, dies or logs out, or when the killerwatt loses its
-  target; a later player does not inherit it.
+- `combat:keep-target` holds the click's target out to the Wiki's 20-tile aggression range
+  measured from the monster's **static spawn**; a per-player process hook drops it once the
+  target is gone, dead, on another plane or farther than 20 tiles from that spawn.
+- The plane's own `Area` clears the chase when the player leaves the plane, dies or logs out,
+  or when the killerwatt loses its target; a later player does not inherit it.
 
 The plugin registers a combat method for 469: attack speed 2, melee distance 1 while chasing
 and otherwise the Wiki's 13-tile reach; adjacent without the melee break, it picks melee or

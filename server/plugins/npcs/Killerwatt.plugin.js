@@ -17,8 +17,11 @@
  */
 const IDLE_KILLERWATT = 470;
 const ATTACKING_KILLERWATT = 469;
+const KILLERWATT_NAME = "Killerwatt";
 const KILLERWATT_IDS = new Set([IDLE_KILLERWATT, ATTACKING_KILLERWATT]);
 const KEEP_TARGET_FLAG = "combat:keep-target";
+/** The Wiki's max range 7 plus the 13-tile attack range, measured from the static spawn. */
+const AGGRESSION_RANGE = 20;
 /** The plane's tile bounds (z=2): all 26 spawns are inside 2642-2675 x 5197-5230. */
 const PLANE_BOUNDARY = [2600, 2700, 5150, 5300, 2];
 const ATTACK_ANIMATION = 3163; // killerwatt_biped_attack
@@ -27,6 +30,7 @@ const TRANSFORM_GRAPHIC = 2651; // killerwatt_transform: the ball's model breaki
 const ATTACK_SPEED = 2;
 const RANGED_DISTANCE = 13;
 const DEFAULT_MAGIC_PROJECTILE = 91; // core's generic NPC cast projectile
+const INSULATED_BOOTS_NAME = "Insulated boots";
 const MELEE_LABEL = "Melee";
 const UNINSULATED_LABEL_PART = "without insulated boots";
 // The Wiki's values, for data from before npc-max-hits.json.
@@ -41,18 +45,18 @@ const chase = new WeakMap();
 const meleeOnly = new WeakMap();
 /** npc -> the player who has already hit it in this fight. */
 const playerHits = new WeakMap();
-/** Engaged NPCs, so logout/death can drop their maps (WeakMaps cannot be iterated). */
+/** Engaged NPCs, so the leash, logout and death can drop their maps (WeakMaps cannot be iterated). */
 const engaged = new Set();
 
 function wearsInsulatedBoots(player) {
   const boots = player.getEquipment().get(core.Equipment.FEET_SLOT);
-  return boots?.getDefinition?.()?.getName?.() === "Insulated boots";
+  return boots?.getDefinition?.()?.getName?.() === INSULATED_BOOTS_NAME;
 }
 
 function killerwattDefinition(attacker) {
   if (!attacker.isNpc()) return null;
   const definition = attacker.getCurrentDefinition?.();
-  return definition?.getName?.() === "Killerwatt" ? definition : null;
+  return definition?.getName?.() === KILLERWATT_NAME ? definition : null;
 }
 
 function listedMaxHit(definition, matches, fallback) {
@@ -87,6 +91,7 @@ function footprint(mobile) {
 
 /** Melee reach: the target touches the killerwatt's footprint along an edge, not a corner. */
 function adjacent(npc, target) {
+  if (typeof npc.getLocation?.()?.getX !== "function" || typeof target.getLocation?.()?.getX !== "function") return false;
   if (npc.getLocation().getZ() !== target.getLocation().getZ()) return false;
   const [ax, ay, bx, by] = footprint(npc);
   const [cx, cy, dx, dy] = footprint(target);
@@ -153,15 +158,22 @@ function startChase(npc, player) {
 
 /**
  * The Wiki's on-click hostility. Only a click the game would accept may turn it: the Slayer and
- * area checks have not run at this hook, so ask them here. A click also starts the melee chase
- * when it is a melee or edge-adjacent attack.
+ * area checks have not run at this hook, so ask them here. The accepted click also holds the
+ * target out to the spawn leash, and a melee or edge-adjacent attack starts the chase.
  */
 function attackOption({ player, npc }) {
   if (!player || !isKillerwatt(npc)) return;
   if (!allowed(player, npc)) return;
   wake(npc);
   const combat = npc.getCombat?.();
-  if (combat && combat.getTarget() == null) combat.attack(player, true);
+  // A monster already fighting someone keeps its target.
+  if (combat && combat.getTarget() == null) {
+    combat.attack(player, true);
+    npc.setFlag?.(KEEP_TARGET_FLAG);
+    engaged.add(npc);
+  }
+  // A monster fighting someone else keeps that player's chase and keep-target flag.
+  if (combat?.getTarget() !== player) return;
   const melee = core.CombatFactory.getMethod(player)?.type?.() === core.CombatType.MELEE;
   if (melee || adjacent(npc, player)) startChase(npc, player);
 }
@@ -250,7 +262,27 @@ function forgetForPlayer(player) {
   }
 }
 
-/** The plane's own edges end the chase; a distance check from the moving NPC is not the Wiki's rule. */
+/** End the target once the player is gone, dead or beyond the Wiki's 20-tile spawn range. */
+function leash({ player }) {
+  if (!player) return;
+  for (const npc of [...engaged]) {
+    const target = npc.getCombat?.().getTarget?.();
+    if (target == null) {
+      forgetNpc(npc);
+      continue;
+    }
+    if (target !== player) continue;
+    const spawn = npc.getSpawnPosition?.() ?? npc.getLocation?.();
+    const samePlane = player.getLocation?.().getZ?.() === spawn?.getZ?.();
+    // The Wiki's aggression range starts at the static spawn, not wherever it has walked to.
+    const far = !samePlane || (spawn?.getDistance?.(player.getLocation?.()) ?? 0) > AGGRESSION_RANGE;
+    if (!far) continue;
+    npc.getCombat?.().reset?.();
+    forgetNpc(npc);
+  }
+}
+
+/** The plane's own edges end the chase; the spawn leash handles the aggression range. */
 function createPlaneArea(planeApi) {
   const { Area, Boundary } = planeApi.core;
   return new (class KillerwattPlaneArea extends Area {
@@ -280,14 +312,16 @@ module.exports = {
   description: "Killerwatts grow into their armed form when clicked, chase on a melee first attack, and answer at range with magical ranged attacks; hits are re-rolled to the Wiki's boots maxima.",
   members: true,
   _test: {
-    wake, attackOption, wakeOnHit, combatMethod, adjacent, chase, meleeOnly, playerHits, createPlaneArea,
+    wake, attackOption, wakeOnHit, combatMethod, adjacent, leash, chase, meleeOnly, playerHits, createPlaneArea,
     IDLE_KILLERWATT, ATTACKING_KILLERWATT, RANGED_DISTANCE, ATTACK_SPEED, ATTACK_ANIMATION, CAST_ANIMATION, TRANSFORM_GRAPHIC,
+    AGGRESSION_RANGE,
   },
   register(api) {
     core = api.core;
     api.onCombatHitDamage(scaleKillerwattHit);
     api.onCombatHitDamage(wakeOnHit);
     api.onNpcAttackOption(attackOption);
+    api.onPlayerProcess(leash);
     api.onNpcDeath(forgetDead);
     api.onPlayerLogout(forgetPlayerEvent);
     api.onPlayerDeath(forgetPlayerEvent);

@@ -701,3 +701,24 @@ test('prescription goggles: crystal dust is never saved (divine potions)', () =>
     assert.deepEqual(request.consume.map((item) => item.count), [1, 4]);
   });
 });
+
+test("Lalo meets the player on the captured line the dumper puts in his first talk", () => {
+  const Supervisor = require('../plugins/minigames/mixology/Supervisor.Mixology');
+  const dialogues = require('../data/definitions/npc-dialogues.json');
+  const steps = dialogues['Supervisor Lalo'].variants[Supervisor.VARIANT.FIRST];
+  const meeting = steps.findIndex((step) => step.npc === Supervisor.MEETING_LINE);
+  assert.ok(meeting > 0, 'the first talk has the meeting line');
+  assert.equal(steps[meeting - 1].npc?.startsWith('Now, as you produce these potions'), true);
+  assert.equal(steps[meeting + 1].type, 'choice');
+  assert.ok(!steps.some((step) => step.type === 'message' && !step.text), 'no blank box');
+
+  const player = fakePlayer();
+  const other = { npcId: Shared.NPC.SUPERVISOR_FIRST, player, text: steps[meeting - 1].npc };
+  Supervisor.meetingLine(other);
+  assert.equal(other.before, undefined);
+  const request = { npcId: Shared.NPC.SUPERVISOR_FIRST, player, text: Supervisor.MEETING_LINE };
+  Supervisor.meetingLine(request);
+  assert.equal(Shared.get(player, Shared.VARBIT.MET_SUPERVISOR), 0, 'set as the line shows, not before');
+  request.before();
+  assert.equal(Shared.get(player, Shared.VARBIT.MET_SUPERVISOR), 1);
+});

@@ -272,6 +272,19 @@ module.exports = function registerFamilyPestQuest(api) {
     }
     if (event.kind !== "message") return;
     const text = String(event.text ?? "");
+    // Avan's first-time branch, as the Wiki transcript gives it: one pair, no quantity question.
+    if (/hands you a pair of .* gauntlets\.$/i.test(text) && quest.isComplete(event.player)) {
+      const inventory = event.player.getInventory();
+      if ((inventory.getFreeSlots?.() ?? 0) <= 0) {
+        event.handled = true;
+        event.end = true;
+        return;
+      }
+      inventory.forceAdd(event.player, new api.core.Item(GAUNTLETS[key], 1));
+      event.box = { items: [GAUNTLETS[key]] };
+      event.handled = true;
+      return;
+    }
     if (/hands you some .* gauntlets\.$/.test(text)) {
       event.box = { items: [GAUNTLETS[key]] };
       event.handled = true;

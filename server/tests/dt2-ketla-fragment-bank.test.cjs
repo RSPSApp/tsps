@@ -17,7 +17,7 @@ const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const STAGE_CHAPTERS = 7;
 const LASSAR_ATTRIBUTE = "desert-treasure-ii:lassar";
 /** Ketla's reclaim transcript action ("the-whisperer-talking-to-ketla-with-the-ring-of-visibility-reclaiming-..."). */
-const RECLAIM_STEP = "WWa1TU";
+const RECLAIM_STEP = "5mQjA2";
 let core;
 let index = 7660;
 

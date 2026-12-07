@@ -276,7 +276,8 @@ function attach(api) {
     if (runOf(request.player)) request.allowed = false;
   });
   api.onCustomEvent("stats:boost-decay", (request) => {
-    if (runOf(request.player)) request.allowed = false;
+    // Hitpoints still drain in the maze (Wiki: all skills except Hitpoints do not restore, boosted or not).
+    if (request.skill !== "HITPOINTS" && runOf(request.player)) request.allowed = false;
   });
 }
 

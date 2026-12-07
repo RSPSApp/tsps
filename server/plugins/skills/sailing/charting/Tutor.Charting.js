@@ -30,7 +30,9 @@ const MET_ATTRIBUTE = "sailing-charting:tutor-met";
 const FIRST_TIME = "standard-dialogue-first-time";
 const SUBSEQUENT = "standard-dialogue-subsequent-times";
 const MET_LINE = "So, what specifically would you like to know about charting?";
-const isCharles = (npcId) => npcId === NPC_CHARLES || npcId === NPC_TRAINING_FORM;
+/** The form an unmet player clicks: the multinpc shows 288 until varbit 19571 is set, then 1554. */
+const NPC_UNMET_FORM = 288;
+const isCharles = (npcId) => npcId === NPC_CHARLES || npcId === NPC_UNMET_FORM || npcId === NPC_TRAINING_FORM;
 
 /** His transcript's training branch: the condition steps and the lectures (message step ids). */
 const CONDITION = Object.freeze({ NOTHING: "dx41Cr", TOO_LOW: "CDpkRB", OWED: "jBl-4T", NO_SPYGLASS: "EjKWJ1" });
@@ -72,7 +74,7 @@ function claimable(player) {
 }
 
 function answerCondition({ player, npcId, stepId }) {
-  if (!isCharles(npcId) && npcId !== 288) return null;
+  if (!isCharles(npcId)) return null;
   if (stepId === CONDITION.NO_SPYGLASS) return !player.getInventory().contains(ITEM_SPYGLASS);
   const claim = claimable(player);
   if (stepId === CONDITION.NOTHING) return !claim.owed;

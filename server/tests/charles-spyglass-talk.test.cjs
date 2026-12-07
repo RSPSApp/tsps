@@ -64,12 +64,16 @@ async function readLines(f) {
 }
 
 const SPYGLASS = 31803;
+const forms = [];
 const OBJECT_BOX = 193;
 
 /** Talk-to Charles; continues through the lines, noting each chatbox group, until the menu. */
 async function talk(f) {
   const npc = core.NPC.create(15151, new core.Location(3061, 2984));
-  PM.emitNpcInteraction({ player: f.player, npc, npcId: 15151, action: "Talk-to", clickType: 1, handled: false });
+  // The id a real click sends: the form this player sees (288 unmet, 1554 once varbit 19571 is set).
+  const npcId = npc.getContentId(f.player);
+  forms.push(npcId);
+  PM.emitNpcInteraction({ player: f.player, npc, npcId, action: "Talk-to", clickType: 1, handled: false });
   const lines = [], groups = [];
   for (let i = 0; i < 30 && f.player.getDialogueManager().getCurrent() && !options(f).length; i++) {
     lines.push(f.player.getDialogueManager().getCurrent().getText?.());
@@ -94,4 +98,5 @@ test("Chartin' Charles hands a spyglass over once, in an item box, and greets la
   const later = await talk(f);
   assert.equal(f.player.getInventory().getAmount(SPYGLASS), 0, JSON.stringify(later.lines));
   assert.ok(later.lines.includes("Good day!"), `his later greeting: ${JSON.stringify(later.lines)}`);
+  assert.deepEqual(forms, [288, 1554], "clicked as his unmet form, then his met form");
 });

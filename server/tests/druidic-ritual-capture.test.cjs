@@ -72,6 +72,19 @@ test("Kaqemeex starts the quest on Yes (varp 80 = 1, tick 1616)", async (t) => {
   assert.ok(messages(f).some((m) => m.includes("started a new quest")), JSON.stringify(messages(f)));
 });
 
+test("The quest is still unstarted while Kaqemeex says \"Okay, I will try and help.\"", async (t) => {
+  const f = actor(t, { at: BY_KAQEMEEX });
+  await h.talk(f, h.spawn(f, N.KAQEMEEX, KAQEMEEX_TILE));
+  await until(f, "I'm in search of a quest.");
+  await h.choose(f, "I'm in search of a quest.");
+  await until(f, "Yes.");
+  await h.choose(f, "Yes.");
+  await until(f, "Okay, I will try and help.");
+  assert.equal(stage(f), 0);
+  await until(f, "Excellent. Go to the village south");
+  assert.equal(stage(f), 1);
+});
+
 test("The Who are you? route also starts the quest, once, on Kaqemeex's reply", async (t) => {
   const f = actor(t, { at: BY_KAQEMEEX });
   await h.converse(f, () => h.talk(f, h.spawn(f, N.KAQEMEEX, KAQEMEEX_TILE)), ["Who are you?", "What about the stone circle full of dark wizards?", "Yes."]);
@@ -86,7 +99,7 @@ test("No. leaves the quest unstarted", async (t) => {
   assert.ok(!messages(f).some((m) => m.startsWith("You've started a new quest")));
 });
 
-test("Sanfew sets stage 2 before the cauldron menu, which reads as live (tick 1718)", async (t) => {
+test("Sanfew sets stage 2 before the cauldron menu (tick 1718)", async (t) => {
   const f = actor(t, { stage: 1, at: BY_SANFEW });
   await h.talk(f, h.spawn(f, N.SANFEW, SANFEW_TILE));
   await until(f, "I've been sent to help purify");
@@ -95,7 +108,7 @@ test("Sanfew sets stage 2 before the cauldron menu, which reads as live (tick 17
   // Live: VarpSmall(80, 2) arrives with the menu, so either answer keeps it.
   assert.equal(stage(f), 2);
   const menu = h.MultiChatboxPrompt.getPending(f.player);
-  assert.deepEqual(menu.options, ["Where can I find this cauldron?", "Ok, I'll do that then."]);
+  assert.deepEqual(menu.options, ["Where can I find this cauldron?", "Ok, I'll go do that then."]);
   await h.choose(f, "Where can I find this cauldron?");
   assert.equal(stage(f), 2);
 });

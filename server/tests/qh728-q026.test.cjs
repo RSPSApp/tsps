@@ -219,8 +219,8 @@ test('Sanfew commits stage 2 as his cauldron menu opens, as live does', () => {
   h.choose(p, "I've been sent to help purify the Varrock stone circle.");
   h.continueToPrompt(p);
   assert.equal(h.quest.getStage(p), 2, 'varp 80 = 2 arrives with the cauldron menu (capture tick 1718)');
-  assert.deepEqual(p.prompt.options, ['Where can I find this cauldron?', "Ok, I'll do that then."], 'live labels');
-  h.choose(p, "Ok, I'll do that then.");
+  assert.deepEqual(p.prompt.options, ['Where can I find this cauldron?', "Ok, I'll go do that then."], 'exported label (live drops "go")');
+  h.choose(p, "Ok, I'll go do that then.");
   assert.equal(h.quest.getStage(p), 2);
 });
 
@@ -244,7 +244,7 @@ test('fresh stage 0 -> Kaqemeex start -> Sanfew -> cauldron -> hand-in -> comple
   h.choose(p, "I've been sent to help purify the Varrock stone circle.");
   h.continueToPrompt(p);
   assert.equal(h.quest.getStage(p), 2, 'the gathering stage arrives with the cauldron menu');
-  h.choose(p, "Ok, I'll do that then.");
+  h.choose(p, "Ok, I'll go do that then.");
   assert.equal(h.quest.getStage(p), 2);
   assert.equal(p.configs.get(VARP_DRUIDIC_RITUAL), 2);
   assert.equal(h.variants(p, SANFEW), 'gathering-the-ingredients');

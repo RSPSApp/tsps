@@ -19,7 +19,7 @@ A fresh account played the whole quest from Kaqemeex to completion, with every d
 
 - **fixed** The quest sent no "You've started a new quest" message, and it started when "Yes." was picked rather than on Kaqemeex's "Excellent..." line as live does.
 - **fixed** Varp 80 = 2 waited for "Ok, I'll do that then."; live sends it with Sanfew's cauldron menu, so "Where can I find this cauldron?" also keeps the gathering stage.
-- **fixed** Sanfew's second option read "Ok, I'll go do that then." (the transcript's wording); live reads "Ok, I'll do that then.".
+- **remaining** Sanfew's second option reads "Ok, I'll go do that then." (the exported transcript's wording); live reads "Ok, I'll do that then.". The fix belongs in osrsreboxed-db.
 - **fixed** Sanfew took the enchanted meats as his branch opened; live takes them, with varp 80 = 3, on his "Now go and talk to Kaqemeex..." line.
 - **fixed** Dips said "You dip the raw meat into the Cauldron of Thunder."; live says "You dip the raw beef in the cauldron." (and so on for each meat). Outside the step the cauldron now gives the engine's "Nothing interesting happens." rather than invented text; no capture or Wiki page shows that case.
 - **fixed** The completion scroll showed no item and listed the Herblore line after the XP; live shows a marrentill and lists "Access to the Herblore Skill" before "250 Herblore XP".

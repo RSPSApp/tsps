@@ -18,8 +18,8 @@
  *     Sanfew's "Now go and talk to Kaqemeex..." line (not when the branch opens);
  *   - each dip is instant, with no animation or sound, and says
  *     "You dip the raw <meat> in the cauldron." (as the transcript's dipping page);
- *   - Sanfew's second option reads "Ok, I'll do that then." (the transcript's
- *     label says "Ok, I'll go do that then."), corrected through npc-dialogue:menu;
+ *   - Sanfew's second option reads "Ok, I'll do that then." live; the export
+ *     still says "Ok, I'll go do that then." and needs fixing in osrsreboxed-db;
  *   - the completion scroll shows a marrentill (obj 251) at (78, 128) and lists
  *     "Access to the Herblore Skill" before "250 Herblore XP".
  *
@@ -65,9 +65,6 @@ module.exports = function registerDruidicRitualQuest(api) {
   const GATHERING_LINE = "Each meat has to be dipped individually into the Cauldron of Thunder for it to work correctly.";
   /** Live takes the meats and sends varp 80 = 3 on this line. */
   const HAND_IN_LINE = "Now go and talk to Kaqemeex and he will introduce you to the wonderful world of herblore and potion making!";
-  /** The transcript's option label, and the label live draws in the menu. */
-  const WIKI_OK_OPTION = "Ok, I'll go do that then.";
-  const LIVE_OK_OPTION = "Ok, I'll do that then.";
   const MEAT_NAMES = new Map([
     [ItemIdentifiers.RAW_BEEF, "raw beef"],
     [ItemIdentifiers.RAW_RAT_MEAT, "raw rat meat"],
@@ -211,15 +208,6 @@ module.exports = function registerDruidicRitualQuest(api) {
     }
   }
 
-  /** Draw Sanfew's "Ok, I'll do that then." as live labels it. */
-  function handleMenu(notice) {
-    if (notice.npcId !== SANFEW_NPC_ID || !Array.isArray(notice.options)) return;
-    if (!notice.options.some((option) => option?.text === WIKI_OK_OPTION)) return;
-    notice.options = notice.options.map((option) => (option?.text === WIKI_OK_OPTION
-      ? { ...option, text: LIVE_OK_OPTION }
-      : option));
-  }
-
   function handleAction({ player, npcId, stepId }) {
     if (npcId !== KAQEMEEX_NPC_ID || stepId !== COMPLETE_ACTION_ID) return;
     if (quest.getStage(player) >= STAGE_RETURN_TO_KAQEMEEX && !quest.isComplete(player)) {
@@ -271,9 +259,7 @@ module.exports = function registerDruidicRitualQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onItemOnObject(handleItemOnCauldron, { noted: false });
   api.onPlayerLogin(handleLogin);
 
-  return { _test: { selectVariant, answerCondition, handleLine, handleMenu, handleItemOnCauldron, handleAction } };
 };

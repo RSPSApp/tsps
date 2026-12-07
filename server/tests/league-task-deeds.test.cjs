@@ -5198,3 +5198,23 @@ test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit 
   talk();
   assert.ok(done(f, "prove-yourself-to-ponts"), f.messages.join(" | "));
 });
+
+test("deed: the Revenant Caves' Emblem Trader buys an ancient medallion for coins, once, and only that trader and those items (Wiki: Ancient medallion)", (t) => {
+  const f = pactsCharacter(t, [3196, 10223, 0], [1, 11]);
+  f.player.setAttribute("league:type", 2);
+  const inventory = f.player.getInventory();
+  const trader = core.NPC.create(core.NpcIdentifiers.EMBLEM_TRADER, f.player.getLocation().clone());
+  const crater = core.NPC.create(core.NpcIdentifiers.EMBLEM_TRADER_2, f.player.getLocation().clone());
+  const use = (npc, itemId) => PM.emitItemOnNpc({ player: f.player, target: npc, definition: npc.getDefinition(), npcId: npc.getContentId(f.player), targetIndex: npc.getIndex(), item: inventory.getItems().find((i) => i?.getId() === itemId), itemId, slot: inventory.getItems().findIndex((i) => i?.getId() === itemId), handled: false });
+  const MEDALLION = 22299;
+  inventory.add(new core.Item(MEDALLION), false);
+  inventory.add(new core.Item(item("Logs")), false);
+  use(crater, MEDALLION);
+  use(trader, item("Logs"));
+  assert.equal(inventory.getAmount(MEDALLION), 1, "the crater's trader and a log buy nothing");
+  assert.ok(!done(f, "trade-with-the-emblem-trader"));
+  use(trader, MEDALLION);
+  assert.equal(inventory.getAmount(MEDALLION), 0);
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 4000000);
+  assert.ok(done(f, "trade-with-the-emblem-trader"), `${f.messages}`);
+});

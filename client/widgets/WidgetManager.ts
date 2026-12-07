@@ -3,6 +3,7 @@ import type { SeqTypeLoader } from "../rs/config/seqtype/SeqTypeLoader";
 import { WidgetLoader } from "./WidgetLoader";
 import type { WidgetNode } from "./WidgetNode";
 import { runCs1 } from "./cs1/runCs1";
+import { hasWidgetInteraction } from "./hasWidgetInteraction";
 import { layoutSingleWidget, layoutWidgets, setWidgetLayoutAdjuster, type WidgetLike } from "./layout/WidgetLayout";
 import {
     isPortraitModeEnabled,
@@ -59,8 +60,7 @@ export interface InterfaceParent {
 }
 
 /**
- * Fields a rebuilt widget gets anew every time (runtime ids, computed layout, animation state,
- * the transmit pass's stamp),
+ * Fields a rebuilt widget gets anew every time (runtime ids, computed layout, animation state),
  * left out when comparing a rebuild with what it replaced. So are underscore fields: the
  * renderer's own per-widget caches (_absX, __interactionRevision...).
  */
@@ -75,8 +75,23 @@ const REBUILD_SIGNATURE_SKIP = new Set([
     "height",
     "modelFrame",
     "modelFrameCycle",
-    "lastTransmitCycle",
 ]);
+
+/** Where the renderer last drew a widget. */
+const DRAWN_POSITION = [
+    "_absX", "_absY", "_absLogicalX", "_absLogicalY", "_absWidth", "_absHeight", "_absScaleX", "_absScaleY",
+] as const;
+
+/** Gives an identical rebuild the drawn positions of the children it replaced. */
+function keepDrawnPositions(from: readonly any[] | null | undefined, to: readonly any[] | null | undefined): void {
+    if (!from || !to || from === to) return;
+    for (let i = 0; i < to.length; i++) {
+        const before = from[i], after = to[i];
+        if (!before || !after || before === after) continue;
+        for (const key of DRAWN_POSITION) if (before[key] !== undefined) after[key] = before[key];
+        keepDrawnPositions(before.children, after.children);
+    }
+}
 
 /** The invalidation source of a script's layout ops (rs/cs2/handlers/WidgetOps.ts). */
 export const SCRIPT_LAYOUT = "script-layout";
@@ -460,13 +475,16 @@ export class WidgetManager {
      * before. Scripts like the enhanced client's mouseover text (4726) rebuild the same
      * widgets every client cycle; the redraw waits until the rebuild is compared.
      */
-    private readonly childRebuilds = new Map<number, { parent: WidgetNode; before: string }>();
+    private readonly childRebuilds = new Map<
+        number,
+        { parent: WidgetNode; before: string; children: WidgetNode["children"] }
+    >();
 
     /** Called before a script clears a widget's dynamic children. */
     beginChildRebuild(parent: WidgetNode): void {
         const uid = (parent.uid ?? -1) | 0;
         if (uid < 0 || this.childRebuilds.has(uid)) return;
-        this.childRebuilds.set(uid, { parent, before: this.rebuildSignature(parent) });
+        this.childRebuilds.set(uid, { parent, before: this.rebuildSignature(parent), children: parent.children });
     }
 
     /** Redraws the rebuilt widgets that came out different. Runs before the UI is drawn. */
@@ -474,9 +492,12 @@ export class WidgetManager {
         if (this.childRebuilds.size === 0) return;
         const rebuilds = [...this.childRebuilds.values()];
         this.childRebuilds.clear();
-        for (const { parent, before } of rebuilds) {
+        for (const { parent, before, children } of rebuilds) {
             if (this.rebuildSignature(parent) !== before) {
                 this.invalidateWidgetRender(parent, "dynamic-children");
+            } else {
+                // Still on screen as drawn; plugins read where (Item Stats avoids the mouseover box).
+                keepDrawnPositions(children, parent.children);
             }
         }
     }
@@ -496,8 +517,13 @@ export class WidgetManager {
     private rebuildSignature(w: WidgetNode): string {
         const parts: string[] = [];
         const visit = (node: any) => {
+            // The transmit pass stamps every widget it visits; a rebuilt child has no stamp yet. That
+            // only counts for a child that can be clicked: deleting the old one dropped its click
+            // target, and the redraw registers the new one's.
+            const skipStamp = node === w || !hasWidgetInteraction(node);
             for (const key of Object.keys(node)) {
                 if (key.charCodeAt(0) === 95 /* _ */ || REBUILD_SIGNATURE_SKIP.has(key)) continue;
+                if (skipStamp && key === "lastTransmitCycle") continue;
                 const value = node[key];
                 const kind = typeof value;
                 if (kind === "number" || kind === "string" || kind === "boolean") {
@@ -1286,22 +1312,26 @@ export class WidgetManager {
             return this.shortcutWidgetPaths;
         }
         const paths: ShortcutWidgetPath[] = [];
-        // Per mount: a group can be mounted in a hidden place and in a visible one.
-        const visitedByMount = new Map<number | undefined, Set<WidgetNode>>();
-        const visit = (widget: WidgetNode, parent: ShortcutWidgetPath | undefined, mountUid?: number) => {
-            let visited = visitedByMount.get(mountUid);
-            if (!visited) visitedByMount.set(mountUid, visited = new Set());
+        // `visited` is per place a group is mounted: it can be in a hidden one and a visible one.
+        // `mounts` are the containers above, so a group mounted inside itself ends the walk.
+        const visit = (
+            widget: WidgetNode, parent: ShortcutWidgetPath | undefined, visited: Set<WidgetNode>, mounts: readonly number[],
+        ) => {
             if (!widget || visited.has(widget)) return;
             visited.add(widget);
             const path = { widget, parent };
             if (this.shortcutWidgets.get(widget.uid) === widget) paths.push(path);
-            for (const child of this.getStaticChildrenByParentUid(widget.uid)) visit(child, path, mountUid);
-            for (const child of widget.children ?? []) if (child) visit(child, path, mountUid);
+            for (const child of this.getStaticChildrenByParentUid(widget.uid)) visit(child, path, visited, mounts);
+            for (const child of widget.children ?? []) if (child) visit(child, path, visited, mounts);
             const mounted = this.interfaceParents.get(widget.uid);
-            if (mounted) for (const root of this.getAllGroupRoots(mounted.group)) visit(root, path, widget.uid);
+            if (!mounted || mounts.includes(widget.uid)) return;
+            const inMount = new Set<WidgetNode>();
+            const inner = [...mounts, widget.uid];
+            for (const root of this.getAllGroupRoots(mounted.group)) visit(root, path, inMount, inner);
         };
         if (this.shortcutWidgets.size > 0) {
-            for (const root of this.getAllGroupRoots(this.rootInterface)) visit(root, undefined);
+            const visited = new Set<WidgetNode>();
+            for (const root of this.getAllGroupRoots(this.rootInterface)) visit(root, undefined, visited, []);
         }
         this.shortcutRootInterface = this.rootInterface;
         return this.shortcutWidgetPaths = paths;

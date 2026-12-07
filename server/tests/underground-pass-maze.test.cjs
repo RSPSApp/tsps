@@ -247,3 +247,13 @@ test("the paladins' camp crates hold nothing (t3686-3699)", async (t) => {
   settle(f, 4);
   assert.ok(texts(f).includes(TEXT.OLD_CRATE), JSON.stringify(texts(f)));
 });
+
+test("the railing used on the boulder pushes it as Push does (Quest Helper's step)", async (t) => {
+  const g = player(t, { at: [2397, 9594, 0], items: [ITEM.RAILING] });
+  const rock = H.spawn(g, 4543, [2396, 9595, 0]);
+  await H.useOnNpc(g, ITEM.RAILING, rock);
+  settle(g, 3);
+  assert.ok(boxes(g).includes(TEXT.BOULDER_LEVER));
+  settle(g, 10);
+  assert.equal(upass().getStage(g.player), STAGE.BOULDER);
+});

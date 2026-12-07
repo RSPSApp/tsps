@@ -547,6 +547,14 @@ function register(api, common) {
     pushBoulder(event.player, event.npc);
   });
 
+  // Quest Helper's step uses the railing on the boulder; the Wiki transcript has one "with a railing piece" push.
+  api.onItemOnNpc((event) => {
+    const npcId = event.npcId ?? event.target?.getId?.() ?? event.npc?.getId?.();
+    if (npcId !== common.NPC.BOULDER || event.itemId !== ITEM.RAILING || !event.player) return;
+    event.handled = true;
+    pushBoulder(event.player, event.npc ?? event.target);
+  });
+
   api.onCustomEvent("npc-drops:roll", paladinDrops);
 }
 

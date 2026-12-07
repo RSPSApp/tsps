@@ -91,7 +91,9 @@ const STEP = Object.freeze({
   SIP: ["AohvL6", "52VkCl"], BURNS: ["oXUJYQ", "1F36O4"],
   KAMEN_FREE_ROOM: ["Hk4An_", "SpKAkM"], KAMEN_FREE_NO_ROOM: ["RibTsL", "pQkckP"],
   KAMEN_FREE_MISSING: "QTjJcV", KAMEN_FREE_GIVEN: "Vj8ttE", KAMEN_FREE_REFUSED: ["1WL-Yx", "EcMgXd"],
-  KAMEN_SALE_NO_ROOM: "sZpzIc", KAMEN_SALE_NO_COINS: "Wfkek9", KAMEN_SALE_OK: "SoqzZq", KAMEN_SALE_GIVEN: "W5Jrt0",
+  // The sale after the brew, then its copy under the "Well maybe a good meal?" menu (the Wiki's {{tact|above}}).
+  KAMEN_SALE_NO_ROOM: ["sZpzIc", "HmpTLZ"], KAMEN_SALE_NO_COINS: ["Wfkek9", "dgISVb"],
+  KAMEN_SALE_OK: ["SoqzZq", "BNFEFA"], KAMEN_SALE_GIVEN: ["W5Jrt0", "lMfS6o"],
   REGICIDE_NO_REQS: "eumAOL", REGICIDE_UNKNOWN: "Mw_lTN", REGICIDE_REQS: "JFOT5p", REGICIDE_YES: "W65Mvn",
   DISCIPLE_ATTACKS: "gLZYTX",
   CAT_CATSPEAK: "44HR14",
@@ -284,13 +286,13 @@ function register(api, common) {
       case STEP.KLANK_NO_ROOM: return slots < 1;
       case STEP.KLANK_ROOM: return slots >= 1;
       case STEP.KLANK_NO_COINS: return coins(player) < KLANK_PRICE;
-      case STEP.KAMEN_SALE_NO_ROOM: return slots < 2;
-      case STEP.KAMEN_SALE_NO_COINS: return coins(player) < KAMEN_PRICE;
-      case STEP.KAMEN_SALE_OK: return true;
       case STEP.REGICIDE_NO_REQS: return !regicideReady(player);
       case STEP.REGICIDE_UNKNOWN: return false;
       case STEP.REGICIDE_REQS: return regicideReady(player);
       default:
+        if (STEP.KAMEN_SALE_NO_ROOM.includes(stepId)) return slots < 2;
+        if (STEP.KAMEN_SALE_NO_COINS.includes(stepId)) return coins(player) < KAMEN_PRICE;
+        if (STEP.KAMEN_SALE_OK.includes(stepId)) return true;
         if (STEP.KAMEN_FREE_ROOM.includes(stepId)) return slots >= 3;
         if (STEP.KAMEN_FREE_NO_ROOM.includes(stepId)) return slots < 3;
         return undefined;
@@ -465,8 +467,9 @@ function register(api, common) {
       player.forceChat("Aaarrgghh!");
       const skills = player.getSkillManager();
       const strength = skills.getCurrentLevel(Skill.STRENGTH);
-      skills.setCurrentLevel(Skill.STRENGTH, Math.max(strength, Math.min(strength + 1, skills.getMaxLevel(Skill.STRENGTH) + 1)));
-      skills.setCurrentLevel(Skill.AGILITY, Math.max(0, skills.getCurrentLevel(Skill.AGILITY) - 4));
+      // `true`: the stat update goes to the client with the box (update_stat strength/agility at t5201).
+      skills.setCurrentLevel(Skill.STRENGTH, Math.max(strength, Math.min(strength + 1, skills.getMaxLevel(Skill.STRENGTH) + 1)), true);
+      skills.setCurrentLevel(Skill.AGILITY, Math.max(0, skills.getCurrentLevel(Skill.AGILITY) - 4), true);
     } }]),
     ...STEP.KAMEN_FREE_REFUSED.map((id) => [id, { items: FOOD_BOX }]),
     ...[STEP.KAMEN_FREE_GIVEN, KAMEN_FREE_BOX.id].map((id) => [id, { items: FOOD_BOX, run: (player) => {
@@ -474,11 +477,11 @@ function register(api, common) {
       handOut(player, DWARF_FOOD);
       common.setBit(player, BIT.DWARF_FOOD);
     } }]),
-    [STEP.KAMEN_SALE_GIVEN, { items: [ITEM.STEW, ITEM.MEAT_PIE], run: (player) => {
+    ...STEP.KAMEN_SALE_GIVEN.map((id) => [id, { items: [ITEM.STEW, ITEM.MEAT_PIE], run: (player) => {
       if (coins(player) < KAMEN_PRICE) return;
       take(player, ITEM.COINS, KAMEN_PRICE);
       handOut(player, KAMEN_SALE);
-    } }],
+    } }]),
     [STEP.KOFTIK_IMAGES, { statement: true }],
     [STEP.KOFTIK_LEADS, { statement: true, holdTicks: 4, run: (player) => leadOut(player) }],
   ]);

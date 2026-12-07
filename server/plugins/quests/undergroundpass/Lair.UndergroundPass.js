@@ -674,6 +674,10 @@ function register(api, common) {
       brewOnTomb(player);
     } else if (LOC.TOMBS.includes(objectId) && itemId === ITEM.TINDERBOX) {
       if (lightTomb(player)) event.handled = true;
+    } else if (objectId === LOC.WITCH_DOOR && itemId === ITEM.CAT) {
+      // The Wiki's quick guide and Quest Helper use the cat on the door; it plays Open's knock with the cat.
+      event.handled = true;
+      if (!witchDoor(player)) player.sendMessage("Nothing interesting happens.");
     } else if (objectId === LOC.ALTAR && itemId === ITEM.DOLL) {
       event.handled = true;
       dollIntoWell(player);

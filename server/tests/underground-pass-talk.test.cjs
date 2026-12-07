@@ -361,3 +361,48 @@ test("Every slave plays his own variant (cave_slave1-7, t2498-2769); the grid an
   assert.equal(m[0], "Koftik: The voices, they've been telling me things...");
   assert.equal(heads(maze).at(-1), 8977);
 });
+
+test("Kamen's sip at 70/70 Strength boosts it to 71 and sends both stats to the client (t5201)", async (t) => {
+  const f = actor(t, "kamen", 7, { bits: 1 << BIT.DWARF_FOOD });
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevels(Skill.STRENGTH, 70);
+  skills.setCurrentLevel(Skill.STRENGTH, 70, false);
+  skills.setMaxLevels(Skill.AGILITY, 1);
+  skills.setCurrentLevel(Skill.AGILITY, 1, false);
+  const sent = [];
+  const sender = f.player.getPacketSender();
+  const sendSkill = sender.sendSkill.bind(sender);
+  sender.sendSkill = (skill, ...rest) => { sent.push([skill.getIndex?.() ?? skill, skills.getCurrentLevel(skill)]); return sendSkill(skill, ...rest); };
+  await h.talk(f, f.npc);
+  await until(f, "Here you go... Hic!", ["Okay then."]);
+  await h.continueLine(f);
+  sent.length = 0;
+  await h.continueLine(f);
+  assert.equal(h.shown(f).text, "...it tastes horrific and burns your throat.");
+  assert.equal(skills.getCurrentLevel(Skill.STRENGTH), 71);
+  assert.equal(skills.getCurrentLevel(Skill.AGILITY), 0);
+  assert.deepEqual(sent, [[Skill.STRENGTH.getIndex(), 71], [Skill.AGILITY.getIndex(), 0]]);
+});
+
+test("Refusing Kamen's brew, 'Okay then.' to his meal is the food sale, not the sip; 'No thanks.' ends it", async (t) => {
+  const f = actor(t, "kamen", 7, { bits: 1 << BIT.DWARF_FOOD });
+  f.player.getInventory().add(new core.Item(995, 100), false);
+  const said = await h.converse(f, () => h.talk(f, f.npc), ["No thanks.", "Okay then."]);
+  const from = said.indexOf("Kamen: Well maybe a good meal? I could part with some food for a few coins.");
+  assert.ok(from > 0, JSON.stringify(said));
+  assert.deepEqual(said.slice(from + 1).filter((line) => !line.startsWith("MENU")), [
+    "PLAYER: Okay then.",
+    "Kamen: 75 coins pleashe.",
+    "DoubleItemStatementDialogue: The dwarf gives you some food.",
+    "Kamen: Enjoy.",
+  ]);
+  assert.ok(!said.includes("Kamen: Here you go... Hic!"));
+  assert.equal(count(f, 995), 25);
+  assert.equal(count(f, ITEM.STEW), 1);
+  assert.equal(count(f, ITEM.MEAT_PIE), 1);
+
+  const no = actor(t, "kamen", 7, { bits: 1 << BIT.DWARF_FOOD });
+  const refused = await h.converse(no, () => h.talk(no, no.npc), ["No thanks.", "No thanks."]);
+  assert.deepEqual(refused.slice(-2), ["PLAYER: No thanks.", "Kamen: Well come back any time."]);
+  assert.ok(!refused.includes("Kamen: Here you go... Hic!"));
+});

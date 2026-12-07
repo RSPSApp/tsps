@@ -1518933,25 +1518933,8 @@
                           "text": "Without enough inventory space:",
                           "steps": [
                             {
-                              "type": "line",
-                              "speaker": "Kamen",
-                              "text": "75 coins pleashe.",
-                              "speaker_ids": [
-                                4553,
-                                8942
-                              ]
-                            },
-                            {
-                              "type": "line",
-                              "speaker": "Kamen",
-                              "text": "You'll need to make some room in your inventory first.",
-                              "speaker_ids": [
-                                4553,
-                                8942
-                              ]
-                            },
-                            {
-                              "type": "end"
+                              "type": "call",
+                              "branch": "fUU8Iw"
                             }
                           ],
                           "id": "sZpzIc"
@@ -1518961,28 +1518944,8 @@
                           "text": "Without enough coins:",
                           "steps": [
                             {
-                              "type": "line",
-                              "speaker": "Kamen",
-                              "text": "75 coins pleashe.",
-                              "speaker_ids": [
-                                4553,
-                                8942
-                              ]
-                            },
-                            {
-                              "player": "Oh dear, I haven't enough money..."
-                            },
-                            {
-                              "type": "line",
-                              "speaker": "Kamen",
-                              "text": "Sorry, I can't just give it away to anyone that walks past.",
-                              "speaker_ids": [
-                                4553,
-                                8942
-                              ]
-                            },
-                            {
-                              "type": "end"
+                              "type": "call",
+                              "branch": "LSFkt5"
                             }
                           ],
                           "id": "Wfkek9"
@@ -1519074,9 +1519037,59 @@
                       "text": "Okay then.",
                       "steps": [
                         {
-                          "type": "jump",
-                          "reference": "above",
-                          "id": "sElbe9"
+                          "type": "condition",
+                          "text": "Without enough inventory space:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "fUU8Iw"
+                            }
+                          ],
+                          "id": "HmpTLZ"
+                        },
+                        {
+                          "type": "condition",
+                          "text": "Without enough coins:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "LSFkt5"
+                            }
+                          ],
+                          "id": "dgISVb"
+                        },
+                        {
+                          "type": "condition",
+                          "text": "With enough coins and inventory space:",
+                          "steps": [
+                            {
+                              "player": "Okay then."
+                            },
+                            {
+                              "type": "line",
+                              "speaker": "Kamen",
+                              "text": "75 coins pleashe.",
+                              "speaker_ids": [
+                                4553,
+                                8942
+                              ]
+                            },
+                            {
+                              "type": "message",
+                              "text": "The dwarf gives you some food.",
+                              "id": "lMfS6o"
+                            },
+                            {
+                              "type": "line",
+                              "speaker": "Kamen",
+                              "text": "Enjoy.",
+                              "speaker_ids": [
+                                4553,
+                                8942
+                              ]
+                            }
+                          ],
+                          "id": "BNFEFA"
                         }
                       ]
                     },
@@ -1519084,9 +1519097,16 @@
                       "text": "No thanks.",
                       "steps": [
                         {
-                          "type": "jump",
-                          "reference": "above",
-                          "id": "yITedy"
+                          "player": "No thanks."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Kamen",
+                          "text": "Well come back any time.",
+                          "speaker_ids": [
+                            4553,
+                            8942
+                          ]
                         }
                       ]
                     }
@@ -1522100,6 +1522120,55 @@
               ]
             }
           ]
+        }
+      ],
+      "fUU8Iw": [
+        {
+          "type": "line",
+          "speaker": "Kamen",
+          "text": "75 coins pleashe.",
+          "speaker_ids": [
+            4553,
+            8942
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Kamen",
+          "text": "You'll need to make some room in your inventory first.",
+          "speaker_ids": [
+            4553,
+            8942
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ],
+      "LSFkt5": [
+        {
+          "type": "line",
+          "speaker": "Kamen",
+          "text": "75 coins pleashe.",
+          "speaker_ids": [
+            4553,
+            8942
+          ]
+        },
+        {
+          "player": "Oh dear, I haven't enough money..."
+        },
+        {
+          "type": "line",
+          "speaker": "Kamen",
+          "text": "Sorry, I can't just give it away to anyone that walks past.",
+          "speaker_ids": [
+            4553,
+            8942
+          ]
+        },
+        {
+          "type": "end"
         }
       ]
     }

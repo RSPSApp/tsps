@@ -1012,6 +1012,14 @@ function register(api, common) {
   api.onItemOnItem((event) => {
     const { player, usedItemId, usedWithItemId } = event;
     const pair = [usedItemId, usedWithItemId];
+    // Wiki (Fire arrows, Steel fire arrow): unlit fire arrows are lit "by using them on a tinderbox or any
+    // fire". Not captured: the capture lit them on the fire, so the tinderbox plays the fire's skillmulti.
+    const unlit = pair.find((id) => LIT.has(id));
+    if (unlit !== undefined && pair.includes(ITEM.TINDERBOX)) {
+      event.handled = true;
+      lightArrows(player, unlit);
+      return;
+    }
     if (!pair.includes(ITEM.DAMP_CLOTH)) return;
     const arrow = pair.find((id) => ARROWS.has(id));
     if (arrow === undefined) return;

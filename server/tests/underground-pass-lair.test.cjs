@@ -315,3 +315,37 @@ test("the doll into the well: stage 10, the Koftik bits, the staff and the cave 
   assert.equal(H.shown(f)?.text, "You land in a cave. Iban's staff lands next to you. You pick it up.");
   assert.ok(f.animations.some((entry) => entry.id === 534));
 });
+
+test("the cat used on the witch's door knocks as Open with the cat does (Wiki quick guide, Quest Helper)", async (t) => {
+  const f = player(t, { stage: STAGE.NILOOF, at: [2158, 4567, 1], items: [ITEM.CAT] });
+  await H.useOnObject(f, ITEM.CAT, LOC.WITCH_DOOR, [2158, 4566]);
+  H.ticks(f, 2);
+  assert.ok(boxes(f).includes("You place the cat on the floor and then knock on the door..."));
+  H.ticks(f, 6);
+  assert.ok(bitOn(f, BIT.GAVECAT));
+  assert.equal(count(f, ITEM.CAT), 0);
+  assert.ok(!texts(f).includes("Nothing interesting happens."));
+});
+
+test("the lair's fighters spawned as base ids fight with their shown forms' stats (monsters-complete)", async (t) => {
+  // The harness loads no monsters-complete stats: give the shown forms the dump's values (Othainian 8994: max hit 9,
+  // aggressive; Sir Jerro 8987: max hit 8).
+  const ND = H.core.NpcDefinition;
+  Object.assign(ND.forId(8994), { maxHit: 9, aggressive: true });
+  Object.assign(ND.forId(8987), { maxHit: 8 });
+  const f = player(t, { at: [2140, 4650, 1] });
+  H.spawn(f, 9217, [2142, 4652, 1]);
+  H.spawn(f, 9210, [2143, 4652, 1]);
+  assert.equal(ND.forId(9217).getMaxHit(), 9);
+  assert.equal(ND.forId(9217).isAggressive(), true);
+  assert.equal(ND.forId(9210).getMaxHit(), 8);
+  assert.equal(ND.forId(9217).getName(), "null", "the base keeps its own name (the client shows the multinpc's)");
+});
+
+test("a chain's last box closes the chatbox: no dialogue left open after it", async (t) => {
+  const f = player(t, { stage: STAGE.NILOOF, at: [2158, 4567, 1], items: [ITEM.CAT] });
+  await H.objectOption(f, LOC.WITCH_DOOR, [2158, 4566]);
+  await H.finishChat(f);
+  H.ticks(f, 4);
+  assert.equal(f.player.getDialogueManager().getCurrent?.() ?? null, null);
+});

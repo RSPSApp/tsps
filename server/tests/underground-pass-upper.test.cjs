@@ -572,3 +572,17 @@ test("Wiki branches: equipment with a full pack, log trap disarmed with a full p
   const lines = H.callsNamed(h, "sendString").filter((c) => (c.args[1] >>> 16) === 221).map((c) => c.args[0]);
   assert.deepEqual(lines.slice(0, 3), ["", "", "Here lies the sacred well,"]);
 });
+
+test("a tinderbox lights unlit fire arrows as the fire does (Wiki: Fire arrows)", async (t) => {
+  const f = player(t, { at: [2451, 9716, 0], items: [[ITEM.STEEL_UNLIT, 3], ITEM.TINDERBOX] });
+  const inventory = f.player.getInventory();
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: inventory.getSlotForItemId(ITEM.TINDERBOX), itemId: ITEM.TINDERBOX, target: { kind: "inventory", slot: inventory.getSlotForItemId(ITEM.STEEL_UNLIT) } }]);
+  step(f);
+  assert.ok(f.player.getCreationMenu?.(), "skillmulti open");
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 10 }]);
+  step(f);
+  assert.equal(count(f, ITEM.STEEL_LIT), 3);
+  assert.equal(count(f, ITEM.STEEL_UNLIT), 0);
+  assert.equal(count(f, ITEM.TINDERBOX), 1);
+  assert.ok(texts(f).includes(TEXT.LIGHT));
+});

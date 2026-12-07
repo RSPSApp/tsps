@@ -196,7 +196,7 @@ function migrateLegacy(oldStage, oldBits) {
 function createCommon(api) {
   const {
     DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, NpcDialogue,
-    PlayerDialogue, ActionDialogue, TaskManager, CountdownTask, Animation, Graphic, Location, Item,
+    PlayerDialogue, ActionDialogue, EndDialogue, TaskManager, CountdownTask, Animation, Graphic, Location, Item,
   } = api.core;
   const { startTranscript } = require("../QuestRuntime");
 
@@ -296,8 +296,20 @@ function createCommon(api) {
       else if (entry.player !== undefined) builder.add(new PlayerDialogue(index++, entry.player, entry.expression));
       else builder.add(new StatementDialogue(index++, entry.text));
     }
-    if (then) builder.add(new ActionDialogue(index++, { execute: () => then(player) }));
-    player.getDialogueManager().startDialogues(builder);
+    // The closing step takes the last box down once it has run, unless it opened something new
+    // (a step left current keeps the chatbox, and with it the "Click here to continue", on screen).
+    const manager = player.getDialogueManager();
+    const close = (entry) => {
+      if (manager.getCurrent?.() !== entry) return;
+      manager.reset();
+      player.getPacketSender().sendInterfaceRemoval();
+    };
+    if (then) {
+      const action = new ActionDialogue(index++, { execute: () => { then(player); close(action); } });
+      builder.add(action);
+    }
+    if (EndDialogue) builder.add(new EndDialogue(index));
+    manager.startDialogues(builder);
   }
   const mesbox = (player, text, then) => chain(player, [{ text }], then);
   const itemBox = (player, item, text, then) => chain(player, [{ item, text }], then);
@@ -336,6 +348,26 @@ function createCommon(api) {
   }
   const minimap = (player, off) => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, off ? 2 : 0);
 
+  /**
+   * The quest's fighters spawn as their multinpc base ids (upass_paladin1-3, kalrag, the demons, ibanmonk), whose
+   * definitions carry no monsters-complete stats: those are keyed on the shown ids. Without them the base ids
+   * fight with a max hit of 1 and never aggress, so each base id takes its shown form's combat fields once the
+   * definitions are loaded (each spawn copies them again; eight small copies).
+   */
+  const SHOWN_FORM = new Map([
+    [9210, 8987], [9211, 8988], [9212, 8989], [9216, 8993], [9217, 8994], [9218, 8995], [9219, 8996], [9220, 8997],
+  ]);
+  const KEEP = new Set(["id", "name", "actions", "size", "walkRadius", "respawn", "attackable"]);
+  function inheritCombat() {
+    const { NpcDefinition } = api.core;
+    for (const [base, shown] of SHOWN_FORM) {
+      const from = NpcDefinition.forId(shown);
+      const to = NpcDefinition.forId(base);
+      if (!from || !to) continue;
+      for (const [key, value] of Object.entries(from)) if (!KEEP.has(key)) to[key] = value;
+    }
+  }
+
   function questComplete(player, key) {
     const request = { player, key, complete: false };
     api.emitCustomEvent("quest:is-complete", request);
@@ -348,7 +380,7 @@ function createCommon(api) {
     quest: () => quest,
     stage, advance, bits, hasBit, setBit, koftik, sendBits, orbsDestroyed, badgesThrown, dollElements, login,
     has, freeSlots, replaceInSlot, play, chain, mesbox, itemBox, doubleBox, menu, closeChat,
-    later, anim, gfx, sound, message, moveTo, fade, minimap, questComplete,
+    later, anim, gfx, sound, message, moveTo, fade, minimap, questComplete, inheritCombat, SHOWN_FORM,
   };
 }
 

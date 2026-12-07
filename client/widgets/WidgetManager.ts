@@ -26,6 +26,8 @@ type TimerWidgetPath = {
     containerUid?: number;
 };
 
+const NO_WIDGETS: readonly WidgetNode[] = Object.freeze([]);
+
 /** ContentType constants from OSRS client */
 export const ContentType = {
     VIEWPORT: 1337, // 3D game viewport
@@ -130,11 +132,6 @@ export class WidgetManager {
      */
     private rootsByGroup: Map<number, WidgetNode[]> = new Map();
 
-    /**
-     * PERF: Cache of parentUid -> dense runtime children.
-     * Unlike `children`, this strips null gaps and excludes cache-linked IF1 children.
-     */
-    private dynamicChildrenByParent: Map<number, WidgetNode[]> = new Map();
     private serverOwnedWidgets: Set<number> = new Set();
 
     /**
@@ -1317,21 +1314,22 @@ export class WidgetManager {
         }
         const parentUid = (widget.parentUid ?? -1) | 0;
         if (parentUid >= 0 && this.isRuntimeChildNode(parentUid, widget)) {
-            this.dynamicChildrenByParent.delete(parentUid);
+            this.invalidateDynamicChildrenCache(parentUid);
         }
     }
 
     invalidateDynamicChildrenCache(parent: number | WidgetNode | null | undefined): void {
-        if (typeof parent === "number") {
-            if (parent >= 0) this.dynamicChildrenByParent.delete(parent | 0);
-            return;
-        }
-        if (parent && typeof parent.uid === "number") {
-            this.dynamicChildrenByParent.delete(parent.uid | 0);
-        }
+        const node = typeof parent === "number" ? this.widgetByUid.get(parent | 0) : parent;
+        if (node?._dynamicChildren) node._dynamicChildren = undefined;
     }
 
-    getDynamicChildrenByParent(parent: number | WidgetNode | null | undefined): WidgetNode[] {
+    /**
+     * A widget's runtime children. Unlike `children`, this strips null gaps and excludes
+     * cache-linked IF1 children. The list is cached on the widget, not in a Map by uid: timer
+     * scripts rebuild children every client cycle, and a Map key that is deleted and set again
+     * that often leaves V8 a chain of dead entries that each lookup walks (1 ms and more).
+     */
+    getDynamicChildrenByParent(parent: number | WidgetNode | null | undefined): readonly WidgetNode[] {
         const parentUid =
             typeof parent === "number"
                 ? parent | 0
@@ -1339,27 +1337,22 @@ export class WidgetManager {
                   ? parent.uid | 0
                   : -1;
         if (parentUid < 0) {
-            return [];
+            return NO_WIDGETS;
         }
 
-        const cached = this.dynamicChildrenByParent.get(parentUid);
-        if (cached) {
-            return cached;
-        }
+        const node = typeof parent === "number" ? this.widgetByUid.get(parentUid) : parent;
+        const children = node?.children;
+        if (!node || !Array.isArray(children)) return NO_WIDGETS;
+        // A replaced `children` array (or a copied widget's own) never matches an older list.
+        const cached = node._dynamicChildren;
+        if (cached && cached.source === children) return cached.list;
 
-        const node: WidgetNode | null | undefined =
-            typeof parent === "number" ? this.widgetByUid.get(parentUid) : (parent ?? undefined);
-        const sparseChildren = node && Array.isArray(node.children) ? node.children : null;
         const denseChildren: WidgetNode[] = [];
-        if (sparseChildren) {
-            for (let i = 0; i < sparseChildren.length; i++) {
-                const child = sparseChildren[i];
-                if (this.isRuntimeChildNode(parentUid, child)) {
-                    denseChildren.push(child);
-                }
-            }
+        for (let i = 0; i < children.length; i++) {
+            const child = children[i];
+            if (this.isRuntimeChildNode(parentUid, child)) denseChildren.push(child);
         }
-        this.dynamicChildrenByParent.set(parentUid, denseChildren);
+        node._dynamicChildren = { source: children, list: denseChildren };
         return denseChildren;
     }
 
@@ -1513,7 +1506,6 @@ export class WidgetManager {
         this.widgetUidsByGroup.clear();
         this.staticChildrenByParent.clear();
         this.rootsByGroup.clear();
-        this.dynamicChildrenByParent.clear();
         this.loadedGroups = [];
         this.groupsLoadedForLookup.clear();
         this.loader.clearCache();
@@ -1653,7 +1645,6 @@ export class WidgetManager {
         for (const uid of this.widgetByUid.keys()) {
             if ((uid >>> 16) !== groupId) continue;
             this.widgetByUid.delete(uid);
-            this.dynamicChildrenByParent.delete(uid);
         }
         for (const uid of this.serverOwnedWidgets) {
             if ((uid >>> 16) === groupId) this.serverOwnedWidgets.delete(uid);
@@ -1886,7 +1877,6 @@ export class WidgetManager {
         for (const uid of tracked) {
             // PERF: Also clean up from staticChildrenByParent index
             const widget = this.widgetByUid.get(uid);
-            this.dynamicChildrenByParent.delete(uid);
             if (widget && typeof widget.parentUid === "number" && widget.parentUid !== -1) {
                 const siblings = this.staticChildrenByParent.get(widget.parentUid);
                 if (siblings) {
@@ -1896,7 +1886,6 @@ export class WidgetManager {
                         this.staticChildrenByParent.delete(widget.parentUid);
                     }
                 }
-                this.dynamicChildrenByParent.delete(widget.parentUid);
             }
             this.widgetByUid.delete(uid);
             this.modelWidgets = undefined;

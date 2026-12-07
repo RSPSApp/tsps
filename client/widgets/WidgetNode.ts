@@ -333,6 +333,8 @@ export interface WidgetNode {
 
     // Computed absolute position (set during hit detection)
     _absX?: number;
+    /** WidgetManager.getDynamicChildrenByParent: the list and the `children` array it came from. */
+    _dynamicChildren?: { source: unknown; list: readonly WidgetNode[] };
     _absY?: number;
     _absWidth?: number;
     _absHeight?: number;

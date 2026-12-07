@@ -898,7 +898,10 @@ module.exports = function registerCurseOfArravQuest(api) {
 
   /** Doors.plugin.js opens 50514 by name before our object hook runs; mirror us through. */
   function handleDoorToggle(request) {
-    if (request.objectId !== FORT_DOOR_OBJECT_ID || !request.player) return;
+    if (request.handled || !request.player) return;
+    // The base's inner door is a "Door" too: its base-key lock has to run here, before Doors opens it.
+    if (request.objectId === BASE_INNER_DOOR_OBJECT_ID) return handleBaseGate(request);
+    if (request.objectId !== FORT_DOOR_OBJECT_ID) return;
     if (!questActive(request.player)) return;
     const tile = request.location;
     if (tile) stepThrough(request.player, tile);

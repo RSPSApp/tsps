@@ -1485,8 +1485,24 @@ module.exports = function registerUndergroundPassQuest(api) {
     travel(player, objectId);
   }
 
+  /** The witch's door and window stay shut; what is heard inside follows the quest. */
+  function listenAtWitchHouse(player) {
+    if (testBit(player, BIT_DROPPED_CAT)) {
+      player.sendMessage("The witch is busy talking to her cat.");
+    } else if (quest.getStage(player) < STAGE_SPOKEN_NILOOF) {
+      player.sendMessage("Inside you hear a witch. She sounds angry.");
+    } else {
+      player.sendMessage("Inside you hear a witch. It sounds like she's looking for something.");
+    }
+  }
+
   /** Doors' generic name hook claims "Door" locs; claim the quest doors first. */
   function handleDoorToggle(event) {
+    if (WITCH_DOOR_IDS.has(event.objectId)) {
+      event.handled = true;
+      listenAtWitchHouse(event.player);
+      return;
+    }
     if (UNICORN_DOOR_IDS.has(event.objectId)) {
       event.handled = true;
       useUnicornDoor(event.player, event.objectId);
@@ -1756,15 +1772,9 @@ module.exports = function registerUndergroundPassQuest(api) {
       return;
     }
 
-    if (WITCH_DOOR_IDS.has(objectId) || objectId === WITCH_WINDOW) {
+    if (objectId === WITCH_WINDOW) {
       event.handled = true;
-      if (testBit(player, BIT_DROPPED_CAT)) {
-        player.sendMessage("The witch is busy talking to her cat.");
-      } else if (stage < STAGE_SPOKEN_NILOOF) {
-        player.sendMessage("Inside you hear a witch. She sounds angry.");
-      } else {
-        player.sendMessage("Inside you hear a witch. It sounds like she's looking for something.");
-      }
+      listenAtWitchHouse(player);
       return;
     }
 

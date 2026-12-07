@@ -10302,9 +10302,9 @@ test('Desert Treasure II opens Lassar from Ramarno and Prescott, then gates the 
     counts.set(core.ItemIdentifiers.BLACKSTONE_FRAGMENT, 0);
     interactions.find((entry) => entry.name === 'Ketla').options['Talk-to']({ player, npcId: core.NpcIdentifiers.KETLA });
     assert.equal(transcripts.at(-1), 'the-whisperer-talking-to-ketla-with-the-ring-of-visibility-reclaiming-the-blackstone-fragment');
-    actionHooks[0]({ player, stepId: 'WWa1TU' });
+    actionHooks[0]({ player, stepId: '5mQjA2' });
     assert.equal(counts.get(core.ItemIdentifiers.BLACKSTONE_FRAGMENT), 1, 'the real reclaim transcript restores a lost earned fragment');
-    actionHooks[0]({ player, stepId: 'WWa1TU' });
+    actionHooks[0]({ player, stepId: '5mQjA2' });
     assert.equal(counts.get(core.ItemIdentifiers.BLACKSTONE_FRAGMENT), 1, 'fragment recovery cannot duplicate a carried fragment');
     counts.set(core.ItemIdentifiers.SHADOW_BLOCKER_SCHEMATIC, 1);
     const ringShownState = attrs.get('desert-treasure-ii:lassar');
@@ -15135,6 +15135,9 @@ function questScene(name) {
 test('manor front doors close after entry and the back door crosses both ways', () => {
   const { api, handlers, player, tile, messages } = questScene('ErnestTheChicken');
   const { ObjectIdentifiers: O, GameObject } = api.core;
+  const front = [];
+  const emit = api.emitCustomEvent;
+  api.emitCustomEvent = (name, payload) => (name === 'draynor-manor:front-door' ? front.push(payload) : emit?.call(api, name, payload));
   const open = (id, x, y, face, from) => {
     player.moveTo(from);
     const object = new GameObject(id, tile(x, y), 0, face);
@@ -15150,13 +15153,17 @@ test('manor front doors close after entry and the back door crosses both ways', 
     return [player.getLocation().getX(), player.getLocation().getY()];
   };
   for (const [id, x] of [[O.LARGE_DOOR_5, 3108], [O.LARGE_DOOR_6, 3109]]) {
+    const before = front.length;
     assert.deepEqual(open(id, x, 3353, 1, tile(x, 3353)), [x, 3354]);
     assert.match(messages.at(-1), /slam shut/);
+    assert.equal(front.length, before + 1, "a league's Enter Draynor Manor: the front door crossed from the south");
     assert.deepEqual(open(id, x, 3353, 1, tile(x, 3354)), [x, 3354]);
     assert.match(messages.at(-1), /another way out/);
+    assert.equal(front.length, before + 1, "the doors that will not open award nothing");
   }
   assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3360)), [3123, 3362]);
   assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3361)), [3123, 3360]);
+  assert.equal(front.length, 2, "the back door is not the front door");
 });
 
 test('fortress sturdy doors and secret walls can be crossed and recrossed from their own tile', (t) => {
@@ -18892,9 +18899,12 @@ test('Elite Kinshra protection follows attack style and wears down on unblocked 
 
 test('Night at the Theatre obtains and hands in the head once, and scopes shared dialogue conditions', () => {
   const objects = new Map(), customs = new Map();
-  let conditions, route, strangerTalk, dialogueStarted = false;
+  let conditions, route, strangerTalk, dialogueStarted = false, playScripted = true;
   const { api: base } = mockApi();
-  const core = { ...base.core, PrivateArea: class { enter(p) { p.area = this; } add() {} }, ObjectManager: { register() {} }, NpcDefinition: { forId: (id) => ({ getName: () => id === 10875 ? 'Mysterious Stranger' : 'Man' }) } };
+  // Timers run at once; the stepping-stone hops land the stand-in player on their tile.
+  const core = { ...base.core, PrivateArea: class { enter(p) { p.area = this; } add() {} }, ObjectManager: { register() {} }, NpcDefinition: { forId: (id) => ({ getName: () => id === 10875 ? 'Mysterious Stranger' : 'Man' }) },
+    TaskManager: { submit: (task) => task.run?.() }, CountdownTask: class { constructor(_p, _d, run) { this.run = run; } },
+    ForceMovementTask: class { constructor(p, _t, movement) { this.run = () => p.moveTo?.(movement.getStart().transform(movement.getEnd().getX(), movement.getEnd().getY(), 0)); } } };
   const api = new Proxy(base, { get(target, prop) {
     if (prop === 'core') return core;
     if (prop === 'onObjectInteraction') return (name, actions) => objects.set(name, actions);
@@ -18921,7 +18931,12 @@ test('Night at the Theatre obtains and hands in the head once, and scopes shared
     getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory, getPacketSender: () => sender, sendMessage: (text) => messages.push(text),
     getLocation: () => new core.Location(3673, 3223, 0),
-    getDialogueManager: () => ({ reset() {}, startDialogues() { dialogueStarted = true; } }),
+    getDialogueManager: () => ({ reset() {}, startDialogues(builder) {
+      dialogueStarted = true;
+      // The coffin's scripted steps (the head removal) run as the chain reaches them.
+      if (playScripted) [...(builder?.getDialogues?.().values() ?? [])].forEach(entry => { if (entry instanceof core.ActionDialogue) entry.send(player); });
+    } }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() {} }),
   };
   customs.get('npc-dialogue:hook')({ player, hook: 'quest:a-night-at-the-theatre:start' });
   assert.equal(quest.getStage(player), 10);
@@ -18935,6 +18950,7 @@ test('Night at the Theatre obtains and hands in the head once, and scopes shared
   free = 1;
   search({ player, objectId: 30243 });
   search({ player, objectId: 30243 });
+  playScripted = false;
   assert.equal(inventory.getAmount(core.ItemIdentifiers.RANIS_HEAD), 1);
   const handIn = { player, npcId: 10875, stepId: 'T6VA-h' };
   customs.get('npc-dialogue:action')(handIn);

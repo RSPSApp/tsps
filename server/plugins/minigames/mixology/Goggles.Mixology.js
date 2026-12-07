@@ -13,6 +13,9 @@
  * - A torstol potion (unf) in a super combat potion or anti-venom+ is saved too, and keeps its
  *   vial. Crystal dust (divine potions) is never saved.
  *
+ * A source with its own save chance (Friendly Forager) asks "herblore:secondary-save-chance"
+ * { player, chance } and the goggles add theirs.
+ *
  * Herblore offers each mix to "herblore:mix" before it takes anything: this unit sets what it
  * keeps to nothing.
  */
@@ -74,7 +77,13 @@ function saveSecondaries(request) {
   }
 }
 
+/** For a source that saves secondaries itself: the goggles' share, added to its chance. */
+function addSaveChance(request) {
+  if (wearing(request.player)) request.chance += GOGGLES.secondarySaveChance;
+}
+
 module.exports = function attachGoggles(api) {
+  api.onCustomEvent("herblore:secondary-save-chance", addSaveChance);
   api.onCustomEvent("herblore:mix", saveSecondaries);
 };
 

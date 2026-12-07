@@ -100,6 +100,10 @@ const KEYS_NEEDED = 3;
 const EXIT_X = 2097; // Live starts the escape when the player reaches this tile.
 const EXIT_ROWS = [4466, 4467];
 const EXIT_WALK_X = 2099;
+const IGNORE_CLIPPING = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
+// Set while the walk-out borrows the flag: the player's earlier value. Flags are saved, so a save
+// made in that window must be able to give the flag back at the next login.
+const WALKOUT_ATTRIBUTE = "random-events:prison-walkout-prior-clipping";
 const FREEDOM_JINGLE = 150;
 const ESCAPE_TICKS = 7;
 const REWARD_DIALOGUE_TICKS = 3;
@@ -123,7 +127,7 @@ module.exports = function attach(api, Events) {
     for (const page of pages) {
       if (page.box) builder.add(new api.core.StatementDialogue(index++, page.box));
       else if (page.me) builder.add(new api.core.PlayerDialogue(index++, page.text, page.anim));
-      else builder.add(new api.core.NpcDialogue(index++, page.npc, page.text, undefined, page.anim));
+      else builder.add(new api.core.NpcDialogue(index++, page.npc, page.text, undefined, page.anim ?? headDefault(page.npc)));
     }
     if (options) {
       builder.add(new api.core.ActionDialogue(index++, {
@@ -138,6 +142,12 @@ module.exports = function attach(api, Events) {
       } }));
     } else builder.add(new api.core.EndDialogue(index));
     player.getDialogueManager().startDialogues(builder);
+  }
+
+  // Every recorded Bob line uses one of his own head animations (555, 567, 609, 562; rsprox 73,
+  // 1718, 100688). The calm default leaves his cat head glitched, so unrecorded lines use 567.
+  function headDefault(npc) {
+    return [N.EVIL_BOB, N.EVIL_BOB_2, N.EVIL_BOB_3].includes(npc) ? PLAIN : undefined;
   }
 
   function after(player, ticks, action) {
@@ -155,6 +165,11 @@ module.exports = function attach(api, Events) {
     player.performAnimation(new api.core.Animation(TELEPORT_ANIMATION));
     player.performGraphic(new api.core.Graphic(TELEPORT_GRAPHIC));
     player.getPacketSender().sendSound(sound, 1, 0);
+  }
+
+  /** Ends the teleport animation on landing; 714 otherwise holds its last, shrunk frame (#7444). */
+  function landed(player) {
+    player.performAnimation(api.core.Animation.DEFAULT_RESET_ANIMATION ?? new api.core.Animation(65535));
   }
 
   // Two definitions share the cat so the natural scheduler offers either half at random and
@@ -194,6 +209,7 @@ module.exports = function attach(api, Events) {
     teleportEffects(player, ISLAND_TELEPORT_SOUND);
     after(player, ISLAND_TELEPORT_TICKS, () => {
       const [x, y] = ISLAND_ARRIVALS[Math.floor(Math.random() * ISLAND_ARRIVALS.length)];
+      landed(player);
       teleport({ kind: "evilbob", arrive: { x, y, z: 0 }, teleportRefusal: REFUSAL, onStart: enterIsland });
     });
   }
@@ -367,6 +383,11 @@ module.exports = function attach(api, Events) {
     }
     session.data.leaving = true;
     const player = session.player;
+    // Live stands on the portal tile and turns east, at Bob, a tick before the raspberry (rsprox 73,
+    // 1718: face_angle 1536). The portal is solid here, so the walk ends on Bob's own tile, east of
+    // it: facing a tile further east keeps the same heading wherever the player stopped.
+    const here = player.getLocation();
+    player.setPositionToFace(new api.core.Location(here.getX() + 1, here.getY(), here.getZ()));
     player.performAnimation(new api.core.Animation(RASPBERRY_ANIMATION, RASPBERRY_ANIMATION_DELAY));
     Teleports.later(session, PORTAL_SAY_TICKS, () => player.forceChat("Be seeing you!"));
     Teleports.later(session, PORTAL_TELEPORT_TICKS, () => teleportEffects(player, ISLAND_TELEPORT_SOUND));
@@ -379,6 +400,7 @@ module.exports = function attach(api, Events) {
     const magic = player.getSkillManager().getMaxLevel(api.core.Skill.MAGIC);
     const skill = magic >= MAGIC_XP_LEVEL && Math.random() < 0.5 ? api.core.Skill.MAGIC : api.core.Skill.FISHING;
     Teleports.finish(session, { completed: true });
+    landed(player);
     player.getSkillManager().addExperience(skill, ISLAND_XP, true);
     say(player, [
       { me: true, text: "Now what was that all about? Did any of that really happen?", anim: 555 },
@@ -504,12 +526,15 @@ module.exports = function attach(api, Events) {
 
   function startPrison(player, teleport) {
     teleportEffects(player, PRISON_TELEPORT_SOUND);
-    after(player, PRISON_TELEPORT_TICKS, () => teleport({
-      kind: "prison",
-      arrive: { x: PRISON_ARRIVAL[0], y: PRISON_ARRIVAL[1], z: 0 },
-      teleportRefusal: REFUSAL,
-      onStart: enterPrison,
-    }));
+    after(player, PRISON_TELEPORT_TICKS, () => {
+      landed(player);
+      teleport({
+        kind: "prison",
+        arrive: { x: PRISON_ARRIVAL[0], y: PRISON_ARRIVAL[1], z: 0 },
+        teleportRefusal: REFUSAL,
+        onStart: enterPrison,
+      });
+    });
   }
 
   function enterPrison(session) {
@@ -748,11 +773,23 @@ module.exports = function attach(api, Events) {
     const { player } = session;
     player.sendMessage("You quickly escape the prison with Pete.");
     player.getPacketSender().sendJingle(FREEDOM_JINGLE);
+    // The cleared barriers are multilocs that still clip server-side; live walks through them.
+    player.setAttribute(WALKOUT_ATTRIBUTE, player.hasFlag?.(IGNORE_CLIPPING) === true);
+    player.setFlag?.(IGNORE_CLIPPING, true);
+    Teleports.onEnd(session, () => settleWalkout({ player }));
     player.getMovementQueue?.().addFirstStep(new api.core.Location(EXIT_WALK_X, location.getY(), 0));
     Teleports.later(session, ESCAPE_TICKS, () => {
       Teleports.finish(session);
       after(player, REWARD_DIALOGUE_TICKS, () => reward(player));
     });
+  }
+
+  /** Gives the borrowed clipping flag back, when the walk-out ends or at a login that missed its end. */
+  function settleWalkout({ player }) {
+    const prior = player.getAttribute(WALKOUT_ATTRIBUTE);
+    if (typeof prior !== "boolean") return;
+    player.setAttribute(WALKOUT_ATTRIBUTE, null);
+    if (!prior) player.removeFlag?.(IGNORE_CLIPPING);
   }
 
   function reward(player) {
@@ -784,6 +821,8 @@ module.exports = function attach(api, Events) {
 
   api.onCustomEvent(Events.DEFINITIONS_EVENT, payload => payload.definitions.push(
     definition("evilbob"), definition("prison")));
+  api.persistAttribute(WALKOUT_ATTRIBUTE, null);
+  api.onPlayerLogin(settleWalkout);
   api.onNpcInteraction("Servant", { "Talk-to": talkServant });
   api.onNpcInteraction("Evil Bob", { "Talk-to": talkIslandBob });
   api.onObjectInteraction(useNet);

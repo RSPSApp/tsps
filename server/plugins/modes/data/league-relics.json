@@ -1,5 +1,5 @@
 {
-  "$comment": "Relic tiers and relics per league (docs/leagues.md), used by plugins/modes/LeagueRelics.plugin.js. Costs, names, effects and granted items are the Wiki's (Trailblazer_Reloaded_League/Relics, Raging_Echoes_League/Relics), and `requiresBank` is set only where the Wiki says the relic must be unlocked in a bank (every Trailblazer Reloaded item relic; Raging Echoes' Clue Compass, Bank Heist and Fairy's Flight, while its tier-1 tools are handed out anywhere, as the Leagues V tutorial's Animal Wrangler unlock in osrs-captures 227/00196 shows); the descriptions condense the Wiki's bullets in the cache's own style. `grants` names ItemIdentifiers; a relic whose item is no longer in this cache (Trailblazer Reloaded's Sage's greaves, Trailblazer tools, crystal of memories and guardian horn; Raging Echoes' Sage's greaves and guardian horn) grants nothing and says so in `_missing`. The client draws the catalog from structs and enums the server sends (structOverrides/enumOverrides, GamemodeContentStore): `virtualIdBase` + leagueType x 1000 is where this league's ids start. A relic's six icons (params 881-884, 1853, 1854) are its own league's sprites, which this cache still carries by gameval name: the league's `iconSprite` (league_4_relics, league_5_relics) with each param's suffix in `params.icons` (881 the icon, 882 _tli, 883 _off, 884 _large, 1853 _medium, 1854 _medium_off), at the relic's `icon` index. That index is the one the relic's struct gives all six params in its league's own cache (OpenRS2 1642 for Trailblazer Reloaded, 2023 for Raging Echoes, the caches scripts/league-era-cache.ts reads the task lists from), matched by tier and name; it is not the Wiki's order (Raging Echoes' Animal Wrangler is 1, Lumberjack 2). A preview filler takes the index of the relic it previews; Crystal of Memories, which has no relic struct there, takes 26, the league's generic relic sprite (its league struct's params 1022 and 1023, the next-relic icon script 3182 draws). Params: 870 tier enum on the league struct, 877 cost, 878 relic enum and 2045 passive struct on a tier struct, 1020 passive text, 879 name, 880 description, 885 tier index, 1855 has-item on a relic struct.",
+  "$comment": "Relic tiers and relics per league (docs/leagues.md), used by plugins/modes/LeagueRelics.plugin.js. Costs, names, effects and granted items are the Wiki's (Trailblazer_Reloaded_League/Relics, Raging_Echoes_League/Relics), and `requiresBank` is set only where the Wiki says the relic must be unlocked in a bank (every Trailblazer Reloaded item relic; Raging Echoes' Clue Compass, Bank Heist and Fairy's Flight, while its tier-1 tools are handed out anywhere, as the Leagues V tutorial's Animal Wrangler unlock in osrs-captures 227/00196 shows); the descriptions condense the Wiki's bullets in the cache's own style. `grants` names ItemIdentifiers; a relic whose item is no longer in this cache (Trailblazer Reloaded's Sage's greaves, crystal of memories and guardian horn; Raging Echoes' Sage's greaves and guardian horn) grants nothing and says so in `_missing`. The client draws the catalog from structs and enums the server sends (structOverrides/enumOverrides, GamemodeContentStore): `virtualIdBase` + leagueType x 1000 is where this league's ids start. A relic's six icons (params 881-884, 1853, 1854) are its own league's sprites, which this cache still carries by gameval name: the league's `iconSprite` (league_4_relics, league_5_relics) with each param's suffix in `params.icons` (881 the icon, 882 _tli, 883 _off, 884 _large, 1853 _medium, 1854 _medium_off), at the relic's `icon` index. That index is the one the relic's struct gives all six params in its league's own cache (OpenRS2 1642 for Trailblazer Reloaded, 2023 for Raging Echoes, the caches scripts/league-era-cache.ts reads the task lists from), matched by tier and name; it is not the Wiki's order (Raging Echoes' Animal Wrangler is 1, Lumberjack 2). A preview filler takes the index of the relic it previews; Crystal of Memories, which has no relic struct there, takes 26, the league's generic relic sprite (its league struct's params 1022 and 1023, the next-relic icon script 3182 draws). Params: 870 tier enum on the league struct, 877 cost, 878 relic enum and 2045 passive struct on a tier struct, 1020 passive text, 879 name, 880 description, 885 tier index, 1855 has-item on a relic struct.",
   "virtualIdBase": 200000,
   "params": { "tiersEnum": 870, "tierCost": 877, "tierRelics": 878, "tierPassive": 2045, "passiveText": 1020, "relicName": 879, "relicDescription": 880, "relicTier": 885, "relicHasItem": 1855, "icons": { "881": "", "882": "_tli", "883": "_off", "884": "_large", "1853": "_medium", "1854": "_medium_off" } },
   "selectionVarbits": [10049, 10050, 10051, 10052, 10053, 11696, 17301, 17302],
@@ -56,6 +56,8 @@
     "lastStandNoFood": { "text": "You cannot eat while making your last stand.", "source": "ours" },
     "lastStandSaved": { "text": "<col=20c2fe>Your Last Stand Relic saves your life. The Relic has lost power for {minutes} minutes.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
     "lastStandReady": { "text": "<col=20c2fe>Your Last Stand Relic's cooldown has ended and you may now benefit from its effect.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
+    "infernalToggle": { "text": "Your Trailblazer tools will now {mode}.", "source": "ours" },
+    "infernalNoToggle": { "text": "Nothing interesting happens.", "source": "ours" },
     "echoToggle": { "text": "Your {tool} will now {mode}.", "source": "ours" },
     "foragerFound": { "text": "You find a herb whilst gathering and stash it in your Forager's Pouch.", "source": "rsprox 237/01098 (spam); 'You find some herbs whilst gathering and stash them in your Forager's Pouch.' when one action finds several" },
     "foragerHolds": { "text": "You look in your forager's pouch and see:", "source": "rsprox 237 (Check: this line, then one '{amount} x {herb}' line per herb)" },
@@ -102,6 +104,9 @@
     "noClueStep": { "text": "You haven't read a clue you still carry.", "source": "ours" },
     "clueStepKill": { "text": "The compass can't lead you to something you must kill.", "source": "ours" },
     "clueStepHidden": { "text": "The compass can't find where this clue's treasure lies.", "source": "ours" },
+    "memoriesNothing": { "text": "The crystal has no memory of a teleport to take you back to.", "source": "ours" },
+    "memoriesCooling": { "text": "The crystal is still recharging: {minutes} {unit} left.", "source": "ours" },
+    "memoriesRub": { "text": "You rub the Crystal of memories and it takes you back to where you last teleported from.", "source": "ours" },
     "recallSaved": { "text": "The crystal remembers this moment.", "source": "ours" },
     "recallCannotSave": { "text": "The crystal can't remember this place.", "source": "ours" },
     "recallNothing": { "text": "The crystal remembers nothing yet.", "source": "ours" },
@@ -134,6 +139,14 @@
       "recoilImmuneExceptions": ["Nex", "Hespori", "Vorkath", "Callisto", "Artio", "Vet'ion", "Calvar'ion", "Venenatis", "Spindel", "Scorpia", "Chaos Elemental", "Chaos Fanatic", "Crazy archaeologist", "King Black Dragon"]
     },
     "_combatComment": "The combat and XP relics (docs/leagues.md). Wiki numbers unless marked ours: Archer's Embrace and Brawler's Resolve halve the weapon's speed (above 4 rounded down, below 3 rounded up, so 3, 4 and 5 all become 2). Ours: Archer's extra projectile spends no ammunition and shows no projectile (a second hitsplat); Soul Stealer's venator bow bounces make its first hit a multi-target launch (the Wiki lets the first hit restore); Weapon Master's 25-hitpoint sacrifice needs more than 25 hitpoints; Executioner's reach is the relic page's 5/7 (the Sage's axe item page says 6/8, the later Demonic Pacts version) and the axe flies as a rune thrown axe (no spotanim of its own in the cache); Last Stand refuses food and undoes any other heal a tick later, and its closing heal is the damage dealt in the window capped at the max; Equilibrium's 20% goes to the first of equally least-experienced skills.",
+    "drainingStrikes": {"league": 2, "key": "draining-strikes", "accuracyMultiplier": 1.1, "damageMultiplier": 1.1, "restoreChance": 0.5, "restoreFraction": 0.1},
+    "explodingAttacks": {"league": 2, "key": "exploding-attacks", "targets": 5, "radius": 1},
+    "weaponSpecialist": {"league": 2, "key": "weapon-specialist", "maxCost": 20, "regenPercent": 30},
+    "skillingProdigy": {"league": 2, "key": "skilling-prodigy", "levelBoost": 12, "combatSkills": ["ATTACK", "DEFENCE", "STRENGTH", "HITPOINTS", "RANGED", "PRAYER", "MAGIC", "SAILING"]},
+    "treasureSeeker2020": {"league": 2, "key": "treasure-seeker", "clueOneIn": 20, "vesselMultiplier": 10, "implingJars": false, "maxCasketRolls": false, "_perks": "Wiki, Treasure Seeker (Trailblazer League 2020): NPC drops, clue vessels, scroll boxes and the fewest steps only; the impling-jar clue chance and maximum casket rolls are Reloaded's"},
+    "quickShot": {"league": 2, "key": "quick-shot", "accuracyMultiplier": 2, "pvpAccuracyMultiplier": 1.5, "damageMultiplier": 1.1, "saveChance": 0.9, "unsaved": ["CHINCHOMPA", "RED_CHINCHOMPA", "CHINCHOMPA_2", "RED_CHINCHOMPA_2", "BLACK_CHINCHOMPA"], "_unsaved": "Wiki: 90% of ammunition is saved when using ranged weapons, excluding chinchompas"},
+    "fluidStrikes": {"league": 2, "key": "fluid-strikes", "accuracyMultiplier": 1.25, "damageTakenMultiplier": 0.85, "regenMultiplier": 4, "_regen": "Wiki: hitpoints regenerate four times as fast, stacking with Rapid Heal (8 a minute) but not with a Hitpoints or Max cape (4 a minute). The 15% cut is on the combat hits taken that are not fatal (the Wiki, Changes 4 November 2020: no reduction when the damage is fatal); it is decided when the hit is rolled, so a poison tick or another hit landing first can change whether it was fatal."},
+    "doubleCast": {"league": 2, "key": "double-cast", "saveChance": 0.9, "accuracyMultiplier": 2.25, "pvpAccuracyMultiplier": 1.5, "bindAttackBonus": 60, "bindVoidBonus": 20, "_bind": "Wiki, Trailblazer League (2020)/Relics: binding and ice spells have 100% accuracy against creatures with +60 Magic attack bonus (+20 in Void mage)", "bindSpells": ["BIND", "SNARE", "ENTANGLE", "ICE_RUSH", "ICE_BURST", "ICE_BLITZ", "ICE_BARRAGE"]},
     "archersEmbrace": { "league": 4, "key": "archers-embrace", "accuracyMultiplier": 2, "extraProjectileChance": 0.1, "ammoSaveChance": 0.9, "boltProcMultiplier": 2 },
     "brawlersResolve": { "league": 4, "key": "brawlers-resolve", "accuracyMultiplier": 1.5, "defenceMultiplier": 1.5, "doubleDamageChance": 0.1, "chargeSaveChance": 0.9, "immuneStatuses": ["poison", "venom", "dragonfire"] },
     "soulStealer": { "league": 4, "key": "soul-stealer", "minimumHitFraction": 0.1, "restoreChance": 0.5, "restoreFraction": 0.1 },
@@ -149,12 +162,23 @@
       "boostedLevel": 255, "drainPerTick": 16, "drainFloorAboveBase": 15, "windowTicks": 16, "cooldownMs": 180000,
       "skills": ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC"]
     },
-    "equilibrium": { "league": [4, 5], "key": "equilibrium", "bonusFraction": 0.1, "leastExperiencedFraction": 0.2 },
+    "equilibrium": { "league": [2, 4, 5], "key": "equilibrium", "bonusFraction": 0.1, "leastExperiencedFraction": 0.2, "leastExperiencedLeagues": [4, 5] },
     "_gatheringComment": "The gathering relics (docs/leagues.md). Wiki numbers unless marked ours: Trickster's and Animal Wrangler's faster box-trap lure (the box trap's 3-tick look for prey cut to 2 ticks: the Wiki gives no figure); the Echo tools' toggles cycle through their modes with our messages; Power Miner's auto-smelt follows its smeltBars conversions and waives other ingredients (iron becomes steel without coal; coal stays coal), its four depletion attempts are counted per rock for everyone who mines it; ordinary single-yield rock glove saves are separate (expert iron lasts seven gathers), and finite-yield stacking remains unverified; a Fishing second chance lands the best fish the player can catch at the spot; Trickster's and Dodgy Deals' coins are multiplied as coin pouches; Corner Cutter's 25% is on the lap's completion bonus; Trickster's and Corner Cutter's Sage's greaves are custom item 50002.",
     "endlessHarvest": {
-      "league": [4, 6], "key": "endless-harvest", "skills": ["MINING", "WOODCUTTING", "FISHING"], "multiplier": 2,
+      "league": [2, 4, 6], "key": "endless-harvest", "skills": ["MINING", "WOODCUTTING", "FISHING"], "multiplier": 2,
       "_demonicPacts": "Demonic Pacts' (Wiki, cache text): banking is the relic's toggle (cache row league_relic_endless_harvest_toggle_bank, on by default), and rocks and trees no longer deplete while the relic's owner gathers from them (ours: they stay standing for everyone, as Power Miner's rocks do).",
       "bankToggle": { "6": "league_relic_endless_harvest_toggle_bank" }, "endlessLeagues": [6]
+    },
+    "infernalGathering": {
+      "league": [2, 4], "key": "infernal-gathering", "axe": 50003, "pickaxe": 50004, "harpoon": 50005,
+      "toolNames": ["Trailblazer axe", "Trailblazer pickaxe", "Trailblazer harpoon"],
+      "ticksFaster": { "4": { "woodcutting": 1, "fishing": 2 }, "5": { "woodcutting": 1, "fishing": 2 } },
+      "_ticksFaster": "Wiki (Trailblazer Reloaded League/Relics, Infernal Gathering): one tick quicker than normal tools for the axe and pickaxe (the pickaxe's 2-tick roll is in Mining's table), two for the harpoon; 2023 only. The Wiki gives no baseline, so the axe's is the 4-tick chop and the harpoon's the spot's roll. Trailblazer League (2020)'s relic text gives no speed: its tools are crystal-tool variants with no requirements (the Wiki says no more), so league 2 has no faster chop or roll, and its pickaxe is Mining's crystal pace (`crystalMining`: 3 ticks, 1 in 4 a tick less on a members world).",
+      "crystalMining": { "leagues": [2] },
+      "toggleLeagues": [4, 5],
+      "_toggleLeagues": "Wiki (Trailblazer axe, pickaxe, harpoon, Past appearances): the 2020 tools had no Toggle option, the passive effect always active; the option was added on 23 November 2023 (4: Trailblazer Reloaded; 5: a Grid Master character, as before). The op stays on the item (the definitions are shared); in league 2 it refuses and changes nothing.",
+      "burnLogs": "burn the logs you chop", "smeltOre": "smelt the ore you mine", "cookFish": "cook the fish you catch",
+      "_comment": "plugins/modes/leaguerelics/InfernalGathering.LeagueRelics.js: the tools' Toggle option switches all three effects together (Wiki); the toggle's lines are ours. Smelting follows Power Miner's smeltBars (no coal needed, Wiki). The tools are custom items 50003-50005 over the Echo tools (the cache renamed Trailblazer's 25110, 25112 and 25114)."
     },
     "trickster": { "league": 4, "key": "trickster", "pouchLimitMultiplier": 3, "lootMultiplier": 2, "boxTrapMultiplier": 2, "boxTrapLureTicks": 2, "logsPerAction": 9 },
     "powerMiner": {
@@ -187,12 +211,17 @@
       }
     },
     "productionMaster": {
-      "league": 5, "key": "production-master", "maxActions": 28,
+      "league": [2, 5], "key": "production-master", "maxActions": 28,
       "batch": {
         "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "stringing", "chisel", "boltTips", "arrows", "bolts", "tipped", "darts"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine", "pie"],
         "CRAFTING": ["leather", "jewellery", "battlestaves", "pottery", "gems", "amethyst", "glassblowing", "spinning"]
       },
-      "capped": { "arrows": 10, "bolts": 10, "tipped": 10, "darts": 10 }
+      "capped": { "arrows": 10, "bolts": 10, "tipped": 10, "darts": 10 },
+      "_leagueBatch": "Trailblazer 2020's Production Master (Wiki, Production Master (Trailblazer League 2020)) batches only smelting, smithing and cannonballs, fletching logs and cutting bolt tips, cleaning herbs and making potions (a stackable secondary too), cooking food and making wine, and crafting leather, uncut gems, glass, jewellery, pottery, battlestaves and spinning: no ammunition, stringing, pies or amethyst.",
+      "leagueBatch": { "2": { "mixStackable": true, "batch": {
+        "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "chisel", "boltTips"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine"],
+        "CRAFTING": ["leather", "jewellery", "battlestaves", "pottery", "gems", "glassblowing", "spinning"]
+      }, "capped": {} } }
     },
     "friendlyForager": {
       "league": [5, 6], "key": "friendly-forager", "tool": "FORAGERS_POUCH", "toolName": "Forager's pouch",
@@ -253,12 +282,29 @@
       "freeItems": ["RUNE_POUCH", "HERB_SACK", "LOOTING_BAG"], "bonusKill": 100, "bonusXp": [1000, 15000]
     },
     "_itemsComment": "The item and teleport relics (docs/leagues.md). Wiki numbers unless marked ours: the menus' grouping and wording, the tool leprechauns named after their nearest fairy ring, the banker's note's default quantities (all) and its Toggle (Activate between noting and unnoting) are ours; Reloaded's extra pick comes from tiers 1-3 (tier indexes 0-2).",
-    "fairysFlight": { "league": [4, 5, 6], "key": "fairys-flight", "aliases": ["nature-s-accord"], "toolName": "Fairy mushroom",
+    "botanist": {
+      "league": 2, "key": "the-botanist", "secondarySaveChance": 0.95, "farmingMultiplier": 2,
+      "_note": "Wiki: potions come as their four-dose version, 95% chance to save the secondary (Friendly Forager's mix, with this chance); boosts above base do not drain. Doubled farming resources are done; farming ticks every minute are not (the growth clock is the world's)."
+    },
+    "unnaturalSelection": {
+      "league": 2, "key": "unnatural-selection", "superiorOneIn": 25, "superiorRolls": 6, "taskChoices": 100,
+      "_taskOffer": "Wiki: you choose your assignment. Ours: Culling Spree's offer (Offer.Slayer.js) with every task the master could give listed five to a page; the count stays the master's own roll (the Wiki gives the relic no count choice)."
+    },
+    "eternalJeweller": {
+      "league": 2, "key": "eternal-jeweller",
+      "_pieces": "The Jewellery plugin's pieces that spend no charge (Wiki, Eternal Jeweller): dueling, returning, games, skills, passage, slayer, glory (and trimmed), Digsite pendant, combat bracelet and the ring of wealth (its teleports are RingOfWealth.plugin.js's, which asks `jewellery:use-charge` with key `wealth`). Burning amulets are not listed.",
+      "pieces": ["dueling", "returning", "games", "skills", "passage", "slayer", "glory", "glory_trimmed", "digsite", "combat", "wealth"]
+    },
+    "fairysFlight": { "league": [2, 4, 5, 6], "key": "fairys-flight", "aliases": ["nature-s-accord"], "toolName": "Fairy mushroom",
       "cast": { "tick": 0, "landTick": 3, "animation": "human_fairy_vanish", "graphic": "fairy_flower_ring", "sound": 1098, "source": "rsprox 234/3275: the spirit tree pick" },
-      "completes": ["Tree Gnome Village"], "completes$source": "Wiki: Fairy's Flight (Trailblazer Reloaded, Raging Echoes), Nature's Accord (Demonic Pacts)" },
+      "completes": { "4": ["Tree Gnome Village"], "5": ["Tree Gnome Village"], "6": ["Tree Gnome Village"] }, "completes$source": "Wiki: Fairy's Flight (Trailblazer Reloaded, Raging Echoes), Nature's Accord (Demonic Pacts); not Trailblazer 2020's, whose Tree Gnome Village completes with the Kandarin unlock (Trailblazer League (2020)/Guide/Quests)" },
     "globetrotter": { "league": 4, "key": "globetrotter", "toolName": "Globetrotter pendant" },
     "bankersNote": { "league": [4, 5], "key": "bankers-note", "toolName": "Banker's note" },
     "clueCompass": { "league": 5, "key": "clue-compass", "toolName": "Clue compass" },
+    "crystalOfMemories": {
+      "league": [2, 4], "noCooldownLeagues": [2], "key": "crystal-of-memories", "tool": 50006, "toolName": "Crystal of memories", "cooldownMinutes": 6, "levelsPerMinute": 300,
+      "_comment": "Wiki 'Crystal of Echoes' (past appearances: Trailblazer Reloaded) and 'Trailblazer Reloaded League/Relics' tier 3: handed out with the tier 3 relic, whichever is chosen, it teleports back to where the player last teleported from (not from an instance), with a 6 minute cooldown less 1 minute for every 300 total levels (none at 1,800). Custom item 50006 over the Crystal of Echoes; the lines and Teleport-back as its only option are ours."
+    },
     "totalRecall": { "league": 5, "key": "total-recall", "toolName": "Crystal of Echoes" },
     "grimoire": { "league": [5, 6], "key": "grimoire", "_prayersLeagues": "Demonic Pacts' Grimoire also unlocks every prayer (Wiki, cache text): `prayer:unlocks-bypass`.", "prayersLeagues": [6], "_arceuusLeagues": "Demonic Pacts' Grimoire (struct 1132) also opens the Arceuus book without Tyss: the cache proc arceuus_spellbook_unlocked checks league_relic_active for it.", "arceuusLeagues": [6] },
     "bankHeist": { "league": [5, 6], "key": "bank-heist", "toolName": "Banker's briefcase", "lastVarp": "league_bank_heist_last_destination" },
@@ -407,7 +453,9 @@
         "lowest": "The spell has no effect as this is the lowest tier item for that type.",
         "noRoom": "<col=ff3045>You do not have inventory space for anymore transmuted items of that type.",
         "current": " (Current)",
-        "_source": "237/01102 (nothing, on a bronze bar; noRoom), 238/04211 (lowest: an item box showing the item cast on)."
+        "read": "The book eminates energy, using items on it will show you more about your new found power.",
+        "noReact": "The book doesn't react to that item.",
+        "_source": "237/01102 (nothing, on a bronze bar; noRoom), 238/04211 (lowest: an item box showing the item cast on); read and noReact: Wiki, Transcript:Transmutation ledger ('Reading the ledger', 'Using an untransmutable item on the ledger'; 'eminates' as recorded)."
       }
     },
     "butlersBell": {
@@ -443,9 +491,197 @@
     }
   },
   "leagues": {
+    "2": {
+      "_comment": "Trailblazer League (2020) (Wiki, Trailblazer_League_(2020)/Relics): six tiers at 0/500/2000/4000/7500/15000 points. The icons are Trailblazer Reloaded's closest relic sprites (the cache has none of this league's). Relics marked `_note` are listed but have no effect yet; the ones sharing a key with a later league's relic (endless-harvest, production-master, fairys-flight) use its effect.",
+      "iconSprite": "league_4_relics",
+      "tiers": [
+        {
+          "cost": 0,
+          "passive": "- Run energy is never drained whilst running.",
+          "relics": [
+            {
+              "key": "endless-harvest",
+              "name": "Endless Harvest",
+              "icon": 0,
+              "description": "- Fishing, Woodcutting and Mining resources are doubled, with XP per resource gathered.<br><br>- Gathered resources go to your bank, or your inventory when the bank is full.",
+              "grants": []
+            },
+            {
+              "key": "production-master",
+              "name": "Production Master",
+              "icon": 1,
+              "description": "- Smelting, smithing, cannonballs, fletching, herb cleaning, potions, cooking, crafting and spinning process every item at once for full XP.",
+              "grants": []
+            },
+            {
+              "key": "skilling-prodigy",
+              "name": "Skilling Prodigy",
+              "icon": 2,
+              "description": "- All non-combat skills are permanently boosted by 12; a boost above 12 drains back to it.",
+              "grants": []
+            }
+          ]
+        },
+        {
+          "cost": 500,
+          "passive": "- League XP multiplier increased from 5x to 8x.",
+          "relics": [
+            {
+              "key": "fairys-flight",
+              "name": "Fairy's Flight",
+              "icon": 3,
+              "description": "- Grants a fairy mushroom that teleports you to any fairy ring or spirit tree you can reach.",
+              "grants": [
+                "FAIRY_MUSHROOM"
+              ],
+              "requiresBank": true
+            },
+            {
+              "key": "eternal-jeweller",
+              "name": "Eternal Jeweller",
+              "icon": 4,
+              "description": "- Grants a ring of dueling, ring of returning, ring of wealth, games necklace, skills necklace and necklace of passage; they and several other teleport items no longer use charges.",
+              "grants": [2552, 21129, 11980, 3853, 11968, 21146],
+              "requiresBank": true,
+              "_note": "The master scroll book's charges are not done (it is not a Jewellery piece here)."
+            },
+            {
+              "key": "last-recall",
+              "name": "Last Recall",
+              "icon": 26,
+              "description": "- Grants a crystal of memories that returns you to where you last teleported from.",
+              "grants": [50006],
+              "requiresBank": true,
+              "_note": "The same crystal as Trailblazer Reloaded's (custom item 50006), with no cooldown (the 2020 page names none). The Wiki's excluded places (Agility Pyramid, Entrana, underwater Fossil Island, Mogre Camp, Pyramid Plunder: Last Recall (Trailblazer)) apply here too, through the shared `recallAllowed` (Shattered's `noRecall`)."
+            }
+          ]
+        },
+        {
+          "cost": 2000,
+          "passive": "- Items from eligible sources will be 2x as common.",
+          "relics": [
+            {
+              "key": "quick-shot",
+              "name": "Quick Shot",
+              "icon": 7,
+              "description": "- Ranged weapons attack twice as fast, with +10% damage and double accuracy against NPCs (+50% against players).<br><br>- 90% of ammunition is saved.",
+              "grants": [],
+              "_note": "Accuracy is doubled against players too (the Wiki: +50% there)."
+            },
+            {
+              "key": "fluid-strikes",
+              "name": "Fluid Strikes",
+              "icon": 6,
+              "description": "- Melee weapons attack twice as fast, with +25% accuracy.<br><br>- 15% less damage taken from non-lethal sources, and hitpoints regenerate four times as fast.",
+              "grants": [],
+              "_note": "Done: the 15% damage reduction on combat hits that are not fatal, and 4x hitpoint regeneration (not stacking with the cape's)."
+            },
+            {
+              "key": "double-cast",
+              "name": "Double Cast",
+              "icon": 8,
+              "description": "- Magic weapons and spells attack twice as fast, with binding and ice spells hitting far more often.<br><br>- 90% of runes are saved.",
+              "grants": [],
+              "_note": "Binding and ice spells always land (the Wiki: at +60 Magic attack bonus), no accuracy bonus otherwise."
+            }
+          ]
+        },
+        {
+          "cost": 4000,
+          "passive": "- League XP multiplier increased from 8x to 12x.",
+          "relics": [
+            {
+              "key": "treasure-seeker",
+              "name": "Treasure Seeker",
+              "icon": 9,
+              "description": "- NPCs that drop clues have a 1 in 20 chance to drop one; clue geodes, nests and bottles are 10x as common.<br><br>- Unstarted clues are stackable scroll boxes with the fewest steps.",
+              "grants": [],
+              "_note": "Clue perks only (1 in 20, vessels x10, fewest steps, most casket rolls); the stackable scroll boxes are not done."
+            },
+            {
+              "key": "unnatural-selection",
+              "name": "Unnatural Selection",
+              "icon": 10,
+              "description": "- You choose your Slayer assignment.<br><br>- Superior slayer monsters appear 1 in 25 and always drop a clue if they can, rolling their standard drop table six times.",
+              "grants": [],
+              "_note": "Choice, 1 in 25, the guaranteed clue and six rolls."
+            }
+          ]
+        },
+        {
+          "cost": 7500,
+          "passive": "- Items from eligible sources will be 3x as common.",
+          "relics": [
+            {
+              "key": "the-botanist",
+              "name": "The Botanist",
+              "icon": 14,
+              "description": "- Farming ticks occur every minute, and farming resources are doubled.<br><br>- Potions are made as their four-dose version, with a 95% chance to save the secondary; boosts above base do not drain.",
+              "grants": [],
+              "_note": "Four-dose potions, 95% secondary saving and no boost decay and doubled farming picks; farming ticks every minute are not done."
+            },
+            {
+              "key": "infernal-gathering",
+              "name": "Infernal Gathering",
+              "icon": 11,
+              "description": "- Grants Trailblazer tools that burn, smelt and cook what you gather for XP.",
+              "grants": [50003, 50004, 50005],
+              "requiresBank": true,
+              "_note": "The same tools as Trailblazer Reloaded's (custom items 50003-50005), burning, smelting and cooking what they gather, always on (no Toggle in 2020) and without Reloaded's extra speed: the 2020 relic text gives none (crystal-tool variants), so the pickaxe mines at a crystal pickaxe's pace."
+            },
+            {
+              "key": "equilibrium",
+              "name": "Equilibrium",
+              "icon": 12,
+              "description": "- Each time you gain experience you gain extra equal to 10% of your total level; the extra is not multiplied by the League multiplier.",
+              "grants": []
+            }
+          ]
+        },
+        {
+          "cost": 15000,
+          "passive": "- League XP multiplier increased from 12x to 16x.",
+          "relics": [
+            {
+              "key": "draining-strikes",
+              "name": "Draining Strikes",
+              "icon": 17,
+              "description": "- All attacks have +10% accuracy and +10% damage.<br><br>- A hit has a 50% chance to restore hitpoints and prayer by 10% of the damage dealt.",
+              "grants": []
+            },
+            {
+              "key": "exploding-attacks",
+              "name": "Exploding Attacks",
+              "icon": 18,
+              "description": "- All attacks have +10% accuracy and +10% damage.<br><br>- A hit on the primary target also hits up to five others in multicombat for the same damage.",
+              "grants": []
+            },
+            {
+              "key": "weapon-specialist",
+              "name": "Weapon Specialist",
+              "icon": 15,
+              "description": "- All attacks have +10% accuracy and +10% damage.<br><br>- Special attack energy regenerates 30% every 30 seconds, and specials cost at most 20%.",
+              "grants": []
+            }
+          ]
+        }
+      ]
+    },
     "6": { "_comment": "Leagues VI - Demonic Pacts is the league this cache (rev 241) carries: its tiers, costs, passives and relics are read from the league struct (6436, enum 2670) and sent as nothing; a relic's item is its struct's param 2049, and one with an item (param 1855) unlocks only in a bank or near the Leagues Tutor, as recorded (237/01102).", "fromCache": true },
     "4": {
       "iconSprite": "league_4_relics",
+      "sage": {
+        "_comment": "Trailblazer Reloaded's tutor, the Sage (Wiki 'The Sage (Trailblazer Reloaded League)': in the Lumbridge Castle courtyard on League worlds, map pin 3223,3214; options Talk-to, Check-pets, Collect-items, Rewards; it provided the items unlocked from relics, the crystal of memories (with the tier 3 relic's grants) and a Dramen staff). The cache's NPC 14144 (league_sage) carries only Talk-to, as for Raging Echoes, so Collect-items is a Talk-to choice; the lines are ours. `items` are what it hands out beside the relics' (Wiki), each once.",
+        "npc": 14144,
+        "spawn": [3223, 3214, 0],
+        "items": ["DRAMEN_STAFF"],
+        "messages": {
+          "ask": "Do I have any League items to collect?",
+          "received": "You receive some League items from the Sage.",
+          "nothing": "You have no League items to collect.",
+          "full": "You don't have enough inventory space for the rest of your League items."
+        }
+      },
       "tiers": [
         {
           "cost": 0,
@@ -462,16 +698,16 @@
           "relics": [
             { "key": "fairys-flight", "name": "Fairy's Flight", "icon": 3, "description": "- Grants a fairy mushroom that teleports you to any fairy ring, spirit tree or tool leprechaun in your unlocked regions.", "grants": ["FAIRY_MUSHROOM"], "requiresBank": true },
             { "key": "globetrotter", "name": "Globetrotter", "icon": 4, "description": "- Grants a globetrotter pendant that teleports you to every ornate jewellery box destination and nearly every spellbook teleport in your unlocked regions.", "grants": ["GLOBETROTTER_PENDANT"], "requiresBank": true },
-            { "key": "crystal-of-memories", "name": "Crystal of Memories", "icon": 26, "description": "- Grants a crystal of memories that returns you to where you last teleported from.<br><br>- Its cooldown of 6 minutes falls by 1 minute per 300 total levels.", "grants": [], "_missing": "The crystal of memories is not in this cache.", "_note": "The Wiki lists the crystal as the tier 3 passive; the tier's two relics are Banker's Note and Fire Sale, so this third slot is left for it to keep three choices a tier." }
+            { "key": "crystal-of-memories", "name": "Crystal of Memories", "icon": 26, "description": "- Grants a crystal of memories that returns you to where you last teleported from.<br><br>- Its cooldown of 6 minutes falls by 1 minute per 300 total levels.", "grants": [50006], "_note": "The Wiki lists the crystal as the tier 3 passive; the tier's two relics are Banker's Note and Fire Sale, so this third slot is left for it to keep three choices a tier; it grants the crystal too, so the pick is not a dead one." }
           ]
         },
         {
           "cost": 1200,
           "passive": "- Grants a crystal of memories, which teleports you back to the last place you teleported from.",
           "relics": [
-            { "key": "bankers-note", "name": "Banker's Note", "icon": 13, "description": "- Grants a banker's note: use an item on it to note or unnote it, or Activate it to convert a chosen quantity at once.", "grants": ["BANKERS_NOTE"], "requiresBank": true },
-            { "key": "fire-sale", "name": "Fire Sale", "icon": 5, "description": "- Every coin shop with a standard interface sells for free, and can note what you buy.<br><br>- Shops no longer buy items for gold.", "grants": [] },
-            { "key": "treasure-seeker-preview", "name": "Treasure Seeker", "icon": 9, "description": "- NPCs that drop clues have a 1 in 15 chance to drop one, including impling jars.<br><br>- Clue scrolls have the fewest steps and reward caskets roll the most rewards.", "grants": [], "_note": "Tier 5's Treasure Seeker, shown here as the third choice to keep three a tier; the Wiki lists only two tier 3 relics." }
+            { "key": "bankers-note", "name": "Banker's Note", "icon": 13, "description": "- Grants a banker's note: use an item on it to note or unnote it, or Activate it to convert a chosen quantity at once.", "grants": ["BANKERS_NOTE", 50006], "requiresBank": true },
+            { "key": "fire-sale", "name": "Fire Sale", "icon": 5, "description": "- Every coin shop with a standard interface sells for free, and can note what you buy.<br><br>- Shops no longer buy items for gold.", "grants": [50006] },
+            { "key": "treasure-seeker-preview", "name": "Treasure Seeker", "icon": 9, "description": "- NPCs that drop clues have a 1 in 15 chance to drop one, including impling jars.<br><br>- Clue scrolls have the fewest steps and reward caskets roll the most rewards.", "grants": [50006], "_note": "Tier 5's Treasure Seeker, shown here as the third choice to keep three a tier; the Wiki lists only two tier 3 relics." }
           ]
         },
         {
@@ -489,7 +725,7 @@
           "relics": [
             { "key": "treasure-seeker", "name": "Treasure Seeker", "icon": 9, "description": "- NPCs that drop clues have a 1 in 15 chance to drop one, including impling jars, and clue vessels are 10x as common.<br><br>- Clue scrolls have the fewest steps and reward caskets roll the most rewards, with a chance of another casket.", "grants": [] },
             { "key": "bloodthirsty", "name": "Bloodthirsty", "icon": 10, "description": "- Slayer tasks can be taken and cancelled remotely.<br><br>- Expeditious bracelets and bracelets of slaughter proc 35% of the time without using charges.<br><br>- Superior slayer monsters spawn 1 in 25 with extra drops, and may spawn as bloodthirsty variants.", "grants": [] },
-            { "key": "infernal-gathering", "name": "Infernal Gathering", "icon": 11, "description": "- Grants the Trailblazer axe, pickaxe and harpoon, which burn, smelt and cook what you gather for XP and work a tick faster.", "grants": [], "_missing": "The Trailblazer tools are not in this cache." }
+            { "key": "infernal-gathering", "name": "Infernal Gathering", "icon": 11, "description": "- Grants the Trailblazer axe, pickaxe and harpoon, which burn, smelt and cook what you gather for XP and work a tick faster.", "grants": [50003, 50004, 50005], "requiresBank": true }
           ]
         },
         {

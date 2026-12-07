@@ -92,6 +92,20 @@ function makePlayer() {
   };
 }
 
+/**
+ * The second smash starts the freed parents' talk; on the child's "Here ya go!" he hands the Ice
+ * diamond over. Where this harness's dialogue stops short of it, the lines are fed as the engine sends them.
+ */
+function assertParentsHandOver(h, p) {
+  if ((p.items.get(I.ICE_DIAMOND) ?? 0) === 0) for (const text of ["Mommy! Daddy!  You're free!", 'Here ya go! Thanks for getting my mom and dad away from the bad man!']) {
+    const line = { player: p, npcId: core.NpcIdentifiers.TROLL_FATHER, text,
+      playing: { page: 'Desert Treasure I', variant: 'ice-diamond-talking-to-the-troll-parents-after-freeing-them' } };
+    fire(h.events['npc-dialogue:line'], line);
+    line.before?.(); // the engine runs it as the line is shown
+  }
+  assert.equal(p.items.get(I.ICE_DIAMOND), 1, 'the child hands over the ice diamond');
+}
+
 function harness() {
   const events = {}, variants = [], conditions = [], itemOnNpc = [], itemOnItem = [],
     itemOnObject = [], objectInteraction = [], npcDeaths = [], npcBeforeDeaths = [],
@@ -147,7 +161,7 @@ test('stage is sent on canonical varbit 358, not whole varp 440, and replays on 
   const h = harness();
   const p = makePlayer();
   const wire = id => p.log.filter(row => row[0] === 'sendVarbit' && row[1] === id).at(-1)?.[2];
-  for (let stage = 0; stage <= 13; stage++) {
+  for (let stage = 0; stage <= 14; stage++) {
     h.quest.setStage(p, stage);
     assert.equal(wire(358), stage, `stage ${stage} is mirrored to varbit 358`);
   }
@@ -179,10 +193,10 @@ test('obelisk placement rejects the wrong diamond and duplicate hand-ins without
   fire(h.itemOnObject, { player: p, objectId: 6482, itemId: I.BLOOD_DIAMOND });
   assert.equal(p.items.get(I.BLOOD_DIAMOND), 1);
   assert.equal(p.attrs.get('desert-treasure-i:placed'), 1);
-  assert.equal(h.quest.getStage(p), 11);
+  assert.equal(h.quest.getStage(p), 11, 'placing is not earning: stage 12 waits for the fourth diamond earned');
 });
 
-test('legacy diamond counts retain progress and completed saves restore all four columns', () => {
+test('legacy diamond counts retain progress and old saves with all four placed restore the columns', () => {
   const h = harness();
   const p = makePlayer();
   h.quest.setStage(p, 11);
@@ -192,10 +206,11 @@ test('legacy diamond counts retain progress and completed saves restore all four
   fire(h.itemOnObject, { player: p, objectId: 6488, itemId: I.ICE_DIAMOND });
   fire(h.itemOnObject, { player: p, objectId: 6491, itemId: I.SHADOW_DIAMOND });
   assert.equal(p.attrs.get('desert-treasure-i:placed'), 4);
-  assert.equal(h.quest.getStage(p), 12);
+  assert.equal(h.quest.getStage(p), 13);
 
+  // A save from the earlier numbering, where 12 meant all four placed.
   const completed = makePlayer();
-  h.quest.setStage(completed, 13);
+  h.quest.setStage(completed, 12);
   completed.attrs.set('desert-treasure-i:placed', 4);
   completed.log.length = 0;
   fire(h.login, { player: completed });
@@ -210,6 +225,7 @@ test('blood-diamond pot chain keeps the real item ids and Malak hands in the dia
   const p = makePlayer();
   h.quest.setStage(p, 11);
   p.items.set(I.SILVER_BAR, 1);
+  fire(h.events['npc-dialogue:choice'], { player: p, npcId: core.NpcIdentifiers.MALAK, option: 'How can I kill Dessous?' });
 
   fire(h.itemOnNpc, { player: p, npcId: core.NpcIdentifiers.RUANTUN, itemId: I.SILVER_BAR, handled: false });
   assert.equal(p.items.get(I.SILVER_POT_3), 1, 'Ruantun makes the empty silver pot (4658)');
@@ -243,7 +259,8 @@ test('blood-diamond pot chain keeps the real item ids and Malak hands in the dia
   assert.equal(h.spawned.filter(npc => npc.id === core.NpcIdentifiers.DESSOUS).length, 1,
     'Dessous is spawned once');
 
-  fire(h.npcDeaths, { player: p, killer: p, npcId: core.NpcIdentifiers.DESSOUS });
+  const dessous = h.spawned.find(npc => npc.id === core.NpcIdentifiers.DESSOUS);
+  fire(h.npcDeaths, { player: p, killer: p, npcId: core.NpcIdentifiers.DESSOUS, npc: dessous });
   assert.equal(p.items.get(I.BLOOD_DIAMOND) ?? 0, 0, 'Dessous death does not itself grant the diamond');
 
   const afterKill = variantOf(h, p, core.NpcIdentifiers.MALAK);
@@ -272,19 +289,21 @@ test('Kamil does not drop the ice diamond; freeing both troll parents earns it',
   h.events['any-npc']['Smash-ice']({ player: p, npc: block1, npcId: 1969 });
   assert.equal(p.items.get(I.ICE_DIAMOND) ?? 0, 0);
   h.events['any-npc']['Smash-ice']({ player: p, npc: block2, npcId: 1970 });
-  assert.equal(h.spawned.some(npc => npc.id === core.NpcIdentifiers.TROLL_FATHER), true);
-  assert.equal(h.spawned.some(npc => npc.id === core.NpcIdentifiers.TROLL_MOTHER), true);
+  // The blocks are multinpcs: the freed parents are the same world spawns, shown through varbits 380/381.
+  assert.equal(h.spawned.length, 0, 'no parents are spawned');
+  assert.equal(h.removedNpcs.length, 0, 'the world spawns stay for everyone else');
+  assert.equal(p.log.filter(row => row[0] === 'sendVarbit' && row[1] === 380).at(-1)?.[2], 1);
+  assert.equal(p.log.filter(row => row[0] === 'sendVarbit' && row[1] === 381).at(-1)?.[2], 1);
 
   p.equipment.set(core.Equipment.FEET_SLOT, { getId: () => I.SPIKED_BOOTS });
   p.setLocation(2837, 3804, 0);
   fire(h.objectInteraction, { player: p, objectId: 6455, handled: false });
-  assert.deepEqual(p.moves.at(-1), [2840, 3806, 1], 'spiked boots climb the ice ledge to the path');
+  assert.deepEqual(p.moves.at(-1), [2838, 3803, 1], 'spiked boots climb the ice ledge onto the Ice Path');
   fire(h.objectInteraction, { player: p, objectId: 6462, handled: false });
-  assert.deepEqual(p.moves.at(-1), [2854, 3810, 2], 'the small ice gate crosses onto the bridge');
+  assert.deepEqual(p.moves.at(-1), [2851, 3810, 2], 'the small ice gate leads onto the ice bridge');
 
-  const parentVariant = variantOf(h, p, core.NpcIdentifiers.TROLL_FATHER);
-  assert.equal(parentVariant, 'ice-diamond-talking-to-the-troll-parents-after-freeing-them');
-  assert.equal(p.items.get(I.ICE_DIAMOND), 1, 'the freed parents hand over the ice diamond');
+  assertParentsHandOver(h, p);
+  assert.equal(variantOf(h, p, core.NpcIdentifiers.TROLL_FATHER), 'ice-diamond-talking-to-the-troll-father-at-the-ice-gate');
 });
 
 test('shadow ladder is the real 6560 object and is gated on the ring', () => {
@@ -297,7 +316,7 @@ test('shadow ladder is the real 6560 object and is gated on the ring', () => {
   assert.equal(p.moves.length, 0, 'without the ring there is no visible ladder');
   p.equipment.set(core.Equipment.RING_SLOT, { getId: () => I.RING_OF_VISIBILITY });
   fire(h.objectInteraction, ladder);
-  assert.deepEqual(p.moves.at(-1), [2688, 5088, 0]);
+  assert.deepEqual(p.moves.at(-1), [2630, 5071, 0], 'lands beside the dungeon ladder (Shortest Path)');
   assert.equal(h.quest.getStage(p), 11);
 });
 
@@ -370,11 +389,11 @@ test('smoke diamond drops into the inventory, then a lost one reappears as a rea
 test('pyramid ladder route and Azzanadra action complete on varbit 358 = 15', () => {
   const h = harness();
   const p = makePlayer();
-  h.quest.setStage(p, 12);
+  h.quest.setStage(p, 13);
 
   fire(h.objectInteraction, { player: p, objectId: 6497, location: { x: 3233, y: 2897, z: 0 }, handled: false });
   assert.deepEqual(p.moves.at(-1), [2912, 4953, 3]);
-  assert.equal(h.quest.getStage(p), 13, 'entering the pyramid advances to helper finish stage 13');
+  assert.equal(h.quest.getStage(p), 14, 'entering the pyramid advances to stage 14 (helper finish step, as 13)');
 
   fire(h.objectInteraction, { player: p, objectId: 6498, location: { x: 2909, y: 4964, z: 3 }, handled: false });
   assert.deepEqual(p.moves.at(-1), [2844, 4964, 2]);
@@ -390,11 +409,11 @@ test('pyramid ladder route and Azzanadra action complete on varbit 358 = 15', ()
   assert.equal(complete.handled, true);
   assert.equal(h.quest.getStage(p), 15);
   assert.equal(p.log.filter(row => row[0] === 'sendVarbit' && row[1] === 358).at(-1)?.[2], 15);
-  assert.equal(p.items.get(I.ANCIENT_STAFF), 1);
+  assert.equal(p.items.get(I.ANCIENT_STAFF) ?? 0, 0, 'no staff is given: Eblis sells it afterwards');
   assert.equal(p.levels.get(core.Skill.MAGIC.getIndex()), 20000);
 
   fire(h.events['npc-dialogue:action'], { player: p, npcId: core.NpcIdentifiers.AZZANADRA, stepId: 'y8-TJV', handled: false });
-  assert.equal(p.items.get(I.ANCIENT_STAFF), 1, 'completion reward is granted once');
+  assert.equal(p.levels.get(core.Skill.MAGIC.getIndex()), 20000, 'completion reward is granted once');
 
   p.log.length = 0;
   runtime.sendQuestVarps({ player: p });
@@ -416,23 +435,24 @@ test('registered-dispatch chain reaches completion from a fresh stage 0 (not a l
   p.items.set(I.ETCHINGS, 1);
   fire(h.events['npc-dialogue:condition'], { player: p, npcId: core.NpcIdentifiers.TERRY_BALANDO, text: 'If the player has the etchings.' });
   assert.equal(p.items.get(I.ETCHINGS) ?? 0, 0, 'Terry takes the etchings');
+  assert.equal(h.quest.getStage(p), 2, 'Quest Helper: talk to Terry again');
   fire(h.events['npc-dialogue:action'], { player: p, npcId: core.NpcIdentifiers.TERRY_BALANDO, stepId: '4k_Mh4', handled: false });
   assert.equal(p.items.get(I.TRANSLATION), 1);
-  assert.equal(h.quest.getStage(p), 2);
+  assert.equal(h.quest.getStage(p), 4, 'Quest Helper: bring the translation to the Archaeologist');
 
   fire(h.events['npc-dialogue:action'], { player: p, npcId: A, stepId: 'SV5eWc', handled: false });
-  assert.equal(h.quest.getStage(p), 3);
+  assert.equal(h.quest.getStage(p), 5);
   fire(h.events['npc-dialogue:choice'], { player: p, npcId: A, option: 'Help him' });
-  assert.equal(h.quest.getStage(p), 4);
+  assert.equal(h.quest.getStage(p), 6, 'Quest Helper: buy a drink');
 
   p.items.set(I.COINS, 650);
   fire(h.events['npc-dialogue:action'], { player: p, npcId: B, stepId: 'vIMkMd', handled: false });
   fire(h.events['npc-dialogue:action'], { player: p, npcId: B, stepId: 'sRlaoo', handled: false });
   assert.equal(p.items.get(I.COINS) ?? 0, 0);
   assert.equal(p.items.get(I.BANDITS_BREW), 1);
-  assert.equal(h.quest.getStage(p), 6);
+  assert.equal(h.quest.getStage(p), 7, 'Quest Helper: talk to the bartender again');
   fire(h.events['npc-dialogue:choice'], { player: p, npcId: B, option: 'I heard about four diamonds...' });
-  assert.equal(h.quest.getStage(p), 7);
+  assert.equal(h.quest.getStage(p), 8, 'Quest Helper: talk to Eblis');
 
   assert.equal(variantOf(h, p, E), 'enchanting-the-mirrors-talking-to-eblis-after-asking-the-bartender-about-the-diamonds');
   assert.equal(h.quest.getStage(p), 8);
@@ -441,7 +461,11 @@ test('registered-dispatch chain reaches completion from a fresh stage 0 (not a l
 
   for (const [itemId, amount] of [[I.MAGIC_LOGS, 12], [I.STEEL_BAR, 6], [I.MOLTEN_GLASS, 6],
     [I.ASHES, 1], [I.CHARCOAL, 1], [I.BLOOD_RUNE, 1], [I.BONES, 1]]) p.items.set(itemId, amount);
-  fire(h.itemOnNpc, { player: p, npcId: E, itemId: I.MAGIC_LOGS, handled: false });
+  // Each ingredient is handed over on its own (the transcript has a hand-over per ingredient).
+  for (const itemId of [I.MAGIC_LOGS, I.STEEL_BAR, I.MOLTEN_GLASS, I.ASHES, I.CHARCOAL, I.BLOOD_RUNE, I.BONES]) {
+    assert.equal(h.quest.getStage(p), 9);
+    fire(h.itemOnNpc, { player: p, npcId: E, itemId, handled: false });
+  }
   assert.equal(h.quest.getStage(p), 10);
   assert.equal(variantOf(h, p, E_MIRRORS), 'enchanting-the-mirrors-talking-to-eblis-at-the-mirrors');
   assert.equal(h.quest.getStage(p), 11);
@@ -459,6 +483,8 @@ test('registered-dispatch chain reaches completion from a fresh stage 0 (not a l
   assert.equal(p.items.get(I.SHADOW_DIAMOND), 1, 'the natural ground pickup supplies the route');
 
   p.items.set(I.SILVER_BAR, 1);
+  variantOf(h, p, core.NpcIdentifiers.MALAK);
+  fire(h.events['npc-dialogue:choice'], { player: p, npcId: core.NpcIdentifiers.MALAK, option: 'How can I kill Dessous?' });
   fire(h.itemOnNpc, { player: p, npcId: core.NpcIdentifiers.RUANTUN, itemId: I.SILVER_BAR, handled: false });
   fire(h.itemOnNpc, { player: p, npcId: core.NpcIdentifiers.HIGH_PRIEST, itemId: I.SILVER_POT_3, handled: false });
   fire(h.itemOnNpc, { player: p, npcId: core.NpcIdentifiers.MALAK, itemId: I.BLESSED_POT, handled: false });
@@ -467,7 +493,8 @@ test('registered-dispatch chain reaches completion from a fresh stage 0 (not a l
   p.items.set(I.SPICE, 1);
   fire(h.itemOnItem, { player: p, usedItemId: I.SPICE, usedWithItemId: I.BLESSED_POT_3, handled: false });
   fire(h.itemOnObject, { player: p, objectId: 6437, itemId: I.BLESSED_POT_4, handled: false });
-  fire(h.npcDeaths, { player: p, killer: p, npcId: core.NpcIdentifiers.DESSOUS });
+  fire(h.npcDeaths, { player: p, killer: p, npcId: core.NpcIdentifiers.DESSOUS,
+    npc: h.spawned.filter(npc => npc.id === core.NpcIdentifiers.DESSOUS).at(-1) });
   assert.equal(variantOf(h, p, core.NpcIdentifiers.MALAK), 'blood-diamond-talking-to-malak-after-defeating-dessous');
   assert.equal(p.items.get(I.BLOOD_DIAMOND), 1);
 
@@ -475,15 +502,18 @@ test('registered-dispatch chain reaches completion from a fresh stage 0 (not a l
   fire(h.itemOnNpc, { player: p, npcId: core.NpcIdentifiers.TROLL_CHILD, itemId: I.CAKE, handled: false });
   fire(h.events['npc-dialogue:choice'], { player: p, npcId: core.NpcIdentifiers.TROLL_CHILD, option: 'Yes' });
   for (let i = 0; i < 5; i++) fire(h.npcDeaths, { player: p, killer: p, npcId: 699 });
-  assert.equal(RegionManager.blocked(new core.Location(2868, 3718, 0), null), false,
-    'five ice trolls thaw the real cave mouth');
+  assert.equal(p.log.filter(row => row[0] === 'sendVarbit' && row[1] === 378).at(-1)?.[2], 5,
+    'five ice trolls thaw the cave mouth (multiloc 6440 on varbit 378)');
+  fire(h.objectInteraction, { player: p, objectId: 6440, handled: false });
+  assert.deepEqual(p.moves.at(-1), [2874, 3720, 0], 'the thawed cave can be entered');
+  fire(h.npcDeaths, { player: p, killer: p, npcId: core.NpcIdentifiers.KAMIL });
   const block1 = { getId: () => 1969, getLocation: () => new core.Location(2826, 3808, 2) };
   const block2 = { getId: () => 1970, getLocation: () => new core.Location(2826, 3812, 2) };
   h.npcs.push(block1, block2);
   h.events['any-npc']['Smash-ice']({ player: p, npc: block1, npcId: 1969 });
   h.events['any-npc']['Smash-ice']({ player: p, npc: block2, npcId: 1970 });
-  assert.equal(variantOf(h, p, core.NpcIdentifiers.TROLL_FATHER), 'ice-diamond-talking-to-the-troll-parents-after-freeing-them');
-  assert.equal(p.items.get(I.ICE_DIAMOND), 1);
+  assertParentsHandOver(h, p);
+  assert.equal(h.quest.getStage(p), 12, 'the fourth diamond earned');
 
   const obelisks = [[I.BLOOD_DIAMOND, 6482], [I.SMOKE_DIAMOND, 6485], [I.ICE_DIAMOND, 6488], [I.SHADOW_DIAMOND, 6491]];
   for (const [itemId, objectId] of obelisks) {
@@ -492,7 +522,7 @@ test('registered-dispatch chain reaches completion from a fresh stage 0 (not a l
     assert.equal(use.handled, true);
     assert.equal(p.items.get(itemId) ?? 0, 0);
   }
-  assert.equal(h.quest.getStage(p), 12);
+  assert.equal(h.quest.getStage(p), 13);
   assert.equal(p.log.filter(row => row[0] === 'sendVarbit' && row[1] === 387).length > 0, true,
     'the fire column varbit is set without writing the whole varp');
 
@@ -501,14 +531,14 @@ test('registered-dispatch chain reaches completion from a fresh stage 0 (not a l
   fire(h.objectInteraction, { player: p, objectId: 6499, location: { x: 2846, y: 4973, z: 2 }, handled: false });
   fire(h.objectInteraction, { player: p, objectId: 6500, location: { x: 2784, y: 4941, z: 1 }, handled: false });
   fire(h.objectInteraction, { player: p, objectId: 6553, location: { x: 3234, y: 9324, z: 0 }, handled: false });
-  assert.equal(h.quest.getStage(p), 13);
+  assert.equal(h.quest.getStage(p), 14);
 
   const complete = { player: p, npcId: core.NpcIdentifiers.AZZANADRA, stepId: 'y8-TJV', handled: false };
   fire(h.events['npc-dialogue:action'], complete);
   assert.equal(complete.handled, true);
   assert.equal(h.quest.getStage(p), 15);
   assert.equal(p.log.filter(row => row[0] === 'sendVarbit' && row[1] === 358).at(-1)?.[2], 15);
-  assert.equal(p.items.get(I.ANCIENT_STAFF), 1);
+  assert.equal(p.items.get(I.ANCIENT_STAFF) ?? 0, 0);
 });
 
 test('native pyramid controls retain the diamond gate, exterior passage and paired floor ladders', async t => {
@@ -544,7 +574,7 @@ test('native pyramid controls retain the diamond gate, exterior passage and pair
         assert.equal(player.getInventory().getAmount(itemId), 0);
       }
       if (placed === 4) {
-        assert.equal(quest.getStage(player), 12);
+        assert.equal(quest.getStage(player), 13);
         assert.equal(player.getAttribute('desert-treasure-i:placed-mask'), 15);
         assert.deepEqual([387, 388, 389, 390].map(id => player.getPacketSender().getVarbit(id)), [1, 1, 1, 1]);
       }
@@ -568,11 +598,11 @@ test('native pyramid controls retain the diamond gate, exterior passage and pair
   function cleanup(test, f) {
     test.after(() => { f.player.setRegistered(false); core.TaskManager.cancelTasks(f.player.getIndex()); });
   }
-  for (const [stage, placed] of [[0, 0], [11, 3]]) await t.test(`entry refuses stage ${stage} with ${placed} diamonds placed`, async test => {
+  for (const [stage, placed, after] of [[0, 0, 0], [11, 3, 11]]) await t.test(`entry refuses stage ${stage} with ${placed} diamonds placed`, async test => {
     const f = playerAt(stage, placed); cleanup(test, f);
     const start = await click(f, 6497, [3233, 2897, 0]);
     assert.deepEqual(position(f.player.getLocation()), start);
-    assert.equal(quest.getStage(f.player), stage);
+    assert.equal(quest.getStage(f.player), after);
     assert.match(f.messages.at(-1), /powerful force prevents/);
   });
   const routes = [
@@ -586,10 +616,10 @@ test('native pyramid controls retain the diamond gate, exterior passage and pair
     [6501, [3232, 9293, 0], [2783, 4941, 1], 6500, [2784, 4941, 1]],
   ];
   for (const [id, source, destination, returnId, returnTile] of routes) await t.test(`cache ladder ${id} lands on a walkable tile beside its paired ladder`, async test => {
-    const f = playerAt(id === 6497 ? 11 : 13, id === 6497 ? 4 : 0); cleanup(test, f);
+    const f = playerAt(id === 6497 ? 11 : 14, id === 6497 ? 4 : 0); cleanup(test, f);
     await click(f, id, source);
     assert.deepEqual(position(f.player.getLocation()), destination);
-    assert.equal(quest.getStage(f.player), 13);
+    assert.equal(quest.getStage(f.player), 14);
     const otherEnd = objectAt(returnId, returnTile), movement = f.player.getMovementQueue();
     assert.equal(RegionManager.blocked(f.player.getLocation()), false);
     assert.equal(movement.reachesObject(otherEnd, movement.buildObjectRouteSpec(otherEnd)), true, 'the return ladder remains usable from the landing');
@@ -611,9 +641,9 @@ test('native pyramid controls retain the diamond gate, exterior passage and pair
     await click(f, 6500, [2784, 4941, 1]);
     assert.equal(quest.getStage(f.player), 0);
   });
-  await t.test('a ready interior checkpoint still advances to stage 13', async test => {
+  await t.test('a ready interior checkpoint still advances to stage 14', async test => {
     const f = playerAt(11, 4); cleanup(test, f); await click(f, 6498, [2909, 4964, 3]);
-    assert.equal(quest.getStage(f.player), 13);
+    assert.equal(quest.getStage(f.player), 14);
     assert.deepEqual(position(f.player.getLocation()), [2844, 4964, 2]);
   });
 
@@ -691,7 +721,7 @@ test('native pyramid controls retain the diamond gate, exterior passage and pair
       assert.deepEqual(added(f), [openedId, id], 'the same shape/anchor is restored silently');
       turn(f);
       assert.equal(f.player.hasFlag('movement:ignore-clipping'), false);
-      assert.equal(quest.getStage(f.player), 12, 'opening does not enter the underground pyramid or advance the quest');
+      assert.equal(quest.getStage(f.player), 13, 'opening does not enter the underground pyramid or advance the quest');
       assert.equal(quest.getStage(observer.player), 0);
     });
   }
@@ -750,7 +780,7 @@ test('native pyramid controls retain the diamond gate, exterior passage and pair
     assert.equal(f.player.hasFlag('movement:ignore-clipping'), false, 'another object route ends the passage exemption');
     for (let tick = 0; tick < 6; tick++) turn(f);
     assert.deepEqual(position(f.player.getLocation()), [2912, 4953, 3]);
-    assert.equal(quest.getStage(f.player), 13, 'the ladder alone advances entry progress');
+    assert.equal(quest.getStage(f.player), 14, 'the ladder alone advances entry progress');
   });
   await t.test('cancelling before opening and becoming movement-locked leave no passage behind', async test => {
     const a = doorPlayer(test), b = doorPlayer(test);

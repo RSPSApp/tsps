@@ -139,11 +139,11 @@ test("Desert Diary skill, combat and Pyramid Plunder tasks credit only their qua
   assert.equal(done(locust, "defeat-a-locust-rider-with-keris"), true);
 
   // Five potato cactus pickups in the Kalphite Lair.
-  const cactus = actor(3180, 9420);
+  const cactus = actor(3460, 9484, 2);
   for (let i = 0; i < 5; i++) {
     send("ground-items:taken", {
       player: cactus,
-      groundItem: { position: new core.Location(3180, 9420) },
+      groundItem: { position: new core.Location(3460, 9484, 2) },
       itemId: core.ItemIdentifiers.POTATO_CACTUS,
       amount: 1,
     });
@@ -159,6 +159,16 @@ test("Desert Diary skill, combat and Pyramid Plunder tasks credit only their qua
     });
   }
   assert.equal(done(wrongCactus, "collect-5-potato-cactus-from-the-kalphite-hive"), false);
+
+  // The Queen's floor also counts; neither old display positions nor other planes do.
+  for (const [x,y,z,qualifies] of [[3467,9493,0,true],[3179,9421,0,false],[3460,9484,1,false],[3460,9484,3,false],[3305,9497,0,false]]) {
+    const p = actor(x,y,z);
+    const pickup = () => send("ground-items:taken", {player:p, groundItem:{position:new core.Location(x,y,z)}, itemId:core.ItemIdentifiers.POTATO_CACTUS, amount:1});
+    for (let i=0;i<4;i++) pickup();
+    assert.equal(done(p,"collect-5-potato-cactus-from-the-kalphite-hive"),false,"four pickups never complete");
+    pickup();
+    assert.equal(done(p,"collect-5-potato-cactus-from-the-kalphite-hive"),qualifies,`pickup at ${x},${y},${z}`);
+  }
 
   // Pyramid Plunder: the first room's sarcophagus, the final room's chest, Simon's artefacts.
   const plunder = actor(3300, 2900);

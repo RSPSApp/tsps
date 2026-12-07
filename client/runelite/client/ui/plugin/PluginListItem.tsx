@@ -1,4 +1,5 @@
 import { runeliteImage } from "@runelite/client/ui/runeliteImages";
+import { PluginToggleButton } from "./PluginToggleButton";
 
 /**
  * One row of the plugin hub, as RuneLite's `PluginListItem` draws it: a pin star, the name (its
@@ -86,22 +87,7 @@ export function PluginListItem({
                         <span aria-hidden="true" />
                     )}
                     {onToggle ? (
-                        <button
-                            type="button"
-                            role="switch"
-                            aria-checked={!off}
-                            aria-label={`${off ? "Enable" : "Disable"} ${name}`}
-                            title={off ? "Enable plugin" : "Disable plugin"}
-                            className={`rl-switch${off ? "" : " on"}`}
-                            onClick={() => onToggle(off)}
-                        >
-                            <img
-                                src={runeliteImage("switcher_on.png")}
-                                alt=""
-                                width={25}
-                                height={15}
-                            />
-                        </button>
+                        <PluginToggleButton name={name} enabled={!off} onToggle={onToggle} />
                     ) : (
                         <span aria-hidden="true" />
                     )}

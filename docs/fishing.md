@@ -41,6 +41,40 @@ their own rows by id.
   bonus scales both ends. Several fish on one spot roll highest first, and the first success is
   the catch (a big net rolls each on its own).
 
+## Rainbow fish
+
+Stripy feathers on a river "Lure/Bait" spot fish rainbow fish, for members
+([Raw rainbow fish (15183823)](https://oldschool.runescape.wiki/w/Raw_rainbow_fish?oldid=15183823): 38
+Fishing, 80 XP, a fly fishing rod and stripy feathers, chart 8/64;
+[Fishing (15416710)](https://oldschool.runescape.wiki/w/Fishing?oldid=15416710): stripy feathers "work
+the same as normal feathers, but players will only be able to fish rainbow fish, rather than the usual
+trout and salmon"). A click on Lure with stripy feathers in the inventory or a tackle box fishes with
+`TOOLS.RAINBOW_FLY_ROD`: rainbow fish only, one stripy feather a catch, and the fly rod's start line,
+animations, and 5-tick rolls. Without them, Lure fishes trout and salmon with plain feathers. Every
+Lure/Bait spot offers it
+([Rod Fishing spot (lure, bait) (15413605)](https://oldschool.runescape.wiki/w/Rod_Fishing_spot_(lure,_bait)?oldid=15413605)
+excludes none). The heron and clue bottle base is 137,739
+([Heron (15388226)](https://oldschool.runescape.wiki/w/Heron?oldid=15388226),
+[Clue bottle (15207082)](https://oldschool.runescape.wiki/w/Clue_bottle?oldid=15207082)).
+
+- **Both kinds of feather carried:** from 38 Fishing the stripy feathers are used; below 38 the plain
+  ones are. No OSRS source covers it; only RSPS code does: OpenRune-Server tries rainbow fish first,
+  and only from 38
+  ([FishingCatchLogic.kt](https://github.com/OpenRune/OpenRune-Server/blob/7114a55cb92a480581706ff04ede2d8497482bd5/content/skills/fishing/src/main/kotlin/org/rsmod/content/skills/fishing/FishingCatchLogic.kt#L12),
+  [Fishing.kt](https://github.com/OpenRune/OpenRune-Server/blob/7114a55cb92a480581706ff04ede2d8497482bd5/content/skills/fishing/src/main/kotlin/org/rsmod/content/skills/fishing/scripts/Fishing.kt#L215)).
+  With stripy feathers alone below 38, Lure says the module's "You need a Fishing level of at least
+  38 to do this.", unless the plain rod needs no bait (a league relic's bare hands), which keeps
+  fishing trout and salmon.
+- **Catch line:** "You catch a rainbow fish." No recording or Wiki page quotes it; only RSPS code
+  sends it (OpenRune-Server,
+  [Fishing.kt](https://github.com/OpenRune/OpenRune-Server/blob/7114a55cb92a480581706ff04ede2d8497482bd5/content/skills/fishing/src/main/kotlin/org/rsmod/content/skills/fishing/scripts/Fishing.kt#L304)).
+- **Running out:** the session keeps its rod, so the last stripy feather ends it with "You don't have
+  any feathers left."; so does a boost wearing off below 38, with the level line. The next click
+  fishes the plain feathers, if any.
+- **Free worlds:** stripy feathers are a members item, unusable there
+  ([Members (15415708)](https://oldschool.runescape.wiki/w/Members?oldid=15415708)), so Lure fishes with
+  plain feathers or says "You don't have any feathers left."
+
 ## Barbarian rod instruction
 
 The [Barbarian Training](https://oldschool.runescape.wiki/w/Barbarian_Training) rod instruction
@@ -104,8 +138,21 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   "You cast out your line...". Spots of the same kind without captures (frog spawn, monkfish,
   minnows, the other eels, anglerfish) use the same line as their kind; dark crabs keep
   "You begin to fish..".
-- **First roll:** 3 ticks after the start line for nets and cages, 4 for harpoons and rods, then
-  every roll interval. The tool's animation restarts on every roll, caught or not (minnows'
+- **First roll:** with the skilling timer clear, 3 ticks after the start line for nets and cages, 4
+  for harpoons and rods, then every roll interval.
+- **The timer carries over:** every roll sets the player's skilling timer to the next roll's tick. A
+  click on this spot or another while it runs rolls when it runs out, so clicking again never rolls
+  sooner (rsprox 105518 t9367: a fly rod clicked again 4 ticks after a catch caught the tick after,
+  not 4 after the click). Never on the click's own tick: a spot must be interacted with for two
+  consecutive ticks to roll (Wiki Tick manipulation, 2-tick fishing), so a timer that runs out on the
+  click rolls the tick after. Once it has run out the first roll is the tool's own, above.
+- **Tick manipulation** (Wiki [Tick manipulation](https://oldschool.runescape.wiki/w/Tick_manipulation),
+  3-tick fishing): an action that delays the skilling timer (`skills:delay`, `SkillActions.delaySkilling`;
+  a knife on teak or mahogany logs, 3 ticks) on the tick of a catch replaces the interval that catch
+  left with its own, so the spot clicked again rolls 3 ticks later whatever the tool. While the timer
+  is still running a delay does nothing (Wiki: it is set "if the timer is not positive"), so a delay
+  used partway through the tool's interval doesn't push the roll back and one already running is not
+  extended. The tool's animation restarts on every roll, caught or not (minnows'
   2-tick rolls keep a 5-tick animation timer). Rods cast once (`human_fishing_casting`), then
   play `human_fish_onspot` on each roll; barbarian rods use `human_fishing_casting_brut` and
   `human_fishing_onspot_brut`. The infernal eel recording only repeats the cast animation.
@@ -232,6 +279,21 @@ of Xeric and Leechfin are excluded; those do not run through this loop.
 - What live OSRS says when the karambwanji run out mid-session is not recorded; the loop stops
   with the generic "You do not have the required bait." So do sandworms and dark fishing bait.
 - The missing-tool line ("You don't have the right tool to fish there.") is not recorded.
+- No recording shows rainbow fish being caught. Bots do not fish rainbow fish: their fly fishing
+  activity carries only plain feathers. The moon key's loop half (1/918 from rainbow fish in
+  Varlamore,
+  [Rod Fishing spot (lure, bait) (15413605)](https://oldschool.runescape.wiki/w/Rod_Fishing_spot_(lure,_bait)?oldid=15413605))
+  drops only at the park pond here.
+- When the feathers run out during a session, rsprox 1710 (revision 227) and five main-game
+  recordings at revisions 241 and 242 (1001527, 1001787, 1001814, 1001941, and 1002090, as
+  reported) show "You don't have any suitable feathers left."; the loop keeps "You don't have any
+  feathers left.", which is the line at the click in 1710, 1718, and 1757.
+- Only one main-game recording shows a re-click with the timer running (105518, a fly rod; 1108
+  t16426 agrees but is a Leagues VI world); nets, cages and harpoons follow it unrecorded, and
+  Woodcutting's captures (docs/woodcutting.md). No recording shows 3-tick fishing, and
+  of the Wiki's delays the knife on teak or mahogany logs and herb tar send `skills:delay`; swamp
+  tar, food and kebbit claws don't yet. The timer is shared with Mining and Woodcutting
+  (`plugins/skills/SkillingTimer.js`).
 
 ## Crystal harpoon signets
 

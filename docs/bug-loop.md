@@ -10,3 +10,12 @@ Update those versioned files when a new lesson changes how the next fix should b
 
 The helpers remain in `scripts/agents/`. Reading these instructions does not start a loop;
 a one-off fix or local preview does not resume stopped bugfix or review loops.
+
+## Waiting on the reporter
+
+When an issue can't be reproduced, or needs repro steps, a recording or another answer from
+the reporter, ask in a comment and add the `needs-evidence` or `question` label. Remove the
+label if someone else answers or the issue no longer waits on the reporter. When the reporter
+comments, `.github/workflows/evidence-reply.yml` removes the labels itself.
+`.github/workflows/stale-needs-evidence.yml` closes a labelled issue as not planned after 14
+days with no activity, and the evidence-reply workflow reopens it if the reporter comments later.

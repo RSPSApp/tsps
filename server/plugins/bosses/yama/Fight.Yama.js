@@ -8,6 +8,8 @@
  * - His stance follows the challenger's last style on him (Wiki): after melee he chases and his
  *   magic defence is -30; after magic or ranged he stands his ground with +60. Phase 3 has its own
  *   bonuses and keeps him in the centre.
+ * - A contract signed at the throne (Contracts.Yama) changes the numbers the fight runs on:
+ *   `fight.rules`, the plain fight's from data with the contract's laid over them.
  * - The kill (captured): 12161 with spot 3284 and the flames give way; five ticks later the
  *   success count, the fight's time and Yama back on his throne; his line at nine; at eleven
  *   the loot in front of the throne.
@@ -20,6 +22,7 @@ const Hazards = require("./Hazards.Yama");
 const Flares = require("./Flares.Yama");
 const Judge = require("./Judge.Yama");
 const PhaseThree = require("./PhaseThree.Yama");
+const Contracts = require("./Contracts.Yama");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
@@ -37,6 +40,10 @@ class Fight {
     this.session = session;
     this.player = session.player;
     this.player.__yamaHurt = false;
+    /** The contract signed for this fight ({ key, choice }), and the numbers it runs on. */
+    this.contract = Contracts.take(session);
+    this.rules = Common.rulesFor(this.contract?.key ?? null);
+    Hits.bind(this.player, this);
     this.yama = null;
     this.flames = [];
     this.tick = 0;
@@ -74,6 +81,7 @@ class Fight {
     throne?.performAnimation(new Common.core.Animation(fight.throneSummon.anim));
     throne?.performGraphic(Hits.graphic(fight.throneSummon.spot));
     this.placeFlames(fight.flames.id);
+    Contracts.showOverlay(this);
     this.at(fight.summonTicks, () => this.summon());
   }
 
@@ -84,6 +92,7 @@ class Fight {
     this.yama = yama;
     yama.__yamaFight = this;
     yama.setAttribute(DEMONBANE_VULNERABILITY_ATTRIBUTE, fight.demonbaneVulnerability);
+    Contracts.strengthen(this);
     yama.setUntargetable(true);
     yama.performAnimation(new Common.core.Animation(fight.yamaSummon.anim));
     yama.performGraphic(Hits.graphic(fight.yamaSummon.spot));
@@ -99,12 +108,14 @@ class Fight {
 
   /** A phase begins: Yama attackable, the HUD, the glyphs (phases 1 and 2), his first attack. */
   startPhase(phase) {
-    const { fight, attacks } = Common.data;
+    const { fight } = Common.data;
+    const { rules } = this;
     if (this.stopped || !this.yama?.isRegistered()) return;
     this.phase = phase;
+    this.phaseStartTick = this.tick;
     this.state = "fighting";
     this.pendingTransition = false;
-    this.speed = attacks.speed[String(phase)];
+    this.speed = rules.speed[String(phase)];
     this.yama.setUntargetable(false);
     this.showHud();
     const firstAttack = fight.firstAttackTicks[String(phase)];
@@ -116,8 +127,10 @@ class Fight {
       this.at(fight.glyphsAfterTicks, () => Glyphs.light(this, firstSpecial));
       this.nextSpecialTick = this.tick + firstAttack + this.speed;
     } else {
-      this.yama.getMovementQueue().setBlockMovement(true).reset();
-      this.yama.setDefenceBonusOverrides(fight.defence.phase3);
+      // He stays in the centre, unless a contract has him pursue.
+      if (!rules.pursues) this.yama.getMovementQueue().setBlockMovement(true).reset();
+      else this.yama.getMovementQueue().setBlockMovement(false);
+      this.yama.setDefenceBonusOverrides(rules.defence.phase3);
       PhaseThree.start(this, this.majorGlyph ?? "shadow");
     }
     this.nextAttackTick = this.tick + firstAttack;
@@ -134,10 +147,11 @@ class Fight {
   setStance(stance) {
     if (!this.yama || this.phase === 3) return;
     this.stance = stance;
-    this.yama.setDefenceBonusOverrides(Common.data.fight.defence[stance]);
+    this.yama.setDefenceBonusOverrides(this.rules.defence[stance]);
     const movement = this.yama.getMovementQueue();
-    movement.setBlockMovement(stance !== "melee");
-    if (stance !== "melee") movement.reset();
+    const stands = stance !== "melee" && !this.rules.pursues;
+    movement.setBlockMovement(stands);
+    if (stands) movement.reset();
   }
 
   /** Every tick: due events, the attack timer, the glyphs, hazards, the Judge, the HUD. */
@@ -155,6 +169,7 @@ class Fight {
     if (this.phase < 3 && this.state === "fighting") Glyphs.process(this);
     Hazards.process(this);
     Judge.process(this);
+    Contracts.process(this);
     this.updateHud();
   }
 
@@ -163,7 +178,8 @@ class Fight {
     if (!yama?.isRegistered() || yama.getHitpoints() <= 0) return;
     // He keeps facing the challenger (as captured), whichever way the combat engine left him.
     if (yama.getInteractingMobile?.() !== this.player) yama.setMobileInteraction(this.player);
-    const { thresholds } = Common.data.fight;
+    const { thresholds } = this.rules;
+    Flares.process(this);
     if (this.phase < 3 && !this.pendingTransition && yama.getHitpoints() <= thresholds[this.phase - 1]) {
       this.pendingTransition = true;
     }
@@ -180,7 +196,7 @@ class Fight {
     }
     const specialsBefore = this.rotation.specials;
     Attacks.attack(this);
-    if (this.rotation.specials > specialsBefore) this.nextSpecialTick = this.tick + this.speed * 4;
+    if (this.rotation.specials > specialsBefore) this.nextSpecialTick = this.tick + this.speed * (this.rules.standardsPerSpecial + 1);
   }
 
   /** The hazard before a special (none before the phase's first): a wave, then streaks, in turn. */
@@ -192,12 +208,14 @@ class Fight {
 
   hazard() {
     const { streak } = Common.data.hazards;
+    // A contract can give phase 1 the hazards of phase 2.
+    const phase = this.rules.hazardPhase[String(this.phase)];
     if (this.hazardTurn++ % 2 === 0) {
       const first = Math.random() < 0.5 ? "southEast" : "southWest";
       Hazards.wave(this, first);
-      if (this.phase === 2) Hazards.wave(this, first === "southEast" ? "southWest" : "southEast");
+      if (phase === 2) Hazards.wave(this, first === "southEast" ? "southWest" : "southEast");
     } else {
-      Hazards.streaks(this, streak.rows[String(this.phase)]);
+      Hazards.streaks(this, streak.rows[String(phase)]);
     }
   }
 
@@ -205,7 +223,7 @@ class Fight {
     this.hudShown = true;
     this.shownHp = this.yama.getHitpoints();
     Common.api.emitCustomEvent("boss-hud:show", {
-      player: this.player, npcId: Common.data.npcs.yama, current: this.shownHp, maximum: Common.data.fight.hp,
+      player: this.player, npcId: Common.data.npcs.yama, current: this.shownHp, maximum: this.rules.hp,
     });
   }
 
@@ -250,6 +268,7 @@ class Fight {
     const ticks = Common.core.World.getProcessCycle() - this.startTick;
     this.at(kill.throneTicks, () => {
       sender.sendVarbit(varbits.throneState, 0);
+      Contracts.fulfil(this);
       this.count(ticks);
       const throne = this.session.throne;
       throne?.performAnimation(new Common.core.Animation(kill.throneAnim));
@@ -265,6 +284,7 @@ class Fight {
     this.at(kill.lootTicks, () => {
       this.dropLoot();
       this.hideHud();
+      Hits.bind(this.player, null);
       this.stopped = true;
       this.session.fight = null;
     });
@@ -289,7 +309,7 @@ class Fight {
 
   /** The kill's loot, rolled by NpcDrops on his death and held for this moment (as captured). */
   dropLoot() {
-    const drops = this.loot ?? [];
+    const drops = Contracts.loot(this, this.loot ?? []);
     this.loot = null;
     if (drops.length === 0) return;
     const { Item, ItemDefinition } = Common.core;
@@ -309,6 +329,11 @@ class Fight {
     }
   }
 
+  /** Yama's damage on the challenger, as it lands (Hits.Yama). */
+  hurt(amount) {
+    Contracts.hurt(this, amount);
+  }
+
   /** The player flees through the flames: an escape, and Yama back on his throne. */
   flee() {
     if (this.stopped || this.over) return;
@@ -325,6 +350,8 @@ class Fight {
     if (this.stopped) return;
     this.stopped = true;
     this.events = [];
+    Contracts.closeOverlay(this);
+    Hits.bind(this.player, null);
     Flares.clear(this);
     Hazards.clear(this);
     if (this.judge?.npc?.isRegistered?.()) Common.api.removeNpc(this.judge.npc);
@@ -387,7 +414,8 @@ function combatClass() {
 
     attackDistance(npc) {
       const fight = npc?.__yamaFight;
-      return fight && fight.phase < 3 && fight.stance === "melee" ? 1 : STANDING_REACH;
+      if (!fight) return STANDING_REACH;
+      return fight.rules.pursues || (fight.phase < 3 && fight.stance === "melee") ? 1 : STANDING_REACH;
     }
 
     type() {

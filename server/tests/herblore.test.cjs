@@ -823,6 +823,20 @@ test("Zahur cleans every grimy herb for 200 coins each, with no XP", () => {
   assert.match(nothing.sent.dialogue, /I didn't find anything that I could clean\./);
 });
 
+test("Zahur's unfinished potions tell the league how many he made (Have Zahur make 1,000 Unfinished Potions)", () => {
+  world.diaries.add("desert:hard");
+  const made = [];
+  hooks.customEvents.set("zahur:unfinished-made", [(event) => made.push(event.amount)]);
+  const who = player([["ranarr_weed"], ["ranarr_weed"], ["ranarr_weed"], ["vial_water"], ["vial_water"], ["vial_water"], ["vial_water"], ["coins", 1000]], 1);
+  Zahur._test.makeUnfinished({ player: who, npcId: 4753 });
+  assert.equal(who.inv.count("ranarrvial"), 3);
+  assert.deepEqual(made, [3]);
+  made.length = 0;
+  Zahur._test.makeUnfinished({ player: player([["coins", 1000]], 1), npcId: 4753 });
+  assert.deepEqual(made, [], "nothing made, nothing said");
+  hooks.customEvents.delete("zahur:unfinished-made");
+});
+
 // Amulet of chemistry (recordings 4211 and 4213, rev 238; Wiki Amulet_of_chemistry).
 const CHARGES = AmuletOfChemistry._test.CHARGES_ATTRIBUTE;
 const STOP = AmuletOfChemistry._test.STOP_ON_BREAK_ATTRIBUTE;
@@ -966,4 +980,35 @@ test("Break shatters the amulet and the next one starts afresh from 5 charges", 
   assert.equal(who.getAttribute(CHARGES), 5);
   assert.match(who.sent.dialogue, new RegExp(`"itemId":${obj("amulet_of_chemistry")}\\b`), "the object box shows the amulet");
   assert.match(who.sent.dialogue, /The amulet shatters\. Your next amulet of chemistry will<br>start afresh from 5 charges\./);
+});
+
+test("15 swamp tar and a herb make 15 herb tar after 3 ticks, and set the skilling timer 3 ticks for 3-tick mining", () => {
+  const ids = core.ItemIdentifiers;
+  const delays = [];
+  hooks.customEvents.set("skills:delay", [...(hooks.customEvents.get("skills:delay") ?? []), (event) => delays.push(event.ticks)]);
+  const swampTar = (extra) => [["swamp_tar", 15], ...extra];
+  const make = (who, herb) => {
+    assert.equal(use(who, "swamp_tar", herb), true);
+    ticks(2);
+    assert.equal(who.inv.getAmount(ids.GUAM_TAR) + who.inv.getAmount(ids.HARRALANDER_TAR), 0, "not before the third tick");
+    ticks(2);
+  };
+  const guam = player(swampTar([["guam_leaf"], ["pestle_and_mortar"]]));
+  make(guam, "guam_leaf");
+  assert.equal(guam.inv.getAmount(ids.GUAM_TAR), 15);
+  assert.deepEqual([guam.inv.count("swamp_tar"), guam.inv.count("guam_leaf"), guam.sent.xp], [0, 0, 30]);
+  assert.deepEqual(delays, [3]);
+  const low = player(swampTar([["harralander"], ["pestle_and_mortar"]]), 43);
+  use(low, "swamp_tar", "harralander");
+  ticks(4);
+  assert.equal(low.inv.getAmount(ids.HARRALANDER_TAR), 0);
+  const noPestle = player(swampTar([["harralander"]]));
+  use(noPestle, "swamp_tar", "harralander");
+  ticks(4);
+  assert.equal(noPestle.inv.getAmount(ids.HARRALANDER_TAR), 0, "no pestle and mortar, rsprox 2348 tick 93");
+  const few = player([["swamp_tar", 14], ["guam_leaf"], ["pestle_and_mortar"]]);
+  use(few, "swamp_tar", "guam_leaf");
+  ticks(4);
+  assert.equal(few.inv.getAmount(ids.GUAM_TAR), 0);
+  assert.deepEqual(delays, [3], "a refused make does not touch the timer");
 });

@@ -2,8 +2,6 @@
 
 #include "./includes/multi-draw.glsl";
 
-#define TEXTURE_ANIM_UNIT (1.0f / 128.0f)
-
 #define PI  3.141592653589793238462643383279
 #define TAU 6.283185307179586476925286766559
 // TAU / 2048.0
@@ -52,6 +50,9 @@ vec3 skinNormal(vec3 n) {
 uniform bool u_usePlayerSlotAttribute;
 
 out vec4 v_color;
+// (hsl, 1) * w: dividing the two in the fragment shader gives the HSL interpolated in screen
+// space, as the native rasteriser does (GLSL ES 3.00 has no noperspective).
+centroid out vec2 v_hslScreen;
 out vec2 v_texCoord;
 flat out uint v_texId;
 flat out float v_alphaCutOff;
@@ -76,6 +77,7 @@ struct PlayerInfo {
     uint plane;
     uint rotation;
     vec4 hslOverride; // per-actor HSL override (hue, sat, lum, amount)
+    float footprintHalf; // half its footprint, in units (0: the ground under its centre)
 };
 
 ivec2 getDataTexCoordFromIndex(int index) {
@@ -94,6 +96,7 @@ PlayerInfo decodePlayerInfo(int offset) {
 
     PlayerInfo info;
     info.elevation = decodeSignedU16(data1.a);
+    info.footprintHalf = float(data1.b >> 8);
 
     info.tilePos = vec2(decodeSignedU16(data.r), decodeSignedU16(data.g));
     info.plane = data.b & 0x3u;
@@ -137,17 +140,13 @@ void main() {
     Material material = getMaterial(vertex.textureId);
     vec2 textureAnimation = vec2(material.animU, material.animV);
 
-    if (u_isNewTextureAnim > 0.5) {
-        v_texCoord = vertex.texCoord + mod(mod(u_currentTime, 128.0) * textureAnimation / 64.0, 1.0);
-    } else {
-        v_texCoord = vertex.texCoord + (u_currentTime / 0.02) * textureAnimation * TEXTURE_ANIM_UNIT;
-    }
+    v_texCoord = vertex.texCoord + textureScroll(textureAnimation);
     v_texId = vertex.textureId;
     v_alphaCutOff = material.alphaCutOff;
 
     vec4 localPos = vec4(vertex.pos, 1.0) * rotationY(float(playerInfo.rotation) * RS_TO_RADIANS) + vec4(playerInfo.tilePos.x, 0, playerInfo.tilePos.y, 0.0);
 
-    localPos.y -= getActorHeightInterp(playerInfo.tilePos, playerInfo.plane);
+    localPos.y -= getActorFootprintHeight(playerInfo.tilePos, playerInfo.plane, playerInfo.footprintHalf);
     localPos.y += u_modelYOffset;
     localPos.y -= playerInfo.elevation;
     vec4 groundedPos = localPos;
@@ -179,6 +178,7 @@ void main() {
     vec4 depthLayerClipPos = u_projectionMatrix * depthLayerPos;
     gl_Position = u_projectionMatrix * viewPos;
     gl_Position.z = depthLayerClipPos.z * gl_Position.w / depthLayerClipPos.w;
+    v_hslScreen = vec2(vertex.hsl, 1.0) * gl_Position.w;
     v_plane = float(playerInfo.plane);
     v_priority = vertex.priority;
 }

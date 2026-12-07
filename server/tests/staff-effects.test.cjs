@@ -77,13 +77,17 @@ function fakePlayer(weaponId, { special = 100 } = {}) {
   return player;
 }
 
-function hit(damage) {
-  let value = damage;
-  return { getDamage: () => value, setDamage: (next) => { value = next; } };
+/** A real splat rolled as `damage`, capped to `healthLeft` when given, as PendingHit caps a roll. */
+function hit(damage, healthLeft) {
+  const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
+  const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
+  const splat = new HitDamage(damage, HitMask.RED);
+  if (healthLeft !== undefined) splat.capTo(healthLeft);
+  return splat;
 }
 
-function incoming(player, damage, type) {
-  const damageHit = hit(damage);
+function incoming(player, damage, type, healthLeft) {
+  const damageHit = hit(damage, healthLeft);
   for (const modifier of incomingModifiers) modifier(player, damageHit, { type });
   return damageHit.getDamage();
 }
@@ -114,6 +118,8 @@ test("Power of Death drains 100% once, halves melee for a minute and spends no t
     assert.deepEqual(player.messages, ["Spirits of deceased evildoers offer you their protection."]);
     assert.equal(incoming(player, 20, CombatType.MELEE), 10);
     assert.equal(incoming(player, 21, CombatType.MELEE), 10);
+    assert.equal(incoming(player, 20, CombatType.MELEE, 1), 1, "half of the 20 rolled, not of the 1 health it was capped to");
+    assert.equal(incoming(player, 20, CombatType.MELEE, 15), 10);
     assert.equal(incoming(player, 20, CombatType.RANGED), 20, "only melee is halved");
     assert.equal(incoming(player, 20, CombatType.MAGIC), 20);
     assert.equal(incoming(player, 0, CombatType.MELEE), 0);

@@ -132,7 +132,11 @@ module.exports = function attach(api, Events) {
             player.performAnimation(new api.core.Animation(TELEPORT_ANIMATION));
             player.performGraphic(new api.core.Graphic(TELEPORT_GRAPHIC));
             for (const sound of TELEPORT_SOUNDS) player.getPacketSender().sendSound(sound, 1, 0);
-            after(player, TELEPORT_TICKS, () => teleport({ kind: "eviltwin", arrive: ARRIVAL, hideTabs: true, teleportRefusal: REFUSAL, onStart: start }));
+            after(player, TELEPORT_TICKS, () => {
+              // Live's arrival carries sequence -1 (rsprox 75, tick 23530): the cast does not hold on.
+              player.performAnimation(api.core.Animation.DEFAULT_RESET_ANIMATION ?? new api.core.Animation(65535));
+              teleport({ kind: "eviltwin", arrive: ARRIVAL, hideTabs: true, teleportRefusal: REFUSAL, onStart: start });
+            });
           } })],
           ["Tell her to get stuffed.", () => { leave(active); say(player, [{ me: true, text: "Tell her to get stuffed." }]); }],
         ],

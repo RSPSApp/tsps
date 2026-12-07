@@ -49,6 +49,10 @@ test('Ring shows the captured charged model and all three bell sounds; no-air us
   assert.equal(s.p.dialogue.getItemId(), I.COWBELL_AMULET_2);
   assert.equal(s.p.dialogue.getText(), 'You ring the bell.');
   assert.equal(s.events[0][0], 'ides-of-milk:cowbell-ring');
+  const approaching = scene();
+  approaching.events.push = function (entry) { entry[1].approaching = true; return Array.prototype.push.call(this, entry); };
+  approaching.actions.Ring({ player: approaching.p, item: approaching.items[0] });
+  assert.equal(approaching.p.dialogue.getText(), 'You ring the bell... and hear something approaching.', '105374 tick 1620');
   s.actions.Charge(event);
   assert.ok(s.p.dialogue instanceof core.StatementDialogue);
   assert.equal(s.p.dialogue.getText(), "You don't have any Air Runes to charge the amulet with.");

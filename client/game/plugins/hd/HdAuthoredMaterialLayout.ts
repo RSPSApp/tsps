@@ -7,3 +7,4 @@ export const HD_AUTHORED_STOCK_UV = 128;
 export const HD_AUTHORED_CACHE_LAYER_SHIFT = 8;
 export const HD_AUTHORED_CACHE_LAYER_MASK = 1023;
 export const HD_AUTHORED_METADATA_ONLY = 1 << 18;
+export const HD_MATERIAL_ALPHA_CUTOUT = 1 << 19;

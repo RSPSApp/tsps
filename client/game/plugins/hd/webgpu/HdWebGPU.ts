@@ -473,11 +473,12 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     afterScene(renderer: WebGPURenderer, encoder: GPUCommandEncoder, frame: WebGPUSceneFrameTargets): void {
         if (this.destroyed) return;
         const post = (this.post ??= new HdPostProcess(this.device, renderer.format));
-        // Ground clutter draws into the HDR scene before it is tonemapped. Only in game: the
-        // world pass has nothing to stand the blades on at the login screen.
+        // Ground clutter draws into the HDR scene before it is tonemapped. Only onto a drawn
+        // world: at the login screen, and in game while the scene pipelines compile, the world
+        // pass has nothing to stand the blades on and beforeScene has not set their light.
         this.clutter ??= new HdClutterLayer(this.device);
         const options = this.options();
-        if (options.grass && renderer.osrsClient.isLoggedIn()) {
+        if (options.grass && frame.worldDrawn && renderer.osrsClient.isLoggedIn()) {
             try {
                 const u = this.uniforms;
                 this.clutter.setLight(
@@ -569,7 +570,9 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         this.uniforms.set(this.wind.actors, OFF_WIND + 4);
 
         const surfaceFog = options.surfaceFog && fogInput.sceneryFog?.mode !== "off";
-        this.uniforms.set(this.mist.uniform(x, z, this.inputs.groundAt, now, surfaceFog, revision), OFF_MIST);
+        const [groundFogStart, groundFogEnd, authoredGroundFogOpacity] = this.surfaceEnvironment.groundFog;
+        const groundFogOpacity = surfaceFog ? authoredGroundFogOpacity : 0;
+        this.uniforms.set(this.mist.uniform(x, z, this.inputs.groundAt, now, groundFogOpacity, revision), OFF_MIST);
         if (maps && refreshShadow) {
             const target = vec3.fromValues(x, renderer.sampleHeightAtExactPlane(x, z, plane), z);
             const eye = vec3.scaleAndAdd(vec3.create(), target, direction, 100);
@@ -605,10 +608,9 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         this.uniforms[OFF_FOG + 2] = resolveHdFogDensity(fogInput);
         this.uniforms[OFF_FOG + 3] = this.inverseView[13];
         this.uniforms.set(hdFogBounds(renderer.mapManager.getGridTileBounds?.()), OFF_FOG_BOUNDS);
-        const [groundFogStart, groundFogEnd, groundFogOpacity] = this.surfaceEnvironment.groundFog;
         this.uniforms[OFF_GROUND_FOG] = groundFogStart;
         this.uniforms[OFF_GROUND_FOG + 1] = groundFogEnd;
-        this.uniforms[OFF_GROUND_FOG + 2] = surfaceFog ? groundFogOpacity : 0;
+        this.uniforms[OFF_GROUND_FOG + 2] = groundFogOpacity;
         this.uniforms[OFF_GROUND_FOG + 3] = Number(options.shadowMode === "FAST");
         this.uniforms[OFF_SURFACE_OPTIONS] = options.parallaxOcclusionMapping === false ? 0 : 1;
         this.uniforms[OFF_SURFACE_OPTIONS + 1] = options.underwaterCaustics === false ? 0 : 1;

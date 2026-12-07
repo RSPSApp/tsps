@@ -217,6 +217,8 @@ function landedInKeep(player) {
 function landed(player, destination) {
   if (destination.intoKeep) landedInKeep(player);
   for (const task of destination.diaryTasks ?? []) api.emitCustomEvent("diary:task", { player, ...task });
+  // "levers:landed" { player, objectId, option }: a pull that really teleported (Leagues' "Use a Lever to Teleport to Edgeville").
+  api.emitCustomEvent("levers:landed", { player, objectId: destination.objectId, option: destination.option });
 }
 
 function pull(player, object, lever, destination, onLanding = () => landed(player, destination), options = {}) {
@@ -270,8 +272,10 @@ function warn(player, object, lever, destination) {
 function useLever(event) {
   resolve();
   const lever = leverIds.get(event.objectId);
-  const destination = lever?.[event.definition?.getInteractions()?.[event.clickType - 1]];
-  if (!destination) return false;
+  const option = event.definition?.getInteractions()?.[event.clickType - 1];
+  const found = lever?.[option];
+  if (!found) return false;
+  const destination = { ...found, objectId: event.objectId, option: String(option).toLowerCase() };
   const { player, object } = event;
   if (ObstacleRunner.isBusy(player)) return true;
   if (lever.warn && !skipsWarning(player)) warn(player, object, lever, destination);

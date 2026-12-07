@@ -358,7 +358,7 @@ test("a golem wanders, and its rock stays where it died", async (t) => {
   core.World.isLocationActive = () => true;
   t.after(() => { core.World.isLocationActive = isLocationActive; });
   const walk = (npc) => {
-    // Under the wander roll of 0.26, for these npc.process() calls alone: no task runs in them.
+    // Under the wander roll of 1/8, for these npc.process() calls alone: no task runs in them.
     const real = Math.random;
     Math.random = () => 0.1;
     const from = npc.getLocation().clone();

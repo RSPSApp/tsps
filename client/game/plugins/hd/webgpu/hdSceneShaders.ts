@@ -10,8 +10,12 @@ import { HD_WIREFRAME } from "../HdWireframe";
 import { HD_BINDINGS_WGSL, HD_LIGHTING_WGSL } from "./hd-lighting.wgsl";
 import {
     HD_AUTHORED_BASE_COLOR, HD_AUTHORED_CACHE_LAYER_MASK, HD_AUTHORED_CACHE_LAYER_SHIFT, HD_AUTHORED_FORCE,
-    HD_AUTHORED_LOOKUP_OFFSET, HD_AUTHORED_METADATA_ONLY, HD_AUTHORED_NONE, HD_AUTHORED_STOCK_UV,
+    HD_AUTHORED_LOOKUP_OFFSET, HD_AUTHORED_METADATA_ONLY, HD_AUTHORED_NONE, HD_AUTHORED_STOCK_UV, HD_MATERIAL_ALPHA_CUTOUT,
 } from "../HdAuthoredMaterialLayout";
+import {
+    HD_GROUND_BLEND_HSL_MASK, HD_GROUND_BLEND_MARKER, HD_GROUND_BLEND_RECIPE_BITS,
+    HD_GROUND_BLEND_RECIPE_MASK, HD_GROUND_BLEND_RECIPE_SHIFT,
+} from "../HdGroundBlend";
 import { HdGroundMaterial } from "../HdGroundMaterials";
 import { HD_WIND_WGSL } from "../hdWindShader";
 import { HD_LIGHT_SOURCE_FACE, HD_MODEL_COLOR_WGSL, HD_SHADING_MODES } from "../HdModelShading";
@@ -187,17 +191,86 @@ const AUTHORED_DEPTH_VARYINGS = `
     @location(6) v_hdAuthoredUv: vec2<f32>,
     @location(7) v_hdAuthoredPosition: vec3<f32>,`;
 
-/**
- * HD material lookup + texture replacement; `groundUv` maps untextured terrain recipes.
- * The terrain variant also blends the neighbouring tile's HD ground texture into the albedo
- * near tile borders (117HD TerrainDataGenerator's overlay/underlay blending, done per-pixel
- * here): grass fades into dirt instead of swapping per tile. Water keeps its own path.
- */
+const HD_GROUND_BLEND_WGSL = `
+fn hdOrganicGroundUv(uv: vec2<f32>, recipe: u32) -> vec2<f32> {
+    if (recipe >= ${HdGroundMaterial.GRASS}u && recipe <= ${HdGroundMaterial.ROCK}u) {
+        return uv + 0.3 * sin(vec2<f32>(dot(uv, vec2<f32>(0.37, 0.61)), dot(uv, vec2<f32>(-0.53, 0.29))));
+    }
+    return uv;
+}
+
+fn hdOrganicGroundGradient(uv: vec2<f32>, gradient: vec2<f32>, recipe: u32) -> vec2<f32> {
+    if (recipe >= ${HdGroundMaterial.GRASS}u && recipe <= ${HdGroundMaterial.ROCK}u) {
+        let phase = vec2<f32>(dot(uv, vec2<f32>(0.37, 0.61)), dot(uv, vec2<f32>(-0.53, 0.29)));
+        return gradient + 0.3 * cos(phase) *
+            vec2<f32>(dot(gradient, vec2<f32>(0.37, 0.61)), dot(gradient, vec2<f32>(-0.53, 0.29)));
+    }
+    return gradient;
+}
+
+struct HdTerrainMaterial {
+    color: vec3<f32>,
+    specular: vec2<f32>,
+    normal: vec3<f32>,
+};
+
+// The two endpoints of a shared edge contribute the same material on either side.
+fn hdBlendTerrain(position: vec3<f32>, packedRecipes: u32, barycentrics: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>)
+    -> HdTerrainMaterial {
+    let recipes = vec3<u32>(packedRecipes >> ${HD_GROUND_BLEND_RECIPE_SHIFT}u,
+        packedRecipes >> ${HD_GROUND_BLEND_RECIPE_SHIFT + HD_GROUND_BLEND_RECIPE_BITS}u,
+        packedRecipes >> ${HD_GROUND_BLEND_RECIPE_SHIFT + 2 * HD_GROUND_BLEND_RECIPE_BITS}u) &
+        vec3<u32>(${HD_GROUND_BLEND_RECIPE_MASK}u);
+    var weights = max(vec3<f32>(1.0 - barycentrics.x - barycentrics.y, barycentrics), vec3<f32>(0.0));
+    weights /= weights.x + weights.y + weights.z;
+    if (recipes.z == recipes.y) { weights.y += weights.z; weights.z = 0.0; }
+    if (recipes.z == recipes.x) { weights.x += weights.z; weights.z = 0.0; }
+    if (recipes.y == recipes.x) { weights.x += weights.y; weights.y = 0.0; }
+
+    var ground: HdTerrainMaterial;
+    let offset = abs(position.xz - scene.u_playerPos);
+    let useNormal = hd.u_hdQuality.w > 0.5 && max(offset.x, offset.y) < 48.0;
+    for (var corner = 0; corner < 3; corner++) {
+        let weight = weights[corner];
+        if (weight <= 0.0) { continue; }
+        let recipe = recipes[corner];
+        let resolved = select(recipe, hdWinterGroundRecipe(recipe), hdWinterGround(position, recipe));
+        let index = 1024 + i32(resolved);
+        let metadata = textureLoad(u_hdMaterials, vec2<i32>(index, 1), 0);
+        let properties = textureLoad(u_hdMaterials, vec2<i32>(index, 0), 0);
+        let scale = select(vec2<f32>(1.0), properties.zw, abs(properties.zw) > vec2<f32>(0.001));
+        let samplePosition = position.xz / scale;
+        let uv = hdOrganicGroundUv(samplePosition, recipe);
+        let ux = hdOrganicGroundGradient(samplePosition, dx / scale, recipe);
+        let uy = hdOrganicGroundGradient(samplePosition, dy / scale, recipe);
+        // Missing albedo keeps the palette visible at exactly the same weight.
+        var albedo = vec3<f32>(1.0);
+        if (metadata.x != 0.0) {
+            albedo = hdSampleTexture(metadata.x, uv, ux, uy).rgb;
+            ground.specular += weight * properties.xy;
+        }
+        ground.color += weight * albedo * metadata.w;
+        if (useNormal) {
+            var sampledNormal = vec3<f32>(0.0, 0.0, 1.0);
+            if (metadata.x != 0.0 && metadata.z > 0.0) {
+                let texel = hdSampleTexture(metadata.z, uv, ux, uy).xyz;
+                sampledNormal = vec3<f32>(texel.xy * 2.0 - 1.0, texel.z);
+            }
+            ground.normal += weight * sampledNormal;
+        }
+    }
+    return ground;
+}
+`;
+
+/** HD material lookup and texture replacement, including blended terrain with per-vertex weights. */
 function materialSetup(world: boolean, shadow = false): string {
     const groundUv = world && !shadow;
     const index = groundUv
         ? `var hdMaterialIndex = i32(input.v_texId);
-    let hdBaseGroundRecipe = select(0u, input.v_hdSurfaceMaterial, hdIsGround);
+    let hdBaseGroundRecipe = select(0u, input.v_hdSurfaceMaterial & ${HD_GROUND_BLEND_RECIPE_MASK}u, hdIsGround);
+    let hdTerrainBlend = hd.u_hdEnabled > 0.5 && hd.u_hdGroundOptions.x > 0.5 && hdIsGround &&
+        (input.v_hdSurfaceMaterial & ${HD_GROUND_BLEND_MARKER}u) != 0u;
     let hdSnowyGround = hd.u_hdEnabled > 0.5 && hdWinterGround(input.v_hdPosition, hdBaseGroundRecipe);
     let hdGroundRecipe = select(hdBaseGroundRecipe, hdWinterGroundRecipe(hdBaseGroundRecipe), hdSnowyGround);
     if (input.v_texId == 0u && hdGroundRecipe > 0u) {
@@ -222,57 +295,6 @@ function materialSetup(world: boolean, shadow = false): string {
             input.v_hdPosition.xz / hdScale,
             hdFace.y > 0.7,
         );
-    }
-`
-        : "";
-    // Nearest edge, with equal weights on the shared border.
-    const groundBlend = groundUv && !shadow
-        ? `
-    var hdGroundBlendWeight = 0.0;
-    var hdGroundBlendPalette = vec3<f32>(0.0);
-    if (hd.u_hdEnabled > 0.5 && hd.u_hdGroundOptions.x > 0.5 && hdIsGround && input.v_texId == 0u) {
-        let p = input.v_worldPos.xz - mapU.u_mapPos * 64.0 + vec2<f32>(f32(mapU.u_sceneBorderSize));
-        let tile = vec2<i32>(floor(p));
-        let frac = fract(p);
-        let edge = min(frac, 1.0 - frac);
-        let distanceToEdge = min(edge.x, edge.y);
-        let blendWidth = 0.35;
-        if (distanceToEdge < blendWidth) {
-            let size = vec2<i32>(textureDimensions(u_mapGroundMaterial, 0));
-            let layer = clamp(i32(floor(input.v_plane + 0.5)), 0, i32(textureNumLayers(u_mapGroundMaterial)) - 1);
-            let stepToNeighbor = select(vec2<i32>(0, select(1, -1, frac.y < 0.5)),
-                vec2<i32>(select(1, -1, frac.x < 0.5), 0), edge.x < edge.y);
-            let center = textureLoad(u_mapGroundMaterial, clamp(tile, vec2<i32>(0), size - 1), layer, 0);
-            let neighbor = textureLoad(u_mapGroundMaterial, clamp(tile + stepToNeighbor, vec2<i32>(0), size - 1), layer, 0);
-            let snowyNeighbor = hdWinterGround(input.v_hdPosition +
-                vec3<f32>(f32(stepToNeighbor.x), 0.0, f32(stepToNeighbor.y)), neighbor.r);
-            let neighborMaterial = select(neighbor.r, hdWinterGroundRecipe(neighbor.r), snowyNeighbor);
-            let weight = 1.0 - smoothstep(0.0, blendWidth, distanceToEdge);
-            // Shaped tiles can have multiple recipes. Only blend the dominant surface.
-            if (center.r == hdBaseGroundRecipe) {
-                if (hd.u_hdGroundOptions.y > 0.5 && any(center.gba > vec3<u32>(0u)) && any(neighbor.gba > vec3<u32>(0u))) {
-                    let brightness = vec3<f32>(scene.u_brightness / 0.8);
-                    var centerColor = pow(vec3<f32>(center.gba) / 255.0, brightness);
-                    var neighborColor = pow(vec3<f32>(neighbor.gba) / 255.0, brightness);
-                    if (hdSnowyGround) { centerColor = hdWinterGroundPalette(centerColor, center.r == ${HdGroundMaterial.SAND}u); }
-                    if (snowyNeighbor) { neighborColor = hdWinterGroundPalette(neighborColor, neighbor.r == ${HdGroundMaterial.SAND}u); }
-                    hdGroundBlendPalette = mix(centerColor, neighborColor, 0.5);
-                    hdGroundBlendWeight = weight;
-                }
-                if (hdLayer != 0.0 && neighborMaterial > 0u && neighborMaterial != hdGroundRecipe) {
-                    let materialIndex = 1024 + i32(neighborMaterial);
-                    let layerIndex = textureLoad(u_hdMaterials, vec2<i32>(materialIndex, 1), 0).x;
-                    if (layerIndex != 0.0) {
-                        var neighborScale = textureLoad(u_hdMaterials, vec2<i32>(materialIndex, 0), 0).zw;
-                        neighborScale = select(vec2<f32>(1.0), neighborScale, abs(neighborScale) > vec2<f32>(0.001));
-                        let neighborUv = input.v_hdPosition.xz / neighborScale;
-                        let neighborColor = hdSampleTexture(layerIndex, neighborUv,
-                            hdPositionDx.xz / neighborScale, hdPositionDy.xz / neighborScale);
-                        textureColor = vec4<f32>(mix(textureColor.rgb, neighborColor.rgb, weight * 0.5), textureColor.a);
-                    }
-                }
-            }
-        }
     }
 `
         : "";
@@ -303,6 +325,8 @@ function materialSetup(world: boolean, shadow = false): string {
     if (hdUseAuthoredUv) {
         hdSourceUv = hdProjectAuthoredUv(authored, input.v_hdAuthoredUv, input.${shadow ? "v_hdAuthoredPosition" : world ? "v_worldPos" : "v_hdPosition"});
     }
+    // The cache texture keeps the native U clamp unless the UVs are authored.
+    let hdCacheUv = select(nativeTextureUv(input.v_texId, input.v_texCoord), hdSourceUv, hdUseAuthoredUv);
     let hdTextureId = select(select(input.v_texId, authored.stockLayer, authored.stockLayer != 0u), 0u, authored.noTexture);
     let hdLayer = hdMetadata.x;
     var hdScale = hdMaterial.zw;
@@ -311,6 +335,7 @@ function materialSetup(world: boolean, shadow = false): string {
         select(0.0, 1.0, abs(hdScale.y) > 0.001),
     ));
     var hdUv = ${uv};${masonry}
+    ${groundUv ? `if (hd.u_hdEnabled > 0.5) { hdUv = hdOrganicGroundUv(hdUv, hdBaseGroundRecipe); }` : ""}
     let hdUvDx = ${shadow ? "vec2<f32>(0.0)" : "dpdx(hdUv)"};
     let hdUvDy = ${shadow ? "vec2<f32>(0.0)" : "dpdy(hdUv)"};
 ${shadow ? "" : `
@@ -321,17 +346,32 @@ ${shadow ? "" : `
     let hdDistanceFog = select(hdFogAmount(input.v_hdPosition), 0.0, ${groundUv ? "mapU.u_isWorldEntity" : "input.v_hdFogDisabled"} != 0u);
     if (hd.u_hdEnabled > 0.5 && hdDistanceFog >= 1.0) { discard; }
     if (hd.u_hdEnabled > 0.5 && hd.u_hdSky[0].w > 0.5 && input.v_fogAmount >= 1.0) { discard; }
-    if (hd.u_hdSurfaceOptions.x > 0.5 && hdLayer != 0.0) {
-        let displacement = textureLoad(u_hdMaterials, vec2<i32>(hdMaterialIndex, 2), 0).xy;
-        hdUv = hdParallaxUv(hdUv, displacement, input.v_hdPosition, hdPositionDx, hdPositionDy, hdUvDx, hdUvDy);
-    }
 `}
-    if (hdLayer != 0.0) {
-        textureColor = hdSampleTexture(hdLayer, hdUv, hdUvDx, hdUvDy);
-    } else {
-        textureColor = sampleModelTexture(hdTextureId, hdSourceUv);
+    var hdGroundNormal = vec3<f32>(0.0);
+    ${groundUv ? `if (hdTerrainBlend && useHdTexture) {
+        let ground = hdBlendTerrain(input.v_hdPosition, input.v_hdSurfaceMaterial, input.v_hdAuthoredUv,
+            hdPositionDx.xz, hdPositionDy.xz);
+        textureColor = vec4<f32>(ground.color, 1.0);
+        hdMaterial = vec4<f32>(ground.specular, 1.0, 1.0);
+        hdMetadata = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+        hdGroundNormal = ground.normal;
+    } else` : ""} {
+        ${shadow ? "" : `if (hd.u_hdSurfaceOptions.x > 0.5 && hdLayer != 0.0) {
+            let displacement = textureLoad(u_hdMaterials, vec2<i32>(hdMaterialIndex, 2), 0).xy;
+            hdUv = hdParallaxUv(hdUv, displacement, input.v_hdPosition, hdPositionDx, hdPositionDy, hdUvDx, hdUvDy);
+        }`}
+        if (hdLayer != 0.0) {
+            textureColor = hdSampleTexture(hdLayer, hdUv, hdUvDx, hdUvDy);
+        } else {
+            textureColor = sampleModelTexture(hdTextureId, hdCacheUv);
+        }
     }
-${groundBlend}
+    ${shadow ? "" : `
+    // A filtered fringe must not write depth in front of a thicker part of the canopy.
+    if (hdLayer != 0.0 && input.v_color.a >= 1.0 && (i32(hdMetadata.y) & ${HD_MATERIAL_ALPHA_CUTOUT}) != 0) {
+        if (textureColor.a < 0.5) { discard; }
+        textureColor.a = 1.0;
+    }`}
 `;
 }
 
@@ -347,7 +387,7 @@ const PALETTE = `
 const AUTHORED_TEXTURE_SLOTS = {
     materialAttribute: true,
     textureId: "hdTextureId",
-    textureUv: "hdSourceUv",
+    textureUv: "hdCacheUv",
     textureAlpha: "hdAuthoredAlpha(authored, textureColor.a, input.v_color.a)",
     // The cache cutoff would erase most of the opacity in authored droplets.
     transparentAlphaTest: "select((hdTextureId == 0u && alpha < 0.01) || textureColor.a < input.v_alphaCutOff, " +
@@ -373,7 +413,7 @@ fn hdWaterSpecular(viewDir: vec3<f32>, normals: vec3<f32>, gloss: f32, strength:
     fallbackDirection: vec3<f32>, fallbackColor: vec3<f32>) -> vec3<f32> {
     if (hd.u_hdSurfaceOptions.z <= 0.5) { return vec3<f32>(0.0); }
     let sun = hd.u_hdSky[0];
-    if (sun.w <= 0.5) {
+    if (abs(sun.w) <= 0.5) {
         return fallbackColor * waterSpecular(viewDir, reflect(-fallbackDirection, normals), gloss, strength);
     }
     let moon = hd.u_hdSky[1];
@@ -408,7 +448,7 @@ function shade(skip: string, wireframe: boolean): string {
             } else {
                 if (hd.u_hdExtraOptions.x > 0.5) { surface = hdVanillaBanding(surface); }
                 surface = hdShade(surface * hdMetadata.w, input.v_hdPosition, input.v_hdNormal, hdMaterial, hdMetadata, hdUv, front_facing,
-                    input.position.xy, hdPositionDx, hdPositionDy, hdUvDx, hdUvDy);
+                    input.position.xy, hdPositionDx, hdPositionDy, hdUvDx, hdUvDy, hdGroundNormal);
             }
         } else {
             // Floor water keeps its own shading: bring it into the same linear space.
@@ -457,8 +497,8 @@ ${materialSetup(false, true)}
         let frame0 = floor(frameT);
         let frame1 = glslMod(frame0 + 1.0, f32(frameCount));
         let tMix = fract(frameT);
-        let tex0 = textureSampleLevel(u_textures, u_sampler, hdSourceUv, i32(f32(hdTextureId) + frame0), 0.0).bgra;
-        let tex1 = textureSampleLevel(u_textures, u_sampler, hdSourceUv, i32(f32(hdTextureId) + frame1), 0.0).bgra;
+        let tex0 = textureSampleLevel(u_textures, u_sampler, hdCacheUv, i32(f32(hdTextureId) + frame0), 0.0).bgra;
+        let tex1 = textureSampleLevel(u_textures, u_sampler, hdCacheUv, i32(f32(hdTextureId) + frame1), 0.0).bgra;
         textureColor = mix(tex0, tex1, tMix);
         alpha = ${AUTHORED_TEXTURE_SLOTS.textureAlpha};
     }
@@ -488,7 +528,7 @@ export function createHdSceneShaders(wireframe = HD_WIREFRAME): WebGPUSceneShade
     return {
     shadowRoofLimit: "select(mapU.u_roofPlaneLimit, 3.0, hd.u_hdShadowFeatures.w > 0.5)",
     world: {
-        declarations: HD_BINDINGS_WGSL + TERRAIN_WGSL + HD_LIGHTING_WGSL + HD_WATER_REFLECTIONS_WGSL +
+        declarations: HD_BINDINGS_WGSL + TERRAIN_WGSL + HD_LIGHTING_WGSL + HD_GROUND_BLEND_WGSL + HD_WATER_REFLECTIONS_WGSL +
             HD_MODEL_COLOR_WGSL + HD_TZHAAR_COLOR_WGSL + HD_WIND_WGSL + HD_VOID_WGSL + AUTHORED_MATERIAL_WGSL,
         ...AUTHORED_TEXTURE_SLOTS,
         deformPosition: `
@@ -525,6 +565,22 @@ export function createHdSceneShaders(wireframe = HD_WIREFRAME): WebGPUSceneShade
     }
     out.v_hdSurfaceMaterial = select(a_hdMaterial >> 22u, groundRecipe, out.v_hdTerrain > 0.5);
     out.v_hdAuthoredUv = hdDecodeAuthoredUv(a_hdMaterial);
+    if (hd.u_hdEnabled > 0.5 && out.v_hdTerrain > 0.5 && vertex.textureId == 0u &&
+        (a_hdMaterial & ${HD_GROUND_BLEND_MARKER}u) != 0u) {
+        out.v_hdSurfaceMaterial |= a_hdMaterial & ~${HD_GROUND_BLEND_HSL_MASK}u;
+        let corner = u32(vertex.texCoord.y);
+        out.v_hdAuthoredUv = vec2<f32>(select(0.0, 1.0, corner == 1u), select(0.0, 1.0, corner == 2u));
+        if (hd.u_hdGroundOptions.y > 0.5) {
+            let recipe = (a_hdMaterial >> (${HD_GROUND_BLEND_RECIPE_SHIFT}u +
+                corner * ${HD_GROUND_BLEND_RECIPE_BITS}u)) & ${HD_GROUND_BLEND_RECIPE_MASK}u;
+            let hsl = i32(a_hdMaterial & ${HD_GROUND_BLEND_HSL_MASK}u);
+            var color = hslToRgb(applyHslOverride(hsl, scene.u_sceneHslOverride), scene.u_brightness);
+            if (hdWinterGround(localPos, recipe)) {
+                color = hdWinterGroundPalette(color, recipe == ${HdGroundMaterial.SAND}u);
+            }
+            out.v_color = vec4<f32>(color, vertex.color.a);
+        }
+    }
     out.v_hdNormal = vec3<f32>(0.0);
     if (hd.u_hdEnabled > 0.5 && out.v_hdTerrain < 0.5) {
         let packedColor = hdModelColorData(a_vertex);
@@ -575,10 +631,9 @@ export function createHdSceneShaders(wireframe = HD_WIREFRAME): WebGPUSceneShade
 `,
         textureSample: materialSetup(true),
         palette: PALETTE + `
-    if (hdSnowyGround) {
+    if (hdSnowyGround && !(hdTerrainBlend && hd.u_hdGroundOptions.y > 0.5)) {
         paletteColor = hdWinterGroundPalette(paletteColor, hdBaseGroundRecipe == ${HdGroundMaterial.SAND}u);
-    }
-    paletteColor = mix(paletteColor, hdGroundBlendPalette, hdGroundBlendWeight);`,
+    }`,
         // Floor water is 117 HD's: core leaves it off, HD turns it on with the toggle.
         floorWater: "hd.u_hdEnabled > 0.5 && !authored.useTexture",
         waterCaustics: "hd.u_hdSurfaceOptions.y > 0.5 && hd.u_hdSurfaceEnvironment[1].w > 0.0",

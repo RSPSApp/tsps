@@ -189,3 +189,18 @@ test("the moonlight moth mix sends the recorded drink line before the doses left
   assert.deepEqual(f.spam.slice(2), ["You drink some of your potion.", "You have finished your potion."]);
   assert.equal(f.inv.getItems()[0].getId(), I.BUTTERFLY_JAR);
 });
+
+test("making a mix delays the skilling timer 3 ticks, and without a pestle and mortar it does nothing (Wiki: Tick manipulation)", async (t) => {
+  const f = actor(t);
+  const delays = [];
+  PM.createApi("MixDelayTest").onCustomEvent("skills:delay", (event) => { if (event.player === f.p) delays.push(event.ticks); });
+  const combine = () => PM.emitItemOnItem({ player: f.p, usedItem: f.inv.getItems()[0], usedItemId: I.RAW_WILD_KEBBIT, usedItemSlot: 0,
+    usedWithItem: f.inv.getItems()[1], usedWithItemId: I.SAPPHIRE_GLACIALIS, usedWithItemSlot: 1, handled: false });
+  f.inv.setItem(0, new core.Item(I.RAW_WILD_KEBBIT, 1));
+  f.inv.setItem(1, new core.Item(I.SAPPHIRE_GLACIALIS, 1));
+  combine();
+  assert.deepEqual(delays, [], "no pestle and mortar: refused");
+  f.inv.setItem(2, new core.Item(I.PESTLE_AND_MORTAR, 1));
+  combine();
+  assert.deepEqual(delays, [3]);
+});

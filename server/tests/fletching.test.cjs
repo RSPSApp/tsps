@@ -563,6 +563,36 @@ test("knife cuts: 2 ticks after the choice then every 3, each with its spam line
   }
 });
 
+test("a knife on one teak or mahogany log sets the skilling timer to 3 ticks; other logs don't (Wiki Tick manipulation)", () => {
+  const delays = [];
+  const listen = ({ player: who, ticks }) => delays.push([who, ticks]);
+  (hooks.events["skills:delay"] ??= []).push(listen);
+  try {
+    for (const logs of ["TEAK_LOGS", "MAHOGANY_LOGS"]) {
+      delays.length = 0;
+      const p = player({ level: 70, items: { KNIFE: 1, [logs]: 1 } });
+      assert.equal(use(p, "KNIFE", logs), true);
+      assert.equal(p.menu(), null, `${logs}: one log skips the menu`);
+      assert.deepEqual(delays, [[p, 3]], logs);
+    }
+    // Chosen from the menu too: the delay comes with the action, not the click.
+    delays.length = 0;
+    const many = player({ level: 70, items: { KNIFE: 1, TEAK_LOGS: 5 } });
+    use(many, "KNIFE", "TEAK_LOGS");
+    assert.deepEqual(delays, [], "nothing until a choice");
+    many.menu().execute(I.TEAK_STOCK, 1);
+    assert.deepEqual(delays, [[many, 3]]);
+
+    delays.length = 0;
+    const oak = player({ items: { KNIFE: 1, OAK_LOGS: 1 } });
+    use(oak, "KNIFE", "OAK_LOGS");
+    oak.menu().execute(I.OAK_STOCK, 1);
+    assert.deepEqual(delays, [], "an oak stock delays nothing");
+  } finally {
+    hooks.events["skills:delay"].splice(hooks.events["skills:delay"].indexOf(listen), 1);
+  }
+});
+
 test("shields: the animation a tick after the choice, the shield 6 ticks after it, then every 7", () => {
   const p = player({ items: { KNIFE: 1, MAPLE_LOGS: 4 } });
   use(p, "KNIFE", "MAPLE_LOGS");
@@ -664,4 +694,23 @@ test("mith grapple: tip on a mithril bolt, then a rope, with the recorded lines,
   assert.equal(p.xp(), 11, "the rope gives no XP");
   assert.equal(p.count("MITH_GRAPPLE"), 0);
   assert.equal(p.count("ROPE"), 0);
+});
+
+test("celastrus bark on a knife sets the skilling timer to 4, a moonlight antler on a chisel to 3 (Wiki Tick manipulation)", () => {
+  const delays = [];
+  const listen = ({ player: who, ticks }) => delays.push([who, ticks]);
+  (hooks.events["skills:delay"] ??= []).push(listen);
+  try {
+    const bark = player({ level: 70, items: { KNIFE: 1, CELASTRUS_BARK: 1 } });
+    assert.equal(use(bark, "KNIFE", "CELASTRUS_BARK"), true);
+    if (bark.menu()) bark.menu().execute(I.BATTLESTAFF, 1);
+    assert.deepEqual(delays, [[bark, 4]]);
+    delays.length = 0;
+    const antler = player({ level: 80, items: { CHISEL: 1, MOONLIGHT_ANTELOPE_ANTLER: 1 } });
+    assert.equal(use(antler, "CHISEL", "MOONLIGHT_ANTELOPE_ANTLER"), true);
+    if (antler.menu()) antler.menu().execute(I.MOONLIGHT_ANTLER_BOLTS, 1);
+    assert.deepEqual(delays, [[antler, 3]]);
+  } finally {
+    hooks.events["skills:delay"].splice(hooks.events["skills:delay"].indexOf(listen), 1);
+  }
 });

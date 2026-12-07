@@ -19,10 +19,12 @@
  * hook is gated on this quest's stages.
  *
  * Source: https://github.com/LostCityRS/Content/tree/65b754f768b79b941b21b2a1eb3b0d1ecae3cdfe/scripts/quests/quest_eadgar
- * Gaps: the patrolling-guard and goutweed-guard knockouts are not simulated; the
- * stage-85 "Did you get that parrot back?" line and the generic Eadgar stew
- * exchange are absent from the transcript dump; Trollheim Teleport is reward text
- * only (no spell-unlock API); Troll thistle NPC movement is not simulated.
+ * The storeroom guards (patrols and the sleeping guard's knockout) are in
+ * ../eadgarsruse/Storeroom.EadgarsRuse.js. Trollheim Teleport's quest lock is in
+ * SpellTeleports. Live run checked against: RSProx recording 105679 (rev 241).
+ *
+ * Gaps: the stage-85 "Did you get that parrot back?" line and the generic Eadgar
+ * stew exchange are absent from the transcript dump.
  */
 module.exports = function registerEadgarsRuseQuest(api) {
   const { Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
@@ -165,6 +167,33 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const MAX_GRAIN = 10;
 
   let quest;
+  const storeroom = require("../eadgarsruse/Storeroom.EadgarsRuse")(api);
+
+  /**
+   * LostCity eadgar_troll_thistle.rs2: every pick moves the thistle to another of five grass
+   * patches (loc 3812 in m45_57). Recordings 105679 and 738 show it on four of them.
+   */
+  const THISTLE_TILES = [
+    [2883, 3670],
+    [2887, 3675],
+    [2891, 3676],
+    [2892, 3686],
+    [2902, 3674],
+  ];
+  /**
+   * Recording 105679: the pick (2581), drying (sound 2577, the cooking sound), grinding (364, 2608)
+   * and mixing (363, 2608). The drying animation is hidden behind a troll fight in the only recording;
+   * LostCity dries the thistle through its cooking script, so it is human_firecooking (897).
+   */
+  const PICK_SOUND = 2581;
+  const DRY_ANIMATION = 897;
+  const DRY_SOUND = 2577;
+  const UNLOCK_SOUND = 1631; // recording 105679 tick 6351
+  const GRIND_ANIMATION = 364;
+  const MIX_ANIMATION = 363;
+  const HERB_SOUND = 2608;
+  const KITCHEN_DRAWERS_OPEN_LOC_ID = ObjectIdentifiers.KITCHEN_DRAWERS_2; // 3817
+  const DRAWERS_SEARCH_OP = 2;
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
@@ -415,7 +444,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
     return lines;
   }
 
-  function grantReward(player) {
+  function grantReward(player, _quest, options = {}) {
+    if (options.experience === false) return;
     player.getSkillManager().addExperiences(Skill.HERBLORE, TRUTH_POTION_XP);
   }
 
@@ -487,10 +517,12 @@ module.exports = function registerEadgarsRuseQuest(api) {
     // Druidic Ritual is a prerequisite and owns Sanfew until it is finished.
     if (stage < STAGE_STARTED && questStage(player, "druidic_ritual") < DRUIDIC_RITUAL_COMPLETE) return null;
     if (stage >= STAGE_COMPLETE) return "post-quest-talking-to-sanfew-after-finishing-the-quest";
+    // The recorded route unlocks the storeroom (stage 100) before Sanfew's hand-in.
+    // Goutweed from another source must not bypass that quest milestone.
     if (stage >= STAGE_STOREROOM_OPEN && held(player, GOUTWEED)) {
       return "getting-the-goutweed-talking-to-sanfew-after-getting-goutweed";
     }
-    if (stage >= STAGE_NEEDS_ITEMS && !supplies(player).clothes && !held(player, DIRTY_ROBE)) {
+    if (stage >= STAGE_PARROT_HIDDEN && !supplies(player).clothes && !held(player, DIRTY_ROBE)) {
       return "obtaining-the-robes-talking-to-sanfew-about-the-robes";
     }
     if (stage >= STAGE_STARTED) return "getting-started-talking-to-sanfew-after-starting-the-quest";
@@ -499,8 +531,9 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   function selectTegidVariant(player, stage) {
     // Mourning's End Part I also talks to Tegid; claim him only while Eadgar
-    // still needs the dirty robe.
-    if (stage >= STAGE_NEEDS_ITEMS && stage < STAGE_COMPLETE) {
+    // still needs the dirty robe. Both stages 60 and 70 gather the same supplies;
+    // collecting clothes does not require another trip to Eadgar after hiding the parrot.
+    if (stage >= STAGE_PARROT_HIDDEN && stage < STAGE_COMPLETE) {
       const s = supplies(player);
       if (!s.clothes && !held(player, DIRTY_ROBE)) return "obtaining-the-robes-talking-to-tegid-about-the-robes";
     }
@@ -673,7 +706,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (stepId === COMPLETE_ACTION_ID && npcId === SANFEW_NPC_ID) {
-      if (quest.isComplete(player) || !held(player, GOUTWEED)) return;
+      if (quest.getStage(player) < STAGE_STOREROOM_OPEN || quest.isComplete(player) || !held(player, GOUTWEED)) return;
       player.getInventory().deleteNumber(GOUTWEED, 1);
       quest.complete(player);
       event.handled = true;
@@ -722,7 +755,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
   function handleChoice({ player, npcId, option }) {
     const value = String(option ?? "").toLowerCase();
     if (npcId === TEGID_NPC_ID) {
-      if (quest.getStage(player) !== STAGE_NEEDS_ITEMS) return;
+      const stage = quest.getStage(player);
+      if (stage < STAGE_PARROT_HIDDEN || stage >= STAGE_COMPLETE) return;
       if (value.includes("sanfew won't be happy") || value.includes("give me those robes")) {
         const s = supplies(player);
         if (!s.clothes && !held(player, DIRTY_ROBE)) player.getInventory().adds(DIRTY_ROBE, 1);
@@ -781,9 +815,12 @@ module.exports = function registerEadgarsRuseQuest(api) {
         player.sendMessage("You've already caught one.");
         return;
       }
-      player.getInventory().deleteNumber(ALCO_CHUNKS, 1);
+      // LostCity eadgar_catch_parrot: once Eadgar has seen the parrot the hatch only says it flew
+      // off, and the chunks are kept.
+      const catches = quest.getStage(player) < STAGE_PLAN_EXPLAINED;
+      if (catches) player.getInventory().deleteNumber(ALCO_CHUNKS, 1);
       const played = playVariant(player, PARROTY_PETE_NPC_ID, "visiting-ardougne-using-alco-chunks-on-the-hatch");
-      if (!played && !held(player, DRUNK_PARROT)) player.getInventory().adds(DRUNK_PARROT, 1);
+      if (catches && !played && !held(player, DRUNK_PARROT)) player.getInventory().adds(DRUNK_PARROT, 1);
       return;
     }
     if (itemId === PINEAPPLE_CHUNKS) {
@@ -824,6 +861,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
       event.handled = true;
       player.getInventory().deleteNumber(TROLL_THISTLE, 1);
       player.getInventory().adds(DRIED_THISTLE, 1);
+      player.performAnimation(new api.core.Animation(DRY_ANIMATION));
+      player.getPacketSender().sendSound(DRY_SOUND, 1, 0);
       player.sendMessage("You dry the troll thistle over the fire.");
     }
   }
@@ -854,6 +893,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
       event.handled = true;
       player.getInventory().deleteNumber(DRIED_THISTLE, 1);
       player.getInventory().adds(GROUND_THISTLE, 1);
+      player.performAnimation(new api.core.Animation(GRIND_ANIMATION));
+      player.getPacketSender().sendSound(HERB_SOUND, 1, 0);
       player.sendMessage("You grind the Troll Thistle.");
       return;
     }
@@ -868,6 +909,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
         player.getInventory().deleteNumber(GROUND_THISTLE, 1);
         player.getInventory().deleteNumber(RANARR_POTION_UNF, 1);
         player.getInventory().adds(TROLL_POTION, 1);
+        player.performAnimation(new api.core.Animation(MIX_ANIMATION));
+        player.getPacketSender().sendSound(HERB_SOUND, 1, 0);
         player.sendMessage("You add the ground Troll Thistle to the potion.");
       }
     }
@@ -884,11 +927,22 @@ module.exports = function registerEadgarsRuseQuest(api) {
     );
   }
 
+  function moveThistle(npc) {
+    const at = npc?.getLocation?.();
+    if (!at) return;
+    const others = THISTLE_TILES.filter(([x, y]) => x !== at.getX() || y !== at.getY());
+    const [x, y] = others[Math.floor(Math.random() * others.length)];
+    npc.getMovementQueue?.().reset?.();
+    npc.moveTo(new api.core.Location(x, y, at.getZ()));
+  }
+
   function handleNpcInteraction(event) {
     if (event.npcId !== THISTLE_NPC_ID) return;
     event.handled = true;
-    event.player.getInventory().adds(TROLL_THISTLE, 1);
     event.player.sendMessage("You pick the Troll Thistle.");
+    event.player.getPacketSender().sendSound(PICK_SOUND, 1, 0);
+    event.player.getInventory().adds(TROLL_THISTLE, 1);
+    moveThistle(event.npc ?? event.target);
   }
 
   function searchRack(player) {
@@ -907,9 +961,16 @@ module.exports = function registerEadgarsRuseQuest(api) {
     player.sendMessage("You look under the rack but find nothing.");
   }
 
+  function keyBanked(player) {
+    const banks = player.getBanks?.();
+    if (banks) return banks.some((bank, tab) => bank && tab !== api.core.Bank.BANK_SEARCH_TAB_INDEX && bank.getAmount(STOREROOM_KEY) > 0);
+    return (player.getBank?.()?.getAmount?.(STOREROOM_KEY) ?? 0) > 0;
+  }
+
+  /** LostCity [oploc2,eadgar_kitchen_drawers_open]: the key only at stage 90, and only one. */
   function searchDrawers(player) {
     player.sendMessage("You search the drawers...");
-    if (quest.getStage(player) < STAGE_GOT_BURNT_MEAT || held(player, STOREROOM_KEY)) {
+    if (quest.getStage(player) !== STAGE_GOT_BURNT_MEAT || held(player, STOREROOM_KEY) || keyBanked(player)) {
       player.sendMessage("You don't find anything.");
       return;
     }
@@ -921,24 +982,50 @@ module.exports = function registerEadgarsRuseQuest(api) {
     player.sendMessage("You open the fake bottom of the drawer and find the storeroom key.");
   }
 
+  /** LostCity [oploc1,eadgar_storeroomdoor]: true when the door was unlocked (and should open). */
   function useStoreroomDoor(player) {
     const stage = quest.getStage(player);
-    if (stage >= STAGE_STOREROOM_OPEN) {
-      player.sendMessage("The storeroom door is already unlocked.");
-      return;
-    }
-    if (stage >= STAGE_GOT_BURNT_MEAT && held(player, STOREROOM_KEY)) {
+    if (stage >= STAGE_STOREROOM_OPEN) return true;
+    if (stage === STAGE_GOT_BURNT_MEAT && held(player, STOREROOM_KEY)) {
       player.getInventory().deleteNumber(STOREROOM_KEY, 1);
       quest.setStage(player, STAGE_STOREROOM_OPEN);
       player.sendMessage("You unlock the door.");
-      return;
+      player.getPacketSender().sendSound(UNLOCK_SOUND, 1, 0); // recording 105679 tick 6351
+      return true;
     }
     player.sendMessage("You need to find the right key to open this door.");
+    return false;
   }
 
+  /**
+   * Doors.plugin answers the storeroom door's Open before any quest hook, so the lock lives in its
+   * door:toggle request: locked until the key is used at stage 90, then Doors swings it as usual.
+   */
+  function guardStoreroomDoor(request) {
+    if (request.handled || !request.player) return;
+    const objectId = request.objectId ?? request.object?.getId?.();
+    if (objectId !== STOREROOM_DOOR_LOC_ID) return;
+    if (quest.getStage(request.player) >= STAGE_STOREROOM_OPEN) return;
+    // The lock only faces the corridor: from inside (y >= 10085) the door always lets the player out.
+    if (request.player.getLocation().getY() >= 10085) return;
+    request.handled = true;
+    if (useStoreroomDoor(request.player) && request.object) {
+      api.emitCustomEvent("door:open", { player: request.player, object: request.object, handled: false });
+    }
+  }
+
+  /**
+   * LostCity [oploc1,eadgar_crate_goutweed]; recording 105679 shows the item box (193). Nothing
+   * while a guard's rock is on its way.
+   */
   function takeGoutweed(player) {
+    if (storeroom.isBeingCaught(player)) return;
     player.getInventory().adds(GOUTWEED, 1);
-    player.sendMessage("You've found some goutweed!");
+    const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(
+      new DialogueChainBuilder().add(new ItemStatementDialogue(0, GOUTWEED, "You've found some goutweed!"))
+    );
+    storeroom.afterGoutweed(player);
   }
 
   function handleObjectInteraction(event) {
@@ -949,6 +1036,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
       return;
     }
     if (KITCHEN_DRAWERS_LOC_IDS.has(objectId)) {
+      // Open and Shut swap the loc (world/data/loc-swaps.json); only the open drawers' Search is ours.
+      if (objectId !== KITCHEN_DRAWERS_OPEN_LOC_ID || Number(event.clickType) !== DRAWERS_SEARCH_OP) return;
       event.handled = true;
       searchDrawers(player);
       return;
@@ -1012,6 +1101,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:menu", guardGoutweedOption);
+  api.onCustomEvent("door:toggle", guardStoreroomDoor);
   api.onNpcInteraction(handleNpcInteraction);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnItem(handleItemOnItem);

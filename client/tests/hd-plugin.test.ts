@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
 import { HD_AUTHORED_LOOKUP_OFFSET, HD_AUTHORED_FORCE, HD_AUTHORED_NONE, HD_AUTHORED_METADATA_ONLY,
-    HD_AUTHORED_CACHE_LAYER_SHIFT } from "../game/plugins/hd/HdAuthoredMaterialLayout";
+    HD_AUTHORED_CACHE_LAYER_SHIFT, HD_MATERIAL_ALPHA_CUTOUT } from "../game/plugins/hd/HdAuthoredMaterialLayout";
 import { HD_LOC_HIDDEN, HD_LOC_HIDE_EXCEPT_WINTER } from "../game/plugins/hd/HdFaceOverrides";
 import { HdConfig, migrateHdConfig, readHdOptions } from "../game/plugins/hd/HdConfig";
 import { HD_FULL_UNLIT_HSL, HD_LIGHT_SOURCE_FACE, packHdModelColor } from "../game/plugins/hd/HdModelShading";
@@ -45,18 +45,19 @@ for (const kind of ["main", "npc", "projectile", "player"]) {
         assert.match(result[1], /if \(!hdPreserveShadowAlpha \|\| u_hdFastShadows\)/);
         assert.match(result[1], /bool hdLoadedAuthoredImage = hdAuthoredTexture && hdLayer != 0.0;/);
         assert.match(result[1], /hdLoadedAuthoredImage \? alpha <= 0\.0 : .*textureColor\.a < v_alphaCutOff/);
+        assert.ok(result[1].includes(`if (!u_hdShadowPass && hdLayer != 0.0 && v_color.a >= 1.0 && (hdMaterialFlags & ${HD_MATERIAL_ALPHA_CUTOUT}) != 0)`));
         if (kind === "main") assert.match(result[0], /if \(modelInfo.contourGround < CONTOUR_GROUND_NONE\) \{\s*localPos.y -= getHeightInterp/);
         if (kind === "main") {
             assert.ok(result[0].includes(`(flags & ${HD_LOC_HIDDEN}u) != 0u && (!u_hdWinterTheme || (flags & ${HD_LOC_HIDE_EXCEPT_WINTER}u) == 0u)`));
             assert.ok(/if \(u_hdShadowPass\) gl_Position = u_hdShadowMatrix[^;]*;\s*if \(u_hdEnabled && v_hdTerrain < 0\.5 &&\s*\(hdHideLoc\(drawInfo\.g\) \|\| hdHideModelFace[^\n]*\{\s*gl_Position = vec4\(0\.0\);/
                 .test(result[0]), "scenery clips in the main and shadow passes while 117 HD is enabled");
             assert.ok(!vertex.includes("hdHideLoc"), "the stock world program ignores the hide flag");
-            assert.match(result[1], /sampleModelTexture\(hdTextureId, hdSourceUv\)/);
+            assert.match(result[1], /sampleModelTexture\(hdTextureId, hdCacheUv\)/);
             assert.match(result[1], /hdMetadata\.y = 5\.0/);
             assert.match(result[1], /\(int\(metadata\.y\) & 4\) != 0/);
         } else {
             assert.ok(!result[0].includes("hdHideLoc"), "the scenery flag does not consume actor data");
-            assert.match(result[1], /else textureColor = (?:sampleModelTexture\(hdTextureId, hdSourceUv\)|texture\(u_textures, vec3\(hdSourceUv, hdTextureId\))/);
+            assert.match(result[1], /else textureColor = (?:sampleModelTexture\(hdTextureId, hdCacheUv\)|texture\(u_textures, vec3\(hdCacheUv, hdTextureId\))/);
             assert.match(result[1], /!u_hdShadowPass && hdAuthoredTexture && textureColor.a < 0.5/);
         }
         assert.match(result[1], /if \(u_hdEnabled &&/);
@@ -117,6 +118,7 @@ for (const source of [
     captureActorWgsl({ alpha: true, ext: HD_SCENE_SHADERS }),
 ]) {
     assert.match(source, /textureColor\.a < input\.v_alphaCutOff, alpha <= 0\.0, authored\.useTexture && hdLayer != 0\.0/);
+    assert.ok(source.includes(`if (hdLayer != 0.0 && input.v_color.a >= 1.0 && (i32(hdMetadata.y) & ${HD_MATERIAL_ALPHA_CUTOUT}) != 0)`));
 }
 assert.match(wireframeFragment, /hdFogAmount\(input\.v_hdPosition\), 0\.0, mapU\.u_isWorldEntity != 0u/);
 assert.match(HD_SCENE_SHADERS.world.declarations, /max\(edgeFog, ringFog\) \* sceneFogHeight\(position\.y\)/,
@@ -550,10 +552,17 @@ materialState.update(layers, 8, "VANILLA", "AUTUMN", true);
 const autumnWillow = metadata(10)[0];
 assert.ok(autumnWillow > 0 && metadata(11)[0] === 0);
 assert.equal(metadata(10)[1] & 8, 8, "Seasonal foliage uses its own texture gate");
+assert.equal(metadata(10)[1] & HD_MATERIAL_ALPHA_CUTOUT, HD_MATERIAL_ALPHA_CUTOUT, "The legacy willow replacement uses cutout depth writes");
+images.find(image => image.src === redLeaves.file).onload();
+materialState.update(layers, 8, "VANILLA", "AUTUMN", true);
+assert.ok(authored(22)[0] > 0);
+assert.equal(authored(22)[1] & HD_MATERIAL_ALPHA_CUTOUT, HD_MATERIAL_ALPHA_CUTOUT, "Authored foliage uses the same cutoff");
+assert.equal(authored(232)[1] & HD_MATERIAL_ALPHA_CUTOUT, 0, "Authored droplets keep smooth alpha blending");
 materialState.update(layers, 8, "VANILLA", "WINTER", true);
 assert.ok(metadata(10)[0] > 0 && metadata(10)[0] !== autumnWillow && metadata(11)[0] > 0);
 materialState.update(layers, 8, "VANILLA", "WINTER", false);
 assert.ok(metadata(10)[0] === 0 && metadata(11)[0] > 0, "Foliage does not control winter roofs");
+assert.equal(authored(22)[1] & HD_MATERIAL_ALPHA_CUTOUT, 0, "The stock fallback keeps its cache alpha rules");
 const winterRoofLayer = metadata(11)[0];
 const originalAtlas = materialState.textures;
 materialState.update(layers, 8, "VANILLA", "WINTER", false, "RES_128");

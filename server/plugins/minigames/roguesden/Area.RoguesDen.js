@@ -47,9 +47,7 @@ function areaClass() {
         && player.getEquipment().getValidItems().length === 0;
       const levels = Common.maxLevel(player, "THIEVING") >= 50 && Common.maxLevel(player, "AGILITY") >= 50;
       if (!allowed || !levels || player.getAttribute(Run.ACCESS_ATTRIBUTE) !== true) {
-        Run.finish(player, { reason: "left", silent: true });
-        const [x, y, z] = Common.DATA.lobby.entryTile;
-        player.moveTo(new (Common.core().Location)(x, y, z));
+        Run.teleportLobby(player);
         return;
       }
       Run.start(player);

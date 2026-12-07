@@ -632,6 +632,8 @@ test("each pickaxe swings its own animation", () => {
     [ItemIds.GILDED_PICKAXE]: 8313, [ItemIds.DRAGON_PICKAXE_3]: 642, [ItemIds._3RD_AGE_PICKAXE]: 7283,
     [ItemIds.DRAGON_PICKAXE_OR_]: 8346, [ItemIds.DRAGON_PICKAXE_OR__3]: 8887, [ItemIds.DRAGON_PICKAXE_OR__5]: 11833,
     [ItemIds.INFERNAL_PICKAXE_OR_]: 11831, [ItemIds.INFERNAL_PICKAXE_OR__3]: 11832,
+    // Infernal Gathering's Trailblazer pickaxe (custom item 50004) swings the crystal pickaxe's.
+    50004: 8347,
     [ItemIds.INFERNAL_PICKAXE_UNCHARGED_]: 4482, [ItemIds.INFERNAL_PICKAXE_UNCHARGED__2]: 11831,
     [ItemIds.INFERNAL_PICKAXE_UNCHARGED__4]: 11832, [ItemIds.CRYSTAL_PICKAXE_INACTIVE_]: 8347,
   };
@@ -945,6 +947,53 @@ test("the skilling timer carries over to the next rock: no fresh roll before the
     assert.equal(player.added.length, 1, "the bronze pickaxe's 8 ticks have not passed");
     h.tick(1);
     assert.equal(player.added.length, 2, "the next roll comes 8 ticks after the last");
+  } finally {
+    restoreRandom();
+    mined.restore();
+  }
+});
+
+test("tick manipulation: a skilling delay (knife on teak logs) replaces the pickaxe's interval with its 3 ticks", () => {
+  // Wiki Tick_manipulation: the delay clears the timer the last roll left and sets it to 3, so a rock clicked on that
+  // tick rolls 3 ticks later whatever the pickaxe; a delay already running is not extended.
+  const h = harness();
+  const player = createPlayer({ pickaxe: ItemIds.BRONZE_PICKAXE });
+  const restoreRandom = scriptRandom([], 0.5);
+  const delay = () => h.events["skills:delay"]({ player, ticks: 3 });
+  let mined = mineRock(h, player, "Iron rocks", loc("ironrock1"));
+  try {
+    h.tick(2);
+    assert.equal(player.added.length, 1, "first ore at +2");
+    for (const [x, ore] of [[3286, 2], [3284, 3], [3286, 4]]) {
+      delay();
+      mined.restore();
+      mined = mineRock(h, player, "Iron rocks", loc("ironrock2"), x, 3368);
+      h.tick(2);
+      assert.equal(player.added.length, ore - 1, "the delay has not run out");
+      h.tick(1);
+      assert.equal(player.added.length, ore, "a roll every 3 ticks, not the bronze pickaxe's 8");
+    }
+
+    delay();
+    h.tick(1);
+    delay();
+    mined.restore();
+    mined = mineRock(h, player, "Iron rocks", loc("ironrock1"), 3284, 3368);
+    h.tick(1);
+    assert.equal(player.added.length, 4, "the second delay did not restart the first");
+    h.tick(1);
+    assert.equal(player.added.length, 5, "the roll comes when the first delay runs out");
+
+    // Used partway through the pickaxe's interval a delay does nothing: the timer is still positive (Wiki: it is set
+    // "if the timer is not positive"), so a mistimed one costs no ticks.
+    h.tick(3);
+    delay();
+    mined.restore();
+    mined = mineRock(h, player, "Iron rocks", loc("ironrock2"), 3286, 3368);
+    h.tick(4);
+    assert.equal(player.added.length, 5, "not 3 after the delay");
+    h.tick(1);
+    assert.equal(player.added.length, 6, "the bronze pickaxe's 8 ticks");
   } finally {
     restoreRandom();
     mined.restore();

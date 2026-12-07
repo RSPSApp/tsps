@@ -152,6 +152,8 @@ function searchTray({ player, itemId, slot }) {
   if (reward) {
     const [, id, text, boxId = id] = reward;
     inventory.adds(id, amount);
+    // "digsite:panned" { player, itemId }: what a searched tray gave (the league's "Pan for an Uncut Jade").
+    S.shared.api.emitCustomEvent("digsite:panned", { player, itemId: id });
     S.dialogue(player, S.itemBox(boxId, text));
   } else {
     inventory.refreshItems();

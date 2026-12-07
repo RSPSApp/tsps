@@ -12,8 +12,8 @@
  *   once, so they are collected over time); `equip-count { items, count }`: that many different ones
  *   of the items over time ("N unique Echo Items"). Both keep what has been worn in
  *   `league:task-worn` (task id -> the worn units' keys), so the same item worn twice does not count
- *   twice and the progress survives a logout. A unit is an item name, an item id, or a list of
- *   either ("any of"); every equip kind understands all three, and `count` on a plain `equip` is the
+ *   twice and the progress survives a logout. A unit is an item name, an item id, a list of
+ *   either ("any of"), or `{ all: [units] }` (every one worn together: a Barrows set); every equip kind understands all three, and `count` on a plain `equip` is the
  *   stack size the item must be worn with ("a stack of at least 100 Black Chinchompas").
  * - `produce { items, count }`: that many of the items made or gathered, whatever the skill:
  *   `skills:produced` { itemId, amount } (cooking, crafting, fletching, herblore, smithing),
@@ -57,6 +57,7 @@
  * - `slayer-tasks { count }` (`slayer:task-completed`), `superior-kills { count }`
  *   (`slayer:superior-killed`), `temple-trek { difficulty, count }` (`temple-trekking:completed`),
  *   `pest-control { boats, count }` (`pest-control:won`).
+ * - `prayer { all }`: every prayer named is on at once, checked as each is switched on ("Superhuman Strength and Improved Reflexes").
  * - `prayer { prayers, count }`: a prayer switched on, `prayer:activated` { prayerId }, named as
  *   PrayerHandler's PrayerData names it ("Protect from Melee").
  * - `pet { skilling, count }`: a new pet, a skilling pet's if `skilling`, `pets:obtained` { skill }.
@@ -145,7 +146,7 @@ function add(map, name, task) {
 
 function indexOf(type) {
   if (index.has(type)) return index.get(type);
-  const entry = { enter: new Map(), deeds: new Map(), rifts: [], equip: [], produce: new Map(), hunt: new Map(), pickpocket: new Map(), clue: new Map(), laps: new Map(), eat: new Map(), drink: new Map(), eatHeal: [], burn: new Map(), bury: new Map(), buryAny: [], burnFood: [], cast: new Map(), steal: [], pick: new Map(), pickEach: [], collectionLog: [], checkHealth: new Map(), events: new Map(), prayer: new Map(), prayerAny: [], obtain: new Map(), obtainAll: [] };
+  const entry = { enter: new Map(), deeds: new Map(), rifts: [], equip: [], produce: new Map(), hunt: new Map(), pickpocket: new Map(), clue: new Map(), laps: new Map(), eat: new Map(), drink: new Map(), eatHeal: [], burn: new Map(), bury: new Map(), buryAny: [], burnFood: [], cast: new Map(), steal: [], pick: new Map(), pickEach: [], collectionLog: [], checkHealth: new Map(), events: new Map(), prayer: new Map(), prayerAll: new Map(), prayerAny: [], obtain: new Map(), obtainAll: [] };
   for (const task of Common.catalog(type).tasks) {
     const trigger = task.trigger;
     if (trigger?.kind === "enter") entry.enter.set(trigger.place, (entry.enter.get(trigger.place) ?? []).concat(task));
@@ -170,6 +171,7 @@ function indexOf(type) {
     else if (trigger?.kind === "deed") entry.deeds.set(trigger.event, (entry.deeds.get(trigger.event) ?? []).concat(task));
     else if (EVENT_KINDS.has(trigger?.kind)) add(entry.events, trigger.kind, task);
     else if (trigger?.kind === "prayer" && trigger.any) entry.prayerAny.push(task);
+    else if (trigger?.kind === "prayer" && trigger.all) for (const prayer of trigger.all) add(entry.prayerAll, prayer, task);
     else if (trigger?.kind === "prayer") for (const prayer of trigger.prayers ?? []) add(entry.prayer, prayer, task);
     else if (trigger?.kind === "check-health") {
       for (const cropType of trigger.types ?? []) add(entry.checkHealth, `type:${cropType}`, task);
@@ -347,6 +349,7 @@ function wornIndexOf(player) {
 /** Whether a trigger unit (an item name, a cache item id, or a list meaning "any of") is worn. */
 function wornUnit(worn, unit) {
   if (Array.isArray(unit)) return unit.some((each) => wornUnit(worn, each));
+  if (unit && typeof unit === "object") return unit.all.every((each) => wornUnit(worn, each)); // `{ all: [...] }`: a set worn together
   if (typeof unit === "number") return worn.byId.has(unit);
   return worn.byName.has(key(unit));
 }
@@ -574,7 +577,7 @@ function checkedHealth({ player, type, crop }) {
  * told apart so a deed is not credited from the wrong one: "logged" (any `collection-log:obtain`:
  * NPC drops, minigame and content rewards, shops), "drop" (an actually awarded `npc-drops:roll`:
  * Zalcano, the Revenants), "mining" (`mining:gem`: a rock's gem pre-roll), "geode"
- * (`treasure-trails:clue-item`: a clue geode), "fishing" (`fishing:junk`: a casket, an old boot),
+ * (`treasure-trails:clue-item`: a clue geode), "fishing" (`fishing:junk`: a casket, an old boot), "drift-net" (`drift-net:caught`: a collected catch),
  * "impling" / "crystal-impling" (`hunter:impling-loot`), "random-event" (`random-events:reward`),
  * "nuggets" (`motherlode:nuggets`), "nest" (`woodcutting:nest-search`), "rogues-chest"
  * (`rogues-chest:loot`) and "cache-open" (`phantom-muspah:frozen-cache`). A task naming no source
@@ -951,6 +954,15 @@ function prayed({ player, prayerId }) {
   const handler = Common.core.PrayerHandler;
   if (prayerId === handler?.EAGLE_EYE && handler.deadeyeActive?.(player)) count(player, "prayer", "Deadeye");
   if (prayerId === handler?.MYSTIC_MIGHT && handler.mysticVigourActive?.(player)) count(player, "prayer", "Mystic Vigour");
+  // `prayer { all }`: this one switched on with the others of its task already on.
+  const type0 = Common.leagueOf(player);
+  const prayerIds = Common.core.PrayerData?.prayerData;
+  if (name && type0 !== null && prayerIds) {
+    for (const task of indexOf(type0).prayerAll.get(key(name)) ?? []) {
+      const active = (each) => [...prayerIds].some(([id, data]) => key(data.name) === key(each) && handler?.isActivated?.(player, id));
+      if (task.trigger.all.every(active)) Complete.complete(player, task.id, type0);
+    }
+  }
   // `prayer { any: true }`: whichever prayer it is ("Activate a prayer near an altar").
   const type = Common.leagueOf(player);
   if (type !== null) countTasks(player, type, indexOf(type).prayerAny);
@@ -1058,6 +1070,7 @@ module.exports = function attach(api) {
   // A gem rock's own find is a plain mining:success, so its gem counts here too ("Obtain a Gem While Mining").
   api.onCustomEvent("mining:success", (event) => obtained("mining", { player: event.player, itemId: event.itemId, amount: 1 }));
   api.onCustomEvent("mining:geode", (event) => obtained("geode", { player: event.player, itemId: event.itemId, amount: 1 }));
+  api.onCustomEvent("drift-net:caught", (event) => obtained("drift-net", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("fishing:junk", (event) => obtained("fishing", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("hunter:impling-loot", implingLoot);
   api.onCustomEvent("random-events:reward", (event) => obtained("random-event", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
@@ -1077,3 +1090,5 @@ module.exports = function attach(api) {
 };
 
 module.exports.PROGRESS_ATTRIBUTE = PROGRESS_ATTRIBUTE;
+/** Forget the built trigger index (a test that swaps a catalog trigger). */
+module.exports.reindex = () => index.clear();

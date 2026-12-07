@@ -1473,6 +1473,22 @@ test('the toll condition reads the backpack coins', () => {
   }
 });
 
+test('the gate announces a crossing once, and not a crossing that is refused (the league task)', (t) => {
+  const h = buildAlKharidHarness();
+  const crossed = [];
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, payload) => { if (name === 'al-kharid-gate:crossed') crossed.push(payload.player); });
+  try {
+    const far = alKharidPlayer(10, 3260, 3227);
+    payAtGate(h, far, NpcIdentifiers.BORDER_GUARD);
+    assert.deepEqual(crossed, [], 'not at the gate: nothing opens, nothing is announced');
+    const near = alKharidPlayer(10, 3267, 3227);
+    payAtGate(h, near, NpcIdentifiers.BORDER_GUARD);
+    assert.deepEqual(crossed, [near], 'the gate opened for the player once');
+  } finally {
+    h.restore();
+  }
+});
+
 test('paying the toll walks the player one tile past the gate line, then shuts it', () => {
   const h = buildAlKharidHarness();
   try {

@@ -113,7 +113,7 @@ test('Rune interrupted package/research conversations resume instead of treating
 test('Restless Ghost warns low combat players and grants no amulet or stage on a full inventory', () => {
   const h=harness('RestlessGhost'),p=player();h.talk(p,N.FATHER_AERECK);continueToMenu(h,p);h.choose(p,"I'm looking for a quest!");
   h.continueUntil(p,()=>p.text.includes('Before starting this quest'));assert.equal(p.prompt,null);p.manager.advance();assert.match(p.prompt.title,/Start The Restless Ghost/);
-  h.choose(p,'Yes');assert.equal(h.quest.getStage(p),1);p.full=true;h.action(p,N.FATHER_URHNEY,'Nn953X');assert.equal(h.quest.getStage(p),1);assert.equal(p.items.get(I.GHOSTSPEAK_AMULET),undefined);
+  h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),1);p.full=true;h.action(p,N.FATHER_URHNEY,'Nn953X');assert.equal(h.quest.getStage(p),1);assert.equal(p.items.get(I.GHOSTSPEAK_AMULET),undefined);
   p.full=false;assert.deepEqual(h.action(p,N.FATHER_URHNEY,'Nn953X').box.items,[I.GHOSTSPEAK_AMULET]);assert.equal(h.quest.getStage(p),2);
   p.items.set(I.GHOSTSPEAK_AMULET,0);p.bank=new Map([[I.GHOSTSPEAK_AMULET,1]]);h.action(p,N.FATHER_URHNEY,'TkNeQZ');assert.equal(p.items.get(I.GHOSTSPEAK_AMULET),0);
   assert.equal(h.hooks.onNpcDialogueCondition[0]({player:p,npcId:N.FATHER_URHNEY,text:"If the amulet if stored in a bank, Death's Office, Item Retrieval Service:"}),true);
@@ -222,7 +222,16 @@ test('Imp Catcher fast-start plays the check, timed ritual, separate stage/rewar
   ]);
   h.tick(10);assert.equal(p.items.get(I.AMULET_OF_ACCURACY),1);assert.deepEqual(p.xp,[[core.Skill.MAGIC.getIndex(),875]]);assert.equal(p.attrs.get('quest.points'),undefined);
   h.tick(2);assert.equal(p.attrs.get('quest.points'),1);assert.equal(h.quest.getStage(p),2);
-  h.action(p,5005,'jxPdQz');assert.equal(p.items.get(I.AMULET_OF_ACCURACY),2);assert.equal(p.xp.length,1);
+  assert.deepEqual(h.action(p,5005,'jxPdQz').box.items,[I.AMULET_OF_ACCURACY]);assert.equal(p.items.get(I.AMULET_OF_ACCURACY),2);assert.equal(p.xp.length,1);
+});
+
+test('Imp Catcher Purchase Amulet refuses without beads and swaps a full set with the item box', () => {
+  const h=harness('ImpCatcher'),p=player();h.quest.setStage(p,2);
+  const purchase=event=>h.hooks.onNpcClick.forEach(fn=>fn(event)),npc={getId:()=>7747};
+  purchase({player:p,npc,npcId:7747});assert.match(p.text,/don't seem to have one of each coloured bead/);assert.equal(p.items.get(I.AMULET_OF_ACCURACY),undefined);
+  p.manager.reset?.();for(const id of [I.RED_BEAD,I.BLACK_BEAD,I.WHITE_BEAD,I.YELLOW_BEAD])p.items.set(id,1);
+  purchase({player:p,npc,npcId:7747});assert.match(p.text,/removes the beads from your backpack/);
+  assert.equal(p.items.get(I.AMULET_OF_ACCURACY),1);assert.equal(p.items.get(I.RED_BEAD),0);assert.equal(p.xp.length,0);
 });
 
 test('Imp Catcher stages a private wizard at the table and faces it before animating for successive players', () => {

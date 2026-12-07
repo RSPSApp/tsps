@@ -334,8 +334,9 @@ function allowWeapons(request) {
   if (bh.inArena(request.attacker) && bh.inArena(request.target)) request.allowed = true;
 }
 
-function allowLootKeys(request) {
-  if (bh.isArenaTile(request.killer.getLocation()) && bh.isArenaTile(request.victim.getLocation())) request.allowed = true;
+/** Loot keys and the bot-kill world setting both treat an arena fight as a Wilderness one. */
+function allowArenaKill(request) {
+  if (bh.isArenaTile(request.killer?.getLocation?.()) && bh.isArenaTile(request.victim?.getLocation?.())) request.allowed = true;
 }
 
 /** Respawning changes the destination, not the crater's dangerous-death rules. */
@@ -366,7 +367,8 @@ module.exports = function attachArea(pluginApi, state) {
   api.onCombatHitResolved(endImmunity);
   api.onCustomEvent("bounty-hunter:weapon-area", allowWeapons);
   api.onCustomEvent("phoenix-necklace:eligible", blockPhoenixNecklace);
-  api.onCustomEvent("loot-keys:eligible-kill", allowLootKeys);
+  api.onCustomEvent("loot-keys:eligible-kill", allowArenaKill);
+  api.onCustomEvent("pvp:bot-fight-counts", allowArenaKill);
   api.onCustomEvent("player:respawn", respawnInLobby);
 };
 

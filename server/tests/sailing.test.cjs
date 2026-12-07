@@ -2299,7 +2299,10 @@ function holdHarness() {
     sendInterfaceScript: (id, args) => sent.scripts.push([id, ...(args ?? [])]),
     sendEnterAmountPrompt: (title) => { sent.prompt = title; },
   };
-  const sender = new Proxy({}, { get: (_t, key) => (...args) => { record[key]?.(...args); return sender; } });
+  const sender = new Proxy({}, { get: (_t, key) => (...args) => {
+    if (key === "getVarbit") return sent.varbits.get(args[0]) ?? 0;
+    record[key]?.(...args); return sender;
+  } });
   player.getPacketSender = () => sender;
   Sailing.giveBoat(player, "raft", DOCK.id, [0, 32, 57]); // "Extreme Pride"
   Sailing.board(player, DOCK.id);
@@ -5384,4 +5387,61 @@ test("before Pandemonium a shipwright refuses Buy-boat, Customise-boat and Recov
   assert.equal(shipwright.variant({ player, npc, definition: { getName: () => "Junior Jim" } }), null, "Junior Jim stays Pandemonium's");
   pandemonium.complete = true;
   assert.equal(shipwright.variant({ player, npc, definition }), null, "after the quest, the standard dialogue");
+});
+
+// Reclaim uses unlocks, not a prior deposit: these go through the real hold click handler.
+function unlockCargoTools(h) {
+  for (const [id, stage] of [[18314,50],[18282,40],[18317,20],[1895,40]]) h.sent.varbits.set(id,stage);
+}
+for (const [slot, ids] of [[0,[31986]],[1,[31803]],[2,[31805]],[3,[31807]],[4,[7534,7535]]]) {
+ test(`lost cargo tool slot ${slot} can be reclaimed once without a prior deposit`, () => {
+  const h=holdHarness();try {
+   unlockCargoTools(h);h.open();assert.deepEqual(h.player.getSailing().tools,[]);
+   h.click(943,18,1,slot);
+   for(const id of ids)assert.equal(h.player.getInventory().getAmount(id),1);
+   h.click(943,18,1,slot);
+   for(const id of ids)assert.equal(h.player.getInventory().getAmount(id),1,'no inventory duplicate');
+   assert.deepEqual(h.player.getSailing().tools,[],'reclaim must not splice another stored slot');
+  } finally {h.done();}
+ });
+}
+for(const [slot, id, stage] of [[1,18314,50],[2,18314,50],[2,18282,40],[3,18314,50],[3,18317,20],[4,18314,50],[4,1895,40]]) {
+ test(`cargo reclaim slot ${slot} refuses below varbit ${id} threshold ${stage}`,()=>{
+  const h=holdHarness();try{
+   unlockCargoTools(h);h.sent.varbits.set(id,stage-1);h.open();h.click(943,18,1,slot);
+   assert.equal(h.player.getInventory().getValidItems().length,0);
+   h.sent.varbits.set(id,stage);h.click(943,18,1,slot);
+   assert.ok(h.player.getInventory().getValidItems().length>0,'threshold itself unlocks reclaim');
+  }finally{h.done();}
+ });
+}
+for(const [slot, existing, output] of [[0,31985,31986],[0,31986,31986],[1,31803,31803],[2,31805,31805],[3,31807,31807]]) {
+ test(`cargo reclaim slot ${slot} refuses an existing bank item ${existing}`,()=>{
+  const h=holdHarness();try{
+   unlockCargoTools(h);h.player.getBanks=()=>[{getItems:()=>[new Item(existing,1)]}];h.open();h.click(943,18,1,slot);
+   assert.equal(h.player.getInventory().getAmount(output),0);
+   h.player.getBanks=()=>[{getItems:()=>[new Item(existing,0)]}];h.click(943,18,1,slot);
+   assert.equal(h.player.getInventory().getAmount(output),1,'an empty/placeholder entry does not own a tool');
+  }finally{h.done();}
+ });
+}
+test('diving reclaim supplies only the missing part and respects equipped gear',()=>{
+ const h=holdHarness();try{
+  unlockCargoTools(h);h.player.getBanks=()=>[{getItems:()=>[new Item(7534,1)]}];h.open();h.click(943,18,1,4);
+  assert.equal(h.player.getInventory().getAmount(7534),0);assert.equal(h.player.getInventory().getAmount(7535),1);
+  h.player.getInventory().delete(7535,1);h.player.getBanks=()=>[];
+  const get=h.player.getEquipment;h.player.getEquipment=()=>({contains:id=>id===7535});
+  try{h.click(943,18,1,4);assert.equal(h.player.getInventory().getAmount(7534),1);assert.equal(h.player.getInventory().getAmount(7535),0);}
+  finally{if(get)h.player.getEquipment=get;else delete h.player.getEquipment;}
+ }finally{h.done();}
+});
+test('lost-tool reclaim with a full inventory changes neither cargo nor stored tools',()=>{
+ const h=holdHarness();try{
+  unlockCargoTools(h);h.player.getSailing().tools=[2];h.open();
+  while(h.player.getInventory().getFreeSlots()>0)h.give(31964);
+  const before=JSON.stringify(h.player.getSailing());h.click(943,18,1,1);
+  assert.equal(JSON.stringify(h.player.getSailing()),before);assert.equal(h.player.getInventory().getAmount(31803),0);
+  h.player.getInventory().delete(31964,1);h.click(943,18,1,1);
+  assert.equal(h.player.getInventory().getAmount(31803),1);assert.deepEqual(h.player.getSailing().tools,[2]);
+ }finally{h.done();}
 });

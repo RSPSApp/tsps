@@ -113,6 +113,24 @@ test("run energy: never drained from tier 1 of either league, drained for a main
   assert.equal(drain({ isPlayer: () => false }), 1, "not a player");
 });
 
+test("Trailblazer 2020: no run-energy drain from tier 1, boosted drops 2x at tier 3 and 3x at tier 5 on its own Notable drops sources", () => {
+  const drain = (player) => modifiers.runEnergyDrain(player, 1);
+  assert.equal(drain(character("tl0", "league", 0, 2)), 1, "before the first relic");
+  assert.equal(drain(character("tl1", "league", 1, 2)), 0, "tier 1");
+  const rule = (player, source) => {
+    const request = { player, npc: null, npcId: null, source, rules: [] };
+    ask("npc-drops:chance", request);
+    return request.rules[0] ?? null;
+  };
+  assert.equal(rule(character("tl2", "league", 2, 2), "Obor"), null, "not before tier 3");
+  const obor = rule(character("tl3", "league", 3, 2), "Obor");
+  assert.equal(obor.multiplier, 2);
+  assert.ok(obor.pattern.test("Hill giant club"));
+  assert.equal(rule(character("tl5", "league", 5, 2), "Obor").multiplier, 3);
+  assert.equal(rule(character("tl5b", "league", 5, 2), "Vorkath").multiplier, 3, "the Fremennik page lists Vorkath");
+  assert.equal(rule(character("tl5c", "league", 5, 2), "Alchemical Hydra"), null, "no 2020 page lists it");
+});
+
 test("combat XP: Raging Echoes tier 3 doubles the combat skills on top of the league rate; nobody else", () => {
   const gain = (player, skill) => {
     const event = { player, skill, experience: 10, allow: null, multiplier: 1 };
@@ -405,6 +423,25 @@ test("minigame points: only the minigames the passive lists are multiplied; the 
   const tr2 = character("tr2m", "league", 2);
   for (const minigame of ["pest-control", "hallowed-sepulchre", "barbarian-assault"]) assert.equal(points(tr2, minigame), 30, minigame);
   for (const minigame of ["wintertodt", "tempoross", "forestry", "last-man-standing", "motherlode-mine"]) assert.equal(points(tr2, minigame), 10, minigame);
+});
+
+test("minigame boosts beyond the points: chances, molch pearls, queen kills, favour, Trouble Brewing and the chompy count", () => {
+  const tr2 = character("tr2c", "league", 2);
+  const points = (player, minigame) => ask("minigame:points", { player, minigame, points: 10 }).points;
+  for (const minigame of ["aerial-fishing", "barbarian-assault-queen-kills", "guardians-of-the-rift-pearls", "tai-bwo-wannai-cleanup-favour", "trouble-brewing"]) {
+    assert.equal(points(tr2, minigame), 30, minigame);
+  }
+  assert.equal(points(character("re4v", "league", 4, ECHOES), "vale-totems"), 10, "the Vale offerings are Demonic Pacts' alone");
+  const chance = (player, minigame, kind) => ask("minigame:chance", { player, minigame, kind, multiplier: 1 }).multiplier;
+  for (const [minigame, kind] of [["motherlode-mine", "golden-nugget"], ["fossil-island", "fossil"], ["mining-guild", "unidentified-minerals"], ["rogues-den", "lobby-safe"]]) {
+    assert.equal(chance(tr2, minigame, kind), 3, `${minigame}:${kind}`);
+    assert.equal(chance(character("tr7c", "league", 7), minigame, kind), 8);
+    assert.equal(chance(character("tr1c", "league", 1), minigame, kind), 1, "below the first boost");
+    assert.equal(chance(character("mainc", "main"), minigame, kind), 1);
+  }
+  assert.equal(chance(tr2, "motherlode-mine", "other"), 1, "only the listed finds");
+  const kills = (player) => ask("big-chompy-bird-hunting:kill-credit", { player, kills: 1 }).kills;
+  assert.deepEqual([kills(tr2), kills(character("tr5k", "league", 5)), kills(character("tr1k", "league", 1)), kills(character("mainK", "main"))], [3, 5, 1, 1]);
 });
 
 test("boosted drops: a revenant kill's uniques and Raging Echoes' ancient artefacts, by the revenant's name", () => {

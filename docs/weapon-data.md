@@ -112,7 +112,7 @@ The weapon view of the capture index (attacks with each weapon equipped, special
 | Blisterwood flail | `ivandis_flail_attack` 8010 | the staff's | 21 of 21 |
 | Wolfbane | `stab_wolbanedagger` 6095 | the sword's | 4 of 4 |
 | Soulreaper axe | `ancient_axe_crush` 10172 (slash styles: `ancient_axe_slash` 10171) | the battleaxe's | 9 of 11 |
-| Zombie axe | `godwars_godsword_zamorak_player` 7004 | the battleaxe's | 22 of 26 |
+| Zombie axe | slash `godwars_godsword_zamorak_player` 7004; crush `battleaxe_crush` 3852 | scalar 7004 overrode Smash | slash 22 of 26; Smash rec 3227 (rev 232) |
 | Sunlight spear | `league_5_spear_shield_stab` 11931 (slash: `_slash` 11932) | the sword's | 3 of 3 |
 | Hallowed flail | `human_weapons_hallowed_flail01_attack01` 14244, sound 1713 | none (no type) | 2 of 2 |
 | Infernal tecpatl | `human_infernal_tecpatl_attack` 13763, sound 11456 | none (no type) | 1 (Leagues world) |
@@ -121,6 +121,13 @@ The weapon view of the capture index (attacks with each weapon equipped, special
 | Ballistas (type, on NPCs) | `ballista_attack_pvn` 7555 | 7218 | heavy ballista, 2 |
 | Chinchompas (type) | `human_chinchompa_attack_pvn` 7618 on NPCs; `human_chinchompa_attack` 2779 on players | 288 / 282 / 281: `unicorn_walk`, `spider_death`, `spider_block` | 4 |
 | Axes (type) | `human_axe_hack` 395 for chop, hack and block | `human_blunt_pound` 401 for every style | dragon axe, 4 of 6 |
+
+Recording [3227](https://rsprox.net/download/3227), revision 232: the same player equips
+`zombie_axe` at tick 3552 (equipment update), selects Chop at 3679, and attacks
+with 7004 at 3688; after `com_mode` changes 1 -> 2 at 3763, the attack at 3765 uses
+`battleaxe_crush` 3852. The subsequent Block attacks return to 7004. The item now stores
+per-attack-type animations, as the Soulreaper axe already does; no battleaxe-wide style
+or accuracy changes are needed. Cache revision 242 confirms both sequence names.
 
 The captures also confirm, unchanged: the Abyssal whip, the two-handed swords' slash, the Elder maul, the Dragon dagger, Arkan blade, Thunder khopesh and Emberlight's slash, the Noxious halberd, the shortbows' and longbows' 426, and the Toxic blowpipe.
 
@@ -267,3 +274,25 @@ text transcript filters omit them.
 These are canonical `item-gameplay.json` stances. `sync-weapon-types` preserves non-default
 stances through `hasHumanStance`, so rerunning it does not replace these sets with category
 majorities. Wearable variants are checked against the active cache in `weapon-data` tests.
+
+## Hallowfell cleave
+
+[Hallowfell](https://oldschool.runescape.wiki/w/Hallowfell) uses its cached two-handed sword
+styles, six-tick speed and ordinary melee reach. `Hallowfell.plugin.js` adds up to two other
+unique enemies whose footprints touch the five adjacent tiles around the attacker's current
+facing. A large primary receives one hit; a large secondary is selected once. The primary's
+multicombat zone determines whether the attack spreads, and every secondary must pass the
+shared attack, ownership, private-area and multicombat checks. Cleaves can reach over fences
+without requiring a separate walking route, as the Wiki describes.
+
+Every hit rolls its own accuracy. Each secondary rolls up to half its own target-specific
+maximum, rounded down, using `PendingHit`'s integer maximum splitting before flat armour, HP
+caps and combat XP. It is not half the primary's damage. A primary miss does not cancel the
+secondary rolls. Demonic Pacts still changes the primary's ordinary two-handed reach; the
+secondary arc stays adjacent to the player.
+
+`server/tests/area-attacks-target-zone.test.cjs` exercises the real cache, complete plugin
+resolver registry and native hit queue. Its supplied actors, forced accuracy and maximum-roll
+checkpoints cover geometry, independent misses, damage/XP, protection, flat armour and the
+Leagues range hook. No rendered game client or retail Hallowfell capture was used; the
+mechanics follow the Wiki and [cleaving guide](https://oldschool.runescape.wiki/w/Hallowfell/Cleaving_guide).

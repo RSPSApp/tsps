@@ -38,5 +38,9 @@
     }
   },
   {"id": 50001, "baseItemId": 28769, "objType": {"name": "Guardian horn", "examine": "A horn to call your loyal guardian.", "inventoryActions": ["Summon", "Dismiss", "Toggle-modes", "Change-outfit", "Destroy"], "subops": [], "isTradable": false}, "itemDef": {"tradeable": false}},
-  {"id": 50002, "baseItemId": 28771, "objType": {"name": "Sage's greaves", "examine": "Greaves that give you blazing speed.", "isTradable": false}, "itemDef": {"tradeable": false}}
+  {"id": 50002, "baseItemId": 28771, "objType": {"name": "Sage's greaves", "examine": "Greaves that give you blazing speed.", "isTradable": false}, "itemDef": {"tradeable": false}},
+  {"id": 50003, "baseItemId": 25110, "objType": {"name": "Trailblazer axe", "examine": "A very powerful axe in the colours of the Trailblazer League.", "isTradable": false}, "itemDef": {"tradeable": false}},
+  {"id": 50004, "baseItemId": 25112, "objType": {"name": "Trailblazer pickaxe", "examine": "A very powerful pickaxe in the colours of the Trailblazer League.", "isTradable": false}, "itemDef": {"tradeable": false}},
+  {"id": 50005, "baseItemId": 25114, "objType": {"name": "Trailblazer harpoon", "examine": "A very powerful harpoon in the colours of the Trailblazer League.", "isTradable": false}, "itemDef": {"tradeable": false}},
+  {"id": 50006, "baseItemId": 25104, "objType": {"name": "Crystal of memories", "examine": "A strong enough memory can take you back to a familiar place.", "inventoryActions": ["Teleport-back", null, null, null, "Destroy"], "subops": [], "isTradable": false}, "itemDef": {"tradeable": false}}
 ]

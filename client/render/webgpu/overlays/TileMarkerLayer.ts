@@ -1,7 +1,7 @@
 import type { TileHighlightRenderEntry } from "../../../game/highlights/TileHighlightManager";
 import type { OverlayTriangleBatch } from "../../../game/sailing/HeadingIndicator";
 import { GPU_BUFFER_USAGE, GPU_SHADER_STAGE, SCENE_DEPTH_FORMAT } from "../bindings";
-import { createScenePipeline, withSampleCount } from "../multisample";
+import { createScenePipeline, withSampleCount, type ScenePipeline } from "../multisample";
 import { WORLD_OVERLAY_WGSL } from "../shaders/overlay.wgsl";
 import type { OverlayHost } from "./OverlayHost";
 
@@ -32,11 +32,11 @@ export class TileMarkerLayer {
 
     private readonly extensionFormat?: GPUTextureFormat;
 
-    private fillDepthPipeline!: GPURenderPipeline;
-    private lineDepthPipeline!: GPURenderPipeline;
+    private fillDepthPipeline!: ScenePipeline;
+    private lineDepthPipeline!: ScenePipeline;
     /** World-pass twins for an extension's HDR scene target; absent without `extensionFormat`. */
-    private fillDepthPipelineExt?: GPURenderPipeline;
-    private lineDepthPipelineExt?: GPURenderPipeline;
+    private fillDepthPipelineExt?: ScenePipeline;
+    private lineDepthPipelineExt?: ScenePipeline;
     private fillPipeline!: GPURenderPipeline;
     private linePipeline!: GPURenderPipeline;
 
@@ -384,7 +384,8 @@ export class TileMarkerLayer {
                       ? (extensionPipelines ? this.lineDepthPipelineExt : this.lineDepthPipeline) ??
                         this.lineDepthPipeline
                       : this.linePipeline;
-            pass.setPipeline(withDepth ? withSampleCount(pipeline, sampleCount) : pipeline);
+            // Only the depth-tested pipelines draw in the (possibly multisampled) world pass.
+            pass.setPipeline(withSampleCount(pipeline, withDepth ? sampleCount : 1));
             pass.draw(segment.count, 1, segment.first, 0);
         }
     }

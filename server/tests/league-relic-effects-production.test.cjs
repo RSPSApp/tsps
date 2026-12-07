@@ -197,6 +197,23 @@ test("Production Master: its activities all at once, ammunition ten at a time; n
   }
 });
 
+test("Trailblazer 2020's Production Master batches its Wiki list only: logs and bolt tips, not arrows, pies or amethyst; a potion with a stackable secondary too", () => {
+  const who = cases({ 0: 2 }, 2); // tier 0, its second relic
+  assert.equal(actions(who.relic, Skill.SMITHING, "smith"), 28);
+  assert.equal(actions(who.relic, Skill.FLETCHING, "logs"), 28);
+  assert.equal(actions(who.relic, Skill.FLETCHING, "boltTips"), 28);
+  assert.equal(actions(who.relic, Skill.FLETCHING, "arrows"), 1, "no ammunition (Raging Echoes' list)");
+  assert.equal(actions(who.relic, Skill.FLETCHING, "darts"), 1);
+  assert.equal(actions(who.relic, Skill.FLETCHING, "stringing"), 1);
+  assert.equal(actions(who.relic, Skill.COOKING, "pie"), 1);
+  assert.equal(actions(who.relic, Skill.CRAFTING, "amethyst"), 1);
+  const stackable = { ingredients: [{ id: 995 }] }; // coins stand in for a stackable secondary
+  assert.equal(actions(who.relic, Skill.HERBLORE, "mix", stackable), 28, "2020 batches those potions too");
+  const echoes = character("echoes", "league", MASTER, 5);
+  assert.equal(actions(echoes, Skill.FLETCHING, "arrows"), 10, "Raging Echoes keeps its own list");
+  assert.equal(actions(echoes, Skill.HERBLORE, "mix", stackable), 1, "and its stackable-secondary rule");
+});
+
 test("Friendly Forager: the pouch finds a herb on gathering, every 9 ticks, within level + 25 and 30 of each; Check, Fill, Withdraw", () => {
   const who = cases(FORAGER, 5);
   const pouch = I.FORAGERS_POUCH;
@@ -245,6 +262,25 @@ test("Friendly Forager: the pouch finds a herb on gathering, every 9 ticks, with
   const notedGuam = core.ItemDefinition.forId(guam).getNoteId();
   assert.ok(who.relic.getInventory().getAmount(notedGuam) >= 5, "as notes");
   assert.ok(inPouch >= 8);
+  // Equipment-tab Withdraw-all (param 456) empties it too; Withdraw-last with none yet says it is empty.
+  who.relic.getInventory().add(new core.Item(guam, 3));
+  itemActions.get("Forager's pouch").Fill({ player: who.relic });
+  assert.ok(total(who.relic) > 0);
+  itemActions.get("Forager's pouch")["Withdraw-all"]({ player: who.relic });
+  assert.equal(total(who.relic), 0, "worn Withdraw-all empties the pouch");
+  // Withdraw-last with a full pouch and no herb picked yet opens the Withdraw menu, not the empty line; after a pick it repeats it.
+  who.relic.getInventory().add(new core.Item(guam, 4));
+  itemActions.get("Forager's pouch").Fill({ player: who.relic });
+  const before = total(who.relic);
+  assert.ok(before > 0);
+  const lastMessages = [];
+  who.relic.sendMessage = (text) => lastMessages.push(text);
+  itemActions.get("Forager's pouch")["Withdraw-last"]({ player: who.relic });
+  assert.ok(!lastMessages.includes("The herb sack is empty."), "no false empty line");
+  assert.equal(total(who.relic), before, "the menu withdraws nothing by itself");
+  assert.equal(who.relic.getInterfaceId(), 187, "the Withdraw menu opened");
+  hooks.onInterfaceActionClick({ player: who.relic, buttonId: (187 << 16) | 3, action: 0, handled: false });
+  assert.equal(total(who.relic), 0, "Empty Pouch empties it");
 
   const contents = { [guam]: 30 };
   const lowHerbs = herbs.filter((herb) => herb.level <= 26).map((herb) => herb.grimyId);
@@ -410,6 +446,23 @@ test("Friendly Forager with Prescription goggles: a torstol potion (unf) the gog
   emit("herblore:mix", request);
   assert.deepEqual(request.consume.map((item) => item.count), [1, 1, 1, 0], "the torstol potion (unf) is kept");
   assert.equal(request.returns[0].count, 2, "its vial is kept once: two vials back, not one");
+});
+
+test("Friendly Forager with Prescription goggles: the chances add, so every secondary is kept", () => {
+  const Shared = require("../plugins/minigames/mixology/Shared.Mixology");
+  const Goggles = require("../plugins/minigames/mixology/Goggles.Mixology");
+  Shared.bind({ core, emitCustomEvent() {} });
+  Goggles({ onCustomEvent: (name, handler) => { if (name !== "herblore:mix") (custom[name] ??= []).push(handler); } });
+  const player = cases(FORAGER, 5).relic;
+  const ingredients = [{ id: obj("guamvial"), count: 1 }, { id: obj("eye_of_newt"), count: 1 }];
+  const mix = () => emit("herblore:mix", {
+    player, recipe: { product: "3dose1attack", productId: obj("3dose1attack"), ingredients }, productId: obj("3dose1attack"),
+    consume: ingredients.map((item) => ({ ...item })),
+  }).consume.map((item) => item.count);
+  Math.random = () => 0.95; // loses the relic's 90% alone
+  assert.deepEqual(mix(), [1, 1], "without the goggles");
+  player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(obj("mm_alchemist_hat"), 1));
+  assert.deepEqual(mix(), [1, 0], "90% + 10%");
 });
 
 test("through Herblore's own cleaning: one click cleans every grimy herb of the kind for Production Master, one for the others", () => {

@@ -269,32 +269,155 @@ function weightedPick(entries, random) {
 
 const between = (min, max, random) => min + Math.floor(random() * (max - min + 1));
 
+// --- Slayer Partners (Partner.Slayer.js answers; Wiki: Slayer § Receiving a task)
+
+/** At least this many tasks both partners can get, or no task is assigned (update post: "15 instead of 10"). */
+const MIN_PARTNER_TASKS = 15;
+/**
+ * The partner's key (Partner.Slayer.js `identity`) on a task both partners were given together, so
+ * shared kills can tell a partner task from one taken alone. A cancel, a block, a completion or
+ * storing the task drops it (Wiki: "stored tasks will no longer count as partner tasks when unstored").
+ */
+const PARTNER_TASK_ATTRIBUTE = "slayer:partner-task";
+/** Ours: the Wiki says no task is assigned below 15 shared tasks, and gives no line for it. */
+const TOO_FEW_SHARED = "I don't have enough tasks that both you and your Slayer partner can do. Try another Slayer master, or unlock more tasks.";
+
+/**
+ * "slayer:assignment-partner" { player, master, partner: null, refused: null }, asked before a master
+ * assigns: Partner.Slayer.js sets `partner` to the partner who gets the same task, or `refused` to the
+ * master's line when no task may be given (the partner still has one, or the warning before a task
+ * taken without an absent partner ends the partnership). Neither set: the task is the player's alone.
+ */
+function partnerFor(player, master) {
+  const request = { player, master, partner: null, refused: null };
+  api.emitCustomEvent("slayer:assignment-partner", request);
+  return { partner: request.partner ?? null, refused: request.refused ?? null };
+}
+
+/** "slayer:has-partner" { player, partnered: false }: whether the player has a Slayer partner at all. */
+function partnered(player) {
+  const request = { player, partnered: false };
+  api.emitCustomEvent("slayer:has-partner", request);
+  return request.partnered === true;
+}
+
+/**
+ * Whether the partner (not the player asking) can do this row's task: their own Slayer, combat
+ * (with their own combat-check setting) and stat levels and quests, and content's
+ * `slayer:task-available` asked for them too (a league's unlocked areas; Wiki: "Both players must
+ * have the requirements to complete the same task") — for Konar, at least one of the row's areas open
+ * to both. Their block list and unlocks don't count — only the asking player's do (Wiki) — except Like
+ * a Boss, which a boss task needs on both sides (Slayer changelog, 14 August 2024: "provided they have
+ * also unlocked the option").
+ */
+function partnerEligible(partner, master, entry, player = null) {
+  const task = entry.task;
+  if (task.id === Data.BOSS_TASK_ID) {
+    if (entry.unlockRow != null && !hasUnlock(partner, entry.unlockRow)) return false;
+    return true;
+  }
+  if (partner.getSkillManager().getMaxLevel(core.Skill.SLAYER) < Data.taskLevel(task.id)) return false;
+  if (checksCombat(partner, master) && partner.getSkillManager().getCombatLevel() < task.minCombat) return false;
+  if (!meetsStats(partner, task) || !meetsQuests(partner, task.id) || !available(partner, master, task, null)) return false;
+  return !master.locations || sharedAreas(player, partner, master, entry).length > 0;
+}
+
+/**
+ * Konar's areas for this row open to the asking player and, with a partner, to the partner too
+ * (each asked of `slayer:task-available`); [null] for a row with no areas to pick from.
+ */
+function sharedAreas(player, partner, master, entry) {
+  const mine = player ? openAreas(player, master, entry) : entry.areaRows.map((row) => Data.get().areas.get(row)).filter(Boolean);
+  if (!partner) return mine;
+  return mine.filter((area) => area == null || available(partner, master, entry.task, null, area));
+}
+
+/** A boss both can fight: the partner's own Slayer and stat levels for it, and content lets them have it. */
+function partnerBoss(partner, master) {
+  return (task, bossId) => meetsStats(partner, task) && available(partner, master, task, bossId ?? null);
+}
+
+/**
+ * The rows this master may give the player: theirs (Tasks.eligible), and with a partner only those
+ * the partner can do too. A boss row with a partner needs a boss both can fight.
+ */
+function assignable(player, master, partner = null) {
+  const blocked = blockedTaskIds(player, master);
+  return master.tasks.filter((entry) => {
+    if (!eligible(player, master, entry, blocked)) return false;
+    if (!partner) return true;
+    if (!partnerEligible(partner, master, entry, player)) return false;
+    const both = partnerBoss(partner, master);
+    return entry.task.id !== Data.BOSS_TASK_ID || bossChoices(player, master).some(([bossId, task]) => both(task, bossId));
+  });
+}
+
+/**
+ * Why a partnered assignment can't be given (the master's line), or null when it can: no row at all,
+ * or fewer than 15 both can do. Reads no current task, so Turael's replacement can ask it before it
+ * takes the held task away (review of PR #7111, finding 1).
+ */
+function partnerShortfall(player, master, partner) {
+  const rows = assignable(player, master, partner).length;
+  if (rows === 0) return `${master.names[0]} was unable to give you a Slayer task. Please try again later.`;
+  if (partner && rows < MIN_PARTNER_TASKS) return TOO_FEW_SHARED;
+  return null;
+}
+
 /**
  * Gives the player a task from this master. Returns { line } with the master's line, or
  * { refused: line } when the master has nothing for them. The caller checks the existing task.
+ * With a Slayer partner the same task goes to both (assignLine), from the rows both can do. `gate` is
+ * partnerFor's answer when the caller has already asked it (Turael's replacement asks before clearing).
  */
-function assign(player, master, random = Math.random) {
-  const blocked = blockedTaskIds(player, master);
-  const choices = master.tasks.filter((entry) => eligible(player, master, entry, blocked));
-  if (choices.length === 0) return { refused: `${master.names[0]} was unable to give you a Slayer task. Please try again later.` };
+function assign(player, master, random = Math.random, gate = partnerFor(player, master)) {
+  const { partner, refused } = gate;
+  if (refused) return { refused };
+  const short = partnerShortfall(player, master, partner);
+  if (short) return { refused: short };
+  const choices = assignable(player, master, partner);
   const previous = choices.find((entry) => entry.task.id === player.getAttribute(PREVIOUS_TASK_ATTRIBUTE));
   const repeat = previous && hasSlayerCape(player, true) && random() < CAPE_REPEAT_CHANCE;
   const entry = repeat ? previous : weightedPick(choices, random);
-  const bossId = entry.task.id === Data.BOSS_TASK_ID ? rollBoss(player, random, null, master) : 0;
-  return { line: assignLine(player, master, entry, bossId, null, random) };
+  const bossId = entry.task.id === Data.BOSS_TASK_ID ? rollBoss(player, random, partner ? partnerBoss(partner, master) : null, master) : 0;
+  return { line: assignLine(player, master, entry, bossId, null, random, partner) };
 }
 
 /**
  * Sets the task (Konar's with one of its areas) and returns the master's line for it. `amount`
- * is a kill count the player chose (Offer.Slayer.js); without it the count is rolled.
+ * is a kill count the player chose (Offer.Slayer.js); without it the count is rolled. A `partner`
+ * gets exactly the same task: the same row, boss, area and count (Wiki: "exactly the same assignment").
  */
-function assignLine(player, master, entry, bossId, amount, random) {
-  const area = master.locations ? pickArea(entry, random, player, master) : null;
+function assignLine(player, master, entry, bossId, amount, random, partner = null) {
+  const area = master.locations ? pickArea(entry, random, player, master, partner) : null;
   const set = setTask(player, master, entry, bossId, area, null, random, amount);
   const name = set.task.displayName;
-  return area
+  const line = area
     ? `You are to bring balance to ${set.amount} ${name} ${area.text}.`
     : `Your new task is to kill ${set.amount} ${name}.`;
+  if (partner) sharePartnerTask(player, partner, master, entry, bossId, area, null, set.base, random);
+  return line;
+}
+
+/**
+ * Gives the partner the task just set on the player, with the same count (and Mortimer's modifier),
+ * then "slayer:partner-task-assigned" { player, partner, task, amount, area }: Partner.Slayer.js marks
+ * both tasks as partner tasks and tells the partner.
+ */
+function sharePartnerTask(player, partner, master, entry, bossId, area, chosenModifier, base, random) {
+  const set = setTask(partner, master, entry, bossId, area, chosenModifier, random, base);
+  api.emitCustomEvent("slayer:partner-task-assigned", { player, partner, task: set.task, amount: set.amount, area });
+}
+
+/** Marks (or with null unmarks) the player's current task as one shared with this partner key. */
+function setPartnerTask(player, partnerKey) {
+  player.setAttribute(PARTNER_TASK_ATTRIBUTE, partnerKey ?? null);
+}
+
+/** The partner key the player's current task was shared with, or null for a task of their own. */
+function partnerTask(player) {
+  const value = player.getAttribute(PARTNER_TASK_ATTRIBUTE);
+  return typeof value === "string" && value ? value : null;
 }
 
 /** A task the player picked from an offer (Offer.Slayer.js), with the kill count they chose; returns the master's line. */
@@ -304,7 +427,7 @@ function assignPicked(player, master, entry, bossId, amount, random = Math.rando
 
 /** One of the boss tasks the player qualifies for from this master (and `allowed` lets through), by boss id. */
 function rollBoss(player, random = Math.random, allowed = null, master = null) {
-  const bosses = bossChoices(player, master).filter(([, task]) => !allowed || allowed(task));
+  const bosses = bossChoices(player, master).filter(([bossId, task]) => !allowed || allowed(task, bossId));
   return bosses.length ? bosses[Math.floor(random() * bosses.length)][0] : 0;
 }
 
@@ -375,13 +498,20 @@ function setTask(player, master, entry, bossId, area, chosenModifier, random, ch
   if (master.id === KRYSTILIA && State.varbit(player, "wilderness_master_warning") === 0) {
     State.setVarbit(player, "wilderness_master_warning", 1);
   }
+  // A new task is the player's own until a partner share marks it (sharePartnerTask's event).
+  setPartnerTask(player, null);
   api.emitCustomEvent("slayer:task-assigned", { player, master: master.id, task: task.name, taskId: entry.task.id });
-  return { task, amount };
+  return { task, amount, base };
 }
 
-/** Mortimer's chosen task (Choice.Slayer.js): the row, its boss and its modifier. */
-function assignChosen(player, master, entry, bossId, chosenModifier, random = Math.random) {
-  return setTask(player, master, entry, bossId, null, chosenModifier, random);
+/**
+ * Mortimer's chosen task (Choice.Slayer.js): the row, its boss and its modifier. A `partner` gets the
+ * same task and modifier: Mortimer's tasks are shared without the both-must-be-able-to rule (Wiki).
+ */
+function assignChosen(player, master, entry, bossId, chosenModifier, random = Math.random, partner = null) {
+  const set = setTask(player, master, entry, bossId, null, chosenModifier, random);
+  if (partner) sharePartnerTask(player, partner, master, entry, bossId, null, chosenModifier, set.base, random);
+  return set;
 }
 
 /** Wiki, Boss task: 3-35 kills (the player's choice in OSRS; here rolled in that range). */
@@ -391,10 +521,11 @@ const BARROWS_BOSS_ID = 17;
 const BARROWS_BOSS_MAX = 36;
 const CA_TIERS = ["Easy", "Medium", "Hard", "Elite", "Master", "Grandmaster"];
 
-function pickArea(entry, random, player = null, master = null) {
+function pickArea(entry, random, player = null, master = null, partner = null) {
   const all = entry.areaRows.map((row) => Data.get().areas.get(row)).filter(Boolean);
-  // The areas content leaves open (eligible made sure there is one); all of them without a player.
-  const open = player ? openAreas(player, master, entry).filter(Boolean) : all;
+  // The areas content leaves open (eligible made sure there is one), to the partner too when there
+  // is one (partnerEligible made sure of that); all of them without a player.
+  const open = player ? sharedAreas(player, partner, master, entry).filter(Boolean) : all;
   const areas = open.length ? open : all;
   return areas.length ? areas[Math.floor(random() * areas.length)] : null;
 }
@@ -410,6 +541,7 @@ function stillHunting(player, task) {
 /** Ends the current task without a reward (cancelling, Turael's replacement). */
 function clear(player) {
   player.setAttribute(TASK_XP_ATTRIBUTE, null);
+  setPartnerTask(player, null);
   State.update(player,
     { slayer_target_bossid: 0, slayer_modifier_id: 0, slayer_modifier_value: 0, slayer_modifier_negative: 0 },
     { slayer_count: 0, slayer_target: 0, slayer_count_original: 0, slayer_area: 0 });
@@ -510,6 +642,20 @@ function onTaskEvent(request) {
     || (!!request.npc && alwaysOnTask(request.player, request.npc, request.npc.getId(), npcName(request.npc)));
 }
 
+/**
+ * "slayer:task-only" { player, npc, refused }: is this a monster that may only be fought on a task
+ * the player doesn't have? For damage that never asks canAttack (a league's Thorns); unlike
+ * canAttack it covers no other rule and says nothing to the player. The Areas that keep such
+ * monsters answer with `refusesOffTask(player, npc)`, the player's and then the NPC's, as for canAttack.
+ */
+function taskOnlyEvent(request) {
+  const { player, npc } = request;
+  if (!player || !npc) return;
+  for (const area of new Set([player.getArea(), npc.getArea()])) {
+    if (area?.refusesOffTask?.(player, npc)) request.refused = true;
+  }
+}
+
 function npcKilled({ killer, npc, npcId }) {
   if (!killer?.isPlayer?.() || !npc) return;
   const player = killer;
@@ -591,6 +737,7 @@ function complete(player, task) {
   // Whole points, as the message shows them: a multiplier may be fractional (a league fragment's +10%).
   const points = Math.floor(base * multiplier(streak) * reward.multiplier);
   grantPoints(player, points);
+  taskPointsEarned(player, points);
   player.sendMessage(fill(POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
 }
 
@@ -625,6 +772,7 @@ function completeMortimer(player, taskModifier) {
   }
   const points = Math.floor(taskModifier.value * taskReward(player, MORTIMER).multiplier);
   grantPoints(player, points);
+  taskPointsEarned(player, points);
   player.sendMessage(fill(MORTIMER_POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
 }
 
@@ -643,6 +791,11 @@ function multiplier(streak) {
     if (streak % every === 0) return times;
   }
   return 1;
+}
+
+/** "slayer:points-earned" { player, points }: a task's points granted (not Turael's, the free tasks', or another plugin's grant): a league's "Earn some Slayer points". */
+function taskPointsEarned(player, points) {
+  if (points > 0) api.emitCustomEvent("slayer:points-earned", { player, points });
 }
 
 /** Adds points, capped at what slayer_points can hold. */
@@ -708,8 +861,10 @@ function grantPointsEvent({ player, points }) {
 function attach(pluginApi) {
   pluginApi.persistAttribute(TASK_XP_ATTRIBUTE);
   pluginApi.persistAttribute(PREVIOUS_TASK_ATTRIBUTE, 0);
+  pluginApi.persistAttribute(PARTNER_TASK_ATTRIBUTE, null);
   pluginApi.onNpcDeath(npcKilled);
   pluginApi.onCustomEvent("slayer:on-task", onTaskEvent);
+  pluginApi.onCustomEvent("slayer:task-only", taskOnlyEvent);
   pluginApi.onCustomEvent("slayer:grant-points", grantPointsEvent);
   pluginApi.onCustomEvent("slayer:current-task", currentTaskEvent);
   pluginApi.onCustomEvent("slayer:has-unlock", hasUnlockEvent);
@@ -719,6 +874,16 @@ function attach(pluginApi) {
 
 module.exports = {
   TASK_XP_ATTRIBUTE,
+  PARTNER_TASK_ATTRIBUTE,
+  MIN_PARTNER_TASKS,
+  TOO_FEW_SHARED,
+  partnerFor,
+  partnered,
+  partnerEligible,
+  partnerShortfall,
+  assignable,
+  setPartnerTask,
+  partnerTask,
   TOGGLES,
   unlockActive,
   init,

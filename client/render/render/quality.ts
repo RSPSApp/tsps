@@ -57,7 +57,6 @@ import {
     OSRS_INTERFACE_SCALING_DEFAULT_MOBILE_PERCENT,
     OSRS_INTERFACE_SCALING_MIN_MOBILE_PERCENT,
 } from "../../ui/UiScale";
-import { ClickCrossOverlay } from "../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../ui/devoverlay/HitsplatOverlay";
@@ -267,6 +266,19 @@ export function getMobileGameplayUiScale(host: WebGLOsrsRendererHost,
     
 }
 
+/**
+ * The whole number of device pixels one interface pixel covers. The display's ratio is rounded
+ * so sprites and fonts stay exact, but a ratio rounded up (150% -> 2) draws the interface
+ * larger than the display asked for: when that leaves less room than the stock gameframe
+ * needs, it is rounded down instead, so the gameframe is smaller rather than cut off.
+ */
+function snapDevicePixelRatio(bufW: number, bufH: number, cssW: number): number {
+    const ratio = bufW / Math.max(1, cssW);
+    const rounded = Math.max(1, Math.round(ratio));
+    const fits = bufW / rounded >= DEFAULT_SCREEN_WIDTH && bufH / rounded >= DEFAULT_SCREEN_HEIGHT;
+    return fits ? rounded : Math.max(1, Math.floor(ratio));
+}
+
 export function computeUiRenderMetrics(host: WebGLOsrsRendererHost, 
         bufW: number,
         bufH: number,
@@ -303,7 +315,7 @@ export function computeUiRenderMetrics(host: WebGLOsrsRendererHost,
                 // Layout uses ceil so renderScale stays exact — up to one device pixel
                 // at the right/bottom edge is clipped instead of letting the ratio
                 // drift fractional (which made glyph widths uneven by 1px).
-                const dprComponent = Math.max(1, Math.round(safeBufW / Math.max(1, cssW)));
+                const dprComponent = snapDevicePixelRatio(safeBufW, safeBufH, cssW);
                 // The Stretched Mode plugin draws resizable mode larger on top of interface scaling.
                 if (!isFixedGameframe) {
                     desktopUiScale = host.osrsClient.clientPlugins.resizableScale(
@@ -367,7 +379,7 @@ export function computeUiRenderMetrics(host: WebGLOsrsRendererHost,
         // screen, matching OSRS). Layout uses ceil so the scale stays exact — up to
         // one device pixel at the right/bottom edge is clipped instead of letting the
         // ratio drift fractional (which made login text resample unevenly).
-        const dprComponent = Math.max(1, Math.round(safeBufW / Math.max(1, cssW)));
+        const dprComponent = snapDevicePixelRatio(safeBufW, safeBufH, cssW);
         const layoutW = Math.max(1, Math.ceil(safeBufW / dprComponent));
         const layoutH = Math.max(1, Math.ceil(safeBufH / dprComponent));
 

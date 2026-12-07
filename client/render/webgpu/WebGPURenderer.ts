@@ -37,8 +37,9 @@ import { pickSeaPoint, projectDeckToWorld, updateWorldEntityMotion } from "../re
 import { getServerTickPhaseNow } from "../../network/serverConnection/timing";
 import { RoofCutaway } from "../RoofCutaway";
 import { WebGPUMapSquare, type SceneryDrawContext } from "./WebGPUMapSquare";
-import { fogSettings, resolveFogRange, resolveTerrainCutoff } from "../RenderDistancePolicy";
+import { fogSettings, resolveFogRange, resolveTerrainCutoff, smoothBandingEnabled } from "../RenderDistancePolicy";
 import { WorldResources } from "./WorldResources";
+import { scenePipelinesCompiled } from "./multisample";
 import { WebGPUSkybox } from "./WebGPUSkybox";
 import { resolveHdResolutionScale, resolveSceneRenderSize } from "../SceneResolution";
 import { WebGPUActors } from "./actors/WebGPUActors";
@@ -56,6 +57,7 @@ import {
     type WorldEntityOverlay,
 } from "./worldEntity";
 import { environmentAt, environmentSkyColor, environmentViewPlane } from "../render/environment";
+import { skyColorTarget } from "../render/environment";
 import { getCanvasResolutionScale, syncCameraViewportUnitScale } from "../render/quality";
 import { getCameraViewportRect } from "../render/viewportRect";
 import { sceneryBuildOptions } from "../SceneryPolicy";
@@ -102,6 +104,8 @@ export interface LocReloadBatch {
 
 const SKY_BLEND_PER_FRAME = 0.15;
 const MAP_APPLY_BUDGET_MS = 4;
+/** The longest the world waits for its pipelines' background compile; a cold cache needs about 2 s. */
+const SCENE_PIPELINE_WAIT_MS = 15_000;
 
 /**
  * WebGPU backend. Stage 2 renders the main world pass (terrain, locs, doors) over the
@@ -119,6 +123,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     format!: GPUTextureFormat;
 
     private world?: WorldResources;
+    /** False while `world`'s pipelines still compile in the background; see `initWorldResources`. */
+    private scenePipelinesReady = false;
     /** Animation Smoothing state the loaded scenery was baked with (syncLocAnimationSmoothing). */
     private smoothLocAnimations?: number;
     /** This frame's roof limit and culling inputs, reused by scene and shadow draws. */
@@ -180,6 +186,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private skyColorOverride = false;
     private sceneHslOverride = new Float32Array([-1, -1, -1, 0]);
     private cameraPosUni = new Float32Array(2);
+    /** Minimum follow-camera pitch times 256 (../CameraPitchFloor). */
+    cameraTerrainPitchPressure = 0;
     readonly playerPosUni = new Float32Array(2);
 
     // Follow-camera state, same fields the WebGL renderer keeps for camera2.updateCameraFollow.
@@ -316,6 +324,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.actors?.invalidateAnimations();
     }
 
+    override invalidatePaletteCaches(): void {
+        this.ui?.invalidateDefinitionCaches();
+    }
+
     private cancelMapGeometryLoads(): void {
         this.mapLoadEpoch++;
         this.cancelObsoleteSceneBuilds();
@@ -351,6 +363,17 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         } catch (error) {
             console.error("[webgpu] world resources init failed", error);
         }
+        // The world and actor pipelines compile off the GPU thread (./multisample.ts); the
+        // title screen needs none of them and keeps drawing meanwhile. A failed actor or
+        // overlay init above still leaves a world to draw, as it did before.
+        const world = this.world;
+        if (!world) return;
+        // A compile that never settles must not keep the world away for good: after the limit
+        // the draws build what is still missing themselves.
+        const limit = new Promise<void>((resolve) => setTimeout(resolve, SCENE_PIPELINE_WAIT_MS));
+        void Promise.race([scenePipelinesCompiled(), limit]).then(() => {
+            if (this.world === world) this.scenePipelinesReady = true;
+        });
     }
 
     override getCanvasResolutionScale(cssWidth: number, cssHeight: number): number {
@@ -481,7 +504,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 mapY,
                 maxLevel: Scene.MAX_LEVELS - 1,
                 loadNpcs: false,
-                smoothTerrain: true,
+                smoothTerrain: false,
                 ...this.osrsClient.clientPlugins.objectSettings(),
                 minimizeDrawCalls: true,
                 instance: { templateChunks, regionX: this.instanceRegionX, regionY: this.instanceRegionY },
@@ -520,7 +543,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             maxLevel: Math.max(0, Math.min(Scene.MAX_LEVELS - 1, Scene.MAX_LEVELS - 1)),
             loadNpcs: false,
             ...sceneryBuildOptions(this.osrsClient, mapX, mapY),
-            smoothTerrain: true,
+            smoothTerrain: false,
             ...this.osrsClient.clientPlugins.objectSettings(),
             minimizeDrawCalls: true,
             loadedTextureIds: this.world?.loadedTextureIds ?? new Set<number>(),
@@ -900,7 +923,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const playerX = this.playerPosUni[0];
         const playerZ = this.playerPosUni[1];
         // In an instance, the region its template chunk was copied from (environmentAt).
-        const target = environmentSkyColor(environmentAt(this, playerX, playerZ), this.osrsClient.clientPlugins.hdSettings?.());
+        const target = skyColorTarget(this, this.osrsClient.clientPlugins, playerX, playerZ);
         const blend = Math.min(1, SKY_BLEND_PER_FRAME * deltaFrames);
         for (let i = 0; i < 3; i++) {
             const delta = target[i] - this.skyColor[i];
@@ -969,6 +992,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         data[65] = this.osrsClient.isNewTextureAnim ? 1.0 : 0.0;
         data[66] = fogHeight;
         data[67] = fogBaseHeight;
+        data[68] = smoothBandingEnabled(this.osrsClient.clientPlugins) ? 1.0 : 0.0;
         this.world.flushSceneUniforms();
     }
 
@@ -996,13 +1020,17 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const timeSec = time / 1000;
         const loggedIn = this.osrsClient.isLoggedIn();
         const scenePreview = !loggedIn && this.osrsClient.scenePreviewEnabled && !!this.osrsClient.loadedCache;
-        const drawScene = loggedIn || scenePreview;
+        const sceneActive = loggedIn || scenePreview;
+        // Until the scene pipelines have compiled the world is not drawn: drawing it would
+        // build each one on the GPU thread and hold every frame back until they are done.
+        // Input, the camera and map streaming carry on meanwhile.
+        const drawScene = sceneActive && this.scenePipelinesReady;
         // A held world is of this session; the next login starts without one.
         if (!loggedIn) this.heldScene?.invalidate();
         const sceneViewport = this.getSceneViewportWidgetRect();
         let restoreCamera: (() => void) | undefined;
 
-        if (drawScene) {
+        if (sceneActive) {
             syncCameraViewportUnitScale(this);
             const inputManager = this.osrsClient.inputManager;
             this.handleInput(deltaTime);
@@ -1123,6 +1151,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const camera = this.osrsClient.camera;
         this.frameScenery = {
             tileX: this.playerPosUni[0], tileZ: this.playerPosUni[1],
+            // Slots 60 and 66 are the fog end and fog height. With fog off the end is negative,
+            // and scenery stops at the draw distance instead (as draw2.ts does on WebGL).
             distance: resolveTerrainCutoff(resolveWebGPURenderDistance(this), world.sceneData[60], world.sceneData[66]),
             lodDistance: resolveWebGPULodDistance(this), camera: camera.frustum,
             roofCutaway: this.roofCutaway,
@@ -1281,10 +1311,13 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 depthTexture: this.depthTexture!,
                 depthView: this.depthView!,
                 canvasView,
+                worldDrawn: drawScene,
             });
         }
 
-        if (playerSquareReady) {
+        // Only a frame that drew the world is worth holding: while the scene pipelines compile
+        // the canvas has the interface over the clear colour.
+        if (playerSquareReady && drawScene) {
             (this.heldScene ??= new WebGPUHeldScene(this.device)).maybeSnapshot(
                 encoder,
                 canvasTexture,
@@ -1563,6 +1596,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.mapsToLoad.clear();
         clearWorldEntities(this);
         this.followCamFocalInitialized = false;
+        this.cameraTerrainPitchPressure = 0;
         this.followCamFocalLastClientCycle = -1;
         this.followCamZoomTarget = 1;
         this.followCamZoom = 1;
@@ -1588,6 +1622,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         super.cleanUp();
         this.world?.destroy();
         this.world = undefined;
+        this.scenePipelinesReady = false;
         this.depthTexture?.destroy();
         this.depthTexture = undefined;
         this.depthView = undefined;

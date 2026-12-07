@@ -128,6 +128,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const CRAWL_ANIMATION = 11580;
   // ponytail: one capture call at ~66% health; add a second when a longer fight shows one.
   const PACK_CALL_FRACTION = 2 / 3;
+  // The alpha's call sounds 1736 (lycanthropy) in both captures; its sequence there is just its attack.
+  const HOWL_SOUND = 1736;
 
   // The Colosseum advert and fight, in a private copy of the arena.
   const ARENA_BOUNDS = [1806, 1842, 3088, 3128, 0];
@@ -141,10 +143,11 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const EAT_ANIMATION = 829;
 
   // Captured minotaur attacks: melee 11584, the "Moo!" magic 11585 (gfx 2950, impact 2951 or
-  // splash 85 two ticks later) every fourth swing, and the "Moooooo!" shouts (11586, a camera
-  // shake) at 50% and 25% hitpoints that make its attacks a tick faster.
+  // splash 85 two ticks later) every fourth swing, and the "Moooooo!" shouts (11586, sound 9707
+  // and a camera shake) at 50% and 25% hitpoints that make its attacks a tick faster. The magic
+  // swing has no sound of its own (8035 is the minotaur's defend growl on the player's hits).
   const MINOTAUR = {
-    melee: 11584, magic: 11585, shout: 11586, cast: 2950, impact: 2951, splash: 85, castSound: 8035,
+    melee: 11584, magic: 11585, shout: 11586, cast: 2950, impact: 2951, splash: 85, shoutSound: 9707,
     speed: 5, shoutSpeed: 3, magicEvery: 4, thresholds: [0.5, 0.25],
   };
 
@@ -630,6 +633,14 @@ module.exports = function registerMeatAndGreetQuest(api) {
     }
   }
 
+  /** Using the test kebab on a connoisseur, as captured, plays the taste test like Talk-to does. */
+  function handleItemOnNpc(event) {
+    const { player, itemId, npcId } = event;
+    if (itemId !== TEST_KEBAB_ITEM_ID || !CONNOISSEURS[npcId] || scenes.has(player) || stage(player) !== STAGE_RECIPE) return;
+    event.handled = true;
+    startTranscript(api, player, npcId, PAGE, "making-the-ultimate-kebab-getting-the-connoisseurs-to-taste-test-the-current-test-kebab", null, event.target ?? null);
+  }
+
   function handleStartHook(event) {
     const { player, npcId, hook } = event;
     if (npcId !== EMELIO_NPC_ID || hook !== START_HOOK || stage(player) !== 0) return;
@@ -696,6 +707,11 @@ module.exports = function registerMeatAndGreetQuest(api) {
     if (!out) TaskManager.submit(new CountdownTask(player, 3, () => player.getPacketSender().closeSubInterfaceMount(mount)));
   }
 
+  /** The advert hides NPC and ground-item ops until the fight starts, as captured (its HideLocOps has no packet here yet). */
+  function hideOps(player, hidden) {
+    player.getPacketSender().sendHideNpcOps(hidden).sendHideObjOps(hidden);
+  }
+
   function controls(player, active, cutscene = false) {
     player.getMovementQueue().reset().setBlockMovement(active);
     player.setUntargetable(active && cutscene);
@@ -755,6 +771,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     scene.area = null;
     if (area && player.getArea() === area) area.leave(player, logout);
     controls(player, false);
+    hideOps(player, false);
     player.getPacketSender().sendCameraReset();
     if (logout) player.moveTo(new Location(...(scene.name === "den" ? DEN_EXIT_TILE : LOBBY_TILE)));
   }
@@ -823,6 +840,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     later(player, 2, () => {
       const scene = openScene(player, "arena", ARENA_BOUNDS);
       controls(player, true, true);
+      hideOps(player, true);
       player.moveTo(new Location(...ADVERT_TILE, 0));
       face(player, [ADVERT_TILE[0], ADVERT_TILE[1] + 1]);
       scene.cutscene = actor(player, scene, CUTSCENE_MINOTAUR_NPC_ID, CUTSCENE_MINOTAUR_TILE, [1824, 3105]);
@@ -859,6 +877,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
       scene.minotaur = actor(player, scene, MINOTAUR_NPC_ID, MINOTAUR_TILE, FIGHT_TILE);
       scene.gate = sceneLoc(scene, ARENA_GATE);
       player.getPacketSender().sendCameraReset().sendVarbit(CUTSCENE_STATUS_VARBIT, 0);
+      hideOps(player, false);
       player.setUntargetable(false);
       api.emitCustomEvent("music:unlock-track", { player, trackId: ARENA_TRACK_ID });
       player.getPacketSender().sendSong(ARENA_TRACK_ID);
@@ -874,6 +893,25 @@ module.exports = function registerMeatAndGreetQuest(api) {
     player.moveTo(new Location(...LOBBY_TILE));
     face(player, [LOBBY_TILE[0], LOBBY_TILE[1] + 1]);
     return true;
+  }
+
+  /**
+   * A death in the minotaur fight is a Fortis Colosseum death (Wiki, Meat and Greet trivia): a
+   * dangerous one, respawning in the lobby where Lelia lets the player back in, with the grave
+   * there too. The Colosseum's fee is unconfirmed for the quest, so the usual one applies.
+   */
+  function graveInLobby(request) {
+    if (scenes.get(request.player)?.name !== "arena") return;
+    const [x, y, z] = LOBBY_TILE;
+    request.tile = { x, y, z };
+  }
+
+  function respawnInLobby(event) {
+    const { player } = event;
+    if (scenes.get(player)?.name !== "arena") return;
+    event.handled = true;
+    endScene(player, false);
+    player.moveTo(new Location(...LOBBY_TILE));
   }
 
   /** Back to Lelia in the lobby after the kill, and her verdict. */
@@ -924,6 +962,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
         npc.performAnimation(new Animation(MINOTAUR.shout));
         npc.forceChat("Moooooo!");
         const sender = target.getPacketSender?.();
+        sender?.sendSound(MINOTAUR.shoutSound, 1, 0);
         if (sender) for (let axis = 0; axis < 3; axis++) CameraShake.send(sender, "combat", axis, 5, 0, 0);
         later(npc, 2, () => target.getPacketSender?.().sendCameraReset());
         return;
@@ -932,7 +971,6 @@ module.exports = function registerMeatAndGreetQuest(api) {
       if (state.current === "magic") {
         npc.performAnimation(new Animation(MINOTAUR.magic));
         npc.performGraphic(new Graphic(MINOTAUR.cast));
-        target.getPacketSender?.().sendSound(MINOTAUR.castSound, 1, 0);
         return;
       }
       npc.performAnimation(new Animation(MINOTAUR.melee));
@@ -976,6 +1014,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     scene.packCalled = true;
     player.sendMessage("<col=e00a19>The dire wolf calls to its pack!");
     scene.alpha.forceChat("Aarrooooo!");
+    player.getPacketSender().sendSound(HOWL_SOUND, 1, 0);
     const at = player.getLocation();
     scene.pack = actor(player, scene, DIRE_WOLF_NPC_ID, PACK_WOLF_TILE, [at.getX(), at.getY()]);
     scene.pack?.getCombat().attack(player);
@@ -1190,6 +1229,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   for (const [name, npcId] of talkers) api.onNpcInteraction(name, { "Talk-to": (event) => talkTo(event, npcId) });
+  api.onItemOnNpc(handleItemOnNpc);
   api.onObjectInteraction("Wolf Den", { Enter: enterDen });
   api.onObjectInteraction("Cave", { Exit: leaveDen, "Quick-exit": leaveDen });
   api.onObjectInteraction("Gate", { Exit: leaveArena, "Quick-exit": leaveArena });
@@ -1197,6 +1237,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
   api.onCombatHitResolved(handleHitResolved);
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("player:bootstrap-complete", syncVars);
+  api.onCustomEvent("gravestones:grave-location", graveInLobby);
+  api.onPlayerDeath(respawnInLobby);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

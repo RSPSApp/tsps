@@ -245,9 +245,14 @@ test("eating a shark: animation, the messages, the food-eaten varp, 3 ticks on b
   assert.deepEqual(player.messages, ["spam: You eat the shark.", "spam: It heals some health."]);
   assert.equal(player.varps.get(4518), 1, "tracking_food_eaten");
   assert.deepEqual(player.attackDelays(), [3]);
+  // "food:eating" comes once the bite goes ahead, before its heal; a refused bite sends none.
+  const order = customEvents.map(event => event.name).filter(name => name === "food:eating" || name === "food:eaten");
+  assert.deepEqual(order.slice(-2), ["food:eating", "food:eaten"]);
+  const eatingBefore = customEvents.filter(event => event.name === "food:eating").length;
   player.give(1, id("SHARK"));
   player.eat(1);
   assert.ok(player.slots[1], "the eat delay blocks the next bite");
+  assert.equal(customEvents.filter(event => event.name === "food:eating").length, eatingBefore, "no food:eating for a refused bite");
 
   const full = createPlayer({ hp: 99 });
   full.give(0, id("SHARK"));
@@ -275,6 +280,19 @@ test("a karambwan follows food in the same tick; a fast pie's 1-tick delay ends 
   assert.equal(pie.slots[0].getId(), id("HALF_A_MEAT_PIE"));
   assert.equal(pie.getTimers().left(core.TimerKey.FOOD), 1);
   assert.deepEqual(pie.messages, ["spam: You eat half the meat pie.", "spam: It heals some health."]);
+});
+
+test("eating delays skilling 3 ticks, the cooked karambwan 2, and a combo food that is no karambwan 3 (Wiki: Tick manipulation)", () => {
+  const delays = (name) => {
+    const player = createPlayer({ hp: 10 });
+    const before = customEvents.length;
+    player.give(0, id(name));
+    player.eat(0);
+    return customEvents.slice(before).filter((event) => event.name === "skills:delay").map((event) => event.request.ticks);
+  };
+  assert.deepEqual(delays("SHARK"), [3]);
+  assert.deepEqual(delays("COOKED_KARAMBWAN"), [2]);
+  assert.deepEqual(delays("CHOCOLATE_BOMB"), [3]);
 });
 
 test("boosts and effects: wild pie, summer pie, jangerberries", () => {

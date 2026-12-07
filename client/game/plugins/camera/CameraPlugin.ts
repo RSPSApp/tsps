@@ -14,6 +14,7 @@ import { PluginManager } from "@runelite/client/plugins/PluginManager";
 import { clamp } from "../../../common/utils/MathUtil";
 import { SCROLL_WHEEL_ZOOM_EVENT, SCROLL_WHEEL_ZOOM_INCREMENT_EVENT } from "../../../rs/cs2/zoomCallbacks";
 import type { InputKeyHandler } from "../../InputManager";
+import type { CameraTurnSettings } from "../../input/NativeCameraTurn";
 import type { OsrsClient } from "../../OsrsClient";
 import type { CameraRotation, ClientPlugin, ScriptCallbackEvent } from "../ClientPluginManager";
 import { FirstPersonPlugin } from "../firstperson/FirstPersonPlugin";
@@ -71,7 +72,7 @@ export class CameraPlugin extends Plugin implements ClientPlugin, InputKeyHandle
     private invertYaw = false;
     private invertPitch = false;
     private rightClickMovesCamera = false;
-    private easingEnabled = true;
+    private easingEnabled = false;
     private easeIn = 30;
     private easeOut = 30;
     private easeFrom: EaseFromValue = EaseFrom.BOTH;
@@ -150,12 +151,17 @@ export class CameraPlugin extends Plugin implements ClientPlugin, InputKeyHandle
         return false;
     }
 
+    /**
+     * Speed and inverted axes go into the turn itself, as RuneLite sets them on the client:
+     * the speed scales the key and drag velocities, the inversion applies to a drag only.
+     */
+    cameraTurnSettings(): CameraTurnSettings | undefined {
+        if (!this.isStarted()) return undefined;
+        return { speed: this.cameraSpeed, invertYaw: this.invertYaw, invertPitch: this.invertPitch };
+    }
+
     transformCameraRotation(rotation: CameraRotation): void {
         if (!this.isStarted()) return;
-        rotation.keyYaw *= this.cameraSpeed;
-        rotation.keyPitch *= this.cameraSpeed;
-        rotation.dragYaw *= this.cameraSpeed * (this.invertYaw ? -1 : 1);
-        rotation.dragPitch *= this.cameraSpeed * (this.invertPitch ? -1 : 1);
         this.easeRotation(rotation);
     }
 

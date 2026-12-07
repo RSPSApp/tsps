@@ -3,7 +3,7 @@ import type { HdInfernalCape, HdTextureResolution } from "./HdConfig";
 import { HD_AUTHORED_MATERIALS, HD_AUTHORED_MATERIAL_VARIANTS, HD_MATERIALS, HD_GROUND_MATERIALS, HD_DETAIL_TEXTURES, HD_DISPLACEMENT_MAPS, HD_SEASONAL_MODEL_MATERIALS, type HdMaterial } from "./HdMaterialData";
 import {
     HD_AUTHORED_BASE_COLOR, HD_AUTHORED_CACHE_LAYER_SHIFT, HD_AUTHORED_FORCE,
-    HD_AUTHORED_LOOKUP_OFFSET, HD_AUTHORED_METADATA_ONLY, HD_AUTHORED_NONE, HD_AUTHORED_STOCK_UV,
+    HD_AUTHORED_LOOKUP_OFFSET, HD_AUTHORED_METADATA_ONLY, HD_AUTHORED_NONE, HD_AUTHORED_STOCK_UV, HD_MATERIAL_ALPHA_CUTOUT,
 } from "./HdAuthoredMaterialLayout";
 import type { HdSeason } from "./HdSeasons";
 import { WATER_CAUSTICS_ASSET } from "../../../render/render/constants";
@@ -37,7 +37,7 @@ function foliageFiles(base: readonly HdMaterial[],
         .filter((file): file is string => !!file);
 }
 
-const horizontallyFlippedFoliage = new Set([
+const foliageTextures = new Set([
     ...foliageFiles(HD_MATERIALS, HD_SEASONAL_MODEL_MATERIALS),
     ...foliageFiles(HD_AUTHORED_MATERIALS, HD_AUTHORED_MATERIAL_VARIANTS),
 ]);
@@ -70,7 +70,8 @@ export function resolveHdModelMaterials(cape: HdInfernalCape, season: HdSeason, 
 }
 
 export function hdMaterialFlags(material: HdMaterial): number {
-    return (material.unlit ? 1 : 0) | (material.worldUv ? 2 : 0) | (material.seasonalFoliage ? 8 : 0);
+    return (material.unlit ? 1 : 0) | (material.worldUv ? 2 : 0) | (material.seasonalFoliage ? 8 : 0)
+        | (material.file && foliageTextures.has(material.file) ? HD_MATERIAL_ALPHA_CUTOUT : 0);
 }
 
 export function fillHdMaterialLookup(
@@ -135,7 +136,7 @@ export function uploadHdTextureMips(
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) return false;
     // RLHD reflects the source PNG horizontally before matching it to cache model UVs.
-    const flip = horizontallyFlippedFoliage.has(file);
+    const flip = foliageTextures.has(file);
     try {
         for (let mip = 0; size > 0; mip++, size >>= 1) {
             canvas.width = canvas.height = size;

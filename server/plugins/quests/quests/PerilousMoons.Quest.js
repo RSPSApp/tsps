@@ -1103,10 +1103,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     if (!player) return null;
     if (quest.isComplete(player)) return selectPostQuestVariant(npcId);
     if (ATTALA_NPC_IDS.has(npcId)) return selectAttalaVariant(player);
-    if (ZUMA_NPC_IDS.has(npcId)) {
-      const variant = selectZumaVariant(player);
-      return variant ? { page: "Perilous Moons", variant } : null;
-    }
+    if (ZUMA_NPC_IDS.has(npcId)) return selectZumaVariant(player);
     if (JESSAMINE_NPC_IDS.has(npcId)) return selectJessamineVariant(player);
     if (EYATLALLI_NPC_IDS.has(npcId)) return selectEyatlalliVariant(player);
     if (npcId === NAHTA_NPC_ID) return selectNahtaVariant(player);

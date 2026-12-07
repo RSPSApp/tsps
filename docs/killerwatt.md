@@ -55,11 +55,11 @@ Wiki (Killerwatt#Strategy):
 - In melee range without the break, it alternates between the two. The melee-only style is for
   the break: the killerwatt's first attack must land before the player's first hit, and the
   player must have walked away from it (their combat target is no longer the killerwatt).
-- `combat:keep-target` holds the click's target out to the Wiki's 20-tile aggression range
-  measured from the monster's **static spawn**; a per-player process hook drops it once the
-  target is gone, dead, on another plane or farther than 20 tiles from that spawn.
-- The plane's own `Area` clears the chase when the player leaves the plane, dies or logs out,
-  or when the killerwatt loses its target; a later player does not inherit it.
+- `combat:keep-target` holds a chase's target across the plane; there is no distance leash, because
+  the Wiki ends the chase only when the killerwatt dies, the player leaves the plane, dies or logs
+  out. An ordinary ranged fight keeps core's own range (7 + 13) from the spawn.
+- The plane's `Area` clears the chase when the player leaves the plane, dies or logs out, or when
+  the killerwatt loses its target; a later player does not inherit it.
 
 The plugin registers a combat method for 469: attack speed 2, melee distance 1 while chasing
 and otherwise the Wiki's 13-tile reach; adjacent without the melee break, it picks melee or

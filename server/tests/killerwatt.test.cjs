@@ -287,7 +287,7 @@ test("logging out drops the chase and melee-only state for that player", () => {
   assert.equal(Killerwatt._test.meleeOnly.has(npc), false);
 });
 
-test("the melee break is melee-only; a normal fight where the player hit first is not", () => {
+test("the melee break is melee-only; a normal fight where the player still targets it is not", () => {
   const method = new (Killerwatt._test.combatMethod())();
   const breakNpc = idleNpc();
   const breaker = fakePlayer("Breaker");
@@ -303,9 +303,16 @@ test("the melee break is melee-only; a normal fight where the player hit first i
   normal.getCombat().attack(fighter);
   fighter.setCombatTarget(normal);
   Killerwatt._test.chase.set(normal, fighter);
-  Killerwatt._test.playerHits.set(normal, fighter);
   const random = Math.random;
   Math.random = () => 0.9; // adjacent: pick melee rather than the 50/50 cast
   try { method.start(normal, fighter); } finally { Math.random = random; }
   assert.equal(Killerwatt._test.meleeOnly.has(normal), false, "a normal melee fight keeps the 50/50");
+
+  const walked = idleNpc();
+  const walker = fakePlayer("Walker");
+  walked.getCombat().attack(walker);
+  walker.setCombatTarget(null); // the player's walk click cleared their combat target
+  Killerwatt._test.chase.set(walked, walker);
+  method.start(walked, walker);
+  assert.equal(Killerwatt._test.meleeOnly.get(walked), walker, "walking away is the melee break");
 });

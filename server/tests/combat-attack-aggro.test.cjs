@@ -15,7 +15,6 @@ const Killerwatt = require("../plugins/npcs/Killerwatt.plugin");
 
 const core = PluginManager.getCoreApi();
 let attackOption = null;
-let playerProcess = null;
 let logout = null;
 let permissionArgs = null;
 
@@ -25,7 +24,6 @@ before(async () => {
     core,
     onCombatHitDamage() {},
     onNpcAttackOption(handler) { attackOption = handler; },
-    onPlayerProcess(handler) { playerProcess = handler; },
     onPlayerLogout(handler) { logout = handler; },
     onPlayerDeath() {},
     onNpcDeath() {},
@@ -112,19 +110,22 @@ test("another monster and a Killerwatt already fighting someone are left alone",
   assert.equal(busy.attacks, 0, "a monster already fighting someone keeps its target");
 });
 
-test("the click holds the target to the Wiki's 20-tile range and then lets it go", () => {
+test("a melee click starts a chase that holds the target; a ranged click adds no leash", () => {
   const p = player(1), npc = killerwatt();
+  const getMethod = core.CombatFactory.getMethod;
   const restore = allowed(core.CanAttackResponse.CAN_ATTACK);
-  try { attackOption({ player: p, npc }); } finally { restore(); }
-  assert.equal(npc.flags.has("combat:keep-target"), true, "a far click keeps its target");
+  core.CombatFactory.getMethod = () => ({ type: () => core.CombatType.MELEE });
+  try { attackOption({ player: p, npc }); } finally {
+    restore();
+    core.CombatFactory.getMethod = getMethod;
+  }
+  assert.equal(npc.flags.has("combat:keep-target"), true, "the melee chase holds its target");
 
-  const far = player(21);
-  npc.target = far;
-  // The leash is from the static spawn, not where the Killerwatt has walked to.
-  npc.getLocation = () => ({ getZ: () => 0, getDistance: () => 1 });
-  playerProcess({ player: far });
-  assert.equal(npc.flags.has("combat:keep-target"), false, "the 20-tile spawn leash clears it");
-  assert.equal(npc.getCombat().getTarget(), null);
+  const ranged = killerwatt();
+  const restoreRanged = allowed(core.CanAttackResponse.CAN_ATTACK);
+  try { attackOption({ player: p, npc: ranged }); } finally { restoreRanged(); }
+  assert.equal(ranged.getCombat().getTarget(), p);
+  assert.equal(ranged.flags.has("combat:keep-target"), false, "a ranged click gets core's own range");
 });
 
 test("logging out ends the Killerwatt chase for that player", () => {

@@ -605,7 +605,7 @@ test("Thorns: with a shield, an NPC's attack takes 3 per hitsplat, also on 0; tw
   assert.deepEqual(attacker.damage, [4, 2]);
 });
 
-test("Thorns leaves a task-only monster alone off task, with no XP (rsprox 237/04091, 237/04092, 237/04066); a reflected hit still lands, as recoil does (231/03038, 231/03040)", (t) => {
+test("Thorns leaves a task-only monster alone off task, with no XP (rsprox 237/04091, 237/04092, 237/04066); ours: a reflected hit still lands", (t) => {
   const player = character("pact-thorns-off-task", { pacts: {
     [effect("thorns_damage")]: 1, [effect("thorns_double_hit")]: 1, [effect("shield_reflect")]: 1, [effect("melee_distance_healing_chance")]: 1,
   } });

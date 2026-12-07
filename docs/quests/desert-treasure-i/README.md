@@ -83,6 +83,10 @@ bosses' own mechanics and a few transcript branches are still missing.
 - **fixed** (review) Ruantun makes the pot only after Malak has told the player how to kill Dessous
   (Wiki; varbit 373 is 1 when met, 2 when told); Malak takes the pots from the bank too, and again when a
   lost Blood diamond is reclaimed (Wiki); varbit 383 is 4 once Damis' first form is dead (live).
+- **fixed** (second review) A boss was taken away only after a check that threw while the boss was dying
+  (`isDying` is a field; the method is `isDyingFunction()`), so a player who logged out or left during the
+  death of Damis' first form left his second form standing. A dying boss is now left to die, the rest are
+  taken away, and no fresh boss rises in the place of a dying one.
 
 - **Fixed** exterior Pyramid entrance Open ([#2163](https://github.com/RSPSApp/tsps/issues/2163)).
   The two top entrance leaves remain outdoor passages, separate from Ladder6497 and

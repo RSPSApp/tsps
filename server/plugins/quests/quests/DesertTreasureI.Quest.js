@@ -982,7 +982,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
       request.before = () => player.moveTo(TROLL_CHILD_LANDING.clone());
       return;
     }
-    if (!text.startsWith("Here ya go!")) return;
+    if (!text.startsWith("Here ya go")) return;
     request.before = () => {
       if (iceDiamondGiven(player)) return;
       giveOrDrop(player, ICE_DIAMOND);
@@ -1367,11 +1367,14 @@ module.exports = function registerDesertTreasureIQuest(api) {
 
   /** Each player's raised bosses, by BOSS_* key; owner-only, removed when the player leaves or logs out. */
   const raisedBosses = new Map();
-  const isLive = (npc) => !!npc && npc.isRegistered?.() !== false && !npc.isDying?.();
+  /** Still in the world, dying included: while it dies, nothing new is raised in its place. */
+  const isStanding = (npc) => !!npc && npc.isRegistered?.() !== false;
+  /** Standing and not dying: only such a boss is taken away; a dying one is left to die. */
+  const isLive = (npc) => isStanding(npc) && npc.isDyingFunction?.() !== true;
 
   function raisedBoss(player, key) {
     const npc = raisedBosses.get(player)?.get(key);
-    return isLive(npc) ? npc : null;
+    return isStanding(npc) ? npc : null;
   }
 
   /** Raises `id` for `player` alone and sets it on them; null when theirs already stands. */

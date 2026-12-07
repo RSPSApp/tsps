@@ -269,3 +269,56 @@ test("the freed troll parents take the player back to their son, who hands the I
   assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.ICE_DIAMOND), 1);
   assert.equal(player.getAttribute("desert-treasure-i:ice-diamond-given"), 1);
 });
+
+// --- raised bosses: real NPCs, real deaths ------------------------------------------------------
+
+/** The player's own NPC `id` still in the world; `alive` leaves out one that is dying. */
+const ownNpc = (player, id, alive = false) => core.World.getNpcs().search((npc) =>
+  npc?.getId?.() === id && npc.getOwner?.() === player && npc.isRegistered?.() && !(alive && npc.isDyingFunction?.()));
+
+function raiseDamisByRing(player) {
+  player.setAttribute("desert-treasure-i:rasolo", 3);
+  player.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(core.ItemIdentifiers.RING_OF_VISIBILITY, 1));
+  player.getEquipment().refreshItems();
+  const first = ownNpc(player, core.NpcIdentifiers.DAMIS);
+  assert.ok(first, "the ring put on in his area raises Damis");
+  return first;
+}
+
+/** Kills `npc` as `player` did: the before-death hooks run and its death task starts. */
+function kill(npc, player) {
+  npc.getCombat().addDamage(player, npc.getHitpoints());
+  npc.setHitpoints(0);
+  assert.equal(npc.isDyingFunction(), true);
+}
+
+test("Damis: logging out while his first form dies takes the second form away too", () => {
+  core.RegionManager.loadMapFiles(2724, 5080);
+  const player = actor(11, 2724, 5083, 0);
+  kill(raiseDamisByRing(player), player);
+  const second = ownNpc(player, core.NpcIdentifiers.DAMIS_2);
+  assert.ok(second, "the second form stands while the first dies");
+  // `isDying` is a field, not a method: calling it here used to throw and leave the second form behind.
+  PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
+  tick(player, 15);
+  assert.equal(second.isRegistered(), false, "the second form went with the player");
+  assert.equal(ownNpc(player, core.NpcIdentifiers.DAMIS_2), null);
+});
+
+test("Damis: nothing new rises in his place while a form is dying", () => {
+  core.RegionManager.loadMapFiles(2724, 5080);
+  const player = actor(11, 2724, 5083, 0);
+  kill(raiseDamisByRing(player), player);
+  const second = ownNpc(player, core.NpcIdentifiers.DAMIS_2);
+  assert.ok(second);
+  player.getEquipment().refreshItems(); // a gear change while the first form dies
+  assert.equal(ownNpc(player, core.NpcIdentifiers.DAMIS, true), null, "no fresh first form while it dies");
+  kill(second, player);
+  player.getEquipment().refreshItems(); // and while the second form dies
+  const standing = [];
+  core.World.getNpcs().search((npc) => {
+    if (npc?.getOwner?.() === player && npc.isRegistered?.() && !npc.isDyingFunction?.()) standing.push(npc.getId());
+    return false;
+  });
+  assert.deepEqual(standing, [], "no fresh Damis while his second form dies");
+});

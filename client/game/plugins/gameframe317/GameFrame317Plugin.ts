@@ -133,8 +133,10 @@ export class GameFrame317Plugin extends Plugin implements ClientPlugin {
         const manager = this.osrsClient.widgetManager;
         // The chat display (messages + input + separator line) rides with 162:57 (chatbox:chatdisplay)
         // in both layouts; the 317 sprite anchors to the container, not this child.
+        // The offsets follow the chrome, which waits for the sprites.
+        const active = this.gameFrame.isGameFrameActive();
         const display = manager.getWidgetByUid((162 << 16) | 57);
-        const displayY = this.enabled ? CHAT_CONTENT_Y : 0;
+        const displayY = active ? CHAT_CONTENT_Y : 0;
         if (display && display.rawY !== displayY) {
             display.rawY = displayY;
             manager.invalidateWidget(display);
@@ -145,7 +147,7 @@ export class GameFrame317Plugin extends Plugin implements ClientPlugin {
             [9, "rawX", 516, 521],
         ] as const) {
             const widget = manager.getWidgetByUid((548 << 16) | child);
-            const value = this.enabled ? fixed : stock;
+            const value = active ? fixed : stock;
             if (widget && widget[property] !== value) {
                 widget[property] = value;
                 manager.invalidateWidget(widget);

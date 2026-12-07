@@ -11,8 +11,9 @@ No generated item, NPC, dialogue or shop exports are edited.
   establish effects, prerequisites, damage fractions, cape/warm-clothing protection and cargo rules.
 - [Exile's welcome](https://oldschool.runescape.wiki/w/Bottle_of_exile%27s_welcome) specifies the
   five equally likely destinations. Positions reuse canonical Lunar spell destinations.
-- [Winter sun](https://oldschool.runescape.wiki/w/Bottle_of_winter_sun) identifies the elite
-  coordinate-clue position; installed cache cluehelper_coordinate_elite_6 resolves3302,2988,0.
+- [Winter sun](https://oldschool.runescape.wiki/w/Bottle_of_winter_sun) destination map
+  pins 3317,2982,0, matching recording948 tick16022. The nearby elite-clue
+  dig tile is not the drink landing.
 - [Banker's draught](https://oldschool.runescape.wiki/w/Bottle_of_banker%27s_draught) specifies bank
   deposit, ground fallback when full, tools compartment and the Ultimate Ironman alternative.
 - [Robert's Port](https://oldschool.runescape.wiki/w/Bottle_of_Robert%27s_Port) specifies five
@@ -34,10 +35,17 @@ stamina, potion restoration/immunity, venom and disease to their existing owners
 The bottle must still be the clicked object when the warning resumes. Sampling requires a boat
 and refuses a player personally navigating. Completion XP remains with Common.Charting; no new
 XP is awarded by these helpers. Repeatable bottles do not repeat their charting XP.
+The 19 recorded potent drinks always show their own Yes/No warning, even if the general
+forgotten-drink warning is disabled. Their confirmation retains the same inventory/session guards.
 
 Relocations remove only courier crates, emit sailing:cargo-lost so ledger/crew accounting can
 recover them, preserve ordinary cargo, and never relocate a host's boat for a guest's drink.
 Quest prerequisites and boat-specific safe-dock fallback are checked before relocation.
+A refused relocation still blacks out and wakes at the original position at +6. Banker and
+endless-night recollections reflect the account mode and Throne of Miscellania completion.
+Those uncaptured alternatives use Wiki transcript wording; the UIM line starts "You have"
+while the captured ordinary-account line starts "You get". No-house travel skips the tablet
+handler and silently falls back to Rimmington.
 
 Bank transfers retain metadata; rejected items are registered on the ground before their exact
 source slot is cleared. Ordinary charting tools reuse CargoHold's split-part/duplicate storage;
@@ -69,15 +77,16 @@ These are implemented functional approximations, not verified capture-derived co
 - Random arrowtip, impling and ensouled-head choices use uniform distributions among listed
   eligible types. Published sources do not establish their exact relative weights.
 - Relocation landings now follow recordings: elven wine2216,3158 (948), KGP2701,3806
-  (948), portal perry3039,4829 (944), slug balm2697,3283 (3467). Winter sun remains the
-  Wiki/cache elite-clue tile3302,2988 over recording948's3317,2982; Lunar destinations
-  are canonical spell data.
+  (948), portal perry3039,4829 (944), slug balm2697,3283 (3467), and winter sun3317,2982
+  (948 and the Wiki destination map). Lunar destinations reuse canonical spell data; three
+  of those shared spell coordinates differ by1-2tiles from the drink destination pins.
 - Barracuda's raft-water case uses one backward tile,3ticks of stun and5%maxHP per3ticks of
   continued immersion. The Wiki confirms the possibility and lethality, not exact movement or
   damage/cadence. These are isolated approximations, not measured retail values.
-- The soul drinks use the Wiki first conversation and recording948's repeat conversation,
+- The soul drinks use recording3467's complete first conversation (also in both Wiki transcripts)
+  and recording948's repeat conversation,
   including message boxes, animation8317 and graphic726 in slot1, preserving drink graphic2871
-  in slot0. Repeat damage is on the drink tick. The first branch has no complete capture.
+  in slot0. Repeat damage is on the drink tick. The first branch includes the extraction message box and all captured exchanges.
 - Crystal vodka's damage is implemented; its ringing sound is not wired in this patch. Subsequent
   RSProx recording 944 research identifies synth 7524 (5 loops, delay 0) and synth 519
   (1 loop, delay 20) at the drink's tick 4816; both assets exist in revision 242. They still need
@@ -85,6 +94,7 @@ These are implemented functional approximations, not verified capture-derived co
 - Alone at Sea's music is identified: recording940 sends track147 at +11. The implementation
   sends the full recorded message-box schedule at +0/13/26/41/58/77/98/121/146, fade-out
   at +11 and fade-in at +146 with50 client cycles, releasing scene controls after fade-in.
+  The first eight boxes have no Continue control; the final box stays until the player continues.
   This follows the recorded scene timeline rather than the Wiki's approximate75seconds.
   No separate ambience sound file has been identified; do not confuse that remaining question
   with the now-implemented music packet. Other unmapped cosmetic sounds remain unclaimed.
@@ -94,8 +104,8 @@ These are implemented functional approximations, not verified capture-derived co
 Slug balm and Sea Shandy's recorded lines say the boat is lost at sea and all cargo lost.
 The implementation retains the Wiki table's safe docking and preserves ordinary cargo, losing
 only courier crates through the ledger event. This difference is deliberate and is not proof
-that the old recording text describes current retail behavior. Winter sun's destination and
-Alone at Sea's duration differences are documented above.
+that the old recording text describes current retail behavior. The contradictory boat-loss messages are suppressed.
+Alone at Sea's duration difference is documented above.
 
 A world's unlimited-run policy can refill energy drained by Kharazi cooler. The content leaves
 world policies and existing charting XP ownership intact; no XP multiplier is included.

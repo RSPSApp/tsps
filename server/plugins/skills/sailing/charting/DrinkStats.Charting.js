@@ -156,8 +156,12 @@ function soul(player, key) {
         chain.add(new StatementDialogue(step++, 'Something taps you on the shoulder. You feel the presence of Death.'));
         chain.add(new NpcDialogue(step++, death, 'What do you think you are doing?', 'Death'));
         chain.add(new PlayerDialogue(step++, "Death? I'm just charting the sea!"));
+        chain.add(new NpcDialogue(step++, death, 'How does that involve desecrating souls?', 'Death'));
+        chain.add(new PlayerDialogue(step++, 'I was just enjoying a drink!'));
         chain.add(new NpcDialogue(step++, death, 'That was a trapped soul, you fool.', 'Death'));
-        chain.add(new NpcDialogue(step++, death, 'Hold still whilst I extract your unfortunate victim.', 'Death'));
+        chain.add(new PlayerDialogue(step++, 'I thought it was just some sort of marketing nonsense!'));
+        chain.add(new NpcDialogue(step++, death, "Well it wasn't. Hold still whilst I extract your unfortunate victim.", 'Death'));
+        chain.add(new StatementDialogue(step++, 'You feel a painful shiver in your spine.'));
         chain.add(new NpcDialogue(step++, death, 'It is done. Do not be so careless again, or I shall not be so forgiving.', 'Death'));
         chain.add(new PlayerDialogue(step++, "I'm so sorry!"));
     }

@@ -91,6 +91,9 @@ function sip(player, gameval) {
   player.getInventory().add(new core.Item(id, 1));
   const slot = player.getInventory().getSlotForItemId(id);
   PluginManager.emitItemAction({ player, item: player.getInventory().get(slot), itemId: id, slot, clickType: 2, option: 'Drink', handled: false });
+  // Effect fixtures explicitly accept the mandatory potent warning. Fishier tests inspect it themselves.
+  const drinks = require('../plugins/skills/sailing/charting/DrinkCrate.Charting');
+  if (gameval !== 'sailing_charting_drink_crate_fishier_stout' && drinks.DANGEROUS_DRINKS.has(gameval.replace('sailing_charting_', ''))) answer(player, 1);
 }
 function untilMenu(player) {
   for (let i = 0; i < 40 && !MultiChatboxPrompt.getPending(player) && player.getDialogueManager().isActive(); i++) player.getDialogueManager().advance();
@@ -262,6 +265,7 @@ test('drinking consumes the exact clicked bottle while preserving an earlier met
   f.player.getInventory().add(new core.Item(id, 1, { marker: 'keep' }));
   f.player.getInventory().add(new core.Item(id, 1, { marker: 'drink' }));
   PluginManager.emitItemAction({ player: f.player, item: f.player.getInventory().get(1), itemId: id, slot: 1, clickType: 2, option: 'Drink', handled: false });
+  answer(f.player, 1);
   assert.equal(f.player.getInventory().getAmount(id), 1);
   assert.equal(f.player.getInventory().get(0).getMetaValue('marker'), 'keep');
 });

@@ -126,7 +126,7 @@ for(const [key]of DRINK_ROWS)test(`native drink dispatch consumes and charts ${k
  const bottle=new c.Item(spot.item,1,{probe:key});p.getInventory().add(bottle);
  const slot=p.getInventory().getSlotForItemId(spot.item);
  assert.equal(PM.emitItemAction({player:p,item:p.getInventory().get(slot),itemId:spot.item,slot,clickType:2,option:'Drink',handled:false}),true);
- if(key==='drink_crate_fishier_stout'){
+ if(drinks.DANGEROUS_DRINKS.has(key)){
   const {MultiChatboxPrompt}=require('../dist/game/model/menu/MultiChatboxPrompt');
   for(let i=0;i<5&&!MultiChatboxPrompt.getPending(p);i++)p.getDialogueManager().advance();
   const menu=MultiChatboxPrompt.getPending(p);assert.ok(menu);
@@ -199,8 +199,8 @@ test('teleblock refuses relocation before moving the player or touching their ca
  const f=captain(t);f.p.getCombat().getTeleblockTimer().start(300);f.owned.cargo=[{id:c.ItemIdentifiers.CANNONBALL,amount:10}];
  assert.equal(travel.travel(f.p,'slug_balm'),false);assert.equal(c.Sailing.instanceAboard(f.p),f.boat);assert.deepEqual(f.owned.cargo,[{id:c.ItemIdentifiers.CANNONBALL,amount:10}]);
 });
-test('winter sun uses the cache-confirmed elite-clue tile and chooses a safe dock by sails',t=>{
- const f=captain(t);travel.travel(f.p,'winter_sun');assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],[3302,2988]);assert.equal(f.owned.location.dock,'port_sarim');
+test('winter sun uses the recorded and Wiki-map destination and chooses a safe dock by sails',t=>{
+ const f=captain(t);travel.travel(f.p,'winter_sun');assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],[3317,2982]);assert.equal(f.owned.location.dock,'port_sarim');
  const g=captain(t);g.owned.parts={...g.owned.parts,sails:1};assert.ok(require('../plugins/skills/sailing/BoatParts.Sailing').boatStats(g.owned).stormResistance>0);
  travel.travel(g.p,'winter_sun');assert.equal(g.owned.location.dock,'ruins_of_unkah');
 });
@@ -301,14 +301,14 @@ test('recorded aboard/navigation message boxes precede the warning and retain th
  assert.equal(f.p.getInventory().getAmount(spot.item),1);assert.equal(common.isCharted(f.p,spot),false);
 });
 
-test('soul dialogue uses the Wiki first branch, captured repeat, and independent graphic slots',t=>{
+test('soul dialogue uses the recorded complete first branch, captured repeat, and independent graphic slots',t=>{
  const f=captain(t),chains=[],dm=f.p.getDialogueManager(),original=dm.startDialogues.bind(dm),slots=[];
  t.mock.method(dm,'startDialogues',chain=>{chains.push([...chain.getDialogues().values()].map(d=>d.getText()));return original(chain);});
  const originalSlot=f.p.performGraphicInSlot.bind(f.p);
  t.mock.method(f.p,'performGraphicInSlot',(slot,graphic)=>{slots.push([slot,graphic.getId()]);return originalSlot(slot,graphic);});
  stats.apply(f.p,common.spotByKey('drink_crate_soul_bottle'));
  assert.deepEqual(chains[0],[
-  'Something taps you on the shoulder. You feel the presence of Death.','What do you think you are doing?',"Death? I'm just charting the sea!",'That was a trapped soul, you fool.','Hold still whilst I extract your unfortunate victim.','It is done. Do not be so careless again, or I shall not be so forgiving.',"I'm so sorry!"
+  'Something taps you on the shoulder. You feel the presence of Death.','What do you think you are doing?',"Death? I'm just charting the sea!",'How does that involve desecrating souls?','I was just enjoying a drink!','That was a trapped soul, you fool.','I thought it was just some sort of marketing nonsense!',"Well it wasn't. Hold still whilst I extract your unfortunate victim.",'You feel a painful shiver in your spine.','It is done. Do not be so careless again, or I shall not be so forgiving.',"I'm so sorry!"
  ]);
  f.p.performGraphic(new c.Graphic(2871,0,92));const originalGraphic=f.p.performGraphic.bind(f.p),ordinary=[];
  t.mock.method(f.p,'performGraphic',g=>{ordinary.push(g.getId());return originalGraphic(g);});
@@ -320,8 +320,8 @@ test('soul dialogue uses the Wiki first branch, captured repeat, and independent
 });
 
 test('Alone at Sea message boxes, music and fades follow recording 940',t=>{
- const f=captain(t),lines=[],out=f.p.getPacketSender(),start=c.World.processCycle,fades=[],songs=[],dm=f.p.getDialogueManager(),original=dm.startDialogues.bind(dm);
- t.mock.method(dm,'startDialogues',chain=>{for(const d of chain.getDialogues().values())lines.push([c.World.processCycle-start,d.getText()]);return original(chain);});
+ const f=captain(t),lines=[],out=f.p.getPacketSender(),start=c.World.processCycle,fades=[],songs=[],send=c.StatementDialogue.send.bind(c.StatementDialogue),continuations=[];
+ t.mock.method(c.StatementDialogue,'send',(player,text,canContinue=true)=>{lines.push([c.World.processCycle-start,text]);continuations.push(canContinue);return send(player,text,canContinue);});
  const sub=out.sendSubInterface.bind(out);t.mock.method(out,'sendSubInterface',(...args)=>{if(args[0]===((161<<16)|1)&&args[1]===174&&args[3]?.postScripts?.[0]?.scriptId===948)fades.push([c.World.processCycle-start,args[3].postScripts[0].args]);return sub(...args);});
  t.mock.method(out,'sendSong',(id,fade)=>{songs.push([c.World.processCycle-start,id,fade]);return out;});
  const script=out.sendInterfaceScript.bind(out);t.mock.method(out,'sendInterfaceScript',(id,args)=>{if(id===948)fades.push([c.World.processCycle-start,args]);return script(id,args);});
@@ -329,7 +329,10 @@ test('Alone at Sea message boxes, music and fades follow recording 940',t=>{
  assert.deepEqual(lines,[[0,'You close your eyes and sip the drink.'],[13,'This moment is just for you.'],[26,'Enjoy it.'],[41,'Savour it.'],[58,'Cast your worries aside.'],[77,'Take a deep breath.'],[98,'Take another deep breath.'],[121,'Just relax, you have nowhere to be.'],[146,'You are not sure how much time has passed, but the drink was lovely.']]);
  assert.deepEqual(fades,[[11,[0,255,0,0,50]],[146,[0,0,0,255,50]]]);
  assert.deepEqual(songs,[[11,147,{fadeOutDelay:0,fadeOutSpeed:50,fadeInDelay:0,fadeInSpeed:0}]]);
+ assert.deepEqual(continuations,[false,false,false,false,false,false,false,false,true]);
+ assert.equal(out.getChatboxGroupId(),229);assert.equal(out.getChatboxOwner(),undefined);
  assert.equal(scenes.states.has(f.p),false);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+ f.p.getDialogueManager().advance();assert.equal(out.getChatboxGroupId(),-1);
 });
 
 for(const [key,quest,destination,wake]of [['elven_wine','regicide',[2216,3158],'And wake up somewhere strange.'],['portal_perry','enter_the_abyss',[3039,4829],'And wake up somewhere strange.'],['slug_balm',null,[2697,3283],'You wake up somewhere strange with your strength and mind sapped.']])test(`recorded ${key} relocation lands at +3 and wakes at +6`,t=>{
@@ -343,4 +346,58 @@ test('KGP blackout at +5, relocation at +6 and wake-up at +9 match recording 948
  assert.ok(f.p.getLocation().equals(before));assert.ok(f.messages.includes('... something cold and wet hits you, and you black out...'));
  ticks(1);assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],[2701,3806]);
  assert.equal(f.messages.includes('And wake up somewhere strange.'),false);ticks(3);assert.ok(f.messages.includes('And wake up somewhere strange.'));ticks(1);assert.equal(scenes.states.has(f.p),false);
+});
+
+for(const [key,destination,wake] of [
+ ['winter_sun',[3317,2982],'And wake up somewhere strange, with an extremely dry mouth.'],
+ ['exiles_welcome',null,'And wake up somewhere strange.'],
+]) test(`recorded ${key} wake line arrives at +6`,t=>{
+ const f=captain(t);apply(f,key);ticks(3);
+ if(destination)assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],destination);
+ assert.equal(f.messages.includes(wake),false);ticks(3);assert.equal(f.messages.filter(x=>x===wake).length,1);
+});
+for(const [key,teleblock] of [['portal_perry',false],['elven_wine',false],['slug_balm',true]])test(`refused ${key} still blacks out and wakes in place at +6`,t=>{
+ const f=captain(t),before=f.p.getLocation().clone(),out=f.p.getPacketSender(),fades=[];
+ if(teleblock)f.p.getCombat().getTeleblockTimer().start(300);
+ f.owned.cargo=[{id:c.ItemIdentifiers.CANNONBALL,amount:5}];
+ const send=out.sendSubInterface.bind(out);t.mock.method(out,'sendSubInterface',(...args)=>{if(args[1]===174)fades.push(args);return send(...args);});
+ apply(f,key);ticks(2);assert.ok(f.messages.some(x=>x.includes('black out')));assert.equal(fades.length,1);
+ ticks(3);assert.equal(f.messages.some(x=>x.includes('wake up exactly')),false);ticks(1);
+ assert.ok(f.messages.includes(key==='slug_balm'?'You wake up exactly where you were with your strength and mind sapped.':'And wake up exactly where you were.'));
+ assert.ok(f.p.getLocation().equals(before));assert.equal(c.Sailing.instanceAboard(f.p),f.boat);assert.deepEqual(f.owned.cargo,[{id:c.ItemIdentifiers.CANNONBALL,amount:5}]);
+ ticks(1);assert.equal(scenes.states.has(f.p),false);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+});
+test('Ultimate Ironman banker blackout uses its fight line without depositing inventory',t=>{
+ const f=captain(t);f.p.setAttribute(require('../plugins/modes/ironman/Common.Ironman').MODE_ATTRIBUTE,'ultimate');
+ f.p.getInventory().adds(c.ItemIdentifiers.CANNONBALL,5);apply(f,'bankers_draught');ticks(6);
+ assert.ok(f.messages.includes('You have a vague recollection that you had a fist fight with a banker.'));
+ assert.equal(f.messages.some(x=>x.includes('accessed your bank')),false);assert.equal(f.p.getInventory().getAmount(c.ItemIdentifiers.CANNONBALL),5);
+ assert.equal(hitTotal(f.p),9);
+});
+for(const done of [false,true])test(`endless night quest-aware recollection: completion=${done}`,t=>{
+ const f=captain(t);if(done)completed(f.p,'throne_of_miscellania');apply(f,'endless_night');ticks(3);
+ const absent="Try as you might, you can't remember what you did. You just know it was bad.";
+ const present="You remember spending a lot of time on Miscellania, and don't think they will thank you for it.";
+ assert.ok(f.messages.includes(done?present:absent));assert.equal(f.messages.includes(done?absent:present),false);
+});
+test('way home without a house uses Rimmington without a tablet refusal',t=>{
+ const f=captain(t);apply(f,'way_home');ticks(7);
+ const at=require('../plugins/skills/construction/data/house-locations.json')[0];
+ assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],[at.x,at.y]);
+ assert.equal(f.messages.some(x=>x.includes('do not own a house')),false);
+});
+const ALWAYS_WARN=['blue_lagoon','corpse_reviver','creators_cocktail','destructors_cocktail','crocodile_tears','crystal_vodka','fish_stoutier','fishier_stout','monkfish_stout','myths_mixer','possible_albumen','roberts_port','snake_gravy','soul_bottle','soul_juice','underground_milk','weiss_meltwater','zogres_kiss','zul_rye'];
+for(const key of ALWAYS_WARN)test(`dangerous ${key} ignores general opt-out and requires an explicit Yes`,t=>{
+ const f=captain(t),spot=common.spotByKey('drink_crate_'+key),texts=[];drinks.drinks();
+ f.p.setAttribute('charting:drink-no-warning',true);f.p.getInventory().adds(spot.item,1);
+ const dm=f.p.getDialogueManager(),original=dm.startDialogues.bind(dm);
+ t.mock.method(dm,'startDialogues',chain=>{texts.push([...chain.getDialogues().values()][0].getText());return original(chain);});
+ PM.emitItemAction({player:f.p,item:f.p.getInventory().get(0),itemId:spot.item,slot:0,clickType:2,option:'Drink',handled:false});
+ assert.equal(f.p.getInventory().getAmount(spot.item),1);assert.equal(common.isCharted(f.p,spot),false);
+ assert.equal(texts[0],"You take a close look at the expiry date on this drink. It looks like it will be extremely potent and dangerous. Are you sure you want to drink this?");
+ const {MultiChatboxPrompt}=require('../dist/game/model/menu/MultiChatboxPrompt');
+ for(let i=0;i<5&&!MultiChatboxPrompt.getPending(f.p);i++)dm.advance();
+ assert.ok(MultiChatboxPrompt.getPending(f.p));
+ MultiChatboxPrompt.handleInterfaceActionClick({player:f.p,groupId:219,childId:1,buttonId:(219<<16)|1,slot:2,action:1});
+ assert.equal(f.p.getInventory().getAmount(spot.item),1);assert.equal(common.isCharted(f.p,spot),false);
 });

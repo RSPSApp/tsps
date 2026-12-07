@@ -205,8 +205,7 @@ function barracuda(s) {
         later(s, 4, () => end(s));
 }
 function statement(s, text) {
-    const { DialogueChainBuilder, StatementDialogue } = common.core();
-    s.player.getPacketSender().withChatboxOwner(s, () => s.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text))));
+    s.player.getPacketSender().withChatboxOwner(s, () => common.core().StatementDialogue.send(s.player, text, false));
 }
 function fadeIn(s, cycles) {
     s.player.getPacketSender().sendInterfaceScript(SCRIPT_FADE, [0, 0, 0, 255, cycles]);
@@ -219,18 +218,19 @@ function alone(s) {
     const lines = [[13, 'This moment is just for you.'], [26, 'Enjoy it.'], [41, 'Savour it.'], [58, 'Cast your worries aside.'], [77, 'Take a deep breath.'], [98, 'Take another deep breath.'], [121, 'Just relax, you have nowhere to be.']];
     for (const [at, line] of lines)
         later(s, at, () => statement(s, line));
-    later(s, 146, () => { statement(s, 'You are not sure how much time has passed, but the drink was lovely.'); fadeIn(s, 50); });
+    later(s, 146, () => {
+        const { DialogueChainBuilder, StatementDialogue } = common.core();
+        // The final box belongs to the player, not the timed scene's cleanup.
+        s.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, 'You are not sure how much time has passed, but the drink was lovely.')));
+        fadeIn(s, 50);
+    });
     later(s, 148, () => end(s));
 }
 function leftBoat({ player }) { for (const s of [...entries(player).values()])
     if (!s.relocating)
         end(s); }
-const WAKE_LINES = { elven_wine: 'And wake up somewhere strange.', kgp_martini: 'And wake up somewhere strange.', portal_perry: 'And wake up somewhere strange.', way_home: 'You wake up somewhere familiar.' };
+const WAKE_LINES = { winter_sun: 'And wake up somewhere strange, with an extremely dry mouth.', exiles_welcome: 'And wake up somewhere strange.', elven_wine: 'And wake up somewhere strange.', kgp_martini: 'And wake up somewhere strange.', portal_perry: 'And wake up somewhere strange.', way_home: 'You wake up somewhere familiar.' };
 function travelScene(s, key, spot) {
-    if (!Travel.permitted(s.player, key)) {
-        end(s);
-        return;
-    }
     lock(s);
     const kgp = key === 'kgp_martini';
     if (kgp) {
@@ -242,16 +242,16 @@ function travelScene(s, key, spot) {
             npc.performAnimation(new Animation(CacheDefinitions.getSeqId('penguin_attack')));
             s.cleanup.push(() => require('../SailingContent.Sailing').removeDeckNpc(common.api(), s.boat, npc));
         }
-        later(s, 3, () => fade(s));
+        later(s, 3, () => fade(s, false, 50));
         later(s, 5, () => s.player.sendMessage('... something cold and wet hits you, and you black out...'));
     }
     else
-        fade(s);
+        fade(s, false, 50);
     later(s, kgp ? 6 : 3, () => {
         s.relocating = true;
         try {
             if (!Travel.travel(s.player, key)) {
-                end(s);
+                s.refused = true;
                 return;
             }
             s.arrival = s.player.getLocation().clone();
@@ -261,10 +261,14 @@ function travelScene(s, key, spot) {
         }
     });
     later(s, kgp ? 9 : 6, () => {
-        const lines = WAKE_LINES[key] ? [WAKE_LINES[key]] : (spot.flavour ?? []).filter(line => !line.startsWith('You drink the bottle'));
+        let lines = WAKE_LINES[key] ? [WAKE_LINES[key]] : (spot.flavour ?? []).filter(line => !line.startsWith('You drink the bottle'));
+        if (s.refused)
+            lines = [key === 'slug_balm' ? 'You wake up exactly where you were with your strength and mind sapped.' : 'And wake up exactly where you were.'];
+        else if (key === 'bankers_draught' && s.player.getAttribute(require('../../../modes/ironman/Common.Ironman').MODE_ATTRIBUTE) === 'ultimate')
+            lines = ['And wake up exactly where you were.', 'You have a vague recollection that you had a fist fight with a banker.'];
         for (const line of lines)
             s.player.sendMessage(line);
-        fadeIn(s, 20);
+        fadeIn(s, 50);
         later(s, 1, () => end(s));
     });
 }
@@ -276,8 +280,21 @@ function apply(player, spot) {
     if (!s)
         return;
     s.spot = spot;
-    for (const [delay, line] of spot.drink?.later ?? [])
-        later(s, delay, () => player.sendMessage(line));
+    for (const [delay, line] of spot.drink?.later ?? []) {
+        // These old recorded loss lines contradict the preserved-cargo safe-docking route.
+        if (['slug_balm', 'sea_shandy'].includes(key) && line.startsWith('You abandon your boat')) continue;
+        later(s, delay, () => {
+            if (key === 'endless_night' && line.startsWith('You remember spending')) {
+                const request = { player, key: 'throne_of_miscellania', complete: null };
+                common.api().emitCustomEvent('quest:is-complete', request);
+                if (request.complete !== true) {
+                    player.sendMessage("Try as you might, you can't remember what you did. You just know it was bad.");
+                    return;
+                }
+            }
+            player.sendMessage(line);
+        });
+    }
     if (TRAVEL_KEYS.has(key)) {
         travelScene(s, key, spot);
         return;

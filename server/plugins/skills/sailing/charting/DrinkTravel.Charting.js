@@ -36,7 +36,10 @@ function relocate(player, dock, to) {
 }
 function outsideHouse(player) {
     const request = { player, option: 'outside', destination: null };
-    common.api().emitCustomEvent('construction:house-tablet', request);
+    const owns = { player, owns: false };
+    common.api().emitCustomEvent('construction:owns-house', owns);
+    if (owns.owns === true)
+        common.api().emitCustomEvent('construction:house-tablet', request);
     const landing = require('../../construction/data/house-locations.json')[0];
     const at = request.destination ?? new (common.core().Location)(landing.x, landing.y, 0);
     return [at.getX(), at.getY(), at.getZ()];
@@ -104,7 +107,7 @@ function travel(player, key) {
         case 'winter_sun': {
             const owned = common.core().Sailing.activeBoat(player);
             const safe = owned && require('../BoatParts.Sailing').boatStats(owned).stormResistance > 0;
-            return relocate(player, safe ? 'ruins_of_unkah' : 'port_sarim', [3302, 2988, 0]);
+            return relocate(player, safe ? 'ruins_of_unkah' : 'port_sarim', [3317, 2982, 0]);
         }
         case 'portal_perry': return relocate(player, 'port_sarim', [3039, 4829, 0]);
         case 'sea_shandy': return relocate(player, 'port_sarim');

@@ -15,6 +15,14 @@ const common = require("./Common.Charting");
 const poteen = require("./Poteen.Charting");
 const effects = require("./DrinkEffects.Charting");
 const fishier = require("./FishierStout.Charting");
+const warning = require("./DrinkWarning.Charting");
+// Recording 948: these always ask Yes/No, even with the general warning disabled.
+const DANGEROUS_DRINKS = new Set([
+  "blue_lagoon", "corpse_reviver", "creators_cocktail", "destructors_cocktail",
+  "crocodile_tears", "crystal_vodka", "fish_stoutier", "fishier_stout", "monkfish_stout",
+  "myths_mixer", "possible_albumen", "roberts_port", "snake_gravy", "soul_bottle",
+  "soul_juice", "underground_milk", "weiss_meltwater", "zogres_kiss", "zul_rye",
+].map(key => "drink_crate_" + key));
 const stats = require("./DrinkStats.Charting");
 const scenes = require("./DrinkScenes.Charting");
 
@@ -138,7 +146,7 @@ function drink(event) {
   const target = { slot: event.slot, item: player.getInventory().getItems()[event.slot] };
   pendingChoices.set(player, target);
   const consume = () => swallow(player, spot, target);
-  if (spot.key === fishier.KEY) return fishier.warn(player, consume);
+  if (DANGEROUS_DRINKS.has(spot.key)) return warning.warn(player, consume);
   if (player.getAttribute(NO_WARNING_ATTRIBUTE) === true) {
     consume();
     return;
@@ -249,3 +257,5 @@ module.exports.swallow = swallow;
 module.exports.drinks = drinks;
 module.exports.warningSettingClicked = warningSettingClicked;
 module.exports.NO_WARNING_ATTRIBUTE = NO_WARNING_ATTRIBUTE;
+
+module.exports.DANGEROUS_DRINKS = DANGEROUS_DRINKS;

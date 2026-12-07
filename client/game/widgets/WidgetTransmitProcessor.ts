@@ -159,8 +159,10 @@ export class WidgetTransmitProcessor {
             if (uid === 0 || visited.has(uid)) continue;
             visited.add(uid);
 
-            if (node.hidden || node.isHidden) continue;
-            visibleNodes.push(node);
+            const isHidden = !!(node.hidden || node.isHidden);
+            if (!isHidden) {
+                visibleNodes.push(node);
+            }
 
             const lastCycle = node.lastTransmitCycle ?? -1;
 
@@ -253,7 +255,7 @@ export class WidgetTransmitProcessor {
                 }
             }
 
-            if (node.onInvTransmit || node.eventHandlers?.onInvTransmit) {
+            if (!node.onInvTransmit || node.eventHandlers?.onInvTransmit) {
                 const lastInvCount = node.lastChangedInvCount ?? 0;
                 const currentInvCount = cycles.changedInvCount;
                 const definitionRevision = cycles.itemDefinitionRevision ?? 0;

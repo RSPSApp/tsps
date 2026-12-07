@@ -386,6 +386,7 @@ module.exports = function registerDesertTreasureII(api) {
   const SUCELLUS_CELL_ESCAPED = "desert-treasure-ii:sucellus-cell-escaped";
   const SUCELLUS_ASSASSIN_GONE = "desert-treasure-ii:sucellus-assassin-gone";
   const SUCELLUS_BOSS_GATE = 49138;
+  const SUCELLUS_LEAVE_GATE = 49139;
   const SUCELLUS_MEDALLION_GATE = 49140;
   const SUCELLUS_MEDALLION_CHEST = 49116;
   const PUZZLE_GROUP = 838;
@@ -2969,6 +2970,16 @@ module.exports = function registerDesertTreasureII(api) {
       tab !== api.core.Bank.BANK_SEARCH_TAB_INDEX && Number(bank?.getAmount?.(itemId) ?? 0) > 0);
   }
 
+  /** 1703 [11235]: at the kill the boss gate becomes 49139 "Leave" on the same tile. */
+  function openSucellusLeaveGate(area) {
+    if (!(area instanceof SucellusArea) || area.isDestroyed()) return;
+    const tile = area.tile(3039 - 2872, 6433 - 6336, 0);
+    const gate = area.resolveObject?.(SUCELLUS_BOSS_GATE, tile);
+    if (!gate) return;
+    api.core.ObjectManager.deregister(gate, true);
+    api.core.ObjectManager.register(new api.core.GameObject(SUCELLUS_LEAVE_GATE, tile, gate.getType?.() ?? 0, gate.getFace?.() ?? 0, area), true);
+  }
+
   function recoverLostSucellusKey(player) {
     if (!player.getAttribute(SUCELLUS_DEFEATED) || player.getAttribute(SUCELLUS_WEST_ROOM)
       || has(player, I.ODD_KEY) || hasBankedItem(player, I.ODD_KEY)
@@ -4286,7 +4297,7 @@ module.exports = function registerDesertTreasureII(api) {
       const source = leviathanSourceTile(p, { x: loc.getX(), y: loc.getY() });
       let approach;
       if (event.objectId === 47593 && source?.x === 2070 && source.y === 6368) {
-        approach = leviathan.tile(14, 32, 0);
+        approach = leviathan.tile(13, 32, 0);
       } else if ([47594, 49210].includes(event.objectId) && source?.x === 2091 && source.y === 6380) {
         approach = leviathan.tile(34, 44, 0);
       } else if ([49529, 49210].includes(event.objectId) && source?.x === 2096 && source.y === 6382) {
@@ -5156,6 +5167,7 @@ module.exports = function registerDesertTreasureII(api) {
     // Strange shrines (multiloc 49553 -> 49548, Inspect): Infection.DesertTreasureII.js.
     if (infection.SHRINE_LOCS.includes(objectId) && (!option || option === "inspect") && infection.inspectShrine(p)) return true;
     if (handleLassarObject(event, visibleId, option)) return true;
+    if (SCAR_REPAIR_LOCS.has(objectId) && (!option || option === "repair") && repairScarLoc(event)) return true;
     if (inChapter(p, "whisperer") && [47578, 47579, 49555, 49556].includes(visibleId)
       && p.getAttribute(LASSAR)?.whispererDefeated
       && (option === "search" || option === "take" || option === "inspect")) {
@@ -5217,8 +5229,14 @@ module.exports = function registerDesertTreasureII(api) {
         const cellProgress = Number(p.getAttribute(SUCELLUS_CELL_PROGRESS)) || 0;
         if (visibleId === SUCELLUS_BOSS_GATE && sucellusTile.x === 3039 && sucellusTile.y === 6433 && sucellusTile.z === 0) {
           if (!p.getAttribute(SUCELLUS_PRISON_COMPLETE)) return false;
-          if (p.getAttribute(SUCELLUS_DEFEATED)) recoverLostSucellusKey(p);
-          else enterSucellusAsylum(p);
+          if (p.getAttribute(SUCELLUS_DEFEATED)) {
+            recoverLostSucellusKey(p);
+            // From inside the arena (north of the gate) after the kill, the gate leaves as 49139 does.
+            const area = p.getAttribute(SUCELLUS_AREA);
+            if (area instanceof SucellusArea && !area.isDestroyed() && p.getLocation().getY() > event.object?.getLocation?.()?.getY?.()) {
+              ghorrock.fadeMove(p, 2, () => p.moveTo(area.tile(3039 - 2872, 6432 - 6336, 0)));
+            }
+          } else enterSucellusAsylum(p);
           return true;
         }
         if (visibleId === 49120 && sucellusTile.x === 2945 && sucellusTile.y === 6389 && sucellusTile.z === 2) {
@@ -5227,7 +5245,7 @@ module.exports = function registerDesertTreasureII(api) {
         if (p.getAttribute(SUCELLUS_CELL_ENTERED) && !p.getAttribute(SUCELLUS_CELL_ESCAPED)
           && cellObjectInteraction(p, visibleId, objectId, sucellusTile, cellProgress)) return true;
         // 49139 Leave: a fade to the asylum side of the gate, 3039,6432 (1703, 229168-229194).
-        if (sucellusTile.x === 3039 && sucellusTile.y === 6433 && visibleId === 49139) {
+        if (sucellusTile.x === 3039 && sucellusTile.y === 6433 && visibleId === SUCELLUS_LEAVE_GATE) {
           const area = p.getAttribute(SUCELLUS_AREA);
           if (area instanceof SucellusArea && !area.isDestroyed()) {
             ghorrock.fadeMove(p, 2, () => p.moveTo(area.tile(3039 - 2872, 6432 - 6336, 0)));
@@ -5933,6 +5951,29 @@ module.exports = function registerDesertTreasureII(api) {
     }
     return false;
   }
+  /**
+   * Repair (op1) on a damaged growth, a broken nerve ending or a vein uses the item it needs, as
+   * live does (1703 [5556], [6856], [7468], [5690]); using the item on it does the same.
+   */
+  const SCAR_REPAIR_LOCS = new Set([49436, 49445, 49446, 49447, 49448, 49536, 49537]);
+  function repairScarLoc(event) {
+    const { player: p, objectId } = event;
+    if (!inChapter(p, "leviathan")) return false;
+    let candidates;
+    if (objectId === 49436) candidates = [I.ILLUMINATING_LURE];
+    else if (objectId === 49537) candidates = [I.CRIMSON_FIBRE, I.RADIANT_FIBRE];
+    else if (objectId === 49536) candidates = [I.RADIANT_FIBRE, I.CRIMSON_FIBRE];
+    else {
+      const own = SCAR_NERVE_REPAIRS_TWO.find((nerve) => nerve.object === objectId)?.item;
+      candidates = [own, ...SCAR_NERVE_REPAIRS_TWO.map((nerve) => nerve.item)].filter(Boolean);
+    }
+    const itemId = candidates.find((id) => has(p, id)) ?? candidates[0];
+    const use = { ...event, itemId };
+    const done = handleItemOnObject(use);
+    if (use.handled) event.handled = true;
+    return Boolean(done || use.handled);
+  }
+
   function handleItemOnObject(event) {
     const { player: p, itemId, objectId, location } = event;
     if (lassarCity.handleItemOnObject(event)) return true;
@@ -6046,7 +6087,10 @@ module.exports = function registerDesertTreasureII(api) {
       p.setAttribute("desert-treasure-ii:scar-growth-repaired", next);
       p.setAttribute(SCAR_GROWTH_LURES, next.length);
       p.getPacketSender().sendVarbit(SCAR_GROWTH_LIT_VARBIT, next.length);
-      p.sendMessage("You use the illuminating lure to repair a damaged growth.");
+      // 1703 [5556]: anim 9401, sound 3029 and a filterable line, as in the leech room.
+      scarLive.animate(p, 9401);
+      scarLive.sound(p, 3029);
+      scarLive.spam(p, "The lure crumbles to dust as it illuminates the growth.");
       if (next.length === SCAR_GROWTHS.length) finishScarGrowthRepair(p);
       return true;
     }
@@ -6271,6 +6315,7 @@ module.exports = function registerDesertTreasureII(api) {
       killer.setAttribute(SUCELLUS_ENCOUNTER_STARTED, false);
       const area = killer.getAttribute(SUCELLUS_AREA);
       if (area?.arena?.fight) { area.arena.fight.over = true; area.arena.gaze = null; }
+      openSucellusLeaveGate(area);
       // 1703 (219579-228560): the Duke collapses (12196), then the kill count and the odd key.
       npc.setNpcTransformationId?.(N.DUKE_SUCELLUS_8);
       const deathTile = npc.getLocation?.()?.clone?.() ?? npc.getLocation?.();
@@ -6703,6 +6748,26 @@ module.exports = function registerDesertTreasureII(api) {
     player.setAttribute(SUCELLUS_PRISON_PROGRESS, 58);
     syncNativeProgress(player);
   }
+  /**
+   * Conditions on other quests, which the runtime would otherwise play both sides of: the Assassin's
+   * Hazeel Cult lines (1703 [9707-9709]) and Persten's While Guthix Sleeps lines (1703 [5881-5883]).
+   * A Hazeel Cult side that was never recorded counts as opposing the cult, as most players did.
+   */
+  function resolveOtherQuestCondition({ player, text }) {
+    if (!player) return null;
+    const helpedCult = Number(player.getAttribute("quest.hazeel_cult.side")) === 1;
+    if (text === "If the player opposed the cult during the quest Hazeel Cult:") return !helpedCult;
+    if (text === "If the player helped the cult during the quest Hazeel Cult:") return helpedCult;
+    const guthix = () => {
+      const request = { player, key: "while_guthix_sleeps", complete: false };
+      api.emitCustomEvent("quest:is-complete", request);
+      return request.complete === true;
+    };
+    if (text === "If the player has completed While Guthix Sleeps:") return guthix();
+    if (text === "If the player has not completed While Guthix Sleeps:") return !guthix();
+    return null;
+  }
+
   function resolveSucellusCellCondition({ player, npcId, text }) {
     if (!inChapter(player, "sucellus") || npcId !== N.ASSASSIN_7) return null;
     const progress = Number(player.getAttribute(SUCELLUS_CELL_PROGRESS)) || 0;
@@ -6956,6 +7021,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onNpcDialogueCondition(resolveGolemSearchCondition);
   api.onNpcDialogueCondition(resolveSerumSpaceCondition);
   api.onNpcDialogueCondition(resolveSucellusCellCondition);
+  api.onNpcDialogueCondition(resolveOtherQuestCondition);
   api.onCustomEvent("food:area", allowScarFood);
   api.onCustomEvent("dt2:sucellus-prison-return-stash", returnSucellusPrisonStash);
   api.onCustomEvent("dt2:sucellus-prison-complete", completeSucellusPrison);

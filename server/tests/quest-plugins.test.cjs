@@ -10843,7 +10843,7 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
     assert.equal(leviathan.getMusicTrack(), 745, 'Scar Tissue before the fight');
     const brainHoldsRoute = { player, objectId: 47593, clickType: 1, object: { getLocation: () => leviathan.tile(14, 32, 0) } };
     objectRouteHooks[0](brainHoldsRoute);
-    assert.deepEqual(brainHoldsRoute.destination, { x: leviathan.tile(14, 32, 0).x, y: leviathan.tile(14, 32, 0).y, z: 0 });
+    assert.deepEqual(brainHoldsRoute.destination, { x: leviathan.tile(13, 32, 0).x, y: leviathan.tile(13, 32, 0).y, z: 0 }, "rsprox 1703 [8362]: from the west of the loc, which is solid");
     assert.equal(objectHooks[0]({ player, objectId: 47593, location: leviathan.tile(14, 32, 0) }), true);
     ticks(1);
     assert.deepEqual([player.location.x, player.location.y], [leviathan.tile(15, 32, 0).x, leviathan.tile(15, 32, 0).y]);
@@ -23997,6 +23997,22 @@ test('In Search of Knowledge uses the real inventory for food eligibility and ca
   assert.equal(inventory.getAmount(ids.TATTERED_SUN_PAGE), 1);
   assert.equal(inventory.getAmount(ids.COINS), MAX_STACK_AMOUNT);
   assert.match(messages.at(-1), /room to carry/);
+});
+
+test('Desert Treasure II answers its Hazeel Cult and While Guthix Sleeps conditions, so one branch plays', () => {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+  const attrs = new Map();
+  const player = { getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value) };
+  const ask = (text) => handlers.condition.map((handler) => handler({ player, text })).find((answer) => typeof answer === 'boolean');
+  const opposed = 'If the player opposed the cult during the quest Hazeel Cult:';
+  const helped = 'If the player helped the cult during the quest Hazeel Cult:';
+  assert.deepEqual([ask(opposed), ask(helped)], [true, false], 'rsprox 1703 [9707]: one Assassin reply, opposing by default');
+  attrs.set('quest.hazeel_cult.side', 1);
+  assert.deepEqual([ask(opposed), ask(helped)], [false, true]);
+  const done = 'If the player has completed While Guthix Sleeps:';
+  const notDone = 'If the player has not completed While Guthix Sleeps:';
+  assert.deepEqual([ask(done), ask(notDone)], [false, true], 'rsprox 1703 [5881]: only the vision line without the quest');
 });
 
 test('Desert Treasure II gives Kasonde\'s serum when the bag has a free slot (transcript condition szffOl)', () => {

@@ -264,6 +264,11 @@ module.exports = function createScar(api, ctx) {
   /** A search that hands over a passage item: the live objectbox, once while the item is carried. */
   function search(p, itemId, text, foundAttribute) {
     if (ctx.has(p, itemId)) return objectBox(p, itemId, text, false);
+    // shortcut: a full bag's line is not in 1703; the server's usual one, and nothing found.
+    if (p.getInventory().getFreeSlots?.() < 1 && !api.core.ItemDefinition?.forId?.(itemId)?.isStackable?.()) {
+      p.sendMessage("You don't have enough inventory space.");
+      return;
+    }
     p.getInventory().adds(itemId, 1);
     if (foundAttribute) p.setAttribute(foundAttribute, true);
     objectBox(p, itemId, text);

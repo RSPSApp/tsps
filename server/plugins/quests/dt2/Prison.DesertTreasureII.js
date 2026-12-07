@@ -326,6 +326,8 @@ module.exports = function registerSucellusPrison(api) {
     const { player, npcId } = event;
     const progress = state(player);
     if (!player?.getAttribute(ESCAPED) || !ASSASSIN_IDS.includes(npcId)) return false;
+    // From 58 the Assassin waits in the west room, and talkSucellusWestAssassin has him.
+    if (progress >= 58) return false;
     const area = player.getAttribute(AREA);
     if (!atArea(player, area)) return false;
     event.handled = true;
@@ -433,7 +435,13 @@ module.exports = function registerSucellusPrison(api) {
         startTranscript(api, player, N.ASSASSIN_7, PAGE, "duke-sucellus-of-the-sixth-legion-talking-to-the-assassin-after-getting-the-diamond-key");
         return true;
       }
-      if (!has(player, KEYS[gate.key])) return false;
+      if (!has(player, KEYS[gate.key])) {
+        // The gear chest (50) takes the keys; after it the gates open with sound 71 alone (1703 [9779], [10166], [10197], [10222]).
+        if (progress < 50) return false;
+        event.handled = true;
+        crossGate(event);
+        return true;
+      }
       event.handled = true;
       // "You use the sapphire key to unlock the gate.", sounds 2419 and 71; the key is kept (1703, 180571).
       player.sendMessage(`You use the ${gate.key} key to unlock the gate.`);

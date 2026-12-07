@@ -42,8 +42,6 @@ custom interfaces still need a check in a real client.
 
 From local recordings 1001565 (rev 241, the whole quest), 1001618 (rev 241, start to the railings) and
 1002239 (rev 242, start to Lollk). Ticks below count from the action that starts each step.
-The local capture index now numbers these 105537 (the whole quest), with 106242 and 105621 the
-two partial runs; the dialogue and completion packets match the old ids' figures.
 
 **varp 0 (`mcannon`)**, the saved stage:
 
@@ -143,7 +141,8 @@ Newest first.
   snapshot (`Snapshot.QuestHelper.js`) only lists widgets that have text, so the helper stays on
   its blank "use the toolkit" sub-step while the interface is open. Shared helper integration,
   not quest code; a browser client sends its own widgets.
-  The snapshot now also lists the open modal's root component (409:0), so the helper gives
+  The snapshot now also lists the open modal's root component (409:0), so the helper (whose puzzle
+  check is on component 0; checks on other components still need text) gives
   "Click the pliers and use it on the safety switch at the bottom." and the route follows it.
 - **open** Headless `quest_helper` returns `unavailable` once after moving into a new scene
   (`MISSING_STATE` for 5-104 `objectDefinitions`); the next call is `active`. Headless request
@@ -182,7 +181,7 @@ Newest first.
 - **Result:** passed, 15 of 15 steps. Step 11 stopped first at the Catherby Rocks shortcut (62423, above);
   the account broke a Falador teleport tablet and the route resumed from step 11 to the end. Quest points
   +1, Crafting XP +750, notes and mould taken, a repeat talk and a relog changed nothing.
-- **Capture check:** completion in local capture 105537 matches: varp 0 = 11, varp 1 = 0, the notes and
+- **Capture check:** completion in local recording 1001565 matches: varp 0 = 11, varp 1 = 0, the notes and
   mould removed, the same four scroll lines.
 
 ### 2026-11-17 · agent · claude-opus-5-5

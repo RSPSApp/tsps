@@ -23,9 +23,9 @@ module.exports = function registerDoricsQuestQuest(api) {
   const HAND_IN_MESSAGES = new Set(["NpBbL9", "n6fQmN"]);
 
   const REQUIRED_ITEMS = [
-    { itemId: ItemIdentifiers.CLAY, amount: 6, label: "6 Clay" },
-    { itemId: ItemIdentifiers.COPPER_ORE, amount: 4, label: "4 Copper ore" },
-    { itemId: ItemIdentifiers.IRON_ORE, amount: 2, label: "2 Iron ore" },
+    { itemId: ItemIdentifiers.CLAY, amount: 6, label: "6 Clay." },
+    { itemId: ItemIdentifiers.COPPER_ORE, amount: 4, label: "4 Copper Ore." },
+    { itemId: ItemIdentifiers.IRON_ORE, amount: 2, label: "2 Iron Ore." },
   ];
 
   /** Transcript step ids whose action means the player hands the materials over. */
@@ -53,23 +53,27 @@ module.exports = function registerDoricsQuestQuest(api) {
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
     if (stage >= STAGE_COMPLETE) {
+      // Live journal after completion (rsprox 105413, tick 969).
       return [
-        "<str>I have spoken to Doric.</str>",
-        "<str>I have collected some clay, copper and</str>",
-        "<str>iron ore, and Doric let me use his anvils.</str>",
+        "<str>I have spoken to <col=800000>Doric.",
         "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
+        "<str>I have collected some Clay, Copper Ore, and Iron Ore.",
+        "",
+        "<str>Doric rewarded me for all my hard work.",
+        "<str>I can now use Doric's Anvils whenever I want.",
+        "<col=ff0000>QUEST COMPLETE!",
       ];
     }
     if (stage >= STAGE_STARTED) {
+      // Live journal while started (rsprox 105413, tick 926).
       const lines = [
-        "I have spoken to <col=800000>Doric</col>.",
+        "<str>I have spoken to <col=800000>Doric.",
         "",
-        "To use his anvils, I need to bring him:",
+        "<col=000080>I need to collect some items and bring them to <col=800000>Doric.",
       ];
       for (const requirement of REQUIRED_ITEMS) {
         const carried = player.getInventory().getAmount(requirement.itemId);
-        lines.push(carried >= requirement.amount ? `<str>${requirement.label}</str>` : requirement.label);
+        lines.push(carried >= requirement.amount ? `<str>${requirement.label}` : requirement.label);
       }
       return lines;
     }
@@ -108,14 +112,10 @@ module.exports = function registerDoricsQuestQuest(api) {
     if (event.npcId !== NpcIdentifiers.DORIC || !String(event.text).startsWith("Clay is what I use more than anything")) return;
     event.before = () => {
       if (quest.getStage(event.player) >= STAGE_STARTED) return;
-      // Do not commit the start when Doric's promised pickaxe cannot be handed over.
-      if (event.player.getInventory().isFull()) {
-        event.player.getInventory().full();
-        return;
-      }
       quest.setStage(event.player, STAGE_STARTED);
       event.player.sendMessage(questStartMessage(event.player, "Doric's Quest"));
-      event.player.getInventory().adds(ItemIdentifiers.BRONZE_PICKAXE, 1);
+      // Live starts the quest with a full pack too and drops the pickaxe under the player (rsprox 105413, tick 631).
+      giveReward(event.player, ItemIdentifiers.BRONZE_PICKAXE, 1);
     };
   }
 
@@ -144,6 +144,12 @@ module.exports = function registerDoricsQuestQuest(api) {
     if (objectId !== DORICS_ANVIL_ID && objectId !== DORICS_WHETSTONE_ID || quest.isComplete(event.player)) return false;
     event.handled = true;
     event.denied = true;
+    // Mid-quest, Smith on his anvil opens Doric's "Have you got my materials yet" chat (rsprox 105413, tick 955).
+    if (objectId === DORICS_ANVIL_ID && quest.getStage(event.player) >= STAGE_STARTED) {
+      const { page, variant } = selectVariant({ npcId: NpcIdentifiers.DORIC, player: event.player });
+      startTranscript(api, event.player, NpcIdentifiers.DORIC, page, variant);
+      return true;
+    }
     startTranscript(api, event.player, NpcIdentifiers.DORIC, "Doric's Quest", objectId === DORICS_ANVIL_ID
       ? "starting-off-attempting-to-use-his-anvils-before-the-quest"
       : "starting-off-attempting-to-use-his-whetstone-before-the-quest");
@@ -171,7 +177,7 @@ module.exports = function registerDoricsQuestQuest(api) {
     completionJingleId: 154,
     xpRewards: [{ skillId: Skill.MINING.getIndex(), amount: 1300, label: "Mining" }],
     scrollItemId: ItemIdentifiers.STEEL_PICKAXE,
-    rewardItemLabel: "Use of Doric's anvils",
+    rewardItemLabel: "Use of Doric's Anvils",
     buildJournal,
     onReward: reward,
   });

@@ -656,33 +656,30 @@ test('Doric starts from the shipped Talk-to and anvil-refusal graphs', () => {
   }
 });
 
-test('Doric does not start when the pickaxe handout cannot fit on a full inventory', () => {
+test('Doric starts on a full inventory and drops the pickaxe under the player, as live does', () => {
+  // rsprox 105413 tick 631: varp 31 -> 10, the start message, then ObjAddSpecific(1265) under the player.
   const runtime = require(root + '/plugins/quests/QuestRuntime');
   const { api, hooks, quest } = questHarness('DoricsQuest');
   const I = core.ItemIdentifiers;
   withConditions(hooks, () => {
     const p = capacityPlayer();
-    const start = () => {
-      const choice = hooks.onNpcDialogueVariant.map(fn => fn({ player: p, npcId: core.NpcIdentifiers.DORIC })).find(Boolean);
-      assert.ok(choice);
-      runtime.startTranscript(api, p, core.NpcIdentifiers.DORIC, choice.page, choice.variant);
-      continueToMenu(p);
-      choose(p, 'I wanted to use your anvils.');
-      continueToMenu(p);
-      choose(p, 'Yes.');
-      continueToMenu(p);
+    const dropped = [];
+    const addPlain = p.inventory.adds.bind(p.inventory);
+    p.inventory.forceAdd = (_player, item) => {
+      if (p.inventory.isFull()) dropped.push(item.getId());
+      else addPlain(item.getId(), item.getAmount());
     };
-    start();
-    assert.equal(quest.getStage(p), 0, 'full inventory must not commit the start');
+    const choice = hooks.onNpcDialogueVariant.map(fn => fn({ player: p, npcId: core.NpcIdentifiers.DORIC })).find(Boolean);
+    assert.ok(choice);
+    runtime.startTranscript(api, p, core.NpcIdentifiers.DORIC, choice.page, choice.variant);
+    continueToMenu(p);
+    choose(p, 'I wanted to use your anvils.');
+    continueToMenu(p);
+    choose(p, 'Yes.');
+    continueToMenu(p);
+    assert.equal(quest.getStage(p), 10, 'a full inventory still starts the quest');
     assert.equal(p.inventory.getAmount(I.BRONZE_PICKAXE), 0);
-    assert.ok(p.messages.some(message => /couldn't hold|Not enough space/i.test(message)));
-
-    p.prompt = null;
-    p.manager.reset();
-    p.inventory.setItem(27, new core.Item(-1, 0));
-    start();
-    assert.equal(quest.getStage(p), 10);
-    assert.equal(p.inventory.getAmount(I.BRONZE_PICKAXE), 1);
+    assert.deepEqual(dropped, [I.BRONZE_PICKAXE], 'the pickaxe goes to the floor');
   });
 });
 

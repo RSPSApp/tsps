@@ -5241,9 +5241,9 @@ module.exports = function registerDesertTreasureII(api) {
           if (!p.getAttribute(SUCELLUS_PRISON_COMPLETE)) return false;
           if (p.getAttribute(SUCELLUS_DEFEATED)) {
             recoverLostSucellusKey(p);
-            // From inside the arena (north of the gate) after the kill, the gate leaves as 49139 does.
+            // From inside the arena (on or north of the gate) after the kill, the gate leaves as 49139 does.
             const area = p.getAttribute(SUCELLUS_AREA);
-            if (area instanceof SucellusArea && !area.isDestroyed() && p.getLocation().getY() > event.object?.getLocation?.()?.getY?.()) {
+            if (area instanceof SucellusArea && !area.isDestroyed() && p.getLocation().getY() >= event.object?.getLocation?.()?.getY?.()) {
               ghorrock.fadeMove(p, 2, () => p.moveTo(area.tile(3039 - 2872, 6432 - 6336, 0)));
             }
           } else enterSucellusAsylum(p);
@@ -5266,7 +5266,14 @@ module.exports = function registerDesertTreasureII(api) {
         if (arena && ghorrock.arenaObject(arena, event)) return true;
         // 1703 (229450-229518): the odd key in an objectbox, 15179, sound 2419, the gate open three ticks later.
         if (visibleId === SUCELLUS_MEDALLION_GATE && sucellusTile.x === 3023 && sucellusTile.y === 6425) {
-          if (p.getAttribute(SUCELLUS_WEST_ROOM)) return false;
+          if (p.getAttribute(SUCELLUS_WEST_ROOM)) {
+            // Unlocked for good: a new copy of the prison (a relog) has the gate shut again, and it
+            // opens as any unlocked gate does.
+            if (!event.object) return false;
+            event.handled = true;
+            ghorrock.passGate(p, p.getAttribute(SUCELLUS_AREA), event.object);
+            return true;
+          }
           if (!p.getAttribute(SUCELLUS_DEFEATED) || !has(p, I.ODD_KEY)) return false;
           event.handled = true;
           p.getInventory().deleteNumber(I.ODD_KEY, 1);
@@ -6195,7 +6202,8 @@ module.exports = function registerDesertTreasureII(api) {
   function talkSucellusWestAssassin({ player: p, npcId, npc }) {
     const owned = spawned.get(p);
     const area = p.getAttribute(SUCELLUS_AREA);
-    if (!inChapter(p, "sucellus") || ![N.ASSASSIN_7, ASSASSIN_WEST_ROOM].includes(npcId) || !p.getAttribute(SUCELLUS_DEFEATED)
+    // 12414 shows as 12349 (ASSASSIN_8), and the click reports the id shown.
+    if (!inChapter(p, "sucellus") || ![N.ASSASSIN_7, N.ASSASSIN_8, ASSASSIN_WEST_ROOM].includes(npcId) || !p.getAttribute(SUCELLUS_DEFEATED)
       || !p.getAttribute(SUCELLUS_WEST_ROOM) || p.getAttribute(SUCELLUS_WEST_ASSASSIN_TALKED)
       || !(area instanceof SucellusArea) || p.getPrivateArea?.() !== area
       || !owned?.sucellusWestAssassin || (npc && npc !== owned.sucellusWestAssassin)) return false;

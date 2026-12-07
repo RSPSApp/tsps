@@ -2,6 +2,13 @@
   "$comment": "Endpoints verified from cache osrs-241_2026-10-20 placements and climb actions; the Lady Lumbridge landing is from a revision 242 capture. The Wizards' Tower surface and basement are 6414 tiles apart, beyond the generic 6400-tile underground search. Each pair's up object offers Climb-up; down offers Climb-down.",
   "pairs": [
     {
+      "name": "Temple of Ikov ladder, Hemenster (the user's rev 243 capture TempleOfIkov ticks 538-549 and 1602-1608: down from 2677,3404 lands on 2677,9804, up from 2676,9805 on 2676,3405)",
+      "up": { "id": 17385, "x": 2677, "y": 9805, "z": 0 },
+      "down": { "id": 17384, "x": 2677, "y": 3405, "z": 0 },
+      "landing": { "x": 2676, "y": 3405, "z": 0 },
+      "downLanding": { "x": 2677, "y": 9804, "z": 0 }
+    },
+    {
       "name": "Lady Lumbridge's hold ladder, Port Sarim (Dragon Slayer I capture 20261106T101002 tick 2917: down from 3049,3208,1 lands on 3048,9640,1 in the hold, 6432 tiles north)",
       "up": { "id": 2592, "x": 3049, "y": 9640, "z": 1 },
       "down": { "id": 2590, "x": 3049, "y": 3208, "z": 1 },

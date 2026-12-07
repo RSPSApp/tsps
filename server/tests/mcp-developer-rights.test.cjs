@@ -65,3 +65,17 @@ test("without MCP the hooks leave every rank alone", () => {
   assert.equal(p.rights, PlayerRights.NONE);
   process.env.AGENT_MCP = "1";
 });
+
+test("a custom rank identity survives temporary MCP developer access", () => {
+  const p = player(PlayerRights.NONE);
+  p.rankId = 42;
+  p.getRankId = () => p.rankId;
+  p.setRankId = value => { p.rankId = value; p.rights = PlayerRights.NONE; };
+  const setRights = p.setRights;
+  p.setRights = value => { p.rankId = value.getId(); setRights(value); };
+  hooks.login({ player: p });
+  assert.equal(p.rights, PlayerRights.DEVELOPER);
+  hooks.logout({ player: p });
+  assert.equal(p.rankId, 42);
+  assert.equal(p.rights, PlayerRights.NONE);
+});

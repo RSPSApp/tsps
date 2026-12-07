@@ -1,0 +1,94 @@
+---
+quest: Temple of Ikov
+key: temple_of_ikov
+status: passed-with-issues
+tested: 2026-12-06
+tester: agent
+model: claude-opus-5-5
+commit: e931211a16
+cache: osrs-242_2026-11-03
+start: fresh
+travel: travel_to
+---
+
+# Temple of Ikov
+
+Reworked from the user's own revision 243 recording of a whole run on the Guardians' side (varp 26
+`ikov` 0 → 80, ticks 276-3173; cited below as "the capture"), with local recording 1002171
+(revision 242, the same branch) as a second sample. The Wiki decides where it states a value; the
+capture decides timing, presentation and wording the Wiki leaves out. Lucien's side (handing him the
+staff) was not recorded anywhere and follows the Wiki and Quest Helper.
+
+## What the capture shows
+
+- **Stages (varp 26):** 10 as Lucien's "Here is my pendant." line opens (tick 276); 20 when Search
+  finds the lever trap (1281); 30 on the safe Pull (1291); 40 when the Fire Warrior dies (1444); 50
+  at the end of Winelda's introduction (1493); 60 when she takes the roots and teleports the player
+  (1896); 70 on "Ok! I'll help!" to a Guardian (2506); 80 when Lucien dies (3173). Quest Helper keeps
+  Lucien's side at 60 until he gets the staff. Old saves are moved to these stages once, on login.
+- **Lucien (varbit 10753 `ikov_lucien_vis`):** two world NPCs, not private copies. The inn Lucien
+  (13645) shows as 13609 at 0; the house Lucien (13644) shows as 13608 (Talk-to) at 1 and 13607
+  (Talk-to, Attack) at 2; 3 hides both. Chatheads use the base ids. 1 at tick 1281, 2 at 2506, 3 at
+  3173.
+- **The start:** the skill check before the menu is a warning (statement box), not a refusal. The
+  pendant is given and the quest starts as "Here is my pendant." shows. A lost Pendant of Lucien is
+  replaced by Lucien ("Imbecile!" and an item box; Wiki transcript, not recorded): at the inn, and
+  from stage 20, once the inn Lucien is hidden, at his house (Wiki, Pendant of Lucien).
+- **Hemenster ladder (ticks 538-549, 1602-1608):** down from 2677,3404 lands on 2677,9804; up from
+  2676,9805 lands on 2676,3405.
+- **Double doors (ticks 657-658):** castledoubledoor 1521/1524 at 2645,9828-9829 swing west to
+  2644 with `door_open` (62) and stay open.
+- **Door of fear (94/95 at y 9815):** from the south without the worn Pendant of Lucien, a message
+  and a stumble back (anim 846); worn, a walk-over gate with `grate_open` (69), shut two ticks later.
+- **Fire Warrior (ticks 1353-1444):** camera move to 2641,9868,1000 and look at the door, then pan
+  to him as he arrives in smoke; his first line two ticks on, "Amitus" and the fire blast a tick
+  later, the knock-back at +6, the camera reset at +9. He casts nothing while the scene plays, nor
+  afterwards until the player attacks him or answers "A mighty hero!" (Wiki walkthrough; player's
+  attack 1370, first cast 1374; 1838 and 1842 in recording 1002171). Only
+  ice arrows hurt him; any other attack is refused with "Your puny weapons do nothing against me
+  human! ..." (tick 1431),
+  which also ends his attack (Wiki). Firing the last ice arrow brings it up the next tick (1430, 1431),
+  with no empty-quiver message; that arrow landing starts him again (hit 1432, cast 1434).
+- **Wall to the Guardians (ticks 1939-1943):** secretdoor2 1597 at 2643,9892, Push: inviswall on its
+  tile, inactivesecretdoor2 on the tile north, `scrape` (2410), the player steps over, the wall is
+  back two ticks later.
+- **Guardians (ticks 2213-2519):** the holy water line is a message box (2496); "The guardian has
+  given you a pendant." an objectbox with the pendant (2519), dropped on the floor when the
+  inventory is full (Wiki). After the quest (Wiki, not recorded) a Guardian replaces a helper's lost
+  pendant and attacks a player who sided with Lucien.
+- **Lucien's death (ticks 3164-3173):** counted from hitpoints 0 (T): his line at T+1, held with no
+  continue; at T+3 the smoke puff (animation 804, a smokepuff graphic on his tile and the smokepuff
+  area sound, range 10); gone, and the line continuable, at T+7; the quest completes at
+  T+9 without a continue.
+
+## Findings
+
+- **open** Live sends the Fire Warrior scene's first camera packets one tick before he appears;
+  ours sends them on the same tick.
+- **open** wgs_spyvis_draynor (varbit 10800) goes to 1 on completion (tick 3173) and shows While
+  Guthix Sleeps' Suspicious outsider in Draynor; tsps does not spawn him yet.
+- **open** An owner-only NPC's projectile is visible to bystanders (engine).
+- **open** The McGrubor's Wood shed door (ikov_shinykeydoor 99 at 2657,3496), where the temple's exit
+  ladder comes up, does nothing on Open. The shiny key should open it (Wiki), but no recording or
+  Wiki text gives its messages or open leaf. The shed's ladder (2659,3492) leads back down.
+- **open** The unsteady bridge stops a player above 0 kg at its edge; the Wiki's fall (20 damage)
+  isn't implemented, as no recording shows its landing or messages.
+
+## Runs
+
+Newest first. A rerun adds an entry; it never rewrites an older one.
+
+### 2026-12-06 · agent · claude-opus-5-5
+
+- **Start:** fresh account at the Flying Horse Inn with `::tele`, set up (levels, bow, light,
+  limpwurt roots) before the quest only.
+- **Route:** Guardians' side through the agent MCP: Hemenster ladder, boots, door of fear worn
+  and unworn, ice chests, lever and bracket, trapped lever (unsearched Pull into the pit, then
+  Search and Pull), Fire Warrior (two deaths, then killed with ice arrows), Winelda, the wall,
+  the Guardians (wrong branch, worn-pendant branch, then "Ok! I'll help!"), the exit ladder,
+  then Lucien killed with the Armadyl pendant.
+- **Result:** varp 26 10, 20, 30, 40, 50, 60, 70, 80 in order; 1 quest point, 10,500 Ranged and
+  8,000 Fletching XP once; stage, varbit 10753 and rewards kept across relogs mid-quest and after.
+  Clips of the Fire Warrior arrival, Winelda's teleport and Lucien's death looked right.
+- **Not checked:** Lucien's side, the full-bag Armadyl pendant hand-over and the lost Armadyl
+  pendant in game (both tested in code), post-quest talks to the Guardians and Winelda.

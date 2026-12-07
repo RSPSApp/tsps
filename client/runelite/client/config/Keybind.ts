@@ -96,9 +96,9 @@ export class Keybind {
     }
 
     /** Whether releasing this key ends the keybind (its key, or one of its modifier keys). */
-    releasedBy(event: { keyCode: number }): boolean {
+    releasedBy(event: KeybindEvent): boolean {
         if (this.equals(Keybind.NOT_SET)) return false;
-        if (this.keyCode !== VK_UNDEFINED) return event.keyCode === this.keyCode;
+        if (this.keyCode !== VK_UNDEFINED) return Keybind.fromEvent(event).keyCode === this.keyCode;
         const mask = MODIFIER_KEYS[event.keyCode];
         return mask !== undefined && (this.modifiers & mask) !== 0;
     }

@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 25 · ⚠️ passed with issues: 33 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 64 · untested: 62
+200 quests · ✅ passed: 25 · ⚠️ passed with issues: 34 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 63 · untested: 62
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -144,7 +144,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Shadows of Custodia](shadows-of-custodia/README.md) | ⚠️ passed with issues | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
 | [Sheep Herder](sheep-herder/README.md) | untested |  |  |  |  |
 | [Sheep Shearer](sheep-shearer/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
-| [Shield of Arrav](shield-of-arrav/README.md) | 🔁 needs recheck | 2026-11-03 | agent | claude-opus-5-5 | 7 |
+| [Shield of Arrav](shield-of-arrav/README.md) | ⚠️ passed with issues | 2026-12-07 | agent | claude-opus-5-5 |  |
 | [Shilo Village](shilo-village/README.md) | 🔁 needs recheck | 2026-11-16 | agent | claude-opus-5-5 |  |
 | [Sins of the Father](sins-of-the-father/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Skippy and the Mogres](skippy-and-the-mogres/README.md) | ⚠️ passed with issues | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |

@@ -9,8 +9,12 @@
 //   "Yes, it looks like I can...", one of his seven lectures over a fade, and "You are awarded
 //   <col=0090bc>{xp}</col> Sailing XP for sharing charting information from the entire ocean!"
 //   (rsprox 948: every owed bonus at once, 213,000), the owed variables back to 0.
-// His introduction hands a spyglass to a player without one in their inventory: "Charles thrusts a
-// spyglass into your hands." (rsprox 242, 20261105T101904). A full inventory drops it underfoot.
+// His first conversation hands a spyglass to a player without one in their inventory: "Charles
+// thrusts a spyglass into your hands." as an item box (rsprox 242, 20261105T101904, tick 760). Its
+// last line, "So, what specifically would you like to know about charting?", saves that the player
+// has met him and sets sailing_charting_tutor_met (762); later talks play his "Subsequent times"
+// transcript, which has no hand-out (Wiki). A full inventory drops the spyglass underfoot; a lost
+// one comes back from a boat's cargo hold (CargoHold.Sailing.js).
 const common = require("./Common.Charting");
 
 const NPC_CHARLES = 15151;
@@ -22,6 +26,11 @@ const FULL_LEVEL = 78;
 const FADE_BACK_TICKS = 2;
 const NAME = "Chartin' Charles McAtless";
 const ITEM_SPYGLASS = 31803;
+const MET_ATTRIBUTE = "sailing-charting:tutor-met";
+const FIRST_TIME = "standard-dialogue-first-time";
+const SUBSEQUENT = "standard-dialogue-subsequent-times";
+const MET_LINE = "So, what specifically would you like to know about charting?";
+const isCharles = (npcId) => npcId === NPC_CHARLES || npcId === NPC_TRAINING_FORM;
 
 /** His transcript's training branch: the condition steps and the lectures (message step ids). */
 const CONDITION = Object.freeze({ NOTHING: "dx41Cr", TOO_LOW: "CDpkRB", OWED: "jBl-4T", NO_SPYGLASS: "EjKWJ1" });
@@ -63,7 +72,7 @@ function claimable(player) {
 }
 
 function answerCondition({ player, npcId, stepId }) {
-  if (npcId !== NPC_CHARLES && npcId !== NPC_TRAINING_FORM && npcId !== 288) return null;
+  if (!isCharles(npcId) && npcId !== 288) return null;
   if (stepId === CONDITION.NO_SPYGLASS) return !player.getInventory().contains(ITEM_SPYGLASS);
   const claim = claimable(player);
   if (stepId === CONDITION.NOTHING) return !claim.owed;
@@ -82,6 +91,7 @@ function onLecture(event) {
 function onSpyglassHandout(event) {
   if (event.kind !== "message" || event.stepId !== SPYGLASS_HANDOUT || !event.player) return;
   const { player } = event;
+  event.box = { items: [ITEM_SPYGLASS] };
   if (player.getInventory().contains(ITEM_SPYGLASS)) return;
   player.getInventory().forceAdd(player, new (common.core().Item)(ITEM_SPYGLASS, 1));
 }
@@ -136,8 +146,26 @@ function getTraining({ player }) {
   return true;
 }
 
+/** His first conversation until the player has met him, then his later one. */
+function selectVariant({ player, npcId }) {
+  if (!player || !isCharles(npcId)) return null;
+  return player.getAttribute(MET_ATTRIBUTE) === true ? SUBSEQUENT : FIRST_TIME;
+}
+
+/** The first conversation's last line: the player has met him (rsprox 242, 20261105T101904, tick 762). */
+function onMetLine(request) {
+  if (!request.player || !isCharles(request.npcId) || request.text !== MET_LINE) return;
+  const { player } = request;
+  request.before = () => {
+    player.setAttribute(MET_ATTRIBUTE, true);
+    player.getPacketSender().sendVarbit(VARBIT_TUTOR_MET, 1);
+  };
+}
+
 function onLogin({ player }) {
-  if (common.progress(player).charted.length > 0) player.getPacketSender().sendVarbit(VARBIT_TUTOR_MET, 1);
+  if (player.getAttribute(MET_ATTRIBUTE) === true || common.progress(player).charted.length > 0) {
+    player.getPacketSender().sendVarbit(VARBIT_TUTOR_MET, 1);
+  }
 }
 
 function onCharted({ player }) {
@@ -146,9 +174,12 @@ function onCharted({ player }) {
 
 function attach(api) {
   common.init(api);
+  api.persistAttribute(MET_ATTRIBUTE, false);
+  api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", onLecture);
   api.onCustomEvent("npc-dialogue:action", onSpyglassHandout);
+  api.onCustomEvent("npc-dialogue:line", onMetLine);
   api.onCustomEvent("charting:complete", onCharted);
   api.onNpcInteraction(NAME, { "Get-training": getTraining });
   api.onPlayerLogin(onLogin);
@@ -160,3 +191,4 @@ module.exports.answerCondition = answerCondition;
 module.exports.getTraining = getTraining;
 module.exports.pay = pay;
 module.exports.onSpyglassHandout = onSpyglassHandout;
+module.exports.selectVariant = selectVariant;

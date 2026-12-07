@@ -7096,7 +7096,8 @@ test('Desert Treasure II starts the Vardorvis trail through Elissa, Barus, the b
     assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'), undefined, 'opening the menu is not accepting the lead');
     // rsprox 1703 [1563], 33620: the chapter moves on with Elissa's directions and Barus' botanist,
     // not the goodbyes after them.
-    const line = (npcId, text) => handlers.custom.get('npc-dialogue:line').forEach(h => h({ player, npcId, text }));
+    // The line event fires as the chain is built; `before` runs as the line shows.
+    const line = (npcId, text) => { const event = { player, npcId, text }; handlers.custom.get('npc-dialogue:line').forEach(h => h(event)); event.before?.(); };
     line(api.core.NpcIdentifiers.ELISSA, 'Great! Thanks for the help.');
     assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'), undefined, 'the goodbye is not the lead');
     line(api.core.NpcIdentifiers.ELISSA, "You'll find it in western Lovakengj. It's pretty hard to miss!");
@@ -7222,6 +7223,57 @@ test('DT2 Stranglewood infection rises by twice each Strangled hit, opens HUD 83
   } finally { Math.random = random; }
 });
 
+test('DT2 Stranglewood spawn varbit 15160 marks the landing, ruins and temple, and clears on leaving', () => {
+  const rig = dt2InfectionRig();
+  const move = (from, to) => { if (from) rig.infection.areaLeave(rig.player); if (to) rig.infection.areaEnter(rig.player, to === 'forest' ? undefined : { zone: to }); rig.tick(); };
+  move(null, 'forest');
+  assert.equal(rig.varbits.get(15160), 3, 'rsprox 1703 [1939]: 3 at the boat landing');
+  move('forest', 'ruins');
+  assert.equal(rig.varbits.get(15160), 2, 'rsprox 1703 [2041]: 2 at the ruins');
+  move('ruins', 'forest');
+  assert.equal(rig.varbits.get(15160), 2, 'it holds back in the forest');
+  move('forest', 'temple');
+  assert.equal(rig.varbits.get(15160), 1, 'rsprox 1703 [3023]: 1 at the temple');
+  move('temple', 'forest');
+  assert.equal(rig.varbits.get(15160), 1, 'rsprox 1703 [4164]: still 1 out of the temple');
+  move('forest', 'ruins');
+  assert.equal(rig.varbits.get(15160), 2, 'rsprox 1703 [4172]: 2 by the ruins again');
+  move('ruins', null);
+  assert.equal(rig.varbits.get(15160), 0, 'rsprox 1703 [4215]: 0 once out');
+  move(null, 'forest');
+  assert.equal(rig.varbits.get(15160), 3, 'the next boat trip starts at 3 again');
+});
+
+test('DT2 Stranglewood tendrils wake a nearby Strangled while walking the forest', () => {
+  const random = Math.random;
+  Math.random = () => 0;
+  try {
+    const rig = dt2InfectionRig();
+    const { api } = mockApi();
+    let walking = 0;
+    const said = [];
+    let attacked = null;
+    const npc = {
+      getId: () => 12271, getHitpoints: () => 30, getLocation: () => new api.core.Location(1153, 3440, 0),
+      getCombat: () => ({ getTarget: () => attacked, attack: t => { attacked = t; } }), forceChat: t => said.push(t),
+    };
+    Object.assign(rig.player, {
+      getMovementQueue: () => ({ reset() {}, size: () => walking }), getLocalNpcs: () => [npc],
+      getCombat: () => ({ getTarget: () => null }),
+    });
+    const area = rig.infection.createArea();
+    rig.setCycle(2600);
+    area.process(rig.player);
+    assert.equal(attacked, null, 'standing still wakes nothing');
+    walking = 3;
+    area.process(rig.player);
+    assert.equal(attacked, rig.player, 'rsprox 1703 [2619]: the Strangled attacks');
+    assert.deepEqual(said, ['<col=ff7373>!</col>']);
+    assert.ok(rig.messages.includes('<col=e00a19>You disturb some of the Strangler tendrils...</col>'));
+    assert.ok(rig.sounds.includes(1183));
+  } finally { Math.random = random; }
+});
+
 test('DT2 Stranglewood infection grips, then retreats at 100 to the last ingredient checkpoint', () => {
   const random = Math.random;
   try {
@@ -7280,7 +7332,10 @@ test('DT2 Dr Banikan follows from 28 with varp 447 and leaves behind a fade', ()
   const player = { getAttribute: k => attrs.get(k), setAttribute: (k, v) => attrs.set(k, v), getPacketSender: () => sender };
   let following = null;
   const banikan = { getIndex: () => 50544, setFollowing: t => { following = t; }, setMobileInteraction() {} };
-  opening.dialogueLine({ player, text: 'And on that note, we should take a look around.' });
+  const briefed = { player, text: 'And on that note, we should take a look around.' };
+  opening.dialogueLine(briefed);
+  assert.equal(following, null, 'the line event fires as the chain is built, before the line shows');
+  briefed.before();
   assert.equal(following, player);
   assert.equal(configs.get(447), 805881200, 'rsprox 1703 [1225]: 12296 << 16 | his index');
   const event = { player, stepId: 'T24jg_' };
@@ -7761,7 +7816,15 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
     interact(49494, 1153, 3443);
     assert.equal(counts.get(I.KORBAL_HERB), undefined, 'a full bag cannot collect the herb');
     freeSlots = 28;
+    // rsprox 1703 [2633]: the boar already standing by the herbs is the one that wakes.
+    let boarTarget = null;
+    const boar = { getId: () => 12289, getHitpoints: () => 40, getLocation: () => ({ getDistance: () => 5 }),
+      getCombat: () => ({ getTarget: () => boarTarget, attack: (t) => { boarTarget = t; } }), forceChat() {}, isRegistered: () => true };
+    p.getLocalNpcs = () => [boar];
+    const queued = queues.add.length;
     interact(49494, 1153, 3443);
+    assert.equal(queues.add.slice(queued).some((npc) => npc.id === 12289), false, 'no second boar beside the standing one');
+    delete p.getLocalNpcs;
     assert.equal(counts.get(I.KORBAL_HERB), 1);
     assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'), 11);
     freeSlots = 0;

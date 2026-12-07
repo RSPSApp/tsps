@@ -30,6 +30,20 @@
  *   restore and whether they deplete is not recorded, so ours restores it all, with no message.
  */
 const INFECTION_VARBIT = 15099;
+/**
+ * dt2_stranglewood_spawn (varp 3956 bits 2-3), the last part of the forest reached: 3 from the
+ * boat landing, 2 once at the ruins, 1 at the temple, and it holds when walking back out of the
+ * temple. 0 once out of the Stranglewood (rsprox 1703 [1939], [2041], [3023], [3139], [4172], [4215]).
+ */
+const SPAWN_VARBIT = 15160;
+const SPAWN_ZONE = { ruins: 2, temple: 1 };
+const SPAWN_LANDING = 3;
+const DISTURB_MESSAGE = "<col=e00a19>You disturb some of the Strangler tendrils...</col>";
+const DISTURB_SHOUT = "<col=ff7373>!</col>";
+const DISTURB_SOUND = 1183;
+const DISTURB_GAP = 15;
+const DISTURB_CHANCE = 1 / 20;
+const DISTURB_RANGE = 8;
 const LAST_RISE_VARP = 3952;
 const HUD_GROUP = 836;
 const HUD_UID = (161 << 16) | 8;
@@ -72,7 +86,7 @@ module.exports = function createInfection(api, ctx) {
   const cycle = () => api.core.World.getProcessCycle?.() ?? 0;
   const state = (p) => {
     let s = states.get(p);
-    if (!s) states.set(p, s = { value: 0, lastRise: -Infinity, shown: false, retreating: false });
+    if (!s) states.set(p, s = { value: 0, lastRise: -Infinity, shown: false, retreating: false, spawn: 0 });
     return s;
   };
 
@@ -111,14 +125,24 @@ module.exports = function createInfection(api, ctx) {
   // ------------------------------------------------------------------ the areas
 
   /** A Stranglewood area's postEnter: the HUD, unless a scene holds it (the ruins before the city). */
-  function areaEnter(p, { hidden = false } = {}) {
+  function setSpawn(p, value) {
+    const s = state(p);
+    if (s.spawn === value) return;
+    s.spawn = value;
+    p.getPacketSender().sendVarbit(SPAWN_VARBIT, value);
+  }
+
+  function areaEnter(p, { hidden = false, zone = "forest" } = {}) {
     inside.add(p);
+    setSpawn(p, SPAWN_ZONE[zone] ?? (state(p).spawn || SPAWN_LANDING));
     if (hidden) hideHud(p);
     else showHud(p);
   }
 
   function areaLeave(p) {
     inside.delete(p);
+    // Moving between the forest, the ruins and the temple leaves one area for another in the same tick.
+    nextTicks(p, 1, () => { if (!inside.has(p)) setSpawn(p, 0); });
     hideHud(p);
   }
 
@@ -130,6 +154,28 @@ module.exports = function createInfection(api, ctx) {
     }
     const s = state(p), now = cycle();
     if (s.value > 0 && !s.retreating && now % DECAY_PERIOD === 0 && now - s.lastRise >= DECAY_QUIET) set(p, s.value - DECAY);
+  }
+
+  /**
+   * The forest's tendrils: walking past them wakes a nearby Strangled, which shouts and attacks
+   * (rsprox 1703 [2619], [2658], [2697], [2712], [3460]: the message, sound 1183 and a red "!"
+   * overhead from a Strangled already standing nearby, which then fights). Before and after the serum.
+   * shortcut: the tendril tiles are not in the capture, so a walk wakes one by chance, at most every
+   * DISTURB_GAP ticks, as often as the capture's 10 wakes in about 400 ticks of walking.
+   */
+  function disturb(p) {
+    const s = state(p), now = cycle();
+    if (now - (s.lastDisturb ?? -Infinity) < DISTURB_GAP || (p.getMovementQueue?.()?.size?.() ?? 0) === 0) return;
+    if (p.getCombat?.()?.getTarget?.() || Math.random() >= DISTURB_CHANCE) return;
+    const here = p.getLocation();
+    const npc = (p.getLocalNpcs?.() ?? []).find((n) => STRANGLED_IDS.has(n?.getId?.()) && n.getHitpoints?.() > 0
+      && !n.getCombat?.()?.getTarget?.() && n.getLocation?.()?.getDistance?.(here) <= DISTURB_RANGE);
+    if (!npc) return;
+    s.lastDisturb = now;
+    p.sendMessage(DISTURB_MESSAGE);
+    p.getPacketSender().sendSound?.(DISTURB_SOUND, 0, 0);
+    npc.forceChat?.(DISTURB_SHOUT);
+    npc.getCombat?.()?.attack?.(p);
   }
 
   function inForest(location) {
@@ -231,13 +277,18 @@ module.exports = function createInfection(api, ctx) {
       getName() { return "The Stranglewood (infection)"; }
       postEnter(actor) { if (actor?.isPlayer?.()) areaEnter(actor.getAsPlayer?.() ?? actor); }
       postLeave(actor) { if (actor?.isPlayer?.()) areaLeave(actor.getAsPlayer?.() ?? actor); }
-      process(actor) { if (actor?.isPlayer?.()) process(actor.getAsPlayer?.() ?? actor); }
+      process(actor) {
+        if (!actor?.isPlayer?.()) return;
+        const p = actor.getAsPlayer?.() ?? actor;
+        process(p);
+        if (inChapter(p, "vardorvis")) disturb(p);
+      }
     }
     return new StranglewoodInfectionArea([new api.core.Boundary(BOUNDS[0], BOUNDS[1], BOUNDS[2], BOUNDS[3], 0)]);
   }
 
   return {
-    INFECTION_VARBIT, HUD_GROUP, CHECKPOINTS, SHRINE_LOCS, CHECKPOINT_ATTRIBUTE,
+    INFECTION_VARBIT, SPAWN_VARBIT, HUD_GROUP, CHECKPOINTS, SHRINE_LOCS, CHECKPOINT_ATTRIBUTE,
     createArea, areaEnter, areaLeave, process, hitResolved, rise, reset, setCheckpoint, inspectShrine,
     value: (p) => state(p).value, hudShown: (p) => state(p).shown,
   };

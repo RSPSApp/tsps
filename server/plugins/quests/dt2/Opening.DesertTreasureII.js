@@ -171,35 +171,44 @@ module.exports = function createOpening(api, ctx) {
     });
   }
 
-  /** dt2 values sent on dialogue lines (rsprox 1703 [981], [1000], [1029], [1225]). */
+  /**
+   * dt2 values sent on dialogue lines (rsprox 1703 [981], [1000], [1029], [1225], [1240], [1329], [1439]).
+   * A line event fires as the chain is built, ahead of the lines before it: `before` runs as the
+   * line itself shows.
+   */
   function dialogueLine(event) {
     const p = event.player;
     const text = event.text;
     if (!p) return;
+    const onShow = (action) => {
+      const previous = event.before;
+      event.before = () => { previous?.(); action(); };
+    };
     if (stage(p) === S.STARTED && text === "How about I look around while I think about it?") {
-      p.setAttribute(keys.ATTR_SMITH_INTRO, true); // 4 -> 6
-      syncNativeProgress(p);
+      onShow(() => { p.setAttribute(keys.ATTR_SMITH_INTRO, true); syncNativeProgress(p); }); // 4 -> 6
     } else if (stage(p) === S.DIG && text === "I think so. I suspect the information you seek can be found in the very place I'm searching for.") {
-      setStep(p, 16);
+      onShow(() => stage(p) === S.DIG && setStep(p, 16));
     } else if (stage(p) === S.DIG && text === "Good idea. What do you need me to do?") {
-      setStep(p, 18);
+      onShow(() => stage(p) === S.DIG && setStep(p, 18));
     } else if (stage(p) === S.GUARDIAN && text === "I'll go in first and make sure it's safe. I'll call you down when you're good to join me.") {
       event.after = () => setStep(p, 22);
     } else if (stage(p) === S.MACHINE && text === "And on that note, we should take a look around." && !p.getAttribute(keys.BANIKAN_BRIEFED)) {
-      p.setAttribute(keys.BANIKAN_BRIEFED, true); // 26 -> 28
-      p.getPacketSender().sendVarbit(BANIKAN_WAR_ROOM_VARBIT, 0);
-      syncNativeProgress(p);
-      banikanFollow(p, ctx.warRoomBanikan?.(p)); // rsprox 1703 [1225]
+      onShow(() => {
+        if (p.getAttribute(keys.BANIKAN_BRIEFED)) return;
+        p.setAttribute(keys.BANIKAN_BRIEFED, true); // 26 -> 28
+        p.getPacketSender().sendVarbit(BANIKAN_WAR_ROOM_VARBIT, 0);
+        syncNativeProgress(p);
+        banikanFollow(p, ctx.warRoomBanikan?.(p)); // rsprox 1703 [1225]
+      });
     } else if (stage(p) === S.MACHINE && text === "We'll need to power it up I guess. Let me see what I can do." && !p.getAttribute(keys.GOLEM_INSPECTED)) {
       // rsprox 1703 [1240]: 28 -> 30 with this line, the sixth of the golem's inspection.
-      p.setAttribute(keys.GOLEM_INSPECTED, true);
-      syncNativeProgress(p);
-    } else if (stage(p) === S.MACHINE && p.getAttribute(keys.GOLEM_SOLVED) && stepValue(p) !== 36
+      onShow(() => { p.setAttribute(keys.GOLEM_INSPECTED, true); syncNativeProgress(p); });
+    } else if (stage(p) === S.MACHINE && p.getAttribute(keys.GOLEM_SOLVED)
       && (text === "I guess you should do as it asks." || text === "Please specify a search term.")) {
-      setStep(p, 36); // rsprox 1703 [1329]: 34 -> 36
+      onShow(() => stepValue(p) !== 36 && setStep(p, 36)); // rsprox 1703 [1329]: 34 -> 36
     } else if (stage(p) === S.MACHINE && ctx.allNamesSearched?.(p)
       && text === "I'd appreciate that. Anyway, time to see if this golem has what I'm after as well...") {
-      setStep(p, 38); // rsprox 1703 [1439]: 36 -> 38
+      onShow(() => setStep(p, 38)); // rsprox 1703 [1439]: 36 -> 38
     }
   }
 

@@ -559,8 +559,13 @@ module.exports = function registerDesertTreasureII(api) {
   function kasondePoolDamage(p, orange, direct) {
     const damage = orange ? 10 + Math.floor(Math.random() * 11) : direct ? 35 + Math.floor(Math.random() * 6) : 6;
     p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED)]);
-    if (orange) for (const prayer of [16, 17, 18]) api.core.PrayerHandler.deactivatePrayer(p, prayer);
-    else api.core.CombatFactory.poisonEntity(p, 6, 2);
+    if (orange) {
+      // rsprox 1703 [4002]/[4008]: prayers drop, then a filterable red message.
+      const active = p.getPrayerActive?.();
+      const wasOn = [16, 17, 18].some((prayer) => (active ? active[prayer] : true));
+      for (const prayer of [16, 17, 18]) api.core.PrayerHandler.deactivatePrayer(p, prayer);
+      if (wasOn) p.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "<col=e00a19>Your protection prayers have been disabled!</col>");
+    } else api.core.CombatFactory.poisonEntity(p, 6, 2);
   }
   function processKasonde(area, p) {
     const boss = spawned.get(p)?.kasondeBoss;
@@ -1075,7 +1080,7 @@ module.exports = function registerDesertTreasureII(api) {
     // The infection HUD stays up in the temple (rsprox 1703 [3030]).
     postEnter(actor) {
       super.postEnter?.(actor);
-      if (actor?.isPlayer?.()) infection.areaEnter(actor.getAsPlayer());
+      if (actor?.isPlayer?.()) infection.areaEnter(actor.getAsPlayer(), { zone: "temple" });
     }
     postLeave(actor, logout) {
       if (actor?.isPlayer?.()) infection.areaLeave(actor.getAsPlayer());
@@ -2340,6 +2345,11 @@ module.exports = function registerDesertTreasureII(api) {
     if (!inChapter(p, "vardorvis") || Number(p.getAttribute(VARDORVIS_PROGRESS)) !== 6
       || p.getAttribute(STRANGLEWOOD_CITY_ENTERED) || ruinsStarted.has(p)) return;
     ruinsStarted.add(p);
+    // A player walking in to attack something would keep pathing after it and walk out of the
+    // scene (live moves them into a cutscene, rsprox 1703 [2043]): drop the target as well.
+    p.getCombat?.().reset?.();
+    p.setFollowing?.(null);
+    p.setMobileInteraction?.(null);
     p.getMovementQueue?.().reset?.();
     spawnSurfaceKasonde(p);
     talk(p, N.KASONDE, "carnifex-maximus-vardorvis-entering-the-stranglewood-ruins");
@@ -2351,7 +2361,7 @@ module.exports = function registerDesertTreasureII(api) {
       if (!actor.isPlayer()) return;
       const p = actor.getAsPlayer();
       enterStranglewoodRuins(p);
-      infection.areaEnter(p, { hidden: ruinsScenePending(p) });
+      infection.areaEnter(p, { hidden: ruinsScenePending(p), zone: "ruins" });
     }
     process(actor) {
       if (!actor.isPlayer()) return;
@@ -2474,6 +2484,27 @@ module.exports = function registerDesertTreasureII(api) {
     return true;
   }
 
+  /**
+   * The temple's Large doors (48725, 48724) are not there until Kasonde falls: live adds them at
+   * [4138] (rsprox 1703), and before that the player casts and walks through their row ([3031-3054],
+   * [3962-3968]). The copy is of the finished map, so take them out of it until then.
+   */
+  const TEMPLE_DOORS = [[48725, 7, 28], [48724, 8, 28]];
+  const KASONDE_DEFEATED_PROGRESS = 20;
+  function hideTempleDoors(p, area) {
+    if ((Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0) >= KASONDE_DEFEATED_PROGRESS) return;
+    area.hiddenDoors = [];
+    for (const [id, x, y] of TEMPLE_DOORS) {
+      const door = area.resolveObject?.(id, area.tile(x, y, 0));
+      if (!door) continue;
+      api.core.ObjectManager.deregister(door, true);
+      area.hiddenDoors.push(door);
+    }
+  }
+  function showTempleDoors(area) {
+    for (const door of area?.hiddenDoors ?? []) api.core.ObjectManager.register(door, true);
+    if (area) area.hiddenDoors = [];
+  }
   function enterStranglewoodTemple(p) {
     const current = p.getAttribute(ATTR_STRANGLEWOOD_TEMPLE);
     if (current instanceof StranglewoodTempleArea && !current.isDestroyed()) {
@@ -2485,6 +2516,7 @@ module.exports = function registerDesertTreasureII(api) {
     const area = new StranglewoodTempleArea(p.getUsername?.());
     area.enter(p);
     p.setAttribute(ATTR_STRANGLEWOOD_TEMPLE, area);
+    hideTempleDoors(p, area);
     p.moveTo(area.tile(6, 16, 0));
     if ((Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0) >= 13) {
       spawnTempleKasonde(p, area);
@@ -2511,6 +2543,7 @@ module.exports = function registerDesertTreasureII(api) {
     const area = new StranglewoodTempleArea(p.getUsername?.());
     area.enter(p);
     p.setAttribute(ATTR_STRANGLEWOOD_TEMPLE, area);
+    hideTempleDoors(p, area);
     p.moveTo(area.tile(local[0], local[1], 0));
     return { area, local };
   }
@@ -3753,15 +3786,19 @@ module.exports = function registerDesertTreasureII(api) {
     if (inChapter(event.player, "vardorvis")) {
       const progress = Number(event.player.getAttribute(VARDORVIS_PROGRESS)) || 0;
       // rsprox 1703 [1563] and 33620: the chapter moves on with these lines, not the goodbyes after them.
-      if (event.npcId === N.ELISSA && progress === 0 && event.text === "You'll find it in western Lovakengj. It's pretty hard to miss!") {
-        event.player.setAttribute(VARDORVIS_PROGRESS, 1);
-        syncNativeProgress(event.player);
-      }
+      // The line event fires as the chain is built: `before` sends them as the line shows.
+      const at = (from, to) => {
+        const previous = event.before;
+        event.before = () => {
+          previous?.();
+          if ((Number(event.player.getAttribute(VARDORVIS_PROGRESS)) || 0) !== from) return;
+          event.player.setAttribute(VARDORVIS_PROGRESS, to);
+          syncNativeProgress(event.player);
+        };
+      };
+      if (event.npcId === N.ELISSA && progress === 0 && event.text === "You'll find it in western Lovakengj. It's pretty hard to miss!") at(0, 1);
       if (event.npcId === N.BARUS && progress === 1
-        && event.text === "Some botanist I think. His name escapes me, but I think he lived just south of the Hosidius Estate Agent.") {
-        event.player.setAttribute(VARDORVIS_PROGRESS, 2);
-        syncNativeProgress(event.player);
-      }
+        && event.text === "Some botanist I think. His name escapes me, but I think he lived just south of the Hosidius Estate Agent.") at(1, 2);
       if (event.npcId === N.KASONDE && progress === 6 && event.text === "They'll be coming. We've got no chance up here. Head down below! Now!")
         event.after = () => event.player.setAttribute(VARDORVIS_PROGRESS, 7);
       if (event.npcId === N.KASONDE && progress === 7 && event.text === "What are you waiting for? They're coming! Quick, head down below!")
@@ -4313,6 +4350,18 @@ module.exports = function registerDesertTreasureII(api) {
 
   function handleLassarPlayerDeath({ player: p }) {
     if (!p) return;
+    // Dying in the Stranglewood clears the meter and its HUD, and the Kasonde fight's boss HUD.
+    infection.areaLeave(p);
+    infection.reset(p);
+    const temple = p.getAttribute(ATTR_STRANGLEWOOD_TEMPLE);
+    if (temple?.kasondeFight) {
+      for (const pool of temple.kasondeFight.pools ?? []) {
+        p.getPacketSender().sendObjectRemoval(pool.object);
+        api.core.ObjectManager.deregister(pool.object, false);
+      }
+      temple.kasondeFight = null;
+      api.emitCustomEvent("boss-hud:hide", { player: p });
+    }
     finale.handleDeath(p);
     if (stage(p) === S.FINALE && !p.getAttribute(FINAL_WIGHTS_COMPLETE)) {
       // Once the reveal's final dialogue action started the trial, deaths can
@@ -6321,6 +6370,7 @@ module.exports = function registerDesertTreasureII(api) {
         api.core.ObjectManager.deregister(pool.object, false);
       }
       if (area) area.kasondeFight = null;
+      if (area instanceof StranglewoodTempleArea && !area.isDestroyed()) showTempleDoors(area); // rsprox 1703 [4138]
       if (area instanceof StranglewoodTempleArea && !area.isDestroyed()) {
         const injured = api.core.NPC.create(N.KASONDE_9, area.tile(7, 16, 0));
         injured.setOwner?.(killer);

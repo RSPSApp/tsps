@@ -46,6 +46,7 @@ const KASONDE_CUTSCENE_STEP = "O69Wrh";
 /** The temple copy is 2 x 5 chunks: its top row of tiles. */
 const TEMPLE_TOP = 39;
 /** rsprox 1703 [2633], [2890]: the guards' overhead lines, in the npc say colour. */
+const AMBUSH_RANGE = 6;
 const AMBUSH = {
   herb: { npc: 12289, say: "<col=ff7373>Squeee!</col>", offset: [-1, -4] },
   berries: { npc: 12290, say: "<col=ff7373>Hiss!</col>", offset: [3, 0] },
@@ -248,7 +249,9 @@ module.exports = function createStranglewood(api, ctx) {
   function keyLine(event) {
     const p = event.player;
     if (!inChapter(p, "vardorvis") || progress(p) !== 18 || event.text !== "Then you leave me no choice...") return false;
-    setStep(p, 48);
+    // The line event fires as the chain is built; 48 goes out as the line shows.
+    const previous = event.before;
+    event.before = () => { previous?.(); setStep(p, 48); };
     return true;
   }
 
@@ -317,11 +320,19 @@ module.exports = function createStranglewood(api, ctx) {
     const key = `${which}Guard`;
     if (npcs[key]?.isRegistered?.() && npcs[key].getHitpoints?.() > 0) return;
     const { npc, say, offset } = AMBUSH[which];
-    const guard = api.core.NPC.create(npc, new api.core.Location(location.x + offset[0], location.y + offset[1], 0));
-    guard.setOwner?.(p);
-    guard.setOwnerOnly?.(true);
-    guard.__skipDefaultRespawn = true;
-    api.core.World.getAddNPCQueue().push(guard);
+    const at = new api.core.Location(location.x + offset[0], location.y + offset[1], 0);
+    // The world's own guard (npc-spawns: the boar at 1154,3444, the lynx at 1128,3321) when it is
+    // up and free, as live wakes the one standing there; one of our own only while it is down.
+    const standing = (p.getLocalNpcs?.() ?? []).find((n) => n?.getId?.() === npc && n.getHitpoints?.() > 0
+      && n.getLocation?.()?.getDistance?.(at) <= AMBUSH_RANGE && !n.getCombat?.()?.getTarget?.());
+    let guard = standing;
+    if (!guard) {
+      guard = api.core.NPC.create(npc, at);
+      guard.setOwner?.(p);
+      guard.setOwnerOnly?.(true);
+      guard.__skipDefaultRespawn = true;
+      api.core.World.getAddNPCQueue().push(guard);
+    }
     npcs[key] = guard;
     nextTicks(p, 1, () => {
       if (!guard.isRegistered?.()) return;

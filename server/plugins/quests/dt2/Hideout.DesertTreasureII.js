@@ -181,13 +181,16 @@ module.exports = function createHideout(api, ctx) {
     const original = replacing != null ? area.resolveObject?.(replacing, location) : null;
     if (original) ObjectManager.deregister(original, true);
     const object = new GameObject(id, location, 10, original?.getFace?.() ?? face, area);
+    object.__replaced = original ?? null;
     ObjectManager.register(object, true);
     area.defence.objects.push(object);
     return object;
   }
+  /** Takes a placed loc away, putting back the map's own loc it stood in for (a restart's full chests). */
   function removeObject(area, object) {
     if (!object) return;
     core().ObjectManager.deregister(object, true);
+    if (object.__replaced) core().ObjectManager.register(object.__replaced, true);
     const objects = area.defence.objects;
     const index = objects.indexOf(object);
     if (index >= 0) objects.splice(index, 1);
@@ -326,9 +329,10 @@ module.exports = function createHideout(api, ctx) {
       if (area.isDestroyed?.()) return;
       area.defended = true;
       p.sendMessage(LINES.retreat);
-      removeObject(area, d.ladder);
+      const mapLadder = d.ladder?.__replaced;
+      removeObject(area, d.ladder); // puts the map's own ladder back
       d.ladder = null;
-      placeObject(area, LADDER, LADDER_TILE, 1, null);
+      if (!mapLadder) placeObject(area, LADDER, LADDER_TILE, 1, null);
       sender(p).closeSubInterface?.(OVERLAY_ATMOSPHERE);
       // rsprox 1703 [2508]: dt2_stranglewood 20 -> 22.
       p.setAttribute(keys.VARDORVIS_PROGRESS, 9);
@@ -339,6 +343,7 @@ module.exports = function createHideout(api, ctx) {
   /** Kasonde fell: the defence starts over (Wiki). */
   function restart(p, area) {
     const d = area.defence;
+    sender(p).sendInterfaceRemoval?.(); // a lockpick left open on a chest that is about to reset
     for (const enemy of d.enemies) despawn(enemy);
     for (const barricade of d.barricades) despawn(barricade.npc);
     for (const object of [...d.objects]) if (object !== d.ladder) removeObject(area, object);

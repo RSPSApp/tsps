@@ -64,6 +64,7 @@ function advance(ticks) {
     }
   }
 }
+const catStrokes = [];
 Pets.register({
   core: { ItemIdentifiers, NpcIdentifiers, ItemDefinition, CacheDefinitions, PlayerDialogue, DialogueChainBuilder, Animation, CountdownTask, TaskManager: taskManager },
   getWorld: () => world,
@@ -79,6 +80,7 @@ Pets.register({
       collectionLogObtains.push(request);
       request.player.messages?.push?.(`[log ${request.itemId}${request.silent ? " silent" : ""}]`);
     }
+    if (name === "cat:stroked") catStrokes.push(request);
     // Stub the public diary query here; real service coverage is in chompy-pet-acquisition.
     if (name === "diary:is-reward-claimed") request.claimed = request.player.getAttribute("achievement-diaries:rewards")?.western?.includes("elite") === true;
   },
@@ -160,6 +162,7 @@ function createPlayer({ level = 99, xp = 13034431 } = {}) {
     getBank: () => ({ adds: () => true, contains: () => false }),
     getPacketSender: () => ({
       sendConfig() {},
+      sendVarbit() {},
       sendSoundEffect(id) { sounds.push(id); },
     }),
     getDialogueManager: () => ({ startDialogues: (chain) => dialogues.push(chain?.entry ?? null) }),
@@ -768,9 +771,17 @@ test("an adult cat's Interact menu has no Guess age, and Shoo away asks first (r
   assert.equal(prompt.title, "Interact with cat");
   assert.deepEqual(prompt.pairs.filter((_, index) => index % 2 === 0), ["Stroke", "Chase Vermin", "Shoo away"]);
 
-  // The stroke's attention clock (what the player sees is CatInteract's, tested natively).
-  assert.equal(Pets.__internals.strokeCat(player, npc), true);
+  // The Stroke option (CatInteract.stroke): an accepted stroke emits `cat:stroked` once, a refused one (the services
+  // refuse a cat of another stage) emits nothing. The attention clock is the services' own.
+  catStrokes.length = 0;
+  prompt.pairs[1](player);
+  assert.deepEqual(catStrokes.map(({ player: who, npcId }) => [who, npcId]), [[player, 1619]], "one stroke, one event");
   assert.ok(player.getAttribute("pets:cat").attentionAt > Date.now());
+  const state = player.getAttribute("pets:cat");
+  player.setAttribute("pets:cat", { ...state, stage: "kitten" }); // not this cat's stage: the services refuse
+  prompt.pairs[1](player);
+  assert.equal(catStrokes.length, 1, "a refused stroke is no event");
+  player.setAttribute("pets:cat", state);
 
   const shoo = prompt.pairs[5];
   shoo(player);

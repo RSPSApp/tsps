@@ -112,6 +112,8 @@ const PICKAXES = [
   { id: ItemIds.CRYSTAL_PICKAXE_INACTIVE_, key: "crystal", requiredLevel: 71, rank: 61, requiredAgility: 50, attemptIntervalTicks: 3, fastRollChance: 1 / 6, animation: new Animation(8347) },
   // The league's Echo pickaxe (Wiki): a crystal pickaxe with no requirement that always rolls every 2 ticks; `rank` places it above the crystal one.
   { id: ItemIds.ECHO_PICKAXE, key: "crystal", requiredLevel: 1, rank: 72, attemptIntervalTicks: 2, animation: new Animation(8347) },
+  // Trailblazer Reloaded's Infernal Gathering pickaxe (custom item 50004, Wiki): a crystal pickaxe, no requirement, a tick quicker.
+  { id: 50004, key: "crystal", requiredLevel: 1, rank: 72, attemptIntervalTicks: 2, animation: new Animation(8347) },
 ];
 
 /** Best first: by the level they need, a `rank` standing in for a tool whose requirement understates it. */
@@ -537,7 +539,19 @@ function answerRollInterval(request) {
   }
 }
 
+/**
+ * The best pickaxe the player can use. Content may swap the row ("mining:pickaxe-row" { player, pickaxe }: a
+ * league relic whose pickaxe mines at another pace), so every caller, whatever loop it paces, sees one row.
+ */
 function findBestPickaxe(player) {
+  const pickaxe = bestOwnedPickaxe(player);
+  if (!pickaxe) return pickaxe;
+  const request = { player, pickaxe };
+  pluginApi?.emitCustomEvent("mining:pickaxe-row", request);
+  return request.pickaxe;
+}
+
+function bestOwnedPickaxe(player) {
   const miningLevel = getMiningLevel(player);
   const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
   const weaponId = weapon ? weapon.getId() : -1;

@@ -1341,3 +1341,107 @@ test("Raging Echoes maps the deeds it shares with the other leagues (Puro-Puro c
     assert.deepEqual(overlay["5"][id], overlay["4"][id], `the same trigger as Trailblazer Reloaded's`);
   }
 });
+
+test("Raging Echoes: Talk to Hans, a Fortis Colosseum ring teleport and stroking a cat complete their tasks", () => {
+  worldLeague = 5;
+  const player = character("echoes-small");
+  worldLeague = 4;
+  assert.ok(catalog.leagues["5"].tasks.some((entry) => entry.id === "talk-to-hans"));
+  emit("npc:operated", { player, npc: {}, npcId: 3105, option: "talk-to" });
+  assert.ok(!completed(player).includes("talk-to-hans"), "the greeting is not the age");
+  emit("hans:age-told", { player });
+  emit("jewellery:teleport-arrival", { player, key: "dueling", label: "Fortis Colosseum" });
+  emit("cat:stroked", { player, npcId: 1619 });
+  for (const id of ["talk-to-hans", "teleport-to-the-fortis-colosseum", "stroke-your-cat"]) assert.ok(completed(player).includes(id), id);
+  const another = character("echoes-small-2");
+  emit("jewellery:teleport-arrival", { player: another, key: "dueling", label: "Duel Arena" });
+  assert.ok(!completed(another).includes("teleport-to-the-fortis-colosseum"));
+});
+
+test("Trailblazer League 2020: Slayer points, Bigger and Badder, a Dorgesh-Kaan diamond and Zahur's 1,000 potions", () => {
+  const Slayer = require("../plugins/skills/slayer/Data.Slayer");
+  Slayer.init({ core });
+  const names = [...Slayer.get().unlockByBit.values()].map((entry) => entry.name);
+  assert.ok(names.includes("Bigger and Badder"), `the shop entry's cache name: ${names.filter((name) => /bigg/i.test(name))}`);
+  worldLeague = 2;
+  const player = character("league2-small");
+  worldLeague = 4;
+  for (const id of ["earn-some-slayer-points", "unlock-bigger-and-badder", "steal-a-diamond-in-dorgesh-kaan-misthalin", "steal-a-diamond-in-dorgesh-kaan-asgarnia", "have-zahur-make-1-000-unfinished-potions-at-once"]) {
+    assert.ok(catalog.leagues["2"].tasks.some((entry) => entry.id === id), id);
+  }
+  emit("slayer:unlocked", { player, bit: 1, name: "Stop the Wyvern" });
+  assert.ok(!completed(player).includes("unlock-bigger-and-badder"));
+  emit("slayer:unlocked", { player, bit: 2, name: "Bigger and Badder" });
+  emit("slayer:points-earned", { player, points: 10 });
+  emit("thieving:dorgesh-chest-looted", { player, itemId: core.ItemIdentifiers.UNCUT_DIAMOND });
+  emit("zahur:unfinished-made", { player, amount: 600 });
+  emit("zahur:unfinished-made", { player, amount: 400 });
+  assert.ok(!completed(player).includes("have-zahur-make-1-000-unfinished-potions-at-once"), "two visits do not add up: 'in one go'");
+  emit("zahur:unfinished-made", { player, amount: 1000 });
+  for (const id of ["earn-some-slayer-points", "unlock-bigger-and-badder", "steal-a-diamond-in-dorgesh-kaan-misthalin", "steal-a-diamond-in-dorgesh-kaan-asgarnia", "have-zahur-make-1-000-unfinished-potions-at-once"]) {
+    assert.ok(completed(player).includes(id), id);
+  }
+});
+
+test("Trailblazer League 2020: the Theatre of Blood timed tasks need the challenge time and three players or fewer", () => {
+  worldLeague = 2;
+  const player = character("league2-tob");
+  worldLeague = 4;
+  emit("tob:completed", { player, mode: "normal", deaths: 0, ticks: 2001, size: 3 });
+  emit("tob:completed", { player, mode: "normal", deaths: 0, ticks: 1900, size: 4 });
+  assert.ok(!completed(player).includes("complete-the-theatre-of-blood-in-20-00"), "too slow, then too many players");
+  emit("tob:completed", { player, mode: "normal", deaths: 0, ticks: 2000, size: 3 });
+  assert.ok(completed(player).includes("complete-the-theatre-of-blood-in-20-00"));
+  assert.ok(!completed(player).includes("complete-the-theatre-of-blood-in-16-00"));
+  emit("tob:completed", { player, mode: "normal", deaths: 1, ticks: 1599, size: 1 });
+  assert.ok(completed(player).includes("complete-the-theatre-of-blood-in-16-00"));
+});
+
+test("Trailblazer League 2020: Defeat the Nightmare in 3:00 needs the kill time and five players or fewer, not Phosani's", () => {
+  worldLeague = 2;
+  const player = character("league2-nightmare");
+  worldLeague = 4;
+  emit("nightmare:killed", { player, phosani: false, ticks: 301, team: 2 });
+  emit("nightmare:killed", { player, phosani: false, ticks: 250, team: 6 });
+  emit("nightmare:killed", { player, phosani: true, ticks: 200, team: 1 });
+  assert.ok(!completed(player).includes("defeat-the-nightmare-in-3-00"));
+  emit("nightmare:killed", { player, phosani: false, ticks: 300, team: 5 });
+  assert.ok(completed(player).includes("defeat-the-nightmare-in-3-00"));
+});
+
+test("Trailblazer League 2020: level 5 in every Barbarian Assault role waits for the lowest role", () => {
+  worldLeague = 2;
+  const player = character("league2-ba");
+  worldLeague = 4;
+  emit("barbarian-assault:role-levelled", { player, role: "ATTACKER", level: 5, lowest: 4 });
+  assert.ok(!completed(player).includes("reach-level-5-in-every-barbarian-assault-role"));
+  emit("barbarian-assault:role-levelled", { player, role: "HEALER", level: 5, lowest: 5 });
+  assert.ok(completed(player).includes("reach-level-5-in-every-barbarian-assault-role"));
+});
+
+test("Trailblazer League 2020: 50 red chinchompas count in Kandarin only", (t) => {
+  const answers = custom["league:area-at"];
+  let area = 5;
+  custom["league:area-at"] = [(query) => { query.area = area; }];
+  t.after(() => { custom["league:area-at"] = answers; });
+  worldLeague = 2;
+  const player = character("league2-chins");
+  worldLeague = 4;
+  const catchOne = () => emit("hunter:success", { player, method: "box", npcId: npcId("Carnivorous chinchompa") });
+  for (let i = 0; i < 50; i++) catchOne();
+  assert.ok(!completed(player).includes("catch-50-red-chinchompas-in-kandarin"), "none counted outside Kandarin");
+  area = 4;
+  for (let i = 0; i < 49; i++) catchOne();
+  assert.ok(!completed(player).includes("catch-50-red-chinchompas-in-kandarin"));
+  catchOne();
+  assert.ok(completed(player).includes("catch-50-red-chinchompas-in-kandarin"));
+});
+
+test("the Zanaris advanced jutting wall completes 'Take the Advanced Shortcut to the Cosmic Altar'; the medium one does not (Trailblazer Reloaded)", () => {
+  const walker = character("cosmicshortcut");
+  const cross = (shortcut) => { for (const handler of custom["agility:obstacle"] ?? []) handler({ player: walker, objectId: 17002, shortcut, location: { x: 2400, y: 4404, z: 0 } }); };
+  cross("Jutting wall (Zanaris, medium)");
+  assert.ok(!completed(walker).includes("take-the-advanced-shortcut-to-the-cosmic-altar"));
+  cross("Jutting wall (Zanaris, advanced)");
+  assert.ok(completed(walker).includes("take-the-advanced-shortcut-to-the-cosmic-altar"));
+});

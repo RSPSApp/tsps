@@ -1,7 +1,8 @@
 /**
- * Raging Echoes' tutor, the Sage (data/league-relics.json, league 5 `sage`): the Wiki's "The Sage (Raging
- * Echoes League)" stood in the Lumbridge Castle courtyard on League worlds and gave back the items the
- * character's relics hand out. A world running Raging Echoes spawns it; the cache's NPC (14144) has only
+ * Raging Echoes' and Trailblazer Reloaded's tutor, the Sage (data/league-relics.json, league 5 and 4 `sage`): the
+ * Wiki's "The Sage (Raging Echoes League)" and "(Trailblazer Reloaded League)" stood in the Lumbridge Castle
+ * courtyard on League worlds and gave back the items the character's relics hand out (Reloaded's also the
+ * Dramen staff and the crystal of memories: the data's `items`). A world running either spawns it; the cache's NPC (14144) has only
  * Talk-to (the Sage was removed in January 2025), so Collect-items is the first choice of Talk-to here,
  * the other being the Sage's own transcript. What is owed is Collect's `owed`: each item the character's
  * relics hand out that it owns none of, carried, worn or banked, as many as the inventory takes.
@@ -11,36 +12,40 @@ const Collect = require("./Collect.LeagueRelics");
 
 const LEAGUE_TYPE_CONFIG = "league:type";
 
-function config() {
-  return Common.data.leagues["5"]?.sage ?? null;
+/** A league's Sage (data `sage`), or null when it has none. */
+function config(type) {
+  return Common.data.leagues[String(type)]?.sage ?? null;
 }
 
 function isSage(npcId) {
-  return config() !== null && Number(npcId) === config().npc;
+  return [4, 5].some((type) => config(type) !== null && Number(npcId) === config(type).npc);
 }
 
-/** The Raging Echoes character talking to the Sage (league 5 only). */
+/** A league 4 or 5 character talking to its league's Sage. */
 function eligible(player, npcId) {
-  return isSage(npcId) && Common.leagueOf(player) === 5;
+  const type = Common.leagueOf(player);
+  return config(type) !== null && Number(npcId) === config(type).npc;
 }
 
-/** A world running Raging Echoes (plugin config `league:type` 5) has the Sage in Lumbridge. */
+/** A world running Raging Echoes or Trailblazer Reloaded (plugin config `league:type`) has the Sage in Lumbridge. */
 function spawn() {
-  if (!config() || Number(Common.api.getPluginConfig(LEAGUE_TYPE_CONFIG, 0)) !== 5) return;
-  const [x, y, z] = config().spawn;
-  Common.api.spawnNpc({ id: config().npc, x, y, z, wanderRadius: 0 });
+  const type = Number(Common.api.getPluginConfig(LEAGUE_TYPE_CONFIG, 0));
+  if (!config(type)) return;
+  const [x, y, z] = config(type).spawn;
+  Common.api.spawnNpc({ id: config(type).npc, x, y, z, wanderRadius: 0 });
 }
 
 function say(player, text) {
   const { DialogueChainBuilder, NpcDialogue } = Common.core;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, config().npc, text)));
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, config(Common.leagueOf(player)).npc, text)));
 }
 
 /** Hands over what is owed and fits, once each (a second ask finds the items owned). */
 function handOver(player) {
   const { DialogueChainBuilder, StatementDialogue, ItemStatementDialogue } = Common.core;
-  const messages = config().messages;
-  const items = Collect.owed(player, 5);
+  const type = Common.leagueOf(player);
+  const messages = config(type).messages;
+  const items = Collect.owed(player, type);
   if (items.length === 0) return say(player, messages.nothing);
   const inventory = player.getInventory();
   const given = [];
@@ -70,7 +75,7 @@ function talk({ player, npc, npcId }) {
     if (option === 1) return handOver(player);
     player.getPacketSender().sendInterfaceRemoval();
     Common.api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: "standard-dialogue", handled: false });
-  } }, config().messages.ask, "Talk.");
+  } }, config(Common.leagueOf(player)).messages.ask, "Talk.");
   manager.startDialogues(new DialogueChainBuilder().add(menu));
   return true;
 }

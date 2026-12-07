@@ -180,7 +180,7 @@ function leaveLair({ player, objectId }) {
 }
 
 /** The Key Master's transcript asks whether the player has a hellhound or Cerberus task. */
-const KEY_MASTER_CONDITIONS = { "eLHU2R": false, "2429x7": true };
+const KEY_MASTER_CONDITIONS = { "DoOeSZ": false, "CspKCd": true };
 
 function keyMasterCondition(event) {
   if (!(event.stepId in KEY_MASTER_CONDITIONS)) return null;

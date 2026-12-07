@@ -14,7 +14,7 @@
  *
  * The roll is kept (OFFER_ATTRIBUTE) until a task is assigned (picked, or got any other way), so closing the menu, cancelling the
  * count or talking again offers the same tasks; another master rolls his own. Picking asks for the
- * count; one outside the range assigns nothing and says so. The task is then set as the master
+ * count (or, with `amount: "master"`, none: the master rolls the count as for an ordinary assignment); one outside the range assigns nothing and says so. The task is then set as the master
  * would set it (Tasks.assignPicked: Konar's area, streaks, boss task) and the master says its line.
  *
  * Ours: no Leagues VI recording shows the relic's choice. The cache keeps it in Mortimer's
@@ -31,6 +31,10 @@ const OFFER_ATTRIBUTE = "slayer:offered-tasks";
 /** The NPC the player talked to, for the line after the pick (not saved). */
 const NPC_ATTRIBUTE = "slayer:offer-npc";
 const MENU_TITLE = "Choose a Slayer task";
+/** `slayer:task-offer` `amount` meaning the player picks only the task; the master's own count is rolled. */
+const MASTER_AMOUNT = "master";
+/** The chatbox prompt shows at most five options; longer lists page on the last one ("More..."). */
+const PROMPT_PAGE_SIZE = 5;
 
 let api = null;
 let core = null;
@@ -45,6 +49,7 @@ function offerFor(player, master) {
   if (!player || !master || master.id === Data.MORTIMER) return null;
   const request = { player, master: master.id, wilderness: master.wilderness === true, choices: 0, amount: null, boss: false, bossAllowed: null };
   api.emitCustomEvent("slayer:task-offer", request);
+  if (request.choices > 0 && request.amount === MASTER_AMOUNT) return request;
   const { min, max } = request.amount ?? {};
   if (!(request.choices > 0) || !Number.isInteger(min) || !Number.isInteger(max) || min < 1 || max < min) return null;
   return request;
@@ -118,15 +123,34 @@ function open(player, master, npcId = null, random = Math.random) {
     say(player, `${master.names[0]} was unable to give you a Slayer task. Please try again later.`);
     return true;
   }
-  const options = choices.flatMap((choice) => [label(choice), () => pick(player, master, choice)]);
-  api.sendMultiChatboxPrompt(player, MENU_TITLE, ...options);
+  showChoices(player, master, choices);
   return true;
+}
+
+/** The menu, five rows at a time: the last row of a full page is "More..." for the next. */
+function showChoices(player, master, choices, from = 0) {
+  const rest = choices.slice(from);
+  const paged = rest.length > PROMPT_PAGE_SIZE;
+  const shown = paged ? rest.slice(0, PROMPT_PAGE_SIZE - 1) : rest;
+  const options = shown.flatMap((choice) => [label(choice), () => pick(player, master, choice)]);
+  if (paged) options.push("More...", () => showChoices(player, master, choices, from + PROMPT_PAGE_SIZE - 1));
+  if (api.sendMultiChatboxPrompt(player, MENU_TITLE, ...options) === false) {
+    // A refused menu must not eat the master's assignment: fall back to his own.
+    clear(player);
+    const result = Tasks.assign(player, master);
+    say(player, result.line ?? result.refused);
+  }
 }
 
 /** A menu pick: ask how many, then set the task (or say why not). */
 function pick(player, master, choice) {
   const offer = offerFor(player, master);
   if (!offer || Tasks.current(player) || !stored(player).includes(choice) || !entryFor(player, master, choice)) return;
+  if (offer.amount === MASTER_AMOUNT) {
+    clear(player);
+    say(player, Tasks.assignPicked(player, master, entryFor(player, master, choice), choice.boss, null));
+    return;
+  }
   const { min, max } = offer.amount;
   // acceptsZero/acceptsNegative: 0 or less is out of range and says so, which the client's amount packet would otherwise drop.
   player.setEnteredAmountAction({ acceptsZero: true, acceptsNegative: true, execute: (count) => chosenAmount(player, master, choice, count) });
@@ -138,6 +162,7 @@ function chosenAmount(player, master, choice, count) {
   if (!offer || Tasks.current(player) || !stored(player).includes(choice)) return;
   const entry = entryFor(player, master, choice);
   if (!entry) return;
+  if (offer.amount === MASTER_AMOUNT) return;
   const { min, max } = offer.amount;
   const amount = Math.floor(Number(count));
   if (!Number.isInteger(amount) || amount < min || amount > max) {

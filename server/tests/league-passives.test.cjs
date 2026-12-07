@@ -425,6 +425,25 @@ test("minigame points: only the minigames the passive lists are multiplied; the 
   for (const minigame of ["wintertodt", "tempoross", "forestry", "last-man-standing", "motherlode-mine"]) assert.equal(points(tr2, minigame), 10, minigame);
 });
 
+test("minigame boosts beyond the points: chances, molch pearls, queen kills, favour, Trouble Brewing and the chompy count", () => {
+  const tr2 = character("tr2c", "league", 2);
+  const points = (player, minigame) => ask("minigame:points", { player, minigame, points: 10 }).points;
+  for (const minigame of ["aerial-fishing", "barbarian-assault-queen-kills", "guardians-of-the-rift-pearls", "tai-bwo-wannai-cleanup-favour", "trouble-brewing"]) {
+    assert.equal(points(tr2, minigame), 30, minigame);
+  }
+  assert.equal(points(character("re4v", "league", 4, ECHOES), "vale-totems"), 10, "the Vale offerings are Demonic Pacts' alone");
+  const chance = (player, minigame, kind) => ask("minigame:chance", { player, minigame, kind, multiplier: 1 }).multiplier;
+  for (const [minigame, kind] of [["motherlode-mine", "golden-nugget"], ["fossil-island", "fossil"], ["mining-guild", "unidentified-minerals"], ["rogues-den", "lobby-safe"]]) {
+    assert.equal(chance(tr2, minigame, kind), 3, `${minigame}:${kind}`);
+    assert.equal(chance(character("tr7c", "league", 7), minigame, kind), 8);
+    assert.equal(chance(character("tr1c", "league", 1), minigame, kind), 1, "below the first boost");
+    assert.equal(chance(character("mainc", "main"), minigame, kind), 1);
+  }
+  assert.equal(chance(tr2, "motherlode-mine", "other"), 1, "only the listed finds");
+  const kills = (player) => ask("big-chompy-bird-hunting:kill-credit", { player, kills: 1 }).kills;
+  assert.deepEqual([kills(tr2), kills(character("tr5k", "league", 5)), kills(character("tr1k", "league", 1)), kills(character("mainK", "main"))], [3, 5, 1, 1]);
+});
+
 test("boosted drops: a revenant kill's uniques and Raging Echoes' ancient artefacts, by the revenant's name", () => {
   const Drops = require("../plugins/npcs/revenants/Drops.Revenants");
   const Revenants = require("../plugins/npcs/revenants/Common.Revenants");

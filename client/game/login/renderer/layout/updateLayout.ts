@@ -58,6 +58,7 @@ export function updateLayout(
             drawSurfaceHeight,
             safeSurfaceScale,
             layoutScale,
+            host.readMobileLoginViewportMetrics(),
         );
         if (mobileFocusTransform) {
             renderScale = mobileFocusTransform.renderScale;

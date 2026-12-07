@@ -1452,3 +1452,11 @@ test("spending a blood essence's last charge completes 'Fully deplete a Blood Es
   emit("runecrafting:blood-essence-depleted", { player });
   assert.ok(completed(player).includes("fully-deplete-a-blood-essence"));
 });
+
+test("reading the prayer book near a lectern completes 'Read a prayer book near a lectern'; away from one it does not (Trailblazer Reloaded)", () => {
+  const player = character("lecternread");
+  emit("prayer-book:read", { player, nearLectern: false });
+  assert.ok(!completed(player).includes("read-a-prayer-book-near-a-lectern"));
+  emit("prayer-book:read", { player, nearLectern: true });
+  assert.ok(completed(player).includes("read-a-prayer-book-near-a-lectern"));
+});

@@ -980,6 +980,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   }
   function handleDeath(player) {
     lockpicking.cancel(player);
+    leaveHornRoom(player); // dt2_hornroom clears as the player leaves the vault
   }
   function handleLogout(player) {
     lockpicking.cancel(player);

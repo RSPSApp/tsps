@@ -261,15 +261,17 @@ function createJournal(q) {
       const untouched = q.CHAPTER_KEYS.some((key) => !q.chapterPlaced(p, key) && q.chapterValue(p, key) <= q.CHAPTER_UNLOCKED);
       return join([untouched ? { lines: [...opening, ...CHAPTERS_OPEN] } : opening, ...chapterBlocks(p)]);
     }
-    // The finale and completion: everything before is struck (Ours past t16775).
+    // The finale and completion: everything before is struck (Ours past t16775). Only three
+    // medallions reach the statues; Smith takes the fourth, so it is never "returned".
+    const placed = q.placementOrder(p).slice(0, 3);
     const history = [
       ...opening,
-      ...q.placementOrder(p).flatMap((key, index) => [
+      ...placed.flatMap((key, index) => [
         ...struck(CHAPTER_RECOVERED[key]),
         ...(index === 0 ? struck(FIRST_MEETING) : []),
         `<str>${RETURNED[index]}`,
       ]),
-      ...q.CHAPTER_KEYS.filter((key) => !q.placementOrder(p).includes(key)).flatMap((key) => struck(CHAPTER_RECOVERED[key])),
+      ...q.CHAPTER_KEYS.filter((key) => !placed.includes(key)).flatMap((key) => struck(CHAPTER_RECOVERED[key])),
       ...struck(CAPTURED_DONE),
     ];
     if (s >= S.COMPLETE) return [...history, "", "<col=ff0000>QUEST COMPLETE!</col>"];

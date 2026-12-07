@@ -2033,11 +2033,15 @@ module.exports = function registerDesertTreasureII(api) {
       return clone;
     }).filter(Boolean);
     clones.forEach(clone => { clone.__dt2FinalWightClone = true; clone.__dt2KetlaClone = true; });
-    const previousClones = (boss.__dt2FinalWightActors ?? []).filter(actor => actor.isRegistered?.() && actor.getHitpoints?.() > 0);
-    boss.__dt2FinalWightActors = [...previousClones, ...clones];
+    // A new batch replaces the last one rather than piling up on the same tiles.
+    const remove = api.core.World.getRemoveNPCQueue();
+    for (const old of boss.__dt2FinalWightActors ?? []) {
+      if (old?.__dt2KetlaClone && old.isRegistered?.() && !remove.includes(old)) remove.push(old);
+    }
+    boss.__dt2FinalWightActors = clones;
     const owned = spawned.get(player) ?? {};
     spawned.set(player, owned);
-    owned.finalWightClones = [...(owned.finalWightClones ?? []).filter(actor => actor.isRegistered?.() && actor.getHitpoints?.() > 0), ...clones];
+    owned.finalWightClones = [...(owned.finalWightClones ?? []).filter(actor => !actor.__dt2KetlaClone && actor.isRegistered?.() && actor.getHitpoints?.() > 0), ...clones];
     boss.__dt2KetlaBatch = { shots: 0, postCloneAutos: 0 };
   }
   function cloneBetween(boss, player, clone) {
@@ -2142,8 +2146,11 @@ module.exports = function registerDesertTreasureII(api) {
         if (p?.x === shot.x && p.y === shot.y && p.z === shot.z) {
           finalWightGraphic(player, 2539, finalWightTile(area, shot.x, shot.y));
           finalWightDamage(player, 30);
-          if (!player.isPoisoned?.()) player.setPoisonDamage?.(4);
-          player.sendMessage("You have been poisoned!"); // rsprox 1703 t17618
+          // rsprox 1703 t17618: the line once, as the poison takes hold.
+          if (!player.isPoisoned?.()) {
+            player.setPoisonDamage?.(4);
+            player.sendMessage("You have been poisoned!");
+          }
         }
         if (shot.last) {
           boss.__dt2FinalWightNextRanged = true;
@@ -2154,10 +2161,8 @@ module.exports = function registerDesertTreasureII(api) {
       }
       boss.__dt2FinalWightPending = boss.__dt2FinalWightPending.filter(shot => shot.due > 0);
       const p = finalWightLocation(player);
-      if (p && ((smoke?.until > 0 && p.x === smoke.x && p.y === smoke.y)
-        || (pink?.until > 0 && p.x === pink.x && p.y === pink.y))) {
-        finalWightDamage(player, 10);
-      }
+      // Wiki: only the pink smoke hurts; the white smoke is where the Assassin is lured.
+      if (p && pink?.until > 0 && p.x === pink.x && p.y === pink.y) finalWightDamage(player, 10);
       const b = finalWightLocation(boss);
       if (pink?.until > 0 && b?.x === pink.x && b.y === pink.y) boss.setHitpoints?.(Math.min(boss.getMaxHitpoints?.() ?? 200, boss.getHitpoints() + 25));
     } else if (boss.__dt2FinalWight === 1) {
@@ -4391,7 +4396,8 @@ module.exports = function registerDesertTreasureII(api) {
       p.setAttribute("desert-treasure-ii:final-cutscene-started", revealComplete);
       p.setAttribute(FINAL_WIGHT_INDEX, 0);
       p.setAttribute(FINAL_WIGHTS_STARTED, false);
-      p.sendMessage("You are returned to the Ancient Vault. Sliske's wight trial will restart when you enter again.");
+      // shortcut: 1703 has no death here; the player respawns as usual and the trial restarts on the
+      // next entry, with no line of ours (the old one claimed a return to the vault that never happens).
       return;
     }
     if (!inChapter(p, "whisperer")) return;
@@ -5681,6 +5687,13 @@ module.exports = function registerDesertTreasureII(api) {
       if (missingQuest) return p.sendMessage(`You must complete ${missingQuest.replaceAll("_", " ")} first.`);
       // rsprox 1703: the start prompt, then the door's message box before the vault fades in.
       api.sendMultiChatboxPrompt(p, `Start the ${PAGE} quest?`, "Yes.", () => startAtVaultDoor(p), "No.", () => {});
+      return true;
+    }
+    // After the quest the vault stays open, its statues holding the medallions (rsprox 1827, 3168);
+    // Smith is gone with the last one.
+    if (s >= S.COMPLETE && [O.VAULT_DOOR_2, O.VAULT_DOOR_3].includes(objectId)
+      && !vaultTile && Math.abs(location.x - 3511) <= 4 && Math.abs(location.y - 2970) <= 4) {
+      enterVault(p, { scene: true });
       return true;
     }
     if (s >= S.STARTED && s < S.COMPLETE && [O.VAULT_DOOR_2, O.VAULT_DOOR_3].includes(objectId)

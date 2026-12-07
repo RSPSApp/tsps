@@ -172,4 +172,8 @@ test('DT2 journal ends on QUEST COMPLETE after the whole story', () => {
   const lines = journal({ stage: S.COMPLETE, placed: ['vardorvis', 'leviathan', 'sucellus'] });
   assert.equal(lines[lines.length - 1], '<col=ff0000>QUEST COMPLETE!</col>');
   assert.ok(lines.includes("<str>I followed The Whisperer's trail and it led me to the Lassar"));
+  // The finale records Smith's medallion as a fourth placement; it was never returned.
+  const taken = journal({ stage: S.COMPLETE, placed: ['vardorvis', 'leviathan', 'sucellus', 'whisperer'] });
+  assert.equal(taken.some((line) => line.includes('fourth Medallion')), false);
+  assert.ok(taken.includes("<str>I followed The Whisperer's trail and it led me to the Lassar"));
 });

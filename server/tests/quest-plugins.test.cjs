@@ -8347,6 +8347,13 @@ test('Desert Treasure II requires each medallion on its matching Vault statue an
   assert.equal(varbits.get(14862), 54);
   assert.equal(varbits.get(15132), 1);
   assert.equal(boxes.length, 1, 'the medallion shows in an objectbox');
+  // After the quest the vault still opens (rsprox 1827, 3168), with Smith gone.
+  attrs.set('desert-treasure-ii:ancient-vault', null);
+  quest.setStage(p, 12);
+  assert.equal(objectHooks[0]({ player: p, objectId: O.VAULT_DOOR_2, location: { x: 3511, y: 2970, z: 0 } }), true);
+  const after = attrs.get('desert-treasure-ii:ancient-vault');
+  assert.ok(after, 'the completed quest enters the vault');
+  assert.equal(after.entities.some((npc) => npc.id === 12291 || npc.id === 12292), false, 'no Smith after his betrayal');
 });
 
 /** The finale's scenes run on the shared TaskManager: drop tasks other tests left behind, so one that throws cannot stall them. */
@@ -9420,9 +9427,12 @@ test('Desert Treasure II final wights expose their distinct smoke, clone, vial a
     const nextCloneCount = queue.filter(npc => npc.id === 12330 && npc.owner === p).length;
     assert.ok([4, 5].includes(nextCloneCount - previousCloneCount),
       'the next clone batch waits for Ketla to complete two new ordinary autos');
-    const oldClone = clones.find(clone => clone.hp > 0);
-    assert.ok(oldClone, 'unhit clones remain in the chamber between batches');
-    assert.ok(current.__dt2FinalWightActors.includes(oldClone), 'the boss retains the previous live clone actors');
+    const staleClone = clones.find(clone => clone.hp > 0);
+    assert.ok(staleClone);
+    assert.ok(removed.includes(staleClone), 'a new batch replaces the last one rather than piling up (finale play-test: 24 clones)');
+    assert.equal(current.__dt2FinalWightActors.includes(staleClone), false);
+    const oldClone = current.__dt2FinalWightActors.find(clone => clone.hp > 0);
+    assert.ok(oldClone, 'the new batch stands in the chamber');
     const bossLocation = current.getLocation();
     const oldCloneLocation = oldClone.getLocation();
     const dx = oldCloneLocation.x - bossLocation.x, dy = oldCloneLocation.y - bossLocation.y;
@@ -9433,8 +9443,8 @@ test('Desert Treasure II final wights expose their distinct smoke, clone, vial a
     ketlaCombat.start(current, p);
     ketlaCombat.hits(current, p);
     for (let tick = 0; tick < 5; tick++) area.process(p);
-    assert.ok(removed.includes(oldClone), 'an older surviving clone can absorb a later charged shot');
-    assert.equal(pendingHits.some(hit => hit.damage === 40), false, 'a later batch still recognizes the older clone as cover');
+    assert.ok(removed.includes(oldClone), 'a surviving clone can absorb a later charged shot');
+    assert.equal(pendingHits.some(hit => hit.damage === 40), false, 'the clone counts as cover');
     const allClones = current.__dt2FinalWightActors.slice();
     for (const clone of allClones) clone.setHitpoints(0);
     current.__dt2KetlaBatch = { shots: 0 };
@@ -9446,7 +9456,7 @@ test('Desert Treasure II final wights expose their distinct smoke, clone, vial a
     assert.ok(pendingHits.some(hit => hit.damage === 40), 'an uncovered Ketla shot deals its documented typeless damage');
     assert.equal(current.getHitpoints(), 195, 'Ketla heals the 25 hitpoints actually removed from a low-HP player');
     deaths[0]({ killer: p, npc: current });
-    assert.ok(allClones.every(clone => removed.includes(clone)), 'Ketla death cleanup removes old and new clone batches');
+    assert.ok(allClones.every(clone => removed.includes(clone)), 'Ketla death cleanup removes her clones');
 
     current = boss(wightIds[2]);
     p.location = area.tile(32, 50, 0);

@@ -98,7 +98,7 @@ test("cave trader Talk-to leaves the normal dialogue available without artefacts
  const messages = [];
  p.sendMessage = (message) => messages.push(message);
  const event = { player: p, npc: trader(), handled: false };
- assert.equal(Artefacts.talk(event), undefined);
+ assert.equal(Artefacts.talk(event), false);
  assert.equal(event.handled, false);
  assert.deepEqual(messages, []);
 });
@@ -106,11 +106,39 @@ test("cave trader Talk-to offers carried artefacts without affecting other trade
  const p = player();
  p.getInventory().adds(core.ItemIdentifiers.ANCIENT_TOTEM, 1);
  const outside = { player: p, npc: trader(core.NpcIdentifiers.EMBLEM_TRADER, 3095, 3495), handled: false };
- assert.equal(Artefacts.talk(outside), undefined);
+ assert.equal(Artefacts.talk(outside), false);
  assert.equal(outside.handled, false);
  const event = { player: p, npc: trader(), handled: false };
  assert.equal(Artefacts.talk(event), true);
  assert.equal(event.handled, true);
  yes();
  assert.equal(p.getInventory().getAmount(995), 1000000);
+});
+
+
+test("real named-NPC dispatch preserves all three Emblem Trader transcripts", async t => {
+  PluginManager.loadFromDirectory(path.resolve(__dirname, '../plugins'));
+  core.RegionManager.init();
+  PluginManager.emitServerStartup({});
+  t.after(() => { Revenants.init(api); Artefacts(api); Bracelet(api); });
+  for (const [id,x,y,distance,coins] of [[308,3096,3505,1,false],[12113,3419,4065,1,false],[7943,3196,10224,1,false],[7943,3196,10224,1,true],[7943,3196,10224,5,false]]) {
+    const p = new Player(null);
+    p.setIndex(27000 + id).setUsername('ArtefactDispatch').setRegistered(true);
+    p.setAttribute('bot-skip-persistence', true);
+    p.getSession = () => ({sendClientPacket:()=>true,write:()=>true,getChannel:()=>null});
+    p.sendMessage = () => {};
+    p.setLocation(new core.Location(x+distance,y,0));
+    if(coins)p.getInventory().adds(core.ItemIdentifiers.COINS,100);
+    if(distance===5)p.getInventory().adds(core.ItemIdentifiers.ANCIENT_TOTEM,1);
+    const npc=core.NPC.create(id,new core.Location(x,y,0)),boxes=[],texts=[];
+    const sender=p.getPacketSender();
+    const box=t.mock.method(sender,'sendChatboxInterface',(group)=>{boxes.push(group);return sender;});
+    const text=t.mock.method(sender,'sendString',(line)=>{texts.push(line);return sender;});
+    const event={player:p,npc,npcId:id,definition:npc.getDefinition(),option:'Talk-to',clickType:1,handled:false};
+    PluginManager.emitNpcInteraction(event);
+    assert.ok(boxes.includes(231),`trader ${id}, distance ${distance} must open its NPC dialogue`);
+    const greeting=id===12113 ? "Hello, wanderer. How may I help you?" : "Don't suppose you've come across";
+    assert.ok(texts.some(line=>String(line).includes(greeting)),`trader ${id} greeting is sent`);
+    box.mock.restore();text.mock.restore();p.setRegistered(false);
+  }
 });

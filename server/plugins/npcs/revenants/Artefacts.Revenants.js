@@ -92,7 +92,7 @@ function offer(player, npc, onlySlot = null) {
 }
 
 function talk(event) {
-  if (!isCaveTrader(event.player, event.npc) || !carried(event.player).inputs.length) return;
+  if (!isCaveTrader(event.player, event.npc) || !carried(event.player).inputs.length) return false;
   event.handled = true;
   return offer(event.player, event.npc);
 }

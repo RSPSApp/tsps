@@ -2435,6 +2435,9 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   CKQ; the two named voyages are `charter-ships:arrived` by `fromPort` and `toPort`; Molch Island
   is the Boaty's `lake-molch:travelled` { player, dock }; a polar kebbit is `hunter:success` by its
   `creature` (tracking names no NPC); the red salamander is an ordinary `hunt`.
+- **Lumbridge and Varrock deeds for Raging Echoes** (overlay): "Ask for a Quest from Bob" is the Lumbridge
+  axe shop Bob's "Get yer own!" line, "Upset the homeless" the Varrock Tramp's refusal replies, and "Pray
+  at an Altar in Lumbridge" an `altars:prayed-at` at the church altar (3243, 3207).
 - **Farming contracts** (overlay): `farming:contract-completed` { player, completed }, sent when
   Guildmaster Jane takes a finished contract; the tasks ask `completed` to be at least 1, 10 or 50.
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was

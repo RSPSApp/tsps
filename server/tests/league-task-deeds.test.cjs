@@ -5198,3 +5198,19 @@ test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit 
   talk();
   assert.ok(done(f, "prove-yourself-to-ponts"), f.messages.join(" | "));
 });
+
+test("deed: Raging Echoes' Bob, Tramp and Lumbridge altar tasks, only on their own lines and altar (RSProx 1663 for Charlie's lines)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const line = (npcId, text) => { const l = { player: f.player, step: { player: f.player }, npcId, text }; PM.emitCustomEvent("npc-dialogue:line", l); l.after?.(); };
+  const pray = (x, y) => PM.emitCustomEvent("altars:prayed-at", { player: f.player, objectId: 409, location: { getX: () => x, getY: () => y, getZ: () => 0 }, x, y, poisoned: false });
+  line(1, "Get yer own!");
+  line(10619, "Yes! I buy and sell axes! Take your pick (or axe)!");
+  line(5209, "Please yourself.");
+  pray(3254, 3207);
+  for (const id of ["ask-for-a-quest-from-bob", "upset-the-homeless", "pray-at-an-altar-in-lumbridge"]) assert.ok(!done(f, id), id);
+  line(10619, "Get yer own!");
+  line(3255, "Please yourself.");
+  pray(3243, 3207);
+  for (const id of ["ask-for-a-quest-from-bob", "upset-the-homeless", "pray-at-an-altar-in-lumbridge"]) assert.ok(done(f, id), id);
+});

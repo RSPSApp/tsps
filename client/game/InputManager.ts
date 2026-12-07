@@ -445,6 +445,13 @@ export class InputManager {
     keyEvents: { keyTyped: number; keyPressed: number; code: string; chatBlocked?: true }[] = [];
     /** At most one: WASD camera's (All Settings > Controls). */
     keyRemapper?: KeyRemapper;
+    /**
+     * The Key Remapping plugin's, used in place of `keyRemapper` while it is on. Keys pressed on the
+     * game are remapped before the side-panel hotkeys see them (onRemappedHotkey).
+     */
+    keyRemapping?: KeyRemapper;
+    /** The F-key and Esc hotkeys, for a key Key Remapping let through; true when they took it. */
+    onRemappedHotkey?: (event: KeyboardEvent) => boolean;
     /** OSRS key codes pressed this frame, for widget key-down listeners (if_setonkeydown). */
     keyDownCodes: number[] = [];
     /** OSRS key codes released this frame, for widget key-up listeners (if_setonkeyup). */
@@ -733,9 +740,18 @@ export class InputManager {
         return () => this.keyHandlers.delete(handler);
     }
 
+    activeKeyRemapper(): KeyRemapper | undefined {
+        return this.keyRemapping ?? this.keyRemapper;
+    }
+
+    /** This key's hotkeys wait until it is remapped: Key Remapping is on and the game has the key. */
+    remapsBeforeHotkeys(event: KeyboardEvent): boolean {
+        return this.keyRemapping !== undefined && event.target === this.element;
+    }
+
     /** The key to process in place of `event`, or null when the remapper dropped it. */
     private remapKey(event: KeyboardEvent, down: boolean): KeyboardEvent | null {
-        const remapper = this.keyRemapper;
+        const remapper = this.activeKeyRemapper();
         if (!remapper) return event;
         const remapped = down ? remapper.remapKeyDown(event) : remapper.remapKeyUp(event);
         return remapped === undefined ? event : remapped;
@@ -1480,13 +1496,17 @@ export class InputManager {
         this.setShiftHeld(event.shiftKey === true || event.keyCode === 16);
         // Read before remapping, so the Enter that ends typing still reaches the chat it sends.
         // The construction build menu (prioritizeChat) owns every key: nothing is remapped there.
-        const chatBlocked = !prioritizeChat && this.keyRemapper?.isChatInputBlocked() === true;
+        let chatBlocked = !prioritizeChat && this.activeKeyRemapper()?.isChatInputBlocked() === true;
+        const hotkeysWait = !prioritizeChat && this.remapsBeforeHotkeys(event);
         const remapped = prioritizeChat ? event : this.remapKey(event, true);
         if (!remapped) {
             event.preventDefault();
             return;
         }
         event = remapped;
+        if (hotkeysWait && this.onRemappedHotkey?.(event)) return;
+        // A character that opened the chat line ("/" with Key Remapping) is typed into it.
+        if (chatBlocked && event.key.length === 1) chatBlocked = this.activeKeyRemapper()?.isChatInputBlocked() === true;
         const tag = chatBlocked ? { chatBlocked: true as const } : undefined;
         if (this.filterInput("keyPressed", event)) return;
         event.preventDefault();
@@ -1578,6 +1598,18 @@ export class InputManager {
             this.setShiftHeld(false);
         }
 
+        this.releaseKey(keyCode, event.code);
+
+        if (this.filterInput("keyReleased", event)) return;
+        event.preventDefault();
+        this.idleTime = 0;
+        this.lastInputTimeMs = this.nowMs();
+
+        for (const handler of this.keyHandlers) if (handler.onKeyUp?.(event)) return;
+    };
+
+    /** Stops holding a key, for the camera, Ctrl and the cache's key-up listeners. */
+    releaseKey(keyCode: number, code: string): void {
         const osrsKeyCode = toOsrsKeyCode(keyCode);
         if (osrsKeyCode !== -1) {
             if (osrsKeyCode > 0 && osrsKeyCode < 128) {
@@ -1589,16 +1621,8 @@ export class InputManager {
             }
             this.keyUpCodes.push(osrsKeyCode);
         }
-
-        this.keys.delete(event.code);
-
-        if (this.filterInput("keyReleased", event)) return;
-        event.preventDefault();
-        this.idleTime = 0;
-        this.lastInputTimeMs = this.nowMs();
-
-        for (const handler of this.keyHandlers) if (handler.onKeyUp?.(event)) return;
-    };
+        this.keys.delete(code);
+    }
 
     private onFocusOut = () => {
         // Clear all key states on focus loss (OSRS: focusLost)
@@ -1705,7 +1729,7 @@ export class InputManager {
         this.lastMouseY = this.mouseY;
 
         // Clear key events queue
-        this.keyRemapper?.keysProcessed?.();
+        this.activeKeyRemapper()?.keysProcessed?.();
         this.keyEvents.length = 0;
         this.keyDownCodes.length = 0;
         this.keyUpCodes.length = 0;

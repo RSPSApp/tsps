@@ -1057,6 +1057,15 @@ module.exports = function registerTempleOfIkovQuest(api) {
       RangedWeapon.getFor(player)?.getAmmunitionData()?.some(ammo => ammo.getItemId() === ICE_ARROWS_ITEM_ID) === true;
   }
 
+  /**
+   * With the last arrow gone the player's attack on him goes on one more turn, so it is refused with his boast in
+   * place of the empty-quiver message (the user's capture: last arrow 1430, boast 1431, no message, no click).
+   */
+  function checkFireWarriorAmmo(player) {
+    if (player.getCombat().getTarget()?.getId?.() !== FIRE_WARRIOR_NPC_ID || !api.core.Ammunition.firesFromAmmoSlot(player)) return null;
+    return player.getEquipment().get(api.core.Equipment.AMMUNITION_SLOT)?.getId() > 0 ? null : true;
+  }
+
   function handleCanAttack(event) {
     const { attacker, target, method } = event;
     // He answers no attack while his door scene plays (the user's rev 243 capture ticks 1353-1364).
@@ -1072,6 +1081,9 @@ module.exports = function registerTempleOfIkovQuest(api) {
       // Judge ordinary attacks before launch; previously queued and reflected damage is unchanged.
       if (canLaunchFireWarriorAttack(attacker, method)) return;
       event.allow = false;
+      // Wiki walkthrough: with the wrong weapon or no ice arrows left "he will stop the fight and boast". An arrow
+      // still in the air starts him again when it lands (the user's capture: boast 1431, hit 1432, his cast 1434).
+      if (target.getCombat().getTarget() === attacker) target.getCombat().reset();
       // The user's capture tick 1431: his boast the tick after the quiver ran out of ice arrows.
       if (!attacker.getDialogueManager?.()?.isActive?.()) {
         startTranscript(api, attacker, FIRE_WARRIOR_NPC_ID, PAGE,
@@ -1954,6 +1966,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   api.onCustomEvent("door:toggle", guardTrapDoor);
   api.onCustomEvent("ladders:climb", climbOutOfTrapPit);
   api.onCanAttack(handleCanAttack);
+  api.registerRangedAmmoHandler({ checkAmmo: checkFireWarriorAmmo, decrementAmmo: () => false });
   api.onNpcDeath(handleFireWarriorDeath);
   api.onNpcBeforeDeath(handleLucienBeforeDeath);
   api.onNpcDeath(handleGuardianDeath);

@@ -1599,7 +1599,7 @@ test('Ikov Fire Warrior stays passive after his scene until he is challenged or 
     const hp = a.player.getHitpoints();
     h.turns(40);
     assert.equal(h.own(a), npc); assert.equal(npc.getDefinition().isAggressive(), true, 'the definition alone would attack');
-    assert.equal(npc.getCombat().getTarget(), null, 'left alone for 40 ticks');
+    assert.equal(npc.getCombat().getTarget() === null, true, 'left alone for 40 ticks');
     assert.equal(a.player.getHitpoints(), hp);
     if (provoke === 'talk') {
       const action = { player: a.player, npc, npcId: 3448, stepId: 'Ro3B9M' };
@@ -1611,6 +1611,46 @@ test('Ikov Fire Warrior stays passive after his scene until he is challenged or 
       h.turns(4);
     }
     assert.equal(npc.getCombat().getTarget() === a.player, true, `${provoke} starts his attack`);
+    PM.removeNpc(npc);
+  }
+});
+
+// The user's rev 243 capture TempleOfIkov: last ice arrow 1430, his boast 1431 with no click and no ammo message, the
+// arrow lands 1432 and he casts again 1434. Wiki walkthrough: out of ice arrows "he will stop the fight and boast".
+test('Ikov Fire Warrior boasts a tick after the last ice arrow and stops the fight instead of boasting on every cast', async t => {
+  for (const retaliate of [false, true]) {
+    const h = ikovWarriorFixture(t), a = h.actor(), { player } = a;
+    await h.operate(a, h.door, 'Open'); const npc = h.own(a); assert.ok(npc);
+    h.turns(14);
+    const skills = player.getSkillManager();
+    skills.setMaxLevel(core.Skill.RANGED, 50); skills.setCurrentLevel(core.Skill.RANGED, 50, false);
+    const I = core.ItemIdentifiers, worn = player.getEquipment();
+    worn.setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.YEW_SHORTBOW, 1));
+    worn.setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(I.ICE_ARROWS, 1));
+    const style = core.WeaponInterfaces.SHORTBOW;
+    player.setWeapon(style); player.setFightType(style.getFightType()[0]); core.BonusManager.update(player);
+    player.setAutoRetaliate(retaliate);
+    const said = [], send = player.sendMessage.bind(player);
+    player.sendMessage = text => { said.push(String(text)); return send(text); };
+    npc.setHitpoints(59);
+    player.getCombat().attack(npc);
+    let shot = null; const boasts = [], targeted = [];
+    for (let turn = 0; turn < 60; turn++) {
+      h.turns();
+      if (shot === null && !(worn.get(core.Equipment.AMMUNITION_SLOT)?.getId() > 0)) shot = h.now();
+      if (/^Your puny weapons do nothing/.test(player.getDialogueManager().getCurrent()?.getText?.()?.replace(/\s+/g, ' ') ?? '')) {
+        boasts.push(h.now()); targeted.push(npc.getCombat().getTarget() === player);
+        player.getDialogueManager().advance();
+      }
+    }
+    assert.ok(shot !== null, 'the arrow was fired');
+    assert.equal(boasts[0] - shot, 1, 'his boast the next tick');
+    assert.equal(targeted[0], false, 'he stops the fight with it');
+    assert.equal(said.some(text => /no ammo left/.test(text)), false, 'no empty-quiver message');
+    // The landed arrow restarts him; with auto-retaliate on, each of the two casts he then gets off draws one more
+    // refused attack, and that ends it.
+    assert.equal(boasts.length, retaliate ? 3 : 1);
+    if (retaliate) assert.equal(npc.getCombat().getTarget() === null, true, 'passive again');
     PM.removeNpc(npc);
   }
 });

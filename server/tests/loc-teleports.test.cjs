@@ -2035,6 +2035,22 @@ test("the 2026-11-15 run's locs land where the captures show, from the tile each
   }
 });
 
+test("all three Taverley Dungeon caves crawl into the Key Master's hall with the squeeze message (#7463)", () => {
+  for (const [id, y] of [[26567, 9846], [26569, 9847], [26568, 9848]]) {
+    const entry = data.locs.find((loc) => loc.id === id);
+    assert.ok(entry, `cave ${id} has an entry`);
+    assert.deepEqual([entry.x, entry.y, entry.z, entry.anim], [2874, y, 0, 2796], `cave ${id}`);
+    assert.equal(entry.messages[0].text, "You squeeze carefully through the narrow passage.");
+    const visit = explorer([2873, y, 0]);
+    const request = { player: visit.player, object: locAt(id, 2874, y, 0), objectId: id, clickType: 1, handled: false };
+    hooks.object(request);
+    assert.equal(request.handled, true, `cave ${id} is taken`);
+    runTicks(visit, entry.tick + 2);
+    const at = visit.player.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], [1310, 1237, 0], `cave ${id}`);
+  }
+});
+
 test("one-way captures and a quest's own staircase are skipped, so no entry strands a player", () => {
   const skipped = [
     ["brimhaven_slayer_dragon_tunnel", "Crevice", /Slayer-only/],

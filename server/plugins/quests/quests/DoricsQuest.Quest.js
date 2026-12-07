@@ -177,7 +177,9 @@ module.exports = function registerDoricsQuestQuest(api) {
     completionJingleId: 154,
     xpRewards: [{ skillId: Skill.MINING.getIndex(), amount: 1300, label: "Mining" }],
     scrollItemId: ItemIdentifiers.STEEL_PICKAXE,
-    rewardItemLabel: "Use of Doric's Anvils",
+    // Live scroll order (rsprox 105413, tick 959): 1 Quest Point, 1,300 Mining XP, 180 Coins, Use of Doric's Anvils.
+    rewardItemLabel: "180 Coins",
+    otherRewards: ["Use of Doric's Anvils"],
     buildJournal,
     onReward: reward,
   });

@@ -57,7 +57,8 @@ export interface InterfaceParent {
 }
 
 /**
- * Fields a rebuilt widget gets anew every time (runtime ids, computed layout, animation state),
+ * Fields a rebuilt widget gets anew every time (runtime ids, computed layout, animation state,
+ * the transmit pass's stamp),
  * left out when comparing a rebuild with what it replaced. So are underscore fields: the
  * renderer's own per-widget caches (_absX, __interactionRevision...).
  */
@@ -72,6 +73,7 @@ const REBUILD_SIGNATURE_SKIP = new Set([
     "height",
     "modelFrame",
     "modelFrameCycle",
+    "lastTransmitCycle",
 ]);
 
 /** The invalidation source of a script's layout ops (rs/cs2/handlers/WidgetOps.ts). */

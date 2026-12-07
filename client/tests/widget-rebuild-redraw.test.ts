@@ -18,7 +18,11 @@ let nextUid = (161 << 16) | 0x8000;
 /** CC_DELETEALL then CC_CREATE + setters, as the script does each cycle. */
 function rebuild(text: string): void {
     // What the renderer wrote onto the drawn widgets isn't part of what the script built.
-    for (const drawnChild of root.children ?? []) if (drawnChild) drawnChild._absX = 10;
+    for (const drawnChild of root.children ?? []) if (drawnChild) {
+        drawnChild._absX = 10;
+        // The transmit pass stamps every widget it visits (WidgetTransmitProcessor).
+        drawnChild.lastTransmitCycle = nextUid;
+    }
     manager.beginChildRebuild(root);
     for (const child of root.children ?? []) if (child) manager.unregisterWidgetTree(child);
     root.children = null;

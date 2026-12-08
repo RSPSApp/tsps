@@ -95,9 +95,22 @@ test('the other Regular and Blue Moon fountainheads (Fortis crypt, Kualti headqu
   }
 });
 
-test('Blood Moon, Eclipse Moon and Mokhaiotl fountainheads are not water sources', () => {
-  for (const objectId of [O.ANCIENT_FOUNTAINHEAD_5, O.ANCIENT_FOUNTAINHEAD_6, O.ANCIENT_FOUNTAINHEAD_7,
-    O.ANCIENT_FOUNTAINHEAD_8, O.ANCIENT_FOUNTAINHEAD_10, O.ANCIENT_FOUNTAINHEAD_11]) {
+test('Blood Moon and Eclipse Moon fountainheads say the transcript and fill nothing', () => {
+  const lines = [];
+  const h = harness();
+  const p = player([I.VIAL]);
+  p.getDialogueManager = () => ({ startDialogues: (chain) => lines.push(chain) });
+  assert.equal(use(h, p, I.VIAL, O.ANCIENT_FOUNTAINHEAD_5).handled, true);
+  assert.equal(use(h, p, I.BOWL, O.ANCIENT_FOUNTAINHEAD_7).handled, true);
+  assert.equal(p.count(I.VIAL), 1);
+  assert.equal(p.count(I.VIAL_OF_WATER), 0);
+  const text = (chain) => chain.getDialogues().get(0).getText();
+  assert.equal(text(lines[0]), "That water doesn't look great... Best not to do that.");
+  assert.equal(text(lines[1]), "I don't even want to know what a stew made with that water would taste like.");
+});
+
+test('Mokhaiotl fountainheads are not in the transcript and fill nothing', () => {
+  for (const objectId of [O.ANCIENT_FOUNTAINHEAD_10, O.ANCIENT_FOUNTAINHEAD_11]) {
     const h = harness();
     const p = player([I.VIAL]);
     assert.equal(use(h, p, I.VIAL, objectId).handled, undefined);

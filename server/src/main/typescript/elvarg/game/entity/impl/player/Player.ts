@@ -118,9 +118,10 @@ export class Player extends Mobile {
     private delayedUntil = -1;
     /** Cycle Rapid Restore's own restore is due on; it starts when the prayer is switched on. */
     private rapidRestoreDue = -1;
-    /** Cycle the Hitpoints countdown started on; switching Rapid Heal on or off restarts it. */
+    /** Cycle the Hitpoints countdown started on; switching Rapid Heal or Rejuvenation on or off restarts it. */
     private hitpointsTimerStart = -1;
     private rapidHealWasActive = false;
+    private rejuvenationWasActive = false;
     private hitpointsRegen: { player: Player; fast: boolean; amount: number } | null = null;
     private localPlayers: Player[] = [];
     private localNpcs: NPC[] = [];
@@ -702,8 +703,10 @@ export class Player extends Mobile {
         }
 
         const rapidHeal = PrayerHandler.isActivated(this, PrayerHandler.RAPID_HEAL);
-        if (this.hitpointsTimerStart < 0 || rapidHeal !== this.rapidHealWasActive) this.restartHitpointsTimer(cycle);
+        const rejuvenation = PrayerHandler.isActivated(this, PrayerHandler.REJUVENATION);
+        if (this.hitpointsTimerStart < 0 || rapidHeal !== this.rapidHealWasActive || rejuvenation !== this.rejuvenationWasActive) this.restartHitpointsTimer(cycle);
         this.rapidHealWasActive = rapidHeal;
+        this.rejuvenationWasActive = rejuvenation;
         const elapsed = cycle - this.hitpointsTimerStart;
         if (elapsed < Player.FAST_HITPOINTS_REGEN_TICKS) return;
         const current = skills.getCurrentLevel(Skill.HITPOINTS);

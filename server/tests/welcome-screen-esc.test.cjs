@@ -13,7 +13,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
-const { encodeWidgetSetRoot } = require("../dist/net/protocol/ClientProtocol");
+const { encodeWidgetSetRoot, encodeWidgetOpenSub } = require("../dist/net/protocol/ClientProtocol");
 
 const WELCOME_SCREEN = 378;
 let core;
@@ -92,4 +92,127 @@ test("Esc on the welcome screen enters the game as Play does, once", async t => 
   await click(f, esc);
   assert.equal(ready.filter(p => p === f.p).length, before + 1, "a second Esc after entering does nothing");
   assert.equal(roots(f).length, roots({ frames: f.frames.slice(0, frames) }).length);
+});
+
+for (const child of [72, 3]) {
+  test(`welcome ${child === 72 ? "Play" : "Esc"} preserves a login dialogue and its owner (issue 7565)`, async t => {
+    const f = actor(t);
+    PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
+    await flush();
+    const owner = {};
+    const current = new core.StatementDialogue(0, "A scene already started before Play.");
+    f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(current), owner);
+    assert.equal(f.p.getDialogueManager().getCurrent(), current);
+    const messages = [];
+    const typed = f.p.getPacketSender().sendTypedMessage.bind(f.p.getPacketSender());
+    f.p.getPacketSender().sendTypedMessage = (...args) => { messages.push(args); return typed(...args); };
+    await click(f, (WELCOME_SCREEN << 16) | child);
+    assert.equal(f.p.getDialogueManager().getCurrent(), current, "entering the game must not answer or close the scene");
+    assert.equal(f.p.getDialogueManager().getOwner(), owner);
+    assert.equal(f.p.getPacketSender().getChatboxOwner(), owner);
+    const rootAt = f.frames.findLastIndex(frame => frame.equals(roots(f).at(-1)));
+    assert.ok(f.frames.slice(rootAt + 1).some(frame => frame.equals(encodeWidgetOpenSub((162 << 16) | 568, 229, 0))),
+      "remount the dialogue after the full gameframe bootstrap replaces its chat pane");
+    assert.equal(messages.length, 0, "redrawing must not duplicate the dialogue in chat history");
+    await click(f, (WELCOME_SCREEN << 16) | child);
+    await click(f, (WELCOME_SCREEN << 16) | 76);
+    assert.equal(f.p.getDialogueManager().getCurrent(), current, "stale welcome and banner clicks answer no dialogue either");
+  });
+}
+
+test("Play cannot choose the first option of a dialogue opened before welcome", async t => {
+  const f = actor(t);
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
+  await flush();
+  const chosen = [];
+  const option = new core.OptionDialogue(0, { executeOption(value) { chosen.push(value); } }, "First", "Second");
+  f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(option));
+  await click(f, (WELCOME_SCREEN << 16) | 72);
+  assert.deepEqual(chosen, []);
+  assert.equal(f.p.getDialogueManager().getCurrent(), option);
+  await f.c.dispatch([{ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: 2 }]);
+  f.c.processTurnPackets();
+  assert.deepEqual(chosen, [2], "a genuine option resume still reaches the original callback");
+});
+
+test("Play does not replay a self-advancing action or replace a different owner's chatbox", async t => {
+  const f = actor(t);
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
+  await flush();
+  let effects = 0;
+  const next = new core.StatementDialogue(1, "The original timer finished.");
+  const current = new core.ActionDialogue(0, { execute() {
+    effects++;
+    core.TaskManager.submit(new core.CountdownTask(f.p, 3, () => f.p.getDialogueManager().advance()));
+  } }, true);
+  f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(current).add(next), {});
+  await click(f, (WELCOME_SCREEN << 16) | 72);
+  assert.equal(effects, 1);
+  assert.equal(f.p.getDialogueManager().getCurrent(), current);
+  for (let i = 0; i < 4; i++) core.World.process();
+  assert.equal(f.p.getDialogueManager().getCurrent(), next, "the same timer still advances once");
+  assert.equal(effects, 1);
+
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
+  await flush();
+  const sceneOwner = {}, otherOwner = {};
+  const line = new core.StatementDialogue(0, "Waiting scene");
+  f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(line), sceneOwner);
+  f.p.getPacketSender().withChatboxOwner(otherOwner, () => core.StatementDialogue.send(f.p, "Newer independent pane"));
+  await click(f, (WELCOME_SCREEN << 16) | 72);
+  assert.equal(f.p.getDialogueManager().getCurrent(), line);
+  assert.equal(f.p.getPacketSender().getChatboxOwner(), otherOwner, "do not overwrite unrelated UI with an old chain");
+});
+
+test("a later gameframe-ready listener keeps the pane it opens", async t => {
+  const f = actor(t);
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
+  await flush();
+  f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, "Existing scene")), {});
+  const otherOwner = {};
+  const emit = PM.emitCustomEvent;
+  let ready = 0;
+  PM.emitCustomEvent = function(name, event) {
+    if (name === "gameframe:ready" && event.player === f.p) {
+      ready++;
+      f.p.getPacketSender().withChatboxOwner(otherOwner, () => core.StatementDialogue.send(f.p, "New ready listener pane"));
+    }
+    return emit.apply(this, arguments);
+  };
+  t.after(() => { PM.emitCustomEvent = emit; });
+  await click(f, (WELCOME_SCREEN << 16) | 72);
+  assert.equal(ready, 1, "Play still reaches other listeners exactly once");
+  assert.equal(f.p.getPacketSender().getChatboxOwner(), otherOwner);
+});
+
+test("a returning Sid-scene login can Play, finish the real scene and release its controls", async t => {
+  const f = actor(t);
+  const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find(q => q.key === "misthalin_mystery");
+  assert.ok(quest);
+  // Supply only the saved starting point from the report; all scene actions run normally.
+  quest.setStage(f.p, 15);
+  f.p.setLocation(new core.Location(1615, 4828, 0));
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
+  await flush();
+  assert.equal(quest.getStage(f.p), 10, "login restores the interrupted scene's entry stage");
+  for (let i = 0; i < 10 && !(f.p.getDialogueManager().getCurrent() instanceof core.NpcDialogue); i++) core.World.process();
+  const area = f.p.getPrivateArea();
+  assert.equal(area.scene, "sid");
+  assert.equal(area.canTeleport(), false);
+  const first = f.p.getDialogueManager().getCurrent();
+  assert.ok(first instanceof core.NpcDialogue, "the natural area tick reached Sid's first line");
+  await click(f, (WELCOME_SCREEN << 16) | 72);
+  assert.equal(f.p.getDialogueManager().getCurrent(), first, "Play preserves the scene's current line");
+  for (let i = 0; i < 160 && area.scene; i++) {
+    if (!(f.p.getDialogueManager().getCurrent() instanceof core.ActionDialogue)) {
+      const group = f.p.getPacketSender().getChatboxGroupId();
+      await f.c.dispatch([{ type: "dialogue_continue", widgetId: group << 16, childIndex: -1 }]);
+      f.c.processTurnPackets();
+    }
+    core.World.process();
+  }
+  assert.equal(quest.getStage(f.p), 20);
+  assert.equal(area.scene, null);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(area.canTeleport(), true);
 });

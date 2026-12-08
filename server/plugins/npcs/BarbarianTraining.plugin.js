@@ -327,8 +327,6 @@ function topics(player, talk) {
     if (current.spear < TOLD) list.push([TOPIC.spear, () => spearTopic(player, talk)]);
     else list.push([TOPIC.hasta, () => hastaTopic(player, talk)]);
   }
-  if (!hasNotes(player) && !player.getInventory().isFull()) list.push([NOTES_ASK, () => notesTopic(player, talk)]);
-  list.push([SPIRITS_ASK, () => spiritsTopic(player, talk)]);
   list.push([TOPIC.farming, () => {
     player.getPacketSender().sendInterfaceRemoval();
     // Farming's modules need the server core when loaded, so this is required on first use.
@@ -566,9 +564,9 @@ function herbloreDone(player, talk) {
 }
 
 /**
- * rsprox recording 1529: carrying a Zamorakian spear, the greeting led to live's top-level menu.
- * A player with something for the hastae service gets that row. My notes is offered with a free
- * slot and no book, and the spirits talk is always offered.
+ * The transcript's top menu, always, after the greeting (Otto Godblessed). The chatbox draws five
+ * options, so My notes and the spirits talk stay here, next to the training row, not among the
+ * topics. The hastae row is only there when the player carries something for that service.
  */
 const NOTES_ASK = "Do you have anything for me?";
 const SPIRITS_ASK = "Could you tell me more of these spirits you continually refer to?";
@@ -599,11 +597,8 @@ function spiritsTopic(player, talk) {
 }
 
 function opening(player, talk) {
-  if (!hastae.offered(player).length) { menu(player, talk); return; }
-  const options = [
-    [TOPIC.training, () => menu(player, talk)],
-    [Hastae.TEXT.top, () => hastae.topic(player, talk)],
-  ];
+  const options = [[TOPIC.training, () => menu(player, talk)]];
+  if (hastae.offered(player).length > 0) options.push([Hastae.TEXT.top, () => hastae.topic(player, talk)]);
   if (!hasNotes(player) && !player.getInventory().isFull()) options.push([NOTES_ASK, () => notesTopic(player, talk)]);
   options.push([SPIRITS_ASK, () => spiritsTopic(player, talk)], [TOPIC.leave, () => play(player, talk.npcId, [{ player: TOPIC.leave }])]);
   ask(player, options);

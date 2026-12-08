@@ -542,10 +542,6 @@ export class Bank extends ItemContainer {
                 }
             }
 
-            // "bank:searched" { player, syntax }: a plugin can add items that are not in a bank tab
-            // (potion storage) once the real tabs have been copied.
-            getPluginManager().emitCustomEvent("bank:searched", { player, syntax });
-
             player.setCurrentBankTab(0);
 
             // Open the search bank tab

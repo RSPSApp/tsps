@@ -1,0 +1,128 @@
+/**
+ * Regicide: the King's Messenger, Arianwyn on the way back and the two letters.
+ *
+ * - Arianwyn (stage 13): she appears three tiles behind the player on the road west into Ardougne's castle
+ *   (t4686: the player running west at (2588,3297), she at (2591,3297)), walks up beside them and speaks four
+ *   ticks after she appeared (t4690). Once her last line is continued she walks east and goes eight tiles on
+ *   (t4773-t4781).
+ * - Iorwerth's message and the King's message open kings_letter_v2 (463) when read, as Arianwyn's reading
+ *   shows Iorwerth's (t4723).
+ *
+ * Wiki only (not capture-verified): the King's Messenger after Underground Pass (Transcript:Regicide,
+ * "Message from the King": he finds the player and hands over the King's message); the two messages' words
+ * (Transcript:Iorwerth's message rev 15371632, Transcript:King's message rev 14232786).
+ *
+ * Ours (no capture, no Wiki): the messenger walks up and speaks four ticks after login or after Underground
+ * Pass's scroll is closed (his cache definition has no Talk-to), waiting while another chat is open; Arianwyn's trigger area
+ * (the road from Ardougne's market to the castle, x 2580-2600, y 3290-3305); the King's message's layout in
+ * the letter (its signature in red, as the Wiki colours it).
+ */
+const MESSENGER = 3439;
+const MESSENGER_FROM = 3;
+const MESSENGER_SPEAKS = 4;
+const ROAD = Object.freeze({ minX: 2580, maxX: 2600, minY: 3290, maxY: 3305, levels: [0] });
+const ARIANWYN_BEHIND = 3;
+const ARIANWYN_SPEAKS = 4;
+const ARIANWYN_LEAVES = 8;
+const LETTER = Object.freeze({ INTERFACE: 463, TEXT: 1, SIGNATURE: 2 });
+const KINGS_MESSAGE = Object.freeze({
+  text: (name) => `Squire ${name}.<br><br>You are needed to serve the Kingdom of Kandarin. The Well of Voyage has been reopened. We must discuss your next commission.`,
+  signature: "<col=ff0000>His Majesty, King Lathas</col>",
+});
+
+function register(api, common, talk) {
+  const { getRegisteredQuests } = require("../QuestRuntime");
+  const { STAGE, NPC, ITEM } = common;
+  const { Location } = api.core;
+  const stage = (player) => common.stage(player);
+
+  // ---- letters --------------------------------------------------------------------------------
+  function letter(player, text, signature) {
+    const sender = player.getPacketSender();
+    sender.sendString(text, (LETTER.INTERFACE << 16) | LETTER.TEXT);
+    sender.sendString(signature, (LETTER.INTERFACE << 16) | LETTER.SIGNATURE);
+    sender.sendInterface(LETTER.INTERFACE);
+  }
+  function itemAction(event) {
+    const { player, itemId } = event;
+    if (!player || (itemId !== ITEM.IORWERTHS_MESSAGE && itemId !== ITEM.KINGS_MESSAGE)) return;
+    const option = String(event.option ?? "").toLowerCase();
+    if (option && option !== "read") return;
+    if (!option && event.clickType !== 1) return;
+    event.handled = true;
+    if (itemId === ITEM.IORWERTHS_MESSAGE) letter(player, talk.LETTER.text, talk.LETTER.signature);
+    else letter(player, KINGS_MESSAGE.text(player.getUsername?.() ?? ""), KINGS_MESSAGE.signature);
+  }
+
+  // ---- the King's Messenger -------------------------------------------------------------------
+  const messengers = new Map();
+  const undergroundPassDone = (player) => getRegisteredQuests().find((entry) => entry.key === "underground_pass")?.isComplete?.(player) === true;
+  function sendMessenger(player) {
+    if (!player || player.isPlayerBot?.() === true || messengers.has(player)) return;
+    if (stage(player) !== STAGE.NOT_STARTED || !undergroundPassDone(player)) return;
+    const at = player.getLocation();
+    const npc = api.spawnNpc({ id: MESSENGER, x: at.getX() + MESSENGER_FROM, y: at.getY(), z: at.getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
+    if (!npc) return;
+    messengers.set(player, npc);
+    // He has no Talk-to (the cache gives him no ops): he walks up and speaks himself.
+    common.walkNpc(npc, [at.getX() + 1, at.getY()]);
+    common.later(player, MESSENGER_SPEAKS, () => {
+      if (messengers.get(player) !== npc || stage(player) !== STAGE.NOT_STARTED) return;
+      if (player.getDialogueManager().getCurrent?.() || player.getInterfaceId?.() > 0) {
+        // Busy with something else: he waits and tries again.
+        common.later(player, MESSENGER_SPEAKS, () => { removeMessenger({ player }); sendMessenger(player); });
+        return;
+      }
+      npc.setPositionToFace?.(player.getLocation());
+      talk.play(player, MESSENGER, talk.V.MESSENGER, npc);
+    });
+  }
+  function removeMessenger({ player }) {
+    const npc = messengers.get(player);
+    if (npc) api.removeNpc(npc);
+    messengers.delete(player);
+  }
+
+  // ---- Arianwyn -------------------------------------------------------------------------------
+  const arianwyns = new Map();
+  function meetArianwyn({ player }) {
+    if (!player || stage(player) !== STAGE.SCROLL || arianwyns.has(player)) return;
+    const at = player.getLocation();
+    const npc = api.spawnNpc({ id: NPC.ARIANWYN, x: at.getX() + ARIANWYN_BEHIND, y: at.getY(), z: at.getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
+    if (!npc) return;
+    arianwyns.set(player, npc);
+    // t4687-t4688: south-west, then west, beside the player.
+    common.walkNpc(npc, [at.getX() + 2, at.getY() - 1], [at.getX() + 1, at.getY() - 1]);
+    common.later(player, ARIANWYN_SPEAKS, () => {
+      if (arianwyns.get(player) !== npc || stage(player) !== STAGE.SCROLL) return;
+      npc.setPositionToFace?.(player.getLocation());
+      talk.play(player, NPC.ARIANWYN, talk.V.ARIANWYN, npc);
+    });
+  }
+  function arianwynDone({ player }) {
+    const npc = arianwyns.get(player);
+    if (!npc) return;
+    common.later(player, 3, () => {
+      const at = npc.getLocation();
+      common.walkNpc(npc, [at.getX() + ARIANWYN_LEAVES, at.getY()]);
+    });
+    common.later(player, 3 + ARIANWYN_LEAVES, () => removeArianwyn({ player }));
+  }
+  function removeArianwyn({ player }) {
+    const npc = arianwyns.get(player);
+    if (npc) api.removeNpc(npc);
+    arianwyns.delete(player);
+  }
+
+  api.onItemAction(itemAction);
+  api.onZoneEnter(ROAD, meetArianwyn);
+  api.onPlayerLogin(({ player }) => common.later(player, MESSENGER_SPEAKS, () => sendMessenger(player)));
+  api.onCustomEvent("quest:completed-scroll-closed", ({ player }) => sendMessenger(player));
+  api.onPlayerLogout((event) => { removeMessenger(event); removeArianwyn(event); });
+  api.onCustomEvent("regicide:message-delivered", removeMessenger);
+  api.onCustomEvent("regicide:arianwyn-done", arianwynDone);
+
+  return { sendMessenger, meetArianwyn, letter, ROAD, KINGS_MESSAGE };
+}
+
+module.exports = { register, ROAD, KINGS_MESSAGE };

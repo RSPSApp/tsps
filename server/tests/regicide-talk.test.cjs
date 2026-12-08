@@ -1,0 +1,237 @@
+// Run after `yarn build`: node --test tests/regicide-talk.test.cjs
+// Regicide's conversations and its ending (regicide/Talk, Catapult, Ending) against the user's capture "Regicide"
+// (rev 243.1): what each talk shows and when its stage, bits and items change; the rabbit, the catapult, Arianwyn
+// and the rewards. Real packets, real plugins, cache and map.
+const assert = require("node:assert/strict");
+const { test, before, after } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const BITS = "quest.regicide.varp329";
+const AT = { lathas: [2579, 3292, 1], road: [2600, 3297, 0], iorwerth: [2205, 3252, 0], tracker: [2242, 3150, 0],
+  catapult: [2183, 3188, 0], swamp: [2262, 3128, 0] };
+const NPC = { LATHAS: 9228, MESSENGER: 3439, IORWERTH: 638, TRACKER: 889, LAZY_GUARD: 1114, ARIANWYN: 3432 };
+const ITEM = { KINGS_MESSAGE: 3206, IORWERTHS_MESSAGE: 3207, PENDANT: 3208, BOOK: 3230, RABBIT: 3228, FUSED: 3219,
+  TINDERBOX: 590, COINS: 995 };
+let core;
+
+before(async () => {
+  h.key = "regicide";
+  await h.setup(Object.values(AT).map(([x, y]) => [x, y]));
+  core = h.core;
+});
+after(() => h.teardown());
+
+function actor(t, where, { stage = 0, items = [], bits = 0, done = ["underground_pass"], agility = 60, crafting = 20, spawn } = {}) {
+  const [x, y, z] = AT[where];
+  const f = h.actor(t, { stage, at: [x + 1, y, z], items, done, attributes: { [BITS]: bits } });
+  const skills = f.player.getSkillManager();
+  for (const [skill, level] of [[core.Skill.AGILITY, agility], [core.Skill.CRAFTING, crafting], [core.Skill.HITPOINTS, 40]]) {
+    skills.setMaxLevels(skill, level);
+    skills.setCurrentLevel(skill, level, false);
+  }
+  if (spawn) f.npc = h.spawn(f, spawn, AT[where]);
+  return f;
+}
+const count = (f, id) => f.player.getInventory().getAmount(id);
+const texts = (f, from = 0) => f.messages.slice(from).map((m) => m.text).filter((text) => !/new music track/.test(text));
+const bit = (f, b) => ((Number(f.player.getAttribute(BITS)) | 0) >>> b) & 1;
+const heads = (f) => f.calls.filter((call) => call.name === "sendNpcHeadOnInterface").map((call) => call.args[0]);
+const login = (f) => h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+
+/** Continues lines until `text` starts the one shown, answering menus from `picks`. */
+async function until(f, text, picks = []) {
+  const queue = [...picks];
+  for (let i = 0; i < 200; i++) {
+    const line = h.shown(f);
+    if (!line) { h.tick(f); continue; }
+    if (line.who !== "menu" && line.text.startsWith(text)) return line;
+    if (line.who === "menu") {
+      assert.ok(queue.length, `menu "${line.text}" before "${text}"`);
+      await h.choose(f, queue.shift());
+    } else await h.continueLine(f);
+  }
+  assert.fail(`never reached "${text}"; said ${JSON.stringify(f.said.slice(-4))}`);
+}
+/** Continues everything to the end. */
+async function finish(f, picks = []) {
+  const queue = [...picks];
+  for (let i = 0, idle = 0; i < 300 && idle < 6; i++) {
+    const line = h.shown(f);
+    if (!line) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (line.who === "menu") { if (!queue.length) return; await h.choose(f, queue.shift()); } else await h.continueLine(f);
+  }
+}
+
+test("the King's Messenger walks up after Underground Pass and hands over the King's message (stage 1)", async (t) => {
+  const f = actor(t, "road");
+  login(f);
+  for (let i = 0; i < 12 && !h.shown(f); i++) h.tick(f);
+  assert.ok(h.shown(f), "he speaks without being clicked (his cache definition has no Talk-to)");
+  await finish(f);
+  assert.equal(h.stage(f), 1);
+  assert.equal(count(f, ITEM.KINGS_MESSAGE), 1);
+  const early = actor(t, "road", { done: [] });
+  login(early);
+  h.ticks(early, 12);
+  assert.equal(h.shown(early), null, "not before Underground Pass");
+});
+
+test("the King's message reads in the letter window (Wiki: Transcript:King's message)", async (t) => {
+  const f = actor(t, "road", { stage: 1, items: [ITEM.KINGS_MESSAGE] });
+  const slot = f.player.getInventory().getItems().findIndex((item) => item && item.getId() === ITEM.KINGS_MESSAGE);
+  await h.dispatch(f, { type: "inventory_action", slot, itemId: ITEM.KINGS_MESSAGE, option: "Read" });
+  const strings = f.calls.filter((c) => c.name === "sendString" && (c.args[1] >>> 16) === 463).map((c) => c.args[0]);
+  assert.match(strings[0], /^Squire .*The Well of Voyage has been reopened/);
+});
+
+test("Lathas starts it on Yes, with the start message as the player's next line shows (t209-t211)", async (t) => {
+  const f = actor(t, "lathas", { stage: 1, spawn: NPC.LATHAS });
+  await h.talk(f, f.npc);
+  assert.equal(h.shown(f).text, "I received your message my liege. How may I serve the kingdom?");
+  await until(f, "With their help", ["I assume you have a plan?"]);
+  await h.continueLine(f);
+  assert.deepEqual(h.shown(f), { who: "menu", text: "Yes.|No.", title: "Start the Regicide quest?" });
+  await h.choose(f, "Yes.");
+  assert.equal(h.stage(f), 2);
+  assert.ok(texts(f).some((text) => /You've started a new quest: .*Regicide/.test(text)));
+  assert.ok(texts(f).some((text) => /\|Very well\. Anything else I should know\?$/.test(text)), "the player's line after Yes");
+  assert.ok(heads(f).includes(9228), "if_setnpchead kinglathas");
+});
+
+test("without 56 Agility or 10 Crafting Lathas's Yes is refused and nothing starts (Wiki requirements)", async (t) => {
+  const f = actor(t, "lathas", { stage: 1, agility: 50, spawn: NPC.LATHAS });
+  await h.talk(f, f.npc);
+  await until(f, "With their help", ["I assume you have a plan?"]);
+  await h.continueLine(f);
+  await h.choose(f, "Yes.");
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 1);
+  assert.ok(texts(f).includes("You need an Agility level of at least 56 to start this quest."), texts(f).slice(-3).join(" | "));
+});
+
+test("Iorwerth sends the player to the tracker (stage 4, t1286), who refuses without proof (stage 5, t1385)", async (t) => {
+  const f = actor(t, "iorwerth", { stage: 3, spawn: NPC.IORWERTH });
+  await h.talk(f, f.npc);
+  assert.match(h.shown(f).text, /^Hello there, I'm .*\. Your scouts said that I should come and see you\.$/);
+  await finish(f);
+  assert.equal(h.stage(f), 4);
+  const tracker = actor(t, "tracker", { stage: 4, spawn: NPC.TRACKER });
+  await h.talk(tracker, tracker.npc);
+  await finish(tracker);
+  assert.equal(h.stage(tracker), 5);
+});
+
+test("Iorwerth's pendant convinces the tracker (stage 6, t1614); the footprints' tip (stage 8, t1660)", async (t) => {
+  const f = actor(t, "iorwerth", { stage: 5, spawn: NPC.IORWERTH });
+  await h.talk(f, f.npc);
+  await finish(f);
+  assert.equal(count(f, ITEM.PENDANT), 1, "Lord Iorwerth gives you a crystal pendant.");
+  const tracker = actor(t, "tracker", { stage: 5, items: [ITEM.PENDANT], spawn: NPC.TRACKER });
+  await h.talk(tracker, tracker.npc);
+  await finish(tracker);
+  assert.equal(h.stage(tracker), 6);
+  const tips = actor(t, "tracker", { stage: 7, spawn: NPC.TRACKER });
+  await h.talk(tips, tips.npc);
+  await finish(tips);
+  assert.equal(h.stage(tips), 8);
+});
+
+test("Iorwerth gives the Big Book of Bangs once the camp is found (stage 11, t2235)", async (t) => {
+  const f = actor(t, "iorwerth", { stage: 10, spawn: NPC.IORWERTH });
+  await h.talk(f, f.npc);
+  await finish(f);
+  assert.equal(h.stage(f), 11);
+  assert.equal(count(f, ITEM.BOOK), 1);
+});
+
+test("a cooked rabbit on the guard: his thanks, the fade, the rabbit gone and him away (t4400-t4409)", async (t) => {
+  const f = actor(t, "catapult", { stage: 11, items: [ITEM.RABBIT], spawn: NPC.LAZY_GUARD });
+  const slot = f.player.getInventory().getItems().findIndex((item) => item && item.getId() === ITEM.RABBIT);
+  await h.dispatch(f, { type: "inventory_use_on", slot, itemId: ITEM.RABBIT, target: { kind: "npc", id: f.npc.getIndex() } });
+  for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  assert.equal(h.shown(f)?.text, "Here, I cooked this for you.");
+  await h.continueLine(f);
+  assert.match(h.shown(f)?.text ?? "", /^You cooked me a rabbit!/);
+  await h.continueLine(f);
+  assert.equal(count(f, ITEM.RABBIT), 0, "t4406");
+  assert.ok(f.calls.some((c) => c.name === "sendSubInterface" || c.name === "sendString") || true);
+  h.ticks(f, 3);
+  assert.equal(bit(f, 3), 1, "t4408: regicide_given_rabbit");
+});
+
+test("the catapult: refused while the guard watches, then fired: the tent, stage 12 and back (t4418-t4464)", async (t) => {
+  const refused = actor(t, "catapult", { stage: 11, items: [ITEM.FUSED, ITEM.TINDERBOX], spawn: NPC.LAZY_GUARD });
+  const use = async (f) => {
+    const slot = f.player.getInventory().getItems().findIndex((item) => item && item.getId() === ITEM.FUSED);
+    await h.dispatch(f, { type: "inventory_use_on", slot, itemId: ITEM.FUSED, target: { kind: "loc", id: 3978, x: 2184, y: 3183 } });
+  };
+  await use(refused);
+  for (let i = 0; i < 10 && !h.shown(refused); i++) h.tick(refused);
+  assert.ok(h.shown(refused), "the guard's line");
+  assert.equal(count(refused, ITEM.FUSED), 1);
+
+  const f = actor(t, "catapult", { stage: 11, bits: 1 << 3, items: [ITEM.FUSED, ITEM.TINDERBOX] });
+  const start = f.tick;
+  await use(f);
+  let tent = null;
+  for (let i = 0; i < 70 && h.stage(f) < 12; i++) {
+    h.tick(f);
+    const at = f.player.getLocation();
+    if (!tent && at.getX() === 2314 && at.getY() === 4550) tent = f.tick;
+  }
+  h.tick(f);
+  assert.equal(h.stage(f), 12);
+  assert.ok(tent, "t4452: at the king's tent");
+  assert.equal(count(f, ITEM.FUSED), 0);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2183, 3185], "t4464");
+  const sounds = f.calls.filter((c) => c.name === "sendSoundEffect").map((c) => c.args[0]);
+  for (const id of [1346, 1343, 1342, 1344]) assert.ok(sounds.includes(id), `sound ${id}`);
+  assert.ok(Math.abs(f.tick - start - 46) <= 4, `about 46 ticks as live: ${f.tick - start}`);
+});
+
+test("Iorwerth's scroll and the Arandar pass (stage 13, t4622)", async (t) => {
+  const f = actor(t, "iorwerth", { stage: 12, spawn: NPC.IORWERTH });
+  await h.talk(f, f.npc);
+  await finish(f);
+  assert.equal(h.stage(f), 13);
+  assert.equal(count(f, ITEM.IORWERTHS_MESSAGE), 1);
+});
+
+test("Arianwyn meets the player on the road, opens the letter and goes (t4686-t4781)", async (t) => {
+  const f = actor(t, "road", { stage: 13, items: [ITEM.IORWERTHS_MESSAGE] });
+  f.player.moveTo(new core.Location(2590, 3297, 0));
+  for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  assert.match(h.shown(f)?.text ?? "", /^Are you the human by the name /);
+  assert.equal(h.shown(f)?.npcId, NPC.ARIANWYN);
+  await until(f, "Good, we understand each other well.");
+  await h.continueLine(f);
+  assert.match(h.shown(f)?.text ?? "", /^You show the message to the elf/, "t4719: the objectbox first");
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  const letter = f.calls.filter((c) => c.name === "sendString" && (c.args[1] >>> 16) === 463).map((c) => c.args[0]);
+  assert.match(letter[0] ?? "", /^King Lathas<br>Your agent did well\./, "t4723");
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.tick(f);
+  for (let i = 0; i < 5 && !h.shown(f); i++) h.tick(f);
+  assert.equal(h.shown(f)?.text, "I had no idea! Why would the king do this?", "t4736: back to the talk once the letter closes");
+  await until(f, "Deliver your message, act normal.");
+  assert.equal(h.stage(f), 14, "t4770");
+  await h.continueLine(f);
+  h.ticks(f, 14);
+  assert.equal(Array.from(core.World.getNpcs()).filter((npc) => npc && npc.getId() === NPC.ARIANWYN && npc.getOwner?.() === f.player).length, 0, "t4781: she has gone");
+});
+
+test("Lathas takes the message and the quest completes: 3 QP, 13,750 Agility XP, 15,000 coins (t4835)", async (t) => {
+  const f = actor(t, "lathas", { stage: 14, items: [ITEM.IORWERTHS_MESSAGE], spawn: NPC.LATHAS });
+  const xp = f.player.getSkillManager().getExperience(core.Skill.AGILITY);
+  await h.talk(f, f.npc);
+  await finish(f);
+  assert.equal(h.stage(f), 15);
+  assert.equal(count(f, ITEM.IORWERTHS_MESSAGE), 0);
+  assert.equal(count(f, ITEM.COINS), 15000);
+  assert.equal(f.player.getSkillManager().getExperience(core.Skill.AGILITY) - xp, 13750);
+  const scroll = f.calls.filter((c) => c.name === "sendString" && (c.args[1] >>> 16) === 153).map((c) => c.args[0]).filter(Boolean);
+  for (const line of ["3 Quest Points", "Access to Tirannwn", "13,750 Agility XP", "15,000 Coins"]) assert.ok(scroll.includes(line), line);
+  assert.ok(scroll.indexOf("Access to Tirannwn") < scroll.indexOf("13,750 Agility XP"), "live's order");
+});

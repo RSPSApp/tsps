@@ -624,39 +624,111 @@ test("Escape in Juliet's scene, the crypt or the drink keeps the chat, and the s
   assert.equal(d.player.getMovementQueue().isMovementBlocked(), false);
 });
 
-test("the tailored bush: a relog keeps what was picked, and a long absence regrows it", async (t) => {
-  const f = actor(t, { at: [3265, 3366, 0], stage: 50 });
-  h.PM.emitCustomEvent("berry-bushes:fill-tailored", { player: f.player });
-  await h.clickObject(f, BUSH, [3264, 3366], 1);
-  h.ticks(f, 4);
-  assert.equal(inv(f, BERRIES), 1);
-  const picked = f.player.getAttribute("berry-bushes:tailored-cadava-picked");
-  const pickedAt = f.player.getAttribute("berry-bushes:tailored-cadava-picked-at");
-  assert.equal(picked, 1);
-  // A new session: the login sends the saved count, or a full bush once the regrow time has passed.
-  for (const [at, expected] of [[pickedAt, 1], [pickedAt - 10 * 60 * 1000, 0]]) {
-    const g = actor(t, { at: [3265, 3366, 0], stage: 50, attributes: {
-      "berry-bushes:tailored-cadava-picked": picked, "berry-bushes:tailored-cadava-picked-at": at } });
-    const from = g.tick;
-    h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername() });
-    h.tick(g);
-    assert.deepEqual(varbits(g, BUSH_VARBIT, from).slice(-1), [expected]);
+/** Drinks the potion in the Apothecary's shop, up to its "In defiance..." box (group 193). */
+async function startDrink(t) {
+  const f = actor(t, { at: [3194, 3403, 0], stage: 50, items: [POTION] });
+  h.spawn(f, APOTHECARY, [3195, 3402, 0]);
+  await h.dispatch(f, { type: "inventory_action", slot: slotOf(f, POTION), itemId: POTION, widgetId: 149 << 16, option: "Drink", optionIndex: 1 });
+  for (let i = 0; i < 10 && h.shown(f)?.who !== "menu"; i++) h.tick(f);
+  await h.choose(f, h.shown(f).text.split("|").find((o) => o.startsWith("Yes")));
+  for (let i = 0; i < 5 && f.player.getPacketSender().getChatboxGroupId() !== 193; i++) h.tick(f);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 193);
+  return f;
+}
+const FADE_UID = (161 << 16) | 1;
+
+test("the drink's \"Urk!\" box goes after three ticks, and Escape on the wake-up line takes the fade overlay with it", async (t) => {
+  // Ticks 1431-1434 (if_opensub, if_closesub of chat_right) and 1451 (the fade overlay's if_closesub).
+  const f = await startDrink(t);
+  const sender = f.player.getPacketSender();
+  for (let i = 0; i < 15 && sender.getChatboxGroupId() !== 217; i++) h.tick(f);
+  assert.equal(sender.getChatboxGroupId(), 217);
+  h.ticks(f, 2);
+  assert.equal(sender.getChatboxGroupId(), 217);
+  h.tick(f);
+  assert.equal(sender.getChatboxGroupId(), -1);
+  for (let i = 0; i < 30 && !/out for hours/.test(h.shown(f)?.text ?? ""); i++) h.tick(f);
+  assert.match(h.shown(f)?.text ?? "", /out for hours/);
+  assert.ok(sender.getSubInterfaceAt(FADE_UID), "the overlay is up under the line");
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.tick(f);
+  assert.ok(!sender.getSubInterfaceAt(FADE_UID), "the overlay is gone");
+});
+
+test("a death in the sermon or the drink ends it: nothing plays and no stage moves at the respawn", async (t) => {
+  const die = (f) => {
+    f.player.appendDeath();
+    h.ticks(f, 2);
+    const said = f.overhead.length;
+    h.ticks(f, 40);
+    assert.equal(f.overhead.length, said, "no overhead line after the death");
+    assert.equal(h.shown(f), null, "no talk at the respawn");
+    assert.ok(!f.player.getPacketSender().getSubInterfaceAt(FADE_UID), "no fade left");
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(f.player.isUntargetable(), false);
+  };
+  const s = actor(t, { at: [3253, 3482, 0], stage: 30 });
+  await play(s, h.spawn(s, LAWRENCE, [3252, 3482, 0]), [], { stopAt: "But I'm busy delivering a sermon" });
+  await h.continueLine(s);
+  h.ticks(s, 6);
+  die(s);
+  assert.equal(h.stage(s), 30);
+  // Before the vial (+2), after it (+6) and under the fade (+16).
+  for (const at of [2, 6, 16]) {
+    const d = await startDrink(t);
+    h.ticks(d, at);
+    die(d);
+    assert.ok(!d.messages.some((m) => m.text === "Oh dear...you are nearly dead.") || at === 16);
+    assert.equal(h.stage(d), 50);
   }
-  // Two berries picked 130 s ago (one regrow period is 120 s): one is back. A second login straight after
-  // doesn't count those 130 s again, and the next berry comes when the period in progress ends (~110 s).
-  const PICKED = "berry-bushes:tailored-cadava-picked", PICKED_AT = "berry-bushes:tailored-cadava-picked-at";
-  const first = actor(t, { at: [3265, 3366, 0], stage: 50, attributes: { [PICKED]: 2, [PICKED_AT]: Date.now() - 130000 } });
-  h.PM.emitPlayerLogin({ player: first.player, username: first.player.getUsername() });
-  assert.equal(first.player.getAttribute(PICKED), 1);
-  h.PM.emitPlayerLogout({ player: first.player, username: first.player.getUsername() });
-  const second = actor(t, { at: [3265, 3366, 0], stage: 50, attributes: {
-    [PICKED]: first.player.getAttribute(PICKED), [PICKED_AT]: first.player.getAttribute(PICKED_AT) } });
-  h.PM.emitPlayerLogin({ player: second.player, username: second.player.getUsername() });
-  assert.equal(second.player.getAttribute(PICKED), 1, "no second credit for the same absence");
-  h.ticks(second, 170);
-  assert.equal(second.player.getAttribute(PICKED), 1, "the period in progress isn't over yet");
-  h.ticks(second, 30);
-  assert.equal(second.player.getAttribute(PICKED), 0, "the last berry when the period ends");
+});
+
+test("a death in Juliet's scene or the crypt happens on the real exit tile and gives the client back", async (t) => {
+  const juliet = [{ at: [3158, 3426, 1], stage: 50, items: [POTION] }, JULIET, [3158, 3425, 1]];
+  const crypt = [{ at: [3215, 3425, 0], stage: 60 }, ROMEO, [3214, 3425, 0]];
+  // Inside each copy, in the fade before it opens, and in the crypt's ending after the copy has gone.
+  for (const [[options, npc, tile], stopAt, wait, dead] of [
+    [juliet, "Right...bottoms up!", -1, [3157, 3425, 1]], [crypt, "We're here. Look, Juliet is over there!", -1, [3215, 3425, 0]],
+    [juliet, "Please go to Romeo", 1, [3158, 3426, 1]], [crypt, "Who's Juliet?", 5, [3215, 3425, 0]]]) {
+    const name = `${stopAt} +${wait}`;
+    const f = actor(t, options);
+    await play(f, h.spawn(f, npc, tile), [], { stopAt, wait: 1 });
+    if (wait >= 0) { await h.continueLine(f); h.ticks(f, wait); }
+    const from = f.tick;
+    f.player.appendDeath();
+    h.ticks(f, 2);
+    assert.deepEqual(loc(f), dead, name);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, `${name}: still dying`);
+    h.ticks(f, 40);
+    assert.equal(f.player.getPrivateArea?.() ?? null, null, name);
+    assert.equal(h.stage(f), options.stage, name);
+    assert.equal(h.shown(f), null, name);
+    assert.deepEqual([CUTSCENE, MINIMAP, 4606].map((id) => varbits(f, id).at(-1)), [0, 0, 0], name);
+    assert.ok(f.calls.some((c) => c.tick >= from && c.name === "sendTabInterface" && c.args[1] === 149), `${name}: the tabs are back`);
+    assert.ok(!f.player.getPacketSender().getSubInterfaceAt(FADE_UID), `${name}: no fade left`);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, name);
+    assert.equal(f.player.isUntargetable(), false, name);
+  }
+});
+
+test("the tailored bush stays picked, across waiting and a relog, until the Apothecary asks for berries", async (t) => {
+  const PICKED = "berry-bushes:tailored-cadava-picked";
+  const f = actor(t, { at: [3265, 3366, 0], stage: 10 });
+  for (let i = 1; i <= 2; i++) {
+    await h.clickObject(f, BUSH, [3264, 3366], 1);
+    h.ticks(f, 4);
+    assert.equal(inv(f, BERRIES), i);
+  }
+  h.ticks(f, 450);
+  assert.deepEqual(varbits(f, BUSH_VARBIT).slice(-2), [1, 2], "no regrowth (rsprox 00310, 02376, 03075)");
+  const g = actor(t, { at: [3265, 3366, 0], stage: 40, attributes: { [PICKED]: f.player.getAttribute(PICKED) } });
+  h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername() });
+  assert.deepEqual(varbits(g, BUSH_VARBIT).slice(-1), [2]);
+  // Ticks 1074 and 1001334 tick 2710: the refill comes with stage 50.
+  at(g, [3194, 3403, 0]);
+  await play(g, h.spawn(g, APOTHECARY, [3195, 3402, 0]), [2, 1]);
+  assert.equal(h.stage(g), 50);
+  assert.deepEqual(varbits(g, BUSH_VARBIT).slice(-1), [0]);
 });
 
 test("the journal at each stage: live's struck lines and @qj_ highlights", async (t) => {

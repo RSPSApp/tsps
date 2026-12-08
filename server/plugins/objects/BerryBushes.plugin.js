@@ -21,8 +21,9 @@
  * an empty one says "There are no berries on this bush. Maybe you should try another bush."
  * (rsprox.net recording 1001334). The quest fills it again ("berry-bushes:fill-tailored") as
  * the Apothecary asks for berries (Romeo&Juliet.bin tick 1074).
- * Ours: no recording shows its regrowth; it takes the wild bushes' REGROW_TICKS per berry
- * (1001334 shows it full again about 180 ticks after its last pick).
+ * It doesn't grow back by itself: 826 rsprox.net recordings log in with the varbit at 2 and it stays
+ * there (203 of them run 400 ticks or more), and its only refills are the Apothecary's (the tick
+ * above and 1001334 tick 2710).
  */
 const PICK_ANIMATION_NAME = "picking_low";
 const REGROW_TICKS = 200;
@@ -31,10 +32,8 @@ const FULL_INVENTORY_MESSAGE = "Your inventory is too full to pick the berries f
 const TAILORED_BUSH_ID = 33183;
 const TAILORED_VARBIT = 6530;
 const TAILORED_EMPTY_MESSAGE = "There are no berries on this bush. Maybe you should try another bush.";
-/** Berries picked from the player's tailored bush (0-2), and the wall-clock time of the latest pick. */
+/** Berries picked from the player's tailored bush (0-2). */
 const TAILORED_PICKED = "berry-bushes:tailored-cadava-picked";
-const TAILORED_PICKED_AT = "berry-bushes:tailored-cadava-picked-at";
-const TICK_MS = 600;
 
 let core;
 let TaskManager;
@@ -135,50 +134,13 @@ function tailoredPicked(player) {
   return Math.min(2, Math.max(0, Number(player.getAttribute(TAILORED_PICKED) ?? 0) || 0));
 }
 
-const REGROW_MS = () => REGROW_TICKS * TICK_MS;
-
-/**
- * At login: the berries grown back while the player was away. TAILORED_PICKED_AT marks the start of the
- * regrow period in progress, so it moves on by every period credited here and a second login doesn't
- * count the same time again.
- */
-function tailoredAfterAbsence(player) {
-  const picked = tailoredPicked(player);
-  if (picked <= 0) return 0;
-  const at = Number(player.getAttribute(TAILORED_PICKED_AT) ?? 0) || 0;
-  const grown = Math.max(0, Math.floor((Date.now() - at) / REGROW_MS()));
-  if (grown > 0 && grown < picked) player.setAttribute(TAILORED_PICKED_AT, at + grown * REGROW_MS());
-  return Math.max(0, picked - grown);
-}
-
-/** Ticks left in the regrow period that started at TAILORED_PICKED_AT (a full period after a pick). */
-function ticksToNextBerry(player) {
-  const at = Number(player.getAttribute(TAILORED_PICKED_AT) ?? 0) || 0;
-  const left = Math.ceil((at + REGROW_MS() - Date.now()) / TICK_MS);
-  return Math.min(REGROW_TICKS, Math.max(1, left));
-}
-
 function setTailored(player, picked) {
   player.setAttribute(TAILORED_PICKED, picked);
   player.getPacketSender().sendVarbit(TAILORED_VARBIT, picked);
-  const key = (player.__tailoredBushKey ??= {});
-  TaskManager.cancelTasks?.(key);
-  if (picked > 0) {
-    // The next berry when the period in progress ends, then one more every REGROW_TICKS.
-    TaskManager.submit(new core.CountdownTask(key, ticksToNextBerry(player), () => {
-      if (!player.isRegistered()) return;
-      player.setAttribute(TAILORED_PICKED_AT, Date.now());
-      setTailored(player, tailoredPicked(player) - 1);
-    }));
-  }
 }
 
 function restoreTailored({ player }) {
-  setTailored(player, tailoredAfterAbsence(player));
-}
-
-function stopTailored({ player }) {
-  TaskManager.cancelTasks?.(player.__tailoredBushKey ??= {});
+  setTailored(player, tailoredPicked(player));
 }
 
 function fillTailored({ player }) {
@@ -211,7 +173,6 @@ function pickTailored(player, object) {
     }
     player.getInventory().adds(core.ItemIdentifiers.CADAVA_BERRIES, 1);
     core.Sounds.sendSound(player, core.Sound.PICK);
-    player.setAttribute(TAILORED_PICKED_AT, Date.now());
     setTailored(player, now + 1);
   });
   return true;
@@ -250,11 +211,9 @@ module.exports = {
     api.onObjectInteraction("Redberry bush", { "Pick-from": pickFromBush });
     api.onObjectInteraction("Cadava bush", { "Pick-from": pickFromBush });
     api.persistAttribute(TAILORED_PICKED, 0);
-    api.persistAttribute(TAILORED_PICKED_AT, 0);
     api.onPlayerLogin(restoreTailored);
-    api.onPlayerLogout(stopTailored);
     api.onCustomEvent("berry-bushes:fill-tailored", fillTailored);
   },
 };
 
-module.exports._test = { pickFromBush, finishPick, bushStates, picking, REGROW_TICKS, TAILORED_PICKED, TAILORED_PICKED_AT, TAILORED_VARBIT, restoreTailored };
+module.exports._test = { pickFromBush, finishPick, bushStates, picking, REGROW_TICKS, TAILORED_PICKED, TAILORED_VARBIT };

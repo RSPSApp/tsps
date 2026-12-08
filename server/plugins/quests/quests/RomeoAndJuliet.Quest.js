@@ -99,6 +99,10 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT });
   /** Per-player timers of the sermon and the drink, so an Escape or logout can stop them. */
   const timers = new Map();
+  /** Players in Juliet's scene or the crypt, from its first fade out until the controls are back. */
+  const inCutscene = new WeakSet();
+  /** Players on the drink's wake-up line, with its spent fade overlay still mounted. */
+  const wakeUp = new WeakSet();
   /** This conversation's berry hand-over, so a potion is given once per hand-over. */
   const berryHandover = new WeakSet();
   const mixed = new WeakSet();
@@ -361,8 +365,9 @@ module.exports = function registerRomeoAndJulietQuest(api) {
     }
     if (npcId === APOTHECARY && speech === "Phew! Here is what you need.") chainBefore(event, () => mixPotion(event));
     if (npcId === APOTHECARY && speech.startsWith("Blimey... you've been out for hours!")) {
-      // Tick 1451: the fade overlay goes as this line is continued.
-      chainAfter(event, () => Scenes.closeFade(player));
+      // Tick 1451: the fade overlay goes as this line is continued (or closed: handleClosed).
+      chainBefore(event, () => wakeUp.add(player));
+      chainAfter(event, () => clearWakeUp(player));
     }
 
     const scene = Scenes.get(player);
@@ -679,7 +684,7 @@ module.exports = function registerRomeoAndJulietQuest(api) {
 
   /**
    * Ticks 1422-1451, from the "In defiance..." box (no continue): the vial at +4, the swaying at +6,
-   * "Urk!" and the fall at +9, "Oh dear...you are nearly dead." and the fade at +15, back up at +18,
+   * "Urk!" and the fall at +9 (its box gone at +12), "Oh dear...you are nearly dead." and the fade at +15, back up at +18,
    * "Some time later....." as the screen comes back at +20, and the Apothecary at +22.
    */
   function drinkPotion(event) {
@@ -705,8 +710,10 @@ module.exports = function registerRomeoAndJulietQuest(api) {
     later(key, 9, () => {
       player.forceChat("Urk!");
       player.performAnimation(new Animation(ANIM.DEATH));
-      timedLine(player, null, "Urk!", CHAT.SHOCK1);
+      player.getPacketSender().withChatboxOwner(key, () => timedLine(player, null, "Urk!", CHAT.SHOCK1));
     });
+    // Tick 1434: only the box goes; the held dialogue stays until the Apothecary speaks.
+    later(key, 12, () => player.getPacketSender().closeChatboxFor(key));
     later(key, 15, () => {
       player.sendMessage("Oh dear...you are nearly dead.");
       Scenes.fade(player, true);
@@ -725,9 +732,21 @@ module.exports = function registerRomeoAndJulietQuest(api) {
     });
   }
 
+  /** chat_left, the Apothecary's wake-up line. */
+  const WAKE_UP_GROUP = 231;
+
   /** Fades back in and leaves the overlay up, as the drink does until "Blimey..." is continued. */
   function fadeIn(player) {
     player.getPacketSender().sendSubInterface((161 << 16) | 1, 174, 1, { postScripts: [{ scriptId: 948, args: [0, 0, 0, 255, 50] }] });
+  }
+
+  function clearWakeUp(player) {
+    if (wakeUp.delete(player)) Scenes.closeFade(player);
+  }
+
+  /** The wake-up line closed without a continue (Escape, walking off). */
+  function handleClosed({ player, interfaceId }) {
+    if (interfaceId === WAKE_UP_GROUP) clearWakeUp(player);
   }
 
   function endDrink(player) {
@@ -766,6 +785,7 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   }
 
   function cutsceneOff(player) {
+    inCutscene.delete(player);
     Scenes.controls(player, false);
     sceneVars(player, false);
     Scenes.restoreTabs(player);
@@ -779,11 +799,12 @@ module.exports = function registerRomeoAndJulietQuest(api) {
    */
   function julietScene(player) {
     if (Scenes.get(player) || stageOf(player) !== STAGE.APOTHECARY || !held(player, POTION)) return;
+    inCutscene.add(player);
     hold(player);
     cutsceneOn(player);
     Scenes.fade(player, true);
     later(player, 3, () => {
-      if (!player.isRegistered()) return;
+      if (!player.isRegistered() || !inCutscene.has(player)) return;
       const scene = Scenes.open(player, "juliet", [[3144, 3175, 3416, 3447, 1]], {},
         { instance: { sourceChunk: [388, 422] }, at: [3157, 3425, 1], exit: [3157, 3425, 1] });
       Scenes.actor(scene, JULIET, [3157, 3426, 1], [3157, 3425]);
@@ -833,12 +854,13 @@ module.exports = function registerRomeoAndJulietQuest(api) {
     if (Scenes.get(player) || stageOf(player) !== STAGE.CRYPT) return;
     const from = player.getLocation();
     const exit = [from.getX(), from.getY(), from.getZ()];
+    inCutscene.add(player);
     hold(player);
     player.getMovementQueue().reset().setBlockMovement(true);
     Scenes.fade(player, true);
     player.getPacketSender().sendSoundEffect(SOUND.WALK_AWAY, 1, 0);
     later(player, 3, () => {
-      if (!player.isRegistered()) return;
+      if (!player.isRegistered() || !inCutscene.has(player)) return;
       const scene = Scenes.open(player, "crypt", [[2312, 2343, 4624, 4663, 0]], {},
         { instance: { sourceChunk: [284, 573] }, at: [2333, 4646, 0], exit });
       Scenes.actor(scene, ROMEO, [2333, 4645, 0], [2333, 4646]);
@@ -863,7 +885,7 @@ module.exports = function registerRomeoAndJulietQuest(api) {
       player.moveTo(new api.core.Location(...exit));
       player.getPacketSender().sendCameraReset();
       later(player, 6, () => {
-        if (!player.isRegistered()) return;
+        if (!player.isRegistered() || !inCutscene.has(player)) return;
         cutsceneOff(player);
         player.getDialogueManager().reset();
         player.getPacketSender().sendInterfaceRemoval();
@@ -922,7 +944,30 @@ module.exports = function registerRomeoAndJulietQuest(api) {
     berryHandover.delete(player);
     mixed.delete(player);
     startOffered.delete(player);
+    inCutscene.delete(player);
     if (Scenes.get(player)) Scenes.end(player, true);
+  }
+
+  /**
+   * A death (poison) ends the sermon, the mix, the drink or a cutscene there, with its stage and items as they
+   * were. A cutscene's death happens on its real exit tile, not in the copy, so what it drops can be reached.
+   */
+  function handleDying({ player }) {
+    const cutscene = inCutscene.has(player);
+    if (!cutscene && !timers.has(player)) return;
+    cancelTimers(player);
+    berryHandover.delete(player);
+    mixed.delete(player);
+    if (cutscene) {
+      const exit = Scenes.get(player)?.exit;
+      Scenes.end(player, false);
+      if (exit) player.moveTo(new api.core.Location(...exit));
+      cutsceneOff(player);
+      // PlayerDeath has already stopped the player; it lets go at the respawn.
+      player.getMovementQueue().setBlockMovement(true);
+      player.setUntargetable(true);
+    } else player.getPacketSender().sendCameraReset();
+    Scenes.closeFade(player);
   }
 
   /**
@@ -973,5 +1018,7 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   api.onPlayerLogin(restoreJuliet);
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("interface:close", holdOnClose);
+  api.onCustomEvent("interface:closed", handleClosed);
+  api.onCustomEvent("player:dying", handleDying);
   api.onServerStartup?.(() => later(findSleepers, 5, findSleepers));
 };

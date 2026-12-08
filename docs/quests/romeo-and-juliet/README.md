@@ -60,13 +60,14 @@ when Romeo walks up on his own (190), which is one sample and isn't implemented.
 varbit 6530: 0 is two berries, 1 is one and 2 is none.
 - Each pick gives one berry, with the pick animation and sound.
 - An empty bush answers with its own message (927-1350).
-- Ours: one berry grows back every 200 ticks after the last pick. Recording local 1001334 shows it full
-  again about 180 ticks after a pick. The count is saved, and a long absence regrows it at login.
+- It doesn't grow back. 826 rsprox.net recordings log in with the varbit at 2 and it never changes again
+  (203 of them run 400 ticks or more: 00310, 02376, 03075). Its only refills are the Apothecary asking for
+  berries, with stage 50 (1074, and local 1001334 tick 2710). The count is saved.
 
 **The drink** (1414-1451):
 - Answering No sends a game message (1418).
 - Answering Yes leaves a vial in the potion's slot. Animation 829 plays, the camera shakes, then
-  "Urk!" with the fall (836) and the near-death message.
+  "Urk!" with the fall (836), its box gone three ticks later (1434), and the near-death message.
 - The screen fades and the time-lapse box shows. The Apothecary's wake-up line closes the fade.
 - Hitpoints and the stage don't change.
 - Outside the shop, Drink and Look-at show their boxes (1359, 1364).
@@ -100,6 +101,10 @@ varbit 6530: 0 is two berries, 1 is one and 2 is none.
 **Interruptions.** A logout inside either scene comes back on the scene's exit tile.
 - Juliet's scene: the stage and the potion are kept.
 - The crypt: the stage stays 60, and talking to Romeo again replays it to one completion.
+- A death (poison) in the sermon, the mix, the drink or a cutscene ends it there, with the stage and the
+  quest items as they were. In a cutscene it happens on the real exit tile, not in the copy.
+- Escape keeps a scene's chat up.
+
 A full inventory at Juliet's hand-over refuses with the usual full-inventory message (Ours) and
 keeps stage 10.
 

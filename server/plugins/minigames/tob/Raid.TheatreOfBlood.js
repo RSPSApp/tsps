@@ -147,7 +147,9 @@ function roomResistsRolledHit({ target, hit, damage }) {
 
 /** Some NPCs' hitpoints running out is the room's to handle: Verzik's phases, falling supports. */
 function roomHoldsOn(event) {
-  if (event.npc?.__tobRoom?.holdsOn?.(event.npc)) event.preventDeath = true;
+  const room = event.npc?.__tobRoom;
+  if (room?.holdsOn?.(event.npc)) event.preventDeath = true;
+  if (room?.deathAnimationAtOnce?.(event.npc)) event.animateAtOnce = true;
 }
 
 // ---------------------------------------------------------------- logging in

@@ -345,11 +345,13 @@ module.exports = function createSinsManor(api, { cutscenes, stageOf, advance, pl
   // His death (1140 ticks 20760-20771)
   // ---------------------------------------------------------------------------
 
-  function dying({ npc }) {
+  function dying(event) {
+    const { npc } = event;
     if (npc?.getId?.() !== DAMIEN_FIGHT_ID) return;
     const player = npc.getOwner?.();
     const cut = player ? sceneOf(player) : null;
     if (!cut || cut.data.damien !== npc || cut.data.dead) return;
+    event.animateAtOnce = true;
     cut.data.dead = true;
     sound(player, SOUND_DAMIEN_DEATH);
     // On the player, not the cut: the kill counts even if they leave in these two ticks.

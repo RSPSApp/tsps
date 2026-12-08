@@ -539,6 +539,11 @@ export class MovementQueue {
         return this.lastMoveCycle === World.getProcessCycle() - 1;
     }
 
+    /** The world cycle of this mobile's last step; negative before its first. */
+    public getLastMoveCycle(): number {
+        return this.lastMoveCycle;
+    }
+
     public wasBlockedByDynamicOccupancy(): boolean {
         return this.blockedByDynamicOccupancy;
     }

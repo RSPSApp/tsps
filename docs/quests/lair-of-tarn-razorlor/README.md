@@ -21,6 +21,22 @@ relog, the Salve amulet enchant and Odovacar's paid bank. The route through the 
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **open** Where the recordings and the Wiki disagree, the code follows the recordings and waits on a maintainer:
+  - the mutant casts magic at melee range
+  - the trapdoor does 7 damage (Wiki 8)
+  - the spear wall takes a tenth of current Hitpoints (Wiki 7-10)
+  - the miniquest completes on taking the diary (Wiki: on reading it)
+  - the diary's tile is 3184,4634 (Wiki 3179,4634)
+- **fixed** Review 1 (8b486601f5), from unit tests only, not replayed in game:
+  - The diary taken with a full pack completed the miniquest and lost the diary.
+  - The wall crushers were always armed.
+  - The Slayer gate read the boosted level.
+  - A second hit restarted the mutant's change and healed the ghost.
+  - The lair's Entrance didn't ask for Haunted Mine.
+  - Two of the three Salve amulet (i) ids couldn't be enchanted.
+  - The log hit a player at their respawn point.
+  - Spike and log damage were fixed values.
+  - Odovacar treated ultimate ironmen differently on his two options.
 - **open** `travel_to` finds no route through the ruins: it does not know the ruins' passages, which this
   plugin handles. Its jump legs also click the next pillar while the last jump is still playing.
 - **fixed** Odovacar's "Here's 100 coins. Let me access my account now." ended the chat without charging or opening

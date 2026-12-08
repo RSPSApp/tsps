@@ -4,30 +4,26 @@ import { PerformanceConfig } from "./performance/PerformanceConfig";
 import { refreshPerformancePolicy } from "./performance/PerformancePolicy";
 import { GpuConfig } from "./plugins/gpu/GpuConfig";
 import {
-    CAMERA_ZOOM_DISPLAY_VARBIT,
-    CAMERA_ZOOM_FOV_MAX,
-    CAMERA_ZOOM_FOV_MIN,
-    CAMERA_ZOOM_RANGE_VARCS,
+    DEFAULT_BACKGROUND_FPS,
+    DEFAULT_FOREGROUND_FPS,
     DEVICE_OPTION_AFK_MINUTES,
     DEVICE_OPTION_BACKGROUND_FPS,
     DEVICE_OPTION_FOREGROUND_FPS,
     DEVICE_OPTION_FULLSCREEN,
     DEVICE_OPTION_VIEW_DISTANCE,
     GAME_OPTION_LONG_PRESS,
-    cameraZoomDisplayMode,
-    cameraZoomRangeUnset,
     foregroundFpsCap,
+    forgetSavedLoginDefaults,
     fullscreenChange,
     loadSavedAfkMinutes,
     loadSavedBackgroundFps,
     loadSavedForegroundFps,
     loadSavedFullscreen,
-    loadSavedViewDistance,
     saveAfkMinutes,
     saveFullscreen,
     saveBackgroundFps,
     saveForegroundFps,
-    saveViewDistance,
+    viewDistanceChosen,
     viewDistanceTiles,
 } from "./settings/allSettingsClient";
 import { GearTextureLoader } from "../custom/items/GearTextureLoader";
@@ -663,13 +659,13 @@ export class OsrsClient {
     // These store engine-level settings like audio volume, brightness, etc.
     clientOptions: Map<number, number> = new Map();
     gameOptions: Map<number, number> = new Map();
+    private readonly loginDefaultsForgotten = forgetSavedLoginDefaults();
     // Device option 6 (screen brightness) starts from the saved setting, so the Settings slider
     // shows it.
     deviceOptions: Map<number, number> = new Map([
         [DEVICE_OPTION_SCREEN_BRIGHTNESS, loadScreenBrightness()],
-        [DEVICE_OPTION_FOREGROUND_FPS, loadSavedForegroundFps()],
-        [DEVICE_OPTION_BACKGROUND_FPS, loadSavedBackgroundFps()],
-        [DEVICE_OPTION_VIEW_DISTANCE, loadSavedViewDistance()],
+        [DEVICE_OPTION_FOREGROUND_FPS, loadSavedForegroundFps() || DEFAULT_FOREGROUND_FPS],
+        [DEVICE_OPTION_BACKGROUND_FPS, loadSavedBackgroundFps() || DEFAULT_BACKGROUND_FPS],
         [DEVICE_OPTION_AFK_MINUTES, loadSavedAfkMinutes()],
         [DEVICE_OPTION_FULLSCREEN, loadSavedFullscreen()],
     ]);
@@ -2557,7 +2553,7 @@ export class OsrsClient {
                         self.applyForegroundFps(storedValue);
                         break;
                     case DEVICE_OPTION_VIEW_DISTANCE:
-                        self.applyViewDistance(storedValue);
+                        if (viewDistanceChosen(self.cs2Vm.runningScriptIds())) self.applyViewDistance(storedValue);
                         break;
                     case DEVICE_OPTION_AFK_MINUTES:
                         self.inputManager.setIdleLogoutMinutes(storedValue);
@@ -3075,7 +3071,6 @@ export class OsrsClient {
                             displayMode = 3; // Mobile
                         }
                         this.varManager.setVarcInt(170, displayMode);
-                        this.enableCameraZoomSlider(payload.groupId);
                         console.log(`[OsrsClient] Set varc 170 (display mode) = ${displayMode}`);
                         // Initialize varc 171 (selected tab index) to 3 (inventory) if not already set
                         // This matches toplevel_init behavior: if (%varcint171 <= 0) { %varcint171 = 3; }
@@ -5113,7 +5108,7 @@ export class OsrsClient {
         saveBackgroundFps(value);
     }
 
-    /** View distance, 25 to 90 tiles. An unset option leaves the performance preset alone. */
+    /** The view distance slider was clicked, 25 to 90 tiles. The Performance config keeps the choice. */
     applyViewDistance(value: number): void {
         const tiles = viewDistanceTiles(value);
         if (tiles === null) return;
@@ -5128,37 +5123,16 @@ export class OsrsClient {
         } catch (error) {
             console.log("[OsrsClient] Failed to apply view distance", { error, tiles });
         }
-        saveViewDistance(tiles);
     }
 
     /** Saved All Settings values, applied once the renderer and the performance config exist. */
     private applySavedDisplayOptions(): void {
-        const fps = this.deviceOptions.get(DEVICE_OPTION_FOREGROUND_FPS) ?? 0;
+        const fps = loadSavedForegroundFps();
         if (fps > 0) this.applyForegroundFps(fps);
-        const background = this.deviceOptions.get(DEVICE_OPTION_BACKGROUND_FPS) ?? 0;
+        const background = loadSavedBackgroundFps();
         if (background > 0) this.applyBackgroundFps(background);
-        const distance = this.deviceOptions.get(DEVICE_OPTION_VIEW_DISTANCE) ?? 0;
-        if (distance > 0) this.applyViewDistance(distance);
         const minutes = this.deviceOptions.get(DEVICE_OPTION_AFK_MINUTES) ?? 0;
         if (minutes > 0) this.inputManager.setIdleLogoutMinutes(minutes);
-    }
-
-    /**
-     * The camera zoom slider (script 42) returns immediately while varbit 4606 is 0, and its
-     * range varcs start unset. Resizable mode is 2. The range is script 626's 128 to 896.
-     */
-    private enableCameraZoomSlider(root: number): void {
-        const vars = this.varManager;
-        if (!vars) return;
-        const mode = cameraZoomDisplayMode(root, vars.getVarbit(CAMERA_ZOOM_DISPLAY_VARBIT) ?? 0);
-        if (mode !== undefined) vars.setVarbit(CAMERA_ZOOM_DISPLAY_VARBIT, mode);
-        const rangeMissing = CAMERA_ZOOM_RANGE_VARCS.some((id) => cameraZoomRangeUnset(vars.getVarcInt(id)));
-        if (rangeMissing) {
-            vars.setVarcInt(CAMERA_ZOOM_RANGE_VARCS[0], CAMERA_ZOOM_FOV_MIN);
-            vars.setVarcInt(CAMERA_ZOOM_RANGE_VARCS[1], CAMERA_ZOOM_FOV_MAX);
-            vars.setVarcInt(CAMERA_ZOOM_RANGE_VARCS[2], CAMERA_ZOOM_FOV_MIN);
-            vars.setVarcInt(CAMERA_ZOOM_RANGE_VARCS[3], CAMERA_ZOOM_FOV_MAX);
-        }
     }
 
     private applyInterfaceScalingPercentDeviceOption(value: number): void {

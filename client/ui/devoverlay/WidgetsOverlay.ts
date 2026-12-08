@@ -11,7 +11,7 @@ import { getUiScale } from "../UiScale";
 import { FONT_BOLD_12, FONT_VERDANA_13 } from "../fonts";
 import { getChooseOptionMenuRect } from "../../widgets/gl/choose-option";
 import { clickCrossOverlay } from "../ClickCross";
-import { MINIMAP_REFRESH_MS, minimapSignature } from "../../widgets/gl/minimapSignature";
+import { MINIMAP_DOTS_MS, MINIMAP_REFRESH_MS, minimapDotsSignature, minimapSignature } from "../../widgets/gl/minimapSignature";
 
 import { GLRenderer } from "../../widgets/gl/renderer";
 import {
@@ -943,6 +943,8 @@ export class WidgetsOverlay implements Overlay {
                         minimapSignature(minimapClient),
                         performance.now(),
                         MINIMAP_REFRESH_MS,
+                        minimapDotsSignature(minimapClient),
+                        MINIMAP_DOTS_MS,
                     );
                 } else {
                     widgetManager.updateMinimap();

@@ -298,6 +298,21 @@ async function cacheWritesUseOrdinaryByteChunks(): Promise<void> {
     }
 }
 
+// A gameframe redraw and the timers run ~170 scripts between them; a smaller cache evicts them in
+// turn, so every redraw unzips and parses them all again.
+function clientScriptsStayCachedAcrossRedraws(): void {
+    let reads = 0;
+    const archive = { getFile: () => ({ data: new Int8Array(1) }) };
+    const loader = new ClientScriptLoader({
+        getCacheSystem: () => ({ getIndex: () => ({ getArchive: () => (reads++, archive) }) }) as any,
+    });
+    (loader as any).parse = (id: number) => ({ id, instructions: [], intOperands: [], stringOperands: [] });
+    for (let redraw = 0; redraw < 3; redraw++) {
+        for (let id = 1000; id < 1300; id++) assert.equal(loader.load(id)?.id, id);
+    }
+    assert.equal(reads, 300, "each script is read from the cache once");
+}
+
 async function main(): Promise<void> {
     await cacheWritesUseOrdinaryByteChunks();
     await shellActivationPreservesGameAssets();
@@ -308,6 +323,7 @@ async function main(): Promise<void> {
     sequenceSoundSelection();
     ambientSoundsRetryMissingCacheGroups();
     await clientScriptRetryLifecycle();
+    clientScriptsStayCachedAcrossRedraws();
     await soundRetryLifecycle();
     console.log("Cache streaming regression tests passed");
 }

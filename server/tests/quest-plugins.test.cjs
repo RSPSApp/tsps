@@ -16143,6 +16143,46 @@ test('logging in migrates saved Lunar dream challenges into the dream variables'
   assert.equal(fixture.attrs.get('quest.lunar_diplomacy.challenges'), undefined, 'the old attribute is dropped');
 });
 
+test('after leaving the dream the Oneiromancer replaces the kindling and vial, and a worn staff counts', () => {
+  const { api, handlers } = mockApi();
+  loadLunarPlugin(api);
+  const variant = handlers.variant.at(-1);
+  const condition = handlers.condition.at(-1);
+  const action = handlers.custom.get('npc-dialogue:action').at(-1);
+  const LUNAR_STAFF = api.core.ItemIdentifiers.LUNAR_STAFF;
+  const ONEIROMANCER = api.core.NpcIdentifiers.ONEIROMANCER;
+  for (const [stage, slug, stepId] of [
+    [165, 'after-entering-the-dream-world', '1gG1ox'],
+    [170, 'after-talking-to-the-ethereal-being', 'mmhSS4'],
+  ]) {
+    const fixture = lunarPlayer(api, { stage });
+    fixture.player.getEquipment = () => ({ get: () => null, contains: (id) => id === LUNAR_STAFF, hasStaffEquipped: () => true });
+    assert.equal(variant({ player: fixture.player, npcId: ONEIROMANCER }), `visiting-the-dream-world-talking-to-the-oneiromancer-${slug}`);
+    const event = { player: fixture.player, npcId: ONEIROMANCER, stepId, pages: [{ page: 'Lunar Diplomacy' }], handled: false };
+    action(event);
+    assert.equal(event.handled, true, `${stepId} continues into the lost-items checks`);
+    assert.equal(event.steps[0].id, 'DP04RI', 'the continuation starts at the first lost-item check');
+    assert.equal(condition({ player: fixture.player, stepId: 'DP04RI' }), false, 'a worn staff is not lost');
+    assert.equal(condition({ player: fixture.player, stepId: 'Jivpuw' }), true, 'the kindling is gone');
+    assert.equal(condition({ player: fixture.player, stepId: '2V5QKg' }), true, 'the vial is gone');
+  }
+});
+
+test("the login move out of the old dream leaves Dream Mentor's arena alone", () => {
+  const { api, handlers } = mockApi();
+  loadLunarPlugin(api);
+  const login = handlers.playerLogin.at(-1);
+  const mentor = lunarPlayer(api, { stage: 190 });
+  mentor.player.getLocation = () => new api.core.Location(1824, 5156, 2);
+  login({ player: mentor.player });
+  assert.deepEqual(mentor.moves, [], "a relog in Dream Mentor's fight stays in its arena");
+  const dreamer = lunarPlayer(api, { stage: 175 });
+  dreamer.player.getLocation = () => new api.core.Location(1763, 5087, 2);
+  login({ player: dreamer.player });
+  assert.equal(dreamer.moves.length, 1, 'a save from the old real-map dream wakes on Lunar Isle');
+  assert.deepEqual([dreamer.moves[0].getX(), dreamer.moves[0].getY(), dreamer.moves[0].getZ()], [2074, 3911, 0]);
+});
+
 test('the readiness choice does not restart an already saved final fight', () => {
   const { api, handlers } = mockApi();
   const spawned = [];

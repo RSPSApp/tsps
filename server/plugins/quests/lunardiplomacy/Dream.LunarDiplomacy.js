@@ -21,8 +21,8 @@
  *   Lunar Isle, the brazier out, and "Huh? Was it all a dream?".
  *
  * A logout in the dream comes back at 2074,3911 (QuestScenes' recovery); the challenges a player has won
- * stay won (Wiki: "any progress made in the Dream World will be saved"), and a new soaked kindling is
- * needed to go back.
+ * stay won and the number and dice counts are kept (Wiki: "any progress made in the Dream World will be saved"),
+ * and a new soaked kindling from the Oneiromancer is needed to go back.
  */
 const { createQuestScenes } = require("../QuestScenes");
 const { startTranscript, loadTranscripts } = require("../QuestRuntime");
@@ -120,7 +120,6 @@ const CONTINUES_BELOW = new Set(["N5TggJ", "MVfi59", "5yDZWh", "ryda55", "EZWPaK
 const RACE_PLAYER_START = [1785, 5081];
 const RACE_EXPERT_START = [1782, 5081];
 const RACE_FINISH_Y = 5107;
-const HURDLE = 16600;
 
 const HURDLE_SOUND = 1696;
 const HURDLE_JUMP = 4380;
@@ -146,7 +145,7 @@ const MIMIC_YES = 855;
 const MIMIC_NO = 856;
 
 // The numbers (Ethereal Numerator): the buttons are locs 16619 (Zero) to 16628 (Nine).
-const BUTTON_ZERO = 16619;
+const BUTTON_ZERO = 16619; // "Zero" ... "Nine", Press
 const DIGIT_NAMES = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 const PRESS_ANIMATION = 832;
 const PRESS_SOUND = 1698;
@@ -180,6 +179,8 @@ const ROLL_SOUND = 1691;
 const DIE_SPIN_SOUND = 1693;
 const DIE_SPIN = 4360;
 const DIE_SETTLE = 4361;
+/** Ticks from the kick to the settled face (recording ticks 5995-5998, 6005-6008). */
+const DIE_SETTLE_TICKS = 3;
 const DICE_ROUNDS = 5;
 
 // The memory path (Ethereal Guide): puffs in columns x 1731/1734/1737/1740, rows y 5085-5106.
@@ -199,12 +200,13 @@ const PUFF_JUMP = 3067;
 const PUFF_SOUND = 1697;
 const PATH_END_SOUND = 2461;
 
-// The trees (Ethereal Perceptive).
+// The trees (Ethereal Perceptive): a log fells its tree to a stump for 39 ticks (recording ticks 6441-6480).
 const DREAM_TREE = 16604;
+const DREAM_STUMP = 16605;
+const STUMP_TICKS = 39;
 const PLAYER_TREES = [[1749, 5110], [1749, 5112], [1751, 5108], [1751, 5114]];
 const PLAYER_PILE = [1759, 5110];
 const HIS_PILE = [1760, 5113];
-const PILE_IDS = new Set([15585, 15586, 16585, 16586, 16587, 16588, 16589, 16590, 16591, 16592, 16593, 16594]);
 const DREAM_LOG = 9067;
 const BRONZE_AXE = 1351;
 const CHOP_SOUND = 1702;
@@ -223,9 +225,6 @@ const BATTLE_PLAYER_TILES = [null, [1829, 5082], [1829, 5095]];
 const BATTLE_ME_TILES = [null, [1818, 5096], [1817, 5080]];
 const ME_DEATH = 836;
 
-// The lectern.
-const LECTERN = 16599;
-const PLATFORM_IDS = new Set(KEYS.map((key) => CHALLENGES[key].platform));
 
 const TELEPORT_REFUSED = "You can't teleport now, you need to wake up first!";
 
@@ -306,10 +305,8 @@ function createLunarDream(api, ctx) {
     return Scenes.toSource(player);
   }
 
+  /** The clicked loc's real-map tile (an event's `sourceLocation` is where the player stands). */
   function sourceOf(event) {
-    const at = event.sourceLocation ?? event.location;
-    if (at && typeof at.getX === "function") return { x: at.getX(), y: at.getY() };
-    if (at) return { x: at.x, y: at.y };
     const location = event.object?.getLocation?.();
     if (!location) return null;
     const source = Scenes.toSource(event.player, location);
@@ -396,7 +393,12 @@ function createLunarDream(api, ctx) {
     }
   }
 
-  /** Clears what a visit leaves half done; the challenges already won stay won. */
+  /**
+   * Clears what a visit leaves mid-move; the rest is kept (Wiki: "any progress made in the Dream World will be
+   * saved"): the challenges won, the number sequences solved and the sequence on, the dice rounds and target and
+   * their faces. The race, the emote round, the memory path and the woodcutting trial are each one go, so they
+   * start again.
+   */
   function resetVisit(player) {
     const values = vars(player);
     const state = session(player);
@@ -405,14 +407,8 @@ function createLunarDream(api, ctx) {
     set(player, VB.emoteLoc, 0);
     set(player, VB.emoteCanMimic, 0);
     if (!won(player, "emote")) set(player, VB.emoteProg, 0);
-    set(player, VB.numCurseq, 0);
-    set(player, VB.numSeqN, 0);
-    if (!won(player, "number")) set(player, VB.numProg, 0);
-    for (const varbit of DICE_VARBITS) set(player, varbit, 0);
-    if (!won(player, "dice")) {
-      set(player, VB.diceProg, 0);
-      set(player, VB.diceCurnum, 0);
-    }
+    // A die left spinning by a logout is put back unrolled.
+    for (const varbit of DICE_VARBITS) if (get(player, varbit) === DICE_ROLLING) set(player, varbit, 0);
     set(player, VB.springboard, 0);
     if (!won(player, "tree")) resetTreeVars(player);
     set(player, VB.battlePos, 0);
@@ -470,8 +466,7 @@ function createLunarDream(api, ctx) {
     state.me = null;
     sessions.delete(player);
     // Dream logs stay in the dream (Wiki: they can't be taken out).
-    const logs = player.getInventory().getAmount(DREAM_LOG);
-    if (logs > 0) player.getInventory().deleteNumber(DREAM_LOG, logs);
+    dropDreamLogs(player);
     if (logout) ctx.extinguishBrazier(player);
     else if (stageOf(player) < S.DEFEATED) ctx.extinguishBrazier(player);
   }
@@ -906,7 +901,7 @@ function createLunarDream(api, ctx) {
       if (object) player.getPacketSender().sendObjectAnimation(object, new Animation(DIE_SPIN));
       sound(player, DIE_SPIN_SOUND);
     });
-    later(player, 2, () => {
+    later(player, DIE_SETTLE_TICKS, () => {
       dice.rolling.delete(k);
       dice.values[k] = dice.values[k] === 0 ? DICE_FLIPPED[k] : 0;
       set(player, DICE_VARBITS[k], dice.values[k]);
@@ -1042,6 +1037,7 @@ function createLunarDream(api, ctx) {
     const state = session(player);
     if (state.tree?.playing || won(player, "tree")) return;
     resetTreeVars(player);
+    dropDreamLogs(player);
     set(player, VB.treePlaying, 1);
     const game = { playing: true, total: 0, his: 0 };
     state.tree = game;
@@ -1073,6 +1069,7 @@ function createLunarDream(api, ctx) {
     game.playing = false;
     session(player).tree = null;
     resetTreeVars(player);
+    dropDreamLogs(player);
     talk(player, PERCEPTIVE, V("losing-the-competition"));
   }
 
@@ -1101,6 +1098,7 @@ function createLunarDream(api, ctx) {
       return;
     }
     const animation = axe.axe?.animationId ?? 879;
+    const tree = event.object;
     const start = player.getLocation();
     const token = {};
     state.chop = token;
@@ -1113,6 +1111,7 @@ function createLunarDream(api, ctx) {
         player.getInventory().adds(DREAM_LOG, 1);
         player.sendMessage("You get some strange logs.");
         anim(player, -1);
+        fell(player, tree);
         return;
       }
       anim(player, animation);
@@ -1120,6 +1119,26 @@ function createLunarDream(api, ctx) {
       swing();
     });
     later(player, 1, swing);
+  }
+
+  /** The log's tree turns to a stump on the same tick and stands again 39 ticks later. */
+  function fell(player, tree) {
+    if (!tree) return;
+    const { GameObject, ObjectManager } = api.core;
+    const stump = new GameObject(DREAM_STUMP, tree.getLocation().clone(), tree.getType(), tree.getFace(), tree.getPrivateArea());
+    ObjectManager.deregister(tree, true);
+    ObjectManager.register(stump, true);
+    later(player, STUMP_TICKS, () => {
+      if (tree.getPrivateArea()?.isDestroyed?.()) return;
+      ObjectManager.deregister(stump, true);
+      ObjectManager.register(tree, true);
+    });
+  }
+
+  /** Dream logs are only worth anything in the trial they were cut in. */
+  function dropDreamLogs(player) {
+    const logs = player.getInventory().getAmount(DREAM_LOG);
+    if (logs > 0) player.getInventory().deleteNumber(DREAM_LOG, logs);
   }
 
   function deposit(event) {
@@ -1332,6 +1351,7 @@ function createLunarDream(api, ctx) {
     if (npcId === PERCEPTIVE && option === "That's ok.") {
       state.tree = null;
       resetTreeVars(player);
+      dropDreamLogs(player);
       throwBack(player, "tree");
     }
   }
@@ -1485,31 +1505,26 @@ function createLunarDream(api, ctx) {
   // Objects, equipment, logins
   // ==========================================================================
 
-  function handleObject(event) {
-    const { player } = event;
-    if (!player || !inDream(player)) return false;
-    const id = event.objectId;
-    const resolved = event.definition?.getId?.() ?? id;
-    const option = String(event.option ?? "").toLowerCase();
-    if (option === "examine") return false;
-    let run = null;
-    if (PLATFORM_IDS.has(id)) run = stepPlatform;
-    else if (id === LECTERN) run = readMyLife;
-    else if (id === HURDLE) run = jumpHurdle;
-    else if (id >= BUTTON_ZERO && id <= BUTTON_ZERO + 9) run = pressButton;
-    else if ((id >= 17019 && id <= 17024) || (resolved >= 16843 && resolved <= 16848) || resolved === 16855) run = rollDie;
-    else if (id === PUFF || id === EDGE) run = jumpTo;
-    else if (id === DREAM_TREE || resolved === DREAM_TREE) run = chopTree;
-    else if (PILE_IDS.has(id) || PILE_IDS.has(resolved)) run = deposit;
-    if (!run) return false;
-    event.handled = true;
-    run(event);
-    return true;
+  /** A dream loc's op: only inside the player's own dream, otherwise the loc is left to other content. */
+  function inDreamOnly(run) {
+    return (event) => {
+      if (!event.player || !inDream(event.player)) return false;
+      run(event);
+      return true;
+    };
   }
 
   function readMyLife(event) {
     const { player } = event;
     talk(player, BEING, V("reading-my-life"), null);
+  }
+
+  /**
+   * Wiki (Quick guide): "You cannot equip any different equipment when fighting Me". Equipping swaps the worn
+   * piece off, so it is refused as Remove is (the recording has no refusal for equipping).
+   */
+  function canEquip(event) {
+    canUnequip(event);
   }
 
   function canUnequip(event) {
@@ -1560,8 +1575,17 @@ function createLunarDream(api, ctx) {
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("player:emote", handleEmote);
   api.onNpcInteraction(handleNpcInteraction);
-  api.onObjectInteraction(handleObject);
+  api.onObjectInteraction("My life", { Read: inDreamOnly(readMyLife) });
+  api.onObjectInteraction("Platform", { "Step-on": inDreamOnly(stepPlatform) });
+  api.onObjectInteraction("Hurdle", { "Jump-over": inDreamOnly(jumpHurdle) });
+  for (const digit of DIGIT_NAMES) api.onObjectInteraction(digit, { Press: inDreamOnly(pressButton) });
+  api.onObjectInteraction("Dice", { Roll: inDreamOnly(rollDie) });
+  api.onObjectInteraction("Dream puff", { "Jump-to": inDreamOnly(jumpTo) });
+  api.onObjectInteraction("Platform edge", { "Jump-to": inDreamOnly(jumpTo) });
+  api.onObjectInteraction("Dream tree", { Chop: inDreamOnly(chopTree) });
+  api.onObjectInteraction("Log pile", { Deposit: inDreamOnly(deposit) });
   api.onObjectRoute(routeJump);
+  api.onCanEquip(canEquip);
   api.onCanUnequip(canUnequip);
   api.onNpcDeath(handleNpcDeath);
 

@@ -20,12 +20,14 @@
  *   suggestion, 50 blamed the navigator, 60 Jack revealed the jinx, 70 Shultz
  *   explained a Moon Clan jinx, 80 Beefy revealed the feast, 90 Lee saw Davey-boy
  *   leave, 100 Davey-boy revealed the cabin boy, 110 cabin boy confessed and gave
- *   the lens/frame, 112/114/116/118/120 one to five symbols rubbed out, 125
- *   arrived Lunar Isle, 130 Oneiromancer asked for the potion, 140 potion handed
- *   over (staff task), 150 lunar staff handed over (clothes task), 155 all eight
- *   clothes handed over and kindling received, 160 in the Dream World, 165 final
- *   challenge accepted (Me spawned), 170 Me defeated, 175 awake on Lunar Isle,
- *   190 complete.
+ *   the lens/frame, 112/114/116/118/120 one to five symbols rubbed out. From 125
+ *   on the values are the recording's (rsprox, rev 243): 125 arrived Lunar Isle,
+ *   130 town-entry cutscene played, 135 Oneiromancer asked for the potion, 140
+ *   Baba Yaga gave the vial, 145 potion handed over (staff task), 155 lunar staff
+ *   handed over (clothes task), 160 all eight clothes handed over and kindling
+ *   received, 165 entered the Dream World, 170 spoke to the Ethereal Being, 175
+ *   final challenge accepted, 180 Me defeated (kept back on Lunar Isle), 190
+ *   complete. Saves on the old values are renumbered once at login.
  *
  * Sibling state mirrored to the varp 823-828 varbits the cache reads:
  *  2431-2435 lunar_quest_symbolpres1-5 (set 2 as each symbol is rubbed out),
@@ -46,38 +48,28 @@
  * Dream World and the town brazier).
  *
  * Gaps / approximations:
- *  - Minigames are chatbox/dialogue driven, not simulated: the woodcutting race,
- *    the hurdle race, the dice game, the number sequences, the memory path and
- *    the emote mimic complete after the transcript conversation (documented per
- *    NPC); no dream puff/platform/dice/number object is stepped on.
- *  - The Dream World NPCs are spawned owner-only on the z=2 map where the dream
- *    scenery actually sits; the static z=0 Ethereal spawns in npc-spawns.json are
- *    never reachable from the entry. The spring platforms ferry between the
- *    centre island and each challenge island (and back), but no dream puff or
- *    dice/number object is stepped on.
+ *  - The Dream World, its six challenges and the fight with Me are played in an
+ *    instanced copy (../lunardiplomacy/Dream.LunarDiplomacy.js, which lists its
+ *    own estimates).
  *  - Baba Yaga is her own spawn inside the walking house (2450,4647), reached
  *    through the house's Go-inside (areas/BabaYagasHouse.plugin.js).
  *  - npc-spawns.json has no Lady Zay navigator (3861) at all, so the quest spawns
  *    an owner-only copy for the player while it is running (one navigator per
  *    ship, moved to the Lunar Isle deck at stage 125).
- *  - Me is a normal owner-only spawn beside the central island rather than a
- *    scripted arena fight; the lectern teleports back to Lunar Isle.
  *  - The Lunar Isle mine stalagmites are mined directly (no Mining XP/level roll);
  *    lunar bars are smithed on any anvil with a hammer, no Smithing interface.
- *  - Suqah leather is crafted through a chatbox menu with a needle; thread is not
- *    consumed. Hides/tiara/tooth still come from the existing Suqah drop table.
+ *  - Suqah leather is crafted through a chatbox menu with a needle, using thread
+ *    as crafting does. Hides/tiara/tooth still come from the existing Suqah drop table.
  *  - The Pirate's Cove jinx symbols can be rubbed from any cannon/wallchart/chest/
  *    support/crate on either ship deck, one symbol per object; the wiki's exact
  *    five tiles are not enforced.
- *  - The "no Seal of Passage" teleport-off-Lunar-Isle rule, the boat cutscenes and
- *    the town-entry cutscene are not played. The Astral Altar's permission
- *    refusals and its post-quest Lunar/Standard spellbook toggle are handled.
+ *  - The "no Seal of Passage" teleport-off-Lunar-Isle rule and the boat cutscenes
+ *    are not played. The Astral Altar's permission refusals and its post-quest
+ *    Lunar/Standard spellbook toggle are handled.
  *  - Crew members the wiki gives no "before setting sail" variant fall back to
  *    their "after sailing in a circle" lines while the ship is still at
  *    Pirates' Cove.
- *  - The emerald lantern can be lit with a tinderbox straight from the frame
- *    (the wiki's unlit-lantern oil step is not simulated), and Baba Yaga's
- *    "anything to trade" menu action opens no shop.
+ *  - Baba Yaga's "anything to trade" menu action opens no shop.
  *  - Baba Yaga's/Meteora's/Selene's alternative topics and the full replacement
  *    item flow are reachable but not every alt line is exercised.
  */
@@ -440,7 +432,8 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     [BENTLEY_PLACEHOLDER, { cove: { x: 2222, y: 3796 }, lunar: { x: 2138, y: 3899 } }],
     [NpcIdentifiers.FIRST_MATE_DAVEY_BOY, { cove: { x: 2225, y: 3788 }, lunar: { x: 2141, y: 3891 } }],
   ]);
-  const DREAM_BOX = { x0: 1690, y0: 5030, x1: 1860, y1: 5180 };
+  /** The old real-map Dream World and Me's arena; Dream Mentor's arena (1824,5156,2) is north of it. */
+  const DREAM_BOX = { x0: 1728, y0: 5056, x1: 1855, y1: 5119 };
   const CEREMONIAL_SLOTS = [
     [Equipment.HEAD_SLOT, LUNAR_HELM],
     [Equipment.CAPE_SLOT, LUNAR_CAPE],
@@ -462,6 +455,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     ["QKXEla", { item: LUNAR_LEGS, key: "trousers", varbit: VARBIT_GIVEN_TROUSERS }],
     ["0JK6TX", { item: LUNAR_RING, key: "ring", varbit: VARBIT_GIVEN_RING }],
   ]);
+  const ONEIROMANCER_LOST_ITEMS = "obtaining-the-lunar-clothing-talking-to-the-oneironmancer-after-losing-some-items";
   const LOST_CONDITIONS = new Map([
     ["8CB0D5", { item: LUNAR_HELM, key: "helm" }],
     ["bD32x8", { item: LUNAR_TORSO, key: "torso" }],
@@ -693,7 +687,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     return player
       .getInventory()
       .getItems()
-      .some((item) => /axe$/i.test(ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
+      .some((item) => /(?<!pick)axe$/i.test(ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
   }
 
   function hasAnyPickaxe(player) {
@@ -1200,11 +1194,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       if (Dream.allWon(player)) {
         return "visiting-the-dream-world-talking-to-the-oneiromancer-after-completing-the-6-challenges";
       }
+      if (stage >= STAGE_BEING) return "visiting-the-dream-world-talking-to-the-oneiromancer-after-talking-to-the-ethereal-being";
       return "visiting-the-dream-world-talking-to-the-oneiromancer-after-entering-the-dream-world";
     }
     if (stage >= STAGE_KINDLING) {
       return missingCeremonial(player)
-        ? "obtaining-the-lunar-clothing-talking-to-the-oneironmancer-after-losing-some-items"
+        ? ONEIROMANCER_LOST_ITEMS
         : "obtaining-the-lunar-clothing-talking-to-the-oneiromancer-after-getting-the-kindling";
     }
     if (stage >= STAGE_STAFF_GIVEN) {
@@ -1321,7 +1316,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     if (npcId === RIMAE_ID) return selectRimae(player);
     if (stageOf(player) < STAGE_DREAM) return null;
     return Dream.selectVariant(player, npcId);
-    return null;
   }
 
   // ==========================================================================
@@ -1378,7 +1372,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       case "DlGcHU":
         return player.getInventory().getFreeSlots() < 11;
       case "DP04RI":
-        return stageBetween(player, STAGE_KINDLING, STAGE_COMPLETE) && !held(player, LUNAR_STAFF);
+        return stageBetween(player, STAGE_KINDLING, STAGE_COMPLETE) && !owned(player, LUNAR_STAFF);
       case "Jivpuw":
         return (
           stageBetween(player, STAGE_KINDLING, STAGE_COMPLETE) &&
@@ -1523,6 +1517,15 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SAILED || !inShipBox(npcLocation) || !nearTile(npcLocation, PIRATES_COVE_DOCKS, 40)) return;
         event.handled = true;
         ferry(player, "rellekka-lokar", RELLEKKA_DOCK);
+        return;
+      // The Oneiromancer's dream-stage talks continue into her lost-items checks (Wiki: a new vial and
+      // kindling after leaving the dream).
+      case "1gG1ox":
+      case "mmhSS4":
+      case "_IDJDQ":
+        if (!stageBetween(player, STAGE_DREAM, STAGE_DEFEATED)) return;
+        event.handled = true;
+        event.steps = variantSteps(ONEIROMANCER_LOST_ITEMS).slice(2);
         return;
       case "szE3tO":
         if (!BENTLEY_IDS.has(npcId) || stageOf(player) < STAGE_LUNAR_ISLE) return;
@@ -1798,7 +1801,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
     if (stepId === "DP04RI") {
       if (!stageBetween(player, STAGE_KINDLING, STAGE_COMPLETE)) return;
-      if (held(player, LUNAR_STAFF)) return;
+      if (owned(player, LUNAR_STAFF)) return;
       if (!hasFreeSlots(player)) return reject(player, "You need a free inventory space for the lunar staff.");
       player.getInventory().adds(LUNAR_STAFF, 1);
       return;
@@ -2542,7 +2545,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     syncVarbits(player);
     Dream.handleLogin(player);
     // A save from inside the old real-map Dream World wakes on Lunar Isle.
-    if (inDreamCoords(player) && !inDream(player)) player.moveTo(DREAM_EXIT);
+    if (inDreamCoords(player) && !inDream(player) && stageBetween(player, STAGE_DREAM, STAGE_COMPLETE)) player.moveTo(DREAM_EXIT);
     ensureJack(player);
     pinShipCrew();
   }

@@ -657,6 +657,7 @@ export class MovementQueue {
             if (!checkpoint) {
                 break;
             }
+            if (this.character.isNpc()) World.raiseNpcFlags(this.character as NPC);
             const next = ServerPerf.measurePhase(
                 "movement.process.step_check",
                 () => this.validatedStep(current, checkpoint.position)

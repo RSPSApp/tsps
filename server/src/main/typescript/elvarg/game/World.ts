@@ -68,10 +68,10 @@ export class World {
     /**
      * OSRS's NPC flag is one bit a tile, not a count of who stands there (osrs-docs: Entity
      * Collision): an NPC stepping on sets it, and stepping off clears it even under another NPC
-     * still standing there; a player stepping on or off clears it too. A tile an NPC stands on stops
+     * still standing there; a player stepping off clears it too. A tile an NPC stands on stops
      * other NPCs only while its flag is up, which is how NPCs come to stack. The tiles an NPC
-     * stands on whose flag has been cleared since it stepped on them; it raises them again by
-     * moving. rsprox (TzHaar-Ket-Rak, Yt-HurKot chasing a player running through them): 27 of 29
+     * stands on whose flag has been cleared since it stepped on them; it raises them again by trying to
+     * move (World.raiseNpcFlags). rsprox (TzHaar-Ket-Rak, Yt-HurKot chasing a player running through them): 27 of 29
      * stacks formed on a tile the player had just crossed, the rest on one an NPC had just left.
      */
     private static clearedNpcFlags: WeakMap<NPC, Set<string>> = new WeakMap();
@@ -328,12 +328,9 @@ export class World {
         if (!player || !previousLocation || !nextLocation || previousLocation.equals(nextLocation)) return;
         const teleportSerial = player.getTeleportSerial();
         player.claimTileOccupancy?.();
+        // Only the tile left: arriving lowers nothing (docs/entity-collision.md, "Players").
         World.removePlayerFromTileOccupants(player, previousLocation);
         World.addPlayerToTileOccupants(player, nextLocation);
-        World.clearNpcFlag(
-            World.getNpcTileKey(nextLocation.getX(), nextLocation.getY(), nextLocation.getZ()),
-            player.getPrivateArea?.() ?? null,
-        );
         if ((previousLocation.getX() >> 6) !== (nextLocation.getX() >> 6)
             || (previousLocation.getY() >> 6) !== (nextLocation.getY() >> 6)
             || previousLocation.getZ() !== nextLocation.getZ()) {
@@ -416,7 +413,8 @@ export class World {
 
     /**
      * Lowers the NPC flag on a tile (World.clearedNpcFlags): the NPCs standing there in `privateArea`
-     * stop blocking other NPCs there until they move. Pets never raise it.
+     * stop blocking other NPCs there until they move or try to. NPCs that hold none (NPC.holdsNpcFlag)
+     * never raise or lower it.
      */
     private static clearNpcFlag(key: string, privateArea: any, leaving: NPC | null = null): void {
         // Only an NPC that holds the flag can lower it: a pet never raises it, and a hidden NPC
@@ -428,6 +426,27 @@ export class World {
             if (!cleared) World.clearedNpcFlags.set(npc, cleared = new Set());
             cleared.add(key);
         }
+    }
+
+    /**
+     * An NPC stepping off a tile a player stands on lowers the player's hold on it as well: other
+     * NPCs walk onto the player until the player next moves (docs/entity-collision.md, "Players").
+     */
+    private static clearPlayerFlag(key: string, leaving: NPC): void {
+        if (!leaving.holdsNpcFlag() || !leaving.isVisible()) return;
+        const privateArea = leaving.getPrivateArea() ?? null;
+        for (const player of World.playerTileOccupants.get(key) ?? []) {
+            if ((player.getPrivateArea?.() ?? null) === privateArea) player.deferTileOccupancy?.();
+        }
+    }
+
+    /**
+     * Raises the NPC flag again on every tile the NPC stands on. An NPC with somewhere to go does
+     * this each tick, moved or not, so one held in a stack keeps its tile shut while one standing
+     * idle in it leaves it open (docs/entity-collision.md, "Stacking").
+     */
+    public static raiseNpcFlags(npc: NPC): void {
+        World.clearedNpcFlags.get(npc)?.clear();
     }
 
     private static removeNpcFromTileOccupants(npc: NPC, location: Location | null | undefined): void {
@@ -445,6 +464,7 @@ export class World {
                     // Stepping off lowers the flag, even under an NPC still standing there.
                     World.clearNpcFlag(key, npc.getPrivateArea() ?? null, npc);
                 }
+                World.clearPlayerFlag(key, npc);
                 World.clearedNpcFlags.get(npc)?.delete(key);
             }
         }

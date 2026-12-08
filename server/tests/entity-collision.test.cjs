@@ -1,5 +1,5 @@
 // Entity collision between NPCs and players (docs/entity-collision.md): the NPC flag, NPCs outside
-// it, NPCs players do not stop, and the full flag.
+// it, NPCs players do not stop, followers, and the full flag.
 //
 // Run after `yarn build`: node --test tests/entity-collision.test.cjs
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -59,21 +59,25 @@ test("an ordinary NPC is stopped by an NPC and by a player", (t) => {
   assert.equal(stopped(mover, -1, 0), false, "open ground");
 });
 
-test("an NPC outside the NPC flag walks onto NPCs, is walked onto, and lowers no flag", (t) => {
-  const excluded = npcAt(t, 0, 0, { flags: [NPC.NO_NPC_COLLISION_FLAG] });
+test("an NPC outside entity collision walks onto NPCs and players, is walked onto, and lowers no flag", (t) => {
+  const excluded = npcAt(t, 0, 0, { flags: [NPC.WALK_THROUGH_ENTITIES_FLAG] });
   const ordinary = npcAt(t, 1, 0);
   const other = npcAt(t, 3, 0);
   playerAt(t, 0, 1);
   assert.equal(excluded.holdsNpcFlag(), false);
   assert.equal(stopped(excluded, 1, 0), false, "it does not read the NPC flag");
+  assert.equal(stopped(excluded, 0, 1), false, "nor does a player stop it");
   assert.equal(stopped(ordinary, 0, 0), false, "it holds none for others to read");
-  assert.equal(stopped(excluded, 0, 1), true, "a player still stops it");
 
   // Sharing a tile and leaving it: the flag under the ordinary NPC stays up.
   excluded.setLocation(at(1, 0));
   excluded.setLocation(at(2, 0));
   assert.equal(stopped(other, 1, 0), true, "leaving lowered nothing: only a flag holder lowers the flag");
-  // The reverse still stacks: an ordinary NPC stepping off lowers it under another ordinary one.
+  // Taken off again (a boss's charge ending), it holds its tile as before.
+  excluded.removeFlag(NPC.WALK_THROUGH_ENTITIES_FLAG);
+  assert.equal(stopped(other, 2, 0), true);
+  assert.equal(stopped(excluded, 1, 0), true);
+  // An ordinary NPC stepping off a shared tile does lower it under the other.
   const second = npcAt(t, 1, 1);
   second.setLocation(at(1, 0));
   second.setLocation(at(1, 1));
@@ -89,23 +93,68 @@ test("an NPC players do not stop still reads the NPC flag", (t) => {
   assert.equal(cloud.holdsNpcFlag(), true);
 });
 
-test("the walk-through flag is both opt-outs, and holds no NPC flag", (t) => {
-  const ghost = npcAt(t, 0, 0, { flags: [NPC.WALK_THROUGH_ENTITIES_FLAG] });
+test("a follower holds no flag, and NPCs and players stop it", (t) => {
+  const pet = npcAt(t, 0, 0);
+  pet.setPet(true);
   const ordinary = npcAt(t, 1, 0);
   playerAt(t, 0, 1);
-  assert.equal(stopped(ghost, 1, 0), false);
-  assert.equal(stopped(ghost, 0, 1), false);
-  assert.equal(stopped(ordinary, 0, 0), false, "an NPC that passes others does not stop them either");
-  // Taken off again (a boss's charge ending), it holds its tile as before.
-  ghost.removeFlag(NPC.WALK_THROUGH_ENTITIES_FLAG);
-  assert.equal(stopped(ordinary, 0, 0), true);
-  assert.equal(stopped(ghost, 1, 0), true);
+  assert.equal(stopped(pet, 1, 0), true, "an NPC stops it");
+  assert.equal(stopped(pet, 0, 1), true, "a player stops it");
+  assert.equal(stopped(ordinary, 0, 0), false, "it stops no NPC");
+  pet.setLocation(at(1, 0));
+  pet.setLocation(at(2, 0));
+  assert.equal(stopped(npcAt(t, 1, 1), 1, 0), true, "and lowers no flag by leaving");
+});
+
+test("an NPC stepping off a tile lowers the hold of a player standing on it, until the player moves", (t) => {
+  const mover = npcAt(t, 0, 0);
+  const under = npcAt(t, 0, 1);
+  const player = playerAt(t, 0, 1);
+  assert.equal(stopped(mover, 0, 1), true);
+  under.setLocation(at(0, 2));
+  assert.equal(stopped(mover, 0, 1), false, "the tile is open under the player");
+  player.setLocation(at(1, 1));
+  assert.equal(stopped(mover, 1, 1), true, "moving takes a tile again");
+  // An NPC outside entity collision leaving lowers nothing.
+  const excluded = npcAt(t, 1, 1, { flags: [NPC.WALK_THROUGH_ENTITIES_FLAG] });
+  excluded.setLocation(at(2, 2));
+  assert.equal(stopped(mover, 1, 1), true);
+});
+
+test("a player lowers the NPC flag on the tile they leave, not the one they arrive on", (t) => {
+  const mover = npcAt(t, 0, 0);
+  npcAt(t, 2, 0);
+  const player = playerAt(t, 2, 1);
+  player.setLocation(at(2, 0));
+  player.setLocation(at(5, 5));
+  assert.equal(stopped(mover, 2, 0), false, "left: lowered");
+  const fresh = npcAt(t, 5, 5);
+  assert.equal(stopped(mover, 5, 5), true, "an NPC arriving under the player holds its tile");
+  void fresh;
+});
+
+test("an NPC with somewhere to go raises its flag again each tick; one standing idle leaves the tile open", (t) => {
+  const idle = npcAt(t, 0, 0);
+  const leaver = npcAt(t, 0, 1);
+  const mover = npcAt(t, 2, 0);
+  leaver.setLocation(at(0, 0));
+  leaver.setLocation(at(0, 1));
+  assert.equal(stopped(mover, 0, 0), false, "the stack's tile is open once one has left");
+  idle.getMovementQueue().beginCycle();
+  idle.getMovementQueue().process();
+  assert.equal(stopped(mover, 0, 0), false, "an idle NPC raises nothing");
+  // Held in place by the NPC ahead of it, it still shuts its own tile.
+  idle.getMovementQueue().setPursuitCheckpoint(at(0, 1));
+  idle.getMovementQueue().beginCycle();
+  idle.getMovementQueue().process();
+  assert.deepEqual([idle.getLocation().getX(), idle.getLocation().getY()], [X, Y], "blocked by the NPC ahead");
+  assert.equal(stopped(mover, 0, 0), true);
 });
 
 test("the full flag stops players, and every NPC whatever it is excluded from", (t) => {
   const barricade = npcAt(t, 1, 0, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
   const player = playerAt(t, 0, 1);
-  for (const flags of [[], [NPC.NO_NPC_COLLISION_FLAG], [NPC.WALK_THROUGH_ENTITIES_FLAG], [NPC.PASSES_PLAYERS_FLAG]]) {
+  for (const flags of [[], [NPC.WALK_THROUGH_ENTITIES_FLAG], [NPC.PASSES_PLAYERS_FLAG]]) {
     const mover = npcAt(t, 0, 0, { flags });
     assert.equal(stopped(mover, 1, 0), true, `stops an NPC with ${flags[0] ?? "no flag"}`);
     World.getNpcs().remove(mover);
@@ -135,7 +184,9 @@ test("npc-combat-defs.json blockWalk: the God Wars generals and their minions ar
   assert.equal(stopped(sergeant, 3, 0), false, "a minion walks under its general");
   assert.equal(stopped(sergeant, 8, 0), false, "and onto an ordinary NPC");
   assert.equal(stopped(ordinary, 6, 0), false, "which is not stopped by the minion");
-  assert.equal(sergeant.canWalkThroughPlayers(), false);
+  assert.equal(sergeant.canWalkThroughPlayers(), true);
+  // Recorded stopping at NPCs and at the player like any other pest (docs/entity-collision.md).
+  assert.equal(npcAt(t, 10, 0, { id: NpcIdentifiers.SPINNER }).holdsNpcFlag(), true);
 });
 
 test("npc-combat-defs.json blockWalk: a brawler holds the full flag and stops shots", (t) => {

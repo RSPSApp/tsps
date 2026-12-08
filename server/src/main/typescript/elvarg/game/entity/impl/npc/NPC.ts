@@ -244,17 +244,16 @@ export class NPC extends Mobile {
     }
 
     /**
-     * Flag for an NPC that neither holds nor reads the NPC flag and passes through players too:
-     * NO_NPC_COLLISION_FLAG and PASSES_PLAYERS_FLAG together (docs/entity-collision.md).
+     * Flag for an NPC outside entity collision (osrs-docs: Entity Collision, "excluded NPCs"): it
+     * holds no NPC flag on the tiles it stands on, so other NPCs walk onto it, lowers none by
+     * leaving, and neither another NPC nor a player stops it. Only the full flag does
+     * (docs/entity-collision.md).
      */
     public static readonly WALK_THROUGH_ENTITIES_FLAG = "movement:walk-through-entities";
     /**
-     * An NPC outside the NPC flag (osrs-docs: Entity Collision, "excluded NPCs"): it sets none on
-     * the tiles it stands on, so other NPCs walk onto it, lowers none by leaving, and is not
-     * stopped by another NPC's. Players and the full flag still stop it.
+     * An NPC that players do not stop but NPCs do (the Sulphur Mine's clouds walk onto a player to
+     * hurt them, and an NPC beside the player shields that side).
      */
-    public static readonly NO_NPC_COLLISION_FLAG = "movement:no-npc-collision";
-    /** An NPC that players do not stop (the Sulphur Mine's clouds walk onto a player to hurt them). */
     public static readonly PASSES_PLAYERS_FLAG = "movement:passes-players";
     /**
      * OSRS's "full" entity collision: players wait instead of stepping onto this NPC, and every
@@ -273,23 +272,28 @@ export class NPC extends Mobile {
      */
     public static readonly HELD_WHEN_SPOKEN_TO_FLAG = "interaction:held-when-spoken-to";
 
-    /** Whether this NPC holds the NPC flag on the tiles it stands on, stopping other NPCs there. */
-    public holdsNpcFlag(): boolean {
-        return !this.canWalkThroughNPCs();
+    /** Outside entity collision by its flag or its definition (npc-combat-defs.json `blockWalk: "none"`). */
+    private isOutsideEntityCollision(): boolean {
+        return this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG) || this.getCurrentDefinition()?.getBlockWalk?.() === "none";
     }
 
     /**
-     * Whether another NPC's NPC flag leaves this one free to step. An NPC outside the flag neither
-     * holds nor reads it (docs/entity-collision.md).
+     * Whether this NPC holds the NPC flag on the tiles it stands on, stopping other NPCs there. A
+     * follower holds none, though NPCs and players stop it like any other
+     * (osrs-docs: "Followers only check for the NPC flag, they do not add or remove it").
      */
+    public holdsNpcFlag(): boolean {
+        return !this.pet && !this.isOutsideEntityCollision();
+    }
+
+    /** Whether another NPC's NPC flag leaves this one free to step. */
     public canWalkThroughNPCs(): boolean {
-        return this.pet || this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG) || this.hasFlag(NPC.NO_NPC_COLLISION_FLAG)
-            || this.getCurrentDefinition()?.getBlockWalk?.() === "none";
+        return this.isOutsideEntityCollision();
     }
 
     /** Whether a player standing on a tile leaves this NPC free to step onto it. */
     public canWalkThroughPlayers(): boolean {
-        return this.pet || this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG) || this.hasFlag(NPC.PASSES_PLAYERS_FLAG)
+        return this.isOutsideEntityCollision() || this.hasFlag(NPC.PASSES_PLAYERS_FLAG)
             || this.getCurrentDefinition()?.isPassThru?.() === true;
     }
 

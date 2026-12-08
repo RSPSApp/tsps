@@ -3,8 +3,8 @@
  * a bite / tail swipe at melee distance (max 13, Protect from Melee), the iceball (ranged, max 13,
  * 6 tiles, Protect from Missiles) and the icy breath (5 tiles, max 50). The breath ignores
  * Protect from Melee, is cut to 20 by Protect from Magic and to 10 by an elemental, mind or dragonfire
- * shield (an anti-dragon shield and antifire do nothing), and freezes for 6.6 seconds unless the
- * player wears an ancient wyvern shield. Animations and graphics are the cache's WYVERN_SKELETON_*
+ * shield (an anti-dragon shield and antifire do nothing), and can freeze for 6.6 seconds, which stops
+ * the player attacking too (the shared rules in wyvern/IcyBreath.Wyvern.js). Animations and graphics are the cache's WYVERN_SKELETON_*
  * sequences and spotanims. The wiki gives no rule for choosing between attacks; see docs/skeletal-wyvern.md.
  */
 const IcyBreath = require("./wyvern/IcyBreath.Wyvern");
@@ -82,7 +82,7 @@ function combatClass(api) {
       const delay = Projectile.arrivalTicks(character, target);
       if (this.attack === Attack.ICEBALL) return [new PendingHit(character, target, this, delay)];
 
-      return [IcyBreath.breathHit(api, this, character, target, delay, ICE_BREATH_UNPROTECTED_MAX)];
+      return [IcyBreath.breathHit(api, this, character, target, delay, ICE_BREATH_UNPROTECTED_MAX, { impactOnLanding: true })];
     }
 
     handleAfterHitEffects(hit) {
@@ -102,6 +102,7 @@ module.exports = {
   members: true,
   register(api) {
     const { NpcIdentifiers } = api.core;
+    IcyBreath.register(api);
     api.registerNpcCombatMethodProvider(
       [NpcIdentifiers.SKELETAL_WYVERN, NpcIdentifiers.SKELETAL_WYVERN_2, NpcIdentifiers.SKELETAL_WYVERN_3, NpcIdentifiers.SKELETAL_WYVERN_4],
       combatClass(api),

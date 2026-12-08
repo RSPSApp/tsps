@@ -462,7 +462,7 @@ export class QuestHelperPanelOverlay implements WidgetOverlay {
 }
 
 /** A widget's runtime children (Widget.getChildren), by child index. */
-function childrenOf(manager: WidgetManager, widget: WidgetNode): WidgetNode[] {
+function childrenOf(manager: WidgetManager, widget: WidgetNode): readonly WidgetNode[] {
     const dynamic = manager.getDynamicChildrenByParent(widget);
     return dynamic.length ? dynamic : manager.getStaticChildrenByParentUid(widget.uid);
 }

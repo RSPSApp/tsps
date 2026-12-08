@@ -19,12 +19,12 @@
  * applies to every melee attack (unarmed too) and to powered staves' built-in spells, and each
  * active piece worn adds +20 magic attack and +2% magic damage to the worn bonuses. It is a bonus
  * provider, so Tumeken's shadow, whose provider registers after this one, multiplies them (Wiki:
- * Demonic Pacts League/Echo bosses and echo equipment). Not modelled: the Raging Echoes version,
- * which worked with melee only.
+ * Demonic Pacts League/Echo bosses and echo equipment). A Raging Echoes character's blessing works with
+ * melee only (the old version): no powered staves and no magic bonuses.
  */
 const { promptShards, chargesWith } = require("./CrystalShards");
 const { isPoweredStaffSpell } = require("./PoweredStaff");
-const { inDemonicPacts } = require("./EchoItems");
+const { inDemonicPacts, inRagingEchoes } = require("./EchoItems");
 
 const START_CHARGES = 2500;
 const MAX_CHARGES = 20000;
@@ -102,9 +102,11 @@ function wearingSignet(player) {
   return signetIds.has(Number(ring?.getId?.() ?? -1));
 }
 
-function wearsBlessing(player) {
+/** The blessing worn by a Demonic Pacts character, or, with `melee`, a Raging Echoes one too. */
+function wearsBlessing(player, melee = false) {
   const ammo = player.getEquipment().getItems()[core.Equipment.AMMUNITION_SLOT];
-  return Number(ammo?.getId?.() ?? -1) === core.ItemIdentifiers.CRYSTAL_BLESSING && !!pluginApi && inDemonicPacts(pluginApi, player);
+  if (Number(ammo?.getId?.() ?? -1) !== core.ItemIdentifiers.CRYSTAL_BLESSING || !pluginApi) return false;
+  return inDemonicPacts(pluginApi, player) || (melee && inRagingEchoes(pluginApi, player));
 }
 
 /** The attack's spell: the one being cast, or the one about to be (a powered staff's built-in spell). */
@@ -116,7 +118,7 @@ function attackSpell(player) {
 /** The worn pieces' bonus for an attack of this style: "ranged" (the default), "melee" or "magic". */
 function bonus(player, style = "ranged") {
   const applies = style === "ranged" ? wieldingCrystalWeapon(player)
-    : style === "melee" ? wearsBlessing(player)
+    : style === "melee" ? wearsBlessing(player, true)
       : style === "magic" ? wearsBlessing(player) && isPoweredStaffSpell(attackSpell(player))
         : false;
   if (!applies) {

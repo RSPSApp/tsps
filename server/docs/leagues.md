@@ -1525,12 +1525,10 @@ progress in `league:mastery-progress`.
   judged on `onNpcDeath` by the NPC's name, combat level or Slayer level. As captured
   (227/00075) a point flips its `league_combat_mastery_point_unlock_N` varbit (11585-11594),
   raises `points_earned` (11584) and `points_to_spend` (11583) and shows the green game message.
-  The [Echo encounters](../../docs/echo-bosses.md) are available. The three Raging Echoes mastery
-  challenges for distinct Echo kills are still marked `_missing` and only available through
-  `::mastery point`: those encounters, orbs and kill credit are Demonic Pacts only (league 6), and
-  Raging Echoes' own (its equipment, its stats before the 23 April 2026 changes and Echo Sol
-  Heredit; Wiki Raging_Echoes_League/Echo_bosses_and_echo_equipment) are not made. Live gives each
-  point with its unique-Echo task (rsprox 89 t5351, 95 t11114, 1754 t5637: 1, 2 and 3 unique).
+  The [Echo encounters](../../docs/echo-bosses.md) publish committed distinct-boss progress;
+  Raging Echoes earns those three mastery points from it, with saved-state catch-up at login.
+  Live gives each point with its unique-Echo task (rsprox 89 t5351, 95 t11114, 1754 t5637: 1, 2 and 3 unique).
+  Sol Heredit's Echo and league-specific encounter stats/models remain unimplemented.
 - **The interface, as captured.** The league side panel's mastery button (656:32) opens
   `league_combat_mastery` (311) as the main modal with `if_setevents` on its clickzones (311:36,
   0-18), menu frame (311:78, 10-18) and style tabs (311:73, 0-26), then runs 3186 on the panel's
@@ -2958,8 +2956,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 
 ## Not yet
 
-Most task triggers (see Tasks), the Echo bosses themselves (and so three of the mastery points;
-`startEchoFight` in EchoOrbs.LeagueMode.js is where they start), the tier
+Most task triggers (see Tasks), remaining Echo encounter coverage (notably Sol Heredit), the tier
 passives left out above (clue-step progress and farming ticks), the boosted sources their own
 plugins have yet to ask about, and Shattered Relics' rules (see its section). Each is its own item
 on the progress tracker.
@@ -3003,6 +3000,8 @@ it does not establish client audio rendering or a natural end-to-end World login
 - **Leagues IV batch H** (overlay): `enter { place }` for Zanaris and the Kalphite Lair (the lair derived from its name), `kill` Lesser demon in `wizards-tower`; Soul Wars' `soul-wars:won` { player } (the winner's `release`, rsprox 79 tick 885) and Runecrafting's `runecrafting:located` { player, itemId } (a talisman's Locate that names a direction, rsprox 83 tick 269; the message now reads "The talisman pulls towards the south-west.", as live)); the place-bound rows `lumbridge-tree-patch` (Check a grown Magic Tree in Lumbridge, types 2/4/5) and `potato-trees` (Chop a log from a potato tree: the two trees at 3146,3274 and 3259,3300, types 4/5).
 - **Leagues IV batch J** (overlay): `prayer { all: [names] }` (every prayer named on at once, checked as each is switched on: "Superhuman Strength and Improved Reflexes", rsprox 73 tick 780); `fight-caves:jad-hit-unprotected` { player } (TzTok-Jad's Magic or Ranged hit that lands and is survived with no protection prayer on, rsprox 83 tick 8892); `kill` Dark wizard in `varrock-stone-circle` (rsprox 69 tick 1239).
 - **Leagues IV batch M** (overlay): `thieving:dorgesh-chest-looted` { player, kind, itemId, amount } (what a Dorgesh-Kaan chest gave; "Steal a Diamond" is the Uncut diamond), and a `kill` window of 6 cows in 16 ticks (10 seconds, as 5 seconds is 8 ticks).
+- **Leagues IV gaps, batch 6** (overlay `4`): "Build a Gold Sink" (the Gold sink is a sink-space piece, row 5568: Construction 47, 11,144 XP, ten condensed gold; `construction:furniture-built` key `GOLD_SINK`), "Fully deplete a Blood Essence" (blood essence is new, `BloodEssence.Runecrafting.js`: Activate, Check, a 50% extra blood rune a bound essence, a charge a rune, `runecrafting:blood-essence-depleted` at 0; docs/runecrafting.md), "Read a prayer book near a lectern" (the Great Brain Robbery's prayer book's Read emits `prayer-book:read` with `nearLectern`: a lectern object within 5 tiles, the radius ours; mapped in overlays `4` and `5`, but a god book is not counted so the task remains partial) and "Fish an old boot in stranglewood" (the dock's fishing spot, NPC 12267 "Cast", is new: a rod and bait, the Wiki's table, 7.5 XP a catch, the catch rate approximates the Wiki money-making guide's 100 catches/hour; Rada's blessing also doubles non-fish, clue bottles use base 99,000 and acorns use the Wiki's noteworthy line; `fishing:junk` now carries `place`). Not covered, and why: the five "Friend of House" tasks and "Complete Architectural Alliance" need Kourend favour, which live removed.
+- **Leagues 2020 gap** (overlay `2`): "Obtain a Rune Crossbow From a Lucky Impling": successful jar loot and unjarred catches emit `hunter:impling-reward` per received item (Lucky key, rune crossbow 9185; the table already held the crossbow). Failed inventory exchanges and missed catches do not emit it. The task requires Morytania (`area: 5`); for jars, this follows the existing convention of crediting the region where the jar is opened. Not covered: the Daeyalt essence mine (the cache has the rock locs 39094/39095 but the map places none, so spawn spots are unknown), the Prince Awowogei monkey back (item and 2,000-lap Ape Atoll prize not built), Agility Arena tickets (removed live), Trailblazer Boon (retired).
 - **Leagues IV gaps, batch 5** (overlay `4`): "Spawn a Skeletal Mage" is Open on a pot of bone seeds (new `plugins/items/BoneSeeds.plugin.js`, Wiki: Bone seeds /
   Skeleton Mage (Bone Seed)): the non-attackable Skeleton Mage (NPC 4318) stands one tile away, does a random emote (the emote tab's 855-866, ours) and is
   removed 6 ticks later (ours); `bone-seeds:opened` credits the task. The pot stays (the Wiki's Open can be repeated). No recording shows it.
@@ -3057,3 +3056,13 @@ Last Recall (tier 2) grants the Crystal of memories at a bank (the crystal and i
 
 The 2020 tier 5 relic grants the same Trailblazer axe, pickaxe and harpoon at a bank (custom items 50003-50005) and burns, smelts and cooks what they gather as Trailblazer Reloaded's does (effect `infernalGathering`, now leagues 2 and 4), with two differences the Wiki gives (Past appearances): the 2020 tools had no Toggle, the effect always on (the op stays on the shared item and refuses in league 2: "Nothing interesting happens."; a stale off-attribute is ignored there), and no extra speed (Reloaded's relic text gives the one-tick and two-tick bonuses; 2020's calls the tools crystal-tool variants with no requirements). League 2's axe and harpoon are therefore ordinary speed, and its pickaxe mines at a crystal pickaxe's pace (3 ticks, 1 in 4 a tick less on a members world), given where Mining picks the pickaxe (`mining:pickaxe-row`), so shooting stars, Guardians of the Rift and the other loops pace the same. That the 2020 tools had no tick bonus is inferred from the Wiki not stating one. Not done: the Leagues Tutor's reclaim of a lost 2020 tool, and the tools' destruction on death (both in the Wiki; the Sage is not in a 2020 world).
 
+
+
+Catalog generation can preserve offline leagues when the legacy Wiki mirror is unavailable:
+`--preserve-offline-from <baseline.json> --baseline-sha256 <sha256>` treats the existing complete
+catalog as an explicit immutable input, preserves offline league sections and their referenced
+places unchanged, and regenerates the live/era-backed leagues normally. The output records the
+baseline hash and preserved league types. This does not regenerate Trailblazer 2020: its own
+`generate-league2-tasks.mjs` still needs the offline Wiki database. The 7474 regeneration uses
+main `6e2a5415bfa8ed3697ec1388988cd219ee312dbe`'s catalog (SHA-256
+`a238d58649d21c271f656e586abb4722299b7682247cb1d34ea2c069ed0d3aac`) for league 2.

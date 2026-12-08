@@ -82,6 +82,7 @@ before(async () => {
   require("../plugins/modes/Base.LeagueMode").register(api);
   require("../plugins/modes/Points.LeagueMode").register(api);
   require("../plugins/modes/CombatMasteries.LeagueMode").register(api);
+  require("../plugins/modes/echobosses/Progress.EchoBosses").attach(api);
   // The core's own custom events (stats:heal, skills:restore) reach the handlers attached above.
   realEmitCustomEvent = PluginManager.emitCustomEvent;
   PluginManager.emitCustomEvent = (name, payload) => {
@@ -269,16 +270,29 @@ test("combat level 100 is checked on a level-up and at login; echo bosses count 
   const maxed = character("maxed-login");
   assert.deepEqual(masteries(maxed).challenges, ["combat-100"], "a login of a level-126 character");
 
-  const echo = (name) => ({ getCurrentDefinition: () => ({ getName: () => name, getCombatLevel: () => 500, getSlayerLevel: () => 0 }), getId: () => -1 });
-  kill(maxed, echo("Cerberus (Echo)"));
-  assert.deepEqual(masteries(maxed).challenges, ["combat-100", "high-level-kills"].slice(0, 1).concat(["echo-boss"]), "one echo boss; level 500 is one kill of ten");
-  kill(maxed, echo("Cerberus (Echo)"));
-  assert.equal(masteries(maxed).challenges.includes("echo-bosses-2"), false, "the same boss again");
-  kill(maxed, echo("Hespori (Echo)"));
+  const Progress = require("../plugins/modes/echobosses/Progress.EchoBosses");
+  const credit = (boss, killCount = 1) => Progress.credited({ player: maxed, boss, killCount, token: boss, ticks: 20 });
+  // Normal boss NPC names are never evidence of a committed Echo encounter.
+  kill(maxed, { getCurrentDefinition: () => ({ getName: () => "Cerberus (Echo)" }) });
+  assert.equal(masteries(maxed).challenges.includes("echo-boss"), false);
+  emitted.length = 0;
+  credit("cerberus");
+  const taskIndex = emitted.findIndex(([name]) => name === "league:complete-task");
+  assert.ok(taskIndex >= 0 && emitted.findIndex(([name]) => name === "league:mastery-point") > taskIndex, "task completion precedes its mastery point");
+  assert.ok(masteries(maxed).challenges.includes("echo-boss"));
+  credit("cerberus", 2);
+  assert.equal(masteries(maxed).challenges.includes("echo-bosses-2"), false);
+  credit("hespori");
+  credit("king-black-dragon");
   assert.ok(masteries(maxed).challenges.includes("echo-bosses-2"));
-  kill(maxed, echo("Sol Heredit (Echo)"));
   assert.ok(masteries(maxed).challenges.includes("echo-bosses-3"));
-  assert.deepEqual(maxed.getAttribute("league:mastery-progress")["echo-bosses"], ["Cerberus (Echo)", "Hespori (Echo)", "Sol Heredit (Echo)"]);
+  const saved = maxed.getAttribute(Progress.PROGRESS_ATTRIBUTE);
+  maxed.setAttribute("league:mastery-points", {});
+  maxed.setAttribute(Progress.PROGRESS_ATTRIBUTE, saved);
+  // Query-based catch-up works even before Progress's login event executes.
+  for (const handler of custom["league:login"] ?? []) handler({ player: maxed });
+  for (const key of ["echo-boss", "echo-bosses-2", "echo-bosses-3"]) assert.ok(masteries(maxed).challenges.includes(key));
+
 });
 
 test("an unlock needs a point and the previous tier, once; the first tier reached in any style unlocks its passive", () => {

@@ -90,9 +90,9 @@
       { "key": "slayer-55", "struct": 1180, "text": "Defeat a monster with a Slayer requirement of 55 or more.", "rule": { "kill": { "minSlayerLevel": 55 } } },
       { "key": "jad", "struct": 1181, "text": "Defeat TzTok-Jad in the Fight Caves.", "rule": { "kill": { "names": ["TzTok-Jad"] } } },
       { "key": "combat-100", "struct": 1182, "text": "Reach a combat level of 100.", "rule": { "combatLevel": 100 } },
-      { "key": "echo-boss", "struct": 1183, "text": "Defeat an Echo Boss.", "rule": { "kill": { "names": "echoBosses" }, "unique": 1, "track": "echo-bosses" }, "_missing": "no Raging Echoes Echo encounter" },
-      { "key": "echo-bosses-2", "struct": 1184, "text": "Defeat two unique Echo Bosses.", "rule": { "kill": { "names": "echoBosses" }, "unique": 2, "track": "echo-bosses" }, "_missing": "no Raging Echoes Echo encounter" },
-      { "key": "echo-bosses-3", "struct": 1185, "text": "Defeat three unique Echo Bosses.", "rule": { "kill": { "names": "echoBosses" }, "unique": 3, "track": "echo-bosses" }, "_missing": "no Raging Echoes Echo encounter" },
+      { "key": "echo-boss", "struct": 1183, "text": "Defeat an Echo Boss.", "rule": { "kill": { "names": "echoBosses" }, "unique": 1, "track": "echo-bosses" } },
+      { "key": "echo-bosses-2", "struct": 1184, "text": "Defeat two unique Echo Bosses.", "rule": { "kill": { "names": "echoBosses" }, "unique": 2, "track": "echo-bosses" } },
+      { "key": "echo-bosses-3", "struct": 1185, "text": "Defeat three unique Echo Bosses.", "rule": { "kill": { "names": "echoBosses" }, "unique": 3, "track": "echo-bosses" } },
       { "key": "zuk", "struct": 1186, "text": "Defeat TzKal-Zuk.", "rule": { "kill": { "names": ["TzKal-Zuk"] } } }
     ]
   },

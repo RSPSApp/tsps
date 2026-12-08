@@ -20,7 +20,7 @@
   {"key":"BARREL","objectIds":[15401],"buildables":["BEER_BARREL","CIDER_BARREL","ASGARNIAN_ALE_BARREL","GREENMANS_ALE_BARREL","DRAGON_BITTER_BARREL","CHEFS_DELIGHT_BARREL"]},
   {"key":"CAT_BASKET","objectIds":[15402],"buildables":["CAT_BLANKET","CAT_BASKET","CAT_CUSHIONED_BASKET"]},
   {"key":"LARDER","objectIds":[15403],"buildables":["WOODEN_LARDER","OAK_LARDER","TEAK_LARDER"]},
-  {"key":"SINK","objectIds":[15404],"buildables":["PUMP_AND_DRAIN","PUMP_AND_TUB","SINK"]},
+  {"key":"SINK","objectIds":[15404],"buildables":["PUMP_AND_DRAIN","PUMP_AND_TUB","SINK","GOLD_SINK"]},
   {"key":"KITCHEN_TABLE","objectIds":[15405],"buildables":["WOODEN_KITCHEN_TABLE","OAK_KITCHEN_TABLE","TEAK_KITCHEN_TABLE"]},
   {"key":"SPICE_RACK","objectIds":[37620],"buildables":["SPICE_RACK"]},
   {"key":"DINING_TABLE","objectIds":[15298],"buildables":["WOOD_DINING_TABLE","OAK_DINING_TABLE","CARVED_OAK_TABLE","TEAK_DINING_TABLE","CARVED_TEAK_TABLE","MAHOGANY_DINING_TABLE","OPULENT_DINING_TABLE"]},

@@ -29,7 +29,8 @@ const HUMAN_STRONG = {
 
 /**
  * The scenarios: `bots` are deployed on pvp_fighter with these parameters, at `at`; `humans` stand
- * where they are put and fight back (`fights`: attack the nearest bot when not fighting).
+ * where they are put and fight back (`fights`: attack the nearest bot when not fighting). A human
+ * stands where the Wilderness level lets the bot and it attack each other.
  */
 const SCENARIOS = {
   edge_melee: {
@@ -44,8 +45,8 @@ const SCENARIOS = {
   },
   outmatched_eats_and_runs: {
     seed: 37, ticks: 360,
-    bots: [{ at: [3094, 3660], params: { profile: "novice", loadout: "budget_pk", hotspot: "roaming" } }],
-    humans: [{ at: [3096, 3662], setup: HUMAN_STRONG, fights: true }],
+    bots: [{ at: [3100, 3800], params: { profile: "novice", loadout: "budget_pk", hotspot: "roaming" } }],
+    humans: [{ at: [3102, 3802], setup: HUMAN_STRONG, fights: true }],
   },
   rusher_specs: {
     seed: 41, ticks: 200,
@@ -54,16 +55,18 @@ const SCENARIOS = {
   },
   f2p_binder: {
     seed: 53, ticks: 260,
-    bots: [{ at: [3094, 3660], params: { profile: "standard", loadout: "f2p_bind_pure", hotspot: "roaming" } }],
-    humans: [{ at: [3097, 3663], setup: HUMAN_MELEE, fights: true }],
+    bots: [{ at: [3100, 3800], params: { profile: "standard", loadout: "f2p_bind_pure", hotspot: "roaming" } }],
+    humans: [{ at: [3103, 3803], setup: HUMAN_MELEE, fights: true }],
   },
-  two_bots_one_human: {
+  // PvP-only bots with no human to fight pick each other: a fight, retreats and re-engagements.
+  // The human looks on (bots far from players think less often), too strong to be attacked here.
+  bots_fight_each_other: {
     seed: 67, ticks: 360,
     bots: [
       { at: [3094, 3660], params: { profile: "standard", loadout: "edge_venge_zerker", hotspot: "roaming" } },
       { at: [3098, 3664], params: { profile: "veteran", loadout: "edge_ranged_melee", hotspot: "roaming" } },
     ],
-    humans: [{ at: [3096, 3662], setup: HUMAN_STRONG, fights: true }],
+    humans: [{ at: [3096, 3662], setup: HUMAN_STRONG, fights: false }],
   },
 };
 
@@ -96,9 +99,13 @@ async function play(name) {
   const { planSetup, applySetup } = req("plugins/bots/runtime/AccountSetup.PlayerBots");
   const Effects = req("plugins/bots/scripts/pvp/PvpEffects.PlayerBots");
 
-  // The clock runs from boot, so every timer the server sets is on it.
+  // The clock and the random numbers run from boot, so what the world draws at start-up (a
+  // plugin's first event, a timer) is the same every time too.
+  Math.random = seeded(scenario.seed * 7919);
   let clock = START_CLOCK;
   Date.now = () => clock;
+  // Timers (SecondsTimer) read the monotonic clock: it is the same clock.
+  performance.now = () => clock - START_CLOCK;
   // No population: the world is the scenario's.
   PM.pluginConfigCache = { "PlayerBots:allowedActivities": ["developer"] };
   const quiet = { log: console.log, info: console.info, warn: console.warn };
@@ -135,6 +142,15 @@ async function play(name) {
 
   // From here on, the same numbers every time.
   Math.random = seeded(scenario.seed);
+  if (process.env.PVP_GOLDEN_RANDOM_LOG) {
+    const random = Math.random;
+    const log = [];
+    Math.random = () => {
+      log.push(new Error().stack.split("\n").slice(2, 6).map((l) => l.trim().replace(/\(.*\/(plugins|dist)\//, "($1/")).join(" < "));
+      return random();
+    };
+    process.on("exit", () => require("node:fs").writeFileSync(process.env.PVP_GOLDEN_RANDOM_LOG, log.join("\n")));
+  }
   World.processCycle = 1000;
   clock = START_CLOCK + 3_600_000;
 
@@ -234,8 +250,8 @@ async function play(name) {
 
 if (require.main === module) {
   play(process.argv[2]).then((result) => {
-    process.stdout.write(`\n@@GOLDEN@@${JSON.stringify(result)}\n`);
-    process.exit(0);
+    // Exit once the pipe has taken it all: a large trace is written in parts.
+    process.stdout.write(`\n@@GOLDEN@@${JSON.stringify(result)}\n`, () => process.exit(0));
   }, (error) => {
     process.stderr.write(`${error.stack ?? error}\n`);
     process.exit(1);

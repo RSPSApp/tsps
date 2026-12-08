@@ -63,6 +63,10 @@ rsprox.net searches run for this page (`POST /api/search`, recording id (revisio
 | message "Your shield absorbs most of the wyvern's icy breath!" | none public (locals 1000221, 1000230) |
 | message "Your prayer resists some of the wyvern's icy breath!" | 1857, 1843 |
 | message "You're chilled to the bone by the wyvern's icy breath!" | 3040, 1843 |
+| spotanim (type 9) 1392 and NPC 7794 | 1857, 1843, 1853: only Leagues recordings, which hold Ancient wyverns |
+| spotanim 1393 and NPC 7794 | 3040, 3038 |
+| spotanim 1394 / 501 and NPC 7794 | 3040, 3038, 1843 |
+| spotanim 500 / 502, synth (type 11) 586, each with NPC 7794 | 3040, 3038, 1857, 1843, 1853 |
 
 Sources besides: the OSRS Wiki pages Spitting_Wyvern, Taloned_Wyvern, Long-tailed_Wyvern, Ancient_Wyvern,
 Fossil_Island_Wyverns/Strategies, Skeletal_Wyvern/Strategies (Mod Ash's 1 in 7), Dragonfire and

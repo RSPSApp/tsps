@@ -15353,7 +15353,7 @@ test('manor front doors close after entry and the back door crosses both ways', 
     assert.match(messages.at(-1), /slam shut/);
     assert.equal(front.length, before + 1, "a league's Enter Draynor Manor: the front door crossed from the south");
     assert.deepEqual(open(id, x, 3353, 1, tile(x, 3354)), [x, 3354]);
-    assert.match(messages.at(-1), /another way out/);
+    assert.equal(messages.at(-1), "The doors won't open."); // rsprox 105337 [289]
     assert.equal(front.length, before + 1, "the doors that will not open award nothing");
   }
   assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3360)), [3123, 3362]);
@@ -21638,7 +21638,7 @@ test('RFD lets divers leave the mudskipper cave without surfacing', () => {
 });
 
 
-test('RFD Mother cycles six weaknesses and the final room suppresses prayer and regeneration', (t) => {
+test('RFD Mother takes the shared Gelatinnoth Mother weaknesses and the final room suppresses prayer and regeneration', (t) => {
   const { api: base, handlers: baseHandlers } = mockApi();
   const loginHandlers = [];
   const prayerHandlers = [];
@@ -21675,6 +21675,8 @@ test('RFD Mother cycles six weaknesses and the final room suppresses prayer and 
         const npc = { definition, refreshes: () => refreshes, getArea: () => area,
           setArea: (next) => { area = next; }, isRegistered: () => true, isNpc: () => true,
           setNpcTransformationId: (id) => { npc.transformation = id; },
+          getRealId: () => definition.id, getId: () => npc.transformation ?? definition.id,
+          getOwner: () => definition.owner,
           getCombat: () => ({ getLastAttack: () => ({ reset: () => refreshes++ }) }) };
         spawns.push(npc);
         return npc;
@@ -21745,11 +21747,13 @@ test('RFD Mother cycles six weaknesses and the final room suppresses prayer and 
   assert.deepEqual(mother.definition, { id: api.core.NpcIdentifiers.GELATINNOTH_MOTHER,
     x: 1900, y: 5355, z: 2, wanderRadius: 0, owner: player, ownerOnly: true });
   assert.deepEqual(player.getArea().boundaries[0].values, [1889, 1910, 5345, 5366, 2]);
-  assert.equal(mother.transformation, 4884);
   player.getArea().process(player);
   assert.equal(mother.refreshes(), 1);
-  const handleMotherHit = npcHitModifyHandlers.findLast((handler) => handler.toString().includes('motherPhaseFor'));
-  assert.equal(handleMotherHit.name, 'enforceMotherWeakness');
+  // The colours, weakness and attack are plugins/npcs/GelatinnothMother.plugin.js's, for every form.
+  const GelatinnothMother = require('../plugins/npcs/GelatinnothMother.plugin');
+  GelatinnothMother.register({ core: api.core, registerNpcCombatMethodProvider() {}, onNpcHitModify() {}, onPlayerDealtDamage() {} });
+  const { enforceWeakness: handleMotherHit, changeColour } = GelatinnothMother._test;
+  t.mock.method(api.core.TaskManager, 'submit', () => {}); // her cycle is driven by changeColour here
   const makeHit = (type, accurate = true, spell = null) => {
     let damage = 7;
     const hitDamage = { setDamage(value) { damage = value; }, getDamage() { return damage; } };
@@ -21774,8 +21778,9 @@ test('RFD Mother cycles six weaknesses and the final room suppresses prayer and 
   const airHit = makeHit(api.core.CombatType.MAGIC, true, selectedSpell);
   handleMotherHit({ npc: mother, hit: airHit });
   assert.equal(airHit.getTotalDamage(), 7, 'the white form accepts an air spell');
-  for (let tick = 0; tick < 29; tick++) player.getArea().process(player);
-  assert.equal(mother.transformation, 4885, 'the Mother changes to blue after 30 ticks');
+  changeColour(mother);
+  assert.equal(mother.transformation, 4886, 'the Mother changes to blue (cache hundred_minion5_water)');
+  assert.deepEqual(player.messages.slice(-1), ['The Gelatinnoth Mother turns blue.']);
   selectedSpell = CombatSpells.WATER_BLAST;
   player.getLocation = () => new api.core.Location(1900, 5355, 2);
   mother.getLocation = () => new api.core.Location(1900, 5355, 2);
@@ -21795,9 +21800,10 @@ test('RFD Mother cycles six weaknesses and the final room suppresses prayer and 
     { type: api.core.CombatType.MAGIC, spell: CombatSpells.FIRE_BLAST, wrongSpell: CombatSpells.EARTH_BLAST },
     { type: api.core.CombatType.RANGED, spell: null, wrongType: api.core.CombatType.MELEE },
   ];
+  const phaseForms = [4885, 4889, 4887, 4888]; // orange melee, brown earth, red fire, green ranged
   for (let phase = 2; phase < 6; phase++) {
-    for (let tick = 0; tick < 30; tick++) player.getArea().process(player);
-    assert.equal(mother.transformation, 4884 + phase);
+    changeColour(mother);
+    assert.equal(mother.transformation, phaseForms[phase - 2]);
     const current = phaseCases[phase - 2];
     selectedSpell = current.spell;
     const valid = makeHit(current.type, true, current.spell);

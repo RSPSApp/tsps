@@ -541,7 +541,7 @@ test('Dark Bow target doublefire is emitted by the actual first attack after equ
   const sound=areaSounds[0];
   assert.deepEqual([sound.soundId,sound.x,sound.y,sound.radius],[3731,3220,3224,10]);
   assert.equal(sound.source,victim);assert.equal(sound.exclude,player,'the archer retains only the private launch');
-  assert.deepEqual(privateSounds,[2700],'two arrows: the quiet bow shot to the archer');
+  assert.deepEqual(privateSounds,[3731],'two arrows: darkbow_doublefire to the archer (live rev 243, 2026-12-07)');
 });
 
 // #4882 review: one arrow is a single shot, so the target hears darkbow_fire (Wiki sound list; rsprox 229/02760.txt:12022).

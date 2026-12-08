@@ -321,8 +321,8 @@ rev 238; the pouch has no league rule of its own).
   (spam) with the pickup sound.
 - **Bank panel:** Fill (as above) while the inventory holds a secondary, otherwise "You empty
   your Reagent pouch into the bank."
-- **Not done:** Herblore taking secondaries from the pouch near a bank (Wiki), the deposit box's
-  Fill from inventory.
+- Mixing next to a bank takes the rest of a secondary from the open pouch.
+- **Not done:** the deposit box's Fill from inventory.
 
 ## Not done
 

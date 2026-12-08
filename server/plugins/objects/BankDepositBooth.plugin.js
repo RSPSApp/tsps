@@ -77,7 +77,12 @@ function deposit(player, slot, itemId, amount, source = sources.get(player)) {
   const finalAmount = Math.max(0, Math.min(amount, before));
   if (finalAmount <= 0) return false;
 
-  Bank.deposit(player, itemId, slot, finalAmount, true);
+  // "bank:deposit-box-item" { player, slot, itemId, amount, handled }: potion storage takes a
+  // storable potion when its deposit setting is on. The box's Deposit inventory button is a bulk
+  // deposit and goes through the bank's own item check instead.
+  const request = { player, slot, itemId, amount: finalAmount, handled: false };
+  pluginApi.emitCustomEvent("bank:deposit-box-item", request);
+  if (!request.handled) Bank.deposit(player, itemId, slot, finalAmount, true);
   if (inv.getAmount(itemId) >= before) return false;
   player.performAnimation?.(DEPOSIT_ANIMATION);
   refresh(player);

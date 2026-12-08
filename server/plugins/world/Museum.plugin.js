@@ -466,6 +466,7 @@ function takeFind({ player, objectId }) {
     return true;
   }
   player.getInventory().adds(ITEM.UNCLEANED_FIND, 1);
+  player.performAnimation(new api.core.Animation(api.core.CacheDefinitions.getSeqId("human_pickuptable")));
   return true;
 }
 
@@ -497,10 +498,30 @@ function answerHasKit(request) {
   if (request?.player) request.hasKit = hasCleaningTools(request.player);
 }
 
-function cleanFind(event) {
-  const { player, itemId, objectId } = event;
-  if (objectId !== OBJECT.SPECIMEN_TABLE || itemId !== ITEM.UNCLEANED_FIND) return;
-  event.handled = true;
+// Reporter video Ex2EkL8Q4BE 12:28: inventory results are 3.6s apart on its in-game clock.
+const CLEANING_TICKS = 6;
+const cleaningActions = new WeakMap();
+
+function cancelCleaning({ player }) {
+  cleaningActions.get(player)?.cancel();
+}
+
+
+function atSpecimenTable(player, object, location) {
+  if (!location) return false;
+  const here = player.getLocation();
+  const x = location.getX?.() ?? location.x, y = location.getY?.() ?? location.y;
+  const z = location.getZ?.() ?? location.z;
+  const definition = api.core.CacheDefinitions.getObject(OBJECT.SPECIMEN_TABLE);
+  const turned = (object?.getFace?.() ?? 0) % 2 === 1;
+  const width = turned ? definition.sizeY : definition.sizeX;
+  const height = turned ? definition.sizeX : definition.sizeY;
+  return here.getZ() === z && here.getX() >= x - 1 && here.getX() <= x + width
+    && here.getY() >= y - 1 && here.getY() <= y + height;
+}
+
+function startCleaning({ player, object, location }) {
+  if (!atSpecimenTable(player, object, location)) return;
   if (!isQuestComplete(player, DIG_SITE_KEY)) {
     player.sendMessage("You need to have completed The Dig Site to clean finds here.");
     return;
@@ -509,6 +530,52 @@ function cleanFind(event) {
     player.sendMessage("You need a trowel, rock pick, specimen brush, leather gloves and leather boots to clean finds.");
     return;
   }
+  if (!has(player, ITEM.UNCLEANED_FIND)) return;
+  player.getSkillManager().stopSkillable();
+  player.getPacketSender().sendInterfaceRemoval();
+  const origin = player.getLocation().clone();
+  const area = player.getPrivateArea();
+  const animate = () => player.performAnimation(new api.core.Animation(api.core.CacheDefinitions.getSeqId("vm_player_use_specimen_brush")));
+  const valid = () => player.isRegistered() && player.getHitpoints() > 0 && player.getSkill() === action
+    && player.getPrivateArea() === area && player.getLocation().equals(origin)
+    && atSpecimenTable(player, object, location) && hasCleaningTools(player) && has(player, ITEM.UNCLEANED_FIND);
+  const task = new (class extends api.core.Task {
+    constructor() { super(CLEANING_TICKS, player, false); }
+    execute() {
+      if (!valid()) return this.stop();
+      resolveFind(player);
+      if (valid()) animate(); else this.stop();
+    }
+    onTick() { if (!valid()) this.stop(); }
+    stop() {
+      super.stop();
+      if (cleaningActions.get(player) === action) cleaningActions.delete(player);
+      if (player.getSkill() === action) {
+        player.setSkill(null);
+        player.performAnimation(api.core.Animation.DEFAULT_RESET_ANIMATION);
+      }
+    }
+  })();
+  const action = { cancel: () => task.stop() };
+  cleaningActions.set(player, action);
+  player.setSkill(action);
+  animate();
+  api.core.TaskManager.submit(task);
+}
+
+function cleanTable(event) {
+  if (event.objectId !== OBJECT.SPECIMEN_TABLE) return false;
+  startCleaning(event);
+  return true;
+}
+
+function cleanFind(event) {
+  if (event.objectId !== OBJECT.SPECIMEN_TABLE || event.itemId !== ITEM.UNCLEANED_FIND) return;
+  event.handled = true;
+  startCleaning(event);
+}
+
+function resolveFind(player) {
   player.getInventory().delete(ITEM.UNCLEANED_FIND, 1);
   if (Math.random() < 0.14) {
     player.sendMessage("The find crumbles to dust in your hands - oops! Better not let the professionals see that one!");
@@ -516,7 +583,8 @@ function cleanFind(event) {
   }
   const rolls = [];
   for (const entry of CLEANING_UNIQUES) {
-    const suppressed = isDisplayed(player, entry.itemId) || has(player, entry.itemId);
+    const suppressed = isDisplayed(player, entry.itemId) || has(player, entry.itemId)
+      || (entry.itemId === ITEM.CLEAN_NECKLACE && isShown(player, entry.itemId));
     rolls.push(suppressed ? { unremarkable: true, weight: entry.weight } : entry);
   }
   rolls.push(...CLEANING_COMMONS);
@@ -572,9 +640,25 @@ function selectAssessment(itemId) {
 function showArtefact(event) {
   const { player, itemId, npcId } = event;
   const page = ARCHAEOLOGIST_PAGES.get(npcId);
-  if (!page || !ARTEFACTS.has(itemId)) return;
+  if (!page || (!ARTEFACTS.has(itemId) && itemId !== ITEM.CLEAN_NECKLACE)) return;
   event.handled = true;
   runtime.startTranscript(api, player, npcId, page, "standard-dialogue", selectAssessment(itemId));
+}
+
+/** The Wiki's three necklace tboxes, shown with the necklace model as in the reporter's capture. */
+function showNecklaceMessage(message) {
+  if (!NPC.ARCHAEOLOGISTS.has(message.npcId) || message.kind !== "message") return;
+  const text = String(message.text ?? "");
+  const takes = text.startsWith("The archaeologist takes the necklace");
+  if (!takes && !text.startsWith("The archaeologist shows you the techniques")
+    && !text.includes("You can make enchanted ruby necklaces.")) return;
+  message.handled = true;
+  if (takes) {
+    if (!has(message.player, ITEM.CLEAN_NECKLACE)) { message.end = true; return; }
+    message.player.getInventory().deleteNumber(ITEM.CLEAN_NECKLACE, 1);
+    updateDig(message.player, "shown", ITEM.CLEAN_NECKLACE);
+  }
+  message.box = { items: [ITEM.CLEAN_NECKLACE] };
 }
 
 function outerItem(text) {
@@ -1013,15 +1097,18 @@ module.exports = {
     pluginApi.onCustomEvent(KUDOS_EVENT, answerGetKudos);
     pluginApi.onCustomEvent(AWARD_KUDOS_EVENT, answerAwardKudos);
     pluginApi.onCustomEvent(HAS_KIT_EVENT, answerHasKit);
+    pluginApi.onCustomEvent("player:interaction-cleared", cancelCleaning);
     pluginApi.onCustomEvent("npc-dialogue:menu", startMinasConversation);
     pluginApi.onCustomEvent("npc-dialogue:condition", recordMinasCondition);
     pluginApi.onCustomEvent("npc-dialogue:condition", recordArtefactCondition);
     pluginApi.onCustomEvent("npc-dialogue:line", completeMinasLine);
     pluginApi.onCustomEvent("npc-dialogue:action", showMinasMessage);
+    pluginApi.onCustomEvent("npc-dialogue:action", showNecklaceMessage);
     pluginApi.onNpcDialogueCondition(answerMinasCondition);
     pluginApi.onNpcDialogueCondition(answerArtefactCondition);
     pluginApi.onObjectInteraction("Dig Site specimen rocks", { Take: takeFind });
     pluginApi.onObjectInteraction("Tools", { Take: takeTools });
+    pluginApi.onObjectInteraction("Specimen table", { Clean: cleanTable });
     pluginApi.onObjectInteraction("Information booth", { "Check Kudos": checkKudos });
     pluginApi.onObjectInteraction("Display case", { Study: studyDisplay });
     pluginApi.onItemOnObject(cleanFind);

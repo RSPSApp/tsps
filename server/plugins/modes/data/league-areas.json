@@ -154,6 +154,7 @@
       "overrides": [
         { "rect": [17, 53, 19, 53], "area": 21 },
         { "_comment": "Zanaris", "rect": [37, 68, 38, 69], "area": null },
+        { "_comment": "Gorak Plane (Demonic_Pacts_League/Areas/General); its own map square", "rect": [47, 83, 47, 83], "area": null },
         { "_comment": "Puro-Puro (Demonic_Pacts_League/Areas/General)", "rect": [40, 67, 40, 67], "area": null },
         { "_comment": "The Abyssal Area (Runecrafting's inner ring 3040, 4839)", "rect": [47, 75, 47, 76], "area": null }
       ],

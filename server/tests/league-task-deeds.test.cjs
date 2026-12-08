@@ -5411,3 +5411,61 @@ test("Leagues V: the needle and the Lumbridge to Champions' Guild canoe complete
   emit("scenery-search:needle", {});
   assert.ok(done(f, "find-the-needle"), `${f.messages}`);
 });
+
+test("Leagues V: Equip a Rat Bone Weapon takes the bone mace, shortbow or staff, not a bone club (Wiki: Rat bone weapons; RSProx 227/83 tick 20935)", async (t) => {
+  for (const [name, counts] of [["Bone mace", true], ["Bone shortbow", true], ["Bone staff", true], ["Bone club", false]]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", 5);
+    f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(item(name), 1));
+    PM.emitCustomEvent("equipment:changed", { player: f.player });
+    assert.equal(done(f, "equip-a-rat-bone-weapon"), counts, name);
+  }
+});
+
+test("Leagues V: Drink a beer in the Longhall counts a Beer drunk inside the hall, not outside it or another drink (RSProx 237/1723 tick 9478)", async (t) => {
+  core.RegionManager.loadMapFiles(3078, 3440);
+  const f = pactsCharacter(t, [3078, 3440, 0], [1, 2]);
+  f.player.setAttribute("league:type", 5);
+  const drink = (name) => PM.emitCustomEvent("potions:drunk", { player: f.player, itemId: 1917, name });
+  f.player.moveTo(new core.Location(3078, 3425, 0)); // the village square
+  f.player.needsPlacement = false;
+  drink("Beer");
+  assert.ok(!done(f, "drink-a-beer-in-the-longhall"), "outside the hall");
+  f.player.moveTo(new core.Location(3078, 3440, 0));
+  f.player.needsPlacement = false;
+  drink("Cider");
+  assert.ok(!done(f, "drink-a-beer-in-the-longhall"), "another drink");
+  drink("Beer");
+  assert.ok(done(f, "drink-a-beer-in-the-longhall"), `${f.messages}`);
+});
+
+test("Hat stand: a hat falls to the floor and completes Leagues V's Use a Hat Stand; a ram skull helm and other items do not (Wiki: Hat stand; RSProx 227/70 tick 2221)", async (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const inventory = f.player.getInventory();
+  const at = f.player.getLocation();
+  const onStand = (itemId) => {
+    const slot = inventory.getSlotForItemId(itemId);
+    const object = new core.GameObject(15463, at, 10, 0);
+    const event = { player: f.player, item: inventory.get(slot), itemId, itemSlot: slot, object, objectId: 15463, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
+    PM.emitItemOnObject(event);
+    return event.handled;
+  };
+  const dropped = [];
+  t.mock.method(core.ItemOnGroundManager, "registerLocation", (_owner, item) => dropped.push(item.getId()));
+  inventory.adds(item("Bronze med helm"), 1);
+  inventory.adds(item("Ram skull helm"), 1);
+  inventory.adds(item("Bronze dagger"), 1);
+  for (const name of ["Ram skull helm", "Bronze dagger"]) {
+    assert.ok(onStand(item(name)), name);
+    assert.equal(inventory.getAmount(item(name)), 1, `${name} stays`);
+  }
+  assert.ok(f.messages.includes("That is too valuable to use here. What if it fell off?"), f.messages.join("|"));
+  assert.ok(f.messages.includes("You can't put that on a hatstand."), f.messages.join("|"));
+  assert.ok(!done(f, "use-a-hat-stand"));
+  assert.ok(onStand(item("Bronze med helm")));
+  assert.equal(inventory.getAmount(item("Bronze med helm")), 0, "the hat left the pack");
+  assert.deepEqual(dropped, [item("Bronze med helm")], "and fell to the floor");
+  assert.ok(f.messages.includes("Oops - it fell off the hatstand!"));
+  assert.ok(done(f, "use-a-hat-stand"), f.messages.join("|"));
+});

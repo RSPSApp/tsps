@@ -147,9 +147,9 @@ function closeShipTabs(player) {
 
 /**
  * Combat, prayer and the spellbook come back by tab index. A re-mount drops the flags the login
- * gave each tab, so every re-mounted tab gets its login setup again (the inventory's
+ * gave each tab, so every re-mounted content tab gets its login setup again (the inventory's
  * `if_setevents 149:0 0-27` among them); otherwise its item options stop transmitting until a
- * relog, as quest scenes and random events restore theirs.
+ * relog. The tab-mounted event lets the plugins that own the other tabs restore their flags too.
  */
 function reopenShipTabs(player) {
   const out = sender(player);
@@ -158,6 +158,7 @@ function reopenShipTabs(player) {
   out.sendTabInterface(6, player.getSpellbook().getInterfaceId());
   for (const [slot, group] of SHIP_TABS) {
     out.sendTabInterface(slot, group).sendGameframeTabSetup(group);
+    Common.api.emitCustomEvent("gameframe:tab-mounted", { player, group });
   }
   player.getInventory().refreshItems();
   player.getEquipment().refreshItems();

@@ -370,12 +370,14 @@ test('closing the how-many menu without a choice clears the busy varbit', (t) =>
 });
 
 /** A player in the ruins on a mocked clock: `step(x, tick)` puts them on (x, 4600, 1) and runs the area's tick. */
-function onLedge(t, x) {
+function onLedge(t, x, { y = 4600, wakeRoll = 0 } = {}) {
   const { AreaManager } = require('../dist/game/model/areas/AreaManager');
   let tick = 0;
   t.mock.method(api.core.World, 'getProcessCycle', () => tick);
+  // The pairs' wake delay is rolled from 2 to 4 ticks: 0 gives 2, 0.99 gives 4.
+  t.mock.method(Math, 'random', () => wakeRoll);
   captureTasks(t);
-  const made = makePlayer(t, { at: [x, 4600, 1] });
+  const made = makePlayer(t, { at: [x, y, 1] });
   const shown = [];
   const anims = [];
   const sender = made.player.getPacketSender();
@@ -386,13 +388,13 @@ function onLedge(t, x) {
   });
   const ruins = AreaManager.get(made.player.getLocation());
   assert.equal(ruins?.getName(), "Tarn's Lair ruins");
-  const step = (tileX, at) => {
+  const step = (tileX, at, tileY = 4600, z = 1) => {
     tick = at;
-    made.player.setLocation(new api.core.Location(tileX, 4600, 1));
+    made.player.setLocation(new api.core.Location(tileX, tileY, z));
     ruins.process(made.player);
   };
   const crushed = () => made.messages.includes('You run into a wall crusher.');
-  return { ...made, shown, anims, step, crushed };
+  return { ...made, shown, anims, step, crushed, ruins };
 }
 
 test('the wall crushers rest while nobody is within 2 tiles', (t) => {
@@ -433,6 +435,41 @@ test('the ledge can be walked by timing the walls: past each one while it rests'
   for (const [tick, x] of Object.entries(route)) step(x, Number(tick));
   assert.equal(crushed(), false);
   assert.deepEqual(anims, []);
+});
+
+test('the wake delay is rolled from 2 to 4 ticks (3081: 4, 3, 2, 4, 4, 2 and 3)', (t) => {
+  const { step, crushed } = onLedge(t, 3162, { wakeRoll: 0.99 });
+  for (const tick of [100, 101, 102, 103]) step(3162, tick);
+  assert.equal(crushed(), false, 'still at rest 3 ticks after coming near');
+  step(3162, 104);
+  assert.equal(crushed(), true, 'out 4 ticks after');
+});
+
+test('3175,4598, where the east passage lands, leaves the east pair at rest', (t) => {
+  const { shown, step } = onLedge(t, 3175, { y: 4598 });
+  // 3081 ticks 1744-1751: nothing moves until the player steps onto 3174,4600.
+  for (let tick = 100; tick < 120; tick++) step(3175, tick, 4598);
+  assert.deepEqual(shown.filter((id) => id === 20615), []);
+  step(3174, 120);
+  step(3174, 122);
+  assert.ok(shown.includes(20615), 'the east pair goes out 2 ticks after the player is on the ledge by it');
+});
+
+test('walls a player falls away from go back to rest for them', (t) => {
+  const { shown, step, ruins, player } = onLedge(t, 3163);
+  step(3163, 100);
+  step(3163, 102);
+  assert.ok(shown.includes(20615), 'out');
+  shown.length = 0;
+  // Off the plane (crushed off the ledge), then out of the ruins' upper planes.
+  step(3163, 103, 4599, 2);
+  assert.deepEqual(shown.filter((id) => id === 20613).length, 2, 'both walls of the west pair shown static');
+  shown.length = 0;
+  step(3163, 104);
+  step(3163, 105);
+  assert.deepEqual(shown, [], 'its clock is gone: back near, it waits for a new wake');
+  player.setLocation(new api.core.Location(3163, 4600, 1));
+  ruins.postLeave(player, false);
 });
 
 test('the busy varbit clears after a spike disarm and after a death in a trap', (t) => {

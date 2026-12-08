@@ -52,10 +52,12 @@ const LOG = { tile: [3141, 4596, 1], pillar: [3144, 4597, 1], buttons: [[3138, 4
   seq: 734, sound: 3318, fallSeq: 836, fallSound: 2455, damage: [15, 20] };
 const CRUSH = { seq: 2311, sounds: [1181, 1477], push: 6, fall: 10, fallSeq: 836 };
 /**
- * The crushers. A pair of walls (two crushers two tiles apart, facing the same way) rests until a player comes within
- * 2 tiles of a tile it guards, then starts its cycle 2 ticks later on its own clock (3081: first moves 2-4 ticks after
- * the player comes closer, at 1517, 1759, 1904, 4270, 5032, 5852 and 6859; the two pairs on the y 4600 ledge start a
- * tick apart). A player 3 tiles away leaves it at rest (3081: about 2,200 ticks on 3167,4600 and two cycles).
+ * The crushers. A pair of walls (two crushers two tiles apart, facing the same way) rests until a player comes near one
+ * of its walls (at most 2 tiles along the wall's line, 1 across it), then starts its cycle 2-4 ticks later, rolled, on
+ * its own clock (3081: first moves 4, 3, 2, 4, 4, 2 and 3 ticks after the player comes near, at 1517, 1759, 1904,
+ * 4270, 5032, 5852 and 6859; the two pairs on the y 4600 ledge start a tick apart). A player 3 tiles along leaves it at
+ * rest (3081: about 2,200 ticks on 3167,4600 and two cycles), and so does one 2 tiles across: 3175,4598, where the east
+ * passage lands (3081 ticks 1744-1751, nothing moves until the player steps onto 3174,4600).
  * The cycle: the wall's Anim id for 4 ticks, then its static id for 2 (3081 ticks 4270-4658: 78 four-tick Anim spells,
  * 67 two-tick static ones; repeats 5 or 6 ticks apart, 6 used). Once nobody is near as it goes back, the pair rests.
  * A player on a guarded tile is crushed as the wall changes either way: going out (3081 tick 1759, 3085 tick 3005) or
@@ -63,7 +65,7 @@ const CRUSH = { seq: 2311, sounds: [1181, 1477], push: 6, fall: 10, fallSeq: 836
  * in more than 100 cycles). 3085 tick 7339, 3 ticks into a spell, fits neither change. The exact wake rule (2 tiles,
  * 2 ticks) is the closest fit, not a recorded rule; the state is kept per player.
  */
-const CRUSHER_CYCLE = { anim: 4, rest: 2, wake: 2, delay: 2, locAnim: 5631 };
+const CRUSHER_CYCLE = { anim: 4, rest: 2, along: 2, across: 1, delay: [2, 4], locAnim: 5631 };
 const CRUSHER_ANIM = new Map([[20613, 20615], [20616, 20618]]);
 const TRAPDOOR = { seq: 2311, locAnim: 1939, sound: 1477, damage: 7 };
 const FALL_SPOT = 354;
@@ -625,10 +627,28 @@ module.exports = function createRuins(api) {
     return phase === 0 ? "out" : phase === CRUSHER_CYCLE.anim ? "back" : null;
   }
 
+  /** Near one of the pair's walls: measured from the wall's own tile, along its line and across it (its facing). */
   function nearPair(player, pair) {
     const at = player.getLocation();
-    return at.getZ() === pair.z && pair.guards.some(([x, y]) =>
-      Math.max(Math.abs(x - at.getX()), Math.abs(y - at.getY())) <= CRUSHER_CYCLE.wake);
+    if (at.getZ() !== pair.z) return false;
+    return pair.walls.some(({ tile: [x, y], step: [sx] }) => {
+      const dx = Math.abs(at.getX() - x);
+      const dy = Math.abs(at.getY() - y);
+      const [across, along] = sx !== 0 ? [dx, dy] : [dy, dx];
+      return along <= CRUSHER_CYCLE.along && across <= CRUSHER_CYCLE.across;
+    });
+  }
+
+  /** A pair back at rest for this player: its walls shown static, its clock gone (a fall, leaving the ruins). */
+  function restPair(player, clocks, pair) {
+    for (const wall of pair.walls) show(player, wall.id, wall);
+    clocks.delete(pair.key);
+  }
+
+  function restAll(player) {
+    const clocks = crusherClocks.get(player);
+    if (!clocks) return;
+    for (const pair of crusherPairs) if (clocks.has(pair.key)) restPair(player, clocks, pair);
   }
 
   const wallFor = (crusher, phase) => phase === "out" ? CRUSHER_ANIM.get(crusher.id) ?? crusher.id : crusher.id;
@@ -647,7 +667,12 @@ module.exports = function createRuins(api) {
     for (const pair of crusherPairs) {
       const near = nearPair(player, pair);
       if (!clocks.has(pair.key)) {
-        if (near) clocks.set(pair.key, tick + CRUSHER_CYCLE.delay);
+        if (near) clocks.set(pair.key, tick + roll(CRUSHER_CYCLE.delay));
+        continue;
+      }
+      // Off the pair's plane (crushed off the ledge, a trapdoor): its walls go back to rest for this player.
+      if (pair.z !== at.getZ()) {
+        restPair(player, clocks, pair);
         continue;
       }
       const phase = crusherPhase(clocks.get(pair.key), tick);
@@ -669,6 +694,9 @@ module.exports = function createRuins(api) {
     isMulti() { return true; }
     process(mobile) {
       if (mobile?.isPlayer?.()) crusherTick(mobile);
+    }
+    postLeave(mobile) {
+      if (mobile?.isPlayer?.()) restAll(mobile);
     }
   }
 

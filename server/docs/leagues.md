@@ -2065,6 +2065,31 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
 tasks, the triggers that award them and the cache's task list interface. A completed task is a key
 of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's.
 
+
+**Demonic Pacts task receipts (#7455).**
+
+The [task requirements](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Tasks)
+allow both a Jaguar and Jaguar warrior for the no-damage task. Only positive resolved damage
+to any player disqualifies that individual NPC; a missed/zero hit does not. Hotfoot reports
+actual cooked fish received in the inventory, bank or open Knapsack, including Endless Harvest's extra fish,
+to the generic product counter (so 100 Swordfish completes that task). Rejected output does
+not count; partial Knapsack acceptance counts only the accepted output, and raw fish stored before
+Hotfoot processes the remainder do not count as cooking. The receipt identifies automatic cooking and does not invent a fire/range location.
+This follows [Hotfoot's automatic cooking](https://oldschool.runescape.wiki/w/Hotfoot_(Demonic_Pacts_League))
+and the existing product task contract; no retail capture of the 100-fish completion is claimed.
+
+A `chop-logs` task checks Woodcutting's actual tree tile, rather than the adjacent player's tile.
+This repairs boundary credit within existing places. The Tlati Rainforest place still consists
+of the Wiki hardwood location lines with their existing three-tile padding: it is not a verified
+outline of the whole rainforest, so the wider “any tree” report remains open. No broader polygon
+has been inferred from the [Tlati Rainforest map pin](https://oldschool.runescape.wiki/w/Tlati_Rainforest).
+
+`server/tests/league-task-deeds.test.cjs` covers real resolved hits/deaths, Fishing delivery with
+storage/profile/count controls, both sides of a Woodcutting tree boundary, and the real startup
+Ent task creating a flower followed by a native movement step and area processing. The latter
+credits the existing Ent trail task; no Ent timing or route change was needed. These are native
+producer checks, not a rendered-client or retail playthrough of all four reports.
+
 - **The catalog** is `data/league-tasks.json`, **generated** by `scripts/generate-league-tasks.ts`
   (`yarn generate:league-tasks [--from <dir>] [--save <dir>] [--check]`) from the Wiki's
   Trailblazer_Reloaded_League/Tasks, Raging_Echoes_League/Tasks and Demonic_Pacts_League/Tasks

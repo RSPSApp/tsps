@@ -11,8 +11,9 @@
  * - The diary rows are display items; each sells the highest claimed tier of its diary's reward.
  * - Perdu buys nothing back.
  *
- * Not done: the Wiki's payment from the bank when the inventory holds too few coins, and items
- * kept in the player-owned house counting as owned.
+ * The fee comes out of the inventory first, then the bank, when the inventory is short (Wiki:
+ * "taken directly from the player's bank"). No payment line is recorded. Not done: items kept
+ * in the player-owned house counting as owned.
  */
 const DATA = require("./data/lost-property.json");
 
@@ -113,6 +114,41 @@ function canSell(event) {
   if (event.shopName === SHOP_NAME) event.sellable = false;
 }
 
+function bankCoins(player) {
+  const coins = core.ItemIdentifiers.COINS;
+  let total = 0;
+  for (let tab = 0; tab < core.Bank.BANK_SEARCH_TAB_INDEX; tab++) {
+    total += player.getBank(tab).getAmount(coins);
+  }
+  return total;
+}
+
+/** Inventory coins, then the bank, for this shop only. */
+function payFromBank(event) {
+  if (event.shopName !== SHOP_NAME || event.currency !== "COINS") return;
+  const coins = core.ItemIdentifiers.COINS;
+  const due = Math.max(0, Math.floor(Number(event.amount) || 0));
+  const inventory = event.player.getInventory();
+  const fromInventory = Math.min(due, inventory.getAmount(coins));
+  let rest = due - fromInventory;
+  if (rest > bankCoins(event.player)) return;
+  if (fromInventory > 0) inventory.deleteNumber(coins, fromInventory);
+  for (let tab = 0; tab < core.Bank.BANK_SEARCH_TAB_INDEX && rest > 0; tab++) {
+    const bank = event.player.getBank(tab);
+    const taken = Math.min(rest, bank.getAmount(coins));
+    if (taken <= 0) continue;
+    bank.delete(coins, taken);
+    bank.refreshItems?.();
+    rest -= taken;
+  }
+  event.handled = rest === 0;
+}
+
+function extraFunds(event) {
+  if (event.shopName !== SHOP_NAME || event.currency !== "COINS") return;
+  event.extra = bankCoins(event.player);
+}
+
 function shopName(shopId) {
   return core.ShopDefinition.forId(shopId)?.getName?.() ?? null;
 }
@@ -127,6 +163,8 @@ module.exports = {
     api.onCustomEvent("shop:delivery", delivery);
     api.onCustomEvent("shop:buy-limit", buyLimit);
     api.onCustomEvent("shop:can-sell", canSell);
+    api.onCustomEvent("shop:extra-funds", extraFunds);
+    api.onCustomEvent("shop:pay", payFromBank);
   },
   _test: { available, rowsByItem, claimedTier, setApi(value) { pluginApi = value; core = value.core; rows = null; } },
 };

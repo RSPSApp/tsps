@@ -21,7 +21,9 @@ bones give 7.5 XP. Elite-diary crushing gives the full burial reward.
 The core's `ArceuusOfferings.BONE_XP` (Sinister Offering, Construction altars) is separate and
 unchanged.
 
-Burying sends "You dig a hole in the ground..." and "You bury the bones." for every bone, never the
+Burying inside the level-38 Wilderness Chaos Temple church asks first
+([bone-altars.md](bone-altars.md)). A confirmed bury, and a bury anywhere else, sends
+"You dig a hole in the ground..." and "You bury the bones." for every bone, never the
 bone's name. Live OSRS answers the Bury click on its own tick with the dig message, the bone's
 removal, the Prayer experience, the sequence (827, `human_pickupfloor`) and synth 2738, then sends
 "You bury the bones." on the next tick (rsprox captures, for example recordings 901, 3455 and 3461,

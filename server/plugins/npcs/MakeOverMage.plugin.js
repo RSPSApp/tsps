@@ -1,7 +1,3 @@
-const { DialogueChainBuilder } = require("../../src/main/typescript/elvarg/game/model/dialogues/builders/DialogueChainBuilder");
-const { NpcDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/NpcDialogue");
-const { EndDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/EndDialogue");
-
 const MAKEOVER_INTERFACE_ID = 679;
 // The designer's arrows, A/B and Confirm: cache components with an op ("*") whose script the
 // interface's onload attaches. The official client only runs an op the server has enabled.
@@ -39,12 +35,22 @@ const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
 const MAKEOVER_COMMANDS = ["mm", "makeover", "makeovermage"];
 
 
-function startMakeoverDialogue(player, npcId) {
-  const dialogue = new DialogueChainBuilder().add(
-    new NpcDialogue(0, npcId, "Hello! I can change your appearance. Choose Makeover when you're ready."),
-    new EndDialogue(1),
-  );
-  player.getDialogueManager().startDialogues(dialogue);
+const MAKEOVER_OPEN_ACTION = "lWVTBy";
+/** Confirming the designer plays the transcript's remarks. A Makeover click does not. */
+const afterMakeover = new WeakMap();
+
+/** Talk-to is the transcript. Agreeing opens the designer, and confirming it plays one recorded remark. */
+function openFromTranscript(event) {
+  if (event.stepId !== MAKEOVER_OPEN_ACTION || !event.player) return;
+  event.handled = true;
+  event.wait = (resume) => {
+    afterMakeover.set(event.player, resume);
+    openMakeoverInterface(event.player);
+  };
+}
+
+function talkToMakeoverMage() {
+  return false;
 }
 
 /**
@@ -132,8 +138,11 @@ function setBodyType(player, gender) {
 }
 
 function confirmDesign(player) {
+  const resume = afterMakeover.get(player);
+  afterMakeover.delete(player);
   player.getPacketSender().sendInterfaceRemoval();
   player.getAppearance().setCanChangeAppearance(false);
+  resume?.();
 }
 
 /** A click in the designer; the official client sends them, the browser designs locally. */
@@ -201,16 +210,14 @@ function canOpenMakeover(player, combatFactory) {
     !player.getPacketSender?.().hasInterruptibleInterface?.();
 }
 
-function talkToMakeoverMage({ player, npcId }) {
-  startMakeoverDialogue(player, npcId);
-}
-
 function openMakeover({ player }) {
+  afterMakeover.delete(player);
   return openMakeoverInterface(player);
 }
 
 /** The makeover interface's "Body types" category (plugins/npcs/Makeover.plugin.js). */
 function openFromMakeover({ player }) {
+  afterMakeover.delete(player);
   openMakeoverInterface(player);
 }
 
@@ -247,10 +254,12 @@ module.exports = {
           player.sendMessage("You cannot change your appearance right now.");
           return true;
         }
+        afterMakeover.delete(player);
         return openMakeoverInterface(player);
       }, undefined, "Change your appearance");
     }
 
+    api.onCustomEvent("npc-dialogue:action", openFromTranscript);
     api.onNpcInteraction("Makeover Mage", {
       "Talk-to": talkToMakeoverMage,
       Makeover: openMakeover,

@@ -640,8 +640,16 @@ export class PendingHit {
             successfulRolls = rollCount;
         } else {
             const fixed = traits.fixedAccuracyRollMultiplierWhenTargetAtOrBelowMaximumDamage;
-            if (fixed !== undefined && this.target.getHitpoints() <= DamageFormulas.sourceMaxHit(this.attacker, this.combatType)) {
-                successfulRolls = AccuracyFormulasDpsCalc.rollFixedAccuracy(this.attacker, this.target, attackType, fixed, defenceType, projectedDefenceLevel) ? 1 : 0;
+            if (fixed !== undefined) {
+                const sourceMax = DamageFormulas.sourceMaxHit(this.attacker, this.combatType);
+                // The special's own maximum (Sunspear: 70% of the max hit), not the unscaled max hit.
+                const maximumDamage = Math.max(0, Math.floor(sourceMax * (traits.maximumDamageMultiplier ?? 1))
+                    + Math.trunc(traits.maximumDamageBonus ?? 0));
+                if (this.target.getHitpoints() <= maximumDamage) {
+                    successfulRolls = AccuracyFormulasDpsCalc.rollFixedAccuracy(this.attacker, this.target, attackType, fixed, defenceType, projectedDefenceLevel) ? 1 : 0;
+                } else {
+                    successfulRolls = AccuracyFormulasDpsCalc.rollAccuracyCount(this.attacker, this.target, attackType, rollCount, defenceType, projectedDefenceLevel);
+                }
             } else {
                 successfulRolls = AccuracyFormulasDpsCalc.rollAccuracyCount(this.attacker, this.target, attackType, rollCount, defenceType, projectedDefenceLevel);
             }

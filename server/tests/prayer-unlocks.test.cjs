@@ -230,6 +230,11 @@ test("PvP mode answers the unlock bypass, so presets keep their prayers", () => 
   const event = { player: player(), prayer: PrayerData.PIETY, bypass: false };
   bypass(event);
   assert.equal(event.bypass, true);
+  for (const prayer of [PrayerData.EAGLE_EYE, PrayerData.MYSTIC_MIGHT]) {
+    const slot = { player: player(), prayer, bypass: false };
+    bypass(slot);
+    assert.equal(slot.bypass, false, prayer.getPrayerName());
+  }
 });
 
 test("PvP mode's bypass skips an account barred from presets, so an Ironman or league character earns them (#3703)", (t) => {
@@ -274,7 +279,7 @@ test("a PvP-mode login shows the preset prayers unlocked without persisting the 
     loginHook({ player: p });
 
     assert.deepEqual(varbits, [[3909, 8], [5453, 1], [5451, 1], [5452, 1], [16097, 0], [16098, 0]],
-      "the client is told every prayer is usable, as PrayerHandler already says");
+      "the client is told the preset prayers are usable, and Eagle Eye and Mystic Might stay themselves");
     assert.equal(p.getAttribute("prayer:rigour-unlocked"), undefined, "the bypass is not persisted");
     assert.equal(p.getAttribute("prayer:preserve-unlocked"), undefined);
     assert.notEqual(denied("RIGOUR", p).disabled, true);
@@ -285,6 +290,28 @@ test("a PvP-mode login shows the preset prayers unlocked without persisting the 
     p.getSkillManager().updateSkill(Skill.PRAYER);
     p.getSkillManager().setCurrentLevel(Skill.PRAYER, 98, true);
     assert.deepEqual(varbits, [], "ordinary refreshes leave the unlock varbits alone");
+  } finally {
+    bypassHook = null;
+  }
+});
+
+test("a bypass shows Deadeye and Mystic Vigour, and the server applies them without saving the scrolls", (t) => {
+  bypassHook = (event) => { event.bypass = true; };
+  try {
+    const { player: p, varbits } = nativePlayer(t);
+    customEventHooks.get("prayer:sync-unlocks")({ player: p });
+    assert.equal(p.getAttribute("prayer:deadeye-unlocked"), undefined, "the scroll is not saved");
+    assert.equal(p.getAttribute(PrayerHandler.DEADEYE_BYPASS_ATTRIBUTE), true);
+    assert.equal(p.getAttribute(PrayerHandler.MYSTIC_VIGOUR_BYPASS_ATTRIBUTE), true);
+    varbits.length = 0;
+    PrayerHandler.activatePrayerPrayerId(p, PrayerHandler.EAGLE_EYE);
+    assert.equal(PrayerHandler.deadeyeActive(p), true);
+    assert.deepEqual(varbits.filter(([id]) => id === 4126 || id === 16090), [[4126, 1], [16090, 1]]);
+    bypassHook = null;
+    customEventHooks.get("prayer:sync-unlocks")({ player: p });
+    assert.equal(p.getAttribute(PrayerHandler.DEADEYE_BYPASS_ATTRIBUTE), false);
+    assert.equal(PrayerHandler.deadeyeActive(p), false, "Eagle Eye's bonus, once the bypass ends");
+    assert.equal(p.getPrayerActive()[PrayerHandler.EAGLE_EYE], true, "the slot stays on");
   } finally {
     bypassHook = null;
   }
@@ -302,7 +329,9 @@ test("a sync request re-sends the effective unlocks, bypass included", () => {
     p.varbits.length = 0;
     customEventHooks.get("prayer:sync-unlocks")({ player: p });
     assert.deepEqual(p.varbits, [[3909, 8], [5453, 1], [5451, 1], [5452, 1], [16097, 0], [16098, 0]]);
-    assert.equal(p.attrs.size, 0, "the bypass never writes the earned attributes");
+    assert.equal(p.getAttribute("prayer:rigour-unlocked"), undefined, "the bypass never writes the earned attributes");
+    assert.equal(p.getAttribute("prayer:deadeye-unlocked"), undefined);
+    assert.notEqual(p.getAttribute(PrayerHandler.DEADEYE_BYPASS_ATTRIBUTE), true);
   } finally {
     bypassHook = null;
   }

@@ -7,7 +7,7 @@
  * Capacity: 250 strings, more for each spare spool used on it (500, 2,000, 5,000, 10,000 and
  * 100,000 at six spools). The client shows varbit bowstring_spool_charges on the buff bar while a
  * spool is carried (cache script 5923); bowstring_spool_size holds the spare spools added.
- * No capture covers the spool (it is newer than the recordings), so its messages are our own.
+ * Chat is Transcript:Bow string spool. A full spool, and flax spun onto one, have no line there.
  */
 const Shared = require("./Shared.Fletching");
 
@@ -63,18 +63,42 @@ const SOURCE = {
   },
 };
 
+/** Transcript amounts are written with thousands separators (2,000, 10,000, 100,000). */
+function count(amount) {
+  return String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+/** {{tbox}} on the spool: the item box, whose text also goes to the chat. */
+function itemBox(player, text) {
+  const { DialogueChainBuilder, ItemStatementDialogue } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new ItemStatementDialogue(0, spoolId, text),
+  ));
+}
+
+/** Wiki (Bow string spool): noted strings need a bank. The same check the reagent pouch uses. */
+function nearBank(player) {
+  const query = { player };
+  Shared.getApi().emitCustomEvent("league:near-bank", query);
+  return query.near === true;
+}
+
 function checkSpool({ player }) {
-  player.sendMessage(`Your spool holds ${charges(player)} / ${capacity(player)} bow strings.`);
+  player.sendMessage(`Your spool has ${count(charges(player))} of ${count(capacity(player))} strings.`);
 }
 
 /** Moves bow strings and their notes from the inventory onto the spool, up to its capacity. */
 function fill(player) {
   const inventory = player.getInventory();
   let room = capacity(player) - charges(player);
-  if (room <= 0) {
-    player.sendMessage("Your spool can't hold any more bow strings.");
+  let held = 0;
+  for (const id of [bowStringId, notedBowString()]) held += inventory.getAmount(id);
+  if (held <= 0) {
+    player.sendMessage("You have no bow strings to add.");
     return;
   }
+  // A full spool has no line in the transcript.
+  if (room <= 0) return;
   let added = 0;
   for (const id of [bowStringId, notedBowString()]) {
     const moved = Math.min(room, inventory.getAmount(id));
@@ -83,53 +107,102 @@ function fill(player) {
     room -= moved;
     added += moved;
   }
-  if (added <= 0) {
-    player.sendMessage("You don't have any bow strings to add to the spool.");
-    return;
-  }
+  if (added <= 0) return;
   setCharges(player, charges(player) + added);
   // `fletching:spool-filled` { player, added, stored } (a league's "Store some / 10,000 bowstrings in a spool").
   Shared.getApi().emitCustomEvent("fletching:spool-filled", { player, added, stored: charges(player) });
-  player.sendMessage(`You add ${added} bow string${added === 1 ? "" : "s"} to the spool. It now holds ${charges(player)}.`);
+  player.sendMessage(added === 1
+    ? "You add a string to your spool."
+    : `You add ${count(added)} strings to your spool.`);
 }
 
 function fillSpool({ player }) {
   fill(player);
 }
 
-function withdraw(player, noted) {
+/** How many of `requested` the inventory can take: a note stack, or one unnoted string per free slot. */
+function roomFor(player, noted, requested) {
   const inventory = player.getInventory();
-  const stored = charges(player);
-  if (stored <= 0) {
-    player.sendMessage("Your spool is empty.");
-    return;
-  }
-  const amount = noted
-    ? inventory.getAddableAmount(new core.Item(notedBowString(), stored))
-    : Math.min(stored, inventory.getFreeSlots());
-  if (amount <= 0) {
-    player.sendMessage("You don't have enough inventory space.");
-    return;
-  }
-  inventory.addItem(new core.Item(noted ? notedBowString() : bowStringId, amount));
-  setCharges(player, stored - amount);
-  player.sendMessage(`You take ${amount} bow string${amount === 1 ? "" : "s"} off the spool.`);
+  if (requested <= 0) return 0;
+  if (noted) return inventory.getAddableAmount(new core.Item(notedBowString(), requested));
+  return Math.min(requested, inventory.getFreeSlots());
 }
 
-function emptySpool({ player }) {
-  const { DialogueChainBuilder, OptionDialogue } = core;
-  if (charges(player) <= 0) {
-    player.sendMessage("Your spool is empty.");
+/** Puts `requested` strings back, as notes or items, and returns how many moved. Nothing moved says nothing. */
+function give(player, noted, requested) {
+  const taken = Math.min(charges(player), roomFor(player, noted, requested));
+  if (taken <= 0) return 0;
+  player.getInventory().addItem(new core.Item(noted ? notedBowString() : bowStringId, taken));
+  setCharges(player, charges(player) - taken);
+  return taken;
+}
+
+function took(player, taken) {
+  player.sendMessage(taken === 1
+    ? "You take a string from your spool."
+    : `You take ${count(taken)} strings from your spool.`);
+}
+
+function takeOne(player, noted) {
+  const taken = give(player, noted, 1);
+  if (taken !== 1) return;
+  took(player, taken);
+}
+
+function takeAll(player, noted) {
+  const taken = give(player, noted, charges(player));
+  if (taken <= 0) return;
+  took(player, taken);
+}
+
+function takeSome(player, noted) {
+  player.setEnteredAmountAction({
+    execute(amount) {
+      const taken = give(player, noted, amount);
+      if (taken <= 0) return;
+      took(player, taken);
+    },
+  });
+  player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
+}
+
+/**
+ * Empty's cache submenu is Strings, then Notes. One stored string skips the menu. More than one
+ * asks Take one / Take all / Take X (only at three or more) / Cancel.
+ */
+function emptySpool(event) {
+  const { player, subOption } = event;
+  if (subOption !== "Strings" && subOption !== "Notes") return false;
+  const noted = subOption === "Notes";
+  if (noted && !nearBank(player)) {
+    itemBox(player, "You must be in a bank to take noted strings.");
     return;
   }
+  const stored = charges(player);
+  if (stored <= 0) {
+    itemBox(player, "The spool has no string on it.");
+    return;
+  }
+  // One left: no menu, only the action line.
+  if (stored === 1) {
+    const taken = give(player, noted, 1);
+    if (taken === 1) took(player, taken);
+    return;
+  }
+  const { DialogueChainBuilder, OptionDialogue } = core;
+  const options = ["Take one.", "Take all."];
+  if (stored >= 3) options.push("Take X.");
+  options.push("Cancel.");
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new OptionDialogue(0, {
       executeOption(option) {
         player.getPacketSender().sendInterfaceRemoval();
-        if (Number(option) === 1) withdraw(player, false);
-        if (Number(option) === 2) withdraw(player, true);
+        const choice = Number(option);
+        if (choice === 1) takeOne(player, noted);
+        else if (choice === 2) takeAll(player, noted);
+        else if (choice === 3 && stored >= 3) takeSome(player, noted);
       },
-    }, "Take them as bow strings.", "Take them as notes.", "Cancel.").setTitle("Empty the spool?"),
+    }, ...options).setTitle(`Your spool has ${count(stored)} of ${count(capacity(player))} strings.`),
   ));
 }
 
@@ -144,13 +217,14 @@ function combineSpools(event) {
   event.handled = true;
   if (player.getInventory().getAmount(spoolId) < 2) return;
   if (spares(player) >= CAPACITY_BY_SPARES.length - 1) {
-    player.sendMessage("Your spool can't be made any bigger.");
+    itemBox(player, "The spool can't be made any bigger.");
     return;
   }
   player.getInventory().deleteNumber(spoolId, 1);
   player.setAttribute(SPARES_ATTRIBUTE, spares(player) + 1);
   sendVarbits(player);
-  player.sendMessage(`You combine the spools. Your spool can now hold ${capacity(player)} bow strings.`);
+  const held = ["500", "2,000", "5,000", "10,000", "100,000"][spares(player) - 1];
+  itemBox(player, `You combine the spools. Your spool can now hold ${held} strings.`);
 }
 
 /** "crafting:spun" { player, itemId, amount }: spun bow strings go onto a carried spool. */

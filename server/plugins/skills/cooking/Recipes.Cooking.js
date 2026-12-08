@@ -21,8 +21,8 @@ const MAKE_MENU_MODE = 0;
  */
 const DOUGH_TIMING = [1, 1, 2];
 const NO_SPACE_FOR_DOUGH_MESSAGE = "You don't have enough inventory space to make any dough.";
-/** Half made bowl (chocolate bomb), whose cache gameval name is shared by other bowls. */
-const CHOCOLATE_BOMB_BOWL = 9563;
+/** Half made bowls. The cache gameval of the chocolate one is shared, so these stay numeric. */
+const BOWL_HALVES = [9559, 9561, 9558, 9563];
 
 function hasIngredients(inventory, recipe) {
   return recipe.ingredients.every(({ id, count }) => inventory.getAmount(id) >= count);
@@ -236,20 +236,52 @@ function useItemOnItem(event) {
     offerDough(player, water);
     return;
   }
-  const recipe = Common.recipeWith(usedItemId, usedWithItemId);
-  if (!recipe || !hasTools(player.getInventory(), recipe)) return;
+  const matches = Common.recipesMatching(usedItemId, usedWithItemId)
+    .filter((recipe) => hasTools(player.getInventory(), recipe));
+  if (matches.length === 0) return;
   event.handled = true;
-  const productSlot = recipe.productSlotId === usedItemId ? event.usedItemSlot
+  const ready = matches.filter((recipe) => hasIngredients(player.getInventory(), recipe));
+  const productSlotFor = (recipe) => recipe.productSlotId === usedItemId ? event.usedItemSlot
     : recipe.productSlotId === usedWithItemId ? event.usedWithItemSlot : undefined;
+  if (ready.length > 1) {
+    offerChoice(player, ready, productSlotFor);
+    return;
+  }
+  const recipe = ready[0] ?? matches[0];
+  const productSlot = productSlotFor(recipe);
   offer(player, recipe, Number.isInteger(productSlot) ? { productSlot } : undefined);
 }
 
-/** A half baked gnomebowl's Prepare option opens the same chocolate-bomb recipe its bars make. */
+/** More than one finished recipe uses the same two items: the player picks which bowl. */
+function offerChoice(player, recipes, productSlotFor) {
+  const { CreationMenu } = Common.core;
+  player.getPacketSender().sendCreationMenu(new CreationMenu(
+    MAKE_TITLE,
+    recipes.map((recipe) => recipe.productId),
+    {
+      execute: (itemId, amount) => {
+        const recipe = recipes.find((candidate) => candidate.productId === itemId);
+        if (!recipe || !canMake(player, recipe)) return;
+        const productSlot = productSlotFor(recipe);
+        start(player, recipe, Math.min(amount, makeable(player.getInventory(), recipe)),
+          Number.isInteger(productSlot) ? { productSlot } : undefined);
+      },
+    },
+    { mode: MAKE_MENU_MODE, maxAmount: Math.max(1, ...recipes.map((recipe) => makeable(player.getInventory(), recipe))), lastAmount: Math.max(1, ...recipes.map((recipe) => makeable(player.getInventory(), recipe))) },
+  ));
+}
+
+/** Prepare on a half baked gnomebowl offers each bowl that bowl can become. */
 function prepareGnomebowl(event) {
-  const recipe = Common.recipeForProduct(CHOCOLATE_BOMB_BOWL);
-  if (!recipe || event.itemId !== Common.gameval("obj", "half_baked_bowl")) return;
+  if (event.itemId !== Common.gameval("obj", "half_baked_bowl")) return;
+  const recipes = BOWL_HALVES.map((productId) => Common.recipeForProduct(productId)).filter(Boolean);
+  if (recipes.length === 0) return;
   event.handled = true;
-  offer(event.player, recipe);
+  if (recipes.length === 1) {
+    offer(event.player, recipes[0]);
+    return;
+  }
+  offerChoice(event.player, recipes, () => undefined);
 }
 
 module.exports = Object.assign(function attachRecipes(api) {

@@ -5582,10 +5582,10 @@ test("Leagues V: the needle and the Lumbridge to Champions' Guild canoe complete
   const f = pactsCharacter(t);
   f.player.setAttribute("league:type", 5);
   const emit = (name, fields) => PM.emitCustomEvent(name, { player: f.player, ...fields });
-  emit("canoe:arrived", { from: 1, to: 3 });
-  emit("canoe:arrived", { from: 2, to: 1 });
+  emit("canoe:departed", { from: 1, to: 3 });
+  emit("canoe:departed", { from: 2, to: 1 });
   assert.ok(!done(f, "take-a-canoe-to-champions-guild"), "another trip");
-  emit("canoe:arrived", { from: 1, to: 2 });
+  emit("canoe:departed", { from: 1, to: 2 });
   assert.ok(done(f, "take-a-canoe-to-champions-guild"), `${f.messages}`);
   emit("scenery-search:needle", {});
   assert.ok(done(f, "find-the-needle"), `${f.messages}`);
@@ -5610,6 +5610,12 @@ test("Leagues V: Drink a beer in the Longhall counts a Beer drunk inside the hal
   f.player.needsPlacement = false;
   drink("Beer");
   assert.ok(!done(f, "drink-a-beer-in-the-longhall"), "outside the hall");
+  for (const [x, y] of [[3074, 3438], [3083, 3438], [3078, 3435], [3078, 3446]]) { // just outside each wall
+    f.player.moveTo(new core.Location(x, y, 0));
+    f.player.needsPlacement = false;
+    drink("Beer");
+    assert.ok(!done(f, "drink-a-beer-in-the-longhall"), `outside the wall at ${x},${y}`);
+  }
   f.player.moveTo(new core.Location(3078, 3440, 0));
   f.player.needsPlacement = false;
   drink("Cider");
@@ -5631,6 +5637,8 @@ test("Hat stand: a hat falls to the floor and completes Leagues V's Use a Hat St
     return event.handled;
   };
   const dropped = [];
+  const boxes = [];
+  t.mock.method(f.player.getDialogueManager(), "startDialogues", (chain) => boxes.push(chain));
   const dropMeta = [];
   t.mock.method(core.ItemOnGroundManager, "registerLocation", (_owner, floorItem) => { dropped.push(floorItem.getId()); dropMeta.push(floorItem.getMeta()); });
   inventory.adds(item("Bronze med helm"), 1);
@@ -5644,11 +5652,21 @@ test("Hat stand: a hat falls to the floor and completes Leagues V's Use a Hat St
   assert.ok(f.messages.includes("That is too valuable to use here. What if it fell off?"), f.messages.join("|"));
   assert.ok(f.messages.includes("You can't put that on a hatstand."), f.messages.join("|"));
   assert.ok(!done(f, "use-a-hat-stand"));
+  inventory.adds(19699, 1); // a Hornwood helm: a Destroy option, so it stays
+  assert.ok(onStand(19699));
+  for (let i = 0; i < 4; i++) core.TaskManager.process();
+  assert.equal(inventory.getAmount(19699), 1, "a Destroy hat stays");
+  assert.ok(f.messages.includes("It'll probably fall off if you do that."), f.messages.join("|"));
+  assert.ok(!done(f, "use-a-hat-stand"), "a refused hat does not count");
   assert.ok(onStand(item("Bronze med helm")));
+  assert.equal(inventory.getAmount(item("Bronze med helm")), 1, "the hat is still there on the click's tick");
+  assert.ok(!done(f, "use-a-hat-stand"), "the task comes after the fall");
+  for (let i = 0; i < 4; i++) core.TaskManager.process();
   assert.equal(inventory.getAmount(item("Bronze med helm")), 0, "the hat left the pack");
   assert.deepEqual(dropped, [item("Bronze med helm")], "and fell to the floor");
   assert.deepEqual(dropMeta[0], { "crystal-armour": { charges: 7 } }, "with its charges and other metadata");
-  assert.ok(f.messages.includes("Oops - it fell off the hatstand!"));
+  assert.equal(boxes.length, 3, "two refusals and the fall each open one box");
+  assert.ok(!f.messages.includes("Oops - it fell off the hatstand!"), "no separate game message: the box is the chat line");
   assert.ok(done(f, "use-a-hat-stand"), f.messages.join("|"));
 });
 

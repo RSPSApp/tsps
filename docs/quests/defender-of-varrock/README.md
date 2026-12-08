@@ -2,10 +2,10 @@
 quest: Defender of Varrock
 key: defender_of_varrock
 status: passed-with-issues
-tested: 2026-12-07
+tested: 2026-12-08
 tester: agent
 model: claude-opus-5-5
-commit: 79c0190f76
+commit: 2e8fafc024
 cache: osrs-241_2026-10-20
 start: fresh
 travel: travel_to
@@ -20,6 +20,32 @@ and infinite hitpoints were on. Two `::tele`s were also needed after the start (
 
 ## Findings
 
+- **open** Roald, Prysin and Aeonisig, asked a second time, say short recorded lines (ticks 3921, 3946,
+  3949) that aren't in `npc-dialogues.json`. They play their Wiki invasion talk instead until those
+  lines are added through osrsreboxed-db.
+- **open** Roald, Prysin, Aeonisig, Reldo and the queen walk around in the recording; their copy
+  rows stand still (`wanderRadius: 0`).
+- **fixed** (review 1) A cutscene's chat closed early left the player stuck in it: untargetable,
+  the camera set, and the balcony unclickable. Scenes now block movement, hide the side tabs and
+  minimap as live does, and wind back when their chat closes, so they can be played again. The
+  dream returns to the forge with the barronite, and the finale to Dimintheis.
+- **fixed** (review 1) An Arrav scene cut short left the quest stuck at 22. The gates now set 20 and
+  26 as they take the mist (tick 1612), and gate 1 plays Arrav again below 24.
+- **fixed** (review 1) A briefing cut short at 30 replayed only Rovin's first line, so 32 was out of
+  reach. It now plays the whole briefing again from that line.
+- **fixed** (review 1) A dream cut short lost the barronite. It's spent at 36 now, and a logout in
+  the Dream Theatre comes back at the forge.
+- **fixed** (review 1) Old saves at 26 that had watched the second balcony migrate to 28.
+- **fixed** (review 1) The key was in the third clue. Both recordings have it in the fourth
+  (3293,3463, tick 322), with only the plant message at the third (tick 302).
+- **fixed** (review 1) An asked candidate replayed the shield conversation. Each is marked on their
+  last line (ticks 3868-4136). Then Romeo, Horvik and Haig talk as usual (tick 4101), and the
+  palace three as in the first open finding.
+- **fixed** (review 1) Minor:
+  - a login at 36 in the invaded palace now arrives (38);
+  - Elias stops following once the player leaves the base before 18;
+  - 12 is set with the unlock box (tick 402);
+  - the census "Previous page" turns back (ticks 3776, 3784-3790).
 - **open** Death's Office: after the player died during the run (before `infhp`), every topic of
   Death's tutorial was struck but leaving still said there were "more topics to cover", and the
   portal (39549) did nothing. The player was teleported out. This isn't quest code and wasn't
@@ -49,6 +75,26 @@ and infinite hitpoints were on. Two `::tele`s were also needed after the start (
   1-5 (RSProx 1636).
 
 ## Runs
+
+### 2026-12-08 · agent · claude-opus-5-5 (review 1 checks)
+
+- **Start:** a fresh account (`dovtest2`), stages set with `::quest defender_of_varrock <n>` and
+  placed with `::tele` at each check: a fixture, not a playthrough.
+- **Result:**
+  - Walking during the first balcony was refused. `interface_close` ended the scene: movement
+    free, actors gone, stage 16. The balcony then played again to 18.
+  - At 22 with the gate passed, gate 1 played Arrav again and finished at 24.
+  - At 30, Rovin played the briefing from "About time, adventurer." to "Not quite...", giving 32.
+  - `interface_close` in the dream returned the player to (2958,5809) with the barronite at 34. A
+    logout in the theatre came back at the forge too. A full dream reached 36 and spent the
+    barronite.
+  - The trail at 4 with Elias following: the third clue gave only the plant message, and the
+    fourth gave the key box and 8.
+  - `interface_close` in the finale returned the player to (3279,3404) at 50.
+  - Horvik at 46: after his conversation, a second talk opened his ordinary menu with no shield
+    option.
+- **Not checked:** a second full playthrough; the palace three's second talk in game (unit test
+  only).
 
 ### 2026-12-07 · agent · claude-opus-5-5
 

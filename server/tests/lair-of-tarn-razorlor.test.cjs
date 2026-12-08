@@ -468,8 +468,13 @@ test('walls a player falls away from go back to rest for them', (t) => {
   step(3163, 104);
   step(3163, 105);
   assert.deepEqual(shown, [], 'its clock is gone: back near, it waits for a new wake');
-  player.setLocation(new api.core.Location(3163, 4600, 1));
+  // Woken again, then out of the ruins while out: leaving shows the static walls.
+  step(3163, 106);
+  step(3163, 108);
+  assert.ok(shown.includes(20615), 'out again after a new wake');
+  shown.length = 0;
   ruins.postLeave(player, false);
+  assert.equal(shown.filter((id) => id === 20613).length, 2, 'leaving the ruins rests both walls');
 });
 
 test('the busy varbit clears after a spike disarm and after a death in a trap', (t) => {

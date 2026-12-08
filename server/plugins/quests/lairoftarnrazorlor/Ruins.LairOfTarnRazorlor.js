@@ -62,8 +62,8 @@ const CRUSH = { seq: 2311, sounds: [1181, 1477], push: 6, fall: 10, fallSeq: 836
  * 67 two-tick static ones; repeats 5 or 6 ticks apart, 6 used). Once nobody is near as it goes back, the pair rests.
  * A player on a guarded tile is crushed as the wall changes either way: going out (3081 tick 1759, 3085 tick 3005) or
  * back (3081 ticks 6863 and 7625). Loc anim 5631 plays only on the wall that crushes someone (those are the only 5631s
- * in more than 100 cycles). 3085 tick 7339, 3 ticks into a spell, fits neither change. The exact wake rule (2 tiles,
- * 2 ticks) is the closest fit, not a recorded rule; the state is kept per player.
+ * in more than 100 cycles). 3085 tick 7339, 3 ticks into a spell, fits neither change. The wake rule (2 tiles along,
+ * 1 across, 2-4 ticks) is the closest fit, not a recorded rule; the state is kept per player.
  */
 const CRUSHER_CYCLE = { anim: 4, rest: 2, along: 2, across: 1, delay: [2, 4], locAnim: 5631 };
 const CRUSHER_ANIM = new Map([[20613, 20615], [20616, 20618]]);

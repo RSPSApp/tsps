@@ -83,9 +83,16 @@ function makePlayer() {
   const xp = [];
   const banks = [];
   const hits = [];
+  const chats = [];
   let poison = 0;
   let full = false;
   let location = new core.Location(0, 0, 0);
+  let blocked = false;
+  const movement = {
+    reset: () => movement,
+    setBlockMovement: value => { blocked = value; return movement; },
+    isMovementBlocked: () => blocked,
+  };
   const inventory = {
     getAmount: id => items.get(id) ?? 0,
     contains: id => (items.get(id) ?? 0) > 0,
@@ -107,7 +114,7 @@ function makePlayer() {
   };
   const sender = new Proxy({}, { get: (_target, prop) => (...args) => { log.push([String(prop), ...args]); return sender; } });
   return {
-    attrs, items, levels, equipment, messages, moves, log, dropped, xp, banks, hits,
+    attrs, items, levels, equipment, messages, moves, log, dropped, xp, banks, hits, chats,
     get poison() { return poison; },
     getCombat: () => ({
       getHitQueue: () => ({ addPendingDamage: list => hits.push(...list.map(hit => hit.getDamage())) }),
@@ -139,6 +146,11 @@ function makePlayer() {
     moveTo: next => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     sendMessage: text => messages.push(text),
     isRegistered: () => true,
+    hasBlockingInterface: () => false,
+    getDialogueManager: () => ({ reset: noop, startDialogues: chain => chats.push(chain) }),
+    getMovementQueue: () => movement,
+    setAppearanceHidden: noop,
+    setUntargetable: noop,
   };
 }
 
@@ -146,7 +158,9 @@ function harness() {
   const events = {}, variants = [], conditions = [], itemOnNpc = [], itemOnObject = [], objectInteraction = [],
     npcDeaths = [], npcBeforeDeaths = [], login = [], npcOptions = {}, prompts = [], climbs = [];
   const spawned = [], removed = [], zoneEnter = [], zoneExit = [], logout = [];
-  const testCore = { ...core, TaskManager: { submit: noop }, World: { getNpcs: () => [] } };
+  const tasks = [];
+  const testCore = { ...core, TaskManager: { submit: task => { task.setRunning(true); tasks.push(task); } }, World: { getNpcs: () => [] },
+    MagicSpellbook: { ANCIENT: 'ancient', changeSpellbook: (player, book, _quiet, message) => { player.book = book; player.sendMessage(message); } } };
   const api = new Proxy({
     core: testCore,
     persistAttribute: noop,
@@ -180,7 +194,7 @@ function harness() {
   }, { get: (target, key) => target[key] ?? noop });
   require('../plugins/quests/quests/DesertTreasureI.Quest')(api);
   return { events, variants, conditions, itemOnNpc, itemOnObject, objectInteraction, npcDeaths, npcBeforeDeaths,
-    login, npcOptions, prompts, climbs, spawned, removed, zoneEnter, zoneExit, logout,
+    login, npcOptions, prompts, climbs, spawned, removed, zoneEnter, zoneExit, logout, tasks,
     quest: runtime.getRegisteredQuests().at(-1) };
 }
 
@@ -189,6 +203,15 @@ const inZone = (zone, [x, y, z]) => x >= zone.minX && x <= zone.maxX && y >= zon
 /** Fires the plugin's zone hooks as the engine does when the player crosses into / out of `tile`'s zones. */
 const enterAt = (h, p, tile) => { p.setLocation(...tile); h.zoneEnter.filter(({ zone }) => inZone(zone, tile)).forEach(({ handler }) => handler({ player: p })); };
 const leaveFrom = (h, p, tile) => h.zoneExit.filter(({ zone }) => inZone(zone, tile)).forEach(({ handler }) => handler({ player: p }));
+
+/** Runs `ticks` game ticks of the tasks the plugin submitted. */
+function runTicks(h, ticks) {
+  for (let tick = 0; tick < ticks; tick++) {
+    for (const task of [...h.tasks]) if (task.isRunning()) task.tick();
+  }
+}
+/** Whether a chatbox conversation the player was shown has a line containing `text`. */
+const said = (p, text) => require('node:util').inspect(p.chats, { depth: 6, maxStringLength: Infinity }).includes(text);
 
 const fire = (handlers, event) => handlers.forEach(handler => handler(event));
 const variantOf = (h, p, npcId) => h.variants.at(-1)({ player: p, npcId });
@@ -374,7 +397,11 @@ test('Eblis at stage 10: in the camp he sends the player east; at the mirrors he
   assert.equal(h.quest.getStage(p), 11);
   assert.equal(variantOf(h, p, N.EBLIS_2), 'enchanting-the-mirrors-talking-to-eblis-at-the-mirrors', 'no diamonds yet');
   fire(h.objectInteraction, { player: p, objectId: 6422, handled: false });
-  assert.equal(p.messages.at(-1), 'You gaze into the mirror...');
+  runTicks(h, 5);
+  assert.equal(p.messages.at(-1), 'You gaze into the mirror...', 'capture: five ticks after the mirror is looked into');
+  assert.deepEqual(p.moves.at(-1), [3221, 2909, 0], 'the view over the Smoke Dungeon mirror');
+  runTicks(h, 15);
+  assert.equal(p.getLocation().getX(), 0, 'back where the player stood');
 });
 
 test('Rasolo: his bargain is remembered; a lost ring is replaced without his whole introduction', () => {
@@ -733,7 +760,7 @@ test('Malak: with a full inventory the Blood diamond lands at the player\'s feet
   p.setFull(true);
   assert.equal(variantOf(h, p, N.MALAK), 'blood-diamond-talking-to-malak-after-defeating-dessous');
   assert.deepEqual(p.dropped, [I.BLOOD_DIAMOND]);
-  assert.equal(p.messages.at(-1), 'Malak hands you the Diamond of Blood.');
+  assert.ok(!p.messages.includes('Malak hands you the Diamond of Blood.'), 'no such message live');
 });
 
 
@@ -943,7 +970,9 @@ test('stage 12 comes with the fourth diamond earned, not the first placed', () =
   p.attrs.set('desert-treasure-i:ice-parents', 3);
   playParentsTalk(h, p);
   assert.equal(h.quest.getStage(p), 12, 'live: 358 goes 11 -> 12 as the fourth is handed over');
-  assert.equal(p.messages.at(-1), 'I should make sure I have all four diamonds with me before speaking to Eblis again.');
+  runTicks(h, 1);
+  assert.ok(said(p, 'I should make sure I have all four diamonds with me before speaking to Eblis again.'),
+    'capture tick 8884: a chatbox line of the player, not a game message');
 
   // An older save holding all four at stage 11 moves at login.
   const old = makePlayer();
@@ -952,4 +981,230 @@ test('stage 12 comes with the fourth diamond earned, not the first placed', () =
   for (const key of ['smoke-killed', 'shadow-killed', 'blood-claimed', 'ice-diamond-given']) old.attrs.set(`desert-treasure-i:${key}`, 1);
   fire(h.login, { player: old });
   assert.equal(h.quest.getStage(old), 12);
+});
+
+// --- the units (plugins/quests/dt1) ------------------------------------------------------------
+
+/** The units' api: real core, with tasks run by runTicks and spawns recorded. */
+function unitApi() {
+  const tasks = [];
+  const spawned = [];
+  const api = {
+    core: {
+      ...core,
+      TaskManager: { submit: task => { task.setRunning(true); tasks.push(task); } },
+      WeaponInterfaceManager: { assign: noop },
+      RegionManager: { canMove: () => true },
+    },
+    spawnNpc: definition => {
+      const npc = { ...definition, getId: () => definition.id, getOwner: () => definition.owner,
+        getLocation: () => new core.Location(definition.x, definition.y, definition.z), attacked: [],
+        getCombat: () => ({ attack: target => npc.attacked.push(target) }) };
+      spawned.push(npc);
+      return npc;
+    },
+    removeNpc: noop,
+  };
+  return { api, tasks, spawned };
+}
+
+/** makePlayer, with equipment that can be changed and the skills Damis drains. */
+function unitPlayer() {
+  const p = makePlayer();
+  const prayer = { level: 70 };
+  p.getEquipment = () => ({
+    get: slot => p.equipment.get(slot) ?? null,
+    set: (slot, item) => (item.getId() > 0 ? p.equipment.set(slot, item) : p.equipment.delete(slot)),
+    refreshItems: noop,
+  });
+  p.getUpdateFlag = () => ({ flag: noop });
+  p.getHitpoints = () => 50;
+  p.prayer = prayer;
+  p.getSkillManager = () => ({
+    getCurrentLevel: () => prayer.level,
+    decreaseCurrentLevel: (_skill, amount) => { prayer.level -= amount; },
+  });
+  return p;
+}
+
+const stageAt = stage => ({ getStage: () => stage });
+const spellHit = key => {
+  const hit = { damage: 10, getCombatType: () => core.CombatType.MAGIC, getSpell: () => core.CombatSpells[key], setTotalDamage: value => { hit.damage = value; } };
+  return hit;
+};
+
+test('Smoke Dungeon torches burn out 500 ticks after lighting, waiting for an open chat (capture ticks 2573-3300)', () => {
+  const { api, tasks } = unitApi();
+  const unit = require('../plugins/quests/dt1/SmokeDungeon.DesertTreasureI')(api, {
+    quest: stageAt(11), stageHunt: 11, stageComplete: 15, torchIds: [6405, 6407, 6409, 6411], torchVarbitFirst: 360, torchAttribute: 'dt1-torches',
+  });
+  const p = unitPlayer();
+  let chatting = false;
+  p.hasBlockingInterface = () => chatting;
+  p.attrs.set('dt1-torches', 0b0011);
+  unit.torchLit(p, 0);
+  unit.torchLit(p, 1);
+  runTicks({ tasks }, 499);
+  assert.equal(p.messages.length, 0);
+  chatting = true;
+  runTicks({ tasks }, 5);
+  assert.equal(p.messages.length, 0, 'not while a chat is open');
+  chatting = false;
+  runTicks({ tasks }, 1);
+  assert.deepEqual(p.messages, ['The North-east torch burns out...', 'The South-east torch burns out...']);
+  assert.equal(p.attrs.get('dt1-torches'), 0);
+  assert.equal(varbit(p, 360), 0);
+});
+
+test('Fareed: only water spells hurt him; a hit from beside him without ice gloves drops the weapon', () => {
+  const { api } = unitApi();
+  const unit = require('../plugins/quests/dt1/SmokeDungeon.DesertTreasureI')(api, {
+    quest: stageAt(11), stageHunt: 11, stageComplete: 15, torchIds: [], torchVarbitFirst: 360, torchAttribute: 'dt1-torches',
+  });
+  const fareed = { getId: () => N.FAREED, getLocation: () => new core.Location(3315, 9376, 0) };
+  const fire = spellHit('FIRE_BOLT');
+  unit.fareedMagic({ npc: fareed, hit: fire });
+  assert.equal(fire.damage, 0);
+  const water = spellHit('WATER_BOLT');
+  unit.fareedMagic({ npc: fareed, hit: water });
+  assert.equal(water.damage, 10);
+
+  const p = unitPlayer();
+  p.setLocation(3316, 9376, 0);
+  p.equipment.set(core.Equipment.WEAPON_SLOT, new core.Item(I.RUNE_SCIMITAR, 1));
+  p.equipment.set(core.Equipment.HANDS_SLOT, new core.Item(I.ICE_GLOVES, 1));
+  unit.fareedHeat({ attacker: p, target: fareed });
+  assert.ok(p.equipment.has(core.Equipment.WEAPON_SLOT), 'ice gloves keep it');
+  p.equipment.delete(core.Equipment.HANDS_SLOT);
+  p.setLocation(3320, 9376, 0);
+  unit.fareedHeat({ attacker: p, target: fareed });
+  assert.ok(p.equipment.has(core.Equipment.WEAPON_SLOT), 'from range, kept');
+  p.setLocation(3316, 9376, 0);
+  unit.fareedHeat({ attacker: p, target: fareed });
+  assert.ok(!p.equipment.has(core.Equipment.WEAPON_SLOT));
+  assert.equal(p.items.get(I.RUNE_SCIMITAR), 1);
+  assert.equal(p.messages.at(-1), 'The heat from the warrior causes you to drop your weapon.');
+});
+
+test('Kamil takes only fire magic; Damis drains 5% + 1 of prayer from beside the player', () => {
+  const { api } = unitApi();
+  const unit = require('../plugins/quests/dt1/Bosses.DesertTreasureI')(api);
+  const kamil = { getId: () => N.KAMIL };
+  const water = spellHit('WATER_BOLT');
+  unit.kamilMagic({ npc: kamil, hit: water });
+  assert.equal(water.damage, 0);
+  const fire = spellHit('FIRE_SURGE');
+  unit.kamilMagic({ npc: kamil, hit: fire });
+  assert.equal(fire.damage, 10);
+
+  const p = unitPlayer();
+  p.setLocation(2740, 5110, 0);
+  const damis = { getId: () => N.DAMIS_2, getLocation: () => new core.Location(2741, 5110, 0) };
+  unit.damisHit({ attacker: damis, target: p });
+  assert.equal(p.prayer.level, 70 - 4, 'floor(70 * 0.05) + 1');
+  p.prayer.level = 1;
+  unit.damisHit({ attacker: damis, target: p });
+  assert.equal(p.prayer.level, 0);
+});
+
+test('spiked boots go on only on the Ice Path, and come off once off it (capture ticks 7715-8888)', () => {
+  const { api, tasks } = unitApi();
+  const unit = require('../plugins/quests/dt1/IcePath.DesertTreasureI')(api);
+  const p = unitPlayer();
+  const boots = new core.Item(I.SPIKED_BOOTS, 1);
+  p.setLocation(2862, 3758, 0);
+  const refused = { player: p, item: boots, allow: null };
+  unit.canWearBoots(refused);
+  assert.equal(refused.allow, false);
+  assert.equal(p.messages.at(-1), "Trying to walk in these would be difficult. I'll carry them for now.");
+  p.setLocation(2838, 3805, 0);
+  const allowed = { player: p, item: boots, allow: null };
+  unit.canWearBoots(allowed);
+  assert.equal(allowed.allow, null);
+
+  p.equipment.set(core.Equipment.FEET_SLOT, boots);
+  p.setLocation(2835, 3740, 0);
+  unit.checkBoots({ player: p });
+  runTicks({ tasks }, 1);
+  assert.ok(!p.equipment.has(core.Equipment.FEET_SLOT));
+  assert.equal(p.items.get(I.SPIKED_BOOTS), 1);
+  assert.equal(p.messages.at(-1), 'You remove your spiked boots.');
+});
+
+test('the Stranger comes for a player still carrying a diamond, and not after it is banked', () => {
+  const { api, tasks, spawned } = unitApi();
+  const unit = require('../plugins/quests/dt1/Stranger.DesertTreasureI')(api, {
+    quest: stageAt(11), stageHunt: 11, stageComplete: 15, diamondIds: [I.ICE_DIAMOND], inBossArea: () => false,
+  });
+  const p = unitPlayer();
+  p.setLocation(2830, 3740, 0);
+  p.items.set(I.ICE_DIAMOND, 1);
+  assert.equal(unit.arm(p, 'fareed', () => 0), 150);
+  runTicks({ tasks }, 149);
+  assert.equal(spawned.length, 0);
+  runTicks({ tasks }, 2);
+  assert.equal(spawned.length, 1);
+  assert.equal(spawned[0].id, N.STRANGER);
+  assert.equal(spawned[0].owner, p);
+  assert.deepEqual(spawned[0].attacked, [p]);
+
+  const banked = unitPlayer();
+  banked.setLocation(2830, 3740, 0);
+  unit.arm(banked, 'dessous', () => 0);
+  runTicks({ tasks }, 160);
+  assert.equal(spawned.length, 1, 'no diamond carried: he does not come');
+});
+
+test('the sarcophagi: "You search the sarcophagus...", then four ticks on, nothing (capture ticks 9500-9528)', () => {
+  const h = harness();
+  const p = makePlayer();
+  for (const objectId of [6512, 6513, 6514]) {
+    const event = { player: p, objectId, handled: false };
+    fire(h.objectInteraction, event);
+    assert.equal(event.handled, true);
+    assert.equal(p.messages.at(-1), 'You search the sarcophagus...');
+    runTicks(h, 4);
+    assert.equal(p.messages.at(-1), "You don't find anything interesting.");
+  }
+});
+
+test('Asgarnia Smith\'s "Read book" opens the Translation Primer and keeps the translation', () => {
+  const book = require('../plugins/items/data/reading-books.json').Translation;
+  assert.equal(book.title, 'Translation Primer');
+  assert.equal(book.spreads.length, 4);
+  assert.equal(book.spreads[0][0][0], 'This is a rough translation of');
+  assert.equal(core.ItemDefinition.forId(I.TRANSLATION).getName(), 'Translation');
+});
+
+test('completion: the scroll holds the last line; closing it brings the Ancient Magicks (capture ticks 9953-9959)', () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 14);
+  const complete = { player: p, npcId: N.AZZANADRA, stepId: 'y8-TJV', handled: false };
+  fire(h.events['npc-dialogue:action'], complete);
+  assert.equal(complete.handled, true);
+  assert.equal(complete.end, true, 'the chat ends, so the scroll can open');
+  assert.equal(h.quest.getStage(p), 15);
+  assert.ok(!said(p, "I should go and let Eblis know what's happened here..."), 'the player line waits');
+  fire(h.events['interface:closed'], { player: p, interfaceId: 153 });
+  assert.equal(p.book, 'ancient');
+  assert.equal(p.messages.at(-1), 'A strange wisdom has filled your mind...');
+  assert.ok(said(p, "I should go and let Eblis know what's happened here..."));
+  fire(h.events['quest:completed-scroll-closed'], { player: p });
+  assert.equal(p.messages.filter(text => text.startsWith('A strange wisdom')).length, 1, 'once');
+});
+
+test('"Read book" closes only the chat: the book stays up and the translation stays with the player (capture ticks 464-475)', () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 4);
+  p.items.set(I.TRANSLATION, 1);
+  const read = { player: p, npcId: N.ASGARNIA_SMITH, stepId: 'PGjjqb', handled: false };
+  fire(h.events['npc-dialogue:action'], read);
+  assert.equal(read.handled, true);
+  assert.equal(typeof read.wait, 'function', 'no closing step that would shut the book');
+  read.wait(() => {});
+  assert.ok(p.log.some(row => row.includes('Translation Primer')), 'the Translation Primer opens');
+  assert.equal(p.items.get(I.TRANSLATION), 1);
+  assert.equal(h.quest.getStage(p), 4);
 });

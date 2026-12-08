@@ -466,6 +466,9 @@ test('registered-dispatch chain reaches completion from a fresh stage 0 (not a l
     assert.equal(h.quest.getStage(p), 9);
     fire(h.itemOnNpc, { player: p, npcId: E, itemId, handled: false });
   }
+  // rsprox DT1 capture ticks 1216-1223: the last ingredient is thanked for like the others; the next talk moves on.
+  assert.equal(h.quest.getStage(p), 9);
+  assert.equal(variantOf(h, p, E), 'enchanting-the-mirrors-talking-to-eblis-after-giving-all-ingredients');
   assert.equal(h.quest.getStage(p), 10);
   assert.equal(variantOf(h, p, E_MIRRORS), 'enchanting-the-mirrors-talking-to-eblis-at-the-mirrors');
   assert.equal(h.quest.getStage(p), 11);

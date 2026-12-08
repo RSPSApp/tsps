@@ -852,7 +852,7 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 4 | Butler's Bell | done but for the bell's Check (its line is in no source): Ring summons the Demon butler beside its owner (not in an instance; in view, he asks to be spoken to), one job of the cache's butlers_bell_actions at its rate a minute or half that processed, rolled on the Wiki's weighted tables, reckoned from the clock (offline too), 10 XP a processed item in the row's skill; Talk-to and Collect as the Wiki transcript, the collection shown on 954. Ours, unsourced: the job menu (the cache's nouns), where he stands and when he leaves, the collection banked, and the stop at the change's collection (his work stops until a new job is assigned — nothing accrues while the player is away or re-talks, offline too; a request left half-done leaves the old job running, as live); the new-job flow itself (apology, collection, conversation ended; the player re-talks for the new job) is the live transcript's (`league-butlers-bell.json` `_ours`) |
 | 5 | Nature's Accord | partial: noted yields, undying crops, kept seeds, the Fairy mushroom (its real fairy ring dials and spirit tree menu, as Fairy's Flight), Tree Gnome Village on unlock, no Farming level to plant, make a seedling or a scarecrow (`farming:level-rules`); not the spirit tree count or the Tithe Farm's seeds |
 | 5 | Larcenist | partial: sure pickpockets, tenfold pouches and noted loot, repeats, stalls that stay stocked and guards that never catch you (`thieving:stall-watch`); a repeating pickpocket follows the NPC as it wanders (1104-1106: the player steps with it, no clicks, an attempt every 2 ticks until a click or the pouch limit); not the Varlamore house valuables: house thieving (stealing valuables) is not on the server, a minigame of its own |
-| 5 | Soul Harvest | partial: shards from bones, ashes (our 0.8 x XP; the Wiki gives none), crops and health checks (`farming:check-health`), bound as pure essence, at the Ourania Altar and for combination runes too, and as dark essence fragments at Kourend's Blood Altar (`runecrafting:essence`), and sacrificed at the Teomat's libation bowl (550 Prayer XP a 100, no wine; the pace and lines are ours); not the minigame altars |
+| 5 | Soul Harvest | partial: shards from bones, ashes (our 0.8 x XP; the Wiki gives none), crops and health checks (`farming:check-health`), bound as pure essence, at the Ourania Altar and for combination runes too, and as dark essence fragments at Kourend's Blood Altar (`runecrafting:essence`), not sacrificed at the Teomat's libation bowl; not the minigame altars |
 | 6 | Grimoire | done (every prayer as well) |
 | 6 | Eternal Sustenance | done |
 | 6 | Culling Spree | partial: the three-task choice, one a boss from the unlocked areas with Like a Boss, and a typed count of 5-200 (`slayer:task-offer`, a chatbox menu: no Leagues VI recording has a Culling Spree holder, and the cache's slayer_task_choice (236) is now Mortimer's, reading his rows), free perks, elite clues per superior, a 50% second superior (`slayer:superior-again`), the Slayer helmet (i)'s boosts and protection unworn (`slayer:helmet`); not the helmet uses that read the worn item (Nex's gas, the equipment screen) |
@@ -864,7 +864,7 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 
 ### Not in this cache
 
-The Guardian horn, the Sage's greaves and the Crystal of memories are copies of cache items
+No unit, and the data says so: the Guardian horn, the Sage's greaves and the Crystal of memories are copies of cache items
 this cache has renamed (data/custom-items.json).
 
 **Crystal of memories** (Trailblazer Reloaded's tier 3 passive, `CrystalOfMemories.LeagueRelics.js`, custom item 50006
@@ -1705,9 +1705,16 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   `Common.effect(player, varbit)`, so what a pact gives is the node values the client also shows.
   Shared within the plugin: Regenerate (General: `magic:spell-cost`/`magic:rune-saving`/
   `magic:cast-committed` for runes, `ranged:ammo-saving` per shot, `combat:consume-charge`) emits
-  `league:pact-regenerated` { player, kind rune | ammo | charge, itemId, amount, combat, target?,
-  special? }, which the element pacts (Magic), the staff-charge rune pacts (Magic) and the regen
-  echo (Ranged) hear; every pact heal goes through `league:pact-heal` { player, amount } (General,
+  `league:pact-regenerated` { player, kind rune | ammo | charge, itemId, weaponId?, amount, combat,
+  target?, special? }, which the element pacts (Magic), the staff-charge rune pacts (Magic) and the regen
+  echo (Ranged) hear. The ranged echo accepts regenerated ammo and charges from the currently
+  equipped, registered ranged weapon identified by `weaponId`; melee/magic charges and stale
+  item IDs cannot trigger it. It rolls once per Regenerate event, even when more than one copy
+  is returned, and retains the NPC-only, ordinary-attack and pact/profile restrictions. The
+  actual Bowfa charge owner has a producer regression, alongside registered-weapon contract
+  cases in `league-pacts-ranged.test.cjs`; Wiki [Demonic Pacts](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Demonic_Pacts)
+  (the 23 April 2026 change explicitly includes crystal/corrupted bow Regenerate).
+  Every pact heal goes through `league:pact-heal` { player, amount } (General,
   overhealing up to `talent_overhealing_via_talents`); a Ranged echo is Ranged's, also fired by
   the two-handed melee pact over `league:pact-ranged-echo` { player, target, source }. Each small
   damage node's "+10% accuracy in all combat styles" is applied by its own style's unit (7 Magic,
@@ -1926,8 +1933,8 @@ item rewards.
 starts with what live's holds at its first login (237/01098, in slot order): the Lumbridge kit
 (bronze axe, pickaxe, dagger and sword, tinderbox, small fishing net, shrimps, wooden shield,
 shortbow and 25 bronze arrows, 25 air, 15 mind, 6 water, 4 earth and 2 body runes, a bucket, a pot,
-bread) and a Dramen staff, nothing worn. Account gives it once, as the character joins: this world
-runs no Tutorial Island (world.json turns its plugin off), whose leaving is the only other kit. The
+bread) and a Dramen staff, nothing worn. Account gives it once, as the character joins: a league
+character does no Tutorial Island (its profile has the league's onboarding instead), whose leaving is the only other kit. The
 Wiki has the Leagues Tutor hand out the Dramen staff (with a spade, an impling jar and two strange
 devices); with no Leagues Tutor here, the staff comes with the kit, as the recording shows it held.
 The other leagues have no recorded kit, so none.
@@ -2057,6 +2064,31 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
 `Tasks.LeagueMode.js` with its units in `plugins/modes/leaguetasks/`: the catalog of each league's
 tasks, the triggers that award them and the cache's task list interface. A completed task is a key
 of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's.
+
+
+**Demonic Pacts task receipts (#7455).**
+
+The [task requirements](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Tasks)
+allow both a Jaguar and Jaguar warrior for the no-damage task. Only positive resolved damage
+to any player disqualifies that individual NPC; a missed/zero hit does not. Hotfoot reports
+actual cooked fish received in the inventory, bank or open Knapsack, including Endless Harvest's extra fish,
+to the generic product counter (so 100 Swordfish completes that task). Rejected output does
+not count; partial Knapsack acceptance counts only the accepted output, and raw fish stored before
+Hotfoot processes the remainder do not count as cooking. The receipt identifies automatic cooking and does not invent a fire/range location.
+This follows [Hotfoot's automatic cooking](https://oldschool.runescape.wiki/w/Hotfoot_(Demonic_Pacts_League))
+and the existing product task contract; no retail capture of the 100-fish completion is claimed.
+
+A `chop-logs` task checks Woodcutting's actual tree tile, rather than the adjacent player's tile.
+This repairs boundary credit within existing places. The Tlati Rainforest place still consists
+of the Wiki hardwood location lines with their existing three-tile padding: it is not a verified
+outline of the whole rainforest, so the wider “any tree” report remains open. No broader polygon
+has been inferred from the [Tlati Rainforest map pin](https://oldschool.runescape.wiki/w/Tlati_Rainforest).
+
+`server/tests/league-task-deeds.test.cjs` covers real resolved hits/deaths, Fishing delivery with
+storage/profile/count controls, both sides of a Woodcutting tree boundary, and the real startup
+Ent task creating a flower followed by a native movement step and area processing. The latter
+credits the existing Ent trail task; no Ent timing or route change was needed. These are native
+producer checks, not a rendered-client or retail playthrough of all four reports.
 
 - **The catalog** is `data/league-tasks.json`, **generated** by `scripts/generate-league-tasks.ts`
   (`yarn generate:league-tasks [--from <dir>] [--save <dir>] [--check]`) from the Wiki's
@@ -2201,7 +2233,9 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   objects?, options?, distance }`, an NPC or loc of one of the names, or a loc offering one of the
   options (an altar's `Pray-at`; "near an altar" takes `Pray-at` and `Pray`, so a god statue,
   shrine or statuette with Pray counts too, ours), within `distance` tiles of the player (Chebyshev, to the nearest
-  tile of its footprint, same plane and instance). The Demonic Pacts tasks the generator could not
+  tile of its footprint, same plane and instance), `outside { rects, z? }` (not in those boxes) and
+  `inside { rects, z? }` (only in them: Leagues V's "Drink a beer in the Longhall", the Wiki's table pins
+  3077-3080, 3439-3443; the hall's walls, 3075-3082 x 3436-3445, from the server's wall clipping: ours). The Demonic Pacts tasks the generator could not
   word-map are in the overlay (issue 6108). The distances are fitted to rsprox.net recording 1098
   (rev 237, Leagues VI), the only one that completes them; the Wiki gives none:
   - "Cry near a child" (Cry, slot 16): cried 2 tiles from a child at tick 14398, the task at 14399; distance 2.

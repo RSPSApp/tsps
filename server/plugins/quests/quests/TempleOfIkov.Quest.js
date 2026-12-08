@@ -986,6 +986,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (npc?.getId?.() !== HOUSE_LUCIEN_BASE_ID) return;
     const killer = npc.getCombat().getKiller(false);
     if (!lucienDefeatable(killer) || lucienDefeats.has(killer)) return;
+    // His defeat is played from here: gone at +7 as captured, even if he was walking (NPCDeathTask).
+    event.animateAtOnce = true;
     const defeat = {};
     lucienDefeats.set(killer, defeat);
     let ticks = 0;

@@ -1,11 +1,14 @@
 {
   "name": "Old School RuneScape",
-  "plugins": { "TutorialIsland": false },
+  "plugins": { "PvpMode": false },
+  "pluginConfig": {
+    "PlayerBots:allowedActivities": ["ai", "bounty-hunter", "last-man-standing", "castle-wars", "soul-wars", "pest-control", "developer"]
+  },
   "description": "",
   "experienceMultiplier": 1,
   "spawn": {
-    "x": 3089,
-    "y": 3524,
+    "x": 3222,
+    "y": 3218,
     "z": 0
   },
   "zones": [

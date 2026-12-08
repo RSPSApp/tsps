@@ -205,6 +205,19 @@ test("Waka travel from Lumbridge to Edgeville emits the Lumbridge diary task", (
     && event.task === "travel-from-lumbridge-to-edgeville-on-a-waka-can"));
 });
 
+test("paddling from Lumbridge to the Champions' Guild emits canoe:departed for the Leagues V deed as the ride opens (RSProx 227/1710 tick 6860)", () => {
+  const from = stations.find((station) => station.id === 1);
+  const p = player(from);
+  make(p, from, TYPES[0]);
+  plugin._test.paddle({ player: p, object: object(from) });
+  events.length = 0;
+  choose(p, 953, 12);
+  advance(1);
+  assert.deepEqual(events.filter((event) => event.name === "canoe:departed"), [], "not before the ride opens");
+  advance(1);
+  assert.deepEqual(events.filter((event) => event.name === "canoe:departed").map(({ from: a, to: b }) => [a, b]), [[1, 2]], "2 ticks after the choice, not at the arrival");
+});
+
 test("the Wilderness pond choice offers paired confirmation options and rows there", () => {
   const from = stations[4]; const to = stations[5]; const p = player(from);
   make(p, from, TYPES[3]);

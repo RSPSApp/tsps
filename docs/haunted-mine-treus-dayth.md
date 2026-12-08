@@ -9,9 +9,15 @@ The new controller affects quest NPC 3616 only; Nightmare Zone forms are unchang
 
 - Materialized Treus uses floor tiles reachable from the owner's walking component, excluding
   crane footprints and cramped dead-end landing tiles. His initial cinematic spawn is retained.
+- His spawn tile is walled in, so the summon scene ends with one glide of its own: seven ticks
+  after the summon he fades out and glides to open floor (rev 243 run, ticks 1484-1497), then
+  holds still there until attacked.
 - Taking an attack starts the retreat cycle. He becomes the cache's non-attackable faded form,
   glides through obstacles, and reappears on connected, walkable ground. Existing HP is retained;
-  pending incoming damage is denied while intangible. Freezes cannot stop the encounter movement.
+  pending incoming damage is denied once he is in the faded form, but a hit landing on the
+  fade-out tick still counts (ticks 1611, 1632, 1653). He stays visible for a time that shrinks
+  with his hitpoints but never drops below 5 ticks, the shortest captured window, so ranged and
+  magic can land. Freezes cannot stop the encounter movement.
 - The hint arrow follows the same NPC. Normal combat targeting supplies facing while visible;
   movement is blocked and the scripted combat method adds no generic hits or attack sounds.
   Fading and suspension release the target; reappearance and re-entry reacquire it.

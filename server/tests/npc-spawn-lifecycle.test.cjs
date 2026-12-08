@@ -208,6 +208,56 @@ test("Death Plateau's wounded soldier stays seated at the road fork", (t) => {
   assert.equal(soldier.getMovementCoordinator().getRadius(), 0);
 });
 
+// Issue #7140: active cache movement sequences for injured Jossik are all
+// wounded_sitting; the original quest transcript says his leg may be broken.
+// Disable this authored spawn's idle wander without immobilising scripted walks.
+test("injured Jossik stays seated at his production spawn but can still be moved by a script", (t) => {
+  const id = NpcIdentifiers.JOSSIK_2;
+  const row = require(process.env.JOSSIK_SPAWN_CONTROL || "../data/definitions/npc-spawns.json")
+    .find(spawn => spawn.id === id);
+  assert.ok(row, "the actual injured Jossik spawn exists");
+  const cached = CacheDefinitions.getNpc(id);
+  assert.equal(CacheDefinitions.getSeqName(cached.idleSeqId), "wounded_sitting");
+  for (const key of ["walkSeqId", "walkBackSeqId", "walkLeftSeqId", "walkRightSeqId"])
+    assert.equal(cached[key], cached.idleSeqId, key);
+  spawnFile([row]);
+  const [npc] = live(id);
+  assert.ok(npc, "production loader activates the real injured row");
+  t.mock.method(World, "isLocationActive", () => true);
+  t.mock.method(Math, "random", () => 0.1);
+  const home = npc.getLocation().clone();
+  for (let tick = 0; tick < 100; tick++) {
+    npc.getMovementCoordinator().process();
+    assert.equal(npc.getMovementQueue().hasPendingWork(), false, "no idle wander is queued");
+    npc.getMovementQueue().process();
+    assert.ok(npc.getLocation().equals(home), "no sliding in the seated animation");
+  }
+  assert.equal(npc.getMovementQueue().getMobility().canMove(), true, "not frozen by a global mobility flag");
+  RegionManager.loadMapFiles(row.x, row.y);
+  let moved = false;
+  for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    npc.getMovementQueue().reset();
+    npc.getMovementQueue().addCheckpoint(home.clone().add(dx, dy));
+    npc.getMovementQueue().process();
+    if (!npc.getLocation().equals(home)) { moved = true; break; }
+  }
+  assert.equal(moved, true, "a scripted movement queue still takes a real map step");
+});
+
+test("upstairs Jossik retains his normal production wander", (t) => {
+  const id = NpcIdentifiers.JOSSIK;
+  const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === id);
+  assert.ok(row);
+  spawnFile([row]);
+  const [npc] = live(id);
+  assert.ok(npc);
+  assert.equal(CacheDefinitions.getSeqName(CacheDefinitions.getNpc(id).walkSeqId), "human_walk_f");
+  t.mock.method(World, "isLocationActive", () => true);
+  t.mock.method(Math, "random", () => 0.1);
+  npc.getMovementCoordinator().process();
+  assert.equal(npc.getMovementQueue().hasPendingWork(), true, "normal Jossik still queues idle wander");
+});
+
 // Corsair Cove's seated crew: the cache gives each of these NPCs a seated or lying pose as its walk
 // animation, so a wander radius makes them slide around in that pose (issue #2410).
 for (const [label, id, walkSeq] of [
@@ -646,4 +696,32 @@ test("a player who has not moved since logging in does not block NPCs until thei
     World.unregisterPlayerPosition(player, next);
     World.unregisterPlayerPosition(player, origin);
   }
+});
+
+
+// #7294: the actual captured non-combat buffalo, loaded on the real map, not a synthetic free tile.
+test("7294 Outer Fortis buffalo loads on its clear captured footprint and remains stationary", t => {
+  const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === 13005);
+  spawnFile([row]);
+  const [buffalo] = live(13005);
+  assert.ok(buffalo, "the real spawn loader activates the authored row");
+  assert.equal(buffalo.getSize(), 2, "the current cache footprint");
+  const at = buffalo.getLocation();
+  RegionManager.loadMapFiles(at.getX(), at.getY());
+  const footprint = () => Array.from({ length: buffalo.getSize() ** 2 }, (_, i) =>
+    buffalo.getLocation().transform(i % buffalo.getSize(), Math.floor(i / buffalo.getSize())));
+  assert.ok(footprint().every(tile => !RegionManager.blocked(tile, null)),
+    "every occupied tile is clear; the old home overlapped the actual solid crate at1662,3061");
+  assert.equal(RegionManager.blocked(new Location(1662, 3061, 0), null), true, "the real crate remains solid");
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [1660, 3060, 0], "eight retail visibility windows agree");
+  t.mock.method(World, "isLocationActive", () => true);
+  t.mock.method(Math, "random", () => 0.1); // force the ordinary wander roll if radius is accidentally restored
+  for (let i = 0; i < 200; i++) {
+    buffalo.getMovementCoordinator().process();
+    buffalo.getMovementQueue().beginCycle();
+    buffalo.getMovementQueue().process();
+    assert.ok(buffalo.getLocation().equals(at), "the naturally loaded buffalo stays on the captured tile");
+    assert.ok(footprint().every(tile => !RegionManager.blocked(tile, null)));
+  }
+  assert.equal(buffalo.getMovementCoordinator().getRadius(), 0);
 });

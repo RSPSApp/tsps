@@ -77,7 +77,9 @@ function beforeDeath(event) {
     return;
   }
   const { Animation } = Common.core;
-  // The engine's death task waits out this form's death ticks; the remains add the rest (hydraDeath).
+  // Its death is played from here: the engine's death task runs on the next tick even if it was walking,
+  // waits out this form's death ticks, and the remains add the rest (hydraDeath).
+  event.animateAtOnce = true;
   npc.__hydraDeathTicks = Number(npc.getCurrentDefinition?.()?.getDeathTicks?.()) || null;
   npc.performAnimation(new Animation(Common.ids.seqs.deathStart));
   const players = fight?.lair?.players?.() ?? [];

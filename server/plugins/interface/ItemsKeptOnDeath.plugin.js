@@ -53,7 +53,13 @@ function getAmountToKeep(player, settings) {
 function getKeptItems(player, settings) {
   const cosmetics = !settings.playerKill && settings.wildernessLevel === 0
     && core.PlayerDeathTask.protectsCosmetics(player, null);
-  return core.PlayerDeathTask.getKeptItems(player, getAmountToKeep(player, settings), cosmetics);
+  // The keep hook cannot see these toggles. A PvM preview is 0, so a PvM-only keep still applies.
+  player.setAttribute("items-kept-on-death:preview-pvp", settings.playerKill ? 1 : 0);
+  try {
+    return core.PlayerDeathTask.getKeptItems(player, getAmountToKeep(player, settings), cosmetics);
+  } finally {
+    player.setAttribute("items-kept-on-death:preview-pvp", 0);
+  }
 }
 
 /** One item's grave fee: the client multiplies the marker's count by the stack size. */

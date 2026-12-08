@@ -402,6 +402,95 @@ test("Terry names one vial at a time during the quest, and all of them afterward
   }
 });
 
+/** Exercise the actual item packet, walk-to callback and map chest, not a synthetic quest event. */
+function chemicalChest(t, stage = 6) {
+  const f = actor(t, stage);
+  const at = new core.Location(3374, 3378, 0);
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(at.getX(), at.getY());
+  f.player.setLocation(new core.Location(3373, 3378, 0));
+  const chest = (id) => core.MapObjects.get(id, at);
+  if (chest(2360)) clickLoc(f, 2360, at.getX(), at.getY(), "Close", chest(2360));
+  assert.ok(chest(2361), "the actual tent chest is present");
+  t.after(() => {
+    if (chest(2360)) clickLoc(f, 2360, at.getX(), at.getY(), "Close", chest(2360));
+  });
+  const tick = (n = 12) => {
+    for (let i = 0; i < n; i++) {
+      core.TaskManager.processWalkTo(f.player.getIndex());
+      f.player.getMovementQueue().process();
+      core.TaskManager.process();
+    }
+  };
+  const use = async (itemId, objectId = 2361, slot = f.player.getInventory().getSlotForItemId(itemId), target = at) => {
+    await f.connection.dispatch([{ type: "item_on_object", widgetId: 149 << 16,
+      objectId, itemId, slot, x: target.getX(), y: target.getY() }]);
+    f.connection.processTurnPackets();
+  };
+  return { ...f, chest, tick, use, at };
+}
+
+test("the Dig Site chest key item packet opens the chemical chest and permits Search", async (t) => {
+  const f = chemicalChest(t);
+  const I = core.ItemIdentifiers;
+  f.player.getInventory().adds(I.CHEST_KEY_2, 1);
+  await f.use(I.CHEST_KEY_2);
+  f.tick();
+  assert.ok(f.chest(2360), "key-on-chest opens the real map object");
+  assert.equal(f.chest(2361), null, "the closed chest is replaced");
+  assert.equal(count(f, I.CHEST_KEY_2), 1, "the existing reusable key is retained");
+  clickLoc(f, 2360, f.at.getX(), f.at.getY(), "Search", f.chest(2360));
+  assert.equal(count(f, I.CHEMICAL_POWDER), 1, "existing Search grants the powder");
+  f.player.closeInterruptibleInterfaces();
+  clickLoc(f, 2360, f.at.getX(), f.at.getY(), "Search", f.chest(2360));
+  assert.equal(count(f, I.CHEMICAL_POWDER), 1, "existing duplicate guard remains");
+});
+
+test("chemical chest item packets reject the wrong or missing key and another chest ID", async (t) => {
+  const f = chemicalChest(t);
+  const I = core.ItemIdentifiers;
+  f.player.getInventory().adds(I.TROWEL, 1);
+  await f.use(I.TROWEL);
+  f.tick();
+  assert.ok(f.chest(2361), "wrong item leaves it shut");
+  assert.equal(count(f, I.TROWEL), 1);
+  await f.use(I.CHEST_KEY_2, 2361, 0);
+  f.tick();
+  assert.ok(f.chest(2361), "a packet claiming a key absent from its slot is rejected");
+  f.player.getInventory().adds(I.CHEST_KEY_2, 1);
+  const original = f.chest(2361);
+  core.ObjectManager.deregister(original, true);
+  const other = new core.GameObject(core.ObjectIdentifiers.CHEST, f.at.clone(), 10, 0);
+  core.ObjectManager.register(other, true);
+  t.after(() => {
+    core.ObjectManager.deregister(other, true);
+    core.ObjectManager.register(original, true);
+  });
+  await f.use(I.CHEST_KEY_2, other.getId(), f.player.getInventory().getSlotForItemId(I.CHEST_KEY_2), other.getLocation());
+  f.tick();
+  assert.equal(f.messages.at(-1), "Nothing interesting happens.", "a real other chest reaches dispatch but remains unhandled");
+  assert.equal(core.MapObjects.get(other.getId(), other.getLocation()), other);
+  assert.equal(f.chest(2360), null, "the key does not turn a different chest into the chemical chest");
+  assert.equal(count(f, I.CHEST_KEY_2), 1);
+});
+
+test("a chest key removed during the queued approach cannot unlock the chemical chest", async (t) => {
+  const f = chemicalChest(t);
+  const I = core.ItemIdentifiers;
+  f.player.setLocation(new core.Location(3371, 3378, 0));
+  f.player.getInventory().adds(I.CHEST_KEY_2, 1);
+  await f.use(I.CHEST_KEY_2);
+  assert.ok(f.chest(2361), "not yet in reach at packet time");
+  f.player.getInventory().deleteNumber(I.CHEST_KEY_2, 1);
+  f.tick(20);
+  assert.ok(f.chest(2361), "the approach callback rechecks the current slot");
+  assert.equal(count(f, I.CHEMICAL_POWDER), 0);
+  f.player.getInventory().adds(I.CHEST_KEY_2, 1);
+  await f.use(I.CHEST_KEY_2);
+  f.tick();
+  assert.ok(f.chest(2360), "the same approach succeeds when the key remains held");
+});
+
 test("an earlier opening's timer does not shut the chest opened again", (t) => {
   const f = actor(t, 6);
   const at = () => new core.Location(3374, 3378, 0);

@@ -303,3 +303,34 @@ Check: `node --test tests/wilderness-slayer-cave-npcs.test.cjs`.
 Those four are task-only (Wiki): `plugins/areas/WildernessSlayerCave.plugin.js` refuses a player without a matching
 Slayer task, as the other Slayer guardians do: a game message, then Peeve's line over his chat head. Peeve (11237)
 himself isn't spawned.
+
+## Defender of Varrock
+
+197 rows from a revision 243 RSProx recording of a full Defender of Varrock run, each on the recording's tile and facing,
+standing still:
+- **Elias White:** the cache's multi-NPCs on varbit 9658 at the Jolly Boar Inn (6958, 3283,3501), the base
+  (12750, 3560,4551), the palace road (12751, 3209,3476) and Rovin's room (12752, 3203,3496,2). The trail follower
+  (12754) is the player's own spawn, not a row.
+- **The invaded palace:** live keeps a second copy of central Varrock at (+704,+1472). Its people are new rows there:
+  Rovin, Reldo, King Roald, Aeonisig, Sir Prysin, Ambassador Ferrnook, Queen Ellamaria, Treznor, Arrav, the monk of
+  Zamorak and a grizzly bear. There are also 95 guards (12713-12719) and the armoured zombies (12730-12763).
+  `Invasion.DefenderOfVarrock.js` moves the player in and out of the copy.
+
+This replaces the "left out" note under Open monster dungeons: the zombies are only in the copy, never in the real
+palace. The quest run in [docs/quests/defender-of-varrock](quests/defender-of-varrock/README.md) went through the copy.
+
+
+## Outer Fortis buffalo (#7294)
+
+The non-attackable Buffalo (13005) uses the repeated packet position **1660,3060,0**, replacing
+its Wiki marker at1661,3061. Public RSProx recordings [1098](https://rsprox.net/download/1098),
+[1104](https://rsprox.net/download/1104) (revision237) and
+[3275](https://rsprox.net/download/3275) (revision234) show eight separate visibility windows,
+168 ticks in total, all at1660,3060 with no movement updates. Its authored radius is0 from this
+stationary evidence. These are historical Leagues VI/Grid Master worlds; this is a specific
+content decision, not an automatic special-world refinement or a claim about every retail tick.
+
+The current [Wiki page](https://oldschool.runescape.wiki/w/Buffalo_(Outer_Fortis)?oldid=15197540)
+still pins1661,3061. No universal Wiki-marker-to-NPC-anchor conversion is inferred. The size-2
+NPC's former footprint overlaps a solid crate on the current map; the new row leaves map collision
+unchanged. The focused real-loader/map regression is in `server/tests/npc-spawn-lifecycle.test.cjs`.

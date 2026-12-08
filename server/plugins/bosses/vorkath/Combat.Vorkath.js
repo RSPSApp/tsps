@@ -31,7 +31,7 @@ const PRAYER_IMPACT_GFX = 1473;
 
 /** The breaths' names in her messages (rsprox captures). */
 const BREATH_NAMES = Object.freeze({ dragonfire: "fiery", venom: "venomous", prayer: "corrupting" });
-const PRAYERS_DISABLED_MESSAGE = "<col=ff3045>Your prayers have been disabled!</col>";
+const PRAYERS_DISABLED_MESSAGE = "@mes_hl_red@Your prayers have been disabled!</col>";
 const IMMUNE_MESSAGE = "The dragon is currently immune to your attacks.";
 const IMMUNE_TOLD_ATTRIBUTE = "vorkath:immune-told";
 const IMMUNE_MESSAGE_SPACING = 5;
@@ -125,12 +125,13 @@ function breathOutcome(npc, player, variant) {
 /**
  * Tile-targeted shots use the captured flight values (delay, duration, arc), with
  * heights quartered like DoomShared does: this engine's height params run 4x
- * below capture units. They leave from her middle, not the corner of her 7x7 body.
+ * below capture units. They leave from her head toward the tile, at progress 128 (live).
  */
 function sendTileProjectile(npc, tile, projectileId, flight) {
+  const to = new core.Location(tile.x, tile.y, npc.getLocation().getZ());
   new core.Projectile(
-    core.Projectile.centreOf(npc),
-    new core.Location(tile.x, tile.y, npc.getLocation().getZ()),
+    Shared.headTile(core, npc, to),
+    to,
     null,
     projectileId,
     flight.delay,
@@ -138,18 +139,23 @@ function sendTileProjectile(npc, tile, projectileId, flight) {
     flight.startHeight,
     flight.endHeight,
     npc.getPrivateArea(),
-  ).withAngle(flight.angle).sendProjectile();
+  ).withAngle(flight.angle).withProgress(Shared.LOB_PROGRESS).sendProjectile();
 }
 
 const FIREBALL_FLIGHT = { delay: 0, duration: 120, angle: 46, startHeight: 85, endHeight: 9 };
 const FIREBALL_IMPACT_HEIGHT = 38;
+/** Live: the bomb's launch (7960) goes out with a 2-cycle delay; the spawn's throw has none. */
+const FIREBALL_ANIMATION_DELAY = 2;
 
 function globalGraphic(npc, gfxId, height, tile) {
   return Shared.tileGraphic(core, npc, gfxId, height, tile);
 }
 
 function launchFireball(npc, target) {
-  npc.performAnimation(new core.Animation(HIGH_ANIMATION));
+  // Set directly: Animation's second argument reads 0-2 as a priority.
+  const launch = new core.Animation(HIGH_ANIMATION);
+  launch.delay = FIREBALL_ANIMATION_DELAY;
+  npc.performAnimation(launch);
   Shared.playSound(target, Shared.SOUND.FIREBALL_LAUNCH, 20);
   afterTicks(1, target, () => {
     if (!npc.isRegistered?.() || (npc.getHitpoints?.() ?? 1) <= 0) return;
@@ -164,7 +170,7 @@ function launchFireball(npc, target) {
 function explodeFireball(npc, tile) {
   const viewers = globalGraphic(npc, DRAGONFIRE_IMPACT_GFX, FIREBALL_IMPACT_HEIGHT, tile);
   Shared.areaSound(npc, Shared.SOUND.FIREBALL_IMPACT, tile, Shared.SOUND_RANGE.FIREBALL_IMPACT);
-  const roll = core.Misc.getRandom(Shared.FIREBALL_MAX);
+  const roll = Shared.fireballRoll((n) => core.Misc.getRandom(n));
   for (const viewer of viewers) {
     const position = viewer.getLocation();
     if ((viewer.getHitpoints?.() ?? 1) <= 0) continue;
@@ -246,6 +252,21 @@ function tellImmune(attacker) {
   player.sendMessage(IMMUNE_MESSAGE);
 }
 
+/** Wiki: Crumble Undead hits the spawn only "provided that the player's Magic attack bonus is above -64". */
+const CRUMBLE_MIN_MAGIC_BONUS = -64;
+
+/**
+ * Crumble Undead never splashes on the spawn (Wiki: it "will always hit") above that bonus. The roll
+ * comes as the spell is cast, while the caster's combat still holds it.
+ */
+function crumbleAlwaysHits(roll) {
+  if (roll.target?.getId?.() !== Shared.SPAWN_ID || !roll.attacker?.isPlayer?.()) return;
+  const spellId = roll.attacker.getCombat?.().getCastSpell?.()?.spellId?.() ?? null;
+  if (spellId !== core.CombatSpells.CRUMBLE_UNDEAD.spellId()) return;
+  const bonus = roll.attacker.getBonusManager?.().getAttackBonus?.()[core.BonusManager.ATTACK_MAGIC] ?? 0;
+  if (bonus > CRUMBLE_MIN_MAGIC_BONUS) roll.forceAccurate = true;
+}
+
 function zeroHits(hit, hits) {
   for (const part of hits) part.setDamage(0);
   hit.updateTotalDamage?.();
@@ -259,10 +280,15 @@ function keepPoisonImmune(npc) {
   npc.getCombat?.().getPoisonImmunityTimer?.().start?.(POISON_IMMUNITY_SECONDS);
 }
 
+/**
+ * Crumble Undead always kills the spawn (Wiki; live: 38 on each of five casts). The hit carries its
+ * spell: a hand cast's spell is cleared from the caster's combat once cast, before the hit lands.
+ */
 function crumbleSpawn(npc, hit) {
   const attacker = hit.getAttacker?.();
   if (!attacker?.isPlayer?.()) return;
-  const spellId = attacker.getCombat?.().getCastSpell?.()?.spellId?.() ?? null;
+  const spell = hit.getSpell?.() ?? attacker.getCombat?.().getCastSpell?.() ?? null;
+  const spellId = spell?.spellId?.() ?? null;
   if (spellId !== core.CombatSpells.CRUMBLE_UNDEAD.spellId()) return;
   const hits = hit.getHits?.() ?? [];
   if (hits.length === 0) return;
@@ -363,10 +389,9 @@ function combatClass() {
         CombatFactory.poisonEntity(target, 6, 2);
       }
       if (breath.variant === Shared.Attack.PRAYER) {
-        PrayerHandler.deactivatePrayers(target);
+        // Live: silent (six of six); the prayer sound after it is the player turning one back on.
+        PrayerHandler.deactivatePrayers(target, false);
         target.sendMessage(PRAYERS_DISABLED_MESSAGE);
-        // Captured a tick after the hit.
-        afterTicks(1, target, () => Shared.playSound(target, Shared.SOUND.PRAYERS_DISABLED));
       }
     }
 
@@ -392,6 +417,7 @@ function attach(pluginApi) {
   PrayerHandler = pluginApi.getPrayerHandler();
   CombatFactory = pluginApi.getCombatFactory();
   pluginApi.onNpcHitModify(modifyHit);
+  pluginApi.onCombatHitRoll(crumbleAlwaysHits);
   pluginApi.registerNpcCombatMethodProvider(
     [core.NpcIdentifiers.VORKATH_4, core.NpcIdentifiers.VORKATH_5],
     combatClass(),
@@ -406,5 +432,5 @@ module.exports = {
   edgeDistance,
   isAdjacent,
   breathOutcome,
-  _test: { edgeDistance, isAdjacent, breathMessages, sendBreathLine },
+  _test: { edgeDistance, isAdjacent, breathMessages, sendBreathLine, crumbleAlwaysHits },
 };

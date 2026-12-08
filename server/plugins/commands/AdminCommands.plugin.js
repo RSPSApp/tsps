@@ -1997,15 +1997,6 @@ module.exports = {
         return true;
       }, PlayerRights.DEVELOPER, "Test wall collision");
     }
-
-    // Legacy no-op command stubs from previous command package.
-    api.registerCommand("barrage", ({ player }) => {
-      return true;
-    }, PlayerRights.OWNER, "Legacy test command");
-
-    api.registerCommand("dialogue", ({ player }) => {
-      return true;
-    }, PlayerRights.OWNER, "Legacy test command");
   },
   _test: {
     itemSearchCommand,

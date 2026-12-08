@@ -9,8 +9,8 @@
  * - Shafts: Terry, the invitation, the winches, Doug, the blast and the stone tablet.
  * - Chemicals: the chest, the barrel, the compound and its mishaps.
  *
- * Not built: the training, level 1 and level 2 digs, and the curator's reward for showing him
- * the level 3 certificate.
+ * Not built: the training, level 1 and level 2 digs. Showing a certificate to the curator
+ * takes it, and a level 3 certificate is a chocolate cake or a fruit blast.
  */
 const S = require("../digsite/State.DigSite");
 const Exams = require("../digsite/Exams.DigSite");

@@ -152,28 +152,20 @@ test("an NPC with somewhere to go raises its flag again each tick; one standing 
   assert.equal(stopped(mover, 0, 0), true);
 });
 
-test("the full flag stops players, and every NPC whatever it is excluded from", (t) => {
-  const barricade = npcAt(t, 1, 0, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
+test("the full flag stops players and ordinary NPCs, not an NPC outside entity collision", (t) => {
+  npcAt(t, 1, 0, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
   const player = playerAt(t, 0, 1);
-  for (const flags of [[], [NPC.WALK_THROUGH_ENTITIES_FLAG], [NPC.PASSES_PLAYERS_FLAG]]) {
-    const mover = npcAt(t, 0, 0, { flags });
-    assert.equal(stopped(mover, 1, 0), true, `stops an NPC with ${flags[0] ?? "no flag"}`);
-    World.getNpcs().remove(mover);
-  }
+  const ordinary = npcAt(t, 0, 0);
+  const cloud = npcAt(t, 0, -1, { flags: [NPC.PASSES_PLAYERS_FLAG] });
+  const excluded = npcAt(t, -1, 0, { flags: [NPC.WALK_THROUGH_ENTITIES_FLAG] });
+  assert.equal(stopped(ordinary, 1, 0), true);
+  assert.equal(stopped(cloud, 1, 0), true);
+  assert.equal(stopped(excluded, 1, 0), false, "a ravager walks onto a brawler");
   assert.equal(player.getMovementQueue().isDynamicallyOccupied(at(1, 0), player.getLocation()), true);
-  // Its own flag does not hold a full-flag NPC that is itself walking through others in place.
-  barricade.setFlag(NPC.WALK_THROUGH_ENTITIES_FLAG);
-  assert.equal(stopped(barricade, 2, 0), false);
-});
-
-test("a large NPC outside the NPC flag is not stopped by a full-flag NPC under its own footprint", (t) => {
-  const large = npcAt(t, 0, 0, { id: NpcIdentifiers.GENERAL_GRAARDOR });
-  assert.equal(large.getSize(), 4);
-  npcAt(t, 1, 1, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
-  npcAt(t, 4, 4, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
-  assert.equal(stopped(large, 1, 0), false, "only the tiles the step enters are read");
-  assert.equal(stopped(large, 0, 1), false, "the north row it enters stops at x+3");
-  assert.equal(stopped(large, 1, 1), true, "the diagonal's corner holds a full-flag NPC");
+  // A player crossing lowers the NPC flag, never the full one.
+  player.setLocation(at(1, 0));
+  player.setLocation(at(2, 0));
+  assert.equal(stopped(ordinary, 1, 0), true);
 });
 
 test("npc-combat-defs.json blockWalk: the God Wars generals and their minions are outside the NPC flag", (t) => {
@@ -186,8 +178,9 @@ test("npc-combat-defs.json blockWalk: the God Wars generals and their minions ar
   assert.equal(stopped(sergeant, 8, 0), false, "and onto an ordinary NPC");
   assert.equal(stopped(ordinary, 6, 0), false, "which is not stopped by the minion");
   assert.equal(sergeant.canWalkThroughPlayers(), true);
-  // Recorded stopping at NPCs and at the player like any other pest (docs/entity-collision.md).
+  // Recorded stopping at NPCs like any other (docs/entity-collision.md, "Recorded differences").
   assert.equal(npcAt(t, 10, 0, { id: NpcIdentifiers.SPINNER }).holdsNpcFlag(), true);
+  assert.equal(npcAt(t, 12, 0, { id: NpcIdentifiers.DAGANNOTH_REX }).holdsNpcFlag(), true);
 });
 
 test("npc-combat-defs.json blockWalk: a brawler holds the full flag and stops shots", (t) => {
@@ -197,5 +190,14 @@ test("npc-combat-defs.json blockWalk: a brawler holds the full flag and stops sh
   assert.equal(brawler.blocksProjectiles(), true);
   assert.equal(player.getMovementQueue().isDynamicallyOccupied(at(0, 0), player.getLocation()), true);
   assert.equal(World.isProjectileBlockingNpcOnTile(X + 1, Y + 1, 0, null), true, "its whole 2x2 footprint");
+  // It does not stop a shot at itself, from any side; it does stop one at an NPC behind it.
+  const { RegionManager } = core;
+  const from = (dx, dy) => ({ getLocation: () => at(dx, dy), isPlayer: () => true, isNpc: () => false, getSize: () => 1, getPrivateArea: () => null });
+  for (const [dx, dy] of [[-3, 0], [5, 0], [0, -3], [0, 5], [-3, -3], [5, 5], [5, -3], [-3, 5], [1, 6], [6, 1]]) {
+    assert.equal(RegionManager.canProjectileAttackTarget(from(dx, dy), brawler), true, `shot from ${dx},${dy}`);
+  }
+  const behind = npcAt(t, 3, 0);
+  assert.equal(RegionManager.canProjectileAttackTarget(from(-3, 0), behind), false, "a shot through the brawler");
+  assert.equal(RegionManager.canProjectileAttackTarget(from(3, 4), behind), true, "a shot past it");
   assert.equal(npcAt(t, 5, 5).blocksPlayers(), false);
 });

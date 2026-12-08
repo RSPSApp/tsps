@@ -531,8 +531,9 @@ export class World {
     }
 
     /**
-     * NPCs outside the NPC flag (pets, NPC.holdsNpcFlag) stay spatially indexed for visibility and
-     * lifecycle, but never block another NPC unless they hold the full flag.
+     * Pets stay spatially indexed for visibility and lifecycle, but never hold a tile. For movement
+     * (`byFlag`) neither does any other NPC without the NPC flag (NPC.holdsNpcFlag), unless it
+     * holds the full flag.
      */
     public static isNpcOccupyingTile(
         location: Location | null | undefined,
@@ -554,8 +555,9 @@ export class World {
                 // A hidden NPC (setVisible(false): burrowed, vanished, swapped out for another) is out of
                 // the world for players, so it holds no tile: a woken Observatory guard has to walk back
                 // onto the post the hidden sleeping guard keeps.
-                if (World.npcTileOccupants.get(key)?.some((npc) => npc && npc !== ignoredNpc &&
-                    (npc.holdsNpcFlag() || npc.blocksPlayers()) && npc.isVisible() &&
+                if (World.npcTileOccupants.get(key)?.some((npc) => npc && npc !== ignoredNpc && !npc.isPet() &&
+                    // Movement reads flags; anything else (placing a barricade) asks who stands there.
+                    (!byFlag || npc.holdsNpcFlag() || npc.blocksPlayers()) && npc.isVisible() &&
                     // The full flag (barricades, pyramid blocks) is separate from the NPC flag and
                     // still blocks NPCs once the NPC flag is lowered (osrs-docs: Entity Collision).
                     !(byFlag && !npc.blocksPlayers() && World.clearedNpcFlags.get(npc)?.has(key)) &&
@@ -584,20 +586,15 @@ export class World {
     public static isPlayerBlockingNpcOnTile(
         location: Location | null | undefined,
         size = 1,
-        privateArea?: any,
-        /** A stepping NPC, which its own full flag does not stop. */
-        ignoredNpc: NPC | null = null,
-        /** A step's source: tiles its footprint already covers are skipped (World.coversTile). */
-        from: Location | null = null
+        privateArea?: any
     ): boolean {
         if (!location) {
             return false;
         }
         for (let x = 0; x < Math.max(1, size); x++) {
             for (let y = 0; y < Math.max(1, size); y++) {
-                if (World.coversTile(from, size, location.getX() + x, location.getY() + y, location.getZ())) continue;
                 const key = World.getNpcTileKey(location.getX() + x, location.getY() + y, location.getZ());
-                if (World.npcTileOccupants.get(key)?.some((npc) => npc && npc !== ignoredNpc && npc.blocksPlayers() &&
+                if (World.npcTileOccupants.get(key)?.some((npc) => npc && npc.blocksPlayers() &&
                     npc.isVisible() &&
                     (privateArea === undefined || npc.getPrivateArea() === privateArea))) {
                     return true;
@@ -607,9 +604,22 @@ export class World {
         return false;
     }
 
-    public static isProjectileBlockingNpcOnTile(x: number, y: number, z: number, privateArea: any): boolean {
+    /**
+     * Whether an NPC that stops shots covers the tile. One that also covers either end of the ray
+     * is its shooter or its target, and is left out.
+     */
+    public static isProjectileBlockingNpcOnTile(
+        x: number, y: number, z: number, privateArea: any,
+        startX?: number, startY?: number, endX?: number, endY?: number,
+    ): boolean {
+        const covers = (npc: NPC, tileX: number | undefined, tileY: number | undefined) => {
+            if (tileX === undefined || tileY === undefined) return false;
+            const at = npc.getLocation(), size = Math.max(1, npc.getSize());
+            return tileX >= at.getX() && tileX < at.getX() + size && tileY >= at.getY() && tileY < at.getY() + size;
+        };
         return World.npcTileOccupants.get(World.getNpcTileKey(x, y, z))?.some((npc) =>
-            npc.blocksProjectiles() && npc.getPrivateArea() === (privateArea ?? null)) ?? false;
+            npc.blocksProjectiles() && npc.getPrivateArea() === (privateArea ?? null)
+            && !covers(npc, startX, startY) && !covers(npc, endX, endY)) ?? false;
     }
 
     private static addToUpdateBucket<T extends Mobile>(

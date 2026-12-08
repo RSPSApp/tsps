@@ -797,7 +797,7 @@ export class MovementQueue {
      *
      * An NPC's two opt-outs are separate (docs/entity-collision.md): one outside the NPC flag
      * (NPC.canWalkThroughNPCs) passes other NPCs, one players do not stop
-     * (NPC.canWalkThroughPlayers) passes players. The full flag stops every NPC.
+     * (NPC.canWalkThroughPlayers) passes players. The full flag stops the NPCs the NPC flag stops.
      */
     private isDynamicallyOccupied(next: Location, source: Location | null = null): boolean {
         const size = this.character.getSize();
@@ -806,9 +806,7 @@ export class MovementQueue {
             const npc = this.character as NPC;
             // Only the tiles the step enters: a large NPC's next footprint overlaps its current one,
             // and whatever stands under that overlap doesn't stop it (World.coversTile, issue 6116).
-            if (npc.canWalkThroughNPCs()
-                ? World.isPlayerBlockingNpcOnTile(next, size, privateArea, npc, source)
-                : World.isNpcOccupyingTile(next, npc, size, privateArea, true, source)) {
+            if (!npc.canWalkThroughNPCs() && World.isNpcOccupyingTile(next, npc, size, privateArea, true, source)) {
                 return true;
             }
             if (npc.canWalkThroughPlayers()) return false;

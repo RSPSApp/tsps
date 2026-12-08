@@ -246,7 +246,7 @@ export class NPC extends Mobile {
     /**
      * Flag for an NPC outside entity collision (osrs-docs: Entity Collision, "excluded NPCs"): it
      * holds no NPC flag on the tiles it stands on, so other NPCs walk onto it, lowers none by
-     * leaving, and neither another NPC nor a player stops it. Only the full flag does
+     * leaving, and neither another NPC nor a player stops it, nor the full flag
      * (docs/entity-collision.md).
      */
     public static readonly WALK_THROUGH_ENTITIES_FLAG = "movement:walk-through-entities";
@@ -256,8 +256,8 @@ export class NPC extends Mobile {
      */
     public static readonly PASSES_PLAYERS_FLAG = "movement:passes-players";
     /**
-     * OSRS's "full" entity collision: players wait instead of stepping onto this NPC, and every
-     * NPC is stopped by it whatever it is excluded from (barricades, the Agility Pyramid's blocks).
+     * OSRS's "full" entity collision: players wait instead of stepping onto this NPC, and it stops
+     * NPCs even once its NPC flag is lowered (barricades, the Agility Pyramid's blocks).
      */
     public static readonly BLOCKS_PLAYERS_FLAG = "movement:blocks-players";
     public static readonly BLOCKS_PROJECTILES_FLAG = "combat:blocks-projectiles";

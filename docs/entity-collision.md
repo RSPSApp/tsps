@@ -13,9 +13,10 @@ private).
   ordinary NPCs.
 - **Ordinary NPCs** are stopped by the NPC flag, by a player's tile and by the full flag.
 - **NPCs outside entity collision** ("excluded NPCs") hold no NPC flag, lower none, and are
-  stopped by neither NPCs nor players. Only the full flag stops them.
+  stopped by neither NPCs nor players, nor by the full flag.
 - **Followers (pets)** hold no NPC flag, but NPCs and players stop them.
-- **The full flag** stops players, every NPC and shots.
+- **The full flag** stops players, the NPCs the NPC flag stops, and shots. A shot at or from
+  the NPC holding it is not stopped by it.
 
 ### Stacking
 
@@ -52,7 +53,6 @@ The NPC flag is one bit a tile, not a count of who stands there.
 | NPCs | Recorded |
 | --- | --- |
 | God Wars generals and their minions | stack on each other; a general onto an ordinary NPC 3 of 4 |
-| Dagannoth Kings | stack on each other |
 | Dusk and Dawn | stack on each other |
 | Smoke devil, Thermonuclear smoke devil | onto a standing player 13 of 27 (1158 tick 418) |
 | Jal-Nib | onto an ordinary NPC 43 of 61, onto a standing player 9 of 18 |
@@ -67,15 +67,33 @@ A plugin puts an NPC outside entity collision for a while with `NPC.WALK_THROUGH
 (a boss's charge, a scripted walk), and lets one pass players only with
 `NPC.PASSES_PLAYERS_FLAG`.
 
-**Recorded difference:** osrs-docs lists the Pest Control spinner as excluded. Recorded, it
-stops at NPCs (0 of 39) and at the player (0 of 11) like a torcher or defiler, so it is left
-ordinary.
+The list covers only families that are recorded doing it or not recorded at all. Zilyana is
+the one God Wars NPC recorded: onto an ordinary NPC 3 of 4, and ordinary NPCs onto her 5 of 11
+(local 1000459 ticks 3996, 4061). Dusk and Dawn, the other generals and the wilderness bosses
+had at most two chances.
+
+### Recorded differences
+
+osrs-docs lists these as excluded; recorded, they act as ordinary NPCs and are left ordinary:
+
+- **Pest Control spinner:** stops at NPCs (0 of 39), at the player (0 of 11) and at brawlers
+  (0 of 14), like a torcher or defiler.
+- **Dagannoth Kings:** Rex chasing the player never stepped onto a spinolyp or dagannoth
+  (0 of 8), Supreme 0 of 2, and no ordinary NPC stepped onto a king (0 of 6). The kings do
+  stand on each other, which the stacking rules above also produce.
+
+osrs-docs has only players lower a player's hold on a tile; recorded, an NPC stepping off the
+tile lowers it too ("Players" above).
 
 ## The full flag
 
 `blockWalk: "all"`, or `NPC.BLOCKS_PLAYERS_FLAG` (with `NPC.BLOCKS_PROJECTILES_FLAG` for shots)
 set by a plugin: Pest Control brawlers, Castle Wars and Soul Wars barricades, the Agility
 Pyramid's blocks.
+
+Recorded onto a standing brawler: ravagers 11 of 22 and splatters 36 of 60 (local 1001544
+ticks 627 and 1146), torchers, defilers, shifters and spinners 0 of 73. A player crossing does
+not lower it: ordinary pests never entered a brawler's tile, crossed or not (0 of 91).
 
 ## Ours
 

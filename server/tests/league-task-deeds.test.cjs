@@ -4104,7 +4104,7 @@ test("50 tickets at once, the Hallowed tools, Morytania's rum, the 85 gate and a
 
 test("Enhance a Trident of the Seas: a trident of the swamp counts in Leagues II only (Wiki: Leagues II accepts either)", (t) => {
   const I = core.ItemIdentifiers;
-  for (const [type, swampCounts] of [[2, true], [6, false]]) {
+  for (const [type, swampCounts] of [[2, true], [5, false], [6, false]]) {
     const f = pactsCharacter(t);
     f.player.setAttribute("league:type", type);
     const inventory = f.player.getInventory();
@@ -4113,6 +4113,24 @@ test("Enhance a Trident of the Seas: a trident of the swamp counts in Leagues II
     PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(I.UNCHARGED_TOXIC_TRIDENT), itemId: I.UNCHARGED_TOXIC_TRIDENT, npcId: 7412, slot: 0, handled: false });
     assert.equal(inventory.getAmount(I.UNCHARGED_TOXIC_TRIDENT_E_), 1, `Lieve enhances the swamp trident (type ${type})`);
     assert.equal(done(f, "enhance-a-trident-of-the-seas"), swampCounts, `type ${type}: ${f.messages.slice(-2)}`);
+  }
+});
+
+test("Raging Echoes: Morytania unlock does not smuggle rum; all three seas inputs enhance through Lieve", (t) => {
+  const I = core.ItemIdentifiers;
+  const visitor = pactsCharacter(t);
+  visitor.player.setAttribute("league:type", 5);
+  PM.emitCustomEvent("league:area-unlocked", { player: visitor.player, league: 5, area: 5 });
+  assert.ok(!done(visitor, "smuggle-some-rum"), "Demonic Pacts' regional auto-award is not a Raging Echoes deed");
+  for (const itemId of [I.UNCHARGED_TRIDENT, I.TRIDENT_OF_THE_SEAS, I.TRIDENT_OF_THE_SEAS_FULL_]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", 5);
+    const inventory = f.player.getInventory();
+    inventory.adds(itemId, 1);
+    for (let i = 0; i < 10; i++) inventory.adds(I.KRAKEN_TENTACLE, 1);
+    PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(itemId), itemId, npcId: 7412, slot: 0, handled: false });
+    assert.ok(done(f, "enhance-a-trident-of-the-seas"), `seas input ${itemId}: ${f.messages.slice(-2)}`);
+    assert.equal(inventory.getAmount(I.KRAKEN_TENTACLE), 0, "the real enhancement consumes ten tentacles");
   }
 });
 
@@ -5197,4 +5215,89 @@ test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit 
   assert.ok(quest.isComplete(f.player), "the quest fixture is complete");
   talk();
   assert.ok(done(f, "prove-yourself-to-ponts"), f.messages.join(" | "));
+});
+
+test("deed: the Revenant Caves' Emblem Trader buys an ancient medallion for coins, once, and only that trader and those items (Wiki: Ancient medallion)", async (t) => {
+  const f = pactsCharacter(t, [3196, 10223, 0], [1, 11]);
+  f.player.setAttribute("league:type", 2);
+  const inventory = f.player.getInventory();
+  const trader = core.NPC.create(core.NpcIdentifiers.EMBLEM_TRADER, f.player.getLocation().clone());
+  core.World.getNpcs().add(trader);
+  t.after(() => core.World.getNpcs().remove(trader));
+  const crater = core.NPC.create(core.NpcIdentifiers.EMBLEM_TRADER_2, f.player.getLocation().clone());
+  const use = (npc, itemId, slot = inventory.getItems().findIndex((i) => i?.getId() === itemId)) => PM.emitItemOnNpc({ player: f.player, target: npc, definition: npc.getDefinition(), npcId: npc.getContentId(f.player), targetIndex: npc.getIndex(), item: inventory.get(slot), itemId, slot, handled: false });
+  const MEDALLION = 22299;
+  const LOGS = item("Logs");
+  for (let i = 0; i < 26; i++) inventory.add(new core.Item(LOGS), false);
+  inventory.add(new core.Item(MEDALLION), false);
+  inventory.add(new core.Item(MEDALLION), false);
+  assert.equal(inventory.getFreeSlots(), 0, "the pack is full: two medallions and 26 logs");
+  use(crater, MEDALLION);
+  use(trader, LOGS);
+  assert.equal(inventory.getAmount(MEDALLION), 2, "the crater's trader and a log buy nothing");
+  assert.ok(!done(f, "trade-with-the-emblem-trader"));
+  await send(f, { type: "item_on_npc", targetIndex: trader.getIndex(), itemId: MEDALLION, slot: 27, widgetId: 149 << 16 }, 4);
+  assert.equal(inventory.get(26)?.getId(), MEDALLION, "the first medallion stays when the second slot is sold");
+  assert.equal(inventory.get(27)?.getId(), core.ItemIdentifiers.COINS, "the coins reuse the clicked slot");
+  assert.equal(inventory.getAmount(MEDALLION), 1, "one medallion is sold and the other stays");
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 4000000);
+  assert.equal(inventory.getFreeSlots(), 0, "the coins take the slot the medallion left");
+  assert.ok(done(f, "trade-with-the-emblem-trader"), `${f.messages}`);
+});
+
+
+// Raging Echoes recorded kills: real PendingHit resolution and the NPC's native death task.
+function ragingKill(t, f, npcId, afterImpact = () => {}) {
+  const npc = new core.NPC(npcId, f.player.getLocation().clone());
+  npc.setRegistered(true); npc.setNeedsPlacement(false);
+  t.after(() => { npc.setRegistered(false); core.TaskManager.cancelTasks(npc); });
+  const hit = new core.PendingHit(f.player, npc, core.CombatFactory.MELEE_COMBAT,
+    { damage: npc.getHitpoints(), rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+  core.CombatFactory.executeHit(hit);
+  npc.getCombat().getHitQueue().process(core.World.getProcessCycle() + 1);
+  assert.equal(npc.getHitpoints(), 0, 'the native killing blow lands');
+  afterImpact();
+  const { NPCDeathTask } = require('../dist/game/task/impl/NPCDeathTask');
+  const death = new NPCDeathTask(npc);
+  death.execute(); death.execute();
+}
+function ragingCharacter(t, at) {
+  const f = pactsCharacter(t, at, [1, 4, 20]);
+  f.player.setAttribute('league:type', 5);
+  f.player.setFightType(core.FightType.UNARMED_PUNCH);
+  return f;
+}
+test('Raging kill: spear belongs to the goblin, not the player (1723 t9718)', t => {
+  const f = ragingCharacter(t, [1876, 5245, 0]);
+  f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.BRONZE_SPEAR));
+  ragingKill(t, f, 3028);
+  assert.equal(done(f, 'kill-a-goblin-holding-a-spear'), false, 'a player spear does not make an unarmed goblin count');
+  f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(-1));
+  ragingKill(t, f, 2486);
+  assert.equal(done(f, 'kill-a-goblin-holding-a-spear'), true, 'the recorded Stronghold spear goblin counts without a player spear');
+});
+test('Raging kill: both spider names require a Kick in Misthalin, not a Punch or another area', t => {
+  for (const npcId of [3017, 3019]) {
+    const f = ragingCharacter(t, [3170, 3238, 0]);
+    ragingKill(t, f, npcId);
+    assert.equal(done(f, 'kill-a-spider-by-kicking-it'), false, 'a Punch never counts');
+    f.player.setFightType(core.FightType.UNARMED_KICK);
+    f.player.moveTo(new core.Location(2530, 3570, 0));
+    ragingKill(t, f, npcId);
+    assert.equal(done(f, 'kill-a-spider-by-kicking-it'), false, 'a Kick at the Outpost never counts');
+    f.player.moveTo(new core.Location(3170, 3238, 0));
+    ragingKill(t, f, npcId, () => f.player.setFightType(core.FightType.UNARMED_PUNCH));
+    assert.equal(done(f, 'kill-a-spider-by-kicking-it'), true, 'the recorded Lumbridge woods Kick counts');
+  }
+});
+test('Raging kill: Barbarian Village task excludes Kourend and the Outpost', t => {
+  const f = ragingCharacter(t, [1580, 3640, 0]);
+  ragingKill(t, f, 3055);
+  assert.equal(done(f, 'kill-a-barbarian-in-the-barbarian-village'), false, 'Kourend is not Barbarian Village');
+  f.player.moveTo(new core.Location(2530, 3570, 0));
+  ragingKill(t, f, 3055);
+  assert.equal(done(f, 'kill-a-barbarian-in-the-barbarian-village'), false, 'the Outpost is not Barbarian Village');
+  f.player.moveTo(new core.Location(3082, 3420, 0));
+  ragingKill(t, f, 3055);
+  assert.equal(done(f, 'kill-a-barbarian-in-the-barbarian-village'), true);
 });

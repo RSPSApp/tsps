@@ -169,9 +169,14 @@ function defineAreaClass() {
       return false;
     }
 
+    /** `slayer:task-only` (Tasks.Slayer.js): what canAttack refuses for want of a task, asked without a word to the player. */
+    refusesOffTask(player, npc) {
+      return npc === this.lair.hydra && !Common.onTask(player, npc);
+    }
+
     canAttack(attacker, target) {
       if (!attacker?.isPlayer?.() || target !== this.lair.hydra) return null;
-      if (!Common.onTask(attacker.getAsPlayer(), target)) {
+      if (this.refusesOffTask(attacker.getAsPlayer(), target)) {
         attacker.sendMessage(Common.message("noTask"));
         return false;
       }

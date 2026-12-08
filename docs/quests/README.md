@@ -98,7 +98,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Learning the Ropes](learning-the-ropes/README.md) | ⚠️ passed with issues |  | agent |  |  |
 | Legends' Quest | untested |  |  |  |  |
 | [Lost City](lost-city/README.md) | ✅ passed | 2026-10-24 | agent |  |  |
-| [Lunar Diplomacy](lunar-diplomacy/README.md) | ⚠️ passed with issues | 2026-12-07 | agent | claude-opus-5-5 | 1 |
+| [Lunar Diplomacy](lunar-diplomacy/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 1 |
 | Making Friends with My Arm | untested |  |  |  |  |
 | [Making History](making-history/README.md) | ⚠️ passed with issues | 2026-11-11 | agent | claude-opus-5-5 |  |
 | [Meat and Greet](meat-and-greet/README.md) | ✅ passed |  | agent |  |  |

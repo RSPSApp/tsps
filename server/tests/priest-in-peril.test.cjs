@@ -300,6 +300,8 @@ test('unfinished Shield of Arrav hand-ins keep priority without advancing Priest
   for (const shieldStage of [4, 6]) {
     h.player.attrs.set('quest.shield_of_arrav.stage', shieldStage);
     for (const itemId of [I.CERTIFICATE, I.BROKEN_SHIELD, I.BROKEN_SHIELD_2, I.HALF_CERTIFICATE, I.HALF_CERTIFICATE_2]) {
+      // Before the curator has seen the player's half, the king turns the certificate down himself (shield-of-arrav-capture).
+      if (shieldStage === 4 && itemId === I.CERTIFICATE) continue;
       h.player.items.clear();
       h.player.items.set(itemId, 1);
       h.player.attrs.set(STAGE, 20);

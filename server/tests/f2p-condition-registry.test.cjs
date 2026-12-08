@@ -87,12 +87,11 @@ test('Dragon Slayer payments and repair conditions cannot be answered by unrelat
   }
 });
 
-test('Shield of Arrav full-bag loc conditions are owned by Shield of Arrav', () => {
+test('Shield of Arrav full-bag loc conditions are owned by Shield of Arrav, which answers a full bag before the talk', () => {
   const p = player();
   for (const id of ['Vl3BPs', 'JaT1Z6']) {
     const request = event(p, core.NpcIdentifiers.STRAVEN, 'Shield of Arrav', id);
-    p.slots = 0; assert.deepEqual(resolve(request), { quest: 'ShieldOfArrav', answer: true });
-    p.slots = 1; assert.deepEqual(resolve(request), { quest: 'ShieldOfArrav', answer: false });
+    for (const slots of [0, 1]) { p.slots = slots; assert.deepEqual(resolve(request), { quest: 'ShieldOfArrav', answer: false }); }
   }
 });
 

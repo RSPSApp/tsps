@@ -53,7 +53,9 @@
  *   talent_defence_recoil_scaling (+N% of the summed defence bonuses on Thorns, and on reflected
  *   damage landing (`combat:damage-apply`) from a wearer of a ring of recoil or suffering:
  *   approximation, a vengeance at the same time is counted as well). Thorns is reflected damage
- *   (respects `combat:recoil-immune`) and never hits players. Each Thorns hit (the second one too)
+ *   (respects `combat:recoil-immune`) and never hits players, nor a task-only monster once the
+ *   player is off task (`slayer:task-only`; rsprox 237/04091 t8386, 237/04092 t389-397, 237/04066
+ *   t1137: their hits still land, with no Thorns hit and no XP). Each Thorns hit (the second one too)
  *   pays combat XP for its damage as it is queued, on the tick the NPC's hit lands: 4 per damage
  *   split across the current melee style's skills (Controlled shares Attack, Strength and Defence)
  *   and 4/3 to Hitpoints, by the NPC's combat XP multiplier. With a weapon that is no melee weapon,
@@ -67,7 +69,7 @@
  *   reflected whole: the player takes 0 and the attacker the damage (`onPlayerHitModify`, after
  *   protection prayers), shown as live does: hitsplat 18 (19 for others) and `leagues_6_fire_shield`
  *   on the player, and the reflected hit, like Thorns, as the player's max hit (43). Ours: not
- *   against players, as Thorns.
+ *   against players, as Thorns; off task it still hurts a task-only monster, as recoil does on live.
  * - 75 talent_shield_block_heal: an attack dealing 0 with Dinh's bulwark (a two-handed shield) or
  *   an off-hand (any shield-slot item, shields included: the Wiki's off-hand page is the shield
  *   slot table) heals 2 (`league:pact-heal`), shown with `leagues_6_health_regen` (and a heal splat when
@@ -458,9 +460,20 @@ function reflect(player, attacker, damage, credits = false) {
   return hit;
 }
 
+/**
+ * Whether Thorns can hurt this NPC: not one immune to recoil, nor one that may only be fought on a
+ * Slayer task the player doesn't have (`slayer:task-only`).
+ */
+function canTakeThorns(player, npc) {
+  if (!core.CombatFactory.canReceiveRecoil(npc)) return false;
+  const request = { player, npc, refused: false };
+  api.emitCustomEvent("slayer:task-only", request);
+  return !request.refused;
+}
+
 /** 19, 84, 26: Thorns once per hitsplat of an NPC's attack, a second hit at 50%, and the heal chance. */
 function thorns(player, attacker, hit) {
-  if (!value(player, "thorns") || !hasShield(player) || !core.CombatFactory.canReceiveRecoil(attacker)) return;
+  if (!value(player, "thorns") || !hasShield(player) || !canTakeThorns(player, attacker)) return;
   const damage = thornsDamage(player);
   const second = value(player, "thornsDouble") ? Math.floor(damage * THORNS_SECOND_FRACTION) : 0;
   const splats = Math.max(1, hit.getHits?.()?.length ?? 1);

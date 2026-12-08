@@ -1,6 +1,7 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "2": {
+    "trade-with-the-emblem-trader": {"kind": "deed", "event": "emblem-trader:artefact-sold", "where": {"itemId": [22299, 22300, 22301, 22302, 22303, 22304, 22305, 22306, 22307]}, "count": 1},
     "complete-the-theatre-of-blood-in-20-00": {"kind": "deed", "event": "tob:completed", "where": {"mode": ["normal", "hard"]}, "atMost": {"ticks": 2000, "size": 3}, "count": 1},
     "complete-the-theatre-of-blood-in-16-00": {"kind": "deed", "event": "tob:completed", "where": {"mode": ["normal", "hard"]}, "atMost": {"ticks": 1600, "size": 3}, "count": 1},
     "defeat-the-nightmare-in-3-00": {"kind": "deed", "event": "nightmare:killed", "where": {"phosani": false}, "atMost": {"ticks": 300, "team": 5}, "count": 1},
@@ -634,9 +635,9 @@
     "kill-a-creature-in-mount-karuulm": {"kind": "kill-any-with", "without": ["Boots of stone", "Boots of brimstone", "Granite boots"], "place": "karuulm-slayer-dungeon", "count": 1}
   },
   "5": {
-    "pray-at-an-altar-in-lumbridge": {"kind": "deed", "event": "altars:prayed-at", "where": {"x": 3243, "y": 3207}, "count": 1},
-    "ask-for-a-quest-from-bob": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 10619, "text": "Get yer own!"}, "count": 1},
-    "upset-the-homeless": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 3255, "text": ["Please yourself.", "Yeah, right, they all say that."]}, "count": 1},
+    "pray-at-an-altar-in-lumbridge": {"kind": "deed", "event": "altars:prayed-at", "where": {"x": 3243, "y": 3207}, "atLeast": {"restored": 1}, "count": 1},
+    "ask-for-a-quest-from-bob": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 10619, "text": "Give me a quest!"}, "count": 1},
+    "upset-the-homeless": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 3255, "text": ["Sorry, you'll have to earn it yourself, just like I did.", "I haven't got any."]}, "count": 1},
     "talk-to-hans": {"kind": "deed", "event": "hans:age-told", "count": 1},
     "teleport-to-the-fortis-colosseum": {"kind": "deed", "event": "jewellery:teleport-arrival", "where": {"key": "dueling", "label": "Fortis Colosseum"}, "count": 1},
     "stroke-your-cat": {"kind": "deed", "event": "cat:stroked", "count": 1},

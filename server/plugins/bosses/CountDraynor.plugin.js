@@ -43,9 +43,12 @@ function climbManorStairs(request) {
   // rsprox 105381, 105341, 1710: the two-wide stairs keep the column climbed from, and put
   // the player down clear of the candles.
   const column = Math.min(1, Math.max(0, request.player.getLocation().getX() - (entering ? 3115 : 3077)));
+  // Staircases are walked; live plays no climb animation (bug report 2026-12-05). The custom
+  // event carries no object, so Ladders cannot tell these are stairs: say so.
   pluginApi.emitCustomEvent(entering ? "ladders:climbDown" : "ladders:climbUp", {
     player: request.player,
     destination: entering ? new Location(3077 + column, 9771, 0) : new Location(3115 + column, 3356, 0),
+    animate: false,
   });
   request.handled = true;
 }

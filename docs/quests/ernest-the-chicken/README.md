@@ -36,12 +36,19 @@ Three local captures play the whole quest: 106205 and 105728 (start to completio
   with sound 58 on the same tick. The
   bookcase now sends "You've found a secret door!". The secret-room lever now plays seq 834 and
   shows its down loc (161). The front doors from inside now say only "The doors won't open."
-- **open** The bookcase's open/close loc swap (156 to 157, across two zones) is not sent.
+- **fixed** The manor's doors and bookcases now walk the player through instead of moving them on
+  the click tick, as captured on the closet door (2026-12-05 bug reports): `PassThroughLoc` opens
+  the loc for two ticks and steps the player through one tile per tick. See
+  [draynor-manor-locs.md](../../draynor-manor-locs.md).
+- **fixed** The bookcase's open/close loc swap is sent: the clicked bookcase becomes 157 for two
+  ticks while the player walks into the secret room.
+- **fixed** The secret-room lever now steps the player out at +2 and through the bookcase at +4
+  with sound 42 (106205 [12004]-[12008]), rather than moving them on the click tick.
+- **fixed** The basement and secret-room puzzle ladders land on the walkable tile south of the
+  destination ladder, not on the ladder itself (2026-12-05 bug report).
 - **open** The journal's not-started and stage 1 pages have no capture. 105337 opens the journal
   at stage 2 [489] and complete [1347], after the January 2026 rewrite, and `buildJournal` matches
   both pages line for line.
-- **open** The secret-room lever still moves the player out on the same tick; live steps to
-  3096,3358 at +2 and leaves at +4 with sound 42 (106205 [12004]-[12008]).
 - **open** The hand-in line says "a rubber tube" as in all three recordings; the Wiki transcript
   has "the rubber tube".
 

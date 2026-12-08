@@ -54,11 +54,17 @@
  */
 module.exports = function registerHolyGrailQuest(api) {
   const {
-    Skill, ItemIdentifiers, NpcIdentifiers, Equipment, Location, Item, ItemOnGroundManager,
+    Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Equipment, Location, Item, ItemOnGroundManager,
     DialogueChainBuilder, StatementDialogue,
   } = api.core;
   const { registerQuest, getRegisteredQuests, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const PAGE = "Holy Grail";
+  // The whistle-room door opens for two ticks and walks the player through, like the manor's
+  // other doors (bug report 2026-12-05; see objects/PassThroughLoc.js).
+  const PassThroughLoc = require("../../objects/PassThroughLoc");
+  /** whistledoor 22, the top floor's whistle room; its open leaf is the closet's panelled one. */
+  const WHISTLE_ROOM_DOOR = ObjectIdentifiers.DOOR_3;
+  const WHISTLE_ROOM_DOOR_OPEN = "draynorpanelleddoor_inactive";
 
   const KING_ARTHUR_NPC_IDS = new Set([
     NpcIdentifiers.KING_ARTHUR,
@@ -741,6 +747,33 @@ module.exports = function registerHolyGrailQuest(api) {
   }
 
   /**
+   * The whistle room's door (22, whistledoor): opens for two ticks and walks the player through
+   * to the other side, both ways. The capture has no recording of this door, so its leaf and
+   * sound follow the panelled doors' captured pattern. Before-interaction, because Doors claims
+   * every plain "Door" Open by name first and would only swing it.
+   */
+  function openWhistleRoomDoor(event) {
+    if (event.handled || event.objectId !== WHISTLE_ROOM_DOOR) return;
+    const { player, object } = event;
+    const wall = api.core.CacheDefinitions.getLocId("inviswall");
+    const leaf = api.core.CacheDefinitions.getLocId(WHISTLE_ROOM_DOOR_OPEN);
+    if (wall == null || leaf == null) return;
+    const at = object.getLocation();
+    const face = object.getFace() & 3;
+    const [dx, dy] = PassThroughLoc.PAST_EDGE[face];
+    const restore = PassThroughLoc.swapLocs(api.core,
+      [[object.getId(), at.getX(), at.getY(), at.getZ()]],
+      [
+        [wall, at.getX(), at.getY(), at.getZ(), 0, face],
+        [leaf, at.getX() + dx, at.getY() + dy, at.getZ(), 0, (face + 1) & 3],
+      ]);
+    player.getPacketSender().sendSoundEffect(62, 1, 0); // door_open, as the panelled doors
+    PassThroughLoc.walk(api, player, [PassThroughLoc.wallDoorDestination(object, player.getLocation())]);
+    api.core.TaskManager.submit(new api.core.CountdownTask(null, 2, restore));
+    event.handled = true;
+  }
+
+  /**
    * Each ask leaves another bell for 500 ticks (the capture had two lying at once,
    * tick 2534), but none while one is carried, and none once the quest is done.
    */
@@ -972,6 +1005,7 @@ module.exports = function registerHolyGrailQuest(api) {
   api.onNpcInteraction("High Priest", { "Talk-to": talkToHighPriest });
   api.onNpcInteraction("Merlin", { "Talk-to": talkToMerlin });
   api.onObjectInteraction("Sacks", { Prod: prodSacks, Open: openSacks });
+  api.onBeforeObjectInteraction(openWhistleRoomDoor);
   api.onZoneEnter(WHISTLE_ROOM_ZONE, enterWhistleRoom);
   api.onGroundItemPickup(pickUpGrail);
   api.onNpcHitModify(trackTitanHit);

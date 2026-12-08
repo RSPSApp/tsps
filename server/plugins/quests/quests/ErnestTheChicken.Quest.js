@@ -15,6 +15,9 @@ module.exports = function registerErnestTheChickenQuest(api) {
     DialogueChainBuilder, PlayerDialogue, ActionDialogue,
   } = api.core;
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
+  // The manor's haunted doors, bookcases and the secret-room lever open for the crossing and walk
+  // the player through (see the module: captured on the closet door and the lever).
+  const PassThroughLoc = require("../../objects/PassThroughLoc");
 
   const VERONICA_NPC_ID = NpcIdentifiers.VERONICA;
   const ODDENSTEIN_NPC_ID = NpcIdentifiers.PROFESSOR_ODDENSTEIN;
@@ -47,11 +50,21 @@ module.exports = function registerErnestTheChickenQuest(api) {
   const CLOSET_DOOR = ObjectIdentifiers.DOOR_14;
   const MANOR_ENTRANCE_DOORS = [ObjectIdentifiers.LARGE_DOOR_5, ObjectIdentifiers.LARGE_DOOR_6];
   const MANOR_EXIT_DOOR = ObjectIdentifiers.DOOR_15;
-  /** Door 131's alcove (the skeleton and rubber tube) is one tile east of it. */
-  const CLOSET_THROUGH = { x: 1, y: 0 };
+  /**
+   * The open leaves of the manor's doors (cache-derived: gameval `haunteddoorl_inactive` etc.,
+   * the same model as the closed loc and the swing the closet capture shows for 11445).
+   */
+  const MANOR_DOOR_LEAVES = new Map([
+    [CLOSET_DOOR, 11445], // draynorpanelleddoor_inactive, captured for the closet (106205 [12159])
+    [ObjectIdentifiers.LARGE_DOOR_5, 11446], // haunteddoorl_inactive
+    [ObjectIdentifiers.LARGE_DOOR_6, 11447], // haunteddoorr_inactive
+    [MANOR_EXIT_DOOR, 11448], // hauntedbackdoor_inactive
+  ]);
   const LADDER_UP = ObjectIdentifiers.LADDER_5;
   const LADDER_DOWN = ObjectIdentifiers.LADDER_6;
   const BOOKCASES = [ObjectIdentifiers.BOOKCASE, ObjectIdentifiers.BOOKCASE_2];
+  /** hauntedbookcaseopen: the bookcase slid aside (the same model half, in place). */
+  const BOOKCASE_OPEN = ObjectIdentifiers.BOOKCASE_3;
 
   /**
    * The basement lever/pulley puzzle. Base lever objects 146-151 are named "null"
@@ -258,34 +271,28 @@ module.exports = function registerErnestTheChickenQuest(api) {
     ];
   }
 
-  /**
-   * Teleport the player to the far side of a door/bookcase they clicked. Door 131
-   * is unclipped, so the default route can stop on the door tile itself; `through`
-   * says which side it opens to then (the closet's alcove lies east).
-   */
-  function crossDoor(player, tile, through) {
-    const position = player.getLocation();
-    const z = tile.z ?? position.getZ();
-    const dx = position.getX() - tile.x;
-    const dy = position.getY() - tile.y;
-    let x = position.getX();
-    let y = position.getY();
-    if (dx === 0 && dy === 0) {
-      if (!through) return;
-      x = tile.x + through.x;
-      y = tile.y + through.y;
-    } else if (Math.abs(dx) > Math.abs(dy)) {
-      x = tile.x - Math.sign(dx);
-    } else {
-      y = tile.y - Math.sign(dy);
-    }
-    player.moveTo(new Location(x, y, z));
+  /** The clicked door's loc, or the map's copy when a caller only has its tile. */
+  function doorObject(object, objectId, location) {
+    if (object?.getLocation) return object;
+    const at = location ?? {};
+    return MapObjects.get(objectId, new Location(at.x, at.y, at.z ?? 0), null);
   }
 
   /**
-   * Door 131's click routes onto the door tile (it has no clipping), where
-   * crossDoor cannot tell which way the player came from. Route to the tile on
-   * the clicked side first, so the crossing mirrors through to the other side.
+   * The manor's doors and bookcases open for two ticks and walk the player through, as captured
+   * on the closet door: no `moveTo` on the click tick (bug reports 2026-12-05).
+   */
+  function passThrough(player, object, objectId, location) {
+    const loc = doorObject(object, objectId, location);
+    const openId = MANOR_DOOR_LEAVES.get(objectId);
+    if (!loc || openId == null) return false;
+    return PassThroughLoc.passThrough(api, { player, object: loc, openId });
+  }
+
+  /**
+   * Door 131's click routes onto the door tile (it has no clipping), where the crossing cannot
+   * tell which way the player came from. Route to the tile on the clicked side first, so the
+   * crossing mirrors through to the other side.
    */
   function routeClosetDoor(event) {
     if (event.objectId !== CLOSET_DOOR || !event.object?.getLocation) return;
@@ -295,19 +302,18 @@ module.exports = function registerErnestTheChickenQuest(api) {
     event.destination = { x: tile.getX() + side, y: tile.getY(), z: tile.getZ() };
   }
 
-  function useManorDoor({ player, objectId, location }) {
+  function useManorDoor({ player, object, objectId, location }) {
     if (!MANOR_ENTRANCE_DOORS.includes(objectId) && objectId !== MANOR_EXIT_DOOR) return false;
     if (MANOR_ENTRANCE_DOORS.includes(objectId) && player.getLocation().getY() >= location.y) {
       player.sendMessage("The doors won't open.");
       return true;
     }
-    crossDoor(player, location, { x: 0, y: 1 });
     if (MANOR_ENTRANCE_DOORS.includes(objectId)) {
       player.sendMessage("The doors slam shut behind you.");
       // A league's "Enter Draynor Manor (through the front door)".
       api.emitCustomEvent("draynor-manor:front-door", { player });
     }
-    return true;
+    return passThrough(player, object, objectId, location);
   }
 
   function routeManorDoor(event) {
@@ -396,8 +402,6 @@ module.exports = function registerErnestTheChickenQuest(api) {
   const SOUND_BOOKCASE = 54;
   const SOUND_SECRET_DOOR = 42;
   const SOUND_LEVER = 2400;
-  const INVISWALL = 38848;
-  const CLOSET_DOOR_OPEN_LEAF = 11445;
   const SECRET_ROOM_LEVER_DOWN = 161;
   const PULL_LEVER_ANIMATION = 834;
 
@@ -498,36 +502,38 @@ module.exports = function registerErnestTheChickenQuest(api) {
     player.sendMessage("You poison the fish food.");
   }
 
-  function searchBookcase(player, tile) {
-    // rsprox 106205 [11740]. The bookcase's open/close loc swap is not sent yet.
+  /**
+   * rsprox 106205 [11740]: "You've found a secret door!" and the search sound, then the bookcase
+   * moves aside (157 in its place) for two ticks while the player walks in through it.
+   */
+  function searchBookcase(player, tile, object) {
     player.sendMessage("You've found a secret door!");
     player.getPacketSender().sendSoundEffect(SOUND_BOOKCASE, 1, 0);
-    player.moveTo(new Location(tile.x + (player.getLocation().getX() < tile.x ? 1 : -1), player.getLocation().getY(), tile.z ?? player.getLocation().getZ()));
+    const bookcase = doorObject(object, BOOKCASES[0], tile) ?? doorObject(object, BOOKCASES[1], tile);
+    if (!bookcase) return;
+    PassThroughLoc.passThrough(api, { player, object: bookcase, openId: BOOKCASE_OPEN, doorway: false });
   }
 
-  function openClosetDoor(player, tile) {
+  function openClosetDoor(player, tile, object) {
     if (!hasItem(player, KEY)) {
       player.sendMessage("The door is locked.");
       player.getPacketSender().sendSoundEffect(SOUND_DOOR_LOCKED, 1, 0);
       return;
     }
-    unlockClosetDoor(player, tile);
+    unlockClosetDoor(player, tile, object);
   }
 
   /**
    * rsprox 106205 [12159]-[12160]: unlock message and sound, then the door opens for two ticks:
    * 38848 (inviswall) replaces 131 and the open leaf 11445 appears at the next tile east
    * (shape 0, rotation 3), with sound 58 on the same tick. Then 131 returns and the leaf goes.
+   * The player walks through it (PassThroughLoc), rather than being moved on the click tick.
    */
-  function unlockClosetDoor(player, tile) {
+  function unlockClosetDoor(player, tile, object) {
     player.sendMessage("You unlock the door.");
     player.getPacketSender().sendSoundEffect(SOUND_DOOR_UNLOCK, 1, 0);
-    flashLoc(player, CLOSET_DOOR, tile, INVISWALL, 2);
-    const leaf = new GameObject(CLOSET_DOOR_OPEN_LEAF, new Location(tile.x + 1, tile.y, tile.z ?? player.getLocation().getZ()), 0, 3, null);
-    player.getPacketSender().sendObject(leaf);
-    later(player, 2, () => player.getPacketSender().sendObjectRemoval(leaf));
     player.getPacketSender().sendSoundEffect(SOUND_DOOR_OPEN, 1, 0);
-    crossDoor(player, tile, CLOSET_THROUGH);
+    passThrough(player, object, CLOSET_DOOR, tile);
   }
 
   /**
@@ -606,17 +612,28 @@ module.exports = function registerErnestTheChickenQuest(api) {
     event.destination = { x: best.x, y: best.y, z: tile.getZ() };
   }
 
-  /** The secret room's eastern-wall lever opens the bookcase and moves you out through it. */
+  /** The secret room's eastern-wall lever opens the bookcase and walks you out through it. */
   function exitSecretRoom(player, tile) {
     if (player.getLocation().getX() >= SECRET_ROOM_EXIT_X) return;
     // rsprox 106205 [12004]: seq 834, lever down (161) for three ticks, sound 2400; the bookcase
-    // opens four ticks later with sound 42.
+    // opens four ticks later with sound 42. [12004]-[12008]: the player steps out under the lever
+    // at +2 and leaves through the bookcase at +4, one tile per tick (no teleport).
     player.sendMessage("The lever opens the secret door!");
     player.performAnimation(new Animation(PULL_LEVER_ANIMATION));
     player.getPacketSender().sendSoundEffect(SOUND_LEVER, 1, 0);
     if (tile) flashLoc(player, SECRET_ROOM_LEVER, tile, SECRET_ROOM_LEVER_DOWN, 3);
-    player.getPacketSender().sendSoundEffect(SOUND_SECRET_DOOR, 1, 120);
-    player.moveTo(new Location(SECRET_ROOM_EXIT_X, player.getLocation().getY(), 0));
+    const bookcase = MapObjects.get(BOOKCASES[0], new Location(SECRET_ROOM_EXIT_X - 1, 3358, 0), null);
+    let putBookcaseBack = null;
+    PassThroughLoc.walk(api, player, [
+      { wait: 2 },
+      { walk: [[player.getLocation().getX(), 3358]] },
+      { run: () => {
+        player.getPacketSender().sendSoundEffect(SOUND_SECRET_DOOR, 1, 0);
+        if (bookcase) putBookcaseBack = PassThroughLoc.openPlace(api.core, bookcase, BOOKCASE_OPEN, { doorway: false });
+        later(null, 2, () => putBookcaseBack?.());
+      } },
+      { walk: [[SECRET_ROOM_EXIT_X - 1, 3358], [SECRET_ROOM_EXIT_X, 3358]] },
+    ]);
   }
 
   /**
@@ -630,9 +647,12 @@ module.exports = function registerErnestTheChickenQuest(api) {
     const { player, objectId } = request;
     if (objectId !== LADDER_UP && objectId !== LADDER_DOWN) return;
     syncLevers(player, 0);
+    // Live puts the player on the walkable tile south of the destination ladder, never on its
+    // own (blocked) tile (bug report 2026-12-05: the basement ladder landed on top of the
+    // secret room's ladder and the way back on top of the basement one).
     const destination = objectId === LADDER_UP
-      ? new Location(3092, 3362, 0) // secret room
-      : new Location(3117, 9754, 0); // basement
+      ? new Location(3092, 3361, 0) // secret room, south of ladder 133 at 3092,3362
+      : new Location(3117, 9753, 0); // basement, south of ladder 132 at 3117,9754
     api.emitCustomEvent(objectId === LADDER_UP ? "ladders:climbUp" : "ladders:climbDown", {
       player,
       destination,
@@ -763,7 +783,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
       return;
     }
     if (objectId === CLOSET_DOOR && itemId === KEY) {
-      unlockClosetDoor(player, event.location);
+      unlockClosetDoor(player, event.location, event.object);
       event.handled = true;
       return;
     }
@@ -818,12 +838,12 @@ module.exports = function registerErnestTheChickenQuest(api) {
       return;
     }
     if (objectId === CLOSET_DOOR && option.includes("open")) {
-      openClosetDoor(player, location);
+      openClosetDoor(player, location, event.object);
       event.handled = true;
       return;
     }
     if (BOOKCASES.includes(objectId) && option.includes("search")) {
-      searchBookcase(player, location);
+      searchBookcase(player, location, event.object);
       event.handled = true;
     }
   }

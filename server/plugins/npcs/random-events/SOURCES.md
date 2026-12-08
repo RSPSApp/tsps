@@ -398,6 +398,15 @@ takes five exercises in both recordings (1846, 1852), though the Wiki says four.
 | Evil Bob, Prison Pete, Evil twin, Maze | 73, 1718; 4067, 555; 1104, 1105, 75; 1764 |
 | Mime, Surprise Exam, Beekeeper, Kiss the frog | 1855, 1104, 1885, 1098, 127, 75; 4051, 571, 1104, 1843, 553, 91; 1875; 1702, 1723 |
 
+### Prison Pete balloon pops
+
+In rsprox 4067 (cycles 5096/5097, 5142/5143, 5166/5167) and 555 (6068/6069, 6107/6108,
+6148/6149) clicking Pop sends the burst graphic 524 and sound 2384 on the clicked tile, then the
+key message and a telejump of that same balloon to another tile of the cage on the next tick. It
+is not deleted and respawned; it keeps wandering from the new tile. The captured landings
+(2078-2093, 4461-4471) are inside the planted balloons' floor, so the plugin moves it to a free
+tile there.
+
 Not settled by any recording, so Wiki text or nothing is used:
 
 - Wrong answers and failures: Capt' Arnav, Pillory keys, Drill exercises, Pinball posts,

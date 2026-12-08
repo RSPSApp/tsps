@@ -1201,6 +1201,14 @@ function fireNpcClick(h, npcId, clickType, event) {
   return false;
 }
 
+/** The plugin's registered Balloon Animal -> Pop callback; the packet path is covered in
+ *  prison-pete-balloon-pop.test.cjs, this file keeps the event-flow checks on the same handler. */
+function popBalloon(h, p, npc, npcId) {
+  const event = { player: p, npc, npcId, clickType: 1, handled: false };
+  h.hooks['Balloon Animal'].Pop(event);
+  return event.handled;
+}
+
 test('Count Check gives his lamp to a player with a Bank PIN and fails one without', t => {
   const h = harness(t);
   let pin = true;
@@ -2403,7 +2411,7 @@ test('Prison Pete: balloon shapes by varbit, lever model, keys, barriers, exit, 
   assert.ok(p.varbits.get(1549) >= 1 && p.varbits.get(1549) <= 24, 'the balloons take an arrangement');
   assert.equal(pageTexts(p)[0], "So you've been captured too?");
   const balloonNpc = { getLocation: () => new Location(2080, 4460, 0) };
-  assert.equal(fireNpcClick(h, 5488, 1, { player: p, npc: balloonNpc, npcId: 5488 }), true);
+  assert.equal(popBalloon(h, p, balloonNpc, 5488), true);
   assert.equal(pageTexts(p)[0], "You're meant to pull the lever to find out which sort of animal to pop!");
   for (let round = 0; round < 3; round++) {
     pullPrisonLever(h, p);
@@ -2417,7 +2425,7 @@ test('Prison Pete: balloon shapes by varbit, lever model, keys, barriers, exit, 
     assert.equal(p.models.get((273 << 16) | 4), needed.lever, 'the lever shows the required shape');
     h.ticks(20);
     assert.equal(p.interfaceId, 273, 'the panel stays until the player closes it');
-    assert.equal(fireNpcClick(h, needed.npcs[0], 1, { player: p, npc: balloonNpc, npcId: needed.npcs[0] }), true);
+    assert.equal(popBalloon(h, p, balloonNpc, needed.npcs[0]), true);
     h.ticks(2);
     assert.equal(session.data.keyCorrect, true);
     assert.equal(p.rewards.at(-1), 6966);
@@ -2471,7 +2479,8 @@ test('Prison Pete: a wrong key puts the barriers back', t => {
   pullPrisonLever(h, p);
   h.ticks(2);
   const wrong = [5488, 5489, 5491, 5493].find(id => !session.data.required.npcs.includes(id));
-  fireNpcClick(h, wrong, 1, { player: p, npc: { getLocation: () => new Location(2080, 4460, 0) }, npcId: wrong });
+  const popped = { getLocation: () => new Location(2080, 4460, 0) };
+  popBalloon(h, p, popped, wrong);
   h.ticks(2);
   assert.equal(session.data.keyCorrect, false);
   p.slots[0] = new Item(6966, 1);

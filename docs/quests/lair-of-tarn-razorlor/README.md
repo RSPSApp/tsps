@@ -1,0 +1,52 @@
+---
+quest: Lair of Tarn Razorlor
+key: lair_of_tarn_razorlor
+status: passed-with-issues
+tested: 2026-12-07
+tester: agent
+model: claude-opus-5-5
+commit: 308f6d8bbf
+cache: osrs-242_2026-11-03
+start: checkpoint
+travel: manual
+---
+
+# Lair of Tarn Razorlor
+
+The latest run played the miniquest from the Passageway through the fight, the diary and the terror dog cave, then a
+relog, the Salve amulet enchant and Odovacar's paid bank. The route through the ruins could not be travelled with
+`travel_to`, and the player was teleported to the Passageway and to Odovacar.
+
+## Findings
+
+Newest first. One line each, linked to its issue or PR when there is one.
+
+- **open** `travel_to` finds no route through the ruins: it does not know the ruins' passages, which this
+  plugin handles. Its jump legs also click the next pillar while the last jump is still playing.
+- **fixed** Odovacar's "Here's 100 coins. Let me access my account now." ended the chat without charging or opening
+  the bank. His transcript's "If the player is an ultimate iron man" condition went unanswered and was taken as the
+  fallback. Fixed before this run's commit.
+- **fixed** After one pillar jump, later clicks did nothing because the jump's exact move was never cleared. Fixed
+  before this run's commit.
+
+## Runs
+
+Newest first. A rerun adds an entry; it never rewrites an older one.
+
+### 2026-12-07 · agent · claude-opus-5-5
+
+- **Start:** an account with Haunted Mine complete and 99 Slayer, already inside the ruins. `travel_to` jumped the
+  pillars and the log knocked the player off. With no route on from there, the player was placed at the Passageway
+  (3185, 4601, 0) with `::tele`.
+- **Route:** Enter Passageway (20539). The cutscene played with Tarn's line, then the fight started (varbit 3290 = 1).
+  Killed the two terror dogs and the summoned animated armour. Mutant Tarn fell to 1 Hitpoint, spoke, and turned into
+  Tarn's ghost. Killing the ghost gave 5,000 Slayer XP and opened the cage (varbit 3290 = 2). Through the Passageway
+  (15774) into the bedroom. Took Tarn's diary (varbit 3290 = 3), and the bars opened. The Passageway (16130) leads to
+  the terror dog cave, with its prayer drain message.
+- **Result:** after a relog the diary and the 5,000 XP were kept. The Passageway then leads straight to the terror
+  dog cave (3149, 4644, 0). Using the diary on two Salve amulets opened the make menu, and both became Salve amulet (e)
+  ("You enchant the Salve amulets."); the diary was kept. Odovacar (placed beside him with `::tele`): his talk, his
+  Bank option and his Collect option each took 100 coins, with "You pay 100 coins to use the travelling bank.", and
+  opened the bank or the collection box.
+- **Not checked:** walking the whole ruins from the Haunted Mine; the crushers and trapdoors in game (unit tests and
+  code only); leaving mid-fight and coming back; Odovacar's coinless answers and the ultimate iron man refusal in game.

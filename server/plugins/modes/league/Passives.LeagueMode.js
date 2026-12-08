@@ -120,16 +120,21 @@ function refundBiggerAndBadder({ player }) {
   if (!slayer?.refundPoints || player.getAttribute(REFUNDED_ATTRIBUTE)) return;
   const unlock = { player, name: "Bigger and Badder", unlocked: false };
   Common.api.emitCustomEvent("slayer:has-unlock", unlock);
-  if (!unlock.unlocked) return;
+  // Settled at the first check with the passive on: buying it after the tier is not "already purchased".
   player.setAttribute(REFUNDED_ATTRIBUTE, true);
+  if (!unlock.unlocked) return;
   Common.api.emitCustomEvent("slayer:grant-points", { player, points: slayer.refundPoints });
   player.sendMessage(`You are refunded ${slayer.refundPoints} Slayer reward points for Bigger and Badder.`);
+}
+
+function refundBiggerAndBadderLater({ player }) {
+  Common.later(player, 1, () => refundBiggerAndBadder({ player }));
 }
 
 module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
-  api.onCustomEvent("league:login", ({ player }) => Common.later(player, 1, () => refundBiggerAndBadder({ player })));
+  api.onCustomEvent("league:login", refundBiggerAndBadderLater);
   api.onCustomEvent("league:relic-unlocked", refundBiggerAndBadder);
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);

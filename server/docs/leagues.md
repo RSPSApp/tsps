@@ -1477,7 +1477,7 @@ Tier 1 counts once the character chose its first relic.
   (the league unlocks Bigger and Badder and makes the chance 1 in 50; the Slayer rewards'
   toggle-off still holds; a better chance from elsewhere stands). Trailblazer Reloaded only: a character that bought Bigger and Badder
   before the tier is refunded 150 points once, at login or on the unlock (`league:bigger-and-badder-refunded`;
-  Wiki: "If already purchased, 150 slayer reward points are refunded"; the message is ours).
+  Wiki: "If already purchased, 150 slayer reward points are refunded"; the message is ours). The check settles at the first login or unlock with the passive on, so buying it after the tier pays nothing. This cache sells it for 50 points (Wiki, Slayer Rewards: cut from 150 on 27 August 2025), so a purchase before the tier still nets 100.
 - **Scroll boxes** (tier 1): ClueCapacity asks `treasure-trails:scroll-boxes { player, unlocked,
   capacity }` and the league answers unlocked with no limit, so every clue drops as a stackable
   box (the Wiki says stackable; live Leagues had no cap) before X Marks the Spot.

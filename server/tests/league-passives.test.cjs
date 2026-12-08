@@ -934,6 +934,14 @@ test("slayer: Bigger and Badder bought before Trailblazer Reloaded tier 4 refund
     runLater();
     assert.equal(granted.length, 1, "Raging Echoes gets it free with no refund; a main character none");
     bought = false;
+    const late = character("refundlate", "league", 4);
+    ask("league:relic-unlocked", { player: late });
+    bought = true; // bought after the tier
+    ask("league:relic-unlocked", { player: late });
+    ask("league:login", { player: late });
+    runLater();
+    assert.equal(granted.length, 1, "bought after the tier: no refund");
+    bought = false;
     ask("league:login", { player: character("refundnone", "league", 4) });
     runLater();
     assert.equal(granted.length, 1, "nothing bought, nothing refunded");

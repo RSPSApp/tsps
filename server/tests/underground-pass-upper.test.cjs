@@ -689,3 +689,86 @@ test("amethyst arrows wrap into fire arrows, and unlit fire arrows light on any 
     assert.ok(count(out, lit) > 0, `lit ${lit}`);
   }
 });
+
+// ---- follow-ups to #7490's last review ------------------------------------------------------------------------------
+/** Every busy (12393) value sent, recorded at sendVarbit itself (busyValues sees only outermost sender calls). */
+function recordBusy(f) {
+  const sender = f.player.getPacketSender();
+  const values = [];
+  const original = sender.sendVarbit.bind(sender);
+  sender.sendVarbit = (id, value, ...rest) => {
+    if (id === BUSY) values.push({ tick: f.tick, value });
+    return original(id, value, ...rest);
+  };
+  return values;
+}
+async function openLightMenu(f) {
+  const inv = f.player.getInventory();
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: inv.getSlotForItemId(ITEM.TINDERBOX), itemId: ITEM.TINDERBOX,
+    target: { kind: "inventory", slot: inv.getSlotForItemId(ITEM.STEEL_UNLIT) } }]);
+  step(f);
+  assert.ok(f.player.getCreationMenu?.(), "skillmulti open");
+}
+
+test("the light menu closed unanswered (a walk-away) clears busy on the click's tick, as live does for a chatbox", async (t) => {
+  const f = player(t, { at: [2451, 9716, 0], items: [[ITEM.STEEL_UNLIT, 2], ITEM.TINDERBOX] });
+  const busy = recordBusy(f);
+  await openLightMenu(f);
+  assert.equal(busy.at(-1).value, 1);
+  await f.connection.dispatch([{ type: "move", worldX: 2452, worldY: 9716, modifierFlags: 0, run: false }]);
+  const clickTick = f.tick + 1;
+  step(f);
+  assert.deepEqual(busy.at(-1), { tick: clickTick, value: 0 }, "busy cleared as the menu closes");
+  ticks(f, 3);
+  assert.equal(busy.filter((entry) => entry.value === 0).length, 1, "cleared once");
+
+  // Answered: one clear, no later one.
+  const g = player(t, { at: [2451, 9716, 0], items: [[ITEM.STEEL_UNLIT, 2], ITEM.TINDERBOX] });
+  const answered = recordBusy(g);
+  await openLightMenu(g);
+  await g.connection.dispatch([{ type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 10 }]);
+  ticks(g, 3);
+  assert.deepEqual(answered.map((entry) => entry.value), [1, 0]);
+  assert.equal(count(g, ITEM.STEEL_LIT), 2);
+
+  // Reopened before an answer: busy stays up for the new menu.
+  const r = player(t, { at: [2451, 9716, 0], items: [[ITEM.STEEL_UNLIT, 2], ITEM.TINDERBOX] });
+  const reopened = recordBusy(r);
+  await openLightMenu(r);
+  await openLightMenu(r);
+  ticks(r, 3);
+  assert.equal(reopened.at(-1).value, 1);
+});
+
+test("a menu replaced by the furnace throw, a book or Equipment Stats leaves their busy up (#7532 review)", async (t) => {
+  // The furnace (the review's repro).
+  const f = player(t, { at: [2455, 9682, 0], items: [[ITEM.STEEL_UNLIT, 2], ITEM.TINDERBOX, ITEM.ORBS[0]] });
+  const furnace = recordBusy(f);
+  await openLightMenu(f);
+  await click(f, LOC.FURNACE, [2454, 9683], 2);
+  step(f);
+  assert.equal(furnace.at(-1).value, 1, `busy up with the furnace box (${furnace.map((e) => e.value)})`);
+
+  // A book: the old journal read with the menu up.
+  const b = player(t, { at: [2417, 9672, 0], items: [[ITEM.STEEL_UNLIT, 2], ITEM.TINDERBOX, ITEM.JOURNAL] });
+  const book = recordBusy(b);
+  await openLightMenu(b);
+  await H.itemOption(b, ITEM.JOURNAL, "Read");
+  ticks(b, 2);
+  assert.equal(book.at(-1).value, 1, `busy up with the book (${book.map((e) => e.value)})`);
+
+  // Equipment Stats (nharrison93's case).
+  const e = player(t, { at: [2451, 9716, 0], items: [[ITEM.STEEL_UNLIT, 2], ITEM.TINDERBOX] });
+  const stats = recordBusy(e);
+  await openLightMenu(e);
+  await H.button(e, 387, 1);
+  ticks(e, 2);
+  assert.equal(stats.at(-1).value, 1, `busy up with Equipment Stats (${stats.map((v) => v.value)})`);
+  assert.equal(e.player.getPacketSender().isBusyModal?.(), true);
+});
+
+test("orbs of light can't be banked (Wiki: Orb of light)", (t) => {
+  const f = player(t, { at: [2451, 9716, 0], items: [ITEM.ORBS[0]] });
+  for (const id of ITEM.ORBS) assert.equal(H.PM.emitCanBankItem(f.player, new core.Item(id, 1), { quiet: true }), false, `orb ${id}`);
+  assert.notEqual(H.PM.emitCanBankItem(f.player, new core.Item(ITEM.ROPE, 1), { quiet: true }), false);
+});

@@ -48,8 +48,10 @@ osrsreboxed-db#192 and #194.
   the Ranged chart (low 120, high 300; Wiki: Guide rope), and crystal and Craw's bows refused (Wiki:
   Underground Pass, Underground Pass (dungeon)). The refusals the Wiki transcript marks `{{tbox}}` (the
   guide rope's, the abandoned equipment's, the blocked well's two, the pipe's grill) are message boxes.
-  Fire arrows (Wiki: Fire arrows): every metal to dragon, broad and amethyst; lit on the tinderbox or any
-  fire, in the pass or out of it.
+  Fire arrows (Wiki: Fire arrows): every metal to dragon and amethyst (broad arrows can't be used); lit on the tinderbox or any
+  fire, in the pass or out of it. Busy (varbit 12393) stays up while the wrap or light menu is open and clears
+  as it is answered, closed
+  or replaced (the menu's `onClose`), before the next owner sets its own. The orbs of light can't be banked (Wiki: Orb of light); Ours: the refusal line.
   Ours: swamp damage 11 every time (one captured value), damage for walking over an armed spear trap
   (ceil of 15% of current Hitpoints, fitted to three captured hits), the log trap's disarm odds, the
   grid path generator, the cave exit's fade and landing, the bridge lever's timing, the guide rope miss's
@@ -70,7 +72,8 @@ osrsreboxed-db#192 and #194.
   entry and attacking in rounds while a stage 9 player is inside (Wiki: Underground Pass, Changes, 25 July
   2019; the six "Facing Iban" shouts; 5-8 a hit and back to the entrance; the first round's shout two ticks
   and its bolts four after the speech ends, t5733-5737), the doll used on the well during the speech (Wiki:
-  "You can use the doll on the well while in dialogue"; it ends the speech and the player walks there), Kardia's busy lines for the
+  "You can use the doll on the well while in dialogue"; only the doll ends the speech, and the player walks
+  there), Kardia's busy lines for the
   window and a second cat (transcript, "Distracted witch"; Wiki: Witch's cat), and the temple after the
   quest: shut until Regicide has begun, then open without the robes or the doll (Wiki: Iban's Temple).
   Ours: a round's length past the throw and the 10-tick gap between rounds (the one recorded round,

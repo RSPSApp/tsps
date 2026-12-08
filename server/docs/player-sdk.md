@@ -272,6 +272,16 @@ ports them to the SDK:
   loadouts, tick-stepped) and compares per-tick decision traces and outcomes: hits, eats,
   prayer switches, specs, kills, deaths. Every difference is reported, so each can be judged
   as "a rule the old bot skipped" or "a porting bug".
+- It lives with the other scripts, split into unit files as rule 12 requires:
+
+  ```
+  server/plugins/bots/scripts/pvp/
+    PvpBots.plugin.js            registers the script
+    Tick.PvpBots.js              the per-tick loop
+    TargetSelection.PvpBots.js   decision code ported from the current policies
+    ...
+  ```
+
 - A config switch picks which implementation spawns. Removing the old one is a later,
   separate decision.
 
@@ -308,11 +318,11 @@ Four PRs, each reviewable and mergeable on its own:
 4. **AI bots on the SDK.** Their tool list calls `bot` methods; other routines move over
    one at a time afterwards.
 
-## Open questions
+## Decisions
 
-1. Visibility radius for `getNearby*`: the client's view distance, or a smaller default with
-   a `radius` option as in the MCP's `observe` (default 15)?
-2. Should `execute_code` also be allowed to drive bots (spawned with `::bots`), or only
-   players that logged in?
-3. Perf budget for bots on the client path: target per-bot cost per tick, measured with the
-   MCP perf tools ([docs/agents/perf.md](agents/perf.md)) before and after PR 2.
+Defaults chosen until decided otherwise:
+
+1. `getNearby*` default to 15 tiles, with a `radius` option, as the MCP's `observe` does.
+2. `execute_code` and `run_script` drive only players that logged in, not spawned bots.
+3. Per-bot cost per tick on the client path is measured with the MCP perf tools
+   ([docs/agents/perf.md](agents/perf.md)) before and after PR 2, and reported in that PR.

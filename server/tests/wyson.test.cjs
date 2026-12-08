@@ -10,6 +10,9 @@ const SEED_NEST = 22800, RING_NEST = 5074, EMPTY_NEST = 5075, NOTED_MOLE_CLAW = 
 class Item {
     constructor(id, amount = 1) { this.id = id; this.amount = amount; }
     getId() { return this.id; }
+    getAmount() { return this.amount; }
+    setMetaValue(key, value) { (this.meta ??= new Map()).set(key, value); return this; }
+    getMetaValue(key) { return this.meta?.get(key); }
 }
 let condition, variant;
 let membersWorld = true;
@@ -22,9 +25,16 @@ Wyson.register({
         Item,
         WorldDefinition: { isMembersWorld: () => membersWorld },
         NpcIdentifiers: { WYSON_THE_GARDENER: WYSON },
+        ItemDefinition: {
+            forId: (id) => id === NOTED_MOLE_CLAW
+                ? { isNoted: () => true, unNote: () => MOLE_CLAW }
+                : { isNoted: () => false, unNote: () => id },
+        },
         ItemIdentifiers: { COINS, WOAD_LEAF, MOLE_CLAW, MOLE_SKIN, IMMACULATE_MOLE_SKIN,
-            BIRD_NEST_12: SEED_NEST, BIRD_NEST_5: RING_NEST, BIRD_NEST_6: EMPTY_NEST },
+            BIRD_NEST_12: SEED_NEST, BIRD_NEST_5: RING_NEST, BIRD_NEST_6: EMPTY_NEST,
+            NEST_BOX_SEEDS_: 12793, NEST_BOX_RING_: 12794, NEST_BOX_EMPTY_: 12792 },
     },
+    onItemAction() {},
     onNpcDialogueVariant: (handler) => { variant = handler; },
     onNpcDialogueCondition: (handler) => { condition = handler; },
     onCustomEvent: (name, handler) => { assert.equal(name, 'npc-dialogue:action'); actions.push(handler); },
@@ -114,7 +124,7 @@ test('mole parts in the inventory open with the trade; an immaculate skin with i
     assert.deepEqual(pick([COINS, MOLE_SKIN]), { page: 'Wyson the gardener', variant: MOLE_PARTS_VARIANT });
     assert.deepEqual(pick([MOLE_CLAW, IMMACULATE_MOLE_SKIN]), { page: 'Wyson the gardener', variant: IMMACULATE_VARIANT });
     assert.equal(pick([COINS]), null, 'no parts: his standard dialogue');
-    assert.equal(pick([NOTED_MOLE_CLAW]), null, 'noted parts (nest boxes) are not traded');
+    assert.deepEqual(pick([NOTED_MOLE_CLAW]), { page: 'Wyson the gardener', variant: MOLE_PARTS_VARIANT }, 'noted parts are traded');
     assert.equal(pick([MOLE_CLAW], 1), null, 'another NPC');
 });
 
@@ -139,18 +149,20 @@ test('the parts come out and the nests fill the first free slots, as live', () =
     assert.deepEqual(traded.at(-1), ['wyson:mole-claws-traded', 3], 'claws only, not the skins');
 });
 
-test('an immaculate skin gives five nests; without room for them it stays', () => {
+test('an immaculate skin gives five nests; leftovers become a nest box', (t) => {
+    t.mock.method(Math, 'random', () => 0);
     const p = slotted([IMMACULATE_MOLE_SKIN, MOLE_CLAW]);
     action({ npcId: WYSON, pages, stepId: 'XwNH58', player: p });
-    assert.equal(p.ids().filter((id) => NESTS.has(id)).length, 6);
+    assert.equal(p.ids().filter((id) => id === SEED_NEST).length, 6);
     assert.equal(p.getInventory().getAmount(IMMACULATE_MOLE_SKIN), 0);
 
-    const full = slotted([IMMACULATE_MOLE_SKIN, MOLE_CLAW, ...Array(23).fill(COINS)]); // 3 free slots
+    const full = slotted([IMMACULATE_MOLE_SKIN, MOLE_CLAW, ...Array(23).fill(COINS)]); // 3 free slots, 5 after the parts leave
     action({ npcId: WYSON, pages, stepId: 'XwNH58', player: full });
-    assert.equal(full.ids()[0], IMMACULATE_MOLE_SKIN);
-    assert.ok(NESTS.has(full.ids()[1]), 'the claw is still traded');
-    assert.equal(full.ids().filter((id) => NESTS.has(id)).length, 1);
-    assert.deepEqual(full.messages, ["You don't have enough inventory space."]);
+    assert.equal(full.ids().filter((id) => id === SEED_NEST).length, 4);
+    const box = full.items.find((item) => item?.getId() === 12793);
+    assert.equal(box.getMetaValue('nest-box-count'), 2);
+    assert.deepEqual(full.messages, []);
+    t.mock.restoreAll();
 });
 
 test('nests roll 72% seeds, 20% ring, 8% empty', (t) => {

@@ -1,27 +1,25 @@
-// TODO: base implementation — "Crimson kisten" is not in our cache/ItemIdentifiers, so this does not register yet. Ported from xrsps-typescript; untested.
-// TODO: special attack animation/graphic ids not found; skipped.
+// Brutal Swing (Wiki: Crimson kisten). 50% energy, four crush accuracy rolls, one hit.
+// 1 roll: 70-110% of the max hit. Each further roll adds 20% to both ends. All four
+// rolls landing lowers the max hit by 1. A guaranteed hit counts as all four rolls.
 module.exports = function registerCrimsonKistenSpecialAttack(api) {
-  const { CombatSpecial, MeleeCombatMethod } = api.core;
-
-  const ITEM_IDS = []; // TODO: add the id once the item exists in our cache.
-  if (ITEM_IDS.length === 0) {
-    return;
-  }
+  const { Animation, CacheDefinitions, CombatSpecial, ItemIdentifiers, MeleeCombatMethod } = api.core;
 
   const DRAIN = 50;
   const CRUSH_BONUS_INDEX = 2;
   const ACCURACY_ROLLS = 4;
+  const sequence = CacheDefinitions.getSeqId("HUMAN_WEAPONS_CRIMSON_KISTEN_SPECIAL");
+  const ANIMATION = sequence == null ? null : new Animation(sequence);
 
   class CrimsonKistenCombatMethod extends MeleeCombatMethod {
-    start(character, target) {
+    start(character) {
       CombatSpecial.drain(character, DRAIN);
-      super.start(character, target);
+      if (ANIMATION) character.performAnimation(ANIMATION);
     }
   }
 
   api.registerCombatSpecial({
     id: "crimson_kisten",
-    itemIds: ITEM_IDS,
+    itemIds: [ItemIdentifiers.CRIMSON_KISTEN],
     drainAmount: DRAIN,
     strengthMultiplier: 1,
     accuracyMultiplier: 1,

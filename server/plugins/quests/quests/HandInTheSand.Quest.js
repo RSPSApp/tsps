@@ -26,8 +26,10 @@
  * This quest claims the bell only on its Quest Helper bell steps and hands the
  * shared entry point over to Zogre while Zogre still needs it (the bell for
  * its evidence conversation, Zavistic for its evidence hand-in).
- * Gaps: Bert's post-quest daily 84-bucket sand delivery and the Wizards' Guild
- * shop unlock are not reproduced; whether the door must be open for the lens is
+ * Bert's post-quest talk delivers 84 buckets of sand to the bank, once each UTC day,
+ * or refuses when the bank has no room or the player is an Ultimate Ironman. The Elite
+ * Ardougne automatic drop-off is not done: the login line was not captured. The Wizards'
+ * Guild shop unlock is not reproduced. Whether the door must be open for the lens is
  * not checked (Ours: the lens is always used from the doorway tile).
  */
 module.exports = function registerHandInTheSandQuest(api) {
@@ -37,6 +39,12 @@ module.exports = function registerHandInTheSandQuest(api) {
   const { createWizardsGuildBell } = require("../WizardsGuildBell");
 
   const PAGE = "The Hand in the Sand";
+  const SAND_INTRO = "hand-in-the-sand:sand-intro";
+  const SAND_ENABLED = "hand-in-the-sand:sand-enabled";
+  const SAND_DAY = "hand-in-the-sand:sand-day";
+  const SAND_AMOUNT = 84;
+  const SAND_INTRO_MESSAGE = "Z7jI9d";
+  const SAND_DELIVERED = new Set(["El6Gyq", "rr-DHH", "m0y1pD"]);
 
   const ZAVISTIC_NPC_ID = NpcIdentifiers.ZAVISTIC_RARVE;
   const GUARD_CAPTAIN_NPC_ID = NpcIdentifiers.GUARD_CAPTAIN;
@@ -568,7 +576,13 @@ module.exports = function registerHandInTheSandQuest(api) {
 
   function bertVariant(player) {
     const stage = quest.getStage(player);
-    if (stage >= STAGE_COMPLETE) return null;
+    if (stage >= STAGE_COMPLETE) {
+      if (player.getAttribute(SAND_INTRO) !== true) return "after-the-hand-in-the-sand";
+      if (player.getAttribute(SAND_ENABLED) === false) {
+        return "subsequent-times-following-completion-of-the-hand-in-the-sand-if-sand-deliveries-are-disabled";
+      }
+      return "subsequent-times-following-completion-of-the-hand-in-the-sand";
+    }
     if (stage >= STAGE_DELIVER_SCROLL) return "returning-to-bert-with-his-original-rota-talking-afterwards";
     if (stage >= STAGE_CONFRONT_BERT) return "returning-to-bert-with-his-original-rota";
     if (stage >= STAGE_VISIT_SANDY) return "getting-bert-s-rota-talking-to-bert-afterwards";
@@ -771,7 +785,52 @@ module.exports = function registerHandInTheSandQuest(api) {
         !has(BUCKET_OF_SAND)
       );
     }
+    if (value.includes("space for the sand")) {
+      const open = !sandClaimed(player);
+      const fits = sandFits(player);
+      if (value.includes("no space") || value.includes("ultimate ironman")) return open && !fits;
+      return open && fits;
+    }
+    if (value.includes("already claimed their sand")) return sandClaimed(player);
+    if (value.includes("elite ardougne diary")) return eliteArdougne(player);
     return null;
+  }
+
+  function sandDay() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function sandClaimed(player) {
+    return player.getAttribute(SAND_DAY) === sandDay();
+  }
+
+  /** One bank tab that can take 84 buckets, or none. An Ultimate Ironman has no bank. */
+  function sandBank(player) {
+    if (player.getAttribute?.("ironman:mode") === "ultimate") return null;
+    const banks = player.getBanks?.() ?? [];
+    return banks.find((bank) => bank?.getAmount?.(BUCKET_OF_SAND) > 0)
+      ?? banks.find((bank) => (bank?.getFreeSlots?.() ?? 0) > 0)
+      ?? null;
+  }
+
+  function sandFits(player) {
+    return sandBank(player) != null;
+  }
+
+  function eliteArdougne(player) {
+    const request = { player, diary: "ardougne", tier: "elite", complete: false };
+    api.emitCustomEvent("diary:is-complete", request);
+    return request.complete === true;
+  }
+
+  function deliverSand(player) {
+    if (sandClaimed(player)) return false;
+    const bank = sandBank(player);
+    if (!bank) return false;
+    bank.adds(BUCKET_OF_SAND, SAND_AMOUNT);
+    bank.refreshItems?.();
+    player.setAttribute(SAND_DAY, sandDay());
+    return true;
   }
 
   /** One roll per pickpocket attempt, read by both of the page's outcome conditions. */
@@ -823,6 +882,14 @@ module.exports = function registerHandInTheSandQuest(api) {
   function handleMessage(event) {
     const { player, stepId } = event;
     presentBox(event);
+    if (stepId === SAND_INTRO_MESSAGE) {
+      player.setAttribute(SAND_INTRO, true);
+      return;
+    }
+    if (SAND_DELIVERED.has(stepId)) {
+      deliverSand(player);
+      return;
+    }
     if (stepId === HAND_GIVEN_MESSAGE) {
       // t7273: the stage, the three question varbits and the hand on the continue of Bert's "Nae".
       if (quest.getStage(player) < STAGE_INVESTIGATE_HAND) {
@@ -1108,6 +1175,18 @@ module.exports = function registerHandInTheSandQuest(api) {
           if (!held(player, BOTTLED_WATER)) player.getInventory().adds(BOTTLED_WATER, 1);
         };
       }
+      return;
+    }
+    if (BERT_NPC_IDS.has(npcId) && text === "Thanks for the sand Bert!") {
+      deliverSand(player);
+      return;
+    }
+    if (BERT_NPC_IDS.has(npcId) && text === "I no longer want sand deliveries.") {
+      player.setAttribute(SAND_ENABLED, false);
+      return;
+    }
+    if (BERT_NPC_IDS.has(npcId) && text === "I'd like daily sand deliveries again.") {
+      player.setAttribute(SAND_ENABLED, true);
       return;
     }
     if (BERT_NPC_IDS.has(npcId) && String(text).startsWith("I be hopin' tha search")) {
@@ -1499,6 +1578,10 @@ module.exports = function registerHandInTheSandQuest(api) {
     buildJournal,
     onReward: grantReward,
   });
+
+  api.persistAttribute(SAND_INTRO, false);
+  api.persistAttribute(SAND_ENABLED, true);
+  api.persistAttribute(SAND_DAY, "");
 
   api.onNpcDialogueVariant(selectVariant);
   api.onCustomEvent("hand-in-the-sand:betty-page", answerBettyPage);

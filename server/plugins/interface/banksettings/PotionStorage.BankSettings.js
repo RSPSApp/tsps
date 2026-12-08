@@ -32,8 +32,11 @@
  * - Free-to-play worlds (Wiki: Potion storage): withdraws work, deposits don't: "You may only deposit
  *   into your potion store on a members world.". Away from the storage the bank takes them as usual.
  *
- * Not built: the deposit box, the Deposit inventory keybind packet (it skips the widget click),
- * potion storage in bank searches and presets.
+ * The deposit box and the Deposit inventory keybind (a bulk deposit, so it skips the widget
+ * click) use the same routing. A bank search lists the stored potions and the vials, and
+ * withdrawing one of those takes it from here. The bank side panel, opened with the bank, is
+ * the chugging barrel's loadout screen (bank_viewcontainer 5). Loading one takes doses from
+ * here when this tab is the storage that fill is allowed to use.
  */
 const DATA = require("./data/potion-storage.json");
 
@@ -110,6 +113,7 @@ function lookup() {
     currentTab: CacheDefinitions.getVarbitId("bank_currenttab"),
     unlocked: CacheDefinitions.getVarbitId("mm_potion_storage_unlocked"),
     depositSetting: CacheDefinitions.getVarbitId("bank_depositpotion"),
+    depositBox: CacheDefinitions.getInterfaceId("bank_depositbox"),
     vial: core.ItemIdentifiers.VIAL,
     vialNote: core.ItemDefinition.forId(core.ItemIdentifiers.VIAL).getNoteId(),
   };
@@ -181,6 +185,19 @@ function sendFavourites(player, saved) {
   lookup().favouriteVarps.forEach((varp, i) => sender.sendConfig(varp, saved.favourites[i] > 0 ? saved.favourites[i] : -1));
 }
 
+/** Doses moved into a chugging barrel. The vials stay; the barrel does not hold them. */
+function takeDoses(player, itemId, count) {
+  if (!unlocked(player) || !(count > 0)) return 0;
+  const found = lookup().byObj.get(itemId);
+  if (!found) return 0;
+  const [entry] = found;
+  const taken = Math.min(count, dosesOf(player, entry));
+  if (!taken) return 0;
+  setDoses(player, entry, dosesOf(player, entry) - taken);
+  refreshSearch(player);
+  return taken;
+}
+
 function setDoses(player, entry, doses) {
   const saved = writable(player);
   if (doses > 0) saved.doses[entry.doses] = doses;
@@ -207,10 +224,19 @@ function membersDeposit(player) {
   return false;
 }
 
-/** Whether deposits go here: the storage tab open, or the bank setting on. */
+const depositBoxOpen = (player) => player.getInterfaceId?.() === lookup().depositBox;
+
+/** Whether deposits go here: the storage tab open, or the bank setting on, including a deposit box. */
 function routing(player) {
-  if (!unlocked(player) || !core.Bank.isOpen(player)) return false;
-  return viewing.has(player) || player.getPacketSender().getVarbit(lookup().depositSetting) === 1;
+  if (!unlocked(player)) return false;
+  const setting = player.getPacketSender().getVarbit(lookup().depositSetting) === 1;
+  if (core.Bank.isOpen(player)) return viewing.has(player) || setting;
+  return depositBoxOpen(player) && setting;
+}
+
+function storableId(id) {
+  const known = lookup();
+  return id === known.vial || id === known.vialNote || known.byObj.has(id);
 }
 
 function openStorage(player) {
@@ -255,6 +281,7 @@ function store(player, slot, count) {
   }
   setVials(player, storage(player).vials + taken);
   inventory.refreshItems();
+  if (player.isSearchingBank?.()) refreshSearch(player);
   return true;
 }
 
@@ -443,6 +470,105 @@ function widgetAction(event) {
   if (pending && player.getEnteredAmountAction?.() === pending) player.getPacketSender().abortInputPrompt();
 }
 
+/** One members-world line for a bulk deposit, not one per potion. */
+const membersTold = new WeakSet();
+
+function sayMembersOnce(player) {
+  if (membersTold.has(player)) return;
+  membersTold.add(player);
+  player.sendMessage(TEXT.membersOnly);
+  queueMicrotask(() => membersTold.delete(player));
+}
+
+/**
+ * A bulk deposit (Deposit inventory, its keybind, the deposit box's Deposit inventory). Locked
+ * slots stay for the lock check. A scripted empty-all still comes through here: the setting
+ * applies, and emptyAll already bypasses the locks.
+ */
+function divertDeposit(event) {
+  if (!event.bulk || !event.player || event.container !== event.player.getInventory?.()) return;
+  if (!routing(event.player)) return;
+  const id = event.item?.getId?.();
+  if (!storableId(id)) return;
+  if (!event.emptyAll && lockedSlot(event.player, event.slot)) return;
+  if (!core.WorldDefinition.isMembersWorld()) {
+    if (viewing.has(event.player)) {
+      sayMembersOnce(event.player);
+      event.allow = false;
+    }
+    return;
+  }
+  if (store(event.player, event.slot, event.item.getAmount())) event.allow = false;
+}
+
+/** "bank:deposit-box-item": one deposit-box click, for the amount asked, not the whole stack. */
+function depositBoxItem(event) {
+  if (event.handled || !event.player || !depositBoxOpen(event.player) || !routing(event.player)) return;
+  if (!storableId(event.itemId) || !core.WorldDefinition.isMembersWorld()) return;
+  if (store(event.player, event.slot, event.amount)) event.handled = true;
+}
+
+const SEARCH_META = "potionStorage";
+
+function clearSearchPhantoms(player) {
+  const bank = player.getBank(core.Bank.BANK_SEARCH_TAB_INDEX);
+  for (const item of bank.getItems()) {
+    if (item?.getMetaValue?.(SEARCH_META) == null) continue;
+    item.setId(-1);
+    item.setAmount(0);
+    item.setMeta(null);
+  }
+}
+
+/** "bank:searched": one stack per stored potion, at its withdraw size, plus the vials. */
+function showInSearch({ player }) {
+  if (!player || !unlocked(player) || !player.isSearchingBank?.()) return;
+  clearSearchPhantoms(player);
+  const { Bank, Item } = core;
+  const known = lookup();
+  for (const entry of known.entries) {
+    const size = sizeOf(player, entry);
+    const obj = entry.doseObjs.get(size);
+    const count = Math.floor(dosesOf(player, entry) / size);
+    if (!Number.isInteger(obj) || count <= 0) continue;
+    Bank.addToBankSearch(player, new Item(obj, count).setMetaValue(SEARCH_META, entry.index), false);
+  }
+  const vials = storage(player).vials;
+  if (vials > 0) Bank.addToBankSearch(player, new Item(known.vial, vials).setMetaValue(SEARCH_META, "vials"), false);
+}
+
+function refreshSearch(player) {
+  if (!player.isSearchingBank?.()) return;
+  showInSearch({ player });
+  player.getBank(core.Bank.BANK_SEARCH_TAB_INDEX).refreshItems();
+}
+
+/** A search result marked as storage: withdraw from here, not from a bank tab. */
+function searchOp(event) {
+  const marker = event.item?.getMetaValue?.(SEARCH_META);
+  if (marker == null || !event.player?.isSearchingBank?.()) return;
+  event.handled = true;
+  const { player, op } = event;
+  if (marker === "vials") {
+    const vials = storage(player).vials;
+    withdrawRequest(player, op, vials, vials, (amount) => {
+      withdrawVials(player, amount);
+      refreshSearch(player);
+    });
+    return;
+  }
+  const entry = lookup().entries[marker];
+  if (!entry) return;
+  const size = sizeOf(player, entry);
+  const possible = Math.floor(dosesOf(player, entry) / size);
+  const noted = player.withdrawAsNote() && entry.notes.has(size);
+  const all = noted ? Math.max(1, storage(player).vials) : player.getInventory().capacity();
+  withdrawRequest(player, op, all, possible, (amount) => {
+    withdrawPotions(player, entry, amount);
+    refreshSearch(player);
+  });
+}
+
 function bankOpened({ player }) {
   viewing.delete(player);
 }
@@ -462,8 +588,12 @@ function attach(pluginApi) {
   api.onPlayerLogin(login);
   api.onCustomEvent("player:widget-action", widgetAction);
   api.onCustomEvent(core.Bank.INVENTORY_OP_EVENT, depositOp);
+  api.onCustomEvent(core.Bank.ITEM_OP_EVENT, searchOp);
   api.onCustomEvent(core.Bank.OPENED_EVENT, bankOpened);
   api.onCustomEvent(core.Bank.INTERFACE_OPENED_EVENT, interfaceOpened);
+  api.onCustomEvent("bank:searched", showInSearch);
+  api.onCustomEvent("bank:deposit-box-item", depositBoxItem);
+  api.onCanBankItem(divertDeposit);
 }
 
-module.exports = { attach, storage, store, withdrawPotions, withdrawVials, itemsClick, widgetAction, depositOp, TEXT, STORAGE_ATTRIBUTE, viewing };
+module.exports = { attach, storage, store, takeDoses, withdrawPotions, withdrawVials, itemsClick, widgetAction, depositOp, divertDeposit, depositBoxItem, showInSearch, searchOp, TEXT, STORAGE_ATTRIBUTE, viewing };

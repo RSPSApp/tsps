@@ -10,13 +10,6 @@
  *   on their own roll, not the charges (Wiki). When the bowl runs dry a blessed jug carried
  *   refills it.
  * - Check: the charges left, in our own words (no recording or Wiki text).
- * - Soul shards (Wiki: Soul shard; a Demonic Pacts League item): 550 Prayer experience a 100,
- *   at 30 Prayer, with no wine. Ours (no recording): Sacrifice takes them when there are no
- *   blessed bone shards to burn the wine on, and Fill does when there is no blessed jug, as does
- *   using them on the bowl. Up to 100 an action at 5.5 experience each, at the blessed shards'
- *   pace, animation and sound, with no Prayer points, charges or Zealot's robes. One kind of
- *   shard an action loop: when its stack runs out the loop stops, and the next Sacrifice takes
- *   the other.
  *
  * The bowl is a multiloc on the charge: empty (Fill) at 0, full (Sacrifice, Check) above. The
  * charge and kind are saved and sent again at login.
@@ -151,33 +144,6 @@ function offered(player, experience) {
   player.getPacketSender().sendSound(DATA.bowl.sacrifice.sound, 1, 0);
 }
 
-/** One soul shard offering; false once they have run out (with its message box). */
-function sacrificeSoulShards(player) {
-  const core = Common.core();
-  const { soulShard } = Common.resolved();
-  const inventory = player.getInventory();
-  const held = inventory.getAmount(soulShard);
-  if (held <= 0) {
-    Common.messageBox(player, Common.text("noSoulShards"));
-    return false;
-  }
-  lastSacrifice.set(player, core.World.getProcessCycle());
-  const count = Math.min(DATA.bowl.shardsPerAction, held);
-  inventory.deleteNumber(soulShard, count);
-  offered(player, count * DATA.bowl.soulShards.xpPerShard);
-  if (inventory.getAmount(soulShard) > 0) return true;
-  Common.messageBox(player, Common.text("noSoulShards"));
-  return false;
-}
-
-/** What Sacrifice offers: the blessed bone shards while the bowl has wine for them, else the soul shards. */
-function offering(player) {
-  const { shard, soulShard } = Common.resolved();
-  const inventory = player.getInventory();
-  const blessed = charge(player) > 0 && inventory.getAmount(shard) > 0;
-  return !blessed && inventory.getAmount(soulShard) > 0 ? sacrificeSoulShards : sacrifice;
-}
-
 /** Sacrifices every few ticks from the next one, keyed to the player so a walk or click stops it. */
 function keepSacrificing(player, offer = sacrifice) {
   const core = Common.core();
@@ -206,7 +172,6 @@ function levelTooLow(player) {
   return true;
 }
 
-/** Sacrifice: one offering now (unless one was made this tick), then the loop from here. */
 /** Starts `offer` now (at most once a tick) and every few ticks after. */
 function startSacrificing(player, offer) {
   const core = Common.core();
@@ -219,25 +184,13 @@ function startSacrificing(player, offer) {
 
 function sacrificeOption({ player }) {
   if (levelTooLow(player)) return true;
-  startSacrificing(player, offering(player));
+  startSacrificing(player, sacrifice);
   return true;
-}
-
-/** Soul shards used on the bowl, full or empty. */
-function useOnBowl(event) {
-  const { soulShard, bowlLocs } = Common.resolved();
-  if (event.handled || event.itemId !== soulShard || !bowlLocs.has(event.objectId)) return;
-  event.handled = true;
-  if (!levelTooLow(event.player)) startSacrificing(event.player, sacrificeSoulShards);
 }
 
 function fill({ player }) {
   if (levelTooLow(player)) return true;
   const jug = blessedJug(player);
-  if (!jug && player.getInventory().getAmount(Common.resolved().soulShard) > 0) {
-    startSacrificing(player, sacrificeSoulShards);
-    return true;
-  }
   if (!jug) {
     Common.messageBox(player, Common.text("noWineToFill"));
     return true;
@@ -269,7 +222,6 @@ function attach(api) {
   api.persistAttribute(CHARGE_ATTRIBUTE, 0);
   api.persistAttribute(WINE_TYPE_ATTRIBUTE, 0);
   api.onObjectInteraction("Libation bowl", { Fill: fill, Sacrifice: sacrificeOption, Check: check });
-  api.onItemOnObject(useOnBowl, { noted: false });
   api.onPlayerLogin(login);
   api.onCustomEvent("level-up:popup-opened", pauseSacrificing);
 }
@@ -278,5 +230,5 @@ module.exports = {
   attach,
   CHARGE_ATTRIBUTE,
   WINE_TYPE_ATTRIBUTE,
-  _test: { sacrifice, sacrificeSoulShards, savedShards, blessedJug, sessions, FILL_BOX },
+  _test: { sacrifice, savedShards, blessedJug, sessions, FILL_BOX },
 };

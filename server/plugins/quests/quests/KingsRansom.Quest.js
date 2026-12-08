@@ -52,7 +52,9 @@
  *  - Evidence items are presented by menu choice and not consumed. The scrap
  *    paper has no static ground spawn, so it is registered per player in the
  *    dining room (the address form has one already).
- *  - No Knight Waves training grounds, no Chivalry/Piety unlock.
+ *  - The Knight Waves start from the Camelot squire once the quest is done, and
+ *    Chivalry and Piety follow the eight knights. Telekinetic Grab, the Mastermind
+ *    interface, and the trial witnesses are still not here.
  */
 module.exports = function registerKingsRansomQuest(api) {
   const {

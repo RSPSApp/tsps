@@ -609,7 +609,8 @@ function sendBoostDrainTimer({ player, remaining: restoreLeft }) {
   const graceStretch = !preserve && !stretched && warmAt > 0 && nextDecayAt > now && nextDecayAt - warmAt < PRESERVE_TURN_OFF_GRACE_MS;
   // A cycle ending this tick, before the decay has run, that Preserve is about to stretch.
   const stretchesNow = !stretched && nextDecayAt > 0 && nextDecayAt <= now && preserveStretchesCycle(player, now, nextDecayAt);
-  const period = preserve || stretched || graceStretch || stretchesNow ? PRESERVE_DECAY_TICKS : BOOST_DECAY_TICKS;
+  const longer = longerBoosts(player);
+  const period = preserve || stretched || graceStretch || stretchesNow || longer ? PRESERVE_DECAY_TICKS : BOOST_DECAY_TICKS;
   // An area holding boosts (Rogues' Den) pauses the cycle: nothing is draining there.
   const pause = { player, allowed: true };
   pluginApi.emitCustomEvent("stats:boost-decay", pause);
@@ -677,8 +678,16 @@ function notePreserveWarm(player, now) {
  * `cycleEnd`, as the drain timer counts them, though the tick processing it may come a little after;
  * a Preserve warm after that end (a cycle held by an area) counts from now.
  */
+/** Berserker answers `prayer:longer-boosts` with `longer`: the same 90-second cycle as Preserve. */
+function longerBoosts(player) {
+  const request = { player, longer: false };
+  pluginApi.emitCustomEvent("prayer:longer-boosts", request);
+  return request.longer === true;
+}
+
 function preserveStretchesCycle(player, now, cycleEnd) {
   if (player.getAttribute(ATTR_BOOST_CYCLE_PRESERVED)) return false;
+  if (longerBoosts(player)) return true;
   if (preserveWarm(player, now)) return true;
   const warmAt = Number(player.getAttribute(ATTR_PRESERVE_WARM_AT));
   if (!(warmAt > 0)) return false;
@@ -1911,7 +1920,8 @@ registerPotion({
 
 // ---------------------------------------------------------------- barbarian mixes of the potions above
 // Wiki (Barbarian Training's mix table): a mix drinks as its potion and heals 3 or 6 per dose.
-// Relicym's and magic essence mixes are left out; their mix effects are not implemented.
+// Relicym's mix drinks as the balm and heals 3. Magic essence has no drink of its own; the mix
+// page says Magic +3, and the same table says that mix heals 6.
 
 /** A mix drinking as the registered potion `potionName` (or `effect`), healing `healAmount` per dose. */
 function registerMix(name, potionName, healAmount, twoDose, oneDose, effect) {
@@ -1932,6 +1942,7 @@ function registerMix(name, potionName, healAmount, twoDose, oneDose, effect) {
 const zamorakMix = (player) => applyZamorakBrew(player, (hp) => Math.floor((hp - 1) / 8));
 
 for (const [name, potionName, healAmount, key, effect] of [
+  ["Relicym's mix", "Relicym's balm", 3, "RELICYMS_MIX"],
   ["Attack mix", "Attack potion", 3, "ATTACK_MIX"],
   ["Strength mix", "Strength potion", 3, "STRENGTH_MIX"],
   ["Energy mix", "Energy potion", 3, "ENERGY_MIX"],
@@ -1949,6 +1960,14 @@ for (const [name, potionName, healAmount, key, effect] of [
   ["Zamorak mix", "Zamorak brew", 6, "ZAMORAK_MIX", zamorakMix],
   ["Ancient mix", "Ancient brew", 6, "ANCIENT_MIX"],
 ]) registerMix(name, potionName, healAmount, `${key}_2_`, `${key}_1_`, effect);
+
+// Wiki (Magic essence mix): Magic +3. The mix table's heal for it is 6.
+registerPotion({
+  name: "Magic essence mix",
+  chains: [doseChain("MAGIC_ESSENCE_MIX_2_", "MAGIC_ESSENCE_MIX_1_")],
+  requiresFoodPermission: true,
+  effect: applyMix((player) => boostSkill(player, Skill.MAGIC, 3, 0), 6),
+});
 
 // ---------------------------------------------------------------- Chambers of Xeric gourd potions
 // Not on the Wiki (to check against a capture): the boosts by strength (weak / normal / strong). Wiki:
@@ -2516,7 +2535,10 @@ function emptyVessel(event) {
   const { CacheDefinitions, Item } = pluginApi.core;
   if (CacheDefinitions.getItem(itemId)?.inventoryActions?.[clickType - 1] !== "Empty") return;
   const family = doseFamily(itemId);
+  const mix = POTION_BY_ITEM_ID.get(itemId);
+  // A two-dose barbarian mix is not in the four-dose enum, so Empty uses the vial the drink already leaves.
   const empty = family && family.doses >= 1 ? family.byDose[0]
+    : mix && mix.doses >= 1 && mix.potion.emptyItemId > 0 ? mix.potion.emptyItemId
     : EMPTYABLE_VIALS.some((name) => CacheDefinitions.getObjId(name) === itemId) ? CacheDefinitions.getObjId("vial_empty") : -1;
   const inventory = player.getInventory();
   if (empty <= 0 || inventory.getItems()[slot]?.getId() !== itemId) return;

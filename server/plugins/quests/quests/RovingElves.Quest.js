@@ -30,9 +30,12 @@
  *    pebble (item on the tombstone) and the quest started.
  *  - The Waterfall Dungeon travel (raft/rope/doors) is not modelled, matching the
  *    Waterfall Quest plugin; the seed is planted in place in the throne room.
- *  - Ilfeen's post-quest crystal chant and Islwyn's 750k/900k bow/shield sales
- *    are not implemented; her post-quest first conversation plays from this page,
- *    later ones continue on the "Ilfeen" page.
+ *  - Ilfeen's first chant is implemented: a crystal weapon seed and 750,000 coins
+ *    become a new crystal shield, or 900,000 coins a new crystal bow, on the
+ *    hand-over lines. Islwyn sells a new bow for 900,000 coins and a new shield
+ *    for 750,000 after the quest. Later, cheaper chants are not done.
+ *    Her post-quest first conversation plays from this page, and later ones
+ *    continue on the "Ilfeen" page.
  *  - Talking to a player who has not completed Regicide has no Roving Elves
  *    variant (the NPCs are not spawned for them).
  */
@@ -78,6 +81,17 @@ module.exports = function registerRovingElvesQuest(api) {
   const SPADE_ITEM_ID = ItemIdentifiers.SPADE; // 952
   const NEW_CRYSTAL_BOW_ITEM_ID = ItemIdentifiers.NEW_CRYSTAL_BOW; // 4212
   const NEW_CRYSTAL_SHIELD_ITEM_ID = ItemIdentifiers.NEW_CRYSTAL_SHIELD; // 4224
+  const CRYSTAL_WEAPON_SEED_ITEM_ID = ItemIdentifiers.CRYSTAL_WEAPON_SEED; // 4207
+  const SHIELD_CHANT_COINS = 750000;
+  const BOW_CHANT_COINS = 900000;
+  const ILFEEN_SHIELD_MESSAGE_ID = "ZOi9-g";
+  const ILFEEN_BOW_MESSAGE_ID = "znTePM";
+  const ISLWYN_BOW_SHORT_ID = "O6VKT9";
+  const ISLWYN_BOW_ENOUGH_ID = "NUMf7_";
+  const ISLWYN_SHIELD_SHORT_ID = "ez50aD";
+  const ISLWYN_SHIELD_ENOUGH_ID = "aAnbWx";
+  const ISLWYN_BOW_MESSAGE_ID = "A7lh6M";
+  const ISLWYN_SHIELD_MESSAGE_ID = "KfYNb9";
   const STRENGTH_XP = 10000; // cache row 122 stat_xp_awarded [2, 100000]
 
   const GLARIALS_TOMBSTONE_OBJECT_ID = ObjectIdentifiers.GLARIALS_TOMBSTONE; // 1992
@@ -274,11 +288,20 @@ module.exports = function registerRovingElvesQuest(api) {
   }
 
   /** Prose conditions on the Roving Elves/Ilfeen pages this plugin owns. */
-  function answerCondition({ npcId, player, text }) {
+  function answerCondition({ npcId, player, text, stepId }) {
     if (!player || !OWNED_NPC_IDS.has(npcId)) return null;
     const value = String(text).toLowerCase();
     if (value.includes("inventory space")) return player.getInventory().isFull();
     if (value.includes("eyes of glouphrie")) return questComplete(player, "the_eyes_of_glouphrie");
+    if (ILFEEN_NPC_IDS.has(npcId) && (value.includes("with a crystal seed") || value.includes("has crystal seeds"))) {
+      return held(player, CRYSTAL_WEAPON_SEED_ITEM_ID);
+    }
+    if (ISLWYN_NPC_IDS.has(npcId)) {
+      if (stepId === ISLWYN_BOW_SHORT_ID) return !held(player, ItemIdentifiers.COINS, BOW_CHANT_COINS);
+      if (stepId === ISLWYN_BOW_ENOUGH_ID) return held(player, ItemIdentifiers.COINS, BOW_CHANT_COINS);
+      if (stepId === ISLWYN_SHIELD_SHORT_ID) return !held(player, ItemIdentifiers.COINS, SHIELD_CHANT_COINS);
+      if (stepId === ISLWYN_SHIELD_ENOUGH_ID) return held(player, ItemIdentifiers.COINS, SHIELD_CHANT_COINS);
+    }
     const mourningStart = canProceedToMourningsEnd(player);
     if (value.includes("without the requirements for mourning")) return !mourningStart;
     if (value.includes("with the requirements for mourning")) return mourningStart;
@@ -318,6 +341,31 @@ module.exports = function registerRovingElvesQuest(api) {
     }
     if (stepId === RECEIVE_REPLACEMENT_MESSAGE_ID) {
       if (!hasEnchantedSeed(player)) give(player, ENCHANTED_SEED_ITEM_ID, 1);
+      return;
+    }
+    if (stepId === ISLWYN_BOW_MESSAGE_ID || stepId === ISLWYN_SHIELD_MESSAGE_ID) {
+      if (!ISLWYN_NPC_IDS.has(npcId)) return;
+      const coins = stepId === ISLWYN_BOW_MESSAGE_ID ? BOW_CHANT_COINS : SHIELD_CHANT_COINS;
+      const reward = stepId === ISLWYN_BOW_MESSAGE_ID ? NEW_CRYSTAL_BOW_ITEM_ID : NEW_CRYSTAL_SHIELD_ITEM_ID;
+      if (player.getInventory().isFull() || !held(player, ItemIdentifiers.COINS, coins)) {
+        event.end = true;
+        return;
+      }
+      take(player, ItemIdentifiers.COINS, coins);
+      give(player, reward, 1);
+      return;
+    }
+    if (stepId === ILFEEN_SHIELD_MESSAGE_ID || stepId === ILFEEN_BOW_MESSAGE_ID) {
+      if (!ILFEEN_NPC_IDS.has(npcId)) return;
+      const coins = stepId === ILFEEN_SHIELD_MESSAGE_ID ? SHIELD_CHANT_COINS : BOW_CHANT_COINS;
+      const reward = stepId === ILFEEN_SHIELD_MESSAGE_ID ? NEW_CRYSTAL_SHIELD_ITEM_ID : NEW_CRYSTAL_BOW_ITEM_ID;
+      if (!held(player, CRYSTAL_WEAPON_SEED_ITEM_ID) || !held(player, ItemIdentifiers.COINS, coins)) {
+        event.end = true;
+        return;
+      }
+      take(player, ItemIdentifiers.COINS, coins);
+      take(player, CRYSTAL_WEAPON_SEED_ITEM_ID, 1);
+      give(player, reward, 1);
       return;
     }
     if (stepId === COMPLETE_ACTION_ID) {

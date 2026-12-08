@@ -20,7 +20,8 @@
  * Lumbridge.
  *
  * Camelot is granted by the Knight Waves Training Ground ("respawn-point:grant" { player, key,
- * set }, which also unlocks it); Merlin's change-back dialogue is not built yet. The Respawn
+ * set }, which also unlocks it). Merlin's "You have chosen...sensibly." sets it back, and
+ * "I have done as you asked. Your presence will be missed here." returns the player to Lumbridge. The Respawn
  * Teleport spell is separate.
  */
 const fs = require("fs");

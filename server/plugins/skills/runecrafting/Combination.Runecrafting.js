@@ -21,12 +21,15 @@
  * real runes; the stacks are taken slot by slot.
  *
  * Not done: guardian essence and Twisted extract
- * recipes; the Binding necklace's Check and Destroy options (the Wiki: Check gives the uses left, Destroy restores
- * the next to 16); runic extracts; the Aether rune.
+ * recipes; the Binding necklace's Check line (no capture or Wiki sentence for the uses left); runic extracts; the Aether rune.
+ * Destroy uses the Wiki item page: "This will destroy your necklace along with any charges on it. Are you sure?"
+ * Yes removes that necklace and restores the next one, including one already worn, to 16 uses. Dropping, selling or
+ * alching does not.
  */
 
 const NECKLACE_ATTRIBUTE = "runecrafting:binding-necklace";
 const NECKLACE_USES = 16;
+const DESTROY_QUESTION = "This will destroy your necklace along with any charges on it. Are you sure?";
 const IMBUE_ATTRIBUTE = "lunar:magic-imbue-until";
 const SUCCESS_CHANCE = 0.5;
 const DAEYALT_XP_SCALE = 1.5;
@@ -95,6 +98,18 @@ function spent(inventory, slots, amount) {
     amount -= have;
   }
   return ids;
+}
+
+/** Destroy resets the shared charge store. Dropping or alching does not. */
+function destroyPrompt(prompt) {
+  if (prompt.item?.getId?.() !== core.ItemIdentifiers.BINDING_NECKLACE) return;
+  prompt.question = DESTROY_QUESTION;
+  prompt.warning = "";
+}
+
+function necklaceDestroyed({ player, itemId }) {
+  if (itemId !== core.ItemIdentifiers.BINDING_NECKLACE) return;
+  player.setAttribute(NECKLACE_ATTRIBUTE, undefined);
 }
 
 function useNecklace(player) {
@@ -205,6 +220,8 @@ function attach(pluginApi, essence) {
   TABLE = buildTable();
   api.persistAttribute(NECKLACE_ATTRIBUTE);
   api.onItemOnObject(combine, { noted: false });
+  api.onCustomEvent("destroy-item:prompt", destroyPrompt);
+  api.onCustomEvent("destroy-item:destroyed", necklaceDestroyed);
 }
 
 module.exports = { attach, NECKLACE_USES };

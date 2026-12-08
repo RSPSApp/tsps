@@ -3,6 +3,7 @@ import { vec2 } from "gl-matrix";
 import { TouchInputAdapter } from "./input/TouchInputAdapter";
 import type { TouchItemDrag } from "./input/TouchGestureRecognizer";
 import { ClientState } from "./ClientState";
+import { afkLogoutMinutes, minimenuLongPressMs } from "./settings/allSettingsClient";
 
 /**
  * OSRS internal key code mapping table.
@@ -357,11 +358,18 @@ export class InputManager {
         typeof performance !== "undefined" ? performance.now() : Date.now();
 
     /**
-     * Monotonic timestamp of last user input (mouse/key/touch/wheel), in ms.
+     * Monotonic timestamp of last user input (mouse/key/touch), in ms.
      * Used for CS2 `idletimer_get` (opcode 3328) which is based on real time, not frame count.
+     * The scroll wheel does not count: zooming with it does not postpone the logout.
      */
     private lastInputTimeMs: number =
         typeof performance !== "undefined" ? performance.now() : Date.now();
+    /** Device option 23. 5 minutes until the AFK logout row says otherwise. */
+    private idleLogoutMs = 300_000;
+    /** When the logout was requested, so a later frame does not ask again until new input. */
+    private idleLogoutAtMs = -1;
+    /** Fired once when the idle window reaches zero. */
+    onIdleLogout?: () => void;
 
     /** Accumulated wheel delta for current frame */
     wheelDeltaY: number = 0;
@@ -934,12 +942,22 @@ export class InputManager {
     }
 
     /**
-     * OSRS AFK logout window is 5 minutes (300s). CS2 scripts query remaining time in ms.
+     * Milliseconds left before the AFK logout. The row (device option 23) chooses 5 to 30 minutes.
      */
     getIdleLogoutRemainingMs(): number {
         const elapsed = Math.max(0, this.nowMs() - this.lastInputTimeMs);
-        const remaining = 300_000 - elapsed;
+        const remaining = this.idleLogoutMs - elapsed;
         return remaining > 0 ? remaining | 0 : 0;
+    }
+
+    /** The AFK logout row. A value outside 5, 10, 15, 20, 25 and 30 minutes stays at 5. */
+    setIdleLogoutMinutes(minutes: number): void {
+        this.idleLogoutMs = afkLogoutMinutes(minutes) * 60_000;
+    }
+
+    /** Minimenu long-press. 0 keeps the 450 ms hold. */
+    setMinimenuLongPressMs(ms: number): void {
+        this.touchAdapter.setConfig({ holdMs: minimenuLongPressMs(ms) });
     }
 
     private onGamepadConnected = (event: GamepadEvent) => {
@@ -1261,9 +1279,7 @@ export class InputManager {
     private onWheel = (event: WheelEvent) => {
         if (this.filterInput("mouseWheelMoved", event)) { event.preventDefault(); return; }
         event.preventDefault();
-        // mouse wheel input resets idle timer (prevents AFK logout while scrolling).
-        this.idleTime = 0;
-        this.lastInputTimeMs = this.nowMs();
+        // Zooming with the wheel does not reset the AFK logout timer.
         // Keyboard interface selection can park mouseX/Y on a focused control between
         // wheel events. A stationary physical cursor must still scroll the list beneath it.
         if (this.element && !this.isPointerLock() && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
@@ -1743,6 +1759,10 @@ export class InputManager {
 
         // Increment idle time
         this.idleTime++;
+        if (this.getIdleLogoutRemainingMs() === 0 && this.idleLogoutAtMs < this.lastInputTimeMs) {
+            this.idleLogoutAtMs = this.nowMs();
+            this.onIdleLogout?.();
+        }
     }
 
     /** @deprecated Use onFrameStart() for  */

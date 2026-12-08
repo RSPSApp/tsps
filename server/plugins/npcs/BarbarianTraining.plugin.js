@@ -231,6 +231,7 @@ function topicLines(player, npc, npcId, variant, optionText) {
   for (const step of option?.steps ?? []) {
     if (step?.type === "choice" || step?.type === "jump") break;
     if (typeof step?.player === "string") lines.push({ player: step.player });
+    else if (typeof step?.npc === "string") lines.push({ npc: step.npc });
     else if (step?.type === "line" && typeof step.text === "string") lines.push({ npc: step.text });
   }
   return lines;
@@ -326,6 +327,8 @@ function topics(player, talk) {
     if (current.spear < TOLD) list.push([TOPIC.spear, () => spearTopic(player, talk)]);
     else list.push([TOPIC.hasta, () => hastaTopic(player, talk)]);
   }
+  if (!hasNotes(player) && !player.getInventory().isFull()) list.push([NOTES_ASK, () => notesTopic(player, talk)]);
+  list.push([SPIRITS_ASK, () => spiritsTopic(player, talk)]);
   list.push([TOPIC.farming, () => {
     player.getPacketSender().sendInterfaceRemoval();
     // Farming's modules need the server core when loaded, so this is required on first use.
@@ -564,16 +567,46 @@ function herbloreDone(player, talk) {
 
 /**
  * rsprox recording 1529: carrying a Zamorakian spear, the greeting led to live's top-level menu.
- * Ours: only a player with something for the hastae service gets it; the rest of that menu (My
- * notes, the spirits) isn't here, so the others go straight to the training topics as before.
+ * A player with something for the hastae service gets that row. My notes is offered with a free
+ * slot and no book, and the spirits talk is always offered.
  */
+const NOTES_ASK = "Do you have anything for me?";
+const SPIRITS_ASK = "Could you tell me more of these spirits you continually refer to?";
+
+function hasNotes(player) {
+  const { MY_NOTES, MY_NOTES_2 } = core.ItemIdentifiers;
+  return player.getInventory().contains(MY_NOTES) || player.getInventory().contains(MY_NOTES_2);
+}
+
+function notesTopic(player, talk) {
+  if (!near(player, talk.npc) || hasNotes(player) || player.getInventory().isFull()) {
+    player.getPacketSender().sendInterfaceRemoval();
+    return;
+  }
+  const lines = topicLines(player, talk.npc, talk.npcId, "standard-dialogue", NOTES_ASK);
+  if (lines.length < 2) { player.getPacketSender().sendInterfaceRemoval(); return; }
+  play(player, talk.npcId, lines.slice(0, 2), () => {
+    if (!hasNotes(player) && !player.getInventory().isFull()) player.getInventory().adds(core.ItemIdentifiers.MY_NOTES, 1);
+    play(player, talk.npcId, lines.slice(2), () => afterTopic(player, talk));
+  });
+}
+
+function spiritsTopic(player, talk) {
+  if (!near(player, talk.npc)) { player.getPacketSender().sendInterfaceRemoval(); return; }
+  const lines = topicLines(player, talk.npc, talk.npcId, "standard-dialogue", SPIRITS_ASK);
+  if (!lines.length) { player.getPacketSender().sendInterfaceRemoval(); return; }
+  play(player, talk.npcId, lines, () => afterTopic(player, talk));
+}
+
 function opening(player, talk) {
   if (!hastae.offered(player).length) { menu(player, talk); return; }
-  ask(player, [
+  const options = [
     [TOPIC.training, () => menu(player, talk)],
     [Hastae.TEXT.top, () => hastae.topic(player, talk)],
-    [TOPIC.leave, () => play(player, talk.npcId, [{ player: TOPIC.leave }])],
-  ]);
+  ];
+  if (!hasNotes(player) && !player.getInventory().isFull()) options.push([NOTES_ASK, () => notesTopic(player, talk)]);
+  options.push([SPIRITS_ASK, () => spiritsTopic(player, talk)], [TOPIC.leave, () => play(player, talk.npcId, [{ player: TOPIC.leave }])]);
+  ask(player, options);
 }
 
 function talkToOtto(event) {
@@ -648,12 +681,18 @@ function completeForCommand(request) {
   request.completed.push("Barbarian Training");
 }
 
+/** "barbarian-training:firemaking-complete": true after Otto has been told the pyre ship is done. */
+function firemakingComplete(request) {
+  if (request?.player) request.complete = state(request.player).pyreShips === TOLD;
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
   api.persistAttribute(STATE_ATTRIBUTE, {});
   hastae = Hastae.createHastae(api, { play, ask, near, restricted, canConvertSpears, learnedHastae });
   api.onCustomEvent("quest:complete-all-miniquests", completeForCommand);
+  api.onCustomEvent("barbarian-training:firemaking-complete", firemakingComplete);
   api.onPlayerLogin(loggedIn);
   api.onBeforeNpcInteraction(talkToOtto);
   api.onCustomEvent("firemaking:success", madeBowFire);

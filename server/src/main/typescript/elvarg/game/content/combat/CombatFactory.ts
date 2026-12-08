@@ -56,6 +56,7 @@ import { PoisonType } from "../../task/impl/CombatPoisonEffect";
 import { CombatConstants } from "./CombatConstants";
 import { Wilderness } from "../wilderness/Wilderness";
 import { PluginManager } from "../../../plugins/PluginManager";
+import { resolveChatHighlights } from "../../../net/protocol/ClientProtocol";
 import type { PluginCanAttackDecision } from "../../../plugins/PluginTypes";
 import { applyIncomingDamageModifiers } from "./EquipmentEffects";
 import { ServerPerf } from "../../../util/ServerPerf";
@@ -1180,6 +1181,11 @@ export class CombatFactory {
             }
         }
 
+        // Before a special's own defence drain (the Bandos godsword): Umbra's Vow lands first.
+        if (damage > 0 && !(combatType == CombatType.MAGIC && !resolvedHit.isAccurate())) {
+            PluginManager.emitCustomEvent("prayer:hit-damage", { attacker, target, damage });
+        }
+
         // Don't apply magic splash damage from player casts.
         const magicSplash = combatType == CombatType.MAGIC && !resolvedHit.isAccurate();
         if (!(magicSplash && attacker.isPlayer())) {
@@ -1235,7 +1241,7 @@ export class CombatFactory {
                     const poisoned = CombatFactory.poisonEntity(
                         target,
                         poisonSeverity,
-                        poisonType === PoisonType.VENOM ? 2 : 1
+                        poisonType === PoisonType.VENOM ? 2 : 1,
                     );
                     // Fumus' Vow (Ruinous Powers): the poison's first hit lands at once, a fifth of its severity, when
                     // the poison took (Wiki: also on a re-poison over a lower severity).
@@ -1500,6 +1506,9 @@ export class CombatFactory {
     public static handleRecoil(player: Player, attacker: Mobile, damage: number) {
         if (!CombatFactory.canReceiveRecoil(attacker)) return;
         let returnDmg = CombatFactory.recoilDamage(damage);
+        const scaled = { player, damage: returnDmg };
+        PluginManager.emitCustomEvent("combat:recoil-amount", scaled);
+        if (Number.isFinite(scaled.damage)) returnDmg = Math.max(0, Math.floor(scaled.damage));
         if (returnDmg <= 0) {
             return;
         }
@@ -1917,6 +1926,7 @@ export class CombatFactory {
         // One switch-off sound, as before with Redemption alone, and not one more on the
         // same tick for every other prayer that was on.
         PrayerHandler.deactivatePrayers(player, false);
+        PluginManager.emitCustomEvent("prayer:depleted", { player });
         Sounds.sendSound(player, Sound.PRAYER_TURN_OFF);
     }
 
@@ -1959,8 +1969,11 @@ export class CombatFactory {
             return true;
         }
 
-        // rsprox_transcripts/229/02760.txt:7555 (and 227/00096:101707): a bow with nothing in the ammo slot.
+        // A crossbow, ballista or thrown weapon with nothing to fire (rsprox 229/02760 and 227/00096).
         const NO_AMMO = "There is no ammo left in your quiver.";
+        // A bow with an empty ammo slot (live rev 243, 2026-12-07): the next attack after the last arrows leave.
+        const BOW_NEEDS_ARROWS = resolveChatHighlights("@mes_hl_red@You'll need to equip some suitable arrows to use the bow you're holding.</col>");
+        const emptyAmmo = () => reject(CombatFactory.firesArrows(rangedWeapon) ? BOW_NEEDS_ARROWS : NO_AMMO);
         // rsprox 230/00356.txt:8615 "You can't use that ammo with your crossbow.", 227/00550.txt:395792 "...your bow.".
         const wrongAmmo = () => {
             const weaponName = String(player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getDefinition().getName() ?? "");
@@ -1973,12 +1986,13 @@ export class CombatFactory {
             if (!CombatFactory.usesWeaponSlotAmmo(rangedWeapon) && slotItem != null && slotItem.getId() !== -1 && slotItem.getAmount() > 0) {
                 return wrongAmmo();
             }
-            return reject(NO_AMMO);
+            return emptyAmmo();
         }
 
         if (CombatFactory.usesWeaponSlotAmmo(rangedWeapon)) {
             const weaponSlotItem = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
             if (weaponSlotItem.getId() == -1 || weaponSlotItem.getAmount() < amountRequired) {
+                // Accepted until a capture replaces it.
                 return reject("You don't have the required amount of ammunition to fire that.");
             }
             return true;
@@ -1986,9 +2000,9 @@ export class CombatFactory {
 
         let ammoSlotItem = player.getEquipment().getItems()[Equipment.AMMUNITION_SLOT];
         if (ammoSlotItem.getId() == -1 || ammoSlotItem.getAmount() <= 0) {
-            return reject(NO_AMMO);
+            return emptyAmmo();
         }
-        // Some, but fewer than the weapon fires at once (a dark bow's two): no recording, our wording.
+        // A dark bow special needs two arrows. One arrow is refused with this line until a capture replaces it.
         if (ammoSlotItem.getAmount() < amountRequired) {
             return reject("You don't have the required amount of ammunition to fire that.");
         }
@@ -2156,8 +2170,8 @@ export class CombatFactory {
         // If we are at 0 ammo remove the item from the equipment completely.
         if (ammoItem.getAmount() <= 0) {
             // The last arrow or bolt goes without a line (rsprox_transcripts/227/00096.txt:101682: the slot
-            // clears, and only the next attempt says "There is no ammo left in your quiver."). Thrown weapons
-            // keep theirs: no recording shows the last one go.
+            // clears). The next attempt is the empty-slot line. The last thrown weapon says this until a
+            // capture replaces it.
             if (slot == Equipment.WEAPON_SLOT) player.sendMessage("You have run out of ammunition!");
             player.getEquipment().set(slot, new Item(-1));
 
@@ -2195,6 +2209,12 @@ export class CombatFactory {
         } else {
             apply();
         }
+    }
+
+    /** A bow whose ammunition is arrows. The empty-slot line names the bow and the arrows. */
+    private static firesArrows(rangedWeapon: RangedWeapon): boolean {
+        const ammo = rangedWeapon?.getAmmunitionData?.() ?? [];
+        return ammo.includes(Ammunition.BRONZE_ARROW) || ammo.includes(Ammunition.RUNE_ARROW);
     }
 
     private static usesWeaponSlotAmmo(rangedWeapon: RangedWeapon): boolean {

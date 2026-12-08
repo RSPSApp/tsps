@@ -55,7 +55,8 @@ osrsreboxed-db#192 and #194.
   the stone bridges' failures (no failure line or chance in any source; they always succeed).
 - **Iban's lair:** capture t3858-5761. Wiki: the bridge odds (39% at 1 Agility to 117% at 99) and fall
   damage (20% of max Hitpoints + 5), the cat, witch door and chest variants, the four elements'
-  refusals, Kalrag and the cages without gauntlets, the temple door refusals, Iban's tomb's 10 damage
+  refusals, Kalrag and the cages without gauntlets (a 10 Hitpoint bite; Wiki: Iban's dove; empty once Iban
+  is dead), the temple door refusals, Iban's tomb's 10 damage
   (Wiki: Tomb (Iban)), the corrupted Well of Voyage without the doll, a demon neither aggressive nor
   attackable once its amulet is held, save by a manual cast (Wiki: Underground Pass, "3. Iban's shadow"),
   the shadow, ashes and dove taken without the doll and used on it later (Wiki: Iban's shadow; the
@@ -83,9 +84,10 @@ osrsreboxed-db#192 and #194.
 - Ours: a lost Iban's staff that Koftik replaces (the broken staff, Wiki) drops at the player's feet when the pack is full.
 - Ours: the shortcut gate's 50 Thieving refusal line, and rockpile 3307 and cave 3224's landings (the old plugin's).
 - The eastward rope swing 23123 (only its line is known).
-- The half-soulless's bite without the gauntlets does no damage: the Wiki says it hurts but gives no amount.
 - The cache's post-quest copy of the temple 128 tiles west (doors at 2015,4711-4712, well 4004) is not routed to.
 - Searching the Well of Voyage with the doll does nothing (the doll is used on it).
+- Bare hands at the dove's cage with a free slot find nothing (the transcript gives the dove only with the
+  gauntlets on, and main refused it too); the quest and dove pages call the gauntlets protection only.
 - Iban's bolts are each player's own (sent to that player); the recording shows one player's view only.
 
 ## Findings

@@ -594,3 +594,46 @@ test("Iban's tomb searched before the fire: the claw's hit comes with the player
   H.ticks(f, 2);
   assert.deepEqual(said, ["Aaarrgghhh"]);
 });
+
+// ---- third review (#7490) --------------------------------------------------------------------------------------------
+test("the half-soulless bite without the gauntlets takes 10 (Wiki: Iban's dove); after Iban, the cages are empty", async (t) => {
+  const hp = (f) => f.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS);
+  const bare = player(t, { stage: STAGE.CHEST, at: [2134, 4701, 1] });
+  bare.player.getSkillManager().setCurrentLevel(H.core.Skill.HITPOINTS, 50);
+  await H.objectOption(bare, LOC.CAGE_DOVE, [2134, 4702]);
+  H.ticks(bare, 3);
+  assert.ok(texts(bare).includes("The soulless being bites into your arm."));
+  assert.equal(hp(bare), 40);
+
+  const gloved = player(t, { stage: STAGE.CHEST, at: [2134, 4701, 1], worn: [ITEM.GAUNTLETS] });
+  gloved.player.getSkillManager().setCurrentLevel(H.core.Skill.HITPOINTS, 50);
+  await H.objectOption(gloved, LOC.CAGE_DOVE, [2134, 4702]);
+  H.ticks(gloved, 3);
+  assert.equal(hp(gloved), 50);
+
+  const after = player(t, { stage: STAGE.COMPLETE, at: [2134, 4701, 1] });
+  after.player.getSkillManager().setCurrentLevel(H.core.Skill.HITPOINTS, 50);
+  await H.objectOption(after, LOC.CAGE_DOVE, [2134, 4702]);
+  H.ticks(after, 3);
+  assert.deepEqual(texts(after), ["You search through the bottom of the cage but find nothing."]);
+  assert.equal(hp(after), 50);
+});
+
+test("a full pack without the doll finds the dove and can't take it, gauntlets or not (transcript)", async (t) => {
+  for (const worn of [[], [ITEM.GAUNTLETS]]) {
+    const f = player(t, { stage: STAGE.CHEST, bits: 1 << BIT.READ_IBAN_BOOK, at: [2134, 4701, 1], items: fill(28), worn });
+    await H.objectOption(f, LOC.CAGE_DOVE, [2134, 4702]);
+    H.ticks(f, 3);
+    assert.ok(texts(f).includes("You search the cage and find Iban's dove but you don't have enough room to take it."), `worn ${worn}`);
+    assert.equal(count(f, ITEM.DOVE), 0);
+  }
+});
+
+test("Iban's bolts stop on a dying player: no stun over the death", async (t) => {
+  withRandom(t, 0);
+  const f = player(t, { stage: STAGE.TEMPLE, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2142, 4648, 1] });
+  f.player.getSkillManager().setCurrentLevel(H.core.Skill.HITPOINTS, 4);
+  const stuns = () => f.animations.filter((a) => a.id === 848).length;
+  H.ticks(f, 12);
+  assert.equal(stuns(), 1, "the first aimed bolt only");
+});

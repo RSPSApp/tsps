@@ -398,7 +398,6 @@ function register(api, common) {
     openIndexedBook(player, { title: TALE.title, spreads: TALE.spreads, spreadOf }, () => common.anim(player, -1));
   }
 
-  /** Wiki (Doll of Iban): what has been put on the doll. */
   /** In the pack or the bank (a found element the player hasn't put on the doll yet). */
   const owns = (player, id) => common.has(player, id)
     || (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount?.(id) ?? 0) > 0);
@@ -427,6 +426,7 @@ function register(api, common) {
     common.message(player, line);
   }
 
+  /** Wiki (Doll of Iban): what has been put on the doll. */
   function searchDoll(player) {
     common.message(player, "You carefully search the doll...");
     if (common.hasBit(player, BIT.VENOM)) common.message(player, "Blood has been smeared onto the doll.");
@@ -501,7 +501,8 @@ function register(api, common) {
     if (!common.hasBit(player, BIT.ASHES) && common.hasBit(player, BIT.BREW_TOMB) && common.has(player, ITEM.TINDERBOX)
       && lightTomb(player)) return;
     // Transcript, "Searching the tomb while already having Iban's ashes".
-    if (!common.hasBit(player, BIT.ASHES) && owns(player, ITEM.ASHES)) return common.message(player, "You have already obtained the flesh of Iban.");
+    // Wiki (Tomb (Iban)): ashes in the inventory count, banked ones don't.
+    if (!common.hasBit(player, BIT.ASHES) && common.has(player, ITEM.ASHES)) return common.message(player, "You have already obtained the flesh of Iban.");
     common.message(player, "You try to open the lid of the tomb but it refuses to open.");
     if (common.hasBit(player, BIT.ASHES)) return;
     common.message(player, "You hear a strange noise from below.");
@@ -522,7 +523,7 @@ function register(api, common) {
 
   /** t5274-5286: the fire, the ring of flames, the ashes on the doll. False leaves it to the default. */
   function lightTomb(player) {
-    if (common.hasBit(player, BIT.ASHES) || owns(player, ITEM.ASHES)) {
+    if (common.hasBit(player, BIT.ASHES) || common.has(player, ITEM.ASHES)) {
       common.message(player, "You have already obtained the flesh of Iban.");
       return true;
     }
@@ -575,23 +576,32 @@ function register(api, common) {
   }
 
   // ---- the soulless cages ------------------------------------------------------------------
-  /** t5530 (the dove, gauntlets worn); the Wiki's empty cages and bite without the gauntlets. */
+  /**
+   * t5530 (the dove, gauntlets worn); the Wiki's empty cages and the bite without the gauntlets, 10 Hitpoints (Wiki:
+   * Iban's dove, "Searching the cages without wearing the gloves will result in losing 10 hitpoints"). Once Iban is
+   * dead the cages are empty (cache: the half-soulless 9213 shows nothing from varp 161 = 10): the transcript's
+   * "Searching empty cages" line alone. A full pack finds the dove and can't take it, gauntlets or not (transcript).
+   */
   function searchCage(player, object) {
+    if (stage(player) >= STAGE.DOLL) {
+      common.later(player, 1, () => common.message(player, "You search through the bottom of the cage but find nothing."));
+      return;
+    }
     const dove = object.getId() === LOC.CAGE_DOVE && !common.hasBit(player, BIT.DOVE) && !owns(player, ITEM.DOVE)
       && readBook(player);
     const doll = common.has(player, ITEM.DOLL);
     const protectedArm = wearing(player, ITEM.GAUNTLETS);
     const soulless = nearestNpc([NPC.SOULMAN], object.getLocation(), 2);
     common.later(player, 1, () => {
-      if (dove && protectedArm && doll) {
+      if (dove && !doll && common.freeSlots(player) <= 0) {
+        common.message(player, "You search the cage and find Iban's dove but you don't have enough room to take it.");
+      } else if (dove && protectedArm && doll) {
         common.setBit(player, BIT.DOVE);
         common.message(player, "You search the cage and find Iban's dove. You smear the remains over the doll.");
       } else if (dove && protectedArm && common.freeSlots(player) > 0) {
         // Without the doll the dove is taken (Wiki transcript, "Searching the cage with the dove").
         player.getInventory().add(new Item(ITEM.DOVE, 1));
         common.message(player, "You search through the bottom of the cage and find Iban's dove.");
-      } else if (dove && protectedArm) {
-        common.message(player, "You search the cage and find Iban's dove but you don't have enough room to take it.");
       } else {
         common.message(player, "You search through the bottom of the cage but find nothing.");
       }
@@ -600,6 +610,7 @@ function register(api, common) {
       } else {
         common.message(player, "The soulless being bites into your arm.");
         player.forceChat("Aaarrgghh!");
+        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED)]);
       }
       soulless?.forceChat("Kuluf Ali Monopiate!");
     });
@@ -680,9 +691,8 @@ function register(api, common) {
   }
 
   /**
-   * t5709-5739: Iban's line (no continue) for 24 ticks, his shout, and two blasts that knock the
-   * player back. The two hits of 8 are the capture's; Ours: the bolts' scatter is a fixed set of
-   * tiles near the player.
+   * t5709-5733: Iban's line (no continue) for 24 ticks while the player is held, on the first entry only; his
+   * rounds of bolts (templeTick) start as the hold ends, the first with the recording's shout (t5735).
    */
   function ibanSpeaks(player, inside) {
     // Held once the step through the doorway is taken (a held player's queued steps wait). A click in
@@ -747,7 +757,8 @@ function register(api, common) {
 
   function templeTick(player) {
     if (stage(player) !== STAGE.TEMPLE || !inTemple(player)) { rounds.delete(player); return; }
-    if (throwing.has(player) || held(player)) return;
+    // No bolt on a dying player: a second hit's stun would replace the death animation.
+    if (throwing.has(player) || held(player) || (player.getHitpointsAfterPendingDamage?.() ?? player.getHitpoints()) <= 0) return;
     let round = rounds.get(player);
     if (!round) rounds.set(player, round = { wait: ROUND.FIRST_WAIT, t: -1 });
     if (round.t < 0) {

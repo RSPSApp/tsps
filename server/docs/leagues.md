@@ -1527,12 +1527,10 @@ progress in `league:mastery-progress`.
   judged on `onNpcDeath` by the NPC's name, combat level or Slayer level. As captured
   (227/00075) a point flips its `league_combat_mastery_point_unlock_N` varbit (11585-11594),
   raises `points_earned` (11584) and `points_to_spend` (11583) and shows the green game message.
-  The [Echo encounters](../../docs/echo-bosses.md) are available. The three Raging Echoes mastery
-  challenges for distinct Echo kills are still marked `_missing` and only available through
-  `::mastery point`: those encounters, orbs and kill credit are Demonic Pacts only (league 6), and
-  Raging Echoes' own (its equipment, its stats before the 23 April 2026 changes and Echo Sol
-  Heredit; Wiki Raging_Echoes_League/Echo_bosses_and_echo_equipment) are not made. Live gives each
-  point with its unique-Echo task (rsprox 89 t5351, 95 t11114, 1754 t5637: 1, 2 and 3 unique).
+  The [Echo encounters](../../docs/echo-bosses.md) publish committed distinct-boss progress;
+  Raging Echoes earns those three mastery points from it, with saved-state catch-up at login.
+  Live gives each point with its unique-Echo task (rsprox 89 t5351, 95 t11114, 1754 t5637: 1, 2 and 3 unique).
+  Sol Heredit's Echo and league-specific encounter stats/models remain unimplemented.
 - **The interface, as captured.** The league side panel's mastery button (656:32) opens
   `league_combat_mastery` (311) as the main modal with `if_setevents` on its clickzones (311:36,
   0-18), menu frame (311:78, 10-18) and style tabs (311:73, 0-26), then runs 3186 on the panel's
@@ -2547,6 +2545,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Leagues II overlay** (type 2): 187 tasks whose name and description match a Leagues IV-VI task reuse its trigger (same events, same kinds); the rest of the type 2 list still has none.
 - **Leagues II overlay, by name** (type 2): 19 more tasks whose Wiki name matches a Leagues IV-VI task (different description wording: rooftop laps, Zenyte jewellery, Teleport crystal, Elven chest...) take its trigger.
 - **Leagues II areas**: `league-areas.json` entry `"2"`: the nine areas of the Wiki's Trailblazer League (2020) Areas page (Misthalin and Karamja to start, three picks at 60/140/300 tasks), on Trailblazer Reloaded's map squares without Kourend. A type 2 character is now bounced out of locked areas, and `league:area-at` answers for it (so area-bound overlay triggers work). Not done: the Wiki's per-area automatic quest completions and the Karamja starter house in Brimhaven.
+- **Gorak gem** (overlay): `gorak:gem-dropped` { player } from `npcs/Goraks`, after an exported gem-table result survives the normal kill filters. Both Gorak IDs use Full until a saved Gorak Plane kill, then Gems unless the killer has the engine's uninterruptible teleport/agility hold. The first Plane kill itself uses Full. The Plane's own map square is General in Demonic Pacts; neighboring locked GWD areas remain locked. Wiki: [Gorak](https://oldschool.runescape.wiki/w/Gorak), [General](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Areas/General). Native PendingHit/NPCDeath regressions cover both tables, saving/reload, a teleport hold, actual assisted Ironman filtering and the region boundary. Other uninterruptible actions such as the Wiki's kitten interaction are not modeled by this engine hold; no rendered gameplay proof is claimed.
 - **Memories of Seren** (overlay): all four memoriam crystals added to the Memoriam Device; the Fragment of
   Seren killed in the device's rematch.
 - **Blast mine** (overlay): runite ore collected from the operator at the blast mine (`areas/BlastMine`).
@@ -2570,8 +2569,8 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   nest; a Penguin Agility Course lap (the four sections in order).
 - **Chasm and bandits** (overlay): a recorded lift ride ending on the Chasm of Fire's third level
   (`areas/ChasmOfFireLifts`); a desert bandit shouting at a Saradomin or Zamorak item (`npcs/BanditInsults`).
-  "Get a Gem from a Gorak" stays unmapped: the drop dumper reads the page's `dropversion = Gems,Full` as one
-  version and emits no table (fix belongs in osrsreboxed-db).
+  Gorak's parser prerequisite now resolves bare alternative versions and uniform version headers;
+  its exported Full/Gems tables include the hard clue, long/curved bones and conditional location rows.
 - **Fishing Guild, own spirit trees, Inferior Demonbane** (overlay): coming in through the guild door
   (`fishing-guild:entered`, from `Guild.Fishing` as the player crosses; rsprox 1149 tick 9188, refusal box rsprox
   1001592 t22789); a trip from one grown spirit tree (or the player's house tree) to another; any kill whose
@@ -2934,8 +2933,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   while Elder Chaos druid pulls remain unsupported; see teleport-anchoring-scroll.md), and a Sacred
   eel dissection (no dissection interaction). Obtain tasks with no content behind them also stay
   unmapped: Arnold Lydspor's Swan
-  Song hands over only a small fishing net ("Receive a gift from Arnold"), a Gorak exists only in
-  its quest and has no drop table ("Get a Gem from a Gorak"), an Ecumenical Key is only a Nex shard
+  Song hands over only a small fishing net ("Receive a gift from Arnold"), an Ecumenical Key is only a Nex shard
   combine here, not the Wilderness God Wars drop the task names ("Obtain an Ecumenical Key"), the
   Forthos Dungeon's Temple Key is not implemented ("Obtain the Temple Key"), the four Mysterious
   Hallowed Goods are granted nowhere ("Obtain Every Hallowed Tool"), the Memoriam Device's crystals
@@ -2960,8 +2958,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 
 ## Not yet
 
-Most task triggers (see Tasks), the Echo bosses themselves (and so three of the mastery points;
-`startEchoFight` in EchoOrbs.LeagueMode.js is where they start), the tier
+Most task triggers (see Tasks), remaining Echo encounter coverage (notably Sol Heredit), the tier
 passives left out above (clue-step progress and farming ticks), the boosted sources their own
 plugins have yet to ask about, and Shattered Relics' rules (see its section). Each is its own item
 on the progress tracker.
@@ -3059,3 +3056,13 @@ Last Recall (tier 2) grants the Crystal of memories at a bank (the crystal and i
 
 The 2020 tier 5 relic grants the same Trailblazer axe, pickaxe and harpoon at a bank (custom items 50003-50005) and burns, smelts and cooks what they gather as Trailblazer Reloaded's does (effect `infernalGathering`, now leagues 2 and 4), with two differences the Wiki gives (Past appearances): the 2020 tools had no Toggle, the effect always on (the op stays on the shared item and refuses in league 2: "Nothing interesting happens."; a stale off-attribute is ignored there), and no extra speed (Reloaded's relic text gives the one-tick and two-tick bonuses; 2020's calls the tools crystal-tool variants with no requirements). League 2's axe and harpoon are therefore ordinary speed, and its pickaxe mines at a crystal pickaxe's pace (3 ticks, 1 in 4 a tick less on a members world), given where Mining picks the pickaxe (`mining:pickaxe-row`), so shooting stars, Guardians of the Rift and the other loops pace the same. That the 2020 tools had no tick bonus is inferred from the Wiki not stating one. Not done: the Leagues Tutor's reclaim of a lost 2020 tool, and the tools' destruction on death (both in the Wiki; the Sage is not in a 2020 world).
 
+
+
+Catalog generation can preserve offline leagues when the legacy Wiki mirror is unavailable:
+`--preserve-offline-from <baseline.json> --baseline-sha256 <sha256>` treats the existing complete
+catalog as an explicit immutable input, preserves offline league sections and their referenced
+places unchanged, and regenerates the live/era-backed leagues normally. The output records the
+baseline hash and preserved league types. This does not regenerate Trailblazer 2020: its own
+`generate-league2-tasks.mjs` still needs the offline Wiki database. The 7474 regeneration uses
+main `6e2a5415bfa8ed3697ec1388988cd219ee312dbe`'s catalog (SHA-256
+`a238d58649d21c271f656e586abb4722299b7682247cb1d34ea2c069ed0d3aac`) for league 2.

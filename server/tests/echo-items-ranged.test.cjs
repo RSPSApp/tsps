@@ -586,6 +586,27 @@ test("Drygore blowpipe: forces a hit at the second roll's extra chance, for its 
   assert.equal(roll(character("drygore-roll-other")), false, "not without the pipe");
 });
 
+test("Drygore blowpipe: Raging Echoes' wielder has the double roll but no burn; another league has neither", () => {
+  const { hitChance, doubleAccuracy } = Drygore._test;
+  stub(core.AccuracyFormulasDpsCalc, "specialRolls", () => ({ attack: 100, defence: 100 }));
+  const single = hitChance(100, 100, 1);
+  const extra = (hitChance(100, 100, 2) - single) / (1 - single);
+  for (const [league, doubles, burns] of [[5, true, false], [4, false, false], [6, true, true]]) {
+    const player = character(`drygore-league-${league}`);
+    player.setAttribute("league:type", league);
+    const { pipe } = loadDrygore(player, DRAGON_DART);
+    player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, pipe);
+    const event = { attacker: player, target: npc(), combatType: RANGED(), forceAccurate: false, forceMaxHit: false };
+    randoms([extra - 0.001]);
+    doubleAccuracy(event);
+    assert.equal(event.forceAccurate, doubles, `league ${league}: second roll`);
+    const before = emitted.filter(([name]) => name === "combat:burn").length;
+    randoms([0.2]);
+    hooks.onCombatHitResolved({ attacker: player, target: npc(), hit: fakeHit({}, core.ItemIdentifiers.DRYGORE_BLOWPIPE) });
+    assert.equal(emitted.filter(([name]) => name === "combat:burn").length - before, burns ? 1 : 0, `league ${league}: burn`);
+  }
+});
+
 test("Drygore blowpipe: a 25% burn on a landed hit, not on a miss nor from a pact echo", () => {
   const player = character("drygore-burn");
   const { pipe } = loadDrygore(player, DRAGON_DART);

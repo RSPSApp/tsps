@@ -481,6 +481,10 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     });
   }
 
+  function prayerbookStatus(request) {
+    request.claimed = quest.isComplete(request.player) && hasFlag(request.player, FLAG_BOOK_CLAIMED);
+  }
+
   /** Answer the bookcase prose conditions; everything else belongs to another plugin. */
   function answerCondition({ player, npcId, text }) {
     if (!JOSSIK_NPC_IDS.has(npcId)) return null;
@@ -611,6 +615,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       }
       player.getInventory().adds(godBook, 1);
       setFlag(player, FLAG_BOOK_CLAIMED, true);
+      api.emitCustomEvent("jossik:book-claimed", { player, itemId: godBook });
       return;
     }
     const book = BOOK_ACTIONS.get(stepId);
@@ -962,6 +967,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(handlePlayerDeath);
   api.onPlayerLogin(handleLogin);
+  api.onCustomEvent("jossik:book-status", prayerbookStatus);
   api.onCanSpawnNpc(vetoLighthouseJossik);
   api.onCustomEvent("npc-drops:roll", filterQuestMotherDrops);
 

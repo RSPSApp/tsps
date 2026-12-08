@@ -386,7 +386,9 @@ goes through a custom event (rule 5), as `bots:collect-definitions` does today.
 | `capacity` | no | How many bots may run it at once (default 20) |
 | `setup` | no | The account a deployed bot starts with: an account setup (above), applied before the script starts and before a deployment's own setup; not an SDK action, since no player can do it |
 | One of `tasks`, `run`, `tick` | yes | The behaviour, in one of the three styles below |
-| `onStart`, `onStop` | no | Lifecycle hooks, given `{ bot, sdk }` |
+| `onStart`, `onStop` | no | Lifecycle hooks, given the script's context |
+| `pvpEngine` | no | Its bots spawn as PvP bots (a profile, loadout and hotspot drawn, the kit worn) |
+| `progress(player)` | no | For a script deployed as a routine: true when the bot is getting somewhere without moving, gaining or losing anything (a fight, for `pvp_fighter`), so the routine's stall check leaves it running |
 | `on` | no | Event handlers: `death`, `chat`, `privateMessage`, `tradeRequest`, `attacked`, `levelUp` |
 
 ### Three styles, one runtime
@@ -397,8 +399,10 @@ goes through a custom event (rule 5), as `bots:collect-definitions` does today.
    and logs can show which task a bot is on.
 2. **`run`**: one async function for scripts that are easier as a straight sequence, like a
    quest or a one-off errand. It is exactly what `execute_code` runs.
-3. **`tick`**: a synchronous function called once per game tick, for reaction-critical bots
-   (PvP). It reads state and sends clicks with `sdk` and never awaits.
+3. **`tick`**: a function called once per game tick, for reaction-critical bots (PvP). Deployed
+   as a routine it runs inside the bot's turn, with an immediate SDK: clicks act at once and
+   their result can be read in the same tick (see PvP bots). It should not await; a tick that
+   returns a promise holds the next turn until it settles. Return `"stop"` to end.
 
 All three get the same context: `{ bot, sdk, state, signal, log, args }`. `state` is a plain
 object the script keeps between calls; `signal` is aborted when the bot is stopped, killed
@@ -430,37 +434,48 @@ a time after PR 2.
 
 ## PvP bots
 
-The current PvP bots (`brain/pvp/`, `behaviours/policies/Pvp*`, `behaviours/nodes/pvp/`)
-**stay as they are** and keep running by default. Separately, a `tick`-style bot script plugin
-ports them to the SDK:
+The PvP bots are a bot script, `pvp_fighter`
+(`plugins/bots/scripts/PvpFighterScript.plugin.js`), deployed and controlled like any other:
+`::bots`, the panel, `deploy_bots`, `set_bot_routine`, `set_bot_params`. The `pvp` routine every
+Wilderness bot starts on, and the `pvp_engage` overlay a bot takes when it is attacked, are
+JSON routines whose one step is that script (`{ "type": "botScript", "script": "pvp_fighter" }`).
 
-- The decision code (target selection, timing, specs, freeze and kite, prayer review, food,
-  loadouts) is reused as-is where it only reads state, switched to `sdk` reads where it
-  reads core.
-- Each action that is a direct call today becomes the click a player makes:
-  `combat.attack(target)` with `setFollowing` becomes `sdk.sendInteractPlayer(target, "Attack")`,
-  prayer toggles become `sendTogglePrayer`, gear switches `sendUseItem` on the Wield/Wear
-  option, eating the Eat option.
-- Loadout spawning and placement stay runtime setup steps, not SDK actions.
-- Anything the old bots read that a client couldn't see is listed in the PR, with what the
-  SDK version does instead. For example, `PvpCombatExecutionNode` values a target's worn gear,
-  which a player sees, but some checks read core combat state directly.
-- A parity harness runs old and new bots in the same fixed scenarios (seeded RNG, fixed
-  loadouts, tick-stepped) and compares per-tick decision traces and outcomes: hits, eats,
-  prayer switches, specs, kills, deaths. Every difference is reported, so each can be judged
-  as "a rule the old bot skipped" or "a porting bug".
-- It lives with the other scripts, split into unit files as rule 12 requires:
+| Parameter | Choices | |
+| --- | --- | --- |
+| `profile` | `any`, `novice`, `standard`, `veteran`, `elite` | how well it plays: timing, switches, specs, freezes |
+| `loadout` | `any` or a loadout id (`edge_main_melee`, `deep_wild_nh`, …) | its gear and style; a pinned loadout is worn at once |
+| `hotspot` | `any`, `roaming` or a hotspot id | where it looks for fights |
+| `until` | `forever`, `fight over` | `fight over` ends once the fight does (the overlay) |
 
-  ```
-  server/plugins/bots/scripts/pvp/
-    PvpBots.plugin.js            registers the script
-    Tick.PvpBots.js              the per-tick loop
-    TargetSelection.PvpBots.js   decision code ported from the current policies
-    ...
-  ```
+`any` keeps what the bot was given when it spawned, or draws one as the PvP bots always have.
 
-- A config switch picks which implementation spawns. Removing the old one is a later,
-  separate decision.
+**How it plays.** The decision code is the PvP brain as it was (`brain/pvp/`,
+`behaviours/nodes/pvp/`, `behaviours/policies/Pvp*`): target selection, timing, specs, freeze
+and kite, prayer review, food, loadouts. One turn of it is `pvpTurn`
+(`brain/pvp/PvpFight.PlayerBots.js`), which the script's `tick` calls. Every effect it has on the
+game is a client click through the script's SDK (`scripts/pvp/PvpEffects.PlayerBots.js`): prayer
+buttons, Eat and Drink, Wield, Attack on a player, a spell on a player, the spec bar, the autocast
+selector, the run and auto-retaliate settings.
+
+**Same tick.** A tick script deployed as a routine runs inside the bot's turn: its routine's Brain
+action calls `tick` itself, in the tick slot the brain always had, and its SDK is immediate (each
+click acts at once through the same handlers a player's turn uses, `sdk.sendNow`). The PvP code
+reads the result of a click in the same tick (a prayer switched on, a brew drunk), as it always
+has.
+
+**Parity.** `tests/pvp-sdk-parity.test.cjs` plays every effect twice from the same start with the
+same random numbers, once as the old direct call and once as the click, and compares the decision
+trace, what the brain got back, the state in the deciding tick and the state ticks later. The
+old direct calls are kept as that reference in `tests/helpers/pvp-direct-effects.cjs`; tests of
+the brain's decisions, which run on stub players that cannot take a click, put it in place of the
+clicks (`useDirectEffects`).
+
+**What is still not a click.** Movement: combat steps, kiting, backsteps and roaming go through
+the bots' navigation, which writes the movement queue. A walk click resets a player's combat
+(it does in OSRS, and in `NetworkBuilder.walk`), and the bots step in a fight without dropping
+their target, so walk clicks would change how they fight. Clearing a stale cast spell or a
+special attack the target can't be hit with is state bookkeeping, also not a click. Re-gearing
+after a death is setup, like an account setup.
 
 ## Layout
 

@@ -998,7 +998,7 @@ test('a tier list gathers from every listed rock kind', () => {
   assert.deepEqual([...both].sort(), [...new Set([...copper, ...tin])].sort());
 });
 
-const { createPvpCombatAction } = require('../plugins/bots/brain/actions/PvpCombat.PlayerBots');
+const { pvpTurn } = require('../plugins/bots/brain/pvp/PvpFight.PlayerBots');
 const { PvpController } = require('../plugins/bots/brain/pvp/PvpController.PlayerBots');
 const { Location } = require('../dist/game/model/Location');
 const { peekMovementRequest, clearMovementRequest } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
@@ -1103,17 +1103,19 @@ test('unmatched pvp bots walk between seek retries; overlays return to their act
     seek: () => calls.push('seek'), wanderWhileSeeking: () => calls.push('walk'),
   };
   const ctx = { nowMs: 10, player: { getHitpoints: () => 99 }, state: { pvp: { nextActionAt: 100 } } };
-  createPvpCombatAction({}, controller).update(ctx);
+  pvpTurn({ ...ctx, controller });
   assert.deepEqual(calls, ['walk']);
   calls.length = 0;
-  assert.equal(createPvpCombatAction({ exitWhenIdle: true }, controller).update(ctx), 'success');
+  assert.equal(pvpTurn({ ...ctx, controller, exitWhenIdle: true }), 'success');
   assert.deepEqual(calls, []);
   ctx.player.getCombat = () => ({ getTarget: () => ({ getHitpoints: () => 99 }) });
-  createPvpCombatAction({}, controller).update(ctx);
+  pvpTurn({ ...ctx, controller });
   assert.deepEqual(calls, ['fight']);
 });
 
-test('the PvP action and controller retaliate against bot attacks without a player-click event', () => {
+test('the PvP action and controller retaliate against bot attacks without a player-click event', (t) => {
+  // The decision only: the Attack click itself is covered by tests/pvp-sdk-parity.test.cjs.
+  t.mock.method(require('../plugins/bots/scripts/pvp/PvpEffects.PlayerBots'), 'attack', (bot, target) => bot.getCombat().attack(target));
   const { PvpValidateEngagementNode } = require('../plugins/bots/behaviours/nodes/pvp/PvpValidateEngagementNode.PlayerBots');
   const { CanAttackResponse } = require('../dist/game/content/combat/CombatFactory');
   const actor = (name) => ({ ...fakePlayer(name), isPlayer: () => true,
@@ -1140,8 +1142,7 @@ test('the PvP action and controller retaliate against bot attacks without a play
     resolveTargetPlayer: (state) => state.pvp.targetPlayer,
     isValidTarget: controller.isValidTarget.bind(controller),
   });
-  const action = createPvpCombatAction({}, controller);
-  const tick = () => action.update({ player, state, nowMs: 1000 });
+  const tick = () => pvpTurn({ player, state, controller, nowMs: 1000 });
   const pursue = () => { combatTarget = quarry; state.pvp = {
     targetPlayer: quarry, targetUsername: quarry.getUsername(), endsAt: 10_000,
   }; attacks.length = 0; };
@@ -1234,7 +1235,9 @@ test('an attack click from outside the Wilderness range does not trigger a bot r
   assert.equal(state.pvp.targetUsername, null);
 });
 
-test('PvP brains retaliate before eating consumes the turn, including an assigned attacker', () => {
+test('PvP brains retaliate before eating consumes the turn, including an assigned attacker', (t) => {
+  // The decision only: the Attack click itself is covered by tests/pvp-sdk-parity.test.cjs.
+  t.mock.method(require('../plugins/bots/scripts/pvp/PvpEffects.PlayerBots'), 'attack', (bot, target) => bot.getCombat().attack(target));
   const { PvpValidateEngagementNode } = require('../plugins/bots/behaviours/nodes/pvp/PvpValidateEngagementNode.PlayerBots');
   const { CanAttackResponse } = require('../dist/game/content/combat/CombatFactory');
   const actor = (name) => ({ ...fakePlayer(name), isPlayer: () => true,
@@ -1707,19 +1710,21 @@ test('a long walk counts as progress for an action that reports none (a far bank
   assert.equal(brain.frames.length, 1, 'still walking after more than three minutes');
 });
 
-test('pvp combat reports seeking progress so the wait is not a stall', () => {
-  const { createPvpCombatAction } = require('../plugins/bots/brain/actions/PvpCombat.PlayerBots');
+test('a pvp_fighter routine counts seeking and fighting as progress, so its wait is not a stall', () => {
+  const { scriptAction } = require('../plugins/sdk/ScriptRuntime.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
-  const controller = { tick() {}, seek() {}, wanderWhileSeeking() {}, ensureLoadout() {} };
-  const a = createPvpCombatAction({ id: 'pvpCombat' }, controller);
+  const fighter = require('../plugins/bots/scripts/PvpFighterScript.plugin').script;
+  const a = scriptAction(fighter, () => ({ sdk: {}, bot: {} }));
   let x = 3200;
+  const attributes = new Map();
   const player = {
     ...fakePlayer('wildy'), getLocation: () => new Loc(x, 3500, 0),
     getCombat: () => ({ getTarget: () => null, getAttacker: () => null }),
+    getInventory: () => ({ getItems: () => [] }), getSkillManager: () => ({ getTotalExp: () => 0 }), getHitpoints: () => 99,
+    getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
   };
-  const state = { pvp: { nextActionAt: Number.MAX_SAFE_INTEGER, targetUsername: null } };
-  const ctx = { player, state, nowMs: 1000 };
-  assert.equal(a.madeProgress(ctx), true, 'the first position counts as movement');
+  const ctx = { player, state: {}, nowMs: 1000 };
+  a.update(ctx); // starts the run, which notes where the bot stands
   assert.equal(a.madeProgress(ctx), false, 'standing still with no fight is not progress');
   x = 3201;
   assert.equal(a.madeProgress(ctx), true, 'seeking movement is progress without a target');
@@ -1727,6 +1732,7 @@ test('pvp combat reports seeking progress so the wait is not a stall', () => {
   player.getCombat = () => ({ getTarget: () => target, getAttacker: () => null });
   a.madeProgress(ctx);
   assert.equal(a.madeProgress(ctx), true, 'a live fight is progress while standing still');
+  a.stop(ctx);
 });
 
 test('a frame with no progress for three minutes fails and logs a stall', () => {
@@ -2902,7 +2908,8 @@ test('recovery watchdogs leave independently managed PvP waiters untouched', () 
 function nativeFollowCombatPlayer(t, name, location) {
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const { Skill } = require('../dist/game/model/Skill');
-  const player = new Player(null, location);
+  const { BotPlayerSession } = require('../dist/net/BotPlayerSession');
+  const player = new Player(new BotPlayerSession(), location);
   const sender = new Proxy({}, { get: () => () => sender });
   player.setUsername(name);
   player.setPlayerBot(true);
@@ -3090,8 +3097,20 @@ function nativePvpSwitchKit(t, weaponId, spell, staffId) {
   const { ItemIdentifiers: ids } = require('../dist/util/ItemIdentifiers');
   const { Equipment } = require('../dist/game/model/container/impl/Equipment');
   const { WeaponInterfaceManager } = require('../dist/game/content/combat/WeaponInterfaceManager');
-  const player = nativeFollowCombatPlayer(t, 'switch-kit', new Location(3100, 3550));
-  const target = nativeFollowCombatPlayer(t, 'switch-target', new Location(3101, 3550));
+  const kit = ++nativePvpSwitchKit.count;
+  const player = nativeFollowCombatPlayer(t, `switch-kit${kit}`, new Location(3100, 3550));
+  const target = nativeFollowCombatPlayer(t, `switch-target${kit}`, new Location(3101, 3550));
+  // In the World, as the bots' clicks name a player by index.
+  const { World } = require('../dist/game/World');
+  for (const p of [player, target]) {
+    const quiet = p.getPacketSender;
+    delete p.getPacketSender; // log in with the real sender, then stay quiet
+    p.setRegistered(false);
+    assert.equal(World.getPlayers().add(p), true);
+    p.getPacketSender = quiet;
+    p.setNeedsPlacement(false);
+    t.after(() => { if (World.getPlayers().get(p.getIndex()) === p) World.getPlayers().remove(p); });
+  }
   player.getEquipment().set(Equipment.WEAPON_SLOT, new Item(weaponId));
   player.getInventory().setItem(0, new Item(staffId));
   for (const [i, id] of [ids.AIR_RUNE, ids.FIRE_RUNE, ids.DEATH_RUNE].entries()) {
@@ -3103,6 +3122,7 @@ function nativePvpSwitchKit(t, weaponId, spell, staffId) {
   WeaponInterfaceManager.assign(target);
   return { player, target, state: { pvp: { generatedPrimaryWeaponId: staffId } } };
 }
+nativePvpSwitchKit.count = 0;
 
 test('F2P pressure restores the elemental staff and queues magic against melee protection', t => {
   const { CombatSpells } = require('../dist/game/content/combat/magic/CombatSpells');

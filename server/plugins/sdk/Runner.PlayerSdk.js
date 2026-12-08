@@ -37,8 +37,11 @@ class Execution {
     this.error = null;
     this.startedAt = Date.now();
     this.endedAt = null;
-    this.timer = setTimeout(() => this.stop("timeout", `Stopped after ${Math.round(timeoutMs / 1000)} s`), timeoutMs);
-    this.timer.unref?.();
+    // A deployed bot's routine runs until it is stopped: no timeout (Infinity).
+    this.timer = Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? setTimeout(() => this.stop("timeout", `Stopped after ${Math.round(timeoutMs / 1000)} s`), timeoutMs)
+      : null;
+    this.timer?.unref?.();
   }
 
   log(...values) {

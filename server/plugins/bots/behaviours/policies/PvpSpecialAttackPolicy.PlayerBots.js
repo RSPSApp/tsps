@@ -11,7 +11,6 @@ const { ItemDefinition } = require("../../../../src/main/typescript/elvarg/game/
 const { PrayerHandler } = require("../../../../src/main/typescript/elvarg/game/content/PrayerHandler");
 const { Equipment } = require("../../../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Skill } = require("../../../../src/main/typescript/elvarg/game/model/Skill");
-const { EquipPacketListener } = require("../../../../src/main/typescript/elvarg/net/packet/impl/EquipPacketListener");
 const { getPvpProfile } = require("../pvp/PvpAssignment.PlayerBots");
 const { randomInRange } = require("../navigation/Navigation.PlayerBots");
 const {
@@ -228,13 +227,7 @@ function equipWeaponFromInventory(player, state, slot, weaponId) {
   if (slot < 0 || weaponId <= 0) {
     return false;
   }
-  PvpEffects.equip(
-    player,
-    EquipPacketListener,
-    weaponId,
-    slot,
-    require("../../../../src/main/typescript/elvarg/game/model/container/impl/Inventory").Inventory.INTERFACE_ID
-  );
+  PvpEffects.equip(player, weaponId, slot);
   const switched = getWeaponId(player) === weaponId;
   if (switched) {
     invalidatePvpCombatSnapshot(state);
@@ -253,13 +246,7 @@ function equipAmmoFromInventory(player, state, ammoId, snapshot = null) {
   if (slot < 0) {
     return false;
   }
-  PvpEffects.equip(
-    player,
-    EquipPacketListener,
-    ammoId,
-    slot,
-    require("../../../../src/main/typescript/elvarg/game/model/container/impl/Inventory").Inventory.INTERFACE_ID
-  );
+  PvpEffects.equip(player, ammoId, slot);
   const equipped =
     player?.getEquipment?.()?.get?.(Equipment.AMMUNITION_SLOT)?.getId?.() === ammoId
   if (equipped) {
@@ -352,7 +339,7 @@ function tryActivateSpecial(player, target) {
   const beforePercentage = Number(player?.getSpecialPercentage?.() ?? 0);
   const beforeQueued =
     player?.getCombat?.()?.isSpecialAttackQueued?.() === true;
-  CombatSpecial.activate(player);
+  PvpEffects.specialAttack(player);
   const afterActivated = player?.isSpecialActivated?.() === true;
   const afterPercentage = Number(player?.getSpecialPercentage?.() ?? 0);
   const afterQueued =

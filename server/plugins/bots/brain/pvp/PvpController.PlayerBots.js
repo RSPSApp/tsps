@@ -328,7 +328,7 @@ class PvpController {
     const prayerHandler = this.api.getPrayerHandler();
     for (const prayerId of MANAGED_PVP_PRAYERS) {
       if (prayerHandler.isActivated(player, prayerId)) {
-        PvpEffects.prayerOff(player, prayerHandler, prayerId);
+        PvpEffects.prayerOff(player, prayerId);
       }
     }
   }

@@ -1,0 +1,52 @@
+// The PvP brain's effects as it made them before they were clicks: the game's handlers, called
+// directly. tests/pvp-sdk-parity.test.cjs holds every click to this reference, so tests of the
+// brain's decisions, which run on stub players and fake handlers that cannot take a click, may
+// stand it in for the clicks (useDirectEffects).
+const Effects = require("../../plugins/bots/scripts/pvp/PvpEffects.PlayerBots");
+
+const handlers = () => ({
+  PrayerHandler: require("../../dist/game/content/PrayerHandler").PrayerHandler,
+  ItemActionPacketListener: require("../../dist/net/packet/impl/ItemActionPacketListener").ItemActionPacketListener,
+  EquipPacketListener: require("../../dist/net/packet/impl/EquipPacketListener").EquipPacketListener,
+  Inventory: require("../../dist/game/model/container/impl/Inventory").Inventory,
+  CombatSpecial: require("../../dist/game/content/combat/CombatSpecial").CombatSpecial,
+  Autocasting: require("../../dist/game/content/combat/magic/Autocasting").Autocasting,
+});
+
+/**
+ * The direct reference. `overrides` replaces any handler (a test's fake ItemActionPacketListener,
+ * say); `trace`, when given, records each effect in the shape PvpEffects' trace uses.
+ */
+function directEffects(overrides = {}, trace = null) {
+  const h = () => ({ ...handlers(), ...overrides });
+  const record = (player, effect, detail) => trace?.push({ player: player?.getUsername?.(), effect, ...detail });
+  return {
+    prayerOn(p, id) { record(p, "prayer-on", { prayerId: id }); h().PrayerHandler.activatePrayerPrayerId(p, id); },
+    prayerOff(p, id) { record(p, "prayer-off", { prayerId: id }); h().PrayerHandler.deactivatePrayer(p, id); },
+    itemAction(p, itemId, slot) { record(p, "item", { itemId, slot }); return h().ItemActionPacketListener.handleAction(p, h().Inventory.INTERFACE_ID, itemId, slot, 1); },
+    equip(p, itemId, slot) { record(p, "equip", { itemId, slot }); return h().EquipPacketListener.equip(p, itemId, slot, h().Inventory.INTERFACE_ID); },
+    attack(p, target) { record(p, "attack", { target: Effects.describeTarget(target) }); return p.getCombat().attack(target); },
+    castOn(p, target, spell) { record(p, "cast", { target: Effects.describeTarget(target), spellId: spell?.spellId?.() }); return p.getCombat().castSpellOn(target, spell); },
+    setAutoRetaliate(p, on) { record(p, "auto-retaliate", { on }); return p.setAutoRetaliate(on); },
+    setRunning(p, on) { record(p, "run", { on }); return p.setRunning(on); },
+    specialAttack(p) { record(p, "special", {}); h().CombatSpecial.activate(p); return p.isSpecialActivated?.() === true; },
+    autocast(p, spell) { record(p, "autocast", { spellId: spell?.spellId?.() ?? null }); return h().Autocasting.setAutocast(p, spell); },
+  };
+}
+
+const EFFECTS = ["prayerOn", "prayerOff", "itemAction", "equip", "attack", "castOn", "setAutoRetaliate", "setRunning", "specialAttack", "autocast"];
+
+/**
+ * Puts the direct reference in place of PvpEffects' clicks; returns a function that puts the clicks
+ * back. With a TestContext `t`, they come back when that test ends.
+ */
+function useDirectEffects(t, overrides = {}) {
+  const direct = directEffects(overrides);
+  const saved = EFFECTS.map((name) => [name, Effects[name]]);
+  for (const name of EFFECTS) Effects[name] = direct[name];
+  const restore = () => { for (const [name, fn] of saved) Effects[name] = fn; };
+  t?.after(restore);
+  return restore;
+}
+
+module.exports = { directEffects, useDirectEffects };

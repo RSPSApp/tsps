@@ -50,6 +50,7 @@ function collectCodeDefinitions(api, world, byId, compileAction, compileConditio
         spawnSetup: setup, deploymentOverrides, actions, requires: [], setup: [], produces: [],
         // A player SDK script routine: its parameter schema and checks, for setup and deployment.
         ...(definition.script ? { script: definition.script } : {}),
+        ...(definition.usesPvpEngine === true ? { usesPvpEngine: true } : {}),
         // An account setup (AccountSetup.PlayerBots.js) every deployment starts from; checked at deploy.
         ...(accountSetup ? { accountSetup: structuredClone(accountSetup) } : {}) };
       definitions.set(id, routine);

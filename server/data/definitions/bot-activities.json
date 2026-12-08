@@ -264,8 +264,8 @@
         }
       ]
     },
-    {"id":"pvp","mode":"pvp","capacity":64,"repeat":true,"failureCooldownSeconds":5,"actions":[{"type":"pvpCombat"}]},
-    {"id":"pvp_engage","mode":"pvp","capacity":64,"repeat":false,"ephemeral":true,"failureCooldownSeconds":5,"actions":[{"type":"pvpCombat","exitWhenIdle":true}]},
+    {"id":"pvp","mode":"pvp","capacity":64,"repeat":true,"failureCooldownSeconds":5,"actions":[{"type":"botScript","script":"pvp_fighter"}]},
+    {"id":"pvp_engage","mode":"pvp","capacity":64,"repeat":false,"ephemeral":true,"failureCooldownSeconds":5,"actions":[{"type":"botScript","script":"pvp_fighter","params":{"until":"fight over"}}]},
     {"id":"roam","mode":"roaming","capacity":1024,"repeat":true,"failureCooldownSeconds":5,"actions":[{"type":"wander"}]},
     {"id":"follow_owner","mode":"follow_owner","capacity":64,"repeat":false,"ephemeral":true,"manual":true,"failureCooldownSeconds":5,"actions":[{"type":"followOwner"}]},
     {

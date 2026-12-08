@@ -28,8 +28,6 @@ function resolveOffensiveSpell(player) {
 }
 
 function equipStyleGear(player, combatType) {
-  const { EquipPacketListener } = require("../../../../src/main/typescript/elvarg/net/packet/impl/EquipPacketListener");
-  const { Inventory } = require("../../../../src/main/typescript/elvarg/game/model/container/impl/Inventory");
   const equipment = player.getEquipment();
   const twoHanded = equipment.get(Equipment.WEAPON_SLOT).getDefinition().isDoubleHanded();
   // ponytail: individual bonuses approximate switch sets; explicit sets are needed
@@ -61,7 +59,7 @@ function equipStyleGear(player, combatType) {
     // Every equip can move inventory entries; resolve the live slot each time.
     const inventorySlot = resolveInventorySlotByItemId(player, id);
     if (inventorySlot >= 0) {
-      PvpEffects.equip(player, EquipPacketListener, id, inventorySlot, Inventory.INTERFACE_ID);
+      PvpEffects.equip(player, id, inventorySlot);
       changed ||= equipment.get(slot).getId() === id;
     }
   }

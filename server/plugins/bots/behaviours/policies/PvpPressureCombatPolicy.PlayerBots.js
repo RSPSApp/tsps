@@ -6,9 +6,7 @@ const { CombatType } = require("../../../../src/main/typescript/elvarg/game/cont
 const { CombatSpells } = require("../../../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
 const { MagicSpellbook } = require("../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
 const { Skill } = require("../../../../src/main/typescript/elvarg/game/model/Skill");
-const { EquipPacketListener } = require("../../../../src/main/typescript/elvarg/net/packet/impl/EquipPacketListener");
 const { TimerKey } = require("../../../../src/main/typescript/elvarg/util/timers/TimerKey");
-const { Inventory } = require("../../../../src/main/typescript/elvarg/game/model/container/impl/Inventory");
 const {
   equipStyleGear,
   resolveOffensiveSpell,
@@ -89,7 +87,7 @@ function equipInventoryItem(player, slot, itemId) {
   if (!player || slot < 0 || itemId <= 0) {
     return false;
   }
-  PvpEffects.equip(player, EquipPacketListener, itemId, slot, Inventory.INTERFACE_ID);
+  PvpEffects.equip(player, itemId, slot);
   return true;
 }
 
@@ -328,8 +326,7 @@ function executePressureStyle(player, target, candidate, state) {
     const spell = resolveOffensiveSpell(player);
     if (!spell) return false;
     if (isStaffInterface(player.getWeapon())) {
-      const { Autocasting } = require("../../../../src/main/typescript/elvarg/game/content/combat/magic/Autocasting");
-      Autocasting.setAutocast(player, spell);
+      PvpEffects.autocast(player, spell);
     }
     PvpEffects.castOn(player, target, spell);
   } else {

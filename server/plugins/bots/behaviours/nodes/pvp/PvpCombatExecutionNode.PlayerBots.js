@@ -73,7 +73,7 @@ function deactivatePrayerSet(prayerHandler, player, prayerIds, exceptPrayerId = 
       continue;
     }
     if (prayerHandler.isActivated(player, prayerId)) {
-      PvpEffects.prayerOff(player, prayerHandler, prayerId);
+      PvpEffects.prayerOff(player, prayerId);
     }
   }
 }
@@ -88,7 +88,7 @@ function activateFirstAvailablePrayer(prayerHandler, player, prayerIds, core) {
     }
     if (player.getSkillManager().getCurrentLevel(core.Skill.PRAYER) <= 0 ||
         !prayerHandler.canUse(player, core.PrayerData.prayerData.get(prayerId), false)) continue;
-    PvpEffects.prayerOn(player, prayerHandler, prayerId);
+    PvpEffects.prayerOn(player, prayerId);
     if (prayerHandler.isActivated(player, prayerId)) {
       return prayerId;
     }
@@ -509,7 +509,7 @@ class PvpCombatExecutionNode {
       ["Super restore", "Prayer potion", "Sanfew serum"].includes(getPotionName(item?.getId?.())));
     if (slot < 0) return false;
     const itemId = inventory.getItems()[slot].getId();
-    PvpEffects.itemAction(player, ItemActionPacketListener, Inventory.INTERFACE_ID, itemId, slot);
+    PvpEffects.itemAction(player, itemId, slot);
     return inventory.getItems()[slot]?.getId() !== itemId;
   }
 
@@ -535,7 +535,7 @@ class PvpCombatExecutionNode {
     }
 
     const itemId = potion.item.getId?.();
-    const handled = PvpEffects.itemAction(player, ItemActionPacketListener, Inventory.INTERFACE_ID, itemId, potion.slot);
+    const handled = PvpEffects.itemAction(player, itemId, potion.slot);
     const replaced = inventory.getItems?.()[potion.slot]?.getId?.() !== itemId;
     if (handled && replaced) {
       pvp.startCombatPotionNames = [...usedPotionNames, potion.name];

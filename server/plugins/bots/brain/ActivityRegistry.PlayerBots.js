@@ -19,7 +19,6 @@ const { createEnsureItemAction } = require("./actions/EnsureItem.PlayerBots");
 const { createLightFireAction } = require("./actions/LightFire.PlayerBots");
 const { createSmeltAction } = require("./actions/Smelt.PlayerBots");
 const { createTrainCombatAction } = require("./actions/TrainCombat.PlayerBots");
-const { createPvpCombatAction } = require("./actions/PvpCombat.PlayerBots");
 const { createWanderAction } = require("./actions/Wander.PlayerBots");
 const { createFollowOwnerAction } = require("./actions/FollowOwner.PlayerBots");
 const { createFishAction } = require("./actions/Fish.PlayerBots");
@@ -228,8 +227,8 @@ function createAction(spec, world) {
     }
     return createTrainCombatAction(spec, world);
   }
-  if (spec.type === "pvpCombat") {
-    return createPvpCombatAction(spec, world?.pvpController ?? null);
+  if (spec.type === "botScript") {
+    return createBotScriptStep(spec, world);
   }
   if (spec.type === "wander") {
     return createWanderAction(spec, world);
@@ -247,6 +246,36 @@ function createAction(spec, world) {
   throw new Error(`[bot activities] unknown action type '${spec.type}'`);
 }
 
+/**
+ * A routine step that runs a bot script (plugins/bots/scripts, `defineBotScript`) through the
+ * player SDK: `{ "type": "botScript", "script": "pvp_fighter", "params": { ... } }`. Without params
+ * the bot's own script parameters are used. Scripts register after the routines compile, so the
+ * script's action is made on the step's first update.
+ */
+function createBotScriptStep(spec, world) {
+  if (typeof spec.script !== "string" || !spec.script) throw new Error("[bot activities] botScript needs a script id");
+  if (spec.params !== undefined && (!spec.params || typeof spec.params !== "object" || Array.isArray(spec.params))) {
+    throw new Error(`[bot activities] botScript ${spec.script}: params must be an object`);
+  }
+  let action = null;
+  const resolve = () => {
+    if (!action) {
+      if (typeof world?.scriptAction !== "function") throw new Error("[bot activities] botScript needs the player SDK");
+      action = world.scriptAction(spec.script, spec.params ?? null);
+    }
+    return action;
+  };
+  return {
+    id: spec.id ?? `script_${spec.script}`,
+    update: (ctx) => resolve().update(ctx),
+    madeProgress: (ctx) => resolve().madeProgress?.(ctx) ?? true,
+    stop: (ctx) => action?.stop?.(ctx),
+  };
+}
+
+// Scripts whose bots are PvP bots: spawned with a PvP profile, loadout and kit.
+const PVP_SCRIPTS = new Set(["pvp_fighter"]);
+
 function compileActivity(definition, templates, world, options = {}) {
   const template = definition.template ? templates[definition.template] : null;
   if (definition.template && !template) {
@@ -263,7 +292,8 @@ function compileActivity(definition, templates, world, options = {}) {
     mode: merged.mode ?? null,
     capacity: Number.isFinite(merged.capacity) ? Math.max(1, Math.floor(merged.capacity)) : 1,
     repeat: merged.repeat === true,
-    usesPvpEngine: (merged.actions ?? []).some(action => action.type === "pvpCombat"),
+    usesPvpEngine: (merged.actions ?? []).some(action =>
+      (action.type === "botScript" && PVP_SCRIPTS.has(action.script))),
     ephemeral: merged.ephemeral === true,
     manual: merged.manual === true,
     failureCooldownMs: Math.max(

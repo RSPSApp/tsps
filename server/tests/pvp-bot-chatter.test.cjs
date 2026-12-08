@@ -1,5 +1,11 @@
 const assert = require('node:assert/strict');
-const { test } = require('node:test');
+const { test, before, after } = require('node:test');
+
+// Decisions only: the clicks themselves are held to the direct reference in tests/pvp-sdk-parity.test.cjs.
+const { useDirectEffects } = require('./helpers/pvp-direct-effects.cjs');
+let restoreClicks;
+before(() => { restoreClicks = useDirectEffects(null); });
+after(() => restoreClicks?.());
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 

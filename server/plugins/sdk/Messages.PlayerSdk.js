@@ -14,6 +14,9 @@ const INVENTORY_ACTION_WIDGET_ID = 3214;
 const PRAYER_GROUP_ID = 541;
 /** Combat tab (593): style buttons, auto retaliate and the special attack bar shown since rev 241. */
 const COMBAT_GROUP_ID = 593;
+// The autocast spell selector (Autocasting.AUTOCAST_INTERFACE) and its spell list.
+const AUTOCAST_GROUP_ID = 201;
+const AUTOCAST_CONTAINER_CHILD = 1;
 const COMBAT_STYLE_CHILDREN = [6, 10, 14, 18];
 const COMBAT_SPECIAL_ATTACK_CHILD = 57;
 const COMBAT_OFFHAND_SPECIAL_ATTACK_CHILD = 67;
@@ -171,6 +174,26 @@ function togglePrayer(core, p, prayer) {
 
 function specialAttack(offhand = false) {
   return { type: "widget_action", ...widget(COMBAT_GROUP_ID, offhand ? COMBAT_OFFHAND_SPECIAL_ATTACK_CHILD : COMBAT_SPECIAL_ATTACK_CHILD), buttonNum: 1 };
+}
+
+/**
+ * Autocast a combat spell, as a player sets it: the combat tab's autocast button opens the spell
+ * selector (defensive: the defensive one), then the spell's slot in it. Clicks, in order.
+ */
+function autocast(core, spell, { defensive = false } = {}) {
+  const { Autocasting } = core;
+  let slot = -1;
+  for (let index = 1; index < 64 && slot < 0; index++) if (Autocasting.autocastSpell(index) === spell) slot = index;
+  if (slot < 0) throw new Error(`${spell?.spellId?.() ?? spell} cannot be autocast`);
+  return [
+    { type: "widget_action", ...widget(COMBAT_GROUP_ID, defensive ? 23 : 28), buttonNum: 1 },
+    { type: "widget_action", ...widget(AUTOCAST_GROUP_ID, AUTOCAST_CONTAINER_CHILD), slot, buttonNum: 1 },
+  ];
+}
+
+/** Turn autocast off (the combat tab's autocast spell, clicked). */
+function autocastOff() {
+  return { type: "widget_action", ...widget(COMBAT_GROUP_ID, 26), buttonNum: 1 };
 }
 
 /** Combat style by its slot on the combat tab (0-3), as the style buttons transmit it. */
@@ -336,7 +359,7 @@ module.exports = {
   EQUIPMENT_SLOTS, VARP_COMBAT_STYLE, VARP_AUTO_RETALIATE, VARP_RUN, PLAYER_OPTIONS, SHOP_AMOUNTS,
   itemName, itemIdByName, npcOption, objectOption, groundItemOption, playerOption, inventoryItem, inventoryOption,
   inventorySubOption, useItemOn, dropItem, unequip, prayerId, togglePrayer, specialAttack, combatStyle,
-  setRun, setAutoRetaliate, spell, castSpell, walk, say, privateMessage, closeModal, continueDialogue,
+  setRun, setAutoRetaliate, spell, castSpell, autocast, autocastOff, walk, say, privateMessage, closeModal, continueDialogue,
   chooseDialogueOption, creationMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit,
   bankDepositInventory, shopBuy, shopSell, splitClicks, tradeAction, worldEntityOption, setHeading, emote,
 };

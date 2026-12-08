@@ -1,6 +1,12 @@
 // Run after `yarn build`: node --test tests/bounty-hunter-bots.test.cjs
 const assert = require('node:assert/strict');
-const { before, test } = require('node:test');
+const { before, test, after } = require('node:test');
+
+// Decisions only: the clicks themselves are held to the direct reference in tests/pvp-sdk-parity.test.cjs.
+const { useDirectEffects } = require('./helpers/pvp-direct-effects.cjs');
+let restoreClicks;
+before(() => { restoreClicks = useDirectEffects(null); });
+after(() => restoreClicks?.());
 
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();

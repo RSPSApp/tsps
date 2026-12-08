@@ -70,6 +70,8 @@ function createBotControl({ api, runtime, brainRegistry }) {
       takeover: hold ? { by: hold.execution?.origin ?? hold.execution?.kind ?? "hold", then: hold.then, execution: hold.execution?.id ?? null } : null,
       mind: mind.attached ? mind.summary ?? true : null,
       state: entry.manuallyControlled ? "controlled by a player" : hold ? "taken over" : entry.behaviorPaused ? "paused" : "running its routine",
+      activity: entry.brain?.frames?.at?.(-1)?.behaviour?.id ?? null,
+      lastError: entry.brain?.lastError ?? null,
     };
   }
 

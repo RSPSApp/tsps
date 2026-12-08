@@ -5,7 +5,7 @@ const { BotActions } = require("./BotActions.PlayerSdk");
 const ClientView = require("./ClientView.PlayerSdk");
 const Runner = require("./Runner.PlayerSdk");
 const Scripts = require("./Script.PlayerSdk");
-const { startScript, scriptRoutine } = require("./ScriptRuntime.PlayerSdk");
+const { startScript, scriptRoutine, scriptAction } = require("./ScriptRuntime.PlayerSdk");
 
 // The player SDK (docs/player-sdk.md): `sdk` (BotSDK) reads what one player's client shows and
 // sends the clicks a client sends; `bot` (BotActions) builds whole actions from them. The agent
@@ -23,10 +23,10 @@ function bindApi(api) {
 }
 
 /** An `{ sdk, bot }` pair driving `username`; `execution` lets a runner stop or hold its waits. */
-function createSdk({ username, execution = null }) {
+function createSdk({ username, execution = null, immediate = false }) {
   if (!pluginApi) throw new Error("PlayerSdk is not registered yet");
   const sdk = new BotSDK({
-    core: pluginApi.core, username, execution,
+    core: pluginApi.core, username, execution, immediate,
     emit: (name, payload) => pluginApi.emitCustomEvent(name, payload),
   });
   return { sdk, bot: new BotActions(sdk) };
@@ -80,6 +80,17 @@ function answerRunScript(event) {
   }
 }
 
+/** `{ id, params? }` in, `action` (a Brain action running that script) out: a JSON routine's botScript step. */
+function answerScriptAction(event) {
+  const script = scripts().get(event.id);
+  if (!script) {
+    event.error = `No bot script '${event.id}'`;
+    return;
+  }
+  if (event.params) Scripts.resolveParams(script, event.params);
+  event.action = scriptAction(script, createSdk, { params: event.params ?? null });
+}
+
 function offerScriptRoutines(registry) {
   for (const script of scripts().values()) registry.registerRoutine(scriptRoutine(script, createSdk));
 }
@@ -100,6 +111,7 @@ module.exports = {
     api.onCustomEvent("sdk:stop", answerStop);
     api.onCustomEvent("sdk:scripts", answerScripts);
     api.onCustomEvent("sdk:run-script", answerRunScript);
+    api.onCustomEvent("sdk:script-action", answerScriptAction);
     api.onCustomEvent("bots:collect-definitions", offerScriptRoutines);
     api.onPlayerLogout(forgetPlayer);
   },

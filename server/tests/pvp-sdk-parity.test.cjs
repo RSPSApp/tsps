@@ -1,9 +1,10 @@
 // Run after `yarn build`: node --test tests/pvp-sdk-parity.test.cjs
 //
-// Parity harness for the PvP bots' two effect modes (plugins/bots/scripts/pvp/PvpEffects.PlayerBots.js).
+// Parity harness for the PvP bots' effects (plugins/bots/scripts/pvp/PvpEffects.PlayerBots.js).
 // Each scenario is played twice from the same start, with the same random numbers: once with the
-// brain's direct calls, once with the client clicks that replace them. The game state after the
-// effect, and a few ticks later, has to match, and so does the effect trace.
+// direct calls the PvP brain made before it clicked (`Direct` below, kept here as the reference),
+// once with the client clicks that replace them. The game state after the effect, and a few ticks
+// later, has to match, and so does the effect trace.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, after } = require("node:test");
@@ -25,6 +26,11 @@ const { WeaponInterfaceManager } = require("../dist/game/content/combat/WeaponIn
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const Effects = require("../plugins/bots/scripts/pvp/PvpEffects.PlayerBots");
+
+// The reference every click is held to: the PvP brain's effects as it made them before they
+// were clicks (the game's handlers, called directly), recording its own trace.
+const { directEffects } = require("./helpers/pvp-direct-effects.cjs");
+let directTrace = [];
 
 let core;
 let nextIndex = 1900;
@@ -53,12 +59,11 @@ function seeded(seed) {
   };
 }
 
-function fighter(name, mode, dx = 0) {
+function fighter(name, dx = 0) {
   const p = new Player(new BotPlayerSession(), new core.Location(AT.x + dx, AT.y, 0));
   p.setUsername(`${name}${nextIndex}`);
   p.setPlayerBot(true);
   p.setAttribute("bot-skip-persistence", true);
-  p.setAttribute(Effects.MODE_ATTRIBUTE, mode);
   for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.HITPOINTS, core.Skill.RANGED, core.Skill.PRAYER, core.Skill.MAGIC]) {
     p.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
   }
@@ -97,6 +102,8 @@ function snapshot(p, target) {
     equipment: items(p.getEquipment()),
     combatTarget: combat.getTarget()?.getUsername?.()?.replace(/\d+$/, "") ?? null,
     castSpell: combat.getCastSpell?.()?.spellId?.() ?? null,
+    autocast: combat.getAutocastSpell?.()?.spellId?.() ?? null,
+    special: [p.isSpecialActivated?.() === true, p.getSpecialPercentage?.() ?? null],
     autoRetaliate: p.autoRetaliateReturn(),
     running: p.isRunningReturn(),
     said: p.said.slice(),
@@ -128,14 +135,17 @@ function play(mode, scenario, { ticks = 0, seed = 7 } = {}) {
   const players = [];
   nextIndex += 1;
   try {
-    const bot = fighter("parity", mode);
+    const bot = fighter("parity");
     players.push(bot);
-    const target = scenario.target ? fighter("target", "direct", 1) : null;
+    const target = scenario.target ? fighter("target", 1) : null;
     if (target) players.push(target);
     scenario.setup?.(bot, target);
+    directTrace = [];
+    const fx = mode === "direct" ? directEffects({}, directTrace) : Effects;
     Effects.startTrace();
-    const returned = scenario.act(bot, target);
-    const trace = Effects.stopTrace().map(({ player, ...rest }) => JSON.parse(JSON.stringify(rest).replace(/(player:[a-z]+)\d+/g, "$1")));
+    const returned = scenario.act(bot, target, fx);
+    const clicked = Effects.stopTrace();
+    const trace = (mode === "direct" ? directTrace : clicked).map(({ player, ...rest }) => JSON.parse(JSON.stringify(rest).replace(/(player:[a-z]+)\d+/g, "$1")));
     const now = snapshot(bot, target);
     for (let i = 0; i < ticks; i++) core.World.process();
     return { returned, trace, now, later: snapshot(bot, target) };
@@ -168,11 +178,11 @@ function assertParity(scenario, options) {
 
 test("prayers: on and off through the prayer buttons", () => {
   const { sdk } = assertParity({
-    act(bot) {
-      Effects.prayerOn(bot, PrayerHandler, PrayerHandler.PROTECT_FROM_MELEE);
-      Effects.prayerOn(bot, PrayerHandler, PrayerHandler.PIETY);
-      Effects.prayerOn(bot, PrayerHandler, PrayerHandler.PROTECT_ITEM);
-      Effects.prayerOff(bot, PrayerHandler, PrayerHandler.PIETY);
+    act(bot, target, fx) {
+      fx.prayerOn(bot, PrayerHandler.PROTECT_FROM_MELEE);
+      fx.prayerOn(bot, PrayerHandler.PIETY);
+      fx.prayerOn(bot, PrayerHandler.PROTECT_ITEM);
+      fx.prayerOff(bot, PrayerHandler.PIETY);
     },
   }, { ticks: 3 });
   assert.deepEqual(sdk.now.prayers, [PrayerHandler.PROTECT_FROM_MELEE, PrayerHandler.PROTECT_ITEM]);
@@ -186,10 +196,10 @@ test("eating and drinking: the first inventory option, read back in the same tic
       bot.setHitpoints(40);
       bot.getSkillManager().setCurrentLevels(core.Skill.PRAYER, 10, false);
     },
-    act(bot) {
+    act(bot, target, fx) {
       return [
-        Effects.itemAction(bot, ItemActionPacketListener, Inventory.INTERFACE_ID, I().SHARK, 0),
-        Effects.itemAction(bot, ItemActionPacketListener, Inventory.INTERFACE_ID, I().SUPER_RESTORE_4_, 1),
+        fx.itemAction(bot, I().SHARK, 0),
+        fx.itemAction(bot, I().SUPER_RESTORE_4_, 1),
       ];
     },
   }, { ticks: 2 });
@@ -204,10 +214,10 @@ test("weapon and ammunition switches through Wield", () => {
       bot.getInventory().set(1, new core.Item(I().MAGIC_SHORTBOW, 1));
       bot.getInventory().set(2, new core.Item(I().RUNE_ARROW, 100));
     },
-    act(bot) {
-      Effects.equip(bot, EquipPacketListener, I().MAGIC_SHORTBOW, 1, Inventory.INTERFACE_ID);
-      Effects.equip(bot, EquipPacketListener, I().RUNE_ARROW, 2, Inventory.INTERFACE_ID);
-      Effects.equip(bot, EquipPacketListener, I().RUNE_SCIMITAR, 0, Inventory.INTERFACE_ID);
+    act(bot, target, fx) {
+      fx.equip(bot, I().MAGIC_SHORTBOW, 1);
+      fx.equip(bot, I().RUNE_ARROW, 2);
+      fx.equip(bot, I().RUNE_SCIMITAR, 0);
       return bot.getEquipment().get(Equipment.WEAPON_SLOT).getId();
     },
   });
@@ -220,8 +230,8 @@ test("Attack on a player, and the fight that follows", () => {
       bot.getEquipment().setItem(Equipment.WEAPON_SLOT, new core.Item(I().RUNE_SCIMITAR, 1));
       WeaponInterfaceManager.assign(bot);
     },
-    act(bot, target) {
-      Effects.attack(bot, target);
+    act(bot, target, fx) {
+      fx.attack(bot, target);
     },
   }, { ticks: 6 });
   assert.equal(sdk.now.combatTarget, "target");
@@ -236,8 +246,8 @@ test("Ice Barrage and Tele Block cast on a player", () => {
       bot.getInventory().set(1, new core.Item(I().BLOOD_RUNE, 100));
       bot.getInventory().set(2, new core.Item(I().DEATH_RUNE, 100));
     },
-    act(bot, target) {
-      Effects.castOn(bot, target, CombatSpells.ICE_BARRAGE.getSpell?.() ?? CombatSpells.ICE_BARRAGE);
+    act(bot, target, fx) {
+      fx.castOn(bot, target, CombatSpells.ICE_BARRAGE.getSpell?.() ?? CombatSpells.ICE_BARRAGE);
     },
   }, { ticks: 6 });
   assert.notEqual(barrage.sdk.later.inventory, barrage.sdk.now.inventory, "the cast went off and used runes");
@@ -249,37 +259,80 @@ test("Ice Barrage and Tele Block cast on a player", () => {
       bot.getInventory().set(1, new core.Item(I().CHAOS_RUNE, 100));
       bot.getInventory().set(2, new core.Item(I().DEATH_RUNE, 100));
     },
-    act(bot, target) {
-      Effects.castOn(bot, target, CombatSpells.TELEBLOCK.getSpell?.() ?? CombatSpells.TELEBLOCK);
+    act(bot, target, fx) {
+      fx.castOn(bot, target, CombatSpells.TELEBLOCK.getSpell?.() ?? CombatSpells.TELEBLOCK);
     },
   }, { ticks: 6 });
 });
 
-test("auto retaliate and run settings", () => {
+test("special attack through the spec bar", () => {
+  const { sdk } = assertParity({
+    setup(bot) {
+      bot.getEquipment().setItem(Equipment.WEAPON_SLOT, new core.Item(I().DRAGON_DAGGER_P_PLUS_PLUS_ ?? I().DRAGON_DAGGER, 1));
+      WeaponInterfaceManager.assign(bot);
+    },
+    act(bot, target, fx) {
+      return fx.specialAttack(bot);
+    },
+  });
+  assert.equal(sdk.returned, true, "the special attack is on");
+});
+
+test("autocast set through the combat tab's spell selector", () => {
+  const { sdk } = assertParity({
+    setup(bot) {
+      bot.setSpellbook(MagicSpellbook.ANCIENT);
+      bot.getEquipment().setItem(Equipment.WEAPON_SLOT, new core.Item(I().ANCIENT_STAFF, 1));
+      WeaponInterfaceManager.assign(bot);
+    },
+    act(bot, target, fx) {
+      fx.autocast(bot, CombatSpells.ICE_BARRAGE.getSpell?.() ?? CombatSpells.ICE_BARRAGE);
+    },
+  });
+  assert.ok(sdk.now.autocast != null, "autocasting Ice Barrage");
   assertParity({
-    act(bot) {
-      Effects.setAutoRetaliate(bot, false);
-      Effects.setRunning(bot, true);
-      Effects.setAutoRetaliate(bot, true);
-      Effects.setRunning(bot, false);
+    setup(bot) {
+      bot.setSpellbook(MagicSpellbook.ANCIENT);
+      bot.getEquipment().setItem(Equipment.WEAPON_SLOT, new core.Item(I().ANCIENT_STAFF, 1));
+      WeaponInterfaceManager.assign(bot);
+      Effects.autocast(bot, CombatSpells.ICE_BARRAGE.getSpell?.() ?? CombatSpells.ICE_BARRAGE);
+    },
+    act(bot, target, fx) {
+      fx.autocast(bot, null);
     },
   });
 });
 
-test("the mode switch: the bot attribute, then BOT_PVP_EFFECTS, then direct", () => {
-  const with_ = (value) => ({ getAttribute: () => value });
-  const previous = process.env.BOT_PVP_EFFECTS;
+test("a pvp_fighter bot clicks through its own SDK, at once", () => {
+  const bot = fighter("bound");
   try {
-    delete process.env.BOT_PVP_EFFECTS;
-    assert.equal(Effects.modeFor(with_(undefined)), "direct");
-    assert.equal(Effects.modeFor(with_("sdk")), "sdk");
-    process.env.BOT_PVP_EFFECTS = "sdk";
-    assert.equal(Effects.modeFor(with_(undefined)), "sdk");
-    assert.equal(Effects.modeFor(with_("direct")), "direct");
-    process.env.BOT_PVP_EFFECTS = "bogus";
-    assert.equal(Effects.modeFor(with_(undefined)), "direct");
+    const sent = [];
+    const sdk = { sendNow: (message) => { sent.push(message.type); return core.dispatchClientMessagesNow(bot, [message]); } };
+    Effects.bindSdk(bot, sdk);
+    assert.equal(Effects.boundSdk(bot), sdk);
+    Effects.prayerOn(bot, PrayerHandler.PROTECT_FROM_MELEE);
+    assert.equal(PrayerHandler.isActivated(bot, PrayerHandler.PROTECT_FROM_MELEE), true, "acted in the same tick");
+    assert.deepEqual(sent, ["widget_action"]);
+    Effects.unbindSdk(bot, { other: true });
+    assert.equal(Effects.boundSdk(bot), sdk, "another SDK cannot unbind it");
+    Effects.unbindSdk(bot, sdk);
+    assert.equal(Effects.boundSdk(bot), null);
+    // Unbound (a bot on any routine eating when hit): the click goes through the core dispatcher.
+    Effects.prayerOff(bot, PrayerHandler.PROTECT_FROM_MELEE);
+    assert.equal(PrayerHandler.isActivated(bot, PrayerHandler.PROTECT_FROM_MELEE), false);
+    assert.deepEqual(sent, ["widget_action"], "not through the unbound SDK");
   } finally {
-    if (previous === undefined) delete process.env.BOT_PVP_EFFECTS;
-    else process.env.BOT_PVP_EFFECTS = previous;
+    cleanup([bot]);
   }
+});
+
+test("auto retaliate and run settings", () => {
+  assertParity({
+    act(bot, target, fx) {
+      fx.setAutoRetaliate(bot, false);
+      fx.setRunning(bot, true);
+      fx.setAutoRetaliate(bot, true);
+      fx.setRunning(bot, false);
+    },
+  });
 });

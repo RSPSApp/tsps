@@ -48,7 +48,7 @@ class EatFoodActionNode {
     }
 
     const { player, state, nowMs } = resolved;
-    const { Skill, TimerKey, ItemActionPacketListener, Inventory } = this.api.core;
+    const { Skill, TimerKey } = this.api.core;
     const skillManager = player.getSkillManager?.();
     if (!skillManager || !state) {
       return "failure";
@@ -150,7 +150,7 @@ class EatFoodActionNode {
       const item = inventory.getItems()[slot];
       const itemId = item.getId();
       const amount = item.getAmount?.() ?? 1;
-      PvpEffects.itemAction(player, ItemActionPacketListener, Inventory.INTERFACE_ID, itemId, slot);
+      PvpEffects.itemAction(player, itemId, slot);
       const remaining = inventory.getItems()[slot];
       return remaining?.getId() !== itemId || (remaining.getAmount?.() ?? 1) < amount;
     };

@@ -28,7 +28,7 @@ class ReplenishAfterKillNode {
     if (smiteOnly) {
       for (const prayerId of this.PrayerHandler.PROTECTION_PRAYERS) {
         if (this.PrayerHandler.isActivated(player, prayerId)) {
-          PvpEffects.prayerOff(player, this.PrayerHandler, prayerId);
+          PvpEffects.prayerOff(player, prayerId);
           pvp.nextPrayerReviewAt = 0;
         }
       }
@@ -61,7 +61,7 @@ class ReplenishAfterKillNode {
         ? this.resolveProtectPrayerForTarget(closestRealPlayer)
         : this.PrayerHandler.PROTECT_FROM_MELEE;
 
-    PvpEffects.prayerOn(player, this.PrayerHandler, prayerId);
+    PvpEffects.prayerOn(player, prayerId);
     pvp.replenishPrayerId = prayerId;
     pvp.replenishPrayerUntil = Date.now() + PROTECTION_DURATION_MS;
     return RUNNING;
@@ -74,7 +74,7 @@ class ReplenishAfterKillNode {
     }
     const prayerId = Number(pvp?.replenishPrayerId);
     if (Number.isInteger(prayerId) && this.PrayerHandler.isActivated(player, prayerId)) {
-      PvpEffects.prayerOff(player, this.PrayerHandler, prayerId);
+      PvpEffects.prayerOff(player, prayerId);
     }
     pvp.replenishPrayerId = null;
     pvp.replenishPrayerUntil = 0;

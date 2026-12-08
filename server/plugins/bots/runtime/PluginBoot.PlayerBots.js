@@ -129,7 +129,15 @@ function bootPlayerBotsRuntime(options = {}) {
     ...(config.eatOptions ?? {}),
   });
   pvpController.setEntrySource(() => entries);
+  require("../brain/pvp/PvpFight.PlayerBots").bindPvpRuntime({ controller: pvpController, statesByName: botStatesByName });
   brainWorld.pvpController = pvpController;
+  // A JSON routine's botScript step: the Brain action the player SDK runs that script with.
+  brainWorld.scriptAction = (id, params) => {
+    const event = { id, params };
+    api.emitCustomEvent("sdk:script-action", event);
+    if (!event.action) throw new Error(event.error ?? `No bot script '${id}' (is PlayerSdk loaded?)`);
+    return event.action;
+  };
   brainWorld.supportTick = ({ player, state, nowMs }) =>
     pvpController.tickSupport({ player, state, nowMs });
   // Every bot runs on the brain, so a broken bot-activities.json must fail boot

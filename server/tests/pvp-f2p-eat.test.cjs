@@ -1,6 +1,9 @@
 // Run after `yarn build`: node --test tests/pvp-f2p-eat.test.cjs
 const assert = require('node:assert/strict');
-const { test, before } = require('node:test');
+const { test, before, after } = require('node:test');
+// Decisions only: the clicks themselves are held to the direct reference in tests/pvp-sdk-parity.test.cjs.
+const { useDirectEffects } = require('./helpers/pvp-direct-effects.cjs');
+
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
@@ -17,7 +20,7 @@ const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
 const { ItemDefinition } = require('../dist/game/definition/ItemDefinition');
 const { PvpCombatExecutionNode } = require('../plugins/bots/behaviours/nodes/pvp/PvpCombatExecutionNode.PlayerBots');
 const Potions = require('../plugins/items/Potions.plugin');
-let core, eatFood, drinkPotion;
+let core, eatFood, drinkPotion, restoreClicks;
 
 // The bots ask the Food plugin what is food, and it reads item names from the cache.
 before(async () => {
@@ -42,7 +45,9 @@ before(async () => {
     emitCanEat: player => player.canEat !== false,
     emitCustomEvent() {},
   }, { get: (object, key) => object[key] ?? (() => {}) }));
+  restoreClicks = useDirectEffects(null, { ItemActionPacketListener: core.ItemActionPacketListener });
 });
+after(() => restoreClicks?.());
 
 const filename = path.resolve(__dirname, '../plugins/bots/behaviours/nodes/actions/EatFoodActionNode.PlayerBots.js');
 const localRequire = createRequire(filename);

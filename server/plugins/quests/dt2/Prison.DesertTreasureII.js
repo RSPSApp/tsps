@@ -1,41 +1,42 @@
-/** The Ghorrock prison route between Sucellus' cell and the asylum. */
-module.exports = function registerSucellusPrison(api) {
+/**
+ * The Ghorrock prison route between Sucellus' cell and the asylum, as rsprox 1703 records it
+ * (lines 174400-205800; the prison instance de-instances at -8768/+4160). The progress attribute
+ * is dt2_ghorrock (15127) from 22, when the Assassin leaves the player at the cell door, to 60.
+ */
+const createGhorrock = require("./Ghorrock.DesertTreasureII");
 
-  /** Room for one more of `itemId` (`adds` never reports a failure); a slotless stand-in falls back to free slots. */
-  function hasRoom(inventory, itemId) {
-    if (typeof inventory.getAddableAmount === "function") return inventory.getAddableAmount(new api.core.Item(itemId, 1)) >= 1;
-    return (inventory.getFreeSlots?.() ?? 1) > 0;
-  }
+module.exports = function registerSucellusPrison(api) {
   const { ItemIdentifiers: I, NpcIdentifiers: N } = api.core;
+  const ghorrock = createGhorrock(api);
+  const { later, sound, fadeOut, fadeIn, fadeMove, objectbox, doubleObjectbox, mesbox, confirm, openLock, passGate } = ghorrock;
   const { startTranscript } = require("../QuestRuntime");
   const PAGE = "Desert Treasure II - The Fallen Empire";
   const AREA = "desert-treasure-ii:sucellus-area";
   const PROGRESS = "desert-treasure-ii:sucellus-prison-progress";
-  const ENTERED = "desert-treasure-ii:sucellus-cell-entered";
   const ESCAPED = "desert-treasure-ii:sucellus-cell-escaped";
   const COMPLETE = "desert-treasure-ii:sucellus-prison-complete";
   const CREVICE_CLEARED = "desert-treasure-ii:sucellus-prison-crevice-cleared";
-  const BLOCKED_CREVICE_ID = 49110;
-  const CLEARED_CREVICE_ID = 49109;
-  const BLOCKAGE_VARBIT = 15178;
-  const SLIDER_INSPECTED = "desert-treasure-ii:sucellus-prison-slider-inspected";
-  const RATION_CRATE_ID = 49141; // dt2_ghorrock_ration_crate_op
-  const RATION_LIMIT = 12;
   const GEAR_RETURNED = "desert-treasure-ii:sucellus-prison-gear-returned";
   const FIREWORKS = "desert-treasure-ii:sucellus-prison-fireworks";
   const DEFENCE_START = "desert-treasure-ii:sucellus-prison-defence-start";
   const PURSUER = "desert-treasure-ii:sucellus-prison-jhallan-pursuer";
   const PURSUER_DISMISSED = "desert-treasure-ii:sucellus-prison-jhallan-pursuer-dismissed";
+  const PURSUER_APPEARANCES = "desert-treasure-ii:sucellus-prison-jhallan-appearances";
+  const ASSASSIN = "desert-treasure-ii:sucellus-prison-assassin";
+  const JHALLAN = "desert-treasure-ii:sucellus-prison-jhallan";
+  const SLIDER_INSPECTED = "desert-treasure-ii:sucellus-prison-slider-inspected";
+  const CLUES_READ = "desert-treasure-ii:sucellus-prison-clues-read";
+  // dt2_ghorrock_crevice_unblocked (15178) turns multiloc 49517 from Unblock into Enter; dt2_ghorrock_gear_returned (15177).
+  const BLOCKAGE_VARBIT = 15178, GEAR_VARBIT = 15177;
+  const RATION_CRATE_ID = 49141; // dt2_ghorrock_ration_crate_op
+  const RATION_LIMIT = 12;
   const LOCKPICK = I.LOCKPICK_4;
   const KEYS = { sapphire: I.SAPPHIRE_KEY_3, emerald: I.EMERALD_KEY_3, ruby: I.RUBY_KEY_3, diamond: I.DIAMOND_KEY };
-  const ANSWERS = { sapphire: "214013", emerald: "LIES", ruby: "URLDRU", diamond: "WRATH" };
-  const SHADOWS_AT = 150;
-  const SHADOW_CUE_TICKS = [35, 80, 125, 170, 215, 260];
-  const SHADOW_STRIKE_DELAY = 4;
-  const SHADOW_WARNING_GRAPHIC = 1447;
-  const SHADOW_IMPACT_GRAPHIC = 1103;
-  const RUBY_CLUE_CHESTS = [[2959, 6414], [2959, 6419], [2962, 6414], [2962, 6419], [2965, 6414], [2965, 6419], [2968, 6419]];
-  const RUBY_NAMES = ["Vedius", "Grazon", "Phalina", "Marcus", "Nithrak", "Baelys", "Atreus"];
+  const PRISON_LETTER = I.PRISONERS_LETTER;
+  // 1703 ids the generated identifiers do not name: the Assassin beside frozen Jhallan (204086).
+  const ASSASSIN_FROZEN_SCENE = 12413;
+  const ASSASSIN_IDS = [N.ASSASSIN_7, N.ASSASSIN_8, ASSASSIN_FROZEN_SCENE];
+  const SQUEEZE = { start: 2489, land: 2490, anim: 2595 };
   const SAFE_ROOMS = [
     [2900, 2912, 6439, 6450], // enclosed north-west room containing the Emerald chests
     [2957, 2971, 6413, 6421], // the seven-bed room, west of its eastern gate
@@ -48,28 +49,45 @@ module.exports = function registerSucellusPrison(api) {
   ];
   const LIBRARY_SHELVES = [[2931, 6430], [2931, 6432], [2932, 6430]];
   const LIBRARY_BOOKS = ["Innocence", "Longing", "Harmonious"];
-  const CODE_CHEST = {
-    "2980,6346,2": ["sapphire", 24],
-    "2902,6445,2": ["emerald", 28],
-    "2968,6414,2": ["ruby", 34],
-    "2890,6375,2": ["diamond", 38],
+  const RUBY_CLUE_CHESTS = [[2959, 6414], [2959, 6419], [2962, 6414], [2962, 6419], [2965, 6414], [2965, 6419], [2968, 6419]];
+  const RUBY_NAMES = ["Vedius", "Grazon", "Phalina", "Marcus", "Nithrak", "Baelys", "Atreus"];
+  // The four key chests: the lock (Ghorrock module), the progress that opens it and the one it sets (1703).
+  const CODE_CHESTS = {
+    "2980,6346,2": { key: "sapphire", from: 24, to: 26, article: "a" },
+    "2902,6445,2": { key: "emerald", from: 28, to: 30, article: "an", note: "A note on the chest reads 'Vials'." },
+    "2968,6414,2": { key: "ruby", from: 34, to: 36, article: "a" },
+    "2890,6375,2": { key: "diamond", from: 38, to: 40, article: "a" },
   };
   const TILES = {
-    padlock: [2945, 6389, 2], altar: [2974, 6347, 2], sapphire: [2980, 6346, 2],
-    emerald: [2902, 6445, 2], ruby: [2968, 6414, 2], diamond: [2890, 6375, 2],
-    diamondGate: [2903, 6375, 2], crevice: [2965, 6427, 2], blockage: [2960, 6427, 2], gear: [2899, 6376, 2], fireworks: [2972, 6367, 2],
-    asylum: [2973, 6440, 2],
+    padlock: [2945, 6389, 2], altar: [2974, 6347, 2], gear: [2899, 6376, 2], fireworks: [2972, 6367, 2],
+    blockage: [2960, 6427, 2], creviceExit: [2965, 6427, 2], asylum: [2973, 6440, 2], diamondGate: [2903, 6375, 2],
   };
+  // Key gates: the tiles each key opens, and the crossings 1703 raises dt2_ghorrock on.
   const KEY_GATES = {
-    49122: { key: "sapphire", from: 26, until: 30, to: 28, tiles: [[2912, 6418], [2954, 6406], [2975, 6373]] },
-    49124: { key: "emerald", from: 30, until: 36, to: 30, tiles: [[2903, 6361], [2940, 6367], [2972, 6418]] },
-    49126: { key: "ruby", from: 36, until: 40, to: 38, tiles: [[2900, 6354], [2897, 6395], [2926, 6433], [2968, 6384]] },
-    49128: { key: "diamond", from: 46, until: 50, to: 48, tiles: [[2903, 6375]] },
+    49122: { key: "sapphire", tiles: [[2912, 6418], [2954, 6406], [2975, 6373]], milestones: { "2912,6418": [26, 28] } },
+    49124: { key: "emerald", tiles: [[2903, 6361], [2940, 6367], [2972, 6418]], milestones: { "2972,6418": [32, 34] } },
+    49126: { key: "ruby", tiles: [[2900, 6354], [2897, 6395], [2926, 6433], [2968, 6384]], milestones: { "2900,6354": [36, 38] } },
+    49128: { key: "diamond", tiles: [[2903, 6375]], milestones: { "2903,6375": [46, 48] } },
   };
-  const activePrompts = new WeakMap();
+  // 49118 out of the emerald room (2913,6444) raises 30 to 32 (1703, 184045).
+  const PLAIN_GATE_MILESTONES = { "2913,6444": [30, 32] };
+  // Crevices: the tile, where they land, the line and how long the crossing takes (1703).
+  const CREVICES = [
+    { id: 49108, tile: [2983, 6399, 2], to: [2899, 6361, 2], ticks: 4, text: "You squeeze through the crevice and into a very long tunnel...", from: 30 },
+    { id: 49107, tile: [2898, 6360, 2], to: [2984, 6400, 2], ticks: 4, text: "You squeeze through the crevice and into a very long tunnel...", from: 30 },
+    { id: 49105, tile: [2940, 6353, 2], to: [2948, 6354, 2], ticks: 2, text: "You squeeze through the crevice...", from: 22 },
+    { id: 49106, tile: [2965, 6427, 2], to: [2959, 6428, 2], ticks: 2, text: "You squeeze through the crevice...", from: 30, cleared: true },
+  ];
+  // Jhallan's defence (1703, ticks 9928-10128): the freeze cues, the four copies and the end, from its start.
+  const DEFENCE_FREEZES = [19, 50, 62, 87, 124, 148, 189];
+  const DEFENCE_COPIES_AT = 106;
+  const DEFENCE_ENDS_AT = 200;
+  const DEFENCE_TILE = [2975, 6362];
+  const DEFENCE_COPY_TILES = [[2971, 6362], [2979, 6362], [2975, 6366], [2975, 6358]];
+  const JHALLAN_HP = 1500;
+  const JHALLAN_LINES = ["There you are!", "You won't escape me!", "Did you think I wouldn't find you?", "Going somewhere?"];
   const defences = new WeakMap();
   const rationCrates = new WeakMap();
-  const CLUES_READ = "desert-treasure-ii:sucellus-prison-clues-read";
 
   api.persistAttribute?.(PROGRESS);
   api.persistAttribute?.(COMPLETE);
@@ -86,7 +104,9 @@ module.exports = function registerSucellusPrison(api) {
   const setState = (player, value) => {
     player.setAttribute(PROGRESS, value);
     api.emitCustomEvent("dt2:sucellus-prison-journal", { player, lines: journal(value) });
+    api.emitCustomEvent("dt2:sucellus-progress", { player });
   };
+  const advance = (player, from, to) => { if (state(player) === from) setState(player, to); };
   const has = (player, id) => player.getInventory().getAmount(id) > 0;
   const atArea = (player, area) => Boolean(area && player.getAttribute(AREA) === area && player.getPrivateArea?.() === area);
   const areaLocation = (area, x, y, z) => area.tile(x - 2872, y - 6336, z);
@@ -107,7 +127,7 @@ module.exports = function registerSucellusPrison(api) {
     if (value < 24) return ["Open the padlocked prison gate with the lockpick."];
     if (value < 26) return ["Search the altar room and solve the sapphire chest lock."];
     if (value < 30) return ["Use the sapphire key to reach the north-west chest and solve its lock."];
-    if (value < 34) return ["Clear the crevice, enter the beds room and solve the ruby chest lock."];
+    if (value < 36) return ["Clear the crevice, enter the beds room and solve the ruby chest lock."];
     if (value < 40) return ["Use the ruby key on the western gate and solve the diamond chest lock."];
     if (value < 46) return ["Talk to the Assassin about the diamond key."];
     if (value < 50) return ["Open the nearby equipment chest to recover your belongings."];
@@ -122,163 +142,99 @@ module.exports = function registerSucellusPrison(api) {
     return event.definition?.id ?? api.core.ObjectDefinition?.forPlayer?.(event.objectId, event.player)?.id ?? event.objectId;
   }
 
-  function openPrivateGate(event) {
-    const object = event.object;
-    const player = event.player;
+  /** A gate of the player's own copied prison, crossed once (Ghorrock module). */
+  function crossGate(event) {
+    const { object, player } = event;
     const area = player?.getAttribute(AREA);
     const objectArea = object?.getPrivateArea?.();
     // A copied cache loc in a TemplatedInstanceArea can have no owner field;
     // the interaction itself is already scoped to the player's private area.
     if (!object || !atArea(player, area) || (objectArea && objectArea !== area)) return false;
-    api.core.ObjectManager?.deregister?.(object, true);
+    passGate(player, area, object);
     return true;
   }
 
-  function clearCrevice(player, area, event) {
-    if (state(player) !== 30 || !atArea(player, area) || player.getAttribute(CREVICE_CLEARED)) return;
-    player.setAttribute(CREVICE_CLEARED, true);
-    player.getPacketSender().sendVarbit(BLOCKAGE_VARBIT, 1);
-    setState(player, 32);
-    player.sendMessage("You shift the loose stone and clear a way through the crevice.");
-  }
-
-  function promptPadlock(player, index = 0, values = [0, 0, 0, 0, 0, 0], fixed = 0, page = 0) {
-    if (index >= 6) {
-      const correct = values.reduce((mask, value, i) => value === [2, 0, 5, 1, 4, 3][i] ? mask | (1 << i) : mask, 0);
-      if (correct === 63) {
-        const area = player.getAttribute(AREA);
-        const gateLocation = areaLocation(area, ...TILES.padlock);
-        const gate = [...(area.getObjects?.() ?? []), ...(area.getTemplateObjects?.(gateLocation) ?? [])]
-          .find((object) => object.getId() === 49120 && object.getLocation().equals(gateLocation));
-        if (gate) api.core.ObjectManager?.deregister?.(gate, true);
-        setState(player, Math.max(24, state(player)));
-        player.sendMessage("The six tumblers align and the padlock clicks open.");
-        return;
-      }
-      player.sendMessage(`${correct.toString(2).replaceAll("0", "").length} tumbler${correct === 1 ? " is" : "s are"} correctly set; keep those in place.`);
-      return promptPadlock(player, 0, values.map((value, i) => correct & (1 << i) ? value : 0), correct);
-    }
-    const pairs = [];
-    const heights = Array.from({ length: 6 }, (_, height) => height).slice(page * 4, page * 4 + 4);
-    for (const height of heights) pairs.push(`Set to ${height + 1}`, () => {
-      if (fixed & (1 << index)) return promptPadlock(player, index + 1, values, fixed);
-      const next = [...values];
-      next[index] = height;
-      promptPadlock(player, index + 1, next, fixed);
+  /** "You squeeze through the crevice...": sound 2489, a fade, and the far side with anim 2595 and sound 2490. */
+  function squeeze(player, area, crevice) {
+    player.sendMessage(crevice.text);
+    sound(player, SQUEEZE.start, 17);
+    fadeMove(player, crevice.ticks, () => {
+      player.moveTo(areaLocation(area, ...crevice.to));
+      player.performAnimation?.(new api.core.Animation(SQUEEZE.anim));
+      sound(player, SQUEEZE.land);
     });
-    if (page === 0) pairs.push("More options", () => promptPadlock(player, index, values, fixed, 1));
-    else pairs.push("Back", () => promptPadlock(player, index, values, fixed, 0));
-    api.sendMultiChatboxPrompt(player, `Pick the prison lock: tumbler ${index + 1} of 6`, ...pairs);
   }
 
-  function handlePrisonItemOnObject(event) {
-    const { player, itemId, objectId: rawObjectId, location } = event;
-    const area = player?.getAttribute(AREA);
-    if (!player?.getAttribute(ESCAPED) || !atArea(player, area)) return false;
-    const id = api.core.ObjectDefinition?.forPlayer?.(rawObjectId, player)?.id ?? rawObjectId;
-    const tile = location ? [Number(location.x) - area.getBaseX() + 2872, Number(location.y) - area.getBaseY() + 6336, Number(location.z)] : eventTile(event, area);
-    if (id === 49120 && isTile(tile, TILES.padlock) && itemId === LOCKPICK) {
-      event.handled = true;
-      if (state(player) < 22) return;
-      promptPadlock(player);
-      return true;
-    }
-    const gateProgress = KEY_GATES[id];
-    // Reopened prison instances restore native gates after login. A key already
-    // earned at its minimum stage remains valid for that same gate thereafter.
-    const validGateProgress = gateProgress && state(player) >= gateProgress.from;
-    if (gateProgress && gateProgress.tiles.some(([x, y]) => x === tile?.[0] && y === tile?.[1] && tile?.[2] === 2)
-      && itemId === KEYS[gateProgress.key] && validGateProgress) {
-      event.handled = true;
-      openPrivateGate(event);
-      setState(player, Math.max(state(player), gateProgress.to));
-      player.sendMessage("The key turns and the prison gate opens.");
-      return true;
-    }
+  function pickPadlock(player, event) {
+    openLock(player, "padlock", () => {
+      if (state(player) >= 24) return;
+      player.sendMessage("You manage to pick the lock on the gate.");
+      player.getInventory().deleteNumber(LOCKPICK, 1);
+      setState(player, 24);
+      crossGate(event);
+    });
+  }
+
+  /** Room for one more of `itemId` (`adds` never reports a failure). */
+  function hasRoom(player, itemId) {
+    const inventory = player.getInventory();
+    if (typeof inventory.getAddableAmount === "function") return inventory.getAddableAmount(new api.core.Item(itemId, 1)) >= 1;
+    return (inventory.getFreeSlots?.() ?? 1) > 0;
+  }
+  function roomForKey(player, chest) {
+    if (hasRoom(player, KEYS[chest.key])) return true;
+    player.sendMessage("You need an empty inventory slot to take the key.");
     return false;
   }
 
-  function promptCode(player, key, index = 0, prefix = "", offset = 0) {
-    const answer = ANSWERS[key];
-    const letters = key === "ruby" ? ["U", "R", "D", "L"] : key === "emerald" || key === "diamond" ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("") : "0123456789".split("");
-    const current = answer[index];
-    const groupSize = 4;
-    const start = offset % Math.max(1, Math.ceil(letters.length / groupSize)) * groupSize;
-    const choices = letters.slice(start, start + groupSize);
-    if (!choices.includes(current)) choices.push(current);
-    const distinct = [...new Set(choices)].slice(0, 4);
-    const pairs = [];
-    for (const choice of distinct) pairs.push(choice, () => {
-      if (choice !== current) {
-        player.sendMessage("The tumbler clicks into the wrong position. The lock resets.");
-        activePrompts.delete(player);
-        return;
-      }
-      if (index + 1 === answer.length) {
-        activePrompts.delete(player);
-        unlockChest(player, key);
-      } else promptCode(player, key, index + 1, prefix + choice, 0);
+  /**
+   * The key chests (1703): sounds 2419 x2 and 52, then the key's objectbox with sound 51. The key and
+   * the step are given together, so a logout before the box can't lose the key; only the box waits.
+   */
+  function openCodeChest(player, chest) {
+    if (!roomForKey(player, chest)) return;
+    openLock(player, chest.key, () => {
+      if (state(player) !== chest.from || !roomForKey(player, chest)) return;
+      sound(player, 52, 10);
+      player.getInventory().adds(KEYS[chest.key], 1);
+      setState(player, chest.to);
+      later(player, 1, () => {
+        sound(player, 51, 45);
+        objectbox(player, KEYS[chest.key], `You unlock the chest and find ${chest.article} ${chest.key} key inside.`);
+        if (chest.key === "ruby") spawnAssassin(player, player.getAttribute(AREA));
+      });
     });
-    pairs.push("More options", () => promptCode(player, key, index, prefix, (offset + 1) % Math.ceil(letters.length / groupSize)));
-    activePrompts.set(player, { key, index, prefix });
-    api.sendMultiChatboxPrompt(player, `Choose tumbler ${index + 1} (${prefix || "start"})`, ...pairs);
   }
 
-  function unlockChest(player, key) {
-    const current = state(player);
-    const needed = key === "sapphire" ? 24 : key === "emerald" ? 28 : key === "ruby" ? 34 : 38;
-    if (current !== needed) return;
-    const clueBit = { sapphire: 1, emerald: 2, ruby: 4, diamond: 8 }[key];
-    const clueRead = Number(player.getAttribute(CLUES_READ)) || 0;
-    const rubyChests = Number(player.getAttribute("desert-treasure-ii:sucellus-prison-ruby-chests")) || 0;
-    const libraryBooks = Number(player.getAttribute("desert-treasure-ii:sucellus-prison-library-books")) || 0;
-    if (!(clueRead & clueBit)
-      || (key === "emerald" && (clueRead & 18) !== 18)
-      || (key === "ruby" && ((!has(player, I.MAGIC_LANTERN)
-        && !(player.getEquipment?.()?.getAmount?.(I.MAGIC_LANTERN) > 0)) || rubyChests !== 127))
-      || (key === "diamond" && (!has(player, I.STRANGE_SLIDER) || !player.getAttribute(SLIDER_INSPECTED) || libraryBooks !== 7))) {
-      player.sendMessage("You need to find and read the clue for this lock first.");
-      return;
-    }
-    // adds never returns false: check for room first, or the key vanishes while the lock still opens.
-    if (!hasRoom(player.getInventory(), KEYS[key])) {
-      player.sendMessage("You need an empty inventory slot to take the key.");
-      return;
-    }
-    player.getInventory().adds(KEYS[key], 1);
-    const next = key === "sapphire" ? 26 : key === "emerald" ? 30 : key === "ruby" ? 36 : 40;
-    setState(player, next);
-    if (key === "diamond") spawnAssassin(player, player.getAttribute(AREA));
-    player.sendMessage(`The lock opens. You take the ${key} key.`);
-  }
-
-  function spawnAssassin(player, area, x, y) {
+  function spawnAssassin(player, area) {
+    if (!area) return null;
     const progress = state(player);
-    const destination = progress === 56 ? [2978, 6371] : progress >= 50 ? [2903, 6383] : [2920, 6375];
-    x ??= destination[0];
-    y ??= destination[1];
-    const current = player.getAttribute("desert-treasure-ii:sucellus-prison-assassin");
-    if (current && area.entities.includes(current)) {
-      current.moveTo(areaLocation(area, x, y, 2));
+    const frozenScene = progress >= 56;
+    const id = frozenScene ? ASSASSIN_FROZEN_SCENE : N.ASSASSIN_7;
+    // 1703: in the diamond cell from the ruby key (186380), beside frozen Jhallan after the defence (204086).
+    const [x, y] = frozenScene ? [2978, 6371] : [2903, 6376];
+    const target = areaLocation(area, x, y, 2);
+    const current = player.getAttribute(ASSASSIN);
+    if (current && area.entities.includes(current) && current.getId?.() === id) {
+      current.moveTo(target);
       return current;
     }
+    if (current) removeOwnedNpc(area, current);
     // The parent quest places the Assassin as the cell escape cutscene ends.
-    // Reuse that owner-visible NPC rather than layering a second identical one
-    // when the prison module receives its start/resume event.
-    const target = areaLocation(area, x, y, 2);
-    const existing = area.entities.find(npc => npc.getId?.() === N.ASSASSIN_7);
+    // Reuse that owner-visible NPC rather than layering a second one.
+    const existing = area.entities.find(npc => npc.getId?.() === id);
     if (existing) {
       existing.moveTo(target);
-      player.setAttribute("desert-treasure-ii:sucellus-prison-assassin", existing);
+      player.setAttribute(ASSASSIN, existing);
       return existing;
     }
-    const npc = api.core.NPC.create(N.ASSASSIN_7, areaLocation(area, x, y, 2));
+    const npc = api.core.NPC.create(id, target);
     npc.setOwner?.(player);
     npc.setOwnerOnly?.(true);
     npc.__skipDefaultRespawn = true;
     area.add(npc);
     api.core.World.getAddNPCQueue().push(npc);
-    player.setAttribute("desert-treasure-ii:sucellus-prison-assassin", npc);
+    player.setAttribute(ASSASSIN, npc);
     return npc;
   }
 
@@ -315,15 +271,30 @@ module.exports = function registerSucellusPrison(api) {
     player.setAttribute(PURSUER, null);
   }
 
+  /** "Jhallan teleports away." with anim 9890 and spotanim 2387 (1703, 188157, 188997). */
+  function teleportPursuerAway(player, area) {
+    const npc = player.getAttribute(PURSUER);
+    if (!npc) return;
+    player.sendMessage("Jhallan teleports away.");
+    npc.performAnimation?.(new api.core.Animation(9890));
+    npc.performGraphic?.(new api.core.Graphic(2387));
+    player.setAttribute(PURSUER, null);
+    later(player, 1, () => removeOwnedNpc(area, npc));
+  }
+
+  /**
+   * Jhallan hunts the player from the ruby gate (38) until the diamond gate's conversation (46),
+   * outside the prison's enclosed rooms (1703, 187666-188997).
+   */
   function processJhallanPursuit(player, area, progress, x, y, z) {
     const current = player.getAttribute(PURSUER);
-    if (progress < 30 || progress >= 52) {
-      if (current) clearPursuer(player, area);
+    if (progress < 38 || progress >= 46) {
+      if (current) teleportPursuerAway(player, area);
       player.setAttribute(PURSUER_DISMISSED, false);
       return;
     }
     if (isPrisonSafeRoom(x, y, z)) {
-      if (current) clearPursuer(player, area);
+      if (current) teleportPursuerAway(player, area);
       player.setAttribute(PURSUER_DISMISSED, false);
       return;
     }
@@ -333,11 +304,15 @@ module.exports = function registerSucellusPrison(api) {
       player.setAttribute(PURSUER_DISMISSED, true);
     }
     if (player.getAttribute(PURSUER_DISMISSED)) return;
-
-    // Wiki's 1,500-HP Jhallan uses the cache-backed four-tick magic attack.
-    // Keep it in the owner's copied prison; entering a room breaks pursuit.
-    const npc = spawnJhallan(area, player, N.JHALLAN_3, x, y, 1500);
+    const appearances = Number(player.getAttribute(PURSUER_APPEARANCES)) || 0;
+    const npc = spawnJhallan(area, player, N.JHALLAN_3, x - 4, y - 1, JHALLAN_HP);
     player.setAttribute(PURSUER, npc);
+    player.setAttribute(PURSUER_APPEARANCES, appearances + 1);
+    // Anim 9889, spotanim 2387, the overhead and sound 6767 (1703, 187666-187675).
+    npc.performAnimation?.(new api.core.Animation(9889));
+    npc.performGraphic?.(new api.core.Graphic(2387));
+    npc.forceChat?.(appearances < 2 ? JHALLAN_LINES[appearances] : JHALLAN_LINES[Math.floor(Math.random() * JHALLAN_LINES.length)]);
+    sound(player, 6767);
     npc.getCombat?.().attack?.(player);
   }
 
@@ -345,15 +320,11 @@ module.exports = function registerSucellusPrison(api) {
     const player = event?.player;
     const area = player?.getAttribute(AREA);
     const progress = player && state(player);
-    if (!player?.getAttribute(ESCAPED) || !atArea(player, area) || progress < 30 || progress >= 58) return;
+    if (!player?.getAttribute(ESCAPED) || !atArea(player, area) || progress < 38 || progress >= 58) return;
     // Wiki: Jhallan's victim wakes in the emerald-key room, retaining prison progress.
     event.preventDeath = true;
     clearPursuer(player, area);
-    const defence = defences.get(player);
-    removeOwnedNpc(area, player.getAttribute("desert-treasure-ii:sucellus-prison-jhallan"));
-    for (const clone of defence?.clones ?? []) removeOwnedNpc(area, clone);
-    defences.delete(player);
-    player.setAttribute("desert-treasure-ii:sucellus-prison-jhallan", null);
+    endDefence(player, area);
     player.setAttribute(PURSUER_DISMISSED, false);
     if (progress === 54) {
       player.setAttribute(DEFENCE_START, null);
@@ -365,44 +336,61 @@ module.exports = function registerSucellusPrison(api) {
     player.getMovementQueue?.().reset?.();
     player.setHitpoints(player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS));
     player.moveTo(areaLocation(area, 2907, 6444, 2));
-    player.sendMessage("Jhallan overpowers you. You wake in the room where you found the emerald key, with your belongings intact.");
   }
 
   function handlePrisonAssassinInteraction(event) {
     const { player, npcId } = event;
     const progress = state(player);
-    if (!player?.getAttribute(ESCAPED) || ![N.ASSASSIN_7, N.ASSASSIN_8].includes(npcId)) return false;
+    if (!player?.getAttribute(ESCAPED) || !ASSASSIN_IDS.includes(npcId)) return false;
+    // From 58 the Assassin waits in the west room, and talkSucellusWestAssassin has him.
+    if (progress >= 58) return false;
     const area = player.getAttribute(AREA);
     if (!atArea(player, area)) return false;
     event.handled = true;
-    if (progress >= 40 && progress < 46 && has(player, KEYS.diamond)) {
-      startTranscript(api, player, npcId, PAGE, "duke-sucellus-of-the-sixth-legion-talking-to-the-assassin-after-getting-the-diamond-key");
-    } else if (progress >= 50 && progress < 52) {
+    if (progress >= 50 && progress < 52) {
       startTranscript(api, player, npcId, PAGE, "duke-sucellus-of-the-sixth-legion-talking-to-the-assassin-after-getting-your-items-back");
     } else if (progress >= 56 && progress < 58) {
       startTranscript(api, player, npcId, PAGE, "duke-sucellus-of-the-sixth-legion-talking-to-the-assassin-after-jhallan-is-frozen");
-    } else if (progress >= 22 && progress < 24) {
+    } else {
       startTranscript(api, player, npcId, PAGE, "duke-sucellus-of-the-sixth-legion-talking-to-the-assassin-again-before-getting-your-items-back");
-    } else player.sendMessage("The Assassin is busy studying the prison's way to the asylum.");
+    }
     return true;
+  }
+
+  /** The Assassin vanishing (1703, 175696-175722, 204532-204580): anim 9854, sound 6646, spotanim 86, sound 1930, anim 9960. */
+  function assassinDeparts(player, npc) {
+    npc?.performAnimation?.(new api.core.Animation(9854));
+    sound(player, 6646);
+    const at = npc?.getLocation?.();
+    if (at) player.getPacketSender().sendGraphic?.(api.core.Graphic.delayed?.(86, 10) ?? new api.core.Graphic(86), at);
+    sound(player, 1930, 10);
+    npc?.performAnimation?.(new api.core.Animation(9960));
   }
 
   function handlePrisonDialogueAction(event) {
     const { player, stepId, npcId } = event;
     const area = player?.getAttribute(AREA);
-    if (!player?.getAttribute(ESCAPED) || !atArea(player, area) || ![N.ASSASSIN_7, N.ASSASSIN_8].includes(npcId)) return false;
+    if (!player?.getAttribute(ESCAPED) || !atArea(player, area) || !ASSASSIN_IDS.includes(npcId)) return false;
+    // "The assassin collects his sword and departs.": a mesbox, then a fade and 52 (1703, 191925-191987).
     if (stepId === "FyTltG" && state(player) === 50) {
-      setState(player, 52);
-      removeOwnedNpc(player.getAttribute(AREA), player.getAttribute("desert-treasure-ii:sucellus-prison-assassin"));
-      player.setAttribute("desert-treasure-ii:sucellus-prison-assassin", null);
+      event.box = { statement: true };
+      event.after = () => {
+        fadeMove(player, 2, () => {
+          removeOwnedNpc(area, player.getAttribute(ASSASSIN));
+          player.setAttribute(ASSASSIN, null);
+          advance(player, 50, 52);
+        });
+      };
       return true;
     }
     if (stepId === "IME-83" && state(player) === 56) {
+      const npc = player.getAttribute(ASSASSIN);
+      assassinDeparts(player, npc);
       setState(player, 58);
       player.setAttribute(COMPLETE, true);
       api.emitCustomEvent("dt2:sucellus-prison-complete", { player });
-      removeOwnedNpc(player.getAttribute(AREA), player.getAttribute("desert-treasure-ii:sucellus-prison-assassin"));
-      player.setAttribute("desert-treasure-ii:sucellus-prison-assassin", null);
+      later(player, 2, () => removeOwnedNpc(area, npc));
+      player.setAttribute(ASSASSIN, null);
       return true;
     }
     return false;
@@ -417,6 +405,7 @@ module.exports = function registerSucellusPrison(api) {
     const id = objectId(event);
     const option = String(event.option ?? "").toLowerCase();
     const onTile = (key) => isTile(tile, TILES[key]);
+    const key2 = tile ? `${tile[0]},${tile[1]}` : "";
 
     if (id === RATION_CRATE_ID && option === "search" && progress >= 22 && progress < 50 && tile?.[2] === 2) {
       event.handled = true;
@@ -434,51 +423,67 @@ module.exports = function registerSucellusPrison(api) {
       return true;
     }
 
-    // Most prison gates are ordinary doors. The base server does not provide a
-    // generic Open handler for this cache object, so remove only this exact
-    // private-instance door and let the cache handle its collision elsewhere.
-    const asylumGate = id === 49130 && isTile(tile, [2974, 6435, 2]);
-    if ((id === 49118 || asylumGate || (id === 49120 && !onTile("padlock"))) && option === "open") {
+    // The padlocked gate: lock_tumbler (811), live's only way through (1703, 177167-177501).
+    if (id === 49120 && onTile("padlock")) {
       event.handled = true;
-      openPrivateGate(event);
+      if (progress >= 24) return crossGate(event);
+      if (progress < 22 || !has(player, LOCKPICK)) return false;
+      pickPadlock(player, event);
       return true;
     }
 
-    if (id === 49120 && onTile("padlock") && (option === "unlock" || option === "open" || option === "pick")) {
-      if (progress >= 24) {
-        event.handled = true;
-        openPrivateGate(event);
-        return true;
-      }
+    // Plain prison gates, the other cell doors and the asylum's Dragonstone gate open for a crossing.
+    const asylumGate = id === 49130 && isTile(tile, [2974, 6435, 2]);
+    if ((id === 49118 || id === 49120 || asylumGate) && option === "open") {
       event.handled = true;
-      if (progress < 22 || !has(player, LOCKPICK)) return player.sendMessage("The Assassin's lockpick should open this gate.");
-      promptPadlock(player);
-      return;
+      crossGate(event);
+      const milestone = PLAIN_GATE_MILESTONES[key2];
+      if (id === 49118 && milestone && tile[2] === 2) advance(player, ...milestone);
+      return true;
     }
 
     const gate = KEY_GATES[id];
-    if (gate && (option === "open" || option === "unlock" || option === "pass")) {
-      if (!gate.tiles.some(([x, y]) => x === tile?.[0] && y === tile?.[1] && tile?.[2] === 2)) return false;
-      const validProgress = progress >= gate.from;
-      if (!validProgress || !has(player, KEYS[gate.key])) {
+    if (gate && gate.tiles.some(([x, y]) => x === tile?.[0] && y === tile?.[1] && tile?.[2] === 2)) {
+      // The diamond gate first plays the Assassin's questions (1703, 189537-190703).
+      if (id === 49128 && progress >= 40 && progress < 46 && has(player, KEYS.diamond)) {
         event.handled = true;
-        player.sendMessage(`This gate requires the ${gate.key} key.`);
-        return;
+        if (player.getAttribute(PURSUER)) teleportPursuerAway(player, area);
+        startTranscript(api, player, N.ASSASSIN_7, PAGE, "duke-sucellus-of-the-sixth-legion-talking-to-the-assassin-after-getting-the-diamond-key");
+        return true;
+      }
+      if (!has(player, KEYS[gate.key])) {
+        // The gear chest (50) takes the keys; after it the gates open with sound 71 alone (1703 [9779], [10166], [10197], [10222]).
+        if (progress < 50) return false;
+        event.handled = true;
+        crossGate(event);
+        return true;
       }
       event.handled = true;
-      openPrivateGate(event);
-      setState(player, Math.max(progress, gate.to));
-      player.sendMessage("The key turns and the prison gate opens.");
-      return;
+      // "You use the sapphire key to unlock the gate.", sounds 2419 and 71; the key is kept (1703, 180571).
+      player.sendMessage(`You use the ${gate.key} key to unlock the gate.`);
+      sound(player, 2419);
+      crossGate(event);
+      const milestone = gate.milestones[key2];
+      if (milestone) advance(player, ...milestone);
+      return true;
     }
 
-    const chest = CODE_CHEST[tile?.join(",")];
-    if (chest && (option === "open" || option === "unlock" || option === "search" || option === "attempt to open")) {
-      const [key, required] = chest;
-      if (progress < required || has(player, KEYS[key])) return;
+    const chest = CODE_CHESTS[tile?.join(",")];
+    // A key lost after its chest (dropped, destroyed) is still in the chest until the gear chest (50)
+    // takes the keys back; ours, as live's loss isn't captured.
+    if (chest && progress > chest.from && progress < 50 && !has(player, KEYS[chest.key])) {
       event.handled = true;
-      promptCode(player, key);
-      return;
+      if (!roomForKey(player, chest)) return true;
+      player.getInventory().adds(KEYS[chest.key], 1);
+      objectbox(player, KEYS[chest.key], `You unlock the chest and find ${chest.article} ${chest.key} key inside.`);
+      return true;
+    }
+    if (chest && progress === chest.from && !has(player, KEYS[chest.key])) {
+      event.handled = true;
+      if (chest.note) {
+        api.sendMultiChatboxPrompt(player, chest.note, "Attempt to open the chest.", () => openCodeChest(player, chest), "Do nothing.", () => {});
+      } else openCodeChest(player, chest);
+      return true;
     }
 
     if (onTile("altar") && option === "search" && progress === 24) {
@@ -538,76 +543,70 @@ module.exports = function registerSucellusPrison(api) {
       }
     }
 
-    if (id === BLOCKED_CREVICE_ID && onTile("blockage") && option === "unblock" && progress === 30 && !player.getAttribute(CREVICE_CLEARED)) {
+    // Multiloc 49517: Unblock until 15178 is set, then Enter (1703, 185536-185722).
+    if (onTile("blockage") && option === "unblock" && progress >= 30 && !player.getAttribute(CREVICE_CLEARED)) {
       event.handled = true;
-      api.sendMultiChatboxPrompt(player, "The blockage is loose enough to shift. Clear the crevice?", "Yes", () => clearCrevice(player, area, event), "No", () => {});
+      player.setAttribute(CREVICE_CLEARED, true);
+      player.getPacketSender().sendVarbit(BLOCKAGE_VARBIT, 1);
+      sound(player, 1470);
+      mesbox(player, "You remove the ice blocking the crevice, opening the way to the<br>other side.");
+      return true;
+    }
+    if (onTile("blockage") && option === "enter" && player.getAttribute(CREVICE_CLEARED)) {
+      event.handled = true;
+      confirm(player, "Squeeze through the crevice?", () => squeeze(player, area,
+        { to: [2966, 6428, 2], ticks: 2, text: "You squeeze through the crevice..." }));
       return true;
     }
 
-    if (((id === CLEARED_CREVICE_ID && onTile("blockage")) || (id === 49106 && onTile("crevice")))
-      && option === "enter" && progress >= 32 && progress < 40 && player.getAttribute(CREVICE_CLEARED)) {
+    // 1703: the gear chest, 49115 (191208-191394).
+    if (onTile("gear") && progress === 48) {
       event.handled = true;
-      // Adjacent landing floors are cache-checked; the exact crossing cutscene is inferred.
-      player.moveTo(areaLocation(area, ...(id === CLEARED_CREVICE_ID ? [2966, 6428, 2] : [2959, 6428, 2])));
-      player.sendMessage("You squeeze through the cleared crevice.");
-      return true;
-    }
-
-    if (onTile("gear") && (option === "search" || option === "open") && progress >= 46 && progress < 50) {
-      event.handled = true;
-      if (!has(player, KEYS.diamond)) return player.sendMessage("The equipment chest is still locked.");
       if (!player.getAttribute(GEAR_RETURNED)) {
         const request = { player, restored: false };
         api.emitCustomEvent("dt2:sucellus-prison-return-stash", request);
         if (request.restored !== true) return;
         player.setAttribute(GEAR_RETURNED, true);
       }
+      sound(player, 52, 10);
+      player.getPacketSender().sendVarbit(GEAR_VARBIT, 1);
       setState(player, 50);
-      player.sendMessage("You search the chest and recover your belongings.");
-      spawnAssassin(player, area, 2903, 6383);
+      sound(player, 51, 45);
+      sound(player, 2582);
+      mesbox(player, "You find your items in the chest.");
       return;
     }
 
-    if (onTile("fireworks") && (option === "search" || option === "light") && progress === 52) {
+    // The firecracker pack, 49515 (1703, 193701-193872).
+    if (onTile("fireworks") && progress === 52) {
       event.handled = true;
-      if (option === "search") {
-        api.sendMultiChatboxPrompt(player, "Light the firecrackers?", "Yes", () => startDefence(player, area), "No", () => {});
-      } else startDefence(player, area);
+      doubleObjectbox(player, I.TINDERBOX, I.STRANGE_OBJECT,
+        "The assassin has left everything you could ever need to<br>make a significant amount of noise.",
+        () => confirm(player, "Light the firecrackers?", () => lightFirecrackers(player, area)));
       return;
     }
 
-    // These two cache crevices are opposite ends of the beds-wing shortcut.
-    // Land beside each 1x3 loc, not on its blocked footprint.
-    if (((id === 49108 && isTile(tile, [2983, 6399, 2]))
-        || (id === 49107 && isTile(tile, [2898, 6360, 2])))
-      && option === "enter" && progress >= 30 && progress < 40) {
+    const crevice = CREVICES.find(entry => entry.id === id && isTile(tile, entry.tile));
+    if (crevice && option === "enter" && progress >= crevice.from && (!crevice.cleared || player.getAttribute(CREVICE_CLEARED))) {
       event.handled = true;
-      const destination = id === 49108 ? [2899, 6361, 2] : [2984, 6400, 2];
-      player.moveTo(areaLocation(area, ...destination));
-      player.sendMessage("You squeeze through the crevice to the other side of the prison.");
+      squeeze(player, area, crevice);
       return true;
     }
 
     if (id === 49100 && isTile(tile, TILES.asylum) && option === "climb") {
-      if (progress < 58 || !player.getAttribute(COMPLETE)) {
-        event.handled = true;
-        player.sendMessage("Jhallan still blocks the way to the asylum.");
-        return true;
-      }
+      if (progress < 58 || !player.getAttribute(COMPLETE)) return false;
       event.handled = true;
-      advanceToAsylum(player);
-      // The Duke's chamber is part of this same copied map. Land on its clear
-      // south approach so the cache gate can be entered without leaving the
-      // owner's prison instance.
-      player.moveTo(areaLocation(area, 3039, 6431, 0));
-      player.sendMessage("You leave the prison and enter the Duke's asylum.");
+      climbToAsylum(player, area);
       return true;
     }
   }
 
-  // rsprox 1703: dt2_ghorrock 58 -> 60 on the asylum entry (49100).
-  function advanceToAsylum(player) {
-    if (state(player) === 58) setState(player, 60);
+  /** Stairs 49100: a fade, and 3039,6417 in the asylum three ticks later with 60 (1703, 205773-205781). */
+  function climbToAsylum(player, area) {
+    fadeMove(player, 3, () => {
+      player.moveTo(areaLocation(area, 3039, 6417, 0));
+      advance(player, 58, 60);
+    });
   }
 
   function handlePrisonStairs(request) {
@@ -619,29 +618,57 @@ module.exports = function registerSucellusPrison(api) {
     const tile = eventTile({ object }, area);
     if (id !== 49100 || !isTile(tile, TILES.asylum)) return false;
     request.handled = true;
-    advanceToAsylum(player);
-    api.emitCustomEvent("ladders:climbDown", {
-      player,
-      destination: areaLocation(area, 3039, 6431, 0),
-    });
+    climbToAsylum(player, area);
     return true;
   }
 
-  function startDefence(player, area) {
+  /** Sounds 2598, 2396 and 2384 under a fade; Jhallan arrives on the far side (1703, 193775-194061). */
+  function lightFirecrackers(player, area) {
     if (state(player) !== 52 || player.getAttribute(FIREWORKS)) return;
     clearPursuer(player, area);
     player.setAttribute(PURSUER_DISMISSED, false);
     player.setAttribute(FIREWORKS, true);
     player.setAttribute(DEFENCE_START, null);
-    setState(player, 54);
-    api.emitCustomEvent("dt2:sucellus-prison-journal", { player, lines: ["Survive Jhallan's assault until the Assassin freezes him.", "Protect from Magic and keep moving around the pillar."] });
-    // Cache 12353 is the live, 1,500 HP, 30-max-hit, four-tick magic attacker.
-    // Its ordinary combat path applies Protect from Magic; 12355 is dialogue-only.
-    const jhallan = spawnJhallan(area, player, N.JHALLAN_3, 2975, 6362, 1500);
+    sound(player, 2598, 15);
+    sound(player, 2396, 110);
+    sound(player, 2384, 135);
+    fadeMove(player, 2, () => {
+      setState(player, 54);
+      startDefence(player, area);
+    });
+  }
+
+  function startDefence(player, area) {
+    // 1703: Jhallan 12354, attackable, his 1,500 hitpoints on the boss bar (6099/6100, 12401), spotanim 2387.
+    const jhallan = spawnJhallan(area, player, N.JHALLAN_4, ...DEFENCE_TILE, JHALLAN_HP);
     jhallan.setHitpointsLocked?.(true);
-    defences.set(player, { clones: [], shadowsSpawned: false, cueIndex: 0, pendingShadow: null });
-    player.setAttribute("desert-treasure-ii:sucellus-prison-jhallan", jhallan);
-    startTranscript(api, player, N.JHALLAN_5, PAGE, "duke-sucellus-of-the-sixth-legion-getting-ambushed-by-jhallan-after-setting-off-the-fireworks");
+    jhallan.performGraphic?.(new api.core.Graphic(2387));
+    jhallan.forceChat?.("I have you now!");
+    const sender = player.getPacketSender();
+    sender.sendVarbit(6099, JHALLAN_HP);
+    sender.sendVarbit(6100, JHALLAN_HP);
+    sender.sendVarbit(12401, 1);
+    defences.set(player, { copies: [], copiesSpawned: false, freezes: 0, ending: false });
+    player.setAttribute(JHALLAN, jhallan);
+  }
+
+  function endDefence(player, area) {
+    const defence = defences.get(player);
+    removeOwnedNpc(area, player.getAttribute(JHALLAN));
+    for (const copy of defence?.copies ?? []) removeOwnedNpc(area, copy);
+    defences.delete(player);
+    player.setAttribute(JHALLAN, null);
+    player.getPacketSender().sendVarbit(12401, 0);
+  }
+
+  /** "<col=e00a19>You have been frozen!</col>" (1703): anim 9888 and spotanim 2302 on Jhallan, sound 6656, spotanim 369. */
+  function defenceFreeze(player, jhallan) {
+    jhallan?.performAnimation?.(new api.core.Animation(9888));
+    jhallan?.performGraphic?.(new api.core.Graphic(2302));
+    sound(player, 6656);
+    player.sendMessage("<col=e00a19>You have been frozen!</col>");
+    player.performGraphic?.(new api.core.Graphic(369));
+    player.getTimers?.()?.registers?.(api.core.TimerKey?.FREEZE, 5);
   }
 
   function handleProcess(event) {
@@ -650,102 +677,56 @@ module.exports = function registerSucellusPrison(api) {
     const progress = state(player);
     const [x, y, z] = worldTile(player, area);
     processJhallanPursuit(player, area, progress, x, y, z);
-    if (state(player) === 32) {
-      if (player.getAttribute(CREVICE_CLEARED) && x >= 2957 && x <= 2970 && y >= 6413 && y <= 6420) setState(player, 34);
-      return true;
-    }
-    if (state(player) !== 54) return false;
+    if (progress !== 54) return false;
     const storedStart = player.getAttribute(DEFENCE_START);
     let started = Number(storedStart);
     if (storedStart == null || !Number.isFinite(started)) {
       if (player.getDialogueManager?.().isActive?.()) return false;
       started = cycle;
       player.setAttribute(DEFENCE_START, started);
-      player.getAttribute("desert-treasure-ii:sucellus-prison-jhallan")?.getCombat?.().attack?.(player);
+      player.getAttribute(JHALLAN)?.getCombat?.().attack?.(player);
     }
-    const jhallan = player.getAttribute("desert-treasure-ii:sucellus-prison-jhallan");
-    const defence = defences.get(player) ?? { clones: [], shadowsSpawned: false, cueIndex: 0, pendingShadow: null };
+    const jhallan = player.getAttribute(JHALLAN);
+    const defence = defences.get(player) ?? { copies: [], copiesSpawned: false, freezes: 0, ending: false };
+    defences.set(player, defence);
     const elapsed = cycle - started;
-    processShadowAttack(player, area, defence, elapsed, cycle, jhallan);
-    // The Wiki describes Jhallan's shadow copies as one-hit enemies appearing
-    // part-way through the three-minute defence. Cache 12354 is the matching
-    // attackable Jhallan copy; its normal attack remains a magic attack.
-    if (elapsed >= SHADOWS_AT && !defence.shadowsSpawned) {
-      defence.shadowsSpawned = true;
-      const clones = [
-        spawnJhallan(area, player, N.JHALLAN_4, 2973, 6363, 1),
-        spawnJhallan(area, player, N.JHALLAN_4, 2977, 6363, 1),
-      ];
-      for (const clone of clones) clone.getCombat?.().attack?.(player);
-      defence.clones.push(...clones);
-      defences.set(player, defence);
-      player.sendMessage("Shadow copies of Jhallan converge on the camp.");
+    while (defence.freezes < DEFENCE_FREEZES.length && elapsed >= DEFENCE_FREEZES[defence.freezes]) {
+      defence.freezes++;
+      defenceFreeze(player, jhallan);
     }
-    if (elapsed < 300) return true;
-    removeOwnedNpc(area, jhallan);
-    for (const clone of defence.clones) removeOwnedNpc(area, clone);
-    defences.delete(player);
-    player.setAttribute("desert-treasure-ii:sucellus-prison-jhallan", null);
-    player.setAttribute("desert-treasure-ii:sucellus-prison-assassin", null);
-    spawnAssassin(player, area, 2978, 6371);
-    setState(player, 56);
-    player.sendMessage("The Assassin strikes and freezes Jhallan in place.");
-    startTranscript(api, player, N.ASSASSIN_7, PAGE, "duke-sucellus-of-the-sixth-legion-talking-to-the-assassin-after-jhallan-is-frozen");
-    return true;
-  }
-
-  function processShadowAttack(player, area, defence, elapsed, cycle, jhallan) {
-    if (defence.pendingShadow && cycle >= defence.pendingShadow.impactAt) {
-      const marked = defence.pendingShadow.tile;
-      defence.pendingShadow = null;
-      const location = player.getLocation();
-      if (location.getX() === marked.x && location.getY() === marked.y && (location.getZ?.() ?? location.z ?? 0) === marked.z) {
-        player.getPacketSender().sendGraphic(new api.core.Graphic(SHADOW_IMPACT_GRAPHIC), new api.core.Location(marked.x, marked.y, marked.z));
-        // The marked tile is a dodge. The ordinary Jhallan and copy attacks
-        // still use the cache combat path and Protect from Magic.
-        // The Wiki gives no exact shadow damage value; keep the unavoidable
-        // hit modest and telegraphed while preserving the move-away response.
-        player.getCombat().getHitQueue().addPendingDamage([
-          new api.core.HitDamage(12 + Math.floor(Math.random() * 13), api.core.HitMask.RED),
-        ]);
+    // Four more copies of 12354 at 10034-10037, five in all (1703, 198111-198292).
+    if (elapsed >= DEFENCE_COPIES_AT && !defence.copiesSpawned) {
+      defence.copiesSpawned = true;
+      for (const [copyX, copyY] of DEFENCE_COPY_TILES) {
+        const copy = spawnJhallan(area, player, N.JHALLAN_4, copyX, copyY, JHALLAN_HP);
+        copy.setHitpointsLocked?.(true);
+        copy.performGraphic?.(new api.core.Graphic(2387));
+        copy.getCombat?.().attack?.(player);
+        defence.copies.push(copy);
       }
     }
-    if (defence.pendingShadow || elapsed < SHADOW_CUE_TICKS[defence.cueIndex] || elapsed >= 300) return;
-
-    // The Wiki describes these as occasional attacks but gives no exact tick
-    // cadence. The six spaced cues are a readable, bounded approximation.
-    const destination = jhallanShadowTile(area, jhallan);
-    if (destination) {
-      player.moveTo(destination);
-      api.core.CombatFactory.freeze(player, 1.2, "Jhallan's magic freezes you as the shadows gather!");
-    }
-    const location = player.getLocation();
-    const tile = { x: location.getX(), y: location.getY(), z: location.getZ?.() ?? location.z ?? 0 };
-    player.getPacketSender().sendGraphic(new api.core.Graphic(SHADOW_WARNING_GRAPHIC), new api.core.Location(tile.x, tile.y, tile.z));
-    player.sendMessage("Shadows converge on your position. Move away!");
-    defence.pendingShadow = { tile, impactAt: cycle + SHADOW_STRIKE_DELAY };
-    defence.cueIndex++;
-  }
-
-  function jhallanShadowTile(area, jhallan) {
-    const location = jhallan?.getLocation?.();
-    if (!location) return null;
-    const x = location.getX(), y = location.getY(), z = location.getZ?.() ?? 2;
-    const candidates = [
-      [x + 2, y], [x - 1, y], [x, y + 2], [x, y - 1],
-      [x + 2, y + 1], [x - 1, y + 1], [x, y + 2], [x + 1, y - 1],
-    ];
-    for (const [tileX, tileY] of candidates) {
-      const tile = new api.core.Location(tileX, tileY, z);
-      if (!area.contains?.(tile) || api.core.RegionManager.blocked(tile, area)) continue;
-      return tile;
-    }
-    return null;
+    if (elapsed < DEFENCE_ENDS_AT || defence.ending) return true;
+    // The Assassin freezes Jhallan (12355, projectile 368), and the player is left beside him (1703, 203731-204086).
+    defence.ending = true;
+    const at = jhallan?.getLocation?.();
+    fadeOut(player);
+    later(player, 2, () => {
+      endDefence(player, area);
+      const frozen = spawnJhallan(area, player, N.JHALLAN_5, ...DEFENCE_TILE);
+      frozen.setScriptedMovement?.(true);
+      if (at) player.getPacketSender().sendProjectile?.(areaLocation(area, 2978, 6371, 2), at, 0, 60, 368, 40, 20, null, 30, 16, 64, null);
+      setState(player, 56);
+      player.getCombat?.()?.reset?.();
+      player.moveTo(areaLocation(area, 2978, 6370, 2));
+      spawnAssassin(player, area);
+      fadeIn(player);
+    });
+    return true;
   }
 
   function handleStart({ player, area }) {
     if (!player || !area || !player.getAttribute(ESCAPED) || !atArea(player, area)) return false;
-    if (!Number.isFinite(Number(player.getAttribute(PROGRESS)))) setState(player, 22);
+    if (!Number.isFinite(Number(player.getAttribute(PROGRESS))) || !player.getAttribute(PROGRESS)) setState(player, 22);
     const cutsceneAssassin = area.entities.find((npc) => npc.getId?.() === N.ASSASSIN_7);
     if (cutsceneAssassin) removeOwnedNpc(area, cutsceneAssassin);
     return true;
@@ -754,49 +735,34 @@ module.exports = function registerSucellusPrison(api) {
     if (!player || !area || !player.getAttribute(ESCAPED) || !atArea(player, area)) return false;
     clearPursuer(player, area);
     player.setAttribute(PURSUER_DISMISSED, false);
-    if (player.getAttribute(CREVICE_CLEARED)) {
-      player.getPacketSender().sendVarbit(BLOCKAGE_VARBIT, 1);
-    }
+    if (player.getAttribute(CREVICE_CLEARED)) player.getPacketSender().sendVarbit(BLOCKAGE_VARBIT, 1);
+    if (player.getAttribute(GEAR_RETURNED)) player.getPacketSender().sendVarbit(GEAR_VARBIT, 1);
     if (state(player) === 54) {
-      removeOwnedNpc(area, player.getAttribute("desert-treasure-ii:sucellus-prison-jhallan"));
-      for (const clone of defences.get(player)?.clones ?? []) removeOwnedNpc(area, clone);
-      defences.delete(player);
-      player.setAttribute("desert-treasure-ii:sucellus-prison-jhallan", null);
+      endDefence(player, area);
       player.setAttribute(DEFENCE_START, null);
       player.setAttribute(FIREWORKS, false);
       setState(player, 52);
     }
     const progress = state(player);
-    if ((progress >= 40 && progress <= 50) || progress === 56) spawnAssassin(player, area);
-    else if (progress < 40) {
+    if ((progress >= 36 && progress <= 50) || progress === 56) spawnAssassin(player, area);
+    else {
       const cutsceneAssassin = area.entities.find((npc) => npc.getId?.() === N.ASSASSIN_7);
       if (cutsceneAssassin) removeOwnedNpc(area, cutsceneAssassin);
-      player.setAttribute("desert-treasure-ii:sucellus-prison-assassin", null);
+      player.setAttribute(ASSASSIN, null);
     }
     return true;
   }
-  api.onCustomEvent("dt2:sucellus-prison-start", handleStart);
-  api.onCustomEvent("dt2:sucellus-prison-resume", handleResume);
-  api.onCustomEvent("dt2:sucellus-prison-process", handleProcess);
   function allowPrisonFood(request) {
     if (request?.area !== "ghorrock-prison") return;
     const player = request.player;
     request.inside = Boolean(player && atArea(player, player.getAttribute(AREA)) && state(player) >= 22 && state(player) < 50);
   }
-  api.onCustomEvent("food:area", allowPrisonFood);
-  api.onPlayerBeforeDeath(handlePrisonBeforeDeath);
-  api.onNpcInteraction("Assassin", { "Talk-to": handlePrisonAssassinInteraction });
   function talkJhallan(event) {
     if (!event.player?.getAttribute(ESCAPED) || state(event.player) !== 54 || !atArea(event.player, event.player.getAttribute(AREA))) return false;
     event.handled = true;
     startTranscript(api, event.player, event.npcId, PAGE, "duke-sucellus-of-the-sixth-legion-getting-ambushed-by-jhallan");
     return true;
   }
-  api.onNpcInteraction("Jhallan", { "Talk-to": talkJhallan });
-  api.onObjectInteraction(handlePrisonObject);
-  api.onCustomEvent("ladders:climb", handlePrisonStairs);
-  api.onItemOnObject(handlePrisonItemOnObject, { noted: false });
-  api.onCustomEvent("npc-dialogue:action", handlePrisonDialogueAction);
   function readClue(event, itemId, bit, message) {
     if (!event.player?.getAttribute(ESCAPED) || !has(event.player, itemId)) return false;
     event.handled = true;
@@ -822,13 +788,25 @@ module.exports = function registerSucellusPrison(api) {
     event.lines = journal(state(event.player));
     return true;
   }
+  /** The diamond gate's conversation ends on this line, with 46 (1703, 190703). */
   function handlePrisonDialogueLine(event) {
     const area = event.player?.getAttribute(AREA);
     if (event.npcId !== N.ASSASSIN_7 || event.text !== "Now, once again, let's get this cell open."
       || !event.player?.getAttribute(ESCAPED) || !atArea(event.player, area) || state(event.player) !== 40) return false;
-    event.after = () => setState(event.player, 46);
+    event.after = () => advance(event.player, 40, 46);
     return true;
   }
+
+  api.onCustomEvent("dt2:sucellus-prison-start", handleStart);
+  api.onCustomEvent("dt2:sucellus-prison-resume", handleResume);
+  api.onCustomEvent("dt2:sucellus-prison-process", handleProcess);
+  api.onCustomEvent("food:area", allowPrisonFood);
+  api.onPlayerBeforeDeath(handlePrisonBeforeDeath);
+  api.onNpcInteraction("Assassin", { "Talk-to": handlePrisonAssassinInteraction });
+  api.onNpcInteraction("Jhallan", { "Talk-to": talkJhallan });
+  api.onObjectInteraction(handlePrisonObject);
+  api.onCustomEvent("ladders:climb", handlePrisonStairs);
+  api.onCustomEvent("npc-dialogue:action", handlePrisonDialogueAction);
   api.onItemAction("Warning letter", { Read: readWarningLetter });
   api.onItemAction("Requisition note", { Read: readRequisitionNote });
   api.onItemAction("Grid note", { Read: readGridNote });

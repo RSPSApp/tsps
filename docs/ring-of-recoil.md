@@ -50,3 +50,10 @@ shaman, Bee Swarm, Husk, Parasite and Undead tree.
   `Status: 34 damage points left.`, Cancel kept the ring and counter, Break removed the inventory
   ring and Check read 40. Callisto hit the wearer from 99 to 36 Hitpoints with the counter still at
   40 and the ring still worn.
+
+## Task-only monsters
+
+Recoil still hurts a monster the player may not attack for want of a Slayer task: in the task-only
+Wyvern Cave, off task with a ring of suffering, 20, 7 and 31 damage taken put 3, 1 and 4 back on the
+spitting wyverns a tick later (rsprox 231/03038 t13-14; 231/03040 t22057-22058, t22103-22104). A
+league's Thorns does not (`slayer:task-only`, [leagues.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/leagues.md)).

@@ -20,6 +20,7 @@ const SECOND_PROJECTILE_DELAY_CYCLES = 30;
 const SECOND_HIT_DELAY_TICKS = 1;
 
 let core;
+let pluginApi;
 /** The second hits queued here, so they never fire another. */
 const secondHits = new WeakSet();
 /** Casts' hits whose second spell is in flight. */
@@ -43,6 +44,10 @@ function launchSecondSpell({ player, target, hit }) {
   if (secondHits.has(hit) || hit.getCombatType?.() !== core.CombatType.MAGIC || !hit.getHandleAfterHitEffects()) return;
   const spell = hit.getSpell();
   if (!isStandardElemental(spell) || !firesSecondSpell(player, spell)) return;
+  // A secondary effect can retain impact handling without counting as a new cast.
+  const request = { player, target, hit, allow: true };
+  pluginApi.emitCustomEvent("elemental-spells:second-spell", request);
+  if (!request.allow) return;
   const projectile = spell.castProjectile(player, target)?.withEndDelay(SECOND_PROJECTILE_DELAY_CYCLES);
   if (projectile) {
     projectile.sendProjectile();
@@ -97,6 +102,7 @@ function landSecondSpell({ attacker, target, hit }) {
 
 function register(api, wields, fires = () => true) {
   core = api.core;
+  pluginApi = api;
   if (wielders.length === 0) {
     api.onPlayerDealtDamage(launchSecondSpell);
     api.onCombatHitResolved(landSecondSpell);

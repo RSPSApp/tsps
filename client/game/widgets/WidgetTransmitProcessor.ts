@@ -51,9 +51,10 @@ export class WidgetTransmitProcessor {
     constructor(private readonly deps: WidgetTransmitProcessorDeps) {}
 
     /**
-     * Re-runs the mouse-following timers when the mouse has moved since they last ran. Called
+     * Re-runs the mouse-following timers when the mouse has moved since the last frame. Called
      * every frame: on the 20ms client tick alone the cursor box sits still between ticks and
-     * trails the pointer on any display faster than 50Hz.
+     * trails the pointer on any display faster than 50Hz. With the mouse still, the tick's own
+     * run is enough.
      */
     runMouseFollowingTimers(mouseX: number, mouseY: number): void {
         if (mouseX === this.mouseFollowingX && mouseY === this.mouseFollowingY) return;
@@ -74,9 +75,6 @@ export class WidgetTransmitProcessor {
 
     processWidgetTimers(): void {
         this.mouseFollowingTimers.clear();
-        // The tick's own run picks up this position; the next frame only re-runs on a move.
-        this.mouseFollowingX = -1;
-        this.mouseFollowingY = -1;
         const widgetManager = this.deps.getWidgetManager();
         if (!widgetManager || widgetManager.rootInterface === -1) return;
         for (const node of widgetManager.getActiveTimerWidgets()) {

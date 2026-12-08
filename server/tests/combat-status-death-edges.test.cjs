@@ -589,3 +589,18 @@ test('both player and NPC death clear their roll cache before the death task run
     TaskManager.submit = originalSubmit;
   }
 });
+
+
+test('Dampen weakness preserves lethal capped rolls before Elysian reduction', () => withMaxHit(30, () => {
+  const originalRandom = Math.random;
+  Math.random = () => 0.5;
+  try {
+    for (const hp of [1, 2, 3, 10]) {
+      const target = player({ hitpoints: hp, shield: ItemIdentifiers.ELYSIAN_SPIRIT_SHIELD });
+      target.getPrayerActive()[PrayerHandler.DAMPEN_MAGIC] = true;
+      const hit = new PendingHit(npc(), target, method, { damage: 30, rollAccuracy: false, experience: false });
+      CombatFactory.applyHitTimeDefences(hit);
+      assert.equal(hit.getTotalDamage(), hp, `lethal roll stays lethal at ${hp} HP`);
+    }
+  } finally { Math.random = originalRandom; }
+}));

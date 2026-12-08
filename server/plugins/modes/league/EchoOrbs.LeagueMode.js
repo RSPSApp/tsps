@@ -16,6 +16,7 @@
 const fs = require("fs");
 const path = require("path");
 const Common = require("./Common.LeagueMode");
+const Leagues = require("../echobosses/Leagues.EchoBosses");
 
 /** Kills of each boss since its orb last dropped, by the data's boss key. */
 const KILLS_ATTRIBUTE = "league:echo-orb-kills";
@@ -34,8 +35,9 @@ function inEchoLeague(player) {
   return type !== null && load().leagues.includes(type);
 }
 
-function orbOf(boss) {
-  return load().orbs[boss] ?? null;
+/** The boss's orb for the player's league (Amoxliatl's is Demonic Pacts only), or null. */
+function orbOf(boss, player) {
+  return Leagues.orbIn(Common.leagueOf(player), boss);
 }
 
 function orbItemId(orb) {
@@ -43,11 +45,12 @@ function orbItemId(orb) {
 }
 
 /** The boss key whose orb a kill of this NPC (or this roller's source) rolls, or null. */
-function bossFor({ npc, npcId, source }) {
+function bossFor({ npc, npcId, source }, player) {
   const name = String(npc?.getDefinition?.()?.getName?.() ?? "").toLowerCase();
   const sourceName = String(source ?? "").toLowerCase();
   const ids = Common.core.NpcIdentifiers;
   for (const [boss, orb] of Object.entries(load().orbs)) {
+    if (!orbOf(boss, player)) continue;
     if (sourceName && (orb.sources ?? []).some((entry) => entry.toLowerCase() === sourceName)) return boss;
     if (!npc) continue;
     if (name && (orb.npcs ?? []).some((entry) => entry.toLowerCase() === name)) return boss;
@@ -58,7 +61,7 @@ function bossFor({ npc, npcId, source }) {
 
 /** One kill's orb roll: the Wiki's 1 in rate, certain once the kills since the last orb reach the rate. */
 function rollsOrb(player, boss, random = Math.random) {
-  const orb = orbOf(boss);
+  const orb = orbOf(boss, player);
   const counts = { ...(player.getAttribute(KILLS_ATTRIBUTE) ?? {}) };
   const kills = (Number(counts[boss]) || 0) + 1;
   const dropped = kills >= orb.rate || Math.floor(random() * orb.rate) === 0;
@@ -73,7 +76,7 @@ function rollsOrb(player, boss, random = Math.random) {
  */
 function addOrb(player, boss, drops, random) {
   if (!rollsOrb(player, boss, random)) return false;
-  const itemId = orbItemId(orbOf(boss));
+  const itemId = orbItemId(orbOf(boss, player));
   // On the floor it stays the killer's and lies far longer than other loot (data `ground`).
   drops.push({ itemId, id: itemId, amount: 1, ground: { ...load().ground } });
   const name = Common.core.ItemDefinition.forId(itemId)?.getName?.() ?? "";
@@ -86,7 +89,7 @@ function addOrb(player, boss, drops, random) {
 function killDrop(event) {
   const { player, npc, drops } = event ?? {};
   if (!player || !npc || npc.getAttribute?.(ENCOUNTER_ATTRIBUTE) || event.echo || !Array.isArray(drops) || !inEchoLeague(player)) return;
-  const boss = bossFor(event);
+  const boss = bossFor(event, player);
   if (boss) addOrb(player, boss, drops);
 }
 
@@ -94,13 +97,13 @@ function killDrop(event) {
 function sourceDrop(event) {
   const { player, npc, source, drops } = event ?? {};
   if (!player || npc || event.echo || !source || !Array.isArray(drops) || !inEchoLeague(player)) return;
-  const boss = bossFor({ source });
+  const boss = bossFor({ source }, player);
   if (boss) addOrb(player, boss, drops);
 }
 
 /** Named owning boss plugins validate their entrance and start the isolated encounter. */
 function startEchoFight(player, boss) {
-  const orb = orbOf(boss);
+  const orb = orbOf(boss, player);
   if (!orb || !inEchoLeague(player) || !player.getInventory().contains(orbItemId(orb))) return false;
   const request = { player, boss, handled: false };
   api.emitCustomEvent("echo-boss:start", request);
@@ -123,7 +126,7 @@ function stillAt(player, origin) {
 function entryPrompt(event) {
   const { player, boss, enter } = event ?? {};
   if (!player || typeof enter !== "function" || event.handled) return;
-  const orb = orbOf(boss);
+  const orb = orbOf(boss, player);
   if (!orb || !inEchoLeague(player) || !player.getInventory().contains(orbItemId(orb))) return;
   const { yes, no } = load().messages;
   const origin = player.getLocation().clone();
@@ -142,7 +145,7 @@ function entryPrompt(event) {
     answered = true;
     if (inEchoLeague(player) && player.getInventory().contains(orbItemId(orb))) answerYes(player, boss);
   };
-  const shown = api.sendMultiChatboxPrompt(player, orb.title, yes, accept, no, answerNo);
+  const shown = api.sendMultiChatboxPrompt(player, orb.titles?.[Common.leagueOf(player)] ?? orb.title, yes, accept, no, answerNo);
   if (shown !== false) event.handled = true;
 }
 

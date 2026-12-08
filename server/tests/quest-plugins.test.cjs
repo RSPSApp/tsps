@@ -14984,14 +14984,16 @@ function questScene(name) {
 test('manor front doors close after entry and the back door crosses both ways', (t) => {
   const { api, handlers, player, tile, messages } = questScene('ErnestTheChicken');
   const { ObjectIdentifiers: O, GameObject } = api.core;
-  // The crossing itself (the two-tick open and the forced walk) is covered by
+  // The crossing itself (the captured locs, sounds and ticks) is covered by
   // tests/draynor-manor-locs.test.cjs; here only the routes and leaves the quest asks for.
   const PassThroughLoc = require('../plugins/objects/PassThroughLoc');
-  const crossings = [];
-  t.mock.method(PassThroughLoc, 'passThrough', (_api, { player, object, openId }) => {
-    crossings.push({ openId, to: PassThroughLoc.crossingDestination(object, player.getLocation()) });
-    return true;
+  const swaps = [];
+  const walks = [];
+  t.mock.method(PassThroughLoc, 'swapLocs', (_core, remove, add) => {
+    swaps.push({ remove, add });
+    return () => {};
   });
+  t.mock.method(PassThroughLoc, 'walk', (_api, _player, steps) => { walks.push(steps[0].walk[0]); return null; });
   const front = [];
   const emit = api.emitCustomEvent;
   api.emitCustomEvent = (name, payload) => (name === 'draynor-manor:front-door' ? front.push(payload) : emit?.call(api, name, payload));
@@ -15007,20 +15009,27 @@ test('manor front doors close after entry and the back door crosses both ways', 
     handlers.custom.get('door:toggle').forEach((h) => h(event));
     if (!event.handled) handlers.object.forEach((h) => h(event));
     assert.equal(event.handled, true);
-    return crossings.at(-1)?.to ?? [player.getLocation().getX(), player.getLocation().getY()];
+    return walks.at(-1) ?? [player.getLocation().getX(), player.getLocation().getY()];
   };
-  for (const [id, x] of [[O.LARGE_DOOR_5, 3108], [O.LARGE_DOOR_6, 3109]]) {
+  for (const [id, x, leaf] of [[O.LARGE_DOOR_5, 3108, 11446], [O.LARGE_DOOR_6, 3109, 11447]]) {
     const before = front.length;
     assert.deepEqual(open(id, x, 3353, 1, tile(x, 3353)), [x, 3354]);
-    assert.equal(crossings.at(-1).openId, id === O.LARGE_DOOR_5 ? 11446 : 11447, "the cache's own open leaf");
-    assert.match(messages.at(-1), /slam shut/);
+    const opened = swaps.at(-1).add;
+    assert.ok(opened.some(([added, ax, ay]) => added === leaf && ax === x && ay === 3354), "the cache's own open leaf");
+    assert.ok(opened.some(([added, ax, ay, , , face]) => added === 38848 && ax === x && ay === 3353 && face === 1),
+      "the doorway blocker");
+    assert.ok(opened.some(([added, ax]) => added === (id === O.LARGE_DOOR_5 ? 11447 : 11446) && ax !== null),
+      "both leaves open together");
     assert.equal(front.length, before + 1, "a league's Enter Draynor Manor: the front door crossed from the south");
     assert.deepEqual(open(id, x, 3353, 1, tile(x, 3354)), [x, 3354]);
-    assert.equal(messages.at(-1), "The doors won't open."); // rsprox 105337 [289]
+    assert.equal(messages.at(-1), "The doors won't open."); // capture: locked behind you
     assert.equal(front.length, before + 1, "the doors that will not open award nothing");
   }
-  assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3360)), [3123, 3362]);
-  assert.equal(crossings.at(-1).openId, 11448, "the back door's open leaf");
+  assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3360)), [3123, 3361]);
+  const back = swaps.at(-1).add;
+  assert.ok(back.some(([added, ax, ay]) => added === 11448 && ax === 3123 && ay === 3360), "the back door's open leaf");
+  assert.ok(back.some(([added, ax, ay, , , face]) => added === 38848 && ax === 3123 && ay === 3361 && face === 3),
+    "the backdoor blocker");
   assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3361)), [3123, 3360]);
   assert.equal(front.length, 2, "the back door is not the front door");
 });

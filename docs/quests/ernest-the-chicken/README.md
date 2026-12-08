@@ -36,16 +36,22 @@ Three local captures play the whole quest: 106205 and 105728 (start to completio
   with sound 58 on the same tick. The
   bookcase now sends "You've found a secret door!". The secret-room lever now plays seq 834 and
   shows its down loc (161). The front doors from inside now say only "The doors won't open."
-- **fixed** The manor's doors and bookcases now walk the player through instead of moving them on
-  the click tick, as captured on the closet door (2026-12-05 bug reports): `PassThroughLoc` opens
-  the loc for two ticks and steps the player through one tile per tick. See
+- **fixed** The manor's doors and bookcases now match the live capture
+  (`captures/draynor_manor.bin`, rev 243.1; transcript tick numbers): `PassThroughLoc` swaps the
+  exact locs and steps the player through, never `moveTo`. Front doors: both leaves plus
+  inviswalls, `bigdoor_open` 46, the next tick "The doors slam shut behind you." with
+  `bigdoor_close` 45, restored two ticks after the click. Backdoor: `inviswall` + 11448 and
+  `creakydoor_open` 56, restored two ticks later. See
   [draynor-manor-locs.md](../../draynor-manor-locs.md).
-- **fixed** The bookcase's open/close loc swap is sent: the clicked bookcase becomes 157 for two
-  ticks while the player walks into the secret room.
-- **fixed** The secret-room lever now steps the player out at +2 and through the bookcase at +4
-  with sound 42 (106205 [12004]-[12008]), rather than moving them on the click tick.
+- **fixed** The bookcases' two panels now slide OUTWARD (middle tiles cleared; `157` at 3097,3357
+  and 3097,3360) for two ticks with `coffin_open` 54, as captured (t39-41); the lever's exit uses
+  the same pair with `bookcase_open_and_close` 42 (t117-119).
+- **fixed** The secret-room lever now plays `human_leverdown` 834, 161 and `lever` 2400 at +0, the
+  player steps south at +2, the lever is up at +3, the bookcases open and the player leaves at +4,
+  and they are back at +6 (capture t113-119).
 - **fixed** The basement and secret-room puzzle ladders land on the walkable tile south of the
-  destination ladder, not on the ladder itself (2026-12-05 bug report).
+  destination ladder, play 827/828, send `ernest_clunk` 1565 with delay 5, and the up climb says
+  "You climb up the ladder." (capture t61-62, t106-107).
 - **open** The journal's not-started and stage 1 pages have no capture. 105337 opens the journal
   at stage 2 [489] and complete [1347], after the January 2026 rewrite, and `buildJournal` matches
   both pages line for line.

@@ -2201,7 +2201,9 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   objects?, options?, distance }`, an NPC or loc of one of the names, or a loc offering one of the
   options (an altar's `Pray-at`; "near an altar" takes `Pray-at` and `Pray`, so a god statue,
   shrine or statuette with Pray counts too, ours), within `distance` tiles of the player (Chebyshev, to the nearest
-  tile of its footprint, same plane and instance). The Demonic Pacts tasks the generator could not
+  tile of its footprint, same plane and instance), `outside { rects, z? }` (not in those boxes) and
+  `inside { rects, z? }` (only in them: Leagues V's "Drink a beer in the Longhall", the Wiki's table pins
+  3077-3080, 3439-3443; the hall's walls, 3075-3082 x 3436-3445, from the server's wall clipping: ours). The Demonic Pacts tasks the generator could not
   word-map are in the overlay (issue 6108). The distances are fitted to rsprox.net recording 1098
   (rev 237, Leagues VI), the only one that completes them; the Wiki gives none:
   - "Cry near a child" (Cry, slot 16): cried 2 tiles from a child at tick 14398, the task at 14399; distance 2.

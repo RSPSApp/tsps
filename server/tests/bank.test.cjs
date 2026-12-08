@@ -6,6 +6,7 @@ const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 
 const { ItemDefinition } = require("../dist/game/definition/ItemDefinition");
+const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Item } = require("../dist/game/model/Item");
 const { Inventory } = require("../dist/game/model/container/impl/Inventory");
 const { Bank } = require("../dist/game/model/container/impl/Bank");
@@ -38,6 +39,7 @@ const DEFINITIONS = {
   [FAMILY_EMPTY]: { name: "Family item (empty)" },
   [UNRELATED]: { name: "Unrelated item" },
 };
+CacheDefinitions.getItem = () => ({ inventoryActions: [] });
 ItemDefinition.forId = (id) => {
   const def = DEFINITIONS[id] ?? { name: "null" };
   return {

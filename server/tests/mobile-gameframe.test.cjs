@@ -128,11 +128,12 @@ test('welcome screen waits for synchronous login initialization and restores the
       // The banner (7c430c3a6): its click flags, then its fallback script.
       h.packets[3], h.packets[4]]);
     assert.deepEqual(h.packets.slice(3).map(row => row[0]), ['flags', 'script']);
-    assert.deepEqual(h.events, ['welcome-screen:greeting', 'welcome-screen:greeted', 'welcome-screen:shown']);
+    // `welcome-screen:skip` asks whether a plugin answers this login without the screen; nothing does here.
+    assert.deepEqual(h.events, ['welcome-screen:greeting', 'welcome-screen:greeted', 'welcome-screen:skip', 'welcome-screen:shown']);
     h.hooks.play({ player: h.player });
     h.hooks.play({ player: h.player });
     assert.deepEqual(h.packets.slice(5).map(row => row[1]), encodeGameframeBootstrap('WelcomeTester', root, false, 'REGULAR', true, 4321));
-    assert.deepEqual(h.events, ['welcome-screen:greeting', 'welcome-screen:greeted', 'welcome-screen:shown', 'gameframe:ready']);
+    assert.deepEqual(h.events, ['welcome-screen:greeting', 'welcome-screen:greeted', 'welcome-screen:skip', 'welcome-screen:shown', 'gameframe:ready']);
     assert.deepEqual(h.messages, ['Welcome to Old School RuneScape.'], 'Play does not send it again');
   }
 });

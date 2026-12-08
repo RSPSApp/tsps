@@ -663,6 +663,13 @@ export class Cs2Vm {
         console.log(`${indent}[CS2] enter ${script.id}${name ? ` (${name})` : ""}${awStr}`);
     }
 
+    /** The running scripts' ids, outermost first. */
+    runningScriptIds(): number[] {
+        const ids = this.callStack.slice(0, this.callStackDepth).map((frame) => frame.script.id);
+        ids.push(this.currentScriptId);
+        return ids;
+    }
+
     // Callback to trigger when varcs change (set by OsrsClient)
     onVarcChange: ((varcId: number) => void) | null = null;
 

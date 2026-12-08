@@ -523,6 +523,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   function figureBeforeDeath(event) {
     const npc = event?.npc;
     if (!npc?.__dt2FinalFigure || event.preventDeath) return;
+    event.animateAtOnce = true;
     const owner = npc.getOwner?.();
     npc.forceChat?.("A worthy foe...");
     animate(npc, KNOCKOUT_ANIM);

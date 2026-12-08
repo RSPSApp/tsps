@@ -52,7 +52,9 @@
  *  - Evidence items are presented by menu choice and not consumed. The scrap
  *    paper has no static ground spawn, so it is registered per player in the
  *    dining room (the address form has one already).
- *  - No Knight Waves training grounds, no Chivalry/Piety unlock.
+ *  - The Knight Waves start from the Camelot squire once the quest is done, and
+ *    Chivalry and Piety follow the eight knights. Telekinetic Grab, the Mastermind
+ *    interface, and the trial witnesses are still not here.
  */
 module.exports = function registerKingsRansomQuest(api) {
   const {
@@ -452,6 +454,9 @@ module.exports = function registerKingsRansomQuest(api) {
         return true;
       case "M3q2hb": // "I seem to have lost the scroll..." option: shown only when lost
         return !hasItem(player, ANIMATE_ROCK_SCROLL_ITEM);
+      case "regXwW": // "If the player lost the hair clip": the memorabilia option
+        // Wiki, Hair clip: Merlin will not replace one held, worn, or in any bank tab.
+        return !api.core.Bank.owns(player, HAIR_CLIP_ITEM);
       default:
         return null;
     }
@@ -593,6 +598,14 @@ module.exports = function registerKingsRansomQuest(api) {
   function handleAction(event) {
     const { player, stepId } = event;
     switch (stepId) {
+      case "3bPxLY": // Merlin's replacement hair clip
+        if (api.core.Bank.owns(player, HAIR_CLIP_ITEM)) {
+          event.handled = true;
+          return;
+        }
+        giveItem(player, HAIR_CLIP_ITEM);
+        event.handled = true;
+        return;
       case "gSJQlf": // Anna hands over another thread
         giveItem(player, CRIMINALS_THREAD_ITEM);
         event.handled = true;
@@ -799,9 +812,17 @@ module.exports = function registerKingsRansomQuest(api) {
       return play(player, CAMELOT_MERLIN_ID, "the-round-tables-have-turned-talking-to-merlin-again") || true;
     }
     if (stage >= STAGE_COMPLETE) {
-      return play(player, CAMELOT_MERLIN_ID, "post-quest-dialogue-talking-to-merlin") || true;
+      return play(player, CAMELOT_MERLIN_ID, "after-king-s-ransom", "Merlin") || true;
     }
     return false;
+  }
+
+  /** Camelot is a respawn only after the Knight Waves unlock it. Until then that option stays off the menu. */
+  function filterMerlinMenu(notice) {
+    if (notice?.prompt !== "Merlin says...") return;
+    const unlocked = notice.player?.getAttribute?.("respawn-point:unlocked");
+    if (Array.isArray(unlocked) && unlocked.includes("camelot")) return;
+    notice.options = (notice.options ?? []).filter((option) => !String(option.text ?? "").includes("respawn point"));
   }
 
   function talkArthur(player, stage, inBasement) {
@@ -1483,6 +1504,7 @@ module.exports = function registerKingsRansomQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:menu", filterMerlinMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onNpcInteraction(handleNpcTalk);
   api.onObjectInteraction(handleObjectInteraction);

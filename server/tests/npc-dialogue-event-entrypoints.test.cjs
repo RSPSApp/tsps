@@ -6208,3 +6208,113 @@ test('an unnamed observed candidate still fills a missing role in a mixed list',
   assert.equal(warrior.getAttackAnim(),711);assert.equal(warrior.getDeathAnim(),836);
   assert.equal(warrior.getDefenceAnim(),unnamed,'an unknown name is still eligible; a named entrance does not become a block');
 });
+
+// #7492: actual cached item/NPC options, both death consumers, and the real scene input path.
+test('What Lies Below reads Rat\'s letter using its existing cache interface', async t => {
+  const f = fixture(t), id = core.ItemIdentifiers.LETTER_TO_SUROK;
+  f.player.getInventory().add(new core.Item(id));
+  assert.ok(core.CacheDefinitions.getItem(id).inventoryActions.includes('Read'));
+  await f.connection.dispatch([{ type: 'inventory_action', widgetId: 149 << 16, itemId: id,
+    slot: f.player.getInventory().getSlotForItemId(id), option: 'Read' }]);
+  f.connection.processTurnPackets();
+  assert.equal(f.player.getInterfaceId(), 249, 'cache surok_letter1 retains its own text and script font');
+  assert.equal(f.player.getInventory().getAmount(id), 1);
+  assert.notEqual(f.player.getAttribute('what-lies-below:read-letter'), 1, 'this is not Surok\'s other letter');
+});
+
+async function cachedNpcTalk(f, id, t, at) {
+  const npc = core.NPC.create(id, at);
+  core.World.getNpcs().add(npc);
+  t.after(() => { if (npc.isRegistered()) core.World.getNpcs().remove(npc); });
+  f.player.setLocation(at.transform(-1, 0));
+  const clickType = npc.getCurrentDefinition(f.player).getActions().indexOf('Talk-To') + 1;
+  assert.ok(clickType > 0, 'control: actual cache spelling Talk-To');
+  await f.connection.dispatch([{ type: 'npc_option', index: npc.getIndex(), clickType }]);
+  f.connection.processTurnPackets();
+  core.TaskManager.processWalkTo(f.player.getIndex());
+  return npc;
+}
+
+test('Tunnel of Chaos mages play existing indexed transcripts through cached Talk-To', async t => {
+  core.RegionManager.init(); core.RegionManager.loadMapFiles(3179, 5191);
+  for (const id of [4164, 4165, 4166]) {
+    const f = fixture(t);
+    const npc = await cachedNpcTalk(f, id, t, new core.Location(3178, 5191));
+    const dialogue = f.player.getDialogueManager().getCurrent();
+    assert.ok(dialogue, `mage ${id} answers the real NPC option`);
+    assert.ok(dialogue.getText?.() || dialogue.getOptions?.());
+    assert.notEqual(dialogue.getText?.(), "Sorry, i've nothing interesting to talk about yet",
+      'the existing transcript is used, not the generic placeholder');
+    f.player.closeInterruptibleInterfaces();
+    await f.connection.dispatch([{ type: 'npc_option', index: npc.getIndex(), clickType: 2 }]);
+    f.connection.processTurnPackets();
+    core.TaskManager.processWalkTo(f.player.getIndex());
+    assert.equal(f.player.getDialogueManager().getCurrent(), undefined, 'an absent second option is not Talk-To');
+  }
+});
+
+test('post-quest Anna gives her promised pickaxe when the statue was bypassed', async t => {
+  const f = fixture(t);
+  core.RegionManager.init(); core.RegionManager.loadMapFiles(3283, 3468);
+  const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'what_lies_below');
+  quest.setStage(f.player, 150);
+  await cachedNpcTalk(f, 4162, t, new core.Location(3283, 3468));
+  assert.match(f.player.getDialogueManager().getCurrent().getText(), /I have a bronze pickaxe here for you!/);
+  await nextLine(f);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.BRONZE_PICKAXE), 1);
+  assert.notEqual(f.player.getAttribute('what-lies-below:tunnel'), 1);
+});
+
+test('an actual Outlaw death creates one quest page and preserves ordinary loot', t => {
+  new (require('../dist/game/definition/loader/impl/NpcDefinitionLoader').NpcDefinitionLoader)().load();
+  const f = fixture(t);
+  const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'what_lies_below');
+  quest.setStage(f.player, 10);
+  const oldItems = new Set(core.World.getItems());
+  const npc = core.NPC.create(core.NpcIdentifiers.OUTLAW, new core.Location(3118, 3474));
+  core.World.getNpcs().add(npc);
+  t.after(() => {
+    const removals = core.World.getRemoveNPCQueue();
+    for (let i = removals.length - 1; i >= 0; i--) if (removals[i] === npc) removals.splice(i, 1);
+    if (npc.isRegistered()) core.World.getNpcs().remove(npc);
+    const items = core.World.getItems();
+    for (let i = items.length - 1; i >= 0; i--) if (!oldItems.has(items[i])) items.splice(i, 1);
+  });
+  npc.getCombat().addDamage(f.player, npc.getHitpoints());
+  npc.setHitpoints(0); npc.process();
+  for (let i = 0; i < 15; i++) { core.World.processCycle++; core.TaskManager.process(); }
+  const drops = core.World.getItems().filter(item => !oldItems.has(item));
+  const amount = id => drops.filter(drop => drop.getItem().getId() === id)
+    .reduce((sum, drop) => sum + drop.getItem().getAmount(), 0);
+  assert.equal(amount(core.ItemIdentifiers.RATS_PAPER), 1, 'quest and table must not both give a page');
+  assert.equal(amount(core.ItemIdentifiers.BONES), 1, 'ordinary guaranteed loot still drops');
+});
+
+test('What Lies Below protects the scripted cure walk from native click and stop packets', async t => {
+  const f = kingFight(t);
+  f.player.setRunning(false); // leave a queued step during the legitimate script-owned walk
+  f.king.setHitpoints(4);
+  await f.operateRing();
+  await f.playUntil(() => String(f.player.getDialogueManager().getCurrent()?.getText?.() ?? '').replace(/<br>/g, ' ')
+    === 'You will not escape justice this time, Surok!');
+  await nextLine(f);
+  f.tick();
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, 'control: vulnerable window');
+  const target = f.player.getMovementQueue().getDestination();
+  assert.ok(target, 'the scene owns a queued path');
+  const expected = [target.getX(), target.getY()];
+  await f.connection.dispatch([{ type: 'interaction_stop' },
+    { type: 'move', worldX: f.start.getX(), worldY: f.start.getY(), modifierFlags: 0 }]);
+  f.connection.processTurnPackets();
+  const after = f.player.getMovementQueue().getDestination();
+  assert.deepEqual(after && [after.getX(), after.getY()], expected, 'click and stop preserve script path');
+  const keyboard = { type: 'movement_input', seq: 1, dx: 1, dy: 0, rotation: 0,
+    duration: 100, active: true, running: false };
+  await f.connection.dispatch([keyboard]);
+  f.connection.processTurnPackets();
+  assert.equal(keyboard.active, false, 'keyboard control cannot take over the scene walk');
+  f.tick(6);
+  assert.deepEqual(f.at(), expected, 'arrival uses the mapped scene tile');
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+  await f.playUntil(() => f.quest.getStage(f.player) === 140);
+});

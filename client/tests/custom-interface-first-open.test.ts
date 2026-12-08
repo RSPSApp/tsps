@@ -90,12 +90,19 @@ const rootGroup = (groupId: number, panes: number[]) => {
 loadFromPayload({ gamemodeId: "test", datasets: [{ key: "customWidgets", rows: [rootGroup(161, [16]), rootGroup(378, [])] }] });
 
 const wm = new WidgetManager({ getIndex: () => undefined } as any);
+const varcs = new Map<number, number>();
+const varbits = new Map<number, number>();
 const client: any = Object.assign(Object.create(Methods.prototype), {
     widgetManager: wm, pendingInterfaceUpdates: new PendingInterfaceUpdates(),
     heldWidgetProperties: new HeldWidgetProperties(), pendingInterfaceOpens: new Map(),
     serverSubInterfaces: new Map(), gameframePaneRedirects: new Map(),
     loaderFactory: { getEnumTypeLoader: () => undefined }, cs2Vm: { clearHandlerCaches() {} },
-    varManager: { setVarcInt() {}, getVarcInt: () => 3, setVarbit() {} },
+    varManager: {
+        setVarcInt: (id: number, value: number) => varcs.set(id, value),
+        getVarcInt: (id: number) => varcs.get(id),
+        setVarbit: (id: number, value: number) => varbits.set(id, value),
+        getVarbit: (id: number) => varbits.get(id),
+    },
     widgetInputController: { invalidateHoverCache() {} },
     triggerInitialVarTransmitForGroup() {}, runWidgetScopedClientScript() {},
     isCloseOnOutsideClickTarget: () => true,
@@ -133,6 +140,7 @@ async function main() {
     try {
         wm.resize(800, 600);
         send(encodeWidgetSetRoot(161));
+        assert.equal(varbits.get(4606), undefined, "opening the gameframe leaves the cutscenes' zoom lock (fov_clamp) off");
         send(encodeWidgetSetRoot(378)); // an existing account logs in to the welcome screen
 
         // The open and its contents arrive in one batch; the definition is still on its way.

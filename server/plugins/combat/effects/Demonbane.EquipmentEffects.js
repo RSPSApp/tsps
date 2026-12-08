@@ -9,7 +9,7 @@
  *   task (Wiki: 45% in total): the helmet's 23/20 becomes 29/20, through "slayer:imbued-ranged-bonus".
  * Some demons are more or less vulnerable (Wiki): the weapon's percentage is scaled by the vulnerability
  * the content that spawns them sets on the NPC's "combat:demonbane-vulnerability" attribute (Yama 1.2,
- * his void flares 2), as demonbane spells are. Not modelled yet: Duke Sucellus's 70%.
+ * his void flares 2, Duke Sucellus 0.7 when he wakes), as demonbane spells are.
  */
 const { asPlayer, weaponName, targetNpc, targetHasAttribute, addPercent } = require("./GearChecks.EquipmentEffects");
 const { inDemonicPacts } = require("../../items/EchoItems");

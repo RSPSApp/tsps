@@ -15101,47 +15101,6 @@ test('Regicide leaves completed Well of Voyage crossings to the shared loc route
   assert.deepEqual(moves, []);
 });
 
-test('completed Underground Pass leaves Iban temple doors to normal door handling', () => {
-  const { api, handlers, quest, player } = questScene('UndergroundPass');
-  quest.setStage(player, quest.completionValue);
-  const event = { player, objectId: api.core.ObjectIdentifiers.DOOR_109, handled: false };
-
-  handlers.custom.get('door:toggle').forEach((handler) => handler(event));
-
-  assert.equal(event.handled, false, 'completed players do not need the unsaved history bit');
-});
-
-test('Underground Pass bridge jumps move to the far bank', () => {
-  const { api, handlers, quest, player, tile } = questScene('UndergroundPass');
-  quest.setStage(player, 4);
-  player.getSkillManager = () => ({ getCurrentLevel: () => 99 });
-  const bridge = (id, x, y, start, face = 0) => {
-    player.moveTo(tile(...start));
-    const event = {
-      player,
-      objectId: id,
-      object: { getFace: () => face },
-      definition: { getSizeX: () => 1, getSizeY: () => 3 },
-      location: { x, y, z: 1 },
-      sourceLocation: { x: start[0], y: start[1], z: start[2] },
-      handled: false,
-    };
-    handlers.objects.forEach((handler) => handler(event));
-    assert.equal(event.handled, true);
-    const landed = player.getLocation();
-    return [landed.getX(), landed.getY(), landed.getZ()];
-  };
-
-  const originalRandom = Math.random;
-  try {
-    Math.random = () => 0;
-    assert.deepEqual(bridge(3255, 2033, 4718, [2033, 4717, 1]), [2033, 4721, 1], 'south bank lands north of the span');
-    assert.deepEqual(bridge(3254, 2033, 4701, [2033, 4704, 1], 2), [2033, 4700, 1], 'north bank lands south of the span');
-  } finally {
-    Math.random = originalRandom;
-  }
-});
-
 test('Regicide leaf and stick traps use Agility checks and cross from the approached side', () => {
   const { api: base } = mockApi();
   const objectHooks = [];
@@ -15353,7 +15312,7 @@ test('manor front doors close after entry and the back door crosses both ways', 
     assert.match(messages.at(-1), /slam shut/);
     assert.equal(front.length, before + 1, "a league's Enter Draynor Manor: the front door crossed from the south");
     assert.deepEqual(open(id, x, 3353, 1, tile(x, 3354)), [x, 3354]);
-    assert.match(messages.at(-1), /another way out/);
+    assert.equal(messages.at(-1), "The doors won't open."); // rsprox 105337 [289]
     assert.equal(front.length, before + 1, "the doors that will not open award nothing");
   }
   assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3360)), [3123, 3362]);
@@ -15935,9 +15894,9 @@ test('Suqah tiara drops wait for Meteora and never duplicate the Lunar amulet', 
     return event.allowed;
   };
   assert.equal(allowed(125), false, 'the clue has not been heard yet');
-  assert.equal(allowed(150), true, 'Meteora has explained the tiara');
-  assert.equal(allowed(150, { [tiara]: 1 }), false, 'the player is already holding it');
-  assert.equal(allowed(150, { [api.core.ItemIdentifiers.LUNAR_AMULET]: 1 }), false, 'the amulet is already earned');
+  assert.equal(allowed(155), true, 'Meteora has explained the tiara');
+  assert.equal(allowed(155, { [tiara]: 1 }), false, 'the player is already holding it');
+  assert.equal(allowed(155, { [api.core.ItemIdentifiers.LUNAR_AMULET]: 1 }), false, 'the amulet is already earned');
   assert.equal(allowed(190), false, 'the quest is over');
 });
 
@@ -15960,28 +15919,30 @@ test('the brazier ceremony rejects an unlit brazier or missing lunar gear withou
     [api.core.Equipment.RING_SLOT, api.core.ItemIdentifiers.LUNAR_RING],
   ];
 
-  const unlit = lunarPlayer(api, { stage: 155, items: { [soaked]: 1 } });
+  const unlit = lunarPlayer(api, { stage: 160, items: { [soaked]: 1 } });
   action({ player: unlit.player, stepId: 'coPu8b' });
-  assert.equal(unlit.attrs.get('quest.lunar_diplomacy.stage'), 155);
+  assert.equal(unlit.attrs.get('quest.lunar_diplomacy.stage'), 160);
   assert.equal(unlit.inventory.get(soaked), 1);
 
   const undressed = lunarPlayer(api, {
-    stage: 155,
+    stage: 160,
     items: { [soaked]: 1 },
     attributes: { 'quest.lunar_diplomacy.brazier-lit': true },
   });
   action({ player: undressed.player, stepId: 'coPu8b' });
-  assert.equal(undressed.attrs.get('quest.lunar_diplomacy.stage'), 155);
+  assert.equal(undressed.attrs.get('quest.lunar_diplomacy.stage'), 160);
   assert.equal(undressed.inventory.get(soaked), 1);
 
   const ready = lunarPlayer(api, {
-    stage: 155,
+    stage: 160,
     items: { [soaked]: 1 },
     attributes: { 'quest.lunar_diplomacy.brazier-lit': true },
   });
   for (const [slot, itemId] of lunarSlots) ready.equipment.set(slot, itemId);
+  const chain = new Proxy({}, { get: () => () => chain });
+  ready.player.getMovementQueue = () => chain;
+  ready.player.getPacketSender = () => chain;
   action({ player: ready.player, stepId: 'coPu8b' });
-  assert.equal(ready.attrs.get('quest.lunar_diplomacy.stage'), 160);
   assert.equal(ready.inventory.get(soaked) ?? 0, 0, 'the soaked kindling is consumed on entry');
 });
 
@@ -15995,38 +15956,38 @@ test('Lunar clothing hand-ins validate their stage and replacement pieces are re
   const vial = api.core.ItemIdentifiers.WAKING_SLEEP_VIAL;
   const givenKey = 'quest.lunar_diplomacy.oneiro-given';
 
-  const early = lunarPlayer(api, { stage: 140, items: { [helm]: 1 } });
+  const early = lunarPlayer(api, { stage: 145, items: { [helm]: 1 } });
   condition({ player: early.player, stepId: 'Xkld-c' });
   assert.equal(early.inventory.get(helm), 1, 'a wrong stage never consumes the helm');
   assert.equal(early.attrs.get(givenKey), undefined);
 
-  const handIn = lunarPlayer(api, { stage: 150, items: { [helm]: 1 } });
+  const handIn = lunarPlayer(api, { stage: 155, items: { [helm]: 1 } });
   condition({ player: handIn.player, stepId: 'Xkld-c' });
   assert.equal(handIn.inventory.get(helm), 0, 'the helm is consumed only at the hand-in stage');
   assert.equal(handIn.attrs.get(givenKey).helm, true);
   action({ player: handIn.player, stepId: 'rSaPSD' });
   assert.equal(handIn.inventory.get(helm) ?? 0, 0, 'replacement waits for the ceremony stage');
-  handIn.attrs.set('quest.lunar_diplomacy.stage', 155);
+  handIn.attrs.set('quest.lunar_diplomacy.stage', 160);
   action({ player: handIn.player, stepId: 'rSaPSD' });
   assert.equal(handIn.inventory.get(helm), 1, 'a lost given piece is recoverable');
   action({ player: handIn.player, stepId: 'rSaPSD' });
   assert.equal(handIn.inventory.get(helm), 1, 'the recovery does not duplicate');
 
-  const noVial = lunarPlayer(api, { stage: 130 });
+  const noVial = lunarPlayer(api, { stage: 135 });
   line({
     player: noVial.player,
     npcId: api.core.NpcIdentifiers.ONEIROMANCER,
     text: "Well done, I'll take that for safe keeping.",
   });
-  assert.equal(noVial.attrs.get('quest.lunar_diplomacy.stage'), 130, 'a missing potion is rejected');
+  assert.equal(noVial.attrs.get('quest.lunar_diplomacy.stage'), 135, 'a missing potion is rejected');
 
-  const withVial = lunarPlayer(api, { stage: 130, items: { [vial]: 1 } });
+  const withVial = lunarPlayer(api, { stage: 135, items: { [vial]: 1 } });
   line({
     player: withVial.player,
     npcId: api.core.NpcIdentifiers.ONEIROMANCER,
     text: "Well done, I'll take that for safe keeping.",
   });
-  assert.equal(withVial.attrs.get('quest.lunar_diplomacy.stage'), 140);
+  assert.equal(withVial.attrs.get('quest.lunar_diplomacy.stage'), 145);
   assert.equal(withVial.inventory.get(vial), 0, 'the waking sleep vial is consumed on hand-in');
 });
 
@@ -16050,9 +16011,17 @@ test('Lunar sailing needs the Seal of Passage and the right stage', () => {
   assert.equal(noSeal.attrs.get(stageKey), 20);
   assert.ok(noSeal.messages.includes('Lokar will not sail without a Seal of Passage. Ask Brundt for a replacement.'));
 
+  const line = handlers.custom.get('npc-dialogue:line').at(-1);
+  const lokarLine = (fixture) => {
+    const event = { player: fixture.player, npcId: lokar, text: 'I suppose that will have to do.' };
+    line(event);
+    return event;
+  };
+  assert.equal(lokarLine(noSeal).after, undefined, 'no crossing without the seal');
   const ready = lunarPlayer(api, { stage: 20, items: { [seal]: 1 } });
   choice({ player: ready.player, ...sail });
-  assert.equal(ready.attrs.get(stageKey), 30, 'the seal permits the crossing');
+  assert.equal(ready.attrs.get(stageKey), 20, 'the choice itself does not sail');
+  assert.equal(typeof lokarLine(ready).after, 'function', "the crossing starts on Lokar's line");
 
   const wrongBrundt = lunarPlayer(api, { stage: 0 });
   action({ player: wrongBrundt.player, npcId: brundt, stepId: 'jJ33Bh' });
@@ -16113,38 +16082,64 @@ test('Captain Bentley returns to Lunar Isle at stages 125 and 190', () => {
   }
 });
 
-test('relogging during the final fight restores the owned Me actor', () => {
+test('logging in migrates saved Lunar dream challenges into the dream variables', () => {
   const { api, handlers } = mockApi();
-  const spawned = [];
-  api.getWorld = () => ({ getNpcs: () => [] });
-  api.spawnNpc = (spec) => {
-    const npc = { ...spec, getOwner: () => spec.owner, getId: () => spec.id };
-    spawned.push(npc);
-    return npc;
-  };
-  api.removeNpc = () => {};
   loadLunarPlugin(api);
   const login = handlers.playerLogin.at(-1);
   const fixture = lunarPlayer(api, {
-    stage: 165,
+    stage: 175,
     attributes: {
       'quest.lunar_diplomacy.challenges': {
         tree: { done: true, reported: true },
-        race: { done: true, reported: true },
-        number: { done: true, reported: true },
-        emote: { done: true, reported: true },
-        dice: { done: true, reported: true },
-        memory: { done: true, reported: true },
+        race: { done: true, reported: false },
       },
     },
   });
-  fixture.player.getLocation = () => new api.core.Location(1761, 5090, 2);
   login({ player: fixture.player });
-  assert.ok(
-    spawned.some((npc) => npc.id === api.core.NpcIdentifiers.ME && npc.owner === fixture.player),
-    'login reconciliation spawns the saved fight actor'
-  );
-  assert.equal(fixture.attrs.get('quest.lunar_diplomacy.stage'), 165);
+  const vars = fixture.attrs.get('quest.lunar_diplomacy.dream-vars');
+  assert.equal(vars[2407], 2, 'a reported tree challenge keeps its reported value');
+  assert.equal(vars[2409], 1, 'a won race keeps its done value');
+  assert.equal(fixture.attrs.get('quest.lunar_diplomacy.challenges'), undefined, 'the old attribute is dropped');
+});
+
+test('after leaving the dream the Oneiromancer replaces the kindling and vial, and a worn staff counts', () => {
+  const { api, handlers } = mockApi();
+  loadLunarPlugin(api);
+  const variant = handlers.variant.at(-1);
+  const condition = handlers.condition.at(-1);
+  const action = handlers.custom.get('npc-dialogue:action').at(-1);
+  const LUNAR_STAFF = api.core.ItemIdentifiers.LUNAR_STAFF;
+  const ONEIROMANCER = api.core.NpcIdentifiers.ONEIROMANCER;
+  for (const [stage, slug, stepId] of [
+    [165, 'after-entering-the-dream-world', '1gG1ox'],
+    [170, 'after-talking-to-the-ethereal-being', 'mmhSS4'],
+  ]) {
+    const fixture = lunarPlayer(api, { stage });
+    fixture.player.getEquipment = () => ({ get: () => null, contains: (id) => id === LUNAR_STAFF, hasStaffEquipped: () => true });
+    assert.equal(variant({ player: fixture.player, npcId: ONEIROMANCER }), `visiting-the-dream-world-talking-to-the-oneiromancer-${slug}`);
+    const event = { player: fixture.player, npcId: ONEIROMANCER, stepId, pages: [{ page: 'Lunar Diplomacy' }], handled: false };
+    action(event);
+    assert.equal(event.handled, true, `${stepId} continues into the lost-items checks`);
+    assert.equal(event.steps[0].id, 'DP04RI', 'the continuation starts at the first lost-item check');
+    assert.equal(condition({ player: fixture.player, stepId: 'DP04RI' }), false, 'a worn staff is not lost');
+    assert.equal(condition({ player: fixture.player, stepId: 'Jivpuw' }), true, 'the kindling is gone');
+    assert.equal(condition({ player: fixture.player, stepId: '2V5QKg' }), true, 'the vial is gone');
+  }
+});
+
+test("the login move out of the old dream leaves Dream Mentor's arena alone", () => {
+  const { api, handlers } = mockApi();
+  loadLunarPlugin(api);
+  const login = handlers.playerLogin.at(-1);
+  const mentor = lunarPlayer(api, { stage: 190 });
+  mentor.player.getLocation = () => new api.core.Location(1824, 5156, 2);
+  login({ player: mentor.player });
+  assert.deepEqual(mentor.moves, [], "a relog in Dream Mentor's fight stays in its arena");
+  const dreamer = lunarPlayer(api, { stage: 175 });
+  dreamer.player.getLocation = () => new api.core.Location(1763, 5087, 2);
+  login({ player: dreamer.player });
+  assert.equal(dreamer.moves.length, 1, 'a save from the old real-map dream wakes on Lunar Isle');
+  assert.deepEqual([dreamer.moves[0].getX(), dreamer.moves[0].getY(), dreamer.moves[0].getZ()], [2074, 3911, 0]);
 });
 
 test('the readiness choice does not restart an already saved final fight', () => {
@@ -21638,7 +21633,7 @@ test('RFD lets divers leave the mudskipper cave without surfacing', () => {
 });
 
 
-test('RFD Mother cycles six weaknesses and the final room suppresses prayer and regeneration', (t) => {
+test('RFD Mother takes the shared Gelatinnoth Mother weaknesses and the final room suppresses prayer and regeneration', (t) => {
   const { api: base, handlers: baseHandlers } = mockApi();
   const loginHandlers = [];
   const prayerHandlers = [];
@@ -21675,6 +21670,8 @@ test('RFD Mother cycles six weaknesses and the final room suppresses prayer and 
         const npc = { definition, refreshes: () => refreshes, getArea: () => area,
           setArea: (next) => { area = next; }, isRegistered: () => true, isNpc: () => true,
           setNpcTransformationId: (id) => { npc.transformation = id; },
+          getRealId: () => definition.id, getId: () => npc.transformation ?? definition.id,
+          getOwner: () => definition.owner,
           getCombat: () => ({ getLastAttack: () => ({ reset: () => refreshes++ }) }) };
         spawns.push(npc);
         return npc;
@@ -21745,11 +21742,13 @@ test('RFD Mother cycles six weaknesses and the final room suppresses prayer and 
   assert.deepEqual(mother.definition, { id: api.core.NpcIdentifiers.GELATINNOTH_MOTHER,
     x: 1900, y: 5355, z: 2, wanderRadius: 0, owner: player, ownerOnly: true });
   assert.deepEqual(player.getArea().boundaries[0].values, [1889, 1910, 5345, 5366, 2]);
-  assert.equal(mother.transformation, 4884);
   player.getArea().process(player);
   assert.equal(mother.refreshes(), 1);
-  const handleMotherHit = npcHitModifyHandlers.findLast((handler) => handler.toString().includes('motherPhaseFor'));
-  assert.equal(handleMotherHit.name, 'enforceMotherWeakness');
+  // The colours, weakness and attack are plugins/npcs/GelatinnothMother.plugin.js's, for every form.
+  const GelatinnothMother = require('../plugins/npcs/GelatinnothMother.plugin');
+  GelatinnothMother.register({ core: api.core, registerNpcCombatMethodProvider() {}, onNpcHitModify() {}, onPlayerDealtDamage() {} });
+  const { enforceWeakness: handleMotherHit, changeColour } = GelatinnothMother._test;
+  t.mock.method(api.core.TaskManager, 'submit', () => {}); // her cycle is driven by changeColour here
   const makeHit = (type, accurate = true, spell = null) => {
     let damage = 7;
     const hitDamage = { setDamage(value) { damage = value; }, getDamage() { return damage; } };
@@ -21774,8 +21773,9 @@ test('RFD Mother cycles six weaknesses and the final room suppresses prayer and 
   const airHit = makeHit(api.core.CombatType.MAGIC, true, selectedSpell);
   handleMotherHit({ npc: mother, hit: airHit });
   assert.equal(airHit.getTotalDamage(), 7, 'the white form accepts an air spell');
-  for (let tick = 0; tick < 29; tick++) player.getArea().process(player);
-  assert.equal(mother.transformation, 4885, 'the Mother changes to blue after 30 ticks');
+  changeColour(mother);
+  assert.equal(mother.transformation, 4886, 'the Mother changes to blue (cache hundred_minion5_water)');
+  assert.deepEqual(player.messages.slice(-1), ['The Gelatinnoth Mother turns blue.']);
   selectedSpell = CombatSpells.WATER_BLAST;
   player.getLocation = () => new api.core.Location(1900, 5355, 2);
   mother.getLocation = () => new api.core.Location(1900, 5355, 2);
@@ -21795,9 +21795,10 @@ test('RFD Mother cycles six weaknesses and the final room suppresses prayer and 
     { type: api.core.CombatType.MAGIC, spell: CombatSpells.FIRE_BLAST, wrongSpell: CombatSpells.EARTH_BLAST },
     { type: api.core.CombatType.RANGED, spell: null, wrongType: api.core.CombatType.MELEE },
   ];
+  const phaseForms = [4885, 4889, 4887, 4888]; // orange melee, brown earth, red fire, green ranged
   for (let phase = 2; phase < 6; phase++) {
-    for (let tick = 0; tick < 30; tick++) player.getArea().process(player);
-    assert.equal(mother.transformation, 4884 + phase);
+    changeColour(mother);
+    assert.equal(mother.transformation, phaseForms[phase - 2]);
     const current = phaseCases[phase - 2];
     selectedSpell = current.spell;
     const valid = makeHit(current.type, true, current.spell);

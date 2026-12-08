@@ -172,6 +172,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // capture, ticks 1377, 1481) and close with nicedoor_close 80 (rsprox 369 tick 1659).
     [O.DOOR_140, fenkCastleSounds], // fenk_door
     [O.DOOR_141, fenkCastleSounds], // fenk_door_mirror
+    // Draul Leptoc's house in Varrock opens with big_wooden_door_open 44 (rsprox: 129 of 132 attempts, 42 recordings) and
+    // closes with big_wooden_door_close 43 (Romeo & Juliet capture tick 2236).
+    [core.CacheDefinitions.getLocId("fai_varrock_castle_door"), { open: new Sound(44, 1, 0, 0), close: new Sound(43, 1, 0, 0) }],
     // Rellekka's cloth doors part with curtain_open 59 (local 1002313 ticks 86, 92, 2355, 3510) and
     // close with the same synth (local 1001646 tick 1425).
     [core.CacheDefinitions.getLocId("viking_fur_door"), { open: new Sound(59, 1, 0, 0), close: new Sound(59, 1, 0, 0) }],
@@ -573,6 +576,22 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId,
     })),
+    // Underground Pass, Kardia's door (cavewitch_door 3270): the user's capture "Underground Pass" (rev 243.1)
+    // ticks 4403-4408 (in) and 4448-4452 (out). Live swaps in inviswall on the doorway and witchdoor (3271)
+    // one tile west, plays door_open (62), crosses the west edge and restores the door two ticks later.
+    // Until the witch has her cat it stays shut: undergroundpass/Lair.UndergroundPass.js claims the click first.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("cavewitch_door"), 2158, 4566, 1, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2158, 4566, 1, 0],
+        [core.CacheDefinitions.getLocId("witchdoor"), 2157, 4566, 1, 1],
+      ],
+      crossX: 2158,
+      walkOver: true,
+      strictCrossing: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     // Museum cleaning gate: captures 1702 (rev226) and 1704 (rev227) show this shared
     // swap and three-tick restore; MuseumEntrance owns the admission check.
     Object.freeze({
@@ -1001,6 +1020,27 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 69,
     }),
+    // Barbarian Outpost gate (barbariangatel/r 2115/2116), crossed both ways in Bandit-HaxUnit's rsprox capture
+    // AlfredGrimhandsBarcrawl (rev 243, local; ticks 1483-1486 in, 1611-1613 out): on the tick after the player
+    // reaches it, Open puts inviswall 38848 on both gate tiles and inacmetalgateopenl/r (1573/1574) on the tiles
+    // east, sound 71 (iron_door_open), the player steps across, and the gate is back two ticks later. It never stays
+    // open. Alfred Grimhand's Barcrawl keeps outsiders out until the card is handed in (door:toggle).
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("barbariangatel"), 2545, 3570, 0, 2],
+        [core.CacheDefinitions.getLocId("barbariangater"), 2545, 3569, 0, 2],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2545, 3570, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.MORT_MYRE_GATE_RIGHT_OPEN, 2546, 3570, 0, 1],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2545, 3569, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.MORT_MYRE_GATE_LEFT_OPEN, 2546, 3569, 0, 3],
+      ],
+      crossX: 2546,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
     // Mining Guild doors (mguild_door, mguild_door_inner1/2), rsprox_transcripts/233/03241.txt tick 12674 and
     // 233/03239.txt ticks 581 and 2234: Open puts inviswall 38848 on the doorway and inactivepoordoor (1539) on the
     // tile north, sound 81, the player steps across and the door is back two ticks later. A distant observer gets
@@ -1189,21 +1229,6 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
         [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2869, 10085, 0, 3],
       ],
       crossY: 10085,
-      carry: true,
-      closeTicks: 2,
-      openSoundId: 62,
-    }),
-    // Underground Pass, the witch Kardia's door (a full-run recording, ticks 4403-4408): once her cat
-    // is back the player walks in. 3271 swings to the tile west, inviswall 38848 holds the doorway,
-    // sound 62, and the door shuts two ticks later. UndergroundPass.Quest's guard keeps it shut
-    // until then (door:toggle).
-    Object.freeze({
-      closed: [[O.DOOR_107, 2158, 4566, 1, 0]],
-      opened: [
-        [O.DOOR_108, 2157, 4566, 1, 1],
-        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2158, 4566, 1, 0],
-      ],
-      crossX: 2158,
       carry: true,
       closeTicks: 2,
       openSoundId: 62,

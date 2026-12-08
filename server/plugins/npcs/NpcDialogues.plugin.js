@@ -1604,6 +1604,18 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   return cancel;
 }
 
+/** The cache uses both spellings, including Talk-To on the Tunnel of Chaos's three mages. */
+function talkToNpc(api, resolveTranscript, event) {
+  const name = event.definition.getName();
+  if (SPECIAL_NPC_DIALOGUES.has(name)) return false;
+  const resolved = resolveTranscript(event);
+  if (!resolved?.steps?.length) reportDialogueGap(event, resolved);
+  startDialogue(api, event, resolved?.steps?.length ? resolved.steps : [
+    { npc: PLACEHOLDER_LINE },
+  ], resolved?.branches, resolved?.context);
+  return true;
+}
+
 module.exports = {
   name: "NpcDialogues",
   description: "Plays Talk-to dialogue transcripts for NPCs from the generated dialogue data, with hooks so quests can alter lines, choices and conditions.",
@@ -1832,16 +1844,8 @@ module.exports = {
     });
 
     api.onAnyNpcInteraction({
-      "Talk-to": (event) => {
-        const name = event.definition.getName();
-        if (SPECIAL_NPC_DIALOGUES.has(name)) return false;
-        const resolved = resolveTranscript(event);
-        if (!resolved?.steps?.length) reportDialogueGap(event, resolved);
-        startDialogue(api, event, resolved?.steps?.length ? resolved.steps : [
-          { npc: PLACEHOLDER_LINE },
-        ], resolved?.branches, resolved?.context);
-        return true;
-      },
+      "Talk-to": talkToNpc.bind(null, api, resolveTranscript),
+      "Talk-To": talkToNpc.bind(null, api, resolveTranscript),
     });
   },
 };

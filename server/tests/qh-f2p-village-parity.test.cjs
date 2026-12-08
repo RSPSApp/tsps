@@ -913,15 +913,17 @@ test('Romeo defers the Apothecary outside its window so A Tail of Two Cats answe
     PluginManager.emitNpcInteraction(apothecaryEvent(player));
     assert.match(currentText(player) ?? '', /I am the Apothecary\. I brew potions/);
 
-    // Romeo still owns its real windows: stage 40, and stage 50 only while the potion is missing.
+    // Romeo owns stage 40, and 50 and 60 whatever the player carries: the user's revision 243 recording plays
+    // the quest talk with the potion held (tick 1143) and after Juliet has it (tick 1762).
     player.attributes.set('quest.romeo_and_juliet.stage', 40);
     assert.deepEqual(variant(), { page: 'Romeo & Juliet', variant: 'making-the-cadava-potion-talking-to-the-apothecary' });
+    const again = { page: 'Romeo & Juliet', variant: 'making-the-cadava-potion-talking-to-the-apothecary-again' };
     player.attributes.set('quest.romeo_and_juliet.stage', 50);
-    assert.deepEqual(variant(), { page: 'Romeo & Juliet', variant: 'making-the-cadava-potion-talking-to-the-apothecary-again' });
+    assert.deepEqual(variant(), again);
     player.items.set(I.CADAVA_POTION, 1);
-    assert.equal(variant(), null);
+    assert.deepEqual(variant(), again);
     player.attributes.set('quest.romeo_and_juliet.stage', 60);
-    assert.equal(variant(), null);
+    assert.deepEqual(variant(), again);
   } finally {
     tail.cleanup();
     romeo.cleanup();

@@ -23,6 +23,8 @@ const Presets = require("../plugins/modes/pvp/Presets.PvpMode");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
 const HOME = [3222, 3218];
+/** Draynor Village bank. Noted withdrawals need a bank within reach (Transcript:Bow string spool). */
+const BANK = [3092, 3243];
 const MAX = 2147483647;
 const CREATION_GROUP = 270;
 const CREATION_FIRST = 15;
@@ -40,6 +42,7 @@ before(async () => {
   I = core.ItemIdentifiers;
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(...HOME);
+  core.RegionManager.loadMapFiles(...BANK);
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -376,6 +379,7 @@ test("emptying a bow string spool as notes conserves strings at the stack limit"
     await t.test(c.name, async t => {
       const f = actor(t), p = f.p, inventory = f.inv;
       const sender = p.getPacketSender(), manager = p.getDialogueManager();
+      p.setLocation(new core.Location(BANK[0], BANK[1], 0));
       put(f, item(spoolId), 0);
       put(f, item(noteId, c.seed), 1);
       inventory.refreshItems();
@@ -408,13 +412,20 @@ test("emptying a bow string spool as notes conserves strings at the stack limit"
         }
         return result;
       });
-      const itemAction = async option => {
+      const itemAction = async (option, subOpId) => {
         const definition = core.CacheDefinitions.getItem(spoolId);
         const slot = inventory.getItems().findIndex(held => held.getId() === spoolId);
         const index = definition.inventoryActions.indexOf(option);
         assert.ok(slot >= 0 && index >= 0, "cache-backed spool action " + option);
-        await send(f, { type: "inventory_action", widgetId: core.Inventory.INTERFACE_ID,
-          itemId: spoolId, slot, optionIndex: index + 1, option });
+        if (subOpId) {
+          // Empty is a submenu (cache script 7779: actions 1..5 are widget ops 2, 3, 4, 6, 7).
+          const buttonNum = [2, 3, 4, 6, 7][index];
+          await send(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0,
+            buttonNum, slot, itemId: spoolId, subOpId });
+        } else {
+          await send(f, { type: "inventory_action", widgetId: core.Inventory.INTERFACE_ID,
+            itemId: spoolId, slot, optionIndex: index + 1, option });
+        }
         assert.deepEqual(actions.at(-1), { option, handled: true, slot });
       };
       const held = (container, id) => container.getItems().reduce((sum, entry) => sum
@@ -467,16 +478,17 @@ test("emptying a bow string spool as notes conserves strings at the stack limit"
       assert.equal(before.headroom, c.topUp ? capacity - c.topUp : capacity);
       assert.equal(total(before), c.seed + c.topUp);
       assert.deepEqual(xp(), initialXp, "Fill and Take award no XP");
-      await itemAction("Empty");
+      const said = f.messages.length;
+      await itemAction("Empty", 2);
       const prompt = manager.getCurrent();
       assert.ok(prompt instanceof core.OptionDialogue, "Empty's native OptionDialogue owns the selection");
       assert.equal(core.MultiChatboxPrompt.getPending(p), null);
-      assert.equal(prompt.getTitle(), "Empty the spool?");
-      assert.deepEqual(prompt.getOptions(), ["Take them as bow strings.", "Take them as notes.", "Cancel."]);
+      assert.equal(prompt.getTitle(), "Your spool has 250 of 250 strings.");
+      assert.deepEqual(prompt.getOptions(), ["Take one.", "Take all.", "Take X.", "Cancel."]);
       assert.equal(sender.getChatboxGroupId(), optionsWidget >>> 16);
       assert.equal(manager.getOwner(), undefined);
       assert.equal(total(state()), total(before), "opening the real prompt transfers nothing");
-      const choice = prompt.getOptions().indexOf("Take them as notes.") + 1;
+      const choice = prompt.getOptions().indexOf("Take all.") + 1;
       assert.equal(choice, 2);
       await send(f, { type: "dialogue_continue", widgetId: optionsWidget, childIndex: choice });
       const after = state();
@@ -488,6 +500,10 @@ test("emptying a bow string spool as notes conserves strings at the stack limit"
       if (c.topUp === 0) {
         assert.equal(after.stored, 0, "working withdrawal control empties the spool");
         assert.equal(after.inventoryNotes, c.seed);
+        assert.equal(f.messages.at(-1), "You take 250 strings from your spool.");
+      }
+      if (c.topUp === capacity) {
+        assert.equal(f.messages.length, said, "a full note stack adds nothing and says nothing");
       }
       assert.equal(sender.getVarbit(chargesVarbit), after.stored);
       assert.equal(owned(spoolId), 1);
@@ -507,24 +523,32 @@ test("emptying a spool as unnoted strings keeps the remainder stored", async t =
   put(f, item(noteId, capacity), 1);
   inventory.refreshItems();
   t.after(() => { p.closeInterruptibleInterfaces(); core.TaskManager.cancelTasks(p); });
-  const action = async option => {
+  const action = async (option, subOpId) => {
     const index = core.CacheDefinitions.getItem(spoolId).inventoryActions.indexOf(option);
     assert.ok(index >= 0);
-    await send(f, { type: "inventory_action", widgetId: core.Inventory.INTERFACE_ID,
-      itemId: spoolId, slot: 0, optionIndex: index + 1, option });
+    if (subOpId) {
+      await send(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0,
+        buttonNum: [2, 3, 4, 6, 7][index], slot: 0, itemId: spoolId, subOpId });
+    } else {
+      await send(f, { type: "inventory_action", widgetId: core.Inventory.INTERFACE_ID,
+        itemId: spoolId, slot: 0, optionIndex: index + 1, option });
+    }
   };
   await action("Fill");
+  assert.equal(f.messages.at(-1), "You add 250 strings to your spool.");
   assert.equal(p.getAttribute(Spool.CHARGES_ATTRIBUTE), capacity);
   assert.equal(inventory.getAmount(noteId), 0);
   const free = inventory.getFreeSlots();
   assert.equal(free, inventory.capacity() - 1);
-  await action("Empty");
+  await action("Empty", 1);
   const prompt = p.getDialogueManager().getCurrent();
   assert.ok(prompt instanceof core.OptionDialogue);
-  assert.equal(prompt.getOptions()[0], "Take them as bow strings.");
-  await send(f, { type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 1 });
+  assert.equal(prompt.getTitle(), "Your spool has 250 of 250 strings.");
+  assert.deepEqual(prompt.getOptions(), ["Take one.", "Take all.", "Take X.", "Cancel."]);
+  await send(f, { type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 2 });
   assert.equal(p.getDialogueManager().isActive(), false);
   assert.equal(inventory.getAmount(stringId), free);
+  assert.equal(f.messages.at(-1), `You take ${free} strings from your spool.`);
   assert.equal(p.getAttribute(Spool.CHARGES_ATTRIBUTE), capacity - free);
   assert.equal(inventory.getAmount(stringId) + p.getAttribute(Spool.CHARGES_ATTRIBUTE), capacity);
 });

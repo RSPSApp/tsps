@@ -371,7 +371,7 @@ function combatHitResolved({ attacker, target, hit }) {
     let byPlayer = lastHits.get(target);
     if (!byPlayer) lastHits.set(target, (byPlayer = new Map()));
     byPlayer.set(player, blowOf(player, hit, target));
-  } else if (attacker.isNpc?.() && target.isPlayer?.()) {
+  } else if (attacker.isNpc?.() && target.isPlayer?.() && Number(hit?.getTotalDamage?.() ?? 0) > 0) {
     hurtPlayers.add(attacker);
   }
 }

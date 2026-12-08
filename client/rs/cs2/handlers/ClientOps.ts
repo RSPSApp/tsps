@@ -793,6 +793,15 @@ export function registerClientOps(handlers: HandlerMap): void {
         clientDisplayState.freeCamSlowSpeed = ctx.intStack[ctx.intStackSize + 1] | 0;
     });
 
+    // setantidrag / getantidrag (3183 / 3184). The inventory scripts set the extra hold; item
+    // drags also read the Anti Drag varbits, so a script that only stores it still takes effect.
+    handlers.set(3183, (ctx) => {
+        clientDisplayState.antiDrag = ctx.intStack[--ctx.intStackSize] | 0;
+    });
+    handlers.set(3184, (ctx) => {
+        ctx.pushInt(clientDisplayState.antiDrag | 0);
+    });
+
     // platformtype (6527): 0 on desktop.
     handlers.set(6527, (ctx) => {
         ctx.pushInt(clientDisplayState.platformType);

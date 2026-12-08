@@ -5339,7 +5339,7 @@ test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit 
   assert.ok(done(f, "prove-yourself-to-ponts"), f.messages.join(" | "));
 });
 
-test("Leagues IV: Dance in a graveyard counts beside a gravestone, not far from one (RSProx 237/1718 tick 600, Lumbridge graveyard)", async (t) => {
+test("Leagues IV: Dance in a graveyard counts beside a gravestone, not far from one (RSProx 227/1718 tick 600, Lumbridge graveyard)", async (t) => {
   core.RegionManager.loadMapFiles(3241, 3195);
   const f = pactsCharacter(t, [3241, 3195, 0], [1]);
   f.player.setAttribute("league:type", 4);
@@ -5567,7 +5567,7 @@ test('Raging kill: Barbarian Village task excludes Kourend and the Outpost', t =
   assert.equal(done(f, 'kill-a-barbarian-in-the-barbarian-village'), true);
 });
 
-test("Leagues V: Dance in a graveyard counts beside a gravestone too (the shared deed, RSProx 237/1718 tick 600)", async (t) => {
+test("Leagues V: Dance in a graveyard counts beside a gravestone too (the shared deed, RSProx 227/1718 tick 600)", async (t) => {
   core.RegionManager.loadMapFiles(3241, 3195);
   const f = pactsCharacter(t, [3241, 3195, 0], [1]);
   f.player.setAttribute("league:type", 5);
@@ -5601,7 +5601,7 @@ test("Leagues V: Equip a Rat Bone Weapon takes the bone mace, shortbow or staff,
   }
 });
 
-test("Leagues V: Drink a beer in the Longhall counts a Beer drunk inside the hall, not outside it or another drink (RSProx 237/1723 tick 9478)", async (t) => {
+test("Leagues V: Drink a beer in the Longhall counts a Beer drunk inside the hall, not outside it or another drink (RSProx 227/1723 tick 9478)", async (t) => {
   core.RegionManager.loadMapFiles(3078, 3440);
   const f = pactsCharacter(t, [3078, 3440, 0], [1, 2]);
   f.player.setAttribute("league:type", 5);
@@ -5658,16 +5658,27 @@ test("Hat stand: a hat falls to the floor and completes Leagues V's Use a Hat St
   assert.equal(inventory.getAmount(19699), 1, "a Destroy hat stays");
   assert.ok(f.messages.includes("It'll probably fall off if you do that."), f.messages.join("|"));
   assert.ok(!done(f, "use-a-hat-stand"), "a refused hat does not count");
+  inventory.adds(6886, 1); // an energised progress hat: Destroy, but the Wiki's exception
   assert.ok(onStand(item("Bronze med helm")));
+  assert.ok(onStand(6886), "a second use while one runs is refused");
+  assert.equal(inventory.getAmount(6886), 1, "the second hat stays");
   assert.equal(inventory.getAmount(item("Bronze med helm")), 1, "the hat is still there on the click's tick");
   assert.ok(!done(f, "use-a-hat-stand"), "the task comes after the fall");
   for (let i = 0; i < 4; i++) core.TaskManager.process();
   assert.equal(inventory.getAmount(item("Bronze med helm")), 0, "the hat left the pack");
   assert.deepEqual(dropped, [item("Bronze med helm")], "and fell to the floor");
   assert.deepEqual(dropMeta[0], { "crystal-armour": { charges: 7 } }, "with its charges and other metadata");
-  assert.equal(boxes.length, 3, "two refusals and the fall each open one box");
+  assert.equal(boxes.length, 1, "only the fall opens a box; the refusals are game messages");
   assert.ok(!f.messages.includes("Oops - it fell off the hatstand!"), "no separate game message: the box is the chat line");
   assert.ok(done(f, "use-a-hat-stand"), f.messages.join("|"));
+  assert.ok(onStand(6886));
+  for (let i = 0; i < 4; i++) core.TaskManager.process();
+  assert.equal(inventory.getAmount(6886), 0, "the energised progress hat falls too");
+  inventory.adds(6887, 1);
+  assert.ok(onStand(6887));
+  core.TaskManager.cancelTasks(f.player); // logout: Player.onLogout's sweep
+  for (let i = 0; i < 4; i++) core.TaskManager.process();
+  assert.equal(inventory.getAmount(6887), 1, "a use cut short by logout takes nothing");
 });
 
 test("Trailblazer 2020: Take the Advanced Shortcut to the Cosmic Altar through the real Zanaris jutting wall (the deed Trailblazer Reloaded maps by its name)", async (t) => {

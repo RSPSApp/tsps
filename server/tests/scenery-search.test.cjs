@@ -95,7 +95,7 @@ test('haystacks give a needle 10% of the time and prick 2% of the time', () => {
     search('Haystack', 0.05);
     assert.deepEqual(added, [[NEEDLE, 1]]);
     assert.deepEqual(messages, ['Wow! A needle! Now what are the chances of finding that?']);
-    assert.deepEqual(emitted.map(([name]) => name), ['scenery-search:needle'], 'the Leagues V deed (RSProx 237/1718 tick 2102)');
+    assert.deepEqual(emitted.map(([name]) => name), ['scenery-search:needle'], 'the Leagues V deed (RSProx 227/1718 tick 2102)');
     emitted.length = 0;
 
     search('Hay bale', 0.11);

@@ -205,7 +205,7 @@ test("Waka travel from Lumbridge to Edgeville emits the Lumbridge diary task", (
     && event.task === "travel-from-lumbridge-to-edgeville-on-a-waka-can"));
 });
 
-test("paddling from Lumbridge to the Champions' Guild emits canoe:departed for the Leagues V deed as the ride opens (RSProx 237/1710 tick 6860)", () => {
+test("paddling from Lumbridge to the Champions' Guild emits canoe:departed for the Leagues V deed as the ride opens (RSProx 227/1710 tick 6860)", () => {
   const from = stations.find((station) => station.id === 1);
   const p = player(from);
   make(p, from, TYPES[0]);

@@ -309,7 +309,7 @@ function travel(player, from, to, type) {
   scenes.fade(player, true);
   later(player, 2, () => {
     // `canoe:departed` { player, from, to } (station ids of data/canoes.json), as the ride opens: live awards the
-    // league task (Take a Canoe to Champions Guild) on this tick, 26 ticks before the arrival (RSProx 237/1710 tick 6860).
+    // league task (Take a Canoe to Champions Guild) on this tick, 26 ticks before the arrival (RSProx 227/1710 tick 6860).
     api.emitCustomEvent("canoe:departed", { player, from: from.id, to: to.id });
     const scene = scenes.open(player, "canoe", [[1792, 1855, 4480, 4543, 0]], { allowSummonPet: false, barsFollowers: true });
     player.moveTo(new core.Location(...RIDE_TILE, 0));

@@ -571,13 +571,22 @@ export class CombatFactory {
         }
     }
 
+    /**
+     * A target teleported this tick, out of reach until it is placed. Not an NPC moved in view without the jump
+     * flag (NPC.teleportInView): clients walk it over the tick, and live lets it be fought on the way (the Abyssal
+     * Sire's walks: attacked and hit mid-walk in the rev 243 recording; Wiki, Poll 84: hits on it then are halved).
+     */
+    static beingPlaced(target: Mobile): boolean {
+        return target.isNeedsPlacement() && !(target.isNpc() && target.getAsNpc().isTeleportingWithoutJump?.() === true);
+    }
+
     static validTarget(attacker: Mobile, target: Mobile) {
         if (attacker == null || target == null || attacker === target) {
             return false;
         }
         if (!target.isRegistered() || !attacker.isRegistered() || attacker.getHitpoints() <= 0
             || target.getHitpoints() <= 0 || attacker.isUntargetable() || target.isUntargetable()
-            || attacker.isNeedsPlacement() || target.isNeedsPlacement()
+            || attacker.isNeedsPlacement() || CombatFactory.beingPlaced(target)
             || attacker.isTeleportingReturn() || target.isTeleportingReturn()
             || (attacker.isPlayer() && attacker.getAsPlayer().isDyingReturn())
             || (target.isPlayer() && target.getAsPlayer().isDyingReturn())
@@ -1039,7 +1048,7 @@ export class CombatFactory {
             return;
         }
 
-        if (target.isUntargetable() || target.isNeedsPlacement()) {
+        if (target.isUntargetable() || CombatFactory.beingPlaced(target)) {
             // If target is teleporting or needs placement, don't register the hit.
             return;
         }
@@ -1118,7 +1127,7 @@ export class CombatFactory {
         }
 
         // If target is teleporting or needs placement, don't continue to add the hit.
-        if (target.isUntargetable() || target.isNeedsPlacement()) {
+        if (target.isUntargetable() || CombatFactory.beingPlaced(target)) {
             return;
         }
 

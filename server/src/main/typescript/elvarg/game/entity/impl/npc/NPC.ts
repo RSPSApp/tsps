@@ -151,6 +151,11 @@ export class NPC extends Mobile {
     /** A tile to turn to this tick (OSRS npc face coord), sent with the NPC's update and cleared after it. */
     private faceTileState: { x: number; y: number } | null = null;
     /**
+     * A tile it keeps facing (OSRS npc face coord), sent again to each client that adds it, as
+     * live does: a viewer who comes into range sees it turned too. Kept until cleared.
+     */
+    private heldFaceTileState: { x: number; y: number } | null = null;
+    /**
      * A held facing (OSRS npc face angle), sent with every update while set so a viewer who
      * comes into range gets it too. The only way to turn an NPC whose turn speed is 0: the client
      * draws one at angle 0 when it is added.
@@ -1132,6 +1137,17 @@ export class NPC extends Mobile {
 
     public getFaceTile(): { x: number; y: number } | null {
         return this.faceTileState;
+    }
+
+    /** Turns it to `location` now and for every client that adds it later; null stops that. */
+    public holdFaceTile(location: Location | null): NPC {
+        this.heldFaceTileState = location ? { x: location.getX(), y: location.getY() } : null;
+        if (location) this.faceTile(location);
+        return this;
+    }
+
+    public getHeldFaceTile(): { x: number; y: number } | null {
+        return this.heldFaceTileState;
     }
 
     /**

@@ -370,6 +370,62 @@ test('an NPC moved in view without a jump is re-added with the teleport bit clea
   assert.equal(teleportBit(false), 0, 'teleportInView: clients walk it');
 });
 
+// Live lets the Abyssal Sire be attacked, and hit, on its walks (the rev 243 recording), which are in-view
+// teleports; a telejump still takes its NPC out of reach for the tick.
+test('an NPC moved in view stays a target on that tick; a telejumped one does not', async () => {
+  require('../dist/Server').Server.installProductionPathResolver();
+  await require('../dist/game/cache/CachePipeline').CachePipeline.initialize(process.cwd());
+  const { NPC } = require('../dist/game/entity/impl/npc/NPC');
+  const { Location } = require('../dist/game/model/Location');
+  const { CombatFactory } = require('../dist/game/content/combat/CombatFactory');
+  const npc = new NPC(5889, new Location(3107, 4781, 0));
+  npc.teleportInView(new Location(3107, 4779, 0));
+  assert.equal(npc.isNeedsPlacement(), true, 'still placed, for the view');
+  assert.equal(CombatFactory.beingPlaced(npc), false);
+  npc.resetUpdating();
+  npc.telejump(new Location(3107, 4777, 0));
+  assert.equal(CombatFactory.beingPlaced(npc), true);
+});
+
+// Live clears the Abyssal Sire's target as it turns puppet and walks (rsprox `facing type=reset` with the
+// transformation and each in-view teleport); a re-add that left it out kept the Sire facing the player.
+test('an NPC re-added without a target clears the target the client had', () => {
+  const { createNpcSyncState, encodeNpcSync } = require('../dist/net/protocol/ClientProtocol');
+  const local = { x:3107, y:4775, level:0 };
+  const base = { index:9, typeId:5890, rotation:0, walkDirection:-1, runDirection:-1, x:3107, y:4781, level:0 };
+  const readd = (before, after) => {
+    const state = createNpcSyncState();
+    encodeNpcSync(1, local, [{ ...base, interactionIndex: before }], state);
+    const body = encodeNpcSync(2, local, [{ ...base, ...after }], state).subarray(3).subarray(11);
+    // count8, the old entry's removal (1 + 2 bits), then the re-add: index16, block1.
+    const bit = 8 + 3 + 16;
+    return { block: (body[bit >> 3] >> (7 - (bit & 7))) & 1, hex: body.toString('hex') };
+  };
+  const cleared = readd(32769, { typeId:5889 });
+  assert.equal(cleared.block, 1, 'a type change sends the reset');
+  // FACE_ENTITY's target 0xffffff as shortLEA then byteA.
+  assert.ok(cleared.hex.endsWith('7fff7f'), cleared.hex);
+  assert.equal(readd(32769, { y:4779, jump:false }).block, 1, 'so does an in-view teleport');
+  assert.equal(readd(undefined, { typeId:5889 }).block, 0, 'nothing to clear: no block');
+});
+
+// Live's sleeping Abyssal Sire comes into view facing a tile south of it (rsprox `facing coord=(3111, 4763, 0)` with
+// each add, 6 of 6): the tile it keeps facing goes to every client that adds it, and only then.
+test('an NPC holding a face tile sends it to each client that adds it', () => {
+  const { createNpcSyncState, encodeNpcSync } = require('../dist/net/protocol/ClientProtocol');
+  const local = { x:3110, y:4782, level:0 };
+  const sire = { index:9, typeId:5886, rotation:0, walkDirection:-1, runDirection:-1, x:3107, y:4791, level:0,
+    heldFaceTile: { x:3111, y:4763 } };
+  const state = createNpcSyncState();
+  const body = (tick) => encodeNpcSync(tick, local, [sire], state).subarray(3).subarray(11);
+  const added = body(1);
+  // count8 (0), then the add: index16, block1.
+  assert.equal((added[3] >> 7) & 1, 1, 'the add carries a block');
+  assert.ok(added.toString('hex').endsWith('0c27129b'), added.toString('hex'));
+  const kept = body(2);
+  assert.equal(kept[1] >> 7, 0, 'in view already: no block');
+});
+
 test('NPC.teleportInView keeps a real NPC in view without the jump flag, for the tick only', async () => {
   require('../dist/Server').Server.installProductionPathResolver();
   await require('../dist/game/cache/CachePipeline').CachePipeline.initialize(process.cwd());

@@ -35500,7 +35500,7 @@
             "server/plugins/modes/data/league-task-triggers.json"
           ],
           "devNotes": [
-            "2026-12-07: inventory entry added. Relics (24), combat masteries and areas are delivered (docs/leagues.md). Combat XP: leagues.json gives league 5 a 2x multiplier and combatExperience applies it after the tier gate, so the Wiki's 2x at tier 3 is in place (1.5 is league 6's). The Echo encounters (server/plugins/modes/echobosses/, orb production, session eligibility) are Demonic Pacts only (league type 6); Raging Echoes cannot use them, and its mastery Points module documents that the three Echo challenge point sources still need the developer command. Tasks: 1,589 in the catalog; the untriggered ones are the ids in league-tasks.json leagues.5 with no generated or league-task-triggers.json \"5\" trigger. Not delivered: league-5 Echo encounters and their three mastery point sources, and the tier 1 passives for farming ticks every minute and clue-step progress saved between clues (docs/leagues.md, Tier passives)."
+            "2026-12-07: inventory entry added. Relics (24), combat masteries and areas are delivered (docs/leagues.md). Combat XP: leagues.json gives league 5 a 2x multiplier and combatExperience applies it after the tier gate, so the Wiki's 2x at tier 3 is in place (1.5 is league 6's). Echo encounters: main enables league types 5 and 6 for orb production and session eligibility, and the Raging Echoes mastery Points module (Points.LeagueCombatMasteries.js) awards the one, two and three distinct Echo boss points from committed encounter progress, with saved-state catch-up at login; eight shared encounters are in place (docs/echo-bosses.md). Tasks: 1,589 in the catalog; the untriggered ones are the ids in league-tasks.json leagues.5 with no generated or league-task-triggers.json \"5\" trigger. Not delivered: Sol Heredit's Echo and the league-specific encounter stats and models (docs/leagues.md, Not yet), and the tier 1 passives for farming ticks every minute and clue-step progress saved between clues (Tier passives)."
           ],
           "taskDetails": [
             {
@@ -35533,10 +35533,10 @@
               "steps": [
                 "Map the remaining untriggered tasks from rsprox, then the Wiki.",
                 "Add per-minute farming ticks and saved clue-step progress for the tier 1 passives.",
-                "Enable the Echo encounters for league 5 (orbs, session eligibility and completion) and award the three Echo challenge mastery points from them instead of the developer command."
+                "Add Sol Heredit's Echo and the league-specific Echo encounter stats and models for Raging Echoes; the shared encounters and their mastery point progression already work."
               ],
               "acceptanceCriteria": [
-                "Every Raging Echoes task has a trigger and awards once; the tier 1 passives match the Wiki; the three Echo challenge mastery points are earned in play."
+                "Every Raging Echoes task has a trigger and awards once; the tier 1 passives match the Wiki; the Sol Heredit Echo and league-specific encounter data match the Wiki."
               ],
               "refs": [
                 "server/plugins/modes/data/league-task-triggers.json",

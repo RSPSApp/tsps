@@ -1031,6 +1031,7 @@
     "chop-a-log-from-a-potato-tree": {"kind": "deed", "event": "woodcutting:success", "place": "potato-trees", "count": 1}
   },
   "6": {
+    "defeat-a-jaguar-without-taking-any-damage-from-it": {"kind":"kill","npcs":["Jaguar","Jaguar warrior"],"noDamage":true,"count":1},
     "obtain-the-temple-key": {"kind": "deed", "event": "forthos:temple-key-taken", "count": 1},
     "enter-the-fishing-guild": {"kind": "deed", "event": "fishing-guild:entered", "count": 1},
     "travel-between-your-spirit-trees": {"kind": "deed", "event": "spirit-trees:travelled", "where": {"planted": true, "fromPlanted": true}, "count": 1},

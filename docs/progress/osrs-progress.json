@@ -35252,7 +35252,7 @@
             "server/plugins/modes/leaguerelics/TreasureSeeker.LeagueRelics.js"
           ],
           "devNotes": [
-            "2026-12-07: inventory entry added. The catalog has 1,020 Trailblazer (2020) tasks; 8 have no trigger (node scripts/league-specific/tasks-list-gaps.mjs 2), the rest are mapped by the generator or the shared overlay, several in open PRs. Relic effects with a Trailblazer 2020 variant exist (Treasure Seeker, run energy, boosted drops from tier 3 on its own sources), but there is no separate relic catalog or area unlock screen: the league's relics and areas are not selectable as in Reloaded."
+            "2026-12-07: inventory entry added. league-tasks.json carries 963 Trailblazer (2020) tasks, mapped by the generator and the shared overlay (league-task-triggers.json, \"2\"). league-relics.json and league-areas.json have type 2 (six relic tiers with 17 relics; defaults and the 60/140/300-task area picks) and the shared selection consumers accept it. Relic effects with a Trailblazer 2020 variant exist (Treasure Seeker, run energy, boosted drops from tier 3 on its own sources). Remaining work is behaviour, not catalogs: per-area automatic quests and starter-house support, plus tasks without a trigger (ids in league-tasks.json leagues.2.tasks that neither the generator's derived triggers nor league-task-triggers.json \"2\" award)."
           ],
           "taskDetails": [
             {
@@ -35272,11 +35272,11 @@
             {
               "name": "Implement progression data",
               "steps": [
-                "Add the Trailblazer 2020 relic tiers and the five-region unlock data (league-relics.json and league-areas.json carry only leagues 4-6).",
-                "Validate unlocks server-side."
+                "Relic tiers and area picks for type 2 already exist in league-relics.json and league-areas.json and use the shared selection flow; check them against the Wiki.",
+                "Add the per-area automatic quests and starter-house support that are not yet done."
               ],
               "acceptanceCriteria": [
-                "Relics and regions are choosable once, in order, and persisted."
+                "Relics and regions are choosable once, in order, and persisted; each area's automatic quests and starter house follow the Wiki."
               ],
               "refs": [
                 "server/plugins/modes/data/league-relics.json",
@@ -35286,7 +35286,7 @@
             {
               "name": "Implement tasks, points and rewards",
               "steps": [
-                "Map the remaining 8 untriggered tasks (tasks-list-gaps.mjs 2) from rsprox, then the Wiki.",
+                "Find the tasks in league-tasks.json leagues.2 that no trigger (generated or overlay) awards, and map them from rsprox, then the Wiki.",
                 "Subtract ids already in open PRs first."
               ],
               "acceptanceCriteria": [
@@ -35294,7 +35294,7 @@
               ],
               "refs": [
                 "server/plugins/modes/data/league-task-triggers.json",
-                "scripts/league-specific/tasks-list-gaps.mjs"
+                "server/plugins/modes/leaguetasks/Complete.LeagueTasks.js"
               ]
             },
             {
@@ -35344,7 +35344,7 @@
                 "Check the remaining account rules against the Wiki."
               ],
               "acceptanceCriteria": [
-                "A Shattered Relics character starts with no skills unlocked and its chosen class."
+                "A Shattered Relics character starts with Defence, Fishing and Thieving plus the chosen class's combat skill available, and the other unlockable skills gated by Renown."
               ],
               "refs": [
                 "server/docs/leagues.md",
@@ -35417,7 +35417,7 @@
             "server/tests/league-task-deeds.test.cjs"
           ],
           "devNotes": [
-            "2026-12-07: inventory entry added. Relics: all 24 have their effects (docs/leagues.md, Trailblazer Reloaded's combat, gathering, item and teleport relics) with tier passives (XP 5/8/12/16x, drops, Bigger and Badder with the 150-point refund). Open PRs add Infernal Gathering, the Crystal of Memories, boosted minigame points and Ruinous Powers. Tasks: 1,480 in the catalog, 16 untriggered (node scripts/league-specific/tasks-list-gaps.mjs 4) before open PRs; remaining ones need content with no recording (the Wise Old Man's tasks, Daeyalt shards, House favour, pet cat talk, chair following, 100 Agility Arena tickets in one go)."
+            "2026-12-07: inventory entry added. Relics: all 24 have their effects (docs/leagues.md, Trailblazer Reloaded's combat, gathering, item and teleport relics) with tier passives (XP 5/8/12/16x, drops, Bigger and Badder with the 150-point refund). Already registered at this head with league 4 in their effect data: Infernal Gathering (processes gathered products), the Crystal of Memories (records and returns to teleport origins), Ruinous Powers prayer effects, and the league-4 minigame multipliers in Passives. Tasks: 1,480 in the catalog; the untriggered ones are the ids in league-tasks.json leagues.4 with no generated or league-task-triggers.json \"4\" trigger. Remaining ones need content with no recording (the Wise Old Man's tasks, Daeyalt shards, House favour, pet cat talk, chair following, 100 Agility Arena tickets in one go); list any relic effect that still has no behaviour against the Wiki before closing the status."
           ],
           "taskDetails": [
             {
@@ -35449,14 +35449,14 @@
               "name": "Implement tasks, points and rewards",
               "steps": [
                 "Map the remaining untriggered tasks from rsprox, then the Wiki.",
-                "Land the open relic PRs' content (Infernal Gathering, Crystal of Memories, Ruinous Powers prayers without an effect)."
+                "Check the registered relic handlers (Infernal Gathering, Crystal of Memories, Ruinous Powers, minigame boosts) against the Wiki and list any effect or prayer that still has no behaviour."
               ],
               "acceptanceCriteria": [
                 "Every Reloaded task has a trigger and awards once; every relic effect on the Wiki page works."
               ],
               "refs": [
                 "server/plugins/modes/data/league-task-triggers.json",
-                "scripts/league-specific/tasks-list-gaps.mjs"
+                "server/plugins/modes/leaguetasks/Complete.LeagueTasks.js"
               ]
             },
             {
@@ -35490,12 +35490,11 @@
           "implementedIn": [
             "server/plugins/modes/Relics.LeagueMode.js",
             "server/plugins/modes/leaguerelics/",
-            "server/plugins/modes/echobosses/",
             "server/plugins/modes/leaguemasteries/",
             "server/plugins/modes/data/league-task-triggers.json"
           ],
           "devNotes": [
-            "2026-12-07: inventory entry added. Relics (24), combat masteries, Echo bosses and areas are delivered (docs/leagues.md). Tasks: 1,589 in the catalog, 32 untriggered (node scripts/league-specific/tasks-list-gaps.mjs 5) before open PRs. Not delivered: the tier 1 passives for farming ticks every minute and clue-step progress saved between clues (docs/leagues.md, Tier passives), and the Wiki's 2x combat XP at tier 3 is read as the cache's 1.5x."
+            "2026-12-07: inventory entry added. Relics (24), combat masteries and areas are delivered (docs/leagues.md). Combat XP: leagues.json gives league 5 a 2x multiplier and combatExperience applies it after the tier gate, so the Wiki's 2x at tier 3 is in place (1.5 is league 6's). The Echo encounters (server/plugins/modes/echobosses/, orb production, session eligibility) are Demonic Pacts only (league type 6); Raging Echoes cannot use them, and its mastery Points module documents that the three Echo challenge point sources still need the developer command. Tasks: 1,589 in the catalog; the untriggered ones are the ids in league-tasks.json leagues.5 with no generated or league-task-triggers.json \"5\" trigger. Not delivered: league-5 Echo encounters and their three mastery point sources, and the tier 1 passives for farming ticks every minute and clue-step progress saved between clues (docs/leagues.md, Tier passives)."
           ],
           "taskDetails": [
             {
@@ -35513,7 +35512,7 @@
             {
               "name": "Implement progression data",
               "steps": [
-                "Eight relic tiers (0/750/1,500/2,500/5,000/8,000/16,000/25,000 points), areas, masteries and Echo boss data are data-driven."
+                "Eight relic tiers (0/750/1,500/2,500/5,000/8,000/16,000/25,000 points), areas and masteries are data-driven."
               ],
               "acceptanceCriteria": [
                 "Picks are validated, idempotent and persisted."
@@ -35527,10 +35526,11 @@
               "name": "Implement tasks, points and rewards",
               "steps": [
                 "Map the remaining untriggered tasks from rsprox, then the Wiki.",
-                "Add per-minute farming ticks and saved clue-step progress for the tier 1 passives."
+                "Add per-minute farming ticks and saved clue-step progress for the tier 1 passives.",
+                "Enable the Echo encounters for league 5 (orbs, session eligibility and completion) and award the three Echo challenge mastery points from them instead of the developer command."
               ],
               "acceptanceCriteria": [
-                "Every Raging Echoes task has a trigger and awards once; the tier 1 passives match the Wiki."
+                "Every Raging Echoes task has a trigger and awards once; the tier 1 passives match the Wiki; the three Echo challenge mastery points are earned in play."
               ],
               "refs": [
                 "server/plugins/modes/data/league-task-triggers.json",
@@ -35540,7 +35540,7 @@
             {
               "name": "Connect league interfaces",
               "steps": [
-                "Task list, relic, area, mastery and Echo boss screens are fed from the Raging Echoes catalogs."
+                "Task list, relic, area and mastery screens are fed from the Raging Echoes catalogs."
               ],
               "acceptanceCriteria": [
                 "The screens match a fresh snapshot after login."

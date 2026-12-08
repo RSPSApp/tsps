@@ -24,8 +24,11 @@ const COLLECTION_TARGET = "Grand Exchange collection box";
 const WITH_COINS = "standard-dialogue-with-at-least-100-coins-in-your-inventory";
 const WITHOUT_COINS = "standard-dialogue-without-at-least-100-coins-in-your-inventory";
 const NEVER_PAID = /never paid Odovacar/i;
-const ULTIMATE = /ultimate iron ?(man|woman)/i;
+// "If the player is an ultimate iron man/iron woman:" and the line "As an Ultimate Iron [Man/Woman] ...".
+const ULTIMATE = /ultimate iron ?\[?(man|woman)/i;
 const ULTIMATE_MESSAGE = (woman) => `As an Ultimate Iron ${woman ? "Woman" : "Man"} you cannot use the bank.`;
+// TSPS wording: his transcript has a refusal for the bank only.
+const ULTIMATE_COLLECT_MESSAGE = (woman) => `As an Ultimate Iron ${woman ? "Woman" : "Man"} you cannot use the collection box.`;
 const PAID_MESSAGE = "You pay 100 coins to use the travelling bank.";
 const NO_FUNDS_BANK = "I'm afraid you don't have the necessary funds with you at this time so I can't allow you to access your " +
   "account. Please come again, when you have 100 gold to cover the fee.";
@@ -85,15 +88,37 @@ function bankAction(event) {
   refuse(event.player, event.npc, NO_FUNDS_BANK);
 }
 
+const isWoman = (player) => player.getAppearance?.()?.isMale?.() === false;
+
+/**
+ * Ultimate ironmen can use neither his bank nor his collection box, but he still takes the 100 coins from one who asks
+ * for either and carries them (Wiki: Odovacar, its Bug note).
+ */
+function refuseUltimate(player, message) {
+  if (coins(player) >= FEE) charge(player);
+  player.sendMessage(message(isWoman(player)));
+}
+
+/** The transcript's ultimate iron man line, before its bank step: the fee is taken all the same. */
+function ultimateMessage(event) {
+  if (event.kind !== "message" || !ULTIMATE.test(String(event.text ?? "")) || !isOdovacar(event.definition)) return;
+  if (coins(event.player) >= FEE) charge(event.player);
+}
+
 /** The transcript's collect step: the Grand Exchange has opened the box by now; the fee follows. */
 function collectAction(event) {
   if (event.action !== "open_interface" || event.target !== COLLECTION_TARGET || !isOdovacar(event.definition)) return;
+  if (isUltimateIronman(event.player)) {
+    event.player.getPacketSender().sendInterfaceRemoval();
+    refuseUltimate(event.player, ULTIMATE_COLLECT_MESSAGE);
+    return;
+  }
   charge(event.player);
 }
 
 function bankOp({ player, npc }) {
   if (isUltimateIronman(player)) {
-    player.sendMessage(ULTIMATE_MESSAGE(player.getAppearance?.()?.isMale?.() === false));
+    refuseUltimate(player, ULTIMATE_MESSAGE);
     return true;
   }
   if (!charge(player)) {
@@ -105,6 +130,10 @@ function bankOp({ player, npc }) {
 }
 
 function collectOp({ player, npc }) {
+  if (isUltimateIronman(player)) {
+    refuseUltimate(player, ULTIMATE_COLLECT_MESSAGE);
+    return true;
+  }
   if (coins(player) < FEE) {
     refuse(player, npc, NO_FUNDS_COLLECT);
     return true;
@@ -127,7 +156,8 @@ module.exports = {
     registry.onNpcDialogueCondition(condition);
     registry.onCustomEvent("npc-dialogue:action", bankAction);
     registry.onCustomEvent("npc-dialogue:action", collectAction);
+    registry.onCustomEvent("npc-dialogue:action", ultimateMessage);
     registry.onNpcInteraction(NAME, { Bank: bankOp, Collect: collectOp });
   },
-  _test: { variant, condition, bankAction, collectAction, bankOp, collectOp, FEE, PAID_MESSAGE },
+  _test: { variant, condition, bankAction, collectAction, ultimateMessage, bankOp, collectOp, FEE, PAID_MESSAGE },
 };

@@ -42,10 +42,11 @@ function makePlayer(t, { stage = 0, slayer = 99, at = [3185, 4601, 0] } = {}) {
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const player = new Player(null, new api.core.Location(...at));
   t.mock.method(player, 'getSession', () => ({ sendClientPacket: () => true, write: () => true }));
-  player.setIndex(next++);
+  player.setIndex(next);
+  player.setUsername?.(`tarn-test-${next++}`);
   player.setRegistered?.(true);
   const skills = player.getSkillManager();
-  skills.setMaxLevel?.(api.core.Skill.SLAYER, slayer);
+  skills.setMaxLevels(api.core.Skill.SLAYER, slayer, false);
   skills.setCurrentLevels(api.core.Skill.SLAYER, slayer);
   quest.setStage(player, stage);
   const messages = [];
@@ -213,10 +214,22 @@ test('Odovacar: his ultimate iron man condition is answered, so a paying player 
   assert.equal(condition({ player, definition, text: ultimate }), false);
   player.setAttribute('ironman:mode', 'ultimate');
   assert.equal(condition({ player, definition, text: ultimate }), true);
-  player.getInventory().add(new api.core.Item(COINS, 150));
+  player.getInventory().add(new api.core.Item(COINS, 250));
+  // Wiki (Odovacar, Bug): neither service, but the 100 coins are taken for either.
   assert.equal(bankOp({ player, npc: null }), true);
-  assert.equal(player.getInventory().getAmount(COINS), 150, 'no fee taken from an ultimate iron man');
-  assert.match(messages[0], /^As an Ultimate Iron (Man|Woman) you cannot use the bank\.$/);
+  assert.equal(player.getInventory().getAmount(COINS), 150, 'the fee is taken all the same');
+  assert.match(messages.at(-1), /^As an Ultimate Iron (Man|Woman) you cannot use the bank\.$/);
+  const { collectOp, ultimateMessage } = Odovacar._test;
+  const opened = [];
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, payload) => { opened.push(name); });
+  assert.equal(collectOp({ player, npc: null }), true);
+  assert.deepEqual(opened.filter((name) => name === 'npc-dialogue:action'), [], 'his collection box stays shut');
+  assert.equal(player.getInventory().getAmount(COINS), 50);
+  assert.match(messages.at(-1), /^As an Ultimate Iron (Man|Woman) you cannot use the collection box\.$/);
+  // His transcript's refusal line, reached by talk, takes the fee too.
+  player.getInventory().add(new api.core.Item(COINS, 100));
+  ultimateMessage({ player, definition, kind: 'message', text: 'As an Ultimate Iron [Man/Woman] you cannot use the bank.' });
+  assert.equal(player.getInventory().getAmount(COINS), 50);
 });
 
 test('an uncaptured Passageway leads one tile past its partner; captured ones stay LocTeleports\'', (t) => {
@@ -239,7 +252,7 @@ test('pillars: a jump from 2 tiles in line lands on the pillar; any other tile i
   assert.deepEqual(at(player), [3142, 4595, 1]);
 });
 
-test('a floor spike: the message and stop at once, 8 damage two ticks later', (t) => {
+test('a floor spike: the message and stop at once, 7 or 8 damage two ticks later', (t) => {
   const queued = captureTasks(t);
   const { player, messages } = makePlayer(t, { at: [3166, 4549, 0] });
   const hits = [];
@@ -251,7 +264,8 @@ test('a floor spike: the message and stop at once, 8 damage two ticks later', (t
   assert.ok(messages.includes('You triggered a floor trap!'));
   assert.deepEqual(hits, []);
   runAll(queued);
-  assert.deepEqual(hits, [8]);
+  assert.equal(hits.length, 1);
+  assert.ok(hits[0] === 7 || hits[0] === 8, `the Wiki's 7-8, not ${hits[0]}`);
 });
 
 test('a spear wall: stepping in sends the player back and takes a tenth of their Hitpoints', (t) => {
@@ -267,4 +281,135 @@ test('a spear wall: stepping in sends the player back and takes a tenth of their
   assert.deepEqual(at(player), [3156, 4604, 1]);
   runAll(queued);
   assert.deepEqual(hits, [7]);
+});
+
+// ------------------------------------------------------------------------------------------------ review fixes
+
+/** Into the copy at `stage`; returns the offset from the real lair to the copy. */
+function enterCopy(t, stage, options = {}) {
+  const queued = captureTasks(t);
+  const made = makePlayer(t, { stage, ...options });
+  assert.equal(click(made.player, ENTRANCE, [3185, 4602, 0]), true);
+  const [x, y] = at(made.player);
+  return { ...made, queued, dx: x - 3186, dy: y - 4613 };
+}
+
+test('the Slayer gate reads the base level: a boost to 40 is turned away, a drain under 40 is let in', (t) => {
+  const boosted = makePlayer(t, { slayer: 35 });
+  boosted.player.getSkillManager().setCurrentLevels(api.core.Skill.SLAYER, 40);
+  assert.equal(click(boosted.player, ENTRANCE, [3185, 4602, 0]), true);
+  assert.match(boosted.messages[0] ?? '', /^An overwhelming aura of evil/);
+  captureTasks(t);
+  const drained = makePlayer(t, { slayer: 99, stage: 3 });
+  drained.player.getSkillManager().setCurrentLevels(api.core.Skill.SLAYER, 39);
+  assert.equal(click(drained.player, ENTRANCE, [3185, 4602, 0]), true);
+  assert.deepEqual(at(drained.player), [3149, 4644, 0]);
+});
+
+test('the diary is refused to a full pack before anything changes, and the bookcase has it from completion', (t) => {
+  const { player, messages, queued, dx, dy } = enterCopy(t, 2);
+  assert.equal(click(player, 15774, [3186 + dx, 4627 + dy, 0]), true);
+  runAll(queued);
+  const diary = api.core.World.getItems().find((item) => item.getItem().getId() === DIARY
+    && item.getPrivateArea() === player.getPrivateArea());
+  assert.ok(diary, 'the diary is on the bedroom floor');
+  const inventory = player.getInventory();
+  for (let slot = 0; slot < 28; slot++) inventory.setItem(slot, new api.core.Item(385, 1));
+  const full = { player, groundItem: diary, groundItemId: DIARY, clickType: 1, handled: false };
+  PluginManager.emitGroundItemPickup(full);
+  assert.equal(full.handled, true);
+  assert.equal(messages.at(-1), "You don't have enough inventory space to hold that item.");
+  assert.equal(quest.getStage(player), 2, 'not completed');
+  assert.ok(api.core.World.getItems().includes(diary), 'still on the floor');
+  inventory.setItem(0, new api.core.Item(-1, 0));
+  PluginManager.emitGroundItemPickup({ player, groundItem: diary, groundItemId: DIARY, clickType: 1, handled: false });
+  assert.equal(quest.getStage(player), 3);
+  assert.ok((player.getAttribute('construction:books-found') ?? []).includes(52), 'the bookcase lists the diary at once');
+  for (let i = 0; i < 20 && inventory.getAmount(DIARY) === 0; i++) runAll(queued);
+  assert.equal(inventory.getAmount(DIARY), 1, 'handed over after the bars');
+});
+
+test('Mutant Tarn changes once: a second hit while he changes keeps him at 1 and says nothing', (t) => {
+  const { player, queued } = enterCopy(t, 1);
+  const mutant = api.core.World.getNpcsNear(player.getLocation(), 20, player.getPrivateArea()).find((npc) => npc.getId() === 6477);
+  assert.ok(mutant, 'the re-fight spawns Tarn already mutated');
+  const lines = [];
+  t.mock.method(mutant, 'forceChat', (line) => { lines.push(line); });
+  queued.splice(0);
+  for (let i = 0; i < 2; i++) assert.equal(PluginManager.emitNpcBeforeDeath({ npc: mutant, preventDeath: false }), true);
+  assert.equal(lines.length, 1, 'his line once');
+  assert.equal(queued.length, 1, 'one change to the ghost');
+  assert.equal(mutant.getHitpoints(), 1);
+});
+
+test('the diary enchants every Salve amulet (i): Nightmare Zone, Soul Wars and the scroll of imbuing', (t) => {
+  for (const [from, to] of [[12017, 12018], [25250, 25278], [26763, 26782]]) {
+    const { player } = makePlayer(t);
+    const inventory = player.getInventory();
+    inventory.add(new api.core.Item(DIARY, 1));
+    inventory.add(new api.core.Item(from, 1));
+    PluginManager.emitItemOnItem({ player, usedItem: new api.core.Item(DIARY, 1), usedItemId: DIARY, usedItemSlot: 0, usedWithItem: new api.core.Item(from, 1), usedWithItemId: from, usedWithItemSlot: 1, handled: false });
+    assert.equal(inventory.getAmount(to), 1, `${from} becomes ${to}`);
+  }
+});
+
+test('closing the how-many menu without a choice clears the busy varbit', (t) => {
+  const queued = captureTasks(t);
+  const { player } = makePlayer(t);
+  const inventory = player.getInventory();
+  inventory.add(new api.core.Item(DIARY, 1));
+  for (let i = 0; i < 2; i++) inventory.add(new api.core.Item(SALVE, 1));
+  PluginManager.emitItemOnItem({ player, usedItem: new api.core.Item(DIARY, 1), usedItemId: DIARY, usedItemSlot: 0, usedWithItem: new api.core.Item(SALVE, 1), usedWithItemId: SALVE, usedWithItemSlot: 1, handled: false });
+  assert.equal(player.getPacketSender().getVarbit(12393), 1);
+  player.setCreationMenu(null);
+  runAll(queued);
+  assert.equal(player.getPacketSender().getVarbit(12393), 0);
+  assert.equal(inventory.getAmount(SALVE_E), 0);
+});
+
+test('the wall crushers push on their cycle only: a crossing between two pushes is not touched', (t) => {
+  const { AreaManager } = require('../dist/game/model/areas/AreaManager');
+  let tick = 600;
+  t.mock.method(api.core.World, 'getProcessCycle', () => tick);
+  captureTasks(t);
+  const { player, messages } = makePlayer(t, { at: [3165, 4600, 1] });
+  const ruins = AreaManager.get(player.getLocation());
+  assert.equal(ruins?.getName(), "Tarn's Lair ruins");
+  // Ticks 600-603 are the walls' Anim spell; 604 is the push. Walk west over 3164 and 3162 in that window.
+  for (const x of [3164, 3163, 3162, 3161]) {
+    player.setLocation(new api.core.Location(x, 4600, 1));
+    ruins.process(player);
+    tick++;
+  }
+  assert.ok(!messages.includes('You run into a wall crusher.'), 'crossed between pushes');
+  player.setLocation(new api.core.Location(3164, 4600, 1));
+  tick = 604;
+  ruins.process(player);
+  assert.ok(messages.includes('You run into a wall crusher.'), 'the push crushes a player in its way');
+});
+
+test('the hanging log stops when the player dies before it swings, and leaves the death its hold', (t) => {
+  const queued = captureTasks(t);
+  const { player, messages } = makePlayer(t, { at: [3144, 4595, 1] });
+  const hits = [];
+  t.mock.method(player.getCombat().getHitQueue(), 'addPendingDamage', (list) => { for (const hit of list) hits.push(hit.getDamage()); });
+  assert.equal(click(player, 20547, [3144, 4597, 1], 5), true);
+  assert.deepEqual(at(player), [3144, 4597, 1]);
+  // Killed on the pillar: the respawn takes the player to Lumbridge and holds them.
+  player.moveTo(new api.core.Location(3222, 3218, 0));
+  player.getMovementQueue().setBlockMovement(true);
+  for (let i = 0; i < 12; i++) runAll(queued);
+  assert.ok(!messages.includes('The huge log knocks you off!'));
+  assert.deepEqual(hits, []);
+  assert.deepEqual(at(player), [3222, 3218, 0]);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true, 'the jump\'s release left the death\'s hold');
+});
+
+test('the lair\'s Entrance asks for Haunted Mine', () => {
+  const data = require('../plugins/world/data/loc-teleports.json');
+  const entrance = data.locs.find((entry) => entry.name === 'lotr_entrance_door');
+  assert.deepEqual(entrance.requires.map((row) => row.quest), ['haunted_mine']);
+  const decisions = require('../plugins/world/data/loc-teleport-sync.json');
+  const decision = JSON.stringify(decisions).includes('"lotr_entrance_door"');
+  assert.ok(decision, 'kept by the sync script\'s decisions');
 });

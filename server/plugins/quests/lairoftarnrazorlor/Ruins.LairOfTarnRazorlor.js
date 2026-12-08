@@ -43,17 +43,28 @@ const TRAPS = require("./data/traps.json");
 
 const JUMP = { seq: 4721, seqDelay: 30, sound: 2461, soundDelay: 64, start: 60, end: 95, busy: 4 };
 const TOO_FAR = "You can't jump from where you are; you need to get closer to jump here.";
-const SPIKE = { seq: 1113, locAnim: 1111, sound: 1383, damage: 8, activeTicks: 16, disarmSeq: 2244, disarmSound: 2387,
+// Damage ranges from the Wiki (Tarn's Lair: spikes 7-8, the log 15-20); the recorded hits (8, 18) are within them.
+const SPIKE = { seq: 1113, locAnim: 1111, sound: 1383, damage: [7, 8], activeTicks: 16, disarmSeq: 2244, disarmSound: 2387,
   disarmTicks: 49, nearChance: 0.25 };
 const SPEAR = { seq: 881, sound: 1631, locAnim: 459, hitSound: 1394, resetTicks: 49 };
 const BUTTON = { pressedTicks: 99, sounds: [3316, 2402] };
 const LOG = { tile: [3141, 4596, 1], pillar: [3144, 4597, 1], buttons: [[3138, 4595, 1], [3143, 4602, 1]], locAnim: 5588,
-  seq: 734, sound: 3318, fallSeq: 836, fallSound: 2455, damage: 18 };
+  seq: 734, sound: 3318, fallSeq: 836, fallSound: 2455, damage: [15, 20] };
 const CRUSH = { seq: 2311, sounds: [1181, 1477], push: 6, fall: 10, fallSeq: 836 };
+/**
+ * The crushers' cycle (3081 ticks 4270-4658: 78 four-tick "Anim" spells, 67 two-tick static ones): the wall shows its
+ * Anim id for 4 ticks, then its static id for 2. The push is the change back, with loc anim 5631; that is when a player
+ * on a guarded tile is crushed (3081 ticks 6863 and 7625, both after 4 ticks of Anim). A player who crosses between two
+ * pushes is not touched (3081 ticks 1514 and 1757 on 3164,4600,1). All crushers share the one cycle: not recorded.
+ */
+const CRUSHER_CYCLE = { anim: 4, rest: 2, locAnim: 5631, view: 15 };
+const CRUSHER_ANIM = new Map([[20613, 20615], [20616, 20618]]);
 const TRAPDOOR = { seq: 2311, locAnim: 1939, sound: 1477, damage: 7 };
 const FALL_SPOT = 354;
 const BUSY_VARBIT = 12393;
 const DOG_ROOM = { minX: 3136, maxX: 3167, minY: 4640, maxY: 4662, z: 0 };
+/** The ruins, every plane: where the traps' delayed steps may still play. */
+const RUINS = { minX: 3136, maxX: 3199, minY: 4544, maxY: 4607 };
 const DRAIN_MESSAGE = "The inherent evil of the area rapidly drains your Prayer points!";
 
 const MESSAGES = {
@@ -101,6 +112,7 @@ module.exports = function createRuins(api) {
   const trapdoors = new Map();
   const spearTiles = new Map();
   const crusherTiles = new Map();
+  const crushers = [];
   let mapped = false;
 
   function mapTraps() {
@@ -112,6 +124,7 @@ module.exports = function createRuins(api) {
     for (const row of TRAPS.crushers) {
       const crusher = placement(row);
       crusher.step = FACING[crusher.face & 3];
+      crushers.push(crusher);
       const [x, y, z] = crusher.tile;
       crusherTiles.set(key(x, y, z), crusher);
       crusherTiles.set(key(x + crusher.step[0], y + crusher.step[1], z), crusher);
@@ -142,11 +155,31 @@ module.exports = function createRuins(api) {
   const isSet = (player, id) => (stateOf(player).get(id) ?? -1) > now();
   const setFor = (player, id, ticks) => stateOf(player).set(id, now() + ticks);
 
+  function inRuins(player) {
+    const at = player.getLocation();
+    return at.getX() >= RUINS.minX && at.getX() <= RUINS.maxX && at.getY() >= RUINS.minY && at.getY() <= RUINS.maxY;
+  }
+
+  /**
+   * A trap's next step, unless the player has died or left the ruins since (a respawn in Lumbridge took the log's
+   * knock and its 18 damage there). A dropped sequence clears the trap's hold on the player.
+   */
   function later(player, ticks, callback) {
     if (ticks <= 0) return callback();
     TaskManager.submit(new CountdownTask(player, ticks, () => {
-      if (player.isRegistered?.() !== false) callback();
+      if (player.isRegistered?.() === false) return;
+      if (player.getHitpoints?.() <= 0 || !inRuins(player)) {
+        player.__lotrTrapBusy = false;
+        player.__lotrDisarming = false;
+        return;
+      }
+      callback();
     }));
+  }
+
+  /** A whole number from `low` to `high`, both included. */
+  function roll([low, high]) {
+    return low + Math.floor(Math.random() * (high - low + 1));
   }
 
   function hit(player, damage) {
@@ -169,11 +202,15 @@ module.exports = function createRuins(api) {
   function lock(player, ticks) {
     player.getMovementQueue().reset();
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
-    player.getMovementQueue().setBlockMovement(true);
-    later(player, ticks, () => {
-      player.getMovementQueue().setBlockMovement(false);
+    const movement = player.getMovementQueue();
+    movement.setBlockMovement(true);
+    const held = movement.getBlockMovementGeneration?.();
+    // Released only while the hold is still this trap's: a death (or anything else) that took it since keeps it.
+    TaskManager.submit(new CountdownTask(player, ticks, () => {
+      if (held !== undefined && movement.getBlockMovementGeneration() !== held) return;
+      movement.setBlockMovement(false);
       player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
-    });
+    }));
   }
 
   /**
@@ -288,7 +325,7 @@ module.exports = function createRuins(api) {
         sound(player, LOG.fallSound);
         player.__lotrTrapBusy = false;
       });
-      later(player, 6, () => hit(player, LOG.damage));
+      later(player, 6, () => hit(player, roll(LOG.damage)));
     });
   }
 
@@ -306,7 +343,7 @@ module.exports = function createRuins(api) {
     player.getPacketSender().sendObjectAnimation(object(spike.id, spike), new Animation(SPIKE.locAnim));
     sound(player, SPIKE.sound);
     later(player, 2, () => {
-      hit(player, SPIKE.damage);
+      hit(player, roll(SPIKE.damage));
       player.performAnimation(new Animation(-1));
       show(player, SPIKE_ACTIVE, spike);
     });
@@ -495,11 +532,6 @@ module.exports = function createRuins(api) {
     if (spike) return stepOnSpike(player, spike);
     const pair = spearTiles.get(key(x, y, z));
     if (pair && previous) return stepIntoSpears(player, pair, previous);
-    const crusher = crusherTiles.get(key(x, y, z));
-    if (crusher) return later(player, 1, () => {
-      const at = player.getLocation();
-      if (at.getX() === x && at.getY() === y && at.getZ() === z) crush(player, crusher);
-    });
     const trapdoor = trapdoors.get(key(x, y, z));
     if (trapdoor) return later(player, 1, () => {
       const at = player.getLocation();
@@ -560,6 +592,49 @@ module.exports = function createRuins(api) {
     }
   }
 
+  // ---------------------------------------------------------------------------------------------- the crushers' cycle
+
+  /** Where the crushers are in their cycle this tick: "out" as the Anim spell starts, "push" as it ends. */
+  function crusherPhase(tick = now()) {
+    const phase = tick % (CRUSHER_CYCLE.anim + CRUSHER_CYCLE.rest);
+    return phase === 0 ? "out" : phase === CRUSHER_CYCLE.anim ? "push" : null;
+  }
+
+  function crushersNear(player) {
+    const at = player.getLocation();
+    return crushers.filter(({ tile: [x, y, z] }) => z === at.getZ()
+      && Math.abs(x - at.getX()) <= CRUSHER_CYCLE.view && Math.abs(y - at.getY()) <= CRUSHER_CYCLE.view);
+  }
+
+  /** Each tick in the ruins: the crushers in view change with the cycle, and the push crushes a player in its way. */
+  function crusherTick(player) {
+    mapTraps();
+    const phase = crusherPhase();
+    if (!phase) return;
+    const sender = player.getPacketSender();
+    for (const crusher of crushersNear(player)) {
+      const id = phase === "out" ? CRUSHER_ANIM.get(crusher.id) ?? crusher.id : crusher.id;
+      show(player, id, crusher);
+      if (phase === "push") sender.sendObjectAnimation(object(id, crusher), new Animation(CRUSHER_CYCLE.locAnim));
+    }
+    if (phase !== "push" || player.__lotrTrapBusy || player.__lotrDisarming) return;
+    const at = player.getLocation();
+    const crusher = crusherTiles.get(key(at.getX(), at.getY(), at.getZ()));
+    if (crusher) crush(player, crusher);
+  }
+
+  /** The ruins' upper planes, where the crushers are: multi-combat, as the world's zone for the lair. */
+  class Ruins extends Area {
+    constructor() {
+      super([1, 2].map((z) => new Boundary(RUINS.minX, RUINS.maxX, RUINS.minY, RUINS.maxY, z)));
+    }
+    getName() { return "Tarn's Lair ruins"; }
+    isMulti() { return true; }
+    process(mobile) {
+      if (mobile?.isPlayer?.()) crusherTick(mobile);
+    }
+  }
+
   function attach() {
     api.onObjectRoute(jumpRoute);
     api.onObjectInteraction((event) => {
@@ -568,7 +643,8 @@ module.exports = function createRuins(api) {
     });
     api.onPlayerLocationChange(moved);
     api.registerArea(new DogCave());
+    api.registerArea(new Ruins());
   }
 
-  return { attach, _test: { moved, search, jump, passage, mapTraps, spikes, spearTiles, crusherTiles, trapdoors, MESSAGES } };
+  return { attach, _test: { moved, search, jump, passage, mapTraps, spikes, spearTiles, crusherTiles, trapdoors, MESSAGES, crusherPhase, crusherTick, CRUSHER_CYCLE } };
 };

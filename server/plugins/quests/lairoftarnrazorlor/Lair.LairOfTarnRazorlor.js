@@ -61,6 +61,7 @@ const TARN_LINE = "Who? How did you get here? Never mind. I'll deal with you mys
 const DRAIN_MESSAGE = "The inherent evil of the area rapidly drains your Prayer points!";
 const MUTANT_DEATH_LINE = "Ha! I can't be slain that easily, fool!";
 const KILL_MESSAGE = "Killing Tarn Razorlor has greatly improved your Slayer knowledge. You gain 5000 Slayer XP.";
+const NO_ROOM = "You don't have enough inventory space to hold that item.";
 
 const SONG = { tarn: 215, silence: 147, undead: 214 };
 const JINGLE = { entry: 238, summon: 239 };
@@ -175,7 +176,9 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
 
   function enter(event) {
     const { player } = event;
-    if (player.getSkillManager().getCurrentLevel(Skill.SLAYER) < SLAYER_LEVEL) {
+    // 40 Slayer, not boostable (Wiki: Tarn's Lair, Lair of Tarn Razorlor): the base level, so a boost can't get in
+    // and a drain doesn't keep a player out.
+    if (player.getSkillManager().getMaxLevel(Skill.SLAYER) < SLAYER_LEVEL) {
       player.sendMessage(LOW_SLAYER);
       return true;
     }
@@ -433,6 +436,9 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     if (!run || npc !== run.actors.tarn || npc.getId() !== NPC.mutant) return;
     event.preventDeath = true;
     npc.setHitpoints(1);
+    // Poison and hits already queued still land while he changes: they keep him at 1 and change nothing else.
+    if (run.changing) return;
+    run.changing = true;
     npc.setUntargetable(true);
     npc.getCombat().reset?.();
     npc.getMovementQueue().reset();
@@ -440,6 +446,7 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     npc.forceChat(MUTANT_DEATH_LINE);
     areaSound(run.player, SOUND.mutantDeath, npc.getLocation());
     later(run, GHOST_DELAY, () => {
+      run.changing = false;
       if (!npc.isRegistered()) return;
       npc.setNpcTransformationId(NPC.ghost);
       readyFighter(npc);
@@ -532,6 +539,11 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     const run = fights.get(player);
     if (!run || event.groundItemId !== DIARY || groundItem !== run.diaryItem) return;
     event.handled = true;
+    // Refused before anything changes: the diary is handed over 13 ticks later, and a full pack lost it for good.
+    if (player.getInventory().getFreeSlots() === 0) {
+      player.sendMessage(NO_ROOM);
+      return;
+    }
     ItemOnGroundManager.deregister(groundItem);
     run.diaryItem = null;
     if (stageOf(player) >= STAGE.COMPLETE) {
@@ -540,6 +552,9 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     }
     // Live sets the stage on the take's tick and hands the diary over after the bars' scene.
     quest.complete(player, { scroll: false, announce: false });
+    // Saved with the stage: the house bookcase gives the diary back after the miniquest (Wiki: Tarn's diary), so a
+    // diary still owed when the scene is cut short (a crash in these 13 ticks) can be had there.
+    api.emitCustomEvent("bookcase:book-found", { player, itemId: DIARY, amount: 1 });
     run.diaryScene = true;
     Scenes.controls(player, true, true);
     camera(player, [3187, 4621, 400], [3179, 4621, 275], 4, 4);
@@ -567,7 +582,9 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     fights.delete(player);
     if (run.diaryItem && api.core.World.getItems().includes(run.diaryItem)) ItemOnGroundManager.deregister(run.diaryItem);
     // A diary scene cut short still hands the diary over (the stage is already set).
-    if (run.diaryScene && !holdsDiary(player)) player.getInventory().add(new Item(DIARY, 1));
+    if (run.diaryScene && !holdsDiary(player) && player.getInventory().getFreeSlots() > 0) {
+      player.getInventory().add(new Item(DIARY, 1));
+    }
     setBusy(player, false);
   }
 

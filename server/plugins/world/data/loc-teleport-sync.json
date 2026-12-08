@@ -144,6 +144,10 @@
       "requires": [
         {"quest": "death_to_the_dorgeshuun", "refuse": {"message": "You need to complete Death to the Dorgeshuun to enter Dorgesh-Kaan."}}
       ]},
+    {"name": "lotr_entrance_door", "source": "https://oldschool.runescape.wiki/w/Lair_of_Tarn_Razorlor (requirement: completion of Haunted Mine); TSPS wording for the refusal",
+      "requires": [
+        {"quest": "haunted_mine", "refuse": {"message": "You need to complete Haunted Mine to enter Tarn's Lair."}}
+      ]},
     {"name": "kalphite_hive_wall_update_entrance", "source": "https://oldschool.runescape.wiki/w/Tunnel_(Kalphite_Lair) (Completion of Death to the Dorgeshuun is required to be able to use the tunnel); refusal captured, rsprox local 1001685 t8528",
       "requires": [
         {"quest": "death_to_the_dorgeshuun", "refuse": {"message": "It looks like the tunnel is blocked at the other end."}}

@@ -33,10 +33,12 @@ module.exports = function createDiary(api) {
     return id;
   };
   const DIARY_ID = named("lotr_diary");
-  /** Plain to enchanted: the Salve amulet and its imbued form. */
+  /** Plain to enchanted: the Salve amulet and each of its imbued forms (Nightmare Zone, Soul Wars, scroll of imbuing). */
   const ENCHANTS = new Map([
     [named("crystalshard_necklace"), named("lotr_crystalshard_necklace_upgrade")],
     [named("nzone_salve_amulet"), named("nzone_salve_amulet_e")],
+    [named("sw_salve_amulet"), named("sw_salve_amulet_e")],
+    [named("pvpa_salve_amulet"), named("pvpa_salve_amulet_e")],
   ]);
   const PAGES = bookPagesFromSpreads(DIARY.spreads);
 
@@ -63,9 +65,20 @@ module.exports = function createDiary(api) {
     }
     const sender = player.getPacketSender();
     sender.sendVarbit(BUSY_VARBIT, 1);
+    let answered = false;
     sender.sendCreationMenu(new CreationMenu("How many would you like to enchant?", [amulet], {
-      execute: (itemId, amount) => api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => enchant(player, itemId, amount))),
-    }, { maxAmount: held(player, amulet) }));
+      execute: (itemId, amount) => {
+        answered = true;
+        api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => enchant(player, itemId, amount)));
+      },
+    }, {
+      maxAmount: held(player, amulet),
+      // Closed without a choice (Escape, a walk): the busy varbit set for the menu goes back to 0. An answer keeps it
+      // until the enchant a tick later. The core closes the menu just before it runs the answer, so look a tick on.
+      onClose: () => api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
+        if (!answered) sender.sendVarbit(BUSY_VARBIT, 0);
+      })),
+    }));
     return true;
   }
 

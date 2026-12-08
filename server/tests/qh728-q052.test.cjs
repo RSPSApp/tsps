@@ -449,7 +449,7 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.action('LvauA0');
   assert.equal(h.quest.getStage(h.player), 16);
   assert.equal(h.varbits.get(3393), 5, 'the entrance transforms into the blasted opening');
-  assert.equal(h.doorToggle(22119).handled, false, 'the blasted entrance is passable');
+  assert.equal(h.doorToggle(22119).handled, true, 'the quest owns passage through the blasted entrance');
   assert.equal(h.doorToggle(O.DOOR_446, new core.Location(3817, 2841, 0)).handled, false,
     'the unrelated secret-room doors are not blocked as the monastery entrance');
   h.varbits.delete(3393);
@@ -483,7 +483,7 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.zoneEnter();
   const migor = h.spawned.find((npc) => npc.id === N.MI_GOR && !npc.removed);
   assert.ok(migor, 'Mi-Gor is spawned at stage 18');
-  h.npc(N.MI_GOR, 'Confront', new core.Location(3819, 2844, 0));
+  h.npc(N.MI_GOR, 'Confront', new core.Location(3813, 2844, 0));
   h.action('ib-nyK');
   assert.ok(migor.removed, 'confronting Mi-Gor removes him');
   assert.ok(h.spawned.some((npc) => npc.id === N.BARRELCHEST && !npc.removed), 'Barrelchest is spawned');

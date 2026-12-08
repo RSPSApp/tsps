@@ -28,6 +28,7 @@ let next = 9700;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   core.ObjectDefinition.init();
@@ -481,4 +482,65 @@ test("a Jad task: a win saved in Jad's death animation reruns his death at login
   const rolls = seen.filter(([name, who, id]) => name === "npc-drops:roll" && who === back && id === core.NpcIdentifiers.TZTOK_JAD);
   assert.equal(rolls.length, 1, "Jad's drops (the pet) rolled once");
   assert.equal(back.getAttribute("tzhaar:fight-cave-won"), false);
+});
+
+// The stationary recording puts graphic 453 three ticks into Jad's death animation.
+// Movement delays the shared animation, so it must delay the same owner effect too.
+// This is a native relative-timing regression, not a moving-Jad retail capture.
+test("Jad's death graphic follows the real animation wait, with one win after removal", (t) => {
+  const observations = [];
+  for (const moving of [false, true]) {
+    const f = resume(t, 63);
+    waitForWave(f, core.NpcIdentifiers.TZTOK_JAD);
+    const [jad] = alive(f, core.NpcIdentifiers.TZTOK_JAD);
+    put(jad, 2400, 5088);
+    jad.setFlag("combat:no-regen");
+    jad.getCombat().reset();
+    jad.getMovementQueue().setBlockMovement(true);
+    tick(f, 4); // no recent step for the stationary control
+    jad.getMovementQueue().reset().setBlockMovement(false);
+    if (moving) jad.getMovementQueue().addSteps(jad.getLocation().transform(1, 0));
+    const seen = { moving, animation: null, graphics: [], deathEvent: null, removed: null, paid: null };
+    const start = core.World.processCycle;
+    const animation = jad.performAnimation.bind(jad);
+    jad.performAnimation = (a) => {
+      if (a.getId() === jad.getCurrentDefinition().getDeathAnim() && seen.animation === null) {
+        seen.animation = core.World.processCycle - start;
+      }
+      return animation(a);
+    };
+    const sender = f.p.getPacketSender();
+    const graphic = sender.sendGlobalGraphic.bind(sender);
+    sender.sendGlobalGraphic = (g, at) => {
+      if (g.getId() === 453) seen.graphics.push(core.World.processCycle - start);
+      return graphic(g, at);
+    };
+    jad.getCombat().addDamage(f.p, jad.getHitpoints());
+    jad.setHitpoints(0);
+    jad.process(); // actual movement step, dying hook and NPCDeathTask submission
+    PM.emitPlayerProcess({ player: f.p });
+    for (let i = 0; i < 16; i++) {
+      tick(f, 1);
+      if (f.p.getAttribute("tzhaar:fight-cave-won") === "dead" && seen.deathEvent === null) {
+        seen.deathEvent = core.World.processCycle - start;
+      }
+      for (const npc of core.World.getRemoveNPCQueue().splice(0)) {
+        if (npc === jad) seen.removed = core.World.processCycle - start;
+        core.World.getNpcs().remove(npc);
+      }
+      if (f.p.getInventory().contains(core.ItemIdentifiers.FIRE_CAPE) && seen.paid === null) {
+        seen.paid = core.World.processCycle - start;
+      }
+    }
+    assert.equal(jad.getMovementQueue().getLastMoveCycle() - start, moving ? 0 : -4,
+      "control: actual step on killing turn, or four ticks stationary");
+    assert.equal(seen.animation, moving ? 3 : 1);
+    assert.deepEqual(seen.graphics, [seen.animation + 3], "one graphic three ticks into animation");
+    assert.equal(seen.deathEvent, seen.animation + jad.getCurrentDefinition().getDeathTicks());
+    assert.equal(seen.removed, seen.deathEvent);
+    assert.ok(seen.paid >= seen.removed + 3, "win waits for removal and exit delay");
+    assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.FIRE_CAPE), 1);
+    observations.push(seen);
+  }
+  console.log("JAD_RELATIVE_DEATH=" + JSON.stringify(observations));
 });

@@ -827,7 +827,7 @@ test('Venenatis keeps both new spiderlings when one from an older call dies that
   assert.equal(registered.filter((spider) => spider.getHitpoints() > 0).length, 3);
 });
 
-for (const reason of ['reset', 'death (estimated five-tick delay)']) {
+for (const reason of ['reset', 'death (five ticks after animation)']) {
   test(`Venenatis dismisses all eight spiderlings, including a pending call, on ${reason}`, (t) => {
     const { npc, fight, add, remove, registered, beforeDeath, attack, place, registerBrood, tickTasks, deferAdds } = spiderFight(t);
     place(false);
@@ -852,7 +852,7 @@ for (const reason of ['reset', 'death (estimated five-tick delay)']) {
       assert.ok(spiders.every((spider) => spider.getHitpoints() > 0));
       beforeDeath({ npc, preventDeath: false });
       registerBrood();
-      tickTasks(4);
+      tickTasks(5);
       assert.ok(spiders.every((spider) => spider.getHitpoints() > 0));
       tickTasks(1);
       assert.ok(spiders.every((spider) => spider.getHitpoints() === 0));
@@ -860,19 +860,29 @@ for (const reason of ['reset', 'death (estimated five-tick delay)']) {
   });
 }
 
-test('Venenatis spiderling deaths follow her death by an estimated five ticks', (t) => {
-  const { npc, registered, beforeDeath, attack, place, registerBrood, tickTasks } = spiderFight(t);
-  place(false);
-  assert.equal(attack(), 9989);
-  registerBrood();
-  assert.equal(registered.length, 2);
-  beforeDeath({ npc, preventDeath: false });
-  assert.ok(registered.every((spider) => spider.getHitpoints() > 0));
-  tickTasks(4);
-  assert.ok(registered.every((spider) => spider.getHitpoints() > 0));
-  tickTasks(1);
-  assert.ok(registered.every((spider) => spider.getHitpoints() === 0));
-});
+for (const stepBeforeKill of [null, 1, 0]) {
+  test(`Venenatis brood dies five ticks after her animation (last step ${stepBeforeKill ?? 'none'})`, t => {
+    const { npc, registered, beforeDeath, attack, place, registerBrood, tickTasks } = spiderFight(t);
+    place(false);
+    assert.equal(attack(), 9989);
+    registerBrood();
+    assert.equal(registered.length, 2);
+    if (stepBeforeKill !== null) {
+      npc.setFlag('movement:ignore-clipping');
+      const queue = npc.getMovementQueue();
+      queue.addSteps(npc.getLocation().transform(1, 0));
+      queue.beginCycle(); queue.process();
+      assert.equal(queue.getLastMoveCycle(), World.getProcessCycle(), 'the real queue recorded the step');
+      tickTasks(stepBeforeKill);
+    }
+    beforeDeath({ npc, preventDeath: false });
+    const animationAfterKill = stepBeforeKill === null ? 1 : 3 - stepBeforeKill;
+    tickTasks(animationAfterKill + 4);
+    assert.ok(registered.every(spider => spider.getHitpoints() > 0), 'alive until five ticks after the boss animation');
+    tickTasks(1);
+    assert.ok(registered.every(spider => spider.getHitpoints() === 0));
+  });
+}
 
 test('Venenatis spiderling drain uses the filterable channel with its original bytes', (t) => {
   const { player, attack, place, registered, registerBrood, combatHitResolved } = spiderFight(t);

@@ -57,14 +57,17 @@ function later(ticks, action) {
   })());
 }
 
-/** She is dying: the bar shows her last hitpoints, fades `fadeAfterTicks` later and then clears. */
-function killed(npc, fadeAfterTicks) {
+/**
+ * She is dying: the bar shows her last hitpoints, fades `fadeAfterTicks` later (counted by `after`,
+ * as `later` by default) and then clears.
+ */
+function killed(npc, fadeAfterTicks, after = later) {
   const bar = bars.get(npc);
   if (!bar) return;
   bars.delete(npc);
   const current = Math.max(0, npc.getHitpoints?.() ?? 0);
   if (current !== bar.current) api.emitCustomEvent("boss-hud:update", { player: bar.player, current });
-  later(fadeAfterTicks, () => api.emitCustomEvent("boss-hud:hide", {
+  after(fadeAfterTicks, () => api.emitCustomEvent("boss-hud:hide", {
     player: bar.player, afterTicks: CLEAR_AFTER_FADE_TICKS,
   }));
 }

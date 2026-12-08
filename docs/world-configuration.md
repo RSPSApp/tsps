@@ -532,6 +532,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `DoomOfMokhaiotl` | DoomOfMokhaiotl | bosses | yes | The Doom of Mokhaiotl: the ruins' entrance, the lobby and the delves. |
 | `DukeSucellus` | Duke Sucellus | bosses | yes | Duke Sucellus: his site, the preparation, the kill records and the fight. (members only) |
 | `Elvarg` | Elvarg | bosses | yes | Elvarg for Dragon Slayer: her lair, melee and dragonfire breath checked against antifire protection, and her kill state. |
+| `FossilWyverns` | FossilWyverns | bosses | yes | Fossil Island wyverns: slash melee, the spit or typeless ranged attack and the icy breath with its freeze. (members only) |
 | `GemstoneCrab` | GemstoneCrab | bosses | yes | The Gemstone Crab world boss in the Tlati Rainforest: a ten-minute timer that burrows between three mines and leaves a shell to mine for gems. (members only) |
 | `GiantLairs` | GiantLairs | bosses | yes | Obor and Bryophyta: their key-locked lairs, fights, chests and giant bones. |
 | `GiantMole` | GiantMole | bosses | yes | The Giant Mole in the Falador Mole Hole: melee only, burrowing to fixed resurface spots between 5% and 50% hitpoints. (members only) |

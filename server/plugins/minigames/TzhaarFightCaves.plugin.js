@@ -29,8 +29,8 @@ const FINAL_WAVE = 63;
 const JAD_FIRST_ATTACK_TICKS = 4;
 /** Recorded: the player is moved out 3 ticks after Jad's body is gone. */
 const EXIT_DELAY_TICKS = 3;
-/** Recorded: Jad's death graphic, 453 on his centre, 4 ticks after the killing hit (3 into his death animation). */
-const JAD_DEATH_GRAPHIC_TICKS = 4;
+/** Stationary recording: graphic 453 on his centre 3 ticks into his death animation (killing hit +4). */
+const JAD_DEATH_GRAPHIC_TICKS = 3;
 const JAD_DEATH_GRAPHIC = 453; // TZHAAR_INFERNO
 /** Recorded: the player cheers as Jad's body goes. */
 const CHEER = 862;
@@ -220,6 +220,7 @@ function startRun(player, wave, rotation, at) {
     exitAt: -1,
     jad: null,
     jadDownAt: -1,
+    jadGraphicAt: -1,
     healers: [],
     healerWaves: 0,
     jadHealedToFull: false,
@@ -423,7 +424,12 @@ function jadFalls(player, session, cycle) {
     player.setAttribute(ATTR_WON, JAD_DYING);
     CombatAchievements.jadKilled(player);
   }
-  if (cycle === session.jadDownAt + JAD_DEATH_GRAPHIC_TICKS) {
+  // Like NPCDeathTask, measure the movement wait on the tick after the killing hit. The recorded stationary
+  // graphic stays at +4; a walking Jad's graphic follows his delayed animation by the same 3 ticks.
+  if (session.jadGraphicAt === -1 && cycle > session.jadDownAt) {
+    session.jadGraphicAt = cycle + core.NPCDeathTask.ticksUntilAnimation(jad) + JAD_DEATH_GRAPHIC_TICKS;
+  }
+  if (cycle === session.jadGraphicAt) {
     const centre = core.Projectile.centreOf(jad);
     player.getPacketSender().sendGlobalGraphic(new core.Graphic(JAD_DEATH_GRAPHIC), centre.clone());
   }

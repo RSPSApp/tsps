@@ -117,8 +117,10 @@ contradict often enough to change.
   The best is kept per player (`tzhaar:fight-cave-best-ticks`) and shown on the Combat Achievements boss page; a new
   best reads "(new personal best)", the other bosses' wording, as the recording had none. A run resumed after a logout
   has no time.
-- **Jad's death.** Graphic 453 at his centre 4 ticks after the killing hit; the player cheers (animation 862) when his
-  body goes, and leaves 3 ticks later. His healers stay until then. His Slayer credit, drops and pet roll come from
+- **Jad's death.** In the stationary recording, graphic 453 at his centre comes 4 ticks after the killing hit,
+  3 ticks into his death animation. The graphic follows the general NPC movement wait, preserving that animation
+  offset when Jad was walking; this relative timing is covered by a native regression, not a moving-Jad live
+  recording. The player cheers (animation 862) when his body goes, and leaves 3 ticks later. His healers stay until then. His Slayer credit, drops and pet roll come from
   his death event, as his death animation ends, so the win waits for it. The win is saved with the kill count on the
   killing hit (`tzhaar:fight-cave-won`, `dying`, then `dead` after his death event): a save before the exit (a server
   restart, a dropped connection) comes back at the next login, behind no welcome screen, instead of wave 63 again, and

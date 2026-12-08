@@ -103,3 +103,53 @@ test('a real same-tile move packet supersedes the deferred prayerbook handoff',a
   assert.ok(f.player.getLocation().equals(before),'replacement input need not move the player');
   ticks(); assert.notEqual(f.player.getInterfaceId(),302);
 });
+
+// Import contract from osrsreboxed-db PR #197: use the whole canonical record,
+// then drive native client replies through both casket menus and the quest grant.
+// The optional immutable old-export snapshot is only a negative control; it never
+// replaces generated data on disk.
+for (const [god, itemId, grantId, unlockBit] of [
+  ['Saradomin', 3839, 'wZLOyL', 1], ['Zamorak', 3841, 'UDtF8K', 4], ['Guthix', 3843, 'frpSFr', 2],
+]) {
+  test(`canonical initial casket menu has three choices and grants ${god}`, async t => {
+    const f = fixture(t);
+    f.player.setAttribute('quest.horror_from_the_deep.flags', 0);
+    f.player.getInventory().adds(core.ItemIdentifiers.RUSTY_CASKET, 1);
+    const record = require(process.env.JOSSIK_CANONICAL_CONTROL || '../data/definitions/npc-dialogues.json').Jossik;
+    const steps = record.variants['initial-dialogue-after-horror-from-the-deep'];
+    const grantSteps = [];
+    function visit(value) {
+      if (!value || typeof value !== 'object') return;
+      if (value.id === grantId) grantSteps.push(value);
+      for (const child of Object.values(value)) visit(child);
+    }
+    visit(record);
+    assert.equal(grantSteps.length, 2, 'variant and shared branch retain the stable grant ID');
+    const request = { player: f.player, npc: f.npc, npcId: f.npc.getId(),
+      variant: {page: 'Jossik', variant: 'initial-dialogue-after-horror-from-the-deep'}, exact: true,
+      ...(process.env.JOSSIK_CANONICAL_CONTROL ? {select: () => steps} : {}) };
+    PM.emitCustomEvent('npc-dialogue:start', request);
+    assert.equal(request.handled, true);
+    function reachMenu() {
+      for (let i = 0; i < 16 && !MultiChatboxPrompt.getPending(f.player); i++) {
+        f.connection.processTurnPackets();
+        f.player.getDialogueManager().advance();
+      }
+      return MultiChatboxPrompt.getPending(f.player);
+    }
+    assert.deepEqual(reachMenu()?.options, ['Saradomin', 'Zamorak', 'Guthix']);
+    async function choose(index) {
+      await f.connection.dispatch([{type: 'dialogue_continue',
+        widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index + 1}]);
+      f.connection.processTurnPackets();
+    }
+    const index = ['Saradomin', 'Zamorak', 'Guthix'].indexOf(god);
+    await choose(index);
+    assert.deepEqual(reachMenu()?.options, ['Saradomin', 'Zamorak', 'Guthix', 'I wish it were one of the other gods.']);
+    await choose(index);
+    for (let i = 0; i < 8; i++) f.player.getDialogueManager().advance();
+    assert.equal(f.player.getInventory().getAmount(itemId), 1);
+    assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.RUSTY_CASKET), 0);
+    assert.equal(f.player.getAttribute('jossik:unlocked-books'), unlockBit);
+  });
+}

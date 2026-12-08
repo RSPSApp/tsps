@@ -186,10 +186,10 @@ function pinEggs(session) {
  * Her brood dies with her (captured, ticks from her death animation; rsprox 550, 1768, 788, 3280,
  * 3347): every living araxyte plays its death animation on that tick and goes (Acidic 11504 and the
  * Mirrorback 11510 two ticks later, Ruptura 11504 four), with no acid splash or blast; the eggs
- * crumble (11508) the tick after and go two ticks later, freeing their tiles then. `lag` is the
- * ticks until her death animation.
+ * crumble (11508) the tick after and go two ticks later, freeing their tiles then. They stop at
+ * once; `afterDeathAnimation(ticks, action)` runs an action that many ticks after her death animation.
  */
-function dieWithBoss(bossNpc, lag = 0) {
+function dieWithBoss(bossNpc, afterDeathAnimation) {
   const session = sessionOf(bossNpc);
   if (!session) return;
   const minions = session.minions.filter(alive);
@@ -202,8 +202,7 @@ function dieWithBoss(bossNpc, lag = 0) {
     minion.getMovementQueue?.().setBlockMovement?.(true);
   }
   const eggs = session.eggs.filter((entry) => alive(entry.npc));
-  const dieNow = (ticks, action) => (ticks > 0 ? later(ticks, bossNpc, action) : action());
-  dieNow(lag, () => {
+  afterDeathAnimation(0, () => {
     for (const minion of minions) {
       if (!minion.isRegistered?.()) continue;
       const [animation, removeAfter] = BOSS_DEATH[minion.getId?.()] ?? [Shared.EXPLODE_ANIMATION, 2];
@@ -211,7 +210,7 @@ function dieWithBoss(bossNpc, lag = 0) {
       later(removeAfter, minion, () => core.World.getRemoveNPCQueue().push(minion));
     }
   });
-  dieNow(lag + 1, () => {
+  afterDeathAnimation(1, () => {
     for (const entry of eggs) {
       if (!entry.npc.isRegistered?.()) continue;
       entry.npc.performAnimation(new core.Animation(EGG_DEATH_ANIMATION));

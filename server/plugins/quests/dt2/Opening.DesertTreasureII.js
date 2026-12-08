@@ -87,11 +87,22 @@ module.exports = function createOpening(api, ctx) {
    * his line, then a fade [750] to the vault with the player at 3937,9631 and dt2 4 [752-754].
    */
   function playVaultScene(p) {
+    if (p.__dt2VaultScenePlaying) return; // a second door click during the fade
+    p.__dt2VaultScenePlaying = true;
     p.setAttribute(VAULT_SCENE, true);
     syncNativeProgress(p); // 2 while it plays
     p.getMovementQueue?.().reset?.();
+    const door = p.getLocation?.();
     ghorrock.fadeOut(p);
     later(p, 2, () => {
+      // A teleport during the fade ends it where it landed; the flag stays, so the door plays it again.
+      const here = p.getLocation?.();
+      if (door && here && (here.getZ?.() !== door.getZ?.()
+        || Math.max(Math.abs(here.getX() - door.getX()), Math.abs(here.getY() - door.getY())) > 8)) {
+        p.__dt2VaultScenePlaying = false;
+        ghorrock.fadeIn(p);
+        return;
+      }
       const area = ctx.enterVault(p, { scene: true });
       setCutsceneInterface(p, true);
       p.getPacketSender().sendHideNpcOps?.(true);
@@ -121,6 +132,7 @@ module.exports = function createOpening(api, ctx) {
     later(p, 2, () => {
       if (smith?.isRegistered?.()) api.removeNpc(smith);
       p.setAttribute(VAULT_SCENE, false);
+      p.__dt2VaultScenePlaying = false;
       p.getPacketSender().sendHideNpcOps?.(false);
       setCutsceneInterface(p, false);
       p.getPacketSender().sendCameraReset?.();

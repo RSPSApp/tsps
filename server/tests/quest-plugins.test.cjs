@@ -8879,6 +8879,12 @@ test('Desert Treasure II last medallion route traps the player, requires solving
     tick(2);
     assert.deepEqual([p.location.x, p.location.y], [3107, 9249], 'the player steps through the gate');
     tick(2);
+    // A death before the fight (poison, say) leaves the quarry portal as the way back (Wiki: "If you die
+    // or leave, you can return to the fight via a portal just south of the quarry"): the cell first.
+    assert.equal(objectHooks[0]({ player: p, objectId: 49497, definition: { id: 48770 }, option: 'Use', location: { x: 3175, y: 2887, z: 0 } }), true);
+    tick(3);
+    assert.deepEqual([p.location.x, p.location.y], [3105, 9247], 'before the chest, the portal returns to the cell');
+    tick(4);
     assert.equal(objectHooks[0]({ player: p, objectId: 48771, option: 'Search', location: { x: 3115, y: 9263, z: 0 } }), true);
     tick(2);
     assert.equal(attrs.get('desert-treasure-ii:final-cell-chest'), true);
@@ -8887,6 +8893,11 @@ test('Desert Treasure II last medallion route traps the player, requires solving
     assert.equal(varbit(14283), 0);
     assert.deepEqual(sounds().slice(-3), [52, 51, 2582]);
     tick(2);
+    assert.equal(objectHooks[0]({ player: p, objectId: 49497, definition: { id: 48770 }, option: 'Use', location: { x: 3175, y: 2887, z: 0 } }), true);
+    tick(3);
+    assert.deepEqual([p.location.x, p.location.y], [3087, 9260], 'after the chest, beside the altar');
+    assert.equal(attrs.get('desert-treasure-ii:final-figure-started'), undefined, 'the portal starts no fight');
+    tick(4);
     assert.equal(objectHooks[0]({ player: p, objectId: 37633, definition: { id: core.ObjectIdentifiers.ALTAR_91 }, option: 'Inspect', location: { x: 3086, y: 9259, z: 0 } }), true,
       'the actual transformed cache Altar is the visible Inspect target');
     assert.equal(quest.varbitValue(7, p), 90, 'inspecting the altar is not yet the fight');

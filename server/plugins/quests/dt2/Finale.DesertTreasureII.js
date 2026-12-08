@@ -425,17 +425,24 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     api.sendMultiChatboxPrompt(p, "Are you sure you want to leave?", "Yes.", () => leaveTemple(p, 1), "No.", () => {});
     return true;
   }
-  /** Loc 49497's Use at the quarry: back to the altar, where the Figure is waiting (t16857-16867). */
+  /**
+   * Loc 49497's Use at the quarry: back to the altar, where the Figure is waiting (t16857-16867).
+   * Wiki (quick guide): "If you die or leave, you can return to the fight via a portal just south of
+   * the quarry." Before the fight starts (a death in the cell, the knockout or the altar's talk) it
+   * takes the player back too: to the cell until its chest is searched, else beside the altar (ours;
+   * no recording has a death there).
+   */
   function useReturnPortal(p) {
     if (inScene(p)) return true;
     if (!dt2.lastMedallionUnclaimed(p) && (!dt2.inLastMedallionTrial(p) || !p.getAttribute(A.FINAL_CELL_ACTIVE)
-      || !p.getAttribute(A.FINAL_FIGURE_STARTED) || p.getAttribute(A.FINAL_FIGURE_DEFEATED))) return true;
+      || p.getAttribute(A.FINAL_FIGURE_DEFEATED))) return true;
+    const inCell = !dt2.lastMedallionUnclaimed(p) && !p.getAttribute(A.FINAL_CELL_CHEST);
     face(p, 0);
     scene(p, "return", [
       [1, () => fade(p, FADE_OUT)],
       [3, () => {
-        placeFightLocs(p);
-        p.moveTo(tile(...FIGHT_LANDING));
+        if (p.getAttribute(A.FINAL_FIGURE_STARTED)) placeFightLocs(p);
+        p.moveTo(tile(...(inCell ? CELL_LANDING : FIGHT_LANDING)));
       }],
       [5, () => fade(p, FADE_IN)],
       [7, () => closeFade(p)],
@@ -987,7 +994,12 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     // A death mid-scene ends it: its later steps would otherwise run on after the respawn.
     const playing = scenes.get(player);
     scenes.delete(player);
-    if (playing === "altar" || playing === "fight") {
+    // The altar's chat outlives its scene steps (it opens on the last one), so the flag counts too.
+    if (playing === "altar" || playing === "fight" || player.getAttribute("desert-treasure-ii:final-altar-scene") === true) {
+      if (player.getAttribute("desert-treasure-ii:final-altar-scene") === true) {
+        player.getDialogueManager?.()?.reset?.();
+        sender(player).sendInterfaceRemoval?.();
+      }
       const actors = owned(player);
       if (actors.altarFigure) { api.removeNpc(actors.altarFigure); actors.altarFigure = null; }
       player.setAttribute("desert-treasure-ii:final-altar-scene", false);

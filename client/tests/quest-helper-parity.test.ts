@@ -131,7 +131,7 @@ async function main(): Promise<void> {
     config.setConfiguration("questhelper", "showOverlays", "false");
     config.setConfiguration("questhelper", "highlightColor", "#123456");
     config.setConfiguration("questhelper", "highlightTiles", "false");
-    const player: any = { getIndexForServerId: () => 0, getLevel: () => 0, getAnimActionSeqId: () => -1, getAnimMovementSeqId: () => -1, getRotation: () => 0, getInteractionIndex: () => -1 };
+    const player: any = { getAllActiveIndices: () => [], getIndexForServerId: () => 0, getLevel: () => 0, getAnimActionSeqId: () => -1, getAnimMovementSeqId: () => -1, getRotation: () => 0, getInteractionIndex: () => -1 };
     const bank = new Inventory(1410);
     const client: any = { stateMachine: { getState: () => 30 }, localPlayerName: "A", getControlledPlayerMovementTile: () => ({ tileX: 3200, tileY: 3200 }), controlledPlayerServerId: 1, playerEcs: player, tileHighlightManager: new TileHighlightManager(),
         varManager: { values: new Int32Array(1), customVarbits: new Map(), varbitLoader: { load: () => undefined }, varpChangeListeners: new Set() }, inventory: new Inventory(), equipment: new Inventory(14), bankInventory: bank, lastKnownBank: retainedInventory(bank),

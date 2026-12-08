@@ -254,13 +254,14 @@ function conditionsMet(player, task) {
   if (wearingAll && !wearingAll.every((unit) => wornUnit(wornIndexOf(player), unit))) return false;
   if (near && !isNear(player, near)) return false;
   // `outside { rects, z? }`: not inside those boxes (a server area restated: "outside of the Mage Arena").
-  const outside = task.trigger.outside;
-  if (outside) {
+  const boxed = (box) => {
     const at = player.getLocation?.();
-    const inside = at && (outside.z === undefined || at.getZ() === outside.z)
-      && outside.rects.some(([minX, minY, maxX, maxY]) => at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY);
-    if (inside) return false;
-  }
+    return Boolean(at) && (box.z === undefined || at.getZ() === box.z)
+      && box.rects.some(([minX, minY, maxX, maxY]) => at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY);
+  };
+  if (task.trigger.outside && boxed(task.trigger.outside)) return false;
+  // `inside { rects, z? }`: only inside those boxes (a place the catalog has no name for: "Drink a beer in the Longhall").
+  if (task.trigger.inside && !boxed(task.trigger.inside)) return false;
   return true;
 }
 

@@ -14,8 +14,11 @@
  *   or "The bonecrusher is active and ready to crush bones." with synth 975.
  * - It crushes as the loot lands, and every hundredth charge says "Your bonecrusher has 5,700
  *   charges left." Charges aren't sent to the client.
- * Not captured: Check while deactivated (the Activity line is used), and Uncharge, which the Wiki
- * says returns an ectotoken per 25 charges and keeps the rest; it answers with Check's line.
+ * Uncharge returns an ectotoken per 25 charges, keeps the rest, and answers with Check's line
+ * (Wiki; the Uncharge sentence itself was not captured). Check while deactivated uses the
+ * Activity line, because that sentence was not captured.
+ * A PvM death keeps the bonecrusher beyond the usual items (Wiki: Items Kept on Death). A player
+ * kill does not. The charges stay on the player either way.
  */
 const CHARGES_ATTRIBUTE = "bonecrusher:charges";
 const INACTIVE_ATTRIBUTE = "bonecrusher:inactive";
@@ -82,6 +85,22 @@ const WITHDRAWAL_CHARGES_ATTRIBUTE = "bonecrusher:withdrawal-charges";
 const CONFIGURE_CHARGES_OP = 9; // bankmain item op, cache param 2257
 const bankInteractions = new WeakMap();
 
+/** Set by the Items Kept on Death screen while it is showing a player-kill preview. */
+const PREVIEW_PVP_ATTRIBUTE = "items-kept-on-death:preview-pvp";
+
+/**
+ * Wiki: always kept on a PvM death. A player who damaged this death, or a player-kill preview,
+ * leaves it to the ordinary keep count.
+ */
+function keepOnPvmDeath(event) {
+  if (event.item?.getId?.() !== core.ItemIdentifiers.BONECRUSHER) return;
+  const player = event.player;
+  if (!player || player.getAttribute(PREVIEW_PVP_ATTRIBUTE) === 1) return;
+  const entries = player.__recentDeathDamagerEntries;
+  if (Array.isArray(entries) && entries.length > 0) return;
+  event.keep = true;
+}
+
 function destroyed({ player, itemId }) {
   if (itemId !== core.ItemIdentifiers.BONECRUSHER) return;
   const tokens = Math.floor(charges(player) / CHARGES_PER_TOKEN);
@@ -139,8 +158,11 @@ module.exports = function registerCharges(api) {
   api.persistAttribute(INACTIVE_ATTRIBUTE, 0);
   api.persistAttribute(WITHDRAWAL_CHARGES_ATTRIBUTE, 0);
   api.onItemAction("Bonecrusher", { Check: check, Activity: toggleActivity, Uncharge: uncharge });
+  api.onItemAction("Bonecrusher necklace", { Check: check, Activity: toggleActivity, Uncharge: uncharge });
   api.onItemOnItem("Ecto-token", "Bonecrusher", charge);
+  api.onItemOnItem("Ecto-token", "Bonecrusher necklace", charge);
   api.onCustomEvent("destroy-item:destroyed", destroyed);
+  api.onShouldKeepItemOnDeath(keepOnPvmDeath);
   api.onCustomEvent(core.Bank.ITEM_OP_EVENT, configureCharges);
   api.onCustomEvent(core.Bank.WITHDRAWN_ITEMS_EVENT, withdrawn);
 };

@@ -477469,10 +477469,7 @@
           "text": "If the player has given a Cadava potion to Juliet:",
           "steps": [
             {
-              "npc": "Oh to be a father in the times of whiskey."
-            },
-            {
-              "npc": "I sing and I drink and I wake up in gutters."
+              "npc": "Oh, to be a father in the times of whiskey! I sing and I drink and I wake up in gutters."
             },
             {
               "type": "random",
@@ -477480,6 +477477,9 @@
                 {
                   "text": "Dialogue 1",
                   "steps": [
+                    {
+                      "player": "Good morning."
+                    },
                     {
                       "npc": "Top of the morning to you."
                     }
@@ -667699,9 +667699,6 @@
                       ]
                     }
                   ]
-                },
-                {
-                  "text": "Guthix"
                 }
               ]
             }
@@ -1041869,7 +1041866,7 @@
         {
           "type": "line",
           "speaker": "Draul Leptoc",
-          "text": "Do you live here? If so, how's about a couple of hundred gold towards the rent eh? Pay your share I say...you don't want to be like that freeloading Romeo!",
+          "text": "Do you live here? If so, how's about a couple of hundred gold towards the rent eh? Pay your share I say...you don't want to be a freeloader like Romeo!",
           "speaker_ids": [
             5039
           ]
@@ -1041887,7 +1041884,7 @@
         {
           "type": "line",
           "speaker": "Father Lawrence",
-          "text": "Can't you see that I'm in the middle of a Sermon?!",
+          "text": "Can't you see that I'm in the middle of a sermon?!",
           "speaker_ids": [
             5038
           ]
@@ -1041931,7 +1041928,7 @@
         {
           "type": "line",
           "speaker": "Father Lawrence",
-          "text": "Ok, ok...what do you want so I can get rid of you and continue with my sermon?",
+          "text": "Ok, okay... what do you want so I can get rid of you and continue with my sermon?",
           "speaker_ids": [
             5038
           ]
@@ -1041948,7 +1041945,7 @@
           ]
         },
         {
-          "player": "Yes, very confused....Anyway, Romeo wishes to be married to Juliet! She must be rescued from her father's control!"
+          "player": "Yes, very confused.... Anyway, Romeo wishes to be married to Juliet! She must be rescued from her father's control!"
         },
         {
           "type": "line",
@@ -1041959,18 +1041956,18 @@
           ]
         },
         {
-          "player": "Dead! Sounds a bit creepy to me...but please, continue."
+          "player": "Dead! Sounds a bit creepy to me... but please, continue."
         },
         {
           "type": "line",
           "speaker": "Father Lawrence",
-          "text": "The potion will only make Juliet 'appear' dead...then she'll be taken to the crypt...",
+          "text": "The potion will only make Juliet 'appear' dead... then she'll be taken to the crypt...",
           "speaker_ids": [
             5038
           ]
         },
         {
-          "player": "Crypt! Again...very creepy! You must have some strange hobbies."
+          "player": "Crypt! Again... very creepy! You must have some strange hobbies."
         },
         {
           "type": "line",
@@ -1041996,6 +1041993,9 @@
               "speaker_ids": [
                 5038
               ]
+            },
+            {
+              "player": "I'll get right on it."
             }
           ],
           "id": "y_2pVF"
@@ -1042342,10 +1042342,10 @@
                                   ]
                                 },
                                 {
-                                  "text": "Ok, thanks.",
+                                  "text": "Okay, thanks.",
                                   "steps": [
                                     {
-                                      "player": "Ok, thanks."
+                                      "player": "Okay, thanks."
                                     }
                                   ]
                                 }
@@ -1042683,7 +1042683,7 @@
             {
               "type": "line",
               "speaker": "Father Lawrence",
-              "text": "Good! Good work! Ok, take it to Juliet, she's expecting you. I'll talk to Romeo and make sure he knows what to do.",
+              "text": "Good! Good work! Okay, take it to Juliet, she's expecting you. I'll talk to Romeo and make sure he knows what to do.",
               "speaker_ids": [
                 5038
               ]
@@ -1517024,6 +1517024,41 @@
           "id": "or5ytQ"
         }
       ],
+      "the-underground-pass-talking-to-koftik-at-the-bridge-again": [
+        {
+          "player": "Hi Koftik."
+        },
+        {
+          "type": "line",
+          "speaker": "Koftik",
+          "text": "Hello adventurer. Have you found the way across yet?",
+          "speaker_ids": [
+            3413,
+            8976
+          ]
+        },
+        {
+          "player": "Not yet. Got any suggestions?"
+        },
+        {
+          "type": "line",
+          "speaker": "Koftik",
+          "text": "I'm afraid not. It's possible that whoever was here before left something of use behind though. I had a look through their things and found some cloth along with the charred remains of some arrows.",
+          "speaker_ids": [
+            3413,
+            8976
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Koftik",
+          "text": "Their stuff is by the fire if you want to have a look.",
+          "speaker_ids": [
+            3413,
+            8976
+          ]
+        }
+      ],
       "the-underground-pass-pulling-the-lever-to-lower-the-bridge": [
         {
           "type": "choice",
@@ -1518522,6 +1518557,9 @@
           ]
         },
         {
+          "player": "That's right, I'm on a quest for King Lathas. I need to find a way through these caverns."
+        },
+        {
           "type": "line",
           "speaker": "Niloof",
           "text": "Well good luck with that. We came here as miners, completely unaware of the evil that lurked here. There's no way through, not while Iban still rules. He controls the gateway, the only way to the other side.",
@@ -1518566,11 +1518604,44 @@
         {
           "type": "line",
           "speaker": "Niloof",
-          "text": "She lives on the platforms above, we dare not go there.",
+          "text": "She lives on the platforms above, we dare not go there. Here, take some food to aid your journey.",
           "speaker_ids": [
             4551,
             8941
           ]
+        },
+        {
+          "type": "condition",
+          "text": "With 3 or more inventory spaces open:",
+          "steps": [
+            {
+              "type": "message",
+              "text": "The dwarf gives you some food.",
+              "id": "PE6tP2"
+            },
+            {
+              "player": "Thanks. Take care."
+            },
+            {
+              "type": "line",
+              "speaker": "Niloof",
+              "text": "You too.",
+              "speaker_ids": [
+                4551,
+                8941
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "smCzeS"
+        },
+        {
+          "type": "condition",
+          "text": "Without enough inventory space:",
+          "steps": [],
+          "id": "VWg2tY"
         }
       ],
       "the-underground-pass-talking-to-niloof-again": [
@@ -1518845,7 +1518916,7 @@
                 {
                   "type": "line",
                   "speaker": "Kamen",
-                  "text": "Ha ha! I warned you that it's strong stuff. Have a good meal. It may sober you up a bit. I could part with some food for a few coins.",
+                  "text": "Ha ha! I warned you that it's strong stuff. A good meal may sober you up a bit. I could part with some food for a few coins.",
                   "speaker_ids": [
                     4553,
                     8942
@@ -1519004,8 +1519075,13 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "reference": "above",
-                          "id": "sElbe9"
+                          "id": "sElbe9",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-fa94dfc0eadc0915"
+                            }
+                          ]
                         }
                       ]
                     },
@@ -1519014,8 +1519090,13 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "reference": "above",
-                          "id": "yITedy"
+                          "id": "yITedy",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-8bf73b01d84e04b1"
+                            }
+                          ]
                         }
                       ]
                     }
@@ -1520799,11 +1520880,6 @@
           "type": "message",
           "text": "Koftik leads you back through the winding caverns to the entrance. But it feels like part of you has been left behind...",
           "id": "uv92OS"
-        },
-        {
-          "type": "message",
-          "text": "You leave the Underground Pass...",
-          "id": "q-7WUk"
         }
       ],
       "the-underground-pass-talking-to-koftik-outside-the-pass-after-killing-iban": [
@@ -1521371,6 +1521447,120 @@
       ]
     },
     "branches": {
+      "jump-fa94dfc0eadc0915": [
+        {
+          "type": "condition",
+          "text": "Without enough inventory space:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Kamen",
+              "text": "75 coins pleashe.",
+              "speaker_ids": [
+                4553,
+                8942
+              ]
+            },
+            {
+              "type": "line",
+              "speaker": "Kamen",
+              "text": "You'll need to make some room in your inventory first.",
+              "speaker_ids": [
+                4553,
+                8942
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "sZpzIc"
+        },
+        {
+          "type": "condition",
+          "text": "Without enough coins:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Kamen",
+              "text": "75 coins pleashe.",
+              "speaker_ids": [
+                4553,
+                8942
+              ]
+            },
+            {
+              "player": "Oh dear, I haven't enough money..."
+            },
+            {
+              "type": "line",
+              "speaker": "Kamen",
+              "text": "Sorry, I can't just give it away to anyone that walks past.",
+              "speaker_ids": [
+                4553,
+                8942
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "Wfkek9"
+        },
+        {
+          "type": "condition",
+          "text": "With enough coins and inventory space:",
+          "steps": [
+            {
+              "player": "Okay then."
+            },
+            {
+              "type": "line",
+              "speaker": "Kamen",
+              "text": "75 coins pleashe.",
+              "speaker_ids": [
+                4553,
+                8942
+              ]
+            },
+            {
+              "type": "message",
+              "text": "The dwarf gives you some food.",
+              "id": "W5Jrt0"
+            },
+            {
+              "type": "line",
+              "speaker": "Kamen",
+              "text": "Enjoy.",
+              "speaker_ids": [
+                4553,
+                8942
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "SoqzZq"
+        }
+      ],
+      "jump-8bf73b01d84e04b1": [
+        {
+          "player": "No thanks."
+        },
+        {
+          "type": "line",
+          "speaker": "Kamen",
+          "text": "Well come back any time.",
+          "speaker_ids": [
+            4553,
+            8942
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ],
       "jump-59e1ff80760a33e2": [
         {
           "player": "Elves? I've never seen an elf before."

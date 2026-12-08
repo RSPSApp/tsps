@@ -237,7 +237,7 @@ World owners can set `"SkillLevelUp:interruptActions": false` in world.json's `p
 
 ## Chat colours
 
-The chat colour rows (type 9) open the colour picker as the quest-list rows do (overlay 288 in the settings popup layer 134:9, script 4185). Each saves the chosen colour + 1 in the varp the cache's colour reader (script 4181) reads for its row; 0 selects the struct default (param 1230). The chatbox scripts draw each chat type in its varp's colour, so nothing else changes on the server.
+The chat colour rows (type 9) open the colour picker as the quest-list rows do (overlay 288 in the settings popup layer 134:9, script 4185). Each saves the chosen colour + 1 in the varp the cache's colour reader (script 4181) reads for its row; 0 selects the struct default (param 1230). The chatbox scripts draw each chat type in its varp's colour. Those varps are sent again once the game frame is open: a reconnect clears varps that arrived before the handshake, and the chatbox would otherwise rebuild in the defaults.
 
 | Chat type | Opaque | Transparent |
 | --- | --- | --- |
@@ -450,10 +450,16 @@ open. Every shake goes through `CameraShake.send`, so its row and its group's ma
     1692) a tick after arriving inside the house (227/00086, 227/01754), but there is no way into
     the house here yet (her chicken house is not enterable).
   - Fishing Trawler (282): no capture has a trawler game.
-  - Show snow overlays (436, varbit 16236): live opens `snow_flakes` (167), `snow_verylight` (176),
-    `snow_medium` (177) and `snow_heavy` (204) in `overlay_atmosphere` in snowy areas (Trollweiss,
-    heavy to very light going down the slope, 227/00075, 227/00091, 234/00787), but the captures do
-    not pin down each area's edges, so the server opens none yet.
+  - Show snow overlays (436, varbit 16236 `option_camera_effect_snow_disabled`): script 6716 draws
+    the tick as `1 - varbit`, so a fresh account (0) still shows the snow and a click stores 1.
+    The row is a `settings.json` toggle and comes back at login. Live opens `snow_flakes` (167),
+    `snow_verylight` (176), `snow_medium` (177) and `snow_heavy` (204) in `overlay_atmosphere` in
+    snowy areas (Trollweiss, heavy to very light going down the slope, 227/00075, 227/00091,
+    234/00787). Those captures do not pin each area's edges, so the server still opens none.
+  - Full screen (241) is device option 17. Script 6716 reads it and script 6073 flips it on the
+    click (script 1445 allows that on this desktop client, type 10). The browser enters or leaves
+    fullscreen from that click, and the choice is kept on the device. Leaving fullscreen, including
+    Esc, turns the option off. A reload cannot enter fullscreen until the next click.
   - Disable colourful fade effects (460): no capture shows a Guardians of the Rift fade with
     varbit 18132 set (the minigame's captures predate it), so its black fade follows Barracuda
     Trials' portals on the same overlay.

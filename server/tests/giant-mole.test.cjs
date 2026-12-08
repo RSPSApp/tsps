@@ -423,8 +423,14 @@ function instanceScene(t, { coins = 30000, hard = 0, iron = false, light = true 
     onObjectInteraction: (name, actions) => { named[name] = actions; },
     onItemOnObject: (item, object, handler) => { hooks.itemOnObject = handler; },
     sendMultiChatboxPrompt: (player, title, ...pairs) => { prompts.push({ title, pairs }); return true; },
-    onPlayerLogin: handler => { hooks.login = handler; },
-    onNpcDeath: handler => { hooks.death = handler; },
+    onPlayerLogin: handler => {
+      hooks.logins = [...(hooks.logins ?? []), handler];
+      hooks.login = (event) => { for (const each of hooks.logins) each(event); };
+    },
+    onNpcDeath: handler => {
+      hooks.deaths = [...(hooks.deaths ?? []), handler];
+      hooks.death = (event) => { for (const each of hooks.deaths) each(event); };
+    },
     onCustomEvent: (name, handler) => { hooks[name] = handler; },
     emitCustomEvent: (name, query) => { if (name === 'ironman:mode' && iron) query.mode = 'standard'; },
     spawnNpc: ({ id, x, y, z }) => {

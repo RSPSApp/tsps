@@ -328,6 +328,16 @@ export class Sailing {
         Sailing.moveExpected(player, Sailing.returnLocation(player));
     }
 
+    /** Forced relocation removes a visitor without moving or disposing the host's boat. */
+    public static ejectGuest(guest: Player, destination: Location): boolean {
+        const instance = Sailing.guestBoat(guest);
+        if (!instance) return false;
+        guest.getSailing().returnPoint = { x: destination.getX(), y: destination.getY(), z: destination.getZ() };
+        Sailing.removeGuest(guest, instance, "teleport");
+        Sailing.moveExpected(guest, destination);
+        return true;
+    }
+
     /**
      * Why a shipwright at `dockId` can't recover the boat in `slot` (sunk, or docked at another
      * port), or null. The texts are the boat selection interface's own (cache scripts).

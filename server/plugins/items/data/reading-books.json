@@ -1,5 +1,5 @@
 {
-  "_source": "Each book's title and its 15 + 15 text lines per spread as live sends them in book 392 (Rotten diary: rsprox recording 4288 tick 19991); a { item, zoom } line is the item picture live shows on that line.",
+  "_source": "Each book's title and its 15 + 15 text lines per spread as live sends them in book 392 (Rotten diary: rsprox recording 4288 tick 19991); a { item, zoom } line is the item picture live shows on that line. Abyssal observations: rsprox 1703 tick 6478.",
   "Construction guide": {
     "title": "GUIDE TO CONSTRUCTION",
     "spreads": [
@@ -1329,6 +1329,47 @@
           "rargh, I'm a lava monster...",
           "",
           "I've lost my dolphin."
+        ]
+      ]
+    ]
+  },
+  "Abyssal observations": {
+    "title": "Abyssal observations",
+    "spreads": [
+      [
+        [
+          "Entry 1",
+          "",
+          "Looks like I've got myself",
+          "into a bit of a pickle again.",
+          "Still, I also found something",
+          "fascinating in the process.",
+          "There are some creatures",
+          "performing some sort of",
+          "ritual. I'm not sure of the",
+          "purpose, so I intend to",
+          "observe from a distance.",
+          "Perhaps whatever it is they're",
+          "doing can be of help in my",
+          "little predicament.",
+          ""
+        ],
+        [
+          "Entry 2",
+          "",
+          "As odd as it sounds, there",
+          "seems to be what can only be",
+          "described as 'nerve endings'",
+          "growing in the area around",
+          "the ritual. I of course had to",
+          "try touching them, and they",
+          "seem to be safe. I will",
+          "attempt to investigate some",
+          "more.",
+          "",
+          "",
+          "",
+          ""
         ]
       ]
     ]

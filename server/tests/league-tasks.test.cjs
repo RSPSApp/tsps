@@ -1459,6 +1459,107 @@ test("the Zanaris advanced jutting wall completes 'Take the Advanced Shortcut to
   cross("Jutting wall (Zanaris, advanced)");
   assert.ok(completed(walker).includes("take-the-advanced-shortcut-to-the-cosmic-altar"));
 });
+
+test("building a Gold sink completes 'Build a Gold Sink'; another sink does not (Trailblazer Reloaded)", () => {
+  const player = character("goldsink");
+  emit("construction:furniture-built", { player, key: "SINK" });
+  assert.ok(!completed(player).includes("build-a-gold-sink"));
+  emit("construction:furniture-built", { player, key: "GOLD_SINK" });
+  assert.ok(completed(player).includes("build-a-gold-sink"));
+});
+
+test("spending a blood essence's last charge completes 'Fully deplete a Blood Essence' (Trailblazer Reloaded)", () => {
+  const player = character("bloodessence");
+  assert.ok(!completed(player).includes("fully-deplete-a-blood-essence"));
+  emit("runecrafting:blood-essence-depleted", { player });
+  assert.ok(completed(player).includes("fully-deplete-a-blood-essence"));
+});
+
+test("the real prayer-book Read completes the lectern task in leagues 4 and 5 only when near a lectern", () => {
+  core.ObjectDefinition.init();
+  const readApi = PluginManager.createApi('LeagueLecternRegression');
+  require('../plugins/quests/quests/GreatBrainRobbery.Quest')({ ...readApi, emitCustomEvent: emit });
+  const lectern = new core.GameObject(core.ObjectIdentifiers.LECTERN, new core.Location(3203, 3202, 0), 10, 0, null);
+  core.MapObjects.add(lectern);
+  try {
+    for (const league of [4, 5]) {
+      worldLeague = league;
+      const player = character(`lecternread${league}`);
+      const item = new core.Item(core.ItemIdentifiers.PRAYER_BOOK_2, 1);
+      player.getInventory().setItem(0, item);
+      const read = () => PluginManager.emitItemAction({ player, item, itemId: item.getId(), slot: 0, interfaceId: core.Inventory.INTERFACE_ID, option: 'Read', clickType: 1, handled: false });
+      player.setLocation(new core.Location(3210, 3200, 0));
+      read();
+      assert.ok(!completed(player).includes('read-a-prayer-book-near-a-lectern'));
+      player.setLocation(new core.Location(3200, 3200, 0));
+      read();
+      assert.ok(completed(player).includes('read-a-prayer-book-near-a-lectern'), `league ${league}`);
+    }
+  } finally {
+    core.MapObjects.remove(lectern);
+    worldLeague = 4;
+  }
+});
+
+test("an old boot fished in the Stranglewood completes 'Fish an old boot in stranglewood'; the park pond's or another catch does not (Trailblazer Reloaded)", () => {
+  const player = character("stranglewoodboot");
+  const catchOf = (itemId, place) => emit("fishing:junk", { player, itemId, amount: 1, place });
+  catchOf(core.ItemIdentifiers.OLD_BOOT, "fortis-park");
+  assert.ok(!completed(player).includes("fish-an-old-boot-in-stranglewood"), "not the park pond's");
+  catchOf(core.ItemIdentifiers.CASKET, "stranglewood");
+  assert.ok(!completed(player).includes("fish-an-old-boot-in-stranglewood"), "a casket is not a boot");
+  catchOf(core.ItemIdentifiers.OLD_BOOT, "stranglewood");
+  assert.ok(completed(player).includes("fish-an-old-boot-in-stranglewood"));
+});
+
+test("lucky jar loot awards the crossbow task only after receipt in Morytania, including a deferred full-inventory retry", t => {
+  const { H } = require('../plugins/skills/hunter/Context.Hunter');
+  const previous = { ...H };
+  t.after(() => Object.assign(H, previous));
+  H.core = core;
+  H.data = require('../plugins/skills/hunter/Data.Hunter').build(core);
+  H.api = { emitCustomEvent: (name, event) => {
+    if (name === 'hunter:lucky-loot') event.rewards = [[core.ItemIdentifiers.RUNE_CROSSBOW, 1], [core.ItemIdentifiers.DRAGON_DAGGER, 1]];
+    if (name === 'hunter:jar-kept') event.kept = true;
+    emitted.push([name, event]);
+    emit(name, event);
+  } };
+  const { loot } = require('../plugins/skills/hunter/Catching.Hunter');
+  require('../plugins/modes/leagueareas/Common.LeagueAreaUnlocks').init(api);
+  const Regions = require('../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks');
+  const areaAt = custom['league:area-at'];
+  custom['league:area-at'] = [q => { q.area = Regions.areaAt(q.league, q.x, q.y); }];
+  t.after(() => { custom['league:area-at'] = areaAt; worldLeague = 4; });
+  worldLeague = 2;
+  const I = core.ItemIdentifiers, task = 'obtain-a-rune-crossbow-from-a-lucky-impling';
+  for (const [name, x, y, credit] of [['outside', 3222, 3218, false], ['mory', 3500, 3480, true]]) {
+    const player = character(`lucky-${name}`), inv = player.getInventory();
+    player.setLocation(new core.Location(x, y, 0));
+    inv.adds(I.LUCKY_IMPLING_JAR, 1);
+    inv.adds(I.LOGS, 27);
+    const open = () => loot({ player, itemId: I.LUCKY_IMPLING_JAR });
+    const rewardEvents = () => emitted.filter(([name, e]) => name === 'hunter:impling-reward' && e.player === player);
+    open();
+    assert.equal(inv.getAmount(I.RUNE_CROSSBOW), 0);
+    assert.equal(inv.getAmount(I.LUCKY_IMPLING_JAR), 1);
+    assert.equal(rewardEvents().length, 0, 'no receipt event on failed exchange');
+    assert.ok(!completed(player).includes(task));
+    inv.deleteNumber(I.LOGS, 2);
+    open();
+    assert.equal(inv.getAmount(I.RUNE_CROSSBOW), 1);
+    assert.equal(inv.getAmount(I.LUCKY_IMPLING_JAR), 0);
+    assert.equal(completed(player).includes(task), credit, name);
+    assert.equal(rewardEvents().filter(([,e]) => e.itemId === I.RUNE_CROSSBOW).length, 1);
+    open();
+    assert.equal(rewardEvents().filter(([,e]) => e.itemId === I.RUNE_CROSSBOW).length, 1, 'no jar, no repeated event');
+  }
+  const player = character('wrong-impling');
+  player.setLocation(new core.Location(3500, 3480, 0));
+  emit('hunter:impling-reward', { player, impling: 'DRAGON', itemId: I.RUNE_CROSSBOW });
+  emit('hunter:impling-reward', { player, impling: 'LUCKY', itemId: I.COINS });
+  assert.ok(!completed(player).includes(task));
+});
+
 test("Raging Echoes maps the deeds it shares with the other leagues (Puro-Puro crop circle, Thurgo's pie, three chickens in 6 seconds)", () => {
   const overlay = require("../plugins/modes/data/league-task-triggers.json");
   for (const id of ["enter-puro-puro-from-gielinor", "give-thurgo-a-redberry-pie", "kill-three-chickens-in-6-seconds"]) {

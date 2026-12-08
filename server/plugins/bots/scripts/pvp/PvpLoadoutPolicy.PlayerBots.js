@@ -7,10 +7,10 @@ const { Item } = require("../../../../src/main/typescript/elvarg/game/model/Item
 const { MagicSpellbook } = require("../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
 const { ItemIdentifiers } = require("../../../../src/main/typescript/elvarg/util/ItemIdentifiers");
 const { Equipment } = require("../../../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
-const { getPvpProfile } = require("../pvp/PvpAssignment.PlayerBots");
-const { archetypeCombatLevel } = require("../pvp/PvpTierLoadouts.PlayerBots");
-const { getPvpLoadout, isLoadoutAvailable, PVP_LOADOUT_DEFINITIONS } = require("../pvp/PvpLoadoutRegistry.PlayerBots");
-const { getWildernessHotspot } = require("../pvp/WildernessHotspotRegistry.PlayerBots");
+const { getPvpProfile } = require("./PvpAssignment.PlayerBots");
+const { archetypeCombatLevel } = require("./PvpTierLoadouts.PlayerBots");
+const { getPvpLoadout, isLoadoutAvailable, PVP_LOADOUT_DEFINITIONS } = require("./PvpLoadoutRegistry.PlayerBots");
+const { getWildernessHotspot } = require("./WildernessHotspotRegistry.PlayerBots");
 const { SPEC_WEAPON_IDS } = require("./PvpCombatRuntimeCache.PlayerBots");
 const { isFoodItem } = require("../../../items/Food.plugin");
 

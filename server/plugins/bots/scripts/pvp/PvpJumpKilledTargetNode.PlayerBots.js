@@ -1,11 +1,11 @@
 "use strict";
 
-const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
+const PvpEffects = require("./PvpEffects.PlayerBots");
 
-const { CombatSpells } = require("../../../../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
-const { MagicSpellbook } = require("../../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
-const { PvpProfileId } = require("../../pvp/PvpProfileRegistry.PlayerBots");
-const { isVisibleRealPlayer } = require("../../pvp/PvpTargetFilters.PlayerBots");
+const { CombatSpells } = require("../../../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
+const { MagicSpellbook } = require("../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
+const { PvpProfileId } = require("./PvpProfileRegistry.PlayerBots");
+const { isVisibleRealPlayer } = require("./PvpTargetFilters.PlayerBots");
 
 class PvpJumpKilledTargetNode {
   constructor(options = {}) {

@@ -1,6 +1,6 @@
 "use strict";
 
-// Bot script: PvP. The PvP brain (brain/pvp, behaviours/nodes/pvp, behaviours/policies/Pvp*)
+// Bot script: PvP. The PvP engine (pvp/: the controller, nodes and policies)
 // decides every turn; each decision reaches the game as the click a player's client sends
 // (PvpEffects, through this script's SDK). It is a tick script, so as a deployed routine it runs
 // inside the bot's turn and its clicks act at once: it reads the result in the same tick (a prayer
@@ -11,14 +11,14 @@
 // below pin any of them. On a bot that was not a PvP bot it fights with what it has, unless a
 // loadout is named.
 
-const { pvpTurn, pvpRuntime } = require("../brain/pvp/PvpFight.PlayerBots");
+const { pvpTurn, pvpRuntime } = require("./pvp/PvpFight.PlayerBots");
 const PvpEffects = require("./pvp/PvpEffects.PlayerBots");
-const { listPvpProfiles } = require("../behaviours/pvp/PvpProfileRegistry.PlayerBots");
-const { listPvpLoadouts } = require("../behaviours/pvp/PvpLoadoutRegistry.PlayerBots");
-const { listWildernessHotspots } = require("../behaviours/pvp/WildernessHotspotRegistry.PlayerBots");
+const { listPvpProfiles } = require("./pvp/PvpProfileRegistry.PlayerBots");
+const { listPvpLoadouts } = require("./pvp/PvpLoadoutRegistry.PlayerBots");
+const { listWildernessHotspots } = require("./pvp/WildernessHotspotRegistry.PlayerBots");
 const {
   assignPvpMetadata, buildHotspotPvpMetadata, buildRoamingPvpMetadata, getPvpLoadout, getPvpProfile,
-} = require("../behaviours/pvp/PvpAssignment.PlayerBots");
+} = require("./pvp/PvpAssignment.PlayerBots");
 
 const ANY = "any";
 

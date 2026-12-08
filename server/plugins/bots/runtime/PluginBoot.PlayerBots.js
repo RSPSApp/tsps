@@ -13,12 +13,12 @@ const {
   resetMovementState,
 } = require("../behaviours/state/State.PlayerBots");
 const { BotBehaviorTask } = require("../behaviours/task/BehaviorTask.PlayerBots");
-const { AvengeOpponentPolicy } = require("../behaviours/policies/AvengeOpponentPolicy.PlayerBots");
-const { PvpJumpOnKillPolicy } = require("../behaviours/policies/PvpJumpOnKillPolicy.PlayerBots");
+const { AvengeOpponentPolicy } = require("../scripts/pvp/AvengeOpponentPolicy.PlayerBots");
+const { PvpJumpOnKillPolicy } = require("../scripts/pvp/PvpJumpOnKillPolicy.PlayerBots");
 const { createBotRegistry } = require("./Registry.PlayerBots");
 const { createBotTickMetrics } = require("./TickMetrics.PlayerBots");
 const { createBotActivityRegistry } = require("../brain/ActivityRegistry.PlayerBots");
-const { PvpController } = require("../brain/pvp/PvpController.PlayerBots");
+const { PvpController } = require("../scripts/pvp/PvpController.PlayerBots");
 const { configureBrainActivities, startActivity } = require("../brain/BrainActivities.PlayerBots");
 const { registerBrainProgressEvents } = require("../brain/BrainEvents.PlayerBots");
 const { listCatalogObjectIds } = require("../brain/ObjectCatalog.PlayerBots");
@@ -31,19 +31,19 @@ const Firemaking = require("../../skills/Firemaking.plugin");
 const Smithing = require("../../skills/Smithing.plugin");
 const { BotStatusReporter } = require("./StatusReporter.PlayerBots");
 const { FlashHintArrowTask } = require("./FlashHintArrowTask.PlayerBots");
-const { listPvpProfiles } = require("../behaviours/pvp/PvpProfileRegistry.PlayerBots");
-const { listPvpLoadouts } = require("../behaviours/pvp/PvpLoadoutRegistry.PlayerBots");
+const { listPvpProfiles } = require("../scripts/pvp/PvpProfileRegistry.PlayerBots");
+const { listPvpLoadouts } = require("../scripts/pvp/PvpLoadoutRegistry.PlayerBots");
 const {
   listWildernessHotspots,
-} = require("../behaviours/pvp/WildernessHotspotRegistry.PlayerBots");
-const { assignPvpMetadata } = require("../behaviours/pvp/PvpAssignment.PlayerBots");
+} = require("../scripts/pvp/WildernessHotspotRegistry.PlayerBots");
+const { assignPvpMetadata } = require("../scripts/pvp/PvpAssignment.PlayerBots");
 const {
   buildHotspotPvpMetadata,
   buildRoamingPvpMetadata,
-} = require("../behaviours/pvp/PvpAssignment.PlayerBots");
+} = require("../scripts/pvp/PvpAssignment.PlayerBots");
 const {
   applyGeneratedPvpLoadout,
-} = require("../behaviours/policies/PvpLoadoutPolicy.PlayerBots");
+} = require("../scripts/pvp/PvpLoadoutPolicy.PlayerBots");
 
 function bootPlayerBotsRuntime(options = {}) {
   const api = options.api;
@@ -129,7 +129,7 @@ function bootPlayerBotsRuntime(options = {}) {
     ...(config.eatOptions ?? {}),
   });
   pvpController.setEntrySource(() => entries);
-  require("../brain/pvp/PvpFight.PlayerBots").bindPvpRuntime({ controller: pvpController, statesByName: botStatesByName });
+  require("../scripts/pvp/PvpFight.PlayerBots").bindPvpRuntime({ controller: pvpController, statesByName: botStatesByName });
   brainWorld.pvpController = pvpController;
   // A JSON routine's botScript step: the Brain action the player SDK runs that script with.
   brainWorld.scriptAction = (id, params) => {

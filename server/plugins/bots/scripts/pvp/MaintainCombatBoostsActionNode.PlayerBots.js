@@ -1,6 +1,6 @@
-const { Skill } = require("../../../../../src/main/typescript/elvarg/game/model/Skill");
-const { getPvpProfile } = require("../../pvp/PvpAssignment.PlayerBots");
-const { resolveBotNodeContext } = require("../context/NodeContext.PlayerBots");
+const { Skill } = require("../../../../src/main/typescript/elvarg/game/model/Skill");
+const { getPvpProfile } = require("./PvpAssignment.PlayerBots");
+const { resolveBotNodeContext } = require("./NodeContext.PlayerBots");
 
 function freezeBoostRules(entries) {
   return Object.freeze(

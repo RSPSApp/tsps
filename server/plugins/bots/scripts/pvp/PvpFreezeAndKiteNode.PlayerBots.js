@@ -1,16 +1,16 @@
 "use strict";
 
-const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
+const PvpEffects = require("./PvpEffects.PlayerBots");
 
-const { CombatSpells } = require("../../../../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
-const { MagicSpellbook } = require("../../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
-const { CombatType } = require("../../../../../src/main/typescript/elvarg/game/content/combat/CombatType");
-const { canSpecTarget, isSpecFinisher, resolveInventorySpecWeapon } = require("../../policies/PvpSpecialAttackPolicy.PlayerBots");
-const { World } = require("../../../../../src/main/typescript/elvarg/game/World");
-const { Location } = require("../../../../../src/main/typescript/elvarg/game/model/Location");
-const { TimerKey } = require("../../../../../src/main/typescript/elvarg/util/timers/TimerKey");
-const { WeaponInterfaces } = require("../../../../../src/main/typescript/elvarg/game/content/combat/WeaponInterfaces");
-const { requestMovement, peekMovementRequest, dispatchMovementRequest, clearMovementRequest } = require("../../navigation/Navigation.PlayerBots");
+const { CombatSpells } = require("../../../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
+const { MagicSpellbook } = require("../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
+const { CombatType } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatType");
+const { canSpecTarget, isSpecFinisher, resolveInventorySpecWeapon } = require("./PvpSpecialAttackPolicy.PlayerBots");
+const { World } = require("../../../../src/main/typescript/elvarg/game/World");
+const { Location } = require("../../../../src/main/typescript/elvarg/game/model/Location");
+const { TimerKey } = require("../../../../src/main/typescript/elvarg/util/timers/TimerKey");
+const { WeaponInterfaces } = require("../../../../src/main/typescript/elvarg/game/content/combat/WeaponInterfaces");
+const { requestMovement, peekMovementRequest, dispatchMovementRequest, clearMovementRequest } = require("../../behaviours/navigation/Navigation.PlayerBots");
 
 const RANGED_WEAPON_INTERFACES = new Set([
   WeaponInterfaces.SHORTBOW,

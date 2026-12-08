@@ -14,7 +14,7 @@ const { Skill } = require('../dist/game/model/Skill');
 const { CombatType } = require('../dist/game/content/combat/CombatType');
 const { Task } = require('../dist/game/task/Task');
 const { TaskManager } = require('../dist/game/task/TaskManager');
-const Chatter = require('../plugins/bots/behaviours/pvp/PvpChatter.PlayerBots');
+const Chatter = require('../plugins/bots/scripts/pvp/PvpChatter.PlayerBots');
 
 test('getRandomLine selects from the requested category, including every RNG fallback', t => {
   let roll = 0;
@@ -603,7 +603,7 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     const { Player } = require('../dist/game/entity/impl/player/Player');
     const { Location } = require('../dist/game/model/Location');
     const { Wilderness } = require('../dist/game/content/wilderness/Wilderness');
-    const { AvengeOpponentPolicy } = require('../plugins/bots/behaviours/policies/AvengeOpponentPolicy.PlayerBots');
+    const { AvengeOpponentPolicy } = require('../plugins/bots/scripts/pvp/AvengeOpponentPolicy.PlayerBots');
     const player = (username, bot = false, x = 3200) => {
       const who = new Player(null, new Location(x, 3600, 0));
       who.setUsername(username); who.setPlayerBot(bot); who.setRegistered(true);

@@ -12,7 +12,7 @@ const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 
 const Bots = require('../plugins/minigames/bountyhunter/Bots.BountyHunter');
-const { buildStyle, pickTierChoice, TIER_BANDS, archetypeCombatLevel } = require('../plugins/bots/behaviours/pvp/PvpTierLoadouts.PlayerBots');
+const { buildStyle, pickTierChoice, TIER_BANDS, archetypeCombatLevel } = require('../plugins/bots/scripts/pvp/PvpTierLoadouts.PlayerBots');
 
 const Entry = require('../plugins/minigames/bountyhunter/Entry.BountyHunter');
 const Coffer = require('../plugins/minigames/bountyhunter/Coffer.BountyHunter');
@@ -24,7 +24,7 @@ const core = PluginManager.getCoreApi();
 
 before(async () => {
   await CachePipeline.initialize();
-  require('../plugins/bots/behaviours/pvp/PvpTierLoadouts.PlayerBots').initPvpTierLoadouts({
+  require('../plugins/bots/scripts/pvp/PvpTierLoadouts.PlayerBots').initPvpTierLoadouts({
     core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(),
   });
   core.RegionManager.init();
@@ -64,7 +64,7 @@ test('every offered sigil spawn has an exact route out of the claw enclosure', (
 });
 
 test('generated equipment selects wearable alternatives instead of dropping an invalid random choice', (t) => {
-  const { buildGeneratedPreset } = require('../plugins/bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots').__testing;
+  const { buildGeneratedPreset } = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots').__testing;
   const { canEquipPresetItem } = require('../plugins/modes/pvp/Presets.PvpMode');
   const state = { pvp: { profileId: 'standard', loadoutId: 'edge_main_melee', generatedArchetypeId: 'zerker_whip' } };
   for (const roll of [0, 0.5, 0.99]) {
@@ -105,7 +105,7 @@ test('the capped roster fills one per tick across combat bands and restores bots
     assert.equal(options.activity, 'bounty-hunter', 'for PlayerBots:allowedActivities');
     if (runtime.botStatesByName.has(options.username)) return null; // as the registry: name still taken
     const attributes = new Map();
-    const generated = require('../plugins/bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots').__testing
+    const generated = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots').__testing
       .buildGeneratedPreset(null, { pvp: options.pvpMetadata });
     const level = archetypeCombatLevel(generated.preset.getStats());
     const bot = {
@@ -162,7 +162,7 @@ test('the capped roster fills one per tick across combat bands and restores bots
     assert.equal(spawned.length, index + 1, 'at most one spawn per tick');
   }
   assert.deepEqual(spawned.map((bot) => bot.getUsername()), Array.from({ length: 60 }, (_, i) => `BhBot${i + 1}`));
-  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/behaviours/pvp/PvpLoadoutRegistry.PlayerBots');
+  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/scripts/pvp/PvpLoadoutRegistry.PlayerBots');
   const archetypes = new Map(PVP_LOADOUT_DEFINITIONS.archetypes.map((entry) => [entry.id, entry]));
   const styleOf = (bot) => buildStyle(archetypes.get(runtime.botStatesByName.get(bot.getUsername()).pvp.generatedArchetypeId));
   for (const band of Bots._test.BOT_BANDS) {
@@ -276,8 +276,8 @@ test('crater kits use eligible BH gear and the shared engine indexes their real 
   const api = PluginManager.createApi('BountyHunterLoadoutsRegression');
   require('../plugins/minigames/bountyhunter/Loadouts.BountyHunter')(api, bh);
   const { Presetable } = require('../dist/game/content/presets/Presetable');
-  const { applyGeneratedPvpLoadout } = require('../plugins/bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots');
-  const { SUPPORTED_SPEC_WEAPONS } = require('../plugins/bots/behaviours/policies/PvpCombatRuntimeCache.PlayerBots');
+  const { applyGeneratedPvpLoadout } = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots');
+  const { SUPPORTED_SPEC_WEAPONS } = require('../plugins/bots/scripts/pvp/PvpCombatRuntimeCache.PlayerBots');
   const I = core.ItemIdentifiers;
   const player = new Player(null, new core.Location(3477, 4118));
   player.setUsername('bh_gear');
@@ -310,9 +310,9 @@ test('crater kits use eligible BH gear and the shared engine indexes their real 
 });
 
 test('Bounty Hunter retreat uses remaining food, commits to a real exit and logs out without refitting', async (t) => {
-  const { PvpDefensiveActionNode } = require('../plugins/bots/behaviours/nodes/pvp/PvpDefensiveActionNode.PlayerBots');
-  const { PvpController } = require('../plugins/bots/brain/pvp/PvpController.PlayerBots');
-  const { EatFoodActionNode } = require('../plugins/bots/behaviours/nodes/actions/EatFoodActionNode.PlayerBots');
+  const { PvpDefensiveActionNode } = require('../plugins/bots/scripts/pvp/PvpDefensiveActionNode.PlayerBots');
+  const { PvpController } = require('../plugins/bots/scripts/pvp/PvpController.PlayerBots');
+  const { EatFoodActionNode } = require('../plugins/bots/scripts/pvp/EatFoodActionNode.PlayerBots');
   const { peekMovementRequest, clearMovementRequest, dispatchMovementRequest } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const bh = require('../plugins/minigames/bountyhunter/State.BountyHunter');
   const runtime = { botStatesByName: new Map() };
@@ -543,7 +543,7 @@ test('Bounty Hunter retreat uses remaining food, commits to a real exit and logs
 
 test('every PvP build can wear what it names, and the researched builds keep their level and style', () => {
   const { canEquipPresetItem } = require('../plugins/modes/pvp/Presets.PvpMode');
-  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/behaviours/pvp/PvpLoadoutRegistry.PlayerBots');
+  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/scripts/pvp/PvpLoadoutRegistry.PlayerBots');
   const pools = PVP_LOADOUT_DEFINITIONS.pools;
   const names = (spec) => spec == null ? [] : Array.isArray(spec) ? spec.flatMap(names)
     : typeof spec === 'string' ? (spec.startsWith('@') ? pools[spec.slice(1)] : [spec])
@@ -576,8 +576,8 @@ test('every PvP build can wear what it names, and the researched builds keep the
 test('bot loadout bands use the player calculation for every archetype and stat layout', () => {
   const { SkillManager } = require('../dist/game/content/skill/SkillManager');
   const { combatLevelOf } = require('../plugins/bots/brain/SiteSpawner.PlayerBots');
-  const { matchesHotspotCombatBand } = require('../plugins/bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots').__testing;
-  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/behaviours/pvp/PvpLoadoutRegistry.PlayerBots');
+  const { matchesHotspotCombatBand } = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots').__testing;
+  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/scripts/pvp/PvpLoadoutRegistry.PlayerBots');
   const statLines = [
     [1, 1, 99, 65, 99, 1, 99],
     [50, 1, 99, 65, 99, 1, 99],
@@ -596,9 +596,9 @@ test('bot loadout bands use the player calculation for every archetype and stat 
 });
 
 test('tier bands follow actual combat levels and retain profile restrictions at their boundaries', () => {
-  const { tierCombatLevel } = require('../plugins/bots/behaviours/pvp/PvpTierLoadouts.PlayerBots');
-  const { getPvpProfile } = require('../plugins/bots/behaviours/pvp/PvpProfileRegistry.PlayerBots');
-  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/behaviours/pvp/PvpLoadoutRegistry.PlayerBots');
+  const { tierCombatLevel } = require('../plugins/bots/scripts/pvp/PvpTierLoadouts.PlayerBots');
+  const { getPvpProfile } = require('../plugins/bots/scripts/pvp/PvpProfileRegistry.PlayerBots');
+  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/scripts/pvp/PvpLoadoutRegistry.PlayerBots');
   assert.deepEqual(TIER_BANDS, { novice: { min: 3, max: 80 }, intermediate: { min: 81, max: 100 }, veteran: { min: 101, max: 126 } });
   const counts = { novice: 0, intermediate: 0, veteran: 0 };
   for (const entry of PVP_LOADOUT_DEFINITIONS.archetypes) {

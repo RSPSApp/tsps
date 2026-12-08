@@ -7,7 +7,7 @@ const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 before(async () => {
   await require('../dist/game/cache/CachePipeline').CachePipeline.initialize();
-  require('../plugins/bots/behaviours/pvp/PvpTierLoadouts.PlayerBots').initPvpTierLoadouts({
+  require('../plugins/bots/scripts/pvp/PvpTierLoadouts.PlayerBots').initPvpTierLoadouts({
     core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(),
   });
   require('../plugins/items/ItemDefinitionLoader.plugin').register({
@@ -21,7 +21,7 @@ const {
   activeTargetCount,
   hotspotFightCount,
   trackEngagement,
-} = require('../plugins/bots/brain/pvp/PvpSeekIndex.PlayerBots');
+} = require('../plugins/bots/scripts/pvp/PvpSeekIndex.PlayerBots');
 
 const fakePlayer = (name = 'bot', x = 3100, y = 3600) => ({
   getUsername: () => name,
@@ -998,17 +998,17 @@ test('a tier list gathers from every listed rock kind', () => {
   assert.deepEqual([...both].sort(), [...new Set([...copper, ...tin])].sort());
 });
 
-const { pvpTurn } = require('../plugins/bots/brain/pvp/PvpFight.PlayerBots');
-const { PvpController } = require('../plugins/bots/brain/pvp/PvpController.PlayerBots');
+const { pvpTurn } = require('../plugins/bots/scripts/pvp/PvpFight.PlayerBots');
+const { PvpController } = require('../plugins/bots/scripts/pvp/PvpController.PlayerBots');
 const { Location } = require('../dist/game/model/Location');
 const { peekMovementRequest, clearMovementRequest } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
-const { __testing: loadoutTesting } = require('../plugins/bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots');
-const { getWildernessHotspot, listWildernessHotspots } = require('../plugins/bots/behaviours/pvp/WildernessHotspotRegistry.PlayerBots');
+const { __testing: loadoutTesting } = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots');
+const { getWildernessHotspot, listWildernessHotspots } = require('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots');
 const { SkillManager } = require('../dist/game/content/skill/SkillManager');
 
 test('a requested PvP profile and archetype reach the first kit before the bot joins the world', () => {
   const { createBotRegistry } = require('../plugins/bots/runtime/Registry.PlayerBots');
-  const { assignPvpMetadata } = require('../plugins/bots/behaviours/pvp/PvpAssignment.PlayerBots');
+  const { assignPvpMetadata } = require('../plugins/bots/scripts/pvp/PvpAssignment.PlayerBots');
   let equipped, joined = false;
   const activities = [];
   const metadata = { profileId: 'elite', loadoutId: 'deep_wild_nh', generatedArchetypeId: 'elite_nh_ags',
@@ -1043,8 +1043,8 @@ test('a requested PvP profile and archetype reach the first kit before the bot j
 test('regional PvP bots use varied catalogue gear and favour towns over the levelled Wilderness', (t) => {
   const { Wilderness } = require('../dist/game/content/wilderness/Wilderness');
   const { createBotRegistry } = require('../plugins/bots/runtime/Registry.PlayerBots');
-  const { buildRoamingPvpMetadata, assignPvpMetadata } = require('../plugins/bots/behaviours/pvp/PvpAssignment.PlayerBots');
-  const { PVP_BOT_SETTINGS } = require('../plugins/bots/behaviours/pvp/WildernessHotspotRegistry.PlayerBots');
+  const { buildRoamingPvpMetadata, assignPvpMetadata } = require('../plugins/bots/scripts/pvp/PvpAssignment.PlayerBots');
+  const { PVP_BOT_SETTINGS } = require('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots');
   let seed = 652;
   t.mock.method(Math, 'random', () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32));
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -1116,7 +1116,7 @@ test('unmatched pvp bots walk between seek retries; overlays return to their act
 test('the PvP action and controller retaliate against bot attacks without a player-click event', (t) => {
   // The decision only: the Attack click itself is covered by tests/pvp-sdk-parity.test.cjs.
   t.mock.method(require('../plugins/bots/scripts/pvp/PvpEffects.PlayerBots'), 'attack', (bot, target) => bot.getCombat().attack(target));
-  const { PvpValidateEngagementNode } = require('../plugins/bots/behaviours/nodes/pvp/PvpValidateEngagementNode.PlayerBots');
+  const { PvpValidateEngagementNode } = require('../plugins/bots/scripts/pvp/PvpValidateEngagementNode.PlayerBots');
   const { CanAttackResponse } = require('../dist/game/content/combat/CombatFactory');
   const actor = (name) => ({ ...fakePlayer(name), isPlayer: () => true,
     isRegistered: () => true, getHitpoints: () => 99, busy: () => false });
@@ -1193,7 +1193,7 @@ test('a PvP bot rejects a real player outside the Wilderness combat-level range'
 });
 
 test('jump-on-kill only assigns bystander bots that can attack the player at this depth', () => {
-  const { PvpJumpOnKillPolicy } = require('../plugins/bots/behaviours/policies/PvpJumpOnKillPolicy.PlayerBots');
+  const { PvpJumpOnKillPolicy } = require('../plugins/bots/scripts/pvp/PvpJumpOnKillPolicy.PlayerBots');
   const at = new Location(3100, 3720, 0);
   const low = wildernessActor('LowBot', 70, true, at);
   const inRange = wildernessActor('MidBot', 100, true, at);
@@ -1238,7 +1238,7 @@ test('an attack click from outside the Wilderness range does not trigger a bot r
 test('PvP brains retaliate before eating consumes the turn, including an assigned attacker', (t) => {
   // The decision only: the Attack click itself is covered by tests/pvp-sdk-parity.test.cjs.
   t.mock.method(require('../plugins/bots/scripts/pvp/PvpEffects.PlayerBots'), 'attack', (bot, target) => bot.getCombat().attack(target));
-  const { PvpValidateEngagementNode } = require('../plugins/bots/behaviours/nodes/pvp/PvpValidateEngagementNode.PlayerBots');
+  const { PvpValidateEngagementNode } = require('../plugins/bots/scripts/pvp/PvpValidateEngagementNode.PlayerBots');
   const { CanAttackResponse } = require('../dist/game/content/combat/CombatFactory');
   const actor = (name) => ({ ...fakePlayer(name), isPlayer: () => true,
     isRegistered: () => true, getHitpoints: () => 99, busy: () => false });
@@ -1337,7 +1337,7 @@ test('hotspot clusters fill their band from their loadout catalogue; the ditch s
 });
 
 test('every catalogue archetype builds a full loadout, including optional empty inventory slots', () => {
-  const { PVP_LOADOUTS, PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/behaviours/pvp/PvpLoadoutRegistry.PlayerBots');
+  const { PVP_LOADOUTS, PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/scripts/pvp/PvpLoadoutRegistry.PlayerBots');
   for (const loadout of Object.values(PVP_LOADOUTS)) {
     for (const archetypeId of loadout.archetypes) {
       const generated = loadoutTesting.buildGeneratedPreset(null, {
@@ -2069,7 +2069,7 @@ test('sites split each mode\'s count over the tiers and the registry only assign
     assert.deepEqual([...getWildernessHotspot(site.id).allowedLoadouts], tagged, `${site.id} gears from its '${site.pvp.style}' loadouts`);
     assert.equal(getWildernessHotspot(site.id).targetBots, site.bots, site.id);
   }
-  const { siteToHotspot } = require('../plugins/bots/behaviours/pvp/WildernessHotspotRegistry.PlayerBots')._test;
+  const { siteToHotspot } = require('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots')._test;
   const pure = sitesFile.sites.find((entry) => entry.pvp?.style === 'pure');
   const listed = (ids) => siteToHotspot({ ...pure, pvp: { ...pure.pvp, loadouts: ids } }, loadouts).allowedLoadouts;
   assert.deepEqual(listed(['initiate_pure', 'f2p_rune_pure', 'initiate_pure']), ['initiate_pure', 'f2p_rune_pure'],
@@ -2581,8 +2581,8 @@ test('a failed step falls back down its orElse chain: bank, else sell, else drop
 });
 
 test('a bot stows a KO weapon it has held for 15-20s without finishing the fight', () => {
-  const { trackSpecWeaponHold } = require('../plugins/bots/behaviours/policies/PvpSpecialAttackPolicy.PlayerBots');
-  const { SUPPORTED_SPEC_WEAPONS } = require('../plugins/bots/behaviours/policies/PvpCombatRuntimeCache.PlayerBots');
+  const { trackSpecWeaponHold } = require('../plugins/bots/scripts/pvp/PvpSpecialAttackPolicy.PlayerBots');
+  const { SUPPORTED_SPEC_WEAPONS } = require('../plugins/bots/scripts/pvp/PvpCombatRuntimeCache.PlayerBots');
   const { Equipment } = require('../dist/game/model/container/impl/Equipment');
 
   const specWeaponId = SUPPORTED_SPEC_WEAPONS[0];
@@ -2608,7 +2608,7 @@ test('a bot stows a KO weapon it has held for 15-20s without finishing the fight
 });
 
 test('random bot chatter excludes event-only prayer reactions', () => {
-  const { selectChatterLine, CHATTER_LINES, PRAYER_LINES } = require('../plugins/bots/behaviours/pvp/PvpChatter.PlayerBots');
+  const { selectChatterLine, CHATTER_LINES, PRAYER_LINES } = require('../plugins/bots/scripts/pvp/PvpChatter.PlayerBots');
   for (let i = 0; i < 400; i++) {
     const line = selectChatterLine();
     assert.ok(CHATTER_LINES.includes(line));
@@ -2685,7 +2685,7 @@ test('the shared PvP world population has more one-defence pures without protect
   const context = { require: createRequire(filename), module: { exports: {} }, process, console,
     __dirname: path.dirname(filename) };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8') + '\nmodule.exports.config = BOT_CONFIG;', context, { filename });
-  const { buildRoamingPvpMetadata } = require('../plugins/bots/behaviours/pvp/PvpAssignment.PlayerBots');
+  const { buildRoamingPvpMetadata } = require('../plugins/bots/scripts/pvp/PvpAssignment.PlayerBots');
   let seed = 1385;
   t.mock.method(Math, 'random', () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32));
   let noProtectionPures = 0;
@@ -2766,7 +2766,7 @@ test('a wilderness bot pacing one 8x8 square is flagged as stuck, a fight or its
 
 test('a PvP bot wearing armour but no weapon needs a loadout restore', () => {
   const { Equipment } = require('../dist/game/model/container/impl/Equipment');
-  const { needsLoadoutRestore } = require('../plugins/bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots');
+  const { needsLoadoutRestore } = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots');
   const empty = Array.from({ length: 14 }, () => ({ getId: () => 0 }));
   const armourOnly = empty.slice();
   armourOnly[Equipment.BODY_SLOT] = { getId: () => 1129 };
@@ -3130,7 +3130,7 @@ test('F2P pressure restores the elemental staff and queues magic against melee p
   const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
   const { CombatType } = require('../dist/game/content/combat/CombatType');
   const { initPvpPressureCombatPolicyCoreAccess, maybeRunPressureCombatScript } =
-    require('../plugins/bots/behaviours/policies/PvpPressureCombatPolicy.PlayerBots');
+    require('../plugins/bots/scripts/pvp/PvpPressureCombatPolicy.PlayerBots');
   initPvpPressureCombatPolicyCoreAccess({
     getPrayerHandler: () => PrayerHandler,
     getServerPerf: () => ({ measurePhase: (_, fn) => fn() }),
@@ -3168,8 +3168,8 @@ test('all F2P KO weapons share P2P hold/stow and primary/ordinary weapons stay e
   const { CombatSpells } = require('../dist/game/content/combat/magic/CombatSpells');
   const { ItemIdentifiers: ids } = require('../dist/util/ItemIdentifiers');
   const { trackSpecWeaponHold, maybeSwitchBackToPrimaryWeapon } =
-    require('../plugins/bots/behaviours/policies/PvpSpecialAttackPolicy.PlayerBots');
-  const { SUPPORTED_SPEC_WEAPONS } = require('../plugins/bots/behaviours/policies/PvpCombatRuntimeCache.PlayerBots');
+    require('../plugins/bots/scripts/pvp/PvpSpecialAttackPolicy.PlayerBots');
+  const { SUPPORTED_SPEC_WEAPONS } = require('../plugins/bots/scripts/pvp/PvpCombatRuntimeCache.PlayerBots');
   t.mock.method(Math, 'random', () => 0);
   for (const weapon of [ids.RUNE_2H_SWORD, ids.RUNE_BATTLEAXE, ids.RUNE_WARHAMMER, SUPPORTED_SPEC_WEAPONS[0]]) {
     const h = nativePvpSwitchKit(t, weapon, CombatSpells.FIRE_BLAST, ids.STAFF_OF_FIRE);
@@ -3800,7 +3800,7 @@ test('a bot fighting away from players eats every cycle while its activity stays
   const { BotPlayerSession } = require('../dist/net/BotPlayerSession');
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const { BotBehaviorTask } = require('../plugins/bots/behaviours/task/BehaviorTask.PlayerBots');
-  const { PvpController } = require('../plugins/bots/brain/pvp/PvpController.PlayerBots');
+  const { PvpController } = require('../plugins/bots/scripts/pvp/PvpController.PlayerBots');
   const { createInitialState } = require('../plugins/bots/behaviours/state/State.PlayerBots');
   const Food = require('../plugins/items/Food.plugin');
   const core = PluginManager.getCoreApi();
@@ -3925,7 +3925,7 @@ test('a bot retreating on foot away from players walks every cycle; its activity
 test('rare cosmetic swaps replace armour with stat-identical variants in the same slot', () => {
   const { ItemIdentifiers } = require('../dist/util/ItemIdentifiers');
   const { Item } = require('../dist/game/model/Item');
-  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/behaviours/pvp/PvpLoadoutRegistry.PlayerBots');
+  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/scripts/pvp/PvpLoadoutRegistry.PlayerBots');
   const { applyCosmeticSwaps } = loadoutTesting;
   const rolls = (...values) => () => values.shift() ?? 0;
   const body = new Item(ItemIdentifiers.RUNE_PLATEBODY, 1);

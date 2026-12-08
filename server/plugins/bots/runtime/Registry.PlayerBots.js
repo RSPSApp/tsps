@@ -6,7 +6,7 @@ const {
   getWildernessHotspot,
   createHotspotAnchorLocation,
   isOutsideWildernessHotspots,
-} = require("../behaviours/pvp/WildernessHotspotRegistry.PlayerBots");
+} = require("../scripts/pvp/WildernessHotspotRegistry.PlayerBots");
 const {
   ATTR_BOT_PVP_PROFILE_ID,
 } = require("./RecruitConstants.PlayerBots");
@@ -19,7 +19,7 @@ const { SPAWNS_PER_BATCH, SPAWN_BATCH_DELAY_MS, runPaced } = require("./SpawnPac
 const BOUNTY_HUNTER_ARENA = require("../../minigames/bountyhunter/data/crater.json").arena;
 
 const { generateBotName } = require("../lib/BotNames.PlayerBots");
-const { normalizeRegionDensity } = require("../behaviours/pvp/RegionDensity.PlayerBots");
+const { normalizeRegionDensity } = require("../scripts/pvp/RegionDensity.PlayerBots");
 
 const WILDERNESS_SPAWN_TILE_PROBE_LIMIT = 256;
 const WILDERNESS_REGION_SIZE = 64;

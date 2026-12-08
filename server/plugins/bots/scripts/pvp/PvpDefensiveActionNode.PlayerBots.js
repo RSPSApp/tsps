@@ -1,18 +1,18 @@
 "use strict";
 
-const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
+const PvpEffects = require("./PvpEffects.PlayerBots");
 
-const { Location } = require("../../../../../src/main/typescript/elvarg/game/model/Location");
-const { hasGlobalWorldTag } = require("../../../../../src/main/typescript/elvarg/game/definition/WorldDefinition");
-const { TeleportHandler } = require("../../../../../src/main/typescript/elvarg/game/model/teleportation/TeleportHandler");
-const { TeleportType } = require("../../../../../src/main/typescript/elvarg/game/model/teleportation/TeleportType");
-const { TimerKey } = require("../../../../../src/main/typescript/elvarg/util/timers/TimerKey");
-const { Wilderness } = require("../../../../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
-const { CanAttackResponse } = require("../../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
-const { queueRouteAndFlagAppearance, clearMovementRequest, peekMovementRequest } = require("../../navigation/Navigation.PlayerBots");
-const { applyGeneratedPvpLoadout } = require("../../policies/PvpLoadoutPolicy.PlayerBots");
-const { getEnabledWildernessHotspots, createHotspotAnchorLocation } = require("../../pvp/WildernessHotspotRegistry.PlayerBots");
-const { isFoodItem } = require("../../../../items/Food.plugin");
+const { Location } = require("../../../../src/main/typescript/elvarg/game/model/Location");
+const { hasGlobalWorldTag } = require("../../../../src/main/typescript/elvarg/game/definition/WorldDefinition");
+const { TeleportHandler } = require("../../../../src/main/typescript/elvarg/game/model/teleportation/TeleportHandler");
+const { TeleportType } = require("../../../../src/main/typescript/elvarg/game/model/teleportation/TeleportType");
+const { TimerKey } = require("../../../../src/main/typescript/elvarg/util/timers/TimerKey");
+const { Wilderness } = require("../../../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
+const { CanAttackResponse } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
+const { queueRouteAndFlagAppearance, clearMovementRequest, peekMovementRequest } = require("../../behaviours/navigation/Navigation.PlayerBots");
+const { applyGeneratedPvpLoadout } = require("./PvpLoadoutPolicy.PlayerBots");
+const { getEnabledWildernessHotspots, createHotspotAnchorLocation } = require("./WildernessHotspotRegistry.PlayerBots");
+const { isFoodItem } = require("../../../items/Food.plugin");
 
 const RETREAT_TELEPORT_CHANCE_CONFIG = "PlayerBots:retreatTeleportChance";
 const DEFAULT_RETREAT_TELEPORT_CHANCE = 25;

@@ -28,7 +28,7 @@ before(async () => {
     core: PluginManager.getCoreApi(), persistAttribute() {}, onPlayerLogin() {}, onItemAction() {}, onCustomEvent() {},
   });
 });
-const filename = path.resolve(__dirname, '../plugins/bots/behaviours/nodes/pvp/PvpDefensiveActionNode.PlayerBots.js');
+const filename = path.resolve(__dirname, '../plugins/bots/scripts/pvp/PvpDefensiveActionNode.PlayerBots.js');
 const localRequire = createRequire(filename);
 
 test('PvP retreat starts when actual food runs out at any HP, runs first, then respects depth/teleblock/freeze', () => {
@@ -117,7 +117,7 @@ test('PvP retreat starts when actual food runs out at any HP, runs first, then r
     tick();
     assert.equal(teleports.length, 1, 'teleports once the run grace elapses');
     assert.equal(loads, 0);
-    const { getEnabledWildernessHotspots } = require('../plugins/bots/behaviours/pvp/WildernessHotspotRegistry.PlayerBots');
+    const { getEnabledWildernessHotspots } = require('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots');
     assert.ok(getEnabledWildernessHotspots().some(({ anchor }) =>
       teleports[0].equals(new Location(anchor.x, anchor.y, anchor.z))), 'destination is a known Wilderness location');
     tick();

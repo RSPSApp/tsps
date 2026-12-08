@@ -21,15 +21,15 @@
 
 const { ActionNode, BotController, SelectorNode } = require("../../../src/main/typescript/elvarg/game/bot/BehaviorTree");
 const { PlayerRights } = require("../../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
-const { buildRoamingPvpMetadata } = require("../../bots/behaviours/pvp/PvpAssignment.PlayerBots");
-const { applyGeneratedPvpLoadout } = require("../../bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots");
+const { buildRoamingPvpMetadata } = require("../../bots/scripts/pvp/PvpAssignment.PlayerBots");
+const { applyGeneratedPvpLoadout } = require("../../bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots");
 const {
   initPvpTierLoadouts,
   TIER_BANDS,
   TIER_PROFILE_IDS,
   pickTierChoice: pickSharedTierChoice,
   tierCombatLevel,
-} = require("../../bots/behaviours/pvp/PvpTierLoadouts.PlayerBots");
+} = require("../../bots/scripts/pvp/PvpTierLoadouts.PlayerBots");
 const FoodPlugin = require("../../items/Food.plugin");
 
 

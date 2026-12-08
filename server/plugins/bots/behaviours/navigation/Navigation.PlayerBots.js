@@ -1,6 +1,6 @@
 const { Flag } = require("../../../../src/main/typescript/elvarg/game/model/Flag");
 const { PathFinder } = require("../../../../src/main/typescript/elvarg/game/model/movement/path/PathFinder");
-const { isOutsideWildernessHotspots } = require("../pvp/WildernessHotspotRegistry.PlayerBots");
+const { isOutsideWildernessHotspots } = require("../../scripts/pvp/WildernessHotspotRegistry.PlayerBots");
 const { nextWaypoint } = require("./LongRoutes.PlayerBots");
 
 const MAX_ROUTE_SEGMENT_TILES = 24;

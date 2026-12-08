@@ -1,7 +1,7 @@
 "use strict";
 
-const { randomInRange } = require("../navigation/Navigation.PlayerBots");
-const { getPvpLoadout, getPvpProfile } = require("../pvp/PvpAssignment.PlayerBots");
+const { randomInRange } = require("../../behaviours/navigation/Navigation.PlayerBots");
+const { getPvpLoadout, getPvpProfile } = require("./PvpAssignment.PlayerBots");
 
 function scorePvpCandidate(sourceEntry, candidateEntry) {
   const sourcePlayer = sourceEntry?.player;

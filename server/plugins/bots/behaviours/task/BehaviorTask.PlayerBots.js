@@ -23,11 +23,11 @@ const {
   getWildernessHotspot,
   hotspotContainsLocation,
   isOutsideWildernessHotspots,
-} = require("../pvp/WildernessHotspotRegistry.PlayerBots");
+} = require("../../scripts/pvp/WildernessHotspotRegistry.PlayerBots");
 const {
   applyGeneratedPvpLoadout,
   needsLoadoutRestore,
-} = require("../policies/PvpLoadoutPolicy.PlayerBots");
+} = require("../../scripts/pvp/PvpLoadoutPolicy.PlayerBots");
 const { startActivity } = require("../../brain/BrainActivities.PlayerBots");
 
 const NS_PER_MS = 1_000_000n;

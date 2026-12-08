@@ -1,8 +1,8 @@
 "use strict";
 
-const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
+const PvpEffects = require("./PvpEffects.PlayerBots");
 
-const { CanAttackResponse } = require("../../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
+const { CanAttackResponse } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
 
 class PvpValidateEngagementNode {
   constructor(options = {}) {

@@ -1,7 +1,7 @@
 "use strict";
 
-const { EffectSpells } = require("../../../../../src/main/typescript/elvarg/game/content/combat/magic/EffectSpells");
-const { MagicSpellbook } = require("../../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
+const { EffectSpells } = require("../../../../src/main/typescript/elvarg/game/content/combat/magic/EffectSpells");
+const { MagicSpellbook } = require("../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
 
 const PROFILE_VENGEANCE_USE_CHANCE = Object.freeze({
   novice: 0.34,

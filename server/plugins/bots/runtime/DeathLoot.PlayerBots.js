@@ -8,7 +8,7 @@ const {
   ATTR_CUSTOM_DEATH_LOOT_DROPPED,
   ATTR_RECRUIT_OWNER_USERNAME,
 } = require("./RecruitConstants.PlayerBots");
-const { PvpProfileId } = require("../behaviours/pvp/PvpProfileRegistry.PlayerBots");
+const { PvpProfileId } = require("../scripts/pvp/PvpProfileRegistry.PlayerBots");
 const LootKeys = require("../../items/LootKeys.plugin");
 const Presets = require("../../modes/pvp/Presets.PvpMode");
 

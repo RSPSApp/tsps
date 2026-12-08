@@ -10,7 +10,7 @@ const {
 const {
   getWildernessHotspot,
   isOutsideWildernessHotspots,
-} = require("../../behaviours/pvp/WildernessHotspotRegistry.PlayerBots");
+} = require("../../scripts/pvp/WildernessHotspotRegistry.PlayerBots");
 const { Location } = require("../../../../src/main/typescript/elvarg/game/model/Location");
 
 const WALK_RADIUS = 10;

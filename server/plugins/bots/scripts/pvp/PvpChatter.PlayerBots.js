@@ -1,6 +1,6 @@
 "use strict";
 
-const { randomInRange } = require("../navigation/Navigation.PlayerBots");
+const { randomInRange } = require("../../behaviours/navigation/Navigation.PlayerBots");
 
 const MELEE_QUESTIONS = Object.freeze(["Str lvl?", "Strength level?"]);
 const RANGED_QUESTIONS = Object.freeze(["Range lvl?", "Range level?"]);

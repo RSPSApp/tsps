@@ -1,8 +1,8 @@
-const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
-const { getPvpProfile } = require("../../pvp/PvpAssignment.PlayerBots");
-const { isFoodItem, isComboFoodItem, foodBite, eatDelay } = require("../../../../items/Food.plugin");
-const { computeEatThreshold } = require("../../state/State.PlayerBots");
-const { resolveBotNodeContext } = require("../context/NodeContext.PlayerBots");
+const PvpEffects = require("./PvpEffects.PlayerBots");
+const { getPvpProfile } = require("./PvpAssignment.PlayerBots");
+const { isFoodItem, isComboFoodItem, foodBite, eatDelay } = require("../../../items/Food.plugin");
+const { computeEatThreshold } = require("../../behaviours/state/State.PlayerBots");
+const { resolveBotNodeContext } = require("./NodeContext.PlayerBots");
 
 function findFoodSlots(inventory) {
   return (inventory?.getItems?.() ?? [])

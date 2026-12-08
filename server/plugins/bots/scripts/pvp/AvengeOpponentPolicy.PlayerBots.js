@@ -6,8 +6,8 @@ const {
 } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
 const { applyGeneratedPvpLoadout } = require("./PvpLoadoutPolicy.PlayerBots");
 const { scheduleCombatAction, scheduleReviewTimers } = require("./PvpTimingPolicy.PlayerBots");
-const { isPvpOnlyBotState } = require("../state/State.PlayerBots");
-const { setModePvp } = require("../state/State.PlayerBots");
+const { isPvpOnlyBotState } = require("../../behaviours/state/State.PlayerBots");
+const { setModePvp } = require("../../behaviours/state/State.PlayerBots");
 const {
   ATTR_RECRUIT_OWNER_USERNAME,
 } = require("../../runtime/RecruitConstants.PlayerBots");

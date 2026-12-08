@@ -8,10 +8,10 @@ const {
 } = require("../../../interface/FriendsChatManager");
 const {
   resolveAlternativeLoadoutId,
-} = require("../../behaviours/pvp/PvpAssignment.PlayerBots");
+} = require("../../scripts/pvp/PvpAssignment.PlayerBots");
 const {
   applyGeneratedPvpLoadout,
-} = require("../../behaviours/policies/PvpLoadoutPolicy.PlayerBots");
+} = require("../../scripts/pvp/PvpLoadoutPolicy.PlayerBots");
 const { startBrainRoam, startReactivePvp } = require("../BrainActivities.PlayerBots");
 const { playerState } = require("../ActionState.PlayerBots");
 const { isTeleblocked } = require("../../behaviours/state/State.PlayerBots");

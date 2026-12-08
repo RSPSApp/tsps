@@ -186,7 +186,7 @@ async function play(name) {
     return player;
   });
 
-  const { pvpRuntime } = req("plugins/bots/brain/pvp/PvpFight.PlayerBots");
+  const { pvpRuntime } = req("plugins/bots/scripts/pvp/PvpFight.PlayerBots");
   const items = (container) => container.getItems()
     .map((item) => (item && item.getId() > 0 ? (item.getAmount() > 1 ? `${item.getId()}x${item.getAmount()}` : `${item.getId()}`) : ""))
     .join(",").replace(/,+$/, "");

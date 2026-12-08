@@ -1,6 +1,6 @@
 const { registerBotControl } = require("./runtime/BotControl.PlayerBots");
 const path = require("path");
-const { initPvpTierLoadouts } = require("./behaviours/pvp/PvpTierLoadouts.PlayerBots");
+const { initPvpTierLoadouts } = require("./scripts/pvp/PvpTierLoadouts.PlayerBots");
 const { GameConstants } = require("../../src/main/typescript/elvarg/game/GameConstants");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const { ObjectIds } = require("../../src/main/typescript/elvarg/util/IdEnums");
@@ -11,14 +11,14 @@ const {
 const { registerBotCommands } = require("./runtime/RegisterBotCommands.PlayerBots");
 const { registerBotsInterface } = require("./interface/Bots.PlayerBots");
 const { registerBotEvents } = require("./runtime/RegisterBotEvents.PlayerBots");
-const { registerPvpChatter } = require("./behaviours/pvp/PvpChatter.PlayerBots");
+const { registerPvpChatter } = require("./scripts/pvp/PvpChatter.PlayerBots");
 const { createBotPluginLogging } = require("./runtime/PluginLogging.PlayerBots");
 const { bootPlayerBotsRuntime } = require("./runtime/PluginBoot.PlayerBots");
 const { STARTUP_ROUTINES_KEY, registerStartupRoutines } = require("./runtime/StartupRoutines.PlayerBots");
 const { createBotBenchmark } = require("./runtime/Benchmark.PlayerBots");
 const { startBotSites } = require("./brain/SiteSpawner.PlayerBots");
 const { setActiveBotRuntime } = require("./runtime/RuntimeRegistry.PlayerBots");
-const { PVP_BOT_SETTINGS } = require("./behaviours/pvp/WildernessHotspotRegistry.PlayerBots");
+const { PVP_BOT_SETTINGS } = require("./scripts/pvp/WildernessHotspotRegistry.PlayerBots");
 const {
   registerBotStatusInteractions,
 } = require("./runtime/RegisterBotStatusInteractions.PlayerBots");
@@ -28,7 +28,7 @@ const { AI_BOT_ATTRIBUTE } = require("./ai/Config.PlayerBots");
 const {
   RETREAT_TELEPORT_CHANCE_CONFIG,
   DEFAULT_RETREAT_TELEPORT_CHANCE,
-} = require("./behaviours/nodes/pvp/PvpDefensiveActionNode.PlayerBots");
+} = require("./scripts/pvp/PvpDefensiveActionNode.PlayerBots");
 
 const BOT_BEHAVIOR_MODE = Object.freeze({
   ROAMING: "roaming",

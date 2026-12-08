@@ -4,7 +4,7 @@ const { Wilderness } = require("../../../../src/main/typescript/elvarg/game/cont
 const {
   canAttackByWildernessLevel,
 } = require("../../../areas/Wilderness.plugin");
-const { isPvpOnlyBotState } = require("../state/State.PlayerBots");
+const { isPvpOnlyBotState } = require("../../behaviours/state/State.PlayerBots");
 
 const IMMEDIATE_PJ_DURATION_MS = 30000;
 const DEFAULT_PJ_USE_CHANCE_BY_PROFILE = Object.freeze({

@@ -152,7 +152,7 @@ test('a migrated roamer with a real pending hit is retained until it can safely 
 });
 
 test('world density mapping reaches the population settings while shipped defaults stay intact', t => {
-  const modulePath = require.resolve('../plugins/bots/behaviours/pvp/WildernessHotspotRegistry.PlayerBots');
+  const modulePath = require.resolve('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots');
   const original = require.cache[modulePath];
   const key = 'PlayerBots:activeRegionBotsByRegion';
   const getConfig = PluginManager.getPluginConfig.bind(PluginManager);
@@ -168,7 +168,7 @@ test('world density mapping reaches the population settings while shipped defaul
 });
 
 test('density overrides validate canonical map squares and finite integer counts without coercion', () => {
-  const { normalizeRegionDensity } = require('../plugins/bots/behaviours/pvp/RegionDensity.PlayerBots');
+  const { normalizeRegionDensity } = require('../plugins/bots/scripts/pvp/RegionDensity.PlayerBots');
   const warnings = [];
   const warn = message => warnings.push(message);
   const raw = { '0:50:158': 0, '3:255:255': 40, '0:49:57': 41, '0:50:57': -1,

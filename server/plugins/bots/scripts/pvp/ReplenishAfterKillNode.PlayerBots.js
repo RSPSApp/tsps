@@ -1,11 +1,11 @@
 "use strict";
 
-const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
+const PvpEffects = require("./PvpEffects.PlayerBots");
 
-const { PvpProfileId } = require("../../pvp/PvpProfileRegistry.PlayerBots");
-const { isVisibleRealPlayer } = require("../../pvp/PvpTargetFilters.PlayerBots");
-const { EatFoodActionNode } = require("../actions/EatFoodActionNode.PlayerBots");
-const { usesSmiteOnlyPrayers } = require("../../pvp/WildernessHotspotRegistry.PlayerBots");
+const { PvpProfileId } = require("./PvpProfileRegistry.PlayerBots");
+const { isVisibleRealPlayer } = require("./PvpTargetFilters.PlayerBots");
+const { EatFoodActionNode } = require("./EatFoodActionNode.PlayerBots");
+const { usesSmiteOnlyPrayers } = require("./WildernessHotspotRegistry.PlayerBots");
 
 const PROTECTION_DURATION_MS = 10_000;
 const RUNNING = Object.freeze({ handled: false, status: "running" });

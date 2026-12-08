@@ -1,6 +1,6 @@
 "use strict";
 
-const PvpEffects = require("../../scripts/pvp/PvpEffects.PlayerBots");
+const PvpEffects = require("./PvpEffects.PlayerBots");
 
 const { CombatType } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatType");
 const { Equipment } = require("../../../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
@@ -10,7 +10,7 @@ const { ItemIdentifiers } = require("../../../../src/main/typescript/elvarg/util
 const { MagicSpellbook } = require("../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
 const { Skill } = require("../../../../src/main/typescript/elvarg/game/model/Skill");
 const { EquipmentRequirements } = require("../../../../src/main/typescript/elvarg/game/model/equipment/EquipmentRequirements");
-const { PVP_LOADOUT_DEFINITIONS } = require("../pvp/PvpLoadoutRegistry.PlayerBots");
+const { PVP_LOADOUT_DEFINITIONS } = require("./PvpLoadoutRegistry.PlayerBots");
 
 const CURRENT_PRESET_ATTRIBUTE = "pvp:current-preset";
 

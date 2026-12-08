@@ -1,26 +1,26 @@
 "use strict";
 
-const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
+const PvpEffects = require("./PvpEffects.PlayerBots");
 
-const { PrayerHandler } = require("../../../../../src/main/typescript/elvarg/game/content/PrayerHandler");
+const { PrayerHandler } = require("../../../../src/main/typescript/elvarg/game/content/PrayerHandler");
 const {
   CombatType,
-} = require("../../../../../src/main/typescript/elvarg/game/content/combat/CombatType");
+} = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatType");
 const {
   CanAttackResponse,
-} = require("../../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
-const { GameConstants } = require("../../../../../src/main/typescript/elvarg/game/GameConstants");
-const { ItemDefinition } = require("../../../../../src/main/typescript/elvarg/game/definition/ItemDefinition");
-const { TimerKey } = require("../../../../../src/main/typescript/elvarg/util/timers/TimerKey");
-const { getPotionName } = require("../../../../items/Potions.plugin");
-const { usesSmiteOnlyPrayers } = require("../../pvp/WildernessHotspotRegistry.PlayerBots");
-const { randomInRange } = require("../../navigation/Navigation.PlayerBots");
+} = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
+const { GameConstants } = require("../../../../src/main/typescript/elvarg/game/GameConstants");
+const { ItemDefinition } = require("../../../../src/main/typescript/elvarg/game/definition/ItemDefinition");
+const { TimerKey } = require("../../../../src/main/typescript/elvarg/util/timers/TimerKey");
+const { getPotionName } = require("../../../items/Potions.plugin");
+const { usesSmiteOnlyPrayers } = require("./WildernessHotspotRegistry.PlayerBots");
+const { randomInRange } = require("../../behaviours/navigation/Navigation.PlayerBots");
 const {
   getPvpCombatSnapshot,
   getWeaponId,
   resolveCurrentCombatType,
   START_COMBAT_POTION_NAMES,
-} = require("../../policies/PvpCombatRuntimeCache.PlayerBots");
+} = require("./PvpCombatRuntimeCache.PlayerBots");
 
 const MELEE_OFFENSIVE_PRAYERS = Object.freeze([
   PrayerHandler.PIETY,

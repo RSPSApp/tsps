@@ -2,7 +2,7 @@
 // bots that occasionally walk, chat, and emote. No PvP or economy behaviors -
 // this exists purely to generate realistic player-update load.
 // Enabled via `--stressTest[=count]` (see Server.ts), off by default.
-const { initPvpTierLoadouts } = require("./behaviours/pvp/PvpTierLoadouts.PlayerBots");
+const { initPvpTierLoadouts } = require("./scripts/pvp/PvpTierLoadouts.PlayerBots");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Task } = require("../../src/main/typescript/elvarg/game/task/Task");
@@ -12,10 +12,10 @@ const { randomInRange } = require("./behaviours/navigation/Navigation.PlayerBots
 const { ATTR_SKIP_PERSISTENCE } = require("./runtime/PersistenceConstants.PlayerBots");
 const {
   buildRoamingPvpMetadata,
-} = require("./behaviours/pvp/PvpAssignment.PlayerBots");
+} = require("./scripts/pvp/PvpAssignment.PlayerBots");
 const {
   applyGeneratedPvpLoadout,
-} = require("./behaviours/policies/PvpLoadoutPolicy.PlayerBots");
+} = require("./scripts/pvp/PvpLoadoutPolicy.PlayerBots");
 const {
   nextStressBotActivityTick,
   randomClippedStepWithinBounds,

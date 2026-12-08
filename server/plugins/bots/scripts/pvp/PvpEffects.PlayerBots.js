@@ -1,7 +1,7 @@
 "use strict";
 
-// What a PvP bot does to the game: each decision of the PvP brain (brain/pvp, behaviours/nodes/pvp,
-// behaviours/policies/Pvp*) is the click a player's client sends (a prayer button, an inventory
+// What a PvP bot does to the game: each decision of the PvP brain (scripts/pvp:
+// the controller, nodes and policies) is the click a player's client sends (a prayer button, an inventory
 // option, Attack on a player, a spell on a player, the spec bar, the autocast selector, the run and
 // auto-retaliate settings), run through the same handlers as a player's input.
 //

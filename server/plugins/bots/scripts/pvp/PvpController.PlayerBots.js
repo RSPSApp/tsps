@@ -1,4 +1,4 @@
-const PvpEffects = require("../../scripts/pvp/PvpEffects.PlayerBots");
+const PvpEffects = require("./PvpEffects.PlayerBots");
 const { Wilderness } = require("../../../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const {
   canAttackByWildernessLevel,
@@ -14,32 +14,32 @@ const {
   randomInRange,
   peekMovementRequest,
 } = require("../../behaviours/navigation/Navigation.PlayerBots");
-const { PvpCombatExecutionNode } = require("../../behaviours/nodes/pvp/PvpCombatExecutionNode.PlayerBots");
-const { PvpDefensiveActionNode } = require("../../behaviours/nodes/pvp/PvpDefensiveActionNode.PlayerBots");
-const { PvpFreezeAndKiteNode } = require("../../behaviours/nodes/pvp/PvpFreezeAndKiteNode.PlayerBots");
-const { PvpJumpKilledTargetNode } = require("../../behaviours/nodes/pvp/PvpJumpKilledTargetNode.PlayerBots");
-const { PvpVengeanceNode } = require("../../behaviours/nodes/pvp/PvpVengeanceNode.PlayerBots");
-const { ReplenishAfterKillNode } = require("../../behaviours/nodes/pvp/ReplenishAfterKillNode.PlayerBots");
-const { PvpValidateEngagementNode } = require("../../behaviours/nodes/pvp/PvpValidateEngagementNode.PlayerBots");
+const { PvpCombatExecutionNode } = require("./PvpCombatExecutionNode.PlayerBots");
+const { PvpDefensiveActionNode } = require("./PvpDefensiveActionNode.PlayerBots");
+const { PvpFreezeAndKiteNode } = require("./PvpFreezeAndKiteNode.PlayerBots");
+const { PvpJumpKilledTargetNode } = require("./PvpJumpKilledTargetNode.PlayerBots");
+const { PvpVengeanceNode } = require("./PvpVengeanceNode.PlayerBots");
+const { ReplenishAfterKillNode } = require("./ReplenishAfterKillNode.PlayerBots");
+const { PvpValidateEngagementNode } = require("./PvpValidateEngagementNode.PlayerBots");
 const {
   applyGeneratedPvpLoadout,
   needsLoadoutRestore,
-} = require("../../behaviours/policies/PvpLoadoutPolicy.PlayerBots");
-const { pickPvpOpponent } = require("../../behaviours/policies/PvpTargetSelectionPolicy.PlayerBots");
+} = require("./PvpLoadoutPolicy.PlayerBots");
+const { pickPvpOpponent } = require("./PvpTargetSelectionPolicy.PlayerBots");
 const {
   scheduleCombatAction,
   scheduleFreezeReview,
   scheduleSpecReview,
   scheduleReviewTimers,
-} = require("../../behaviours/policies/PvpTimingPolicy.PlayerBots");
+} = require("./PvpTimingPolicy.PlayerBots");
 const {
   maybeSwitchBackToPrimaryWeapon,
   maybeUseSpecialAttack,
-} = require("../../behaviours/policies/PvpSpecialAttackPolicy.PlayerBots");
+} = require("./PvpSpecialAttackPolicy.PlayerBots");
 const {
   initPvpPressureCombatPolicyCoreAccess,
   maybeRunPressureCombatScript,
-} = require("../../behaviours/policies/PvpPressureCombatPolicy.PlayerBots");
+} = require("./PvpPressureCombatPolicy.PlayerBots");
 const {
   clearFollowState,
   isPvpOnlyBotState,
@@ -47,15 +47,15 @@ const {
   setModePvp,
   setModeRoaming,
 } = require("../../behaviours/state/State.PlayerBots");
-const { resolveBotNodeContext } = require("../../behaviours/nodes/context/NodeContext.PlayerBots");
-const { EatFoodActionNode } = require("../../behaviours/nodes/actions/EatFoodActionNode.PlayerBots");
+const { resolveBotNodeContext } = require("./NodeContext.PlayerBots");
+const { EatFoodActionNode } = require("./EatFoodActionNode.PlayerBots");
 const {
   MaintainCombatBoostsActionNode,
-} = require("../../behaviours/nodes/actions/MaintainCombatBoostsActionNode.PlayerBots");
+} = require("./MaintainCombatBoostsActionNode.PlayerBots");
 const {
   getPvpProfile,
   getWildernessHotspot,
-} = require("../../behaviours/pvp/PvpAssignment.PlayerBots");
+} = require("./PvpAssignment.PlayerBots");
 const {
   INDEX_TTL_MS,
   buildPvpSeekIndex,

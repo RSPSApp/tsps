@@ -1,6 +1,6 @@
 "use strict";
 
-const PvpEffects = require("../../scripts/pvp/PvpEffects.PlayerBots");
+const PvpEffects = require("./PvpEffects.PlayerBots");
 
 const { equipStyleGear } = require("./PvpCombatRuntimeCache.PlayerBots");
 
@@ -11,8 +11,8 @@ const { ItemDefinition } = require("../../../../src/main/typescript/elvarg/game/
 const { PrayerHandler } = require("../../../../src/main/typescript/elvarg/game/content/PrayerHandler");
 const { Equipment } = require("../../../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Skill } = require("../../../../src/main/typescript/elvarg/game/model/Skill");
-const { getPvpProfile } = require("../pvp/PvpAssignment.PlayerBots");
-const { randomInRange } = require("../navigation/Navigation.PlayerBots");
+const { getPvpProfile } = require("./PvpAssignment.PlayerBots");
+const { randomInRange } = require("../../behaviours/navigation/Navigation.PlayerBots");
 const {
   getAmmoId,
   getPvpCombatSnapshot,

@@ -1973,6 +1973,25 @@ test("equip-count: distinct echo items, the same one twice is no new one (Equip 
   assert.ok(!done(f, "equip-3-unique-echo-items"));
 });
 
+test("Raging Echoes unique-equipment tasks use its own catalog and real equip packets", async t => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.RANGED, core.Skill.MAGIC]) {
+    f.player.getSkillManager().setMaxLevel(skill, 99);
+    f.player.getSkillManager().setCurrentLevel(skill, 99);
+  }
+  await wearAll(f, ["Echo axe"], "Wield");
+  assert.equal(done(f, "equip-one-unique-echo-item"), false, "Demonic Pacts echo tools are not Raging Echoes equipment");
+  await wearAll(f, ["Amulet of the monarchs"]);
+  assert.ok(done(f, "equip-one-unique-echo-item"), f.messages.join(" | "));
+  await wearAll(f, ["Amulet of the monarchs"]);
+  assert.equal(done(f, "equip-two-unique-echo-items"), false, "repeating one item is still one");
+  await wearAll(f, ["Emperor ring"]);
+  assert.ok(done(f, "equip-two-unique-echo-items"), f.messages.join(" | "));
+  await wearAll(f, ["Gloves of the damned"]);
+  assert.ok(done(f, "equip-three-unique-echo-items"), f.messages.join(" | "));
+});
+
 test("equip with a count: a stack of Black Chinchompas (Equip 100 Black Chinchompas)", async (t) => {
   const f = pactsCharacter(t);
   const skills = f.player.getSkillManager();

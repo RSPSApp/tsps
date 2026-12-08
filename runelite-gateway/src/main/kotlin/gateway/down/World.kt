@@ -62,6 +62,11 @@ class World(
 
     /** Boat decks' zone payloads, by boat, kept until the client has that boat's world. */
     private val pendingDecks = HashMap<Int, LinkedHashMap<Triple<Int, Int, Int>, MutableList<ZoneProt>>>()
+
+    // Current loc overrides survive rsprot-only high-resolution removal. A re-added world
+    // is rebuilt from its template, so it needs these again even when tsps kept the boat.
+    private data class DeckLocSlot(val x: Int, val z: Int, val level: Int, val layer: Int)
+    private val deckLocs = HashMap<Int, LinkedHashMap<DeckLocSlot, ZoneProt>>()
     private val zoneBuffers = ZonePartialEnclosedCacheBuffer(listOf(OldSchoolClientType.DESKTOP))
 
     /** Absolute zones (south-west tile, level) of the root scene the client got loc changes in. */
@@ -77,13 +82,46 @@ class World(
     }
 
     /** Sends a boat's deck updates; the boat's world must be the active one. */
-    fun flushDeck(worldId: Int) {
-        pendingDecks.remove(worldId)?.let(::flush)
+    fun flushDeck(worldId: Int, rebuilt: Boolean = false) {
+        val pending = pendingDecks.remove(worldId)
+        if (!rebuilt) {
+            pending?.let(::flush)
+            return
+        }
+        val replay = LinkedHashMap<Triple<Int, Int, Int>, MutableList<ZoneProt>>()
+        for ((slot, payload) in deckLocs[worldId].orEmpty()) {
+            replay.getOrPut(Triple(slot.x and 7.inv(), slot.z and 7.inv(), slot.level)) { ArrayList() } += payload
+        }
+        // Current loc state already includes this tick's changes. Effects remain one-shot.
+        pending?.forEach { (zone, payloads) ->
+            val effects = payloads.filterNot { it is LocAddChangeV2 || it is LocDel }
+            if (effects.isNotEmpty()) replay.getOrPut(zone) { ArrayList() }.addAll(effects)
+        }
+        flush(replay)
     }
 
-    /** The client no longer has this boat. */
+    /** rsprot no longer renders the boat; tsps may still keep its avatar and locs. */
     fun dropDeck(worldId: Int) {
         pendingDecks.remove(worldId)
+    }
+
+    /** Effects for worlds not rendered this tick must not play later when they re-enter view. */
+    fun finishDeckTick() {
+        pendingDecks.clear()
+    }
+
+    /** An authoritative tsps removal or replacement invalidates the old deck completely. */
+    fun forgetDeck(worldId: Int) {
+        pendingDecks.remove(worldId)
+        deckLocs.remove(worldId)
+    }
+
+    fun release() {
+        pending.clear()
+        pendingDecks.clear()
+        deckLocs.clear()
+        changedZones.clear()
+        zoneBuffers.releaseBuffers()
     }
 
     private fun flush(zones: MutableMap<Triple<Int, Int, Int>, MutableList<ZoneProt>>) {
@@ -345,6 +383,17 @@ class World(
     private fun zone(x: Int, z: Int, level: Int, payload: ZoneProt) {
         val deck = deckAt(x, z)
         if (deck != null) {
+            val shape = when (payload) {
+                is LocAddChangeV2 -> payload.shape
+                is LocDel -> payload.shape
+                else -> null
+            }
+            if (shape != null) {
+                // OSRS loc slots: wall 0-3, wall decoration 4-8, game object 9-21, ground 22.
+                val layer = when (shape) { in 0..3 -> 0; in 4..8 -> 1; 22 -> 3; else -> 2 }
+                val slot = DeckLocSlot(x - deck.baseX, z - deck.baseZ, level, layer)
+                deckLocs.getOrPut(deck.worldId) { LinkedHashMap() }[slot] = payload
+            }
             val zones = pendingDecks.getOrPut(deck.worldId) { LinkedHashMap() }
             zones.getOrPut(Triple((x - deck.baseX) and 7.inv(), (z - deck.baseZ) and 7.inv(), level)) { ArrayList() } += payload
             return

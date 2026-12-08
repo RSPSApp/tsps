@@ -33,6 +33,7 @@ const movement = {
     getBlockMovementGeneration() { return this.generation; },
 };
 
+const emitted = [];
 ScenerySearch.register({
     core: {
         ItemIdentifiers: { NEEDLE, SPADE, JOURNAL_PAGE, ANCIENT_ARMOUR },
@@ -54,6 +55,7 @@ ScenerySearch.register({
     },
     onObjectInteraction: (name, actions) => { hooks[name] = actions; },
     onCustomEvent: () => {},
+    emitCustomEvent: (name, payload) => emitted.push([name, payload]),
     sendMultiChatboxPrompt: (_player, title, ...options) => { prompts.push({ title, options }); return true; },
 });
 
@@ -93,6 +95,8 @@ test('haystacks give a needle 10% of the time and prick 2% of the time', () => {
     search('Haystack', 0.05);
     assert.deepEqual(added, [[NEEDLE, 1]]);
     assert.deepEqual(messages, ['Wow! A needle! Now what are the chances of finding that?']);
+    assert.deepEqual(emitted.map(([name]) => name), ['scenery-search:needle'], 'the Leagues V deed (RSProx 227/1718 tick 2102)');
+    emitted.length = 0;
 
     search('Hay bale', 0.11);
     assert.equal(damage.length, 1);

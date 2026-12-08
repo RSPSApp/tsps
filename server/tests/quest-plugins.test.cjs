@@ -21751,7 +21751,7 @@ test('RFD Mother takes the shared Gelatinnoth Mother weaknesses and the final ro
   assert.equal(mother.refreshes(), 1);
   // The colours, weakness and attack are plugins/npcs/GelatinnothMother.plugin.js's, for every form.
   const GelatinnothMother = require('../plugins/npcs/GelatinnothMother.plugin');
-  GelatinnothMother.register({ core: api.core, registerNpcCombatMethodProvider() {}, onNpcHitModify() {} });
+  GelatinnothMother.register({ core: api.core, registerNpcCombatMethodProvider() {}, onNpcHitModify() {}, onPlayerDealtDamage() {} });
   const { enforceWeakness: handleMotherHit, changeColour } = GelatinnothMother._test;
   t.mock.method(api.core.TaskManager, 'submit', () => {}); // her cycle is driven by changeColour here
   const makeHit = (type, accurate = true, spell = null) => {

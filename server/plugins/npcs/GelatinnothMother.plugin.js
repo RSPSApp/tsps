@@ -19,6 +19,15 @@
  * ranged 18343 (hue 17, green). The attack plays horror_dagannoth_rangeattack (1343) with the
  * gelatinoth_ranged projectile (spotanim 599).
  *
+ * Captures: rsprox.net/api/search (2026-12-08) finds no recording with any of the 18 form ids (NPC
+ * 4884-4889, 6373-6378, 6312-6317) or the message "Gelatinnoth"/"Mother turns"; the text "Gelatinnoth"
+ * appears only in 224/01512, a Practice dream (the boss list), not a fight. So the Wiki is the source.
+ *
+ * Hits that are not her weakness are zeroed as a player's hit is queued (onPlayerDealtDamage), before
+ * CombatFactory.addPendingHit pays its XP, and again as any hit lands, at the "base" stage, before
+ * ordinary hooks such as the Nightmare Zone's Recurrent damage read the damage. A hit queued in her
+ * weakness that lands after she changes colour does nothing, but its XP was paid when it was queued.
+ *
  * Not documented, so not modelled: the projectile's exact timing (the legacy magic shape here),
  * the hard mode's early colour change after "high damage", and the colour-change message's exact
  * wording (the Nightmare Zone patch notes of 12 September 2013 confirm there is one).
@@ -100,13 +109,23 @@ function weaknessOf(hit) {
   return spellElements.get(Number(hit.getSpell?.()?.spellId?.())) ?? null;
 }
 
-/** Hits of any other style than her colour's weakness do no damage. */
+/**
+ * Hits of any other style than her colour's weakness do no damage. It runs twice: as a player's hit
+ * is queued (blockQueuedHit), before CombatFactory pays its XP, so a blocked hit gives none; and as
+ * any hit lands, at the "base" stage, so a hit already on its way when she changes colour does
+ * nothing either, and ordinary hooks such as the Nightmare Zone's Recurrent damage read the 0.
+ */
 function enforceWeakness({ npc, hit }) {
   const phase = phaseOf(npc);
   if (phase < 0 || !hit) return;
   startCycle(npc);
   if (weaknessOf(hit) === PHASES[phase].weakness) return;
   hit.setTotalDamage(0);
+}
+
+/** onPlayerDealtDamage: a player's hit on her, as it is queued. */
+function blockQueuedHit({ target, hit }) {
+  if (target?.isNpc?.()) enforceWeakness({ npc: target, hit });
 }
 
 /** Who hears of a colour change: her owner (the quest), else the player she is fighting. */
@@ -198,7 +217,8 @@ module.exports = {
   register(pluginApi) {
     api = pluginApi;
     pluginApi.registerNpcCombatMethodProvider(allIds(), method(), { singleton: false });
-    pluginApi.onNpcHitModify(enforceWeakness);
+    pluginApi.onPlayerDealtDamage(blockQueuedHit);
+    pluginApi.onNpcHitModify(enforceWeakness, { stage: "base" });
   },
-  _test: { PHASES, families, phaseOf, weaknessOf, enforceWeakness, changeColour, startCycle, cycles, method },
+  _test: { PHASES, families, phaseOf, weaknessOf, enforceWeakness, blockQueuedHit, changeColour, startCycle, cycles, method },
 };

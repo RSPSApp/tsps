@@ -7,13 +7,18 @@ import {
     DEVICE_OPTION_BACKGROUND_FPS,
     DEVICE_OPTION_FOREGROUND_FPS,
     DEVICE_OPTION_VIEW_DISTANCE,
+    chooseViewDistance,
     forgetSavedLoginDefaults,
     viewDistanceChosen,
 } from "../game/settings/allSettingsClient";
+import { PerformanceConfig } from "../game/performance/PerformanceConfig";
+import { initPerformancePolicy, refreshPerformancePolicy } from "../game/performance/PerformancePolicy";
+import { GpuConfig } from "../game/plugins/gpu/GpuConfig";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { VarManager } from "../rs/config/vartype/VarManager";
 import { Cs2Vm } from "../rs/cs2/Cs2Vm";
+import { ConfigManager } from "../runelite/client/config/ConfigManager";
 import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-util";
 
 // The login script's display defaults are not the player's choices (#7510 saved them as such).
@@ -117,6 +122,35 @@ function client() {
     assert.deepEqual(seed("25", "25", "90"), { [GPU]: "90" }, "a distance set since then stays");
     assert.deepEqual(seed("60", "60", "60"), { [PERFORMANCE]: "60", [GPU]: "60" }, "a slider choice stays");
     assert.deepEqual(seed(undefined, "25", "25"), { [PERFORMANCE]: "25", [GPU]: "25" }, "a 25 the login script did not write stays");
+}
+
+// A slider choice after a reload: the distance drawn is the distance that can be clicked, and the
+// GPU plugin's own distance is kept.
+{
+    (globalThis as any).self = globalThis; // PicoGL expects it when SceneRaycaster loads
+    const { SceneRaycaster } = require("../game/scene/SceneRaycaster");
+    const { resolveWebGPURenderDistance } = require("../render/webgpu/frameConfig");
+    const config = new ConfigManager();
+    initPerformancePolicy(config);
+    config.setConfigValue(GpuConfig, "drawDistance", 90);
+    chooseViewDistance(config, 60);
+    assert.equal(config.getConfig(PerformanceConfig).drawDistance(), 60);
+    assert.equal(config.getConfig(GpuConfig).drawDistance(), 90, "the GPU plugin's distance is not overwritten");
+
+    let hd = false;
+    const osrsClient = { renderDistance: 25, clientPlugins: { gpuSettings: () => undefined, hdEnabled: () => hd } };
+    const raycaster = new SceneRaycaster({}, osrsClient);
+    const clickable = () => raycaster.drawDistance();
+    const drawn = () => resolveWebGPURenderDistance({ osrsClient });
+    assert.deepEqual([drawn(), clickable()], [60, 60]);
+    config.setConfigValue(PerformanceConfig, "drawDistance", 150);
+    refreshPerformancePolicy();
+    assert.deepEqual([drawn(), clickable()], [90, 90], "90 at most without 117 HD");
+    hd = true;
+    assert.deepEqual([drawn(), clickable()], [150, 150]);
+    config.setConfigValue(PerformanceConfig, "drawDistance", 0);
+    refreshPerformancePolicy();
+    assert.deepEqual([drawn(), clickable()], [25, 25], "0 goes back to the client's own distance");
 }
 
 log("login display defaults: ok");

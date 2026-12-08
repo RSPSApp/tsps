@@ -1,8 +1,5 @@
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
 import { toggleDisplayFps } from "./performance/DisplayFps";
-import { PerformanceConfig } from "./performance/PerformanceConfig";
-import { refreshPerformancePolicy } from "./performance/PerformancePolicy";
-import { GpuConfig } from "./plugins/gpu/GpuConfig";
 import {
     DEFAULT_BACKGROUND_FPS,
     DEFAULT_FOREGROUND_FPS,
@@ -12,6 +9,7 @@ import {
     DEVICE_OPTION_FULLSCREEN,
     DEVICE_OPTION_VIEW_DISTANCE,
     GAME_OPTION_LONG_PRESS,
+    chooseViewDistance,
     foregroundFpsCap,
     forgetSavedLoginDefaults,
     fullscreenChange,
@@ -24,7 +22,6 @@ import {
     saveBackgroundFps,
     saveForegroundFps,
     viewDistanceChosen,
-    viewDistanceTiles,
 } from "./settings/allSettingsClient";
 import { GearTextureLoader } from "../custom/items/GearTextureLoader";
 import { subscribePluginMessages } from '../network/serverConnection/domain/pluginMessages';
@@ -2553,7 +2550,9 @@ export class OsrsClient {
                         self.applyForegroundFps(storedValue);
                         break;
                     case DEVICE_OPTION_VIEW_DISTANCE:
-                        if (viewDistanceChosen(self.cs2Vm.runningScriptIds())) self.applyViewDistance(storedValue);
+                        if (viewDistanceChosen(self.cs2Vm.runningScriptIds())) {
+                            chooseViewDistance(self.runeLite.configManager, storedValue);
+                        }
                         break;
                     case DEVICE_OPTION_AFK_MINUTES:
                         self.inputManager.setIdleLogoutMinutes(storedValue);
@@ -5106,23 +5105,6 @@ export class OsrsClient {
         if (cap === null) return;
         this.backgroundFpsLimit = cap;
         saveBackgroundFps(value);
-    }
-
-    /** The view distance slider was clicked, 25 to 90 tiles. The Performance config keeps the choice. */
-    applyViewDistance(value: number): void {
-        const tiles = viewDistanceTiles(value);
-        if (tiles === null) return;
-        this.renderDistance = tiles;
-        this.lodDistance = deriveLodDistanceFromRenderDistance(tiles);
-        this.mapRadius = deriveMapRadiusFromRenderDistance(tiles);
-        this.applyMobileMapCacheBudget();
-        try {
-            this.runeLite.configManager.setConfigValue(PerformanceConfig, "drawDistance", tiles);
-            this.runeLite.configManager.setConfigValue(GpuConfig, "drawDistance", tiles);
-            refreshPerformancePolicy();
-        } catch (error) {
-            console.log("[OsrsClient] Failed to apply view distance", { error, tiles });
-        }
     }
 
     /** Saved All Settings values, applied once the renderer and the performance config exist. */

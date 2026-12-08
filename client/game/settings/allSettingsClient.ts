@@ -1,3 +1,7 @@
+import type { ConfigManager } from "../../runelite/client/config/ConfigManager";
+import { PerformanceConfig } from "../performance/PerformanceConfig";
+import { refreshPerformancePolicy } from "../performance/PerformancePolicy";
+
 /**
  * All Settings rows whose cache scripts already store a value the client was not applying.
  *
@@ -132,6 +136,14 @@ export function afkLogoutMinutes(value: number): number {
 /** Whether a click on the view distance slider is among the running scripts (outermost first). */
 export function viewDistanceChosen(runningScripts: readonly number[]): boolean {
     return runningScripts.some((id) => VIEW_DISTANCE_CLICK_SCRIPTS.has(id));
+}
+
+/** Keeps a slider choice as the Performance draw distance, which wins over the GPU and HD ones. */
+export function chooseViewDistance(configManager: ConfigManager, value: number): void {
+    const tiles = viewDistanceTiles(value);
+    if (tiles === null) return;
+    configManager.setConfigValue(PerformanceConfig, "drawDistance", tiles);
+    refreshPerformancePolicy();
 }
 
 export function loadSavedForegroundFps(): number {

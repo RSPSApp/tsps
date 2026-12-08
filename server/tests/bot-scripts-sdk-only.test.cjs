@@ -43,6 +43,20 @@ test("bot scripts require only other bot scripts, the SDK and Node built-ins", (
   assert.deepEqual(offenders, []);
 });
 
+test("the SDK stands alone: nothing in plugins/sdk requires the bots plugin", () => {
+  const BOTS = path.join(SERVER, "plugins", "bots");
+  const offenders = [];
+  for (const file of filesUnder(SDK)) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const match of source.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g)) {
+      if (!match[1].startsWith(".")) continue;
+      const target = path.resolve(path.dirname(file), match[1]);
+      if (target === BOTS || target.startsWith(BOTS + path.sep)) offenders.push(`${path.relative(SERVER, file)}: ${match[1]}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
 function fakeCore(player) {
   return { World: { getPlayerByName: () => player } };
 }
@@ -65,6 +79,8 @@ test("the bot-script runtime's SDK has sdk.server; a real player's never does", 
 
 test("the MCP's SDKs (sdk:create, execute_code) cannot ask for sdk.server", () => {
   const plugin = require("../plugins/sdk/PlayerSdk.plugin");
+  // A stand-in object index: this fake server has no regions or cache to index.
+  require("../plugins/sdk/ObjectIndex.PlayerSdk").setObjectIndex({});
   const handlers = new Map();
   const api = {
     core: fakeCore(botPlayer),

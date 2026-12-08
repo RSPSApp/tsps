@@ -1,12 +1,9 @@
 "use strict";
 
-const { ObjectIds } = require("../../../src/main/typescript/elvarg/util/IdEnums");
-const {
-  ObjectDefinition,
-} = require("../../../src/main/typescript/elvarg/game/definition/ObjectDefinition");
+const { core } = require("./Core.PlayerSdk");
 
 const BANK_BOOTH_IDS = new Set(
-  Object.entries(ObjectIds)
+  Object.entries(core().ObjectIdentifiers)
     .filter(
       ([name, id]) =>
         typeof name === "string" &&
@@ -31,7 +28,7 @@ function isUsableBankBooth(objectId) {
   if (cached !== undefined) {
     return cached;
   }
-  const interactions = ObjectDefinition.forId(objectId)?.getInteractions?.() ?? null;
+  const interactions = core().ObjectDefinition.forId(objectId)?.getInteractions?.() ?? null;
   const usable =
     Array.isArray(interactions) &&
     interactions.some((action) => action === "Bank" || action === "Use");

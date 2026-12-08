@@ -9,7 +9,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 
 require("../dist/Server").Server.installProductionPathResolver();
-const { createTraversalAssist } = require("../plugins/bots/lib/TraversalAssist.PlayerBots");
+const { createObjectIndex } = require("../plugins/sdk/ObjectIndex.PlayerSdk");
 
 const TRACKED = 2;
 const REGION = 12850;
@@ -36,7 +36,7 @@ function scanWith(t, chunks) {
     }),
     log() {},
   };
-  const index = createTraversalAssist(api, { objectIds: [TRACKED], cachePath: file });
+  const index = createObjectIndex(api, { objectIds: [TRACKED], cachePath: file });
   assert.equal(index.initializePersistentIndex({ forceRescan: true }), true, "the scan ran");
   return fs.readFileSync(file, "utf8").replace(/"t":\d+,/, "");
 }

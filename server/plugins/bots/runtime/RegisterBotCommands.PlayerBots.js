@@ -3,7 +3,7 @@ const { botNameProblem } = require("../lib/BotNames.PlayerBots");
 const { FriendsChatManager } = require("../../interface/FriendsChatManager");
 const { isPvpOnlyBotState } = require("../scripts/BotState.PlayerBots");
 const { ATTR_RECRUIT_OWNER_USERNAME } = require("./RecruitConstants.PlayerBots");
-const { peekMovementRequest } = require("../behaviours/navigation/Navigation.PlayerBots");
+const { peekMovementRequest } = require("../../sdk/Movement.PlayerSdk");
 const {
   startActivity,
   startBrainRoam,

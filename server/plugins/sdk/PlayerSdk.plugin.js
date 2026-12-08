@@ -7,6 +7,8 @@ const Runner = require("./Runner.PlayerSdk");
 const Scripts = require("./Script.PlayerSdk");
 const { startScript, scriptRoutine, scriptAction } = require("./ScriptRuntime.PlayerSdk");
 const ServerFacts = require("./Server.PlayerSdk");
+const { bindCoreApi } = require("./Core.PlayerSdk");
+const { startObjectIndex } = require("./ObjectIndex.PlayerSdk");
 
 // The player SDK (docs/player-sdk.md): `sdk` (BotSDK) reads what one player's client shows and
 // sends the clicks a client sends; `bot` (BotActions) builds whole actions from them. The agent
@@ -20,6 +22,7 @@ let pluginApi = null;
 
 function bindApi(api) {
   pluginApi = api;
+  bindCoreApi(api.core);
   ClientView.setCore(api.core);
   ServerFacts.bindCore(api.core, {
     areaManager: () => api.getAreaManager(), serverPerf: () => api.getServerPerf(), onCustomEvent: api.onCustomEvent,
@@ -116,6 +119,8 @@ module.exports = {
   createSdk,
   register(api) {
     bindApi(api);
+    // The bots' world map of trees, rocks, booths and the ditch (sdk.server's object search).
+    startObjectIndex(api);
     api.onCustomEvent("sdk:create", answerCreate);
     api.onCustomEvent("sdk:run", answerRun);
     api.onCustomEvent("sdk:status", answerStatus);

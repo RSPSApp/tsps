@@ -21,7 +21,7 @@ const {
 } = require("../brain/PlayerAttackReaction.PlayerBots");
 const {
   randomInRange,
-} = require("../behaviours/navigation/Navigation.PlayerBots");
+} = require("../../sdk/Movement.PlayerSdk");
 const {
   initBotDeathLootCoreAccess,
   clearBotDeathLootPlan,

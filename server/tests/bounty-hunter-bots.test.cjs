@@ -310,7 +310,7 @@ test('Bounty Hunter retreat uses remaining food, commits to a real exit and logs
   const { PvpDefensiveActionNode } = require('../plugins/bots/scripts/pvp/PvpDefensiveActionNode.PlayerBots');
   const { PvpController } = require('../plugins/bots/scripts/pvp/PvpController.PlayerBots');
   const { EatFoodActionNode } = require('../plugins/bots/scripts/pvp/EatFoodActionNode.PlayerBots');
-  const { peekMovementRequest, clearMovementRequest, dispatchMovementRequest } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+  const { peekMovementRequest, clearMovementRequest, dispatchMovementRequest } = require('../plugins/sdk/Movement.PlayerSdk');
   const bh = require('../plugins/minigames/bountyhunter/State.BountyHunter');
   const runtime = { botStatesByName: new Map() };
   const api = PluginManager.createApi('BountyHunterRetreatRegression');

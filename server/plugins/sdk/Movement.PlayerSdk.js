@@ -1,7 +1,11 @@
-const { Flag } = require("../../../../src/main/typescript/elvarg/game/model/Flag");
-const { PathFinder } = require("../../../../src/main/typescript/elvarg/game/model/movement/path/PathFinder");
-const { isOutsideWildernessHotspots } = require("../../scripts/pvp/WildernessHotspotRegistry.PlayerBots");
-const { nextWaypoint } = require("./LongRoutes.PlayerBots");
+"use strict";
+
+// Bot-only movement requests: a bot asks for a walk to a tile, and its next turns walk it there in
+// route segments (long walks follow a planned route past fences and rivers). sdk.server's
+// queueRoute, requestMove, pendingMove and clearMove are this module.
+
+const { core } = require("./Core.PlayerSdk");
+const { nextWaypoint } = require("./LongRoutes.PlayerSdk");
 
 const MAX_ROUTE_SEGMENT_TILES = 24;
 // Objects farther than this are approached in segments; see approachObject.
@@ -16,8 +20,8 @@ const UNREACHABLE_SEGMENT_COOLDOWN_MAX_MS = 12000;
 const UNREACHABLE_SEGMENT_TTL_MS = 30000;
 const UNREACHABLE_SEGMENT_MAX_TRACKED = 24;
 const MOVEMENT_REQUEST_REFRESH_GRACE_MS = 250;
+// The Wilderness ditch's own rows: never a walk target (a bot crosses the ditch by jumping it).
 const FORBIDDEN_TARGET_Y = new Set([3521, 3522]);
-const PVP_ONLY_NON_WILD_STRIP_Y = new Set([3523, 3524]);
 const pendingMovementByPlayer = new WeakMap();
 const unreachableSegmentsByPlayer = new WeakMap();
 const pathBlockedLogStateByUsername = new Map();
@@ -63,16 +67,26 @@ function segmentKey(x, y, z) {
   return `${x},${y},${z}`;
 }
 
-function isPvpOnlyState(state) {
-  const modes = state?.autonomy?.allowedAutonomousModes;
-  return (
-    Array.isArray(modes) &&
-    modes.length === 1 &&
-    modes[0] === "pvp"
-  );
+/**
+ * Movement rules a bot behaviour adds (the PvP bots' keep-out areas), applied to requests made with
+ * a bot state they restrict:
+ * - `restricted(state)`: whether requests with this bot state follow the rules;
+ * - `rows`: tile rows (y) a restricted request never targets;
+ * - `stepCheck(state)`: a test every tile of a restricted walk must pass, or null for none.
+ */
+let rules = null;
+
+/** Sets the movement rules (null: none). */
+function setMovementRules(next) {
+  rules = next ?? null;
 }
 
-function isForbiddenTargetY(y, pvpOnly = false) {
+/** Whether a request made with this bot state follows the movement rules. */
+function isRestricted(state) {
+  return rules?.restricted?.(state) === true;
+}
+
+function isForbiddenTargetY(y, restricted = false) {
   if (!Number.isFinite(y)) {
     return false;
   }
@@ -80,13 +94,13 @@ function isForbiddenTargetY(y, pvpOnly = false) {
   if (FORBIDDEN_TARGET_Y.has(normalizedY)) {
     return true;
   }
-  return pvpOnly === true && PVP_ONLY_NON_WILD_STRIP_Y.has(normalizedY);
+  return restricted === true && rules?.rows?.has(normalizedY) === true;
 }
 
-function sanitizeTargetTile(player, pvpOnly, targetX, targetY) {
+function sanitizeTargetTile(player, restricted, targetX, targetY) {
   const safeX = Math.floor(targetX);
   const y = Math.floor(targetY);
-  if (!isForbiddenTargetY(y, pvpOnly)) {
+  if (!isForbiddenTargetY(y, restricted)) {
     return { x: safeX, y };
   }
   const currentY = player?.getLocation?.()?.getY?.();
@@ -128,134 +142,25 @@ function isAtTarget(player, target) {
   );
 }
 
-function chooseNextTarget(player, state, botWalkRadius, options = {}) {
-  if (!player || !state?.home) {
-    return null;
-  }
-
-  const roamBounds = options?.bounds ?? null;
-  const homeX = state.home.x;
-  const homeY = state.home.y;
-  const homeZ =
-    Number.isFinite(roamBounds?.z) ? roamBounds.z : state.home.z ?? player.getLocation().getZ();
-  const currentX = player.getLocation().getX();
-  const currentY = player.getLocation().getY();
-  const previousTarget = state.roaming?.target;
-  const pvpOnly = isPvpOnlyState(state);
-  const acceptTarget = (target) =>
-    (typeof options.acceptTarget !== "function" || options.acceptTarget(target) === true) &&
-    (!pvpOnly || !!state?.pvp?.hotspotId || isOutsideWildernessHotspots(target));
-  const radiusSq = botWalkRadius * botWalkRadius;
-  const maxAttempts = 24;
-
-  if (roamBounds) {
-    const minX = Math.floor(roamBounds.minX);
-    const maxX = Math.floor(roamBounds.maxX);
-    const minY = Math.floor(roamBounds.minY);
-    const maxY = Math.floor(roamBounds.maxY);
-    if (maxX >= minX && maxY >= minY) {
-      for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        const targetX = randomInRange(minX, maxX);
-        const targetY = randomInRange(minY, maxY);
-        if (isForbiddenTargetY(targetY, pvpOnly)) {
-          continue;
-        }
-        if (targetX === currentX && targetY === currentY) {
-          continue;
-        }
-        if (
-          previousTarget &&
-          targetX === previousTarget.x &&
-          targetY === previousTarget.y &&
-          attempt < maxAttempts - 1
-        ) {
-          continue;
-        }
-        const candidate = { x: targetX, y: targetY, z: homeZ };
-        if (acceptTarget && acceptTarget(candidate) !== true) {
-          continue;
-        }
-        return candidate;
-      }
-    }
-  }
-
-  // Keep roaming local to each bot's home tile; ditch crossing remains organic
-  // and is only triggered by path-blocked handling when a route is obstructed.
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const dx = randomInRange(-botWalkRadius, botWalkRadius);
-    const dy = randomInRange(-botWalkRadius, botWalkRadius);
-    if (dx * dx + dy * dy > radiusSq) {
-      continue;
-    }
-
-    const targetX = homeX + dx;
-    const targetY = homeY + dy;
-    if (isForbiddenTargetY(targetY, pvpOnly)) {
-      continue;
-    }
-    if (targetX === currentX && targetY === currentY) {
-      continue;
-    }
-    if (
-      previousTarget &&
-      targetX === previousTarget.x &&
-      targetY === previousTarget.y &&
-      attempt < maxAttempts - 1
-    ) {
-      continue;
-    }
-    const candidate = { x: targetX, y: targetY, z: homeZ };
-    if (acceptTarget && acceptTarget(candidate) !== true) {
-      continue;
-    }
-    return candidate;
-  }
-
-  const fallbackTargets = [
-    [homeX + botWalkRadius, homeY],
-    [homeX - botWalkRadius, homeY],
-    [homeX, homeY + botWalkRadius],
-    [homeX, homeY - botWalkRadius],
-    [homeX, homeY],
-  ];
-
-  for (const [targetX, targetY] of fallbackTargets) {
-    if (isForbiddenTargetY(targetY, pvpOnly)) {
-      continue;
-    }
-    if (targetX === currentX && targetY === currentY) {
-      continue;
-    }
-    const candidate = { x: targetX, y: targetY, z: homeZ };
-    if (acceptTarget && acceptTarget(candidate) !== true) {
-      continue;
-    }
-    return candidate;
-  }
-
-  return null;
-}
-
 function calculateStrictWalkRoute(player, targetX, targetY) {
   // Bot ditch traversal depends on `path_blocked` events. The default walk route
   // uses basic fallback and can stop near the target instead of reporting blocked.
-  return PathFinder.calculateRoute(player, 0, targetX, targetY, 0, 0, 0, 0, false);
+  return core().PathFinder.calculateRoute(player, 0, targetX, targetY, 0, 0, 0, 0, false);
 }
 
 function calculateWalkRoute(player, targetX, targetY) {
-  return PathFinder.calculateRoute(player, 0, targetX, targetY, 0, 0, 0, 0, true);
+  return core().PathFinder.calculateRoute(player, 0, targetX, targetY, 0, 0, 0, 0, true);
 }
 
 function resolveSegmentTarget(
   player,
-  pvpOnly,
+  restricted,
   targetX,
   targetY,
   maxRouteSegmentTiles = MAX_ROUTE_SEGMENT_TILES
 ) {
   if (!player) {
-    return sanitizeTargetTile(player, pvpOnly, targetX, targetY);
+    return sanitizeTargetTile(player, restricted, targetX, targetY);
   }
   const maxSegmentTiles = Math.max(1, Math.floor(maxRouteSegmentTiles));
   const loc = player.getLocation();
@@ -265,7 +170,7 @@ function resolveSegmentTarget(
   const dy = targetY - currentY;
   const chebyshevDistance = Math.max(Math.abs(dx), Math.abs(dy));
   if (chebyshevDistance <= maxSegmentTiles) {
-    return sanitizeTargetTile(player, pvpOnly, targetX, targetY);
+    return sanitizeTargetTile(player, restricted, targetX, targetY);
   }
 
   const ratio = maxSegmentTiles / chebyshevDistance;
@@ -279,7 +184,7 @@ function resolveSegmentTarget(
     segmentY += Math.sign(dy);
   }
 
-  return sanitizeTargetTile(player, pvpOnly, segmentX, segmentY);
+  return sanitizeTargetTile(player, restricted, segmentX, segmentY);
 }
 
 function queueRouteAndFlagAppearance(player, targetX, targetY, options = {}) {
@@ -295,8 +200,8 @@ function requestMovement(player, targetX, targetY, options = {}) {
   }
   const loc = player.getLocation?.();
   const z = Number.isFinite(options.z) ? Math.floor(options.z) : loc?.getZ?.();
-  const pvpOnly = isPvpOnlyState(options.state ?? null);
-  const target = sanitizeTargetTile(player, pvpOnly, targetX, targetY);
+  const restricted = isRestricted(options.state ?? null);
+  const target = sanitizeTargetTile(player, restricted, targetX, targetY);
   const requestedAtMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
   const maxRouteSegmentTiles =
     Number.isFinite(options.maxRouteSegmentTiles) &&
@@ -314,7 +219,7 @@ function requestMovement(player, targetX, targetY, options = {}) {
     existing.x === target.x &&
     existing.y === target.y &&
     existing.z === (Number.isFinite(z) ? z : null) &&
-    existing.pvpOnly === pvpOnly &&
+    existing.restricted === restricted &&
     existing.basicPather === basicPather &&
     existing.maxRouteSegmentTiles === maxRouteSegmentTiles
   ) {
@@ -347,7 +252,7 @@ function requestMovement(player, targetX, targetY, options = {}) {
     requestedAtMs,
     maxRouteSegmentTiles,
     basicPather,
-    pvpOnly,
+    restricted,
     state: options.state,
     nextDispatchAtMs,
     noPathAttempts: 0,
@@ -421,7 +326,7 @@ function dispatchMovementRequest(player, request, state = request?.state) {
   const waypoint = nextWaypoint(player, target, nowMs);
   const segmentTarget = resolveSegmentTarget(
     player,
-    request.pvpOnly === true,
+    request.restricted === true,
     waypoint?.x ?? target.x,
     waypoint?.y ?? target.y,
     request.maxRouteSegmentTiles
@@ -459,7 +364,8 @@ function dispatchMovementRequest(player, request, state = request?.state) {
     request.basicPather === true
       ? calculateWalkRoute(player, segmentTarget.x, segmentTarget.y)
       : calculateStrictWalkRoute(player, segmentTarget.x, segmentTarget.y);
-  if (isPvpOnlyState(state) && !state?.pvp?.hotspotId) {
+  const stepAllowed = isRestricted(state) ? rules.stepCheck?.(state) ?? null : null;
+  if (stepAllowed) {
     // Check intermediate tiles too: the queue can contain distant checkpoints.
     const queue = player.getMovementQueue();
     let x = player.getLocation().getX();
@@ -469,7 +375,7 @@ function dispatchMovementRequest(player, request, state = request?.state) {
       while (x !== destination.getX() || y !== destination.getY()) {
         x += Math.sign(destination.getX() - x);
         y += Math.sign(destination.getY() - y);
-        if (!isOutsideWildernessHotspots({ x, y, z: destination.getZ() })) {
+        if (!stepAllowed({ x, y, z: destination.getZ() })) {
           queue.reset();
           steps = 0;
           if (state.roaming) state.roaming.target = null;
@@ -511,7 +417,7 @@ function dispatchMovementRequest(player, request, state = request?.state) {
     if (unreachableTracker) {
       unreachableTracker.delete(segmentKey(segmentTarget.x, segmentTarget.y, segmentZ));
     }
-    player.getUpdateFlag().flag(Flag.APPEARANCE);
+    player.getUpdateFlag().flag(core().Flag.APPEARANCE);
   } else {
     const currentSegmentKey = segmentKey(segmentTarget.x, segmentTarget.y, segmentZ);
     const attempts = Math.max(0, Number(request.noPathAttempts ?? 0)) + 1;
@@ -579,10 +485,12 @@ module.exports = {
   approachBlockedObject,
   approachObject,
   calculateStrictWalkRoute,
-  chooseNextTarget,
   clearMovementRequest,
   dispatchMovementRequest,
   isAtTarget,
+  isForbiddenTargetY,
+  isRestricted,
+  setMovementRules,
   peekMovementRequest,
   queueRouteAndFlagAppearance,
   randomInRange,

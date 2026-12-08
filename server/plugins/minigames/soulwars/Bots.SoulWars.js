@@ -24,7 +24,7 @@ const { applyGeneratedPvpLoadout } = require("../../bots/scripts/pvp/PvpLoadoutP
 const { buildRoamingPvpMetadata } = require("../../bots/scripts/pvp/PvpAssignment.PlayerBots");
 const { isFoodItem } = require("../../items/Food.plugin");
 const Roster = require("./Roster.SoulWars");
-const { planRoute } = require("../../bots/behaviours/navigation/LongRoutePlanner.PlayerBots");
+const { planRoute } = require("../../sdk/LongRoutePlanner.PlayerSdk");
 
 const SEED_BOTS_CONFIG = "SoulWars:seedBots";
 const BOT_ATTRIBUTE = "soul-wars:bot";

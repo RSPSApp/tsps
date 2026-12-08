@@ -1,6 +1,6 @@
 const fs = require("fs");
 const path = require("path");
-const { MapObjects } = require("../../../src/main/typescript/elvarg/game/entity/impl/object/MapObjects");
+const { core } = require("./Core.PlayerSdk");
 
 // Bump when the dump shape or its inputs change; older dumps are rescanned.
 const INDEX_FORMAT_VERSION = 2;
@@ -44,8 +44,18 @@ function distanceSquared(aX, aY, bX, bY) {
   return dx * dx + dy * dy;
 }
 
-function createTraversalAssist(api, options = {}) {
+/**
+ * The world's object index: where every tracked object id stands, region by region, over the
+ * whole map (loaded or not), so a far tree, rock or bank booth is found without loading its
+ * region. `api` is a plugin API (getRegionManager, core, log, onRegionLoaded).
+ */
+// Tracked seed, read only; a rebuild is written to the untracked runtime file under data/saves.
+const DEFAULT_SEED_PATH = path.join(__dirname, "data", "object-index.json");
+const DEFAULT_CACHE_PATH = path.join(__dirname, "..", "..", "data", "saves", "bot-object-index.json");
+
+function createObjectIndex(api, options = {}) {
   const RegionManager = api.getRegionManager();
+  const MapObjects = (api.core ?? core()).MapObjects;
   const trackedObjectIds = new Set(options.objectIds ?? []);
   const objectsByRegion = new Map();
   const cacheTarget = readCacheTarget();
@@ -55,11 +65,10 @@ function createTraversalAssist(api, options = {}) {
   // The tracked dump is a read-only seed: a rebuild goes to the untracked runtime file, so a live
   // checkout never has local edits to a tracked file (they block the deploy's fast-forward).
   const persistentIndexPath =
-    options.cachePath ??
-    path.join(__dirname, "..", "..", "..", "data", "saves", "bot-object-index.json");
+    options.cachePath ?? DEFAULT_CACHE_PATH;
   const seedIndexPath =
     options.seedPath === undefined
-      ? path.join(__dirname, "..", "data", "object-index.json")
+      ? DEFAULT_SEED_PATH
       : options.seedPath;
 
   /** Sorted id list: a dump built for a different set of tracked kinds is rejected. */
@@ -273,7 +282,7 @@ function createTraversalAssist(api, options = {}) {
     }
     if (region.isLoaded?.()) return scanLoadedRegion(regionId);
     // A stale index must not populate the live world with every map's objects and collision grids.
-    const template = api.core.readTemplateRegion(regionId);
+    const template = (api.core ?? core()).readTemplateRegion(regionId);
     if (!template) return 0;
     let matches = 0;
     for (const chunk of template.chunks) {
@@ -796,6 +805,44 @@ function createTraversalAssist(api, options = {}) {
   };
 }
 
+// The SDK's own index, shared by everything that searches the world's objects (bot scripts through
+// sdk.server, the bots plugin, the MCP).
+let shared = null;
+
+/**
+ * Starts the shared index with the PlayerSdk plugin's API: it tracks the object catalog's trees,
+ * rocks, ranges and furnaces, the bank booths and the Wilderness ditch, and loads its dump (or
+ * scans once regions are up).
+ */
+function startObjectIndex(api) {
+  if (shared) return shared;
+  const { listCatalogObjectIds } = require("./ObjectCatalog.PlayerSdk");
+  const { BANK_BOOTH_IDS } = require("./BankBooths.PlayerSdk");
+  shared = createObjectIndex(api, {
+    objectIds: [api.core.ObjectIdentifiers.WILDERNESS_DITCH, ...listCatalogObjectIds(), ...BANK_BOOTH_IDS],
+  });
+  // A valid dump loads here, before regions load; a missing/stale one is scanned and
+  // rewritten once core startup has initialized regions.
+  shared.initializePersistentIndex();
+  shared.schedulePersistentIndexInitialization(0);
+  return shared;
+}
+
+/** The shared object index (null until the PlayerSdk plugin has started it). */
+function objectIndex() {
+  return shared;
+}
+
+/** Tests: use this index as the shared one (null clears it). */
+function setObjectIndex(index) {
+  shared = index ?? null;
+}
+
 module.exports = {
-  createTraversalAssist,
+  DEFAULT_SEED_PATH,
+  DEFAULT_CACHE_PATH,
+  createObjectIndex,
+  startObjectIndex,
+  objectIndex,
+  setObjectIndex,
 };

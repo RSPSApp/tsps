@@ -1,6 +1,6 @@
 "use strict";
 
-const { planRoute } = require("../../bots/behaviours/navigation/LongRoutePlanner.PlayerBots");
+const { planRoute } = require("../../sdk/LongRoutePlanner.PlayerSdk");
 
 let core;
 let game;

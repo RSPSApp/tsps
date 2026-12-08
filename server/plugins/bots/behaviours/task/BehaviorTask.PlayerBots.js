@@ -6,10 +6,10 @@ const {
   CanAttackResponse,
 } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
 const {
-  chooseNextTarget,
   peekMovementRequest,
   randomInRange,
-} = require("../navigation/Navigation.PlayerBots");
+} = require("../../../sdk/Movement.PlayerSdk");
+const { chooseNextTarget } = require("../navigation/Roaming.PlayerBots");
 const {
   isPvpOnlyBotState,
   isTeleblocked,

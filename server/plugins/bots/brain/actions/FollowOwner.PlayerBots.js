@@ -16,7 +16,7 @@ const {
 const { startBrainRoam, startReactivePvp } = require("../BrainActivities.PlayerBots");
 const { playerState } = require("../ActionState.PlayerBots");
 const { isTeleblocked } = require("../../scripts/BotState.PlayerBots");
-const { queueRouteAndFlagAppearance } = require("../../behaviours/navigation/Navigation.PlayerBots");
+const { queueRouteAndFlagAppearance } = require("../../../sdk/Movement.PlayerSdk");
 const {
   ATTR_RECRUIT_OWNER_USERNAME,
   ATTR_RECRUIT_RETURN_AFTER_DEATH_AT,

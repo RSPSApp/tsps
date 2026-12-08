@@ -1,3 +1,5 @@
+// The PvP keep-out rules for bot movement (MovementRules) apply wherever the engine runs.
+require("./MovementRules.PlayerBots");
 const PvpEffects = require("./PvpEffects.PlayerBots");
 const { server, data, randomInRange, tileDistance } = require("./Game.PlayerBots");
 const { PvpCombatExecutionNode } = require("./PvpCombatExecutionNode.PlayerBots");

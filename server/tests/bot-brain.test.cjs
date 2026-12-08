@@ -164,7 +164,7 @@ test('a failed activity is blocked, releases its slot and the brain picks the ne
 });
 
 test('an ended action takes its pending walk with it', () => {
-  const { requestMovement, peekMovementRequest } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+  const { requestMovement, peekMovementRequest } = require('../plugins/sdk/Movement.PlayerSdk');
   // A busy queue keeps the brain from dispatching the walk for real.
   const player = { ...fakePlayer('walker'), getMovementQueue: () => ({ size: () => 1 }) };
   let pendingAtMine = 'unset';
@@ -418,7 +418,7 @@ test('a fishing site whose planning is starved is taken after a short grace, not
 test('a site walk that produces no movement at all is dropped quickly', () => {
   const { createFishAction } = require('../plugins/bots/scripts/skilling/Fish.PlayerBots');
   const { peekMovementRequest: peek } =
-    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+    require('../plugins/sdk/Movement.PlayerSdk');
   const Fishing = require('../plugins/skills/Fishing.plugin');
   const real = { spotTools: Fishing.spotTools, isFishingActive: Fishing.isFishingActive };
   Fishing.spotTools = () => [{ tool: 'LOBSTER_POT', clickType: 1 }];
@@ -508,7 +508,7 @@ test('pvp seek index buckets nearby bots and tracks target caps within a tick', 
 test('with nothing in live range a gatherer walks to the nearest indexed object, else searches home', () => {
   const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+    require('../plugins/sdk/Movement.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
   // Swamp copper sits 70 tiles from the Lumbridge spawn: outside the live 3x3 search.
   // The nearer indexed rock has no route (the planner says so), the next one does.
@@ -660,7 +660,7 @@ test('a gather walk that produces no movement is dropped instead of retried fore
 test('an object behind a fence is walked at with brain movement, not clicked blindly', () => {
   const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+    require('../plugins/sdk/Movement.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
   const rock = { getId: () => 11361, getLocation: () => new Loc(3172, 3366, 0), getType: () => 10, getFace: () => 0 };
   let clicks = 0;
@@ -688,7 +688,7 @@ test('an object behind a fence is walked at with brain movement, not clicked bli
 
 test('a far spot the route planner cannot reach (an island) is never picked', () => {
   const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
-  const { clearMovementRequest: clear } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+  const { clearMovementRequest: clear } = require('../plugins/sdk/Movement.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
   const spots = [{ x: 3100, y: 3100, z: 0 }, { x: 3150, y: 3230, z: 0 }]; // Tutorial Island, then the mainland
   const world = skillingWorld({
@@ -712,7 +712,7 @@ test('a far spot the route planner cannot reach (an island) is never picked', ()
 test('gatherers claim their rock; a crowd moves on to the next spot instead of queueing', () => {
   const { createInteractObjectAction, CLAIMS } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+    require('../plugins/sdk/Movement.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
   CLAIMS.clear();
   const rock = { getId: () => 11161, getLocation: () => new Loc(3230, 3145, 0) };
@@ -738,7 +738,7 @@ test('gatherers claim their rock; a crowd moves on to the next spot instead of q
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'copper', option: 'Mine' }, world);
   const first = miner('first');
   const second = miner('second');
-  const { requestMovement } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+  const { requestMovement } = require('../plugins/sdk/Movement.PlayerSdk');
   requestMovement(first, 3308, 3015, { reason: 'brain_search_walk' }); // leftover far search walk
   a.update({ player: first, state: {}, nowMs: 1000, frame: { lastProgressAt: 0 } });
   assert.equal(CLAIMS.get('11161:3230:3145:0')?.bot, require('../plugins/sdk/Server.PlayerSdk').BotServer.handleOf(first), 'the first miner claims the rock');
@@ -755,7 +755,7 @@ test('gatherers claim their rock; a crowd moves on to the next spot instead of q
 
 test('a far walk that stalls makes only that bot try another spot', () => {
   const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
-  const { clearMovementRequest: clear } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+  const { clearMovementRequest: clear } = require('../plugins/sdk/Movement.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
   const spots = [{ x: 3285, y: 3361, z: 0 }, { x: 3300, y: 3290, z: 0 }];
   const world = skillingWorld({
@@ -812,7 +812,7 @@ test('choose re-rolls a weighted option each time and runs its actions in order'
 test('sellItems walks to the nearest general store keeper and sells through the shop', () => {
   const { createSellItemsAction } = require('../plugins/bots/scripts/skilling/SellItems.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+    require('../plugins/sdk/Movement.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
   const { BotServer } = require('../plugins/sdk/Server.PlayerSdk');
   // Lumbridge's general store keeper (shops.json): a general store by name.
@@ -859,7 +859,7 @@ test('a bank one bot cannot walk to is skipped by that bot only', () => {
   const { createBankAction } = require('../plugins/bots/scripts/skilling/Bank.PlayerBots');
   const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+    require('../plugins/sdk/Movement.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
   const boothId = 6083; // a bank booth id; no cache in tests, so give it its Bank option
   const realForId = ObjectDefinition.forId;
@@ -892,7 +892,7 @@ test('a nearby bank booth across a wall is approached by brain movement, not a f
   const { createBankAction } = require('../plugins/bots/scripts/skilling/Bank.PlayerBots');
   const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+    require('../plugins/sdk/Movement.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
   const boothId = 6083;
   const realForId = ObjectDefinition.forId;
@@ -928,7 +928,7 @@ test('a bank upstairs: the bot walks back down to its floor before the step ends
   const { createBankAction } = require('../plugins/bots/scripts/skilling/Bank.PlayerBots');
   const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+    require('../plugins/sdk/Movement.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
   const boothId = 18491;
   const realForId = ObjectDefinition.forId;
@@ -960,7 +960,7 @@ test('a firemaker on a tile that refuses fires (a bank floor) moves off it, and 
   const Firemaking = require('../plugins/skills/Firemaking.plugin');
   const { createLightFireAction } = require('../plugins/bots/scripts/skilling/LightFire.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+    require('../plugins/sdk/Movement.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
   const real = { ...Firemaking };
   // The bank tile the bot stands on refuses fires; the street outside does not.
@@ -1005,7 +1005,7 @@ test('a firemaker on a tile that refuses fires (a bank floor) moves off it, and 
 test('a gatherer commits to its far spot: no turning back halfway, and it waits on arrival', () => {
   const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+    require('../plugins/sdk/Movement.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
   let at = new Loc(3230, 3150, 0);
   const asked = [];
@@ -1047,7 +1047,7 @@ test('a gatherer commits to its far spot: no turning back halfway, and it waits 
 
 test('a long walk toward a far spot counts as progress for the brain', () => {
   const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
-  const { clearMovementRequest: clear } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+  const { clearMovementRequest: clear } = require('../plugins/sdk/Movement.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
   let at = new Loc(3150, 3307, 0);
   const world = skillingWorld({ objectSearch: { findCandidatesByIds: () => [], findNearestIndexedLocation: () => ({ x: 3285, y: 3361, z: 0 }) } });
@@ -1069,7 +1069,7 @@ test('a long walk toward a far spot counts as progress for the brain', () => {
 });
 
 test('a tier list gathers from every listed rock kind', () => {
-  const { resolveCatalogObjectIds } = require('../plugins/bots/brain/ObjectCatalog.PlayerBots');
+  const { resolveCatalogObjectIds } = require('../plugins/sdk/ObjectCatalog.PlayerSdk');
   const copper = resolveCatalogObjectIds({ catalog: 'rock', tier: 'copper' });
   const tin = resolveCatalogObjectIds({ catalog: 'rock', tier: 'tin' });
   const both = resolveCatalogObjectIds({ catalog: 'rock', tier: ['copper', 'tin'] });
@@ -1080,7 +1080,7 @@ test('a tier list gathers from every listed rock kind', () => {
 const { pvpTurn } = require('../plugins/bots/scripts/pvp/PvpFight.PlayerBots');
 const { PvpController } = require('../plugins/bots/scripts/pvp/PvpController.PlayerBots');
 const { Location } = require('../dist/game/model/Location');
-const { peekMovementRequest, clearMovementRequest } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+const { peekMovementRequest, clearMovementRequest } = require('../plugins/sdk/Movement.PlayerSdk');
 const { __testing: loadoutTesting } = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots');
 const { getWildernessHotspot, listWildernessHotspots } = require('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots');
 const { SkillManager } = require('../dist/game/content/skill/SkillManager');
@@ -1901,7 +1901,7 @@ test('training stages pick opponents by overlapping NPC combat-level bands', () 
 });
 
 test('the NPC cluster index never places a cluster in the Wilderness', () => {
-  const { buildNpcClusters, nearestClusters } = require('../plugins/bots/brain/NpcClusterIndex.PlayerBots');
+  const { buildNpcClusters, nearestClusters } = require('../plugins/sdk/NpcClusters.PlayerSdk');
   const spawns = JSON.parse(fs.readFileSync('data/definitions/npc-spawns.json', 'utf8'));
   const index = buildNpcClusters(spawns.map((n) => ({ key: n.name, x: n.x, y: n.y, z: n.level })));
   assert.ok(nearestClusters(index, ['Goblin'], { x: 3222, y: 3218, z: 0 })[0].distance < 100);
@@ -1910,7 +1910,7 @@ test('the NPC cluster index never places a cluster in the Wilderness', () => {
 });
 
 test('bots discover unvisited NPC spawns and count activated spawns only once', () => {
-  const { npcClustersFor, nearestClusters } = require('../plugins/bots/brain/NpcClusterIndex.PlayerBots');
+  const { npcClustersFor, nearestClusters } = require('../plugins/sdk/NpcClusters.PlayerSdk');
   const at = { getX: () => 3222, getY: () => 3218, getZ: () => 0 };
   const npc = (owner) => ({
     getSpawnPosition: () => at,
@@ -1960,7 +1960,7 @@ test('far bots visited round-robin under the task budget still think every strid
 });
 
 test('the long route planner finds detours past walls and through gates, and gives up on islands', () => {
-  const { planRoute } = require('../plugins/bots/behaviours/navigation/LongRoutePlanner.PlayerBots');
+  const { planRoute } = require('../plugins/sdk/LongRoutePlanner.PlayerSdk');
   const WALL_EAST = 0x8, WALL_WEST = 0x80, BLOCK_WALK = 0x200000;
   // A north-south wall at x=100|101 from y=0..399; its only gap is 150 tiles north of the bot.
   const wall = (x, y) => (y < 400 && y !== 350 ? (x === 100 ? WALL_EAST : x === 101 ? WALL_WEST : 0) : 0);
@@ -1978,7 +1978,7 @@ test('the long route planner finds detours past walls and through gates, and giv
 });
 
 test('the long route planner goes through a closed door that blocks its whole tile (a diagonal door)', () => {
-  const { planRoute } = require('../plugins/bots/behaviours/navigation/LongRoutePlanner.PlayerBots');
+  const { planRoute } = require('../plugins/sdk/LongRoutePlanner.PlayerSdk');
   const LOC = 0x100, BLOCK_WALK = 0x200000;
   // A one-tile corridor north-south at x=158, y=120..160, blocked floor all round; a closed
   // diagonal door stands on (158, 140), the only way from the north half to the south half.
@@ -1995,7 +1995,7 @@ test('the long route planner goes through a closed door that blocks its whole ti
 });
 
 test('a planned walk never skips the far side of a gate it has not crossed', () => {
-  const { nextWaypoint } = require('../plugins/bots/behaviours/navigation/LongRoutes.PlayerBots');
+  const { nextWaypoint } = require('../plugins/sdk/LongRoutes.PlayerSdk');
   const { Location: Loc } = require('../dist/game/model/Location');
   let at = new Loc(3254, 3268, 0);
   const player = { getLocation: () => at, getPrivateArea: () => null };
@@ -2712,7 +2712,7 @@ test('random bot chatter excludes event-only prayer reactions', () => {
 
 test('a stale bot index rebuilds without loading live maps and preserves bridge planes', () => {
   const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-  const { createTraversalAssist } = require('../plugins/bots/lib/TraversalAssist.PlayerBots');
+  const { createObjectIndex } = require('../plugins/sdk/ObjectIndex.PlayerSdk');
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-index-test-'));
   const cachePath = path.join(directory, 'object-index.json');
   const settings = new Uint8Array(4 * 64 * 64);
@@ -2737,13 +2737,13 @@ test('a stale bot index rebuilds without loading live maps and preserves bridge 
   };
   try {
     fs.writeFileSync(cachePath, JSON.stringify({ v: 2, cache: fs.readFileSync('target.txt', 'utf8').trim(), ids: '1', r: {} }));
-    const index = createTraversalAssist(api, { objectIds: [2], cachePath });
+    const index = createObjectIndex(api, { objectIds: [2], cachePath });
     assert.equal(index.initializePersistentIndex(), true);
     assert.equal(reads, 2);
     const saved = JSON.parse(fs.readFileSync(cachePath));
     assert.deepEqual(saved.r, { 0: { 2: [[3, 4, 0], [10, 11, 0], [10, 11, 1]] } });
     assert.deepEqual(index.findNearestIndexedLocation(fakePlayer('bot', 10, 10), [2]), { x: 10, y: 11, z: 0 });
-    const cached = createTraversalAssist(api, { objectIds: [2], cachePath });
+    const cached = createObjectIndex(api, { objectIds: [2], cachePath });
     assert.equal(cached.initializePersistentIndex(), true);
     assert.equal(reads, 2, 'a valid index needs no rescan');
     assert.ok([...regions.values()].every(region => !region.isLoaded()));
@@ -2759,10 +2759,10 @@ test('the packaged bot object index matches the current cache and tracked resour
     (async () => {
       await require('./dist/game/cache/CachePipeline').CachePipeline.initialize();
       const { ObjectIds } = require('./dist/util/IdEnums');
-      const { listCatalogObjectIds } = require('./plugins/bots/brain/ObjectCatalog.PlayerBots');
-      const { BANK_BOOTH_IDS } = require('./plugins/bots/lib/BankBooths.PlayerBots');
+      const { listCatalogObjectIds } = require('./plugins/sdk/ObjectCatalog.PlayerSdk');
+      const { BANK_BOOTH_IDS } = require('./plugins/sdk/BankBooths.PlayerSdk');
       const ids = [...new Set([ObjectIds.WILDERNESS_DITCH, ...listCatalogObjectIds(), ...BANK_BOOTH_IDS])].sort((a, b) => a - b).join(',');
-      const index = require('./plugins/bots/data/object-index.json');
+      const index = require('./plugins/sdk/data/object-index.json');
       assert.equal(index.cache, fs.readFileSync('target.txt', 'utf8').trim());
       assert.equal(index.ids, ids, 'regenerate the bot object index when resource IDs change');
     })().catch(error => { console.error(error); process.exitCode = 1; });

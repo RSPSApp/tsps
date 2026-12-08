@@ -1,9 +1,8 @@
 "use strict";
 
-const { RegionManager } = require("../../../../src/main/typescript/elvarg/game/collision/RegionManager");
-const { MapObjects } = require("../../../../src/main/typescript/elvarg/game/entity/impl/object/MapObjects");
-const { RsmodRouteFinding } = require("../../../../src/main/typescript/elvarg/game/model/movement/path/RsmodRouteFinding");
-const { planRoute } = require("./LongRoutePlanner.PlayerBots");
+const { core } = require("./Core.PlayerSdk");
+const { isClosedDoor } = require("./Doors.PlayerSdk");
+const { planRoute } = require("./LongRoutePlanner.PlayerSdk");
 
 // Walks shorter than this are left to the route finder's own 128-tile window.
 const LONG_ROUTE_MIN_TILES = 32;
@@ -23,10 +22,11 @@ const PLAN_BUDGET_MS = 60;
 const routesByGoal = new Map(); // goal key -> [{ waypoints, at }]
 const failedUntil = new Map(); // "startKey>goalKey" -> until
 const budget = { windowStart: 0, spentMs: 0 };
-const routeFinder = new RsmodRouteFinding();
+let routeFinder = null;
 
 /** Can the bot walk to this tile from here (inside the route finder's window)? */
 function walkable(here, point) {
+  routeFinder ??= new (core().RsmodRouteFinding)();
   return routeFinder.findRoute({
     level: here.z, srcX: here.x, srcY: here.y, srcSize: 1, destX: point.x, destY: point.y,
     destWidth: 1, destLength: 1, locAngle: 0, locShape: -1, moveNear: false,
@@ -34,20 +34,14 @@ function walkable(here, point) {
   }).success === true;
 }
 
-let isClosedDoor = null;
-function doorCheck() {
-  // Lazy: DoorOpening lives with the brain and is only needed once a plan runs.
-  isClosedDoor ??= require("../../brain/DoorOpening.PlayerBots").isClosedDoor;
-  return isClosedDoor;
-}
 
 const chebyshev = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const areaKey = (x, y, z) => `${x >> 4},${y >> 4},${z}`;
 
 function isDoorTile(player) {
-  const closedDoor = doorCheck();
+  const closedDoor = isClosedDoor;
   return (x, y, z) => {
-    for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []) {
+    for (const object of core().MapObjects.mapObjects.get(core().MapObjects.getHash(x, y, z)) ?? []) {
       const loc = object.getLocation?.();
       if (loc && loc.getX() === x && loc.getY() === y && loc.getZ() === z && closedDoor(object, player)) {
         return true;
@@ -102,7 +96,7 @@ function routeFor(player, here, goal, nowMs) {
   const plan = planRoute({
     from: here,
     to: goal,
-    getFlag: (x, y, z) => RegionManager.getClipping(x, y, z, null),
+    getFlag: (x, y, z) => core().RegionManager.getClipping(x, y, z, null),
     isDoor: isDoorTile(player),
   });
   budget.spentMs += Date.now() - startedAt;

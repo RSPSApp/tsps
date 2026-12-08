@@ -1,12 +1,10 @@
 "use strict";
 
-const Woodcutting = require("../../skills/Woodcutting.plugin");
-const Mining = require("../../skills/Mining.plugin");
-const Smithing = require("../../skills/Smithing.plugin");
-const Cooking = require("../../skills/Cooking.plugin");
-const {
-  CacheDefinitions,
-} = require("../../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
+const Woodcutting = require("../skills/Woodcutting.plugin");
+const Mining = require("../skills/Mining.plugin");
+const Smithing = require("../skills/Smithing.plugin");
+const Cooking = require("../skills/Cooking.plugin");
+const { core } = require("./Core.PlayerSdk");
 
 const CATALOGS = {
   tree: () =>
@@ -61,9 +59,9 @@ function buildNameIndex() {
     }
   }
   try {
-    const count = CacheDefinitions.getCounts?.().objects ?? 0;
+    const count = core().CacheDefinitions.getCounts?.().objects ?? 0;
     for (let id = 0; id < count; id++) {
-      const cached = CacheDefinitions.getObject(id);
+      const cached = core().CacheDefinitions.getObject(id);
       const name = cached?.name;
       if (!name || !wanted.has(name)) {
         continue;

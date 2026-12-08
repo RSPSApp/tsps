@@ -16,7 +16,7 @@ const {
   gameData, combatSpellObject, combatSpellNameOf, weaponInterfaceName, spellbookName, specialRecord, styleName,
 } = require("./Data.PlayerSdk");
 // The bots' movement requests; loaded on first use (it loads the PvP script's hotspots, which ask this).
-const navigation = () => require("../bots/behaviours/navigation/Navigation.PlayerBots");
+const navigation = () => require("./Movement.PlayerSdk");
 
 /** The player attribute naming the player a recruited bot follows and fights for. */
 const ATTR_BOT_OWNER = "bot-recruit-owner-username";
@@ -107,14 +107,15 @@ function serverPerf() {
   return boundServerPerf?.() ?? require("../../src/main/typescript/elvarg/util/ServerPerf").ServerPerf;
 }
 
-// The bots runtime's world services (its object index, the route planner), handed over at boot.
+// The world services sdk.server's bot reads use: the SDK's object index and the core. Tests
+// hand over a fake world: `{ core, objectSearch, routes? }`.
 let boundBotWorld = null;
-/** The PlayerBots plugin hands over its world: `{ objectSearch, routes? }`. */
+/** Tests: use this world instead of the SDK's own (null: back to the SDK's). */
 function bindBotWorld(services) {
   boundBotWorld = services;
 }
 function botWorld() {
-  return boundBotWorld ?? { core: coreApi() };
+  return boundBotWorld ?? { core: coreApi(), objectSearch: require("./ObjectIndex.PlayerSdk").objectIndex() };
 }
 
 /** A map object as a script sees it: `{ id, x, y, z }`. */
@@ -133,7 +134,7 @@ const checkersByCore = new WeakMap();
 function reachCheckers(core) {
   let checkers = checkersByCore.get(core);
   if (!checkers) {
-    const reach = require("../bots/behaviours/navigation/ObjectReach.PlayerBots");
+    const reach = require("./ObjectReach.PlayerSdk");
     checkers = { object: reach.createObjectReachChecker(core), entity: reach.createEntityReachChecker(core) };
     checkersByCore.set(core, checkers);
   }
@@ -187,7 +188,7 @@ function worldServer() {
 
 /** The plugin core API: the one the PlayerSdk plugin bound, or the plugin manager's before that. */
 function coreApi() {
-  return boundCore ?? require("../../src/main/typescript/elvarg/plugins/PluginManager").PluginManager.getCoreApi();
+  return boundCore ?? require("./Core.PlayerSdk").core();
 }
 
 /** A skill by its name ("attack", "hitpoints") as the game numbers it. */
@@ -1052,7 +1053,7 @@ class BotServer {
    */
   routeExists(handle, spot, nowMs) {
     const player = BotServer.playerOf(handle);
-    const check = botWorld().routes?.canReachSpot ?? require("../bots/behaviours/navigation/LongRoutes.PlayerBots").canReachSpot;
+    const check = botWorld().routes?.canReachSpot ?? require("./LongRoutes.PlayerSdk").canReachSpot;
     return check(player, spot, nowMs);
   }
 
@@ -1085,7 +1086,7 @@ class BotServer {
    * take) or "generalStoreKeepers" (key "keeper"). `{ key, x, y, z, count, distance }` each, nearest first.
    */
   npcClusters(kind, keys, from) {
-    const clusters = require("../bots/brain/NpcClusterIndex.PlayerBots");
+    const clusters = require("./NpcClusters.PlayerSdk");
     const keyOf = NPC_CLUSTER_KINDS[kind];
     if (!keyOf) throw new Error(`No NPC cluster kind '${kind}'`);
     return clusters.nearestClusters(clusters.npcClustersFor(botWorld(), kind, keyOf), keys, from);
@@ -1160,7 +1161,7 @@ class BotServer {
 
   /** The object ids of a bots' catalog entry (`{ catalog: "tree", tier: "oak" }`, a range, a furnace). */
   catalogObjectIds(spec) {
-    return require("../bots/brain/ObjectCatalog.PlayerBots").resolveCatalogObjectIds(spec);
+    return require("./ObjectCatalog.PlayerSdk").resolveCatalogObjectIds(spec);
   }
 
   /** The best tool ("axe", "pickaxe") the bot can use at its level on this world, by item id, or null. */
@@ -1193,7 +1194,7 @@ class BotServer {
     const player = BotServer.playerOf(handle);
     const loc = player?.getLocation?.();
     if (!loc) return [];
-    const { BANK_BOOTH_IDS, isUsableBankBooth } = require("../bots/lib/BankBooths.PlayerBots");
+    const { BANK_BOOTH_IDS, isUsableBankBooth } = require("./BankBooths.PlayerSdk");
     const ids = [...BANK_BOOTH_IDS];
     const area = player.getPrivateArea?.() ?? null;
     const found = [];

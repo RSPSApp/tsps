@@ -2,7 +2,7 @@
 //
 // With a stale dump and no regions, the bots' object index retries until regions exist. That retry mustn't
 // be what keeps a process alive: a test loading all plugins without regions would never exit. Each case
-// runs in its own child process, with the real TraversalAssist, because the question is whether it exits.
+// runs in its own child process, with the real object index, because the question is whether it exits.
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -19,13 +19,13 @@ const LIVE_PROCESS_MS = 7000;
 
 const CHILD = `
 require("./dist/Server").Server.installProductionPathResolver();
-const { createTraversalAssist } = require("./plugins/bots/lib/TraversalAssist.PlayerBots");
+const { createObjectIndex } = require("./plugins/sdk/ObjectIndex.PlayerSdk");
 const [cachePath, hold] = process.argv.slice(1);
 const api = {
   getRegionManager: () => ({ regions: new Map(), regionIdForTile: () => 0 }),
   log: (name) => console.log(name),
 };
-const index = createTraversalAssist(api, { objectIds: [2], cachePath });
+const index = createObjectIndex(api, { objectIds: [2], cachePath });
 index.initializePersistentIndex();
 index.schedulePersistentIndexInitialization(0);
 if (hold) setTimeout(() => process.exit(0), Number(hold));

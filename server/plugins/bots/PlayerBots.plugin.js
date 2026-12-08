@@ -65,9 +65,6 @@ const BOT_CONFIG = Object.freeze({
   wildernessActiveRegionBotsByRegion: PVP_BOT_SETTINGS.activeRegionBotsByRegion,
   wildernessActiveRegionInset: PVP_BOT_SETTINGS.activeRegionInset,
   botWalkRadius: 10,
-  // Tracked seed, read only; a rebuild is written to the untracked runtime file under data/saves.
-  objectIndexSeedPath: path.join(__dirname, "data", "object-index.json"),
-  objectIndexCachePath: path.join(__dirname, "..", "..", "data", "saves", "bot-object-index.json"),
   // Run the scheduler every game tick; near-player throttling is handled by
   // LOD/budget logic so PvP bots do not move in visible waves.
   botDecisionTicks: 1,
@@ -224,6 +221,8 @@ function registerDuelBotAcceptance(api) {
 
 module.exports = {
   name: "PlayerBots",
+  // The player SDK (movement, the object index, sdk.server) must be up before the bots.
+  dependsOn: ["PlayerSdk"],
   description: "Populates the world with player bots: PvP-loadout fighters and optional AI chat bots, with admin commands to manage them.",
   config: {
     "PlayerBots:allowedActivities": {

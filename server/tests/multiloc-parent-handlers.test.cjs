@@ -18,7 +18,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { createTraversalAssist } = require("../plugins/bots/lib/TraversalAssist.PlayerBots");
+const { createObjectIndex } = require("../plugins/sdk/ObjectIndex.PlayerSdk");
 
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [3, 0], [0, 3], [-1, -1], [2, 2]];
 
@@ -211,7 +211,7 @@ test("report: where the plain locs these quests also rely on stand", (t) => {
   const cachePath = path.join(dir, "index.json");
   const ids = { 33219: "My Arm's fence, Cross", 10805: "Sandy's desk", 6847: "Wizards' Guild bell" };
   const api = { getRegionManager: () => core.RegionManager, core, log: (name, data) => { if (/failed/.test(name)) t.diagnostic(data?.message); } };
-  createTraversalAssist(api, { objectIds: Object.keys(ids).map(Number), cachePath }).initializePersistentIndex({ forceRescan: true });
+  createObjectIndex(api, { objectIds: Object.keys(ids).map(Number), cachePath }).initializePersistentIndex({ forceRescan: true });
   const placed = {};
   for (const [region, byId] of Object.entries(JSON.parse(fs.readFileSync(cachePath, "utf8")).r)) {
     for (const [id, locations] of Object.entries(byId)) {

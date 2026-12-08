@@ -1,8 +1,8 @@
 const { GameConstants } = require("../../../src/main/typescript/elvarg/game/GameConstants");
-const { BotServer, bindBotWorld } = require("../../sdk/Server.PlayerSdk");
+const { BotServer } = require("../../sdk/Server.PlayerSdk");
 const { Misc } = require("../../../src/main/typescript/elvarg/util/Misc");
-const { createTraversalAssist } = require("../lib/TraversalAssist.PlayerBots");
-const { randomInRange, peekMovementRequest } = require("../behaviours/navigation/Navigation.PlayerBots");
+const { objectIndex } = require("../../sdk/ObjectIndex.PlayerSdk");
+const { randomInRange, peekMovementRequest } = require("../../sdk/Movement.PlayerSdk");
 const {
   createSpawnOffsets,
   spawnLocationForIndex,
@@ -20,8 +20,6 @@ const { createBotActivityRegistry } = require("../brain/ActivityRegistry.PlayerB
 const { createPvpRuntime } = require("../scripts/pvp/PvpRuntime.PlayerBots");
 const { configureBrainActivities, startActivity } = require("../brain/BrainActivities.PlayerBots");
 const { registerBrainProgressEvents } = require("../brain/BrainEvents.PlayerBots");
-const { listCatalogObjectIds } = require("../brain/ObjectCatalog.PlayerBots");
-const { BANK_BOOTH_IDS } = require("../lib/BankBooths.PlayerBots");
 const Woodcutting = require("../../skills/Woodcutting.plugin");
 const Mining = require("../../skills/Mining.plugin");
 const Fishing = require("../../skills/Fishing.plugin");
@@ -64,11 +62,8 @@ function bootPlayerBotsRuntime(options = {}) {
   const playerBotUsernames = new Set();
   const entries = [];
   const entriesByUsername = new Map();
-  const traversalAssist = createTraversalAssist(botApi, {
-    objectIds: [config.wildernessDitchObjectId],
-    cachePath: config.objectIndexCachePath,
-    seedPath: config.objectIndexSeedPath,
-  });
+  // The SDK's object index (trees, rocks, booths, the ditch), started by the PlayerSdk plugin.
+  const traversalAssist = objectIndex();
 
   const faceTarget = (event) => {
     const target = event?.object?.getLocation?.() ?? event?.npc?.getLocation?.();
@@ -121,8 +116,6 @@ function bootPlayerBotsRuntime(options = {}) {
       Smithing.isSmeltingActive?.(player) === true,
     log: (message, extra) => botApi.log(message, extra),
   };
-  // sdk.server's skilling reads (the object index, NPC clusters) for the skilling steps.
-  bindBotWorld(brainWorld);
 
   // The pvp_fighter script's engine: one controller for every PvP bot (scripts/pvp).
   const pvp = createPvpRuntime({
@@ -147,15 +140,6 @@ function bootPlayerBotsRuntime(options = {}) {
   // loudly rather than leave the whole population standing still.
   const brainRegistry = createBotActivityRegistry({ api: botApi, world: brainWorld, deferCodeDefinitions: true });
 
-  traversalAssist.trackObjectIds([
-    config.wildernessDitchObjectId,
-    ...listCatalogObjectIds(),
-    ...BANK_BOOTH_IDS,
-  ]);
-  // A valid dump loads here, before regions load; a missing/stale one is scanned and
-  // rewritten once core startup has initialized regions.
-  traversalAssist.initializePersistentIndex();
-  traversalAssist.schedulePersistentIndexInitialization(0);
 
   const spawnOffsets = createSpawnOffsets(
     config.botCount,

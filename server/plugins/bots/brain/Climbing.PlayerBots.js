@@ -4,7 +4,7 @@ const { RegionManager } = require("../../../src/main/typescript/elvarg/game/coll
 const { MapObjects } = require("../../../src/main/typescript/elvarg/game/entity/impl/object/MapObjects");
 const { ObjectDefinition } = require("../../../src/main/typescript/elvarg/game/definition/ObjectDefinition");
 const { PathFinder } = require("../../../src/main/typescript/elvarg/game/model/movement/path/PathFinder");
-const { planRoute } = require("../behaviours/navigation/LongRoutePlanner.PlayerBots");
+const { planRoute } = require("../../sdk/LongRoutePlanner.PlayerSdk");
 const ClimbLinks = require("../../objects/ClimbLinks");
 
 /**

@@ -7,7 +7,7 @@ const { Location } = require("../../src/main/typescript/elvarg/game/model/Locati
 const { Task } = require("../../src/main/typescript/elvarg/game/task/Task");
 const { ChatPacketListener } = require("../../src/main/typescript/elvarg/net/packet/impl/ChatPacketListener");
 const { createBotPlayer } = require("./behaviours/spawn/PlayerFactory.PlayerBots");
-const { randomInRange } = require("./behaviours/navigation/Navigation.PlayerBots");
+const { randomInRange } = require("../sdk/Movement.PlayerSdk");
 const { ATTR_SKIP_PERSISTENCE } = require("./runtime/PersistenceConstants.PlayerBots");
 const {
   buildRoamingPvpMetadata,

@@ -1,7 +1,7 @@
 "use strict";
 
 const { playerState } = require("../ActionState.PlayerBots");
-const { clearMovementRequest } = require("../../behaviours/navigation/Navigation.PlayerBots");
+const { clearMovementRequest } = require("../../../sdk/Movement.PlayerSdk");
 
 /**
  * Runs `primary`; if it fails, runs `fallback` instead. Chains, e.g. bank, else sell

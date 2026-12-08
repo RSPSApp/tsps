@@ -1,12 +1,12 @@
 "use strict";
 
 const {
-  chooseNextTarget,
   clearMovementRequest,
   isAtTarget,
   randomInRange,
   requestMovement,
-} = require("../../behaviours/navigation/Navigation.PlayerBots");
+} = require("../../../sdk/Movement.PlayerSdk");
+const { chooseNextTarget } = require("../../behaviours/navigation/Roaming.PlayerBots");
 const {
   getWildernessHotspot,
   isOutsideWildernessHotspots,

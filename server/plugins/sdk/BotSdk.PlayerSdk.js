@@ -3,7 +3,7 @@
 const { track, takeMessages, takeClient, describe } = require("./ClientView.PlayerSdk");
 const { scene, players } = require("./Scene.PlayerSdk");
 const Messages = require("./Messages.PlayerSdk");
-const { planRoute } = require("../bots/behaviours/navigation/LongRoutePlanner.PlayerBots");
+const { planRoute } = require("./LongRoutePlanner.PlayerSdk");
 const Travel = require("./Travel.PlayerSdk");
 const { combatSpellObject, gameData } = require("./Data.PlayerSdk");
 

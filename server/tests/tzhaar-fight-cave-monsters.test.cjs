@@ -55,9 +55,11 @@ function resume(t, wave) {
   p.setAttribute(ATTR_ROTATION, 0);
   const c = new ClientConnection(channel);
   c.player = p;
+  // The run's resume, and the resurrection's "used today" varbit.
   const hooks = PM.loginHooks.filter((hook) => hook.pluginName === "TzhaarFightCaves");
-  assert.equal(hooks.length, 1, "control: the cave's own login hook");
-  hooks[0].handler({ player: p, username: p.getUsername() });
+  assert.equal(hooks.length, 2, "control: the cave's own login hooks");
+  for (const hook of hooks) hook.handler({ player: p, username: p.getUsername() });
+  p.getDialogueManager().reset(); // the entry line closed, as its continue would
   assert.ok(p.getPrivateArea(), `control: the hook put them in a run: ${p.getLocation().getX()},${p.getLocation().getY()}, wave ${p.getAttribute(ATTR_WAVE)}`);
   t.after(() => {
     PM.emitPlayerLogout({ player: p, username: p.getUsername() });
@@ -94,7 +96,11 @@ function waitForWave(f, id) {
   assert.ok(alive(f, id).length > 0, `control: npc ${id} came: player at ${at.getX()},${at.getY()}, area ${f.p.getArea()?.constructor?.name}, wave ${f.p.getAttribute(ATTR_WAVE)}, npcs ${inCave(f).map((npc) => npc.getId())}`);
 }
 
-const put = (mobile, x, y) => mobile.setLocation(new core.Location(x, y, 0));
+// Any walk it was on is dropped with it: a healer spawned across the cave would otherwise carry on its way to Jad.
+const put = (mobile, x, y) => {
+  mobile.getMovementQueue().reset();
+  mobile.setLocation(new core.Location(x, y, 0));
+};
 
 // Wiki, TzHaar Fight Cave, wave list: h Tz-Kih, e Tz-Kek, x Tok-Xil, m Yt-MejKot, k Ket-Zek.
 const WIKI_WAVES = [
@@ -107,7 +113,9 @@ const WIKI_WAVES = [
 test("the waves are the Wiki's: 31 and 32 have one Ket-Zek", () => {
   const { NpcIdentifiers: N } = core;
   // Wave 62's second Ket-Zek is the recoloured Ket-Zek 3126 (#5538); it is still a Ket-Zek ("k") in the Wiki's list.
-  const letters = new Map([[N.TZ_KIH_3, "h"], [N.TZ_KEK_3, "e"], [N.TOK_XIL_4, "x"], [N.YT_MEJKOT, "m"], [N.KET_ZEK, "k"], [N.KET_ZEK_2, "k"]]);
+  // The second of a kind is its twin id (recorded), the same monster in the Wiki's list.
+  const letters = new Map([[N.TZ_KIH_3, "h"], [N.TZ_KIH_4, "h"], [N.TZ_KEK_3, "e"], [N.TZ_KEK_4, "e"], [N.TOK_XIL_4, "x"],
+    [N.TOK_XIL_5, "x"], [N.YT_MEJKOT, "m"], [N.YT_MEJKOT_2, "m"], [N.KET_ZEK, "k"], [N.KET_ZEK_2, "k"]]);
   WIKI_WAVES.forEach((want, index) => {
     const got = Plugin.waveMonsters(index + 1).map((id) => letters.get(id)).join("");
     assert.equal(got, want, `wave ${index + 1}`);
@@ -140,6 +148,31 @@ test("a monster that can't get to the player keeps it, and comes on when it can"
   assert.ok(kih.calculateDistance(f.p) < before, "and it comes on");
 });
 
+test("wave 62's marker Ket-Zek stops in range and casts, in the player's view (#5538)", (t) => {
+  // #5538's retest: a run resumed on wave 62 from 2400,5088 (rotation 0), the marker "stood still for 125 ticks". It
+  // steps to 2381,5103, 15 tiles from the player footprint to footprint, its range, and casts from there, as live
+  // Ket-Zeks do (the full live run: every first cast from 14 to 16 tiles; the north-west one walked through 2381,5103).
+  // Its south-west tile is 19 tiles off, past the world's 15-tile NPC view, which measures from that tile: the client
+  // saw neither it nor its projectile, only the hits.
+  const f = resume(t, 62);
+  waitForWave(f, core.NpcIdentifiers.KET_ZEK_2);
+  const [marker] = alive(f, core.NpcIdentifiers.KET_ZEK_2);
+  const casts = [];
+  const perform = marker.performAnimation.bind(marker);
+  marker.performAnimation = (animation) => { casts.push(core.World.getProcessCycle()); return perform(animation); };
+  tick(f, 4);
+  const at = marker.getLocation();
+  assert.deepEqual([at.getX(), at.getY()], [2381, 5103], "it walked in to its range");
+  tick(f, 40);
+  assert.deepEqual([marker.getLocation().getX(), marker.getLocation().getY()], [2381, 5103], "and stands there");
+  assert.equal(marker.getCombat().getTarget(), f.p, "still after the player");
+  assert.ok(casts.length >= 10, `it casts all along (${casts.length} in 44 ticks)`);
+  const p = f.p.getLocation();
+  const off = Math.max(Math.abs(at.getX() - p.getX()), Math.abs(at.getY() - p.getY()));
+  assert.equal(off, 19, "control: its south-west tile is past 15");
+  assert.ok(off <= (f.p.getNpcViewDistance?.() ?? 15), "the cave's view takes it in");
+});
+
 function jadWithOneHealer(t) {
   const f = resume(t, 63);
   f.p.setAutoRetaliate(false); // Measure healing without random retaliatory damage to Jad.
@@ -148,9 +181,15 @@ function jadWithOneHealer(t) {
   const [jad] = alive(f, N.TZTOK_JAD);
   jad.setFlag("combat:no-regen");
   jad.setHitpoints(100);
+  // The healers come with a hit on him under 150 (here a 0).
+  const method = new (class extends core.CombatMethod {
+    type() { return core.CombatType.RANGED; }
+  })();
+  const hit = new core.PendingHit(f.p, jad, method, { delay: 0, damage: 0, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+  PM.emitCombatHitResolved({ attacker: f.p, target: jad, hit });
   tick(f, 1);
   const healers = alive(f, N.YT_HURKOT);
-  assert.equal(healers.length, 4, "control: 4 healers at half health");
+  assert.equal(healers.length, 4, "control: 4 healers on a hit under 150");
   for (const other of healers.slice(1)) other.setHitpoints(0);
   tick(f, 1);
   const healer = healers[0];
@@ -199,4 +238,90 @@ test("a healer beside Jad heals him until it fights the player, and goes back wh
   assert.equal(f.p.getAttribute(ATTR_WAVE), 63, "control: the run is still on");
   for (let i = 0; i < 8; i++) farOff();
   assert.equal(healer.getCombat().getTarget() === f.p, false, `then, the player too far, it lets go: ${healer.calculateDistance(f.p)} tiles, last hit ${lastHit()}, cycle ${core.World.getProcessCycle()}, wave ${f.p.getAttribute(ATTR_WAVE)}`);
+});
+
+// Recorded (first live run, tick 3143): a healer the player had just hit healed the healer beside it, under half, by 5
+// in place of an attack, though Jad was as near and the player out of its reach.
+test("a healer fighting the player heals a healer beside it under half health, not Jad", (t) => {
+  const f = resume(t, 63);
+  f.p.setAutoRetaliate(false);
+  const { NpcIdentifiers: N } = core;
+  waitForWave(f, N.TZTOK_JAD);
+  const [jad] = alive(f, N.TZTOK_JAD);
+  jad.setFlag("combat:no-regen");
+  jad.setHitpoints(100);
+  const method = new (class extends core.CombatMethod {
+    type() { return core.CombatType.RANGED; }
+  })();
+  const hit = new core.PendingHit(f.p, jad, method, { delay: 0, damage: 0, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+  PM.emitCombatHitResolved({ attacker: f.p, target: jad, hit });
+  tick(f, 1);
+  const healers = alive(f, N.YT_HURKOT);
+  assert.equal(healers.length, 4, "control: 4 healers on a hit under 150");
+  for (const other of healers.slice(2)) other.setHitpoints(0);
+  tick(f, 1);
+  const [healer, patient] = healers;
+  const at = jad.getLocation();
+  put(healer, at.getX() - 1, at.getY());
+  put(patient, at.getX() - 1, at.getY() + 1);
+  put(f.p, at.getX() - 4, at.getY());
+  // Both fighting the player, as recorded: neither heals Jad.
+  for (const npc of [healer, patient]) {
+    npc.setAttribute("tzhaar:healer-last-hit", core.World.getProcessCycle());
+    npc.getCombat().attack(f.p);
+  }
+  const max = patient.getDefinition().getHitpoints();
+  patient.setHitpoints(Math.floor(max / 2) - 5);
+  const before = patient.getHitpoints();
+  const anims = [];
+  const perform = healer.performAnimation.bind(healer);
+  healer.performAnimation = (animation) => { anims.push(animation?.getId?.()); return perform(animation); };
+  const jadBefore = jad.getHitpoints(); // a healer spawns beside him (rotation 0: Jad north-west) and may have healed him
+  for (let i = 0; i < 6 && patient.getHitpoints() === before; i++) tick(f, 1);
+  assert.equal(patient.getHitpoints(), before + 5, "the healer beside it healed it by 5");
+  assert.ok(anims.includes(2639), "with the heal animation");
+  assert.equal(jad.getHitpoints(), jadBefore, "and Jad was not healed");
+  assert.equal(healer.getCombat().getTarget(), f.p, "still after the player");
+});
+
+// Recorded (rev 243): logged back into a run, live sent no welcome screen and the entry line came with the login. Here
+// every plugin's login runs, as the server's login does, then the game frame's "player:bootstrap-complete".
+test("logging back into a run skips the welcome screen and puts the entry line up after the game frame", async (t) => {
+  const { encodeWidgetSetRoot } = require("../dist/net/protocol/ClientProtocol");
+  const login = async (x, y, wave) => {
+    const channel = {
+      kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+      close() {}, onData() {}, onError() {}, onClose() {},
+    };
+    const session = new PlayerSession(channel);
+    const p = new Player(session);
+    const frames = [];
+    const send = session.sendClientPacket.bind(session);
+    session.sendClientPacket = (frame) => { frames.push(Buffer.from(frame)); return send(frame); };
+    p.setIndex(next++);
+    p.setUsername("caveqa" + p.getIndex());
+    p.setLongUsername(core.Misc.stringToLongBigInt(p.getUsername()));
+    p.setRegistered(true);
+    p.setAttribute("bot-skip-persistence", true);
+    p.setLocation(new core.Location(x, y, 0));
+    if (wave) p.setAttribute(ATTR_WAVE, wave);
+    t.after(() => {
+      PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+      p.setRegistered(false);
+      core.TaskManager.cancelTasks(p);
+    });
+    PM.emitPlayerLogin({ player: p, username: p.getUsername(), isNewAccount: false });
+    const before = p.getDialogueManager().isActive();
+    PM.emitCustomEvent("player:bootstrap-complete", { player: p, username: p.getUsername() });
+    await new Promise((resolve) => setImmediate(resolve));
+    const welcome = frames.some((frame) => frame.equals(encodeWidgetSetRoot(378)));
+    return { p, before, welcome };
+  };
+  const control = await login(2438, 5168, 0);
+  assert.equal(control.welcome, true, "control: outside the cave the welcome screen opens");
+  const back = await login(2400, 5088, 2);
+  assert.equal(back.welcome, false, "no welcome screen");
+  assert.equal(back.before, false, "no line before the game frame");
+  assert.equal(back.p.getDialogueManager().isActive(), true, "the entry line is up");
+  assert.equal(back.p.getAttribute(ATTR_WAVE), 2, "on the saved wave");
 });

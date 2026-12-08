@@ -934,6 +934,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `CivilianCats` | CivilianCats | npcs | yes | West Ardougne civilians buy adult, overgrown, wily, lazy and hell cats for 100 Death runes (200 after the Ardougne easy diary) when the cat is used on them; Talk-to offers the price. (members only) |
 | `DarkmeyerFrank` | DarkmeyerFrank | npcs | yes | Lets players pet Frank, the bloodveld of Darkmeyer. (members only) |
 | `DemonicGorillas` | DemonicGorillas | npcs | yes | Adds the Crash Site Cavern's demonic and tortured gorillas: style changes after misses, protection prayers, boulders and anti-safespot rules. (members only) |
+| `DialogueHandouts` | DialogueHandouts | npcs | yes | NPCs whose dialogue says they sell, give, take or heal (pubs, monks, traders, guides) actually do it. |
 | `DormantNpcs` | DormantNpcs | npcs | yes | Makes disguised crabs, wyrms and Zanaris' zygomites lie dormant as scenery, rising and sinking when a player steps near, attacks or picks them. (members only) |
 | `DrJekyll` | DrJekyll | npcs | yes | Adds Dr Jekyll, the random-event NPC, with Talk-to and Dismiss options. (members only) |
 | `Dragons` | Dragons | npcs | yes | Gives standard, brutal and metallic dragons their melee and dragonfire attacks, with long range for brutal and metallic ones. |
@@ -952,7 +953,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Hydras` | Hydras | npcs | yes | Karuulm Slayer Dungeon hydras: magic and ranged attacks that switch style every three attacks, and a poison spit every twelfth that leaves pools on three tiles, with the captured animations, projectiles and sounds. (members only) |
 | `Imps` | Imps | npcs | yes | Imps teleport away in a puff of smoke, when hit and every 30-120 seconds. |
 | `Karim` | Karim | npcs | yes | Karim sells a kebab for one coin through his Talk-to dialogue. |
-| `Killerwatt` | Killerwatt | npcs | yes | Makes Killerwatts hit hard unless the player wears insulated boots, rerolling their hits to max 6 with the boots on and 15 without. (members only) |
+| `Killerwatt` | Killerwatt | npcs | yes | Killerwatts grow into their armed form when clicked, chase on a melee first attack, and answer at range with magical ranged attacks; hits are re-rolled to the Wiki's boots maxima. (members only) |
 | `LostProperty` | LostProperty | npcs | yes | Adds the Lost Property shop of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them. |
 | `LumbridgeGuide` | LumbridgeGuide | npcs | yes | Picks the Lumbridge Guide's dialogue depending on whether the player has lost their Amulet of the Eye. |
 | `MakeOverMage` | MakeOverMage | npcs | yes | Makeover Mage and the ::makeover command: change body kits and colours, pick pronouns, and unlock Halloween skins; new accounts see it at creation. |

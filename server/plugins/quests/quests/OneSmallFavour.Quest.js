@@ -148,7 +148,18 @@ module.exports = function registerOneSmallFavourQuest(api) {
   const TINDEL = NpcIdentifiers.TINDEL_MARCHANT; // 1358
   const PETRA = NpcIdentifiers.PETRA_FIYED; // 1360
   const CROMPERTY_IDS = new Set([NpcIdentifiers.WIZARD_CROMPERTY, NpcIdentifiers.WIZARD_CROMPERTY_2]); // 8480/8481
-  const GNORMADIUM_IDS = new Set([NpcIdentifiers.GNORMADIUM_AVLAFRIM, NpcIdentifiers.GNORMADIUM_AVLAFRIM_2]); // 7516/7517
+  // 7516/7517 are the talk and glider forms; 10445-10451 are the same pilot with a
+  // different unlocked destination on the multi-NPC (varbit 9567, pilot_multinpc_var).
+  const GNORMADIUM_IDS = new Set([
+    NpcIdentifiers.GNORMADIUM_AVLAFRIM, // 7516
+    NpcIdentifiers.GNORMADIUM_AVLAFRIM_2, // 7517
+    NpcIdentifiers.GNORMADIUM_AVLAFRIM_3, // 10445
+    NpcIdentifiers.GNORMADIUM_AVLAFRIM_4, // 10446
+    NpcIdentifiers.GNORMADIUM_AVLAFRIM_5, // 10447
+    NpcIdentifiers.GNORMADIUM_AVLAFRIM_6, // 10448
+    NpcIdentifiers.GNORMADIUM_AVLAFRIM_7, // 10450
+    NpcIdentifiers.GNORMADIUM_AVLAFRIM_8, // 10451
+  ]);
   const RANTZ_PLACEHOLDER = 1470; // nameless transform parent spawned in Feldip Hills
   const RANTZ_IDS = new Set([
     RANTZ_PLACEHOLDER,

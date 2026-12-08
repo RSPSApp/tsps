@@ -445,9 +445,10 @@ function widgetAction(event) {
 
 function bankOpened({ player }) {
   viewing.delete(player);
-  if (unlocked(player)) {
-    player.getPacketSender().sendInterfaceFlagsRange(lookup().items, 0, 578, 0x7fe, 0x3fe);
-  }
+}
+
+function interfaceOpened({ player }) {
+  player.getPacketSender().sendInterfaceFlagsRange(lookup().items, 0, 578, 0x3fe, 0x1ff);
 }
 
 function login({ player }) {
@@ -462,6 +463,7 @@ function attach(pluginApi) {
   api.onCustomEvent("player:widget-action", widgetAction);
   api.onCustomEvent(core.Bank.INVENTORY_OP_EVENT, depositOp);
   api.onCustomEvent(core.Bank.OPENED_EVENT, bankOpened);
+  api.onCustomEvent(core.Bank.INTERFACE_OPENED_EVENT, interfaceOpened);
 }
 
 module.exports = { attach, storage, store, withdrawPotions, withdrawVials, itemsClick, widgetAction, depositOp, TEXT, STORAGE_ATTRIBUTE, viewing };

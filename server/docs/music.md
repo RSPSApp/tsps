@@ -102,7 +102,11 @@ server has not got (While Guthix Sleeps, The Blood Moon Rises, Song of the Elves
 Theatre, Garden of Death, and the Lair of Tarn Razorlor miniquest): their tracks stay locked until
 those arrive.
 
-Holiday-event tracks ("during a Christmas event.", 15 slots) have no event plugins to unlock them yet;
+Holiday-event tracks ("during a Christmas event.", 20 tracks: 4 Easter, 6 Halloween and 10 Christmas)
+follow the Wiki's rule: the current year's track unlocks where it plays (Christmas 2025's All the
+Trimmings in the Blue Moon Inn), and completing the current event for that holiday unlocks the
+previous years' tracks. `HolidayUnlocks.Music.js` backfills completed holidays at login and listens
+for `events:completion-recorded`; an open event window alone unlocks nothing.
 `data/music-holiday-tracks.json` keeps them out of the music cape requirement.
 
 ## Classic areas

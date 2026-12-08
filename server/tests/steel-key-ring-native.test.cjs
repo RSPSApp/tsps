@@ -247,6 +247,9 @@ test("physical weapon-store key-on-door remains connected; stored keys cannot be
   ring(f); await store(f, KEY); assert.equal(amount(f, KEY), 0); assert.equal(available(f, KEY), true);
   for (const both of [false, true]) {
     if (both) add(f, KEY);
+    // From outside each time: leaving needs no key and says nothing (ShieldOfArrav-BlackArmGang tick 1095).
+    f.p.moveTo(new core.Location(cross.approach.x, cross.approach.y, cross.approach.z));
+    for (let n = 0; n < 4; n++) turn();
     const beforeMessages = f.messages.length;
     await input(f, { type: "object_option", id: door.getId(), x: at.getX(), y: at.getY(), clickType: 1 }, 4);
     assert.ok(f.messages.slice(beforeMessages).includes(both

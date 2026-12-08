@@ -370,8 +370,8 @@ function fourDoseOf(product) {
  * potion being made: a haemostatic poultice, an unfinished potion) that is not a potion or a vial,
  * or the Wiki's torstol potion (unf) in an upgrade; a 3-dose potion comes as a 4-dose one.
  */
-function mix(request) {
-  if (!active(request.player)) return;
+function mix(request, relic = effect) {
+  if (!Common.effectActive(request.player, relic)) return;
   if (!alsoSaved) {
     alsoSaved = gamevals(effect.alsoSaved);
     neverSaved = gamevals(effect.neverSaved);
@@ -382,7 +382,7 @@ function mix(request) {
     // Other sources add to the relic's chance (Wiki: "this stacks additively with other sources").
     const bonus = { player: request.player, chance: 0 };
     api.emitCustomEvent("herblore:secondary-save-chance", bonus);
-    const chance = effect.secondarySaveChance + bonus.chance;
+    const chance = relic.secondarySaveChance + bonus.chance;
     request.consume.forEach((item, index) => {
       // Already kept by another listener (Prescription goggles' own roll): no second vial back.
       if (item.count <= 0) return;
@@ -424,9 +424,10 @@ module.exports = function attach(pluginApi) {
   api.onInterfaceActionClick(chooseMenu);
   api.onCustomEvent("interface:closed", menuClosed);
   api.onCustomEvent(core.Bank.INVENTORY_OP_EVENT, bankEmpty);
-  api.onCustomEvent("herblore:mix", mix);
+  api.onCustomEvent("herblore:mix", (request) => mix(request));
   api.onCustomEvent("skills:actions-per-cycle", allAtOnce);
 };
 
 module.exports.POUCH_STORE_ATTRIBUTE = POUCH_STORE_ATTRIBUTE;
 module.exports.migrateItemMeta = migrateItemMeta;
+module.exports.mix = mix;

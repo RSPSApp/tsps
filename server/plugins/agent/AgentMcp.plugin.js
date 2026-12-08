@@ -29,7 +29,7 @@ function mcpEnabled() {
 function grantDeveloperRights({ player }) {
   // Bots aren't driven through MCP; a shutdown save would keep the rank in their saves.
   if (!mcpEnabled() || player?.isPlayerBot?.() === true) return;
-  if (!savedRights.has(player)) savedRights.set(player, player.getRights());
+  if (!savedRights.has(player)) savedRights.set(player, { rights: player.getRights(), rankId: player.getRankId?.() });
   player.setRights(pluginApi.core.PlayerRights.DEVELOPER);
   // StaffCrowns may have read the rights before this hook ran.
   pluginApi.emitCustomEvent("account:refresh-chat-icons", { player });
@@ -37,7 +37,9 @@ function grantDeveloperRights({ player }) {
 
 function restoreRights({ player }) {
   if (!savedRights.has(player)) return;
-  player.setRights(savedRights.get(player));
+  const saved = savedRights.get(player);
+  if (saved.rankId !== undefined) player.setRankId(saved.rankId);
+  else player.setRights(saved.rights);
   savedRights.delete(player);
 }
 

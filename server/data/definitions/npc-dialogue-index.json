@@ -25493,6 +25493,7 @@
         "starting-out-talking-to-lucien",
         "starting-out-talking-to-lucien-again",
         "finishing-up-talking-to-lucien-near-varrock",
+        "finishing-up-talking-to-lucien-after-agreeing-to-help-the-guardians",
         "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant",
         "finishing-up-defeating-lucien"
       ]
@@ -25519,6 +25520,7 @@
         "starting-out-talking-to-lucien",
         "starting-out-talking-to-lucien-again",
         "finishing-up-talking-to-lucien-near-varrock",
+        "finishing-up-talking-to-lucien-after-agreeing-to-help-the-guardians",
         "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant",
         "finishing-up-defeating-lucien"
       ]
@@ -38799,6 +38801,8 @@
         "shared-starting-talking-to-reldo-before-finding-the-book",
         "shared-starting-talking-to-reldo-before-reading-the-book",
         "shared-starting-talking-to-reldo-after-reading-the-book",
+        "shared-starting-talking-to-reldo-after-asking-about-the-gangs",
+        "shared-starting-talking-to-reldo-after-joining-a-gang",
         "black-arm-gang-talking-to-reldo-with-half-of-the-shield",
         "phoenix-gang-talking-to-reldo-with-half-of-the-shield"
       ]
@@ -38876,6 +38880,8 @@
         "shared-starting-talking-to-reldo-before-finding-the-book",
         "shared-starting-talking-to-reldo-before-reading-the-book",
         "shared-starting-talking-to-reldo-after-reading-the-book",
+        "shared-starting-talking-to-reldo-after-asking-about-the-gangs",
+        "shared-starting-talking-to-reldo-after-joining-a-gang",
         "black-arm-gang-talking-to-reldo-with-half-of-the-shield",
         "phoenix-gang-talking-to-reldo-with-half-of-the-shield"
       ]
@@ -63820,6 +63826,13 @@
         "standard-dialogue",
         "treasure-trails-medium",
         "treasure-trails-medium-when-talked-to-again"
+      ]
+    },
+    {
+      "page": "Transcript:Bear Your Soul",
+      "variants": [
+        "talking-to-aretha",
+        "talking-to-aretha-after-recovering-the-damaged-soul-bearer"
       ]
     }
   ],
@@ -109172,7 +109185,14 @@
       "variants": [
         "standard-dialogue",
         "during-bear-your-soul",
+        "after-bear-your-soul",
         "treasure-trails-master"
+      ]
+    },
+    {
+      "page": "Transcript:Bear Your Soul",
+      "variants": [
+        "talking-to-the-key-master"
       ]
     }
   ],
@@ -116234,6 +116254,7 @@
         "starting-out-talking-to-lucien",
         "starting-out-talking-to-lucien-again",
         "finishing-up-talking-to-lucien-near-varrock",
+        "finishing-up-talking-to-lucien-after-agreeing-to-help-the-guardians",
         "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant",
         "finishing-up-defeating-lucien"
       ]
@@ -116260,6 +116281,7 @@
         "starting-out-talking-to-lucien",
         "starting-out-talking-to-lucien-again",
         "finishing-up-talking-to-lucien-near-varrock",
+        "finishing-up-talking-to-lucien-after-agreeing-to-help-the-guardians",
         "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant",
         "finishing-up-defeating-lucien"
       ]
@@ -116286,6 +116308,7 @@
         "starting-out-talking-to-lucien",
         "starting-out-talking-to-lucien-again",
         "finishing-up-talking-to-lucien-near-varrock",
+        "finishing-up-talking-to-lucien-after-agreeing-to-help-the-guardians",
         "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant",
         "finishing-up-defeating-lucien"
       ]

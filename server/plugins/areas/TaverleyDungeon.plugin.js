@@ -213,14 +213,19 @@ function wakeSuit(api, event) {
 function createBlackDragonArea(api) {
   const { Area, Boundary, DialogueChainBuilder, NpcDialogue, NpcIdentifiers } = api.core;
   class BlackDragonLair extends Area {
+    /** `slayer:task-only` (Tasks.Slayer.js): what canAttack refuses for want of a task, asked without a word to the player. */
+    refusesOffTask(player, npc) {
+      const name = (npc.getCurrentDefinition?.() ?? npc.getDefinition())?.getName();
+      if (name !== "Black dragon" && name !== "Baby black dragon") return false;
+      if (!this.getBoundaries().some(boundary => boundary.inside(npc.getLocation()))) return false;
+      const request = { player, npc, onTask: false };
+      api.emitCustomEvent("slayer:on-task", request);
+      return !request.onTask;
+    }
+
     canAttack(attacker, target) {
       if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
-      const name = (target.getCurrentDefinition?.() ?? target.getDefinition())?.getName();
-      if (name !== "Black dragon" && name !== "Baby black dragon") return null;
-      if (!this.getBoundaries().some(boundary => boundary.inside(target.getLocation()))) return null;
-      const request = { player: attacker, npc: target, onTask: false };
-      api.emitCustomEvent("slayer:on-task", request);
-      if (request.onTask) return null;
+      if (!this.refusesOffTask(attacker, target)) return null;
       const combat = attacker.getCombat();
       // Permission probes and auto-retaliation must not keep reopening the guardian's dialogue.
       if (combat.getTarget() === target && !combat.isAutoRetaliating()) {

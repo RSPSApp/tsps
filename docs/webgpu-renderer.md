@@ -115,6 +115,37 @@ byte offset into the index buffer; WebGPU `drawIndexed` needs `DrawRange[0] / 4`
 first-index. Clip space differs (GL z ∈ [-w, w], WebGPU z ∈ [0, w]) so the vertex shader remaps
 `z = (z + w) * 0.5` before output.
 
+## Pipeline compilation
+
+`device.createRenderPipeline` returns at once, but Chrome compiles the shaders on its GPU
+thread and presents nothing until it is done. With a cold shader cache (a new browser profile,
+or changed shader source) the 65 world, actor and overlay pipelines took 8.1 s that way, with
+no frame for 8.6 s; six 117 HD pipelines were 4.3 s of it. A warm cache takes 0.9 s. (GPU
+traces of Chrome on Windows, D3D12, categories `gpu`, `gpu.dawn`.)
+
+- Every pipeline of the world pass is made with `createScenePipeline` (`multisample.ts`). It
+  returns a handle and compiles with `createRenderPipelineAsync`, on worker threads;
+  `withSampleCount` gives the pipeline at draw time. A handle drawn before its compile is done
+  is built synchronously, so a draw never waits.
+- `WorldResources.selectExtension` only records the pair for the frame. It runs on every
+  frame, the title screen's included, so the pipelines are resolved by the draw that reads
+  them (`opaquePipeline`, `alphaPipeline`, `mapPipeline`).
+- The renderer does not draw the world until the pipelines made at startup have compiled
+  (`scenePipelinesReady`); the title screen and the interface draw meanwhile, and input, the
+  camera and map streaming carry on. With the cold cache above they are ready about 1.9 s
+  after they are created. After 15 s the world is drawn regardless, building what is missing.
+- The multisampled twins are still built by the first draw that needs them. Their shaders are
+  compiled by then: in the trace above a twin took 0-1 ms after its single-sampled pipeline.
+- Pipelines with one shader share one compile: the punch pipelines use their twin's shader
+  module, the actor painter passes the module of the pass they split, and pipelines of the
+  same module and entry points compile one after another, the later ones from Chrome's cache.
+- A frame that skipped the world says so: `WebGPUSceneFrameTargets.worldDrawn` is false, the
+  117 HD grass is not drawn onto it, and it is not kept as the held scene.
+- Not covered: the 117 HD post-process pipelines and the small overlay ones are still made
+  with `createRenderPipeline`. With 117 HD on, the tone map, SSAO and bloom pipelines (and the
+  MSAA depth resolve) are built at the title screen: seven pipelines, about 0.2 s on a cold
+  cache, in one 224 ms GPU-thread task. Depth of field, sky and clutter were not measured.
+
 ## Stages
 
 ### Stage 0 — backend selection and fallback (done)

@@ -92,6 +92,13 @@ function consumeCharge(player, item) {
   if (!state) {
     return false;
   }
+  // A plugin can make the use free ("jewellery:use-charge" { player, key, free }: Eternal Jeweller), as the other jewellery asks.
+  const use = { player, key: "wealth", free: false };
+  pluginApi?.emitCustomEvent("jewellery:use-charge", use);
+  if (use.free) {
+    player.sendMessage("<col=7f007f>No charges were used since it holds unlimited charges.</col>");
+    return true;
+  }
   item.setId(state.nextId);
   refresh(player);
   if (state.charges === 1) {

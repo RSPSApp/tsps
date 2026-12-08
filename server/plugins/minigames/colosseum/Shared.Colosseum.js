@@ -81,6 +81,8 @@ const INTERFACE = {
 const COMPONENT = {
   MOD_BUTTONS: [15, 16, 17],
   CONFIRM: 41,
+  /** Claim (10) opens a client-side popup; its Confirm (22) is the click that reaches us (cache 865). */
+  CLAIM_CONFIRM: 22,
 };
 
 const SCRIPT = {

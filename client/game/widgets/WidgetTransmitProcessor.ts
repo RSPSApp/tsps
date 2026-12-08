@@ -159,10 +159,8 @@ export class WidgetTransmitProcessor {
             if (uid === 0 || visited.has(uid)) continue;
             visited.add(uid);
 
-            const isHidden = !!(node.hidden || node.isHidden);
-            if (!isHidden) {
-                visibleNodes.push(node);
-            }
+            if (node.hidden || node.isHidden) continue;
+            visibleNodes.push(node);
 
             const lastCycle = node.lastTransmitCycle ?? -1;
 

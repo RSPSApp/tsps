@@ -164,7 +164,7 @@ class BotServer {
     let sdk = clients.get(player);
     if (!sdk) {
       const { BotSDK } = require("./BotSdk.PlayerSdk");
-      sdk = new BotSDK({ core: this.core, username: player.getUsername(), immediate: true,
+      sdk = new BotSDK({ core: this.core, username: player.getUsername(), immediate: true, owner: player,
         emit: (event, payload) => this.core.PluginManager.emitCustomEvent(event, payload) });
       clients.set(player, sdk);
     }

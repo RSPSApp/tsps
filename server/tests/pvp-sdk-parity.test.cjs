@@ -307,7 +307,10 @@ test("a pvp_fighter bot clicks through its own SDK, at once", () => {
   const bot = fighter("bound");
   try {
     const sent = [];
-    const sdk = { sendNow: (message) => { sent.push(message.type); return core.dispatchClientMessagesNow(bot, [message]); } };
+    const { BotSDK } = require("../plugins/sdk/BotSdk.PlayerSdk");
+    const sdk = new BotSDK({ core, username: bot.getUsername(), immediate: true, owner: bot });
+    const sendNow = sdk.sendNow.bind(sdk);
+    sdk.sendNow = (message) => { sent.push(message.type); return sendNow(message); };
     Effects.bindSdk(bot, sdk);
     assert.equal(Effects.boundSdk(bot), sdk);
     Effects.prayerOn(bot, PrayerHandler.PROTECT_FROM_MELEE);
@@ -317,7 +320,7 @@ test("a pvp_fighter bot clicks through its own SDK, at once", () => {
     assert.equal(Effects.boundSdk(bot), sdk, "another SDK cannot unbind it");
     Effects.unbindSdk(bot, sdk);
     assert.equal(Effects.boundSdk(bot), null);
-    // Unbound (a bot on any routine eating when hit): the click goes through the core dispatcher.
+    // Unbound (a bot on any routine eating when hit): the click goes through the bot's own client (sdk.server.client).
     Effects.prayerOff(bot, PrayerHandler.PROTECT_FROM_MELEE);
     assert.equal(PrayerHandler.isActivated(bot, PrayerHandler.PROTECT_FROM_MELEE), false);
     assert.deepEqual(sent, ["widget_action"], "not through the unbound SDK");

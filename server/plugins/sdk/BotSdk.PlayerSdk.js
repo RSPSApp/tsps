@@ -72,9 +72,11 @@ class BotSDK {
    * @param {object} [options.execution] set by a runner: `{ signal, gate }` stops or holds waits
    * @param {Function} [options.emit] the plugin api's emitCustomEvent, for reads other plugins answer
    * @param {boolean} [options.immediate] every click acts at once, inside the caller's tick (sendNow)
+   * @param {object} [options.owner] the player itself, for a server bot's own client (sdk.server.client)
    */
-  constructor({ core, username, execution = null, emit = null, immediate = false }) {
+  constructor({ core, username, execution = null, emit = null, immediate = false, owner = null }) {
     this.core = core;
+    this.owner = owner;
     this.emit = emit;
     this.username = username;
     this.execution = execution;
@@ -92,7 +94,7 @@ class BotSDK {
 
   /** The live player object (for the runtime and the MCP; scripts read state through the SDK). */
   player() {
-    const p = this.core.World.getPlayerByName(this.username);
+    const p = this.owner ?? this.core.World.getPlayerByName(this.username);
     if (!p) throw new Error(`${this.username} is not online`);
     track(p, this.core.World);
     return p;
@@ -100,6 +102,7 @@ class BotSDK {
 
   /** Whether the player is online. */
   isOnline() {
+    if (this.owner) return this.owner.isRegistered?.() === true;
     return !!this.core.World.getPlayerByName(this.username);
   }
 

@@ -648,12 +648,13 @@ function register(api, common, talk) {
   // ---- routing --------------------------------------------------------------------------------
   function objectRoute(event) {
     if (!LOC.PITFALL.includes(event.objectId)) {
-      // One thicket is reached only from these clear tiles: its north landing (2303,3216) and the path west of it,
-      // or (2305,3213) on the south side.
+      // One thicket is reached only from these clear tiles: (2303,3216) inside the small pocket north of it
+      // ((2301,3215) and (2301-2304,3216), all that connects to its north landing), (2305,3213) from anywhere else.
       const at = event.object?.getLocation?.();
       if (event.objectId !== LOC.CROSS_OVER[0] || at?.getX() !== 2302 || at?.getY() !== 3214) return;
       const { x, y } = event.sourceLocation;
-      event.destination = y >= 3215 || x < 2302 ? { x: 2303, y: 3216, z: at.getZ() } : { x: 2305, y: 3213, z: at.getZ() };
+      const pocket = x >= 2301 && x <= 2304 && y >= 3215 && y <= 3216;
+      event.destination = pocket ? { x: 2303, y: 3216, z: at.getZ() } : { x: 2305, y: 3213, z: at.getZ() };
       return;
     }
     const at = event.object?.getLocation?.();

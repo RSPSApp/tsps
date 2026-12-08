@@ -191,6 +191,14 @@ test("Iorwerth gives the Big Book of Bangs once the camp is found (stage 11, t22
   banked.player.getBank(0).add(new core.Item(ITEM.PENDANT, 1), false);
   await h.talk(banked, banked.npc);
   assert.equal(banked.player.getBank(0).getAmount(ITEM.PENDANT), 0, "taken from the bank");
+  // And on every talk after that (stages 11 and 12 here).
+  for (const stage of [11, 12]) {
+    const later = actor(t, "iorwerth", { stage, items: [ITEM.PENDANT], spawn: NPC.IORWERTH });
+    later.player.getBank(0).add(new core.Item(ITEM.PENDANT, 1), false);
+    await h.talk(later, later.npc);
+    assert.equal(count(later, ITEM.PENDANT), 0, `held, stage ${stage}`);
+    assert.equal(later.player.getBank(0).getAmount(ITEM.PENDANT), 0, `banked, stage ${stage}`);
+  }
 });
 
 test("a cooked rabbit on the guard: his thanks, the fade, the rabbit gone and him away (t4400-t4409)", async (t) => {
@@ -306,6 +314,46 @@ test("Arianwyn meets the player on the road, opens the letter and goes (t4686-t4
   assert.equal(Array.from(core.World.getNpcs()).filter((npc) => npc && npc.getId() === NPC.ARIANWYN && npc.getOwner?.() === f.player).length, 0, "t4781: she has gone");
 });
 
+test("Arianwyn: a chat closed early resumes on Talk-to, the road restarts her, and no message means no Arianwyn (Wiki)", async (t) => {
+  const arrive = async (f) => {
+    f.player.moveTo(new core.Location(2603, 3297, 0));
+    h.tick(f);
+    await h.dispatch(f, { type: "move", worldX: 2575, worldY: 3297, modifierFlags: 0, run: false });
+    for (let i = 0; i < 14 && !h.shown(f); i++) h.tick(f);
+  };
+  const mine = (f) => Array.from(core.World.getNpcs()).filter((npc) => npc && npc.getId() === NPC.ARIANWYN && npc.getOwner?.() === f.player);
+  const f = actor(t, "road", { stage: 13, items: [ITEM.IORWERTHS_MESSAGE] });
+  await arrive(f);
+  assert.match(h.shown(f)?.text ?? "", /^Are you the human by the name /);
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null);
+  assert.equal(mine(f).length, 1, "she stays after the close");
+  await h.talk(f, mine(f)[0]);
+  assert.match(h.shown(f)?.text ?? "", /^Are you the human by the name /, "Talk-to picks her chat up again");
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  // Off the road and back: she goes, and the road brings her again.
+  f.player.moveTo(new core.Location(2560, 3297, 0));
+  h.ticks(f, 2);
+  assert.equal(mine(f).length, 0, "gone once the player leaves the road");
+  await arrive(f);
+  assert.match(h.shown(f)?.text ?? "", /^Are you the human by the name /, "the scene again");
+
+  const empty = actor(t, "road", { stage: 13 });
+  await arrive(empty);
+  assert.equal(h.shown(empty), null, "no message, no Arianwyn");
+  assert.equal(mine(empty).length, 0);
+  assert.equal(h.stage(empty), 13);
+  // Picking the message up on the road brings her.
+  empty.player.moveTo(new core.Location(2590, 3297, 0));
+  h.tick(empty);
+  const event = { player: empty.player, groundItem: {}, groundItemId: ITEM.IORWERTHS_MESSAGE, handled: false };
+  h.PM.emitGroundItemPickup(event);
+  empty.player.getInventory().add(new core.Item(ITEM.IORWERTHS_MESSAGE, 1), true);
+  for (let i = 0; i < 10 && !h.shown(empty); i++) h.tick(empty);
+  assert.match(h.shown(empty)?.text ?? "", /^Are you the human by the name /, "she comes once it is picked up");
+});
+
 test("Lathas takes the message and the quest completes: 3 QP, 13,750 Agility XP, 15,000 coins (t4835)", async (t) => {
   const f = actor(t, "lathas", { stage: 14, items: [ITEM.IORWERTHS_MESSAGE], spawn: NPC.LATHAS });
   const xp = f.player.getSkillManager().getExperience(core.Skill.AGILITY);
@@ -384,6 +432,27 @@ test("General Hining and the tent door as the capture words them (t1912-t1976)",
   await h.dispatch(door, { type: "object_option", id: 3980, x: 2186, y: 3144, clickType: 1 });
   for (let i = 0; i < 8 && !h.shown(door); i++) h.tick(door);
   assert.match(h.shown(door)?.text ?? "", /^You cannot pass!/);
+});
+
+test("with Song of the Elves finished the camp is at peace: its NPCs' own pages (rsprox.net 2972)", async (t) => {
+  const done = ["underground_pass", "song_of_the_elves"];
+  const hining = actor(t, "hining", { stage: 15, done, spawn: NPC.HINING });
+  await h.talk(hining, hining.npc);
+  await h.continueLine(hining);
+  assert.equal(h.shown(hining)?.text, "Good day adventurer.");
+  const guard = actor(t, "hining", { stage: 15, done, spawn: 3434 });
+  await h.talk(guard, guard.npc);
+  await h.continueLine(guard);
+  assert.equal(h.shown(guard)?.text, "Sorry, can't stop to talk. You should go to General Hining if you need something.");
+  const lazy = actor(t, "catapult", { stage: 15, done, spawn: NPC.LAZY_GUARD });
+  await h.talk(lazy, lazy.npc);
+  await h.continueLine(lazy);
+  assert.equal(h.shown(lazy)?.text, "Hey there. Things are much nicer around here now that the war is over.");
+  // Without Song of the Elves, Hining still mourns the king.
+  const mourning = actor(t, "hining", { stage: 15, spawn: NPC.HINING });
+  await h.talk(mourning, mourning.npc);
+  await h.continueLine(mourning);
+  assert.notEqual(h.shown(mourning)?.text, "Good day adventurer.");
 });
 
 test("No. to Lathas leaves the quest unstarted (Wiki: Transcript:Regicide)", async (t) => {

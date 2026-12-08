@@ -228,6 +228,13 @@ function register(api, common) {
   }
 
   /** `{ page, variant }` for an NPC now, or null when Regicide has nothing to say there. */
+  /**
+   * Song of the Elves finished: the camp is at peace, and its NPCs say their own pages' lines (rsprox.net 2972,
+   * Regicide 15 and Song of the Elves done: Hining's "Good day adventurer.", both camp guards' standard line, the
+   * catapult guard's "Things are much nicer around here"). The tent guard's and the tent door's lines there are not
+   * in the dialogue data yet, so those two keep the post-Regicide ones.
+   */
+  const afterElves = (player) => common.questComplete(player, "song_of_the_elves");
   function conversationFor(player, npcId) {
     const group = GROUP.get(npcId);
     if (!group || !player) return null;
@@ -241,18 +248,23 @@ function register(api, common) {
       case "IORWERTH": return iorwerth(player);
       case "TRACKER": return tracker(player);
       case "HINING":
+        if (s >= STAGE.COMPLETE && afterElves(player)) return { page: "General Hining", variant: "after-song-of-the-elves" };
         if (s >= STAGE.TYRAS) return regicide(V.AFTER_HINING);
         return s >= STAGE.GUARD ? regicide(V.HINING) : null;
       case "TENT_GUARD":
         if (s >= STAGE.TYRAS) return regicide(V.AFTER_CAMP_GUARD);
         return s >= STAGE.GUARD ? regicide(V.TENT_GUARD) : null;
       case "CAMP_GUARDS":
+        if (s >= STAGE.COMPLETE && afterElves(player)) return { page: GUARD_PAGE, variant: GUARD_IN_CAMP };
         if (s >= STAGE.TYRAS) return regicide(V.AFTER_CAMP_GUARD);
         if (s < STAGE.GUARD) return null;
         // t1902-t1905: the guard in the camp (3434) has his own line during the quest; his page's standard line is
         // what a finished account hears (rsprox.net 2972), and what the gap's guard (3433, unrecorded mid-quest) says.
         return npcId === NPC.TYRAS_GUARD ? regicide(V.CAMP_GUARD_QUEST) : { page: GUARD_PAGE, variant: GUARD_IN_CAMP };
       case "LAZY_GUARD":
+        if (s >= STAGE.COMPLETE && afterElves(player)) {
+          return { page: "Tyras guard (Catapult)", variant: "standard-dialogue-after-the-completion-of-song-of-the-elves" };
+        }
         if (s >= STAGE.TYRAS) return regicide(V.AFTER_CATAPULT_GUARD);
         // t4378 at stage 11; Ours before it: his own page has only the after-Song-of-the-Elves line.
         return s >= STAGE.STARTED ? regicide(V.BRIBE) : null;
@@ -542,6 +554,17 @@ function register(api, common) {
     if (SCENE_ELVES.has(npc.getId?.()) && stage(player) === STAGE.STARTED) {
       event.handled = true;
       api.emitCustomEvent("regicide:elves-talk", { player, npc });
+      return;
+    }
+    // Wiki (Regicide): after the camp is reported, Lord Iorwerth takes the crystal pendant from the inventory or the
+    // bank each time he is talked to (stage 10's own line takes it as it shows, t2198).
+    if (GROUP.get(npc.getId?.()) === "IORWERTH" && stage(player) > STAGE.CAMP) common.takeEverywhere(player, ITEM.PENDANT);
+    // Stage 13: Talk-to on the player's own Arianwyn after her chat was closed early plays it again (Mourning's
+    // End Part I's handler for 3432 would otherwise answer first).
+    if (npc.getId?.() === NPC.ARIANWYN && stage(player) === STAGE.SCROLL && npc.getOwner?.() === player) {
+      event.handled = true;
+      if (common.has(player, ITEM.IORWERTHS_MESSAGE)) play(player, NPC.ARIANWYN, V.ARIANWYN, npc);
+      else common.message(player, "Nothing interesting happens.");
       return;
     }
     // Only Regicide's own scene actors: later quests' variants of these elves (Song of the Elves' Arianwyn 9014,

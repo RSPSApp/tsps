@@ -107,8 +107,12 @@ function register(api, common, talk) {
 
   // ---- Arianwyn -------------------------------------------------------------------------------
   const arianwyns = new Map();
+  const onRoad = (location) => location.getZ() === 0 && location.getX() >= ROAD.minX && location.getX() <= ROAD.maxX
+    && location.getY() >= ROAD.minY && location.getY() <= ROAD.maxY;
   function meetArianwyn({ player }) {
     if (!player || stage(player) !== STAGE.SCROLL || arianwyns.has(player)) return;
+    // Wiki (Regicide, Trivia): with the message dropped on the way to the castle she doesn't come.
+    if (!common.has(player, ITEM.IORWERTHS_MESSAGE)) return;
     const at = player.getLocation();
     const npc = api.spawnNpc({ id: NPC.ARIANWYN, x: at.getX() + ARIANWYN_BEHIND, y: at.getY(), z: at.getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
     if (!npc) return;
@@ -142,6 +146,15 @@ function register(api, common, talk) {
 
   api.onItemAction(itemAction);
   api.onZoneEnter(ROAD, meetArianwyn);
+  // A chat closed early leaves her standing for Talk-to (Talk resumes it); leaving the road (and the few tiles
+  // round it where she can stand) ends the scene, so coming back starts it again. Ours: live's answer to an early close is not recorded.
+  const AROUND_ROAD = { minX: ROAD.minX - 6, maxX: ROAD.maxX + 6, minY: ROAD.minY - 6, maxY: ROAD.maxY + 6, levels: ROAD.levels };
+  api.onZoneExit(AROUND_ROAD, ({ player }) => { if (stage(player) === STAGE.SCROLL) removeArianwyn({ player }); });
+  // The message picked up again on the road (a pickup is handled before the item lands, so a tick on).
+  api.onGroundItemPickup(({ player, groundItem, groundItemId }) => {
+    if ((groundItemId ?? groundItem?.getItem?.()?.getId?.()) !== ITEM.IORWERTHS_MESSAGE || stage(player) !== STAGE.SCROLL) return;
+    common.later(player, 1, () => { if (onRoad(player.getLocation())) meetArianwyn({ player }); });
+  });
   api.onPlayerLogin(({ player }) => common.later(player, messengerDelay(), () => sendMessenger(player)));
   api.onCustomEvent("quest:completed-scroll-closed", ({ player }) => common.later(player, messengerDelay(), () => sendMessenger(player)));
   api.onPlayerLogout((event) => { removeMessenger(event); removeArianwyn(event); });

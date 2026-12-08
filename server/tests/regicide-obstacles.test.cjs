@@ -186,6 +186,10 @@ test("both ways over the logs and the Meilyr thicket (the placements the old plu
   assert.deepEqual(tile(trip).slice(0, 2), [2303, 3216], "over to the north");
   await click(trip, 3937, 2302, 3214, 14);
   assert.deepEqual(tile(trip).slice(0, 2), [2303, 3213], "and straight back from the landing");
+  // From the cave exit and the path south-west of it: one click crosses.
+  for (const from of [[2312, 3216, 0], [2308, 3215, 0], [2298, 3209, 0]]) {
+    assert.deepEqual(await cross(3937, 2302, 3214, from, 24), [2303, 3216], `one click from ${from.slice(0, 2)}`);
+  }
 });
 
 test("Iban's temple doors lead to the Well of Voyage copy once Regicide is under way, and back out (t974-t979)", async (t) => {

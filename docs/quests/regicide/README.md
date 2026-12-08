@@ -87,6 +87,9 @@ by osrsreboxed-db#198.
 - The king's last line closed by walking off or a logout still completes the quest.
 - The forest guard's idle time before he leaves (two 50-tick checks out of combat).
 - The naphtha takes the barrel's slot when the pack is full.
+- Arianwyn's chat closed early: she stays for Talk-to, and leaving the road ends the scene so coming back restarts it.
+- After Song of the Elves, the tent guard and the tent door keep their post-Regicide lines: rsprox.net 2972's are not
+  in the dialogue data yet.
 - Which way through each uncaptured thicket is "in": counted from the cave exit over the map's walkable tiles.
   It agrees with every captured crossing.
 
@@ -108,6 +111,10 @@ by osrsreboxed-db#198.
   back); the stage-0 start (Underground Pass's Lathas lines) no longer asks for 56 Agility.
 - **fixed** (review) The guard by Tyras Camp's entrance counts; roast rabbit bribes; the pendant is taken from the
   bank too and at the hand-in; the northern leaf pit (y 3261-3263) drops the player.
+- **fixed** (review 3) Arianwyn comes only to a player carrying the message (Wiki, Trivia), and her chat resumes after
+  an early close; the (2302,3214) thicket is crossed in one click from the cave exit; Hining, the camp guards and the
+  catapult guard use their own pages after Song of the Elves (rsprox.net 2972); Iorwerth takes the pendant on every
+  talk after stage 10 (Wiki).
 - **fixed** (review) The messenger comes 4-12 minutes after login (Wiki, Mod Ash); Arianwyn leaves after her last line
   is continued (t4772-t4773); the finished-scene hook no longer catches later quests' elves (Song of the Elves 9014).
 

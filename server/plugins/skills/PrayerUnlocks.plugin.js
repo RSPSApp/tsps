@@ -95,10 +95,12 @@ function upgradeScrolls() {
   const { ItemIdentifiers, PrayerData, PrayerHandler } = core;
   return [
     { itemId: ItemIdentifiers.DEADEYE_PRAYER_SCROLL, prayer: PrayerData.EAGLE_EYE, name: "Deadeye",
-      attribute: PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE, varbit: DEADEYE_UNLOCKED_VARBIT, upgrades: PrayerHandler.EAGLE_EYE,
+      attribute: PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE, bypassAttribute: PrayerHandler.DEADEYE_BYPASS_ATTRIBUTE,
+      varbit: DEADEYE_UNLOCKED_VARBIT, upgrades: PrayerHandler.EAGLE_EYE,
       readLevel: 62, learned: { seq: 12019, spotanim: 3228 } },
     { itemId: ItemIdentifiers.MYSTIC_VIGOUR_PRAYER_SCROLL, prayer: PrayerData.MYSTIC_MIGHT, name: "Mystic Vigour",
-      prompt: "Mystic vigour", attribute: PrayerHandler.MYSTIC_VIGOUR_UNLOCKED_ATTRIBUTE, varbit: MYSTIC_VIGOUR_UNLOCKED_VARBIT,
+      prompt: "Mystic vigour", attribute: PrayerHandler.MYSTIC_VIGOUR_UNLOCKED_ATTRIBUTE,
+      bypassAttribute: PrayerHandler.MYSTIC_VIGOUR_BYPASS_ATTRIBUTE, varbit: MYSTIC_VIGOUR_UNLOCKED_VARBIT,
       upgrades: PrayerHandler.MYSTIC_MIGHT, readLevel: 63, learned: { seq: 12020, spotanim: 3229 } },
   ];
 }
@@ -129,12 +131,14 @@ function unlocksBypassed(player, prayer) {
   return event.bypass === true;
 }
 
-/** What the server lets the player use: earned scroll or quest progress, or a live bypass. */
+/**
+ * What the server lets the player use: the earned scroll, or a live bypass. A bypass that hands
+ * out the book also shows Deadeye and Mystic Vigour in those slots. PrayerHandler applies them
+ * from the bypass attributes set in syncUnlocks, which are not saved.
+ */
 function scrollUnlocked(player, scroll) {
   if (player.getAttribute(scroll.attribute) === true) return true;
-  // A bypass hands out locked prayers; an upgrade is only ever the scroll read (PrayerHandler
-  // reads that attribute alone), so the book never shows a Deadeye the server doesn't apply.
-  return scroll.upgrades === undefined && unlocksBypassed(player, scroll.prayer);
+  return unlocksBypassed(player, scroll.prayer);
 }
 
 /** The varbit is shared by Chivalry and Piety, so a bypass on either reveals both. */
@@ -172,7 +176,16 @@ function sendKnightWaves(player) {
 
 function syncUnlocks({ player }) {
   sendKnightWaves(player);
-  for (const scroll of scrolls()) sendUnlock(player, scroll);
+  for (const scroll of scrolls()) {
+    if (scroll.bypassAttribute) {
+      const handed = player.getAttribute(scroll.attribute) !== true && unlocksBypassed(player, scroll.prayer);
+      if (handed || player.getAttribute(scroll.bypassAttribute) === true) {
+        player.setAttribute(scroll.bypassAttribute, handed);
+      }
+    }
+    sendUnlock(player, scroll);
+    if (scroll.upgrades !== undefined && player.getPrayerActive) core.PrayerHandler.syncUpgrade(player, scroll.upgrades);
+  }
   deactivateLocked(player);
 }
 

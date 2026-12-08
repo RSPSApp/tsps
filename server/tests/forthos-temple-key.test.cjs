@@ -226,6 +226,39 @@ test("burner always consumes the offered bone, reports the new faith tier and st
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.DRAGON_BONES),bones);
 });
 
+test("demonic ashes on the burner use the faith record and never raise it", async t => {
+  const f = character(t, [1810, 9954, 0]);
+  highPrayer(f.player);
+  const ash = core.CacheDefinitions.getObjId("infernal_ashes");
+  const prayer = f.player.getSkillManager();
+  prayer.setExperience(core.Skill.PRAYER, core.SkillManager.EXPERIENCE_FOR_99);
+  f.player.setAttribute("forthos:faith", 100);
+  f.player.getInventory().add(new core.Item(ash, 1), false);
+  const before = prayer.getExperience(core.Skill.PRAYER);
+  await offerAtBurner(f, ash);
+  const probe = PM.emitCanGainExperience(f.player, core.Skill.PRAYER, 330);
+  const rate = core.GameConstants.EXPERIENCE_MULTIPLIER * (probe.multiplier ?? 1);
+  const once = Math.floor(330 * rate * 10 + 1e-6) / 10;
+  assert.equal(prayer.getExperience(core.Skill.PRAYER) - before, once, "infernal ashes at 100 faith are 3x their 110 scatter experience");
+  assert.equal(f.player.getInventory().getAmount(ash), 0);
+  assert.equal(f.player.getAttribute("forthos:faith"), 100, "ashes do not raise faith");
+
+  f.player.getInventory().add(new core.Item(ash, 6), false);
+  await offerAtBurner(f, ash);
+  assert.ok(f.player.getInventory().getAmount(ash) < 5, "the offering repeats on the altar interval");
+  assert.equal(f.player.getAttribute("forthos:faith"), 100);
+  f.player.getInventory().delete(ash, 6);
+  for (let i = 0; i < 8; i++) { core.World.processCycle++; core.TaskManager.process(); }
+
+  f.player.setAttribute("forthos:faith", 99);
+  f.player.getInventory().add(new core.Item(ash, 1), false);
+  const held = prayer.getExperience(core.Skill.PRAYER);
+  await offerAtBurner(f, ash);
+  assert.equal(f.player.getInventory().getAmount(ash), 0, "ashes below 100 faith are still consumed");
+  assert.equal(prayer.getExperience(core.Skill.PRAYER), held, "ashes below 100 faith give no experience");
+  assert.equal(f.player.getAttribute("forthos:faith"), 99);
+});
+
 test("telegrab transfers count only after the key enters the inventory", t => {
   const f=character(t,[1810,9954,0]);const key=itemId("hosdun_temple_key");
   const pile=core.ItemOnGroundManager.registerLocation(f.player,new core.Item(key,1),new core.Location(1810,9951,0));

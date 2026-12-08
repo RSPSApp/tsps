@@ -27,8 +27,9 @@
  * colour-change message reports the phase. The cached recolour HSL values map
  * forms 983-988 to white, blue, red, orange, green and brown respectively.
  * Gaps: the basalt-rock and
- * broken-bridge jumps, the lighthouse shop, god-book reclaim and the post-quest
- * bookcase are not simulated; sword/arrow wall offerings are
+ * broken-bridge jumps, the salvaged-prayerbook screen and the post-quest
+ * bookcase are not simulated. After the casket exchange, his talk opens the
+ * Lighthouse Store. Sword and arrow wall offerings are
  * matched by item name rather than the cache weapon category.
  */
 module.exports = function registerHorrorFromTheDeepQuest(api) {
@@ -354,9 +355,9 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   function jossikVariant(player, npcId) {
     const stage = quest.getStage(player);
     // Once complete, Jossik opens with the casket exchange until it has been
-    // handed in; afterwards his default shop page takes over.
+    // handed in; afterwards his shop talk opens the Lighthouse Store.
     if (stage >= STAGE_COMPLETE) {
-      return hasFlag(player, FLAG_BOOK_CLAIMED) ? null : "initial-dialogue-after-horror-from-the-deep";
+      return hasFlag(player, FLAG_BOOK_CLAIMED) ? "subsequent-dialogue" : "initial-dialogue-after-horror-from-the-deep";
     }
     if (npcId !== JOSSIK_DUNGEON_ID) return null;
     if (stage >= STAGE_DEFEATED_DAGANNOTH) return "upon-killing-the-dagannoth-or-talking-to-jossik";
@@ -478,6 +479,10 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       player,
       destination: move.destination,
     });
+  }
+
+  function prayerbookStatus(request) {
+    request.claimed = quest.isComplete(request.player) && hasFlag(request.player, FLAG_BOOK_CLAIMED);
   }
 
   /** Answer the bookcase prose conditions; everything else belongs to another plugin. */
@@ -610,6 +615,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       }
       player.getInventory().adds(godBook, 1);
       setFlag(player, FLAG_BOOK_CLAIMED, true);
+      api.emitCustomEvent("jossik:book-claimed", { player, itemId: godBook });
       return;
     }
     const book = BOOK_ACTIONS.get(stepId);
@@ -961,6 +967,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(handlePlayerDeath);
   api.onPlayerLogin(handleLogin);
+  api.onCustomEvent("jossik:book-status", prayerbookStatus);
   api.onCanSpawnNpc(vetoLighthouseJossik);
   api.onCustomEvent("npc-drops:roll", filterQuestMotherDrops);
 

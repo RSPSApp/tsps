@@ -192,6 +192,24 @@ function useOnPouch(event) {
   }, "One.", "All of this type.").setTitle(MESSAGE.CHOICE)));
 }
 
+/**
+ * "reagent-pouch:supply" { player, id, amount }: how many of `id` mixing may take. Wiki (Reagent
+ * pouch): only while the pouch is open and the player is near a bank. Serum 207 is mixed by
+ * Shades of Mort'ton from the inventory's ashes, so this is not asked for it.
+ */
+function supply(event) {
+  const { player, id } = event;
+  if (!player || !family.accepts(id) || !Storage.hasOpen(player, family) || !nearBank(player)) return;
+  event.amount = Storage.amountOf(player, family, id);
+}
+
+/** "reagent-pouch:take" { player, id, count, taken }: the same gate as supply, with no chat line. */
+function takeFromPouch(event) {
+  const { player, id, count } = event;
+  if (!player || !(count > 0) || !family.accepts(id) || !Storage.hasOpen(player, family) || !nearBank(player)) return;
+  event.taken = Storage.take(player, family, id, count);
+}
+
 /** Wiki: secondaries a player gets while the pouch is open go in, if there is room. */
 function pickup(event) {
   Storage.pickupInto(event, (player, itemId) => (family.accepts(itemId) && Storage.hasOpen(player, family)
@@ -205,6 +223,8 @@ module.exports = (api) => {
   }
   api.onItemOnItem(useOnPouch);
   api.onGroundItemPickup(pickup);
+  api.onCustomEvent("reagent-pouch:supply", supply);
+  api.onCustomEvent("reagent-pouch:take", takeFromPouch);
 };
 
 Object.assign(module.exports, { NAMES, PER_KIND, STORABLE, MESSAGE, storableIds, nearBank });

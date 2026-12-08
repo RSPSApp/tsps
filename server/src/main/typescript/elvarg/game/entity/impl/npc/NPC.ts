@@ -246,18 +246,13 @@ export class NPC extends Mobile {
     /**
      * Flag for an NPC outside entity collision (osrs-docs: Entity Collision, "excluded NPCs"): it
      * holds no NPC flag on the tiles it stands on, so other NPCs walk onto it, lowers none by
-     * leaving, and neither another NPC nor a player stops it, nor the full flag
+     * leaving, and neither another NPC nor a player stops it. Only the full flag does
      * (docs/entity-collision.md).
      */
     public static readonly WALK_THROUGH_ENTITIES_FLAG = "movement:walk-through-entities";
     /**
-     * An NPC that players do not stop but NPCs do (the Sulphur Mine's clouds walk onto a player to
-     * hurt them, and an NPC beside the player shields that side).
-     */
-    public static readonly PASSES_PLAYERS_FLAG = "movement:passes-players";
-    /**
      * OSRS's "full" entity collision: players wait instead of stepping onto this NPC, and it stops
-     * NPCs even once its NPC flag is lowered (barricades, the Agility Pyramid's blocks).
+     * every NPC, even once its NPC flag is lowered (barricades, the Agility Pyramid's blocks).
      */
     public static readonly BLOCKS_PLAYERS_FLAG = "movement:blocks-players";
     public static readonly BLOCKS_PROJECTILES_FLAG = "combat:blocks-projectiles";
@@ -280,7 +275,7 @@ export class NPC extends Mobile {
     /**
      * Whether this NPC holds the NPC flag on the tiles it stands on, stopping other NPCs there. A
      * follower holds none, though NPCs and players stop it like any other
-     * (osrs-docs: "Followers only check for the NPC flag, they do not add or remove it").
+     * (docs/entity-collision.md, "Followers").
      */
     public holdsNpcFlag(): boolean {
         return !this.pet && !this.isOutsideEntityCollision();
@@ -293,8 +288,7 @@ export class NPC extends Mobile {
 
     /** Whether a player standing on a tile leaves this NPC free to step onto it. */
     public canWalkThroughPlayers(): boolean {
-        return this.isOutsideEntityCollision() || this.hasFlag(NPC.PASSES_PLAYERS_FLAG)
-            || this.getCurrentDefinition()?.isPassThru?.() === true;
+        return this.isOutsideEntityCollision();
     }
 
     /** OSRS's "full" entity collision, from its flag or its definition (npc-combat-defs.json `blockWalk`). */

@@ -71,8 +71,6 @@ type CombatAnimation = {
     attackRange?: number;
     /** Entity-collision flags it holds: "none" or "all"; the NPC flag alone when absent. */
     blockWalk?: string;
-    /** Players do not stop it. */
-    passThru?: boolean;
     /** Manager-authored combat values, applied only to cloned custom NPC IDs. */
     maxHit?: number;
     attackType?: string;
@@ -580,7 +578,6 @@ export class NpcDefinitionLoader extends DefinitionLoader {
 
             const blockWalk = animationFile.npcs?.[key]?.blockWalk;
             if (blockWalk === "none" || blockWalk === "all") definition.setBlockWalk(blockWalk);
-            if (animationFile.npcs?.[key]?.passThru === true) definition.setPassThru(true);
 
             const attackRange = animationFile.npcs?.[key]?.attackRange;
             if (Number.isInteger(attackRange) && attackRange >= 1) definition.setAttackRange(attackRange);

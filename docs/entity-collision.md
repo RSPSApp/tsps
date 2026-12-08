@@ -13,10 +13,10 @@ private).
   ordinary NPCs.
 - **Ordinary NPCs** are stopped by the NPC flag, by a player's tile and by the full flag.
 - **NPCs outside entity collision** ("excluded NPCs") hold no NPC flag, lower none, and are
-  stopped by neither NPCs nor players, nor by the full flag.
+  stopped by neither NPCs nor players. Only the full flag stops them.
 - **Followers (pets)** hold no NPC flag, but NPCs and players stop them.
-- **The full flag** stops players, the NPCs the NPC flag stops, and shots. A shot at or from
-  the NPC holding it is not stopped by it.
+- **The full flag** stops players, every NPC and shots. A shot at or from the NPC holding it is
+  not stopped by it.
 
 ### Stacking
 
@@ -41,7 +41,8 @@ The NPC flag is one bit a tile, not a count of who stands there.
 - An NPC stepping off the tile a player stands on lowers that hold too: NPCs walk onto the
   player until the player next moves. Recorded with the same NPC onto a standing player, before
   and after an NPC left the tile: rabbits 18 of 927 against 1,088 of 2,527, rats 30 of 724
-  against 189 of 473, men 45 of 684 against 160 of 318.
+  against 189 of 473, men 45 of 684 against 160 of 318 (recordings 2173 tick 1287, 769 tick 91,
+  1166 tick 708, local 1000381 tick 2948).
 - Arriving lowers nothing, leaving does. No NPC entered a tile while the player stood on it
   through their own arrival (0 of 308); entries follow the tick after the player leaves
   (recordings 1702 tick 7185, 821 tick 23344, local 1000328 tick 16544).
@@ -64,8 +65,24 @@ The NPC flag is one bit a tile, not a count of who stands there.
 None of them steps onto its own target: a chase ends beside it.
 
 A plugin puts an NPC outside entity collision for a while with `NPC.WALK_THROUGH_ENTITIES_FLAG`
-(a boss's charge, a scripted walk), and lets one pass players only with
-`NPC.PASSES_PLAYERS_FLAG`.
+(a boss's charge, a scripted walk).
+
+## Followers
+
+A pet holds no NPC flag: ordinary NPCs walk onto a standing pet (918 of 2,803) and pets onto
+each other (47%, as with nothing ahead).
+
+NPCs and players stop it. Recorded with nothing ahead a pet steps on 42% of the time; onto a
+standing NPC whose tile no one had crossed 74 of 465, 56 of those Abyssal Sire parts; another
+player's pet onto the standing local player 308 of 5,248 (held, then round: local 1001906 tick
+217, local 1002163 tick 1311, local 1002150 tick 2566). Its owner crossing a tile lowers the
+flag there, so a pet trailing its owner walks the same tiles.
+
+**Recorded difference:** osrs-docs has followers read the NPC flag only, not a player's tile.
+
+Ours: a pet held behind an NPC or player for five ticks, more than a tile from its owner, is
+brought beside its owner (`movement:follow-blocked`, reason `held-by-entity`). Wiki Pet: a
+stuck pet teleports close to the player; no recording times it.
 
 The list covers only families that are recorded doing it or not recorded at all. Zilyana is
 the one God Wars NPC recorded: onto an ordinary NPC 3 of 4, and ordinary NPCs onto her 5 of 11
@@ -91,16 +108,20 @@ tile lowers it too ("Players" above).
 set by a plugin: Pest Control brawlers, Castle Wars and Soul Wars barricades, the Agility
 Pyramid's blocks.
 
-Recorded onto a standing brawler: ravagers 11 of 22 and splatters 36 of 60 (local 1001544
-ticks 627 and 1146), torchers, defilers, shifters and spinners 0 of 73. A player crossing does
-not lower it: ordinary pests never entered a brawler's tile, crossed or not (0 of 91).
+It stops every NPC, excluded ones too (Wiki Brawler: "this impassibility also affects other
+monsters"). A player crossing does not lower it: ordinary pests never entered a brawler's tile,
+crossed or not (0 of 91).
+
+**Recorded difference:** ravagers and splatters were recorded walking onto a standing brawler
+(11 of 22 and 36 of 60; local 1001544 ticks 627 and 1146), as the osrs-docs table has it
+(excluded NPCs do not read the full flag). The Wiki's rule is the one implemented.
 
 ## Ours
 
 - Thralls and the league summons keep passing NPCs and players: no recording shows what stops
   them.
 - Every Pest Control pest passes NPCs and players while it walks its route to the knight or a
-  gate, whatever its own rule.
+  gate, whatever its own rule. Brawlers still stop them.
 - A wanderer no player can see drops a blocked destination, so its region can sleep.
 
 ## Not covered
@@ -110,8 +131,9 @@ not lower it: ordinary pests never entered a brawler's tile, crossed or not (0 o
   is not settled.
 - Chambers of Xeric NPCs and Hunter creatures as excluded NPCs (osrs-docs). Chinchompas were
   recorded walking onto a standing player (323 of 636).
-- The Sulphur Mine's clouds (`passThru`): not spawned.
+- The Sulphur Mine's clouds, which players do not stop but NPCs do: not spawned, so there is no
+  opt-out for players alone.
+- Dusk's and Dawn's transition forms and Vet'ion's rebirth form have no entry.
 - Artio, Spindel and Calvar'ion: not on the osrs-docs list and not recorded.
-- Other players are not in the recordings, so a pet's rule rests on the local player's own pet
-  (onto its owner 1 of 1,845; onto a standing NPC 74 of 465 against 60% with nothing ahead) and
-  on osrs-docs.
+- Other players are not in the recordings, only their pets: a tile they crossed counts as
+  uncrossed, which inflates every "uncrossed" rate above.

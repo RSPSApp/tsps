@@ -108,8 +108,6 @@ export class NpcDefinition {
      * flag, "none" nothing, "all" the full flag as well (docs/entity-collision.md).
      */
     private blockWalk: "npc" | "none" | "all" = "npc";
-    /** Whether players do not stop this NPC (npc-combat-defs.json `passThru`). */
-    private passThru: boolean = false;
     private actions: string[] = [];
     private cacheHydrated: boolean = false;
     
@@ -407,14 +405,6 @@ export class NpcDefinition {
 
     public setBlockWalk(blockWalk: "npc" | "none" | "all"): void {
         this.blockWalk = blockWalk;
-    }
-
-    public isPassThru(): boolean {
-        return this.passThru;
-    }
-
-    public setPassThru(passThru: boolean): void {
-        this.passThru = passThru;
     }
 
     public setHuntRange(range: number): void {

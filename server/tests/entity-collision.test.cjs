@@ -1,5 +1,5 @@
 // Entity collision between NPCs and players (docs/entity-collision.md): the NPC flag, NPCs outside
-// it, NPCs players do not stop, followers, and the full flag.
+// it, followers, and the full flag.
 //
 // Run after `yarn build`: node --test tests/entity-collision.test.cjs
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -84,15 +84,6 @@ test("an NPC outside entity collision walks onto NPCs and players, is walked ont
   assert.equal(stopped(other, 1, 0), false, "an ordinary NPC leaving a shared tile lowers its flag");
 });
 
-test("an NPC players do not stop still reads the NPC flag", (t) => {
-  const cloud = npcAt(t, 0, 0, { flags: [NPC.PASSES_PLAYERS_FLAG] });
-  npcAt(t, 1, 0);
-  playerAt(t, 0, 1);
-  assert.equal(stopped(cloud, 0, 1), false, "it walks onto a player");
-  assert.equal(stopped(cloud, 1, 0), true, "an NPC beside the player still shields that side");
-  assert.equal(cloud.holdsNpcFlag(), true);
-});
-
 test("a follower holds no flag, and NPCs and players stop it", (t) => {
   const pet = npcAt(t, 0, 0);
   pet.setPet(true);
@@ -104,6 +95,35 @@ test("a follower holds no flag, and NPCs and players stop it", (t) => {
   pet.setLocation(at(1, 0));
   pet.setLocation(at(2, 0));
   assert.equal(stopped(npcAt(t, 1, 1), 1, 0), true, "and lowers no flag by leaving");
+});
+
+test("a follower held behind an NPC for five ticks is reported as blocked, so Pets can bring it to its owner", (t) => {
+  const owner = playerAt(t, 4, 0);
+  const pet = npcAt(t, 0, 0);
+  pet.setPet(true);
+  pet.setOwner(owner);
+  pet.setFollowing(owner);
+  npcAt(t, 1, 0);
+  const reports = [];
+  const api = PluginManager.createApi("entity-collision-test");
+  api.onCustomEvent("movement:follow-blocked", (event) => { if (event.entity === pet) reports.push(event.reason); });
+  const queue = pet.getMovementQueue();
+  const heldTick = () => { queue.setPursuitCheckpoint(at(1, 0)); queue.beginCycle(); queue.process(); };
+  for (let i = 0; i < 4; i++) heldTick();
+  assert.deepEqual(reports, [], "not before the fifth tick");
+  heldTick();
+  assert.deepEqual(reports, ["held-by-entity"]);
+  assert.deepEqual([pet.getLocation().getX(), pet.getLocation().getY()], [X, Y]);
+  // An ordinary NPC chasing someone is never reported.
+  const chaser = npcAt(t, 0, 2);
+  npcAt(t, 1, 2);
+  chaser.setFollowing(owner);
+  for (let i = 0; i < 8; i++) {
+    chaser.getMovementQueue().setPursuitCheckpoint(at(1, 2));
+    chaser.getMovementQueue().beginCycle();
+    chaser.getMovementQueue().process();
+  }
+  assert.deepEqual(reports, ["held-by-entity"]);
 });
 
 test("an NPC stepping off a tile lowers the hold of a player standing on it, until the player moves", (t) => {
@@ -152,20 +172,31 @@ test("an NPC with somewhere to go raises its flag again each tick; one standing 
   assert.equal(stopped(mover, 0, 0), true);
 });
 
-test("the full flag stops players and ordinary NPCs, not an NPC outside entity collision", (t) => {
-  npcAt(t, 1, 0, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
+test("the full flag stops players, and every NPC whatever else it passes", (t) => {
+  const barricade = npcAt(t, 1, 0, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
   const player = playerAt(t, 0, 1);
   const ordinary = npcAt(t, 0, 0);
-  const cloud = npcAt(t, 0, -1, { flags: [NPC.PASSES_PLAYERS_FLAG] });
-  const excluded = npcAt(t, -1, 0, { flags: [NPC.WALK_THROUGH_ENTITIES_FLAG] });
+  const excluded = npcAt(t, 0, -1, { flags: [NPC.WALK_THROUGH_ENTITIES_FLAG] });
   assert.equal(stopped(ordinary, 1, 0), true);
-  assert.equal(stopped(cloud, 1, 0), true);
-  assert.equal(stopped(excluded, 1, 0), false, "a ravager walks onto a brawler");
+  assert.equal(stopped(excluded, 1, 0), true, "Wiki Brawler: its impassibility also affects other monsters");
   assert.equal(player.getMovementQueue().isDynamicallyOccupied(at(1, 0), player.getLocation()), true);
   // A player crossing lowers the NPC flag, never the full one.
   player.setLocation(at(1, 0));
   player.setLocation(at(2, 0));
   assert.equal(stopped(ordinary, 1, 0), true);
+  // Its own flag does not hold a full-flag NPC that is itself outside entity collision for a while.
+  barricade.setFlag(NPC.WALK_THROUGH_ENTITIES_FLAG);
+  assert.equal(stopped(barricade, 2, 0), false);
+});
+
+test("a large NPC outside entity collision reads the full flag only on the tiles its step enters", (t) => {
+  const large = npcAt(t, 0, 0, { id: NpcIdentifiers.GENERAL_GRAARDOR });
+  assert.equal(large.getSize(), 4);
+  npcAt(t, 1, 1, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
+  npcAt(t, 4, 4, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
+  assert.equal(stopped(large, 1, 0), false, "what stands under its own footprint does not stop it");
+  assert.equal(stopped(large, 0, 1), false, "the north row it enters stops at x+3");
+  assert.equal(stopped(large, 1, 1), true, "the diagonal's corner holds a full-flag NPC");
 });
 
 test("npc-combat-defs.json blockWalk: the God Wars generals and their minions are outside the NPC flag", (t) => {

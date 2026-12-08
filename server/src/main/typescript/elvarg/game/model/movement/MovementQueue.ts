@@ -126,6 +126,14 @@ export class MovementQueue {
      */
     private stepBlocked = false;
     private stepBlockedByEntity = false;
+    /** Ticks in a row a follower's step was refused by who stands ahead (MovementQueue.FOLLOW_HELD_TICKS). */
+    private followHeldTicks = 0;
+    /**
+     * Ours: how long a follower pet stands held behind an NPC or player before it is reported as
+     * blocked (`movement:follow-blocked`), which Pets answers by bringing it beside its owner
+     * (Wiki Pet: a stuck pet teleports close to the player). No recording times it.
+     */
+    private static readonly FOLLOW_HELD_TICKS = 5;
     private lastSentDestX = Number.MIN_SAFE_INTEGER;
     private lastSentDestY = Number.MIN_SAFE_INTEGER;
     /** Ctrl-click run choice for the current path only; null follows the run setting. */
@@ -666,8 +674,10 @@ export class MovementQueue {
                 MovementQueue.log(`[movement.process] ${ownerLabel} blocked toward ${checkpoint.position.toString()} (checkpoint retained)`);
                 this.stepBlocked = true;
                 this.stepBlockedByEntity = this.blockedByDynamicOccupancy;
+                this.reportHeldFollower();
                 break;
             }
+            this.followHeldTicks = 0;
 
             // An area may veto the resolved NPC step, including an explicitly
             // clipping-ignoring walk. It never permits a candidate that failed
@@ -795,9 +805,9 @@ export class MovementQueue {
      * (NPC.BLOCKS_PLAYERS_FLAG: the Agility Pyramid's blocks) blocks players; they keep
      * their path and step on once it moves.
      *
-     * An NPC's two opt-outs are separate (docs/entity-collision.md): one outside the NPC flag
-     * (NPC.canWalkThroughNPCs) passes other NPCs, one players do not stop
-     * (NPC.canWalkThroughPlayers) passes players. The full flag stops the NPCs the NPC flag stops.
+     * An NPC outside entity collision passes other NPCs and players (NPC.canWalkThroughNPCs,
+     * NPC.canWalkThroughPlayers); a follower pet holds no flag but passes neither
+     * (docs/entity-collision.md).
      */
     private isDynamicallyOccupied(next: Location, source: Location | null = null): boolean {
         const size = this.character.getSize();
@@ -806,7 +816,10 @@ export class MovementQueue {
             const npc = this.character as NPC;
             // Only the tiles the step enters: a large NPC's next footprint overlaps its current one,
             // and whatever stands under that overlap doesn't stop it (World.coversTile, issue 6116).
-            if (!npc.canWalkThroughNPCs() && World.isNpcOccupyingTile(next, npc, size, privateArea, true, source)) {
+            // The full flag stops every NPC, whatever else it passes (docs/entity-collision.md).
+            if (npc.canWalkThroughNPCs()
+                ? World.isPlayerBlockingNpcOnTile(next, size, privateArea, npc, source)
+                : World.isNpcOccupyingTile(next, npc, size, privateArea, true, source)) {
                 return true;
             }
             if (npc.canWalkThroughPlayers()) return false;
@@ -1143,6 +1156,22 @@ export class MovementQueue {
         // An alternative route can succeed with zero checkpoints while the
         // follower is still separated. It will never reach emitPathBlocked.
         if (checkpoints === 0 && followerDistance > 1) this.notifyFollowBlocked(following, "empty-route");
+    }
+
+    /** A follower pet held by who stands ahead of it for FOLLOW_HELD_TICKS is reported as blocked. */
+    private reportHeldFollower(): void {
+        const following = this.character.getFollowing?.();
+        const pet = this.character.isNpc() && this.character.getAsNpc().isPet()
+            && following != null && this.character.getAsNpc().getOwner() === following;
+        if (!pet || !this.stepBlockedByEntity) {
+            this.followHeldTicks = 0;
+            return;
+        }
+        if (++this.followHeldTicks < MovementQueue.FOLLOW_HELD_TICKS) return;
+        this.followHeldTicks = 0;
+        if (this.character.getLocation().getDistance(following.getLocation()) > 1) {
+            this.notifyFollowBlocked(following, "held-by-entity");
+        }
     }
 
     private notifyFollowBlocked(following: Mobile, reason: string): void {

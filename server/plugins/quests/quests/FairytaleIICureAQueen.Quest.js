@@ -88,6 +88,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const HIDEOUT_FAIRY_NPC_IDS = new Set([1848, 1849, 1850, 1851, 7748]);
   const COSMIC_BEING_NPC_ID = NpcIdentifiers.COSMIC_BEING; // 1835
   const GORAK_NPC_ID = NpcIdentifiers.GORAK; // 1834 (the FT2 gorak plane; GWD goraks are 3141)
+  const GWD_GORAK_NPC_ID = 3141;
   const STARFLOWER_NPC_ID = NpcIdentifiers.STARFLOWER_2; // 1857, the bloom
   const ZANARIS_COW_NPC_ID = NpcIdentifiers.COW_5; // 5842
 
@@ -1053,12 +1054,21 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     player.getInventory().adds(STAR_FLOWER_ITEM_ID, 1);
   }
 
+  /** The Plane owns its captured guaranteed claw; GWD uses the exported conditional roll. */
+  function handleGorakClawDrop(request) {
+    if (request.itemId !== GORAK_CLAWS_ITEM_ID) return;
+    if (request.npcId === GORAK_NPC_ID) request.allowed = false;
+    else if (request.npcId === GWD_GORAK_NPC_ID) {
+      request.allowed = quest.getStage(request.player) >= STAGE_HANDED_OVER;
+    }
+  }
+
   function handleGorakDeath({ killer, npc, npcId, location }) {
     if (npcId !== GORAK_NPC_ID) return;
     if (!killer || killer.isNpc?.()) return;
     if (quest.getStage(killer) < STAGE_HANDED_OVER) return;
-    // The killer's own claws, never public (2206, "Untradeable drop: Gorak claws"). Gorak has no
-    // generated drop table here, so its bones and coins are not dropped (see the docs).
+    // The killer's own claws, never public (2206, "Untradeable drop: Gorak claws").
+    // Ordinary loot comes from the exported Gorak tables; Goraks suppresses their conditional claw row.
     const spot = npc?.getLocation?.() ?? (location ? new Location(location.x, location.y, location.z) : null);
     if (spot && groundItems) groundItems.registerLocation(killer, new Item(GORAK_CLAWS_ITEM_ID, 1), spot);
     killer.setAttribute(GORAK_ATTRIBUTE, 1);
@@ -1232,6 +1242,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   api.onNpcInteraction(handleNuffTalk);
   api.onNpcInteraction(handleStarflowerPick);
   api.onNpcDeath(handleGorakDeath);
+  api.onCustomEvent("npc-drops:quest-item", handleGorakClawDrop);
   class StarflowerPlaneArea extends api.core.Area {
     process(mobile) {
       if (!mobile.isPlayer()) return;

@@ -2505,6 +2505,12 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   bought for the Wiki's 0.5, 1, 2, 4, 8 or 16 million coins and sends `emblem-trader:artefact-sold`
   { player, itemId, price }. Ours: the Wiki's Bounty Hunter world requirement is not checked; it
   has no chisel-to-ether yet.
+- **Atlas re-training** (Trailblazer Reloaded): the 25,000-coin replay payment emits
+  `league:complete-task` after taking the coins, before starting the existing workout. Post-quest
+  Talk-to uses the canonical Atlas transcript page (including its coin conditions and repeated-workout
+  Yes branches); the unfinished quest retains the Below Ice Mountain transcript. Native packet regressions
+  cover one, two and three earlier sessions, with insufficient and exact payment. No generated dialogue
+  data is changed; the Wiki transcript supplies the replay, with no recording of that payment.
 - **Farming contracts** (overlay): `farming:contract-completed` { player, completed }, sent when
   Guildmaster Jane takes a finished contract; the tasks ask `completed` to be at least 1, 10 or 50.
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
@@ -2537,6 +2543,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Leagues II overlay** (type 2): 187 tasks whose name and description match a Leagues IV-VI task reuse its trigger (same events, same kinds); the rest of the type 2 list still has none.
 - **Leagues II overlay, by name** (type 2): 19 more tasks whose Wiki name matches a Leagues IV-VI task (different description wording: rooftop laps, Zenyte jewellery, Teleport crystal, Elven chest...) take its trigger.
 - **Leagues II areas**: `league-areas.json` entry `"2"`: the nine areas of the Wiki's Trailblazer League (2020) Areas page (Misthalin and Karamja to start, three picks at 60/140/300 tasks), on Trailblazer Reloaded's map squares without Kourend. A type 2 character is now bounced out of locked areas, and `league:area-at` answers for it (so area-bound overlay triggers work). Not done: the Wiki's per-area automatic quest completions and the Karamja starter house in Brimhaven.
+- **Gorak gem** (overlay): `gorak:gem-dropped` { player } from `npcs/Goraks`, after an exported gem-table result survives the normal kill filters. Both Gorak IDs use Full until a saved Gorak Plane kill, then Gems unless the killer has the engine's uninterruptible teleport/agility hold. The first Plane kill itself uses Full. The Plane's own map square is General in Demonic Pacts; neighboring locked GWD areas remain locked. Wiki: [Gorak](https://oldschool.runescape.wiki/w/Gorak), [General](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Areas/General). Native PendingHit/NPCDeath regressions cover both tables, saving/reload, a teleport hold, actual assisted Ironman filtering and the region boundary. Other uninterruptible actions such as the Wiki's kitten interaction are not modeled by this engine hold; no rendered gameplay proof is claimed.
 - **Memories of Seren** (overlay): all four memoriam crystals added to the Memoriam Device; the Fragment of
   Seren killed in the device's rematch.
 - **Blast mine** (overlay): runite ore collected from the operator at the blast mine (`areas/BlastMine`).
@@ -2560,8 +2567,8 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   nest; a Penguin Agility Course lap (the four sections in order).
 - **Chasm and bandits** (overlay): a recorded lift ride ending on the Chasm of Fire's third level
   (`areas/ChasmOfFireLifts`); a desert bandit shouting at a Saradomin or Zamorak item (`npcs/BanditInsults`).
-  "Get a Gem from a Gorak" stays unmapped: the drop dumper reads the page's `dropversion = Gems,Full` as one
-  version and emits no table (fix belongs in osrsreboxed-db).
+  Gorak's parser prerequisite now resolves bare alternative versions and uniform version headers;
+  its exported Full/Gems tables include the hard clue, long/curved bones and conditional location rows.
 - **Fishing Guild, own spirit trees, Inferior Demonbane** (overlay): coming in through the guild door
   (`fishing-guild:entered`, from `Guild.Fishing` as the player crosses; rsprox 1149 tick 9188, refusal box rsprox
   1001592 t22789); a trip from one grown spirit tree (or the player's house tree) to another; any kill whose
@@ -2924,8 +2931,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   while Elder Chaos druid pulls remain unsupported; see teleport-anchoring-scroll.md), and a Sacred
   eel dissection (no dissection interaction). Obtain tasks with no content behind them also stay
   unmapped: Arnold Lydspor's Swan
-  Song hands over only a small fishing net ("Receive a gift from Arnold"), a Gorak exists only in
-  its quest and has no drop table ("Get a Gem from a Gorak"), an Ecumenical Key is only a Nex shard
+  Song hands over only a small fishing net ("Receive a gift from Arnold"), an Ecumenical Key is only a Nex shard
   combine here, not the Wilderness God Wars drop the task names ("Obtain an Ecumenical Key"), the
   Forthos Dungeon's Temple Key is not implemented ("Obtain the Temple Key"), the four Mysterious
   Hallowed Goods are granted nowhere ("Obtain Every Hallowed Tool"), the Memoriam Device's crystals

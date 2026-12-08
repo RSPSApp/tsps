@@ -556,6 +556,9 @@ span.host-template-trigger-icon { display: grid; width: 24px; height: 24px; }
   border: 2px solid #383120; border-top-color: #caa95e; border-radius: 50%; animation: spin .9s linear infinite;
 }
 
+.host-rank-crown { max-width: 24px; max-height: 18px; object-fit: contain; }
+.host-rights-crown:has(.host-rank-crown) { width: 24px; height: 18px; }
+
 .local-bots {
   display: grid;
   gap: 16px;

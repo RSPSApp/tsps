@@ -39,6 +39,7 @@ before(async () => {
       return result;
     };
   };
+  const drains = [];
   const api = new Proxy({
     core,
     persistAttribute() {},
@@ -46,7 +47,11 @@ before(async () => {
     setWorldProfile: (profile) => GameConstants.setWorldProfile(profile),
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
     registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
-    registerRunEnergyDrainModifier: (modifier) => (modifiers.runEnergyDrain = modifier),
+    registerRunEnergyDrainModifier: (modifier) => {
+      // As EquipmentEffects.applyRunEnergyDrainModifiers: every modifier, in registration order.
+      drains.push(modifier);
+      modifiers.runEnergyDrain = (entity, units) => drains.reduce((value, each) => { const next = each(entity, value); return Number.isFinite(next) && next >= 0 ? next : value; }, units);
+    },
     onInterfaceActionButton: (ids, handler) => {
       for (const id of [].concat(ids)) on(`button:${id}`)(handler);
     },

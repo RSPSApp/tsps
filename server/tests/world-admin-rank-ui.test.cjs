@@ -5,13 +5,13 @@ const { test } = require("node:test");
 const { JSDOM } = require(require.resolve("jsdom", { paths: [path.resolve(__dirname, "../../client")] }));
 const panel = path.resolve(__dirname, "../plugins/tools/worldadmin/panel");
 
-function fixture(t) {
+function fixture(t, legacy = true) {
   const dom = new JSDOM("<main></main>", { runScripts: "outside-only", url: "http://localhost:49606/host" });
   t.after(() => dom.window.close());
   dom.window.eval(fs.readFileSync(path.join(panel, "panel.js"), "utf8"));
-  dom.window.eval(fs.readFileSync(path.join(panel, "Players.WorldAdmin.js"), "utf8"));
+  if (legacy) dom.window.eval(fs.readFileSync(path.join(panel, "Players.WorldAdmin.js"), "utf8"));
   const container = dom.window.document.querySelector("main");
-  return { window: dom.window, container, table: dom.window.LocalRankTable.mount(container, dom.window.LocalPluginPanel.el) };
+  return { window: dom.window, container, table: legacy ? dom.window.LocalRankTable.mount(container, dom.window.LocalPluginPanel.el) : null };
 }
 
 const ranks = [
@@ -64,6 +64,7 @@ test("Players tab loads the rank catalog and submits a rank assignment", async t
   const mounted = window.LocalPlayers.mount(container, window.LocalPluginPanel.el, api, () => {});
   mounted.setOnline(true);
   await mounted.refresh();
+  await new Promise(resolve => setTimeout(resolve, 20));
   const select = container.querySelector("select");
   assert.equal(select.value, "50");
   select.value = "0";
@@ -72,4 +73,41 @@ test("Players tab loads the rank catalog and submits a rank assignment", async t
   const assignment = calls.find(call => call.url.startsWith("/api/players/action"));
   assert.equal(assignment.url, "/api/players/action?name=alice");
   assert.equal(JSON.stringify(assignment.body), JSON.stringify({ action: "rank", rankId: 0 }));
+});
+
+
+test("the actual Players preview retains Sailing and the enabled player tools", async t => {
+  const { window, container } = fixture(t, false);
+  if (fs.existsSync(path.join(panel, "PlayerTools.WorldAdmin.js"))) window.eval(fs.readFileSync(path.join(panel, "PlayerTools.WorldAdmin.js"), "utf8"));
+  const api = async url => ({ ok: true, body: url === "/panel/skill-icons.json" ? { skills: [] }
+    : url.startsWith("/api/players/save") ? { player: alice, save: { skills: { maxLevel: Array.from({ length: 24 }, (_, i) => i + 1) } },
+      tools: { enabled: true, destinations: [], skills: [{ name: "Sailing", minimum: 1, maximum: 99, current: 24, level: 24, experience: 0 }], quests: [] } }
+    : { players: [alice], ranks } });
+  const mounted = window.LocalPlayers.mount(container, window.LocalPluginPanel.el, api, () => {});
+  mounted.setOnline(true);
+  await mounted.refresh();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  container.querySelector(".host-player-name").click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(container.querySelector('[title="Sailing"] strong').textContent, "24");
+  assert.match(container.textContent, /Manage Alice/);
+});
+
+test("the React Players tab keeps custom crowns, unknown ranks and rank-name sorting", async t => {
+  const { window, container } = fixture(t, false);
+  const unknown = { ...bob, id: "charlie", username: "Charlie", rankId: 999 };
+  const api = async url => ({ ok: true, body: url === "/panel/skill-icons.json" ? { skills: [] } : { players: [alice, bob, unknown], ranks } });
+  const mounted = window.LocalPlayers.mount(container, window.LocalPluginPanel.el, api, () => {});
+  await mounted.refresh();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(container.querySelector('select[aria-label="Rank for Alice"]').value, "50");
+  assert.equal(container.querySelector('select[aria-label="Rank for Alice"]').disabled, true);
+  const unknownPicker = container.querySelector('select[aria-label="Rank for Charlie"]');
+  assert.equal(unknownPicker.value, "999");
+  assert.match(unknownPicker.title, /ordinary player access/);
+  assert.equal(container.querySelector("img").getAttribute("src"), "/api/sprites?id=2000000");
+  assert.equal(container.querySelectorAll("img")[1].getAttribute("src"), "/panel/silver-crown.png");
+  [...container.querySelectorAll("th")].find(th => th.textContent.startsWith("Rank")).click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual([...container.querySelectorAll(".host-player-name")].map(el => el.textContent.replace(/^(Online|Offline): /, "")), ["Charlie", "Bob", "Alice"]);
 });

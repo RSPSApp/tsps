@@ -1,5 +1,32 @@
 # Varrock Museum: Historian Minas's reports
 
+## Specimen cleaning
+
+Take on the specimen rocks gives one uncleaned find and plays `human_pickuptable` (832).
+Clean on a specimen table, or using a find on it, starts the same cancellable action:
+`vm_player_use_specimen_brush` (6217), then one ordinary cleaning roll every six ticks.
+Each roll consumes one carried find; the existing dust, unique and common reward tables stay in use.
+Walking, another interaction, relocation, logout, death or losing a required tool stops the action
+before another find is consumed. Both the starting reach and the player's original tile/instance
+are checked, so a stale table callback cannot clean from elsewhere.
+
+Using a clean necklace on any of the six archaeologists selects that item's existing transcript.
+Its three narrative steps appear as necklace item dialogue boxes, with the normal one-box-at-a-time
+continues and chat echoes. The hand-in consumes one necklace at the canonical taking step and
+remembers the discovery; subsequent cleaning cannot award another necklace after it is known.
+The generated transcript is unchanged.
+
+Sources: the reporter's [video](https://www.youtube.com/watch?v=Ex2EkL8Q4BE), Take at 12:23,
+Clean at 12:28 and the necklace hand-in at 13:13–13:20; the accelerated cleaning segment's in-game
+clock and inventory changes support the six-tick cadence. The sequence names/ids come from the
+revision-242 cache. The [Uncleaned find](https://oldschool.runescape.wiki/w/Uncleaned_find) page
+confirms the cleaning kit, existing reward probabilities and necklace consumption/no further drops.
+The [Barnabus Hurma transcript](https://oldschool.runescape.wiki/w/Transcript:Barnabus_Hurma)
+supplies the item-box words. `server/tests/qh728-museum.test.cjs` covers the registered actions,
+canonical dialogue, input costs, repeated use and interrupted cleaning. Existing museum display,
+Kudos and storage-crate behavior remains covered by its neighboring suites. The content inventory
+has no separate Museum entry; no content-task completion status changes with this repair.
+
 ## Cleaning-area entrance
 
 `server/plugins/areas/MuseumEntrance.plugin.js` guards the cleaning-area gate at

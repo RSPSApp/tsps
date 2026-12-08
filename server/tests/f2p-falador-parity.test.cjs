@@ -136,6 +136,64 @@ test('Doric starts with the request line and completes only after the native cop
   h.action(N.DORIC, 'M4gVPX'); assert.equal(h.inventory.get(I.CLAY), 1); assert.equal(h.inventory.get(I.COINS), 180);
 });
 
+test('Doric starts on a full pack and drops the pickaxe owner-only for 200 ticks (rsprox 105413 tick 631)', () => {
+  const h = setup('DoricsQuest'); h.setFull(true); h.player.moveTo(new h.core.Location(2950, 3450, 0));
+  h.line(N.DORIC, 'Clay is what I use more than anything, to make casts.').before();
+  assert.equal(h.quest.getStage(h.player), 10);
+  assert.equal(h.inventory.get(I.BRONZE_PICKAXE), undefined);
+  assert.deepEqual(h.grounds, [{ id: I.BRONZE_PICKAXE, x: 2950, y: 3450, z: 0, goesGlobal: false, despawnDelay: 200 }]);
+});
+
+test('Doric journal: missing items say how many are needed, carried ones are struck, completion is live text', () => {
+  const h = setup('DoricsQuest'); h.quest.setStage(h.player, 10);
+  const journal = () => h.quest.buildJournal(h.player, h.quest, {});
+  // Local 1001441 tick 669: nothing carried.
+  assert.deepEqual(journal().slice(3), [
+    '<col=800000>6 Clay<col=000080> - I need 6 more.',
+    '<col=800000>4 Copper Ore<col=000080> - I need 4 more.',
+    '<col=800000>2 Iron Ore<col=000080> - I need 2 more.',
+  ]);
+  // Local 1001441 tick 817: clay and copper carried, no iron.
+  h.inventory.set(I.CLAY, 6); h.inventory.set(I.COPPER_ORE, 4);
+  assert.deepEqual(journal(), [
+    '<str>I have spoken to <col=800000>Doric.', '',
+    '<col=000080>I need to collect some items and bring them to <col=800000>Doric.',
+    '<str>6 Clay.', '<str>4 Copper Ore.', '<col=800000>2 Iron Ore<col=000080> - I need 2 more.',
+  ]);
+  h.quest.setStage(h.player, 100);
+  // rsprox 105413 tick 969.
+  assert.deepEqual(journal(), [
+    '<str>I have spoken to <col=800000>Doric.', '', '<str>I have collected some Clay, Copper Ore, and Iron Ore.', '',
+    '<str>Doric rewarded me for all my hard work.', "<str>I can now use Doric's Anvils whenever I want.", '<col=ff0000>QUEST COMPLETE!',
+  ]);
+});
+
+test('Doric scroll is the live one (rsprox 105413 tick 959)', () => {
+  const h = setup('DoricsQuest');
+  assert.equal(h.quest.scrollItemId, I.STEEL_PICKAXE);
+  assert.deepEqual(h.quest.scrollItemPosition, [78, 128]);
+  assert.deepEqual(runtime.rewardLines(h.quest), ['You are awarded:', '1 Quest Point', '1,300 Mining XP', '180 Coins', "Use of Doric's Anvils"]);
+});
+
+test("Smith on Doric's anvil opens the refusal before the quest and his in-progress chat after the start", () => {
+  const h = setup('DoricsQuest');
+  const manager = new DialogueManager(h.player);
+  h.player.getDialogueManager = () => manager;
+  const smith = () => {
+    manager.reset?.();
+    const event = { player: h.player, object: { getId: () => 2031 }, denied: false };
+    h.api.emitCustomEvent('smithing:anvil-access', event);
+    assert.equal(event.denied, true);
+    return manager.getCurrent().getText();
+  };
+  assert.match(smith(), /^Hey, who said you could use that\?/);
+  h.quest.setStage(h.player, 10);
+  assert.equal(smith(), 'Have you got my materials yet, traveller?');
+  for (const [id, amount] of [[I.CLAY, 6], [I.COPPER_ORE, 4], [I.IRON_ORE, 2]]) h.inventory.set(id, amount);
+  assert.equal(smith(), 'Have you got my materials yet, traveller?');
+  assert.equal(h.variant(N.DORIC).variant, 'starting-off-returning-with-all-the-materials');
+});
+
 test('Doric protects his anvils and whetstone before completion without blocking other anvils', () => {
   const h = setup('DoricsQuest');
   const denied = { player: h.player, object: { getId: () => 2031 }, denied: false };

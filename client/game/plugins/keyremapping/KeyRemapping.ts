@@ -13,9 +13,9 @@ const CHATBOX_UNIVERSE_UID = 162 << 16;
 const DISPLAYNAME_GROUP = 980;
 /** The construction build menu, which sends every key to chat. */
 const BUILD_MENU_GROUP = 458;
-/** All Settings, full and side panel, and the varbits both set while their search has the keys (script 1701). */
-const SETTINGS_GROUPS = [134, 621];
-const SETTINGS_SEARCHING_VARBITS = [16073, 16074];
+/** All Settings and the Collection Log, and the varbits both set while their search has the keys (script 1701). */
+const SEARCHABLE_GROUPS = [134, 621];
+const SEARCHING_VARBITS = [16073, 16074];
 
 const CAMERA_KEYS = {
     up: { code: "ArrowUp", keyCode: 38 },
@@ -70,6 +70,8 @@ export class KeyRemapping implements KeyRemapper {
     remapKeyDown(event: KeyboardEvent): KeyboardEvent | null | undefined {
         // A fresh press: forget a release the game never saw (the window lost focus).
         if (!event.repeat) this.held.delete(event.code);
+        // Escape held after leaving a message still closes nothing.
+        else if (this.held.get(event.code) === null) return null;
         if (!this.chatboxFocused()) return undefined;
         if (this.typing) return this.typingKeyDown(event);
 
@@ -179,7 +181,7 @@ export class KeyRemapping implements KeyRemapper {
         if (vars.getVarcInt(WORLDMAP_SEARCHING) === 1 && this.isOpen(WORLDMAP)) return false;
         if (vars.getVarcInt(DISPLAYNAME_INPUT_LISTENING) === 1 && this.isOpen(DISPLAYNAME_GROUP)) return false;
         if (this.isOpen(REPORTABUSE) || widgets.rootInterface === BUILD_MENU_GROUP || this.isOpen(BUILD_MENU_GROUP)) return false;
-        return !(SETTINGS_SEARCHING_VARBITS.every((id) => vars.getVarbit(id) === 1) && SETTINGS_GROUPS.some((id) => this.isOpen(id)));
+        return !(SEARCHING_VARBITS.every((id) => vars.getVarbit(id) === 1) && SEARCHABLE_GROUPS.some((id) => this.isOpen(id)));
     }
 
     /**

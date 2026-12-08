@@ -1164,9 +1164,27 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     );
   }
 
+  /** Whether a lectern (any, a player-owned house's too) stands within this many tiles of the player. */
+  const LECTERN_RADIUS = 5;
+  function nearLectern(player) {
+    const { MapObjects, ObjectDefinition, Location } = api.core;
+    const at = player.getLocation();
+    for (let dx = -LECTERN_RADIUS; dx <= LECTERN_RADIUS; dx++) {
+      for (let dy = -LECTERN_RADIUS; dy <= LECTERN_RADIUS; dy++) {
+        const tile = new Location(at.getX() + dx, at.getY() + dy, at.getZ());
+        for (const object of MapObjects.getObjectsAt(tile, player.getPrivateArea?.() ?? null)) {
+          if (/lectern/i.test(ObjectDefinition.forId(object.getId())?.getName?.() ?? "")) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   function readPrayerBook(event) {
     const player = event.player;
     if (event.itemId !== PRAYER_BOOK_ITEM_ID) return false;
+    // `prayer-book:read` { player, nearLectern }: Leagues' "Read a prayer book near a lectern" (ours: within 5 tiles).
+    api.emitCustomEvent("prayer-book:read", { player, nearLectern: nearLectern(player) });
     bookAction.set(player, "read");
     setFlag(player, BOOK_READ_ATTRIBUTE);
     startTranscript(

@@ -278,6 +278,31 @@ function sideOp(p, slot, op) {
   return event.handled;
 }
 
+for (const unlocked of [false, true]) {
+  test(`Potion Storage: native item events survive every open and reopen (unlocked=${unlocked})`, (t) => {
+    const flags = [];
+    const f = banker(t, (p) => {
+      p.getPacketSender().sendVarbit(varbit("mm_potion_storage_unlocked"), unlocked ? 1 : 0);
+      const sender = p.getPacketSender(), send = sender.sendInterfaceFlagsRange.bind(sender);
+      t.mock.method(sender, "sendInterfaceFlagsRange", (...args) => { flags.push(args); return send(...args); });
+      p.getBank(1).setItem(0, new core.Item(core.ItemIdentifiers.SHARK, 1));
+    });
+    const expected = [component("potionstore_items"), 0, 578, 0x3fe, 0x1ff];
+    const storageFlags = () => flags.filter(args => args[0] === expected[0]);
+    assert.deepEqual(storageFlags(), [expected], "initial open enables exactly OP1 through OP9, including favourites");
+    flags.length = 0;
+    f.p.getBank(0).open();
+    assert.deepEqual(storageFlags(), [expected], "reopening while open restores the group events too");
+    f.p.setCurrentBankTab(1);
+    flags.length = 0;
+    const tab = f.p.getBank(1);
+    tab.switchsItem(f.p.getInventory(), new core.Item(core.ItemIdentifiers.SHARK, 1), 0, true, true);
+    assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.SHARK), 1);
+    assert.equal(f.p.getCurrentBankTab(), 0, "withdrawing the last item reopens the preceding tab");
+    assert.deepEqual(storageFlags(), [expected], "the internal tab-reconfigure reopen keeps the potion events");
+  });
+}
+
 test("Potion Storage: the button opens it (previous tab, bank_currenttab 15) only once unlocked", (t) => {
   const locked = banker(t);
   assert.equal(click(locked.p, "potionstore_button"), false, "not bought from Mastering Mixology");

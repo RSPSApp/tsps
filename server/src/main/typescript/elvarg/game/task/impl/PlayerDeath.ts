@@ -344,7 +344,9 @@ export class PlayerDeathTask extends Task {
         }
         const protectItem = player.getSkillManager().getMaxLevel(Skill.PRAYER) >= PrayerData.PROTECT_ITEM.requirement &&
             player.getSkillManager().getCurrentLevel(Skill.PRAYER) > 0 &&
-            PrayerHandler.isActivated(player, PrayerHandler.PROTECT_ITEM);
+            (PrayerHandler.isActivated(player, PrayerHandler.PROTECT_ITEM)
+                || (PrayerHandler.isActivated(player, PrayerHandler.RUINOUS_PROTECT_ITEM) // Wiki: Ruinous Powers' Protect Item
+                    && player.getSkillManager().getMaxLevel(Skill.PRAYER) >= PrayerData.RUINOUS_PROTECT_ITEM.requirement));
         return (player.getSkullTimer() > 0 ? 0 : 3) + (protectItem ? 1 : 0);
     }
 

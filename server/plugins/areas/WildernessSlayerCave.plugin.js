@@ -53,6 +53,11 @@ function refuse(player) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, PEEVE, line, PEEVE_NAME)));
 }
 
+/** `slayer:task-only` (Tasks.Slayer.js): the cave's monsters are known by id, not by an Area. */
+function answerTaskOnly(request) {
+  if (taskOnlyIds.has(request.npc.getId()) && !onTask(request.player, request.npc)) request.refused = true;
+}
+
 /** Refuses a player's attack on a task-only cave monster they have no task for. */
 function refuseOffTask(event) {
   const { attacker, target } = event;
@@ -71,6 +76,7 @@ function attach(pluginApi) {
   api = pluginApi;
   taskOnlyIds = new Set(TASK_ONLY_NAMES.map((name) => pluginApi.core.NpcIdentifiers[name]));
   pluginApi.onCanAttack(refuseOffTask);
+  pluginApi.onCustomEvent("slayer:task-only", answerTaskOnly);
 }
 
 module.exports = {

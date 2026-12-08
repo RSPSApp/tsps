@@ -807,7 +807,7 @@ test('Ramarno Talk-to retains Below Ice Mountain and Desert Treasure II transcri
 
 test('imbued barronite on the forge remains owned by Defender of Varrock', async t => {
   const f = actor(t), quest = Runtime.getRegisteredQuests().findLast(q => q.key === 'defender_of_varrock');
-  assert.ok(quest); quest.setStage(f.player, 32);
+  assert.ok(quest); quest.setStage(f.player, 34);
   const item = core.ItemIdentifiers.IMBUED_BARRONITE;
   f.player.getInventory().adds(item, 1);
   const stored = Number(f.player.getAttribute('camdozaal:stored-shards')) || 0;

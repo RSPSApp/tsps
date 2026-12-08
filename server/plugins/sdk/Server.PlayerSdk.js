@@ -89,6 +89,16 @@ function payloadOf(payload) {
   return out;
 }
 
+/** A script's payload as other plugins see it: each handle in it is the game entity. */
+function entitiesOf(payload) {
+  if (!payload || typeof payload !== "object") return payload;
+  const out = {};
+  for (const [key, value] of Object.entries(payload)) {
+    out[key] = value && typeof value === "object" && players.has(value) ? players.get(value) : value;
+  }
+  return out;
+}
+
 function areaManager() {
   return boundAreaManager?.() ?? require("../../src/main/typescript/elvarg/game/model/areas/AreaManager").AreaManager;
 }
@@ -880,8 +890,12 @@ class BotServer {
 
   /** Asks the server's plugins: emits a custom event with `payload` and returns the payload. */
   ask(event, payload) {
-    this.core.PluginManager.emitCustomEvent(event, payload);
-    return payload;
+    // Other plugins are not scripts: they get the game's entities. What they write into the
+    // payload comes back into the script's own, with handles again.
+    const sent = entitiesOf(payload);
+    this.core.PluginManager.emitCustomEvent(event, sent);
+    if (!payload || typeof payload !== "object") return payload;
+    return Object.assign(payload, payloadOf(sent));
   }
 
   // ---------------------------------------------------------------------------------------

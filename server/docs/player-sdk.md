@@ -1,6 +1,7 @@
 # Player SDK (design)
 
-Status: **proposal**, nothing built yet. This page is the plan to review before any code.
+Status: **built**. The SDK, the bot script framework and the PvP bots (`pvp_fighter`, on the SDK
+alone) are in; the other scripted routines move over next (see [What is still to move](#what-is-still-to-move)).
 
 One API for controlling a player, shared by the agent MCP, scripted bots and AI bots. It
 copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers (`sdk.*` and

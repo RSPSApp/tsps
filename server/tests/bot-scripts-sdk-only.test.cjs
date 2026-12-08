@@ -92,3 +92,22 @@ test("sandboxed code sees neither sdk.server nor sdk.data", () => {
   assert.ok(!API.sdk.includes("server"));
   assert.ok(!API.sdk.includes("data"));
 });
+
+test("sdk.server.ask hands other plugins game entities, and their answers come back to the script", () => {
+  const { BotServer } = require("../plugins/sdk/Server.PlayerSdk");
+  const entity = { isPlayer: () => true, getIndex: () => 1, getUsername: () => "bot", getLocation: () => ({ x: 1 }) };
+  const handle = BotServer.handleOf(entity);
+  let seen = null;
+  const core = { PluginManager: { emitCustomEvent: (name, payload) => {
+    seen = payload.player;
+    payload.result = { handled: true };
+    payload.also = payload.player;
+  } } };
+  const request = { player: handle, result: null };
+  const answer = new BotServer(core).ask("some:event", request);
+  assert.equal(seen, entity, "the other plugin gets the game entity");
+  assert.equal(answer, request, "the script's own payload carries the answer");
+  assert.deepEqual(request.result, { handled: true });
+  assert.equal(request.player, handle);
+  assert.equal(request.also, handle, "entities written back are handles again");
+});

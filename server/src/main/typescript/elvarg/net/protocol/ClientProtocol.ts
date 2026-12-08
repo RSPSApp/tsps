@@ -214,6 +214,8 @@ export type NpcView = Tile & ActorUpdateView & {
   exactMove?: ForcedMovementView;
   /** A tile to turn to once (OSRS npc face coord). */
   faceTile?: { x: number; y: number };
+  /** A tile it keeps facing: sent as its face coord whenever a client adds it. */
+  heldFaceTile?: { x: number; y: number };
   /** A held facing (OSRS npc face angle): instant snaps to it, else it turns at its turn speed. */
   faceAngle?: { angle: number; instant: boolean };
   /** Body-model slot overrides (OSRS npc model customisation); an empty list resets them. */
@@ -3821,12 +3823,20 @@ export function encodeNpcSync(
     return dx < -16 || dx > 15 || dy < -16 || dy > 15;
   });
   const signed = (value: number, bits: number) => (value < 0 ? value + (1 << bits) : value) & ((1 << bits) - 1);
-  for (const view of additions) {
+  for (const added of additions) {
+    // A held face tile goes with the NPC into each client's view (live: the sleeping Abyssal
+    // Sire comes into view with rsprox `facing coord=` every time).
+    const view = added.heldFaceTile && !added.faceTile ? { ...added, faceTile: added.heldFaceTile } : added;
     const base = baseFor(view);
     if (nextIndices.length >= 255) break;
     if (!crossFloor && view.level !== local.level) continue;
     writer.writeBits(16, view.index);
-    const writeInteraction = (view.interactionIndex ?? -1) >= 0;
+    // A re-add (a type change or an in-view teleport) also clears a target the client still has:
+    // live sends the reset with it (the Abyssal Sire turning puppet and walking, rsprox `facing
+    // type=reset`), where the client would otherwise keep facing the old target.
+    const interaction = view.interactionIndex ?? -1;
+    const writeInteraction = interaction >= 0
+      || (readd.has(view.index) && (state.interactionIndices.get(view.index) ?? -1) >= 0);
     const writeHeadIcon = (view.headIcon ?? -1) >= 0;
     const block = npcUpdateMask(view, writeInteraction, writeHeadIcon) !== 0;
     writer.writeBits(1, block ? 1 : 0);

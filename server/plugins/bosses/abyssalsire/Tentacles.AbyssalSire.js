@@ -1,7 +1,7 @@
 /**
  * The Sire's tentacles striking (Wiki: Tentacle (Abyssal Sire)): an awake tentacle hits a player
- * within a tile of its footprint every 4 ticks with abyssal_tentacle_attack, the hit landing a
- * tick later (captured). Up to 30 (Wiki: Strategies), rolled with the tentacle's own stats so about
+ * standing in its 9x9 footprint every 4 ticks with abyssal_tentacle_attack, the hit landing a
+ * tick later (captured; a tile outside it is safe, live recording, rev 243). Up to 30 (Wiki: Strategies), rolled with the tentacle's own stats so about
  * half miss, as in the captures; Protect from Melee takes a little off, assumed a fifth (the Wiki
  * doesn't say how much). Their forms (asleep, awake, stunned) are the Lair's.
  */

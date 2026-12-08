@@ -7,12 +7,14 @@
  *   counts towards that, and it is whole again when the phase ends. Its respiratory systems
  *   (Lungs.AbyssalSire) can only be hurt while it is stunned.
  * - The last lung gone, it walks out (its puppet form, sire_mobilising) and fights in melee within
- *   2 tiles of its body, or throws spawns and pools at a player further off; attacked from there,
+ *   2 tiles of its body, now and then pooling the player there, or throws spawns and pools at a
+ *   player further off; attacked from there,
  *   it pulls the player in and hits them with its double hook. It starts phase 2 with at least 40%
  *   of its hitpoints (Wiki, June 2025); hits on it while it walks are halved (Wiki, Poll 84).
  * - Below half, it walks to the middle (at least 20% when it gets there), panics with four spawns
  *   and its tentacles awake, and pools the player instead of fighting. Below 35% it pulls the
  *   player beside it and explodes 6 ticks after starting: up to 96 within 4 tiles of its body.
+ *   It answers both thresholds on its next tick, as live does.
  *   Then spawns pour out until 15 minions are up, and it pools at least 3 more times. It can't die
  *   before the explosion.
  */
@@ -95,6 +97,8 @@ class Fight {
     this.nextPoolAt = 0;
     this.nextWaveAt = 0;
     this.lungRegenAt = 0;
+    /** A threshold crossed this tick: the Sire answers it on its next one (live recording). */
+    this.reacting = false;
     this.stopped = false;
     this.miasma = new Miasma(this);
     this.minions = new Minions(this);
@@ -116,6 +120,22 @@ class Fight {
   /** Runs `action` `ticks` ticks into the fight. */
   at(ticks, action) {
     this.events.push({ tick: this.tick + Math.max(1, ticks), action });
+  }
+
+  /** Runs `action` now for 0 ticks, otherwise `ticks` ticks into the fight. */
+  after(ticks, action) {
+    if (ticks > 0) this.at(ticks, action);
+    else action();
+  }
+
+  /** Runs `action` on the Sire's next tick, once however many hits cross the threshold. */
+  react(action) {
+    if (this.reacting) return;
+    this.reacting = true;
+    this.at(1, () => {
+      this.reacting = false;
+      action();
+    });
   }
 
   /** The players in the chamber, who see and hear the fight. */
@@ -168,6 +188,7 @@ class Fight {
     const { Animation } = this.core;
     this.sire.setNpcTransformationId(npcs.awake);
     this.sire.performAnimation(new Animation(anims.waking));
+    this.sire.holdFaceTile(null);
     this.sire.setMobileInteraction(this.player);
     this.lastHitAt = this.tick;
     this.at(phase1.tentaclesWakeTicks, () => {
@@ -261,12 +282,12 @@ class Fight {
       // Arrows already in the air when it pulls the player in don't pull them again.
       if (far && type !== CombatType.MELEE && !this.pulling) this.pullNext = true;
       this.keepAlive(hit);
-      if (this.sire.getHitpoints() - hit.getTotalDamage() < this.maxHitpoints * Common.data.phase2.threshold) this.toPhase3();
+      if (this.sire.getHitpoints() - hit.getTotalDamage() < this.maxHitpoints * Common.data.phase2.threshold) this.react(() => this.toPhase3());
       return;
     }
     if (this.phase === PHASE.PANIC) {
       this.keepAlive(hit);
-      if (this.sire.getHitpoints() - hit.getTotalDamage() < this.maxHitpoints * Common.data.phase3.explosionThreshold) this.explode();
+      if (this.sire.getHitpoints() - hit.getTotalDamage() < this.maxHitpoints * Common.data.phase3.explosionThreshold) this.react(() => this.explode());
       return;
     }
     if (this.phase === PHASE.EXPLODING) this.keepAlive(hit);
@@ -315,6 +336,10 @@ class Fight {
       return;
     }
     if (Common.distanceToFootprint(this.player.getLocation(), this.sire) <= phase2.reach) {
+      if (Math.random() < phase2.inReachMiasmaChance) {
+        this.poolAttack(anims.miasmaWandering);
+        return;
+      }
       const attack = Common.weighted(phase2.attacks);
       this.melee(anims[attack.anim], attack.max, attack.prayedMax);
       return;
@@ -430,7 +455,7 @@ class Fight {
     }
   }
 
-  /** A lung is gone; the last one ends phase 1. */
+  /** A lung is gone (the tick after its killing hit); the last one ends phase 1. */
   lungDied() {
     this.lastHitAt = this.tick;
     if (this.phase !== PHASE.AWAKE || this.lair.lungs.some((lung) => !lung.dead)) return;
@@ -438,39 +463,39 @@ class Fight {
     const { Animation } = this.core;
     this.phase = PHASE.TO_PHASE_2;
     this.stunnedUntil = 0;
-    this.sire.setHitpoints(this.maxHitpoints);
-    this.sire.setNpcTransformationId(npcs.puppet);
-    this.sire.performAnimation(new Animation(anims.mobilising));
-    this.lair.setTentacles("stunned");
-    const { startTicks, tilesPerTick, arriveTicks } = phase1.toPhase2;
-    this.at(startTicks, () => this.walk(this.lair.offset(offsets.phase2), tilesPerTick, () => this.at(arriveTicks, () => this.startPhase2())));
+    const { mobiliseTicks, startTicks, tilesPerTick, arriveTicks } = phase1.toPhase2;
+    this.at(mobiliseTicks, () => {
+      if (this.phase !== PHASE.TO_PHASE_2) return;
+      this.sire.setHitpoints(this.maxHitpoints);
+      this.sire.setNpcTransformationId(npcs.puppet);
+      this.sire.performAnimation(new Animation(anims.mobilising));
+      this.lair.setTentacles("stunned");
+      this.at(startTicks, () => this.walk(this.lair.offset(offsets.phase2), tilesPerTick,
+        () => this.after(arriveTicks, () => this.startPhase2())));
+    });
   }
 
   /**
-   * Walks the Sire straight to `target`, `tilesPerTick` a tick. The steps are its own, as the
-   * movement queue would make them (walk, then run, direction), but without its routing: a 6x6
-   * NPC has no route out of its alcove. The client walks it with its form's walk sequence.
+   * Walks the Sire straight to `target`, `tilesPerTick` a tick, and calls `arrived` on the tick of
+   * its last step. Live moves it with a teleport each tick that clears the jump flag (rsprox:
+   * `teleport`), not a run: clients walk it over at their walking pace, so it trails its tile out
+   * of the alcove rather than running there. No routing: a 6x6 NPC has no route out of its alcove.
    */
   walk(target, tilesPerTick, arrived) {
-    const { Direction } = this.core;
+    const atTarget = (tile) => tile.getX() === target.getX() && tile.getY() === target.getY();
     const step = () => {
       if (this.stopped || this.phase === PHASE.DEAD) return;
       let here = this.sire.getLocation();
-      if (here.getX() === target.getX() && here.getY() === target.getY()) {
+      if (atTarget(here)) {
         arrived();
         return;
       }
-      for (let i = 0; i < tilesPerTick; i++) {
-        const dx = Math.sign(target.getX() - here.getX());
-        const dy = Math.sign(target.getY() - here.getY());
-        if (dx === 0 && dy === 0) break;
-        const next = here.transform(dx, dy);
-        this.sire.setLocation(next);
-        if (i === 0) this.sire.setWalkingDirection(Direction.fromDeltas(dx, dy));
-        else this.sire.setRunningDirection(Direction.fromDeltas(dx, dy));
-        here = next;
+      for (let i = 0; i < tilesPerTick && !atTarget(here); i++) {
+        here = here.transform(Math.sign(target.getX() - here.getX()), Math.sign(target.getY() - here.getY()));
       }
-      this.at(1, step);
+      this.sire.teleportInView(here);
+      if (atTarget(here)) arrived();
+      else this.at(1, step);
     };
     step();
   }
@@ -494,10 +519,10 @@ class Fight {
     this.sire.setNpcTransformationId(npcs.puppet);
     this.sire.setMobileInteraction(null);
     const { tilesPerTick, panicModeTicks, panicTicks } = phase2.toPhase3;
-    this.walk(this.lair.offset(offsets.phase3), tilesPerTick, () => this.at(panicModeTicks, () => {
+    this.at(1, () => this.walk(this.lair.offset(offsets.phase3), tilesPerTick, () => this.after(panicModeTicks, () => {
       this.sire.performAnimation(new Animation(anims.panicMode));
       this.at(panicTicks, () => this.startPhase3());
-    }));
+    })));
   }
 
   startPhase3() {
@@ -506,7 +531,10 @@ class Fight {
     this.phase = PHASE.PANIC;
     this.sire.setHitpoints(Math.max(this.sire.getHitpoints(), Math.floor(this.maxHitpoints * phase2.toPhase3.floor)));
     this.sire.setNpcTransformationId(npcs.panicking);
-    this.sire.setMobileInteraction(this.player);
+    // Live turns it to a tile south of it once, and it never faces the player again (5 of 5 kills).
+    // It keeps that tile through its death and respawn (Lair.spawn).
+    this.sire.setMobileInteraction(null);
+    this.sire.holdFaceTile(this.lair.offset(Common.data.offsets.panicFace));
     this.lair.setTentacles("active");
     this.minions.spawnAround(phase3.spawnsOnPanic);
     this.nextPoolAt = this.tick + 1;

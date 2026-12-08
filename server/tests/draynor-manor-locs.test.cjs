@@ -204,6 +204,9 @@ test("the other cache wardrobe family maps to its open leaves too", () => {
   assert.equal(closedIdFor(5624), 5622);
   assert.equal(closedIdFor(O.WARDROBE_SKELETON), O.WARDROBE);
   assert.equal(variants(53361), null, "a family with other open variants keeps its own handler");
+  // Quest wardrobes named `*_spookywardrobe` have an _open but no _open_skeleton: theirs.
+  assert.equal(variants(24670), null);
+  assert.equal(variants(25040), null);
 });
 
 // ---------------------------------------------------------------------------

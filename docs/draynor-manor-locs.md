@@ -90,7 +90,9 @@ crossing.
   there!"`.
 - Close: `human_closechest` **535** and `wardrobe_close` **95** on the click tick; the closed loc is
   back on the next tick. The capture's wardrobe is 388 → 389; the tidy family 5622 → 5623/5624
-  resolves by the same cache names.
+  resolves by the same cache names. Only the two families the cache names with both `_open` and
+  `_open_skeleton` are handled here; quest wardrobes (Dragon Slayer's and Grim Tales'
+  `*_spookywardrobe`, Dark Squall's) keep their own handlers.
 
 ### Puzzle ladders (132 at 3117,9754 up; 133 at 3092,3362 down; t61-62, t106-107)
 

@@ -11,10 +11,11 @@
  * - Close: human_closechest (535) and wardrobe_close (95) on the click tick, the closed loc back
  *   on the next tick.
  *
- * The variants come from the cache's gameval names — `spookywardrobe` -> `spookywardrobe_open` /
- * `spookywardrobe_open_skeleton` — so every family the cache names this way works. Families with
- * other open variants (Dark Squall's `_closed`/`_open_empty`/`_open_full`) do not match and keep
- * their own handlers.
+ * The variants come from the cache's gameval names: the two cobweb/tidy families, `spookywardrobe`
+ * and `draynor_wardrobe`, are the ones the cache names with BOTH `_open` and `_open_skeleton`
+ * (388 -> 389/390 and 5622 -> 5623/5624). Other Wardrobe families (quest wardrobes such as the
+ * Dragon Slayer and Grim Tales ones, and Dark Squall's `_closed`/`_open_empty`/`_open_full`) do
+ * not match and keep their own handlers, so this hook is no wider than the feature.
  */
 let core;
 
@@ -29,13 +30,14 @@ const CLOSE_SOUND = 95; // wardrobe_close
 const OPEN_ANIMATION = "human_openbigcupboard";
 const CLOSE_ANIMATION = "human_closechest";
 
-/** The open leaves of a closed wardrobe, by the cache's names, or null when it is not one. */
+/** The open leaves of one of our wardrobe families, or null when the cache does not name both. */
 function variants(closedId) {
   const name = core.CacheDefinitions.getLocNames().get(closedId);
   if (!name) return null;
   const open = core.CacheDefinitions.getLocId(`${name}_open`);
-  if (open == null) return null;
-  return { open, skeleton: core.CacheDefinitions.getLocId(`${name}_open_skeleton`) };
+  const skeleton = core.CacheDefinitions.getLocId(`${name}_open_skeleton`);
+  if (open == null || skeleton == null) return null;
+  return { open, skeleton };
 }
 
 /** The closed wardrobe an open leaf belongs to, or null. */
@@ -44,7 +46,9 @@ function closedIdFor(openId) {
   if (!name) return null;
   for (const suffix of CLOSED_SUFFIXES) {
     if (!name.endsWith(suffix)) continue;
-    return core.CacheDefinitions.getLocId(name.slice(0, -suffix.length));
+    const closed = core.CacheDefinitions.getLocId(name.slice(0, -suffix.length));
+    // A quest's own wardrobe (named differently, or without a skeleton leaf) keeps its handler.
+    return closed != null && variants(closed) != null ? closed : null;
   }
   return null;
 }
@@ -68,7 +72,7 @@ function playSound(player, id) {
 function openWardrobe({ player, object, objectId }) {
   const leaves = variants(objectId);
   if (!leaves) return false;
-  const skeleton = leaves.skeleton != null && core.Misc.getRandom(SKELETON_CHANCE) === 0;
+  const skeleton = core.Misc.getRandom(SKELETON_CHANCE) === 0;
   const openId = skeleton ? leaves.skeleton : leaves.open;
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
   player.performAnimation(new core.Animation(seq(OPEN_ANIMATION, 545)));
@@ -90,14 +94,9 @@ function closeWardrobe({ player, object, objectId }) {
 }
 
 function searchWardrobe({ player, objectId }) {
+  if (closedIdFor(objectId) == null) return false;
   const name = core.CacheDefinitions.getLocNames().get(objectId);
-  if (!name) return false;
-  if (name.endsWith("_open_skeleton")) {
-    player.sendMessage(SKELETON_FOUND);
-    return true;
-  }
-  if (!name.endsWith("_open")) return false;
-  player.sendMessage(EMPTY);
+  player.sendMessage(name.endsWith("_open_skeleton") ? SKELETON_FOUND : EMPTY);
   return true;
 }
 

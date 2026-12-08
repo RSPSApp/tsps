@@ -44,7 +44,7 @@
  *   4 planks + 8 nails) instead of the wiki's bend rolls;
  * - Sorebones drops are deterministic (clamp, tongs, 3 bell jars, 30 staples);
  * - the Barrelchest fight is a normal owner-only spawn and the anchor drops where
- *   it dies;
+ *   it dies (its attacks are Barrelchest.GreatBrainRobbery.js);
  * - the cache maps the Harmony spawn 1955 (Dr Fenkenstrain) to a visible NPC only
  *   while varp 980 is 70-130, which this stage map does not use, so a visible
  *   Fenkenstrain (1269) is spawned per player at the mill basement from stage 15;
@@ -53,6 +53,8 @@
  *   stages, so a visible 550 is spawned per player beside each;
  * - the holy symbol (1718) stands in for the wiki's "blessed symbol of Saradomin".
  */
+const attachBarrelchestCombat = require("./Barrelchest.GreatBrainRobbery");
+
 module.exports = function registerGreatBrainRobberyQuest(api) {
   const {
     Equipment,
@@ -1821,6 +1823,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   api.onNpcInteraction(handleNpcInteraction);
   api.onNpcDeath(handleNpcDeath);
+  attachBarrelchestCombat(api);
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectRoute(routeLocker);
   api.onItemOnObject(handleItemOnObject);

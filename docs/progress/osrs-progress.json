@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06",
+  "updated": "2026-12-07",
   "note": "Progress measures functional equivalence with OSRS through implementation tasks: done counts fully, in progress counts halfway, and to do counts zero. Automated test coverage is evidence, not a scoring requirement. Reconciled against tsps main 3e9ee2d67 on 11 November 2026, covering 1,355 merged PRs since the 6 November checkpoint 3b61a15a8. This sync credits the implemented portions of Clan Wars, Burthorpe Games Room, ranked PvP Arena, Trouble Brewing, Intelligence Gathering, Halloween, seasonal rares, Brutus and Maggot King. It also records Hunter Rumours, diary and League task updates, Sailing, bank-funded Grand Exchange offers, Curse of the Empty Lord, quest progression fixes, combat and interface work. Existing inventory, task scope and weights are retained. Only merged main changes are credited. On 24 November 2026 the items touched by PRs merged after 3e9ee2d67 were reviewed against main 74609edfe (https://github.com/RSPSApp/tsps/pull/6691): each credited item has a dated note; 57 touched items were reviewed and left unchanged (listed in that PR). Statuses move to done only where a task's full acceptance is met, and to in-progress where a slice is delivered.",
   "schema": {
     "item": [
@@ -17219,12 +17219,14 @@
             "server/data/definitions/npc-dialogues.json",
             "server/data/definitions/npc-dialogue-index.json",
             "server/plugins/quests/quests/GreatBrainRobbery.Quest.js",
+            "server/plugins/quests/quests/Barrelchest.GreatBrainRobbery.js",
             "server/plugins/quests/Quests.plugin.js"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "The implemented objective chain and completion/reward flow are reconciled with the current quest module.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4342 Venom to poison: severity 5 x damage - 4, as recorded. #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4342 Venom to poison: severity 5 x damage - 4, as recorded. #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates.",
+            "2026-12-07, branch fix/barrelchest-combat (server/plugins/quests/quests/Barrelchest.GreatBrainRobbery.js): the Barrelchest (600, and its Nightmare Zone copies 6342/1126) now fights as the Wiki's Barrelchest pages describe instead of with the generic attack: an anchor swing in melee range (cache seq 5894, crush, definition max hit 35/61) that turns off every prayer after it lands and drains prayer points and Defence, then Attack once Defence is 1; and, for the quest Barrelchest only, a ground slam (seq 5895) of up to 25 typeless damage through protection prayers when it is stuck out of reach with line of sight (e.g. behind a monastery pew). Verified in game over the agent MCP (anchor and slam animations, prayers [18,26] -> [] after a swing, prayer/Defence drains, walking in rather than slamming on open ground, hard-mode hits above 35) and by server/tests/barrelchest.test.cjs. Limits: the Wiki gives no drain amounts, slam range, stuck rule or hit timing, so those values are marked estimates in the plugin; the safespot's exact no-slam condition is modelled only through line of sight. Task statuses are unchanged (already done)."
           ],
           "taskDetails": [
             {

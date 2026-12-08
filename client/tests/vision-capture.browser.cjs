@@ -357,6 +357,26 @@ async function main() {
     }
 
 
+    // Observe the real helper/session while another account interacts through the server.
+    if (arg("quest-helper-watch", "0") === "1") {
+      await cdp.evaluate(`(() => {
+        const c = ${CLIENT_JS}, pm = c.runeLite.pluginManager;
+        const p = pm.getPlugins().find(p => pm.getDescriptor(p).name === "Quest Helper");
+        const trace = globalThis.__questHelperTrace = { updates: [], interactions: [] };
+        const sample = () => {
+          const state = p.getState(), snapshot = p.getSnapshot();
+          trace.updates.push({ at: performance.now(), session: p.session.currentSession(), status: state.status,
+            result: state.result?.status, sequence: state.result?.sequence,
+            players: snapshot?.players?.map(p => ({ index: p.index, name: p.name })) });
+        };
+        p.subscribe(sample); sample();
+        c.npcEcs.mutationListeners.add(event => {
+          if (event.kind === "interacting") trace.interactions.push({
+            at: performance.now(), index: c.npcEcs.getServerId(event.index), target: c.npcEcs.getInteractionIndex(event.index) });
+        });
+      })()`);
+    }
+
     const yaw = arg("yaw", null), pitch = arg("pitch", null);
     if (yaw !== null || pitch !== null) {
       summary.camera = await cdp.evaluate(`(() => {
@@ -1293,6 +1313,7 @@ async function main() {
         viewport,
       });
     }
+    if (arg("quest-helper-watch", "0") === "1") summary.questHelper = await cdp.evaluate("globalThis.__questHelperTrace");
     // A world-wait timeout with --user means login/loads never finished (server
     // restarting, session torn down, ...): fail loudly instead of handing the
     // caller a loading-screen image as if it were gameplay.

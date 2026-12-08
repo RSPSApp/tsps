@@ -261,6 +261,12 @@ hotspots and the bot sites), `ai`, `bounty-hunter`, `last-man-standing`, `castle
 `soul-wars`, `pest-control` and `developer` (bot commands, the benchmark, `--stressTest`). The
 minigames' own switches, such as `LastManStanding:seedBots`, still apply on top.
 
+```json
+{
+  "pluginConfig": { "PlayerBots:allowedActivities": ["bounty-hunter", "last-man-standing"] }
+}
+```
+
 The shipped `world.json` lists every activity except `world`: OSRS has no bots of its own in the
 world, and the minigames keep their fill-ins. To bring the Wilderness roamers, hotspots and bot
 sites back, add `"world"` to the list in your `world.local.json`, or set the key to `null` for
@@ -281,12 +287,6 @@ in the Skills tab opens its skill guide instead of asking for a level. A PvP wor
 ```json
 {
   "plugins": { "PvpMode": true }
-}
-```
-
-```json
-{
-  "pluginConfig": { "PlayerBots:allowedActivities": ["bounty-hunter", "last-man-standing"] }
 }
 ```
 

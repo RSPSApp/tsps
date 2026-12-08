@@ -18,7 +18,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [A Soul's Bane](a-souls-bane/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | [A Tail of Two Cats](a-tail-of-two-cats/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | [A Taste of Hope](taste-of-hope/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
-| Alfred Grimhand's Barcrawl | untested |  |  |  |  |
+| [Alfred Grimhand's Barcrawl](alfred-grimhands-barcrawl/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 2 |
 | [Animal Magnetism](animal-magnetism/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-fable-5-2 |  |
 | [Another Slice of H.A.M.](another-slice-of-ham/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash | 3 |
 | [At First Light](at-first-light/README.md) | 🔄 in progress | 2026-11-28 | agent | claude-opus-5-5 | 1 |

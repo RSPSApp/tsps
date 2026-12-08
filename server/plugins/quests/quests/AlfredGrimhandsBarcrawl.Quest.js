@@ -1,11 +1,12 @@
 /**
  * Alfred Grimhand's Barcrawl (members miniquest).
  *
- * Words: OSRS Wiki "Transcript:Alfred Grimhand's Barcrawl" and the bar
- * transcripts. Bars, drinks and prices: the wiki's Barcrawl walkthrough table
- * (208 coins in total). Cache: varp 77 barcrawl (0/1 pre-crawl guard, 2
- * post-crawl guard), varbit 13714 barcrawl_progress (quest status), varbit 5668
- * auto_smash_vials, NPC transforms 5227 -> 7285/7724 and item 455.
+ * Live: Bandit-HaxUnit's rsprox capture AlfredGrimhandsBarcrawl (rev 243), the whole crawl from the guard to the
+ * course (docs/quests/alfred-grimhands-barcrawl/README.md): every bar's lines, expressions, drink ticks and signing
+ * tick, the card's scroll, varp 77's bits and the hand-in. Words not recorded: OSRS Wiki "Transcript:Alfred
+ * Grimhand's Barcrawl" and the bar transcripts (208 coins in total). Cache: varp 77 barcrawl (VARP_BARCRAWL), varbit
+ * 13714 barcrawl_progress (quest status), varbit 5668 auto_smash_vials, NPC transforms 5227 -> 7285 (every value but
+ * 2) / 7724 (2) and item 455.
  *
  * The guard, the ten drinks and the card are played here because the imported
  * transcripts have no executable hand-out for the card and several bar pages
@@ -46,9 +47,7 @@ const CameraShake = require("../../interface/CameraShake.plugin");
 module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   const {
     ItemIdentifiers,
-    StatementDialogue,
     DialogueChainBuilder,
-    EndDialogue,
     Skill,
     HitDamage,
     HitMask,
@@ -61,10 +60,29 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
 
   const CARD = ItemIdentifiers.BARCRAWL_CARD;
   const COINS = ItemIdentifiers.COINS;
-  const VARP_BARCRAWL = 77; // 0/1 -> barbguard1_precrawl 7285, 2 -> postcrawl 7724
+  /**
+   * varp 77 barcrawl, as live sends it (rsprox capture AlfredGrimhandsBarcrawl, rev 243): 0 before the crawl, then bit 0
+   * (started), one bit per signed bar from bit 3 in the card's (alphabetical) order, and bit 2 once the card is read
+   * with all ten signed; 2 when the card is handed in. The guard's multinpc (5227) is 7285 for every value but 2.
+   */
+  const VARP_BARCRAWL = 77;
+  const VARP_STARTED = 1;
+  const VARP_TOO_DRUNK = 1 << 2;
+  const VARP_FIRST_BAR = 3;
+  /** The head live sends for every guard line, before and after the crawl (barbguard1_postcrawl). */
+  const GUARD_HEAD = 7724;
   const VARBIT_PROGRESS = 13714; // barcrawl_progress, 0 unstarted / 1 during / 2 complete
   const VARBIT_AUTO_SMASH = 5668; // auto_smash_vials
   const BARS_ATTRIBUTE = "alfred-grimhands-barcrawl:bars";
+  /** The journal's struck-through opening (the capture, tick 285). */
+  const JOURNAL_STORY = [
+    "The guard at the Barbarian Outpost said I could enter the",
+    "outpost if I proved myself to be a barbarian by completing",
+    "the Alfred Grimhand Barcrawl, which was first completed by",
+    "Alfred Grimhand.",
+    "He gave me a barcrawl card to track my progress.",
+  ];
+  const TOO_DRUNK_ATTRIBUTE = "alfred-grimhands-barcrawl:too-drunk";
   const AUTO_SMASH_ATTRIBUTE = "alfred-grimhands-barcrawl:auto-smash";
   /** All Settings > Gameplay: "Automatically smash empty vials", locked until the crawl is done. */
   const AUTO_SMASH_SETTING = 380;
@@ -83,15 +101,25 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   const ALES_OPTION = "What ales are you serving?";
   const DWARVES_OPTION = "What can you tell me about dwarves and ale?";
   const BLURBERRY_BARMAN = 6532;
+  /** Chathead animations, by the capture's if_setanim. */
+  const EXPRESSION = {
+    quiz1: 554, quiz2: 555, hap1: 567, hap2: 568, hap3: 569, con1: 575, neu1: 588, neu2: 589, neu3: 590,
+    shifty1: 592, shifty2: 593, shifty3: 594, laugh1: 605, sad1: 610, sad2: 611, ang1: 614,
+  };
+  /** The card's Read: messagescroll (220) lines 1-15, the bar lines from line 4 (rsprox capture ticks 98-1225). */
+  const SCROLL = "messagescroll";
+  const SCROLL_TITLE = "<col=ffffff>The Official Alfred Grimhand Barcrawl!";
+  const SCRIPT_MAINMODAL_OPEN = 2524;
+  const BUSY_VARBIT = 12393;
+  const TOO_DRUNK = "You are too drunk to be able to read the barcrawl card.";
   /** Wiki: a drained stat drops by 5 plus a share of its current level. */
   const DRAIN_FLAT = 5;
   const DRAIN_SHARE = 0.05;
   /**
-   * The Hand of Death's sway: type 0, left and right (RSProx's CamShake message), then the random amount, sine
-   * amplitude and sine frequency (Lost City's).
+   * The Hand of Death's sway: axis 0, random 0, amplitude 15, rate 2 (rsprox capture tick 495, Lost City's too); a
+   * camera reset ends it.
    */
   const SHAKE = [0, 0, 15, 2];
-  const SHAKE_STOP = [0, 0, 0, 0];
   /**
    * What stays open while the drink plays. osrs-docs (Delays): interface clicks reach their scripts during a delay,
    * the music player works and unequipping is ignored. The rest is Lost City's: its delay drops every click on the
@@ -125,24 +153,29 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
 
   /**
    * Each bar's drink after the price line, by tick from the box closing: `text` a game message (`filtered`: one the
-   * chat's Game: Filtered hides), `sign` the card's signature, `drain` the stat drops, `damage` the hit, `overhead`
-   * the player's shout, `player` the player's chatbox line, `shake` the sway on or off.
-   * `signed(name)` words the line from the NPC's name. `option` is the bartender's menu option (Wiki transcript) and
-   * `menu` the usual conversation's menu it joins (`in`: one of its options; `before`: the option it precedes, else it
-   * goes last or where the transcript has it); Blurberry has none and the Rising Sun's barmaids get their own.
+   * chat's Game: Filtered hides, rsprox's type=spam), `sign` the card's signature, `drain` the stat drops, `damage` the
+   * hit, `overhead` the player's shout, `player` the player's chatbox line, `shake` the sway on (`true`) or the camera
+   * reset that ends it (`false`). `signed(name)` words the line from the NPC's name. `option` is the bartender's menu
+   * option and `menu` the usual conversation's menu it joins (`in`: one of its options; `before`: the option it
+   * precedes, else it goes last); Blurberry has none and the Rising Sun's barmaids get their own. `card` and `where`
+   * are the card's line for the bar, `say` the expression of the player's "I'm doing..." line, `offer` the bartender's
+   * lines with their expressions. Ticks, lines, types, expressions and signing ticks: rsprox capture
+   * AlfredGrimhandsBarcrawl (rev 243), every bar; Rising Sun with Emily.
    */
   const BARS = [
     {
-      key: "blue-moon", bit: 1 << 0, name: "Blue Moon Inn", npcs: [1312],
+      key: "blue-moon", journal: { todo: "I must visit the <col=800000>Blue Moon Inn</col>.", done: "I drank Uncle Humphrey's Gutrot at the Blue Moon Inn." },
+      bit: 1 << 0, name: "Blue Moon Inn", npcs: [1312],
+      card: "Blue Moon Inn", where: "Varrock",
       drink: "Uncle Humphrey's Gutrot", cost: 50,
-      option: "I'm doing Alfred Grimhand's Barcrawl.",
+      option: "I'm doing Alfred Grimhand's Barcrawl.", say: EXPRESSION.hap1,
       menu: { in: "A glass of your finest ale please." },
       effects: { drains: [Skill.ATTACK, Skill.DEFENCE, Skill.STRENGTH, Skill.SMITHING], damage: 0.03 },
       offer: [
-        { npc: "Oh no not another of you guys. These barbarian barcrawls cause too much damage to my bar." },
-        { npc: "You're going to have to pay 50 gold for the Uncle Humphrey's Gutrot." },
+        { npc: "Oh no not another of you guys. These barbarian barcrawls cause too much damage to my bar.", expression: EXPRESSION.sad2 },
+        { npc: "You're going to have to pay 50 gold for the Uncle Humphrey's Gutrot.", expression: EXPRESSION.neu2 },
       ],
-      decline: "I don't have 50 coins.",
+      decline: "I don't have 50 coins.", declineExpression: EXPRESSION.sad1,
       drinking: [
         { tick: 0, text: "You buy some Uncle Humphrey's Gutrot." },
         { tick: 3, text: "You drink the Uncle Humphrey's Gutrot." },
@@ -152,46 +185,52 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
       ],
     },
     {
-      key: "blurberry", bit: 1 << 1, name: "Blurberry Bar", npcs: [6531],
-      drink: "Fire Toad Blast", cost: 10,
+      key: "blurberry", journal: { todo: "I must visit <col=800000>Blurberry's Bar</col>.", done: "I drank a Fire Toad Blast at Blurberry's Bar." },
+      bit: 1 << 1, name: "Blurberry Bar", npcs: [6531],
+      card: "Blurberry's Bar", where: "Gnome Stronghold",
+      drink: "Fire Toad Blast", cost: 10, say: EXPRESSION.neu1,
       effects: { damage: 0.05 },
       offer: [
-        { npc: "Ah, you've come to the best stop on your list! I'll give you my famous Fire Toad Blast! It'll cost you 10 coins." },
+        { npc: "Ah, you've come to the best stop on your list! I'll give you my famous Fire Toad Blast! It'll cost you 10 coins.", expression: EXPRESSION.neu3 },
       ],
       decline: "I don't have 10 coins right now.",
       drinking: [
         { tick: 0, text: "You buy a Fire Toad Blast.", filtered: true },
         { tick: 3, text: "Your mouth and throat burn as you gulp it down.", filtered: true },
         { tick: 6, text: "Blurberry signs your card.", sign: true },
-        // The 2018 footage (real time); Lost City hits a tick later.
-        { tick: 8, damage: true },
+        // The hit lands with the line and closes it on the same tick (rsprox capture tick 1223).
+        { tick: 9, player: "Danks bery mush...", damage: true },
       ],
     },
     {
-      key: "dead-mans-chest", bit: 1 << 2, name: "Dead Man's Chest", npcs: [1314],
+      key: "dead-mans-chest", journal: { todo: "I must visit the <col=800000>Dead Man's Chest</col>.", done: "I drank the old Supergrog at the Dead Man's Chest." },
+      bit: 1 << 2, name: "Dead Man's Chest", npcs: [1314],
+      card: "Dead Man's Chest", where: "Brimhaven",
       drink: "Supergrog", cost: 15,
-      option: "I'm doing Alfred Grimhand's Barcrawl.",
+      option: "I'm doing Alfred Grimhand's Barcrawl.", say: EXPRESSION.hap1,
       menu: { in: "Nothing, thank you." },
       effects: { drains: [Skill.ATTACK, Skill.DEFENCE, Skill.COOKING, Skill.HERBLORE, Skill.PRAYER] },
       offer: [
-        { npc: "Haha time to be breaking out the old Supergrog. That'll be 15 coins please." },
+        { npc: "Haha time to be breaking out the old Supergrog. That'll be 15 coins please.", expression: EXPRESSION.hap2 },
       ],
       decline: "Sorry I don't have 15 coins.",
       drinking: [
-        { tick: 0, text: "The bartender serves you a glass of strange thick dark liquid.", sign: true },
+        { tick: 0, text: "The bartender serves you a glass of strange thick dark liquid." },
         { tick: 3, text: "You wince and drink it.", filtered: true },
         { tick: 7, text: "You stagger backwards.", filtered: true, drain: true },
-        { tick: 10, text: "You think you see 2 bartenders signing 2 barcrawl cards." },
+        { tick: 10, text: "You think you see 2 bartenders signing 2 barcrawl cards.", sign: true },
       ],
     },
     {
-      key: "dragon-inn", bit: 1 << 3, name: "Dragon Inn", npcs: [1320],
+      key: "dragon-inn", journal: { todo: "I must visit the <col=800000>Dragon Inn</col>.", done: "I drank the Fire Brandy at the Dragon Inn." },
+      bit: 1 << 3, name: "Dragon Inn", npcs: [1320],
+      card: "Dragon Inn", where: "Yanille",
       drink: "Fire Brandy", cost: 12,
-      option: "I'm doing Alfred Grimhand's Barcrawl.",
+      option: "I'm doing Alfred Grimhand's Barcrawl.", say: EXPRESSION.hap1,
       menu: { in: "I'll give it a miss I think.", before: "One cheap beer please!" },
       effects: { drains: [Skill.ATTACK, Skill.DEFENCE], share: 0.1 },
       offer: [
-        { npc: "I suppose you'll be wanting some Fire Brandy. That'll cost you 12 coins." },
+        { npc: "I suppose you'll be wanting some Fire Brandy. That'll cost you 12 coins.", expression: EXPRESSION.hap2 },
       ],
       decline: "Sorry I don't have 12 coins.",
       drinking: [
@@ -202,13 +241,15 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
       ],
     },
     {
-      key: "flying-horse", bit: 1 << 4, name: "Flying Horse Inn", npcs: [1319],
+      key: "flying-horse", journal: { todo: "I must visit the <col=800000>Flying Horse Inn</col>.", done: "I drank the Heart Stopper at the Flying Horse Inn." },
+      bit: 1 << 4, name: "Flying Horse Inn", npcs: [1319],
+      card: "Flying Horse Inn", where: "Ardougne",
       drink: "Heart Stopper", cost: 8,
-      option: "I'm doing Alfred Grimhand's Barcrawl.",
+      option: "I'm doing Alfred Grimhand's Barcrawl.", say: EXPRESSION.hap1,
       menu: { in: "I'll have a beer then." },
       effects: { damage: 0.25 },
       offer: [
-        { npc: "Fancy a bit of Heart Stopper then do you? It'll only be 8 coins." },
+        { npc: "Fancy a bit of Heart Stopper then do you? It'll only be 8 coins.", expression: EXPRESSION.hap2 },
       ],
       decline: "Sorry, I don't have 8 coins.",
       drinking: [
@@ -220,13 +261,15 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
       ],
     },
     {
-      key: "foresters-arms", bit: 1 << 5, name: "Forester's Arms", npcs: [1318],
+      key: "foresters-arms", journal: { todo: "I must visit the <col=800000>Forester's Arms</col>.", done: "I drank the Liverbane Ale at the Forester's Arms." },
+      bit: 1 << 5, name: "Forester's Arms", npcs: [1318],
+      card: "Forester's Arms", where: "Seers' Village",
       drink: "Liverbane Ale", cost: 18,
-      option: "I'm doing Alfred Grimhand's Barcrawl.",
+      option: "I'm doing Alfred Grimhand's Barcrawl.", say: EXPRESSION.hap1,
       menu: { in: "What do you have?", before: "I don't really want anything thanks." },
       effects: { drains: [Skill.ATTACK, Skill.DEFENCE, Skill.FIREMAKING, Skill.FLETCHING, Skill.WOODCUTTING] },
       offer: [
-        { npc: "Oh you're a barbarian then. Now which of these barrels contained the Liverbane Ale? That'll be 18 coins please." },
+        { npc: "Oh you're a barbarian then. Now which of these barrels contained the Liverbane Ale? That'll be 18 coins please.", expression: EXPRESSION.neu2 },
       ],
       decline: "Sorry, I don't have 18 coins.",
       drinking: [
@@ -237,13 +280,15 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
       ],
     },
     {
-      key: "jolly-boar", bit: 1 << 6, name: "Jolly Boar Inn", npcs: [1310],
+      key: "jolly-boar", journal: { todo: "I must visit the <col=800000>Jolly Boar Inn</col>.", done: "I drank the Olde Suspiciouse at the Jolly Boar Inn." },
+      bit: 1 << 6, name: "Jolly Boar Inn", npcs: [1310],
+      card: "Jolly Boar Inn", where: "north-east of Varrock",
       drink: "Olde Suspiciouse", cost: 10,
-      option: "I'm doing Alfred Grimhands Barcrawl.",
+      option: "I'm doing Alfred Grimhands Barcrawl.", say: EXPRESSION.neu1,
       menu: { in: "I'll have a beer please." },
       effects: { drains: [Skill.ATTACK, Skill.DEFENCE, Skill.CRAFTING, Skill.MINING, Skill.MAGIC] },
       offer: [
-        { npc: "Ah, there seems to be a fair few doing that one these days. My supply of Olde Suspiciouse is starting to run low, it'll cost you 10 coins." },
+        { npc: "Ah, there seems to be a fair few doing that one these days. My supply of Olde Suspiciouse is starting to run low, it'll cost you 10 coins.", expression: EXPRESSION.neu3 },
       ],
       decline: "I don't have 10 coins right now.",
       drinking: [
@@ -255,31 +300,35 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
       ],
     },
     {
-      key: "karamja", bit: 1 << 7, name: "Karamja Spirits Bar", npcs: [13655],
+      key: "karamja", journal: { todo: "I must visit the <col=800000>Karamja Spirits Bar</col>.", done: "I drank the Ape Bite Liqueur at the Karamja Spirits Bar." },
+      bit: 1 << 7, name: "Karamja Spirits Bar", npcs: [13655],
+      card: "Karamja Spirits Bar", where: "Musa Point",
       drink: "Ape Bite Liqueur", cost: 7,
-      option: "I'm doing Alfred Grimhand's barcrawl.",
+      option: "I'm doing Alfred Grimhand's barcrawl.", say: EXPRESSION.neu1,
       menu: { in: "Yes please." },
       offer: [
-        { npc: "Ah, you'll be wanting some Ape Bite Liqueur then. It's got a lovely banana taste, and it'll only cost you 7 coins." },
+        { npc: "Ah, you'll be wanting some Ape Bite Liqueur then. It's got a lovely banana taste, and it'll only cost you 7 coins.", expression: EXPRESSION.neu3 },
       ],
       decline: "I don't have 7 coins right now.",
       drinking: [
         { tick: 0, text: "You buy some Ape Bite Liqueur.", filtered: true },
         { tick: 3, text: "You swirl it around and swallow it.", filtered: true },
-        { tick: 6, text: "Zembo signs your card." },
-        { tick: 9, sign: true, player: "Mmmmm, dat was luverly..." },
+        { tick: 6, text: "Zembo signs your card.", sign: true },
+        { tick: 9, player: "Mmmmm, dat was luverly..." },
       ],
     },
     {
-      key: "rising-sun", bit: 1 << 8, name: "Rising Sun", npcs: [1317, 10668, 1315, 1316],
+      key: "rising-sun", journal: { todo: "I must visit the <col=800000>Rising Sun Inn</col>.", done: "I drank the Hand of Death cocktail at the Rising Sun Inn." },
+      bit: 1 << 8, name: "Rising Sun", npcs: [1317, 10668, 1315, 1316],
+      card: "Rising Sun Inn", where: "Falador",
       drink: "Hand of Death Cocktail", cost: 70,
-      option: "I'm doing Alfred Grimhand's barcrawl.",
+      option: "I'm doing Alfred Grimhand's barcrawl.", say: EXPRESSION.hap1,
       ownMenu: true,
       menu: { in: DWARVES_OPTION, before: DWARVES_OPTION },
       effects: { drains: [Skill.ATTACK, Skill.DEFENCE, Skill.FISHING, Skill.RANGED], damage: 0.03 },
       offer: [
-        { npc: "Heehee, this'll be fun!" },
-        { npc: "You'll be after our Hand of Death cocktail, then. Lots of expensive parts to the cocktail, though, so it will cost you 70 coins." },
+        { npc: "Heehee, this'll be fun!", expression: EXPRESSION.laugh1 },
+        { npc: "You'll be after our Hand of Death cocktail, then. Lots of expensive parts to the cocktail, though, so it will cost you 70 coins.", expression: EXPRESSION.shifty3 },
       ],
       decline: "I don't have that much money on me.",
       drinking: [
@@ -290,14 +339,16 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
       ],
     },
     {
-      key: "rusty-anchor", bit: 1 << 9, name: "Rusty Anchor", npcs: [1313],
+      key: "rusty-anchor", journal: { todo: "I must visit the <col=800000>Rusty Anchor Inn</col>.", done: "I drank the Black Skull Ale at the Rusty Anchor Inn." },
+      bit: 1 << 9, name: "Rusty Anchor", npcs: [1313],
+      card: "Rusty Anchor Inn", where: "Port Sarim",
       drink: "Black Skull Ale", cost: 8,
-      option: "I'm doing Alfred Grimhand's Barcrawl.",
+      option: "I'm doing Alfred Grimhand's Barcrawl.", say: EXPRESSION.hap1,
       menu: { in: "Could I buy a beer please?" },
       offer: [
-        { npc: "Are you sure? You look a bit skinny for that." },
-        { player: "Just give me whatever I need to drink here." },
-        { npc: "Ok one Black Skull Ale coming up, 8 coins please." },
+        { npc: "Are you sure?  You look a bit skinny for that.", expression: EXPRESSION.con1 },
+        { player: "Just give me whatever I need to drink here.", expression: EXPRESSION.neu1 },
+        { npc: "Ok one Black Skull Ale coming up, 8 coins please.", expression: EXPRESSION.hap1 },
       ],
       decline: "I don't have 8 coins with me.",
       drinking: [
@@ -332,10 +383,24 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     return BARS.filter((bar) => isSigned(player, bar)).length;
   }
 
+  /** varp 77's value for the player's state (VARP_BARCRAWL). */
+  function varpValue(player, stage) {
+    if (stage >= 2) return 2;
+    if (stage < 1) return 0;
+    const drunk = player.getAttribute(TOO_DRUNK_ATTRIBUTE) === true ? VARP_TOO_DRUNK : 0;
+    return VARP_STARTED | drunk | ((barMask(player) & ALL_BARS_MASK) << VARP_FIRST_BAR);
+  }
+
   function sendVar(player, stage) {
     const sender = player.getPacketSender();
-    sender.sendConfig(VARP_BARCRAWL, stage >= 2 ? 2 : stage >= 1 ? 1 : 0);
+    sender.sendConfig(VARP_BARCRAWL, varpValue(player, stage));
     sender.sendVarbit(VARBIT_PROGRESS, stage >= 2 ? 2 : stage >= 1 ? 1 : 0);
+  }
+
+  /** A fresh card: no signatures and the "too drunk" bit cleared. */
+  function clearCard(player) {
+    player.setAttribute(BARS_ATTRIBUTE, 0);
+    player.setAttribute(TOO_DRUNK_ATTRIBUTE, false);
   }
 
   function syncVars({ player }) {
@@ -350,7 +415,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
 
   function startCrawl(player) {
     if (quest.getStage(player) >= 1 || !freeSlot(player)) return false;
-    player.setAttribute(BARS_ATTRIBUTE, 0);
+    clearCard(player);
     quest.setStage(player, 1);
     sendVar(player, 1);
     giveCard(player);
@@ -359,7 +424,8 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
 
   function restartCrawl(player) {
     if (quest.getStage(player) !== 1 || !freeSlot(player)) return false;
-    player.setAttribute(BARS_ATTRIBUTE, 0);
+    clearCard(player);
+    sendVar(player, 1);
     giveCard(player);
     return true;
   }
@@ -379,13 +445,15 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
    * guard keeps the course shut until it is handed in again.
    */
   function redo(player) {
-    player.setAttribute(BARS_ATTRIBUTE, 0);
+    clearCard(player);
     quest.setStage(player, 1);
     sendVar(player, 1);
   }
 
+  /** The bar's signature, sent at once as its bit of varp 77 (live sends it on the signing tick). */
   function sign(player, bar) {
     player.setAttribute(BARS_ATTRIBUTE, barMask(player) | bar.bit);
+    if (quest.getStage(player) === 1) sendVar(player, 1);
   }
 
   function drain(player, bar) {
@@ -407,11 +475,11 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     player.endDelay();
     player.getCombat().releaseFullStall();
     TaskManager.cancelTasks(drink.token);
-    // A sway that started and was not stopped yet.
+    // A sway that started and was not stopped yet ends as the drink's own end does, with a camera reset.
     const { drinking: steps } = drink.bar;
     if (steps.some((step) => step.shake === true && step.tick <= drink.played)
       && steps.some((step) => step.shake === false && step.tick > drink.played)) {
-      CameraShake.send(player.getPacketSender(), "ungated", ...SHAKE_STOP);
+      player.getPacketSender().sendCameraReset();
     }
   }
 
@@ -451,17 +519,34 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     if (text && step.filtered) player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
     else if (text) player.sendMessage(text);
     if (step.drain) drain(player, bar);
-    if (step.shake !== undefined) CameraShake.send(player.getPacketSender(), "ungated", ...(step.shake ? SHAKE : SHAKE_STOP));
+    // The sway ends with cam_reset (rsprox capture tick 499), not a zero shake.
+    if (step.shake === true) CameraShake.send(player.getPacketSender(), "ungated", ...SHAKE);
+    else if (step.shake === false) player.getPacketSender().sendCameraReset();
+    if (step.overhead) player.forceChat(step.overhead);
+    // The drunk lines use chatcon1 (rsprox capture ticks 440, 756, 1223).
+    if (step.player) {
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new api.core.PlayerDialogue(0, step.player, EXPRESSION.con1)));
+    }
     if (step.damage) {
       const damage = damageOf(player, bar);
       const hit = new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE);
-      landing.set(player, hit.onApplied(() => landing.get(player) === hit && landing.delete(player)));
+      landing.set(player, hit.onApplied(() => {
+        if (landing.get(player) === hit) landing.delete(player);
+        closeChat(player);
+      }));
       player.getCombat().getHitQueue().addPendingDamage([hit]);
     }
-    if (step.overhead) player.forceChat(step.overhead);
-    if (step.player) {
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new api.core.PlayerDialogue(0, step.player)));
-    }
+  }
+
+  /**
+   * The drink's hit is a strong queue, which closes what the player has open as it lands: Blurberry's "Danks bery
+   * mush..." opens and closes on the hit's tick (rsprox capture tick 1223).
+   */
+  function closeChat(player) {
+    const sender = player.getPacketSender();
+    if (!(sender.getChatboxGroupId?.() > 0) && !player.getDialogueManager().getCurrent?.()) return;
+    player.getDialogueManager().reset();
+    sender.sendInterfaceRemoval();
   }
 
   /**
@@ -599,24 +684,28 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     return true;
   }
 
+  /**
+   * The hand-in, as live plays it (rsprox capture ticks 1387-1403): the card goes and varp 77 turns 2 as the player's
+   * line is continued, with the box showing the card; the vial smashing varbit goes on as "Yes please" is continued.
+   * Live sends no game message for it here.
+   */
   function completionSteps() {
     return [
-      { npc: "So, how's the Barcrawl coming along?" },
-      { player: "I tink I jusht 'bout done dem all... but I losht count..." },
-      { type: "message", text: "You give the card to the barbarian.", id: "barcrawl:give-card" },
+      { npc: "So, how's the Barcrawl coming along?", expression: EXPRESSION.quiz1 },
+      { player: "I tink I jusht 'bout done dem all... but I losht count...", expression: EXPRESSION.con1 },
       { type: "action", action: ACTION_COMPLETE, id: "barcrawl:complete" },
-      { npc: "Yep that seems fine, you can come in now. I never learned to read, but you look like you've drunk plenty. Also, one more thing..." },
-      { npc: "Since you drink like a barbarian, I can show you how to smash your vials when you finish them. Do you want to do that?" },
+      { type: "message", text: "You give the card to the barbarian.", id: "barcrawl:give-card" },
+      { npc: "Yep that seems fine, you can come in now. I never learned to read, but you look like you've drunk plenty. Also, one more thing...", expression: EXPRESSION.hap3 },
+      { npc: "Since you drink like a barbarian, I can show you how to smash your vials when you finish them. Do you want to do that?", expression: EXPRESSION.hap3 },
       {
         type: "choice",
         options: [
           {
             text: "Yes please, I want to smash my vials.",
             steps: [
-              { player: "Yes please, I want to smash my vials." },
-              { npc: "It's all part of drinking like a barbarian! Okay, you will now smash your vials as you drink your potions." },
+              { player: "Yes please, I want to smash my vials.", expression: EXPRESSION.hap1 },
               { type: "action", action: ACTION_AUTO_SMASH_ON, id: "barcrawl:auto-smash-on" },
-              { type: "message", text: "Vial smashing is now turned on." },
+              { npc: "It's all part of drinking like a barbarian! Okay, you will now smash your vials as you drink your potions.", expression: EXPRESSION.hap2 },
             ],
           },
           {
@@ -629,13 +718,13 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   }
 
   function duringSteps(player) {
-    const opening = [{ npc: "So, how's the Barcrawl coming along?" }];
+    const opening = [{ npc: "So, how's the Barcrawl coming along?", expression: EXPRESSION.quiz1 }];
     if (has(player, CARD)) {
       if (signedCount(player) === BARS.length) return completionSteps();
       return [
         ...opening,
-        { player: "I haven't finished it yet." },
-        { npc: "Well come back when you have, you lightweight." },
+        { player: "I haven't finished it yet.", expression: EXPRESSION.sad1 },
+        { npc: "Well come back when you have, you lightweight.", expression: EXPRESSION.neu1 },
       ];
     }
     if (bankHasCard(player)) {
@@ -661,35 +750,36 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     ];
   }
 
+  /** Before the crawl (rsprox capture ticks 38-90): lines and expressions as recorded. */
   function preCrawlSteps(player) {
     const barbarian = freeSlot(player)
       ? [
-        { player: "Looks can be deceiving, I am in fact a barbarian." },
-        { npc: "If you're a barbarian you need to be able to drink like one. We barbarians like a good drink." },
-        { npc: "I have the perfect challenge for you... The Alfred Grimhand Barcrawl! First completed by Alfred Grimhand." },
+        { player: "Looks can be deceiving, I am in fact a barbarian.", expression: EXPRESSION.shifty1 },
+        { npc: "If you're a barbarian you need to be able to drink like one. We barbarians like a good drink.", expression: EXPRESSION.shifty2 },
+        { npc: "I have the perfect challenge for you... The Alfred Grimhand Barcrawl! First completed by Alfred Grimhand.", expression: EXPRESSION.hap3 },
         { type: "action", action: ACTION_START, id: "barcrawl:start" },
         { type: "message", text: "The guard hands you a Barcrawl card.", id: "barcrawl:card-given" },
-        { npc: "Take that card to each of the bars named on it. The bartenders will know what it means. We're kinda well known." },
-        { npc: "They'll give you their strongest drink and sign your card. When you've done all that, we'll be happy to let you in." },
+        { npc: "Take that card to each of the bars named on it. The bartenders will know what it means. We're kinda well known.", expression: EXPRESSION.neu3 },
+        { npc: "They'll give you their strongest drink and sign your card. When you've done all that, we'll be happy to let you in.", expression: EXPRESSION.neu3 },
       ]
       : [
-        { player: "Looks can be deceiving, I am in fact a barbarian." },
+        { player: "Looks can be deceiving, I am in fact a barbarian.", expression: EXPRESSION.shifty1 },
         { npc: "Are you, now? Free up some space so you can carry something, and we'll see how barbarian you really are." },
       ];
     return [
-      { npc: "Oi, whaddya want?" },
+      { npc: "Oi, whaddya want?", expression: EXPRESSION.neu1 },
       {
         type: "choice",
         options: [
           {
             text: "I want to come through this gate.",
             steps: [
-              { player: "I want to come through this gate." },
-              { npc: "Barbarians only. Are you a barbarian? You don't look like one." },
+              { player: "I want to come through this gate.", expression: EXPRESSION.neu1 },
+              { npc: "Barbarians only. Are you a barbarian? You don't look like one.", expression: EXPRESSION.neu2 },
               {
                 type: "choice",
                 options: [
-                  { text: "Hmm, yep you've got me there.", steps: [{ player: "Hmm, yep you've got me there." }] },
+                  { text: "Hmm, yep you've got me there.", steps: [{ player: "Hmm, yep you've got me there.", expression: EXPRESSION.sad1 }] },
                   { text: "Looks can be deceiving, I am in fact a barbarian.", steps: barbarian },
                 ],
               },
@@ -698,8 +788,8 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
           {
             text: "I want some money.",
             steps: [
-              { player: "I want some money." },
-              { npc: "Do I look like a bank to you?" },
+              { player: "I want some money.", expression: EXPRESSION.neu1 },
+              { npc: "Do I look like a bank to you?", expression: EXPRESSION.ang1 },
             ],
           },
         ],
@@ -707,6 +797,12 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     ];
   }
 
+  /**
+   * After the crawl: the Wiki's vial smashing talk (Transcript:Barbarian guard). Turning smashing on sends no game
+   * message, as the hand-in's identical "Yes please" shows on live (rsprox capture tick 1402) and the Wiki's post-crawl
+   * branch agrees; turning it off ends on "Vial smashing is now turned off.", as the Wiki's "stop smashing" branch has
+   * it (no recording covers that branch). Toggle-vials sends both messages.
+   */
   function postCrawlSteps(player) {
     if (player.getAttribute(AUTO_SMASH_ATTRIBUTE) === true) {
       return [
@@ -718,8 +814,8 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
               text: "Yes please, I want to stop smashing my vials.",
               steps: [
                 { player: "Yes please, I want to stop smashing my vials." },
-                { npc: "You're a funny sort of barbarian! But okay, you will no longer smash your vials as you drink your potions." },
                 { type: "action", action: ACTION_AUTO_SMASH_OFF, id: "barcrawl:auto-smash-off" },
+                { npc: "You're a funny sort of barbarian! But okay, you will no longer smash your vials as you drink your potions." },
                 { type: "message", text: "Vial smashing is now turned off." },
               ],
             },
@@ -742,10 +838,9 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
           {
             text: "Yes please, I want to smash my vials.",
             steps: [
-              { player: "Yes please, I want to smash my vials." },
-              { npc: "It's all part of drinking like a barbarian! Okay, you will now smash your vials as you drink your potions." },
+              { player: "Yes please, I want to smash my vials.", expression: EXPRESSION.hap1 },
               { type: "action", action: ACTION_AUTO_SMASH_ON, id: "barcrawl:auto-smash-on" },
-              { type: "message", text: "Vial smashing is now turned on." },
+              { npc: "It's all part of drinking like a barbarian! Okay, you will now smash your vials as you drink your potions.", expression: EXPRESSION.hap2 },
             ],
           },
           {
@@ -757,6 +852,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     ];
   }
 
+  /** Every guard line shows barbguard1_postcrawl's head, whatever form the guard has (rsprox capture, every line). */
   function talkGuard(event) {
     if (!event?.player) return;
     event.handled = true;
@@ -764,7 +860,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     const steps = stage >= 2 ? postCrawlSteps(event.player)
       : stage === 1 ? duringSteps(event.player)
         : preCrawlSteps(event.player);
-    startDialogue(api, event, steps);
+    startDialogue(api, { ...event, definition: api.core.NpcDefinition.forId(GUARD_HEAD) ?? event.definition }, steps);
   }
 
   /**
@@ -780,7 +876,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   /** The Barcrawl option's conversation; the price line's continue buys the drink, or gets the bar's decline. */
   function drinkSteps(bar) {
     return [
-      { player: "I'm doing Alfred Grimhand's Barcrawl." },
+      { player: "I'm doing Alfred Grimhand's Barcrawl.", expression: bar.say },
       ...bar.offer,
       { type: "action", action: ACTION_DRINK, id: `${DRINK_PREFIX}${bar.key}` },
       { type: "end" },
@@ -794,7 +890,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
    */
   function risingSunSteps(bar, greeting, dwarves) {
     return [
-      ...(greeting ? [{ npc: "Heya! What can I get you?" }] : []),
+      ...(greeting ? [{ npc: "Heya! What can I get you?", expression: EXPRESSION.hap1 }] : []),
       {
         type: "choice",
         options: [
@@ -935,7 +1031,8 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   function handleAction(event) {
     if (!event?.player) return;
     if (event.kind === "message") {
-      if (event.stepId === "barcrawl:card-given") event.box = { items: [CARD] };
+      // Both boxes show the card (rsprox capture ticks 87 and 1389).
+      if (event.stepId === "barcrawl:card-given" || event.stepId === "barcrawl:give-card") event.box = { items: [CARD] };
       return;
     }
     const player = event.player;
@@ -949,7 +1046,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
       event.handled = true;
       const bar = BAR_BY_KEY.get(String(event.stepId ?? "").slice(DRINK_PREFIX.length));
       // The Wiki's transcripts check the coins after the price line.
-      if (bar && offers(player, bar) && inventory(player).getAmount(COINS) < bar.cost) event.steps = [{ player: bar.decline }];
+      if (bar && offers(player, bar) && inventory(player).getAmount(COINS) < bar.cost) event.steps = [{ player: bar.decline, expression: bar.declineExpression }];
       else drinkAt(player, bar, event.definition?.getName?.() ?? "");
     } else if (event.action === ACTION_ALES) {
       event.handled = true;
@@ -969,20 +1066,42 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     }
   }
 
+  /**
+   * Read: the card's scroll (messagescroll, 220), every line written and then opened as the main modal with busy set
+   * (rsprox capture ticks 98-101): the title, and each bar red with its place or green "Completed!". With all ten
+   * signed, or on a card kept after the hand-in, the player is too drunk instead: a game message, and the first such
+   * Read during the crawl sets varp 77's bit 2 (tick 1327).
+   */
   function readCard(event) {
     const player = event?.player;
     if (!player) return;
-    if (quest.getStage(player) >= 2) {
-      StatementDialogue.send(player, "You are too drunk to be able to read the barcrawl card.");
+    const stage = quest.getStage(player);
+    if (stage >= 2 || (stage === 1 && signedCount(player) === BARS.length)) {
+      if (stage === 1 && player.getAttribute(TOO_DRUNK_ATTRIBUTE) !== true) {
+        player.setAttribute(TOO_DRUNK_ATTRIBUTE, true);
+        sendVar(player, 1);
+      }
+      player.sendMessage(TOO_DRUNK);
       return;
     }
-    const lines = BARS.map((bar) => `${bar.name}: ${isSigned(player, bar) ? "signed" : "not signed"}`);
-    const pages = [lines.slice(0, 4), lines.slice(4, 8), lines.slice(8)];
-    const dialogue = new DialogueChainBuilder().add(
-      ...pages.map((page, index) => new StatementDialogue(index, `Alfred Grimhand's Barcrawl<br>${page.join("<br>")}`)),
-      new EndDialogue(pages.length),
-    );
-    player.getDialogueManager().startDialogues(dialogue);
+    const sender = player.getPacketSender();
+    const cache = api.core.CacheDefinitions;
+    const lines = ["", SCROLL_TITLE, " ", ...BARS.map((bar) => cardLine(player, bar)), " ", ""];
+    lines.forEach((line, index) => sender.sendString(line, cache.getComponentId(`${SCROLL}:messcroll${index + 1}`)));
+    sender.sendClientScript(SCRIPT_MAINMODAL_OPEN, -1, -1);
+    sender.sendInterface(cache.getInterfaceId(SCROLL));
+    sender.sendVarbit(BUSY_VARBIT, 1);
+    reading.add(player);
+  }
+
+  function cardLine(player, bar) {
+    return isSigned(player, bar) ? `<col=00ff00>${bar.card} - Completed!` : `<col=7f0000>${bar.card} (${bar.where})`;
+  }
+
+  const reading = new WeakSet();
+  function scrollClosed({ player, interfaceId }) {
+    if (interfaceId !== api.core.CacheDefinitions.getInterfaceId(SCROLL) || !reading.delete(player)) return;
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
   }
 
   function handleGateToggle(request) {
@@ -999,6 +1118,26 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     request.player.sendMessage("You need to complete Alfred Grimhand's Barcrawl to enter.");
   }
 
+  /**
+   * The journal (119) as the capture sends it (ticks 285, 1000, 1336): the story struck through, then each bar in
+   * the card's order, struck through once drunk or "I must visit ..." with the bar highlighted, and "I got quite
+   * drunk." once all ten are signed. Blue Moon's unvisited line follows the others' pattern in the Wiki's journal
+   * transcript (the capture signed it first). Where the Wiki's wording differs (Dead Man's "Bar", "the Supergrog"), the
+   * recorded text is kept; docs/quests/alfred-grimhands-barcrawl/README.md lists the differences. After the hand-in the Wiki's journal transcript ends on QUEST
+   * COMPLETE! under the bars (not capture-verified).
+   */
+  function buildJournal(player) {
+    const stage = quest.getStage(player);
+    if (stage < 1) return [];
+    const lines = JOURNAL_STORY.map((line) => `<str>${line}`);
+    for (const bar of BARS) {
+      lines.push(stage >= 2 || isSigned(player, bar) ? `<str>${bar.journal.done}` : bar.journal.todo);
+    }
+    if (stage >= 2) return [...lines, "", "<col=ff0000>QUEST COMPLETE!</col>"];
+    if (signedCount(player) === BARS.length) lines.push("I got <col=800000>quite drunk</col>.");
+    return lines;
+  }
+
   quest = registerQuest(api, {
     key: "alfred-grimhands-barcrawl",
     name: "Alfred Grimhand's Barcrawl",
@@ -1006,8 +1145,10 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     startedValue: 1,
     completionValue: 2,
     questPoints: 0,
+    buildJournal,
   });
   api.persistAttribute(BARS_ATTRIBUTE, 0);
+  api.persistAttribute(TOO_DRUNK_ATTRIBUTE, false);
   api.persistAttribute(AUTO_SMASH_ATTRIBUTE, false);
 
   api.onNpcInteraction(handleNpcInteraction);
@@ -1016,6 +1157,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   api.onNpcDialogueCondition(barmanCondition);
   api.onItemOnNpc(cardOnBartender);
   api.onItemAction("Barcrawl card", { Read: readCard });
+  api.onCustomEvent("interface:closed", scrollClosed);
   api.onCustomEvent("door:toggle", handleGateToggle);
   api.onPlayerLogin(syncVars);
   api.onCustomEvent("player:bootstrap-complete", syncVars);

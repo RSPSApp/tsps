@@ -76,6 +76,8 @@ export class ArceuusThralls {
         const thrall = NPC.create(npcId, player.getLocation().clone());
         thrall.setOwner(player);
         thrall.setPet(true);
+        // Ours: no recording shows what stops a thrall, so it keeps passing NPCs and players.
+        thrall.setFlag(NPC.WALK_THROUGH_ENTITIES_FLAG);
         thrall.setUntargetable(true);
         thrall.setFollowing(player);
         (thrall as any).__skipDefaultRespawn = true;

@@ -593,7 +593,12 @@ export class RegionManager {
     public static blockedSouthWest(pos: Location, privateArea: PrivateArea): boolean {
         return (RegionManager.getClipping(pos.getX() - 1, pos.getY() - 1, pos.getZ(), privateArea) & 0x12c010e) != 0;
     }
-    public static canProjectileAttack(attacker: Mobile, from: Location, to: Location): boolean {
+    public static canProjectileAttack(attacker: Mobile, from: Location, to: Location, target: Mobile | null = null): boolean {
+        return RegionManager.withProjectileActors([attacker, target],
+            () => RegionManager.canProjectileAttackBetween(attacker, from, to));
+    }
+
+    private static canProjectileAttackBetween(attacker: Mobile, from: Location, to: Location): boolean {
         let a = from;
         let b = to;
         if (a.getX() > b.getX()) {
@@ -624,7 +629,7 @@ export class RegionManager {
             a = target.getLocation();
             b = attacker.getLocation();
         }
-        return RegionManager.canProjectileAttack(attacker, a, b);
+        return RegionManager.canProjectileAttack(attacker, a, b, target);
     }
 
     public static canProjectileAttackReturn(a: Location, b: Location, size: number, area: PrivateArea): boolean {
@@ -662,10 +667,29 @@ export class RegionManager {
         );
     }
 
+    /** The shooter and target of the sight lines being read (RegionManager.withProjectileActors). */
+    private static projectileActors: ReadonlyArray<Mobile | null | undefined> = [];
+
+    /**
+     * Reads sight lines for a shot between these actors: an NPC that stops shots does not stop one
+     * it fires or one aimed at it. Any other blocker on the line still does, also one sharing a
+     * tile with the target.
+     */
+    public static withProjectileActors<T>(actors: ReadonlyArray<Mobile | null | undefined>, read: () => T): T {
+        const previous = RegionManager.projectileActors;
+        RegionManager.projectileActors = actors;
+        try {
+            return read();
+        } finally {
+            RegionManager.projectileActors = previous;
+        }
+    }
+
     private static getProjectileClipping(x: number, y: number, height: number, privateArea: PrivateArea): number {
         // Dynamic NPC blockers must not enter the map clips used by movement pathfinding.
         return RegionManager.getClipping(x, y, height, privateArea) |
-            (World.isProjectileBlockingNpcOnTile(x, y, height, privateArea) ? RegionManager.PROJECTILE_TILE_BLOCKED : 0);
+            (World.isProjectileBlockingNpcOnTile(x, y, height, privateArea, RegionManager.projectileActors)
+                ? RegionManager.PROJECTILE_TILE_BLOCKED : 0);
     }
 
     private static canProjectileRay(

@@ -2,8 +2,9 @@
 //
 // Draynor Manor's haunted scenery (bug reports 2026-12-05): the wardrobe, the whistle-room door,
 // the front doors, the back door, the secret bookcases, the secret-room lever, the puzzle ladders
-// and the crypt stairs. Every test clicks the loc through ObjectActionPacketListener, the real
-// plugins, the real map and the real task/movement ticks.
+// and the crypt stairs. Every test drives the real producer (ObjectActionPacketListener for the
+// clicks, emitItemOnObject for the key on the closet door), the real plugins, the real map and
+// the real task/movement ticks.
 //
 // Sources: OSRS Wiki Wardrobe (skeleton, cobweb) (Open/Close/Search, 1/21 skeleton, Mod Ash) and
 // the captured closet door + secret-room lever (rsprox 106205 [12159]-[12160] and
@@ -299,6 +300,16 @@ test("the closet door is locked without the key and walks you through with it", 
   click(outside.player, O.CLOSET_DOOR, 3107, 3367);
   assert.ok(until(() => at(outside.player)[0] === 3108), "and the other way into the alcove");
   assert.deepEqual(at(outside.player), [3108, 3367, 0]);
+});
+
+test("using the key on the closet door is the same crossing as its Open", () => {
+  const { player, messages } = actor(3108, 3367, 0, { items: [KEY] });
+  const door = core.MapObjects.get(O.CLOSET_DOOR, new core.Location(3107, 3367, 0), null);
+  assert.ok(door, "the closed door is in the map");
+  PluginManager.emitItemOnObject({ player, object: door, objectId: O.CLOSET_DOOR, itemId: KEY, handled: false });
+  assert.ok(until(() => has(idsAt(3107, 3367, 0), INVISWALL)), "the door opens for two ticks");
+  assert.deepEqual(messages, ["You unlock the door."]);
+  assert.ok(until(() => at(player)[0] === 3106), "the player is walked into the room");
 });
 
 for (const [id, y] of [[O.BOOKCASE_L, 3358], [O.BOOKCASE_R, 3359]]) {

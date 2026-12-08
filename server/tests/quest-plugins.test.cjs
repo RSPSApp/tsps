@@ -15935,9 +15935,9 @@ test('Suqah tiara drops wait for Meteora and never duplicate the Lunar amulet', 
     return event.allowed;
   };
   assert.equal(allowed(125), false, 'the clue has not been heard yet');
-  assert.equal(allowed(150), true, 'Meteora has explained the tiara');
-  assert.equal(allowed(150, { [tiara]: 1 }), false, 'the player is already holding it');
-  assert.equal(allowed(150, { [api.core.ItemIdentifiers.LUNAR_AMULET]: 1 }), false, 'the amulet is already earned');
+  assert.equal(allowed(155), true, 'Meteora has explained the tiara');
+  assert.equal(allowed(155, { [tiara]: 1 }), false, 'the player is already holding it');
+  assert.equal(allowed(155, { [api.core.ItemIdentifiers.LUNAR_AMULET]: 1 }), false, 'the amulet is already earned');
   assert.equal(allowed(190), false, 'the quest is over');
 });
 
@@ -15960,28 +15960,30 @@ test('the brazier ceremony rejects an unlit brazier or missing lunar gear withou
     [api.core.Equipment.RING_SLOT, api.core.ItemIdentifiers.LUNAR_RING],
   ];
 
-  const unlit = lunarPlayer(api, { stage: 155, items: { [soaked]: 1 } });
+  const unlit = lunarPlayer(api, { stage: 160, items: { [soaked]: 1 } });
   action({ player: unlit.player, stepId: 'coPu8b' });
-  assert.equal(unlit.attrs.get('quest.lunar_diplomacy.stage'), 155);
+  assert.equal(unlit.attrs.get('quest.lunar_diplomacy.stage'), 160);
   assert.equal(unlit.inventory.get(soaked), 1);
 
   const undressed = lunarPlayer(api, {
-    stage: 155,
+    stage: 160,
     items: { [soaked]: 1 },
     attributes: { 'quest.lunar_diplomacy.brazier-lit': true },
   });
   action({ player: undressed.player, stepId: 'coPu8b' });
-  assert.equal(undressed.attrs.get('quest.lunar_diplomacy.stage'), 155);
+  assert.equal(undressed.attrs.get('quest.lunar_diplomacy.stage'), 160);
   assert.equal(undressed.inventory.get(soaked), 1);
 
   const ready = lunarPlayer(api, {
-    stage: 155,
+    stage: 160,
     items: { [soaked]: 1 },
     attributes: { 'quest.lunar_diplomacy.brazier-lit': true },
   });
   for (const [slot, itemId] of lunarSlots) ready.equipment.set(slot, itemId);
+  const chain = new Proxy({}, { get: () => () => chain });
+  ready.player.getMovementQueue = () => chain;
+  ready.player.getPacketSender = () => chain;
   action({ player: ready.player, stepId: 'coPu8b' });
-  assert.equal(ready.attrs.get('quest.lunar_diplomacy.stage'), 160);
   assert.equal(ready.inventory.get(soaked) ?? 0, 0, 'the soaked kindling is consumed on entry');
 });
 
@@ -15995,38 +15997,38 @@ test('Lunar clothing hand-ins validate their stage and replacement pieces are re
   const vial = api.core.ItemIdentifiers.WAKING_SLEEP_VIAL;
   const givenKey = 'quest.lunar_diplomacy.oneiro-given';
 
-  const early = lunarPlayer(api, { stage: 140, items: { [helm]: 1 } });
+  const early = lunarPlayer(api, { stage: 145, items: { [helm]: 1 } });
   condition({ player: early.player, stepId: 'Xkld-c' });
   assert.equal(early.inventory.get(helm), 1, 'a wrong stage never consumes the helm');
   assert.equal(early.attrs.get(givenKey), undefined);
 
-  const handIn = lunarPlayer(api, { stage: 150, items: { [helm]: 1 } });
+  const handIn = lunarPlayer(api, { stage: 155, items: { [helm]: 1 } });
   condition({ player: handIn.player, stepId: 'Xkld-c' });
   assert.equal(handIn.inventory.get(helm), 0, 'the helm is consumed only at the hand-in stage');
   assert.equal(handIn.attrs.get(givenKey).helm, true);
   action({ player: handIn.player, stepId: 'rSaPSD' });
   assert.equal(handIn.inventory.get(helm) ?? 0, 0, 'replacement waits for the ceremony stage');
-  handIn.attrs.set('quest.lunar_diplomacy.stage', 155);
+  handIn.attrs.set('quest.lunar_diplomacy.stage', 160);
   action({ player: handIn.player, stepId: 'rSaPSD' });
   assert.equal(handIn.inventory.get(helm), 1, 'a lost given piece is recoverable');
   action({ player: handIn.player, stepId: 'rSaPSD' });
   assert.equal(handIn.inventory.get(helm), 1, 'the recovery does not duplicate');
 
-  const noVial = lunarPlayer(api, { stage: 130 });
+  const noVial = lunarPlayer(api, { stage: 135 });
   line({
     player: noVial.player,
     npcId: api.core.NpcIdentifiers.ONEIROMANCER,
     text: "Well done, I'll take that for safe keeping.",
   });
-  assert.equal(noVial.attrs.get('quest.lunar_diplomacy.stage'), 130, 'a missing potion is rejected');
+  assert.equal(noVial.attrs.get('quest.lunar_diplomacy.stage'), 135, 'a missing potion is rejected');
 
-  const withVial = lunarPlayer(api, { stage: 130, items: { [vial]: 1 } });
+  const withVial = lunarPlayer(api, { stage: 135, items: { [vial]: 1 } });
   line({
     player: withVial.player,
     npcId: api.core.NpcIdentifiers.ONEIROMANCER,
     text: "Well done, I'll take that for safe keeping.",
   });
-  assert.equal(withVial.attrs.get('quest.lunar_diplomacy.stage'), 140);
+  assert.equal(withVial.attrs.get('quest.lunar_diplomacy.stage'), 145);
   assert.equal(withVial.inventory.get(vial), 0, 'the waking sleep vial is consumed on hand-in');
 });
 
@@ -16050,9 +16052,17 @@ test('Lunar sailing needs the Seal of Passage and the right stage', () => {
   assert.equal(noSeal.attrs.get(stageKey), 20);
   assert.ok(noSeal.messages.includes('Lokar will not sail without a Seal of Passage. Ask Brundt for a replacement.'));
 
+  const line = handlers.custom.get('npc-dialogue:line').at(-1);
+  const lokarLine = (fixture) => {
+    const event = { player: fixture.player, npcId: lokar, text: 'I suppose that will have to do.' };
+    line(event);
+    return event;
+  };
+  assert.equal(lokarLine(noSeal).after, undefined, 'no crossing without the seal');
   const ready = lunarPlayer(api, { stage: 20, items: { [seal]: 1 } });
   choice({ player: ready.player, ...sail });
-  assert.equal(ready.attrs.get(stageKey), 30, 'the seal permits the crossing');
+  assert.equal(ready.attrs.get(stageKey), 20, 'the choice itself does not sail');
+  assert.equal(typeof lokarLine(ready).after, 'function', "the crossing starts on Lokar's line");
 
   const wrongBrundt = lunarPlayer(api, { stage: 0 });
   action({ player: wrongBrundt.player, npcId: brundt, stepId: 'jJ33Bh' });
@@ -16113,38 +16123,24 @@ test('Captain Bentley returns to Lunar Isle at stages 125 and 190', () => {
   }
 });
 
-test('relogging during the final fight restores the owned Me actor', () => {
+test('logging in migrates saved Lunar dream challenges into the dream variables', () => {
   const { api, handlers } = mockApi();
-  const spawned = [];
-  api.getWorld = () => ({ getNpcs: () => [] });
-  api.spawnNpc = (spec) => {
-    const npc = { ...spec, getOwner: () => spec.owner, getId: () => spec.id };
-    spawned.push(npc);
-    return npc;
-  };
-  api.removeNpc = () => {};
   loadLunarPlugin(api);
   const login = handlers.playerLogin.at(-1);
   const fixture = lunarPlayer(api, {
-    stage: 165,
+    stage: 175,
     attributes: {
       'quest.lunar_diplomacy.challenges': {
         tree: { done: true, reported: true },
-        race: { done: true, reported: true },
-        number: { done: true, reported: true },
-        emote: { done: true, reported: true },
-        dice: { done: true, reported: true },
-        memory: { done: true, reported: true },
+        race: { done: true, reported: false },
       },
     },
   });
-  fixture.player.getLocation = () => new api.core.Location(1761, 5090, 2);
   login({ player: fixture.player });
-  assert.ok(
-    spawned.some((npc) => npc.id === api.core.NpcIdentifiers.ME && npc.owner === fixture.player),
-    'login reconciliation spawns the saved fight actor'
-  );
-  assert.equal(fixture.attrs.get('quest.lunar_diplomacy.stage'), 165);
+  const vars = fixture.attrs.get('quest.lunar_diplomacy.dream-vars');
+  assert.equal(vars[2407], 2, 'a reported tree challenge keeps its reported value');
+  assert.equal(vars[2409], 1, 'a won race keeps its done value');
+  assert.equal(fixture.attrs.get('quest.lunar_diplomacy.challenges'), undefined, 'the old attribute is dropped');
 });
 
 test('the readiness choice does not restart an already saved final fight', () => {

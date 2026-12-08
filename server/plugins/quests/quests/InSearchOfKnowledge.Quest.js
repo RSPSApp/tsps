@@ -315,7 +315,11 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
       if (lower.includes("if the player has no food in inventory")) return !hasFood(player);
       if (lower.includes("if player uses anything other than food on him")) return false;
       if (lower.includes("if the altar has been cursed")) return false;
-      if (lower.includes("if the player has received a temple key")) return false;
+      if (lower.includes("if the player has received a temple key")) {
+        const request = { player, lost: false };
+        api.emitCustomEvent("forthos:lost-temple-key", request);
+        return request.lost === true;
+      }
       if (lower.includes("if the player has a pristine spider silk")) return false;
       if (lower.includes("if the tome is missing pages")) {
         const entry = shownTome.get(player);

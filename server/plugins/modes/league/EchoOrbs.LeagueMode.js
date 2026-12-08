@@ -145,7 +145,7 @@ function entryPrompt(event) {
     answered = true;
     if (inEchoLeague(player) && player.getInventory().contains(orbItemId(orb))) answerYes(player, boss);
   };
-  const shown = api.sendMultiChatboxPrompt(player, orb.title, yes, accept, no, answerNo);
+  const shown = api.sendMultiChatboxPrompt(player, orb.titles?.[Common.leagueOf(player)] ?? orb.title, yes, accept, no, answerNo);
   if (shown !== false) event.handled = true;
 }
 

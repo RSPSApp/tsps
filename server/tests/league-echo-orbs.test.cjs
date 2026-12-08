@@ -282,3 +282,18 @@ test("a dropped orb stays the killer's and lies 18,000 ticks; the rest of the lo
     { id: core.ItemIdentifiers.ASHES, options: { public: false, despawnDelay: 200 } },
   ]);
 });
+
+
+test("Raging Echoes entrances use their recorded league-specific prompts", () => {
+  for (const [boss, item, title] of [
+    ["cerberus", "ASGARNIA_ECHO_ORB", "Fight the Raging Echo of Cerberus?"],
+    ["kalphite-queen", "DESERT_ECHO_ORB", "Fight the Raging Echo of the Kelphite Queen?"],
+    ["grotesque-guardians", "MORYTANIA_ECHO_ORB", "Fight the Raging Echo of Grotesque Guardians?"],
+  ]) {
+    const player = character(`raging-entry-${boss}`, "league", 5);
+    player.getInventory().add(new Item(ORB()[item], 1));
+    const entry = emit("echo-boss:entry", { player, boss, enter() {}, handled: false });
+    assert.equal(entry.handled, true);
+    assert.equal(prompts.at(-1).title, title);
+  }
+});

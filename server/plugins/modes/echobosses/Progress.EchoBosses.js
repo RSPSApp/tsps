@@ -76,7 +76,6 @@ function publish(player, state) {
     sender.sendVarbit(kills.id,Math.min(kills.maximum,state.kills[boss]??0));
   }
   const count = totals(state);
-  api.emitCustomEvent("league:echo-statistics", { player, ...count });
   return count;
 }
 function tasks(player, count) {
@@ -103,12 +102,14 @@ function credited({player,boss,token,killCount,ticks}) {
   if (beaten) player.sendMessage(`You have set a new personal best: <col=ff3045>${formatTicks(time)}</col>`);
   else if (time !== null) player.sendMessage(`Duration: <col=ff3045>${formatTicks(time)}</col>`);
   const count=publish(player,next);tasks(player,count);
+  api.emitCustomEvent("league:echo-statistics", { player, ...count });
   api.emitCustomEvent("persistence:save", {player,reason:"echo-boss-progression"});
 }
 function login({player}) {
   if (!inLeague(player)) return;
   const state=progress(player);if(!state)return;
   const count=publish(player,state);tasks(player,count);
+  api.emitCustomEvent("league:echo-statistics", { player, ...count });
 }
 function answer(event) {
   if (!event.player || !inLeague(event.player)) return;

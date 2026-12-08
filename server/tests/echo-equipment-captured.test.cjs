@@ -80,6 +80,10 @@ before(async () => {
   require("../plugins/modes/Tasks.LeagueMode").register(api);
   require("../plugins/modes/Pacts.LeagueMode").register(api);
   Pacts = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
+  require("../plugins/modes/gridmaster/Weapons.GridMaster")(new Proxy({
+    core,
+    registerCombatSpecial: definition => core.CombatSpecial.register(definition),
+  }, { get: (target, key) => key in target ? target[key] : () => {} }), p => p.getProfile() === "league" && p.getAttribute("league:type") === 5);
 });
 
 afterEach(() => {
@@ -537,4 +541,47 @@ test("the crystal blessing adds +20 magic attack and +2% magic damage a piece, w
   core.BonusManager.update(p);
   const shadow = core.ItemDefinition.forId(I.TUMEKENS_SHADOW).getBonuses();
   assert.deepEqual(magic(), [(attack + 60 + shadow[3]) * 3, Math.min(100, (damage + 6 + shadow[12]) * 3)]);
+});
+
+
+test("Raging Echoes khopesh rolls two 150% hits then a 225% base bolt; other modes and passive stay unchanged", t => {
+  const Weapons = require("../plugins/modes/gridmaster/Weapons.GridMaster");
+  t.mock.method(PluginManager, "emitCombatHitRoll", event => { event.forceAccurate = true; });
+  t.mock.method(Math, "random", () => 0.999999);
+  for (const type of [5, 6]) {
+    const p = player();
+    p.setAttribute("league:type", type);
+    wear(p, WEAPON(), I.THUNDER_KHOPESH);
+    const spec = core.CombatSpecial.getForWeaponId(I.THUNDER_KHOPESH);
+    p.setCombatSpecial(spec);
+    p.setSpecialActivated(false);
+    const base = Damage.sourceMaxHit(p, core.CombatType.MELEE);
+    assert.equal(Damage.calculateMaxMeleeHit(p), base, "default inactive stays ordinary");
+    assert.equal(Damage.calculateMaxMeleeHit(p, false), base);
+    assert.equal(Damage.calculateMaxMeleeHit(p, true), Math.floor(base * (type === 5 ? 1.5 : 1)), "explicit preview sees selected melee traits before activation");
+    const target = new NPC(BLACK_DEMON, new core.Location(3201, 3200));
+    target.setHitpoints(1000);
+    p.setSpecialActivated(true);
+    assert.equal(Damage.calculateMaxMeleeHit(p), Math.floor(base * (type === 5 ? 1.5 : 1)), "default active keeps special traits");
+    const hit = spec.getCombatMethod().hits(p, target)[0];
+    assert.equal(hit.getHits().length, 2);
+    assert.deepEqual(hit.getHits().map(damage => damage.getDamage()), [0, 1].map(() => Math.floor(base * (type === 5 ? 1.5 : 1))));
+    // Combat clears activation after the swing, before the landed-hit callback.
+    p.setSpecialActivated(false);
+    spec.getCombatMethod().handleAfterHitEffects(hit);
+    for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
+    assert.equal(target.getCombat().getHitQueue().getQueuedDamage(), Math.floor(base * (type === 5 ? 2.25 : 1)), "bolt derives from ordinary maximum, not boosted hits");
+    target.getCombat().getHitQueue().clear();
+    p.setSpecialActivated(true); // the player queues their next special before this bolt's callback
+    assert.equal(Damage.calculateMaxMeleeHit(p, false), base, "explicit ordinary maximum excludes active special traits");
+    Weapons.callLightning(p, target, "special");
+    assert.equal(p.isSpecialActivated(), true, "computing a bolt never changes queued player input");
+    for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
+    assert.equal(target.getCombat().getHitQueue().getQueuedDamage(), Math.floor(base * (type === 5 ? 2.25 : 1)));
+    p.setSpecialActivated(false);
+    target.getCombat().getHitQueue().clear();
+    Weapons.callLightning(p, target, "passive");
+    for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
+    assert.equal(target.getCombat().getHitQueue().getQueuedDamage(), Math.floor(base * 0.5));
+  }
 });

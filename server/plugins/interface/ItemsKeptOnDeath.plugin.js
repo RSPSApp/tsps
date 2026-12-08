@@ -29,7 +29,7 @@ function getSettings(player) {
   if (!settings) {
     settings = {
       skullActive: player.getSkullTimer() > 0,
-      protectItemPrayer: PrayerHandler.isActivated(player, PrayerHandler.PROTECT_ITEM),
+      protectItemPrayer: PrayerHandler.isActivated(player, PrayerHandler.PROTECT_ITEM) || PrayerHandler.isActivated(player, PrayerHandler.RUINOUS_PROTECT_ITEM) === true,
       playerKill: false,
       wildernessLevel: 0,
     };

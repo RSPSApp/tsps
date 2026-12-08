@@ -202,8 +202,8 @@ test("Raging Echoes equipment: its own table, 1/20 Drygore and 1/25 monarchs, ri
   const api = pluginApi(); Loot.attach(api);
   const roll = (boss, kills, received = {}, random = () => 0.99) => Loot.rollUniques(boss, kills, received, random, 5).map(drop => drop.itemId);
   assert.deepEqual(roll('kalphite-queen', 39), [], 'not before 40');
-  assert.deepEqual(roll('kalphite-queen', 40), [ItemIdentifiers.DRYGORE_BLOWPIPE], 'the 40th guarantees the Drygore blowpipe');
-  assert.deepEqual(roll('kalphite-queen', 1, {}, () => 0.99 / 20), [ItemIdentifiers.DRYGORE_BLOWPIPE], '1/20');
+  assert.deepEqual(roll('kalphite-queen', 40), [ItemIdentifiers.DRYGORE_BLOWPIPE_EMPTY_], 'the 40th guarantees the Drygore blowpipe');
+  assert.deepEqual(roll('kalphite-queen', 1, {}, () => 0.99 / 20), [ItemIdentifiers.DRYGORE_BLOWPIPE_EMPTY_], '1/20');
   assert.deepEqual(roll('kalphite-queen', 1, {}, () => 1.5 / 20), []);
   assert.deepEqual(roll('dagannoth-kings', 50), [ItemIdentifiers.AMULET_OF_THE_MONARCHS, ItemIdentifiers.EMPEROR_RING], 'both on the 50th');
   assert.deepEqual(roll('thermonuclear-smoke-devil', 50), [ItemIdentifiers.DEVILS_ELEMENT], "the Devil's element, 1/25");
@@ -212,7 +212,9 @@ test("Raging Echoes equipment: its own table, 1/20 Drygore and 1/25 monarchs, ri
   assert.deepEqual(roll('cerberus', 50), [ItemIdentifiers.THE_DOGSWORD], 'the dogsword, 1/25');
   assert.deepEqual(roll('king-black-dragon', 50), [ItemIdentifiers.THUNDER_KHOPESH, ItemIdentifiers.THOUSAND_DRAGON_WARD], 'the khopesh and the ward, 1/25 each');
   assert.deepEqual(roll('hespori', 500), [], "Nature's reprisal is not implemented, so it is not listed");
-  assert.notDeepEqual(Loot.rollUniques('kalphite-queen', 60, {}, () => 0.99, 6).map(drop => drop.itemId), [ItemIdentifiers.DRYGORE_BLOWPIPE], "Demonic Pacts' table is its own");
+  assert.deepEqual(Loot.rollUniques('kalphite-queen', 60, {}, () => 0.99, 6).map(drop => drop.itemId), [ItemIdentifiers.DRYGORE_BLOWPIPE_EMPTY_], "Demonic Pacts' existing empty-pipe guarantee stays unchanged");
+  assert.deepEqual(roll("cerberus", 1, {}, () => 0), [ItemIdentifiers.THE_DOGSWORD], "deterministic dogsword hit");
+  assert.deepEqual(roll("cerberus", 1, {}, () => 0.99), [], "deterministic dogsword miss");
 });
 
 test('kill-count and time messages as live sends them (rsprox.net 1158/1161)', () => {
@@ -251,7 +253,7 @@ test('Loot counts completions, remembers what was received and delivers through 
   assert.equal(ItemIdentifiers.COINS > 0, true);
 });
 
-test("Raging Echoes: the shared Echoes run, credit and count toward its own tasks; Amoxliatl's is Demonic Pacts' only; no Pacts equipment drops", () => {
+test("Raging Echoes: the shared Echoes run, credit and count toward its own tasks; Amoxliatl's is Demonic Pacts' only; no Pacts equipment drops", (t) => {
   const Progress = require('../plugins/modes/echobosses/Progress.EchoBosses');
   const api = pluginApi(); Actors.attach(api); Loot.attach(api); Sessions.attach(api); Progress.attach(api);
   const player = leaguePlayer('EchoRagingEchoes', { league: 5 });
@@ -268,11 +270,12 @@ test("Raging Echoes: the shared Echoes run, credit and count toward its own task
   const npc = spawn('cerberus_attacking');
   Sessions.configure({ player, boss: 'cerberus', role: 'boss', npc, token: again.token, configured: false });
   const done = { player, boss: 'cerberus', token: again.token, npcs: [npc], location: npc.getLocation() };
+  t.mock.method(Math, "random", () => 0.99);
   Sessions.completed(done);
   assert.equal(done.completed, true);
   const credited = events.find(row => row.name === 'echo-boss:credited').event;
   Progress.credited(credited);
   const completes = events.filter(row => row.name === 'league:complete-task').map(row => row.event.id);
   assert.deepEqual(completes, ['kill-1-unique-echo-boss'], "Raging Echoes' own task names, not Demonic Pacts'");
-  assert.equal(events.some(row => row.name === 'npc-drops:roll'), false, "Cerberus' Raging Echoes equipment (the dogsword) is not implemented, so none drops");
+  assert.equal(events.some(row => row.name === 'npc-drops:roll'), false, "the dogsword miss is deterministic");
 });

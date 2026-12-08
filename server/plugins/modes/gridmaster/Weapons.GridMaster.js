@@ -16,6 +16,7 @@
  * Its full damage to the Corporeal Beast when stabbing is the Beast's own Corpbane list.
  */
 const Common = require("./Common.GridMaster");
+const League = require("../league/Common.LeagueMode");
 
 const { weapons } = Common.DATA;
 
@@ -68,14 +69,15 @@ function sound(player, id, delay = 0) {
 
 /** Calls a bolt onto where `target` stands now: `kind` is "passive" or "special" (data). */
 function callLightning(attacker, target, kind) {
-  const { Task, TaskManager, DamageFormulas, CombatType } = ctx.core;
+  const { Task, TaskManager, DamageFormulas } = ctx.core;
   // "Summoned at the centre of the target's location" (Wiki; rsprox 3267 tick 297, a size-3 mammoth): a large target's centre tile.
   const at = target.getLocation();
   const half = Math.floor((Math.max(1, target.getSize?.() ?? 1) - 1) / 2);
   const tile = { x: at.getX() + half, y: at.getY() + half, z: at.getZ() };
   const { lightning, passiveShare, specialShare } = weapons.khopesh;
-  const share = kind === "special" ? specialShare : passiveShare;
-  const maximum = Math.floor(DamageFormulas.sourceMaxHit(attacker, CombatType.MELEE) * share);
+  const share = kind === "special" ? (League.leagueOf(attacker) === 5 ? 2.25 : specialShare) : passiveShare;
+  // A newly queued special at impact must not boost this bolt a second time.
+  const maximum = Math.floor(DamageFormulas.calculateMaxMeleeHit(attacker, false) * share);
   target.performGraphic(graphic(lightning[kind].charge));
   sound(attacker, lightning[kind].sound.id, lightning[kind].sound.delay);
   TaskManager.submit(new (class extends Task {
@@ -222,7 +224,9 @@ function registerSpecials(api) {
   })();
   api.registerCombatSpecial({
     id: "thunder_khopesh", itemIds: [objId(khopesh.item)], drainAmount: khopesh.drain,
-    strengthMultiplier: 1, accuracyMultiplier: 1, traits: { hitCount: 2 }, combatMethod: lingeringLightning,
+    strengthMultiplier: 1, accuracyMultiplier: 1, traits: { hitCount: 2 },
+    traitsFor: (player) => ({ hitCount: 2, damageMultiplier: League.leagueOf(player) === 5 ? 1.5 : 1 }),
+    combatMethod: lingeringLightning,
   });
 
   const others = dogsword.effects.map((name) => ItemIdentifiers[name]);

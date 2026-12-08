@@ -3,7 +3,7 @@
   "bosses": {
     "cerberus": [{ "item": "THE_DOGSWORD", "out_of": 25 }],
     "king-black-dragon": [{ "item": "THUNDER_KHOPESH", "out_of": 25 }, { "item": "THOUSAND_DRAGON_WARD", "out_of": 25 }],
-    "kalphite-queen": [{ "item": "DRYGORE_BLOWPIPE", "out_of": 20 }],
+    "kalphite-queen": [{ "item": "DRYGORE_BLOWPIPE_EMPTY_", "out_of": 20 }],
     "grotesque-guardians": [{ "item": "GLOVES_OF_THE_DAMNED", "out_of": 25 }],
     "corrupted-hunllef": [{ "item": "CRYSTAL_BLESSING", "out_of": 15 }],
     "thermonuclear-smoke-devil": [{ "item": "DEVILS_ELEMENT", "out_of": 25 }],

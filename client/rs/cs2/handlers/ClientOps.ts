@@ -45,6 +45,7 @@ const FIXED_GAMEFRAME_ROOT = 548;
 const BACKPACK_INVENTORY = 93;
 const EQUIPMENT_INVENTORY = 94;
 const BOOK_OF_THE_DEAD = 25818;
+const ARCANE_GRIMOIRE = 26551;
 const SPELL_REQUIREMENT_SCRIPT = 19;
 
 function isMobileUiZoom(ctx: any): boolean {
@@ -175,10 +176,11 @@ export function registerClientOps(handlers: HandlerMap): void {
             total = inv.count(itemId);
         }
 
-        // The cache spell-requirement script counts generic items in the backpack,
-        // but Book of the dead is equipped in the shield slot.
+        // Match the server thrall requirement: either book counts carried or equipped.
         if (ctx.currentScriptId === SPELL_REQUIREMENT_SCRIPT && invId === BACKPACK_INVENTORY && itemId === BOOK_OF_THE_DEAD) {
-            total = ctx.getInventory(EQUIPMENT_INVENTORY)?.count(itemId) ?? 0;
+            total += inv?.count(ARCANE_GRIMOIRE) ?? 0;
+            const equipment = ctx.getInventory(EQUIPMENT_INVENTORY);
+            total += (equipment?.count(BOOK_OF_THE_DEAD) ?? 0) + (equipment?.count(ARCANE_GRIMOIRE) ?? 0);
         }
         ctx.pushInt(total);
     });

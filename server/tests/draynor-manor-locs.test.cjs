@@ -59,7 +59,13 @@ before(async () => {
   PluginManager.emitServerStartup({});
 });
 after(() => PluginManager.emitServerShutdown({}));
-afterEach(() => tick(4));
+afterEach(() => {
+  tick(4);
+  for (const player of players.splice(0)) {
+    player.setRegistered(false);
+    core.TaskManager.cancelTasks(player.getIndex());
+  }
+});
 
 function actor(x, y, z, { items = [] } = {}) {
   const channel = {

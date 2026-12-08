@@ -210,7 +210,7 @@ test("Iban's tomb: brew refused before the book, poured after; lit, the fire and
   const early = player(t, { stage: STAGE.CHEST, at: [2357, 9799, 0], items: [ITEM.DWARF_BREW, ITEM.DOLL] });
   await H.useOnObject(early, ITEM.DWARF_BREW, LOC.TOMBS[0], [2356, 9800]);
   H.ticks(early, 2);
-  assert.ok(boxes(early).includes("You have no reason to do that."));
+  assert.ok(texts(early).includes("You have no reason to do that.")); // {{mes}}
   assert.equal(count(early, ITEM.DWARF_BREW), 1);
 
   const f = player(t, { stage: STAGE.CHEST, bits: 1 << BIT.READ_IBAN_BOOK, at: [2357, 9799, 0], items: [ITEM.DWARF_BREW, ITEM.DOLL, ITEM.TINDERBOX] });
@@ -304,7 +304,8 @@ test("the temple doors: the Wiki's refusals, then robed with the finished doll, 
   assert.ok(H.callsNamed(f, "sendString").some((call) => String(call.args[0]).startsWith("The doll? You mean to destroy Iban?")));
 });
 
-test("a click during the step through the temple doors still lands inside and Iban blasts twice (t5709, t5737-5739)", async (t) => {
+test("a click during the step through the temple doors still lands inside and Iban's round hits twice (t5709, t5737-5739)", async (t) => {
+  withRandom(t, 0); // the lowest hit (5) and the scattered bolts in the area's corner
   const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
     worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
   f.player.getSkillManager().setCurrentLevel(H.core.Skill.HITPOINTS, 50);
@@ -316,9 +317,9 @@ test("a click during the step through the temple doors still lands inside and Ib
   H.ticks(f, 4);
   assert.equal(stage(f), STAGE.TEMPLE);
   assert.deepEqual(H.xy(f.player.getLocation()), [2142, 4648, 1], "inside the doors");
-  H.ticks(f, 30);
-  assert.equal(f.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS), 50 - 16, "two blasts of 8");
-  assert.deepEqual(H.xy(f.player.getLocation()), [2140, 4649, 1], "knocked north a tile, then two west");
+  H.ticks(f, 32);
+  assert.equal(f.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS), 50 - 10, "the two aimed bolts, 5-8 each (Wiki)");
+  assert.deepEqual(H.xy(f.player.getLocation()), [2142, 4648, 1], "put back inside the doors (Wiki: back to the entrance)");
 });
 
 test("the doll into the well: stage 10, the Koftik bits, the staff and the cave below (t5743-5761)", async (t) => {
@@ -417,29 +418,47 @@ test("Iban speaks only on the first entry; a robed return at stage 9 walks strai
   assert.ok(!H.callsNamed(f, "sendString").some((call) => String(call.args[0]).startsWith("The doll? You mean to destroy Iban?")));
 });
 
-test("Iban's blasts fall only by the doors: not after a teleport out, nor at the well", async (t) => {
+test("Iban attacks in rounds while a stage 9 player is inside: after the first, on a return, and at the well", async (t) => {
+  withRandom(t, 0);
+  const hp = (f) => f.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS);
+  // A teleport out as the speech's hold ends: no bolt follows.
   const away = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
     worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
   away.player.getSkillManager().setCurrentLevel(H.core.Skill.HITPOINTS, 50);
   await H.objectOption(away, 3333, [2143, 4648]);
   H.ticks(away, 26);
-  assert.equal(stage(away), STAGE.TEMPLE, "in, and Iban's speech under way");
-  away.player.moveTo(new H.core.Location(1640, 3673, 0)); // a teleport as the hold ends
-  H.ticks(away, 8);
-  assert.equal(away.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS), 50, "no blast in Kourend");
+  assert.equal(stage(away), STAGE.TEMPLE);
+  away.player.moveTo(new H.core.Location(1640, 3673, 0));
+  H.ticks(away, 40);
+  assert.equal(hp(away), 50, "no bolt in Kourend");
   assert.deepEqual(H.xy(away.player.getLocation()), [1640, 3673, 0]);
 
-  // At the well (no longer by the doors) the bolts don't reach either.
-  const well = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
+  // A stage 9 return (no speech): rounds still come, and one reaches the player at the well.
+  const back = player(t, { stage: STAGE.TEMPLE, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
     worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
-  well.player.getSkillManager().setCurrentLevel(H.core.Skill.HITPOINTS, 50);
-  await H.objectOption(well, 3333, [2143, 4648]);
-  H.ticks(well, 26);
-  assert.equal(stage(well), STAGE.TEMPLE, "in, and Iban's speech under way");
-  well.player.moveTo(new H.core.Location(2138, 4648, 1));
-  H.ticks(well, 8);
-  assert.equal(well.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS), 50, "no blast at the well");
-  assert.deepEqual(H.xy(well.player.getLocation()), [2138, 4648, 1]);
+  back.player.getSkillManager().setCurrentLevel(H.core.Skill.HITPOINTS, 90);
+  await H.objectOption(back, 3333, [2143, 4648]);
+  H.ticks(back, 4);
+  assert.ok(back.player.getLocation().getX() < 2143);
+  back.player.moveTo(new H.core.Location(2138, 4647, 1));
+  H.ticks(back, 12);
+  assert.ok(hp(back) < 90, "hit at the well");
+  assert.equal(back.player.getLocation().getX(), 2142, "put back inside the doors");
+  const afterFirst = hp(back);
+  H.ticks(back, 30);
+  assert.ok(hp(back) < afterFirst, "a later round hits again");
+});
+
+test("no bolt reaches a player mid-throw: the doll's fall is not interrupted", async (t) => {
+  withRandom(t, 0);
+  const f = player(t, { stage: STAGE.TEMPLE, bits: ALL_ELEMENTS, at: [2138, 4647, 1], items: [ITEM.DOLL] });
+  f.player.getSkillManager().setCurrentLevel(H.core.Skill.HITPOINTS, 10);
+  H.ticks(f, 2); // a round's shout, its bolts due next
+  await H.useOnObject(f, ITEM.DOLL, LOC.ALTAR, [2136, 4647]);
+  H.ticks(f, 16);
+  assert.equal(stage(f), STAGE.DOLL);
+  assert.equal(f.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS), 10, "no bolt during the throw");
+  assert.deepEqual(H.xy(f.player.getLocation()), [2482, 9607, 0]);
 });
 
 test("Iban's tomb searched before the fire: the lines and a hit of 10 (Wiki: Tomb (Iban)); after the ashes, the lid alone", async (t) => {
@@ -462,7 +481,11 @@ test("the Well of Voyage searched without the doll: corrupted by Iban (Wiki tran
   const f = player(t, { stage: STAGE.TEMPLE, at: [2138, 4647, 1] });
   await H.objectOption(f, LOC.ALTAR, [2136, 4647]);
   H.ticks(f, 2);
-  assert.ok(texts(f).includes("The Well of Voyage has been corrupted by Iban."));
+  assert.ok(boxes(f).includes("The Well of Voyage has been corrupted by Iban.")); // {{tbox}}
+  const done = player(t, { stage: STAGE.COMPLETE, at: [2138, 4647, 1] });
+  await H.objectOption(done, LOC.ALTAR, [2136, 4647]);
+  H.ticks(done, 2);
+  assert.ok(!boxes(done).includes("The Well of Voyage has been corrupted by Iban."), "not once Iban is dead");
 });
 
 test("Kardia's window: the door's lines without the knock; busy once she has her cat", async (t) => {
@@ -480,14 +503,14 @@ test("Kardia's window: the door's lines without the knock; busy once she has her
   const busy = player(t, { stage: STAGE.NILOOF, bits: 1 << BIT.GAVECAT, at: [2159, 4565, 1] });
   await H.objectOption(busy, LOC.WITCH_WINDOW, [2158, 4565]);
   H.ticks(busy, 2);
-  assert.ok(texts(busy).includes("The witch is busy talking to her cat."));
+  assert.ok(texts(busy).includes("The witch is busy with her cat...")); // transcript, "Distracted witch"
 });
 
-test("a second cat on the witch's door once she has hers: nothing happens, no door lines", async (t) => {
+test("a second cat on the witch's door once she has hers: she is busy with her other cat (Wiki: Witch's cat)", async (t) => {
   const f = player(t, { stage: STAGE.NILOOF, bits: 1 << BIT.GAVECAT, at: [2158, 4567, 1], items: [ITEM.CAT] });
   await H.useOnObject(f, ITEM.CAT, LOC.WITCH_DOOR, [2158, 4566]);
   H.ticks(f, 3);
-  assert.deepEqual(texts(f), ["Nothing interesting happens."]);
+  assert.deepEqual(texts(f), ["The witch is busy playing with her other cat..."]);
   assert.equal(count(f, ITEM.CAT), 1);
 });
 
@@ -500,6 +523,74 @@ test("a demon whose amulet the player holds neither aggresses nor can be attacke
   assert.ok(area, "in the pass area");
   assert.equal(H.PM.callArea(area, "npcAggression", f.player, demon), false);
   assert.equal(H.PM.callArea(area, "npcAggression", f.player, other), null);
-  assert.equal(H.PM.emitCanAttackDecision(f.player, demon, null).allow, false);
-  assert.notEqual(H.PM.emitCanAttackDecision(f.player, other, null).allow, false);
+  assert.equal(H.PM.callArea(area, "canAttack", f.player, demon, null), false);
+  assert.equal(H.PM.callArea(area, "canAttack", demon, f.player, null), false, "nor hits back");
+  assert.equal(H.PM.callArea(area, "canAttack", f.player, other, null), null);
+  assert.notEqual(H.PM.emitCanAttackDecision(f.player, demon, null).allow, false, "no global hook");
+  // A manual cast still may (Wiki: "using manual magic cast still allows you to attack the demon").
+  const combat = f.player.getCombat();
+  const original = combat.getCastSpell;
+  combat.getCastSpell = () => ({ spellId: 1 });
+  t.after(() => { combat.getCastSpell = original; });
+  assert.equal(H.PM.callArea(area, "canAttack", f.player, demon, null), null);
+});
+
+test("without the doll the shadow, ashes and dove are taken, and used on the doll later (Wiki: Iban's shadow; transcript)", async (t) => {
+  // The shadow chest.
+  const chest = player(t, { stage: STAGE.CHEST, at: [2136, 4579, 1], items: ITEM.AMULETS });
+  await H.objectOption(chest, LOC.SHADOW_CHEST, [2136, 4578]);
+  H.ticks(chest, 4);
+  assert.equal(count(chest, ITEM.SHADOW), 1);
+  for (const id of ITEM.AMULETS) assert.equal(count(chest, id), 0);
+  assert.equal(H.shown(chest)?.text, "The chest opens and inside you find a strange dark liquid.");
+  assert.equal(bitOn(chest, BIT.SHADOW), false);
+  chest.player.getInventory().add(new H.core.Item(ITEM.DOLL, 1));
+  await chest.connection.dispatch([{ type: "inventory_use_on", slot: chest.player.getInventory().getSlotForItemId(ITEM.SHADOW), itemId: ITEM.SHADOW,
+    target: { kind: "inventory", slot: chest.player.getInventory().getSlotForItemId(ITEM.DOLL) } }]);
+  H.tick(chest);
+  assert.ok(bitOn(chest, BIT.SHADOW));
+  assert.equal(count(chest, ITEM.SHADOW), 0);
+  assert.ok(texts(chest).includes("You pour the strange liquid over the doll."));
+
+  // The tomb, lit from Search (Wiki: "either by using it on the tomb or via the search option").
+  const tomb = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | (1 << BIT.BREW_TOMB), at: [2357, 9799, 0], items: [ITEM.TINDERBOX] });
+  const hp = tomb.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS);
+  await H.objectOption(tomb, LOC.TOMBS[0], [2356, 9800]);
+  H.ticks(tomb, 9);
+  assert.ok(texts(tomb).includes("You light the tomb and it bursts into flames."));
+  assert.equal(tomb.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS), hp, "no claw when it lights");
+  assert.equal(count(tomb, ITEM.ASHES), 1);
+  assert.equal(H.shown(tomb)?.text, "You search the remains of the tomb and find the ashes of Iban's corpse.");
+  await H.objectOption(tomb, LOC.TOMBS[0], [2356, 9800]);
+  H.ticks(tomb, 2);
+  assert.ok(texts(tomb).includes("You have already obtained the flesh of Iban."));
+  tomb.player.getInventory().add(new H.core.Item(ITEM.DOLL, 1));
+  await tomb.connection.dispatch([{ type: "inventory_use_on", slot: tomb.player.getInventory().getSlotForItemId(ITEM.ASHES), itemId: ITEM.ASHES,
+    target: { kind: "inventory", slot: tomb.player.getInventory().getSlotForItemId(ITEM.DOLL) } }]);
+  H.tick(tomb);
+  assert.ok(bitOn(tomb, BIT.ASHES));
+  assert.ok(texts(tomb).includes("You smear the ashes onto the doll."));
+
+  // The dove's cage, gauntlets worn.
+  const cage = player(t, { stage: STAGE.CHEST, bits: 1 << BIT.READ_IBAN_BOOK, at: [2134, 4703, 1], worn: [ITEM.GAUNTLETS] });
+  await H.objectOption(cage, LOC.CAGE_DOVE, [2134, 4702]);
+  H.ticks(cage, 3);
+  assert.equal(count(cage, ITEM.DOVE), 1);
+  assert.ok(texts(cage).includes("You search through the bottom of the cage and find Iban's dove."));
+  cage.player.getInventory().add(new H.core.Item(ITEM.DOLL, 1));
+  await cage.connection.dispatch([{ type: "inventory_use_on", slot: cage.player.getInventory().getSlotForItemId(ITEM.DOLL), itemId: ITEM.DOLL,
+    target: { kind: "inventory", slot: cage.player.getInventory().getSlotForItemId(ITEM.DOVE) } }]);
+  H.tick(cage);
+  assert.ok(bitOn(cage, BIT.DOVE));
+  assert.ok(texts(cage).includes("You smear the remains of the dove onto the doll."));
+});
+
+test("Iban's tomb searched before the fire: the claw's hit comes with the player's cry (transcript)", async (t) => {
+  const f = player(t, { stage: STAGE.CHEST, at: [2357, 9799, 0] });
+  const said = [];
+  const force = f.player.forceChat.bind(f.player);
+  f.player.forceChat = (text, ...rest) => { said.push(text); return force(text, ...rest); };
+  await H.objectOption(f, LOC.TOMBS[0], [2356, 9800]);
+  H.ticks(f, 2);
+  assert.deepEqual(said, ["Aaarrgghhh"]);
 });

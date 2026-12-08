@@ -318,3 +318,16 @@ test("from the rat pit the ledge is out of reach: no lift onto it (Wiki: Ledge (
   assert.equal(f.player.getLocation().getX(), 2373, "still in the pit");
   assert.ok(f.player.getLocation().getY() >= 9640 && f.player.getLocation().getY() <= 9644);
 });
+
+test("the spade's Dig next to the loose mud digs it as using the spade on it does (Wiki: Underground Pass (dungeon))", async (t) => {
+  const f = player(t, { at: [2393, 9651, 0], items: [ITEM.SPADE] });
+  await H.itemOption(f, ITEM.SPADE, "Dig");
+  settle(f, 6);
+  assert.ok(texts(f).includes(TEXT.MUD));
+  assert.deepEqual(H.xy(f.player.getLocation()), [2392, 9646, 0]);
+  // Two tiles off, the spade's own Dig answers.
+  const far = player(t, { at: [2395, 9652, 0], items: [ITEM.SPADE] });
+  await H.itemOption(far, ITEM.SPADE, "Dig");
+  settle(far, 6);
+  assert.ok(!texts(far).includes(TEXT.MUD));
+});

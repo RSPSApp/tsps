@@ -280,14 +280,14 @@ function register(api, common) {
 
   /**
    * Search on her window (3362): the Wiki's door-or-window lines, without the knock (the cat goes on the door).
-   * Once she has her cat, the older plugin's line (Ours: no source has the window's words then).
+   * Once she has her cat, the transcript's "Distracted witch", "Searching the window".
    */
   function witchWindow(player) {
     if (stage(player) < STAGE.NILOOF) {
       common.mesbox(player, "Inside you hear a witch. She sounds angry.");
       kardiaNear(player)?.forceChat("Blast them dwarves! We need to deal with them!");
     } else if (common.hasBit(player, BIT.GAVECAT)) {
-      common.message(player, "The witch is busy talking to her cat.");
+      common.message(player, "The witch is busy with her cat...");
     } else {
       lookingForSomething(player);
     }
@@ -399,6 +399,34 @@ function register(api, common) {
   }
 
   /** Wiki (Doll of Iban): what has been put on the doll. */
+  /** In the pack or the bank (a found element the player hasn't put on the doll yet). */
+  const owns = (player, id) => common.has(player, id)
+    || (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount?.(id) ?? 0) > 0);
+
+  /**
+   * An element found without the doll, used on it (Wiki transcript, "Smearing the doll"; Wiki: Iban's shadow, the
+   * quest page's Changes). Main's plugin did the same.
+   */
+  const SMEARS = new Map([
+    [ITEM.ASHES, [BIT.ASHES, "You smear the ashes onto the doll."]],
+    [ITEM.DOVE, [BIT.DOVE, "You smear the remains of the dove onto the doll."]],
+    [ITEM.SHADOW, [BIT.SHADOW, "You pour the strange liquid over the doll."]],
+  ]);
+  function smearOnDoll(event) {
+    const pair = [event.usedItemId, event.usedWithItemId];
+    if (!pair.includes(ITEM.DOLL)) return;
+    const element = pair.find((id) => SMEARS.has(id));
+    if (element === undefined) return;
+    event.handled = true;
+    const { player } = event;
+    const [bit, line] = SMEARS.get(element);
+    if (common.hasBit(player, bit)) return player.sendMessage("Nothing interesting happens.");
+    player.getInventory().delete(element, 1);
+    player.getInventory().refreshItems?.();
+    common.setBit(player, bit);
+    common.message(player, line);
+  }
+
   function searchDoll(player) {
     common.message(player, "You carefully search the doll...");
     if (common.hasBit(player, BIT.VENOM)) common.message(player, "Blood has been smeared onto the doll.");
@@ -411,14 +439,25 @@ function register(api, common) {
   /** t5068-5078: the amulets go, the chest opens, the shadow goes on the doll. */
   function shadowChest(player, object) {
     const amulets = ITEM.AMULETS.every((id) => common.has(player, id));
-    if (common.hasBit(player, BIT.SHADOW)) {
+    if (common.hasBit(player, BIT.SHADOW) || owns(player, ITEM.SHADOW)) {
       common.message(player, "The three amulets glow red so you place them on the chest.");
       common.message(player, "The chest opens but it contains nothing.");
       return;
     }
     if (!amulets) return common.message(player, "You attempt to open the chest but it's magically sealed.");
-    // Ours: without the doll there is nothing to pour the shadow on.
-    if (!common.has(player, ITEM.DOLL)) return common.message(player, "Nothing interesting happens.");
+    if (!common.has(player, ITEM.DOLL)) {
+      // Wiki (Iban's shadow): "Dropping the doll before opening the chest will yield the item." The amulets'
+      // three slots hold it. Transcript: the line and the box.
+      common.message(player, "The three amulets glow red so you place them on the chest.");
+      for (const id of ITEM.AMULETS) player.getInventory().delete(id, 1);
+      player.getInventory().add(new Item(ITEM.SHADOW, 1));
+      common.later(player, 1, () => {
+        if (object) swapLoc(player, object, LOC.SHADOW_CHEST_OPEN, 9);
+        common.sound(player, SOUND.chest_open);
+      });
+      common.later(player, 2, () => common.itemBox(player, ITEM.SHADOW, "The chest opens and inside you find a strange dark liquid."));
+      return;
+    }
     common.message(player, "The three amulets glow red so you place them on the chest.");
     for (const id of ITEM.AMULETS) player.getInventory().delete(id, 1);
     // The shadow is the amulets' price: set with them, so a logout before the box keeps it (sweep: split commit).
@@ -458,15 +497,21 @@ function register(api, common) {
    * with the lines, with no claw graphic.
    */
   function searchTomb(player) {
+    // Wiki: light it "either by using it on the tomb or via the search option" once the brew is poured.
+    if (!common.hasBit(player, BIT.ASHES) && common.hasBit(player, BIT.BREW_TOMB) && common.has(player, ITEM.TINDERBOX)
+      && lightTomb(player)) return;
+    // Transcript, "Searching the tomb while already having Iban's ashes".
+    if (!common.hasBit(player, BIT.ASHES) && owns(player, ITEM.ASHES)) return common.message(player, "You have already obtained the flesh of Iban.");
     common.message(player, "You try to open the lid of the tomb but it refuses to open.");
     if (common.hasBit(player, BIT.ASHES)) return;
     common.message(player, "You hear a strange noise from below.");
+    player.forceChat("Aaarrgghhh"); // the transcript's overhead (its spelling, marked {{sic}})
     player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED)]);
   }
 
   /** t5263-5265. */
   function brewOnTomb(player) {
-    if (!readBook(player)) return common.mesbox(player, "You have no reason to do that.");
+    if (!readBook(player)) return common.message(player, "You have no reason to do that."); // {{mes}}
     if (common.hasBit(player, BIT.BREW_TOMB)) return common.message(player, "You have already poured brew over the tomb.");
     if (!common.replaceInSlot(player, ITEM.DWARF_BREW, ITEM.BUCKET, 1)) return;
     common.message(player, "You pour the brew over the tomb.");
@@ -477,12 +522,14 @@ function register(api, common) {
 
   /** t5274-5286: the fire, the ring of flames, the ashes on the doll. False leaves it to the default. */
   function lightTomb(player) {
-    if (common.hasBit(player, BIT.ASHES)) {
+    if (common.hasBit(player, BIT.ASHES) || owns(player, ITEM.ASHES)) {
       common.message(player, "You have already obtained the flesh of Iban.");
       return true;
     }
-    // Ours: unpoured, or without the doll, the tinderbox does nothing.
-    if (!common.hasBit(player, BIT.BREW_TOMB) || !common.has(player, ITEM.DOLL)) return false;
+    // Ours: unpoured, the tinderbox does nothing.
+    if (!common.hasBit(player, BIT.BREW_TOMB)) return false;
+    // Without the doll the ashes are taken instead (Wiki: the quest page, "unless the doll had been dropped").
+    const doll = common.has(player, ITEM.DOLL);
     const token = hold(player);
     common.anim(player, SEQ.CREATE_FIRE);
     const sender = player.getPacketSender();
@@ -494,9 +541,16 @@ function register(api, common) {
       for (const wall of walls) sender.sendObject(wall);
     });
     common.later(player, 7, () => {
-      common.setBit(player, BIT.ASHES);
       release(player, token);
-      common.itemBox(player, ITEM.ASHES, "You search the remains of the tomb and find the ashes of Iban's corpse. You smear them over the doll.");
+      if (doll && common.has(player, ITEM.DOLL)) {
+        common.setBit(player, BIT.ASHES);
+        common.itemBox(player, ITEM.ASHES, "You search the remains of the tomb and find the ashes of Iban's corpse. You smear them over the doll.");
+      } else if (common.freeSlots(player) > 0) {
+        player.getInventory().add(new Item(ITEM.ASHES, 1));
+        common.itemBox(player, ITEM.ASHES, "You search the remains of the tomb and find the ashes of Iban's corpse.");
+      } else {
+        common.itemBox(player, ITEM.ASHES, "You search the remains of the tomb and find the ashes of Iban's corpse but you don't have enough room to take them.");
+      }
     });
     common.later(player, 12, () => { for (const wall of walls) sender.sendObjectRemoval(wall); });
     return true;
@@ -523,14 +577,21 @@ function register(api, common) {
   // ---- the soulless cages ------------------------------------------------------------------
   /** t5530 (the dove, gauntlets worn); the Wiki's empty cages and bite without the gauntlets. */
   function searchCage(player, object) {
-    const dove = object.getId() === LOC.CAGE_DOVE && !common.hasBit(player, BIT.DOVE)
-      && readBook(player) && common.has(player, ITEM.DOLL);
+    const dove = object.getId() === LOC.CAGE_DOVE && !common.hasBit(player, BIT.DOVE) && !owns(player, ITEM.DOVE)
+      && readBook(player);
+    const doll = common.has(player, ITEM.DOLL);
     const protectedArm = wearing(player, ITEM.GAUNTLETS);
     const soulless = nearestNpc([NPC.SOULMAN], object.getLocation(), 2);
     common.later(player, 1, () => {
-      if (dove && protectedArm) {
+      if (dove && protectedArm && doll) {
         common.setBit(player, BIT.DOVE);
         common.message(player, "You search the cage and find Iban's dove. You smear the remains over the doll.");
+      } else if (dove && protectedArm && common.freeSlots(player) > 0) {
+        // Without the doll the dove is taken (Wiki transcript, "Searching the cage with the dove").
+        player.getInventory().add(new Item(ITEM.DOVE, 1));
+        common.message(player, "You search through the bottom of the cage and find Iban's dove.");
+      } else if (dove && protectedArm) {
+        common.message(player, "You search the cage and find Iban's dove but you don't have enough room to take it.");
       } else {
         common.message(player, "You search through the bottom of the cage but find nothing.");
       }
@@ -619,16 +680,6 @@ function register(api, common) {
   }
 
   /**
-   * Ours: the floor by the doors where Iban's bolts fall (the capture's hits land a tile or two inside them,
-   * t5737-5739, and none reaches the player at the well from t5740): within three tiles west of the doors'
-   * column and three of their row, on their plane.
-   */
-  function byTheDoors(player, [, doorY, z]) {
-    const p = player.getLocation();
-    return p.getZ() === z && p.getX() < TEMPLE_ENTRY_X && p.getX() >= TEMPLE_ENTRY_X - 3 && Math.abs(p.getY() - doorY) <= 3;
-  }
-
-  /**
    * t5709-5739: Iban's line (no continue) for 24 ticks, his shout, and two blasts that knock the
    * player back. The two hits of 8 are the capture's; Ours: the bolts' scatter is a fixed set of
    * tiles near the player.
@@ -642,7 +693,6 @@ function register(api, common) {
       token = hold(player);
       if (inside && player.getLocation().getX() >= TEMPLE_ENTRY_X) common.moveTo(player, inside);
     });
-    const iban = nearestNpc([NPC.IBAN], player.getLocation(), 15);
     player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(new api.core.ActionDialogue(0, {
       execute: () => {
         new api.core.NpcDialogue(0, NPC.IBAN,
@@ -651,38 +701,78 @@ function register(api, common) {
         player.getPacketSender().sendString("", (231 << 16) | 5);
       },
     }, true)));
+    // No round until the speech's hold ends (t5733); its shout is then the recording's (t5735), and later
+    // rounds take the transcript's random six.
+    rounds.set(player, { wait: Infinity, t: -1, doorY: inside?.[1] });
     common.later(player, 24, () => {
       common.closeChat(player);
       if (token) release(player, token);
-    });
-    common.later(player, 26, () => {
-      iban?.forceChat("I'll swallow your soul!");
-      if (iban) common.anim(iban, SEQ.THRONE_ATTACK);
-    });
-    const blast = (to, sound) => {
-      const from = player.getLocation().clone();
-      common.moveTo(player, to);
-      common.gfx(player, SPOT.STUNNED, 124);
-      common.anim(player, SEQ.STUNNED);
-      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(8, HitMask.RED)]);
-      common.sound(player, sound, 20);
-      common.sound(player, SOUND.firewave_hit);
-      const sender = player.getPacketSender();
-      for (const [dx, dy] of [[0, 0], [-3, -1], [-3, -3], [-1, -4]]) {
-        sender.sendGraphic(new Graphic(SPOT.IBANS_BOLT), new Location(from.getX() + dx, from.getY() + dy, from.getZ()));
-      }
-    };
-    // Only on a player still by the doors, and never once the doll is on its way into the well.
-    const blastable = () => stage(player) < STAGE.DOLL && !throwing.has(player) && byTheDoors(player, inside);
-    common.later(player, 28, () => {
-      const p = player.getLocation();
-      if (blastable()) blast([p.getX(), p.getY() + 1, p.getZ()], SOUND.human_hit_4);
-    });
-    common.later(player, 30, () => {
-      const p = player.getLocation();
-      if (blastable()) blast([p.getX() - 2, p.getY(), p.getZ()], SOUND.human_hit_2);
+      rounds.set(player, { wait: ROUND.FIRST_WAIT, t: -1, shout: "I'll swallow your soul!", doorY: inside?.[1] });
     });
   }
+
+  // ---- Iban's attack ----------------------------------------------------------------------------------
+  /**
+   * While a stage 9 player is in the temple Iban attacks in rounds (Wiki: Underground Pass, Changes, 25 July 2019:
+   * "now only attacks when there is someone inside"; the walkthrough's "before he launches his next volley").
+   * A round, as the one recorded (t5733-5743): two ticks after the player is free, a shout and throne_attack; then
+   * seven ticks of bolts, five or six a tick on random tiles of x 2137-2142, y 4643-4653, plus one on the player's
+   * own tile on the first and third (t5737, t5739). A bolt on the player's tile hits 5-8 (Wiki: "around 5 to 8
+   * damage each"; the recording has 8 twice) and puts them on the tile inside the doors (Wiki: the spikes "stun
+   * you and teleport you back to the entrance"; the recording moves the player a tile north, then two west).
+   * Ours: the round's length past the throw (the one recorded ends with it) and the gap between rounds.
+   */
+  const ROUND = Object.freeze({ FIRST_WAIT: 2, SHOUT_TO_BOLTS: 2, BOLT_TICKS: 7, GAP: 10, AIMED: [0, 2] });
+  const BOLT_AREA = Object.freeze({ x: [2137, 2142], y: [4643, 4653] });
+  const TEMPLE_Z = 1;
+  const SHOUTS = Object.freeze(["I am the great Iban, I cannot die!", "You will die, frail mortal!", "Fool!",
+    "I'll swallow your soul!", "You belong in the slave pits!", "Begone from my temple!"]);
+  const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+  const rounds = new WeakMap();
+
+  /** Ours: the temple floor west of the doors (the well at 2136, the doors' column 2143). */
+  function inTemple(player) {
+    const p = player.getLocation();
+    return p.getZ() === TEMPLE_Z && p.getX() >= 2125 && p.getX() < TEMPLE_ENTRY_X && p.getY() >= 4635 && p.getY() <= 4660;
+  }
+
+  function boltHits(player, doorY) {
+    common.gfx(player, SPOT.STUNNED, 124);
+    common.anim(player, SEQ.STUNNED);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(randomInt(5, 8), HitMask.RED)]);
+    common.sound(player, SOUND.human_hit_4, 20);
+    common.sound(player, SOUND.firewave_hit);
+    common.moveTo(player, [TEMPLE_ENTRY_X - 1, doorY ?? 4648, TEMPLE_Z]);
+  }
+
+  function templeTick(player) {
+    if (stage(player) !== STAGE.TEMPLE || !inTemple(player)) { rounds.delete(player); return; }
+    if (throwing.has(player) || held(player)) return;
+    let round = rounds.get(player);
+    if (!round) rounds.set(player, round = { wait: ROUND.FIRST_WAIT, t: -1 });
+    if (round.t < 0) {
+      if (--round.wait > 0) return;
+      round.t = 0;
+    }
+    const t = round.t++;
+    if (t === 0) {
+      const iban = nearestNpc([NPC.IBAN], player.getLocation(), 20);
+      iban?.forceChat(round.shout ?? SHOUTS[randomInt(0, SHOUTS.length - 1)]);
+      if (iban) common.anim(iban, SEQ.THRONE_ATTACK);
+      round.shout = null;
+      return;
+    }
+    const bolt = t - ROUND.SHOUT_TO_BOLTS;
+    if (bolt < 0) return;
+    if (bolt >= ROUND.BOLT_TICKS) { round.t = -1; round.wait = ROUND.GAP; return; }
+    const p = player.getLocation();
+    const tiles = Array.from({ length: randomInt(5, 6) }, () => [randomInt(...BOLT_AREA.x), randomInt(...BOLT_AREA.y)]);
+    if (ROUND.AIMED.includes(bolt)) tiles.push([p.getX(), p.getY()]);
+    const sender = player.getPacketSender();
+    for (const [x, y] of tiles) sender.sendGraphic(new Graphic(SPOT.IBANS_BOLT), new Location(x, y, TEMPLE_Z));
+    if (tiles.some(([x, y]) => x === p.getX() && y === p.getY())) boltHits(player, round.doorY);
+  }
+  common.onPassTick(templeTick);
 
   /** Players mid-throw, with what settles the ending if they log out before the landing. */
   const throwing = new WeakMap();
@@ -750,10 +840,10 @@ function register(api, common) {
     if (objectId === LOC.CAGE_DOVE || objectId === LOC.CAGE_EMPTY) { claim(); searchCage(player, object); return; }
     if (LOC.TEMPLE_DOORS.includes(objectId)) { claim(); templeDoor(player, object); return; }
     if (objectId === LOC.WITCH_WINDOW) { claim(); witchWindow(player); return; }
-    if (objectId === LOC.ALTAR && !common.has(player, ITEM.DOLL)) {
-      // Wiki transcript, "The Well of Voyage": without the doll of Iban.
+    if (objectId === LOC.ALTAR && !common.has(player, ITEM.DOLL) && stage(player) < STAGE.DOLL) {
+      // Wiki transcript, "The Well of Voyage": without the doll of Iban ({{tbox}}); not once Iban is dead.
       claim();
-      common.message(player, "The Well of Voyage has been corrupted by Iban.");
+      common.mesbox(player, "The Well of Voyage has been corrupted by Iban.");
     }
   }
 
@@ -771,8 +861,8 @@ function register(api, common) {
     } else if (objectId === LOC.WITCH_DOOR && itemId === ITEM.CAT) {
       // The Wiki's quick guide and Quest Helper use the cat on the door; it plays Open's knock with the cat.
       event.handled = true;
-      // Ours: once she has her cat, another does nothing (the Wiki's words for it are not in any source we hold).
-      if (common.hasBit(player, BIT.GAVECAT)) player.sendMessage("Nothing interesting happens.");
+      // Wiki (Witch's cat): another cat used on the door once she has hers.
+      if (common.hasBit(player, BIT.GAVECAT)) common.message(player, "The witch is busy playing with her other cat...");
       else witchDoor(player);
     } else if (objectId === LOC.ALTAR && itemId === ITEM.DOLL) {
       event.handled = true;
@@ -814,10 +904,17 @@ function register(api, common) {
     return amulet > 0 && common.has(player, amulet);
   };
   common.onPassAggression((player, npc) => (spared(player, npc) ? false : null));
-  api.onCanAttack((event) => {
-    const { attacker, target } = event;
-    if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return;
-    if (spared(attacker.getAsPlayer?.() ?? attacker, target)) event.allow = false;
+  // The pass area's canAttack: a spared demon can't be attacked, except by a manual cast, and can't hit back
+  // (Wiki, the next sentence: "using manual magic cast still allows you to attack the demon without it being
+  // able to retaliate").
+  common.onPassCanAttack((attacker, target) => {
+    if (attacker?.isPlayer?.() && target?.isNpc?.()) {
+      const player = attacker.getAsPlayer?.() ?? attacker;
+      if (!spared(player, target)) return null;
+      return player.getCombat?.()?.getCastSpell?.() ? null : false;
+    }
+    if (attacker?.isNpc?.() && target?.isPlayer?.()) return spared(target.getAsPlayer?.() ?? target, attacker) ? false : null;
+    return null;
   });
 
   api.onBeforeObjectInteraction(objectClicked);
@@ -826,6 +923,7 @@ function register(api, common) {
     if (request.objectId === LOC.WITCH_DOOR && request.player && witchDoor(request.player)) request.handled = true;
   });
   api.onItemOnObject(itemOnObject);
+  api.onItemOnItem(smearOnDoll);
   api.onPlayerLogout(({ player }) => {
     endStep(player);
     const settle = throwing.get(player);

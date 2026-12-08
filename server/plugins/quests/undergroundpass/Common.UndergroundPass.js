@@ -99,9 +99,10 @@ const ITEM = Object.freeze({
   OLD_JOURNAL: 1494, // Kardia's book, the history of Iban
   GAUNTLETS: 1495, // klanks_gauntlets
   AMULETS: [1497, 1498, 1499], // othainian, doomion, holthion
-  SHADOW: 1500, // ibansshadow (only shown in a box)
+  DOVE: 1496, // ibans_dove (held when found without the doll)
+  SHADOW: 1500, // ibansshadow (held when found without the doll)
   DWARF_BREW: 1501, // upassdwarfbrew
-  ASHES: 1502, // ibans_ashes (only shown in a box)
+  ASHES: 1502, // ibans_ashes (held when found without the doll)
   STAFF: 1409, // ibanstaff
   BROKEN_STAFF: 1410, // Iban's staff (broken): Koftik's replacement (Wiki: Iban's staff, Reobtaining)
   /** Every carried form of the staff (cache: 1409, 1410, (u) 12658, (o) 33330/33333, (u) (o) 33332; no placeholders). */
@@ -356,6 +357,7 @@ function createCommon(api) {
    */
   const passTicks = [];
   const aggressionRules = [];
+  const attackRules = [];
   const { Area, Boundary } = api.core;
   if (Area && Boundary && typeof api.registerArea === "function") {
     class PassArea extends Area {
@@ -368,6 +370,10 @@ function createCommon(api) {
       npcAggression(player, npc) {
         return aggressionRules.some((fn) => fn(player, npc) === false) ? false : null;
       }
+      /** False refuses an attack in the pass (onPassCanAttack); null leaves it to the usual checks. */
+      canAttack(attacker, target, method) {
+        return attackRules.some((fn) => fn(attacker, target, method) === false) ? false : null;
+      }
     }
     api.registerArea(new PassArea(PASS_BOXES.map(([x1, x2, y1, y2, z]) => new Boundary(x1, x2, y1, y2, z))));
   }
@@ -375,6 +381,8 @@ function createCommon(api) {
   const onPassTick = (fn) => passTicks.push(fn);
   /** fn(player, npc) returning false keeps that NPC from aggressing the player in the pass. */
   const onPassAggression = (fn) => aggressionRules.push(fn);
+  /** fn(attacker, target, method) returning false refuses that attack in the pass. */
+  const onPassCanAttack = (fn) => attackRules.push(fn);
 
   /** A world change undone on the world's clock: it runs whether or not the player is still logged in. */
   function worldLater(ticks, fn) {
@@ -430,7 +438,7 @@ function createCommon(api) {
     quest: () => quest,
     stage, advance, bits, hasBit, setBit, koftik, sendBits, orbsDestroyed, badgesThrown, dollElements, login,
     has, freeSlots, replaceInSlot, play, chain, mesbox, itemBox, doubleBox, menu, closeChat,
-    later, worldLater, onPassTick, onPassAggression, inPass, anim, gfx, sound, message, moveTo, fade, minimap, questComplete, inheritCombat, SHOWN_FORM,
+    later, worldLater, onPassTick, onPassAggression, onPassCanAttack, inPass, anim, gfx, sound, message, moveTo, fade, minimap, questComplete, inheritCombat, SHOWN_FORM,
   };
 }
 

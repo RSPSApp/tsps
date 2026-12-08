@@ -106,6 +106,7 @@ const ROOM_SHIFT = 25;
 const PIPE_EAST_START = [2419, Y_UNICORN];
 const PIPE_ROOM_LANDING = 2412; // t3187: the pipe's far end in the room before the boulder
 const MUD_LANDING = [2392, 9646]; // t2785
+const MUD_LOC = [2393, 9650]; // the loose mud (3216)
 const MUD_TILE = [2393, 9651]; // t2781: where the player digs from; also where the cave lets them out
 const TUNNEL_NORTH = [2371, 9666]; // t3319
 const LAIR_LANDING = [2173, 4725, 1]; // t3858
@@ -128,7 +129,7 @@ function chartChance(low, high, level) {
 }
 
 function register(api, common) {
-  const { Location, GameObject, ObjectManager, Item, Skill, StatementDialogue } = api.core;
+  const { Location, GameObject, ObjectManager, MapObjects, Item, Skill, StatementDialogue } = api.core;
   const { STAGE, BIT, ITEM, SOUND, FADE } = common;
 
   const here = (player) => player.getLocation();
@@ -580,6 +581,23 @@ function register(api, common) {
         if (LOC.DOORS.includes(objectId)) return openDoors(player, location);
     }
     event.handled = false;
+  });
+
+  /**
+   * The spade's Dig beside the loose mud digs it as using the spade on it does. Wiki (Underground Pass (dungeon)):
+   * "Use your spade on the mud pile, or dig next to it". Next to it: within a tile, on its plane.
+   */
+  api.onItemAction((event) => {
+    if (event.itemId !== ITEM.SPADE || String(event.option ?? "").toLowerCase() !== "dig") return undefined;
+    const { player } = event;
+    const p = here(player);
+    const [mx, my] = MUD_LOC;
+    if (p.getZ() !== 0 || Math.abs(p.getX() - mx) > 1 || Math.abs(p.getY() - my) > 1) return undefined;
+    const mud = MapObjects.get(LOC.MUD, new Location(mx, my, 0), null);
+    if (!mud) return undefined;
+    event.handled = true;
+    digMud(player, mud, { x: mx, y: my, z: 0 });
+    return true;
   });
 
   api.onItemOnObject((event) => {

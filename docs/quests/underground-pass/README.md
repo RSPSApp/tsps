@@ -57,12 +57,16 @@ osrsreboxed-db#192 and #194.
   damage (20% of max Hitpoints + 5), the cat, witch door and chest variants, the four elements'
   refusals, Kalrag and the cages without gauntlets, the temple door refusals, Iban's tomb's 10 damage
   (Wiki: Tomb (Iban)), the corrupted Well of Voyage without the doll, a demon neither aggressive nor
-  attackable once its amulet is held (Wiki: Underground Pass, "3. Iban's shadow"), Iban speaking only on
-  the first entry (Wiki: Underground Pass, Changes, 25 July 2019), and the temple after the quest: shut
-  until Regicide has begun, then open without the robes or the doll (Wiki: Iban's Temple). Ours: Iban's
-  bolts fall only within three tiles of the doors (the capture's hits land there and none reaches the
-  player at the well), the window's line once Kardia has her cat (the older plugin's), a second cat on
-  the door doing nothing, a refused demon attack having no line, and the post-quest entry's two lines.
+  attackable once its amulet is held, save by a manual cast (Wiki: Underground Pass, "3. Iban's shadow"),
+  the shadow, ashes and dove taken without the doll and used on it later (Wiki: Iban's shadow; the
+  quest page; transcript, "Smearing the doll"), the tomb lit from Search, Iban speaking only on the first
+  entry and attacking in rounds while a stage 9 player is inside (Wiki: Underground Pass, Changes, 25 July
+  2019; the six "Facing Iban" shouts; 5-8 a hit and back to the entrance), Kardia's busy lines for the
+  window and a second cat (transcript, "Distracted witch"; Wiki: Witch's cat), and the temple after the
+  quest: shut until Regicide has begun, then open without the robes or the doll (Wiki: Iban's Temple).
+  Ours: a round's length past the throw and the 10-tick gap between rounds (the one recorded round,
+  t5733-5743, ends with the throw), a refused demon attack having no line, and the post-quest entry's two
+  lines.
 - **Dialogue:** every captured line keeps its chathead animation (`undergroundpass/data/lines.json`).
   Ours: the Mysterious Voice's cadence (1 in 100 per tick, fitted to the capture's mean gap of ~104
   ticks) and area (the pass's own boxes, clear of the Stronghold Slayer Cave), the start requirement
@@ -80,9 +84,9 @@ osrsreboxed-db#192 and #194.
 - Ours: the shortcut gate's 50 Thieving refusal line, and rockpile 3307 and cave 3224's landings (the old plugin's).
 - The eastward rope swing 23123 (only its line is known).
 - The half-soulless's bite without the gauntlets does no damage: the Wiki says it hurts but gives no amount.
-- A second cat used on Kardia's door: no source we hold has the Wiki's words for it, so nothing happens.
 - The cache's post-quest copy of the temple 128 tiles west (doors at 2015,4711-4712, well 4004) is not routed to.
 - Searching the Well of Voyage with the doll does nothing (the doll is used on it).
+- Iban's bolts are each player's own (sent to that player); the recording shows one player's view only.
 
 ## Findings
 

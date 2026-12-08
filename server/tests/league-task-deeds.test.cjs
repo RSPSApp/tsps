@@ -5233,6 +5233,76 @@ test("Leagues IV: Dance in a graveyard counts beside a gravestone, not far from 
   assert.ok(done(f, "dance-in-a-graveyard"), `danced among the graves: ${f.messages}`);
 });
 
+/** Talk to a cache NPC through its real transcript and hand back the dialogue manager. */
+function talkTo(f, npcId) {
+  const npc = core.NPC.create(npcId, f.player.getLocation().clone());
+  const definition = npc.getDefinition();
+  const clickType = definition.getActions().indexOf("Talk-to") + 1;
+  assert.ok(clickType > 0, `NPC ${npcId} offers Talk-to`);
+  PM.emitNpcInteraction({ player: f.player, npc, npcId, definition, clickType, handled: false });
+  return f.player.getDialogueManager();
+}
+
+/** Advance to the next dialogue menu and return its options. */
+function dialogueMenu(f, manager) {
+  for (let i = 0; i < 60 && manager.isActive() && !core.MultiChatboxPrompt.getPending(f.player); i++) manager.advance();
+  const pending = core.MultiChatboxPrompt.getPending(f.player);
+  assert.ok(pending, "a dialogue menu is open");
+  return pending.options;
+}
+
+function chooseDialogueOption(f, manager, text) {
+  const slot = dialogueMenu(f, manager).indexOf(text) + 1;
+  assert.ok(slot > 0, `the menu offers ${JSON.stringify(text)}`);
+  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.player, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot, action: slot });
+}
+
+function advanceToDialogueLine(manager, text) {
+  for (let i = 0; i < 80 && manager.isActive(); i++) {
+    if (manager.getCurrent?.()?.getText?.() === text) return true;
+    manager.advance();
+  }
+  return manager.getCurrent?.()?.getText?.() === text;
+}
+
+test("deed: Raging Echoes' Bob and Tramp are credited on the player's own line as the reply appears (RSProx 1723 t11297)", (t) => {
+  for (const { npcId, task, choice, reply } of [
+    { npcId: 10619, task: "ask-for-a-quest-from-bob", choice: "Give me a quest!", reply: "Get yer own!" },
+    { npcId: 3255, task: "upset-the-homeless", choice: "Sorry, you'll have to earn it yourself, just like I did.", reply: "Please yourself." },
+  ]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", 5);
+    const manager = talkTo(f, npcId);
+    chooseDialogueOption(f, manager, choice);
+    assert.equal(manager.getCurrent?.()?.getText?.(), choice, `${task}: the player's own line shows`);
+    assert.equal(done(f, task), false, `${task}: not while the player's line shows`);
+    assert.ok(advanceToDialogueLine(manager, reply), `${task}: the reply appears`);
+    assert.ok(done(f, task), `${task}: credited as the reply appears, without continuing past it`);
+  }
+});
+
+test("deed: Raging Echoes' Lumbridge altar needs a real Prayer restore (RSProx 1718 t1688 no award at full, t1736 restore)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  core.RegionManager.loadMapFiles(3243, 3207);
+  const altar = [...core.MapObjects.mapObjects.values()].flat().find((object) => {
+    const at = object.getLocation();
+    return at.getX() === 3243 && at.getY() === 3207 && at.getZ() === 0
+      && core.ObjectDefinition.forId(object.getId())?.getName?.() === "Altar";
+  });
+  assert.ok(altar, "the real Lumbridge church altar is on the map");
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevels(core.Skill.PRAYER, 70);
+  const pray = () => assert.equal(PM.emitObjectInteraction({ player: f.player, object: altar, objectId: altar.getId(), location: altar.getLocation(), clickType: 1, handled: false }), true);
+  skills.setCurrentLevels(core.Skill.PRAYER, 70);
+  pray();
+  assert.equal(done(f, "pray-at-an-altar-in-lumbridge"), false, "full Prayer restores nothing");
+  skills.setCurrentLevels(core.Skill.PRAYER, 30);
+  pray();
+  assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 70, "the altar restores Prayer");
+  assert.ok(done(f, "pray-at-an-altar-in-lumbridge"), "the restore credits the task");
+});
+
 test("deed: the Revenant Caves' Emblem Trader buys an ancient medallion for coins, once, and only that trader and those items (Wiki: Ancient medallion)", async (t) => {
   const f = pactsCharacter(t, [3196, 10223, 0], [1, 11]);
   f.player.setAttribute("league:type", 2);

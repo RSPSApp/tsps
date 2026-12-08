@@ -641,6 +641,9 @@
     "kill-a-creature-in-mount-karuulm": {"kind": "kill-any-with", "without": ["Boots of stone", "Boots of brimstone", "Granite boots"], "place": "karuulm-slayer-dungeon", "count": 1}
   },
   "5": {
+    "pray-at-an-altar-in-lumbridge": {"kind": "deed", "event": "altars:prayed-at", "where": {"x": 3243, "y": 3207}, "atLeast": {"restored": 1}, "count": 1},
+    "ask-for-a-quest-from-bob": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 10619, "text": "Give me a quest!"}, "count": 1},
+    "upset-the-homeless": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 3255, "text": ["Sorry, you'll have to earn it yourself, just like I did.", "I haven't got any."]}, "count": 1},
     "talk-to-hans": {"kind": "deed", "event": "hans:age-told", "count": 1},
     "teleport-to-the-fortis-colosseum": {"kind": "deed", "event": "jewellery:teleport-arrival", "where": {"key": "dueling", "label": "Fortis Colosseum"}, "count": 1},
     "stroke-your-cat": {"kind": "deed", "event": "cat:stroked", "count": 1},

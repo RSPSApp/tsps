@@ -81,7 +81,8 @@ const BOUNCE_RADIUS = 3;
 // rsprox 4086: the bounce's projectile flies 60 cycles at height 124, its start and end.
 const BOUNCE_TICKS = 2;
 const BOUNCE_CYCLES = 60;
-const BOUNCE_HEIGHT = 124;
+// Projectile/PacketSender heights are quarter-units; 31 becomes the recorded wire height 124.
+const BOUNCE_HEIGHT = 31;
 
 /** Spell-name prefix -> element, and the pact an Ancient family needs to count. */
 const FAMILIES = {
@@ -320,6 +321,11 @@ function applyBurn(attacker, target) {
 /** Hits that are already a bounce. */
 const bouncedHits = new WeakSet();
 
+/** A bounce is not another cast for the quadrant/Twinflame staff to repeat. */
+function secondSpell(request) {
+  if (bouncedHits.has(request.hit)) request.allow = false;
+}
+
 /** One bounce: the spell again, from the target it landed on to another. */
 function bounceTo(attacker, from, to, spell, context) {
   const combat = attacker.getCombat();
@@ -480,6 +486,7 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("magic:cast-committed", castCommitted);
   api.onCustomEvent("league:pact-regenerated", regenerated);
   api.onCustomEvent("elemental-spells:element", elementOverride);
+  api.onCustomEvent("elemental-spells:second-spell", secondSpell);
   api.onCombatHitDamage(hitDamage);
   api.onCombatHitResolved(hitResolved);
   api.onAttackSpeed(attackSpeed);

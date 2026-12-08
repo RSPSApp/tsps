@@ -23,6 +23,8 @@ sends and locks it; Escape clears and locks it; Backspace on an empty line locks
   remapping off until it closes. So do the searches script 1701 gives the keys to.
 - While it is on, `WasdCameraPlugin` is overridden and does nothing, "Remap camera" on or off. Its
   All Settings choice is kept.
+- The server's `WasdCamera` plugin only offers or removes the All Settings row. Key Remapping is a
+  client plugin, available on every world.
 
 ## Differences from RuneLite
 

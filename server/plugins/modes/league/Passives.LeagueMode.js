@@ -128,7 +128,8 @@ function refundBiggerAndBadder({ player }) {
 
 module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
-  api.onCustomEvent("league:login", refundBiggerAndBadder);
+  // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
+  api.onCustomEvent("league:login", ({ player }) => Common.later(player, 1, () => refundBiggerAndBadder({ player })));
   api.onCustomEvent("league:relic-unlocked", refundBiggerAndBadder);
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);

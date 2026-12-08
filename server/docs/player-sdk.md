@@ -73,6 +73,10 @@ Mirrors rs-sdk's `BotSDK`. Everything is synchronous except the waits.
   `sendBankDeposit`, `sendBankWithdraw`, `say`, `dm`, `sendPrivateMessage`.
 - **Waits:** `waitForCondition(pred, timeout)`, `waitForTicks(n)`, `waitForStateChange()`,
   `waitForChat(opts)`, `waitForTradeRequest()`. They resolve on game ticks, not timers.
+- **Anything else:** `sdk.send(message)` sends any player-input client message (see
+  [Completeness](#completeness)); `getInterfaces()`, `getWidgetText(id)`,
+  `getWidgetItems(id)`, `getVarp(id)`, `getVarbit(id)`, `getWorldEntities()`,
+  `getProjectiles()`, `getGraphics()`, `getHintArrow()` read what the client was told.
 - **Op feedback:** `state.opFeedback` counts ops the server rejected (as rs-sdk's does), so
   a script can tell "sent" from "applied".
 
@@ -112,6 +116,67 @@ rs-sdk's connection methods (there is no connection to manage).
 | State | A snapshot the client publishes | Read on demand from the server; `getState()` builds a full snapshot only when asked |
 | Waiting | Wall-clock timeouts | Game ticks |
 | Language | TypeScript, Bun | Plain JS plugin modules with JSDoc types, like the rest of `plugins/` |
+
+## Completeness
+
+The rule: **anything a real player can do, a script can do.** The two layers get there
+differently.
+
+### `sdk` is complete by construction
+
+A player can only act through client messages and only knows what the server sends their
+client. So `sdk` covers both of those whole, not a hand-picked list:
+
+- **Every client message.** `sdk.send(message)` accepts any player-input type
+  `decodeClientPackets` produces (`widget_action`, `widget_target`, `widget_drag`,
+  `world_entity_option`, `set_heading`, `dialogue_input`, `clan_channel_action`,
+  `friends_chat_action`, `emote`, `int_setting`, `plugin_message`, ...). The typed `send*`
+  methods are shorthands over it. Session plumbing (`login`, `handshake`, `hello`, `ping`,
+  `raw`, `character_*`, `logout` is `sdk.logout()`) is not exposed.
+- **Everything the client is told.** State is a mirror of what `PacketSender` sends this
+  player, recorded per player as the MCP's `track` already does for varbits, varps and
+  interfaces, extended to all of it:
+  - interfaces: what is open where, widget text, hidden/shown, item containers shown in
+    widgets (a raid party list, a reward chest, a shop);
+  - varps and varbits, so any state the UI shows is readable;
+  - chatbox: dialogue pages and options, number/text/name input prompts, game messages, chat;
+  - world: NPCs and players with their animations, overhead prayers, hitsplats and health
+    bars, spot graphics, projectiles, map objects, ground items, world entities (boats),
+    hint arrows;
+  - plugin messages the server sends to the client's own UI.
+- **A coverage test.** It fails when `decodeClientPackets` gains a player-input type that
+  `sdk.send` does not accept or document, or `PacketSender` gains an output that state
+  does not mirror. New content therefore can't silently fall outside the SDK.
+
+Boss mechanics (dodging a projectile, stepping off a graphic, switching prayer on an
+animation) need the combat visuals above, which is why they are part of state and not left
+to a later PR.
+
+### `bot` grows with content
+
+`bot` is convenience and is never "done". It starts with the rs-sdk set and gains domain
+modules as scripts need them, each built only on `sdk`:
+
+| Module | Examples |
+| --- | --- |
+| `bot.sailing` | board, take the helm, set heading, sail to, dock |
+| `bot.party` | open a raid or minigame party board, create, join by leader, leave, ready up |
+| `bot.teleports` | spells, jewellery with sub-options, tablets |
+| `bot.interfaces` | click a widget by text, Make-X menus, number/text prompts |
+| `bot.social` | clan chat, friends chat, join a channel |
+| `bot.minigames.*`, `bot.quests.*` | per activity, added when a script needs it |
+
+A script can always drop to `sdk` for something no module covers yet.
+
+### Where it can still be hard
+
+- **Interfaces driven by the real client's own scripts (CS2).** Some UIs work out in the
+  client what to send. A script has to send the same result itself, which needs that
+  knowledge in a `bot` module; nothing on the server is missing.
+- **Pathing across special terrain** (agility shortcuts, boats, ladders between planes) is
+  what `walkTo` must learn over time; a script can always click the obstacle itself.
+- **Timing.** A tick-perfect action is possible only with the `tick` style, not with async
+  `bot` calls that wait between steps.
 
 ## How actions reach the game
 

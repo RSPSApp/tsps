@@ -36,6 +36,7 @@ const LOC = Object.freeze({
   FIREWALL: 3357, // iban_firewall_straight
   TEMPLE_DOORS: [3333, 3334], // upass_templedoor_closed_right/left; open = +2
   ALTAR: 3359, // cave_temple_altar (the Well of Voyage)
+  WITCH_WINDOW: 3362, // Kardia's window
 });
 
 /** Content ids the lair's NPCs show while varp 161 <= 9 (their multinpc's visible variant). */
@@ -76,7 +77,7 @@ function register(api, common) {
     Location, Animation, Graphic, GameObject, ForceMovement, HitDamage, HitMask, Item, World,
     StatementDialogue, TaskManager, CountdownTask,
   } = api.core;
-  const { openIndexedBook } = require("../QuestRuntime");
+  const { openIndexedBook, getRegisteredQuests } = require("../QuestRuntime");
 
   const stage = common.stage;
   const at = ([x, y, z = 0]) => new Location(x, y, z);
@@ -267,6 +268,31 @@ function register(api, common) {
   }
 
   // ---- the witch's door, chest and Kardia --------------------------------------------------
+  const kardiaNear = (player) => nearestNpc([NPC.WITCH], player.getLocation(), 8);
+  /** Wiki transcript, "Opening the witch's door or searching window" (after Niloof). */
+  function lookingForSomething(player) {
+    common.chain(player, [
+      { text: "Inside you hear a witch. It sounds like she's looking for something." },
+      { run: () => kardiaNear(player)?.forceChat("Here kitty, kitty!") },
+      { player: "That witch probably won't take kindly to me going in there. Maybe I can distract her..." },
+    ]);
+  }
+
+  /**
+   * Search on her window (3362): the Wiki's door-or-window lines, without the knock (the cat goes on the door).
+   * Once she has her cat, the older plugin's line (Ours: no source has the window's words then).
+   */
+  function witchWindow(player) {
+    if (stage(player) < STAGE.NILOOF) {
+      common.mesbox(player, "Inside you hear a witch. She sounds angry.");
+      kardiaNear(player)?.forceChat("Blast them dwarves! We need to deal with them!");
+    } else if (common.hasBit(player, BIT.GAVECAT)) {
+      common.message(player, "The witch is busy talking to her cat.");
+    } else {
+      lookingForSomething(player);
+    }
+  }
+
   /** Doors asks first (door:toggle): the knock with the cat, and the refusals; once she has her cat, its gate lets the player by. */
   function witchDoor(player) {
     const kardia = () => nearestNpc([NPC.WITCH], player.getLocation(), 8);
@@ -284,11 +310,7 @@ function register(api, common) {
       return false;
     }
     if (!common.has(player, ITEM.CAT)) {
-      common.chain(player, [
-        { text: "Inside you hear a witch. It sounds like she's looking for something." },
-        { run: () => kardia()?.forceChat("Here kitty, kitty!") },
-        { player: "That witch probably won't take kindly to me going in there. Maybe I can distract her..." },
-      ]);
+      lookingForSomething(player);
       return true;
     }
     // t4374-4380: the cat put down and the knock; she takes it five ticks on.
@@ -430,15 +452,21 @@ function register(api, common) {
     });
   }
 
-  /** Search (Wiki: "Attempting to open Iban's Tomb"; after the ashes, the lid alone). */
+  /**
+   * Search (Wiki: "Attempting to open Iban's Tomb"; after the ashes, the lid alone). Before the fire a claw hits
+   * for 10 (Wiki: Tomb (Iban); Underground Pass, "a yellow claw will hit you for 10 damage"). Ours: the hit lands
+   * with the lines, with no claw graphic.
+   */
   function searchTomb(player) {
     common.message(player, "You try to open the lid of the tomb but it refuses to open.");
-    if (!common.hasBit(player, BIT.ASHES)) common.message(player, "You hear a strange noise from below.");
+    if (common.hasBit(player, BIT.ASHES)) return;
+    common.message(player, "You hear a strange noise from below.");
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED)]);
   }
 
   /** t5263-5265. */
   function brewOnTomb(player) {
-    if (!readBook(player)) return common.message(player, "You have no reason to do that.");
+    if (!readBook(player)) return common.mesbox(player, "You have no reason to do that.");
     if (common.hasBit(player, BIT.BREW_TOMB)) return common.message(player, "You have already poured brew over the tomb.");
     if (!common.replaceInSlot(player, ITEM.DWARF_BREW, ITEM.BUCKET, 1)) return;
     common.message(player, "You pour the brew over the tomb.");
@@ -542,14 +570,26 @@ function register(api, common) {
     common.later(player, 3, () => endStep(player));
   }
 
-  /** t5708-5743, and the Wiki's refusals. */
+  const regicideStage = (player) => getRegisteredQuests().find((entry) => entry.key === "regicide")?.getStage(player) ?? 0;
+
+  /**
+   * t5708-5743, and the Wiki's refusals. Leaving always works: the Well of Voyage (4005) lands inside. Once Iban is
+   * dead the doors stay shut until Regicide has begun, and from then on open without the robes or the doll (Wiki:
+   * Iban's Temple); Iban speaks only on the first entry (Wiki: Underground Pass, Changes, 25 July 2019).
+   */
   function templeDoor(player, object) {
     const location = object.getLocation();
     const inside = player.getLocation().getX() < TEMPLE_ENTRY_X;
-    if (stage(player) >= STAGE.DOLL) return common.message(player, "The door refuses to open.");
     const open = () => {
       swapLoc(player, object, object.getId() + 2, 3);
       common.sound(player, SOUND.bigdoor_open);
+    };
+    const indoors = [TEMPLE_ENTRY_X - 1, location.getY(), location.getZ()];
+    const walkIn = () => {
+      common.message(player, "You pull open the large doors...");
+      open();
+      stepThrough(player, indoors);
+      common.later(player, 1, () => common.message(player, "...and enter the temple."));
     };
     if (inside) {
       common.message(player, "You pull open the large doors...");
@@ -558,20 +598,34 @@ function register(api, common) {
       common.later(player, 1, () => common.message(player, "...and walk out of the temple"));
       return;
     }
+    if (stage(player) >= STAGE.DOLL) {
+      if (stage(player) < STAGE.COMPLETE || regicideStage(player) <= 0) return common.message(player, "The door refuses to open.");
+      return walkIn(); // Ours: the entry's two lines, as before the quest's end
+    }
     if (!readBook(player)) return common.message(player, "You have no reason to go in there.");
     if (!dollDone(player) || !common.has(player, ITEM.DOLL)) {
       return common.message(player, "You should wait until you have the finished doll before going in there.");
     }
     if (!robed(player)) return common.message(player, "The door refuses to open. Only followers of Zamorak may enter.");
+    if (stage(player) >= STAGE.TEMPLE) return walkIn();
     common.message(player, "You pull open the large doors...");
     open();
-    const indoors = [TEMPLE_ENTRY_X - 1, location.getY(), location.getZ()];
     stepThrough(player, indoors);
     common.later(player, 1, () => {
       common.message(player, "...and enter the temple.");
       common.advance(player, STAGE.TEMPLE);
       ibanSpeaks(player, indoors);
     });
+  }
+
+  /**
+   * Ours: the floor by the doors where Iban's bolts fall (the capture's hits land a tile or two inside them,
+   * t5737-5739, and none reaches the player at the well from t5740): within three tiles west of the doors'
+   * column and three of their row, on their plane.
+   */
+  function byTheDoors(player, [, doorY, z]) {
+    const p = player.getLocation();
+    return p.getZ() === z && p.getX() < TEMPLE_ENTRY_X && p.getX() >= TEMPLE_ENTRY_X - 3 && Math.abs(p.getY() - doorY) <= 3;
   }
 
   /**
@@ -606,7 +660,6 @@ function register(api, common) {
       if (iban) common.anim(iban, SEQ.THRONE_ATTACK);
     });
     const blast = (to, sound) => {
-      if (stage(player) >= STAGE.DOLL) return;
       const from = player.getLocation().clone();
       common.moveTo(player, to);
       common.gfx(player, SPOT.STUNNED, 124);
@@ -619,13 +672,15 @@ function register(api, common) {
         sender.sendGraphic(new Graphic(SPOT.IBANS_BOLT), new Location(from.getX() + dx, from.getY() + dy, from.getZ()));
       }
     };
+    // Only on a player still by the doors, and never once the doll is on its way into the well.
+    const blastable = () => stage(player) < STAGE.DOLL && !throwing.has(player) && byTheDoors(player, inside);
     common.later(player, 28, () => {
       const p = player.getLocation();
-      if (p.getX() < TEMPLE_ENTRY_X) blast([p.getX(), p.getY() + 1, p.getZ()], SOUND.human_hit_4);
+      if (blastable()) blast([p.getX(), p.getY() + 1, p.getZ()], SOUND.human_hit_4);
     });
     common.later(player, 30, () => {
       const p = player.getLocation();
-      if (p.getX() < TEMPLE_ENTRY_X) blast([p.getX() - 2, p.getY(), p.getZ()], SOUND.human_hit_2);
+      if (blastable()) blast([p.getX() - 2, p.getY(), p.getZ()], SOUND.human_hit_2);
     });
   }
 
@@ -693,7 +748,13 @@ function register(api, common) {
     if (objectId === LOC.BREW_BARREL) { claim(); brewBarrel(player); return; }
     if (LOC.TOMBS.includes(objectId)) { claim(); searchTomb(player); return; }
     if (objectId === LOC.CAGE_DOVE || objectId === LOC.CAGE_EMPTY) { claim(); searchCage(player, object); return; }
-    if (LOC.TEMPLE_DOORS.includes(objectId)) { claim(); templeDoor(player, object); }
+    if (LOC.TEMPLE_DOORS.includes(objectId)) { claim(); templeDoor(player, object); return; }
+    if (objectId === LOC.WITCH_WINDOW) { claim(); witchWindow(player); return; }
+    if (objectId === LOC.ALTAR && !common.has(player, ITEM.DOLL)) {
+      // Wiki transcript, "The Well of Voyage": without the doll of Iban.
+      claim();
+      common.message(player, "The Well of Voyage has been corrupted by Iban.");
+    }
   }
 
   function itemOnObject(event) {
@@ -710,7 +771,9 @@ function register(api, common) {
     } else if (objectId === LOC.WITCH_DOOR && itemId === ITEM.CAT) {
       // The Wiki's quick guide and Quest Helper use the cat on the door; it plays Open's knock with the cat.
       event.handled = true;
-      if (!witchDoor(player)) player.sendMessage("Nothing interesting happens.");
+      // Ours: once she has her cat, another does nothing (the Wiki's words for it are not in any source we hold).
+      if (common.hasBit(player, BIT.GAVECAT)) player.sendMessage("Nothing interesting happens.");
+      else witchDoor(player);
     } else if (objectId === LOC.ALTAR && itemId === ITEM.DOLL) {
       event.handled = true;
       dollIntoWell(player);
@@ -733,6 +796,29 @@ function register(api, common) {
     if (event.itemId === ITEM.DOLL && option === "search") { event.handled = true; searchDoll(event.player); return true; }
     return undefined;
   }
+
+  // ---- the demons -----------------------------------------------------------------------------
+  /**
+   * Wiki (Underground Pass, "3. Iban's shadow"): "After obtaining the demon's respective amulet, that same demon will
+   * no longer be aggressive towards you nor is it attackable." Held means in the inventory. Ours: an attack is
+   * refused without a line (no source has one).
+   */
+  const DEMONS = [[NPC.OTHAINIAN, 8994], [NPC.DOOMION, 8995], [NPC.HOLTHION, 8996]];
+  function demonAmulet(npc) {
+    const id = npc?.getId?.();
+    const index = DEMONS.findIndex((ids) => ids.includes(id));
+    return index < 0 ? -1 : ITEM.AMULETS[index];
+  }
+  const spared = (player, npc) => {
+    const amulet = demonAmulet(npc);
+    return amulet > 0 && common.has(player, amulet);
+  };
+  common.onPassAggression((player, npc) => (spared(player, npc) ? false : null));
+  api.onCanAttack((event) => {
+    const { attacker, target } = event;
+    if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return;
+    if (spared(attacker.getAsPlayer?.() ?? attacker, target)) event.allow = false;
+  });
 
   api.onBeforeObjectInteraction(objectClicked);
   // Kardia's door is Doors.plugin.js's pass-through gate; the quest says no (or knocks) on door:toggle.

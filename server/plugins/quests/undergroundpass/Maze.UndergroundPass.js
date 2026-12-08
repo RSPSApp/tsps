@@ -59,6 +59,8 @@ const TEXT = Object.freeze({
   PIPE_BLOCKED: "The pipe is blocked and can't be used.",
   CRAWL: "You crawl through the pipe.",
   PICKLOCK: "You successfully pick the lock.",
+  // Ours: a failed pick's words (the Wiki gives the chance and "You might need to try more than once", no line).
+  PICKLOCK_FAIL: "You fail to pick the lock.",
   MUD: "You dig through the mud and find it's a filled in tunnel.",
   CAVE: "You climb up through the tunnel.",
   LEDGE_START: "You put your foot on the ledge and try to edge across...",
@@ -111,6 +113,8 @@ const PASS_DOOR_TILE = [2370, 9718]; // the old route data's door tile: the way 
 const LEDGE_X = 2374;
 const LEDGE_NORTH = [2375, 9644];
 const LEDGE_SOUTH_Y = 9638;
+/** The rat pit's rows beside the ledge (a fall lands at 2373,9642; t2862). */
+const RAT_PIT_Y = [9640, 9644];
 const FALL_DAMAGE = 5; // Ours: t2863 (ledge) and t3014 (bridge), both falls hit 5; no source gives a rule
 
 /** The paladins' spawned multinpcs (varbit 9128-9130 hides them once their badge is in the well) and their visible ids. */
@@ -196,14 +200,18 @@ function register(api, common) {
   /**
    * t2489 (cell gate) and t2966 (shortcut gate): the line and lockeddoor, then a tick later an invisible
    * wall on the gate's tile and the open gate drawn across it, the door sounds, 3 Thieving XP and the
-   * step through; two ticks after that the gate is back. Wiki: the cell lock is on a success chart
-   * (128-400); the shortcut gate "require[s] 50 Thieving to successfully unlock" (Wiki: Gate (Underground
-   * Pass Shortcut)). Neither page nor capture shows a failure, so the lock always gives at the level.
+   * step through; two ticks after that the gate is back. Wiki (Gate (Underground Pass, slave)): the cell lock
+   * is on the Thieving chart low 128, high 400 (0.50 at 1, certain from 47), and "You might need to try more than
+   * once" (Underground Pass (dungeon)); a failure is the line and lockeddoor alone. The shortcut gate
+   * "require[s] 50 Thieving to successfully unlock" (Wiki: Gate (Underground Pass Shortcut)) and has no chart.
    */
   function picklock(player, object, location) {
     if (object.getId() === LOC.SHORTCUT_GATE && player.getSkillManager().getCurrentLevel(Skill.THIEVING) < SHORTCUT_THIEVING) {
       // Ours: the refusal's words (the older plugin's; no capture or Wiki text), before any loc change.
       return common.message(player, TEXT.SHORTCUT_LEVEL);
+    }
+    if (object.getId() === LOC.CELL_GATE && Math.random() >= chartChance(128, 400, level(player, Skill.THIEVING))) {
+      return runSteps(player, [{ msg: TEXT.PICKLOCK_FAIL }, { sound: SOUND.lockeddoor }, { wait: 1 }], object);
     }
     const rotation = object.getFace?.() ?? 0;
     const type = object.getType?.() ?? 0;
@@ -276,6 +284,12 @@ function register(api, common) {
    * chance is the Agility chart 200-260, no XP.
    */
   function crossLedge(player) {
+    // From the rat pit below it the ledge is out of reach: a fall means the cell and the mud again (Wiki: Ledge
+    // (Underground Pass)). Ours: the engine's unreachable line.
+    const p = here(player);
+    if (p.getX() <= LEDGE_X - 1 && p.getY() >= RAT_PIT_Y[0] && p.getY() <= RAT_PIT_Y[1]) {
+      return common.message(player, "I can't reach that!");
+    }
     const south = here(player).getY() > LEDGE_SOUTH_Y + 2;
     const path = [];
     if (south) {

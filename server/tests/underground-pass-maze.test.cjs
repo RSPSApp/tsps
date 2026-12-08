@@ -8,7 +8,7 @@ const { before, after, test } = require("node:test");
 const H = require("./between-a-rock-harness.cjs");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const { STAGE, BIT, ITEM, BITS_ATTRIBUTE } = require("../plugins/quests/undergroundpass/Common.UndergroundPass");
-const { TEXT } = require("../plugins/quests/undergroundpass/Maze.UndergroundPass");
+const { TEXT, chartChance } = require("../plugins/quests/undergroundpass/Maze.UndergroundPass");
 
 let core;
 const upass = () => QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "underground_pass");
@@ -87,6 +87,7 @@ test("the pipe into the unicorn room: squeeze, line, 3 Agility XP; after the bou
 });
 
 test("a cell gate's lock: line, 3 Thieving XP, open gate drawn across and the step through (t2489)", async (t) => {
+  t.mock.method(Math, "random", () => 0); // the pick works (Wiki: Thieving chart 128-400)
   const f = player(t, { at: [2393, 9656, 0] });
   await H.objectOption(f, 3266, [2393, 9656]);
   settle(f, 1);
@@ -290,4 +291,30 @@ test("the rockpile by the well's landing and the cave out move the player (older
   await H.objectOption(g, 3224, [2438, 9607]);
   settle(g, 3);
   assert.deepEqual(H.xy(g.player.getLocation()), [2428, 9607, 0]);
+});
+
+// ---- review fixes (#7490) ------------------------------------------------------------------------------------------
+test("a cell gate's lock is on the Wiki chart (0.50 at 1 Thieving, certain from 47); a failed pick opens nothing", async (t) => {
+  assert.equal(chartChance(128, 400, 1), 0.50390625);
+  assert.equal(chartChance(128, 400, 47), 1);
+  assert.ok(chartChance(128, 400, 46) < 1);
+  t.mock.method(Math, "random", () => 0.999);
+  const f = player(t, { at: [2393, 9656, 0] });
+  f.player.getSkillManager().setCurrentLevel(core.Skill.THIEVING, 1, false);
+  await H.objectOption(f, 3266, [2393, 9656]);
+  settle(f, 5);
+  assert.ok(texts(f).includes(TEXT.PICKLOCK_FAIL));
+  assert.ok(!texts(f).includes(TEXT.PICKLOCK));
+  assert.deepEqual(H.xy(f.player.getLocation()), [2393, 9656, 0]);
+  assert.deepEqual(f.xp.filter((x) => /thiev/i.test(String(x.skill))), []);
+});
+
+test("from the rat pit the ledge is out of reach: no lift onto it (Wiki: Ledge (Underground Pass))", async (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const f = player(t, { at: [2373, 9642, 0] });
+  await H.objectOption(f, 3238, [2374, 9644]);
+  settle(f, 12);
+  assert.ok(!texts(f).includes(TEXT.LEDGE_START));
+  assert.equal(f.player.getLocation().getX(), 2373, "still in the pit");
+  assert.ok(f.player.getLocation().getY() >= 9640 && f.player.getLocation().getY() <= 9644);
 });

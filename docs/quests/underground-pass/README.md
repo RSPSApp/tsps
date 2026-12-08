@@ -36,22 +36,37 @@ osrsreboxed-db#192 and #194.
 ## Sources by section
 
 - **Start and end (King Lathas):** capture t8-35 and t5925-5985. Not captured: "I'm just passing
-  through.", "No.", and the post-quest menu's other options (Wiki).
+  through.", "No.", and the post-quest menu's other options (Wiki). Before Biohazard he says his own
+  page's "Leave me citizen. I'm far too busy to talk." (Wiki: Transcript:King Lathas).
 - **Upper pass (entrance to the well):** capture t197-2410. Wiki: the swamp always fails, the rope swing
   chart (low 100, high 300) and its failure, the grid's rules and 15 damage, spear-trap disarm odds and
-  3-14 damage, log trap 6-13, the pipe's "Yes", tablets 1 and 4, the cave exit's line.
+  3-14 damage, log trap 6-13, the pipe's "Yes", tablets 1 and 4, the cave exit's line. The guide rope:
+  the Ranged chart (low 120, high 300; Wiki: Guide rope), and crystal and Craw's bows refused (Wiki:
+  Underground Pass, Underground Pass (dungeon)). The refusals the Wiki transcript marks `{{tbox}}` (the
+  guide rope's, the abandoned equipment's, the blocked well's two, the pipe's grill) are message boxes.
   Ours: swamp damage 11 every time (one captured value), damage for walking over an armed spear trap
   (ceil of 15% of current Hitpoints, fitted to three captured hits), the log trap's disarm odds, the
-  grid path generator, the cave exit's fade and landing, the bridge lever's timing.
-- **Below the well:** capture t2410-3858. Wiki: the ledge chart (200-260), crate, cage and smashed-cage
-  variants, the two-way pipe, the paladins' badge drops. Not built: the cell gates' and stone bridges'
-  failures (no failure line or chance in any source; they always succeed).
+  grid path generator, the cave exit's fade and landing, the bridge lever's timing, the guide rope miss's
+  line, and refusing the bow of faerdhinen and webweaver bow with the arrowless bows.
+- **Below the well:** capture t2410-3858. Wiki: the ledge chart (200-260) and its fall (the cell and the
+  mud again: the ledge can't be reached from the rat pit), crate, cage and smashed-cage variants, the
+  two-way pipe, the paladins' badge drops, the cell gates' Thieving chart (low 128, high 400; Wiki: Gate
+  (Underground Pass, slave)). Ours: a failed pick's line, and the pit's "I can't reach that!". Not built:
+  the stone bridges' failures (no failure line or chance in any source; they always succeed).
 - **Iban's lair:** capture t3858-5761. Wiki: the bridge odds (39% at 1 Agility to 117% at 99) and fall
   damage (20% of max Hitpoints + 5), the cat, witch door and chest variants, the four elements'
-  refusals, Kalrag and the cages without gauntlets, the temple door refusals.
+  refusals, Kalrag and the cages without gauntlets, the temple door refusals, Iban's tomb's 10 damage
+  (Wiki: Tomb (Iban)), the corrupted Well of Voyage without the doll, a demon neither aggressive nor
+  attackable once its amulet is held (Wiki: Underground Pass, "3. Iban's shadow"), Iban speaking only on
+  the first entry (Wiki: Underground Pass, Changes, 25 July 2019), and the temple after the quest: shut
+  until Regicide has begun, then open without the robes or the doll (Wiki: Iban's Temple). Ours: Iban's
+  bolts fall only within three tiles of the doors (the capture's hits land there and none reaches the
+  player at the well), the window's line once Kardia has her cat (the older plugin's), a second cat on
+  the door doing nothing, a refused demon attack having no line, and the post-quest entry's two lines.
 - **Dialogue:** every captured line keeps its chathead animation (`undergroundpass/data/lines.json`).
   Ours: the Mysterious Voice's cadence (1 in 100 per tick, fitted to the capture's mean gap of ~104
-  ticks) and area, Kamen's sale contents, the start requirement messages.
+  ticks) and area (the pass's own boxes, clear of the Stronghold Slayer Cave), the start requirement
+  message. Kamen's 75-coin meal is the Wiki's meat pie, bread and stew (Wiki: Kamen).
 
 ## Not covered
 
@@ -64,6 +79,10 @@ osrsreboxed-db#192 and #194.
 - Ours: a lost Iban's staff that Koftik replaces (the broken staff, Wiki) drops at the player's feet when the pack is full.
 - Ours: the shortcut gate's 50 Thieving refusal line, and rockpile 3307 and cave 3224's landings (the old plugin's).
 - The eastward rope swing 23123 (only its line is known).
+- The half-soulless's bite without the gauntlets does no damage: the Wiki says it hurts but gives no amount.
+- A second cat used on Kardia's door: no source we hold has the Wiki's words for it, so nothing happens.
+- The cache's post-quest copy of the temple 128 tiles west (doors at 2015,4711-4712, well 4004) is not routed to.
+- Searching the Well of Voyage with the doll does nothing (the doll is used on it).
 
 ## Findings
 

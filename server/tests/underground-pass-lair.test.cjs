@@ -210,7 +210,7 @@ test("Iban's tomb: brew refused before the book, poured after; lit, the fire and
   const early = player(t, { stage: STAGE.CHEST, at: [2357, 9799, 0], items: [ITEM.DWARF_BREW, ITEM.DOLL] });
   await H.useOnObject(early, ITEM.DWARF_BREW, LOC.TOMBS[0], [2356, 9800]);
   H.ticks(early, 2);
-  assert.ok(texts(early).includes("You have no reason to do that."));
+  assert.ok(boxes(early).includes("You have no reason to do that."));
   assert.equal(count(early, ITEM.DWARF_BREW), 1);
 
   const f = player(t, { stage: STAGE.CHEST, bits: 1 << BIT.READ_IBAN_BOOK, at: [2357, 9799, 0], items: [ITEM.DWARF_BREW, ITEM.DOLL, ITEM.TINDERBOX] });
@@ -375,4 +375,131 @@ test("a chain's last box closes the chatbox: no dialogue left open after it", as
   await H.finishChat(f);
   H.ticks(f, 4);
   assert.equal(f.player.getDialogueManager().getCurrent?.() ?? null, null);
+});
+
+// ---- review fixes (#7490) ------------------------------------------------------------------------------------------
+const regicide = () => QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "regicide");
+
+test("after the quest the temple doors let the player out, and in only once Regicide has begun, unrobed (Wiki: Iban's Temple)", async (t) => {
+  // The Well of Voyage's landing (4005) is inside: leaving always works.
+  const inside = player(t, { stage: STAGE.COMPLETE, at: [2138, 4647, 1] });
+  await H.objectOption(inside, 3334, [2143, 4647]);
+  H.ticks(inside, 6);
+  assert.ok(texts(inside).includes("...and walk out of the temple"));
+  assert.ok(inside.player.getLocation().getX() > 2143, "out of the temple");
+
+  const shut = player(t, { stage: STAGE.COMPLETE, at: [2144, 4647, 1] });
+  await H.objectOption(shut, 3334, [2143, 4647]);
+  H.ticks(shut, 2);
+  assert.ok(texts(shut).includes("The door refuses to open."));
+  assert.ok(shut.player.getLocation().getX() > 2143);
+
+  assert.ok(regicide(), "Regicide is registered");
+  const f = player(t, { stage: STAGE.COMPLETE, at: [2144, 4647, 1] });
+  regicide().setStage(f.player, 1);
+  await H.objectOption(f, 3334, [2143, 4647]);
+  H.ticks(f, 30);
+  assert.ok(texts(f).includes("...and enter the temple."));
+  assert.ok(f.player.getLocation().getX() < 2143, "inside without robes or doll");
+  assert.equal(stage(f), STAGE.COMPLETE);
+  assert.ok(!H.callsNamed(f, "sendString").some((call) => String(call.args[0]).startsWith("The doll? You mean to destroy Iban?")),
+    "no speech after the quest");
+  assert.equal(f.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS), f.player.getSkillManager().getMaxLevel(H.core.Skill.HITPOINTS));
+});
+
+test("Iban speaks only on the first entry; a robed return at stage 9 walks straight in (Wiki: Changes, 25 July 2019)", async (t) => {
+  const f = player(t, { stage: STAGE.TEMPLE, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4647, 1], items: [ITEM.DOLL],
+    worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+  await H.objectOption(f, 3334, [2143, 4647]);
+  H.ticks(f, 4);
+  assert.ok(texts(f).includes("...and enter the temple."));
+  assert.ok(f.player.getLocation().getX() < 2143);
+  assert.ok(!H.callsNamed(f, "sendString").some((call) => String(call.args[0]).startsWith("The doll? You mean to destroy Iban?")));
+});
+
+test("Iban's blasts fall only by the doors: not after a teleport out, nor at the well", async (t) => {
+  const away = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
+    worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+  away.player.getSkillManager().setCurrentLevel(H.core.Skill.HITPOINTS, 50);
+  await H.objectOption(away, 3333, [2143, 4648]);
+  H.ticks(away, 26);
+  assert.equal(stage(away), STAGE.TEMPLE, "in, and Iban's speech under way");
+  away.player.moveTo(new H.core.Location(1640, 3673, 0)); // a teleport as the hold ends
+  H.ticks(away, 8);
+  assert.equal(away.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS), 50, "no blast in Kourend");
+  assert.deepEqual(H.xy(away.player.getLocation()), [1640, 3673, 0]);
+
+  // At the well (no longer by the doors) the bolts don't reach either.
+  const well = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
+    worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+  well.player.getSkillManager().setCurrentLevel(H.core.Skill.HITPOINTS, 50);
+  await H.objectOption(well, 3333, [2143, 4648]);
+  H.ticks(well, 26);
+  assert.equal(stage(well), STAGE.TEMPLE, "in, and Iban's speech under way");
+  well.player.moveTo(new H.core.Location(2138, 4648, 1));
+  H.ticks(well, 8);
+  assert.equal(well.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS), 50, "no blast at the well");
+  assert.deepEqual(H.xy(well.player.getLocation()), [2138, 4648, 1]);
+});
+
+test("Iban's tomb searched before the fire: the lines and a hit of 10 (Wiki: Tomb (Iban)); after the ashes, the lid alone", async (t) => {
+  const f = player(t, { stage: STAGE.CHEST, at: [2357, 9799, 0] });
+  const before = f.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS);
+  await H.objectOption(f, LOC.TOMBS[0], [2356, 9800]);
+  H.ticks(f, 3);
+  assert.ok(texts(f).includes("You hear a strange noise from below."));
+  assert.equal(f.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS), before - 10);
+
+  const done = player(t, { stage: STAGE.CHEST, bits: 1 << BIT.ASHES, at: [2357, 9799, 0] });
+  const full = done.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS);
+  await H.objectOption(done, LOC.TOMBS[0], [2356, 9800]);
+  H.ticks(done, 3);
+  assert.ok(!texts(done).includes("You hear a strange noise from below."));
+  assert.equal(done.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS), full);
+});
+
+test("the Well of Voyage searched without the doll: corrupted by Iban (Wiki transcript)", async (t) => {
+  const f = player(t, { stage: STAGE.TEMPLE, at: [2138, 4647, 1] });
+  await H.objectOption(f, LOC.ALTAR, [2136, 4647]);
+  H.ticks(f, 2);
+  assert.ok(texts(f).includes("The Well of Voyage has been corrupted by Iban."));
+});
+
+test("Kardia's window: the door's lines without the knock; busy once she has her cat", async (t) => {
+  const early = player(t, { stage: STAGE.LAIR, at: [2159, 4565, 1] });
+  await H.objectOption(early, LOC.WITCH_WINDOW, [2158, 4565]);
+  H.ticks(early, 2);
+  assert.ok(boxes(early).includes("Inside you hear a witch. She sounds angry."));
+
+  const looking = player(t, { stage: STAGE.NILOOF, at: [2159, 4565, 1], items: [ITEM.CAT] });
+  await H.objectOption(looking, LOC.WITCH_WINDOW, [2158, 4565]);
+  H.ticks(looking, 2);
+  assert.ok(boxes(looking).includes("Inside you hear a witch. It sounds like she's looking for something."));
+  assert.equal(count(looking, ITEM.CAT), 1, "the cat stays: it goes on the door");
+
+  const busy = player(t, { stage: STAGE.NILOOF, bits: 1 << BIT.GAVECAT, at: [2159, 4565, 1] });
+  await H.objectOption(busy, LOC.WITCH_WINDOW, [2158, 4565]);
+  H.ticks(busy, 2);
+  assert.ok(texts(busy).includes("The witch is busy talking to her cat."));
+});
+
+test("a second cat on the witch's door once she has hers: nothing happens, no door lines", async (t) => {
+  const f = player(t, { stage: STAGE.NILOOF, bits: 1 << BIT.GAVECAT, at: [2158, 4567, 1], items: [ITEM.CAT] });
+  await H.useOnObject(f, ITEM.CAT, LOC.WITCH_DOOR, [2158, 4566]);
+  H.ticks(f, 3);
+  assert.deepEqual(texts(f), ["Nothing interesting happens."]);
+  assert.equal(count(f, ITEM.CAT), 1);
+});
+
+test("a demon whose amulet the player holds neither aggresses nor can be attacked (Wiki: Iban's shadow)", async (t) => {
+  const f = player(t, { stage: STAGE.CHEST, at: [2140, 4580, 1], items: [ITEM.AMULETS[0]] });
+  const demon = H.spawn(f, NPC.OTHAINIAN, [2142, 4580, 1]);
+  const other = H.spawn(f, NPC.DOOMION, [2142, 4582, 1]);
+  H.tick(f);
+  const area = f.player.getArea();
+  assert.ok(area, "in the pass area");
+  assert.equal(H.PM.callArea(area, "npcAggression", f.player, demon), false);
+  assert.equal(H.PM.callArea(area, "npcAggression", f.player, other), null);
+  assert.equal(H.PM.emitCanAttackDecision(f.player, demon, null).allow, false);
+  assert.notEqual(H.PM.emitCanAttackDecision(f.player, other, null).allow, false);
 });

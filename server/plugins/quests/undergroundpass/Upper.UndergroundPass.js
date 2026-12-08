@@ -156,6 +156,8 @@ const TEXT = Object.freeze({
   NO_ARROWS: "You don't have anything suitable to fire. You need something that will make the bridge drop.",
   NO_SHOT: "You can't get a clear shot from here.",
   WRONG_SIDE: "You can't shoot the bridge from this side.",
+  // Ours: a miss's words (the Wiki gives the chance, not the line).
+  MISS: "...but it misses the rope.",
   BRIDGE_LEVER: ["Cross the bridge?", "You pull the old lever...", "You cross the lowered bridge"],
   SWING: ["You tie the rope to the rock...", "...and skillfully swing across."],
   GRID: ["It's a trap!", "You fall through and onto some spikes."],
@@ -184,7 +186,7 @@ const TEXT = Object.freeze({
   FURNACE: ["You throw the glowing orb into the furnace...", "You feel a cold shudder run down your spine as the light of the orb fades."],
   ORB_ON_WELL: ["You place the orb in the well...", "A mystical force blasts the orb back out."],
   WELL_BLOCKED: ["You try to climb into the well but you feel a magical force holding you back. You notice an inscription carved into the well...",
-    "The Well of Iban None may enter while light still remains."],
+    "The Well of Iban<br>None may enter while light still remains."],
   WELL: ["You climb into the well...", "...you feel the grip of icy hands slowly dragging you further into the caverns."],
 });
 
@@ -223,6 +225,8 @@ function chartChance(level, low, high) {
 }
 
 const randomInt = (min, max, random = Math.random) => min + Math.floor(random() * (max - min + 1));
+/** Wiki (Guide rope): Ranged chart low 120, high 300. */
+const rollRope = (rangedLevel, random = Math.random) => random() < chartChance(rangedLevel, 120, 300);
 
 /**
  * The grid's safe path (Ours: a generator under the Wiki's rules - one safe cell per step, no
@@ -437,9 +441,10 @@ function register(api, common) {
 
   // ---- cloth, fire arrows ----------------------------------------------------------------------------
   function searchEquipment(player) {
-    if (common.stage(player) < STAGE.KOFTIK) return common.message(player, TEXT.CLOTH_NO_REASON);
+    // Wiki transcript: both refusals are boxes ({{tbox}}).
+    if (common.stage(player) < STAGE.KOFTIK) return common.mesbox(player, TEXT.CLOTH_NO_REASON);
     const free = common.freeSlots(player);
-    if (free <= 0) return common.message(player, TEXT.CLOTH_FULL);
+    if (free <= 0) return common.mesbox(player, TEXT.CLOTH_FULL);
     player.setEnteredAmountAction({
       acceptsZero: true,
       execute: (amount) => {
@@ -454,15 +459,23 @@ function register(api, common) {
     busy(player, true);
   }
 
-  /** `amount` of `from` become `to`: in `from`'s slot when the whole stack is used (t570, t583), else added. */
+  /**
+   * `amount` of `from` become `to`: in `from`'s slot when the whole stack is used (t570, t583), else added. False
+   * (and nothing changed, with the full-inventory line) when part of a stack would need a slot the pack hasn't got.
+   */
   function convert(player, from, to, amount) {
     const inventory = player.getInventory();
     const slot = inventory.getSlotForItemId(from);
     const whole = inventory.getAmount(from) <= amount && inventory.getAmount(to) === 0;
+    if (!whole && inventory.getAmount(to) === 0 && common.freeSlots(player) <= 0) {
+      inventory.full();
+      return false;
+    }
     inventory.delete(from, amount);
     if (whole && slot >= 0) inventory.set(slot, new Item(to, amount));
     else inventory.add(new Item(to, amount), false);
     inventory.refreshItems();
+    return true;
   }
 
   function wrapArrows(player, arrowId) {
@@ -475,6 +488,7 @@ function register(api, common) {
         busy(player, false);
         const count = Math.min(amount, player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
         if (count <= 0) return;
+        // The cloth (one per slot) goes first, so the wrapped arrows always have room.
         player.getInventory().delete(ITEM.DAMP_CLOTH, count);
         convert(player, arrowId, unlit, count);
         common.message(player, TEXT.WRAP);
@@ -493,7 +507,7 @@ function register(api, common) {
         busy(player, false);
         const count = Math.min(amount, player.getInventory().getAmount(unlit));
         if (count <= 0) return;
-        convert(player, unlit, lit, count);
+        if (!convert(player, unlit, lit, count)) return;
         common.message(player, TEXT.LIGHT);
         common.sound(player, SFX.FIRE_LIT);
       },
@@ -501,13 +515,18 @@ function register(api, common) {
   }
 
   // ---- the bridge ------------------------------------------------------------------------------------
-  /** Ours: a bow is a wielded weapon named "...bow", not a crossbow. */
+  /**
+   * A wielded bow that fires arrows. Wiki: "Craw's bow does not work. Crossbows and bolts will not work." (Underground
+   * Pass); "A Crystal Bow cannot be used for this section." (Underground Pass (dungeon)). Ours: the other bows that
+   * fire no arrows (bow of faerdhinen, webweaver bow) are refused with them, by the same rule.
+   */
+  const ARROWLESS_BOWS = /crossbow|crystal bow|bow of faerdhinen|craw's bow|webweaver bow/;
   function wieldsBow(player) {
     const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
     const id = weapon?.getId?.() ?? -1;
     if (id <= 0) return false;
     const name = String(ItemDefinition.forId(id)?.getName?.() ?? "").toLowerCase();
-    return /bow\b/.test(name) && !/crossbow/.test(name);
+    return /bow\b/.test(name) && !ARROWLESS_BOWS.test(name);
   }
 
   /** Ours: the lit arrows must be in the ammunition slot, as the capture's were. */
@@ -519,11 +538,14 @@ function register(api, common) {
 
   function fireAtRope(player, object) {
     const at = player.getLocation();
-    if (at.getX() < 2444) return common.message(player, TEXT.WRONG_SIDE);
-    if (!wieldsBow(player)) return common.message(player, TEXT.NO_BOW);
+    // Wiki transcript: the refusals are boxes ({{tbox}}).
+    if (at.getX() < 2444) return common.mesbox(player, TEXT.WRONG_SIDE);
+    if (!wieldsBow(player)) return common.mesbox(player, TEXT.NO_BOW);
     const ammo = litAmmo(player);
-    if (ammo < 0) return common.message(player, TEXT.NO_ARROWS);
-    if (at.getX() !== TILE.FIRING[0] || at.getY() !== TILE.FIRING[1]) return common.message(player, TEXT.NO_SHOT);
+    if (ammo < 0) return common.mesbox(player, TEXT.NO_ARROWS);
+    if (at.getX() !== TILE.FIRING[0] || at.getY() !== TILE.FIRING[1]) return common.mesbox(player, TEXT.NO_SHOT);
+    // Wiki (Guide rope): the chance depends on Ranged, chart low 120, high 300 (0.64 at 25, 1 at 75).
+    const hits = rollRope(level(player, Skill.RANGED));
 
     player.getEquipment().delete(ammo, 1);
     player.getEquipment().refreshItems?.();
@@ -533,6 +555,11 @@ function register(api, common) {
     common.anim(player, SEQ.BOW);
     player.getPacketSender().sendProjectile(at.clone(), object.getLocation().clone(), 0, 60, PROJECTILE, 163 / 4, 146 / 4, null, 41, 0, 11, player);
     common.sound(player, SFX.ARROW);
+    if (!hits) {
+      // The arrow is spent; the bridge stays up.
+      run(player, [{ varbit: [BUSY, 1] }, { wait: 2 }, { msg: TEXT.MISS }, { varbit: [BUSY, 0] }]);
+      return;
+    }
     run(player, [
       { varbit: [BUSY, 1] },
       { wait: 2 },
@@ -866,6 +893,9 @@ function register(api, common) {
    * five tiles east. Wiki: 6-13 damage. Ours: the walk round the rock from the west, as captured.
    */
   function logTrap(player, searched) {
+    run(player, logTrapSteps(player, searched), { keepAnimation: true });
+  }
+  function logTrapSteps(player, searched) {
     const at = player.getLocation();
     const path = [];
     if (at.getX() < TILE.LOG_PUSH_FROM[0] && at.getY() !== 9667) path.push([at.getX(), 9667]);
@@ -887,7 +917,7 @@ function register(api, common) {
       { varbit: [BUSY, 0] },
       { run: () => hurt(player, randomInt(6, 13)) },
     );
-    run(player, steps, { keepAnimation: true });
+    return steps;
   }
 
   /** Ours: the disarm chance is the spear traps' chart (Thieving low 160, high 300); none is published. */
@@ -901,8 +931,13 @@ function register(api, common) {
           common.anim(player, SEQ.PICKPOCKET);
           common.sound(player, SFX.LOCKEDDOOR);
           const success = Math.random() < chartChance(level(player, Skill.THIEVING), 160, 300);
-          common.later(player, 2, () => {
-            if (!success) return logTrap(player, true);
+          // The two ticks are the runner's, as the spear traps' are: the player is held, and the result lands
+          // where the disarm began (a logout settles it).
+          if (!success) {
+            run(player, [{ wait: 2 }, ...logTrapSteps(player, true)], { keepAnimation: true });
+            return;
+          }
+          run(player, [{ wait: 2 }, { run: () => {
             if (common.freeSlots(player) <= 0) return common.mesbox(player, TEXT.LOG_OK_FULL, () => busy(player, false));
             const orb = objectAt(LOC.ORBS[0], TILE.LOG_TRAP);
             if (orb) hideLoc(orb, 3);
@@ -910,7 +945,7 @@ function register(api, common) {
             common.sound(player, SFX.LOCKED, 60);
             common.sound(player, SFX.PICK);
             common.mesbox(player, TEXT.LOG_OK, () => busy(player, false));
-          });
+          } }]);
         }],
         [TEXT.DISARM_NO, () => busy(player, false)],
       ]);
@@ -938,7 +973,8 @@ function register(api, common) {
   // ---- the well ----------------------------------------------------------------------------------------
   function climbWell(player) {
     if (common.stage(player) < STAGE.WELL && common.orbsDestroyed(player) < 4) {
-      for (const line of TEXT.WELL_BLOCKED) common.message(player, line);
+      // Wiki transcript: two boxes ({{tbox}}).
+      common.chain(player, TEXT.WELL_BLOCKED.map((text) => ({ text })));
       return;
     }
     run(player, [
@@ -978,7 +1014,7 @@ function register(api, common) {
     [LOC.HAND_HOLDS, (p) => climbHandHolds(p)],
     [LOC.PORTCULLIS_LEVER, (p) => pullPortcullisLever(p)],
     [LOC.PIPE, (p) => enterPipe(p)],
-    [LOC.PIPE_GRILL_END, (p) => common.message(p, TEXT.PIPE_GRILL)],
+    [LOC.PIPE_GRILL_END, (p) => common.mesbox(p, TEXT.PIPE_GRILL)],
     [LOC.SPEAR_TRAP, (p, o) => searchSpearTrap(p, o)],
     [LOC.FLAT_ROCK, (p) => searchFlatRock(p)],
     [LOC.LOG_TRAP, (p) => searchLogTrap(p)],

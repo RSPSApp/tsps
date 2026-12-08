@@ -28,14 +28,14 @@
  *
  * Wiki only (not capture-verified): Lathas's second visit and post-quest menu paths, Koftik's other variants'
  * effects, Niloof's later visits and his doll/book replacements, Klank's sale (5,000 coins), Kamen's free food
- * (the same box as Niloof's: meat pizza + meat pie, 3 slots), his food sale's tail, the disciples, Kardia
- * before her cat (the door's own words), and the cat's catspeak lines.
+ * (the same box as Niloof's: meat pizza + meat pie, 3 slots), his food sale's tail and its meat pie, bread and
+ * stew (Wiki: Kamen), the disciples (robed: one of four answers at random), Kardia before her cat (the door's
+ * own words), the cat's catspeak lines, and Lathas's "far too busy" before Biohazard (his own page).
  *
- * Ours (no capture, no Wiki): the start requirement messages; the Voice's cadence (1 in 100 per tick, fitted
- * to the capture's mean gap of ~104 ticks) and area; Kamen's sale gives a stew and a meat pie (the pictured
- * items; counts unknown) and needs 2 slots; Klank's sale hands the gauntlets over without a box; the robed
- * disciple says the Wiki's "Hi." and nothing more (the dump's answers are empty); starting Regicide from
- * Lathas's post-quest "Yes." raises Regicide's own start hook.
+ * Ours (no capture, no Wiki): the start requirement message (25 Ranged); the Voice's cadence (1 in 100 per
+ * tick, fitted to the capture's mean gap of ~104 ticks) and area (Common's PASS_BOXES); Kamen's sale needs a
+ * slot per item; Klank's sale hands the gauntlets over without a box; starting Regicide from Lathas's
+ * post-quest "Yes." raises Regicide's own start hook.
  */
 const LINES = require("./data/lines.json").lines;
 const DIARY = require("../quests/data/underground-pass-diary");
@@ -84,6 +84,8 @@ const STEP = Object.freeze({
   PALADIN_NO_ROOM: "gz5oQS", PALADIN_ROOM: "tH5Aa7", PALADIN_REFUSED: "3KurtI", PALADIN_GIVEN: "5VMTyv",
   NILOOF_FOOD_ROOM: "smCzeS", NILOOF_FOOD_NO_ROOM: "VWg2tY", NILOOF_FOOD: "PE6tP2",
   RETURN_WITHOUT: "wlcCLH", RETURN_WITH: "LpPZZl", SHOW_DOLL: "VxbW5F",
+  RETURN_DOLL_FULL: "SjUn7L", RETURN_DOLL_ROOM: "148hc0", RETURN_DOLL_REFUSED: "NNpsII", RETURN_DOLL_GIVEN: "lzsRTE",
+  RETURN_BOOK_FULL: "qasbHO", RETURN_BOOK_ROOM: "fi7Wrt", RETURN_BOOK_REFUSED: "6wKYjZ", RETURN_BOOK_GIVEN: "Ndmv27",
   LOST_DOLL: "b1tqv1", DOLL_FULL: "oYcEU2", DOLL_ROOM: "wJJOnQ", DOLL_REFUSED: "IjWCs4", DOLL_GIVEN: "mQDqE_",
   LOST_BOOK: "mubow5", BOOK_FULL: "9PH4Zg", BOOK_ROOM: "2PGLSE", BOOK_REFUSED: "SIslEp", BOOK_GIVEN: "37Ws3c",
   KLANK_NO_GAUNTLETS: "E6hoLC", KLANK_NO_ROOM: "MM1W8P", KLANK_ROOM: "5a91_T", KLANK_REFUSED: "9fBj0Y",
@@ -106,6 +108,9 @@ const KOFTIK_PAGE_ENTER = "standard-dialogue-attempting-to-enter-the-underground
 /** Koftik's own page after the quest: its staff conditions (true = "has Iban's staff") and the box that gives one. */
 const KOFTIK_PAGE = "Koftik";
 const KOFTIK_AFTER = "after-underground-pass";
+/** King Lathas's own page: his "far too busy" line, before Biohazard. */
+const LATHAS_PAGE = "King Lathas";
+const LATHAS_BUSY = "standard-dialogue";
 const KOFTIK_STAFF_STEPS = new Map([["3Fpogc", true], ["gWDyy-", false], ["fL6gBJ", true], ["U_RQve", false]]);
 const KOFTIK_GIVES_STAFF = new Set(["I9dDfC", "RcPkDh"]);
 const KLANK_ATTRIBUTE = "quest.underground_pass.klank_gauntlets";
@@ -150,6 +155,7 @@ function register(api, common) {
   const inventory = (player) => player.getInventory();
   const wearing = (player, id) => player.getEquipment?.()?.contains?.(id) === true;
   const owns = (player, id) => common.has(player, id) || wearing(player, id);
+  const carriesDollAndBook = (player) => common.has(player, ITEM.DOLL) && common.has(player, ITEM.OLD_JOURNAL);
   const coins = (player) => inventory(player).getAmount(ITEM.COINS);
   const take = (player, id, amount) => { inventory(player).delete(id, amount); };
   const give = (player, id, amount = 1) => giveReward(player, id, amount);
@@ -172,7 +178,6 @@ function register(api, common) {
     const missing = [];
     // Wiki: 25 Ranged, boostable, so the current level counts.
     if (player.getSkillManager().getCurrentLevel(Skill.RANGED) < 25) missing.push("You need a Ranged level of at least 25 to start this quest.");
-    if (!common.questComplete(player, "biohazard")) missing.push("You must complete Biohazard to start this quest.");
     return missing;
   }
   const regicideReady = (player) => level(player, Skill.AGILITY) >= 56 && level(player, Skill.CRAFTING) >= 10;
@@ -201,9 +206,9 @@ function register(api, common) {
     if (s >= STAGE.COMPLETE && otherStage(player, "song_of_the_elves") > 0) return null;
     if (s >= STAGE.DOLL) return V.NILOOF_AFTER;
     if (s >= STAGE.TEMPLE) return V.NILOOF_ENCOUNTER;
-    // Returning with the doll and book; the dump lost this section's lost-doll replacement, so without them he
-    // keeps his "again" lines (the chest gives them again: Lair).
-    if (s >= STAGE.CHEST) return common.has(player, ITEM.DOLL) && common.has(player, ITEM.OLD_JOURNAL) ? V.NILOOF_RETURN : V.NILOOF_AGAIN;
+    // Returning from the witch's house: with the doll and book he hears about them; without either he hands
+    // back what is missing (Wiki transcript, "Returning to Niloof").
+    if (s >= STAGE.CHEST) return V.NILOOF_RETURN;
     if (s >= STAGE.NILOOF) return V.NILOOF_AGAIN;
     return s >= STAGE.LAIR ? V.NILOOF : null;
   }
@@ -252,9 +257,7 @@ function register(api, common) {
       return variant && { variant };
     }
     if (spawn === NPC.MONK) {
-      if (!robed(player)) return { variant: V.DISCIPLE };
-      // The dump's robed answers are an empty random: the Wiki's "Hi." alone.
-      return { variant: V.DISCIPLE_ROBED, select: (list) => list.filter((step) => typeof step.player === "string") };
+      return { variant: robed(player) ? V.DISCIPLE_ROBED : V.DISCIPLE };
     }
     if (spawn === NPC.WITCH) {
       if (common.hasBit(player, BIT.GAVECAT)) return null; // her busy box is Lair's
@@ -287,8 +290,13 @@ function register(api, common) {
       case STEP.PALADIN_ROOM: return slots >= 7;
       case STEP.NILOOF_FOOD_ROOM: return slots >= 3;
       case STEP.NILOOF_FOOD_NO_ROOM: return slots < 3;
-      case STEP.RETURN_WITHOUT: return false; // only played with the doll and book (niloofVariant)
-      case STEP.RETURN_WITH: return true;
+      case STEP.RETURN_WITHOUT: return !carriesDollAndBook(player);
+      case STEP.RETURN_WITH: return carriesDollAndBook(player);
+      // The lost doll's box: a slot is needed only when there's no doll to give back.
+      case STEP.RETURN_DOLL_FULL: return !owns(player, ITEM.DOLL) && slots < 1;
+      case STEP.RETURN_DOLL_ROOM: return owns(player, ITEM.DOLL) || slots >= 1;
+      case STEP.RETURN_BOOK_FULL: return !owns(player, ITEM.OLD_JOURNAL) && slots < 1;
+      case STEP.RETURN_BOOK_ROOM: return owns(player, ITEM.OLD_JOURNAL) || slots >= 1;
       case STEP.LOST_DOLL: return !owns(player, ITEM.DOLL);
       case STEP.DOLL_FULL: return slots < 1;
       case STEP.DOLL_ROOM: return slots >= 1;
@@ -304,7 +312,7 @@ function register(api, common) {
       case STEP.REGICIDE_UNKNOWN: return false;
       case STEP.REGICIDE_REQS: return regicideReady(player);
       default:
-        if (STEP.KAMEN_SALE_NO_ROOM.includes(stepId)) return slots < 2;
+        if (STEP.KAMEN_SALE_NO_ROOM.includes(stepId)) return slots < KAMEN_SALE.length;
         if (STEP.KAMEN_SALE_NO_COINS.includes(stepId)) return coins(player) < KAMEN_PRICE;
         if (STEP.KAMEN_SALE_OK.includes(stepId)) return true;
         if (STEP.KAMEN_FREE_ROOM.includes(stepId)) return slots >= 3;
@@ -441,7 +449,8 @@ function register(api, common) {
   const PRAYER_POTION_2 = 141;
   const PALADIN_SUPPLIES = [[ITEM.MEAT_PIE, 2], [ITEM.STEW, 1], [ITEM.BREAD, 2], [ATTACK_POTION_2, 1], [PRAYER_POTION_2, 1]];
   const DWARF_FOOD = [[ITEM.MEAT_PIZZA, 1], [ITEM.MEAT_PIE, 2]];
-  const KAMEN_SALE = [[ITEM.STEW, 1], [ITEM.MEAT_PIE, 1]];
+  // Wiki (Kamen): "a 'dinner' of meat pie, bread, and stew" for 75 coins (28 Hitpoints in all).
+  const KAMEN_SALE = [[ITEM.STEW, 1], [ITEM.MEAT_PIE, 1], [ITEM.BREAD, 1]];
   const PALADIN_BOX = [ATTACK_POTION_2, ITEM.MEAT_PIE];
   const FOOD_BOX = [ITEM.MEAT_PIZZA, ITEM.MEAT_PIE];
   const handOut = (player, list) => list.forEach(([id, amount]) => give(player, id, amount));
@@ -470,6 +479,10 @@ function register(api, common) {
     [STEP.DOLL_REFUSED, { items: [ITEM.DOLL] }],
     [STEP.DOLL_GIVEN, { items: [ITEM.DOLL], run: (player) => { if (!owns(player, ITEM.DOLL)) give(player, ITEM.DOLL); } }],
     [STEP.BOOK_REFUSED, { items: [ITEM.OLD_JOURNAL] }],
+    [STEP.RETURN_DOLL_REFUSED, { items: [ITEM.DOLL] }],
+    [STEP.RETURN_DOLL_GIVEN, { items: [ITEM.DOLL], run: (player) => { if (!owns(player, ITEM.DOLL)) give(player, ITEM.DOLL); } }],
+    [STEP.RETURN_BOOK_REFUSED, { items: [ITEM.OLD_JOURNAL] }],
+    [STEP.RETURN_BOOK_GIVEN, { items: [ITEM.OLD_JOURNAL], run: (player) => { if (!owns(player, ITEM.OLD_JOURNAL)) give(player, ITEM.OLD_JOURNAL); } }],
     [STEP.BOOK_GIVEN, { items: [ITEM.OLD_JOURNAL], run: (player) => { if (!owns(player, ITEM.OLD_JOURNAL)) give(player, ITEM.OLD_JOURNAL); } }],
     [STEP.KLANK_REFUSED, { items: [ITEM.GAUNTLETS] }],
     [STEP.KLANK_GIVEN, { items: [ITEM.GAUNTLETS], run: (player) => {
@@ -592,6 +605,12 @@ function register(api, common) {
     if (!conversationFor(player, spawn)) return;
     if (SHARED.has(spawn) && claimedElsewhere(event)) return;
     if (spawn === LATHAS && stage(player) === STAGE.NOT_STARTED) {
+      // Before Biohazard he is too busy (Wiki: Transcript:King Lathas, "Standard dialogue").
+      if (!common.questComplete(player, "biohazard")) {
+        const contentId = npc?.getContentId?.(player) ?? spawn;
+        if (startTranscript(api, player, contentId, LATHAS_PAGE, LATHAS_BUSY, undefined, npc) !== false) event.handled = true;
+        return;
+      }
       const missing = startRequirementsMissing(player);
       if (missing.length) {
         event.handled = true;
@@ -644,12 +663,8 @@ function register(api, common) {
   }
 
   // ---- the Mysterious Voice -----------------------------------------------------------------------
-  /** The pass below West Ardougne and Iban's lair, where the capture hears it (x 2305-2491, y 9603-9915; lair z1). */
-  function inThePass(location) {
-    const x = location.getX(), y = location.getY(), z = location.getZ();
-    if (z === 0) return x >= 2300 && x <= 2500 && y >= 9580 && y <= 9950;
-    return z === 1 && x >= 2100 && x <= 2200 && y >= 4540 && y <= 4760;
-  }
+  /** The pass below West Ardougne and Iban's lair (the capture hears it at x 2305-2491, y 9603-9915; lair z1). */
+  const inThePass = (location) => common.inPass(location);
   let voices = null;
   const voiceLines = () => (voices ??= flat(steps(V.VOICE)).filter((step) => step.type === "line").map((step) => step.text));
   function voice(player) {

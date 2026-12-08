@@ -99,11 +99,16 @@ test("No. leaves it unstarted; without 25 Ranged or Biohazard he is not asked", 
   const said = await h.converse(f, () => h.talk(f, f.npc), ["I am. What's our plan?", "No."]);
   assert.ok(said.includes("PLAYER: It sounds too dangerous for me. I'd better prepare more first."));
   assert.equal(h.stage(f), 0);
-  const weak = actor(t, "lathas", 0, { ranged: 20, done: [] });
+  // Before Biohazard he is too busy (Wiki: Transcript:King Lathas, "Standard dialogue").
+  const early = actor(t, "lathas", 0, { done: [] });
+  await h.talk(early, early.npc);
+  assert.equal(h.shown(early)?.text, "Leave me citizen. I'm far too busy to talk.");
+  assert.ok(!messages(early).some((text) => /start this quest/.test(text)));
+  const weak = actor(t, "lathas", 0, { ranged: 20 });
   await h.talk(weak, weak.npc);
   assert.equal(h.shown(weak), null);
   assert.deepEqual(messages(weak).filter((text) => /start this quest/.test(text)), [
-    "You need a Ranged level of at least 25 to start this quest.", "You must complete Biohazard to start this quest."]);
+    "You need a Ranged level of at least 25 to start this quest."]);
   // Wiki: the 25 Ranged is boostable, so a boosted 20 starts the quest's talk.
   const boosted = actor(t, "lathas", 0, { ranged: 20 });
   boosted.player.getSkillManager().setCurrentLevel(Skill.RANGED, 25, false);
@@ -409,6 +414,7 @@ test("Refusing Kamen's brew, 'Okay then.' to his meal is the food sale, not the 
   assert.equal(count(f, 995), 25);
   assert.equal(count(f, ITEM.STEW), 1);
   assert.equal(count(f, ITEM.MEAT_PIE), 1);
+  assert.equal(count(f, ITEM.BREAD), 1, "Wiki (Kamen): meat pie, bread and stew");
 
   const no = actor(t, "kamen", 7, { bits: 1 << BIT.DWARF_FOOD });
   const refused = await h.converse(no, () => h.talk(no, no.npc), ["No thanks.", "No thanks."]);
@@ -454,4 +460,52 @@ test("Koftik outside after the quest: his own page's lines; a lost Iban's staff 
   assert.equal(count(lost, BROKEN), 1);
   assert.equal(count(lost, STAFF), 0);
   await until(lost, "Thanks Koftik.");
+});
+
+// ---- review fixes (#7490) ------------------------------------------------------------------------------------------
+test("A robed player's 'Hi.' gets one of the disciples' four answers (Wiki transcript)", async (t) => {
+  const ROBE_TOP = 1035, ROBE_BOTTOM = 1033;
+  const answers = ["Iban is our father, our guide. Soon he will rule all life.", "Som Molica Aniul Demonte.",
+    "Hail the great one, my lord Iban. I die for you again and again.", "Succumb to the might of Iban, the ruler of this world."];
+  const f = actor(t, "lair", 7, { spawn: 9220 });
+  for (const id of [ROBE_TOP, ROBE_BOTTOM]) {
+    const slot = core.ItemDefinition.forId(id).getEquipmentType?.()?.getSlot?.();
+    f.player.getEquipment().setItem(slot ?? (id === ROBE_TOP ? core.Equipment.BODY_SLOT : core.Equipment.LEG_SLOT), new core.Item(id, 1));
+  }
+  const said = await h.converse(f, () => h.talk(f, f.npc));
+  assert.equal(said[0], "PLAYER: Hi.");
+  assert.ok(said.slice(1).some((line) => answers.some((text) => line.endsWith(text))), JSON.stringify(said));
+});
+
+test("Niloof at stage 8 without the doll hands it and the book back (Wiki transcript, 'Returning to Niloof')", async (t) => {
+  const DOLL = 1492, JOURNAL = 1494;
+  const f = actor(t, "niloof", 8);
+  const said = await h.converse(f, () => h.talk(f, f.npc));
+  assert.ok(said.includes("PLAYER: I found a strange doll, but I've lost it."), JSON.stringify(said));
+  assert.equal(count(f, DOLL), 1);
+  assert.equal(count(f, JOURNAL), 1);
+
+  // With both, he hears about the doll and gives nothing.
+  const g = actor(t, "niloof", 8);
+  g.player.getInventory().add(new core.Item(DOLL, 1), false);
+  g.player.getInventory().add(new core.Item(JOURNAL, 1), false);
+  const shown = await h.converse(g, () => h.talk(g, g.npc));
+  assert.ok(shown.includes("PLAYER: Niloof, I found the witch's house."), JSON.stringify(shown));
+  assert.equal(count(g, DOLL), 1);
+  assert.equal(count(g, JOURNAL), 1);
+});
+
+test("The Mysterious Voice keeps to the pass: none in the Stronghold Slayer Cave north of it", async (t) => {
+  const f = actor(t, "bridge", 3, { spawn: null });
+  const random = Math.random;
+  Math.random = () => 0;
+  t.after(() => { Math.random = random; });
+  f.player.setLocation(new core.Location(2431, 9806, 0));
+  f.messages.length = 0;
+  require("../dist/game/model/areas/AreaManager").AreaManager.process(f.player);
+  assert.deepEqual(f.messages.filter((m) => m.type !== undefined), []);
+  const { inPass } = require("../plugins/quests/undergroundpass/Common.UndergroundPass");
+  assert.equal(inPass(new core.Location(2431, 9806, 0)), false);
+  assert.equal(inPass(new core.Location(2448, 9716, 0)), true);
+  assert.equal(inPass(new core.Location(2336, 9794, 0)), true, "the lower lair");
 });

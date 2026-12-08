@@ -196,6 +196,21 @@ function migrateLegacy(oldStage, oldBits) {
   return { stage, bits: bits | 0 };
 }
 
+/**
+ * The pass's ground, [x1, x2, y1, y2, z]: the upper pass and the maze (x 2370-2500, y 9550-9730; the quest's own tiles
+ * run y 9559-9725, and north of it lies the Stronghold Slayer Cave), the lower lair west of them (x 2300-2369,
+ * y 9581-9950, clear of Song of the Elves' area at y 9570-9580) and Iban's lair (plane 1). The Area and the
+ * Mysterious Voice both use it.
+ */
+const PASS_BOXES = Object.freeze([
+  [2370, 2500, 9550, 9730, 0], [2300, 2369, 9581, 9950, 0], [2100, 2200, 4540, 4760, 1],
+]);
+/** Whether a location is in the pass (PASS_BOXES). */
+function inPass(location) {
+  const x = location.getX(), y = location.getY(), z = location.getZ();
+  return PASS_BOXES.some(([x1, x2, y1, y2, plane]) => z === plane && x >= x1 && x <= x2 && y >= y1 && y <= y2);
+}
+
 function createCommon(api) {
   const {
     DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, NpcDialogue,
@@ -337,11 +352,10 @@ function createCommon(api) {
   }
   /**
    * The pass as one Area, so its per-tick checks (the Mysterious Voice, the traps underfoot) run only for players
-   * in it: the upper pass and the maze (x 2370-2500, y 9550-9950), the lower lair west of them (x 2300-2369,
-   * y 9581-9950, clear of Song of the Elves' area at y 9570-9580) and Iban's lair (plane 1). Areas run after
-   * movement, as the process hook did.
+   * in it: PASS_BOXES. Areas run after movement, as the process hook did.
    */
   const passTicks = [];
+  const aggressionRules = [];
   const { Area, Boundary } = api.core;
   if (Area && Boundary && typeof api.registerArea === "function") {
     class PassArea extends Area {
@@ -350,13 +364,17 @@ function createCommon(api) {
         const player = actor.getAsPlayer();
         for (const fn of passTicks) fn(player);
       }
+      /** False keeps an NPC off a player (onPassAggression); null leaves the definition's own rule. */
+      npcAggression(player, npc) {
+        return aggressionRules.some((fn) => fn(player, npc) === false) ? false : null;
+      }
     }
-    api.registerArea(new PassArea([
-      new Boundary(2370, 2500, 9550, 9950, 0), new Boundary(2300, 2369, 9581, 9950, 0), new Boundary(2100, 2200, 4540, 4760, 1),
-    ]));
+    api.registerArea(new PassArea(PASS_BOXES.map(([x1, x2, y1, y2, z]) => new Boundary(x1, x2, y1, y2, z))));
   }
   /** Runs fn(player) each tick for every player in the pass. */
   const onPassTick = (fn) => passTicks.push(fn);
+  /** fn(player, npc) returning false keeps that NPC from aggressing the player in the pass. */
+  const onPassAggression = (fn) => aggressionRules.push(fn);
 
   /** A world change undone on the world's clock: it runs whether or not the player is still logged in. */
   function worldLater(ticks, fn) {
@@ -412,11 +430,11 @@ function createCommon(api) {
     quest: () => quest,
     stage, advance, bits, hasBit, setBit, koftik, sendBits, orbsDestroyed, badgesThrown, dollElements, login,
     has, freeSlots, replaceInSlot, play, chain, mesbox, itemBox, doubleBox, menu, closeChat,
-    later, worldLater, onPassTick, anim, gfx, sound, message, moveTo, fade, minimap, questComplete, inheritCombat, SHOWN_FORM,
+    later, worldLater, onPassTick, onPassAggression, inPass, anim, gfx, sound, message, moveTo, fade, minimap, questComplete, inheritCombat, SHOWN_FORM,
   };
 }
 
 module.exports = {
   createCommon, PAGE, KEY, VARP, VARP_BITS, STAGE, BIT, NPC, ITEM, SOUND, FADE,
-  BITS_ATTRIBUTE, SCHEMA_ATTRIBUTE, LEGACY_BITS_ATTRIBUTE, koftikBitsFor, migrateLegacy,
+  BITS_ATTRIBUTE, SCHEMA_ATTRIBUTE, LEGACY_BITS_ATTRIBUTE, koftikBitsFor, migrateLegacy, PASS_BOXES, inPass,
 };

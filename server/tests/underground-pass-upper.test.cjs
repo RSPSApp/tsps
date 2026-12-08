@@ -60,6 +60,7 @@ function step(f, count = 1) {
 const ticks = (f, count) => { for (let i = 0; i < count; i++) step(f); };
 const bitOn = (f, bit) => ((Number(f.player.getAttribute(BITS_ATTRIBUTE)) >>> bit) & 1) === 1;
 const texts = (f) => f.messages.map((entry) => entry.text);
+const boxes = (f) => H.callsNamed(f, "sendString").filter((call) => call.args[1] === ((229 << 16) | 3)).map((call) => call.args[0]);
 const count = (f, id) => f.player.getInventory().getAmount(id);
 const at = (f) => H.xy(f.player.getLocation());
 const hp = (f) => f.player.getHitpoints();
@@ -157,7 +158,7 @@ test("the abandoned equipment: none before Koftik, then the count prompt and the
   const early = player(t, { stage: STAGE.STARTED, at: [2452, 9716, 0] });
   await click(early, LOC.EQUIPMENT, [2452, 9715]);
   ticks(early, 2);
-  assert.ok(texts(early).includes(TEXT.CLOTH_NO_REASON));
+  assert.ok(boxes(early).includes(TEXT.CLOTH_NO_REASON));
 
   const f = player(t, { at: [2452, 9716, 0] });
   await click(f, LOC.EQUIPMENT, [2452, 9715]);
@@ -212,6 +213,7 @@ test("cloth on arrows makes unlit fire arrows in the arrows' slot; a fire lights
 // ---- the bridge -----------------------------------------------------------------------------------------------
 
 test("a lit fire arrow at the guide rope drops the bridge: stage 3, Koftik at the grid (t605-642)", async (t) => {
+  withRandom(t, 0); // the hit (Wiki: Guide rope, Ranged chart)
   const f = player(t, { at: [2446, 9721, 0], worn: [841] });
   f.player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(ITEM.STEEL_LIT, 5));
   f.player.setAttribute(BITS_ATTRIBUTE, (1 << BIT.KOFTIK_GRID));
@@ -238,17 +240,17 @@ test("the guide rope's refusals: the other side, no bow, no fire arrows (Wiki)",
   const west = player(t, { at: [2441, 9716, 0], stage: STAGE.BRIDGE });
   await click(west, LOC.GUIDE_ROPE, [2443, 9718]);
   ticks(west, 3);
-  assert.ok(texts(west).includes(TEXT.WRONG_SIDE));
+  assert.ok(boxes(west).includes(TEXT.WRONG_SIDE));
 
   const bowless = player(t, { at: [2446, 9721, 0] });
   await click(bowless, LOC.GUIDE_ROPE, [2443, 9718]);
   ticks(bowless, 3);
-  assert.ok(texts(bowless).includes(TEXT.NO_BOW));
+  assert.ok(boxes(bowless).includes(TEXT.NO_BOW));
 
   const arrowless = player(t, { at: [2446, 9721, 0], worn: [841] });
   await click(arrowless, LOC.GUIDE_ROPE, [2443, 9718]);
   ticks(arrowless, 3);
-  assert.ok(texts(arrowless).includes(TEXT.NO_ARROWS));
+  assert.ok(boxes(arrowless).includes(TEXT.NO_ARROWS));
 });
 
 // ---- tablets and the journal ------------------------------------------------------------------------------------
@@ -378,7 +380,7 @@ test("the pipe warns, asks, and on Yes takes the player through for 3 Agility XP
   const g = player(t, { at: [2451, 9693, 0], stage: STAGE.BRIDGE });
   await click(g, LOC.PIPE_GRILL_END, [2451, 9692]);
   ticks(g, 2);
-  assert.ok(texts(g).includes(TEXT.PIPE_GRILL));
+  assert.ok(boxes(g).includes(TEXT.PIPE_GRILL));
 });
 
 // ---- spear traps and flat rocks ----------------------------------------------------------------------------------------
@@ -511,7 +513,11 @@ test("the well: refused while an orb shines; after four, stage 4 and the caverns
   const f = player(t, { at: [2417, 9673, 0], stage: STAGE.BRIDGE });
   await click(f, LOC.WELL, [2416, 9674]);
   ticks(f, 2);
-  assert.deepEqual(texts(f).filter((x) => TEXT.WELL_BLOCKED.includes(x)), TEXT.WELL_BLOCKED);
+  // Wiki transcript: two boxes, one after the other.
+  assert.equal(H.shown(f)?.text, TEXT.WELL_BLOCKED[0]);
+  await H.continueLine(f);
+  assert.equal(H.shown(f)?.text, TEXT.WELL_BLOCKED[1]);
+  assert.ok(!texts(f).some((x) => TEXT.WELL_BLOCKED.includes(x)), "boxes, not chat lines");
   assert.equal(upass().getStage(f.player), STAGE.BRIDGE);
 
   const orbs = BIT.ORB.reduce((m, bit) => m | (1 << bit), 0) | (1 << BIT.KOFTIK_MAZE);
@@ -555,7 +561,7 @@ test("Wiki branches: equipment with a full pack, log trap disarmed with a full p
   const f = player(t, { at: [2452, 9716, 0], items: full });
   await click(f, LOC.EQUIPMENT, [2452, 9715]);
   ticks(f, 2);
-  assert.ok(texts(f).includes(TEXT.CLOTH_FULL));
+  assert.ok(boxes(f).includes(TEXT.CLOTH_FULL));
 
   withRandom(t, 0);
   const g = player(t, { at: [2383, 9668, 0], stage: STAGE.BRIDGE, items: full });
@@ -596,4 +602,66 @@ test("no Orb of light lies on the ground: the orbs are the caveorb locs (capture
   for (const [id, x, y] of [[1493, 2417, 9673], [960, 2435, 9726], [1480, 2443, 9653], [1480, 2448, 9639]]) {
     assert.ok(spawns.some((entry) => entry.id === id && entry.location.x === x && entry.location.y === y), `${id} at ${x},${y}`);
   }
+});
+
+// ---- review fixes (#7490) ------------------------------------------------------------------------------------------
+const { chartChance } = require("../plugins/quests/undergroundpass/Upper.UndergroundPass");
+
+test("the guide rope's chance is the Wiki chart (low 120, high 300): 0.64 at 25 Ranged, certain at 75", () => {
+  assert.equal(chartChance(25, 120, 300), 0.64453125);
+  assert.equal(chartChance(75, 120, 300), 1);
+  assert.ok(chartChance(74, 120, 300) < 1);
+});
+
+test("a missed guide rope spends the arrow and leaves the bridge up (Wiki: Guide rope)", async (t) => {
+  withRandom(t, 0.999);
+  const f = player(t, { at: [2446, 9721, 0], worn: [841] });
+  f.player.getSkillManager().setCurrentLevel(core.Skill.RANGED, 1, false);
+  f.player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(ITEM.STEEL_LIT, 5));
+  const before = upass().getStage(f.player);
+  await click(f, LOC.GUIDE_ROPE, [2443, 9718]);
+  ticks(f, 6);
+  assert.ok(texts(f).includes(TEXT.FIRE[0]));
+  assert.ok(texts(f).includes(TEXT.MISS));
+  assert.ok(!texts(f).includes(TEXT.FIRE[1]));
+  assert.equal(f.player.getEquipment().getAmount?.(ITEM.STEEL_LIT) ?? f.player.getEquipment().getItems()[core.Equipment.AMMUNITION_SLOT].getAmount(), 4);
+  assert.equal(upass().getStage(f.player), before);
+  assert.ok(before < STAGE.BRIDGE);
+  assert.deepEqual(at(f), [2446, 9721, 0]);
+});
+
+test("bows that fire no arrows are refused at the guide rope: crystal bow, Craw's bow (Wiki)", async (t) => {
+  const names = (id) => String(core.ItemDefinition.forId(id)?.getName?.() ?? "");
+  for (const id of [4212, 22550]) {
+    assert.match(names(id).toLowerCase(), /crystal bow|craw's bow/);
+    const f = player(t, { at: [2446, 9721, 0], worn: [id] });
+    f.player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(ITEM.STEEL_LIT, 5));
+    await click(f, LOC.GUIDE_ROPE, [2443, 9718]);
+    ticks(f, 3);
+    assert.ok(boxes(f).includes(TEXT.NO_BOW), names(id));
+  }
+});
+
+test("lighting part of a stack with a full pack keeps every arrow (refused, nothing lit)", async (t) => {
+  const f = player(t, { at: [2451, 9716, 0], items: [[ITEM.STEEL_UNLIT, 10], ITEM.TINDERBOX, ...Array.from({ length: 26 }, () => 1511)] });
+  const inventory = f.player.getInventory();
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: inventory.getSlotForItemId(ITEM.TINDERBOX), itemId: ITEM.TINDERBOX, target: { kind: "inventory", slot: inventory.getSlotForItemId(ITEM.STEEL_UNLIT) } }]);
+  step(f);
+  f.player.getCreationMenu().execute(ITEM.STEEL_LIT, 5);
+  step(f);
+  assert.equal(count(f, ITEM.STEEL_UNLIT), 10);
+  assert.equal(count(f, ITEM.STEEL_LIT), 0);
+  assert.ok(!texts(f).includes(TEXT.LIGHT));
+});
+
+test("the log trap's disarm holds the player through its two ticks (the runner's wait)", async (t) => {
+  withRandom(t, 0.999); // a failed disarm
+  const g = player(t, { at: [2383, 9668, 0], stage: STAGE.BRIDGE });
+  await click(g, LOC.LOG_TRAP, [2382, 9668]);
+  ticks(g, 1);
+  await H.continueLine(g);
+  await choose(g, TEXT.DISARM_YES);
+  await g.connection.dispatch([{ type: "move", worldX: 2390, worldY: 9668, modifierFlags: 0, run: false }]);
+  ticks(g, 1);
+  assert.deepEqual(at(g), [2383, 9668, 0], "held while the disarm is tried");
 });

@@ -103,6 +103,7 @@ function bind(registry) {
   api.onCustomEvent("farming:roots", onRoots);
   api.onCustomEvent("agility:obstacle", onAgilityObstacle);
   api.onCustomEvent("rogues-den:lobby-safe-cracked", onWallSafe);
+  api.onCustomEvent("rogues-den:maze-safe-cracked", onWallSafe);
   api.onCustomEvent("shop:purchase", onShopPurchase);
 }
 

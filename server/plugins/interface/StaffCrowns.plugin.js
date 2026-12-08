@@ -1,60 +1,66 @@
-/**
- * The icon before a player's name in chat: a staff crown from their rights, else their account's
- * icon (an Ironman's helmet), which content answers through "account:chat-icon" { player, icon }.
- * A staff crown wins, as in OSRS. "account:refresh-chat-icons" { player } recomputes it when
- * either changes.
- */
-const PLAYER_MODERATOR_CROWN = 0;
-const JAGEX_MODERATOR_CROWN = 1;
+/** Rank crowns take precedence over account-mode icons. Both login and live rank changes
+ * resolve appearance from the rank catalog; permission levels never choose custom crowns. */
+const path = require("node:path");
+const Assets = require("../tools/cache-editor/Assets.CacheEditor.cjs");
+const ROOT = path.resolve(__dirname, "../..");
+const STAFF_ICONS = new Map([[1, 0], [2, 1], [3, 1], [4, 1]]);
 
-let core;
-let pluginApi;
-let crownsByRightsId = new Map();
-
-function crownsFor(player) {
-  return crownsByRightsId.get(player.getRights?.().getId?.()) ?? [];
+function crownsFor(api, player) {
+  if (api.core.PlayerRanks && player.getRankId) {
+    const crown = api.core.PlayerRanks.resolve(player.getRankId()).crown;
+    if (crown) return [crown.kind === "sprite" ? Assets.crownFrame(api.core.PlayerRanks.all(), crown.id) : crown.id];
+    return [];
+  }
+  const icon = STAFF_ICONS.get(player.getRights?.().getId?.());
+  return icon === undefined ? [] : [icon];
 }
 
-function pushIcons(player) {
-  if (typeof core?.encodePluginMessage !== "function") return;
+function pushIcons(api, player) {
+  if (typeof api.core.encodePluginMessage !== "function") return;
   try {
     player.getSession?.()?.sendClientPacket?.(
-      core.encodePluginMessage("account:chat-icons", {
+      api.core.encodePluginMessage("account:chat-icons", {
         chatIcons: [...(player.getChatIcons?.() ?? [])],
       }),
     );
   } catch {
-    // ignore disconnected/bot sessions
+    // Disconnected and bot sessions have no live client to refresh.
   }
 }
 
-function applyChatIcons({ player }, { pushLive = false } = {}) {
-  const crowns = crownsFor(player);
-  if (crowns.length) {
-    player.setChatIcons(crowns);
-    if (pushLive) pushIcons(player);
-    return;
+function applyChatIcons(api, { player }, pushLive = false) {
+  const crowns = crownsFor(api, player);
+  if (crowns.length) player.setChatIcons(crowns);
+  else {
+    const request = { player, icon: null };
+    api.emitCustomEvent("account:chat-icon", request);
+    player.setChatIcons(Number.isInteger(request.icon) ? [request.icon] : []);
   }
-  const request = { player, icon: null };
-  pluginApi.emitCustomEvent("account:chat-icon", request);
-  player.setChatIcons(Number.isInteger(request.icon) ? [request.icon] : []);
-  if (pushLive) pushIcons(player);
+  if (pushLive) pushIcons(api, player);
 }
+
+function login(api, customModIcons, event) {
+  if (api.core.PlayerRanks && event.player.getSession?.()) {
+    event.player.getPacketSender().sendContentData("server", [{ key: "customModIcons", rows: customModIcons }]);
+  }
+  applyChatIcons(api, event);
+}
+
+/** Validate before attaching hooks, so a broken catalog cannot leave a half-working plugin. */
+function crownData(api) {
+  if (!api.core.PlayerRanks) return [];
+  const rows = Assets.customModIcons(ROOT, api.core.PlayerRanks.all());
+  if (api.core.encodeContentData("server", [{ key: "customModIcons", rows }]).length > 65535) throw new Error("Rank crown sprites exceed the client transport budget");
+  return rows;
+}
+
+function refresh(api, event) { applyChatIcons(api, event, true); }
 
 module.exports = {
   name: "StaffCrowns",
-  description: "Shows the right chat icon before a player's name: a moderator or admin crown from their rights, else the Ironman icon.",
+  description: "Shows rank crowns or account-mode icons before player names.",
   register(api) {
-    core = api.core;
-    pluginApi = api;
-    const { PlayerRights } = core;
-    crownsByRightsId = new Map([
-      [PlayerRights.MODERATOR.getId(), [PLAYER_MODERATOR_CROWN]],
-      [PlayerRights.ADMINISTRATOR.getId(), [JAGEX_MODERATOR_CROWN]],
-      [PlayerRights.OWNER.getId(), [JAGEX_MODERATOR_CROWN]],
-      [PlayerRights.DEVELOPER.getId(), [JAGEX_MODERATOR_CROWN]],
-    ]);
-    api.onPlayerLogin((evt) => applyChatIcons(evt, { pushLive: false }));
-    api.onCustomEvent("account:refresh-chat-icons", (evt) => applyChatIcons(evt, { pushLive: true }));
+    api.onPlayerLogin(login.bind(null, api, crownData(api)));
+    api.onCustomEvent("account:refresh-chat-icons", refresh.bind(null, api));
   },
 };

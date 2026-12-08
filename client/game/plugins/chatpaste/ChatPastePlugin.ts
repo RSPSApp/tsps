@@ -7,7 +7,7 @@ import type { OsrsClient } from "../../OsrsClient";
 export const MAX_PASTE_LENGTH = 80;
 
 type PasteTarget = Pick<EventTarget, "addEventListener" | "removeEventListener">;
-type PasteInput = Pick<InputManager, "addInputFilter" | "enqueueTypedChar"> & Partial<Pick<InputManager, "keyRemapper">>;
+type PasteInput = Pick<InputManager, "addInputFilter" | "enqueueTypedChar"> & Partial<Pick<InputManager, "activeKeyRemapper">>;
 
 /** Whether a key event is the paste shortcut: Ctrl+V, or Cmd+V on a Mac. */
 export function isPasteShortcut(event: Pick<KeyboardEvent, "ctrlKey" | "metaKey" | "altKey" | "code" | "key">): boolean {
@@ -73,7 +73,7 @@ export class ChatPastePlugin extends Plugin {
         event.preventDefault();
         // WASD camera's locked chat line ("Press Enter to Chat..."): typed keys don't reach it, nor
         // does a paste. A search or prompt that takes text isn't blocked, so a paste still goes there.
-        if (this.input.keyRemapper?.isChatInputBlocked()) return;
+        if (this.input.activeKeyRemapper?.()?.isChatInputBlocked()) return;
         for (const char of text) this.input.enqueueTypedChar(char.charCodeAt(0));
     }
 }

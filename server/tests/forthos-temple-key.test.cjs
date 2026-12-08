@@ -20,7 +20,9 @@ before(async () => {
   GameConstants.setWorldProfile("league");
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
+  core.ObjectDefinition.init();
   core.RegionManager.init();
+  core.RegionManager.loadMapFiles(1810, 9955);
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -52,19 +54,27 @@ function character(t, at = [1799, 9951, 0]) {
     PM.emitPlayerLogout({ player, username: player.getUsername() });
     player.setRegistered(false);
     core.TaskManager.cancelTasks(player.getIndex());
+    core.TaskManager.cancelTasks(player);
   });
-  return { player, connection, messages };
+  return { player, connection, messages, t };
 }
 
 async function send(f, packet) {
   await f.connection.dispatch([packet]);
   f.connection.processTurnPackets();
-  core.TaskManager.process();
+  for (let i = 0; i < 10; i++) {
+    core.World.processCycle++;
+    core.TaskManager.processWalkTo(f.player.getIndex());
+    f.player.getMovementQueue().process();
+    core.TaskManager.process();
+    f.player.setNeedsPlacement(false);
+  }
 }
 
 /** Talks to Olbertus and plays the transcript, picking each menu's option by its text, in order. */
 async function talkOlbertus(f, picks) {
   const npc = core.NPC.create(core.CacheDefinitions.getNpcId("hosdun_olbertus_corrupted"), f.player.getLocation().clone());
+  core.World.getNpcs().add(npc);f.t.after(()=>core.World.getNpcs().remove(npc));
   PM.emitNpcInteraction({ player: f.player, npc, npcId: npc.getContentId(f.player), action: "Talk-to", clickType: 1, handled: false });
   const options = () => core.MultiChatboxPrompt.getPending(f.player)?.options ?? [];
   const lines = [];
@@ -91,14 +101,16 @@ test("Olbertus trades the coin for five dragonstones, once, and gives it again w
   const f = character(t);
   const inventory = f.player.getInventory();
   inventory.add(new core.Item(core.ItemIdentifiers.DRAGONSTONE, 4), false);
-  await talkOlbertus(f, ["I don't want it, I have something better."]);
+  let refusal=await talkOlbertus(f, ["I don't want it, I have something better."]);
+  if (!refusal.some(line=>line.includes("five dragonstones"))) refusal=await talkOlbertus(f,["I don't want it, I have something better."]);
+  assert.ok(refusal.some(line=>line.includes("five dragonstones")),JSON.stringify(refusal));
   assert.equal(inventory.getAmount(COIN()), 0, "four stones buy nothing");
   assert.equal(inventory.getAmount(core.ItemIdentifiers.DRAGONSTONE), 4);
   inventory.add(new core.Item(core.ItemIdentifiers.DRAGONSTONE, 1), false);
   await talkOlbertus(f, ["I don't want it, I have something better.", "No, don't give him your dragonstones."]);
   assert.equal(inventory.getAmount(COIN()), 0, "declined");
   const played = await talkOlbertus(f, ["I don't want it, I have something better.", "Yes, give him your dragonstones."]);
-  console.log("LINES", JSON.stringify(played));
+  assert.ok(played.some(line=>line.includes("dragonstone")), JSON.stringify(played));
   assert.equal(inventory.getAmount(core.ItemIdentifiers.DRAGONSTONE), 0);
   assert.equal(inventory.getAmount(COIN()), 1);
   inventory.delete(COIN(), 1);
@@ -112,9 +124,9 @@ test("the coin opens the Stone Relief for good, and bones on the burner raise th
   const f = character(t);
   const inventory = f.player.getInventory();
   const useId = (id, objectName, objectId, x, y) => {
-    const object = new core.GameObject(objectId, new core.Location(x, y, 0), 10, 0, null);
-    core.ObjectManager.register(object, true);
-    t.after(() => core.ObjectManager.deregister(object, true));
+    const existing=core.MapObjects.getObjectsAt(new core.Location(x,y,0),null).find(o=>o.getId()===objectId);
+    const object = existing ?? new core.GameObject(objectId, new core.Location(x, y, 0), 10, 0, null);
+    if (!existing) { core.ObjectManager.register(object, true); t.after(() => core.ObjectManager.deregister(object, true)); }
     const item = inventory.getItems().find((i) => i?.getId() === id);
     return PM.emitItemOnObject({ player: f.player, object, objectId, item, itemId: item.getId(), slot: inventory.getItems().indexOf(item), location: object.getLocation(), handled: false });
   };
@@ -145,4 +157,105 @@ test("the coin opens the Stone Relief for good, and bones on the burner raise th
   const query = { player: f.player, ids: [] };
   PM.emitCustomEvent("league:completed-tasks", query);
   assert.ok(query.ids.includes("obtain-the-temple-key"));
+});
+
+
+function atObject(f, x, y, name) {
+  return core.MapObjects.getObjectsAt(new core.Location(x, y, 0), null).find(object =>
+    core.ObjectDefinition.forPlayer(object.getId(), f.player)?.getName?.() === name);
+}
+async function offerAtBurner(f, itemId) {
+  const object = atObject(f, 1810, 9951, "Sacred Bone Burner");
+  assert.ok(object, "the real mapped burner exists");
+  const inventory = f.player.getInventory();
+  await send(f, { type: "item_on_object", objectId: object.getId(), x: 1810, y: 9951,
+    itemId, slot: inventory.getSlotForItemId(itemId), widgetId: 149 << 16 });
+}
+function highPrayer(player) {
+  player.getSkillManager().setMaxLevels(core.Skill.PRAYER,99,false).setCurrentLevels(core.Skill.PRAYER,99,false);
+}
+
+test("native Relief and Passage reach the chamber and return, and a burner offering is reachable", async t => {
+  const f = character(t, [1810,9960,0]);
+  const inv = f.player.getInventory();
+  inv.add(new core.Item(COIN(),1),false);
+  const relief = atObject(f,1809,9959,"Stone Relief");
+  assert.ok(relief);
+  await send(f,{type:"item_on_object",objectId:relief.getId(),x:1809,y:9959,itemId:COIN(),slot:0,widgetId:149<<16});
+  await send(f,{type:"object_option",id:relief.getId(),x:1809,y:9959,action:"Travel"});
+  assert.deepEqual([f.player.getLocation().getX(),f.player.getLocation().getY()],[1810,9954]);
+  highPrayer(f.player);
+  f.player.setAttribute("forthos:faith",199);
+  inv.add(new core.Item(core.ItemIdentifiers.DRAGON_BONES,1),false);
+  await offerAtBurner(f,core.ItemIdentifiers.DRAGON_BONES);
+  assert.equal(f.player.getAttribute("forthos:faith"),200,"the real route reaches the burner");
+  const passage=atObject(f,1810,9955,"Passage");
+  assert.ok(passage);
+  await send(f,{type:"object_option",id:passage.getId(),x:1810,y:9955,action:"Travel"});
+  assert.deepEqual([f.player.getLocation().getX(),f.player.getLocation().getY()],[1810,9960]);
+});
+
+test("burner always consumes the offered bone, reports the new faith tier and stops after relocation", async t => {
+  const f=character(t,[1810,9954,0]); highPrayer(f.player);
+  f.player.setAttribute("forthos:faith",199);
+  const slots=[core.Equipment.HEAD_SLOT,core.Equipment.BODY_SLOT,core.Equipment.LEG_SLOT,core.Equipment.FEET_SLOT];
+  const pieces=require("../plugins/skills/data/bone-altars.json").zealot.pieces;
+  pieces.forEach((name,i)=>f.player.getEquipment().setItem(slots[i],new core.Item(itemId(name),1)));
+  t.mock.method(Math,"random",()=>0);
+  const messages=[];
+  const sender=f.player.getPacketSender();const original=sender.sendTypedMessage.bind(sender);
+  t.mock.method(sender,"sendTypedMessage",(type,text,...rest)=>{messages.push(text);return original(type,text,...rest);});
+  f.player.getInventory().add(new core.Item(core.ItemIdentifiers.DRAGON_BONES,1),false);
+  await offerAtBurner(f,core.ItemIdentifiers.DRAGON_BONES);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.DRAGON_BONES),0,"even a winning robe roll cannot save a bone");
+  assert.equal(f.player.getAttribute("forthos:faith"),200);
+  assert.ok(messages.includes("The shrine is hot to the touch as it swells with Ralos' power."));
+  f.player.setAttribute("forthos:faith",120);messages.length=0;
+  f.player.getInventory().add(new core.Item(core.ItemIdentifiers.BONES,1),false);
+  await offerAtBurner(f,core.ItemIdentifiers.BONES);
+  assert.equal(f.player.getAttribute("forthos:faith"),120,"ordinary bones do not gain faith");
+  assert.ok(!messages.some(text=>text?.includes("shrine")),"ordinary bones show no faith-tier message");
+  f.player.getInventory().add(new core.Item(core.ItemIdentifiers.DRAGON_BONES,10),false);
+  await offerAtBurner(f,core.ItemIdentifiers.DRAGON_BONES);
+  const faith=f.player.getAttribute("forthos:faith"), bones=f.player.getInventory().getAmount(core.ItemIdentifiers.DRAGON_BONES);
+  f.player.setAttribute("league:areas",[20]);
+  f.player.moveTo(new core.Location(1640,3670,0));
+  assert.deepEqual([f.player.getLocation().getX(),f.player.getLocation().getY()],[1640,3670]);
+  for(let i=0;i<30;i++){core.World.processCycle++;core.TaskManager.process();}
+  assert.equal(f.player.getAttribute("forthos:faith"),faith,`teleport relocation ends the loop at ${f.player.getLocation().getX()},${f.player.getLocation().getY()}`);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.DRAGON_BONES),bones);
+});
+
+test("telegrab transfers count only after the key enters the inventory", t => {
+  const f=character(t,[1810,9954,0]);const key=itemId("hosdun_temple_key");
+  const pile=core.ItemOnGroundManager.registerLocation(f.player,new core.Item(key,1),new core.Location(1810,9951,0));
+  t.after(()=>{if(core.World.getItems().includes(pile))core.ItemOnGroundManager.deregister(pile);});
+  assert.equal(core.ItemOnGroundManager.transferToInventory(f.player,pile,"telegrab"),1);
+  assert.equal(f.player.getInventory().getAmount(key),1);
+  assert.equal(f.player.getAttribute("forthos:temple-key-received"),1);
+  const query={player:f.player,ids:[]};PM.emitCustomEvent("league:completed-tasks",query);
+  assert.ok(query.ids.includes("obtain-the-temple-key"));
+});
+
+test("Aimeri's actual lost-key transcript gives one key and hides the option while owned", async t => {
+  const f=character(t,[1842,9919,0]);f.player.setAttribute("forthos:temple-key-received",1);
+  const npc=core.NPC.create(core.NpcIdentifiers.BROTHER_AIMERI_2,f.player.getLocation().clone());
+  core.World.getNpcs().add(npc);t.after(()=>core.World.getNpcs().remove(npc));
+  f.player.setAttribute("in-search-of-knowledge:aimeri-fed",5);
+  const talk=()=>PM.emitNpcInteraction({player:f.player,npc,npcId:core.NpcIdentifiers.BROTHER_AIMERI_2,definition:npc.getDefinition(),action:"Talk-to",clickType:1,handled:false});
+  const menu=()=>{
+    const manager=f.player.getDialogueManager();
+    for(let i=0;i<20&&!core.MultiChatboxPrompt.getPending(f.player)&&manager.getCurrent();i++) manager.advance();
+    return core.MultiChatboxPrompt.getPending(f.player)?.options??[];
+  };
+  talk();let options=menu();const index=options.indexOf("Ask about the Temple Key");assert.ok(index>=0,JSON.stringify(options));
+  core.MultiChatboxPrompt.handleInterfaceActionClick({player:f.player,buttonId:core.MultiChatboxPrompt.OPTIONS_WIDGET_ID,groupId:219,slot:index+1,action:index+1});
+  const manager=f.player.getDialogueManager();
+  for(let i=0;i<10&&manager.getCurrent();i++) manager.advance();
+  const key=itemId("hosdun_temple_key");assert.equal(f.player.getInventory().getAmount(key),1);
+  talk();options=menu();assert.ok(!options.includes("Ask about the Temple Key"),"no duplicate while held");
+  f.player.getPacketSender().sendInterfaceRemoval();
+  f.player.getInventory().delete(key,1);f.player.getBank(0).add(new core.Item(key,1),false);
+  talk();options=menu();assert.ok(!options.includes("Ask about the Temple Key"),"no duplicate while banked");
+
 });

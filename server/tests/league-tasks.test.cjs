@@ -1064,7 +1064,7 @@ test("the trigger overlay names only its league's own tasks, and maps the shared
   }
 });
 
-test("the trigger overlay's NPC and item names are the cache's (a misspelt name never matches)", () => {
+test("the trigger overlay's NPC ids and names and item names exist in the cache", () => {
   const overlay = require("../plugins/modes/data/league-task-triggers.json");
   const npcs = new Set(), items = new Set();
   const counts = CacheDefinitions.getCounts();
@@ -1074,7 +1074,9 @@ test("the trigger overlay's NPC and item names are the cache's (a misspelt name 
     if (type === "$comment") continue;
     for (const [id, trigger] of Object.entries(entries)) {
       // A credited kill names the Combat Achievements monster its plugin credits ("CM: Chambers of Xeric"), no NPC.
-      if (["hunt", "pickpocket", "kill", "npc-op"].includes(trigger.kind) && !trigger.credited) for (const npc of trigger.npcs ?? []) assert.ok(npcs.has(npc.toLowerCase()), `${type}/${id}: NPC ${npc}`);
+      if (["hunt", "pickpocket", "kill", "npc-op"].includes(trigger.kind) && !trigger.credited) for (const npc of trigger.npcs ?? []) {
+        assert.ok(typeof npc === "number" ? CacheDefinitions.getNpc(npc)?.name : npcs.has(npc.toLowerCase()), `${type}/${id}: NPC ${npc}`);
+      }
       if (trigger.credited) {
         const monsters = new Set([...CacheDefinitions.getEnumValues(3970)].map(([, name]) => String(name).toLowerCase()));
         for (const npc of trigger.npcs ?? []) assert.ok(monsters.has(npc.toLowerCase()), `${type}/${id}: CA monster ${npc}`);
@@ -1334,6 +1336,26 @@ test("Dorgesh-Kaan chest loot and a six-cow window are overlay rows", () => {
   assert.deepEqual(overlay["4"]["kill-6-cows-in-10-seconds"], { kind: "kill", npcs: ["Cow"], window: { count: 6, ticks: 16 } }, "10 seconds, as 5 is 8 ticks and 6 is 10");
 });
 
+test("Raging Echoes' Lumbridge kills read the killing blow: fists, spear goblins, one hit, a fire or earth spell (the conditions the Demonic Pacts deeds tests prove)", () => {
+  const overlay = require("../plugins/modes/data/league-task-triggers.json")["5"];
+  assert.deepEqual(overlay["kill-a-chicken-with-your-fists"], { kind: "kill", npcs: ["Chicken"], weapons: [-1], style: "melee", count: 1 });
+  assert.equal(overlay["kill-a-cow-in-one-hit"].oneHit, true);
+  assert.ok(overlay["kill-a-duck-with-a-fire-spell"].spells.every((spell) => spell.startsWith("fire ")));
+  assert.ok(overlay["kill-an-imp-with-an-earth-spell"].spells.every((spell) => spell.startsWith("earth ")));
+  assert.deepEqual(overlay["kill-a-goblin-holding-a-spear"].npcs, [2484,2485,2486,2487,2488,2489,3045,3048,3073,3074,3075,3076]);
+  assert.equal(overlay["kill-a-goblin-holding-a-spear"].worn, undefined);
+  assert.equal(overlay["kill-a-spider-by-kicking-it"].fightType, "UNARMED_KICK");
+  assert.equal(require("../plugins/modes/leaguetasks/Triggers.LeagueTasks")._test.conditionalKill({fightType: "UNARMED_KICK"}), true);
+  assert.deepEqual(overlay["kill-a-spider-by-kicking-it"].npcs, ["Spider", "Giant spider"]);
+  assert.equal(overlay["kill-a-spider-by-kicking-it"].area, 1);
+  assert.equal(overlay["kill-a-barbarian-in-the-barbarian-village"].area, 1);
+  assert.equal(overlay["kill-5-spinners"].count, 5);
+  // The spell names are the server's own combat spells'.
+  for (const spell of overlay["kill-an-imp-with-an-earth-spell"].spells.concat(overlay["kill-a-duck-with-a-fire-spell"].spells)) {
+    assert.ok(core.CombatSpells[spell.toUpperCase().replace(/ /g, "_")], spell);
+  }
+});
+
 test("Raging Echoes: Talk to Hans, a Fortis Colosseum ring teleport and stroking a cat complete their tasks", () => {
   worldLeague = 5;
   const player = character("echoes-small");
@@ -1436,4 +1458,11 @@ test("the Zanaris advanced jutting wall completes 'Take the Advanced Shortcut to
   assert.ok(!completed(walker).includes("take-the-advanced-shortcut-to-the-cosmic-altar"));
   cross("Jutting wall (Zanaris, advanced)");
   assert.ok(completed(walker).includes("take-the-advanced-shortcut-to-the-cosmic-altar"));
+});
+test("Raging Echoes maps the deeds it shares with the other leagues (Puro-Puro crop circle, Thurgo's pie, three chickens in 6 seconds)", () => {
+  const overlay = require("../plugins/modes/data/league-task-triggers.json");
+  for (const id of ["enter-puro-puro-from-gielinor", "give-thurgo-a-redberry-pie", "kill-three-chickens-in-6-seconds"]) {
+    assert.ok(overlay["5"][id]?.kind, `league 5: ${id} is mapped`);
+    assert.deepEqual(overlay["5"][id], overlay["4"][id], `the same trigger as Trailblazer Reloaded's`);
+  }
 });

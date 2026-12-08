@@ -3,7 +3,7 @@
 "use strict";
 window.LocalPlayers = {
   mount(container, el, api, flash) {
-    const rightsLabels = LocalPanelComponents.rightsLabels;
+    let ranks = [];
     const skillNames = ["Attack", "Defence", "Strength", "Hitpoints", "Ranged", "Prayer", "Magic", "Cooking", "Woodcutting",
       "Fletching", "Fishing", "Firemaking", "Crafting", "Smithing", "Mining", "Herblore", "Agility", "Thieving",
       "Slayer", "Farming", "Runecrafting", "Construction", "Hunter", "Sailing"];
@@ -12,14 +12,14 @@ window.LocalPlayers = {
     let selected;
     let detail;
     let view = "preview";
-    let sort = "rights";
+    let sort = "rank";
     let descending = true;
     let running = false;
     let refreshId = 0;
     let skillIcons = [];
     const search = el("input", { type: "search", placeholder: "Search players", "aria-label": "Search players", oninput: renderList });
     const list = el("div");
-    const table = LocalPanelComponents.playersTable(list);
+    const table = LocalRankTable.mount(list, el);
     const pane = el("div", { className: "local-player-pane", hidden: true });
     container.append(el("div", { className: "local-players" }, [
       el("div", { className: "local-player-pane" }, [
@@ -43,15 +43,15 @@ window.LocalPlayers = {
     }
 
     function renderList() {
-      table.render({ players, query: search.value, sort: { key: sort, desc: descending }, selected,
-        rightsDisabled: !running,
+      table.render({ players, ranks, query: search.value, sort: { key: sort, desc: descending }, selected,
+        ranksDisabled: !running,
         onSort(column) {
           descending = sort === column ? !descending : column !== "username";
           sort = column;
           renderList();
         },
         onSelect: player => void choose(player.id),
-        onRights: (player, rights) => void change(player.id, "rights", { rights }),
+        onRank: (player, rankId) => void change(player.id, "rank", { rankId }),
       });
     }
 
@@ -81,7 +81,7 @@ window.LocalPlayers = {
         })));
       const save = detail.save;
       const summary = [
-        ["Rights", rightsLabels[player.rights]], ["Combat level", player.combat], ["Total level", player.total],
+        ["Rank", ranks.find(rank => rank.id === player.rankId)?.name], ["Permission level", player.rights], ["Combat level", player.combat], ["Total level", player.total],
         ["Kills / deaths", (save.totalKills ?? 0) + " / " + (save.deaths ?? 0)],
         ["Best killstreak", save.highestKillstreak ?? 0], ["Status", player.online ? "Online" : "Offline"],
       ].map(([label, value]) => el("div", null, [el("dt", { text: label }), el("dd", { text: String(value ?? "—") })]));
@@ -128,6 +128,7 @@ window.LocalPlayers = {
         const result = await request("/api/players");
         if (id !== refreshId) return;
         players = result.players;
+        ranks = result.ranks ?? [];
         if (selected && players.some(player => player.id === selected)) await choose(selected);
         else { selected = null; detail = null; renderList(); renderDetail(); }
       } catch (error) {

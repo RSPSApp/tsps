@@ -162,6 +162,8 @@
     {"product":"unfinished_fish_pie_1","level":47,"ingredients":["trout","pie_shell"]},
     {"product":"unfinished_fish_pie_2","level":47,"ingredients":["cod","unfinished_fish_pie_1"]},
     {"product":"uncooked_fish_pie","level":47,"ingredients":["potato","unfinished_fish_pie_2"]},
+    {"product":"chocolate_cake","level":50,"xp":30,"ingredients":["chocolate_bar","cake"],"message":"You make a chocolate cake."},
+    {"product":"chocolate_cake","level":50,"xp":30,"ingredients":["chocolate_dust","cake"],"message":"You make a chocolate cake."},
     {"product":"uncooked_botanical_pie","level":52,"ingredients":["golovanova_top","pie_shell"]},
     {"product":"anchovie_pizza","level":55,"xp":39,"ingredients":["anchovies","plain_pizza"],"message":"You add the anchovies to the pizza."},
     {"product":"uncooked_mushroom_pie","level":60,"ingredients":["fossil_sulliuscep_cap","pie_shell"]},

@@ -45,6 +45,11 @@ const FAITH_MESSAGES = [
 ];
 const BANK_TABS = 10;
 const BURNER_TILE = { x: 1810, y: 9951, z: 0 };
+const CHAMBER_LANDING = [1810, 9954, 0];
+const OUTSIDE_LANDING = [1810, 9960, 0];
+const RELIEF_TILE = [1809, 9959, 0];
+const PASSAGE_TILE = [1810, 9955, 0];
+const RECLAIM_KEY_LINE = "The great Ralos foresaw this and presented me with the same key for safe-keeping should you lose it.";
 
 let api;
 let core;
@@ -53,6 +58,7 @@ let ids;
 function resolved() {
   const { CacheDefinitions } = core;
   ids ||= {
+    aimeri: [core.NpcIdentifiers.BROTHER_AIMERI, core.NpcIdentifiers.BROTHER_AIMERI_2],
     coin: CacheDefinitions.getObjId("hosdun_temple_coin"),
     key: CacheDefinitions.getObjId("hosdun_temple_key"),
     burner: CacheDefinitions.getLocId("hosdun_bone_burner"),
@@ -73,24 +79,23 @@ function dragonstones(player) {
   return player.getInventory().getAmount(core.ItemIdentifiers.DRAGONSTONE);
 }
 
-function holdsCoin(player) {
-  const { coin } = resolved();
-  if (player.getInventory().contains(coin)) return true;
-  for (let tab = 0; tab < BANK_TABS; tab++) if (player.getBank(tab)?.contains(coin)) return true;
+function holds(player, itemId) {
+  if (player.getInventory().contains(itemId)) return true;
+  for (let tab = 0; tab < BANK_TABS; tab++) if (player.getBank(tab)?.contains(itemId)) return true;
   return false;
 }
 
 /** Olbertus' transcript for the player's state: possessed until the trade, then freed (the coin again if it is lost). */
 function selectVariant({ player, npcId }) {
   if (!resolved().olbertus.includes(npcId) || player.getAttribute(TRADED_ATTRIBUTE) !== 1) return null;
-  return player.getAttribute(RELIEF_ATTRIBUTE) !== 1 && !holdsCoin(player)
+  return player.getAttribute(RELIEF_ATTRIBUTE) !== 1 && !holds(player, resolved().coin)
     ? "reclaiming-the-coin-if-the-player-traded-for-the-coin"
     : "after-being-freed-from-possession-if-the-player-traded-for-the-coin";
 }
 
 function answerCondition({ player, npcId, text }) {
-  if (!resolved().olbertus.includes(npcId)) return null;
   const key = String(text).replace(/:\s*$/, "");
+  if (!resolved().olbertus.includes(npcId)) return null;
   if (key === "If the player has five dragonstones") return dragonstones(player) >= DRAGONSTONES;
   if (key === "If the player has less than five dragonstones") return dragonstones(player) < DRAGONSTONES;
   return null;
@@ -114,7 +119,7 @@ function reclaimLine(request) {
   if (!resolved().olbertus.includes(request.npcId) || request.text !== COIN_LINE) return;
   const { player } = request;
   request.after = () => {
-    if (!holdsCoin(player)) player.getInventory().adds(resolved().coin, 1);
+    if (!holds(player, resolved().coin)) player.getInventory().adds(resolved().coin, 1);
   };
 }
 
@@ -131,10 +136,30 @@ function useCoin(event) {
 /** Travel on an open relief, from either side, crosses the wall. */
 function travel({ player, object }) {
   if (player.getAttribute(RELIEF_ATTRIBUTE) !== 1) return true;
-  const at = object.getLocation();
-  const north = player.getLocation().getY() > at.getY();
-  player.moveTo(new core.Location(at.getX(), at.getY() + (north ? -1 : 1), at.getZ()));
+  if (!object.getLocation().equals(new core.Location(...RELIEF_TILE))) return false;
+  player.moveTo(new core.Location(...CHAMBER_LANDING));
   return true;
+}
+
+function leaveChamber({ player, object }) {
+  if (!object.getLocation().equals(new core.Location(...PASSAGE_TILE))) return false;
+  if (player.getAttribute(RELIEF_ATTRIBUTE) !== 1) return true;
+  player.moveTo(new core.Location(...OUTSIDE_LANDING));
+  return true;
+}
+
+function lostKey(request) {
+  request.lost = request.player.getAttribute(KEY_ATTRIBUTE) === 1 && !holds(request.player, resolved().key);
+}
+
+function reclaimKeyLine(request) {
+  if (!resolved().aimeri.includes(request.npcId) || request.text !== RECLAIM_KEY_LINE) return;
+  const { player } = request;
+  request.after = () => {
+    if (player.getAttribute(KEY_ATTRIBUTE) !== 1 || holds(player, resolved().key)) return;
+    if (player.getInventory().getFreeSlots() < 1) return player.getInventory().full();
+    player.getInventory().adds(resolved().key, 1);
+  };
 }
 
 function checkFaith({ player }) {
@@ -146,10 +171,15 @@ function checkFaith({ player }) {
 function useBone(event) {
   const { player, object, itemId } = event;
   if (object.getId() !== resolved().burner) return;
+  // The offering is bound to this stance; teleports do not clear the usual click loop.
+  const origin = player.getLocation().clone();
   const altar = {
-    blessing: (bone) => {
+    zealot: false,
+    blessing: (bone, offeredId) => {
+      if (!player.getLocation().equals(origin)) return null;
       const points = faithOf(player);
-      return { experience: points >= XP_FAITH ? bone.xp * XP_SCALE : 0, message: faithMessage(points), site: SITE };
+      const gain = BONE_POINTS[core.ItemDefinition.forId(offeredId)?.getName?.()] ?? 0;
+      return { experience: points >= XP_FAITH ? bone.xp * XP_SCALE : 0, message: gain > 0 ? faithMessage(points + gain) : null, site: SITE };
     },
   };
   const request = { player, object, itemId, altar, handled: false };
@@ -172,8 +202,8 @@ function offered({ player, itemId, site }) {
 
 /** Taking the key off the ground: the first one is the one Aimeri's transcript asks about. */
 function takeKey(event) {
-  const { player, groundItemId } = event;
-  if (groundItemId !== resolved().key || player.getInventory().getFreeSlots() < 1) return;
+  const { player, itemId, amount } = event;
+  if (itemId !== resolved().key || amount < 1) return;
   if (player.getAttribute(KEY_ATTRIBUTE) !== 1) {
     player.setAttribute(KEY_ATTRIBUTE, 1);
     api.emitCustomEvent("forthos:temple-key-taken", { player });
@@ -203,11 +233,14 @@ module.exports = {
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:action", tradeLine);
     api.onCustomEvent("npc-dialogue:line", reclaimLine);
+    api.onCustomEvent("npc-dialogue:line", reclaimKeyLine);
+    api.onCustomEvent("forthos:lost-temple-key", lostKey);
     api.onItemOnObject("Temple coin", "Stone Relief", useCoin);
     api.onItemOnObject(useBone, { noted: false });
     api.onObjectInteraction("Stone Relief", { Travel: travel });
+    api.onObjectInteraction("Passage", { Travel: leaveChamber });
     api.onObjectInteraction("Sacred Bone Burner", { "Check-Faith": checkFaith });
     api.onCustomEvent("bone-altars:offered", offered);
-    api.onGroundItemPickup(takeKey);
+    api.onCustomEvent("ground-items:taken", takeKey);
   },
 };

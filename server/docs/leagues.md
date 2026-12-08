@@ -202,6 +202,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `treasure-trails:trail-length`, `treasure-trails:casket-rolls` | Treasure Trails (both trail kinds) | `{ player, tier, length, minimum, maximum }` as a trail starts; `{ player, tier, rolls, minimum, maximum }` as a casket opens; both kept within the tier's range |
 | `treasure-trails:casket-opened` | Treasure Trails' caskets | `{ player, tier }` after a casket's rewards are handed over (not the Mimic's) |
 | `treasure-trails:requirement-waived` | Treasure Trails | `{ player, kind, waived }`: `kind` "emote" (what to wear), "falo" (the item to show) or "charlie" (the item to bring) |
+| `slayer:task-only` | Melee pacts, before Thorns | `{ player, npc, refused }`: a monster that may only be fought on a Slayer task the player doesn't have |
 | `slayer:always-on-task` | Slayer, for a Slayer monster the task does not cover | `{ player, npc, npcId, name, onTask }`: counted as on task everywhere `slayer:on-task` is asked, and a kill gives its Slayer XP and superior chance without counting down the task (`offTask` on `slayer:task-kill`; no keys) |
 | `slayer:superior-again` | Slayer's superiors, as one dies | `{ player, npc, chance }`: the chance (0 to 1, 0 unless answered) of another of the same superior where it died |
 | `slayer:helmet` | SlayerHelmet, Slayer's protective equipment, when no mask or helmet is worn | `{ player, worn }`: set `worn` to `imbued` or `plain` for that helmet's on-task boosts and protection |
@@ -1681,6 +1682,12 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   lands: the current melee style's skills and Hitpoints, or Attack with a weapon that is no melee
   weapon or while autocasting, whatever style came before (rsprox captures, Leagues VI: 237/01104,
   237/04057, 237/04099, 238/04142); its second hit pays too (ours: no capture on real stats shows it).
+  Off task, Thorns does not hurt a task-only monster (`slayer:task-only`): after the task ended its
+  hits still landed with no Thorns hit and no XP (237/04091 t8386, 237/04092 t389-397, 237/04066
+  t1137), while araxytes outside the task-only part kept taking it (local 1001310 t32972-32973).
+  A recoil ring still hurts one off task (ring of suffering in the task-only Wyvern Cave: 231/03038
+  t13-14, 231/03040 t22057-22058 and t22103-22104), so the rings are not held back, nor the
+  reflected hit, which bounces damage the same way (ours: no capture).
   How they show, as live does (238/04190: Thorns, its double hit, shield reflect and the block
   heal): a reflected hit is hitsplat 18 on the player (its pair 19 for others) with
   `leagues_6_fire_shield`; Thorns and the reflected hit are the player's max hits (43: fixed damage
@@ -2443,6 +2450,26 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   when taken, which Brother Aimeri's "received a temple key" check reads). Wiki only, no recording: the
   Shaeded Beast fight branch (curses the Altar of the Sun, faith from 1), the lever and the burner gate
   are not here, so faith starts at the dragonstone trade's 100.
+  Relief Travel lands at (1810, 9954) inside the chamber and the Passage returns to (1810, 9960);
+  these reachable tiles are inferred from the cache map, not a recording. Only draconic bones gain
+  faith, with the message for the resulting tier; Zealot's robes cannot spare the offering. Moving
+  away ends the offering loop. A transferred key counts after either Take or Telekinetic Grab;
+  Brother Aimeri returns a previously received key only when none is carried or banked and there is
+  inventory space. A key never picked up can still despawn without unlocking reclaim. Remaining
+  gaps: the key does not yet unlock the Temple Doors, ashes are not offered, and relief Operate/Inspect
+  are not implemented. Native tests cover the packet-routed chamber journey, offering and relocation,
+  actual Aimeri transcript, and the Telekinetic Grab transfer; no rendered client check is claimed.
+- **Lumbridge and Varrock deeds for Raging Echoes** (overlay): "Ask for a Quest from Bob" credits continuing
+  the player's "Give me a quest!" line; "Upset the homeless" credits continuing "Sorry, you'll have to
+  earn it yourself, just like I did." or "I haven't got any.". Both complete as the NPC's reply appears,
+  even if it is then closed (RSProx 1718 tick 1533 and 1723 tick 11297; the coinless refusal is inferred).
+  "Pray at an Altar in Lumbridge" requires at least one restored Prayer point in `altars:prayed-at` at
+  the church altar (3243, 3207): full Prayer gives no credit (1718 ticks 1688 and 1736).
+- **Emblem Trader's ancient artefacts** (Trailblazer 2020's "Trade With the Emblem Trader", overlay): an ancient
+  emblem, totem, statuette, medallion, effigy or relic used on the Revenant Caves' trader (npc 7943) is
+  bought for the Wiki's 0.5, 1, 2, 4, 8 or 16 million coins and sends `emblem-trader:artefact-sold`
+  { player, itemId, price }. Ours: the Wiki's Bounty Hunter world requirement is not checked; it
+  has no chisel-to-ether yet.
 - **Farming contracts** (overlay): `farming:contract-completed` { player, completed }, sent when
   Guildmaster Jane takes a finished contract; the tasks ask `completed` to be at least 1, 10 or 50.
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
@@ -2943,7 +2970,17 @@ it does not establish client audio rendering or a natural end-to-end World login
   with `x`, `y` and `poisoned`) and eating a Dorgeshuun delicacy (the Wiki's Gourmet rewards: loach, eel sushi, mushrooms, grubs a la mode, roast frog, fillets; plus bat shish, frogspawn gumbo and green gloop soup, which the Wiki's disambiguation pages also call one).
   The herring hook needs a loc named a tree with any woodcutting option (Chop, Chop down, Chop-down, Cut down, Cut), minus stumps, patches, roots, the house's Tree space and the Wiki's no-herring-line trees (Herring, Trivia: bloodwood, darkwood, strong yew, fallen, potted, tropical, Christmas, and the Halloween and Mac's evergreens; ordinary evergreens and blisterwood still answer), so spirit trees, which have no chop option, do nothing. Ponts's two Dragon Slayer II conditions are answered (finished on a members world), which the prove-yourself task needs.
   None has an rsprox capture of the task itself; the herring-on-tree lines are the Wiki's. Not done: Wise Old Man tasks (the server has no Wise Old Man task system; his anger is batch 4), the Draynor Manor chair that follows, Atlas, Broken Hand'z telescope.
+- **Raging Echoes' Lumbridge and Pest Control kills** (overlay `5`): fists for a Chicken, an unarmed
+  `UNARMED_KICK` killing blow for a Spider or Giant spider, a Cow or calf in one hit, a Duck with a fire
+  spell, an Imp with an earth spell, a spear-holding Goblin (the NPC variant, whatever the player's
+  weapon), a Barbarian and 5 Spinners. The Spider and Barbarian rows use Misthalin (`area: 1`), excluding
+  Kourend and the Barbarian Outpost; these are regional filters, not precise Lumbridge or village boxes.
+  RSProx 1718 tick 7800 records Giant spider 3017 kicked in the Lumbridge woods; 1723 tick 9718 records
+  spear Goblin 2486 killed without a player spear; recording 70 includes the Barbarian Village task.
+  The full spear-goblin list extends recorded IDs 2484/2486 using the shared cache model and the Wiki's
+  level-5 variants. No new live-client verification is claimed.
 - **Leagues IV gaps, batch 4** (overlay `4`): the Zanaris advanced jutting wall ("Take the Advanced Shortcut to the Cosmic Altar", `shortcut`) and the Wise Old Man's anger ("Have the Wise Old Man get angry with you": his shouted "EVEN IF SUCH A CREATURE WERE TO EXIST" line, the Sphinx branch of "Days gone by", or "ENOUGH! Begone from me, you foul trickster!", "Three gods?" after the Dig Site and Desert Treasure I; `WiseOldMan.plugin.js` now answers his page's "If the player has completed <quest>[ but not <quest>]:" and "hasn't completed" conditions from the quests' own state, so a player without Icthlarin's Little Helper never reaches the Sphinx lines). No rsprox capture of either; the lines are the dialogue data's. Not done: "Have a conversation with a cat" (Talk-to on a pet cat opens the Interact menu, never the catspeak conversation, and world cats play the variant without catspeak; the conversation has to be reachable first).
+- **Shared deeds in Raging Echoes and Trailblazer League (2020)** (overlay `5`, `2`): the tasks these leagues share with another league by id (Puro-Puro by crop circle, Thurgo's pie, three chickens in 6 seconds, the Farming Guild tiers ...) copy the matching task's hand-maintained overlay or catalog trigger. A task with no matching donor stays open; Demonic Pacts' Morytania-unlock rum auto-award is excluded, and in Raging Echoes enhancing a trident requires a seas variant, not a swamp variant (Trailblazer 2020 accepts either). No new recording: the triggers are the donor league's, each from its own source.
 - **Leagues IV gaps, batch 3** (overlay `4`): reading a Clueless scroll (NoveltyUses now answers its Read with the Wiki's line), the
   Deserted Keep lever's Edgeville option (loc 1815; Levers now emits `levers:landed` { objectId, option } once a pull really lands, so a
   teleblocked or cut-short pull credits nothing), the last Lighthouse basalt jump onto the shore (rock 4559, `agility:obstacle`; the earlier jumps

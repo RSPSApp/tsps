@@ -26,7 +26,7 @@ import {
     SCENE_UNIFORM_FLOATS,
     WORLD_TEXTURE_BINDINGS,
 } from "./bindings";
-import { createScenePipeline, withSampleCount } from "./multisample";
+import { createScenePipeline, withSampleCount, type ScenePipeline } from "./multisample";
 import type { WebGPUSceneExtension } from "./sceneExtension";
 import {
     DEPTH_FRAGMENT_ENTRY,
@@ -173,7 +173,7 @@ async function loadWaterLayer(src: string): Promise<ImageBitmap> {
     return createImageBitmap(canvas);
 }
 
-type WorldPipelinePair = [GPURenderPipeline, GPURenderPipeline];
+type WorldPipelinePair = [ScenePipeline, ScenePipeline];
 type CompactWorldPipelines = {
     base: WorldPipelinePair;
     punch: WorldPipelinePair;
@@ -488,20 +488,28 @@ export class WorldResources {
               })
             : undefined;
 
+        const mainModules = new Map<string, GPUShaderModule>();
         /** `punch`: no colour and no depth test, for SunkenLocs' depth reset (drawn at depth 1). */
         const createMainPipeline = (
             alpha: boolean,
             mode: "base" | "extended" | "depth",
             punch: boolean = false,
             compact: boolean = false,
-        ): GPURenderPipeline => {
+        ): ScenePipeline => {
             const depth = mode === "depth";
-            const module = createMainShaderModule(device, {
-                alpha,
-                ext: mode === "base" ? undefined : extension!.shaders,
-                depth,
-                compact,
-            });
+            // A punch pipeline has its twin's shader: sharing the module lets the two share
+            // one compile (./multisample.ts).
+            const moduleKey = `${alpha}|${mode}|${compact}`;
+            let module = mainModules.get(moduleKey);
+            if (!module) {
+                module = createMainShaderModule(device, {
+                    alpha,
+                    ext: mode === "base" ? undefined : extension!.shaders,
+                    depth,
+                    compact,
+                });
+                mainModules.set(moduleKey, module);
+            }
             return createScenePipeline(device, {
                 label: `webgpu main${alpha ? " alpha" : ""}${punch ? " punch" : ""} pipeline${mode === "base" ? "" : ` ${mode}`}${compact ? " compact" : ""}`,
                 layout: mode === "base" ? pipelineLayout : extendedPipelineLayout!,
@@ -617,11 +625,17 @@ export class WorldResources {
     /** Float array matching the SceneUniforms layout in bindings.ts. */
     readonly sceneData: Float32Array;
 
-    /** Selected per frame by `selectExtension`; map draws always read these fields. */
-    opaquePipeline: GPURenderPipeline;
-    alphaPipeline: GPURenderPipeline;
-    /** The opaque and alpha depth-reset pipelines of SunkenLocs, selected with the others. */
-    punchPipelines: [GPURenderPipeline, GPURenderPipeline];
+    /**
+     * The pair `selectExtension` chose for this frame. They are resolved when a draw reads them,
+     * not when they are selected: selection runs on every frame, the login screen's included,
+     * and must not force a pipeline that is still compiling (see ./multisample.ts).
+     */
+    get opaquePipeline(): GPURenderPipeline {
+        return withSampleCount(this.selectedPipelines[0], this.sampleCount);
+    }
+    get alphaPipeline(): GPURenderPipeline {
+        return withSampleCount(this.selectedPipelines[1], this.sampleCount);
+    }
     /** group(1) for map draws: base or extended, chosen by `selectExtension`. */
     mapWorldTextureBindGroup: GPUBindGroup;
     /** A plugin's scene extension, see ./sceneExtension.ts. */
@@ -635,7 +649,7 @@ export class WorldResources {
     readonly extensionTexturesLayout?: GPUBindGroupLayout;
     extensionTextureBindGroup?: GPUBindGroup;
     /** Depth pipelines (opaque, alpha) and their group(1), when the extension has a depth shader. */
-    readonly depthPipelines?: [GPURenderPipeline, GPURenderPipeline];
+    readonly depthPipelines?: WorldPipelinePair;
     depthTextureBindGroup?: GPUBindGroup;
     readonly sceneBindGroup: GPUBindGroup;
     /** Base group(1) bind group, also used by the base actor pipelines. */
@@ -652,10 +666,13 @@ export class WorldResources {
     private readonly device: GPUDevice;
     private readonly sceneUniformBuffer: GPUBuffer;
     private readonly compactPipelines: CompactWorldPipelines;
-    private readonly basePipelines: [GPURenderPipeline, GPURenderPipeline];
-    private readonly extendedPipelines?: [GPURenderPipeline, GPURenderPipeline];
-    private readonly basePunchPipelines: [GPURenderPipeline, GPURenderPipeline];
-    private readonly extendedPunchPipelines?: [GPURenderPipeline, GPURenderPipeline];
+    private readonly basePipelines: WorldPipelinePair;
+    private readonly extendedPipelines?: WorldPipelinePair;
+    private readonly basePunchPipelines: WorldPipelinePair;
+    private readonly extendedPunchPipelines?: WorldPipelinePair;
+    private selectedPipelines: WorldPipelinePair;
+    /** The opaque and alpha depth-reset pipelines of SunkenLocs, selected with the others. */
+    private selectedPunchPipelines: WorldPipelinePair;
     private readonly ownedTextures: GPUTexture[];
     private readonly textureArray: GPUTexture;
     private readonly textureLayerCount: number;
@@ -669,11 +686,11 @@ export class WorldResources {
         sceneData: Float32Array;
         sceneUniformBuffer: GPUBuffer;
         compactPipelines: CompactWorldPipelines;
-        basePipelines: [GPURenderPipeline, GPURenderPipeline];
-        extendedPipelines?: [GPURenderPipeline, GPURenderPipeline];
-        basePunchPipelines: [GPURenderPipeline, GPURenderPipeline];
-        extendedPunchPipelines?: [GPURenderPipeline, GPURenderPipeline];
-        depthPipelines?: [GPURenderPipeline, GPURenderPipeline];
+        basePipelines: WorldPipelinePair;
+        extendedPipelines?: WorldPipelinePair;
+        basePunchPipelines: WorldPipelinePair;
+        extendedPunchPipelines?: WorldPipelinePair;
+        depthPipelines?: WorldPipelinePair;
         extension?: WebGPUSceneExtension;
         sceneBindGroup: GPUBindGroup;
         worldTextureBindGroup: GPUBindGroup;
@@ -699,9 +716,9 @@ export class WorldResources {
         this.extendedPipelines = parts.extendedPipelines;
         this.basePunchPipelines = parts.basePunchPipelines;
         this.extendedPunchPipelines = parts.extendedPunchPipelines;
-        this.punchPipelines = parts.basePunchPipelines;
+        this.selectedPunchPipelines = parts.basePunchPipelines;
         this.depthPipelines = parts.depthPipelines;
-        [this.opaquePipeline, this.alphaPipeline] = parts.basePipelines;
+        this.selectedPipelines = parts.basePipelines;
         this.extension = parts.extension;
         this.sceneBindGroup = parts.sceneBindGroup;
         this.worldTextureBindGroup = parts.worldTextureBindGroup;
@@ -764,11 +781,8 @@ export class WorldResources {
         }
         this.extensionActive = !!extended;
         this.sampleCount = sampleCount;
-        const [opaque, alpha] = extended ?? this.basePipelines;
-        this.opaquePipeline = withSampleCount(opaque, sampleCount);
-        this.alphaPipeline = withSampleCount(alpha, sampleCount);
-        const [opaquePunch, alphaPunch] = (extended ? this.extendedPunchPipelines : undefined) ?? this.basePunchPipelines;
-        this.punchPipelines = [withSampleCount(opaquePunch, sampleCount), withSampleCount(alphaPunch, sampleCount)];
+        this.selectedPipelines = extended ?? this.basePipelines;
+        this.selectedPunchPipelines = (extended ? this.extendedPunchPipelines : undefined) ?? this.basePunchPipelines;
         this.mapWorldTextureBindGroup = extended
             ? this.extensionTextureBindGroup!
             : this.worldTextureBindGroup;
@@ -777,12 +791,13 @@ export class WorldResources {
     mapPipeline(stride: number, alpha: boolean, depth = false, punch = false): GPURenderPipeline | undefined {
         const index = Number(alpha);
         if (stride === VertexBuffer.HD_STRIDE) {
-            if (depth) return this.depthPipelines?.[index];
-            if (punch) return this.punchPipelines[index];
+            // The depth pass is never multisampled.
+            if (depth) return this.depthPipelines && withSampleCount(this.depthPipelines[index], 1);
+            if (punch) return withSampleCount(this.selectedPunchPipelines[index], this.sampleCount);
             return alpha ? this.alphaPipeline : this.opaquePipeline;
         }
         const compact = this.compactPipelines;
-        if (depth) return compact.depth?.[index];
+        if (depth) return compact.depth && withSampleCount(compact.depth[index], 1);
         const base = punch ? compact.punch : compact.base;
         const extended = punch ? compact.extendedPunch : compact.extended;
         return withSampleCount(((this.extensionActive && extended) || base)[index], this.sampleCount);

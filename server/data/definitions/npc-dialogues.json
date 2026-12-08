@@ -1031642,6 +1031642,9 @@
       ],
       "tracking-tyras-camp-talking-to-general-hining": [
         {
+          "player": "Hello."
+        },
+        {
           "type": "line",
           "speaker": "General Hining",
           "text": "Yes, is there anything I can help with? I'm in charge of what's left of this army and I'm rather busy.",
@@ -1031676,6 +1031679,16 @@
         },
         {
           "player": "Not quite what I had in mind."
+        }
+      ],
+      "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest": [
+        {
+          "player": "Hello."
+        },
+        {
+          "type": "line",
+          "speaker": "Tyras guard",
+          "text": "Sorry, can't stop to talk, you should go to General Hining."
         }
       ],
       "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent": [
@@ -1511431,7 +1511444,7 @@
           "player": "Hello."
         },
         {
-          "npc": "Sorry, can't stop to talk, you should go to General Hining."
+          "npc": "Sorry, can't stop to talk. You should go to General Hining if you need something."
         }
       ],
       "standard-dialogue-west-of-tyras-camp": [

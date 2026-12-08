@@ -56,6 +56,7 @@ const V = Object.freeze({
   TRACKER_CAMP: "tracking-tyras-camp-returning-to-the-elf-tracker-after-finding-the-camp",
   GUARD_FIGHT: "tracking-tyras-camp-fighting-the-tyras-guard",
   HINING: "tracking-tyras-camp-talking-to-general-hining",
+  CAMP_GUARD_QUEST: "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
   TENT_GUARD: "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
   TENT_ENTER: "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
   IORWERTH_BOOK: "making-a-bomb-speaking-with-lord-iorwerth",
@@ -247,7 +248,10 @@ function register(api, common) {
         return s >= STAGE.GUARD ? regicide(V.TENT_GUARD) : null;
       case "CAMP_GUARDS":
         if (s >= STAGE.TYRAS) return regicide(V.AFTER_CAMP_GUARD);
-        return s >= STAGE.GUARD ? { page: GUARD_PAGE, variant: GUARD_IN_CAMP } : null;
+        if (s < STAGE.GUARD) return null;
+        // t1902-t1905: the guard in the camp (3434) has his own line during the quest; his page's standard line is
+        // what a finished account hears (rsprox.net 2972), and what the gap's guard (3433, unrecorded mid-quest) says.
+        return npcId === NPC.TYRAS_GUARD ? regicide(V.CAMP_GUARD_QUEST) : { page: GUARD_PAGE, variant: GUARD_IN_CAMP };
       case "LAZY_GUARD":
         if (s >= STAGE.TYRAS) return regicide(V.AFTER_CATAPULT_GUARD);
         // t4378 at stage 11; Ours before it: his own page has only the after-Song-of-the-Elves line.

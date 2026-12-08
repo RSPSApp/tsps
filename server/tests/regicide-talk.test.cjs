@@ -367,8 +367,19 @@ test("the Chemist explains the still once asked about the quest (t2562-t2590)", 
 test("General Hining and the tent door as the capture words them (t1912-t1976)", async (t) => {
   const f = actor(t, "hining", { stage: 10, spawn: NPC.HINING });
   await h.talk(f, f.npc);
+  assert.equal(h.shown(f).text, "Hello.", "t1913: the player opens");
+  await h.continueLine(f);
   assert.match(h.shown(f).text, /^Yes, is there anything I can help with\? I'm in charge of/);
   await finish(f);
+  // t1902-t1905: the guard in the camp mid-quest; the gap's guard keeps his page's standard line.
+  const guard = actor(t, "hining", { stage: 10, spawn: 3434 });
+  await h.talk(guard, guard.npc);
+  await h.continueLine(guard);
+  assert.equal(h.shown(guard)?.text, "Sorry, can't stop to talk, you should go to General Hining.");
+  const gap = actor(t, "hining", { stage: 10, spawn: 3433 });
+  await h.talk(gap, gap.npc);
+  await h.continueLine(gap);
+  assert.equal(h.shown(gap)?.text, "Sorry, can't stop to talk. You should go to General Hining if you need something.");
   const door = actor(t, "tent", { stage: 10 });
   await h.dispatch(door, { type: "object_option", id: 3980, x: 2186, y: 3144, clickType: 1 });
   for (let i = 0; i < 8 && !h.shown(door); i++) h.tick(door);

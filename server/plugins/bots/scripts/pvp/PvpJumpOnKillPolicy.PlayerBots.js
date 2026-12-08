@@ -1,7 +1,7 @@
 "use strict";
 
 const { server, tileDistance } = require("./Game.PlayerBots");
-const { isPvpOnlyBotState } = require("../../behaviours/state/State.PlayerBots");
+const { isPvpOnlyBotState } = require("../BotState.PlayerBots");
 
 const IMMEDIATE_PJ_DURATION_MS = 30000;
 const DEFAULT_PJ_USE_CHANCE_BY_PROFILE = Object.freeze({

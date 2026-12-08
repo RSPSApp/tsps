@@ -143,9 +143,43 @@ class BotServer {
     return BotServer.playerOf(handle)?.isPlayerBot?.() === true;
   }
 
+  /** The player's (or NPC's) index in the world's list, as a client addresses it in a click. */
+  index(handle) {
+    return BotServer.playerOf(handle)?.getIndex?.() ?? -1;
+  }
+
+  /** An NPC's type id (its definition), or -1 for a player. */
+  npcId(handle) {
+    const npc = BotServer.playerOf(handle);
+    return npc?.isNpc?.() === true ? npc.getId() : -1;
+  }
+
+  /**
+   * Bot-only: the client SDK a server bot clicks through when its script has none bound (the
+   * brain's support turn eating for any routine): an immediate SDK, each click acting at once.
+   */
+  client(handle) {
+    const player = BotServer.playerOf(handle);
+    if (!player?.isPlayerBot?.()) throw new Error("Only a server bot has a client the server drives");
+    let sdk = clients.get(player);
+    if (!sdk) {
+      const { BotSDK } = require("./BotSdk.PlayerSdk");
+      sdk = new BotSDK({ core: this.core, username: player.getUsername(), immediate: true,
+        emit: (event, payload) => this.core.PluginManager.emitCustomEvent(event, payload) });
+      clients.set(player, sdk);
+    }
+    return sdk;
+  }
+
   /** Whether the player is in the world (logged in and placed). */
   online(handle) {
     return BotServer.playerOf(handle)?.isRegistered?.() === true;
+  }
+
+  /** Whether a real player's client is still connected (a bot is always). */
+  connected(handle) {
+    const player = BotServer.playerOf(handle);
+    return !!player && (player.isPlayerBot?.() === true || this.core.World.isPlayerSessionConnected(player) === true);
   }
 
   /** A token for the instance the player is in (null in the open world): equal tokens, same instance. */
@@ -582,6 +616,11 @@ class BotServer {
   // Movement (bot-only: the bots' own movement requests, one route a turn)
   // ---------------------------------------------------------------------------------------
 
+  /** Whether the player is running now (its run setting, as the client's run orb shows it). */
+  running(handle) {
+    return BotServer.playerOf(handle)?.isRunningReturn?.() === true;
+  }
+
   /** Whether the player's run is switched on. */
   runToggled(handle) {
     return BotServer.playerOf(handle)?.getMovementQueue?.()?.isRunToggled?.() === true;
@@ -643,6 +682,24 @@ class BotServer {
     BotServer.playerOf(handle)?.getMovementQueue?.()?.reset?.();
   }
 
+  /**
+   * Bot-only: drops everything moving the player: its walk, a pending walk-to and its queued
+   * tasks (a skilling action), except a forced move under way (a ditch jump), which finishes.
+   */
+  resetMovement(handle) {
+    const player = BotServer.playerOf(handle);
+    if (!player) return;
+    if (player.getForceMovement?.() == null) {
+      try {
+        this.core.TaskManager.cancelTasks(player);
+      } catch (_) {
+        // A task that fails to cancel keeps running; the walk is still reset.
+      }
+    }
+    player.getMovementQueue?.()?.walkToReset?.();
+    player.getMovementQueue?.()?.reset?.();
+  }
+
   /** Steps left in the player's walk queue. */
   walkQueueSize(handle) {
     return BotServer.playerOf(handle)?.getMovementQueue?.()?.size?.() ?? 0;
@@ -679,6 +736,20 @@ class BotServer {
   /** Whether the player is in the Wilderness. */
   inWilderness(handle) {
     return this.core.Wilderness.isIn(BotServer.playerOf(handle)) === true;
+  }
+
+  /** Whether a tile is in the Wilderness. */
+  wildernessTile(tile) {
+    return this.core.Wilderness.isInLocation(locationOf(this.core, tile)) === true;
+  }
+
+  /** The Wilderness level the player stands in (0 outside it). */
+  wildernessLevel(handle) {
+    const player = BotServer.playerOf(handle);
+    const level = Number(player?.getWildernessLevel?.() ?? 0);
+    if (Number.isFinite(level) && level > 0) return Math.floor(level);
+    const tile = this.location(handle);
+    return tile ? this.core.Wilderness.levelAt(tile.x, tile.y) : 0;
   }
 
   /** The Wilderness level at a tile (0 outside it). */
@@ -782,6 +853,9 @@ class BotServer {
 }
 
 const styleOf = styleName;
+
+// Each server bot's own client SDK (BotServer.client), for as long as the player object lives.
+const clients = new WeakMap();
 
 const itemsOf = (container) => (container?.getItems?.() ?? [])
   .map((item) => (item && item.getId?.() > 0 ? { id: item.getId(), amount: item.getAmount() } : null));

@@ -4,8 +4,8 @@ const PvpEffects = require("./PvpEffects.PlayerBots");
 const { server, tileDistance } = require("./Game.PlayerBots");
 const { applyGeneratedPvpLoadout } = require("./PvpLoadoutPolicy.PlayerBots");
 const { scheduleCombatAction, scheduleReviewTimers } = require("./PvpTimingPolicy.PlayerBots");
-const { isPvpOnlyBotState } = require("../../behaviours/state/State.PlayerBots");
-const { setModePvp } = require("../../behaviours/state/State.PlayerBots");
+const { isPvpOnlyBotState } = require("../BotState.PlayerBots");
+const { setModePvp } = require("../BotState.PlayerBots");
 const IMMEDIATE_PJ_DURATION_MS = 30000;
 
 class AvengeOpponentPolicy {

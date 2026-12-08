@@ -5,6 +5,7 @@ const { scene, players } = require("./Scene.PlayerSdk");
 const Messages = require("./Messages.PlayerSdk");
 const { planRoute } = require("../bots/behaviours/navigation/LongRoutePlanner.PlayerBots");
 const Travel = require("./Travel.PlayerSdk");
+const { combatSpellObject } = require("./Data.PlayerSdk");
 
 // One travel planner per core: it caches which map squares exist.
 const travels = new WeakMap();
@@ -941,6 +942,16 @@ class BotSDK {
   /** Click a prayer by name ("Protect from Melee", "Piety") or id; it toggles. */
   sendTogglePrayer(prayer) {
     return this.send(Messages.togglePrayer(this.core, this.player(), prayer));
+  }
+
+  /** Autocast a combat spell, by name, through the combat tab's autocast selector; null turns autocast off. */
+  sendSetAutocast(spell) {
+    if (spell == null) return this.send(Messages.autocastOff());
+    const object = combatSpellObject(spell);
+    if (!object) throw new Error(`No combat spell named ${spell}`);
+    let last = null;
+    for (const message of Messages.autocast(this.core, object)) last = this.send(message);
+    return last;
   }
 
   /** Switch running on or off. */

@@ -122,7 +122,8 @@ function build(core) {
     combatLevel: (levels) => SkillManager.calculateCombatLevel(levels),
     /**
      * An item's definition as a client knows it: `{ id, name, bonuses, twoHanded, equipSlot,
-     * weaponInterface, value }`. value is its Grand Exchange price; bonuses is the equipment stat line (stab, slash, crush, magic, ranged
+     * weaponInterface, value, actions }`. actions are its inventory options ("Wield", "Eat"; null
+     * for an empty one); value is its Grand Exchange price; bonuses is the equipment stat line (stab, slash, crush, magic, ranged
      * attack; their defences; melee, ranged, magic strength; prayer); equipSlot is -1 for an item
      * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null.
      */
@@ -138,6 +139,7 @@ function build(core) {
         equipSlot: definition.getEquipmentType?.()?.getSlot?.() ?? -1,
         weaponInterface: interfaces.get(definition.getWeaponInterface?.()) ?? null,
         value: Number(definition.getGrandExchangeValue?.() ?? 0),
+        actions: [...(core.CacheDefinitions.getItem(itemId)?.inventoryActions ?? [])],
       } : null;
     },
     /** Whether a wearer with these seven combat levels (attack ... magic) meets an item's wear requirements. */

@@ -1,19 +1,5 @@
 const PvpEffects = require("./PvpEffects.PlayerBots");
-const { Wilderness } = require("../../../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
-const {
-  canAttackByWildernessLevel,
-} = require("../../../areas/Wilderness.plugin");
-const { PrayerHandler } = require("../../../../src/main/typescript/elvarg/game/content/PrayerHandler");
-const {
-  CanAttackResponse,
-} = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
-const { Location } = require("../../../../src/main/typescript/elvarg/game/model/Location");
-const { Skill } = require("../../../../src/main/typescript/elvarg/game/model/Skill");
-const {
-  queueRouteAndFlagAppearance,
-  randomInRange,
-  peekMovementRequest,
-} = require("../../behaviours/navigation/Navigation.PlayerBots");
+const { server, data, randomInRange, tileDistance } = require("./Game.PlayerBots");
 const { PvpCombatExecutionNode } = require("./PvpCombatExecutionNode.PlayerBots");
 const { PvpDefensiveActionNode } = require("./PvpDefensiveActionNode.PlayerBots");
 const { PvpFreezeAndKiteNode } = require("./PvpFreezeAndKiteNode.PlayerBots");
@@ -45,7 +31,7 @@ const {
   resetMovementState,
   setModePvp,
   setModeRoaming,
-} = require("../../behaviours/state/State.PlayerBots");
+} = require("../BotState.PlayerBots");
 const { resolveBotNodeContext } = require("./NodeContext.PlayerBots");
 const { EatFoodActionNode } = require("./EatFoodActionNode.PlayerBots");
 const {
@@ -92,23 +78,24 @@ const PVP_PHASE = Object.freeze({
   COMBAT: "combat",
   DEAD: "dead",
 });
+// The prayers a PvP bot turns on itself (sdk.data.prayers names), turned off when it stops.
 const MANAGED_PVP_PRAYERS = Object.freeze([
-  PrayerHandler.PROTECT_ITEM,
-  PrayerHandler.SMITE,
-  PrayerHandler.PROTECT_FROM_MAGIC,
-  PrayerHandler.PROTECT_FROM_MISSILES,
-  PrayerHandler.PROTECT_FROM_MELEE,
-  PrayerHandler.PIETY,
-  PrayerHandler.CHIVALRY,
-  PrayerHandler.ULTIMATE_STRENGTH,
-  PrayerHandler.RIGOUR,
-  PrayerHandler.EAGLE_EYE,
-  PrayerHandler.HAWK_EYE,
-  PrayerHandler.SHARP_EYE,
-  PrayerHandler.AUGURY,
-  PrayerHandler.MYSTIC_MIGHT,
-  PrayerHandler.MYSTIC_LORE,
-  PrayerHandler.MYSTIC_WILL,
+  "PROTECT_ITEM",
+  "SMITE",
+  "PROTECT_FROM_MAGIC",
+  "PROTECT_FROM_MISSILES",
+  "PROTECT_FROM_MELEE",
+  "PIETY",
+  "CHIVALRY",
+  "ULTIMATE_STRENGTH",
+  "RIGOUR",
+  "EAGLE_EYE",
+  "HAWK_EYE",
+  "SHARP_EYE",
+  "AUGURY",
+  "MYSTIC_MIGHT",
+  "MYSTIC_LORE",
+  "MYSTIC_WILL",
 ]);
 
 function hashUsername(value) {
@@ -127,10 +114,10 @@ function resolveHotspotCycleJitterMs(username, nowMs, spreadMs) {
 }
 
 function isInDitchNonWildStrip(player) {
-  const location = player?.getLocation?.();
-  const x = location?.getX?.();
-  const y = location?.getY?.();
-  const z = location?.getZ?.();
+  const location = player ? server().location(player) : null;
+  const x = location?.x;
+  const y = location?.y;
+  const z = location?.z;
   return (
     Number.isFinite(x) &&
     Number.isFinite(y) &&
@@ -142,16 +129,16 @@ function isInDitchNonWildStrip(player) {
   );
 }
 
-function chooseWalkableWildernessReturnTile(regionManager, player, state) {
-  const location = player?.getLocation?.();
+function chooseWalkableWildernessReturnTile(player, state) {
+  const S = server();
+  const location = player ? S.location(player) : null;
   if (!location) {
     return null;
   }
-  const z = location.getZ?.();
+  const z = location.z;
   if (z !== 0) {
     return null;
   }
-  const privateArea = player.getPrivateArea?.() ?? null;
   const roamBounds = state?.roaming?.roamBounds ?? null;
   if (
     roamBounds &&
@@ -166,23 +153,19 @@ function chooseWalkableWildernessReturnTile(regionManager, player, state) {
     const maxY = Math.floor(roamBounds.maxY);
     if (maxX >= minX && maxY >= minY) {
       for (let attempt = 0; attempt < 64; attempt += 1) {
-        const tile = new Location(
-          randomInRange(minX, maxX),
-          randomInRange(minY, maxY),
-          z
-        );
-        if (!Wilderness.isInLocation(tile)) {
+        const tile = { x: randomInRange(minX, maxX), y: randomInRange(minY, maxY), z };
+        if (!S.wildernessTile(tile)) {
           continue;
         }
-        if (regionManager.blocked(tile, privateArea)) {
+        if (S.tileBlocked(player, tile)) {
           continue;
         }
-        return { x: tile.getX(), y: tile.getY() };
+        return { x: tile.x, y: tile.y };
       }
     }
   }
 
-  const baseX = location.getX?.();
+  const baseX = location.x;
   if (!Number.isFinite(baseX)) {
     return null;
   }
@@ -191,11 +174,11 @@ function chooseWalkableWildernessReturnTile(regionManager, player, state) {
     for (let dx = 0; dx <= 4; dx += 1) {
       const candidates = dx === 0 ? [baseX] : [baseX - dx, baseX + dx];
       for (const x of candidates) {
-        const tile = new Location(x, y, z);
-        if (!Wilderness.isInLocation(tile)) {
+        const tile = { x, y, z };
+        if (!S.wildernessTile(tile)) {
           continue;
         }
-        if (regionManager.blocked(tile, privateArea)) {
+        if (S.tileBlocked(player, tile)) {
           continue;
         }
         return { x, y };
@@ -206,13 +189,9 @@ function chooseWalkableWildernessReturnTile(regionManager, player, state) {
 }
 
 class PvpController {
+  // `api` is the bots runtime's; the controller and its nodes reach the game through sdk.server.
   constructor(botStatesByName, api, options) {
     this.botStatesByName = botStatesByName;
-    this.api = api;
-    this.World = api.getWorld();
-    this.CombatFactory = api.getCombatFactory();
-    this.AreaManager = api.getAreaManager();
-    this.ServerPerf = api.getServerPerf();
     this.behaviorMode = options.behaviorMode;
     this.entrySource = null;
     this.seekIndex = null;
@@ -225,7 +204,6 @@ class PvpController {
       botStatesByName
     );
     this.validateEngagementNode = new PvpValidateEngagementNode({
-      api,
       behaviorMode: this.behaviorMode,
       setPhase: (state, phase) => this.setPhase(state, phase),
       stopPvp: (player, state, nowMs, reason) =>
@@ -241,7 +219,6 @@ class PvpController {
       pvpPhase: PVP_PHASE,
     });
     this.defensiveActionNode = new PvpDefensiveActionNode({
-      api,
       setPhase: (state, phase) => this.setPhase(state, phase),
       stopPvp: (player, state, nowMs, reason) =>
         this.stopPvp(player, state, nowMs, reason),
@@ -253,7 +230,6 @@ class PvpController {
       getProfile: (state) => this.getProfile(state),
       scheduleCombatAction,
       scheduleFreezeReview,
-      regionManager: this.api.getRegionManager(),
       pvpPhase: PVP_PHASE,
     });
     this.vengeanceNode = new PvpVengeanceNode({
@@ -269,15 +245,13 @@ class PvpController {
       setModePvp,
       scheduleCombatAction,
       scheduleReviewTimers,
-      applyGeneratedPvpLoadout: (player, state) =>
-        applyGeneratedPvpLoadout(player, state, { api: this.api }),
+      applyGeneratedPvpLoadout: (player, state) => applyGeneratedPvpLoadout(player, state),
       randomInRange,
       pvpPhase: PVP_PHASE,
       behaviorMode: this.behaviorMode,
     });
     this.replenishAfterKillNode = new ReplenishAfterKillNode(botStatesByName, api);
     this.combatExecutionNode = new PvpCombatExecutionNode({
-      api,
       setPhase: (state, phase) => this.setPhase(state, phase),
       maybeSwitchBackToPrimaryWeapon,
       maybeUseSpecialAttack,
@@ -307,12 +281,12 @@ class PvpController {
   }
 
   getHotspotDecisionJitterMs(player) {
-    const username = player?.getUsername?.() ?? "";
+    const username = (player ? server().name(player) : null) ?? "";
     return hashUsername(username) % HOTSPOT_DECISION_JITTER_MS;
   }
 
   getDynamicHotspotDecisionJitterMs(player, nowMs) {
-    const username = player?.getUsername?.() ?? "";
+    const username = (player ? server().name(player) : null) ?? "";
     return (
       this.getHotspotDecisionJitterMs(player) +
       resolveHotspotCycleJitterMs(username, nowMs, HOTSPOT_DYNAMIC_DECISION_JITTER_MS)
@@ -323,31 +297,31 @@ class PvpController {
     if (!player) {
       return;
     }
-    const prayerHandler = this.api.getPrayerHandler();
-    for (const prayerId of MANAGED_PVP_PRAYERS) {
-      if (prayerHandler.isActivated(player, prayerId)) {
+    const S = server();
+    const { prayers } = data();
+    for (const name of MANAGED_PVP_PRAYERS) {
+      const prayerId = prayers[name];
+      if (S.prayerActive(player, prayerId)) {
         PvpEffects.prayerOff(player, prayerId);
       }
     }
   }
 
   isAcrossDeepWildFence(sourcePlayer, targetPlayer) {
-    if (
-      sourcePlayer?.isPlayerBot?.() !== true ||
-      targetPlayer?.isPlayerBot?.() !== true
-    ) {
+    const S = server();
+    if (!sourcePlayer || !targetPlayer || !S.isBot(sourcePlayer) || !S.isBot(targetPlayer)) {
       return false;
     }
-    const sourceLoc = sourcePlayer.getLocation?.();
-    const targetLoc = targetPlayer.getLocation?.();
+    const sourceLoc = S.location(sourcePlayer);
+    const targetLoc = S.location(targetPlayer);
     if (!sourceLoc || !targetLoc) {
       return false;
     }
-    if (sourceLoc.getZ?.() !== targetLoc.getZ?.()) {
+    if (sourceLoc.z !== targetLoc.z) {
       return false;
     }
-    const sourceY = sourceLoc.getY?.();
-    const targetY = targetLoc.getY?.();
+    const sourceY = sourceLoc.y;
+    const targetY = targetLoc.y;
     if (!Number.isFinite(sourceY) || !Number.isFinite(targetY)) {
       return false;
     }
@@ -370,10 +344,11 @@ class PvpController {
     state.pvp.targetLockUntil = 0;
     state.pvp.endsAt = 0;
     this.clearManagedPvpPrayers(player);
-    player.getCombat?.()?.reset?.();
-    player.setCombatFollowing?.(null);
+    const S = server();
+    S.resetCombat(player);
+    S.setCombatFollowing(player, null);
     clearFollowState(player, state);
-    player.setPositionToFace?.(null);
+    S.faceNobody(player);
     state.pvp.nextActionAt =
       nowMs +
       randomInRange(SEEKING_RESET_STAGGER_MIN_MS, SEEKING_RESET_STAGGER_MAX_MS) +
@@ -386,8 +361,8 @@ class PvpController {
         state.pvp.nextActionAt
       );
     }
-    this.api?.log?.("pvp_seeking_reset", {
-      username: player.getUsername?.(),
+    server().log("pvp_seeking_reset", {
+      username: server().name(player),
       reason,
       profileId: state?.pvp?.profileId ?? "standard",
       hotspotId: state?.pvp?.hotspotId ?? null,
@@ -399,15 +374,11 @@ class PvpController {
     if (!this.isPvpOnly(state) || !isInDitchNonWildStrip(player)) {
       return false;
     }
-    const returnTile = chooseWalkableWildernessReturnTile(
-      this.api.getRegionManager(),
-      player,
-      state
-    );
+    const returnTile = chooseWalkableWildernessReturnTile(player, state);
     if (!returnTile) {
       return false;
     }
-    queueRouteAndFlagAppearance(player, returnTile.x, returnTile.y, {
+    server().queueRoute(player, returnTile.x, returnTile.y, {
       state,
       reason: "pvp_non_wild_strip_return",
       basicPather: true,
@@ -420,27 +391,18 @@ class PvpController {
     if (!player) {
       return false;
     }
-    const combat = player.getCombat?.();
-    return !!(
-      combat?.getTarget?.() ||
-      combat?.getAttacker?.() ||
-      player.getCombatFollowing?.()
-    );
+    const S = server();
+    return !!(S.target(player) || S.attacker(player) || S.combatFollowing(player));
   }
 
   isAliveCombatEntity(entity) {
-    return !!(
-      entity &&
-      entity.isRegistered?.() === true &&
-      (entity.getHitpoints?.() ?? 0) > 0
-    );
+    const S = server();
+    return !!(entity && S.online(entity) && S.hitpoints(entity) > 0);
   }
 
   isSingleWayEngagement(player, target) {
-    return !(
-      this.AreaManager.inMulti(player) &&
-      this.AreaManager.inMulti(target)
-    );
+    const S = server();
+    return !(S.inMulti(player) && S.inMulti(target));
   }
 
   isTargetOccupiedByOtherInSingleWay(player, target) {
@@ -450,12 +412,8 @@ class PvpController {
     if (!this.isSingleWayEngagement(player, target)) {
       return false;
     }
-    const targetCombat = target.getCombat?.();
-    const occupants = [
-      targetCombat?.getTarget?.(),
-      targetCombat?.getAttacker?.(),
-      target.getCombatFollowing?.(),
-    ];
+    const S = server();
+    const occupants = [S.target(target), S.attacker(target), S.combatFollowing(target)];
     for (const occupant of occupants) {
       if (occupant === player) {
         continue;
@@ -471,15 +429,14 @@ class PvpController {
     if (!player || !target) {
       return false;
     }
-    const playerCombat = player.getCombat?.();
-    const targetCombat = target.getCombat?.();
+    const S = server();
     return !!(
-      playerCombat?.getTarget?.() === target ||
-      playerCombat?.getAttacker?.() === target ||
-      player.getCombatFollowing?.() === target ||
-      targetCombat?.getTarget?.() === player ||
-      targetCombat?.getAttacker?.() === player ||
-      target.getCombatFollowing?.() === player
+      S.target(player) === target ||
+      S.attacker(player) === target ||
+      S.combatFollowing(player) === target ||
+      S.target(target) === player ||
+      S.attacker(target) === player ||
+      S.combatFollowing(target) === player
     );
   }
 
@@ -549,17 +506,7 @@ class PvpController {
   }
 
   getWildernessLevel(player) {
-    if (!player) {
-      return 0;
-    }
-    const resolved = Number(player.getWildernessLevel?.() ?? 0);
-    if (Number.isFinite(resolved) && resolved > 0) {
-      return Math.floor(resolved);
-    }
-    const location = player.getLocation?.();
-    const x = Number(location?.getX?.() ?? Number.NaN);
-    const y = Number(location?.getY?.() ?? Number.NaN);
-    return Number.isFinite(x) && Number.isFinite(y) ? Wilderness.levelAt(x, y) : 0;
+    return player ? server().wildernessLevel(player) : 0;
   }
 
   isHighWildernessAggressionActive(player) {
@@ -627,9 +574,7 @@ class PvpController {
       scheduleReviewTimers(sourceState, nowMs);
     }
 
-    applyGeneratedPvpLoadout(sourcePlayer, sourceState, {
-      api: this.api,
-    });
+    applyGeneratedPvpLoadout(sourcePlayer, sourceState);
 
     if (sourceAutonomy) {
       sourceAutonomy.modeEndsAt = nowMs + durationMs;
@@ -638,17 +583,18 @@ class PvpController {
       sourceAutonomy.nextDecisionAt = nowMs + durationMs;
     }
 
-    sourcePlayer.getMovementQueue?.().reset?.();
-    sourcePlayer.getCombat?.()?.attack?.(targetPlayer);
+    const S = server();
+    S.stopWalking(sourcePlayer);
+    PvpEffects.attack(sourcePlayer, targetPlayer);
     trackEngagement(
       index,
       sourcePlayer,
       sourceState,
-      targetPlayer.getUsername?.() ?? null
+      S.name(targetPlayer)
     );
-    this.api?.log?.("bot_pvp_started_real_player", {
-      bot: sourcePlayer.getUsername?.(),
-      target: targetPlayer.getUsername?.(),
+    S.log("bot_pvp_started_real_player", {
+      bot: S.name(sourcePlayer),
+      target: S.name(targetPlayer),
       profileId: sourceState?.pvp?.profileId ?? "standard",
       hotspotId: sourceState?.pvp?.hotspotId ?? null,
       highWildAggro: this.shouldPrioritizeRealPlayerAggro(sourcePlayer, targetPlayer),
@@ -678,7 +624,7 @@ class PvpController {
     ) {
       return false;
     }
-    if (!Wilderness.isIn(sourcePlayer)) {
+    if (!server().inWilderness(sourcePlayer)) {
       this.setPhase(sourceState, PVP_PHASE.IDLE);
       return false;
     }
@@ -691,7 +637,7 @@ class PvpController {
 
     const isInCombatCheck = (candidate) => this.isInCombat(candidate);
 
-    const realPlayerOpponent = this.ServerPerf.measurePhase(
+    const realPlayerOpponent = server().measure(
       "bot.pvp.try_start.real_player_scan",
       () =>
         this.resolvePreferredRealPlayerOpponent({
@@ -722,7 +668,7 @@ class PvpController {
     }
 
     if (
-      !this.ServerPerf.measurePhase("bot.pvp.try_start.hotspot_decision", () =>
+      !server().measure("bot.pvp.try_start.hotspot_decision", () =>
         this.resolveHotspotEngagementDecision(sourcePlayer, sourceState, nowMs)
       )
     ) {
@@ -756,7 +702,7 @@ class PvpController {
         return false;
       }
     }
-    const opponentEntry = this.ServerPerf.measurePhase(
+    const opponentEntry = server().measure(
       "bot.pvp.try_start.bot_opponent_selection",
       () =>
         pickPvpOpponent({
@@ -834,33 +780,30 @@ class PvpController {
       scheduleCombatAction(opponentState, nowMs);
       scheduleReviewTimers(opponentState, nowMs);
     }
+    const S = server();
     trackEngagement(
       index,
       sourcePlayer,
       sourceState,
-      opponentPlayer.getUsername?.() ?? null
+      S.name(opponentPlayer)
     );
     trackEngagement(
       index,
       opponentPlayer,
       opponentState,
-      sourcePlayer.getUsername?.() ?? null
+      S.name(sourcePlayer)
     );
 
-    applyGeneratedPvpLoadout(sourcePlayer, sourceState, {
-      api: this.api,
-    });
-    applyGeneratedPvpLoadout(opponentPlayer, opponentState, {
-      api: this.api,
-    });
+    applyGeneratedPvpLoadout(sourcePlayer, sourceState);
+    applyGeneratedPvpLoadout(opponentPlayer, opponentState);
 
     // Mirror real-player engagements: immediately lock combat targets so bots
     // enter combat-follow instead of spending the initial action-delay window
     // in mutual generic-follow orbiting.
-    sourcePlayer.getMovementQueue?.().reset?.();
-    opponentPlayer.getMovementQueue?.().reset?.();
-    sourcePlayer.getCombat?.()?.attack?.(opponentPlayer);
-    opponentPlayer.getCombat?.()?.attack?.(sourcePlayer);
+    S.stopWalking(sourcePlayer);
+    S.stopWalking(opponentPlayer);
+    PvpEffects.attack(sourcePlayer, opponentPlayer);
+    PvpEffects.attack(opponentPlayer, sourcePlayer);
 
     if (sourceAutonomy) {
       sourceAutonomy.modeEndsAt = nowMs + durationMs;
@@ -885,9 +828,9 @@ class PvpController {
       opponentAutonomy.nextDecisionAt = nowMs + durationMs;
     }
 
-    this.api?.log?.("bot_pvp_started", {
-      a: sourcePlayer.getUsername?.(),
-      b: opponentPlayer.getUsername?.(),
+    S.log("bot_pvp_started", {
+      a: S.name(sourcePlayer),
+      b: S.name(opponentPlayer),
       durationMs,
       aProfileId: sourceState?.pvp?.profileId ?? "standard",
       aHotspotId: sourceState?.pvp?.hotspotId ?? null,
@@ -911,26 +854,25 @@ class PvpController {
     if (this.isAcrossDeepWildFence(sourcePlayer, candidatePlayer)) {
       return false;
     }
-    if (!candidatePlayer.isRegistered?.()) {
+    const S = server();
+    if (!S.online(candidatePlayer)) {
       return false;
     }
-    if ((candidatePlayer.getHitpoints?.() ?? 0) <= 0) {
+    if (S.hitpoints(candidatePlayer) <= 0) {
       return false;
     }
-    if (!Wilderness.isIn(candidatePlayer)) {
+    if (!S.inWilderness(candidatePlayer)) {
       return false;
     }
     // Out of combat level range for this depth of Wilderness: the attack would be refused,
     // so drop the candidate here rather than pathing to it for a tick and finding out.
-    if (!canAttackByWildernessLevel(sourcePlayer, candidatePlayer)) {
+    if (!S.inLevelRange(sourcePlayer, candidatePlayer)) {
       return false;
     }
-    if (sourcePlayer.getPrivateArea?.() !== candidatePlayer.getPrivateArea?.()) {
+    if (S.instance(sourcePlayer) !== S.instance(candidatePlayer)) {
       return false;
     }
-    if (
-      sourcePlayer.getLocation?.().getZ?.() !== candidatePlayer.getLocation?.().getZ?.()
-    ) {
+    if (S.location(sourcePlayer)?.z !== S.location(candidatePlayer)?.z) {
       return false;
     }
     if (
@@ -955,8 +897,8 @@ class PvpController {
       return false;
     }
 
-    const sourceUsername = sourcePlayer.getUsername?.();
-    const candidateUsername = candidatePlayer.getUsername?.();
+    const sourceUsername = S.name(sourcePlayer);
+    const candidateUsername = S.name(candidatePlayer);
     if (
       !isMultiEngagement &&
       activeTargetCount(index, candidateUsername, sourceUsername) > 0
@@ -978,48 +920,48 @@ class PvpController {
       return null;
     }
 
+    const S = server();
     const sourceProfile = this.getProfile(sourceState);
-    const sourceMethod = this.CombatFactory.getMethod(sourcePlayer);
-    const sourceUsername = sourcePlayer.getUsername?.() ?? null;
+    const sourceUsername = S.name(sourcePlayer);
+    const sourceLocation = S.location(sourcePlayer);
     const topCandidates = [];
     nearby(index.realPlayerBuckets, sourcePlayer, pvpMaxDistanceTiles).forEach((candidatePlayer) => {
       if (!candidatePlayer || candidatePlayer === sourcePlayer) {
         return;
       }
-      if (candidatePlayer.isPlayerBot?.() === true) {
+      if (S.isBot(candidatePlayer)) {
         return;
       }
-      if (!this.World.isPlayerSessionConnected(candidatePlayer)) {
+      if (!S.connected(candidatePlayer)) {
         return;
       }
-      if (!candidatePlayer.isRegistered?.()) {
+      if (!S.online(candidatePlayer)) {
         return;
       }
-      if ((candidatePlayer.getHitpoints?.() ?? 0) <= 0) {
+      if (S.hitpoints(candidatePlayer) <= 0) {
         return;
       }
-      if (!Wilderness.isIn(candidatePlayer)) {
+      if (!S.inWilderness(candidatePlayer)) {
         return;
       }
-      if (!canAttackByWildernessLevel(sourcePlayer, candidatePlayer)) {
+      if (!S.inLevelRange(sourcePlayer, candidatePlayer)) {
         return;
       }
-      if (sourcePlayer.getPrivateArea?.() !== candidatePlayer.getPrivateArea?.()) {
+      if (S.instance(sourcePlayer) !== S.instance(candidatePlayer)) {
         return;
       }
-      if (
-        sourcePlayer.getLocation?.().getZ?.() !== candidatePlayer.getLocation?.().getZ?.()
-      ) {
+      const candidateLocation = S.location(candidatePlayer);
+      if (sourceLocation?.z !== candidateLocation?.z) {
         return;
       }
 
-      const distance = sourcePlayer.getLocation().getDistance(candidatePlayer.getLocation());
+      const distance = tileDistance(sourceLocation, candidateLocation);
       if (distance > pvpMaxDistanceTiles) {
         return;
       }
       const isMultiEngagement =
         !this.isSingleWayEngagement(sourcePlayer, candidatePlayer);
-      const candidateUsername = candidatePlayer.getUsername?.() ?? null;
+      const candidateUsername = S.name(candidatePlayer);
       const activeTargeters = activeTargetCount(index, candidateUsername, sourceUsername);
       if (!isMultiEngagement && activeTargeters > 0) {
         return;
@@ -1041,7 +983,7 @@ class PvpController {
       if (distance <= sourceProfile.chaseDistanceTiles) {
         score += 18;
       }
-      if (candidatePlayer.getCombat?.().getTarget?.() === sourcePlayer) {
+      if (S.target(candidatePlayer) === sourcePlayer) {
         score += 40;
       }
       if (isMultiEngagement) {
@@ -1060,10 +1002,7 @@ class PvpController {
     });
 
     for (const candidate of topCandidates) {
-      if (
-        this.CombatFactory.canAttackPermission(sourcePlayer, candidate.player, false, sourceMethod) ===
-        CanAttackResponse.CAN_ATTACK
-      ) {
+      if (S.canAttack(sourcePlayer, candidate.player)) {
         return candidate.player;
       }
     }
@@ -1078,15 +1017,16 @@ class PvpController {
     }
 
     const cachedTarget = pvp.targetPlayer;
+    const S = server();
     if (
       cachedTarget &&
-      cachedTarget.isRegistered?.() === true &&
-      cachedTarget.getUsername?.() === pvp.targetUsername
+      S.online(cachedTarget) &&
+      S.name(cachedTarget) === pvp.targetUsername
     ) {
       return cachedTarget;
     }
 
-    const resolved = this.World.getPlayerByName(pvp.targetUsername);
+    const resolved = S.player(pvp.targetUsername);
     pvp.targetPlayer = resolved ?? null;
     return resolved ?? null;
   }
@@ -1112,7 +1052,7 @@ class PvpController {
         target: this.resolveTargetPlayer(resolved.state),
       });
       if (defensive.handled) {
-        if (resolved.state?.pvp?.retreat && !resolved.player.isTeleportingReturn?.()) {
+        if (resolved.state?.pvp?.retreat && !server().teleporting(resolved.player)) {
           this.eatFoodActionNode.tick({ ...base });
         }
         return { skip: true };
@@ -1129,7 +1069,8 @@ class PvpController {
   }
 
   tick(context) {
-    const resolved = this.ServerPerf.measurePhase("bot.pvp.tick.resolve_context", () =>
+    const S = server();
+    const resolved = S.measure("bot.pvp.tick.resolve_context", () =>
       resolveBotNodeContext(context, this.botStatesByName, {
         requiredMode: this.behaviorMode.PVP,
         requireNotInCombat: false,
@@ -1142,7 +1083,7 @@ class PvpController {
 
     const { player, state, nowMs } = resolved;
 
-    const replenish = this.ServerPerf.measurePhase("bot.pvp.tick.replenish", () =>
+    const replenish = S.measure("bot.pvp.tick.replenish", () =>
       this.replenishAfterKillNode.tick({
         player,
         state,
@@ -1153,7 +1094,7 @@ class PvpController {
       return replenish.status ?? "failure";
     }
 
-    const jump = this.ServerPerf.measurePhase("bot.pvp.tick.jump", () =>
+    const jump = S.measure("bot.pvp.tick.jump", () =>
       this.jumpKilledTargetNode.tick({
         player,
         state,
@@ -1166,7 +1107,7 @@ class PvpController {
       return jump.status ?? "failure";
     }
 
-    const validation = this.ServerPerf.measurePhase("bot.pvp.tick.validate", () =>
+    const validation = S.measure("bot.pvp.tick.validate", () =>
       this.validateEngagementNode.tick({
         player,
         state,
@@ -1179,12 +1120,10 @@ class PvpController {
 
     const target = validation?.target ?? null;
     // Establish combat before the remaining combat actions can consume this decision.
-    if (target && player.getCombat().getTarget() !== target &&
-        this.CombatFactory.canAttackPermission(player, target, false,
-          this.CombatFactory.getMethod(player)) === CanAttackResponse.CAN_ATTACK) {
+    if (target && S.target(player) !== target && S.canAttack(player, target)) {
       PvpEffects.attack(player, target);
     }
-    const freeze = this.ServerPerf.measurePhase("bot.pvp.tick.freeze", () =>
+    const freeze = S.measure("bot.pvp.tick.freeze", () =>
       this.freezeAndKiteNode.tick({
         player,
         state,
@@ -1196,7 +1135,7 @@ class PvpController {
       return freeze.status ?? "failure";
     }
 
-    this.ServerPerf.measurePhase("bot.pvp.tick.vengeance", () =>
+    S.measure("bot.pvp.tick.vengeance", () =>
       this.vengeanceNode.tick({
         player,
         state,
@@ -1204,7 +1143,7 @@ class PvpController {
         target,
       })
     );
-    const combatStatus = this.ServerPerf.measurePhase("bot.pvp.tick.combat_execution", () =>
+    const combatStatus = S.measure("bot.pvp.tick.combat_execution", () =>
       this.combatExecutionNode.tick({
         player,
         state,
@@ -1223,19 +1162,20 @@ class PvpController {
     if (this.isAcrossDeepWildFence(player, target)) {
       return false;
     }
-    if (!target.isRegistered?.()) {
+    const S = server();
+    if (!S.online(target)) {
       return false;
     }
-    if ((player.getHitpoints?.() ?? 0) <= 0 || (target.getHitpoints?.() ?? 0) <= 0) {
+    if (S.hitpoints(player) <= 0 || S.hitpoints(target) <= 0) {
       return false;
     }
-    if (player.getPrivateArea?.() !== target.getPrivateArea?.()) {
+    if (S.instance(player) !== S.instance(target)) {
       return false;
     }
     // The Wilderness combat-level range applies through the whole fight, not just when the
     // target is picked. A reactive seed (a jump-on-kill or a retaliation) or either side
     // changing depth can leave a bot holding a player it may no longer attack (#5329).
-    if (!canAttackByWildernessLevel(player, target)) {
+    if (!S.inLevelRange(player, target)) {
       return false;
     }
     return true;
@@ -1260,8 +1200,8 @@ class PvpController {
         nowMs + randomInRange(POST_PVP_DECISION_MIN_MS, POST_PVP_DECISION_MAX_MS);
     }
 
-    this.api?.log?.("pvp_stopped", {
-      username: player.getUsername?.(),
+    server().log("pvp_stopped", {
+      username: server().name(player),
       reason,
       profileId: state?.pvp?.profileId ?? "standard",
       hotspotId: state?.pvp?.hotspotId ?? null,
@@ -1282,7 +1222,6 @@ class PvpController {
     if (!this.seekIndex || now - this.seekIndexBuiltAt >= INDEX_TTL_MS) {
       this.seekIndex = buildPvpSeekIndex({
         entries: this.getEntries(),
-        world: this.World,
         pvpMode: this.behaviorMode.PVP,
         isInCombat: (player) => this.isInCombat(player),
       });
@@ -1315,36 +1254,35 @@ class PvpController {
   }
 
   wanderWhileSeeking({ player, state, nowMs }) {
+    const S = server();
     if (!this.isPvpOnly(state) || this.isInCombat(player) || state?.pvp?.retreat ||
-        player.isTeleportingReturn?.() || player.busy?.() || player.getForceMovement?.() ||
-        player.getMovementQueue?.()?.size?.() > 0 || peekMovementRequest(player)) {
+        S.teleporting(player) || S.busy(player) || S.forceMoving(player) ||
+        S.walkQueueSize(player) > 0 || S.pendingMove(player)) {
       return false;
     }
     const roaming = state.roaming;
     const bounds = roaming?.roamBounds;
     if (!bounds || nowMs < Number(roaming.nextWalkAt ?? 0)) return false;
     roaming.nextWalkAt = nowMs + randomInRange(3500, 9000);
-    const location = player.getLocation();
+    const location = S.location(player);
     const hotspot = getWildernessHotspot(state.pvp.hotspotId);
     const radius = hotspot?.roamRadius ?? 6;
-    const centerX = Math.max(bounds.minX, Math.min(bounds.maxX, location.getX()));
-    const centerY = Math.max(bounds.minY, Math.min(bounds.maxY, location.getY()));
-    const regionManager = this.api.getRegionManager();
+    const centerX = Math.max(bounds.minX, Math.min(bounds.maxX, location.x));
+    const centerY = Math.max(bounds.minY, Math.min(bounds.maxY, location.y));
     for (let attempt = 0; attempt < 24; attempt += 1) {
       const x = randomInRange(Math.max(bounds.minX, centerX - radius),
         Math.min(bounds.maxX, centerX + radius));
       const y = randomInRange(Math.max(bounds.minY, centerY - radius),
         Math.min(bounds.maxY, centerY + radius));
-      const tile = new Location(x, y, bounds.z ?? location.getZ());
-      if (x === location.getX() && y === location.getY()) continue;
-      if (!Wilderness.isInLocation(tile) || regionManager.blocked(tile, player.getPrivateArea?.() ?? null) ||
-          regionManager.isWater(tile)) continue;
+      const tile = { x, y, z: bounds.z ?? location.z };
+      if (x === location.x && y === location.y) continue;
+      if (!S.wildernessTile(tile) || S.tileBlocked(player, tile) || S.water(tile)) continue;
       const occupied = this.getEntries().some((entry) => {
-        const other = entry.player?.getLocation?.();
-        return other?.getX() === x && other?.getY() === y && other?.getZ() === tile.getZ();
+        const other = entry.player ? S.location(entry.player) : null;
+        return other?.x === x && other?.y === y && other?.z === tile.z;
       });
       if (occupied) continue;
-      return queueRouteAndFlagAppearance(player, x, y, {
+      return S.queueRoute(player, x, y, {
         state, nowMs, reason: "pvp_idle_wander", basicPather: true,
       });
     }
@@ -1356,7 +1294,7 @@ class PvpController {
     if (!state?.pvp) {
       return false;
     }
-    if ((player.getHitpoints?.() ?? 0) <= 0 || player.isDyingReturn?.() === true) {
+    if (server().hitpoints(player) <= 0 || server().dying(player)) {
       return false;
     }
     // Armour alone is not a kit: a bot that lost its weapon must re-gear too, or the
@@ -1364,7 +1302,7 @@ class PvpController {
     if (!needsLoadoutRestore(player) && !state.pvp.loadoutPending) {
       return false;
     }
-    const applied = applyGeneratedPvpLoadout(player, state, { api: this.api });
+    const applied = applyGeneratedPvpLoadout(player, state);
     if (applied) {
       state.pvp.loadoutPending = false;
     }
@@ -1373,14 +1311,15 @@ class PvpController {
 
   /** BOT_BRAIN_DEBUG=1: why a seek found no fight, without guessing from logs. */
   logSeekMiss({ entry, index, nowMs }) {
+    const S = server();
     const player = entry.player;
-    const location = player.getLocation?.();
+    const location = S.location(player);
     const nearbyEntries = nearby(index.botBuckets, player, 16).filter(
       (candidate) =>
         candidate !== entry &&
-        candidate?.player?.getLocation &&
+        candidate?.player &&
         location &&
-        location.getDistance(candidate.player.getLocation()) <= 16
+        tileDistance(location, S.location(candidate.player)) <= 16
     );
     const passing = nearbyEntries.filter(
       (candidate) =>
@@ -1392,12 +1331,12 @@ class PvpController {
           isInCombat: null,
         }) === true
     ).length;
-    this.api?.log?.("bot_brain_pvp_seek_miss", {
-      username: player.getUsername?.(),
+    S.log("bot_brain_pvp_seek_miss", {
+      username: S.name(player),
       mode: entry.state?.mode ?? null,
       phase: entry.state?.pvp?.phase ?? null,
       pvpOnly: isPvpOnlyBotState(entry.state),
-      wild: Wilderness.isIn(player),
+      wild: S.inWilderness(player),
       nearby: nearbyEntries.length,
       passing,
       nextInMs: Math.max(0, Math.floor(Number(entry.state?.pvp?.nextActionAt ?? 0) - nowMs)),

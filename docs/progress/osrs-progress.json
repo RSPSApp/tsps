@@ -16392,7 +16392,10 @@
             "server/data/definitions/npc-dialogues.json",
             "server/data/definitions/npc-dialogue-index.json",
             "server/plugins/quests/quests/DefenderOfVarrock.Quest.js",
-            "server/plugins/quests/Quests.plugin.js"
+            "server/plugins/quests/Quests.plugin.js",
+            "server/plugins/quests/quests/Invasion.DefenderOfVarrock.js",
+            "server/plugins/quests/quests/Journal.DefenderOfVarrock.js",
+            "server/data/definitions/npc-spawns.json"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
@@ -16400,7 +16403,8 @@
             "Documented implementation limits: - Elias does not physically follow the player: varbit 9658 is held at 1 while the trail is followed, and his \"while following\" conversation is played from his Jolly Boar spawn; - there is no object-spawn API, so the red mist left by a dying armoured zombie is not spawned as scenery: killing one in the base fills a carried Bottle directly (item 28804 -> 28805) and plays the wiki mist message; - the base is the real (non-instanced) map, so the second balcony does not end an instance and the invasion cutscene is chatbox dialogue, not scenes; - Curse of Arrav replaces the trapdoor multiloc 50689 with a permanently open 50141 on first login and owns the 50141/50142 interactions (it registered first), so a DoV player's descent is usually its teleport: handleBaseEnter (a base-zone hook) then runs the stage transition, and the trapdoor's own key dialogue (and the grubby-key hand-over) can be skipped. The trapdoor handler still runs when CoA is absent; pre-quest clicks are refused; - the post-quest Elias variant is his Curse of Arrav desert-camp conversation and his post-quest NPC lives in that quest, so no DoV Elias is spawned after completion; - Family Pest is not implemented here, so the \"not completed\" Dimintheis branches are always the ones answered; - the quest-chain prerequisites (Shield of Arrav, Temple of Ikov, Below Ice Mountain, Family Crest, Garden of Tranquillity, What Lies Below, Romeo & Juliet, Demon Slayer) are not enforced; only the 55 Smithing / 52 Hunter requirement is answered. Members gating is the quest list's job.",
             "PR #715 (c51f50ea): reworked against the pinned RSProx and Quest Helper sources; dialogue, stages, rewards, recovery and post-quest checks are aligned.",
             "Main 3b61a15a8 (6 November 2026): #2607 Quests: align Royal Trouble, Sins and Defender capture state. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4376 Defender of Varrock: the second Dimintheis cutscene step id is 8eNIJz."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4376 Defender of Varrock: the second Dimintheis cutscene step id is 8eNIJz.",
+            "7 December 2026 (quest/defender-of-varrock, 79c0190f76): rebuilt against a revision 243 RSProx recording of a full run and played start to finish on the agent MCP (docs/quests/defender-of-varrock). Stage values 2-56 land where the recording sets them; Elias follows the player (follower 12754, varp 447) on a trail zone covering every captured clue; the red mist is spawned as object 50690 and filled with empty bottles; the invasion is the live copy of the palace at (+704,+1472) with its NPCs in npc-spawns.json; hand-outs are item boxes; the player is untargetable during cutscenes; the base exit ladder lands on (3342,3515); prerequisites are enforced; Smithing and Hunter +15,000 and relog verified. Supersedes the follower, mist, invasion-as-chatbox and unenforced-prerequisites limits above. Remaining: cutscenes run on the real map with owner-only actors instead of instances; the monk of Zamorak arrival chatter and the scrolls interface 203 page are not shown; Family Pest Dimintheis branches unplayed."
           ],
           "taskDetails": [
             {

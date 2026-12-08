@@ -256,8 +256,8 @@ class GatewaySession(
             TspsServerPacket.NPC_ANIM_SPECIFIC, TspsServerPacket.NPC_SPOTANIM_SPECIFIC -> {
                 if (state == State.IN_GAME) npcSpecificEffects.handle(packet)
             }
-            TspsServerPacket.REBUILD_WORLDENTITY -> boats.onRebuild(packet)
-            TspsServerPacket.WORLDENTITY_INFO -> boats.onInfo(packet, level)
+            TspsServerPacket.REBUILD_WORLDENTITY -> worldUpdates.forgetDeck(boats.onRebuild(packet))
+            TspsServerPacket.WORLDENTITY_INFO -> boats.onInfo(packet, level).forEach(worldUpdates::forgetDeck)
             TspsServerPacket.CHAT_MESSAGE -> onChat(TspsChatMessage.decode(packet))
             TspsServerPacket.PLAYER_OPTION -> {
                 val reader = packet.reader()
@@ -473,11 +473,12 @@ class GatewaySession(
         for (boat in packets.activeWorlds) {
             session.queue(boat.activeWorld)
             if (boat.added) boats.deckOfWorld(boat.worldId)?.let { session.queue(it.rebuild()) }
-            worldUpdates.flushDeck(boat.worldId)
+            worldUpdates.flushDeck(boat.worldId, rebuilt = boat.added)
             session.queue(boat.npcUpdateOrigin)
             session.queue(boat.npcInfo.getOrNull()!!)
         }
         packets.removedWorldIndices.forEach(worldUpdates::dropDeck)
+        worldUpdates.finishDeckTick()
         session.queue(root.activeWorld)
         worldUpdates.flushZones()
         session.queue(root.playerInfo.getOrNull()!!)
@@ -559,6 +560,7 @@ class GatewaySession(
         mirror?.release()
         mirror = null
         boats.release()
+        worldUpdates.release()
         self?.let(world::releasePlayer)
         self = null
         executor.shutdown()

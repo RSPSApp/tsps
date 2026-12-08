@@ -642,6 +642,47 @@ function offerAutoSwitch(player, npc) {
         player.sendMessage(`Automatic harvesting is now ${off ? "on" : "off"}.`);
     }]]);
 }
+/** The transcript's "Yes please." target ("Tool Leprechaun{{!}}Amazing Farming Equipment Store"). */
+const TOOL_STORE_TARGET = /Amazing Farming Equipment Store/;
+/** npc-spawns: the Weiss patch's Tool Leprechaun (cache 8406 transforms to 0 after Making Friends with My Arm). */
+const WEISS_TOOL_LEPRECHAUN_ID = 8406;
+const WEISS_LEPRECHAUN_CONDITION = "When talking to the Weiss Leprechaun:";
+/**
+ * The standard transcript's "Why are you here in Weiss?" option carries the Wiki's
+ * "When talking to the Weiss Leprechaun:" guard. Every leprechaun shares the name, so
+ * answer it from the spawn instead of showing the Weiss question everywhere.
+ */
+function leprechaunDialogueCondition(event) {
+    if (event.text !== WEISS_LEPRECHAUN_CONDITION) return;
+    return event.npc?.getRealId?.() === WEISS_TOOL_LEPRECHAUN_ID;
+}
+/**
+ * Talk-to's "Yes please." (npc-dialogues.json) opens the native storage. The transcript
+ * closes its chatbox as the step ends, so the store opens the tick after (no recording;
+ * the Wiki transcript only shows the store after the option).
+ */
+function leprechaunDialogueAction(event) {
+    const { player, npc } = event;
+    if (event.handled || event.action !== "open_interface" || !TOOL_STORE_TARGET.test(String(event.target ?? ""))) return;
+    const name = event.definition?.getName?.() ?? npc?.getDefinition?.()?.getName?.() ?? "";
+    if (!/^Tool Leprechaun/i.test(name) || !npc) return;
+    event.handled = true;
+    event.end = true;
+    const open = () => {
+        if (!player.isRegistered() || player.getDialogueManager().isActive()) return;
+        Tools.open(player, npc);
+    };
+    // After the chatbox closes: a PIN-protected farmer answers the keypad first, as Exchange
+    // does. Guarding while the transcript is still closing would send its interface removal
+    // over the keypad.
+    core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
+        if (!player.isRegistered() || player.getDialogueManager().isActive()
+            || !player.getLocation().isWithinDistance(npc.getLocation(), 5)) return;
+        const pin = { player, feature: "tool-leprechaun", resume: open };
+        core.PluginManager.emitCustomEvent("bank-pin:guard", pin);
+        if (!pin.locked) open();
+    }));
+}
 function farmingNpc(event) {
     const { player, npc, definition } = event;
     const name = definition?.getName() ?? npc.getDefinition()?.getName() ?? "";
@@ -682,7 +723,11 @@ function farmingNpc(event) {
         }]]);
         return;
     }
-    if (/leprechaun/i.test(name)) {
+    if (/^Tool Leprechaun/i.test(name)) {
+        // Talk-to plays the NPC's transcript (NpcDialogues); its "Yes please." opens the
+        // store through leprechaunDialogueAction. Only a league's Overgrown relic replaces
+        // the transcript with its own automatic-harvest switch.
+        if (action === "talk-to" && !Patches.autoOffered(player)) return;
         event.handled = true;
         if (!player.getLocation().isWithinDistance(npc.getLocation(), 5)) return;
         const pin = { player, feature: "tool-leprechaun", resume: () => farmingNpc(event) };
@@ -692,7 +737,7 @@ function farmingNpc(event) {
             for (let slot = 0; slot < player.getInventory().capacity(); slot++) storeTool(player, slot);
             return;
         }
-        if (action === "talk-to" && Patches.autoOffered(player)) offerAutoSwitch(player, npc);
+        if (action === "talk-to") offerAutoSwitch(player, npc);
         else Tools.open(player, npc);
         return;
     }
@@ -1128,4 +1173,4 @@ function removeOneProduce(player, event, item, name) {
     return true;
 }
 
-Object.assign(module.exports, { gardenerTalkAction, cropRewards, binValue, binAction, useBottomless, farmingItemPair, growSeedlings, waterContainers, humidified, farmingItemOnNpc, farmingNpc, gardenerProtection, farmingItemAction, storeTool, takeBinStep, settingClicked, settingsLogin });
+Object.assign(module.exports, { gardenerTalkAction, cropRewards, binValue, binAction, useBottomless, farmingItemPair, growSeedlings, waterContainers, humidified, farmingItemOnNpc, farmingNpc, leprechaunDialogueAction, leprechaunDialogueCondition, gardenerProtection, farmingItemAction, storeTool, takeBinStep, settingClicked, settingsLogin });

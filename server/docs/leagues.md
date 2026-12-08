@@ -202,6 +202,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `treasure-trails:trail-length`, `treasure-trails:casket-rolls` | Treasure Trails (both trail kinds) | `{ player, tier, length, minimum, maximum }` as a trail starts; `{ player, tier, rolls, minimum, maximum }` as a casket opens; both kept within the tier's range |
 | `treasure-trails:casket-opened` | Treasure Trails' caskets | `{ player, tier }` after a casket's rewards are handed over (not the Mimic's) |
 | `treasure-trails:requirement-waived` | Treasure Trails | `{ player, kind, waived }`: `kind` "emote" (what to wear), "falo" (the item to show) or "charlie" (the item to bring) |
+| `slayer:task-only` | Melee pacts, before Thorns | `{ player, npc, refused }`: a monster that may only be fought on a Slayer task the player doesn't have |
 | `slayer:always-on-task` | Slayer, for a Slayer monster the task does not cover | `{ player, npc, npcId, name, onTask }`: counted as on task everywhere `slayer:on-task` is asked, and a kill gives its Slayer XP and superior chance without counting down the task (`offTask` on `slayer:task-kill`; no keys) |
 | `slayer:superior-again` | Slayer's superiors, as one dies | `{ player, npc, chance }`: the chance (0 to 1, 0 unless answered) of another of the same superior where it died |
 | `slayer:helmet` | SlayerHelmet, Slayer's protective equipment, when no mask or helmet is worn | `{ player, worn }`: set `worn` to `imbued` or `plain` for that helmet's on-task boosts and protection |
@@ -1681,6 +1682,12 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   lands: the current melee style's skills and Hitpoints, or Attack with a weapon that is no melee
   weapon or while autocasting, whatever style came before (rsprox captures, Leagues VI: 237/01104,
   237/04057, 237/04099, 238/04142); its second hit pays too (ours: no capture on real stats shows it).
+  Off task, Thorns does not hurt a task-only monster (`slayer:task-only`): after the task ended its
+  hits still landed with no Thorns hit and no XP (237/04091 t8386, 237/04092 t389-397, 237/04066
+  t1137), while araxytes outside the task-only part kept taking it (local 1001310 t32972-32973).
+  A recoil ring still hurts one off task (ring of suffering in the task-only Wyvern Cave: 231/03038
+  t13-14, 231/03040 t22057-22058 and t22103-22104), so the rings are not held back, nor the
+  reflected hit, which bounces damage the same way (ours: no capture).
   How they show, as live does (238/04190: Thorns, its double hit, shield reflect and the block
   heal): a reflected hit is hitsplat 18 on the player (its pair 19 for others) with
   `leagues_6_fire_shield`; Thorns and the reflected hit are the player's max hits (43: fixed damage
@@ -2435,9 +2442,23 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   CKQ; the two named voyages are `charter-ships:arrived` by `fromPort` and `toPort`; Molch Island
   is the Boaty's `lake-molch:travelled` { player, dock }; a polar kebbit is `hunter:success` by its
   `creature` (tracking names no NPC); the red salamander is an ordinary `hunt`.
-- **Below Ice Mountain's re-training** (Trailblazer Reloaded "Pay Atlas to re-train you"): paying Atlas
-  the 25,000 coins for another workout sends `league:complete-task` (Wiki: the task has no
-  recording; the payment is the quest plugin's own coin check).
+- **Lumbridge and Varrock deeds for Raging Echoes** (overlay): "Ask for a Quest from Bob" credits continuing
+  the player's "Give me a quest!" line; "Upset the homeless" credits continuing "Sorry, you'll have to
+  earn it yourself, just like I did." or "I haven't got any.". Both complete as the NPC's reply appears,
+  even if it is then closed (RSProx 1718 tick 1533 and 1723 tick 11297; the coinless refusal is inferred).
+  "Pray at an Altar in Lumbridge" requires at least one restored Prayer point in `altars:prayed-at` at
+  the church altar (3243, 3207): full Prayer gives no credit (1718 ticks 1688 and 1736).
+- **Emblem Trader's ancient artefacts** (Trailblazer 2020's "Trade With the Emblem Trader", overlay): an ancient
+  emblem, totem, statuette, medallion, effigy or relic used on the Revenant Caves' trader (npc 7943) is
+  bought for the Wiki's 0.5, 1, 2, 4, 8 or 16 million coins and sends `emblem-trader:artefact-sold`
+  { player, itemId, price }. Ours: the Wiki's Bounty Hunter world requirement is not checked; it
+  has no chisel-to-ether yet.
+- **Atlas re-training** (Trailblazer Reloaded): the 25,000-coin replay payment emits
+  `league:complete-task` after taking the coins, before starting the existing workout. Post-quest
+  Talk-to uses the canonical Atlas transcript page (including its coin conditions and repeated-workout
+  Yes branches); the unfinished quest retains the Below Ice Mountain transcript. Native packet regressions
+  cover one, two and three earlier sessions, with insufficient and exact payment. No generated dialogue
+  data is changed; the Wiki transcript supplies the replay, with no recording of that payment.
 - **Farming contracts** (overlay): `farming:contract-completed` { player, completed }, sent when
   Guildmaster Jane takes a finished contract; the tasks ask `completed` to be at least 1, 10 or 50.
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
@@ -2939,6 +2960,7 @@ it does not establish client audio rendering or a natural end-to-end World login
   The herring hook needs a loc named a tree with any woodcutting option (Chop, Chop down, Chop-down, Cut down, Cut), minus stumps, patches, roots, the house's Tree space and the Wiki's no-herring-line trees (Herring, Trivia: bloodwood, darkwood, strong yew, fallen, potted, tropical, Christmas, and the Halloween and Mac's evergreens; ordinary evergreens and blisterwood still answer), so spirit trees, which have no chop option, do nothing. Ponts's two Dragon Slayer II conditions are answered (finished on a members world), which the prove-yourself task needs.
   None has an rsprox capture of the task itself; the herring-on-tree lines are the Wiki's. Not done: Wise Old Man tasks (the server has no Wise Old Man task system; his anger is batch 4), the Draynor Manor chair that follows, Atlas, Broken Hand'z telescope.
 - **Leagues IV gaps, batch 4** (overlay `4`): the Zanaris advanced jutting wall ("Take the Advanced Shortcut to the Cosmic Altar", `shortcut`) and the Wise Old Man's anger ("Have the Wise Old Man get angry with you": his shouted "EVEN IF SUCH A CREATURE WERE TO EXIST" line, the Sphinx branch of "Days gone by", or "ENOUGH! Begone from me, you foul trickster!", "Three gods?" after the Dig Site and Desert Treasure I; `WiseOldMan.plugin.js` now answers his page's "If the player has completed <quest>[ but not <quest>]:" and "hasn't completed" conditions from the quests' own state, so a player without Icthlarin's Little Helper never reaches the Sphinx lines). No rsprox capture of either; the lines are the dialogue data's. Not done: "Have a conversation with a cat" (Talk-to on a pet cat opens the Interact menu, never the catspeak conversation, and world cats play the variant without catspeak; the conversation has to be reachable first).
+- **Shared deeds in Raging Echoes and Trailblazer League (2020)** (overlay `5`, `2`): the tasks these leagues share with another league by id (Puro-Puro by crop circle, Thurgo's pie, three chickens in 6 seconds, the Farming Guild tiers ...) copy the matching task's hand-maintained overlay or catalog trigger. A task with no matching donor stays open; Demonic Pacts' Morytania-unlock rum auto-award is excluded, and in Raging Echoes enhancing a trident requires a seas variant, not a swamp variant (Trailblazer 2020 accepts either). No new recording: the triggers are the donor league's, each from its own source.
 - **Leagues IV gaps, batch 3** (overlay `4`): reading a Clueless scroll (NoveltyUses now answers its Read with the Wiki's line), the
   Deserted Keep lever's Edgeville option (loc 1815; Levers now emits `levers:landed` { objectId, option } once a pull really lands, so a
   teleblocked or cut-short pull credits nothing), the last Lighthouse basalt jump onto the shore (rock 4559, `agility:obstacle`; the earlier jumps

@@ -384,3 +384,49 @@ test("Remove-room on the garden's dungeon entrance removes the dungeon stairs ro
   });
   House.releaseHouse(player, true);
 });
+
+test("creative room placement uses level 99 without awarding room-built credit", (t) => {
+  const { player, house } = owner("creativeroom");
+  player.getSkillManager().setCurrentLevel(core.Skill.CONSTRUCTION, 1, false);
+  player.setAttribute("construction:creative", true);
+  const events = [];
+  const emit = api.emitCustomEvent;
+  t.mock.method(api, "emitCustomEvent", (name, event) => { events.push(name); return emit(name, event); });
+  const place = house.canPlaceRoom.bind(house);
+  const levels = [];
+  t.mock.method(house, "canPlaceRoom", (room, target, level) => { levels.push(level); return place(room, target, level); });
+  withPrompts(({ prompts, refusals }) => {
+    clickDoorTo(player, house, PARLOUR_SPOT);
+    pickRoom(player, Data.ROOM_BY_KEY.get("PARLOUR"));
+    const menu = prompts.at(-1);
+    menu.options[menu.options.indexOf("Build") + 1]();
+    assert.deepEqual(refusals, []);
+    assert.ok(levels.length > 0);
+    assert.ok(levels.every(level => level === 99));
+    assert.equal(events.includes("construction:room-built"), false);
+  });
+  House.releaseHouse(player, true);
+});
+
+
+test("creative room moves use level-99 house dimensions but keep layout restrictions", (t) => {
+  const { player, house } = owner("creativemover");
+  t.after(() => House.releaseHouse(player, true));
+  player.getSkillManager().setMaxLevel(core.Skill.CONSTRUCTION, 1, false).setCurrentLevel(core.Skill.CONSTRUCTION, 1, false);
+  const from = { plane: 1, x: 4, y: 5 };
+  const to = { plane: 1, x: 0, y: 4 };
+  const outside = { plane: 1, x: 8, y: 4 };
+  assert.ok(house.canMoveRoom(from, to), "ordinary level 1 cannot stretch the house to five rooms wide");
+  assert.equal(house.moveRoom(from, to, 0), false);
+  player.setAttribute("construction:creative", true);
+  assert.equal(house.canMoveRoom(from, to), null);
+  assert.ok(house.canMoveRoom(from, outside), "creative still respects the room grid");
+  assert.ok(house.canMoveRoom(from, { plane: 1, x: 4, y: 4 }), "occupied destinations still refuse");
+  assert.ok(house.canMoveRoom(from, { ...to, plane: 2 }), "upstairs rooms still need support");
+  assert.equal(house.moveRoom(from, to, 1), true, "the final move repeats the same creative-aware validation");
+  assert.equal(house.getRoom(from), null);
+  assert.equal(house.getRoom(to)?.roomKey, "PARLOUR");
+  assert.equal(house.getRoom(to)?.rotation, 1);
+  player.setAttribute("construction:creative", false);
+  assert.ok(house.canMoveRoom(to, { plane: 1, x: 0, y: 5 }), "turning creative off restores real-level dimensions");
+});

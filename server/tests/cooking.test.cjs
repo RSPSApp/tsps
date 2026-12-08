@@ -511,6 +511,65 @@ test("the pizza steps have the captured lines; a topping gives its XP", () => {
   assert.deepEqual(p.xp, [45]);
 });
 
+test("a chocolate bar or chocolate dust on a cake, either way round: a chocolate cake, 30 XP (Wiki) and Lost City's line", () => {
+  for (const [chocolate, used, usedWith] of [
+    ["chocolate_bar", "chocolate_bar", "cake"],
+    ["chocolate_bar", "cake", "chocolate_bar"],
+    ["chocolate_dust", "chocolate_dust", "cake"],
+    ["chocolate_dust", "cake", "chocolate_dust"],
+  ]) {
+    const p = maker(50, [[obj("cake"), 1], [obj(chocolate), 1]]);
+    assert.equal(useItems(p, used, usedWith).handled, true, `${used} on ${usedWith}`);
+    assert.equal(p.sent.menu, null, "one cake makes without a menu");
+    ticks(1);
+    assert.deepEqual([p.getInventory().getAmount(obj("chocolate_cake")), p.getInventory().getAmount(obj("cake")),
+      p.getInventory().getAmount(obj(chocolate))], [1, 0, 0], `${used} on ${usedWith}`);
+    assert.equal(p.getInventory().getItems().filter(Boolean).length, 1, "nothing else comes back");
+    assert.deepEqual(p.sent.spam.map(([, text]) => text), ["You make a chocolate cake."]);
+    assert.deepEqual(p.xp, [30]);
+  }
+});
+
+test("a chocolate cake needs 50 Cooking, with a chocolate bar or chocolate dust", () => {
+  for (const chocolate of ["chocolate_bar", "chocolate_dust"]) {
+    const p = maker(49, [[obj("cake"), 1], [obj(chocolate), 1]]);
+    useItems(p, chocolate, "cake");
+    assert.equal(statementText(p.sent.statements[0]), "You need a Cooking level of 50 to make a chocolate cake.", chocolate);
+    ticks(2);
+    assert.deepEqual([p.getInventory().getAmount(obj("chocolate_cake")), p.getInventory().getAmount(obj("cake")),
+      p.getInventory().getAmount(obj(chocolate))], [0, 1, 1], chocolate);
+    assert.deepEqual(p.xp, [], chocolate);
+  }
+});
+
+test("several cakes open the how-many menu on the chocolate cake, every 2 ticks; a free world makes them too", (t) => {
+  t.mock.method(core.WorldDefinition, "isMembersWorld", () => false);
+  for (const chocolate of ["chocolate_bar", "chocolate_dust"]) {
+    const p = maker(50, [[obj("cake"), 3], [obj(chocolate), 3]]);
+    useItems(p, chocolate, "cake");
+    assert.equal(p.sent.menu.getTitle(), "How many do you wish to make?", chocolate);
+    assert.deepEqual(p.sent.menu.getItems(), [obj("chocolate_cake")], chocolate);
+    assert.deepEqual(p.sent.menu.getOptions(), { mode: 0, maxAmount: 3, lastAmount: 3 }, chocolate);
+    p.sent.menu.execute(obj("chocolate_cake"), 3);
+    const made = () => p.getInventory().getAmount(obj("chocolate_cake"));
+    ticks(1); assert.equal(made(), 1, chocolate);
+    ticks(1); assert.equal(made(), 1, chocolate);
+    ticks(1); assert.equal(made(), 2, chocolate);
+    ticks(1); assert.equal(made(), 2, chocolate);
+    ticks(1); assert.equal(made(), 3, chocolate);
+    assert.deepEqual(p.xp, [30, 30, 30], chocolate);
+  }
+});
+
+test("chocolate on a partly eaten cake does nothing (no source adds it to a 2/3 cake or a slice)", () => {
+  for (const partial of ["partial_cake", "cake_slice"]) {
+    for (const chocolate of ["chocolate_bar", "chocolate_dust"]) {
+      const p = maker(50, [[obj(partial), 1], [obj(chocolate), 1]]);
+      assert.equal(useItems(p, chocolate, partial).handled, false, `${chocolate} on ${partial}`);
+    }
+  }
+});
+
 test("butter on a baked potato: the captured line two ticks after the use, 40 XP (recording 1105)", () => {
   const p = maker(39, [[obj("potato_baked"), 1], [obj("pot_of_butter"), 1]]);
   assert.equal(useItems(p, "potato_baked", "pot_of_butter").handled, true);

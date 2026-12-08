@@ -9,23 +9,33 @@
  * melee style (NpcDefinitionLoader.resolveAttackType), so without this method the magic attack never
  * happened at all.
  *
+ * Capture: rsprox 1104 (rev 237, Leagues VI), per the reviewer's reading of it on PR #7511. One giant
+ * attacks a player ten times from the next tile, every 6 ticks, while the player switches protection
+ * prayers. Every attack, swing or magic, plays giant_update_moss_attack (4658), puts spotanim
+ * roving_mossgiant_impact (339, height 92) on the player, sends synth 448 and shows its hitsplat on
+ * the attack tick. Hits through Protect from Melee (the magic attack) still make the player block.
+ * There is no projectile and no giant_basic_spell (7173). Ordinary moss giants (2090/2091) in the
+ * same recording play 4658 without 339. rsprox search, NPC 8736: 1104 (17 matches) and 1144 (2
+ * matches); spotanim 339 and synth 448 match only 1104 (10 each), so 1144 has the giant but none of
+ * its attacks.
+ *
  * Ours:
  * - the giant reaches, pursues and hunts as a melee monster: away from melee reach it walks in and
- *   never casts;
- * - in melee reach each attack is a swing (the dump/capture's giant_update_moss_attack, 4658) or a
- *   cast at even odds. The Wiki gives no split, so the odds are ours;
- * - the cast plays giant_basic_spell (7173), the giant rig's only spell sequence, which live captures
- *   show Bryophyta (also a moss giant) casting with. No capture of this giant casting is available, so
- *   the cast has no projectile or spotanim of its own: the Wiki names none;
- * - the cast rolls magic accuracy (the Wiki's Magic 1, magic attack +0) and the same max hit of 14, and
- *   lands with the engine's NPC magic delay (Protect from Magic blocks it).
+ *   never uses magic;
+ * - in melee reach each attack is melee or magic at even odds. The Wiki gives no split and ten
+ *   recorded attacks can't measure one, so the odds are ours;
+ * - both look the same, as recorded: 4658, 339 on the player, synth 448, the player's block, and the
+ *   hit on the attack tick. Only the hit's type differs: the magic one rolls magic accuracy (the
+ *   Wiki's Magic 1, magic attack +0) with the same max hit of 14, and Protect from Magic stops it.
  */
 const IORWERTH_MOSS_GIANT_IDS = [8736]; // prif_mossgiant
-const CAST_ANIMATION = 7173; // giant_basic_spell
+const IMPACT_GRAPHIC = 339; // roving_mossgiant_impact
+const IMPACT_HEIGHT = 92;
+const ATTACK_SOUND = 448;
 
 let core;
 let MethodClass = null;
-/** One method per giant, so the attack it picked survives between the engine's lookups. */
+/** One method per giant, so the attack type it picked survives between the engine's lookups. */
 const methods = new WeakMap();
 
 /** Ours: the Wiki documents both attacks in melee reach but not how often each is used. */
@@ -35,7 +45,7 @@ function picksMagic() {
 
 function methodClass() {
   if (MethodClass) return MethodClass;
-  const { Animation, CombatMethod, CombatType, MagicCombatMethod, PendingHit } = core;
+  const { CombatMethod, CombatType, Graphic, PendingHit } = core;
   MethodClass = class IorwerthMossGiantCombatMethod extends CombatMethod {
     constructor(npc) {
       super();
@@ -70,19 +80,24 @@ function methodClass() {
       return this.melee(npc).canAttack(npc, target);
     }
 
-    /** Combat only starts an attack in melee reach, so the cast is only ever made from there. */
+    /** The sound is sent with the attack here, so a later npc-combat-sounds entry doesn't double it. */
+    playsOwnAttackSound() {
+      return true;
+    }
+
+    /** Combat only starts an attack in melee reach, so magic is only ever used from there. */
     start(npc, target) {
       this.magic = picksMagic();
-      if (!this.magic) {
-        this.melee(npc).start(npc, target);
-        return;
-      }
-      npc.performAnimation(new Animation(CAST_ANIMATION));
+      this.melee(npc).start(npc, target); // giant_update_moss_attack (4658) for both
+      target.performGraphic(Graphic.atHeight(IMPACT_GRAPHIC, IMPACT_HEIGHT));
+      if (target.isPlayer?.()) target.getAsPlayer().getPacketSender().sendSound(ATTACK_SOUND, 1, 0);
     }
 
     hits(npc, target) {
       if (!this.magic) return this.melee(npc).hits(npc, target);
-      return [new PendingHit(npc, target, this, MagicCombatMethod.hitDelay(npc, target))];
+      // Lands on the attack tick, as recorded. The engine plays the player's block for a non-melee
+      // hit when it lands (CombatFactory.executeHit), so that is this same tick too.
+      return [new PendingHit(npc, target, this, 0)];
     }
 
     finished(npc, target) {
@@ -101,8 +116,8 @@ function attach(api) {
 
 module.exports = {
   name: "IorwerthMossGiants",
-  description: "The Iorwerth Dungeon moss giants swing or cast in melee reach, and only walk in from further away.",
+  description: "The Iorwerth Dungeon moss giants use melee or magic in melee reach, and only walk in from further away.",
   members: true,
   register: attach,
-  _test: { IORWERTH_MOSS_GIANT_IDS, CAST_ANIMATION, methodClass, methods, picksMagic },
+  _test: { IORWERTH_MOSS_GIANT_IDS, IMPACT_GRAPHIC, IMPACT_HEIGHT, ATTACK_SOUND, methodClass, methods, picksMagic },
 };

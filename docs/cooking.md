@@ -11,7 +11,8 @@
 - `Churn.Cooking.js` – dairy churns: cream, butter and cheese.
 
 Every food, dough, recipe and wine is in `server/plugins/skills/data/cooking.json`, by cache
-gameval. The Gauntlet's range is `server/plugins/minigames/gauntlet/Prep.Gauntlet.js`. Tests:
+gameval. Cookable fish carry `fish: true`, also used by Robert's Port to recognize cooked
+fish without maintaining a separate item-name list. The Gauntlet's range is `server/plugins/minigames/gauntlet/Prep.Gauntlet.js`. Tests:
 `server/tests/cooking.test.cjs`, `server/tests/cooking-gauntlets.test.cjs`,
 `server/tests/cooking-burn-chances.test.cjs`, `server/tests/cooking-dairy-churn.test.cjs`.
 

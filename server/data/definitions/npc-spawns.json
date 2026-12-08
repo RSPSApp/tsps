@@ -25558,7 +25558,7 @@
   {"level":0,"name":"Buffalo","x":1581,"y":3115,"id":13004,"source":"wiki"},
   {"level":0,"name":"Buffalo","x":1583,"y":3118,"id":13004,"source":"wiki"},
   {"level":0,"name":"Buffalo","x":1585,"y":3114,"id":13004,"source":"wiki"},
-  {"level":0,"name":"Buffalo","x":1661,"y":3061,"id":13005,"source":"wiki"},
+  {"level":0,"name":"Buffalo","x":1660,"y":3060,"id":13005,"wanderRadius":0,"source":"rsprox:1098,1104,3275"},
   {"level":0,"name":"Bank buffalo","x":1526,"y":3293,"id":13128,"source":"wiki"},
   {"level":0,"name":"Bank buffalo","x":1387,"y":3310,"id":13128,"source":"wiki"},
   {"level":1,"name":"Bank buffalo","x":1546,"y":3038,"id":13128,"source":"wiki"},

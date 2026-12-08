@@ -697,3 +697,31 @@ test("a player who has not moved since logging in does not block NPCs until thei
     World.unregisterPlayerPosition(player, origin);
   }
 });
+
+
+// #7294: the actual captured non-combat buffalo, loaded on the real map, not a synthetic free tile.
+test("7294 Outer Fortis buffalo loads on its clear captured footprint and remains stationary", t => {
+  const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === 13005);
+  spawnFile([row]);
+  const [buffalo] = live(13005);
+  assert.ok(buffalo, "the real spawn loader activates the authored row");
+  assert.equal(buffalo.getSize(), 2, "the current cache footprint");
+  const at = buffalo.getLocation();
+  RegionManager.loadMapFiles(at.getX(), at.getY());
+  const footprint = () => Array.from({ length: buffalo.getSize() ** 2 }, (_, i) =>
+    buffalo.getLocation().transform(i % buffalo.getSize(), Math.floor(i / buffalo.getSize())));
+  assert.ok(footprint().every(tile => !RegionManager.blocked(tile, null)),
+    "every occupied tile is clear; the old home overlapped the actual solid crate at1662,3061");
+  assert.equal(RegionManager.blocked(new Location(1662, 3061, 0), null), true, "the real crate remains solid");
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [1660, 3060, 0], "eight retail visibility windows agree");
+  t.mock.method(World, "isLocationActive", () => true);
+  t.mock.method(Math, "random", () => 0.1); // force the ordinary wander roll if radius is accidentally restored
+  for (let i = 0; i < 200; i++) {
+    buffalo.getMovementCoordinator().process();
+    buffalo.getMovementQueue().beginCycle();
+    buffalo.getMovementQueue().process();
+    assert.ok(buffalo.getLocation().equals(at), "the naturally loaded buffalo stays on the captured tile");
+    assert.ok(footprint().every(tile => !RegionManager.blocked(tile, null)));
+  }
+  assert.equal(buffalo.getMovementCoordinator().getRadius(), 0);
+});

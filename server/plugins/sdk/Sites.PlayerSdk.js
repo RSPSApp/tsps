@@ -18,7 +18,7 @@
  * layering is pluginConfig's: world.local.json's "PlayerBots:sites" replaces world.json's.
  */
 const fs = require("fs");
-const { PluginManager } = require("../../../src/main/typescript/elvarg/plugins/PluginManager");
+const { PluginManager } = require("../../src/main/typescript/elvarg/plugins/PluginManager");
 
 const SITES_CONFIG_KEY = "PlayerBots:sites";
 

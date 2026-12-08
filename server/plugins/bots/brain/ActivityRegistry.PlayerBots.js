@@ -12,7 +12,7 @@ const { collectCodeDefinitions } = require("../runtime/CodeDefinitions.PlayerBot
 const { createSellItemsAction } = require("./actions/SellItems.PlayerBots");
 const { createEquipToolAction } = require("./actions/EquipTool.PlayerBots");
 const { createBankAction } = require("./actions/Bank.PlayerBots");
-const { readBotSites } = require("./Sites.PlayerBots");
+const { readBotSites } = require("../../sdk/Sites.PlayerSdk");
 const { createOrElseAction } = require("./actions/OrElse.PlayerBots");
 const { createWalkToAction } = require("./actions/WalkTo.PlayerBots");
 const { createEnsureItemAction } = require("./actions/EnsureItem.PlayerBots");
@@ -419,7 +419,7 @@ function createBotActivityRegistry(options = {}) {
   // runtime site `<site>_<mode>_<tier>` whose bots only do that tier's activity for the mode.
   // A tier rolls every skill in its `skills` band and the combat stats into its `combat`
   // level band. PvP sites (with a `pvp` block) are hotspots, loaded by WildernessHotspotRegistry.
-  // The world config's pluginConfig "PlayerBots:sites" switches sites on or off (Sites.PlayerBots.js).
+  // The world config's pluginConfig "PlayerBots:sites" switches sites on or off (plugins/sdk/Sites.PlayerSdk.js).
   const sitesFile = readBotSites(options.sitesPath ?? DEFAULT_SITES_PATH);
   const tiers = Object.entries(raw.tiers ?? {});
   for (const [tierName, tier] of tiers) {

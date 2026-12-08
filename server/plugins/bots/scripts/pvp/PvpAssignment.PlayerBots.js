@@ -2,7 +2,7 @@
 
 const { getPvpProfile, listPvpProfiles } = require("./PvpProfileRegistry.PlayerBots");
 const { getPvpLoadout, isLoadoutAvailable, listPvpLoadouts } = require("./PvpLoadoutRegistry.PlayerBots");
-const { isMembersWorld } = require("../../../../src/main/typescript/elvarg/game/definition/WorldDefinition");
+const { server } = require("./Game.PlayerBots");
 const {
   getEnabledWildernessHotspots,
   getWildernessHotspot,
@@ -108,7 +108,7 @@ function resolveRoamingLoadoutId(config, options = {}) {
   const excludeF2p = options.excludeF2p !== false;
   // Members worlds keep roamers off f2p gear by default; free worlds only have f2p gear.
   const allowed = (loadoutId) =>
-    isLoadoutAvailable(loadoutId) && (!isMembersWorld() || !excludeF2p || !loadoutId.startsWith("f2p_"));
+    isLoadoutAvailable(loadoutId) && (!server().membersWorld() || !excludeF2p || !loadoutId.startsWith("f2p_"));
   const fallbackIds = listPvpLoadouts()
     .map((loadout) => loadout.id)
     .filter(allowed);

@@ -12,7 +12,7 @@ const { PrayerHandler } = require("../../../../src/main/typescript/elvarg/game/c
 const { Equipment } = require("../../../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Skill } = require("../../../../src/main/typescript/elvarg/game/model/Skill");
 const { getPvpProfile } = require("./PvpAssignment.PlayerBots");
-const { randomInRange } = require("../../behaviours/navigation/Navigation.PlayerBots");
+const { randomInRange } = require("./Game.PlayerBots");
 const {
   getAmmoId,
   getPvpCombatSnapshot,

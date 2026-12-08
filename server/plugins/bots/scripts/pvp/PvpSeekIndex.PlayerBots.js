@@ -1,6 +1,6 @@
 "use strict";
 
-const { Wilderness } = require("../../../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
+const { server } = require("./Game.PlayerBots");
 
 const CHUNK_SIZE_TILES = 16;
 // One game tick. Every seek inside the same tick shares one index; engagements
@@ -12,7 +12,7 @@ function bucketKey(x, y, z) {
 }
 
 function addToBucket(buckets, location, value) {
-  const key = bucketKey(location.getX(), location.getY(), location.getZ());
+  const key = bucketKey(location.x, location.y, location.z);
   const bucket = buckets.get(key);
   if (bucket) {
     bucket.push(value);
@@ -25,7 +25,8 @@ function addToBucket(buckets, location, value) {
  * Spatial buckets and target counts for pvp seeking, built once per tick from
  * the live entries instead of once per seeking bot.
  */
-function buildPvpSeekIndex({ entries, world, pvpMode, isInCombat }) {
+function buildPvpSeekIndex({ entries, pvpMode, isInCombat }) {
+  const S = server();
   const botBuckets = new Map();
   const realPlayerBuckets = new Map();
   const activeHotspotCombatCounts = new Map();
@@ -40,7 +41,7 @@ function buildPvpSeekIndex({ entries, world, pvpMode, isInCombat }) {
       continue;
     }
     entryByPlayer.set(player, entry);
-    const location = player.getLocation?.();
+    const location = S.location(player);
     if (location) {
       addToBucket(botBuckets, location, entry);
     }
@@ -48,7 +49,7 @@ function buildPvpSeekIndex({ entries, world, pvpMode, isInCombat }) {
       continue;
     }
     const targetUsername = state.pvp?.targetUsername ?? null;
-    const username = player.getUsername?.() ?? null;
+    const username = S.name(player);
     if (targetUsername) {
       activePvpTargetCounts.set(
         targetUsername,
@@ -67,21 +68,12 @@ function buildPvpSeekIndex({ entries, world, pvpMode, isInCombat }) {
     }
   }
 
-  world.getPlayers().forEach((candidate) => {
-    if (!candidate || candidate.isPlayerBot?.() === true) {
-      return;
-    }
-    if (!world.isPlayerSessionConnected(candidate) || !candidate.isRegistered?.()) {
-      return;
-    }
-    if ((candidate.getHitpoints?.() ?? 0) <= 0 || !Wilderness.isIn(candidate)) {
-      return;
-    }
-    const location = candidate.getLocation?.();
+  for (const candidate of S.realPlayersInWilderness()) {
+    const location = S.location(candidate);
     if (location) {
       addToBucket(realPlayerBuckets, location, candidate);
     }
-  });
+  }
 
   return {
     botBuckets,
@@ -95,13 +87,11 @@ function buildPvpSeekIndex({ entries, world, pvpMode, isInCombat }) {
 
 /** Values bucketed within maxDistanceTiles (chunk-granular) of sourcePlayer. */
 function nearby(buckets, sourcePlayer, maxDistanceTiles) {
-  const location = sourcePlayer?.getLocation?.();
+  const location = sourcePlayer ? server().location(sourcePlayer) : null;
   if (!location) {
     return [];
   }
-  const x = location.getX();
-  const y = location.getY();
-  const z = location.getZ();
+  const { x, y, z } = location;
   const radius = Math.max(1, Math.ceil(maxDistanceTiles / CHUNK_SIZE_TILES));
   const values = [];
   for (let dx = -radius; dx <= radius; dx += 1) {
@@ -135,7 +125,7 @@ function hotspotFightCount(index, hotspotId) {
 
 /** Folds an engagement started mid-tick into the shared index. */
 function trackEngagement(index, player, state, targetUsername) {
-  const username = player?.getUsername?.() ?? null;
+  const username = player ? server().name(player) : null;
   if (!index || !username || !targetUsername) {
     return;
   }

@@ -14,7 +14,7 @@ const { ItemDefinition } = require("../../../../src/main/typescript/elvarg/game/
 const { TimerKey } = require("../../../../src/main/typescript/elvarg/util/timers/TimerKey");
 const { getPotionName } = require("../../../items/Potions.plugin");
 const { usesSmiteOnlyPrayers } = require("./WildernessHotspotRegistry.PlayerBots");
-const { randomInRange } = require("../../behaviours/navigation/Navigation.PlayerBots");
+const { randomInRange } = require("./Game.PlayerBots");
 const {
   getPvpCombatSnapshot,
   getWeaponId,

@@ -2062,7 +2062,7 @@ test('sites split each mode\'s count over the tiers and the registry only assign
   const yewShare = weighted.get('yew_trees') / 2000;
   assert.ok(yewShare > 0.68 && yewShare < 0.82, `weights bias the pick (yews ${yewShare})`);
   const sitesFile = JSON.parse(fs.readFileSync('data/definitions/bot-sites.json', 'utf8'));
-  const loadouts = JSON.parse(fs.readFileSync('data/definitions/pvp-bot-loadouts.json', 'utf8')).loadouts;
+  const loadouts = JSON.parse(fs.readFileSync('plugins/bots/scripts/pvp/data/pvp-bot-loadouts.json', 'utf8')).loadouts;
   for (const site of sitesFile.sites.filter((entry) => entry.pvp)) {
     const tagged = loadouts.filter((loadout) => loadout.tags.includes(site.pvp.style) &&
       (site.pvp.style === 'f2p' || !loadout.tags.includes('f2p'))).map((loadout) => loadout.id);
@@ -3056,7 +3056,7 @@ test('every PvP archetype equips real, wearable, un-noted gear', () => {
   // A noted item and an item with no wear position are both slot -1, so both would silently drop
   // out of the equipment filter and leave the bot half-dressed instead of failing loudly.
   const coreLocal = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
-  const definitions = JSON.parse(fs.readFileSync('data/definitions/pvp-bot-loadouts.json', 'utf8'));
+  const definitions = JSON.parse(fs.readFileSync('plugins/bots/scripts/pvp/data/pvp-bot-loadouts.json', 'utf8'));
   const I = coreLocal.ItemIdentifiers;
   const SLOTS = { 0: 'head', 1: 'cape', 2: 'amulet', 3: 'weapon', 4: 'body', 5: 'shield',
     7: 'legs', 9: 'hands', 10: 'feet', 12: 'ring', 13: 'ammo' };

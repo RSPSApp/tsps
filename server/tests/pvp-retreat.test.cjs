@@ -15,7 +15,6 @@ const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { Location } = require('../dist/game/model/Location');
 const { Player } = require('../dist/game/entity/impl/player/Player');
-const { TeleportHandler } = require('../dist/game/model/teleportation/TeleportHandler');
 const { Wilderness } = require('../dist/game/content/wilderness/Wilderness');
 const { ItemIdentifiers } = require('../dist/util/ItemIdentifiers');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
@@ -30,69 +29,58 @@ before(async () => {
 });
 const filename = path.resolve(__dirname, '../plugins/bots/scripts/pvp/PvpDefensiveActionNode.PlayerBots.js');
 const localRequire = createRequire(filename);
+const { bindServer } = localRequire('./Game.PlayerBots');
+const { worldServer } = require('../plugins/sdk/Server.PlayerSdk');
 
 test('PvP retreat starts when actual food runs out at any HP, runs first, then respects depth/teleblock/freeze', () => {
   const RETREAT_RUN_GRACE_MS = 5000;
   let routes = [], teleports = [], loads = 0, blocked = false, frozen = false;
   let allowed = true, hp = 10, teleporting = false, retaliate = true, globalPvp = false;
   let nowMs = 1000, roll = 0.249, chance;
-  let inventoryItems = [{ getId: () => ItemIdentifiers.SHARK }];
-  let location = new Location(3100, 3600, 0), target = {}, attacker = { getLocation: () => new Location(3100, 3601, 0) };
-  const originalCheck = TeleportHandler.checkReqs;
-  const originalTeleport = TeleportHandler.teleport;
-  const originalIsIn = Wilderness.isIn;
+  const tile = (x, y, z = 0) => ({ x, y, z });
+  let inventoryItems = [{ id: ItemIdentifiers.SHARK, amount: 1 }];
+  let location = tile(3100, 3600), target = {}, attacker = { location: tile(3100, 3601) };
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
     module, Math: Object.assign(Object.create(Math), { random: () => roll }), require: (name) => {
-      if (name.endsWith('/WorldDefinition')) return { hasGlobalWorldTag: () => globalPvp };
-      if (name.endsWith('/Navigation.PlayerBots')) return {
-        queueRouteAndFlagAppearance: (_, x, y) => routes.push({ x, y }),
-        clearMovementRequest: () => {},
-        peekMovementRequest: () => null,
-        randomInRange: () => 2,
-      };
       if (name.endsWith('/PvpLoadoutPolicy.PlayerBots')) return {
         applyGeneratedPvpLoadout: () => { loads++; hp = 99; return true; },
       };
       return localRequire(name);
     },
   }, { filename });
-  const combat = {
-    getTarget: () => target, reset: () => { target = null; },
-    getAttacker: () => attacker, setUnderAttack: (value) => { attacker = value; },
-    clearDamageMap: () => {},
-    getTeleblockTimer: () => ({ finished: () => !blocked }),
-  };
+  // The node reaches the game only through sdk.server; the clicks go to the stub player.
   const player = {
-    getHitpoints: () => hp, getSkillManager: () => ({ getMaxLevel: () => 99 }),
-    getInventory: () => ({ getItems: () => inventoryItems }),
     autoRetaliateReturn: () => retaliate, setAutoRetaliate: (value) => { retaliate = value; },
-    getCombat: () => combat, getLocation: () => location,
-    get isTeleporting() { return teleporting; },
-    isTeleportingReturn: Player.prototype.isTeleportingReturn, isDyingReturn: () => false,
-    getForceMovement: () => null, setFollowing: () => {}, setCombatFollowing: () => {},
-    getTimers: () => ({ has: () => frozen }),
-    getMovementQueue: () => ({ reset: () => {}, isMovementBlocked: () => false }),
-    setRunning: () => {}, getRunEnergy: () => 100,
+    setRunning: () => {}, getUsername: () => 'retreat-bot',
   };
+  const fake = Object.assign(Object.create(worldServer()), {
+    hitpoints: () => hp, dying: () => false, ask: () => {}, config: (key) => {
+      assert.equal(key, 'PlayerBots:retreatTeleportChance');
+      return chance;
+    },
+    autoRetaliate: () => retaliate, clearMove() {}, stopWalking() {}, forceMoving: () => false,
+    inventory: () => inventoryItems, teleporting: () => teleporting,
+    setCombatFollowing() {}, setFollowing() {},
+    location: (handle) => (handle === player ? location : handle.location),
+    clearUnderAttack: () => { attacker = null; }, clearDamageMap() {},
+    attacker: () => attacker, target: () => target, resetCombat: () => { target = null; },
+    worldTag: (tag) => tag === 'pvp' && globalPvp, inWilderness: () => true,
+    teleblocked: () => blocked, canTeleport: () => allowed,
+    teleport: (_, destination) => { teleports.push(destination); teleporting = true; },
+    frozen: () => frozen, movementBlocked: () => false, pendingMove: () => null, walkQueueSize: () => 0,
+    runEnergy: () => 100, queueRoute: (_, x, y) => routes.push({ x, y }),
+    name: () => 'retreat-bot', canAttack: () => false,
+  });
   let profile = 'elite';
   const state = { home: { x: 3100, y: 3550, z: 0 }, pvp: { escapeThreshold: 0.2 } };
   const node = new module.exports.PvpDefensiveActionNode({
     setPhase: (state, phase) => { state.pvp.phase = phase; },
     getProfile: () => ({ id: profile, foodCharges: 10 }), stopPvp: () => {},
-    api: {
-      getPluginConfig: (key) => {
-        assert.equal(key, 'PlayerBots:retreatTeleportChance');
-        return chance;
-      },
-      getCombatFactory: () => ({ canAttackPermission: () => undefined, getMethod: () => null }),
-    },
   });
   const tick = () => node.tick({ player, state, nowMs, target: null });
   try {
-    Wilderness.isIn = () => true;
-    TeleportHandler.checkReqs = () => allowed;
-    TeleportHandler.teleport = (_, destination) => { teleports.push(destination); teleporting = true; };
+    bindServer(fake);
     assert.equal(tick().handled, false, 'inventory food prevents retreat with an uninitialized counter');
     state.virtualFoodChargesRemaining = 3;
     assert.equal(tick().handled, false, 'low HP alone never triggers retreat with food remaining');
@@ -104,7 +92,7 @@ test('PvP retreat starts when actual food runs out at any HP, runs first, then r
     assert.equal(retaliate, true);
 
     // Inventory is empty but the virtual counter still reports meals: run at high HP.
-    inventoryItems = [null, { getId: () => ItemIdentifiers.COINS }, { getId: () => ItemIdentifiers.SHARK_2 }];
+    inventoryItems = [null, { id: ItemIdentifiers.COINS, amount: 1 }, { id: ItemIdentifiers.SHARK_2, amount: 1 }];
     state.virtualFoodChargesRemaining = 10;
     hp = 80;
     assert.equal(tick().handled, true, 'no actual food at healthy HP starts a retreat');
@@ -119,7 +107,7 @@ test('PvP retreat starts when actual food runs out at any HP, runs first, then r
     assert.equal(loads, 0);
     const { getEnabledWildernessHotspots } = require('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots');
     assert.ok(getEnabledWildernessHotspots().some(({ anchor }) =>
-      teleports[0].equals(new Location(anchor.x, anchor.y, anchor.z))), 'destination is a known Wilderness location');
+      teleports[0].x === anchor.x && teleports[0].y === anchor.y && teleports[0].z === (anchor.z ?? 0)), 'destination is a known Wilderness location');
     tick();
     assert.equal(teleports.length, 1, 'do not restart an active teleport');
     location = teleports[0]; teleporting = false;
@@ -132,18 +120,18 @@ test('PvP retreat starts when actual food runs out at any HP, runs first, then r
 
     // Deep Wilderness cannot teleport even once the grace has elapsed; it runs south.
     state.virtualFoodChargesRemaining = 0; hp = 10;
-    attacker = null; location = new Location(3100, 3680, 0);
+    attacker = null; location = tile(3100, 3680);
     tick();
     assert.equal(teleports.length, 1, 'level 21 cannot teleport even when combat ends');
     assert.deepEqual(routes.at(-1), { x: 3100, y: 3668 }, 'deep retreat heads south');
-    location = new Location(3100, 3672, 0);
+    location = tile(3100, 3672);
     tick();
     assert.equal(teleports.length, 1, 'level 20 also runs below 20');
 
     // In teleport range now: teleblock/freeze/veto still gate the escape.
     nowMs += RETREAT_RUN_GRACE_MS;
-    location = new Location(3100, 3671, 0); blocked = true;
-    attacker = { getLocation: () => new Location(3100, 3672, 0) };
+    location = tile(3100, 3671); blocked = true;
+    attacker = { location: tile(3100, 3672) };
     tick();
     assert.equal(teleports.length, 1, 'teleblock prevents teleport below level 20');
     const routeCount = routes.length; frozen = true;
@@ -157,7 +145,7 @@ test('PvP retreat starts when actual food runs out at any HP, runs first, then r
     assert.equal(teleports.length, 2, 'freeze alone does not prevent teleport below level 20');
 
     teleporting = false; state.pvp.retreat = null; frozen = false; retaliate = true;
-    profile = 'novice'; location = new Location(3100, 3600, 0);
+    profile = 'novice'; location = tile(3100, 3600);
     state.virtualFoodChargesRemaining = 0; hp = 10;
     tick();
     assert.equal(teleports.length, 2, 'novice runs first too');
@@ -169,8 +157,8 @@ test('PvP retreat starts when actual food runs out at any HP, runs first, then r
     assert.equal(loads, 2);
 
     state.virtualFoodChargesRemaining = 0; hp = 10;
-    globalPvp = true; location = new Location(3100, 3900, 0);
-    attacker = { getLocation: () => new Location(3100, 3901, 0) };
+    globalPvp = true; location = tile(3100, 3900);
+    attacker = { location: tile(3100, 3901) };
     blocked = true;
     tick();
     assert.equal(teleports.length, 3, 'global PvP still respects teleblock');
@@ -179,14 +167,14 @@ test('PvP retreat starts when actual food runs out at any HP, runs first, then r
     tick();
     assert.equal(teleports.length, 4, 'global PvP ignores depth even above level 20');
     teleporting = false; state.pvp.retreat = null;
-    location = new Location(3200, 3200, 0);
+    location = tile(3200, 3200);
     state.virtualFoodChargesRemaining = 0; hp = 10;
     tick();
     nowMs += RETREAT_RUN_GRACE_MS;
     tick();
     assert.equal(teleports.length, 5, 'global PvP permits escape at non-Wilderness coordinates');
     teleporting = false; state.pvp.retreat = null; globalPvp = false;
-    location = new Location(3100, 3525, 0);
+    location = tile(3100, 3525);
     state.virtualFoodChargesRemaining = 0; hp = 10;
     tick();
     nowMs += RETREAT_RUN_GRACE_MS;
@@ -196,8 +184,8 @@ test('PvP retreat starts when actual food runs out at any HP, runs first, then r
     teleporting = false; state.pvp.retreat = null; hp = 10;
     state.virtualFoodChargesRemaining = 0;
     roll = 0.25;
-    attacker = { getLocation: () => new Location(3100, 3601, 0) };
-    retaliate = true; location = new Location(3100, 3600, 0);
+    attacker = { location: tile(3100, 3601) };
+    retaliate = true; location = tile(3100, 3600);
     tick();
     roll = 0;
     nowMs += RETREAT_RUN_GRACE_MS;
@@ -213,7 +201,7 @@ test('PvP retreat starts when actual food runs out at any HP, runs first, then r
     attacker = null;
     tick();
     assert.deepEqual(routes.at(-1), { x: state.home.x, y: state.home.y }, 'walk home when the attacker disengages');
-    location = new Location(state.home.x, state.home.y, 0);
+    location = tile(state.home.x, state.home.y);
     tick();
     assert.equal(loads, 3, 'walking home also replenishes the bot');
     assert.equal(state.pvp.retreat, null);
@@ -221,7 +209,7 @@ test('PvP retreat starts when actual food runs out at any HP, runs first, then r
 
     for (const override of [0, 100]) {
       chance = override;
-      location = new Location(3100, 3600, 0);
+      location = tile(3100, 3600);
       tick();
       nowMs += RETREAT_RUN_GRACE_MS;
       tick();
@@ -229,9 +217,7 @@ test('PvP retreat starts when actual food runs out at any HP, runs first, then r
       state.pvp.retreat = null;
     }
   } finally {
-    TeleportHandler.checkReqs = originalCheck;
-    TeleportHandler.teleport = originalTeleport;
-    Wilderness.isIn = originalIsIn;
+    bindServer(null);
   }
 });
 

@@ -1,7 +1,6 @@
 "use strict";
 
-const { GameConstants } = require("../../../../src/main/typescript/elvarg/game/GameConstants");
-const { isMembersWorld } = require("../../../../src/main/typescript/elvarg/game/definition/WorldDefinition");
+const { server } = require("./Game.PlayerBots");
 const fs = require("fs");
 const path = require("path");
 
@@ -18,7 +17,7 @@ function freezeLoadout(loadout) {
 }
 
 function loadPvpLoadouts() {
-  const file = path.join(GameConstants.DEFINITIONS_DIRECTORY, "pvp-bot-loadouts.json");
+  const file = path.join(__dirname, "data", "pvp-bot-loadouts.json");
   const definitions = JSON.parse(fs.readFileSync(file, "utf8"));
   if (!definitions || typeof definitions !== "object" || Array.isArray(definitions) ||
       !Array.isArray(definitions.archetypes) ||
@@ -56,7 +55,7 @@ function getPvpLoadout(loadoutId) {
 
 /** A free-to-play world only gears bots with "f2p" loadouts. */
 function isLoadoutAvailable(loadoutId) {
-  return isMembersWorld() || PVP_LOADOUTS[loadoutId]?.tags.includes("f2p") === true;
+  return server().membersWorld() || PVP_LOADOUTS[loadoutId]?.tags.includes("f2p") === true;
 }
 
 function listPvpLoadouts() {

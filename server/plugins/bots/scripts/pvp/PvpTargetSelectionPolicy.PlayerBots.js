@@ -1,6 +1,6 @@
 "use strict";
 
-const { randomInRange } = require("../../behaviours/navigation/Navigation.PlayerBots");
+const { randomInRange, server, tileDistance } = require("./Game.PlayerBots");
 const { getPvpLoadout, getPvpProfile } = require("./PvpAssignment.PlayerBots");
 
 function scorePvpCandidate(sourceEntry, candidateEntry) {
@@ -14,7 +14,7 @@ function scorePvpCandidate(sourceEntry, candidateEntry) {
 
   const sourceProfile = getPvpProfile(sourceState?.pvp?.profileId);
   const sourceLoadout = getPvpLoadout(sourceState?.pvp?.loadoutId);
-  const distance = sourcePlayer.getLocation().getDistance(candidatePlayer.getLocation());
+  const distance = tileDistance(server().location(sourcePlayer), server().location(candidatePlayer));
   let score = 100 - distance * 6;
 
   if (sourceState.pvp?.hotspotId && sourceState.pvp.hotspotId === candidateState.pvp?.hotspotId) {
@@ -98,7 +98,7 @@ function pickPvpOpponent({
     ) {
       continue;
     }
-    const distance = sourcePlayer.getLocation().getDistance(other.player.getLocation());
+    const distance = tileDistance(server().location(sourcePlayer), server().location(other.player));
     if (distance > pvpMaxDistanceTiles) {
       continue;
     }

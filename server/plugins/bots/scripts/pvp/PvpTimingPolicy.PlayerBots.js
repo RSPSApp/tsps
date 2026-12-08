@@ -1,6 +1,6 @@
 "use strict";
 
-const { randomInRange } = require("../../behaviours/navigation/Navigation.PlayerBots");
+const { randomInRange } = require("./Game.PlayerBots");
 const { getPvpProfile } = require("./PvpAssignment.PlayerBots");
 
 function resolvePvpProfile(state) {

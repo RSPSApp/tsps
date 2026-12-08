@@ -101,7 +101,20 @@ async function play(name) {
 
   // The clock and the random numbers run from boot, so what the world draws at start-up (a
   // plugin's first event, a timer) is the same every time too.
-  Math.random = seeded(scenario.seed * 7919);
+  // Each call site draws from its own stream while the server boots: which plugin loads first
+  // (and so draws first) must not change what any of them draws.
+  const streams = new Map();
+  Math.random = () => {
+    const site = new Error().stack.split("\n")[2] ?? "";
+    let stream = streams.get(site);
+    if (!stream) {
+      let hash = scenario.seed;
+      for (let i = 0; i < site.length; i++) hash = (Math.imul(hash, 31) + site.charCodeAt(i)) | 0;
+      stream = seeded(hash);
+      streams.set(site, stream);
+    }
+    return stream();
+  };
   let clock = START_CLOCK;
   Date.now = () => clock;
   // Timers (SecondsTimer) read the monotonic clock: it is the same clock.

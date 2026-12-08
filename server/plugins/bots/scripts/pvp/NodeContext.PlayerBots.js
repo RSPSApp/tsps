@@ -1,3 +1,5 @@
+const { server } = require("./Game.PlayerBots");
+
 function resolveBotNodeContext(context, botStatesByName, options = {}) {
   const {
     requiredMode = null,
@@ -13,20 +15,16 @@ function resolveBotNodeContext(context, botStatesByName, options = {}) {
   }
   let cached = context?.__resolvedBotNodeContext;
   if (!cached || cached.player !== player) {
-    const username = player.getUsername?.();
+    const S = server();
+    const username = S.name(player);
     const state = username ? botStatesByName.get(username) : null;
-    const combat = player.getCombat?.();
     cached = {
       player,
       username,
       state,
-      isRegistered: player.isRegistered(),
-      isBusy: player.busy(),
-      inCombat: !!(
-        combat?.getTarget?.() ||
-        combat?.getAttacker?.() ||
-        player.getCombatFollowing?.()
-      ),
+      isRegistered: S.online(player),
+      isBusy: S.busy(player),
+      inCombat: !!(S.target(player) || S.attacker(player) || S.combatFollowing(player)),
       hasTraversalTransition: !!state?.awaitingDitchTransition,
       nowMs: Number.isFinite(context?.nowMs) ? context.nowMs : Date.now(),
     };

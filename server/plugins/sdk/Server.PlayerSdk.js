@@ -1,0 +1,427 @@
+"use strict";
+
+// sdk.server: what a bot may know and do beyond a player's client. A player sees the world through
+// the client (sdk's reads) and acts by clicking (sdk.send*); a bot script that has to play as the
+// server's own PvP bots always have (exact hitpoints, the freeze timer, who in the Wilderness can
+// be attacked, a follow that keeps the target) asks here. Everything in this namespace is bot-only:
+// the agent's player tools never reach it, and a script that uses it says so by the name.
+//
+// Players are handles: one frozen value per player (the same handle every time, so `a === b`
+// compares players), passed back into these methods. A script never holds a game object.
+// Tiles are plain `{ x, y, z }`.
+
+const { canAttackByWildernessLevel } = require("../areas/Wilderness.plugin");
+const { readBotSites } = require("./Sites.PlayerSdk");
+const { isFoodItem } = require("../items/Food.plugin");
+// The bots' movement requests; loaded on first use (it loads the PvP script's hotspots, which ask this).
+const navigation = () => require("../bots/behaviours/navigation/Navigation.PlayerBots");
+
+const tileOf = (location) => (location ? { x: location.getX(), y: location.getY(), z: location.getZ() } : null);
+
+const path = require("node:path");
+
+const DEFINITIONS = path.join(__dirname, "..", "..", "data", "definitions");
+
+const handles = new WeakMap(); // player -> handle
+const players = new WeakMap(); // handle -> player
+
+/**
+ * While the PvP engine is being ported, a handle is the player itself, so ported and unported
+ * code pass the same values. Off: handles are opaque values only these methods understand.
+ */
+let handlesArePlayers = true;
+
+function setHandlesArePlayers(value) {
+  handlesArePlayers = value === true;
+}
+
+let boundCore = null;
+let world = null;
+
+/** The PlayerSdk plugin hands the core API over at registration. */
+function bindCore(core) {
+  boundCore = core;
+  world = null;
+}
+
+/**
+ * The server facts that need no bot (rules, config, other players): one instance for the world.
+ * Code that runs before any bot is there (a script's data, at load) asks this one.
+ */
+function worldServer() {
+  if (!world) {
+    const core = boundCore ?? require("../../src/main/typescript/elvarg/plugins/PluginManager").PluginManager.getCoreApi();
+    world = new BotServer(core);
+  }
+  return world;
+}
+
+/** A skill by its name ("attack", "hitpoints") as the game numbers it. */
+function skillOf(core, name) {
+  const skill = core.Skill[String(name).toUpperCase()];
+  if (skill === undefined) throw new Error(`No skill named ${name}`);
+  return skill;
+}
+
+class BotServer {
+  /**
+   * @param {object} core the plugin core API (`api.core`)
+   * @param {string} [username] the bot this server answers for (`self`)
+   */
+  constructor(core, username = null) {
+    this.core = core;
+    this.username = username;
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Players
+  // ---------------------------------------------------------------------------------------
+
+  /** The handle of a game player (the SDK's own use: the runtime hands scripts handles). */
+  static handleOf(player) {
+    if (!player) return null;
+    if (handlesArePlayers) return player;
+    let handle = handles.get(player);
+    if (!handle) {
+      handle = Object.freeze({ name: player.getUsername?.() ?? null });
+      handles.set(player, handle);
+      players.set(handle, player);
+    }
+    return handle;
+  }
+
+  /** The game player behind a handle (the SDK's own use). */
+  static playerOf(handle) {
+    if (!handle) return null;
+    if (handlesArePlayers) return handle;
+    return players.get(handle) ?? null;
+  }
+
+  /** This bot's own handle. */
+  self() {
+    return BotServer.handleOf(this.core.World.getPlayerByName(this.username));
+  }
+
+  /** The handle of the player online by that name, or null. */
+  player(name) {
+    return BotServer.handleOf(this.core.World.getPlayerByName(name));
+  }
+
+  /** A player's username. */
+  name(handle) {
+    return BotServer.playerOf(handle)?.getUsername?.() ?? null;
+  }
+
+  /** Whether the player is a bot. */
+  isBot(handle) {
+    return BotServer.playerOf(handle)?.isPlayerBot?.() === true;
+  }
+
+  /** Whether the player is in the world (logged in and placed). */
+  online(handle) {
+    return BotServer.playerOf(handle)?.isRegistered?.() === true;
+  }
+
+  /** A token for the instance the player is in (null in the open world): equal tokens, same instance. */
+  instance(handle) {
+    return tokenOf(BotServer.playerOf(handle)?.getPrivateArea?.() ?? null);
+  }
+
+  /** Where the player stands: `{ x, y, z }`. */
+  location(handle) {
+    return tileOf(BotServer.playerOf(handle)?.getLocation?.());
+  }
+
+  /**
+   * Every player a PvP bot may hunt anywhere in the world: people (not bots) with a connected
+   * client, in the world, alive and in the Wilderness, in the world's own order.
+   */
+  realPlayersInWilderness() {
+    const { World, Wilderness } = this.core;
+    const out = [];
+    World.getPlayers().forEach((candidate) => {
+      if (!candidate || candidate.isPlayerBot?.() === true) return;
+      if (!World.isPlayerSessionConnected(candidate) || !candidate.isRegistered?.()) return;
+      if ((candidate.getHitpoints?.() ?? 0) <= 0 || !Wilderness.isIn(candidate)) return;
+      out.push(BotServer.handleOf(candidate));
+    });
+    return out;
+  }
+
+  /** Whether the player is teleporting. */
+  teleporting(handle) {
+    return BotServer.playerOf(handle)?.isTeleportingReturn?.() === true;
+  }
+
+  /** Whether the game moves the player itself (a knockback, an agility obstacle): it cannot walk. */
+  forceMoving(handle) {
+    return BotServer.playerOf(handle)?.getForceMovement?.() != null;
+  }
+
+  /** Whether auto retaliate is on. */
+  autoRetaliate(handle) {
+    return BotServer.playerOf(handle)?.autoRetaliateReturn?.() === true;
+  }
+
+  /** Run energy, 0 to 100. */
+  runEnergy(handle) {
+    return BotServer.playerOf(handle)?.getRunEnergy?.() ?? 0;
+  }
+
+  /** The player's inventory slot by slot: `{ id, amount }`, or null for an empty slot. */
+  inventory(handle) {
+    return itemsOf(BotServer.playerOf(handle)?.getInventory?.());
+  }
+
+  /** The player's worn equipment slot by slot: `{ id, amount }`, or null for an empty slot. */
+  equipment(handle) {
+    return itemsOf(BotServer.playerOf(handle)?.getEquipment?.());
+  }
+
+  /** Whether the player is busy (a dialogue, an interface, a teleport...): it cannot act. */
+  busy(handle) {
+    return BotServer.playerOf(handle)?.busy?.() === true;
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Hitpoints, levels and timers
+  // ---------------------------------------------------------------------------------------
+
+  /** Exact hitpoints now (a client sees only a health bar, and only in combat). */
+  hitpoints(handle) {
+    return BotServer.playerOf(handle)?.getHitpoints?.() ?? 0;
+  }
+
+  /** Whether the player is dying (its death animation is playing). */
+  dying(handle) {
+    return BotServer.playerOf(handle)?.isDyingReturn?.() === true;
+  }
+
+  /** A skill's current (boosted or drained) level: any player's, which a client cannot see. */
+  level(handle, skill) {
+    return Number(BotServer.playerOf(handle)?.getSkillManager?.()?.getCurrentLevel?.(skillOf(this.core, skill)) ?? 0);
+  }
+
+  /** A skill's base level. */
+  maxLevel(handle, skill) {
+    return Number(BotServer.playerOf(handle)?.getSkillManager?.()?.getMaxLevel?.(skillOf(this.core, skill)) ?? 0);
+  }
+
+  /** Whether the player is frozen (bound, iced, entangled). */
+  frozen(handle) {
+    return BotServer.playerOf(handle)?.getTimers?.()?.has?.(this.core.TimerKey.FREEZE) === true;
+  }
+
+  /** Whether the player is teleblocked. */
+  teleblocked(handle) {
+    const timer = BotServer.playerOf(handle)?.getCombat?.()?.getTeleblockTimer?.();
+    return !!timer && !timer.finished();
+  }
+
+  /** Bot-only: raises a skill's current level by `by`, to at most `cap`, as a potion would (no potion used). */
+  boostLevel(handle, skill, by, cap) {
+    BotServer.playerOf(handle)?.getSkillManager?.()?.increaseCurrentLevel?.(skillOf(this.core, skill), by, cap);
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Combat
+  // ---------------------------------------------------------------------------------------
+
+  /** Who the player is attacking (a handle), or null. */
+  target(handle) {
+    return BotServer.handleOf(BotServer.playerOf(handle)?.getCombat?.()?.getTarget?.() ?? null);
+  }
+
+  /** Who last attacked the player and is still in combat with it (a handle), or null. */
+  attacker(handle) {
+    return BotServer.handleOf(BotServer.playerOf(handle)?.getCombat?.()?.getAttacker?.() ?? null);
+  }
+
+  /** Who the player follows to attack (a handle), or null. */
+  combatFollowing(handle) {
+    return BotServer.handleOf(BotServer.playerOf(handle)?.getCombatFollowing?.() ?? null);
+  }
+
+  /** Bot-only: ends the player's attack (the target is dropped, the fight's timers stop). */
+  resetCombat(handle) {
+    BotServer.playerOf(handle)?.getCombat?.()?.reset?.();
+  }
+
+  /** Bot-only: forgets who attacked the player, so it is no longer "under attack". */
+  clearUnderAttack(handle) {
+    BotServer.playerOf(handle)?.getCombat?.()?.setUnderAttack?.(null);
+  }
+
+  /** Bot-only: forgets the damage the player has taken, so no one has kill credit on it. */
+  clearDamageMap(handle) {
+    BotServer.playerOf(handle)?.getCombat?.()?.clearDamageMap?.();
+  }
+
+  /** Bot-only: the player follows `target` to attack it (null: stop). */
+  setCombatFollowing(handle, target) {
+    BotServer.playerOf(handle)?.setCombatFollowing?.(BotServer.playerOf(target));
+  }
+
+  /** Bot-only: the player follows `target` (null: stop). */
+  setFollowing(handle, target) {
+    BotServer.playerOf(handle)?.setFollowing?.(BotServer.playerOf(target));
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Movement (bot-only: the bots' own movement requests, one route a turn)
+  // ---------------------------------------------------------------------------------------
+
+  /**
+   * Bot-only: asks for a route to (x, y), walked from the bot's next turn on, in route segments
+   * (`options`: state, reason, basicPather, nowMs, z, maxRouteSegmentTiles, nextDispatchAtMs).
+   * The same tile asked again keeps the request. Marks the player's appearance for update.
+   */
+  queueRoute(handle, x, y, options = {}) {
+    return navigation().queueRouteAndFlagAppearance(BotServer.playerOf(handle), x, y, options);
+  }
+
+  /** Bot-only: as queueRoute, without the appearance update. */
+  requestMove(handle, x, y, options = {}) {
+    return navigation().requestMovement(BotServer.playerOf(handle), x, y, options);
+  }
+
+  /** The bot's pending movement request (its target, its failed path attempts), or null. */
+  pendingMove(handle) {
+    return navigation().peekMovementRequest(BotServer.playerOf(handle)) ?? null;
+  }
+
+  /** Bot-only: walks a pending movement request now, this turn. */
+  dispatchMove(handle, request, state) {
+    return navigation().dispatchMovementRequest(BotServer.playerOf(handle), request, state);
+  }
+
+  /** Bot-only: drops the bot's pending movement request. */
+  clearMove(handle) {
+    navigation().clearMovementRequest(BotServer.playerOf(handle));
+  }
+
+  /** Bot-only: stops the player where it is (empties its walk queue). */
+  stopWalking(handle) {
+    BotServer.playerOf(handle)?.getMovementQueue?.()?.reset?.();
+  }
+
+  /** Steps left in the player's walk queue. */
+  walkQueueSize(handle) {
+    return BotServer.playerOf(handle)?.getMovementQueue?.()?.size?.() ?? 0;
+  }
+
+  /** Whether something stops the player walking (a freeze, a stun, a cutscene). */
+  movementBlocked(handle) {
+    return BotServer.playerOf(handle)?.getMovementQueue?.()?.isMovementBlocked?.() === true;
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Teleports (bot-only)
+  // ---------------------------------------------------------------------------------------
+
+  /** Whether the player may teleport to `tile` now, from Wilderness level `wildernessLevel` or lower. */
+  canTeleport(handle, tile, wildernessLevel) {
+    return this.core.TeleportHandler.checkReqs(BotServer.playerOf(handle), locationOf(this.core, tile), wildernessLevel) === true;
+  }
+
+  /** Bot-only: teleports the player to `tile` with the normal spellbook animation (no runes). */
+  teleport(handle, tile) {
+    this.core.TeleportHandler.teleport(BotServer.playerOf(handle), locationOf(this.core, tile), this.core.TeleportType.NORMAL, false);
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Rules
+  // ---------------------------------------------------------------------------------------
+
+  /** Whether the world has a tag in its definition ("pvp": a PvP world). */
+  worldTag(tag) {
+    return this.core.WorldDefinition.hasGlobalWorldTag(tag) === true;
+  }
+
+  /** Whether the player is in the Wilderness. */
+  inWilderness(handle) {
+    return this.core.Wilderness.isIn(BotServer.playerOf(handle)) === true;
+  }
+
+  /** The Wilderness level at a tile (0 outside it). */
+  wildernessLevelAt(x, y) {
+    return this.core.Wilderness.levelAt(x, y);
+  }
+
+  /** Whether `attacker` may attack `target` now, with the combat style it has set (the game's own check). */
+  canAttack(attacker, target) {
+    const { CombatFactory, CanAttackResponse } = this.core;
+    const a = BotServer.playerOf(attacker);
+    const t = BotServer.playerOf(target);
+    if (!a || !t) return false;
+    return CombatFactory.canAttackPermission(a, t, false, CombatFactory.getMethod(a)) === CanAttackResponse.CAN_ATTACK;
+  }
+
+  /** Whether an item is food the game lets a player eat. */
+  isFood(itemId) {
+    return isFoodItem(itemId);
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // The server
+  // ---------------------------------------------------------------------------------------
+
+  /** A value of the server's plugin config (world.json "pluginConfig"). */
+  config(key) {
+    return this.core.PluginManager.getPluginConfig(key);
+  }
+
+  /** Asks the server's plugins: emits a custom event with `payload` and returns the payload. */
+  ask(event, payload) {
+    this.core.PluginManager.emitCustomEvent(event, payload);
+    return payload;
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Rules (levels)
+  // ---------------------------------------------------------------------------------------
+
+  /** Whether this is a members world. */
+  membersWorld() {
+    return this.core.WorldDefinition.isMembersWorld();
+  }
+
+  /** Whether the tile is members-only land on this world (a free world's land outside its f2p zones). */
+  membersArea(x, y) {
+    return this.core.WorldDefinition.isMembersArea(x, y);
+  }
+
+  /**
+   * The world's bot population config: data/definitions/bot-sites.json with the world config's
+   * "PlayerBots:sites" overrides (plugins/sdk/Sites.PlayerSdk.js). Read fresh on each call, so
+   * read it once and keep it.
+   */
+  botSites() {
+    return readBotSites(path.join(DEFINITIONS, "bot-sites.json"));
+  }
+
+  /** Whether two players' combat levels are within the Wilderness level's range of each other. */
+  inLevelRange(a, b) {
+    return canAttackByWildernessLevel(BotServer.playerOf(a), BotServer.playerOf(b));
+  }
+}
+
+const itemsOf = (container) => (container?.getItems?.() ?? [])
+  .map((item) => (item && item.getId?.() > 0 ? { id: item.getId(), amount: item.getAmount() } : null));
+
+const locationOf = (core, tile) => (tile instanceof core.Location ? tile : new core.Location(tile.x, tile.y, tile.z ?? 0));
+
+// Opaque, comparable tokens for game objects a script may compare but not touch (an instance).
+const tokens = new WeakMap();
+function tokenOf(object) {
+  if (!object || typeof object !== "object") return object ?? null;
+  if (handlesArePlayers) return object;
+  let token = tokens.get(object);
+  if (!token) {
+    token = Object.freeze({});
+    tokens.set(object, token);
+  }
+  return token;
+}
+
+module.exports = { BotServer, setHandlesArePlayers, bindCore, worldServer };

@@ -1,4 +1,4 @@
-const { Skill } = require("../../../../src/main/typescript/elvarg/game/model/Skill");
+const { server } = require("./Game.PlayerBots");
 const { getPvpProfile } = require("./PvpAssignment.PlayerBots");
 const { resolveBotNodeContext } = require("./NodeContext.PlayerBots");
 
@@ -12,35 +12,30 @@ function freezeBoostRules(entries) {
 
 const BOOST_RULES_BY_PROFILE = Object.freeze({
   standard: freezeBoostRules([
-    [Skill.ATTACK, { flat: 3, percent: 0.1 }],
-    [Skill.STRENGTH, { flat: 3, percent: 0.1 }],
-    [Skill.DEFENCE, { flat: 3, percent: 0.1 }],
-    [Skill.RANGED, { flat: 4, percent: 0.1 }],
-    [Skill.MAGIC, { flat: 4, percent: 0 }],
+    ["attack", { flat: 3, percent: 0.1 }],
+    ["strength", { flat: 3, percent: 0.1 }],
+    ["defence", { flat: 3, percent: 0.1 }],
+    ["ranged", { flat: 4, percent: 0.1 }],
+    ["magic", { flat: 4, percent: 0 }],
   ]),
   veteran: freezeBoostRules([
-    [Skill.ATTACK, { flat: 5, percent: 0.15 }],
-    [Skill.STRENGTH, { flat: 5, percent: 0.15 }],
-    [Skill.DEFENCE, { flat: 5, percent: 0.15 }],
-    [Skill.RANGED, { flat: 5, percent: 0.15 }],
-    [Skill.MAGIC, { flat: 4, percent: 0.15 }],
+    ["attack", { flat: 5, percent: 0.15 }],
+    ["strength", { flat: 5, percent: 0.15 }],
+    ["defence", { flat: 5, percent: 0.15 }],
+    ["ranged", { flat: 5, percent: 0.15 }],
+    ["magic", { flat: 4, percent: 0.15 }],
   ]),
   elite: freezeBoostRules([
-    [Skill.ATTACK, { flat: 5, percent: 0.15 }],
-    [Skill.STRENGTH, { flat: 5, percent: 0.15 }],
-    [Skill.DEFENCE, { flat: 5, percent: 0.15 }],
-    [Skill.RANGED, { flat: 5, percent: 0.15 }],
-    [Skill.MAGIC, { flat: 4, percent: 0.15 }],
+    ["attack", { flat: 5, percent: 0.15 }],
+    ["strength", { flat: 5, percent: 0.15 }],
+    ["defence", { flat: 5, percent: 0.15 }],
+    ["ranged", { flat: 5, percent: 0.15 }],
+    ["magic", { flat: 4, percent: 0.15 }],
   ]),
 });
 
-function getSkillManager(player) {
-  return player.getSkillManager?.() ?? null;
-}
-
 function getTargetBoostLevel(player, skill, rule) {
-  const skillManager = getSkillManager(player);
-  const max = Number(skillManager?.getMaxLevel?.(skill) ?? 0);
+  const max = server().maxLevel(player, skill);
   if (max <= 0) {
     return 0;
   }
@@ -48,16 +43,13 @@ function getTargetBoostLevel(player, skill, rule) {
 }
 
 function ensureBoostLevel(player, skill, rule) {
-  const skillManager = getSkillManager(player);
-  if (!skillManager) {
-    return false;
-  }
-  const current = Number(skillManager.getCurrentLevel?.(skill) ?? 0);
+  const S = server();
+  const current = S.level(player, skill);
   const target = getTargetBoostLevel(player, skill, rule);
   if (target <= 0 || current >= target) {
     return false;
   }
-  skillManager.increaseCurrentLevel?.(skill, target - current, target);
+  S.boostLevel(player, skill, target - current, target);
   return true;
 }
 
@@ -78,7 +70,7 @@ class MaintainCombatBoostsActionNode {
     }
 
     const { player, state } = resolved;
-    if (!state?.pvp || player.getHitpoints() <= 0 || player.isDyingReturn()) {
+    if (!state?.pvp || server().hitpoints(player) <= 0 || server().dying(player)) {
       return "failure";
     }
 

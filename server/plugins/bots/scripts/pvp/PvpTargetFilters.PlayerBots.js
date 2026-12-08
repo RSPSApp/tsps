@@ -1,20 +1,19 @@
 "use strict";
 
-const {
-  canAttackByWildernessLevel,
-} = require("../../../areas/Wilderness.plugin");
+const { server } = require("./Game.PlayerBots");
 
 // The wilderness level range is symmetric, so a player outside it is neither a target
 // worth walking to nor a threat worth reacting to.
 function isVisibleRealPlayer(sourcePlayer, candidate) {
+  const S = server();
   return (
     candidate &&
     candidate !== sourcePlayer &&
-    candidate.isPlayerBot?.() !== true &&
-    candidate.isRegistered?.() === true &&
-    (candidate.getHitpoints?.() ?? 0) > 0 &&
-    candidate.getPrivateArea?.() === sourcePlayer.getPrivateArea?.() &&
-    canAttackByWildernessLevel(sourcePlayer, candidate)
+    !S.isBot(candidate) &&
+    S.online(candidate) &&
+    S.hitpoints(candidate) > 0 &&
+    S.instance(candidate) === S.instance(sourcePlayer) &&
+    S.inLevelRange(sourcePlayer, candidate)
   );
 }
 

@@ -6,6 +6,7 @@ const ClientView = require("./ClientView.PlayerSdk");
 const Runner = require("./Runner.PlayerSdk");
 const Scripts = require("./Script.PlayerSdk");
 const { startScript, scriptRoutine, scriptAction } = require("./ScriptRuntime.PlayerSdk");
+const ServerFacts = require("./Server.PlayerSdk");
 
 // The player SDK (docs/player-sdk.md): `sdk` (BotSDK) reads what one player's client shows and
 // sends the clicks a client sends; `bot` (BotActions) builds whole actions from them. The agent
@@ -20,6 +21,7 @@ let pluginApi = null;
 function bindApi(api) {
   pluginApi = api;
   ClientView.setCore(api.core);
+  ServerFacts.bindCore(api.core);
 }
 
 /** An `{ sdk, bot }` pair driving `username`; `execution` lets a runner stop or hold its waits. */

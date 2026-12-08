@@ -1,18 +1,11 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.PlayerBots");
-
-const { Location } = require("../../../../src/main/typescript/elvarg/game/model/Location");
-const { hasGlobalWorldTag } = require("../../../../src/main/typescript/elvarg/game/definition/WorldDefinition");
-const { TeleportHandler } = require("../../../../src/main/typescript/elvarg/game/model/teleportation/TeleportHandler");
-const { TeleportType } = require("../../../../src/main/typescript/elvarg/game/model/teleportation/TeleportType");
-const { TimerKey } = require("../../../../src/main/typescript/elvarg/util/timers/TimerKey");
-const { Wilderness } = require("../../../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
-const { CanAttackResponse } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
-const { queueRouteAndFlagAppearance, clearMovementRequest, peekMovementRequest } = require("../../behaviours/navigation/Navigation.PlayerBots");
+const { server, tileDistance } = require("./Game.PlayerBots");
 const { applyGeneratedPvpLoadout } = require("./PvpLoadoutPolicy.PlayerBots");
-const { getEnabledWildernessHotspots, createHotspotAnchorLocation } = require("./WildernessHotspotRegistry.PlayerBots");
-const { isFoodItem } = require("../../../items/Food.plugin");
+const { getEnabledWildernessHotspots, hotspotAnchorTile } = require("./WildernessHotspotRegistry.PlayerBots");
+
+const sameTile = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y && a.z === b.z;
 
 const RETREAT_TELEPORT_CHANCE_CONFIG = "PlayerBots:retreatTeleportChance";
 const DEFAULT_RETREAT_TELEPORT_CHANCE = 25;
@@ -37,33 +30,34 @@ class PvpDefensiveActionNode {
       return { handled: true, status: "failure" };
     }
 
-    const currentHp = Number(player.getHitpoints?.() ?? 0);
-    if (currentHp <= 0 || player.isDyingReturn()) {
+    const S = server();
+    const currentHp = S.hitpoints(player);
+    if (currentHp <= 0 || S.dying(player)) {
       return { handled: true, status: "failure" };
     }
     const request = { player, state, nowMs, target, result: null };
-    this.api?.emitCustomEvent?.("player-bots:pvp-defensive-action", request);
+    S.ask("player-bots:pvp-defensive-action", request);
     if (request.result) return request.result;
     if (!pvp.retreat && this.shouldRetreat(player)) {
-      const configuredChance = this.api?.getPluginConfig?.(RETREAT_TELEPORT_CHANCE_CONFIG);
+      const configuredChance = S.config(RETREAT_TELEPORT_CHANCE_CONFIG);
       const chance = Number.isInteger(configuredChance) && configuredChance >= 0 && configuredChance <= 100
         ? configuredChance : DEFAULT_RETREAT_TELEPORT_CHANCE;
       pvp.retreat = {
         tryTeleport: Math.random() * 100 < chance,
-        autoRetaliate: player.autoRetaliateReturn(),
+        autoRetaliate: S.autoRetaliate(player),
         teleportStarted: false,
         runUntilMs: Number(nowMs ?? 0) + RETREAT_RUN_GRACE_MS,
       };
       PvpEffects.setAutoRetaliate(player, false);
-      clearMovementRequest(player);
-      player.getMovementQueue().reset();
+      S.clearMove(player);
+      S.stopWalking(player);
     }
 
     if (pvp.retreat) {
       return this.retreat(player, state, nowMs, target);
     }
 
-    if (player.getForceMovement?.() != null) {
+    if (S.forceMoving(player)) {
       this.setPhase?.(state, this.pvpPhase?.COMBAT ?? "combat");
       return { handled: true, status: "running" };
     }
@@ -73,8 +67,8 @@ class PvpDefensiveActionNode {
 
   // The actual supplies decide when to flee, even if the last meal left high HP.
   shouldRetreat(player) {
-    return !(player.getInventory()?.getItems() ?? [])
-      .some((item) => isFoodItem(item?.getId?.()));
+    const S = server();
+    return !S.inventory(player).some((item) => S.isFood(item?.id));
   }
 
   retreat(player, state, nowMs, target) {
@@ -82,29 +76,30 @@ class PvpDefensiveActionNode {
     const retreat = pvp.retreat;
     const running = { handled: true, status: "running" };
     this.setPhase(state, "retreating");
-    if (player.isTeleportingReturn() || player.getForceMovement() != null) return running;
+    const S = server();
+    if (S.teleporting(player) || S.forceMoving(player)) return running;
 
-    const combat = player.getCombat();
-    player.setCombatFollowing(null);
-    player.setFollowing(null);
-    const home = new Location(state.home.x, state.home.y, state.home.z ?? 0);
-    const atHome = player.getLocation().equals(home);
-    const arrived = retreat.destination && player.getLocation().equals(retreat.destination);
+    S.setCombatFollowing(player, null);
+    S.setFollowing(player, null);
+    const home = { x: state.home.x, y: state.home.y, z: state.home.z ?? 0 };
+    const location = S.location(player);
+    const atHome = sameTile(location, home);
+    const arrived = retreat.destination && sameTile(location, retreat.destination);
     if (retreat.teleportStarted) {
       // Discard combat links from the old location only after arriving.
       if (arrived) {
-        combat.setUnderAttack(null);
+        S.clearUnderAttack(player);
         // An escaped fight must not win a later death's kill credit/key.
-        combat.clearDamageMap();
+        S.clearDamageMap(player);
       }
       retreat.teleportStarted = false;
     }
-    if ((atHome || arrived) && !combat.getAttacker()) {
+    if ((atHome || arrived) && !S.attacker(player)) {
       // Walking home while teleblocked must finish the same recovery as teleporting.
-      if (combat.getTarget()) combat.reset();
-      combat.setUnderAttack(null);
-      combat.clearDamageMap();
-      clearMovementRequest(player);
+      if (S.target(player)) S.resetCombat(player);
+      S.clearUnderAttack(player);
+      S.clearDamageMap(player);
+      S.clearMove(player);
       if (!applyGeneratedPvpLoadout(player, state, { api: this.api })) return running;
       state.virtualFoodChargesRemaining = null;
       PvpEffects.setAutoRetaliate(player, retreat.autoRetaliate);
@@ -113,73 +108,70 @@ class PvpDefensiveActionNode {
       return { handled: true, status: "success" };
     }
 
-    const location = player.getLocation();
-    const level = !hasGlobalWorldTag("pvp") && Wilderness.isIn(player)
-      ? Wilderness.levelAt(location.getX(), location.getY()) : 0;
-    const teleblocked = !combat.getTeleblockTimer().finished();
+    const level = !S.worldTag("pvp") && S.inWilderness(player)
+      ? S.wildernessLevelAt(location.x, location.y) : 0;
+    const teleblocked = S.teleblocked(player);
     const runGraceElapsed = Number(nowMs ?? 0) >= Number(retreat.runUntilMs ?? 0);
     if (retreat.tryTeleport && level < RETREAT_TELEPORT_LEVEL && !teleblocked && runGraceElapsed) {
       if (!retreat.destination) {
         const hotspots = getEnabledWildernessHotspots().filter((hotspot) =>
-          location.getDistance(createHotspotAnchorLocation(hotspot)) > RETREAT_STEP_TILES
+          tileDistance(location, hotspotAnchorTile(hotspot)) > RETREAT_STEP_TILES
         );
-        retreat.destination = createHotspotAnchorLocation(hotspots[Math.floor(Math.random() * hotspots.length)]) ?? home;
+        retreat.destination = hotspotAnchorTile(hotspots[Math.floor(Math.random() * hotspots.length)]) ?? home;
       }
-      if (TeleportHandler.checkReqs(player, retreat.destination, RETREAT_TELEPORT_LEVEL)) {
-        if (combat.getTarget()) combat.reset();
-        combat.setUnderAttack(null);
+      if (S.canTeleport(player, retreat.destination, RETREAT_TELEPORT_LEVEL)) {
+        if (S.target(player)) S.resetCombat(player);
+        S.clearUnderAttack(player);
         // Escaping wipes the old opponent's damage so a later death credits its real killer.
-        combat.clearDamageMap();
-        clearMovementRequest(player);
-        TeleportHandler.teleport(player, retreat.destination, TeleportType.NORMAL, false);
+        S.clearDamageMap(player);
+        S.clearMove(player);
+        S.teleport(player, retreat.destination);
         retreat.teleportStarted = true;
         return running;
       }
     }
 
-    if (player.getTimers().has(TimerKey.FREEZE) ||
-        player.getMovementQueue().isMovementBlocked()) {
-      clearMovementRequest(player);
-      player.getMovementQueue().reset();
+    if (S.frozen(player) || S.movementBlocked(player)) {
+      S.clearMove(player);
+      S.stopWalking(player);
       return this.fightWhileTrapped(player, state, nowMs, target);
     }
-    const pending = peekMovementRequest(player);
+    const pending = S.pendingMove(player);
     if (pending?.noPathAttempts > 0 && pending.nextDispatchAtMs > nowMs &&
-        player.getMovementQueue().size() === 0) {
+        S.walkQueueSize(player) === 0) {
       this.fightWhileTrapped(player, state, nowMs, target);
       return running;
     }
-    if (combat.getTarget()) combat.reset();
-    PvpEffects.setRunning(player, player.getRunEnergy() > 0);
-    if (level < RETREAT_TELEPORT_LEVEL && !combat.getAttacker()) {
-      queueRouteAndFlagAppearance(player, home.getX(), home.getY(), {
+    if (S.target(player)) S.resetCombat(player);
+    PvpEffects.setRunning(player, S.runEnergy(player) > 0);
+    if (level < RETREAT_TELEPORT_LEVEL && !S.attacker(player)) {
+      S.queueRoute(player, home.x, home.y, {
         state, reason: "pvp_retreat_return",
       });
       return running;
     }
     // Run below the teleport limit in deep Wilderness. At lower levels, flee the pursuer.
-    const attackerLocation = (combat.getAttacker() ?? target)?.getLocation();
-    const dx = attackerLocation ? Math.sign(location.getX() - attackerLocation.getX()) : 1;
-    const dy = attackerLocation ? Math.sign(location.getY() - attackerLocation.getY()) : 0;
+    const pursuer = S.attacker(player) ?? target;
+    const attackerLocation = pursuer ? S.location(pursuer) : null;
+    const dx = attackerLocation ? Math.sign(location.x - attackerLocation.x) : 1;
+    const dy = attackerLocation ? Math.sign(location.y - attackerLocation.y) : 0;
     const deep = level >= RETREAT_TELEPORT_LEVEL;
-    const targetX = location.getX() + (deep ? 0 : (dx || (dy ? 0 : 1)) * RETREAT_STEP_TILES);
-    const targetY = location.getY() + (deep ? -RETREAT_STEP_TILES : dy * RETREAT_STEP_TILES);
-    queueRouteAndFlagAppearance(player, targetX, targetY, { state, reason: "pvp_retreat" });
+    const targetX = location.x + (deep ? 0 : (dx || (dy ? 0 : 1)) * RETREAT_STEP_TILES);
+    const targetY = location.y + (deep ? -RETREAT_STEP_TILES : dy * RETREAT_STEP_TILES);
+    S.queueRoute(player, targetX, targetY, { state, reason: "pvp_retreat" });
     return running;
   }
 
   fightWhileTrapped(player, state, nowMs, target) {
-    const combat = player.getCombat();
-    const attacker = combat.getAttacker() ?? target;
-    const factory = this.api.getCombatFactory();
-    if (!attacker || factory.canAttackPermission(player, attacker, false,
-        factory.getMethod(player)) !== CanAttackResponse.CAN_ATTACK) {
+    const S = server();
+    const attacker = S.attacker(player) ?? target;
+    if (!attacker || !S.canAttack(player, attacker)) {
       return { handled: true, status: "running" };
     }
     state.pvp.targetPlayer = attacker;
-    state.pvp.targetUsername = attacker.getUsername();
+    state.pvp.targetUsername = S.name(attacker);
     state.pvp.endsAt = Math.max(state.pvp.endsAt ?? 0, nowMs + 30000);
-    if (combat.getTarget() !== attacker) PvpEffects.attack(player, attacker);
+    if (S.target(player) !== attacker) PvpEffects.attack(player, attacker);
     return { handled: false, status: "running" };
   }
 }

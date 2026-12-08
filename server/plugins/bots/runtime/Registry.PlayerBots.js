@@ -4,7 +4,7 @@ const { isMembersArea } = require("../../../src/main/typescript/elvarg/game/defi
 const {
   getEnabledWildernessHotspots,
   getWildernessHotspot,
-  createHotspotAnchorLocation,
+  hotspotAnchorTile,
   isOutsideWildernessHotspots,
 } = require("../scripts/pvp/WildernessHotspotRegistry.PlayerBots");
 const {
@@ -1095,7 +1095,8 @@ function createBotRegistry(options) {
 
   function createHotspotSpawn(hotspotId, index) {
     const hotspot = getWildernessHotspot(hotspotId);
-    const anchor = createHotspotAnchorLocation(hotspot);
+    const anchorTile = hotspotAnchorTile(hotspot);
+    const anchor = anchorTile ? new Location(anchorTile.x, anchorTile.y, anchorTile.z) : null;
     if (!anchor) {
       return null;
     }

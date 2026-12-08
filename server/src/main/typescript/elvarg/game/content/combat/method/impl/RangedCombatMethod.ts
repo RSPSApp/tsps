@@ -50,6 +50,11 @@ export class RangedCombatMethod extends CombatMethod {
         return undefined;
     }
 
+    /** A special attack's projectile; the ammunition's travel graphic is used when unset. */
+    protected projectileGraphic(_character: Mobile): number | undefined {
+        return undefined;
+    }
+
     /**
      * Ticks until each shot of a player's attack lands. Wiki (Hit delay): the distance is edge to edge,
      * to the target's nearest tile, in the weapon's own formula (bows 1 + (3 + d) / 6, thrown weapons
@@ -191,7 +196,7 @@ export class RangedCombatMethod extends CombatMethod {
         for (let index = 0; index < projectiles.length; index++) {
             const projectile = projectiles[index];
             const end = RangedCombatMethod.projectileEnd(projectile, distance, landings[index] ?? landings[0]);
-            const shot = Projectile.createProjectile(character, target, profile?.projectileId ?? ammo.getProjectileId(), projectile.delay, end, projectile.startHeight, projectile.endHeight);
+            const shot = Projectile.createProjectile(character, target, this.projectileGraphic(character) ?? profile?.projectileId ?? ammo.getProjectileId(), projectile.delay, end, projectile.startHeight, projectile.endHeight);
             if (projectile.angle != null) shot.withAngle(projectile.angle);
             if (projectile.progress != null) shot.withProgress(projectile.progress);
             shot.sendProjectile();

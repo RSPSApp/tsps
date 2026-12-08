@@ -27,6 +27,9 @@ function player({ inventory = {}, levels = {} } = {}) {
     messages,
     getLocation: () => location(2503, 3498),
     sendMessage: (text) => messages.push(text),
+    attributes: new Map(),
+    getAttribute(key) { return this.attributes.get(key); },
+    setAttribute(key, value) { this.attributes.set(key, value); },
     getInventory: () => ({
       contains: (id) => (items.get(id) ?? 0) > 0,
       getAmount: (id) => items.get(id) ?? 0,
@@ -40,7 +43,7 @@ function player({ inventory = {}, levels = {} } = {}) {
   };
 }
 
-function fixture() {
+function fixture({ trained = false } = {}) {
   const events = [];
   const objects = [];
   const groundItems = [];
@@ -65,10 +68,15 @@ function fixture() {
   };
   const registry = {
     core,
-    emitCustomEvent: (name, event) => events.push({ name, event }),
+    emitCustomEvent: (name, event) => {
+      events.push({ name, event });
+      if (trained && name === "barbarian-training:firemaking-complete") event.complete = true;
+    },
     onObjectInteraction() {},
     onItemOnObject() {},
     onPlayerDisconnect(handler) { disconnect = handler; },
+    persistAttribute() {},
+    onCustomEvent() {},
   };
   plugin.register(registry);
   T.pyres.clear();
@@ -246,4 +254,26 @@ test("achey, camphor, ironwood and rosewood logs build pyre ships at the Wiki's 
     T.itemOnSite({ player: low, object: objectAt(T.PYRE_SITE, 2503, 3498), objectId: T.PYRE_SITE, itemId: logs });
     assert.equal(low.messages.at(-1), `You need a Crafting level of at least ${level} to build that pyre.`);
   }
+});
+
+test("chewed bones store 3x burial charges after firemaking training, mangled bones do not", () => {
+  const f = fixture({ trained: true });
+  const p = player({ inventory: { 1351: 1, 1513: 1, 11338: 1, 590: 1 } });
+  T.construct({ player: p, object: objectAt(T.PYRE_SITE, 2503, 3498) });
+  T.itemOnPyre({ player: p, object: f.objects.at(-1), objectId: T.PYRE_BOAT, itemId: 11338 });
+  T.itemOnPyre({ player: p, object: f.objects.at(-1), objectId: T.PYRE_BOAT_BONES, itemId: 590 });
+  assert.equal(p.getAttribute(T.BURIAL_CHARGES), 5);
+
+  const mangled = player({ inventory: { 1351: 1, 1511: 1, 11337: 1, 590: 1 } });
+  T.construct({ player: mangled, object: objectAt(T.PYRE_SITE, 2504, 3498) });
+  T.itemOnPyre({ player: mangled, object: f.objects.at(-1), objectId: T.PYRE_BOAT, itemId: 11337 });
+  T.itemOnPyre({ player: mangled, object: f.objects.at(-1), objectId: T.PYRE_BOAT_BONES, itemId: 590 });
+  assert.equal(mangled.getAttribute(T.BURIAL_CHARGES), undefined);
+
+  p.setAttribute(T.BURIAL_CHARGES, T.MAX_BURIAL_CHARGES);
+  const bonus = { player: p, scale: 1 };
+  T.burialBonus(bonus);
+  assert.equal(bonus.scale, 3);
+  assert.equal(p.getAttribute(T.BURIAL_CHARGES), T.MAX_BURIAL_CHARGES - 1);
+  assert.equal(p.messages.at(-1), "You gain extra prayer experience as the ancestral barbarian spirits watch over you.");
 });

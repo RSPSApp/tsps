@@ -1,5 +1,6 @@
 const { mechanicSchema, mechanicSettings } = require("./Mechanics.SpecialAttack");
-// TODO: Soulshot special attack animation/graphic ids not found; skipped.
+// Soulshot's projectile is spotanim 473 (DAGANNOTH_ARROW_SPOTANIM_TRAVEL). Live rev 243,
+// 2026-12-07: one MAP_PROJANIM, id 473, on the same flight as the rune arrow it replaces.
 function buildSpecial(core) {
   const { CombatPosition, CombatSpecial, Equipment, ItemIdentifiers, Misc, PendingHit, RangedCombatMethod, Skill, Sound } = core;
 
@@ -50,6 +51,10 @@ function buildSpecial(core) {
 
     fireSound() {
       return Sound.SEERCULL_SPECIAL;
+    }
+
+    projectileGraphic() {
+      return 473;
     }
 
     handleAfterHitEffects(hit) {

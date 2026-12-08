@@ -1,4 +1,12 @@
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
+import { clientDisplayState } from "../../../rs/cs2/ClientDisplayState";
+import {
+    VARBIT_ANTIDRAG_DELAY,
+    VARBIT_ANTIDRAG_DISABLEKEY,
+    VARBIT_ANTIDRAG_ENABLED,
+    VARBIT_ANTIDRAG_KEY,
+    antiDragHoldCycles,
+} from "../../antiDrag";
 import { findDropTarget } from "../../../widgets/menu/utils";
 import { type WidgetInputControllerDeps, type WidgetInputFrame, cyclesSince } from "./widgetInputTypes";
 import { WidgetInteractionController } from "../WidgetInteractionController";
@@ -74,7 +82,24 @@ export function processWidgetDragInput(
             }
             const dist = Math.max(Math.abs(dx), Math.abs(dy));
             const zone = widgetInteraction.clickedWidget.dragZoneSize ?? 0;
-            const threshold = widgetInteraction.clickedWidget.dragThreshold ?? 0;
+            let threshold = widgetInteraction.clickedWidget.dragThreshold ?? 0;
+            const heldItemId = (widgetInteraction.clickedWidget as { itemId?: number }).itemId;
+            if (typeof heldItemId === "number" && (heldItemId | 0) >= 0) {
+                const varManager = deps.getVarManager?.();
+                const codes: number[] = frame.input?.keyDownCodes ?? deps.getInputManager?.()?.keyDownCodes ?? [];
+                const fromSetting = varManager
+                    ? antiDragHoldCycles(
+                        varManager.getVarbit(VARBIT_ANTIDRAG_ENABLED) | 0,
+                        varManager.getVarbit(VARBIT_ANTIDRAG_DELAY) | 0,
+                        varManager.getVarbit(VARBIT_ANTIDRAG_KEY) | 0,
+                        varManager.getVarbit(VARBIT_ANTIDRAG_DISABLEKEY) | 0,
+                        (code) => codes.includes(code),
+                    )
+                    : (clientDisplayState.antiDrag | 0);
+                // While the hold is on, a script's setantidrag counts too. While it is off, a stale
+                // store must not keep the long wait: the toggle and the disable key apply at once.
+                if (fromSetting > 0) threshold = Math.max(threshold, fromSetting, clientDisplayState.antiDrag | 0);
+            }
 
             if (widgetInteraction.widgetDragDuration > threshold && dist > zone) {
                 widgetInteraction.isDraggingWidget = true;

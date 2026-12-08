@@ -255,8 +255,7 @@ a time after PR 2.
 
 The current PvP bots (`brain/pvp/`, `behaviours/policies/Pvp*`, `behaviours/nodes/pvp/`)
 **stay as they are** and keep running by default. Separately, a `tick`-style bot script plugin
-ports them to the
-SDK:
+ports them to the SDK:
 
 - The decision code (target selection, timing, specs, freeze and kite, prayer review, food,
   loadouts) is reused as-is where it only reads state, switched to `sdk` reads where it

@@ -542,6 +542,8 @@ class BotSDK {
     if (!message || typeof message.type !== "string") throw new Error("send needs a client message with a type");
     if (SESSION_MESSAGES.has(message.type)) throw new Error(`${message.type} is a session message, not player input`);
     const p = this.player();
+    // A server bot gets a client input queue the first time the SDK drives it.
+    if (p.isPlayerBot?.() === true) this.core.attachBotInput?.(p);
     if (!this.core.dispatchClientMessages(p, [message])) {
       throw new Error(`${this.username} cannot take input (no connection or bot input)`);
     }

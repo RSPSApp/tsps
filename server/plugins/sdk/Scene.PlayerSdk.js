@@ -160,7 +160,7 @@ function players(core, p, radius) {
     const appearance = other.getAppearance?.();
     const combat = other.getCombat?.();
     out.push({
-      index: other.getIndex(), name: other.getDisplayName?.() ?? other.getUsername(),
+      index: other.getIndex(), name: other.getDisplayName?.() ?? other.getUsername(), username: other.getUsername(),
       combatLevel: other.getSkillManager?.().getCombatLevel?.() ?? 0, ...tile(at),
       // What the client draws: worn gear, skull and overhead prayer, the animation playing.
       equipment: other.getAppearanceEquipmentIds?.() ?? [],

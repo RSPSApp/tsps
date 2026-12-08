@@ -139,6 +139,18 @@ export function dispatchClientMessages(player: Player, messages: ClientMessages)
   return true;
 }
 
+/**
+ * Gives a server bot (BotPlayerSession) the same input pipeline a client has, so the player SDK
+ * can drive it with client messages: they queue, wait out animation stalls and run at the start
+ * of its turn like a player's clicks. Nothing is sent back; the bot keeps its own session.
+ */
+export function attachBotInput(player: Player): boolean {
+  if (CONNECTIONS.has(player)) return true;
+  if (!player.isPlayerBot?.()) return false;
+  new ClientConnection(new HeadlessBinaryChannel()).bindBotPlayer(player);
+  return true;
+}
+
 /** Temporarily routes one client's input/output to an existing headless character. */
 export function controlPlayer(owner: Player, target: Player, released: () => void, options: { readOnly?: boolean } = {}): boolean {
   return CONNECTIONS.get(owner)?.controlPlayer(target, released, options) ?? false;
@@ -546,6 +558,13 @@ export class ClientConnection {
     this.cleanup("control-owner-removed");
     this.channel.close(1000, "logged out");
     return true;
+  }
+
+  /** Input only: the bot's own session stays, and runs this connection's turn queue. */
+  public bindBotPlayer(player: Player): void {
+    this.player = player;
+    player.getSession().setTurnPacketProcessor(() => this.processTurnPackets());
+    CONNECTIONS.set(player, this);
   }
 
   private bindControlledPlayer(player: Player): void {

@@ -75,14 +75,14 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   const VARBIT_AUTO_SMASH = 5668; // auto_smash_vials
   const BARS_ATTRIBUTE = "alfred-grimhands-barcrawl:bars";
   /** The journal's struck-through opening (the capture, tick 285). */
-const JOURNAL_STORY = [
-  "The guard at the Barbarian Outpost said I could enter the",
-  "outpost if I proved myself to be a barbarian by completing",
-  "the Alfred Grimhand Barcrawl, which was first completed by",
-  "Alfred Grimhand.",
-  "He gave me a barcrawl card to track my progress.",
-];
-const TOO_DRUNK_ATTRIBUTE = "alfred-grimhands-barcrawl:too-drunk";
+  const JOURNAL_STORY = [
+    "The guard at the Barbarian Outpost said I could enter the",
+    "outpost if I proved myself to be a barbarian by completing",
+    "the Alfred Grimhand Barcrawl, which was first completed by",
+    "Alfred Grimhand.",
+    "He gave me a barcrawl card to track my progress.",
+  ];
+  const TOO_DRUNK_ATTRIBUTE = "alfred-grimhands-barcrawl:too-drunk";
   const AUTO_SMASH_ATTRIBUTE = "alfred-grimhands-barcrawl:auto-smash";
   /** All Settings > Gameplay: "Automatically smash empty vials", locked until the crawl is done. */
   const AUTO_SMASH_SETTING = 380;

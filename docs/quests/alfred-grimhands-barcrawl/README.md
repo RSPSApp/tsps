@@ -1,11 +1,11 @@
 ---
 quest: Alfred Grimhand's Barcrawl
 key: alfred-grimhands-barcrawl
-status: untested
-tested:
-tester:
-model:
-commit:
+status: passed-with-issues
+tested: 2026-12-08
+tester: agent
+model: claude-opus-5-5
+commit: 853ba10ad1e5
 cache: osrs-243
 start: fresh
 travel: travel_to
@@ -50,4 +50,27 @@ Ticks are the capture's.
 
 ## Findings
 
+- **open** The Blue Moon bartender's menu reads "Do you know where I can get some good equipment" without the "?"
+  live shows. The text comes from the generated dialogue, so the fix belongs in osrsreboxed-db.
+- **open** The outpost gate opens one tick later than live: two ticks after the player reaches the gate tile
+  instead of one. This is the shared walk-over gate timing in Doors.plugin.js.
+- **fixed** The outpost gate stayed open and left the player outside; a Barbarian walked in through it. It is now
+  a pass-through gate built from the capture (ticks 1483-1486 in, 1611-1613 out).
+
 ## Runs
+
+### 2026-12-08 · agent · claude-opus-5-5
+
+- **Start:** fresh account given 300 coins and 10 lobsters, placed at the guard with `::tele` (the only teleport).
+- **Route:** guard (all three openings), card Read, then the ten bars in this order: Blurberry, Forester's, Flying
+  Horse, Dragon, Dead Man's Chest, Karamja, Rusty Anchor, Rising Sun, Blue Moon, Jolly Boar. Travel used
+  `travel_to` with walks skipped and real ships/doors. Then the hand-in, the gate, the vial talk and the journal.
+- **Result:**
+  - Every drink line and signing tick matched the capture, and varp 77 rose bit by bit to 8189 after the
+    too-drunk Read, then went to 2.
+  - The hand-in set varbit 13714 and 14162; "Yes" set 5668.
+  - The Read scroll showed the bars in red and then green.
+  - The Rising Sun clip swayed and settled with the player visible.
+  - All of it survived a relog.
+- **Not checked:** full inventory, lost card and no-coins recovery in game (tests only); the chathead
+  expressions by eye; the Quest Helper overlay.

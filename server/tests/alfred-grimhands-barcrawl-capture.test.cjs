@@ -390,3 +390,56 @@ test("after the crawl the guard (7724's head) offers vial smashing both ways, an
   assert.equal(f.player.getPacketSender().getVarbit(AUTO_SMASH), 1);
   assert.deepEqual(messages.filter((text) => /vial/i.test(text)), []);
 });
+
+const locAt = (id, x, y) => {
+  for (const list of H.core.MapObjects.mapObjects.values()) {
+    for (const object of list) {
+      const where = object.getLocation();
+      if (object.getId() === id && where.getX() === x && where.getY() === y && where.getZ() === 0) return object;
+    }
+  }
+  return null;
+};
+
+test("the outpost gate lets a finished player across and shuts two ticks later; an outsider is refused [1483-1486, 1611-1613]", async (t) => {
+  const GATE_L = 2115, GATE_R = 2116, OPEN_L = 1573, OPEN_R = 1574, INVISWALL = 38848;
+  const shut = () => locAt(GATE_L, 2545, 3570) && locAt(GATE_R, 2545, 3569)
+    && !locAt(OPEN_L, 2546, 3570) && !locAt(OPEN_R, 2546, 3569) && !locAt(INVISWALL, 2545, 3570);
+  const outsider = actor(t, [2544, 3570, 0]);
+  const told = [];
+  const outSender = outsider.player.getPacketSender();
+  const outMessage = outSender.sendMessage.bind(outSender);
+  outSender.sendMessage = (text, ...rest) => { told.push(String(text)); return outMessage(text, ...rest); };
+  await H.objectOption(outsider, GATE_L, [2545, 3570]);
+  H.ticks(outsider, 3);
+  assert.ok(told.includes("You need to complete Alfred Grimhand's Barcrawl to enter."), JSON.stringify([told, H.xy(outsider.player.getLocation())]));
+  assert.ok(H.xy(outsider.player.getLocation())[0] <= 2545, "kept outside (the gate tile is west of its wall)");
+  assert.ok(shut(), "the gate never opened");
+
+  const f = actor(t, [2544, 3570, 0]);
+  quest().setStage(f.player, 2);
+  const sounds = [];
+  const sender = f.player.getPacketSender();
+  const sendSound = sender.sendSoundEffect?.bind(sender);
+  if (sendSound) sender.sendSoundEffect = (id, ...rest) => { sounds.push(id); return sendSound(id, ...rest); };
+  await H.objectOption(f, GATE_L, [2545, 3570]);
+  let opened = false;
+  for (let i = 0; i < 4 && !opened; i++) {
+    opened = Boolean(locAt(OPEN_L, 2546, 3570) && locAt(OPEN_R, 2546, 3569) && locAt(INVISWALL, 2545, 3570)
+      && locAt(INVISWALL, 2545, 3569));
+    if (!opened) H.tick(f);
+  }
+  assert.ok(opened, "inviswall on the gate tiles, the open leaves east");
+  assert.equal(locAt(OPEN_L, 2546, 3570).getFace(), 1);
+  assert.equal(locAt(OPEN_R, 2546, 3569).getFace(), 3);
+  H.ticks(f, 3);
+  assert.deepEqual(H.xy(f.player.getLocation()), [2546, 3570, 0], "across");
+  assert.ok(shut(), "back two ticks later, never left open");
+  if (sendSound) assert.ok(sounds.includes(71), "iron_door_open");
+
+  // And out again from the inside, through the right leaf (1607-1613).
+  await H.objectOption(f, GATE_R, [2545, 3569]);
+  H.ticks(f, 5);
+  assert.equal(H.xy(f.player.getLocation())[0], 2545, "back outside");
+  assert.ok(shut());
+});

@@ -5,7 +5,7 @@ status: passed
 tested: 2026-12-07
 tester: agent
 model: claude-opus-5-5
-commit: 068902a1b0
+commit: 2fa1943825
 cache: osrs-242_2026-11-03
 start: fresh
 travel: walk_to
@@ -25,6 +25,9 @@ journal, hand-in, rewards, scroll, post-quest dialogue, anvil access and relog a
   ticks 926 and 969).
 - **fixed** Smith on Doric's anvil mid-quest played the before-quest refusal; live opens
   "Have you got my materials yet, traveller?" (105413 tick 955).
+- **fixed** Journal lines for items not yet collected lacked live's "- I need N more." count,
+  and the full-pack pickaxe drop turned public after 100 ticks instead of staying owner-only for
+  200 (review of #7481).
 - **fixed** Completion scroll lacked "180 Coins" and wrote "anvils" in lower case (105413 tick 959).
 
 ## Runs
@@ -41,6 +44,8 @@ journal, hand-in, rewards, scroll, post-quest dialogue, anvil access and relog a
 - **Result:** varp 31 = 100, 1 quest point, 1,300 Mining XP (level 10), 180 coins; scroll
   "1 Quest Point / 1,300 Mining XP / 180 Coins / Use of Doric's Anvils". Repeat talk gives
   the post-quest chat; Smith opens the smithing interface; state survived logout/login.
+- **Review fixes (commit 2fa1943825):** the missing-item journal count, the owner-only pickaxe
+  drop and the scroll model position were checked with server tests, not replayed in game.
 - **Not checked:** mining the ores in the Dwarven Mine (supplied instead); the "Where can I
   find those?" low-Mining branch; the whetstone, which no capture shows a reply for.
 

@@ -83,7 +83,7 @@ test("a bolt shows the recorded charge, then three ticks later the strike on the
   Object.assign(core, {
     Task: class { constructor(ticks) { this.ticks = ticks; } stop() {} },
     TaskManager: { submit: (task) => tasks.push(task) },
-    DamageFormulas: { sourceMaxHit: () => 40 },
+    DamageFormulas: { calculateMaxMeleeHit: () => 40 },
     Graphic: { atHeight: (id) => id },
     Location: class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } },
     World: { sendLocalGraphics: (id, at) => log.push(["tile", id, at.x, at.y]) },

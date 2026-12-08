@@ -63,12 +63,14 @@ const LAMPS = new Map([
 ]);
 
 let baseConditionHooks = 0;
+const fixturePlayers = [];
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   new NpcDefinitionLoader().load();
   baseConditionHooks = PluginManager.npcDialogueConditionHooks.length;
 });
 afterEach(() => {
+  for (const player of fixturePlayers.splice(0)) player.getSkillManager().stopSkillable();
   PluginManager.npcDialogueConditionHooks.length = baseConditionHooks;
 });
 
@@ -142,6 +144,7 @@ function makePlayer(attributes = {}, items = {}, equipped = []) {
   };
   const skillKey = (skill) => skill?.getName?.() ?? String(skill);
   const skills = {
+    stopSkillable() { player.getSkill()?.cancel(); player.setSkill(null); },
     getMaxLevel: (skill) => levels.get(skillKey(skill)) ?? 99,
     getExperience: (skill) => experience.get(skillKey(skill)) ?? 0,
     addExperience(skill, amount, multipliers) {
@@ -151,7 +154,17 @@ function makePlayer(attributes = {}, items = {}, equipped = []) {
     },
   };
   let menu = null;
+  let skill = null;
+  let location = new (PluginManager.getCoreApi().Location)(3260, 3444, 0);
   const player = {
+    getLocation: () => location,
+    moveTo: (next) => { location = next; },
+    getPrivateArea: () => null,
+    isRegistered: () => true,
+    getHitpoints: () => 10,
+    getIndex: () => 3100,
+    getSkill: () => skill,
+    setSkill: (next) => { skill = next; },
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => { attrs.set(key, value); },
     getInventory: () => inventory,
@@ -213,6 +226,7 @@ function makePlayer(attributes = {}, items = {}, equipped = []) {
   player.getVarp = (id) => sender.getVarp(id);
   player.setVarp = (id, value) => { varps.set(id, value); return player; };
   player.configs = configs;
+  fixturePlayers.push(player);
   return player;
 }
 
@@ -379,6 +393,7 @@ function cleanOne(world, player) {
   Math.random = (() => { const values = [0.5, 0.01]; return () => values.shift() ?? 0.5; })();
   try {
     itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+    cleaningTicks(6);
   } finally {
     Math.random = originalRandom;
   }
@@ -390,6 +405,7 @@ function cleanAt(world, player, mainRoll, innerRoll = 0) {
   Math.random = (() => { const values = [0.5, mainRoll, innerRoll]; return () => values.shift() ?? 0.5; })();
   try {
     itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+    cleaningTicks(6);
   } finally {
     Math.random = originalRandom;
   }
@@ -1078,4 +1094,115 @@ test('Museum: cache hall/stair-wing footprint covers all floors and retains the 
   }
   f.at(1750,4950); assert.equal(f.mounted(),true,'natural-history basement unchanged');
   f.at(3210,3424); assert.equal(f.mounted(),false,'teleport away closes the HUD');
+});
+
+
+function cleaningTicks(count) {
+  for (let i = 0; i < count; i++) PluginManager.getCoreApi().TaskManager.process();
+}
+
+test("specimen rocks play the cached pickup animation on a successful Take", () => {
+  const world = makeApi(questFixtures()), player = cleaner();
+  objectAction(world, "Dig Site specimen rocks", "Take", player, ROCKS, 3261, 3440);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 1);
+  assert.equal(player.animations?.at(-1), CacheDefinitions.getSeqId("human_pickuptable"));
+});
+
+test("Clean at the specimen table processes successive finds and cancels after relocation", () => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 3 });
+  world.object.get("Specimen table")?.Clean({ player, object: {}, objectId: TABLE, location: { x: 3259, y: 3444, z: 0 } });
+  cleaningTicks(6);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 2, "one find after the cleaning cycle");
+  cleaningTicks(6);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 1, "the next find needs no new click");
+  player.moveTo(new (PluginManager.getCoreApi().Location)(3200, 3200, 0));
+  cleaningTicks(12);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 1, "relocation retains the remaining input");
+  assert.equal(player.getSkill(), null);
+});
+
+test("using a clean necklace on an archaeologist presents item boxes and consumes the hand-in once", () => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.CLEAN_NECKLACE]: 1 });
+  const event = itemOnNpc(world, player, I.CLEAN_NECKLACE, BARNABUS);
+  assert.equal(event.handled, true, "the selected necklace starts its canonical assessment");
+  const boxes = [];
+  for (let guard = 0; guard < 100; guard++) {
+    const current = player.manager.getCurrent?.();
+    if (!current) break;
+    if (current.constructor.name === "ItemStatementDialogue") {
+      if (boxes.length === 0) assert.equal(player.messages.some((text) => text.includes("The archaeologist shows")), false, "later boxes wait for their continue");
+      boxes.push(current.getText());
+    }
+    player.manager.advance();
+  }
+  assert.equal(boxes.length, 3);
+  assert.ok(boxes.at(-1).includes("You can make enchanted ruby necklaces."));
+  assert.equal(player.inventory.getAmount(I.CLEAN_NECKLACE), 0);
+  assert.equal(player.messages.filter((text) => text.includes("The archaeologist shows")).length, 1, "each box has its ordinary single chat echo");
+  assert.ok(player.snapshot()[STATE].dig.shown.includes(I.CLEAN_NECKLACE));
+  cleanAt(world, player, 24 / 102, 0);
+  assert.equal(player.inventory.getAmount(I.CLEAN_NECKLACE), 0, "the learned necklace slot becomes an unremarkable find");
+  assert.equal(player.inventory.getAmount(687), 1);
+});
+
+
+test("item-use cleaning shares the loop, restarts once, and retains input when tools disappear", () => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 3 });
+  itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+  itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 3, "clicks start a cycle without an early free result");
+  cleaningTicks(6);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 2, "restarting leaves one running action");
+  player.inventory.deleteNumber(I.TROWEL, 1);
+  cleaningTicks(12);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 2, "a missing tool stops before consuming the next find");
+  assert.equal(player.getSkill(), null);
+  const remote = cleaner({ [I.UNCLEANED_FIND]: 1 });
+  remote.moveTo(new (PluginManager.getCoreApi().Location)(3200, 3200, 0));
+  itemOnObject(world, remote, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+  cleaningTicks(12);
+  assert.equal(remote.inventory.getAmount(I.UNCLEANED_FIND), 1, "a stale table callback cannot begin remotely");
+});
+
+test("inventory hard-interruption cancels only Museum's active cleaning identity", () => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 3 });
+  const start = () => world.object.get("Specimen table").Clean({ player, object: {}, objectId: TABLE, location: { x: 3259, y: 3444, z: 0 } });
+  start();
+  world.api.emitCustomEvent("player:interaction-cleared", { player, reason: "item" });
+  cleaningTicks(12);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 3);
+  assert.equal(player.getSkill(), null);
+  start();
+  let cancelled = 0;
+  const replacement = { cancel() { cancelled++; } };
+  player.setSkill(replacement);
+  world.api.emitCustomEvent("player:interaction-cleared", { player, reason: "item" });
+  assert.equal(player.getSkill(), replacement, "stale Museum action cannot clear a replacement skill");
+  assert.equal(cancelled, 0);
+  cleaningTicks(12);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 3);
+  player.setSkill(null);
+});
+
+test("native inventory item-use clearPendingAction stops the next Museum cleaning commit", t => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 3 });
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
+  player.getCombat = () => ({ clearInteraction() {} });
+  player.getFollowing = () => null;
+  player.clearPendingAction = Player.prototype.clearPendingAction;
+  player.interactionCleared = Player.prototype.interactionCleared;
+  player.inventory.capacity = () => 28;
+  player.inventory.getItems = () => player.inventory.slots.map((_, slot) => player.inventory.get(slot));
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (event.player === player) world.api.emitCustomEvent(name, event);
+    else emit(name, event);
+  });
+  world.object.get("Specimen table").Clean({ player, object: {}, objectId: TABLE, location: { x: 3259, y: 3444, z: 0 } });
+  cleaningTicks(5);
+  UseItemPacketListener.itemOnItem(player, player.inventory.slotOf(I.TROWEL), player.inventory.slotOf(I.ROCK_PICK));
+  assert.equal(player.getSkill(), null, "actual inventory-use producer clears Museum's skill");
+  cleaningTicks(12);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 3, "replacing use retains every pending input");
 });

@@ -33,10 +33,17 @@ function itemOnHatStand({ player, itemId, itemSlot, slot }) {
   const item = inventory.getItems()[itemSlot];
   inventory.setItem(itemSlot, new core.Item(-1, 0));
   inventory.refreshItems();
-  core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, item.getAmount()), player.getLocation().clone());
+  core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, item.getAmount(), item.getMeta()), player.getLocation().clone());
   player.getPacketSender().sendSound(SOUND, 1, 0);
   say(player, FELL);
   api.emitCustomEvent("hat-stand:used", { player, itemId });
+}
+
+function onHatStand(event) {
+  const name = event.definition?.getName?.() ?? core.ObjectDefinition?.forId?.(event.objectId)?.getName?.();
+  if (!NAMES.includes(name)) return;
+  itemOnHatStand(event);
+  event.handled = true;
 }
 
 module.exports = {
@@ -45,10 +52,6 @@ module.exports = {
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;
-    for (const name of NAMES) pluginApi.onItemOnObject((event) => {
-      if (event.definition?.getName?.() !== name && core.ObjectDefinition?.forId?.(event.objectId)?.getName?.() !== name) return;
-      itemOnHatStand(event);
-      event.handled = true;
-    });
+    pluginApi.onItemOnObject(onHatStand);
   },
 };

@@ -2442,6 +2442,12 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   CKQ; the two named voyages are `charter-ships:arrived` by `fromPort` and `toPort`; Molch Island
   is the Boaty's `lake-molch:travelled` { player, dock }; a polar kebbit is `hunter:success` by its
   `creature` (tracking names no NPC); the red salamander is an ordinary `hunt`.
+- **Lumbridge and Varrock deeds for Raging Echoes** (overlay): "Ask for a Quest from Bob" credits continuing
+  the player's "Give me a quest!" line; "Upset the homeless" credits continuing "Sorry, you'll have to
+  earn it yourself, just like I did." or "I haven't got any.". Both complete as the NPC's reply appears,
+  even if it is then closed (RSProx 1718 tick 1533 and 1723 tick 11297; the coinless refusal is inferred).
+  "Pray at an Altar in Lumbridge" requires at least one restored Prayer point in `altars:prayed-at` at
+  the church altar (3243, 3207): full Prayer gives no credit (1718 ticks 1688 and 1736).
 - **Emblem Trader's ancient artefacts** (Trailblazer 2020's "Trade With the Emblem Trader", overlay): an ancient
   emblem, totem, statuette, medallion, effigy or relic used on the Revenant Caves' trader (npc 7943) is
   bought for the Wiki's 0.5, 1, 2, 4, 8 or 16 million coins and sends `emblem-trader:artefact-sold`

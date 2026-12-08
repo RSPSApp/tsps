@@ -283,6 +283,8 @@ function arrive(player, from, to, type) {
   core.TaskManager.submit(new core.CountdownTask({}, 3, () => {
     if (player.isRegistered()) player.getPacketSender().sendObjectRemoval(sinking);
   }));
+  // `canoe:arrived` { player, from, to } (station ids of data/canoes.json): the deed of a league task (Take a Canoe to Champions Guild).
+  api.emitCustomEvent("canoe:arrived", { player, from: from.id, to: to.id });
   if (from.id === 1 && to.id === 4 && type.id === 4) api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "travel-from-lumbridge-to-edgeville-on-a-waka-can" });
 }
 

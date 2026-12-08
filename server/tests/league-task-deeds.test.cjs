@@ -5398,3 +5398,16 @@ test("Leagues V: Dance in a graveyard counts beside a gravestone too (the shared
   await emote(f, 12);
   assert.ok(done(f, "dance-in-a-graveyard"), `danced among the graves: ${f.messages}`);
 });
+
+test("Leagues V: the needle and the Lumbridge to Champions' Guild canoe complete their tasks, other canoe trips do not", async (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const emit = (name, fields) => PM.emitCustomEvent(name, { player: f.player, ...fields });
+  emit("canoe:arrived", { from: 1, to: 3 });
+  emit("canoe:arrived", { from: 2, to: 1 });
+  assert.ok(!done(f, "take-a-canoe-to-champions-guild"), "another trip");
+  emit("canoe:arrived", { from: 1, to: 2 });
+  assert.ok(done(f, "take-a-canoe-to-champions-guild"), `${f.messages}`);
+  emit("scenery-search:needle", {});
+  assert.ok(done(f, "find-the-needle"), `${f.messages}`);
+});

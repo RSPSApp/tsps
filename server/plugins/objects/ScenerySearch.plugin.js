@@ -187,6 +187,7 @@ function searchHay(event) {
     if (inventory.getFreeSlots() < 1) return void player.sendMessage("You don't have enough inventory space.");
     inventory.adds(core.ItemIdentifiers.NEEDLE, 1);
     player.sendMessage("Wow! A needle! Now what are the chances of finding that?");
+    pluginApi.emitCustomEvent("scenery-search:needle", { player });
     return;
   }
   if (roll < NEEDLE_CHANCE + PRICK_CHANCE) {

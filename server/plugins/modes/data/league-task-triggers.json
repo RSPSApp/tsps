@@ -641,6 +641,8 @@
     "kill-a-creature-in-mount-karuulm": {"kind": "kill-any-with", "without": ["Boots of stone", "Boots of brimstone", "Granite boots"], "place": "karuulm-slayer-dungeon", "count": 1}
   },
   "5": {
+    "take-a-canoe-to-champions-guild": {"kind": "deed", "event": "canoe:arrived", "where": {"from": 1, "to": 2}, "count": 1},
+    "find-the-needle": {"kind": "deed", "event": "scenery-search:needle", "count": 1},
     "dance-in-a-graveyard": {"kind":"emote","slots":[12],"near":{"objects":["Gravestone","Grave","Grave marker","Tombstone"],"distance":2},"count":1},
     "kill-a-chicken-with-your-fists": {"kind": "kill", "npcs": ["Chicken"], "weapons": [-1], "style": "melee", "count": 1},
     "kill-a-spider-by-kicking-it": {"kind": "kill", "npcs": ["Spider", "Giant spider"], "weapons": [-1], "style": "melee", "fightType": "UNARMED_KICK", "area": 1, "count": 1},

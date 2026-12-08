@@ -2,12 +2,10 @@
 
 const PvpEffects = require("./PvpEffects.PlayerBots");
 
-const { CanAttackResponse } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
+const { server } = require("./Game.PlayerBots");
 
 class PvpValidateEngagementNode {
   constructor(options = {}) {
-    this.AreaManager = options.api.getAreaManager();
-    this.CombatFactory = options.api.getCombatFactory();
     this.behaviorMode = options.behaviorMode;
     this.setPhase = options.setPhase;
     this.stopPvp = options.stopPvp;
@@ -25,17 +23,16 @@ class PvpValidateEngagementNode {
     const pvp = state?.pvp;
     if (!player || !pvp || pvp.retreat) return;
     // Bot attacks bypass the player-click reaction hook; defend against the actual attacker.
-    const combat = player.getCombat?.();
-    const attacker = combat?.getAttacker?.();
-    if (attacker?.isPlayer?.() === true &&
-        (attacker !== pvp.targetPlayer || combat.getTarget?.() !== attacker) &&
+    const S = server();
+    const attacker = S.attacker(player);
+    if (attacker && S.isPlayer(attacker) &&
+        (attacker !== pvp.targetPlayer || S.target(player) !== attacker) &&
         this.isValidTarget?.(player, attacker) &&
-        this.CombatFactory.canAttackPermission(player, attacker, false,
-          this.CombatFactory.getMethod(player)) === CanAttackResponse.CAN_ATTACK) {
+        S.canAttack(player, attacker)) {
       pvp.targetPlayer = attacker;
-      pvp.targetUsername = attacker.getUsername();
+      pvp.targetUsername = S.name(attacker);
       pvp.endsAt = Math.max(pvp.endsAt ?? 0, nowMs + 30_000);
-      if (combat.getTarget?.() !== attacker) PvpEffects.attack(player, attacker);
+      if (S.target(player) !== attacker) PvpEffects.attack(player, attacker);
     }
   }
 
@@ -57,7 +54,8 @@ class PvpValidateEngagementNode {
       return { handled: true, status: "success", target: null };
     }
 
-    if ((player.getHitpoints?.() ?? 0) <= 0) {
+    const S = server();
+    if (S.hitpoints(player) <= 0) {
       this.setPhase?.(state, this.pvpPhase?.DEAD ?? "dead");
       this.stopPvp?.(player, state, nowMs, "dead");
       return { handled: true, status: "success", target: null };
@@ -88,27 +86,12 @@ class PvpValidateEngagementNode {
       }
     }
 
-    const targetCombat = target.getCombat?.();
-    const targetTarget = targetCombat?.getTarget?.();
-    const targetAttacker = targetCombat?.getAttacker?.();
-    const targetFollowing = target.getCombatFollowing?.();
-    const isMultiEngagement = this.AreaManager.inMulti(player) && this.AreaManager.inMulti(target);
+    const isMultiEngagement = S.inMulti(player) && S.inMulti(target);
+    // Someone else alive and in the world holds the target (attacking, attacked by or following it).
+    const occupies = (other) => !!other && other !== player && S.online(other) && S.hitpoints(other) > 0;
     const hasOtherOccupant =
-      (!targetTarget || targetTarget === player
-        ? false
-        : targetTarget.isRegistered?.() === true &&
-          (targetTarget.getHitpoints?.() ?? 0) > 0) ||
-      (!targetAttacker || targetAttacker === player
-        ? false
-        : targetAttacker.isRegistered?.() === true &&
-          (targetAttacker.getHitpoints?.() ?? 0) > 0) ||
-      (!targetFollowing || targetFollowing === player
-        ? false
-        : targetFollowing.isRegistered?.() === true &&
-          (targetFollowing.getHitpoints?.() ?? 0) > 0);
-    if (!isMultiEngagement && hasOtherOccupant &&
-        this.CombatFactory.canAttackPermission(player, target, false,
-          this.CombatFactory.getMethod(player)) !== CanAttackResponse.CAN_ATTACK) {
+      occupies(S.target(target)) || occupies(S.attacker(target)) || occupies(S.combatFollowing(target));
+    if (!isMultiEngagement && hasOtherOccupant && !S.canAttack(player, target)) {
       this.setPhase?.(state, this.pvpPhase?.SEEKING ?? "seeking");
       if (pvpOnly) {
         this.resetSeekingState?.(player, state, nowMs, "target_in_other_combat");

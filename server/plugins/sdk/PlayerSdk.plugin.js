@@ -21,7 +21,7 @@ let pluginApi = null;
 function bindApi(api) {
   pluginApi = api;
   ClientView.setCore(api.core);
-  ServerFacts.bindCore(api.core);
+  ServerFacts.bindCore(api.core, { areaManager: () => api.getAreaManager() });
 }
 
 /** An `{ sdk, bot }` pair driving `username`; `execution` lets a runner stop or hold its waits. */

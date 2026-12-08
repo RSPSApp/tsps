@@ -1,9 +1,6 @@
 "use strict";
 
-const { Wilderness } = require("../../../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
-const {
-  canAttackByWildernessLevel,
-} = require("../../../areas/Wilderness.plugin");
+const { server, tileDistance } = require("./Game.PlayerBots");
 const { isPvpOnlyBotState } = require("../../behaviours/state/State.PlayerBots");
 
 const IMMEDIATE_PJ_DURATION_MS = 30000;
@@ -18,7 +15,6 @@ const DEFAULT_PJ_MAX_RESPONDERS = 3;
 class PvpJumpOnKillPolicy {
   constructor(options = {}) {
     this.botStatesByName = options.botStatesByName ?? new Map();
-    this.World = options.api.getWorld();
     this.behaviorMode = options.behaviorMode ?? {};
     this.config = options.config ?? {};
   }
@@ -28,28 +24,21 @@ class PvpJumpOnKillPolicy {
   }
 
   resolvePrimaryRealPlayerDamager(victim, killer) {
-    if (
-      killer &&
-      killer.isPlayerBot?.() !== true &&
-      killer.isRegistered?.() &&
-      (killer.getHitpoints?.() ?? 0) > 0
-    ) {
+    const S = server();
+    if (killer && !S.isBot(killer) && S.online(killer) && S.hitpoints(killer) > 0) {
       return killer;
     }
 
-    const damageEntries = [
-      ...((victim?.__recentDeathDamagerEntries ?? victim?.getCombat?.().getRecentDamagerEntries?.()) ??
-        []),
-    ];
+    const damageEntries = victim ? S.recentDamagers(victim) : [];
     let bestTarget = null;
     let bestDamage = -1;
 
     for (const entry of damageEntries) {
       const target = entry?.player;
-      if (!target || target.isPlayerBot?.() === true) {
+      if (!target || S.isBot(target)) {
         continue;
       }
-      if (!target.isRegistered?.() || (target.getHitpoints?.() ?? 0) <= 0) {
+      if (!S.online(target) || S.hitpoints(target) <= 0) {
         continue;
       }
 
@@ -84,32 +73,33 @@ class PvpJumpOnKillPolicy {
       return [];
     }
 
-    const nearbyPlayers = this.World.getNearbyPlayersForUpdate?.(victim) ?? [];
-    const victimLoc = victim.getLocation?.();
-    const victimPrivateArea = victim.getPrivateArea?.();
+    const S = server();
+    const nearbyPlayers = S.nearbyPlayers(victim);
+    const victimLoc = S.location(victim);
+    const victimInstance = S.instance(victim);
     const candidates = [];
 
     for (const candidate of nearbyPlayers) {
       if (!candidate || candidate === victim || candidate === target) {
         continue;
       }
-      if (candidate.isPlayerBot?.() !== true || !candidate.isRegistered?.()) {
+      if (!S.isBot(candidate) || !S.online(candidate)) {
         continue;
       }
-      if ((candidate.getHitpoints?.() ?? 0) <= 0) {
+      if (S.hitpoints(candidate) <= 0) {
         continue;
       }
-      if (candidate.getPrivateArea?.() !== victimPrivateArea) {
+      if (S.instance(candidate) !== victimInstance) {
         continue;
       }
       // A jump-on-kill response is still a Wilderness attack: only bots that may actually
       // attack the real player at this depth join in. Otherwise a low-level bystander turns
       // at a player it can never hit, and core refuses it a tick later (#5329).
-      if (!canAttackByWildernessLevel(candidate, target)) {
+      if (!S.inLevelRange(candidate, target)) {
         continue;
       }
 
-      const state = this.botStatesByName.get(candidate.getUsername?.());
+      const state = this.botStatesByName.get(S.name(candidate));
       if (!this.isPersistentPvpState(state)) {
         continue;
       }
@@ -117,15 +107,11 @@ class PvpJumpOnKillPolicy {
         continue;
       }
 
-      const candidateLoc = candidate.getLocation?.();
-      if (
-        !victimLoc ||
-        !candidateLoc ||
-        victimLoc.getZ?.() !== candidateLoc.getZ?.()
-      ) {
+      const candidateLoc = S.location(candidate);
+      if (!victimLoc || !candidateLoc || victimLoc.z !== candidateLoc.z) {
         continue;
       }
-      const distance = victimLoc.getDistance(candidateLoc);
+      const distance = tileDistance(victimLoc, candidateLoc);
       if (distance > distanceTiles) {
         continue;
       }
@@ -148,11 +134,11 @@ class PvpJumpOnKillPolicy {
       1000,
       Number(this.config.immediatePjDurationMs ?? IMMEDIATE_PJ_DURATION_MS)
     );
-    const targetUsername = target.getUsername?.();
+    const targetUsername = server().name(target);
     if (!targetUsername) {
       return false;
     }
-    if (!canAttackByWildernessLevel(bot, target)) {
+    if (!server().inLevelRange(bot, target)) {
       return false;
     }
 
@@ -165,12 +151,13 @@ class PvpJumpOnKillPolicy {
   }
 
   handle({ killer, victim, nowMs = Date.now() }) {
-    if (!victim || victim.isPlayerBot?.() !== true || !Wilderness.isIn(victim)) {
+    const S = server();
+    if (!victim || !S.isBot(victim) || !S.inWilderness(victim)) {
       return;
     }
 
     const target = this.resolvePrimaryRealPlayerDamager(victim, killer);
-    if (!target || !Wilderness.isIn(target)) {
+    if (!target || !S.inWilderness(target)) {
       return;
     }
 

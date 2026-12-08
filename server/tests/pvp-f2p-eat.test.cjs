@@ -211,7 +211,7 @@ test('low HP reacts with a real shark and karambwan in one turn, preserving food
 });
 
 test('F2P bots cross above a possible max hit, so the one-hit wait cannot leave them on fumes', () => {
-  const { computeEatThreshold } = localRequire('../../behaviours/state/State.PlayerBots');
+  const { computeEatThreshold } = localRequire('./EatFoodActionNode.PlayerBots');
   // An F2P max hit is around 21 (rune 2h, ~90 Strength), so arming at 24 meant eating at 3 HP.
   assert.equal(computeEatThreshold(99, 0.4, true), 36, 'crosses 15 above a max hit');
   assert.equal(computeEatThreshold(30, 0.4, true), 29, 'never arms at or above full HP');

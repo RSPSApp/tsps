@@ -1,6 +1,7 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.PlayerBots");
+const { server, data, tileDistance } = require("./Game.PlayerBots");
 
 const { PvpProfileId } = require("./PvpProfileRegistry.PlayerBots");
 const { isVisibleRealPlayer } = require("./PvpTargetFilters.PlayerBots");
@@ -13,8 +14,6 @@ const RUNNING = Object.freeze({ handled: false, status: "running" });
 class ReplenishAfterKillNode {
   constructor(botStatesByName, api) {
     this.api = api;
-    this.PrayerHandler = api.getPrayerHandler();
-    this.CombatFactory = api.getCombatFactory();
     this.eatFoodActionNode = new EatFoodActionNode(botStatesByName, api);
   }
 
@@ -26,8 +25,8 @@ class ReplenishAfterKillNode {
     }
     const smiteOnly = usesSmiteOnlyPrayers(player, state);
     if (smiteOnly) {
-      for (const prayerId of this.PrayerHandler.PROTECTION_PRAYERS) {
-        if (this.PrayerHandler.isActivated(player, prayerId)) {
+      for (const prayerId of data().protectionPrayers) {
+        if (server().prayerActive(player, prayerId)) {
           PvpEffects.prayerOff(player, prayerId);
           pvp.nextPrayerReviewAt = 0;
         }
@@ -59,7 +58,7 @@ class ReplenishAfterKillNode {
     const prayerId =
       profileId === PvpProfileId.ELITE
         ? this.resolveProtectPrayerForTarget(closestRealPlayer)
-        : this.PrayerHandler.PROTECT_FROM_MELEE;
+        : data().prayers.PROTECT_FROM_MELEE;
 
     PvpEffects.prayerOn(player, prayerId);
     pvp.replenishPrayerId = prayerId;
@@ -73,7 +72,7 @@ class ReplenishAfterKillNode {
       return;
     }
     const prayerId = Number(pvp?.replenishPrayerId);
-    if (Number.isInteger(prayerId) && this.PrayerHandler.isActivated(player, prayerId)) {
+    if (Number.isInteger(prayerId) && server().prayerActive(player, prayerId)) {
       PvpEffects.prayerOff(player, prayerId);
     }
     pvp.replenishPrayerId = null;
@@ -81,8 +80,9 @@ class ReplenishAfterKillNode {
   }
 
   findClosestRealLocalPlayer(player) {
-    const localPlayers = player.getLocalPlayers?.() ?? [];
-    const playerLoc = player.getLocation?.();
+    const S = server();
+    const localPlayers = S.localPlayers(player);
+    const playerLoc = S.location(player);
     let bestTarget = null;
     let bestDistance = Number.POSITIVE_INFINITY;
 
@@ -90,8 +90,8 @@ class ReplenishAfterKillNode {
       if (!isVisibleRealPlayer(player, candidate)) {
         continue;
       }
-      const candidateLoc = candidate.getLocation?.();
-      const distance = playerLoc && candidateLoc ? playerLoc.getDistance(candidateLoc) : 9999;
+      const candidateLoc = S.location(candidate);
+      const distance = playerLoc && candidateLoc ? tileDistance(playerLoc, candidateLoc) : 9999;
       if (distance < bestDistance) {
         bestTarget = candidate;
         bestDistance = distance;
@@ -102,10 +102,8 @@ class ReplenishAfterKillNode {
   }
 
   resolveProtectPrayerForTarget(target) {
-    const combatType = this.CombatFactory.getMethod(target)?.type?.();
-    return Number.isInteger(combatType)
-      ? this.PrayerHandler.getProtectingPrayer(combatType)
-      : this.PrayerHandler.PROTECT_FROM_MELEE;
+    const style = server().combatStyle(target);
+    return style ? data().protectingPrayer(style) : data().prayers.PROTECT_FROM_MELEE;
   }
 }
 

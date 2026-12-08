@@ -1,26 +1,16 @@
 "use strict";
 
-const { Wilderness } = require("../../../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
-const {
-  CanAttackResponse,
-} = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
+const PvpEffects = require("./PvpEffects.PlayerBots");
+const { server, tileDistance } = require("./Game.PlayerBots");
 const { applyGeneratedPvpLoadout } = require("./PvpLoadoutPolicy.PlayerBots");
 const { scheduleCombatAction, scheduleReviewTimers } = require("./PvpTimingPolicy.PlayerBots");
 const { isPvpOnlyBotState } = require("../../behaviours/state/State.PlayerBots");
 const { setModePvp } = require("../../behaviours/state/State.PlayerBots");
-const {
-  ATTR_RECRUIT_OWNER_USERNAME,
-} = require("../../runtime/RecruitConstants.PlayerBots");
-
-const CLAN_CHAT_ATTRIBUTE = "clan-chat:channel";
-
 const IMMEDIATE_PJ_DURATION_MS = 30000;
 
 class AvengeOpponentPolicy {
   constructor(options = {}) {
     this.botStatesByName = options.botStatesByName ?? new Map();
-    this.AreaManager = options.api.getAreaManager();
-    this.CombatFactory = options.api.getCombatFactory();
     this.behaviorMode = options.behaviorMode ?? {};
     this.config = options.config ?? {};
   }
@@ -33,12 +23,12 @@ class AvengeOpponentPolicy {
     if (!bot || !state || !victim) {
       return;
     }
-    const combat = bot.getCombat?.();
-    const currentTarget = combat?.getTarget?.();
-    const currentAttacker = combat?.getAttacker?.();
-    const following = bot.getCombatFollowing?.();
+    const S = server();
+    const currentTarget = S.target(bot);
+    const currentAttacker = S.attacker(bot);
+    const following = S.combatFollowing(bot);
     const pvpTargetUsername = state?.pvp?.targetUsername;
-    const victimUsername = victim.getUsername?.();
+    const victimUsername = S.name(victim);
     const targetingVictim =
       currentTarget === victim ||
       currentAttacker === victim ||
@@ -48,13 +38,12 @@ class AvengeOpponentPolicy {
     if (!targetingVictim) {
       return;
     }
-    combat?.reset?.();
-    combat?.setUnderAttack?.(null);
-    bot.setFollowing?.(null);
-    bot.setCombatFollowing?.(null);
-    bot.setMobileInteraction?.(null);
-    bot.setPositionToFace?.(null);
-    bot.getMovementQueue?.().reset?.();
+    S.resetCombat(bot);
+    S.clearUnderAttack(bot);
+    S.setFollowing(bot, null);
+    S.setCombatFollowing(bot, null);
+    S.clearInteraction(bot);
+    S.stopWalking(bot);
     if (state?.pvp) {
       state.pvp.targetPlayer = null;
       state.pvp.targetUsername = null;
@@ -67,47 +56,44 @@ class AvengeOpponentPolicy {
     if (!bot || !candidate) {
       return false;
     }
-    if (bot.getAttribute?.(ATTR_RECRUIT_OWNER_USERNAME) === candidate.getUsername?.()) {
+    const S = server();
+    if (S.owner(bot) === S.name(candidate)) {
       return true;
     }
-    const botClan = bot.getAttribute?.(CLAN_CHAT_ATTRIBUTE);
-    return botClan != null && candidate.getAttribute?.(CLAN_CHAT_ATTRIBUTE) === botClan;
+    const botClan = S.clanChannel(bot);
+    return botClan != null && S.clanChannel(candidate) === botClan;
   }
 
   resolveRealPlayerTarget(bot, realDamagerEntries, distanceTiles) {
     if (!bot || !Array.isArray(realDamagerEntries) || realDamagerEntries.length === 0) {
       return null;
     }
-    const botLoc = bot.getLocation?.();
-    const botPrivateArea = bot.getPrivateArea?.();
+    const S = server();
+    const botLoc = S.location(bot);
+    const botInstance = S.instance(bot);
     let bestTarget = null;
     let bestDamage = -1;
     let bestDistance = Number.POSITIVE_INFINITY;
 
     for (const entry of realDamagerEntries) {
       const candidate = entry?.player;
-      if (!candidate || candidate === bot || candidate.isPlayerBot?.() === true) {
+      if (!candidate || candidate === bot || S.isBot(candidate)) {
         continue;
       }
       if (this.isFriendlyTarget(bot, candidate)) {
         continue;
       }
-      if (!candidate.isRegistered?.() || (candidate.getHitpoints?.() ?? 0) <= 0) {
+      if (!S.online(candidate) || S.hitpoints(candidate) <= 0) {
         continue;
       }
-      if (candidate.getPrivateArea?.() !== botPrivateArea) {
+      if (S.instance(candidate) !== botInstance) {
         continue;
       }
-      const candidateLoc = candidate.getLocation?.();
-      if (
-        !botLoc ||
-        !candidateLoc ||
-        botLoc.getZ?.() !== candidateLoc.getZ?.() ||
-        botLoc.getDistance?.(candidateLoc) > distanceTiles
-      ) {
+      const candidateLoc = S.location(candidate);
+      if (!botLoc || !candidateLoc || botLoc.z !== candidateLoc.z || tileDistance(botLoc, candidateLoc) > distanceTiles) {
         continue;
       }
-      const distance = botLoc.getDistance(candidate.getLocation?.());
+      const distance = tileDistance(botLoc, candidateLoc);
       const damage = Number(entry?.damage ?? 0);
       if (damage > bestDamage || (damage === bestDamage && distance < bestDistance)) {
         bestTarget = candidate;
@@ -122,31 +108,16 @@ class AvengeOpponentPolicy {
     if (!bot || !state || !state.pvp || !target) {
       return false;
     }
-    const isMultiEngagement = this.AreaManager.inMulti(bot) && this.AreaManager.inMulti(target);
+    const S = server();
+    const isMultiEngagement = S.inMulti(bot) && S.inMulti(target);
     if (!isMultiEngagement) {
-      const targetCombat = target.getCombat?.();
-      const targetTarget = targetCombat?.getTarget?.();
-      const targetAttacker = targetCombat?.getAttacker?.();
-      const targetFollowing = target.getCombatFollowing?.();
-      const occupiedByOther =
-        (targetTarget &&
-          targetTarget !== bot &&
-          targetTarget.isRegistered?.() === true &&
-          (targetTarget.getHitpoints?.() ?? 0) > 0) ||
-        (targetAttacker &&
-          targetAttacker !== bot &&
-          targetAttacker.isRegistered?.() === true &&
-          (targetAttacker.getHitpoints?.() ?? 0) > 0) ||
-        (targetFollowing &&
-          targetFollowing !== bot &&
-          targetFollowing.isRegistered?.() === true &&
-          (targetFollowing.getHitpoints?.() ?? 0) > 0);
-      if (occupiedByOther) {
+      // Someone else alive and in the world holds the target (attacking, attacked by or following it).
+      const occupies = (other) => !!other && other !== bot && S.online(other) && S.hitpoints(other) > 0;
+      if (occupies(S.target(target)) || occupies(S.attacker(target)) || occupies(S.combatFollowing(target))) {
         return false;
       }
     }
-    const method = this.CombatFactory.getMethod(bot);
-    if (this.CombatFactory.canAttackPermission(bot, target, false, method) !== CanAttackResponse.CAN_ATTACK) {
+    if (!S.canAttack(bot, target)) {
       return false;
     }
     const durationMs = Math.max(
@@ -175,8 +146,8 @@ class AvengeOpponentPolicy {
     scheduleCombatAction(state, nowMs);
     scheduleReviewTimers(state, nowMs);
     applyGeneratedPvpLoadout(bot, state);
-    bot.getMovementQueue?.().reset?.();
-    bot.getCombat?.()?.attack?.(target);
+    S.stopWalking(bot);
+    PvpEffects.attack(bot, target);
     return true;
   }
 
@@ -184,25 +155,24 @@ class AvengeOpponentPolicy {
     if (!victim) {
       return;
     }
-    if (!Wilderness.isIn(victim) || (killer && !Wilderness.isIn(killer))) {
+    const S = server();
+    if (!S.inWilderness(victim) || (killer && !S.inWilderness(killer))) {
       return;
     }
 
-    const damageEntries = [
-      ...((victim?.__recentDeathDamagerEntries ?? victim.getCombat?.().getRecentDamagerEntries?.()) ?? []),
-    ];
+    const damageEntries = S.recentDamagers(victim);
     if (damageEntries.length === 0) {
       return;
     }
 
     const realDamagerEntries = damageEntries.filter(
-      (entry) => entry?.player?.isPlayerBot?.() !== true
+      (entry) => !entry?.player || !S.isBot(entry.player)
     );
     const botDamagerEntries = damageEntries.filter(
       (entry) =>
         entry?.player &&
         entry.player !== victim &&
-        entry.player.isPlayerBot?.() === true
+        S.isBot(entry.player)
     );
     if (realDamagerEntries.length === 0 || botDamagerEntries.length === 0) {
       return;
@@ -210,10 +180,10 @@ class AvengeOpponentPolicy {
 
     for (const entry of botDamagerEntries) {
       const bot = entry?.player;
-      if (!bot || !bot.isRegistered?.() || (bot.getHitpoints?.() ?? 0) <= 0) {
+      if (!bot || !S.online(bot) || S.hitpoints(bot) <= 0) {
         continue;
       }
-      const state = this.botStatesByName.get(bot.getUsername?.());
+      const state = this.botStatesByName.get(S.name(bot));
       if (!this.isPersistentPvpState(state)) {
         continue;
       }
@@ -225,7 +195,7 @@ class AvengeOpponentPolicy {
       );
       if (target) {
         if (this.engageImmediately(bot, state, target, nowMs) && target === killer) {
-          bot.forceChat?.("You stole my kill!");
+          S.forceChat(bot, "You stole my kill!");
         }
       }
     }

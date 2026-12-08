@@ -1,12 +1,27 @@
 const PvpEffects = require("./PvpEffects.PlayerBots");
 const { getPvpProfile } = require("./PvpAssignment.PlayerBots");
-const { isFoodItem, isComboFoodItem, foodBite, eatDelay } = require("../../../items/Food.plugin");
-const { computeEatThreshold } = require("../../behaviours/state/State.PlayerBots");
+const { server, data } = require("./Game.PlayerBots");
 const { resolveBotNodeContext } = require("./NodeContext.PlayerBots");
 
-function findFoodSlots(inventory) {
-  return (inventory?.getItems?.() ?? [])
-    .map((item, slot) => (isFoodItem(item?.getId?.()) ? slot : -1))
+/**
+ * F2P bots eat higher than their old flat 24. The pending gate below makes them take one
+ * more hit before eating, and an F2P max hit is around 21 (rune 2h, ~90 Strength), so crossing at 24
+ * could leave a bot eating at 3 HP — the "healing too low" report. Crossing at 36 puts the same wait
+ * on roughly 23 HP for an average hit and no lower than 15 for a max one.
+ */
+const F2P_EAT_THRESHOLD = 36;
+
+/** The HP a bot eats at: its profile's share of its max HP, or the free-to-play fixed line. */
+function computeEatThreshold(maxHp, eatAtHpRatio, isF2p) {
+  return isF2p
+    ? Math.min(F2P_EAT_THRESHOLD, Math.max(1, maxHp - 1))
+    : Math.max(1, Math.ceil(maxHp * eatAtHpRatio));
+}
+
+/** The inventory slots that hold food (items as sdk.server.inventory gives them). */
+function findFoodSlots(items) {
+  return items
+    .map((item, slot) => (data().isFood(item?.id) ? slot : -1))
     .filter((slot) => slot >= 0);
 }
 
@@ -48,14 +63,13 @@ class EatFoodActionNode {
     }
 
     const { player, state, nowMs } = resolved;
-    const { Skill, TimerKey } = this.api.core;
-    const skillManager = player.getSkillManager?.();
-    if (!skillManager || !state) {
+    const S = server();
+    if (!state) {
       return "failure";
     }
 
-    const currentHp = Number(skillManager.getCurrentLevel?.(Skill.HITPOINTS) ?? 0);
-    const maxHp = Number(skillManager.getMaxLevel?.(Skill.HITPOINTS) ?? 0);
+    const currentHp = S.level(player, "hitpoints");
+    const maxHp = S.maxLevel(player, "hitpoints");
     if (currentHp <= 0 || maxHp <= 0) {
       return "failure";
     }
@@ -69,7 +83,7 @@ class EatFoodActionNode {
     const followUp = isF2pPvp && state.pvp.f2pComboPending === true;
     // Veteran and elite bots can react to imminent lethal hits; weaker tiers watch current HP.
     const tickEat = !isF2pPvp && Number(pvpProfile?.confidenceTier ?? 0) >= 3 &&
-      Number(player.getHitpointsAfterPendingDamage?.() ?? currentHp) <= 0 &&
+      S.hitpointsAfterPendingDamage(player) <= 0 &&
       Math.random() < Number(pvpProfile.tickEatChance ?? 0);
     const lowEnough = tickEat ||
       currentHp <= Math.max(1, Math.ceil(maxHp * Math.max(0.1, lowHpRatio * 0.72)));
@@ -85,10 +99,7 @@ class EatFoodActionNode {
     }
 
     if (isF2pPvp) {
-      const combat = player.getCombat?.();
-      const engaged = Boolean(
-        combat?.getTarget?.() || combat?.getAttacker?.() || player.getCombatFollowing?.()
-      );
+      const engaged = Boolean(S.target(player) || S.attacker(player) || S.combatFollowing(player));
       // A due follow-up skips the one-hit wait: it is the second half of a combo, not a new
       // reaction. Its flag is only cleared once a bite actually lands, since the same tick is
       // blocked by the food timer and clearing it there would lose the follow-up.
@@ -107,8 +118,7 @@ class EatFoodActionNode {
       }
     }
 
-    const inventory = player.getInventory?.();
-    const foodSlots = findFoodSlots(inventory);
+    const foodSlots = findFoodSlots(S.inventory(player));
     state.virtualFoodChargesRemaining = foodSlots.length;
     if (!Number.isFinite(state.nextNoFoodLogAt)) {
       state.nextNoFoodLogAt = 0;
@@ -117,8 +127,8 @@ class EatFoodActionNode {
       // Nothing left to bite, so a queued follow-up has nothing to do.
       if (isF2pPvp) state.pvp.f2pComboPending = false;
       if ((nowMs ?? Date.now()) >= state.nextNoFoodLogAt) {
-        this.api?.log?.("bot_food_empty", {
-          username: player.getUsername?.(),
+        S.log("bot_food_empty", {
+          username: S.name(player),
           currentHp,
           maxHp,
           threshold: lowHpThreshold,
@@ -128,31 +138,30 @@ class EatFoodActionNode {
       return "failure";
     }
 
-    const timers = player.getTimers?.();
-    if (!timers || timers.has?.(TimerKey.STUN)) return "failure";
+    if (S.timerActive(player, "stun")) return "failure";
 
-    const items = inventory.getItems();
-    const biteOf = (slot) => foodBite(items[slot]?.getId?.());
+    const items = S.inventory(player);
+    const biteOf = (slot) => data().foodBite(items[slot]?.id);
     const healOf = (slot) => Number(biteOf(slot)?.food?.heal ?? 0);
-    const normalSlot = foodSlots.find((slot) => !isComboFoodItem(items[slot].getId()));
-    const comboSlot = foodSlots.find((slot) => isComboFoodItem(items[slot].getId()));
+    const normalSlot = foodSlots.find((slot) => !data().isComboFood(items[slot].id));
+    const comboSlot = foodSlots.find((slot) => data().isComboFood(items[slot].id));
     // A follow-up bite takes the biggest heal left, so half a pizza is followed by a swordfish
     // rather than by the pizza's own other half.
     const biggestSlot = foodSlots.reduce(
       (best, slot) => (best === undefined || healOf(slot) > healOf(best) ? slot : best), undefined);
     const preferred = followUp && biggestSlot !== undefined ? biggestSlot : normalSlot;
-    const firstSlot = !timers.has(TimerKey.FOOD) && preferred !== undefined ? preferred : comboSlot;
+    const firstSlot = !S.timerActive(player, "food") && preferred !== undefined ? preferred : comboSlot;
     if (firstSlot === undefined) return "failure";
     const firstBite = biteOf(firstSlot);
-    const firstIsFast = Boolean(firstBite) && eatDelay(firstBite.food, firstBite.bite) <= 1;
+    const firstIsFast = Boolean(firstBite) && data().eatDelay(firstBite.food, firstBite.bite) <= 1;
 
     const consume = (slot) => {
-      const item = inventory.getItems()[slot];
-      const itemId = item.getId();
-      const amount = item.getAmount?.() ?? 1;
+      const item = S.inventory(player)[slot];
+      const itemId = item.id;
+      const amount = item.amount ?? 1;
       PvpEffects.itemAction(player, itemId, slot);
-      const remaining = inventory.getItems()[slot];
-      return remaining?.getId() !== itemId || (remaining.getAmount?.() ?? 1) < amount;
+      const remaining = S.inventory(player)[slot];
+      return remaining?.id !== itemId || (remaining.amount ?? 1) < amount;
     };
     if (!consume(firstSlot)) return "failure";
     if (isF2pPvp) {
@@ -170,12 +179,12 @@ class EatFoodActionNode {
     // the next tick. It cannot follow in this one: the bite still sets the food timer for 1 tick
     // and only a combo food has a timer of its own to eat through.
     if (isF2pPvp) state.pvp.f2pComboPending = Boolean(firstIsFast && lowEnough && !comboEatTriggered);
-    state.virtualFoodChargesRemaining = findFoodSlots(inventory).length;
+    state.virtualFoodChargesRemaining = findFoodSlots(S.inventory(player)).length;
     if (state?.pvp) state.pvp.lastFoodAt = nowMs ?? Date.now();
-    this.api?.log?.("bot_food_eat", {
-      username: player.getUsername?.(),
+    S.log("bot_food_eat", {
+      username: S.name(player),
       currentHp,
-      nextHp: skillManager.getCurrentLevel(Skill.HITPOINTS),
+      nextHp: S.level(player, "hitpoints"),
       comboEatTriggered,
       chargesRemaining: state.virtualFoodChargesRemaining,
       maxHp,
@@ -187,4 +196,5 @@ class EatFoodActionNode {
 
 module.exports = {
   EatFoodActionNode,
+  computeEatThreshold,
 };

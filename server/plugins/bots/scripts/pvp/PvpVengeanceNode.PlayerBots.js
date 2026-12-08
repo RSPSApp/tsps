@@ -1,7 +1,7 @@
 "use strict";
 
-const { EffectSpells } = require("../../../../src/main/typescript/elvarg/game/content/combat/magic/EffectSpells");
-const { MagicSpellbook } = require("../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
+const PvpEffects = require("./PvpEffects.PlayerBots");
+const { server, tileDistance } = require("./Game.PlayerBots");
 
 const PROFILE_VENGEANCE_USE_CHANCE = Object.freeze({
   novice: 0.34,
@@ -20,16 +20,15 @@ function isEngagedWithTarget(player, target) {
   if (!player || !target) {
     return false;
   }
-  const playerCombat = player.getCombat?.();
-  const targetCombat = target.getCombat?.();
+  const S = server();
   return !!(
-    playerCombat?.getTarget?.() === target ||
-    playerCombat?.getAttacker?.() === target ||
-    player.getCombatFollowing?.() === target ||
-    player.getFollowing?.() === target ||
-    targetCombat?.getTarget?.() === player ||
-    targetCombat?.getAttacker?.() === player ||
-    target.getCombatFollowing?.() === player
+    S.target(player) === target ||
+    S.attacker(player) === target ||
+    S.combatFollowing(player) === target ||
+    S.following(player) === target ||
+    S.target(target) === player ||
+    S.attacker(target) === player ||
+    S.combatFollowing(target) === player
   );
 }
 
@@ -58,24 +57,25 @@ class PvpVengeanceNode {
     if (typeof pvp.loadoutId === "string" && pvp.loadoutId.startsWith("f2p_")) {
       return { handled: false, status: "running" };
     }
-    if (player.getSpellbook?.() !== MagicSpellbook.LUNAR) {
+    const S = server();
+    if (S.spellbook(player) !== "lunar") {
       return { handled: false, status: "running" };
     }
     if (nowMs < Number(pvp.nextVengeanceAttemptAt ?? 0)) {
       return { handled: false, status: "running" };
     }
     if (
-      target.isRegistered?.() !== true ||
-      (target.getHitpoints?.() ?? 0) <= 0 ||
-      (player.getHitpoints?.() ?? 0) <= 0
+      !S.online(target) ||
+      S.hitpoints(target) <= 0 ||
+      S.hitpoints(player) <= 0
     ) {
       return { handled: false, status: "running" };
     }
-    if (player.hasVengeanceReturn?.() === true) {
+    if (S.hasVengeance(player)) {
       pvp.nextVengeanceAttemptAt = nowMs + randomInRange(1200, 2200);
       return { handled: false, status: "running" };
     }
-    if (player.getVengeanceTimer?.().finished?.() !== true) {
+    if (!S.vengeanceReady(player)) {
       pvp.nextVengeanceAttemptAt = nowMs + randomInRange(900, 1800);
       return { handled: false, status: "running" };
     }
@@ -89,21 +89,16 @@ class PvpVengeanceNode {
       return { handled: false, status: "running" };
     }
 
-    const distance = player.getLocation?.().getDistance?.(target.getLocation?.()) ?? 99;
+    const here = S.location(player), there = S.location(target);
+    const distance = here && there ? tileDistance(here, there) : 99;
     const engaged = isEngagedWithTarget(player, target);
     if (!engaged && distance > resolvePrecastDistance(profile)) {
       pvp.nextVengeanceAttemptAt = nowMs + randomInRange(1000, 1900);
       return { handled: false, status: "running" };
     }
 
-    const spellId = EffectSpells.VENGEANCE?.spellId?.();
-    if (!Number.isInteger(spellId)) {
-      pvp.nextVengeanceAttemptAt = nowMs + randomInRange(1800, 3200);
-      return { handled: false, status: "running" };
-    }
-
-    EffectSpells.handleSpell(player, spellId);
-    if (player.hasVengeanceReturn?.() === true) {
+    PvpEffects.castSelf(player, "Vengeance");
+    if (S.hasVengeance(player)) {
       pvp.lastVengeanceAt = nowMs;
       pvp.nextVengeanceAttemptAt = nowMs + randomInRange(1800, 3200);
       this.setPhase?.(state, this.pvpPhase?.COMBAT ?? "combat");

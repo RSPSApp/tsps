@@ -12,9 +12,13 @@
 
 const { canAttackByWildernessLevel } = require("../areas/Wilderness.plugin");
 const { readBotSites } = require("./Sites.PlayerSdk");
-const { isFoodItem } = require("../items/Food.plugin");
 // The bots' movement requests; loaded on first use (it loads the PvP script's hotspots, which ask this).
 const navigation = () => require("../bots/behaviours/navigation/Navigation.PlayerBots");
+
+/** The player attribute naming the player a recruited bot follows and fights for. */
+const ATTR_BOT_OWNER = "bot-recruit-owner-username";
+/** The player attribute naming the clan chat channel the player is in. */
+const ATTR_CLAN_CHANNEL = "clan-chat:channel";
 
 const tileOf = (location) => (location ? { x: location.getX(), y: location.getY(), z: location.getZ() } : null);
 
@@ -36,12 +40,18 @@ function setHandlesArePlayers(value) {
 }
 
 let boundCore = null;
+let boundAreaManager = null;
 let world = null;
 
-/** The PlayerSdk plugin hands the core API over at registration. */
-function bindCore(core) {
+/** The PlayerSdk plugin hands the core API (and the area manager, which is not in it) over at registration. */
+function bindCore(core, { areaManager = null } = {}) {
   boundCore = core;
+  boundAreaManager = areaManager;
   world = null;
+}
+
+function areaManager() {
+  return boundAreaManager?.() ?? require("../../src/main/typescript/elvarg/game/model/areas/AreaManager").AreaManager;
 }
 
 /**
@@ -49,11 +59,13 @@ function bindCore(core) {
  * Code that runs before any bot is there (a script's data, at load) asks this one.
  */
 function worldServer() {
-  if (!world) {
-    const core = boundCore ?? require("../../src/main/typescript/elvarg/plugins/PluginManager").PluginManager.getCoreApi();
-    world = new BotServer(core);
-  }
+  world ??= new BotServer(coreApi());
   return world;
+}
+
+/** The plugin core API: the one the PlayerSdk plugin bound, or the plugin manager's before that. */
+function coreApi() {
+  return boundCore ?? require("../../src/main/typescript/elvarg/plugins/PluginManager").PluginManager.getCoreApi();
 }
 
 /** A skill by its name ("attack", "hitpoints") as the game numbers it. */
@@ -178,6 +190,47 @@ class BotServer {
     return itemsOf(BotServer.playerOf(handle)?.getEquipment?.());
   }
 
+  /** Whether the handle is a player (an attacker or a target can also be an NPC). */
+  isPlayer(handle) {
+    return BotServer.playerOf(handle)?.isPlayer?.() === true;
+  }
+
+  /** The players this player's client shows (its local players), as handles. */
+  localPlayers(handle) {
+    return (BotServer.playerOf(handle)?.getLocalPlayers?.() ?? []).map((player) => BotServer.handleOf(player));
+  }
+
+  /** The player's spellbook: "normal", "ancient" or "lunar". */
+  spellbook(handle) {
+    const book = BotServer.playerOf(handle)?.getSpellbook?.();
+    const { MagicSpellbook } = this.core;
+    if (book === MagicSpellbook.ANCIENT) return "ancient";
+    if (book === MagicSpellbook.LUNAR) return "lunar";
+    return "normal";
+  }
+
+  /** Whether the player is standing in a multi-combat area. */
+  inMulti(handle) {
+    const player = BotServer.playerOf(handle);
+    return !!player && areaManager().inMulti(player);
+  }
+
+  /** The players near this one that the world updates it about (its update bucket), as handles. */
+  nearbyPlayers(handle) {
+    const player = BotServer.playerOf(handle);
+    return player ? this.core.World.getNearbyPlayersForUpdate(player).map((other) => BotServer.handleOf(other)) : [];
+  }
+
+  /** The username of the player a recruited bot belongs to (it follows and fights for them), or null. */
+  owner(handle) {
+    return BotServer.playerOf(handle)?.getAttribute?.(ATTR_BOT_OWNER) ?? null;
+  }
+
+  /** The clan chat channel the player is in, or null. */
+  clanChannel(handle) {
+    return BotServer.playerOf(handle)?.getAttribute?.(ATTR_CLAN_CHANNEL) ?? null;
+  }
+
   /** Whether the player is busy (a dialogue, an interface, a teleport...): it cannot act. */
   busy(handle) {
     return BotServer.playerOf(handle)?.busy?.() === true;
@@ -212,6 +265,22 @@ class BotServer {
     return BotServer.playerOf(handle)?.getTimers?.()?.has?.(this.core.TimerKey.FREEZE) === true;
   }
 
+  /**
+   * Whether one of the player's game timers is running, by its name ("food", "potion", "stun",
+   * "freeze_immunity"...; the game's TimerKey names).
+   */
+  timerActive(handle, name) {
+    const key = this.core.TimerKey[String(name).toUpperCase()];
+    if (!key) throw new Error(`No timer named ${name}`);
+    return BotServer.playerOf(handle)?.getTimers?.()?.has?.(key) === true;
+  }
+
+  /** The hitpoints the player will have once the hits already on their way land. */
+  hitpointsAfterPendingDamage(handle) {
+    const pending = BotServer.playerOf(handle)?.getHitpointsAfterPendingDamage?.();
+    return Number(pending ?? this.level(handle, "hitpoints"));
+  }
+
   /** Whether the player is teleblocked. */
   teleblocked(handle) {
     const timer = BotServer.playerOf(handle)?.getCombat?.()?.getTeleblockTimer?.();
@@ -223,9 +292,42 @@ class BotServer {
     BotServer.playerOf(handle)?.getSkillManager?.()?.increaseCurrentLevel?.(skillOf(this.core, skill), by, cap);
   }
 
+  /** Whether the player has Vengeance cast on it (the next hit it takes is partly returned). */
+  hasVengeance(handle) {
+    return BotServer.playerOf(handle)?.hasVengeanceReturn?.() === true;
+  }
+
+  /** Whether Vengeance's cooldown is over for the player. */
+  vengeanceReady(handle) {
+    return BotServer.playerOf(handle)?.getVengeanceTimer?.()?.finished?.() === true;
+  }
+
   // ---------------------------------------------------------------------------------------
   // Combat
   // ---------------------------------------------------------------------------------------
+
+  /** Whether a prayer (by id: sdk.data.prayers) is on for any player. */
+  prayerActive(handle, prayerId) {
+    const player = BotServer.playerOf(handle);
+    return !!player && this.core.PrayerHandler.isActivated(player, prayerId) === true;
+  }
+
+  /** The style the player fights with now ("melee", "ranged", "magic"), from its weapon and spell. */
+  combatStyle(handle) {
+    const player = BotServer.playerOf(handle);
+    const type = player ? this.core.CombatFactory.getMethod(player)?.type?.() : undefined;
+    return styleOf(this.core, type);
+  }
+
+  /**
+   * Who hurt the player recently enough to count, with how much: `[{ player, damage }]`. For a
+   * player who just died, the damage as it stood at the death.
+   */
+  recentDamagers(handle) {
+    const player = BotServer.playerOf(handle);
+    const entries = player?.__recentDeathDamagerEntries ?? player?.getCombat?.()?.getRecentDamagerEntries?.() ?? [];
+    return entries.map((entry) => ({ player: BotServer.handleOf(entry?.player ?? null), damage: Number(entry?.damage ?? 0) }));
+  }
 
   /** Who the player is attacking (a handle), or null. */
   target(handle) {
@@ -240,6 +342,17 @@ class BotServer {
   /** Who the player follows to attack (a handle), or null. */
   combatFollowing(handle) {
     return BotServer.handleOf(BotServer.playerOf(handle)?.getCombatFollowing?.() ?? null);
+  }
+
+  /** Who the player follows (a handle), or null. */
+  following(handle) {
+    return BotServer.handleOf(BotServer.playerOf(handle)?.getFollowing?.() ?? null);
+  }
+
+  /** Whether `by` has dealt the player damage that still counts toward its kill. */
+  damagedBy(handle, by) {
+    const other = BotServer.playerOf(by);
+    return !!other && BotServer.playerOf(handle)?.getCombat?.()?.damageMapContains?.(other) === true;
   }
 
   /** Bot-only: ends the player's attack (the target is dropped, the fight's timers stop). */
@@ -260,6 +373,18 @@ class BotServer {
   /** Bot-only: the player follows `target` to attack it (null: stop). */
   setCombatFollowing(handle, target) {
     BotServer.playerOf(handle)?.setCombatFollowing?.(BotServer.playerOf(target));
+  }
+
+  /** Bot-only: the player stops interacting with and facing anyone. */
+  clearInteraction(handle) {
+    const player = BotServer.playerOf(handle);
+    player?.setMobileInteraction?.(null);
+    player?.setPositionToFace?.(null);
+  }
+
+  /** Bot-only: text over the player's head, without a chat message. */
+  forceChat(handle, text) {
+    BotServer.playerOf(handle)?.forceChat?.(text);
   }
 
   /** Bot-only: the player follows `target` (null: stop). */
@@ -357,14 +482,16 @@ class BotServer {
     return CombatFactory.canAttackPermission(a, t, false, CombatFactory.getMethod(a)) === CanAttackResponse.CAN_ATTACK;
   }
 
-  /** Whether an item is food the game lets a player eat. */
-  isFood(itemId) {
-    return isFoodItem(itemId);
-  }
 
   // ---------------------------------------------------------------------------------------
   // The server
   // ---------------------------------------------------------------------------------------
+
+  /** Writes a line to the server log, as the PlayerBots plugin logs. */
+  log(message, extra) {
+    if (extra && Object.keys(extra).length > 0) console.log(`[plugin:PlayerBots] ${message}`, extra);
+    else console.log(`[plugin:PlayerBots] ${message}`);
+  }
 
   /** A value of the server's plugin config (world.json "pluginConfig"). */
   config(key) {
@@ -406,6 +533,15 @@ class BotServer {
   }
 }
 
+/** A CombatType as its name ("melee", "ranged", "magic"), or null. */
+function styleOf(core, type) {
+  const { CombatType } = core;
+  if (type === CombatType.MELEE) return "melee";
+  if (type === CombatType.RANGED) return "ranged";
+  if (type === CombatType.MAGIC) return "magic";
+  return null;
+}
+
 const itemsOf = (container) => (container?.getItems?.() ?? [])
   .map((item) => (item && item.getId?.() > 0 ? { id: item.getId(), amount: item.getAmount() } : null));
 
@@ -424,4 +560,4 @@ function tokenOf(object) {
   return token;
 }
 
-module.exports = { BotServer, setHandlesArePlayers, bindCore, worldServer };
+module.exports = { BotServer, setHandlesArePlayers, bindCore, worldServer, coreApi, ATTR_BOT_OWNER };

@@ -5,6 +5,7 @@
 // engine asks `server()`; none requires the game or the bots runtime, only the SDK.
 
 const { worldServer } = require("../../../sdk/Server.PlayerSdk");
+const { gameData } = require("../../../sdk/Data.PlayerSdk");
 
 let bound = null;
 
@@ -29,4 +30,9 @@ function tileDistance(a, b) {
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 }
 
-module.exports = { bindServer, server, randomInRange, tileDistance };
+/** sdk.data: the game's static definitions (prayer ids, slots, item ids). */
+function data() {
+  return gameData();
+}
+
+module.exports = { bindServer, server, data, randomInRange, tileDistance };

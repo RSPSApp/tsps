@@ -1113,6 +1113,14 @@ test('unmatched pvp bots walk between seek retries; overlays return to their act
   assert.deepEqual(calls, ['fight']);
 });
 
+/** Puts sdk.server in place with `overrides` over the real one, for the test's length. */
+function useFakeServer(t, overrides) {
+  const { bindServer } = require('../plugins/bots/scripts/pvp/Game.PlayerBots');
+  const { worldServer } = require('../plugins/sdk/Server.PlayerSdk');
+  bindServer(Object.assign(Object.create(worldServer()), overrides));
+  t.after(() => bindServer(null));
+}
+
 test('the PvP action and controller retaliate against bot attacks without a player-click event', (t) => {
   // The decision only: the Attack click itself is covered by tests/pvp-sdk-parity.test.cjs.
   t.mock.method(require('../plugins/bots/scripts/pvp/PvpEffects.PlayerBots'), 'attack', (bot, target) => bot.getCombat().attack(target));
@@ -1137,8 +1145,9 @@ test('the PvP action and controller retaliate against bot attacks without a play
     CombatFactory: { getMethod: () => null, canAttackPermission: (_, target) =>
       permitted || target !== attacker ? CanAttackResponse.CAN_ATTACK : CanAttackResponse.CANT_ATTACK_IN_AREA },
   });
+  useFakeServer(t, { inMulti: () => false, canAttack: (a, b) =>
+    controller.CombatFactory.canAttackPermission(a, b) === CanAttackResponse.CAN_ATTACK });
   controller.validateEngagementNode = new PvpValidateEngagementNode({
-    api: { getAreaManager: () => ({ inMulti: () => false }), getCombatFactory: () => controller.CombatFactory },
     resolveTargetPlayer: (state) => state.pvp.targetPlayer,
     isValidTarget: controller.isValidTarget.bind(controller),
   });
@@ -1192,7 +1201,7 @@ test('a PvP bot rejects a real player outside the Wilderness combat-level range'
     'a player within 26 combat levels is still a valid target');
 });
 
-test('jump-on-kill only assigns bystander bots that can attack the player at this depth', () => {
+test('jump-on-kill only assigns bystander bots that can attack the player at this depth', (t) => {
   const { PvpJumpOnKillPolicy } = require('../plugins/bots/scripts/pvp/PvpJumpOnKillPolicy.PlayerBots');
   const at = new Location(3100, 3720, 0);
   const low = wildernessActor('LowBot', 70, true, at);
@@ -1204,9 +1213,9 @@ test('jump-on-kill only assigns bystander bots that can attack the player at thi
     pvp: { profileId, targetUsername: null, targetPlayer: null },
   });
   const lowState = state('elite'), midState = state('elite');
+  useFakeServer(t, { nearbyPlayers: () => [low, inRange] });
   const policy = new PvpJumpOnKillPolicy({
     botStatesByName: new Map([[low.getUsername(), lowState], [inRange.getUsername(), midState]]),
-    api: { getWorld: () => ({ getNearbyPlayersForUpdate: () => [low, inRange] }) },
     behaviorMode: { PVP: 'pvp' },
     config: { pjUseChanceByProfile: { elite: 1 }, pjObserveDistanceTiles: 12, pjMaxResponders: 3 },
   });
@@ -1258,8 +1267,9 @@ test('PvP brains retaliate before eating consumes the turn, including an assigne
     CombatFactory: { getMethod: () => null, canAttackPermission: () => permitted
       ? CanAttackResponse.CAN_ATTACK : CanAttackResponse.CANT_ATTACK_IN_AREA },
   });
+  useFakeServer(t, { inMulti: () => false, canAttack: (a, b) =>
+    controller.CombatFactory.canAttackPermission(a, b) === CanAttackResponse.CAN_ATTACK });
   controller.validateEngagementNode = new PvpValidateEngagementNode({
-    api: { getAreaManager: () => ({ inMulti: () => false }), getCombatFactory: () => controller.CombatFactory },
     isValidTarget: controller.isValidTarget.bind(controller),
   });
   const brain = new BotBrain({ player, state, registry: fakeRegistry(),

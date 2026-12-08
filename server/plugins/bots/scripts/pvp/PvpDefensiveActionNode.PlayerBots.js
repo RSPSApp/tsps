@@ -1,7 +1,7 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.PlayerBots");
-const { server, tileDistance } = require("./Game.PlayerBots");
+const { server, data, tileDistance } = require("./Game.PlayerBots");
 const { applyGeneratedPvpLoadout } = require("./PvpLoadoutPolicy.PlayerBots");
 const { getEnabledWildernessHotspots, hotspotAnchorTile } = require("./WildernessHotspotRegistry.PlayerBots");
 
@@ -68,7 +68,7 @@ class PvpDefensiveActionNode {
   // The actual supplies decide when to flee, even if the last meal left high HP.
   shouldRetreat(player) {
     const S = server();
-    return !S.inventory(player).some((item) => S.isFood(item?.id));
+    return !S.inventory(player).some((item) => data().isFood(item?.id));
   }
 
   retreat(player, state, nowMs, target) {

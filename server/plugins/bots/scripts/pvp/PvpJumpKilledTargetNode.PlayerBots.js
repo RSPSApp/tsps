@@ -2,8 +2,7 @@
 
 const PvpEffects = require("./PvpEffects.PlayerBots");
 
-const { CombatSpells } = require("../../../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
-const { MagicSpellbook } = require("../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
+const { server, tileDistance } = require("./Game.PlayerBots");
 const { PvpProfileId } = require("./PvpProfileRegistry.PlayerBots");
 const { isVisibleRealPlayer } = require("./PvpTargetFilters.PlayerBots");
 
@@ -77,8 +76,9 @@ class PvpJumpKilledTargetNode {
     const victim = this.resolveTargetPlayer?.({
       pvp: { targetUsername: victimUsername, targetPlayer: null },
     }) ?? null;
-    const localPlayers = player.getLocalPlayers?.() ?? [];
-    const playerLoc = player.getLocation?.();
+    const S = server();
+    const localPlayers = S.localPlayers(player);
+    const playerLoc = S.location(player);
     let bestTarget = null;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const candidate of localPlayers) {
@@ -88,20 +88,19 @@ class PvpJumpKilledTargetNode {
       if (!this.isValidTarget?.(player, candidate)) {
         continue;
       }
-      const candidateCombat = candidate.getCombat?.();
       const candidateWasActiveOnVictim =
         (victim &&
-          (candidateCombat?.getTarget?.() === victim ||
-            candidateCombat?.getAttacker?.() === victim ||
-            candidate.getCombatFollowing?.() === victim ||
-            candidateCombat?.damageMapContains?.(victim) === true ||
-            victim?.getCombat?.()?.damageMapContains?.(candidate) === true)) ||
+          (S.target(candidate) === victim ||
+            S.attacker(candidate) === victim ||
+            S.combatFollowing(candidate) === victim ||
+            S.damagedBy(candidate, victim) ||
+            S.damagedBy(victim, candidate))) ||
         false;
       if (!candidateWasActiveOnVictim) {
         continue;
       }
-      const candidateLoc = candidate.getLocation?.();
-      const distance = playerLoc && candidateLoc ? playerLoc.getDistance(candidateLoc) : 9999;
+      const candidateLoc = S.location(candidate);
+      const distance = playerLoc && candidateLoc ? tileDistance(playerLoc, candidateLoc) : 9999;
       if (distance < bestDistance) {
         bestTarget = candidate;
         bestDistance = distance;
@@ -136,12 +135,12 @@ class PvpJumpKilledTargetNode {
     this.scheduleCombatAction?.(state, nowMs);
     this.scheduleReviewTimers?.(state, nowMs);
     this.applyGeneratedPvpLoadout?.(player, state);
-    player.getMovementQueue?.().reset?.();
+    server().stopWalking(player);
     if (this.tryOpenWithTeleblock(player, state, target, nowMs)) {
       this.setPhase?.(state, this.pvpPhase?.COMBAT ?? "combat");
       return { handled: true, status: "running", target };
     }
-    player.getCombat?.()?.attack?.(target);
+    PvpEffects.attack(player, target);
     this.setPhase?.(state, this.pvpPhase?.COMBAT ?? "combat");
     return { handled: true, status: "running", target };
   }
@@ -150,11 +149,7 @@ class PvpJumpKilledTargetNode {
     if (!this.shouldOpenWithTeleblock(player, state, target)) {
       return false;
     }
-    const combat = player.getCombat?.();
-    if (!combat?.castSpellOn) {
-      return false;
-    }
-    PvpEffects.castOn(player, target, CombatSpells.TELEBLOCK);
+    PvpEffects.castOn(player, target, "Teleblock");
     if (state?.pvp) {
       state.pvp.lastTeleblockAt = nowMs;
     }
@@ -166,10 +161,10 @@ class PvpJumpKilledTargetNode {
     if (profileId !== PvpProfileId.VETERAN && profileId !== PvpProfileId.ELITE) {
       return false;
     }
-    if (player.getSpellbook?.() !== MagicSpellbook.NORMAL) {
+    if (server().spellbook(player) !== "normal") {
       return false;
     }
-    return target?.getCombat?.().getTeleblockTimer?.().finished?.() === true;
+    return !!target && !server().teleblocked(target);
   }
 }
 

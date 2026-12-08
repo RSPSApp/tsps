@@ -65,8 +65,9 @@ function record(player, effect, detail) {
   trace?.push({ player: player?.getUsername?.(), effect, ...detail });
 }
 
-/** The name the cache's spell list uses for a combat spell ("ICE_BARRAGE" → "Ice Barrage"). */
+/** The name the cache's spell list uses for a combat spell ("ICE_BARRAGE" → "Ice Barrage"); a name is kept. */
 function spellName(spell) {
+  if (typeof spell === "string") return spell;
   for (const [key, value] of Object.entries(lazyCore().CombatSpells)) {
     const candidate = typeof value?.spellId === "function" ? value : value?.getSpell?.();
     if (candidate === spell) {
@@ -74,6 +75,19 @@ function spellName(spell) {
     }
   }
   throw new Error(`No name for combat spell ${spell?.spellId?.()}`);
+}
+
+/** A spell's id, for the trace: a combat spell, or a spell by its name. */
+function spellIdOf(spell) {
+  if (spell == null) return null;
+  if (typeof spell !== "string") return spell?.spellId?.();
+  return spellIdByName(spell);
+}
+function spellIdByName(name) {
+  const key = name.toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+  const value = lazyCore().CombatSpells[key];
+  const spell = typeof value?.spellId === "function" ? value : value?.getSpell?.();
+  return spell?.spellId?.() ?? null;
 }
 
 function describeTarget(target) {
@@ -132,9 +146,15 @@ function attack(player, target) {
 
 /** A combat spell cast on a player or an NPC. */
 function castOn(player, target, spell) {
-  record(player, "cast", { target: describeTarget(target), spellId: spell?.spellId?.() });
+  record(player, "cast", { target: describeTarget(target), spellId: spellIdOf(spell) });
   const kind = target?.isPlayer?.() ? "player" : "npc";
   clickNow(player, [Messages().castSpell(lazyCore(), player, spellName(spell), { kind, index: target.getIndex() })]);
+}
+
+/** A spell cast on nothing, by name (Vengeance, a teleport): its button in the spellbook. */
+function castSelf(player, name) {
+  record(player, "cast-self", { spell: name });
+  clickNow(player, [Messages().castSpell(lazyCore(), player, name, null)]);
 }
 
 function setAutoRetaliate(player, on) {
@@ -162,6 +182,6 @@ function autocast(player, spell) {
 }
 
 module.exports = {
-  prayerOn, prayerOff, itemAction, equip, attack, castOn, setAutoRetaliate, setRunning, specialAttack, autocast,
+  prayerOn, prayerOff, itemAction, equip, attack, castOn, castSelf, setAutoRetaliate, setRunning, specialAttack, autocast,
   bindSdk, unbindSdk, boundSdk, spellName, describeTarget, startTrace, stopTrace, setCore,
 };

@@ -399,7 +399,7 @@ function eat(event) {
   if (!mayEat(player, itemId, food)) return;
 
   startTimers(player, food, bite);
-  player.getPacketSender().sendInterfaceRemoval();
+  if (!event.preserveInterface) player.getPacketSender().sendInterfaceRemoval();
   player.getSkillManager().stopSkillable();
   // Wiki Tick_manipulation: eating delays the skilling timer by 3 ticks, a cooked karambwan by 2.
   SkillActions.delaySkilling(pluginApi, player, itemId === core.ItemIdentifiers.COOKED_KARAMBWAN ? KARAMBWAN_SKILL_DELAY : FOOD_SKILL_DELAY);

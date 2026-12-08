@@ -71,6 +71,9 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  ObstacleRunner.init(api);
+  const doorWalks = new WeakMap();
 
   const PAGE = "The Great Brain Robbery";
   const START_HOOK = "quest:the-great-brain-robbery:start";
@@ -1296,10 +1299,31 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     if (request.objectId !== MONASTERY_ENTRANCE_OBJECT_ID) return;
     if (!nearLocation(request.location, MONASTERY_ENTRANCE_TILE, 1)) return;
     const player = request.player;
-    if (!player || !quest.isStarted(player) || quest.isComplete(player)) return;
-    if (quest.getStage(player) >= STAGE_DOOR_BLOWN) return;
+    if (!player || !quest.isStarted(player)) return;
     request.handled = true;
-    player.sendMessage("You cannot go in there now; it would probably give away the monks' plan.");
+    if (quest.getStage(player) < STAGE_DOOR_BLOWN) {
+      player.sendMessage("You cannot go in there now; it would probably give away the monks' plan.");
+      return;
+    }
+    const at = player.getLocation();
+    if (at.getY() !== MONASTERY_ENTRANCE_TILE.getY() || at.getZ() !== 0
+      || ![3804, 3806].includes(at.getX()) || doorWalks.has(player)
+      || ObstacleRunner.isBusy(player) || !player.getMovementQueue().getMobility().canMove()) return;
+    // rsprox 3032: a pause facing the unchanged blown door, then two walked tiles, silently.
+    const toX = at.getX() === 3804 ? 3806 : 3804;
+    const task = ObstacleRunner.run({ player }, [
+      { face: [3805, 2844] }, { wait: 2 },
+      { walk: [[3805, 2844], [toX, 2844]], arrive: true },
+    ], { onFinish: () => doorWalks.delete(player) });
+    doorWalks.set(player, task);
+  }
+
+  function stopDoorWalk({ player }) {
+    doorWalks.get(player)?.stop();
+  }
+
+  function interruptDoorWalk(mobile) {
+    stopDoorWalk({ player: mobile });
   }
 
   // ==========================================================================
@@ -1667,6 +1691,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   }
 
   function handleLogout({ player }) {
+    stopDoorWalk({ player });
     const ownedQuestObjects = [
       [STATUE_TILE, new Set([STATUE_OBJECT_ID, STATUE_PULLED_OBJECT_ID])],
       [PEEPHOLE_TILE, new Set([PEEPHOLE_OBJECT_ID])],
@@ -1852,4 +1877,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   api.onZoneEnter(HARMONY_BASEMENT_ZONE, handleZoneEnter);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  api.onPlayerDeath(stopDoorWalk);
+  api.core.Mobile.onBeforeTeleport(interruptDoorWalk);
 };

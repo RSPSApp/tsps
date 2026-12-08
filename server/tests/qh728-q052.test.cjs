@@ -449,7 +449,7 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.action('LvauA0');
   assert.equal(h.quest.getStage(h.player), 16);
   assert.equal(h.varbits.get(3393), 5, 'the entrance transforms into the blasted opening');
-  assert.equal(h.doorToggle(22119).handled, false, 'the blasted entrance is passable');
+  assert.equal(h.doorToggle(22119).handled, true, 'the quest owns passage through the blasted entrance');
   assert.equal(h.doorToggle(O.DOOR_446, new core.Location(3817, 2841, 0)).handled, false,
     'the unrelated secret-room doors are not blocked as the monastery entrance');
   h.varbits.delete(3393);

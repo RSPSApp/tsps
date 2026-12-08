@@ -8,7 +8,7 @@ const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
 
 before(async () => {
-  await h.setup([[2594, 3361], [2588, 9408], [2158, 4566], [3589, 4568]]);
+  await h.setup([[2594, 3361], [2588, 9408], [2158, 4566], [3589, 4568], [3805, 2844]]);
 });
 after(() => h.teardown());
 
@@ -36,6 +36,67 @@ function actor(t, key, stage, at, items = []) {
 
 /** Game messages and dialogue lines, as plain text. */
 const heard = (f) => [...f.messages.map((m) => String(m.text).replace(/^[^|]*\|/, '')), ...f.said.map((s) => s.text)];
+
+for (const stage of [16, 17, 18, 19, 20]) {
+  test(`Great Brain Robbery: blown door crosses both ways at stage ${stage}`, async (t) => {
+    const f = actor(t, 'great_brain_robbery', stage, [3804, 2844, 0]);
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    h.ticks(f, 3);
+    const door = h.core.MapObjects.get(22119, tile(3805, 2844), null);
+    assert.ok(door, 'real map entrance');
+    assert.equal(h.core.ObjectDefinition.forPlayer(22119, f.player).id, 22118, 'blown multiloc');
+    assert.equal(h.core.RegionManager.blocked(tile(3805, 2844), null), true, 'door tile retains collision');
+    for (const toX of [3806, 3804]) {
+      const fromX = where(f)[0];
+      const calls = f.calls.length;
+      await f.connection.dispatch([{ type: 'object_option', id: 22119, x: 3805, y: 2844, clickType: 1 }]);
+      const positions = [];
+      for (let i = 0; i < 6; i++) { h.tick(f); positions.push(where(f)[0]); }
+      assert.deepEqual(positions.slice(0, 4), [fromX, fromX, 3805, toX], 'pause then one walked tile per tick');
+      assert.deepEqual(where(f), [toX, 2844, 0]);
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, 'hold released');
+      assert.equal(f.player.hasFlag('movement:ignore-clipping'), false, 'no borrowed collision flag');
+      assert.equal(h.core.MapObjects.get(22119, tile(3805, 2844), null), door, 'no loc swap');
+      assert.deepEqual(f.calls.slice(calls).filter((c) => c.name === 'sendSoundEffect'), [], 'silent passage');
+    }
+  });
+}
+
+test('Great Brain Robbery: the unblown door refuses entry', async (t) => {
+  const f = actor(t, 'great_brain_robbery', 15, [3804, 2844, 0]);
+  await h.clickObject(f, 22119, [3805, 2844]);
+  assert.deepEqual(where(f), [3804, 2844, 0]);
+  assert.ok(heard(f).some((s) => /give away the monks' plan/.test(s)));
+});
+
+test('Great Brain Robbery: entering normally reaches Mi-Gor and starts the confrontation', async (t) => {
+  const f = actor(t, 'great_brain_robbery', 18, [3804, 2844, 0]);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  await h.clickObject(f, 22119, [3805, 2844]);
+  assert.deepEqual(where(f), [3806, 2844, 0]);
+  const migor = [...h.core.World.getNpcs()].find((npc) => npc?.getId() === 547 && npc.getOwner?.() === f.player);
+  assert.ok(migor, 'quest spawns Mi-Gor in the nave');
+  await h.converse(f, () => h.talk(f, migor));
+  assert.ok([...h.core.World.getNpcs()].some((npc) => npc?.getId() === 600 && npc.getOwner?.() === f.player),
+    `native Confront spawns Barrelchest: ${JSON.stringify(heard(f))}`);
+});
+
+for (const interruption of ['logout', 'death', 'teleport']) {
+  test(`Great Brain Robbery: ${interruption} releases a door walk`, async (t) => {
+    const f = actor(t, 'great_brain_robbery', 18, [3804, 2844, 0]);
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    await h.dispatch(f, { type: 'object_option', id: 22119, x: 3805, y: 2844, clickType: 1 });
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+    if (interruption === 'teleport') f.player.moveTo(tile(3803, 2843));
+    else if (interruption === 'death') h.PM.emitPlayerDeath({ player: f.player });
+    else h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    const stoppedAt = where(f);
+    h.ticks(f, 6);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(f.player.hasFlag('movement:ignore-clipping'), false);
+    assert.deepEqual(where(f), stoppedAt, 'canceled task never resumes');
+  });
+}
 
 /** Plays out whatever dialogue is open, then lets the world settle. */
 async function closeChat(f) {

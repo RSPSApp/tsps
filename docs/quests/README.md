@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 24 · ⚠️ passed with issues: 34 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 64 · untested: 62
+200 quests · ✅ passed: 24 · ⚠️ passed with issues: 34 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 65 · untested: 61
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -47,7 +47,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Death Plateau](death-plateau/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
 | [Death to the Dorgeshuun](death-to-the-dorgeshuun/README.md) | untested |  |  |  | 1 |
 | [Defender of Varrock](defender-of-varrock/README.md) | 🔁 needs recheck | 2026-11-05 | agent | DeepSeek V4.1 Flash |  |
-| [Demon Slayer](demon-slayer/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 7 |
+| [Demon Slayer](demon-slayer/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 6 |
 | [Desert Treasure I](desert-treasure-i/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 | 2 |
 | [Desert Treasure II - The Fallen Empire](desert-treasure-ii/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 | 14 |
 | [Devious Minds](devious-minds/README.md) | untested |  |  |  |  |
@@ -64,7 +64,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Enakhra's Lament](enakhras-lament/README.md) | untested |  |  |  |  |
 | [Enlightened Journey](enlightened-journey/README.md) | 🔁 needs recheck | 2026-11-23 | agent | claude-opus-5-5 |  |
 | [Enter the Abyss](enter-the-abyss/README.md) | ✅ passed | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |
-| [Ernest the Chicken](ernest-the-chicken/README.md) | ⚠️ passed with issues | 2026-11-02 | agent | DeepSeek V4.1 Flash | 1 |
+| [Ernest the Chicken](ernest-the-chicken/README.md) | 🔁 needs recheck | 2026-12-06 | agent | claude-opus-5-5 | 4 |
 | [Ethically Acquired Antiquities](ethically-acquired-antiquities/README.md) | untested |  |  |  |  |
 | [Fairytale I - Growing Pains](fairytale-i-growing-pains/README.md) | ⚠️ passed with issues | 2026-11-16 | agent | claude-opus-5-5 |  |
 | [Fairytale II - Cure a Queen](fairytale-ii-cure-a-queen/README.md) | ⚠️ passed with issues | 2026-11-16 | agent | claude-opus-5-5 |  |
@@ -199,7 +199,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Troll Stronghold](troll-stronghold/README.md) | untested |  |  |  |  |
 | [Troubled Tortugans](troubled-tortugans/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
 | [Twilight's Promise](twilights-promise/README.md) | ⚠️ passed with issues | 2026-11-10 | agent | claude-opus-5-5 | 3 |
-| Underground Pass | untested |  |  |  |  |
+| [Underground Pass](underground-pass/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 | 2 |
 | Vale Totems | untested |  |  |  |  |
 | [Vampyre Slayer](vampyre-slayer/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Wanted!](wanted/README.md) | untested |  |  |  |  |

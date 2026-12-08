@@ -63,7 +63,7 @@ function scene(t, { npc: npcId, gap = 3, random = ROLL.breath, magic = 99, shiel
   let cycle = 1000;
   t.mock.method(core.World, "getProcessCycle", () => cycle);
   const tasks = [];
-  t.mock.method(core.TaskManager, "submit", (task) => { task.setRunning(true); tasks.push(task); });
+  t.mock.method(core.TaskManager, "submit", (task) => { task.setRunning(true); if (task.isImmediate()) task.execute(); tasks.push(task); });
   t.mock.method(Math, "random", typeof random === "function" ? random : () => random);
 
   const npcAt = spawnOf(npcId);
@@ -103,7 +103,7 @@ function scene(t, { npc: npcId, gap = 3, random = ROLL.breath, magic = 99, shiel
   const animate = npc.performAnimation.bind(npc);
   t.mock.method(npc, "performAnimation", (animation) => { npcAnimations.push([cycle, animation.getId()]); animate(animation); });
   t.mock.method(npc, "performGraphic", (graphic) => npcGraphics.push([cycle, graphic.id, graphic.height, graphic.delay]));
-  t.mock.method(player, "performGraphic", (graphic) => playerGraphics.push([cycle, graphic.id, graphic.height, graphic.delay]));
+  t.mock.method(player, "performGraphic", (graphic) => graphic && playerGraphics.push([cycle, graphic.id, graphic.height, graphic.delay]));
   t.mock.method(core.Projectile.prototype, "sendProjectile", function () { projectiles.push([cycle, this]); });
   const addTickHit = player.addTickHit.bind(player);
   t.mock.method(player, "addTickHit", (hit) => { splats.push([cycle, hit.getDamage()]); return addTickHit(hit); });
@@ -112,7 +112,7 @@ function scene(t, { npc: npcId, gap = 3, random = ROLL.breath, magic = 99, shiel
     cycle++;
     for (let i = tasks.length - 1; i >= 0; i--) {
       const task = tasks[i];
-      if (!(task.isRunning() && task.execute() !== false)) tasks.splice(i, 1);
+      if (!task.tick()) tasks.splice(i, 1);
     }
     npc.process();
     const combat = player.getCombat(), movement = player.getMovementQueue();
@@ -197,7 +197,7 @@ test("spit: seq 7653, spotanim 1393 d1, projectile 1394; landed, four equal spla
     const timing = projectile.getTiming();
     assert.equal(timing.startCycleOffset, 120);
     assert.ok(timing.endCycleOffset >= 135 && timing.endCycleOffset <= 145, `end ${timing.endCycleOffset}`);
-    assert.deepEqual([projectile.startHeight, projectile.endHeight], [0, 0]);
+    assert.deepEqual([projectile.startHeight, projectile.endHeight, projectile.angle], [0, 0, 0]);
     s.ticks(6);
     const landed = s.splats.filter(([cycle]) => cycle <= at + 6);
     assert.deepEqual(landed, [[at + 4, value], [at + 4, value], [at + 4, value], [at + 4, value]]);
@@ -246,7 +246,7 @@ test("a frozen player can't attack: 'You're frozen and can't move!', no target; 
   s.ticks(2);
   s.npc.getCombat().reset(); // stop further breaths
   assert.ok(IcyBreath.frozenByBreath(PluginManager.createApi("FossilWyvernsTest"), s.player));
-  assert.equal(core.CombatFactory.canAttackPermission(s.player, s.npc, true), CanAttackResponse.CANT_ATTACK_IN_AREA);
+  assert.equal(core.CombatFactory.canAttackPermission(s.player, s.npc, true, core.CombatFactory.getMethod(s.player)), CanAttackResponse.CANT_ATTACK_IN_AREA);
   s.player.getCombat().attack(s.npc);
   s.tick();
   assert.equal(s.player.getCombat().getTarget(), null);
@@ -332,4 +332,99 @@ test("skeletal wyverns share the freeze rule: a frozen player can't attack", (t)
   s.tick();
   assert.equal(s.player.getCombat().getTarget(), null);
   assert.ok(s.messages.some(([, text]) => text === IcyBreath.MESSAGES.frozenAttack));
+});
+
+for (const [species, npc, gaps] of [["Taloned", ID.taloned, [1, 2, 3, 4, 5, 6]], ["Ancient", ID.ancient, [1, 2, 3, 4]]]) {
+  for (const gap of gaps) {
+    test(`breath timing: ${species} gap ${gap}, five cycles per tile, damage at +2`, (t) => {
+      const s = scene(t, { npc, gap, random: ROLL.breath });
+      const at = s.firstAttack();
+      const distance = core.Projectile.flightDistance(core.Projectile.centreOf(s.npc), s.player.getLocation(), s.player);
+      assert.equal(s.playerGraphics[0][3], 51 + 5 * distance);
+      s.npc.getCombat().reset();
+      s.ticks(3);
+      assert.equal(s.splats[0]?.[0], at + 2);
+    });
+  }
+}
+
+for (const npc of [ID.taloned, ID.skeletal]) {
+  test(`teleport between breath windup and impact (${npc}) skips freeze and damage through arrival`, (t) => {
+    const s = scene(t, { npc, random: ROLL.breath, magic: 1 });
+    s.firstAttack();
+    s.npc.getCombat().reset();
+    const destination = new core.Location(3222, 3218, 0);
+    core.TeleportHandler.teleport(s.player, destination, core.TeleportType.NORMAL, false);
+    assert.equal(s.player.isUntargetable(), true);
+    s.tick();
+    assert.equal(s.player.getTimers().has(core.TimerKey.FREEZE), false, "no freeze during teleport");
+    assert.ok(!s.messages.some(([, text]) => text === IcyBreath.MESSAGES.frozen));
+    s.ticks(3);
+    assert.ok(s.player.getLocation().equals(destination), "real teleport task arrived");
+    assert.equal(s.player.isUntargetable(), false);
+    assert.equal(s.player.getTimers().has(core.TimerKey.FREEZE), false, "no freeze on arrival");
+    assert.deepEqual(s.splats, [], "pending breath damage was discarded");
+  });
+}
+
+test("placement between breath windup and freeze skips the stale freeze", (t) => {
+  const s = scene(t, { npc: ID.taloned, random: ROLL.breath, magic: 1 });
+  s.firstAttack();
+  s.npc.getCombat().reset();
+  s.player.moveTo(s.player.getLocation().transform(1, 0));
+  assert.equal(s.player.isUntargetable(), false);
+  assert.equal(s.player.isNeedsPlacement(), true);
+  s.tick();
+  assert.equal(s.player.getTimers().has(core.TimerKey.FREEZE), false);
+  assert.ok(!s.messages.some(([, text]) => text === IcyBreath.MESSAGES.frozen));
+});
+
+test("owned cannon keeps firing and dealing damage while its owner is breath-frozen", (t) => {
+  const s = scene(t, { npc: ID.skeletal, random: ROLL.breath, magic: 1 });
+  const api = PluginManager.createApi("FrozenCannonTest");
+  const Cannon = require("../plugins/items/dwarfcannon/Common.DwarfCannon");
+  const Setup = require("../plugins/items/dwarfcannon/Setup.DwarfCannon");
+  const Ammo = require("../plugins/items/dwarfcannon/Ammo.DwarfCannon");
+  const Firing = require("../plugins/items/dwarfcannon/Firing.DwarfCannon");
+  Cannon.init(api);
+  const rollAccuracy = core.AccuracyFormulasDpsCalc.rollAccuracy.bind(core.AccuracyFormulasDpsCalc);
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", (attacker, target, ...args) =>
+    attacker === s.player && target === s.npc ? true : rollAccuracy(attacker, target, ...args));
+  core.RegionManager.loadMapFiles(3260, 3260);
+  s.player.setLocation(new core.Location(3260, 3260, 0));
+  core.World.unregisterNpcPosition(s.npc);
+  s.npc.setLocation(new core.Location(3260, 3262, 0));
+  s.npc.setSpawnPosition(s.npc.getLocation());
+  delete s.npc.isRegistered;
+  s.npc.setRegistered(false);
+  assert.equal(core.World.getNpcs().add(s.npc, true), true);
+  t.after(() => {
+    const cannon = Cannon.cannonOf(s.player);
+    if (cannon) Cannon.forget(cannon);
+    core.World.getNpcs().remove(s.npc);
+  });
+  for (const id of Cannon.KINDS.plain.parts) s.player.getInventory().add(new core.Item(id, 1), false);
+  s.player.getInventory().add(new core.Item(core.ItemIdentifiers.STEEL_CANNONBALL, 30), false);
+  Setup.setUp({ player: s.player, itemId: core.ItemIdentifiers.CANNON_BASE });
+  s.ticks(11);
+  const cannon = Cannon.cannonOf(s.player);
+  assert.ok(cannon, "setup created the owner's cannon");
+  assert.equal(cannon.stage, 4);
+  assert.equal(cannon.steel, 30);
+  s.player.setLocation(new core.Location(3264, 3262, 0));
+  assert.equal(Firing.canTarget(s.player, s.npc), true);
+  const at = s.firstAttack();
+  Ammo.fire({ player: s.player, object: cannon.object });
+  s.tick();
+  s.npc.getCombat().reset();
+  assert.ok(IcyBreath.frozenByBreath(api, s.player));
+  const before = s.npc.getHitpoints();
+  s.ticks(8);
+  assert.ok(IcyBreath.frozenByBreath(api, s.player), "owner still frozen when the cannon hits");
+  assert.ok(cannon.steel < 30, "actual firing task consumed ammo during freeze");
+  assert.ok(s.projectiles.some(([cycle, p]) => cycle > at && p.lockon === s.npc), "cannon sent a projectile at the wyvern");
+  assert.ok(s.npc.getHitpoints() < before, "cannon hit dealt damage during freeze");
+  assert.equal(core.CombatFactory.canAttackByPolicy(s.player, s.npc), CanAttackResponse.CAN_ATTACK);
+  assert.equal(Firing.canTarget(s.player, s.npc), true);
+  assert.ok(!s.messages.some(([, text]) => text === IcyBreath.MESSAGES.frozenAttack), "cannon policy checks stay silent");
 });

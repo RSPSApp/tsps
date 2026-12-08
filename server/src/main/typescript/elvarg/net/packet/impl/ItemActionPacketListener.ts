@@ -37,7 +37,7 @@ export class ItemActionPacketListener {
     return optionIndex === 5;
   }
 
-  public static handleAction(player: any, interfaceId: number, itemId: number, slot: number, clickType: number, option?: string): boolean {
+  public static handleAction(player: any, interfaceId: number, itemId: number, slot: number, clickType: number, option?: string, preserveInterface = false): boolean {
     // A teleport ignores every other inventory and worn option until it lands (Wiki, Animation stall:
     // teleportation stalls the player, who cannot perform actions), not only the first one.
     if (player?.isTeleportingReturn?.()) return true;
@@ -49,7 +49,7 @@ export class ItemActionPacketListener {
     if (this.itemContainer(player, interfaceId) === player?.getInventory?.()) {
       player.clearPendingAction?.();
     }
-    if (clickType === 1) return this.handleFirstAction(player, interfaceId, itemId, slot, option);
+    if (clickType === 1) return this.handleFirstAction(player, interfaceId, itemId, slot, option, preserveInterface);
     const item = this.itemContainer(player, interfaceId)?.getItems?.()[slot];
     if (!item || item.getId() !== itemId) return false;
     return PluginManager.emitItemAction({ player, interfaceId, item, itemId, slot, clickType, option, handled: false });
@@ -70,7 +70,8 @@ export class ItemActionPacketListener {
     interfaceId: number,
     itemId: number,
     slot: number,
-    option?: string
+    option?: string,
+    preserveInterface = false,
   ): boolean {
     if (!player) {
       return false;
@@ -100,11 +101,13 @@ export class ItemActionPacketListener {
       slot,
       clickType: 1,
       option,
+      preserveInterface,
       handled: false,
     });
     if (pluginHandled) {
       return true;
     }
+    if (preserveInterface) return false;
 
     // Left-click inventory action for wieldables should behave like clicking "Wield/Wear".
     const Inventory = getInventoryCtor();

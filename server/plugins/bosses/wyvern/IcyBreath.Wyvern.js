@@ -74,7 +74,7 @@ function frozenByBreath(api, player) {
 
 /** The freeze, a tick after the breath: it holds the player, tells them and drops their target. */
 function freeze(api, player) {
-  if (!player.isRegistered() || player.getHitpoints() <= 0) return;
+  if (!player.isRegistered() || player.getHitpoints() <= 0 || player.isUntargetable() || player.isNeedsPlacement()) return;
   const timers = player.getTimers().timers();
   const { TimerKey } = api.core;
   const before = timers.get(TimerKey.FREEZE);
@@ -142,7 +142,7 @@ function landBreath(api, hit) {
  */
 function refuseFrozenAttack(api, event) {
   const attacker = event.attacker;
-  if (!attacker?.isPlayer?.()) return;
+  if (!event.method || !attacker?.isPlayer?.()) return;
   const player = attacker.getAsPlayer();
   if (!frozenByBreath(api, player)) return;
   event.allow = false;
@@ -151,7 +151,7 @@ function refuseFrozenAttack(api, event) {
 
 /** Hooks the frozen-player rule. Both wyvern plugins call it; a second hook refuses the same attacks. */
 function register(api) {
-  api.onCanAttack((event) => refuseFrozenAttack(api, event));
+  api.onCanAttack(refuseFrozenAttack.bind(null, api));
 }
 
 module.exports = {

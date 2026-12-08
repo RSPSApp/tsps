@@ -22,9 +22,9 @@
  * - Typeless ranged: seq 7657, projectile 500 (start 51, end 66-71 at the usual range, angle 0,
  *   heights 60 -> 31, the Ancient's 80 -> 31; rsprox prints rev 231 heights four times over).
  * - Spit: seq 7653, spotanim 1393 on the wyvern (delay 1), projectile 1394 (start 120, end 135-150,
- *   heights 0); the splats come 4 ticks after the attack for an end up to 145, 5 for 150.
+ *   heights 0, angle 0); the splats come 4 ticks after the attack for an end up to 145, 5 for 150.
  * - Synth 586 at launch; 170 at once for the breath, at the impact for the other two.
- * The ends per tile (5 for the projectiles, 10 for the impact) are fitted to those ranges: a guess.
+ * The 5 cycles per tile follow the recordings; the breath base 51 remains qualified (see docs).
  * The attack choice odds are not documented, see docs/fossil-wyverns.md.
  */
 const IcyBreath = require("./wyvern/IcyBreath.Wyvern");
@@ -38,10 +38,10 @@ const LAUNCH_GRAPHIC_DELAY = 1;
 /** Projectiles: start cycle, end = base + perTile * distance, heights in packet units, angle. */
 const PROJECTILES = Object.freeze({
   iceball: { id: 500, start: 51, base: 51, perTile: 5, startHeight: 60, endHeight: 31, angle: 0 },
-  spit: { id: 1394, start: 120, base: 120, perTile: 5, startHeight: 0, endHeight: 0, angle: 16 },
+  spit: { id: 1394, start: 120, base: 120, perTile: 5, startHeight: 0, endHeight: 0, angle: 0 },
 });
 /** The breath's impact graphic delay: base + perTile * distance, in client cycles. */
-const IMPACT_DELAY = Object.freeze({ base: 41, perTile: 10 });
+const IMPACT_DELAY = Object.freeze({ base: 51, perTile: 5 });
 const SOUND = { launch: 586, impact: 170 };
 /** A landed spit: four splats of one value, 0 to 2 (Wiki max 8). */
 const SPIT_SPLATS = 4;

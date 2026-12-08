@@ -38,7 +38,7 @@ decoded here. All on the attack tick:
 | Breath, three smaller wyverns | seq 7657, spotanim 501, height 240, delay 1 | none | 3038 ticks 11, 637, 1132 |
 | Breath, Ancient | seq 7657, spotanim 1392, height 320, delay 1 | none | 1843, 1857 |
 | Typeless ranged | seq 7657 | 500, start 51, end 66-71 at the usual range, angle 0, heights 240 -> 124 as rsprox prints rev 231 (60 -> 31 here); Ancient (rev 227) 80 -> 31 | 3038 tick 643 |
-| Spit | seq 7653, spotanim 1393, delay 1 | 1394, start 120, end 135-150 at the usual range, heights 0 | 3038 tick 17 |
+| Spit | seq 7653, spotanim 1393, delay 1 | 1394, angle 0, start 120, end 135-150 at the usual range, heights 0 | 3038 tick 17 |
 
 - The breath's impact 502 goes on the target on the attack tick, 61-81 cycles late.
 - A landed spit is four equal splats on one tick: 2, 2, 2, 2 at 3038 ticks 1243 and 1273, and 1, 1, 1, 1 at 1309.
@@ -82,12 +82,16 @@ Ancient_wyvern_shield.
   - Out of melee range, every wyvern splits its turns 50/50 between the ranged attack and the breath.
 - **The no-shield freeze formula.** The Wiki says Magic defence decides it; the formula is not
   published, so the Magic accuracy roll stands in.
-- **Timing per tile.** The captured ranges are reproduced with end = 51 + 5 per tile (typeless shot),
-  120 + 5 per tile (spit) and an impact delay of 41 + 10 per tile, from the wyvern's centre tile. The
-  splats come floor(end / 30) ticks after the attack, which gives the captured 4 and 5 for the spit.
+- **Timing base.** The latest completed review (PR #7515, [comment](https://github.com/RSPSApp/tsps/pull/7515#issuecomment-7511867979)) re-read the recordings: all three attacks grow by 5 cycles per tile. Typeless end and breath impact use 51 + 5 per tile; spit uses 120 + 5 per tile, from the wyvern's centre tile. The breath base 51 matches Taloned but is 10 cycles above the reported Spitting examples (gap 3: 61; gap 6: 76); it remains qualified. The hit tick is +2 for those examples either way. Splats come floor(end / 30) ticks after the attack, which gives the captured 4 and 5 for the spit.
 - **The two unlisted breath maxima.** Spitting and Long-tailed use 50; no recording or Wiki value settles them.
 - **Reach.** 6 tiles, the ordinary ranged reach. Some recorded attacks are further out, but the players
   were often moving.
 - **"You're chilled to the bone by the wyvern's icy breath!"** Sent on the two bare breaths of 31 and 42
   above, but not on the eight bare breaths of 1-20 in 3038. Not sent here, since the rule is unknown
   (one reading: only above the 20 the prayer would allow).
+
+## Remaining review fixes (8 December 2026)
+
+The [completed review at 65fd4f5a9](https://github.com/RSPSApp/tsps/pull/7515#issuecomment-7511867979) supplies the five-cycle slope and angle 0 for all 28 recorded spits. Only attacks with a combat method are refused during the breath freeze; methodless cannon and secondary-target policy checks stay allowed and silent. The delayed freeze also ignores an untargetable player or one awaiting placement, matching pending-hit eligibility.
+
+`tests/fossil-wyverns-combat.test.cjs` adds real-map breath timings at Taloned gaps 1–6 and Ancient gaps 1–4, a cannon built and loaded through the setup tasks which fires and damages a skeletal wyvern while its owner remains frozen, actual normal teleports begun between windup and impact for both wyvern plugins, and placement during windup. The cannon scene uses open map ground to isolate firing from cave placement/pathing. No new client or server session was run; prior author/reviewer proof for unchanged combat is reused. The attack odds, two unlisted breath maxima, six-tile reach, no-shield freeze formula, chilled message and cave-spawn reachability limits above remain open.

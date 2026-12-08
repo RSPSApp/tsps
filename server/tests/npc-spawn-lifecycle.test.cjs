@@ -208,6 +208,56 @@ test("Death Plateau's wounded soldier stays seated at the road fork", (t) => {
   assert.equal(soldier.getMovementCoordinator().getRadius(), 0);
 });
 
+// Issue #7140: active cache movement sequences for injured Jossik are all
+// wounded_sitting; the original quest transcript says his leg may be broken.
+// Disable this authored spawn's idle wander without immobilising scripted walks.
+test("injured Jossik stays seated at his production spawn but can still be moved by a script", (t) => {
+  const id = NpcIdentifiers.JOSSIK_2;
+  const row = require(process.env.JOSSIK_SPAWN_CONTROL || "../data/definitions/npc-spawns.json")
+    .find(spawn => spawn.id === id);
+  assert.ok(row, "the actual injured Jossik spawn exists");
+  const cached = CacheDefinitions.getNpc(id);
+  assert.equal(CacheDefinitions.getSeqName(cached.idleSeqId), "wounded_sitting");
+  for (const key of ["walkSeqId", "walkBackSeqId", "walkLeftSeqId", "walkRightSeqId"])
+    assert.equal(cached[key], cached.idleSeqId, key);
+  spawnFile([row]);
+  const [npc] = live(id);
+  assert.ok(npc, "production loader activates the real injured row");
+  t.mock.method(World, "isLocationActive", () => true);
+  t.mock.method(Math, "random", () => 0.1);
+  const home = npc.getLocation().clone();
+  for (let tick = 0; tick < 100; tick++) {
+    npc.getMovementCoordinator().process();
+    assert.equal(npc.getMovementQueue().hasPendingWork(), false, "no idle wander is queued");
+    npc.getMovementQueue().process();
+    assert.ok(npc.getLocation().equals(home), "no sliding in the seated animation");
+  }
+  assert.equal(npc.getMovementQueue().getMobility().canMove(), true, "not frozen by a global mobility flag");
+  RegionManager.loadMapFiles(row.x, row.y);
+  let moved = false;
+  for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    npc.getMovementQueue().reset();
+    npc.getMovementQueue().addCheckpoint(home.clone().add(dx, dy));
+    npc.getMovementQueue().process();
+    if (!npc.getLocation().equals(home)) { moved = true; break; }
+  }
+  assert.equal(moved, true, "a scripted movement queue still takes a real map step");
+});
+
+test("upstairs Jossik retains his normal production wander", (t) => {
+  const id = NpcIdentifiers.JOSSIK;
+  const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === id);
+  assert.ok(row);
+  spawnFile([row]);
+  const [npc] = live(id);
+  assert.ok(npc);
+  assert.equal(CacheDefinitions.getSeqName(CacheDefinitions.getNpc(id).walkSeqId), "human_walk_f");
+  t.mock.method(World, "isLocationActive", () => true);
+  t.mock.method(Math, "random", () => 0.1);
+  npc.getMovementCoordinator().process();
+  assert.equal(npc.getMovementQueue().hasPendingWork(), true, "normal Jossik still queues idle wander");
+});
+
 // Corsair Cove's seated crew: the cache gives each of these NPCs a seated or lying pose as its walk
 // animation, so a wander radius makes them slide around in that pose (issue #2410).
 for (const [label, id, walkSeq] of [

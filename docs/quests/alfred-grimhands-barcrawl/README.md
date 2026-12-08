@@ -37,6 +37,13 @@ Ticks are the capture's.
 - **Bar talks**: each bar's head, expression and lines, and the drink's lines, ticks and chat types.
   `server/tests/alfred-grimhands-barcrawl-capture.test.cjs` asserts them in the capture's order.
 
+- **Journal wording where the Wiki differs:** the Dead Man's Chest lines follow the capture's `questjournal:qj8`,
+  "I must visit the Dead Man's Chest." (tick 285) and "I drank the old Supergrog at the Dead Man's Chest." (tick
+  1000). The Wiki's journal transcript has "Dead Man's Bar" and "I drank the Supergrog at the Dead Man's Chest."
+  The recorded text is kept because it is first-hand evidence of the exact message, and the same Wiki page has
+  plain typos elsewhere ("Blurberr's Bar", "the a Fire Toad Blast"). The same goes for Blurberry's "I drank a Fire
+  Toad Blast at Blurberry's Bar." (tick 1336). This needs a maintainer's acceptance on PR #7528.
+
 ## Not from the capture
 
 - The completed journal's "QUEST COMPLETE!" and Blue Moon's unvisited line come from the Wiki's

@@ -798,8 +798,10 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   }
 
   /**
-   * After the crawl: the Wiki's vial smashing talk. The hand-in's identical "Yes please" branch sends no game message
-   * on live (rsprox capture tick 1402), so neither branch here does; the option's Toggle-vials does.
+   * After the crawl: the Wiki's vial smashing talk (Transcript:Barbarian guard). Turning smashing on sends no game
+   * message, as the hand-in's identical "Yes please" shows on live (rsprox capture tick 1402) and the Wiki's post-crawl
+   * branch agrees; turning it off ends on "Vial smashing is now turned off.", as the Wiki's "stop smashing" branch has
+   * it (no recording covers that branch). Toggle-vials sends both messages.
    */
   function postCrawlSteps(player) {
     if (player.getAttribute(AUTO_SMASH_ATTRIBUTE) === true) {
@@ -814,6 +816,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
                 { player: "Yes please, I want to stop smashing my vials." },
                 { type: "action", action: ACTION_AUTO_SMASH_OFF, id: "barcrawl:auto-smash-off" },
                 { npc: "You're a funny sort of barbarian! But okay, you will no longer smash your vials as you drink your potions." },
+                { type: "message", text: "Vial smashing is now turned off." },
               ],
             },
             {
@@ -1119,7 +1122,8 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
    * The journal (119) as the capture sends it (ticks 285, 1000, 1336): the story struck through, then each bar in
    * the card's order, struck through once drunk or "I must visit ..." with the bar highlighted, and "I got quite
    * drunk." once all ten are signed. Blue Moon's unvisited line follows the others' pattern in the Wiki's journal
-   * transcript (the capture signed it first). After the hand-in the Wiki's journal transcript ends on QUEST
+   * transcript (the capture signed it first). Where the Wiki's wording differs (Dead Man's "Bar", "the Supergrog"), the
+   * recorded text is kept; docs/quests/alfred-grimhands-barcrawl/README.md lists the differences. After the hand-in the Wiki's journal transcript ends on QUEST
    * COMPLETE! under the bars (not capture-verified).
    */
   function buildJournal(player) {

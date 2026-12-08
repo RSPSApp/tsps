@@ -358,7 +358,7 @@ test("the journal as the capture sends it: drunk bars struck through, the rest t
   assert.equal(lines.at(-1)[1], "<col=ff0000>QUEST COMPLETE!</col>");
 });
 
-test("after the crawl the guard (7724's head) offers vial smashing both ways, and no answer sends a game message (Wiki transcript)", async (t) => {
+test("after the crawl the guard (7724's head) offers vial smashing both ways; only turning it off sends a game message (Wiki transcript)", async (t) => {
   const f = actor(t, GUARD_STAND);
   quest().setStage(f.player, 2);
   const guard = H.spawn(f, GUARD, GUARD_TILE);
@@ -388,7 +388,14 @@ test("after the crawl the guard (7724's head) offers vial smashing both ways, an
     [GUARD_HEAD, "That's a proper barbarian spirit, that is."],
   ]);
   assert.equal(f.player.getPacketSender().getVarbit(AUTO_SMASH), 1);
-  assert.deepEqual(messages.filter((text) => /vial/i.test(text)), []);
+  assert.deepEqual(messages.filter((text) => /vial/i.test(text)), [], "turning it on, or keeping it, says nothing");
+  // Turning it off ends on the Wiki's "Vial smashing is now turned off." (Transcript:Barbarian guard).
+  await H.talk(f, guard);
+  await H.until(f, "Yes please, I want to stop smashing my vials.");
+  await H.choose(f, "Yes please, I want to stop smashing my vials.");
+  await finish(f);
+  assert.equal(f.player.getPacketSender().getVarbit(AUTO_SMASH), 0);
+  assert.deepEqual(messages.filter((text) => /vial/i.test(text)), ["Vial smashing is now turned off."]);
 });
 
 const locAt = (id, x, y) => {

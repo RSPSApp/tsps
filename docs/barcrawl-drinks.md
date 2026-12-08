@@ -146,9 +146,11 @@ From the Barcrawl capture (revision 243, ticks are its own):
 - **The hand-in**: continuing the player's "I tink I jusht 'bout done dem all..." removes the card, sets varp 77 to 2
   and varbit 13714 to 2, and shows "You give the card to the barbarian." in a box with the card, all on one tick.
   Continuing "Yes please, I want to smash my vials." sets varbit 5668 before the guard's answer. Live sends no game
-  message for it there (tick 1402), so the Talk-to versions of that choice send none either; "Vial smashing is now
-  turned on/off." stays on the guard's Toggle-vials option, whose words are live's (the client's translation
-  tables carry them) but which no recording shows.
+  message for it there (tick 1402), and the post-crawl Talk-to "Yes" sends none either (the Wiki's Barbarian guard
+  transcript has none there). Turning smashing off by Talk-to ends on "Vial smashing is now turned off.", as that
+  transcript's "stop smashing" branch has it (no recording covers it). The guard's Toggle-vials option sends "Vial
+  smashing is now turned on/off.", whose words are live's (the client's translation tables carry them) but which no
+  recording shows.
 - Whether the guard needs the card read first (bit 2) is not shown: the capture read it before the hand-in. Here
   the guard takes it once all ten are signed, as the Wiki's quest page says.
 

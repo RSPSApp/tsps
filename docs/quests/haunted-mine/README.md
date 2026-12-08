@@ -1,7 +1,7 @@
 ---
 quest: Haunted Mine
 key: haunted_mine
-status: passed-with-issues
+status: passed
 tested: 2026-12-07
 tester: agent
 model: claude-opus-5-5
@@ -16,14 +16,18 @@ travel: manual
 Played from the Zealot to completion against a full rev 243 RSProx run and captures 1768 and
 1846. The levers, the points-panel cart runs (success, sinking, back to the start), the valve
 and ghost, the first lift descent, the key scene, the crystal door and outcrop, the post-quest
-Zealot and his key all match the captures. The Treus Dayth kill could not be played (see
-findings), so stage 9 was set by command.
+Zealot and his key all match the captures. Treus Dayth was killed in game with a magic
+shortbow.
 
 ## Findings
 
-- **open** Treus Dayth can't be attacked: from every tile, including the capture's (2780,4456),
-  melee, ranged and magic all give "I can't reach that!". He spawns at 2788,4458 inside walls
-  15789 and inviswalls 38848. That encounter is unchanged here; follow-up needed.
+- **fixed** Treus Dayth couldn't be attacked: "I can't reach that!" from every tile. He spawns at
+  2788,4458 inside walls 15789 and inviswalls 38848 and only glided away once hit. The capture
+  (ticks 1484-1497) has him fade out 7 ticks after the summon and glide to open floor unprompted.
+- **fixed** At low HP no ranged or magic hit could land on Treus. His visible window fell to
+  2 ticks, and hits landing on the fade-out tick were dropped. The capture's windows never go
+  below 5 ticks (7, 5, 5 at 14, 10, 6 of 30 health bar), and its hits on the fade-out tick
+  (1611, 1632, 1653) count.
 - **open** Only one derailment (H, sink 37_47) is captured. The other sinks are placed by the
   Wiki track diagram, and the run back to the start uses the Wiki's message.
 - **fixed** Start on the points panel showed no carts moving (issue 6075 item 1).
@@ -59,5 +63,17 @@ findings), so stage 9 was set by command.
   him is refused. After a relog: stage 11, varp 383 = 615, journal as captured.
   A second account checked the sinking run (37_47), the run back to the start, the panel
   reopening after the cart line, and the first lift descent.
-- **Not checked:** the Treus fight itself, the inactive-lever blink as seen in a client, and
+- **Not checked:** the inactive-lever blink as seen in a client, and
   dying below with the levers needed again.
+
+### 2026-12-07 · agent · claude-opus-5-5 · Treus Dayth
+
+- **Start:** the second account at stage 5 below the lift, walked to the Treus room by
+  `travel_to` (stage 7). Rune scimitar, then magic shortbow and rune arrows, from `::item`.
+- **Route:** take the key and continue the voice line (stage 8). Treus faded out on his own 7 ticks
+  after the summon and glided from 2788,4458 to 2786,4446 without being attacked. Melee and then
+  ranged hit him in each visible window. One attempt ended in death to the possessed pickaxes,
+  after `::infhp` was lost on a relog; on return the key scene played again.
+- **Result:** Treus killed by ranged at low HP: "As you make the killing strike, the machinery
+  within the room falls silent.", stage 9. Taking the key then gave "You take the key. It
+  doesn't resist anymore." and the Crystal-mine key, stage still 9.

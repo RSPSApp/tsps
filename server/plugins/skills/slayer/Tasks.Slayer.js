@@ -642,6 +642,20 @@ function onTaskEvent(request) {
     || (!!request.npc && alwaysOnTask(request.player, request.npc, request.npc.getId(), npcName(request.npc)));
 }
 
+/**
+ * "slayer:task-only" { player, npc, refused }: is this a monster that may only be fought on a task
+ * the player doesn't have? For damage that never asks canAttack (a league's Thorns); unlike
+ * canAttack it covers no other rule and says nothing to the player. The Areas that keep such
+ * monsters answer with `refusesOffTask(player, npc)`, the player's and then the NPC's, as for canAttack.
+ */
+function taskOnlyEvent(request) {
+  const { player, npc } = request;
+  if (!player || !npc) return;
+  for (const area of new Set([player.getArea(), npc.getArea()])) {
+    if (area?.refusesOffTask?.(player, npc)) request.refused = true;
+  }
+}
+
 function npcKilled({ killer, npc, npcId }) {
   if (!killer?.isPlayer?.() || !npc) return;
   const player = killer;
@@ -850,6 +864,7 @@ function attach(pluginApi) {
   pluginApi.persistAttribute(PARTNER_TASK_ATTRIBUTE, null);
   pluginApi.onNpcDeath(npcKilled);
   pluginApi.onCustomEvent("slayer:on-task", onTaskEvent);
+  pluginApi.onCustomEvent("slayer:task-only", taskOnlyEvent);
   pluginApi.onCustomEvent("slayer:grant-points", grantPointsEvent);
   pluginApi.onCustomEvent("slayer:current-task", currentTaskEvent);
   pluginApi.onCustomEvent("slayer:has-unlock", hasUnlockEvent);

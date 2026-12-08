@@ -553,3 +553,26 @@ test("Esc and ground clicks during the Eclipse meeting neither end it nor stop i
   PM.emitCustomEvent("player:world-input", after);
   assert.equal(after.handled, false, "input is the player's again afterwards");
 });
+
+test('current-cache Zuma routes ordinary Talk-to to the quest ending and records completion', async t => {
+  const f = actor(t, [1446, 9633, 1]);
+  quest().setStage(f.player, 30);
+  f.player.setAttribute('perilous-moons:stage-schema', 2);
+  f.player.setAttribute('perilous-moons:trio-talked', 2);
+  f.player.setAttribute('perilous-moons:moons', 7);
+  const npc = core.NPC.create(13365, new core.Location(1447, 9632, 1));
+  assert.equal(npc.getContentId(f.player), 12860);
+  PM.emitNpcInteraction({ player: f.player, npc, npcId: npc.getContentId(f.player), action: 'Talk-to', clickType: 1, handled: false });
+  const manager = f.player.getDialogueManager();
+  assert.equal(manager.getCurrent()?.getText(), 'I am a fool...');
+  const lines = [];
+  for (let turn = 0; turn < 20 && manager.getCurrent(); turn++) {
+    lines.push(manager.getCurrent().getText());
+    const group = f.player.getPacketSender().getChatboxGroupId();
+    await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: (group << 16) | 5, childIndex: -1 }]);
+    f.connection.processTurnPackets();
+  }
+  assert.ok(lines.includes('Interesting. Maybe there was some sort of connection between Ranul and this place after all.'));
+  assert.equal(f.player.getAttribute('perilous-moons:trio-talked') & 6, 6);
+  assert.equal(quest().getStage(f.player), 31);
+});

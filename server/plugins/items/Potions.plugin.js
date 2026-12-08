@@ -2211,7 +2211,7 @@ function processOverload(player) {
   player.setAttribute(ATTR_OVERLOAD_STATE, state);
 }
 
-function handlePotionDrink(player, itemId, slot) {
+function handlePotionDrink(player, itemId, slot, preserveInterface = false) {
   const entry = POTION_BY_ITEM_ID.get(itemId);
   if (!entry || !player) {
     return false;
@@ -2249,7 +2249,7 @@ function handlePotionDrink(player, itemId, slot) {
   timers.extendOrRegister(TimerKey.POTION, 3);
   if (entry.potion.eatingDelay) timers.extendOrRegister(TimerKey.FOOD, 3);
 
-  player.getPacketSender().sendInterfaceRemoval();
+  if (!preserveInterface) player.getPacketSender().sendInterfaceRemoval();
   player.performAnimation(entry.potion.drink?.animation ? new Animation(entry.potion.drink.animation) : DRINK_ANIMATION);
   Sounds.sendSound(player, Sound.DRINK);
 
@@ -2730,8 +2730,8 @@ module.exports = {
     api.onItemAction(drinkFromLaterOp);
     api.onItemAction(emptyVessel);
     api.onItemFirstAction((event) => {
-      const { player, itemId, slot } = event;
-      return handlePotionDrink(player, itemId, slot);
+      const { player, itemId, slot, preserveInterface } = event;
+      return handlePotionDrink(player, itemId, slot, preserveInterface);
     });
     api.onInterfaceActionButton(componentIds(api, HEALTH_ORB_CURE_COMPONENTS), cureFromHealthOrb);
     api.onCustomEvent("skills:current-level-changed", noteDivineDrain);

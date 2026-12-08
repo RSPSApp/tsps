@@ -28,6 +28,10 @@ Newest first. One line each, linked to its issue or PR when there is one.
   - the miniquest completes on taking the diary (Wiki: on reading it)
   - the diary's tile is 3184,4634 (Wiki 3179,4634)
   - the log trap stays off for 99 ticks after its button (Wiki 10-15 seconds)
+- **fixed** Review 3 (f478ffd73f), from unit tests only, not replayed in game: the crusher walls never rested and
+  all moved in step, so a straight walk along the y 4600 ledge was always crushed. Each pair now wakes when a player
+  comes within 2 tiles and runs on its own clock. The wake rule (2 tiles, 2 ticks) is the closest fit to rsprox 3081,
+  not a recorded rule.
 - **fixed** Review 2 (8b58169c9c), from unit tests only, not replayed in game:
   - A spike disarm or a death in a trap left the busy varbit set.
   - A wall going out didn't crush a player standing in its way.

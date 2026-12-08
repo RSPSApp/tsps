@@ -108,7 +108,28 @@ function scrollBoxes(request) {
   request.capacity = Number.POSITIVE_INFINITY;
 }
 
+const REFUNDED_ATTRIBUTE = "league:bigger-and-badder-refunded";
+
+/**
+ * Wiki (Trailblazer Reloaded League/Relics, tier 4): "If already purchased, 150 slayer reward points
+ * are refunded." Once, when the tier is reached (or at the next login) by a character that bought the
+ * unlock before the passive gave it.
+ */
+function refundBiggerAndBadder({ player }) {
+  const slayer = player ? passive(player, "slayer") : null;
+  if (!slayer?.refundPoints || player.getAttribute(REFUNDED_ATTRIBUTE)) return;
+  const unlock = { player, name: "Bigger and Badder", unlocked: false };
+  Common.api.emitCustomEvent("slayer:has-unlock", unlock);
+  if (!unlock.unlocked) return;
+  player.setAttribute(REFUNDED_ATTRIBUTE, true);
+  Common.api.emitCustomEvent("slayer:grant-points", { player, points: slayer.refundPoints });
+  player.sendMessage(`You are refunded ${slayer.refundPoints} Slayer reward points for Bigger and Badder.`);
+}
+
 module.exports = function attach(api) {
+  api.persistAttribute(REFUNDED_ATTRIBUTE, false);
+  api.onCustomEvent("league:login", refundBiggerAndBadder);
+  api.onCustomEvent("league:relic-unlocked", refundBiggerAndBadder);
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);
   api.onCustomEvent("minigame:points", minigamePoints);

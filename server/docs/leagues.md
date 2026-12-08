@@ -928,8 +928,8 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   shots kept (`ranged:ammo-saving`, so an Ava's device recovers its share of the rest, the
   Wiki's 98%), the same 90% for a ranged weapon's charge (`combat:consume-charge` while the
   player's combat method is ranged: the crystal bow, venator bow, blowpipe scales and
-  chinchompas), and enchanted bolts' chance x2 (`combat:bolt-proc-chance`). Not done: a bow of
-  Faerdhinen's charges, which this server does not model.
+  chinchompas), and enchanted bolts' chance x2 (`combat:bolt-proc-chance`). The Bow of Faerdhinen's charge goes through the same
+  question (it is a crystal weapon).
 - **Brawler's Resolve** (tier 4): melee speed halved the same way, melee accuracy x1.5, every
   defence x1.5 (the melee defence modifier, whose effective level the ranged roll shares too, and
   the magic one), a landed melee hit has a 10% chance to deal double damage
@@ -1197,8 +1197,8 @@ Animal Wrangler's Hunter and cooking ones) do not.
   requirement, the Wiki says only "based on" it) and six rolls in all on its normal monster's table (the Wiki's "six rolls", a kill total: what the superior's own table already rolls counts, three for a superior whose page says rolls=3, so the relic adds 3 there and 5 elsewhere);
   a quarter spawn bloodthirsty (a message of ours says so): nine rolls in all, a clue scroll for sure when
   its table has one (the rarest the player can take now, by its chance), three times the unique chance and a roll on the bloodthirsty
-  table (Wiki, Bloodthirsty Nechryarch). Not here: the expeditious bracelet (not in this server);
-  the variants' stronger stats, names and icon (no NPCs of their own in this cache).
+  table (Wiki, Bloodthirsty Nechryarch). The expeditious bracelet and the bracelet of slaughter (`slayer:bracelet`) are covered.
+  Not here: the variants' stronger stats, names and icon (no NPCs of their own in this cache).
 - **Slayer Master** (Raging Echoes tier 5): every Slayer monster counts as on task
   (`slayer:always-on-task`; a monster some task counts, not one only a boss task gives): its Slayer
   XP, its superior (with Bigger and Badder), the slayer helmet's bonus and every "on task" check,
@@ -1439,7 +1439,9 @@ Tier 1 counts once the character chose its first relic.
   sets `freeTasks` 0 and x5 the points; every master's, Mortimer's and Krystilia's included, the
   Wiki naming none) and `slayer:superior-spawn { player, npc, unlocked, chance }` on a task kill
   (the league unlocks Bigger and Badder and makes the chance 1 in 50; the Slayer rewards'
-  toggle-off still holds; a better chance from elsewhere stands).
+  toggle-off still holds; a better chance from elsewhere stands). Trailblazer Reloaded only: a character that bought Bigger and Badder
+  before the tier is refunded 150 points once, at login or on the unlock (`league:bigger-and-badder-refunded`;
+  Wiki: "If already purchased, 150 slayer reward points are refunded"; the message is ours).
 - **Scroll boxes** (tier 1): ClueCapacity asks `treasure-trails:scroll-boxes { player, unlocked,
   capacity }` and the league answers unlocked with no limit, so every clue drops as a stackable
   box (the Wiki says stackable; live Leagues had no cap) before X Marks the Spot.

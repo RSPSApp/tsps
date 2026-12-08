@@ -892,3 +892,31 @@ test("combo boss drops through the rollers: the Theatre of Blood's avernic defen
   const wand = cox(dp());
   assert.ok(wand.includes(I.KODAI_WAND) && !wand.includes(I.KODAI_INSIGNIA), "Demonic Pacts: the kodai wand");
 });
+
+test("slayer: Bigger and Badder bought before Trailblazer Reloaded tier 4 refunds 150 points once (Wiki, TR relics, tier 4)", () => {
+  let bought = true;
+  const granted = [];
+  const has = (request) => { if (request.name === "Bigger and Badder") request.unlocked = bought; };
+  const grant = (request) => granted.push([request.player.getUsername(), request.points]);
+  custom["slayer:has-unlock"] = [has];
+  custom["slayer:grant-points"] = [grant];
+  try {
+    const tr4 = character("refund4", "league", 4);
+    ask("league:login", { player: tr4 });
+    ask("league:login", { player: tr4 });
+    ask("league:relic-unlocked", { player: tr4 });
+    assert.deepEqual(granted, [["refund4", 150]], "once");
+    const tr3 = character("refund3", "league", 3);
+    ask("league:login", { player: tr3 });
+    assert.equal(granted.length, 1, "tier 3 is below the passive");
+    ask("league:login", { player: character("refundre", "league", 4, ECHOES) });
+    ask("league:login", { player: character("refundmain", "main") });
+    assert.equal(granted.length, 1, "Raging Echoes gets it free with no refund; a main character none");
+    bought = false;
+    ask("league:login", { player: character("refundnone", "league", 4) });
+    assert.equal(granted.length, 1, "nothing bought, nothing refunded");
+  } finally {
+    delete custom["slayer:has-unlock"];
+    delete custom["slayer:grant-points"];
+  }
+});

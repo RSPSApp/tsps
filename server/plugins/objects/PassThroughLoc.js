@@ -19,8 +19,13 @@
  */
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
 
-/** The actionless blocker the captured doors hold their doorway with. */
-const OPEN_DOORWAY = 38848;
+/** The actionless blocker the captured doors hold their doorway with (cache gameval `inviswall`). */
+const OPEN_DOORWAY = "inviswall";
+
+/** The blocker's loc id, from the cache; 38848 is the same loc when the cache names it. */
+function doorwayId(core) {
+  return core.CacheDefinitions.getLocId(OPEN_DOORWAY) ?? 38848;
+}
 /** The tile past the edge a wall loc blocks, by face (0 west, 1 north, 2 east, 3 south). */
 const PAST_EDGE = Object.freeze([[-1, 0], [0, 1], [1, 0], [0, -1]]);
 
@@ -55,7 +60,7 @@ function openPlace(core, object, openId, { doorway = true } = {}) {
   let blocker = null;
   let leaf;
   if (doorway) {
-    blocker = new core.GameObject(OPEN_DOORWAY, at.clone(), 0, face, null);
+    blocker = new core.GameObject(doorwayId(core), at.clone(), 0, face, null);
     const [dx, dy] = PAST_EDGE[face];
     leaf = new core.GameObject(
       openId,
@@ -105,4 +110,4 @@ function walk(api, player, steps) {
   return ObstacleRunner.run({ player }, steps);
 }
 
-module.exports = { crossingDestination, openPlace, passThrough, walk, OPEN_DOORWAY };
+module.exports = { crossingDestination, openPlace, passThrough, walk };

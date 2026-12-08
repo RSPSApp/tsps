@@ -216,6 +216,25 @@ test("a bystander is neither moved nor able to follow the opener through the hel
   assert.ok(at(second.player)[1] !== 3360, "the held doorway blocks the crossing while it is open");
 });
 
+test("a second click on the same tick does not open the door twice or walk the player twice", () => {
+  const { player } = actor(3108, 3352, 0);
+  click(player, O.LARGE_DOOR_L, 3108, 3353);
+  click(player, O.LARGE_DOOR_L, 3108, 3353);
+  assert.ok(until(() => at(player)[1] === 3354), "the player still crosses once");
+  assert.deepEqual(at(player), [3108, 3354, 0]);
+  tick(2);
+  assert.ok(has(idsAt(3108, 3353, 0), O.LARGE_DOOR_L), "the door is back");
+});
+
+test("dying mid-crossing still puts the door back", () => {
+  const { player } = actor(3108, 3352, 0);
+  click(player, O.LARGE_DOOR_L, 3108, 3353);
+  assert.ok(until(() => has(idsAt(3108, 3353, 0), INVISWALL)), "the door is open");
+  player.setHitpoints(0);
+  tick(4);
+  assert.ok(has(idsAt(3108, 3353, 0), O.LARGE_DOOR_L), "the closed door is back after death");
+});
+
 test("logging out mid-crossing leaves the door closed again", () => {
   const { player } = actor(3108, 3352, 0);
   click(player, O.LARGE_DOOR_L, 3108, 3353);

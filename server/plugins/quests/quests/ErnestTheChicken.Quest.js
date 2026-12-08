@@ -51,15 +51,26 @@ module.exports = function registerErnestTheChickenQuest(api) {
   const MANOR_ENTRANCE_DOORS = [ObjectIdentifiers.LARGE_DOOR_5, ObjectIdentifiers.LARGE_DOOR_6];
   const MANOR_EXIT_DOOR = ObjectIdentifiers.DOOR_15;
   /**
-   * The open leaves of the manor's doors (cache-derived: gameval `haunteddoorl_inactive` etc.,
-   * the same model as the closed loc and the swing the closet capture shows for 11445).
+   * The open leaves of the manor's doors by their cache gamevals (the actionless loc with the
+   * same model: `draynorpanelleddoor_inactive` is the leaf the closet capture shows), filled on
+   * first use because the tables need the core cache.
    */
-  const MANOR_DOOR_LEAVES = new Map([
-    [CLOSET_DOOR, 11445], // draynorpanelleddoor_inactive, captured for the closet (106205 [12159])
-    [ObjectIdentifiers.LARGE_DOOR_5, 11446], // haunteddoorl_inactive
-    [ObjectIdentifiers.LARGE_DOOR_6, 11447], // haunteddoorr_inactive
-    [MANOR_EXIT_DOOR, 11448], // hauntedbackdoor_inactive
-  ]);
+  const MANOR_DOOR_LEAVES = new Map();
+  const MANOR_DOOR_LEAF_NAMES = [
+    [CLOSET_DOOR, "draynorpanelleddoor_inactive"], // captured for the closet (106205 [12159])
+    [ObjectIdentifiers.LARGE_DOOR_5, "haunteddoorl_inactive"],
+    [ObjectIdentifiers.LARGE_DOOR_6, "haunteddoorr_inactive"],
+    [MANOR_EXIT_DOOR, "hauntedbackdoor_inactive"],
+  ];
+  function manorDoorLeaves() {
+    if (MANOR_DOOR_LEAVES.size === 0) {
+      for (const [door, name] of MANOR_DOOR_LEAF_NAMES) {
+        const leaf = api.core.CacheDefinitions.getLocId(name);
+        if (leaf != null) MANOR_DOOR_LEAVES.set(door, leaf);
+      }
+    }
+    return MANOR_DOOR_LEAVES;
+  }
   const LADDER_UP = ObjectIdentifiers.LADDER_5;
   const LADDER_DOWN = ObjectIdentifiers.LADDER_6;
   const BOOKCASES = [ObjectIdentifiers.BOOKCASE, ObjectIdentifiers.BOOKCASE_2];
@@ -284,7 +295,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
    */
   function passThrough(player, object, objectId, location) {
     const loc = doorObject(object, objectId, location);
-    const openId = MANOR_DOOR_LEAVES.get(objectId);
+    const openId = manorDoorLeaves().get(objectId);
     if (!loc || openId == null) return false;
     return PassThroughLoc.passThrough(api, { player, object: loc, openId });
   }

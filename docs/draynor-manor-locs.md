@@ -51,7 +51,8 @@ A wall loc's leaf stands one tile past the edge the closed loc blocks, turned a 
 
 - No capture shows the front doors', back door's or whistle-room door's leaf positions: they use
   the closet's captured swing pattern (`face + 1`, leaf on the far tile) and the cache's own
-  `_inactive` leaves. The door sounds for those three are left to the generic door sound.
+  `_inactive` leaves. No capture shows their sounds either, so they play none (the closet's
+  captured 2419/58 remain).
 - No source quotes the empty wardrobe's Search line, so Search on the empty wardrobe does nothing
   rather than inventing a message.
 - The 2025 Halloween possessed chairs that follow players around the manor are event-only content

@@ -15,11 +15,13 @@ const ATTR_WAVE = "tzhaar:fight-cave-wave";
 const ATTR_ROTATION = "tzhaar:fight-cave-rotation";
 // Set on Jad's killing hit until the run is paid: a save in between (a restart, a dropped connection) resumes the win
 // at login instead of wave 63, so the kill is counted once and the cape not lost. JAD_FALLING until his death
-// animation starts (his kill count with it), JAD_DYING until his death event has run (the Slayer credit, his drops
-// and the pet roll), JAD_DEAD after.
+// animation starts, JAD_CREDITED once his kill is counted and credited with it, until his death event has run (his
+// drops and the pet roll), JAD_DEAD after. JAD_DYING is only in saves from before the early credit (#7517): the kill
+// counted at the killing hit, the Slayer credit still to come at his death event.
 const ATTR_WON = "tzhaar:fight-cave-won";
 const JAD_FALLING = "falling";
 const JAD_DYING = "dying";
+const JAD_CREDITED = "credited";
 const JAD_DEAD = "dead";
 /** Saved with the win: Jad's kill was on a Slayer task, credited as he fell, for his pet roll at his death event. */
 const ATTR_JAD_ON_TASK = "tzhaar:fight-cave-jad-on-task";
@@ -437,7 +439,8 @@ function jadFalls(player, session, cycle) {
   // Recorded (rev 243, tick 3187, and 13 kills in other recordings): the kill count line comes with his death
   // animation, a tick after the killing hit when he stood still, later when he had just stepped.
   if (cycle === session.jadAnimationAt) {
-    if (player.getAttribute(ATTR_WON) === JAD_FALLING) player.setAttribute(ATTR_WON, JAD_DYING);
+    const won = player.getAttribute(ATTR_WON);
+    if (won === JAD_FALLING || won === JAD_DYING) player.setAttribute(ATTR_WON, JAD_CREDITED);
     creditJad(player, session);
     CombatAchievements.jadKilled(player);
   }
@@ -713,7 +716,7 @@ const pendingWins = new WeakSet();
 
 function hasSavedWin(player) {
   const won = player.getAttribute(ATTR_WON);
-  return (won === JAD_FALLING || won === JAD_DYING || won === JAD_DEAD) && inCave(player);
+  return (won === JAD_FALLING || won === JAD_DYING || won === JAD_CREDITED || won === JAD_DEAD) && inCave(player);
 }
 
 function hasSavedRun(player) {
@@ -736,8 +739,11 @@ function resumeRun({ player }) {
     session.jad = spawn(session, player, core.NpcIdentifiers.TZTOK_JAD, jadSpawn(session.rotation), false);
     session.jadFallsAgain = true;
     // Saved before his death animation, the kill is counted and credited when he falls again; after it, both were
-    // saved, so his death event this time gives no second Slayer credit.
-    if (player.getAttribute(ATTR_WON) === JAD_DYING) {
+    // saved, so his death event this time gives no second Slayer credit. An older save in his death animation
+    // (JAD_DYING) has the kill counted but not yet credited: the credit comes as he falls again.
+    const won = player.getAttribute(ATTR_WON);
+    if (won === JAD_DYING) CombatAchievements.killCounted(player);
+    if (won === JAD_CREDITED) {
       CombatAchievements.killCounted(player);
       session.jadCredited = true;
       if (player.getAttribute(ATTR_JAD_ON_TASK) === true) onTaskJads.add(session.jad);

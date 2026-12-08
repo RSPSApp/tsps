@@ -127,9 +127,10 @@ contradict often enough to change.
   3187: the task's count, "You are granted an extra reward of 25k Slayer XP for slaying TzTok-Jad." and the
   experience, before the kill count line), through `slayer:credit-kill`, so his death event gives no second one. His
   drops and pet roll come from his death event, as his death animation ends, so the win waits for it. The win is
-  saved from the killing hit (`tzhaar:fight-cave-won`: `falling`, `dying` once the kill is counted and credited with
+  saved from the killing hit (`tzhaar:fight-cave-won`: `falling`, `credited` once the kill is counted and credited with
   his death animation, then `dead` after his death event; `tzhaar:fight-cave-jad-on-task` keeps the pet's on-task
-  chance, the task being done by then): a save before the exit (a server restart, a dropped connection) comes back at
+  chance, the task being done by then; `dying`, from saves made before this credit moved, has the kill counted
+  but not credited, so the credit comes when he falls again): a save before the exit (a server restart, a dropped connection) comes back at
   the next login, behind no welcome screen, instead of wave 63 again, and the kill is counted and credited once.
   Saved after his death event, the win is paid at login; saved before it, the player is back in the cave and Jad
   falls again, killed by them, for the death event (the pet roll) that never came, and the kill line and credit if

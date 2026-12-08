@@ -42,7 +42,7 @@ after(() => {
 });
 
 /** A player resuming a run at this wave, through the plugin's own login hook. */
-function resume(t, wave) {
+function resume(t, wave, saved = {}) {
   const channel = {
     kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
     close() {}, onData() {}, onError() {}, onClose() {},
@@ -55,6 +55,7 @@ function resume(t, wave) {
   p.setLocation(new core.Location(2400, 5088, 0));
   p.setAttribute(ATTR_WAVE, wave);
   p.setAttribute(ATTR_ROTATION, 0);
+  for (const [name, value] of Object.entries(saved)) p.setAttribute(name, value);
   const c = new ClientConnection(channel);
   c.player = p;
   // The run's resume, and the resurrection's "used today" varbit.
@@ -449,8 +450,8 @@ test("a Jad task: credited as his death animation starts; a win saved before his
   jad.setHitpoints(0);
   tick(f, 1);
   assert.equal(State.varp(f.p, "slayer_count"), 1, "not credited on the killing hit");
-  for (let i = 0; i < 5 && f.p.getAttribute("tzhaar:fight-cave-won") !== "dying"; i++) tick(f, 1);
-  assert.equal(f.p.getAttribute("tzhaar:fight-cave-won"), "dying", "control: won, his death animation started");
+  for (let i = 0; i < 5 && f.p.getAttribute("tzhaar:fight-cave-won") !== "credited"; i++) tick(f, 1);
+  assert.equal(f.p.getAttribute("tzhaar:fight-cave-won"), "credited", "control: won, his death animation started");
   assert.equal(State.varp(f.p, "slayer_count"), 0, "the task done with his death animation");
   assert.equal(seen.filter(([name, who]) => name === "slayer:task-completed" && who === f.p).length, 1, "completed");
   assert.equal(f.p.getSkillManager().getExperience(core.Skill.SLAYER), 25250, "the Wiki's Slayer XP");
@@ -461,7 +462,7 @@ test("a Jad task: credited as his death animation starts; a win saved before his
   assert.equal(done(), false, "the task's end told a tick later (recorded, tick 3188)");
   tick(f, 1);
   assert.equal(done(), true, "then");
-  assert.equal(f.p.getAttribute("tzhaar:fight-cave-won"), "dying", "control: his death event still to come");
+  assert.equal(f.p.getAttribute("tzhaar:fight-cave-won"), "credited", "control: his death event still to come");
   const saved = PlayerSave.fromPlayer(f.p);
   const channel = {
     kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
@@ -504,6 +505,43 @@ test("a Jad task: credited as his death animation starts; a win saved before his
   const pets = seen.filter(([name, who]) => name === "pet" && who === back).map(([, , doubled]) => doubled);
   assert.deepEqual(pets, [true], "the pet rolled at the on-task chance, the task done before the save");
   assert.equal(back.getAttribute("tzhaar:fight-cave-won"), false);
+});
+
+// #7538 review: a save from before the early credit (#7517), in Jad's death animation, had his kill counted on the
+// killing hit and his Slayer credit still to come from his death event. Loaded here, he falls again and the credit
+// comes with that death animation, the kill not counted again, and his death event gives no second one.
+test("an older save in Jad's death animation, kill counted but not credited, gets the credit once when he falls again", (t) => {
+  const State = require("../plugins/skills/slayer/State.Slayer");
+  const f = resume(t, 63, { "tzhaar:fight-cave-won": "dying" });
+  State.update(f.p, { slayer_master: 5 }, { slayer_target: 97, slayer_count: 1, slayer_count_original: 1 });
+  const seen = [];
+  const listen = (name, what) => {
+    const handlers = PM.customEventHooks.get(name);
+    const hook = { ...handlers[0], handler: (event) => seen.push(what(event)) };
+    handlers.push(hook);
+    t.after(() => handlers.splice(handlers.indexOf(hook), 1));
+  };
+  listen("slayer:task-completed", (event) => ["completed", event.player]);
+  listen("npc-drops:tertiary-chance", (event) => ["pet", event.player, event.rules.some((rule) => rule.multiplier === 2)]);
+  const messages = [];
+  const sender = f.p.getPacketSender();
+  const send = sender.sendMessage.bind(sender);
+  sender.sendMessage = (text, ...rest) => { messages.push(String(text)); return send(text, ...rest); };
+  const removeGone = () => { for (const npc of core.World.getRemoveNPCQueue().splice(0)) core.World.getNpcs().remove(npc); };
+  for (let i = 0; i < 5 && f.p.getAttribute("tzhaar:fight-cave-won") === "dying"; i++) tick(f, 1);
+  assert.equal(f.p.getAttribute("tzhaar:fight-cave-won"), "credited", "credited as his death animation starts");
+  assert.equal(State.varp(f.p, "slayer_count"), 0, "the task's count");
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.SLAYER), 25250, "the Wiki's Slayer XP");
+  assert.ok(messages.includes("You are granted an extra reward of 25k Slayer XP for slaying TzTok-Jad."), `${messages}`);
+  assert.ok(!messages.some((m) => m.startsWith("Your TzTok-Jad kill count is")), "the kill already counted");
+  for (let i = 0; i < 20 && f.p.getAttribute(ATTR_WAVE) != null; i++) { tick(f, 1); removeGone(); }
+  assert.equal(f.p.getAttribute(ATTR_WAVE), null, "the run paid");
+  assert.ok(f.p.getInventory().contains(core.ItemIdentifiers.FIRE_CAPE), "the Fire cape");
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.SLAYER), 25250, "no second credit from his death event");
+  assert.equal(seen.filter(([name, who]) => name === "completed" && who === f.p).length, 1, "completed once");
+  assert.equal(messages.filter((m) => m.includes("25k Slayer XP")).length, 1, "its line once");
+  assert.deepEqual(seen.filter(([name, who]) => name === "pet" && who === f.p).map(([, , doubled]) => doubled), [true],
+    "the pet at the on-task chance");
 });
 
 // #7517 follow-up: a win keeps a Jad task. His death event credits the kill and a task of 2 or 3 Jads (Wiki: TzTok-Jad,

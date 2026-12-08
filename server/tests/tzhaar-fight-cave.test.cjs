@@ -615,7 +615,7 @@ test('Jad down: the win is saved with his kill; a save in his death animation re
   step();
   assert.equal(kills().length, 1, 'control: the kill counted with his death animation');
   assert.equal(credits(player).length, 1, 'credited with it (recorded, rev 243, tick 3187)');
-  assert.equal(player.attributes['tzhaar:fight-cave-won'], 'dying', 'his death to come');
+  assert.equal(player.attributes['tzhaar:fight-cave-won'], 'credited', 'his death to come');
   hooks.leave({ player });
   assert.equal(player.inventory.length, 0, 'the exit in his death animation waits for it');
   assert.notEqual(player.getLocation().getX(), 2438, 'still in the cave');
@@ -721,9 +721,33 @@ test('a win saved between the killing hit and his death animation counts the kil
   assert.equal(kills().length, 1, 'counted with his death animation');
   assert.equal(credits(back).length, 1, 'and credited');
   assert.equal(credits(back)[0][1].credited, undefined);
-  assert.equal(back.attributes['tzhaar:fight-cave-won'], 'dying');
+  assert.equal(back.attributes['tzhaar:fight-cave-won'], 'credited');
   step(back);
   assert.equal(kills().length, 1, 'once');
+});
+
+// #7538 review: main before this change wrote 'dying' on the killing hit with the kill counted and left the Slayer
+// credit to his death event. Such a save gets its credit when he falls again; a save in the new 'credited' state does
+// not (the first test).
+test("an older save in Jad's death animation, counted but not credited, is credited when he falls again", (t) => {
+  const { jads, step } = jadUp(t);
+  const back = fakePlayer();
+  Object.assign(back.attributes, { 'tzhaar:fight-cave-wave': 63, 'tzhaar:fight-cave-won': 'dying' });
+  back.moveTo(loc(2400, 5088));
+  hooks.login({ player: back });
+  for (const handler of hooks.custom['player:bootstrap-complete']) handler({ player: back });
+  assert.equal(credits(back).length, 0, 'not marked as credited at login');
+  step(back);
+  const again = jads()[1];
+  assert.equal(again?.getHitpoints(), 0, 'Jad is back and falls');
+  step(back);
+  assert.deepEqual(credits(back).map(([, event]) => [event.npc, event.credited]), [[again, undefined]],
+    'credited with his death animation');
+  assert.equal(kills().length, 0, 'the kill not counted again');
+  assert.equal(back.attributes['tzhaar:fight-cave-won'], 'credited');
+  hooks.npcDeath({ npc: again, killer: back });
+  assert.equal(back.attributes['tzhaar:fight-cave-won'], 'dead');
+  assert.equal(credits(back).length, 1, 'once');
 });
 
 test("Jad's Slayer experience is the Wiki's 25,250, with the recorded line", () => {

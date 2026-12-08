@@ -2,10 +2,10 @@
 quest: Demon Slayer
 key: demon_slayer
 status: passed-with-issues
-tested: 2026-12-07
+tested: 2026-12-08
 tester: agent
 model: claude-opus-5-5
-commit: acc3c3b112
+commit: b5c5b72239
 cache: osrs-241_2026-10-20
 start: fresh
 travel: travel_to
@@ -23,7 +23,8 @@ Remaining gaps are listed under Findings.
 - **fixed** Captain Rovin's first menu had five options and his last read "Aris said..."; live: three, "Erm I forgot." and the ale delivery a step later, and "Fortune-teller Aris said...".
 - **fixed** Sir Prysin's key lay as a ground item at (3227,9898); live takes it from the mud, loc 17431 at (3225,9897), with an item box and sound 2582 (six captures).
 - **fixed** Side tabs stayed open during the vision and the summoning; live closes them and reopens them as each ends.
-- **fixed** The ending lacked "You scurry away from the enraged dark wizards having defeated the demon." and its quick fade (105929 23264-23267). A logout after the banishment now still completes the quest.
+- **fixed** The ending lacked "You scurry away from the enraged dark wizards having defeated the demon." and its quick fade, and left the player in the circle at (3226,3368); live moves them to (3212,3373) and sets the quest varbit on the Continue tick (105929 23264-23267, and the other rev 240-242 runs). The quest points come with the stage, three ticks before live's.
+- **fixed** A logout during the vortex or the last box lost the fight, and closing the last box without Continue left the player held at stage 29 until a relog. Both now finish the quest.
 - **fixed** `travel_to` reaches Traiborn in the Wizards' Tower without help now (planner change on main).
 - **open** Boxes don't send the chat mirror the captures show: combat warning, key and sword hand-overs, "The wizards cast...", "Delrith is sucked...", "...back into the dark dimension...". Shared dialogue code.
 - **fixed** The start and completion quest links follow the player's chatbox background (varbit 4608):
@@ -31,6 +32,7 @@ Remaining gaps are listed under Findings.
   `rsprox_transcripts/227/01723.txt:224` prints `[varbit] id=chatbox_transparency (4608), old=0, new=1` and the start link
   is `0ab0ff` at `:227782`; `227/01843.txt:954` with the completion link at `:184949`; `226/01694.txt` (4608 never set)
   carries `081190`. `tests/quest-chat-link-colour.test.cjs`.
+- **open** Since the Wiki's 3 November 2026 change Aris gives two antique lamps after the quest; nothing gives them yet (`quest-lamps:give` is never sent for Demon Slayer).
 - **open** The vision and the fight run in private areas on the real map, where live builds an instance.
 - **open** Possibly the Doorways music unlock overrides Delrith's song at the vision's start, from reading the code. Songs and jingles can't be read over MCP, so jingle 152, song return and the scroll's text weren't verified.
 - **open** Unproven: the 100-tick weakened timeout (41 ticks passed in the capture), "There is no reason to pour water there." (no source, kept for an existing test), Silverlight doubling damage on Delrith. Table 17454 at tick 10225 isn't played.
@@ -39,6 +41,13 @@ Remaining gaps are listed under Findings.
 - **fixed** Against rsprox 1723 and 1843: combat warning box, coin leaving after "Okay, here you go.", vision fades and timing, stage 2 after the Traiborn line, item boxes for keys and sword, Traiborn's wardrobe ritual, Prysin's walk and case scene, table order and sounds, "Arise" overheads, Denath's exit, wizard kill varbit 2572, spoken words held 3 ticks, 16-tick vortex with Continue on the second box, jingle 152, chat-head animations.
 
 ## Runs
+
+### 2026-12-08 · agent · claude-opus-5-5 · ending recheck
+
+- **Fixture, not a play:** `::master`, Silverlight, `::quest demon_slayer 29`, then `travel_to` into the circle; a first wrong incantation set the order and a relog sent it.
+- **Continue on the last box:** on that tick (3212,3373), varbit 2561 3, out of the scene, movement held; the scurry message 2 ticks later, the completion line a tick after, then the scroll. Matches 105929.
+- **Closing the last box instead:** the same ending a tick later. **Logging out on the last box:** back at stage 30 on login.
+- **Not checked in game:** the sewer key's new named registration (unit test only).
 
 ### 2026-12-07 · agent · claude-opus-5-5
 

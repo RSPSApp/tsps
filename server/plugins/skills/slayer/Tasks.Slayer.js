@@ -658,6 +658,7 @@ function taskOnlyEvent(request) {
 
 function npcKilled({ killer, npc, npcId }) {
   if (!killer?.isPlayer?.() || !npc) return;
+  if (creditedEarly.delete(npc)) return;
   const player = killer;
   const task = current(player);
   const killed = killedAs(npc, npcId);
@@ -688,6 +689,21 @@ function npcKilled({ killer, npc, npcId }) {
   complete(player, task);
 }
 
+/** NPCs whose kill was credited before their death event ("slayer:credit-kill"): the death event leaves them. */
+const creditedEarly = new WeakSet();
+
+/**
+ * "slayer:credit-kill" { player, npc, npcId?, credited? }: credits `player` with the kill of `npc` now, for content
+ * whose kill counts before the death event ends (TzTok-Jad's, as his death animation starts, recorded). Its death
+ * event then gives no second credit. `credited: true` only marks it, for a kill already credited before a save
+ * (the fight resumed at login).
+ */
+function creditKillEvent({ player, npc, npcId, credited = false }) {
+  if (!player || !npc || creditedEarly.has(npc)) return;
+  if (!credited) npcKilled({ killer: player, npc, npcId });
+  creditedEarly.add(npc);
+}
+
 /** How many kills a counted kill of this NPC is worth: an unlock's (slayer-masters.json `unlockKills`), else 1. */
 function unlockKills(player, npc) {
   const name = npcName(npc);
@@ -710,10 +726,27 @@ function offTaskKill(player, npc, killed = killedAs(npc)) {
   if (xp > 0) player.getSkillManager().addExperiences(core.Skill.SLAYER, xp);
 }
 
+/**
+ * A task's end is told a tick after its count reaches 0 (recorded: the Abyssal Sire, the count on tick 525 and the
+ * lines on 526; TzTok-Jad, 3187 and 3188). The varps change at once.
+ */
+function tellNextTick(player, text) {
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() {
+      super(1, player, false);
+    }
+
+    execute() {
+      this.stop();
+      player.sendMessage(text);
+    }
+  })());
+}
+
 function complete(player, task) {
   const master = Data.get().masters.get(task.masterId);
   const xp = Math.floor(Number(player.getAttribute(TASK_XP_ATTRIBUTE)) || 0);
-  player.sendMessage(fill(COMPLETE, { amount: killedAmount(task), name: task.task?.displayName ?? "", xp: xp.toLocaleString("en-US") }));
+  tellNextTick(player, fill(COMPLETE, { amount: killedAmount(task), name: task.task?.displayName ?? "", xp: xp.toLocaleString("en-US") }));
   clear(player);
   // "slayer:task-completed" { player, master }: a task done (a league's "Complete 1 Slayer task").
   api.emitCustomEvent("slayer:task-completed", { player, master: task.masterId });
@@ -726,19 +759,19 @@ function complete(player, task) {
   State.setVarbit(player, streakVarbit, streak);
   const base = basePoints(player, master);
   if (base === NO_POINTS) {
-    player.sendMessage(fill(NO_POINTS_MASTER, { streak }));
+    tellNextTick(player, fill(NO_POINTS_MASTER, { streak }));
     return;
   }
   const reward = taskReward(player, task.masterId);
   if (streak <= reward.freeTasks) {
-    player.sendMessage(fill(FREE_TASK, { streak, tasks: streak === 1 ? "task" : "tasks", more: reward.freeTasks + 1 - streak }));
+    tellNextTick(player, fill(FREE_TASK, { streak, tasks: streak === 1 ? "task" : "tasks", more: reward.freeTasks + 1 - streak }));
     return;
   }
   // Whole points, as the message shows them: a multiplier may be fractional (a league fragment's +10%).
   const points = Math.floor(base * multiplier(streak) * reward.multiplier);
   grantPoints(player, points);
   taskPointsEarned(player, points);
-  player.sendMessage(fill(POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
+  tellNextTick(player, fill(POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
 }
 
 /**
@@ -767,13 +800,13 @@ function completeMortimer(player, taskModifier) {
   const streak = State.varp(player, "slayer_mortimer_tasks_completed") + 1;
   State.setVarp(player, "slayer_mortimer_tasks_completed", streak);
   if (taskModifier?.id !== MODIFIER.POINTS) {
-    player.sendMessage(fill(MORTIMER_NO_POINTS, { streak }));
+    tellNextTick(player, fill(MORTIMER_NO_POINTS, { streak }));
     return;
   }
   const points = Math.floor(taskModifier.value * taskReward(player, MORTIMER).multiplier);
   grantPoints(player, points);
   taskPointsEarned(player, points);
-  player.sendMessage(fill(MORTIMER_POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
+  tellNextTick(player, fill(MORTIMER_POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
 }
 
 /**
@@ -870,6 +903,7 @@ function attach(pluginApi) {
   pluginApi.onCustomEvent("slayer:has-unlock", hasUnlockEvent);
   pluginApi.onCustomEvent("npc-drops:tertiary-chance", clueChance);
   pluginApi.onCustomEvent("slayer:leave-task-area", leaveTaskAreaEvent);
+  pluginApi.onCustomEvent("slayer:credit-kill", creditKillEvent);
 }
 
 module.exports = {

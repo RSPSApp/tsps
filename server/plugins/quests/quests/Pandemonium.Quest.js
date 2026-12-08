@@ -722,7 +722,7 @@ module.exports = function registerPandemoniumQuest(api) {
    * The wreck (loc 58208 at 3031,3035). The crew call the stop on the first tick the boat's tile
    * is within 14 tiles of it, square, from any side; live switches the HUD back once it is 15 out
    * (rsprox captures: rev 242 local 1001900, 1001910, 1001955, 1001993, 1002134, 1002185 and
-   * 1002482 approach from the north at y 3049; rev 235 3651 from the east at x 3044, tick 577,
+   * 1002482 approach from the north and are called on the first tick at y <= 3049; rev 235 3651 from the east at x 3044, tick 577,
    * and clips the corner for one tick at 3045,3048, ticks 511-512).
    */
   const WRECK_TILE = { x: 3031, y: 3035 };
@@ -854,7 +854,8 @@ module.exports = function registerPandemoniumQuest(api) {
   /**
    * A heading reminder is due 35 ticks after the last one, or after the crew's reply to a trim; it
    * waits out a gust and comes just after the lull (rev 242: 35 after the helm line, then 57-60,
-   * 1-4 ticks after each lull; 1002482's reply at 3260 pushed it past the stop call at 3293).
+   * 1-4 ticks after each lull; 1002482's reply at 3260 pushed it past the stop call at 3293.
+   * Rev 235 3651 t519 and 3448 t744 instead gave a heading during the boost; rev 242 is followed).
    */
   const HEADING_REPEAT_TICKS = 35;
   /** Ours: live's gap after a lull was 1 to 4 ticks; two is the middle of that. */

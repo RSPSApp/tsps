@@ -34,6 +34,8 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **fixed** The crew only recognised the wreck inside a fixed box north-west of it. They only ever
   said "south", and went quiet south of y 3140. So a boat that came in from the east or overshot
   got no call and no directions, and stopping there didn't arrive.
+- **open** Rev 235 gave a heading line during the boost after a trim (3651 t519, 3448 t744). Ours
+  follows rev 242 1002482, where the reply restarted the wait; no other rev 242 trim was recorded.
 - **open** Rec 3651 tick 511: live showed the stop step without a crew line, two ticks after the
   crew's trim reply. Whether a recent line holds the call back isn't known; ours always calls it.
 
@@ -82,6 +84,8 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
     the boat to 3030,3036 (all 14 captured lines fit: south, south west, west, north west). A gust
     holds the reminder until 1-4 ticks after the lull (rev 242: 35, then 57-60 ticks). The crew's
     reply to a trim restarts the wait (1002482: reply 3260, then only the stop call at 3293).
+    That rule is fitted to the only rev 242 trim. Rev 235 differs: 3651 t519 and 3448 t744 gave
+    the heading during the boost, 10-13 ticks after the reply.
   - gust: "...! The sails need trimming! Don't miss out on that wind!" / "The wind's picked up,
     ...! You'll need to trim the sails!" / "You need to trim the sails, ...! We need to catch that
     wind!"
@@ -89,7 +93,8 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   - stop: "Stop here, ...! This is where we want to be!" / "I think this is it! Let's stop here!"
     / "We're here, ...! Bring us to a stop!". The stop call comes on the first tick the boat's tile
     is within 14 tiles, square, of the wreck (loc 58208 at 3031,3035), from any side. Every rev 242
-    run came from the north and was called at y 3049, never at 3050. Rec 3651 came from the east
+    run came from the north and was called on the first tick at y 3049 or lower (3048 or 3049 at
+    two tiles a tick), never at 3050. Rec 3651 came from the east
     and was called at x 3044 (tick 577). At ticks 511-512 it clipped the corner at 3045,3048: HUD
     step 12, then back to 6 at 3046,3047. Stopping inside that range arrives (stage 12).
 - **Cargo hold**: at stage 28 the client treats facility row 8462 (the raft's cargo hold) as

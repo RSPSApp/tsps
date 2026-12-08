@@ -4222,7 +4222,8 @@ test("sails play live's sequence on the mast and the sail cloth (rsprox: a skiff
   const { sailButtonTransition, sailState } = require("../plugins/skills/sailing/Helm.Sailing");
   const getSpec = BoatManager.getSpec;
   const boat = { deckBaseX: 0, deckBaseY: 0 };
-  BoatManager.getSpec = (b) => (b === boat ? { type: "skiff" } : getSpec.call(BoatManager, b));
+  const skiff = require("../plugins/skills/sailing/SailingContent.Sailing").boatType("skiff");
+  BoatManager.getSpec = (b) => (b === boat ? { type: "skiff", locs: skiff.locs } : getSpec.call(BoatManager, b));
   const sent = [];
   const player = { getLocalPlayers: () => [], getPacketSender: () => ({ sendObjectAnimation: (loc, anim) => sent.push(`${loc.getLocation().getY()}:${anim.getId()}`) }) };
   // Skiff: the mast at y 4 (2x5 anims 13376-13384), the cloth at y 5 (13884-13892).
@@ -4252,6 +4253,37 @@ test("sails play live's sequence on the mast and the sail cloth (rsprox: a skiff
     BoatManager.getSpec = getSpec;
     clearTasks();
   }
+});
+
+test("upgraded masts, sail cloths and helms animate as their own locs (rsprox local 1002399: rosewood raft mast 59536, cotton cloth 29508)", () => {
+  clearTasks();
+  const { animateSails, animateDeckLocs, boatType, isHelm } = require("../plugins/skills/sailing/SailingContent.Sailing");
+  const { specFor, partOptions } = require("../plugins/skills/sailing/BoatParts.Sailing");
+  for (const type of ["raft", "skiff", "sloop"]) {
+    const base = boatType(type);
+    const top = (part) => partOptions(type, part).length - 1;
+    const owned = { type, parts: { hull: 0, keel: 0, sails: top("sails"), helm: top("helm") } };
+    const boat = BoatManager.spawn(1, specFor(owned, base), AT_SEA);
+    const built = BoatManager.getSpec(boat).locs;
+    const sent = [];
+    const player = { getLocalPlayers: () => [], getPacketSender: () => ({ sendObjectAnimation: (loc) => sent.push(loc.getId()) }) };
+    try {
+      const idOf = (locs, flag) => locs.find((loc) => loc[flag]).id;
+      for (const flag of ["sail", "sailCloth", "helm"]) {
+        assert.notEqual(idOf(built, flag), idOf(base.locs, flag), `${type}: the top ${flag} is its own loc`);
+      }
+      animateSails(player, boat, "down", "full", { settle: false });
+      assert.deepEqual(sent.sort(), [idOf(built, "sail"), idOf(built, "sailCloth")].sort(), `${type}: the sails animate on the built mast and cloth`);
+      sent.length = 0;
+      animateDeckLocs(player, boat, isHelm, base.anims.helm.active);
+      assert.deepEqual(sent, [idOf(built, "helm")], `${type}: the helm animates on the built helm`);
+    } finally {
+      BoatManager.dispose(boat);
+      clearTasks();
+    }
+  }
+  const raft = specFor({ type: "raft", parts: { sails: 6, helm: 6 } }, boatType("raft")).locs;
+  assert.deepEqual([raft.find((loc) => loc.sail).id, raft.find((loc) => loc.sailCloth).id], [59536, 29508], "the captured rosewood mast and cotton cloth");
 });
 
 test("each sail step plays its own sound; reversing and stopping a reversal are silent (rsprox, rev 235-238)", () => {

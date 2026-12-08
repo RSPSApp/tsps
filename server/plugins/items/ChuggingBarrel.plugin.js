@@ -705,7 +705,6 @@ function takeFromBank(player, dose, want) {
     }
   }
   for (const tab of dirty) player.getBank(tab).refreshItems();
-  if (dirty.size && player.isSearchingBank?.()) core.Bank.search(player, player.getSearchSyntax());
   return want - left;
 }
 

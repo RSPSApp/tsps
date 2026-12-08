@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 24 · ⚠️ passed with issues: 37 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 63 · untested: 59
+200 quests · ✅ passed: 24 · ⚠️ passed with issues: 34 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 67 · untested: 58
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -46,7 +46,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Death on the Isle](death-on-the-isle/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | [Death Plateau](death-plateau/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
 | [Death to the Dorgeshuun](death-to-the-dorgeshuun/README.md) | untested |  |  |  | 1 |
-| [Defender of Varrock](defender-of-varrock/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 4 |
+| [Defender of Varrock](defender-of-varrock/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 4 |
 | [Demon Slayer](demon-slayer/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 6 |
 | [Desert Treasure I](desert-treasure-i/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 | 2 |
 | [Desert Treasure II - The Fallen Empire](desert-treasure-ii/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 | 14 |
@@ -80,7 +80,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Ghosts Ahoy](ghosts-ahoy/README.md) | ⚠️ passed with issues | 2026-11-12 | agent | claude-opus-5-5 |  |
 | [Goblin Diplomacy](goblin-diplomacy/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  |  |
 | [Grim Tales](grim-tales/README.md) | untested |  |  |  |  |
-| Haunted Mine | untested |  |  |  |  |
+| [Haunted Mine](haunted-mine/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 | 1 |
 | [Hazeel Cult](hazeel-cult/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-opus-5-5 |  |
 | [Heroes' Quest](heroes-quest/README.md) | 🔄 in progress | 2026-12-07 | agent | claude-opus-5-5 | 1 |
 | [His Faithful Servants](his-faithful-servants/README.md) | untested |  |  |  |  |
@@ -162,7 +162,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Corsair Curse](the-corsair-curse/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  | 1 |
 | The Curse of Arrav | untested |  |  |  |  |
 | [The Depths of Despair](the-depths-of-despair/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
-| [The Dig Site](the-dig-site/README.md) | ⚠️ passed with issues | 2026-11-28 | agent | claude-sonnet-5-5 | 3 |
+| [The Dig Site](the-dig-site/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-sonnet-5-5 | 3 |
 | [The Enchanted Key](the-enchanted-key/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-opus-5-5 |  |
 | The Eyes of Glouphrie | untested |  |  |  |  |
 | [The Feud](the-feud/README.md) | untested |  |  |  |  |
@@ -205,7 +205,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Wanted!](wanted/README.md) | untested |  |  |  |  |
 | [Watchtower](watchtower/README.md) | 🔄 in progress | 2026-11-22 | agent | claude-opus-5-5 |  |
 | [Waterfall Quest](waterfall-quest/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
-| [What Lies Below](what-lies-below/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
+| [What Lies Below](what-lies-below/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [While Guthix Sleeps](while-guthix-sleeps/README.md) | untested |  |  |  | 1 |
 | [Witch's House](witchs-house/README.md) | 🔁 needs recheck | 2026-10-30 | agent | claude-haiku-5-5 | 5 |
 | [Witch's Potion](witchs-potion/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 |  |

@@ -30,6 +30,19 @@ Newest first. All are on the change for issue #6215.
 - **open** The curator's reward for the level 3 certificate is not built.
 - **open** The blast has no camera shake or sound, and the trowel dig animation is a stand-in.
 
+## Chemical chest follow-up · 2026-12-08
+
+Issue #7366, item 5: using Doug's chest key on the closed chemical chest now follows the same
+unlock routine as Open. The key is retained; the existing three-minute open timer and Search's
+powder/duplicate guards remain. This follows the [quest guide](https://oldschool.runescape.wiki/w/The_Dig_Site#An_explosive_compound),
+using the existing cache chest IDs and item identifier.
+
+The focused server checks dispatch the actual item-on-object packet against the mapped tent
+chest, then Search it. They cover a wrong or absent key, a key removed during approach, an
+unrelated chest and the existing close/reopen timer. No new full quest run or rendered-client
+check was performed. This fixes only item 5; the other reported items in #7366 remain outside
+this change.
+
 ## Runs
 
 ### 2026-11-28 · agent · claude-sonnet-5-5

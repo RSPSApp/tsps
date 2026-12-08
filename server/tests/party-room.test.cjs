@@ -25,10 +25,14 @@ const { decodeClientPackets } = require('../dist/net/protocol/ClientProtocol');
 let Room;
 let Store;
 let Knights;
+let Npcs;
+let Stairs;
 try {
   Room = require('../plugins/minigames/partyroom/Room.PartyRoom');
   Store = require('../plugins/minigames/partyroom/Store.PartyRoom');
   Knights = require('../plugins/minigames/partyroom/Knights.PartyRoom');
+  Npcs = require('../plugins/minigames/partyroom/Npcs.PartyRoom');
+  Stairs = require('../plugins/minigames/partyroom/Stairs.PartyRoom');
 } catch {
   // The tests below say so, one by one, rather than the file failing to load.
 }
@@ -97,6 +101,7 @@ beforeEach(() => {
 
 function present() {
   assert.ok(Room && Store, 'the Party Room plugin exists');
+  assert.ok(Npcs && Stairs, 'its NPC and staircase modules exist');
 }
 
 function newPlayer(name, at = new core.Location(3053, 3376, 0)) {
@@ -157,6 +162,60 @@ async function pick(player, choice) {
 function ticks(count) {
   for (let i = 0; i < count; i++) core.TaskManager.process();
 }
+
+/** A real party room NPC at its map spawn, added to the world for one test. */
+function spawnNpc(id, x, y, z = 0) {
+  core.RegionManager.loadMapFiles(x, y);
+  const npc = new core.NPC(id, new core.Location(x, y, z));
+  npc.__skipDefaultRespawn = true;
+  assert.equal(core.World.getNpcs().add(npc), true, `npc ${id} added`);
+  return npc;
+}
+
+const removeNpc = (npc) => core.World.getNpcs().remove(npc);
+
+/** Talk-to by packet, as the client sends it, with the NPC in the player's local list. */
+async function talkTo(player, npc) {
+  core.World.updateLocalNpcs(player, [...core.World.getNpcs()]);
+  await send(player, { type: 'npc_option', index: npc.getIndex(), clickType: 1 });
+}
+
+/** One native Continue, without running game ticks (a timed scene must not advance unnoticed). */
+async function advance(player) {
+  const group = player.getPacketSender().getChatboxGroupId();
+  if (group < 0 || !player.getDialogueManager().isActive()) return false;
+  await player.testConnection.dispatch([{ type: 'dialogue_continue', widgetId: (group << 16) | 5, childIndex: 0 }]);
+  player.testConnection.processTurnPackets();
+  await tick();
+  return true;
+}
+
+/** Continue a transcript until its choice prompt is drawn. */
+async function menuOf(player, tries = 15) {
+  for (let i = 0; i < tries; i++) {
+    const pending = core.MultiChatboxPrompt.getPending(player);
+    if (pending) return pending;
+    if (!(await advance(player))) break;
+  }
+  return core.MultiChatboxPrompt.getPending(player);
+}
+
+/** Pick a generated transcript's option by its text, through the real option prompt. */
+async function choose(player, text) {
+  const pending = await menuOf(player);
+  assert.ok(pending, `a menu offering "${text}" is open`);
+  const index = pending.options.indexOf(text);
+  assert.ok(index >= 0, `"${text}" in ${JSON.stringify(pending.options)}`);
+  await nativeChoice(player, index + 1);
+}
+
+/** Continue a transcript to its end (no timed scene is involved). */
+async function finish(player, tries = 15) {
+  for (let i = 0; i < tries && player.getDialogueManager().isActive(); i++) {
+    if (!(await advance(player))) break;
+  }
+}
+
 
 /** The chest's loc, put where RSProx saw it if the map doesn't already have that one. */
 function ensureObject(id, [x, y, z], face = 1) {
@@ -997,3 +1056,234 @@ test('a refused Open leaves the chest shut: no animation, sound or swap', async 
   }
 });
 
+
+// ---------------------------------------------------------------- the room's people and stairs
+
+/** An emote's id and length in ticks, as the cache plays it. */
+function emote(name) {
+  const id = core.CacheDefinitions.getSeqId(name);
+  const lengths = core.CacheDefinitions.getSeq(id)?.frameLengths ?? [];
+  return { id, ticks: Math.max(1, Math.ceil(lengths.reduce((sum, length) => sum + length, 0) / 30)) };
+}
+
+test('Megan sells a beer for 2 coins through her generated transcript', async () => {
+  present();
+  const megan = spawnNpc(core.NpcIdentifiers.MEGAN, 3043, 3373, 1);
+  try {
+    const player = newPlayer('meganbeer', new core.Location(3043, 3374, 1));
+    player.getInventory().adds(COINS, 2);
+    const messages = [];
+    const sendMessage = player.sendMessage.bind(player);
+    player.sendMessage = (text, ...args) => { messages.push(text); return sendMessage(text, ...args); };
+    await talkTo(player, megan);
+    await choose(player, 'One beer please Megan!');
+    await finish(player);
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.BEER), 1, 'the beer is in the bag');
+    assert.equal(player.getInventory().getAmount(COINS), 0, 'the two coins are gone');
+    assert.ok(messages.includes('Megan has given you a beer.'), JSON.stringify(messages));
+  } finally {
+    removeNpc(megan);
+  }
+});
+
+test('Megan keeps the coins when the player has none', async () => {
+  present();
+  const megan = spawnNpc(core.NpcIdentifiers.MEGAN, 3043, 3373, 1);
+  try {
+    const player = newPlayer('meganbroke', new core.Location(3043, 3374, 1));
+    await talkTo(player, megan);
+    await choose(player, 'One beer please Megan!');
+    await finish(player);
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.BEER), 0);
+    assert.equal(player.getInventory().getAmount(COINS), 0);
+  } finally {
+    removeNpc(megan);
+  }
+});
+
+test('Megan keeps the coins when the beer has nowhere to go', async () => {
+  present();
+  const megan = spawnNpc(core.NpcIdentifiers.MEGAN, 3043, 3373, 1);
+  try {
+    const player = newPlayer('meganfull', new core.Location(3043, 3374, 1));
+    for (let slot = 0; slot < 27; slot++) player.getInventory().adds(526, 1); // bones
+    player.getInventory().adds(COINS, 3);
+    assert.equal(player.getInventory().getFreeSlots(), 0, 'the bag is full with coins to spare');
+    const messages = [];
+    const sendMessage = player.sendMessage.bind(player);
+    player.sendMessage = (text, ...args) => { messages.push(text); return sendMessage(text, ...args); };
+    await talkTo(player, megan);
+    await choose(player, 'One beer please Megan!');
+    await finish(player);
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.BEER), 0);
+    assert.equal(player.getInventory().getAmount(COINS), 3, 'the coins are kept');
+    assert.ok(messages.includes('You need a free inventory slot for the beer.'), JSON.stringify(messages));
+    assert.ok(!messages.includes('Megan has given you a beer.'), 'the hand-out line is not printed');
+  } finally {
+    removeNpc(megan);
+  }
+});
+
+test('Megan frees the last coin slot for the beer when it holds exactly two coins', async () => {
+  present();
+  const megan = spawnNpc(core.NpcIdentifiers.MEGAN, 3043, 3373, 1);
+  try {
+    const player = newPlayer('meganlastslot', new core.Location(3043, 3374, 1));
+    for (let slot = 0; slot < 27; slot++) player.getInventory().adds(526, 1);
+    player.getInventory().adds(COINS, 2);
+    assert.equal(player.getInventory().getFreeSlots(), 0, 'the bag is full');
+    await talkTo(player, megan);
+    await choose(player, 'One beer please Megan!');
+    await finish(player);
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.BEER), 1);
+    assert.equal(player.getInventory().getAmount(COINS), 0);
+  } finally {
+    removeNpc(megan);
+  }
+});
+
+test('Lucy sells a beer for 2 coins through her generated transcript', async () => {
+  present();
+  const lucy = spawnNpc(core.NpcIdentifiers.LUCY, 3046, 3383, 1);
+  try {
+    const player = newPlayer('lucybeer', new core.Location(3047, 3383, 1));
+    player.getInventory().adds(COINS, 2);
+    await talkTo(player, lucy);
+    await finish(player);
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.BEER), 1);
+    assert.equal(player.getInventory().getAmount(COINS), 0);
+  } finally {
+    removeNpc(lucy);
+  }
+});
+
+test('Megan dances with the player, then both cheer and bow', async () => {
+  present();
+  const megan = spawnNpc(core.NpcIdentifiers.MEGAN, 3043, 3373, 1);
+  try {
+    const player = newPlayer('megandance', new core.Location(3043, 3374, 1));
+    const dance = emote('emote_dance');
+    const cheer = emote('emote_cheer');
+    const bow = emote('emote_bow');
+    await talkTo(player, megan);
+    await choose(player, 'Can you dance, Megan?');
+    for (let i = 0; i < 4; i++) await advance(player);
+    assert.equal(player.getAnimation().getId(), dance.id, 'the player dances');
+    assert.equal(megan.getAnimation().getId(), dance.id, 'Megan dances too');
+    ticks(dance.ticks);
+    assert.equal(player.getAnimation().getId(), cheer.id, 'then the player cheers');
+    assert.equal(megan.getAnimation().getId(), cheer.id, 'and Megan cheers');
+    ticks(cheer.ticks);
+    assert.equal(player.getAnimation().getId(), bow.id, 'then the player bows');
+    assert.equal(megan.getAnimation().getId(), bow.id, 'and Megan bows');
+    ticks(bow.ticks);
+    assert.equal(player.getDialogueManager().isActive(), false, 'the scene ends the conversation');
+    await talkTo(player, megan);
+    const again = await menuOf(player);
+    assert.ok(again?.options.includes('Can you dance, Megan?'), 'the option is there on a second talk');
+  } finally {
+    removeNpc(megan);
+  }
+});
+
+test('Party Pete dances, cheers and bows for "I wanna party!"', async () => {
+  present();
+  const pete = spawnNpc(core.NpcIdentifiers.PARTY_PETE, 3052, 3373);
+  try {
+    const player = newPlayer('petedance', new core.Location(3052, 3374, 0));
+    const dance = emote('emote_dance');
+    const cheer = emote('emote_cheer');
+    const bow = emote('emote_bow');
+    await talkTo(player, pete);
+    await choose(player, 'I wanna party!');
+    for (let i = 0; i < 3; i++) await advance(player);
+    assert.equal(pete.getAnimation().getId(), dance.id, 'Pete dances');
+    assert.notEqual(player.getAnimation()?.getId(), dance.id, 'the player does not join in');
+    ticks(dance.ticks);
+    assert.equal(pete.getAnimation().getId(), cheer.id, 'then Pete cheers');
+    ticks(cheer.ticks);
+    assert.equal(pete.getAnimation().getId(), bow.id, 'and Pete bows');
+    ticks(bow.ticks);
+    assert.equal(player.getDialogueManager().isActive(), false, 'the scene ends the conversation');
+  } finally {
+    removeNpc(pete);
+  }
+});
+
+test('the city barmaids offer the party room line only while the chest holds a party', async () => {
+  present();
+  const emily = spawnNpc(core.NpcIdentifiers.EMILY, 2954, 3373);
+  const option = "What's this about the party room?";
+  try {
+    const player = newPlayer('emilyparty', new core.Location(2956, 3374, 0));
+    // One empty glass opens Emily's wider menu: buy-back and the party-room line.
+    player.getInventory().adds(core.ItemIdentifiers.BEER_GLASS, 1);
+    seed([]);
+    await talkTo(player, emily);
+    const empty = await menuOf(player);
+    assert.ok(empty, 'Emily draws her menu');
+    assert.ok(empty.options.includes('I\'ve got this beer glass...'), JSON.stringify(empty.options));
+    assert.ok(!empty.options.includes(option), 'without a party the line is not offered');
+    await send(player, { type: 'interface_close' });
+
+    seed([{ id: WHIP, amount: 1 }]);
+    await talkTo(player, emily);
+    const rich = await menuOf(player);
+    assert.ok(rich, 'Emily draws her menu again');
+    assert.ok(rich.options.includes(option), JSON.stringify(rich.options));
+  } finally {
+    removeNpc(emily);
+  }
+});
+
+test('the barmaids re-check the chest before playing the party room line', async () => {
+  present();
+  const emily = spawnNpc(core.NpcIdentifiers.EMILY, 2954, 3373);
+  const option = "What's this about the party room?";
+  try {
+    const player = newPlayer('emilyrecheck', new core.Location(2956, 3374, 0));
+    player.getInventory().adds(core.ItemIdentifiers.BEER_GLASS, 1);
+    seed([{ id: WHIP, amount: 1 }]);
+    await talkTo(player, emily);
+    const menu = await menuOf(player);
+    const index = menu?.options.indexOf(option) ?? -1;
+    assert.ok(index >= 0, JSON.stringify(menu?.options));
+    seed([]);
+    await nativeChoice(player, index + 1);
+    const after = await menuOf(player);
+    assert.ok(!after || !after.options.includes(option), 'the emptied chest drops the line from the re-drawn menu');
+  } finally {
+    removeNpc(emily);
+  }
+});
+
+test('Climb-down on both party room staircases reaches the Old School Museum, and Leave returns', async () => {
+  present();
+  core.RegionManager.loadMapFiles(3037, 3383);
+  core.RegionManager.loadMapFiles(3053, 3383);
+  core.RegionManager.loadMapFiles(3014, 9951);
+  core.RegionManager.loadMapFiles(3065, 9951);
+  const player = newPlayer('stairs', new core.Location(3038, 3382, 0));
+  const at = () => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
+  // A teleport asks the client to place the player; the test client answers at once.
+  const click = async (packet) => { await send(player, packet); player.setNeedsPlacement(false); };
+
+  await click(objectClick(24248, [3037, 3383], 3));
+  assert.deepEqual(at(), [3014, 9951, 0], 'the west staircase lands beside the west passageway');
+  await click(objectClick(31892, [3013, 9951]));
+  assert.deepEqual(at(), [3038, 3382, 0], 'the west passageway leaves beside the west staircase');
+
+  player.setLocation(new core.Location(3054, 3382, 0));
+  await click(objectClick(24249, [3053, 3383], 3));
+  assert.deepEqual(at(), [3065, 9951, 0], 'the east staircase lands beside the east passageway');
+  await click(objectClick(31892, [3066, 9951]));
+  assert.deepEqual(at(), [3053, 3382, 0], 'the east passageway leaves beside the east staircase');
+
+  player.setLocation(new core.Location(3038, 3382, 0));
+  await click(objectClick(24248, [3037, 3383], 2));
+  assert.equal(player.getLocation().getZ(), 1, 'Climb-up still reaches the bar floor through Ladders');
+
+  player.setLocation(new core.Location(3038, 3382, 1));
+  await click(objectClick(24252, [3037, 3383], 1));
+  assert.deepEqual(at(), [3038, 3382, 0], 'the top staircase goes down a floor, not to the museum');
+});

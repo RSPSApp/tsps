@@ -2,7 +2,8 @@
 
 Wiki: [Party Room](https://oldschool.runescape.wiki/w/Party_Room), [Party chest](https://oldschool.runescape.wiki/w/Party_chest),
 [Party balloon](https://oldschool.runescape.wiki/w/Party_balloon). Code: `plugins/minigames/PartyRoom.plugin.js`,
-`plugins/minigames/partyroom/`, and the offer screen shared with Clan Halls in `plugins/interface/partychest/`.
+`plugins/minigames/partyroom/` (`Room`, `Store`, `Knights`, `Npcs`, `Stairs`), and the offer screen shared with Clan
+Halls in `plugins/interface/partychest/`.
 
 ## What it does
 
@@ -23,6 +24,15 @@ Wiki: [Party Room](https://oldschool.runescape.wiki/w/Party_Room), [Party chest]
 - **Knight dance:** select Nightly Dance at the lever for 500 coins. Six shared knights dance and sing; the chest can be
   empty. A second request while they dance costs nothing, as does a failed spawn. The song and Talk-to line use the
   generated Knight (Falador Party Room) transcript. The matching cache names the knight's idle animation `partyroom_dance`.
+- **Bar:** Megan and Lucy play their generated transcripts (`npc-dialogues.json`): one beer for 2 coins, taken and handed
+  over only when the coins are there and the beer fits. Megan's "Can you dance, Megan?" and Party Pete's "I wanna party!"
+  play `emote_dance`, `emote_cheer` and `emote_bow` (the cache's own sequences, each for its own length) on the NPC, and
+  on the player too for Megan. The city barmaids (Emily, Kaylee, Tina) answer "If there are high value items in the party
+  room chest:" from the chest's Grand Exchange value (50,000 free / 76,000 members), so their party-room line is only
+  offered while there is a party in the chest.
+- **Stairs:** Climb-down on either spiral staircase at the room's south wall (24248, 24249) walks the player into the Old
+  School Museum's upper gallery (3014,9951 or 3065,9951), and Leave on the museum's old passageway (31892) walks them
+  back beside the same staircase (3038,3382 or 3053,3382). See `Npcs.PartyRoom.js` and `Stairs.PartyRoom.js`.
 - **Pop:** the player stamps (`human_stamp`); the next tick the balloon becomes its popped loc (id + 8, 123-130) with
   area sound 3252 (radius 12), and the tick after it is gone. A balloon being stamped can't be claimed twice. The item
   is decided on the popped tick. Chance per balloon is `0.5 * items / 216`
@@ -35,6 +45,11 @@ Wiki: [Party Room](https://oldschool.runescape.wiki/w/Party_Room), [Party chest]
 ## Not done / ours
 
 - Party Pete removing cheap items, and the NPCs shouting that a party is on.
+- The two dance scenes' NPC animations are the human emote sequences inferred from the transcript's "dances and cheers,
+  then ends in a bow"; no live capture of either scene was checked. Their timing is each sequence's own cache length
+  (`yarn dump:seq`: dance 7 ticks, cheer 4, bow 3). The stairs' landing pairs come from the Shortest Path plugin's
+  live-game transport table (`plugins/agent/data/transports.json`), not from an rsprox capture; the map cannot derive
+  them because the museum is a separate map area.
 - The six knight positions and four-tick song cadence follow the Near-Reality reference, not a live OSRS capture; the
   existing map control finds blocked tiles there but does not establish the tabletop or exact retail positions. Pete's
   final line is played when he is nearby. No client rendering or live timing was verified.

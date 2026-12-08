@@ -13,8 +13,8 @@
  * damage and one of the four human hit sounds come a tick later. Filliman's camp turns a strike
  * away (NatureSpirit.Quest answers the protect event).
  *
- * Not modelled: the Wiki's "only an entrance starts the timer" (any step into the swamp does here),
- * and the Fire of Dehumidification.
+ * Not modelled: the Wiki's "only an entrance starts the timer" (any step into the swamp does here).
+ * The Fire of Dehumidification answers swamp-decay:protect.
  */
 const TIMER_TICKS = 200;
 const CLOUD_GRAPHIC = 267;

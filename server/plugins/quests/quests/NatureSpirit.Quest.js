@@ -696,6 +696,10 @@ module.exports = function registerNatureSpiritQuest(api) {
     }
     // Wiki (Morytania legs 4): worn, they completely block the attack that turns food rotten.
     if (wearsMorytaniaLegs4(player) && hasFood(player)) return;
+    // The Fire of Dehumidification stops the rot. Temple Trekking ghasts use their own swing.
+    const ward = { player, protected: false };
+    api.emitCustomEvent("fire-of-dehumidification:protect", ward);
+    if (ward.protected && hasFood(player)) return;
     if (rotFood(player)) {
       player.sendMessage(GHAST.rotMessage);
       ghastLunge(player, ghast, GHAST.rotShout);

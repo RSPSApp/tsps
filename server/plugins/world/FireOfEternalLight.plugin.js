@@ -23,7 +23,15 @@
  * at the dungeon's entrance for its builder: it answers "chill:protect" inside the Wiki map's range. No capture
  * shows it being built, so it shares the other fires' animation and sounds.
  *
- * The Weiss and Mort Myre pits build other fires with other salts and effects; they are not built here.
+ * The Weiss pit (my2arm_herbpatch_fire) builds the Fire of Nourishment (Wiki: 35 Construction,
+ * 100 efh, 50 te and 150 urt salt, 350 Construction experience). The cache shows that fire only
+ * when my2arm_status is 205, so a completed quest (200) is raised to 205. The Weiss herb patch
+ * cannot be used until then. No source gives the refusal line, so the click says nothing.
+ *
+ * The Mort Myre pit (my2arm_fire_pit_ghasts) builds the Fire of Dehumidification (Wiki: 50
+ * Construction, Nature Spirit as well, 300 efh, 50 te and 100 urt salt, 500 Construction
+ * experience). It stops swamp decay and stops a Mort Myre ghast rotting food. Temple Trekking
+ * ghasts still rot food. No source gives this pit's short-of-materials line, so it refuses silently.
  */
 
 const Hammers = require("../items/Hammers");
@@ -53,6 +61,21 @@ const WARMTH_PIT = {
   // ponytail: no source gives this pit's short-of-materials line, so it refuses silently.
   materialsMessage: null,
 };
+const NOURISHMENT_PIT = {
+  loc: "my2arm_herbpatch_fire", varbit: "my2arm_status", attribute: "fire-of-nourishment:weiss",
+  construction: 35, constructionExperience: 350, salts: { te: 50, efh: 100, urt: 150 },
+  materialsMessage: null,
+  // The quest's complete value is 200. The loc shows the fire only at 205.
+  statusBefore: 200, statusValue: 205, stageAttribute: "quest.making_friends_with_my_arm.stage",
+};
+const DEHUMIDIFICATION_PIT = {
+  loc: "my2arm_fire_pit_ghasts", varbit: "my2arm_fire_ghasts", attribute: "fire-of-dehumidification:mort-myre",
+  construction: 50, constructionExperience: 500, salts: { te: 50, efh: 300, urt: 100 },
+  materialsMessage: null, alsoQuest: "nature_spirit",
+};
+const EXTRA_PITS = [WARMTH_PIT, NOURISHMENT_PIT, DEHUMIDIFICATION_PIT];
+/** The Weiss herb patch (the same box the growth model treats as disease-free). */
+const WEISS_HERB = { minX: 2830, maxX: 2870, minY: 3920, maxY: 3950 };
 /** The Fire of Unseasonal Warmth's range (Wiki map), plane 0. */
 const WARMTH = { minX: 2880, maxX: 2943, minY: 3712, maxY: 3775 };
 
@@ -64,15 +87,15 @@ function lookup() {
   if (ids) return ids;
   const { CacheDefinitions, ItemIdentifiers: I } = core;
   ids = {
-    pits: new Map([...PITS, WARMTH_PIT].map((pit) => [CacheDefinitions.getLocId(pit.loc), { ...pit, varbitId: CacheDefinitions.getVarbitId(pit.varbit) }])),
+    pits: new Map([...PITS, ...EXTRA_PITS].map((pit) => [CacheDefinitions.getLocId(pit.loc), { ...pit, varbitId: CacheDefinitions.getVarbitId(pit.varbit) }])),
     animation: new core.Animation(CacheDefinitions.getSeqId("human_poh_build")),
     materials: ({ te, efh, urt } = { te: 300, efh: 100, urt: 50 }) => [[I.MAHOGANY_PLANK, 2], [I.STEEL_BAR, 2], [I.TE_SALT, te], [I.EFH_SALT, efh], [I.URT_SALT, urt]],
   };
   return ids;
 }
 
-function questComplete(player) {
-  const request = { player, key: QUEST_KEY, complete: false };
+function questComplete(player, key = QUEST_KEY) {
+  const request = { player, key, complete: false };
   api.emitCustomEvent("quest:is-complete", request);
   return request.complete === true;
 }
@@ -94,7 +117,15 @@ function hasMaterials(player, pit) {
 }
 
 function showFire(player, pit) {
-  player.getPacketSender().sendVarbit(pit.varbitId, 1);
+  const sender = player.getPacketSender();
+  if (pit.statusValue) {
+    const stage = Number(player.getAttribute(pit.stageAttribute)) || 0;
+    if (stage !== pit.statusBefore && stage !== pit.statusValue) return;
+    player.setAttribute(pit.stageAttribute, pit.statusValue);
+    sender.sendVarbit(pit.varbitId, pit.statusValue);
+    return;
+  }
+  sender.sendVarbit(pit.varbitId, 1);
 }
 
 /** "Build" on an Old fire pit that is one of the three Eternal Light pits. */
@@ -108,6 +139,7 @@ function buildFire(event) {
     player.sendMessage(QUEST_MESSAGE);
     return true;
   }
+  if (pit.alsoQuest && !questComplete(player, pit.alsoQuest)) return true;
   if (!hasLevels(player, pit) || !hasTools(player)) return true;
   if (!hasMaterials(player, pit)) {
     if (pit.materialsMessage !== null) player.sendMessage(MATERIALS_MESSAGE);
@@ -141,18 +173,35 @@ function warmth(request) {
   if (at.getX() >= WARMTH.minX && at.getX() <= WARMTH.maxX && at.getY() >= WARMTH.minY && at.getY() <= WARMTH.maxY) request.protected = true;
 }
 
+/** The Weiss herb patch stays closed until the Fire of Nourishment is built. */
+function nourishPatch(request) {
+  const patch = request.patch;
+  if (patch?.type !== "HERB") return;
+  if (patch.x < WEISS_HERB.minX || patch.x > WEISS_HERB.maxX || patch.y < WEISS_HERB.minY || patch.y > WEISS_HERB.maxY) return;
+  if (request.player.getAttribute(NOURISHMENT_PIT.attribute) === true) return;
+  request.allowed = false;
+}
+
+/** A built Fire of Dehumidification stops swamp decay and a Mort Myre ghast rotting food. */
+function dehumidify(request) {
+  if (request.player.getAttribute(DEHUMIDIFICATION_PIT.attribute) === true) request.protected = true;
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
-  for (const pit of [...PITS, WARMTH_PIT]) pluginApi.persistAttribute(pit.attribute, false);
+  for (const pit of [...PITS, ...EXTRA_PITS]) pluginApi.persistAttribute(pit.attribute, false);
   pluginApi.onCustomEvent("chill:protect", warmth);
+  pluginApi.onCustomEvent("swamp-decay:protect", dehumidify);
+  pluginApi.onCustomEvent("fire-of-dehumidification:protect", dehumidify);
+  pluginApi.onCustomEvent("farming:can-use-patch", nourishPatch);
 }
 
 module.exports = {
   name: "FireOfEternalLight",
-  description: "Lets players build a Fire of Eternal Light in the Old fire pits of the Mole Hole, Lumbridge Swamp Caves and Mos Le'Harmless Cave, and the Fire of Unseasonal Warmth at the God Wars Dungeon.",
+  description: "Lets players build the Fires of Eternal Light, Nourishment, Dehumidification and Unseasonal Warmth in the Old fire pits.",
   members: true,
-  _test: { buildFire, restoreFires, PITS, WARMTH_PIT, QUEST_MESSAGE, MATERIALS_MESSAGE },
+  _test: { buildFire, restoreFires, PITS, WARMTH_PIT, NOURISHMENT_PIT, DEHUMIDIFICATION_PIT, QUEST_MESSAGE, MATERIALS_MESSAGE },
   register(pluginApi) {
     attach(pluginApi);
     pluginApi.onObjectInteraction("Old fire pit", { Build: buildFire });

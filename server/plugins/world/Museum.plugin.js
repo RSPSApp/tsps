@@ -33,9 +33,13 @@
  *     2 Kudos and an antique lamp for each of the 36 completed displays.
  *
  *   - The wall maps (museum/Map.Museum.js): Look-at opens the museum map, its stairs buttons
- *     switch floors, and exhibits not yet filled read "Empty display".
+ *     switch floors, and exhibits not yet filled read "Empty display". Pottery, the Shield
+ *     of Arrav, Silverlight, the runes, the glider, the Ardougne map and the king's painting
+ *     stay unmarked: the recordings never send "Empty display" for them, even at varbit 0.
  *
- * Not implemented: ancient relics. They are a separate Kudos route and not needed for 100.
+ *   - The five Camdozaal relics are handed to Curator Haig Halen from Camdozaal
+ *     (minigames/camdozaal/Relics.Camdozaal.js): 1 Kudos and 200 coins the first time,
+ *     100 coins for a later copy.
  */
 "use strict";
 
@@ -1088,7 +1092,7 @@ function reshowKudosHud(player) {
 
 module.exports = {
   name: "Museum",
-  description: "Varrock Museum Kudos: the Dig Site cleaning activity, the finds storage crate, display cases, Historian Minas's quest timeline reports, Curator Haig Halen's salvaging relics, the fossil displays and the wall maps.",
+  description: "Varrock Museum Kudos: the Dig Site cleaning activity, the finds storage crate, display cases, Historian Minas's quest timeline reports, Curator Haig Halen's salvaging relics, the Camdozaal relics, the fossil displays and the wall maps.",
   members: true,
   register(pluginApi) {
     api = pluginApi;

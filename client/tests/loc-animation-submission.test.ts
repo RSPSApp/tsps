@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LocAnimated } from "../render/loc/LocAnimated";
+import { LocAnimated, locRandomStart } from "../render/loc/LocAnimated";
 import { LocAnimationUpdater, type LocAnimationGeometry } from "../render/loc/LocAnimationUpdater";
 import { newDrawRange } from "../render/DrawRange";
 import { createCacheVm } from "../scripts/cache/cs2-sweep";
@@ -435,6 +435,26 @@ test("Fire ruins: the glowing dome is never baked solid", () => {
     }
     const alphas = [0, 3].map(frame => [...loader.getModelAnimated(variant, 10, 0, 2714, frame)!.faceAlphas].join());
     assert.notEqual(alphas[0], alphas[1], "the glow pulses: its transparency changes between frames");
+});
+
+test("multi-part scenery sharing one sequence starts on one frame per scene build", () => {
+    const { info, cache } = createCacheVm();
+    const factory = getCacheLoaderFactory(info, cache);
+    const loader = new LocModelLoader(factory.getLocTypeLoader(), factory.getModelLoader(), factory.getTextureLoader(),
+        factory.getSeqTypeLoader(), factory.getSeqFrameLoader(), factory.getSkeletalSeqLoader());
+    const seq = loader.seqTypeLoader.load(1729);
+    const ids = [5589, 5590, 5591, 5594];
+    for (const id of ids) assert.equal(loader.locTypeLoader.load(id).seqId, 1729, `${id} is a water wheel frame`);
+    const cycle = 123456;
+    const pieces = ids.map((id, i) => new LocAnimated(0, 0, 0, 0, 0, 0, 0, 0, {} as any, seq, cycle, true, id, i, 0, 0, 3));
+    assert.ok(pieces.every(piece => piece.frame === pieces[0].frame), "every frame loc starts on the same keyframe");
+    assert.ok(pieces.every(piece => piece.cycleStart === pieces[0].cycleStart), "and at the same cycle into it");
+    const start = locRandomStart(seq, cycle);
+    assert.equal(pieces[0].frame, start.frame);
+    assert.equal(pieces[0].cycleStart, cycle - 1 - start.cycle);
+    const still = new LocAnimated(0, 0, 0, 0, 0, 0, 0, 0, {} as any, seq, cycle, false, 3408, 0, 0, 0, 3);
+    assert.equal(still.frame, 0, "an unrandomised loc still starts on its first keyframe");
+    assert.equal(still.cycleStart, cycle - 1);
 });
 
 test("prepared ropes: SceneBuilder keeps an explicit stop static while the default remains prepared", () => {

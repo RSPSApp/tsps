@@ -9,6 +9,29 @@ export type LocFrameSoundHandler = (
     context: { x: number; y: number; level: number },
 ) => void;
 
+/**
+ * A scene build's random start for one sequence: every loc sharing a sequence in
+ * the same build starts on the same frame and cycle. A multi-tile assembly (the
+ * Lumbridge water wheel is centre/left/right locs, all `waterwheel_spin`) is built
+ * in one pass; independent random starts visibly tear its frames apart.
+ */
+export function locRandomStart(seqType: SeqType, cycle: number): { frame: number; cycle: number } {
+    let seed = Math.imul(seqType.id | 0, 0x9e3779b1) ^ Math.imul(cycle | 0, 0x85ebca6b);
+    seed ^= seed >>> 13;
+    seed = Math.imul(seed, 0xc2b2ae35);
+    seed ^= seed >>> 16;
+    seed >>>= 0;
+    if (seqType.isSkeletalSeq()) {
+        const duration = seqType.getSkeletalDuration();
+        return { frame: duration > 0 ? seed % duration : 0, cycle: 0 };
+    }
+    const count = seqType.frameIds?.length ?? 0;
+    if (count === 0) return { frame: 0, cycle: 0 };
+    const frame = seed % count;
+    const length = Math.max(1, seqType.frameLengths[frame] | 0);
+    return { frame, cycle: seed % length };
+}
+
 export class LocAnimated {
     seqType?: SeqType;
     private readonly preparedSeqType?: SeqType;
@@ -55,12 +78,9 @@ export class LocAnimated {
         this.soundContext = { x, y, level };
 
         if (randomStart && seqType.frameStep !== -1) {
-            if (seqType.isSkeletalSeq()) {
-                this.frame = Math.floor(Math.random() * seqType.getSkeletalDuration());
-            } else {
-                this.frame = Math.floor(Math.random() * seqType.frameIds.length);
-                this.cycleStart -= Math.floor(Math.random() * seqType.frameLengths[this.frame]);
-            }
+            const start = locRandomStart(seqType, cycle);
+            this.frame = start.frame;
+            this.cycleStart -= start.cycle;
         }
     }
 

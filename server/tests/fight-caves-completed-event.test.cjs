@@ -42,12 +42,12 @@ test("a won run reports its length in seconds, a lost one nothing", () => {
   assert.deepEqual(completed(), []);
 });
 
-test("Jad's kill is counted and told on the killing hit with the run's time, once (RSProx rev 243, tick 3187)", () => {
+test("Jad's kill is counted and told with his death animation, with the run's time, once (RSProx rev 243, tick 3187)", () => {
   const kills = () => events.filter(([name]) => name === "combat-achievements:kill").map(([, event]) => event);
   events.length = 0;
   const someone = caller();
   register.start(someone);
-  cycle += 3166; // entering to the killing hit, as recorded
+  cycle += 3166; // entering to the kill line (his death animation, a tick after the killing hit), as recorded
   register.jadKilled(someone);
   assert.equal(kills().length, 1);
   kills()[0].announce(7);

@@ -188,7 +188,10 @@ test('with Jad down every logout click waits for the exit, which pays the cape a
   const kills = () => events.filter(([name]) => name === 'combat-achievements:kill');
   jad.setHitpoints(0);
   cycle++; hooks.process({ player });
-  assert.equal(kills().length, 1, 'recorded: the kill counted (and its line sent) on the killing hit');
+  const fell = cycle;
+  assert.equal(kills().length, 0, 'not counted on the killing hit');
+  cycle++; hooks.process({ player });
+  assert.equal(kills().length, 1, 'recorded: the kill counted (and its line sent) with his death animation, a tick on');
   kills()[0][1].announce(7);
   assert.equal(player.messages.at(-1), 'Your TzTok-Jad kill count is: <col=ff0000>7</col>.');
   for (const click of [1, 2, 3]) {
@@ -197,8 +200,7 @@ test('with Jad down every logout click waits for the exit, which pays the cape a
     assert.equal(event.allow, false, `click ${click} waits for the exit`);
   }
   assert.equal(player.attributes['tzhaar:fight-cave-wave'], 63);
-  const fell = cycle;
-  for (let i = 0; i < 6; i++) { cycle++; hooks.process({ player }); }
+  for (let i = 0; i < 5; i++) { cycle++; hooks.process({ player }); }
   const centre = core.Projectile.centreOf(jad);
   assert.deepEqual(player.graphics, [[453, centre.getX(), centre.getY()]], 'his death graphic, 4 ticks after the killing hit');
   assert.equal(player.inventory.length, 0, 'still in the cave while his body is there');
@@ -569,8 +571,9 @@ test('a run time of an hour or more shows its hours', () => {
   assert.equal(formatTicks(3165, true), '31:39.00');
 });
 
-// #7517 review: the kill is counted on the killing hit, about 10 ticks before the exit pays the run. The win is saved with
-// it, so a save in between (a restart, a dropped connection) pays the win at the next login instead of wave 63 again.
+// #7517 review: the win is saved from the killing hit, about 10 ticks before the exit pays the run, so a save in between
+// (a restart, a dropped connection) pays the win at the next login instead of wave 63 again. The kill is counted with
+// his death animation, a tick after the killing hit (recorded in all 13 kills the reviewer and we compared).
 /** A run on wave 63 with Jad up; a list of the NPCs spawned and gone() to take a body out of the world. */
 function jadUp(t) {
   let cycle = 0;
@@ -590,6 +593,7 @@ function jadUp(t) {
 }
 
 const kills = () => events.filter(([name]) => name === 'combat-achievements:kill');
+const credits = (player) => events.filter(([name, event]) => name === 'slayer:credit-kill' && event.player === player);
 const leftTask = (player) => events.filter(([name, event]) => name === 'slayer:leave-task-area' && event.player === player);
 
 // #7517 review: Jad's Slayer credit and pet roll come from his death event, when his death animation ends, so the win
@@ -603,8 +607,15 @@ test('Jad down: the win is saved with his kill; a save in his death animation re
   assert.equal(player.inventory.length, 0, 'the exit on the killing tick ends nothing');
   assert.equal(player.attributes['tzhaar:fight-cave-wave'], 63);
   step();
-  assert.equal(kills().length, 1, 'control: the kill counted on the killing hit');
-  assert.equal(player.attributes['tzhaar:fight-cave-won'], 'dying', 'the win saved on the same tick, his death to come');
+  assert.equal(player.attributes['tzhaar:fight-cave-won'], 'falling', 'the win saved on the killing hit');
+  assert.equal(kills().length, 0, 'his kill not counted yet');
+  hooks.leave({ player });
+  assert.equal(player.inventory.length, 0, 'the exit before his death animation waits too');
+  assert.equal(credits(player).length, 0, 'no Slayer credit on the killing hit');
+  step();
+  assert.equal(kills().length, 1, 'control: the kill counted with his death animation');
+  assert.equal(credits(player).length, 1, 'credited with it (recorded, rev 243, tick 3187)');
+  assert.equal(player.attributes['tzhaar:fight-cave-won'], 'credited', 'his death to come');
   hooks.leave({ player });
   assert.equal(player.inventory.length, 0, 'the exit in his death animation waits for it');
   assert.notEqual(player.getLocation().getX(), 2438, 'still in the cave');
@@ -623,6 +634,8 @@ test('Jad down: the win is saved with his kill; a save in his death animation re
   assert.equal(again.getHitpoints(), 0, 'and falls');
   assert.equal(again.getCombat().getKiller(false), back, 'killed by the player');
   assert.equal(kills().length, 1, 'the kill not counted again');
+  assert.deepEqual(credits(back).map(([, event]) => [event.npc, event.credited]), [[again, true]],
+    'his death event marked as credited already, not credited again');
   assert.equal(back.inventory.length, 0, 'nothing paid before his death event');
   hooks.npcDeath({ npc: again, killer: back });
   assert.equal(back.attributes['tzhaar:fight-cave-won'], 'dead');
@@ -646,7 +659,7 @@ test('Jad down: the win is saved with his kill; a save in his death animation re
   gone(again);
   for (let i = 0; i < 4; i++) step(back);
   assert.ok(back.inventory.some(([id]) => id === core.ItemIdentifiers.FIRE_CAPE), 'paid by the usual exit');
-  assert.equal(leftTask(back).length, 1, 'the rest of a task cleared after his death event');
+  assert.equal(leftTask(back).length, 0, 'a win keeps the task: his death event credits it');
   // The first player's exit click once his death event has run: the win at once.
   hooks.npcDeath({ npc: jad, killer: player });
   hooks.leave({ player });
@@ -654,29 +667,100 @@ test('Jad down: the win is saved with his kill; a save in his death animation re
   assert.equal(kills().length, 1, 'counted once');
 });
 
-test("a death to a healer in Jad's death animation pays the win; the task goes only after his death event's credit", (t) => {
+// #7517 follow-up: a win never clears the task. Jad's Slayer credit comes with his death animation (or the pay-out, when
+// the player died first), and a task of 2 or 3 Jads (the Master and Grandmaster Combat Achievements) keeps the rest.
+test("a death to a healer in Jad's death animation pays the win, his kill already credited, and keeps the task", (t) => {
   const { player, jad, step } = jadUp(t);
   jad.setHitpoints(0);
   step();
+  step();
+  assert.equal(credits(player).length, 1, 'control: credited with his death animation');
   const death = { player, handled: false };
   hooks.death(death);
   assert.equal(death.handled, true);
   assert.ok(player.inventory.some(([id]) => id === core.ItemIdentifiers.FIRE_CAPE), 'the win');
-  assert.equal(leftTask(player).length, 0, 'the task kept for his death event');
+  assert.equal(kills().length, 1, 'counted once');
   hooks.npcDeath({ npc: jad, killer: player });
-  assert.equal(leftTask(player).length, 0, 'not in the same handlers as the Slayer credit');
   core.TaskManager.process();
-  assert.equal(leftTask(player).length, 1, 'cleared a tick on');
+  assert.equal(credits(player).length, 1, 'credited once');
+  assert.equal(leftTask(player).length, 0, 'the task kept');
 });
 
-test("Jad's Slayer experience is the Wiki's 25,250", () => {
+test('a death between the killing hit and his death animation pays the win and counts the kill once', (t) => {
+  const { player, jad, step } = jadUp(t);
+  jad.setHitpoints(0);
+  step();
+  assert.equal(kills().length, 0, 'control: not counted yet');
+  const death = { player, handled: false };
+  hooks.death(death);
+  assert.ok(player.inventory.some(([id]) => id === core.ItemIdentifiers.FIRE_CAPE), 'the win');
+  assert.equal(kills().length, 1, 'counted with the pay-out');
+  assert.equal(credits(player).length, 1, 'and the Slayer credit, not left to his death event');
+  assert.equal(credits(player)[0][1].npc, jad);
+  step();
+  assert.equal(kills().length, 1, 'not again');
+  assert.equal(credits(player).length, 1, 'credited once');
+  assert.equal(leftTask(player).length, 0, 'the task kept');
+});
+
+test('a win saved between the killing hit and his death animation counts the kill when he falls again', (t) => {
+  const { player, jad, jads, step } = jadUp(t);
+  jad.setHitpoints(0);
+  step();
+  assert.equal(player.attributes['tzhaar:fight-cave-won'], 'falling', 'control: saved before his death animation');
+  const back = fakePlayer();
+  Object.assign(back.attributes, player.attributes);
+  back.moveTo(loc(2400, 5088));
+  hooks.login({ player: back });
+  for (const handler of hooks.custom['player:bootstrap-complete']) handler({ player: back });
+  step(back);
+  assert.equal(jads()[1]?.getHitpoints(), 0, 'Jad is back and falls');
+  assert.equal(kills().length, 0, 'not counted with the killing hit');
+  assert.equal(credits(back).length, 0, 'not credited yet');
+  step(back);
+  assert.equal(kills().length, 1, 'counted with his death animation');
+  assert.equal(credits(back).length, 1, 'and credited');
+  assert.equal(credits(back)[0][1].credited, undefined);
+  assert.equal(back.attributes['tzhaar:fight-cave-won'], 'credited');
+  step(back);
+  assert.equal(kills().length, 1, 'once');
+});
+
+// #7538 review: main before this change wrote 'dying' on the killing hit with the kill counted and left the Slayer
+// credit to his death event. Such a save gets its credit when he falls again; a save in the new 'credited' state does
+// not (the first test).
+test("an older save in Jad's death animation, counted but not credited, is credited when he falls again", (t) => {
+  const { jads, step } = jadUp(t);
+  const back = fakePlayer();
+  Object.assign(back.attributes, { 'tzhaar:fight-cave-wave': 63, 'tzhaar:fight-cave-won': 'dying' });
+  back.moveTo(loc(2400, 5088));
+  hooks.login({ player: back });
+  for (const handler of hooks.custom['player:bootstrap-complete']) handler({ player: back });
+  assert.equal(credits(back).length, 0, 'not marked as credited at login');
+  step(back);
+  const again = jads()[1];
+  assert.equal(again?.getHitpoints(), 0, 'Jad is back and falls');
+  step(back);
+  assert.deepEqual(credits(back).map(([, event]) => [event.npc, event.credited]), [[again, undefined]],
+    'credited with his death animation');
+  assert.equal(kills().length, 0, 'the kill not counted again');
+  assert.equal(back.attributes['tzhaar:fight-cave-won'], 'credited');
+  hooks.npcDeath({ npc: again, killer: back });
+  assert.equal(back.attributes['tzhaar:fight-cave-won'], 'dead');
+  assert.equal(credits(back).length, 1, 'once');
+});
+
+test("Jad's Slayer experience is the Wiki's 25,250, with the recorded line", () => {
   const [slayerXp] = hooks.custom['slayer:task-kill'];
-  const jad = { npcId: core.NpcIdentifiers.TZTOK_JAD, xp: 250 };
+  const player = fakePlayer();
+  const jad = { player, npcId: core.NpcIdentifiers.TZTOK_JAD, xp: 250 };
   slayerXp(jad);
   assert.equal(jad.xp, 25250);
-  const other = { npcId: core.NpcIdentifiers.YT_HURKOT, xp: 60 };
+  assert.deepEqual(player.messages, ['You are granted an extra reward of 25k Slayer XP for slaying TzTok-Jad.']);
+  const other = { player, npcId: core.NpcIdentifiers.YT_HURKOT, xp: 60 };
   slayerXp(other);
   assert.equal(other.xp, 60);
+  assert.equal(player.messages.length, 1, 'no line for another monster');
 });
 
 test('a lethal blow in the cave is undone once a day with the Elite Karamja Diary, on the recorded ticks', () => {

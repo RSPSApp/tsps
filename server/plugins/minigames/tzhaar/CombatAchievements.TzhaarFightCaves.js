@@ -107,8 +107,9 @@ function formatTicks(ticks, precise) {
 }
 
 /**
- * Recorded (RSProx rev 243, tick 3187): on the killing hit, "Your TzTok-Jad kill count is: <col=ff0000>7</col>." then
- * "Duration: <col=ff0000>31:39</col>. Personal best: 28:10". A new best's wording is the other bosses' duration line.
+ * Recorded (RSProx rev 243, tick 3187): with Jad's death animation, a tick after the killing hit, "Your TzTok-Jad
+ * kill count is: <col=ff0000>7</col>." then "Duration: <col=ff0000>31:39</col>. Personal best: 28:10" (3,166 ticks from
+ * the teleport in). A new best's wording is the other bosses' duration line.
  */
 function announceKill(player, total, ticks) {
   sendBossKillCount(player, `Your TzTok-Jad kill count is: <col=ff0000>${total}</col>.`);
@@ -127,7 +128,7 @@ function countKill(player, ticks) {
   api.emitCustomEvent("combat-achievements:kill", { player, monster: "TzTok-Jad", announce: (total) => announceKill(player, total, ticks) });
 }
 
-/** Jad's killing hit: the kill is counted and told now, with the run's time, not when the player leaves. */
+/** Jad's death animation starts: the kill is counted and told now, with the run's time, not when the player leaves. */
 function jadKilled(player) {
   if (killed.has(player)) return;
   killed.add(player);

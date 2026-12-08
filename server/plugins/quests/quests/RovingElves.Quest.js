@@ -30,10 +30,11 @@
  *    pebble (item on the tombstone) and the quest started.
  *  - The Waterfall Dungeon travel (raft/rope/doors) is not modelled, matching the
  *    Waterfall Quest plugin; the seed is planted in place in the throne room.
- *  - Ilfeen's first chant is implemented: a crystal weapon seed and 750,000 coins
- *    become a new crystal shield, or 900,000 coins a new crystal bow, on the
- *    hand-over lines. Islwyn sells a new bow for 900,000 coins and a new shield
- *    for 750,000 after the quest. Later, cheaper chants are not done.
+ *  - Ilfeen's chant price follows the Wiki table, shared by bows and shields:
+ *    bow 900,000 then 180,000 less each time, shield 750,000 then 150,000 less,
+ *    both floored at the fifth chant. The transcript only has the first-time
+ *    quote, so a later chant does not repeat that sentence. Islwyn's post-quest
+ *    sale stays 900,000 for a bow and 750,000 for a shield.
  *    Her post-quest first conversation plays from this page, and later ones
  *    continue on the "Ilfeen" page.
  *  - Talking to a player who has not completed Regicide has no Roving Elves
@@ -84,6 +85,12 @@ module.exports = function registerRovingElvesQuest(api) {
   const CRYSTAL_WEAPON_SEED_ITEM_ID = ItemIdentifiers.CRYSTAL_WEAPON_SEED; // 4207
   const SHIELD_CHANT_COINS = 750000;
   const BOW_CHANT_COINS = 900000;
+  /** Wiki (Ilfeen): one count for every seed she chants, bow or shield. */
+  const SHIELD_CHANT_PRICES = [750000, 600000, 450000, 300000, 150000];
+  const BOW_CHANT_PRICES = [900000, 720000, 540000, 360000, 180000];
+  const ILFEEN_CHANTS_ATTRIBUTE = "quest.roving_elves.ilfeen-chants";
+  const FIRST_SHIELD_LINE = "As this is the first one I've made for you it will be 750,000 coins. The cost should get cheaper as I get to know your resonance.";
+  const FIRST_BOW_LINE = "As this is the first one I've made for you it will be 900,000 coins. The cost should get cheaper as I get to know your resonance.";
   const ILFEEN_SHIELD_MESSAGE_ID = "ZOi9-g";
   const ILFEEN_BOW_MESSAGE_ID = "znTePM";
   const ISLWYN_BOW_SHORT_ID = "O6VKT9";
@@ -117,6 +124,11 @@ module.exports = function registerRovingElvesQuest(api) {
   const ELUNED_SPAWN_TILE = { x: 2290, y: 3145, z: 0 };
   const ILFEEN_SPAWN_TILE = { x: 2291, y: 3148, z: 0 };
   const ILFEEN_MET_ATTRIBUTE = "quest.roving_elves.ilfeen-met";
+  const chantCount = (player) => Math.max(0, Number(player.getAttribute(ILFEEN_CHANTS_ATTRIBUTE)) || 0);
+  const chantPrice = (player, shield) => {
+    const table = shield ? SHIELD_CHANT_PRICES : BOW_CHANT_PRICES;
+    return table[Math.min(chantCount(player), table.length - 1)];
+  };
   const REWARD_CHOICE_ATTRIBUTE = "quest.roving_elves.reward-choice";
   const REWARD_CHOICE_BOW = 1;
   const REWARD_CHOICE_SHIELD = 2;
@@ -357,8 +369,9 @@ module.exports = function registerRovingElvesQuest(api) {
     }
     if (stepId === ILFEEN_SHIELD_MESSAGE_ID || stepId === ILFEEN_BOW_MESSAGE_ID) {
       if (!ILFEEN_NPC_IDS.has(npcId)) return;
-      const coins = stepId === ILFEEN_SHIELD_MESSAGE_ID ? SHIELD_CHANT_COINS : BOW_CHANT_COINS;
-      const reward = stepId === ILFEEN_SHIELD_MESSAGE_ID ? NEW_CRYSTAL_SHIELD_ITEM_ID : NEW_CRYSTAL_BOW_ITEM_ID;
+      const shield = stepId === ILFEEN_SHIELD_MESSAGE_ID;
+      const coins = chantPrice(player, shield);
+      const reward = shield ? NEW_CRYSTAL_SHIELD_ITEM_ID : NEW_CRYSTAL_BOW_ITEM_ID;
       if (!held(player, CRYSTAL_WEAPON_SEED_ITEM_ID) || !held(player, ItemIdentifiers.COINS, coins)) {
         event.end = true;
         return;
@@ -366,6 +379,7 @@ module.exports = function registerRovingElvesQuest(api) {
       take(player, ItemIdentifiers.COINS, coins);
       take(player, CRYSTAL_WEAPON_SEED_ITEM_ID, 1);
       give(player, reward, 1);
+      player.setAttribute(ILFEEN_CHANTS_ATTRIBUTE, chantCount(player) + 1);
       return;
     }
     if (stepId === COMPLETE_ACTION_ID) {
@@ -375,6 +389,13 @@ module.exports = function registerRovingElvesQuest(api) {
       if (!quest.isComplete(player) && !player.getInventory().isFull()) quest.complete(player);
       event.handled = true;
     }
+  }
+
+  /** The transcript's only price line is the first chant. A later one is not that sentence. */
+  function handleChantQuote(event) {
+    if (!event?.player || !ILFEEN_NPC_IDS.has(event.npcId)) return;
+    if (event.text !== FIRST_SHIELD_LINE && event.text !== FIRST_BOW_LINE) return;
+    if (chantCount(event.player) > 0) event.skip = true;
   }
 
   /** Which crystal creation Islwyn is handing over at the end. */
@@ -492,6 +513,7 @@ module.exports = function registerRovingElvesQuest(api) {
   }
 
   api.persistAttribute(ILFEEN_MET_ATTRIBUTE, 0);
+  api.persistAttribute(ILFEEN_CHANTS_ATTRIBUTE, 0);
   api.persistAttribute(REWARD_CHOICE_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
@@ -513,6 +535,7 @@ module.exports = function registerRovingElvesQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", handleChantQuote);
   api.onCustomEvent("npc-dialogue:choice", handleRewardChoice);
   api.onCustomEvent("ladders:climb", claimTombLadder);
   api.onItemOnObject(handlePebbleOnTombstone, { noted: false });

@@ -32,6 +32,7 @@ const ITEM_VARIANT = "using-items-on-the-elite-void-knight-using-";
 const ORB_VARIANT = `${ITEM_VARIANT}void-orb`;
 const ORB_SWAP_STEP = "7bSFhn";
 const PAINT_QUANTITY_STEP = "9DuzIZ";
+const DIARY_REFUSAL_STEP = "DmH4rh";
 const TALK_VARIANT = "standard-dialogue";
 const VARIANT_ORNAMENTED = `${ITEM_VARIANT}ornamented-void-items-elite-void-top-or-elite-void-bottom`;
 const VARIANT_OTHER = `${ITEM_VARIANT}any-other-item`;
@@ -181,12 +182,38 @@ function paintOnTalk(action) {
     player.sendMessage(String(action.text));
     return;
   }
+  if (action.kind === "message" && action.stepId === DIARY_REFUSAL_STEP && !diaryDone(player) && paintExchanged(player)) {
+    // Wiki, 11 March 2026: more paint does not need the diary. The transcript has no page for
+    // that case, so the paint option from the diary branch is offered after the refusal.
+    action.steps = [
+      { type: "message", text: action.text, id: "elite-void:diary-note" },
+      {
+        type: "choice",
+        options: [{
+          text: "Do you have any more paint?",
+          steps: [
+            { player: "Do you have any more paint?" },
+            { npc: "Certainly. How much do you want?" },
+            { type: "action", action: "open_interface", text: "Opens quantity selection screen.", id: PAINT_QUANTITY_STEP },
+            { type: "message", text: "The Elite Void Knight hands you over some paint.", id: "fNLILH" },
+          ],
+        }],
+      },
+    ];
+    return;
+  }
   if (action.action === "open_interface" && action.stepId === PAINT_QUANTITY_STEP && paintExchanged(player)) {
-    action.handled = true;
-    player.setEnteredAmountAction({
-      execute(amount) { givePaint(player, amount); },
-    });
-    player.getPacketSender().sendEnterAmountPrompt("How much do you want?");
+    // The transcript continues into its close, and that close drops an amount prompt opened
+    // here. Hold the close until the paint has been given.
+    action.wait = (resume) => {
+      player.setEnteredAmountAction({
+        execute(amount) {
+          if (givePaint(player, amount) > 0) resume();
+          else player.getPacketSender().sendInterfaceRemoval();
+        },
+      });
+      player.getPacketSender().sendEnterAmountPrompt("How much do you want?");
+    };
   }
 }
 

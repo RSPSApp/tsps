@@ -7,13 +7,23 @@ module.exports = function registerCrimsonKistenSpecialAttack(api) {
   const DRAIN = 50;
   const CRUSH_BONUS_INDEX = 2;
   const ACCURACY_ROLLS = 4;
-  const sequence = CacheDefinitions.getSeqId("HUMAN_WEAPONS_CRIMSON_KISTEN_SPECIAL");
-  const ANIMATION = sequence == null ? null : new Animation(sequence);
+  // human_weapons_crimson_kisten_special (14255). Looked up on the first swing: getSeqId is
+  // case-sensitive, and the melee specials test registers these before the cache is loaded.
+  let animation = null;
+  function playSpec(character) {
+    if (animation == null) {
+      let sequence = null;
+      try { sequence = CacheDefinitions.getSeqId("human_weapons_crimson_kisten_special"); } catch { sequence = null; }
+      if (sequence == null) return;
+      animation = new Animation(sequence);
+    }
+    character.performAnimation(animation);
+  }
 
   class CrimsonKistenCombatMethod extends MeleeCombatMethod {
     start(character) {
       CombatSpecial.drain(character, DRAIN);
-      if (ANIMATION) character.performAnimation(ANIMATION);
+      playSpec(character);
     }
   }
 

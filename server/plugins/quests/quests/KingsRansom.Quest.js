@@ -454,6 +454,8 @@ module.exports = function registerKingsRansomQuest(api) {
         return true;
       case "M3q2hb": // "I seem to have lost the scroll..." option: shown only when lost
         return !hasItem(player, ANIMATE_ROCK_SCROLL_ITEM);
+      case "regXwW": // "If the player lost the hair clip": the memorabilia option
+        return !hasItem(player, HAIR_CLIP_ITEM);
       default:
         return null;
     }
@@ -801,9 +803,17 @@ module.exports = function registerKingsRansomQuest(api) {
       return play(player, CAMELOT_MERLIN_ID, "the-round-tables-have-turned-talking-to-merlin-again") || true;
     }
     if (stage >= STAGE_COMPLETE) {
-      return play(player, CAMELOT_MERLIN_ID, "post-quest-dialogue-talking-to-merlin") || true;
+      return play(player, CAMELOT_MERLIN_ID, "after-king-s-ransom", "Merlin") || true;
     }
     return false;
+  }
+
+  /** Camelot is a respawn only after the Knight Waves unlock it. Until then that option stays off the menu. */
+  function filterMerlinMenu(notice) {
+    if (notice?.prompt !== "Merlin says...") return;
+    const unlocked = notice.player?.getAttribute?.("respawn-point:unlocked");
+    if (Array.isArray(unlocked) && unlocked.includes("camelot")) return;
+    notice.options = (notice.options ?? []).filter((option) => !String(option.text ?? "").includes("respawn point"));
   }
 
   function talkArthur(player, stage, inBasement) {
@@ -1485,6 +1495,7 @@ module.exports = function registerKingsRansomQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:menu", filterMerlinMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onNpcInteraction(handleNpcTalk);
   api.onObjectInteraction(handleObjectInteraction);

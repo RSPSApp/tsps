@@ -5,13 +5,23 @@ module.exports = function registerSunspearSpecialAttack(api) {
   const { Animation, CacheDefinitions, CombatSpecial, ItemIdentifiers, MeleeCombatMethod } = api.core;
 
   const DRAIN = 50;
-  const sequence = CacheDefinitions.getSeqId("HUMAN_WEAPONS_SUNSPEAR_SPEC");
-  const ANIMATION = sequence == null ? null : new Animation(sequence);
+  // human_weapons_sunspear_spec (14259). Looked up on the first swing: getSeqId is case-sensitive,
+  // and the melee specials test registers these before the cache is loaded.
+  let animation = null;
+  function playSpec(character) {
+    if (animation == null) {
+      let sequence = null;
+      try { sequence = CacheDefinitions.getSeqId("human_weapons_sunspear_spec"); } catch { sequence = null; }
+      if (sequence == null) return;
+      animation = new Animation(sequence);
+    }
+    character.performAnimation(animation);
+  }
 
   class SunspearCombatMethod extends MeleeCombatMethod {
     start(character) {
       CombatSpecial.drain(character, DRAIN);
-      if (ANIMATION) character.performAnimation(ANIMATION);
+      playSpec(character);
     }
   }
 

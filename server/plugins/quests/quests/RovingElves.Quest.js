@@ -391,11 +391,14 @@ module.exports = function registerRovingElvesQuest(api) {
     }
   }
 
-  /** The transcript's only price line is the first chant. A later one is not that sentence. */
+  /** The transcript's only price line is the first chant. Later chants still name the price; the sentence below is ours. */
   function handleChantQuote(event) {
     if (!event?.player || !ILFEEN_NPC_IDS.has(event.npcId)) return;
     if (event.text !== FIRST_SHIELD_LINE && event.text !== FIRST_BOW_LINE) return;
-    if (chantCount(event.player) > 0) event.skip = true;
+    if (chantCount(event.player) <= 0) return;
+    const price = chantPrice(event.player, event.text === FIRST_SHIELD_LINE);
+    // Ours: the wiki transcript has no later-chant sentence.
+    event.text = `That will be ${price.toLocaleString("en-US")} coins.`;
   }
 
   /** Which crystal creation Islwyn is handing over at the end. */

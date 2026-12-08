@@ -85,12 +85,20 @@ function set(player, key, value) {
   if (get(player, key) === value) return;
   player.setAttribute(STATE, { ...state(player), [key]: value });
   if (VARBITS[key] !== undefined) player.getPacketSender().sendVarbit(VARBITS[key], value);
+  showAlis(player);
 }
 function syncVarbits({ player }) {
   for (const [key, id] of Object.entries(VARBITS)) {
     const value = get(player, key);
     if (value) player.getPacketSender().sendVarbit(id, value);
   }
+  showAlis(player);
+}
+
+/** Wiki (Ali the Smith): the four Alis appear once all three errands are done. desert_alkharid_alis_visible. */
+const ALIS_VISIBLE = 1353;
+function showAlis(player) {
+  if (allDone(player)) player.getPacketSender().sendVarbit(ALIS_VISIBLE, 1);
 }
 
 // --------------------------------------------------------------- dialogue

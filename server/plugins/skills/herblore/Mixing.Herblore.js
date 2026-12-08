@@ -35,15 +35,16 @@ function hasIngredients(player, recipe) {
   return recipe.ingredients.every(({ id, count }) => available(player, id) >= count);
 }
 
-/** Inventory first, then the pouch for what the inventory did not hold. */
+/**
+ * Wiki (Reagent pouch): the open pouch is used before the inventory, so one snape grass
+ * plus a pouch of 26 still makes 26 potions and leaves that grass. The pouch stays unused
+ * when the inventory holds none, because available() does not count it then.
+ */
 function takeConsumed(player, id, count) {
-  const inventory = player.getInventory();
-  const fromInventory = Math.min(count, Common.plainAmount(inventory, id));
-  if (fromInventory > 0) Common.takePlain(inventory, id, fromInventory);
-  const fromPouch = count - fromInventory;
-  if (fromPouch <= 0) return;
-  const request = { player, id, count: fromPouch, taken: 0 };
+  const request = { player, id, count, taken: 0 };
   Common.api.emitCustomEvent("reagent-pouch:take", request);
+  const rest = count - request.taken;
+  if (rest > 0) Common.takePlain(player.getInventory(), id, rest);
 }
 
 /** Whether restricted copies are all that keeps the inventory from the recipe. */

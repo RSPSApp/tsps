@@ -265,11 +265,14 @@ test("Take-boat to Entrana: the captured search line, ship_journey route 1, the 
 
 test("landing re-mounts each side tab on its slot, re-sends its setup and announces it", (t) => {
   const mounted = [];
+  const previous = hooks.events.get("gameframe:tab-mounted");
   hooks.events.set("gameframe:tab-mounted", [(event) => {
     mounted.push(event.group);
     event.player.sent.tabs.push(["mounted", null, event.group]);
   }]);
-  t.after(() => hooks.events.delete("gameframe:tab-mounted"));
+  t.after(() => previous
+    ? hooks.events.set("gameframe:tab-mounted", previous)
+    : hooks.events.delete("gameframe:tab-mounted"));
   const player = createPlayer();
   click(player, "Monk of Entrana", "Take-boat", { gameval: "shipmonk" });
   tick(14);

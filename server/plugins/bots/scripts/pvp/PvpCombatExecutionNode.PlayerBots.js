@@ -2,19 +2,8 @@
 
 const PvpEffects = require("./PvpEffects.PlayerBots");
 
-const { PrayerHandler } = require("../../../../src/main/typescript/elvarg/game/content/PrayerHandler");
-const {
-  CombatType,
-} = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatType");
-const {
-  CanAttackResponse,
-} = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
-const { GameConstants } = require("../../../../src/main/typescript/elvarg/game/GameConstants");
-const { ItemDefinition } = require("../../../../src/main/typescript/elvarg/game/definition/ItemDefinition");
-const { TimerKey } = require("../../../../src/main/typescript/elvarg/util/timers/TimerKey");
-const { getPotionName } = require("../../../items/Potions.plugin");
 const { usesSmiteOnlyPrayers } = require("./WildernessHotspotRegistry.PlayerBots");
-const { randomInRange } = require("./Game.PlayerBots");
+const { randomInRange, server, data } = require("./Game.PlayerBots");
 const {
   getPvpCombatSnapshot,
   getWeaponId,
@@ -22,22 +11,24 @@ const {
   START_COMBAT_POTION_NAMES,
 } = require("./PvpCombatRuntimeCache.PlayerBots");
 
+const PRAYERS = data().prayers;
+const OVERHEAD_PRAYERS = data().overheadPrayers;
 const MELEE_OFFENSIVE_PRAYERS = Object.freeze([
-  PrayerHandler.PIETY,
-  PrayerHandler.CHIVALRY,
-  PrayerHandler.ULTIMATE_STRENGTH,
+  PRAYERS.PIETY,
+  PRAYERS.CHIVALRY,
+  PRAYERS.ULTIMATE_STRENGTH,
 ]);
 const RANGED_OFFENSIVE_PRAYERS = Object.freeze([
-  PrayerHandler.RIGOUR,
-  PrayerHandler.EAGLE_EYE,
-  PrayerHandler.HAWK_EYE,
-  PrayerHandler.SHARP_EYE,
+  PRAYERS.RIGOUR,
+  PRAYERS.EAGLE_EYE,
+  PRAYERS.HAWK_EYE,
+  PRAYERS.SHARP_EYE,
 ]);
 const MAGIC_OFFENSIVE_PRAYERS = Object.freeze([
-  PrayerHandler.AUGURY,
-  PrayerHandler.MYSTIC_MIGHT,
-  PrayerHandler.MYSTIC_LORE,
-  PrayerHandler.MYSTIC_WILL,
+  PRAYERS.AUGURY,
+  PRAYERS.MYSTIC_MIGHT,
+  PRAYERS.MYSTIC_LORE,
+  PRAYERS.MYSTIC_WILL,
 ]);
 const HYBRID_OFFENSIVE_PRAYERS = Object.freeze([
   ...MAGIC_OFFENSIVE_PRAYERS,
@@ -48,7 +39,8 @@ const MANAGED_OFFENSIVE_PRAYERS = Object.freeze([
   ...RANGED_OFFENSIVE_PRAYERS,
   ...MAGIC_OFFENSIVE_PRAYERS,
 ]);
-const GAME_TICK_MS = Number(GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE ?? 600);
+const GAME_TICK_MS = data().tickMs;
+const STYLES = new Set(["melee", "ranged", "magic"]);
 
 /** Gear value that makes Smite or item protection worth considering. */
 const VALUABLE_GEAR_VALUE = 3_000_000;
@@ -56,15 +48,15 @@ const VALUABLE_GEAR_VALUE = 3_000_000;
 /** Grand Exchange wealth of what the target is wearing (issue #441: Smite only high risk). */
 function equipmentGrandExchangeValue(player) {
   let total = 0;
-  for (const item of player?.getEquipment?.()?.getItems?.() ?? []) {
-    const id = item?.getId?.();
+  for (const item of player ? server().equipment(player) : []) {
+    const id = item?.id;
     if (!Number.isInteger(id) || id <= 0) continue;
-    total += (ItemDefinition.forId(id)?.getGrandExchangeValue?.() ?? 0) * (item.getAmount?.() ?? 1);
+    total += (data().item(id)?.value ?? 0) * (item.amount ?? 1);
   }
   return total;
 }
 
-function deactivatePrayerSet(prayerHandler, player, prayerIds, exceptPrayerId = null) {
+function deactivatePrayerSet(player, prayerIds, exceptPrayerId = null) {
   if (!player || !Array.isArray(prayerIds)) {
     return;
   }
@@ -72,24 +64,24 @@ function deactivatePrayerSet(prayerHandler, player, prayerIds, exceptPrayerId = 
     if (prayerId === exceptPrayerId) {
       continue;
     }
-    if (prayerHandler.isActivated(player, prayerId)) {
+    if (server().prayerActive(player, prayerId)) {
       PvpEffects.prayerOff(player, prayerId);
     }
   }
 }
 
-function activateFirstAvailablePrayer(prayerHandler, player, prayerIds, core) {
+function activateFirstAvailablePrayer(player, prayerIds) {
   if (!player || !Array.isArray(prayerIds)) {
     return null;
   }
+  const S = server();
   for (const prayerId of prayerIds) {
-    if (prayerHandler.isActivated(player, prayerId)) {
+    if (S.prayerActive(player, prayerId)) {
       return prayerId;
     }
-    if (player.getSkillManager().getCurrentLevel(core.Skill.PRAYER) <= 0 ||
-        !prayerHandler.canUse(player, core.PrayerData.prayerData.get(prayerId), false)) continue;
+    if (!S.canPray(player, prayerId)) continue;
     PvpEffects.prayerOn(player, prayerId);
-    if (prayerHandler.isActivated(player, prayerId)) {
+    if (S.prayerActive(player, prayerId)) {
       return prayerId;
     }
   }
@@ -97,14 +89,14 @@ function activateFirstAvailablePrayer(prayerHandler, player, prayerIds, core) {
 }
 
 function isPrayerActive(player, prayerId) {
-  return player?.getPrayerActive?.()?.[prayerId] === true;
+  return !!player && server().prayerActive(player, prayerId);
 }
 
 function hasOtherActivePrayer(player, prayerIds, exceptPrayerId = null) {
   if (!player || !Array.isArray(prayerIds)) {
     return false;
   }
-  const activePrayers = player.getPrayerActive?.() ?? [];
+  const activePrayers = server().prayersOn(player);
   for (const prayerId of prayerIds) {
     if (prayerId === exceptPrayerId) {
       continue;
@@ -117,17 +109,17 @@ function hasOtherActivePrayer(player, prayerIds, exceptPrayerId = null) {
 }
 
 function normalizeCombatType(combatType) {
-  return Number.isInteger(combatType) ? combatType : null;
+  return STYLES.has(combatType) ? combatType : null;
 }
 
 function readTargetCombatSignature(target) {
-  const combat = target?.getCombat?.();
+  const S = server();
   return {
     weaponId: getWeaponId(target),
-    weaponInterface: target?.getWeapon?.() ?? null,
-    castSpellId: combat?.getCastSpell?.()?.spellId ?? null,
-    autocastSpellId: combat?.getAutocastSpell?.()?.spellId ?? null,
-    specialActive: target?.isSpecialActivated?.() === true,
+    weaponInterface: S.weaponInterface(target),
+    castSpellId: S.castingSpell(target),
+    autocastSpellId: S.autocastSpell(target),
+    specialActive: S.specialActive(target),
   };
 }
 
@@ -135,21 +127,18 @@ function clearApproachForTarget(player, target) {
   if (!player || !target) {
     return;
   }
-  if (player.getFollowing?.() === target) {
-    player.setFollowing?.(null);
+  const S = server();
+  if (S.following(player) === target) {
+    S.setFollowing(player, null);
   }
-  if (player.getInteractingMobile?.() === target) {
-    player.setMobileInteraction?.(null);
+  if (S.interacting(player) === target) {
+    S.setInteraction(player, null);
   }
-  player.setPositionToFace?.(null);
+  S.faceNobody(player);
 }
 
 class PvpCombatExecutionNode {
   constructor(options = {}) {
-    this.core = options.api.core;
-    this.CombatFactory = options.api.getCombatFactory();
-    this.PrayerHandler = options.api.getPrayerHandler();
-    this.ServerPerf = options.api.getServerPerf();
     this.setPhase = options.setPhase;
     this.maybeSwitchBackToPrimaryWeapon = options.maybeSwitchBackToPrimaryWeapon;
     this.maybeUseSpecialAttack = options.maybeUseSpecialAttack;
@@ -164,7 +153,7 @@ class PvpCombatExecutionNode {
 
   resolveObservedTargetCombatType(state, target, nowMs, profile = null) {
     const pvp = state?.pvp;
-    const targetUsername = target?.getUsername?.() ?? null;
+    const targetUsername = target ? server().name(target) : null;
     if (!pvp || !target || !targetUsername) {
       return null;
     }
@@ -305,8 +294,8 @@ class PvpCombatExecutionNode {
     const combatSnapshot = getPvpCombatSnapshot(player, state, nowMs);
     const playerCombatType =
       combatSnapshot?.currentCombatType ??
-      resolveCurrentCombatType(player, player?.getWeapon?.(), getWeaponId(player));
-    const targetUsername = target.getUsername?.() ?? null;
+      resolveCurrentCombatType(player, server().weaponInterface(player), getWeaponId(player));
+    const targetUsername = server().name(target);
     const targetCombatType = this.resolveObservedTargetCombatType(
       state,
       target,
@@ -314,8 +303,8 @@ class PvpCombatExecutionNode {
       resolvedProfile
     );
     const smiting = (smiteOnly || this.shouldSmite(state, target, resolvedProfile, targetUsername)) &&
-      this.PrayerHandler.canUse(player, this.core.PrayerData.prayerData.get(this.PrayerHandler.SMITE), false);
-    const desiredProtectionPrayer = smiting ? this.PrayerHandler.SMITE : smiteOnly ? null : this.resolveProtectionPrayer(
+      server().canPray(player, PRAYERS.SMITE);
+    const desiredProtectionPrayer = smiting ? PRAYERS.SMITE : smiteOnly ? null : this.resolveProtectionPrayer(
       player,
       target,
       confidenceTier,
@@ -328,22 +317,22 @@ class PvpCombatExecutionNode {
           pvp.cachedPrayerTargetCombatType === targetCombatType &&
           pvp.cachedPrayerTargetUsername === targetUsername &&
           isPrayerActive(player, desiredProtectionPrayer) &&
-          !hasOtherActivePrayer(player, PrayerHandler.OVERHEAD_PRAYERS, desiredProtectionPrayer)
-        : !hasOtherActivePrayer(player, PrayerHandler.OVERHEAD_PRAYERS);
+          !hasOtherActivePrayer(player, OVERHEAD_PRAYERS, desiredProtectionPrayer)
+        : !hasOtherActivePrayer(player, OVERHEAD_PRAYERS);
     const shouldRefreshProtectionPrayers = !protectionStable;
     if (desiredProtectionPrayer != null) {
       if (shouldRefreshProtectionPrayers) {
-        activateFirstAvailablePrayer(this.PrayerHandler, player, [desiredProtectionPrayer], this.core);
-        deactivatePrayerSet(this.PrayerHandler, player, PrayerHandler.OVERHEAD_PRAYERS, desiredProtectionPrayer);
+        activateFirstAvailablePrayer(player, [desiredProtectionPrayer]);
+        deactivatePrayerSet(player, OVERHEAD_PRAYERS, desiredProtectionPrayer);
       }
     } else {
       if (shouldRefreshProtectionPrayers) {
-        deactivatePrayerSet(this.PrayerHandler, player, PrayerHandler.OVERHEAD_PRAYERS);
+        deactivatePrayerSet(player, OVERHEAD_PRAYERS);
       }
     }
 
     const offensivePrayerIds =
-      confidenceTier < 2 || (flickPrayers && player.getCombat?.()?.willAttackBeReadyIn?.(1) !== true)
+      confidenceTier < 2 || (flickPrayers && !server().attackReadyIn(player, 1))
         ? []
         : this.resolveOffensivePrayerPriority(state, playerCombatType);
     const preferredOffensivePrayer = offensivePrayerIds[0] ?? null;
@@ -357,11 +346,11 @@ class PvpCombatExecutionNode {
     const shouldRefreshOffensivePrayers = !offensiveStable;
     let activatedOffensivePrayer = pvp.cachedOffensivePrayerId ?? null;
     if (shouldRefreshOffensivePrayers) {
-      activatedOffensivePrayer = activateFirstAvailablePrayer(this.PrayerHandler, player, offensivePrayerIds, this.core);
+      activatedOffensivePrayer = activateFirstAvailablePrayer(player, offensivePrayerIds);
       if (activatedOffensivePrayer != null) {
-        deactivatePrayerSet(this.PrayerHandler, player, MANAGED_OFFENSIVE_PRAYERS, activatedOffensivePrayer);
+        deactivatePrayerSet(player, MANAGED_OFFENSIVE_PRAYERS, activatedOffensivePrayer);
       } else {
-        deactivatePrayerSet(this.PrayerHandler, player, MANAGED_OFFENSIVE_PRAYERS);
+        deactivatePrayerSet(player, MANAGED_OFFENSIVE_PRAYERS);
       }
     }
     pvp.cachedProtectionPrayerId = desiredProtectionPrayer;
@@ -381,19 +370,19 @@ class PvpCombatExecutionNode {
 
   reviewItemProtection(player, state, target) {
     const pvp = state.pvp;
-    const targetUsername = target.getUsername?.();
+    const S = server();
+    const targetUsername = S.name(target);
     if (pvp.protectItemTargetUsername !== targetUsername || pvp.protectItemWanted === undefined) {
-      const carriedItems = [...(player.getEquipment?.()?.getItems?.() ?? []),
-        ...(player.getInventory?.()?.getItems?.() ?? [])];
+      const carriedItems = [...S.equipment(player), ...S.inventory(player)];
       const valuableItem = carriedItems.some((item) =>
-        (ItemDefinition.forId(item?.getId?.() ?? -1)?.getGrandExchangeValue?.() ?? 0) >= VALUABLE_GEAR_VALUE);
+        (data().item(item?.id ?? -1)?.value ?? 0) >= VALUABLE_GEAR_VALUE);
       pvp.protectItemWanted = Math.random() < (valuableItem ? 0.5 : 0.4);
       pvp.protectItemTargetUsername = targetUsername;
     }
     if (pvp.protectItemWanted) {
-      activateFirstAvailablePrayer(this.PrayerHandler, player, [this.PrayerHandler.PROTECT_ITEM], this.core);
+      activateFirstAvailablePrayer(player, [PRAYERS.PROTECT_ITEM]);
     } else {
-      deactivatePrayerSet(this.PrayerHandler, player, [this.PrayerHandler.PROTECT_ITEM]);
+      deactivatePrayerSet(player, [PRAYERS.PROTECT_ITEM]);
     }
   }
 
@@ -407,8 +396,7 @@ class PvpCombatExecutionNode {
     if (!pvp || !target || !targetUsername || Number(profile?.confidenceTier ?? 0) < 2) {
       return false;
     }
-    const protectsItem =
-      target.getPrayerActive?.()?.[this.PrayerHandler.PROTECT_ITEM] === true;
+    const protectsItem = server().prayerActive(target, PRAYERS.PROTECT_ITEM);
     const smiteWanted =
       protectsItem && equipmentGrandExchangeValue(target) >= VALUABLE_GEAR_VALUE;
     if (!smiteWanted) {
@@ -424,36 +412,31 @@ class PvpCombatExecutionNode {
   }
 
   resolveProtectionPrayer(player, target, confidenceTier, targetMethodType = null) {
-    if (!Number.isInteger(targetMethodType)) {
+    if (!STYLES.has(targetMethodType)) {
       return null;
     }
 
-    const targetCombat = target.getCombat?.();
-    const playerCombat = player.getCombat?.();
+    const S = server();
     const targetIsThreatening =
-      targetCombat?.getTarget?.() === player ||
-      targetCombat?.getAttacker?.() === player ||
-      playerCombat?.getTarget?.() === target ||
-      playerCombat?.getAttacker?.() === target;
+      S.target(target) === player ||
+      S.attacker(target) === player ||
+      S.target(player) === target ||
+      S.attacker(player) === target;
     if (!targetIsThreatening && confidenceTier < 4) {
       return null;
     }
 
-    try {
-      return this.PrayerHandler.getProtectingPrayer(targetMethodType);
-    } catch (_error) {
-      return null;
-    }
+    return data().protectingPrayer(targetMethodType);
   }
 
   resolveOffensivePrayerPriority(state, combatType) {
-    if (combatType === CombatType.RANGED) {
+    if (combatType === "ranged") {
       return RANGED_OFFENSIVE_PRAYERS;
     }
-    if (combatType === CombatType.MAGIC) {
+    if (combatType === "magic") {
       return MAGIC_OFFENSIVE_PRAYERS;
     }
-    if (combatType === CombatType.MELEE) {
+    if (combatType === "melee") {
       return MELEE_OFFENSIVE_PRAYERS;
     }
 
@@ -476,7 +459,7 @@ class PvpCombatExecutionNode {
       return true;
     }
     if (
-      Number.isInteger(forcedCombatType) &&
+      STYLES.has(forcedCombatType) &&
       pvp.cachedPrayerPlayerCombatType !== forcedCombatType
     ) {
       return true;
@@ -498,19 +481,17 @@ class PvpCombatExecutionNode {
   }
 
   drinkPrayerPotion(player, profile) {
-    const { Skill, TimerKey, ItemActionPacketListener, Inventory } = this.core;
-    const skills = player.getSkillManager();
-    const maxPrayer = skills.getMaxLevel(Skill.PRAYER);
+    const S = server();
+    const maxPrayer = S.maxLevel(player, "prayer");
     if (maxPrayer <= 1 ||
-        skills.getCurrentLevel(Skill.PRAYER) > Math.floor(maxPrayer * Number(profile?.restoreAtPrayerRatio ?? 0.15)) ||
-        player.getTimers().has(TimerKey.POTION)) return false;
-    const inventory = player.getInventory();
-    const slot = inventory.getItems().findIndex((item) =>
-      ["Super restore", "Prayer potion", "Sanfew serum"].includes(getPotionName(item?.getId?.())));
+        S.level(player, "prayer") > Math.floor(maxPrayer * Number(profile?.restoreAtPrayerRatio ?? 0.15)) ||
+        S.timerActive(player, "potion")) return false;
+    const slot = S.inventory(player).findIndex((item) =>
+      ["Super restore", "Prayer potion", "Sanfew serum"].includes(data().potionName(item?.id)));
     if (slot < 0) return false;
-    const itemId = inventory.getItems()[slot].getId();
+    const itemId = S.inventory(player)[slot].id;
     PvpEffects.itemAction(player, itemId, slot);
-    return inventory.getItems()[slot]?.getId() !== itemId;
+    return S.inventory(player)[slot]?.id !== itemId;
   }
 
   drinkStartCombatPotion(player, state) {
@@ -519,24 +500,23 @@ class PvpCombatExecutionNode {
       return false;
     }
 
-    const { ItemActionPacketListener, Inventory } = this.core;
+    const S = server();
     const usedPotionNames = pvp.startCombatPotionNames ?? [];
-    const inventory = player.getInventory?.();
-    const potion = (inventory?.getItems?.() ?? [])
-      .map((item, slot) => ({ item, slot, name: getPotionName(item?.getId?.()) }))
+    const potion = S.inventory(player)
+      .map((item, slot) => ({ item, slot, name: data().potionName(item?.id) }))
       .find(({ name }) => START_COMBAT_POTION_NAMES.has(name) && !usedPotionNames.includes(name));
 
     if (!potion) {
       pvp.startCombatPotionsReady = true;
       return false;
     }
-    if (player.getTimers?.().has?.(TimerKey.POTION)) {
+    if (S.timerActive(player, "potion")) {
       return true;
     }
 
-    const itemId = potion.item.getId?.();
+    const itemId = potion.item.id;
     const handled = PvpEffects.itemAction(player, itemId, potion.slot);
-    const replaced = inventory.getItems?.()[potion.slot]?.getId?.() !== itemId;
+    const replaced = S.inventory(player)[potion.slot]?.id !== itemId;
     if (handled && replaced) {
       pvp.startCombatPotionNames = [...usedPotionNames, potion.name];
       return true;
@@ -550,19 +530,12 @@ class PvpCombatExecutionNode {
     if (!player || !state || !pvp || !target) {
       return "failure";
     }
-    const combat = player.getCombat?.();
-    if (!combat) {
-      return "failure";
-    }
-
+    const S = server();
     const committedToTarget =
-      combat.getTarget?.() === target ||
-      combat.getAttacker?.() === target ||
-      player.getCombatFollowing?.() === target;
-    const method = this.CombatFactory.getMethod(player);
-    const shouldApproachTarget = committedToTarget ||
-      this.CombatFactory.canAttackPermission(player, target, false, method) ===
-        CanAttackResponse.CAN_ATTACK;
+      S.target(player) === target ||
+      S.attacker(player) === target ||
+      S.combatFollowing(player) === target;
+    const shouldApproachTarget = committedToTarget || S.canAttack(player, target);
     if (!shouldApproachTarget) {
       clearApproachForTarget(player, target);
       pvp.nextActionAt = Math.max(Number(pvp.nextActionAt ?? 0), nowMs + 600);
@@ -578,11 +551,11 @@ class PvpCombatExecutionNode {
       return "running";
     }
     if (Number(profile?.confidenceTier ?? 0) >= 3) {
-      this.ServerPerf.measurePhase("bot.pvp.combat_execution.prayer_flick", () =>
+      server().measure("bot.pvp.combat_execution.prayer_flick", () =>
         this.reviewPrayers(player, state, target, nowMs, profile)
       );
     }
-    this.ServerPerf.measurePhase("bot.pvp.combat_execution.spec", () =>
+    server().measure("bot.pvp.combat_execution.spec", () =>
       this.maybeUseSpecialAttack?.({
         player,
         state,
@@ -592,7 +565,7 @@ class PvpCombatExecutionNode {
         scheduleSpecReview: this.scheduleSpecReview,
       })
     );
-    const pressureResult = this.ServerPerf.measurePhase(
+    const pressureResult = server().measure(
       "bot.pvp.combat_execution.pressure_script",
       () =>
         this.maybeRunPressureCombatScript?.({
@@ -615,7 +588,7 @@ class PvpCombatExecutionNode {
           pressureResult?.forcedCombatType ?? null
         )
       ) {
-        this.ServerPerf.measurePhase("bot.pvp.combat_execution.prayer_review", () =>
+        server().measure("bot.pvp.combat_execution.prayer_review", () =>
           this.forcePrayerSync(player, state, target, nowMs, profile)
         );
       }
@@ -625,8 +598,8 @@ class PvpCombatExecutionNode {
       }
       return "running";
     }
-    this.ServerPerf.measurePhase("bot.pvp.combat_execution.combat_sync_or_reissue", () =>
-      this.ServerPerf.measurePhase("bot.pvp.combat_sync.switchback", () =>
+    server().measure("bot.pvp.combat_execution.combat_sync_or_reissue", () =>
+      server().measure("bot.pvp.combat_sync.switchback", () =>
         this.maybeSwitchBackToPrimaryWeapon?.({
           player,
           state,
@@ -635,7 +608,7 @@ class PvpCombatExecutionNode {
       )
     );
     if (nowMs >= Number(pvp.nextPrayerReviewAt ?? 0)) {
-      this.ServerPerf.measurePhase("bot.pvp.combat_execution.prayer_review", () =>
+      server().measure("bot.pvp.combat_execution.prayer_review", () =>
         this.reviewPrayers(player, state, target, nowMs, profile)
       );
     }
@@ -645,30 +618,22 @@ class PvpCombatExecutionNode {
       return "running";
     }
 
-    this.ServerPerf.measurePhase("bot.pvp.combat_execution.combat_sync_or_reissue", () =>
-      this.ServerPerf.measurePhase("bot.pvp.combat_sync.attack_reissue", () => {
-        const currentTarget = combat.getTarget?.();
+    server().measure("bot.pvp.combat_execution.combat_sync_or_reissue", () =>
+      server().measure("bot.pvp.combat_sync.attack_reissue", () => {
+        const currentTarget = S.target(player);
         if (currentTarget && currentTarget !== target) {
-          combat.reset?.();
+          S.resetCombat(player);
         }
 
-        if (
-          this.CombatFactory.canAttackPermission(
-            player,
-            target,
-            false,
-            this.CombatFactory.getMethod(player)
-          ) !==
-          CanAttackResponse.CAN_ATTACK
-        ) {
+        if (!S.canAttack(player, target)) {
           clearApproachForTarget(player, target);
           return;
         }
 
-        if (combat.getTarget?.() !== target) {
-          player.getMovementQueue?.().reset?.();
-          player.setFollowing?.(target);
-          player.setMobileInteraction?.(target);
+        if (S.target(player) !== target) {
+          S.stopWalking(player);
+          S.setFollowing(player, target);
+          S.setInteraction(player, target);
           PvpEffects.attack(player, target);
         }
       })

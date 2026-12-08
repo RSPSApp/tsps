@@ -1,28 +1,24 @@
 "use strict";
 
-const { applyPreset, canEquipPresetItem } = require("../../../modes/pvp/Presets.PvpMode");
-const { Presetable } = require("../../../../src/main/typescript/elvarg/game/content/presets/Presetable");
-const { CombatSpells } = require("../../../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
-const { Item } = require("../../../../src/main/typescript/elvarg/game/model/Item");
-const { MagicSpellbook } = require("../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
-const { ItemIdentifiers } = require("../../../../src/main/typescript/elvarg/util/ItemIdentifiers");
-const { Equipment } = require("../../../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
+const { server, data } = require("./Game.PlayerBots");
 const { getPvpProfile } = require("./PvpAssignment.PlayerBots");
 const { archetypeCombatLevel } = require("./PvpTierLoadouts.PlayerBots");
 const { getPvpLoadout, isLoadoutAvailable, PVP_LOADOUT_DEFINITIONS } = require("./PvpLoadoutRegistry.PlayerBots");
 const { getWildernessHotspot } = require("./WildernessHotspotRegistry.PlayerBots");
 const { SPEC_WEAPON_IDS } = require("./PvpCombatRuntimeCache.PlayerBots");
-const { isFoodItem } = require("../../../items/Food.plugin");
 
-const CURRENT_PRESET_ATTRIBUTE = "pvp:current-preset";
-
-const ICE_BARRAGE_SPELL_ID = 12891;
-const ICE_BLITZ_SPELL_ID = CombatSpells.ICE_BLITZ.spellId();
-const ICE_BARRAGE_COMBAT_SPELL_ID = CombatSpells.ICE_BARRAGE.spellId();
-const FIRE_BOLT_SPELL_ID = CombatSpells.FIRE_BOLT.spellId();
-const FIRE_BLAST_SPELL_ID = CombatSpells.FIRE_BLAST.spellId();
-const WIND_BLAST_SPELL_ID = CombatSpells.WIND_BLAST.spellId();
 const BOT_LOADOUT_DEFINITIONS = PVP_LOADOUT_DEFINITIONS;
+
+/** A table built on first use (the game's data is not ready when the script loads). */
+function once(build) {
+  let value;
+  return () => (value ??= build());
+}
+
+/** "ICE_BARRAGE" → "Ice Barrage", the name sdk.data.combatSpell knows a spell by. */
+function displayName(key) {
+  return key.toLowerCase().split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+}
 
 function pool(name) {
   const entries = BOT_LOADOUT_DEFINITIONS.pools[name];
@@ -31,7 +27,7 @@ function pool(name) {
 }
 
 function itemId(key, label) {
-  const id = ItemIdentifiers[key];
+  const id = data().items[key];
   if (!Number.isInteger(id)) throw new Error("[pvp bot loadouts] " + label + " has unknown ItemIdentifiers key " + key);
   return id;
 }
@@ -42,16 +38,17 @@ function itemIds(keys, label) {
 }
 
 const COMBAT_DEFINITIONS = BOT_LOADOUT_DEFINITIONS.combat ?? {};
-const SPEC_AMMO_BY_WEAPON = new Map(Object.entries(COMBAT_DEFINITIONS.specAmmo ?? {}).map(([weapon, ammo]) => [
+const SPEC_AMMO_BY_WEAPON = once(() => new Map(Object.entries(COMBAT_DEFINITIONS.specAmmo ?? {}).map(([weapon, ammo]) => [
   itemId(weapon, "combat.specAmmo"), new Set(itemIds(ammo, "combat.specAmmo." + weapon)),
-]));
+])));
 
-function spellId(key) {
-  const spell = CombatSpells[key];
-  if (!spell || typeof spell.spellId !== "function") {
-    throw new Error("[pvp bot loadouts] unknown CombatSpells key " + key);
+/** A combat spell's name, from the loadout data's key ("ICE_BARRAGE"). */
+function spellName(key) {
+  const name = displayName(String(key));
+  if (!data().combatSpell(name)) {
+    throw new Error("[pvp bot loadouts] unknown combat spell " + key);
   }
-  return spell.spellId();
+  return name;
 }
 
 function magicPackages(definitions, spellCount) {
@@ -60,18 +57,18 @@ function magicPackages(definitions, spellCount) {
     if (!Array.isArray(definition.spells) || definition.spells.length !== spellCount) {
       throw new Error("[pvp bot loadouts] " + definition.style + " has invalid spell list");
     }
-    const spells = definition.spells.map(spellId);
+    const spells = definition.spells.map(spellName);
     return Object.freeze({
       weight: Number(definition.weight), style: definition.style, staffs: pool(definition.staffPool),
-      strikeSpellId: spells[0], boltSpellId: spells[spellCount === 4 ? 1 : 0],
-      blastSpellId: spells[spellCount === 4 ? 2 : 1], waveSpellId: spells[3],
+      strikeSpell: spells[0], boltSpell: spells[spellCount === 4 ? 1 : 0],
+      blastSpell: spells[spellCount === 4 ? 2 : 1], waveSpell: spells[3],
     });
   }));
 }
 
-const ANCIENT_AUTOCAST_STAVES = pool("ancient_autocast_staves");
-const REGULAR_AUTOCAST_STAVES = pool("regular_autocast_staves");
-const REGULAR_MAGIC_PACKAGES = magicPackages(BOT_LOADOUT_DEFINITIONS.regularMagicPackages, 4);
+const ANCIENT_AUTOCAST_STAVES = once(() => pool("ancient_autocast_staves"));
+const REGULAR_AUTOCAST_STAVES = once(() => pool("regular_autocast_staves"));
+const REGULAR_MAGIC_PACKAGES = once(() => magicPackages(BOT_LOADOUT_DEFINITIONS.regularMagicPackages, 4));
 function weightedPick(definitions, rng = Math.random) {
   if (!Array.isArray(definitions) || definitions.length === 0) {
     return null;
@@ -113,10 +110,10 @@ function matchesHotspotCombatBand(stats, state) {
 }
 
 function item(id, amount = 1) {
-  return id == null ? null : new Item(id, amount);
+  return id == null ? null : { id, amount };
 }
 
-const F2P_MAGIC_PACKAGES = magicPackages(BOT_LOADOUT_DEFINITIONS.f2pMagicPackages, 2);
+const F2P_MAGIC_PACKAGES = once(() => magicPackages(BOT_LOADOUT_DEFINITIONS.f2pMagicPackages, 2));
 
 function buildF2pMagicPackage(options = {}) {
   const {
@@ -124,11 +121,11 @@ function buildF2pMagicPackage(options = {}) {
     elements = ["air", "water", "earth", "fire"],
   } = options;
   const allowedStyles = new Set(Array.isArray(elements) ? elements : ["air", "water", "earth", "fire"]);
-  const packages = F2P_MAGIC_PACKAGES.filter((entry) => allowedStyles.has(entry.style));
-  const selected = weightedPick(packages.length > 0 ? packages : F2P_MAGIC_PACKAGES) ?? F2P_MAGIC_PACKAGES[3];
+  const packages = F2P_MAGIC_PACKAGES().filter((entry) => allowedStyles.has(entry.style));
+  const selected = weightedPick(packages.length > 0 ? packages : F2P_MAGIC_PACKAGES()) ?? F2P_MAGIC_PACKAGES()[3];
   return {
-    spellbook: MagicSpellbook.NORMAL,
-    autocastSpellId: tier === "bolt" ? selected.boltSpellId : selected.blastSpellId,
+    spellbook: "normal",
+    autocastSpell: tier === "bolt" ? selected.boltSpell : selected.blastSpell,
     staffId: choose(selected.staffs),
     style: selected.style,
   };
@@ -160,30 +157,29 @@ function buildMagicPackage(profile, options = {}) {
     );
 
   if (shouldUseAncients) {
-    const autocastSpellId =
-      effectiveTier >= 4 ? ICE_BARRAGE_COMBAT_SPELL_ID : ICE_BLITZ_SPELL_ID;
+    const autocastSpell = effectiveTier >= 4 ? "Ice Barrage" : "Ice Blitz";
     return {
-      spellbook: MagicSpellbook.ANCIENT,
-      autocastSpellId,
-      staffId: choose(ANCIENT_AUTOCAST_STAVES),
+      spellbook: "ancient",
+      autocastSpell,
+      staffId: choose(ANCIENT_AUTOCAST_STAVES()),
       style: "ancient",
     };
   }
 
-  const regularPackage = weightedPick(REGULAR_MAGIC_PACKAGES) ?? REGULAR_MAGIC_PACKAGES[3];
-  let autocastSpellId = regularPackage.strikeSpellId;
+  const regularPackage = weightedPick(REGULAR_MAGIC_PACKAGES()) ?? REGULAR_MAGIC_PACKAGES()[3];
+  let autocastSpell = regularPackage.strikeSpell;
   if (effectiveTier >= 4) {
-    autocastSpellId = regularPackage.waveSpellId;
+    autocastSpell = regularPackage.waveSpell;
   } else if (effectiveTier >= 3) {
-    autocastSpellId = regularPackage.blastSpellId;
+    autocastSpell = regularPackage.blastSpell;
   } else if (effectiveTier >= 2) {
-    autocastSpellId = regularPackage.boltSpellId;
+    autocastSpell = regularPackage.boltSpell;
   }
 
   return {
-    spellbook: MagicSpellbook.NORMAL,
-    autocastSpellId,
-    staffId: choose(regularPackage.staffs) ?? choose(REGULAR_AUTOCAST_STAVES),
+    spellbook: "normal",
+    autocastSpell,
+    staffId: choose(regularPackage.staffs) ?? choose(REGULAR_AUTOCAST_STAVES()),
     style: regularPackage.style,
   };
 }
@@ -240,15 +236,15 @@ function resolveConfiguredItem(spec, magicPackage, allowed) {
   return id == null ? null : item(id, amount);
 }
 
-const COSMETIC_SWAPS = new Map(Object.entries(BOT_LOADOUT_DEFINITIONS.cosmetics?.swaps ?? {}).map(([base, variants]) => [
+const COSMETIC_SWAPS = once(() => new Map(Object.entries(BOT_LOADOUT_DEFINITIONS.cosmetics?.swaps ?? {}).map(([base, variants]) => [
   itemId(base, "cosmetics.swaps"), itemIds(variants, "cosmetics.swaps." + base),
-]));
+])));
 
 /** A rare bot wears up to cosmetics.maxSlots stat-identical cosmetic variants of its armour (gilded, trimmed, heraldic). */
 function applyCosmeticSwaps(items, canWear = () => true, rng = Math.random) {
   const { chance = 0, maxSlots = 1 } = BOT_LOADOUT_DEFINITIONS.cosmetics ?? {};
   if (rng() >= chance) return items;
-  const swappable = items.filter((entry) => COSMETIC_SWAPS.has(entry.getId()));
+  const swappable = items.filter((entry) => COSMETIC_SWAPS().has(entry.id));
   const swaps = new Set();
   for (let n = 1 + Math.floor(rng() * maxSlots); n > 0 && swappable.length > swaps.size; n--) {
     let entry;
@@ -257,14 +253,13 @@ function applyCosmeticSwaps(items, canWear = () => true, rng = Math.random) {
   }
   return items.map((entry) => {
     if (!swaps.has(entry)) return entry;
-    const id = choose(COSMETIC_SWAPS.get(entry.getId()).filter(canWear), rng);
+    const id = choose(COSMETIC_SWAPS().get(entry.id).filter(canWear), rng);
     return id == null ? entry : item(id);
   });
 }
 
 function buildConfiguredEquipment(definition, magicPackage) {
-  const preset = { getStats: () => definition.stats };
-  const canWear = (id) => canEquipPresetItem(preset, item(id));
+  const canWear = (id) => data().canWearWithStats(definition.stats, id);
   const equipment = Object.values(definition.equipment ?? {})
     .map((spec) => resolveConfiguredItem(spec, magicPackage, canWear))
     .filter((entry) => entry != null);
@@ -272,9 +267,8 @@ function buildConfiguredEquipment(definition, magicPackage) {
 }
 
 function buildConfiguredInventory(definition, magicPackage) {
-  const preset = { getStats: () => definition.stats };
   // Switches are worn mid-fight, so a pool only offers gear the build can wear, as equipment does.
-  const wearable = (id) => item(id).getDefinition().getEquipmentType().getSlot() < 0 || canEquipPresetItem(preset, item(id));
+  const wearable = (id) => (data().item(id)?.equipSlot ?? -1) < 0 || data().canWearWithStats(definition.stats, id);
   const inventory = [];
   for (const spec of definition.inventory ?? []) {
     const repeat = typeof spec === "object" && !Array.isArray(spec)
@@ -311,18 +305,18 @@ function buildConfiguredArchetype(definition) {
   if (!definition.equipment || !Array.isArray(definition.inventory)) {
     throw new Error("[pvp bot loadouts] incomplete archetype " + definition.id);
   }
-  const autocastSpellId = definition.autocastSpell == null
-    ? -1
-    : spellId(definition.autocastSpell);
+  const autocastSpell = definition.autocastSpell == null
+    ? null
+    : spellName(definition.autocastSpell);
   return Object.freeze({
     id: definition.id,
     weight: Number(definition.weight),
     ...(definition.minimumProfileIds
       ? { minimumProfileIds: Object.freeze([...definition.minimumProfileIds]) }
       : {}),
-    spellbook: MagicSpellbook[definition.spellbook] ?? MagicSpellbook.NORMAL,
+    spellbook: String(definition.spellbook ?? "NORMAL").toLowerCase(),
     stats: Object.freeze([...definition.stats]),
-    autocastSpellId,
+    autocastSpell,
     resolveMagicPackage: definition.magic
       ? (profile, state) => resolveConfiguredMagicPackage(definition, profile, state)
       : null,
@@ -331,21 +325,25 @@ function buildConfiguredArchetype(definition) {
   });
 }
 
-const ARCHETYPES = Object.freeze(Object.fromEntries(
+const ARCHETYPES = once(() => Object.freeze(Object.fromEntries(
   BOT_LOADOUT_DEFINITIONS.archetypes.map((definition) => [
     definition.id,
     buildConfiguredArchetype(definition),
   ])
-));
+)));
 
 function getArchetypeChoices(loadoutId) {
   const loadout = getPvpLoadout(loadoutId);
   return (loadout?.archetypes ?? [])
-    .map((archetypeId) => ARCHETYPES[archetypeId])
+    .map((archetypeId) => ARCHETYPES()[archetypeId])
     .filter((entry) => entry != null);
 }
 
-function buildGeneratedPreset(player, state) {
+/**
+ * The kit a PvP bot gears up with, plain data for sdk.server.applyKit: its loadout's archetype
+ * (one its profile and hotspot allow), with the archetype's magic package and cosmetics rolled.
+ */
+function buildGeneratedKit(player, state) {
   const loadoutId = state?.pvp?.loadoutId ?? "edge_main_melee";
   const profile = getPvpProfile(state?.pvp?.profileId);
   // Loadout and profile are drawn independently at spawn. If no archetype is
@@ -381,21 +379,17 @@ function buildGeneratedPreset(player, state) {
     typeof archetype.resolveMagicPackage === "function"
       ? archetype.resolveMagicPackage(profile, state, player)
       : null;
-  const resolvedSpellbook = magicPackage?.spellbook ?? archetype.spellbook ?? MagicSpellbook.NORMAL;
-  const name = `PvP ${loadoutId}:${archetype.id}`;
-  const generatedInventory = archetype.inventory(magicPackage, profile, state, player);
-  const preset = new Presetable(
-    name,
-    generatedInventory,
-    archetype.equipment(magicPackage, profile, state, player),
+  const kit = {
+    name: `PvP ${loadoutId}:${archetype.id}`,
+    inventory: archetype.inventory(magicPackage, profile, state, player),
+    equipment: archetype.equipment(magicPackage, profile, state, player),
     stats,
-    resolvedSpellbook,
-    true,
-    magicPackage?.autocastSpellId ?? archetype.autocastSpellId ?? -1
-  );
+    spellbook: magicPackage?.spellbook ?? archetype.spellbook ?? "normal",
+    autocast: magicPackage?.autocastSpell ?? archetype.autocastSpell ?? null,
+  };
 
   return {
-    preset,
+    kit,
     archetypeId: archetype.id,
     profileId: profile?.id ?? "standard",
     loadoutId,
@@ -404,62 +398,61 @@ function buildGeneratedPreset(player, state) {
 
 /** True when a PvP bot has nothing on, or is wearing armour but no weapon. */
 function needsLoadoutRestore(player) {
-  const items = player?.getEquipment?.()?.getItems?.() ?? [];
-  if (!items.some((item) => (item?.getId?.() ?? 0) > 0)) {
+  const items = player ? server().equipment(player) : [];
+  if (!items.some((item) => (item?.id ?? 0) > 0)) {
     return true;
   }
-  return !((items[Equipment.WEAPON_SLOT]?.getId?.() ?? 0) > 0);
+  return !((items[data().slots.weapon]?.id ?? 0) > 0);
 }
 
 /** True when the bot wears nothing: a regear cannot disturb any fight. */
 function hasNoEquipment(player) {
-  const worn = player.getEquipment?.()?.getItems?.() ?? [];
-  return !worn.some((item) => (item?.getId?.() ?? -1) > 0);
+  return !server().equipment(player).some((item) => (item?.id ?? -1) > 0);
 }
 
 function applyGeneratedPvpLoadout(player, state, options = {}) {
-  if (!player || player.isPlayerBot?.() !== true) {
+  const S = server();
+  if (!player || !S.isBot(player)) {
     return false;
   }
-  const combat = player.getCombat?.();
   // A bot wearing nothing gears up even mid-fight: it has nothing to swap and would
   // otherwise stay naked forever in a hotspot that never lets it out of combat.
   if (
     !hasNoEquipment(player) &&
-    (combat?.getTarget?.() || combat?.getAttacker?.() || player.getCombatFollowing?.())
+    (S.target(player) || S.attacker(player) || S.combatFollowing(player))
   ) {
     if (state?.pvp) state.pvp.loadoutPending = true;
     return false;
   }
   let generated;
   try {
-    generated = buildGeneratedPreset(player, state);
-    if (generated?.preset) {
-      options.api?.emitCustomEvent?.("player-bots:pvp-loadout", { player, state, preset: generated.preset });
+    generated = buildGeneratedKit(player, state);
+    if (generated?.kit) {
+      // Other plugins adjust the kit before the bot loads it (Bounty Hunter's crater gear).
+      S.ask("player-bots:pvp-loadout", { player, state, kit: generated.kit });
     }
   } catch (error) {
     if (state?.pvp) state.pvp.loadoutPending = true;
-    options.api?.log?.("bot_pvp_loadout_generation_failed", {
-      username: player.getUsername?.(),
+    S.log("bot_pvp_loadout_generation_failed", {
+      username: S.name(player),
       error: String(error),
     });
     return false;
   }
-  if (!generated?.preset) {
+  if (!generated?.kit) {
     if (state?.pvp) state.pvp.loadoutPending = true;
-    options.api?.log?.("bot_pvp_loadout_failed", {
-      username: player.getUsername?.(),
+    S.log("bot_pvp_loadout_failed", {
+      username: S.name(player),
       loadoutId: state?.pvp?.loadoutId ?? "edge_main_melee",
     });
     return false;
   }
-  player.setAttribute?.(CURRENT_PRESET_ATTRIBUTE, generated.preset);
   let applied = false;
   try {
-    applied = applyPreset(player, generated.preset);
+    applied = S.applyKit(player, generated.kit);
   } catch (error) {
-    options.api?.log?.("bot_pvp_loadout_apply_error", {
-      username: player.getUsername?.(),
+    S.log("bot_pvp_loadout_apply_error", {
+      username: S.name(player),
       loadoutId: generated.loadoutId,
       archetypeId: generated.archetypeId,
       error: String(error),
@@ -467,50 +460,43 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
   }
   if (!applied) {
     if (state?.pvp) state.pvp.loadoutPending = true;
-    options.api?.log?.("bot_pvp_loadout_apply_failed", {
-      username: player.getUsername?.(),
+    S.log("bot_pvp_loadout_apply_failed", {
+      username: S.name(player),
       loadoutId: generated.loadoutId,
       archetypeId: generated.archetypeId,
     });
     return false;
   }
-  const inventoryItems = player.getInventory().getItems();
-  if (player.getInventory().getFreeSlots() === 0 &&
-      player.getEquipment().isSlotOccupied(Equipment.SHIELD_SLOT) &&
+  const slots = data().slots;
+  const inventoryItems = S.inventory(player);
+  const worn = S.equipment(player);
+  const occupied = (slot) => (worn[slot]?.id ?? 0) > 0;
+  if (!inventoryItems.some((item) => item == null) &&
+      occupied(slots.shield) &&
       // Wielding into empty hands vacates the two-hander's own slot for the shield to fill,
       // so only a worn weapon being displaced costs a free slot here.
-      player.getEquipment().isSlotOccupied(Equipment.WEAPON_SLOT) &&
-      inventoryItems.some((item) => item?.getDefinition().isDoubleHanded())) {
+      occupied(slots.weapon) &&
+      inventoryItems.some((item) => item && data().item(item.id)?.twoHanded)) {
     // Virtual eating never frees a slot to stow the shield during a two-handed switch.
-    const foodSlot = inventoryItems.findIndex((item) => isFoodItem(item?.getId()));
-    if (foodSlot >= 0) player.getInventory().deleteAtSlot(foodSlot, 1);
+    const foodSlot = inventoryItems.findIndex((item) => item && data().isFood(item.id));
+    if (foodSlot >= 0) S.discardSlot(player, foodSlot, 1);
   }
   if (state?.pvp) {
     state.pvp.loadoutPending = false;
-    const equipment = generated.preset.getEquipment?.() ?? [];
-    const inventory = generated.preset.getInventory?.() ?? [];
+    const { equipment, inventory } = generated.kit;
+    const slotOf = (entry) => data().item(entry?.id)?.equipSlot ?? -1;
     state.pvp.generatedArchetypeId = generated.archetypeId;
-    state.pvp.generatedPrimaryWeaponId =
-      equipment.find?.((entry) =>
-        entry?.getDefinition?.()?.getEquipmentType?.()?.getSlot?.() === Equipment.WEAPON_SLOT
-      )?.getId?.() ?? null;
-    state.pvp.generatedPrimaryAmmoId =
-      equipment.find?.((entry) =>
-        entry?.getDefinition?.()?.getEquipmentType?.()?.getSlot?.() === Equipment.AMMUNITION_SLOT
-      )?.getId?.() ?? null;
-    state.pvp.generatedSpecWeaponId =
-      inventory.find?.((entry) => {
-        const itemId = entry?.getId?.() ?? -1;
-        return SPEC_WEAPON_IDS.has(itemId);
-      })?.getId?.() ?? null;
-    const specAmmoIds = SPEC_AMMO_BY_WEAPON.get(state.pvp.generatedSpecWeaponId);
+    state.pvp.generatedPrimaryWeaponId = equipment.find((entry) => slotOf(entry) === slots.weapon)?.id ?? null;
+    state.pvp.generatedPrimaryAmmoId = equipment.find((entry) => slotOf(entry) === slots.ammunition)?.id ?? null;
+    state.pvp.generatedSpecWeaponId = inventory.find((entry) => SPEC_WEAPON_IDS.has(entry?.id ?? -1))?.id ?? null;
+    const specAmmoIds = SPEC_AMMO_BY_WEAPON().get(state.pvp.generatedSpecWeaponId);
     state.pvp.generatedSpecAmmoId = specAmmoIds
-      ? inventory.find?.((entry) => specAmmoIds.has(entry?.getId?.() ?? -1))?.getId?.() ?? null
+      ? inventory.find((entry) => specAmmoIds.has(entry?.id ?? -1))?.id ?? null
       : null;
     state.pvp.nextVengeanceAttemptAt = 0;
   }
-  options.api?.log?.("bot_pvp_loadout_applied", {
-    username: player.getUsername?.(),
+  S.log("bot_pvp_loadout_applied", {
+    username: S.name(player),
     loadoutId: generated.loadoutId,
     profileId: generated.profileId,
     archetypeId: generated.archetypeId,
@@ -521,5 +507,5 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
 module.exports = {
   applyGeneratedPvpLoadout,
   needsLoadoutRestore,
-  __testing: { applyCosmeticSwaps, buildGeneratedPreset, matchesHotspotCombatBand },
+  __testing: { applyCosmeticSwaps, buildGeneratedKit, matchesHotspotCombatBand },
 };

@@ -1,27 +1,25 @@
 "use strict";
 
 const GEAR = require("./data/bot-gear.json");
-const { canEquipPresetItem } = require("../../modes/pvp/Presets.PvpMode");
+const { canWearAtStats } = require("../../modes/pvp/Presets.PvpMode");
 
-let core;
 let bh;
 let upgrades;
 
-/** Upgrade eligible crater presets before the shared engine equips and indexes their specs. */
-function upgradeLoadout({ player, preset }) {
-  if (!bh.isArenaTile(player.getLocation())) return;
-  const upgrade = (item) => {
-    const id = upgrades.get(item?.getId());
-    if (id === undefined) return item;
-    const upgraded = new core.Item(id, item.getAmount());
-    return canEquipPresetItem(preset, upgraded) ? upgraded : item;
+/** Upgrade eligible crater kits (plain `{ id, amount }` entries) before the bot loads them. */
+function upgradeLoadout({ player, kit }) {
+  if (!kit || !bh.isArenaTile(player.getLocation())) return;
+  const upgrade = (entry) => {
+    const id = upgrades.get(entry?.id);
+    if (id === undefined) return entry;
+    return canWearAtStats(kit.stats, id) ? { ...entry, id } : entry;
   };
-  preset.setEquipment(preset.getEquipment().map(upgrade));
-  preset.setInventory(preset.getInventory().map(upgrade));
+  kit.equipment = kit.equipment.map(upgrade);
+  kit.inventory = kit.inventory.map(upgrade);
 }
 
 module.exports = function attachLoadouts(api, state) {
-  core = api.core;
+  const core = api.core;
   bh = state;
   upgrades = new Map(Object.entries(GEAR).map(([from, to]) => {
     const source = core.ItemIdentifiers[from], target = core.ItemIdentifiers[to];

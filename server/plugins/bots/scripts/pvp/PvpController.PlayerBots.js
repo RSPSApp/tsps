@@ -37,7 +37,6 @@ const {
   maybeUseSpecialAttack,
 } = require("./PvpSpecialAttackPolicy.PlayerBots");
 const {
-  initPvpPressureCombatPolicyCoreAccess,
   maybeRunPressureCombatScript,
 } = require("./PvpPressureCombatPolicy.PlayerBots");
 const {
@@ -214,7 +213,6 @@ class PvpController {
     this.CombatFactory = api.getCombatFactory();
     this.AreaManager = api.getAreaManager();
     this.ServerPerf = api.getServerPerf();
-    initPvpPressureCombatPolicyCoreAccess(api);
     this.behaviorMode = options.behaviorMode;
     this.entrySource = null;
     this.seekIndex = null;

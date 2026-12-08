@@ -7,9 +7,6 @@ const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 before(async () => {
   await require('../dist/game/cache/CachePipeline').CachePipeline.initialize();
-  require('../plugins/bots/scripts/pvp/PvpTierLoadouts.PlayerBots').initPvpTierLoadouts({
-    core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(),
-  });
   require('../plugins/items/ItemDefinitionLoader.plugin').register({
     log() {}, onPlayerLogin() {}, registerContentEndpoint() {},
   });
@@ -1068,7 +1065,7 @@ test('regional PvP bots use varied catalogue gear and favour towns over the leve
     buildRoamingPvpMetadata: () => buildRoamingPvpMetadata({ config: { pvp: { profileWeights: [{ value: 'elite', weight: 1 }] } } }),
     assignPvpMetadata,
     applyInitialPvpLoadout: (player, state) => {
-      generated.push(loadoutTesting.buildGeneratedPreset(player, state));
+      generated.push(loadoutTesting.buildGeneratedKit(player, state));
       return true;
     },
     emitPlayerLogin() {}, ensureBehaviorTaskStarted() {},
@@ -1092,7 +1089,7 @@ test('regional PvP bots use varied catalogue gear and favour towns over the leve
     'roamers use the varied catalogue instead of the eighteen player presets');
   assert.ok(new Set(generated.map((entry) => entry.archetypeId)).size > 18);
   const { ItemIdentifiers } = require('../dist/util/ItemIdentifiers');
-  assert.ok(generated.some((entry) => entry.preset.getInventory().some((item) => item.getId() === ItemIdentifiers.DRAGON_CLAWS)),
+  assert.ok(generated.some((entry) => entry.kit.inventory.some((item) => item.id === ItemIdentifiers.DRAGON_CLAWS)),
     'valuable gear can appear in the loot');
 });
 
@@ -1334,11 +1331,11 @@ test('hotspot clusters fill their band from their loadout catalogue; the ditch s
     const band = hotspot.combatLevelRange;
     for (const loadoutId of hotspot.allowedLoadouts) {
       assert.equal(loadoutId.startsWith('f2p_'), false, `${hotspot.id} is members-only`);
-      const generated = loadoutTesting.buildGeneratedPreset(null, {
+      const generated = loadoutTesting.buildGeneratedKit(null, {
         pvp: { hotspotId: hotspot.id, loadoutId, profileId: hotspot.allowedProfiles[0] },
       });
       assert.ok(generated, `${hotspot.id}/${loadoutId} generates a loadout`);
-      const stats = generated.preset.getStats();
+      const stats = generated.kit.stats;
       const level = SkillManager.prototype.getCombatLevel.call({ skills: { maxLevel: stats } });
       assert.ok(level >= band.min && level <= band.max,
         `${hotspot.id}/${loadoutId}: level ${level} outside ${band.min}-${band.max}`);
@@ -1350,13 +1347,13 @@ test('every catalogue archetype builds a full loadout, including optional empty 
   const { PVP_LOADOUTS, PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/scripts/pvp/PvpLoadoutRegistry.PlayerBots');
   for (const loadout of Object.values(PVP_LOADOUTS)) {
     for (const archetypeId of loadout.archetypes) {
-      const generated = loadoutTesting.buildGeneratedPreset(null, {
+      const generated = loadoutTesting.buildGeneratedKit(null, {
         pvp: { loadoutId: loadout.id, profileId: 'elite', generatedArchetypeId: archetypeId },
       });
       assert.equal(generated?.archetypeId, archetypeId, `${loadout.id}/${archetypeId}`);
-      assert.equal(generated.preset.getInventory().length, 28);
-      assert.ok(generated.preset.getEquipment().length > 0);
-      const slots = generated.preset.getEquipment().map((item) => item.getDefinition().getEquipmentType().getSlot());
+      assert.equal(generated.kit.inventory.length, 28);
+      assert.ok(generated.kit.equipment.length > 0);
+      const slots = generated.kit.equipment.map((item) => require('../dist/game/definition/ItemDefinition').ItemDefinition.forId(item.id).getEquipmentType().getSlot());
       assert.ok(slots.includes(Equipment.WEAPON_SLOT), `${archetypeId} has a usable weapon`);
       const definition = PVP_LOADOUT_DEFINITIONS.archetypes.find((entry) => entry.id === archetypeId);
       for (const [key, slot] of [['body', Equipment.BODY_SLOT], ['legs', Equipment.LEG_SLOT]]) {
@@ -2702,9 +2699,9 @@ test('the shared PvP world population has more one-defence pures without protect
   const types = new Set();
   for (let index = 0; index < 1000; index++) {
     const metadata = buildRoamingPvpMetadata({ config: context.module.exports.config });
-    const generated = loadoutTesting.buildGeneratedPreset(null, { pvp: metadata });
+    const generated = loadoutTesting.buildGeneratedKit(null, { pvp: metadata });
     assert.ok(generated);
-    const stats = generated.preset.getStats();
+    const stats = generated.kit.stats;
     if (stats[1] === 1 && stats[5] < 37) noProtectionPures++;
     types.add(generated.archetypeId);
   }
@@ -3139,12 +3136,8 @@ test('F2P pressure restores the elemental staff and queues magic against melee p
   const { ItemIdentifiers: ids } = require('../dist/util/ItemIdentifiers');
   const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
   const { CombatType } = require('../dist/game/content/combat/CombatType');
-  const { initPvpPressureCombatPolicyCoreAccess, maybeRunPressureCombatScript } =
+  const { maybeRunPressureCombatScript } =
     require('../plugins/bots/scripts/pvp/PvpPressureCombatPolicy.PlayerBots');
-  initPvpPressureCombatPolicyCoreAccess({
-    getPrayerHandler: () => PrayerHandler,
-    getServerPerf: () => ({ measurePhase: (_, fn) => fn() }),
-  });
   t.mock.method(Math, 'random', () => 0);
   for (const weapon of [ids.RUNE_2H_SWORD, ids.RUNE_BATTLEAXE, ids.RUNE_WARHAMMER]) {
    for (const hp of [20, 99]) {
@@ -3155,7 +3148,7 @@ test('F2P pressure restores the elemental staff and queues magic against melee p
     const result = maybeRunPressureCombatScript({ ...h, nowMs: 100000, profile: {
       id: 'standard', nextHitScriptChance: 1, nextHitStyleSwitchChance: 1,
     } });
-    assert.equal(result.forcedCombatType, CombatType.MAGIC);
+    assert.equal(result.forcedCombatType, 'magic');
     assert.equal(h.player.getEquipment().getWeapon().getId(), staff);
     assert.equal(h.player.getCombat().getCastSpell(), spell);
     assert.equal(h.player.getCombat().getTarget(), h.target);
@@ -3169,7 +3162,7 @@ test('F2P pressure restores the elemental staff and queues magic against melee p
     const result = maybeRunPressureCombatScript({ ...h, nowMs: 100000, profile: {
       id: 'standard', nextHitScriptChance: 1, nextHitStyleSwitchChance: 1,
     } });
-    assert.equal(result.forcedCombatType, CombatType.MELEE, 'unprotected melee finisher stays viable');
+    assert.equal(result.forcedCombatType, 'melee', 'unprotected melee finisher stays viable');
     assert.equal(h.player.getEquipment().getWeapon().getId(), ids.RUNE_BATTLEAXE);
   }
 });

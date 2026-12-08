@@ -2,11 +2,7 @@
 
 const PvpEffects = require("./PvpEffects.PlayerBots");
 
-const { CombatType } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatType");
-const { CombatSpells } = require("../../../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
-const { MagicSpellbook } = require("../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
-const { Skill } = require("../../../../src/main/typescript/elvarg/game/model/Skill");
-const { TimerKey } = require("../../../../src/main/typescript/elvarg/util/timers/TimerKey");
+const { server, data, tileDistance } = require("./Game.PlayerBots");
 const {
   equipStyleGear,
   resolveOffensiveSpell,
@@ -27,60 +23,43 @@ const MELEE_DISTANCE_TILES = 1;
 const PRESSURE_RETRY_COOLDOWN_MS = 450;
 const PRESSURE_FAILURE_COOLDOWN_MS = 300;
 const FREEZE_SPELLS = Object.freeze({
-  veteran: CombatSpells.SNARE,
-  elite: CombatSpells.ENTANGLE,
+  veteran: "Snare",
+  elite: "Entangle",
 });
 
-let PrayerHandler = null;
-let ServerPerf = null;
-
-/** Called once from PvpController's constructor, before any tick() runs. */
-function initPvpPressureCombatPolicyCoreAccess(api) {
-  PrayerHandler = api.getPrayerHandler();
-  ServerPerf = api.getServerPerf();
-}
+const STYLES = new Set(["melee", "ranged", "magic"]);
 
 function isVeteranOrEliteProfile(profile) {
   return profile?.id === "veteran" || profile?.id === "elite";
 }
 
-// The bot has no established combat type until it picks a style, so callers can
-// pass null. getProtectingPrayer only accepts a real CombatType, so map anything
-// else to -1 (no prayer) instead of throwing.
+// The bot has no established combat style until it picks one, so callers can
+// pass null: anything but a style maps to -1 (no prayer) instead of throwing.
 function protectingPrayerFor(combatType) {
-  if (
-    combatType !== CombatType.MELEE &&
-    combatType !== CombatType.RANGED &&
-    combatType !== CombatType.MAGIC
-  ) {
-    return -1;
-  }
-  return PrayerHandler.getProtectingPrayer(combatType);
+  return STYLES.has(combatType) ? data().protectingPrayer(combatType) : -1;
 }
 
 function getDistance(player, target) {
-  const playerLoc = player?.getLocation?.();
-  const targetLoc = target?.getLocation?.();
-  if (!playerLoc || !targetLoc || playerLoc.getZ?.() !== targetLoc.getZ?.()) {
+  const playerLoc = player ? server().location(player) : null;
+  const targetLoc = target ? server().location(target) : null;
+  if (!playerLoc || !targetLoc || playerLoc.z !== targetLoc.z) {
     return 99;
   }
-  return Number(playerLoc.getDistance?.(targetLoc) ?? 99);
+  return tileDistance(playerLoc, targetLoc);
 }
 
 function getTargetHpRatio(target) {
-  const current = Math.max(
-    0,
-    Number(target?.getHitpointsAfterPendingDamage?.() ?? target?.getHitpoints?.() ?? 0)
-  );
+  const S = server();
+  const current = target ? Math.max(0, S.hitpointsAfterPendingDamage(target)) : 0;
   let max = current;
-  if (target?.isPlayer?.() === true) {
-    max = Number(target?.getSkillManager?.()?.getMaxLevel?.(Skill.HITPOINTS) ?? current ?? 1);
+  if (target && S.isPlayer(target)) {
+    max = S.maxLevel(target, "hitpoints");
   }
   return current / Math.max(1, max);
 }
 
 function isAttackWindowOpen(player) {
-  return player?.getCombat?.()?.willAttackBeReadyIn?.(PRESSURE_WINDOW_TICKS) === true;
+  return !!player && server().attackReadyIn(player, PRESSURE_WINDOW_TICKS);
 }
 
 function equipInventoryItem(player, slot, itemId) {
@@ -92,7 +71,7 @@ function equipInventoryItem(player, slot, itemId) {
 }
 
 function isLikelyMeleeThreat(target) {
-  const targetWeapon = target?.getWeapon?.();
+  const targetWeapon = target ? server().weaponInterface(target) : null;
   if (!targetWeapon) {
     return false;
   }
@@ -110,7 +89,7 @@ function shouldUseFreeze(player, profile, magicCandidate, pressureContext) {
   if (!magicCandidate || !isVeteranOrEliteProfile(profile)) {
     return false;
   }
-  if (player?.getSpellbook?.() !== MagicSpellbook.NORMAL) {
+  if (server().spellbook(player) !== "normal") {
     return false;
   }
   if (!pressureContext?.targetLikelyMeleeThreat) {
@@ -123,7 +102,8 @@ function shouldUseFreeze(player, profile, magicCandidate, pressureContext) {
 }
 
 function buildPressureContext(player, target, state) {
-  const targetPrayers = target?.getPrayerActive?.() ?? [];
+  const S = server();
+  const targetPrayers = target ? S.prayersOn(target) : [];
   let currentCombatType = null;
   const runtimeSnapshot = state?.pvp?.runtimeCombatSnapshot?.snapshot ?? null;
   if (runtimeSnapshot?.currentCombatType != null) {
@@ -131,7 +111,7 @@ function buildPressureContext(player, target, state) {
   } else {
     currentCombatType = resolveCurrentCombatType(
       player,
-      player?.getWeapon?.(),
+      S.weaponInterface(player),
       getWeaponId(player)
     );
   }
@@ -140,8 +120,8 @@ function buildPressureContext(player, target, state) {
     targetHpRatio: getTargetHpRatio(target),
     distance: getDistance(player, target),
     preferredStyle: state?.pvp?.preferredCombatStyle,
-    targetFrozen: target?.getTimers?.().has?.(TimerKey.FREEZE) === true,
-    targetFreezeImmune: target?.getTimers?.().has?.(TimerKey.FREEZE_IMMUNITY) === true,
+    targetFrozen: !!target && S.frozen(target),
+    targetFreezeImmune: !!target && S.timerActive(target, "freeze_immunity"),
     targetLikelyMeleeThreat: isLikelyMeleeThreat(target),
     magicPressureAvailable: canUseMagicPressure(player),
     currentCombatType,
@@ -153,27 +133,22 @@ function isCurrentStyleAlreadyGoodEnough(pressureContext) {
     return false;
   }
   const currentCombatType = pressureContext.currentCombatType;
-  if (!Number.isInteger(currentCombatType)) {
+  if (!STYLES.has(currentCombatType)) {
     return false;
   }
   const targetPrayers = pressureContext.targetPrayers ?? [];
-  try {
-    const protectingPrayer = PrayerHandler.getProtectingPrayer(currentCombatType);
-    if (targetPrayers[protectingPrayer] === true) {
-      return false;
-    }
-  } catch (_error) {
-    // No direct protection prayer mapping; fall through to positional checks.
+  if (targetPrayers[data().protectingPrayer(currentCombatType)] === true) {
+    return false;
   }
 
   const distance = Number(pressureContext.distance ?? 99);
-  if (currentCombatType === CombatType.MELEE) {
+  if (currentCombatType === "melee") {
     return distance <= MELEE_DISTANCE_TILES;
   }
-  if (currentCombatType === CombatType.RANGED) {
+  if (currentCombatType === "ranged") {
     return distance > MELEE_DISTANCE_TILES;
   }
-  if (currentCombatType === CombatType.MAGIC) {
+  if (currentCombatType === "magic") {
     if (
       pressureContext.targetLikelyMeleeThreat &&
       !pressureContext.targetFrozen &&
@@ -196,12 +171,12 @@ function scoreCandidate(candidate, state, profile, pressureContext) {
   const preferredStyle = pressureContext?.preferredStyle ?? state?.pvp?.preferredCombatStyle;
   let score = candidate.current ? 0.45 : 0.2;
 
-  if (candidate.combatType === CombatType.MAGIC && pressureContext?.magicPressureAvailable !== true) {
+  if (candidate.combatType === "magic" && pressureContext?.magicPressureAvailable !== true) {
     return Number.NEGATIVE_INFINITY;
   }
 
   try {
-    const protectingPrayer = PrayerHandler.getProtectingPrayer(candidate.combatType);
+    const protectingPrayer = data().protectingPrayer(candidate.combatType);
     if (targetPrayers[protectingPrayer] === true) {
       score -= 1.4;
     } else {
@@ -212,27 +187,27 @@ function scoreCandidate(candidate, state, profile, pressureContext) {
   }
 
   if (
-    (candidate.combatType === CombatType.MAGIC && preferredStyle === "hybrid") ||
-    (candidate.combatType === CombatType.RANGED && preferredStyle === "range") ||
-    (candidate.combatType === CombatType.MELEE && preferredStyle === "melee")
+    (candidate.combatType === "magic" && preferredStyle === "hybrid") ||
+    (candidate.combatType === "ranged" && preferredStyle === "range") ||
+    (candidate.combatType === "melee" && preferredStyle === "melee")
   ) {
     score += 0.12;
   }
 
-  if (candidate.combatType === CombatType.MELEE) {
+  if (candidate.combatType === "melee") {
     if (distance <= MELEE_DISTANCE_TILES) {
       score += 0.95;
     } else {
       score -= 1.1;
     }
     if (targetHpRatio <= Number(profile?.nextHitMeleeFinisherHpRatio ?? 0.45) &&
-        targetPrayers[protectingPrayerFor(CombatType.MELEE)] !== true) {
+        targetPrayers[protectingPrayerFor("melee")] !== true) {
       score += 0.95;
     }
     if (pressureContext?.targetFrozen) {
       score += 0.2;
     }
-  } else if (candidate.combatType === CombatType.RANGED) {
+  } else if (candidate.combatType === "ranged") {
     if (distance > MELEE_DISTANCE_TILES) {
       score += 0.65;
     }
@@ -242,7 +217,7 @@ function scoreCandidate(candidate, state, profile, pressureContext) {
     if (!candidate.ammo && (BOW_INTERFACES.has(candidate.weaponInterface) || CROSSBOW_INTERFACES.has(candidate.weaponInterface))) {
       score -= 2;
     }
-  } else if (candidate.combatType === CombatType.MAGIC) {
+  } else if (candidate.combatType === "magic") {
     if (pressureContext?.targetLikelyMeleeThreat) {
       score += 0.45;
     }
@@ -302,12 +277,11 @@ function maybeEquipCandidate(player, candidate, state) {
 }
 
 function tryQueuedSpecialAttack(player, target) {
-  const combat = player?.getCombat?.();
-  if (!combat || !target) {
+  if (!player || !target) {
     return false;
   }
-  const graniteQueued = combat.isSpecialAttackQueued?.() === true;
-  if (player?.isSpecialActivated?.() !== true && !graniteQueued) {
+  const graniteQueued = server().specialQueued(player);
+  if (!server().specialActive(player) && !graniteQueued) {
     return false;
   }
   PvpEffects.attack(player, target);
@@ -315,23 +289,21 @@ function tryQueuedSpecialAttack(player, target) {
 }
 
 function executePressureStyle(player, target, candidate, state) {
-  const combat = player?.getCombat?.();
-  if (!combat || !candidate) {
+  if (!player || !candidate) {
     return false;
   }
   if (!maybeEquipCandidate(player, candidate, state)) {
     return false;
   }
-  if (candidate.combatType === CombatType.MAGIC) {
+  if (candidate.combatType === "magic") {
     const spell = resolveOffensiveSpell(player);
     if (!spell) return false;
-    if (isStaffInterface(player.getWeapon())) {
+    if (isStaffInterface(server().weaponInterface(player))) {
       PvpEffects.autocast(player, spell);
     }
     PvpEffects.castOn(player, target, spell);
   } else {
-    combat.setCastSpell(null);
-    combat.setAutocastSpell(null);
+    server().clearSpells(player);
     PvpEffects.attack(player, target);
   }
   return true;
@@ -372,7 +344,7 @@ function maybeRunPressureCombatScript(context) {
     return { handled: false, forcedCombatType: null };
   }
 
-  const queuedSpecialHandled = ServerPerf.measurePhase(
+  const queuedSpecialHandled = server().measure(
     "bot.pvp.pressure_script.queued_special",
     () => tryQueuedSpecialAttack(player, target)
   );
@@ -385,7 +357,7 @@ function maybeRunPressureCombatScript(context) {
       handled: true,
       forcedCombatType:
         combatSnapshot?.currentCombatType ??
-        resolveCurrentCombatType(player, player?.getWeapon?.(), getWeaponId(player)),
+        resolveCurrentCombatType(player, server().weaponInterface(player), getWeaponId(player)),
     };
   }
 
@@ -399,27 +371,27 @@ function maybeRunPressureCombatScript(context) {
     return { handled: false, forcedCombatType: null };
   }
 
-  const combatSnapshot = ServerPerf.measurePhase("bot.pvp.pressure_script.snapshot", () =>
+  const combatSnapshot = server().measure("bot.pvp.pressure_script.snapshot", () =>
     getPvpCombatSnapshot(player, state, nowMs)
   );
   const candidates = new Map(combatSnapshot?.styleCandidatesByType);
-  const pressureContext = ServerPerf.measurePhase("bot.pvp.pressure_script.context", () =>
+  const pressureContext = server().measure("bot.pvp.pressure_script.context", () =>
     buildPressureContext(player, target, state)
   );
-  if (!pressureContext.magicPressureAvailable) candidates.delete(CombatType.MAGIC);
+  if (!pressureContext.magicPressureAvailable) candidates.delete("magic");
   if (candidates.size > 1) pressureContext.preferredStyle = "hybrid";
   const meleeFinisher =
     pressureContext.targetHpRatio <= Number(profile.nextHitMeleeFinisherHpRatio ?? 0.45) &&
-    (pressureContext.distance <= MELEE_DISTANCE_TILES || !player.getTimers().has(TimerKey.FREEZE)) &&
-    pressureContext.targetPrayers[PrayerHandler.getProtectingPrayer(CombatType.MELEE)] !== true
-      ? candidates.get(CombatType.MELEE)
+    (pressureContext.distance <= MELEE_DISTANCE_TILES || !server().frozen(player)) &&
+    pressureContext.targetPrayers[data().protectingPrayer("melee")] !== true
+      ? candidates.get("melee")
       : null;
   if (
     !meleeFinisher &&
     candidates.size < 2 &&
-    pressureContext.currentCombatType !== CombatType.MAGIC &&
+    pressureContext.currentCombatType !== "magic" &&
     pressureContext.preferredStyle !== "hybrid" &&
-    ServerPerf.measurePhase("bot.pvp.pressure_script.fast_keep_style", () =>
+    server().measure("bot.pvp.pressure_script.fast_keep_style", () =>
       isCurrentStyleAlreadyGoodEnough(pressureContext)
     )
   ) {
@@ -429,15 +401,15 @@ function maybeRunPressureCombatScript(context) {
       forcedCombatType: pressureContext?.currentCombatType ?? null,
     };
   }
-  const magicCandidate = candidates.get(CombatType.MAGIC) ?? null;
+  const magicCandidate = candidates.get("magic") ?? null;
   const switchIntervalMs = ({ novice: 7200, standard: 4800, veteran: 3600, elite: 2400 })[profile.id] ?? 4800;
   const canSwitchStyle = nowMs >= Number(pvp.lastStyleSwitchAt ?? 0) + switchIntervalMs;
-  const shouldFreeze = canSwitchStyle && ServerPerf.measurePhase("bot.pvp.pressure_script.freeze_check", () =>
+  const shouldFreeze = canSwitchStyle && server().measure("bot.pvp.pressure_script.freeze_check", () =>
     shouldUseFreeze(player, profile, magicCandidate, pressureContext)
   );
   if (shouldFreeze) {
     if (
-      ServerPerf.measurePhase("bot.pvp.pressure_script.freeze_cast", () =>
+      server().measure("bot.pvp.pressure_script.freeze_cast", () =>
         maybeEquipCandidate(player, magicCandidate, state)
       )
     ) {
@@ -448,11 +420,11 @@ function maybeRunPressureCombatScript(context) {
       schedulePressureCheck(state, nowMs, PRESSURE_RETRY_COOLDOWN_MS);
       scheduleCombatAction?.(state, nowMs);
       scheduleFreezeReview?.(state, nowMs);
-      return { handled: true, forcedCombatType: CombatType.MAGIC };
+      return { handled: true, forcedCombatType: "magic" };
     }
   }
 
-  let bestCandidate = ServerPerf.measurePhase("bot.pvp.pressure_script.choose_candidate", () =>
+  let bestCandidate = server().measure("bot.pvp.pressure_script.choose_candidate", () =>
     meleeFinisher ?? chooseBestCandidate(candidates, state, profile, pressureContext)
   );
   const currentCandidate = [...candidates.values()].find((candidate) => candidate.current);
@@ -482,7 +454,7 @@ function maybeRunPressureCombatScript(context) {
     }
   }
   if (
-    !ServerPerf.measurePhase("bot.pvp.pressure_script.execute_style", () =>
+    !server().measure("bot.pvp.pressure_script.execute_style", () =>
       executePressureStyle(player, target, bestCandidate, state)
     )
   ) {
@@ -498,6 +470,5 @@ function maybeRunPressureCombatScript(context) {
 }
 
 module.exports = {
-  initPvpPressureCombatPolicyCoreAccess,
   maybeRunPressureCombatScript,
 };

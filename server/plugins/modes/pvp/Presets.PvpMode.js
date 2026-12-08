@@ -488,6 +488,22 @@ function canEquipPresetItem(preset, item) {
   return equipmentSlotOf(item.getId()) >= 0 && EquipmentRequirements.meets(presetWearer(preset), item.getDefinition());
 }
 
+/** Whether a wearer with these seven combat levels (a kit's stats) can wear an item. */
+function canWearAtStats(stats, itemId) {
+  return canEquipPresetItem({ getStats: () => stats }, new Item(itemId, 1));
+}
+
+/**
+ * A preset from a kit, plain data: `{ name, inventory, equipment: [{ id, amount }], stats,
+ * spellbook: "normal"|"ancient"|"lunar", autocastSpellId }`.
+ */
+function presetFromKit(kit) {
+  const items = (entries) => entries.map((entry) => new Item(entry.id, entry.amount ?? 1));
+  const spellbook = SPELLBOOKS[String(kit.spellbook ?? "normal").toUpperCase()] ?? MagicSpellbook.NORMAL;
+  return new Presetable(kit.name, items(kit.inventory), items(kit.equipment), [...kit.stats], spellbook, true,
+    Number.isInteger(kit.autocastSpellId) ? kit.autocastSpellId : -1);
+}
+
 function resolvePresetAutocastSpellId(preset) {
   const value =
     preset?.getAutocastSpellId?.() ??
@@ -1010,6 +1026,8 @@ module.exports = {
   name: "Presets",
   applyPreset,
   canEquipPresetItem,
+  canWearAtStats,
+  presetFromKit,
   applyRandomGlobalPreset,
   getGlobalPresetByName,
   getGlobalPresetByKey,

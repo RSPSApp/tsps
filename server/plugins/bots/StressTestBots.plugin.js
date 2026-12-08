@@ -2,7 +2,6 @@
 // bots that occasionally walk, chat, and emote. No PvP or economy behaviors -
 // this exists purely to generate realistic player-update load.
 // Enabled via `--stressTest[=count]` (see Server.ts), off by default.
-const { initPvpTierLoadouts } = require("./scripts/pvp/PvpTierLoadouts.PlayerBots");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Task } = require("../../src/main/typescript/elvarg/game/task/Task");
@@ -84,7 +83,6 @@ module.exports = {
   name: "StressTestBots",
   description: "Spawns many equipped bots that walk, chat and emote to load-test player updates. Only runs with the --stressTest server flag.",
   register(api) {
-    initPvpTierLoadouts(api);
     const requestedCount = parseStressBotCount();
     if (requestedCount <= 0) {
       return;

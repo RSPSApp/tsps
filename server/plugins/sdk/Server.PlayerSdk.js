@@ -12,6 +12,9 @@
 
 const { canAttackByWildernessLevel } = require("../areas/Wilderness.plugin");
 const { readBotSites } = require("./Sites.PlayerSdk");
+const {
+  gameData, combatSpellObject, combatSpellNameOf, weaponInterfaceName, spellbookName, specialRecord, styleName,
+} = require("./Data.PlayerSdk");
 // The bots' movement requests; loaded on first use (it loads the PvP script's hotspots, which ask this).
 const navigation = () => require("../bots/behaviours/navigation/Navigation.PlayerBots");
 
@@ -19,6 +22,8 @@ const navigation = () => require("../bots/behaviours/navigation/Navigation.Playe
 const ATTR_BOT_OWNER = "bot-recruit-owner-username";
 /** The player attribute naming the clan chat channel the player is in. */
 const ATTR_CLAN_CHANNEL = "clan-chat:channel";
+/** The player attribute holding the PvP kit (preset) the player last loaded. */
+const CURRENT_PRESET_ATTRIBUTE = "pvp:current-preset";
 
 const tileOf = (location) => (location ? { x: location.getX(), y: location.getY(), z: location.getZ() } : null);
 
@@ -41,17 +46,26 @@ function setHandlesArePlayers(value) {
 
 let boundCore = null;
 let boundAreaManager = null;
+let boundServerPerf = null;
 let world = null;
 
-/** The PlayerSdk plugin hands the core API (and the area manager, which is not in it) over at registration. */
-function bindCore(core, { areaManager = null } = {}) {
+/**
+ * The PlayerSdk plugin hands the core API over at registration, with the area manager and the
+ * server's performance meter, which are not in it.
+ */
+function bindCore(core, { areaManager = null, serverPerf = null } = {}) {
   boundCore = core;
   boundAreaManager = areaManager;
+  boundServerPerf = serverPerf;
   world = null;
 }
 
 function areaManager() {
   return boundAreaManager?.() ?? require("../../src/main/typescript/elvarg/game/model/areas/AreaManager").AreaManager;
+}
+
+function serverPerf() {
+  return boundServerPerf?.() ?? require("../../src/main/typescript/elvarg/util/ServerPerf").ServerPerf;
 }
 
 /**
@@ -202,11 +216,7 @@ class BotServer {
 
   /** The player's spellbook: "normal", "ancient" or "lunar". */
   spellbook(handle) {
-    const book = BotServer.playerOf(handle)?.getSpellbook?.();
-    const { MagicSpellbook } = this.core;
-    if (book === MagicSpellbook.ANCIENT) return "ancient";
-    if (book === MagicSpellbook.LUNAR) return "lunar";
-    return "normal";
+    return spellbookName(this.core, BotServer.playerOf(handle)?.getSpellbook?.());
   }
 
   /** Whether the player is standing in a multi-combat area. */
@@ -281,6 +291,13 @@ class BotServer {
     return Number(pending ?? this.level(handle, "hitpoints"));
   }
 
+  /** Ticks left on one of the player's game timers, by name (0 when it is not running). */
+  timerTicksLeft(handle, name) {
+    const key = this.core.TimerKey[String(name).toUpperCase()];
+    if (!key) throw new Error(`No timer named ${name}`);
+    return Number(BotServer.playerOf(handle)?.getTimers?.()?.left?.(key) ?? 0);
+  }
+
   /** Whether the player is teleblocked. */
   teleblocked(handle) {
     const timer = BotServer.playerOf(handle)?.getCombat?.()?.getTeleblockTimer?.();
@@ -312,6 +329,22 @@ class BotServer {
     return !!player && this.core.PrayerHandler.isActivated(player, prayerId) === true;
   }
 
+  /** Which prayers are on for the player: an array of booleans indexed by prayer id (sdk.data.prayers). */
+  prayersOn(handle) {
+    return [...(BotServer.playerOf(handle)?.getPrayerActive?.() ?? [])];
+  }
+
+  /**
+   * Whether the player could switch a prayer (by id) on now: it has Prayer points, the level,
+   * and whatever else the prayer asks (a quest, an unlock, the world's rules).
+   */
+  canPray(handle, prayerId) {
+    const player = BotServer.playerOf(handle);
+    if (!player || player.getSkillManager().getCurrentLevel(this.core.Skill.PRAYER) <= 0) return false;
+    const { PrayerHandler, PrayerData } = this.core;
+    return PrayerHandler.canUse(player, PrayerData.prayerData.get(prayerId), false) === true;
+  }
+
   /** The style the player fights with now ("melee", "ranged", "magic"), from its weapon and spell. */
   combatStyle(handle) {
     const player = BotServer.playerOf(handle);
@@ -327,6 +360,144 @@ class BotServer {
     const player = BotServer.playerOf(handle);
     const entries = player?.__recentDeathDamagerEntries ?? player?.getCombat?.()?.getRecentDamagerEntries?.() ?? [];
     return entries.map((entry) => ({ player: BotServer.handleOf(entry?.player ?? null), damage: Number(entry?.damage ?? 0) }));
+  }
+
+  /** The attack-style tab of the weapon the player wields ("SHORTBOW", "STAFF", "UNARMED"...; sdk.data.item's names), or null. */
+  weaponInterface(handle) {
+    return weaponInterfaceName(BotServer.playerOf(handle)?.getWeapon?.() ?? null);
+  }
+
+  /** Whether the player wields a staff (it may autocast). */
+  staffEquipped(handle) {
+    return BotServer.playerOf(handle)?.getEquipment?.()?.hasStaffEquipped?.() === true;
+  }
+
+  /** The combat spell the player is casting (a manual cast queued on its target), by name, or null. */
+  castingSpell(handle) {
+    return combatSpellNameOf(BotServer.playerOf(handle)?.getCombat?.()?.getCastSpell?.() ?? null);
+  }
+
+  /** The combat spell the player autocasts, by name, or null. */
+  autocastSpell(handle) {
+    return combatSpellNameOf(BotServer.playerOf(handle)?.getCombat?.()?.getAutocastSpell?.() ?? null);
+  }
+
+  /** Whether a special attack that hits at once (the granite maul's) is queued for the player. */
+  specialQueued(handle) {
+    return BotServer.playerOf(handle)?.getCombat?.()?.isSpecialAttackQueued?.() === true;
+  }
+
+  /** Bot-only: drops the player's queued manual cast and its autocast, as switching to a weapon attack. */
+  clearSpells(handle) {
+    const combat = BotServer.playerOf(handle)?.getCombat?.();
+    combat?.setCastSpell?.(null);
+    combat?.setAutocastSpell?.(null);
+  }
+
+  /** The special attack of the weapon the player wields (sdk.data.special's record), or null. */
+  special(handle) {
+    return specialRecord(this.core, BotServer.playerOf(handle)?.getCombatSpecial?.() ?? null);
+  }
+
+  /** The player's special attack energy, in percent. */
+  specialEnergy(handle) {
+    return Number(BotServer.playerOf(handle)?.getSpecialPercentage?.() ?? 0);
+  }
+
+  /** Bot-only: switches the special attack off, and drops a queued one (the spec bar shows it off). */
+  cancelSpecial(handle) {
+    const player = BotServer.playerOf(handle);
+    if (!player) return;
+    player.setSpecialActivated(false);
+    player.getCombat().setSpecialAttackQueued(false);
+    player.getPacketSender().sendSpecialAttackState(false);
+  }
+
+  /**
+   * The player's max hit with its gear now, by the game's formula: "melee" or "ranged" (no
+   * special), or "volatile" (the Volatile nightmare staff special's base, before magic bonus).
+   */
+  maxHit(handle, kind) {
+    const player = BotServer.playerOf(handle);
+    if (!player) return 0;
+    const { DamageFormulas } = this.core;
+    if (kind === "melee") return DamageFormulas.calculateMaxMeleeHit(player, false);
+    if (kind === "ranged") return DamageFormulas.calculateMaxRangedHit(player, false);
+    if (kind === "volatile") return DamageFormulas.getVolatileNightmareStaffBaseMaxHit(player);
+    throw new Error(`No max hit kind ${kind}`);
+  }
+
+  /** The player's strength bonus for a style (melee strength, ranged strength, magic damage %), from its gear. */
+  strengthBonus(handle, style) {
+    const index = style === "melee" ? 0 : style === "ranged" ? 1 : 2;
+    return Number(BotServer.playerOf(handle)?.getBonusManager?.()?.getOtherBonus?.()?.[index] ?? 0);
+  }
+
+  /**
+   * How the player attacks this tick: `{ style, distance }`, the style of its combat method now
+   * (a spell, a special, its weapon) and the distance it attacks from.
+   */
+  attackReach(handle) {
+    const player = BotServer.playerOf(handle);
+    const method = player?.getCombat?.()?.resolveMethodForCurrentCycle?.();
+    if (!method) return { style: null, distance: 1 };
+    return { style: styleOf(this.core, method.type()), distance: method.attackDistance(player) };
+  }
+
+  /**
+   * Bot-only: the player's own steps keep its fight going for `ticks` ticks (a step between
+   * hits, rather than the combat follow pulling it back); 0 ends the hold.
+   */
+  holdMovement(handle, ticks = 1) {
+    BotServer.playerOf(handle)?.getCombat?.()?.preserveMovementForTicks?.(ticks);
+  }
+
+  /** Ticks until the player's next attack is ready. */
+  attackDelay(handle) {
+    return Number(BotServer.playerOf(handle)?.getCombat?.()?.getAttackDelay?.() ?? 0);
+  }
+
+  /** Whether the player's special attack is switched on. */
+  specialActive(handle) {
+    return BotServer.playerOf(handle)?.isSpecialActivated?.() === true;
+  }
+
+  /** The combat style of the player's special attack ("melee", "ranged", "magic"), or null. */
+  specialStyle(handle) {
+    const type = BotServer.playerOf(handle)?.getCombatSpecial?.()?.getCombatMethod?.()?.type?.();
+    return styleOf(this.core, type);
+  }
+
+  /** The spell the player's PvP preset autocasts, by name, or null (Wilderness weapon switches clear autocast). */
+  presetAutocastSpell(handle) {
+    const spellId = BotServer.playerOf(handle)?.getAttribute?.(CURRENT_PRESET_ATTRIBUTE)?.getAutocastSpellId?.() ?? -1;
+    return combatSpellNameOf(this.core.CombatSpells.getCombatSpell(spellId) ?? null);
+  }
+
+  /** Whether the player meets an item's requirements to wear it. */
+  canWear(handle, itemId) {
+    const player = BotServer.playerOf(handle);
+    const definition = this.core.ItemDefinition.forId(itemId);
+    return !!player && !!definition && this.core.EquipmentRequirements.getUnmet(player, definition) == null;
+  }
+
+  /**
+   * Whether the player can cast a combat spell (by name) now: the spellbook it is in, the Magic
+   * level, and the runes and equipment the spell takes (a staff's runes count).
+   */
+  canCast(handle, spellName) {
+    const player = BotServer.playerOf(handle);
+    const spell = combatSpellObject(spellName);
+    if (!player || !spell) return false;
+    return spell.getSpellbook() === player.getSpellbook() &&
+      spell.levelRequired() <= player.getSkillManager().getCurrentLevel(this.core.Skill.MAGIC) &&
+      player.getInventory().containsAllItem(spell.itemsToConsume(player)) &&
+      player.getEquipment().containsAllItem(spell.equipmentRequired(player) ?? []);
+  }
+
+  /** Whether the player's next attack will be ready within `ticks` ticks. */
+  attackReadyIn(handle, ticks) {
+    return BotServer.playerOf(handle)?.getCombat?.()?.willAttackBeReadyIn?.(ticks) === true;
   }
 
   /** Who the player is attacking (a handle), or null. */
@@ -375,6 +546,21 @@ class BotServer {
     BotServer.playerOf(handle)?.setCombatFollowing?.(BotServer.playerOf(target));
   }
 
+  /** Who the player is interacting with (facing, for an attack or a follow), as a handle, or null. */
+  interacting(handle) {
+    return BotServer.handleOf(BotServer.playerOf(handle)?.getInteractingMobile?.() ?? null);
+  }
+
+  /** Bot-only: the player interacts with (faces) `target`, or no one (null). */
+  setInteraction(handle, target) {
+    BotServer.playerOf(handle)?.setMobileInteraction?.(BotServer.playerOf(target));
+  }
+
+  /** Bot-only: the player stops facing a tile or anyone it was turned to. */
+  faceNobody(handle) {
+    BotServer.playerOf(handle)?.setPositionToFace?.(null);
+  }
+
   /** Bot-only: the player stops interacting with and facing anyone. */
   clearInteraction(handle) {
     const player = BotServer.playerOf(handle);
@@ -395,6 +581,33 @@ class BotServer {
   // ---------------------------------------------------------------------------------------
   // Movement (bot-only: the bots' own movement requests, one route a turn)
   // ---------------------------------------------------------------------------------------
+
+  /** Whether the player's run is switched on. */
+  runToggled(handle) {
+    return BotServer.playerOf(handle)?.getMovementQueue?.()?.isRunToggled?.() === true;
+  }
+
+  /** The tiles the player will walk, in order (its walk queue). */
+  walkQueue(handle) {
+    return (BotServer.playerOf(handle)?.getMovementQueue?.()?.pointsReturn?.() ?? []).map((point) => tileOf(point.position));
+  }
+
+  /** Whether a tile is blocked for the player (walls, objects; its instance's own map). */
+  tileBlocked(handle, tile) {
+    const player = BotServer.playerOf(handle);
+    return this.core.RegionManager.blocked(locationOf(this.core, tile), player?.getPrivateArea?.() ?? null) === true;
+  }
+
+  /** Whether a tile is water. */
+  water(tile) {
+    return this.core.RegionManager.isWater(locationOf(this.core, tile)) === true;
+  }
+
+  /** Whether the player, standing on `from`, could hit `to` with a projectile (no wall between). */
+  projectileClear(handle, from, to) {
+    return this.core.RegionManager.canProjectileAttack(
+      BotServer.playerOf(handle), locationOf(this.core, from), locationOf(this.core, to)) === true;
+  }
 
   /**
    * Bot-only: asks for a route to (x, y), walked from the bot's next turn on, in route segments
@@ -487,6 +700,41 @@ class BotServer {
   // The server
   // ---------------------------------------------------------------------------------------
 
+  /** Runs `fn` timed as a named phase of the server's tick (the server's performance meter); returns its result. */
+  measure(phase, fn) {
+    return serverPerf().measurePhase(phase, fn);
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Account setup (bot-only: a bot's kit and levels, as an account is set up)
+  // ---------------------------------------------------------------------------------------
+
+  /**
+   * Bot-only: sets the player up with a kit, plain data: `{ name, inventory, equipment: [{ id,
+   * amount }], stats (the seven combat levels), spellbook: "normal"|"ancient"|"lunar", autocast
+   * (a combat spell's name, or null) }`. Its gear replaces what the player holds, as a preset is
+   * loaded; false when the player cannot load one here.
+   */
+  applyKit(handle, kit) {
+    const player = BotServer.playerOf(handle);
+    if (!player) return false;
+    const presets = require("../modes/pvp/Presets.PvpMode");
+    const autocastSpellId = kit.autocast ? gameData().combatSpell(kit.autocast)?.id ?? -1 : -1;
+    const preset = presets.presetFromKit({ ...kit, autocastSpellId });
+    player.setAttribute?.(CURRENT_PRESET_ATTRIBUTE, preset);
+    return presets.applyPreset(player, preset) === true;
+  }
+
+  /** Bot-only: removes `amount` of the item in an inventory slot (a kit's own bookkeeping). */
+  discardSlot(handle, slot, amount = 1) {
+    BotServer.playerOf(handle)?.getInventory?.()?.deleteAtSlot?.(slot, amount);
+  }
+
+  /** The world's tick counter (its process cycle). */
+  worldCycle() {
+    return this.core.World.getProcessCycle();
+  }
+
   /** Writes a line to the server log, as the PlayerBots plugin logs. */
   log(message, extra) {
     if (extra && Object.keys(extra).length > 0) console.log(`[plugin:PlayerBots] ${message}`, extra);
@@ -533,14 +781,7 @@ class BotServer {
   }
 }
 
-/** A CombatType as its name ("melee", "ranged", "magic"), or null. */
-function styleOf(core, type) {
-  const { CombatType } = core;
-  if (type === CombatType.MELEE) return "melee";
-  if (type === CombatType.RANGED) return "ranged";
-  if (type === CombatType.MAGIC) return "magic";
-  return null;
-}
+const styleOf = styleName;
 
 const itemsOf = (container) => (container?.getItems?.() ?? [])
   .map((item) => (item && item.getId?.() > 0 ? { id: item.getId(), amount: item.getAmount() } : null));

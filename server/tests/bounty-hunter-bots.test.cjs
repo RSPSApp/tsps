@@ -24,9 +24,6 @@ const core = PluginManager.getCoreApi();
 
 before(async () => {
   await CachePipeline.initialize();
-  require('../plugins/bots/scripts/pvp/PvpTierLoadouts.PlayerBots').initPvpTierLoadouts({
-    core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(),
-  });
   core.RegionManager.init();
   require('../plugins/items/ItemDefinitionLoader.plugin').register({
     log() {}, onPlayerLogin() {}, registerContentEndpoint() {},
@@ -64,26 +61,27 @@ test('every offered sigil spawn has an exact route out of the claw enclosure', (
 });
 
 test('generated equipment selects wearable alternatives instead of dropping an invalid random choice', (t) => {
-  const { buildGeneratedPreset } = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots').__testing;
-  const { canEquipPresetItem } = require('../plugins/modes/pvp/Presets.PvpMode');
+  const { buildGeneratedKit } = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots').__testing;
+  const { canWearAtStats } = require('../plugins/modes/pvp/Presets.PvpMode');
+  const slotOf = (entry) => core.ItemDefinition.forId(entry.id).getEquipmentType().getSlot();
   const state = { pvp: { profileId: 'standard', loadoutId: 'edge_main_melee', generatedArchetypeId: 'zerker_whip' } };
   for (const roll of [0, 0.5, 0.99]) {
     const random = t.mock.method(Math, 'random', () => roll);
-    const { preset } = buildGeneratedPreset(null, state);
-    assert.equal(preset.getStats()[1], 45);
-    assert.ok(preset.getEquipment().every((item) => canEquipPresetItem(preset, item)));
-    assert.ok(preset.getEquipment().some((item) => item.getDefinition().getEquipmentType().getSlot() === core.Equipment.BODY_SLOT));
-    assert.ok(preset.getEquipment().every((item) => item.getId() !== core.ItemIdentifiers.OBSIDIAN_PLATEBODY));
+    const { kit } = buildGeneratedKit(null, state);
+    assert.equal(kit.stats[1], 45);
+    assert.ok(kit.equipment.every((item) => canWearAtStats(kit.stats, item.id)));
+    assert.ok(kit.equipment.some((item) => slotOf(item) === core.Equipment.BODY_SLOT));
+    assert.ok(kit.equipment.every((item) => item.id !== core.ItemIdentifiers.OBSIDIAN_PLATEBODY));
     random.mock.restore();
   }
   // Inventory switches come from the same pools: a 1 Defence pure never carries a 40 Defence top.
   const pure = { pvp: { profileId: 'veteran', loadoutId: 'budget_pk', generatedArchetypeId: 'budget_pure_tribrid' } };
   for (const roll of [0, 0.5, 0.99]) {
     const random = t.mock.method(Math, 'random', () => roll);
-    const { preset } = buildGeneratedPreset(null, pure);
-    const switches = preset.getInventory().filter((item) => item.getDefinition().getEquipmentType().getSlot() >= 0);
+    const { kit } = buildGeneratedKit(null, pure);
+    const switches = kit.inventory.filter((item) => slotOf(item) >= 0);
     assert.ok(switches.length > 0);
-    assert.ok(switches.every((item) => canEquipPresetItem(preset, item)), switches.map((item) => item.getDefinition().getName()).join(', '));
+    assert.ok(switches.every((item) => canWearAtStats(kit.stats, item.id)), switches.map((item) => core.ItemDefinition.forId(item.id).getName()).join(', '));
     random.mock.restore();
   }
 });
@@ -106,8 +104,8 @@ test('the capped roster fills one per tick across combat bands and restores bots
     if (runtime.botStatesByName.has(options.username)) return null; // as the registry: name still taken
     const attributes = new Map();
     const generated = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots').__testing
-      .buildGeneratedPreset(null, { pvp: options.pvpMetadata });
-    const level = archetypeCombatLevel(generated.preset.getStats());
+      .buildGeneratedKit(null, { pvp: options.pvpMetadata });
+    const level = archetypeCombatLevel(generated.kit.stats);
     const bot = {
       skulled: false, dying: false, coins: 0,
       getUsername: () => options.username,
@@ -275,7 +273,6 @@ test('crater kits use eligible BH gear and the shared engine indexes their real 
   const bh = require('../plugins/minigames/bountyhunter/State.BountyHunter');
   const api = PluginManager.createApi('BountyHunterLoadoutsRegression');
   require('../plugins/minigames/bountyhunter/Loadouts.BountyHunter')(api, bh);
-  const { Presetable } = require('../dist/game/content/presets/Presetable');
   const { applyGeneratedPvpLoadout } = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots');
   const { SUPPORTED_SPEC_WEAPONS } = require('../plugins/bots/scripts/pvp/PvpCombatRuntimeCache.PlayerBots');
   const I = core.ItemIdentifiers;
@@ -285,23 +282,23 @@ test('crater kits use eligible BH gear and the shared engine indexes their real 
   t.mock.method(player, 'getSession', () => ({ sendClientPacket: () => true, write: () => true }));
   t.mock.method(player, 'sendMessage', () => {});
   const gear = require('../plugins/minigames/bountyhunter/data/bot-gear.json');
-  const preset = (stats) => new Presetable('BH gear regression',
-    Object.keys(gear).map((key) => new core.Item(I[key])), [], stats, core.MagicSpellbook.NORMAL, true);
-  const high = preset([99, 99, 99, 99, 99, 99, 99]);
-  api.emitCustomEvent('player-bots:pvp-loadout', { player, preset: high });
-  assert.deepEqual(high.getInventory().map((item) => item.getId()), Object.values(gear).map((key) => I[key]));
+  const kitOf = (stats) => ({ name: 'BH gear regression',
+    inventory: Object.keys(gear).map((key) => ({ id: I[key], amount: 1 })), equipment: [], stats, spellbook: 'normal' });
+  const high = kitOf([99, 99, 99, 99, 99, 99, 99]);
+  api.emitCustomEvent('player-bots:pvp-loadout', { player, kit: high });
+  assert.deepEqual(high.inventory.map((item) => item.id), Object.values(gear).map((key) => I[key]));
   for (const name of ['DARK_BOW_BH_', 'ABYSSAL_DAGGER_BH_P_PLUS_PLUS_', 'VESTAS_LONGSWORD_BH_', 'STATIUSS_WARHAMMER_BH_']) {
     assert.ok(SUPPORTED_SPEC_WEAPONS.includes(I[name]), `${name} is usable by the shared special-attack policy`);
     assert.match(core.ItemDefinition.forId(I[name]).getName(), /\(bh\)/i);
   }
-  const pure = preset([60, 1, 99, 90, 99, 52, 94]);
-  api.emitCustomEvent('player-bots:pvp-loadout', { player, preset: pure });
-  assert.ok(pure.getInventory().some((item) => item.getId() === I.DRAGON_DAGGER_P_PLUS_PLUS_), 'a pure cannot upgrade to a 70 Attack dagger');
-  assert.ok(pure.getInventory().some((item) => item.getId() === I.BLACK_DHIDE_BODY), 'a pure cannot wear high-Defence Morrigan armour');
+  const pure = kitOf([60, 1, 99, 90, 99, 52, 94]);
+  api.emitCustomEvent('player-bots:pvp-loadout', { player, kit: pure });
+  assert.ok(pure.inventory.some((item) => item.id === I.DRAGON_DAGGER_P_PLUS_PLUS_), 'a pure cannot upgrade to a 70 Attack dagger');
+  assert.ok(pure.inventory.some((item) => item.id === I.BLACK_DHIDE_BODY), 'a pure cannot wear high-Defence Morrigan armour');
   player.moveTo(new core.Location(3093, 3493));
-  const elsewhere = preset([99, 99, 99, 99, 99, 99, 99]);
-  api.emitCustomEvent('player-bots:pvp-loadout', { player, preset: elsewhere });
-  assert.deepEqual(elsewhere.getInventory().map((item) => item.getId()), Object.keys(gear).map((key) => I[key]), 'other PvP areas keep their kits');
+  const elsewhere = kitOf([99, 99, 99, 99, 99, 99, 99]);
+  api.emitCustomEvent('player-bots:pvp-loadout', { player, kit: elsewhere });
+  assert.deepEqual(elsewhere.inventory.map((item) => item.id), Object.keys(gear).map((key) => I[key]), 'other PvP areas keep their kits');
   player.moveTo(new core.Location(3477, 4118));
   const state = { pvp: { profileId: 'elite', loadoutId: 'deep_wild_hybrid', generatedArchetypeId: 'elite_ancients_dbow' } };
   assert.equal(applyGeneratedPvpLoadout(player, state, { api }), true);

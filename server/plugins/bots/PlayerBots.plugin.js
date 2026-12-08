@@ -1,6 +1,5 @@
 const { registerBotControl } = require("./runtime/BotControl.PlayerBots");
 const path = require("path");
-const { initPvpTierLoadouts } = require("./scripts/pvp/PvpTierLoadouts.PlayerBots");
 const { GameConstants } = require("../../src/main/typescript/elvarg/game/GameConstants");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const { ObjectIds } = require("../../src/main/typescript/elvarg/util/IdEnums");
@@ -249,7 +248,6 @@ module.exports = {
   },
   register(api) {
     registerPvpChatter(api);
-    initPvpTierLoadouts(api);
     registerDuelBotAcceptance(api);
     initPlayerBotStateCoreAccess(api);
     const { botApi, recentBotLogsByUsername } = createBotPluginLogging({

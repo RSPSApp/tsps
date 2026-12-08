@@ -22,7 +22,7 @@ const { clearMovementRequest, queueRouteAndFlagAppearance } = require("../../bot
 const { getPvpProfile } = require("../../bots/scripts/pvp/PvpProfileRegistry.PlayerBots");
 const { applyGeneratedPvpLoadout } = require("../../bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots");
 const { buildRoamingPvpMetadata } = require("../../bots/scripts/pvp/PvpAssignment.PlayerBots");
-const { initPvpTierLoadouts, buildStyle, pickTierChoice, tierCombatLevel, TIER_PROFILE_IDS } = require("../../bots/scripts/pvp/PvpTierLoadouts.PlayerBots");
+const { buildStyle, pickTierChoice, tierCombatLevel, TIER_PROFILE_IDS } = require("../../bots/scripts/pvp/PvpTierLoadouts.PlayerBots");
 const { isFoodItem } = require("../../items/Food.plugin");
 const Entry = require("./Entry.BountyHunter");
 const Coffer = require("./Coffer.BountyHunter");
@@ -357,7 +357,6 @@ function startTask() {
 module.exports = function attachBots(pluginApi, state) {
   api = pluginApi;
   core = pluginApi.core;
-  initPvpTierLoadouts(pluginApi);
   bh = state;
   api.onCustomEvent("bounty-hunter:entered-lobby", populate);
   api.onCustomEvent("bounty-hunter:target-assigned", huntTarget);

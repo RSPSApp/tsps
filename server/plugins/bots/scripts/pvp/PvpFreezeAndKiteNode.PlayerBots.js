@@ -1,35 +1,29 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.PlayerBots");
-
-const { CombatSpells } = require("../../../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
-const { MagicSpellbook } = require("../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
-const { CombatType } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatType");
+const { server, data, tileDistance } = require("./Game.PlayerBots");
 const { canSpecTarget, isSpecFinisher, resolveInventorySpecWeapon } = require("./PvpSpecialAttackPolicy.PlayerBots");
-const { World } = require("../../../../src/main/typescript/elvarg/game/World");
-const { Location } = require("../../../../src/main/typescript/elvarg/game/model/Location");
-const { TimerKey } = require("../../../../src/main/typescript/elvarg/util/timers/TimerKey");
-const { WeaponInterfaces } = require("../../../../src/main/typescript/elvarg/game/content/combat/WeaponInterfaces");
-const { requestMovement, peekMovementRequest, dispatchMovementRequest, clearMovementRequest } = require("../../behaviours/navigation/Navigation.PlayerBots");
 
 const RANGED_WEAPON_INTERFACES = new Set([
-  WeaponInterfaces.SHORTBOW,
-  WeaponInterfaces.LONGBOW,
-  WeaponInterfaces.DARK_BOW,
-  WeaponInterfaces.CROSSBOW,
-  WeaponInterfaces.KARILS_CROSSBOW,
-  WeaponInterfaces.KNIFE,
-  WeaponInterfaces.OBBY_RINGS,
-  WeaponInterfaces.THROWNAXE,
-  WeaponInterfaces.DART,
-  WeaponInterfaces.JAVELIN,
+  "SHORTBOW",
+  "LONGBOW",
+  "DARK_BOW",
+  "CROSSBOW",
+  "KARILS_CROSSBOW",
+  "KNIFE",
+  "OBBY_RINGS",
+  "THROWNAXE",
+  "DART",
+  "JAVELIN",
 ]);
 
 const PROFILE_FREEZE_SPELLS = Object.freeze({
-  standard: CombatSpells.BIND,
-  veteran: CombatSpells.SNARE,
-  elite: CombatSpells.ENTANGLE,
+  standard: "Bind",
+  veteran: "Snare",
+  elite: "Entangle",
 });
+
+const STAFF_INTERFACES = new Set(["STAFF", "ANCIENT_STAFF"]);
 
 class PvpFreezeAndKiteNode {
   constructor(options = {}) {
@@ -37,7 +31,6 @@ class PvpFreezeAndKiteNode {
     this.getProfile = options.getProfile;
     this.scheduleCombatAction = options.scheduleCombatAction;
     this.scheduleFreezeReview = options.scheduleFreezeReview;
-    this.regionManager = options.regionManager;
     this.pvpPhase = options.pvpPhase;
   }
 
@@ -73,7 +66,8 @@ class PvpFreezeAndKiteNode {
     if (!this.hasBindableMagic(player)) {
       return finish(false, "running");
     }
-    if (target.getTimers?.().has?.(TimerKey.FREEZE) || target.getTimers?.().has?.(TimerKey.FREEZE_IMMUNITY)) {
+    const S = server();
+    if (S.frozen(target) || S.timerActive(target, "freeze_immunity")) {
       return finish(false, "running");
     }
 
@@ -87,14 +81,9 @@ class PvpFreezeAndKiteNode {
       return finish(false, "running");
     }
 
-    const combat = player.getCombat?.();
-    if (!combat) {
-      return finish(false, "failure");
-    }
-
-    const currentTarget = combat.getTarget?.();
+    const currentTarget = S.target(player);
     if (currentTarget && currentTarget !== target) {
-      combat.reset?.();
+      S.resetCombat(player);
     }
 
     PvpEffects.castOn(player, target, freezeSpell);
@@ -105,50 +94,48 @@ class PvpFreezeAndKiteNode {
   }
 
   maybeMoveBetweenHits(player, state, target, profile, nowMs) {
-    const combat = player?.getCombat?.();
-    const playerLoc = player?.getLocation?.();
-    const targetLoc = target?.getLocation?.();
-    if (!combat || !playerLoc || !targetLoc || playerLoc.getZ() !== targetLoc.getZ()) return false;
-    if (player.getTimers?.().has?.(TimerKey.FREEZE)) {
+    const S = server();
+    const playerLoc = player ? S.location(player) : null;
+    const targetLoc = target ? S.location(target) : null;
+    if (!playerLoc || !targetLoc || playerLoc.z !== targetLoc.z) return false;
+    if (S.frozen(player)) {
       state.pvp.backstep = null;
       if (state.pvp.lastCombatStep) state.pvp.lastCombatStep.holding = false;
-      combat.preserveMovementForTicks(0);
+      S.holdMovement(player, 0);
       return false;
     }
-    if (combat.getTarget?.() !== target && combat.getAttacker?.() !== target) return false;
+    if (S.target(player) !== target && S.attacker(player) !== target) return false;
 
     if (this.maybeBackstep(player, state, target, profile, nowMs)) return true;
 
-    const delay = combat.getAttackDelay();
-    const distance = Math.max(Math.abs(playerLoc.getX() - targetLoc.getX()),
-      Math.abs(playerLoc.getY() - targetLoc.getY()));
-    const method = combat.resolveMethodForCurrentCycle();
-    const melee = method.type() === CombatType.MELEE;
-    const range = method.attackDistance(player);
-    const opponentCombat = target.getCombat();
-    const opponentMethod = opponentCombat.resolveMethodForCurrentCycle();
-    const opponentMelee = opponentMethod.type() === CombatType.MELEE;
-    const opponentRange = opponentMethod.attackDistance(target);
-    const freezeTicks = target.getTimers().left(TimerKey.FREEZE);
+    const delay = S.attackDelay(player);
+    const distance = tileDistance(playerLoc, targetLoc);
+    const reach = S.attackReach(player);
+    const melee = reach.style === "melee";
+    const range = reach.distance;
+    const opponentReach = S.attackReach(target);
+    const opponentMelee = opponentReach.style === "melee";
+    const opponentRange = opponentReach.distance;
+    const freezeTicks = S.timerTicksLeft(target, "freeze");
     // Judge the position now, not a guaranteed escape from every possible chase.
     const inMeleeReach = (tile) => {
-      const dx = Math.abs(tile.getX() - targetLoc.getX());
-      const dy = Math.abs(tile.getY() - targetLoc.getY());
+      const dx = Math.abs(tile.x - targetLoc.x);
+      const dy = Math.abs(tile.y - targetLoc.y);
       return opponentRange === 1 ? dx + dy === 1 : Math.max(dx, dy) <= opponentRange;
     };
     const lastStep = state.pvp.lastCombatStep;
     const targetUnchanged = lastStep?.target === target &&
-      lastStep.targetX === targetLoc.getX() && lastStep.targetY === targetLoc.getY();
+      lastStep.targetX === targetLoc.x && lastStep.targetY === targetLoc.y;
     // Reassess when the opponent moves or thaws instead of holding a stale position.
     if (lastStep?.holding && targetUnchanged && delay > 1 &&
         (lastStep.reason !== "pvp_death_dot" || freezeTicks > 1) &&
-        playerLoc.getX() === lastStep.x && playerLoc.getY() === lastStep.y) {
-      player.getMovementQueue().reset();
-      combat.preserveMovementForTicks();
+        playerLoc.x === lastStep.x && playerLoc.y === lastStep.y) {
+      S.stopWalking(player);
+      S.holdMovement(player);
       return false;
     }
     if (lastStep) lastStep.holding = false;
-    combat.preserveMovementForTicks(0);
+    S.holdMovement(player, 0);
 
     const steppingOut = distance === 0;
     const canDeathDot = Number(profile?.confidenceTier ?? 0) >= 3 &&
@@ -156,8 +143,8 @@ class PvpFreezeAndKiteNode {
     let reason;
     if (canDeathDot && delay > 1) {
       if (steppingOut) {
-        player.getMovementQueue().reset();
-        combat.preserveMovementForTicks();
+        S.stopWalking(player);
+        S.holdMovement(player);
         return false;
       }
       reason = "pvp_death_dot";
@@ -173,11 +160,11 @@ class PvpFreezeAndKiteNode {
       return false;
     }
 
-    if (!steppingOut && World.getProcessCycle() < (lastStep?.nextMoveCycle ?? 0)) return false;
+    if (!steppingOut && S.worldCycle() < (lastStep?.nextMoveCycle ?? 0)) return false;
 
     // A two-tile run can cross an adjacent opponent and finish behind them.
     // Keep both the outward route and melee return within one movement tick.
-    const stride = player.getMovementQueue().isRunToggled() ? 2 : 1;
+    const stride = S.runToggled(player) ? 2 : 1;
     const radius = reason === "pvp_reposition" || reason === "pvp_kite" ? stride : 1;
     const offsets = [];
     for (let dx = -radius; dx <= radius; dx++) {
@@ -186,14 +173,13 @@ class PvpFreezeAndKiteNode {
       }
     }
     const candidates = offsets.map(([dx, dy]) => {
-      const tile = new Location(playerLoc.getX() + dx, playerLoc.getY() + dy, playerLoc.getZ());
-      const tx = Math.abs(tile.getX() - targetLoc.getX());
-      const ty = Math.abs(tile.getY() - targetLoc.getY());
+      const tile = { x: playerLoc.x + dx, y: playerLoc.y + dy, z: playerLoc.z };
+      const tx = Math.abs(tile.x - targetLoc.x);
+      const ty = Math.abs(tile.y - targetLoc.y);
       return { tile, distance: Math.max(tx, ty), diagonal: tx > 0 && ty > 0,
         returnSteps: Math.max(tx, ty) + (tx === ty ? 1 : 0) - 1 };
     }).filter((candidate) => {
-      if (this.regionManager.blocked(candidate.tile, player.getPrivateArea()) ||
-          this.regionManager.isWater(candidate.tile)) return false;
+      if (S.tileBlocked(player, candidate.tile) || S.water(candidate.tile)) return false;
       if (reason === "pvp_death_dot") return candidate.distance === 0;
       if (reason === "pvp_death_dot_step_out") {
         // Melee needs a shared edge; ranged/magic can step diagonally to avoid melee.
@@ -204,16 +190,16 @@ class PvpFreezeAndKiteNode {
         if (melee && candidate.returnSteps > stride) return false;
         if (!melee && opponentMelee &&
             (inMeleeReach(candidate.tile) || candidate.distance <= 1 || candidate.distance < distance)) return false;
-        if (lastStep?.target === target && candidate.tile.getX() === lastStep.fromX &&
-            candidate.tile.getY() === lastStep.fromY) return false;
+        if (lastStep?.target === target && candidate.tile.x === lastStep.fromX &&
+            candidate.tile.y === lastStep.fromY) return false;
       }
-      return melee || this.regionManager.canProjectileAttack(player, candidate.tile, targetLoc) &&
-        this.regionManager.canProjectileAttack(target, targetLoc, candidate.tile);
+      return melee || S.projectileClear(player, candidate.tile, targetLoc) &&
+        S.projectileClear(target, targetLoc, candidate.tile);
     });
     if (!candidates.length) return false;
     if (!steppingOut) {
       // One skill roll per attack opportunity, not repeated rolls until every bot moves.
-      const attackCycle = World.getProcessCycle() + delay;
+      const attackCycle = S.worldCycle() + delay;
       const review = state.pvp.movementReview;
       if (review?.target === target && review.attackCycle === attackCycle) return false;
       state.pvp.movementReview = { target, attackCycle };
@@ -221,14 +207,14 @@ class PvpFreezeAndKiteNode {
     }
     while (candidates.length > 0) {
       const [{ tile }] = candidates.splice(Math.floor(Math.random() * candidates.length), 1);
-      if (this.moveCombatStep(player, tile.getX(), tile.getY(), {
+      if (this.moveCombatStep(player, tile.x, tile.y, {
         state, nowMs, basicPather: false, maxRouteSegmentTiles: radius, reason,
       })) {
         state.pvp.lastCombatStep = {
-          target, targetX: targetLoc.getX(), targetY: targetLoc.getY(), reason,
-          fromX: playerLoc.getX(), fromY: playerLoc.getY(),
-          x: tile.getX(), y: tile.getY(), holding: delay > 1,
-          nextMoveCycle: World.getProcessCycle() + 6 + Math.floor(Math.random() * 5),
+          target, targetX: targetLoc.x, targetY: targetLoc.y, reason,
+          fromX: playerLoc.x, fromY: playerLoc.y,
+          x: tile.x, y: tile.y, holding: delay > 1,
+          nextMoveCycle: S.worldCycle() + 6 + Math.floor(Math.random() * 5),
         };
         return true;
       }
@@ -238,37 +224,37 @@ class PvpFreezeAndKiteNode {
 
   maybeBackstep(player, state, target, profile, nowMs) {
     const pvp = state.pvp;
-    const combat = player.getCombat();
-    const location = player.getLocation();
-    const targetLocation = target.getLocation();
-    const cycle = World.getProcessCycle();
-    const delay = combat.getAttackDelay();
-    const distance = location.getDistance(targetLocation);
+    const S = server();
+    const location = S.location(player);
+    const targetLocation = S.location(target);
+    const cycle = S.worldCycle();
+    const delay = S.attackDelay(player);
+    const distance = tileDistance(location, targetLocation);
     const plan = pvp.backstep;
     if (plan) {
       if (plan.target !== target || pvp.retreat || cycle > plan.expiresAt || distance > 4 ||
-          targetLocation.getX() !== plan.targetX || targetLocation.getY() !== plan.targetY) {
+          targetLocation.x !== plan.targetX || targetLocation.y !== plan.targetY) {
         pvp.backstep = null;
-        combat.preserveMovementForTicks(0);
+        S.holdMovement(player, 0);
         return false;
       }
       if (delay <= 1) {
         // Combat following resumes now; run can cover the two-tile return before a hit.
         pvp.backstep = null;
         pvp.nextSpecReviewAt = 0;
-        combat.preserveMovementForTicks(0);
+        S.holdMovement(player, 0);
         return true;
       }
-      player.getMovementQueue().reset();
-      combat.preserveMovementForTicks();
+      S.stopWalking(player);
+      S.holdMovement(player);
       return true;
     }
     if (pvp.retreat || delay < 3 || distance !== 1 ||
-        !player.getMovementQueue().isRunToggled() || player.isSpecialActivated() ||
+        !S.runToggled(player) || S.specialActive(player) ||
         cycle < (pvp.nextBackstepCycle ?? 0) ||
         cycle < (pvp.lastCombatStep?.nextMoveCycle ?? 0)) return false;
     const candidate = resolveInventorySpecWeapon(player, state);
-    if (!candidate || candidate.special?.getCombatMethod().type() !== CombatType.MELEE ||
+    if (!candidate || candidate.special?.style !== "melee" ||
         !canSpecTarget(player, target, candidate.special) ||
         !isSpecFinisher(player, target, state, candidate.special, candidate.weaponId)) return false;
     // Space attempts across several attacks, with difficulty affecting execution.
@@ -278,21 +264,21 @@ class PvpFreezeAndKiteNode {
     for (let dx = -2; dx <= 2; dx++) {
       for (let dy = -2; dy <= 2; dy++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== 2) continue;
-        const tile = new Location(location.getX() + dx, location.getY() + dy, location.getZ());
+        const tile = { x: location.x + dx, y: location.y + dy, z: location.z };
         // End three tiles away, allowing a two-step run back into melee range.
-        if (tile.getDistance(targetLocation) !== 3 ||
-            (tile.getX() !== targetLocation.getX() && tile.getY() !== targetLocation.getY()) ||
-            this.regionManager.blocked(tile, player.getPrivateArea()) || this.regionManager.isWater(tile)) continue;
+        if (tileDistance(tile, targetLocation) !== 3 ||
+            (tile.x !== targetLocation.x && tile.y !== targetLocation.y) ||
+            S.tileBlocked(player, tile) || S.water(tile)) continue;
         choices.push(tile);
       }
     }
     while (choices.length) {
       const [tile] = choices.splice(Math.floor(Math.random() * choices.length), 1);
-      if (!this.moveCombatStep(player, tile.getX(), tile.getY(), {
+      if (!this.moveCombatStep(player, tile.x, tile.y, {
         state, nowMs, basicPather: false, maxRouteSegmentTiles: 2, reason: "pvp_backstep_combo",
       })) continue;
       pvp.backstep = {
-        target, targetX: targetLocation.getX(), targetY: targetLocation.getY(),
+        target, targetX: targetLocation.x, targetY: targetLocation.y,
         expiresAt: cycle + delay + 1,
       };
       pvp.lastCombatStep = null;
@@ -302,24 +288,24 @@ class PvpFreezeAndKiteNode {
   }
 
   moveCombatStep(player, x, y, options) {
-    if (!requestMovement(player, x, y, options)) return false;
-    const request = peekMovementRequest(player);
-    const result = dispatchMovementRequest(player, request, options.state);
-    if (peekMovementRequest(player) === request) clearMovementRequest(player);
+    const S = server();
+    if (!S.requestMove(player, x, y, options)) return false;
+    const request = S.pendingMove(player);
+    const result = S.dispatchMove(player, request, options.state);
+    if (S.pendingMove(player) === request) S.clearMove(player);
     if (!result?.hasRoute) return false;
     // A blocked adjacent tile must not turn a combat step into a long detour.
-    let previous = player.getLocation();
+    let previous = S.location(player);
     let steps = 0;
-    for (const point of player.getMovementQueue().pointsReturn()) {
-      steps += Math.max(Math.abs(point.position.getX() - previous.getX()),
-        Math.abs(point.position.getY() - previous.getY()));
-      previous = point.position;
+    for (const tile of S.walkQueue(player)) {
+      steps += tileDistance(tile, previous);
+      previous = tile;
     }
     if (steps > options.maxRouteSegmentTiles) {
-      player.getMovementQueue().reset();
+      S.stopWalking(player);
       return false;
     }
-    player.getCombat().preserveMovementForTicks();
+    S.holdMovement(player);
     return true;
   }
 
@@ -331,18 +317,16 @@ class PvpFreezeAndKiteNode {
     if (state?.pvp?.preferredCombatStyle === "melee") {
       return false;
     }
-    const combat = player?.getCombat?.();
-    const currentTarget = combat?.getTarget?.() ?? null;
-    const attacker = combat?.getAttacker?.() ?? null;
+    const S = server();
     const alreadyEngaged =
-      currentTarget === target ||
-      attacker === target ||
-      player?.getFollowing?.() === target ||
-      player?.getCombatFollowing?.() === target;
+      S.target(player) === target ||
+      S.attacker(player) === target ||
+      S.following(player) === target ||
+      S.combatFollowing(player) === target;
     if (alreadyEngaged) {
       return false;
     }
-    if (target?.getTimers?.().has?.(TimerKey.FREEZE) || target?.getTimers?.().has?.(TimerKey.FREEZE_IMMUNITY)) {
+    if (S.frozen(target) || S.timerActive(target, "freeze_immunity")) {
       return false;
     }
     return true;
@@ -352,44 +336,35 @@ class PvpFreezeAndKiteNode {
     if (!player) {
       return false;
     }
-    if (player.getSpellbook?.() !== MagicSpellbook.NORMAL) {
+    const S = server();
+    if (S.spellbook(player) !== "normal") {
       return false;
     }
 
-    const autocastSpell = player.getCombat?.().getAutocastSpell?.() ?? null;
-    if (autocastSpell?.spellId?.() === CombatSpells.ICE_BARRAGE.spellId()) {
+    const autocastSpell = S.autocastSpell(player);
+    if (autocastSpell === "Ice Barrage") {
       return false;
     }
     if (autocastSpell) {
       return true;
     }
-    if (player.getEquipment?.().hasStaffEquipped?.()) {
+    if (S.staffEquipped(player)) {
       return true;
     }
 
-    const inventoryItems = player.getInventory?.().getItems?.() ?? [];
-    for (const item of inventoryItems) {
-      const itemId = item?.getId?.() ?? -1;
-      if (itemId <= 0) {
-        continue;
-      }
-      const weaponInterface = item.getDefinition?.()?.getWeaponInterface?.();
-      if (weaponInterface === WeaponInterfaces.STAFF || weaponInterface === WeaponInterfaces.ANCIENT_STAFF) {
-        return true;
-      }
-    }
-    return false;
+    return S.inventory(player).some((item) =>
+      Number(item?.id ?? -1) > 0 && STAFF_INTERFACES.has(data().item(item.id)?.weaponInterface));
   }
 
   isMeleeOpponent(target) {
-    if (!target?.isPlayer?.()) {
+    const S = server();
+    if (!target || !S.isPlayer(target)) {
       return false;
     }
-    if (target.getEquipment?.().hasStaffEquipped?.()) {
+    if (S.staffEquipped(target)) {
       return false;
     }
-    const weaponInterface = target.getWeapon?.();
-    return !RANGED_WEAPON_INTERFACES.has(weaponInterface);
+    return !RANGED_WEAPON_INTERFACES.has(S.weaponInterface(target));
   }
 }
 

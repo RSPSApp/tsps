@@ -10,13 +10,7 @@
 
 const { PVP_LOADOUT_DEFINITIONS, isLoadoutAvailable } = require("./PvpLoadoutRegistry.PlayerBots");
 const { getPvpProfile } = require("./PvpProfileRegistry.PlayerBots");
-
-let SkillManager;
-
-/** Share the player calculation through api.core before bot loadouts are selected. */
-function initPvpTierLoadouts(api) {
-  SkillManager = api.core.SkillManager;
-}
+const { data } = require("./Game.PlayerBots");
 
 const TIER_OPTIONS = Object.freeze([
   ["Novice", "novice"],
@@ -37,7 +31,7 @@ const TIER_BANDS = Object.freeze({
 
 /** Archetype stat lines are [attack, defence, strength, hp, ranged, prayer, magic]. */
 function archetypeCombatLevel(stats) {
-  return SkillManager.calculateCombatLevel(stats);
+  return data().combatLevel(stats);
 }
 
 /**
@@ -128,7 +122,6 @@ function pickTierChoice(tier, { index = 0, style = null, build = null, band = TI
 }
 
 module.exports = {
-  initPvpTierLoadouts,
   TIER_OPTIONS,
   TIER_PROFILE_IDS,
   TIER_BANDS,

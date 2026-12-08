@@ -176,9 +176,10 @@ function specialAttack(player) {
 
 /** Autocast a spell (null: autocast off), through the combat tab's autocast selector. */
 function autocast(player, spell) {
-  record(player, "autocast", { spellId: spell?.spellId?.() ?? null });
-  if (spell && player.getCombat().getAutocastSpell?.() === spell) return;
-  clickNow(player, spell ? Messages().autocast(lazyCore(), spell) : [Messages().autocastOff()]);
+  const object = typeof spell === "string" ? require("../../../sdk/Data.PlayerSdk").combatSpellObject(spell) : spell;
+  record(player, "autocast", { spellId: object?.spellId?.() ?? null });
+  if (object && player.getCombat().getAutocastSpell?.() === object) return;
+  clickNow(player, object ? Messages().autocast(lazyCore(), object) : [Messages().autocastOff()]);
 }
 
 module.exports = {

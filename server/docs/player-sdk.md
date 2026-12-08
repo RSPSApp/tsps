@@ -55,13 +55,20 @@ Mirrors rs-sdk's `BotSDK`. Everything is synchronous except the waits.
   client could see (the same radius and visibility the client gets; nothing about other
   players that the client doesn't show):
   `getState()`, `getSkill(name)`, `getSkillXp(name)`, `getSkills()`, `getInventory()`,
-  `findInventoryItem(pattern)`, `countInventoryItems(pattern)`, `getEquipment()`,
-  `findEquipmentItem(pattern)`, `getBankItems()`, `findBankItem(pattern)`, `isBankOpen()`,
-  `getNearbyNpcs()`, `findNearbyNpc(pattern, opts?)`, `getNearbyPlayers()`,
-  `findNearbyPlayer(pattern)`, `getNearbyLocs()`, `findNearbyLoc(pattern, opts?)`,
-  `getGroundItems()`, `findGroundItem(pattern)`, `getDialog()`, `getTradeState()`,
-  `getPrayerState()`, `isPrayerActive(name)`, `getActivePrayers()`, `getChat(opts?)`,
-  `getNewChat(opts?)`.
+  `getInventoryItem(slot)`, `findInventoryItem(pattern)`, `countInventoryItems(pattern)`,
+  `getEquipment()`, `getEquipmentItem(slot)`, `findEquipmentItem(pattern)`, `getBankItems()`,
+  `getBankItem(slot)`, `findBankItem(pattern)`, `isBankOpen()`, `getNearbyNpcs()`,
+  `getNearbyNpc(index)`, `findNearbyNpc(pattern, opts?)`, `getNearbyPlayers()`,
+  `findNearbyPlayer(pattern)`, `getNearbyLocs()`, `getNearbyLoc(x, y, id)`,
+  `findNearbyLoc(pattern, opts?)`, `getGroundItems()`, `findGroundItem(pattern)`,
+  `getDialog()`, `getTradeState()`, `getPrayerState()`, `isPrayerActive(name)`,
+  `getActivePrayers()`, `getChat(opts?)`, `getNewChat(opts?)`, `getChatFrom(name)`,
+  `getStateAge()`, `getGEState()`.
+- **Wider scans and paths:** `scanNearbyLocs(radius)`, `scanGroundItems(radius)`,
+  `scanFindNearbyLoc(pattern, radius)`, `scanFindGroundItem(pattern, radius)` look past the
+  default radius; `findPath(x, y, z?)` returns the planned route without walking it.
+  `isDoorTemporarilyBlocked` and `blockDoorTemporarily` let `walkTo` route around a door that
+  would not open, as in rs-sdk.
 - **Raw actions**, one client message each: `sendWalk`, `sendInteractLoc`,
   `sendInteractNpc`, `sendInteractPlayer`, `sendTalkToNpc`, `sendPickup`, `sendUseItem`,
   `sendUseEquipmentItem`, `sendDropItem`, `sendUseItemOnItem`, `sendUseItemOnLoc`,
@@ -70,7 +77,10 @@ Mirrors rs-sdk's `BotSDK`. Everything is synchronous except the waits.
   `sendCloseModal`, `sendCountDialog`, `sendTradeRequest`, `sendOfferItem`,
   `sendAcceptTrade`, `sendDeclineTrade`, `sendSetCombatStyle`, `sendSpecialAttack`,
   `sendTogglePrayer`, `sendSpellOnNpc`, `sendSpellOnPlayer`, `sendSpellOnItem`,
-  `sendBankDeposit`, `sendBankWithdraw`, `say`, `dm`, `sendPrivateMessage`.
+  `sendSpellOnGroundItem`, `sendSpellOnLoc`, `sendSpellOnTarget`, `sendRetractItem`,
+  `sendClickInterfaceOption`, `clickInterfaceOption`, `sendSetTab`, `sendGESearch`,
+  `sendAcceptCharacterDesign`, `sendRandomizeCharacterDesign`, `sendBankDeposit`,
+  `sendBankWithdraw`, `say`, `dm`, `sendPrivateMessage`.
 - **Waits:** `waitForCondition(pred, timeout)`, `waitForTicks(n)`, `waitForStateChange()`,
   `waitForChat(opts)`, `waitForTradeRequest()`. They resolve on game ticks, not timers.
 - **Anything else:** `sdk.send(message)` sends any player-input client message (see
@@ -94,18 +104,27 @@ Movement and interaction: `walkTo`, `openDoor`, `talkTo`, `interactNpc`, `intera
 UI: `dismissBlockingUI`, `navigateDialog`, `waitForDialogClose`, `closeInterface`.
 Bank and shop: `openBank`, `closeBank`, `depositItem`, `withdrawItem`, `openShop`,
 `closeShop`, `buyFromShop`, `sellToShop`.
-Combat: `attack`, `attackPlayer`, `castSpell`, `castSpellOnPlayer`, `equipItem`,
-`unequipItem`, `eatFood`, `activatePrayer`, `deactivatePrayer`, `deactivateAllPrayers`.
+Combat and equipment: `attack`, `attackPlayer`, `castSpell`, `castSpellOnPlayer`,
+`equipItem`, `unequipItem`, `getEquipment`, `findEquippedItem`, `eatFood`,
+`activatePrayer`, `deactivatePrayer`, `deactivateAllPrayers`.
 Skills: `chopTree`, `mineRock`, `burnLogs`, `fletchLogs`, `craftLeather`, `smithAtAnvil`,
 `craftJewelry`, `enchantItem`, `stringAmulet`.
-Trade: `tradeWith`, `offerTradeItems`, `acceptTrade`, `declineTrade`.
+Trade: `tradeWith`, `offerTradeItems`, `acceptTrade`, `declineTrade`, `trade` (a whole
+trade in one call: request, offer, check what the other side offers, accept both screens),
+`serveTrades` (keep accepting trades that match a rule, for a bot that buys or sells).
+Grand Exchange, against tsps's own exchange (`plugins/interface/GrandExchange.plugin.js`):
+`openGE`, `searchGE`, `placeGEOffer`, `cancelGEOffer`, `collectGEOffer`, `collectGE`.
+Onboarding: `skipTutorial`, which in tsps answers a new account's first-login screens (the
+character designer, Ironman setup, an unstarted league tutorial) as the MCP's `login` does.
 Waits: `waitForSkillLevel`, `waitForInventoryItem`, `waitForIdle`.
 
 `walkTo` uses the existing long-route planner (`LongRoutePlanner.PlayerBots.js`, already used
 by the MCP's `plan_route`) and opens doors by clicking them, like a player.
 
-Left out at first: the Grand Exchange methods (tsps's exchange differs), `skipTutorial`, and
-rs-sdk's connection methods (there is no connection to manage).
+This is rs-sdk's whole `BotActions` set. Only its connection methods are left out, since
+there is no connection to manage. `bot` is open-ended: methods and modules are added
+whenever a script needs one (see [Completeness](#completeness)), and nothing in a later PR
+has to change what is already there.
 
 ### Where tsps differs from rs-sdk
 

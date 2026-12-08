@@ -5681,6 +5681,26 @@ test("Hat stand: a hat falls to the floor and completes Leagues V's Use a Hat St
   assert.equal(inventory.getAmount(6887), 1, "a use cut short by logout takes nothing");
 });
 
+test("Hat stand: a logout after the hat has fallen keeps the task; one before the fall takes nothing", async (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const inventory = f.player.getInventory();
+  const at = f.player.getLocation();
+  const use = (itemId) => PM.emitItemOnObject({ player: f.player, item: inventory.get(inventory.getSlotForItemId(itemId)), itemId, itemSlot: inventory.getSlotForItemId(itemId), object: new core.GameObject(15463, at, 10, 0), objectId: 15463, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false });
+  t.mock.method(core.ItemOnGroundManager, "registerLocation", () => {});
+  inventory.adds(6887, 1);
+  use(6887);
+  core.TaskManager.cancelTasks(f.player); // logout before the fall
+  for (let i = 0; i < 4; i++) core.TaskManager.process();
+  assert.equal(inventory.getAmount(6887), 1);
+  assert.ok(!done(f, "use-a-hat-stand"));
+  use(6887);
+  core.TaskManager.process(); // the fall
+  core.TaskManager.cancelTasks(f.player); // Player.onLogout's sweep, before the save
+  assert.equal(inventory.getAmount(6887), 0, "the hat fell");
+  assert.ok(done(f, "use-a-hat-stand"), "and the task is kept");
+});
+
 test("Trailblazer 2020: Take the Advanced Shortcut to the Cosmic Altar through the real Zanaris jutting wall (the deed Trailblazer Reloaded maps by its name)", async (t) => {
   core.RegionManager.loadMapFiles(2409, 4401);
   const f = pactsCharacter(t, [2409, 4400, 0], [1, 3]);

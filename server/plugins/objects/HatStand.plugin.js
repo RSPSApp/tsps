@@ -54,6 +54,7 @@ const hatStandUseClass = (Task) => class HatStandUse extends Task {
     this.itemId = itemId;
     this.slot = slot;
     this.stage = 0;
+    this.fell = false;
     using.add(player);
     const queue = player.getMovementQueue();
     queue.reset().setBlockMovement(true);
@@ -66,11 +67,11 @@ const hatStandUseClass = (Task) => class HatStandUse extends Task {
     const { player } = this;
     if (!player.isRegistered()) return this.stop();
     if (this.stage++ === 0) {
-      if (!drop(player, this.itemId, this.slot)) this.stop();
+      this.fell = drop(player, this.itemId, this.slot);
+      if (!this.fell) this.stop();
       return;
     }
     this.stop();
-    api.emitCustomEvent("hat-stand:used", { player, itemId: this.itemId });
     say(player, FELL);
   }
 
@@ -82,6 +83,8 @@ const hatStandUseClass = (Task) => class HatStandUse extends Task {
     this.hold = null;
     using.delete(this.player);
     setBusy(this.player, 0);
+    // Also when a logout cuts the use short after the hat fell: the sweep runs before the save, so the task is kept.
+    if (this.fell) api.emitCustomEvent("hat-stand:used", { player: this.player, itemId: this.itemId });
   }
 };
 

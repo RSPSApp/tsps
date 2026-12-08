@@ -15,12 +15,137 @@ diary (rev 235), which are Wiki only.
   `combat:keep-target` flag. The Wiki has no rule for this.
 - **Yt-HurKot heal Jad only while beside him and not fighting.** All 21 heals in recordings 83 and 551 came with a
   healer beside him facing him, none from one facing the player, over 29 healer-ticks of a healer facing the player
-  within 5 tiles of Jad. One run shows those 29, with the healers moving. The Wiki reads otherwise, "They can still
-  heal if within the trigger range and in combat with the player"; this goes with the recordings.
+  within 5 tiles of Jad. One run shows those 29, with the healers moving; in recording 3276 and two more public runs
+  no healer facing the player healed Jad either. The Wiki reads otherwise, "They can still heal if within the trigger
+  range and in combat with the player" (within 4 tiles of Jad on the TzHaar Fight Cave page, 5 on the Yt-HurKot
+  page); this goes with the recordings, as main already did (#2664).
 - **A healer lets go** of a player 10 or more tiles off, 9 or more ticks after it was last hit, and goes back to Jad.
   Wiki: "If the player is too far from the Yt-HurKot after attacking them, they will quickly lose aggression and
   re-target Jad". Both numbers are ours, from two recorded cases at 10 and 12 tiles, 9 and 10 ticks after the hit.
-- **Not built:** healers healing each other. In recording 83 a healer facing the player heals another healer, not Jad.
+- **A healer fighting the player heals itself or another healer**, never Jad. Wiki (TzHaar Fight Cave, monsters):
+  "Will sometimes heal themselves or adjacent Yt-HurKot that are below half hp if they cannot reach Jad." In the first
+  live run below (rev 243, tick 3143), a healer the player had just hit took its attack turn, with the player out of
+  its reach, to heal the healer beside it, then under half health (13 of 30 on its bar): 5, its heal animation 2639,
+  graphic 444 at height 64 on the other and the selfheal sound (167); Jad was as near. Recordings 83 (t8787) and 3276
+  (t18883) show a healer facing the player heal itself by 5 the same way, and in a public run all four fighting
+  healers attacked at least twice between heals. Ours: on its attack turn, in reach of the player or not, it heals
+  itself or a healer within 1 tile under half health by 5 in place of the attack, one at random if two can be healed,
+  then attacks twice before it can heal again (the Yt-MejKot's rule, with the same lizard-cleric animations). One heal
+  in that public run came from 2 tiles; ours keeps the Wiki's "adjacent". The first live run also has a healer that
+  had been fighting the player heal Jad from 3 tiles away: it had let go of the player first. When exactly live lets
+  go is not clear, so the rule above stays.
+
+## Live run (RSProx, rev 243)
+
+Eight live runs recorded with RSProx in December 2026 set the timings below: the first, wave 1 to the fire cape; the
+second, to a death on wave 31 after the elite diary's resurrection; the third, Yt-MejKot heals; the fourth, a logout
+requested mid-wave; the fifth, logging back in after it; the sixth, entering and a logout requested on wave 1; the
+seventh, logging back in and a double logout click on wave 2; the eighth, logging back in and leaving by the exit.
+Where the older notes above disagree, these recordings win, except the rule for a healer letting go, which they do not
+contradict often enough to change.
+
+- **Entering.** The player is put on 2411,5114 with TzHaar-Mej-Jal's "You're on your own now JalYt, prepare to fight
+  for your life!" (broken after "for", as live) and, from the next tick, run to 2399,5089. Wave 1 comes on the tick
+  that line is closed, by its continue or by a click that closes it, but no sooner than 6 ticks after the player is
+  put in: closed 9, 11 and 24 ticks in (walk clicks short of the tile, and a continue), the wave came on the close;
+  closed 3 and 5 ticks in by a walk click, it came 6 ticks in. Until then the run is between waves: a logout goes
+  straight through.
+- **Logging out** (the fourth to eighth runs). The first click mid-wave sets varbit 1548 and sends the
+  red request line, in combat or not (the seventh run's came 11 ticks after a hit). The wave ends as usual: jingle 76 on
+  the tick the next wave would have come, then "The Fight Cave has been paused. You may now log out." the tick after
+  (the fourth and sixth runs). No wave comes; the player logs out when they choose (9 and 3 ticks later; in the fifth
+  run they left by the exit instead, which cleared the varbit). Ours logged out on its own as the wave ended. A second
+  click in the same wave is refused like any logout in combat, "You can't log out until 10 seconds after the end of
+  combat." (seventh run: clicked 1 tick after the request, 9 ticks after a hit), and goes through once that has passed
+  (16 ticks after the hit); the run then restarts that wave. Ours asks the cave first and the combat timer after, as
+  live. Back in, with no welcome screen, the player is on 2400,5088 with "You're on your own now JalYt, prepare to fight
+  for your life!" up again, and the saved wave (the same rotation) comes as the line closes, but no sooner than 11 ticks
+  after the login: closed 5 ticks in by a walk click twice, it came 11 ticks in; closed by its continue 15 ticks in,
+  on the close. Ours started it 6 ticks after login. The welcome screen's plugin now asks `welcome-screen:skip`, which
+  the cave answers for a saved run, and the line goes up once the login's game frame is sent
+  (`player:bootstrap-complete`), which would otherwise close it on the client.
+- **Waves.** The next wave spawns on the tick the last monster's body is removed (its death animation over), not a
+  fixed time after the killing hit. From wave 2 on, each wave plays jingle 76 ("arena wave complete"), and wave 63
+  adds "Final Challenge!" after its wave line. The same jingle plays as the player leaves with the cape.
+- **Spawn points** are 2378,5106 (north-west), 2398,5086 (middle), 2418,5081 (south-east), 2378,5071 (south-west) and
+  2403,5071 (south). The rotation's order was already right; four of the five tiles were not.
+- **Rotation** goes by the real-life clock, not a random pick: the Wiki's rotations page (and its rotation gadget)
+  changes it on each UTC minute over a 16-minute cycle, rotation 4 lasting two minutes. Four live runs fit: entered
+  at 13:59 UTC they got rotation 15, at 01:52 and 02:24 rotation 4, at 03:14 rotation 9, their first waves on the
+  points the cycle gives. A run resumed after a logout keeps its rotation.
+- **Tz-Kek split.** The two level-22 halves come when the level-45's body is removed, not on the killing hit, each on
+  a random free tile on its footprint or the ring round it, with area sound 2214 (`pop1`) from its tile.
+- **Twins.** The second monster of a kind in a wave is its cache twin (3117, 3119, 3122, 3124, 3126), on every wave
+  with two of a kind in the full run (2, 6, 9, 14, 30, 62): never two of one id.
+- **View.** Every monster in the cave is sent to the client (the farthest recorded was 45 tiles off); the cave sets
+  the player's NPC view distance to 64 and gives it back on leaving. The world's 15 is measured from a monster's
+  south-west tile, so a Ket-Zek (5 tiles across) casting from its 15-tile range could stand 19 tiles off, unseen with
+  its projectile: #5538's wave 62 marker, which stops at 2381,5103 with the player on 2400,5088 and casts from there,
+  as live Ket-Zeks do (every first cast in the full run came from 14 to 16 tiles).
+- **Ket-Zek and Tok-Xil missiles** start at 28 and 32 client cycles, travel 8 cycles a tile from the shooter's centre,
+  from height 128 (Ket-Zek) or 64 (Tok-Xil) to 31, progress 32, and hit after floor(end / 30) ticks. The Ket-Zek's
+  impact graphic 446 is sent with the shot, delayed to its end; the Tok-Xil's landing plays sound 1184.
+- **Yt-MejKot** heals itself 10, or another monster under half health, in place of an attack, then attacks at least
+  twice before healing again. The reach is measured from the patient's own tile (its south-west corner) to the MejKot's
+  edge: 6 or less heals, 7 attacks, with no exception over three live runs (9 heals of others where both kinds of turn
+  were seen, 30 attacks with a monster under half in sight). Edge to edge it does not fit: in the third run a Tok-Xil
+  was healed with 6 tiles between them, and a Tok-Xil 5 tiles off was attacked three times before the MejKot
+  stepped closer and healed it (ticks 1090 to 1102). It heals on its attack turn whether or not the player is in its
+  reach: some heals came while it was still walking in, and it attacked 4 ticks later. With itself and another
+  monster both under half and in reach it healed either (the other at ticks 507 and 649 of the third run, itself at 592
+  and 1026), not always the lower: ours picks one at random. Twice in the second run a MejKot under half attacked on a
+  turn where it could have healed (ticks 818 and 1098); not explained. A heal is animation 2639, graphic 444 at
+  height 256, a heal hitsplat and sound 167. The Wiki says "any adjacent monster" and only "on a tile adjacent the
+  player". Until now ours never found another monster at all: the cave attaches its monsters with `PrivateArea.add`,
+  which `getNpcs()` leaves out.
+- **TzTok-Jad.** His first attack comes 4 ticks after he spawns (the player was already in his reach). Melee plays
+  sound 408. Ranged: his animation, then at 3 ticks graphic 451 on the player's tile, the
+  impact 157 on the player and sound 163; the hit lands 5 ticks after the animation. Magic: sound 159 with the
+  animation, then at 3 ticks graphic 447 on him and his three fireballs (448, 449, 450) with sound 162; the hit lands
+  4 ticks after the animation. The hit is queued with the tell, so the protection prayer that counts is the one up
+  as the rock or fireballs show (a switch clicked that tick still counts), not the one at impact. Wiki (TzHaar Fight
+  Cave, wave 63): "If you switch while the projectile has already been unleashed, it will be too late, even if the
+  projectile has not hit you yet." The recorded player prayed right at both points in every attack, so the
+  recordings don't show it.
+- **Healers** come with the first hit on Jad, whatever it deals, once he is under 150 hitpoints, on the tick it lands:
+  a 25 took him from 167 to 142 and called nobody, the next hit, a 0, brought all four. They stand on 2417,5080,
+  2379,5105, 2379,5071 and 2403,5071. Each heal on
+  Jad shows the healer's animation 2639 and graphic 444 at height 256 on him.
+- **Jad's kill line.** On the killing hit: "Your TzTok-Jad kill count is: N." then "Duration: <col=ff0000>31:39</col>.
+  Personal best: 28:10" (3,166 ticks from entering, 1,899.6 s, shown rounded down; m:ss.cc with precise timing on;
+  from an hour up h:mm:ss, as a public rev 241 recording's "Duration: 1:06:50.40").
+  The best is kept per player (`tzhaar:fight-cave-best-ticks`) and shown on the Combat Achievements boss page; a new
+  best reads "(new personal best)", the other bosses' wording, as the recording had none. A run resumed after a logout
+  has no time.
+- **Jad's death.** In the stationary recording, graphic 453 at his centre comes 4 ticks after the killing hit,
+  3 ticks into his death animation. The graphic follows the general NPC movement wait, preserving that animation
+  offset when Jad was walking; this relative timing is covered by a native regression, not a moving-Jad live
+  recording. The player cheers (animation 862) when his body goes, and leaves 3 ticks later. His healers stay until then. His Slayer credit, drops and pet roll come from
+  his death event, as his death animation ends, so the win waits for it. The win is saved with the kill count on the
+  killing hit (`tzhaar:fight-cave-won`, `dying`, then `dead` after his death event): a save before the exit (a server
+  restart, a dropped connection) comes back at the next login, behind no welcome screen, instead of wave 63 again, and
+  the kill is not counted twice. Saved after his death event, the win is paid at login; saved in his death animation,
+  the player is back in the cave and Jad falls again, killed by them, for the death event that never came. The exit
+  clicked from the killing hit (its own tick included) to his death event does nothing, and the usual pay-out follows;
+  clicked after it, it pays the win at once. A death to a healer in his death animation pays the win, and the task
+  is cleared only after his death event has credited it.
+- **Fire cape on TzHaar-Mej-Jal.** Using the cape on him: "I have a fire cape here.", then straight to the menu "Sell
+  your fire cape?" (Yes, sell it for 8,000 TokKul. / No, keep it. / Bargain for TzRek-Jad.); the bargain asks once,
+  "Sacrifice your firecape for a chance at TzRek-Jad?" (Yes, I know I won't get my cape back. / No, I like my cape!),
+  and his answer comes with the cape gone. The transcript's "Indeed, JalYt..." and its apprentice talk ("Don't I get
+  the cape back?") are not played. The "Exchange fire cape" option plays the same; it was not recorded.
+- **Dying** (second run, wave 31). 0 hitpoints, the death animation 3 ticks on, and 7 ticks on the player is outside
+  with "Oh dear, you are dead!" and jingle 90, then "Well done in the cave, here take TokKul as reward.". It paid
+  1,984 TokKul with the elite diary, 2 x 31 x 32: a death pays for the wave died in, not those cleared (the Jad win's
+  63 x 64 + 4,000 already matched). The Wiki says otherwise, N x (N + 1) for N "the number of waves completed"; public
+  recordings agree with ours (1862 died on wave 2 and was paid 6, 551 left on wave 3 and was paid 12). Older captures
+  (rsprox 227/00075, 234/03276) had "You have been defeated!"; the current game has the usual line, so the cave no
+  longer changes it. Ours starts the animation 1 tick after 0 hitpoints and moves the player out at 5; that is the
+  general death task, not changed here.
+- **Leaving by the exit** pays the same way: paused before wave 3 (fifth run), the exit paid 24 TokKul with the elite
+  diary, 2 x 3 x 4, where ours paid for the 2 waves cleared; left during wave 2 (eighth run), 12, 2 x 2 x 3, with
+  "Well done in the cave, here take TokKul as reward." on the tick the player is moved out. Before any wave is cleared
+  it pays nothing (ours; not recorded).
 
 ## Entering and leaving
 
@@ -31,7 +156,9 @@ diary (rev 235), which are Wiki only.
 - Leaving a run in any way clears a TzTok-Jad Slayer task, with the message "You no longer have a
   slayer task as you left the fight cave." and without resetting the streak (Wiki: TzTok-Jad,
   Slayer; TzHaar Fight Cave, 13 August 2015). The cave sends `slayer:leave-task-area`, which
-  `Tasks.Slayer.js` answers.
+  `Tasks.Slayer.js` answers. On a win it goes after Jad's death event, so a Jad task is completed first.
+- A Jad kill on task gives 25,250 Slayer experience (Wiki: TzTok-Jad), not his 250 hitpoints: the cave answers
+  `slayer:task-kill`.
 - The TzRek-Jad pet is 1/100 from a Jad killed on a Slayer task, 1/200 otherwise (Wiki: TzTok-Jad,
   drops). The cave answers `npc-drops:tertiary-chance` by asking `slayer:on-task`.
 
@@ -44,11 +171,17 @@ diary (rev 235), which are Wiki only.
   shows the amount actually paid; the Wiki does not say whether live shows the base or the doubled
   figure there.
 - **Resurrection.** Once a day (UTC), on reaching 0 hitpoints in the cave, a player who has the
-  elite tier carries on with full hitpoints and all stats restored instead of dying. The Wiki's
-  5 March 2015 changelog entry adds "if you already own a fire cape"; the current Death and Karamja
-  Diary text name only the diary, so no fire cape is required here. Pending hits and poison are
-  dropped. The day is saved per player (`tzhaar:fight-cave-resurrected-on`). No message or
-  animation is recorded for it, so none is sent.
+  elite tier carries on instead of dying. The Wiki's 5 March 2015 changelog entry adds "if you already own a fire
+  cape"; the current Death and Karamja Diary text name only the diary, so no fire cape is required here. Recorded
+  (second live run): it plays like a death up to the respawn, the death animation 3 ticks after 0 hitpoints, then 7
+  ticks after, where a death would move the player out, the animation stops, every stat is back to its level (boosts
+  gone, hitpoints and prayer full), and "<col=0b610b>The blessing bestowed upon you for completing the Karamja elite
+  diary empowers you to continue. Carry on the fight!" comes; varbit `karamja_fightcave_ressurection` goes to 1. The
+  monsters let go meanwhile and come on again after. Ours holds the player still and untargetable for those 7 ticks
+  rather than running the death, whose hooks would count a death elsewhere; pending hits and poison are dropped. The
+  day is saved per player (`tzhaar:fight-cave-resurrected-on`), and the varbit is sent again at login that day.
+  The use and the stats coming back are saved together (`tzhaar:fight-cave-resurrecting`): a logout in those 7 ticks
+  restores the stats before its save, and any other save (a restart, the periodic one) restores them at the next login.
 
 ## Not covered
 
@@ -56,5 +189,13 @@ diary (rev 235), which are Wiki only.
   `tzhaar/FireCapeExchange.TzhaarFightCaves.js`, from the Wiki's TzHaar-Mej-Jal page and transcript.
 - Leaving the cave by a teleport or command does not clear a Jad task (only the exit, a death and
   finishing do).
-- The diary journal does not show whether the day's resurrection is used (the Wiki mentions it).
+- Whether the diary journal reads `karamja_fightcave_ressurection` was not checked in game.
 - Hardcore Group Ironman life loss on a death that the resurrection avoids.
+- One-sample timing from the first live run, not applied: the wait between reaching the cave entrance and being put
+  inside is about 2 ticks (here 1).
+- A monster killed while walking: on live its death animation waited until it had stood still 2 ticks (up to 3 ticks
+  after the killing hit instead of 1, over 119 recorded deaths), which also holds back a Tz-Kek's split and the next
+  wave. That is the general NPC death, not changed here.
+- The 1-tick gap between the player moving out after a death and TzHaar-Mej-Jal's line (ours says it on the move).
+- How a Yt-HurKot lets go of the player (issue #6492, point 3): the rule above comes from two cases. In the first live
+  run, healers that had fought the player went back to healing Jad, but when exactly they let go is not shown.

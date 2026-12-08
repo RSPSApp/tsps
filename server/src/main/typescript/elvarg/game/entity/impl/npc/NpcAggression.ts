@@ -159,6 +159,7 @@ export class NpcAggression {
                         continue;
                     }
                     npc.getCombat().attack(player);
+                    PluginManager.emitCustomEvent("npc:engaged", { npc, player });
                     NpcAggression.huntedAt.set(npc, { playerIndex: player.getIndex(), cycle: World.getProcessCycle() });
                     // Any ordinary NPC that engages counts, even under multi rules: a hunter on
                     // a single tile next to the multi area must not join it this tick.

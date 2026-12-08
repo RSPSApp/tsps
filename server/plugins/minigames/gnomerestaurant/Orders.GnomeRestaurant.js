@@ -166,12 +166,11 @@ function pick(list, rng) {
 
 /**
  * Order dishes the gnome cooking menus cannot make yet, left out of the rolls until they are built, so
- * no order is one the player cannot fill (a delivered one is still accepted):
- * - the three savoury gnomebowls: no gnomebowl cuisine menu or garnish steps (the chocolate bomb's are in
- *   cooking.json);
- * - the two cocktails with no pour/heat/garnish stages.
+ * no order is one the player cannot fill (a delivered one is still accepted). The gnomebowls are made
+ * from a half baked bowl in cooking.json. The blurberry special pours from the cocktail menu.
+ * Choc saturday still has no heat stage.
  */
-const UNBUILT_DISHES = new Set(["Tangled toad's legs", "Worm hole", "Veg ball", "Choc saturday", "Blurberry special"]);
+const UNBUILT_DISHES = new Set(["Choc saturday"]);
 
 function orderable(tier) {
   return DATA.items[tier].filter((item) => !UNBUILT_DISHES.has(item.name));

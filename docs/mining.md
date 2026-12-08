@@ -348,7 +348,8 @@ sapphire (32), emerald (16), ruby (8) or diamond (2), never the ore, no XP, and 
 Recording 403 (rev 231): the roll after `You swing your pick at the rock.` gave `You just found a Sapphire!`
 and `+uncut_sapphire`, with no mining sound or experience and the mining animation carrying on. Recording 90 (a
 Leagues world) has `You just found a Sapphire!` while mining coal rocks, and the Leagues recordings have
-`You just found an Emerald!`, `a Ruby!` and `a Diamond!` too.
+`You just found an Emerald!`, `a Ruby!` and `a Diamond!` too. That find line is the only message. When neither
+the inventory nor an open gem bag has room, the gem is dropped.
 
 ## Mining Guild members' area
 

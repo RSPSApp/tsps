@@ -88,6 +88,21 @@ test('Chivalry also needs 65 Defence, not the 60 the old check used', (t) => {
   assert.equal(PrayerHandler.canUse(f.player, PrayerData.CHIVALRY, true), true);
 });
 
+test('Piety, Rigour and Augury name themselves when Defence is under 70', (t) => {
+  t.mock.method(PluginManager, 'emitPrayerDisabled', () => null);
+  const f = fixture(t);
+  f.player.getSkillManager().setMaxLevel(Skill.PRAYER, 99);
+  f.player.getSkillManager().setMaxLevel(Skill.DEFENCE, 69);
+  for (const prayer of [PrayerData.PIETY, PrayerData.RIGOUR, PrayerData.AUGURY]) {
+    assert.equal(PrayerHandler.canUse(f.player, prayer, true), false);
+    assert.equal(f.messages.at(-1), `You need a Defence level of at least 70 to use ${prayer.getPrayerName()}.`);
+  }
+  f.player.getSkillManager().setMaxLevel(Skill.DEFENCE, 70);
+  for (const prayer of [PrayerData.PIETY, PrayerData.RIGOUR, PrayerData.AUGURY]) {
+    assert.equal(PrayerHandler.canUse(f.player, prayer, true), true);
+  }
+});
+
 test('a prayer costs a point every 60 / drain effect ticks at 0 prayer bonus', (t) => {
   for (const [prayer, ticksPerPoint] of [['PROTECT_FROM_MELEE', 5], ['THICK_SKIN', 60], ['PIETY', 2.5], ['SMITE', 10 / 3]]) {
     const f = fixture(t, { points: 99 });

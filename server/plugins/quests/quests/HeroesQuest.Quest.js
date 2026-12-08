@@ -14,8 +14,9 @@
  * Arm armband; 15 complete.
  *
  * Gaps (no dump/index support): Gerrant (2891) is not indexed, so he is replayed
- * from an interaction; the lava-fishing spot (2630) is not in ObjectIdentifiers,
- * so raw lava eels must be obtained elsewhere and only the cook step is wired.
+ * from an interaction. Lava eels are already fished with the oily rod at the Fishing
+ * spot NPCs (4928 in Taverley Dungeon, 6784 in the Lava Maze). Object 2630 is not
+ * that spot.
  * The gang route is the player's Shield of Arrav gang (shield-of-arrav.gang): Straven and the Phoenix steps are for
  * Phoenix members, Katrine and the Black Arm steps for Black Arm members. Each gang step is written on the answer
  * that earns it (see handleChoice).

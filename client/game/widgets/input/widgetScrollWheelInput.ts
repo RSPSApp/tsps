@@ -6,6 +6,7 @@ import type { WidgetInteractionController } from "../WidgetInteractionController
 import type { WidgetManager } from "../../../widgets/WidgetManager";
 import { SCROLL_WHEEL_ZOOM_INCREMENT_EVENT, SCROLL_WHEEL_ZOOM_SCRIPT } from "../../../rs/cs2/zoomCallbacks";
 import { CAMERA_ZOOM_BIG, CAMERA_ZOOM_SMALL } from "../../../runelite/api/gameval/VarClientID";
+import { VARBIT_CAMERA_ZOOM_MOUSE_DISABLED } from "../../../common/vars";
 
 /**
  * The toplevels' overlay_atmosphere slots (gamevals toplevel_osrs_stretch, toplevel_pre_eoc,
@@ -79,6 +80,12 @@ export function processWidgetScrollWheelInput(
             const scriptId = w.eventHandlers?.onScroll?.scriptId ?? w.onScroll?.[0];
             const isViewportZoom = scriptId === SCROLL_WHEEL_ZOOM_SCRIPT;
             if (isViewportZoom && blockedByVisibleWidget) break;
+            // "Scroll wheel can change zoom distance" off: the wheel is used up and does not zoom,
+            // and it is not forwarded to the HD follow camera.
+            if (isViewportZoom && deps.getVarManager?.().getVarbit(VARBIT_CAMERA_ZOOM_MOUSE_DISABLED) === 1) {
+                consumedWheel = true;
+                break;
+            }
 
             const pinchZoom = isViewportZoom &&
                 (pinchDelta !== 0 || input.getCameraZoomDelta() !== wheelDelta);

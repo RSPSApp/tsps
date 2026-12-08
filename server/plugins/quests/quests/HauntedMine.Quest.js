@@ -402,9 +402,11 @@ module.exports = function registerHauntedMineQuest(api) {
   const ghostTimer = new WeakMap();
   const liveCarts = new WeakMap();
   /** Players whose cart is on the track (one run at a time). */
-  const liveRuns = new WeakSet();
+  /** The cart run in progress, by player: { origin, sink, sunk } (see startPointsPuzzle). */
+  const liveRuns = new WeakMap();
   /** Players whose next "I wonder if that cart..." line reopens the points panel. */
-  const reopenAfterLine = new WeakSet();
+  /** Where the cart-moved line started, by player: the panel reopens only if they are still there. */
+  const reopenAfterLine = new WeakMap();
 
   function bits(player) {
     return Number(player.getAttribute(BITS_ATTRIBUTE)) || 0;
@@ -1059,22 +1061,69 @@ module.exports = function registerHauntedMineQuest(api) {
     ensurePuzzleStarted(player);
     const outcome = cartOutcome(junctionSetting(player));
     const packet = player.getPacketSender();
-    liveRuns.add(player);
+    const run = { origin: player.getLocation(), sink: null, sunk: null };
+    liveRuns.set(player, run);
+    watchRun(player, run);
     packet.sendVarbit(VARBIT_ANIMATE_START, 1);
     const first = spawnCart(player, CART_ONE_START, { x: CART_ONE_START.x, y: CART_ONE_START.y + 1 });
     Scenes.camera(player, CART_CAMERA_START[0], CART_CAMERA_START[1], snap);
-    Scenes.later(player, 1, () => {
+    runLater(player, run, 1, () => {
       packet.sendVarbit(VARBIT_ANIMATE_START, 0).closeInterface(POINTS_SETTINGS_GROUP);
       packet.sendSound(CART_AWAY_SOUND, 1, 0);
       Scenes.camera(player, CART_CAMERA_SLOW[0], CART_CAMERA_SLOW[1], slow);
       walkCart(first, { x: CART_ONE_START.x, y: CART_ONE_START.y + 3 });
     });
-    Scenes.later(player, 4, () => {
+    runLater(player, run, 4, () => {
       removeCarts(player);
-      if (outcome.kind === "success") cartArrives(player);
-      else if (outcome.kind === "sink") cartSinks(player, outcome.sink);
-      else cartReturns(player);
+      if (outcome.kind === "success") cartArrives(player, run);
+      else if (outcome.kind === "sink") cartSinks(player, run, outcome.sink);
+      else cartReturns(player, run);
     });
+  }
+
+  /**
+   * Nothing holds the player during a run, so they can teleport or walk off before it ends. A run
+   * belongs to the cart level it started on: one more than this many tiles away, or on another
+   * plane, has left it. The whole track is within 20 tiles of the points panel.
+   */
+  const RUN_RADIUS = 32;
+
+  function leftRun(player, origin) {
+    const at = player.getLocation();
+    return at.getZ() !== origin.getZ()
+      || Math.max(Math.abs(at.getX() - origin.getX()), Math.abs(at.getY() - origin.getY())) > RUN_RADIUS;
+  }
+
+  /** A run step: dropped once the run has ended, and ends the run if its player has left. */
+  function runLater(player, run, ticks, callback) {
+    Scenes.later(player, ticks, () => {
+      if (liveRuns.get(player) !== run) return;
+      if (leftRun(player, run.origin)) {
+        abortRun(player, run);
+        return;
+      }
+      callback();
+    });
+  }
+
+  /** Checks every tick, so a player who leaves between steps keeps no mine camera or panel. */
+  function watchRun(player, run) {
+    runLater(player, run, 1, () => watchRun(player, run));
+  }
+
+  /**
+   * Not captured: leaving mid-run. The outcome is dropped with the visuals, so the fungus stays
+   * where it was and the run can be repeated; carts, panel, varbits and camera are cleaned up.
+   */
+  function abortRun(player, run) {
+    const packet = player.getPacketSender();
+    for (const varbit of [VARBIT_ANIMATE_START, VARBIT_ANIMATE_SUCCESS, VARBIT_ANIMATE_RETURNED]) {
+      packet.sendVarbit(varbit, 0);
+    }
+    if (run.sink) packet.sendVarbit(run.sink.varbit, 0);
+    if (run.sunk) packet.sendObjectRemoval(run.sunk);
+    packet.closeInterface(POINTS_SETTINGS_GROUP);
+    endRun(player);
   }
 
   function endRun(player) {
@@ -1084,22 +1133,22 @@ module.exports = function registerHauntedMineQuest(api) {
   }
 
   /** Captured success: the second cart rolls west into the end cart, carrying any fungus over. */
-  function cartArrives(player) {
+  function cartArrives(player, run) {
     const packet = player.getPacketSender();
     packet.sendVarbit(VARBIT_ANIMATE_SUCCESS, 1);
     openPointsPanel(player);
     Scenes.camera(player, CART_CAMERA_END[0], CART_CAMERA_END[1], snap);
     let second = null;
-    Scenes.later(player, 1, () => {
+    runLater(player, run, 1, () => {
       second = spawnCart(player, CART_TWO_START, { x: CART_TWO_START.x, y: CART_TWO_START.y - 1 });
     });
-    Scenes.later(player, 2, () => {
+    runLater(player, run, 2, () => {
       packet.sendVarbit(VARBIT_ANIMATE_SUCCESS, 0).closeInterface(POINTS_SETTINGS_GROUP);
       packet.sendSound(CART_AWAY_SOUND, 1, 0);
       Scenes.camera(player, CART_CAMERA_END_SLOW[0], CART_CAMERA_END_SLOW[1], slow);
       walkCart(second, { x: CART_TWO_START.x - 3, y: CART_TWO_START.y });
     });
-    Scenes.later(player, 7, () => {
+    runLater(player, run, 7, () => {
       endRun(player);
       if (!hasBit(player, BIT_FUNGUS_IN_CART_START)) {
         openPointsPanel(player);
@@ -1109,19 +1158,21 @@ module.exports = function registerHauntedMineQuest(api) {
       setBit(player, BIT_FUNGUS_IN_CART_END);
       sendStateVarps(player);
       // The panel comes back once the player continues past the line (capture).
-      reopenAfterLine.add(player);
+      reopenAfterLine.set(player, run.origin);
       startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_CART_MOVED);
     });
   }
 
   /** Capture 1846: the cart drops into the flooded track at its sink, taking any fungus with it. */
-  function cartSinks(player, sink) {
+  function cartSinks(player, run, sink) {
     const packet = player.getPacketSender();
     packet.sendVarbit(sink.varbit, 1);
     openPointsPanel(player);
     Scenes.camera(player, [sink.x, sink.y + 4, 400], [sink.x - 1, sink.y, 100], snap);
     const sunk = new GameObject(FLOODED_CART_LOC_ID, new Location(sink.x, sink.y, 0), CENTREPIECE, 1, null);
-    Scenes.later(player, 2, () => {
+    run.sink = sink;
+    runLater(player, run, 2, () => {
+      run.sunk = sunk;
       packet.sendVarbit(sink.varbit, 0).closeInterface(POINTS_SETTINGS_GROUP);
       packet.sendObject(sunk);
       Scenes.camera(player, [sink.x + 1, sink.y + 4, 400], [sink.x, sink.y, 100], slow);
@@ -1131,7 +1182,7 @@ module.exports = function registerHauntedMineQuest(api) {
         sendStateVarps(player);
       }
     });
-    Scenes.later(player, 5, () => {
+    runLater(player, run, 5, () => {
       player.sendMessage("Oh dear, the mine cart seems to have sunk.");
       packet.sendObjectRemoval(sunk);
       endRun(player);
@@ -1143,16 +1194,16 @@ module.exports = function registerHauntedMineQuest(api) {
    * The cart comes back round to the start. Not captured: the Wiki's message, with the
    * animate_returned varbit and the captured start-cart camera; any fungus stays in the cart.
    */
-  function cartReturns(player) {
+  function cartReturns(player, run) {
     const packet = player.getPacketSender();
     packet.sendVarbit(VARBIT_ANIMATE_RETURNED, 1);
     openPointsPanel(player);
     Scenes.camera(player, CART_CAMERA_START[0], CART_CAMERA_START[1], snap);
-    Scenes.later(player, 2, () => {
+    runLater(player, run, 2, () => {
       packet.sendVarbit(VARBIT_ANIMATE_RETURNED, 0).closeInterface(POINTS_SETTINGS_GROUP);
       packet.sendSound(CART_AWAY_SOUND, 1, 0);
     });
-    Scenes.later(player, 5, () => {
+    runLater(player, run, 5, () => {
       player.sendMessage("How useful, it's come right back to where it started.");
       endRun(player);
       openPointsPanel(player);
@@ -1162,11 +1213,15 @@ module.exports = function registerHauntedMineQuest(api) {
   /** Reopens the points panel once the "I wonder if that cart..." line is continued. */
   function handleDialogueLine(request) {
     const { player } = request;
-    if (!reopenAfterLine.has(player)) return;
+    const origin = reopenAfterLine.get(player);
+    if (!origin) return;
     if (!request.pages?.some((entry) => entry.variants?.includes?.(V_CART_MOVED))) return;
     reopenAfterLine.delete(player);
-    // The chatbox closes the main modal as the line ends; reopen the panel on the next tick.
-    request.after = () => Scenes.later(player, 1, () => openPointsPanel(player));
+    // The chatbox closes the main modal as the line ends; reopen the panel on the next tick, unless
+    // the player has left the cart level since the run ended.
+    request.after = () => Scenes.later(player, 1, () => {
+      if (!leftRun(player, origin)) openPointsPanel(player);
+    });
   }
 
   /**

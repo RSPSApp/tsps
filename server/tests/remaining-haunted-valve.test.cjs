@@ -42,7 +42,7 @@ function route(from, to) {
 }
 
 function setupQuest() {
-  const hooks = { custom: new Map(), objects: [], itemOnObjects: [], areas: [], deaths: [], logins: [], logouts: [], variants: [], npcs: new Map() };
+  const hooks = { buttons: new Map(), custom: new Map(), objects: [], itemOnObjects: [], areas: [], deaths: [], logins: [], logouts: [], variants: [], npcs: new Map() };
   const tasks = [], spawned = [], ground = [];
   let tick = 0, freeSlots = 28;
   const core = {
@@ -63,6 +63,7 @@ function setupQuest() {
     onItemAction() {},
     onNpcDeath(fn) { hooks.deaths.push(fn); },
     onCanTeleport() {},
+    onInterfaceActionButton(id, fn) { hooks.buttons.set(id, fn); },
     onPlayerLogin(fn) { hooks.logins.push(fn); },
     onPlayerLogout(fn) { hooks.logouts.push(fn); },
     onCustomEvent(name, fn) { const list = hooks.custom.get(name) ?? []; list.push(fn); hooks.custom.set(name, list); },
@@ -70,7 +71,7 @@ function setupQuest() {
     spawnNpc(def) {
       const npc = { def, getId: () => def.id, getContentId: () => def.id, getOwner: () => def.owner,
         isRegistered: () => true, getLocation: () => new core.Location(def.x, def.y, def.z ?? 0),
-        moveTo(tile) { npc.tile = tile; }, getMovementQueue: () => ({ addFirstStep() {} }),
+        moveTo(tile) { npc.tile = tile; }, getMovementQueue: () => ({ addFirstStep() {}, addCheckpoint() {} }),
         forceChat(text) { npc.chat = text; }, performAnimation(animation) { npc.animation = animation?.id; },
         performGraphic() {}, setPositionToFace() {}, setArea() {}, getArea: () => null };
       spawned.push(npc); return npc;
@@ -85,12 +86,17 @@ function setupQuest() {
   }, { get(target, key) { return target[key] ?? (() => {}); } });
   require('../plugins/quests/quests/HauntedMine.Quest')(api);
   const quest = runtime.getRegisteredQuests().filter((entry) => entry.key === 'haunted_mine').at(-1);
-  const attrs = new Map(), inventory = new Map(), varbits = new Map(), messages = [], sounds = [], animations = [];
+  const attrs = new Map(), inventory = new Map(), varbits = new Map(), messages = [], sounds = [], animations = [], packets = [];
+  let location = new core.Location(2807, 4496, 0);
   const sender = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendSoundEffect(id) { sounds.push(id); return sender; },
     sendSound(id) { sounds.push(id); return sender; },
     sendConfig() { return sender; }, sendInterfaceRemoval() { return sender; }, sendJingle() { return sender; },
+    sendSubInterface(...args) { packets.push(['panel', ...args]); return sender; },
+    sendCameraMoveTo() { packets.push(['camera']); return sender; },
+    sendCameraReset() { packets.push(['reset']); return sender; },
+    sendObject() { packets.push(['object']); return sender; },
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const player = {
     getAttribute: (key) => attrs.get(key), setAttribute(key, value) { attrs.set(key, value); },
@@ -103,11 +109,12 @@ function setupQuest() {
       getFreeSlots: () => freeSlots }),
     getUsername: () => 'Valve',
     getSkillManager: () => ({ getCurrentLevel: () => 99, getMaxLevel: () => 99, addExperiences() {} }),
-    getLocation: () => new core.Location(2807, 4496, 0), moveTo() {},
+    getLocation: () => location, moveTo() {},
     getDialogueManager: () => ({ reset() {}, isActive: () => false, startDialogues() {} }),
     isPlayer: () => true, getAsPlayer: () => player, isNpc: () => false, isRegistered: () => true, isPlayerBot: () => false,
   };
-  return { api, hooks, quest, attrs, inventory, spawned, tasks, varbits, player, core, messages, sounds, animations, ground,
+  return { api, hooks, quest, attrs, inventory, spawned, tasks, varbits, player, core, messages, sounds, animations, ground, packets,
+    setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
     setFreeSlots(count) { freeSlots = count; },
     tick(count) { while (count-- > 0) { tick++; for (const task of [...tasks]) if (!task.__done && task.due <= tick) { task.__done = true; task.run(); } } },
     action(stepId, kind = 'action') { const event = { player, stepId, kind, handled: false }; api.emitCustomEvent('npc-dialogue:action', event); return event; },
@@ -248,4 +255,69 @@ test('captured Zealot pickpocket plays the steal, then refuses while the key is 
   assert.deepEqual(h.sounds, [2581], 'no second sound');
   assert.equal(h.messages.at(-1), "I've already picked his pockets.");
   assert.equal(h.inventory.get(zealotsKey), 1, 'no second key');
+});
+
+/** Lever masks for each cart outcome, from the track graph the plugin uses. */
+function leverMask(kind) {
+  const { cartOutcome, LEVER_JUNCTION_VARBITS } = require('../plugins/quests/hauntedmine/Track.HauntedMine');
+  const junctions = Object.keys(LEVER_JUNCTION_VARBITS);
+  for (let pick = 0; pick < 1 << junctions.length; pick++) {
+    const setting = (junction) => (pick & (1 << junctions.indexOf(junction)) ? 1 : 0);
+    if (cartOutcome(setting).kind !== kind) continue;
+    return junctions.reduce((mask, junction) => (setting(junction) ? mask | (1 << (LEVER_JUNCTION_VARBITS[junction] - 2385)) : mask), 0);
+  }
+  throw new Error(`no lever setting gives ${kind}`);
+}
+
+function startCartRun(kind) {
+  const h = setupQuest();
+  h.quest.setStage(h.player, 1);
+  h.player.setAttribute('quest.haunted_mine.bits', 1 << 7);
+  h.player.setAttribute('haunted-mine:levers', leverMask(kind));
+  h.setLocation(2769, 4522);
+  h.hooks.buttons.get((144 << 16) | 155)({ player: h.player });
+  assert.ok(h.spawned.length > 0, 'the start cart rolls');
+  return h;
+}
+
+for (const kind of ['success', 'sink', 'returned']) {
+  for (const leaveAfter of [1, 5]) {
+    test(`a ${kind} cart run is cancelled by teleporting away ${leaveAfter} tick(s) in: no mine camera or panel follows`, () => {
+      const h = startCartRun(kind);
+      h.tick(leaveAfter);
+      h.setLocation(3222, 3218);
+      const left = h.packets.length, spawned = h.spawned.length, messages = h.messages.length;
+      h.tick(30);
+      const after = h.packets.slice(left);
+      assert.deepEqual(after.filter(([type]) => type !== 'reset'), [], 'no camera, panel or loc after leaving');
+      assert.ok(after.some(([type]) => type === 'reset'), 'the camera is given back');
+      assert.equal(h.spawned.length, spawned, 'no second cart');
+      assert.equal(h.messages.length, messages, 'no outcome message');
+      for (const varbit of [2518, 2519, 2525, 2520, 2521, 2522, 2523, 2524]) assert.ok(!h.varbits.get(varbit), `varbit ${varbit} cleared`);
+      h.setLocation(2769, 4522);
+      h.hooks.buttons.get((144 << 16) | 155)({ player: h.player });
+      assert.ok(h.spawned.length > spawned, 'a new run can start');
+    });
+  }
+  test(`a ${kind} cart run that stays reopens the points panel`, () => {
+    const h = startCartRun(kind);
+    h.tick(30);
+    assert.ok(h.packets.some(([type]) => type === 'panel'));
+  });
+}
+
+test('the panel does not reopen after the cart-moved line if the player left before continuing it', () => {
+  const h = startCartRun('success');
+  h.player.setAttribute('quest.haunted_mine.bits', (1 << 7) | 1); // puzzle started, fungus in the start cart
+  let request = null;
+  h.api.onCustomEvent('npc-dialogue:line', (line) => { if (line.after) request = line; });
+  h.tick(30);
+  assert.equal(h.player.getAttribute('quest.haunted_mine.bits') & 1, 0, 'the fungus moved to the end cart');
+  assert.ok(request, 'the cart-moved line played');
+  h.setLocation(3222, 3218);
+  const left = h.packets.length;
+  assert.equal(typeof request.after, 'function', 'the line is the cart-moved one');
+  request.after();
+  h.tick(2);
+  assert.deepEqual(h.packets.slice(left).filter(([type]) => type === 'panel'), []);
 });

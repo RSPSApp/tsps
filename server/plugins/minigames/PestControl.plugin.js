@@ -753,7 +753,7 @@ class PestControlMatch {
       npc.__pcPortal = portal.key;
       npc.__pcNextAction = this.elapsedTicks;
       // Pests move as a horde: other mobiles must not make their static route stall.
-      npc.canWalkThroughNPCs = () => true;
+      npc.setFlag("movement:walk-through-entities");
       // These pests have a fixed objective. Radius zero disables the generic
       // random-wander coordinator without disabling their explicit routes.
       npc.getMovementCoordinator().setRadius(

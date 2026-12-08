@@ -794,20 +794,23 @@ export class MovementQueue {
      * (NPC.BLOCKS_PLAYERS_FLAG: the Agility Pyramid's blocks) blocks players; they keep
      * their path and step on once it moves.
      *
-     * Upstream splits the two opt-outs (walk-through-NPCs and walk-through-players
-     * are separate NPC properties). Pets are this server's only walk-through NPC
-     * and need both, so one flag covers it; split canWalkThroughNPCs() if an NPC
-     * ever needs to pass NPCs but not players.
+     * An NPC's two opt-outs are separate (docs/entity-collision.md): one outside the NPC flag
+     * (NPC.canWalkThroughNPCs) passes other NPCs, one players do not stop
+     * (NPC.canWalkThroughPlayers) passes players. The full flag stops every NPC.
      */
     private isDynamicallyOccupied(next: Location, source: Location | null = null): boolean {
         const size = this.character.getSize();
         const privateArea = this.character.getPrivateArea();
-        if (this.character.isNpc() && !(this.character as NPC).canWalkThroughNPCs()) {
+        if (this.character.isNpc()) {
+            const npc = this.character as NPC;
             // Only the tiles the step enters: a large NPC's next footprint overlaps its current one,
             // and whatever stands under that overlap doesn't stop it (World.coversTile, issue 6116).
-            if (World.isNpcOccupyingTile(next, this.character as NPC, size, privateArea, true, source)) {
+            if (npc.canWalkThroughNPCs()
+                ? World.isPlayerBlockingNpcOnTile(next, size, privateArea, npc, source)
+                : World.isNpcOccupyingTile(next, npc, size, privateArea, true, source)) {
                 return true;
             }
+            if (npc.canWalkThroughPlayers()) return false;
             const ignored = this.ignoredOccupant?.isPlayer() ? this.ignoredOccupant.getAsPlayer() : null;
             if (World.isPlayerOccupyingTile(next, ignored, size, privateArea, true, source)) {
                 return true;

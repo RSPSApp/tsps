@@ -103,6 +103,13 @@ export class NpcDefinition {
     private attackRange: number = 0;
     /** Set once `setHuntRange` gave this NPC its own range (npc-combat-defs.json `huntRange`). */
     private huntRangeSet: boolean = false;
+    /**
+     * Which entity-collision flags this NPC holds (npc-combat-defs.json `blockWalk`): "npc" the NPC
+     * flag, "none" nothing, "all" the full flag as well (docs/entity-collision.md).
+     */
+    private blockWalk: "npc" | "none" | "all" = "npc";
+    /** Whether players do not stop this NPC (npc-combat-defs.json `passThru`). */
+    private passThru: boolean = false;
     private actions: string[] = [];
     private cacheHydrated: boolean = false;
     
@@ -392,6 +399,22 @@ export class NpcDefinition {
 
     public setAttackRange(range: number): void {
         this.attackRange = Math.max(1, Math.trunc(range));
+    }
+
+    public getBlockWalk(): "npc" | "none" | "all" {
+        return this.blockWalk;
+    }
+
+    public setBlockWalk(blockWalk: "npc" | "none" | "all"): void {
+        this.blockWalk = blockWalk;
+    }
+
+    public isPassThru(): boolean {
+        return this.passThru;
+    }
+
+    public setPassThru(passThru: boolean): void {
+        this.passThru = passThru;
     }
 
     public setHuntRange(range: number): void {

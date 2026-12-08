@@ -244,12 +244,22 @@ export class NPC extends Mobile {
     }
 
     /**
-     * Can this npc walk through other NPCs?
-     * @return
+     * Flag for an NPC that neither holds nor reads the NPC flag and passes through players too:
+     * NO_NPC_COLLISION_FLAG and PASSES_PLAYERS_FLAG together (docs/entity-collision.md).
      */
-    /** Flag for an NPC that, like a pet, is not stopped by other NPCs or players. */
     public static readonly WALK_THROUGH_ENTITIES_FLAG = "movement:walk-through-entities";
-    /** OSRS's "full" entity collision: players wait instead of stepping onto this NPC (the Agility Pyramid's moving blocks). */
+    /**
+     * An NPC outside the NPC flag (osrs-docs: Entity Collision, "excluded NPCs"): it sets none on
+     * the tiles it stands on, so other NPCs walk onto it, lowers none by leaving, and is not
+     * stopped by another NPC's. Players and the full flag still stop it.
+     */
+    public static readonly NO_NPC_COLLISION_FLAG = "movement:no-npc-collision";
+    /** An NPC that players do not stop (the Sulphur Mine's clouds walk onto a player to hurt them). */
+    public static readonly PASSES_PLAYERS_FLAG = "movement:passes-players";
+    /**
+     * OSRS's "full" entity collision: players wait instead of stepping onto this NPC, and every
+     * NPC is stopped by it whatever it is excluded from (barricades, the Agility Pyramid's blocks).
+     */
     public static readonly BLOCKS_PLAYERS_FLAG = "movement:blocks-players";
     public static readonly BLOCKS_PROJECTILES_FLAG = "combat:blocks-projectiles";
     /**
@@ -263,11 +273,34 @@ export class NPC extends Mobile {
      */
     public static readonly HELD_WHEN_SPOKEN_TO_FLAG = "interaction:held-when-spoken-to";
 
+    /** Whether this NPC holds the NPC flag on the tiles it stands on, stopping other NPCs there. */
+    public holdsNpcFlag(): boolean {
+        return !this.canWalkThroughNPCs();
+    }
+
+    /**
+     * Whether another NPC's NPC flag leaves this one free to step. An NPC outside the flag neither
+     * holds nor reads it (docs/entity-collision.md).
+     */
     public canWalkThroughNPCs(): boolean {
-        if (this.pet || this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG)) {
-            return true;
-        }
-        return false;
+        return this.pet || this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG) || this.hasFlag(NPC.NO_NPC_COLLISION_FLAG)
+            || this.getCurrentDefinition()?.getBlockWalk?.() === "none";
+    }
+
+    /** Whether a player standing on a tile leaves this NPC free to step onto it. */
+    public canWalkThroughPlayers(): boolean {
+        return this.pet || this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG) || this.hasFlag(NPC.PASSES_PLAYERS_FLAG)
+            || this.getCurrentDefinition()?.isPassThru?.() === true;
+    }
+
+    /** OSRS's "full" entity collision, from its flag or its definition (npc-combat-defs.json `blockWalk`). */
+    public blocksPlayers(): boolean {
+        return this.hasFlag(NPC.BLOCKS_PLAYERS_FLAG) || this.getCurrentDefinition()?.getBlockWalk?.() === "all";
+    }
+
+    /** Whether shots and line of sight stop at this NPC: the same NPCs that hold the full flag by definition. */
+    public blocksProjectiles(): boolean {
+        return this.hasFlag(NPC.BLOCKS_PROJECTILES_FLAG) || this.getCurrentDefinition()?.getBlockWalk?.() === "all";
     }
 
     public NPC(id: number, position: Location) {

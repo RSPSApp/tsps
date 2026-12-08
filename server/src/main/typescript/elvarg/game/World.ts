@@ -421,9 +421,9 @@ export class World {
     private static clearNpcFlag(key: string, privateArea: any, leaving: NPC | null = null): void {
         // Only an NPC that holds the flag can lower it: a pet never raises it, and a hidden NPC
         // is out of the world and blocks nothing.
-        if (leaving?.isPet?.() || (leaving && !leaving.isVisible())) return;
+        if (leaving && (!leaving.holdsNpcFlag() || !leaving.isVisible())) return;
         for (const npc of World.npcTileOccupants.get(key) ?? []) {
-            if (npc === leaving || npc.isPet() || (npc.getPrivateArea() ?? null) !== (privateArea ?? null)) continue;
+            if (npc === leaving || !npc.holdsNpcFlag() || (npc.getPrivateArea() ?? null) !== (privateArea ?? null)) continue;
             let cleared = World.clearedNpcFlags.get(npc);
             if (!cleared) World.clearedNpcFlags.set(npc, cleared = new Set());
             cleared.add(key);
@@ -510,7 +510,10 @@ export class World {
         }
     }
 
-    /** Pets stay spatially indexed for visibility and lifecycle, but never block another NPC. */
+    /**
+     * NPCs outside the NPC flag (pets, NPC.holdsNpcFlag) stay spatially indexed for visibility and
+     * lifecycle, but never block another NPC unless they hold the full flag.
+     */
     public static isNpcOccupyingTile(
         location: Location | null | undefined,
         ignoredNpc: NPC | null = null,
@@ -531,11 +534,11 @@ export class World {
                 // A hidden NPC (setVisible(false): burrowed, vanished, swapped out for another) is out of
                 // the world for players, so it holds no tile: a woken Observatory guard has to walk back
                 // onto the post the hidden sleeping guard keeps.
-                if (World.npcTileOccupants.get(key)?.some((npc) => npc && npc !== ignoredNpc && !npc.isPet() &&
-                    npc.isVisible() &&
+                if (World.npcTileOccupants.get(key)?.some((npc) => npc && npc !== ignoredNpc &&
+                    (npc.holdsNpcFlag() || npc.blocksPlayers()) && npc.isVisible() &&
                     // The full flag (barricades, pyramid blocks) is separate from the NPC flag and
                     // still blocks NPCs once the NPC flag is lowered (osrs-docs: Entity Collision).
-                    !(byFlag && !npc.hasFlag(NPC.BLOCKS_PLAYERS_FLAG) && World.clearedNpcFlags.get(npc)?.has(key)) &&
+                    !(byFlag && !npc.blocksPlayers() && World.clearedNpcFlags.get(npc)?.has(key)) &&
                     (privateArea === undefined || npc.getPrivateArea() === privateArea))) {
                     return true;
                 }
@@ -561,15 +564,20 @@ export class World {
     public static isPlayerBlockingNpcOnTile(
         location: Location | null | undefined,
         size = 1,
-        privateArea?: any
+        privateArea?: any,
+        /** A stepping NPC, which its own full flag does not stop. */
+        ignoredNpc: NPC | null = null,
+        /** A step's source: tiles its footprint already covers are skipped (World.coversTile). */
+        from: Location | null = null
     ): boolean {
         if (!location) {
             return false;
         }
         for (let x = 0; x < Math.max(1, size); x++) {
             for (let y = 0; y < Math.max(1, size); y++) {
+                if (World.coversTile(from, size, location.getX() + x, location.getY() + y, location.getZ())) continue;
                 const key = World.getNpcTileKey(location.getX() + x, location.getY() + y, location.getZ());
-                if (World.npcTileOccupants.get(key)?.some((npc) => npc && npc.hasFlag(NPC.BLOCKS_PLAYERS_FLAG) &&
+                if (World.npcTileOccupants.get(key)?.some((npc) => npc && npc !== ignoredNpc && npc.blocksPlayers() &&
                     npc.isVisible() &&
                     (privateArea === undefined || npc.getPrivateArea() === privateArea))) {
                     return true;
@@ -581,7 +589,7 @@ export class World {
 
     public static isProjectileBlockingNpcOnTile(x: number, y: number, z: number, privateArea: any): boolean {
         return World.npcTileOccupants.get(World.getNpcTileKey(x, y, z))?.some((npc) =>
-            npc.hasFlag(NPC.BLOCKS_PROJECTILES_FLAG) && npc.getPrivateArea() === (privateArea ?? null)) ?? false;
+            npc.blocksProjectiles() && npc.getPrivateArea() === (privateArea ?? null)) ?? false;
     }
 
     private static addToUpdateBucket<T extends Mobile>(

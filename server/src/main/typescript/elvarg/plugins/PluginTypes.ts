@@ -166,6 +166,8 @@ export interface PluginObjectRouteEvent {
   clickType: number;
   sourceLocation: { x: number; y: number; z: number };
   destination: { x: number; y: number; z: number } | null;
+  /** The inventory item used on the loc, when the walk is for an item use. */
+  itemId?: number;
   /** Additional blocked approach sides, in the object's unrotated local frame. */
   blockAccessFlags?: number;
   /**

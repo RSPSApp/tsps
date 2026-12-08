@@ -731,11 +731,6 @@ export class PrayerHandler {
         player.setPrayerPointDrain(pointDrain);
     }
 
-    private static emit(name: string, event: object): void {
-        const { PluginManager } = require("../../plugins/PluginManager");
-        PluginManager.emitCustomEvent(name, event);
-    }
-
     private static stopDrain(player: Player) {
         player.setPrayerPointDrain(0);
         player.setDrainingPrayer(false);

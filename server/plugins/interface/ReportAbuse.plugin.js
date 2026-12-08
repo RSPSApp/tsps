@@ -38,10 +38,6 @@ const REPORTS_FILE_ENV = "TSPS_ABUSE_REPORTS_FILE";
 const DEFAULT_REPORTS_FILE = "./data/saves/abuse-reports.jsonl";
 const MAX_NAME_LENGTH = 12;
 /**
- * Set when a report is kept, and read by the ignore that the report form sends next.
- * Not saved. Cleared on the next turn if that ignore never arrives.
- */
-/**
  * The form's categories by the rule id on the wire (rev 241 script 5084 passes the id plus one;
  * the client op subtracts it, as RSProx documents for SEND_SNAPSHOT). Two categories share an
  * id where the 2025 category list reused one.

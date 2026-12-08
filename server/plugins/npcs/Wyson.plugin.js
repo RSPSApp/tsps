@@ -254,21 +254,16 @@ module.exports = {
       api.onItemAction(name, { Check: checkBox, Extract: (event) => extractBox(api, event) });
     }
     // The bank side panel's Extract is op 9 (param 595). Those clicks are not item actions.
-    api.onCustomEvent(api.core.Bank.INVENTORY_OP_EVENT, (event) => {
-      if (event.op !== 9 || event.handled) return;
-      const itemId = event.item?.getId?.();
-      if (nestIdForBox(api.core, itemId) == null) return;
-      extractBox(api, { player: event.player, item: event.item, itemId, slot: event.slot });
-      event.handled = true;
-    });
-    // The Grand Exchange side panel uses the same op on interface 467.
-    api.onInterfaceActionButton(467 << 16, (event) => {
-      if (event.action !== 9) return false;
-      const item = event.player.getInventory().getItems()[event.slot];
-      const itemId = item?.getId?.();
-      if (nestIdForBox(api.core, itemId) == null) return false;
-      extractBox(api, { player: event.player, item, itemId, slot: event.slot });
-      return true;
-    });
+    // The Grand Exchange panel only offers Offer and Examine, so it has no op 9. Extract
+    // while that interface is open is the inventory item action, which canEmptyBoxes allows.
+    api.onCustomEvent(api.core.Bank.INVENTORY_OP_EVENT, extractFromBankPanel.bind(null, api));
   },
 };
+
+function extractFromBankPanel(api, event) {
+  if (event.op !== 9 || event.handled) return;
+  const itemId = event.item?.getId?.();
+  if (nestIdForBox(api.core, itemId) == null) return;
+  extractBox(api, { player: event.player, item: event.item, itemId, slot: event.slot });
+  event.handled = true;
+}

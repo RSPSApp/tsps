@@ -9,8 +9,8 @@
  * stay owed: ours). The shards bind as pure essence at any altar that takes it, the Ourania
  * Altar's and the combination runes' among them, and as dark essence fragments at Kourend's
  * Blood Altar (`runecrafting:essence`), one shard for one essence (ours: the Wiki gives no rate).
- * Not here: the minigames' altars, which bind their own essence lists, and the Teomat's libation
- * bowl, which takes blessed bone shards only.
+ * Not here: the minigames' altars, which bind their own essence lists. The Teomat's libation
+ * bowl takes soul shards as well as blessed bone shards.
  */
 const Common = require("./Common.LeagueRelics");
 const Toggles = require("./Toggles.LeagueRelics");

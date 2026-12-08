@@ -1042,6 +1042,8 @@ export class World {
             return true;
         }
         if (player.getTimers?.().hasActive?.()) return true;
+        // Clicks a server bot's SDK queued run on its next turn, as a client's would.
+        if (player.getSession().hasPendingTurnInput?.()) return true;
 
         const index = Number(player.getIndex?.() ?? 0);
         const stride = World.resolveBotProcessStride(player);

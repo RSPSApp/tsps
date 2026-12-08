@@ -53,6 +53,9 @@ const hasOption = (entry, option) => !option
   || (entry.options ?? []).some((label) => (isRegExp(option) ? toRegex(option).test(label) : String(label).toLowerCase() === String(option).toLowerCase()));
 
 class BotSDK {
+  /** Test hook: () => Promise resolved after the next world tick. Unset in a running server. */
+  static nextTick = null;
+
   /**
    * @param {object} options
    * @param {object} options.core the plugin core API (`api.core`)
@@ -1019,8 +1022,11 @@ class BotSDK {
     return found;
   }
 
-  // One poll interval: a twelfth of a tick, so a wait wakes within the tick it ends on.
+  // One poll interval: a twelfth of a tick, so a wait wakes within the tick it ends on. A test
+  // that steps the world itself (tests/helpers/scenario.cjs) sets BotSDK.nextTick instead, so
+  // every wait wakes once per stepped tick.
   #pause() {
+    if (BotSDK.nextTick) return BotSDK.nextTick();
     const pollMs = Math.max(1, Math.floor(this.core.GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE / 12));
     return new Promise((resolve) => setTimeout(resolve, pollMs));
   }

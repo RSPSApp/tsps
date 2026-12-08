@@ -577,7 +577,7 @@ export class ClientConnection {
   /** Input only: the bot's own session stays, and runs this connection's turn queue. */
   public bindBotPlayer(player: Player): void {
     this.player = player;
-    player.getSession().setTurnPacketProcessor(() => this.processTurnPackets());
+    player.getSession().setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
     CONNECTIONS.set(player, this);
   }
 
@@ -587,7 +587,7 @@ export class ClientConnection {
     this.player = player;
     const session = new PlayerSession(this.channel);
     session.setPlayer(player);
-    session.setTurnPacketProcessor(() => this.processTurnPackets());
+    session.setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
     player.setSession(session);
     CONNECTIONS.set(player, this);
     player.setNeedsPlacement(true);
@@ -728,6 +728,11 @@ export class ClientConnection {
    * They run even after a disconnect: input that arrived still counts while the player is held
    * in the world.
    */
+  /** Clicks are waiting for this player's next turn. */
+  public hasTurnInput(): boolean {
+    return this.turnPackets.length > 0 || this.stalledInput != null;
+  }
+
   public processTurnPackets(): void {
     if (this.turnPackets.length === 0 && this.stalledInput == null) return;
     const packets: ClientMessages = [];
@@ -1791,7 +1796,7 @@ export class ClientConnection {
       return;
     }
     const session = new PlayerSession(this.channel);
-    session.setTurnPacketProcessor(() => this.processTurnPackets());
+    session.setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
     const player = new Player(session, GameConstants.DEFAULT_LOCATION.clone());
     session.setPlayer(player);
     player.setUsername(pending.username);

@@ -46,6 +46,13 @@ and infinite hitpoints were on. Two `::tele`s were also needed after the start (
   - Elias stops following once the player leaves the base before 18;
   - 12 is set with the unlock box (tick 402);
   - the census "Previous page" turns back (ticks 3776, 3784-3790).
+- **fixed** (review 2, b59a5422f8; unit tests only, not run in game) Notes:
+  - World clicks are refused while a scene plays (`player:world-input`). An object click, such as
+    gate 1 again, used to close the scene's chat and wind it back.
+  - A death in a scene is waited out. A respawned player outside the theatre or the finale area is
+    released where they are, not moved to the forge or Dimintheis.
+  - The gate's callback does nothing if a second toggle already started Arrav's scene.
+  - `holdForScene` no longer swallows `setCutsceneInterface` errors.
 - **open** Death's Office: after the player died during the run (before `infhp`), every topic of
   Death's tutorial was struck but leaving still said there were "more topics to cover", and the
   portal (39549) did nothing. The player was teleported out. This isn't quest code and wasn't

@@ -52,14 +52,18 @@ const LOG = { tile: [3141, 4596, 1], pillar: [3144, 4597, 1], buttons: [[3138, 4
   seq: 734, sound: 3318, fallSeq: 836, fallSound: 2455, damage: [15, 20] };
 const CRUSH = { seq: 2311, sounds: [1181, 1477], push: 6, fall: 10, fallSeq: 836 };
 /**
- * The crushers' cycle (3081 ticks 4270-4658: 78 four-tick "Anim" spells, 67 two-tick static ones): the wall shows its
- * Anim id for 4 ticks, then its static id for 2. A player on a guarded tile is crushed as the wall changes either way:
- * going out (3081 tick 1759, 3085 tick 3005) or back (3081 ticks 6863 and 7625). Loc anim 5631 plays only on the wall
- * that crushes someone (those five ticks are the only 5631s in more than 100 cycles; the cache gives the Anim ids the
- * same seq). A player who crosses between two changes is not touched (3081 ticks 1514 and 1757 on 3164,4600,1). All
- * crushers share the one cycle: not recorded. 3085 tick 7339, 3 ticks into a spell, fits neither change.
+ * The crushers. A pair of walls (two crushers two tiles apart, facing the same way) rests until a player comes within
+ * 2 tiles of a tile it guards, then starts its cycle 2 ticks later on its own clock (3081: first moves 2-4 ticks after
+ * the player comes closer, at 1517, 1759, 1904, 4270, 5032, 5852 and 6859; the two pairs on the y 4600 ledge start a
+ * tick apart). A player 3 tiles away leaves it at rest (3081: about 2,200 ticks on 3167,4600 and two cycles).
+ * The cycle: the wall's Anim id for 4 ticks, then its static id for 2 (3081 ticks 4270-4658: 78 four-tick Anim spells,
+ * 67 two-tick static ones; repeats 5 or 6 ticks apart, 6 used). Once nobody is near as it goes back, the pair rests.
+ * A player on a guarded tile is crushed as the wall changes either way: going out (3081 tick 1759, 3085 tick 3005) or
+ * back (3081 ticks 6863 and 7625). Loc anim 5631 plays only on the wall that crushes someone (those are the only 5631s
+ * in more than 100 cycles). 3085 tick 7339, 3 ticks into a spell, fits neither change. The exact wake rule (2 tiles,
+ * 2 ticks) is the closest fit, not a recorded rule; the state is kept per player.
  */
-const CRUSHER_CYCLE = { anim: 4, rest: 2, locAnim: 5631, view: 15 };
+const CRUSHER_CYCLE = { anim: 4, rest: 2, wake: 2, delay: 2, locAnim: 5631 };
 const CRUSHER_ANIM = new Map([[20613, 20615], [20616, 20618]]);
 const TRAPDOOR = { seq: 2311, locAnim: 1939, sound: 1477, damage: 7 };
 const FALL_SPOT = 354;
@@ -115,6 +119,7 @@ module.exports = function createRuins(api) {
   const spearTiles = new Map();
   const crusherTiles = new Map();
   const crushers = [];
+  const crusherPairs = [];
   let mapped = false;
 
   function mapTraps() {
@@ -128,8 +133,20 @@ module.exports = function createRuins(api) {
       crusher.step = FACING[crusher.face & 3];
       crushers.push(crusher);
       const [x, y, z] = crusher.tile;
-      crusherTiles.set(key(x, y, z), crusher);
-      crusherTiles.set(key(x + crusher.step[0], y + crusher.step[1], z), crusher);
+      crusher.guards = [[x, y, z], [x + crusher.step[0], y + crusher.step[1], z]];
+      for (const tile of crusher.guards) crusherTiles.set(key(...tile), crusher);
+    }
+    // Pairs: two crushers on one plane, facing the same way, two tiles apart. A lone crusher is its own pair.
+    for (const crusher of crushers) {
+      if (crusher.pair) continue;
+      const [x, y, z] = crusher.tile;
+      const partner = crushers.find((other) => other !== crusher && !other.pair && other.face === crusher.face
+        && other.tile[2] === z && Math.abs(other.tile[0] - x) + Math.abs(other.tile[1] - y) === 2
+        && (other.tile[0] === x || other.tile[1] === y));
+      const pair = { key: key(x, y, z), z, walls: partner ? [crusher, partner] : [crusher] };
+      pair.guards = pair.walls.flatMap((wall) => wall.guards);
+      for (const wall of pair.walls) wall.pair = pair;
+      crusherPairs.push(pair);
     }
     // A spear wall is two locs side by side along the corridor.
     const walls = TRAPS.spears.map(placement);
@@ -598,30 +615,49 @@ module.exports = function createRuins(api) {
 
   // ---------------------------------------------------------------------------------------------- the crushers' cycle
 
-  /** Where the crushers are in their cycle this tick: "out" as the Anim spell starts, "back" as it ends. */
-  function crusherPhase(tick = now()) {
-    const phase = tick % (CRUSHER_CYCLE.anim + CRUSHER_CYCLE.rest);
+  /** Each player's running pairs: pair key -> the tick its cycle started. A pair not in it is at rest. */
+  const crusherClocks = new WeakMap();
+
+  /** A running pair's change this tick: "out" as the Anim spell starts, "back" as it ends, else null. */
+  function crusherPhase(start, tick = now()) {
+    if (tick < start) return null;
+    const phase = (tick - start) % (CRUSHER_CYCLE.anim + CRUSHER_CYCLE.rest);
     return phase === 0 ? "out" : phase === CRUSHER_CYCLE.anim ? "back" : null;
   }
 
-  function crushersNear(player) {
+  function nearPair(player, pair) {
     const at = player.getLocation();
-    return crushers.filter(({ tile: [x, y, z] }) => z === at.getZ()
-      && Math.abs(x - at.getX()) <= CRUSHER_CYCLE.view && Math.abs(y - at.getY()) <= CRUSHER_CYCLE.view);
+    return at.getZ() === pair.z && pair.guards.some(([x, y]) =>
+      Math.max(Math.abs(x - at.getX()), Math.abs(y - at.getY())) <= CRUSHER_CYCLE.wake);
   }
 
   const wallFor = (crusher, phase) => phase === "out" ? CRUSHER_ANIM.get(crusher.id) ?? crusher.id : crusher.id;
 
-  /** Each tick in the ruins: the crushers in view change with the cycle, and either change crushes a player in the way. */
+  /**
+   * Each tick in the ruins: a pair wakes when the player comes near, its walls change on its own clock, either change
+   * crushes the player if they stand on one of its tiles, and it rests again once they have moved off as it goes back.
+   */
   function crusherTick(player) {
     mapTraps();
-    const phase = crusherPhase();
-    if (!phase) return;
-    for (const crusher of crushersNear(player)) show(player, wallFor(crusher, phase), crusher);
-    if (player.__lotrTrapBusy || player.__lotrDisarming) return;
+    let clocks = crusherClocks.get(player);
+    if (!clocks) crusherClocks.set(player, clocks = new Map());
+    const tick = now();
     const at = player.getLocation();
-    const crusher = crusherTiles.get(key(at.getX(), at.getY(), at.getZ()));
-    if (crusher) crush(player, crusher, wallFor(crusher, phase));
+    const standing = crusherTiles.get(key(at.getX(), at.getY(), at.getZ()));
+    for (const pair of crusherPairs) {
+      const near = nearPair(player, pair);
+      if (!clocks.has(pair.key)) {
+        if (near) clocks.set(pair.key, tick + CRUSHER_CYCLE.delay);
+        continue;
+      }
+      const phase = crusherPhase(clocks.get(pair.key), tick);
+      if (!phase) continue;
+      if (pair.z === at.getZ()) for (const wall of pair.walls) show(player, wallFor(wall, phase), wall);
+      if (phase === "back" && !near) clocks.delete(pair.key);
+      if (standing?.pair === pair && !player.__lotrTrapBusy && !player.__lotrDisarming) {
+        crush(player, standing, wallFor(standing, phase));
+      }
+    }
   }
 
   /** The ruins' upper planes, where the crushers are: multi-combat, as the world's zone for the lair. */
@@ -647,5 +683,5 @@ module.exports = function createRuins(api) {
     api.registerArea(new Ruins());
   }
 
-  return { attach, _test: { moved, search, jump, passage, mapTraps, spikes, spearTiles, crusherTiles, trapdoors, MESSAGES, crusherPhase, crusherTick, CRUSHER_CYCLE } };
+  return { attach, _test: { moved, search, jump, passage, mapTraps, spikes, spearTiles, crusherTiles, trapdoors, MESSAGES, crusherPhase, crusherTick, crusherPairs, CRUSHER_CYCLE } };
 };

@@ -369,53 +369,70 @@ test('closing the how-many menu without a choice clears the busy varbit', (t) =>
   assert.equal(inventory.getAmount(SALVE_E), 0);
 });
 
-test('the wall crushers crush as a wall goes out or back, and a crossing between the changes is safe', (t) => {
+/** A player in the ruins on a mocked clock: `step(x, tick)` puts them on (x, 4600, 1) and runs the area's tick. */
+function onLedge(t, x) {
   const { AreaManager } = require('../dist/game/model/areas/AreaManager');
-  let tick = 601;
+  let tick = 0;
   t.mock.method(api.core.World, 'getProcessCycle', () => tick);
   captureTasks(t);
-  const { player, messages } = makePlayer(t, { at: [3165, 4600, 1] });
+  const made = makePlayer(t, { at: [x, 4600, 1] });
+  const shown = [];
   const anims = [];
-  t.mock.method(player.getPacketSender(), 'sendObjectAnimation', (object, animation) => {
+  const sender = made.player.getPacketSender();
+  t.mock.method(sender, 'sendObject', (object) => { shown.push(object.getId()); return sender; });
+  t.mock.method(sender, 'sendObjectAnimation', (object, animation) => {
     anims.push([object.getId(), animation.getId?.() ?? animation.id]);
-    return player.getPacketSender();
+    return sender;
   });
-  const ruins = AreaManager.get(player.getLocation());
+  const ruins = AreaManager.get(made.player.getLocation());
   assert.equal(ruins?.getName(), "Tarn's Lair ruins");
-  // Ticks 601-603 are inside the walls' Anim spell (it starts at 600, ends at 604): walk west over 3164 and 3162.
-  for (const x of [3164, 3163, 3162]) {
-    player.setLocation(new api.core.Location(x, 4600, 1));
-    ruins.process(player);
-    tick++;
-  }
-  assert.ok(!messages.includes('You run into a wall crusher.'), 'crossed between the changes');
-  assert.deepEqual(anims, [], 'no wall pushes when nobody is crushed');
-  // Going back (604) crushes a player on a guarded tile, with loc anim 5631 on that one static wall.
-  player.setLocation(new api.core.Location(3164, 4600, 1));
-  tick = 604;
-  ruins.process(player);
-  assert.ok(messages.includes('You run into a wall crusher.'));
+  const step = (tileX, at) => {
+    tick = at;
+    made.player.setLocation(new api.core.Location(tileX, 4600, 1));
+    ruins.process(made.player);
+  };
+  const crushed = () => made.messages.includes('You run into a wall crusher.');
+  return { ...made, shown, anims, step, crushed };
+}
+
+test('the wall crushers rest while nobody is within 2 tiles', (t) => {
+  const { shown, step, crushed } = onLedge(t, 3167);
+  // 3167 is 3 tiles from the west pair's 3164 (3081: about 2,200 ticks there and two cycles).
+  for (let tick = 100; tick < 160; tick++) step(3167, tick);
+  assert.deepEqual(shown.filter((id) => id === 20615), [], 'no wall goes out');
+  assert.equal(crushed(), false);
+});
+
+test('a pair wakes 2 ticks after a player comes near, and going out crushes a player on its tile', (t) => {
+  const { anims, step, crushed } = onLedge(t, 3162);
+  step(3162, 100);
+  step(3162, 101);
+  assert.equal(crushed(), false, 'at rest until the pair wakes');
+  step(3162, 102);
+  assert.equal(crushed(), true, '3081 tick 1759: crushed as the wall goes out');
+  assert.deepEqual(anims, [[20615, 5631]], 'the push plays on that one wall');
+});
+
+test("going back crushes a player who stepped onto the wall's tile during its spell", (t) => {
+  const { anims, step, crushed } = onLedge(t, 3163);
+  step(3163, 100);
+  step(3163, 102);
+  assert.equal(crushed(), false, '3163, between the walls, is safe as they go out');
+  for (const tick of [103, 104, 105]) step(3164, tick);
+  assert.equal(crushed(), false);
+  step(3164, 106);
+  assert.equal(crushed(), true, '3081 ticks 6863 and 7625: crushed as the wall goes back');
   assert.deepEqual(anims, [[20613, 5631]]);
 });
 
-test('a wall going out crushes a player who was already standing in its way', (t) => {
-  const { AreaManager } = require('../dist/game/model/areas/AreaManager');
-  let tick = 605;
-  t.mock.method(api.core.World, 'getProcessCycle', () => tick);
-  captureTasks(t);
-  const { player, messages } = makePlayer(t, { at: [3162, 4600, 1] });
-  const anims = [];
-  t.mock.method(player.getPacketSender(), 'sendObjectAnimation', (object, animation) => {
-    anims.push([object.getId(), animation.getId?.() ?? animation.id]);
-    return player.getPacketSender();
-  });
-  const ruins = AreaManager.get(player.getLocation());
-  ruins.process(player);
-  assert.deepEqual(messages, []);
-  tick = 606;
-  ruins.process(player);
-  assert.ok(messages.includes('You run into a wall crusher.'), '3081 tick 1759: crushed as the wall goes out');
-  assert.deepEqual(anims, [[20615, 5631]]);
+test('the ledge can be walked by timing the walls: past each one while it rests', (t) => {
+  const { anims, step, crushed } = onLedge(t, 3166);
+  // Wake at 100 (out at 102, back at 106, out at 108, back at 112, out at 114).
+  const route = { 100: 3166, 101: 3166, 102: 3166, 103: 3166, 104: 3166, 105: 3165, 106: 3165, 107: 3164, 108: 3163,
+    109: 3163, 110: 3163, 111: 3163, 112: 3163, 113: 3162, 114: 3161, 115: 3160 };
+  for (const [tick, x] of Object.entries(route)) step(x, Number(tick));
+  assert.equal(crushed(), false);
+  assert.deepEqual(anims, []);
 });
 
 test('the busy varbit clears after a spike disarm and after a death in a trap', (t) => {

@@ -23,6 +23,19 @@ import {
  * type and an optional matching base, then edited cell by cell and saved as an overlay row.
  */
 
+function SpriteAssetPreview({ id, name, revision }: { id: number; name: string; revision: string }) {
+    const [png, setPng] = useState<string>();
+    useEffect(() => {
+        let cancelled = false;
+        setPng(undefined);
+        void fetchContent(`/api/sprites/${id}`).then((sprite) => {
+            if (!cancelled && typeof sprite?.png === "string") setPng(sprite.png);
+        }).catch(() => {});
+        return () => { cancelled = true; };
+    }, [id, revision]);
+    return png ? <img className="cache-editor-sprite-preview" src={`data:image/png;base64,${png}`} alt={name} /> : null;
+}
+
 type Tab = "values" | "recolors" | "preview" | "extract" | "animations" | "links" | "used" | "transforms";
 type CacheSearchHit = { kind: string; id: number; name: string | null; custom?: boolean };
 
@@ -307,7 +320,7 @@ export function CacheEditor({ client }: { client?: OsrsClient }) {
 
     /** Upload lives here, with the assets, because an asset is what an upload creates. */
     const upload = useCallback(async (file: File) => {
-        if (assetKind !== "model") { setError("Pick a folder for an animation or a graphic"); return; }
+        if (assetKind !== "model" && assetKind !== "sprite") { setError("Pick a folder for an animation or a graphic"); return; }
         try {
             const data = await readBase64(file);
             await storeAsset({ name: uploadName || file.name, data });
@@ -804,7 +817,7 @@ export function CacheEditor({ client }: { client?: OsrsClient }) {
                         <div className="cache-editor-section-heading">
                             <span className="cache-editor-eyebrow">BROWSE</span>
                             <strong>Cache assets</strong>
-                            <span>Models, sprites and textures in this cache, and your own models, animations and graphics.</span>
+                            <span>Models, sprites and textures in this cache, and your own models, sprites, animations and graphics.</span>
                         </div>
                         <div className="cache-editor-control-group">
                             <label htmlFor="cache-editor-asset-kind">Asset type</label>
@@ -820,17 +833,17 @@ export function CacheEditor({ client }: { client?: OsrsClient }) {
                             </div>
                         </div>
                         <div className="cache-editor-control-group cache-editor-upload">
-                            <label htmlFor="cache-editor-upload-name">{assetKind === "animation" ? "Add an animation" : assetKind === "graphic" ? "Add a graphic" : "Upload a model"}</label>
+                            <label htmlFor="cache-editor-upload-name">{assetKind === "animation" ? "Add an animation" : assetKind === "graphic" ? "Add a graphic" : assetKind === "sprite" ? "Upload a PNG sprite" : "Upload a model"}</label>
                             <div className="cache-editor-inline-control">
                                 <input
                                     id="cache-editor-upload-name"
                                     style={{ ...styles.input, flex: 1 }}
-                                    placeholder={isFolderKind(assetKind) ? "name, e.g. my_special_swing" : "e.g. my_loc.dat"}
+                                    placeholder={isFolderKind(assetKind) ? "name, e.g. my_special_swing" : assetKind === "sprite" ? "e.g. supporter-crown.png" : "e.g. my_loc.dat"}
                                     value={uploadName}
                                     onChange={(event) => setUploadName(event.target.value)}
                                 />
                             </div>
-                            {(assets?.mine?.length ?? 0) > 0 && (assetKind === "model" || isFolderKind(assetKind)) ? (
+                            {(assets?.mine?.length ?? 0) > 0 && (assetKind === "model" || assetKind === "sprite" || isFolderKind(assetKind)) ? (
                                 <div className="cache-editor-inline-control">
                                     <select aria-label="Import as a new asset or replace one" style={{ ...styles.input, flex: 1 }} value={replaceTarget ?? ""} onChange={(event) => setReplaceTarget(event.target.value === "" ? null : Number(event.target.value))}>
                                         <option value="">Import as a new {assetKind}</option>
@@ -839,13 +852,14 @@ export function CacheEditor({ client }: { client?: OsrsClient }) {
                                 </div>
                             ) : null}
                             <div className="cache-editor-import-actions">
-                                <button type="button" className="cache-editor-secondary-button" style={styles.input} disabled={assetKind !== "model" && !isFolderKind(assetKind)} title={assetKind === "model" ? "Import a local DAT model" : isFolderKind(assetKind) ? "Pick the folder the Blender add-on exported" : "Sprites and textures can only be browsed"} onClick={() => (isFolderKind(assetKind) ? folderRef.current : fileRef.current)?.click()}>{isFolderKind(assetKind) ? "Import local folder" : "Import local"}</button>
+                                <button type="button" className="cache-editor-secondary-button" style={styles.input} disabled={assetKind !== "model" && assetKind !== "sprite" && !isFolderKind(assetKind)} title={assetKind === "model" ? "Import a local DAT model" : assetKind === "sprite" ? "Import a PNG sprite" : isFolderKind(assetKind) ? "Pick the folder the Blender add-on exported" : "Textures can only be browsed"} onClick={() => (isFolderKind(assetKind) ? folderRef.current : fileRef.current)?.click()}>{isFolderKind(assetKind) ? "Import local folder" : "Import local"}</button>
                                 <button type="button" className="cache-editor-secondary-button cache-editor-library-button" style={styles.input} disabled={assetKind !== "model" && !isFolderKind(assetKind)} title="The Blender add-ons' exports under server/data/models" onClick={() => (library?.kind === assetKind ? setLibrary(null) : void loadLibrary(assetKind))}>{library?.kind === assetKind ? "Hide asset library" : "Import from asset library"}</button>
                                 <input
                                     ref={fileRef}
                                     type="file"
                                     style={{ display: "none" }}
-                                    aria-label="Choose a local DAT model"
+                                    aria-label={assetKind === "sprite" ? "Choose a PNG sprite" : "Choose a local DAT model"}
+                                    accept={assetKind === "sprite" ? ".png,image/png" : ".dat"}
                                     onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); event.target.value = ""; }}
                                 />
                                 <input
@@ -888,17 +902,19 @@ export function CacheEditor({ client }: { client?: OsrsClient }) {
                             {(assets?.mine ?? []).map((asset) => (
                                 <div key={`${asset.kind}:${asset.id}`} className="cache-editor-asset-row" style={styles.row(false)}>
                                     <div>
+                                        {asset.kind === "sprite" ? <SpriteAssetPreview id={asset.id} name={asset.name} revision={asset.hash} /> : null}
                                         <span className="cache-editor-asset-badge">Uploaded</span> <span className="cache-editor-mono">{asset.kind} {asset.id}</span> <strong>{asset.name}</strong>
                                     </div>
                                     <div className="cache-editor-asset-meta" style={{ color: "#5d6675", fontSize: 11 }}>
                                         {asset.size} B · {asset.hash.slice(0, 8)}
+                                        {asset.width !== undefined ? ` · ${asset.width} × ${asset.height} px` : ""}
                                         {asset.frames !== undefined ? ` · ${asset.frames} frames` : ""}
                                         {asset.kind === "graphic" ? ` · model ${asset.model ?? "none"} · animation ${asset.animation ?? "its own"}` : ""}
                                         <button type="button" className="cache-editor-rename-button" style={{ ...styles.input, marginLeft: 6, padding: "0 8px" }} onClick={() => {
                                             const next = window.prompt("Rename asset", asset.name);
                                             if (next) void rename(asset, next);
                                         }}>Rename</button>
-                                        <button type="button" className="cache-editor-rename-button" style={{ ...styles.input, marginLeft: 6, padding: "0 8px" }} title="Write its files into data/models for Blender" onClick={() => void exportAsset(asset)}>Export</button>
+                                        {asset.kind !== "sprite" ? <button type="button" className="cache-editor-rename-button" style={{ ...styles.input, marginLeft: 6, padding: "0 8px" }} title="Write its files into data/models for Blender" onClick={() => void exportAsset(asset)}>Export</button> : null}
                                         {definitionKindOf(asset.kind) ? (
                                             <button type="button" className="cache-editor-rename-button" style={{ ...styles.input, marginLeft: 6, padding: "0 8px" }} title="Inspect and preview it (after a restart, once the server has loaded it)" onClick={() => { setMode("definitions"); void inspect(definitionKindOf(asset.kind)!, asset.id); }}>Inspect</button>
                                         ) : null}

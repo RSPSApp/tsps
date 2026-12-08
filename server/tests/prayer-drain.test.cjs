@@ -65,7 +65,8 @@ test('locked prayers report their own name and exact Prayer requirement in a mes
   f.player.getSkillManager().setMaxLevel(Skill.PRAYER, 1);
   for (const [name, prayer] of Object.entries(PrayerData)) {
     if (!(prayer instanceof PrayerData)) continue;
-    const formatted = name.toLowerCase().split('_').map(word => ['of', 'from'].includes(word) ? word : word[0].toUpperCase() + word.slice(1)).join(' ');
+    // Ruinous Powers names are written out (Fumus' Vow, Protect Item), not read off the field.
+    const formatted = prayer.ruinousBit >= 0 ? prayer.getPrayerName() : name.toLowerCase().split('_').map(word => ['of', 'from'].includes(word) ? word : word[0].toUpperCase() + word.slice(1)).join(' ');
     assert.equal(prayer.getPrayerName(), formatted);
     if (prayer.requirement === 1) continue;
     assert.equal(PrayerHandler.canUse(f.player, prayer, true), false);

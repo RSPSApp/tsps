@@ -22,6 +22,8 @@ const hooks = {};
 const custom = {};
 const modifiers = {};
 const realRandom = Math.random;
+const laterTasks = [];
+const runLater = () => laterTasks.splice(0).forEach((task) => task.execute());
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -39,14 +41,20 @@ before(async () => {
       return result;
     };
   };
+  const drains = [];
   const api = new Proxy({
     core,
     persistAttribute() {},
+    getTaskManager: () => ({ submit: (task) => laterTasks.push(task) }),
     getPluginConfig: (key, fallback) => (key === "league:type" ? 4 : fallback), // a Trailblazer Reloaded world
     setWorldProfile: (profile) => GameConstants.setWorldProfile(profile),
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
     registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
-    registerRunEnergyDrainModifier: (modifier) => (modifiers.runEnergyDrain = modifier),
+    registerRunEnergyDrainModifier: (modifier) => {
+      // As EquipmentEffects.applyRunEnergyDrainModifiers: every modifier, in registration order.
+      drains.push(modifier);
+      modifiers.runEnergyDrain = (entity, units) => drains.reduce((value, each) => { const next = each(entity, value); return Number.isFinite(next) && next >= 0 ? next : value; }, units);
+    },
     onInterfaceActionButton: (ids, handler) => {
       for (const id of [].concat(ids)) on(`button:${id}`)(handler);
     },
@@ -891,4 +899,54 @@ test("combo boss drops through the rollers: the Theatre of Blood's avernic defen
   assert.ok(cox(main()).includes(I.KODAI_INSIGNIA), "a main character: the insignia");
   const wand = cox(dp());
   assert.ok(wand.includes(I.KODAI_WAND) && !wand.includes(I.KODAI_INSIGNIA), "Demonic Pacts: the kodai wand");
+});
+
+test("slayer: Bigger and Badder bought before Trailblazer Reloaded tier 4 refunds 150 points once (Wiki, TR relics, tier 4)", () => {
+  let bought = true;
+  const granted = [];
+  const has = (request) => { if (request.name === "Bigger and Badder") request.unlocked = bought; };
+  const grant = (request) => granted.push([request.player.getUsername(), request.points]);
+  custom["slayer:has-unlock"] = [has];
+  custom["slayer:grant-points"] = [grant];
+  try {
+    // Login fires before Slayer restores the saved purchase: nothing is bought yet, then it is restored.
+    laterTasks.length = 0; // other tests' logins
+    bought = false;
+    const saved = character("refundsaved", "league", 4);
+    ask("league:login", { player: saved });
+    bought = true;
+    runLater();
+    assert.deepEqual(granted, [["refundsaved", 150]], "the login refund waits for the restored unlock");
+    granted.length = 0;
+    const tr4 = character("refund4", "league", 4);
+    ask("league:login", { player: tr4 });
+    ask("league:login", { player: tr4 });
+    ask("league:relic-unlocked", { player: tr4 });
+    runLater();
+    assert.deepEqual(granted, [["refund4", 150]], "once");
+    const tr3 = character("refund3", "league", 3);
+    ask("league:login", { player: tr3 });
+    runLater();
+    assert.equal(granted.length, 1, "tier 3 is below the passive");
+    ask("league:login", { player: character("refundre", "league", 4, ECHOES) });
+    runLater();
+    ask("league:login", { player: character("refundmain", "main") });
+    runLater();
+    assert.equal(granted.length, 1, "Raging Echoes gets it free with no refund; a main character none");
+    bought = false;
+    const late = character("refundlate", "league", 4);
+    ask("league:relic-unlocked", { player: late });
+    bought = true; // bought after the tier
+    ask("league:relic-unlocked", { player: late });
+    ask("league:login", { player: late });
+    runLater();
+    assert.equal(granted.length, 1, "bought after the tier: no refund");
+    bought = false;
+    ask("league:login", { player: character("refundnone", "league", 4) });
+    runLater();
+    assert.equal(granted.length, 1, "nothing bought, nothing refunded");
+  } finally {
+    delete custom["slayer:has-unlock"];
+    delete custom["slayer:grant-points"];
+  }
 });

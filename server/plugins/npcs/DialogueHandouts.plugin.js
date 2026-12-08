@@ -1,0 +1,358 @@
+/**
+ * NPCs whose Talk-to transcript says they give, sell or heal, but nothing happened.
+ *
+ * NpcDialogues plays the Wiki transcripts (npc-dialogues.json). A transcript's "receive"/"heal"
+ * action steps and hand-out messages only do something when a plugin owns them, and an unanswered
+ * condition takes the first branch of its run. Other plugins own some of these (Bartenders.plugin.js
+ * for four pubs, Tutors.plugin.js, the skillcape sellers); for the ones below nothing did, so:
+ *   - pubs refused everyone ("I don't seem to have enough money") or poured a pint that never
+ *     arrived and took no coins;
+ *   - Edgeville monks and Abbot Langley said "Ok." and healed nothing;
+ *   - the Varrock Museum information clerk offered every visitor a Kudos reward and "taught" them
+ *     Mining, and his museum map was never handed over;
+ *   - the Lumbridge Guide's security book and a gnome woman's worm were promised but not given;
+ *   - Aggie fined an insult without taking anything, the Al Kharid silk trader, Smoggy and the
+ *     Miscellania Flower Girl sold or gave nothing, Fritz handed over no bucket, and the hunting
+ *     experts' free Hunter kit never arrived.
+ *
+ * The Forester's Arms (KandarinDiaryFinish.AchievementDiaries.js) and the Khazard barman
+ * (Trail.SecretsOfTheNorth.js) are sold elsewhere, so they are not here. A sale needs room for what it
+ * sells (counting the slot that paying with every coin frees, as Bartenders does); without it nothing
+ * is taken and the player is told, and Bast answers his own "not enough inventory space" branch.
+ *
+ * Each entry is scoped to its transcript page (and to the default variant for conditions), so other
+ * pages that share wording are untouched. Facts (prices, heal amounts) are the transcripts' own or
+ * the OSRS Wiki's: monks heal 2 + 20% of Hitpoints, Abbot Langley 4 + 12%, and a gnome woman's worm
+ * is a king worm.
+ */
+
+let pluginApi = null;
+const core = () => pluginApi.core;
+const ids = () => core().ItemIdentifiers;
+
+/** Rising Sun Inn barmaids: three ales at 3 coins, and they buy empty beer glasses at 2 coins each. */
+const RISING_SUN = {
+  price: 3,
+  drinks: { "an asgarnian ale": "ASGARNIAN_ALE", "a wizard's mind bomb": "WIZARDS_MIND_BOMB", "a dwarven stout": "DWARVEN_STOUT" },
+  glasses: true,
+};
+
+/** page -> { price, drinks: receive text (lower case) -> ItemIdentifiers key, messages?: message text -> key }. */
+const PUBS = new Map([
+  ["Emily", RISING_SUN],
+  ["Kaylee", RISING_SUN],
+  ["Tina", RISING_SUN],
+  ["Bartender (Jolly Boar Inn)", { price: 2, drinks: { beer: "BEER" } }],
+  ["Bartender (Flying Horse Inn)", { price: 2, drinks: { "a beer": "BEER" } }],
+  ["Lucy", { price: 2, drinks: { "a beer": "BEER" } }],
+  ["Megan", { price: 2, drinks: { beer: "BEER" } }],
+  // Keldagrim.
+  ["Barmaid", { price: 2, drinks: { beer: "BEER", stew: ["STEW", 20] } }],
+  ["Kjut", { price: 1, drinks: { kebab: "KEBAB" } }],
+  ["Barman (King's Axe Inn)", { price: 1, drinks: {
+    "a beer for 1 coin": "BEER", "a dwarven stout for 2 coins": ["DWARVEN_STOUT", 2], "a jug of wine for 10 coins": ["JUG_OF_WINE", 10],
+  } }],
+  // The stew's "has 20 coins" branch has no end, so its "does not have" condition (WxPt3K) is asked
+  // after the sale; it answers false right after one.
+  ["Barman (Ratpit bar)", { price: 2, drinks: { beer: "BEER", stew: ["STEW", 20] }, afterSale: ["WxPt3K"] }],
+  // Kourend, Prifddinas, Meiyerditch.
+  // "If the player has 4 coins:" (qKrnvL) comes before "...does not have enough inventory space:" (NDmAIr).
+  ["Bast", { price: 4, drinks: { beer: "BEER" }, room: { has: "qKrnvL", full: "NDmAIr", item: "BEER" } }],
+  ["Eira", { price: 2, drinks: { "a beer": "BEER", "a glass of cider": "CIDER", "a bowl of stew": ["STEW", 20], "a glass of elven dawn": ["ELVEN_DAWN", 6] } }],
+  ["Despoina Callidra", { price: 2, drinks: { "blood pint": "BLOOD_PINT" } }],
+]);
+
+const NUMBER_WORDS = { one: 1, two: 2, three: 3 };
+const AMOUNT = "(\\d[\\d,]*|one|two|three)";
+/** The transcripts' coin wordings, each with how it reads the player's coins. */
+const COIN_WORDINGS = [
+  // "If the player has at least 2 coins:", "...does not have two coins in their inventory:", "...3 or more coins:"
+  [new RegExp(`^if the player (has|does have|does not have|doesn't have) (?:at least |least )?${AMOUNT} (?:or more )?coins?(?: in their inventory| on them)?$`),
+    (m, n) => (m[1] === "has" || m[1] === "does have" ? (c) => c >= n : (c) => c < n)],
+  [new RegExp(`^if the player has less than ${AMOUNT} coins?$`), (_m, n) => (c) => c < n],
+  [new RegExp(`^if the player has more than ${AMOUNT} coins?(?: in their inventory)?$`), (_m, n) => (c) => c > n],
+  [new RegExp(`^if the player has ${AMOUNT} coins? or fewer(?: in their inventory)?$`), (_m, n) => (c) => c <= n],
+  // Keldagrim's "With 2 gp:" / "Without 2 gp:", "With 1 coin:"
+  [new RegExp(`^(with|without) ${AMOUNT} (?:gp|coins?)$`), (m, n) => (m[1] === "with" ? (c) => c >= n : (c) => c < n)],
+];
+
+/** A test of the player's coins for a coin condition, or null when the text is not one. */
+function coinTest(text) {
+  const plain = String(text ?? "").trim().toLowerCase().replace(/[:.]$/, "");
+  for (const [pattern, build] of COIN_WORDINGS) {
+    const match = pattern.exec(plain);
+    if (!match) continue;
+    const raw = match[match.length - 1];
+    const amount = NUMBER_WORDS[raw] ?? Number(raw.replace(/,/g, ""));
+    return build(match, amount);
+  }
+  return null;
+}
+
+/** Heals: page -> { stepId, flat, percent }. */
+const HEALS = new Map([
+  ["Monk", { stepId: "prJy2t", flat: 2, percent: 20 }],
+  ["Abbot Langley", { stepId: "SEVAB_", flat: 4, percent: 12 }],
+]);
+
+const MUSEUM = "Information clerk";
+const MUSEUM_HAS_REWARDS = "bU8ZZL";
+const MUSEUM_NO_REWARDS = "XVrZwL";
+const MUSEUM_MAP_STEP = "SBlG_X";
+
+const GUIDE = "Lumbridge Guide";
+const GUIDE_NO_BOOK = "LD-Lcq";
+const GUIDE_BOOK_STEP = "LJLRfA";
+
+const GNOME_WOMAN = "Gnome woman";
+const GNOME_WORM_MESSAGE = "cWfr94";
+
+const HUNTER_KIT_ATTRIBUTE = "dialogue-handouts:hunter-kit-received";
+const FRITZ_EXPLAINED_ATTRIBUTE = "dialogue-handouts:fritz-explained";
+const FRITZ = "Fritz the Glassblower";
+
+const has = (key) => (player) => player.getInventory().contains(ids()[key]);
+const coinsAtLeast = (n) => (player) => coins(player) >= n;
+const coinsBelow = (n) => (player) => coins(player) < n;
+const hunterKitTaken = (player) => player.getAttribute(HUNTER_KIT_ATTRIBUTE) === true;
+
+/**
+ * Single-NPC hand-outs: page -> { conditions: step id -> answer(player), steps: step id -> what it does }.
+ * A step `take`s and `give`s [ItemIdentifiers key, amount] pairs; `pay` is the coins it costs (nothing
+ * happens without them) and `set` an attribute it records.
+ */
+const SCRIPTED = new Map([
+  // Draynor: "You mad old witch" costs 5 coins (21-100 carried), 20 (101+) or a pot of flour.
+  ["Aggie", {
+    conditions: {
+      "2FpbvQ": (p) => coins(p) >= 21 && coins(p) <= 100,
+      "b-i7IK": coinsAtLeast(101),
+      N62aqF: has("POT_OF_FLOUR"),
+    },
+    steps: {
+      ZgmmGS: { take: [["COINS", 5]] },
+      EIPyFf: { take: [["COINS", 20]] },
+      KCH5mX: { take: [["POT_OF_FLOUR", 1]] },
+    },
+  }],
+  // Al Kharid: silk at 3 coins, or 2 after haggling.
+  ["Silk trader", {
+    conditions: { f8mJhp: coinsAtLeast(2), "13HCow": coinsBelow(2), pMw6wc: coinsAtLeast(3), "4lSDFL": coinsBelow(3) },
+    steps: { NirMRI: { pay: 2, give: [["SILK", 1]] }, "1lib8I": { pay: 3, give: [["SILK", 1]] } },
+  }],
+  // Hosidius: a spare tinderbox for anyone without one.
+  ["Smoggy", {
+    conditions: { oPQRWJ: has("TINDERBOX"), pARrXm: (p) => p.getInventory().getFreeSlots() === 0, AlGHpw: (p) => !has("TINDERBOX")(p) },
+    steps: { "0H6WY_": { give: [["TINDERBOX", 1]] } },
+  }],
+  // Miscellania: mixed flowers for 15 coins.
+  ["Flower Girl", {
+    conditions: { rBbG5u: coinsBelow(15), Erp96M: coinsAtLeast(15) },
+    steps: { "3BZDDw": { pay: 15, give: [["MIXED_FLOWERS", 1]] } },
+  }],
+  // Entrana: the old bucket from his glassmaking talk, once. His later transcript (buying molten
+  // glass) is not built, so he keeps his first one.
+  [FRITZ, { conditions: {}, steps: { "sC8-cm": { give: [["BUCKET", 1]], set: FRITZ_EXPLAINED_ATTRIBUTE, once: true } } }],
+  // One free Hunter kit, from either hunting expert.
+  ["Hunting expert", {
+    conditions: { MlYQUf: (p) => !hunterKitTaken(p), "3R_LQX": hunterKitTaken },
+    steps: { "CWHR-2": { give: [["HUNTER_KIT", 1]], set: HUNTER_KIT_ATTRIBUTE } },
+  }],
+  ["Hunting expert (Rellekka Hunter area)", {
+    conditions: { wGdCQE: (p) => !hunterKitTaken(p), O57vBG: hunterKitTaken },
+    steps: { oSFo_b: { give: [["HUNTER_KIT", 1]], set: HUNTER_KIT_ATTRIBUTE } },
+  }],
+]);
+
+/** Glasses each player handed over in this conversation, paid on the next "2 coins" step. */
+const glassesTaken = new WeakMap();
+/** Conversations (their `playing` record) whose last step sold something, for a pub's `afterSale`. */
+const justSold = new WeakSet();
+
+const pageOf = (event) => event.playing?.page;
+const isDefaultVariant = (event) => !event.playing?.variant || /^standard/.test(event.playing.variant);
+const coins = (player) => player.getInventory().getAmount(ids().COINS);
+const glasses = (player) => player.getInventory().getAmount(ids().BEER_GLASS);
+
+function owns(player, itemId) {
+  const has = (container) => !!container && container.contains(itemId);
+  return has(player.getInventory()) || has(player.getEquipment?.())
+    || (player.getBanks?.() ?? []).some((bank) => has(bank));
+}
+
+/** Whether the inventory can take the item, counting the slot freed by paying with every coin. */
+function hasRoom(player, itemId, price = 0) {
+  const inventory = player.getInventory();
+  if (inventory.getFreeSlots() > 0) return true;
+  if (price > 0 && coins(player) === price) return true;
+  const definition = core().ItemDefinition?.forId?.(itemId);
+  return inventory.contains(itemId) && (definition?.isStackable?.() ?? definition?.isNoted?.() ?? false);
+}
+
+function noRoom(player) {
+  player.sendMessage("You don't have enough inventory space.");
+}
+
+function give(player, itemId, amount = 1) {
+  // forceAdd drops it at the player's feet when the inventory is full, rather than losing it.
+  player.getInventory().forceAdd(player, new (core().Item)(itemId, amount));
+}
+
+function answerCondition(event) {
+  const { player } = event;
+  const page = pageOf(event);
+  if (!player || !page) return null;
+  if (page === MUSEUM) {
+    // Kudos skill rewards are not built here, so the clerk never has one to give.
+    if (event.stepId === MUSEUM_HAS_REWARDS) return false;
+    if (event.stepId === MUSEUM_NO_REWARDS) return true;
+    return null;
+  }
+  if (page === GUIDE && event.stepId === GUIDE_NO_BOOK) return !owns(player, ids().SECURITY_BOOK);
+  const scripted = SCRIPTED.get(page)?.conditions[event.stepId];
+  if (scripted) return scripted(player);
+  const pub = PUBS.get(page);
+  if (!pub || !isDefaultVariant(event)) return null;
+  if (pub.afterSale?.includes(event.stepId) && event.playing && justSold.has(event.playing)) {
+    justSold.delete(event.playing);
+    return false;
+  }
+  if (pub.room && event.stepId === pub.room.has) return coins(player) >= pub.price && hasRoom(player, ids()[pub.room.item], pub.price);
+  if (pub.room && event.stepId === pub.room.full) return !hasRoom(player, ids()[pub.room.item], pub.price);
+  const text = String(event.text ?? "").trim().toLowerCase();
+  if (pub.glasses) {
+    if (text === "if the player does not have any empty beer glasses in their inventory:") return glasses(player) === 0;
+    if (text === "if the player has one empty beer glass in their inventory:") return glasses(player) === 1;
+    if (text === "if the player has two or more empty beer glasses in their inventory:") return glasses(player) >= 2;
+  }
+  if (text === "if the player's inventory is full:") return player.getInventory().getFreeSlots() === 0;
+  const test = coinTest(text);
+  return test ? test(coins(player)) : null;
+}
+
+/** Sells one drink: takes the price, gives the item. Without the coins or the room nothing changes. */
+function sell(player, spec, price) {
+  const [key, cost] = Array.isArray(spec) ? spec : [spec, price];
+  const itemId = ids()[key];
+  if (itemId == null) return false;
+  if (coins(player) < cost) {
+    player.sendMessage("You don't have enough coins.");
+    return false;
+  }
+  if (!hasRoom(player, itemId, cost)) {
+    noRoom(player);
+    return false;
+  }
+  player.getInventory().deleteNumber(ids().COINS, cost);
+  give(player, itemId);
+  return true;
+}
+
+function onPubStep(event, pub) {
+  const { player, step } = event;
+  const text = String(event.text ?? step?.text ?? "").trim().toLowerCase();
+  if (step?.type === "message") {
+    if (event.kind !== "message") return;
+    const spec = pub.messages?.[text];
+    if (spec && !sell(player, spec, pub.price)) event.handled = true;
+    return;
+  }
+  if (pub.glasses && step?.type === "action" && !step.action) {
+    if (text === "the empty beer glass is removed from the player's inventory.") {
+      const taken = Math.min(1, glasses(player));
+      if (taken) player.getInventory().deleteNumber(ids().BEER_GLASS, taken);
+      glassesTaken.set(player, taken);
+      event.handled = true;
+    } else if (text === "all empty beer glasses are removed from the player's inventory.") {
+      const taken = glasses(player);
+      if (taken) player.getInventory().deleteNumber(ids().BEER_GLASS, taken);
+      glassesTaken.set(player, taken);
+      event.handled = true;
+    }
+    return;
+  }
+  if (step?.type !== "action" || step.action !== "receive") return;
+  if (pub.glasses && (text === "2 coins" || text === "2 coins per empty beer glass")) {
+    const taken = glassesTaken.get(player) ?? 0;
+    glassesTaken.delete(player);
+    if (taken) give(player, ids().COINS, 2 * taken);
+    event.handled = true;
+    return;
+  }
+  const spec = pub.drinks[text];
+  if (!spec) return;
+  event.handled = true;
+  if (sell(player, spec, pub.price) && event.playing) justSold.add(event.playing);
+}
+
+function heal(player, { flat, percent }) {
+  const skills = player.getSkillManager();
+  const { Skill } = core();
+  const max = skills.getMaxLevel(Skill.HITPOINTS);
+  const current = skills.getCurrentLevel(Skill.HITPOINTS);
+  const healed = Math.min(max, current + flat + Math.floor((max * percent) / 100));
+  if (healed > current) skills.setCurrentLevel(Skill.HITPOINTS, healed, true);
+}
+
+function runScripted(player, { take = [], give: gives = [], pay = 0, set, once }) {
+  const inventory = player.getInventory();
+  if (once && set && player.getAttribute(set) === true) return;
+  if (pay && coins(player) < pay) { player.sendMessage("You don't have enough coins."); return; }
+  // Taking an item (or every coin) frees its slot.
+  const freed = take.some(([key, amount]) => inventory.getAmount(ids()[key]) <= amount);
+  if (!freed && gives.some(([key]) => !hasRoom(player, ids()[key], pay))) { noRoom(player); return; }
+  if (pay) inventory.deleteNumber(ids().COINS, pay);
+  for (const [key, amount] of take) inventory.deleteNumber(ids()[key], Math.min(amount, inventory.getAmount(ids()[key])));
+  for (const [key, amount] of gives) give(player, ids()[key], amount);
+  if (set) player.setAttribute(set, true);
+}
+
+function onAction(event) {
+  const { player, step } = event;
+  const page = pageOf(event);
+  if (!player || !step || !page) return;
+  const pub = PUBS.get(page);
+  if (pub) return onPubStep(event, pub);
+
+  // Message steps are emitted twice (as an action, then as kind "message"); act once.
+  if (step.type === "message" && event.kind !== "message") return;
+  const scripted = SCRIPTED.get(page)?.steps[step.id];
+  if (scripted) {
+    runScripted(player, scripted);
+    if (step.type === "action") event.handled = true;
+    return;
+  }
+  const healSpec = HEALS.get(page);
+  if (healSpec && step.id === healSpec.stepId) {
+    heal(player, healSpec);
+    if (step.type === "action") event.handled = true;
+    return;
+  }
+  if (page === MUSEUM && step.id === MUSEUM_MAP_STEP) {
+    if (!player.getInventory().contains(ids().MUSEUM_MAP)) give(player, ids().MUSEUM_MAP);
+    event.handled = true;
+    return;
+  }
+  if (page === GUIDE && step.id === GUIDE_BOOK_STEP) {
+    if (!owns(player, ids().SECURITY_BOOK)) give(player, ids().SECURITY_BOOK);
+    event.handled = true;
+    return;
+  }
+  if (page === GNOME_WOMAN && step.id === GNOME_WORM_MESSAGE) {
+    give(player, ids().KING_WORM);
+    event.box = { items: [ids().KING_WORM] };
+  }
+}
+
+module.exports = {
+  name: "DialogueHandouts",
+  description: "NPCs whose dialogue says they sell, give, take or heal (pubs, monks, traders, guides) actually do it.",
+  _test: { PUBS, HEALS, SCRIPTED, coinTest, answerCondition, onAction, setApi: (api) => { pluginApi = api; } },
+  register(api) {
+    pluginApi = api;
+    api.persistAttribute(HUNTER_KIT_ATTRIBUTE, false);
+    api.persistAttribute(FRITZ_EXPLAINED_ATTRIBUTE, false);
+    api.onNpcDialogueCondition(answerCondition);
+    api.onCustomEvent("npc-dialogue:action", onAction);
+  },
+};

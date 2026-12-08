@@ -1556,7 +1556,8 @@
             "Main 3b61a15a8 (6 November 2026): #2543 Stop Cooking after a short walk drains the movement queue; #2553 Fix palm diary credit, reusable moulds and glider arrival receipts; #2575 Preserve banked wine when its output stack is full; #2601 Treasure Trails: Audit clue steps and fix supported gaps; #2646 Birthday event: the 25th Anniversary event, \"25 Years, 25 Mementos\" (stacked on #2645); #2682 Cut leaping fish with a knife for roe, caviar and offcuts. (8 merged PRs touch the recorded implementation; highlights shown.) Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "2026-11-17: Pineapple cutting uses the recorded Slice/Dice skillmulti menu and preserves all four rings when inventory space is short, placing excess rings on the ground through the shared inventory service. Source: Wiki Pineapple; menu capture 227/01858 (Leagues). Native capacity/ownership/pickup and rendered checks are documented in server/docs/pineapple-cutting.md; retail overflow timing and message text are not recorded. Existing Cooking task statuses are unchanged.",
             "2026-11-24, branch parity/production-skills-bowl-foods: the knife-and-bowl foods are made: chopped onion, sliced mushrooms, chopped tomato, garlic, tuna, minced meat and chopped ugthanki with a knife, a bowl of sweetcorn, and the mixes spicy sauce, chilli con carne, egg and tomato, mushroom & onion, tuna and corn, onion & tomato, ugthanki & onion/tomato and kebab mix, with the Wiki recipe boxes' levels, XP, knives, returned bowls and ticks (cooking.json `tools`). Verified by server/tests/cooking.test.cjs; documented in docs/cooking.md. No creation lines (none on the Wiki or captured); the ugthanki kebab assembly is not made. Existing Cooking task statuses are unchanged.",
-            "2026-11-24, main 74609edfe: Burn chances and basic cooking finishes were refactored (https://github.com/RSPSApp/tsps/pull/4173); new recipes include baked potato toppings, sinew, dairy churn cream/butter/cheese, swamp paste, barley malt, giant seaweed to soda ash and nettle tea (https://github.com/RSPSApp/tsps/pull/5485, https://github.com/RSPSApp/tsps/pull/5234, https://github.com/RSPSApp/tsps/pull/5186, https://github.com/RSPSApp/tsps/pull/4999, https://github.com/RSPSApp/tsps/pull/6229, https://github.com/RSPSApp/tsps/pull/5597, https://github.com/RSPSApp/tsps/pull/6640); lit fireplaces and the farmhouse pot cook like a fire (https://github.com/RSPSApp/tsps/pull/6345); the Hosidius Kitchen ranges need the easy Kourend diary (https://github.com/RSPSApp/tsps/pull/5231); the cook menu's Cooked meat cooks raw beef and rat alike and death before the first food clears the busy varbit (https://github.com/RSPSApp/tsps/pull/5022, https://github.com/RSPSApp/tsps/pull/5024); spiders and drunk dragons use the Wiki's stop-burn/heating rules (https://github.com/RSPSApp/tsps/pull/4512, https://github.com/RSPSApp/tsps/pull/4536). Verified by server/tests/cooking.test.cjs, server/tests/cooking-burn-chances.test.cjs, server/tests/cooking-dairy-churn.test.cjs, server/tests/cooking-nettle-tea.test.cjs and docs/cooking.md. Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: Burn chances and basic cooking finishes were refactored (https://github.com/RSPSApp/tsps/pull/4173); new recipes include baked potato toppings, sinew, dairy churn cream/butter/cheese, swamp paste, barley malt, giant seaweed to soda ash and nettle tea (https://github.com/RSPSApp/tsps/pull/5485, https://github.com/RSPSApp/tsps/pull/5234, https://github.com/RSPSApp/tsps/pull/5186, https://github.com/RSPSApp/tsps/pull/4999, https://github.com/RSPSApp/tsps/pull/6229, https://github.com/RSPSApp/tsps/pull/5597, https://github.com/RSPSApp/tsps/pull/6640); lit fireplaces and the farmhouse pot cook like a fire (https://github.com/RSPSApp/tsps/pull/6345); the Hosidius Kitchen ranges need the easy Kourend diary (https://github.com/RSPSApp/tsps/pull/5231); the cook menu's Cooked meat cooks raw beef and rat alike and death before the first food clears the busy varbit (https://github.com/RSPSApp/tsps/pull/5022, https://github.com/RSPSApp/tsps/pull/5024); spiders and drunk dragons use the Wiki's stop-burn/heating rules (https://github.com/RSPSApp/tsps/pull/4512, https://github.com/RSPSApp/tsps/pull/4536). Verified by server/tests/cooking.test.cjs, server/tests/cooking-burn-chances.test.cjs, server/tests/cooking-dairy-churn.test.cjs, server/tests/cooking-nettle-tea.test.cjs and docs/cooking.md. Existing task statuses are otherwise unchanged.",
+            "2026-12-07, branch fix/chocolate-cake: a chocolate bar or chocolate dust used on a cake makes a chocolate cake at 50 Cooking for 30 XP (Wiki: Chocolate cake), several through the make menu (Wiki: Money making guide/Making chocolate cake), also on free worlds; the line \"You make a chocolate cake.\" follows Lost City (no OSRS source). Verified by server/tests/cooking.test.cjs; documented in docs/cooking.md."
           ],
           "taskDetails": [
             {
@@ -1854,7 +1855,8 @@
             "Main 3b61a15a8 (6 November 2026): #2313 Add Rada's blessing's chance of an extra fish; #2333 fix(leagues): Leagues VI bugs from #2324; #2467 Restore missing unique drop sources and spirit angler exchange; #2510 fix: Varlamore fixes from #2449 (Cam Torum doors, Renu, pets, ground items) and fishing interrupt; #2528 Implement remaining Morytania diary activities. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3659 Prevent minnow loss when shark stack is full. #3098 Fishing: Kylie's minnow exchange checks for shark room again when the amount is entered.",
             "2026-11-23 (fix/busy-modal-pause): woodcutting, mining and fishing wait while a busy main modal (varbit 12393: the diary journal, the CA overview, View equipment stats) is open, and start over after it closes without a re-click (the start animation, and for fishing and woodcutting the start message, then a fresh click's first-roll delay), as rsprox captures 227/00555 t24898-24920 and 227/00562 t153-182 show (Leagues V worlds). Verified by server/tests/busy-modal-pause.test.cjs; see docs/busy-modals.md. Those captures are revision 227; make-X skills and attacks under a busy modal are unrecorded and unchanged. The four task statuses remain done.",
-            "2026-11-24, main 74609edfe: Barehanded fishing waits for Otto's harpoon lesson and barbarian rod fishing for his rod instruction (https://github.com/RSPSApp/tsps/pull/5038, https://github.com/RSPSApp/tsps/pull/6008), closing the barbarian part of the recorded quest-gate gap; Isle of Souls Net/Bait spots catch shrimps and sardines (https://github.com/RSPSApp/tsps/pull/5315); barehand roll ticks play only the catch or miss finish (https://github.com/RSPSApp/tsps/pull/5495); an emote or inventory item action stops fishing (https://github.com/RSPSApp/tsps/pull/5071); the infernal harpoon's Check shows charges as a percentage and Gita Prymes uses the transcript's item boxes (https://github.com/RSPSApp/tsps/pull/4703, https://github.com/RSPSApp/tsps/pull/4538). Verified by server/tests/fishing.test.cjs, server/tests/barbarian-rod-native.test.cjs, server/tests/skilling-emote-item-interruption.test.cjs and docs/fishing.md. Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: Barehanded fishing waits for Otto's harpoon lesson and barbarian rod fishing for his rod instruction (https://github.com/RSPSApp/tsps/pull/5038, https://github.com/RSPSApp/tsps/pull/6008), closing the barbarian part of the recorded quest-gate gap; Isle of Souls Net/Bait spots catch shrimps and sardines (https://github.com/RSPSApp/tsps/pull/5315); barehand roll ticks play only the catch or miss finish (https://github.com/RSPSApp/tsps/pull/5495); an emote or inventory item action stops fishing (https://github.com/RSPSApp/tsps/pull/5071); the infernal harpoon's Check shows charges as a percentage and Gita Prymes uses the transcript's item boxes (https://github.com/RSPSApp/tsps/pull/4703, https://github.com/RSPSApp/tsps/pull/4538). Verified by server/tests/fishing.test.cjs, server/tests/barbarian-rod-native.test.cjs, server/tests/skilling-emote-item-interruption.test.cjs and docs/fishing.md. Existing task statuses are otherwise unchanged.",
+            "2026-12-07, branch fix/rainbow-fish: stripy feathers on a river Lure/Bait spot catch rainbow fish for members at 38 Fishing for 80 XP, chart 8/64, rainbow fish only (Wiki: Raw rainbow fish, Fishing), heron and clue bottle base 137,739 (Wiki: Heron, Clue bottle); with plain feathers too, stripy ones are used from 38, and the catch line is \"You catch a rainbow fish.\" (both found only in RSPS code, OpenRune-Server; no recording shows rainbow fishing). Verified by server/tests/fishing.test.cjs; see docs/fishing.md. The four task statuses remain done."
           ],
           "taskDetails": [
             {
@@ -4746,7 +4748,8 @@
             "Main 3b61a15a8 (6 November 2026): #2285 Cross Ernest's oil room doors through their wall; #2411 Add Ernest's oil room lever sounds and messages; #2514 Add Ernest's oil room door sound. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests).",
             "2026-11-24, main 74609edfe: Completion gives the 3 November 2026 antique lamp (https://github.com/RSPSApp/tsps/pull/4728), the machine's stun graphic plays at height 124 without the late delay (https://github.com/RSPSApp/tsps/pull/4591) and the start link follows the chatbox background (https://github.com/RSPSApp/tsps/pull/5647). Verified by server/tests/quest-xp-rewards-f2p-2026-11.test.cjs and server/tests/ernest-machine-graphic.test.cjs. All tasks were already done; no status change.",
-            "2026-11-27: the reward's access to the Killerwatt plane works on members worlds. Completing the quest shows the portal between Professor Oddenstein's machines (varbit 1766, sent at login and on every stage change); Enter goes to the plane with insulated boots worn, and otherwise after his warning transcript; the plane's Portal Home goes back. Verified by server/tests/killerwatt-plane.test.cjs (15 pass; 11 fail with the plugin disabled) and docs/killerwatt-plane.md. No recording shows the crossing, so its landing tiles come from the Shortest Path transports and it plays no animation or sound. All tasks were already done; no status change."
+            "2026-11-27: the reward's access to the Killerwatt plane works on members worlds. Completing the quest shows the portal between Professor Oddenstein's machines (varbit 1766, sent at login and on every stage change); Enter goes to the plane with insulated boots worn, and otherwise after his warning transcript; the plane's Portal Home goes back. Verified by server/tests/killerwatt-plane.test.cjs (15 pass; 11 fail with the plugin disabled) and docs/killerwatt-plane.md. No recording shows the crossing, so its landing tiles come from the Shortest Path transports and it plays no animation or sound. All tasks were already done; no status change.",
+            "2026-12-07: https://github.com/RSPSApp/tsps/pull/7461 matches recordings 106205, 105728 and 105337: 500 coins with the lamp listed first, both hand-in messages, the machine scene (chicken 2831, Ernest 6142, map anim 173 at height 50, projectile 174 locked on the chicken, spot anim 80 with delay 45 at height 0, replacing the #4591 values), the fountain's dead-fish line, the closet door's inviswall and open leaf, the secret-room lever loc and seq 834, and the captured sounds. The complete route now has recordings. Verified by server/tests/ernest-machine-graphic.test.cjs and server/tests/f2p-adventure-parity.test.cjs. Still open: the bookcase loc swap, the journal's not-started and stage 1 pages. No status change."
           ],
           "taskDetails": [
             {
@@ -7417,7 +7420,8 @@
             "Main 8403b60db (4 November 2026): #2047 — Quests: align Sheep Shearer, Shield of Arrav and Vampyre Slayer with captures. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
             "Main 3b61a15a8 (6 November 2026): #2399 Use the native OSRS quest list and repair quest state publication. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4136 Allow direct trades of Shield of Arrav handover items. #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests).",
-            "2026-11-24, main 74609edfe: The 3 Nov 2026 XP reward and antique lamp apply on completion (https://github.com/RSPSApp/tsps/pull/4728) and the start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5639). Verified by server/tests/quest-xp-rewards-f2p-2026-11.test.cjs, server/tests/qh-f2p-arrav-parity.test.cjs, server/tests/remaining-reef-scrambled-parity.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The 3 Nov 2026 XP reward and antique lamp apply on completion (https://github.com/RSPSApp/tsps/pull/4728) and the start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5639). Verified by server/tests/quest-xp-rewards-f2p-2026-11.test.cjs, server/tests/qh-f2p-arrav-parity.test.cjs, server/tests/remaining-reef-scrambled-parity.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-07, branch feat/quest-shield-of-arrav: both gang routes reworked against revision 243 recordings: pass-through gang doors, the Weaponsmaster hidden from his killer (varbit 11513), varbits 11514-11516 and 16795, the chest and cupboard, the readable report and plaque, item boxes, live's journal lines, chathead animations, King Roald taking a certificate used on him and replacing a lost lamp; dialogue text from osrsreboxed-db. The curator and reference-id gaps above are closed. Verified by server/tests/shield-of-arrav-capture.test.cjs and docs/quests/shield-of-arrav/README.md. Task statuses unchanged. Limitation: Inspect on the shield halves is unrecorded and unimplemented."
           ],
           "taskDetails": [
             {
@@ -21121,7 +21125,16 @@
             "server/plugins/quests/quests/DesertTreasureII.Quest.js",
             "server/plugins/quests/Quests.plugin.js",
             "server/docs/quests-196-playthrough.md",
-            "server/plugins/quests/dt2/Prison.DesertTreasureII.js"
+            "server/plugins/quests/dt2/Prison.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Opening.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Stranglewood.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Infection.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Hideout.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Ghorrock.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Scar.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Lassar.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Finale.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Journal.DesertTreasureII.js"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
@@ -21129,7 +21142,8 @@
             "Main 281766303 (2 November 2026): #1700/#1716 unblock Vardorvis, allow independent chapter order and reconcile recorded scenes/stages. Existing completed task credit is retained; the PR documents remaining Scar shipwreck-route and scene gaps.",
             "Main 3b61a15a8 (6 November 2026): #2617 Stop Desert Treasure II and Fenkenstrain dead-ending on a full inventory. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates. #3046 Quests: room checks that relied on adds failing now check first (DT2 prison keys, Blood Moon items). #2931 Respect floor-decoration collision in plugin walkable-tile checks.",
-            "2026-11-24, main 74609edfe: Ketla no longer gives a second blackstone fragment while one is banked (https://github.com/RSPSApp/tsps/pull/4775); the medallion item box and mushroom spam line follow the capture (https://github.com/RSPSApp/tsps/pull/4468); the Figure's prayers let prayer-penetrating hits through (https://github.com/RSPSApp/tsps/pull/5154); the Forsaken Assassin fires its recorded mithril-arrow shot (https://github.com/RSPSApp/tsps/pull/5830, https://github.com/RSPSApp/tsps/pull/5925); the start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5650). Reward items: the quest's Vardorvis kill lets the Ultor ring be worn (https://github.com/RSPSApp/tsps/pull/4431), ring-to-icon chiselling needs the quest (https://github.com/RSPSApp/tsps/pull/4911) and the quartzes combine with the ancient sceptre (https://github.com/RSPSApp/tsps/pull/5264). Verified by server/tests/dt2-ketla-fragment-bank.test.cjs, server/tests/ultor-ring-quest-vardorvis.test.cjs, server/tests/guard-3272-projectile.test.cjs and docs/quartz-sceptres.md. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: Ketla no longer gives a second blackstone fragment while one is banked (https://github.com/RSPSApp/tsps/pull/4775); the medallion item box and mushroom spam line follow the capture (https://github.com/RSPSApp/tsps/pull/4468); the Figure's prayers let prayer-penetrating hits through (https://github.com/RSPSApp/tsps/pull/5154); the Forsaken Assassin fires its recorded mithril-arrow shot (https://github.com/RSPSApp/tsps/pull/5830, https://github.com/RSPSApp/tsps/pull/5925); the start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5650). Reward items: the quest's Vardorvis kill lets the Ultor ring be worn (https://github.com/RSPSApp/tsps/pull/4431), ring-to-icon chiselling needs the quest (https://github.com/RSPSApp/tsps/pull/4911) and the quartzes combine with the ancient sceptre (https://github.com/RSPSApp/tsps/pull/5264). Verified by server/tests/dt2-ketla-fragment-bank.test.cjs, server/tests/ultor-ring-quest-vardorvis.test.cjs, server/tests/guard-3272-projectile.test.cjs and docs/quartz-sceptres.md. All tasks were already done; no status change.",
+            "2026-12-07, https://github.com/RSPSApp/tsps/pull/7496: every chapter compared with rsprox 1703 and the Wiki, and its scenes, varbit steps, boxes and sounds moved into server/plugins/quests/dt2/. Fixes player dead ends: the Stranglewood temple doors, Ghorrock's keyless gates, arena exit and west-room Assassin, the Scar brain holds, Lassar's sanity during dialogue and the lost blackstone fragment, the finale's white smoke and post-quest vault door. Verified by a per-chapter in-game run recorded in docs/quests/desert-treasure-ii/README.md and server/tests/quest-plugins.test.cjs, dt2-*.test.cjs. Not played in game: the Leviathan and Whisperer kills. All tasks were already done; no status change."
           ],
           "taskDetails": [
             {
@@ -24217,6 +24231,7 @@
             "server/plugins/minigames/giantsfoundry/Temperature.GiantsFoundry.js",
             "server/plugins/minigames/giantsfoundry/Tools.GiantsFoundry.js",
             "docs/giants-foundry.md",
+            "server/tests/giants-foundry.test.cjs",
             "server/tests/smithing.test.cjs",
             "server/tests/colossal-blade.test.cjs"
           ],
@@ -24226,7 +24241,8 @@
             "Reward credit remains partial because the catalyst's Blast Furnace behavior is still a documented follow-up. Achievement/diary/league hooks also remain; this update does not mark the whole activity complete.",
             "Main 3b61a15a8 (6 November 2026): #2534 Implement Ardougne Hard and Elite diary gameplay tasks. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4284 Giants' Foundry: hammer progress rides the room's hammer; Kovac leaves with the quest. #4281 Giants' Foundry: cool the poured mould with a bucket of water. #3768 Sleeping Giants: walk the cutscene, hover the mould jig, two-handed preform. 6 merged PRs changed recorded implementation files for this entry.",
-            "2026-11-24, main 74609edfe: Smiths gloves (i) Dismantle gives the separated message and a worn pair gets no prompt (https://github.com/RSPSApp/tsps/pull/5130). Objectives and rewards remains in-progress: the catalyst's Blast Furnace behaviour is still a documented follow-up. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: Smiths gloves (i) Dismantle gives the separated message and a worn pair gets no prompt (https://github.com/RSPSApp/tsps/pull/5130). Objectives and rewards remains in-progress: the catalyst's Blast Furnace behaviour is still a documented follow-up. Existing task statuses are unchanged.",
+            "2026-11-26, the Giants' Foundry lava pool and waterfall follow the recorded steps. Heat-preform and Cool-preform open with a zero-change dip. Dunk-preform and Quench-preform reach a sixteenth step of 95, and clicking the same option restarts the ramp (Heat/Cool at 7 after the first dip; Dunk/Quench at 27). RSProx 227/96, 227/101 and 227/565 supply the game evidence. Main-game captures 1001431 and 1001434 establish the slow ramp through 89 and Heat/Cool re-click resets. The slow continuation to 95, fast re-click behavior and stopping at 1000 remain inferred; see docs/giants-foundry.md for limits. Historical verification: server/tests/giants-foundry.test.cjs (14 passed and 8 intended failures before, 22 passed after), preset-metal (4 passed), and an in-game check. The 2026-12-07 ramp/re-click correction passes 31 focused tests (27 foundry and 4 preset-metal); its new tests fail six cases against the prior temperature module. No new in-game check is claimed for this correction. Objectives and rewards remains in-progress."
           ],
           "taskDetails": [
             {
@@ -34345,7 +34361,10 @@
             "2026-11-30, fix/league-task-completions: two Demonic Pacts tasks no play could complete now complete on their content's own events: Pet Renu (Renu answers Pet with the RSProx 237/1098 headpat timing, including the walk to the south centre at Fortis and the immediate headpat when already aligned at the Hunter Guild) and Shoot 6 iron arrows (the core reports each shot of worn ammunition). Verified by server/tests/league-task-completions.test.cjs and in game over the agent MCP. The task list's League Tasks X/Y header is the client's own count of the rows it shows (filters included); it read 3/1592 for a three-task character, and a reported 0/1515 was not reproduced.",
             "2026-12-01, pr/leagues-shared-kill-no-task: a monster death another player damaged no longer credits a league kill task to an Ironman (every league character by default), except at the group bosses the Wiki's Ironman Mode page lists. Zalcano now reports a kill to each rewarded player. Other encounter-reported kills are unchanged. Verified by server/tests/league-tasks.test.cjs and zalcano.test.cjs (rsprox 4057 shows a shared Zalcano award); not replayed in game. Task statuses unchanged.",
             "2026-12-01, pr/pacts-clue-nest-task: Obtain a Bird Nest now completes when a clue nest, or a scroll box with its empty nest, falls while woodcutting (rsprox 237/01098). Verified by server/tests/league-task-deeds.test.cjs through real Woodcutting; not replayed in game. Task statuses unchanged.",
-            "2026-12-01, pr/pacts-tutorial-twice (#6422 item 1): the Leagues VI tutorial no longer asks for the Demonic Pacts step again after the central pact is bought. Reproduced and then verified in the headless web client from the Pacts page to Finishing Up; regression tests in server/tests/league-tutorial.test.cjs. Task statuses unchanged."
+            "2026-12-01, pr/pacts-tutorial-twice (#6422 item 1): the Leagues VI tutorial no longer asks for the Demonic Pacts step again after the central pact is bought. Reproduced and then verified in the headless web client from the Pacts page to Finishing Up; regression tests in server/tests/league-tutorial.test.cjs. Task statuses unchanged.",
+            "2026-12-07 (pr/l2-cosmic-shortcut): the Trailblazer (2020) task Take the Advanced Shortcut to the Cosmic Altar now completes: it shares Trailblazer Reloaded's `shortcut` trigger for the Zanaris advanced jutting wall (agility-shortcuts.json, rsprox 359 and 424 record the crossing; no recording of the 2020 task exists, the Wiki names the wall). Verified by server/tests/league-task-deeds.test.cjs through the real shortcut. Task statuses unchanged.",
+            "2026-12-07 (pr/l4-relic-pass): relic pass over Trailblazer Reloaded and Raging Echoes against their Wiki relic pages. Added the missing Trailblazer Reloaded tier 4 refund of 150 Slayer reward points when Bigger and Badder was bought before the tier (once, at login or unlock). Corrected docs/leagues.md: the expeditious and slaughter bracelets and the Bow of Faerdhinen charges are covered by Bloodthirsty and Archer's Embrace. Verified by server/tests/league-passives.test.cjs. Task statuses unchanged.",
+            "2026-12-07 (pr/l4-graveyard-dance): the Trailblazer Reloaded task Dance in a graveyard completes when the Dance emote is performed within 2 tiles of a Gravestone, Grave, Grave marker or Tombstone loc (an overlay trigger on the existing player:emote deed; rsprox 237/1718 tick 600 awards it in the Lumbridge graveyard, the Wiki gives no other conditions, the distance is ours). Verified by server/tests/league-task-deeds.test.cjs. Other graveyards (Draynor, Falador) are not checked against a recording. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -34469,7 +34488,16 @@
             "2026-11-18, feat/league-task-deeds-wilderness (stacked on the Kourend/Karamja deeds PR): Wilderness and leftover deeds (the ecumenical key, the bracelet of ethereum, god capes, Vyre, elf and Bandit Camp pickpockets, Drew's buckets, the desert cactus, the Zulrah blowpipe dismantle): 9 Demonic Pacts tasks, and the shared ones in leagues 4 and 5; 1,468 of 1,592 Demonic Pacts tasks have a trigger. Verified by server/tests/league-task-deeds.test.cjs. Coverage remains partial.",
             "2026-11-18, feat/league-task-small-content (stacked on the Wilderness deeds PR): new content for two tasks, the Alpaca's Shear and Karamja's pineapple plants, from rsprox recordings; 1,470 of 1,592 Demonic Pacts tasks have a trigger. The Statues of Ates and the Ent trail stay out: no recording, and the trail locs are never placed in the cache's map. Verified by server/tests/league-task-deeds.test.cjs. Coverage remains partial.",
             "2026-11-24, main 74609edfe: Trailblazer Reloaded and Raging Echoes tasks come from their own caches (https://github.com/RSPSApp/tsps/pull/4673); close kills of a late-reporting boss count once (https://github.com/RSPSApp/tsps/pull/4923) and total-level tasks leave Sailing out (https://github.com/RSPSApp/tsps/pull/4896); new triggers for feeding a dog, the Zombie Pirate locker, the long-rope shortcut, Butter a potato, the toxic blowpipe and the Royal Titans and Nex solo tasks (https://github.com/RSPSApp/tsps/pull/5411, https://github.com/RSPSApp/tsps/pull/5084, https://github.com/RSPSApp/tsps/pull/5564, https://github.com/RSPSApp/tsps/pull/6246, https://github.com/RSPSApp/tsps/pull/6581); Echo boss kill tasks (https://github.com/RSPSApp/tsps/pull/5872). The 16-18 Nov trigger batches recorded above merged as https://github.com/RSPSApp/tsps/pull/6040, https://github.com/RSPSApp/tsps/pull/6124, https://github.com/RSPSApp/tsps/pull/6148, https://github.com/RSPSApp/tsps/pull/6162, https://github.com/RSPSApp/tsps/pull/6166, https://github.com/RSPSApp/tsps/pull/6170, https://github.com/RSPSApp/tsps/pull/6173, https://github.com/RSPSApp/tsps/pull/6176-https://github.com/RSPSApp/tsps/pull/6179, https://github.com/RSPSApp/tsps/pull/6183, https://github.com/RSPSApp/tsps/pull/6185-https://github.com/RSPSApp/tsps/pull/6187 and https://github.com/RSPSApp/tsps/pull/6189. (Also https://github.com/RSPSApp/tsps/pull/4643, https://github.com/RSPSApp/tsps/pull/5088.) Verified by server/tests/league-tasks.test.cjs and league-task-deeds.test.cjs. Implement tasks, points and rewards remains in-progress: roughly 120 Demonic Pacts tasks still lack a verified trigger (server/docs/leagues.md, Not mapped yet). Existing task statuses are otherwise unchanged.",
-            "2026-11-30, branch pr/pacts-task-triggers: 34 Demonic Pacts tasks gained triggers (fairy ring to Aldarin, two charter voyages, Molch Island, polar kebbit, red salamander, Farming contracts, Ancient essence, Shayzien (1), the colossal pouch, silk, the swaying tree, Brimstail, Isafdar traps and tripwire, both moon chest tasks, the Rellekka cow bell, Sophanem pottery, the Elidinis statuette, daeyalt runes, three snelms, and cape dyeing, newly added, Jackie's snapdragon, full Mort'ton sanctity, three named-patch harvests, the green flame, newly inspectable, ashes in Yama's lair, the Haunted Mine and Hunter Guild entrances), several shared with leagues 4 and 5; 1,506 of 1,592 now have a data trigger, and 12 more are completed directly by plugins. Verified by server/tests/league-task-deeds.test.cjs."
+            "2026-11-30, branch pr/pacts-task-triggers: 34 Demonic Pacts tasks gained triggers (fairy ring to Aldarin, two charter voyages, Molch Island, polar kebbit, red salamander, Farming contracts, Ancient essence, Shayzien (1), the colossal pouch, silk, the swaying tree, Brimstail, Isafdar traps and tripwire, both moon chest tasks, the Rellekka cow bell, Sophanem pottery, the Elidinis statuette, daeyalt runes, three snelms, and cape dyeing, newly added, Jackie's snapdragon, full Mort'ton sanctity, three named-patch harvests, the green flame, newly inspectable, ashes in Yama's lair, the Haunted Mine and Hunter Guild entrances), several shared with leagues 4 and 5; 1,506 of 1,592 now have a data trigger, and 12 more are completed directly by plugins. Verified by server/tests/league-task-deeds.test.cjs.",
+            "2026-12-07, pr/l4-gaps-final: Trailblazer Reloaded tasks Build a Gold Sink, Fully deplete a Blood Essence, Read a prayer book near a lectern and Fish an old boot in stranglewood gained triggers, with the Gold sink furniture, blood essence (BloodEssence.Runecrafting.js) and the Stranglewood fishing spot as new content; tests: construction-gold-sink, runecrafting-blood-essence, prayer-book-cures, fishing, league-tasks. Source: Wiki pages Gold sink, Blood essence, Prayer book, Fishing spot (The Stranglewood); no rsprox recording used. Limitations: the Stranglewood catch rate and messages are ours, the lectern radius is ours, blood essence at the Guardians of the Rift is not covered. Task statuses unchanged (in-progress).",
+            "2026-12-08, PR #7476 review fixes: blood essence activation preserves full-inventory stacks and uses Bank.owns to enforce one active essence across inventory/equipment/real bank tabs; banked ownership is inferred from the Wiki wording, with no banked-attempt recording. Ourania neither grants its bonus nor consumes charges. Activate message/sound 146 and ungrouped Check count follow recording 1000507 (rev 227, Leagues, ticks 4537/4544), as reported in the PR review; Gold sink data was corroborated there against public recording 75. Stranglewood Rada blessing doubles non-fish, clue bottle base is 99000 and the acorn line follows https://oldschool.runescape.wiki/w/Fishing_spot_(The_Stranglewood); the unchanged catch model approximates https://oldschool.runescape.wiki/w/Money_making_guide/Stranglewood_fishing (100/hour). The prayer-book Read trigger now covers Raging Echoes as well as Trailblazer Reloaded, but stays partial: god books are unsupported and the 5-tile lectern radius is ours. Trailblazer 2020 rune-crossbow task requires Morytania and successful impling reward receipt, including deferred jar retries and unjarred catches (https://oldschool.runescape.wiki/w/Trailblazer_League_(2020)/Tasks/Morytania). Tests: runecrafting-blood-essence, fishing, league-tasks and impling-tracker; behavior/limits: docs/runecrafting.md and server/docs/leagues.md. Blood essence at Guardians of the Rift and Ultimate Ironman death rules remain unsupported; no depletion/craft or Stranglewood recording. Existing task statuses remain in-progress.",
+            "2026-12-07, pr/l6-forthos-temple-key (#7472): Demonic Pacts 'Obtain the Temple Key' via the dragonstone route (Olbertus, temple coin, Stone Relief, Sacred Bone Burner faith); server/plugins/areas/ForthosTempleKey.plugin.js, server/tests/forthos-temple-key.test.cjs. Repairs: reachable Relief/Passage landings, lost-key reclaim only when not carried or banked, no Zealot saves, post-offering faith message, transfer-based key credit including telegrab, and cancellation after relocation; native regressions in the existing test file. Landings and pace remain inferred. Limitations: Shaeded Beast fight, lever/gate, temple-key door use, ashes and relief Operate/Inspect remain unimplemented; an uncollected first key is not reclaimable; no rsprox recording used. Task statuses unchanged (in-progress).",
+            "2026-12-08, #7295 repair: regenerated Gorak Full/Gems tables from the corrected osrsreboxed parser (bare alternatives, version headers, guaranteed shared rolls). Native kill regressions cover first Plane kill/saved unlock, GWD, teleport hold, assisted Ironman filtering and General Plane versus locked GWD. Zombie pirate regular/diary and Scurrius MVP/helper consumers explicitly select exported alternatives; Nechryarch bindings preserved; Take-only pickaxe 3613 loses its erroneous generated death table. Full repeated exports match; existing table bodies unchanged. Engine hold does not model every Wiki uninterruptible action; no rendered gameplay claim. Task statuses remain in-progress.",
+            "2026-12-07, pr/l5-lumbridge-kills (#7434): Raging Echoes' Lumbridge and Pest Control kill tasks (fists, kicking, one hit, fire/earth spell, spear, Barbarian Village, 5 spinners) as kill triggers in server/plugins/modes/data/league-task-triggers.json, tested in server/tests/league-tasks.test.cjs. Correction: the NPC spear-goblin variants count irrespective of player equipment; Spider and Giant spider require the killing blow's Kick fight type; Spider and Barbarian use the existing Misthalin area filter (not exact town bounds). RSProx 70, 1718 t7800 and 1723 t9718 supply task evidence; native PendingHit/NPCDeathTask regressions cover wrong player spear, Punch, off-area kills and positive recorded variants. Task statuses unchanged (in-progress).",
+            "2026-12-07, pr/l5-lumbridge-tasks (#7470): three Raging Echoes tasks gained triggers in server/plugins/modes/data/league-task-triggers.json (pray at an altar in Lumbridge, ask Bob for a quest, upset the homeless), tested in server/tests/league-task-deeds.test.cjs. Bob and the Tramp credit the player's own line, so the task is complete as the reply appears; the Lumbridge altar credits only an actual Prayer restore (rsprox 1718 tick 1688 at full Prayer awards nothing, tick 1736 restore awards; 1723 tick 11297 line timing). The Tramp's coinless refusal line remains inferred. Task statuses unchanged (in-progress).",
+            "2026-12-08, #7473: Below Ice Mountain's completed-quest Atlas re-training uses his canonical Atlas page, coin conditions and paid-workout action. The 25,000 coins are taken before the league task and existing workout start; one, two and three previous workouts reach the real dialogue, while 24,999 coins are refused. Native npc_option/dialogue_continue coverage is in server/tests/league-task-deeds.test.cjs; the workout's existing timing remains covered by below-ice-mountain-parity.test.cjs. Wiki transcript source; no recording of the replay payment or new rendered-client verification claimed. Generated dialogue exports and existing task statuses are unchanged.",
+            "2026-12-07, pr/l2-emblem-trader (#7471): Trailblazer 2020 task 'Trade with the Emblem Trader' completes only when an ancient medallion, ancient effigy or ancient relic (item IDs 22299-22307) is sold to the Emblem Trader; the trader also buys the other three ancient artefacts (prices from the Wiki); EmblemTrader.BountyHunter.js, server/tests/league-task-deeds.test.cjs. No rsprox recording used. Task statuses unchanged (in-progress).",
+            "2026-12-07, pr/l5-echo-bosses (#7474): Raging Echoes (Leagues V) runs the Echo bosses, orbs and the kill-count tasks (kill 1/2/3 unique Echo bosses, 25/75 Echo bosses), and drops its own Echo equipment (Drygore blowpipe, Amulet of the monarchs, Emperor ring, Devil's element, crystal blessing, Gloves of the Damned, the dogsword, Thunder khopesh and Thousand-dragon ward, whose effects are Grid Master's, attached for Raging Echoes by EchoBosses.plugin.js) from server/plugins/modes/data/league-5-echo-equipment.json; tests in server/tests/echo-bosses.test.cjs, echo-grid-items.test.cjs, echo-items-ranged.test.cjs, echo-equipment-captured.test.cjs. Repairs: empty Drygore reward, committed Echo progress/mastery login catch-up, league-specific equip task catalog, Raging Echo entrance titles (rsprox 89/95/96; KBD inferred), Raging Echoes khopesh 150% hits/225% bolt (Wiki Thunder khopesh), and deterministic drop checks. Real equip packets and PendingHit/TaskManager regressions; catalog regenerated with captured Wiki/era inputs, preserving offline league 2 unchanged from an explicit hashed baseline. Limitations: Nature's reprisal and Sol Heredit's Echo (Sunlight spear, Sunlit bracers drops) are not implemented, and the Echoes use Demonic Pacts' models and stats. Task statuses unchanged (in-progress)."
           ],
           "taskDetails": [
             {
@@ -34660,7 +34688,8 @@
             "2026-12-02, branch pr/evil-eye-doom-quest: the Evil eye strikes Doom of Mokhaiotl through and refuses it until The Final Dawn is complete (Wiki 'Evil eye'); verified by server/tests/league-relics-demonic-pacts.test.cjs. Existing task statuses are unchanged.",
             "2026-12-02, branch pr/league-batch-wine-pies: Production Prodigy and Production Master make jugs of wine all at once, and Production Master pies and pizzas too (Wiki 'Production Prodigy', 'Production Master'); verified by server/tests/cooking.test.cjs and league-relic-effects-production.test.cjs. Existing task statuses are unchanged.",
             "2026-12-02, branch pr/overgrown-off-switch: Talk-to on a tool leprechaun lets an Overgrown owner use the tool store or switch the automatic harvest off and on (Wiki 'Overgrown'; no recording, wording ours); verified by server/tests/league-relic-effects-economy.test.cjs.",
-            "2026-12-03, branch pr/overgrown-fruit (https://github.com/RSPSApp/tsps/pull/7217): Overgrown's automatic cycle now covers fruit tree, calquat and celastrus patches, replanted from a seed in the seed vault; verified by server/tests/league-relic-effects-economy.test.cjs. Spirit trees are done. Remaining: wood, hardwood and redwood trees and the Wiki's sapling fallback when the vault has no seed."
+            "2026-12-03, branch pr/overgrown-fruit (https://github.com/RSPSApp/tsps/pull/7217): Overgrown's automatic cycle now covers fruit tree, calquat and celastrus patches, replanted from a seed in the seed vault; verified by server/tests/league-relic-effects-economy.test.cjs. Spirit trees are done. Remaining: wood, hardwood and redwood trees and the Wiki's sapling fallback when the vault has no seed.",
+            "2026-12-07, pr/l4-ruinous-powers (#7431): Trailblazer Reloaded's Ruinous Powers prayer book (Change Prayerbook, 24 prayers with the Wiki's levels, drain and combat effects); server/plugins/modes/leaguerelics/RuinousPowers.LeagueRelics.js, PrayerHandler.ts, server/tests/prayer-ruinous-powers.test.cjs, league-ruinous-powers-effects.test.cjs. The review correction scales Grace by normal prayer-bonus resistance (the formula remains inferred), reuses existing standard prayer activation sounds, preserves capped Dampen hit rolls before shield reduction, and resets Rejuvenation's cached regen countdown on prayer changes. Rejuvenation still heals three at once rather than one every twenty seconds. Limitations: no head icons or quick prayers for the book; no rsprox recording has the book. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -35077,7 +35106,9 @@
             "2026-11-28, branch feat/demonic-pacts-slayer (worktree; fork PR https://github.com/Korefox/tsps/pull/1 (merged); upstream PR https://github.com/RSPSApp/tsps/pull/6926): every Demonic Pacts slayer task is verified end-to-end in-process - server/tests/slayer-demonic-pacts.test.cjs (fixture server/tests/data/demonic-pacts-slayer-tasks.json, 234 rows from the OSRS Wiki's Demonic Pacts slayer table) runs the server as a league world (type 6), so only the league-only gating is exercised. A task is offered exactly while a counting spawn is reachable from the character's unlocked areas and not quest-sealed (Ruins of Tapoyauik until The Heart of Darkness, Ogre Enclave until Watchtower; the Dragon Nest is not sealed - its cave entry works), and Konar's rows additionally need one of their area boxes open, so his Blue Dragons stay closed for a fresh character even though the nest reaches him, while the fresh Varlamore-only character is offered the other masters' Blue Dragons from the nest; all 31 culling-spree bosses resolve to cache bosses in valid league areas, and the four known no-placement rows (Warped creatures) are asserted as a documented dumper-data gap list. The Blue Dragons end-to-end (assign -> 2 kills -> count/streak/XP) reads GameConstants.EXPERIENCE_MULTIPLIER at runtime, so the XP assertion holds at any world multiplier. Remaining: the Tower of Ascension lift shortcut (tower locations are unnamed in the cache dump) and the Warped-creature rows (RSPSApp/osrsreboxed-db dumper-data gaps). Existing task statuses are otherwise unchanged.",
             "2026-11-30, branch pr/pacts-echo-reset: server/tests/league-pacts.test.cjs already asserts that Echo encounter credit grants the pact resets (1, 2 and 3 unique bosses, none for a fourth), and rsprox 237 recordings 01140, 01144 and 01158 show live granting them on those three tasks, so that reading is no longer inferred; the first reset's line is now singular as recorded, and docs/leagues.md's stale Echo, Guardian horn and Sage's greaves lines are corrected. Apply effects and earn every pact reward remains in-progress: PvP behaviour beyond the Wiki is unverified and three Echo fights are normal-mechanics placeholders (docs/echo-bosses.md).",
             "2026-12-01, fix/pacts-fire-bounce (#6422 item 3): the fire-bounce pact now bounces the spell itself, a real hit on up to two neighbouring targets with the spell's projectile between them (rsprox 4086), not only the burn. A bounce's own rolls are ours. Verified by server/tests/league-pacts-magic.test.cjs; not played in game. Task statuses unchanged.",
-            "2026-12-02, branch pr/pacts-readings-mastery-reason: the readings server/docs/leagues.md marked ours were checked against the recordings and the Wiki and none was contradicted. Thorns' second hit paying XP is still ours (no capture on real stats shows it), Dizana's quiver regenerating is the Wiki's (Update:Leagues VI Changes); the Echo reset grant is asserted by server/tests/league-pacts.test.cjs and the three reset tasks are recorded (237/01140, 01144, 01158). Apply effects and earn every pact reward remains in-progress: the pact tasks Defeat Awakened Duke Sucellus, Defeat Awakened Leviathan and Complete TzHaar-Ket-Rak's special challenge have no award trigger, and PvP behaviour beyond the Wiki and the other readings still marked ours have no evidence either way."
+            "2026-12-02, branch pr/pacts-readings-mastery-reason: the readings server/docs/leagues.md marked ours were checked against the recordings and the Wiki and none was contradicted. Thorns' second hit paying XP is still ours (no capture on real stats shows it), Dizana's quiver regenerating is the Wiki's (Update:Leagues VI Changes); the Echo reset grant is asserted by server/tests/league-pacts.test.cjs and the three reset tasks are recorded (237/01140, 01144, 01158). Apply effects and earn every pact reward remains in-progress: the pact tasks Defeat Awakened Duke Sucellus, Defeat Awakened Leviathan and Complete TzHaar-Ket-Rak's special challenge have no award trigger, and PvP behaviour beyond the Wiki and the other readings still marked ours have no evidence either way.",
+            "2026-12-07, branch fix/thorns-task-only (#7493): Thorns no longer damages, credits or pays XP for a task-only monster once the player's Slayer task has ended (rsprox 237/04091, 237/04092 and 237/04066: hits landing with no Thorns). Recoil rings still hurt one off task, as live does (231/03038, 231/03040), and so does the shield reflect (ours). Verified by server/tests/league-pacts-melee.test.cjs and the task-only areas' tests, and in game at Cerberus. Until the last kill's death event (its death ticks + 1 after the lethal hit; live drops the count as the death starts) Thorns still answers other attackers, and several task-only places have no task rule yet. Task statuses unchanged.",
+            "2026-12-08, branch codex/fix-7456-fire-bounce (#7456): fire-pact bounces retain their impact and burn but cannot launch a Shadowflame quadrant or Twinflame second spell; both hits of the original quadrant cast still bounce. Projectile engine height 31 produces the already-recorded wire height 124 (rsprox 4086 t4164-4167). Verified by server/tests/shadowflame-quadrant.test.cjs and server/tests/league-pacts-magic.test.cjs. Target selection stays in existing local-list order; live target selection and bounce accuracy/damage remain unrecorded. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -35133,6 +35164,407 @@
               ],
               "refs": [
                 "server/plugins/modes/leaguepacts/Interface.LeaguePacts.js",
+                "server/docs/leagues.md"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Leagues I - Twisted",
+          "tasks": [
+            "in-progress",
+            "todo",
+            "todo",
+            "todo"
+          ],
+          "plugin": {
+            "name": "LeagueMode",
+            "path": "server/plugins/modes/LeagueMode.plugin.js",
+            "exists": true
+          },
+          "wiki": "https://oldschool.runescape.wiki/w/Twisted_League",
+          "implementedIn": [
+            "server/plugins/modes/LeagueMode.plugin.js",
+            "server/plugins/modes/Base.LeagueMode.js",
+            "server/plugins/modes/data/leagues.json"
+          ],
+          "devNotes": [
+            "2026-12-07: inventory entry added. Twisted is a selectable league type (name, colours, Herblore 3 start, league character profile, Ironman rule, 5x-style XP rate from leagues.json) with no relic, area or task catalog; the cache this server carries has none of them. Resuming needs the league's task list, relic tiers and area rules from the Wiki (no recording exists: the league ended in 2018)."
+          ],
+          "taskDetails": [
+            {
+              "name": "Implement mode account rules",
+              "steps": [
+                "Keep the league character profile, Ironman rule and starting levels (Herblore 3) as the shared LeagueMode gives every league.",
+                "Add the Twisted League's own rules from the Wiki (its XP rate, region and trade rules, Wiki: Twisted League)."
+              ],
+              "acceptanceCriteria": [
+                "A Twisted world logs a league character with the Wiki's starting state and rules; a normal world is unaffected."
+              ],
+              "refs": [
+                "server/docs/leagues.md",
+                "server/plugins/modes/data/leagues.json"
+              ]
+            },
+            {
+              "name": "Implement progression data",
+              "steps": [
+                "Author the Twisted relic tiers and area/region data as JSON beside league-relics.json and league-areas.json, from the Wiki.",
+                "Validate unlocks server-side and idempotently."
+              ],
+              "acceptanceCriteria": [
+                "Relic and area picks persist and cannot be repeated or taken out of order."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-relics.json",
+                "server/plugins/modes/data/league-areas.json"
+              ]
+            },
+            {
+              "name": "Implement tasks, points and rewards",
+              "steps": [
+                "Add the Twisted task catalog to league-tasks.json (the generator's era-cache support) and map its deeds.",
+                "Pay points once at the deed through LeagueTasks."
+              ],
+              "acceptanceCriteria": [
+                "Each Wiki task has a stable id, points and a trigger; repeated deeds award once."
+              ],
+              "refs": [
+                "server/scripts/generate-league-tasks.ts",
+                "server/plugins/modes/leaguetasks/Complete.LeagueTasks.js"
+              ]
+            },
+            {
+              "name": "Connect league interfaces",
+              "steps": [
+                "Feed the journal panel, task list, relic and area screens from the Twisted catalogs.",
+                "Handle empty and locked states."
+              ],
+              "acceptanceCriteria": [
+                "The screens match a fresh server snapshot after login."
+              ],
+              "refs": [
+                "server/docs/leagues.md"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Leagues II - Trailblazer",
+          "tasks": [
+            "in-progress",
+            "in-progress",
+            "in-progress",
+            "in-progress"
+          ],
+          "plugin": {
+            "name": "LeagueMode",
+            "path": "server/plugins/modes/LeagueMode.plugin.js",
+            "exists": true
+          },
+          "wiki": "https://oldschool.runescape.wiki/w/Trailblazer_League",
+          "implementedIn": [
+            "server/plugins/modes/LeagueMode.plugin.js",
+            "server/plugins/modes/data/league-tasks.json",
+            "server/plugins/modes/data/league-task-triggers.json",
+            "server/plugins/modes/data/league-boosted-drops.json",
+            "server/plugins/modes/leaguerelics/TreasureSeeker.LeagueRelics.js"
+          ],
+          "devNotes": [
+            "2026-12-07: inventory entry added. league-tasks.json carries 963 Trailblazer (2020) tasks, mapped by the generator and the shared overlay (league-task-triggers.json, \"2\"). league-relics.json and league-areas.json have type 2 (six relic tiers with 17 relics; defaults and the 60/140/300-task area picks) and the shared selection consumers accept it. Relic effects with a Trailblazer 2020 variant exist (Treasure Seeker, run energy, boosted drops from tier 3 on its own sources). Remaining work is behaviour, not catalogs: per-area automatic quests and starter-house support, plus tasks without a trigger (ids in league-tasks.json leagues.2.tasks that neither the generator's derived triggers nor league-task-triggers.json \"2\" award)."
+          ],
+          "taskDetails": [
+            {
+              "name": "Implement mode account rules",
+              "steps": [
+                "League character profile, Ironman rule and Herblore 3, Runecraft 5, Agility 10 starting levels are in place.",
+                "Verify the 2020 XP rate and region rules against the Wiki."
+              ],
+              "acceptanceCriteria": [
+                "A Trailblazer world logs a league character with the 2020 rules."
+              ],
+              "refs": [
+                "server/docs/leagues.md",
+                "server/plugins/modes/data/leagues.json"
+              ]
+            },
+            {
+              "name": "Implement progression data",
+              "steps": [
+                "Relic tiers and area picks for type 2 already exist in league-relics.json and league-areas.json and use the shared selection flow; check them against the Wiki.",
+                "Add the per-area automatic quests and starter-house support that are not yet done."
+              ],
+              "acceptanceCriteria": [
+                "Relics and regions are choosable once, in order, and persisted; each area's automatic quests and starter house follow the Wiki."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-relics.json",
+                "server/plugins/modes/data/league-areas.json"
+              ]
+            },
+            {
+              "name": "Implement tasks, points and rewards",
+              "steps": [
+                "Find the tasks in league-tasks.json leagues.2 that no trigger (generated or overlay) awards, and map them from rsprox, then the Wiki.",
+                "Subtract ids already in open PRs first."
+              ],
+              "acceptanceCriteria": [
+                "Every Trailblazer task has a trigger and awards once."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-task-triggers.json",
+                "server/plugins/modes/leaguetasks/Complete.LeagueTasks.js"
+              ]
+            },
+            {
+              "name": "Connect league interfaces",
+              "steps": [
+                "Serve the 2020 task list, relic and area screens from the catalogs.",
+                "Keep the Trailblazer 2020 sprites and texts."
+              ],
+              "acceptanceCriteria": [
+                "The task list and points match server state after login."
+              ],
+              "refs": [
+                "server/docs/leagues.md"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Leagues III - Shattered Relics",
+          "tasks": [
+            "in-progress",
+            "in-progress",
+            "todo",
+            "in-progress"
+          ],
+          "plugin": {
+            "name": "LeagueMode",
+            "path": "server/plugins/modes/LeagueMode.plugin.js",
+            "exists": true
+          },
+          "wiki": "https://oldschool.runescape.wiki/w/Shattered_Relics_League",
+          "implementedIn": [
+            "server/plugins/modes/league/Shattered.LeagueMode.js",
+            "server/plugins/modes/league/Fragments.LeagueMode.js",
+            "server/plugins/modes/league/Unlocks.LeagueMode.js",
+            "server/plugins/modes/league/Sage.LeagueMode.js",
+            "server/plugins/modes/data/league-shattered.json"
+          ],
+          "devNotes": [
+            "2026-12-07: inventory entry added. Delivered per server/docs/leagues.md (Shattered Relics): side panel 736, Sage's Renown, class choice 737, fragments (slots, XP, drops, batch 1 and 2 effects), skill unlocks and the Sage, all from the cache's scripts and the Wiki (no recording exists). Not delivered: the Shattered Relics task catalog (no entry in league-tasks.json: Tasks only emits league:open-tasks), remaining fragment effects, and the league's area rules."
+          ],
+          "taskDetails": [
+            {
+              "name": "Implement mode account rules",
+              "steps": [
+                "Class choice, skill unlocks with Renown and no starting levels are in place.",
+                "Check the remaining account rules against the Wiki."
+              ],
+              "acceptanceCriteria": [
+                "A Shattered Relics character starts with Defence, Fishing and Thieving plus the chosen class's combat skill available, and the other unlockable skills gated by Renown."
+              ],
+              "refs": [
+                "server/docs/leagues.md",
+                "server/plugins/modes/data/league-shattered.json"
+              ]
+            },
+            {
+              "name": "Implement progression data",
+              "steps": [
+                "Fragments, slots and Renown costs persist (varbits 13395-13455, varp 3276).",
+                "Finish the fragment effects not yet implemented."
+              ],
+              "acceptanceCriteria": [
+                "Fragment ownership, slots and XP survive relog; effects match their cache levels."
+              ],
+              "refs": [
+                "server/plugins/modes/league/Fragments.LeagueMode.js"
+              ]
+            },
+            {
+              "name": "Implement tasks, points and rewards",
+              "steps": [
+                "Add the Shattered Relics task catalog and deeds (5/25/50/125/250 point tiers paying 1-5 Renown).",
+                "Award once through LeagueTasks."
+              ],
+              "acceptanceCriteria": [
+                "Each task pays its points and Renown once."
+              ],
+              "refs": [
+                "server/plugins/modes/league/Shattered.LeagueMode.js",
+                "server/plugins/modes/leaguetasks/Complete.LeagueTasks.js"
+              ]
+            },
+            {
+              "name": "Connect league interfaces",
+              "steps": [
+                "Side panel 736, class choice 737, fragments 735 and unlocks are mounted.",
+                "Mount the task list for this league."
+              ],
+              "acceptanceCriteria": [
+                "Every screen the Wiki names opens with server state."
+              ],
+              "refs": [
+                "server/docs/leagues.md"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Leagues IV - Trailblazer Reloaded",
+          "tasks": [
+            "done",
+            "done",
+            "in-progress",
+            "done"
+          ],
+          "plugin": {
+            "name": "LeagueMode",
+            "path": "server/plugins/modes/LeagueMode.plugin.js",
+            "exists": true
+          },
+          "wiki": "https://oldschool.runescape.wiki/w/Trailblazer_Reloaded_League",
+          "implementedIn": [
+            "server/plugins/modes/Relics.LeagueMode.js",
+            "server/plugins/modes/leaguerelics/",
+            "server/plugins/modes/league/Passives.LeagueMode.js",
+            "server/plugins/modes/data/league-relics.json",
+            "server/plugins/modes/data/league-task-triggers.json",
+            "server/tests/league-passives.test.cjs",
+            "server/tests/league-task-deeds.test.cjs"
+          ],
+          "devNotes": [
+            "2026-12-07: inventory entry added. Relics: all 24 have their effects (docs/leagues.md, Trailblazer Reloaded's combat, gathering, item and teleport relics) with tier passives (XP 5/8/12/16x, drops, Bigger and Badder with the 150-point refund). Already registered at this head with league 4 in their effect data: Infernal Gathering (processes gathered products), the Crystal of Memories (records and returns to teleport origins), Ruinous Powers prayer effects, and the league-4 minigame multipliers in Passives. Tasks: 1,480 in the catalog; the untriggered ones are the ids in league-tasks.json leagues.4 with no generated or league-task-triggers.json \"4\" trigger. Remaining ones need content with no recording (the Wise Old Man's tasks, Daeyalt shards, House favour, pet cat talk, chair following, 100 Agility Arena tickets in one go); list any relic effect that still has no behaviour against the Wiki before closing the status."
+          ],
+          "taskDetails": [
+            {
+              "name": "Implement mode account rules",
+              "steps": [
+                "League character, Ironman rule, Herblore 3, Runecraft 5, Agility 10 and the Reloaded rules are in place."
+              ],
+              "acceptanceCriteria": [
+                "A Reloaded world logs its league character; a normal world is unaffected."
+              ],
+              "refs": [
+                "server/docs/leagues.md"
+              ]
+            },
+            {
+              "name": "Implement progression data",
+              "steps": [
+                "Eight relic tiers (0/500/1,200/2,000/4,000/7,500/15,000/24,000 points), their passives, areas and boosted drops are data-driven."
+              ],
+              "acceptanceCriteria": [
+                "Relic and area picks are validated, idempotent and persisted."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-relics.json",
+                "server/plugins/modes/data/league-areas.json"
+              ]
+            },
+            {
+              "name": "Implement tasks, points and rewards",
+              "steps": [
+                "Map the remaining untriggered tasks from rsprox, then the Wiki.",
+                "Check the registered relic handlers (Infernal Gathering, Crystal of Memories, Ruinous Powers, minigame boosts) against the Wiki and list any effect or prayer that still has no behaviour."
+              ],
+              "acceptanceCriteria": [
+                "Every Reloaded task has a trigger and awards once; every relic effect on the Wiki page works."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-task-triggers.json",
+                "server/plugins/modes/leaguetasks/Complete.LeagueTasks.js"
+              ]
+            },
+            {
+              "name": "Connect league interfaces",
+              "steps": [
+                "Task list, relic, area and summary screens are fed from the Reloaded catalogs."
+              ],
+              "acceptanceCriteria": [
+                "The screens match a fresh snapshot after login."
+              ],
+              "refs": [
+                "server/docs/leagues.md"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Leagues V - Raging Echoes",
+          "tasks": [
+            "done",
+            "done",
+            "in-progress",
+            "done"
+          ],
+          "plugin": {
+            "name": "LeagueMode",
+            "path": "server/plugins/modes/LeagueMode.plugin.js",
+            "exists": true
+          },
+          "wiki": "https://oldschool.runescape.wiki/w/Raging_Echoes_League",
+          "implementedIn": [
+            "server/plugins/modes/Relics.LeagueMode.js",
+            "server/plugins/modes/leaguerelics/",
+            "server/plugins/modes/leaguemasteries/",
+            "server/plugins/modes/data/league-task-triggers.json"
+          ],
+          "devNotes": [
+            "2026-12-07: inventory entry added. Relics (24), combat masteries and areas are delivered (docs/leagues.md). Combat XP: leagues.json gives league 5 a 2x multiplier and combatExperience applies it after the tier gate, so the Wiki's 2x at tier 3 is in place (1.5 is league 6's). Echo encounters: main enables league types 5 and 6 for orb production and session eligibility, and the Raging Echoes mastery Points module (Points.LeagueCombatMasteries.js) awards the one, two and three distinct Echo boss points from committed encounter progress, with saved-state catch-up at login; eight shared encounters are in place (docs/echo-bosses.md). Tasks: 1,589 in the catalog; the untriggered ones are the ids in league-tasks.json leagues.5 with no generated or league-task-triggers.json \"5\" trigger. Not delivered: Sol Heredit's Echo and the league-specific encounter stats and models (docs/leagues.md, Not yet), and the tier 1 passives for farming ticks every minute and clue-step progress saved between clues (Tier passives)."
+          ],
+          "taskDetails": [
+            {
+              "name": "Implement mode account rules",
+              "steps": [
+                "League character, Ironman rule, Herblore 3 and Runecraft 5 starts and the Raging Echoes rules are in place."
+              ],
+              "acceptanceCriteria": [
+                "A Raging Echoes world logs its league character."
+              ],
+              "refs": [
+                "server/docs/leagues.md"
+              ]
+            },
+            {
+              "name": "Implement progression data",
+              "steps": [
+                "Eight relic tiers (0/750/1,500/2,500/5,000/8,000/16,000/25,000 points), areas and masteries are data-driven."
+              ],
+              "acceptanceCriteria": [
+                "Picks are validated, idempotent and persisted."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-relics.json",
+                "server/plugins/modes/data/league-areas.json"
+              ]
+            },
+            {
+              "name": "Implement tasks, points and rewards",
+              "steps": [
+                "Map the remaining untriggered tasks from rsprox, then the Wiki.",
+                "Add per-minute farming ticks and saved clue-step progress for the tier 1 passives.",
+                "Add Sol Heredit's Echo and the league-specific Echo encounter stats and models for Raging Echoes; the shared encounters and their mastery point progression already work."
+              ],
+              "acceptanceCriteria": [
+                "Every Raging Echoes task has a trigger and awards once; the tier 1 passives match the Wiki; the Sol Heredit Echo and league-specific encounter data match the Wiki."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-task-triggers.json",
+                "server/plugins/modes/league/Passives.LeagueMode.js"
+              ]
+            },
+            {
+              "name": "Connect league interfaces",
+              "steps": [
+                "Task list, relic, area and mastery screens are fed from the Raging Echoes catalogs."
+              ],
+              "acceptanceCriteria": [
+                "The screens match a fresh snapshot after login."
+              ],
+              "refs": [
                 "server/docs/leagues.md"
               ]
             }

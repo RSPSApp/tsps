@@ -6,11 +6,22 @@
  *   Sanfew   (5044): talking-to-sanfew -> gathering-the-ingredients
  *
  * This plugin supplies the variant selector, the prose-condition answers, the
- * start hook, the Cauldron of Thunder meat-dipping and the completion action.
- * Sanfew's "gathering-the-ingredients" transcript has no hand-in action, so its
- * positive condition consumes the four enchanted meats when the player asks
- * him about them. The first conversation advances only after the player accepts
- * his request to visit the dungeon.
+ * quest start (on Kaqemeex's reply, not the "Yes." hook, which fires early), the Cauldron of Thunder meat-dipping and the completion action.
+ * Timings follow six live captures (105680, 105683, 105968, 105974, 106093,
+ * 106163; revs 241-242), which all agree:
+ *   - varp 80 = 1 and "You've started a new quest" arrive as Kaqemeex's
+ *     "Excellent. Go to the village..." line shows (after "Okay, I will try and help.");
+ *   - varp 80 = 2 is sent right after Sanfew's "Each meat has to be dipped..."
+ *     line, before the "Where can I find this cauldron?" menu, so either answer
+ *     leaves the player on the gathering stage;
+ *   - the four enchanted meats leave the inventory together with varp 80 = 3, on
+ *     Sanfew's "Now go and talk to Kaqemeex..." line (not when the branch opens);
+ *   - each dip is instant, with no animation or sound, and says
+ *     "You dip the raw <meat> in the cauldron." (as the transcript's dipping page);
+ *   - Sanfew's second option reads "Ok, I'll do that then." live; the export
+ *     still says "Ok, I'll go do that then." and needs fixing in osrsreboxed-db;
+ *   - the completion scroll shows a marrentill (obj 251) at (78, 128) and lists
+ *     "Access to the Herblore Skill" before "250 Herblore XP".
  *
  * Post-quest Kaqemeex uses the "after-druidic-ritual" variant. Sanfew between
  * the hand-in and completion uses the same variant, unless another Sanfew owner
@@ -20,7 +31,7 @@
  */
 module.exports = function registerDruidicRitualQuest(api) {
   const { Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
-  const { registerQuest, refreshQuestList, getRegisteredQuests } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, getRegisteredQuests, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Druidic Ritual";
   const KAQEMEEX_NPC_ID = NpcIdentifiers.KAQEMEEX; // 5045
@@ -47,10 +58,21 @@ module.exports = function registerDruidicRitualQuest(api) {
     ItemIdentifiers.ENCHANTED_CHICKEN,
   ];
 
-  const START_HOOK = "quest:druidic-ritual:start";
   const COMPLETE_ACTION_ID = "0QWHJ-";
-  /** Sanfew's "player has all four meats" condition; hand them over when chosen. */
-  const HAND_IN_CONDITION_ID = "zWTpyU";
+  /** Live sends varp 80 = 1 and the start message as this line shows. */
+  const START_LINE = "Excellent. Go to the village south of this place and speak to my fellow druid, Sanfew, who is working on the purification ritual. He knows what is required to complete it.";
+  /** Live sends varp 80 = 2 as this line closes, before the cauldron menu. */
+  const GATHERING_LINE = "Each meat has to be dipped individually into the Cauldron of Thunder for it to work correctly.";
+  /** Live takes the meats and sends varp 80 = 3 on this line. */
+  const HAND_IN_LINE = "Now go and talk to Kaqemeex and he will introduce you to the wonderful world of herblore and potion making!";
+  const MEAT_NAMES = new Map([
+    [ItemIdentifiers.RAW_BEEF, "raw beef"],
+    [ItemIdentifiers.RAW_RAT_MEAT, "raw rat meat"],
+    [ItemIdentifiers.RAW_BEAR_MEAT, "raw bear meat"],
+    [ItemIdentifiers.RAW_CHICKEN, "raw chicken"],
+  ]);
+  /** The marrentill live shows on the completion scroll. */
+  const SCROLL_ITEM_ID = 251;
 
   let quest;
 
@@ -152,15 +174,38 @@ module.exports = function registerDruidicRitualQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== KAQEMEEX_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+  function startQuest(player) {
+    if (quest.getStage(player) >= STAGE_STARTED) return;
+    quest.setStage(player, STAGE_STARTED);
+    player.sendMessage(questStartMessage(player, quest.name));
   }
 
-  function handleLine({ player, npcId, text, pages }) {
-    if (npcId !== SANFEW_NPC_ID || text !== "Ok, I'll do that then.") return;
-    if (!pages?.some((page) => page.page === PAGE) || quest.getStage(player) !== STAGE_STARTED) return;
-    quest.setStage(player, STAGE_GATHERING_MEATS);
+  /**
+   * Line events fire as the chain is built, so the stage changes go in the line's
+   * own callbacks: `after` once the player continues past it, `before` as it shows.
+   */
+  function handleLine(request) {
+    const { npcId, text, pages } = request;
+    if (npcId === KAQEMEEX_NPC_ID && text === START_LINE && pages?.some((page) => page.page === PAGE)) {
+      request.before = () => startQuest(request.player);
+      return;
+    }
+    if (npcId !== SANFEW_NPC_ID) return;
+    if (!pages?.some((page) => page.page === PAGE)) return;
+    if (text === GATHERING_LINE) {
+      request.after = () => {
+        if (quest.getStage(request.player) === STAGE_STARTED) quest.setStage(request.player, STAGE_GATHERING_MEATS);
+      };
+      return;
+    }
+    if (text === HAND_IN_LINE) {
+      request.before = () => {
+        const player = request.player;
+        if (quest.getStage(player) !== STAGE_GATHERING_MEATS || !hasAllMeats(player)) return;
+        for (const itemId of ENCHANTED_MEAT_IDS) player.getInventory().deleteNumber(itemId, 1);
+        quest.setStage(player, STAGE_RETURN_TO_KAQEMEEX);
+      };
+    }
   }
 
   function handleAction({ player, npcId, stepId }) {
@@ -170,27 +215,23 @@ module.exports = function registerDruidicRitualQuest(api) {
     }
   }
 
-  /** Sanfew accepts the four enchanted meats once the positive branch is chosen. */
-  function handleCondition({ player, npcId, stepId }) {
-    if (npcId !== SANFEW_NPC_ID || stepId !== HAND_IN_CONDITION_ID) return;
-    if (!hasAllMeats(player)) return;
-    for (const itemId of ENCHANTED_MEAT_IDS) player.getInventory().deleteNumber(itemId, 1);
-    quest.setStage(player, STAGE_RETURN_TO_KAQEMEEX);
-  }
-
-  /** Dipping a raw meat in the Cauldron of Thunder enchants it. */
+  /**
+   * Dipping a raw meat in the Cauldron of Thunder enchants it, instantly and
+   * silently. The Wiki says the meats cannot be made outside the quest step and
+   * gives no message for that; the engine's default refusal is used.
+   */
   function handleItemOnCauldron(event) {
     if (event.objectId !== CAULDRON_OF_THUNDER_LOC_ID) return;
     const enchanted = RAW_TO_ENCHANTED.get(event.itemId);
     if (enchanted === undefined) return;
     if (quest.getStage(event.player) !== STAGE_GATHERING_MEATS) {
-      event.player.sendMessage("You have no reason to dip that in the cauldron.");
+      event.player.sendMessage("Nothing interesting happens.");
       event.handled = true;
       return;
     }
+    event.player.sendMessage(`You dip the ${MEAT_NAMES.get(event.itemId)} in the cauldron.`);
     event.player.getInventory().deleteNumber(event.itemId, 1);
     event.player.getInventory().adds(enchanted, 1);
-    event.player.sendMessage("You dip the raw meat into the Cauldron of Thunder.");
     event.handled = true;
   }
 
@@ -206,17 +247,19 @@ module.exports = function registerDruidicRitualQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 4,
     xpRewards: [{ skillId: Skill.HERBLORE.getIndex(), amount: 250, label: "Herblore" }],
-    otherRewards: ["Access to the Herblore skill"],
+    otherRewards: ["Access to the Herblore Skill"],
+    rewardText: ["4 Quest Points", "Access to the Herblore Skill", "250 Herblore XP"],
+    scrollItemId: SCROLL_ITEM_ID,
+    scrollItemPosition: [78, 128],
     buildJournal,
     onReward: grantReward,
   });
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onItemOnObject(handleItemOnCauldron, { noted: false });
   api.onPlayerLogin(handleLogin);
+
 };

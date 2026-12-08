@@ -16,9 +16,13 @@ manager.registerRootWidget(root, 0, 0, 800, 600);
 
 let nextUid = (161 << 16) | 0x8000;
 /** CC_DELETEALL then CC_CREATE + setters, as the script does each cycle. */
-function rebuild(text: string): void {
+function rebuild(text: string, extra: object = {}): void {
     // What the renderer wrote onto the drawn widgets isn't part of what the script built.
-    for (const drawnChild of root.children ?? []) if (drawnChild) drawnChild._absX = 10;
+    for (const drawnChild of root.children ?? []) if (drawnChild) {
+        drawnChild._absX = 10;
+        // The transmit pass stamps every widget it visits (WidgetTransmitProcessor).
+        drawnChild.lastTransmitCycle = nextUid;
+    }
     manager.beginChildRebuild(root);
     for (const child of root.children ?? []) if (child) manager.unregisterWidgetTree(child);
     root.children = null;
@@ -26,7 +30,7 @@ function rebuild(text: string): void {
     manager.invalidateWidgetRender(root);
     const child: any = {
         uid: nextUid++, id: root.uid, parentUid: root.uid, groupId: 161, type: 4, childIndex: 0,
-        rawX: 0, rawY: 0, rawWidth: 1, rawHeight: 1, isLayoutValid: false, text, textColor: 0xd8d8d8,
+        rawX: 0, rawY: 0, rawWidth: 1, rawHeight: 1, isLayoutValid: false, text, textColor: 0xd8d8d8, ...extra,
     };
     root.children = [child];
     manager.registerWidget(child);
@@ -46,10 +50,18 @@ rebuild("Walk here");
 assert.equal(drawn(), true, "the first build draws");
 rebuild("Walk here");
 assert.equal(drawn(), false, "an identical rebuild leaves the UI as it was");
+assert.equal(root.children[0]._absX, 10, "and knows where it is on screen");
 rebuild("Walk here");
 assert.equal(drawn(), false);
 rebuild("Attack Man");
 assert.equal(drawn(), true, "new hover text redraws");
+assert.equal(root.children[0]._absX, undefined, "a changed one is measured when it draws");
+
+// Deleting a clickable child drops its click target; only drawing registers the new one's.
+rebuild("Cook's Assistant", { actions: ["Read journal:"] });
+drawn();
+rebuild("Cook's Assistant", { actions: ["Read journal:"] });
+assert.equal(drawn(), true, "an identical rebuild of a clickable child redraws after a transmit pass");
 
 // Deleting the children without recreating them is a change too.
 manager.beginChildRebuild(root);

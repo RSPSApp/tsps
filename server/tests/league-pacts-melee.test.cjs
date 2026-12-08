@@ -605,6 +605,38 @@ test("Thorns: with a shield, an NPC's attack takes 3 per hitsplat, also on 0; tw
   assert.deepEqual(attacker.damage, [4, 2]);
 });
 
+test("Thorns leaves a task-only monster alone off task, with no XP (rsprox 237/04091, 237/04092, 237/04066); ours: a reflected hit still lands", (t) => {
+  const player = character("pact-thorns-off-task", { pacts: {
+    [effect("thorns_damage")]: 1, [effect("thorns_double_hit")]: 1, [effect("shield_reflect")]: 1, [effect("melee_distance_healing_chance")]: 1,
+  } });
+  shield(player, ITEMS.runeKiteshield);
+  let xp = 0;
+  player.getSkillManager().addExperience = (_skill, amount) => { xp += amount; };
+  let offTask = true;
+  custom["slayer:task-only"] = [(request) => { request.refused = offTask; }];
+  t.after(() => delete custom["slayer:task-only"]);
+  const attacker = giant();
+  const attack = () => {
+    randoms([], 0);
+    hooks.onCombatHitResolved({ attacker, target: player, hit: landed(core.CombatType.MELEE, [splat(0)]) });
+  };
+  const reflect = () => {
+    randoms([], 0);
+    const hit = Object.assign(landed(core.CombatType.MELEE, [splat(12)]), { getAttacker: () => attacker, updateTotalDamage() {} });
+    hooks.onPlayerHitModify({ player, hit });
+  };
+  attack();
+  assert.deepEqual(attacker.damage, []);
+  assert.equal(xp, 0);
+  assert.deepEqual(heals(), []);
+  reflect();
+  assert.deepEqual(attacker.damage, [12]);
+  offTask = false;
+  attack();
+  assert.deepEqual(attacker.damage, [12, 3, 1], "on task Thorns lands");
+  assert.ok(xp > 0);
+});
+
 test("Thorns pays the current melee style's XP; Attack off a melee weapon or autocasting (rsprox captures)", () => {
   const xp = (player) => {
     const gained = {};

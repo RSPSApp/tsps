@@ -386,6 +386,7 @@ function catchImpling(player, npc, npcId, def) {
     player.sendMessage("The creature slips away."); return;
   }
   if (!exchange(player, inputs, outputs)) return;
+  if (!jarred) receivedRewards(player, def, outputs);
   player.getPacketSender().sendSound(IMPLING_CATCH_SOUND, 1, 0);
   // Spam in every recording: the jar line 395 times, the loot line 7.
   player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, jarred ? JAR_MESSAGE : LOOT_MESSAGE);
@@ -552,6 +553,11 @@ function rewards(player, def) {
   return result;
 }
 
+/** Receipt events follow the successful exchange, including unjarred catches. */
+function receivedRewards(player, def, result) {
+  for (const [itemId] of result) H.api.emitCustomEvent("hunter:impling-reward", { player, impling: def.key, itemId });
+}
+
 function loot(event) {
   const def = H.data.implings.find(c => c.jar === event.itemId);
   if (!def) return false;
@@ -567,8 +573,11 @@ function loot(event) {
     if (jar.kept) result.push([H.core.ItemIdentifiers.IMPLING_JAR, 1]);
     pending.set(event.itemId, result);
   }
-  if (exchange(event.player, [[event.itemId, 1]], pending.get(event.itemId))) pending.delete(event.itemId);
-  else event.player.getInventory().full();
+  const result = pending.get(event.itemId);
+  if (exchange(event.player, [[event.itemId, 1]], result)) {
+    pending.delete(event.itemId);
+    receivedRewards(event.player, def, result);
+  } else event.player.getInventory().full();
   return true;
 }
 

@@ -40,7 +40,9 @@ class Fight {
     this.player = session.player;
     this.boss = boss;
     this.awakened = session.awakened;
-    this.stats = Common.data.boss[this.awakened ? "awakened" : "normal"];
+    // Desert Treasure II's own kill (12224) runs this fight with the quest's levels.
+    this.quest = !!session.quest;
+    this.stats = Common.data.boss[this.quest ? "quest" : this.awakened ? "awakened" : "normal"];
     // Wiki: the awakened encounter is immune to stat drains.
     boss.setStatDrainImmune?.(this.awakened);
     this.tick = 0;
@@ -252,7 +254,7 @@ class Fight {
     this.hudShown = true;
     this.shownHp = this.boss.getHitpoints();
     Common.api.emitCustomEvent("boss-hud:show", {
-      player: this.player, npcId: Common.data.npcs.boss, current: this.shownHp, maximum: this.boss.getMaxHitpoints(),
+      player: this.player, npcId: Common.data.npcs[this.quest ? "questBoss" : "boss"], current: this.shownHp, maximum: this.boss.getMaxHitpoints(),
     });
   }
 
@@ -280,6 +282,20 @@ class Fight {
     const { player, session } = this;
     const ticks = Common.core.World.getProcessCycle() - this.startCycle;
     const awakened = this.awakened;
+    if (this.quest) {
+      // rsprox 1703 [3759]: the quest kill counts, with no fight duration; the quest takes it from here.
+      const own = Common.count(player, Common.KILLS_ATTRIBUTE) + 1;
+      const total = CombatAchievements.killed(player, own, (kills) => sendBossKillCount(player, kill.message.replace("%d", kills)));
+      player.setAttribute(Common.KILLS_ATTRIBUTE, Math.max(own, total ?? 0));
+      if (total == null) player.getPacketSender().sendConfig(kill.killCountVarp, own);
+      session.setExit(false);
+      Common.later(Common.data.barrier.fallTicks, () => Barrier.fall(session));
+      Common.later(boss.hudHideTicks - boss.killTicks, () => {
+        if (session.fight === this && !session.ended) this.hideHud();
+      });
+      Common.api.emitCustomEvent("vardorvis:quest-killed", { player, npc: this.boss, session });
+      return;
+    }
     if (awakened) {
       const kills = Common.count(player, Common.AWAKENED_KILLS_ATTRIBUTE) + 1;
       player.setAttribute(Common.AWAKENED_KILLS_ATTRIBUTE, kills);
@@ -339,9 +355,9 @@ class Fight {
 function spawnBoss(session) {
   if (session.ended) return;
   const { npcs, boss } = Common.data;
-  const npc = session.spawn(npcs.boss, boss.tile, boss.face);
+  const npc = session.spawn(session.quest ? npcs.questBoss : npcs.boss, boss.tile, boss.face);
   if (!npc) return;
-  const stats = boss[session.awakened ? "awakened" : "normal"];
+  const stats = boss[session.quest ? "quest" : session.awakened ? "awakened" : "normal"];
   npc.setMaxHitpoints(stats.hitpoints);
   npc.setHitpoints(stats.hitpoints);
   npc.setMovementSteps(2);
@@ -450,6 +466,7 @@ function attachFight(api) {
   api.persistAttribute(Common.BEST_TICKS_ATTRIBUTE, 0);
   api.persistAttribute(Common.AWAKENED_BEST_TICKS_ATTRIBUTE, 0);
   api.registerNpcCombatMethodProvider(Common.data.npcs.boss, combatClass());
+  api.registerNpcCombatMethodProvider(Common.data.npcs.questBoss, combatClass());
   api.onCombatHitResolved(hitResolved);
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcDeath(onDeath);

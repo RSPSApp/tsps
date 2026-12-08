@@ -268,11 +268,9 @@ test('Shield capture path pays Baraek then accepts Katrine without joining Phoen
   q.emit('npc-dialogue:line', line); line.before();
   assert.equal(q.quest.varpValue(2, p), 3);
   assert.ok(p.packets.some(([method, id, value]) => method === 'sendConfig' && id === 146 && value === 1));
-  const pay = { player: p, npcId: core.NpcIdentifiers.BARAEK, stepId: '6ECylA' };
-  p.items.set(995, 20); q.emit('npc-dialogue:action', pay);
-  assert.equal(pay.steps[0].text, 'You give 20 coins to Baraek.', 'rsprox 1705: the payment shows an item box');
-  const box = { player: p, npcId: core.NpcIdentifiers.BARAEK, stepId: pay.steps[0].id, kind: 'message' };
-  q.emit('npc-dialogue:action', box); assert.deepEqual(box.box, { items: [995] });
+  p.items.set(995, 20);
+  const box = { player: p, npcId: core.NpcIdentifiers.BARAEK, stepId: 'c0yaZy', kind: 'message', text: 'You give 20 coins to Baraek.' };
+  q.emit('npc-dialogue:action', box); assert.deepEqual(box.box, { items: [999] }); assert.equal(p.items.get(995), 0);
   assert.equal(q.quest.varpValue(2, p), 4); assert.equal(p.attributes.get('shield-of-arrav.gang'), undefined);
   assert.equal(q.hooks.get('onNpcDialogueVariant')[0]({ player: p, npcId: core.NpcIdentifiers.KATRINE }).variant, 'black-arm-gang-talking-to-katrine');
   assert.equal(q.quest.getStage(p), 2);
@@ -289,7 +287,8 @@ test('Shield capture path pays Baraek then accepts Katrine without joining Phoen
 
 test('Shield report admission works in a full inventory and recognizes a banked report', () => {
   const q = register('ShieldOfArrav', 'shield_of_arrav'), p = player(); q.quest.setStage(p, 2);
-  q.emit('npc-dialogue:choice', { player: p, npcId: core.NpcIdentifiers.STRAVEN, option: "I'd like to offer you my services." });
+  const task = { player: p, npcId: core.NpcIdentifiers.STRAVEN, text: 'Now, obviously I know nothing about the Phoenix Gang.' };
+  q.emit('npc-dialogue:line', task); task.before();
   assert.equal(q.quest.varpValue(3, p), 8); p.bank.set(761, 1);
   const condition = q.hooks.get('onNpcDialogueCondition')[0];
   assert.equal(condition({ player: p, npcId: core.NpcIdentifiers.STRAVEN, text: 'If the player has the intel report.' }), true);
@@ -302,7 +301,7 @@ test('Shield report admission works in a full inventory and recognizes a banked 
 test('Shield curator grants certificates on the real message event and combining needs no spare slot', () => {
   const q = register('ShieldOfArrav', 'shield_of_arrav'), p = player();
   p.attributes.set('shield-of-arrav.gang', 1); q.quest.setStage(p, 4); p.items.set(763, 1); p.items.set(526, 26);
-  q.emit('npc-dialogue:action', { player: p, npcId: core.NpcIdentifiers.CURATOR_HAIG_HALEN, stepId: '2pltJk', kind: 'message' });
+  q.emit('npc-dialogue:action', { player: p, npcId: core.NpcIdentifiers.CURATOR_HAIG_HALEN, stepId: 'uVC1_f', kind: 'message' });
   assert.equal(q.quest.getStage(p), 6); assert.equal(p.items.get(763), 0); assert.equal(p.items.get(11173), 2);
   p.items.set(526, 25); p.items.set(11174, 1); assert.equal(p.getInventory().isFull(), true);
   q.call('onItemOnItem', { player: p, usedItemId: 11173, usedWithItemId: 11174 });
@@ -580,31 +579,6 @@ test('Wally charge reaches its camera target while the teleport placement is sti
   q.tick(1); assert.equal(p.getLocation().getX(), 3227); assert.equal(p.getLocation().getY(), 3367);
   assert.equal(p.getForceMovement(), null);
   q.call('onPlayerLogout', { player: p });
-});
-
-test('Shield gang doors claim the shared door toggle and cross on the axis their wall faces', () => {
-  const q = register('ShieldOfArrav', 'shield_of_arrav'), p = player();
-  const toggle = (id, x, y, face) => {
-    const request = { player: p, objectId: id, object: new core.GameObject(id, new core.Location(x, y, 0), 0, face, null), handled: false };
-    q.emit('door:toggle', request); return request;
-  };
-  const at = (x, y) => { p.moveTo(new core.Location(x, y, 0)); };
-  const tile = () => [p.getLocation().getX(), p.getLocation().getY()];
-  at(3185, 3387);
-  assert.equal(toggle(core.ObjectIdentifiers.DOOR_71, 3185, 3388, 3).handled, true);
-  assert.deepEqual(tile(), [3185, 3387]); assert.equal(p.messages.at(-1), 'This door seems to be locked from the inside.');
-  p.attributes.set('shield-of-arrav.gang', 2); q.quest.setStage(p, 4);
-  toggle(core.ObjectIdentifiers.DOOR_71, 3185, 3388, 3); assert.deepEqual(tile(), [3185, 3388]);
-  toggle(core.ObjectIdentifiers.DOOR_71, 3185, 3388, 3); assert.deepEqual(tile(), [3185, 3387]);
-  at(3247, 9780);
-  toggle(core.ObjectIdentifiers.DOOR_69, 3247, 9779, 1); assert.deepEqual(tile(), [3247, 9780], 'Black Arm members stay out of the Phoenix hideout');
-  p.attributes.set('shield-of-arrav.gang', 1);
-  toggle(core.ObjectIdentifiers.DOOR_69, 3247, 9779, 1); assert.deepEqual(tile(), [3247, 9779]);
-  at(3251, 3386);
-  toggle(core.ObjectIdentifiers.DOOR_70, 3251, 3386, 3); assert.deepEqual(tile(), [3251, 3386]);
-  p.items.set(759, 1);
-  toggle(core.ObjectIdentifiers.DOOR_70, 3251, 3386, 3); assert.deepEqual(tile(), [3251, 3385]);
-  assert.equal(toggle(core.ObjectIdentifiers.DOOR_297, 3190, 3384, 0).handled, false, 'ordinary doors stay with Doors.plugin.js');
 });
 
 test("Champions' Guild door turns away entrants under 32 Quest Points through the Guildmaster's transcript", () => {

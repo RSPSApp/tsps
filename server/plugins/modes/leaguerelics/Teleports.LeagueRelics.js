@@ -12,7 +12,7 @@
  * refused, and struck through on the menus, with that content's message.
  */
 const Common = require("./Common.LeagueRelics");
-const { startHomeTeleport, castOf } = require("../../combat/HomeTeleportSequence");
+const { startItemTeleport, castOf } = require("../../combat/HomeTeleportSequence");
 
 /** Four destinations a page and "More...", as the jewellery's own menus. */
 const PAGE_SIZE = 5;
@@ -152,7 +152,7 @@ function go(player, key, destination, { wildernessLevel = ANY_WILDERNESS_LEVEL, 
   TeleportHandler.confirm(player, location, () => {
     onStart?.();
     if (definition?.sound != null) player.getPacketSender().sendSoundEffect(definition.sound, 1, 0);
-    if (definition) startHomeTeleport(Common.core, player, location, arrived, castOf(definition));
+    if (definition) startItemTeleport(Common.core, player, location, arrived, castOf(definition));
     else TeleportHandler.teleport(player, location, TeleportType.NORMAL, false, arrived);
   }, limit, { item });
   return true;
@@ -161,7 +161,7 @@ function go(player, key, destination, { wildernessLevel = ANY_WILDERNESS_LEVEL, 
 /**
  * An item's own cast from its data ({ tick, landTick, animation, graphic, sound, synths }, seq and
  * spotanim by gameval name): the animation and graphic on `tick`, with its `synths` ([{ id, delay }],
- * the caster's own sounds, as live sends them with the cast), locked from it, the move on
+ * the caster's own sounds, as live sends them with the cast), the move on
  * `landTick`; its `sound` (a synth) as it starts.
  */
 function itemCast(spec) {

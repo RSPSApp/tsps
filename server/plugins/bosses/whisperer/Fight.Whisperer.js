@@ -541,6 +541,8 @@ function onDeath({ npc }) {
   if (!announced) announce(count);
   player.setAttribute(Common.KILLS_ATTRIBUTE, count);
   player.getPacketSender().sendConfig(Common.data.killCountVarp, count);
+  if (fight.session.quest)
+    return wonQuest(fight);
   const best = Number(player.getAttribute(Common.BEST_ATTRIBUTE)) || 0;
   if (!best || ticks < best)
     player.setAttribute(Common.BEST_ATTRIBUTE, ticks);
@@ -551,6 +553,21 @@ function onDeath({ npc }) {
   player.sendMessage(`Fight duration: <col=ff0000>${duration(ticks)}</col>${!best || ticks < best ? ' (new personal best)' : `. Personal best: ${duration(best)}`}`);
   Rewards.complete(fight);
   leaveArenaOpen(fight);
+}
+/**
+ * Desert Treasure II's kill (rsprox 1703, 16251): the kill count and the drop, then the chapter's entrails at the
+ * boss's material death tile. No duration or personal best, and the Odd Figure does not come back: a tick later
+ * the player is out of the fight where they stand.
+ */
+function wonQuest(fight) {
+  const { player, boss } = fight;
+  const at = boss.getLocation(), offset = Common.data.site.realmOffset;
+  const x = at.getX() < Common.data.site.arena[0] ? at.getX() + offset : at.getX();
+  Common.api.emitCustomEvent('whisperer:quest-kill', { player, x, y: at.getY(), z: 0 });
+  Common.later(1, () => {
+    if (!fight.session.ended)
+      fight.session.area.leave(player, false);
+  });
 }
 /** Its own kill count and Combat Achievement; the normal count and records stay put. */
 function wonAwakened(fight) {
@@ -606,4 +623,4 @@ function attach(api) {
   api.onCombatHitRoll(bindingCounter);
   api.onCustomEvent('npc-drops:context', dropContext);
 }
-module.exports = { Fight, beforeDeath, modifyHit, dropContext, bindingCounter, attach };
+module.exports = { Fight, beforeDeath, onDeath, modifyHit, dropContext, bindingCounter, attach };

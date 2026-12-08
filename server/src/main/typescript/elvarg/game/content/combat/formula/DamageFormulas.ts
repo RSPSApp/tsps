@@ -119,6 +119,8 @@ export class DamageFormulas {
     }
 
     private static meleeStrengthPrayerPercent(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "strength");
+        if (ruinous !== 100) return ruinous;
         if (PrayerHandler.isActivated(player, PrayerHandler.BURST_OF_STRENGTH)) {
             return 105;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.SUPERHUMAN_STRENGTH)) {
@@ -136,6 +138,8 @@ export class DamageFormulas {
     }
 
     private static rangedStrengthPrayerPercent(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "rangedStrength");
+        if (ruinous !== 100) return ruinous;
         if (PrayerHandler.isActivated(player, PrayerHandler.SHARP_EYE)) {
             return 105;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.HAWK_EYE)) {
@@ -409,6 +413,8 @@ export class DamageFormulas {
     }
 
     private static magicDamagePrayerPermille(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "magicDamage");
+        if (ruinous !== 0) return ruinous;
         if (PrayerHandler.isActivated(player, PrayerHandler.AUGURY)) {
             return 40;
         }

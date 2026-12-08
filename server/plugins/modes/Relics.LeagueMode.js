@@ -77,6 +77,7 @@ module.exports = {
     require("./leaguerelics/SoulHarvest.LeagueRelics")(api);
     require("./leaguerelics/EternalSustenance.LeagueRelics")(api);
     require("./leaguerelics/CullingSpree.LeagueRelics")(api);
+    require("./leaguerelics/RuinousPowers.LeagueRelics")(api);
     require("./leaguerelics/FlowState.LeagueRelics")(api);
     require("./leaguerelics/FlaskOfFervour.LeagueRelics")(api);
     require("./leaguerelics/Transmute.LeagueRelics")(api);

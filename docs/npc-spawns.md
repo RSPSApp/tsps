@@ -334,3 +334,16 @@ The current [Wiki page](https://oldschool.runescape.wiki/w/Buffalo_(Outer_Fortis
 still pins1661,3061. No universal Wiki-marker-to-NPC-anchor conversion is inferred. The size-2
 NPC's former footprint overlaps a solid crate on the current map; the new row leaves map collision
 unchanged. The focused real-loader/map regression is in `server/tests/npc-spawn-lifecycle.test.cjs`.
+
+
+## Ikniu (#7457, item 1)
+
+Ikniu (14380) keeps his existing Wiki tile at1675,3175,0 with an explicit wander radius of0.
+The current revision242 cache uses `vmq4_ikniu_idle` (12304) for both idle and walking, with no
+separate back/left/right/run/crawl sequence. Allowing the loader's default radius5 therefore
+moves him while playing his idle pose, matching the reported sliding. This is a specific
+stationary spawn correction, not a replacement walk animation or a global movement rule.
+
+`server/tests/npc-spawn-lifecycle.test.cjs` loads the actual row on its current map and forces
+200 ordinary wander rolls, checking that he queues no steps and remains on his home tile.
+This addresses only item1 of #7457; the other four animation/movement reports remain open.

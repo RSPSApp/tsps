@@ -290,12 +290,13 @@ test("WebGPU HD uploads its static fog range, then applies the Distant World ran
     };
     const options = { anisotropicFilteringLevel: 1, shadowMode: "OFF", daylightCycle: "off",
         surfaceFog: true, fogDepthMode: "USER_DEFINED", fogDepth: 6, drawDistance: 25,
-        tiledLighting: "DISABLED", dynamicLights: "FEW", textureResolution: 256 };
+        tiledLighting: "DISABLED", dynamicLights: "FEW", textureResolution: 256,
+        playerLight: false, playerLightStrength: 150, playerLightRange: 10, playerLightFadeStart: 25 };
     const gpu = { drawDistance: 90, autoFogDepth: false, autoFogDepthFactor: 0.85, fogDepth: 24 };
     let scenery: unknown;
     let scriptedSkybox = false;
     const renderer = {
-        osrsClient: { renderDistance: 25, clientPlugins: { gpuSettings: () => gpu, realWeather: () => undefined, hdEnabled: () => true,
+        osrsClient: { isLoggedIn: () => true, renderDistance: 25, clientPlugins: { gpuSettings: () => gpu, realWeather: () => undefined, hdEnabled: () => true,
             hdSettings: () => options, scenerySettings: () => scenery },
             camera: { viewMatrix: mat4.create() } },
         playerPosUni: [3222, 3218], getPlayerRawPlane: () => 0, getRoofPlaneLimit: () => 3,
@@ -307,6 +308,13 @@ test("WebGPU HD uploads its static fog range, then applies the Distant World ran
     const extension = createHdWebGPUExtension(() => true, () => options, { device, textureIdIndexMap: new Map() });
     extension.prepareActorVisibility(renderer);
     assert.deepEqual(Array.from(uploaded.slice(48, 51)), [20, 25, 15]);
+    assert.deepEqual(Array.from(uploaded.slice(-8)), [0, 0, 0, 0, 0, 0, 0, 0]);
+    options.playerLight = true;
+    extension.prepareActorVisibility(renderer);
+    assert.deepEqual(Array.from(uploaded.slice(-8)), [3222, -2.25, 3218, 10, 1.5, 0.25, 0, 0]);
+    options.playerLight = false;
+    extension.prepareActorVisibility(renderer);
+    assert.deepEqual(Array.from(uploaded.slice(-8)), [0, 0, 0, 0, 0, 0, 0, 0]);
     scenery = { drawDistance: 80, detailDistance: 48, fog: { mode: "relative", fadeFraction: 0.5, endFraction: 0.8 } };
     extension.prepareActorVisibility(renderer);
     assert.deepEqual(Array.from(uploaded.slice(48, 51)), [32, 64, 0]);

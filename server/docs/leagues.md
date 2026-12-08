@@ -2557,6 +2557,8 @@ producer checks, not a rendered-client or retail playthrough of all four reports
   hitpoints) - and completing it emits `tzhaar-ket-rak:challenge-completed` number 8.
 - **Awakened Whisperer** (overlay): the Whispered combat achievement; an awakener's orb at the Odd
   Figure now starts the awakened fight.
+- **Awakened Leviathan** (overlay): the Leviathan Sleeper combat achievement; an awakener's orb at his
+  handholds now starts the awakened fight.
 - **Awakened Duke Sucellus** (overlay): the Duke Sucellus Sleeper combat achievement; an awakener's orb at
   the asylum gate now starts the awakened fight.
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.

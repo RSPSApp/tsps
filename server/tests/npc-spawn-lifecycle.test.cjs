@@ -725,3 +725,29 @@ test("7294 Outer Fortis buffalo loads on its clear captured footprint and remain
   }
   assert.equal(buffalo.getMovementCoordinator().getRadius(), 0);
 });
+
+// #7457 item 1: this cache gives Ikniu the same idle sequence for walking, so wandering slides him.
+test("7457 Ikniu's authored idle-only spawn does not queue or walk random steps", t => {
+  const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === 14380);
+  const definition = CacheDefinitions.getNpc(row.id);
+  assert.equal(definition.idleSeqId, 12304);
+  assert.equal(CacheDefinitions.getSeqName(definition.idleSeqId), "vmq4_ikniu_idle");
+  assert.equal(definition.walkSeqId, definition.idleSeqId, "the current cache has no distinct walking pose");
+  spawnFile([row]);
+  const [ikniu] = live(row.id);
+  assert.ok(ikniu, "the actual authored row is activated by the real loader");
+  const home = ikniu.getLocation().clone();
+  RegionManager.loadMapFiles(home.getX(), home.getY());
+  assert.deepEqual([home.getX(), home.getY(), home.getZ()], [1675, 3175, 0], "the spawn tile is retained");
+  assert.equal(RegionManager.blocked(home, null), true, "the existing authored home/map collision is retained");
+  t.mock.method(World, "isLocationActive", () => true);
+  t.mock.method(Math, "random", () => 0.1); // a wander roll and nonzero offset if the default radius returns
+  for (let i = 0; i < 200; i++) {
+    ikniu.getMovementCoordinator().process();
+    assert.equal(ikniu.getMovementQueue().hasPendingWork(), false, "stationary Ikniu queues no wander steps");
+    ikniu.getMovementQueue().beginCycle();
+    ikniu.getMovementQueue().process();
+    assert.ok(ikniu.getLocation().equals(home), "idle-only Ikniu stays on his own natural tile");
+  }
+  assert.equal(ikniu.getMovementCoordinator().getRadius(), 0);
+});

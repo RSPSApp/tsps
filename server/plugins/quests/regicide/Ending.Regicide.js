@@ -20,6 +20,7 @@
 const MESSENGER = 3439;
 const MESSENGER_FROM = 3;
 const MESSENGER_SPEAKS = 4;
+const MESSENGER_RETRY = 50;
 const ROAD = Object.freeze({ minX: 2580, maxX: 2600, minY: 3290, maxY: 3305, levels: [0] });
 const ARIANWYN_BEHIND = 3;
 const ARIANWYN_SPEAKS = 4;
@@ -60,6 +61,12 @@ function register(api, common, talk) {
   function sendMessenger(player) {
     if (!player || player.isPlayerBot?.() === true || messengers.has(player)) return;
     if (stage(player) !== STAGE.NOT_STARTED || !undergroundPassDone(player)) return;
+    // Wiki (Regicide, Changes, 8 December 2016): he no longer comes to some places. Which ones isn't listed; ours
+    // are instances, the Wilderness and combat, checked again every MESSENGER_RETRY ticks until the player is clear.
+    if (player.getPrivateArea?.() || (player.getWildernessLevel?.() ?? 0) > 0 || player.getCombat?.()?.getAttacker?.() != null) {
+      common.later(player, MESSENGER_RETRY, () => sendMessenger(player));
+      return;
+    }
     const at = player.getLocation();
     const npc = api.spawnNpc({ id: MESSENGER, x: at.getX() + MESSENGER_FROM, y: at.getY(), z: at.getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
     if (!npc) return;

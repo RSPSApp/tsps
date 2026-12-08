@@ -79,13 +79,24 @@ by osrsreboxed-db#198.
 - The temple-door exit from the Well of Voyage copy, mirrored from the entry.
 - The catapult guard's camp talk before stage 11, and the rabbit taken only at stage 11.
 - The quest journal shows only its start and completion pages, as Underground Pass does.
+- Talk-to on the ambush's elves at stage 2, after a closed chat: their part of the scene plays again.
+- A logout while the bribed guard is away gives the rabbit back; he is at his post on login.
+- Where the King's Messenger won't come: instances, the Wilderness and combat. The Wiki's Changes (8 December
+  2016) say some places were excluded without naming them.
 
 ## Findings
 
 - **fixed** The Iban's temple doors led to the old temple after Underground Pass, so the Well of Voyage was
   unreachable.
 - **fixed** Iorwerth kept the player's crystal pendant. Live takes it at t2198.
-- **open** A relog with Arianwyn's letter open replays her talk. The stage stays 13 and the quest still finishes.
+- **open** A relog with Arianwyn's letter open replays her talk. The stage stays 13 until her talk ends.
+- **fixed** (self-review) At stage 2 the ambush's elves fell through to later quests' pages: Essyllt's moved the
+  player to Lletya.
+- **fixed** (self-review) Lathas finished the quest at stage 13. The Wiki (Trivia) has him too busy before Arianwyn.
+- **fixed** (self-review) 56 Agility was required to start, and to leave through the dense forest. The Wiki needs it
+  for neither.
+- **fixed** (self-review) The naphtha now goes in the empty barrel's slot (t2804). The temple door shows its open loc
+  and sound (t976-t977).
 
 ## Runs
 

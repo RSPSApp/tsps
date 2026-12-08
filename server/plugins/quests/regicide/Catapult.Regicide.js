@@ -208,8 +208,9 @@ function register(api, common, talk) {
   api.onObjectInteraction(tentDoor);
   api.onCustomEvent("regicide:guard-bribed", bribed);
   api.onPlayerLogout(({ player }) => {
-    // The rabbit is taken on the line; its flag follows two ticks later (t4406-t4408), so a logout between keeps it paid.
-    if (away.delete(player) && !common.flag(player, "GIVEN_RABBIT")) common.setFlag(player, "GIVEN_RABBIT");
+    // The guard is back on login (Common.login clears regicide_given_rabbit), so a logout while he is away and before
+    // the shot hands the rabbit back to be given again. Ours: no capture of a relog in that window.
+    if (away.delete(player) && stage(player) === STAGE.BOOK) common.give(player, ITEM.COOKED_RABBIT);
     settleShot(player);
   });
 

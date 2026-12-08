@@ -61,13 +61,16 @@ test("the cave exit: out to Isafdar at (2312,3216) behind the fade, and Idris co
   assert.equal(h.shown(f)?.text, "Halt human! What are you doing here?");
 });
 
-test("the dense forest: a 3-tile squeeze at stage 8, refused before and below 56 Agility (t1676-t1684)", async (t) => {
+test("the dense forest: a 3-tile squeeze at stage 8, refused before, and below 56 Agility on the way in only (t1676-t1684)", async (t) => {
   const early = actor(t, [2240, 3149, 0], { stage: 7 });
   await click(early, 3939, 2238, 3148);
   assert.deepEqual(tile(early).slice(0, 2), [2240, 3149], "not before the tracker's tip");
   const weak = actor(t, [2240, 3149, 0], { agility: 50 });
   await click(weak, 3939, 2238, 3148);
   assert.deepEqual(tile(weak).slice(0, 2), [2240, 3149]);
+  const back = actor(t, [2237, 3149, 0], { agility: 50 });
+  await click(back, 3939, 2238, 3148);
+  assert.deepEqual(tile(back).slice(0, 2), [2240, 3149], "Wiki: not needed to go back the other way");
   const f = actor(t, [2240, 3149, 0]);
   await click(f, 3939, 2238, 3148);
   assert.deepEqual(tile(f), [2237, 3149, 0], "t1684");
@@ -153,8 +156,13 @@ test("both ways over the logs and the Meilyr thicket (the placements the old plu
 
 test("Iban's temple doors lead to the Well of Voyage copy once Regicide is under way, and back out (t974-t979)", async (t) => {
   const f = actor(t, [2144, 4648, 1], { stage: 2 });
+  const sent = [];
+  const sender = f.player.getPacketSender();
+  const sendObject = sender.sendObject.bind(sender);
+  t.mock.method(sender, "sendObject", (object) => { sent.push([object.getId(), object.getLocation().getX(), f.tick]); return sendObject(object); });
   await click(f, 3333, 2143, 4648, 6);
   assert.deepEqual(tile(f), [2014, 4712, 1]);
+  assert.deepEqual(sent[0]?.slice(0, 2), [3335, 2143], "t977: upass_templedoor_open_right with the message");
   assert.deepEqual(texts(f), ["You pull open the large doors...", "...and enter the temple."]);
   await click(f, 3333, 2015, 4712, 6);
   assert.deepEqual(tile(f), [2144, 4648, 1]);
@@ -162,11 +170,9 @@ test("Iban's temple doors lead to the Well of Voyage copy once Regicide is under
 
 test("walking onto the leaves instead of jumping drops the player in the pit; the hand holds bring them back (Wiki)", async (t) => {
   const f = actor(t, [2209, 3205, 0]);
-  h.PM.emitPlayerProcess({ player: f.player });
   await h.dispatch(f, { type: "move", worldX: 2209, worldY: 3203, modifierFlags: 0, run: false });
   for (let i = 0; i < 10 && tile(f)[1] !== 9657; i++) {
     h.tick(f);
-    h.PM.emitPlayerProcess({ player: f.player }); // World.process does this each tick; the harness does not
     f.player.getCombat().getHitQueue().process(core.World.processCycle);
   }
   assert.deepEqual(tile(f), [2314, 9657, 0]);

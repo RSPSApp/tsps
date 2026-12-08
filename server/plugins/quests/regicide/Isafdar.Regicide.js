@@ -157,10 +157,10 @@ function register(api, common, talk) {
   }
 
   /** t1087: two tiles north-east of the player, walking up to the tile north of them; he speaks two ticks on. */
-  function meetIdris(player) {
+  function meetIdris(player, anywhere = false) {
     if (player.isPlayerBot?.() === true || stage(player) !== STAGE.STARTED || elves.has(player)) return;
     const at = player.getLocation();
-    if (!inExitArea(at)) return;
+    if (!anywhere && !inExitArea(at)) return;
     const idris = spawn(player, NPC.IDRIS, [at.getX() + 2, at.getY() + 2, 0]);
     if (!idris) return;
     elves.set(player, { idris });
@@ -179,6 +179,29 @@ function register(api, common, talk) {
     // Heights 163 -> 146 in the capture; the packet carries them in quarters.
     new Projectile(from.getLocation(), target.getLocation(), target, SPOT.GLOW_TRAVEL, 41, endCycle, 41, 37, null)
       .withAngle(15).withProgress(11).sendProjectile();
+  }
+
+  /**
+   * Talk-to on one of the ambush's elves at stage 2 (raised by Talk). A closed chat leaves the scene where it stood:
+   * Idris still up replays his challenge, the scouts after his death replay their part; with no scene left it starts
+   * again around the player. Ours: live has no recorded Talk-to here (the elves have the Wiki's lines only in the scene).
+   */
+  function elvesTalk({ player, npc }) {
+    const out = elves.get(player);
+    if (out?.idris) {
+      talk.play(player, NPC.IDRIS, talk.V.ELVES, out.idris);
+      return;
+    }
+    if (out?.morvran || out?.essyllt) {
+      talk.play(player, NPC.MORVRAN, talk.V.ELVES, out.morvran ?? out.essyllt, (list) => {
+        const index = list.findIndex((step) => step.id === talk.STEP.IDRIS_KILLED);
+        return index >= 0 ? list.slice(index + 1) : list;
+      });
+      return;
+    }
+    removeElves(player);
+    meetIdris(player, true);
+    if (!elves.has(player)) talk.play(player, NPC.IDRIS, talk.V.ELVES, npc);
   }
 
   /** t1095-t1100, raised by Talk when Idris's second line is continued. */
@@ -245,7 +268,6 @@ function register(api, common, talk) {
     const { player, objectId, location } = event;
     const s = stage(player);
     if (s < STAGE.FOREST) return common.message(player, "You can see no way to get past this.");
-    if (agility(player) < 56) return common.message(player, "You need an Agility level of 56 to get through this.");
     const crossing = CROSSING[objectId];
     const definition = event.definition ?? event.object?.getDefinition?.();
     const face = event.object?.getFace?.() ?? 0;
@@ -265,6 +287,11 @@ function register(api, common, talk) {
       const mid = location.x + Math.floor(width / 2);
       if (py < location.y) { start = [mid, location.y - 1]; end = [mid, location.y + height]; dir = "north"; }
       else { start = [mid, location.y + height]; end = [mid, location.y - 1]; dir = "south"; }
+    }
+    // Wiki (Regicide): 56 Agility to get through, "not needed to go back the other way". In is west along the
+    // first thickets and south through the camp's (t1676-t1692, t1835-t1877); out is east and north.
+    if ((dir === "west" || dir === "south") && agility(player) < 56) {
+      return common.message(player, "You need an Agility level of 56 to get through this.");
     }
     if (s === STAGE.GUARD && objectId === LOC.CROSS_OVER_CAMP[0]) common.advance(player, STAGE.CAMP);
     const onStart = px === start[0] && py === start[1];
@@ -392,18 +419,34 @@ function register(api, common, talk) {
    * then bring the player back to the tile they stepped on from.
    */
   const ISAFDAR = { minX: 2180, maxX: 2330, minY: 3130, maxY: 3260 };
-  const lastTile = new WeakMap();
-  function onLeaves(x, y, z) {
-    const objects = MapObjects?.mapObjects?.get?.(MapObjects.getHash(x, y, z)) ?? [];
-    return objects.some((object) => LOC.PITFALL.includes(object.getId?.()));
+  const leafZones = new Set();
+  /** Each leaf tile is its own one-tile zone (AGENTS.md rule 7: no hook for every player every tick). */
+  function zoneLeaves({ absX, absY }) {
+    if (absX + 63 < ISAFDAR.minX || absX > ISAFDAR.maxX || absY + 63 < ISAFDAR.minY || absY > ISAFDAR.maxY) return;
+    for (let x = Math.max(absX, ISAFDAR.minX); x <= Math.min(absX + 63, ISAFDAR.maxX); x++) {
+      for (let y = Math.max(absY, ISAFDAR.minY); y <= Math.min(absY + 63, ISAFDAR.maxY); y++) {
+        const key = `${x},${y}`;
+        if (leafZones.has(key)) continue;
+        const objects = MapObjects?.mapObjects?.get?.(MapObjects.getHash(x, y, 0)) ?? [];
+        if (!objects.some((object) => LOC.PITFALL.includes(object.getId?.()))) continue;
+        leafZones.add(key);
+        api.onZoneEnter({ minX: x, maxX: x, minY: y, maxY: y, levels: [0] }, walkedOntoLeaves);
+      }
+    }
   }
   function walkedOntoLeaves({ player }) {
-    const [x, y, z] = xy(player.getLocation());
-    if (z !== 0 || x < ISAFDAR.minX || x > ISAFDAR.maxX || y < ISAFDAR.minY || y > ISAFDAR.maxY) return;
-    if (!onLeaves(x, y, z)) { lastTile.set(player, [x, y, z]); return; }
     if (ObstacleRunner.isBusy?.(player) || player.isPlayerBot?.() === true) return;
+    // The tile stepped on from: back along this tick's last step.
+    const [x, y, z] = xy(player.getLocation());
+    const run = player.getRunningDirection?.();
+    const step = run && run.getX && (run.getX() || run.getY()) ? run : player.getWalkingDirection?.();
+    let back = null;
+    if (step?.getX && (step.getX() || step.getY())) {
+      back = [x - step.getX(), y - step.getY(), z];
+      for (let i = 0; i < 3 && leafZones.has(`${back[0]},${back[1]}`); i++) back = [back[0] - step.getX(), back[1] - step.getY(), z];
+    }
     player.getMovementQueue().reset();
-    fellFrom.set(player, lastTile.get(player) ?? TILE.EXIT_LANDING);
+    fellFrom.set(player, back ?? TILE.EXIT_LANDING);
     fall(player, null);
   }
 
@@ -620,8 +663,15 @@ function register(api, common, talk) {
   api.onNpcDeath(npcDeath);
   api.onPlayerLogin(login);
   api.onPlayerLogout(logout);
-  api.onPlayerProcess(walkedOntoLeaves);
+  api.onRegionLoaded(zoneLeaves);
   api.onCustomEvent("regicide:idris-attacked", idrisAttacked);
+  api.onCustomEvent("regicide:elves-talk", elvesTalk);
+  // A player who walked off before Idris came meets him on coming back (the well's delay starts it otherwise).
+  api.onZoneEnter({ ...EXIT_AREA, levels: [0] }, ({ player }) => {
+    if (stage(player) === STAGE.STARTED && common.flag(player, "DOWN_WELL") && !elves.has(player)) {
+      common.later(player, IDRIS_DELAY, () => meetIdris(player));
+    }
+  });
   api.onCustomEvent("regicide:elves-briefed", elvesBriefed);
 
   return { TILE, meetIdris, chance, pitBounds, elves, guards };

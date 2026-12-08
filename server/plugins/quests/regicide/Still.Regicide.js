@@ -178,8 +178,8 @@ function register(api, common, { random = Math.random } = {}) {
     still.total = 0;
     sendTotal(player, still);
     common.setFlag(player, "HAD_TAR", false);
-    common.give(player, ITEM.BARREL_NAPHTHA);
-    common.take(player, ITEM.BARREL);
+    // t2804: the naphtha takes the empty barrel's slot in one update.
+    if (!common.replaceInSlot(player, ITEM.BARREL, ITEM.BARREL_NAPHTHA)) common.give(player, ITEM.BARREL_NAPHTHA);
     common.sound(player, SOUND.pressure_off);
     common.itemBox(player, ITEM.BARREL_NAPHTHA, "You get a barrel of naphtha from the still.");
   }

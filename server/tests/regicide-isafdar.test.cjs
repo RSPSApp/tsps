@@ -59,6 +59,26 @@ test("Idris stops the player out of the cave, the rebels shoot him and brief the
   assert.deepEqual(f.messages.slice(from).map((m) => m.text), ["Nothing interesting happens."], "t1116");
 });
 
+test("a chat closed mid-ambush: Talk-to on a scout resumes the scene, never another quest's page", async (t) => {
+  const f = actor(t, "exit", { bits: 1 << 1 });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  for (let i = 0; i < 12 && !h.shown(f); i++) h.tick(f);
+  await h.continueLine(f);
+  await h.continueLine(f);
+  for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  assert.match(h.shown(f)?.text ?? "", /^Are you the human by the name of /);
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.tick(f);
+  const essyllt = near(f, 3415)[0];
+  await f.connection.dispatch([{ type: "npc_option", index: essyllt.getIndex(), clickType: 1 }]);
+  for (let i = 0; i < 8 && !h.shown(f); i++) h.tick(f);
+  assert.match(h.shown(f)?.text ?? "", /^Are you the human by the name of /, "the scouts' part again");
+  for (let i = 0; i < 4; i++) await h.continueLine(f);
+  assert.equal(h.stage(f), 3);
+  const [x, y] = tile(f);
+  assert.ok(x >= 2296 && x <= 2326 && y >= 3200 && y <= 3232, `still by the cave, not Eluned's Lletya teleport: ${x},${y}`);
+});
+
 async function stepOver(t, roll) {
   const f = actor(t, "wire", { stage: 8 });
   t.mock.method(Math, "random", () => roll);

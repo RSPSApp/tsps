@@ -76,6 +76,15 @@ test("the King's Messenger walks up after Underground Pass and hands over the Ki
   login(early);
   h.ticks(early, 12);
   assert.equal(h.shown(early), null, "not before Underground Pass");
+  const wild = actor(t, "road");
+  let level = 5;
+  t.mock.method(wild.player, "getWildernessLevel", () => level);
+  login(wild);
+  h.ticks(wild, 12);
+  assert.equal(h.shown(wild), null, "not in the Wilderness");
+  level = 0;
+  for (let i = 0; i < 60 && !h.shown(wild); i++) h.tick(wild);
+  assert.ok(h.shown(wild), "he comes once the player is out");
 });
 
 test("the King's message reads in the letter window (Wiki: Transcript:King's message)", async (t) => {
@@ -100,15 +109,22 @@ test("Lathas starts it on Yes, with the start message as the player's next line 
   assert.ok(heads(f).includes(9228), "if_setnpchead kinglathas");
 });
 
-test("without 56 Agility or 10 Crafting Lathas's Yes is refused and nothing starts (Wiki requirements)", async (t) => {
-  const f = actor(t, "lathas", { stage: 1, agility: 50, spawn: NPC.LATHAS });
+test("without 10 Crafting Lathas's Yes is refused; 56 Agility is not needed to start (Wiki requirements)", async (t) => {
+  const f = actor(t, "lathas", { stage: 1, crafting: 5, spawn: NPC.LATHAS });
   await h.talk(f, f.npc);
   await until(f, "With their help", ["I assume you have a plan?"]);
   await h.continueLine(f);
   await h.choose(f, "Yes.");
   h.ticks(f, 2);
   assert.equal(h.stage(f), 1);
-  assert.ok(texts(f).includes("You need an Agility level of at least 56 to start this quest."), texts(f).slice(-3).join(" | "));
+  assert.ok(texts(f).includes("You need a Crafting level of at least 10 to start this quest."), texts(f).slice(-3).join(" | "));
+
+  const weak = actor(t, "lathas", { stage: 1, agility: 50, spawn: NPC.LATHAS });
+  await h.talk(weak, weak.npc);
+  await until(weak, "With their help", ["I assume you have a plan?"]);
+  await h.continueLine(weak);
+  await h.choose(weak, "Yes.");
+  assert.equal(h.stage(weak), 2, "starts below 56 Agility");
 });
 
 test("Iorwerth sends the player to the tracker (stage 4, t1286), who refuses without proof (stage 5, t1385)", async (t) => {
@@ -197,6 +213,16 @@ test("Iorwerth's scroll and the Arandar pass (stage 13, t4622)", async (t) => {
   await finish(f);
   assert.equal(h.stage(f), 13);
   assert.equal(count(f, ITEM.IORWERTHS_MESSAGE), 1);
+});
+
+test("before Arianwyn, Lathas is too busy and the quest does not finish (Wiki: Regicide, Trivia)", async (t) => {
+  const f = actor(t, "lathas", { stage: 13, items: [ITEM.IORWERTHS_MESSAGE], spawn: NPC.LATHAS });
+  await h.talk(f, f.npc);
+  assert.equal(h.shown(f)?.text, "Leave me citizen. I'm far too busy to talk.");
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 13);
+  assert.equal(count(f, ITEM.IORWERTHS_MESSAGE), 1, "the message is kept for later");
 });
 
 test("Arianwyn meets the player on the road, opens the letter and goes (t4686-t4781)", async (t) => {
@@ -308,12 +334,15 @@ test("a logout part-way through the shot settles it: bomb gone, stage 12, back b
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2183, 3185]);
 });
 
-test("a logout in the two ticks after the rabbit keeps the guard bribed", async (t) => {
+test("a logout while the bribed guard is away gives the rabbit back, as he is back on login", async (t) => {
   const f = actor(t, "catapult", { stage: 11, items: [ITEM.RABBIT], spawn: NPC.LAZY_GUARD });
   h.PM.emitCustomEvent("regicide:guard-bribed", { player: f.player });
+  h.ticks(f, 3);
   assert.equal(count(f, ITEM.RABBIT), 0);
   h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
-  assert.equal(bit(f, 3), 1);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(bit(f, 3), 0, "the guard is back");
+  assert.equal(count(f, ITEM.RABBIT), 1, "and the rabbit with the player");
 });
 
 test("after the quest Lathas has nothing for the player, and scolds a 'Mourner' (Transcript:King Lathas)", async (t) => {

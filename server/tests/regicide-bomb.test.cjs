@@ -156,6 +156,7 @@ test("the still: tar in, pressure and heat, naphtha out once full (t2611-t2804)"
   assert.ok(texts(f).includes("You add the coal tar to the still."));
   assert.equal(count(f, ITEM.TAR), 0);
   assert.equal(count(f, ITEM.BARREL), 1);
+  const barrelSlot = slot(f, ITEM.BARREL);
   assert.equal(bit(f, 4), 1, "regicide_had_tar");
   assert.equal(varp(f, 331).at(-1), Still.RESET);
   // Afterburner with the valve closed: +2 a step (t2647-t2655), then past 12 it resets (t2657).
@@ -184,6 +185,7 @@ test("the still: tar in, pressure and heat, naphtha out once full (t2611-t2804)"
   h.ticks(f, 2);
   assert.equal(count(f, ITEM.NAPHTHA), 1);
   assert.equal(count(f, ITEM.BARREL), 0);
+  assert.equal(slot(f, ITEM.NAPHTHA), barrelSlot, "t2804: in the empty barrel's slot");
   assert.equal(bit(f, 4), 0);
   assert.equal(f.player.getPacketSender().varps.get(330), 0, "sent within the close");
   assert.deepEqual(box(f), { item: ITEM.NAPHTHA, text: "You get a barrel of naphtha from the still." });

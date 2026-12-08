@@ -184,7 +184,9 @@ function register(api, common) {
     const s = stage(player);
     if (s === STAGE.MESSAGE) return regicide(V.LATHAS_START);
     if (s >= STAGE.STARTED && s < STAGE.SCROLL) return regicide(V.LATHAS_AGAIN);
-    if (s >= STAGE.SCROLL && s < STAGE.COMPLETE) return regicide(V.LATHAS_END);
+    // Wiki (Regicide, Trivia): a player who avoided Arianwyn finds the king too busy and is told to come back later.
+    if (s === STAGE.SCROLL) return { page: LATHAS_PAGE, variant: "standard-dialogue" };
+    if (s === STAGE.ARIANWYN) return regicide(V.LATHAS_END);
     if (s >= STAGE.COMPLETE) {
       const mourner = MOURNER_GEAR.every((id) => common.wearing(player, id));
       return { page: LATHAS_PAGE, variant: mourner ? LATHAS_AFTER_MOURNER : LATHAS_AFTER };
@@ -294,7 +296,7 @@ function register(api, common) {
     player.sendMessage(questStartMessage(player, "Regicide"));
   }
   function complete(player) {
-    if (stage(player) !== STAGE.ARIANWYN && stage(player) !== STAGE.SCROLL) return;
+    if (stage(player) !== STAGE.ARIANWYN) return;
     common.quest().complete(player);
   }
 
@@ -305,7 +307,7 @@ function register(api, common) {
     const add = (map, text, run) => map.set(text, [...(map.get(text) ?? []), run]);
     // Lathas: t211, t4830, t4835.
     add(SHOWN, lineOf(V.LATHAS_START, /^Very well\. Anything else/), start);
-    add(SHOWN, lineOf(V.LATHAS_END, /^Anyway, I'll send word/), (player) => common.take(player, ITEM.IORWERTHS_MESSAGE));
+    add(SHOWN, lineOf(V.LATHAS_END, /^Anyway, I'll send word/), at(STAGE.ARIANWYN, (player) => common.take(player, ITEM.IORWERTHS_MESSAGE)));
     add(AFTER, lineOf(V.LATHAS_END, /^Anyway, I'll send word/), complete);
     // Essyllt: t1112.
     add(AFTER, lineOf(V.ELVES, /^You should speak with Lord Iorwerth/), (player) => {
@@ -480,7 +482,7 @@ function register(api, common) {
     const skills = player.getSkillManager();
     const missing = [];
     // Wiki: 56 Agility and 10 Crafting (not boostable for the start: ours).
-    if (skills.getMaxLevel(Skill.AGILITY) < 56) missing.push("You need an Agility level of at least 56 to start this quest.");
+    // Wiki (Regicide, Requirements): 56 Agility is boostable and "not required to start"; the forest asks for it.
     if (skills.getMaxLevel(Skill.CRAFTING) < 10) missing.push("You need a Crafting level of at least 10 to start this quest.");
     return missing;
   }
@@ -502,9 +504,17 @@ function register(api, common) {
 
   // ---- clicks -------------------------------------------------------------------------------------
   /** Once their part is done the elves have nothing to say (t1116-t1120: engine "Nothing interesting happens."). */
+  const SCENE_ELVES = new Set([NPC.IDRIS, NPC.MORVRAN, NPC.ESSYLLT]);
   function npcInteraction(event) {
     const { player, npc } = event;
     if (!player || !npc) return;
+    // Stage 2: the ambush's elves only ever play the ambush (restarted or resumed by Isafdar), never the pages of
+    // later quests that share their ids (Eluned's Lletya teleport, Song of the Elves' Morvran).
+    if (SCENE_ELVES.has(npc.getId?.()) && stage(player) === STAGE.STARTED) {
+      event.handled = true;
+      api.emitCustomEvent("regicide:elves-talk", { player, npc });
+      return;
+    }
     const group = GROUP.get(npc.getId?.());
     const done = (group === "IDRIS" || group === "MORVRAN" || group === "ESSYLLT") ? stage(player) >= STAGE.SCOUTS
       : group === "ARIANWYN" ? stage(player) >= STAGE.ARIANWYN : false;

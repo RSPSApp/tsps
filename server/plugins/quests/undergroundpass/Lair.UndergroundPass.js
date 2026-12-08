@@ -656,11 +656,17 @@ function register(api, common) {
    */
   const WELL_TEMPLE_DOOR_X = 2015;
   const WELL_TEMPLE_OFFSET = [-129, 64];
-  function wellTempleDoor(player, location, leaving) {
+  function wellTempleDoor(player, object, leaving) {
+    const location = object.getLocation();
     const [dx, dy] = WELL_TEMPLE_OFFSET;
     const to = leaving ? [TEMPLE_ENTRY_X + 1, location.getY() - dy, 1] : [TEMPLE_ENTRY_X + dx, location.getY() + dy, 1];
+    // Regicide t976-t978: the sound with the fade, the open door with the message, the move a tick on.
+    common.sound(player, SOUND.bigdoor_open);
     common.fade(player, [0, 255, 0, 0, 50]);
-    common.later(player, 1, () => common.message(player, "You pull open the large doors..."));
+    common.later(player, 1, () => {
+      common.message(player, "You pull open the large doors...");
+      swapLoc(player, object, object.getId() + 2, 3);
+    });
     common.later(player, 2, () => common.moveTo(player, to));
     common.later(player, 3, () => {
       common.message(player, leaving ? "...and walk out of the temple" : "...and enter the temple.");
@@ -670,7 +676,7 @@ function register(api, common) {
 
   function templeDoor(player, object) {
     const location = object.getLocation();
-    if (location.getX() === WELL_TEMPLE_DOOR_X) return wellTempleDoor(player, location, true);
+    if (location.getX() === WELL_TEMPLE_DOOR_X) return wellTempleDoor(player, object, true);
     const inside = player.getLocation().getX() < TEMPLE_ENTRY_X;
     const open = () => {
       swapLoc(player, object, object.getId() + 2, 3);
@@ -692,7 +698,7 @@ function register(api, common) {
     }
     if (stage(player) >= STAGE.DOLL) {
       if (stage(player) < STAGE.COMPLETE || regicideStage(player) <= 0) return common.message(player, "The door refuses to open.");
-      if (regicideStage(player) >= 2) return wellTempleDoor(player, location, false);
+      if (regicideStage(player) >= 2) return wellTempleDoor(player, object, false);
       return walkIn(); // Ours: the entry's two lines, as before the quest's end
     }
     if (!readBook(player)) return common.message(player, "You have no reason to go in there.");

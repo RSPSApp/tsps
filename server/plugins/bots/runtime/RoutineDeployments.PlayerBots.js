@@ -8,6 +8,7 @@ const families = require("./RoutineFamilies.PlayerBots");
 const labels = Object.freeze({
   location: "Override spawn location", skills: "Override / add starting skill levels",
   inventory: "Replace starting inventory", equipment: "Replace starting equipment",
+  params: "Script parameters",
 });
 
 function listRoutineDeployments(registry) {
@@ -23,6 +24,7 @@ function listRoutineDeployments(registry) {
     return {
       id: activity.id, name: activity.name ?? routineName(activity.id), repeat: activity.repeat,
       setup: activity.spawnSetup ?? DEFAULT_SPAWN_SETUP, deploymentOverrides,
+      ...(activity.script ? { script: activity.script } : {}),
     };
   });
 }

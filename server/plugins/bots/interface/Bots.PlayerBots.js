@@ -129,7 +129,7 @@ function routineSetupView(state) {
     options: fields.map(field => {
       const value = field.type === "routineChoice"
         ? field.choices.find(choice => choice.id === activity.id)?.label ?? activity.name
-        : overrideValue(field.key, state.overrides);
+        : overrideValue(field.key, state.overrides, activity);
       return { text: `${field.label}: ${value}  >` };
     }),
   };
@@ -354,7 +354,10 @@ function editOverride(player, state, field, activity) {
     setFeedback(player, `${field.label}: ${choice.label}. Other overrides reset.`);
     return;
   }
-  const prompt = prompts[field.key];
+  // A script's prompt names its own parameters.
+  const prompt = field.key === "params" && activity.script
+    ? `Set ${Object.keys(activity.script.params).join(", ")}: name value, or default`.slice(0, 80)
+    : prompts[field.key];
   if (!prompt) return;
   const token = state.overridePrompt = {};
   player.setEnteredSyntaxAction({ execute(text) {
@@ -362,7 +365,7 @@ function editOverride(player, state, field, activity) {
     state.overridePrompt = null;
     try {
       state.overrides = parseSetupOverride(field.key, text, activity, state.overrides, player, state.deps.api.core);
-      setFeedback(player, `${field.label}: ${overrideValue(field.key, state.overrides)}.`);
+      setFeedback(player, `${field.label}: ${overrideValue(field.key, state.overrides, activity)}.`);
     } catch (error) { setFeedback(player, error.message); }
     renderSetup(player, state);
   } });

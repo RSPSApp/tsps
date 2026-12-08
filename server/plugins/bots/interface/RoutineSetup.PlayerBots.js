@@ -27,10 +27,18 @@ const prompts = {
   skills: "Enter skill level (e.g. attack 40), copy, or default",
   inventory: "Enter slot(0-27) itemID amount, remove slot, clear, or default",
   equipment: "Enter slot itemID amount, remove slot, clear, or default",
+  params: "Enter parameter value (e.g. tree oak), parameter default, or default",
 };
 const replacementFlag = { inventory: "replaceInventory", equipment: "replaceEquipment" };
 
 function parseSetupOverride(field, text, activity, previous, player, core) {
+  if (field === "params") {
+    if (!activity.script) throw new Error("This routine takes no script parameters.");
+    const params = activity.script.parseParamText(text, previous.params ?? {});
+    const overrides = { ...previous, params };
+    if (!Object.keys(params).length) delete overrides.params;
+    return overrides;
+  }
   const input = String(text ?? "").trim().toLowerCase();
   const overrides = { ...previous };
   if (input === "default") {
@@ -73,8 +81,9 @@ function parseSetupOverride(field, text, activity, previous, player, core) {
   return overrides;
 }
 
-function overrideValue(field, overrides) {
+function overrideValue(field, overrides, activity) {
   if (!Object.hasOwn(overrides, field)) return "Default";
+  if (field === "params") return activity?.script?.describeParams(overrides.params) ?? `${Object.keys(overrides.params).length} set`;
   const value = overrides[field];
   if (field === "location") return `${value.x}, ${value.y}, plane ${value.z}`;
   if (field === "skills") return `${Object.keys(value).length} levels`;

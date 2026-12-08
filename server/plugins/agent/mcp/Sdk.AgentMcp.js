@@ -57,6 +57,34 @@ module.exports = function registerSdkTools(ctx, { emit }) {
   );
 
   tool(
+    "list_scripts",
+    "The bot scripts plugins register (plugins/bots/scripts): id, name, description and parameters with their types and defaults. Run one with run_script; combine several with the combo script.",
+    {},
+    async () => {
+      const event = {};
+      emit("sdk:scripts", event);
+      return event.scripts ?? [];
+    },
+  );
+
+  tool(
+    "run_script",
+    "Run a registered bot script on a player with parameters (see list_scripts); it replaces the player's running execution. Waits up to waitSeconds; a longer script keeps going (see execution_status, stop_execution).",
+    {
+      player, script: z.string().min(1), params: z.record(z.any()).default({}),
+      waitSeconds: z.number().min(0).max(MAX_WAIT_SECONDS).default(30),
+    },
+    async ({ player: username, script, params, waitSeconds }) => {
+      find(username);
+      const event = { username, id: script, params };
+      emit("sdk:run-script", event);
+      if (event.error) throw new Error(event.error);
+      if (!event.execution) throw new Error("The PlayerSdk plugin is not loaded");
+      return outcome(event.execution, waitSeconds);
+    },
+  );
+
+  tool(
     "execution_status",
     "The player's running execution and interjections: status, result or error, and recent log lines.",
     { player },

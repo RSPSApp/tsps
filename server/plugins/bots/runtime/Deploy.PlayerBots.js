@@ -136,8 +136,13 @@ function prepareRoutineDeployment({ runtime, brainRegistry, core, activityId, co
   };
   const setupError = validateSpawnSetup(setup, core);
   if (setupError) return { ok: false, status: 400, error: `Start setup: ${setupError}.` };
+  let params = null;
+  if (activity.script) {
+    try { params = activity.script.resolveParams(overrides.params ?? {}); }
+    catch (error) { return { ok: false, status: 400, error: `Script parameters: ${error.message}.` }; }
+  }
 
-  return { ok: true, activity, setup, spawnLocation: new core.Location(location.x, location.y, location.z) };
+  return { ok: true, activity, setup, params, spawnLocation: new core.Location(location.x, location.y, location.z) };
 }
 
 function spawnPreparedBot({ runtime, core, plan, location, source = "developer", deferStart = false, launcherId }) {
@@ -147,6 +152,8 @@ function spawnPreparedBot({ runtime, core, plan, location, source = "developer",
   if (!bot) throw new Error("spawn capacity or name allocation failed");
   try {
     if (setup) applySpawnSetup(bot, setup, core);
+    // A script routine reads its parameters from the bot when it starts.
+    if (plan?.params && activity?.script) bot.setAttribute?.(activity.script.paramsAttribute, plan.params);
     const entry = runtime.entriesByUsername.get(bot.getUsername());
     if (!entry) throw new Error("could not register the bot");
     entry.adminDeployedActivityId = activity?.id ?? launcherId;

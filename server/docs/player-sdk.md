@@ -223,7 +223,7 @@ Tick-driven bot code has to expect that one-tick delay.
 | Agent MCP: existing player tools | `bot` / `sdk` | Same tool names, inputs and outputs, rebuilt on the SDK |
 | Bot scripts, `tasks` or `run` style | `bot` and `sdk` | Async (see [Bot script framework](#bot-script-framework)) |
 | Bot scripts, `tick` style (PvP) | `sdk` | A synchronous `tick` per game tick: read state, send clicks |
-| AI bots | `bot` | Their model's tools (`say`, `follow_player`, `trade_offer`, ...) call `bot` methods |
+| AI bots | `bot` and `sdk` | The model writes code that runs on its own bot, sandboxed (see [AI bots](#ai-bots)) |
 
 ### `execute_code`
 
@@ -231,7 +231,35 @@ Runs agent-written JS with `bot`, `sdk` and `args` in scope for one named player
 does: one execution per player (a new call cancels the running one), a time limit, captured
 `console.log`, and a result of `{ ok, result, logs, error, elapsedMs, world }`. It only exists
 when `AGENT_MCP=1`, on the localhost-only MCP port, the same trust as today's `command` tool.
-`vm` is used for scoping, not as a security boundary.
+
+One code runner serves both callers, in two modes:
+
+- **Trusted** (the agent MCP): plain `vm` for scoping. It is not a security boundary, and
+  does not need to be here.
+- **Sandboxed** (AI bots): a separate V8 isolate (`isolated-vm`) with only `sdk`, `bot`,
+  `args` and `console` passed in: no `require`, no files, no network, no access to the
+  server's objects. CPU time and memory are capped. `sdk` and `bot` calls cross into the
+  server as messages and are answered for that one bot only.
+
+### AI bots
+
+AI bots (`plugins/bots/ai/`) stop using a fixed tool list (`say`, `start_activity`,
+`follow_player`, `trade_offer`, ...). Their model gets two tools instead:
+
+- `execute_code { code }`: run code on its own bot in the sandboxed runner, as an agent
+  does over MCP. Talking is `sdk.say(...)` or `sdk.dm(...)` in that code.
+- `run_script { script, args? }`: start a registered bot script by name. Small local models
+  that write poor code can still play by picking scripts.
+
+A script runs until it ends or something the model should hear about happens: a player
+speaks or sends a private message, a trade request, the bot dies, or a timer for a periodic
+check-in. The model is then asked again, given the script's result, its logs and what
+happened. The persona, notes, chat pacing and providers (`Persona`, `Mind`, `Providers`)
+stay.
+
+The sandbox matters because players talk to AI bots: a player can try to talk the model
+into writing harmful code (prompt injection). In the isolate, the worst such code can do is
+make that one bot act oddly, which a real player could do anyway.
 
 ## Bot script framework
 
@@ -399,8 +427,12 @@ Four PRs, each reviewable and mergeable on its own:
    `run_script` in the MCP; one example script plugin.
 3. **SDK PvP bots.** The new plugin beside the old one, the parity harness, the config
    switch, and the parity report in the PR.
-4. **AI bots on the SDK.** Their tool list calls `bot` methods; other routines move over
-   one at a time afterwards.
+4. **AI bots on the SDK.** The sandboxed runner; the fixed tool list replaced by
+   `execute_code` and `run_script` on their own bot.
+
+After that, the other scripted routines (`bot-activities.json`, `brain/actions/`) move over
+to bot scripts one at a time, each in its own PR, and each old routine is removed once its
+script does the same job.
 
 ## Decisions
 

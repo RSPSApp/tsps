@@ -277,7 +277,7 @@ export class CombatFactory {
 
                 hitDamage.multiplyDamage(CombatFactory.protectionPrayerFactor(entity, victim));
             } else if (PrayerHandler.dampenWeakness(victim, prayerType)) {
-                hitDamage.setDamage(hitDamage.getDamage() + Math.floor(hitDamage.getDamage() / 10));
+                hitDamage.multiplyDamage(1.1);
             }
         }
         return hitDamage;
@@ -350,7 +350,7 @@ export class CombatFactory {
                     left -= damage.getDamage();
                 }
             } else if (PrayerHandler.dampenWeakness(victim, protectionType)) {
-                for (const damage of hits) damage.setDamage(damage.getDamage() + Math.floor(damage.getDamage() / 10));
+                for (const damage of hits) damage.multiplyDamage(1.1);
             }
         }
         if (typeof hit.markImpactProtectionApplied === "function") {

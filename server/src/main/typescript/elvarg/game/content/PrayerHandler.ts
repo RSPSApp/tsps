@@ -213,32 +213,56 @@ export class PrayerHandler {
     private static getActivationSound(prayerId: number): Sound | null {
         switch (prayerId) {
             case PrayerHandler.THICK_SKIN: return Sound.PRAYER_THICK_SKIN;
+            case PrayerHandler.ANCIENT_STRENGTH:
             case PrayerHandler.BURST_OF_STRENGTH: return Sound.PRAYER_BURST_OF_STRENGTH;
             case PrayerHandler.CLARITY_OF_THOUGHT: return Sound.PRAYER_CLARITY_OF_THOUGHT;
             case PrayerHandler.ROCK_SKIN: return Sound.PRAYER_ROCK_SKIN;
             case PrayerHandler.SUPERHUMAN_STRENGTH: return Sound.PRAYER_SUPERHUMAN_STRENGTH;
+            case PrayerHandler.TRINITAS:
             case PrayerHandler.IMPROVED_REFLEXES: return Sound.PRAYER_IMPROVED_REFLEXES;
             case PrayerHandler.RAPID_RESTORE: return Sound.PRAYER_RAPID_RESTORE;
+            case PrayerHandler.REJUVENATION:
             case PrayerHandler.RAPID_HEAL: return Sound.PRAYER_RAPID_HEAL;
+            case PrayerHandler.BERSERKER:
+            case PrayerHandler.METABOLISE:
             case PrayerHandler.STEEL_SKIN: return Sound.PRAYER_STEEL_SKIN;
             case PrayerHandler.ULTIMATE_STRENGTH: return Sound.PRAYER_ULTIMATE_STRENGTH;
             case PrayerHandler.INCREDIBLE_REFLEXES: return Sound.PRAYER_INCREDIBLE_REFLEXES;
+            case PrayerHandler.DAMPEN_MAGIC:
             case PrayerHandler.PROTECT_FROM_MAGIC: return Sound.PRAYER_PROTECT_MAGIC;
+            case PrayerHandler.DAMPEN_RANGED:
             case PrayerHandler.PROTECT_FROM_MISSILES: return Sound.PRAYER_PROTECT_RANGE;
+            case PrayerHandler.DAMPEN_MELEE:
             case PrayerHandler.PROTECT_FROM_MELEE: return Sound.PRAYER_PROTECT_MELEE;
             case PrayerHandler.SHARP_EYE:
+            case PrayerHandler.UMBRAS_VOW:
             case PrayerHandler.RIGOUR: return Sound.PRAYER_SHARP_EYE;
             case PrayerHandler.MYSTIC_WILL:
+            case PrayerHandler.ANNIHILATE:
+            case PrayerHandler.GLACIES_VOW:
             case PrayerHandler.AUGURY: return Sound.PRAYER_MYSTIC_WILL;
+            case PrayerHandler.RUINOUS_GRACE:
             case PrayerHandler.PROTECT_ITEM: return Sound.PRAYER_PROTECT_ITEM;
+            case PrayerHandler.ANCIENT_SIGHT:
+            case PrayerHandler.INTENSIFY:
             case PrayerHandler.HAWK_EYE: return Sound.PRAYER_HAWK_EYE;
+            case PrayerHandler.ANCIENT_WILL:
+            case PrayerHandler.REBUKE:
+            case PrayerHandler.VAPORISE:
             case PrayerHandler.MYSTIC_LORE: return Sound.PRAYER_MYSTIC_LORE;
+            case PrayerHandler.RUINOUS_PROTECT_ITEM:
+            case PrayerHandler.VINDICATION:
             case PrayerHandler.EAGLE_EYE: return Sound.PRAYER_EAGLE_EYE;
             case PrayerHandler.MYSTIC_MIGHT: return Sound.PRAYER_MYSTIC_MIGHT;
+            case PrayerHandler.WRATH:
             case PrayerHandler.RETRIBUTION: return Sound.PRAYER_RETRIBUTION;
+            case PrayerHandler.FUMUS_VOW:
             case PrayerHandler.REDEMPTION: return Sound.PRAYER_REDEMPTION;
+            case PrayerHandler.PURGE:
+            case PrayerHandler.CRUORS_VOW:
             case PrayerHandler.SMITE: return Sound.PRAYER_SMITE;
             case PrayerHandler.PRESERVE: return Sound.PRAYER_RAPID_RESTORE;
+            case PrayerHandler.DECIMATE:
             case PrayerHandler.CHIVALRY: return Sound.PRAYER_CHIVALRY;
             case PrayerHandler.PIETY: return Sound.PRAYER_PIETY;
             default: return null;

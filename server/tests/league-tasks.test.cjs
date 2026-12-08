@@ -1437,3 +1437,10 @@ test("the Zanaris advanced jutting wall completes 'Take the Advanced Shortcut to
   cross("Jutting wall (Zanaris, advanced)");
   assert.ok(completed(walker).includes("take-the-advanced-shortcut-to-the-cosmic-altar"));
 });
+test("Raging Echoes maps the deeds it shares with the other leagues (Puro-Puro crop circle, Thurgo's pie, three chickens in 6 seconds)", () => {
+  const overlay = require("../plugins/modes/data/league-task-triggers.json");
+  for (const id of ["enter-puro-puro-from-gielinor", "give-thurgo-a-redberry-pie", "kill-three-chickens-in-6-seconds"]) {
+    assert.ok(overlay["5"][id]?.kind, `league 5: ${id} is mapped`);
+    assert.deepEqual(overlay["5"][id], overlay["4"][id], `the same trigger as Trailblazer Reloaded's`);
+  }
+});

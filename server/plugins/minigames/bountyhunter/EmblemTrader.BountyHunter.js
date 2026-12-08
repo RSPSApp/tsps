@@ -8,7 +8,9 @@
  * band (varbit bh_combat_band, read by target matching), and gives the PK skull. Rewards opens
  * the Bounty Hunter Store in the crater (the transcript's "trade for rewards" branch) and refuses
  * outside it; Skull goes straight to the skull branch. Using an esoteric emblem on him sells it
- * for its points.
+ * for its points. The Revenant Caves' trader buys the ancient artefacts revenants drop for coins
+ * (Wiki: Ancient emblem ... Ancient relic; ours: the Wiki's Bounty Hunter world requirement is not
+ * checked, the task for it is a Forinthry Dungeon trade).
  */
 
 const Points = require("./Points.BountyHunter");
@@ -25,6 +27,12 @@ const SKULL_OPTION = "Can I have a PK skull, please?";
 const EXTEND_SKULL_OPTION = "Can you make my PK skull last longer?";
 const BAND_LINE = "You may be assigned Targets up to [value] levels stronger than you.";
 const SKULL_MESSAGES = new Set(["You are now skulled.", "Your PK skull will now last for the full 20 minutes."]);
+
+/** What the Revenant Caves' trader pays for each ancient artefact (Wiki), by item name. */
+const ARTEFACT_PRICES = {
+  "Ancient emblem": 500000, "Ancient totem": 1000000, "Ancient statuette": 2000000,
+  "Ancient medallion": 4000000, "Ancient effigy": 8000000, "Ancient relic": 16000000,
+};
 
 const PK_SKULL_SECONDS = 20 * 60;
 
@@ -132,6 +140,27 @@ function sellEmblem(event) {
     "No.", () => player.getPacketSender().sendInterfaceRemoval());
 }
 
+/** An ancient artefact used on the Revenant Caves' trader is bought for its price, a note too. */
+function sellArtefact(event) {
+  const { player, itemId, slot, npcId } = event;
+  const price = ARTEFACT_PRICES[core.ItemDefinition.forId(itemId)?.getName?.()];
+  if (!price || npcId !== core.NpcIdentifiers.EMBLEM_TRADER) return;
+  event.handled = true;
+  const inventory = player.getInventory();
+  if (inventory.get(slot)?.getId() !== itemId) return;
+  const coins = core.ItemIdentifiers.COINS;
+  // Every refusal comes before the artefact leaves: the coins need a stack to join or a slot, and room under the stack limit.
+  const frees = inventory.get(slot)?.getAmount() === 1;
+  const room = inventory.contains(coins) || inventory.getFreeSlots() > 0 || frees;
+  if (!room || inventory.getAmount(coins) + price > 2147483647) {
+    inventory.full();
+    return;
+  }
+  inventory.deleteAtSlot(slot, 1);
+  inventory.adds(coins, price);
+  pluginApi.emitCustomEvent("emblem-trader:artefact-sold", { player, itemId, price });
+}
+
 function completeSale(player, npcId, itemId, slot, tier) {
   if (player.getInventory().get(slot)?.getId() !== itemId) return;
   const points = Emblems.POINT_VALUES[tier - 1];
@@ -156,5 +185,6 @@ module.exports = function attachBountyHunterEmblemTrader(api) {
   api.onCustomEvent("npc-dialogue:action", skull);
   api.onNpcInteraction("Emblem Trader", { Rewards: rewards, Skull: skullOption });
   api.onItemOnNpc(sellEmblem);
+  api.onItemOnNpc(sellArtefact);
 };
 Object.assign(module.exports, { band, findOption, answerCondition });

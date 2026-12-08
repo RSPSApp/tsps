@@ -21,6 +21,7 @@ import type { GameSocket } from "./GameSocket";
 import { send } from "./send";
 import { WebRtcGameSocket } from "./WebRtcGameSocket";
 import { CustomItemRegistry } from "../../../custom/items/CustomItemRegistry";
+import { resetServerSprites } from "../../../custom/sprites/ServerSprites";
 import { CustomModelRegistry } from "../../../custom/items/CustomModelRegistry";
 import { replaceDefinitionArchives } from "../../../custom/archives/ArchivedDefinitionStore";
 import { clearWorldOverlays } from "../../../common/gamemode/GamemodeContentStore";
@@ -58,6 +59,7 @@ export function initServerConnection(url: string = DEFAULT_URL): void {
         replaceDefinitionArchives([]);
         replaceCustomDefinitions([]);
         clearWorldOverlays();
+        resetServerSprites();
         const client = (globalThis as any).__osrsClient;
         client?.objTypeLoader?.clearCache();
         client?.objModelLoader?.clearCache();

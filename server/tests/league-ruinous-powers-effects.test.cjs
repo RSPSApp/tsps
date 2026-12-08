@@ -148,3 +148,36 @@ test("Rebuke adds half again (rounded down) to recoil damage; Metabolise needs 1
   meta.setAttribute("prayer:metabolise-since", Date.now() - 15000);
   assert.equal(PrayerHandler.metabolising(meta), true);
 });
+
+
+test("Ruinous Grace uses normal prayer-bonus resistance for its running cost", (t) => {
+  for (const [bonus, spent] of [[0, 60], [30, 30], [60, 20]]) {
+    const player = on(fighter(t), PrayerHandler.RUINOUS_GRACE);
+    player.getBonusManager().getOtherBonus()[core.BonusManager.PRAYER] = bonus;
+    for (let i = 0; i < 100; i++) hooks["movement:run-step"]({ player, units: 60 });
+    assert.equal(prayer(player), 99 - spent, `prayer bonus ${bonus}`);
+  }
+});
+
+test("real running drain emits Grace's unmodified cost and spends no run energy", (t) => {
+  const { registerRunEnergyDrainModifier } = require("../dist/game/content/combat/EquipmentEffects");
+  const player = on(fighter(t), PrayerHandler.RUINOUS_GRACE);
+  const subjects = new WeakSet([player]);
+  registerRunEnergyDrainModifier((entity, units) => subjects.has(entity) ? hooks.registerRunEnergyDrainModifier(entity, units) : units);
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (name === "movement:run-step") hooks[name](event);
+    return emit(name, event);
+  });
+  t.mock.method(player, "getWeightKg", () => 0);
+  player.getBonusManager().getOtherBonus()[core.BonusManager.PRAYER] = 30;
+  player.getSkillManager().setCurrentLevel(Skill.AGILITY, 1, false);
+  player.setRunEnergyUnits(10000);
+  player.setRunning(true);
+  for (let i = 0; i < 100; i++) player.getMovementQueue().drainRunEnergy(2);
+  assert.equal(prayer(player), 70, "100 real running ticks cost 5900 base units / 200 per Prayer point");
+  assert.equal(player.getRunEnergyUnits(), 10000, "Grace prevents actual energy spending");
+  player.setPrayerActive(PrayerHandler.RUINOUS_GRACE, false);
+  player.getMovementQueue().drainRunEnergy(2);
+  assert.equal(player.getRunEnergyUnits(), 9941, "without Grace the ordinary running drain resumes");
+});

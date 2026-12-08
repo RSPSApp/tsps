@@ -53,14 +53,17 @@ function rejuvenate(regen) {
  * the step would have cost, the remainder kept; the Wiki gives no rate. The cost is the step's own, before any
  * modifier ("movement:run-step": the Wiki says stamina potions are not taken into account, and a league's free
  * running must not make Grace free), so the order modifiers were registered in does not matter. With Grace on the
- * energy itself is never spent.
+ * energy itself is never spent. Prayer bonus uses normal prayer-drain resistance (inferred formula).
  */
 const GRACE_UNITS_ATTRIBUTE = "prayer:ruinous-grace-units";
 function graceStep({ player, units }) {
   if (!on(player, PrayerHandler.RUINOUS_GRACE)) return;
   const total = (player.getAttribute(GRACE_UNITS_ATTRIBUTE) ?? 0) + units;
-  const points = Math.floor(total / 100);
-  player.setAttribute(GRACE_UNITS_ATTRIBUTE, total % 100);
+  const bonus = player.getBonusManager().getOtherBonus()[api.core.BonusManager.PRAYER];
+  // Use normal prayer-drain resistance; the base running rate remains inferred.
+  const perPoint = Math.max(1, Math.floor((100 * (60 + 2 * bonus)) / 60));
+  const points = Math.floor(total / perPoint);
+  player.setAttribute(GRACE_UNITS_ATTRIBUTE, total % perPoint);
   drainPrayer(player, points);
 }
 

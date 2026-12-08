@@ -89,3 +89,40 @@ test("Dampen protects against its combat type only", (t) => {
   assert.equal(PrayerHandler.isProtecting(player, CombatType.RANGED), true);
   assert.ok(!PrayerHandler.isProtecting(player, CombatType.MELEE));
 });
+
+
+test("all 24 Ruinous prayer activations use their named standard-prayer sound", (t) => {
+  const { Sounds } = require("../dist/game/Sounds");
+  const { Sound } = require("../dist/game/Sound");
+  const groups = [
+    [Sound.PRAYER_RAPID_HEAL, ["REJUVENATION"]],
+    [Sound.PRAYER_BURST_OF_STRENGTH, ["ANCIENT_STRENGTH"]],
+    [Sound.PRAYER_HAWK_EYE, ["ANCIENT_SIGHT", "INTENSIFY"]],
+    [Sound.PRAYER_MYSTIC_LORE, ["ANCIENT_WILL", "REBUKE", "VAPORISE"]],
+    [Sound.PRAYER_EAGLE_EYE, ["RUINOUS_PROTECT_ITEM", "VINDICATION"]],
+    [Sound.PRAYER_PROTECT_ITEM, ["RUINOUS_GRACE"]],
+    [Sound.PRAYER_PROTECT_MAGIC, ["DAMPEN_MAGIC"]],
+    [Sound.PRAYER_PROTECT_RANGE, ["DAMPEN_RANGED"]],
+    [Sound.PRAYER_PROTECT_MELEE, ["DAMPEN_MELEE"]],
+    [Sound.PRAYER_IMPROVED_REFLEXES, ["TRINITAS"]],
+    [Sound.PRAYER_STEEL_SKIN, ["BERSERKER", "METABOLISE"]],
+    [Sound.PRAYER_SMITE, ["PURGE", "CRUORS_VOW"]],
+    [Sound.PRAYER_CHIVALRY, ["DECIMATE"]],
+    [Sound.PRAYER_MYSTIC_WILL, ["ANNIHILATE", "GLACIES_VOW"]],
+    [Sound.PRAYER_REDEMPTION, ["FUMUS_VOW"]],
+    [Sound.PRAYER_SHARP_EYE, ["UMBRAS_VOW"]],
+    [Sound.PRAYER_RETRIBUTION, ["WRATH"]],
+  ];
+  const heard = [];
+  t.mock.method(Sounds, "sendSound", (player, sound) => heard.push(sound));
+  const { player } = nativePlayer(t);
+  PrayerHandler.setRuinousBook(player, true);
+  assert.equal(groups.flatMap(([, names]) => names).length, 24);
+  for (const [sound, names] of groups) for (const name of names) {
+    PrayerHandler.deactivatePrayers(player, false);
+    heard.length = 0;
+    PrayerHandler.activatePrayerPrayerId(player, PrayerHandler[name]);
+    assert.equal(PrayerHandler.isActivated(player, PrayerHandler[name]), true, name);
+    assert.deepEqual(heard, [sound], name);
+  }
+});

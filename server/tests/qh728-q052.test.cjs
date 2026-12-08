@@ -483,7 +483,7 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.zoneEnter();
   const migor = h.spawned.find((npc) => npc.id === N.MI_GOR && !npc.removed);
   assert.ok(migor, 'Mi-Gor is spawned at stage 18');
-  h.npc(N.MI_GOR, 'Confront', new core.Location(3819, 2844, 0));
+  h.npc(N.MI_GOR, 'Confront', new core.Location(3813, 2844, 0));
   h.action('ib-nyK');
   assert.ok(migor.removed, 'confronting Mi-Gor removes him');
   assert.ok(h.spawned.some((npc) => npc.id === N.BARRELCHEST && !npc.removed), 'Barrelchest is spawned');

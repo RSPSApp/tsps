@@ -8,9 +8,15 @@
  *   points" and drains Defence, then Attack once Defence is down to 1. Protection prayers still
  *   count for the swing that turns them off (the Wiki advises Protect from Melee).
  * - Out of reach it slams the anchor into the ground (brain_barrelchest_special_attack): an
- *   earthquake of up to 25 typeless damage, which no protection prayer blocks. It walks in rather
- *   than slamming while it can still close the gap, and never slams a target it has no line of
- *   sight to - "it will not use its ranged attack if the player is safespotting".
+ *   earthquake of up to 25 typeless damage, which no protection prayer blocks. The two Wiki pages
+ *   bound when: the quest page warns "DO NOT hide behind a pew ... or he will strike the ground
+ *   with his anchor", while the Barrelchest page says "it will not use its ranged attack if the
+ *   player is safespotting" him, from the entrance or a pew corner where he is caught. So it slams
+ *   only when it is stuck (it and its target have stood still out of reach for a while) and
+ *   something that blocks walking - a pew - stands on the straight line from the target to its
+ *   nearest footprint tile (behindCover). Caught on a corner with open floor between them, it just
+ *   waits, as it did with the generic attack. This rule is inferred from those two sentences; no
+ *   recording of the fight exists (rsprox search: no actions for NPC 600, 6342, 1126 or 547).
  *
  * The Wiki gives no amounts for the drains, no range for the slam and no hit timings: the values
  * marked "estimate" below are ours. The Nightmare Zone page documents only the melee, so only the
@@ -58,6 +64,31 @@ function stuck(npc, target, canMelee, now) {
   return now - stall.since >= STUCK_TICKS;
 }
 
+/**
+ * Whether a tile that blocks walking (a pew) stands between `target` and the nearest tile of
+ * `npc`'s footprint, on the straight line between them: the target is hiding behind it, not
+ * safespotting a Barrelchest caught on its corner.
+ */
+function behindCover(npc, target) {
+  const { Location, RegionManager } = core;
+  const from = target.getLocation();
+  const at = npc.getLocation();
+  const size = Math.max(1, npc.getSize?.() | 0);
+  const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+  const toX = clamp(from.getX(), at.getX(), at.getX() + size - 1);
+  const toY = clamp(from.getY(), at.getY(), at.getY() + size - 1);
+  const dx = toX - from.getX();
+  const dy = toY - from.getY();
+  const steps = Math.max(Math.abs(dx), Math.abs(dy));
+  const area = npc.getPrivateArea?.() ?? null;
+  for (let i = 1; i < steps; i++) {
+    const x = from.getX() + Math.round((dx * i) / steps);
+    const y = from.getY() + Math.round((dy * i) / steps);
+    if (RegionManager.blocked(new Location(x, y, from.getZ()), area)) return true;
+  }
+  return false;
+}
+
 /** The skill an anchor swing drains: Defence, then Attack once Defence is down to 1 (Wiki, Nightmare Zone). */
 function drainedSkill(defence, Skill) {
   return defence > 1 ? Skill.DEFENCE : Skill.ATTACK;
@@ -86,13 +117,16 @@ function defineBarrelchestCombat() {
       return this.slam ? CombatType.RANGED : CombatType.MELEE;
     }
 
-    /** Melee reach, unless it is stuck out of reach: then the slam's, which the engine gates on line of sight. */
+    /**
+     * Melee reach, unless it is stuck out of reach of a target hiding behind a pew: then the
+     * slam's, which the engine gates on line of sight.
+     */
     attackDistance(character) {
       if (character.getId?.() !== BARRELCHEST) return 1;
       const target = character.getCombat?.().getTarget?.() ?? null;
       const canMelee = !!target && CombatRange.canReach(character, CombatFactory.MELEE_COMBAT, target);
       // The reach check reads type() too: a melee type at the slam's range would still demand adjacency.
-      this.slam = stuck(character, target, canMelee, World.getProcessCycle());
+      this.slam = stuck(character, target, canMelee, World.getProcessCycle()) && behindCover(character, target);
       return this.slam ? SLAM_DISTANCE : 1;
     }
 
@@ -125,4 +159,4 @@ module.exports = function attachBarrelchestCombat(api) {
   api.registerNpcCombatMethodProvider([BARRELCHEST, ...NIGHTMARE_ZONE], defineBarrelchestCombat(), { singleton: false });
 };
 
-module.exports._test = { BARRELCHEST, NIGHTMARE_ZONE, ANIMATION, EARTHQUAKE_MAX_HIT, DRAIN, drainedSkill, stuck, STUCK_TICKS };
+module.exports._test = { BARRELCHEST, NIGHTMARE_ZONE, ANIMATION, EARTHQUAKE_MAX_HIT, DRAIN, drainedSkill, stuck, STUCK_TICKS, behindCover };

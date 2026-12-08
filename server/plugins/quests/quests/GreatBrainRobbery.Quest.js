@@ -43,8 +43,10 @@
  * - crate building consumes fixed materials (6 parts + 20 nails; false bottom
  *   4 planks + 8 nails) instead of the wiki's bend rolls;
  * - Sorebones drops are deterministic (clamp, tongs, 3 bell jars, 30 staples);
- * - the Barrelchest fight is a normal owner-only spawn and the anchor drops where
- *   it dies (its attacks are Barrelchest.GreatBrainRobbery.js);
+ * - the Barrelchest fight is a normal owner-only spawn in the monastery's nave, not
+ *   the Wiki's instance, and the anchor drops where it dies (its attacks are
+ *   Barrelchest.GreatBrainRobbery.js); the nave's Sorebones spawns are still there
+ *   at stage 18, where the Wiki has only Mi-Gor;
  * - the cache maps the Harmony spawn 1955 (Dr Fenkenstrain) to a visible NPC only
  *   while varp 980 is 70-130, which this stage map does not use, so a visible
  *   Fenkenstrain (1269) is spawned per player at the mill basement from stage 15;
@@ -207,9 +209,14 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const SECRET_ROOM_TILE = new Location(3818, 2844, 0);
   const HARMONY_TILE = new Location(3788, 2830, 0);
   const MOS_TILE = new Location(3681, 2963, 0);
-  const MIGOR_TILE = new Location(3819, 2844, 0);
+  // Mi-Gor waits in the nave, in the aisle between the pews, and the Barrelchest rises behind him
+  // ("When you enter the monastery, only Mi-Gor will be there"). The 3x3 boss needs open floor:
+  // east of the nave wall it stood on the study's bookcases (3820, 2843-2845) and never moved.
+  const MIGOR_TILE = new Location(3813, 2844, 0);
+  const BARRELCHEST_TILE = new Location(3814, 2843, 0);
 
-  const MONASTERY_ZONE = { minX: 3808, maxX: 3832, minY: 2828, maxY: 2856, levels: [0] };
+  // From outside the west door, so Mi-Gor stands in the nave before the player steps in.
+  const MONASTERY_ZONE = { minX: 3800, maxX: 3832, minY: 2828, maxY: 2856, levels: [0] };
   const HARMONY_BASEMENT_ZONE = { minX: 3776, maxX: 3794, minY: 9218, maxY: 9232, levels: [0] };
 
   // The cache hides spawn 1955 (Harmony Dr Fenkenstrain) unless varp 980 is 70-130,
@@ -633,9 +640,9 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     if (!entry.barrelchest) {
       entry.barrelchest = api.spawnNpc({
         id: BARRELCHEST_NPC_ID,
-        x: MIGOR_TILE.getX() + 1,
-        y: MIGOR_TILE.getY(),
-        z: MIGOR_TILE.getZ(),
+        x: BARRELCHEST_TILE.getX(),
+        y: BARRELCHEST_TILE.getY(),
+        z: BARRELCHEST_TILE.getZ(),
         owner: player,
         ownerOnly: true,
         wanderRadius: 0,

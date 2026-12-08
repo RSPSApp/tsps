@@ -593,7 +593,12 @@ export class RegionManager {
     public static blockedSouthWest(pos: Location, privateArea: PrivateArea): boolean {
         return (RegionManager.getClipping(pos.getX() - 1, pos.getY() - 1, pos.getZ(), privateArea) & 0x12c010e) != 0;
     }
-    public static canProjectileAttack(attacker: Mobile, from: Location, to: Location): boolean {
+    public static canProjectileAttack(attacker: Mobile, from: Location, to: Location, target: Mobile | null = null): boolean {
+        return RegionManager.withProjectileActors([attacker, target],
+            () => RegionManager.canProjectileAttackBetween(attacker, from, to));
+    }
+
+    private static canProjectileAttackBetween(attacker: Mobile, from: Location, to: Location): boolean {
         let a = from;
         let b = to;
         if (a.getX() > b.getX()) {
@@ -624,7 +629,7 @@ export class RegionManager {
             a = target.getLocation();
             b = attacker.getLocation();
         }
-        return RegionManager.canProjectileAttack(attacker, a, b);
+        return RegionManager.canProjectileAttack(attacker, a, b, target);
     }
 
     public static canProjectileAttackReturn(a: Location, b: Location, size: number, area: PrivateArea): boolean {
@@ -662,14 +667,28 @@ export class RegionManager {
         );
     }
 
-    private static getProjectileClipping(
-        x: number, y: number, height: number, privateArea: PrivateArea,
-        startX: number, startY: number, endX: number, endY: number,
-    ): number {
-        // Dynamic NPC blockers must not enter the map clips used by movement pathfinding. The NPC a
-        // ray starts or ends on is the shooter or the target, and does not block its own shot.
+    /** The shooter and target of the sight lines being read (RegionManager.withProjectileActors). */
+    private static projectileActors: ReadonlyArray<Mobile | null | undefined> = [];
+
+    /**
+     * Reads sight lines for a shot between these actors: an NPC that stops shots does not stop one
+     * it fires or one aimed at it. Any other blocker on the line still does, also one sharing a
+     * tile with the target.
+     */
+    public static withProjectileActors<T>(actors: ReadonlyArray<Mobile | null | undefined>, read: () => T): T {
+        const previous = RegionManager.projectileActors;
+        RegionManager.projectileActors = actors;
+        try {
+            return read();
+        } finally {
+            RegionManager.projectileActors = previous;
+        }
+    }
+
+    private static getProjectileClipping(x: number, y: number, height: number, privateArea: PrivateArea): number {
+        // Dynamic NPC blockers must not enter the map clips used by movement pathfinding.
         return RegionManager.getClipping(x, y, height, privateArea) |
-            (World.isProjectileBlockingNpcOnTile(x, y, height, privateArea, startX, startY, endX, endY)
+            (World.isProjectileBlockingNpcOnTile(x, y, height, privateArea, RegionManager.projectileActors)
                 ? RegionManager.PROJECTILE_TILE_BLOCKED : 0);
     }
 
@@ -703,12 +722,12 @@ export class RegionManager {
                 x += offsetX;
                 const y = Math.floor(scaledY / scale);
                 const atEnd = x === endX && y === endY;
-                if ((RegionManager.getProjectileClipping(x, y, height, privateArea, startX, startY, endX, endY) &
+                if ((RegionManager.getProjectileClipping(x, y, height, privateArea) &
                     (atEnd ? xFlags & ~RegionManager.PROJECTILE_TILE_BLOCKED : xFlags)) !== 0) return false;
                 scaledY += tangent;
                 const nextY = Math.floor(scaledY / scale);
                 const nextAtEnd = x === endX && nextY === endY;
-                if (nextY !== y && (RegionManager.getProjectileClipping(x, nextY, height, privateArea, startX, startY, endX, endY) &
+                if (nextY !== y && (RegionManager.getProjectileClipping(x, nextY, height, privateArea) &
                     (nextAtEnd ? yFlags & ~RegionManager.PROJECTILE_TILE_BLOCKED : yFlags)) !== 0) return false;
             }
         } else {
@@ -719,12 +738,12 @@ export class RegionManager {
                 y += offsetY;
                 const x = Math.floor(scaledX / scale);
                 const atEnd = x === endX && y === endY;
-                if ((RegionManager.getProjectileClipping(x, y, height, privateArea, startX, startY, endX, endY) &
+                if ((RegionManager.getProjectileClipping(x, y, height, privateArea) &
                     (atEnd ? yFlags & ~RegionManager.PROJECTILE_TILE_BLOCKED : yFlags)) !== 0) return false;
                 scaledX += tangent;
                 const nextX = Math.floor(scaledX / scale);
                 const nextAtEnd = nextX === endX && y === endY;
-                if (nextX !== x && (RegionManager.getProjectileClipping(nextX, y, height, privateArea, startX, startY, endX, endY) &
+                if (nextX !== x && (RegionManager.getProjectileClipping(nextX, y, height, privateArea) &
                     (nextAtEnd ? xFlags & ~RegionManager.PROJECTILE_TILE_BLOCKED : xFlags)) !== 0) return false;
             }
         }

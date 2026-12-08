@@ -227,5 +227,11 @@ test("npc-combat-defs.json blockWalk: a brawler holds the full flag and stops sh
   const behind = npcAt(t, 3, 0);
   assert.equal(RegionManager.canProjectileAttackTarget(from(-3, 0), behind), false, "a shot through the brawler");
   assert.equal(RegionManager.canProjectileAttackTarget(from(3, 4), behind), true, "a shot past it");
+  // Another NPC standing on the brawler's tiles is not the brawler: a shot at it still stops there.
+  const onTop = npcAt(t, 1, 0, { flags: [NPC.WALK_THROUGH_ENTITIES_FLAG] });
+  assert.equal(RegionManager.canProjectileAttackTarget(from(-2, 0), onTop), false, "through the brawler to a pest on it");
+  assert.equal(RegionManager.canProjectileAttackTarget(from(-2, 0), brawler), true, "the brawler itself is still open");
+  assert.equal(World.isProjectileBlockingNpcOnTile(X, Y, 0, null, [brawler]), false);
+  assert.equal(World.isProjectileBlockingNpcOnTile(X, Y, 0, null, [onTop]), true);
   assert.equal(npcAt(t, 5, 5).blocksPlayers(), false);
 });

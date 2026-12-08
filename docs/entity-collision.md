@@ -16,7 +16,7 @@ private).
   stopped by neither NPCs nor players, nor by the full flag.
 - **Followers (pets)** hold no NPC flag, but NPCs and players stop them.
 - **The full flag** stops players, the NPCs the NPC flag stops, and shots. A shot at or from
-  the NPC holding it is not stopped by it.
+  the NPC holding it is not stopped by it; a shot at another NPC standing on its tiles is.
 
 ### Stacking
 
@@ -125,8 +125,9 @@ ticks 627 and 1146). The Wiki does not say which monsters it stops, so the recor
   (4028 tick 383).
 - Thralls and the league summons keep passing NPCs and players: no recording shows what stops
   them.
-- Every Pest Control pest passes NPCs and players while it walks its route to the knight or a
-  gate, whatever its own rule, so in a match a brawler stops players and shots only. Sending
+- Every Pest Control pest passes NPCs while it walks its route to the knight or a gate, whatever
+  its own rule, and every pest but the brawler passes players (the item above). So in a match a
+  brawler stops players and shots only. Sending
   ordinary pests round brawlers needs routes that go round what stands in the way.
 - A wanderer no player can see drops a blocked destination, so its region can sleep.
 

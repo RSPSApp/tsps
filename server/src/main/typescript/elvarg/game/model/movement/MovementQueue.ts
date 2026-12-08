@@ -1694,7 +1694,7 @@ export class MovementQueue {
                 ? PathFinder.reachedEntity(this.player, entity)
                 : targetValid() &&
                   this.player.getLocation().isWithinDistance(entity.getLocation(), range) &&
-                  (ignoreProjectileClip || RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation()))
+                  (ignoreProjectileClip || RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation(), entity))
         );
         if (reached()) {
             this.player.setMobileInteraction(entity);
@@ -2153,7 +2153,7 @@ export class MovementQueue {
         // has been walked, on the arrival tick like a normal reach.
         return entity.isNpc() && this.points.length === 0 &&
             this.isWithinEntityInteractionDistance(entity.getLocation()) &&
-            RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation());
+            RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation(), entity);
     }
 
     canMove(): boolean {

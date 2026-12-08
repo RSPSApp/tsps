@@ -605,21 +605,16 @@ export class World {
     }
 
     /**
-     * Whether an NPC that stops shots covers the tile. One that also covers either end of the ray
-     * is its shooter or its target, and is left out.
+     * Whether an NPC that stops shots covers the tile. `actors` are the shot's own shooter and
+     * target, which do not stop it.
      */
     public static isProjectileBlockingNpcOnTile(
         x: number, y: number, z: number, privateArea: any,
-        startX?: number, startY?: number, endX?: number, endY?: number,
+        actors: ReadonlyArray<Mobile | null | undefined> = [],
     ): boolean {
-        const covers = (npc: NPC, tileX: number | undefined, tileY: number | undefined) => {
-            if (tileX === undefined || tileY === undefined) return false;
-            const at = npc.getLocation(), size = Math.max(1, npc.getSize());
-            return tileX >= at.getX() && tileX < at.getX() + size && tileY >= at.getY() && tileY < at.getY() + size;
-        };
         return World.npcTileOccupants.get(World.getNpcTileKey(x, y, z))?.some((npc) =>
             npc.blocksProjectiles() && npc.getPrivateArea() === (privateArea ?? null)
-            && !covers(npc, startX, startY) && !covers(npc, endX, endY)) ?? false;
+            && !actors.includes(npc)) ?? false;
     }
 
     private static addToUpdateBucket<T extends Mobile>(

@@ -147,14 +147,12 @@ function takeOne(player, noted) {
   const taken = give(player, noted, 1);
   if (taken !== 1) return;
   took(player, taken);
-  player.sendMessage("One bow string is put into inventory.");
 }
 
 function takeAll(player, noted) {
   const taken = give(player, noted, charges(player));
   if (taken <= 0) return;
   took(player, taken);
-  player.sendMessage("As many bow strings are put into your inventory as fits.");
 }
 
 function takeSome(player, noted) {
@@ -163,7 +161,6 @@ function takeSome(player, noted) {
       const taken = give(player, noted, amount);
       if (taken <= 0) return;
       took(player, taken);
-      player.sendMessage("X amount of bow strings put into inventory as long as they fit.");
     },
   });
   player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
@@ -189,7 +186,7 @@ function emptySpool(event) {
   // One left: no menu, only the action line.
   if (stored === 1) {
     const taken = give(player, noted, 1);
-    if (taken === 1) player.sendMessage("One bow string is put into inventory.");
+    if (taken === 1) took(player, taken);
     return;
   }
   const { DialogueChainBuilder, OptionDialogue } = core;

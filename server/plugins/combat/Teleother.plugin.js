@@ -130,6 +130,7 @@ function onCast(api, event) {
   if (inDuel(player) || inDuel(target) || !sameInstance(player, target) || target.getHitpoints() <= 0) return;
   if (!player.getLocation().isWithinDistance(target.getLocation(), TARGET_RANGE)) return;
   if (inSingleWayPvp(api, player) || inSingleWayPvp(api, target)) return;
+  if (target.busy?.()) return;
   const core = api.core;
   const spell = spellFor(core, name, data);
   if (!spell.canCast(player, false) || !spell.canCast(player, true)) return;

@@ -183,10 +183,6 @@ test('a report is appended to the log as one JSON line and announced; the mute f
     assert.equal(fs.readFileSync(file, 'utf8').trim().split('\n').length, 2, 'nothing more was logged');
     const stranger = recordingPlayer('Stranger');
     assert.equal(deliver(stranger, { type: 'report_abuse', name: 'Bob', ruleId: 99, mute: false }), true);
-    assert.equal(stranger.getAttribute(ReportAbuse.PENDING_REPORTED_IGNORE), undefined, 'a rejected report leaves no ignore pending');
-    assert.equal(alice.getAttribute(ReportAbuse.PENDING_REPORTED_IGNORE), 'Bob', 'a kept report remembers who the form will ignore');
-    hooks.processes.forEach((hook) => hook({ player: alice }));
-    assert.equal(alice.getAttribute(ReportAbuse.PENDING_REPORTED_IGNORE), '', 'the next turn drops it when no ignore arrived');
   } finally {
     delete process.env.TSPS_ABUSE_REPORTS_FILE;
   }

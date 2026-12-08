@@ -4,7 +4,6 @@ const { encodeChatMessage, encodeFriendsChatSnapshot } = require("../../src/main
 const { Misc } = require("../../src/main/typescript/elvarg/util/Misc");
 const { DisplayNames } = require("../../src/main/typescript/elvarg/game/entity/impl/player/DisplayNames");
 const { PlayerPunishment } = require("../../src/main/typescript/elvarg/util/PlayerPunishment");
-const { PENDING_REPORTED_IGNORE } = require("./ReportAbuse.plugin");
 const { Task } = require("../../src/main/typescript/elvarg/game/task/Task");
 const { TaskManager } = require("../../src/main/typescript/elvarg/game/task/TaskManager");
 const FriendsChatRank = {
@@ -450,22 +449,8 @@ class FriendsChatManager {
                 this.gameMessage(player, "This player is not on your friends list.");
             }
         }
-        else if (action.action === "add_ignore") {
-            // The report form sends this ignore in the same turn. A friend cannot also be
-            // ignored, so the report takes them off the friend list and says so. An ignore
-            // typed on its own still refuses. 100 is PlayerRelations' ignore cap.
-            const pending = player.getAttribute(PENDING_REPORTED_IGNORE);
-            if (typeof pending === "string" && pending.length > 0) {
-                player.setAttribute(PENDING_REPORTED_IGNORE, "");
-                const reported = typedAccount(pending);
-                if (reported && reported.encoded === target.encoded && relations.hasFriend(target.encoded)
-                    && !relations.hasIgnore(target.encoded) && relations.getIgnoreList().length < 100) {
-                    relations.deleteFriend(target.encoded);
-                    this.gameMessage(player, shownName(target.key, target.display) + " has been removed from your friend list.");
-                }
-            }
+        else if (action.action === "add_ignore")
             relations.addIgnore(target.encoded);
-        }
         else
             relations.deleteIgnore(target.encoded);
         this.persist(player);

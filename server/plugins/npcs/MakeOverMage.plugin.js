@@ -210,10 +210,6 @@ function canOpenMakeover(player, combatFactory) {
     !player.getPacketSender?.().hasInterruptibleInterface?.();
 }
 
-function talkToMakeoverMage({ player, npcId }) {
-  startMakeoverDialogue(player, npcId);
-}
-
 function openMakeover({ player }) {
   afterMakeover.delete(player);
   return openMakeoverInterface(player);

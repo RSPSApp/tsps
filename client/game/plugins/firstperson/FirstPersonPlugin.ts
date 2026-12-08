@@ -541,6 +541,7 @@ export class FirstPersonPlugin extends Plugin implements ClientPlugin, InputKeyH
         const released = (index: number) => pressed[index] !== true && previous[index] === true;
         const [moveX, moveY, lookX, lookY] = [0, 1, 2, 3].map((index) => stickAxis(gamepad.axes[index] ?? 0));
         const active = pressed.some(Boolean) || moveX !== 0 || moveY !== 0 || lookX !== 0 || lookY !== 0;
+        if (active) input.noteActivity?.();
         if (!this.enabled) {
             // A controller plays in Backquote's mode: its first input switches it on.
             if (!active || !this.client.isLoggedIn()) return false;

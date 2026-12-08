@@ -277,14 +277,15 @@ function open({player,itemId}) {
 /** `hunter:rumours-completed` { player, completed }: how many rumours the player has finished. */
 function completedCount(request){if(request?.player)request.completed=state(request.player).completed|0;}
 /**
- * Guildmaster Apatura offers one milestone at a time: the guild history excerpt at 50 rumours, her note at
- * 100, and her key at 150. Each is given once, when its hand-over line plays. Declining leaves it for the
- * next talk. The upstairs bookshelf she mentions is not here.
+ * Guildmaster Apatura offers one milestone at a time: the tattered request note at 50 rumours, the
+ * guild history excerpt at 100, and her key at 150. Her note is in the chest that key opens. Each is
+ * given once, when its hand-over line plays. Declining leaves it for the next talk. The upstairs
+ * bookshelf she mentions is not here.
  */
 const MILESTONE_CONDITION=/^If the player has completed (\d+) Hunters' Rumours:$/;
 const MILESTONES=[
-  {count:50,stepId:"_BmTcK",item:"GUILD_HISTORY_EXCERPT"},
-  {count:100,stepId:"EMkU6G",item:"APATURAS_NOTE"},
+  {count:50,stepId:"_BmTcK",item:"TATTERED_REQUEST_NOTE"},
+  {count:100,stepId:"EMkU6G",item:"GUILD_HISTORY_EXCERPT"},
   {count:150,stepId:"TKJl35",item:"APATURAS_KEY"},
 ];
 function milestoneRow(count){return MILESTONES.find(row=>row.count===count);}

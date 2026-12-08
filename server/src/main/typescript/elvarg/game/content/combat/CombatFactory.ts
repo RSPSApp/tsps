@@ -1181,11 +1181,6 @@ export class CombatFactory {
             }
         }
 
-        // Before a special's own defence drain (the Bandos godsword): Umbra's Vow lands first.
-        if (damage > 0 && !(combatType == CombatType.MAGIC && !resolvedHit.isAccurate())) {
-            PluginManager.emitCustomEvent("prayer:hit-damage", { attacker, target, damage });
-        }
-
         // Don't apply magic splash damage from player casts.
         const magicSplash = combatType == CombatType.MAGIC && !resolvedHit.isAccurate();
         if (!(magicSplash && attacker.isPlayer())) {
@@ -1506,9 +1501,6 @@ export class CombatFactory {
     public static handleRecoil(player: Player, attacker: Mobile, damage: number) {
         if (!CombatFactory.canReceiveRecoil(attacker)) return;
         let returnDmg = CombatFactory.recoilDamage(damage);
-        const scaled = { player, damage: returnDmg };
-        PluginManager.emitCustomEvent("combat:recoil-amount", scaled);
-        if (Number.isFinite(scaled.damage)) returnDmg = Math.max(0, Math.floor(scaled.damage));
         if (returnDmg <= 0) {
             return;
         }
@@ -1926,7 +1918,6 @@ export class CombatFactory {
         // One switch-off sound, as before with Redemption alone, and not one more on the
         // same tick for every other prayer that was on.
         PrayerHandler.deactivatePrayers(player, false);
-        PluginManager.emitCustomEvent("prayer:depleted", { player });
         Sounds.sendSound(player, Sound.PRAYER_TURN_OFF);
     }
 

@@ -7060,6 +7060,7 @@ export class OsrsClient {
 
                 // Show denial message to player via game message (type 0)
                 chatHistory.addMessage("game", reason);
+                this.inputManager.noteIdleLogoutRefused();
             }
         });
 

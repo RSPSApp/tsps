@@ -41,8 +41,6 @@ const MAX_NAME_LENGTH = 12;
  * Set when a report is kept, and read by the ignore that the report form sends next.
  * Not saved. Cleared on the next turn if that ignore never arrives.
  */
-const PENDING_REPORTED_IGNORE = "report:pending-ignore";
-
 /**
  * The form's categories by the rule id on the wire (rev 241 script 5084 passes the id plus one;
  * the client op subtracts it, as RSProx documents for SEND_SNAPSHOT). Two categories share an
@@ -164,13 +162,6 @@ function receiveReport(event) {
   }
   pluginApi?.emitCustomEvent("report:abuse", { ...report, reporter: player });
   player.getPacketSender().sendMessage(SUBMITTED_MESSAGE);
-  // The form's ignore follows this packet in the same turn. FriendsChatManager reads it.
-  player.setAttribute(PENDING_REPORTED_IGNORE, reported);
-}
-
-/** Drops a report's pending ignore once the turn has handled the packets that arrived with it. */
-function clearReportedIgnore({ player }) {
-  if (player.getAttribute(PENDING_REPORTED_IGNORE)) player.setAttribute(PENDING_REPORTED_IGNORE, "");
 }
 
 module.exports = {
@@ -178,8 +169,7 @@ module.exports = {
   description: "Report option on players and the chatbox Report button open the report form; submitted reports are written to a JSON-lines file.",
   RULES,
   SUBMITTED_MESSAGE,
-  PENDING_REPORTED_IGNORE,
-  _test: { giveReportOption, reportSettingClicked, reportFromPlayerOption, clearReportedIgnore },
+  _test: { giveReportOption, reportSettingClicked, reportFromPlayerOption },
   register(api) {
     pluginApi = api;
     api.onPlayerLogin(giveReportOption);
@@ -188,7 +178,5 @@ module.exports = {
     api.onInterfaceActionButton(CHATBOX_REPORT_BUTTON, reportFromChatbox);
     api.onInterfaceActionButton(REPORT_CLOSE_BUTTON, closeReportForm);
     api.onSocialPacket(receiveReport);
-    api.onPlayerProcess(clearReportedIgnore);
-    api.onPlayerLogout(clearReportedIgnore);
   },
 };

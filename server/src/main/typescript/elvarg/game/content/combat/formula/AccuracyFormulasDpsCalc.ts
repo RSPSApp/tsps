@@ -145,7 +145,7 @@ export class AccuracyFormulasDpsCalc {
         } else if (PrayerHandler.isActivated(player, PrayerHandler.ZEAL)) {
             percent = 125; // Wiki: Zeal
         }
-        return AccuracyFormulasDpsCalc.publishPrayerPercent(player, "melee-attack", percent);
+        return percent;
     }
 
     /**
@@ -175,9 +175,7 @@ export class AccuracyFormulasDpsCalc {
      */
     private static defencePrayerPercent(player: Player): number {
         const upgradeBonus = (PrayerHandler.deadeyeActive(player) || PrayerHandler.mysticVigourActive(player)) ? 5 : 0;
-        return AccuracyFormulasDpsCalc.publishPrayerPercent(
-            player, "defence", AccuracyFormulasDpsCalc.baseDefencePrayerPercent(player) + upgradeBonus,
-        );
+        return AccuracyFormulasDpsCalc.baseDefencePrayerPercent(player) + upgradeBonus;
     }
 
     private static baseDefencePrayerPercent(player: Player): number {
@@ -213,7 +211,7 @@ export class AccuracyFormulasDpsCalc {
         } else if (PrayerHandler.isActivated(player, PrayerHandler.RIGOUR)) {
             percent = 120;
         }
-        return AccuracyFormulasDpsCalc.publishPrayerPercent(player, "ranged-attack", percent);
+        return percent;
     }
 
     private static magicAttackPrayerPercent(player: Player): number {
@@ -229,15 +227,7 @@ export class AccuracyFormulasDpsCalc {
         } else if (PrayerHandler.isActivated(player, PrayerHandler.AUGURY)) {
             percent = 125;
         }
-        return AccuracyFormulasDpsCalc.publishPrayerPercent(player, "magic-attack", percent);
-    }
-
-    /** A prayer book other than the standard one answers `prayer:combat-percent` with its own percent. */
-    private static publishPrayerPercent(player: Player, kind: string, percent: number): number {
-        const request = { player, kind, percent };
-        PluginManager.emitCustomEvent("prayer:combat-percent", request);
-        const next = Number(request.percent);
-        return Number.isFinite(next) ? next : percent;
+        return percent;
     }
 
     /**

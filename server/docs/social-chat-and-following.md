@@ -58,10 +58,7 @@ server appends `{ time, reporter, reported, ruleId, rule, mute }` to `data/saves
 "Thank you for submitting your abuse report. We will inform you via an inbox message if this or any other recently submitted reports result in action being taken."
 (Wiki: Chat Interface). `mute` is recorded only when a staff member asked for it, and is not applied.
 
-The form then sends an ignore for that name when its ignore box is on. A friend cannot also be ignored
-(`PlayerRelations.addIgnore` still refuses an ignore typed on its own, and says to remove them from the
-friend list first). When the ignore belongs to a report kept in the same turn, the server removes that
-friend first and says "<name> has been removed from your friend list." That sentence is ours: live leaves
-the friend in place and refuses the ignore. The report's thank-you is sent either way. The pending name
-is `report:pending-ignore`. It is not saved, and the next turn clears it if the ignore never arrives.
+The form then sends an ignore for that name when its ignore box is on. A friend cannot also be ignored.
+`PlayerRelations.addIgnore` refuses that ignore, whether it was typed or sent by the report, and says to
+remove them from the friend list first. The friend stays on the list. The report's thank-you is sent either way.
 

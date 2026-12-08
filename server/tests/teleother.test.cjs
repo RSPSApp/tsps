@@ -134,6 +134,18 @@ test("Teleother is refused when the target has Accept Aid off, with no runes or 
   assert.equal(messages.at(-1), "That spell cannot be cast on Closed as they are not accepting aid.");
 });
 
+test("Teleother leaves a busy target's screen alone and spends no runes", async (t) => {
+  const caster = actor(t, "Mage");
+  const target = actor(t, "Banking");
+  giveRunes(caster.player);
+  target.player.setInterfaceId(12);
+  t.mock.method(target.player, "busy", () => true);
+  await castOn(t, caster, target, "Teleother Lumbridge");
+  assert.equal(target.player.getInterfaceId(), 12);
+  assert.deepEqual(caster.xp, []);
+  assert.equal(caster.player.getInventory().getAmount(563), 10);
+});
+
 test("Accept teleports the target; Decline leaves them where they are", async (t) => {
   const destinations = [];
   t.mock.method(core.TeleportHandler, "teleport", (player, destination) => {

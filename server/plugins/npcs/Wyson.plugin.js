@@ -74,14 +74,14 @@ function nestId(core, kind) {
 
 function boxId(core, kind) {
   const ids = core.ItemIdentifiers;
-  if (kind === "seed") return ids.NEST_BOX_SEEDS_;
+  if (kind === "seed") return ids.NEST_BOX_SEEDS__4;
   if (kind === "ring") return ids.NEST_BOX_RING_;
   return ids.NEST_BOX_EMPTY_;
 }
 
 function nestIdForBox(core, itemId) {
   const ids = core.ItemIdentifiers;
-  if (itemId === ids.NEST_BOX_SEEDS_) return ids.BIRD_NEST_12;
+  if (itemId === ids.NEST_BOX_SEEDS__4) return ids.BIRD_NEST_12;
   if (itemId === ids.NEST_BOX_RING_) return ids.BIRD_NEST_5;
   if (itemId === ids.NEST_BOX_EMPTY_) return ids.BIRD_NEST_6;
   return null;
@@ -253,5 +253,22 @@ module.exports = {
     for (const name of ["Nest box (seeds)", "Nest box (ring)", "Nest box (empty)"]) {
       api.onItemAction(name, { Check: checkBox, Extract: (event) => extractBox(api, event) });
     }
+    // The bank side panel's Extract is op 9 (param 595). Those clicks are not item actions.
+    api.onCustomEvent(api.core.Bank.INVENTORY_OP_EVENT, (event) => {
+      if (event.op !== 9 || event.handled) return;
+      const itemId = event.item?.getId?.();
+      if (nestIdForBox(api.core, itemId) == null) return;
+      extractBox(api, { player: event.player, item: event.item, itemId, slot: event.slot });
+      event.handled = true;
+    });
+    // The Grand Exchange side panel uses the same op on interface 467.
+    api.onInterfaceActionButton(467 << 16, (event) => {
+      if (event.action !== 9) return false;
+      const item = event.player.getInventory().getItems()[event.slot];
+      const itemId = item?.getId?.();
+      if (nestIdForBox(api.core, itemId) == null) return false;
+      extractBox(api, { player: event.player, item, itemId, slot: event.slot });
+      return true;
+    });
   },
 };

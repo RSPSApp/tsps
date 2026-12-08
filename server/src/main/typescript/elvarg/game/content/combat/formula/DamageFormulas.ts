@@ -135,7 +135,7 @@ export class DamageFormulas {
         } else if (PrayerHandler.isActivated(player, PrayerHandler.ZEAL)) {
             percent = 128; // Wiki: Zeal
         }
-        return DamageFormulas.publishPrayerPercent(player, "melee-strength", percent);
+        return percent;
     }
 
     private static rangedStrengthPrayerPercent(player: Player): number {
@@ -151,7 +151,7 @@ export class DamageFormulas {
         } else if (PrayerHandler.isActivated(player, PrayerHandler.RIGOUR)) {
             percent = 123;
         }
-        return DamageFormulas.publishPrayerPercent(player, "ranged-strength", percent);
+        return percent;
     }
 
     private static effectiveStrengthLevel(player: Player, visibleLevelMultiplier?: number): number {
@@ -427,15 +427,7 @@ export class DamageFormulas {
         } else if (PrayerHandler.isActivated(player, PrayerHandler.MYSTIC_LORE)) {
             permille = 10;
         }
-        return DamageFormulas.publishPrayerPercent(player, "magic-damage", permille);
-    }
-
-    /** A prayer book other than the standard one answers `prayer:combat-percent` with its own percent. */
-    private static publishPrayerPercent(player: Player, kind: string, percent: number): number {
-        const request = { player, kind, percent };
-        PluginManager.emitCustomEvent("prayer:combat-percent", request);
-        const next = Number(request.percent);
-        return Number.isFinite(next) ? next : percent;
+        return permille;
     }
 
 }

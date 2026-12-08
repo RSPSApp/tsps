@@ -67,11 +67,18 @@ assert.equal(cameraZoomRangeUnset(128), false);
     input.onFrameEnd();
     assert.equal(loggedOut, 1, "hitting zero asks to log out once");
 
+    (input as any).noteIdleLogoutRefused();
+    input.onFrameEnd();
+    assert.equal(loggedOut, 1, "a refusal waits out the combat hold");
+    (input as any).idleLogoutRetryAtMs = 0;
+    input.onFrameEnd();
+    assert.equal(loggedOut, 2, "still idle, the next window asks again");
+
     const restarted = (input as any).nowMs() - 300_000;
     (input as any).lastInputTimeMs = restarted;
     (input as any).idleLogoutAtMs = restarted - 1;
     input.onFrameEnd();
-    assert.equal(loggedOut, 2, "a later idle window asks again");
+    assert.equal(loggedOut, 3, "a later idle window asks again");
 }
 
 console.log("all settings client: ok");

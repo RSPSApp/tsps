@@ -48,6 +48,7 @@ function inventory(names) {
   names.forEach((name, index) => { slots[index] = new core.Item(typeof name === "number" ? name : obj(name), 1); });
   const self = {
     getFreeSlots: () => slots.filter((item) => !item).length,
+    isFull() { return this.getFreeSlots() === 0; },
     getItems: () => slots.map((item) => item ?? new core.Item(-1, 0)),
     getAmount: (id) => slots.filter((item) => item?.getId() === id).length,
     contains: (id) => slots.some((item) => item?.getId() === id),
@@ -163,7 +164,7 @@ test("each topic's lines come from the Barbarian Training transcript, its player
 test("Otto teaches rod fishing first; the bed gives the rod and a leaping fish completes it", () => {
   const who = player();
   let shown = talk(who);
-  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.rod, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.rod, "Do you have anything for me?", "Could you tell me more of these spirits you continually refer to?", T.TOPIC.farming, T.TOPIC.leave]);
   shown = pick(who, shown, T.TOPIC.rod);
   assert.ok(shown.said.includes("Certainly. Take the rod from under my bed and fish in the lake. When you have caught a few fish, I am sure you will be ready to talk more with me."));
   assert.deepEqual(stages(who), { fishingRod: 1, herblore: 0 });
@@ -188,10 +189,10 @@ test("Otto teaches rod fishing first; the bed gives the rod and a leaping fish c
   assert.deepEqual(read(who).said, [T.LEARNED]);
 
   shown = talk(who);
-  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.rodDone, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.rodDone, "Do you have anything for me?", "Could you tell me more of these spirits you continually refer to?", T.TOPIC.farming, T.TOPIC.leave]);
   pick(who, shown, T.TOPIC.rodDone);
   assert.equal(stages(who).fishingRod, 3);
-  assert.deepEqual(talk(who).options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.herblore, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(talk(who).options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.herblore, "Do you have anything for me?", "Could you tell me more of these spirits you continually refer to?", T.TOPIC.farming, T.TOPIC.leave]);
 });
 
 test("barehanded fishing waits for Otto's harpoon lesson; a barehanded catch completes it", () => {
@@ -240,13 +241,13 @@ test("barehanded fishing waits for Otto's harpoon lesson; a barehanded catch com
   assert.equal(T.state(who).harpoon, 2);
 
   shown = talk(who);
-  assert.deepEqual(shown.options, [T.TOPIC.harpoonDone, T.TOPIC.firemaking, T.TOPIC.rod, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(shown.options, [T.TOPIC.harpoonDone, T.TOPIC.firemaking, T.TOPIC.rod, "Do you have anything for me?", "Could you tell me more of these spirits you continually refer to?", T.TOPIC.farming, T.TOPIC.leave]);
   shown = pick(who, shown, T.TOPIC.harpoonDone);
   assert.ok(shown.said.includes("I sense you have more understanding of harpoons through your studies."));
   assert.equal(T.state(who).harpoon, 3);
   assert.equal(who.sent.varbits.get(T.VARBITS.harpoon), 3);
   assert.equal(allowed(), true);
-  assert.deepEqual(talk(who).options, [T.TOPIC.firemaking, T.TOPIC.rod, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(talk(who).options, [T.TOPIC.firemaking, T.TOPIC.rod, "Do you have anything for me?", "Could you tell me more of these spirits you continually refer to?", T.TOPIC.farming, T.TOPIC.leave]);
 });
 
 test("a full inventory leaves the rod under the bed", () => {
@@ -280,13 +281,13 @@ test("Herblore: Otto asks for an attack mix, takes it, and every mix is learned"
   assert.equal(who.inv.count("brutal_2doserangerspotion"), 0);
 
   let shown = talk(who);
-  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.herbloreDone, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.herbloreDone, "Do you have anything for me?", "Could you tell me more of these spirits you continually refer to?", T.TOPIC.farming, T.TOPIC.leave]);
   shown = pick(who, shown, T.TOPIC.herbloreDone);
   assert.ok(shown.said.includes("I will take that off your hands now. I will say no more than that I am eternally grateful."));
   assert.equal(who.inv.count("brutal_2dose1attack"), 0);
   assert.equal(stages(who).herblore, 3);
   assert.equal(who.sent.varbits.get(T.VARBITS.herblore), 3);
-  assert.deepEqual(talk(who).options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(talk(who).options, [T.TOPIC.harpoon, T.TOPIC.firemaking, "Do you have anything for me?", "Could you tell me more of these spirits you continually refer to?", T.TOPIC.farming, T.TOPIC.leave]);
 
   // Learned: the ranging mix at 80 Herblore (Wiki), 54 XP, and "herblore:made" for Sherlock.
   who.level = 79;
@@ -308,7 +309,7 @@ test("the attack mix hand-in needs the mix carried", () => {
   T.setStage(who, "fishingRod", 3);
   T.setStage(who, "herblore", 2);
   const shown = talk(who);
-  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.herblore, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.herblore, "Do you have anything for me?", "Could you tell me more of these spirits you continually refer to?", T.TOPIC.farming, T.TOPIC.leave]);
   assert.ok(pick(who, shown, T.TOPIC.herblore).said.includes("Do you have my potion?"));
   assert.equal(stages(who).herblore, 2);
 });
@@ -341,7 +342,7 @@ test("Otto takes only an attack mix that keeps no restriction", () => {
   who.inv.getItems()[0].setMetaValue(core.Item.UNTRADEABLE_META, true);
   T.setStage(who, "fishingRod", 3);
   T.setStage(who, "herblore", 2);
-  assert.deepEqual(talk(who).options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.herblore, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(talk(who).options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.herblore, "Do you have anything for me?", "Could you tell me more of these spirits you continually refer to?", T.TOPIC.farming, T.TOPIC.leave]);
   who.inv.addItem(new core.Item(obj("brutal_2dose1attack"), 1));
   pick(who, talk(who), T.TOPIC.herbloreDone);
   assert.equal(stages(who).herblore, 3);

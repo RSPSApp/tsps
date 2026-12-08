@@ -674,10 +674,31 @@ function takeFromBank(player, dose, want) {
         bank.setItem(slot, remain > 0 ? new core.Item(item.getId(), remain) : new core.Item(-1, 0));
         left -= stacks * held.dose.doses;
       } else {
-        const use = Math.min(held.dose.doses, left);
-        const remain = held.dose.doses - use;
-        const remainderId = remain ? held.dose.entry.chain[held.dose.entry.chain.length - remain] : -1;
-        bank.setItem(slot, new core.Item(remainderId, remainder ? 1 : 0));
+        // Banks store unnoted potions as a stack. Take whole potions, then put one partial back.
+        const per = held.dose.doses;
+        const potions = Math.min(item.getAmount(), Math.ceil(left / per));
+        if (!potions) continue;
+        const fromStack = potions * per;
+        const use = Math.min(fromStack, left);
+        const partial = fromStack - use;
+        const remainStack = item.getAmount() - potions;
+        const keep = (amount) => (amount > 0 ? new core.Item(item.getId(), amount) : new core.Item(-1, 0));
+        if (partial > 0) {
+          const partialId = held.dose.entry.chain[held.dose.entry.chain.length - partial];
+          const stacked = bank.getAmount(partialId) > 0;
+          if (remainStack > 0 && !stacked && bank.getFreeSlots() <= 0) {
+            const whole = Math.min(item.getAmount(), Math.floor(left / per));
+            if (!whole) continue;
+            bank.setItem(slot, keep(item.getAmount() - whole));
+            left -= whole * per;
+            dirty.add(tab);
+            continue;
+          }
+          bank.setItem(slot, keep(remainStack));
+          bank.add(new core.Item(partialId, 1), false);
+        } else {
+          bank.setItem(slot, keep(remainStack));
+        }
         left -= use;
       }
       dirty.add(tab);

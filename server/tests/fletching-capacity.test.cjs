@@ -500,8 +500,7 @@ test("emptying a bow string spool as notes conserves strings at the stack limit"
       if (c.topUp === 0) {
         assert.equal(after.stored, 0, "working withdrawal control empties the spool");
         assert.equal(after.inventoryNotes, c.seed);
-        assert.equal(f.messages.at(-2), "You take 250 strings from your spool.");
-        assert.equal(f.messages.at(-1), "As many bow strings are put into your inventory as fits.");
+        assert.equal(f.messages.at(-1), "You take 250 strings from your spool.");
       }
       if (c.topUp === capacity) {
         assert.equal(f.messages.length, said, "a full note stack adds nothing and says nothing");
@@ -549,8 +548,7 @@ test("emptying a spool as unnoted strings keeps the remainder stored", async t =
   await send(f, { type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 2 });
   assert.equal(p.getDialogueManager().isActive(), false);
   assert.equal(inventory.getAmount(stringId), free);
-  assert.equal(f.messages.at(-2), `You take ${free} strings from your spool.`);
-  assert.equal(f.messages.at(-1), "As many bow strings are put into your inventory as fits.");
+  assert.equal(f.messages.at(-1), `You take ${free} strings from your spool.`);
   assert.equal(p.getAttribute(Spool.CHARGES_ATTRIBUTE), capacity - free);
   assert.equal(inventory.getAmount(stringId) + p.getAttribute(Spool.CHARGES_ATTRIBUTE), capacity);
 });

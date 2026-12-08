@@ -678,13 +678,9 @@ export class PrayerHandler {
         // Recordings 1764, 1852, 4152: Prayer shows 0 on one tick and every prayer
         // is switched off, with this message, on the next.
         if (player.getSkillManager().getCurrentLevel(Skill.PRAYER) <= 0) {
-            const standard = player.getPrayerActive().some(Boolean);
-            const otherBook = { player, active: false };
-            PrayerHandler.emit("prayer:any-active", otherBook);
-            if (standard || otherBook.active) {
-                // Raw3167: shutdown one tick after zero, with one depletion sound, not one off sound per prayer.
-                if (standard) PrayerHandler.deactivatePrayers(player, false);
-                PrayerHandler.emit("prayer:depleted", { player });
+            // Raw3167: shutdown one tick after zero, with one depletion sound, not one off sound per prayer.
+            if (player.getPrayerActive().some(Boolean)) {
+                PrayerHandler.deactivatePrayers(player, false);
                 Sounds.sendSound(player, Sound.PRAYER_DEPLETED);
                 player.sendMessage(RUN_OUT_MESSAGE);
             }
@@ -710,10 +706,6 @@ export class PrayerHandler {
             // to a counter; a point goes each time it reaches 60 + 2 * prayer bonus.
             drainEffect += pd.drainEffect;
         }
-
-        const extra = { player, drainEffect: 0 };
-        PrayerHandler.emit("prayer:drain-effect", extra);
-        if (Number.isFinite(extra.drainEffect) && extra.drainEffect > 0) drainEffect += extra.drainEffect;
 
         if (player.getHitpoints() <= 0 || drainEffect <= 0) {
             PrayerHandler.stopDrain(player);

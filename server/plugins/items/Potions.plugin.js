@@ -609,8 +609,7 @@ function sendBoostDrainTimer({ player, remaining: restoreLeft }) {
   const graceStretch = !preserve && !stretched && warmAt > 0 && nextDecayAt > now && nextDecayAt - warmAt < PRESERVE_TURN_OFF_GRACE_MS;
   // A cycle ending this tick, before the decay has run, that Preserve is about to stretch.
   const stretchesNow = !stretched && nextDecayAt > 0 && nextDecayAt <= now && preserveStretchesCycle(player, now, nextDecayAt);
-  const longer = longerBoosts(player);
-  const period = preserve || stretched || graceStretch || stretchesNow || longer ? PRESERVE_DECAY_TICKS : BOOST_DECAY_TICKS;
+  const period = preserve || stretched || graceStretch || stretchesNow ? PRESERVE_DECAY_TICKS : BOOST_DECAY_TICKS;
   // An area holding boosts (Rogues' Den) pauses the cycle: nothing is draining there.
   const pause = { player, allowed: true };
   pluginApi.emitCustomEvent("stats:boost-decay", pause);
@@ -677,17 +676,10 @@ function notePreserveWarm(player, now) {
  * turned off (after its warm-up) under 13 seconds before. The 13 seconds run to the cycle's end
  * `cycleEnd`, as the drain timer counts them, though the tick processing it may come a little after;
  * a Preserve warm after that end (a cycle held by an area) counts from now.
+ * Berserker uses the same stretch: `preserving` already counts it.
  */
-/** Berserker answers `prayer:longer-boosts` with `longer`: the same 90-second cycle as Preserve. */
-function longerBoosts(player) {
-  const request = { player, longer: false };
-  pluginApi.emitCustomEvent("prayer:longer-boosts", request);
-  return request.longer === true;
-}
-
 function preserveStretchesCycle(player, now, cycleEnd) {
   if (player.getAttribute(ATTR_BOOST_CYCLE_PRESERVED)) return false;
-  if (longerBoosts(player)) return true;
   if (preserveWarm(player, now)) return true;
   const warmAt = Number(player.getAttribute(ATTR_PRESERVE_WARM_AT));
   if (!(warmAt > 0)) return false;

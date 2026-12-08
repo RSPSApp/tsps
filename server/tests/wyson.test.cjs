@@ -17,6 +17,7 @@ class Item {
 let condition, variant;
 let membersWorld = true;
 const actions = [];
+const bankOps = [];
 const action = (event) => { for (const handler of actions) handler(event); };
 const traded = [];
 Wyson.register({
@@ -32,12 +33,18 @@ Wyson.register({
         },
         ItemIdentifiers: { COINS, WOAD_LEAF, MOLE_CLAW, MOLE_SKIN, IMMACULATE_MOLE_SKIN,
             BIRD_NEST_12: SEED_NEST, BIRD_NEST_5: RING_NEST, BIRD_NEST_6: EMPTY_NEST,
-            NEST_BOX_SEEDS_: 12793, NEST_BOX_RING_: 12794, NEST_BOX_EMPTY_: 12792 },
+            NEST_BOX_SEEDS__4: 23062, NEST_BOX_RING_: 12794, NEST_BOX_EMPTY_: 12792 },
+        Bank: { INVENTORY_OP_EVENT: 'bank:inventory-op' },
     },
     onItemAction() {},
+    onInterfaceActionButton() {},
     onNpcDialogueVariant: (handler) => { variant = handler; },
     onNpcDialogueCondition: (handler) => { condition = handler; },
-    onCustomEvent: (name, handler) => { assert.equal(name, 'npc-dialogue:action'); actions.push(handler); },
+    onCustomEvent: (name, handler) => {
+        if (name === 'npc-dialogue:action') actions.push(handler);
+        else if (name === 'bank:inventory-op') bankOps.push(handler);
+        else assert.fail(name);
+    },
 });
 
 /** A 28-slot inventory, ids by slot (null: empty). */
@@ -159,7 +166,7 @@ test('an immaculate skin gives five nests; leftovers become a nest box', (t) => 
     const full = slotted([IMMACULATE_MOLE_SKIN, MOLE_CLAW, ...Array(23).fill(COINS)]); // 3 free slots, 5 after the parts leave
     action({ npcId: WYSON, pages, stepId: 'XwNH58', player: full });
     assert.equal(full.ids().filter((id) => id === SEED_NEST).length, 4);
-    const box = full.items.find((item) => item?.getId() === 12793);
+    const box = full.items.find((item) => item?.getId() === 23062);
     assert.equal(box.getMetaValue('nest-box-count'), 2);
     assert.deepEqual(full.messages, []);
     t.mock.restoreAll();
@@ -220,4 +227,15 @@ test('free-world woad sales still exchange twenty coins for two leaves', (t) => 
     const p = player(20);
     action({ npcId: WYSON, pages, action: 'receive', stepId: 'F6m-S9', player: p });
     assert.deepEqual([p.items.get(COINS), p.items.get(WOAD_LEAF)], [0, 2]);
+});
+
+test('Extract on the bank side panel empties a nest box', () => {
+    const p = slotted([23062]);
+    p.items[0].setMetaValue('nest-box-count', 5);
+    p.getInterfaceId = () => 12;
+    const event = { player: p, item: p.items[0], slot: 0, op: 9, handled: false };
+    for (const handler of bankOps) handler(event);
+    assert.equal(event.handled, true);
+    assert.equal(p.ids().filter((id) => id === SEED_NEST).length, 5);
+    assert.equal(p.ids().includes(23062), false);
 });

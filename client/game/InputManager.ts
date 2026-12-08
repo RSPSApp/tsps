@@ -358,9 +358,8 @@ export class InputManager {
         typeof performance !== "undefined" ? performance.now() : Date.now();
 
     /**
-     * Monotonic timestamp of last user input (mouse/key/touch), in ms.
+     * Monotonic timestamp of last user input (mouse/key/touch/wheel), in ms.
      * Used for CS2 `idletimer_get` (opcode 3328) which is based on real time, not frame count.
-     * The scroll wheel does not count: zooming with it does not postpone the logout.
      */
     private lastInputTimeMs: number =
         typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -368,6 +367,8 @@ export class InputManager {
     private idleLogoutMs = 300_000;
     /** When the logout was requested, so a later frame does not ask again until new input. */
     private idleLogoutAtMs = -1;
+    /** After a refusal, wait out the combat hold before asking again. */
+    private idleLogoutRetryAtMs = 0;
     /** Fired once when the idle window reaches zero. */
     onIdleLogout?: () => void;
 
@@ -841,10 +842,21 @@ export class InputManager {
         });
         this.charQueue[this.writeIndex] = ch;
         this.writeIndex = (this.writeIndex + 1) & 0x7f;
-        this.idleTime = 0;
-        this.lastInputTimeMs = this.nowMs();
+        this.noteActivity();
         // Typed text (a paste, the mobile keyboard) is keyboard input.
         this.lastKeyTimeMs = this.lastInputTimeMs;
+    }
+
+    /** A key, click, wheel notch, or controller stick counts as activity. */
+    noteActivity(): void {
+        this.idleTime = 0;
+        this.lastInputTimeMs = this.nowMs();
+    }
+
+    /** Combat (and anything else) can refuse once. Ask again after that hold while still idle. */
+    noteIdleLogoutRefused(): void {
+        this.idleLogoutAtMs = this.lastInputTimeMs - 1;
+        this.idleLogoutRetryAtMs = this.nowMs() + 9_600;
     }
 
     /**
@@ -1279,7 +1291,8 @@ export class InputManager {
     private onWheel = (event: WheelEvent) => {
         if (this.filterInput("mouseWheelMoved", event)) { event.preventDefault(); return; }
         event.preventDefault();
-        // Zooming with the wheel does not reset the AFK logout timer.
+        this.idleTime = 0;
+        this.lastInputTimeMs = this.nowMs();
         // Keyboard interface selection can park mouseX/Y on a focused control between
         // wheel events. A stationary physical cursor must still scroll the list beneath it.
         if (this.element && !this.isPointerLock() && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
@@ -1759,7 +1772,9 @@ export class InputManager {
 
         // Increment idle time
         this.idleTime++;
-        if (this.getIdleLogoutRemainingMs() === 0 && this.idleLogoutAtMs < this.lastInputTimeMs) {
+        if (this.getIdleLogoutRemainingMs() === 0
+            && this.idleLogoutAtMs < this.lastInputTimeMs
+            && this.nowMs() >= this.idleLogoutRetryAtMs) {
             this.idleLogoutAtMs = this.nowMs();
             this.onIdleLogout?.();
         }

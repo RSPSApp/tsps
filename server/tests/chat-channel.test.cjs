@@ -14,7 +14,6 @@ const { GameConstants } = require('../dist/game/GameConstants');
 const { TaskManager } = require('../dist/game/task/TaskManager');
 const { encodeGameframeBootstrap, encodeGameframeTabSetup } = require('../dist/net/protocol/ClientProtocol');
 const { FriendsChatManager: Manager, FriendsChatRank } = require('../plugins/interface/FriendsChatManager');
-const { PENDING_REPORTED_IGNORE } = require('../plugins/interface/ReportAbuse.plugin');
 const { PlayerRelations } = require('../dist/game/model/PlayerRelations');
 
 const CHAT_MESSAGE = 120;
@@ -131,16 +130,14 @@ test('refusing to ignore a friend leaves them in the owner’s channel', () => {
   assert.equal(Manager.join(member, 'Owner', true), true);
 });
 
-test('a report of a friend removes that friend, says so, and then ignores them', () => {
+test('ignoring a friend leaves them on the list and says to remove them first', () => {
   const owner = player('Owner');
   const member = player('Member');
   Manager.handleAction(owner, { action: 'add_friend', name: 'Member' });
-  owner.setAttribute(PENDING_REPORTED_IGNORE, 'Member');
   Manager.handleAction(owner, { action: 'add_ignore', name: 'Member' });
-  assert.match(owner.texts(), /Member has been removed from your friend list\./);
-  assert.equal(owner.getRelations().hasFriend(member.getLongUsername()), false);
-  assert.equal(owner.getRelations().hasIgnore(member.getLongUsername()), true);
-  assert.equal(owner.getAttribute(PENDING_REPORTED_IGNORE), '');
+  assert.match(owner.texts(), /Please remove Member from your friend list first\./);
+  assert.equal(owner.getRelations().hasFriend(member.getLongUsername()), true);
+  assert.equal(owner.getRelations().hasIgnore(member.getLongUsername()), false);
 });
 
 test('a full ignore list does not remove the requested member from the channel', () => {

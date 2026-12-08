@@ -64,14 +64,19 @@ class M5ItemsTest {
         login(developer!!).use { game ->
             game.expect<RebuildLoginV2>()
             val login = game.until(LOGIN_TICKS)
+            // A failed run can leave a hood on.
+            game.button(WORN_INTERFACE, HEAD_SLOT, op = REMOVE_OP)
+            val bareheaded = login + game.until(TICKS)
             game.command("item $GRACEFUL_HOOD 1")
             val slot = game.inventorySlotOf(GRACEFUL_HOOD)
-            val carried = (login + game.until(TICKS)).filterIsInstance<UpdateRunWeight>().last().runweight
+            val carried = (bareheaded + game.until(TICKS)).filterIsInstance<UpdateRunWeight>().last().runweight
             game.button(INVENTORY_INTERFACE, 0, op = WIELD_OP, sub = slot, obj = GRACEFUL_HOOD)
             val worn = game.until(TICKS).filterIsInstance<UpdateRunWeight>().last().runweight
-            assertTrue(worn - carried in -4..-3, "carried $carried kg, worn $worn kg")
+            // -3.6 kg; each side drops its fraction toward zero.
+            assertTrue(worn - carried in -4..-2, "carried $carried kg, worn $worn kg")
             game.button(WORN_INTERFACE, HEAD_SLOT, op = REMOVE_OP)
-            game.until(TICKS)
+            game.button(INVENTORY_INTERFACE, 0, op = DROP_OP, sub = game.inventorySlotOf(GRACEFUL_HOOD), obj = GRACEFUL_HOOD)
+            assertEquals(GRACEFUL_HOOD, game.expect<ObjAddSpecific>().id)
         }
     }
 

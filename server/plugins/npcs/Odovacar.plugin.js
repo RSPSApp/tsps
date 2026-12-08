@@ -27,8 +27,6 @@ const NEVER_PAID = /never paid Odovacar/i;
 // "If the player is an ultimate iron man/iron woman:" and the line "As an Ultimate Iron [Man/Woman] ...".
 const ULTIMATE = /ultimate iron ?\[?(man|woman)/i;
 const ULTIMATE_MESSAGE = (woman) => `As an Ultimate Iron ${woman ? "Woman" : "Man"} you cannot use the bank.`;
-// TSPS wording: his transcript has a refusal for the bank only.
-const ULTIMATE_COLLECT_MESSAGE = (woman) => `As an Ultimate Iron ${woman ? "Woman" : "Man"} you cannot use the collection box.`;
 const PAID_MESSAGE = "You pay 100 coins to use the travelling bank.";
 const NO_FUNDS_BANK = "I'm afraid you don't have the necessary funds with you at this time so I can't allow you to access your " +
   "account. Please come again, when you have 100 gold to cover the fee.";
@@ -99,7 +97,7 @@ function refuseUltimate(player, message) {
   player.sendMessage(message(isWoman(player)));
 }
 
-/** The transcript's ultimate iron man line, before its bank step: the fee is taken all the same. */
+/** The transcript's ultimate iron man line, before its bank or collect step: the fee is taken all the same. */
 function ultimateMessage(event) {
   if (event.kind !== "message" || !ULTIMATE.test(String(event.text ?? "")) || !isOdovacar(event.definition)) return;
   if (coins(event.player) >= FEE) charge(event.player);
@@ -110,7 +108,7 @@ function collectAction(event) {
   if (event.action !== "open_interface" || event.target !== COLLECTION_TARGET || !isOdovacar(event.definition)) return;
   if (isUltimateIronman(event.player)) {
     event.player.getPacketSender().sendInterfaceRemoval();
-    refuseUltimate(event.player, ULTIMATE_COLLECT_MESSAGE);
+    refuseUltimate(event.player, ULTIMATE_MESSAGE);
     return;
   }
   charge(event.player);
@@ -131,7 +129,7 @@ function bankOp({ player, npc }) {
 
 function collectOp({ player, npc }) {
   if (isUltimateIronman(player)) {
-    refuseUltimate(player, ULTIMATE_COLLECT_MESSAGE);
+    refuseUltimate(player, ULTIMATE_MESSAGE);
     return true;
   }
   if (coins(player) < FEE) {

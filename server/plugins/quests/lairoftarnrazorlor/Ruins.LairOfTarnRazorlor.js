@@ -53,9 +53,11 @@ const LOG = { tile: [3141, 4596, 1], pillar: [3144, 4597, 1], buttons: [[3138, 4
 const CRUSH = { seq: 2311, sounds: [1181, 1477], push: 6, fall: 10, fallSeq: 836 };
 /**
  * The crushers' cycle (3081 ticks 4270-4658: 78 four-tick "Anim" spells, 67 two-tick static ones): the wall shows its
- * Anim id for 4 ticks, then its static id for 2. The push is the change back, with loc anim 5631; that is when a player
- * on a guarded tile is crushed (3081 ticks 6863 and 7625, both after 4 ticks of Anim). A player who crosses between two
- * pushes is not touched (3081 ticks 1514 and 1757 on 3164,4600,1). All crushers share the one cycle: not recorded.
+ * Anim id for 4 ticks, then its static id for 2. A player on a guarded tile is crushed as the wall changes either way:
+ * going out (3081 tick 1759, 3085 tick 3005) or back (3081 ticks 6863 and 7625). Loc anim 5631 plays only on the wall
+ * that crushes someone (those five ticks are the only 5631s in more than 100 cycles; the cache gives the Anim ids the
+ * same seq). A player who crosses between two changes is not touched (3081 ticks 1514 and 1757 on 3164,4600,1). All
+ * crushers share the one cycle: not recorded. 3085 tick 7339, 3 ticks into a spell, fits neither change.
  */
 const CRUSHER_CYCLE = { anim: 4, rest: 2, locAnim: 5631, view: 15 };
 const CRUSHER_ANIM = new Map([[20613, 20615], [20616, 20618]]);
@@ -205,11 +207,13 @@ module.exports = function createRuins(api) {
     const movement = player.getMovementQueue();
     movement.setBlockMovement(true);
     const held = movement.getBlockMovementGeneration?.();
-    // Released only while the hold is still this trap's: a death (or anything else) that took it since keeps it.
+    // Each has its own owner. The movement hold is released only while it is still this trap's: a death (or anything
+    // else) that took it since keeps it. The busy varbit is cleared unless a newer trap lock has taken it (a crusher
+    // pushing onto a trapdoor), so a death in a trap doesn't leave the player marked busy.
+    const token = player.__lotrBusyToken = {};
     TaskManager.submit(new CountdownTask(player, ticks, () => {
-      if (held !== undefined && movement.getBlockMovementGeneration() !== held) return;
-      movement.setBlockMovement(false);
-      player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+      if (held === undefined || movement.getBlockMovementGeneration() === held) movement.setBlockMovement(false);
+      if (player.__lotrBusyToken === token) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
     }));
   }
 
@@ -370,7 +374,6 @@ module.exports = function createRuins(api) {
       player.sendMessage(MESSAGES.tryDisarm);
       show(player, SPIKE_ACTIVE, spike);
       player.__lotrDisarming = true;
-      player.getMovementQueue().setBlockMovement(false);
       player.moveTo(new Location(...spike.tile));
       player.__lotrDisarming = false;
     });
@@ -463,8 +466,9 @@ module.exports = function createRuins(api) {
 
   // ---------------------------------------------------------------------------------------------- crushers and trapdoors
 
-  function crush(player, crusher) {
+  function crush(player, crusher, wallId = crusher.id) {
     if (busy(player)) return;
+    player.getPacketSender().sendObjectAnimation(object(wallId, crusher), new Animation(CRUSHER_CYCLE.locAnim));
     const at = player.getLocation();
     const [dx, dy] = crusher.step;
     const landing = new Location(at.getX() + dx, at.getY() + dy, at.getZ());
@@ -594,10 +598,10 @@ module.exports = function createRuins(api) {
 
   // ---------------------------------------------------------------------------------------------- the crushers' cycle
 
-  /** Where the crushers are in their cycle this tick: "out" as the Anim spell starts, "push" as it ends. */
+  /** Where the crushers are in their cycle this tick: "out" as the Anim spell starts, "back" as it ends. */
   function crusherPhase(tick = now()) {
     const phase = tick % (CRUSHER_CYCLE.anim + CRUSHER_CYCLE.rest);
-    return phase === 0 ? "out" : phase === CRUSHER_CYCLE.anim ? "push" : null;
+    return phase === 0 ? "out" : phase === CRUSHER_CYCLE.anim ? "back" : null;
   }
 
   function crushersNear(player) {
@@ -606,21 +610,18 @@ module.exports = function createRuins(api) {
       && Math.abs(x - at.getX()) <= CRUSHER_CYCLE.view && Math.abs(y - at.getY()) <= CRUSHER_CYCLE.view);
   }
 
-  /** Each tick in the ruins: the crushers in view change with the cycle, and the push crushes a player in its way. */
+  const wallFor = (crusher, phase) => phase === "out" ? CRUSHER_ANIM.get(crusher.id) ?? crusher.id : crusher.id;
+
+  /** Each tick in the ruins: the crushers in view change with the cycle, and either change crushes a player in the way. */
   function crusherTick(player) {
     mapTraps();
     const phase = crusherPhase();
     if (!phase) return;
-    const sender = player.getPacketSender();
-    for (const crusher of crushersNear(player)) {
-      const id = phase === "out" ? CRUSHER_ANIM.get(crusher.id) ?? crusher.id : crusher.id;
-      show(player, id, crusher);
-      if (phase === "push") sender.sendObjectAnimation(object(id, crusher), new Animation(CRUSHER_CYCLE.locAnim));
-    }
-    if (phase !== "push" || player.__lotrTrapBusy || player.__lotrDisarming) return;
+    for (const crusher of crushersNear(player)) show(player, wallFor(crusher, phase), crusher);
+    if (player.__lotrTrapBusy || player.__lotrDisarming) return;
     const at = player.getLocation();
     const crusher = crusherTiles.get(key(at.getX(), at.getY(), at.getZ()));
-    if (crusher) crush(player, crusher);
+    if (crusher) crush(player, crusher, wallFor(crusher, phase));
   }
 
   /** The ruins' upper planes, where the crushers are: multi-combat, as the world's zone for the lair. */

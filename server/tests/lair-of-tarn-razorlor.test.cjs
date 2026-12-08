@@ -225,7 +225,7 @@ test('Odovacar: his ultimate iron man condition is answered, so a paying player 
   assert.equal(collectOp({ player, npc: null }), true);
   assert.deepEqual(opened.filter((name) => name === 'npc-dialogue:action'), [], 'his collection box stays shut');
   assert.equal(player.getInventory().getAmount(COINS), 50);
-  assert.match(messages.at(-1), /^As an Ultimate Iron (Man|Woman) you cannot use the collection box\.$/);
+  assert.match(messages.at(-1), /^As an Ultimate Iron (Man|Woman) you cannot use the bank\.$/, "the transcript's own line, on Collect too");
   // His transcript's refusal line, reached by talk, takes the fee too.
   player.getInventory().add(new api.core.Item(COINS, 100));
   ultimateMessage({ player, definition, kind: 'message', text: 'As an Ultimate Iron [Man/Woman] you cannot use the bank.' });
@@ -315,14 +315,16 @@ test('the diary is refused to a full pack before anything changes, and the bookc
   assert.ok(diary, 'the diary is on the bedroom floor');
   const inventory = player.getInventory();
   for (let slot = 0; slot < 28; slot++) inventory.setItem(slot, new api.core.Item(385, 1));
-  const full = { player, groundItem: diary, groundItemId: DIARY, clickType: 1, handled: false };
+  const tile = diary.getPosition();
+  const where = { x: tile.getX(), y: tile.getY(), z: tile.getZ(), location: { x: tile.getX(), y: tile.getY(), z: tile.getZ() } };
+  const full = { player, groundItem: diary, groundItemId: DIARY, clickType: 1, ...where, handled: false };
   PluginManager.emitGroundItemPickup(full);
   assert.equal(full.handled, true);
   assert.equal(messages.at(-1), "You don't have enough inventory space to hold that item.");
   assert.equal(quest.getStage(player), 2, 'not completed');
   assert.ok(api.core.World.getItems().includes(diary), 'still on the floor');
   inventory.setItem(0, new api.core.Item(-1, 0));
-  PluginManager.emitGroundItemPickup({ player, groundItem: diary, groundItemId: DIARY, clickType: 1, handled: false });
+  PluginManager.emitGroundItemPickup({ player, groundItem: diary, groundItemId: DIARY, clickType: 1, ...where, handled: false });
   assert.equal(quest.getStage(player), 3);
   assert.ok((player.getAttribute('construction:books-found') ?? []).includes(52), 'the bookcase lists the diary at once');
   for (let i = 0; i < 20 && inventory.getAmount(DIARY) === 0; i++) runAll(queued);
@@ -367,25 +369,70 @@ test('closing the how-many menu without a choice clears the busy varbit', (t) =>
   assert.equal(inventory.getAmount(SALVE_E), 0);
 });
 
-test('the wall crushers push on their cycle only: a crossing between two pushes is not touched', (t) => {
+test('the wall crushers crush as a wall goes out or back, and a crossing between the changes is safe', (t) => {
   const { AreaManager } = require('../dist/game/model/areas/AreaManager');
-  let tick = 600;
+  let tick = 601;
   t.mock.method(api.core.World, 'getProcessCycle', () => tick);
   captureTasks(t);
   const { player, messages } = makePlayer(t, { at: [3165, 4600, 1] });
+  const anims = [];
+  t.mock.method(player.getPacketSender(), 'sendObjectAnimation', (object, animation) => {
+    anims.push([object.getId(), animation.getId?.() ?? animation.id]);
+    return player.getPacketSender();
+  });
   const ruins = AreaManager.get(player.getLocation());
   assert.equal(ruins?.getName(), "Tarn's Lair ruins");
-  // Ticks 600-603 are the walls' Anim spell; 604 is the push. Walk west over 3164 and 3162 in that window.
-  for (const x of [3164, 3163, 3162, 3161]) {
+  // Ticks 601-603 are inside the walls' Anim spell (it starts at 600, ends at 604): walk west over 3164 and 3162.
+  for (const x of [3164, 3163, 3162]) {
     player.setLocation(new api.core.Location(x, 4600, 1));
     ruins.process(player);
     tick++;
   }
-  assert.ok(!messages.includes('You run into a wall crusher.'), 'crossed between pushes');
+  assert.ok(!messages.includes('You run into a wall crusher.'), 'crossed between the changes');
+  assert.deepEqual(anims, [], 'no wall pushes when nobody is crushed');
+  // Going back (604) crushes a player on a guarded tile, with loc anim 5631 on that one static wall.
   player.setLocation(new api.core.Location(3164, 4600, 1));
   tick = 604;
   ruins.process(player);
-  assert.ok(messages.includes('You run into a wall crusher.'), 'the push crushes a player in its way');
+  assert.ok(messages.includes('You run into a wall crusher.'));
+  assert.deepEqual(anims, [[20613, 5631]]);
+});
+
+test('a wall going out crushes a player who was already standing in its way', (t) => {
+  const { AreaManager } = require('../dist/game/model/areas/AreaManager');
+  let tick = 605;
+  t.mock.method(api.core.World, 'getProcessCycle', () => tick);
+  captureTasks(t);
+  const { player, messages } = makePlayer(t, { at: [3162, 4600, 1] });
+  const anims = [];
+  t.mock.method(player.getPacketSender(), 'sendObjectAnimation', (object, animation) => {
+    anims.push([object.getId(), animation.getId?.() ?? animation.id]);
+    return player.getPacketSender();
+  });
+  const ruins = AreaManager.get(player.getLocation());
+  ruins.process(player);
+  assert.deepEqual(messages, []);
+  tick = 606;
+  ruins.process(player);
+  assert.ok(messages.includes('You run into a wall crusher.'), '3081 tick 1759: crushed as the wall goes out');
+  assert.deepEqual(anims, [[20615, 5631]]);
+});
+
+test('the busy varbit clears after a spike disarm and after a death in a trap', (t) => {
+  const queued = captureTasks(t);
+  const disarmer = makePlayer(t, { at: [3141, 4554, 0] }).player;
+  assert.equal(click(disarmer, 20583, [3141, 4555, 0], 5), true, 'Search the spike');
+  assert.equal(disarmer.getPacketSender().getVarbit(12393), 1);
+  for (let i = 0; i < 10; i++) runAll(queued);
+  assert.equal(disarmer.getPacketSender().getVarbit(12393), 0);
+  assert.equal(disarmer.getMovementQueue().isMovementBlocked(), false);
+  const dying = makePlayer(t, { at: [3144, 4595, 1] }).player;
+  assert.equal(click(dying, 20547, [3144, 4597, 1], 5), true);
+  dying.moveTo(new api.core.Location(3222, 3218, 0));
+  dying.getMovementQueue().setBlockMovement(true);
+  for (let i = 0; i < 10; i++) runAll(queued);
+  assert.equal(dying.getPacketSender().getVarbit(12393), 0, 'not left marked busy after the respawn');
+  assert.equal(dying.getMovementQueue().isMovementBlocked(), true, 'the death keeps its own hold');
 });
 
 test('the hanging log stops when the player dies before it swings, and leaves the death its hold', (t) => {

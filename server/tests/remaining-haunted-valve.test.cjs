@@ -87,7 +87,7 @@ function setupQuest() {
   require('../plugins/quests/quests/HauntedMine.Quest')(api);
   const quest = runtime.getRegisteredQuests().filter((entry) => entry.key === 'haunted_mine').at(-1);
   const attrs = new Map(), inventory = new Map(), varbits = new Map(), messages = [], sounds = [], animations = [], packets = [];
-  let location = new core.Location(2807, 4496, 0);
+  let location = new core.Location(2807, 4496, 0), dying = false;
   const sender = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendSoundEffect(id) { sounds.push(id); return sender; },
@@ -102,19 +102,20 @@ function setupQuest() {
     getAttribute: (key) => attrs.get(key), setAttribute(key, value) { attrs.set(key, value); },
     getPacketSender: () => sender, sendMessage(text) { messages.push(text); },
     performAnimation(animation) { animations.push(animation.getId?.() ?? animation.id); },
-    getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0,
+    getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0, contains: (id) => (inventory.get(id) ?? 0) > 0,
       adds(id, n = 1) { inventory.set(id, (inventory.get(id) ?? 0) + n); },
       add(id, n = 1) { inventory.set(id, (inventory.get(id) ?? 0) + n); },
       deleteNumber(id, n) { inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - n)); },
       getFreeSlots: () => freeSlots }),
     getUsername: () => 'Valve',
     getSkillManager: () => ({ getCurrentLevel: () => 99, getMaxLevel: () => 99, addExperiences() {} }),
-    getLocation: () => location, moveTo() {},
+    getLocation: () => location, moveTo() {}, isDyingReturn: () => dying, getHitpoints: () => (dying ? 0 : 99),
     getDialogueManager: () => ({ reset() {}, isActive: () => false, startDialogues() {} }),
     isPlayer: () => true, getAsPlayer: () => player, isNpc: () => false, isRegistered: () => true, isPlayerBot: () => false,
   };
   return { api, hooks, quest, attrs, inventory, spawned, tasks, varbits, player, core, messages, sounds, animations, ground, packets,
     setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
+    setDying(value) { dying = value; },
     setFreeSlots(count) { freeSlots = count; },
     tick(count) { while (count-- > 0) { tick++; for (const task of [...tasks]) if (!task.__done && task.due <= tick) { task.__done = true; task.run(); } } },
     action(stepId, kind = 'action') { const event = { player, stepId, kind, handled: false }; api.emitCustomEvent('npc-dialogue:action', event); return event; },
@@ -320,4 +321,99 @@ test('the panel does not reopen after the cart-moved line if the player left bef
   request.after();
   h.tick(2);
   assert.deepEqual(h.packets.slice(left).filter(([type]) => type === 'panel'), []);
+});
+
+for (const kind of ['success', 'sink', 'returned']) {
+  for (const dieAfter of [1, 5]) {
+    test(`a ${kind} cart run ends for a player who starts dying ${dieAfter} tick(s) in, on the same tile`, () => {
+      const h = startCartRun(kind);
+      h.tick(dieAfter);
+      h.setDying(true); // the death animation keeps them registered on the run's own tile
+      const left = h.packets.length, spawned = h.spawned.length, messages = h.messages.length;
+      h.tick(4);
+      const after = h.packets.slice(left);
+      assert.deepEqual(after.filter(([type]) => type !== 'reset'), [], 'no camera, panel or loc while dying');
+      assert.ok(after.some(([type]) => type === 'reset'), 'the camera is given back');
+      assert.equal(h.spawned.length, spawned, 'no second cart');
+      assert.equal(h.messages.length, messages, 'no outcome message');
+      h.setDying(false); // respawned
+      h.tick(30);
+      assert.deepEqual(h.packets.slice(left).filter(([type]) => type !== 'reset'), [], 'nothing after respawn either');
+    });
+  }
+  test(`player:dying ends a ${kind} cart run at once`, () => {
+    const h = startCartRun(kind);
+    h.tick(2);
+    const left = h.packets.length;
+    h.api.emitCustomEvent('player:dying', { player: h.player, killer: null });
+    assert.ok(h.packets.slice(left).some(([type]) => type === 'reset'), 'cleaned up on the dying event');
+    h.tick(30);
+    assert.deepEqual(h.packets.slice(left).filter(([type]) => type !== 'reset'), []);
+  });
+}
+
+test('player:dying drops a pending panel reopen after the cart-moved line', () => {
+  const h = startCartRun('success');
+  h.player.setAttribute('quest.haunted_mine.bits', (1 << 7) | 1);
+  let request = null;
+  h.api.onCustomEvent('npc-dialogue:line', (line) => { if (line.after) request = line; });
+  h.tick(30);
+  assert.ok(request, 'the cart-moved line played');
+  h.api.emitCustomEvent('player:dying', { player: h.player, killer: null });
+  h.setDying(true);
+  const left = h.packets.length;
+  request.after();
+  h.tick(2);
+  assert.deepEqual(h.packets.slice(left).filter(([type]) => type === 'panel'), []);
+});
+
+test('captured (3063 ticks 3095, 3098): turning the open valve says it is already open', () => {
+  const h = setupQuest();
+  h.quest.setStage(h.player, 3);
+  h.player.setAttribute('quest.haunted_mine.bits', (1 << 2) | (1 << 3)); // key used, valve open
+  const sounds = h.sounds.length;
+  assert.equal(h.object(4924, 2808, 4496).handled, true);
+  assert.equal(h.messages.at(-1), 'The valve is already open.');
+  assert.equal(h.sounds.length, sounds, 'no squeak');
+  assert.equal(h.varbits.get(2394), undefined, 'no varbit');
+});
+
+test('captured (1768 ticks 5235, 5240): searching an empty cart says so', () => {
+  const h = setupQuest();
+  h.quest.setStage(h.player, 3);
+  h.player.setAttribute('quest.haunted_mine.bits', 1 << 7);
+  for (const [x, y] of [[2778, 4506], [2774, 4537]]) {
+    assert.equal(h.object(4974, x, y).handled, true);
+    assert.equal(h.messages.at(-1), 'The cart is empty.');
+  }
+});
+
+test('a stage-9 player with the key who slipped through the crystal door can still cut the outcrop', () => {
+  const h = setupQuest();
+  h.quest.setStage(h.player, 9);
+  h.player.setAttribute('quest.haunted_mine.bits', 0);
+  h.inventory.set(h.core.ItemIdentifiers.CHISEL, 1);
+  h.object(4926, 2787, 4428);
+  assert.equal(h.quest.getStage(h.player), 9, 'without the key: still stage 9');
+  h.inventory.set(h.core.ItemIdentifiers.CRYSTAL_MINE_KEY, 1);
+  assert.equal(h.object(4926, 2787, 4428).handled, true);
+  assert.equal(h.quest.getStage(h.player), 10, 'past the door with the key: stage 10');
+});
+
+test('logging out before the descent soaks the tinderbox still soaks it', () => {
+  const h = setupQuest();
+  const { TINDERBOX, DAMP_TINDERBOX, GLOWING_FUNGUS } = h.core.ItemIdentifiers;
+  h.quest.setStage(h.player, 3);
+  h.player.setAttribute('quest.haunted_mine.bits', (1 << 2) | (1 << 3));
+  h.inventory.set(TINDERBOX, 1);
+  h.inventory.set(GLOWING_FUNGUS, 1);
+  h.player.getMovementQueue = () => ({ reset() {}, addCheckpoint() {} });
+  assert.equal(h.object(4937, 2807, 4494).handled, true);
+  assert.equal(h.quest.getStage(h.player), 5, 'the first descent');
+  assert.equal(h.inventory.get(TINDERBOX), 1, 'still dry for a few ticks');
+  for (const fn of h.hooks.logouts) fn({ player: h.player });
+  assert.equal(h.inventory.get(TINDERBOX), 0);
+  assert.equal(h.inventory.get(DAMP_TINDERBOX), 1);
+  h.tick(10);
+  assert.equal(h.inventory.get(DAMP_TINDERBOX), 1, 'soaked once');
 });

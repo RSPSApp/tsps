@@ -191,10 +191,11 @@ module.exports = function registerHauntedMineQuest(api) {
 
 
   /**
-   * The ghost appears when the player steps onto this row of the corridor while the water runs
-   * (the captures' three ghosts all appeared as the player reached 2802,4515).
+   * The ghost appears when the player steps into these rows of the corridor while the water runs
+   * (the captures' three ghosts all appeared as the player reached 2802,4515). Two rows deep, as
+   * a running player covers two tiles a tick and Areas see only the tile they end on.
    */
-  const GHOST_TRIGGER = { minX: 2800, maxX: 2804, y: 4515 };
+  const GHOST_TRIGGER = { minX: 2800, maxX: 2804, minY: 4514, maxY: 4515 };
 
   const AGILITY_CART_REQUIREMENT = 15;
   const CRAFTING_SHARD_REQUIREMENT = 35;
@@ -401,10 +402,8 @@ module.exports = function registerHauntedMineQuest(api) {
   const liveGhost = new WeakMap();
   const ghostTimer = new WeakMap();
   const liveCarts = new WeakMap();
-  /** Players whose cart is on the track (one run at a time). */
   /** The cart run in progress, by player: { origin, sink, sunk } (see startPointsPuzzle). */
   const liveRuns = new WeakMap();
-  /** Players whose next "I wonder if that cart..." line reopens the points panel. */
   /** Where the cart-moved line started, by player: the panel reopens only if they are still there. */
   const reopenAfterLine = new WeakMap();
 
@@ -744,16 +743,18 @@ module.exports = function registerHauntedMineQuest(api) {
     startTranscript(api, player, MISCHIEVOUS_GHOST_NPC_ID, PAGE, V_GHOST_WINS);
   }
 
-  /** The corridor row the ghost waits for while the water runs (captured at 2802,4515). */
+  /** The corridor rows the ghost waits for while the water runs (captured at 2802,4515). */
   class GhostCorridor extends Area {
     constructor() {
-      super([new Boundary(GHOST_TRIGGER.minX, GHOST_TRIGGER.maxX, GHOST_TRIGGER.y, GHOST_TRIGGER.y, 0)]);
+      super([new Boundary(GHOST_TRIGGER.minX, GHOST_TRIGGER.maxX, GHOST_TRIGGER.minY, GHOST_TRIGGER.maxY, 0)]);
     }
 
     postEnter(mobile) {
       if (!mobile?.isPlayer?.()) return;
       const player = mobile.getAsPlayer();
-      if (!hasBit(player, BIT_VALVE_OPEN) || liveGhost.get(player)) return;
+      // Wiki (Mischievous ghost) and capture 3063 (a finished account runs the corridor with the
+      // water on): once the lift has been used the ghost never comes back.
+      if (!hasBit(player, BIT_VALVE_OPEN) || hasBit(player, BIT_REACHED_DEPTHS) || liveGhost.get(player)) return;
       scheduleGhost(player);
     }
   }
@@ -887,7 +888,7 @@ module.exports = function registerHauntedMineQuest(api) {
     }
     if (stepId === A_COMPLETE) {
       event.handled = true;
-      if (!quest.isComplete(player) && quest.getStage(player) < STAGE_DOOR_UNLOCKED) return;
+      if (!mayCutCrystal(player)) return;
       if (player.getInventory().getFreeSlots() < 1) {
         player.sendMessage("You don't have enough inventory space to cut a shard.");
         return;
@@ -954,10 +955,20 @@ module.exports = function registerHauntedMineQuest(api) {
    * shard; the first cut also says "You cut a shard from the crystal." and completes the quest,
    * later cuts are silent.
    */
+  /**
+   * Past the crystal door. Stage 10 is set by unlocking it, but a stage-9 player with the key can
+   * also slip through while someone else's opening stands (the door is a pass-through gate).
+   */
+  function mayCutCrystal(player) {
+    if (quest.isComplete(player) || quest.getStage(player) >= STAGE_DOOR_UNLOCKED) return true;
+    return quest.getStage(player) === STAGE_TREUS_DEAD && hasKey(api, player, CRYSTAL_MINE_KEY_ITEM_ID);
+  }
+
   function cutCrystal(event) {
     const { player } = event;
     event.handled = true;
-    if (!quest.isComplete(player) && quest.getStage(player) < STAGE_DOOR_UNLOCKED) return;
+    if (!mayCutCrystal(player)) return;
+    if (quest.getStage(player) === STAGE_TREUS_DEAD) quest.setStage(player, STAGE_DOOR_UNLOCKED);
     if (!held(player, CHISEL_ITEM_ID)) {
       player.sendMessage("You need a chisel to cut a shard from the crystal.");
       return;
@@ -1089,6 +1100,8 @@ module.exports = function registerHauntedMineQuest(api) {
   const RUN_RADIUS = 32;
 
   function leftRun(player, origin) {
+    // A dying player keeps their tile through the death animation; the run is over for them too.
+    if (player.isDyingReturn?.() === true || player.getHitpoints?.() <= 0) return true;
     const at = player.getLocation();
     return at.getZ() !== origin.getZ()
       || Math.max(Math.abs(at.getX() - origin.getX()), Math.abs(at.getY() - origin.getY())) > RUN_RADIUS;
@@ -1232,8 +1245,12 @@ module.exports = function registerHauntedMineQuest(api) {
     const { player, object } = event;
     const atEnd = atTile(object?.getLocation?.(), CART_END_TILE);
     const laden = atEnd ? hasBit(player, BIT_FUNGUS_IN_CART_END) : hasBit(player, BIT_FUNGUS_IN_CART_START);
-    if (!laden) return;
     event.handled = true;
+    if (!laden) {
+      // Captured (1768 ticks 5235, 5240; 3062).
+      player.sendMessage("The cart is empty.");
+      return;
+    }
     startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_RETRIEVE, (steps) => steps.filter((step) => step.type === "choice"));
   }
 
@@ -1250,13 +1267,18 @@ module.exports = function registerHauntedMineQuest(api) {
 
   /**
    * Turn on the valve. Captured: locked until the key has been used on it; after that a turn
-   * reopens it with only "You open the valve..." and the squeak.
+   * reopens it with only "You open the valve..." and the squeak, and a turn while it is open gets
+   * "The valve is already open." with no sound or varbit (capture 3063, ticks 3095 and 3098).
    */
   function turnValve(event) {
     const { player } = event;
     event.handled = true;
     if (!hasBit(player, BIT_VALVE_KEY_USED)) {
       startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_VALVE);
+      return;
+    }
+    if (hasBit(player, BIT_VALVE_OPEN)) {
+      player.sendMessage("The valve is already open.");
       return;
     }
     startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_VALVE, onlyStep(A_VALVE_OPENED));
@@ -1273,6 +1295,16 @@ module.exports = function registerHauntedMineQuest(api) {
     setBit(player, BIT_VALVE_KEY_USED);
     sendStateVarps(player);
     startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_VALVE);
+  }
+
+  /** Players whose first descent has yet to soak their tinderbox (logout soaks it at once). */
+  const pendingDamp = new WeakSet();
+
+  function dampTinderbox(player) {
+    if (!pendingDamp.delete(player) || !held(player, TINDERBOX_ITEM_ID)) return false;
+    player.getInventory().deleteNumber(TINDERBOX_ITEM_ID, 1);
+    player.getInventory().adds(DAMP_TINDERBOX_ITEM_ID, 1);
+    return true;
   }
 
   /**
@@ -1309,10 +1341,9 @@ module.exports = function registerHauntedMineQuest(api) {
       player.sendMessage(LIFT_SECOND_LINE);
       player.getMovementQueue().addCheckpoint(new Location(LIFT_LANDING_WALK.x, LIFT_LANDING_WALK.y, 0));
     });
+    pendingDamp.add(player);
     Scenes.later(player, LIFT_MESSAGE_TICKS + 1, () => {
-      if (!held(player, TINDERBOX_ITEM_ID)) return;
-      player.getInventory().deleteNumber(TINDERBOX_ITEM_ID, 1);
-      player.getInventory().adds(DAMP_TINDERBOX_ITEM_ID, 1);
+      if (!dampTinderbox(player)) return;
       startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_LIFT_TINDERBOX);
     });
     Scenes.later(player, LIFT_POWER_DROP_TICKS, () => {
@@ -1518,7 +1549,16 @@ module.exports = function registerHauntedMineQuest(api) {
     sendStateVarps(player);
   }
 
+  /** Death closes the panel; nothing of a cart run, or the panel's reopen, may follow it. */
+  function handleDying({ player }) {
+    if (!player) return;
+    reopenAfterLine.delete(player);
+    const run = liveRuns.get(player);
+    if (run) abortRun(player, run);
+  }
+
   function handleLogout({ player }) {
+    dampTinderbox(player); // the descent soaked it, even if its line never got to play
     Scenes.cancel(player);
     liveRuns.delete(player);
     reopenAfterLine.delete(player);
@@ -1666,4 +1706,5 @@ module.exports = function registerHauntedMineQuest(api) {
   api.onCanTeleport(crumbleOnTeleport);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  api.onCustomEvent("player:dying", handleDying);
 };

@@ -576,6 +576,29 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId,
     })),
+    // Haunted Mine's crystal door (hauntedmine_rewarddoor_l/_r 4963/4964), rev 243 run local 1002619
+    // ticks 1791-1796: inviswall on both doorway tiles and the open leaves a tile south, nicedoor_open
+    // (81) as the player steps through, and the door back two ticks later. It never stands open, so
+    // nobody else walks through an opening. HauntedMine.Quest.js decides who may open it (door:toggle).
+    // The level-2 pair (2789,4593) shares the ids, uncaptured, and stays an ordinary double door.
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("hauntedmine_rewarddoor_r"), 2772, 4450, 0, 3],
+        [core.CacheDefinitions.getLocId("hauntedmine_rewarddoor_l"), 2773, 4450, 0, 3],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2772, 4450, 0, 3],
+        [core.CacheDefinitions.getLocId("inaccastledoubledoorr"), 2772, 4449, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2773, 4450, 0, 3],
+        [core.CacheDefinitions.getLocId("inaccastledoubledoorl"), 2773, 4449, 0, 2],
+      ],
+      crossY: 4450,
+      walkOver: true,
+      // Arrived 1793, opened and crossed 1794: the Open resolves before that tick's movement.
+      operateBeforeMovement: true,
+      closeTicks: 2,
+      openSoundId: 81,
+    }),
     // Underground Pass, Kardia's door (cavewitch_door 3270): the user's capture "Underground Pass" (rev 243.1)
     // ticks 4403-4408 (in) and 4448-4452 (out). Live swaps in inviswall on the doorway and witchdoor (3271)
     // one tile west, plays door_open (62), crosses the west edge and restores the door two ticks later.

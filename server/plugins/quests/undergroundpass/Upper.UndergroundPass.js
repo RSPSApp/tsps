@@ -277,22 +277,21 @@ function register(api, common) {
 
   /**
    * Busy while a skillmulti (wrap or light) is up. Live clears it as a chatbox closes unanswered, a walk-away
-   * too (docs/ferox-enclave.md, recording 238/04168 t30). The skillmulti isn't a tracked chatbox (no
-   * "interface:closed"), so each tick checks the player's creation menu: once it is gone or replaced without an
-   * answer, busy goes back to 0.
+   * too (docs/ferox-enclave.md, recording 238/04168 t30; a chatbox there, taken to hold for the skillmulti).
+   * The menu's onClose clears it the moment the menu is answered, closed or replaced, before the next owner
+   * (the furnace, a book, Equipment Stats) sets its own. Any menu still open is dropped first, so its clear
+   * can't follow this one's busy. Returns the menu options' onClose.
    */
-  const menuBusy = new WeakMap(); // player -> the open CreationMenu
-  function menuOpened(player, menu) {
-    menuBusy.set(player, menu);
-    busy(player, true);
-    const watch = () => worldLater(1, () => {
-      if (menuBusy.get(player) !== menu) return;
-      if (player.isRegistered?.() !== false && player.getCreationMenu?.() === menu) return watch();
-      menuAnswered(player);
-    });
-    watch();
+  function menuBusy(player) {
+    player.setCreationMenu?.(null);
+    busy(player, true); // busy first, as recorded (t581)
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      busy(player, false);
+    };
   }
-  function menuAnswered(player) { menuBusy.delete(player); busy(player, false); }
 
   /** Runs on the world clock: loc resets happen whether or not the player is still here. */
   function worldLater(ticks, fn) {
@@ -503,9 +502,10 @@ function register(api, common) {
     const unlit = ARROWS.get(arrowId);
     const max = Math.min(player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
     if (max <= 0) return;
+    const release = menuBusy(player);
     const menu = new CreationMenu(TEXT.WRAP_TITLE, [unlit], {
       execute: (_item, amount) => {
-        menuAnswered(player);
+        release();
         const count = Math.min(amount, player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
         if (count <= 0) return;
         // The cloth (one per slot) goes first, so the wrapped arrows always have room.
@@ -513,8 +513,7 @@ function register(api, common) {
         convert(player, arrowId, unlit, count);
         common.message(player, TEXT.WRAP);
       },
-    }, { mode: 0, maxAmount: max });
-    menuOpened(player, menu); // busy first, as recorded (t581)
+    }, { mode: 0, maxAmount: max, onClose: release });
     player.getPacketSender().sendCreationMenu(menu);
   }
 
@@ -523,17 +522,17 @@ function register(api, common) {
     const lit = LIT.get(unlit);
     const max = player.getInventory().getAmount(unlit);
     if (max <= 0) return;
+    const release = menuBusy(player);
     const menu = new CreationMenu(TEXT.LIGHT_TITLE, [lit], {
       execute: (_item, amount) => {
-        menuAnswered(player);
+        release();
         const count = Math.min(amount, player.getInventory().getAmount(unlit));
         if (count <= 0) return;
         if (!convert(player, unlit, lit, count)) return;
         common.message(player, TEXT.LIGHT);
         common.sound(player, SFX.FIRE_LIT);
       },
-    }, { mode: 21, maxAmount: max });
-    menuOpened(player, menu); // busy first, as recorded (t581)
+    }, { mode: 21, maxAmount: max, onClose: release });
     player.getPacketSender().sendCreationMenu(menu);
   }
 

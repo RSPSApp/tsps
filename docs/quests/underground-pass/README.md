@@ -50,7 +50,8 @@ osrsreboxed-db#192 and #194.
   guide rope's, the abandoned equipment's, the blocked well's two, the pipe's grill) are message boxes.
   Fire arrows (Wiki: Fire arrows): every metal to dragon and amethyst (broad arrows can't be used); lit on the tinderbox or any
   fire, in the pass or out of it. Busy (varbit 12393) stays up while the wrap or light menu is open and clears
-  once it closes unanswered. The orbs of light can't be banked (Wiki: Orb of light); Ours: the refusal line.
+  as it is answered, closed
+  or replaced (the menu's `onClose`), before the next owner sets its own. The orbs of light can't be banked (Wiki: Orb of light); Ours: the refusal line.
   Ours: swamp damage 11 every time (one captured value), damage for walking over an armed spear trap
   (ceil of 15% of current Hitpoints, fitted to three captured hits), the log trap's disarm odds, the
   grid path generator, the cave exit's fade and landing, the bridge lever's timing, the guide rope miss's

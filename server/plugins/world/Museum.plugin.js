@@ -33,15 +33,20 @@
  *     2 Kudos and an antique lamp for each of the 36 completed displays.
  *
  *   - The wall maps (museum/Map.Museum.js): Look-at opens the museum map, its stairs buttons
- *     switch floors, and exhibits not yet filled read "Empty display".
+ *     switch floors, and exhibits not yet filled read "Empty display". Pottery, the Shield
+ *     of Arrav, Silverlight, the runes, the glider, the Ardougne map and the king's painting
+ *     stay unmarked: the recordings never send "Empty display" for them, even at varbit 0.
  *
- * Not implemented: ancient relics. They are a separate Kudos route and not needed for 100.
+ *   - The five Camdozaal relics are handed to Curator Haig Halen from Camdozaal
+ *     (minigames/camdozaal/Relics.Camdozaal.js): 1 Kudos and 200 coins the first time,
+ *     100 coins for a later copy.
  */
 "use strict";
 
 const runtime = require("../quests/QuestRuntime");
 const FossilDisplays = require("./museum/FossilDisplays.Museum");
 const MuseumMap = require("./museum/Map.Museum");
+const Kudos = require("./museum/Kudos.Museum");
 
 const KUDOS_ATTRIBUTE = "museum:kudos";
 const STATE_ATTRIBUTE = "museum:state";
@@ -49,11 +54,6 @@ const VARBIT_VM_KUDOS = 3637; // cache gameval vm_kudos: varp 1010, bits 0-10
 const KUDOS_EVENT = "museum:get-kudos";
 const AWARD_KUDOS_EVENT = "museum:award-kudos";
 const HAS_KIT_EVENT = "archaeology:has-kit";
-const KUDOS_CHANGED_EVENT = "museum:kudos-changed";
-// rsprox 3278, 1757, 1843, 1723, 960: every vm_kudos rise (reports, display cases, the quiz,
-// salvaging finds) comes with this spam message and synth sound 3653 on the same tick.
-const KUDOS_MESSAGE = "You have earned Kudos with the Museum!";
-const SOUND_KUDOS = 3653;
 // rsprox 1843 tick 7894: the player's own line, and its chathead animation.
 const SHOW_FIRST_LINE = "Perhaps I should talk to the archaeologists before updating their displays.";
 const SHOW_FIRST_ANIMATION = 555;
@@ -406,14 +406,7 @@ function sendKudosVarbit(player) {
 }
 
 function awardKudos(player, amount, source) {
-  const next = kudosOf(player) + amount;
-  player.setAttribute(KUDOS_ATTRIBUTE, next);
-  sendKudosVarbit(player);
-  // rsprox 227/01723.txt:300257: the line is spam (filtered chat), not a game message.
-  player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, KUDOS_MESSAGE);
-  player.getPacketSender().sendSound(SOUND_KUDOS, 255, 0);
-  api.emitCustomEvent(KUDOS_CHANGED_EVENT, { player, kudos: next, amount, source });
-  return next;
+  return Kudos.award(api, player, amount, source);
 }
 
 function isQuestComplete(player, key) {
@@ -1088,7 +1081,7 @@ function reshowKudosHud(player) {
 
 module.exports = {
   name: "Museum",
-  description: "Varrock Museum Kudos: the Dig Site cleaning activity, the finds storage crate, display cases, Historian Minas's quest timeline reports, Curator Haig Halen's salvaging relics, the fossil displays and the wall maps.",
+  description: "Varrock Museum Kudos: the Dig Site cleaning activity, the finds storage crate, display cases, Historian Minas's quest timeline reports, Curator Haig Halen's salvaging relics, the Camdozaal relics, the fossil displays and the wall maps.",
   members: true,
   register(pluginApi) {
     api = pluginApi;

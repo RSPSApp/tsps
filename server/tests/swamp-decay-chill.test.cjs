@@ -113,6 +113,17 @@ test("Filliman's camp turns the decay away with its own line", () => {
   assert.equal(outside.protected, false);
 });
 
+test("a ward drops a running decay timer without the over line", () => {
+  const { decay, timers } = SwampDecay._test;
+  const player = fakePlayer(3440, 3340);
+  decay(player);
+  assert.equal(timers.has(player), true);
+  shielded = true;
+  decay(player);
+  assert.equal(timers.has(player), false);
+  assert.deepEqual(player.messages, []);
+});
+
 test("a blessed sickle or the Rod of Ivandis stops the timer; content may protect against a strike", () => {
   const { decay, timers } = SwampDecay._test;
   for (const ward of [core.ItemIdentifiers.SILVER_SICKLE_B_, core.ItemIdentifiers.ROD_OF_IVANDIS_1_]) {

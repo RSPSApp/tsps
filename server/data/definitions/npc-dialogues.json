@@ -106307,6 +106307,23 @@
         {
           "npc": "Here, have this."
         }
+      ],
+      "claiming-the-lamps-after-completion-of-demon-slayer": [
+        {
+          "npc": "I have a little something here for you, young one. Consider it a gift for slaying that demon."
+        },
+        {
+          "type": "action",
+          "action": "receive",
+          "text": "two antique lamps",
+          "id": "T1i72z"
+        },
+        {
+          "player": "How do you know I killed it?"
+        },
+        {
+          "npc": "You forget. I'm good at knowing things."
+        }
       ]
     }
   },

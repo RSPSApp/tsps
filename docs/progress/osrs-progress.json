@@ -9168,6 +9168,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "2026-12-08: #7366 item 5 only: the chest key used on the closed chemical chest shares the existing guarded Open/unlock path, retaining the key and established timer/Search behavior. Actual item-on-object packet/map checks cover acquisition, wrong/missing/removed key, another chest and close/reopen timing; see server/tests/dig-site-quest.test.cjs and docs/quests/the-dig-site/README.md. No new full quest or rendered-client run. Remaining #7366 items and existing task statuses are unchanged.",
             "2026-11-20: Completed-quest players can enter the Varrock Museum cleaning area through its guarded gate, with the canonical first-admission-per-login prompt. Free-world and incomplete-quest entry are refused; exit is free. Native packet/map/World regression evidence and remaining movement/audio limits are documented in docs/varrock-museum.md. The Dig Site quest task statuses and progression gaps are unchanged.",
             "Ported in server/plugins/quests/quests/DigSite.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'The Dig Site' page in npc-dialogues.json carries 74 variants ('starting-the-quest'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",

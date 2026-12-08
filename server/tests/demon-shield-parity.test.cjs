@@ -12,7 +12,7 @@ before(async () => {
 const sharedButtons = new Map();
 let actorIndex = 1;
 function register(name, key) {
-  const hooks = new Map(), custom = new Map(), buttons = sharedButtons, namedNpc = new Map();
+  const hooks = new Map(), custom = new Map(), buttons = sharedButtons, namedNpc = new Map(), namedObject = new Map();
   const spawned = [], removed = [], ground = [], prompts = [], areas = [], tasks = [];
   const api = new Proxy({
     core: { ...core, TaskManager: {
@@ -25,6 +25,10 @@ function register(name, key) {
     onNpcInteraction: (nameOrFn, actions) => {
       if (typeof nameOrFn === 'function') hooks.set('onNpcInteraction', [nameOrFn]);
       else for (const [action, fn] of Object.entries(actions)) namedNpc.set(`${nameOrFn}:${action}`, fn);
+    },
+    onObjectInteraction: (nameOrFn, actions) => {
+      if (typeof nameOrFn === 'function') { if (!hooks.has('onObjectInteraction')) hooks.set('onObjectInteraction', []); hooks.get('onObjectInteraction').push(nameOrFn); }
+      else for (const [action, fn] of Object.entries(actions)) namedObject.set(`${nameOrFn}:${action}`, fn);
     },
     getItemOnGroundManager: () => ({
       registerLocation: (owner, item, location) => { ground.push({ owner, item, location }); }, getGroundItem: () => null,
@@ -56,7 +60,7 @@ function register(name, key) {
     };
   } });
   require(`../plugins/quests/quests/${name}.Quest`)(api);
-  return { api, hooks, buttons, namedNpc, spawned, removed, ground, prompts, areas,
+  return { api, hooks, buttons, namedNpc, namedObject, spawned, removed, ground, prompts, areas,
     quest: getRegisteredQuests().findLast((quest) => quest.key === key),
     emit: (event, payload) => api.emitCustomEvent(event, payload),
     call: (event, payload) => { for (const fn of hooks.get(event) || []) fn(payload); },
@@ -77,7 +81,7 @@ function player() {
     refreshItems() {},
   };
   let packet;
-  packet = new Proxy({}, { get: (_, method) => (...args) => { packets.push([method, ...args]); return packet; } });
+  packet = new Proxy({}, { get: (_, method) => method === 'getChatboxGroupId' ? () => -1 : (...args) => { packets.push([method, ...args]); return packet; } });
   const p = { attributes, items, bank, equipment, packets, messages,
     getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory, getBanks: () => [{ getAmount: (id) => bank.get(id) || 0 }],
@@ -166,31 +170,58 @@ test('Delrith needs five word choices; failure resets him and the learned order 
   q.tick(16);
   assert.equal(q.quest.getStage(p), 29, 'completion waits for Continue on the second box');
   manager.advance();
-  // Capture 105929 (23264-23267): a quick fade out, the scurry away two ticks later, completion a tick after.
+  // Capture 105929 (23264-23267): on Continue a quick fade out, the move to (3212,3373) and the quest varbit;
+  // the scurry away two ticks later, the completion line a tick after.
   const fades = () => p.packets.filter(([method, uid]) => method === 'sendSubInterface' && uid === ((161 << 16) | 1))
     .map(([, , , , options]) => options.postScripts[0].args.join(','));
+  const congratulated = () => p.messages.some((message) => message.startsWith("Congratulations, you've completed a quest"));
   assert.equal(fades().at(-1), '0,255,0,0,15');
+  assert.equal(p.getLocation().getX(), 3212); assert.equal(p.getLocation().getY(), 3373);
+  assert.equal(q.quest.getStage(p), 30); assert.equal(q.quest.varbitValue(30, p), 3); assert.equal(p.attributes.get('quest.points'), 3);
+  assert.equal(congratulated(), false);
   q.tick(2);
   assert.equal(p.messages.at(-1), 'You scurry away from the enraged dark wizards having defeated the demon.');
-  assert.equal(fades().at(-1), '0,0,0,255,15'); assert.equal(q.quest.getStage(p), 29);
+  assert.equal(fades().at(-1), '0,0,0,255,15'); assert.equal(congratulated(), false);
   q.tick(1);
-  assert.equal(q.quest.getStage(p), 30); assert.equal(q.quest.varbitValue(30, p), 3); assert.equal(p.attributes.get('quest.points'), 3);
+  assert.equal(congratulated(), true);
   assert.equal(q.hooks.has('onPlayerProcess'), false);
 });
 
-test('Demon Slayer completes when the player logs out after Delrith is banished', () => {
-  const q = register('DemonSlayer', 'demon_slayer'), p = player(); q.quest.setStage(p, 29);
+function banishDelrith(q, p) {
+  q.quest.setStage(p, 29);
   p.attributes.set('demon-slayer:incantation', [0, 1, 2, 3, 4]); q.areas[0].process(p);
   q.emit('npc-dialogue:action', { player: p, npcId: core.NpcIdentifiers.DENATH_4, stepId: 'xjQ9zZ' });
   q.tick(6);
   const endSummoning = { player: p, npcId: core.NpcIdentifiers.DENATH_4, text: "I've got to get out of here..." };
   q.emit('npc-dialogue:line', endSummoning); endSummoning.after();
   q.call('onNpcBeforeDeath', { npc: q.spawned.at(-1), preventDeath: false });
+  const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
+  const manager = new DialogueManager(p); p.getDialogueManager = () => manager;
   q.namedNpc.get('Weakened Delrith:Banish')({ player: p, npc: q.spawned.at(-1) });
   for (const word of ['Carlem', 'Aber', 'Camerinthum', 'Purchai', 'Gabindo']) { choose(q.prompts.at(-1), word); q.tick(4); }
-  assert.equal(q.quest.getStage(p), 29);
-  q.call('onPlayerLogout', { player: p });
-  assert.equal(q.quest.getStage(p), 30);
+  return manager;
+}
+
+test('Demon Slayer completes when the player logs out after Delrith is banished (the vortex, the last box, the scurry)', () => {
+  // Player.onLogout leaves the area before it emits onPlayerLogout.
+  const logOut = (q, p) => { p.getArea()?.leave(p, true); q.call('onPlayerLogout', { player: p }); };
+  for (const when of ['vortex', 'last box', 'scurry']) {
+    const q = register('DemonSlayer', 'demon_slayer'), p = player();
+    const manager = banishDelrith(q, p);
+    assert.equal(q.quest.getStage(p), 29, when);
+    if (when !== 'vortex') q.tick(16);
+    if (when === 'scurry') { manager.advance(); q.tick(1); }
+    logOut(q, p);
+    assert.equal(q.quest.getStage(p), 30, when); assert.equal(p.attributes.get('quest.points'), 3, when);
+  }
+});
+
+test('Closing the last box some other way still finishes the banishment', () => {
+  const q = register('DemonSlayer', 'demon_slayer'), p = player();
+  banishDelrith(q, p); q.tick(16);
+  q.emit('interface:closed', { player: p, interfaceId: 229 });
+  q.tick(1);
+  assert.equal(q.quest.getStage(p), 30); assert.equal(p.getLocation().getX(), 3212);
 });
 
 test('The vision and the summoning close the side tabs and reopen them as they end (capture 105929)', () => {
@@ -452,11 +483,11 @@ test('Demon Slayer drain wire state stays 0 through Prysin, becomes 1 on pouring
   q.call('onPlayerLogin', { player: p }); assert.equal(wireDrain(), 1, 'saved legacy flushed state remains compatible');
   // Captures 1704, 105628 and 105929: the key is taken from the mud, loc 17431 at (3225,9897), with sound 2582.
   const mud = { player: p, objectId: 17431, clickType: 1, location: { x: 3225, y: 9897, z: 0 }, handled: false };
-  q.call('onObjectInteraction', mud);
+  q.namedObject.get('Rusty key:Take')(mud);
   assert.equal(mud.handled, true); assert.equal(p.items.get(core.ItemIdentifiers.SILVERLIGHT_KEY_3), 1);
   assert.equal(p.attributes.get('demon_slayer.drain'), 3); assert.equal(wireDrain(), 2);
   assert.ok(p.packets.some(([method, id]) => method === 'sendSound' && id === 2582));
-  q.call('onObjectInteraction', { ...mud, handled: false });
+  q.namedObject.get('Rusty key:Take')({ ...mud, handled: false });
   assert.equal(p.items.get(core.ItemIdentifiers.SILVERLIGHT_KEY_3), 1, 'the mud holds one key');
 });
 

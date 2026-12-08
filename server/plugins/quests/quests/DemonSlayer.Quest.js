@@ -62,6 +62,7 @@ module.exports = function registerDemonSlayerQuest(api) {
   const VORTEX_TICKS = 16;
   /** The quick fade either side of the scurry away (clientscript 948's last argument, capture 105929 23264-23266). */
   const BANISHMENT_FADE_CYCLES = 15;
+  const SCURRY_TILE = { x: 3212, y: 3373 };
   const WIZARDS_TILE = new Location(3227, 3367, 0);
   const DENATH_TILE = new Location(3229, 3368, 0);
   const DENATH_EXIT_TILE = new Location(3239, 3368, 0);
@@ -1272,6 +1273,8 @@ module.exports = function registerDemonSlayerQuest(api) {
   function abandonDemonEncounter(player) {
     const tracked = demonEncounters.get(player);
     clearDemonEncounter(player);
+    // Delrith is already gone (the vortex or the last box): leaving now, a logout included, still banishes him.
+    if (tracked?.banished && quest.getStage(player) === STAGE_SILVERLIGHT) quest.complete(player);
     if (!tracked || tracked.banished) return;
     player.getDialogueManager().reset();
     player.getPacketSender().sendInterfaceRemoval();
@@ -1333,6 +1336,7 @@ module.exports = function registerDemonSlayerQuest(api) {
         tracked.weakened = null;
         player.getPacketSender().sendVarbit(VARBIT_SUMMONING_SEEN, 0);
         player.getPacketSender().sendSound(SOUND.vortexCloses, 1, 0);
+        tracked.lastBox = true;
         player.getDialogueManager().startDialogues(new DialogueChainBuilder()
           .add(new StatementDialogue(0, "...back into the dark dimension from which he came."))
           .add(new ActionDialogue(1, { execute: () => finishBanishment(player) })));
@@ -1348,30 +1352,45 @@ module.exports = function registerDemonSlayerQuest(api) {
   }
 
   /**
-   * Capture 105929 (23264-23267): Continue on the last box closes the chat and fades out quickly; two ticks
-   * later the player has scurried off ("You scurry away..." and the fade lifts), and a tick after that the
-   * sword pose, the glint and the quest's completion. A logout in between still completes it (handlePlayerLogout).
+   * Capture 105929 (23264-23267), and the other rev 240-242 runs: Continue on the last box closes the chat,
+   * fades out quickly and, on that tick, moves the player out of the circle to (3212,3373) and sets the quest
+   * varbit to done. Two ticks later "You scurry away..." and the fade lifts; a tick after that the sword pose,
+   * the glint and the completion (points, chat line, jingle and scroll). The stage is committed on Continue,
+   * so a logout in the scurry keeps the quest; live sends the quest points at +3, we send them on Continue.
    */
   function finishBanishment(player) {
-    const tracked = demonEncounters.get(player);
-    if (!tracked) return;
+    if (!demonEncounters.get(player)?.banished) return;
+    clearDemonEncounter(player);
+    player.getDialogueManager().reset();
     player.getPacketSender().sendInterfaceRemoval();
+    const completed = quest.getStage(player) === STAGE_SILVERLIGHT && quest.complete(player, { scroll: false, announce: false });
+    setSceneControls(player, true);
+    player.moveTo(new Location(SCURRY_TILE.x, SCURRY_TILE.y, 0));
     fade(player, true, BANISHMENT_FADE_CYCLES);
-    later(tracked, 2, () => {
-      player.moveTo(new Location(3226, 3368, 0));
+    later(player, 2, () => {
       player.sendMessage("You scurry away from the enraged dark wizards having defeated the demon.");
       fade(player, false, BANISHMENT_FADE_CYCLES);
-      later(tracked, 1, () => completeBanishment(player));
+      later(player, 1, () => {
+        setSceneControls(player, false);
+        player.getPacketSender().closeSubInterface(FADE_UID);
+        player.performAnimation(new Animation(ANIMATION.sword));
+        player.performGraphic(new Graphic(GRAPHIC.glint));
+        player.getPacketSender().sendSound(SOUND.glint, 1, 0);
+        if (completed) quest.announceCompletion(player);
+      });
     });
   }
 
-  function completeBanishment(player) {
-    clearDemonEncounter(player);
-    player.getPacketSender().closeSubInterface(FADE_UID);
-    player.performAnimation(new Animation(ANIMATION.sword));
-    player.performGraphic(new Graphic(GRAPHIC.glint));
-    player.getPacketSender().sendSound(SOUND.glint, 1, 0);
-    if (quest.getStage(player) === STAGE_SILVERLIGHT) quest.complete(player);
+  /**
+   * The last box closed some other way than its Continue: finish as Continue would, or the player stays
+   * held (movement blocked, untargetable) with Delrith gone. Looked at a tick on, once a Continue has had its turn.
+   */
+  function lastBoxClosed({ player }) {
+    if (!demonEncounters.get(player)?.lastBox) return;
+    later(player, 0, () => {
+      const tracked = demonEncounters.get(player);
+      if (tracked?.lastBox && !(player.getPacketSender().getChatboxGroupId?.() >= 0)) finishBanishment(player);
+    });
   }
 
   function banishWeakenedDelrith({ player, npc }) {
@@ -1437,10 +1456,8 @@ module.exports = function registerDemonSlayerQuest(api) {
   function handlePlayerLogout({ player }) {
     if (!player) return;
     endVision(player);
-    // Delrith is already banished (the vortex, the last box or the scurry): the quest is done.
-    const banished = demonEncounters.get(player)?.banished === true;
-    clearDemonEncounter(player);
-    if (banished && quest.getStage(player) === STAGE_SILVERLIGHT) quest.complete(player);
+    // The area's leave has usually settled the fight already (abandonDemonEncounter); this covers a player outside it.
+    abandonDemonEncounter(player);
   }
 
   function handlePlayerLogin({ player }) {
@@ -1478,7 +1495,8 @@ module.exports = function registerDemonSlayerQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:condition", restoreSilverlightCondition);
   api.onItemOnNpc(handBonesToTraiborn);
-  api.onObjectInteraction(pickUpSewerKey);
+  api.onObjectInteraction("Rusty key", { Take: pickUpSewerKey });
+  api.onCustomEvent("interface:closed", lastBoxClosed);
 
   // Delrith: owner-only summon in the stone circle, weaken then banish.
   delrithCircle = new DelrithArea([new Boundary(DELRITH_ZONE.minX, DELRITH_ZONE.maxX, DELRITH_ZONE.minY, DELRITH_ZONE.maxY, 0)]);

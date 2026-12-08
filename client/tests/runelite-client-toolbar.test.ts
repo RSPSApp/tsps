@@ -1,3 +1,4 @@
+import { GameStateMachine } from "../game/state/GameStateMachine";
 import { CLIENT_TOKEN } from "../runelite/client/plugins/PluginInjector";
 import { strict as assert } from "node:assert";
 
@@ -89,7 +90,8 @@ async function main(): Promise<void> {
     const configManager = new ConfigManager(undefined, new MemoryStorage());
     const pluginManager = new PluginManager(new EventBus(), configManager);
     const pluginToolbar = pluginManager.getInjector().get<ClientToolbar>(ClientToolbar);
-    pluginManager.getInjector().provide(CLIENT_TOKEN, {});
+    const stateMachine = new GameStateMachine();
+    pluginManager.getInjector().provide(CLIENT_TOKEN, { stateMachine });
     pluginManager.loadCorePlugins([
         ConfigPlugin,
         NotesPlugin,
@@ -110,7 +112,7 @@ async function main(): Promise<void> {
 
     // The hub: the client's own row first, listed plugins with a switch, a cog only with settings.
     const hub = renderToStaticMarkup(
-        createElement(PluginListPanel, { pluginManager, configManager }),
+        createElement(PluginListPanel, { pluginManager, configManager, stateMachine }),
     );
     assert.ok(hub.indexOf("RSPS.app") < hub.indexOf("Ground Items"), "client settings row first");
     assert.ok(!hub.includes(">Configuration<"), "the hidden Configuration plugin isn't listed");
@@ -132,7 +134,7 @@ async function main(): Promise<void> {
     setPluginPinned(configManager, "Ground Items", false);
     assert.equal(configManager.getConfiguration("runelite", "pinnedPlugins"), "Notes");
     const pinnedHub = renderToStaticMarkup(
-        createElement(PluginListPanel, { pluginManager, configManager }),
+        createElement(PluginListPanel, { pluginManager, configManager, stateMachine }),
     );
     assert.ok(pinnedHub.indexOf(">Notes<") < pinnedHub.indexOf(">Ground Items<"), "pinned first");
     assert.ok(pinnedHub.includes('aria-pressed="true" aria-label="Unpin Notes"'));

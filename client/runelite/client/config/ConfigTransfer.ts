@@ -8,6 +8,8 @@ export const MAX_TRANSFER_VALUE_LENGTH = 1024 * 1024;
 export const MAX_TRANSFER_BYTES = 4 * 1024 * 1024;
 export const MAX_TRANSFER_STORES = 16;
 const LOCAL_ONLY_GROUPS = new Set(["migrated", "rsprofile"]);
+const isLocalOnly = (group: string, key: string): boolean =>
+    LOCAL_ONLY_GROUPS.has(group) || key.startsWith("rsprofile.");
 /** Non-`rl.config` stores that carry settings, e.g. Menu Entry Swapper's swaps. */
 export const TRANSFER_STORE_KEYS = ["osrs.plugin.menu_swapper.v1"] as const;
 export type SettingsTransferStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -50,7 +52,7 @@ export function exportSettings(
     const entries: SettingsTransferEntry[] = [];
     for (const full of config.getConfigurationKeys("")) {
         const split = splitStoredKey(full);
-        if (!split || LOCAL_ONLY_GROUPS.has(split.group) || isSecret(config, full)) continue;
+        if (!split || isLocalOnly(split.group, split.key) || isSecret(config, full)) continue;
         const value = config.getConfiguration(split.group, split.key);
         if (value === undefined) continue;
         entries.push({ group: split.group, key: split.key, value });
@@ -91,7 +93,7 @@ export function importSettings(
     try {
         for (const entry of file.entries) {
             const full = `${entry.group}.${entry.key}`;
-            if (LOCAL_ONLY_GROUPS.has(entry.group) || isSecret(config, full)) {
+            if (isLocalOnly(entry.group, entry.key) || isSecret(config, full)) {
                 skipped++;
                 continue;
             }

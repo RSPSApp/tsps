@@ -4,7 +4,8 @@ import { NavigationButton } from "../../ui/NavigationButton";
 import { imageIcon, runeliteImage } from "../../ui/runeliteImages";
 import { PluginListPanel } from "../../ui/plugin/PluginListPanel";
 import { Plugin, type PluginDescriptor } from "../Plugin";
-import { inject } from "../PluginInjector";
+import { CLIENT_TOKEN, inject } from "../PluginInjector";
+import type { OsrsClient } from "../../../../game/OsrsClient";
 import { PluginManager } from "../PluginManager";
 import { onConfigurationRequest } from "./configurationRequests";
 
@@ -19,6 +20,7 @@ export class ConfigPlugin extends Plugin {
         configKey: "configplugin",
     };
 
+    private readonly client = inject<OsrsClient>(CLIENT_TOKEN);
     private readonly clientToolbar = inject(ClientToolbar);
     private readonly pluginManager = inject(PluginManager);
     private readonly configManager = inject(ConfigManager);
@@ -33,7 +35,7 @@ export class ConfigPlugin extends Plugin {
             .icon(imageIcon(runeliteImage("config_icon.png")))
             .priority(0)
             .panel(() => (
-                <PluginListPanel pluginManager={pluginManager} configManager={configManager} />
+                <PluginListPanel pluginManager={pluginManager} configManager={configManager} stateMachine={this.client.stateMachine} />
             ))
             .build();
         this.clientToolbar.addNavigation(this.navButton);

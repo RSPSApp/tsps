@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState } from "react";
+import type { GameStateMachine } from "../../../../game/state/GameStateMachine";
 
 import type { PluginClass } from "@runelite/client/plugins/Plugin";
 import type { PluginManager } from "@runelite/client/plugins/PluginManager";
@@ -34,9 +35,11 @@ function matches(pluginClass: PluginClass, needle: string): boolean {
 export function PluginListPanel({
     pluginManager,
     configManager,
+    stateMachine,
 }: {
     pluginManager: PluginManager;
     configManager: ConfigManager;
+    stateMachine: GameStateMachine;
 }): JSX.Element {
     const [, forceUpdate] = useReducer((version: number) => version + 1, 0);
     useEffect(() => pluginManager.subscribe(forceUpdate), [pluginManager]);
@@ -70,7 +73,7 @@ export function PluginListPanel({
     }
     if (view.kind === "transfer") {
         return (
-            <SettingsTransferView configManager={configManager} onBack={back} />
+            <SettingsTransferView configManager={configManager} stateMachine={stateMachine} onBack={back} />
         );
     }
     if (view.kind === "plugin" && view.pluginClass.config) {

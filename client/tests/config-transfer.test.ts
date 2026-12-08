@@ -66,7 +66,8 @@ function manager(initial: Record<string, string> = {}, supplied?: ConfigStorage)
         "rl.config.runelite.xpglobesplugin": "true",
         "rl.config.migrated.xpglobes": "true",
         "rl.config.secretplugin.token": "private",
-        "rl.config.rsprofile.player.label": "account tracking",
+        "rl.config.xpTracker.rsprofile.alice.state": "account tracking",
+        "rl.config.runenergy.rsprofile.alice.ringOfEnduranceCharges": "100",
     });
     source.storage.setItem("osrs.plugin.menu_swapper.v1", '{"swaps":{"left":{"option":"Trade","name":"Bob"}}}');
     const file = exportSettings(source.config, new Date("2026-12-01T12:00:00Z"), source.storage);
@@ -97,7 +98,7 @@ function manager(initial: Record<string, string> = {}, supplied?: ConfigStorage)
     assert.equal(target.config.getConfiguration("local", "keep"), "yes", "the import merges over local settings");
     assert.equal(target.config.getConfiguration("migrated", "xpglobes"), undefined);
     assert.equal(target.config.getConfiguration("secretplugin", "token"), undefined);
-    assert.equal(target.config.getConfiguration("rsprofile", "player.label"), undefined);
+    assert.equal(target.config.getConfiguration("xpTracker", "rsprofile.alice.state"), undefined);
     assert.equal(target.storage.getItem("osrs.plugin.menu_swapper.v1"),
         '{"swaps":{"left":{"option":"Trade","name":"Bob"}}}');
     assert.ok(changes.includes("transfer.size"), "imported values post ConfigChanged");
@@ -112,14 +113,18 @@ function manager(initial: Record<string, string> = {}, supplied?: ConfigStorage)
         exportedAt: "",
         entries: [
             { group: "migrated", key: "x", value: "true" },
+            { group: "xpTracker", key: "rsprofile.alice.state", value: "private tracking" },
+            { group: "runenergy", key: "rsprofile.alice.ringOfEnduranceCharges", value: "100" },
             { group: "secretplugin", key: "token", value: "private" },
             { group: "transfer", key: "label", value: "kept" },
             { group: "unknown", key: "value", value: "forward-compatible" },
         ],
     });
     const result = importSettings(target.config, text);
-    assert.deepEqual(result, { applied: 2, skipped: 2 });
+    assert.deepEqual(result, { applied: 2, skipped: 4 });
     assert.equal(target.config.getConfiguration("migrated", "x"), undefined);
+    assert.equal(target.config.getConfiguration("xpTracker", "rsprofile.alice.state"), undefined);
+    assert.equal(target.config.getConfiguration("runenergy", "rsprofile.alice.ringOfEnduranceCharges"), undefined);
     assert.equal(target.config.getConfiguration("secretplugin", "token"), undefined);
     assert.equal(target.config.getConfiguration("transfer", "label"), "kept");
     assert.equal(target.config.getConfiguration("unknown", "value"), "forward-compatible");

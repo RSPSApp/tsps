@@ -1,4 +1,7 @@
 import { useRef, useState } from "react";
+import { GameState } from "../../../../game/login/GameState";
+import type { GameStateMachine } from "../../../../game/state/GameStateMachine";
+import { useSubscribedGameState } from "../../../../game/useSubscribedGameState";
 
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { exportSettings, importSettings, serializeSettings } from "@runelite/client/config/ConfigTransfer";
@@ -10,14 +13,17 @@ import { exportSettings, importSettings, serializeSettings } from "@runelite/cli
  */
 export function SettingsTransferView({
     configManager,
+    stateMachine,
     onBack,
     onImported,
 }: {
     configManager: ConfigManager;
+    stateMachine: GameStateMachine;
     onBack: () => void;
     /** Reloads the client so imported plugin data is read from storage, not a stale instance. */
     onImported?: () => void;
 }): JSX.Element {
+    const canImport = useSubscribedGameState(stateMachine) === GameState.LOGIN_SCREEN;
     const [text, setText] = useState("");
     const [status, setStatus] = useState("");
     const fileInput = useRef<HTMLInputElement>(null);
@@ -69,10 +75,17 @@ export function SettingsTransferView({
     };
 
     const apply = (): void => {
+        const requireLogout = (): boolean => {
+            if (stateMachine.getState() === GameState.LOGIN_SCREEN) return true;
+            setStatus("Log out to import settings.");
+            return false;
+        };
+        if (!requireLogout()) return;
         if (!window.confirm(
             "Import these settings? Values in the file replace matching local settings; " +
-            "other local settings are kept.",
+            "other local settings are kept. The client will reload after import.",
         )) return;
+        if (!requireLogout()) return;
         try {
             const result = importSettings(configManager, text, window.localStorage);
             setStatus(
@@ -112,6 +125,7 @@ export function SettingsTransferView({
                         The file includes display and quality settings, and may include personal
                         plugin text such as notes. Treat it like a settings backup.
                     </p>
+                    {!canImport && <p className="rl-sidebar-panel-copy">Log out to import settings.</p>}
                     <div className="rl-settings-transfer-actions">
                         <button type="button" className="rl-sidebar-text-button" onClick={prepare}>
                             Prepare export
@@ -133,7 +147,7 @@ export function SettingsTransferView({
                             type="button"
                             className="rl-sidebar-text-button"
                             onClick={apply}
-                            disabled={!text}
+                            disabled={!text || !canImport}
                         >
                             Import
                         </button>

@@ -10,8 +10,9 @@ The client can move those settings between origins and devices as a JSON file:
 1. Open the plugin hub and choose **RSPS.app → Import / export settings** (the link under the
    client settings row).
 2. **Prepare export**, then **Copy** or **Download**. The text area also allows copying by hand.
-3. On the other origin/device, open the same view, paste the text or **Load file**, then
-   **Import**.
+3. On the other origin/device, log out, open the same view, paste the text or **Load file**,
+   then **Import**. Import is available on the login screen and reloads the client. Export
+   remains available while playing.
 
 This is the manual alternative to an account-wide sync: nothing is uploaded, and the user
 chooses when the file moves.
@@ -26,7 +27,8 @@ chooses when the file moves.
 - It includes Menu Entry Swapper's swaps from `osrs.plugin.menu_swapper.v1` under `stores`;
   that plugin keeps its live data outside `rl.config.*`.
 - It excludes the local `migrated.*` flags (they record one-shot migrations), `rsprofile.*`
-  account-tracking data (XP Tracker and Run Energy writes it on page hide), and `secret` config
+  account-tracking keys inside each plugin group (for example `xpTracker.rsprofile.alice.state`
+  and `runenergy.rsprofile.alice.ringOfEnduranceCharges`), and `secret` config
   items (for example an API token), which stay in the browser that owns them.
 
 The JSON shape is:
@@ -47,7 +49,8 @@ The JSON shape is:
 ```
 
 Import is a merge: every value in the file replaces the matching local value through
-`ConfigManager.setConfiguration`, then the client reloads. The reload is deliberate: Inventory
+`ConfigManager.setConfiguration`, then the client reloads. Import is refused while logged in,
+connecting or reconnecting, before any settings are written. The reload is deliberate: Inventory
 Setups, Loot Tracker, tile packs and Menu Entry Swapper parse their data once in their
 constructors, so a running plugin would otherwise save its stale in-memory copy over the
 imported data. Local settings the file does not mention stay as they are. If storage is full,
@@ -69,4 +72,5 @@ no save path. It does not duplicate or replace the native settings.
   behaviour, `migrated.*`/`rsprofile.*`/`secret` exclusion, Menu Entry Swapper's store,
   `ConfigChanged`, empty files, a full-storage rollback and every validation limit.
 - `client/tests/settings-transfer-view.test.ts`: the view prepares an export, imports it over
-  changed local settings and triggers the reload.
+  changed local settings and triggers the reload; live, loading and reconnecting states block
+  writes, including a state change while confirming.

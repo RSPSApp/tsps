@@ -3,6 +3,8 @@ import { strict as assert } from "node:assert";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { JSDOM } from "jsdom";
+import { GameState } from "../game/login/GameState";
+import { GameStateMachine } from "../game/state/GameStateMachine";
 
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
@@ -18,6 +20,7 @@ async function main(): Promise<void> {
     dom.window.confirm = () => true;
     const bus = new EventBus();
     const config = new ConfigManager(bus, dom.window.localStorage);
+    const stateMachine = new GameStateMachine(GameState.LOGIN_SCREEN);
     const root = createRoot(document.getElementById("root")!);
     let back = 0;
     let reloads = 0;
@@ -34,6 +37,7 @@ async function main(): Promise<void> {
     await act(() => root.render(
         React.createElement(SettingsTransferView, {
             configManager: config,
+            stateMachine,
             onBack: () => { back++; },
             onImported: () => { reloads++; },
         }),
@@ -53,6 +57,26 @@ async function main(): Promise<void> {
             { group: "xpglobes", key: "Orb size", value: "55" },
         ]);
         assert.ok(document.body.textContent?.includes("Prepared 2 settings"));
+
+        // Every live/connecting state blocks import before storage or confirmation, while export stays available.
+        for (const state of [GameState.LOGGED_IN, GameState.LOADING_GAME, GameState.CONNECTING,
+            GameState.RECONNECTING, GameState.CONNECTION_LOST]) {
+            await act(() => { stateMachine.transition(state, true); });
+            assert.equal(button("Import").disabled, true, `state ${state} cannot import`);
+            assert.equal(button("Prepare export").disabled, false);
+            config.setConfiguration("xpglobes", "Orb size", "60");
+            await act(() => button("Import").click());
+            assert.equal(config.getConfiguration("xpglobes", "Orb size"), "60");
+            assert.equal(reloads, 0);
+        }
+        await act(() => { stateMachine.transition(GameState.LOGIN_SCREEN, true); });
+        // A transition during the confirmation must also refuse the import before writes.
+        dom.window.confirm = () => { stateMachine.transition(GameState.CONNECTING, true); return true; };
+        await act(() => button("Import").click());
+        assert.equal(config.getConfiguration("xpglobes", "Orb size"), "60");
+        assert.equal(reloads, 0);
+        dom.window.confirm = message => { assert.match(String(message), /reload/i); return true; };
+        await act(() => { stateMachine.transition(GameState.LOGIN_SCREEN, true); });
 
         // Change one value, then import the prepared file: the file wins.
         config.setConfiguration("xpglobes", "Orb size", "60");

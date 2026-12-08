@@ -680,15 +680,16 @@ test('Defender of Varrock trapdoor refuses a keyless full trail, recovers the ke
   p.moveTo(new core.Location(3342, 3515, 0));
   h.object(p, DOV_TRAPDOOR, 'Open', 3343, 3515);
   assert.ok(!p.manager.getCurrent(), 'no key means no Let us do it dialogue');
-  assert.equal(h.quest.getStage(p), 12);
+  assert.equal(h.quest.getStage(p), 10, 'live sets 12 with the unlock box, not the click');
   assert.ok(p.messages.some(message => message.includes('grubby key')));
   p.moveTo(new core.Location(3560, 4551, 0));
   h.hooks.onZoneEnter[0]({ player: p });
   assert.equal(h.quest.getStage(p), 12, 'a keyless zone teleport cannot unlock the base either');
+  assert.equal((Number(p.attrs.get('quest.defender_of_varrock.bits')) || 0) & 1, 0, 'nor enter it');
   p.moveTo(new core.Location(3342, 3515, 0));
 
-  // Genuine recovery: re-search the key plant; its transcript action hands the key back.
-  h.object(p, 50094, 'Inspect', 3269, 3480);
+  // Genuine recovery: re-search the key plant (the fourth clue); its transcript action hands the key back.
+  h.object(p, 50096, 'Inspect', 3293, 3463);
   for (let i = 0; i < 30 && p.manager.getCurrent(); i++) p.manager.advance();
   assert.equal(p.items.get(I.GRUBBY_KEY_4), 1);
   assert.equal(p.attrs.get('quest.defender_of_varrock.key'), 'player');
@@ -1327,7 +1328,7 @@ test('Defender of Varrock palace, Ramarno, the Dream Theatre and the invaded pal
   assert.equal(p.items.get(I.IMBUED_BARRONITE), 1);
   p.manager.reset();
   h.hooks.onItemOnObject[0]({ player: p, itemId: I.IMBUED_BARRONITE, objectId: 41411, definition: { getId: () => O.SACRED_FORGE } });
-  assert.equal(p.items.get(I.IMBUED_BARRONITE), 0);
+  assert.equal(p.items.get(I.IMBUED_BARRONITE), 1, 'the barronite is spent when the dream ends, not as it starts');
   h.tick(3);
   assert.deepEqual(at(p), [2081, 5344, 1], 'the Dream Theatre');
   assert.deepEqual(lastCamera(p, 'sendCameraMoveTo'), [2081, 5344], 'forge dream camera');
@@ -1339,6 +1340,7 @@ test('Defender of Varrock palace, Ramarno, the Dream Theatre and the invaded pal
   h.tick(3);
   assert.equal(resumed, true);
   assert.equal(h.quest.getStage(p), 36);
+  assert.equal(p.items.get(I.IMBUED_BARRONITE), 0);
   assert.deepEqual(at(p), [2958, 5809, 0], 'back in Camdozaal');
   p.manager.reset();
 
@@ -1364,9 +1366,11 @@ test('Defender of Varrock palace, Ramarno, the Dream Theatre and the invaded pal
 
 test('Defender of Varrock migrates old stage values once and never repeats rewards', () => {
   const h = harness('DefenderOfVarrock');
-  for (const [schema, from, to] of [[0, 42, 44], [0, 34, 36], [3, 16, 18], [3, 30, 32], [3, 32, 34], [3, 34, 36], [3, 42, 42]]) {
+  for (const [schema, from, to, bits = 0] of [[0, 42, 44], [0, 34, 36], [3, 16, 18], [3, 30, 32], [3, 32, 34], [3, 34, 36], [3, 42, 42],
+    [3, 26, 28, 1 << 4], [3, 26, 26]]) {
     const p = player();
     h.quest.setStage(p, from);
+    if (bits) p.attrs.set('quest.defender_of_varrock.bits', bits);
     p.attrs.set('defender-of-varrock:schema', schema);
     h.hooks.onPlayerLogin[0]({ player: p });
     assert.equal(h.quest.getStage(p), to, `schema ${schema} stage ${from} -> ${to}`);
@@ -1406,10 +1410,16 @@ test('Defender of Varrock library list, census, descendant, finale and single co
   for (const key of Object.keys(conditionStep)) {
     assert.equal(h.hooks.onNpcDialogueCondition[0]({ player: p, stepId: conditionStep[key] }), key === 'horvik');
   }
-  // A wrong candidate is struck off the journal's list; the stage stays.
-  h.action(p, N.ROMEO, 'mwgnSZ');
+  // A wrong candidate is struck off the journal's list on their last line; the stage stays.
+  const romeo = h.npcActions.get('Romeo')['Talk-to'];
+  assert.equal(romeo({ player: p, npcId: N.ROMEO }), true);
+  h.continueUntil(p, () => p.text.includes('nothing happens'));
+  assert.equal(p.varbits.get(9673), undefined, 'not on the shield box (recording tick 4021 is the last line)');
+  finishDialogue(h, p);
   assert.equal(h.quest.getStage(p), 46);
   assert.equal(p.varbits.get(9673), 1);
+  p.manager.reset();
+  assert.equal(romeo({ player: p, npcId: N.ROMEO }), false, 'asked again, Romeo has his ordinary talk');
   const page = h.quest.buildJournal ? h.quest.buildJournal(p, h.quest) : null;
   if (page) assert.ok(page.includes('<str>Romeo</str>') && page.includes('<col=800000>Horvik</col>'), 'the checklist strikes Romeo only');
   assert.equal(h.npcActions.get('Horvik')['Talk-to']({ player: p, npcId: N.HORVIK }), true);
@@ -1469,9 +1479,174 @@ test('Defender of Varrock shows hand-outs as item boxes and candidates stay open
   assert.deepEqual(box('You find a fragment of a document that might be of use.'), { items: [I.LIST_OF_ELDERS] });
   assert.deepEqual(box('You pass the shield to Horvik, but nothing happens.'), { items: [I.SHIELD_OF_ARRAV] });
   assert.equal(box('The bush has been disturbed recently. Something came this way.'), undefined, 'trail lines stay chat messages');
-  // Romeo's Fitzharmon line sets 48 (tick 4021); Horvik and Haig still take the shield (4097, 4136).
+  // Prysin's Fitzharmon line sets 48 (tick 3918); Horvik and Haig still take the shield (4097, 4136).
   h.quest.setStage(p, 48);
   assert.equal(h.npcActions.get('Horvik')['Talk-to']({ player: p, npcId: 2882 }), true);
   h.quest.setStage(p, 50);
   assert.equal(h.npcActions.get('Horvik')['Talk-to']({ player: p, npcId: 2882 }), false);
+});
+
+/** A player whose movement block and targetability the test can read. */
+function heldPlayer() {
+  const p = player();
+  p.getMovementQueue = () => ({ size() { return 0; }, reset() { return this; }, setBlockMovement(on) { p.blocked = on; } });
+  p.setUntargetable = (on) => { p.untargetable = on; };
+  return p;
+}
+const ownActors = (h, p) => h.npcs.filter(npc => !npc.removed && npc.owner === p && npc.id !== DOV_FOLLOWER);
+
+test('Defender of Varrock scenes hold the player and wind back when their chat closes early', () => {
+  const h = harness('DefenderOfVarrock'), p = heldPlayer();
+  h.quest.setStage(p, 16);
+  p.attrs.set(DOV_FOLLOWING, 1);
+  p.moveTo(new core.Location(3564, 4569, 0));
+  h.object(p, DOV_BALCONY_1, 'Look-over');
+  assert.equal(p.blocked, true, 'the scene holds the player in place');
+  assert.equal(p.untargetable, true);
+  assert.ok(p.varbits.get(6719) === 2, 'the minimap is off, as live hides it (tick 453)');
+  p.manager.reset(); // the chat's close button
+  h.tick(4);
+  assert.equal(p.blocked, false, 'a closed chat ends the scene');
+  assert.equal(p.untargetable, false);
+  assert.equal(ownActors(h, p).length, 0);
+  assert.equal(h.quest.getStage(p), 16);
+  h.object(p, DOV_BALCONY_1, 'Look-over');
+  assert.ok(p.manager.getCurrent() && ownActors(h, p).length > 0, 'the first balcony plays again');
+  say(h, p, N.ELIAS_WHITE_2, BALCONY_LINE);
+  assert.equal(h.quest.getStage(p), 18);
+  assert.equal(p.blocked, false);
+});
+
+test('Defender of Varrock Arrav scene cut short plays again from the first gate', () => {
+  const h = harness('DefenderOfVarrock'), p = heldPlayer();
+  h.quest.setStage(p, 18);
+  p.attrs.set('quest.defender_of_varrock.bits', 1 | (1 << 3));
+  p.items.set(I.BOTTLE_OF_MIST, 3);
+  p.moveTo(new core.Location(3537, 4571, 0));
+  h.object(p, DOV_GATE_1, 'Open', 3536, 4571);
+  assert.equal(h.quest.getStage(p), 20, 'the gate absorbing the mist is 20 (recording tick 1612)');
+  p.manager.reset();
+  h.tick(1);
+  assert.equal(h.quest.getStage(p), 22);
+  assert.ok(ownActors(h, p).some(npc => npc.id === N.ARRAV));
+  p.manager.reset(); // walked away or closed: the scene is cut short
+  h.tick(4);
+  assert.equal(ownActors(h, p).length, 0);
+  assert.equal(h.quest.getStage(p), 22);
+  h.object(p, DOV_GATE_1, 'Open', 3536, 4571);
+  assert.ok(ownActors(h, p).some(npc => npc.id === N.ARRAV), 'the gate plays Arrav again');
+  say(h, p, N.ARRAV, ARRAV_LINE);
+  assert.equal(h.quest.getStage(p), 24);
+  p.manager.reset();
+  p.items.set(I.BOTTLE_OF_MIST, 3);
+  p.moveTo(new core.Location(3535, 4597, 0));
+  h.object(p, DOV_GATE_2, 'Open', 3540, 4597);
+  assert.equal(h.quest.getStage(p), 26, 'gate 2 moves the stage as it takes the mist too');
+});
+
+test('Defender of Varrock briefing, dream and finale can each be left and played again', () => {
+  const h = harness('DefenderOfVarrock'), p = heldPlayer();
+  // Rovin's briefing cut short at 30 plays again from his first line.
+  h.quest.setStage(p, 30);
+  p.moveTo(new core.Location(3203, 3495, 2));
+  const rovin = h.npcActions.get('Captain Rovin')['Talk-to'];
+  assert.equal(rovin({ player: p, npcId: N.CAPTAIN_ROVIN }), true);
+  assert.ok(p.text.startsWith('About time, adventurer.'));
+  h.continueUntil(p, () => p.text.startsWith('Not quite.'));
+  finishDialogue(h, p);
+  assert.equal(h.quest.getStage(p), 32, 'the replayed briefing reaches 32');
+  p.manager.reset();
+
+  // The dream left early returns the player to the forge with the barronite.
+  h.quest.setStage(p, 34);
+  p.items.set(I.IMBUED_BARRONITE, 1);
+  p.moveTo(new core.Location(2957, 5809, 0));
+  h.hooks.onItemOnObject[0]({ player: p, itemId: I.IMBUED_BARRONITE, objectId: 41411, definition: { getId: () => O.SACRED_FORGE } });
+  h.tick(3);
+  assert.deepEqual(at(p), [2081, 5344, 1]);
+  h.tick(1);
+  assert.ok(p.manager.getCurrent(), 'the dream is playing');
+  p.manager.reset();
+  h.tick(10);
+  assert.deepEqual(at(p), [2958, 5809, 0], 'back at the forge');
+  assert.equal(p.items.get(I.IMBUED_BARRONITE), 1, 'the barronite is kept');
+  assert.equal(h.quest.getStage(p), 34);
+  assert.equal(p.blocked, false);
+  // ... and a logout in the theatre comes back at the forge.
+  p.attrs.set('defender-of-varrock:schema', 4);
+  p.moveTo(new core.Location(2081, 5344, 1));
+  h.hooks.onPlayerLogin[0]({ player: p });
+  assert.deepEqual(at(p), [2958, 5809, 0]);
+
+  // The finale left early returns the player beside Dimintheis, who starts it again.
+  h.quest.setStage(p, 50);
+  p.moveTo(new core.Location(3280, 3402, 0));
+  h.action(p, N.DIMINTHEIS, 'eUroT0');
+  h.tick(1);
+  h.tick(3);
+  assert.deepEqual(at(p), [3920, 4951, 0]);
+  p.manager.reset();
+  h.tick(10);
+  assert.deepEqual(at(p), [3280, 3402, 0], 'back where the finale started');
+  assert.equal(h.quest.getStage(p), 50);
+  assert.equal(p.untargetable, false);
+  assert.equal(h.npcActions.get('Dimintheis')['Talk-to']({ player: p, npcId: N.DIMINTHEIS }), true, 'Dimintheis starts it again');
+});
+
+test('Defender of Varrock finds the key at the fourth clue, as both recordings do', () => {
+  const h = harness('DefenderOfVarrock'), p = player();
+  h.quest.setStage(p, 4);
+  p.attrs.set(DOV_FOLLOWING, 1);
+  const inspect = (id, x, y) => { p.manager.reset(); h.object(p, id, 'Inspect', x, y); finishDialogue(h, p); };
+  inspect(50094, 3280, 3516);
+  inspect(50084, 3260, 3514);
+  const before = p.messages.length, logged = p.log.length;
+  inspect(50094, 3269, 3480);
+  const third = [...p.messages.slice(before), ...p.log.slice(logged).filter(row => row[0] === 'text').map(row => row[2])].join(' | ');
+  assert.ok(third.includes('The plant has been disturbed recently.'), third);
+  assert.ok(!third.includes('Footprints'), 'only the plant message (ticks 302)');
+  assert.equal(p.items.get(I.GRUBBY_KEY_4), undefined, 'no key at the third clue');
+  assert.equal(h.quest.getStage(p), 6);
+  inspect(50096, 3293, 3463);
+  assert.equal(p.items.get(I.GRUBBY_KEY_4), 1, 'the key at the fourth (tick 322)');
+  assert.equal(h.quest.getStage(p), 8);
+});
+
+test('Defender of Varrock login, base exit, census back page and asked candidates', () => {
+  const h = harness('DefenderOfVarrock');
+  // A save from the end of the dream that logged out in the invaded palace arrives on login.
+  const late = player();
+  late.attrs.set('defender-of-varrock:schema', 4);
+  h.quest.setStage(late, 36);
+  late.moveTo(new core.Location(3917, 4914, 0));
+  h.hooks.onPlayerLogin[0]({ player: late });
+  h.tick(1);
+  assert.equal(h.quest.getStage(late), 38);
+
+  // Elias doesn't follow out of the base before the first balcony.
+  const base = player();
+  h.quest.setStage(base, 16);
+  base.attrs.set(DOV_FOLLOWING, 1);
+  base.moveTo(new core.Location(3222, 3218, 0));
+  h.hooks.onZoneExit[2]({ player: base });
+  assert.equal(Number(base.attrs.get(DOV_FOLLOWING)), 0);
+  assert.equal(base.varbits.get(DOV_VIS), 2, 'he is back at his base spot');
+
+  // "Previous page" turns back, down to page 1.
+  const census = player();
+  h.quest.setStage(census, 46);
+  census.attrs.set('quest.defender_of_varrock.census-page', 2);
+  const press = (child) => { for (const handler of h.hooks.onInterfaceActionButton ?? []) handler({ player: census, buttonId: (DOV_CENSUS_INTERFACE << 16) | child }); };
+  press(8);
+  assert.equal(census.varbits.get(9667), 1);
+  press(8);
+  assert.equal(census.varbits.get(9667), 1);
+
+  // A candidate asked already gets no shield conversation.
+  const asked = player();
+  h.quest.setStage(asked, 46);
+  asked.attrs.set('quest.defender_of_varrock.bits', (1 << 8) | (1 << 11));
+  assert.equal(h.npcActions.get('Horvik')['Talk-to']({ player: asked, npcId: N.HORVIK }), false, 'Horvik talks as usual');
+  assert.equal(h.npcActions.get('King Roald')['Talk-to']({ player: asked, npcId: 12621 }), true);
+  assert.ok(!asked.text.includes('Well I might have a solution'), 'Roald does not hear the shield pitch again');
 });

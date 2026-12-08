@@ -812,7 +812,7 @@ test('imbued barronite on the forge remains owned by Defender of Varrock', async
   f.player.getInventory().adds(item, 1);
   const stored = Number(f.player.getAttribute('camdozaal:stored-shards')) || 0;
   await useItem(f, item, locate(/bim_ruins_wallkit_sacred_forge/));
-  assert.equal(f.player.getInventory().getAmount(item), 0, 'quest consumes its own imbued material');
+  assert.equal(f.player.getInventory().getAmount(item), 1, 'the quest spends its imbued material when the dream ends, not on the forge');
   assert.ok(quest.getStage(f.player) >= 34, 'quest forge progression still occurs');
   assert.equal(Number(f.player.getAttribute('camdozaal:stored-shards')) || 0, stored, 'quest material is not shard fuel');
 });

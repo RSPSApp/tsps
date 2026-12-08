@@ -61,7 +61,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     RegionManager,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { loadTranscripts, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { setCutsceneInterface } = require("../QuestScenes");
   const invasion = require("./Invasion.DefenderOfVarrock");
   const journal = require("./Journal.DefenderOfVarrock");
 
@@ -80,6 +81,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const VARBIT_CENSUS_PAGE = 9667; // "dov_censuspage", bits 19-21
   const CENSUS_INTERFACE = 245; // Cache group 245: Citizen's Name / Profession
   const CENSUS_NEXT_PAGE_BUTTON = (CENSUS_INTERFACE << 16) | 9; // "Next page"
+  const CENSUS_PREVIOUS_PAGE_BUTTON = (CENSUS_INTERFACE << 16) | 8; // "Previous page"
   const CENSUS_PAGES = 5;
   const CENSUS_PAGE_ATTRIBUTE = "quest.defender_of_varrock.census-page";
 
@@ -258,8 +260,11 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const HUNTING_CHILD_IDS = new Set(HUNTING_CHILD_TO_BASE.keys());
   const HUNTING_PLANT_INITIAL_TILE = { x: 3280, y: 3516 };
   const HUNTING_DECOY_IDS = new Set([HUNTING_SIGN, HUNTING_BOULDER_2, HUNTING_TREE_STUMP]);
-  // The correct order (QuestHelper's walkthrough): plant, rocks, plant (key),
-  // bush, bush by the gate, small bush.
+  // The correct order (QuestHelper's walkthrough): plant, rocks, plant, plant (key),
+  // bush by the gate, small bush.
+  const V_CLUE_PLANT = "organised-zombies-inspecting-the-plant-north-of-the-jolly-boar-inn";
+  const V_CLUE_KEY = "organised-zombies-inspecting-the-plant-with-the-grubby-key";
+  // The correct order is the recording's (ticks 260-381): the key is in the fourth clue.
   const CLUE_SEQUENCE = [
     HUNTING_PLANT_INITIAL,
     HUNTING_BOULDER_1,
@@ -330,6 +335,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const ZEMOUREGAL_APPEAR_SPOTANIM = 2655;
   const ZEMOUREGAL_APPEAR_SEQ = 9880;
   const FADE_TICKS = 3;
+  /** Ticks a scene may go without its chat before it counts as closed early. */
+  const SCENE_IDLE_TICKS = 2;
   // Owner-only actors for each scene (id, tile, facing as an npc-spawns direction:
   // 1 S, 3 W, 4 E, 6 N), from the recording's npc adds.
   const ACTORS_BALCONY_1 = [
@@ -536,13 +543,15 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const LINE_ARRAV_DONE = "I'm sorry, he calls to me";
   const LINE_BALCONY_2_DONE = "This isn't good. I'd better get to Varrock right away!";
   const LINE_BRIEFED = "Not quite. There are still a few out there";
+  const LINE_BRIEFING_START = "About time, adventurer.";
   const LINE_RAMARNO = "Head to the mines and mine yourself a barronite deposit.";
   const LINE_RELDO_DONE = "That's perfect! Thanks, Reldo.";
   const LINE_MEET_AT_INN = "I'll meet you back at the Jolly Boar Inn";
   const LINE_FITZHARMON = "Fitzharmon";
   const CHOICE_STOP_FOLLOWING = "I need to do something else.";
   const FOLLOWER_VARIANTS = new Set([V_FOLLOWING, V_FOOTPRINTS, V_FOLLOWING_KEY, V_TRAPDOOR_ELIAS, V_BASE_ELIAS]);
-  const CANDIDATE_VARIANTS = new Set([...Object.values(CANDIDATES).map((entry) => entry.variant), ROALD_VARIANT]);
+  const CANDIDATE_VARIANT_OF = { roald: ROALD_VARIANT, ...Object.fromEntries(Object.entries(CANDIDATES).map(([key, entry]) => [key, entry.variant])) };
+  const CANDIDATE_VARIANTS = new Set(Object.values(CANDIDATE_VARIANT_OF));
 
   // ==========================================================================
   // State helpers
@@ -552,6 +561,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const followerByPlayer = new Map();
   const actorsByPlayer = new Map();
   const inScene = new WeakSet();
+  /** The scene a player is in: { kind, busy (fades under way), idle (ticks with no chat), origin }. */
+  const sceneState = new WeakMap();
   const dialogueContext = new WeakMap();
   const mistObjects = new WeakMap();
   const bottleRespawnPending = new WeakSet();
@@ -749,6 +760,10 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     );
   }
 
+  function loadedVariant(variant) {
+    return loadTranscripts(api)?.[PAGE]?.variants?.[variant] ?? null;
+  }
+
   function play(player, npcId, variant, select) {
     dialogueContext.set(player, { npcId, variant });
     return startTranscript(api, player, npcId, PAGE, variant, select);
@@ -842,6 +857,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
 
   function later(player, ticks, action) {
     const { CountdownTask, TaskManager } = api.core;
+    if (!CountdownTask || !TaskManager) return;
     TaskManager.submit(new CountdownTask(player, ticks, () => {
       if (player.isRegistered?.() === false) return;
       action();
@@ -850,6 +866,11 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
 
   function moveTo(player, tile) {
     player.moveTo(new Location(tile.x, tile.y, tile.z ?? 0));
+  }
+
+  function inDreamTheatre(player) {
+    const at = player.getLocation();
+    return at.getZ() === DREAM_THEATRE_STAND.z && nearTile(at, DREAM_THEATRE_STAND, 16);
   }
 
   function inCutscene(player) {
@@ -885,19 +906,85 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (on) player.getCombat?.()?.clearInteraction?.();
   }
 
-  function beginScene(player, stand, actors, view) {
+  /**
+   * The player's side of a scene: held in place, out of combat, and the options, side tabs and
+   * minimap hidden, as live does (recording ticks 453, 1616 and 1959).
+   */
+  function holdForScene(player, on) {
+    shelter(player, on);
+    const movement = player.getMovementQueue();
+    movement.reset();
+    movement.setBlockMovement?.(on);
+    try {
+      setCutsceneInterface(player, on);
+    } catch (error) {
+      // A test's stub sender may not carry the tab packets.
+    }
+  }
+
+  /**
+   * Starts a scene of `kind` (balcony-1, balcony-2, arrav, dream or finale). Its last line or
+   * action ends it (endScene); if its chat closes before then (the chat's close button, or a
+   * teleport), the watch below winds it back so it can be played again.
+   */
+  function openScene(player, kind) {
     inScene.add(player);
-    shelter(player, true);
+    sceneState.set(player, { kind, busy: 0, idle: 0, origin: player.getLocation() });
     removeFollower(player);
-    player.getMovementQueue().reset();
+    holdForScene(player, true);
+    watchScene(player);
+  }
+
+  function watchScene(player) {
+    const { CountdownTask, TaskManager } = api.core;
+    if (!CountdownTask || !TaskManager) return;
+    later(player, 1, () => {
+      const state = sceneState.get(player);
+      if (!state || !inScene.has(player) || state.aborting) return;
+      if (state.busy > 0 || player.getDialogueManager?.()?.isActive?.()) state.idle = 0;
+      else if (++state.idle >= SCENE_IDLE_TICKS) {
+        abortScene(player);
+        return;
+      }
+      watchScene(player);
+    });
+  }
+
+  /**
+   * A scene whose chat closed early: the base scenes end where they are (the balcony or gate
+   * plays them again), the dream returns the player to the forge with the barronite still
+   * held, and the finale returns them beside Dimintheis, who starts it again.
+   */
+  function abortScene(player) {
+    const state = sceneState.get(player);
+    if (!state || state.aborting) return;
+    state.aborting = true;
+    if (state.kind === "dream") {
+      fadeMove(player, DREAM_RETURN_STAND, () => endScene(player));
+      return;
+    }
+    if (state.kind === "finale") {
+      fadeMove(player, state.origin ? { x: state.origin.getX(), y: state.origin.getY(), z: state.origin.getZ() } : PALACE_UPSTAIRS_STAND, () => {
+        invasion.clearTint(player);
+        endScene(player);
+      });
+      return;
+    }
+    endScene(player);
+  }
+
+  function beginScene(player, stand, actors, view, kind) {
+    openScene(player, kind);
     if (stand) moveTo(player, stand);
     spawnActors(player, actors);
     if (view) sendCamera(player, view);
   }
 
   function endScene(player) {
-    inScene.delete(player);
-    shelter(player, false);
+    const wasInScene = inScene.delete(player);
+    sceneState.delete(player);
+    if (wasInScene) holdForScene(player, false);
+    else shelter(player, false);
     clearActors(player);
     player.getPacketSender().sendCameraReset();
     syncElias(player);
@@ -906,10 +993,14 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   /**
    * Fades out, moves the player after three ticks (recording: Dream Theatre, the palace
    * stairs, the finale) and fades back in; `then` runs once they stand on the new tile.
+   * A scene's watch waits while a fade is under way.
    */
   function fadeMove(player, tile, then) {
+    const state = sceneState.get(player);
+    if (state) state.busy++;
     invasion.fade(player, true);
     later(player, FADE_TICKS, () => {
+      if (state) state.busy--;
       if (tile) moveTo(player, tile);
       invasion.fade(player, false);
       then?.();
@@ -929,6 +1020,9 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       const remap = { 16: STAGE_FIRST_BOTTLES, 30: STAGE_BRIEFED, 32: STAGE_RAMARNO, 34: STAGE_DREAM };
       if (schema < 3 && stage === 42) quest.setStage(player, STAGE_LIST);
       else if (remap[stage] !== undefined) quest.setStage(player, remap[stage]);
+      // The old second balcony set 26 and its bit, and the exit ladder 28; the ladder no longer
+      // moves the quest, so a save between the two is past the balcony already.
+      else if (stage === STAGE_GATE_2 && hasBit(player, BIT_BALCONY_2)) quest.setStage(player, STAGE_PALACE);
       // Saves from the early stage-12 gate had not necessarily inspected the
       // last two clues; keep them moving rather than trapping them on the surface.
       if (stage === STAGE_TRACK_MAX && trailCount(player) < CLUE_SEQUENCE.length) {
@@ -952,7 +1046,11 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       // The finale is not resumable: put the player back upstairs, where Rovin finishes it.
       if (invasion.inCopy(player)) moveTo(player, PALACE_UPSTAIRS_STAND);
     }
+    // A dream cut short by a logout: back to the forge, where the barronite starts it again.
+    if (stageOf(player) < STAGE_DREAM && inDreamTheatre(player)) moveTo(player, DREAM_RETURN_STAND);
     invasion.placeOnLogin(player);
+    // A save from the end of the dream that logged out in the palace has not arrived yet (38).
+    if (stageOf(player) === STAGE_DREAM && invasion.inCopy(player)) later(player, 1, () => invasion.arrive(player));
     ensureBottleSource(player);
     syncElias(player);
     sendTrailVarbits(player);
@@ -964,8 +1062,11 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   function handleLogout({ player }) {
     removeFollower(player);
     clearActors(player);
-    inScene.delete(player);
-    shelter(player, false);
+    if (inScene.delete(player)) {
+      shelter(player, false);
+      player.getMovementQueue().setBlockMovement?.(false);
+    }
+    sceneState.delete(player);
     clearMistObjects(player);
     player.getPacketSender().sendCameraReset();
   }
@@ -974,6 +1075,16 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (event.key !== "defender_of_varrock" || !event.player) return;
     if (!questActive(event.player)) syncCensusPage(event.player);
     syncElias(event.player);
+  }
+
+  /**
+   * In the base Elias follows only until the first balcony (18); leaving the base before then
+   * leaves him at his spot by the ladder, where he joins the player again.
+   */
+  function handleBaseExit({ player }) {
+    if (!player || !following(player) || inBase(player)) return;
+    if (stageOf(player) < STAGE_ENTERED_BASE) return;
+    setFollowing(player, false);
   }
 
   /** Leaving the trail while Elias follows sends him back to the inn (not the trapdoor's drop). */
@@ -1061,8 +1172,20 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (!where) return false;
     const variant = selectEliasVariant(player, where);
     if (!variant) return false;
-    play(player, ELIAS_CHATHEAD, variant);
+    playPalace(player, ELIAS_CHATHEAD, variant);
     return true;
+  }
+
+  /**
+   * The transcript's "after moving upstairs" is only Rovin's first line. A briefing cut short
+   * at 30 plays the whole briefing again from that line, so its "Not quite..." reaches 32.
+   */
+  function playPalace(player, npcId, variant) {
+    if (variant !== V_UPSTAIRS) return play(player, npcId, variant);
+    return play(player, npcId, V_PALACE_ELIAS, (steps) => {
+      const from = steps.findIndex((step) => String(step.text ?? "").startsWith(LINE_BRIEFING_START));
+      return from >= 0 ? steps.slice(from) : steps;
+    });
   }
 
   function talkToRovin(event) {
@@ -1076,7 +1199,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (!questActive(player)) return false;
     const variant = palaceVariant(player, true);
     if (!variant) return false;
-    play(player, ROVIN, variant);
+    playPalace(player, ROVIN, variant);
     return true;
   }
 
@@ -1157,19 +1280,61 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   }
 
   /**
-   * The descendant candidates share one handler. The checklist mark is the "You pass the
-   * shield" message and the rolled one's "Fitzharmon" line is stage 48 (handleDialogueLine).
+   * The descendant candidates share one handler. Each is marked asked on the last line of
+   * their shield conversation, and the rolled one's "Fitzharmon" line is stage 48
+   * (handleDialogueLine).
    */
   function talkToCandidate(event, key, arrival) {
     const { player } = event;
     if (!player || !questActive(player)) return false;
     const stage = stageOf(player);
     if (arrival && stage >= STAGE_INVASION && stage < STAGE_LIST) return playArrival(event, arrival);
-    // Recording: Romeo's Fitzharmon line sets 48 (tick 4021), and Horvik and Haig still take the
-    // shield after it (ticks 4097, 4136); the cutscene at 50 ends the search.
+    // Recording: Prysin's Fitzharmon line sets 48 (tick 3918), and Romeo, Horvik and Haig still
+    // take the shield after it (ticks 4021, 4097, 4136); the cutscene at 50 ends the search.
     if (stage < STAGE_LIST || stage >= STAGE_CUTSCENE) return false;
-    play(player, event.npcId, key === "roald" ? ROALD_VARIANT : CANDIDATES[key].variant);
+    // Asked already: live has no shield conversation for them any more (ticks 3921-4139). Romeo,
+    // Horvik and Haig talk as usual; the palace's three get their invasion talk.
+    if (hasBit(player, CANDIDATE_GIVEN_BIT[key])) return arrival ? playArrival(event, arrival) : false;
+    play(player, event.npcId, CANDIDATE_VARIANT_OF[key]);
     return true;
+  }
+
+  /**
+   * The last line of each candidate's shield conversation (either answer), where the recording
+   * raises their varbit (ticks 3868, 3882, 3918, 4021, 4097, 4136).
+   */
+  let candidateLastLines = null;
+  function candidateLastLine(variant, text) {
+    if (!candidateLastLines) {
+      candidateLastLines = new Map();
+      const passIds = new Set(CANDIDATE_PASS.keys());
+      const textOf = (step) => step?.text ?? step?.player ?? null;
+      const lastOf = (steps) => [...steps].reverse().map(textOf).find((value) => value);
+      const visit = (steps, key) => {
+        const at = steps.findIndex((step) => passIds.has(step.id));
+        if (at >= 0) {
+          const rest = steps.slice(at + 1);
+          const branches = rest.filter((step) => step.type === "condition" && Array.isArray(step.steps));
+          for (const branch of branches.length ? branches.map((step) => step.steps) : [rest]) {
+            const last = lastOf(branch);
+            if (last) candidateLastLines.set(`${key}|${last}`, key);
+          }
+          return;
+        }
+        for (const step of steps) {
+          if (Array.isArray(step.steps)) visit(step.steps, key);
+          for (const option of step.options ?? []) if (Array.isArray(option.steps)) visit(option.steps, key);
+        }
+      };
+      for (const [key, variant] of Object.entries(CANDIDATE_VARIANT_OF)) visit(loadedVariant(variant) ?? [], key);
+    }
+    const key = Object.keys(CANDIDATE_VARIANT_OF).find((name) => CANDIDATE_VARIANT_OF[name] === variant);
+    return key ? candidateLastLines.get(`${key}|${text}`) ?? null : null;
+  }
+
+  function markCandidateAsked(player, key) {
+    setBit(player, CANDIDATE_GIVEN_BIT[key]);
+    player.getPacketSender().sendVarbit(CANDIDATE_VARBIT[key], 1);
   }
 
   function talkToRoald(event) {
@@ -1400,8 +1565,14 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       event.after = () => setFollowing(player, false);
       return;
     }
-    if (CANDIDATE_VARIANTS.has(variant) && value.includes(LINE_FITZHARMON)) {
-      event.after = () => ensureStage(player, STAGE_DIMINTHEIS);
+    if (CANDIDATE_VARIANTS.has(variant)) {
+      const asked = candidateLastLine(variant, value);
+      const fitzharmon = value.includes(LINE_FITZHARMON);
+      if (!asked && !fitzharmon) return;
+      event.after = () => {
+        if (fitzharmon) ensureStage(player, STAGE_DIMINTHEIS);
+        if (asked) markCandidateAsked(player, asked);
+      };
     }
   }
 
@@ -1438,12 +1609,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   function handleDialogueAction(event) {
     const { player, stepId } = event;
     if (!player || !stepId || !ACTION_IDS.has(stepId)) return;
-    if (CANDIDATE_PASS.has(stepId)) {
-      const key = CANDIDATE_PASS.get(stepId);
-      setBit(player, CANDIDATE_GIVEN_BIT[key]);
-      player.getPacketSender().sendVarbit(CANDIDATE_VARBIT[key], 1);
-      return;
-    }
+    // "You pass the shield to ...": the candidate is marked asked on their last line.
+    if (CANDIDATE_PASS.has(stepId)) return;
     switch (stepId) {
       case ACTION_FOLLOW:
         ensureStage(player, STAGE_FOLLOWING);
@@ -1460,7 +1627,9 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
         return;
       case ACTION_TRAPDOOR_UNLOCKED_PLAYER:
       case ACTION_TRAPDOOR_UNLOCKED_ELIAS:
+        // Recording: 12 comes with the "You unlock the trapdoor" box (tick 402), not the click (393).
         setBit(player, BIT_TRAPDOOR_UNLOCKED);
+        ensureStage(player, STAGE_TRACK_MAX);
         if (keyHolder(player) === "player" && held(player, GRUBBY_KEY_ITEM)) {
           player.getInventory().deleteNumber(GRUBBY_KEY_ITEM, 1);
         }
@@ -1474,6 +1643,9 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
         return;
       case ACTION_DREAM_END:
         event.wait = (resume) => fadeMove(player, DREAM_RETURN_STAND, () => {
+          if (stageOf(player) < STAGE_DREAM && held(player, IMBUED_BARRONITE_ITEM)) {
+            player.getInventory().deleteNumber(IMBUED_BARRONITE_ITEM, 1);
+          }
           ensureStage(player, STAGE_DREAM);
           endScene(player);
           resume();
@@ -1531,10 +1703,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
 
   /** The imbued barronite on the forge: a fade into the Dream Theatre (2081,5344,1), jingle 304. */
   function startDream(player) {
-    inScene.add(player);
-    shelter(player, true);
-    removeFollower(player);
-    player.getMovementQueue().reset();
+    openScene(player, "dream");
     fadeMove(player, DREAM_THEATRE_STAND, () => {
       spawnActors(player, ACTORS_DREAM);
       player.getPacketSender().sendJingle(DREAM_JINGLE);
@@ -1563,10 +1732,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
    */
   function startFinale(player) {
     if (!questActive(player)) return;
-    inScene.add(player);
-    shelter(player, true);
-    removeFollower(player);
-    player.getMovementQueue().reset();
+    openScene(player, "finale");
     fadeMove(player, FINALE_STAND, () => {
       spawnActors(player, ACTORS_FINALE);
       play(player, ZEMOUREGAL_CUTSCENE, V_ARMY);
@@ -1599,9 +1765,9 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     const index = trailCount(player);
     // Recovery: the key plant can be searched again if the key was dropped or a
     // migrated stage-12 save never kept it. This hands over the key, not a stage.
-    if (clue === HUNTING_PLANT_1 && index >= 3 && !trapdoorUnlocked(player) &&
+    if (clue === HUNTING_PLANT_2 && index >= 4 && !trapdoorUnlocked(player) &&
         keyHolder(player) !== "elias" && !held(player, GRUBBY_KEY_ITEM)) {
-      play(player, ELIAS_CHATHEAD, "organised-zombies-inspecting-the-plant-with-the-grubby-key");
+      playKeyPlant(player);
       return;
     }
     if (HUNTING_DECOY_IDS.has(clue)) {
@@ -1626,11 +1792,29 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       play(player, ELIAS_CHATHEAD, "organised-zombies-inspecting-correct-rocks");
       return;
     }
-    if (index === 2) {
-      play(player, ELIAS_CHATHEAD, "organised-zombies-inspecting-the-plant-with-the-grubby-key");
+    if (index === 2 || (index === 3 && keyHolder(player) !== "")) {
+      playPlantMessage(player);
+      return;
+    }
+    if (index === 3) {
+      playKeyPlant(player);
       return;
     }
     play(player, ELIAS_CHATHEAD, "organised-zombies-inspecting-the-correct-bush");
+  }
+
+  /**
+   * Both recordings (ticks 302 and 322) show only the plant's "disturbed" message at the third
+   * clue; the transcript keeps it with Elias's footprints line, so the message is played alone.
+   */
+  function playPlantMessage(player) {
+    play(player, ELIAS_CHATHEAD, V_CLUE_PLANT, (steps) => steps.slice(0, 1));
+  }
+
+  /** The fourth clue: the plant's message, then the key box and Elias's line (recording tick 322). */
+  function playKeyPlant(player) {
+    const plant = loadedVariant(V_CLUE_PLANT)?.[0];
+    play(player, ELIAS_CHATHEAD, V_CLUE_KEY, (steps) => (plant ? [plant, ...steps] : steps));
   }
 
   // ==========================================================================
@@ -1674,8 +1858,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       play(player, ELIAS_CHATHEAD, V_TRAPDOOR_ALONE);
       return;
     }
-    ensureStage(player, STAGE_TRACK_MAX);
     if (trapdoorUnlocked(player)) {
+      ensureStage(player, STAGE_TRACK_MAX);
       play(player, ELIAS_CHATHEAD, V_TRAPDOOR_OPEN);
       return;
     }
@@ -1739,23 +1923,35 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       player.getInventory().deleteNumber(BOTTLE_OF_MIST_ITEM, 3);
       // Capture 1636: both gates return the three empty bottles to the inventory.
       player.getInventory().adds(BOTTLE_ITEM, 3);
+      // Recording: the stage moves as the gate absorbs the mist (tick 1612), before the crossing.
+      ensureStage(player, gate2 ? STAGE_GATE_2 : STAGE_GATE_1);
       afterDialogue(player, () => {
         if (player.isRegistered?.() === false || !questActive(player)) return;
         crossGate(player, gate2);
         if (gate2) {
-          ensureStage(player, STAGE_GATE_2);
           ensureBottleSource(player);
           return;
         }
-        ensureStage(player, STAGE_GATE_1);
-        ensureStage(player, STAGE_ARRAV);
-        // Recording: Arrav walks up to the player, who stands just west of the gate.
-        beginScene(player, ARRAV_STAND, ACTORS_ARRAV, CAMERA_ARRAV);
-        play(player, ARRAV_CUTSCENE, V_ARRAV);
+        playArravScene(player);
       });
       return;
     }
+    // Arrav's scene cut short (a closed chat, a logout) plays again from the first gate.
+    if (!gate2 && stage < STAGE_SECOND_BOTTLES) {
+      if (!inCutscene(player)) {
+        ensureStage(player, STAGE_GATE_1);
+        playArravScene(player);
+      }
+      return;
+    }
     crossGate(player, gate2);
+  }
+
+  /** Recording: Arrav walks up to the player, who stands just west of the first gate. */
+  function playArravScene(player) {
+    ensureStage(player, STAGE_ARRAV);
+    beginScene(player, ARRAV_STAND, ACTORS_ARRAV, CAMERA_ARRAV, "arrav");
+    play(player, ARRAV_CUTSCENE, V_ARRAV);
   }
 
   /**
@@ -1797,12 +1993,12 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       return;
     }
     if (first) {
-      beginScene(player, BALCONY_1_STAND, ACTORS_BALCONY_1, CAMERA_BALCONY_1);
+      beginScene(player, BALCONY_1_STAND, ACTORS_BALCONY_1, CAMERA_BALCONY_1, "balcony-1");
       ensureStage(player, STAGE_EXPLORING);
       play(player, ZEMOUREGAL_CUTSCENE, V_BALCONY_1);
       return;
     }
-    beginScene(player, BALCONY_2_STAND, ACTORS_BALCONY_2, CAMERA_BALCONY_2);
+    beginScene(player, BALCONY_2_STAND, ACTORS_BALCONY_2, CAMERA_BALCONY_2, "balcony-2");
     play(player, ZEMOUREGAL_CUTSCENE, V_BALCONY_2);
   }
 
@@ -1943,16 +2139,20 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_CENSUS_PAGE, censusPage(player));
   }
 
-  /** Capture 1636: each "Next page" advances dov_censuspage 1-5. */
+  /**
+   * Capture 1636: each "Next page" advances dov_censuspage 1-5; the revision 243 run turns back
+   * with "Previous page" (ticks 3776, 3784-3790), down to page 1.
+   */
   function handleCensusPage(event) {
     const { player } = event;
     if (!player || (event.buttonId >> 16) !== CENSUS_INTERFACE) return;
     event.handled = true;
     if (!questActive(player)) return;
     const page = censusPage(player);
-    if (page >= CENSUS_PAGES) return;
-    player.setAttribute(CENSUS_PAGE_ATTRIBUTE, page + 1);
-    player.getPacketSender().sendVarbit(VARBIT_CENSUS_PAGE, page + 1);
+    const next = event.buttonId === CENSUS_PREVIOUS_PAGE_BUTTON ? (page > 1 ? page - 1 : page) : Math.min(CENSUS_PAGES, page + 1);
+    if (next === page) return;
+    player.setAttribute(CENSUS_PAGE_ATTRIBUTE, next);
+    player.getPacketSender().sendVarbit(VARBIT_CENSUS_PAGE, next);
   }
 
   function handleScrolls(event) {
@@ -1999,7 +2199,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     event.handled = true;
     if (!questActive(player) || stageOf(player) < STAGE_RAMARNO || stageOf(player) >= STAGE_DREAM) return;
     if (inCutscene(player)) return;
-    player.getInventory().deleteNumber(IMBUED_BARRONITE_ITEM, 1);
+    // The barronite is spent when the dream ends (36), so a dream cut short keeps it.
     startDream(player);
   }
 
@@ -2082,7 +2282,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   api.onNpcInteraction("Queen Ellamaria", { "Talk-to": talkToEllamaria });
   api.onNpcInteraction("Ambassador Ferrnook", { "Talk-to": talkToFerrnook });
   api.onObjectInteraction(handleObjectInteraction);
-  api.onInterfaceActionButton(CENSUS_NEXT_PAGE_BUTTON, handleCensusPage);
+  api.onInterfaceActionButton([CENSUS_NEXT_PAGE_BUTTON, CENSUS_PREVIOUS_PAGE_BUTTON], handleCensusPage);
   api.onCustomEvent("door:toggle", claimGateToggle);
   api.onItemOnObject(handleItemOnObject);
   api.onItemOnItem(handleItemOnItem);
@@ -2090,4 +2290,5 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   api.onZoneEnter(BASE_ZONE, handleBaseEnter);
   api.onZoneExit(TRACKING_ZONE, handleTrackingExit);
   invasion.attach(api);
+  api.onZoneExit(BASE_ZONE, handleBaseExit);
 };

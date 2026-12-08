@@ -191,6 +191,7 @@ module.exports = {
   inCopy,
   invasionActive,
   placeOnLogin,
+  arrive,
   clearTint,
   fade,
   OFFSET_X,

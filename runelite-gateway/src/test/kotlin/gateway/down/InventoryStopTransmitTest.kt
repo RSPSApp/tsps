@@ -1,9 +1,7 @@
 package gateway.down
 
 import com.google.gson.Gson
-import gateway.cache.ObjTypes
 import gateway.headless.HeadlessClient
-import gateway.headless.TestCache
 import gateway.tsps.TspsCodec
 import gateway.tsps.TspsPacket
 import gateway.tsps.TspsReader
@@ -33,7 +31,7 @@ import java.util.concurrent.TimeUnit
 /** TSPS framing -> real Items mirror -> rsprot encoder -> independent revision-241 decoder. */
 class InventoryStopTransmitTest {
     private val sent = ArrayList<OutgoingGameMessage>()
-    private val items = Items(ObjTypes(TestCache.cache)) { sent += it }
+    private val items = Items { sent += it }
     private val session = Session(0, AttributeMap())
     private val decoder = ServerPacketDecoderServiceV242(
         HuffmanCodec.create(Unpooled.wrappedBuffer(ByteArray(256) { 8 })),

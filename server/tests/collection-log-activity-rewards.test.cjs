@@ -85,3 +85,21 @@ test("a Mahogany Homes reward purchase credits the item it adds", (t) => {
   assert.equal(player.getInventory().getAmount(24872), 1);
   assert.equal((player.getAttribute("clog.items") ?? {})[24872], 1);
 });
+
+test("graceful pieces bought from Grace fill the Rooftop Agility page; her amylase pack isn't a logged item (issue 7545)", (t) => {
+  const player = character(t);
+  const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
+  const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
+  assert.equal(new ShopDefinitionLoader().load(), true, "the server's shops");
+  ShopManager.initialize();
+  const grace = require("../data/definitions/shops.json").find((shop) => shop.name === "Grace's Graceful Clothing");
+  player.getInventory().add(new core.Item(core.ItemIdentifiers.MARK_OF_GRACE, 1000), true);
+  assert.equal(ShopManager.open(player, grace.id), true);
+  grace.originalStock.forEach((entry, slot) => {
+    ShopManager.handleItemContainerAction(player, { kind: "buy_sell", containerId: ShopManager.ITEMS_INTERFACE_ID, slot, amount: 1, itemId: 0 });
+    assert.equal(player.getInventory().getAmount(entry.id), 1, `bought ${entry.id}`);
+  });
+  const log = player.getAttribute("clog.items") ?? {};
+  for (const id of [11850, 11852, 11854, 11856, 11858, 11860]) assert.equal(log[id], 1, `graceful ${id} is logged`);
+  assert.equal(log[12641], undefined, "the amylase pack");
+});

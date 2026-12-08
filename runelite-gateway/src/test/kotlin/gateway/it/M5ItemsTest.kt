@@ -5,6 +5,7 @@ import net.rsprox.protocol.game.outgoing.model.inv.UpdateInvFull
 import net.rsprox.protocol.game.outgoing.model.inv.UpdateInvPartial
 import net.rsprox.protocol.game.outgoing.model.map.RebuildLoginV2
 import net.rsprox.protocol.game.outgoing.model.misc.client.ServerTickEnd
+import net.rsprox.protocol.game.outgoing.model.misc.player.UpdateRunWeight
 import net.rsprox.protocol.game.outgoing.model.specific.ObjAddSpecific
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -52,6 +53,25 @@ class M5ItemsTest {
 
             // Take the darts off again, so the developer account isn't left armed.
             game.button(WORN_INTERFACE, WEAPON_SLOT, op = REMOVE_OP)
+        }
+    }
+
+    /** Issue 7545: a worn graceful hood weighs -3 kg, the same hood carried 0.6 kg. */
+    @Test
+    fun `wearing a graceful hood lowers the client's weight by tsps's total`() {
+        val developer = LiveGateway.developerName
+        assumeTrue(developer != null, "DEV_USERNAME isn't set; spawning items needs ::item")
+        login(developer!!).use { game ->
+            game.expect<RebuildLoginV2>()
+            val login = game.until(LOGIN_TICKS)
+            game.command("item $GRACEFUL_HOOD 1")
+            val slot = game.inventorySlotOf(GRACEFUL_HOOD)
+            val carried = (login + game.until(TICKS)).filterIsInstance<UpdateRunWeight>().last().runweight
+            game.button(INVENTORY_INTERFACE, 0, op = WIELD_OP, sub = slot, obj = GRACEFUL_HOOD)
+            val worn = game.until(TICKS).filterIsInstance<UpdateRunWeight>().last().runweight
+            assertTrue(worn - carried in -4..-3, "carried $carried kg, worn $worn kg")
+            game.button(WORN_INTERFACE, HEAD_SLOT, op = REMOVE_OP)
+            game.until(TICKS)
         }
     }
 
@@ -110,6 +130,7 @@ class M5ItemsTest {
         const val INVENTORY_INTERFACE = 149
         const val WORN_INTERFACE = 387
         const val WEAPON_SLOT = 18
+        const val HEAD_SLOT = 15
         const val REMOVE_OP = 1
         const val WIELD_OP = 3
         const val DROP_OP = 7
@@ -117,5 +138,6 @@ class M5ItemsTest {
         const val DARTS = 50
         const val LOGIN_TICKS = 8
         const val BRONZE_AXE = 1351
+        const val GRACEFUL_HOOD = 11850
     }
 }

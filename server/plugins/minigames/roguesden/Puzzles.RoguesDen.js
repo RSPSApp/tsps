@@ -54,9 +54,6 @@ function mosaicDoor(event) {
   return true;
 }
 
-/** Wall rotation -> the side of its tile the wall stands on: 0 west, 1 north, 2 east, 3 south. */
-const WALL_SIDE = [[-1, 0], [0, 1], [1, 0], [0, -1]];
-
 /**
  * Where the open door lets the player through: from the door's own tile, one step past the
  * wall (east for this door, as recorded: 3023 -> 3024 at local 1001704 tick 5311); from the
@@ -66,7 +63,7 @@ function throughDoor(object, player) {
   const at = object.getLocation();
   const here = player.getLocation();
   if (here.getX() !== at.getX() || here.getY() !== at.getY()) return location(at.getX(), at.getY(), at.getZ());
-  const [dx, dy] = WALL_SIDE[object.getFace() & 3];
+  const [dx, dy] = Common.FACING[object.getFace() & 3];
   return location(at.getX() + dx, at.getY() + dy, at.getZ());
 }
 
@@ -132,17 +129,12 @@ function placeTile(event) {
       }
       if (ticks === 2) {
         const run = Run.runOf(player);
-        if (run) run.ignoreTrapUntil = (run.ticks ?? 0) + 2;
+        if (run) run.ignoreTrapUntil = run.ticks + 2;
         return;
       }
       // The step, as Interactions.moveThrough does it, but behind the same door/run check.
       this.stop();
       player.moveTo(to);
-      const run = Run.runOf(player);
-      if (run) {
-        run.prev = to.clone();
-        run.moves = [];
-      }
     }
     stop() {
       super.stop();

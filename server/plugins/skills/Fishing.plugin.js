@@ -236,6 +236,8 @@ const FISH = Object.freeze({
   TROUT: new Fish({ id: ItemIds.RAW_TROUT, level: 20, rolls: [[32, 192]], xp: 50, caught: "a raw trout", petBase: 923616, message: () => "You catch a raw trout" }),
   PIKE: new Fish({ id: ItemIds.RAW_PIKE, level: 25, rolls: [[16, 96]], xp: 60, caught: "a pike", petBase: 305792 }),
   SALMON: new Fish({ id: ItemIds.RAW_SALMON, level: 30, rolls: [[16, 96]], xp: 70, caught: "a raw salmon", petBase: 923616, message: () => "You catch a raw salmon" }),
+  // No OSRS source has the catch line; only RSPS code does (OpenRune-Server builds "You catch a rainbow fish.").
+  RAINBOW_FISH: new Fish({ id: ItemIds.RAW_RAINBOW_FISH, level: 38, rolls: [[8, 64]], xp: 80, caught: "a rainbow fish", petBase: 137739 }),
   TUNA: new Fish({ id: ItemIds.RAW_TUNA, level: 35, rolls: [[8, 64]], xp: 80, caught: "a raw tuna", petBase: 257770 }),
   LOBSTER: new Fish({ id: ItemIds.RAW_LOBSTER, level: 40, rolls: [[6, 95]], xp: 90, caught: "a lobster", petBase: 116129 }),
   SWORDFISH: new Fish({ id: ItemIds.RAW_SWORDFISH, level: 50, rolls: [[4, 48]], xp: 100, caught: "a raw swordfish", petBase: 257770,
@@ -326,7 +328,7 @@ const FISH = Object.freeze({
   STRANGLE_LOBSTER_POT: new Fish({ id: ItemIds.LOBSTER_POT, ...parkFind("a lobster pot") }),
   STRANGLE_OLD_BOOT: new Fish({ id: ItemIds.OLD_BOOT, ...parkFind("an old boot") }),
   STRANGLE_CASKET: new Fish({ id: ItemIds.CASKET, ...parkFind("a casket") }),
-  STRANGLE_ACORN: new Fish({ id: ItemIds.ACORN, ...parkFind("an acorn") }),
+  STRANGLE_ACORN: new Fish({ id: ItemIds.ACORN, ...parkFind("an acorn"), message: () => "You find an acorn. How noteworthy." }),
   STRANGLE_RED_TOPAZ: new Fish({ id: ItemIds.RED_TOPAZ, ...parkFind("a red topaz") }),
   STRANGLE_CHROMIUM_INGOT: new Fish({ id: ItemIds.CHROMIUM_INGOT, ...parkFind("a chromium ingot") }),
 
@@ -366,6 +368,12 @@ const TOOLS = Object.freeze({
   FLY_FISHING_ROD: new FishingTool({
     id: ItemIds.FLY_FISHING_ROD, level: 20, fish: [FISH.SALMON, FISH.TROUT],
     variants: FLY_FISHING_RODS, bait: [ItemIds.FEATHER], ...ROD, startMessage: CAST_AND_ATTEMPT, noBaitStatement: NO_FEATHERS,
+  }),
+  // Wiki (Fishing): stripy feathers "work the same as normal feathers, but players will only be able to fish
+  // rainbow fish". The spot's Lure becomes this rod when luresRainbowFish says so.
+  RAINBOW_FLY_ROD: new FishingTool({
+    id: ItemIds.FLY_FISHING_ROD, level: 38, fish: [FISH.RAINBOW_FISH],
+    variants: FLY_FISHING_RODS, bait: [ItemIds.STRIPY_FEATHER], ...ROD, startMessage: CAST_AND_ATTEMPT, noBaitStatement: NO_FEATHERS,
   }),
   HARPOON: new FishingTool({
     id: ItemIds.HARPOON, level: 35, animation: ANIM.HARPOON, fish: [FISH.SWORDFISH, FISH.TUNA], variants: HARPOONS,
@@ -476,10 +484,10 @@ const TOOLS = Object.freeze({
     noToolMessage: "This is the wrong size net for fishing here.",
   }),
   // The Stranglewood's dock (Wiki: Fishing spot (The Stranglewood)): a fishing rod and bait at level 1, a
-  // spot that never moves, one item off its table a catch. The Wiki gives the table's rates, not the
-  // catch rate: the park pond's chart, slower (a roll every 5 ticks as at any bait spot), is ours.
+  // spot that never moves, one item off its table a catch. The 21/256 roll every 5 ticks models
+  // ~98 catches/hour, approximating Wiki Money making guide/Stranglewood fishing's 100; not captured.
   STRANGLEWOOD_ROD: new FishingTool({
-    id: ItemIds.FISHING_ROD, level: 1, variants: FISHING_RODS, bait: [ItemIds.FISHING_BAIT], stationary: true, ...BAIT_ROD,
+    id: ItemIds.FISHING_ROD, level: 1, variants: FISHING_RODS, bait: [ItemIds.FISHING_BAIT], stationary: true, clueBase: 99000, ...BAIT_ROD,
     fish: [FISH.STRANGLE_NEWSPAPER, FISH.STRANGLE_PIKE, FISH.STRANGLE_LOBSTER_POT, FISH.STRANGLE_OLD_BOOT, FISH.STRANGLE_CASKET,
       FISH.STRANGLE_ACORN, FISH.STRANGLE_RED_TOPAZ, FISH.STRANGLE_CHROMIUM_INGOT, FISH.PARK_LOOP_HALF],
     table: {
@@ -570,7 +578,7 @@ const SPOT_TOOLS_BY_NPC = new Map([
 // Clue bottle bases are the documented heron bases for these catches. Other catches with no
 // sourced base remain unsupported here; this is not a claim that they cannot yield bottles.
 const CLUE_BOTTLE_FISH = new Set([
-  FISH.SHRIMP, FISH.ANCHOVY, FISH.SARDINE, FISH.HERRING, FISH.TROUT, FISH.SALMON,
+  FISH.SHRIMP, FISH.ANCHOVY, FISH.SARDINE, FISH.HERRING, FISH.TROUT, FISH.SALMON, FISH.RAINBOW_FISH,
   FISH.PIKE, FISH.TUNA, FISH.LOBSTER, FISH.SWORDFISH, FISH.SHARK, FISH.SHARK_BAREHAND, FISH.TUNA_BAREHAND, FISH.SWORDFISH_BAREHAND,
   FISH.MACKEREL, FISH.COD, FISH.BASS, FISH.MONKFISH, FISH.CAVE_EEL, FISH.INFERNAL_EEL,
   FISH.SACRED_EEL, FISH.ANGLERFISH, FISH.DARK_CRAB, FISH.KARAMBWANJI, FISH.KARAMBWAN,
@@ -616,7 +624,22 @@ function getSpotTool(npcId, definition, clickType, player = null) {
   // Otto has taught it (otherwise the harpoon's own "no harpoon" refusal).
   if (tool === TOOLS.SHARK_HARPOON && player && !hasHarpoon(player) && barehandTaught(player)) return TOOLS.BAREHAND_SHARK;
   if (tool === TOOLS.HARPOON && player && !hasHarpoon(player) && barehandTaught(player)) return TOOLS.BAREHAND_HARPOON;
+  if (tool === TOOLS.FLY_FISHING_ROD && player && luresRainbowFish(player)) return TOOLS.RAINBOW_FLY_ROD;
   return tool;
+}
+
+/**
+ * Whether Lure fishes rainbow fish: stripy feathers are carried (inventory or tackle box). With plain
+ * feathers too, the stripy ones come first from 38 Fishing (no OSRS source; only RSPS code, OpenRune-Server,
+ * tries rainbow fish first); below that the plain ones fish trout and salmon, as does a plain rod that needs
+ * no bait (a league relic's bare hands). Stripy feathers are a members item, unusable on a free world.
+ */
+function luresRainbowFish(player) {
+  const holds = (id) => player.getInventory().contains(id) || storedAmount(player, id) > 0;
+  const usableHere = WorldDefinition.isMembersWorld() || CacheDefinitions.getItem(ItemIds.STRIPY_FEATHER)?.isMembers !== true;
+  if (!usableHere || !holds(ItemIds.STRIPY_FEATHER)) return false;
+  if (getFishingLevel(player) >= TOOLS.RAINBOW_FLY_ROD.level) return true;
+  return !holds(ItemIds.FEATHER) && !findTool(player, TOOLS.FLY_FISHING_ROD)?.baitless;
 }
 
 /**
@@ -888,11 +911,12 @@ function inventoryBlocks(player, tool) {
  * its own chance to be cooked (Wiki: Infernal harpoon), which gives Cooking XP and uses an infernal
  * charge. That the extra uses no crystal harpoon charge is inferred, not Wiki.
  * Wiki (Spirit flakes): non-fish catches and tertiary items are eligible for the flakes' double
- * catch, so big net junk doubles; Rada's blessing text is silent on junk, so it stays fish-only.
+ * catch, so big net junk doubles. Rada's blessing stays fish-only except at Stranglewood,
+ * whose Wiki page explicitly includes non-fish items.
  */
 function landExtra(player, tool, variant, fish, amount, flaked) {
   const source = RadasBlessing.rollExtraFish(player, flaked ? SpiritFlakes.EXTRA_FISH_CHANCE : 0);
-  if (!source || (source === "blessing" && fish.junk)) return;
+  if (!source || (source === "blessing" && fish.junk && tool !== TOOLS.STRANGLEWOOD_ROD)) return;
   const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : null;
   if (variant.infernal && InfernalHarpoon.tryCookFish(player, fish.id)) {
     if (message) spam(player, message);

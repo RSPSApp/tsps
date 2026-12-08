@@ -15,6 +15,8 @@
 const CHARGES_META = "blood-essence";
 const CHARGES = 1000;
 const CHANCE = 0.5;
+// Local rsprox recording 1000507 (rev 227, Leagues), tick 4537.
+const ACTIVATE_SOUND = 146;
 const DEPLETED_MESSAGE = "Your blood essence has run out of charges.";
 
 let api;
@@ -33,20 +35,27 @@ function chargesOf(item) {
 }
 
 function activate({ player }) {
-  if (activeEssence(player)) {
+  // Wiki: only one active; counting banked ownership is inferred (no banked-attempt capture).
+  if (core.Bank.owns(player, activeId())) {
     player.sendMessage("You can only have one active blood essence at a time.");
     return;
   }
   const inventory = player.getInventory();
   if (inventory.getAmount(inactiveId()) < 1) return;
+  if (inventory.getFreeSlots() < 1 && inventory.getAmount(inactiveId()) > 1) {
+    inventory.full();
+    return;
+  }
   const item = new core.Item(activeId(), 1);
   item.setMetaValue(CHARGES_META, { charges: CHARGES });
   inventory.delete(inactiveId(), 1);
   inventory.add(item, true);
+  player.sendMessage("You activate the blood essence.");
+  player.getPacketSender().sendSound(ACTIVATE_SOUND, 1, 0);
 }
 
 function check({ player, item }) {
-  player.sendMessage(`Your blood essence has ${chargesOf(item).toLocaleString("en-US")} charges remaining.`);
+  player.sendMessage(`Your blood essence has ${chargesOf(item)} charges remaining.`);
 }
 
 /** `{ amount, item }`: the extra blood runes for `essences` bound now (not yet taken from the charges). */

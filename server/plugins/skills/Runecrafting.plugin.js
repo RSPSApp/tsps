@@ -471,9 +471,7 @@ function craftOurania(player) {
   }
   // The raiments' bonus runes, a share of each colour's base runes and no XP (Wiki: Ourania Altar).
   for (const [rune, entry] of crafted) {
-    const blood = BloodEssence.roll(player, rune.runeId, entry.essence);
-    BloodEssence.spend(player, blood);
-    const bonus = Raiments.bonusRunes(player, entry.essence) + blood.amount;
+    const bonus = Raiments.bonusRunes(player, entry.essence);
     if (bonus <= 0) continue;
     inventory.addItem(new Item(rune.runeId, bonus));
     entry.runeAmount += bonus;

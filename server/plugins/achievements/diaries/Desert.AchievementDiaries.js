@@ -44,8 +44,10 @@ const UZER_TEAK_GROVE = [3495, 3530, 3055, 3090];
 const SMOKE_DUNGEON = [3170, 3270, 9340, 9410];
 /** The Sophanem dungeon's locust riders (3270-3430, 9220-9271). */
 const SOPHANEM_DUNGEON = [3260, 3440, 9210, 9280];
-/** The Kalphite Lair's potato cactus ground spawns (3172-3198, 9411-9484). */
-const KALPHITE_LAIR = [3150, 3260, 9400, 9520];
+/** Cache map area 42 maps the Hive to region (54,148): upper floor 2, Queen floor 0.
+ * Wiki ItemSpawnLine coordinates are display-map positions, not world tiles. */
+const KALPHITE_LAIR = [3456, 3519, 9472, 9535];
+const KALPHITE_LAIR_PLANES = new Set([0, 2]);
 /** The Nardah Mayor's upper-floor balcony, east of the central fountain (Awusah at 3442,2912). */
 const NARDAH_MAYOR_BALCONY = [3434, 3452, 2898, 2920];
 
@@ -184,6 +186,8 @@ function sarcophagusOpened({ player, room }) {
 
 function groundItemTaken({ player, groundItem, itemId, amount }) {
   if (itemId !== POTATO_CACTUS_ITEM_ID || !groundItem?.position || !inside(groundItem.position, KALPHITE_LAIR)) return;
+  const plane = groundItem.position.getZ?.() ?? groundItem.position.z;
+  if (!KALPHITE_LAIR_PLANES.has(plane)) return;
   for (let picked = 0; picked < amount; picked++) counter(player, POTATO_CACTUS_ATTRIBUTE, TASKS.potatoCactus, POTATO_CACTUS_TARGET);
 }
 

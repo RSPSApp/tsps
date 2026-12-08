@@ -330,7 +330,7 @@ function mayEat(player, itemId, food) {
 function startTimers(player, food, bite) {
   const timers = player.getTimers();
   timers.extendOrRegister(core.TimerKey.FOOD, eatDelay(food, bite));
-  player.getCombat().delayAttack(food.combo ? COMBO_ATTACK_DELAY : ATTACK_DELAY);
+  player.getCombat().delayAttack((food.combo ? COMBO_ATTACK_DELAY : ATTACK_DELAY) - (core.PrayerHandler.metabolising(player) ? 1 : 0));
   if (food.combo) {
     timers.registers(core.TimerKey.KARAMBWAN, COMBO_DELAY);
     timers.registers(core.TimerKey.POTION, COMBO_DELAY);

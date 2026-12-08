@@ -1064,7 +1064,7 @@ test("the trigger overlay names only its league's own tasks, and maps the shared
   }
 });
 
-test("the trigger overlay's NPC and item names are the cache's (a misspelt name never matches)", () => {
+test("the trigger overlay's NPC ids and names and item names exist in the cache", () => {
   const overlay = require("../plugins/modes/data/league-task-triggers.json");
   const npcs = new Set(), items = new Set();
   const counts = CacheDefinitions.getCounts();
@@ -1074,7 +1074,9 @@ test("the trigger overlay's NPC and item names are the cache's (a misspelt name 
     if (type === "$comment") continue;
     for (const [id, trigger] of Object.entries(entries)) {
       // A credited kill names the Combat Achievements monster its plugin credits ("CM: Chambers of Xeric"), no NPC.
-      if (["hunt", "pickpocket", "kill", "npc-op"].includes(trigger.kind) && !trigger.credited) for (const npc of trigger.npcs ?? []) assert.ok(npcs.has(npc.toLowerCase()), `${type}/${id}: NPC ${npc}`);
+      if (["hunt", "pickpocket", "kill", "npc-op"].includes(trigger.kind) && !trigger.credited) for (const npc of trigger.npcs ?? []) {
+        assert.ok(typeof npc === "number" ? CacheDefinitions.getNpc(npc)?.name : npcs.has(npc.toLowerCase()), `${type}/${id}: NPC ${npc}`);
+      }
       if (trigger.credited) {
         const monsters = new Set([...CacheDefinitions.getEnumValues(3970)].map(([, name]) => String(name).toLowerCase()));
         for (const npc of trigger.npcs ?? []) assert.ok(monsters.has(npc.toLowerCase()), `${type}/${id}: CA monster ${npc}`);
@@ -1334,6 +1336,26 @@ test("Dorgesh-Kaan chest loot and a six-cow window are overlay rows", () => {
   assert.deepEqual(overlay["4"]["kill-6-cows-in-10-seconds"], { kind: "kill", npcs: ["Cow"], window: { count: 6, ticks: 16 } }, "10 seconds, as 5 is 8 ticks and 6 is 10");
 });
 
+test("Raging Echoes' Lumbridge kills read the killing blow: fists, spear goblins, one hit, a fire or earth spell (the conditions the Demonic Pacts deeds tests prove)", () => {
+  const overlay = require("../plugins/modes/data/league-task-triggers.json")["5"];
+  assert.deepEqual(overlay["kill-a-chicken-with-your-fists"], { kind: "kill", npcs: ["Chicken"], weapons: [-1], style: "melee", count: 1 });
+  assert.equal(overlay["kill-a-cow-in-one-hit"].oneHit, true);
+  assert.ok(overlay["kill-a-duck-with-a-fire-spell"].spells.every((spell) => spell.startsWith("fire ")));
+  assert.ok(overlay["kill-an-imp-with-an-earth-spell"].spells.every((spell) => spell.startsWith("earth ")));
+  assert.deepEqual(overlay["kill-a-goblin-holding-a-spear"].npcs, [2484,2485,2486,2487,2488,2489,3045,3048,3073,3074,3075,3076]);
+  assert.equal(overlay["kill-a-goblin-holding-a-spear"].worn, undefined);
+  assert.equal(overlay["kill-a-spider-by-kicking-it"].fightType, "UNARMED_KICK");
+  assert.equal(require("../plugins/modes/leaguetasks/Triggers.LeagueTasks")._test.conditionalKill({fightType: "UNARMED_KICK"}), true);
+  assert.deepEqual(overlay["kill-a-spider-by-kicking-it"].npcs, ["Spider", "Giant spider"]);
+  assert.equal(overlay["kill-a-spider-by-kicking-it"].area, 1);
+  assert.equal(overlay["kill-a-barbarian-in-the-barbarian-village"].area, 1);
+  assert.equal(overlay["kill-5-spinners"].count, 5);
+  // The spell names are the server's own combat spells'.
+  for (const spell of overlay["kill-an-imp-with-an-earth-spell"].spells.concat(overlay["kill-a-duck-with-a-fire-spell"].spells)) {
+    assert.ok(core.CombatSpells[spell.toUpperCase().replace(/ /g, "_")], spell);
+  }
+});
+
 test("Raging Echoes: Talk to Hans, a Fortis Colosseum ring teleport and stroking a cat complete their tasks", () => {
   worldLeague = 5;
   const player = character("echoes-small");
@@ -1453,12 +1475,30 @@ test("spending a blood essence's last charge completes 'Fully deplete a Blood Es
   assert.ok(completed(player).includes("fully-deplete-a-blood-essence"));
 });
 
-test("reading the prayer book near a lectern completes 'Read a prayer book near a lectern'; away from one it does not (Trailblazer Reloaded)", () => {
-  const player = character("lecternread");
-  emit("prayer-book:read", { player, nearLectern: false });
-  assert.ok(!completed(player).includes("read-a-prayer-book-near-a-lectern"));
-  emit("prayer-book:read", { player, nearLectern: true });
-  assert.ok(completed(player).includes("read-a-prayer-book-near-a-lectern"));
+test("the real prayer-book Read completes the lectern task in leagues 4 and 5 only when near a lectern", () => {
+  core.ObjectDefinition.init();
+  const readApi = PluginManager.createApi('LeagueLecternRegression');
+  require('../plugins/quests/quests/GreatBrainRobbery.Quest')({ ...readApi, emitCustomEvent: emit });
+  const lectern = new core.GameObject(core.ObjectIdentifiers.LECTERN, new core.Location(3203, 3202, 0), 10, 0, null);
+  core.MapObjects.add(lectern);
+  try {
+    for (const league of [4, 5]) {
+      worldLeague = league;
+      const player = character(`lecternread${league}`);
+      const item = new core.Item(core.ItemIdentifiers.PRAYER_BOOK_2, 1);
+      player.getInventory().setItem(0, item);
+      const read = () => PluginManager.emitItemAction({ player, item, itemId: item.getId(), slot: 0, interfaceId: core.Inventory.INTERFACE_ID, option: 'Read', clickType: 1, handled: false });
+      player.setLocation(new core.Location(3210, 3200, 0));
+      read();
+      assert.ok(!completed(player).includes('read-a-prayer-book-near-a-lectern'));
+      player.setLocation(new core.Location(3200, 3200, 0));
+      read();
+      assert.ok(completed(player).includes('read-a-prayer-book-near-a-lectern'), `league ${league}`);
+    }
+  } finally {
+    core.MapObjects.remove(lectern);
+    worldLeague = 4;
+  }
 });
 
 test("an old boot fished in the Stranglewood completes 'Fish an old boot in stranglewood'; the park pond's or another catch does not (Trailblazer Reloaded)", () => {
@@ -1472,13 +1512,58 @@ test("an old boot fished in the Stranglewood completes 'Fish an old boot in stra
   assert.ok(completed(player).includes("fish-an-old-boot-in-stranglewood"));
 });
 
-test("a rune crossbow from a lucky impling jar completes its task in Trailblazer 2020; another reward or impling does not", () => {
+test("lucky jar loot awards the crossbow task only after receipt in Morytania, including a deferred full-inventory retry", t => {
+  const { H } = require('../plugins/skills/hunter/Context.Hunter');
+  const previous = { ...H };
+  t.after(() => Object.assign(H, previous));
+  H.core = core;
+  H.data = require('../plugins/skills/hunter/Data.Hunter').build(core);
+  H.api = { emitCustomEvent: (name, event) => {
+    if (name === 'hunter:lucky-loot') event.rewards = [[core.ItemIdentifiers.RUNE_CROSSBOW, 1], [core.ItemIdentifiers.DRAGON_DAGGER, 1]];
+    if (name === 'hunter:jar-kept') event.kept = true;
+    emitted.push([name, event]);
+    emit(name, event);
+  } };
+  const { loot } = require('../plugins/skills/hunter/Catching.Hunter');
+  require('../plugins/modes/leagueareas/Common.LeagueAreaUnlocks').init(api);
+  const Regions = require('../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks');
+  const areaAt = custom['league:area-at'];
+  custom['league:area-at'] = [q => { q.area = Regions.areaAt(q.league, q.x, q.y); }];
+  t.after(() => { custom['league:area-at'] = areaAt; worldLeague = 4; });
   worldLeague = 2;
-  const player = character("luckycbow");
-  emit("hunter:impling-reward", { player, impling: "LUCKY", itemId: 995 });
-  emit("hunter:impling-reward", { player, impling: "DRAGON", itemId: 9185 });
-  assert.ok(!completed(player).includes("obtain-a-rune-crossbow-from-a-lucky-impling"));
-  emit("hunter:impling-reward", { player, impling: "LUCKY", itemId: 9185 });
-  assert.ok(completed(player).includes("obtain-a-rune-crossbow-from-a-lucky-impling"));
-  worldLeague = 4;
+  const I = core.ItemIdentifiers, task = 'obtain-a-rune-crossbow-from-a-lucky-impling';
+  for (const [name, x, y, credit] of [['outside', 3222, 3218, false], ['mory', 3500, 3480, true]]) {
+    const player = character(`lucky-${name}`), inv = player.getInventory();
+    player.setLocation(new core.Location(x, y, 0));
+    inv.adds(I.LUCKY_IMPLING_JAR, 1);
+    inv.adds(I.LOGS, 27);
+    const open = () => loot({ player, itemId: I.LUCKY_IMPLING_JAR });
+    const rewardEvents = () => emitted.filter(([name, e]) => name === 'hunter:impling-reward' && e.player === player);
+    open();
+    assert.equal(inv.getAmount(I.RUNE_CROSSBOW), 0);
+    assert.equal(inv.getAmount(I.LUCKY_IMPLING_JAR), 1);
+    assert.equal(rewardEvents().length, 0, 'no receipt event on failed exchange');
+    assert.ok(!completed(player).includes(task));
+    inv.deleteNumber(I.LOGS, 2);
+    open();
+    assert.equal(inv.getAmount(I.RUNE_CROSSBOW), 1);
+    assert.equal(inv.getAmount(I.LUCKY_IMPLING_JAR), 0);
+    assert.equal(completed(player).includes(task), credit, name);
+    assert.equal(rewardEvents().filter(([,e]) => e.itemId === I.RUNE_CROSSBOW).length, 1);
+    open();
+    assert.equal(rewardEvents().filter(([,e]) => e.itemId === I.RUNE_CROSSBOW).length, 1, 'no jar, no repeated event');
+  }
+  const player = character('wrong-impling');
+  player.setLocation(new core.Location(3500, 3480, 0));
+  emit('hunter:impling-reward', { player, impling: 'DRAGON', itemId: I.RUNE_CROSSBOW });
+  emit('hunter:impling-reward', { player, impling: 'LUCKY', itemId: I.COINS });
+  assert.ok(!completed(player).includes(task));
+});
+
+test("Raging Echoes maps the deeds it shares with the other leagues (Puro-Puro crop circle, Thurgo's pie, three chickens in 6 seconds)", () => {
+  const overlay = require("../plugins/modes/data/league-task-triggers.json");
+  for (const id of ["enter-puro-puro-from-gielinor", "give-thurgo-a-redberry-pie", "kill-three-chickens-in-6-seconds"]) {
+    assert.ok(overlay["5"][id]?.kind, `league 5: ${id} is mapped`);
+    assert.deepEqual(overlay["5"][id], overlay["4"][id], `the same trigger as Trailblazer Reloaded's`);
+  }
 });

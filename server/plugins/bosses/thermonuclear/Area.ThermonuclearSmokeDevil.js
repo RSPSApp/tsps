@@ -40,16 +40,21 @@ function refuse(player) {
     new NpcDialogue(0, BREIVE.npc, BREIVE.line, "Breive", CacheDefinitions.getSeqId(BREIVE.expression))));
 }
 
+/** Whether the player has neither a task for this NPC nor, where it counts, the diary's one kill of the boss. */
+function offTask(player, npc, { diaryException }) {
+  if (Common.onTask(player, npc)) return false;
+  return !(diaryException && Common.isBoss(npc) && Common.diaryOffTaskKillAllowed(player));
+}
+
 /**
  * The task gate both areas share. Only the player's own pending attack is refused aloud:
  * canAttack is also a permission probe (target scans, the dwarf cannon, the agent MCP), and
  * auto-retaliation against a smoke devil that attacks first must stay silent too.
  */
-function taskGate(attacker, target, { diaryException }) {
+function taskGate(attacker, target, rules) {
   if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
   const player = attacker.getAsPlayer();
-  if (Common.onTask(player, target)) return null;
-  if (diaryException && Common.isBoss(target) && Common.diaryOffTaskKillAllowed(player)) return null;
+  if (!offTask(player, target, rules)) return null;
   const combat = player.getCombat?.();
   if (combat?.getTarget?.() === target && !combat.isAutoRetaliating?.()) refuse(player);
   return false;
@@ -76,6 +81,11 @@ function areaClass() {
       if (character?.isNpc?.() && Common.isBoss(character)) ensureWalkThrough(character);
     }
 
+    /** `slayer:task-only` (Tasks.Slayer.js): what canAttack refuses for want of a task, asked without a word to the player. */
+    refusesOffTask(player, npc) {
+      return offTask(player, npc, { diaryException: true });
+    }
+
     /** Only a player whose task covers the room's monsters may attack them (Wiki). */
     canAttack(attacker, target) {
       return taskGate(attacker, target, { diaryException: true });
@@ -100,6 +110,11 @@ function dungeonAreaClass() {
      */
     isMulti() {
       return true;
+    }
+
+    /** `slayer:task-only` (Tasks.Slayer.js): what canAttack refuses for want of a task, asked without a word to the player. */
+    refusesOffTask(player, npc) {
+      return offTask(player, npc, { diaryException: false });
     }
 
     /** Only a player whose task covers the dungeon's smoke devils may attack them (Wiki). */

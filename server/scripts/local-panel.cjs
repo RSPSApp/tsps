@@ -140,6 +140,13 @@ if (process.argv[2] === "--runner") {
     });
   }
 
+  function offlinePlayers() {
+    require("ts-node/register/transpile-only");
+    const { PlayerRanks } = require("../src/main/typescript/elvarg/game/model/rights/PlayerRanks");
+    const ranks = PlayerRanks.validate(JSON.parse(fs.readFileSync(path.join(definitions, "ranks.json"), "utf8")));
+    return { ...lastCatalogue, ranks };
+  }
+
   async function catalogue() {
     try {
       const response = await backend("/api/catalog");
@@ -225,7 +232,7 @@ if (process.argv[2] === "--runner") {
       response.writeHead(upstream.statusCode, upstream.headers);
       upstream.pipe(response);
     } catch {
-      if (request.method === "GET" && phase === "stopped" && await playerRoutes(request, response, url, undefined, lastCatalogue)) return true;
+      if (request.method === "GET" && phase === "stopped" && await playerRoutes(request, response, url, undefined, offlinePlayers())) return true;
       send(response, 503, { error: "The game server is unavailable." });
     }
     return true;

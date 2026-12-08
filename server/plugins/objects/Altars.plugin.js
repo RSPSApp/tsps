@@ -185,6 +185,7 @@ function prayerAltar({ player, object }) {
     const at = object.getLocation();
     api.emitCustomEvent("altars:prayed-at", {
       player, objectId: object.getId(), location: at, x: at.getX(), y: at.getY(),
+      restored: prayerAfter - prayerBefore,
       poisoned: (player.getPoisonDamage?.() ?? 0) > 0,
     });
   }

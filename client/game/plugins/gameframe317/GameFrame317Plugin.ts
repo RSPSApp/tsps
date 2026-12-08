@@ -82,6 +82,7 @@ export class GameFrame317Plugin extends Plugin implements ClientPlugin {
             this.osrsClient.varManager?.getVarp(VARP_GAMEFRAME_317) === 1;
     }
     private ready = false;
+    private loading = false;
     private scaleX = 0;
     private scaleY = 0;
     private renderOffsetX = 0;
@@ -95,7 +96,8 @@ export class GameFrame317Plugin extends Plugin implements ClientPlugin {
         super();
         this.osrsClient = osrsClient ?? inject<OsrsClient>(CLIENT_TOKEN);
         this.gameFrame = {
-            isGameFrameActive: () => this.enabled,
+            // Stock chrome stays until the sprites are in.
+            isGameFrameActive: () => this.enabled && this.ensureAssets(),
             hideStockChrome: () => true,
             widgetRules: () => [
                 // Hide the OSRS chatbox background + tab stones (type 5); the
@@ -111,7 +113,7 @@ export class GameFrame317Plugin extends Plugin implements ClientPlugin {
             keepChrome: () => [(161 << 16) | 32],
             drawGameFrame: (context) => this.fixed ? this.drawFixed(context) : this.drawResizable(context),
         };
-        void this.loadAssets();
+        // The sprites (~660 KB) load the first time the frame is shown, not on every client start.
     }
 
     handleClientCommand(command: string): boolean {
@@ -131,8 +133,10 @@ export class GameFrame317Plugin extends Plugin implements ClientPlugin {
         const manager = this.osrsClient.widgetManager;
         // The chat display (messages + input + separator line) rides with 162:57 (chatbox:chatdisplay)
         // in both layouts; the 317 sprite anchors to the container, not this child.
+        // The offsets follow the chrome, which waits for the sprites.
+        const active = this.gameFrame.isGameFrameActive();
         const display = manager.getWidgetByUid((162 << 16) | 57);
-        const displayY = this.enabled ? CHAT_CONTENT_Y : 0;
+        const displayY = active ? CHAT_CONTENT_Y : 0;
         if (display && display.rawY !== displayY) {
             display.rawY = displayY;
             manager.invalidateWidget(display);
@@ -143,7 +147,7 @@ export class GameFrame317Plugin extends Plugin implements ClientPlugin {
             [9, "rawX", 516, 521],
         ] as const) {
             const widget = manager.getWidgetByUid((548 << 16) | child);
-            const value = this.enabled ? fixed : stock;
+            const value = active ? fixed : stock;
             if (widget && widget[property] !== value) {
                 widget[property] = value;
                 manager.invalidateWidget(widget);
@@ -379,9 +383,18 @@ export class GameFrame317Plugin extends Plugin implements ClientPlugin {
         }
     }
 
+    /** Starts loading the sprites the first time the frame is wanted; true once they are in. */
+    private ensureAssets(): boolean {
+        if (!this.loading) {
+            this.loading = true;
+            void this.loadAssets();
+        }
+        return this.ready;
+    }
+
     /** Sets the per-frame transform and lazily uploads textures. */
     private prepare(context: GameFrameDrawContext): boolean {
-        if (!this.enabled || !this.ready) return false;
+        if (!this.enabled || !this.ensureAssets()) return false;
         this.scaleX = context.renderScaleX || window.devicePixelRatio || 1;
         this.scaleY = context.renderScaleY || this.scaleX;
         this.renderOffsetX = context.renderOffsetX || 0;

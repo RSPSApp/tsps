@@ -279,6 +279,24 @@ async function main(): Promise<void> {
     assert.equal(plugin.input.mousePressed({ button: 0 }), false, "no hotkey: clicks pass");
     changed();
 
+    // Firefox's punctuation codes must release saved and newly configured hotkeys alike.
+    const doubleTapDelay = plugin.config.doubleTapDelay();
+    set("doubleTapDelay", 0);
+    for (const [key, firefoxCode, commonCode] of [[";", 59, 186], ["=", 61, 187], ["-", 173, 189]] as const) {
+        for (const savedCode of [firefoxCode, commonCode]) {
+            config.setConfiguration("grounditems", "hotkey", `${savedCode}:0`);
+            changed();
+            filter!("keyPressed", { key, keyCode: firefoxCode, repeat: false });
+            assert.equal(plugin.hotKeyPressed, true, `${key} activates the hotkey`);
+            filter!("keyReleased", { key, keyCode: firefoxCode });
+            assert.equal(plugin.hotKeyPressed, false, `${key} releases the hotkey saved as ${savedCode}`);
+            assert.equal(plugin.input.mousePressed({ button: 0 }), false, "released hotkey lets clicks reach the game");
+        }
+    }
+    config.setConfiguration("grounditems", "hotkey", "0:512");
+    set("doubleTapDelay", doubleTapDelay);
+    changed();
+
     // Double tap hides everything until the next press.
     let now = 1000;
     (plugin.input as any).now = () => now;

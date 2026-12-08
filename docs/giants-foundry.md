@@ -2,7 +2,7 @@
 
 Kovac's sword-smithing minigame in the cave under the Giants' Plateau. Sleeping Giants unlocks it. Behaviour follows the OSRS Wiki for XP, reputation and rates; ids, messages, animations, sounds, varbits and tick timing come from live rsprox captures and the rev 241 cache. It is one plugin, `server/plugins/minigames/GiantsFoundry.plugin.js`, which delegates to one unit per station in `server/plugins/minigames/giantsfoundry/`.
 
-All four recordings with foundry play were made on Leagues V worlds (rev 227): 96, 100, 101 and 565. Recording 96 also holds a full Sleeping Giants playthrough. Their rules may differ from the main game, so the numbers the Wiki gives (XP, reputation, rates) win over them.
+The original four recordings with foundry play were made on Leagues V worlds (rev 227): 96, 100, 101 and 565. Main-game revision 241 captures 1001431 and 1001434 also record temperature work (private captures, cited by id). Recording 96 also holds a full Sleeping Giants playthrough. Their rules may differ from the main game, so the numbers the Wiki gives (XP, reputation, rates) win over them.
 
 ## Layout
 
@@ -204,10 +204,12 @@ The client draws everything from varbits; the server keeps them right.
 - At 1000 the player says "Looks like the sword is finished. I should take it to Kovac.".
 
 **Temperature**
-- Dunk-preform and Quench-preform step every tick. The step grows: 27, 30, 33, 37, 41, 45, 49, 53, 57, 62, 67, 72, 77, 83, 89.
-  - Lava: `human_pickupfloor` with synth 1019.
-  - Waterfall: `human_pickuptable` with synth 1006.
-- A worn preform loses a degree every second tick, also while it is heated or worked.
+- Dunk-preform and Quench-preform dip every tick. The steps grow through 27, 30, 33, 37, 41, 45, 49, 53, 57, 62, 67, 72, 77, 83, 89 and 95. Both recorded sixteenth dips are at the lava pool. [227/96, ticks 12028–12049](https://rsprox.net/download/96) · [227/101, ticks 5045–5066](https://rsprox.net/download/101)
+  - Lava plays `human_pickupfloor` with synth 1019.
+  - Waterfall plays `human_pickuptable` with synth 1006.
+- Heat-preform and Cool-preform play the sequence and synth on the first dip with a step of zero. Cool-preform's second dip subtracts 7. [227/96, ticks 15333–15339, 15802–15813, 16629–16633 and 20449–20457](https://rsprox.net/download/96)
+- Clicking the same Heat/Cool option again resets the ramp to 7 after the run has begun; a re-click before the first dip retains the zero dip (1001434:92, 217, 219, 223, 965, 1012; 1001431:4471–4472). This matches the Wiki strategy guide's Temperature management advice. Dunk/Quench reset to 27, retaining main's behavior; no recording shows a fast run continuing after a re-click. Clicking after a run stops starts at its first step.
+- A worn preform loses a degree every second tick, also while it is heated or worked. A lava dip can raise the temperature to 1000.
 
 **Hand-in** (recording 101)
 - Kovac: "Hmm... sword look good. Hand over.". On continuing:
@@ -269,7 +271,10 @@ The client draws everything from varbits; the server keeps them right.
 - The level check for adding a metal (the Wiki says it needs the smelting level, boostable): a placeholder message.
 - Using a bucket of water on the poured mould (the captures only used Pick-up with it held): it cools the jig with the same line and animation, without taking the preform.
 - The lava pool and waterfall without a preform, outside Sleeping Giants: nothing is said.
-- Heat-preform and Cool-preform (every capture went straight to the fast options): steps a third of the fast ones.
+- Heat-preform follows 0, 7, 8, 9, 11, 13, 15, 17, 19, 21, 24, 27, 30, 33, 37, 41, 45, 49, 53, 57, 62, 67, 72, 77, 83, 89 (1001434:3039–3064). Cool records the same magnitudes through 41 (1001434:3157–3172) and through 37 (1001431:4159–4173, 4255–4269).
+- Stopping the lava run at 1000 is inferred: the player walks away on the next tick in both captured examples (227/101, ticks 5797–5798; 227/565, ticks 2126–2127).
+- Heat/Cool continue to 95 by inference from the matching fast ramp. Repeating 95 remains an estimate; no slow run reaches it.
+- Estimate for Dunk-preform and Quench-preform after the sixteenth dip. The step repeats at 95 until the run ends.
 - The temperature at pickup is 1000 minus a degree per tick since the pour (captured: 980-998).
 
 - "Check" on a set-up jig: it reopens the setup.

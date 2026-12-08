@@ -15,7 +15,12 @@ const ATTR_WAVE = "tzhaar:fight-cave-wave";
 const ATTR_ROTATION = "tzhaar:fight-cave-rotation";
 // Set with Jad's kill count, on his killing hit, until the run is paid: a save in between (a restart, a dropped
 // connection) resumes the win at login instead of wave 63, so the kill is counted once and the cape not lost.
+// JAD_DYING until his death event has run (the Slayer credit, his drops and the pet roll), JAD_DEAD after.
 const ATTR_WON = "tzhaar:fight-cave-won";
+const JAD_DYING = "dying";
+const JAD_DEAD = "dead";
+/** Wiki (TzTok-Jad): 25,250 Slayer experience on task, not his 250 hitpoints. */
+const JAD_SLAYER_XP = 25250;
 /** ::fightcavewave outside a run: the wave the next run starts at (not saved). */
 const ATTR_START_WAVE = "tzhaar:fight-cave-start-wave";
 const WAVE_MESSAGE_COLOUR = "ef1020";
@@ -349,6 +354,10 @@ function processRun({ player }) {
     return;
   }
   const cycle = core.World.getProcessCycle();
+  if (session.jadFallsAgain) {
+    jadFallsAgain(player, session, cycle);
+    return;
+  }
   if (session.exitAt !== -1) {
     if (cycle >= session.exitAt) {
       const logout = session.logoutRequested;
@@ -411,7 +420,7 @@ function jadFalls(player, session, cycle) {
   const jad = session.jad;
   if (session.jadDownAt === -1) {
     session.jadDownAt = cycle;
-    player.setAttribute(ATTR_WON, true);
+    player.setAttribute(ATTR_WON, JAD_DYING);
     CombatAchievements.jadKilled(player);
   }
   if (cycle === session.jadDownAt + JAD_DEATH_GRAPHIC_TICKS) {
@@ -422,6 +431,62 @@ function jadFalls(player, session, cycle) {
     player.performAnimation(new core.Animation(CHEER));
     session.exitAt = cycle + EXIT_DELAY_TICKS;
   }
+}
+
+/**
+ * A win saved before Jad's death was over: his death event (the Slayer credit, the pet roll) never came, so he falls
+ * again once he is in the world, killed by the player, his kill already counted. The win then goes on as usual.
+ */
+function jadFallsAgain(player, session, cycle) {
+  const jad = session.jad;
+  if (!jad) {
+    session.jadFallsAgain = false;
+    finishRun(player, FINAL_WAVE, true);
+    return;
+  }
+  if (!jad.isRegistered()) return;
+  session.jadFallsAgain = false;
+  session.jadDownAt = cycle;
+  jad.getCombat().addDamage(player, Math.max(1, jad.getHitpoints()));
+  jad.setHitpoints(0);
+}
+
+/**
+ * Jad's death event: from here a save pays the win alone. One that comes after the run was paid (the player died to a
+ * healer in his death animation) has given its Slayer credit; the rest of the task goes as on leaving, a tick on so
+ * every death handler has run first.
+ */
+function jadDied({ npc, killer }) {
+  const session = killer ? sessions.get(killer) : null;
+  if (session && npc === session.jad) {
+    killer.setAttribute(ATTR_WON, JAD_DEAD);
+    return;
+  }
+  const player = paidBeforeJadDied.get(npc);
+  if (!player) return;
+  paidBeforeJadDied.delete(npc);
+  core.TaskManager.submit(new (class extends core.Task {
+    execute() {
+      this.stop();
+      leaveTaskArea(player);
+    }
+  })(1, player, false));
+}
+
+// Leaving a run in any way clears a TzTok-Jad Slayer task (Wiki: TzHaar Fight Cave, 13 August 2015).
+function leaveTaskArea(player) {
+  const npcId = core.NpcIdentifiers.TZTOK_JAD;
+  api.emitCustomEvent("slayer:leave-task-area", { player, npcId, message: "the fight cave" });
+}
+
+/** "slayer:task-kill": Jad's Slayer experience is his own. */
+function jadSlayerXp(kill) {
+  if (kill?.npcId === core.NpcIdentifiers.TZTOK_JAD) kill.xp = JAD_SLAYER_XP;
+}
+
+/** Jad is down: his killing hit has landed (processRun marks it after the player's own turn, a click included). */
+function jadDown(session) {
+  return session.jadDownAt !== -1 || (session.wave === FINAL_WAVE && !!session.jad && session.jad.getHitpoints() <= 0);
 }
 
 // The Elite Karamja Diary doubles it (Wiki: Karamja Diary).
@@ -435,6 +500,9 @@ function tokkulFor(player, amount) {
 function finishRun(player, wavesCleared, wonJad, paidWaves = wavesCleared) {
   const { ItemIdentifiers: Items } = core;
   const session = sessions.get(player);
+  // A win paid before Jad's death event (a death to a healer in his death animation): the event, still to come, gives
+  // the Slayer credit and clears the rest of the task after it (jadDied).
+  const jadStillDying = wonJad && !!session?.jad && player.getAttribute(ATTR_WON) !== JAD_DEAD;
   sessions.delete(player);
   player.setAttribute(ATTR_WAVE, null);
   player.setAttribute(ATTR_ROTATION, null);
@@ -453,8 +521,8 @@ function finishRun(player, wavesCleared, wonJad, paidWaves = wavesCleared) {
   }
   player.getCombat().reset();
   player.moveTo(tile(EXIT));
-  // Leaving a run in any way clears a TzTok-Jad Slayer task (Wiki: TzHaar Fight Cave, 13 August 2015).
-  api.emitCustomEvent("slayer:leave-task-area", { player, npcId: core.NpcIdentifiers.TZTOK_JAD, message: "the fight cave" });
+  if (jadStillDying) paidBeforeJadDied.set(session.jad, player);
+  else leaveTaskArea(player);
   CombatAchievements.finish(player, wonJad);
   give(player, Items.TOKKUL, tokkulFor(player, paidWaves * (paidWaves + 1) + (wonJad ? JAD_KILL_BONUS : 0)));
   if (wonJad) {
@@ -543,11 +611,13 @@ function skipWelcomeScreen(event) {
 }
 
 // Recorded (rev 243): leaving by the exit while paused before wave 3 paid 24 Tokkul with the Elite Karamja Diary,
-// 2 x 3 x 4: the wave the run is on counts, as on a death, not the 2 cleared. Once Jad is down the exit is the win.
+// 2 x 3 x 4: the wave the run is on counts, as on a death, not the 2 cleared. Once Jad is down the exit is the win,
+// but only after his death event (the Slayer credit, the pet roll): until then the click does nothing, and the usual
+// pay-out comes on its own.
 function leaveCave({ player }) {
   const session = sessions.get(player);
-  if (session && session.jadDownAt !== -1) {
-    finishRun(player, FINAL_WAVE, true);
+  if (session && jadDown(session)) {
+    if (player.getAttribute(ATTR_WON) === JAD_DEAD) finishRun(player, FINAL_WAVE, true);
     return true;
   }
   const wave = session?.wave ?? 0;
@@ -564,7 +634,7 @@ function caveDeath(event) {
   if (!session) return;
   event.handled = true;
   // Falling to a healer after Jad is already down still counts as the win.
-  if (session.jadDownAt !== -1) finishRun(event.player, FINAL_WAVE, true);
+  if (jadDown(session)) finishRun(event.player, FINAL_WAVE, true);
   else finishRun(event.player, session.wave - 1, false, session.wave > 1 ? session.wave : 0);
 }
 
@@ -608,11 +678,14 @@ function holdLogout(event) {
   event.reason = LOGOUT_PAUSED;
 }
 
-/** Players saved between Jad's killing hit and the pay-out, paid once the login's game frame is up. */
+/** Players saved between Jad's death event and the pay-out, paid once the login's game frame is up. */
 const pendingWins = new WeakSet();
+/** Jad -> the player whose win was paid before his death event (finishRun, jadDied). */
+const paidBeforeJadDied = new WeakMap();
 
 function hasSavedWin(player) {
-  return player.getAttribute(ATTR_WON) === true && inCave(player);
+  const won = player.getAttribute(ATTR_WON);
+  return (won === JAD_DYING || won === JAD_DEAD) && inCave(player);
 }
 
 function hasSavedRun(player) {
@@ -624,11 +697,17 @@ function hasSavedRun(player) {
 // the room, with the same rotation, behind the entry line again (recorded, rev 243: the line came with the login, no
 // welcome screen, and the wave as its continue was clicked). The line waits for the login's game frame, which would
 // otherwise close it on the client. Anyone left inside without a run (an old save) is put back outside, and a run
-// saved by someone who had already left the cave is dropped.
+// saved by someone who had already left the cave is dropped. A win saved after Jad's death event is paid at login
+// (resumeIntro); one saved in his death animation is back in the cave for his death to run again (jadFallsAgain).
 function resumeRun({ player }) {
   const wave = Number(player.getAttribute(ATTR_WAVE) ?? 0);
-  if (hasSavedWin(player)) {
+  if (hasSavedWin(player) && player.getAttribute(ATTR_WON) === JAD_DEAD) {
     pendingWins.add(player);
+  } else if (hasSavedWin(player)) {
+    const session = startRun(player, FINAL_WAVE, Number(player.getAttribute(ATTR_ROTATION) ?? 0), RESUME);
+    session.jad = spawn(session, player, core.NpcIdentifiers.TZTOK_JAD, jadSpawn(session.rotation), false);
+    session.jadFallsAgain = true;
+    CombatAchievements.killCounted(player);
   } else if (hasSavedRun(player)) {
     startRun(player, wave, Number(player.getAttribute(ATTR_ROTATION) ?? 0), RESUME).intro = {};
   } else if (inCave(player)) {
@@ -693,6 +772,8 @@ module.exports = {
     pluginApi.onCanTeleport(noTeleportOut);
     pluginApi.onCanLogout(holdLogout);
     pluginApi.onCustomEvent("npc-drops:tertiary-chance", jadPetChance);
+    pluginApi.onNpcDeath(jadDied);
+    pluginApi.onCustomEvent("slayer:task-kill", jadSlayerXp);
     pluginApi.onCustomEvent("player:bootstrap-complete", resumeIntro);
     pluginApi.onCustomEvent("welcome-screen:skip", skipWelcomeScreen);
     pluginApi.onCustomEvent("bestiary:encounters", describeEncounters);

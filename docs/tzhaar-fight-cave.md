@@ -118,10 +118,15 @@ contradict often enough to change.
   best reads "(new personal best)", the other bosses' wording, as the recording had none. A run resumed after a logout
   has no time.
 - **Jad's death.** Graphic 453 at his centre 4 ticks after the killing hit; the player cheers (animation 862) when his
-  body goes, and leaves 3 ticks later. His healers stay until then. The win is saved with the kill count on the killing
-  hit (`tzhaar:fight-cave-won`): a save before the exit (a server restart, a dropped connection) pays the win at the
-  next login, behind no welcome screen, instead of wave 63 again, and the kill is not counted twice. The exit clicked
-  in those ticks pays the win too.
+  body goes, and leaves 3 ticks later. His healers stay until then. His Slayer credit, drops and pet roll come from
+  his death event, as his death animation ends, so the win waits for it. The win is saved with the kill count on the
+  killing hit (`tzhaar:fight-cave-won`, `dying`, then `dead` after his death event): a save before the exit (a server
+  restart, a dropped connection) comes back at the next login, behind no welcome screen, instead of wave 63 again, and
+  the kill is not counted twice. Saved after his death event, the win is paid at login; saved in his death animation,
+  the player is back in the cave and Jad falls again, killed by them, for the death event that never came. The exit
+  clicked from the killing hit (its own tick included) to his death event does nothing, and the usual pay-out follows;
+  clicked after it, it pays the win at once. A death to a healer in his death animation pays the win, and the task
+  is cleared only after his death event has credited it.
 - **Fire cape on TzHaar-Mej-Jal.** Using the cape on him: "I have a fire cape here.", then straight to the menu "Sell
   your fire cape?" (Yes, sell it for 8,000 TokKul. / No, keep it. / Bargain for TzRek-Jad.); the bargain asks once,
   "Sacrifice your firecape for a chance at TzRek-Jad?" (Yes, I know I won't get my cape back. / No, I like my cape!),
@@ -149,7 +154,9 @@ contradict often enough to change.
 - Leaving a run in any way clears a TzTok-Jad Slayer task, with the message "You no longer have a
   slayer task as you left the fight cave." and without resetting the streak (Wiki: TzTok-Jad,
   Slayer; TzHaar Fight Cave, 13 August 2015). The cave sends `slayer:leave-task-area`, which
-  `Tasks.Slayer.js` answers.
+  `Tasks.Slayer.js` answers. On a win it goes after Jad's death event, so a Jad task is completed first.
+- A Jad kill on task gives 25,250 Slayer experience (Wiki: TzTok-Jad), not his 250 hitpoints: the cave answers
+  `slayer:task-kill`.
 - The TzRek-Jad pet is 1/100 from a Jad killed on a Slayer task, 1/200 otherwise (Wiki: TzTok-Jad,
   drops). The cave answers `npc-drops:tertiary-chance` by asking `slayer:on-task`.
 

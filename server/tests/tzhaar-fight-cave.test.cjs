@@ -38,6 +38,7 @@ before(async () => {
     onPlayerLogin: (handler) => { hooks.login = handler; (hooks.playerLogins ??= []).push(handler); },
     onPlayerLogout: (handler) => { hooks.logout = handler; },
     onPlayerDeath: (handler) => { hooks.death = handler; },
+    onNpcDeath: (handler) => { hooks.npcDeath = handler; },
     onPlayerProcess: (handler) => { hooks.process = handler; },
     onCombatHitResolved: (handler) => { (hooks.hitResolved ??= []).push(handler); },
     onCanLogout: (handler) => { hooks.canLogout = handler; },
@@ -70,6 +71,8 @@ function liveNpcs() {
   const spawn = ({ id, x, y }) => {
     const npc = core.NPC.create(id, loc(x, y));
     npc.isRegistered = () => live.has(npc);
+    // The engine's death (its task, its death event) stays out: the test sends the death event itself.
+    npc.appendDeath = () => {};
     live.add(npc);
     list.push(npc);
     return npc;
@@ -91,6 +94,8 @@ function fakePlayer() {
     getLocation: () => tile,
     moveTo: (to) => { tile = to; },
     isPlayer: () => true,
+    isNpc: () => false,
+    isRegistered: () => true,
     getIndex: () => 1,
     getAsPlayer: () => player,
     getArea: () => area,
@@ -566,26 +571,44 @@ test('a run time of an hour or more shows its hours', () => {
 
 // #7517 review: the kill is counted on the killing hit, about 10 ticks before the exit pays the run. The win is saved with
 // it, so a save in between (a restart, a dropped connection) pays the win at the next login instead of wave 63 again.
-test('Jad down: the win is saved with his kill; a save before the exit pays it at login, counted once, and so does the exit', (t) => {
+/** A run on wave 63 with Jad up; a list of the NPCs spawned and gone() to take a body out of the world. */
+function jadUp(t) {
   let cycle = 0;
   t.mock.method(core.World, 'getProcessCycle', () => cycle);
-  const { list: spawned, spawn } = liveNpcs();
-  spawnNpc = spawn;
+  const npcs = liveNpcs();
+  spawnNpc = npcs.spawn;
   const player = fakePlayer();
   player.attributes['tzhaar:fight-cave-wave'] = 63;
   player.moveTo(loc(2400, 5088));
   hooks.login({ player });
   player.closeDialogue();
-  let jad = null;
-  for (let i = 0; i < 20 && !jad; i++) { cycle++; hooks.process({ player }); jad = spawned.find((npc) => npc.getId() === core.NpcIdentifiers.TZTOK_JAD); }
-  assert.ok(jad, 'control: Jad spawns on wave 63');
-  const kills = () => events.filter(([name]) => name === 'combat-achievements:kill');
+  const step = (who = player) => { cycle++; hooks.process({ player: who }); };
+  const jads = () => npcs.list.filter((npc) => npc.getId() === core.NpcIdentifiers.TZTOK_JAD);
+  for (let i = 0; i < 20 && !jads().length; i++) step();
+  assert.ok(jads().length, 'control: Jad spawns on wave 63');
+  return { player, jad: jads()[0], jads, step, gone: npcs.gone };
+}
+
+const kills = () => events.filter(([name]) => name === 'combat-achievements:kill');
+const leftTask = (player) => events.filter(([name, event]) => name === 'slayer:leave-task-area' && event.player === player);
+
+// #7517 review: Jad's Slayer credit and pet roll come from his death event, when his death animation ends, so the win
+// waits for it: the exit does nothing until then, and a win saved before it runs his death again at login.
+test('Jad down: the win is saved with his kill; a save in his death animation reruns it at login, one after it pays at login, counted once', (t) => {
+  const { player, jad, jads, step, gone } = jadUp(t);
   assert.equal(player.attributes['tzhaar:fight-cave-won'], undefined, 'control: not won yet');
   jad.setHitpoints(0);
-  cycle++; hooks.process({ player });
+  // The exit clicked on the killing tick, before the cave's own turn marks Jad down: not a loss.
+  hooks.leave({ player });
+  assert.equal(player.inventory.length, 0, 'the exit on the killing tick ends nothing');
+  assert.equal(player.attributes['tzhaar:fight-cave-wave'], 63);
+  step();
   assert.equal(kills().length, 1, 'control: the kill counted on the killing hit');
-  assert.equal(player.attributes['tzhaar:fight-cave-won'], true, 'the win saved on the same tick');
-  // Saved now and loaded on the next login.
+  assert.equal(player.attributes['tzhaar:fight-cave-won'], 'dying', 'the win saved on the same tick, his death to come');
+  hooks.leave({ player });
+  assert.equal(player.inventory.length, 0, 'the exit in his death animation waits for it');
+  assert.notEqual(player.getLocation().getX(), 2438, 'still in the cave');
+  // Saved now and loaded on the next login: back in the cave, where Jad falls again, killed by the player.
   const back = fakePlayer();
   Object.assign(back.attributes, player.attributes);
   back.moveTo(loc(2400, 5088));
@@ -593,21 +616,67 @@ test('Jad down: the win is saved with his kill; a save before the exit pays it a
   const skip = { player: back, skip: false };
   for (const handler of hooks.custom['welcome-screen:skip']) handler(skip);
   assert.equal(skip.skip, true, 'no welcome screen');
-  for (let i = 0; i < 3; i++) { cycle++; hooks.process({ player: back }); }
-  assert.equal(spawned.filter((npc) => npc.getId() === core.NpcIdentifiers.TZTOK_JAD).length, 1, 'no wave 63 again');
-  assert.equal(back.inventory.length, 0, 'paid once the game frame is up');
   for (const handler of hooks.custom['player:bootstrap-complete']) handler({ player: back });
-  assert.ok(back.inventory.some(([id]) => id === core.ItemIdentifiers.FIRE_CAPE), 'the Fire cape is paid');
-  assert.ok(back.inventory.some(([id, amount]) => id === core.ItemIdentifiers.TOKKUL && amount === 63 * 64 + 4000), 'and the Tokkul');
-  assert.equal(back.getLocation().getX(), 2438, 'at the exit');
-  assert.equal(back.dialogues.length, 1, "with TzHaar-Mej-Jal's line");
-  assert.equal(back.attributes['tzhaar:fight-cave-wave'], null);
-  assert.equal(back.attributes['tzhaar:fight-cave-won'], false, 'nothing left to pay');
+  step(back);
+  const again = jads()[1];
+  assert.ok(again, 'Jad is back');
+  assert.equal(again.getHitpoints(), 0, 'and falls');
+  assert.equal(again.getCombat().getKiller(false), back, 'killed by the player');
   assert.equal(kills().length, 1, 'the kill not counted again');
-  // The first player clicking the exit before the move out (#7517 review note): the win, not a loss.
-  hooks.leave({ player });
-  assert.ok(player.inventory.some(([id]) => id === core.ItemIdentifiers.FIRE_CAPE), 'the exit after Jad falls pays the cape');
+  assert.equal(back.inventory.length, 0, 'nothing paid before his death event');
+  hooks.npcDeath({ npc: again, killer: back });
+  assert.equal(back.attributes['tzhaar:fight-cave-won'], 'dead');
+  // Saved after his death event: paid at login, Jad not back.
+  const third = fakePlayer();
+  Object.assign(third.attributes, back.attributes);
+  third.moveTo(loc(2400, 5088));
+  hooks.login({ player: third });
+  step(third);
+  assert.equal(jads().length, 2, 'no Jad again');
+  assert.equal(third.inventory.length, 0, 'paid once the game frame is up');
+  for (const handler of hooks.custom['player:bootstrap-complete']) handler({ player: third });
+  assert.ok(third.inventory.some(([id]) => id === core.ItemIdentifiers.FIRE_CAPE), 'the Fire cape is paid');
+  assert.ok(third.inventory.some(([id, amount]) => id === core.ItemIdentifiers.TOKKUL && amount === 63 * 64 + 4000), 'and the Tokkul');
+  assert.equal(third.getLocation().getX(), 2438, 'at the exit');
+  assert.equal(third.dialogues.length, 1, "with TzHaar-Mej-Jal's line");
+  assert.equal(third.attributes['tzhaar:fight-cave-wave'], null);
+  assert.equal(third.attributes['tzhaar:fight-cave-won'], false, 'nothing left to pay');
   assert.equal(kills().length, 1, 'still counted once');
+  // The second login's run goes on as usual: the cheer as his body goes, the exit 3 ticks on.
+  gone(again);
+  for (let i = 0; i < 4; i++) step(back);
+  assert.ok(back.inventory.some(([id]) => id === core.ItemIdentifiers.FIRE_CAPE), 'paid by the usual exit');
+  assert.equal(leftTask(back).length, 1, 'the rest of a task cleared after his death event');
+  // The first player's exit click once his death event has run: the win at once.
+  hooks.npcDeath({ npc: jad, killer: player });
+  hooks.leave({ player });
+  assert.ok(player.inventory.some(([id]) => id === core.ItemIdentifiers.FIRE_CAPE), 'the exit after his death pays the cape');
+  assert.equal(kills().length, 1, 'counted once');
+});
+
+test("a death to a healer in Jad's death animation pays the win; the task goes only after his death event's credit", (t) => {
+  const { player, jad, step } = jadUp(t);
+  jad.setHitpoints(0);
+  step();
+  const death = { player, handled: false };
+  hooks.death(death);
+  assert.equal(death.handled, true);
+  assert.ok(player.inventory.some(([id]) => id === core.ItemIdentifiers.FIRE_CAPE), 'the win');
+  assert.equal(leftTask(player).length, 0, 'the task kept for his death event');
+  hooks.npcDeath({ npc: jad, killer: player });
+  assert.equal(leftTask(player).length, 0, 'not in the same handlers as the Slayer credit');
+  core.TaskManager.process();
+  assert.equal(leftTask(player).length, 1, 'cleared a tick on');
+});
+
+test("Jad's Slayer experience is the Wiki's 25,250", () => {
+  const [slayerXp] = hooks.custom['slayer:task-kill'];
+  const jad = { npcId: core.NpcIdentifiers.TZTOK_JAD, xp: 250 };
+  slayerXp(jad);
+  assert.equal(jad.xp, 25250);
+  const other = { npcId: core.NpcIdentifiers.YT_HURKOT, xp: 60 };
+  slayerXp(other);
+  assert.equal(other.xp, 60);
 });
 
 test('a lethal blow in the cave is undone once a day with the Elite Karamja Diary, on the recorded ticks', () => {

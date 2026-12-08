@@ -417,3 +417,68 @@ test("logging back into a run skips the welcome screen and puts the entry line u
   assert.equal(back.p.getDialogueManager().isActive(), true, "the entry line is up");
   assert.equal(back.p.getAttribute(ATTR_WAVE), 2, "on the saved wave");
 });
+
+// #7517 review: Jad's Slayer credit and pet roll come from his death event, when his death animation ends. A win saved
+// before that (a restart) loads back in the cave and his death runs again, killed by the player; one saved after it is
+// paid at login (tzhaar-fight-cave.test.cjs). Every plugin's login runs, as the server's login does.
+test("a Jad task: a win saved in Jad's death animation reruns his death at login, with the task, the Wiki's XP and the pet roll", (t) => {
+  const State = require("../plugins/skills/slayer/State.Slayer");
+  const f = resume(t, 63);
+  State.update(f.p, { slayer_master: 5 }, { slayer_target: 97, slayer_count: 1, slayer_count_original: 1 });
+  waitForWave(f, core.NpcIdentifiers.TZTOK_JAD);
+  const [jad] = alive(f, core.NpcIdentifiers.TZTOK_JAD);
+  jad.getCombat().addDamage(f.p, 250);
+  jad.setHitpoints(0);
+  tick(f, 2);
+  assert.equal(f.p.getAttribute("tzhaar:fight-cave-won"), "dying", "control: won, his death not over");
+  const saved = PlayerSave.fromPlayer(f.p);
+  // Seen from here on: which players Jad's drops were rolled for, and the task's end.
+  const seen = [];
+  const listen = (name) => {
+    const handlers = PM.customEventHooks.get(name);
+    const hook = { ...handlers[0], handler: (event) => seen.push([name, event.player, event.npcId]) };
+    handlers.push(hook);
+    t.after(() => handlers.splice(handlers.indexOf(hook), 1));
+  };
+  listen("npc-drops:roll");
+  listen("slayer:task-completed");
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  };
+  const back = new Player(new PlayerSession(channel));
+  back.setIndex(next++);
+  back.setUsername("caveqa" + back.getIndex());
+  back.setLongUsername(core.Misc.stringToLongBigInt(back.getUsername()));
+  back.setRegistered(true);
+  back.setAttribute("bot-skip-persistence", true);
+  saved.applyToPlayer(back);
+  const messages = [];
+  const send = back.getPacketSender().sendMessage.bind(back.getPacketSender());
+  back.getPacketSender().sendMessage = (text, ...rest) => { messages.push(String(text)); return send(text, ...rest); };
+  t.after(() => {
+    PM.emitPlayerLogout({ player: back, username: back.getUsername() });
+    back.setRegistered(false);
+    core.TaskManager.cancelTasks(back);
+  });
+  // The first player is gone: the restart.
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  f.p.setRegistered(false);
+  PM.emitPlayerLogin({ player: back, username: back.getUsername(), isNewAccount: false });
+  PM.emitCustomEvent("player:bootstrap-complete", { player: back, username: back.getUsername() });
+  assert.equal(State.varp(back, "slayer_count"), 1, "control: the task loaded");
+  const g = { p: back, c: new ClientConnection(channel) };
+  g.c.player = back;
+  // The world loop's removal of a body that is gone, which tick() leaves out.
+  const removeGone = () => { for (const npc of core.World.getRemoveNPCQueue().splice(0)) core.World.getNpcs().remove(npc); };
+  for (let i = 0; i < 20 && back.getAttribute(ATTR_WAVE) != null; i++) { tick(g, 1); removeGone(); }
+  assert.equal(back.getAttribute(ATTR_WAVE), null, "the run paid");
+  assert.ok(back.getInventory().contains(core.ItemIdentifiers.FIRE_CAPE), "the Fire cape");
+  assert.equal(State.varp(back, "slayer_count"), 0, "the task done");
+  assert.equal(seen.filter(([name, who]) => name === "slayer:task-completed" && who === back).length, 1, "completed once");
+  assert.equal(back.getSkillManager().getExperience(core.Skill.SLAYER), 25250, "the Wiki's Slayer XP");
+  assert.ok(!messages.some((m) => m.includes("You no longer have a slayer task")), `not cleared as left: ${messages}`);
+  const rolls = seen.filter(([name, who, id]) => name === "npc-drops:roll" && who === back && id === core.NpcIdentifiers.TZTOK_JAD);
+  assert.equal(rolls.length, 1, "Jad's drops (the pet) rolled once");
+  assert.equal(back.getAttribute("tzhaar:fight-cave-won"), false);
+});

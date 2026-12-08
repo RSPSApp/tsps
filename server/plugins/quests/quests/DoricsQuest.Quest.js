@@ -12,7 +12,7 @@
  */
 module.exports = function registerDoricsQuestQuest(api) {
   const { giveReward } = require("../QuestRuntime");
-  const { Skill, Animation, ItemIdentifiers, NpcIdentifiers } = api.core;
+  const { Skill, Animation, ItemIdentifiers, NpcIdentifiers, Item, ItemOnGroundManager } = api.core;
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const VARP_DORICS_QUEST = 31;
@@ -23,9 +23,9 @@ module.exports = function registerDoricsQuestQuest(api) {
   const HAND_IN_MESSAGES = new Set(["NpBbL9", "n6fQmN"]);
 
   const REQUIRED_ITEMS = [
-    { itemId: ItemIdentifiers.CLAY, amount: 6, label: "6 Clay." },
-    { itemId: ItemIdentifiers.COPPER_ORE, amount: 4, label: "4 Copper Ore." },
-    { itemId: ItemIdentifiers.IRON_ORE, amount: 2, label: "2 Iron Ore." },
+    { itemId: ItemIdentifiers.CLAY, amount: 6, name: "Clay" },
+    { itemId: ItemIdentifiers.COPPER_ORE, amount: 4, name: "Copper Ore" },
+    { itemId: ItemIdentifiers.IRON_ORE, amount: 2, name: "Iron Ore" },
   ];
 
   /** Transcript step ids whose action means the player hands the materials over. */
@@ -65,7 +65,8 @@ module.exports = function registerDoricsQuestQuest(api) {
       ];
     }
     if (stage >= STAGE_STARTED) {
-      // Live journal while started (rsprox 105413, tick 926).
+      // Live journal while started: carried items struck (rsprox 105413 tick 926); missing ones say how many are
+      // still needed (review of tsps#7481: local 1001441 ticks 669 and 817).
       const lines = [
         "<str>I have spoken to <col=800000>Doric.",
         "",
@@ -73,7 +74,9 @@ module.exports = function registerDoricsQuestQuest(api) {
       ];
       for (const requirement of REQUIRED_ITEMS) {
         const carried = player.getInventory().getAmount(requirement.itemId);
-        lines.push(carried >= requirement.amount ? `<str>${requirement.label}` : requirement.label);
+        lines.push(carried >= requirement.amount
+          ? `<str>${requirement.amount} ${requirement.name}.`
+          : `<col=800000>${requirement.amount} ${requirement.name}<col=000080> - I need ${requirement.amount - carried} more.`);
       }
       return lines;
     }
@@ -114,8 +117,15 @@ module.exports = function registerDoricsQuestQuest(api) {
       if (quest.getStage(event.player) >= STAGE_STARTED) return;
       quest.setStage(event.player, STAGE_STARTED);
       event.player.sendMessage(questStartMessage(event.player, "Doric's Quest"));
-      // Live starts the quest with a full pack too and drops the pickaxe under the player (rsprox 105413, tick 631).
-      giveReward(event.player, ItemIdentifiers.BRONZE_PICKAXE, 1);
+      // Live starts the quest with a full pack too and drops the pickaxe under the player, owner-only for its
+      // 200-tick life (rsprox 105413 tick 631: despawn=200, ownership=self, never public).
+      const player = event.player;
+      if (player.getInventory().isFull()) {
+        ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.BRONZE_PICKAXE, 1), player.getLocation().clone(),
+          player.getPrivateArea?.() ?? undefined, { goesGlobal: false, despawnDelay: 200 });
+      } else {
+        player.getInventory().adds(ItemIdentifiers.BRONZE_PICKAXE, 1);
+      }
     };
   }
 
@@ -177,6 +187,7 @@ module.exports = function registerDoricsQuestQuest(api) {
     completionJingleId: 154,
     xpRewards: [{ skillId: Skill.MINING.getIndex(), amount: 1300, label: "Mining" }],
     scrollItemId: ItemIdentifiers.STEEL_PICKAXE,
+    scrollItemPosition: [78, 128], // if_setposition on the scroll model (rsprox 105413 tick 959)
     // Live scroll order (rsprox 105413, tick 959): 1 Quest Point, 1,300 Mining XP, 180 Coins, Use of Doric's Anvils.
     rewardItemLabel: "180 Coins",
     otherRewards: ["Use of Doric's Anvils"],

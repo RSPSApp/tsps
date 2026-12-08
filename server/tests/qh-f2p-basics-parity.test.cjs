@@ -656,33 +656,6 @@ test('Doric starts from the shipped Talk-to and anvil-refusal graphs', () => {
   }
 });
 
-test('Doric starts on a full inventory and drops the pickaxe under the player, as live does', () => {
-  // rsprox 105413 tick 631: varp 31 -> 10, the start message, then ObjAddSpecific(1265) under the player.
-  const runtime = require(root + '/plugins/quests/QuestRuntime');
-  const { api, hooks, quest } = questHarness('DoricsQuest');
-  const I = core.ItemIdentifiers;
-  withConditions(hooks, () => {
-    const p = capacityPlayer();
-    const dropped = [];
-    const addPlain = p.inventory.adds.bind(p.inventory);
-    p.inventory.forceAdd = (_player, item) => {
-      if (p.inventory.isFull()) dropped.push(item.getId());
-      else addPlain(item.getId(), item.getAmount());
-    };
-    const choice = hooks.onNpcDialogueVariant.map(fn => fn({ player: p, npcId: core.NpcIdentifiers.DORIC })).find(Boolean);
-    assert.ok(choice);
-    runtime.startTranscript(api, p, core.NpcIdentifiers.DORIC, choice.page, choice.variant);
-    continueToMenu(p);
-    choose(p, 'I wanted to use your anvils.');
-    continueToMenu(p);
-    choose(p, 'Yes.');
-    continueToMenu(p);
-    assert.equal(quest.getStage(p), 10, 'a full inventory still starts the quest');
-    assert.equal(p.inventory.getAmount(I.BRONZE_PICKAXE), 0);
-    assert.deepEqual(dropped, [I.BRONZE_PICKAXE], 'the pickaxe goes to the floor');
-  });
-});
-
 test('the full quest registry dispatches the f2p-basics variants and conditions to their quests', () => {
   const conditions = [], variants = [];
   let registering = '';

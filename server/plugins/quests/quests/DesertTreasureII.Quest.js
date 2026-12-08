@@ -4366,6 +4366,8 @@ module.exports = function registerDesertTreasureII(api) {
 
   function handleLassarPlayerDeath({ player: p }) {
     if (!p) return;
+    // The finale reads final-altar-scene to close the altar chat, so it runs before the flag clears.
+    finale.handleDeath(p);
     // A death mid-scene (poison, say) ends the scene: its flag would otherwise refuse the next
     // unrelated chat's Escape, and its tabs and minimap would stay hidden.
     if (inDt2Scene(p)) {
@@ -4388,7 +4390,6 @@ module.exports = function registerDesertTreasureII(api) {
       temple.kasondeFight = null;
       api.emitCustomEvent("boss-hud:hide", { player: p });
     }
-    finale.handleDeath(p);
     if (stage(p) === S.FINALE && !p.getAttribute(FINAL_WIGHTS_COMPLETE)) {
       // Once the reveal's final dialogue action started the trial, deaths can
       // reset the fight without forcing the completed story scene to replay.
@@ -6714,23 +6715,16 @@ module.exports = function registerDesertTreasureII(api) {
     request.inside = [ScarArea, ScarMazeOneArea, ScarMazeTwoArea, ScarMazeThreeArea]
       .some(Scar => area instanceof Scar && !area.isDestroyed());
   }
-  function returnSucellusPrisonStash(request) {
-    const { player } = request;
-    if (!inChapter(player, "sucellus")) return;
-    const gear = player.getAttribute(SUCELLUS_PRISON_GEAR);
-    if (!gear) {
-      const inventory = player.getInventory();
-      inventory.setItems(inventory.getItems().map(item => item.getId() === I.RATIONS ? new Item(-1, 0) : item));
-      inventory.refreshItems();
-      request.restored = true;
-      return;
-    }
-    if (!Array.isArray(gear.inventory) || !Array.isArray(gear.equipment)) return;
+  /**
+   * Gives confiscated gear back around what the player now holds: saved items return to their old
+   * slots where free, worn items swap back with the displaced ones going to the bag, and anything
+   * that will not fit goes to the bank. Items in `takenBack` leave the bag. Moves nothing and
+   * returns null if the overflow cannot be banked; otherwise returns the banked overflow.
+   */
+  function returnStoredGear(player, gear, takenBack = new Set()) {
+    if (!Array.isArray(gear?.inventory) || !Array.isArray(gear?.equipment)) return null;
     const inventory = player.getInventory(), equipment = player.getEquipment();
-    // 1703 (205871): the chest takes the rations, the prison keys and the letter back, and the
-    // belongings return to the slots they were taken from.
-    const prisonOnly = new Set([I.RATIONS, I.PRISONERS_LETTER, I.SAPPHIRE_KEY_3, I.EMERALD_KEY_3, I.RUBY_KEY_3, I.DIAMOND_KEY]);
-    const bag = inventory.getItems().map(item => prisonOnly.has(item.getId()) ? new Item(-1, 0) : item.clone());
+    const bag = inventory.getItems().map(item => takenBack.has(item.getId()) ? new Item(-1, 0) : item.clone());
     const worn = equipment.getItems().map(item => item.clone());
     const overflow = [];
     const place = (items, item, stackable) => {
@@ -6759,21 +6753,21 @@ module.exports = function registerDesertTreasureII(api) {
     for (let slot = 0; slot < gear.equipment.length; slot++) {
       const [id, amount, meta] = gear.equipment[slot];
       if (id <= 0 || amount <= 0) continue;
-      if (slot >= worn.length) return;
+      if (slot >= worn.length) return null;
       recover(worn[slot]);
       worn[slot] = new Item(id, amount, meta);
     }
-    // Keep prison keys and notes in the bag; recover excess confiscated supplies to the bank.
+    // Keep what the player carries; send what will not fit to the bank.
     if (overflow.some(item => item.getMetaValue(Item.UNBANKABLE_META) === true)) {
       player.sendMessage("Make room in your inventory for belongings that cannot be banked. Nothing has been moved.");
-      return;
+      return null;
     }
     const bank = overflow.length ? player.getBank(0) : null;
     const bankItems = bank?.getItems().map(item => item.clone());
     for (const item of overflow) {
       if (!place(bankItems, item, true)) {
         player.sendMessage("Make room in your bank before recovering your belongings. Nothing has been moved.");
-        return;
+        return null;
       }
     }
     inventory.setItems(bag);
@@ -6781,6 +6775,24 @@ module.exports = function registerDesertTreasureII(api) {
     if (bank) { bank.setItems(bankItems); bank.refreshItems(); }
     inventory.refreshItems();
     equipment.refreshItems();
+    return overflow;
+  }
+  function returnSucellusPrisonStash(request) {
+    const { player } = request;
+    if (!inChapter(player, "sucellus")) return;
+    const gear = player.getAttribute(SUCELLUS_PRISON_GEAR);
+    if (!gear) {
+      const inventory = player.getInventory();
+      inventory.setItems(inventory.getItems().map(item => item.getId() === I.RATIONS ? new Item(-1, 0) : item));
+      inventory.refreshItems();
+      request.restored = true;
+      return;
+    }
+    // 1703 (205871): the chest takes the rations, the prison keys and the letter back, and the
+    // belongings return to the slots they were taken from.
+    const prisonOnly = new Set([I.RATIONS, I.PRISONERS_LETTER, I.SAPPHIRE_KEY_3, I.EMERALD_KEY_3, I.RUBY_KEY_3, I.DIAMOND_KEY]);
+    const overflow = returnStoredGear(player, gear, prisonOnly);
+    if (!overflow) return;
     player.setAttribute(SUCELLUS_PRISON_GEAR, null);
     request.restored = true;
     if (overflow.length) player.sendMessage("Your belongings have been recovered. Supplies that would not fit were sent to your bank.");
@@ -6823,18 +6835,19 @@ module.exports = function registerDesertTreasureII(api) {
     if (text === "If the player tries to search the bucket again:") return progress >= 4;
     return null;
   }
+  /**
+   * The cell's chest gives the gear back. A player who died and came back through the quarry portal
+   * may carry new gear, which stays: the stored gear goes around it, and the excess to the bank.
+   * Returns false, keeping the stored gear, when nothing could be moved.
+   */
   function restoreFinalCellGear(p, attribute = FINAL_CELL_GEAR) {
     const gear = p.getAttribute(attribute);
-    if (!gear?.inventory || !gear?.equipment) return;
-    const restore = (container, saved) => {
-      const items = saved.slice(0, container.capacity()).map(([id, amount, meta]) => new Item(Number(id), Number(amount), meta));
-      while (items.length < container.capacity()) items.push(new Item(-1, 0));
-      container.setItems(items);
-      container.refreshItems();
-    };
-    restore(p.getInventory(), gear.inventory);
-    restore(p.getEquipment(), gear.equipment);
+    if (!gear?.inventory || !gear?.equipment) return true;
+    const overflow = returnStoredGear(p, gear);
+    if (!overflow) return false;
     p.setAttribute(attribute, null);
+    if (overflow.length) p.sendMessage("Your belongings have been recovered. Supplies that would not fit were sent to your bank.");
+    return true;
   }
 
   /** Runs `action` after `ticks` game ticks while the player is still online. */

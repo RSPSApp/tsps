@@ -310,7 +310,8 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         sound(p, CHEST_SOUND, 10);
       }],
       [2, () => {
-        dt2.restoreFinalCellGear(p);
+        // Refused (bank full): the gear stays in the chest, and the chest can be searched again.
+        if (!dt2.restoreFinalCellGear(p)) return;
         p.setAttribute(A.FINAL_CELL_CHEST, true);
         syncVarbits(p);
         sender(p).sendObject?.(open);

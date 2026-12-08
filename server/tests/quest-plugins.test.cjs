@@ -8217,7 +8217,7 @@ test('Desert Treasure II enters the cache Ancient Vault and requires the four st
     const player = {
       getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
       getUsername: () => 'vault-test', getDisplayName: () => 'vault-test',
-      getPrivateArea: () => attrs.get('desert-treasure-ii:ancient-vault'),
+      getPrivateArea: () => (player.teleported ? null : attrs.get('desert-treasure-ii:ancient-vault')),
       getSpellbook: () => spellbook,
       getSkillManager: () => ({ getMaxLevel: () => 99 }),
       getPacketSender: () => sender, getInventory: () => new Proxy({}, { get: () => () => {} }),
@@ -8254,6 +8254,18 @@ test('Desert Treasure II enters the cache Ancient Vault and requires the four st
     assert.equal(guard.handled, false, 'Escape still closes a chat outside the vault');
     assert.equal(objectInteractions.find(h => h.name === 'handleObjectInteraction')(outerDoor), true);
     const ticks = (n) => { for (let i = 0; i < n; i++) base.core.TaskManager.process(); };
+    // A teleport that lands after the fade's 2-tick check (Paddewwa) leaves the copy: the scene stops
+    // there with the interface back, and the door plays it again rather than doing nothing.
+    const doorTile = player.location;
+    ticks(2);
+    player.teleported = true;
+    player.location = doorTile;
+    ticks(20);
+    assert.equal(queues.add.length, 0, 'no cutscene Smith follows a player who left');
+    assert.equal(varbits.get(542), 0, 'the side tabs and minimap come back');
+    assert.equal(player.__dt2VaultScenePlaying, false, 'the door is not left waiting on the stopped scene');
+    assert.equal(objectInteractions.find(h => h.name === 'handleObjectInteraction')(outerDoor), true);
+    player.teleported = false;
     ticks(2);
     const area = attrs.get('desert-treasure-ii:ancient-vault');
     assert.equal(area.width, 8);
@@ -8881,6 +8893,9 @@ test('Desert Treasure II last medallion route traps the player, requires solving
     tick(2);
     // A death before the fight (poison, say) leaves the quarry portal as the way back (Wiki: "If you die
     // or leave, you can return to the fight via a portal just south of the quarry"): the cell first.
+    // They come back geared from a bank: a whip in the bag and a helm worn where the stored pickaxe was.
+    inventoryItems[1] = new core.Item(4151, 1);
+    equipmentItems[0] = new core.Item(10828, 1);
     assert.equal(objectHooks[0]({ player: p, objectId: 49497, definition: { id: 48770 }, option: 'Use', location: { x: 3175, y: 2887, z: 0 } }), true);
     tick(3);
     assert.deepEqual([p.location.x, p.location.y], [3105, 9247], 'before the chest, the portal returns to the cell');
@@ -8891,6 +8906,9 @@ test('Desert Treasure II last medallion route traps the player, requires solving
     assert.equal(inventory.getAmount(995), 200, 'the chest restores the stored inventory');
     assert.equal(equipment.getAmount(1275), 1, 'the chest restores worn equipment');
     assert.equal(varbit(14283), 0);
+    assert.equal(inventory.getAmount(4151), 1, 'what the player brought through the portal is kept');
+    assert.equal(inventory.getAmount(10828), 1, 'the worn helm moves to the bag for the stored item in its slot');
+    assert.equal(inventoryItems[1].getId(), 4151, 'the brought item keeps its slot; the stored coins go around it');
     assert.deepEqual(sounds().slice(-3), [52, 51, 2582]);
     tick(2);
     assert.equal(objectHooks[0]({ player: p, objectId: 49497, definition: { id: 48770 }, option: 'Use', location: { x: 3175, y: 2887, z: 0 } }), true);
@@ -10063,9 +10081,10 @@ test('Desert Treasure II a death mid-scene ends the scene and its close guard', 
   require('../plugins/quests/quests/DesertTreasureII.Quest')(proxied);
   const attrs = new Map([['desert-treasure-ii:final-altar-scene', true]]);
   const varbits = new Map();
+  const resets = [];
   const p = {
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
-    getDialogueManager: () => ({ isActive: () => true }), __dt2BoardingScene: {}, __dt2KasondeScene: true,
+    getDialogueManager: () => ({ isActive: () => true, reset() { resets.push(true); } }), __dt2BoardingScene: {}, __dt2KasondeScene: true,
     getSpellbook: () => ({ getInterfaceId: () => 218 }), getInventory: () => ({ refreshItems() {} }), getEquipment: () => ({ refreshItems() {} }),
     getPacketSender() { const sender = new Proxy({}, { get: (_t, name) => name === 'sendVarbit' ? (id, value) => { varbits.set(id, value); return sender; } : () => sender }); return sender; },
   };
@@ -10074,6 +10093,7 @@ test('Desert Treasure II a death mid-scene ends the scene and its close guard', 
   assert.equal(p.__dt2BoardingScene, null);
   assert.equal(p.__dt2KasondeScene, false);
   assert.equal(varbits.get(542), 0, 'the cutscene interface is lifted');
+  assert.equal(resets.length >= 1, true, 'the altar chat closes, so continuing it after the respawn cannot start the fight');
   const event = { player: p, handled: false };
   handlers.custom.get('interface:close').forEach((h) => h(event));
   assert.equal(event.handled, false, 'the next unrelated chat closes normally');

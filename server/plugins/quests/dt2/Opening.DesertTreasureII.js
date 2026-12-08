@@ -86,6 +86,21 @@ module.exports = function createOpening(api, ctx) {
    * camera over the hall [725-727], the walk east [730-739], Smith following him in [742-746] with
    * his line, then a fade [750] to the vault with the player at 3937,9631 and dt2 4 [752-754].
    */
+  /**
+   * A teleport or death after the fade leaves the vault copy: stop the scene where the player is,
+   * restore the interface and camera, and let the door play it again.
+   */
+  function vaultSceneLeft(p, area, smith) {
+    if (p.getPrivateArea?.() === area && !area.isDestroyed?.()) return false;
+    if (smith?.isRegistered?.()) api.removeNpc(smith);
+    p.__dt2VaultScenePlaying = false;
+    p.getPacketSender().sendHideNpcOps?.(false);
+    setCutsceneInterface(p, false);
+    p.getPacketSender().sendCameraReset?.();
+    ghorrock.fadeIn(p);
+    return true;
+  }
+
   function playVaultScene(p) {
     if (p.__dt2VaultScenePlaying) return; // a second door click during the fade
     p.__dt2VaultScenePlaying = true;
@@ -108,16 +123,22 @@ module.exports = function createOpening(api, ctx) {
       p.getPacketSender().sendHideNpcOps?.(true);
       camera(p, area);
       ghorrock.fadeIn(p);
-      later(p, 2, () => p.getMovementQueue?.().addCheckpoint?.(area.tile(...VAULT_LANDING)));
+      later(p, 2, () => {
+        if (!vaultSceneLeft(p, area)) p.getMovementQueue?.().addCheckpoint?.(area.tile(...VAULT_LANDING));
+      });
       later(p, 15, () => {
+        if (vaultSceneLeft(p, area)) return;
         const smith = api.core.NPC.create(SMITH_CUTSCENE, area.tile(...VAULT_DOOR_TILE));
         smith.setOwner?.(p);
         smith.setOwnerOnly?.(true);
         smith.__skipDefaultRespawn = true;
         area.add(smith);
         api.core.World.getAddNPCQueue().push(smith);
-        later(p, 1, () => smith.getMovementQueue?.().addCheckpoint?.(area.tile(SMITH_TILE[0] - 1, SMITH_TILE[1], 1)));
+        later(p, 1, () => {
+          if (!vaultSceneLeft(p, area, smith)) smith.getMovementQueue?.().addCheckpoint?.(area.tile(SMITH_TILE[0] - 1, SMITH_TILE[1], 1));
+        });
         later(p, 4, () => {
+          if (vaultSceneLeft(p, area, smith)) return;
           const { DialogueChainBuilder, NpcDialogue, ActionDialogue } = api.core;
           p.getDialogueManager().startDialogues(new DialogueChainBuilder()
             .add(new NpcDialogue(0, SMITH_CUTSCENE, SMITH_LINE, undefined, SMITH_CHATHEAD_ANIM))
@@ -128,8 +149,10 @@ module.exports = function createOpening(api, ctx) {
   }
 
   function endVaultScene(p, area, smith) {
+    if (vaultSceneLeft(p, area, smith)) return;
     ghorrock.fadeOut(p);
     later(p, 2, () => {
+      if (vaultSceneLeft(p, area, smith)) return;
       if (smith?.isRegistered?.()) api.removeNpc(smith);
       p.setAttribute(VAULT_SCENE, false);
       p.__dt2VaultScenePlaying = false;

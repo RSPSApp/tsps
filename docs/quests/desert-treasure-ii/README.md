@@ -58,6 +58,11 @@ From 1703 and Quest Helper (`DesertTreasureII.java:518-521`). Ids are rev 241's.
 
 Newest first.
 
+- **fixed** (2026-12-07, review of #7496) A death before the Figure's fight is undone by the
+  quarry portal (Wiki): the cell until its chest is searched, then the altar (the cell is
+  inferred). The chest returns the stored gear around anything brought back through the portal,
+  as Ghorrock's chest does, with the excess banked. A death closes the altar chat, and a teleport
+  or death after the vault door's fade stops the vault scene with the interface back.
 - **fixed** (2026-12-07, review of #7496) A Temple key lost or not picked up comes back from the
   rocks (Wiki) instead of a second Vardorvis, and the hand-over to Kasonde is saved; the Ghorrock
   chest keys come with their step and need a free slot, and a lost one is in its chest until the

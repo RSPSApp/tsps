@@ -1,25 +1,82 @@
 ---
 quest: Horror from the Deep
 key: horror_from_the_deep
-status: in-progress
-tested:
+status: passed-with-issues
+tested: 2026-12-08
 tester: agent
-model:
-commit:
-cache: osrs-241_2026-10-20
-start:
-travel:
+model: claude-opus-5-5
+commit: dcf372c10c
+cache: osrs-242_2026-11-03
+start: fresh
+travel: travel_to
 ---
 
 # Horror from the Deep
 
-Bounded checkpoint of the gates, bridge and lighthouse entry only; the account is preserved at stage 1.
+A fresh account played the whole quest headless, from Larrissa to the mother's death, with the stage,
+rewards, repeat talks and a relog checked. The behaviour follows a local RSProx recording of a full run and
+the [Wiki](https://oldschool.runescape.wiki/w/Horror_from_the_Deep). Where they differ, the Wiki is kept.
+Two parts are not from the recording: the Rellekka bridge's fail chance, and the fall from the north
+basalt pair.
 
 ## Findings
 
+- **open** The broken bridge's fail chance before the repair (50% at level 1, none at 100) is ours.
+  Neither the recording nor the Wiki gives it.
+- **open** The north basalt pair (4552/4553) slips and washes the player back as the south pair (4556/4557)
+  does. The recording only shows the south pair failing.
+- **open** The stage 5 journal lines are written by us; the recording never opens the journal at stage 5.
+- **fixed** The lighthouse and cave are played in their cache copies, as the recording does. The doorway
+  crosses between the real lighthouse (2509,3636) and its copy (2445,4596). Larrissa inside sets stages 2
+  and 3. The torch repair puts the player back on the real top floor (stage 4). The mother's death leaves
+  the player in the real basement (2515,10001).
+- **fixed** The strange wall's far doors open one way, south to north for 4545 and north to south for
+  4546, with the open and close sounds 1626/1625. "This door cannot be opened from this side." otherwise.
+- **fixed** The wall's item prompt places the item only on "Yes". Study opens the metal-door close-up
+  (interface 142).
+- **fixed** The dagannoth (976, then 979) and the mother arrive with the recorded camera moves, sounds and
+  hint arrows. The mother's colours change 28 ticks after she appears, then every 30. The quest
+  dagannoths keep their target across the cave: before, the mother stood at her spawn and never attacked.
+- **fixed** The basalt rocks are five pairs with their own XP (2 on the rock jumps, none to the beach or
+  shore), the jump sound 2461, and the slip, tide and hit on failure.
+- **fixed** The Rellekka broken bridge dives (anim 1115) before the repair and may fail for 1-5 damage.
+  After the repair it is a walk with the balance sound 2451.
+- **fixed** The journal rows, the reward scroll title, and the XP order (Strength, Ranged, Magic) follow
+  the recording. The Lighthouse key is kept after unlocking the door, as recorded.
 - **fixed** Lighthouse entry fix merged after a bounded native checkpoint. [#1242](https://github.com/RSPSApp/tsps/pull/1242)
 
 ## Runs
+
+### 2026-12-08 · agent · claude-opus-5-5
+
+- **Start:** fresh account with all skills 99 and Alfred Grimhand's Barcrawl set complete. It was placed
+  beside Larrissa with `::tele` (the only teleport).
+- **Route:**
+  - Larrissa started the quest (stage 1).
+  - `travel_to` went over the basalt rocks (all five pairs) to Gunnjorn, who gave the key.
+  - The player used planks with nails and a hammer on both bridge ends. It crossed the half-built bridge
+    with the dive and walked back once the bridge was repaired.
+  - Back at Larrissa, the key line set stage 2. The doorway led into the copy, where Larrissa set stage 3.
+  - The player used swamp tar, molten glass and a tinderbox on the lighting mechanism (stage 4, now on the
+    real top floor).
+  - The player took the stairs down into the copy and the iron ladder into the cave. It placed the four
+    elemental runes, an arrow and a sword in the wall, went through 4545, took ladder 4485 and talked to
+    Jossik.
+  - The dagannoth was killed (stage 5). The player relogged, Jossik's talk summoned the mother, and she was
+    killed with each matching style. Spells of the wrong element and melee did no damage.
+- **Result:**
+  - Stage 10 (varbit 34).
+  - Rewards: 4,662.5 XP each in Strength, Ranged and Magic; the Rusty casket; the reward scroll
+    (interface 153).
+  - Repeat talks: Jossik's post-quest casket menu, and Larrissa's thanks outside.
+  - After a relog the quest stays finished.
+  - The far wall doors open one way, and the doorway is a plain pass-through after the quest.
+- **Also checked:**
+  - At Agility 35, the north basalt pair slipped: the player was hit for 5 and washed back to the beach.
+  - The unrepaired bridge failed 3 times in 8, for 3-5 damage each time.
+  - Larrissa's stage 4 talk inside the copy plays.
+- **Not checked:** death or logout during the mother fight with the scene running; ranged on the green form
+  (no bow was carried); the 30-tick timing against the client.
 
 ### date not recorded · agent · model not recorded
 

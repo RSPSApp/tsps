@@ -331,6 +331,8 @@ test("the editor links show only where the page is open on this machine, not on 
   // The server only ever sends http://localhost links for the flag asked for.
   assert.equal(localToolHref("https://evil.example/?edit=1", "edit", "localhost"), null);
   assert.equal(localToolHref("http://localhost:3000/?cache=1", "edit", "localhost"), null);
+  assert.equal(localToolHref("http://user:pw@localhost:3000/?cache=1", "cache", "localhost"), null);
+  assert.equal(localToolHref("http://localhost:3000/other?cache=1", "cache", "localhost"), null);
   assert.throws(() => localToolHref("not a url", "edit", "localhost"));
   // With neither link usable the whole Tools group is hidden, not just its links.
   assert.match(page, /document\.getElementById\("tool-group"\)\.hidden = !mapEditorShown && !cacheEditorShown && !pluginToolsShown;/);

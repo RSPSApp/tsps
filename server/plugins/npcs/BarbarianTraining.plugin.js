@@ -585,7 +585,7 @@ function notesTopic(player, talk) {
   if (lines.length < 2) { player.getPacketSender().sendInterfaceRemoval(); return; }
   play(player, talk.npcId, lines.slice(0, 2), () => {
     if (!hasNotes(player) && !player.getInventory().isFull()) player.getInventory().adds(core.ItemIdentifiers.MY_NOTES, 1);
-    play(player, talk.npcId, lines.slice(2), () => afterTopic(player, talk));
+    play(player, talk.npcId, lines.slice(2), () => opening(player, talk));
   });
 }
 
@@ -593,13 +593,14 @@ function spiritsTopic(player, talk) {
   if (!near(player, talk.npc)) { player.getPacketSender().sendInterfaceRemoval(); return; }
   const lines = topicLines(player, talk.npc, talk.npcId, "standard-dialogue", SPIRITS_ASK);
   if (!lines.length) { player.getPacketSender().sendInterfaceRemoval(); return; }
-  play(player, talk.npcId, lines, () => afterTopic(player, talk));
+  play(player, talk.npcId, lines, () => opening(player, talk));
 }
 
 function opening(player, talk) {
+  if (state(player).pyreShips < TASKED && !hastae.offered(player).length) { menu(player, talk); return; }
   const options = [[TOPIC.training, () => menu(player, talk)]];
-  if (hastae.offered(player).length > 0) options.push([Hastae.TEXT.top, () => hastae.topic(player, talk)]);
   if (!hasNotes(player) && !player.getInventory().isFull()) options.push([NOTES_ASK, () => notesTopic(player, talk)]);
+  if (hastae.offered(player).length > 0) options.push([Hastae.TEXT.top, () => hastae.topic(player, talk)]);
   options.push([SPIRITS_ASK, () => spiritsTopic(player, talk)], [TOPIC.leave, () => play(player, talk.npcId, [{ player: TOPIC.leave }])]);
   ask(player, options);
 }

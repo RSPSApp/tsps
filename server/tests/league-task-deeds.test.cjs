@@ -5339,7 +5339,7 @@ test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit 
   assert.ok(done(f, "prove-yourself-to-ponts"), f.messages.join(" | "));
 });
 
-test("Leagues IV: Dance in a graveyard counts beside a gravestone, not far from one (RSProx 237/1718 tick 600, Lumbridge graveyard)", async (t) => {
+test("Leagues IV: Dance in a graveyard counts beside a gravestone, not far from one (RSProx 227/1718 tick 600, Lumbridge graveyard)", async (t) => {
   core.RegionManager.loadMapFiles(3241, 3195);
   const f = pactsCharacter(t, [3241, 3195, 0], [1]);
   f.player.setAttribute("league:type", 4);
@@ -5565,4 +5565,152 @@ test('Raging kill: Barbarian Village task excludes Kourend and the Outpost', t =
   f.player.moveTo(new core.Location(3082, 3420, 0));
   ragingKill(t, f, 3055);
   assert.equal(done(f, 'kill-a-barbarian-in-the-barbarian-village'), true);
+});
+
+test("Leagues V: Dance in a graveyard counts beside a gravestone too (the shared deed, RSProx 227/1718 tick 600)", async (t) => {
+  core.RegionManager.loadMapFiles(3241, 3195);
+  const f = pactsCharacter(t, [3241, 3195, 0], [1]);
+  f.player.setAttribute("league:type", 5);
+  await emote(f, 0);
+  f.player.moveTo(new core.Location(3241, 3195, 0));
+  f.player.needsPlacement = false;
+  await emote(f, 12);
+  assert.ok(done(f, "dance-in-a-graveyard"), `danced among the graves: ${f.messages}`);
+});
+
+test("Leagues V: the needle and the Lumbridge to Champions' Guild canoe complete their tasks, other canoe trips do not", async (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const emit = (name, fields) => PM.emitCustomEvent(name, { player: f.player, ...fields });
+  emit("canoe:departed", { from: 1, to: 3 });
+  emit("canoe:departed", { from: 2, to: 1 });
+  assert.ok(!done(f, "take-a-canoe-to-champions-guild"), "another trip");
+  emit("canoe:departed", { from: 1, to: 2 });
+  assert.ok(done(f, "take-a-canoe-to-champions-guild"), `${f.messages}`);
+  emit("scenery-search:needle", {});
+  assert.ok(done(f, "find-the-needle"), `${f.messages}`);
+});
+
+test("Leagues V: Equip a Rat Bone Weapon takes the bone mace, shortbow or staff, not a bone club (Wiki: Rat bone weapons; RSProx 227/83 tick 20935)", async (t) => {
+  for (const [name, counts] of [["Bone mace", true], ["Bone shortbow", true], ["Bone staff", true], ["Bone club", false]]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", 5);
+    f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(item(name), 1));
+    PM.emitCustomEvent("equipment:changed", { player: f.player });
+    assert.equal(done(f, "equip-a-rat-bone-weapon"), counts, name);
+  }
+});
+
+test("Leagues V: Drink a beer in the Longhall counts a Beer drunk inside the hall, not outside it or another drink (RSProx 227/1723 tick 9478)", async (t) => {
+  core.RegionManager.loadMapFiles(3078, 3440);
+  const f = pactsCharacter(t, [3078, 3440, 0], [1, 2]);
+  f.player.setAttribute("league:type", 5);
+  const drink = (name) => PM.emitCustomEvent("potions:drunk", { player: f.player, itemId: 1917, name });
+  f.player.moveTo(new core.Location(3078, 3425, 0)); // the village square
+  f.player.needsPlacement = false;
+  drink("Beer");
+  assert.ok(!done(f, "drink-a-beer-in-the-longhall"), "outside the hall");
+  for (const [x, y] of [[3074, 3438], [3083, 3438], [3078, 3435], [3078, 3446]]) { // just outside each wall
+    f.player.moveTo(new core.Location(x, y, 0));
+    f.player.needsPlacement = false;
+    drink("Beer");
+    assert.ok(!done(f, "drink-a-beer-in-the-longhall"), `outside the wall at ${x},${y}`);
+  }
+  f.player.moveTo(new core.Location(3078, 3440, 0));
+  f.player.needsPlacement = false;
+  drink("Cider");
+  assert.ok(!done(f, "drink-a-beer-in-the-longhall"), "another drink");
+  drink("Beer");
+  assert.ok(done(f, "drink-a-beer-in-the-longhall"), `${f.messages}`);
+});
+
+test("Hat stand: a hat falls to the floor and completes Leagues V's Use a Hat Stand; a ram skull helm and other items do not (Wiki: Hat stand; RSProx 227/70 tick 2221)", async (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const inventory = f.player.getInventory();
+  const at = f.player.getLocation();
+  const onStand = (itemId) => {
+    const slot = inventory.getSlotForItemId(itemId);
+    const object = new core.GameObject(15463, at, 10, 0);
+    const event = { player: f.player, item: inventory.get(slot), itemId, itemSlot: slot, object, objectId: 15463, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
+    PM.emitItemOnObject(event);
+    return event.handled;
+  };
+  const dropped = [];
+  const boxes = [];
+  t.mock.method(f.player.getDialogueManager(), "startDialogues", (chain) => boxes.push(chain));
+  const dropMeta = [];
+  t.mock.method(core.ItemOnGroundManager, "registerLocation", (_owner, floorItem) => { dropped.push(floorItem.getId()); dropMeta.push(floorItem.getMeta()); });
+  inventory.adds(item("Bronze med helm"), 1);
+  inventory.get(inventory.getSlotForItemId(item("Bronze med helm"))).setMetaValue("crystal-armour", { charges: 7 });
+  inventory.adds(item("Ram skull helm"), 1);
+  inventory.adds(item("Bronze dagger"), 1);
+  for (const name of ["Ram skull helm", "Bronze dagger"]) {
+    assert.ok(onStand(item(name)), name);
+    assert.equal(inventory.getAmount(item(name)), 1, `${name} stays`);
+  }
+  assert.ok(f.messages.includes("That is too valuable to use here. What if it fell off?"), f.messages.join("|"));
+  assert.ok(f.messages.includes("You can't put that on a hatstand."), f.messages.join("|"));
+  assert.ok(!done(f, "use-a-hat-stand"));
+  inventory.adds(19699, 1); // a Hornwood helm: a Destroy option, so it stays
+  assert.ok(onStand(19699));
+  for (let i = 0; i < 4; i++) core.TaskManager.process();
+  assert.equal(inventory.getAmount(19699), 1, "a Destroy hat stays");
+  assert.ok(f.messages.includes("It'll probably fall off if you do that."), f.messages.join("|"));
+  assert.ok(!done(f, "use-a-hat-stand"), "a refused hat does not count");
+  inventory.adds(6886, 1); // an energised progress hat: Destroy, but the Wiki's exception
+  assert.ok(onStand(item("Bronze med helm")));
+  assert.ok(onStand(6886), "a second use while one runs is refused");
+  assert.equal(inventory.getAmount(6886), 1, "the second hat stays");
+  assert.equal(inventory.getAmount(item("Bronze med helm")), 1, "the hat is still there on the click's tick");
+  assert.ok(!done(f, "use-a-hat-stand"), "the task comes after the fall");
+  for (let i = 0; i < 4; i++) core.TaskManager.process();
+  assert.equal(inventory.getAmount(item("Bronze med helm")), 0, "the hat left the pack");
+  assert.deepEqual(dropped, [item("Bronze med helm")], "and fell to the floor");
+  assert.deepEqual(dropMeta[0], { "crystal-armour": { charges: 7 } }, "with its charges and other metadata");
+  assert.equal(boxes.length, 1, "only the fall opens a box; the refusals are game messages");
+  assert.ok(!f.messages.includes("Oops - it fell off the hatstand!"), "no separate game message: the box is the chat line");
+  assert.ok(done(f, "use-a-hat-stand"), f.messages.join("|"));
+  assert.ok(onStand(6886));
+  for (let i = 0; i < 4; i++) core.TaskManager.process();
+  assert.equal(inventory.getAmount(6886), 0, "the energised progress hat falls too");
+  inventory.adds(6887, 1);
+  assert.ok(onStand(6887));
+  core.TaskManager.cancelTasks(f.player); // logout: Player.onLogout's sweep
+  for (let i = 0; i < 4; i++) core.TaskManager.process();
+  assert.equal(inventory.getAmount(6887), 1, "a use cut short by logout takes nothing");
+});
+
+test("Hat stand: a logout after the hat has fallen keeps the task; one before the fall takes nothing", async (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const inventory = f.player.getInventory();
+  const at = f.player.getLocation();
+  const use = (itemId) => PM.emitItemOnObject({ player: f.player, item: inventory.get(inventory.getSlotForItemId(itemId)), itemId, itemSlot: inventory.getSlotForItemId(itemId), object: new core.GameObject(15463, at, 10, 0), objectId: 15463, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false });
+  t.mock.method(core.ItemOnGroundManager, "registerLocation", () => {});
+  inventory.adds(6887, 1);
+  use(6887);
+  core.TaskManager.cancelTasks(f.player); // logout before the fall
+  for (let i = 0; i < 4; i++) core.TaskManager.process();
+  assert.equal(inventory.getAmount(6887), 1);
+  assert.ok(!done(f, "use-a-hat-stand"));
+  use(6887);
+  core.TaskManager.process(); // the fall
+  core.TaskManager.cancelTasks(f.player); // Player.onLogout's sweep, before the save
+  assert.equal(inventory.getAmount(6887), 0, "the hat fell");
+  assert.ok(done(f, "use-a-hat-stand"), "and the task is kept");
+});
+
+test("Trailblazer 2020: Take the Advanced Shortcut to the Cosmic Altar through the real Zanaris jutting wall (the deed Trailblazer Reloaded maps by its name)", async (t) => {
+  core.RegionManager.loadMapFiles(2409, 4401);
+  const f = pactsCharacter(t, [2409, 4400, 0], [1, 3]);
+  f.player.setAttribute("league:type", 2);
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevel(core.Skill.AGILITY, 99);
+  skills.setCurrentLevel(core.Skill.AGILITY, 99);
+  f.player.moveTo(new core.Location(2409, 4400, 0));
+  f.player.needsPlacement = false;
+  await send(f, { type: "object_option", id: 17002, x: 2409, y: 4401, action: "Squeeze-past" }, 16);
+  assert.notEqual(f.player.getLocation().getY(), 4400, `the wall was crossed: ${f.messages}`);
+  assert.ok(done(f, "take-the-advanced-shortcut-to-the-cosmic-altar"), `${f.messages}`);
 });

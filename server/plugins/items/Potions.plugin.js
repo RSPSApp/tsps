@@ -2222,7 +2222,7 @@ function processOverload(player) {
   player.setAttribute(ATTR_OVERLOAD_STATE, state);
 }
 
-function handlePotionDrink(player, itemId, slot) {
+function handlePotionDrink(player, itemId, slot, preserveInterface = false) {
   const entry = POTION_BY_ITEM_ID.get(itemId);
   if (!entry || !player) {
     return false;
@@ -2260,7 +2260,7 @@ function handlePotionDrink(player, itemId, slot) {
   timers.extendOrRegister(TimerKey.POTION, 3);
   if (entry.potion.eatingDelay) timers.extendOrRegister(TimerKey.FOOD, 3);
 
-  player.getPacketSender().sendInterfaceRemoval();
+  if (!preserveInterface) player.getPacketSender().sendInterfaceRemoval();
   player.performAnimation(entry.potion.drink?.animation ? new Animation(entry.potion.drink.animation) : DRINK_ANIMATION);
   Sounds.sendSound(player, Sound.DRINK);
 
@@ -2672,6 +2672,16 @@ function dosesOf(itemId) {
   return match ? Number(match[1]) : 0;
 }
 
+/** Apply an existing potion's gameplay effect without consuming a dose or counting a sip.
+ * Drinks and environmental rewards use the same restoration/immunity rules as potion items. */
+function applyContentEffect(request) {
+  if (!request.player || typeof request.name !== "string" || request.applied) return;
+  const potion = REGISTERED_POTIONS.find(p => p.name === request.name);
+  if (!potion || typeof potion.effect !== "function") return;
+  potion.effect(request.player);
+  request.applied = true;
+}
+
 module.exports = {
   name: "Potions",
   drinkLine,
@@ -2716,6 +2726,7 @@ module.exports = {
     api.registerRunEnergyDrainModifier(staminaDrainModifier);
     api.registerRunEnergyStatusModifier(staminaStatus);
     api.onCustomEvent("potions:apply-stamina", applyStaminaRequest);
+    api.onCustomEvent("potions:apply-effect", applyContentEffect);
     api.onCustomEvent("potions:dose-family", answerDoseFamily);
     api.onCustomEvent("potions:register-copy", registerCopy);
     api.onCustomEvent("potions:register", registerContentPotion);
@@ -2744,8 +2755,8 @@ module.exports = {
     api.onItemAction(drinkFromLaterOp);
     api.onItemAction(emptyVessel);
     api.onItemFirstAction((event) => {
-      const { player, itemId, slot } = event;
-      return handlePotionDrink(player, itemId, slot);
+      const { player, itemId, slot, preserveInterface } = event;
+      return handlePotionDrink(player, itemId, slot, preserveInterface);
     });
     api.onInterfaceActionButton(componentIds(api, HEALTH_ORB_CURE_COMPONENTS), cureFromHealthOrb);
     api.onCustomEvent("skills:current-level-changed", noteDivineDrain);

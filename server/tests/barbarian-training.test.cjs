@@ -134,9 +134,10 @@ function talk(who) {
   return greeting;
 }
 
-/** The greeting's top menu, then "Let's talk about my training." */
+/** Early training goes straight to topics; the later top menu has a training choice. */
 function topicsOf(who) {
-  return pick(who, talk(who), T.TOPIC.training);
+  const shown = talk(who);
+  return shown.options.includes(T.TOPIC.training) ? pick(who, shown, T.TOPIC.training) : shown;
 }
 
 function use(who, used, usedWith) {
@@ -172,8 +173,6 @@ test("each topic's lines come from the Barbarian Training transcript, its player
 test("Otto teaches rod fishing first; the bed gives the rod and a leaping fish completes it", () => {
   const who = player();
   let shown = talk(who);
-  assert.deepEqual(shown.options, [T.TOPIC.training, NOTES, SPIRITS, T.TOPIC.leave]);
-  shown = pick(who, shown, T.TOPIC.training);
   assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.rod, T.TOPIC.farming, T.TOPIC.leave]);
   shown = pick(who, shown, T.TOPIC.rod);
   assert.ok(shown.said.includes("Certainly. Take the rod from under my bed and fish in the lake. When you have caught a few fish, I am sure you will be ready to talk more with me."));
@@ -443,22 +442,30 @@ test("no menu of Otto's has more than five options", () => {
   const within = (options, label) => assert.ok(options.length <= 5 && options.length > 0, `${label}: ${JSON.stringify(options)}`);
   const newbie = player();
   const fresh = talk(newbie);
-  within(fresh.options, "top");
-  assert.deepEqual(fresh.options, [T.TOPIC.training, NOTES, SPIRITS, T.TOPIC.leave]);
-  within(pick(newbie, fresh, T.TOPIC.training).options, "training");
+  within(fresh.options, "early training");
+  assert.deepEqual(fresh.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.rod, T.TOPIC.farming, T.TOPIC.leave]);
+  const trained = player();
+  T.setStage(trained, "pyreShips", 1);
+  const later = talk(trained);
+  assert.deepEqual(later.options, [T.TOPIC.training, NOTES, SPIRITS, T.TOPIC.leave]);
+  within(pick(trained, later, T.TOPIC.training).options, "training");
 
-  const holding = talk(player([core.ItemIdentifiers.MY_NOTES]));
+  const withNotes = player([core.ItemIdentifiers.MY_NOTES]);
+  T.setStage(withNotes, "pyreShips", 1);
+  const holding = talk(withNotes);
   within(holding.options, "notes already held");
   assert.ok(!holding.options.includes(NOTES));
 
-  const full = talk(player(Array(28).fill("coins")));
+  const noSpace = player(Array(28).fill("coins"));
+  T.setStage(noSpace, "pyreShips", 1);
+  const full = talk(noSpace);
   within(full.options, "full inventory");
   assert.ok(!full.options.includes(NOTES));
 
   const hasta = player([core.ItemIdentifiers.BROKEN_DRAGON_HASTA]);
   const services = talk(hasta);
   within(services.options, "hastae offered");
-  assert.deepEqual(services.options, [T.TOPIC.training, "Can you help me with hastae?", NOTES, SPIRITS, T.TOPIC.leave]);
+  assert.deepEqual(services.options, [T.TOPIC.training, NOTES, "Can you help me with hastae?", SPIRITS, T.TOPIC.leave]);
   within(pick(hasta, services, "Can you help me with hastae?").options, "hastae services");
 
   const talkTo = { npc: otto, npcId: core.NpcIdentifiers.OTTO_GODBLESSED, event: {} };

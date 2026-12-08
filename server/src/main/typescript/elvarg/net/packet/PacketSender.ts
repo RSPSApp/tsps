@@ -1689,6 +1689,11 @@ export class PacketSender {
     return this.subInterfaceTargets.has(WORLD_MAP_GROUP_ID);
   }
 
+  /** Every group mounted as a sub-interface right now, with where and how (read-only copies). */
+  getOpenSubInterfaces(): SubInterfaceMount[] {
+    return [...this.subInterfaceTargets.values()];
+  }
+
   /** Whether `groupId` is mounted as a sub-interface (modal or overlay) right now. */
   isSubInterfaceOpen(groupId: number): boolean {
     return this.subInterfaceTargets.has(groupId);

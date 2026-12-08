@@ -1,0 +1,354 @@
+"use strict";
+
+// What a player's client has been told, recorded on the server for the player SDK (and the agent
+// MCP, which reads the same record). Every PacketSender method is listed in SENDER_METHODS as
+// mirrored into state, logged as an event, or not client output; tests/player-sdk-coverage
+// fails when PacketSender gains a method that is not listed. Recording starts the first time a
+// player is tracked, so players nobody drives pay nothing.
+
+const MAX_MESSAGES = 100;
+const MAX_CHAT = 500;
+const MAX_EVENTS = 200;
+const MAX_VISUALS = 64;
+
+/**
+ * Every PacketSender method, classified:
+ * - "state": kept in the mirror (varbits, interfaces, prompts, ...), readable at any time;
+ * - "event": appended to the event log (`sdk.getClientEvents()`), newest last;
+ * - "query": reads the sender's own state, nothing goes to the client;
+ * - "presentation": camera, sound and music only, which change nothing a player acts on.
+ */
+const SENDER_METHODS = Object.freeze({
+  // State.
+  sendVarbit: "state", sendConfig: "state", sendVarpLong: "state", replayVarps: "state",
+  sendInterface: "state", sendSubInterface: "state", mountSubInterface: "state",
+  closeSubInterface: "state", closeSubInterfaceMount: "state", sendInterfaceRemoval: "state",
+  closeInterface: "state", closeInterruptibleInterfaces: "state", closeChatboxFor: "state",
+  sendChatboxInterface: "state", sendRootInterface: "state", sendSidebarInterface: "state",
+  sendTabInterface: "state", sendWalkableInterface: "state", sendMagicTabInterface: "state",
+  sendConfiguredInterface: "state", sendInterfaceSet: "state",
+  sendString: "state", clearInterfaceText: "state", sendInterfaceDisplayState: "state",
+  sendInterfaceItems: "state", sendItemContainer: "state", sendItemOnInterface: "state",
+  sendItemOnInterfaces: "state", clearItemOnInterface: "state", sendInventory: "state",
+  sendInventorySlot: "state", sendInventoryStopTransmit: "state", sendBankSnapshot: "state",
+  sendMessage: "state", sendTypedMessage: "state", sendPublicChat: "state",
+  sendPrivateMessage: "state", sendRequestMessage: "state", sendSpecialMessage: "state",
+  sendEnterAmountPrompt: "state", sendEnterInputPrompt: "state", abortInputPrompt: "state",
+  sendCreationMenu: "state", closeCreationMenu: "state",
+  sendPositionalHint: "state", sendEntityHint: "state", sendPlayerHint: "state",
+  sendWorldEntityHint: "state", clearHintArrow: "state", sendEntityHintRemoval: "state",
+  sendGraphic: "state", sendGlobalGraphic: "state", sendProjectile: "state",
+  sendInteractionMode: "state", sendResetInteractionMode: "state",
+  sendPlayerOption: "state", sendInteractionOption: "state", sendHideNpcOps: "state",
+  sendHideObjOps: "state", sendMultiIcon: "state", sendRunEnergy: "state", sendRunStatus: "state",
+  sendSpecialAttackState: "state", updateSpecialAttackOrb: "state", sendQuickPrayersState: "state",
+  sendTab: "state", sendDestination: "state", sendChatOptions: "state",
+  // Events: told to the client once, kept in order.
+  alterGroundItem: "event", createGroundItem: "event", deleteGroundItem: "event", sendGroundItems: "event",
+  sendObject: "event", sendObjectRemoval: "event", sendObjectAnimation: "event", sendObjectMerge: "event",
+  sendNpcAnimationSpecific: "event", sendNpcHeadIconSpecific: "event", sendNpcSpotAnimationSpecific: "event",
+  sendNpcHeadOnInterface: "event", sendPlayerHeadOnInterface: "event",
+  sendInterfaceActions: "event", sendInterfaceAngle: "event", sendInterfaceAnimation: "event",
+  sendInterfaceColour: "event", sendInterfaceComponentMoval: "event", sendInterfaceFlags: "event",
+  sendInterfaceFlagsRange: "event", sendInterfaceModel: "event", sendInterfacePosition: "event",
+  sendInterfaceRawModel: "event", sendInterfaceRotateSpeed: "event", sendInterfaceScript: "event",
+  sendClientScript: "event", sendContentData: "event", sendGameframeTabSetup: "event",
+  sendCollectionLogSnapshot: "event", sendSkillsSnapshot: "event", sendSkill: "event",
+  sendTotalExp: "event", sendExpDrop: "event", sendAttackTimer: "event", sendEffectTimer: "event",
+  sendFriend: "event", sendFriendStatus: "event", sendDeleteFriend: "event", sendAddIgnore: "event",
+  sendDeleteIgnore: "event", sendShowClanChatOptions: "event", sendToggle: "event",
+  sendWorldMapPosition: "event", toggleWorldMap: "event", closeWorldMap: "event", worldMapLocation: "event",
+  sendEnableNoclip: "event", sendSystemUpdate: "event", sendLogout: "event", sendExit: "event",
+  sendURL: "event", sendUrlOpen: "event", holdBusyModal: "event", setBusyModal: "event",
+  // Reads of the sender's own state.
+  constructor: "query", getCameraState: "query", getChatboxGroupId: "query", getChatboxOwner: "query",
+  getInterruptibleInterfaceOpens: "query", getSubInterfaceAt: "query", getVarbit: "query", getVarp: "query",
+  getWorldMapPosition: "query", hasInputPrompt: "query", hasInterruptibleInterface: "query",
+  hasModalInterface: "query", isBusyModal: "query", isChatboxInterface: "query", isChatboxPauseOff: "query",
+  isSubInterfaceOpen: "query", isWorldMapOpen: "query", getOpenSubInterfaces: "query",
+  // Presentation only.
+  restoreCameraState: "presentation", sendAreaSound: "presentation", sendCameraLookAt: "presentation",
+  sendCameraMoveArc: "presentation", sendCameraMoveTo: "presentation", sendCameraReset: "presentation",
+  sendCameraRotateBy: "presentation", sendCameraRotateToCoordinate: "presentation",
+  sendCameraShake: "presentation", sendCameraSkybox: "presentation", sendCameraTarget: "presentation",
+  sendCameraTranslate: "presentation", sendCameraUnlock: "presentation", sendJingle: "presentation",
+  sendSong: "presentation", sendSound: "presentation", sendSoundEffect: "presentation",
+});
+
+// Methods recorded in the event log as well as the state they update, so order is kept.
+const ALSO_LOGGED = new Set([
+  "sendInterface", "sendSubInterface", "mountSubInterface", "closeSubInterface", "sendInterfaceRemoval",
+  "sendChatboxInterface", "sendEnterAmountPrompt", "sendEnterInputPrompt", "abortInputPrompt",
+  "sendCreationMenu", "closeCreationMenu", "sendPositionalHint", "sendEntityHint", "sendPlayerHint",
+  "sendWorldEntityHint", "clearHintArrow", "sendProjectile", "sendGraphic", "sendGlobalGraphic",
+]);
+
+const tracked = new WeakMap();
+const npcAnimations = new WeakMap();
+
+const emptyClientLog = () => ({ varbits: {}, varps: {}, interfaces: [], graphics: [], interactionModes: [] });
+
+/** A plain, size-bounded copy of one argument for the event log; never keeps game objects alive. */
+function describe(value, depth = 0, maxDepth = 2) {
+  if (value == null || typeof value === "number" || typeof value === "boolean") return value;
+  if (typeof value === "string") return value.length > 300 ? `${value.slice(0, 300)}…` : value;
+  if (typeof value === "bigint") return Number(value);
+  if (typeof value === "function") return undefined;
+  if (ArrayBuffer.isView(value)) return { bytes: value.byteLength };
+  if (typeof value.getX === "function" && typeof value.getY === "function") {
+    return { x: value.getX(), y: value.getY(), z: value.getZ?.() ?? 0 };
+  }
+  if (typeof value.getIndex === "function") {
+    const at = value.getLocation?.();
+    return { index: value.getIndex(), name: value.getUsername?.() ?? value.getDefinition?.()?.getName?.() ?? null,
+      ...(at ? { x: at.getX(), y: at.getY(), z: at.getZ() } : {}) };
+  }
+  if (typeof value.getId === "function") return { id: value.getId(), ...(value.getAmount ? { amount: value.getAmount() } : {}) };
+  if (depth >= maxDepth) return "[object]";
+  const wide = maxDepth > 2;
+  if (Array.isArray(value)) return value.slice(0, wide ? 500 : 64).map((entry) => describe(entry, depth + 1, maxDepth));
+  const out = {};
+  for (const [key, entry] of Object.entries(value).slice(0, wide ? 200 : 24)) {
+    const described = describe(entry, depth + 1, maxDepth);
+    if (described !== undefined) out[key] = described;
+  }
+  return out;
+}
+
+function push(list, entry, max) {
+  list.push(entry);
+  if (list.length > max) list.splice(0, list.length - max);
+}
+
+/** NPC animation and overhead text as the client last saw them, recorded per NPC on first look. */
+function lastNpcAnimation(npc, World) {
+  let animation = npcAnimations.get(npc);
+  if (!animation) {
+    animation = { id: npc.getAnimation?.()?.getId?.() ?? null, tick: World.getProcessCycle(), chat: npc.forcedChat ?? null, chatTick: World.getProcessCycle() };
+    npcAnimations.set(npc, animation);
+    const perform = npc.performAnimation?.bind(npc);
+    if (perform) npc.performAnimation = (next) => {
+      animation.id = next?.getId?.() ?? null;
+      animation.tick = World.getProcessCycle();
+      return perform(next);
+    };
+    const chat = npc.forceChat?.bind(npc);
+    if (chat) npc.forceChat = (text) => {
+      animation.chat = text;
+      animation.chatTick = World.getProcessCycle();
+      return chat(text);
+    };
+  }
+  return animation;
+}
+
+function newState() {
+  return {
+    // The agent MCP's per-call views: emptied by takeMessages / takeClient.
+    messages: [], client: emptyClientLog(),
+    animatedAt: -Infinity,
+    // The SDK's mirror.
+    chat: [], chatSeen: 0, chatSerial: 0,
+    events: [], eventSerial: 0,
+    inventories: new Map(), widgetItems: new Map(), hidden: new Map(),
+    prompt: null, creationMenu: null, hint: null,
+    graphics: [], projectiles: [],
+    playerOptions: new Map(), interactionMode: null, multi: 0, specialActive: false,
+    quickPrayers: false, tab: null, destination: null, chatModes: null, running: null,
+    rejectedOps: 0,
+  };
+}
+
+/**
+ * Records what the client of `player` is told from now on. Returns the record; the client still
+ * receives everything. Safe to call again: a player is wrapped once.
+ */
+function track(player, World) {
+  let state = tracked.get(player);
+  if (state) return state;
+  state = newState();
+  tracked.set(player, state);
+  const sender = player.getPacketSender();
+  const tick = () => World.getProcessCycle?.() ?? 0;
+  const chat = (entry) => {
+    state.chatSerial += 1;
+    push(state.chat, { serial: state.chatSerial, tick: tick(), ...entry }, MAX_CHAT);
+  };
+  const event = (method, args) => {
+    state.eventSerial += 1;
+    push(state.events, { serial: state.eventSerial, tick: tick(), method, args: args.map((arg) => describe(arg)) }, MAX_EVENTS);
+  };
+  // `record` updates the mirror before the real method runs.
+  const records = {
+    sendMessage: (message) => {
+      push(state.messages, String(message), MAX_MESSAGES);
+      chat({ type: "game", from: null, text: String(message) });
+    },
+    // Messages on another chat channel (spam, an NPC's line) are game messages too.
+    sendTypedMessage: (chatType, message, from) => {
+      push(state.messages, String(message), MAX_MESSAGES);
+      chat({ type: "typed", chatType, from: from || null, text: String(message) });
+    },
+    sendPublicChat: (message, from, playerId) => chat({ type: "public", from, fromIndex: playerId, text: String(message) }),
+    sendPrivateMessage: (target, message, size) => {
+      const text = player.getPacketSender && core.Misc
+        ? core.Misc.ucFirst(core.Misc.textUnpack(Array.from(message), size).toLowerCase()) : "";
+      chat({ type: "private", from: target?.getDisplayName?.() ?? target?.getUsername?.() ?? null, text });
+    },
+    sendRequestMessage: (chatType, message, from, fromIndex) => chat({ type: "request", chatType, from, fromIndex, text: String(message) }),
+    sendSpecialMessage: (...args) => chat({ type: "special", from: null, text: String(args.find((arg) => typeof arg === "string") ?? "") }),
+    sendVarbit: (id, value) => { state.client.varbits[id] = value; },
+    sendConfig: (id, value) => { state.client.varps[id] = value; },
+    sendVarpLong: (id, value) => { state.client.varps[id] = Number(value); },
+    sendInterface: (id) => state.client.interfaces.push(`open ${id}`),
+    sendInterfaceRemoval: () => state.client.interfaces.push("close main"),
+    closeSubInterface: (target) => {
+      state.client.interfaces.push(`close ${target >>> 16}:${target & 0xffff}`);
+      clearWidgetsOf(state, sender, target);
+    },
+    sendInterfaceDisplayState: (uid, hide) => {
+      state.hidden.set(uid, hide === true);
+      state.client.interfaces.push(`${hide ? "hide" : "show"} ${uid >>> 16}:${uid & 0xffff}`);
+    },
+    sendInteractionMode: (world, tileMode, entity) => {
+      state.interactionMode = { world, tile: tileMode, entity };
+      state.client.interactionModes.push(`set ${world} tile=${tileMode} entity=${entity}`);
+    },
+    sendResetInteractionMode: (world) => {
+      state.interactionMode = null;
+      state.client.interactionModes.push(`reset ${world}`);
+    },
+    // The flashing hint arrow (an Agility arena's marked pillar), and its removal.
+    sendPositionalHint: (at) => {
+      if (at?.getX) {
+        state.client.hint = { x: at.getX(), y: at.getY() };
+        state.hint = { kind: "tile", x: at.getX(), y: at.getY(), z: at.getZ?.() ?? 0 };
+      }
+    },
+    sendEntityHint: (mobile) => { state.hint = { kind: mobile?.isPlayer?.() ? "player" : "npc", index: mobile?.getIndex?.() ?? -1 }; },
+    sendPlayerHint: (other) => { state.hint = { kind: "player", index: other?.getIndex?.() ?? -1 }; },
+    sendWorldEntityHint: (index) => { state.hint = { kind: "world-entity", index }; },
+    clearHintArrow: () => { state.client.hint = { cleared: true }; state.hint = null; },
+    sendEntityHintRemoval: () => { state.hint = null; },
+    sendGraphic: (graphic, at) => {
+      // PacketSender.sendGraphic reads `graphic.id`, so plain `{ id, delay, height }` objects are valid.
+      const entry = { id: graphic?.getId?.() ?? graphic?.id, x: at.getX(), y: at.getY(), z: at.getZ() };
+      push(state.client.graphics, entry, MAX_MESSAGES);
+      push(state.graphics, { ...entry, tick: tick() }, MAX_VISUALS);
+    },
+    sendGlobalGraphic: (graphic, at) => push(state.graphics, {
+      id: graphic?.getId?.() ?? graphic?.id, x: at.getX(), y: at.getY(), z: at.getZ(), tick: tick(),
+    }, MAX_VISUALS),
+    sendProjectile: (start, end, offset, speed, projectileId, startHeight, endHeight, lockon) => push(state.projectiles, {
+      id: projectileId, from: describe(start), to: describe(end), speed, startHeight, endHeight,
+      target: describe(lockon), tick: tick(),
+    }, MAX_VISUALS),
+    sendEnterAmountPrompt: (title) => { state.prompt = { kind: "amount", title }; },
+    sendEnterInputPrompt: (title) => { state.prompt = { kind: "text", title }; },
+    abortInputPrompt: () => { state.prompt = null; },
+    sendCreationMenu: (menu) => { state.creationMenu = describe(menu); },
+    closeCreationMenu: () => { state.creationMenu = null; },
+    sendInventory: (inventoryId, capacity, items, ownerGroupId) => {
+      state.inventories.set(inventoryId, {
+        inventoryId, ownerGroupId: ownerGroupId ?? null,
+        items: Array.from({ length: capacity }, (_, slot) => {
+          const item = items?.[slot];
+          return item && item.id >= 0 && item.amount > 0 ? { slot, id: item.id, amount: item.amount } : null;
+        }).filter(Boolean),
+      });
+    },
+    sendInventoryStopTransmit: (inventoryId) => state.inventories.delete(inventoryId),
+    sendItemOnInterface: (frame, item, slot, amount) => state.widgetItems.set(frame, [{ slot, id: item, amount }]),
+    sendItemOnInterfaces: (widget, item, amount) => state.widgetItems.set(widget, [{ slot: 0, id: item, amount }]),
+    clearItemOnInterface: (widget) => state.widgetItems.delete(widget),
+    sendInterfaceItems: (widget, items) => state.widgetItems.set(widget, itemList(items)),
+    sendItemContainer: (containerOrWidget, widget) => {
+      if (typeof containerOrWidget === "number") return;
+      state.widgetItems.set(widget, itemList(containerOrWidget?.getItems?.() ?? []));
+    },
+    sendPlayerOption: (slot, option) => state.playerOptions.set(slot, option),
+    sendMultiIcon: (value) => { state.multi = value; },
+    sendSpecialAttackState: (active) => { state.specialActive = active === true; },
+    sendQuickPrayersState: (active) => { state.quickPrayers = active === true; },
+    sendTab: (id) => { state.tab = id; },
+    sendDestination: (x, y) => { state.destination = { x, y }; },
+    sendChatOptions: (publicChat, privateChat, tradeChat) => { state.chatModes = { publicChat, privateChat, tradeChat }; },
+  };
+  // Only sendSubInterface delegates immediately to mount; sendInterface first emits player callbacks.
+  const legacyMountCalls = [];
+  records.sendSubInterface = () => {};
+  records.mountSubInterface = (target, group, type = 1) => {
+    const legacy = legacyMountCalls.at(-1);
+    if (legacy?.pending) legacy.pending = false;
+    else if (target === ((161 << 16) | 16) && type === 0) state.client.interfaces.push(`open ${group}`);
+    state.client.interfaces.push(`open ${group} on ${target >>> 16}:${target & 0xffff}`);
+  };
+
+  for (const [method, kind] of Object.entries(SENDER_METHODS)) {
+    if (kind === "query" || kind === "presentation") continue;
+    const original = sender[method]?.bind(sender);
+    if (typeof original !== "function") continue;
+    const record = records[method];
+    const logged = kind === "event" || ALSO_LOGGED.has(method);
+    const legacyMount = method === "sendSubInterface";
+    sender[method] = (...args) => {
+      if (legacyMount) legacyMountCalls.push({ pending: true });
+      try {
+        record?.(...args);
+        while (state.client.interfaces.length > MAX_MESSAGES) state.client.interfaces.shift();
+        if (state.client.interactionModes.length > MAX_MESSAGES) state.client.interactionModes.shift();
+        if (logged) event(method, args);
+        return original(...args);
+      } finally {
+        if (legacyMount) legacyMountCalls.pop();
+      }
+    };
+  }
+  const animate = player.performAnimation?.bind(player);
+  if (animate) {
+    player.performAnimation = (animation) => {
+      if (animation) state.animatedAt = tick();
+      return animate(animation);
+    };
+  }
+  return state;
+}
+
+// The core API, for the private-message text decode; set by PlayerSdk.plugin.js at register.
+let core = null;
+function setCore(value) { core = value; }
+
+function itemList(items) {
+  return Array.from(items ?? []).map((item, slot) => {
+    const id = typeof item?.getId === "function" ? item.getId() : item?.id;
+    const amount = typeof item?.getAmount === "function" ? item.getAmount() : item?.amount;
+    return id >= 0 && amount > 0 ? { slot, id, amount } : null;
+  }).filter(Boolean);
+}
+
+// A closed group's item widgets and hidden flags no longer describe anything on screen.
+function clearWidgetsOf(state, sender, target) {
+  const group = sender.getSubInterfaceAt?.(target)?.groupId;
+  if (group === undefined) return;
+  for (const map of [state.widgetItems, state.hidden]) {
+    for (const uid of map.keys()) if (uid >>> 16 === group) map.delete(uid);
+  }
+}
+
+/** Game messages since the last call, each returned once (the agent MCP's per-call view). */
+function takeMessages(player, World) {
+  return track(player, World).messages.splice(0);
+}
+
+/** What the client was told since the last call, leaving out empty parts (the agent MCP's per-call view). */
+function takeClient(player, World) {
+  const state = track(player, World);
+  const log = state.client;
+  state.client = emptyClientLog();
+  return Object.fromEntries(Object.entries(log).filter(([, value]) => Object.keys(value).length > 0));
+}
+
+module.exports = {
+  SENDER_METHODS, MAX_CHAT, MAX_EVENTS,
+  track, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
+};

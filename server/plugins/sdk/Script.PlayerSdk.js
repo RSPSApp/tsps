@@ -37,7 +37,7 @@ function checkParamSpec(name, spec) {
 /**
  * Declare a bot script. Returns the frozen definition plugins register.
  * `{ id, name, description, members?, params?, setup?, tasks? | run? | tick?, onStart?, onStop?, progress? }`
- * `progress(player)`, for a script deployed as a routine: true when the bot is getting somewhere
+ * `progress(server)`, for a script deployed as a routine, given the bot's sdk.server: true when the bot is getting somewhere
  * though it has not moved, gained or lost anything (in a fight, say), so the routine's stall check
  * leaves it running. `setup` is the account a deployed bot starts with (skills, items, bank, quests…), in the format of
  * plugins/bots/runtime/AccountSetup.PlayerBots.js; a deployment's own setup is applied after it.

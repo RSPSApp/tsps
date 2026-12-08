@@ -24,7 +24,7 @@ const ROUTINE_PREFIX = "script_";
 function startScript({ username, script, params = {}, createSdk, kind = "script", origin = null, timeoutMs }) {
   const resolved = resolveParams(script, params);
   return Runner.start({
-    username, createSdk, kind, name: script.id, params: resolved, origin, timeoutMs,
+    username, createSdk: (options) => createSdk({ ...options, allowServer: true }), kind, name: script.id, params: resolved, origin, timeoutMs,
     run: (sdk, bot, log, runParams, state) => runScript(script, { sdk, bot, log, state, params: runParams, lookup: getScript }),
   });
 }
@@ -39,7 +39,7 @@ function startTurnScript({ username, script, params = {}, createSdk, origin = nu
   let state = null;
   const execution = Runner.start({
     username, kind: "script", name: script.id, params: resolved, origin, timeoutMs: Infinity,
-    createSdk: (options) => createSdk({ ...options, immediate: true }),
+    createSdk: (options) => createSdk({ ...options, immediate: true, allowServer: true }),
     run: (sdk, bot, log, runParams, carried, run) => new Promise((resolve, reject) => {
       const ctx = { sdk, bot, log, state: carried, params: runParams, script: script.id, turn: 0,
         runScript: (id, childParams = {}) => {
@@ -146,7 +146,9 @@ function scriptAction(script, createSdk, { params: fixedParams = null } = {}) {
       const signature = progressSignature(ctx.player);
       const moved = signature !== run.signature;
       run.signature = signature;
-      return moved || script.progress?.(ctx.player) === true;
+      if (moved || !script.progress) return moved;
+      const { BotServer, coreApi } = require("./Server.PlayerSdk");
+      return script.progress(new BotServer(coreApi(), ctx.player.getUsername(), ctx.player)) === true;
     },
     stop(ctx) {
       const run = runs.get(ctx.player);

@@ -11,6 +11,12 @@ const { registerBotCommands } = require("./runtime/RegisterBotCommands.PlayerBot
 const { registerBotsInterface } = require("./interface/Bots.PlayerBots");
 const { registerBotEvents } = require("./runtime/RegisterBotEvents.PlayerBots");
 const { registerPvpChatter } = require("./scripts/pvp/PvpChatter.PlayerBots");
+const { worldServer } = require("../sdk/Server.PlayerSdk");
+
+/** The PvP bots' fight chatter, on the world's sdk.server, once the server is up. */
+function startPvpChatter() {
+  registerPvpChatter(worldServer());
+}
 const { createBotPluginLogging } = require("./runtime/PluginLogging.PlayerBots");
 const { bootPlayerBotsRuntime } = require("./runtime/PluginBoot.PlayerBots");
 const { STARTUP_ROUTINES_KEY, registerStartupRoutines } = require("./runtime/StartupRoutines.PlayerBots");
@@ -247,7 +253,7 @@ module.exports = {
     },
   },
   register(api) {
-    registerPvpChatter(api);
+    api.onServerStartup(startPvpChatter);
     registerDuelBotAcceptance(api);
     initPlayerBotStateCoreAccess(api);
     const { botApi, recentBotLogsByUsername } = createBotPluginLogging({

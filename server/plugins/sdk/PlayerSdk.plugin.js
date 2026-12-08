@@ -21,21 +21,24 @@ let pluginApi = null;
 function bindApi(api) {
   pluginApi = api;
   ClientView.setCore(api.core);
-  ServerFacts.bindCore(api.core, { areaManager: () => api.getAreaManager(), serverPerf: () => api.getServerPerf() });
+  ServerFacts.bindCore(api.core, {
+    areaManager: () => api.getAreaManager(), serverPerf: () => api.getServerPerf(), onCustomEvent: api.onCustomEvent,
+  });
 }
 
 /** An `{ sdk, bot }` pair driving `username`; `execution` lets a runner stop or hold its waits. */
-function createSdk({ username, execution = null, immediate = false }) {
+function createSdk({ username, execution = null, immediate = false, allowServer = false }) {
   if (!pluginApi) throw new Error("PlayerSdk is not registered yet");
   const sdk = new BotSDK({
-    core: pluginApi.core, username, execution, immediate,
+    core: pluginApi.core, username, execution, immediate, allowServer,
     emit: (name, payload) => pluginApi.emitCustomEvent(name, payload),
   });
   return { sdk, bot: new BotActions(sdk) };
 }
 
 function answerCreate(event) {
-  Object.assign(event, createSdk(event));
+  // A client SDK: an event cannot ask for sdk.server (allowServer is the script runtime's alone).
+  Object.assign(event, createSdk({ username: event.username, execution: event.execution ?? null, immediate: !!event.immediate }));
 }
 
 // Every run started from outside a bot's own routine is announced, so the bots runtime can hold

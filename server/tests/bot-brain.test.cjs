@@ -1093,7 +1093,12 @@ test('regional PvP bots use varied catalogue gear and favour towns over the leve
     'valuable gear can appear in the loot');
 });
 
-test('unmatched pvp bots walk between seek retries; overlays return to their activity', () => {
+test('unmatched pvp bots walk between seek retries; overlays return to their activity', (t) => {
+  let target = null;
+  useFakeServer(t, {
+    hitpoints: () => 99, dying: () => false, online: () => true,
+    attacker: () => null, target: () => target,
+  });
   const calls = [];
   const controller = {
     tick: () => calls.push('fight'), ensureLoadout() {},
@@ -1105,7 +1110,7 @@ test('unmatched pvp bots walk between seek retries; overlays return to their act
   calls.length = 0;
   assert.equal(pvpTurn({ ...ctx, controller, exitWhenIdle: true }), 'success');
   assert.deepEqual(calls, []);
-  ctx.player.getCombat = () => ({ getTarget: () => ({ getHitpoints: () => 99 }) });
+  target = { name: 'opponent' };
   pvpTurn({ ...ctx, controller });
   assert.deepEqual(calls, ['fight']);
 });

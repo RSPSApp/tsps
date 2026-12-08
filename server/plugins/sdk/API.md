@@ -247,6 +247,7 @@
 | `sendSetCombatStyle(slot)` | Combat style by its slot on the combat tab (0-3). |
 | `sendSpecialAttack(offhand = false)` | Click the special attack bar (`offhand` for the offhand weapon's bar). |
 | `sendTogglePrayer(prayer)` | Click a prayer by name ("Protect from Melee", "Piety") or id; it toggles. |
+| `sendSetAutocast(spell)` | Autocast a combat spell, by name, through the combat tab's autocast selector; null turns autocast off. |
 | `sendSetRun(on)` | Switch running on or off. |
 | `sendSetAutoRetaliate(on)` | Switch auto retaliate on or off. |
 | `sendSpellOnNpc(index, spell)` | Cast a spell (by name) on an NPC by index. |
@@ -286,3 +287,176 @@
 |---|---|
 | `takeMessages()` | Game messages since the last call, each once (the MCP's per-call view). |
 | `takeClient()` | Client updates since the last call (the MCP's per-call view). |
+
+## sdk.server: server facts and actions (bot-only)
+
+Only a bot script's SDK has `sdk.server` (the bot-script runtime grants it). The MCP player tools,
+`execute_code` and sandboxed code get a client's SDK, where reading `sdk.server` throws.
+Reads take any player or NPC; actions that change the game are a bot's own account setup
+(a kit, a spawn). Everything a bot does in the game still goes through `sdk.send*` clicks.
+
+### Players
+
+| Signature | Description |
+|---|---|
+| `static handleOf(player)` | The handle of a game player (the SDK's own use: the runtime hands scripts handles). |
+| `static playerOf(handle)` | The game player behind a handle (the SDK's own use). |
+| `self()` | This bot's own handle. |
+| `player(name)` | The handle of the player online by that name, or null. |
+| `name(handle)` | A player's username. |
+| `isBot(handle)` | Whether the player is a bot. |
+| `index(handle)` | The player's (or NPC's) index in the world's list, as a client addresses it in a click. |
+| `npcId(handle)` | An NPC's type id (its definition), or -1 for a player. |
+| `client(handle)` | Bot-only: the client SDK a server bot clicks through when its script has none bound (the brain's support turn eating for any routine): an immediate SDK, each click acting at once. |
+| `online(handle)` | Whether the player is in the world (logged in and placed). |
+| `connected(handle)` | Whether a real player's client is still connected (a bot is always). |
+| `instance(handle)` | A token for the instance the player is in (null in the open world): equal tokens, same instance. |
+| `location(handle)` | Where the player stands: `{ x, y, z }`. |
+| `realPlayersInWilderness()` | Every player a PvP bot may hunt anywhere in the world: people (not bots) with a connected client, in the world, alive and in the Wilderness, in the world's own order. |
+| `teleporting(handle)` | Whether the player is teleporting. |
+| `forceMoving(handle)` | Whether the game moves the player itself (a knockback, an agility obstacle): it cannot walk. |
+| `autoRetaliate(handle)` | Whether auto retaliate is on. |
+| `runEnergy(handle)` | Run energy, 0 to 100. |
+| `inventory(handle)` | The player's inventory slot by slot: `{ id, amount }`, or null for an empty slot. |
+| `equipment(handle)` | The player's worn equipment slot by slot: `{ id, amount }`, or null for an empty slot. |
+| `isPlayer(handle)` | Whether the handle is a player (an attacker or a target can also be an NPC). |
+| `localPlayers(handle)` | The players this player's client shows (its local players), as handles. |
+| `spellbook(handle)` | The player's spellbook: "normal", "ancient" or "lunar". |
+| `inMulti(handle)` | Whether the player is standing in a multi-combat area. |
+| `nearbyPlayers(handle)` | The players near this one that the world updates it about (its update bucket), as handles. |
+| `owner(handle)` | The username of the player a recruited bot belongs to (it follows and fights for them), or null. |
+| `clanChannel(handle)` | The clan chat channel the player is in, or null. |
+| `busy(handle)` | Whether the player is busy (a dialogue, an interface, a teleport...): it cannot act. |
+
+### Hitpoints, levels and timers
+
+| Signature | Description |
+|---|---|
+| `hitpoints(handle)` | Exact hitpoints now (a client sees only a health bar, and only in combat). |
+| `dying(handle)` | Whether the player is dying (its death animation is playing). |
+| `level(handle, skill)` | A skill's current (boosted or drained) level: any player's, which a client cannot see. |
+| `maxLevel(handle, skill)` | A skill's base level. |
+| `frozen(handle)` | Whether the player is frozen (bound, iced, entangled). |
+| `timerActive(handle, name)` | Whether one of the player's game timers is running, by its name ("food", "potion", "stun", "freeze_immunity"...; the game's TimerKey names). |
+| `hitpointsAfterPendingDamage(handle)` | The hitpoints the player will have once the hits already on their way land. |
+| `timerTicksLeft(handle, name)` | Ticks left on one of the player's game timers, by name (0 when it is not running). |
+| `teleblocked(handle)` | Whether the player is teleblocked. |
+| `boostLevel(handle, skill, by, cap)` | Bot-only: raises a skill's current level by `by`, to at most `cap`, as a potion would (no potion used). |
+| `hasVengeance(handle)` | Whether the player has Vengeance cast on it (the next hit it takes is partly returned). |
+| `vengeanceReady(handle)` | Whether Vengeance's cooldown is over for the player. |
+
+### Combat
+
+| Signature | Description |
+|---|---|
+| `prayerActive(handle, prayerId)` | Whether a prayer (by id: sdk.data.prayers) is on for any player. |
+| `prayersOn(handle)` | Which prayers are on for the player: an array of booleans indexed by prayer id (sdk.data.prayers). |
+| `canPray(handle, prayerId)` | Whether the player could switch a prayer (by id) on now: it has Prayer points, the level, and whatever else the prayer asks (a quest, an unlock, the world's rules). |
+| `combatStyle(handle)` | The style the player fights with now ("melee", "ranged", "magic"), from its weapon and spell. |
+| `recentDamagers(handle)` | Who hurt the player recently enough to count, with how much: `[{ player, damage }]`. For a player who just died, the damage as it stood at the death. |
+| `weaponInterface(handle)` | The attack-style tab of the weapon the player wields ("SHORTBOW", "STAFF", "UNARMED"...; sdk.data.item's names), or null. |
+| `staffEquipped(handle)` | Whether the player wields a staff (it may autocast). |
+| `castingSpell(handle)` | The combat spell the player is casting (a manual cast queued on its target), by name, or null. |
+| `autocastSpell(handle)` | The combat spell the player autocasts, by name, or null. |
+| `specialQueued(handle)` | Whether a special attack that hits at once (the granite maul's) is queued for the player. |
+| `clearSpells(handle)` | Bot-only: drops the player's queued manual cast and its autocast, as switching to a weapon attack. |
+| `special(handle)` | The special attack of the weapon the player wields (sdk.data.special's record), or null. |
+| `specialEnergy(handle)` | The player's special attack energy, in percent. |
+| `cancelSpecial(handle)` | Bot-only: switches the special attack off, and drops a queued one (the spec bar shows it off). |
+| `maxHit(handle, kind)` | The player's max hit with its gear now, by the game's formula: "melee" or "ranged" (no special), or "volatile" (the Volatile nightmare staff special's base, before magic bonus). |
+| `strengthBonus(handle, style)` | The player's strength bonus for a style (melee strength, ranged strength, magic damage %), from its gear. |
+| `attackReach(handle)` | How the player attacks this tick: `{ style, distance }`, the style of its combat method now (a spell, a special, its weapon) and the distance it attacks from. |
+| `holdMovement(handle, ticks = 1)` | Bot-only: the player's own steps keep its fight going for `ticks` ticks (a step between hits, rather than the combat follow pulling it back); 0 ends the hold. |
+| `attackDelay(handle)` | Ticks until the player's next attack is ready. |
+| `specialActive(handle)` | Whether the player's special attack is switched on. |
+| `specialStyle(handle)` | The combat style of the player's special attack ("melee", "ranged", "magic"), or null. |
+| `presetAutocastSpell(handle)` | The spell the player's PvP preset autocasts, by name, or null (Wilderness weapon switches clear autocast). |
+| `canWear(handle, itemId)` | Whether the player meets an item's requirements to wear it. |
+| `canCast(handle, spellName)` | Whether the player can cast a combat spell (by name) now: the spellbook it is in, the Magic level, and the runes and equipment the spell takes (a staff's runes count). |
+| `attackReadyIn(handle, ticks)` | Whether the player's next attack will be ready within `ticks` ticks. |
+| `target(handle)` | Who the player is attacking (a handle), or null. |
+| `attacker(handle)` | Who last attacked the player and is still in combat with it (a handle), or null. |
+| `combatFollowing(handle)` | Who the player follows to attack (a handle), or null. |
+| `following(handle)` | Who the player follows (a handle), or null. |
+| `damagedBy(handle, by)` | Whether `by` has dealt the player damage that still counts toward its kill. |
+| `resetCombat(handle)` | Bot-only: ends the player's attack (the target is dropped, the fight's timers stop). |
+| `clearUnderAttack(handle)` | Bot-only: forgets who attacked the player, so it is no longer "under attack". |
+| `clearDamageMap(handle)` | Bot-only: forgets the damage the player has taken, so no one has kill credit on it. |
+| `setCombatFollowing(handle, target)` | Bot-only: the player follows `target` to attack it (null: stop). |
+| `interacting(handle)` | Who the player is interacting with (facing, for an attack or a follow), as a handle, or null. |
+| `setInteraction(handle, target)` | Bot-only: the player interacts with (faces) `target`, or no one (null). |
+| `faceNobody(handle)` | Bot-only: the player stops facing a tile or anyone it was turned to. |
+| `clearInteraction(handle)` | Bot-only: the player stops interacting with and facing anyone. |
+| `forceChat(handle, text)` | Bot-only: text over the player's head, without a chat message. |
+| `setFollowing(handle, target)` | Bot-only: the player follows `target` (null: stop). |
+
+### Movement (bot-only: the bots' own movement requests, one route a turn)
+
+| Signature | Description |
+|---|---|
+| `running(handle)` | Whether the player is running now (its run setting, as the client's run orb shows it). |
+| `runToggled(handle)` | Whether the player's run is switched on. |
+| `walkQueue(handle)` | The tiles the player will walk, in order (its walk queue). |
+| `tileBlocked(handle, tile)` | Whether a tile is blocked for the player (walls, objects; its instance's own map). |
+| `water(tile)` | Whether a tile is water. |
+| `projectileClear(handle, from, to)` | Whether the player, standing on `from`, could hit `to` with a projectile (no wall between). |
+| `queueRoute(handle, x, y, options = {})` | Bot-only: asks for a route to (x, y), walked from the bot's next turn on, in route segments (`options`: state, reason, basicPather, nowMs, z, maxRouteSegmentTiles, nextDispatchAtMs). The same tile asked again keeps the request. Marks the player's appearance for update. |
+| `requestMove(handle, x, y, options = {})` | Bot-only: as queueRoute, without the appearance update. |
+| `pendingMove(handle)` | The bot's pending movement request (its target, its failed path attempts), or null. |
+| `dispatchMove(handle, request, state)` | Bot-only: walks a pending movement request now, this turn. |
+| `clearMove(handle)` | Bot-only: drops the bot's pending movement request. |
+| `stopWalking(handle)` | Bot-only: stops the player where it is (empties its walk queue). |
+| `resetMovement(handle)` | Bot-only: drops everything moving the player: its walk, a pending walk-to and its queued tasks (a skilling action), except a forced move under way (a ditch jump), which finishes. |
+| `walkQueueSize(handle)` | Steps left in the player's walk queue. |
+| `movementBlocked(handle)` | Whether something stops the player walking (a freeze, a stun, a cutscene). |
+
+### Teleports (bot-only)
+
+| Signature | Description |
+|---|---|
+| `canTeleport(handle, tile, wildernessLevel)` | Whether the player may teleport to `tile` now, from Wilderness level `wildernessLevel` or lower. |
+| `teleport(handle, tile)` | Bot-only: teleports the player to `tile` with the normal spellbook animation (no runes). |
+
+### Rules
+
+| Signature | Description |
+|---|---|
+| `worldTag(tag)` | Whether the world has a tag in its definition ("pvp": a PvP world). |
+| `inWilderness(handle)` | Whether the player is in the Wilderness. |
+| `wildernessTile(tile)` | Whether a tile is in the Wilderness. |
+| `wildernessLevel(handle)` | The Wilderness level the player stands in (0 outside it). |
+| `wildernessLevelAt(x, y)` | The Wilderness level at a tile (0 outside it). |
+| `canAttack(attacker, target)` | Whether `attacker` may attack `target` now, with the combat style it has set (the game's own check). |
+
+### The server
+
+| Signature | Description |
+|---|---|
+| `measure(phase, fn)` | Runs `fn` timed as a named phase of the server's tick (the server's performance meter); returns its result. |
+
+### Account setup (bot-only: a bot's kit and levels, as an account is set up)
+
+| Signature | Description |
+|---|---|
+| `applyKit(handle, kit)` | Bot-only: sets the player up with a kit, plain data: `{ name, inventory, equipment: [{ id, amount }], stats (the seven combat levels), spellbook: "normal"\|"ancient"\|"lunar", autocast (a combat spell's name, or null) }`. Its gear replaces what the player holds, as a preset is loaded; false when the player cannot load one here. |
+| `discardSlot(handle, slot, amount = 1)` | Bot-only: removes `amount` of the item in an inventory slot (a kit's own bookkeeping). |
+| `worldCycle()` | The world's tick counter (its process cycle). |
+
+### Events and timers (bot-only: world-level bot code that reacts to the game)
+
+| Signature | Description |
+|---|---|
+| `on(event, handler)` | Bot-only: calls `handler(payload)` on each of the game's custom events by that name ("combat:attack-started", "prayer:activated", "food:eaten", "player:dying"). Players and NPCs in the payload are handles; the payload is a copy, so the handler only reads it. |
+| `every(ticks, fn)` | Bot-only: runs `fn` every `ticks` game ticks, from the next one; returns a function that stops it. |
+| `log(message, extra)` | Writes a line to the server log, as the PlayerBots plugin logs. |
+| `config(key)` | A value of the server's plugin config (world.json "pluginConfig"). |
+| `ask(event, payload)` | Asks the server's plugins: emits a custom event with `payload` and returns the payload. |
+
+### Rules (levels)
+
+| Signature | Description |
+|---|---|
+| `membersWorld()` | Whether this is a members world. |
+| `membersArea(x, y)` | Whether the tile is members-only land on this world (a free world's land outside its f2p zones). |
+| `botSites()` | The world's bot population config: data/definitions/bot-sites.json with the world config's "PlayerBots:sites" overrides (plugins/sdk/Sites.PlayerSdk.js). Read fresh on each call, so read it once and keep it. |
+| `inLevelRange(a, b)` | Whether two players' combat levels are within the Wilderness level's range of each other. |

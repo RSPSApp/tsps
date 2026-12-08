@@ -63,7 +63,7 @@ const pvpFighter = {
   pvpEngine: true,
   // A fight is progress though the bot stands still (frozen, trading blows that miss), as it was
   // for the pvpCombat action this script replaced.
-  progress: (player) => !!player.getCombat?.()?.getTarget?.() || !!player.getCombat?.()?.getAttacker?.(),
+  progress: (server) => !!server.target(server.self()) || !!server.attacker(server.self()),
   params: {
     profile: { type: "choice", label: "Profile (skill)", choices: [ANY, ...listPvpProfiles().map((profile) => profile.id)], default: ANY },
     loadout: { type: "choice", label: "Loadout", choices: [ANY, ...listPvpLoadouts().map((loadout) => loadout.id)], default: ANY },
@@ -71,9 +71,10 @@ const pvpFighter = {
     until: { type: "choice", label: "Until", choices: ["forever", "fight over"], default: "forever" },
   },
   onStart(ctx) {
-    const player = ctx.sdk.player();
-    const state = pvpRuntime().statesByName.get(player.getUsername());
-    if (!state) throw new Error(`${player.getUsername()} is not a PlayerBots bot`);
+    const S = ctx.sdk.server;
+    const player = S.self();
+    const state = pvpRuntime().statesByName.get(S.name(player));
+    if (!state) throw new Error(`${S.name(player)} is not a PlayerBots bot`);
     // A bot defending itself (until "fight over", the pvp_engage overlay) fights the target its
     // reaction seeded; it has no PvP state otherwise, and the tick fails as the brain's did.
     if (!state.pvp && ctx.params.until === "forever") state.pvp = { phase: "seeking", nextActionAt: ctx.nowMs ?? Date.now() };

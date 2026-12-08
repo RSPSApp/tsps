@@ -52,29 +52,35 @@ function harness(t) {
   const players = [];
   const events = new Map();
   const tasks = [];
-  let startup;
   let now = 1000;
   t.mock.method(Date, 'now', () => now);
-  Chatter.registerPvpChatter({
-    core: { PrayerHandler, Skill, Task, CombatType,
-      CombatFactory: { getMethod: player => ({ type: () => player.combatType }) },
-      TaskManager: { submit(task) { tasks.push(task); TaskManager.submit(task); } },
-      World: { getNearbyPlayersForUpdate: () => players } },
-    onCustomEvent: (name, handler) => events.set(name, handler),
-    onPlayerProcess: () => assert.fail('the world skips player-process hooks for bots'),
-    onServerStartup: handler => { startup = handler; },
+  // A fake sdk.server: the chatter's reads go to the test's stub players, its events and its
+  // every-tick task to the test.
+  const styleOf = { [CombatType.MELEE]: 'melee', [CombatType.RANGED]: 'ranged', [CombatType.MAGIC]: 'magic' };
+  const stop = Chatter.registerPvpChatter({
+    hitpoints: p => p.hp, online: p => p.registered, dying: p => p.dying, teleporting: p => p.teleporting,
+    isBot: p => p.bot, isPlayer: p => p.isPlayer(), prayersOn: p => p.prayers,
+    target: p => p.target, attacker: p => p.attacker, combatStyle: p => styleOf[p.combatType] ?? null,
+    maxLevel: p => p.maxHp, nearbyPlayers: () => players,
+    forceChat: (p, line) => { p.messages.push(line); p.messageTimes.push(now); },
+    on: (name, handler) => events.set(name, handler),
+    every: (ticks, fn) => {
+      const task = new (class extends Task { constructor() { super(ticks); } execute() { fn(); } })();
+      tasks.push(task);
+      TaskManager.submit(task);
+      return () => task.stop();
+    },
   });
-  startup();
   t.after(() => {
     for (const player of players) player.registered = false;
     TaskManager.process();
-    for (const task of tasks) task.stop();
+    stop();
     TaskManager.process();
   });
   function player(bot = true) {
     const actor = {
       hp: 100, maxHp: 100, prayers: [], messages: [], messageTimes: [], target: null, attacker: null,
-      dying: false, teleporting: false, registered: true, combatType: CombatType.MELEE,
+      dying: false, teleporting: false, registered: true, combatType: CombatType.MELEE, bot,
       isPlayer: () => true,
       isPlayerBot: () => bot,
       isRegistered: () => actor.registered,

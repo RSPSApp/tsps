@@ -1,5 +1,7 @@
 "use strict";
 
+const { server } = require("./Game.PlayerBots");
+
 /**
  * One PvP turn for a bot: re-gear after death, fight a live target, otherwise seek one (and wander
  * a hotspot while none is found). The pvp_fighter bot script runs this every turn; the pvp_engage
@@ -10,18 +12,16 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   if (!player || !state || !state.pvp || typeof controller?.tick !== "function") {
     return "failed";
   }
-  if ((player.getHitpoints?.() ?? 0) <= 0 || player.isDyingReturn?.() === true) {
+  const S = server();
+  if (S.hitpoints(player) <= 0 || S.dying(player)) {
     return "running";
   }
   controller.ensureLoadout(player, state);
   if (state.pvp.retreat) {
     return "running";
   }
-  const combat = player.getCombat?.();
-  const targetAlive = [combat?.getAttacker?.(), combat?.getTarget?.(), state.pvp.targetPlayer].some((target) =>
-    !!target &&
-    target.isRegistered?.() !== false &&
-    (target.getHitpoints?.() ?? 1) > 0);
+  const targetAlive = [S.attacker(player), S.target(player), state.pvp.targetPlayer].some((target) =>
+    !!target && S.online(target) && S.hitpoints(target) > 0);
   if (targetAlive) {
     controller.tick({ player, state, nowMs });
     return "running";

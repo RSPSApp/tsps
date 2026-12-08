@@ -1,6 +1,6 @@
 "use strict";
 
-const { randomInRange } = require("./Game.PlayerBots");
+const { data, randomInRange } = require("./Game.PlayerBots");
 
 const MELEE_QUESTIONS = Object.freeze(["Str lvl?", "Strength level?"]);
 const RANGED_QUESTIONS = Object.freeze(["Range lvl?", "Range level?"]);
@@ -55,20 +55,20 @@ const MESSAGE_OFFSET_MS = 1000;
 const fights = new Map();
 const lastMessages = new WeakMap();
 let pendingMessages = [];
-let core;
+// The sdk.server the chatter reads and speaks through (registerPvpChatter).
+let S;
 
 function isAlive(player) {
-  return player?.getHitpoints?.() > 0 && player.isRegistered?.() !== false &&
-    player.isDyingReturn?.() !== true && player.isTeleportingReturn?.() !== true;
+  return !!player && S.hitpoints(player) > 0 && S.online(player) && !S.dying(player) && !S.teleporting(player);
 }
 
 function canChat(player) {
-  return player?.isPlayerBot?.() === true && isAlive(player);
+  return !!player && S.isBot(player) && isAlive(player);
 }
 
 function hasProtectionPrayer(player) {
-  const active = player?.getPrayerActive?.();
-  return core.PrayerHandler.PROTECTION_PRAYERS.some(id => active?.[id] === true);
+  const active = player ? S.prayersOn(player) : [];
+  return data().protectionPrayers.some(id => active[id] === true);
 }
 
 function selectChatterLine(lines = CHATTER_LINES) {
@@ -86,15 +86,14 @@ function getRandomLine(category, data = {}) {
 
 function chatterLinesFor(player) {
   const opponents = fights.get(player).opponents;
-  const combat = player.getCombat();
-  const opponent = [combat.getTarget(), combat.getAttacker(), ...opponents.keys()].find(candidate => {
+  const opponent = [S.target(player), S.attacker(player), ...opponents.keys()].find(candidate => {
     const fight = opponents.get(candidate);
     return fight && isFighting(player, fight, Date.now());
   });
-  const type = opponent ? core.CombatFactory.getMethod(opponent)?.type() : null;
+  const style = opponent ? S.combatStyle(opponent) : null;
   return CHATTER_LINES.filter(line =>
-    (!MELEE_QUESTIONS.includes(line) || type === core.CombatType.MELEE) &&
-    (!RANGED_QUESTIONS.includes(line) || type === core.CombatType.RANGED));
+    (!MELEE_QUESTIONS.includes(line) || style === "melee") &&
+    (!RANGED_QUESTIONS.includes(line) || style === "ranged"));
 }
 
 function chanceLine(category) {
@@ -103,14 +102,14 @@ function chanceLine(category) {
 
 function deliverMessage(message, nowMs) {
   const after = message.after;
-  if (after?.sentAt === null && after.player.isRegistered?.() !== false && after.player.getHitpoints() <= 0) return false;
+  if (after?.sentAt === null && S.online(after.player) && S.hitpoints(after.player) <= 0) return false;
   if (after?.sentAt != null && nowMs < after.sentAt + MESSAGE_OFFSET_MS) return false;
   if (message.participants.some(participant => {
     const last = lastMessages.get(participant);
     return last && last.player !== message.player && nowMs < last.at + MESSAGE_OFFSET_MS;
   })) return false;
   // Random lines are rolled at delivery so a queued question follows weapon switches.
-  message.player.forceChat(message.line ?? selectChatterLine(chatterLinesFor(message.player)));
+  S.forceChat(message.player, message.line ?? selectChatterLine(chatterLinesFor(message.player)));
   message.sentAt = nowMs;
   for (const participant of message.participants) lastMessages.set(participant, { player: message.player, at: nowMs });
   message.onSent?.(nowMs);
@@ -133,7 +132,7 @@ function processPendingMessages() {
   pendingMessages = pendingMessages.filter(message => {
     const { player, state, opponent, death, kill, protection } = message;
     if (death) {
-      if (player.isRegistered?.() === false || player.getHitpoints() > 0) return false;
+      if (!S.online(player) || S.hitpoints(player) > 0) return false;
     } else {
       if (!canChat(player)) return false;
       if (!kill && (fights.get(player) !== state ||
@@ -180,7 +179,7 @@ function beginFight(player, opponent, nowMs) {
 }
 
 function onAttack({ attacker, target }) {
-  if (attacker === target || attacker?.isPlayer?.() !== true || target?.isPlayer?.() !== true ||
+  if (attacker === target || !attacker || !target || !S.isPlayer(attacker) || !S.isPlayer(target) ||
       !isAlive(attacker) || !isAlive(target)) return;
   const nowMs = Date.now();
   beginFight(attacker, target, nowMs);
@@ -189,35 +188,34 @@ function onAttack({ attacker, target }) {
 
 function isFighting(player, fight, nowMs) {
   if (!canChat(player) || !isAlive(fight.opponent)) return false;
-  const combat = player.getCombat();
-  return combat.getTarget() === fight.opponent || combat.getAttacker() === fight.opponent ||
+  return S.target(player) === fight.opponent || S.attacker(player) === fight.opponent ||
     nowMs - fight.lastAttackAt < COMBAT_GRACE_MS;
 }
 
 function fightingBots(player) {
   const nowMs = Date.now();
-  return core.World.getNearbyPlayersForUpdate(player).filter(bot => {
+  return S.nearbyPlayers(player).filter(bot => {
     const fight = fights.get(bot)?.opponents.get(player);
     return fight && isFighting(bot, fight, nowMs);
   });
 }
 
 function onPrayer({ player, prayerId }) {
-  if (!core.PrayerHandler.PROTECTION_PRAYERS.includes(prayerId) || player.getPrayerActive()[prayerId] !== true) return;
+  if (!data().protectionPrayers.includes(prayerId) || S.prayersOn(player)[prayerId] !== true) return;
   for (const bot of fightingBots(player)) {
     if (sayReaction(bot, "prayer", { opponent: player, protection: true })) fights.get(bot).opponents.get(player).openingPrayer = null;
   }
 }
 
 function onFood({ player, hitpointsBefore }) {
-  const maxHp = player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS);
+  const maxHp = S.maxLevel(player, "hitpoints");
   if (!Number.isFinite(hitpointsBefore) || maxHp <= 0 || hitpointsBefore * 4 < maxHp * 3) return;
   for (const bot of fightingBots(player)) sayReaction(bot, "safing", { opponent: player });
 }
 
 function onDying({ player, killer }) {
   pendingMessages = pendingMessages.filter(message => message.player !== player);
-  const deathMessage = player.isPlayerBot?.() === true
+  const deathMessage = S.isBot(player)
     ? sayReaction(player, "death", { opponent: killer, death: true }) : null;
   if (killer !== player && canChat(killer)) sayReaction(killer, "kill", { opponent: player, kill: true, after: deathMessage });
   fights.delete(player);
@@ -258,23 +256,19 @@ function maybeChat({ player }) {
   return true;
 }
 
-function startChatter() {
-  core.TaskManager.submit(new (class PvpChatterTask extends core.Task {
-    constructor() { super(1); }
-    execute() {
-      processPendingMessages();
-      for (const player of fights.keys()) maybeChat({ player });
-    }
-  })());
+function chatterTick() {
+  processPendingMessages();
+  for (const player of fights.keys()) maybeChat({ player });
 }
 
-function registerPvpChatter(api) {
-  core = api.core;
-  api.onCustomEvent("combat:attack-started", onAttack);
-  api.onCustomEvent("prayer:activated", onPrayer);
-  api.onCustomEvent("food:eaten", onFood);
-  api.onCustomEvent("player:dying", onDying);
-  api.onServerStartup(startChatter);
+/** Starts the fight chatter on an sdk.server: it listens to the fights' events and talks every tick. */
+function registerPvpChatter(server) {
+  S = server;
+  S.on("combat:attack-started", onAttack);
+  S.on("prayer:activated", onPrayer);
+  S.on("food:eaten", onFood);
+  S.on("player:dying", onDying);
+  return S.every(1, chatterTick);
 }
 
 module.exports = {

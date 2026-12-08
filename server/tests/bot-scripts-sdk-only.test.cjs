@@ -1,0 +1,94 @@
+"use strict";
+
+// Bot scripts depend on the SDK alone, and sdk.server (server facts, bot-only) is the bot-script
+// runtime's: the MCP (execute_code, the player tools) and sandboxed code get a client's SDK.
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { test } = require("node:test");
+
+require("../dist/Server").Server.installProductionPathResolver();
+
+const SERVER = path.join(__dirname, "..");
+const SCRIPTS = path.join(SERVER, "plugins", "bots", "scripts");
+const SDK = path.join(SERVER, "plugins", "sdk");
+
+function filesUnder(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return filesUnder(full);
+    return /\.(c?js|ts)$/.test(entry.name) ? [full] : [];
+  });
+}
+
+test("bot scripts require only other bot scripts, the SDK and Node built-ins", () => {
+  const offenders = [];
+  for (const file of filesUnder(SCRIPTS)) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const match of source.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g)) {
+      const spec = match[1];
+      if (spec.startsWith("node:")) continue;
+      if (!spec.startsWith(".")) {
+        if (require("node:module").builtinModules.includes(spec)) continue;
+        offenders.push(`${path.relative(SERVER, file)}: ${spec}`);
+        continue;
+      }
+      const target = path.resolve(path.dirname(file), spec);
+      const inside = [SCRIPTS, SDK].some((root) => target === root || target.startsWith(root + path.sep));
+      if (!inside) offenders.push(`${path.relative(SERVER, file)}: ${spec}`);
+    }
+    if (/\bapi\.core\b/.test(source)) offenders.push(`${path.relative(SERVER, file)}: api.core`);
+  }
+  assert.deepEqual(offenders, []);
+});
+
+function fakeCore(player) {
+  return { World: { getPlayerByName: () => player } };
+}
+const botPlayer = { isPlayerBot: () => true, getUsername: () => "bot", isRegistered: () => true, getPacketSender: () => ({}) };
+
+test("a client SDK has no sdk.server, even on a server bot", () => {
+  const { BotSDK } = require("../plugins/sdk/BotSdk.PlayerSdk");
+  const sdk = new BotSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer });
+  assert.throws(() => sdk.server, /sdk\.server is for bot scripts/);
+});
+
+test("the bot-script runtime's SDK has sdk.server; a real player's never does", () => {
+  const { BotSDK } = require("../plugins/sdk/BotSdk.PlayerSdk");
+  const sdk = new BotSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer, allowServer: true });
+  assert.equal(typeof sdk.server.self, "function");
+  const human = { isPlayerBot: () => false, getUsername: () => "human", getPacketSender: () => ({}) };
+  const humanSdk = new BotSDK({ core: fakeCore(human), username: "human", owner: human, allowServer: true });
+  assert.throws(() => humanSdk.server, /server bots/);
+});
+
+test("the MCP's SDKs (sdk:create, execute_code) cannot ask for sdk.server", () => {
+  const plugin = require("../plugins/sdk/PlayerSdk.plugin");
+  const handlers = new Map();
+  const api = {
+    core: fakeCore(botPlayer),
+    onCustomEvent: (name, fn) => handlers.set(name, fn),
+    emitCustomEvent: () => {},
+    onServerStartup: () => {},
+    onPlayerLogout: () => {},
+    getAreaManager: () => null,
+    getServerPerf: () => null,
+  };
+  plugin.register?.(api);
+  const create = handlers.get("sdk:create");
+  assert.ok(create, "sdk:create is answered");
+  const event = { username: "bot", allowServer: true };
+  create(event);
+  assert.throws(() => event.sdk.server, /sdk\.server is for bot scripts/);
+
+  // execute_code: the Runner makes its pair with createSdk({ username, execution }).
+  const { sdk } = plugin.createSdk({ username: "bot", execution: null });
+  assert.throws(() => sdk.server, /sdk\.server is for bot scripts/);
+});
+
+test("sandboxed code sees neither sdk.server nor sdk.data", () => {
+  const { API } = require("../plugins/sdk/Sandbox.PlayerSdk");
+  assert.ok(!API.sdk.includes("server"));
+  assert.ok(!API.sdk.includes("data"));
+});

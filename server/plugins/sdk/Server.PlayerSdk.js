@@ -53,11 +53,31 @@ let world = null;
  * The PlayerSdk plugin hands the core API over at registration, with the area manager and the
  * server's performance meter, which are not in it.
  */
-function bindCore(core, { areaManager = null, serverPerf = null } = {}) {
+function bindCore(core, { areaManager = null, serverPerf = null, onCustomEvent = null } = {}) {
   boundCore = core;
   boundAreaManager = areaManager;
   boundServerPerf = serverPerf;
+  boundSubscribe = onCustomEvent;
   world = null;
+}
+
+let boundSubscribe = null;
+/** The PlayerSdk plugin's custom-event subscription (sdk.server.on), or a plugin api of its own before that. */
+function subscribe() {
+  boundSubscribe ??= coreApi().PluginManager.createApi("PlayerSdk").onCustomEvent;
+  return boundSubscribe;
+}
+
+/** An event's payload as a script sees it: each player or NPC in it is a handle. */
+function payloadOf(payload) {
+  if (!payload || typeof payload !== "object") return payload;
+  const out = {};
+  for (const [key, value] of Object.entries(payload)) {
+    const entity = value && typeof value === "object" &&
+      (typeof value.isPlayer === "function" || typeof value.isNpc === "function");
+    out[key] = entity ? BotServer.handleOf(value) : value;
+  }
+  return out;
 }
 
 function areaManager() {
@@ -94,9 +114,11 @@ class BotServer {
    * @param {object} core the plugin core API (`api.core`)
    * @param {string} [username] the bot this server answers for (`self`)
    */
-  constructor(core, username = null) {
+  constructor(core, username = null, owner = null) {
     this.core = core;
     this.username = username;
+    // The bot's own player, when the runtime holds it (a routine's progress check): self needs no lookup.
+    this.ownPlayer = owner;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -125,7 +147,7 @@ class BotServer {
 
   /** This bot's own handle. */
   self() {
-    return BotServer.handleOf(this.core.World.getPlayerByName(this.username));
+    return BotServer.handleOf(this.ownPlayer ?? this.core.World.getPlayerByName(this.username));
   }
 
   /** The handle of the player online by that name, or null. */
@@ -164,7 +186,7 @@ class BotServer {
     let sdk = clients.get(player);
     if (!sdk) {
       const { BotSDK } = require("./BotSdk.PlayerSdk");
-      sdk = new BotSDK({ core: this.core, username: player.getUsername(), immediate: true, owner: player,
+      sdk = new BotSDK({ core: this.core, username: player.getUsername(), immediate: true, owner: player, allowServer: true,
         emit: (event, payload) => this.core.PluginManager.emitCustomEvent(event, payload) });
       clients.set(player, sdk);
     }
@@ -804,6 +826,30 @@ class BotServer {
   /** The world's tick counter (its process cycle). */
   worldCycle() {
     return this.core.World.getProcessCycle();
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Events and timers (bot-only: world-level bot code that reacts to the game)
+  // ---------------------------------------------------------------------------------------
+
+  /**
+   * Bot-only: calls `handler(payload)` on each of the game's custom events by that name
+   * ("combat:attack-started", "prayer:activated", "food:eaten", "player:dying"). Players and
+   * NPCs in the payload are handles; the payload is a copy, so the handler only reads it.
+   */
+  on(event, handler) {
+    subscribe()(event, (payload) => handler(payloadOf(payload)));
+  }
+
+  /** Bot-only: runs `fn` every `ticks` game ticks, from the next one; returns a function that stops it. */
+  every(ticks, fn) {
+    const { Task, TaskManager } = this.core;
+    const task = new (class BotServerTask extends Task {
+      constructor() { super(ticks); }
+      execute() { fn(); }
+    })();
+    TaskManager.submit(task);
+    return () => task.stop();
   }
 
   /** Writes a line to the server log, as the PlayerBots plugin logs. */

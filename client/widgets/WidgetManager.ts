@@ -3,6 +3,7 @@ import type { SeqTypeLoader } from "../rs/config/seqtype/SeqTypeLoader";
 import { WidgetLoader } from "./WidgetLoader";
 import type { WidgetNode } from "./WidgetNode";
 import { runCs1 } from "./cs1/runCs1";
+import { hasWidgetInteraction } from "./hasWidgetInteraction";
 import { layoutSingleWidget, layoutWidgets, setWidgetLayoutAdjuster, type WidgetLike } from "./layout/WidgetLayout";
 import {
     isPortraitModeEnabled,
@@ -25,6 +26,10 @@ type TimerWidgetPath = {
     parent?: TimerWidgetPath;
     containerUid?: number;
 };
+
+type ShortcutWidgetPath = { widget: WidgetNode; parent?: ShortcutWidgetPath };
+
+const NO_WIDGETS: readonly WidgetNode[] = Object.freeze([]);
 
 /** ContentType constants from OSRS client */
 export const ContentType = {
@@ -72,6 +77,38 @@ const REBUILD_SIGNATURE_SKIP = new Set([
     "modelFrameCycle",
 ]);
 
+/** Where the renderer last drew a widget and its text. */
+const DRAWN_POSITION = [
+    "_absX", "_absY", "_absLogicalX", "_absLogicalY", "_absWidth", "_absHeight", "_absScaleX", "_absScaleY",
+    "_textBounds",
+] as const;
+
+/** Computed layout, which hit testing reads; a rebuilt child is 0x0 until it is laid out. */
+const COMPUTED_LAYOUT = ["x", "y", "width", "height"] as const;
+
+/**
+ * Gives an identical rebuild, which isn't redrawn, what drawing gave the children it replaced:
+ * their screen position, measured text and size. `onKept` gets each replaced pair.
+ */
+function keepDrawnState(
+    from: readonly any[] | null | undefined,
+    to: readonly any[] | null | undefined,
+    onKept?: (before: WidgetNode, after: WidgetNode) => void,
+): void {
+    if (!from || !to || from === to) return;
+    for (let i = 0; i < to.length; i++) {
+        const before = from[i], after = to[i];
+        if (!before || !after || before === after) continue;
+        for (const key of DRAWN_POSITION) if (before[key] !== undefined) after[key] = before[key];
+        // Left marked invalid: the next layout pass still computes it.
+        if (before._absX !== undefined && !after.isLayoutValid) {
+            for (const key of COMPUTED_LAYOUT) after[key] = before[key];
+        }
+        onKept?.(before, after);
+        keepDrawnState(before.children, after.children, onKept);
+    }
+}
+
 /** The invalidation source of a script's layout ops (rs/cs2/handlers/WidgetOps.ts). */
 export const SCRIPT_LAYOUT = "script-layout";
 
@@ -102,6 +139,10 @@ export class WidgetManager {
     private readonly timerWidgets = new Map<number, WidgetNode>();
     private timerWidgetPaths?: TimerWidgetPath[];
     private timerRootInterface = -1;
+    /** The registered widgets with key bindings, by uid. */
+    private readonly shortcutWidgets = new Map<number, WidgetNode>();
+    private shortcutWidgetPaths?: ShortcutWidgetPath[];
+    private shortcutRootInterface = -1;
     private widgetUidsByGroup: Map<number, Set<number>> = new Map();
     /**
      * Dynamic UID allocator per group for CC_CREATE/CC_COPY.
@@ -130,11 +171,6 @@ export class WidgetManager {
      */
     private rootsByGroup: Map<number, WidgetNode[]> = new Map();
 
-    /**
-     * PERF: Cache of parentUid -> dense runtime children.
-     * Unlike `children`, this strips null gaps and excludes cache-linked IF1 children.
-     */
-    private dynamicChildrenByParent: Map<number, WidgetNode[]> = new Map();
     private serverOwnedWidgets: Set<number> = new Set();
 
     /**
@@ -248,6 +284,8 @@ export class WidgetManager {
      * each time they are created, so whatever is keyed by uid must be dropped here.
      */
     onWidgetUnregistered?: (uid: number) => void;
+    /** A child was rebuilt identically and won't be redrawn: `after` stands where `before` was drawn. */
+    onWidgetRebuildKept?: (before: WidgetNode, after: WidgetNode) => void;
     onResizeListener?: (scriptId: number, sourceWidget: WidgetNode) => void;
     /** Invoker for runtime-set onResize handlers (set via IF_SETONRESIZE) */
     onResizeInvoker?: (sourceWidget: WidgetNode) => void;
@@ -455,13 +493,16 @@ export class WidgetManager {
      * before. Scripts like the enhanced client's mouseover text (4726) rebuild the same
      * widgets every client cycle; the redraw waits until the rebuild is compared.
      */
-    private readonly childRebuilds = new Map<number, { parent: WidgetNode; before: string }>();
+    private readonly childRebuilds = new Map<
+        number,
+        { parent: WidgetNode; before: string; children: WidgetNode["children"] }
+    >();
 
     /** Called before a script clears a widget's dynamic children. */
     beginChildRebuild(parent: WidgetNode): void {
         const uid = (parent.uid ?? -1) | 0;
         if (uid < 0 || this.childRebuilds.has(uid)) return;
-        this.childRebuilds.set(uid, { parent, before: this.rebuildSignature(parent) });
+        this.childRebuilds.set(uid, { parent, before: this.rebuildSignature(parent), children: parent.children });
     }
 
     /** Redraws the rebuilt widgets that came out different. Runs before the UI is drawn. */
@@ -469,9 +510,12 @@ export class WidgetManager {
         if (this.childRebuilds.size === 0) return;
         const rebuilds = [...this.childRebuilds.values()];
         this.childRebuilds.clear();
-        for (const { parent, before } of rebuilds) {
+        for (const { parent, before, children } of rebuilds) {
             if (this.rebuildSignature(parent) !== before) {
                 this.invalidateWidgetRender(parent, "dynamic-children");
+            } else {
+                // Still on screen as drawn; plugins read where (Item Stats avoids the mouseover box).
+                keepDrawnState(children, parent.children, this.onWidgetRebuildKept);
             }
         }
     }
@@ -491,8 +535,13 @@ export class WidgetManager {
     private rebuildSignature(w: WidgetNode): string {
         const parts: string[] = [];
         const visit = (node: any) => {
+            // The transmit pass stamps every widget it visits; a rebuilt child has no stamp yet. That
+            // only counts for a child that can be clicked: deleting the old one dropped its click
+            // target, and the redraw registers the new one's.
+            const skipStamp = node === w || !hasWidgetInteraction(node);
             for (const key of Object.keys(node)) {
                 if (key.charCodeAt(0) === 95 /* _ */ || REBUILD_SIGNATURE_SKIP.has(key)) continue;
+                if (skipStamp && key === "lastTransmitCycle") continue;
                 const value = node[key];
                 const kind = typeof value;
                 if (kind === "number" || kind === "string" || kind === "boolean") {
@@ -1259,6 +1308,66 @@ export class WidgetManager {
         return this.getTimerWidgetPaths().some(path => path.widget === widget && this.isTimerPathVisible(path));
     }
 
+    /** Called after registering a widget or changing its key bindings. */
+    updateShortcutWidget(widget: WidgetNode): void {
+        if (this.widgetByUid.get(widget.uid) !== widget) return;
+        if (widget.hasKeyBindings) {
+            if (this.shortcutWidgets.get(widget.uid) === widget) return;
+            this.shortcutWidgets.set(widget.uid, widget);
+        } else if (!this.shortcutWidgets.delete(widget.uid)) {
+            return;
+        }
+        this.shortcutWidgetPaths = undefined;
+    }
+
+    /**
+     * Where each widget with key bindings sits in the open interfaces, in the order shortcuts are
+     * handled: a widget, its static children, its dynamic children, then what is mounted on it.
+     * Hidden branches are included, so showing a tab doesn't need another tree walk.
+     */
+    private getShortcutWidgetPaths(): ShortcutWidgetPath[] {
+        if (this.shortcutWidgetPaths && this.shortcutRootInterface === this.rootInterface) {
+            return this.shortcutWidgetPaths;
+        }
+        const paths: ShortcutWidgetPath[] = [];
+        // `visited` is per place a group is mounted: it can be in a hidden one and a visible one.
+        // `mounts` are the containers above, so a group mounted inside itself ends the walk.
+        const visit = (
+            widget: WidgetNode, parent: ShortcutWidgetPath | undefined, visited: Set<WidgetNode>, mounts: readonly number[],
+        ) => {
+            if (!widget || visited.has(widget)) return;
+            visited.add(widget);
+            const path = { widget, parent };
+            if (this.shortcutWidgets.get(widget.uid) === widget) paths.push(path);
+            for (const child of this.getStaticChildrenByParentUid(widget.uid)) visit(child, path, visited, mounts);
+            for (const child of widget.children ?? []) if (child) visit(child, path, visited, mounts);
+            const mounted = this.interfaceParents.get(widget.uid);
+            if (!mounted || mounts.includes(widget.uid)) return;
+            const inMount = new Set<WidgetNode>();
+            const inner = [...mounts, widget.uid];
+            for (const root of this.getAllGroupRoots(mounted.group)) visit(root, path, inMount, inner);
+        };
+        if (this.shortcutWidgets.size > 0) {
+            const visited = new Set<WidgetNode>();
+            for (const root of this.getAllGroupRoots(this.rootInterface)) visit(root, undefined, visited, []);
+        }
+        this.shortcutRootInterface = this.rootInterface;
+        return this.shortcutWidgetPaths = paths;
+    }
+
+    /** The visible widgets with key bindings (CC_SETOPKEY...), in the order shortcuts are handled. */
+    getActiveShortcutWidgets(): WidgetNode[] {
+        const active = new Set<WidgetNode>();
+        for (const path of this.getShortcutWidgetPaths()) {
+            let shown = !active.has(path.widget);
+            for (let current: ShortcutWidgetPath | undefined = path; shown && current; current = current.parent) {
+                if (current.widget.hidden) shown = false;
+            }
+            if (shown && !this.isEffectivelyHidden(path.widget.uid)) active.add(path.widget);
+        }
+        return [...active];
+    }
+
     /**
      * Return whether a RESUME_PAUSEBUTTON click should be sent now.
      *
@@ -1317,21 +1426,22 @@ export class WidgetManager {
         }
         const parentUid = (widget.parentUid ?? -1) | 0;
         if (parentUid >= 0 && this.isRuntimeChildNode(parentUid, widget)) {
-            this.dynamicChildrenByParent.delete(parentUid);
+            this.invalidateDynamicChildrenCache(parentUid);
         }
     }
 
     invalidateDynamicChildrenCache(parent: number | WidgetNode | null | undefined): void {
-        if (typeof parent === "number") {
-            if (parent >= 0) this.dynamicChildrenByParent.delete(parent | 0);
-            return;
-        }
-        if (parent && typeof parent.uid === "number") {
-            this.dynamicChildrenByParent.delete(parent.uid | 0);
-        }
+        const node = typeof parent === "number" ? this.widgetByUid.get(parent | 0) : parent;
+        if (node?._dynamicChildren) node._dynamicChildren = undefined;
     }
 
-    getDynamicChildrenByParent(parent: number | WidgetNode | null | undefined): WidgetNode[] {
+    /**
+     * A widget's runtime children. Unlike `children`, this strips null gaps and excludes
+     * cache-linked IF1 children. The list is cached on the widget, not in a Map by uid: timer
+     * scripts rebuild children every client cycle, and a Map key that is deleted and set again
+     * that often leaves V8 a chain of dead entries that each lookup walks (1 ms and more).
+     */
+    getDynamicChildrenByParent(parent: number | WidgetNode | null | undefined): readonly WidgetNode[] {
         const parentUid =
             typeof parent === "number"
                 ? parent | 0
@@ -1339,27 +1449,22 @@ export class WidgetManager {
                   ? parent.uid | 0
                   : -1;
         if (parentUid < 0) {
-            return [];
+            return NO_WIDGETS;
         }
 
-        const cached = this.dynamicChildrenByParent.get(parentUid);
-        if (cached) {
-            return cached;
-        }
+        const node = typeof parent === "number" ? this.widgetByUid.get(parentUid) : parent;
+        const children = node?.children;
+        if (!node || !Array.isArray(children)) return NO_WIDGETS;
+        // A replaced `children` array (or a copied widget's own) never matches an older list.
+        const cached = node._dynamicChildren;
+        if (cached && cached.source === children) return cached.list;
 
-        const node: WidgetNode | null | undefined =
-            typeof parent === "number" ? this.widgetByUid.get(parentUid) : (parent ?? undefined);
-        const sparseChildren = node && Array.isArray(node.children) ? node.children : null;
         const denseChildren: WidgetNode[] = [];
-        if (sparseChildren) {
-            for (let i = 0; i < sparseChildren.length; i++) {
-                const child = sparseChildren[i];
-                if (this.isRuntimeChildNode(parentUid, child)) {
-                    denseChildren.push(child);
-                }
-            }
+        for (let i = 0; i < children.length; i++) {
+            const child = children[i];
+            if (this.isRuntimeChildNode(parentUid, child)) denseChildren.push(child);
         }
-        this.dynamicChildrenByParent.set(parentUid, denseChildren);
+        node._dynamicChildren = { source: children, list: denseChildren };
         return denseChildren;
     }
 
@@ -1421,6 +1526,7 @@ export class WidgetManager {
             this.structureVersion++;
             this.modelWidgets = undefined;
             this.updateTimerWidget(widget);
+            this.updateShortcutWidget(widget);
             this.maybeInvalidateDynamicChildrenCache(widget);
         }
     }
@@ -1435,6 +1541,7 @@ export class WidgetManager {
         this.structureVersion++;
         this.modelWidgets = undefined;
         if (this.timerWidgets.delete(uid)) this.timerWidgetPaths = undefined;
+        if (this.shortcutWidgets.delete(uid) || this.interfaceParents.has(uid)) this.shortcutWidgetPaths = undefined;
         this.onWidgetUnregistered?.(uid);
     }
 
@@ -1449,6 +1556,10 @@ export class WidgetManager {
             this.structureVersion++;
             this.modelWidgets = undefined;
             if (this.timerWidgets.delete(widget.uid)) this.timerWidgetPaths = undefined;
+            // A deleted mount container takes the shortcuts of what is mounted on it along.
+            if (this.shortcutWidgets.delete(widget.uid) || this.interfaceParents.has(widget.uid)) {
+                this.shortcutWidgetPaths = undefined;
+            }
             this.onWidgetUnregistered?.(widget.uid);
         }
         if (Array.isArray(widget.children)) {
@@ -1509,11 +1620,12 @@ export class WidgetManager {
         this.widgetByUid.clear();
         this.modelWidgets = undefined;
         this.timerWidgets.clear();
+        this.shortcutWidgets.clear();
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         this.widgetUidsByGroup.clear();
         this.staticChildrenByParent.clear();
         this.rootsByGroup.clear();
-        this.dynamicChildrenByParent.clear();
         this.loadedGroups = [];
         this.groupsLoadedForLookup.clear();
         this.loader.clearCache();
@@ -1653,7 +1765,6 @@ export class WidgetManager {
         for (const uid of this.widgetByUid.keys()) {
             if ((uid >>> 16) !== groupId) continue;
             this.widgetByUid.delete(uid);
-            this.dynamicChildrenByParent.delete(uid);
         }
         for (const uid of this.serverOwnedWidgets) {
             if ((uid >>> 16) === groupId) this.serverOwnedWidgets.delete(uid);
@@ -1826,6 +1937,7 @@ export class WidgetManager {
                 this.widgetByUid.set(uid, node);
                 this.modelWidgets = undefined;
                 this.updateTimerWidget(node);
+                this.updateShortcutWidget(node);
                 uids.add(uid);
             }
             const nodeGroupId = typeof node.groupId === "number" ? node.groupId | 0 : groupId;
@@ -1876,8 +1988,12 @@ export class WidgetManager {
 
     private clearGroupIndex(groupId: number) {
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         for (const uid of this.timerWidgets.keys()) {
             if ((uid >>> 16) === (groupId | 0)) this.timerWidgets.delete(uid);
+        }
+        for (const uid of this.shortcutWidgets.keys()) {
+            if ((uid >>> 16) === (groupId | 0)) this.shortcutWidgets.delete(uid);
         }
         const tracked = this.widgetUidsByGroup.get(groupId);
         if (!tracked) {
@@ -1886,7 +2002,6 @@ export class WidgetManager {
         for (const uid of tracked) {
             // PERF: Also clean up from staticChildrenByParent index
             const widget = this.widgetByUid.get(uid);
-            this.dynamicChildrenByParent.delete(uid);
             if (widget && typeof widget.parentUid === "number" && widget.parentUid !== -1) {
                 const siblings = this.staticChildrenByParent.get(widget.parentUid);
                 if (siblings) {
@@ -1896,7 +2011,6 @@ export class WidgetManager {
                         this.staticChildrenByParent.delete(widget.parentUid);
                     }
                 }
-                this.dynamicChildrenByParent.delete(widget.parentUid);
             }
             this.widgetByUid.delete(uid);
             this.modelWidgets = undefined;
@@ -1938,6 +2052,7 @@ export class WidgetManager {
             this.groupToContainerUid.set(parent.group, target);
         }
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         // Mounted interfaces keep their server flags when only the gameframe changes (e.g. an open bank).
         const gameframes = [161, 164, 165, 548, 601];
         if (gameframes.includes(this.rootInterface) && gameframes.includes(groupId)) {
@@ -2099,6 +2214,7 @@ export class WidgetManager {
         this.interfaceParents.set(targetUid, { group: groupId, type, closeOnOutsideClick });
         this.structureVersion++;
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         // PERF: Maintain reverse lookup for O(1) visibility checks
         this.groupToContainerUid.set(groupId, targetUid);
 
@@ -2206,6 +2322,7 @@ export class WidgetManager {
         this.interfaceParents.delete(targetUid);
         this.structureVersion++;
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         // PERF: Maintain reverse lookup for O(1) visibility checks
         this.groupToContainerUid.delete(parent.group);
         // Clear any widget flag overrides for the closed interface group.

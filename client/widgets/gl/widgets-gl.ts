@@ -8,5 +8,6 @@ export {
     detachGLUI,
     cleanupInterfaceClickTargets,
     cleanupWidgetClickTarget,
+    keepCancelSelectionTarget,
     getVisibleWidgetSurfaceReason,
 } from "./widgetsGl";

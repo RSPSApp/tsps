@@ -864,8 +864,7 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 
 ### Not in this cache
 
-No unit, and the data says so: **Ruinous Powers** beyond the book it grants (the server has no
-Ruinous Powers prayer book). The Guardian horn, the Sage's greaves and the Crystal of memories are copies of cache items
+The Guardian horn, the Sage's greaves and the Crystal of memories are copies of cache items
 this cache has renamed (data/custom-items.json).
 
 **Crystal of memories** (Trailblazer Reloaded's tier 3 passive, `CrystalOfMemories.LeagueRelics.js`, custom item 50006
@@ -874,6 +873,42 @@ a dead one), and Reloaded's Sage (NPC 14144, Lumbridge courtyard, Wiki; `Sage.Le
 data `sage`) gives it back once a tier 3 relic is held (the relics' `grants`; the Sage's own `items` is the Dramen staff only). Teleport-back goes to where the character last teleported from
 (`teleport:landed`, not from an instance nor a Shattered Relics `noRecall` place: Entrana, the essence mine, Pyramid Plunder...; inferred), with a cooldown of 6 minutes less 1 per 300 total levels (Wiki). No
 recording of Trailblazer Reloaded exists; the options and lines are ours.
+
+### Ruinous Powers (Trailblazer Reloaded)
+
+`leaguerelics/RuinousPowers.LeagueRelics.js`: the Ruinous powers book's **Change Prayerbook** swaps
+the prayer tab (varbit prayerbook 14826; every prayer goes off). The client draws the 24 prayers from
+the cache; they are prayer ids 30-53 in `PrayerData` in the order of the book's children 9-32, lit as
+bits of varbit 14827 (`PrayerHandler.sendRuinousMask`). Working: levels and drain effects (Wiki table).
+
+**The numbers are Trailblazer Reloaded's, not the Wiki table's.** On 21 January 2026 ("Holy Moleys and the
+Hooded Slayer Helm are Here!") the Ruinous Powers values were changed for Deadman: Annihilation, so the
+table now states those; the Changes rows give the earlier ones, which are used here: Decimate/Annihilate/
+Vaporise +25% attack (not 30%), Intensify +40% (not 50%), Rebuke recoil +50% (not 10%), no magic damage
+bonus on Ancient Will and Trinitas (3%/2% are Deadman's), Dampen taking 10% more (rounded down) from the other
+styles, and Glacies' Vow working on players. Inferred from "from X to Y" and "no longer"; no recording of
+either mode.
+
+The stat prayers (`PrayerHandler.ruinousBoost`, read by the accuracy and damage formulas: Ancient
+Strength/Sight/Will +20%, Trinitas +15%, Decimate/Annihilate/Vaporise +25% attack and +27% strength/+4%
+magic damage for Vaporise), Dampen Melee/Ranged/Magic as protection prayers (`PrayerHandler.isProtecting`,
+with the other styles' +10%: `PrayerHandler.dampenWeakness`) and Intensify's +40% attack roll. A prayer-disable
+(Sever, Nex, Vardorvis, ToA, Yama, ...) takes Dampen away and blocks it too: `PROTECTION_PRAYERS` now holds the
+three Dampens, so every mechanic that reads it covers them (a plugin that reads `PROTECT_FROM_*` directly does
+not). Also: Rejuvenation (x3 a Hitpoints regen, `stats:hitpoints-regen`; the Wiki describes a faster timer, the
+total over time is the same only while it stays on; switching it on or off restarts the countdown and discards cached healing), Protect Item (one more item kept, `PlayerDeath.getAmountToKeep`, refused under a
+red skull as the standard one is, and counted by the Items Kept on Death preview),
+Ruinous Grace (at zero Prayer bonus, a Prayer point per 100 run energy units of the step's own cost, before stamina and the league's
+free running: `movement:run-step`; the Wiki gives no rate, and says stamina potions are not taken into account;
+the energy itself is never spent; Prayer bonus scales the cost with normal prayer-drain resistance, an inferred formula), Berserker (Preserve's stretch of the boost decay), Purge (33% of damage dealt,
+from both players' Prayer), Vindication (Redemption's: `CombatFactory.handleRedemption` after the damage lands,
+with its heal, graphic, sound and prayers off), Umbra's and Glacies' Vows (5% of the damage dealt off Defence/
+Magic, to 85% of the base; Glacies' on players too; only one Ancient Vow at a time) and Cruor's Vow (a kill),
+Metabolise (food's action delay 1 tick shorter after 15 seconds on, wall-clock time and not 25 ticks,
+`PrayerHandler.metabolising`), Rebuke (recoil, ring of suffering and Vengeance +50%, `CombatFactory.rebuked`),
+Fumus' Vow (a fifth of a non-venom poison's severity at once, only when the poison took or raised a lower one)
+and Wrath (the Retribution plugin over a 5x5 area). The quick-prayer orb and setup do nothing while the book is
+open (the quick prayers are the standard book's). All 24 activation sounds reuse their Wiki-named standard prayer sounds; Rigour and Augury use the existing server mappings. Dampen's damage increase preserves the original roll through capped hits and later shield reductions. No head icons for the book. No rsprox recording has the book.
 
 ### Trailblazer Reloaded's combat relics
 
@@ -2959,6 +2994,15 @@ it does not establish client audio rendering or a natural end-to-end World login
   with `x`, `y` and `poisoned`) and eating a Dorgeshuun delicacy (the Wiki's Gourmet rewards: loach, eel sushi, mushrooms, grubs a la mode, roast frog, fillets; plus bat shish, frogspawn gumbo and green gloop soup, which the Wiki's disambiguation pages also call one).
   The herring hook needs a loc named a tree with any woodcutting option (Chop, Chop down, Chop-down, Cut down, Cut), minus stumps, patches, roots, the house's Tree space and the Wiki's no-herring-line trees (Herring, Trivia: bloodwood, darkwood, strong yew, fallen, potted, tropical, Christmas, and the Halloween and Mac's evergreens; ordinary evergreens and blisterwood still answer), so spirit trees, which have no chop option, do nothing. Ponts's two Dragon Slayer II conditions are answered (finished on a members world), which the prove-yourself task needs.
   None has an rsprox capture of the task itself; the herring-on-tree lines are the Wiki's. Not done: Wise Old Man tasks (the server has no Wise Old Man task system; his anger is batch 4), the Draynor Manor chair that follows, Atlas, Broken Hand'z telescope.
+- **Raging Echoes' Lumbridge and Pest Control kills** (overlay `5`): fists for a Chicken, an unarmed
+  `UNARMED_KICK` killing blow for a Spider or Giant spider, a Cow or calf in one hit, a Duck with a fire
+  spell, an Imp with an earth spell, a spear-holding Goblin (the NPC variant, whatever the player's
+  weapon), a Barbarian and 5 Spinners. The Spider and Barbarian rows use Misthalin (`area: 1`), excluding
+  Kourend and the Barbarian Outpost; these are regional filters, not precise Lumbridge or village boxes.
+  RSProx 1718 tick 7800 records Giant spider 3017 kicked in the Lumbridge woods; 1723 tick 9718 records
+  spear Goblin 2486 killed without a player spear; recording 70 includes the Barbarian Village task.
+  The full spear-goblin list extends recorded IDs 2484/2486 using the shared cache model and the Wiki's
+  level-5 variants. No new live-client verification is claimed.
 - **Leagues IV gaps, batch 4** (overlay `4`): the Zanaris advanced jutting wall ("Take the Advanced Shortcut to the Cosmic Altar", `shortcut`) and the Wise Old Man's anger ("Have the Wise Old Man get angry with you": his shouted "EVEN IF SUCH A CREATURE WERE TO EXIST" line, the Sphinx branch of "Days gone by", or "ENOUGH! Begone from me, you foul trickster!", "Three gods?" after the Dig Site and Desert Treasure I; `WiseOldMan.plugin.js` now answers his page's "If the player has completed <quest>[ but not <quest>]:" and "hasn't completed" conditions from the quests' own state, so a player without Icthlarin's Little Helper never reaches the Sphinx lines). No rsprox capture of either; the lines are the dialogue data's. Not done: "Have a conversation with a cat" (Talk-to on a pet cat opens the Interact menu, never the catspeak conversation, and world cats play the variant without catspeak; the conversation has to be reachable first).
 - **Shared deeds in Raging Echoes and Trailblazer League (2020)** (overlay `5`, `2`): the tasks these leagues share with another league by id (Puro-Puro by crop circle, Thurgo's pie, three chickens in 6 seconds, the Farming Guild tiers ...) copy the matching task's hand-maintained overlay or catalog trigger. A task with no matching donor stays open; Demonic Pacts' Morytania-unlock rum auto-award is excluded, and in Raging Echoes enhancing a trident requires a seas variant, not a swamp variant (Trailblazer 2020 accepts either). No new recording: the triggers are the donor league's, each from its own source.
 - **Leagues IV gaps, batch 3** (overlay `4`): reading a Clueless scroll (NoveltyUses now answers its Read with the Wiki's line), the

@@ -297,6 +297,8 @@ export class QuickPrayers {
     }
 
     private openSetup(): void {
+        // The quick prayers are the standard book's: with Ruinous Powers open they would stack on its prayers.
+        if (QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player)) return;
         this.sendChecks();
         this.player.getPacketSender()
             .sendTabInterface(5, QuickPrayers.QUICK_PRAYERS_TAB_INTERFACE_ID)
@@ -311,6 +313,7 @@ export class QuickPrayers {
     }
 
     private toggleQuickPrayers(): void {
+        if (QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player)) return;
         if (this.player.getSkillManager().getCurrentLevel(Skill.PRAYER) <= 0) {
             this.player.sendMessage("You don't have enough Prayer points.");
             return;

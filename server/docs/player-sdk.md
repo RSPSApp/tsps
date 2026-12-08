@@ -253,11 +253,22 @@ AI bots (`plugins/bots/ai/`) stop using a fixed tool list (`say`, `start_activit
 - `say { text }` and `dm { player, text }`: the chat lane. They answer without touching the
   running script, like rs-sdk's chat-only observe connection.
 
+- `interject { code }`: pause the running script at its next `await` or tick, run this one
+  short piece of code (eat, hand a player an item, answer a trade), then resume the script
+  where it was. It has a short time limit; if it fails, the script still resumes and the
+  model is told.
+
 There is one action lane per bot: a new `execute_code` or `run_script` replaces the running
 one live, stopping it cleanly at its next `await` or tick before the new one starts. When
 the model is woken, it is shown the running script's code, task and state, so it can only
-reply (the script keeps going), reply and replace the script ("sure, I'll follow you"), or
-send back an edited version of it.
+reply (the script keeps going), interject one action and let the script carry on, reply
+and replace the script ("sure, I'll follow you"), or send back an edited version of it.
+
+A player can only do one thing at a time, so an interjected action cancels whatever the
+bot was doing in game (it stops chopping). That is why `bot` methods check the world again
+before each step: on resume, `chopTree` simply clicks the tree again. The same `interject`
+is offered to the agent MCP, so an agent can step in on a running `execute_code` or
+`run_script` the same way.
 
 A script runs until it ends or something the model should hear about happens: a player
 speaks or sends a private message, a trade request, the bot dies, or a timer for a periodic

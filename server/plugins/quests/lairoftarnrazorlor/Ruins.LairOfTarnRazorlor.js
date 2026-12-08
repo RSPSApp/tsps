@@ -1,0 +1,574 @@
+"use strict";
+
+/**
+ * The ruins of Tarn's Lair: the Passageways, the pillar jumps, the traps, and the terror dog cave's prayer drain.
+ *
+ * Captured (LairOfTarnRazorlor.bin, "T243" below, and local captures 3064, 3065, 3066, 3081, 3085; ticks in the PR):
+ * - Passageways (LOTR_RUINS_DOOR_nA/B): the player stands one tile past the partner door, on the click's tick. 19 of the
+ *   52 directions were captured and all fit that rule; LocTeleports plays those, this module the 33 others.
+ * - Pillars and ledges, Jump-to (op5): only from exactly 2 tiles away in a straight line, else at once "You can't jump
+ *   from where you are; you need to get closer to jump here." A jump: the player on the pillar with an exact move from
+ *   the old tile (60/95), seq 4721 (delay 30), sound 2461 (delay 64); busy for four ticks.
+ * - Floor spikes (20583, 20584): stepping on one: "You triggered a floor trap!", seq 1113, loc anim 1111, sound 1383, the
+ *   walk stops; two ticks later 8 damage and the activated spikes (20587), back after 16 ticks. A step next to one
+ *   sometimes sets it off harmlessly: "You triggered a floor trap, but fortunately weren't standing on it!", the loc
+ *   anim and sound only. Search (op5) disarms it: seq 2244, sound 2387; +2 "You try to disarm the trap..." and the
+ *   player steps onto it (20587); +3 "...and succeed."; disarmed for 49 ticks.
+ * - Spear walls (20588, 20590, 20594, 20596, two locs along the corridor): Search: "You try to disarm the trap...",
+ *   seq 881, sound 1631; +2 "...and succeed! You quickly walk past." and the player walks through, a tile a tick, each
+ *   loc turning to its dummy (+1) as they pass; back after 49 ticks. Stepping into an armed wall: "You activate a spear
+ *   trap, but quickly escape.", the player back on the tile they came from saying "Ouch!", loc anim 459, sound 1394,
+ *   and a tick later floor(current Hitpoints / 10) damage (9 of 9 captured hits).
+ * - Floor buttons (20634, 20636): Search: "You try to disarm the trap...", seq 881, sound 1631; +2 "...you hear a
+ *   click.", the pressed button (20635, also for 20636 as captured), sounds 3316 and 2402; up for 99 ticks. Again while
+ *   down: "That flagstone has already been pressed down. You'll need to wait until it reactivates."
+ * - The hanging log (20572, 3141,4596,1): landing on the pillar at 3144,4597 with neither nearby button down (3081
+ *   tick 1611): +5 loc anim 5588, an exact move off the pillar (seq 734, area sound 3318), +8 spotanim 354, +9 the
+ *   floor below (same tile, plane 0) with seq 836 and "The huge log knocks you off!" (sound 2455), +11 18 damage.
+ * - Wall crushers (20613, 20616, `lotr_trap_block_push`): stepping into one: "You run into a wall crusher.", an exact move one tile on in the
+ *   crusher's facing (seq 2311), sounds 1181 and 1477; +2 spotanim 354; +3 the plane below, seq 836, "Ouch!"; +5 hits
+ *   of 6 and 10 (6 and the trapdoor's 7 when pushed onto a trapdoor).
+ * - Trapdoors (20628, plane 2): stopping on one: "You accidentally trigger a trap...", seq 2311, the open trapdoor
+ *   (20629) with loc anim 1939, sound 1477; +2 spotanim 354; +3 plane 0 below, 7 damage.
+ * - The terror dog cave (post-quest): "The inherent evil of the area rapidly drains your Prayer points!" on entering;
+ *   Prayer drains a point every 2 ticks, prayers on or off (T243 ticks 838-889, captures 3068 and 3085).
+ *
+ * Inferred, not captured: trap states are each player's own here (live changes the loc for everyone); a harmless
+ * spike trigger comes on a quarter of steps next to it (the captures show it is a chance, not its odds); the other
+ * hanging logs, disarm failures and the trapdoors' reset; which tile a wall crusher guards (its own tile and the tile
+ * it faces, from the three captured crushes).
+ */
+const PASSAGES = require("./data/passages.json").passages;
+const TRAPS = require("./data/traps.json");
+
+const JUMP = { seq: 4721, seqDelay: 30, sound: 2461, soundDelay: 64, start: 60, end: 95, busy: 4 };
+const TOO_FAR = "You can't jump from where you are; you need to get closer to jump here.";
+const SPIKE = { seq: 1113, locAnim: 1111, sound: 1383, damage: 8, activeTicks: 16, disarmSeq: 2244, disarmSound: 2387,
+  disarmTicks: 49, nearChance: 0.25 };
+const SPEAR = { seq: 881, sound: 1631, locAnim: 459, hitSound: 1394, resetTicks: 49 };
+const BUTTON = { pressedTicks: 99, sounds: [3316, 2402] };
+const LOG = { tile: [3141, 4596, 1], pillar: [3144, 4597, 1], buttons: [[3138, 4595, 1], [3143, 4602, 1]], locAnim: 5588,
+  seq: 734, sound: 3318, fallSeq: 836, fallSound: 2455, damage: 18 };
+const CRUSH = { seq: 2311, sounds: [1181, 1477], push: 6, fall: 10, fallSeq: 836 };
+const TRAPDOOR = { seq: 2311, locAnim: 1939, sound: 1477, damage: 7 };
+const FALL_SPOT = 354;
+const BUSY_VARBIT = 12393;
+const DOG_ROOM = { minX: 3136, maxX: 3167, minY: 4640, maxY: 4662, z: 0 };
+const DRAIN_MESSAGE = "The inherent evil of the area rapidly drains your Prayer points!";
+
+const MESSAGES = {
+  spike: "You triggered a floor trap!",
+  nearMiss: "You triggered a floor trap, but fortunately weren't standing on it!",
+  tryDisarm: "You try to disarm the trap...",
+  spikeDisarmed: "...and succeed.",
+  spearDisarmed: "...and succeed! You quickly walk past.",
+  spear: "You activate a spear trap, but quickly escape.",
+  click: "...you hear a click.",
+  pressed: "That flagstone has already been pressed down. You'll need to wait until it reactivates.",
+  log: "The huge log knocks you off!",
+  crusher: "You run into a wall crusher.",
+  trapdoor: "You accidentally trigger a trap...",
+};
+
+/** Rotation to the facing step (0 west, 1 north, 2 east, 3 south). */
+const FACING = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+
+const key = (x, y, z) => `${x},${y},${z}`;
+
+module.exports = function createRuins(api) {
+  const {
+    Animation, Area, Boundary, CacheDefinitions, CountdownTask, ForceMovement, GameObject, Graphic, HitDamage, HitMask,
+    Location, Skill, TaskManager, World,
+  } = api.core;
+
+  const loc = (name) => {
+    const id = CacheDefinitions.getLocId(name);
+    if (!Number.isInteger(id)) throw new Error(`Lair of Tarn Razorlor: cache has no loc "${name}"`);
+    return id;
+  };
+  const SPIKES = new Set([loc("lotr_trap_floor_spike"), loc("lotr_trap_floor_spike_lvl1")]);
+  const SPIKE_ACTIVE = loc("lotr_trap_floor_spike_activated");
+  const SPEARS = new Set([loc("lotr_trap_spear_wall"), loc("lotr_trap_spear_wall_lvl1"),
+    loc("lotr_trap_spear_wall_no_water"), loc("lotr_trap_spear_wall_lvl1_no_water")]);
+  const BUTTONS = new Set([loc("lotr_trap_button_lvl1"), loc("lotr_trap_button_lvl2")]);
+  const BUTTON_PRESSED = loc("lotr_trap_button_pressed_lvl1");
+  const TRAPDOOR_CLOSED = loc("lotr_trap_trap_door_closed_lvl2");
+  const TRAPDOOR_OPEN = loc("lotr_trap_trap_door_open_lvl2");
+  const PASSAGE_IDS = new Set(PASSAGES.map((entry) => entry.id));
+
+  /** Placements, from the map: spikes and trapdoors by tile; spear walls and crushers as their tiles. */
+  const spikes = new Map();
+  const trapdoors = new Map();
+  const spearTiles = new Map();
+  const crusherTiles = new Map();
+  let mapped = false;
+
+  function mapTraps() {
+    if (mapped) return;
+    mapped = true;
+    const placement = ([id, x, y, z, type, face]) => ({ id, tile: [x, y, z], type, face });
+    for (const row of TRAPS.spikes) spikes.set(key(row[1], row[2], row[3]), placement(row));
+    for (const row of TRAPS.trapdoors) trapdoors.set(key(row[1], row[2], row[3]), placement(row));
+    for (const row of TRAPS.crushers) {
+      const crusher = placement(row);
+      crusher.step = FACING[crusher.face & 3];
+      const [x, y, z] = crusher.tile;
+      crusherTiles.set(key(x, y, z), crusher);
+      crusherTiles.set(key(x + crusher.step[0], y + crusher.step[1], z), crusher);
+    }
+    // A spear wall is two locs side by side along the corridor.
+    const walls = TRAPS.spears.map(placement);
+    for (const wall of walls) {
+      if (wall.pair) continue;
+      const partner = walls.find((other) => other !== wall && !other.pair && other.id === wall.id && other.tile[2] === wall.tile[2]
+        && Math.abs(other.tile[0] - wall.tile[0]) + Math.abs(other.tile[1] - wall.tile[1]) === 1);
+      const pair = { locs: partner ? [wall, partner] : [wall] };
+      wall.pair = pair;
+      if (partner) partner.pair = pair;
+      for (const part of pair.locs) spearTiles.set(key(...part.tile), pair);
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------- shared helpers
+
+  /** Per-player trap state: key -> tick it lasts until. */
+  const states = new WeakMap();
+  const now = () => World.getProcessCycle();
+  function stateOf(player) {
+    let state = states.get(player);
+    if (!state) states.set(player, state = new Map());
+    return state;
+  }
+  const isSet = (player, id) => (stateOf(player).get(id) ?? -1) > now();
+  const setFor = (player, id, ticks) => stateOf(player).set(id, now() + ticks);
+
+  function later(player, ticks, callback) {
+    if (ticks <= 0) return callback();
+    TaskManager.submit(new CountdownTask(player, ticks, () => {
+      if (player.isRegistered?.() !== false) callback();
+    }));
+  }
+
+  function hit(player, damage) {
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+  }
+
+  function sound(player, id, delay = 0) {
+    player.getPacketSender().sendSound(id, 1, delay);
+  }
+
+  function object(id, { tile, type, face }) {
+    return new GameObject(id, new Location(...tile), type, face, null);
+  }
+
+  /** A trap loc as this player sees it (live changes it for everyone; here it is the player's own). */
+  function show(player, id, placement) {
+    player.getPacketSender().sendObject(object(id, placement));
+  }
+
+  function lock(player, ticks) {
+    player.getMovementQueue().reset();
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    player.getMovementQueue().setBlockMovement(true);
+    later(player, ticks, () => {
+      player.getMovementQueue().setBlockMovement(false);
+      player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    });
+  }
+
+  /**
+   * An exact move, cleared once it has played (`end` client cycles, 30 a tick): a player left with one keeps
+   * ignoring clicks until they relog.
+   */
+  function exactMove(player, movement, end) {
+    player.setForceMovement(movement);
+    later(player, Math.max(1, Math.ceil(end / 30)), () => {
+      if (player.getForceMovement?.() === movement) player.setForceMovement(null);
+    });
+  }
+
+  const busy = (player) => player.getMovementQueue().isMovementBlocked?.() === true || player.__lotrTrapBusy === true;
+
+  /** One plane down (or `to` planes), same tile: the falls of the log, the crushers and the trapdoors. */
+  function fall(player, z) {
+    const at = player.getLocation();
+    player.moveTo(new Location(at.getX(), at.getY(), z));
+  }
+
+  // ---------------------------------------------------------------------------------------------- passages
+
+  function passage(event) {
+    const { player, object: clicked, objectId } = event;
+    if (!PASSAGE_IDS.has(objectId) || event.clickType !== 1 || !clicked) return false;
+    const at = clicked.getLocation();
+    const entry = PASSAGES.find((row) => row.id === objectId && row.at[0] === at.getX() && row.at[1] === at.getY()
+      && row.at[2] === at.getZ());
+    if (!entry) return false;
+    const request = { object: clicked, clickType: 1, captured: false };
+    api.emitCustomEvent("loc-teleports:captured", request);
+    if (request.captured) return false;
+    player.moveTo(new Location(...entry.to));
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------------------------- pillar jumps
+
+  function isJumpLoc(definition) {
+    const name = definition?.getName?.() ?? definition?.name;
+    return name === "Pillar" || name === "Ledge";
+  }
+
+  function jumpRoute(event) {
+    if (event.clickType !== 5 || !isLotrJump(event.objectId)) return;
+    // Live answers a jump at once from where the player stands: no walk up to the pillar.
+    const at = event.player.getLocation();
+    event.destination = { x: at.getX(), y: at.getY(), z: at.getZ() };
+  }
+
+  const JUMP_IDS = new Set();
+  for (let id = 20540; id <= 20569; id++) JUMP_IDS.add(id);
+  const isLotrJump = (id) => JUMP_IDS.has(id);
+
+  function jump(event) {
+    const { player, object: clicked } = event;
+    if (!isLotrJump(event.objectId) || !isJumpLoc(event.definition ?? clicked?.getDefinition?.())) return false;
+    const wait = (player.__lotrJumpUntil ?? 0) - now();
+    if (wait > 0 || busy(player)) {
+      // A click during the last jump's busy waits for it, as a queued op does (for a few ticks at most).
+      event.__lotrWaits = (event.__lotrWaits ?? 0) + 1;
+      if (event.__lotrWaits <= 10) later(player, Math.max(1, wait), () => jump(event));
+      return true;
+    }
+    const from = player.getLocation();
+    const to = clicked.getLocation();
+    const dx = to.getX() - from.getX();
+    const dy = to.getY() - from.getY();
+    const straight = (Math.abs(dx) === 2 && dy === 0) || (Math.abs(dy) === 2 && dx === 0);
+    if (!straight || to.getZ() !== from.getZ()) {
+      player.sendMessage(TOO_FAR);
+      return true;
+    }
+    const start = from.clone();
+    const direction = dy > 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : 3;
+    player.moveTo(to.clone());
+    exactMove(player, new ForceMovement(start, new Location(dx, dy), JUMP.start, JUMP.end, direction, JUMP.seq), JUMP.end);
+    const animation = new Animation(JUMP.seq);
+    animation.delay = JUMP.seqDelay;
+    player.performAnimation(animation);
+    sound(player, JUMP.sound, JUMP.soundDelay);
+    lock(player, JUMP.busy + 1);
+    player.__lotrJumpUntil = now() + JUMP.busy + 1;
+    if (to.getX() === LOG.pillar[0] && to.getY() === LOG.pillar[1] && to.getZ() === LOG.pillar[2]) swingLog(player);
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------------------------- the hanging log
+
+  function swingLog(player) {
+    if (LOG.buttons.some((tile) => isSet(player, `button:${key(...tile)}`))) return;
+    player.__lotrTrapBusy = true;
+    later(player, 5, () => {
+      const at = player.getLocation();
+      if (at.getX() !== LOG.pillar[0] || at.getY() !== LOG.pillar[1] || at.getZ() !== LOG.pillar[2]) {
+        player.__lotrTrapBusy = false;
+        return;
+      }
+      const sender = player.getPacketSender();
+      sender.sendObjectAnimation(object(-1, { tile: LOG.tile, type: 10, face: 3 }), new Animation(LOG.locAnim));
+      sender.sendAreaSound(LOG.sound, at.getX(), at.getY(), at.getZ(), 1, 0, 10);
+      const off = new Location(at.getX() + 1, at.getY(), at.getZ());
+      player.moveTo(off);
+      exactMove(player, new ForceMovement(at.clone(), new Location(1, 0), 20, 40, 3, LOG.seq), 40);
+      lock(player, 7);
+      later(player, 3, () => player.getPacketSender().sendGraphic(Graphic.atHeight(FALL_SPOT, 0, 10), off));
+      later(player, 4, () => {
+        fall(player, 0);
+        player.performAnimation(new Animation(LOG.fallSeq));
+        player.sendMessage(MESSAGES.log);
+        sound(player, LOG.fallSound);
+        player.__lotrTrapBusy = false;
+      });
+      later(player, 6, () => hit(player, LOG.damage));
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------- floor spikes
+
+  function stepOnSpike(player, spike) {
+    const id = `spike:${key(...spike.tile)}`;
+    if (isSet(player, id)) return;
+    setFor(player, id, 2 + SPIKE.activeTicks);
+    player.getMovementQueue().reset();
+    player.sendMessage(MESSAGES.spike);
+    const animation = new Animation(SPIKE.seq);
+    animation.delay = 1;
+    player.performAnimation(animation);
+    player.getPacketSender().sendObjectAnimation(object(spike.id, spike), new Animation(SPIKE.locAnim));
+    sound(player, SPIKE.sound);
+    later(player, 2, () => {
+      hit(player, SPIKE.damage);
+      player.performAnimation(new Animation(-1));
+      show(player, SPIKE_ACTIVE, spike);
+    });
+    later(player, 2 + SPIKE.activeTicks, () => show(player, spike.id, spike));
+  }
+
+  function nearSpike(player, spike) {
+    const id = `spike:${key(...spike.tile)}`;
+    if (isSet(player, id) || Math.random() >= SPIKE.nearChance) return;
+    player.sendMessage(MESSAGES.nearMiss);
+    player.getPacketSender().sendObjectAnimation(object(spike.id, spike), new Animation(SPIKE.locAnim));
+    sound(player, SPIKE.sound);
+  }
+
+  function disarmSpike(player, spike) {
+    const id = `spike:${key(...spike.tile)}`;
+    if (busy(player)) return;
+    player.setPositionToFace(new Location(...spike.tile));
+    player.performAnimation(new Animation(SPIKE.disarmSeq));
+    sound(player, SPIKE.disarmSound);
+    setFor(player, id, 2 + SPIKE.disarmTicks);
+    lock(player, 3);
+    later(player, 2, () => {
+      player.sendMessage(MESSAGES.tryDisarm);
+      show(player, SPIKE_ACTIVE, spike);
+      player.__lotrDisarming = true;
+      player.getMovementQueue().setBlockMovement(false);
+      player.moveTo(new Location(...spike.tile));
+      player.__lotrDisarming = false;
+    });
+    later(player, 3, () => player.sendMessage(MESSAGES.spikeDisarmed));
+    later(player, 2 + SPIKE.disarmTicks, () => show(player, spike.id, spike));
+  }
+
+  // ---------------------------------------------------------------------------------------------- spear walls
+
+  function wallId(pair) {
+    return `spear:${key(...pair.locs[0].tile)}`;
+  }
+
+  function disarmSpears(player, pair) {
+    if (busy(player)) return;
+    const from = player.getLocation();
+    // Through both locs to the tile past them, a tile a tick.
+    const sorted = pair.locs.slice().sort((a, b) =>
+      (Math.abs(a.tile[0] - from.getX()) + Math.abs(a.tile[1] - from.getY()))
+      - (Math.abs(b.tile[0] - from.getX()) + Math.abs(b.tile[1] - from.getY())));
+    const near = sorted[0].tile;
+    const step = [Math.sign(near[0] - from.getX()), Math.sign(near[1] - from.getY())];
+    if (Math.abs(step[0]) + Math.abs(step[1]) !== 1) return;
+    player.sendMessage(MESSAGES.tryDisarm);
+    player.performAnimation(new Animation(SPEAR.seq));
+    sound(player, SPEAR.sound);
+    setFor(player, wallId(pair), 3 + SPEAR.resetTicks);
+    const steps = sorted.length + 1;
+    lock(player, 2 + steps);
+    later(player, 2, () => {
+      player.sendMessage(MESSAGES.spearDisarmed);
+      player.__lotrTrapBusy = true;
+    });
+    for (let i = 1; i <= steps; i++) {
+      later(player, 1 + i, () => {
+        const at = player.getLocation();
+        player.__lotrDisarming = true;
+        player.moveTo(new Location(at.getX() + step[0], at.getY() + step[1], at.getZ()));
+        player.__lotrDisarming = false;
+        const part = sorted[i - 1];
+        if (part) later(player, 1, () => show(player, part.id + 1, part));
+        if (i === steps) player.__lotrTrapBusy = false;
+      });
+    }
+    for (const part of sorted) later(player, 3 + SPEAR.resetTicks, () => show(player, part.id, part));
+  }
+
+  function stepIntoSpears(player, pair, previous) {
+    if (isSet(player, wallId(pair)) || isSet(player, `sprung:${wallId(pair)}`)) return;
+    setFor(player, `sprung:${wallId(pair)}`, 1);
+    player.getMovementQueue().reset();
+    player.sendMessage(MESSAGES.spear);
+    const back = previous.clone();
+    player.__lotrDisarming = true;
+    player.moveTo(back);
+    player.__lotrDisarming = false;
+    player.forceChat("Ouch!");
+    const nearest = pair.locs.slice().sort((a, b) =>
+      (Math.abs(a.tile[0] - back.getX()) + Math.abs(a.tile[1] - back.getY()))
+      - (Math.abs(b.tile[0] - back.getX()) + Math.abs(b.tile[1] - back.getY())))[0];
+    player.getPacketSender().sendObjectAnimation(object(nearest.id, nearest), new Animation(SPEAR.locAnim));
+    sound(player, SPEAR.hitSound);
+    const damage = Math.floor(player.getSkillManager().getCurrentLevel(Skill.HITPOINTS) / 10);
+    later(player, 1, () => { if (damage > 0) hit(player, damage); });
+  }
+
+  // ---------------------------------------------------------------------------------------------- buttons
+
+  function pressButton(player, clicked) {
+    const at = clicked.getLocation();
+    const id = `button:${key(at.getX(), at.getY(), at.getZ())}`;
+    if (isSet(player, id)) {
+      player.sendMessage(MESSAGES.pressed);
+      return;
+    }
+    if (busy(player)) return;
+    const placement = { tile: [at.getX(), at.getY(), at.getZ()], type: clicked.getType(), face: clicked.getFace() };
+    player.sendMessage(MESSAGES.tryDisarm);
+    player.performAnimation(new Animation(SPEAR.seq));
+    sound(player, SPEAR.sound);
+    setFor(player, id, 2 + BUTTON.pressedTicks);
+    lock(player, 2);
+    later(player, 2, () => {
+      player.sendMessage(MESSAGES.click);
+      show(player, BUTTON_PRESSED, placement);
+      for (const effect of BUTTON.sounds) sound(player, effect);
+    });
+    later(player, 2 + BUTTON.pressedTicks, () => show(player, clicked.getId(), placement));
+  }
+
+  // ---------------------------------------------------------------------------------------------- crushers and trapdoors
+
+  function crush(player, crusher) {
+    if (busy(player)) return;
+    const at = player.getLocation();
+    const [dx, dy] = crusher.step;
+    const landing = new Location(at.getX() + dx, at.getY() + dy, at.getZ());
+    player.__lotrTrapBusy = true;
+    player.getMovementQueue().reset();
+    player.sendMessage(MESSAGES.crusher);
+    player.moveTo(landing);
+    const direction = dy > 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : 3;
+    exactMove(player, new ForceMovement(at.clone(), new Location(dx, dy), 10, 30, direction, CRUSH.seq), 30);
+    for (const effect of CRUSH.sounds) sound(player, effect);
+    lock(player, 4);
+    const trapdoor = trapdoors.get(key(landing.getX(), landing.getY(), landing.getZ()));
+    if (trapdoor) {
+      player.__lotrTrapBusy = false;
+      later(player, 1, () => openTrapdoor(player, trapdoor));
+      later(player, 5, () => hit(player, CRUSH.push));
+      return;
+    }
+    later(player, 2, () => player.getPacketSender().sendGraphic(Graphic.atHeight(FALL_SPOT, 0, 10), landing));
+    later(player, 3, () => {
+      fall(player, Math.max(0, landing.getZ() - 1));
+      player.performAnimation(new Animation(CRUSH.fallSeq));
+      player.forceChat("Ouch!");
+      player.__lotrTrapBusy = false;
+    });
+    later(player, 5, () => {
+      hit(player, CRUSH.push);
+      hit(player, CRUSH.fall);
+    });
+  }
+
+  function openTrapdoor(player, trapdoor) {
+    const id = `trapdoor:${key(...trapdoor.tile)}`;
+    if (isSet(player, id)) return;
+    setFor(player, id, 6);
+    player.__lotrTrapBusy = true;
+    player.getMovementQueue().reset();
+    player.sendMessage(MESSAGES.trapdoor);
+    player.performAnimation(new Animation(TRAPDOOR.seq));
+    show(player, TRAPDOOR_OPEN, trapdoor);
+    player.getPacketSender().sendObjectAnimation(object(TRAPDOOR_OPEN, trapdoor), new Animation(TRAPDOOR.locAnim));
+    sound(player, TRAPDOOR.sound);
+    lock(player, 3);
+    later(player, 2, () => player.getPacketSender().sendGraphic(Graphic.atHeight(FALL_SPOT, 0, 10), new Location(...trapdoor.tile)));
+    later(player, 3, () => {
+      fall(player, 0);
+      hit(player, TRAPDOOR.damage);
+      player.__lotrTrapBusy = false;
+      show(player, TRAPDOOR_CLOSED, trapdoor);
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------- stepping
+
+  function inLair(location) {
+    return location.getX() >= 3136 && location.getX() <= 3199 && location.getY() >= 4544 && location.getY() <= 4607;
+  }
+
+  function moved({ player, previous, location }) {
+    if (!location || !inLair(location) || player.__lotrDisarming) return;
+    mapTraps();
+    const [x, y, z] = [location.getX(), location.getY(), location.getZ()];
+    if (player.__lotrTrapBusy) return;
+    const spike = spikes.get(key(x, y, z));
+    if (spike) return stepOnSpike(player, spike);
+    const pair = spearTiles.get(key(x, y, z));
+    if (pair && previous) return stepIntoSpears(player, pair, previous);
+    const crusher = crusherTiles.get(key(x, y, z));
+    if (crusher) return later(player, 1, () => {
+      const at = player.getLocation();
+      if (at.getX() === x && at.getY() === y && at.getZ() === z) crush(player, crusher);
+    });
+    const trapdoor = trapdoors.get(key(x, y, z));
+    if (trapdoor) return later(player, 1, () => {
+      const at = player.getLocation();
+      if (at.getX() === x && at.getY() === y && at.getZ() === z) openTrapdoor(player, trapdoor);
+    });
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const near = (dx || dy) ? spikes.get(key(x + dx, y + dy, z)) : null;
+        if (near) nearSpike(player, near);
+      }
+    }
+  }
+
+  function search(event) {
+    const { player, object: clicked, objectId } = event;
+    if (!clicked) return false;
+    mapTraps();
+    const at = clicked.getLocation();
+    const tile = key(at.getX(), at.getY(), at.getZ());
+    if (SPIKES.has(objectId) && event.clickType === 5) {
+      const spike = spikes.get(tile);
+      if (spike) disarmSpike(player, spike);
+      return true;
+    }
+    if (SPEARS.has(objectId) && event.clickType === 5) {
+      const pair = spearTiles.get(tile);
+      if (pair) disarmSpears(player, pair);
+      return true;
+    }
+    if (BUTTONS.has(objectId) && event.clickType === 1) {
+      pressButton(player, clicked);
+      return true;
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------------------------------------------- the dog cave
+
+  class DogCave extends Area {
+    constructor() {
+      super([new Boundary(DOG_ROOM.minX, DOG_ROOM.maxX, DOG_ROOM.minY, DOG_ROOM.maxY, DOG_ROOM.z)]);
+      this.ticks = new WeakMap();
+    }
+    getName() { return "Tarn's Lair terror dog cave"; }
+    isMulti() { return true; }
+    postEnter(mobile) {
+      if (!mobile?.isPlayer?.()) return;
+      this.ticks.set(mobile, 0);
+      mobile.sendMessage(DRAIN_MESSAGE);
+    }
+    process(mobile) {
+      if (!mobile?.isPlayer?.()) return;
+      const ticks = (this.ticks.get(mobile) ?? 0) + 1;
+      this.ticks.set(mobile, ticks);
+      if (ticks % 2 !== 0) return;
+      const skills = mobile.getSkillManager();
+      if (skills.getCurrentLevel(Skill.PRAYER) > 0) skills.decreaseCurrentLevel(Skill.PRAYER, 1, 0);
+    }
+  }
+
+  function attach() {
+    api.onObjectRoute(jumpRoute);
+    api.onObjectInteraction((event) => {
+      if (event.handled) return;
+      if (jump(event) || passage(event) || search(event)) event.handled = true;
+    });
+    api.onPlayerLocationChange(moved);
+    api.registerArea(new DogCave());
+  }
+
+  return { attach, _test: { moved, search, jump, passage, mapTraps, spikes, spearTiles, crusherTiles, trapdoors, MESSAGES } };
+};

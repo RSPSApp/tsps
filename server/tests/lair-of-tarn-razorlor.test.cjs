@@ -1,0 +1,270 @@
+// Run after `yarn build`: node --test tests/lair-of-tarn-razorlor.test.cjs
+//
+// Lair of Tarn Razorlor (miniquest, quest-table row 125, varbit lotr_instance_entered 3290, complete at 3): the
+// Passageway's Slayer gate and instance, the fight's stages, the diary, Odovacar's fee, the ruins' passages, pillars
+// and traps. The whole plugin set is loaded and the clicks go through the real dispatchers.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { before, test } = require('node:test');
+
+const { Server } = require('../dist/Server');
+Server.installProductionPathResolver();
+
+const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
+const { PluginManager } = require('../dist/plugins/PluginManager');
+const runtime = require('../plugins/quests/QuestRuntime');
+const { questRowById } = require('../plugins/quests/QuestList.QuestRuntime');
+const Odovacar = require('../plugins/npcs/Odovacar.plugin');
+
+const QUEST_VARBIT = 3290;
+const DIARY = 10587;
+const SALVE = 4081;
+const SALVE_E = 10588;
+const COINS = 995;
+const ENTRANCE = 20539;
+
+let api;
+let quest;
+let next = 9700;
+
+before(async () => {
+  process.env.DISABLE_PLAYER_BOTS = '1';
+  await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  PluginManager.loadFromDirectory(path.resolve(__dirname, '../plugins'));
+  api = { core: PluginManager.getCoreApi() };
+  api.core.RegionManager.init();
+  quest = runtime.getRegisteredQuests().find((entry) => entry.name === 'Lair of Tarn Razorlor');
+  assert.ok(quest, 'Lair of Tarn Razorlor registers');
+});
+
+function makePlayer(t, { stage = 0, slayer = 99, at = [3185, 4601, 0] } = {}) {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const player = new Player(null, new api.core.Location(...at));
+  t.mock.method(player, 'getSession', () => ({ sendClientPacket: () => true, write: () => true }));
+  player.setIndex(next++);
+  player.setRegistered?.(true);
+  const skills = player.getSkillManager();
+  skills.setMaxLevel?.(api.core.Skill.SLAYER, slayer);
+  skills.setCurrentLevels(api.core.Skill.SLAYER, slayer);
+  quest.setStage(player, stage);
+  const messages = [];
+  t.mock.method(player, 'sendMessage', (text) => { messages.push(String(text)); });
+  return { player, messages };
+}
+
+/** Tasks the plugins queue (timers); the test runs them by hand. */
+function captureTasks(t) {
+  const queued = [];
+  t.mock.method(api.core.TaskManager, 'submit', (task) => { queued.push(task); });
+  return queued;
+}
+const runAll = (queued) => { for (const task of queued.splice(0)) task.execute(); };
+
+function click(player, id, [x, y, z], clickType = 1) {
+  const object = new api.core.GameObject(id, new api.core.Location(x, y, z), 10, 0, null);
+  const event = { player, object, objectId: id, clickType, location: { x, y, z }, handled: false };
+  PluginManager.emitObjectInteraction(event);
+  return event.handled;
+}
+
+const at = (player) => {
+  const location = player.getLocation();
+  return [location.getX(), location.getY(), location.getZ()];
+};
+
+test('keyed on the cache: row 125, varbit 3290, complete at 3, no quest points', () => {
+  const row = questRowById(125, CacheDefinitions);
+  assert.equal(row.displayname[0], 'Lair of Tarn Razorlor');
+  assert.equal(CacheDefinitions.getVarbitId('lotr_instance_entered'), QUEST_VARBIT);
+  assert.equal(quest.varbitId, QUEST_VARBIT);
+  assert.equal(quest.startedValue, 1);
+  assert.equal(quest.completionValue, 3);
+  assert.equal(quest.questPoints, 0);
+});
+
+test('the journal: the captured completed lines, struck lines before it', (t) => {
+  const { player } = makePlayer(t, { stage: 3 });
+  const done = quest.buildJournal(player, quest);
+  assert.deepEqual(done, [
+    '<str>I found the entrance to Tarn\'s Lair in a vast dungeon filled',
+    '<str>with undead creatures in the Haunted Mine. When I entered his',
+    '<str>lair, Tarn attacked me.',
+    '<str>I defeated Tarn Razorlor, and gained 5,000 Slayer XP from',
+    '<str>the fight.',
+    '<str>In Tarn\'s bedroom I found his diary. It described how he\'d',
+    '<str>developed a spell to enhance the powers of Salve crystals,',
+    '<str>and how he\'d enchanted his diary with the required spell.',
+    '<str>Tarn\'s Lair now appears to be filled with terror dogs.',
+    '',
+    '@qj_done@MINIQUEST COMPLETE!',
+  ]);
+  quest.setStage(player, 0);
+  assert.match(quest.buildJournal(player, quest)[0], /^I can start this miniquest by entering/);
+  quest.setStage(player, 1);
+  assert.equal(quest.buildJournal(player, quest)[0], '<str>I found the entrance to Tarn\'s Lair in a vast dungeon filled');
+  assert.equal(String(varbitOf(player)), '1');
+});
+
+/** The diary's Read, by its place among the cache's inventory ops. */
+const readClick = () => CacheDefinitions.getItem(DIARY).inventoryActions.indexOf('Read') + 1;
+
+const varbitOf = (player) => player.getPacketSender().getVarbit(QUEST_VARBIT);
+
+test('the Passageway turns away a Slayer level under 40 with the Wiki\'s message', (t) => {
+  const { player, messages } = makePlayer(t, { slayer: 39 });
+  assert.equal(click(player, ENTRANCE, [3185, 4602, 0]), true);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /^An overwhelming aura of evil emantes from this doorway/);
+  assert.deepEqual(at(player), [3185, 4601, 0]);
+});
+
+test('after the miniquest the Passageway leads to the terror dogs\' cave on the real map', (t) => {
+  const { player } = makePlayer(t, { stage: 3 });
+  assert.equal(click(player, ENTRANCE, [3185, 4602, 0]), true);
+  assert.deepEqual(at(player), [3149, 4644, 0]);
+});
+
+test('before it, the Passageway opens Tarn\'s room in a copy, with the statues and Tarn', (t) => {
+  captureTasks(t);
+  const spawned = [];
+  const realSpawn = PluginManager.spawnNpc.bind(PluginManager);
+  t.mock.method(PluginManager, 'spawnNpc', (definition) => { spawned.push(definition.id); return realSpawn(definition); });
+  const { player } = makePlayer(t, { stage: 0 });
+  assert.equal(click(player, ENTRANCE, [3185, 4602, 0]), true);
+  const location = player.getLocation();
+  assert.ok(location.getX() !== 3186 || location.getY() !== 4613, 'the player is in a copy, not on the real tile');
+  const area = player.getArea?.() ?? player.getPrivateArea?.();
+  assert.ok(area, 'the player is in the scene area');
+  assert.deepEqual(spawned.slice().sort(), [6471, 6471, 6475]);
+  assert.equal(quest.getStage(player), 0, 'the stage waits for the fight');
+});
+
+test('Tarn\'s diary reads as the captured book, all 18 pages', (t) => {
+  const diary = require('../plugins/quests/lairoftarnrazorlor/data/diary.json');
+  assert.equal(diary.title, 'The Diary of Tarn Razorlor');
+  assert.equal(diary.spreads.length, 9);
+  assert.equal(diary.spreads[0][0][0], '4th of Bennath');
+  assert.equal(diary.spreads[8][1].at(-1), 'return.');
+  const { player } = makePlayer(t);
+  player.getInventory().add(new api.core.Item(DIARY, 1));
+  const event = { player, interfaceId: 3214, item: new api.core.Item(DIARY, 1), itemId: DIARY, slot: 0, clickType: readClick(), handled: false };
+  PluginManager.emitItemAction(event);
+  assert.equal(event.handled, true);
+});
+
+test('the diary on one Salve amulet enchants it at once: "You enchant the Salve amulet."', (t) => {
+  const { player, messages } = makePlayer(t);
+  const inventory = player.getInventory();
+  inventory.add(new api.core.Item(DIARY, 1));
+  inventory.add(new api.core.Item(SALVE, 1));
+  const handled = PluginManager.emitItemOnItem({ player, usedItem: new api.core.Item(DIARY, 1), usedItemId: DIARY, usedItemSlot: 0, usedWithItem: new api.core.Item(SALVE, 1), usedWithItemId: SALVE, usedWithItemSlot: 1, handled: false });
+  assert.equal(handled, true);
+  assert.equal(inventory.getAmount(SALVE), 0);
+  assert.equal(inventory.getAmount(SALVE_E), 1);
+  assert.equal(inventory.getAmount(DIARY), 1, 'the diary is kept');
+  assert.deepEqual(messages, ['You enchant the Salve amulet.']);
+});
+
+test('several amulets ask how many, then all turn the next tick with the plural message', (t) => {
+  const queued = captureTasks(t);
+  const { player, messages } = makePlayer(t);
+  const inventory = player.getInventory();
+  inventory.add(new api.core.Item(DIARY, 1));
+  for (let i = 0; i < 3; i++) inventory.add(new api.core.Item(SALVE, 1));
+  let menu = null;
+  t.mock.method(player.getPacketSender(), 'sendCreationMenu', (created) => { menu = created; return player.getPacketSender(); });
+  PluginManager.emitItemOnItem({ player, usedItem: new api.core.Item(SALVE, 1), usedItemId: SALVE, usedItemSlot: 1, usedWithItem: new api.core.Item(DIARY, 1), usedWithItemId: DIARY, usedWithItemSlot: 0, handled: false });
+  assert.ok(menu, 'the make-X opens');
+  const action = menu.getAction?.() ?? menu.action;
+  action.execute(SALVE, 3);
+  assert.equal(inventory.getAmount(SALVE_E), 0, 'nothing turns on the choice\'s tick');
+  runAll(queued);
+  assert.equal(inventory.getAmount(SALVE_E), 3);
+  assert.deepEqual(messages, ['You enchant the Salve amulets.']);
+});
+
+test('Odovacar: the coinless variant without 100 coins, a 100-coin charge before his bank opens', (t) => {
+  const { player, messages } = makePlayer(t);
+  const definition = api.core.NpcDefinition.forId(8133);
+  const { variant, condition, bankAction } = Odovacar._test;
+  assert.equal(variant({ player, definition }), 'standard-dialogue-without-at-least-100-coins-in-your-inventory');
+  player.getInventory().add(new api.core.Item(COINS, 150));
+  assert.equal(variant({ player, definition }), 'standard-dialogue-with-at-least-100-coins-in-your-inventory');
+  assert.equal(condition({ player, definition, text: 'If the player has never paid Odovacar 100 coins:' }), true);
+  const event = { player, definition, action: 'open_interface', target: 'Bank', handled: false };
+  bankAction(event);
+  assert.equal(event.handled, false, 'BankBooths opens the bank after the charge');
+  assert.equal(player.getInventory().getAmount(COINS), 50);
+  assert.deepEqual(messages, ['You pay 100 coins to use the travelling bank.']);
+  assert.equal(condition({ player, definition, text: 'If the player has never paid Odovacar 100 coins:' }), false);
+  const broke = { player, definition, action: 'open_interface', target: 'Bank', handled: false };
+  bankAction(broke);
+  assert.equal(broke.handled, true, 'no bank without the fee');
+  assert.equal(player.getInventory().getAmount(COINS), 50);
+});
+
+test('Odovacar: his ultimate iron man condition is answered, so a paying player reaches the bank step', (t) => {
+  const { player, messages } = makePlayer(t);
+  const definition = api.core.NpcDefinition.forId(8133);
+  const { condition, bankOp } = Odovacar._test;
+  const ultimate = 'If the player is an ultimate iron man/iron woman:';
+  // Unanswered, the dialogue runner took it as the fallback and ended the chat with its message.
+  assert.equal(condition({ player, definition, text: ultimate }), false);
+  player.setAttribute('ironman:mode', 'ultimate');
+  assert.equal(condition({ player, definition, text: ultimate }), true);
+  player.getInventory().add(new api.core.Item(COINS, 150));
+  assert.equal(bankOp({ player, npc: null }), true);
+  assert.equal(player.getInventory().getAmount(COINS), 150, 'no fee taken from an ultimate iron man');
+  assert.match(messages[0], /^As an Ultimate Iron (Man|Woman) you cannot use the bank\.$/);
+});
+
+test('an uncaptured Passageway leads one tile past its partner; captured ones stay LocTeleports\'', (t) => {
+  const passages = require('../plugins/quests/lairoftarnrazorlor/data/passages.json').passages;
+  const open = passages.find((entry) => entry.name === 'lotr_ruins_door_5a');
+  const { player } = makePlayer(t, { at: [open.at[0], open.at[1] + 1, open.at[2]] });
+  assert.equal(click(player, open.id, open.at), true);
+  assert.deepEqual(at(player), open.to);
+  for (const entry of passages.filter((row) => row.captured)) assert.deepEqual(entry.to, entry.captured, entry.name);
+});
+
+test('pillars: a jump from 2 tiles in line lands on the pillar; any other tile is refused', (t) => {
+  captureTasks(t);
+  const { player, messages } = makePlayer(t, { at: [3140, 4594, 1] });
+  assert.equal(click(player, 20546, [3142, 4595, 1], 5), true);
+  assert.deepEqual(messages, ['You can\'t jump from where you are; you need to get closer to jump here.']);
+  assert.deepEqual(at(player), [3140, 4594, 1]);
+  player.moveTo(new api.core.Location(3140, 4595, 1));
+  assert.equal(click(player, 20546, [3142, 4595, 1], 5), true);
+  assert.deepEqual(at(player), [3142, 4595, 1]);
+});
+
+test('a floor spike: the message and stop at once, 8 damage two ticks later', (t) => {
+  const queued = captureTasks(t);
+  const { player, messages } = makePlayer(t, { at: [3166, 4549, 0] });
+  const hits = [];
+  t.mock.method(player.getCombat().getHitQueue(), 'addPendingDamage', (list) => { for (const hit of list) hits.push(hit.getDamage()); });
+  const previous = player.getLocation().clone();
+  const spike = new api.core.Location(3167, 4549, 0);
+  player.setLocation(spike);
+  PluginManager.emitPlayerLocationChange({ player, previous, location: spike });
+  assert.ok(messages.includes('You triggered a floor trap!'));
+  assert.deepEqual(hits, []);
+  runAll(queued);
+  assert.deepEqual(hits, [8]);
+});
+
+test('a spear wall: stepping in sends the player back and takes a tenth of their Hitpoints', (t) => {
+  const queued = captureTasks(t);
+  const { player, messages } = makePlayer(t, { at: [3156, 4604, 1] });
+  const hits = [];
+  t.mock.method(player.getCombat().getHitQueue(), 'addPendingDamage', (list) => { for (const hit of list) hits.push(hit.getDamage()); });
+  player.getSkillManager().setCurrentLevels(api.core.Skill.HITPOINTS, 75);
+  const previous = player.getLocation().clone();
+  const wall = new api.core.Location(3155, 4604, 1);
+  PluginManager.emitPlayerLocationChange({ player, previous, location: wall });
+  assert.deepEqual(messages, ['You activate a spear trap, but quickly escape.']);
+  assert.deepEqual(at(player), [3156, 4604, 1]);
+  runAll(queued);
+  assert.deepEqual(hits, [7]);
+});

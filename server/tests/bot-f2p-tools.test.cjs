@@ -9,7 +9,7 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
-const { createEquipToolAction } = require("../plugins/bots/brain/actions/EquipTool.PlayerBots");
+const { createEquipToolAction } = require("../plugins/bots/scripts/skilling/EquipTool.PlayerBots");
 
 let core;
 before(async () => {

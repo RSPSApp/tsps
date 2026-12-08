@@ -1,5 +1,5 @@
 const { GameConstants } = require("../../../src/main/typescript/elvarg/game/GameConstants");
-const { BotServer } = require("../../sdk/Server.PlayerSdk");
+const { BotServer, bindBotWorld } = require("../../sdk/Server.PlayerSdk");
 const { Misc } = require("../../../src/main/typescript/elvarg/util/Misc");
 const { createTraversalAssist } = require("../lib/TraversalAssist.PlayerBots");
 const { randomInRange, peekMovementRequest } = require("../behaviours/navigation/Navigation.PlayerBots");
@@ -121,6 +121,8 @@ function bootPlayerBotsRuntime(options = {}) {
       Smithing.isSmeltingActive?.(player) === true,
     log: (message, extra) => botApi.log(message, extra),
   };
+  // sdk.server's skilling reads (the object index, NPC clusters) for the skilling steps.
+  bindBotWorld(brainWorld);
 
   // The pvp_fighter script's engine: one controller for every PvP bot (scripts/pvp).
   const pvp = createPvpRuntime({

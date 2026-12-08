@@ -598,7 +598,7 @@ test("with pacing, a brain pauses after an action and before a new activity", ()
 });
 
 test("with pacing, a bot drops a slot or two a tick instead of all at once", () => {
-  const { createDropItemsAction } = require("../plugins/bots/brain/actions/DropItems.PlayerBots");
+  const { createDropItemsAction } = require("../plugins/bots/scripts/skilling/DropItems.PlayerBots");
   const items = Array.from({ length: 6 }, () => ({ getId: () => 1511, getDefinition: () => ({ isStackable: () => false }) }));
   const inventory = {
     getItems: () => items,
@@ -607,13 +607,21 @@ test("with pacing, a bot drops a slot or two a tick instead of all at once", () 
       for (let i = 0; i < amount; i++) items.splice(items.findIndex((item) => item.getId() === id), 1);
     },
   };
-  const action = createDropItemsAction({ itemIds: [1511] });
-  const ctx = { player: { getInventory: () => inventory }, brain: { pacing: { dropsPerTick: [2, 2] } } };
-  assert.equal(action.update(ctx), "running");
-  assert.equal(items.length, 4);
-  action.update(ctx);
-  assert.equal(action.update(ctx), "success");
-  assert.equal(items.length, 0);
+  // The bot's Drop clicks: each one drops the slot's item.
+  const { BotServer } = require("../plugins/sdk/Server.PlayerSdk");
+  const realClient = BotServer.prototype.client;
+  BotServer.prototype.client = () => ({ sendDropItem: (slot) => items.splice(slot, 1) });
+  try {
+    const action = createDropItemsAction({ itemIds: [1511] });
+    const ctx = { player: { getInventory: () => inventory }, brain: { pacing: { dropsPerTick: [2, 2] } } };
+    assert.equal(action.update(ctx), "running");
+    assert.equal(items.length, 4);
+    action.update(ctx);
+    assert.equal(action.update(ctx), "success");
+    assert.equal(items.length, 0);
+  } finally {
+    BotServer.prototype.client = realClient;
+  }
 });
 
 test("a walking bot stops while it types; a skilling bot keeps going", () => {

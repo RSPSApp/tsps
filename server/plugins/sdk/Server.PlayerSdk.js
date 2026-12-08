@@ -107,6 +107,75 @@ function serverPerf() {
   return boundServerPerf?.() ?? require("../../src/main/typescript/elvarg/util/ServerPerf").ServerPerf;
 }
 
+// The bots runtime's world services (its object index, the route planner), handed over at boot.
+let boundBotWorld = null;
+/** The PlayerBots plugin hands over its world: `{ objectSearch, routes? }`. */
+function bindBotWorld(services) {
+  boundBotWorld = services;
+}
+function botWorld() {
+  return boundBotWorld ?? { core: coreApi() };
+}
+
+/** A map object as a script sees it: `{ id, x, y, z }`. */
+function objectRecord(object) {
+  const at = object?.getLocation?.();
+  return at ? { id: object.getId(), x: at.getX(), y: at.getY(), z: at.getZ() } : null;
+}
+
+/** The game object a record names, in the player's instance, or null. */
+function gameObject(core, player, object) {
+  if (!player || !object) return null;
+  return core.MapObjects.get(object.id, new core.Location(object.x, object.y, object.z), player.getPrivateArea?.() ?? null) ?? null;
+}
+
+const checkersByCore = new WeakMap();
+function reachCheckers(core) {
+  let checkers = checkersByCore.get(core);
+  if (!checkers) {
+    const reach = require("../bots/behaviours/navigation/ObjectReach.PlayerBots");
+    checkers = { object: reach.createObjectReachChecker(core), entity: reach.createEntityReachChecker(core) };
+    checkersByCore.set(core, checkers);
+  }
+  return checkers;
+}
+
+function skillSessions() {
+  return {
+    woodcutting: (p) => require("../skills/Woodcutting.plugin").isWoodcuttingActive?.(p),
+    mining: (p) => require("../skills/Mining.plugin").isMiningActive?.(p),
+    fishing: (p) => require("../skills/Fishing.plugin").isFishingActive?.(p),
+    cooking: (p) => require("../skills/Cooking.plugin").isCookingActive?.(p),
+    firemaking: (p) => require("../skills/Firemaking.plugin").isFiremakingActive?.(p),
+    smelting: (p) => require("../skills/Smithing.plugin").isSmeltingActive?.(p),
+  };
+}
+
+// General stores (matched by name, as ShopManager does): keeper NPC id -> shop id.
+let keepers = null;
+function generalStoreKeepers() {
+  if (!keepers) {
+    const raw = JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, "shops.json"), "utf8"));
+    keepers = new Map();
+    for (const shop of Array.isArray(raw) ? raw : raw.shops ?? []) {
+      if (!/general store/i.test(shop.name ?? "")) continue;
+      for (const link of shop.npcInteractions ?? []) for (const npcId of link.npcIds ?? []) keepers.set(npcId, shop.id);
+    }
+  }
+  return keepers;
+}
+
+// How each NPC cluster kind groups an NPC definition (null: not one).
+const NPC_CLUSTER_KINDS = {
+  fishingSpots: (definition) => {
+    const Fishing = require("../skills/Fishing.plugin");
+    if (!Fishing.FISHING_SPOT_NAMES.includes(definition?.getName?.())) return null;
+    const tools = Fishing.spotTools(definition.getId(), definition).map((entry) => entry.tool);
+    return tools.length ? tools : null;
+  },
+  generalStoreKeepers: (definition) => (generalStoreKeepers().has(definition?.getId?.()) ? "keeper" : null),
+};
+
 /**
  * The server facts that need no bot (rules, config, other players): one instance for the world.
  * Code that runs before any bot is there (a script's data, at load) asks this one.
@@ -275,6 +344,21 @@ class BotServer {
   /** The player's inventory slot by slot: `{ id, amount }`, or null for an empty slot. */
   inventory(handle) {
     return itemsOf(BotServer.playerOf(handle)?.getInventory?.());
+  }
+
+  /** How many of an item the player holds (stacks and single items together). */
+  itemAmount(handle, itemId) {
+    return BotServer.playerOf(handle)?.getInventory?.()?.getAmount?.(itemId) ?? 0;
+  }
+
+  /** The first inventory slot holding the item, or -1. */
+  inventorySlot(handle, itemId) {
+    return (BotServer.playerOf(handle)?.getInventory?.()?.getItems?.() ?? []).findIndex((item) => item?.getId?.() === itemId);
+  }
+
+  /** Whether every inventory slot is taken. */
+  inventoryFull(handle) {
+    return BotServer.playerOf(handle)?.getInventory?.()?.isFull?.() === true;
   }
 
   /** The player's worn equipment slot by slot: `{ id, amount }`, or null for an empty slot. */
@@ -899,6 +983,263 @@ class BotServer {
   }
 
   // ---------------------------------------------------------------------------------------
+  // Skilling (bot-only: the bots' object index, NPC clusters and routes, and the skills' rules)
+  // ---------------------------------------------------------------------------------------
+
+  /**
+   * Objects of these ids near the bot, from the bots' object index: `{ id, x, y, z }` each.
+   * `regionRadius` regions around it, on floor `z` (default its own); `ownArea: false` searches
+   * the open world rather than the bot's instance.
+   */
+  findObjects(handle, ids, { regionRadius = 1, z, ownArea = true } = {}) {
+    const player = BotServer.playerOf(handle);
+    const loc = player?.getLocation?.();
+    if (!loc) return [];
+    const found = botWorld().objectSearch?.findCandidatesByIds?.(player, ids, {
+      regionRadius, z: z ?? loc.getZ(), privateArea: ownArea ? player.getPrivateArea?.() ?? null : null,
+    }) ?? [];
+    return found.map(objectRecord).filter(Boolean);
+  }
+
+  /** The nearest indexed object of these ids anywhere (far regions too), `accept(id, x, y, z)` filtering: `{ x, y, z }` or null. */
+  nearestIndexedObject(handle, ids, accept) {
+    const player = BotServer.playerOf(handle);
+    return botWorld().objectSearch?.findNearestIndexedLocation?.(player, ids, { accept }) ?? null;
+  }
+
+  /** Whether the object is still there (a felled tree, a depleted rock is another object). */
+  objectExists(handle, object) {
+    return gameObject(this.core, BotServer.playerOf(handle), object) != null;
+  }
+
+  /** The object's options (Chop down, Bank, Smelt...), in click order. */
+  objectOptions(handle, object) {
+    const found = gameObject(this.core, BotServer.playerOf(handle), object);
+    return found?.getDefinition?.()?.getInteractions?.() ?? [];
+  }
+
+  /** Objects with one of these names within `maxTiles` on the bot's floor (fires, anyone's): `{ id, x, y, z }` each. */
+  objectsNamed(handle, names, maxTiles) {
+    const loc = BotServer.playerOf(handle)?.getLocation?.();
+    if (!loc) return [];
+    const out = [];
+    for (const object of this.core.World.getObjects()) {
+      const at = object?.getLocation?.();
+      if (!at || at.getZ() !== loc.getZ()) continue;
+      if (Math.max(Math.abs(at.getX() - loc.getX()), Math.abs(at.getY() - loc.getY())) > maxTiles) continue;
+      if (names.has(object.getDefinition?.()?.getName?.())) out.push(objectRecord(object));
+    }
+    return out;
+  }
+
+  /** Whether the bot can walk to where it can use the object from here (a fence, a shut gate: no). */
+  canReachObject(handle, object) {
+    const player = BotServer.playerOf(handle);
+    const found = gameObject(this.core, player, object);
+    return !!found && reachCheckers(this.core).object(player, found);
+  }
+
+  /** Whether the bot can walk next to a player or NPC from here. */
+  canReachEntity(handle, other) {
+    const player = BotServer.playerOf(handle);
+    const entity = BotServer.playerOf(other);
+    return !!player && !!entity && reachCheckers(this.core).entity(player, entity);
+  }
+
+  /**
+   * Whether the route planner can get the bot to a far spot `{ x, y, z }`: true, false, or
+   * undefined while it is still planning (its per-tick budget is spent: ask again next tick).
+   */
+  routeExists(handle, spot, nowMs) {
+    const player = BotServer.playerOf(handle);
+    const check = botWorld().routes?.canReachSpot ?? require("../bots/behaviours/navigation/LongRoutes.PlayerBots").canReachSpot;
+    return check(player, spot, nowMs);
+  }
+
+  /** Bot-only: a staged walk toward a far object; false when it is close enough to click. */
+  approachObject(handle, object, options = {}) {
+    const player = BotServer.playerOf(handle);
+    const found = gameObject(this.core, player, object);
+    return !!found && navigation().approachObject(player, found, options);
+  }
+
+  /** Bot-only: a staged walk toward a near object behind a fence or gate; false when it can be clicked. */
+  approachBlockedObject(handle, object, options = {}) {
+    const player = BotServer.playerOf(handle);
+    const found = gameObject(this.core, player, object);
+    return !!found && navigation().approachBlockedObject(player, found, { ...options, canReach: reachCheckers(this.core).object });
+  }
+
+  /** NPCs within `radius` of the bot, in its instance (any region, not only those near players): handles. */
+  npcsNear(handle, radius) {
+    const player = BotServer.playerOf(handle);
+    const loc = player?.getLocation?.();
+    if (!loc) return [];
+    return this.core.World.getNpcsNear(loc, radius, player.getPrivateArea?.() ?? null)
+      .filter((npc) => npc.isRegistered?.() !== false)
+      .map((npc) => BotServer.handleOf(npc));
+  }
+
+  /**
+   * The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they
+   * take) or "generalStoreKeepers" (key "keeper"). `{ key, x, y, z, count, distance }` each, nearest first.
+   */
+  npcClusters(kind, keys, from) {
+    const clusters = require("../bots/brain/NpcClusterIndex.PlayerBots");
+    const keyOf = NPC_CLUSTER_KINDS[kind];
+    if (!keyOf) throw new Error(`No NPC cluster kind '${kind}'`);
+    return clusters.nearestClusters(clusters.npcClustersFor(botWorld(), kind, keyOf), keys, from);
+  }
+
+  /** Whether a skilling session is running: "woodcutting", "mining", "fishing", "cooking", "firemaking", "smelting"; no skill: any of them. */
+  skillActive(handle, skill = null) {
+    const player = BotServer.playerOf(handle);
+    if (!player) return false;
+    const checks = skillSessions();
+    if (skill) return checks[skill]?.(player) === true;
+    return Object.values(checks).some((active) => active(player) === true);
+  }
+
+  /** The click option (1-based) that fishes a spot with this tool (a Fishing TOOLS name), or 0. */
+  fishingOption(npc, tool) {
+    const spot = BotServer.playerOf(npc);
+    if (!spot) return 0;
+    const Fishing = require("../skills/Fishing.plugin");
+    return Fishing.spotTools(spot.getId(), spot.getDefinition()).find((entry) => entry.tool === tool)?.clickType ?? 0;
+  }
+
+  /** Whether a fishing tool name is one the fishing skill knows. */
+  fishingTool(tool) {
+    return !!require("../skills/Fishing.plugin").TOOLS?.[tool];
+  }
+
+  /** The first raw food in the inventory the bot may cook on a fire or range: `{ slot, id }`, or null. */
+  cookable(handle) {
+    const player = BotServer.playerOf(handle);
+    const Cooking = require("../skills/Cooking.plugin");
+    for (const [slot, item] of (player?.getInventory?.()?.getItems?.() ?? []).entries()) {
+      const food = item ? Cooking.COOKABLE_BY_RAW?.get(item.getId()) : null;
+      if (food && !food.rangeOnly && Cooking.canCookFood(player, food)) return { slot, id: item.getId() };
+    }
+    return null;
+  }
+
+  /** The names of fire objects food can be cooked on. */
+  fireNames() {
+    return require("../skills/Cooking.plugin").FIRE_OBJECT_NAMES ?? new Set();
+  }
+
+  /** The logs a fire can be lit with, by item id. */
+  logIds() {
+    return (require("../skills/Firemaking.plugin").LIGHTABLE_LOGS ?? []).map((log) => log.itemId);
+  }
+
+  /** Whether the bot may light this log (its Firemaking level, a woodcutting log when `cutOnly`). */
+  canBurn(handle, logId, { cutOnly = false } = {}) {
+    const Firemaking = require("../skills/Firemaking.plugin");
+    if (cutOnly && !Firemaking.isWoodcuttingLog?.(logId)) return false;
+    return Firemaking.canPlayerBurnLog?.(BotServer.playerOf(handle), logId) === true;
+  }
+
+  /** Whether a fire can be lit on the tile: walkable, no object, no fire (a bank floor refuses). */
+  fireTileClear(handle, tile) {
+    const area = BotServer.playerOf(handle)?.getPrivateArea?.() ?? null;
+    const { Location, RegionManager, ObjectManager } = this.core;
+    const at = new Location(tile.x, tile.y, tile.z);
+    return !RegionManager.blocked(at, area) && !ObjectManager.existsLocation(at) &&
+      require("../skills/Firemaking.plugin").isFireTileBlocked?.(at, area) !== true;
+  }
+
+  /** A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. */
+  smeltingRecipe({ bar, barId } = {}) {
+    const recipes = require("../skills/Smithing.plugin").SMELTING_RECIPES ?? [];
+    if (barId) return recipes.find((recipe) => recipe.barId === barId) ?? null;
+    const wanted = String(bar ?? "").replace(/_/g, " ").toLowerCase();
+    return recipes.find((recipe) => String(recipe.name ?? "").toLowerCase() === wanted) ?? null;
+  }
+
+  /** The object ids of a bots' catalog entry (`{ catalog: "tree", tier: "oak" }`, a range, a furnace). */
+  catalogObjectIds(spec) {
+    return require("../bots/brain/ObjectCatalog.PlayerBots").resolveCatalogObjectIds(spec);
+  }
+
+  /** The best tool ("axe", "pickaxe") the bot can use at its level on this world, by item id, or null. */
+  bestTool(handle, kind) {
+    const player = BotServer.playerOf(handle);
+    if (!player) return null;
+    const { Skill, CacheDefinitions, WorldDefinition } = this.core;
+    const members = WorldDefinition.isMembersWorld();
+    const usable = (tool) => members || CacheDefinitions.getItem(tool.id)?.isMembers !== true;
+    if (kind === "axe") {
+      const level = player.getSkillManager().getCurrentLevel(Skill.WOODCUTTING);
+      return require("../skills/Woodcutting.plugin").findBestUsableAxeByLevel(level, usable)?.id ?? null;
+    }
+    if (kind === "pickaxe") {
+      const level = player.getSkillManager().getCurrentLevel(Skill.MINING);
+      // The standard pickaxes only, as for axes: not the league's Echo pickaxe or a crystal one.
+      return (require("../skills/Mining.plugin").PICKAXES_DESC ?? [])
+        .find((entry) => entry.standard && level >= entry.requiredLevel && usable(entry))?.id ?? null;
+    }
+    throw new Error(`No tool kind '${kind}'`);
+  }
+
+  /** The shop a general store keeper runs, by NPC, or null. */
+  generalStoreShop(npc) {
+    return generalStoreKeepers().get(this.npcId(npc)) ?? null;
+  }
+
+  /** Usable bank booths near the bot, on every floor (an instance: its own floor): `{ id, x, y, z }` each. */
+  bankBooths(handle, { regionRadius = 2 } = {}) {
+    const player = BotServer.playerOf(handle);
+    const loc = player?.getLocation?.();
+    if (!loc) return [];
+    const { BANK_BOOTH_IDS, isUsableBankBooth } = require("../bots/lib/BankBooths.PlayerBots");
+    const ids = [...BANK_BOOTH_IDS];
+    const area = player.getPrivateArea?.() ?? null;
+    const found = [];
+    for (let z = 0; z <= (area ? -1 : 3); z++) found.push(...this.findObjects(handle, ids, { regionRadius, z, ownArea: false }));
+    if (area) found.push(...this.findObjects(handle, ids, { regionRadius, z: loc.getZ(), ownArea: true }));
+    return found.filter((booth) => isUsableBankBooth(booth.id));
+  }
+
+  /** The bank's items by id, over every tab: amounts, for a withdrawal plan. */
+  bankAmount(handle, itemId) {
+    const player = BotServer.playerOf(handle);
+    let amount = 0;
+    for (let tab = 0; tab < this.core.Bank.TOTAL_BANK_TABS; tab++) {
+      for (const item of player?.getBank?.(tab)?.getItems?.() ?? []) if (item?.getId?.() === itemId) amount += item.getAmount();
+    }
+    return amount;
+  }
+
+  /** Bot-only account setup: puts a tool (an axe, a tinderbox, bait) in the inventory. Tools only, never resources. */
+  provide(handle, itemId, amount = 1) {
+    const inventory = BotServer.playerOf(handle)?.getInventory?.();
+    if (!inventory) return false;
+    const missing = amount - inventory.getAmount(itemId);
+    if (missing > 0) inventory.adds(itemId, missing);
+    return inventory.getAmount(itemId) >= amount;
+  }
+
+  /** Bot-only account setup: wields a tool, as a bot is set up holding it. */
+  wieldTool(handle, itemId) {
+    const player = BotServer.playerOf(handle);
+    if (!player) return false;
+    const { Equipment, Item, Flag } = this.core;
+    if (player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.() === itemId) return true;
+    player.getEquipment().set(Equipment.WEAPON_SLOT, new Item(itemId, 1));
+    player.getEquipment().refreshItems();
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+    return true;
+  }
+
+  /** Bot-only account setup: takes back what was provided (bait left after fishing). */
+  takeBack(handle, itemId, amount) {
+    const inventory = BotServer.playerOf(handle)?.getInventory?.();
+    if (inventory && amount > 0) inventory.deleteNumber(itemId, amount);
+  }
+
+  // ---------------------------------------------------------------------------------------
   // Rules (levels)
   // ---------------------------------------------------------------------------------------
 
@@ -950,4 +1291,4 @@ function tokenOf(object) {
   return token;
 }
 
-module.exports = { BotServer, setHandlesArePlayers, bindCore, worldServer, coreApi, ATTR_BOT_OWNER };
+module.exports = { BotServer, setHandlesArePlayers, bindCore, bindBotWorld, worldServer, coreApi, ATTR_BOT_OWNER, NPC_CLUSTER_KINDS };

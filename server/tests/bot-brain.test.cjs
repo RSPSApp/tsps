@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/bot-brain.test.cjs
 const assert = require('node:assert/strict');
-const { before, test } = require('node:test');
+const { afterEach, before, test } = require('node:test');
 // Accounts writes its file to this path; keep it off the real data/saves, before `dist` is required.
 process.env.TSPS_ACCOUNTS_FILE = require('node:path').join(require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'accounts-')), 'accounts.json');
 const { Server } = require('../dist/Server');
@@ -22,6 +22,8 @@ const {
 
 const fakePlayer = (name = 'bot', x = 3100, y = 3600) => ({
   getUsername: () => name,
+  isRegistered: () => true,
+  isPlayerBot: () => true,
   getDisplayName() { return this.displayName || name; },
   setDisplayName(value) { this.displayName = value; },
   getForceMovement: () => null,
@@ -43,6 +45,70 @@ function fakeRegistry(next = []) {
     resolversFor: (req) => req.resolvers ?? [],
   };
 }
+
+/**
+ * Runs the skilling steps (plugins/bots/scripts/skilling) on a test's fake world: sdk.server reads
+ * its core overrides, object search and routes, and the bot's clicks are recorded in
+ * `world.clicks` (`[name, ...args]`), each also handed to `world.onClick(name, args, player)`.
+ * Objects the fake object search returned resolve as map objects. Undone after each test.
+ */
+let skillingWorldBound = false;
+function skillingWorld(world) {
+  const sdkServer = require('../plugins/sdk/Server.PlayerSdk');
+  const real = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
+  const seen = [];
+  const search = world.objectSearch;
+  const objectSearch = search && {
+    ...search,
+    findCandidatesByIds: (...args) => {
+      const found = search.findCandidatesByIds?.(...args) ?? [];
+      seen.push(...found);
+      return found;
+    },
+  };
+  // The real core API (its properties are read-only), with the test's own parts in place.
+  const descriptors = Object.getOwnPropertyDescriptors(real);
+  for (const descriptor of Object.values(descriptors)) descriptor.configurable = true;
+  const core = Object.create(Object.getPrototypeOf(real), descriptors);
+  const put = (key, value) => Object.defineProperty(core, key, { value, writable: true, configurable: true, enumerable: true });
+  put('RsmodRouteFinding', undefined);
+  for (const [key, value] of Object.entries(world.core ?? {})) put(key, value);
+  put('MapObjects', world.core?.MapObjects ?? {
+    get: (id, loc, area) => seen.find((object) => object.getId() === id && object.getLocation().getX() === loc.getX() &&
+      object.getLocation().getY() === loc.getY() && object.getLocation().getZ() === loc.getZ()) ?? real.MapObjects.get(id, loc, area),
+  });
+  sdkServer.bindCore(core);
+  sdkServer.bindBotWorld({ ...world, core, objectSearch });
+  world.clicks = [];
+  const click = (player, name) => (...args) => {
+    world.clicks.push([name, ...args]);
+    return world.onClick?.(name, args, player);
+  };
+  sdkServer.BotServer.prototype.client = function client(handle) {
+    const player = sdkServer.BotServer.playerOf(handle);
+    const sends = ['sendInteractLoc', 'sendInteractNpc', 'sendUseItemOnLoc', 'sendUseItemOnItem', 'sendDropItem', 'sendMakeItem',
+      'sendShopSell', 'sendCloseShop', 'sendBankWithdraw', 'sendBankDeposit', 'sendBankDepositInventory', 'sendCloseModal',
+      'sendSetAutoRetaliate'];
+    return {
+      ...Object.fromEntries(sends.map((name) => [name, click(player, name)])),
+      getCreationMenu: () => world.creationMenu?.(player) ?? null,
+      getShop: () => world.shop?.(player) ?? null,
+      isBankOpen: () => world.bankOpen?.(player) === true,
+      getBankItems: () => world.bankItems?.(player) ?? [],
+    };
+  };
+  skillingWorldBound = true;
+  return world;
+}
+const realBotClient = require('../plugins/sdk/Server.PlayerSdk').BotServer.prototype.client;
+afterEach(() => {
+  if (!skillingWorldBound) return;
+  const sdkServer = require('../plugins/sdk/Server.PlayerSdk');
+  sdkServer.BotServer.prototype.client = realBotClient;
+  sdkServer.bindCore(null);
+  sdkServer.bindBotWorld(null);
+  skillingWorldBound = false;
+});
 
 const action = (id, results) => ({ id, update: () => results.shift() ?? 'running' });
 const tickN = (brain, n) => { for (let i = 0; i < n; i++) brain.tick(i); };
@@ -147,11 +213,11 @@ test('cooking: food goes on a fire nearby; with no range or fire about, the bot 
   const Cooking = require('../plugins/skills/Cooking.plugin');
   Cooking._test.setApi({ core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(), emitCustomEvent() {} });
   const Firemaking = require('../plugins/skills/Firemaking.plugin');
-  const { createCookAction } = require('../plugins/bots/brain/actions/Cook.PlayerBots');
+  const { createCookAction } = require('../plugins/bots/scripts/skilling/Cook.PlayerBots');
   const { Skill } = require('../dist/game/model/Skill');
   const { Location: Loc } = require('../dist/game/model/Location');
   const real = { cooking: Cooking.isCookingActive, firemaking: Firemaking.isFiremakingActive,
-    light: Firemaking.startBotInventoryFiremaking, canBurn: Firemaking.canPlayerBurnLog, logs: Firemaking.LIGHTABLE_LOGS };
+    canBurn: Firemaking.canPlayerBurnLog, logs: Firemaking.LIGHTABLE_LOGS };
   const RAW_SHRIMPS = 317;
   const LOGS = 1511;
   const items = new Map([[RAW_SHRIMPS, 27]]);
@@ -164,18 +230,22 @@ test('cooking: food goes on a fire nearby; with no range or fire about, the bot 
     Firemaking.isFiremakingActive = () => false;
     Firemaking.canPlayerBurnLog = () => true;
     Firemaking.LIGHTABLE_LOGS = [{ itemId: LOGS }];
-    Firemaking.startBotInventoryFiremaking = (_, logId) => { lit = logId; return true; };
-    const world = {
+    const slots = () => [...items].flatMap(([id, n]) => Array.from({ length: n }, () => ({ getId: () => id, getAmount: () => 1 })));
+    const world = skillingWorld({
       core: { Skill, World: { getObjects: () => objects } },
       objectSearch: { findCandidatesByIds: () => [] },
-      emitItemOnObject: (event) => used.push([event.itemId, event.objectId]),
-    };
+      onClick: (name, [slot, ...rest]) => {
+        if (name === 'sendUseItemOnLoc') used.push([slots()[slot].getId(), rest[2]]);
+        // The tinderbox used on the log.
+        if (name === 'sendUseItemOnItem' && slots()[slot].getId() === 590) lit = slots()[rest[0]].getId();
+      },
+    });
     const a = createCookAction({}, world);
     const player = {
       ...fakePlayer('cook', 3225, 3220),
       getSkillManager: () => ({ getCurrentLevel: () => 1 }),
       getInventory: () => ({
-        getItems: () => [...items].flatMap(([id, n]) => Array.from({ length: n }, () => ({ getId: () => id }))),
+        getItems: slots,
         getAmount: (id) => items.get(id) ?? 0,
         adds: (id, n) => items.set(id, (items.get(id) ?? 0) + n),
         isFull: () => false,
@@ -185,7 +255,7 @@ test('cooking: food goes on a fire nearby; with no range or fire about, the bot 
     };
     items.set(LOGS, 1);
     assert.equal(a.update({ player, nowMs: 1000 }), 'running');
-    assert.equal(lit, LOGS, 'no range or fire nearby: lights one fire with its log');
+    assert.equal(lit, LOGS, 'no range or fire nearby: lights one fire with its log (the tinderbox used on it)');
     assert.ok(items.get(590) > 0, 'with a tinderbox it was given (a tool)');
     objects.push(fire);
     a.update({ player, nowMs: 5000 });
@@ -194,7 +264,7 @@ test('cooking: food goes on a fire nearby; with no range or fire about, the bot 
     assert.equal(a.update({ player, nowMs: 9000 }), 'success', 'nothing left to cook');
   } finally {
     Object.assign(Cooking, { isCookingActive: real.cooking });
-    Object.assign(Firemaking, { isFiremakingActive: real.firemaking, startBotInventoryFiremaking: real.light, canPlayerBurnLog: real.canBurn, LIGHTABLE_LOGS: real.logs });
+    Object.assign(Firemaking, { isFiremakingActive: real.firemaking, canPlayerBurnLog: real.canBurn, LIGHTABLE_LOGS: real.logs });
   }
 });
 
@@ -204,7 +274,7 @@ test("cooking: a bot leaves Hunter meat its Hunters' Rumours do not unlock", () 
   let rumours = 0;
   const api = { core, emitCustomEvent: (name, request) => { if (name === 'hunter:rumours-completed') request.completed = rumours; } };
   Cooking._test.setApi(api);
-  const { createCookAction } = require('../plugins/bots/brain/actions/Cook.PlayerBots');
+  const { createCookAction } = require('../plugins/bots/scripts/skilling/Cook.PlayerBots');
   const { Skill } = require('../dist/game/model/Skill');
   const { Location: Loc } = require('../dist/game/model/Location');
   const { WorldDefinition } = core;
@@ -216,16 +286,16 @@ test("cooking: a bot leaves Hunter meat its Hunters' Rumours do not unlock", () 
   try {
     Cooking.isCookingActive = () => false;
     WorldDefinition.isMembersWorld = () => true;
-    const world = {
+    const world = skillingWorld({
       core: { Skill, World: { getObjects: () => [fire] } },
       objectSearch: { findCandidatesByIds: () => [] },
-      emitItemOnObject: (event) => used.push(event.itemId),
-    };
+      onClick: (name, [slot]) => { if (name === 'sendUseItemOnLoc') used.push(slot === 0 ? KYATT : -1); },
+    });
     const a = createCookAction({}, world);
     const player = {
       ...fakePlayer('hunter-cook', 3225, 3220),
       getSkillManager: () => ({ getCurrentLevel: () => 99 }),
-      getInventory: () => ({ getItems: () => [{ getId: () => KYATT }], getAmount: (id) => (id === KYATT ? 1 : 0) }),
+      getInventory: () => ({ getItems: () => [{ getId: () => KYATT, getAmount: () => 1 }], getAmount: (id) => (id === KYATT ? 1 : 0) }),
       getMovementQueue: () => ({ size: () => 0, walkToObject: (object, { execute }) => execute() }),
     };
     assert.equal(a.update({ player, nowMs: 1000 }), 'success', 'no rumours: nothing it may cook');
@@ -241,7 +311,7 @@ test("cooking: a bot leaves Hunter meat its Hunters' Rumours do not unlock", () 
 });
 
 test('fishing spots are indexed by the tools they take (from the cache option list)', () => {
-  const { spotKeys } = require('../plugins/bots/brain/actions/Fish.PlayerBots');
+  const { spotKeys } = require('../plugins/bots/scripts/skilling/Fish.PlayerBots');
   const spot = (name, actions) => ({ getName: () => name, getId: () => 1520, getActions: () => actions });
   assert.deepEqual(spotKeys(spot('Fishing spot', ['Cage', 'Harpoon', null, null, null])), ['LOBSTER_POT', 'HARPOON']);
   assert.deepEqual(spotKeys(spot('Rod Fishing spot', ['Lure', 'Bait', null, null, null])), ['FLY_FISHING_ROD', 'PIKE_ROD']);
@@ -251,7 +321,8 @@ test('fishing spots are indexed by the tools they take (from the cache option li
 /** Fishing action scene: a spot the bot cannot route into reach, and one it can. */
 function fishingScene(reachableDestX, playerX = 2600, playerY = 3400) {
   const { Location: Loc } = require('../dist/game/model/Location');
-  const spotNpc = (x, y) => ({
+  const spotNpc = (x, y, index) => ({
+    getIndex: () => index,
     getLocation: () => new Loc(x, y, 0),
     getSpawnPosition: () => new Loc(x, y, 0),
     getDefinition: () => ({ getName: () => 'Fishing spot', getId: () => 1520, getActions: () => ['Cage'] }),
@@ -259,10 +330,12 @@ function fishingScene(reachableDestX, playerX = 2600, playerY = 3400) {
     getSize: () => 1,
     isRegistered: () => true,
   });
-  const near = spotNpc(2600, 3400);
-  const far = spotNpc(2608, 3400);
+  const near = spotNpc(2600, 3400, 1);
+  const far = spotNpc(2608, 3400, 2);
   const walked = [];
-  const world = {
+  const world = skillingWorld({
+    // The spot's fishing click: the bot walks at that spot.
+    onClick: (name, [index]) => { if (name === 'sendInteractNpc') walked.push(index === 1 ? near : far); },
     core: {
       World: { getNpcs: () => [near, far], getNpcsNear: () => [near, far] },
       RsmodRouteFinding: class {
@@ -271,7 +344,7 @@ function fishingScene(reachableDestX, playerX = 2600, playerY = 3400) {
       },
     },
     routes: { canReachSpot: () => true },
-  };
+  });
   const player = {
     ...fakePlayer('fisher', playerX, playerY),
     getPrivateArea: () => null,
@@ -283,7 +356,7 @@ function fishingScene(reachableDestX, playerX = 2600, playerY = 3400) {
 }
 
 test('a fishing spot the bot cannot reach is skipped for a reachable one', () => {
-  const { createFishAction } = require('../plugins/bots/brain/actions/Fish.PlayerBots');
+  const { createFishAction } = require('../plugins/bots/scripts/skilling/Fish.PlayerBots');
   const Fishing = require('../plugins/skills/Fishing.plugin');
   const real = { spotTools: Fishing.spotTools, isFishingActive: Fishing.isFishingActive };
   Fishing.spotTools = () => [{ tool: 'LOBSTER_POT', clickType: 1 }];
@@ -303,7 +376,7 @@ test('a fishing spot the bot cannot reach is skipped for a reachable one', () =>
 });
 
 test('a fishing cluster with no reachable spot is dropped, not idled on', () => {
-  const { createFishAction } = require('../plugins/bots/brain/actions/Fish.PlayerBots');
+  const { createFishAction } = require('../plugins/bots/scripts/skilling/Fish.PlayerBots');
   const Fishing = require('../plugins/skills/Fishing.plugin');
   const real = { spotTools: Fishing.spotTools, isFishingActive: Fishing.isFishingActive };
   Fishing.spotTools = () => [{ tool: 'LOBSTER_POT', clickType: 1 }];
@@ -322,7 +395,7 @@ test('a fishing cluster with no reachable spot is dropped, not idled on', () => 
 });
 
 test('a fishing site whose planning is starved is taken after a short grace, not stood on', () => {
-  const { createFishAction } = require('../plugins/bots/brain/actions/Fish.PlayerBots');
+  const { createFishAction } = require('../plugins/bots/scripts/skilling/Fish.PlayerBots');
   const Fishing = require('../plugins/skills/Fishing.plugin');
   const real = { spotTools: Fishing.spotTools, isFishingActive: Fishing.isFishingActive };
   Fishing.spotTools = () => [{ tool: 'LOBSTER_POT', clickType: 1 }];
@@ -343,7 +416,7 @@ test('a fishing site whose planning is starved is taken after a short grace, not
 });
 
 test('a site walk that produces no movement at all is dropped quickly', () => {
-  const { createFishAction } = require('../plugins/bots/brain/actions/Fish.PlayerBots');
+  const { createFishAction } = require('../plugins/bots/scripts/skilling/Fish.PlayerBots');
   const { peekMovementRequest: peek } =
     require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const Fishing = require('../plugins/skills/Fishing.plugin');
@@ -433,7 +506,7 @@ test('pvp seek index buckets nearby bots and tracks target caps within a tick', 
 });
 
 test('with nothing in live range a gatherer walks to the nearest indexed object, else searches home', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
     require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
@@ -441,7 +514,7 @@ test('with nothing in live range a gatherer walks to the nearest indexed object,
   // The nearer indexed rock has no route (the planner says so), the next one does.
   const indexed = [{ id: 7, x: 3200, y: 3150 }, { id: 7, x: 3229, y: 3148 }];
   const asked = [];
-  const world = {
+  const world = skillingWorld({
     objectSearch: {
       findCandidatesByIds: () => [],
       findNearestIndexedLocation: (_, ids, { accept }) => {
@@ -451,7 +524,7 @@ test('with nothing in live range a gatherer walks to the nearest indexed object,
       },
     },
     routes: { canReachSpot: (_player, spot) => spot.x !== 3200 },
-  };
+  });
   const run = () => {
     const a = createInteractObjectAction({ catalog: 'rock', tier: 'copper', option: 'Mine' }, world);
     const player = {
@@ -473,15 +546,15 @@ test('with nothing in live range a gatherer walks to the nearest indexed object,
 });
 
 test('re-mining a respawned rock from the same tile is not mistaken for an unreachable rock', () => {
-  const { createInteractObjectAction, CLAIMS } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const { createInteractObjectAction, CLAIMS } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const rock = { getId: () => 11161, getLocation: () => new Loc(3230, 3145, 0) };
   CLAIMS.clear();
   let clicks = 0;
-  const world = {
+  const world = skillingWorld({
     objectSearch: { findCandidatesByIds: () => [rock] },
-    emitObjectInteraction: () => { clicks += 1; },
-  };
+    onClick: (name) => { if (name === 'sendInteractLoc') clicks += 1; },
+  });
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'copper', option: 'Mine' }, world);
   const player = {
     ...fakePlayer('miner'), getLocation: () => new Loc(3230, 3146, 0),
@@ -547,8 +620,8 @@ test('forced facing is re-sent after walking (same-coordinate setPositionToFace 
 });
 
 test('walking at a live gather target counts as progress for the brain stall', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
-  const world = { objectSearch: { findCandidatesByIds: () => [] }, emitObjectInteraction: () => {} };
+  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
+  const world = skillingWorld({ objectSearch: { findCandidatesByIds: () => [] }, emitObjectInteraction: () => {} });
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'tin', option: 'Mine' }, world);
   const player = { ...fakePlayer('miner'), getPrivateArea: () => null };
   let moved = true;
@@ -559,14 +632,14 @@ test('walking at a live gather target counts as progress for the brain stall', (
 });
 
 test('a gather walk that produces no movement is dropped instead of retried forever', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const rock = { getId: () => 11361, getLocation: () => new Loc(3155, 3340, 0), getType: () => 10, getFace: () => 0 };
-  const world = {
+  const world = skillingWorld({
     core: { RsmodRouteFinding: class { findRoute() { return { success: false }; } } },
     objectSearch: { findCandidatesByIds: () => [rock] },
     emitObjectInteraction: () => {},
-  };
+  });
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'tin', option: 'Mine' }, world);
   const player = {
     ...fakePlayer('miner'), getLocation: () => new Loc(3161, 3347, 0),
@@ -585,17 +658,17 @@ test('a gather walk that produces no movement is dropped instead of retried fore
 });
 
 test('an object behind a fence is walked at with brain movement, not clicked blindly', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
     require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const rock = { getId: () => 11361, getLocation: () => new Loc(3172, 3366, 0), getType: () => 10, getFace: () => 0 };
   let clicks = 0;
-  const world = {
+  const world = skillingWorld({
     core: { RsmodRouteFinding: class { findRoute() { return { success: false }; } } },
     objectSearch: { findCandidatesByIds: () => [rock] },
-    emitObjectInteraction: () => { clicks += 1; },
-  };
+    onClick: (name) => { if (name === 'sendInteractLoc') clicks += 1; },
+  });
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'tin', option: 'Mine' }, world);
   const player = {
     ...fakePlayer('miner'), getLocation: () => new Loc(3161, 3347, 0),
@@ -614,17 +687,17 @@ test('an object behind a fence is walked at with brain movement, not clicked bli
 });
 
 test('a far spot the route planner cannot reach (an island) is never picked', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   const { clearMovementRequest: clear } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const spots = [{ x: 3100, y: 3100, z: 0 }, { x: 3150, y: 3230, z: 0 }]; // Tutorial Island, then the mainland
-  const world = {
+  const world = skillingWorld({
     objectSearch: {
       findCandidatesByIds: () => [],
       findNearestIndexedLocation: (_player, _ids, { accept }) => spots.find((spot) => accept(1276, spot.x, spot.y, 0)) ?? null,
     },
     routes: { canReachSpot: (_player, spot) => spot.x !== 3100 },
-  };
+  });
   const a = createInteractObjectAction({ catalog: 'tree', tier: 'normal', option: 'Chop down' }, world);
   const player = {
     ...fakePlayer('chopper'), getLocation: () => new Loc(3155, 3147, 0), getPrivateArea: () => null,
@@ -637,14 +710,14 @@ test('a far spot the route planner cannot reach (an island) is never picked', ()
 });
 
 test('gatherers claim their rock; a crowd moves on to the next spot instead of queueing', () => {
-  const { createInteractObjectAction, CLAIMS } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const { createInteractObjectAction, CLAIMS } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
     require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   CLAIMS.clear();
   const rock = { getId: () => 11161, getLocation: () => new Loc(3230, 3145, 0) };
   const asked = [];
-  const world = {
+  const world = skillingWorld({
     objectSearch: {
       findCandidatesByIds: () => [rock],
       // Another copper mine 150 tiles away, plus the crowded rock itself.
@@ -655,7 +728,7 @@ test('gatherers claim their rock; a crowd moves on to the next spot instead of q
       },
     },
     emitObjectInteraction: () => {},
-  };
+  });
   const miner = (name) => ({
     ...fakePlayer(name), getLocation: () => new Loc(3230, 3146, 0), isRegistered: () => true,
     getPrivateArea: () => ({ getObjects: () => [rock] }),
@@ -668,7 +741,7 @@ test('gatherers claim their rock; a crowd moves on to the next spot instead of q
   const { requestMovement } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   requestMovement(first, 3308, 3015, { reason: 'brain_search_walk' }); // leftover far search walk
   a.update({ player: first, state: {}, nowMs: 1000, frame: { lastProgressAt: 0 } });
-  assert.equal(CLAIMS.get('11161:3230:3145:0')?.player, first, 'the first miner claims the rock');
+  assert.equal(CLAIMS.get('11161:3230:3145:0')?.bot, require('../plugins/sdk/Server.PlayerSdk').BotServer.handleOf(first), 'the first miner claims the rock');
   assert.equal(peek(first), null, 'the leftover search walk is dropped, so it cannot drag the miner away');
   assert.equal(a.update({ player: second, state: {}, nowMs: 1000, frame: { lastProgressAt: 0 } }), 'wait');
   assert.equal(asked.length, 0, 'a short crowd is waited out: the rock respawns in seconds');
@@ -681,17 +754,17 @@ test('gatherers claim their rock; a crowd moves on to the next spot instead of q
 });
 
 test('a far walk that stalls makes only that bot try another spot', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   const { clearMovementRequest: clear } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const spots = [{ x: 3285, y: 3361, z: 0 }, { x: 3300, y: 3290, z: 0 }];
-  const world = {
+  const world = skillingWorld({
     objectSearch: {
       findCandidatesByIds: () => [],
       findNearestIndexedLocation: (_player, _ids, { accept }) => spots.find((spot) => accept(11161, spot.x, spot.y, 0)) ?? null,
     },
     routes: { canReachSpot: () => true },
-  };
+  });
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'copper', option: 'Mine' }, world);
   const bot = (name, x, y) => ({
     ...fakePlayer(name), getLocation: () => new Loc(x, y, 0), getPrivateArea: () => null,
@@ -737,50 +810,53 @@ test('choose re-rolls a weighted option each time and runs its actions in order'
 });
 
 test('sellItems walks to the nearest general store keeper and sells through the shop', () => {
-  const { createSellItemsAction } = require('../plugins/bots/brain/actions/SellItems.PlayerBots');
+  const { createSellItemsAction } = require('../plugins/bots/scripts/skilling/SellItems.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
     require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
+  const { BotServer } = require('../plugins/sdk/Server.PlayerSdk');
+  // Lumbridge's general store keeper (shops.json): a general store by name.
   const keeper = {
     ...fakeNpc('Shop keeper', 3212, 3246),
+    getIndex: () => 7,
+    isNpc: () => true,
+    getId: () => 2813,
     getDefinition: () => ({ getId: () => 2813, getName: () => 'Shop keeper' }),
   };
-  const sold = [];
-  let opened = null;
+  assert.notEqual(new BotServer(require('../dist/plugins/PluginManager').PluginManager.getCoreApi()).generalStoreShop(keeper), null);
   let stand = new Loc(3230, 3146, 0);
+  let shopOpen = false;
   const inventory = new Map([[436, 3], [438, 2], [333, 16]]);
-  const world = {
-    core: {
-      World: { getNpcs: () => [keeper], getNpcsNear: () => [keeper] },
-      ShopManager: {
-        INVENTORY_INTERFACE_ID: 3823,
-        open: (_p, shopId) => { opened = shopId; return true; },
-        close: () => {},
-        handleItemContainerAction: (_p, act) => { sold.push([act.itemId, act.amount]); inventory.delete(act.itemId); },
-      },
+  const slots = () => [...inventory.keys()].map((id) => ({ getId: () => id, getAmount: () => inventory.get(id) }));
+  const world = skillingWorld({
+    core: { World: { getNpcs: () => [keeper], getNpcsNear: () => [keeper] } },
+    shop: () => (shopOpen ? { name: 'General store', items: [] } : null),
+    onClick: (name, args) => {
+      if (name === 'sendInteractNpc') shopOpen = args[0] === 7 && args[1] === 'Trade';
+      if (name === 'sendShopSell') inventory.delete(slots()[args[0]].getId());
+      if (name === 'sendCloseShop') shopOpen = false;
     },
-  };
+  });
   const player = {
     ...fakePlayer('miner'), getLocation: () => stand, getPrivateArea: () => null,
     getMovementQueue: () => ({ size: () => 0 }),
-    getInventory: () => ({
-      getAmount: (id) => inventory.get(id) ?? 0,
-      getItems: () => [...inventory.keys()].map((id) => ({ getId: () => id })),
-    }),
+    getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0, getItems: slots }),
   };
-  const a = createSellItemsAction({ itemIds: [436, 438] }, world, new Map([[2813, 1222]]));
+  const a = createSellItemsAction({ itemIds: [436, 438] });
   assert.equal(a.update({ player, nowMs: 1000 }), 'running');
-  assert.deepEqual([peek(player).x, peek(player).y], [3212, 3246], 'walks to the store found in the NPC index');
+  assert.deepEqual([peek(player).x, peek(player).y], [3212, 3246], 'walks to the store keeper');
   clear(player);
   stand = new Loc(3213, 3247, 0);
-  assert.equal(a.update({ player, nowMs: 60000 }), 'success');
-  assert.equal(opened, 1222, 'opens the keeper\'s general store');
-  assert.deepEqual(sold, [[436, 3], [438, 2]], 'sells only the listed resources');
+  assert.equal(a.update({ player, nowMs: 60000 }), 'running');
+  assert.deepEqual(world.clicks[0], ['sendInteractNpc', 7, 'Trade'], "clicks Trade on the keeper");
+  assert.equal(a.update({ player, nowMs: 60600 }), 'success');
+  assert.deepEqual(world.clicks.slice(1).map(([name]) => name), ['sendShopSell', 'sendShopSell', 'sendCloseShop'],
+    'sells each listed resource with Sell clicks, then closes the shop');
   assert.equal(inventory.get(333), 16, 'the rest of the inventory is kept');
 });
 
 test('a bank one bot cannot walk to is skipped by that bot only', () => {
-  const { createBankAction } = require('../plugins/bots/brain/actions/Bank.PlayerBots');
+  const { createBankAction } = require('../plugins/bots/scripts/skilling/Bank.PlayerBots');
   const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
     require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
@@ -791,7 +867,7 @@ test('a bank one bot cannot walk to is skipped by that bot only', () => {
   const booth = (x, y) => ({ getId: () => boothId, getLocation: () => new Loc(x, y, 0) });
   const alKharid = booth(3269, 3167);
   const draynor = booth(3092, 3243);
-  const world = { objectSearch: { findCandidatesByIds: () => [alKharid, draynor] } };
+  const world = skillingWorld({ objectSearch: { findCandidatesByIds: () => [alKharid, draynor] } });
   const a = createBankAction({}, world);
   const player = {
     ...fakePlayer('miner'), getLocation: () => new Loc(3240, 3180, 0), getPrivateArea: () => null,
@@ -813,7 +889,7 @@ test('a bank one bot cannot walk to is skipped by that bot only', () => {
 });
 
 test('a nearby bank booth across a wall is approached by brain movement, not a failed direct walk', () => {
-  const { createBankAction } = require('../plugins/bots/brain/actions/Bank.PlayerBots');
+  const { createBankAction } = require('../plugins/bots/scripts/skilling/Bank.PlayerBots');
   const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
     require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
@@ -826,11 +902,11 @@ test('a nearby bank booth across a wall is approached by brain movement, not a f
     getLocation: () => new Loc(2946, 3369, 0),
     getDefinition: () => ({ getSizeX: () => 1, getSizeY: () => 1 }),
   };
-  const world = {
+  const world = skillingWorld({
     objectSearch: { findCandidatesByIds: () => [booth] },
     // Every strict route fails: the Falador wall between the bot and the booth.
     core: { RsmodRouteFinding: class { findRoute() { return { success: false }; } } },
-  };
+  });
   const a = createBankAction({}, world);
   const player = {
     ...fakePlayer('chopper'), getLocation: () => new Loc(2935, 3367, 0), getPrivateArea: () => null,
@@ -849,7 +925,7 @@ test('a nearby bank booth across a wall is approached by brain movement, not a f
 });
 
 test('a bank upstairs: the bot walks back down to its floor before the step ends', () => {
-  const { createBankAction } = require('../plugins/bots/brain/actions/Bank.PlayerBots');
+  const { createBankAction } = require('../plugins/bots/scripts/skilling/Bank.PlayerBots');
   const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
     require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
@@ -858,7 +934,7 @@ test('a bank upstairs: the bot walks back down to its floor before the step ends
   const realForId = ObjectDefinition.forId;
   ObjectDefinition.forId = (id) => (id === boothId ? { getInteractions: () => [null, 'Bank'] } : realForId.call(ObjectDefinition, id));
   const castleBooth = { getId: () => boothId, getLocation: () => new Loc(3208, 3221, 2) };
-  const world = { objectSearch: { findCandidatesByIds: (_, __, { z }) => (z === 2 ? [castleBooth] : []) } };
+  const world = skillingWorld({ objectSearch: { findCandidatesByIds: (_, __, { z }) => (z === 2 ? [castleBooth] : []) } });
   const a = createBankAction({}, world);
   let at = new Loc(3215, 3218, 0);
   let full = true;
@@ -882,7 +958,7 @@ test('a bank upstairs: the bot walks back down to its floor before the step ends
 
 test('a firemaker on a tile that refuses fires (a bank floor) moves off it, and gives up if nowhere works', () => {
   const Firemaking = require('../plugins/skills/Firemaking.plugin');
-  const { createLightFireAction } = require('../plugins/bots/brain/actions/LightFire.PlayerBots');
+  const { createLightFireAction } = require('../plugins/bots/scripts/skilling/LightFire.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
     require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
@@ -895,13 +971,18 @@ test('a firemaker on a tile that refuses fires (a bank floor) moves off it, and 
     isWoodcuttingLog: () => true,
     canPlayerBurnLog: () => true,
     isFireTileBlocked: (loc) => blockedTiles(loc),
-    startBotInventoryFiremaking: () => { started += 1; return true; },
   });
   try {
-    const a = createLightFireAction({}, {});
+    skillingWorld({ onClick: (name) => { if (name === 'sendUseItemOnItem') started += 1; } });
+    const a = createLightFireAction({});
+    const items = new Map([[1511, 1]]);
     const player = {
       ...fakePlayer('firemaker', 3208, 3220), getPrivateArea: () => null,
-      getInventory: () => ({ getItems: () => [{ getId: () => 1511 }] }),
+      getInventory: () => ({
+        getItems: () => [...items.keys()].map((id) => ({ getId: () => id, getAmount: () => items.get(id) })),
+        getAmount: (id) => items.get(id) ?? 0,
+        adds: (id, n) => items.set(id, (items.get(id) ?? 0) + n),
+      }),
       getMovementQueue: () => ({ size: () => 0 }),
     };
     assert.equal(a.update({ player }), 'running');
@@ -914,20 +995,21 @@ test('a firemaker on a tile that refuses fires (a bank floor) moves off it, and 
     assert.equal(a.update({ player }), 'failed', 'nowhere clear: the step gives up so the activity moves on');
     blockedTiles = () => false;
     assert.equal(a.update({ player }), 'running');
-    assert.equal(started, 1, 'lights on a clear tile');
+    assert.equal(started, 1, 'lights on a clear tile: the tinderbox used on the log');
+    assert.ok(items.get(590) > 0, 'with a tinderbox it was given (a tool)');
   } finally {
     Object.assign(Firemaking, real);
   }
 });
 
 test('a gatherer commits to its far spot: no turning back halfway, and it waits on arrival', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
     require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   let at = new Loc(3230, 3150, 0);
   const asked = [];
-  const world = {
+  const world = skillingWorld({
     objectSearch: {
       findCandidatesByIds: () => [],
       // Nearest spot from wherever the bot stands: the swamp mine behind it, or Varrock ahead.
@@ -939,7 +1021,7 @@ test('a gatherer commits to its far spot: no turning back halfway, and it waits 
       },
     },
     routes: { canReachSpot: () => true },
-  };
+  });
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'copper', option: 'Mine' }, world);
   const player = {
     ...fakePlayer('miner'), getLocation: () => at, getPrivateArea: () => null,
@@ -964,11 +1046,11 @@ test('a gatherer commits to its far spot: no turning back halfway, and it waits 
 });
 
 test('a long walk toward a far spot counts as progress for the brain', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   const { clearMovementRequest: clear } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   let at = new Loc(3150, 3307, 0);
-  const world = { objectSearch: { findCandidatesByIds: () => [], findNearestIndexedLocation: () => ({ x: 3285, y: 3361, z: 0 }) } };
+  const world = skillingWorld({ objectSearch: { findCandidatesByIds: () => [], findNearestIndexedLocation: () => ({ x: 3285, y: 3361, z: 0 }) } });
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'copper', option: 'Mine' }, world);
   const player = {
     ...fakePlayer('miner'), getLocation: () => at, getPrivateArea: () => null,
@@ -4020,7 +4102,7 @@ test('admin bot deployment works without registering or calling the standalone b
 });
 
 test('expired object claims are swept without waiting for the claim map to fill', () => {
-  const { CLAIMS, claim } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const { CLAIMS, claim } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
   CLAIMS.clear();
   const t0 = Date.now() + 1e7; // past any sweep earlier tests scheduled on the real clock
   const loggedOut = { isRegistered: () => false };

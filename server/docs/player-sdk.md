@@ -502,6 +502,33 @@ each bot's state, tick by tick, with recorded traces (`tests/fixtures/pvp-golden
 twice from the same start with the same random numbers, once as the old direct call
 (`tests/helpers/pvp-direct-effects.cjs`) and once as the click, and compares the results.
 
+## Skilling bots
+
+The skilling routines (`data/definitions/bot-activities.json`: chop and bank, mine and smelt, fish
+and cook, sell at a general store) are built from steps in `plugins/bots/scripts/skilling/`, held
+to the same rule as the PvP engine: SDK only, and actions are clicks.
+
+- **Gather** (`InteractObject`): the tree's or rock's option (`sendInteractLoc`, "Chop down",
+  "Mine"). Targets come from `sdk.server.findObjects` and, out of live range,
+  `nearestIndexedObject` with `routeExists`; claims, skips and the far-spot walk are the step's own.
+- **Fish**: the spot's fishing option (`sendInteractNpc`) on a spot from
+  `sdk.server.npcClusters("fishingSpots")`; bait is bot-only setup (`provide`, `takeBack`).
+- **Cook**: raw food used on a range or fire (`sendUseItemOnLoc`), the cook menu answered with
+  `sendMakeItem`; with neither about, a log is chopped and lit (the tinderbox used on it).
+- **Light fire**: the tinderbox used on each log (`sendUseItemOnItem`) on a tile
+  `sdk.server.fireTileClear` allows.
+- **Smelt**: the furnace's Smelt click, then the bar in its menu.
+- **Bank**: the booth's Bank click, then the bank's deposit or withdraw clicks and Close.
+- **Sell**: Trade on a general store keeper, then the shop's Sell clicks.
+- **Drop**: Drop clicks, paced for AI bots.
+- **Tools**: the axe or pickaxe (`sdk.server.bestTool`, `wieldTool`) and a tinderbox
+  (`provide`) are bot-only setup, as at spawn. Resources never are: ores and logs come from
+  gathering or the bank.
+
+The brain still schedules the steps (activities, frames, stall checks); only the steps moved.
+Movement to far spots stays `sdk.server`'s bot-only movement (`queueRoute`, `requestMove`), as for
+the PvP bots.
+
 ## `sdk.server`: server facts (bot-only)
 
 A server bot is not a client: the server also knows what its client would not show (another
@@ -537,6 +564,7 @@ server/plugins/sdk/
   API.md                       generated method reference (node scripts/player-sdk-api.cjs)
 server/plugins/bots/scripts/   the bot scripts (pvp_fighter, gather, bank_items, walk_to); SDK only
   pvp/                         the PvP engine pvp_fighter runs
+  skilling/                    the skilling routines' steps (gather, fish, cook, bank, ...)
 ```
 
 Other plugins `require` these modules, as the MCP does with the bots' route planner. Core
@@ -546,9 +574,9 @@ server, its connection and browser calls, are named there with the reason).
 
 ## What is still to move
 
-The PvP bots are a script on the SDK alone; the other scripted routines (`bot-activities.json`,
-`brain/actions/`) move to bot scripts the same way, one at a time, each old routine removed
-once its script does the same job. Living World's bots come over the same way.
+The PvP bots and the skilling steps are on the SDK alone. Still to move: the remaining brain
+steps (`brain/actions/`: walking, wandering, combat training, following an owner), the brain's
+scheduler itself, and Living World's bots, the same way.
 
 ## Decisions
 

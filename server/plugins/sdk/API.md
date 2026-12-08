@@ -318,6 +318,9 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `autoRetaliate(handle)` | Whether auto retaliate is on. |
 | `runEnergy(handle)` | Run energy, 0 to 100. |
 | `inventory(handle)` | The player's inventory slot by slot: `{ id, amount }`, or null for an empty slot. |
+| `itemAmount(handle, itemId)` | How many of an item the player holds (stacks and single items together). |
+| `inventorySlot(handle, itemId)` | The first inventory slot holding the item, or -1. |
+| `inventoryFull(handle)` | Whether every inventory slot is taken. |
 | `equipment(handle)` | The player's worn equipment slot by slot: `{ id, amount }`, or null for an empty slot. |
 | `isPlayer(handle)` | Whether the handle is a player (an attacker or a target can also be an NPC). |
 | `localPlayers(handle)` | The players this player's client shows (its local players), as handles. |
@@ -451,6 +454,40 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `log(message, extra)` | Writes a line to the server log, as the PlayerBots plugin logs. |
 | `config(key)` | A value of the server's plugin config (world.json "pluginConfig"). |
 | `ask(event, payload)` | Asks the server's plugins: emits a custom event with `payload` and returns the payload. |
+
+### Skilling (bot-only: the bots' object index, NPC clusters and routes, and the skills' rules)
+
+| Signature | Description |
+|---|---|
+| `findObjects(handle, ids, { regionRadius = 1, z, ownArea = true } = {})` | Objects of these ids near the bot, from the bots' object index: `{ id, x, y, z }` each. `regionRadius` regions around it, on floor `z` (default its own); `ownArea: false` searches the open world rather than the bot's instance. |
+| `nearestIndexedObject(handle, ids, accept)` | The nearest indexed object of these ids anywhere (far regions too), `accept(id, x, y, z)` filtering: `{ x, y, z }` or null. |
+| `objectExists(handle, object)` | Whether the object is still there (a felled tree, a depleted rock is another object). |
+| `objectOptions(handle, object)` | The object's options (Chop down, Bank, Smelt...), in click order. |
+| `objectsNamed(handle, names, maxTiles)` | Objects with one of these names within `maxTiles` on the bot's floor (fires, anyone's): `{ id, x, y, z }` each. |
+| `canReachObject(handle, object)` | Whether the bot can walk to where it can use the object from here (a fence, a shut gate: no). |
+| `canReachEntity(handle, other)` | Whether the bot can walk next to a player or NPC from here. |
+| `routeExists(handle, spot, nowMs)` | Whether the route planner can get the bot to a far spot `{ x, y, z }`: true, false, or undefined while it is still planning (its per-tick budget is spent: ask again next tick). |
+| `approachObject(handle, object, options = {})` | Bot-only: a staged walk toward a far object; false when it is close enough to click. |
+| `approachBlockedObject(handle, object, options = {})` | Bot-only: a staged walk toward a near object behind a fence or gate; false when it can be clicked. |
+| `npcsNear(handle, radius)` | NPCs within `radius` of the bot, in its instance (any region, not only those near players): handles. |
+| `npcClusters(kind, keys, from)` | The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they take) or "generalStoreKeepers" (key "keeper"). `{ key, x, y, z, count, distance }` each, nearest first. |
+| `skillActive(handle, skill = null)` | Whether a skilling session is running: "woodcutting", "mining", "fishing", "cooking", "firemaking", "smelting"; no skill: any of them. |
+| `fishingOption(npc, tool)` | The click option (1-based) that fishes a spot with this tool (a Fishing TOOLS name), or 0. |
+| `fishingTool(tool)` | Whether a fishing tool name is one the fishing skill knows. |
+| `cookable(handle)` | The first raw food in the inventory the bot may cook on a fire or range: `{ slot, id }`, or null. |
+| `fireNames()` | The names of fire objects food can be cooked on. |
+| `logIds()` | The logs a fire can be lit with, by item id. |
+| `canBurn(handle, logId, { cutOnly = false } = {})` | Whether the bot may light this log (its Firemaking level, a woodcutting log when `cutOnly`). |
+| `fireTileClear(handle, tile)` | Whether a fire can be lit on the tile: walkable, no object, no fire (a bank floor refuses). |
+| `smeltingRecipe({ bar, barId } = {})` | A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. |
+| `catalogObjectIds(spec)` | The object ids of a bots' catalog entry (`{ catalog: "tree", tier: "oak" }`, a range, a furnace). |
+| `bestTool(handle, kind)` | The best tool ("axe", "pickaxe") the bot can use at its level on this world, by item id, or null. |
+| `generalStoreShop(npc)` | The shop a general store keeper runs, by NPC, or null. |
+| `bankBooths(handle, { regionRadius = 2 } = {})` | Usable bank booths near the bot, on every floor (an instance: its own floor): `{ id, x, y, z }` each. |
+| `bankAmount(handle, itemId)` | The bank's items by id, over every tab: amounts, for a withdrawal plan. |
+| `provide(handle, itemId, amount = 1)` | Bot-only account setup: puts a tool (an axe, a tinderbox, bait) in the inventory. Tools only, never resources. |
+| `wieldTool(handle, itemId)` | Bot-only account setup: wields a tool, as a bot is set up holding it. |
+| `takeBack(handle, itemId, amount)` | Bot-only account setup: takes back what was provided (bait left after fishing). |
 
 ### Rules (levels)
 

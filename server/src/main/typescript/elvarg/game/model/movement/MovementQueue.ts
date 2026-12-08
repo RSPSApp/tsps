@@ -1159,8 +1159,8 @@ export class MovementQueue {
     /** A follower pet held by who stands ahead of it for FOLLOW_HELD_TICKS is reported as blocked. */
     private reportHeldFollower(): void {
         const following = this.character.getFollowing?.();
-        const pet = this.character.isNpc() && this.character.getAsNpc().isPet()
-            && following != null && this.character.getAsNpc().getOwner() === following;
+        const pet = following != null && this.character.isNpc()
+            && this.character.getAsNpc().isPet() && this.character.getAsNpc().getOwner() === following;
         if (!pet || !this.stepBlockedByEntity) {
             this.followHeldTicks = 0;
             return;

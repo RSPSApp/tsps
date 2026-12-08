@@ -119,6 +119,10 @@ ticks 627 and 1146). The Wiki does not say which monsters it stops, so the recor
 
 ## Ours
 
+- An NPC that holds the full flag never walks onto a player, even while it passes other NPCs
+  (a Pest Control brawler in the horde): standing on a player it would refuse most of their
+  steps. Live brawlers were recorded stepping onto a standing player 9 times in 27 recordings
+  (4028 tick 383).
 - Thralls and the league summons keep passing NPCs and players: no recording shows what stops
   them.
 - Every Pest Control pest passes NPCs and players while it walks its route to the knight or a
@@ -128,6 +132,11 @@ ticks 627 and 1146). The Wiki does not say which monsters it stops, so the recor
 
 ## Not covered
 
+- A player changing instance without moving still lowers the NPC flag in the instance they
+  arrive in, as before; a walk or teleport lowers it only on the tile left.
+- The full flag being lowered: osrs-docs has full-blocking NPCs remove it, so one brawler
+  leaving a tile it shares with another would open it (local 1001541 tick 9413, a torcher onto
+  the brawler left behind). Here it is never lowered.
 - Full flag for the bearded monkey guards and the Elder Guard on Ape Atoll, the Stranger and
   Vanstrom Klause in Canifis and the sitting desert bandits (osrs-docs): which spawns they are
   is not settled.

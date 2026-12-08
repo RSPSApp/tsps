@@ -207,6 +207,13 @@ test("npc-combat-defs.json blockWalk: the God Wars generals and their minions ar
 test("npc-combat-defs.json blockWalk: a brawler holds the full flag and stops shots", (t) => {
   const brawler = npcAt(t, 0, 0, { id: NpcIdentifiers.BRAWLER });
   const player = playerAt(t, -1, 0);
+  // Sent through the horde as Pest Control sends it, it passes pests but not a player: one that
+  // settled on a player would refuse most of their steps.
+  brawler.setFlag(NPC.WALK_THROUGH_ENTITIES_FLAG);
+  npcAt(t, 2, 0);
+  assert.equal(stopped(brawler, 1, 0), false, "onto another pest");
+  assert.equal(stopped(brawler, -1, 0), true, "not onto a player");
+  brawler.removeFlag(NPC.WALK_THROUGH_ENTITIES_FLAG);
   assert.equal(brawler.blocksPlayers(), true);
   assert.equal(brawler.blocksProjectiles(), true);
   assert.equal(player.getMovementQueue().isDynamicallyOccupied(at(0, 0), player.getLocation()), true);

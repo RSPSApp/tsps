@@ -286,9 +286,12 @@ export class NPC extends Mobile {
         return this.isOutsideEntityCollision();
     }
 
-    /** Whether a player standing on a tile leaves this NPC free to step onto it. */
+    /**
+     * Whether a player standing on a tile leaves this NPC free to step onto it. Ours: never one
+     * that holds the full flag, which would settle on a player and then refuse their steps.
+     */
     public canWalkThroughPlayers(): boolean {
-        return this.isOutsideEntityCollision();
+        return !this.blocksPlayers() && this.isOutsideEntityCollision();
     }
 
     /** OSRS's "full" entity collision, from its flag or its definition (npc-combat-defs.json `blockWalk`). */

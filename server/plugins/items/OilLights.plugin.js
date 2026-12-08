@@ -1,4 +1,4 @@
-/** Wiki oil lamps and sapphire lanterns: assemble, distil fuel, light and extinguish. */
+/** Wiki oil lamps and sapphire lanterns: assemble, distil fuel, light and extinguish; the emerald lens and lantern's oil. */
 const Darkness=require('../world/Darkness.plugin');
 const OIL_ATTRIBUTE='oil-lights:distilled-oil';
 const RIMMINGTON_STILL_LOCATION='2937,3210,0',RIMMINGTON_OIL_VARBIT=281;
@@ -13,7 +13,7 @@ function refresh(p){p.getInventory().refreshItems();}
 function light(e){
  const I=core.ItemIdentifiers,p=e.player,ids=[e.usedItemId,e.usedWithItemId];if(!ids.includes(I.TINDERBOX))return;
  const id=ids.find(id=>id!==I.TINDERBOX),f=filled.get(id);if(!f&&!empty.has(id))return;e.handled=true;
- if(!f){p.sendMessage('You need to fill the lantern with lamp oil first.');return;}
+ if(!f){p.sendMessage(empty.get(id).unfueled??'You need to fill the lantern with lamp oil first.');return;}
  if(p.getSkillManager().getCurrentLevel(core.Skill.FIREMAKING)<f.level){p.sendMessage('You need '+f.level+' Firemaking to light this.');return;}
  const item=[e.usedItem,e.usedWithItem].find(i=>i?.getId()===id);if(!item||!p.getInventory().contains(I.TINDERBOX))return;
  item.setId(f.lit);refresh(p);
@@ -60,7 +60,20 @@ function fuel(e){
  const item=p.getInventory().getItems().find(i=>i?.getId()===e.itemId);if(!item)return;
  item.setId(f.filled);p.setAttribute(OIL_ATTRIBUTE,0);syncOil({player:p});refresh(p);p.sendMessage('You fill the lantern with lamp oil.');
 }
+// Lunar Diplomacy's emerald lens (rsprox capture of a full run, rev 243): into the cabin boy's unfinished frame it
+// makes the unfuelled emerald lantern; into a filled bullseye lantern it swaps out the glass lens. Both lines are spam.
+// The lens into an empty bullseye lantern is the same swap without the oil (Ours: not captured).
+function emeraldLens(e){
+ const p=e.player,I=core.ItemIdentifiers,ids=[e.usedItemId,e.usedWithItemId];if(!ids.includes(I.EMERALD_LENS))return false;
+ const id=ids.find(id=>id!==I.EMERALD_LENS),recipe=[[I.BULLSEYE_LANTERN_UNF_,I.EMERALD_LANTERN_3,0],[I.BULLSEYE_LANTERN_EMPTY_,I.EMERALD_LANTERN_3,I.LANTERN_LENS],[I.BULLSEYE_LANTERN,I.EMERALD_LANTERN,I.LANTERN_LENS]].find(r=>r[0]===id);
+ if(!recipe)return false;e.handled=true;
+ const item=[e.usedItem,e.usedWithItem].find(i=>i?.getId()===id);if(!item||!p.getInventory().contains(I.EMERALD_LENS))return true;
+ p.getInventory().deleteNumber(I.EMERALD_LENS,1);item.setId(recipe[1]);if(recipe[2])p.getInventory().adds(recipe[2],1);refresh(p);
+ p.getPacketSender().sendTypedMessage(core.ChatType.SPAM,recipe[2]?'You replace the lantern lens with the emerald lens.':'You put the emerald lens into the lantern.');
+ return true;
+}
 function lens(e){
+ if(emeraldLens(e))return;
  const p=e.player,I=core.ItemIdentifiers,ids=[e.usedItemId,e.usedWithItemId],sapphire=ids.includes(I.SAPPHIRE),glass=ids.includes(I.LANTERN_LENS);
  if(!sapphire&&!glass)return;const insert=sapphire?I.SAPPHIRE:I.LANTERN_LENS,id=ids.find(id=>id!==insert);
  const choices=sapphire?[[I.BULLSEYE_LANTERN_UNF_,I.SAPPHIRE_LANTERN,0],[I.BULLSEYE_LANTERN_EMPTY_,I.SAPPHIRE_LANTERN,I.LANTERN_LENS],[I.BULLSEYE_LANTERN,I.SAPPHIRE_LANTERN_2,I.LANTERN_LENS]]:[[I.BULLSEYE_LANTERN_UNF_,I.BULLSEYE_LANTERN_EMPTY_,0],[I.SAPPHIRE_LANTERN,I.BULLSEYE_LANTERN_EMPTY_,I.SAPPHIRE],[I.SAPPHIRE_LANTERN_2,I.BULLSEYE_LANTERN,I.SAPPHIRE]];
@@ -75,6 +88,9 @@ function attach(pluginApi){
  const C=core.ChatType;
  families=[{empty:I.EMPTY_OIL_LAMP,filled:I.OIL_LAMP,lit:I.OIL_LAMP_3,level:12},{empty:I.EMPTY_OIL_LANTERN,filled:I.OIL_LANTERN,lit:I.OIL_LANTERN_3,level:26,lantern:true,extinguishType:C.SPAM},{empty:I.BULLSEYE_LANTERN_EMPTY_,filled:I.BULLSEYE_LANTERN,lit:I.BULLSEYE_LANTERN_3,level:49,lantern:true,extinguishType:C.GAME},{empty:I.SAPPHIRE_LANTERN,filled:I.SAPPHIRE_LANTERN_2,lit:I.SAPPHIRE_LANTERN_3,level:49,lantern:true,extinguishType:C.SPAM}];
  empty=new Map(families.map(f=>[f.empty,f]));filled=new Map(families.map(f=>[f.filled,f]));lit=new Map(families.map(f=>[f.lit,f]));
+ // The unfuelled emerald lantern (20722) fills at the still like the bullseye frame it is built on (Ours: not
+ // captured); lighting and putting out the filled one (9064/9065) belong to LightSources.
+ empty.set(I.EMERALD_LANTERN_3,{empty:I.EMERALD_LANTERN_3,filled:I.EMERALD_LANTERN,unfueled:"You'll need to add some oil before you can light it."});
  api.persistAttribute(OIL_ATTRIBUTE);api.onPlayerLogin(syncOil);
  api.onItemOnItem(light,{noted:false});api.onItemOnItem(lens,{noted:false});api.onItemOnObject(fuel,{noted:false});
  api.onItemAction('Oil lamp',{Extinguish:extinguish});api.onItemAction('Oil lantern',{Extinguish:extinguish});api.onItemAction('Bullseye lantern',{Extinguish:extinguish});api.onItemAction('Sapphire lantern',{Extinguish:extinguish});

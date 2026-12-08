@@ -20,12 +20,14 @@
  *   suggestion, 50 blamed the navigator, 60 Jack revealed the jinx, 70 Shultz
  *   explained a Moon Clan jinx, 80 Beefy revealed the feast, 90 Lee saw Davey-boy
  *   leave, 100 Davey-boy revealed the cabin boy, 110 cabin boy confessed and gave
- *   the lens/frame, 112/114/116/118/120 one to five symbols rubbed out, 125
- *   arrived Lunar Isle, 130 Oneiromancer asked for the potion, 140 potion handed
- *   over (staff task), 150 lunar staff handed over (clothes task), 155 all eight
- *   clothes handed over and kindling received, 160 in the Dream World, 165 final
- *   challenge accepted (Me spawned), 170 Me defeated, 175 awake on Lunar Isle,
- *   190 complete.
+ *   the lens/frame, 112/114/116/118/120 one to five symbols rubbed out. From 125
+ *   on the values are the recording's (rsprox, rev 243): 125 arrived Lunar Isle,
+ *   130 town-entry cutscene played, 135 Oneiromancer asked for the potion, 140
+ *   Baba Yaga gave the vial, 145 potion handed over (staff task), 155 lunar staff
+ *   handed over (clothes task), 160 all eight clothes handed over and kindling
+ *   received, 165 entered the Dream World, 170 spoke to the Ethereal Being, 175
+ *   final challenge accepted, 180 Me defeated (kept back on Lunar Isle), 190
+ *   complete. Saves on the old values are renumbered once at login.
  *
  * Sibling state mirrored to the varp 823-828 varbits the cache reads:
  *  2431-2435 lunar_quest_symbolpres1-5 (set 2 as each symbol is rubbed out),
@@ -46,38 +48,28 @@
  * Dream World and the town brazier).
  *
  * Gaps / approximations:
- *  - Minigames are chatbox/dialogue driven, not simulated: the woodcutting race,
- *    the hurdle race, the dice game, the number sequences, the memory path and
- *    the emote mimic complete after the transcript conversation (documented per
- *    NPC); no dream puff/platform/dice/number object is stepped on.
- *  - The Dream World NPCs are spawned owner-only on the z=2 map where the dream
- *    scenery actually sits; the static z=0 Ethereal spawns in npc-spawns.json are
- *    never reachable from the entry. The spring platforms ferry between the
- *    centre island and each challenge island (and back), but no dream puff or
- *    dice/number object is stepped on.
+ *  - The Dream World, its six challenges and the fight with Me are played in an
+ *    instanced copy (../lunardiplomacy/Dream.LunarDiplomacy.js, which lists its
+ *    own estimates).
  *  - Baba Yaga is her own spawn inside the walking house (2450,4647), reached
  *    through the house's Go-inside (areas/BabaYagasHouse.plugin.js).
  *  - npc-spawns.json has no Lady Zay navigator (3861) at all, so the quest spawns
  *    an owner-only copy for the player while it is running (one navigator per
  *    ship, moved to the Lunar Isle deck at stage 125).
- *  - Me is a normal owner-only spawn beside the central island rather than a
- *    scripted arena fight; the lectern teleports back to Lunar Isle.
  *  - The Lunar Isle mine stalagmites are mined directly (no Mining XP/level roll);
  *    lunar bars are smithed on any anvil with a hammer, no Smithing interface.
- *  - Suqah leather is crafted through a chatbox menu with a needle; thread is not
- *    consumed. Hides/tiara/tooth still come from the existing Suqah drop table.
+ *  - Suqah leather is crafted through a chatbox menu with a needle, using thread
+ *    as crafting does. Hides/tiara/tooth still come from the existing Suqah drop table.
  *  - The Pirate's Cove jinx symbols can be rubbed from any cannon/wallchart/chest/
  *    support/crate on either ship deck, one symbol per object; the wiki's exact
  *    five tiles are not enforced.
- *  - The "no Seal of Passage" teleport-off-Lunar-Isle rule, the boat cutscenes and
- *    the town-entry cutscene are not played. The Astral Altar's permission
- *    refusals and its post-quest Lunar/Standard spellbook toggle are handled.
+ *  - The "no Seal of Passage" teleport-off-Lunar-Isle rule and the boat cutscenes
+ *    are not played. The Astral Altar's permission refusals and its post-quest
+ *    Lunar/Standard spellbook toggle are handled.
  *  - Crew members the wiki gives no "before setting sail" variant fall back to
  *    their "after sailing in a circle" lines while the ship is still at
  *    Pirates' Cove.
- *  - The emerald lantern can be lit with a tinderbox straight from the frame
- *    (the wiki's unlit-lantern oil step is not simulated), and Baba Yaga's
- *    "anything to trade" menu action opens no shop.
+ *  - Baba Yaga's "anything to trade" menu action opens no shop.
  *  - Baba Yaga's/Meteora's/Selene's alternative topics and the full replacement
  *    item flow are reachable but not every alt line is exercised.
  */
@@ -85,11 +77,15 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const { giveReward } = require("../QuestRuntime");
   const {
     Animation,
+    Boundary,
+    CacheDefinitions,
+    ChatType,
     Equipment,
     ItemDefinition,
     ItemIdentifiers,
     Location,
     MagicSpellbook,
+    Music,
     NpcIdentifiers,
     ObjectDefinition,
     ObjectIdentifiers,
@@ -99,6 +95,9 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     Sounds,
   } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { createQuestScenes } = require("../QuestScenes");
+  const { createLunarDream } = require("../lunardiplomacy/Dream.LunarDiplomacy");
+  const { findBestPickaxe } = require("../../skills/Mining.plugin");
 
   const PAGE = "Lunar Diplomacy";
   const START_HOOK = "quest:lunar-diplomacy:start";
@@ -114,7 +113,56 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   // ==========================================================================
 
   const VARBIT_STAGE = 2448; // lunar_quest_main, varp 823 bits 0-19
-  const SYMBOL_VARBITS = [2431, 2432, 2433, 2434, 2435]; // lunar_quest_symbolpres1-5
+  // The five jinx symbols are multilocs on lunar_quest_symbolpres1-5 (cache): 0 and 2 show the plain
+  // object, 1 the chalk symbol. Capture (rev 243): the lit lantern used on one at T, the player's
+  // inspect animation at T+1 (4369 at the cannon and the chest, 4368 at the others), the symbol shown
+  // from T+3 to T+7, then "Ah-ha! I've found one!" and the rub-out menu; rubbing sets the varbit to 2.
+  const SYMBOL_LOCS = new Map([
+    [15587, { varbit: 2431, animation: 4368 }], // support, 2224,3793,0
+    [17015, { varbit: 2432, animation: 4369 }], // cannon, 2227,3785,3
+    [17016, { varbit: 2433, animation: 4368 }], // crate, 2226,3790,0
+    [17017, { varbit: 2434, animation: 4368 }], // wallchart, 2222,3790,2
+    [17018, { varbit: 2435, animation: 4369 }], // chest, 2223,3811,0
+  ]);
+  const SYMBOL_SHOW_TICKS = 3;
+  const SYMBOL_FOUND_TICKS = 7;
+  const RUB_ANIMATION = 832;
+  const RUB_SOUND = 1699;
+  // Item steps (capture, rev 243).
+  const FILL_ANIMATION = 9401;
+  const FILL_SOUND = 2609;
+  const MIX_ANIMATION = 363;
+  const MIX_SOUND = 2608;
+  const HERB_XP = 84;
+  const STAFF_ANIMATION = 4406;
+  const STAFF_SOUND = 98;
+  const STAFF_TICKS = 2;
+  const ORE_TICKS = 3;
+  const ANVIL_ANIMATION = 898;
+  const ANVIL_SOUND = 2721;
+  const ANVIL_TICKS = 2;
+  const LUNAR_HELM_XP = 25;
+  const SEW_ANIMATION = 1249;
+  // Sailing (capture, rev 243).
+  const LOKAR_TELEPORT_TICKS = 3;
+  const LOKAR_PAUSE_TICKS = 9;
+  const GALLEON_PAUSE_TICKS = 12;
+  const GALLEON_SONG_BACK_TICKS = 7;
+  const GALLEON_INTERFACE = "quest_lunar_galleon"; // 431
+  const GALLEON_SHIP_COMPONENT = "quest_lunar_galleon:lunar_galleon"; // 431:13
+  const CIRCLE_SAIL_ANIMATION = 4403;
+  const LUNAR_SAIL_ANIMATION = 4404;
+  const MAIN_MODAL_OPEN_SCRIPT = 2524;
+  const GALLEON_BACKGROUND = [2631714, 0];
+  const NO_MODAL_BACKGROUND = [-1, -1];
+  const SEA_SONG = 147;
+  const SEA_JINGLE = 171;
+  /** Bentley's lines whose continue sails the Lady Zay round the island (each before a Wiki cutscene step). */
+  const CIRCLE_SAIL_LINES = new Set([
+    "She's blowing a storm, cap'n! *Brarrrrrk*",
+    "Yes, you're right, perhaps it was just a freak wind. Off we go!",
+    "I suppose so. Off we go!",
+  ]);
   const VARBIT_GIVEN_HELM = 2436;
   const VARBIT_GIVEN_CAPE = 2437;
   const VARBIT_GIVEN_AMULET = 2438;
@@ -127,17 +175,9 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const VARBIT_MONK_RING = 2445;
   const VARBIT_MONK_AMULET = 2446;
   const VARBIT_MONK_TANCLOTHES = 2447;
-  const VARBIT_EMOTE_PROG = 2405;
-  const VARBIT_NUM_PROG = 2406;
-  const VARBIT_TREE_PROG = 2407;
-  const VARBIT_FLOOR_PROG = 2408;
-  const VARBIT_SKILL_PROG = 2409;
-  const VARBIT_DICE_PROG = 2410;
-  const VARBIT_NUM_INTRO = 2416;
-  const VARBIT_TREE_INTRO = 2418;
-  const VARBIT_SKILL_INTRO = 2424;
-  const VARBIT_SPOKEN_CENTRE = 2429;
   const VARBIT_BRAZIER_LIT = 2430; // shared with Dream Mentor
+  const BRAZIER_FLINT_SOUND = 2597;
+  const BRAZIER_LIT_SOUND = 2596;
 
   const STAGE_STARTED = 10;
   const STAGE_SEAL = 20;
@@ -152,16 +192,23 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const STAGE_SUSPECT_BOY = 100;
   const STAGE_SYMBOLS = 110;
   const STAGE_SYMBOLS_DONE = 120;
-  const STAGE_LUNAR_ISLE = 125;
-  const STAGE_POTION_TASK = 130;
-  const STAGE_POTION_GIVEN = 140;
-  const STAGE_STAFF_GIVEN = 150;
-  const STAGE_KINDLING = 155;
-  const STAGE_DREAM = 160;
-  const STAGE_FIGHT = 165;
-  const STAGE_DEFEATED = 170;
-  const STAGE_AWAKE = 175;
+  // Stages from 125 on are the live values (rsprox capture of a full run, rev 243,
+  // varbit 2448 per tick). 150 is never set: the staff hand-in goes 145 -> 155.
+  const STAGE_LUNAR_ISLE = 125; // landed on Lunar Isle
+  const STAGE_TOWN = 130; // town-entry cutscene played
+  const STAGE_POTION_TASK = 135; // Oneiromancer asked for the potion
+  const STAGE_VIAL_GIVEN = 140; // Baba Yaga gave the special vial
+  const STAGE_POTION_GIVEN = 145; // potion handed in (staff task)
+  const STAGE_STAFF_GIVEN = 155; // staff handed in (clothes task)
+  const STAGE_KINDLING = 160; // clothes handed in, kindling and items returned
+  const STAGE_DREAM = 165; // entered the Dream World
+  const STAGE_BEING = 170; // spoke to the Ethereal Being
+  const STAGE_FIGHT = 175; // accepted the final challenge
+  const STAGE_DEFEATED = 180; // Me defeated; stays 180 back on Lunar Isle
   const STAGE_COMPLETE = 190;
+  // Saves from before the live values were used: old stage -> live stage.
+  const STAGE_SCHEME_ATTRIBUTE = "quest.lunar_diplomacy.stage-scheme";
+  const OLD_STAGE_MAP = new Map([[130, 135], [140, 145], [150, 155], [155, 160], [160, 165], [165, 175], [170, 180], [175, 180]]);
 
   /** Hands an ordinary crossing to the Ferries plugin's captured trip; without it, the plain move. */
   function ferry(player, route, fallback) {
@@ -247,14 +294,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const SELENE_ID = NpcIdentifiers.SELENE; // 3841
   const RIMAE_ID = NpcIdentifiers.RIMAE_SIRSALIS; // 3842
 
-  const ETHEREAL_BEING_IDS = new Set([NpcIdentifiers.ETHEREAL_BEING, NpcIdentifiers.ETHEREAL_BEING_2]); // 777/778
-  const ETHEREAL_NUMERATOR_ID = NpcIdentifiers.ETHEREAL_NUMERATOR; // 779
-  const ETHEREAL_EXPERT_ID = NpcIdentifiers.ETHEREAL_EXPERT; // 780
-  const ETHEREAL_PERCEPTIVE_ID = NpcIdentifiers.ETHEREAL_PERCEPTIVE; // 781
-  const ETHEREAL_GUIDE_ID = NpcIdentifiers.ETHEREAL_GUIDE; // 782
-  const ETHEREAL_FLUKE_ID = NpcIdentifiers.ETHEREAL_FLUKE; // 783
-  const ETHEREAL_MIMIC_ID = NpcIdentifiers.ETHEREAL_MIMIC; // 784
-  const ME_IDS = new Set([NpcIdentifiers.ME, NpcIdentifiers.ME_2]); // 785/786
   const SUQAH_IDS = new Set([
     NpcIdentifiers.SUQAH, // 787
     NpcIdentifiers.SUQAH_2, // 788
@@ -269,11 +308,14 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const EMERALD_LENS = ItemIdentifiers.EMERALD_LENS; // 9066
   const EMERALD_LANTERN = ItemIdentifiers.EMERALD_LANTERN; // 9064, unlit
   const EMERALD_LANTERN_LIT = ItemIdentifiers.EMERALD_LANTERN_2; // 9065, lit
-  const LANTERN_FRAME = ItemIdentifiers.BULLSEYE_LANTERN_EMPTY_; // 4546
+  // The cabin boy hands over the unfinished bullseye frame (capture: 4544, not 4546).
+  const LANTERN_FRAME = ItemIdentifiers.BULLSEYE_LANTERN_UNF_; // 4544
+  const EMERALD_LANTERN_NO_OIL = ItemIdentifiers.EMERALD_LANTERN_3; // 20722
+  const EMERALD_LANTERNS = [EMERALD_LANTERN_NO_OIL, EMERALD_LANTERN, EMERALD_LANTERN_LIT];
   const LANTERN_IDS = new Set([
-    ItemIdentifiers.BULLSEYE_LANTERN_UNF_, // 4544
+    LANTERN_FRAME, // 4544
     ItemIdentifiers.BULLSEYE_LANTERN_UNF__2, // 4545
-    LANTERN_FRAME, // 4546
+    ItemIdentifiers.BULLSEYE_LANTERN_EMPTY_, // 4546
     ItemIdentifiers.BULLSEYE_LANTERN_EMPTY__2, // 4547
     ItemIdentifiers.BULLSEYE_LANTERN, // 4548
     ItemIdentifiers.BULLSEYE_LANTERN_2, // 4549
@@ -303,12 +345,26 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const LUNAR_LEGS = ItemIdentifiers.LUNAR_LEGS; // 9098
   const LUNAR_GLOVES = ItemIdentifiers.LUNAR_GLOVES; // 9099
   const LUNAR_BOOTS = ItemIdentifiers.LUNAR_BOOTS; // 9100
+  // Capture: Crafting XP per piece, in the menu's order.
+  const LEATHER_PIECES = [
+    { item: ItemIdentifiers.LUNAR_TORSO, xp: 35, message: "You make a Lunar Torso." },
+    { item: ItemIdentifiers.LUNAR_LEGS, xp: 30, message: "You make some Lunar Trousers." },
+    { item: ItemIdentifiers.LUNAR_GLOVES, xp: 25, message: "You make some Lunar Gloves." },
+    { item: LUNAR_BOOTS, xp: 25, message: "You make some Lunar Boots." },
+  ];
   const LUNAR_CAPE = ItemIdentifiers.LUNAR_CAPE; // 9101
   const LUNAR_AMULET = ItemIdentifiers.LUNAR_AMULET; // 9102
   const LUNAR_RING = ItemIdentifiers.LUNAR_RING; // 9104
   const DRAMEN_STAFF = ItemIdentifiers.DRAMEN_STAFF; // 772
   const GUAM_LEAF = ItemIdentifiers.GUAM_LEAF; // 249
   const MARRENTILL = ItemIdentifiers.MARRENTILL; // 251
+  /** Herb + vial -> vial; the capture put guam in first, either order reaches the guam-marr vial. */
+  const HERB_STEPS = [
+    { herb: GUAM_LEAF, vial: LUNAR_VIAL_WATER, result: GUAM_VIAL },
+    { herb: MARRENTILL, vial: LUNAR_VIAL_WATER, result: MARR_VIAL },
+    { herb: MARRENTILL, vial: GUAM_VIAL, result: GUAM_MARR_VIAL },
+    { herb: GUAM_LEAF, vial: MARR_VIAL, result: GUAM_MARR_VIAL },
+  ];
   const PESTLE_AND_MORTAR = ItemIdentifiers.PESTLE_AND_MORTAR; // 233
   const NEEDLE = ItemIdentifiers.NEEDLE; // 1733
   const THREAD = ItemIdentifiers.THREAD; // 1734
@@ -316,7 +372,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const HAMMER = ItemIdentifiers.HAMMER; // 2347
   const SPADE = ItemIdentifiers.SPADE; // 952
   const COINS = ItemIdentifiers.COINS; // 995
-  const BRONZE_AXE = ItemIdentifiers.BRONZE_AXE; // 1351
   const ASTRAL_RUNE = ItemIdentifiers.ASTRAL_RUNE; // 9075
 
   const STALAGMITE_IDS = new Set([
@@ -336,31 +391,26 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   // The Astral Altar is on the surface, not behind a talisman: the quest grants
   // Craft-rune and Pray permission, and Pray toggles the Lunar spellbook.
   const ASTRAL_ALTAR = ObjectIdentifiers.ALTAR_57; // 34771
-  const MY_LIFE = ObjectIdentifiers.MY_LIFE; // 16599
-  const RING_FLOWERS = ObjectIdentifiers.FLOWERS_4; // 1196, the blue bloom at 2090,3877
+  const RING_FLOWERS = ObjectIdentifiers.FLOWERS_4; // 1196
   const WATER_SOURCE = ObjectIdentifiers.WATER_SOURCE; // 14998
   const SINK_IDS = new Set([ObjectIdentifiers.SINK_18, ObjectIdentifiers.SINK_19]); // 16704/16705
   const AIR_ALTAR = ObjectIdentifiers.ALTAR_33;
   const WATER_ALTAR = ObjectIdentifiers.ALTAR_35;
   const EARTH_ALTAR = ObjectIdentifiers.ALTAR_36;
   const FIRE_ALTAR = ObjectIdentifiers.ALTAR_37;
-  const CANNON_IDS = new Set([ObjectIdentifiers.CANNON_9, ObjectIdentifiers.CANNON_10]); // 16938/16939
-  const SUPPORT_ID = ObjectIdentifiers.SUPPORT; // 16941
-  const WALLCHART_ID = ObjectIdentifiers.WALLCHART; // 16975
-  const CHEST_ID = ObjectIdentifiers.CHEST_62; // 16891
-  const CRATE_IDS = new Set([
-    ObjectIdentifiers.CRATE_144, // 16862
-    ObjectIdentifiers.CRATE_145, // 16863
-    ObjectIdentifiers.CRATE_147, // 16865
-  ]);
-  const SYMBOL_OBJECT_IDS = new Set([...CANNON_IDS, SUPPORT_ID, WALLCHART_ID, CHEST_ID, ...CRATE_IDS]);
 
   const RELLEKKA_DOCK = new Location(2620, 3693, 0);
   const PIRATES_COVE_DOCKS = new Location(2213, 3795, 0);
   const LUNAR_ISLE_DOCKS = new Location(2118, 3894, 0);
-  const DREAM_ENTRY = new Location(1761, 5090, 2);
-  const DREAM_EXIT = new Location(2149, 3869, 0);
-  const RING_TILE = { x: 2090, y: 3877 };
+  // Ferries' "lunar-isle" landing on the Lady Zay's deck, as the capture's.
+  const LUNAR_ISLE_LANDING = new Location(2130, 3899, 2);
+  // The brazier tile a Dream World visit comes back to (capture: the lectern and a logout both land here).
+  const DREAM_EXIT = new Location(2074, 3911, 0);
+  // Capture: the ring was dug up at 2078,3863 (the old 2090,3877 was a guess at the blue flowers).
+  const RING_TILE = { x: 2078, y: 3863 };
+  const RING_FOUND_STEP = "-xX3Sr";
+  const DIG_ANIMATION = 830;
+  const DIG_SOUND = 1470;
   const JACK_COVE_TILE = { x: 2224, y: 3790 };
   const JACK_LUNAR_TILE = { x: 2140, y: 3899 };
   const SHIP_BOXES = [
@@ -382,39 +432,8 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     [BENTLEY_PLACEHOLDER, { cove: { x: 2222, y: 3796 }, lunar: { x: 2138, y: 3899 } }],
     [NpcIdentifiers.FIRST_MATE_DAVEY_BOY, { cove: { x: 2225, y: 3788 }, lunar: { x: 2141, y: 3891 } }],
   ]);
-  const DREAM_BOX = { x0: 1690, y0: 5030, x1: 1860, y1: 5180 };
-  const DREAM_NPC_SPAWNS = [
-    { id: NpcIdentifiers.ETHEREAL_BEING, x: 1762, y: 5089 }, // 777
-    { id: ETHEREAL_NUMERATOR_ID, x: 1786, y: 5066 },
-    { id: ETHEREAL_EXPERT_ID, x: 1787, y: 5079 },
-    { id: ETHEREAL_PERCEPTIVE_ID, x: 1765, y: 5112 },
-    { id: ETHEREAL_GUIDE_ID, x: 1734, y: 5111 },
-    { id: ETHEREAL_FLUKE_ID, x: 1737, y: 5068 },
-    { id: ETHEREAL_MIMIC_ID, x: 1770, y: 5070 },
-  ];
-  const ME_TILE = { x: 1764, y: 5092 };
-  const DREAM_CENTRE = { x: 1760, y: 5088 };
-  const DREAM_PLATFORM_IDS = new Set([
-    ObjectIdentifiers.PLATFORM_11, // 16632
-    ObjectIdentifiers.PLATFORM_12, // 16633
-    ObjectIdentifiers.PLATFORM_13, // 16634
-    ObjectIdentifiers.PLATFORM_14, // 16635
-    ObjectIdentifiers.PLATFORM_15, // 16636
-    ObjectIdentifiers.PLATFORM_16, // 16637
-  ]);
-  // Platform tile -> challenge island stand tile (two tiles in front of the NPC).
-  const DREAM_PLATFORM_LINKS = [
-    { x: 1751, y: 5080, tx: 1737, ty: 5066 }, // Fluke
-    { x: 1751, y: 5095, tx: 1734, ty: 5109 }, // Guide
-    { x: 1764, y: 5098, tx: 1765, ty: 5110 }, // Perceptive
-    { x: 1765, y: 5079, tx: 1770, ty: 5068 }, // Mimic
-    { x: 1768, y: 5080, tx: 1786, ty: 5064 }, // Numerator
-    { x: 1770, y: 5088, tx: 1787, ty: 5077 }, // Expert
-    { x: 1773, y: 5070, tx: 1786, ty: 5064 }, // Numerator
-  ];
-
-  const DREAM_SPAWN_IDS = new Set([...DREAM_NPC_SPAWNS.map((n) => n.id), ...ME_IDS]);
-
+  /** The old real-map Dream World and Me's arena; Dream Mentor's arena (1824,5156,2) is north of it. */
+  const DREAM_BOX = { x0: 1728, y0: 5056, x1: 1855, y1: 5119 };
   const CEREMONIAL_SLOTS = [
     [Equipment.HEAD_SLOT, LUNAR_HELM],
     [Equipment.CAPE_SLOT, LUNAR_CAPE],
@@ -436,6 +455,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     ["QKXEla", { item: LUNAR_LEGS, key: "trousers", varbit: VARBIT_GIVEN_TROUSERS }],
     ["0JK6TX", { item: LUNAR_RING, key: "ring", varbit: VARBIT_GIVEN_RING }],
   ]);
+  const ONEIROMANCER_LOST_ITEMS = "obtaining-the-lunar-clothing-talking-to-the-oneironmancer-after-losing-some-items";
   const LOST_CONDITIONS = new Map([
     ["8CB0D5", { item: LUNAR_HELM, key: "helm" }],
     ["bD32x8", { item: LUNAR_TORSO, key: "torso" }],
@@ -463,16 +483,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     ["KyZD5w", 3],
     ["sJO6ZZ", 4],
   ]);
-  const CHALLENGE_CONDITIONS = new Map([
-    ["BQo8YI", "tree"],
-    ["tkYqSR", "race"],
-    ["zLllWz", "number"],
-    ["U-czsD", "emote"],
-    ["t1XUsL", "dice"],
-    ["kJyxCu", "memory"],
-  ]);
-  const EMOTE_CONDITIONS = ["jWfih2", "675j-9", "oumczS", "AeddfT", "eqgwkv"];
-  const ALL_DONE_CONDITIONS = new Set(["dAdHHT", "hJaZXC", "wVQR7j", "bnzkn0", "EGce4M", "8KkPgr"]);
   const NO_SPACE_CONDITIONS = new Set([
     "pbv8wa",
     "HMhfrf",
@@ -493,15 +503,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     "6_kZ4Q",
   ]);
 
-  const CHALLENGE_VARBITS = {
-    tree: VARBIT_TREE_PROG,
-    race: VARBIT_SKILL_PROG,
-    number: VARBIT_NUM_PROG,
-    emote: VARBIT_EMOTE_PROG,
-    dice: VARBIT_DICE_PROG,
-    memory: VARBIT_FLOOR_PROG,
-  };
-
   const SYMBOLS_ATTRIBUTE = "quest.lunar_diplomacy.symbols";
   const PENDING_SYMBOL_ATTRIBUTE = "quest.lunar_diplomacy.pending-symbol";
   const ONEIRO_GIVEN_ATTRIBUTE = "quest.lunar_diplomacy.oneiro-given";
@@ -511,12 +512,21 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const RIMAE_INTRO_ATTRIBUTE = "quest.lunar_diplomacy.rimae-intro";
   const PAULINE_INTRO_ATTRIBUTE = "quest.lunar_diplomacy.pauline-intro";
   const BRAZIER_ATTRIBUTE = "quest.lunar_diplomacy.brazier-lit";
+  // Old saves only: the Being's intro flag and the challenges' {done, reported} map (now the live varbits).
   const BEING_INTRO_ATTRIBUTE = "quest.lunar_diplomacy.being-intro";
   const CHALLENGES_ATTRIBUTE = "quest.lunar_diplomacy.challenges";
 
-  const dreamNpcs = new WeakMap();
-  const bossNpcs = new WeakMap();
   let quest;
+  const Scenes = createQuestScenes(api, {});
+  const Dream = createLunarDream(api, {
+    get quest() { return quest; },
+    stageOf: (player) => stageOf(player),
+    setStage: (player, value) => setStage(player, value),
+    stages: { DREAM: STAGE_DREAM, BEING: STAGE_BEING, FIGHT: STAGE_FIGHT, DEFEATED: STAGE_DEFEATED },
+    extinguishBrazier: (player) => extinguishBrazier(player),
+    hasAnyAxe: (player) => hasAnyAxe(player),
+    legacyChallengesAttribute: CHALLENGES_ATTRIBUTE,
+  });
 
   // ==========================================================================
   // State helpers
@@ -532,6 +542,8 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   }
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) >= 1;
+  const holdsFrame = (player) => [...LANTERN_IDS].some((itemId) => held(player, itemId));
+  const holdsEmeraldLantern = (player) => EMERALD_LANTERNS.some((itemId) => held(player, itemId));
 
   /** Carried, worn or banked: a piece still owned anywhere is not lost, so it is not replaced. */
   function owned(player, itemId) {
@@ -593,7 +605,13 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     return SHIP_BOXES.some((box) => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1);
   }
 
+  /** In the Dream World (its copy is the quest's own scene). */
   function inDream(player) {
+    return Dream.inDream(player);
+  }
+
+  /** A save made in the old real-map Dream World, before it was a copy. */
+  function inDreamCoords(player) {
     const location = player.getLocation();
     return (
       location.getZ() === 2 &&
@@ -647,49 +665,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     return Object.values(oneiroGiven(player)).filter(Boolean).length;
   }
 
-  function challenges(player) {
-    const raw = player.getAttribute(CHALLENGES_ATTRIBUTE);
-    const state = raw && typeof raw === "object" ? raw : {};
-    for (const key of ["tree", "race", "number", "emote", "dice", "memory"]) {
-      if (!state[key] || typeof state[key] !== "object") state[key] = { done: false, reported: false };
-    }
-    return state;
-  }
-
-  function setChallenges(player, state) {
-    player.setAttribute(CHALLENGES_ATTRIBUTE, state);
-  }
-
-  function markChallenge(player, key, done) {
-    const state = challenges(player);
-    state[key] = { ...state[key], done };
-    setChallenges(player, state);
-    syncVarbits(player);
-  }
-
-  function markReported(player, key) {
-    const state = challenges(player);
-    state[key] = { ...state[key], reported: true };
-    setChallenges(player, state);
-  }
-
-  function allChallengesDone(player) {
-    const state = challenges(player);
-    return ["tree", "race", "number", "emote", "dice", "memory"].every((key) => state[key].done);
-  }
-
-  function allChallengesReported(player) {
-    const state = challenges(player);
-    return ["tree", "race", "number", "emote", "dice", "memory"].every((key) => state[key].reported);
-  }
-
-  function pendingChallenge(player) {
-    const state = challenges(player);
-    return ["tree", "race", "number", "emote", "dice", "memory"].find(
-      (key) => state[key].done && !state[key].reported
-    );
-  }
-
   function isBrazierLit(player) {
     return (
       player.getAttribute(BRAZIER_ATTRIBUTE) === true ||
@@ -712,7 +687,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     return player
       .getInventory()
       .getItems()
-      .some((item) => /axe$/i.test(ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
+      .some((item) => /(?<!pick)axe$/i.test(ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
   }
 
   function hasAnyPickaxe(player) {
@@ -746,17 +721,11 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   function syncVarbits(player) {
     const sender = player.getPacketSender();
     const count = symbolCount(player);
-    SYMBOL_VARBITS.forEach((varbit, index) => sender.sendVarbit(varbit, index < count ? 2 : 0));
-    const state = challenges(player);
-    for (const [key, varbit] of Object.entries(CHALLENGE_VARBITS)) {
-      if (key === "number") sender.sendVarbit(varbit, state[key].done ? 6 : 0);
-      else if (key === "emote" || key === "dice") sender.sendVarbit(varbit, state[key].done ? 5 : 0);
-      else sender.sendVarbit(varbit, state[key].done ? 1 : 0);
-    }
-    sender.sendVarbit(VARBIT_TREE_INTRO, state.tree.done ? 1 : 0);
-    sender.sendVarbit(VARBIT_SKILL_INTRO, state.race.done ? 1 : 0);
-    sender.sendVarbit(VARBIT_NUM_INTRO, state.number.done ? 1 : 0);
-    sender.sendVarbit(VARBIT_SPOKEN_CENTRE, player.getAttribute(BEING_INTRO_ATTRIBUTE) === true ? 1 : 0);
+    const rubbed = symbolList(player);
+    // Capture: entering the Dream World (stage 165) puts the symbol locs back to 0.
+    const symbolsShown = stageOf(player) < STAGE_DREAM;
+    for (const [loc, { varbit }] of SYMBOL_LOCS) sender.sendVarbit(varbit, symbolsShown && rubbed.includes(String(loc)) ? 2 : 0);
+    Dream.syncVarbits(player);
     const given = oneiroGiven(player);
     for (const entry of GIVEN_ITEMS.values()) sender.sendVarbit(entry.varbit, given[entry.key] ? 1 : 0);
     sender.sendVarbit(VARBIT_MONK_CAPE, player.getAttribute(PAULINE_INTRO_ATTRIBUTE) === true ? 1 : 0);
@@ -783,7 +752,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         "<col=ff0000>QUEST COMPLETE!</col>",
       ];
     }
-    if (stage >= STAGE_AWAKE) {
+    if (stage >= STAGE_DEFEATED && !inDream(player)) {
       return [
         "<str>I completed the trials of the Dream World and defeated Me.</str>",
         "",
@@ -805,12 +774,20 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         "I must defeat <col=800000>Me</col> in the Dream World.",
       ];
     }
+    if (stage >= STAGE_BEING) {
+      return [
+        "<str>I lit the brazier with the soaked kindling and entered the Dream</str>",
+        "<str>World. The Ethereal Being told me about its six challenges.</str>",
+        "",
+        "Learn the lessons at the <col=800000>Ethereal Being's</col> challenge islands.",
+      ];
+    }
     if (stage >= STAGE_DREAM) {
       return [
         "<str>I lit the brazier with the soaked kindling and entered the Dream</str>",
-        "<str>World to complete the six challenges.</str>",
+        "<str>World.</str>",
         "",
-        "Learn the lessons at the <col=800000>Ethereal Being's</col> challenge islands.",
+        "I should speak to the <col=800000>Ethereal Being</col> in the centre.",
       ];
     }
     if (stage >= STAGE_KINDLING) {
@@ -838,6 +815,15 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         "<str>Dramen staff at the air, fire, water and earth altars.</str>",
         "",
         "Bring her the finished <col=800000>Lunar staff</col>.",
+      ];
+    }
+    if (stage >= STAGE_VIAL_GIVEN) {
+      return [
+        "<str>The Oneiromancer asked me to make a potion of waking sleep and</str>",
+        "<str>Baba Yaga gave me a special vial for it.</str>",
+        "",
+        "Fill the vial with water and add a <col=800000>guam leaf</col>, <col=800000>marrentill</col> and a",
+        "ground <col=800000>suqah tooth</col>. Suqah drops the ingredients.",
       ];
     }
     if (stage >= STAGE_POTION_TASK) {
@@ -1205,14 +1191,15 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     if (stage >= STAGE_COMPLETE) return "post-quest-talking-to-the-oneiromancer-after-the-quest";
     if (stage >= STAGE_DEFEATED) return "finishing-up-talking-to-the-oneiromancer-after-defeating-me";
     if (stage >= STAGE_DREAM) {
-      if (allChallengesDone(player)) {
+      if (Dream.allWon(player)) {
         return "visiting-the-dream-world-talking-to-the-oneiromancer-after-completing-the-6-challenges";
       }
+      if (stage >= STAGE_BEING) return "visiting-the-dream-world-talking-to-the-oneiromancer-after-talking-to-the-ethereal-being";
       return "visiting-the-dream-world-talking-to-the-oneiromancer-after-entering-the-dream-world";
     }
     if (stage >= STAGE_KINDLING) {
       return missingCeremonial(player)
-        ? "obtaining-the-lunar-clothing-talking-to-the-oneironmancer-after-losing-some-items"
+        ? ONEIROMANCER_LOST_ITEMS
         : "obtaining-the-lunar-clothing-talking-to-the-oneiromancer-after-getting-the-kindling";
     }
     if (stage >= STAGE_STAFF_GIVEN) {
@@ -1313,102 +1300,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   // Variant selection: the Dream World Ethereals
   // ==========================================================================
 
-  const CHALLENGE_AFTER = {
-    tree: "visiting-the-dream-world-talking-to-the-ethereal-being-after-completing-the-woodcutting-trial",
-    race: "visiting-the-dream-world-talking-to-the-ethereal-being-after-winning-the-race",
-    number: "visiting-the-dream-world-talking-to-ethereal-being-after-finishing-the-number-puzzle",
-    emote: "visiting-the-dream-world-talking-to-the-ethereal-being-after-finishing-the-emote-challenge",
-    dice: "visiting-the-dream-world-talking-to-the-ethereal-being-after-finishing-the-dice-puzzle",
-    memory: "visiting-the-dream-world-talking-to-the-ethereal-being-after-finishing-the-memory-puzzle",
-  };
-
-  function selectEtherealBeing(player) {
-    const stage = stageOf(player);
-    if (stage >= STAGE_DEFEATED) return "visiting-the-dream-world-talking-to-the-ethereal-being-after-defeating-me";
-    if (stage >= STAGE_FIGHT) {
-      return "visiting-the-dream-world-talking-to-the-ethereal-being-after-learning-about-the-final-challenge";
-    }
-    const pending = pendingChallenge(player);
-    if (pending) {
-      markReported(player, pending);
-      return CHALLENGE_AFTER[pending];
-    }
-    if (allChallengesReported(player)) {
-      return "visiting-the-dream-world-continued-conversation-with-the-ethereal-being-after-finishing-all-the-challenges";
-    }
-    if (player.getAttribute(BEING_INTRO_ATTRIBUTE) !== true) {
-      player.setAttribute(BEING_INTRO_ATTRIBUTE, true);
-      return "visiting-the-dream-world-talking-to-the-ethereal-being-in-the-dream-world";
-    }
-    return "visiting-the-dream-world-talking-to-the-ethereal-being-again";
-  }
-
-  function selectEtherealPerceptive(player) {
-    const state = challenges(player);
-    if (state.tree.done) return "visiting-the-dream-world-talking-to-the-ethereal-perceptive-again";
-    if (state.tree.started) {
-      markChallenge(player, "tree", true);
-      return "visiting-the-dream-world-winning-the-competition";
-    }
-    return "visiting-the-dream-world-talking-to-the-ethereal-perceptive";
-  }
-
-  function selectEtherealExpert(player) {
-    const state = challenges(player);
-    if (state.race.done) return "visiting-the-dream-world-talking-to-the-ethereal-expert";
-    if (state.race.started) {
-      markChallenge(player, "race", true);
-      return "visiting-the-dream-world-winning-the-race";
-    }
-    return "visiting-the-dream-world-talking-to-the-ethereal-expert";
-  }
-
-  function selectEtherealNumerator(player) {
-    const state = challenges(player);
-    if (state.number.done) return "visiting-the-dream-world-talking-to-ethereal-numerator-after-receiving-a-sequence";
-    if (state.number.started) {
-      markChallenge(player, "number", true);
-      return "visiting-the-dream-world-finishing-the-last-sequence";
-    }
-    const next = challenges(player);
-    next.number = { ...next.number, started: true };
-    setChallenges(player, next);
-    return "visiting-the-dream-world-talking-to-the-ethereal-numerator";
-  }
-
-  function selectEtherealFluke(player) {
-    const state = challenges(player);
-    if (state.dice.done) return "visiting-the-dream-world-talking-to-the-ethereal-fluke-again";
-    if (state.dice.started) {
-      markChallenge(player, "dice", true);
-      return "visiting-the-dream-world-finishing-the-dice-puzzle";
-    }
-    const next = challenges(player);
-    next.dice = { ...next.dice, started: true };
-    setChallenges(player, next);
-    return "visiting-the-dream-world-talking-to-the-ethereal-fluke";
-  }
-
-  function selectEtherealGuide(player) {
-    const state = challenges(player);
-    if (state.memory.done) return "visiting-the-dream-world-talking-to-the-ethereal-guide";
-    if (state.memory.started) {
-      markChallenge(player, "memory", true);
-      return "visiting-the-dream-world-reaching-the-end-of-the-path";
-    }
-    const next = challenges(player);
-    next.memory = { ...next.memory, started: true };
-    setChallenges(player, next);
-    return "visiting-the-dream-world-talking-to-the-ethereal-guide";
-  }
-
-  function selectEtherealMimic(player) {
-    const state = challenges(player);
-    if (state.emote.done) return "visiting-the-dream-world-talking-to-the-ethereal-mimic";
-    if (state.emote.started) return "visiting-the-dream-world-using-the-correct-emote";
-    return "visiting-the-dream-world-talking-to-the-ethereal-mimic";
-  }
-
   function selectVariant(event) {
     const { player, npcId, npc } = event;
     if (!pageGuard(event) && event.pages?.length) return null;
@@ -1424,14 +1315,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     if (npcId === SELENE_ID) return selectSelene(player);
     if (npcId === RIMAE_ID) return selectRimae(player);
     if (stageOf(player) < STAGE_DREAM) return null;
-    if (ETHEREAL_BEING_IDS.has(npcId)) return selectEtherealBeing(player);
-    if (npcId === ETHEREAL_PERCEPTIVE_ID) return selectEtherealPerceptive(player);
-    if (npcId === ETHEREAL_EXPERT_ID) return selectEtherealExpert(player);
-    if (npcId === ETHEREAL_NUMERATOR_ID) return selectEtherealNumerator(player);
-    if (npcId === ETHEREAL_FLUKE_ID) return selectEtherealFluke(player);
-    if (npcId === ETHEREAL_GUIDE_ID) return selectEtherealGuide(player);
-    if (npcId === ETHEREAL_MIMIC_ID) return selectEtherealMimic(player);
-    return null;
+    return Dream.selectVariant(player, npcId);
   }
 
   // ==========================================================================
@@ -1441,6 +1325,8 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   function answerCondition(event) {
     if (!pageGuard(event)) return null;
     const { player, stepId } = event;
+    const dream = Dream.answerCondition(event);
+    if (dream !== null) return dream;
     if (NO_SPACE_CONDITIONS.has(stepId)) return player.getInventory().getFreeSlots() === 0;
     switch (stepId) {
       case "KxhOJ0":
@@ -1450,9 +1336,9 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       case "LzKm31":
         return held(player, SEAL_OF_PASSAGE);
       case "Vgk7Rd":
-        return held(player, EMERALD_LENS) && (held(player, LANTERN_FRAME) || held(player, EMERALD_LANTERN));
+        return held(player, EMERALD_LENS) && holdsFrame(player);
       case "t_H1vo":
-        return held(player, EMERALD_LANTERN) || held(player, EMERALD_LANTERN_LIT);
+        return holdsEmeraldLantern(player);
       case "_IbvpA":
         return !held(player, EMERALD_LENS);
       case "RXAabR":
@@ -1460,10 +1346,10 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       case "G7EcK0":
         return player.getInventory().getFreeSlots() > 0;
       case "FmtD0s":
-        return held(player, LANTERN_FRAME) || held(player, EMERALD_LANTERN);
+        return holdsFrame(player) || holdsEmeraldLantern(player);
       case "6rhuqK":
       case "Y3lkJM":
-        return !held(player, LANTERN_FRAME) && !held(player, EMERALD_LANTERN);
+        return !holdsFrame(player) && !holdsEmeraldLantern(player);
       case "uRl4W4":
         return held(player, EMERALD_LENS);
       case "whemhk": {
@@ -1486,7 +1372,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       case "DlGcHU":
         return player.getInventory().getFreeSlots() < 11;
       case "DP04RI":
-        return stageBetween(player, STAGE_KINDLING, STAGE_COMPLETE) && !held(player, LUNAR_STAFF);
+        return stageBetween(player, STAGE_KINDLING, STAGE_COMPLETE) && !owned(player, LUNAR_STAFF);
       case "Jivpuw":
         return (
           stageBetween(player, STAGE_KINDLING, STAGE_COMPLETE) &&
@@ -1517,13 +1403,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     if (SYMBOL_CONDITIONS.has(stepId)) {
       return symbolCount(player) === SYMBOL_CONDITIONS.get(stepId);
     }
-    if (CHALLENGE_CONDITIONS.has(stepId)) {
-      return challenges(player)[CHALLENGE_CONDITIONS.get(stepId)].done === true;
-    }
-    if (ALL_DONE_CONDITIONS.has(stepId)) return false;
-    if (EMOTE_CONDITIONS.includes(stepId)) {
-      return stepId === "eqgwkv" && challenges(player).emote.started === true;
-    }
     return null;
   }
 
@@ -1538,41 +1417,26 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     switch (option) {
       case "That's fine, I'm just going to Pirates' Cove.":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SAILED || !nearTile(npcLocation, RELLEKKA_DOCK, 12)) return;
-        player.moveTo(PIRATES_COVE_DOCKS);
+        ferry(player, "pirates-cove", PIRATES_COVE_DOCKS);
         return;
       case "Can you take me back to Rellekka?":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SAILED || !inShipBox(npcLocation) || !nearTile(npcLocation, PIRATES_COVE_DOCKS, 40)) return;
-        player.moveTo(RELLEKKA_DOCK);
+        ferry(player, "rellekka-lokar", RELLEKKA_DOCK);
         return;
       case "Arrr! Yar! Let's be on our way, yar!":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) !== STAGE_SEAL) return;
         if (!held(player, SEAL_OF_PASSAGE)) {
           reject(player, "Lokar will not sail without a Seal of Passage. Ask Brundt for a replacement.");
-          return;
         }
-        sailToPiratesCove(player);
+        // The crossing itself starts on Lokar's "I suppose that will have to do." (handleLine).
         return;
       case "Go now.":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SEAL || !held(player, SEAL_OF_PASSAGE)) return;
-        player.moveTo(PIRATES_COVE_DOCKS);
+        ferry(player, "pirates-cove", PIRATES_COVE_DOCKS);
         return;
       case "Perhaps it's the Navigator's fault?":
         if (!BENTLEY_IDS.has(npcId) || stageOf(player) !== STAGE_JACK_HINT) return;
         setStage(player, STAGE_NAVIGATOR);
-        return;
-      case "Ok, let's go!":
-        if (npcId !== ETHEREAL_PERCEPTIVE_ID || !inDream(player) || stageOf(player) < STAGE_DREAM) return;
-        markStarted(player, "tree");
-        return;
-      case "Suppose I may as well have a go.":
-        if (npcId !== ETHEREAL_MIMIC_ID || !inDream(player) || stageOf(player) < STAGE_DREAM) return;
-        markStarted(player, "emote");
-        return;
-      case "Of course. I'm ready.":
-        if (!ETHEREAL_BEING_IDS.has(npcId) || !inDream(player)) return;
-        if (stageOf(player) < STAGE_DREAM || stageOf(player) >= STAGE_FIGHT) return;
-        if (!allChallengesDone(player)) return;
-        startFinalFight(player);
         return;
       case "That seems like a fair deal.":
         if (npcId !== RIMAE_ID || !stageBetween(player, STAGE_STAFF_GIVEN, STAGE_KINDLING)) return;
@@ -1592,13 +1456,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
   }
 
-  function markStarted(player, key) {
-    const state = challenges(player);
-    if (state[key].done) return;
-    state[key] = { ...state[key], started: true };
-    setChallenges(player, state);
-  }
-
   function tanHides(player) {
     if (!stageBetween(player, STAGE_STAFF_GIVEN, STAGE_KINDLING)) return;
     const hides = player.getInventory().getAmount(SUQAH_HIDE);
@@ -1614,7 +1471,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     player.getInventory().deleteNumber(COINS, cost);
     player.getInventory().deleteNumber(SUQAH_HIDE, hides);
     player.getInventory().adds(SUQAH_LEATHER, hides);
-    player.sendMessage("Rimae tans your Suqah hides.");
   }
 
   function giveCape(player) {
@@ -1636,7 +1492,16 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     if (!pageGuard(event)) return;
     const { player, npc, npcId, stepId } = event;
     const npcLocation = npc?.getLocation?.();
-    if (event.kind === "message") return;
+    if (event.kind === "message") {
+      // Capture: the ring's box is a plain message box; the ring arrives when it is continued.
+      if (stepId === RING_FOUND_STEP && stageBetween(player, STAGE_STAFF_GIVEN, STAGE_KINDLING)) {
+        event.box = { statement: true };
+        event.after = () => {
+          if (!held(player, LUNAR_RING) && !oneiroGiven(player).ring && hasFreeSlots(player)) player.getInventory().adds(LUNAR_RING, 1);
+        };
+      }
+      return;
+    }
     switch (stepId) {
       // The canonical post-quest Lokar transcripts still offer the ordinary
       // Rellekka <-> Pirates' Cove boat trip. The transcript exports these as
@@ -1652,6 +1517,15 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SAILED || !inShipBox(npcLocation) || !nearTile(npcLocation, PIRATES_COVE_DOCKS, 40)) return;
         event.handled = true;
         ferry(player, "rellekka-lokar", RELLEKKA_DOCK);
+        return;
+      // The Oneiromancer's dream-stage talks continue into her lost-items checks (Wiki: a new vial and
+      // kindling after leaving the dream).
+      case "1gG1ox":
+      case "mmhSS4":
+      case "_IDJDQ":
+        if (!stageBetween(player, STAGE_DREAM, STAGE_DEFEATED)) return;
+        event.handled = true;
+        event.steps = variantSteps(ONEIROMANCER_LOST_ITEMS).slice(2);
         return;
       case "szE3tO":
         if (!BENTLEY_IDS.has(npcId) || stageOf(player) < STAGE_LUNAR_ISLE) return;
@@ -1686,8 +1560,8 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         giveLens(player);
         giveLanternFrame(player);
         if (
-          (held(player, EMERALD_LENS) || held(player, EMERALD_LANTERN) || held(player, EMERALD_LANTERN_LIT)) &&
-          (held(player, LANTERN_FRAME) || held(player, EMERALD_LANTERN) || held(player, EMERALD_LANTERN_LIT))
+          (held(player, EMERALD_LENS) || holdsEmeraldLantern(player)) &&
+          (holdsFrame(player) || holdsEmeraldLantern(player))
         ) {
           setStage(player, STAGE_SYMBOLS);
         }
@@ -1704,10 +1578,11 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         giveLanternFrame(player);
         return;
       case "LjKMYd":
-        if (stageOf(player) !== STAGE_SAILED) return;
+        // The galleon scene ran during the paused line before this step (handleLine); the stage is set there.
         event.handled = true;
-        setStage(player, STAGE_CIRCLED);
         return;
+      // The lectern's "(Player returns to Lunar Isle.)": the white fade already ran on the line before (Dream).
+      case "EJZ-fm":
       case "2BWxI9":
       case "2cuAAO":
       case "5X1hUh":
@@ -1715,38 +1590,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         event.handled = true;
         return;
       case "ML3CY4":
-        if (stageOf(player) !== STAGE_SYMBOLS_DONE) return;
-        if (!held(player, SEAL_OF_PASSAGE)) {
-          reject(player, "You need your Seal of Passage before you can land on Lunar Isle.");
-          return;
-        }
+        // As LjKMYd: the sail played during the paused line before this step.
         event.handled = true;
-        setStage(player, STAGE_LUNAR_ISLE);
-        ferry(player, "lunar-isle", LUNAR_ISLE_DOCKS);
-        ensureJack(player);
         return;
       case "coPu8b":
         event.handled = true;
         completeBrazierCeremony(player);
-        return;
-      case "EJZ-fm":
-        if (stageOf(player) < STAGE_DEFEATED) return;
-        event.handled = true;
-        leaveDream(player);
-        return;
-      case "YcUAR4":
-        if (!inDream(player) || stageOf(player) < STAGE_DREAM) return;
-        event.handled = true;
-        markChallenge(player, "race", true);
-        event.steps = variantSteps("visiting-the-dream-world-winning-the-race");
-        return;
-      case "N5TggJ":
-      case "MVfi59":
-      case "5yDZWh":
-      case "ryda55":
-      case "EZWPaK":
-      case "h8X6ps":
-        event.handled = true;
         return;
       default:
         break;
@@ -1769,6 +1618,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     const { player, npcId } = event;
     const text = String(event.text ?? "");
     const stage = stageOf(player);
+    const sail = sailForLine(player, npcId, text);
+    if (sail) {
+      event.pauseTicks = sail.pauseTicks;
+      event.after = sail.start;
+      return;
+    }
     if (BRUNDT_IDS.has(npcId)) {
       if (stage < STAGE_STARTED) return;
       if (text.startsWith("Then you had better take a replacement")) giveSeal(player);
@@ -1783,11 +1638,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       if (text.startsWith("You'll also need a special vial") || text.startsWith("You'll need 1 guam leaf")) {
         player.setAttribute(BABA_INTRO_ATTRIBUTE, true);
         giveLunarVial(player);
+        if (stage === STAGE_POTION_TASK) setStage(player, STAGE_VIAL_GIVEN);
       }
       return;
     }
     if (ONEIROMANCER_IDS.has(npcId)) {
-      if (text.startsWith("Well done, I'll take that for safe keeping.") && stage === STAGE_POTION_TASK) {
+      if (text.startsWith("Well done, I'll take that for safe keeping.") && stageBetween(player, STAGE_POTION_TASK, STAGE_POTION_GIVEN)) {
         if (!held(player, WAKING_SLEEP_VIAL)) return;
         player.getInventory().deleteNumber(WAKING_SLEEP_VIAL, 1);
         setStage(player, STAGE_POTION_GIVEN);
@@ -1799,11 +1655,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         setStage(player, STAGE_STAFF_GIVEN);
         return;
       }
-      if (text.startsWith("Now, I'm going to give you some magic kindling") && stage === STAGE_STAFF_GIVEN) {
-        finishClothesHandIn(player);
+      // Capture: everything comes back once the player's closing "Thanks!" is continued.
+      if (text === "Thanks!" && stage === STAGE_STAFF_GIVEN && givenCount(player) === 8) {
+        event.after = () => finishClothesHandIn(player);
         return;
       }
-      if (text.startsWith("Well done! You must be rewarded for this great deed.") && stage >= STAGE_AWAKE) {
+      if (text.startsWith("Well done! You must be rewarded for this great deed.") && stage >= STAGE_DEFEATED) {
         if (!held(player, SEAL_OF_PASSAGE)) {
           reject(player, "You need your Seal of Passage before the Oneiromancer can complete the ceremony.");
           return;
@@ -1813,18 +1670,15 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       }
       return;
     }
+    if (npcId === RIMAE_ID && text.includes("[number] gp")) {
+      event.text = text.replace("[number]", String(player.getInventory().getAmount(SUQAH_HIDE) * 100));
+      return;
+    }
     if (npcId === METEORA_ID && text.startsWith("Sure, yeah, gimmie it yo.")) {
       if (!stageBetween(player, STAGE_STAFF_GIVEN, STAGE_KINDLING)) return;
       if (!held(player, SPECIAL_TIARA) || held(player, LUNAR_AMULET)) return;
       player.getInventory().deleteNumber(SPECIAL_TIARA, 1);
       player.getInventory().adds(LUNAR_AMULET, 1);
-      return;
-    }
-    if (npcId === ETHEREAL_PERCEPTIVE_ID && text.startsWith("We ow you gonna chop dem troys?")) {
-      if (!inDream(player) || stage < STAGE_DREAM) return;
-      if (held(player, BRONZE_AXE) || hasAnyAxe(player)) return;
-      if (!hasFreeSlots(player)) return reject(player, "You need a free inventory space for the axe.");
-      player.getInventory().adds(BRONZE_AXE, 1);
       return;
     }
   }
@@ -1839,7 +1693,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   }
 
   function giveLens(player) {
-    if (held(player, EMERALD_LENS) || held(player, EMERALD_LANTERN) || held(player, EMERALD_LANTERN_LIT)) return;
+    if (held(player, EMERALD_LENS) || holdsEmeraldLantern(player)) return;
     if (!hasFreeSlots(player)) {
       reject(player, "You need a free inventory space for the emerald lens.");
       return;
@@ -1848,7 +1702,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   }
 
   function giveLanternFrame(player) {
-    if (held(player, LANTERN_FRAME) || held(player, EMERALD_LANTERN) || held(player, EMERALD_LANTERN_LIT)) return;
+    if (holdsFrame(player) || holdsEmeraldLantern(player)) return;
     if (!hasFreeSlots(player)) {
       reject(player, "You need a free inventory space for the lantern frame.");
       return;
@@ -1894,11 +1748,13 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     player.setAttribute(PENDING_SYMBOL_ATTRIBUTE, null);
     if (typeof key !== "string") return;
     const list = symbolList(player);
-    if (list.includes(key)) return;
+    const symbol = SYMBOL_LOCS.get(Number(key));
+    if (!symbol || list.includes(key)) return;
     list.push(key);
     setSymbolList(player, list);
     const count = Math.min(5, list.length);
-    player.getPacketSender().sendVarbit(SYMBOL_VARBITS[count - 1], 2);
+    player.getPacketSender().sendVarbit(symbol.varbit, 2).sendSound(RUB_SOUND, 1, 0);
+    player.performAnimation(new Animation(RUB_ANIMATION));
     setStage(player, STAGE_SYMBOLS + 2 * count);
   }
 
@@ -1938,9 +1794,14 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       player.getPacketSender().sendVarbit(entry.varbit, 1);
       return;
     }
+    // Wiki: soaked kindling used without the full Lunar equipment "will not work and will be lost".
+    if (stepId === "3o6J8_") {
+      if (held(player, SOAKED_KINDLING)) player.getInventory().deleteNumber(SOAKED_KINDLING, 1);
+      return;
+    }
     if (stepId === "DP04RI") {
       if (!stageBetween(player, STAGE_KINDLING, STAGE_COMPLETE)) return;
-      if (held(player, LUNAR_STAFF)) return;
+      if (owned(player, LUNAR_STAFF)) return;
       if (!hasFreeSlots(player)) return reject(player, "You need a free inventory space for the lunar staff.");
       player.getInventory().adds(LUNAR_STAFF, 1);
       return;
@@ -1959,10 +1820,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       player.getInventory().adds(WAKING_SLEEP_VIAL, 1);
       return;
     }
-    if (stepId === "eqgwkv") {
-      if (!inDream(player) || stageOf(player) < STAGE_DREAM) return;
-      markChallenge(player, "emote", true);
-    }
   }
 
   // ==========================================================================
@@ -1972,55 +1829,23 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
     const pair = new Set([usedItemId, usedWithItemId]);
-    const inLanternTask = stageBetween(player, STAGE_SUSPECT_BOY, STAGE_LUNAR_ISLE);
     const inPotionTask = stageOf(player) >= STAGE_POTION_TASK;
     const inClothesTask = stageBetween(player, STAGE_STAFF_GIVEN, STAGE_KINDLING);
     const inCeremony = stageBetween(player, STAGE_KINDLING, STAGE_COMPLETE);
 
-    if (inLanternTask && pair.has(EMERALD_LENS) && [...pair].some((id) => LANTERN_IDS.has(id) || id === EMERALD_LANTERN)) {
+    // Capture (rev 243): each herb into the vial is a game line, anim 363, synth 2608 and 84 Herblore XP; the
+    // tooth is ground with a spam line and its dust goes in silently. Either herb may go in first.
+    const herb = HERB_STEPS.find((step) => pair.has(step.herb) && pair.has(step.vial));
+    if (inPotionTask && herb) {
       event.handled = true;
-      if (!held(player, EMERALD_LENS)) return;
-      const lantern = [...pair].find((id) => LANTERN_IDS.has(id) || id === EMERALD_LANTERN);
-      if (lantern === undefined) return;
-      if (held(player, EMERALD_LANTERN) || held(player, EMERALD_LANTERN_LIT)) {
-        player.sendMessage("You already have an emerald lantern.");
-        return;
-      }
-      player.getInventory().deleteNumber(EMERALD_LENS, 1);
-      player.getInventory().deleteNumber(lantern, 1);
-      player.getInventory().adds(EMERALD_LANTERN, 1);
-      player.sendMessage("You fit the emerald lens to the lantern.");
-      return;
-    }
-
-    if (inLanternTask && pair.has(TINDERBOX) && (pair.has(EMERALD_LANTERN) || pair.has(EMERALD_LANTERN_LIT))) {
-      event.handled = true;
-      if (!held(player, EMERALD_LANTERN)) {
-        player.sendMessage("The emerald lantern is already lit.");
-        return;
-      }
-      player.getInventory().deleteNumber(EMERALD_LANTERN, 1);
-      player.getInventory().adds(EMERALD_LANTERN_LIT, 1);
-      player.sendMessage("You light the emerald lantern.");
-      return;
-    }
-
-    if (inPotionTask && pair.has(GUAM_LEAF) && pair.has(LUNAR_VIAL_WATER)) {
-      event.handled = true;
-      if (!held(player, GUAM_LEAF) || !held(player, LUNAR_VIAL_WATER)) return;
-      player.getInventory().deleteNumber(GUAM_LEAF, 1);
-      player.getInventory().deleteNumber(LUNAR_VIAL_WATER, 1);
-      player.getInventory().adds(GUAM_VIAL, 1);
-      player.sendMessage("You add the guam leaf to the vial.");
-      return;
-    }
-    if (inPotionTask && pair.has(MARRENTILL) && pair.has(GUAM_VIAL)) {
-      event.handled = true;
-      if (!held(player, MARRENTILL) || !held(player, GUAM_VIAL)) return;
-      player.getInventory().deleteNumber(MARRENTILL, 1);
-      player.getInventory().deleteNumber(GUAM_VIAL, 1);
-      player.getInventory().adds(GUAM_MARR_VIAL, 1);
-      player.sendMessage("You add the marrentill to the vial.");
+      if (!held(player, herb.herb) || !held(player, herb.vial)) return;
+      player.getInventory().deleteNumber(herb.herb, 1);
+      player.getInventory().deleteNumber(herb.vial, 1);
+      player.getInventory().adds(herb.result, 1);
+      player.sendMessage("You mix the herb into the vial.");
+      player.performAnimation(new Animation(MIX_ANIMATION));
+      player.getPacketSender().sendSound(MIX_SOUND, 1, 0);
+      player.getSkillManager().addExperiences(Skill.HERBLORE, HERB_XP);
       return;
     }
     if (inPotionTask && pair.has(PESTLE_AND_MORTAR) && pair.has(SUQAH_TOOTH)) {
@@ -2028,7 +1853,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       if (!held(player, SUQAH_TOOTH)) return;
       player.getInventory().deleteNumber(SUQAH_TOOTH, 1);
       player.getInventory().adds(GROUND_TOOTH, 1);
-      player.sendMessage("You grind the suqah tooth to dust.");
+      player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You grind the suqah tooth into dust.");
       return;
     }
     if (inPotionTask && pair.has(GROUND_TOOTH) && pair.has(GUAM_MARR_VIAL)) {
@@ -2037,7 +1862,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       player.getInventory().deleteNumber(GROUND_TOOTH, 1);
       player.getInventory().deleteNumber(GUAM_MARR_VIAL, 1);
       player.getInventory().adds(WAKING_SLEEP_VIAL, 1);
-      player.sendMessage("You add the ground tooth to the vial. The waking sleep potion is ready.");
       return;
     }
     if (inCeremony && pair.has(WAKING_SLEEP_VIAL) && pair.has(KINDLING)) {
@@ -2046,6 +1870,8 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       player.getInventory().deleteNumber(WAKING_SLEEP_VIAL, 1);
       player.getInventory().deleteNumber(KINDLING, 1);
       player.getInventory().adds(SOAKED_KINDLING, 1);
+      // Capture: the emptied vial comes back.
+      player.getInventory().adds(LUNAR_VIAL_EMPTY, 1);
       player.sendMessage("You soak the kindling with the potion.");
       return;
     }
@@ -2056,6 +1882,11 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
   }
 
+  /**
+   * Capture (needle on suqah leather): "Which item would you like to make?" with the four pieces and Cancel;
+   * the piece, its game line and its Crafting XP a tick after the pick, anim 1249, one leather each, and the
+   * thread used as for any leather (Leather.Crafting's reel count).
+   */
   function openLeatherMenu(player) {
     if (!stageBetween(player, STAGE_STAFF_GIVEN, STAGE_KINDLING)) {
       player.sendMessage("You are not ready to make lunar clothing yet.");
@@ -2065,31 +1896,22 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       player.sendMessage("You need a needle and thread to craft lunar clothing.");
       return;
     }
-    if (player.getInventory().getFreeSlots() === 0) {
-      player.sendMessage("You need a free inventory space to craft lunar clothing.");
-      return;
-    }
-    const make = (itemId) => () => {
-      if (!held(player, SUQAH_LEATHER)) {
-        player.sendMessage("You need more suqah leather.");
-        return;
-      }
-      player.getInventory().deleteNumber(SUQAH_LEATHER, 1);
-      player.getInventory().adds(itemId, 1);
-      player.sendMessage(`You craft a ${itemName(itemId)}.`);
+    const make = (piece) => () => {
+      if (!held(player, SUQAH_LEATHER) || !held(player, NEEDLE) || !held(player, THREAD)) return;
+      player.performAnimation(new Animation(SEW_ANIMATION));
+      Scenes.later(player, 1, () => {
+        if (!held(player, SUQAH_LEATHER) || !held(player, THREAD)) return;
+        player.getInventory().deleteNumber(SUQAH_LEATHER, 1);
+        player.getInventory().adds(piece.item, 1);
+        player.sendMessage(piece.message);
+        player.getSkillManager().addExperiences(Skill.CRAFTING, piece.xp);
+        api.emitCustomEvent("crafting:use-thread", { player, needleId: NEEDLE });
+      });
     };
-    api.sendMultiChatboxPrompt(
-      player,
-      "What would you like to make?",
-      "Lunar torso",
-      make(LUNAR_TORSO),
-      "Lunar legs",
-      make(LUNAR_LEGS),
-      "Lunar gloves",
-      make(LUNAR_GLOVES),
-      "Lunar boots",
-      make(LUNAR_BOOTS)
-    );
+    const [torso, trousers, gloves, boots] = LEATHER_PIECES;
+    api.sendMultiChatboxPrompt(player, "Which item would you like to make?",
+      "Lunar Torso", make(torso), "Lunar Trousers", make(trousers), "Lunar Gloves", make(gloves), "Lunar Boots", make(boots),
+      "Cancel", () => {});
   }
 
   /**
@@ -2106,10 +1928,18 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       return reject(player, "The brazier is already lit.");
     }
     if (!held(player, TINDERBOX)) return reject(player, "You need a tinderbox to light the brazier.");
-    player.setAttribute(BRAZIER_ATTRIBUTE, true);
-    player.getPacketSender().sendVarbit(VARBIT_BRAZIER_LIT, 1);
-    player.sendMessage("You light the ceremonial brazier.");
+    // Capture: no animation or message and the tinderbox stays; a tick later the brazier lights with sounds 2597 and 2596.
+    Scenes.later(player, 1, () => {
+      player.setAttribute(BRAZIER_ATTRIBUTE, true);
+      player.getPacketSender().sendVarbit(VARBIT_BRAZIER_LIT, 1).sendSound(BRAZIER_FLINT_SOUND, 1, 0).sendSound(BRAZIER_LIT_SOUND, 1, 15);
+    });
     return true;
+  }
+
+  /** The lectern's return, or a logout in the dream, leaves the brazier out (capture: lunar_brazier_lit 1 -> 0). */
+  function extinguishBrazier(player) {
+    player.setAttribute(BRAZIER_ATTRIBUTE, false);
+    player.getPacketSender().sendVarbit(VARBIT_BRAZIER_LIT, 0);
   }
 
   function completeBrazierCeremony(player) {
@@ -2120,7 +1950,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
     if (!held(player, SOAKED_KINDLING)) return reject(player, "You need the soaked kindling.");
     player.getInventory().deleteNumber(SOAKED_KINDLING, 1);
-    enterDream(player);
+    Dream.enter(player);
     return true;
   }
 
@@ -2195,8 +2025,11 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     // The variant holds both outcomes as conditions; play the one matching the inventory. With no space the
     // Wiki's "something in the dirt, but you have no space to hold it" box shows and no ring is given.
     const outcome = (steps) => steps.find((step) => step.type === "condition" && /has no inventory space/i.test(step.text) === !hasSpace)?.steps;
+    // Capture (dig at 2078,3863): the spade's anim 830 and synth 1470 with the box.
+    player.getMovementQueue().reset();
+    player.performAnimation(new Animation(DIG_ANIMATION));
+    player.getPacketSender().sendSound(DIG_SOUND, 1, 0);
     startTranscript(api, player, SELENE_ID, PAGE, "obtaining-the-lunar-clothing-digging-up-the-lunar-ring", outcome);
-    if (hasSpace) player.getInventory().adds(LUNAR_RING, 1);
   }
 
   /** Wiki (Lunar Diplomacy): dig with a spade on the blue flowers at the south-west of the island. */
@@ -2204,7 +2037,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     const { player } = event;
     if (event.itemId !== SPADE) return false;
     if (String(event.option ?? "").toLowerCase() !== "dig") return false;
-    if (!nearTile(event.location ?? player.getLocation(), RING_TILE, 2)) return false;
+    if (!nearTile(event.location ?? player.getLocation(), RING_TILE, 1)) return false;
     event.handled = true;
     return digUpRing(player);
   }
@@ -2226,7 +2059,10 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       if (!held(player, LUNAR_VIAL_EMPTY)) return false;
       player.getInventory().deleteNumber(LUNAR_VIAL_EMPTY, 1);
       player.getInventory().adds(LUNAR_VIAL_WATER, 1);
-      player.sendMessage("You fill the vial with water.");
+      // Capture (sink 16705): a spam line, anim 9401 and synth 2609 in the click tick. The water source's
+      // fill was not captured and is played the same way (Ours).
+      player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You fill the vial from the sink.").sendSound(FILL_SOUND, 1, 0);
+      player.performAnimation(new Animation(FILL_ANIMATION));
       return;
     }
 
@@ -2248,17 +2084,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       ObjectDefinition.forId(objectId)?.getName?.() === "Anvil"
     ) {
       event.handled = true;
-      if (!held(player, LUNAR_BAR)) return false;
-      if (!held(player, HAMMER)) {
-        return reject(player, "You need a hammer to work the lunar bar.");
-      }
-      if (!hasFreeSlots(player)) {
-        return reject(player, "You need a free inventory space for the helm.");
-      }
-      player.getInventory().deleteNumber(LUNAR_BAR, 1);
-      player.getInventory().adds(LUNAR_HELM, 1);
-      player.sendMessage("You hammer the lunar bar into a helm.");
-      return;
+      return smithLunarHelm(player);
     }
 
     if (itemId === DRAMEN_STAFF || [LUNAR_STAFF_PT1, LUNAR_STAFF_PT2, LUNAR_STAFF_PT3].includes(itemId)) {
@@ -2266,8 +2092,18 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       const next = altarStaffResult(objectId, itemId);
       if (!next) return false;
       event.handled = true;
-      player.getInventory().deleteNumber(itemId, 1);
-      player.getInventory().adds(next, 1);
+      // Capture: anim 4406 and synth 98 on the use, the staff and its game line two ticks later; no XP.
+      player.getMovementQueue().reset();
+      player.performAnimation(new Animation(STAFF_ANIMATION));
+      player.getPacketSender().sendSound(STAFF_SOUND, 1, 0);
+      Scenes.later(player, STAFF_TICKS, () => {
+        if (!held(player, itemId)) return;
+        player.getInventory().deleteNumber(itemId, 1);
+        player.getInventory().adds(next, 1);
+        player.sendMessage(next === LUNAR_STAFF
+          ? "Your staff changed its properties.<br>You now have the Lunar staff!"
+          : "Your staff changed its properties.");
+      });
       return;
     }
 
@@ -2287,14 +2123,74 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       }
     }
 
-    if (itemId === EMERALD_LANTERN_LIT && SYMBOL_OBJECT_IDS.has(objectId) && inShipBox(event.location)) {
+    if (itemId === EMERALD_LANTERN_LIT && SYMBOL_LOCS.has(event.objectId)) {
       if (stageOf(player) < STAGE_SYMBOLS || stageOf(player) >= STAGE_LUNAR_ISLE) return;
-      const key = `${objectId}@${event.location.x},${event.location.y}`;
-      if (symbolList(player).includes(key)) return;
+      // A rubbed-out symbol is plain scenery again; the Wiki has no line for it ("unavailable").
+      if (symbolList(player).includes(String(event.objectId))) return;
       event.handled = true;
-      player.setAttribute(PENDING_SYMBOL_ATTRIBUTE, key);
-      startTranscript(api, player, NpcIdentifiers.CABIN_BOY, PAGE, "pirates-cove-using-the-emerald-lantern-on-the-ship-s-scenery-if-the-scenery-has-a-symbol");
+      inspectSymbol(player, event.objectId);
     }
+  }
+
+  /** The lit lantern on a symbol loc: the capture's inspect, a brief glimpse of the symbol, then the menu. */
+  function inspectSymbol(player, objectId) {
+    const symbol = SYMBOL_LOCS.get(objectId);
+    const sender = player.getPacketSender();
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.later(player, 1, () => player.performAnimation(new Animation(symbol.animation)));
+    Scenes.later(player, SYMBOL_SHOW_TICKS, () => sender.sendVarbit(symbol.varbit, 1));
+    Scenes.later(player, SYMBOL_FOUND_TICKS, () => {
+      sender.sendVarbit(symbol.varbit, 0);
+      player.getMovementQueue().setBlockMovement(false);
+      player.setAttribute(PENDING_SYMBOL_ATTRIBUTE, String(objectId));
+      // The variant opens with the Wiki's stage direction for the glimpse already played.
+      startTranscript(api, player, NpcIdentifiers.CABIN_BOY, PAGE,
+        "pirates-cove-using-the-emerald-lantern-on-the-ship-s-scenery-if-the-scenery-has-a-symbol",
+        (steps) => steps.filter((step) => step.id !== "7CiwxU"));
+    });
+  }
+
+  /**
+   * Saves from before the five symbol locs were used hold keys such as "16938@2227,3785": each still
+   * counts, so it is given one of the symbols the player has not rubbed yet.
+   */
+  function normaliseSymbols(player) {
+    const list = symbolList(player);
+    if (list.every((key) => SYMBOL_LOCS.has(Number(key)))) return;
+    const kept = list.filter((key) => SYMBOL_LOCS.has(Number(key)));
+    const free = [...SYMBOL_LOCS.keys()].map(String).filter((key) => !kept.includes(key));
+    const legacy = list.length - kept.length;
+    setSymbolList(player, [...kept, ...free.slice(0, legacy)]);
+  }
+
+  /**
+   * Capture (Smith on anvil 2097 with a lunar bar): "Would you like to make a Lunar helm?" Yes./No.; on Yes
+   * anim 898 and synth 2721, then the helm, its line and 25 Smithing XP two ticks later.
+   */
+  function smithLunarHelm(player) {
+    if (!held(player, LUNAR_BAR)) return false;
+    if (!held(player, HAMMER)) return reject(player, "You need a hammer to work the lunar bar.");
+    api.sendMultiChatboxPrompt(player, "Would you like to make a Lunar helm?", "Yes.", () => {
+      if (!held(player, LUNAR_BAR) || !held(player, HAMMER)) return;
+      player.performAnimation(new Animation(ANVIL_ANIMATION));
+      player.getPacketSender().sendSound(ANVIL_SOUND, 1, 0);
+      Scenes.later(player, ANVIL_TICKS, () => {
+        if (!held(player, LUNAR_BAR)) return;
+        player.getInventory().deleteNumber(LUNAR_BAR, 1);
+        player.getInventory().adds(LUNAR_HELM, 1);
+        player.sendMessage("You hammer the Lunar bar and make a Lunar Helm.");
+        player.getSkillManager().addExperiences(Skill.SMITHING, LUNAR_HELM_XP);
+      });
+    }, "No.", () => {});
+    return true;
+  }
+
+  /** Smith on an anvil while the quest still wants the helm (the capture's click, anvil 2097). */
+  function handleAnvilSmith(request) {
+    const { player } = request;
+    if (request.handled || !stageBetween(player, STAGE_STAFF_GIVEN, STAGE_KINDLING) || !held(player, LUNAR_BAR)) return;
+    request.handled = true;
+    smithLunarHelm(player);
   }
 
   function altarStaffResult(objectId, itemId) {
@@ -2322,17 +2218,18 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       player.sendMessage("You need a free inventory space for the lunar ore.");
       return true;
     }
-    player.getInventory().adds(LUNAR_ORE, 1);
-    player.sendMessage("You mine some lunar ore.");
-    return true;
-  }
-
-  function readMyLife(event) {
-    const { player } = event;
-    if (event.objectId !== MY_LIFE) return false;
-    if (!inDream(player) || stageOf(player) < STAGE_DEFEATED) return false;
-    event.handled = true;
-    startTranscript(api, player, NpcIdentifiers.ETHEREAL_BEING, PAGE, "visiting-the-dream-world-reading-my-life");
+    // Capture (15251 at 2321,10343): one ore a click, never failing, no XP. The swing line and the pick's
+    // swing on the handled tick, the ore and its line three ticks later.
+    const pickaxe = findBestPickaxe(player);
+    player.getMovementQueue().reset();
+    player.sendMessage("You swing your pick at the rock.");
+    if (pickaxe?.animation) player.performAnimation(pickaxe.animation);
+    Scenes.later(player, ORE_TICKS, () => {
+      player.performAnimation(new Animation(-1));
+      if (!hasFreeSlots(player)) return;
+      player.getInventory().adds(LUNAR_ORE, 1);
+      player.sendMessage("You manage to mine some Lunar ore.");
+    });
     return true;
   }
 
@@ -2394,41 +2291,11 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     return null;
   }
 
-  /** Spring platforms ferry between the centre island and a challenge island, and back. */
-  function stepDreamPlatform(event) {
-    const { player } = event;
-    if (!DREAM_PLATFORM_IDS.has(event.objectId)) return false;
-    if (!inDream(player)) return false;
-    event.handled = true;
-    const px = coordX(event.location);
-    const py = coordY(event.location);
-    const link =
-      DREAM_PLATFORM_LINKS.find((entry) => entry.x === px && entry.y === py) ??
-      DREAM_PLATFORM_LINKS.reduce((best, entry) =>
-        Math.hypot(entry.x - px, entry.y - py) < Math.hypot(best.x - px, best.y - py) ? entry : best
-      );
-    const here = { x: coordX(player.getLocation()), y: coordY(player.getLocation()) };
-    const atCentre =
-      Math.hypot(here.x - DREAM_CENTRE.x, here.y - DREAM_CENTRE.y) <= Math.hypot(here.x - link.tx, here.y - link.ty);
-    player.moveTo(
-      new Location(atCentre ? link.tx : DREAM_CENTRE.x, atCentre ? link.ty : DREAM_CENTRE.y, DREAM_ENTRY.getZ())
-    );
-    return true;
-  }
-
   function handleNpcDeath(event) {
     const npcId = event.npcId ?? event.npc?.getId?.();
     // Suqah loot is rolled by NpcDrops.plugin.js. Their deaths never advance the
     // quest stage on their own; the tooth, hides and tiara are the objectives.
     if (SUQAH_IDS.has(npcId)) return;
-    if (!ME_IDS.has(npcId)) return;
-    const player = event.killer?.isPlayer?.() ? event.killer : null;
-    if (!player) return;
-    const tracked = bossNpcs.get(player);
-    if (tracked && event.npc && tracked !== event.npc) return;
-    bossNpcs.delete(player);
-    if (stageOf(player) !== STAGE_FIGHT) return;
-    setStage(player, STAGE_DEFEATED);
   }
 
   /**
@@ -2454,95 +2321,142 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   // Dream World
   // ==========================================================================
 
+  /**
+   * Capture (rev 243, ticks 396-405): on the continue of Lokar's "I suppose that will have to do." the
+   * screen fades out, the player is at Pirates' Cove three ticks later (stage 30), it fades back in at +6
+   * and Lokar's "Here we are at the Pirates' Cove!" opens at +9: Ferries' own "pirates-cove" fade trip.
+   */
   function sailToPiratesCove(player) {
     if (stageOf(player) !== STAGE_SEAL || !held(player, SEAL_OF_PASSAGE)) return;
-    setStage(player, STAGE_SAILED);
-    player.moveTo(PIRATES_COVE_DOCKS);
-    ensureJack(player);
-  }
-
-  function enterDream(player) {
-    if (!stageBetween(player, STAGE_KINDLING, STAGE_COMPLETE)) return;
-    setStage(player, STAGE_DREAM);
-    player.moveTo(DREAM_ENTRY);
-    spawnDreamNpcs(player);
-  }
-
-  function leaveDream(player) {
-    if (stageOf(player) < STAGE_DEFEATED) return;
-    player.moveTo(DREAM_EXIT);
-    if (stageOf(player) === STAGE_DEFEATED) setStage(player, STAGE_AWAKE);
-    removeDreamNpcs(player);
-  }
-
-  function spawnDreamNpcs(player) {
-    removeDreamNpcs(player);
-    const npcs = [];
-    for (const spawn of DREAM_NPC_SPAWNS) {
-      const npc = api.spawnNpc({
-        id: spawn.id,
-        x: spawn.x,
-        y: spawn.y,
-        z: DREAM_ENTRY.getZ(),
-        wanderRadius: 0,
-        owner: player,
-        ownerOnly: true,
-      });
-      if (npc) npcs.push(npc);
-    }
-    dreamNpcs.set(player, npcs);
-  }
-
-  function removeDreamNpcs(player) {
-    const npcs = dreamNpcs.get(player) ?? [];
-    for (const npc of npcs) api.removeNpc(npc);
-    dreamNpcs.delete(player);
-    removeBoss(player);
-  }
-
-  function removeBoss(player) {
-    const npc = bossNpcs.get(player);
-    if (npc) {
-      api.removeNpc(npc);
-      bossNpcs.delete(player);
-    }
-  }
-
-  function startFinalFight(player) {
-    const stage = stageOf(player);
-    if (!inDream(player) || stage < STAGE_DREAM || stage > STAGE_FIGHT) return;
-    if (stage < STAGE_FIGHT) {
-      if (!allChallengesDone(player)) return;
-      setStage(player, STAGE_FIGHT);
-    }
-    // Stage 165 also enters here from login reconciliation: the saved fight is
-    // restored even though the readiness dialogue may no longer be available.
-    removeBoss(player);
-    const npc = api.spawnNpc({
-      id: NpcIdentifiers.ME,
-      x: ME_TILE.x,
-      y: ME_TILE.y,
-      z: DREAM_ENTRY.getZ(),
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
+    ferry(player, "pirates-cove", PIRATES_COVE_DOCKS);
+    Scenes.later(player, LOKAR_TELEPORT_TICKS, () => {
+      if (stageOf(player) !== STAGE_SEAL) return;
+      setStage(player, STAGE_SAILED);
+      ensureJack(player);
     });
-    if (npc) bossNpcs.set(player, npc);
   }
 
-  function reconcileDreamNpcs(player) {
-    const world = api.getWorld();
-    if (world?.getNpcs) {
-      for (const npc of (world.getNpcsOwnedBy?.(player) ?? world.getNpcs())) {
-        if (npc?.getOwner?.() === player && DREAM_SPAWN_IDS.has(npc.getId?.())) api.removeNpc(npc);
-      }
+  /**
+   * Captain Bentley's sails (capture ticks 607-619, 2140-2152): a tick after the line before the
+   * Wiki's "cutscene" step is continued, quest_lunar_galleon (431) opens over the deck with its ship
+   * playing 4403 (round the island) or 4404 (on to Lunar Isle), song 147 and jingle 171; seven ticks on
+   * the area's song comes back; eleven ticks after it opened the galleon closes and the conversation
+   * carries on, on Lunar Isle for the second. The Lunar Isle trip sets stage 125 as the galleon opens,
+   * the circle stage 40 as it closes.
+   */
+  function galleonScene(player, { animation, onOpen, onClose }) {
+    const sender = player.getPacketSender();
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.later(player, 1, () => {
+      sender.sendInterfaceAnimation(CacheDefinitions.getComponentId(GALLEON_SHIP_COMPONENT), animation)
+        .sendInterfaceScript(MAIN_MODAL_OPEN_SCRIPT, GALLEON_BACKGROUND)
+        .sendInterface(CacheDefinitions.getInterfaceId(GALLEON_INTERFACE))
+        .sendSong(SEA_SONG).sendJingle(SEA_JINGLE, 0);
+      onOpen?.();
+    });
+    Scenes.later(player, 1 + GALLEON_SONG_BACK_TICKS, () => restoreAreaSong(player));
+    Scenes.later(player, GALLEON_PAUSE_TICKS, () => {
+      sender.sendInterfaceRemoval().sendInterfaceScript(MAIN_MODAL_OPEN_SCRIPT, NO_MODAL_BACKGROUND);
+      player.getMovementQueue().setBlockMovement(false);
+      onClose?.();
+    });
+  }
+
+  function restoreAreaSong(player) {
+    const at = player.getLocation();
+    const track = Music.areaTrackAt(at.getX(), at.getY(), at.getZ());
+    if (track !== undefined) player.getPacketSender().sendSong(track);
+  }
+
+  // ==========================================================================
+  // Town-entry cutscene
+  // ==========================================================================
+
+  /**
+   * Capture (rev 243, ticks 2184-2248): at stage 125, walking into the town at 2111,3915 plays the camera
+   * tour of the Moonclan town once. T: song 147 and jingle 119, the screen fades to black, the side tabs
+   * close and the minimap goes; the camera's eight moves follow (rates 100, then 5) and the screen fades
+   * back in at +6 and +61. At +64 the stage is 130, the player stands at 2109,3915 and says "Here goes
+   * nothing!" over their head (the recording's line; the transcript has none). A logout before then keeps
+   * stage 125, so the tour plays again.
+   */
+  const TOWN_TRIGGER = new Boundary(2109, 2113, 3913, 3917, 0);
+  const TOWN_ENTRY_END = new Location(2109, 3915, 0);
+  const TOWN_JINGLE = 119;
+  const TOWN_FAST = { rate: 100, rate2: 100 };
+  const TOWN_SLOW = { rate: 5, rate2: 5 };
+  const TOWN_SHOTS = [
+    [3, [2116, 3915, 600], [2110, 3915, 150], TOWN_FAST],
+    [9, [2111, 3915, 1225], [2103, 3923, 425], TOWN_SLOW],
+    [13, [2111, 3931, 1225], [2103, 3923, 425], TOWN_SLOW],
+    [39, [2111, 3931, 1225], [2107, 3899, 425], TOWN_SLOW],
+    [42, [2097, 3892, 1225], [2110, 3915, 150], TOWN_SLOW],
+    [45, [2116, 3915, 1225], [2110, 3915, 150], TOWN_SLOW],
+  ];
+  const townTours = new WeakSet();
+
+  function playTownEntry(player) {
+    if (stageOf(player) !== STAGE_LUNAR_ISLE || townTours.has(player)) return;
+    townTours.add(player);
+    const sender = player.getPacketSender();
+    sender.sendSong(SEA_SONG).sendJingle(TOWN_JINGLE, 0);
+    Scenes.fade(player, true);
+    Scenes.controls(player, true, true);
+    Scenes.hideTabs(player);
+    for (const [ticks, move, look, rates] of TOWN_SHOTS) Scenes.later(player, ticks, () => Scenes.camera(player, move, look, rates));
+    Scenes.later(player, 6, () => Scenes.fade(player, false));
+    Scenes.later(player, 55, () => Scenes.fade(player, true));
+    Scenes.later(player, 58, () => sender.sendCameraReset());
+    Scenes.later(player, 61, () => Scenes.fade(player, false));
+    Scenes.later(player, 64, () => {
+      townTours.delete(player);
+      if (stageOf(player) === STAGE_LUNAR_ISLE) setStage(player, STAGE_TOWN);
+      player.moveTo(TOWN_ENTRY_END);
+      Scenes.restoreTabs(player);
+      Scenes.controls(player, false);
+      sender.sendCameraReset();
+      restoreAreaSong(player);
+      player.forceChat("Here goes nothing!");
+    });
+  }
+
+  class TownEntryArea extends api.core.Area {
+    postEnter(mobile) { if (mobile.isPlayer()) playTownEntry(mobile.getAsPlayer()); }
+    process(mobile) { if (mobile.isPlayer()) playTownEntry(mobile.getAsPlayer()); }
+  }
+
+  /** The line whose continue starts a sail; null when it is not one, or the sail cannot go now. */
+  function sailForLine(player, npcId, text) {
+    const stage = stageOf(player);
+    if (LOKAR_IDS.has(npcId) && text === "I suppose that will have to do." && stage === STAGE_SEAL && held(player, SEAL_OF_PASSAGE)) {
+      return { pauseTicks: LOKAR_PAUSE_TICKS, start: () => sailToPiratesCove(player) };
     }
-    dreamNpcs.delete(player);
-    bossNpcs.delete(player);
-    if (!inDream(player)) return;
-    if (stageOf(player) < STAGE_DREAM) return;
-    spawnDreamNpcs(player);
-    if (stageOf(player) === STAGE_FIGHT) startFinalFight(player);
+    if (!BENTLEY_IDS.has(npcId)) return null;
+    const circle = CIRCLE_SAIL_LINES.has(text) && stage >= STAGE_SAILED && stage < STAGE_SYMBOLS_DONE;
+    if (circle) {
+      return {
+        pauseTicks: GALLEON_PAUSE_TICKS,
+        start: () => galleonScene(player, {
+          animation: CIRCLE_SAIL_ANIMATION,
+          onClose: () => { if (stageOf(player) === STAGE_SAILED) setStage(player, STAGE_CIRCLED); },
+        }),
+      };
+    }
+    if (text === "Very well. It's off we go!" && stage === STAGE_SYMBOLS_DONE) {
+      if (!held(player, SEAL_OF_PASSAGE)) {
+        reject(player, "You need your Seal of Passage before you can land on Lunar Isle.");
+        return null;
+      }
+      return {
+        pauseTicks: GALLEON_PAUSE_TICKS,
+        start: () => galleonScene(player, {
+          animation: LUNAR_SAIL_ANIMATION,
+          onOpen: () => setStage(player, STAGE_LUNAR_ISLE),
+          onClose: () => { player.moveTo(LUNAR_ISLE_LANDING); ensureJack(player); },
+        }),
+      };
+    }
+    return null;
   }
 
   /**
@@ -2610,9 +2524,28 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   // Login / reset
   // ==========================================================================
 
+  /**
+   * Saves made before the live stage values were used keep their old numbers
+   * (130 potion task ... 175 awake). Map them once; later logins leave the
+   * live values alone.
+   */
+  function migrateStageScheme(player) {
+    if ((player.getAttribute(STAGE_SCHEME_ATTRIBUTE) | 0) === 1) return;
+    const stage = stageOf(player);
+    let next = OLD_STAGE_MAP.get(stage);
+    if (stage === 130 && (player.getAttribute(BABA_INTRO_ATTRIBUTE) === true || hasLunarVial(player))) next = STAGE_VIAL_GIVEN;
+    if (stage === 160 && player.getAttribute(BEING_INTRO_ATTRIBUTE) === true) next = STAGE_BEING;
+    if (next !== undefined) quest.setStage(player, next);
+    player.setAttribute(STAGE_SCHEME_ATTRIBUTE, 1);
+  }
+
   function handleLogin({ player }) {
+    migrateStageScheme(player);
+    normaliseSymbols(player);
     syncVarbits(player);
-    reconcileDreamNpcs(player);
+    Dream.handleLogin(player);
+    // A save from inside the old real-map Dream World wakes on Lunar Isle.
+    if (inDreamCoords(player) && !inDream(player) && stageBetween(player, STAGE_DREAM, STAGE_COMPLETE)) player.moveTo(DREAM_EXIT);
     ensureJack(player);
     pinShipCrew();
   }
@@ -2627,6 +2560,8 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       resetQuestState(event.player);
       return;
     }
+    // Capture: completing the quest clears the Dream World's varps.
+    if ((event.stage | 0) >= STAGE_COMPLETE) Dream.clearVars(event.player);
     syncVarbits(event.player);
     ensureJack(event.player);
   }
@@ -2647,9 +2582,9 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     ]) {
       player.setAttribute(attribute, null);
     }
-    removeDreamNpcs(player);
+    Dream.reset(player);
     removeOwnedJack(player);
-    if (inDream(player)) player.moveTo(DREAM_EXIT);
+    if (inDreamCoords(player)) player.moveTo(DREAM_EXIT);
     syncVarbits(player);
   }
 
@@ -2672,6 +2607,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   ]) {
     api.persistAttribute(attribute);
   }
+  api.persistAttribute(STAGE_SCHEME_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
     combatNpcIds: () => [NpcIdentifiers.ME],
@@ -2708,11 +2644,10 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   api.onObjectRoute(routeShipStairs);
   api.onItemOnItem(handleItemOnItem, { noted: false });
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  api.onCustomEvent("smithing:anvil-smith", handleAnvilSmith);
   api.onItemAction("Spade", { Dig: digForRing });
   api.onObjectInteraction("Stalagmite", { Mine: mineStalagmite });
   api.onObjectInteraction("Stalagmites", { Mine: mineStalagmite });
-  api.onObjectInteraction("My life", { Read: readMyLife });
-  api.onObjectInteraction("Platform", { "Step-on": stepDreamPlatform });
   api.onObjectInteraction(handleAstralAltar);
   api.onObjectInteraction("Altar", { "Craft-rune": handleAstralAltar, Pray: handleAstralAltar, "Pray-at": handleAstralAltar });
   api.onObjectInteraction(handleCeremonialBrazier);
@@ -2721,6 +2656,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   api.onCustomEvent("npc-drops:quest-item", handleQuestItemDrop);
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
+  api.registerArea(new TownEntryArea([TOWN_TRIGGER]));
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
 

@@ -172,31 +172,21 @@ test("an NPC with somewhere to go raises its flag again each tick; one standing 
   assert.equal(stopped(mover, 0, 0), true);
 });
 
-test("the full flag stops players, and every NPC whatever else it passes", (t) => {
-  const barricade = npcAt(t, 1, 0, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
+test("the full flag stops players and ordinary NPCs, not an NPC outside entity collision", (t) => {
+  npcAt(t, 1, 0, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
   const player = playerAt(t, 0, 1);
   const ordinary = npcAt(t, 0, 0);
-  const excluded = npcAt(t, 0, -1, { flags: [NPC.WALK_THROUGH_ENTITIES_FLAG] });
+  const pet = npcAt(t, 0, -1);
+  pet.setPet(true);
+  const excluded = npcAt(t, -1, 0, { flags: [NPC.WALK_THROUGH_ENTITIES_FLAG] });
   assert.equal(stopped(ordinary, 1, 0), true);
-  assert.equal(stopped(excluded, 1, 0), true, "Wiki Brawler: its impassibility also affects other monsters");
+  assert.equal(stopped(pet, 1, 0), true);
+  assert.equal(stopped(excluded, 1, 0), false, "a ravager walks onto a brawler");
   assert.equal(player.getMovementQueue().isDynamicallyOccupied(at(1, 0), player.getLocation()), true);
   // A player crossing lowers the NPC flag, never the full one.
   player.setLocation(at(1, 0));
   player.setLocation(at(2, 0));
   assert.equal(stopped(ordinary, 1, 0), true);
-  // Its own flag does not hold a full-flag NPC that is itself outside entity collision for a while.
-  barricade.setFlag(NPC.WALK_THROUGH_ENTITIES_FLAG);
-  assert.equal(stopped(barricade, 2, 0), false);
-});
-
-test("a large NPC outside entity collision reads the full flag only on the tiles its step enters", (t) => {
-  const large = npcAt(t, 0, 0, { id: NpcIdentifiers.GENERAL_GRAARDOR });
-  assert.equal(large.getSize(), 4);
-  npcAt(t, 1, 1, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
-  npcAt(t, 4, 4, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
-  assert.equal(stopped(large, 1, 0), false, "what stands under its own footprint does not stop it");
-  assert.equal(stopped(large, 0, 1), false, "the north row it enters stops at x+3");
-  assert.equal(stopped(large, 1, 1), true, "the diagonal's corner holds a full-flag NPC");
 });
 
 test("npc-combat-defs.json blockWalk: the God Wars generals and their minions are outside the NPC flag", (t) => {

@@ -816,10 +816,8 @@ export class MovementQueue {
             const npc = this.character as NPC;
             // Only the tiles the step enters: a large NPC's next footprint overlaps its current one,
             // and whatever stands under that overlap doesn't stop it (World.coversTile, issue 6116).
-            // The full flag stops every NPC, whatever else it passes (docs/entity-collision.md).
-            if (npc.canWalkThroughNPCs()
-                ? World.isPlayerBlockingNpcOnTile(next, size, privateArea, npc, source)
-                : World.isNpcOccupyingTile(next, npc, size, privateArea, true, source)) {
+            // An NPC outside entity collision reads neither the NPC flag nor the full one.
+            if (!npc.canWalkThroughNPCs() && World.isNpcOccupyingTile(next, npc, size, privateArea, true, source)) {
                 return true;
             }
             if (npc.canWalkThroughPlayers()) return false;

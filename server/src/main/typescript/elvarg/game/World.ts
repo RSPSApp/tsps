@@ -586,20 +586,15 @@ export class World {
     public static isPlayerBlockingNpcOnTile(
         location: Location | null | undefined,
         size = 1,
-        privateArea?: any,
-        /** A stepping NPC, which its own full flag does not stop. */
-        ignoredNpc: NPC | null = null,
-        /** A step's source: tiles its footprint already covers are skipped (World.coversTile). */
-        from: Location | null = null
+        privateArea?: any
     ): boolean {
         if (!location) {
             return false;
         }
         for (let x = 0; x < Math.max(1, size); x++) {
             for (let y = 0; y < Math.max(1, size); y++) {
-                if (World.coversTile(from, size, location.getX() + x, location.getY() + y, location.getZ())) continue;
                 const key = World.getNpcTileKey(location.getX() + x, location.getY() + y, location.getZ());
-                if (World.npcTileOccupants.get(key)?.some((npc) => npc && npc !== ignoredNpc && npc.blocksPlayers() &&
+                if (World.npcTileOccupants.get(key)?.some((npc) => npc && npc.blocksPlayers() &&
                     npc.isVisible() &&
                     (privateArea === undefined || npc.getPrivateArea() === privateArea))) {
                     return true;

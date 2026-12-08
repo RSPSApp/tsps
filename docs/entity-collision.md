@@ -13,10 +13,10 @@ private).
   ordinary NPCs.
 - **Ordinary NPCs** are stopped by the NPC flag, by a player's tile and by the full flag.
 - **NPCs outside entity collision** ("excluded NPCs") hold no NPC flag, lower none, and are
-  stopped by neither NPCs nor players. Only the full flag stops them.
+  stopped by neither NPCs nor players, nor by the full flag.
 - **Followers (pets)** hold no NPC flag, but NPCs and players stop them.
-- **The full flag** stops players, every NPC and shots. A shot at or from the NPC holding it is
-  not stopped by it.
+- **The full flag** stops players, the NPCs the NPC flag stops, and shots. A shot at or from
+  the NPC holding it is not stopped by it.
 
 ### Stacking
 
@@ -108,20 +108,22 @@ tile lowers it too ("Players" above).
 set by a plugin: Pest Control brawlers, Castle Wars and Soul Wars barricades, the Agility
 Pyramid's blocks.
 
-It stops every NPC, excluded ones too (Wiki Brawler: "this impassibility also affects other
-monsters"). A player crossing does not lower it: ordinary pests never entered a brawler's tile,
-crossed or not (0 of 91).
+It stops other monsters as well as players (Wiki Brawler: "this impassibility also affects
+other monsters"): torchers, defilers, shifters and spinners never stepped onto a standing
+brawler (0 of 73), nor onto one a player had crossed (0 of 91), so a player crossing does not
+lower it.
 
-**Recorded difference:** ravagers and splatters were recorded walking onto a standing brawler
-(11 of 22 and 36 of 60; local 1001544 ticks 627 and 1146), as the osrs-docs table has it
-(excluded NPCs do not read the full flag). The Wiki's rule is the one implemented.
+NPCs outside entity collision do not read it (osrs-docs: checked by all NPCs but the excluded
+NPCs): ravagers stepped onto a standing brawler 11 of 22 and splatters 36 of 60 (local 1001544
+ticks 627 and 1146). The Wiki does not say which monsters it stops, so the recordings decide.
 
 ## Ours
 
 - Thralls and the league summons keep passing NPCs and players: no recording shows what stops
   them.
 - Every Pest Control pest passes NPCs and players while it walks its route to the knight or a
-  gate, whatever its own rule. Brawlers still stop them.
+  gate, whatever its own rule, so in a match a brawler stops players and shots only. Sending
+  ordinary pests round brawlers needs routes that go round what stands in the way.
 - A wanderer no player can see drops a blocked destination, so its region can sleep.
 
 ## Not covered

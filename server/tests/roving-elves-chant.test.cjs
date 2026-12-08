@@ -49,7 +49,7 @@ test("Ilfeen's shield price drops by 150,000 after each chant and the first quot
   assert.equal(p.getInventory().getAmount(I.NEW_CRYSTAL_SHIELD), 1);
   const later = { player: p, npcId: ILFEEN, text: FIRST_SHIELD };
   PluginManager.emitCustomEvent("npc-dialogue:line", later);
-  assert.equal(later.skip, true);
+  assert.equal(later.text, "That will be 600,000 coins.");
   chant(p);
   assert.equal(coins(), 650_000, "the second shield is 600,000");
   assert.equal(p.getInventory().getAmount(I.CRYSTAL_WEAPON_SEED), 0);

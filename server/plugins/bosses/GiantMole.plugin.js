@@ -581,6 +581,13 @@ function locatorIfInside(core, { player }) {
   if (player && inMoleLair(player.getLocation())) pointLocator(core, player);
 }
 
+/** Login hooks clear the arrow after it is sent. Send it again once they have finished. */
+function locatorAfterBootstrap(core, { player }) {
+  if (!player || !inMoleLair(player.getLocation())) return;
+  player.setAttribute(LOCATOR_ATTRIBUTE, null);
+  pointLocator(core, player);
+}
+
 function locatorAfterDeath(api, { npc }) {
   if (!isGiantMole(api.core, npc)) return;
   const area = npc.getPrivateArea?.() ?? null;
@@ -629,6 +636,7 @@ module.exports = {
     api.onNpcDeath(locatorAfterDeath.bind(null, api));
     api.onPlayerLocationChange(locatorOnMove.bind(null, api.core));
     api.onPlayerLogin(locatorIfInside.bind(null, api.core));
+    api.onCustomEvent("player:bootstrap-complete", locatorAfterBootstrap.bind(null, api.core));
     api.onCustomEvent("equipment:changed", locatorIfInside.bind(null, api.core));
     api.onCustomEvent("inventory:acquired", locatorIfInside.bind(null, api.core));
     api.onServerStartup(setRespawn.bind(null, api.core));

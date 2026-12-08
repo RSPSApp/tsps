@@ -455,7 +455,8 @@ module.exports = function registerKingsRansomQuest(api) {
       case "M3q2hb": // "I seem to have lost the scroll..." option: shown only when lost
         return !hasItem(player, ANIMATE_ROCK_SCROLL_ITEM);
       case "regXwW": // "If the player lost the hair clip": the memorabilia option
-        return !hasItem(player, HAIR_CLIP_ITEM);
+        // Wiki, Hair clip: Merlin will not replace one that is still in the bank.
+        return !hasItem(player, HAIR_CLIP_ITEM) && !(player.getBank?.().getAmount(HAIR_CLIP_ITEM) > 0);
       default:
         return null;
     }
@@ -597,6 +598,14 @@ module.exports = function registerKingsRansomQuest(api) {
   function handleAction(event) {
     const { player, stepId } = event;
     switch (stepId) {
+      case "3bPxLY": // Merlin's replacement hair clip
+        if (player.getBank?.().getAmount(HAIR_CLIP_ITEM) > 0) {
+          event.handled = true;
+          return;
+        }
+        giveItem(player, HAIR_CLIP_ITEM);
+        event.handled = true;
+        return;
       case "gSJQlf": // Anna hands over another thread
         giveItem(player, CRIMINALS_THREAD_ITEM);
         event.handled = true;

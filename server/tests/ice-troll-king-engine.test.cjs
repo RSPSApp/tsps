@@ -3,7 +3,7 @@
 // The Ice Troll King's combat in the real engine: every plugin loaded, the real map and NPC
 // definitions, the King spawned as The Fremennik Isles spawns him (owner-only, on his lair tile
 // 2392,10244,1, TheFremennikIsles.Quest spawnTrollKing), and World.process() ticks. Only the
-// network is stubbed; Math.random and the accuracy roll are pinned.
+// network is stubbed; Math.random and AccuracyFormulasDpsCalc.rollAccuracy are pinned.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test, mock } = require("node:test");
@@ -56,7 +56,8 @@ function fight(t, { roll }) {
 
   let draw = roll;
   t.mock.method(Math, "random", () => draw);
-  t.mock.method(core.PendingHit.prototype, "isAccurate", () => true);
+  // The real accuracy roll (PendingHit never asks isAccurate to decide it).
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
   const now = () => core.World.getProcessCycle();
   const messages = [], hits = [], graphics = [], kingAnims = [];
   const sender = player.getPacketSender();

@@ -6,16 +6,16 @@ const { ObjectIds } = require("../../src/main/typescript/elvarg/util/IdEnums");
 const {
   resetMovementState,
   initPlayerBotStateCoreAccess,
-} = require("./behaviours/state/State.PlayerBots");
+} = require("./scripts/BotState.PlayerBots");
 const { registerBotCommands } = require("./runtime/RegisterBotCommands.PlayerBots");
 const { registerBotsInterface } = require("./interface/Bots.PlayerBots");
 const { registerBotEvents } = require("./runtime/RegisterBotEvents.PlayerBots");
-const { registerPvpChatter } = require("./scripts/pvp/PvpChatter.PlayerBots");
+const { startPvpWorld } = require("./scripts/pvp/PvpRuntime.PlayerBots");
 const { worldServer } = require("../sdk/Server.PlayerSdk");
 
-/** The PvP bots' fight chatter, on the world's sdk.server, once the server is up. */
-function startPvpChatter() {
-  registerPvpChatter(worldServer());
+/** The PvP engine's kill reactions and chatter, on the world's sdk.server, once the server is up. */
+function startPvpEngineEvents() {
+  startPvpWorld(worldServer());
 }
 const { createBotPluginLogging } = require("./runtime/PluginLogging.PlayerBots");
 const { bootPlayerBotsRuntime } = require("./runtime/PluginBoot.PlayerBots");
@@ -253,7 +253,7 @@ module.exports = {
     },
   },
   register(api) {
-    api.onServerStartup(startPvpChatter);
+    api.onServerStartup(startPvpEngineEvents);
     registerDuelBotAcceptance(api);
     initPlayerBotStateCoreAccess(api);
     const { botApi, recentBotLogsByUsername } = createBotPluginLogging({
@@ -339,8 +339,6 @@ module.exports = {
       playerPersistence: GameConstants.PLAYER_PERSISTENCE,
       npcAggroBlockedModes: BOT_CONFIG.npcAggroBlockedModes,
       playerAttackFleeChance: BOT_CONFIG.playerAttackFleeChance,
-      avengeOpponentPolicy: boot.avengeOpponentPolicy,
-      pvpJumpOnKillPolicy: boot.pvpJumpOnKillPolicy,
     });
 
     api.onSpellRuneBypass((event) => {

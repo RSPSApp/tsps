@@ -13,7 +13,7 @@ const {
   isPvpOnlyBotState,
   isTeleblocked,
   resetMovementState,
-} = require("../state/State.PlayerBots");
+} = require("../../scripts/BotState.PlayerBots");
 const {
   ATTR_RECRUIT_OWNER_USERNAME,
 } = require("../../runtime/RecruitConstants.PlayerBots");

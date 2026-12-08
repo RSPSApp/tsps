@@ -68,7 +68,7 @@ function loadNode(comboEatChance, profileId) {
       }
       // Delegate to the real threshold so these tests follow the implementation instead of
       // restating the F2P constant, which let a 24 -> 36 change pass them silently.
-      if (name.endsWith('/state/State.PlayerBots')) {
+      if (name.endsWith('/BotState.PlayerBots')) {
         const { computeEatThreshold } = localRequire(name);
         return { computeEatThreshold };
       }
@@ -638,7 +638,7 @@ test('F2P failed eating retries at unchanged HP without another hit', () => {
 });
 
 test('F2P pending reaction resets after healing, disengagement and state cleanup', () => {
-  const { setModeRoaming } = localRequire('../../behaviours/state/State.PlayerBots');
+  const { setModeRoaming } = localRequire('../BotState.PlayerBots');
   for (const reset of ['heal', 'disengage', 'state']) {
     const h = buildHarness();
     h.setItems([ItemIdentifiers.SWORDFISH]);

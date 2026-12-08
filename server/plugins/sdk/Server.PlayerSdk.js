@@ -64,9 +64,18 @@ function bindCore(core, { areaManager = null, serverPerf = null, onCustomEvent =
 let boundSubscribe = null;
 /** The PlayerSdk plugin's custom-event subscription (sdk.server.on), or a plugin api of its own before that. */
 function subscribe() {
-  boundSubscribe ??= coreApi().PluginManager.createApi("PlayerSdk").onCustomEvent;
+  boundSubscribe ??= eventApi().onCustomEvent;
   return boundSubscribe;
 }
+
+let boundEventApi = null;
+function eventApi() {
+  boundEventApi ??= coreApi().PluginManager.createApi("PlayerSdk");
+  return boundEventApi;
+}
+
+// Game events that are plugin hooks rather than custom events: sdk.server.on's name for each.
+const CORE_EVENTS = Object.freeze({ "player:defeated": "onPlayerDefeated" });
 
 /** An event's payload as a script sees it: each player or NPC in it is a handle. */
 function payloadOf(payload) {
@@ -833,12 +842,15 @@ class BotServer {
   // ---------------------------------------------------------------------------------------
 
   /**
-   * Bot-only: calls `handler(payload)` on each of the game's custom events by that name
-   * ("combat:attack-started", "prayer:activated", "food:eaten", "player:dying"). Players and
+   * Bot-only: calls `handler(payload)` on each of the game's events by that name: its custom events
+   * ("combat:attack-started", "prayer:activated", "food:eaten", "player:dying") and "player:defeated"
+   * ({ killer, victim }, once a player has died). Players and
    * NPCs in the payload are handles; the payload is a copy, so the handler only reads it.
    */
   on(event, handler) {
-    subscribe()(event, (payload) => handler(payloadOf(payload)));
+    const hook = CORE_EVENTS[event];
+    if (hook) eventApi()[hook]((payload) => handler(payloadOf(payload)));
+    else subscribe()(event, (payload) => handler(payloadOf(payload)));
   }
 
   /** Bot-only: runs `fn` every `ticks` game ticks, from the next one; returns a function that stops it. */

@@ -1,7 +1,7 @@
 const { PlayerRights } = require("../../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
 const { botNameProblem } = require("../lib/BotNames.PlayerBots");
 const { FriendsChatManager } = require("../../interface/FriendsChatManager");
-const { isPvpOnlyBotState } = require("../behaviours/state/State.PlayerBots");
+const { isPvpOnlyBotState } = require("../scripts/BotState.PlayerBots");
 const { ATTR_RECRUIT_OWNER_USERNAME } = require("./RecruitConstants.PlayerBots");
 const { peekMovementRequest } = require("../behaviours/navigation/Navigation.PlayerBots");
 const {

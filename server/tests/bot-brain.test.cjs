@@ -3418,7 +3418,7 @@ test('a controlled bot accepts walking and Follow packets on its next turn', asy
 test('bh manual stops AI and movement without logging out; another bh assignment resumes it', (t) => {
   const { registerBotCommands } = require('../plugins/bots/runtime/RegisterBotCommands.PlayerBots');
   const { configureBrainActivities } = require('../plugins/bots/brain/BrainActivities.PlayerBots');
-  const { resetMovementState } = require('../plugins/bots/behaviours/state/State.PlayerBots');
+  const { resetMovementState } = require('../plugins/bots/scripts/BotState.PlayerBots');
   const { PlayerRights } = require('../dist/game/model/rights/PlayerRights');
   const owner = nativeFollowCombatPlayer(t, 'manual-owner', new Location(3089, 3524));
   const bot = nativeFollowCombatPlayer(t, 'manual-bot', new Location(3085, 3524));
@@ -3806,7 +3806,7 @@ test('a bot fighting away from players eats every cycle while its activity stays
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const { BotBehaviorTask } = require('../plugins/bots/behaviours/task/BehaviorTask.PlayerBots');
   const { PvpController } = require('../plugins/bots/scripts/pvp/PvpController.PlayerBots');
-  const { createInitialState } = require('../plugins/bots/behaviours/state/State.PlayerBots');
+  const { createInitialState } = require('../plugins/bots/scripts/BotState.PlayerBots');
   const Food = require('../plugins/items/Food.plugin');
   const core = PluginManager.getCoreApi();
   Food.register(PluginManager.createApi('Food'));
@@ -3877,7 +3877,7 @@ test('a bot retreating on foot away from players walks every cycle; its activity
   const { BotPlayerSession } = require('../dist/net/BotPlayerSession');
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const { BotBehaviorTask } = require('../plugins/bots/behaviours/task/BehaviorTask.PlayerBots');
-  const { createInitialState } = require('../plugins/bots/behaviours/state/State.PlayerBots');
+  const { createInitialState } = require('../plugins/bots/scripts/BotState.PlayerBots');
   const core = PluginManager.getCoreApi();
   const bot = (name, y) => {
     const player = new Player(null, new core.Location(3093, y, 0));

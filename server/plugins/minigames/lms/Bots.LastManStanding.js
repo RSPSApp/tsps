@@ -15,7 +15,7 @@ const Loot = require("./Loot.LastManStanding");
 const Stash = require("./Stash.LastManStanding");
 const { getActiveBotRuntime } = require("../../bots/runtime/RuntimeRegistry.PlayerBots");
 const { startActivity } = require("../../bots/brain/BrainActivities.PlayerBots");
-const { setModePvp } = require("../../bots/behaviours/state/State.PlayerBots");
+const { setModePvp } = require("../../bots/scripts/BotState.PlayerBots");
 
 const SEED_BOTS_CONFIG = "LastManStanding:seedBots";
 const BOT_ATTRIBUTE = "last-man-standing:bot";

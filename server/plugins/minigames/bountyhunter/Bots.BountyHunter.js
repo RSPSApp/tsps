@@ -17,7 +17,7 @@
 
 const { getActiveBotRuntime } = require("../../bots/runtime/RuntimeRegistry.PlayerBots");
 const { startActivity } = require("../../bots/brain/BrainActivities.PlayerBots");
-const { setModePvp } = require("../../bots/behaviours/state/State.PlayerBots");
+const { setModePvp } = require("../../bots/scripts/BotState.PlayerBots");
 const { clearMovementRequest, queueRouteAndFlagAppearance } = require("../../bots/behaviours/navigation/Navigation.PlayerBots");
 const { getPvpProfile } = require("../../bots/scripts/pvp/PvpProfileRegistry.PlayerBots");
 const { applyGeneratedPvpLoadout } = require("../../bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots");

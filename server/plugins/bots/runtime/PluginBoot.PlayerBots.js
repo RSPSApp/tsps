@@ -11,14 +11,12 @@ const {
   clearFollowState,
   createInitialState,
   resetMovementState,
-} = require("../behaviours/state/State.PlayerBots");
+} = require("../scripts/BotState.PlayerBots");
 const { BotBehaviorTask } = require("../behaviours/task/BehaviorTask.PlayerBots");
-const { AvengeOpponentPolicy } = require("../scripts/pvp/AvengeOpponentPolicy.PlayerBots");
-const { PvpJumpOnKillPolicy } = require("../scripts/pvp/PvpJumpOnKillPolicy.PlayerBots");
 const { createBotRegistry } = require("./Registry.PlayerBots");
 const { createBotTickMetrics } = require("./TickMetrics.PlayerBots");
 const { createBotActivityRegistry } = require("../brain/ActivityRegistry.PlayerBots");
-const { PvpController } = require("../scripts/pvp/PvpController.PlayerBots");
+const { createPvpRuntime } = require("../scripts/pvp/PvpRuntime.PlayerBots");
 const { configureBrainActivities, startActivity } = require("../brain/BrainActivities.PlayerBots");
 const { registerBrainProgressEvents } = require("../brain/BrainEvents.PlayerBots");
 const { listCatalogObjectIds } = require("../brain/ObjectCatalog.PlayerBots");
@@ -123,13 +121,15 @@ function bootPlayerBotsRuntime(options = {}) {
     log: (message, extra) => botApi.log(message, extra),
   };
 
-  // One pvp engine for the brain activities and reactive overlays.
-  const pvpController = new PvpController(botStatesByName, botApi, {
+  // The pvp_fighter script's engine: one controller for every PvP bot (scripts/pvp).
+  const pvp = createPvpRuntime({
+    statesByName: botStatesByName,
+    entrySource: () => entries,
     behaviorMode,
-    ...(config.eatOptions ?? {}),
+    config: config.pvp ?? {},
+    eatOptions: config.eatOptions ?? {},
   });
-  pvpController.setEntrySource(() => entries);
-  require("../scripts/pvp/PvpFight.PlayerBots").bindPvpRuntime({ controller: pvpController, statesByName: botStatesByName });
+  const pvpController = pvp.controller;
   brainWorld.pvpController = pvpController;
   // A JSON routine's botScript step: the Brain action the player SDK runs that script with.
   brainWorld.scriptAction = (id, params) => {
@@ -153,19 +153,6 @@ function bootPlayerBotsRuntime(options = {}) {
   // rewritten once core startup has initialized regions.
   traversalAssist.initializePersistentIndex();
   traversalAssist.schedulePersistentIndexInitialization(0);
-
-  const pvpJumpOnKillPolicy = new PvpJumpOnKillPolicy({
-    botStatesByName,
-    api: botApi,
-    behaviorMode,
-    config: config.pvp ?? {},
-  });
-  const avengeOpponentPolicy = new AvengeOpponentPolicy({
-    botStatesByName,
-    api: botApi,
-    behaviorMode,
-    config: config.pvp ?? {},
-  });
 
   const spawnOffsets = createSpawnOffsets(
     config.botCount,
@@ -292,8 +279,6 @@ function bootPlayerBotsRuntime(options = {}) {
 
   return {
     runtime,
-    avengeOpponentPolicy,
-    pvpJumpOnKillPolicy,
     botStatusReporter,
     tickMetrics,
     brainRegistry,

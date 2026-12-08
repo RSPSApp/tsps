@@ -1,6 +1,6 @@
 "use strict";
 
-const { isPvpOnlyBotState } = require("../behaviours/state/State.PlayerBots");
+const { isPvpOnlyBotState } = require("../scripts/BotState.PlayerBots");
 const {
   canAttackByWildernessLevel,
 } = require("../../areas/Wilderness.plugin");

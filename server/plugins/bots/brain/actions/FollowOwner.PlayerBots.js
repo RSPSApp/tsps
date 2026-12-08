@@ -14,7 +14,7 @@ const {
 } = require("../../scripts/pvp/PvpLoadoutPolicy.PlayerBots");
 const { startBrainRoam, startReactivePvp } = require("../BrainActivities.PlayerBots");
 const { playerState } = require("../ActionState.PlayerBots");
-const { isTeleblocked } = require("../../behaviours/state/State.PlayerBots");
+const { isTeleblocked } = require("../../scripts/BotState.PlayerBots");
 const { queueRouteAndFlagAppearance } = require("../../behaviours/navigation/Navigation.PlayerBots");
 const {
   ATTR_RECRUIT_OWNER_USERNAME,

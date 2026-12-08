@@ -38,3 +38,43 @@ QUEST_FILTER=DemonSlayer,ShieldOfArrav node --test tests/quest-dialogue.test.cjs
 Not captured, from the Wiki or unverified: searching the drain, partial bones, lost-key and lost-sword recovery, a wrong incantation, and the journal. The 100-tick weakened timeout is not established by either recording (41 ticks passed without expiry). `There is no reason to pour water there.` after Silverlight has no source.
 
 Known differences: live runs the vision and battle in instances (toplevel slot 161:9 also closes there; it is left open), and doubles damage to Delrith with Silverlight wielded (Wiki); the last stone-table state 17454 is not placed because the player leaves 2 ticks later. The 100-tick weakened timeout is kept; neither recording establishes it. Following the Wiki, a weakened Delrith left that long is gone until the player leaves the stone circle and comes back, and the weakened form can neither attack nor be attacked, so a hit already on its way leaves him at 1 Hitpoint.
+
+## Aris's post-quest lamps — issue #5610 (partial)
+
+The [current Aris transcript](https://oldschool.runescape.wiki/w/Transcript:Aris#Claiming_the_lamps_after_completion_of_Demon_Slayer)
+contains her gift line, a receive action for two lamps, and the player's reply. The
+[lamp page](https://oldschool.runescape.wiki/w/Antique_lamp_(Demon_Slayer)) establishes two lamps,
+1,000 base XP each in Attack, Strength, Defence, Ranged, Magic, Hitpoints or Prayer. Unused lamps
+can be destroyed and reclaimed from Aris; they cannot be banked. The ordinary world/profile XP
+multipliers still apply, as they do to other quest rewards.
+
+Canonical source [osrsreboxed-db #199](https://github.com/RSPSApp/osrsreboxed-db/pull/199), merged as
+`1589aedb12c0f95d18ca27cdb79b52a01a31343c`, refreshes the original cached Wiki page from revision
+15279936 to 15414699 through the existing downloader. The parser already supports the section.
+Two complete offline generations agree across all 3,387 output/derived-data hashes. The five
+consumed exports are imported as whole Git blobs: only Aris and her three NPC index entries change.
+No generated dialogue is patched in TSPS. The canonical receive action is `T1i72z`.
+
+The quest selects that conversation for an eligible completed player missing an unspent lamp.
+Items arrive on the receive action after the gift line, with the actual Aris/page/variant,
+registration, life, proximity and quest eligibility checked again. The complete missing quantity
+must fit before the inventory changes; refusal preserves the entitlement and creates no floor
+copies. The full-inventory refusal wording is authored, not a captured retail message.
+
+A persisted `demon-slayer:lamps-used` count allows at most two managed successful lamp uses.
+Destroying an unused lamp does not spend it. Current inventory and legacy bank-held copies reduce
+replacements, and a recovered extra physical copy cannot pay after two uses. A blocked XP gain
+keeps its lamp and remaining use. The existing persisted `quest.experience-withheld` state excludes
+quests completed without XP, including their later lamp claims.
+
+Old ordinary completed accounts are eligible without replaying the quest. Before this feature,
+there was no gameplay grant of lamp 34749, but debug/imported lamps could already have been used
+without a counter. Their historical use cannot be reconstructed from current XP or inventory;
+this count governs managed uses from this feature onward and does not claim a universal historical
+2,000-XP cap for those saves. No retail paid-state varbit is invented.
+
+The focused regression exercises real NPC/continuation, Rub, seven XP choices, Destroy/Yes and
+bank producers through decoded client inputs, plus full inventory, relocation, cancelled dialogue,
+XP refusal and real PlayerSave application. This is a bounded post-quest reward check, not another
+full quest playthrough. Perdu/Lumbridge Guide retroactive claims and the other quests in #5610 remain
+outside this partial repair; the issue stays open.

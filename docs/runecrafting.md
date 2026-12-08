@@ -52,6 +52,22 @@ On the click (or on arrival): sequence `human_runecraft` (791), spotanim `runecr
 height 92, sound 2710 (rsprox capture 1693, crafting at the water and mind altars in Guardians
 of the Rift).
 
+## Blood essence
+
+`BloodEssence.Runecrafting.js` (Wiki: [Blood essence](https://oldschool.runescape.wiki/w/Blood_essence)):
+Activate makes one of a stack the active essence (1,000 charges; one at a time), Check reads the
+charges, and while it is carried each essence bound into blood runes at an altar (the true Blood
+Altar and the dark Blood Altar's fragments) has a 50% chance of one more blood rune, a
+charge each, added to the Raiments' bonus. At 0 charges it is spent
+(`runecrafting:blood-essence-depleted`, Trailblazer Reloaded's "Fully deplete a Blood Essence"). The
+Ourania Altar grants no blood-essence bonus and consumes no charges (Wiki). Activation sends
+"You activate the blood essence." and sound 146; Check prints an ungrouped count (local rsprox
+recording 1000507, rev 227, Leagues, ticks 4537 and 4544, as reported in PR #7476's review).
+The one-active limit uses inventory, equipment and real bank tabs (`Bank.owns`), excluding
+placeholders and search copies. Counting a banked active essence follows the Wiki's one-active
+wording; there is no recording of that attempt. The depletion message is ours; guardian essence
+at the Guardians of the Rift and the Ultimate Ironman death rule are not covered.
+
 ## Raiments of the Eye
 
 Worn Hat of the Eye, Robe top of the Eye, Robe bottoms of the Eye and Boots of the Eye (in any

@@ -17,8 +17,11 @@
 // joins the two; the cache's name wins where the Wiki spells a task differently.
 //
 // `--save <dir>` keeps the fetched wikitext as <dir>/<league key>.wikitext; `--from <dir>` reads those
-// instead of fetching, so a run can be repeated offline; `--check` regenerates and fails when the
-// committed file differs. The output is deterministic: the same inputs give an identical file.
+// instead of fetching, so a run can be repeated offline; combining --from and --save fills
+// missing snapshot pages from the Wiki while retaining already captured inputs; `--check` regenerates and fails when the
+// committed file differs. --preserve-offline-from <file> --baseline-sha256 <hash> preserves
+// offline leagues unchanged when their mirror input is unavailable; their baseline is an explicit
+// hashed generation input, not a claim to regenerate them. The output is deterministic: the same inputs give an identical file.
 //
 // A past league with an era cache (`era`: Trailblazer Reloaded, Raging Echoes) takes each task's
 // name, description, category and area from the cache Jagex served during that league, fetched from
@@ -48,6 +51,7 @@
 // in the report) and can be mapped later in plugins/modes/data/league-task-triggers.json.
 import fs = require("fs");
 import path = require("path");
+import { createHash } from "crypto";
 import { CachePipeline } from "../src/main/typescript/elvarg/game/cache/CachePipeline";
 import { CacheDefinitions } from "../src/main/typescript/elvarg/game/cache/CacheDefinitions";
 import { EraCache, EraLeague, EraTask, eraLeague } from "./league-era-cache";
@@ -1341,7 +1345,7 @@ function combatTrigger(name: string, description: string, names: Names): Trigger
   return null;
 }
 
-function deriveTrigger(fullName: string, rawDescription: string, names: Names, wikiDescription = ""): { trigger?: Trigger; unmapped?: string } {
+function deriveTrigger(fullName: string, rawDescription: string, names: Names, wikiDescription = "", leagueType?: number): { trigger?: Trigger; unmapped?: string } {
   const { npcs, quests, items, homes } = names;
   // "Successfully Cut a Red Topaz" is cutting one.
   // "10 Skotizo Kills", "1 Tempoross Kill" are the kill tasks "Kill 10 Skotizo" (the description names the place or the minigame verb).
@@ -2228,10 +2232,10 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   if ((match = /^Equip (one|two|three|four|\d+) unique Echo Items?$/i.exec(name))) {
     const words: Record<string, number> = { one: 1, two: 2, three: 3, four: 4 };
     const count = words[match[1].toLowerCase()] ?? Number(match[1]);
-    const uniques = ["Infernal tecpatl", "Fang of the hound", "Shadowflame quadrant", "Devil's element", "Nature's recurve", "V's helm", "King's barrage", "Lithic sceptre", "Drygore blowpipe", "Crystal blessing"];
+    const uniques = leagueType === 5 ? ["Drygore blowpipe", "Amulet of the monarchs", "Emperor ring", "Devil's element", "Crystal blessing", "Gloves of the Damned", "The dogsword", "Thunder khopesh", "Thousand-dragon ward", "Nature's reprisal", "Sunlight spear", "Sunlit bracers"] : ["Infernal tecpatl", "Fang of the hound", "Shadowflame quadrant", "Devil's element", "Nature's recurve", "V's helm", "King's barrage", "Lithic sceptre", "Drygore blowpipe", "Crystal blessing"];
     const base = (item: string) => item.replace(/ \d+$/, "").replace(/ \(uncharged\)$/i, "").toLowerCase();
     const grouped = new Map<string, string[]>();
-    for (const item of new Set([...items.values()].filter((item) => /^echo /i.test(item) && wornItemOf(item, items)))) grouped.set(base(item), (grouped.get(base(item)) ?? []).concat(item));
+    for (const item of new Set([...items.values()].filter((item) => leagueType !== 5 && /^echo /i.test(item) && wornItemOf(item, items)))) grouped.set(base(item), (grouped.get(base(item)) ?? []).concat(item));
     const worn: Array<string | string[]> = [...grouped.values()].map((forms) => (forms.length === 1 ? forms[0] : forms));
     for (const unique of uniques) { const item = wornItemOf(unique, items); if (item) worn.push(item); }
     if (worn.length >= count) return { trigger: { kind: "equip-count", items: worn, count } };
@@ -2540,7 +2544,7 @@ function cacheLeagueTasks(league: League, wikiRows: WikiRow[], names: Names, rep
     if (plain(wiki.name).toLowerCase() !== row.name.toLowerCase()) renamed.push(`${row.position}: Wiki "${plain(wiki.name)}", cache "${row.name}"`);
     // The trigger reads the Wiki's description, which keeps what the cache's short one drops
     // ("Reach level 10 in any skill (not including Agility and Hitpoints)"); the task shows the cache's.
-    const derived = deriveTrigger(row.name, plainTargets(wiki.description), names, wiki.description);
+    const derived = deriveTrigger(row.name, plainTargets(wiki.description), names, wiki.description, league.type);
     const task: Task = {
       id: slug(row.name), wikiId: wiki.id, name: row.name, description: row.description, tier: row.tier, points: league.points[row.tier],
       area: row.area, category: row.category, categorySource: "cache",
@@ -2574,7 +2578,7 @@ function summarise(league: League, tasks: Task[], duplicateWikiIds: string[], un
 // ---- main -----------------------------------------------------------------------------------------
 
 async function wikitextOf(league: League, options: { from?: string; save?: string }): Promise<string> {
-  if (options.from) return fs.readFileSync(path.join(options.from, `${league.key}.wikitext`), "utf8");
+  if (options.from && (!options.save || fs.existsSync(path.join(options.from, `${league.key}.wikitext`)))) return fs.readFileSync(path.join(options.from, `${league.key}.wikitext`), "utf8");
   if (league.offline) throw new Error(`${league.key}: no live source; pass --from <dir> holding ${league.key}.wikitext (see the LEAGUES entry)`);
   const url = `https://oldschool.runescape.wiki/w/${league.page}?action=raw`;
   const text = await wikiText(url);
@@ -2741,7 +2745,7 @@ function homesOf(wikitext: string): string[] {
 /** A Wiki page by its title, following a redirect; saved as <dir>/<kind>/<title>.wikitext like the task pages. */
 async function wikiPageOf(kind: string, page: string, options: { from?: string; save?: string }): Promise<string> {
   const file = `${page.replace(/ /g, "_").replace(/\//g, "_")}.wikitext`;
-  if (options.from) return fs.readFileSync(path.join(options.from, kind, file), "utf8");
+  if (options.from && (!options.save || fs.existsSync(path.join(options.from, kind, file)))) return fs.readFileSync(path.join(options.from, kind, file), "utf8");
   let title = page;
   let text = "";
   for (let hop = 0; hop < 3; hop++) {
@@ -2764,7 +2768,7 @@ async function wikiPageOf(kind: string, page: string, options: { from?: string; 
  */
 async function setPageOf(page: string, options: { from?: string; save?: string }): Promise<string> {
   const file = `${page.replace(/ /g, "_").replace(/\//g, "_")}.wikitext`;
-  if (options.from) return fs.readFileSync(path.join(options.from, "sets", file), "utf8");
+  if (options.from && (!options.save || fs.existsSync(path.join(options.from, "sets", file)))) return fs.readFileSync(path.join(options.from, "sets", file), "utf8");
   let title = page;
   let section: string | null = null;
   let text = "";
@@ -2786,11 +2790,11 @@ async function setPageOf(page: string, options: { from?: string; save?: string }
 
 /** A place's Wiki page, saved as <dir>/places/<page>.wikitext like the task pages. */
 async function placePageOf(page: string, options: { from?: string; save?: string }): Promise<string> {
-  if (options.from) return fs.readFileSync(path.join(options.from, "places", `${page}.wikitext`), "utf8");
+  if (options.from && (!options.save || fs.existsSync(path.join(options.from, "places", `${page}.wikitext`)))) return fs.readFileSync(path.join(options.from, "places", `${page}.wikitext`), "utf8");
   const url = `https://oldschool.runescape.wiki/w/${encodeURIComponent(page).replace(/%2F/g, "/")}?action=raw`;
   const text = await wikiText(url);
   if (options.save) {
-    fs.mkdirSync(path.join(options.save, "places"), { recursive: true });
+    fs.mkdirSync(path.dirname(path.join(options.save, "places", `${page}.wikitext`)), { recursive: true });
     fs.writeFileSync(path.join(options.save, "places", `${page}.wikitext`), text);
   }
   return text;
@@ -2818,6 +2822,19 @@ async function main() {
   const option = (flag: string) => { const index = argv.indexOf(flag); return index >= 0 ? argv[index + 1] : undefined; };
   const options = { from: option("--from"), save: option("--save"), check: argv.includes("--check"), unmapped: option("--unmapped") };
 
+  // Offline leagues have a separate Wiki-mirror producer. Preserve their complete section
+  // only when the caller explicitly identifies an immutable baseline by content hash.
+  const baselinePath = option("--preserve-offline-from");
+  const baselineHash = option("--baseline-sha256");
+  if (!!baselinePath !== !!baselineHash) throw new Error("pass both --preserve-offline-from and --baseline-sha256");
+  const baselineText = baselinePath ? fs.readFileSync(baselinePath, "utf8") : null;
+  if (baselineText && createHash("sha256").update(baselineText).digest("hex") !== baselineHash) throw new Error("offline baseline hash mismatch");
+  const baseline = baselineText ? JSON.parse(baselineText) : null;
+  const preserved = baseline ? LEAGUES.filter(league => league.offline) : [];
+  for (const league of preserved) {
+    if (baseline.leagues?.[league.type]?.key !== league.key || !Array.isArray(baseline.leagues[league.type].tasks)) throw new Error(`baseline lacks ${league.key}`);
+    LEAGUES.splice(LEAGUES.indexOf(league), 1);
+  }
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   const cache = cacheTasks();
   for (const league of LEAGUES) if (league.fromCache) league.points = cachePoints();
@@ -2913,6 +2930,15 @@ async function main() {
   };
 
   const report: string[] = [];
+  if (preserved.length) {
+    output.preservedOffline = { baselineSha256: baselineHash, leagues: preserved.map(league => league.type) };
+    for (const league of preserved) {
+      (output.leagues as Record<string, unknown>)[league.type] = baseline.leagues[league.type];
+      (output.points as Record<string, unknown>)[league.type] = baseline.points[league.type];
+      report.push(`${league.key}: preserved unchanged from baseline ${baselineHash}; not regenerated`);
+    }
+    for (const [key, place] of Object.entries(baseline.places ?? {})) if (!places.has(key)) places.set(key, place as Place);
+  }
   for (const league of LEAGUES) {
     const wikiRows = rows.get(league)!;
     if (league.fromCache) {
@@ -2939,7 +2965,7 @@ async function main() {
       seenIds.set(row.id, plain(row.name));
       const name = plain(row.name);
       const description = plain(row.description);
-      const derived = deriveTrigger(name, plainTargets(row.description), names, row.description);
+      const derived = deriveTrigger(name, plainTargets(row.description), names, row.description, league.type);
       if (derived.unmapped) unmapped.push(derived.unmapped);
       const fromCache = cache.get(name.toLowerCase());
       const requirements = [plain(row.s), plain(row.other)].filter(Boolean).join("; ");

@@ -177,7 +177,10 @@ export class DamageFormulas {
         let maxHit: number;
         if (entity.isPlayer()) {
             let player = entity.getAsPlayer();
-            const traits = CombatSpecial.activeTraitsFor(entity);
+            const special = getPlayerCombatSpecial(player);
+            const previewTraits = includeSpecial === true && special?.getCombatMethod().type() === CombatType.MELEE
+                ? special.getTraitsFor(player) : null;
+            const traits = includeSpecial === false ? null : previewTraits ?? CombatSpecial.activeTraitsFor(entity);
             const strengthBonus = applyMeleeStrengthBonusModifiers(player, player.getBonusManager().getOtherBonus()[BonusManager.STRENGTH]);
             maxHit = DamageFormulas.scaleRatio(
                 DamageFormulas.effectiveStrengthLevel(player, traits?.strengthLevelMultiplier) * (strengthBonus + 64) + 320,
@@ -185,7 +188,6 @@ export class DamageFormulas {
                 640
             );
 
-            const special = getPlayerCombatSpecial(player);
             const specialApplies =
                 traits != null ||
                 ((includeSpecial ?? player.isSpecialActivated()) &&

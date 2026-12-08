@@ -70,6 +70,8 @@ const LOOTING_BAG_EXCLUDED = new Set(["Aviansie", "Abyssal demon", "Black chinch
  * answers `npc-drops:quest-item` for it by item id and hands the token out itself).
  */
 const QUEST_REQUIREMENT_BY_ITEM = new Map([
+  // Gorak claws: Fairytale II owns its guaranteed quest-specific death drop.
+  [9016, { key: "fairytale_ii_cure_a_queen", mode: "RequiresDuring" }],
   [7478, { key: "quest_recipefordisasterfreeingsiramikvarze", mode: "RequiresDuring" }],
   // Frozen key pieces: "only dropped during The Frozen Door miniquest" (its plugin answers the verdict).
   ...[26358, 26360, 26362, 26364].map((id) => [id, { key: "the_frozen_door", mode: "RequiresDuring" }]),
@@ -928,6 +930,9 @@ function resolveEntry(entry, player, context = null) {
     for (let roll = RollCounts.pick(entry.roll_count_weights, randomInt); roll > 0; roll--) {
       drops.push(...rollSharedTable(entry.shared_table, player, 0, { combatLevel: context?.combatLevel ?? null, sourceEntity: context?.sourceEntity ?? null }));
     }
+    pluginApi?.emitCustomEvent("npc-drops:shared-rolled", {
+      player, npc: context?.sourceEntity ?? null, table: entry.shared_table, drops,
+    });
     return drops;
   }
   if (!Number.isInteger(entry.item_id)) {
@@ -1426,7 +1431,7 @@ module.exports = {
     api.onCustomEvent("npc-drops:roll-table", (request) => {
       ensureDrops();
       const npcId = Number.isInteger(request.npcId) ? request.npcId : request.npc?.getId?.() ?? null;
-      let table = request.table ?? tableForNpc(npcId, request.player, request.npc);
+      let table = request.table ?? (request.tableId ? tablesByNpc.get(npcId)?.find(candidate => candidate.table_id === request.tableId) : tableForNpc(npcId, request.player, request.npc));
       if (table && typeof request.entryFilter === "function") {
         table = {
           ...table,

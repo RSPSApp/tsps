@@ -1273,6 +1273,30 @@ test("Civitas illa Fortis's park pond: Cast with a big net lands its table, 7.5 
   assert.equal(FISH.PARK_LOOP_HALF.experience, 0, "a tertiary gives no experience of its own");
 });
 
+test("The Stranglewood's dock: Cast with a rod and bait lands its table, 7.5 XP a catch, and an old boot is a junk catch", async () => {
+  const { core, Fishing, fisher, amount, spot, start, ticks } = await fishingLoop();
+  const { ItemIdentifiers: I, NpcIdentifiers: N, NpcDefinition } = core;
+  const { TOOLS, FISH, rollTable, getSpotTool } = Fishing;
+  const dock = NpcDefinition.forId(N.FISHING_SPOT_96);
+  assert.equal(getSpotTool(N.FISHING_SPOT_96, dock, dock.getActions().indexOf("Cast") + 1), TOOLS.STRANGLEWOOD_ROD);
+  await withRandom(0.02, async () => {
+    const caster = fisher({ level: 1, items: [[I.FISHING_ROD], [I.FISHING_BAIT, 50]] });
+    assert.equal(start(caster, spot(N.FISHING_SPOT_96, 9), "Cast"), true, "the fishing loop takes the dock");
+    ticks(12);
+    assert.ok(amount(caster, I.NEWSPAPER) >= 1, "the first weighted item");
+    assert.equal(caster.xp % 7.5, 0, "7.5 XP a catch");
+  });
+  const rolls = (...values) => () => values.shift() ?? 0.5;
+  assert.deepEqual(rollTable(TOOLS.STRANGLEWOOD_ROD.table, rolls(0.001)), [FISH.STRANGLE_ACORN], "acorn, 1/500");
+  assert.deepEqual(rollTable(TOOLS.STRANGLEWOOD_ROD.table, rolls(0.5, 0.0001)), [FISH.STRANGLE_RED_TOPAZ], "red topaz, 1/5000");
+  assert.deepEqual(rollTable(TOOLS.STRANGLEWOOD_ROD.table, rolls(0.5, 0.5, 0.0000001)), [FISH.STRANGLE_CHROMIUM_INGOT], "chromium ingot, 1/500000");
+  for (const [pick, fish] of [[0.29, FISH.STRANGLE_NEWSPAPER], [0.4, FISH.STRANGLE_PIKE], [0.6, FISH.STRANGLE_LOBSTER_POT], [0.75, FISH.STRANGLE_OLD_BOOT], [0.95, FISH.STRANGLE_CASKET]]) {
+    assert.deepEqual(rollTable(TOOLS.STRANGLEWOOD_ROD.table, rolls(0.5, 0.5, 0.5, pick, 0.5)), [fish], `${pick}`);
+  }
+  assert.equal(FISH.STRANGLE_OLD_BOOT.junk, true);
+  assert.equal(FISH.STRANGLE_PIKE.junk, false, "a pike is a fish");
+});
+
 test("Gita Prymes upgrades angler kit to spirit kit for 1,200 flakes, then both ways free", async () => {
   const { CachePipeline } = require("../dist/game/cache/CachePipeline");
   const { PluginManager } = require("../dist/plugins/PluginManager");
@@ -2581,4 +2605,38 @@ test("stripy feathers lure rainbow fish: 38 Fishing, 80 XP, members, before plai
   } finally {
     ClueBottles.rollClueBottles = rollClueBottles;
   }
+});
+
+
+test("Stranglewood Cast doubles non-fish with Rada's blessing and rolls clue bottles at 99000", async t => {
+  const { core, Fishing, fisher, amount, spot, start, ticks } = await fishingLoop();
+  const I = core.ItemIdentifiers, N = core.NpcIdentifiers;
+  const Clues = require('../plugins/skills/fishing/ClueBottles.Fishing');
+  const bases = [];
+  t.mock.method(Clues, 'rollClueBottles', (_player, base) => bases.push(base));
+  for (const [id, tableRolls, message] of [
+    [I.CASKET, [0.5, 0.5, 0.5, 0.95, 0.5], 'You find a casket.'],
+    [I.RAW_PIKE, [0.5, 0.5, 0.5, 0.4, 0.5], 'You catch a pike.'],
+    [I.ACORN, [0.001], 'You find an acorn. How noteworthy.'],
+  ]) await t.test(`item ${id}`, async t => {
+    const p = fisher({ items: [[I.FISHING_ROD], [I.FISHING_BAIT, 20]] });
+    p.getEquipment = () => ({ contains: id => id === I.RADAS_BLESSING_4, getItems: () => [] });
+    let table = [...tableRolls];
+    await withRandom(() => {
+      const stack = new Error().stack;
+      if (stack.includes('rollTable')) return table.shift() ?? 0.5;
+      if (stack.includes('rollExtraFish')) return 0;
+      return 0.02; // successful catch
+    }, async () => {
+      start(p, spot(N.FISHING_SPOT_96, id), 'Cast');
+      ticks(4); // first rod attempt
+    });
+    // Stop the preceding fisher before advancing the next one, including on an assertion failure.
+    p.at = new core.Location(3200, 3200, 0);
+    await t.test('blessing double', () => assert.equal(amount(p, id), 2));
+    await t.test('catch line', () => assert.ok(p.messages.includes(message), p.messages.join(' | ')));
+    await t.test('clue base', () => assert.equal(bases.at(-1), 99000));
+    assert.equal(p.xp, 7.5, 'the extra catch gives no XP');
+  });
+  assert.equal(bases.length, 3, 'one bottle roll per natural catch, including junk');
 });

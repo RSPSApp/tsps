@@ -115,6 +115,8 @@ by osrsreboxed-db#198.
   an early close; the (2302,3214) thicket is crossed in one click from the cave exit; Hining, the camp guards and the
   catapult guard use their own pages after Song of the Elves (rsprox.net 2972); Iorwerth takes the pendant on every
   talk after stage 10 (Wiki).
+- **fixed** (review 4) Iorwerth takes the pendant only during the quest, and a worn one as well (Wiki, Crystal
+  pendant); a pendant kept past the quest stays.
 - **fixed** (review) The messenger comes 4-12 minutes after login (Wiki, Mod Ash); Arianwyn leaves after her last line
   is continued (t4772-t4773); the finished-scene hook no longer catches later quests' elves (Song of the Elves 9014).
 

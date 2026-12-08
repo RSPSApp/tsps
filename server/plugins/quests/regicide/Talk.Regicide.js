@@ -556,9 +556,10 @@ function register(api, common) {
       api.emitCustomEvent("regicide:elves-talk", { player, npc });
       return;
     }
-    // Wiki (Regicide): after the camp is reported, Lord Iorwerth takes the crystal pendant from the inventory or the
-    // bank each time he is talked to (stage 10's own line takes it as it shows, t2198).
-    if (GROUP.get(npc.getId?.()) === "IORWERTH" && stage(player) > STAGE.CAMP) common.takeEverywhere(player, ITEM.PENDANT);
+    // Wiki (Crystal pendant): after the camp is reported, Lord Iorwerth takes the pendant, held, worn or banked, on
+    // any talk during the quest (stage 10's own line takes it as it shows, t2198). A pendant kept past the quest stays.
+    const s = stage(player);
+    if (GROUP.get(npc.getId?.()) === "IORWERTH" && s > STAGE.CAMP && s < STAGE.COMPLETE) common.takeEverywhere(player, ITEM.PENDANT);
     // Stage 13: Talk-to on the player's own Arianwyn after her chat was closed early plays it again (Mourning's
     // End Part I's handler for 3432 would otherwise answer first).
     if (npc.getId?.() === NPC.ARIANWYN && stage(player) === STAGE.SCROLL && npc.getOwner?.() === player) {

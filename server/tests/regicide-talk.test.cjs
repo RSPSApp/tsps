@@ -199,6 +199,19 @@ test("Iorwerth gives the Big Book of Bangs once the camp is found (stage 11, t22
     assert.equal(count(later, ITEM.PENDANT), 0, `held, stage ${stage}`);
     assert.equal(later.player.getBank(0).getAmount(ITEM.PENDANT), 0, `banked, stage ${stage}`);
   }
+  // Wiki (Crystal pendant): a worn one goes too.
+  const worn = actor(t, "iorwerth", { stage: 11, spawn: NPC.IORWERTH });
+  worn.player.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(ITEM.PENDANT, 1));
+  await h.talk(worn, worn.npc);
+  assert.equal(worn.player.getEquipment().getAmount(ITEM.PENDANT), 0, "taken from the amulet slot");
+  // "During the quest" only: a pendant kept past the quest stays, held, worn and banked.
+  const kept = actor(t, "iorwerth", { stage: 15, items: [ITEM.PENDANT], spawn: NPC.IORWERTH });
+  kept.player.getBank(0).add(new core.Item(ITEM.PENDANT, 1), false);
+  kept.player.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(ITEM.PENDANT, 1));
+  await h.talk(kept, kept.npc);
+  assert.equal(count(kept, ITEM.PENDANT), 1, "held, stage 15");
+  assert.equal(kept.player.getBank(0).getAmount(ITEM.PENDANT), 1, "banked, stage 15");
+  assert.equal(kept.player.getEquipment().getAmount(ITEM.PENDANT), 1, "worn, stage 15");
 });
 
 test("a cooked rabbit on the guard: his thanks, the fade, the rabbit gone and him away (t4400-t4409)", async (t) => {
@@ -347,9 +360,8 @@ test("Arianwyn: a chat closed early resumes on Talk-to, the road restarts her, a
   // Picking the message up on the road brings her.
   empty.player.moveTo(new core.Location(2590, 3297, 0));
   h.tick(empty);
-  const event = { player: empty.player, groundItem: {}, groundItemId: ITEM.IORWERTHS_MESSAGE, handled: false };
-  h.PM.emitGroundItemPickup(event);
-  empty.player.getInventory().add(new core.Item(ITEM.IORWERTHS_MESSAGE, 1), true);
+  core.ItemOnGroundManager.registerLocation(empty.player, new core.Item(ITEM.IORWERTHS_MESSAGE, 1), new core.Location(2590, 3297, 0), null);
+  await h.dispatch(empty, { type: "ground_item_action", itemId: ITEM.IORWERTHS_MESSAGE, x: 2590, y: 3297, option: "Take", optionIndex: 3 });
   for (let i = 0; i < 10 && !h.shown(empty); i++) h.tick(empty);
   assert.match(h.shown(empty)?.text ?? "", /^Are you the human by the name /, "she comes once it is picked up");
 });

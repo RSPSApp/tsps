@@ -201,9 +201,18 @@ function createCommon(api) {
   const banked = (player, id) => (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount?.(id) ?? 0) > 0);
   /** Held, worn or banked. */
   const owns = (player, id) => has(player, id) || wearing(player, id) || banked(player, id);
-  /** Every copy held or banked goes (the search tab is a view, not a store); the open bank redraws. */
+  /** Every copy held, worn or banked goes (the search tab is a view, not a store); the open bank redraws. */
   function takeEverywhere(player, id) {
     while (has(player, id)) take(player, id);
+    const equipment = player.getEquipment?.();
+    const { Equipment, Flag } = api.core;
+    const worn = equipment?.getItems?.().findIndex((item) => item?.getId() === id) ?? -1;
+    if (worn >= 0) {
+      equipment.set(worn, Equipment.NO_ITEM);
+      equipment.refreshItems();
+      api.getBonusManager?.()?.update(player);
+      player.getUpdateFlag().flag(Flag.APPEARANCE);
+    }
     const Bank = api.core.Bank;
     const banks = (player.getBanks?.() ?? []).filter((bank, index) => bank && index !== Bank?.BANK_SEARCH_TAB_INDEX);
     for (const bank of banks) {

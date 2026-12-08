@@ -5,6 +5,16 @@ const { test } = require("node:test");
 const { JSDOM } = require(require.resolve("jsdom", { paths: [path.resolve(__dirname, "../../client")] }));
 const panel = path.resolve(__dirname, "../plugins/tools/worldadmin/panel");
 
+async function waitFor(read, description) {
+  const deadline = performance.now() + 2000;
+  do {
+    const value = read();
+    if (value) return value;
+    await new Promise(resolve => setImmediate(resolve));
+  } while (performance.now() < deadline);
+  assert.fail(`Timed out waiting for ${description}`);
+}
+
 function fixture(t, legacy = true) {
   const dom = new JSDOM("<main></main>", { runScripts: "outside-only", url: "http://localhost:49606/host" });
   t.after(() => dom.window.close());
@@ -64,13 +74,11 @@ test("Players tab loads the rank catalog and submits a rank assignment", async t
   const mounted = window.LocalPlayers.mount(container, window.LocalPluginPanel.el, api, () => {});
   mounted.setOnline(true);
   await mounted.refresh();
-  await new Promise(resolve => setTimeout(resolve, 20));
-  const select = container.querySelector("select");
+  const select = await waitFor(() => container.querySelector('select[aria-label="Rank for Alice"]'), "Alice's rank picker");
   assert.equal(select.value, "50");
   select.value = "0";
   select.dispatchEvent(new window.Event("change", { bubbles: true }));
-  await new Promise(resolve => setImmediate(resolve));
-  const assignment = calls.find(call => call.url.startsWith("/api/players/action"));
+  const assignment = await waitFor(() => calls.find(call => call.url.startsWith("/api/players/action")), "the rank assignment request");
   assert.equal(assignment.url, "/api/players/action?name=alice");
   assert.equal(JSON.stringify(assignment.body), JSON.stringify({ action: "rank", rankId: 0 }));
 });
@@ -86,9 +94,9 @@ test("the actual Players preview retains Sailing and the enabled player tools", 
   const mounted = window.LocalPlayers.mount(container, window.LocalPluginPanel.el, api, () => {});
   mounted.setOnline(true);
   await mounted.refresh();
-  await new Promise(resolve => setTimeout(resolve, 20));
-  container.querySelector(".host-player-name").click();
-  await new Promise(resolve => setTimeout(resolve, 20));
+  const playerButton = await waitFor(() => container.querySelector(".host-player-name"), "the player row");
+  playerButton.click();
+  await waitFor(() => container.querySelector('[title="Sailing"] strong')?.textContent === "24", "the Sailing preview");
   assert.equal(container.querySelector('[title="Sailing"] strong').textContent, "24");
   assert.match(container.textContent, /Manage Alice/);
 });
@@ -99,7 +107,7 @@ test("the React Players tab keeps custom crowns, unknown ranks and rank-name sor
   const api = async url => ({ ok: true, body: url === "/panel/skill-icons.json" ? { skills: [] } : { players: [alice, bob, unknown], ranks } });
   const mounted = window.LocalPlayers.mount(container, window.LocalPluginPanel.el, api, () => {});
   await mounted.refresh();
-  await new Promise(resolve => setTimeout(resolve, 20));
+  await waitFor(() => container.querySelector('select[aria-label="Rank for Charlie"]')?.value === "999", "the unknown-rank picker");
   assert.equal(container.querySelector('select[aria-label="Rank for Alice"]').value, "50");
   assert.equal(container.querySelector('select[aria-label="Rank for Alice"]').disabled, true);
   const unknownPicker = container.querySelector('select[aria-label="Rank for Charlie"]');
@@ -108,6 +116,7 @@ test("the React Players tab keeps custom crowns, unknown ranks and rank-name sor
   assert.equal(container.querySelector("img").getAttribute("src"), "/api/sprites?id=2000000");
   assert.equal(container.querySelectorAll("img")[1].getAttribute("src"), "/panel/silver-crown.png");
   [...container.querySelectorAll("th")].find(th => th.textContent.startsWith("Rank")).click();
-  await new Promise(resolve => setTimeout(resolve, 20));
-  assert.deepEqual([...container.querySelectorAll(".host-player-name")].map(el => el.textContent.replace(/^(Online|Offline): /, "")), ["Charlie", "Bob", "Alice"]);
+  const playerNames = () => [...container.querySelectorAll(".host-player-name")].map(el => el.textContent.replace(/^(Online|Offline): /, ""));
+  await waitFor(() => playerNames().join(",") === "Charlie,Bob,Alice", "rank-name sorting");
+  assert.deepEqual(playerNames(), ["Charlie", "Bob", "Alice"]);
 });

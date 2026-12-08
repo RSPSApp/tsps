@@ -21124,7 +21124,16 @@
             "server/plugins/quests/quests/DesertTreasureII.Quest.js",
             "server/plugins/quests/Quests.plugin.js",
             "server/docs/quests-196-playthrough.md",
-            "server/plugins/quests/dt2/Prison.DesertTreasureII.js"
+            "server/plugins/quests/dt2/Prison.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Opening.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Stranglewood.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Infection.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Hideout.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Ghorrock.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Scar.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Lassar.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Finale.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Journal.DesertTreasureII.js"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
@@ -21132,7 +21141,8 @@
             "Main 281766303 (2 November 2026): #1700/#1716 unblock Vardorvis, allow independent chapter order and reconcile recorded scenes/stages. Existing completed task credit is retained; the PR documents remaining Scar shipwreck-route and scene gaps.",
             "Main 3b61a15a8 (6 November 2026): #2617 Stop Desert Treasure II and Fenkenstrain dead-ending on a full inventory. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates. #3046 Quests: room checks that relied on adds failing now check first (DT2 prison keys, Blood Moon items). #2931 Respect floor-decoration collision in plugin walkable-tile checks.",
-            "2026-11-24, main 74609edfe: Ketla no longer gives a second blackstone fragment while one is banked (https://github.com/RSPSApp/tsps/pull/4775); the medallion item box and mushroom spam line follow the capture (https://github.com/RSPSApp/tsps/pull/4468); the Figure's prayers let prayer-penetrating hits through (https://github.com/RSPSApp/tsps/pull/5154); the Forsaken Assassin fires its recorded mithril-arrow shot (https://github.com/RSPSApp/tsps/pull/5830, https://github.com/RSPSApp/tsps/pull/5925); the start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5650). Reward items: the quest's Vardorvis kill lets the Ultor ring be worn (https://github.com/RSPSApp/tsps/pull/4431), ring-to-icon chiselling needs the quest (https://github.com/RSPSApp/tsps/pull/4911) and the quartzes combine with the ancient sceptre (https://github.com/RSPSApp/tsps/pull/5264). Verified by server/tests/dt2-ketla-fragment-bank.test.cjs, server/tests/ultor-ring-quest-vardorvis.test.cjs, server/tests/guard-3272-projectile.test.cjs and docs/quartz-sceptres.md. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: Ketla no longer gives a second blackstone fragment while one is banked (https://github.com/RSPSApp/tsps/pull/4775); the medallion item box and mushroom spam line follow the capture (https://github.com/RSPSApp/tsps/pull/4468); the Figure's prayers let prayer-penetrating hits through (https://github.com/RSPSApp/tsps/pull/5154); the Forsaken Assassin fires its recorded mithril-arrow shot (https://github.com/RSPSApp/tsps/pull/5830, https://github.com/RSPSApp/tsps/pull/5925); the start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5650). Reward items: the quest's Vardorvis kill lets the Ultor ring be worn (https://github.com/RSPSApp/tsps/pull/4431), ring-to-icon chiselling needs the quest (https://github.com/RSPSApp/tsps/pull/4911) and the quartzes combine with the ancient sceptre (https://github.com/RSPSApp/tsps/pull/5264). Verified by server/tests/dt2-ketla-fragment-bank.test.cjs, server/tests/ultor-ring-quest-vardorvis.test.cjs, server/tests/guard-3272-projectile.test.cjs and docs/quartz-sceptres.md. All tasks were already done; no status change.",
+            "2026-12-07, https://github.com/RSPSApp/tsps/pull/7496: every chapter compared with rsprox 1703 and the Wiki, and its scenes, varbit steps, boxes and sounds moved into server/plugins/quests/dt2/. Fixes player dead ends: the Stranglewood temple doors, Ghorrock's keyless gates, arena exit and west-room Assassin, the Scar brain holds, Lassar's sanity during dialogue and the lost blackstone fragment, the finale's white smoke and post-quest vault door. Verified by a per-chapter in-game run recorded in docs/quests/desert-treasure-ii/README.md and server/tests/quest-plugins.test.cjs, dt2-*.test.cjs. Not played in game: the Leviathan and Whisperer kills. All tasks were already done; no status change."
           ],
           "taskDetails": [
             {

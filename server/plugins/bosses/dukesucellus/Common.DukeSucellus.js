@@ -29,9 +29,11 @@ function kills(player) {
 }
 /** Translate an instance tile back to the source room used by the encounter data. */
 function source(session, location) {
+  // A session in another copied map (Desert Treasure II's prison) names its own source origin.
+  const [originX, originY] = session.origin ?? [data.instance.sourceChunkX * 8, data.instance.sourceChunkY * 8];
   return [
-    (location.getX?.() ?? location.x) - session.area.getBaseX() + data.instance.sourceChunkX * 8,
-    (location.getY?.() ?? location.y) - session.area.getBaseY() + data.instance.sourceChunkY * 8,
+    (location.getX?.() ?? location.x) - session.area.getBaseX() + originX,
+    (location.getY?.() ?? location.y) - session.area.getBaseY() + originY,
   ];
 }
 function protectedFrom(player, prayer) {

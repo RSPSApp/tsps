@@ -224,10 +224,16 @@ function spam(player, text) {
   player.getPacketSender().sendTypedMessage(ChatType.SPAM, text);
 }
 
-/** Plays a loc animation on the boat's deck for the player and everyone who sees them. */
+/**
+ * Plays a loc animation on the boat's deck for the player and everyone who sees them. The locs
+ * are the boat's own (its spec, built from its parts), not its type's tier-0 ones: an upgraded
+ * mast, sail cloth or helm has its own loc id (rsprox local 1002399, rev 241: a rosewood raft
+ * mast 59536 animates with the wooden mast's seqs), and the web client finds a deck loc's
+ * animation by that id.
+ */
 function animateDeckLocs(player, boat, isLoc, animId) {
   const spec = BoatManager.getSpec(boat);
-  const locs = boatType(spec?.type)?.locs ?? (suppliedBoatProfile(boat) ? spec?.locs : undefined);
+  const locs = boatType(spec?.type) || suppliedBoatProfile(boat) ? spec?.locs : undefined;
   for (const loc of locs ?? []) {
     if (isLoc(loc)) animateDeckLoc(player, boat, loc, animId);
   }

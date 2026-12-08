@@ -124,13 +124,14 @@ test("an NPC stepping off a tile lowers the hold of a player standing on it, unt
 test("a player lowers the NPC flag on the tile they leave, not the one they arrive on", (t) => {
   const mover = npcAt(t, 0, 0);
   npcAt(t, 2, 0);
+  npcAt(t, 5, 5);
   const player = playerAt(t, 2, 1);
+  const flagUp = (dx, dy) => World.isNpcOccupyingTile(at(dx, dy), null, 1, null, true);
   player.setLocation(at(2, 0));
+  assert.equal(flagUp(2, 0), true, "arrived: still up under the player");
   player.setLocation(at(5, 5));
   assert.equal(stopped(mover, 2, 0), false, "left: lowered");
-  const fresh = npcAt(t, 5, 5);
-  assert.equal(stopped(mover, 5, 5), true, "an NPC arriving under the player holds its tile");
-  void fresh;
+  assert.equal(flagUp(5, 5), true, "arrived: still up under the player");
 });
 
 test("an NPC with somewhere to go raises its flag again each tick; one standing idle leaves the tile open", (t) => {

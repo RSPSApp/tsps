@@ -64,6 +64,32 @@ class BridgeTest {
   }
 
   @Test
+  void anotherPlayersNpcInteractionKeepsTheGuideActive() {
+    try (var engine = new BridgeEngine()) {
+      var request = request("other-player", 1, "CooksAssistant");
+      var state = request.getAsJsonObject("snapshot");
+      state.getAsJsonObject("localPlayer").addProperty("index", 1);
+      state.add("players", JsonParser.parseString("[{\"index\":2,\"name\":\"Other\",\"x\":3212,\"y\":3247,\"plane\":0}]"));
+      JsonObject npc = JsonParser.parseString("{\"id\":2813,\"index\":7,\"name\":\"Shopkeeper\",\"x\":3212,\"y\":3246,\"plane\":0,\"interactingIndex\":65538}").getAsJsonObject();
+      state.getAsJsonArray("npcs").add(npc);
+      JsonObject event = new JsonObject();
+      event.addProperty("type", "interactingChanged");
+      event.add("npc", npc);
+      JsonArray events = new JsonArray();
+      events.add(event);
+      request.add("events", events);
+      assertEquals("active", engine.evaluate(request).get("status").getAsString());
+      var adapter = engine.sessions.get("other-player").snapshot;
+      assertNotSame(adapter.client.getLocalPlayer(), adapter.interactionTarget(65538));
+      assertEquals("Other", adapter.interactionTarget(65538).getName());
+      assertSame(adapter.client.getLocalPlayer(), adapter.interactionTarget(65537));
+      assertSame(adapter.client.getNpcs().get(0), adapter.interactionTarget(7));
+      request.addProperty("sequence", 2);
+      assertEquals("active", engine.evaluate(request).get("status").getAsString());
+    }
+  }
+
+  @Test
   void unknownApiFailsExplicitly() {
     var adapter = new SnapshotClient(snapshot());
     var error = assertThrows(BridgeFailure.class, () -> adapter.client.getMenu());

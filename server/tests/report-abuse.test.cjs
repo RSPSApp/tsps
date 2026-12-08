@@ -27,13 +27,15 @@ test('REPORT_ABUSE (199) decodes name, rule id and mute flag', () => {
 /** The plugin registered on a fake api: its hooks, and the custom events it emitted. */
 function registered() {
   const buttons = new Map();
-  const hooks = { logins: [], playerOptions: [], social: [], events: new Map() };
+  const hooks = { logins: [], playerOptions: [], social: [], processes: [], logouts: [], events: new Map() };
   const emitted = [];
   const ids = (id) => (Array.isArray(id) ? id : [id]);
   const api = {
     onPlayerLogin: (handler) => hooks.logins.push(handler),
     onPlayerOption: (handler) => hooks.playerOptions.push(handler),
     onSocialPacket: (handler) => hooks.social.push(handler),
+    onPlayerProcess: (handler) => hooks.processes.push(handler),
+    onPlayerLogout: (handler) => hooks.logouts.push(handler),
     onInterfaceActionButton: (id, handler) => ids(id).forEach((one) => buttons.set(one, handler)),
     onCustomEvent: (name, handler) => hooks.events.set(name, handler),
     emitCustomEvent: (name, payload) => { emitted.push([name, payload]); hooks.events.get(name)?.(payload); },
@@ -169,13 +171,18 @@ test('a report is appended to the log as one JSON line and announced; the mute f
     assert.deepEqual(emitted.map(([name, payload]) => [name, payload.reporter.getUsername(), payload.reported, payload.ruleId]), [
       ['report:abuse', 'Alice', 'Bob', 6], ['report:abuse', 'Mod Ash', 'Bob', 14],
     ]);
-    assert.deepEqual(alice.sent, [], 'the form shows its own thank-you page; nothing is sent back');
+    const thanks = `message ${ReportAbuse.SUBMITTED_MESSAGE}`;
+    assert.deepEqual(alice.sent, [thanks], 'the confirmation is sent after the report');
+    assert.deepEqual(mod.sent, [thanks]);
 
     assert.equal(deliver(alice, { type: 'report_abuse', name: 'Bob', ruleId: 99, mute: false }), true, 'an unknown rule is swallowed');
     assert.equal(deliver(alice, { type: 'report_abuse', name: '', ruleId: 6, mute: false }), true, 'so is a missing name');
     assert.equal(deliver(alice, { type: 'report_abuse' }), true, 'and a malformed packet does not throw');
     assert.equal(deliver(alice, { type: 'chat_filter', publicMode: 0, privateMode: 0, tradeMode: 0 }), false, 'other packets pass through');
+    assert.deepEqual(alice.sent, [thanks], 'a rejected report sends no second confirmation');
     assert.equal(fs.readFileSync(file, 'utf8').trim().split('\n').length, 2, 'nothing more was logged');
+    const stranger = recordingPlayer('Stranger');
+    assert.equal(deliver(stranger, { type: 'report_abuse', name: 'Bob', ruleId: 99, mute: false }), true);
   } finally {
     delete process.env.TSPS_ABUSE_REPORTS_FILE;
   }

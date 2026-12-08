@@ -2,9 +2,9 @@
 // gets the "Report" option in player slot 8; that option or the chatbox Report button opens
 // interface 875 (reportabuse) as an overlay on chatbox:chatoverlay with reportabuse_init, Close
 // undoes it with reportabuse_close, and the form's submit arrives as REPORT_ABUSE (OSRS
-// SEND_SNAPSHOT: name, internal rule id, mute request). The form shows its own thank-you page,
-// so the server answers nothing; the report is appended to a JSON-lines file and announced as
-// the "report:abuse" custom event. See server/docs/social-chat-and-following.md.
+// SEND_SNAPSHOT: name, internal rule id, mute request). A kept report is appended to a
+// JSON-lines file, announced as the "report:abuse" custom event, and then answered with
+// the Wiki's confirmation line. See server/docs/social-chat-and-following.md.
 const fs = require("fs");
 const path = require("path");
 
@@ -32,10 +32,11 @@ const REPORT_CLOSE_BUTTON = (REPORT_INTERFACE_ID << 16) | 23;
 const REPORT_INIT_SCRIPT = 5084;
 const REPORT_CLOSE_SCRIPT = 5085;
 const BUSY_MESSAGE = "Please finish what you're doing first.";
+/** Wiki (Chat Interface): the chat line after a report is submitted. */
+const SUBMITTED_MESSAGE = "Thank you for submitting your abuse report. We will inform you via an inbox message if this or any other recently submitted reports result in action being taken.";
 const REPORTS_FILE_ENV = "TSPS_ABUSE_REPORTS_FILE";
 const DEFAULT_REPORTS_FILE = "./data/saves/abuse-reports.jsonl";
 const MAX_NAME_LENGTH = 12;
-
 /**
  * The form's categories by the rule id on the wire (rev 241 script 5084 passes the id plus one;
  * the client op subtracts it, as RSProx documents for SEND_SNAPSHOT). Two categories share an
@@ -156,12 +157,14 @@ function receiveReport(event) {
     pluginApi?.log?.(`could not record a report: ${error?.message ?? error}`);
   }
   pluginApi?.emitCustomEvent("report:abuse", { ...report, reporter: player });
+  player.getPacketSender().sendMessage(SUBMITTED_MESSAGE);
 }
 
 module.exports = {
   name: "ReportAbuse",
   description: "Report option on players and the chatbox Report button open the report form; submitted reports are written to a JSON-lines file.",
   RULES,
+  SUBMITTED_MESSAGE,
   _test: { giveReportOption, reportSettingClicked, reportFromPlayerOption },
   register(api) {
     pluginApi = api;

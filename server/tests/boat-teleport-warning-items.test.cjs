@@ -348,6 +348,47 @@ test("a Lunar group teleport asks a passenger aboard their own boat before takin
   assert.equal(passenger.teleports.length, 1);
 });
 
+test("Teleother asks a target aboard their boat before taking them, and takes them on yes", async (t) => {
+  const target = actor(t);
+  const caster = actor(t, { aboard: false });
+  caster.p.setSpellbook(core.MagicSpellbook.NORMAL);
+  caster.p.getSkillManager().setMaxLevels(core.Skill.MAGIC, 99, false);
+  caster.p.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 99, false);
+  for (const [id, amount] of [[563, 10], [566, 10], [557, 10]]) {
+    caster.p.getInventory().add(new core.Item(id, amount), false);
+  }
+  const players = [caster.p, target.p];
+  t.mock.method(core.World, "getPlayers", () => ({
+    get: (index) => players[index],
+    forEach: (fn) => players.forEach(fn),
+    [Symbol.iterator]: function* () { yield* players; },
+  }));
+  const spell = core.CacheDefinitions.getSpellByName("Teleother Lumbridge");
+  await caster.conn.dispatch([{
+    type: "spell_on_player",
+    targetIndex: 1,
+    spellWidget: spell.widgetId,
+    spellChild: spell.widgetId & 65535,
+    spellItemId: spell.itemId,
+  }]);
+  caster.conn.processTurnPackets();
+  assert.equal(target.p.getInterfaceId(), 326, target.messages.join(" | "));
+  assert.equal(target.teleports.length, 0);
+  const accept = core.CacheDefinitions.getComponentId("teleport_other:teleport_accept");
+  await target.conn.dispatch([{
+    type: "widget_action",
+    widgetId: accept,
+    groupId: accept >>> 16,
+    childId: accept & 65535,
+    buttonNum: 1,
+  }]);
+  target.conn.processTurnPackets();
+  assert.equal(pending(target)?.title, TeleportWarning.QUESTION, target.messages.join(" | "));
+  assert.equal(target.teleports.length, 0);
+  choose(target, 1);
+  assert.equal(target.teleports.length, 1);
+});
+
 test("the escape crystal's Auto-afk and ring of life still save the player at once, aboard with the warning on", (t) => {
   const f = actor(t);
   escapeAnywhere();

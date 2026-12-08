@@ -371,6 +371,7 @@ function crafter(level, items) {
   player.mourningsEndPartIIStage = 60;
   const xp = [];
   const dialogues = [];
+  const attributes = new Map();
   const inventory = new Inventory(player);
   items.forEach(([id, amount], slot) => inventory.setItem(slot, new Item(id, amount)));
   Object.assign(player, {
@@ -386,7 +387,8 @@ function crafter(level, items) {
     getPacketSender: () => new Proxy({}, {
       get: (_target, key) => (key === "sendTypedMessage" ? (_type, text) => player.log.push(`spam ${text}`) : () => {}),
     }),
-    getAttribute: () => undefined,
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
   });
   return player;
 }

@@ -99,6 +99,12 @@ const KOFTIK_PAGE = "Koftik";
 const KOFTIK_AFTER = "after-underground-pass-after-underground-pass-inside-iban-s-temple";
 const GUARD_PAGE = "Tyras guard";
 const GUARD_IN_CAMP = "standard-dialogue-in-tyras-camp";
+const LATHAS_PAGE = "King Lathas";
+// Transcript:King Lathas, "After Regicide": in full mourner gear he tells the player off. Gas mask, top, trousers,
+// gloves, boots and cloak (the outfit Song of the Elves also checks).
+const LATHAS_AFTER = "after-regicide-while-not-wearing-full-mourner-gear";
+const LATHAS_AFTER_MOURNER = "after-regicide-while-wearing-full-mourner-gear";
+const MOURNER_GEAR = [1506, 6065, 6067, 6068, 6069, 6070];
 const CHEMIST_PAGE = "Chemist";
 const CHEMIST_OWN = "standard-dialogue";
 const START_HOOK = "quest:regicide:start";
@@ -179,6 +185,10 @@ function register(api, common) {
     if (s === STAGE.MESSAGE) return regicide(V.LATHAS_START);
     if (s >= STAGE.STARTED && s < STAGE.SCROLL) return regicide(V.LATHAS_AGAIN);
     if (s >= STAGE.SCROLL && s < STAGE.COMPLETE) return regicide(V.LATHAS_END);
+    if (s >= STAGE.COMPLETE) {
+      const mourner = MOURNER_GEAR.every((id) => common.wearing(player, id));
+      return { page: LATHAS_PAGE, variant: mourner ? LATHAS_AFTER_MOURNER : LATHAS_AFTER };
+    }
     return null;
   }
   function iorwerth(player) {

@@ -92,8 +92,18 @@ function register(api, common, talk) {
     return path;
   }
 
+  /** Players part-way through the shot: a logout settles it (bomb gone, stage 12, back by the catapult). */
+  const firing = new WeakSet();
+  function settleShot(player) {
+    if (!firing.delete(player)) return;
+    if (common.has(player, ITEM.BOMB_FUSED)) common.take(player, ITEM.BOMB_FUSED);
+    common.advance(player, STAGE.TYRAS);
+    common.moveTo(player, TILE.BACK);
+  }
+
   function fire(player) {
     const start = approach(player, [2184, 3188]);
+    firing.add(player);
     common.run(player, [
       start.length ? { walk: start } : null,
       { walk: PATHS.TO_WINCH },
@@ -133,7 +143,7 @@ function register(api, common, talk) {
       { wait: 1 },
       { run: () => tentScene(player) },
       { wait: 11 },
-      { run: () => common.advance(player, STAGE.TYRAS) },
+      { run: () => { firing.delete(player); common.advance(player, STAGE.TYRAS); } },
       { tele: TILE.BACK },
     ], { busyVarbit: true });
   }
@@ -197,7 +207,11 @@ function register(api, common, talk) {
   api.onItemOnObject(bombOnCatapult, { noted: false });
   api.onObjectInteraction(tentDoor);
   api.onCustomEvent("regicide:guard-bribed", bribed);
-  api.onPlayerLogout(({ player }) => away.delete(player));
+  api.onPlayerLogout(({ player }) => {
+    // The rabbit is taken on the line; its flag follows two ticks later (t4406-t4408), so a logout between keeps it paid.
+    if (away.delete(player) && !common.flag(player, "GIVEN_RABBIT")) common.setFlag(player, "GIVEN_RABBIT");
+    settleShot(player);
+  });
 
   return { fire, tentScene, bribed, TILE, PATHS, GUARD_AWAY_TICKS };
 }

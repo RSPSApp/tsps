@@ -8,7 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const BITS = "quest.regicide.varp329";
 const REGIONS = [[2008, 4711], [2343, 9622], [2312, 3216], [2268, 3204], [2235, 3181], [2201, 3237], [2238, 3148],
-  [2187, 3163], [2266, 3206], [2314, 9657]];
+  [2187, 3163], [2266, 3206], [2314, 9657], [2302, 3214], [2261, 3250]];
 let core;
 
 before(async () => {
@@ -134,4 +134,19 @@ test("Isafdar's trees answer Chop down with nothing (t1136-t1143)", async (t) =>
   await click(f, 3879, 2266, 3206, 4);
   assert.deepEqual(texts(f), []);
   assert.deepEqual(f.animations, []);
+});
+
+test("both ways over the logs and the Meilyr thicket (the placements the old plugin's tests covered)", async (t) => {
+  const cross = async (id, x, y, from, ticks = 14) => {
+    const f = actor(t, from, { stage: 15 });
+    await click(f, id, x, y, ticks);
+    return tile(f).slice(0, 2);
+  };
+  assert.deepEqual(await cross(3931, 2201, 3237, [2202, 3237, 0]), [2196, 3237], "camp log east to west");
+  assert.deepEqual(await cross(3931, 2197, 3237, [2196, 3237, 0]), [2202, 3237], "camp log west to east");
+  assert.deepEqual(await cross(3932, 2259, 3250, [2258, 3250, 0]), [2264, 3250], "bridge log west to east");
+  assert.deepEqual(await cross(3932, 2263, 3250, [2264, 3250, 0]), [2258, 3250], "bridge log east to west");
+  // Rotation 0 here: its two-tile side runs north-south, so it is crossed that way (as the captured ones, t1684).
+  assert.deepEqual(await cross(3937, 2302, 3214, [2301, 3215, 0]), [2303, 3213], "Meilyr thicket from the west path");
+  assert.deepEqual(await cross(3937, 2302, 3214, [2303, 3213, 0]), [2303, 3216], "and back");
 });

@@ -280,3 +280,48 @@ test("No. to Lathas leaves the quest unstarted (Wiki: Transcript:Regicide)", asy
   await finish(f);
   assert.equal(h.stage(f), 1);
 });
+
+test("after their part the elves and Arianwyn have nothing to say (t1116-t1120, t4777)", async (t) => {
+  const f = actor(t, "road", { stage: 14 });
+  const arianwyn = h.spawn(f, NPC.ARIANWYN, [2593, 3296, 0]);
+  await h.talk(f, arianwyn);
+  h.tick(f);
+  assert.ok(f.messages.some((m) => m.text === "Nothing interesting happens."));
+  assert.equal(h.shown(f), null);
+});
+
+
+test("a logout part-way through the shot settles it: bomb gone, stage 12, back by the catapult", async (t) => {
+  const f = actor(t, "catapult", { stage: 11, bits: 1 << 3, items: [ITEM.FUSED, ITEM.TINDERBOX] });
+  const slot = f.player.getInventory().getItems().findIndex((item) => item && item.getId() === ITEM.FUSED);
+  await h.dispatch(f, { type: "inventory_use_on", slot, itemId: ITEM.FUSED, target: { kind: "loc", id: 3978, x: 2184, y: 3183 } });
+  for (let i = 0; i < 70 && f.player.getLocation().getX() !== 2314; i++) h.tick(f);
+  assert.equal(f.player.getLocation().getX(), 2314, "at the tent");
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  assert.equal(h.stage(f), 12);
+  assert.equal(count(f, ITEM.FUSED), 0);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2183, 3185]);
+});
+
+test("a logout in the two ticks after the rabbit keeps the guard bribed", async (t) => {
+  const f = actor(t, "catapult", { stage: 11, items: [ITEM.RABBIT], spawn: NPC.LAZY_GUARD });
+  h.PM.emitCustomEvent("regicide:guard-bribed", { player: f.player });
+  assert.equal(count(f, ITEM.RABBIT), 0);
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  assert.equal(bit(f, 3), 1);
+});
+
+test("after the quest Lathas has nothing for the player, and scolds a 'Mourner' (Transcript:King Lathas)", async (t) => {
+  const f = actor(t, "lathas", { stage: 15, spawn: NPC.LATHAS });
+  await h.talk(f, f.npc);
+  assert.equal(h.shown(f).text, "Good day my lord.");
+  await finish(f);
+  const mourner = actor(t, "lathas", { stage: 15, spawn: NPC.LATHAS });
+  for (const [slot, id] of [[0, 1506], [4, 6065], [7, 6067], [9, 6068], [10, 6069], [1, 6070]]) {
+    mourner.player.getEquipment().setItem(slot, new core.Item(id, 1));
+  }
+  await h.talk(mourner, mourner.npc);
+  assert.equal(h.shown(mourner).text, "Good day.");
+  await h.continueLine(mourner);
+  assert.match(h.shown(mourner).text, /^What are you doing here\? All Mourners/);
+});

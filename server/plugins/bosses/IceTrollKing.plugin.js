@@ -13,6 +13,19 @@
  * freeze length (Ice Barrage's, the Wiki's own comparison), the knockback's 5 tiles and slide
  * (Obor's captured troll flyback), and the Magic attack's look (the throw animation and Ice
  * Barrage's impact graphic; the cache has no separate Magic animation or graphic for him).
+ * Also estimates, or readings of the Wiki:
+ * - The Fremennik Isles says he knocks back "for as long as you have [Protect from Melee]
+ *   activated or if you run out of prayer". Only the first half is modelled: with no prayer
+ *   left he still picks evenly. The sentence may only mean nothing negates the knockback then.
+ * - His accuracy comes from the Wiki's stats (Ranged 1, +0): about 2.6% of rocks hit a player
+ *   with 40 Defence in rune and the Neitiznot shield, against about 12% for his Magic. The Wiki
+ *   calls his Ranged less accurate than his Magic, which this keeps, but its strategy of killing
+ *   him from afar with 3-5 rings of recoil suggests rocks land more often than that.
+ * - Protect from Magic or Missiles against the knockback is read in his turn, before the
+ *   player's clicks that tick; his other attacks' damage reads the prayer after them.
+ * rsprox (rsprox.net/api/search): no capture has him (NPC 5822, 6294, 6356: 0 results). The text
+ * "Troll King" matches submissions 1512 and 3027, and 3026 has the frenzied ice trolls (5823,
+ * 5824) but not him; none of them is decoded here.
  * The Nightmare Zone copies (6294, 6356) keep the plain melee attack: the Wiki's trivia says the
  * Nightmare Zone version "only attacks using melee".
  */
@@ -57,7 +70,7 @@ function specialNegated(protectMagic, protectMissiles) {
 }
 
 function combatClass(api) {
-  const { Animation, Graphic, CombatMethod, CombatType, PendingHit, Projectile, CombatRange, ItemIdentifiers, Location } = api.core;
+  const { Animation, Graphic, CombatMethod, CombatType, PendingHit, Projectile, CombatRange, ItemIdentifiers, Location, Task, TaskManager } = api.core;
   const PrayerHandler = api.getPrayerHandler();
   const CombatFactory = api.getCombatFactory();
   const RegionManager = api.getRegionManager();
@@ -94,12 +107,44 @@ function combatClass(api) {
     }
     ObstacleRunner.run({ player: target }, [
       { move: [tile.getX(), tile.getY()], anim: SEQ.flyback, delay: start, speed: [start, end], dir: facing, ticks: 2 },
-    ], { onFinish: () => {
+    ], { onFinish: () => TaskManager.submit(new ReengageTask(npc, target)) });
+    return true;
+  }
+
+  /**
+   * The slide lands in the task phase, so in his own turn that tick the player still awaits
+   * placement, is no valid target and his combat lets go. A tick later the player is placed and he
+   * takes them back up on his usual pace; the lair is single-way, so aggression would not.
+   */
+  class ReengageTask extends Task {
+    constructor(npc, target) {
+      super(1, npc, false);
+      this.npc = npc;
+      this.target = target;
+    }
+
+    execute() {
+      const { npc, target } = this;
       if (target.isRegistered() && npc.isRegistered() && npc.getHitpoints() > 0 && npc.getCombat().getTarget() == null) {
         npc.getCombat().attack(target);
       }
-    } });
-    return true;
+      this.stop();
+    }
+  }
+
+  /**
+   * His Magic hit. The engine reads the victim's protection prayer once, on the attack tick in the
+   * victim's turn (CombatFactory.applyProtectionPrayer); the freeze follows that same read, so a
+   * prayer switched on or off between the attack and the landing changes neither.
+   */
+  class IceHit extends PendingHit {
+    markImpactProtectionApplied() {
+      if (!this.hasAppliedImpactProtection()) {
+        this.prayerProtected = !this.bypassesProtectionPrayer()
+          && PrayerHandler.isProtecting(this.getTarget(), this.getProtectionType());
+      }
+      super.markImpactProtectionApplied();
+    }
   }
 
   class IceTrollKingCombatMethod extends CombatMethod {
@@ -167,7 +212,7 @@ function combatClass(api) {
           return [hit];
         }
         case Attack.MAGIC: {
-          const hit = new PendingHit(character, target, this, 2);
+          const hit = new IceHit(character, target, this, 2);
           CombatFactory.applyStyleDamage(hit, MAX_HIT.magic);
           return [hit];
         }
@@ -180,11 +225,14 @@ function combatClass(api) {
       }
     }
 
-    /** The Magic attack's ice lands with the hit; Protect from Magic stops it (Wiki). */
+    /**
+     * The Magic attack's ice lands with the hit; Protect from Magic stops it (Wiki), read when the
+     * damage read it (IceHit), not again on landing.
+     */
     handleAfterHitEffects(hit) {
-      if (this.attack !== Attack.MAGIC || !hit?.isAccurate?.()) return;
+      if (this.attack !== Attack.MAGIC || !hit?.isAccurate?.() || hit.prayerProtected) return;
       const target = hit.getTarget();
-      if (!target || praying(target, PrayerHandler.PROTECT_FROM_MAGIC)) return;
+      if (!target) return;
       target.performGraphic(new Graphic(SPOTANIM.iceImpact));
       CombatFactory.freezeTicks(target, FREEZE_TICKS, null, hit.getAttacker(), "ice");
     }

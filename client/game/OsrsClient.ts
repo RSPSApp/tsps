@@ -1,5 +1,35 @@
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
 import { toggleDisplayFps } from "./performance/DisplayFps";
+import { PerformanceConfig } from "./performance/PerformanceConfig";
+import { refreshPerformancePolicy } from "./performance/PerformancePolicy";
+import { GpuConfig } from "./plugins/gpu/GpuConfig";
+import {
+    CAMERA_ZOOM_DISPLAY_VARBIT,
+    CAMERA_ZOOM_FOV_MAX,
+    CAMERA_ZOOM_FOV_MIN,
+    CAMERA_ZOOM_RANGE_VARCS,
+    DEVICE_OPTION_AFK_MINUTES,
+    DEVICE_OPTION_BACKGROUND_FPS,
+    DEVICE_OPTION_FOREGROUND_FPS,
+    DEVICE_OPTION_FULLSCREEN,
+    DEVICE_OPTION_VIEW_DISTANCE,
+    GAME_OPTION_LONG_PRESS,
+    cameraZoomDisplayMode,
+    cameraZoomRangeUnset,
+    foregroundFpsCap,
+    fullscreenChange,
+    loadSavedAfkMinutes,
+    loadSavedBackgroundFps,
+    loadSavedForegroundFps,
+    loadSavedFullscreen,
+    loadSavedViewDistance,
+    saveAfkMinutes,
+    saveFullscreen,
+    saveBackgroundFps,
+    saveForegroundFps,
+    saveViewDistance,
+    viewDistanceTiles,
+} from "./settings/allSettingsClient";
 import { GearTextureLoader } from "../custom/items/GearTextureLoader";
 import { subscribePluginMessages } from '../network/serverConnection/domain/pluginMessages';
 import { receiveActorVisual } from '../render/gfx/ActorVisuals';
@@ -63,6 +93,8 @@ import {
     VARBIT_FOLLOWEROPS_DEPRIORITISED,
     VARBIT_HOTKEY_CANNOT_CLOSE_SIDEPANEL,
     VARBIT_KEYBINDING_ESC_TO_CLOSE,
+    VARBIT_CAMERA_ZOOM_MOUSE_DISABLED,
+    VARBIT_MINIMENU_LONG_PRESS,
     VARBIT_MOUSECAM_DISABLED,
     VARBIT_WORLDSWITCHER_DISABLE_CONFIRMATION,
     VARBIT_STAMINA_ACTIVE,
@@ -633,7 +665,16 @@ export class OsrsClient {
     gameOptions: Map<number, number> = new Map();
     // Device option 6 (screen brightness) starts from the saved setting, so the Settings slider
     // shows it.
-    deviceOptions: Map<number, number> = new Map([[DEVICE_OPTION_SCREEN_BRIGHTNESS, loadScreenBrightness()]]);
+    deviceOptions: Map<number, number> = new Map([
+        [DEVICE_OPTION_SCREEN_BRIGHTNESS, loadScreenBrightness()],
+        [DEVICE_OPTION_FOREGROUND_FPS, loadSavedForegroundFps()],
+        [DEVICE_OPTION_BACKGROUND_FPS, loadSavedBackgroundFps()],
+        [DEVICE_OPTION_VIEW_DISTANCE, loadSavedViewDistance()],
+        [DEVICE_OPTION_AFK_MINUTES, loadSavedAfkMinutes()],
+        [DEVICE_OPTION_FULLSCREEN, loadSavedFullscreen()],
+    ]);
+    /** Max background FPS. Undefined keeps the hidden-tab cap of 30. 0 is Unlimited. */
+    backgroundFpsLimit?: number;
     /** The palette starts at the saved brightness too, before the first icon is drawn. */
     private readonly paletteSeeded = applyPaletteBrightness(gammaFromScreenBrightness(loadScreenBrightness()));
     /** Minimap and world map tiles are drawn in the map workers, which keep their own palette. */
@@ -651,9 +692,12 @@ export class OsrsClient {
     settings: {
         leftClickOpensMenu: boolean;
         tapToDrop: boolean;
+        /** "Scroll wheel can change zoom distance": false while varbit 6357 is set. */
+        scrollWheelZoomEnabled: boolean;
     } = {
         leftClickOpensMenu: false,
         tapToDrop: false,
+        scrollWheelZoomEnabled: true,
     };
     minimenuBlockModes: number[] = [];
     minimenuOrderEdit: boolean = false;
@@ -1402,7 +1446,11 @@ export class OsrsClient {
             },
             true,
         );
+        this.bindFullscreen();
         this.inputManager.onRemappedHotkey = (event) => this.handleHotkeys(event);
+        this.inputManager.onIdleLogout = () => {
+            if (this.isLoggedIn()) this.performLogout();
+        };
         this.varcPersistence = new VarcPersistence({
             getVarManager: () => this.varManager,
         });
@@ -2430,6 +2478,7 @@ export class OsrsClient {
             },
             setGameOption: (optionId: number, value: number) => {
                 self.gameOptions.set(optionId, value);
+                if (optionId === GAME_OPTION_LONG_PRESS) self.inputManager.setMinimenuLongPressMs(value);
 
                 // Modern OSRS: CS2 scripts call gameoption_set with values from enum_981 lookup
                 // enum_981 maps percentage (0-100 varp) → 0-100 output (non-linear curve)
@@ -2503,6 +2552,23 @@ export class OsrsClient {
                         break;
                     case DEVICE_OPTION_SCREEN_BRIGHTNESS:
                         self.applyScreenBrightness(storedValue);
+                        break;
+                    case DEVICE_OPTION_FOREGROUND_FPS:
+                        self.applyForegroundFps(storedValue);
+                        break;
+                    case DEVICE_OPTION_VIEW_DISTANCE:
+                        self.applyViewDistance(storedValue);
+                        break;
+                    case DEVICE_OPTION_AFK_MINUTES:
+                        self.inputManager.setIdleLogoutMinutes(storedValue);
+                        saveAfkMinutes(storedValue);
+                        break;
+                    case DEVICE_OPTION_BACKGROUND_FPS:
+                        self.applyBackgroundFps(storedValue);
+                        break;
+                    case DEVICE_OPTION_FULLSCREEN:
+                        saveFullscreen(storedValue);
+                        self.applyFullscreen(storedValue);
                         break;
                 }
             },
@@ -3009,6 +3075,7 @@ export class OsrsClient {
                             displayMode = 3; // Mobile
                         }
                         this.varManager.setVarcInt(170, displayMode);
+                        this.enableCameraZoomSlider(payload.groupId);
                         console.log(`[OsrsClient] Set varc 170 (display mode) = ${displayMode}`);
                         // Initialize varc 171 (selected tab index) to 3 (inventory) if not already set
                         // This matches toplevel_init behavior: if (%varcint171 <= 0) { %varcint171 = 3; }
@@ -4980,6 +5047,35 @@ export class OsrsClient {
         this.audioVarp.applyMasterVolume();
     }
 
+    /**
+     * Full screen (setting 241, device option 17). The cache script flips the option inside the
+     * click. A reload cannot enter fullscreen until the next click, and that click is left to
+     * finish first so turning the row off does not flash the window open.
+     */
+    private bindFullscreen(): void {
+        if (typeof document === "undefined") return;
+        document.addEventListener("fullscreenchange", () => {
+            if (document.fullscreenElement != null) return;
+            if ((this.deviceOptions.get(DEVICE_OPTION_FULLSCREEN) ?? 0) !== 1) return;
+            this.deviceOptions.set(DEVICE_OPTION_FULLSCREEN, 0);
+            saveFullscreen(0);
+        });
+        if (loadSavedFullscreen() !== 1 || typeof window === "undefined") return;
+        const onGesture = () => {
+            window.removeEventListener("pointerdown", onGesture, true);
+            queueMicrotask(() => this.applyFullscreen(this.deviceOptions.get(DEVICE_OPTION_FULLSCREEN) ?? 0));
+        };
+        window.addEventListener("pointerdown", onGesture, true);
+    }
+
+    private applyFullscreen(value: number): void {
+        if (typeof document === "undefined") return;
+        const action = fullscreenChange(value, document.fullscreenElement != null);
+        const request = document.documentElement.requestFullscreen?.bind(document.documentElement);
+        if (action === "enter" && request) void request().catch(() => {});
+        else if (action === "exit") void document.exitFullscreen?.().catch(() => {});
+    }
+
     /** The Settings "Screen brightness" slider (device option 6, 0..100): saved, and the scene's gamma follows. */
     applyScreenBrightness(value: number): void {
         const brightness = normalizeScreenBrightness(value);
@@ -5001,6 +5097,70 @@ export class OsrsClient {
         return this.deviceOptions.get(DEVICE_OPTION_SCREEN_BRIGHTNESS) ?? loadScreenBrightness();
     }
 
+    /** Max foreground FPS. 999 is Unlimited and adds no cap. An unset option is left alone. */
+    applyForegroundFps(value: number): void {
+        const cap = foregroundFpsCap(value);
+        if (cap === null) return;
+        this.setTargetFps(cap);
+        saveForegroundFps(value);
+    }
+
+    /** Max background FPS while the tab is hidden. 999 is Unlimited. An unset option keeps 30. */
+    applyBackgroundFps(value: number): void {
+        const cap = foregroundFpsCap(value);
+        if (cap === null) return;
+        this.backgroundFpsLimit = cap;
+        saveBackgroundFps(value);
+    }
+
+    /** View distance, 25 to 90 tiles. An unset option leaves the performance preset alone. */
+    applyViewDistance(value: number): void {
+        const tiles = viewDistanceTiles(value);
+        if (tiles === null) return;
+        this.renderDistance = tiles;
+        this.lodDistance = deriveLodDistanceFromRenderDistance(tiles);
+        this.mapRadius = deriveMapRadiusFromRenderDistance(tiles);
+        this.applyMobileMapCacheBudget();
+        try {
+            this.runeLite.configManager.setConfigValue(PerformanceConfig, "drawDistance", tiles);
+            this.runeLite.configManager.setConfigValue(GpuConfig, "drawDistance", tiles);
+            refreshPerformancePolicy();
+        } catch (error) {
+            console.log("[OsrsClient] Failed to apply view distance", { error, tiles });
+        }
+        saveViewDistance(tiles);
+    }
+
+    /** Saved All Settings values, applied once the renderer and the performance config exist. */
+    private applySavedDisplayOptions(): void {
+        const fps = this.deviceOptions.get(DEVICE_OPTION_FOREGROUND_FPS) ?? 0;
+        if (fps > 0) this.applyForegroundFps(fps);
+        const background = this.deviceOptions.get(DEVICE_OPTION_BACKGROUND_FPS) ?? 0;
+        if (background > 0) this.applyBackgroundFps(background);
+        const distance = this.deviceOptions.get(DEVICE_OPTION_VIEW_DISTANCE) ?? 0;
+        if (distance > 0) this.applyViewDistance(distance);
+        const minutes = this.deviceOptions.get(DEVICE_OPTION_AFK_MINUTES) ?? 0;
+        if (minutes > 0) this.inputManager.setIdleLogoutMinutes(minutes);
+    }
+
+    /**
+     * The camera zoom slider (script 42) returns immediately while varbit 4606 is 0, and its
+     * range varcs start unset. Resizable mode is 2. The range is script 626's 128 to 896.
+     */
+    private enableCameraZoomSlider(root: number): void {
+        const vars = this.varManager;
+        if (!vars) return;
+        const mode = cameraZoomDisplayMode(root, vars.getVarbit(CAMERA_ZOOM_DISPLAY_VARBIT) ?? 0);
+        if (mode !== undefined) vars.setVarbit(CAMERA_ZOOM_DISPLAY_VARBIT, mode);
+        const rangeMissing = CAMERA_ZOOM_RANGE_VARCS.some((id) => cameraZoomRangeUnset(vars.getVarcInt(id)));
+        if (rangeMissing) {
+            vars.setVarcInt(CAMERA_ZOOM_RANGE_VARCS[0], CAMERA_ZOOM_FOV_MIN);
+            vars.setVarcInt(CAMERA_ZOOM_RANGE_VARCS[1], CAMERA_ZOOM_FOV_MAX);
+            vars.setVarcInt(CAMERA_ZOOM_RANGE_VARCS[2], CAMERA_ZOOM_FOV_MIN);
+            vars.setVarcInt(CAMERA_ZOOM_RANGE_VARCS[3], CAMERA_ZOOM_FOV_MAX);
+        }
+    }
+
     private applyInterfaceScalingPercentDeviceOption(value: number): void {
         this.audioVarp.applyInterfaceScalingPercentDeviceOption(value);
     }
@@ -5015,6 +5175,8 @@ export class OsrsClient {
         const varManager = this.varManager;
         if (!varManager) return;
         this.settings.leftClickOpensMenu = varManager.getVarp(VARP_MOUSE_BUTTONS) === 1;
+        this.settings.scrollWheelZoomEnabled = varManager.getVarbit(VARBIT_CAMERA_ZOOM_MOUSE_DISABLED) !== 1;
+        this.inputManager.setMinimenuLongPressMs(varManager.getVarbit(VARBIT_MINIMENU_LONG_PRESS) ?? 0);
         const mouseCamEnabled = varManager.getVarbit(VARBIT_MOUSECAM_DISABLED) !== 1;
         if (this.mouseCamEnabled !== mouseCamEnabled) this.mouseCamEnabled = mouseCamEnabled;
         ClientState.followerOpsLowPriority = varManager.getVarbit(VARBIT_FOLLOWEROPS_DEPRIORITISED) === 1;
@@ -6898,6 +7060,7 @@ export class OsrsClient {
 
                 // Show denial message to player via game message (type 0)
                 chatHistory.addMessage("game", reason);
+                this.inputManager.noteIdleLogoutRefused();
             }
         });
 
@@ -8147,6 +8310,7 @@ export class OsrsClient {
 
     private applyDisplayDefaults(): void {
         this.renderDistance = clampRenderDistance(this.renderDistance);
+        this.applySavedDisplayOptions();
         try {
             if (this.renderer) {
                 this.renderer.fpsLimit = this.targetFps;

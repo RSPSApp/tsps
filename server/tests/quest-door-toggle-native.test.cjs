@@ -154,7 +154,8 @@ test("Underground Pass: the witch's door stays shut and the witch is heard insid
 
 test('Underground Pass: the cat goes back, then the player walks in, takes the doll and walks out', async (t) => {
   const { ItemIdentifiers: I } = h.core;
-  const f = actor(t, 'underground_pass', 6, [2158, 4565, 1], [I.WITCHS_CAT]);
+  // Stage 7: Niloof has sent the player to the witch (varp 161, capture t4104).
+  const f = actor(t, 'underground_pass', 7, [2158, 4565, 1], [I.WITCHS_CAT]);
   await h.clickObject(f, 3270, [2158, 4566]);
   await closeChat(f);
   assert.equal(f.player.getInventory().getAmount(I.WITCHS_CAT), 0, 'Open with the cat returns it');
@@ -169,7 +170,7 @@ test('Underground Pass: the cat goes back, then the player walks in, takes the d
   await h.clickObject(f, 3272, [2157, 4564]);
   await closeChat(f);
   assert.equal(f.player.getInventory().getAmount(I.DOLL_OF_IBAN), 1, 'the doll from the chest');
-  assert.equal(h.stage(f), 7);
+  assert.equal(h.stage(f), 8, 'the chest searched (capture t4417)');
 
   await h.clickObject(f, 3270, [2158, 4566]);
   h.ticks(f, 4);

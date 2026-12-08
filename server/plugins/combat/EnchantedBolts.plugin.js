@@ -188,6 +188,8 @@ function equippedBolt(player) {
  */
 function procs(bolt, shot) {
   const traits = core.CombatSpecial.activeTraitsFor(shot.player);
+  // Annihilate suppresses enchanted bolts (wiki: Dragon crossbow; Mod Ash, 9 January 2018).
+  if (traits?.enchantedBoltEffectChanceMultiplier === 0) return false;
   if (shot.player.getAttribute(FORCE_PROC_ATTRIBUTE) === true) {
     shot.player.setAttribute(FORCE_PROC_ATTRIBUTE, false);
     return true;

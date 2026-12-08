@@ -407,6 +407,26 @@ test("Potion Storage: Deposit inventory there stores the potions (a first deposi
   assert.equal(f.p.getBank(0).getAmount(core.ItemIdentifiers.COINS), 100);
 });
 
+test("Potion Storage: a preset potion stays in the inventory", (t) => {
+  const id = obj("4dose2defense");
+  const preset = new core.Item(id, 1);
+  for (const meta of [core.Item.PRESET_META, core.Item.UNTRADEABLE_META, core.Item.UNBANKABLE_META]) preset.setMetaValue(meta, true);
+  const f = potionBanker(t, (p) => {
+    p.getInventory().setItem(0, preset);
+    p.getInventory().setItem(1, new core.Item(id, 1));
+  });
+  click(f.p, "depositpotion_toggle");
+  const keybind = { bulk: true, player: f.p, container: f.p.getInventory(), item: preset, slot: 0, emptyAll: false, allow: true };
+  PotionStorage.divertDeposit(keybind);
+  assert.equal(keybind.allow, true, "the deposit keybind leaves a preset potion");
+  assert.equal(PotionStorage.store(f.p, 0, 1), false);
+  assert.equal(f.p.getInventory().getItems()[0].isUnbankable(), true);
+  assert.equal(PotionStorage.storage(f.p).doses?.potionstore_super_defence_potion ?? 0, 0);
+  assert.equal(PotionStorage.store(f.p, 1, 1), true, "an ordinary copy of the same potion still stores");
+  assert.equal(PotionStorage.storage(f.p).doses.potionstore_super_defence_potion, 4);
+  assert.equal(f.p.getInventory().getItems()[0].getId(), id);
+});
+
 function press(p, name, { slot, op = 1 } = {}) {
   const widgetId = core.CacheDefinitions.getComponentId(name);
   const packet = { widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: op, slot };

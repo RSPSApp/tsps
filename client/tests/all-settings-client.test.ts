@@ -3,8 +3,6 @@ import { strict as assert } from "node:assert";
 import { InputManager } from "../game/InputManager";
 import {
     afkLogoutMinutes,
-    cameraZoomDisplayMode,
-    cameraZoomRangeUnset,
     foregroundFpsCap,
     fullscreenChange,
     minimenuLongPressMs,
@@ -35,13 +33,6 @@ assert.equal(fullscreenChange(2, false), "stay", "only 1 enters fullscreen");
 assert.equal(afkLogoutMinutes(0), 5);
 assert.equal(afkLogoutMinutes(15), 15);
 assert.equal(afkLogoutMinutes(7), 5, "a value off the row stays at 5 minutes");
-
-assert.equal(cameraZoomDisplayMode(161, 0), 2, "resizable mode lets the zoom slider run");
-assert.equal(cameraZoomDisplayMode(548, 0), undefined, "fixed mode leaves the slider off");
-assert.equal(cameraZoomDisplayMode(161, 2), undefined, "a mode already set is left alone");
-assert.equal(cameraZoomRangeUnset(-1), true);
-assert.equal(cameraZoomRangeUnset(0), true, "a zero range is not the slider's 128 to 896");
-assert.equal(cameraZoomRangeUnset(128), false);
 
 {
     const input = new InputManager();

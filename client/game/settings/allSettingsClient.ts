@@ -1,3 +1,7 @@
+import type { ConfigManager } from "../../runelite/client/config/ConfigManager";
+import { PerformanceConfig } from "../performance/PerformanceConfig";
+import { refreshPerformancePolicy } from "../performance/PerformancePolicy";
+
 /**
  * All Settings rows whose cache scripts already store a value the client was not applying.
  *
@@ -5,12 +9,17 @@
  * value; a new account stays on the 450 ms hold.
  * Framerate: script 2791 writes device option 5 (foreground) or 26 (background) from enum 5926.
  * 999 is Unlimited. Script 3646 uses the same options for the mobile row, including 20. The login
- * mobile_setfps opcode stays a no-op.
- * View distance: script 5193 writes device option 14, clamped to 25-90 tiles.
+ * mobile_setfps opcode stays a no-op. The login script (876) runs 6554, which fills in 120 / 30
+ * (60 / 60 on mobile) while option 5 reads 0, so an unset option reads as this client's own
+ * defaults instead: Unlimited in the foreground, 30 in the background.
+ * View distance: script 5193 writes device option 14, clamped to 25-90 tiles. It also runs at
+ * login, around cutscenes (90 while varbit 18141 is 1) and when a settings page draws its slider
+ * (3939), always from the slider's own varc 1292. Only a click on the slider is a choice; it is
+ * kept as the Performance draw distance.
  * AFK logout: script 7881 writes device option 23 as 5, 10, 15, 20, 25 or 30 minutes. 0 is the
  * 5 minute default.
- * Camera zoom: script 626 stores the slider range in varcs 1338-1341 (128 to 896). Script 42
- * applies the slider only while varbit 4606 is not 0. 2 is resizable mode.
+ * Camera zoom needs nothing here: the cache sets the range itself, and varbit 4606 (fov_clamp) is
+ * the cutscenes' zoom lock. Scripts 39 (wheel) and 42 (slider) do nothing unless it is 0.
  */
 
 export const GAME_OPTION_LONG_PRESS = 6;
@@ -33,20 +42,40 @@ export const DEFAULT_AFK_LOGOUT_MINUTES = 5;
 /** Enum 5926, plus 20 from the mobile Limit framerate row. 999 is Unlimited. */
 const FOREGROUND_FPS_VALUES = new Set([15, 20, 30, 60, 120, 144, 165, 180, 240, 999]);
 
-export const CAMERA_ZOOM_DISPLAY_VARBIT = 4606;
-export const RESIZABLE_ZOOM_DISPLAY_MODE = 2;
-export const CAMERA_ZOOM_RANGE_VARCS = [1338, 1339, 1340, 1341] as const;
-export const CAMERA_ZOOM_FOV_MIN = 128;
-export const CAMERA_ZOOM_FOV_MAX = 896;
-const RESIZABLE_ROOTS = new Set([161, 164, 165]);
+export const DEFAULT_FOREGROUND_FPS = 999;
+export const DEFAULT_BACKGROUND_FPS = 30;
+
+/** The slider's click handlers: the settings side panel's (439) and All Settings' (3861). */
+const VIEW_DISTANCE_CLICK_SCRIPTS = new Set([439, 3861]);
 
 const STORAGE_KEYS = {
-    foregroundFps: "osrs.foregroundFps",
-    backgroundFps: "osrs.backgroundFps",
-    viewDistance: "osrs.viewDistance",
+    foregroundFps: "osrs.maxForegroundFps",
+    backgroundFps: "osrs.maxBackgroundFps",
     afkMinutes: "osrs.afkMinutes",
     fullscreen: "osrs.fullscreen",
 } as const;
+
+/**
+ * An earlier version saved the login scripts' defaults under these keys as if the player had chosen
+ * them, and wrote the view distance's 25 over the Performance and GPU draw distances.
+ */
+const LOGIN_DEFAULT_KEYS = ["osrs.foregroundFps", "osrs.backgroundFps", "osrs.viewDistance"];
+const DRAW_DISTANCE_CONFIG_KEYS = ["rl.config.performance.drawDistance", "rl.config.gpu.drawDistance"];
+
+/** Once per browser: forgets those values. Runs before the plugin config is read. */
+export function forgetSavedLoginDefaults(): void {
+    try {
+        if (typeof localStorage === "undefined") return;
+        if (localStorage.getItem("osrs.viewDistance") === String(VIEW_DISTANCE_MIN)) {
+            for (const key of DRAW_DISTANCE_CONFIG_KEYS) {
+                if (localStorage.getItem(key) === String(VIEW_DISTANCE_MIN)) localStorage.removeItem(key);
+            }
+        }
+        for (const key of LOGIN_DEFAULT_KEYS) localStorage.removeItem(key);
+    } catch {
+        // Blocked storage: nothing was saved.
+    }
+}
 
 function readStored(key: string): number {
     try {
@@ -104,14 +133,17 @@ export function afkLogoutMinutes(value: number): number {
     return (AFK_LOGOUT_MINUTES as readonly number[]).includes(minutes) ? minutes : DEFAULT_AFK_LOGOUT_MINUTES;
 }
 
-/** 2 while a resizable gameframe is open and the zoom scripts still think the mode is fixed. */
-export function cameraZoomDisplayMode(root: number, current: number): number | undefined {
-    if (!RESIZABLE_ROOTS.has(root) || (current | 0) !== 0) return undefined;
-    return RESIZABLE_ZOOM_DISPLAY_MODE;
+/** Whether a click on the view distance slider is among the running scripts (outermost first). */
+export function viewDistanceChosen(runningScripts: readonly number[]): boolean {
+    return runningScripts.some((id) => VIEW_DISTANCE_CLICK_SCRIPTS.has(id));
 }
 
-export function cameraZoomRangeUnset(current: number): boolean {
-    return (current | 0) < CAMERA_ZOOM_FOV_MIN;
+/** Keeps a slider choice as the Performance draw distance, which wins over the GPU and HD ones. */
+export function chooseViewDistance(configManager: ConfigManager, value: number): void {
+    const tiles = viewDistanceTiles(value);
+    if (tiles === null) return;
+    configManager.setConfigValue(PerformanceConfig, "drawDistance", tiles);
+    refreshPerformancePolicy();
 }
 
 export function loadSavedForegroundFps(): number {
@@ -120,10 +152,6 @@ export function loadSavedForegroundFps(): number {
 
 export function loadSavedBackgroundFps(): number {
     return readStored(STORAGE_KEYS.backgroundFps);
-}
-
-export function loadSavedViewDistance(): number {
-    return readStored(STORAGE_KEYS.viewDistance);
 }
 
 export function loadSavedAfkMinutes(): number {
@@ -140,10 +168,6 @@ export function saveForegroundFps(value: number): void {
 
 export function saveBackgroundFps(value: number): void {
     writeStored(STORAGE_KEYS.backgroundFps, value | 0);
-}
-
-export function saveViewDistance(value: number): void {
-    writeStored(STORAGE_KEYS.viewDistance, value | 0);
 }
 
 export function saveAfkMinutes(value: number): void {

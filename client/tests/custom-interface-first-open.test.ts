@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import * as cameraZoomSettings from "../game/settings/allSettingsClient";
 
 import { loadFromPayload, setCustomInterface } from "../common/gamemode/GamemodeContentStore";
 import { STANDARD_GAMEFRAME_ROOT, loadGameframePaneRedirect } from "../game/widgets/gameframePanes";
@@ -29,7 +28,7 @@ console.log = () => {}; // OsrsClient and the content store log every step
 const source = ts.createSourceFile("OsrsClient.ts",
     fs.readFileSync(path.resolve(__dirname, "../game/OsrsClient.ts"), "utf8"), ts.ScriptTarget.Latest, true);
 const METHODS = new Set(["mountSubInterface", "mapGameframeTargetUid", "getGameframePaneRedirect",
-    "holdForUnloadedGroup", "cancelPendingInterfaceOpen", "enableCameraZoomSlider"]);
+    "holdForUnloadedGroup", "cancelPendingInterfaceOpen"]);
 const methods: string[] = [];
 let handlerSource = "";
 let heldActionsSource = "";
@@ -45,12 +44,10 @@ assert.equal(methods.length, METHODS.size);
 const compile = (code: string) => ts.transpileModule(code, {
     compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
 }).outputText;
-const Methods = new Function("STANDARD_GAMEFRAME_ROOT", "loadGameframePaneRedirect", "markWidgetsLoaded", "HELD_WIDGET_ACTIONS", "CHATBOX_MODAL_UID", "cameraZoomSettings",
-    compile(`const { CAMERA_ZOOM_DISPLAY_VARBIT, CAMERA_ZOOM_FOV_MIN, CAMERA_ZOOM_FOV_MAX,
-        CAMERA_ZOOM_RANGE_VARCS, cameraZoomDisplayMode, cameraZoomRangeUnset } = cameraZoomSettings;
-        class Methods {${methods.join("\n")}}; return Methods;`))(
+const Methods = new Function("STANDARD_GAMEFRAME_ROOT", "loadGameframePaneRedirect", "markWidgetsLoaded", "HELD_WIDGET_ACTIONS", "CHATBOX_MODAL_UID",
+    compile(`class Methods {${methods.join("\n")}}; return Methods;`))(
     STANDARD_GAMEFRAME_ROOT, loadGameframePaneRedirect, () => {}, new Function(`return ${heldActionsSource}`)(),
-    (162 << 16) | 568, cameraZoomSettings);
+    (162 << 16) | 568);
 
 const { createWidgetGroup, FLAG_OP1, TYPE_RECTANGLE, TYPE_TEXT } = require("../../server/plugins/interface/widgetGroup");
 const GROUP = 30090;
@@ -143,10 +140,7 @@ async function main() {
     try {
         wm.resize(800, 600);
         send(encodeWidgetSetRoot(161));
-        assert.equal(varbits.get(cameraZoomSettings.CAMERA_ZOOM_DISPLAY_VARBIT), 2,
-            "the actual root handler initializes the resizable camera slider");
-        assert.deepEqual(cameraZoomSettings.CAMERA_ZOOM_RANGE_VARCS.map(id => varcs.get(id)),
-            [128, 896, 128, 896], "the actual camera method initializes its range without replacing interface handling");
+        assert.equal(varbits.get(4606), undefined, "opening the gameframe leaves the cutscenes' zoom lock (fov_clamp) off");
         send(encodeWidgetSetRoot(378)); // an existing account logs in to the welcome screen
 
         // The open and its contents arrive in one batch; the definition is still on its way.

@@ -438,6 +438,7 @@ function cargoChanged({ player }) {
 const HOLD_ACTIONS = { Open: openHold, "Deposit-all": depositAllFromLoc, "Deposit-held": depositHeld };
 
 module.exports = {
+  storeTool,
   opAmount,
   register(api) {
     pluginApi = api;

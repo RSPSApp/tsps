@@ -5216,3 +5216,31 @@ test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit 
   talk();
   assert.ok(done(f, "prove-yourself-to-ponts"), f.messages.join(" | "));
 });
+
+test("deed: the Revenant Caves' Emblem Trader buys an ancient medallion for coins, once, and only that trader and those items (Wiki: Ancient medallion)", async (t) => {
+  const f = pactsCharacter(t, [3196, 10223, 0], [1, 11]);
+  f.player.setAttribute("league:type", 2);
+  const inventory = f.player.getInventory();
+  const trader = core.NPC.create(core.NpcIdentifiers.EMBLEM_TRADER, f.player.getLocation().clone());
+  core.World.getNpcs().add(trader);
+  t.after(() => core.World.getNpcs().remove(trader));
+  const crater = core.NPC.create(core.NpcIdentifiers.EMBLEM_TRADER_2, f.player.getLocation().clone());
+  const use = (npc, itemId, slot = inventory.getItems().findIndex((i) => i?.getId() === itemId)) => PM.emitItemOnNpc({ player: f.player, target: npc, definition: npc.getDefinition(), npcId: npc.getContentId(f.player), targetIndex: npc.getIndex(), item: inventory.get(slot), itemId, slot, handled: false });
+  const MEDALLION = 22299;
+  const LOGS = item("Logs");
+  for (let i = 0; i < 26; i++) inventory.add(new core.Item(LOGS), false);
+  inventory.add(new core.Item(MEDALLION), false);
+  inventory.add(new core.Item(MEDALLION), false);
+  assert.equal(inventory.getFreeSlots(), 0, "the pack is full: two medallions and 26 logs");
+  use(crater, MEDALLION);
+  use(trader, LOGS);
+  assert.equal(inventory.getAmount(MEDALLION), 2, "the crater's trader and a log buy nothing");
+  assert.ok(!done(f, "trade-with-the-emblem-trader"));
+  await send(f, { type: "item_on_npc", targetIndex: trader.getIndex(), itemId: MEDALLION, slot: 27, widgetId: 149 << 16 }, 4);
+  assert.equal(inventory.get(26)?.getId(), MEDALLION, "the first medallion stays when the second slot is sold");
+  assert.equal(inventory.get(27)?.getId(), core.ItemIdentifiers.COINS, "the coins reuse the clicked slot");
+  assert.equal(inventory.getAmount(MEDALLION), 1, "one medallion is sold and the other stays");
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 4000000);
+  assert.equal(inventory.getFreeSlots(), 0, "the coins take the slot the medallion left");
+  assert.ok(done(f, "trade-with-the-emblem-trader"), `${f.messages}`);
+});

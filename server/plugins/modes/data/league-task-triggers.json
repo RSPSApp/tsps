@@ -1,6 +1,7 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "2": {
+    "trade-with-the-emblem-trader": {"kind": "deed", "event": "emblem-trader:artefact-sold", "where": {"itemId": [22299, 22300, 22301, 22302, 22303, 22304, 22305, 22306, 22307]}, "count": 1},
     "complete-the-theatre-of-blood-in-20-00": {"kind": "deed", "event": "tob:completed", "where": {"mode": ["normal", "hard"]}, "atMost": {"ticks": 2000, "size": 3}, "count": 1},
     "complete-the-theatre-of-blood-in-16-00": {"kind": "deed", "event": "tob:completed", "where": {"mode": ["normal", "hard"]}, "atMost": {"ticks": 1600, "size": 3}, "count": 1},
     "defeat-the-nightmare-in-3-00": {"kind": "deed", "event": "nightmare:killed", "where": {"phosani": false}, "atMost": {"ticks": 300, "team": 5}, "count": 1},

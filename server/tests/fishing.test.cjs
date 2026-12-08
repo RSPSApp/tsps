@@ -2429,3 +2429,156 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
   assert.equal(tutorialPlayer.getInventory().getAmount(I.CLUE_BOTTLE_BEGINNER_), 0);
 
 });
+
+test("stripy feathers lure rainbow fish: 38 Fishing, 80 XP, members, before plain feathers from 38", async () => {
+  const World = require("../dist/game/definition/WorldDefinition");
+  const ClueBottles = require("../plugins/skills/fishing/ClueBottles.Fishing");
+  const events = [];
+  let boxStripy = 0, boxPlain = 0, bareHands = false;
+  const emit = (name, request) => {
+    TAUGHT_BAREHAND(name, request);
+    events.push([name, request]);
+    // A tackle box holding stripy feathers ("storage:amount", "storage:take").
+    if (name === "storage:amount" && request.itemId === 10087) request.amount = boxStripy;
+    if (name === "storage:take" && request.itemId === 10087) { boxStripy -= request.amount; request.taken = request.amount; }
+    if (name === "storage:amount" && request.itemId === 314) request.amount = boxPlain;
+    // A league relic's bare hands (Barbarian Gathering): any fishing tool, no bait.
+    if (name === "fishing:tool" && bareHands && !request.variant) request.variant = { ...request.variants[0], level: 1, baitless: true };
+  };
+  const { core, Fishing, fisher, amount, spot, start, ticks } = await fishingLoop({ emitCustomEvent: emit });
+  const { ItemIdentifiers: I, NpcIdentifiers: N, NpcDefinition } = core;
+  const { TOOLS, FISH, catchChance, rollCatch, getSpotTool } = Fishing;
+  assert.equal(I.STRIPY_FEATHER, 10087);
+  const definition = NpcDefinition.forId(N.ROD_FISHING_SPOT_10);
+  const lure = (p) => getSpotTool(N.ROD_FISHING_SPOT_10, definition, definition.getActions().indexOf("Lure") + 1, p);
+  const members = World.isMembersWorld;
+  const freeWorld = (body) => {
+    World.isMembersWorld = () => false;
+    try { return body(); } finally { World.isMembersWorld = members; }
+  };
+
+  // Wiki (Raw rainbow fish): 38 Fishing, 80 XP, chart 8/64: 11.7% at 38, 25.4% at 99. Wiki (Fishing): rainbow fish only.
+  assert.equal(FISH.RAINBOW_FISH.id, I.RAW_RAINBOW_FISH);
+  assert.equal(FISH.RAINBOW_FISH.level, 38);
+  assert.equal(FISH.RAINBOW_FISH.experience, 80);
+  assert.equal(catchChance(38, FISH.RAINBOW_FISH), 30 / 256);
+  assert.equal(catchChance(99, FISH.RAINBOW_FISH), 65 / 256);
+  assert.deepEqual(TOOLS.RAINBOW_FLY_ROD.fish, [FISH.RAINBOW_FISH]);
+  assert.deepEqual(TOOLS.RAINBOW_FLY_ROD.bait, [I.STRIPY_FEATHER]);
+  assert.equal(Fishing.rollInterval(TOOLS.RAINBOW_FLY_ROD), 5);
+  assert.deepEqual(TOOLS.FLY_FISHING_ROD.fish, [FISH.SALMON, FISH.TROUT], "plain feathers never catch rainbow fish");
+  assert.deepEqual(TOOLS.FLY_FISHING_ROD.bait, [I.FEATHER]);
+
+  // Which Lure the click gets.
+  assert.equal(lure(fisher({ level: 38, items: [[I.FLY_FISHING_ROD], [I.STRIPY_FEATHER, 5]] })), TOOLS.RAINBOW_FLY_ROD);
+  assert.equal(lure(fisher({ level: 38, items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5], [I.STRIPY_FEATHER, 5]] })), TOOLS.RAINBOW_FLY_ROD, "stripy first from 38");
+  assert.equal(lure(fisher({ level: 37, items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5], [I.STRIPY_FEATHER, 5]] })), TOOLS.FLY_FISHING_ROD, "plain feathers below 38");
+  assert.equal(lure(fisher({ level: 37, items: [[I.FLY_FISHING_ROD], [I.STRIPY_FEATHER, 5]] })), TOOLS.RAINBOW_FLY_ROD, "stripy alone refuses below 38");
+  assert.equal(lure(fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5]] })), TOOLS.FLY_FISHING_ROD);
+  assert.equal(lure(null), TOOLS.FLY_FISHING_ROD, "no player (bots' spot index)");
+  assert.equal(getSpotTool(N.ROD_FISHING_SPOT_10, definition, definition.getActions().indexOf("Bait") + 1,
+    fisher({ items: [[I.FISHING_ROD], [I.FISHING_BAIT, 5], [I.STRIPY_FEATHER, 5]] })), TOOLS.PIKE_ROD);
+  boxStripy = 3;
+  assert.equal(lure(fisher({ items: [[I.FLY_FISHING_ROD]] })), TOOLS.RAINBOW_FLY_ROD, "stripy feathers in the tackle box");
+  freeWorld(() => {
+    assert.equal(lure(fisher({ items: [[I.FLY_FISHING_ROD]] })), TOOLS.FLY_FISHING_ROD, "nor from the tackle box on a free world");
+    boxStripy = 0;
+    assert.equal(lure(fisher({ items: [[I.FLY_FISHING_ROD], [I.STRIPY_FEATHER, 5]] })), TOOLS.FLY_FISHING_ROD, "members item on a free world");
+  });
+  boxPlain = 5;
+  assert.equal(lure(fisher({ level: 37, items: [[I.FLY_FISHING_ROD], [I.STRIPY_FEATHER, 5]] })), TOOLS.FLY_FISHING_ROD, "plain feathers in the tackle box below 38");
+  boxPlain = 0;
+  // A boost counts, as for every fishing level: boosted from 36 to 38, stripy feathers come first and the rod takes them.
+  const boosted = fisher({ level: 38, items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5], [I.STRIPY_FEATHER, 5]] });
+  const skills = boosted.getSkillManager();
+  boosted.getSkillManager = () => ({ ...skills, getMaxLevel: () => 36 });
+  assert.equal(lure(boosted), TOOLS.RAINBOW_FLY_ROD, "boosted to 38");
+  assert.ok(Fishing.hasToolRequirements(boosted, TOOLS.RAINBOW_FLY_ROD), "the rod accepts the boosted level");
+  // Bare hands need no feathers: below 38 stripy feathers leave them on trout and salmon; from 38 they lure rainbow fish.
+  bareHands = true;
+  const hands = fisher({ level: 30, items: [[I.STRIPY_FEATHER, 5]] });
+  assert.equal(lure(hands), TOOLS.FLY_FISHING_ROD, "bare hands below 38");
+  assert.ok(Fishing.hasToolRequirements(hands, TOOLS.FLY_FISHING_ROD), "bare hands fish trout and salmon without feathers");
+  assert.equal(lure(fisher({ level: 38, items: [[I.STRIPY_FEATHER, 5]] })), TOOLS.RAINBOW_FLY_ROD, "bare hands from 38");
+  bareHands = false;
+  assert.deepEqual(rollCatch(fisher({ items: [] }), TOOLS.RAINBOW_FLY_ROD, () => 0), [FISH.RAINBOW_FISH]);
+  assert.deepEqual(rollCatch(fisher({ level: 37, items: [] }), TOOLS.RAINBOW_FLY_ROD, () => 0), []);
+
+  const clueBases = [];
+  const rollClueBottles = ClueBottles.rollClueBottles;
+  ClueBottles.rollClueBottles = (player, base) => clueBases.push(base);
+  try {
+    await withRandom(0.02, async () => {
+      // One stripy feather per catch, the plain ones kept; the fly rod's start line and animations.
+      const p = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 10], [I.STRIPY_FEATHER, 10]] });
+      start(p, spot(N.ROD_FISHING_SPOT_10, 40), "Lure");
+      assert.deepEqual(p.messages, ["You cast out your line...<br>You attempt to catch a fish."]);
+      ticks(3);
+      assert.equal(amount(p, I.RAW_RAINBOW_FISH), 0);
+      ticks(1);
+      assert.equal(amount(p, I.RAW_RAINBOW_FISH), 1);
+      assert.equal(p.messages.at(-1), "You catch a rainbow fish.");
+      assert.equal(p.xp, 80);
+      assert.equal(amount(p, I.STRIPY_FEATHER), 9);
+      assert.equal(amount(p, I.FEATHER), 10);
+      assert.equal(amount(p, I.RAW_TROUT) + amount(p, I.RAW_SALMON), 0);
+      assert.deepEqual(p.animations, [622, 623]);
+      assert.deepEqual(clueBases, [137739], "Wiki (Clue bottle): rainbow fish's base 137,739");
+      const success = events.filter(([name]) => name === "fishing:success").map(([, event]) => event);
+      assert.deepEqual(success.map((event) => [event.itemId, event.petBase]), [[I.RAW_RAINBOW_FISH, 137739]], "Wiki (Heron)");
+      ticks(5);
+      assert.equal(amount(p, I.RAW_RAINBOW_FISH), 2);
+
+      // The last stripy feather ends the run with the fly rod's box; a new click fishes the plain feathers.
+      const last = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5], [I.STRIPY_FEATHER, 1]] });
+      const pool = spot(N.ROD_FISHING_SPOT_10, 41);
+      start(last, pool, "Lure");
+      ticks(4);
+      assert.equal(amount(last, I.RAW_RAINBOW_FISH), 1);
+      assert.equal(amount(last, I.STRIPY_FEATHER), 0);
+      ticks(5);
+      assert.equal(last.statements[0].getDialogues().get(0).getText(), "You don't have any feathers left.");
+      assert.equal(amount(last, I.RAW_RAINBOW_FISH) + amount(last, I.RAW_TROUT) + amount(last, I.RAW_SALMON), 1);
+      assert.equal(amount(last, I.FEATHER), 5);
+      start(last, pool, "Lure");
+      ticks(10);
+      assert.ok(amount(last, I.RAW_TROUT) + amount(last, I.RAW_SALMON) > 0, "plain feathers on the next click");
+      assert.equal(amount(last, I.RAW_RAINBOW_FISH), 1);
+
+      // Below 38: plain feathers fish trout and salmon; stripy feathers alone get the level line.
+      const low = fisher({ level: 37, items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5], [I.STRIPY_FEATHER, 5]] });
+      start(low, spot(N.ROD_FISHING_SPOT_10, 42), "Lure");
+      ticks(4);
+      assert.equal(amount(low, I.RAW_TROUT) + amount(low, I.RAW_SALMON), 1);
+      assert.equal(amount(low, I.STRIPY_FEATHER), 5);
+      const lowStripy = fisher({ level: 37, items: [[I.FLY_FISHING_ROD], [I.STRIPY_FEATHER, 5]] });
+      start(lowStripy, spot(N.ROD_FISHING_SPOT_10, 43), "Lure");
+      ticks(4);
+      assert.deepEqual(lowStripy.messages, ["You need a Fishing level of at least 38 to do this."]);
+      assert.equal(amount(lowStripy, I.RAW_RAINBOW_FISH), 0);
+
+      // A pearl fly fishing rod and stripy feathers in the tackle box.
+      boxStripy = 1;
+      const boxed = fisher({ items: [[I.PEARL_FLY_FISHING_ROD]] });
+      start(boxed, spot(N.ROD_FISHING_SPOT_10, 44), "Lure");
+      ticks(4);
+      assert.equal(amount(boxed, I.RAW_RAINBOW_FISH), 1);
+      assert.equal(boxStripy, 0);
+      boxStripy = 0;
+
+      // Free worlds: stripy feathers are unusable, so the plain fly rod's refusal or its trout and salmon.
+      freeWorld(() => {
+        const free = fisher({ items: [[I.FLY_FISHING_ROD], [I.STRIPY_FEATHER, 5]] });
+        start(free, spot(N.ROD_FISHING_SPOT_10, 45), "Lure");
+        assert.equal(free.statements[0].getDialogues().get(0).getText(), "You don't have any feathers left.");
+        const both = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5], [I.STRIPY_FEATHER, 5]] });
+        start(both, spot(N.ROD_FISHING_SPOT_10, 46), "Lure");
+        ticks(4);
+        assert.equal(amount(both, I.RAW_TROUT) + amount(both, I.RAW_SALMON), 1);
+        assert.equal(amount(both, I.STRIPY_FEATHER), 5);
+      });
+    });
+  } finally {
+    ClueBottles.rollClueBottles = rollClueBottles;
+  }
+});

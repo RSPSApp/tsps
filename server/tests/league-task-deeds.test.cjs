@@ -4104,7 +4104,7 @@ test("50 tickets at once, the Hallowed tools, Morytania's rum, the 85 gate and a
 
 test("Enhance a Trident of the Seas: a trident of the swamp counts in Leagues II only (Wiki: Leagues II accepts either)", (t) => {
   const I = core.ItemIdentifiers;
-  for (const [type, swampCounts] of [[2, true], [6, false]]) {
+  for (const [type, swampCounts] of [[2, true], [5, false], [6, false]]) {
     const f = pactsCharacter(t);
     f.player.setAttribute("league:type", type);
     const inventory = f.player.getInventory();
@@ -4113,6 +4113,24 @@ test("Enhance a Trident of the Seas: a trident of the swamp counts in Leagues II
     PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(I.UNCHARGED_TOXIC_TRIDENT), itemId: I.UNCHARGED_TOXIC_TRIDENT, npcId: 7412, slot: 0, handled: false });
     assert.equal(inventory.getAmount(I.UNCHARGED_TOXIC_TRIDENT_E_), 1, `Lieve enhances the swamp trident (type ${type})`);
     assert.equal(done(f, "enhance-a-trident-of-the-seas"), swampCounts, `type ${type}: ${f.messages.slice(-2)}`);
+  }
+});
+
+test("Raging Echoes: Morytania unlock does not smuggle rum; all three seas inputs enhance through Lieve", (t) => {
+  const I = core.ItemIdentifiers;
+  const visitor = pactsCharacter(t);
+  visitor.player.setAttribute("league:type", 5);
+  PM.emitCustomEvent("league:area-unlocked", { player: visitor.player, league: 5, area: 5 });
+  assert.ok(!done(visitor, "smuggle-some-rum"), "Demonic Pacts' regional auto-award is not a Raging Echoes deed");
+  for (const itemId of [I.UNCHARGED_TRIDENT, I.TRIDENT_OF_THE_SEAS, I.TRIDENT_OF_THE_SEAS_FULL_]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", 5);
+    const inventory = f.player.getInventory();
+    inventory.adds(itemId, 1);
+    for (let i = 0; i < 10; i++) inventory.adds(I.KRAKEN_TENTACLE, 1);
+    PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(itemId), itemId, npcId: 7412, slot: 0, handled: false });
+    assert.ok(done(f, "enhance-a-trident-of-the-seas"), `seas input ${itemId}: ${f.messages.slice(-2)}`);
+    assert.equal(inventory.getAmount(I.KRAKEN_TENTACLE), 0, "the real enhancement consumes ten tentacles");
   }
 });
 
@@ -4976,24 +4994,108 @@ for (const type of [2, 4, 5]) test(`Check a grown Magic Tree in Lumbridge: the p
   assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));
 });
 
-test("a Gorak kill drops Big bones, and its gem table roll completes the task in league VI", (t) => {
-  const { addDrops, creditGem } = require("../plugins/npcs/Goraks.plugin.js")._test;
-  const f = pactsCharacter(t);
-  const other = [];
-  addDrops({ player: f.player, npcId: 1, drops: other });
-  assert.deepEqual(other, [], "another NPC");
-  t.mock.method(Math, "random", () => 0.6); // past the table's 63/128 nothing, into the sapphire
-  for (const npcId of [1834, 3141]) {
-    const drops = [];
-    addDrops({ player: f.player, npcId, drops });
-    assert.deepEqual(drops.map((d) => d.itemId), [532, 1623], "Big bones and an uncut sapphire");
-    assert.ok(!done(f, "get-a-gem-from-a-gorak"), "not before the drops are settled");
-    creditGem({ player: f.player, drops: [] });
-    assert.ok(!done(f, "get-a-gem-from-a-gorak"), "an Ironman's shared kill drops nothing");
-    if (npcId === 3141) creditGem({ player: f.player, drops });
-  }
-  assert.ok(done(f, "get-a-gem-from-a-gorak"));
+test("native Gorak deaths use exported tables, unlock only in the Plane and credit surviving shared loot", (t) => {
+  const plugin = require("../plugins/npcs/Goraks.plugin.js")._test;
+  const f = pactsCharacter(t, [3030, 5340, 0], [21]);
+  const selections = [], settled = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    const result = emit(name, event);
+    if (event.player === f.player && name === "npc-drops:table") selections.push(event.table?.label);
+    if (event.player === f.player && name === "npc-drops:generated") settled.push(event.drops.map(drop => drop.itemId));
+    return result;
+  });
+  t.mock.method(Math, "random", () => 0.6);
+  assert.equal(f.player.getLocation().getX(), 3030, "General Gorak square does not bounce");
+  f.player.moveTo(new core.Location(2900, 5350, 0)); f.player.needsPlacement = false;
+  assert.notEqual(f.player.getLocation().getX(), 2900, "nearby locked GWD area stays blocked");
+  f.player.setAttribute("league:areas", [3, 21]);
+  f.player.setLocation(new core.Location(2900, 5350, 0)); f.player.needsPlacement = false;
+  ragingKill(t, f, 3141);
+  assert.equal(selections.at(-1), "Full", "GWD before a Plane kill uses Full");
+  assert.equal(f.player.getAttribute(plugin.PLANE_KILL_ATTRIBUTE) ?? 0, 0);
+  assert.equal(done(f, "get-a-gem-from-a-gorak"), false);
+  f.player.setLocation(new core.Location(3030, 5340, 0)); f.player.needsPlacement = false;
+  ragingKill(t, f, 1834);
+  assert.equal(selections.at(-1), "Full", "the first Plane kill itself still uses Full");
+  assert.equal(f.player.getAttribute(plugin.PLANE_KILL_ATTRIBUTE), 1);
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const snapshot = PlayerSave.fromPlayer(f.player);
+  assert.equal(snapshot.attributes[plugin.PLANE_KILL_ATTRIBUTE], 1);
+  f.player.setAttribute(plugin.PLANE_KILL_ATTRIBUTE, 0);
+  snapshot.applyToPlayer(f.player);
+  assert.equal(f.player.getAttribute(plugin.PLANE_KILL_ATTRIBUTE), 1, "real save snapshot restores unlock");
+  ragingKill(t, f, 1834);
+  assert.equal(selections.at(-1), "Gems");
+  assert.deepEqual(settled.at(-1), [532, 1623], "exported guaranteed bones and shared sapphire");
+  assert.equal(done(f, "get-a-gem-from-a-gorak"), true);
+  f.player.setLocation(new core.Location(2900, 5350, 0)); f.player.needsPlacement = false;
+  ragingKill(t, f, 3141);
+  assert.equal(selections.at(-1), "Gems", "saved Plane kill applies to GWD too");
+  ragingKill(t, f, 3141, () => f.player.setTeleporting(true));
+  assert.equal(selections.at(-1), "Full", "native teleport hold selects Full");
+  f.player.setTeleporting(false);
 });
+
+
+test("native assisted Ironman Gorak death removes the actual gem before task credit", (t) => {
+  const f = pactsCharacter(t, [3030, 5340, 0], [21]);
+  const assist = pactsCharacter(t, [3030, 5340, 0], [21]);
+  const plugin = require("../plugins/npcs/Goraks.plugin.js")._test;
+  t.mock.method(Math, "random", () => 0.6);
+  ragingKill(t, f, 1834);
+  assert.equal(f.player.getAttribute(plugin.PLANE_KILL_ATTRIBUTE), 1);
+  assert.equal(done(f, "get-a-gem-from-a-gorak"), false);
+  f.player.setAttribute("ironman:mode", "ironman");
+  ragingKill(t, f, 1834, () => {}, assist);
+  assert.equal(done(f, "get-a-gem-from-a-gorak"), false, "settled shared-kill loot is empty");
+  assert.ok(f.messages.some(line => line.includes("don't get loot if other")));
+});
+
+
+test("native Zombie pirate death explicitly selects regular or medium-diary loot", t => {
+  const f = pactsCharacter(t, [3240, 3600, 0], [11, 21]);
+  const tables = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    const result = emit(name, event);
+    if (name === "npc-drops:table" && event.player === f.player) tables.push(event.table?.table_id);
+    return result;
+  });
+  ragingKill(t, f, 13489);
+  assert.equal(tables.at(-1), "zombie_pirate_2", "regular even when diary table is first in export");
+  const diary = require("../plugins/achievements/diaries/Data.AchievementDiaries").BY_KEY.get("wilderness");
+  const progress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
+  for (const task of diary.tiers.medium.tasks) progress.completeTask(f.player, diary, task.key, { silent: true });
+  ragingKill(t, f, 13489);
+  assert.equal(tables.at(-1), "zombie_pirate", "medium diary now selects its own table");
+});
+
+test("native public Scurrius death gives the helper its explicit non-MVP table", t => {
+  const f = pactsCharacter(t);
+  const assist = pactsCharacter(t);
+  for (const fixture of [f, assist]) {
+    fixture.player.setAttribute("league:type", 5);
+    fixture.player.setAttribute("league:areas", [1]);
+    fixture.player.moveTo(new core.Location(3295, 9867, 0)); fixture.player.needsPlacement = false;
+  }
+  const rolled = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    const result = emit(name, event);
+    if (name === "npc-drops:roll-table" && [f.player, assist.player].includes(event.player)) {
+      rolled.push([event.player, event.tableId, event.drops.slice()]);
+    }
+    return result;
+  });
+  t.mock.method(Math, "random", () => 0.6);
+  ragingKill(t, f, core.NpcIdentifiers.SCURRIUS, () => {}, assist);
+  assert.equal(rolled.find(([player]) => player === f.player)?.[1], "scurrius");
+  const helper = rolled.find(([player]) => player === assist.player);
+  assert.equal(helper?.[1], "scurrius_2", "a helper's NPC now maps both variants, so role is explicit");
+  assert.deepEqual(helper[2].map(drop => drop.itemId), [532, 361], "real non-MVP bones and tuna, not MVP loot");
+});
+
 
 test("Leagues IV gaps 4: Barrows sets worn together over time, and a kill in Karuulm without protective boots", (t) => {
   const f = pactsCharacter(t, [3222, 3218, 0], [1, 20]);
@@ -5216,4 +5318,232 @@ test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit 
   assert.ok(quest.isComplete(f.player), "the quest fixture is complete");
   talk();
   assert.ok(done(f, "prove-yourself-to-ponts"), f.messages.join(" | "));
+});
+
+test("Leagues IV: Dance in a graveyard counts beside a gravestone, not far from one (RSProx 237/1718 tick 600, Lumbridge graveyard)", async (t) => {
+  core.RegionManager.loadMapFiles(3241, 3195);
+  const f = pactsCharacter(t, [3241, 3195, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  await emote(f, 0);
+  assert.ok(!done(f, "dance-in-a-graveyard"), "another emote");
+  f.player.moveTo(new core.Location(3222, 3218, 0)); // the castle courtyard
+  f.player.needsPlacement = false;
+  await emote(f, 12);
+  assert.ok(!done(f, "dance-in-a-graveyard"), "a dance away from the graves");
+  f.player.moveTo(new core.Location(3241, 3195, 0));
+  f.player.needsPlacement = false;
+  await emote(f, 12);
+  assert.ok(done(f, "dance-in-a-graveyard"), `danced among the graves: ${f.messages}`);
+});
+
+/** Talk to a cache NPC through its real transcript and hand back the dialogue manager. */
+function talkTo(f, npcId) {
+  const npc = core.NPC.create(npcId, f.player.getLocation().clone());
+  const definition = npc.getDefinition();
+  const clickType = definition.getActions().indexOf("Talk-to") + 1;
+  assert.ok(clickType > 0, `NPC ${npcId} offers Talk-to`);
+  PM.emitNpcInteraction({ player: f.player, npc, npcId, definition, clickType, handled: false });
+  return f.player.getDialogueManager();
+}
+
+/** Advance to the next dialogue menu and return its options. */
+function dialogueMenu(f, manager) {
+  for (let i = 0; i < 60 && manager.isActive() && !core.MultiChatboxPrompt.getPending(f.player); i++) manager.advance();
+  const pending = core.MultiChatboxPrompt.getPending(f.player);
+  assert.ok(pending, "a dialogue menu is open");
+  return pending.options;
+}
+
+function chooseDialogueOption(f, manager, text) {
+  const slot = dialogueMenu(f, manager).indexOf(text) + 1;
+  assert.ok(slot > 0, `the menu offers ${JSON.stringify(text)}`);
+  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.player, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot, action: slot });
+}
+
+function advanceToDialogueLine(manager, text) {
+  for (let i = 0; i < 80 && manager.isActive(); i++) {
+    if (manager.getCurrent?.()?.getText?.() === text) return true;
+    manager.advance();
+  }
+  return manager.getCurrent?.()?.getText?.() === text;
+}
+
+test("deed: Raging Echoes' Bob and Tramp are credited on the player's own line as the reply appears (RSProx 1723 t11297)", (t) => {
+  for (const { npcId, task, choice, reply } of [
+    { npcId: 10619, task: "ask-for-a-quest-from-bob", choice: "Give me a quest!", reply: "Get yer own!" },
+    { npcId: 3255, task: "upset-the-homeless", choice: "Sorry, you'll have to earn it yourself, just like I did.", reply: "Please yourself." },
+  ]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", 5);
+    const manager = talkTo(f, npcId);
+    chooseDialogueOption(f, manager, choice);
+    assert.equal(manager.getCurrent?.()?.getText?.(), choice, `${task}: the player's own line shows`);
+    assert.equal(done(f, task), false, `${task}: not while the player's line shows`);
+    assert.ok(advanceToDialogueLine(manager, reply), `${task}: the reply appears`);
+    assert.ok(done(f, task), `${task}: credited as the reply appears, without continuing past it`);
+  }
+});
+
+test("deed: Raging Echoes' Lumbridge altar needs a real Prayer restore (RSProx 1718 t1688 no award at full, t1736 restore)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  core.RegionManager.loadMapFiles(3243, 3207);
+  const altar = [...core.MapObjects.mapObjects.values()].flat().find((object) => {
+    const at = object.getLocation();
+    return at.getX() === 3243 && at.getY() === 3207 && at.getZ() === 0
+      && core.ObjectDefinition.forId(object.getId())?.getName?.() === "Altar";
+  });
+  assert.ok(altar, "the real Lumbridge church altar is on the map");
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevels(core.Skill.PRAYER, 70);
+  const pray = () => assert.equal(PM.emitObjectInteraction({ player: f.player, object: altar, objectId: altar.getId(), location: altar.getLocation(), clickType: 1, handled: false }), true);
+  skills.setCurrentLevels(core.Skill.PRAYER, 70);
+  pray();
+  assert.equal(done(f, "pray-at-an-altar-in-lumbridge"), false, "full Prayer restores nothing");
+  skills.setCurrentLevels(core.Skill.PRAYER, 30);
+  pray();
+  assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 70, "the altar restores Prayer");
+  assert.ok(done(f, "pray-at-an-altar-in-lumbridge"), "the restore credits the task");
+});
+
+test("deed: the Revenant Caves' Emblem Trader buys an ancient medallion for coins, once, and only that trader and those items (Wiki: Ancient medallion)", async (t) => {
+  const f = pactsCharacter(t, [3196, 10223, 0], [1, 11]);
+  f.player.setAttribute("league:type", 2);
+  const inventory = f.player.getInventory();
+  const trader = core.NPC.create(core.NpcIdentifiers.EMBLEM_TRADER, f.player.getLocation().clone());
+  core.World.getNpcs().add(trader);
+  t.after(() => core.World.getNpcs().remove(trader));
+  const crater = core.NPC.create(core.NpcIdentifiers.EMBLEM_TRADER_2, f.player.getLocation().clone());
+  const use = (npc, itemId, slot = inventory.getItems().findIndex((i) => i?.getId() === itemId)) => PM.emitItemOnNpc({ player: f.player, target: npc, definition: npc.getDefinition(), npcId: npc.getContentId(f.player), targetIndex: npc.getIndex(), item: inventory.get(slot), itemId, slot, handled: false });
+  const MEDALLION = 22299;
+  const LOGS = item("Logs");
+  for (let i = 0; i < 26; i++) inventory.add(new core.Item(LOGS), false);
+  inventory.add(new core.Item(MEDALLION), false);
+  inventory.add(new core.Item(MEDALLION), false);
+  assert.equal(inventory.getFreeSlots(), 0, "the pack is full: two medallions and 26 logs");
+  use(crater, MEDALLION);
+  use(trader, LOGS);
+  assert.equal(inventory.getAmount(MEDALLION), 2, "the crater's trader and a log buy nothing");
+  assert.ok(!done(f, "trade-with-the-emblem-trader"));
+  await send(f, { type: "item_on_npc", targetIndex: trader.getIndex(), itemId: MEDALLION, slot: 27, widgetId: 149 << 16 }, 4);
+  assert.equal(inventory.get(26)?.getId(), MEDALLION, "the first medallion stays when the second slot is sold");
+  assert.equal(inventory.get(27)?.getId(), core.ItemIdentifiers.COINS, "the coins reuse the clicked slot");
+  assert.equal(inventory.getAmount(MEDALLION), 1, "one medallion is sold and the other stays");
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 4000000);
+  assert.equal(inventory.getFreeSlots(), 0, "the coins take the slot the medallion left");
+  assert.ok(done(f, "trade-with-the-emblem-trader"), `${f.messages}`);
+});
+
+for (const sessions of [1, 2, 3]) {
+  for (const offered of [24999, 25000]) {
+    test(`Atlas post-quest Talk-to retraining: ${sessions} earlier sessions and ${offered} coins`, async t => {
+      const f = pactsCharacter(t, [3029, 3464, 0], [1, 3]);
+      f.player.setAttribute("league:type", 4);
+      const quest = require("../plugins/quests/QuestRuntime").questNamed("Below Ice Mountain");
+      quest.setStage(f.player, quest.completionValue);
+      f.player.setAttribute("quest.below_ice_mountain.atlas-sessions", sessions);
+      const inventory = f.player.getInventory();
+      inventory.add(new core.Item(core.ItemIdentifiers.COINS, offered), false);
+      await ticks(f, 1);
+      f.player.getPacketSender().sendInterfaceRemoval();
+      const { npc, clickType } = npcBeside(t, f, "Atlas", "talk-to");
+      await send(f, { type: "npc_option", index: npc.getIndex(), clickType }, 3);
+      const manager = f.player.getDialogueManager();
+      const lines = [];
+      const pending = () => core.MultiChatboxPrompt.getPending(f.player);
+      const resume = async choice => {
+        const group = f.player.getPacketSender().getChatboxGroupId();
+        const widgetId = choice == null ? (group << 16) | ([231, 217].includes(group) ? 5 : 0) : core.OptionDialogue.OPTIONS_WIDGET_ID;
+        await send(f, { type: "dialogue_continue", widgetId, childIndex: choice ?? -1 }, 0);
+      };
+      for (let i = 0; i < 30 && manager.isActive() && !pending(); i++) {
+        lines.push(manager.getCurrent()?.getText?.());
+        await resume();
+      }
+      const options = pending()?.options ?? [];
+      assert.ok(options.includes("Yes"), `Atlas offers the paid workout: ${lines}`);
+      assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), offered, "the offer does not take payment");
+      await resume(options.indexOf("Yes") + 1);
+      for (let i = 0; i < 30 && manager.isActive() && !f.player.getAttribute("below-ice-mountain:training"); i++) {
+        lines.push(manager.getCurrent()?.getText?.());
+        await resume();
+      }
+      if (offered < 25000) {
+        assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), offered);
+        assert.ok(!f.player.getAttribute("below-ice-mountain:training"));
+        assert.ok(!done(f, "pay-atlas-to-re-train-you"));
+        assert.ok(lines.some(line => /don't have enough money/.test(line)), String(lines));
+      } else {
+        assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 0, "the real paid-training action takes exactly 25,000");
+        assert.ok(done(f, "pay-atlas-to-re-train-you"), String(f.messages));
+        assert.equal(f.player.getAttribute("below-ice-mountain:training"), 1);
+        assert.equal(f.player.getPrivateArea()?.getName(), "Barbarian Workout");
+        assert.equal(f.player.getAttribute("quest.below_ice_mountain.atlas-sessions"), sessions, "session count increments only after completing the workout");
+      }
+      assert.ok(!lines.some(line => /uncover ancient ruins/.test(line)), "Atlas never jumps to Willow's quest offer");
+    });
+  }
+}
+
+
+// Raging Echoes recorded kills: real PendingHit resolution and the NPC's native death task.
+function ragingKill(t, f, npcId, afterImpact = () => {}, assist = null) {
+  const npc = new core.NPC(npcId, f.player.getLocation().clone());
+  npc.setRegistered(true); npc.setNeedsPlacement(false);
+  t.after(() => { npc.setRegistered(false); core.TaskManager.cancelTasks(npc); });
+  if (assist) {
+    const assistHit = new core.PendingHit(assist.player, npc, core.CombatFactory.MELEE_COMBAT,
+      { damage: 1, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+    core.CombatFactory.executeHit(assistHit);
+    npc.getCombat().getHitQueue().process(core.World.getProcessCycle() + 1);
+  }
+  const hit = new core.PendingHit(f.player, npc, core.CombatFactory.MELEE_COMBAT,
+    { damage: npc.getHitpoints(), rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+  core.CombatFactory.executeHit(hit);
+  npc.getCombat().getHitQueue().process(core.World.getProcessCycle() + (assist ? 2 : 1));
+  assert.equal(npc.getHitpoints(), 0, 'the native killing blow lands');
+  afterImpact();
+  const { NPCDeathTask } = require('../dist/game/task/impl/NPCDeathTask');
+  const death = new NPCDeathTask(npc);
+  death.execute(); death.execute();
+}
+function ragingCharacter(t, at) {
+  const f = pactsCharacter(t, at, [1, 4, 20]);
+  f.player.setAttribute('league:type', 5);
+  f.player.setFightType(core.FightType.UNARMED_PUNCH);
+  return f;
+}
+test('Raging kill: spear belongs to the goblin, not the player (1723 t9718)', t => {
+  const f = ragingCharacter(t, [1876, 5245, 0]);
+  f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.BRONZE_SPEAR));
+  ragingKill(t, f, 3028);
+  assert.equal(done(f, 'kill-a-goblin-holding-a-spear'), false, 'a player spear does not make an unarmed goblin count');
+  f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(-1));
+  ragingKill(t, f, 2486);
+  assert.equal(done(f, 'kill-a-goblin-holding-a-spear'), true, 'the recorded Stronghold spear goblin counts without a player spear');
+});
+test('Raging kill: both spider names require a Kick in Misthalin, not a Punch or another area', t => {
+  for (const npcId of [3017, 3019]) {
+    const f = ragingCharacter(t, [3170, 3238, 0]);
+    ragingKill(t, f, npcId);
+    assert.equal(done(f, 'kill-a-spider-by-kicking-it'), false, 'a Punch never counts');
+    f.player.setFightType(core.FightType.UNARMED_KICK);
+    f.player.moveTo(new core.Location(2530, 3570, 0));
+    ragingKill(t, f, npcId);
+    assert.equal(done(f, 'kill-a-spider-by-kicking-it'), false, 'a Kick at the Outpost never counts');
+    f.player.moveTo(new core.Location(3170, 3238, 0));
+    ragingKill(t, f, npcId, () => f.player.setFightType(core.FightType.UNARMED_PUNCH));
+    assert.equal(done(f, 'kill-a-spider-by-kicking-it'), true, 'the recorded Lumbridge woods Kick counts');
+  }
+});
+test('Raging kill: Barbarian Village task excludes Kourend and the Outpost', t => {
+  const f = ragingCharacter(t, [1580, 3640, 0]);
+  ragingKill(t, f, 3055);
+  assert.equal(done(f, 'kill-a-barbarian-in-the-barbarian-village'), false, 'Kourend is not Barbarian Village');
+  f.player.moveTo(new core.Location(2530, 3570, 0));
+  ragingKill(t, f, 3055);
+  assert.equal(done(f, 'kill-a-barbarian-in-the-barbarian-village'), false, 'the Outpost is not Barbarian Village');
+  f.player.moveTo(new core.Location(3082, 3420, 0));
+  ragingKill(t, f, 3055);
+  assert.equal(done(f, 'kill-a-barbarian-in-the-barbarian-village'), true);
 });

@@ -23,40 +23,51 @@ rewards. Plugin: `plugins/minigames/RoguesDen.plugin.js`; data:
 - RSProx lobby recordings **3131, 3142, 3247, 3248** (revision 232/233): the trapdoor at
   2905,3537,0 lands at 3061,4985,1; Brian, Martin, the bankers and the lobby safes are where the
   cache places them; the doorway at 3056,4991,1 is the maze entrance.
-- **There is no RSProx capture of the maze itself.** The database has no placement of the maze
-  wall safe (7237) or the maze traps; its only `roguesden_` hits are the lobby. Maze coordinates
-  and behaviour therefore come from the cache map and the Wiki, not a recording.
+- The user's own RSProx recordings of the maze, 21 runs: **local 1001658** (revision 241, ticks
+  19118-27400), **local 1001704** (revision 242, ticks 4939-7640) and one of 2026-12-07 (revision
+  243, ticks 44-462). Every timing, animation, synth and message below is theirs unless marked
+  "Ours". Replaying the last one's clicks tick by tick against the server walks the same tiles and
+  drains the same 35 Agility and 1 Thieving by the last guards.
 
 ## Rules implemented
 
 | Area | Behaviour |
 | --- | --- |
 | Entry | Talk to Brian once for access. The doorway then needs base (unboostable) 50 Agility and 50 Thieving, an inventory containing only the mystic jewel, no equipment and no follower. Without access or with items he says the matching transcript line. |
-| Start | Prayer is set to 0; Thieving and Agility are set to their normal levels; a mystic jewel is given. Natural restoration and temporary-boost decay pause for the run (generic `stats:*` custom events), so a drained or boosted level is held. |
-| Leave | Safe, trap/blade/guard catch, jewel, ladder, logout and walking out all end the run: Prayer/Thieving/Agility are restored to normal, the jewel is removed and the player returns to 3061,4985,1. |
-| Experience | 12 per level drained in each skill. A safe gives the full amount; a failed/abandoned run gives Brian's transcript fraction: none before the first pendulum, half past it, full in the safe room. The Wiki does not print the fraction, so this is the only approximation in the run. |
-| Floor traps | Spikes (7227), springs (7245), explosives (7230) and inert trapdoors (7250). Search drains 1 Thieving and holds only while the player stays on the tile; stepping on an armed trap ejects, unless running straight across it (the Wiki's run trick). |
-| Wall traps | Spikes (7228), gas (7229), crushers (7249), blades (7225) and saws (7248). Spikes/gas/crushers eject when stood in front of; searching drains 1 Thieving. Blades/saws carry the player past for 10 Agility. A crusher is a 50/50 pass (1 Thieving on success, 5 Agility and the maze on failure). |
-| Other obstacles | Contortion bars -5 Agility; pendulum -3; floor blade -3; ledges -4, long ledges -7; spinning blades cannot be disabled and eject on contact. Every Agility pass fails and ejects if the level would go below 0. |
-| Shortcut | The three 80-Thieving doors (7246) drain 10 Thieving and carry the player through. |
-| Guards | Rogue Guards 3190-3192 eject within two tiles. Flash powder (5559) blinds one for ten ticks. |
-| Maze safes | Eight 7237 safes. Roll 0-199 against visible Thieving: at or under the level, a loot roll; over it, 50% eject with no loot and 50% drain 1 Thieving then still roll. Loot is 3/8 Rogue kit (5558), 5/8 Rogue's equipment crate (21307). A full inventory refuses the reward without ending the run. |
+| Start | The player walks onto the doorway's tile 3056,4991; a tick later "Brian O'Richard gives you a jewel as you enter the maze." (spam), one step to 3056,4992, the gate shown shut (7254) for two ticks with synth 84. Prayer is set to 0; Thieving and Agility to their normal levels. Natural restoration and temporary-boost decay pause for the run (generic `stats:*` custom events), so a drained or boosted level is held. |
+| Leave | Whatever catches the player holds them (busy varbit 12393); two ticks later the screen fades (a cracked safe fades at once), two more and they are at 3056,4988,1, one more (half of the recorded exits take two) and the levels are restored, the jewel, flash powder and tiles are taken, the experience is paid and Brian speaks, then a message box "You gained:". Logging out at any point pays the run and saves the player in the lobby. |
+| Experience | Per drained level in each skill: 12 at the safes (cracked or not), 11 around the last guards (local 1001658 tick 21023, local 1001704 tick 5486), 1.8 at the gas vents (local 1001658 ticks 22646, 26818), 0.3 at the first floor traps (ticks 22414, 24755), nothing before the first pendulum. Ours: between those spots an area pays the last recorded rate before it (`xp.zones`). |
+| Floor traps | Spikes (7227), springs (7245), explosives (7230); 7250 is inert. Running onto one and off again on the next tick is safe, also from trap to trap (150+ crossings). Two things set it off two ticks after arriving: stopping on it, and landing on it with one step left when that step is onto another trap (both recorded floor catches, local 1001658 ticks 22406 and 24748; 14 landings with a clear last tile were safe). ("You triggered a floor trap!", 1113, synth 1383). With run off, arriving is enough (Wiki: the run trick). Search: 1 Thieving, animation 2244 (walls 2246), synth 2387; two ticks later "You temporarily disarm the trap!" and a step onto it, safe until the player leaves the tile. |
+| Wall traps | Gas (7229) and crushers (7249) act on the corridor tiles they cover, spikes (7228) on the tile in front, where rotation 0 faces west, 1 north, 2 east, 3 south. Same run/stop/search rules, "You triggered a wall trap!"; gas is 2241 with synth 1150. A crusher that gets the player also takes 5 Agility (Wiki). |
+| Other obstacles | Contortion bars: 5 Agility, two tiles on the tick they are reached, walking again five ticks on. Pendulums (7241) and floor blades (7252): stopping against one dives the player two tiles through for 3 Agility (1115; synth 1233 / 1234), a pendulum then walks them off. Pendulums start one tick after arriving, or two after a two-tile run into a north-south one (all 23 recorded), floor blades two; running through the gaps in a blade room is free. Wall blades (7225) and saws (7248) the same for 10 (Wiki). Handholds (7240): a tile every two ticks, 1 Agility a tile after the first (4, or 7 on the long ones). Balancing ledge (7239): a tile a tick, 4 in all. Grills (7255) open one way, from their own tile across the edge they stand on; a wrong one only costs the walk back (Wiki). Passageways (7219) place the player four tiles on. Too little Agility refuses the bars with a message (Wiki: Contortion Bars); anywhere else a drain that would go below zero, Thieving included, ends the run (Wiki: Rogues' Den). Spinning blades on pedestals eject on contact. |
+| Shortcut | The three 80-Thieving doors (7246) drain 10 Thieving for a step through. |
+| Guards | Rogue Guards 3190-3192 notice a player they can see within three tiles, start walking two ticks later, a tile a tick, and knock them out beside them (422, area sound 2500, player 836). Flash powder (5559) is thrown from up to six tiles (929, projectile 408, spotanims 92 and 348, no message); the guard stands still and sees nothing for 12 ticks. |
+| Maze safes | Eight 7237 safes: "You start cracking the safe." (2247, synth 1243), the result two ticks later. Roll 0-199 against visible Thieving: at or under the level, loot; over it, half slip ("You slip and trigger a trap!", spikes on the player's tile, no loot) and half lose 1 Thieving and still loot. Loot is 3/8 Rogue kit (5558), 5/8 Rogue's equipment crate (21307). Brian's "Wow you even managed to get the prize" needs four items held at the safe. A cracked maze safe counts for the Falador diary. A full inventory refuses without ending the run. |
 | Lobby safes | Four 7236 safes, 50 Thieving, 70 XP, 33.2%/62.9% success at 50/99 (41%/75.4% with a stethoscope). Loot is coins 10/20/40 or uncut sapphire/emerald/ruby/diamond at the Wiki's 128ths. Failure spawns a temporary floor trap and deals 2-6. |
 | Rewards | The crate's Search menu offers one equipment piece or a kit; choosing a piece feeds the collection log and sets varbit 12012 when all five are owned. The kit's Build menu makes a spade, chisel, rope or tinderbox. |
-| Cleanup | Trap disarm state is per player and re-arms on leaving the tile or ending the run; temporary lobby traps deregister after 30 ticks; the run's jewel and temporary state are removed. |
+| Cleanup | A disarmed trap is the searching player's own and re-arms when they leave its tile; temporary lobby traps deregister after 30 ticks; nothing from the maze but the reward leaves it. |
 | Mosaic door | Four different tiles lie on the floor: Tile 5568 at 3018,5080 and Tiles 5569 at 3011,5082, 5570 at 3013,5090, 5571 at 3018,5086 (rsprox captures local 1001704 tick 5271). Open on door 7234 opens the cache's roguesden_mosaic (688) modal; clientscript 4119 shows each Select (688:5-8) only while its tile is held. Only Tile 5568 fits (Wiki: Tiles (Rogues' Den)). On its Select, busy (varbit 12393) is set; the next tick sends "A perfect match!", animation 2243 (roguesden_player_enchant_door), the door's loc animation 2205 (rogue_magic_door), the tile is taken, the modal closes and synth 1235 plays; two ticks later busy clears and the player steps from the door tile 3023,5082 to 3024,5082 (local 1001658 ticks 19511-19523, local 1001704 ticks 5300-5311). |
 
 ## Known gaps / follow-ups
 
-- The exact partial-experience fraction on a failed run is not published; the three transcript
-  cases are used. A capture of a partial run would settle it.
 - The gear door (7232) uses a small chat-menu stand-in rather than the cache's puzzle
   interface; it is an optional side room.
 - Mosaic door: no recording places a wrong tile or opens the door without one, so "The tile
   does not fit the mosaic." (tile kept) and "You need a tile to repair the mosaic." are ours.
   The step through the door is the module's one-tile move, not a walk packet.
-- Wall-trap trigger orientation is derived from the object's rotation (`0 south, 1 west, 2 north,
-  3 east`). The cache and Wiki agree on the trap tiles, but a maze recording would confirm the
-  exact facing for every 2x1 wall.
+- Not recorded, so ours: crossing wall blades and saws, springs, explosives, wall spikes and
+  crushers going off (the cache's sequences named for them, no synth), searching anything but a
+  crusher, the 80-Thieving doors' movement, a grill tried from its far side ("Nothing interesting
+  happens."), the long north handhold row (y 5090), and falling off a ledge. The short north row
+  is recorded (local 1001658 ticks 21150-21166).
+- The floor blade at 3003,5090 lands an eastbound player on the saw at 3005,5090, which then
+  carries them on for another 10 Agility unless they move at once. That is the cache's layout;
+  no recording crosses it.
+- Wiki pages disagree on the Falador diary: "Falador Diary" says the maze safes do not count,
+  "Wall safe" (edited 12 March 2026, after a player tried it) says they do. The newer one is used.
+- The moving spin blades (NPCs 3195/3196) stand still and catch nobody: only part of their patrol
+  is recorded (3044,5094 to 3058,5090), in an optional corridor.
+- The viewing gallery (doors 7222, passageways 7220, ladders 7221 and the floor above) has no
+  recording and is not enterable.
 - Flash powder and tiles are placed on plane 1 by the plugin because
   `ground-items.json` (generated) has those spawns on plane 0.

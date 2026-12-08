@@ -48,6 +48,7 @@ function fakeWidgets(widgets: any[]) {
     let nextUid = 1 << 30;
     return {
         rootInterface: 161, interfaceParents: new Map<number, { group: number; type: number }>(), hidden, groups,
+        getActiveShortcutWidgets: () => [],
         getGroup: (group: number) => groups.get(group),
         isEffectivelyHidden: (uid: number) => hidden.has(uid),
         getWidgetByUid: (uid: number) => byUid.get(uid),
@@ -226,7 +227,7 @@ async function main() {
         };
         const chatbox = { uid: 162 << 16, eventHandlers: { onKey: { scriptId: 73 } } };
         const options = { uid: (219 << 16) | 1, eventHandlers: { onKey: { scriptId: 2153 } } };
-        const manager: any = { rootInterface: 161, interfaceParents: new Map(), isEffectivelyHidden: () => false };
+        const manager: any = { rootInterface: 161, interfaceParents: new Map(), isEffectivelyHidden: () => false, getActiveShortcutWidgets: () => [] };
         const frameInput = new InputManager();
         const widgetFrame: any = { input: frameInput, mx: 0, my: 0, allRoots: [chatbox, options], visibleMap: new Map(), getStaticChildren: () => [] };
         frameInput.keyEvents.push({ keyTyped: -1, keyPressed: 49, code: "Digit1", chatBlocked: true });

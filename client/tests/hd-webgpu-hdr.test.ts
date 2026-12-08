@@ -333,6 +333,21 @@ test("WebGPU HD uploads its static fog range, then applies the Distant World ran
     assert.equal(extension.updateBindings(), true);
     assert.equal(lightGridBinding.resource.label, "webgpu hd light grid");
     assert.equal(extension.updateBindings(), false, "Steady passes reuse the tiled light binding");
+
+    // Grass goes onto a drawn world only: a logged-in frame can have none while the scene
+    // pipelines compile, and beforeScene has not set the blades' light then.
+    const grass: string[] = [];
+    Object.assign(extension, {
+        post: { encode: () => grass.push("post"), dispose() {} },
+        clutter: { setLight() {}, update: () => { grass.push("update"); return true; }, draw: () => grass.push("draw"), dispose() {} },
+    });
+    Object.assign(options, { grass: true });
+    Object.assign(renderer.osrsClient, { isLoggedIn: () => true });
+    extension.afterScene(renderer, {}, { worldDrawn: false });
+    assert.deepEqual(grass, ["post"], "no grass on a frame without the world; the post chain still presents it");
+    grass.length = 0;
+    extension.afterScene(renderer, {}, { worldDrawn: true });
+    assert.deepEqual(grass, ["update", "draw", "post"]);
     options.tiledLighting = "DISABLED";
     assert.equal(extension.updateBindings(), true);
     assert.equal(lightGridBinding.resource.label, "webgpu hd material lookup");

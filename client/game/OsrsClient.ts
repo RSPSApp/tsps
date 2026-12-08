@@ -268,7 +268,7 @@ import { runWidgetJsOp, setAction } from "../widgets/custom/dynamicWidgets";
 import { LOGOUT_GROUP, LOGOUT_TAB, WORLDSWITCHER_GROUP, WorldSwitcher } from "./worldswitcher/WorldSwitcher";
 import { isCurrentServer } from "./worldswitcher/worldList";
 import { readLocalStorageItem, writeLocalStorageItem } from "../common/utils/localStorage";
-import { cleanupInterfaceClickTargets, cleanupWidgetClickTarget } from "../widgets/gl/widgets-gl";
+import { cleanupInterfaceClickTargets, cleanupWidgetClickTarget, keepCancelSelectionTarget } from "../widgets/gl/widgets-gl";
 import { layoutWidgets } from "../widgets/layout/WidgetLayout";
 import { sanitizeText } from "../widgets/menu/utils";
 import { Js5RangeClient } from "../rs/cache/js5/Js5RangeClient";
@@ -1382,6 +1382,8 @@ export class OsrsClient {
         document.addEventListener(
             "keydown",
             (event) => {
+                // A keybind setting waiting for its key takes any key, F-keys included.
+                if ((event.target as HTMLElement | null)?.dataset?.capturesKeys) return;
                 if (handleCommandShortcut(event, this.isLoggedIn())) return;
                 // Capture build-menu chat before tab shortcuts, plugin handlers,
                 // or focus on a non-input component can swallow the event.
@@ -1395,16 +1397,12 @@ export class OsrsClient {
                     event.stopImmediatePropagation();
                     return;
                 }
-                // An open custom panel's declared hotkeys (e.g. F1-F6) come before the side-panel keys.
-                if (this.isLoggedIn() && this.customInterfaces?.handleHotkey(event)) {
-                    event.preventDefault();
-                    event.stopImmediatePropagation();
-                    return;
-                }
-                this.handleSidePanelHotkey(event);
+                // With Key Remapping on, the game's keys come back through onRemappedHotkey.
+                if (!this.inputManager.remapsBeforeHotkeys(event)) this.handleHotkeys(event);
             },
             true,
         );
+        this.inputManager.onRemappedHotkey = (event) => this.handleHotkeys(event);
         this.varcPersistence = new VarcPersistence({
             getVarManager: () => this.varManager,
         });
@@ -2763,6 +2761,10 @@ export class OsrsClient {
         this.widgetManager.onWidgetUnregistered = (uid) => {
             const glCanvas = (this.renderer as any)?.getWidgetsGLCanvas?.();
             if (glCanvas) cleanupWidgetClickTarget(glCanvas, uid);
+        };
+        this.widgetManager.onWidgetRebuildKept = (before, after) => {
+            const glCanvas = (this.renderer as any)?.getWidgetsGLCanvas?.();
+            if (glCanvas) keepCancelSelectionTarget(glCanvas, before, after);
         };
 
         this.playerAnimController = new PlayerAnimController(
@@ -4736,14 +4738,25 @@ export class OsrsClient {
         this.cs2Vm.run(script, args, []);
     }
 
-    /** Switch the side panel for a keybinding's key (F-keys and Esc). */
-    private handleSidePanelHotkey(event: KeyboardEvent): void {
+    /** A custom panel's hotkeys, then the side panel's. True when the key goes no further. */
+    private handleHotkeys(event: KeyboardEvent): boolean {
+        // An open custom panel's declared hotkeys (e.g. F1-F6) come before the side-panel keys.
+        if (this.isLoggedIn() && this.customInterfaces?.handleHotkey(event)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return true;
+        }
+        return this.handleSidePanelHotkey(event);
+    }
+
+    /** Switch the side panel for a keybinding's key (F-keys and Esc). True when the key goes no further. */
+    private handleSidePanelHotkey(event: KeyboardEvent): boolean {
         const shortcut = this.resolveKeyShortcut(event);
         if (!this.isLoggedIn() || event.repeat || shortcut === undefined) {
-            return;
+            return false;
         }
         if ((event.key === "Escape" || event.code === "Escape") && this.escapeLeavesSidePanel()) {
-            return;
+            return false;
         }
 
         // A hotkey, Esc included, closes its own open side panel unless "Side panel can be
@@ -4751,7 +4764,9 @@ export class OsrsClient {
         const keepsPanelOpen = this.varManager?.getVarbit(VARBIT_HOTKEY_CANNOT_CLOSE_SIDEPANEL) === 1;
         this.switchToTab(shortcut, false, !keepsPanelOpen);
         event.preventDefault();
-        if (event.key !== "Escape") event.stopImmediatePropagation();
+        if (event.key === "Escape") return false;
+        event.stopImmediatePropagation();
+        return true;
     }
 
     /**

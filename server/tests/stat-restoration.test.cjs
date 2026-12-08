@@ -239,3 +239,23 @@ test("Rapid Restore's own overlay timer starts, restarts on its restore and stop
   assert.deepEqual(f.scripts.filter((args) => args[1] === 1), [[4517, 1, 100, 100], [4517, 1, 100, 100], [4517, 1, 0, 0]],
     'switched on at 1, its restore at 101, switched off at 102');
 });
+
+
+test('switching Rejuvenation resets the countdown and discards cached triple healing', (t) => {
+  const f = fixture(t, { HITPOINTS: 50 }, regen => {
+    if (PrayerHandler.isActivated(regen.player, PrayerHandler.REJUVENATION)) regen.amount *= 3;
+  });
+  f.player.setPrayerActive(PrayerHandler.REJUVENATION, true);
+  f.run(0, 50); // The cached answer is now three.
+  f.player.setPrayerActive(PrayerHandler.REJUVENATION, false);
+  f.run(51, 150);
+  assert.equal(f.level('HITPOINTS'), 50, 'turning it off restarts a full countdown');
+  f.run(151, 151);
+  assert.equal(f.level('HITPOINTS'), 51, 'cached triple heal is discarded');
+  f.run(152, 201);
+  f.player.setPrayerActive(PrayerHandler.REJUVENATION, true);
+  f.run(202, 301);
+  assert.equal(f.level('HITPOINTS'), 51, 'switching on after the old cache tick also restarts it');
+  f.run(302, 302);
+  assert.equal(f.level('HITPOINTS'), 54, 'the new countdown uses Rejuvenation');
+});

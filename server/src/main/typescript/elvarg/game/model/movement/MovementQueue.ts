@@ -888,6 +888,8 @@ export class MovementQueue {
         const weight = Math.max(0, Math.min(64, p.getWeightKg()));
         const agility = p.getSkillManager().getCurrentLevel(Skill.AGILITY);
         const base = Math.floor((60 + Math.floor((67 * weight) / 64)) * (1 - agility / 300));
+        // The step's own cost, before any modifier (stamina, the endurance ring, a league): Ruinous Grace pays prayer for it.
+        PluginManager.emitCustomEvent("movement:run-step", { player: p, units: base });
         return Math.max(0, Math.floor(applyRunEnergyDrainModifiers(p, base)));
     }
 

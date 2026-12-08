@@ -1,44 +1,47 @@
-/**
- * Gorak drops (Wiki, Gorak: "goraks will always give a roll on the gem drop table instead of their
- * more expansive table", plus Big bones always). The dump has no table for either Gorak (1834 in the
- * Goraks' plane, 3141 in God Wars), so the kill's drops are added here on npc-drops:add.
- *
- * rsprox rec 75 t20851: a Gorak kill on the Goraks' plane drops Big bones (532) and an Uncut sapphire
- * (1623) together, and "Get a Gem from a Gorak" completes that tick; the task is that gem roll.
- * ponytail: the "full" table the Wiki gives a player's first Gorak-plane kill, and the tertiary rows,
- * are not rolled; add them when the dumper learns Gorak's two versions.
- */
+/** Gorak's exported Full/Gems tables; Wiki Gorak#Drops. The first Plane kill unlocks Gems. */
 const GORAKS = new Set([1834, 3141]);
-const BIG_BONES = 532;
-
-function addDrops(event) {
-  const { player, npcId, drops } = event;
-  if (!GORAKS.has(npcId) || !player || !Array.isArray(drops)) return;
-  drops.push({ itemId: BIG_BONES, amount: 1 });
-  const roll = { player, table: { entries: [{ always: true, shared_table: "gem" }] }, drops: [] };
-  api.emitCustomEvent("npc-drops:roll-table", roll);
-  if (!roll.drops.length) return;
-  drops.push(...roll.drops);
-  for (const drop of roll.drops) gems.add(drop);
-}
-
-/** After `npc-drops:roll` (an Ironman's shared kill leaves nothing): the task counts only a gem still there. */
-function creditGem({ player, drops }) {
-  if (drops?.some((drop) => gems.has(drop))) api.emitCustomEvent("gorak:gem-dropped", { player });
-}
-
+const PLANE_GORAK = 1834;
+const PLANE_KILL_ATTRIBUTE = "goraks:plane-kill";
 let api = null;
-/** The gem rolls' own drop objects, to tell them from any other drop of the same kill. */
 const gems = new WeakSet();
+
+function chooseTable(request) {
+  if (!GORAKS.has(request.npcId) || !request.player) return;
+  const unlocked = request.player.getAttribute(PLANE_KILL_ATTRIBUTE) === 1;
+  // isLocked is the engine's uninterruptible teleport/agility hold, not an open dialogue.
+  const label = unlocked && !request.player.isLocked() ? "Gems" : "Full";
+  const table = request.tables.find((candidate) => candidate.label === label);
+  if (table) request.table = table;
+}
+
+/** Track the actual shared-table results, before Ironman/drop filters settle them. */
+function sharedRolled({ npc, table, drops }) {
+  if (table !== "gem" || !GORAKS.has(npc?.getId())) return;
+  for (const drop of drops) gems.add(drop);
+}
+
+function generated({ player, npc, npcId, drops }) {
+  if (!player || !GORAKS.has(npcId)) return;
+  // GWD kills do not unlock the gem-only table. Match the existing Gorak Plane map zone.
+  const spot = npc?.getLocation();
+  if (npcId === PLANE_GORAK && spot && spot.getZ() === 0 &&
+      spot.getX() >= 3009 && spot.getX() <= 3072 && spot.getY() >= 5312 && spot.getY() <= 5380) {
+    player.setAttribute(PLANE_KILL_ATTRIBUTE, 1);
+  }
+  if (drops.some((drop) => gems.has(drop))) api.emitCustomEvent("gorak:gem-dropped", { player });
+}
+
 
 module.exports = {
   name: "Goraks",
-  description: "Gorak kills drop Big bones and a roll on the gem drop table.",
+  description: "Selects exported Gorak drops from the player's saved Gorak Plane kill and action hold.",
   members: true,
   register(registry) {
     api = registry;
-    registry.onCustomEvent("npc-drops:add", addDrops);
-    registry.onCustomEvent("npc-drops:generated", creditGem);
+    registry.persistAttribute(PLANE_KILL_ATTRIBUTE, 0);
+    registry.onCustomEvent("npc-drops:table", chooseTable);
+    registry.onCustomEvent("npc-drops:shared-rolled", sharedRolled);
+    registry.onCustomEvent("npc-drops:generated", generated);
   },
-  _test: { addDrops, creditGem },
+  _test: { chooseTable, sharedRolled, generated, PLANE_KILL_ATTRIBUTE },
 };

@@ -236,6 +236,8 @@ const FISH = Object.freeze({
   TROUT: new Fish({ id: ItemIds.RAW_TROUT, level: 20, rolls: [[32, 192]], xp: 50, caught: "a raw trout", petBase: 923616, message: () => "You catch a raw trout" }),
   PIKE: new Fish({ id: ItemIds.RAW_PIKE, level: 25, rolls: [[16, 96]], xp: 60, caught: "a pike", petBase: 305792 }),
   SALMON: new Fish({ id: ItemIds.RAW_SALMON, level: 30, rolls: [[16, 96]], xp: 70, caught: "a raw salmon", petBase: 923616, message: () => "You catch a raw salmon" }),
+  // No OSRS source has the catch line; only RSPS code does (OpenRune-Server builds "You catch a rainbow fish.").
+  RAINBOW_FISH: new Fish({ id: ItemIds.RAW_RAINBOW_FISH, level: 38, rolls: [[8, 64]], xp: 80, caught: "a rainbow fish", petBase: 137739 }),
   TUNA: new Fish({ id: ItemIds.RAW_TUNA, level: 35, rolls: [[8, 64]], xp: 80, caught: "a raw tuna", petBase: 257770 }),
   LOBSTER: new Fish({ id: ItemIds.RAW_LOBSTER, level: 40, rolls: [[6, 95]], xp: 90, caught: "a lobster", petBase: 116129 }),
   SWORDFISH: new Fish({ id: ItemIds.RAW_SWORDFISH, level: 50, rolls: [[4, 48]], xp: 100, caught: "a raw swordfish", petBase: 257770,
@@ -355,6 +357,12 @@ const TOOLS = Object.freeze({
   FLY_FISHING_ROD: new FishingTool({
     id: ItemIds.FLY_FISHING_ROD, level: 20, fish: [FISH.SALMON, FISH.TROUT],
     variants: FLY_FISHING_RODS, bait: [ItemIds.FEATHER], ...ROD, startMessage: CAST_AND_ATTEMPT, noBaitStatement: NO_FEATHERS,
+  }),
+  // Wiki (Fishing): stripy feathers "work the same as normal feathers, but players will only be able to fish
+  // rainbow fish". The spot's Lure becomes this rod when luresRainbowFish says so.
+  RAINBOW_FLY_ROD: new FishingTool({
+    id: ItemIds.FLY_FISHING_ROD, level: 38, fish: [FISH.RAINBOW_FISH],
+    variants: FLY_FISHING_RODS, bait: [ItemIds.STRIPY_FEATHER], ...ROD, startMessage: CAST_AND_ATTEMPT, noBaitStatement: NO_FEATHERS,
   }),
   HARPOON: new FishingTool({
     id: ItemIds.HARPOON, level: 35, animation: ANIM.HARPOON, fish: [FISH.SWORDFISH, FISH.TUNA], variants: HARPOONS,
@@ -543,7 +551,7 @@ const SPOT_TOOLS_BY_NPC = new Map([
 // Clue bottle bases are the documented heron bases for these catches. Other catches with no
 // sourced base remain unsupported here; this is not a claim that they cannot yield bottles.
 const CLUE_BOTTLE_FISH = new Set([
-  FISH.SHRIMP, FISH.ANCHOVY, FISH.SARDINE, FISH.HERRING, FISH.TROUT, FISH.SALMON,
+  FISH.SHRIMP, FISH.ANCHOVY, FISH.SARDINE, FISH.HERRING, FISH.TROUT, FISH.SALMON, FISH.RAINBOW_FISH,
   FISH.PIKE, FISH.TUNA, FISH.LOBSTER, FISH.SWORDFISH, FISH.SHARK, FISH.SHARK_BAREHAND, FISH.TUNA_BAREHAND, FISH.SWORDFISH_BAREHAND,
   FISH.MACKEREL, FISH.COD, FISH.BASS, FISH.MONKFISH, FISH.CAVE_EEL, FISH.INFERNAL_EEL,
   FISH.SACRED_EEL, FISH.ANGLERFISH, FISH.DARK_CRAB, FISH.KARAMBWANJI, FISH.KARAMBWAN,
@@ -589,7 +597,22 @@ function getSpotTool(npcId, definition, clickType, player = null) {
   // Otto has taught it (otherwise the harpoon's own "no harpoon" refusal).
   if (tool === TOOLS.SHARK_HARPOON && player && !hasHarpoon(player) && barehandTaught(player)) return TOOLS.BAREHAND_SHARK;
   if (tool === TOOLS.HARPOON && player && !hasHarpoon(player) && barehandTaught(player)) return TOOLS.BAREHAND_HARPOON;
+  if (tool === TOOLS.FLY_FISHING_ROD && player && luresRainbowFish(player)) return TOOLS.RAINBOW_FLY_ROD;
   return tool;
+}
+
+/**
+ * Whether Lure fishes rainbow fish: stripy feathers are carried (inventory or tackle box). With plain
+ * feathers too, the stripy ones come first from 38 Fishing (no OSRS source; only RSPS code, OpenRune-Server,
+ * tries rainbow fish first); below that the plain ones fish trout and salmon, as does a plain rod that needs
+ * no bait (a league relic's bare hands). Stripy feathers are a members item, unusable on a free world.
+ */
+function luresRainbowFish(player) {
+  const holds = (id) => player.getInventory().contains(id) || storedAmount(player, id) > 0;
+  const usableHere = WorldDefinition.isMembersWorld() || CacheDefinitions.getItem(ItemIds.STRIPY_FEATHER)?.isMembers !== true;
+  if (!usableHere || !holds(ItemIds.STRIPY_FEATHER)) return false;
+  if (getFishingLevel(player) >= TOOLS.RAINBOW_FLY_ROD.level) return true;
+  return !holds(ItemIds.FEATHER) && !findTool(player, TOOLS.FLY_FISHING_ROD)?.baitless;
 }
 
 /**

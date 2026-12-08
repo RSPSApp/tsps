@@ -328,6 +328,7 @@ test("a landed fire spell burns and bounces: the spell itself hits two neighbour
   }
   assert.equal(pacts.getCombat().getCastSpell(), null, "the selected spell is put back");
   assert.deepEqual(shots.map((shot) => shot.getTiming().endCycleOffset), [60, 60], "the spell's projectile to each");
+  assert.deepEqual(shots.map((shot) => [shot.startHeight, shot.endHeight]), [[31, 31], [31, 31]], "recorded wire height 124 uses engine height 31");
   ticks(4);
   assert.equal(splats.get(target), 1, "the burn's first tick");
   // A bounce lands: it burns its target and goes no further.

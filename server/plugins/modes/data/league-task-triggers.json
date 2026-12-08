@@ -641,6 +641,14 @@
     "kill-a-creature-in-mount-karuulm": {"kind": "kill-any-with", "without": ["Boots of stone", "Boots of brimstone", "Granite boots"], "place": "karuulm-slayer-dungeon", "count": 1}
   },
   "5": {
+    "kill-a-chicken-with-your-fists": {"kind": "kill", "npcs": ["Chicken"], "weapons": [-1], "style": "melee", "count": 1},
+    "kill-a-spider-by-kicking-it": {"kind": "kill", "npcs": ["Spider", "Giant spider"], "weapons": [-1], "style": "melee", "fightType": "UNARMED_KICK", "area": 1, "count": 1},
+    "kill-a-cow-in-one-hit": {"kind": "kill", "npcs": ["Cow", "Cow calf"], "oneHit": true, "count": 1},
+    "kill-a-duck-with-a-fire-spell": {"kind": "kill", "npcs": ["Duck"], "spells": ["fire strike", "fire bolt", "fire blast", "fire wave", "fire surge"], "count": 1},
+    "kill-an-imp-with-an-earth-spell": {"kind": "kill", "npcs": ["Imp"], "spells": ["earth strike", "earth bolt", "earth blast", "earth wave", "earth surge"], "count": 1},
+    "kill-a-goblin-holding-a-spear": {"kind": "kill", "npcs": [2484, 2485, 2486, 2487, 2488, 2489, 3045, 3048, 3073, 3074, 3075, 3076], "count": 1},
+    "kill-a-barbarian-in-the-barbarian-village": {"kind": "kill", "npcs": ["Barbarian"], "area": 1, "count": 1},
+    "kill-5-spinners": {"kind": "kill", "npcs": ["Spinner"], "count": 5},
     "pray-at-an-altar-in-lumbridge": {"kind": "deed", "event": "altars:prayed-at", "where": {"x": 3243, "y": 3207}, "atLeast": {"restored": 1}, "count": 1},
     "ask-for-a-quest-from-bob": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 10619, "text": "Give me a quest!"}, "count": 1},
     "upset-the-homeless": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 3255, "text": ["Sorry, you'll have to earn it yourself, just like I did.", "I haven't got any."]}, "count": 1},

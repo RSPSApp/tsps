@@ -5330,3 +5330,60 @@ test("deed: the Revenant Caves' Emblem Trader buys an ancient medallion for coin
   assert.equal(inventory.getFreeSlots(), 0, "the coins take the slot the medallion left");
   assert.ok(done(f, "trade-with-the-emblem-trader"), `${f.messages}`);
 });
+
+
+// Raging Echoes recorded kills: real PendingHit resolution and the NPC's native death task.
+function ragingKill(t, f, npcId, afterImpact = () => {}) {
+  const npc = new core.NPC(npcId, f.player.getLocation().clone());
+  npc.setRegistered(true); npc.setNeedsPlacement(false);
+  t.after(() => { npc.setRegistered(false); core.TaskManager.cancelTasks(npc); });
+  const hit = new core.PendingHit(f.player, npc, core.CombatFactory.MELEE_COMBAT,
+    { damage: npc.getHitpoints(), rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+  core.CombatFactory.executeHit(hit);
+  npc.getCombat().getHitQueue().process(core.World.getProcessCycle() + 1);
+  assert.equal(npc.getHitpoints(), 0, 'the native killing blow lands');
+  afterImpact();
+  const { NPCDeathTask } = require('../dist/game/task/impl/NPCDeathTask');
+  const death = new NPCDeathTask(npc);
+  death.execute(); death.execute();
+}
+function ragingCharacter(t, at) {
+  const f = pactsCharacter(t, at, [1, 4, 20]);
+  f.player.setAttribute('league:type', 5);
+  f.player.setFightType(core.FightType.UNARMED_PUNCH);
+  return f;
+}
+test('Raging kill: spear belongs to the goblin, not the player (1723 t9718)', t => {
+  const f = ragingCharacter(t, [1876, 5245, 0]);
+  f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.BRONZE_SPEAR));
+  ragingKill(t, f, 3028);
+  assert.equal(done(f, 'kill-a-goblin-holding-a-spear'), false, 'a player spear does not make an unarmed goblin count');
+  f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(-1));
+  ragingKill(t, f, 2486);
+  assert.equal(done(f, 'kill-a-goblin-holding-a-spear'), true, 'the recorded Stronghold spear goblin counts without a player spear');
+});
+test('Raging kill: both spider names require a Kick in Misthalin, not a Punch or another area', t => {
+  for (const npcId of [3017, 3019]) {
+    const f = ragingCharacter(t, [3170, 3238, 0]);
+    ragingKill(t, f, npcId);
+    assert.equal(done(f, 'kill-a-spider-by-kicking-it'), false, 'a Punch never counts');
+    f.player.setFightType(core.FightType.UNARMED_KICK);
+    f.player.moveTo(new core.Location(2530, 3570, 0));
+    ragingKill(t, f, npcId);
+    assert.equal(done(f, 'kill-a-spider-by-kicking-it'), false, 'a Kick at the Outpost never counts');
+    f.player.moveTo(new core.Location(3170, 3238, 0));
+    ragingKill(t, f, npcId, () => f.player.setFightType(core.FightType.UNARMED_PUNCH));
+    assert.equal(done(f, 'kill-a-spider-by-kicking-it'), true, 'the recorded Lumbridge woods Kick counts');
+  }
+});
+test('Raging kill: Barbarian Village task excludes Kourend and the Outpost', t => {
+  const f = ragingCharacter(t, [1580, 3640, 0]);
+  ragingKill(t, f, 3055);
+  assert.equal(done(f, 'kill-a-barbarian-in-the-barbarian-village'), false, 'Kourend is not Barbarian Village');
+  f.player.moveTo(new core.Location(2530, 3570, 0));
+  ragingKill(t, f, 3055);
+  assert.equal(done(f, 'kill-a-barbarian-in-the-barbarian-village'), false, 'the Outpost is not Barbarian Village');
+  f.player.moveTo(new core.Location(3082, 3420, 0));
+  ragingKill(t, f, 3055);
+  assert.equal(done(f, 'kill-a-barbarian-in-the-barbarian-village'), true);
+});

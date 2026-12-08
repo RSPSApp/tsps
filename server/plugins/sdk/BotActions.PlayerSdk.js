@@ -298,6 +298,7 @@ class BotActions {
     }
   }
 
+  /** Close the open interface or dialogue, as its close button or Escape would. */
   async closeInterface() {
     this.sdk.sendCloseModal();
     await this.sdk.waitForTicks(1);
@@ -336,6 +337,7 @@ class BotActions {
     return ok(`${option} ${npc.name}: ${settled.result}`, { npc, result: settled.result });
   }
 
+  /** Talk to an NPC (an sdk NPC entry, a name or a pattern), walking to it; returns once its dialogue opens. */
   async talkTo(target, { timeoutTicks = 30 } = {}) {
     const npc = this.#npc(target, "Talk-to");
     if (!npc) return fail("not_found", `No ${target} to talk to nearby`);
@@ -375,6 +377,7 @@ class BotActions {
     return fail("timeout", "The dialogue did not finish", { dialog: this.sdk.getDialog() });
   }
 
+  /** Use an inventory item on a map object (a furnace, a range, a door), walking to it. */
   async useItemOnLoc(item, target, { timeoutTicks = 30 } = {}) {
     const held = this.#inv(item);
     if (!held) return fail("no_item", `No ${item} in the inventory`);
@@ -385,6 +388,7 @@ class BotActions {
     return ok(`Used ${held.name} on ${loc.name}: ${settled.result}`, { result: settled.result });
   }
 
+  /** Use an inventory item on an NPC, walking to it. */
   async useItemOnNpc(item, target, { timeoutTicks = 30 } = {}) {
     const held = this.#inv(item);
     if (!held) return fail("no_item", `No ${item} in the inventory`);
@@ -395,6 +399,7 @@ class BotActions {
     return ok(`Used ${held.name} on ${npc.name}: ${settled.result}`, { result: settled.result });
   }
 
+  /** Use one inventory item on another (a knife on logs, a needle on leather). */
   async useItemOnItem(item, other, { timeoutTicks = 10 } = {}) {
     const first = this.#inv(item);
     const second = first && this.#inv(other, (entry) => entry.slot !== first.slot);
@@ -408,6 +413,7 @@ class BotActions {
   // Items
   // ---------------------------------------------------------------------------------------
 
+  /** Pick up an item from the ground, walking to it; succeeds once it is in the inventory. */
   async pickupItem(target, { timeoutTicks = 30 } = {}) {
     const item = target && typeof target === "object" && !isRegExp(target) ? target : this.sdk.findGroundItem(target);
     if (!item) return fail("not_found", `No ${target} on the ground nearby`);
@@ -435,6 +441,7 @@ class BotActions {
     return dropped ? ok(`Dropped ${dropped}`, { dropped }) : fail("no_item", `No ${target} to drop`);
   }
 
+  /** Wield or wear an inventory item. */
   async equipItem(target) {
     const item = this.#inv(target, (entry) => itemOptions(this.core, entry.id).some((o) => /^(wield|wear|equip)$/i.test(o)));
     if (!item) return fail("no_item", `No wearable ${target} in the inventory`);
@@ -448,6 +455,7 @@ class BotActions {
     }
   }
 
+  /** Take off a worn item (by slot name, item or pattern). */
   async unequipItem(target) {
     const item = typeof target === "object" && !isRegExp(target) ? target : this.sdk.findEquipmentItem(target);
     if (!item) return fail("not_worn", `Not wearing ${target}`);
@@ -460,10 +468,12 @@ class BotActions {
     }
   }
 
+  /** What the player wears, as sdk.getEquipment. */
   getEquipment() {
     return this.sdk.getEquipment();
   }
 
+  /** The worn item matching a name or pattern, or null. */
   findEquippedItem(pattern) {
     return this.sdk.findEquipmentItem(pattern);
   }
@@ -484,6 +494,7 @@ class BotActions {
   // Combat and prayer
   // ---------------------------------------------------------------------------------------
 
+  /** Attack an NPC (an sdk entry, a name or a pattern); succeeds once the player is fighting it. */
   async attack(target, { timeoutTicks = 10 } = {}) {
     const npc = this.#npc(target, "Attack");
     if (!npc) {
@@ -500,6 +511,7 @@ class BotActions {
     }
   }
 
+  /** Attack a player by name or entry; fails with the reason when the game refuses (level range, area). */
   async attackPlayer(target, { timeoutTicks = 10 } = {}) {
     const other = this.#player(target);
     if (!other) return fail("npc_not_found", `No player ${target} nearby`);
@@ -526,6 +538,7 @@ class BotActions {
     }
   }
 
+  /** Cast a combat spell on a player. */
   async castSpellOnPlayer(target, spell, { timeoutTicks = 5 } = {}) {
     const other = this.#player(target);
     if (!other) return fail("not_found", `No player ${target} nearby`);
@@ -553,6 +566,7 @@ class BotActions {
     }
   }
 
+  /** Switch a prayer on (by name or id), if the player can use it. */
   async activatePrayer(prayer) {
     if (this.sdk.isPrayerActive(prayer)) return ok(`${prayer} is already on`);
     this.sdk.sendTogglePrayer(prayer);
@@ -564,6 +578,7 @@ class BotActions {
     }
   }
 
+  /** Switch a prayer off. */
   async deactivatePrayer(prayer) {
     if (!this.sdk.isPrayerActive(prayer)) return ok(`${prayer} is already off`);
     this.sdk.sendTogglePrayer(prayer);
@@ -575,6 +590,7 @@ class BotActions {
     }
   }
 
+  /** Switch every active prayer off. */
   async deactivateAllPrayers() {
     for (const name of this.sdk.getActivePrayers()) await this.deactivatePrayer(name);
     return ok("All prayers off");
@@ -612,19 +628,23 @@ class BotActions {
       : fail("nothing_gained", `Nothing from ${entry.name}`, { target: entry });
   }
 
+  /** Chop a tree (nearest matching), until the logs arrive or the tree falls. */
   async chopTree(target = /tree/i) {
     const result = await this.gather(target, "Chop down", { until: (sdk) => sdk.getInventory().length >= 28 });
     return result.success ? { ...result, logs: result.gained.find((g) => /logs/i.test(g.name)) } : result;
   }
 
+  /** Mine a rock (nearest matching) until the ore arrives. */
   async mineRock(target = /rocks?/i, { timeoutTicks = 200 } = {}) {
     return this.gather(target, "Mine", { timeoutTicks });
   }
 
+  /** Fish at a fishing spot with an option (Net, Bait, Lure, Harpoon, Cage) until a catch arrives. */
   async fish(target = /fishing spot/i, option = "Net", { timeoutTicks = 300 } = {}) {
     return this.gather(target, option, { npc: true, timeoutTicks });
   }
 
+  /** Pickpocket an NPC; reports the loot or the stun. */
   async pickpocketNpc(target, { timeoutTicks = 10 } = {}) {
     const npc = this.#npc(target, "Pickpocket");
     if (!npc) return fail("not_found", `No ${target} to pickpocket`);
@@ -668,6 +688,7 @@ class BotActions {
     return ok(`Made ${product ?? "the first item"}: ${settled.result}`, { made: Math.abs(counts() - start), slotsBefore: before });
   }
 
+  /** Fletch logs into a product (arrow shafts, a shortbow …) with a knife, through the make menu. */
   async fletchLogs(product, logs = /logs/i) {
     const knife = this.#inv(/^knife$/i);
     const log = this.#inv(logs);
@@ -676,6 +697,7 @@ class BotActions {
     return this.makeFromMenu(product);
   }
 
+  /** Craft leather into a product (gloves, boots, a body …) with a needle and thread, through the make menu. */
   async craftLeather(product, leather = /^leather$/i) {
     const needle = this.#inv(/^needle$/i);
     const hide = this.#inv(leather);
@@ -715,6 +737,7 @@ class BotActions {
   // Banks and shops
   // ---------------------------------------------------------------------------------------
 
+  /** Open the nearest bank (a booth, chest or banker), walking to it. */
   async openBank({ timeoutTicks = 30 } = {}) {
     if (this.sdk.isBankOpen()) return ok("The bank is open");
     const booth = this.sdk.findNearbyLoc(/bank|chest/i, { option: "Bank" });
@@ -730,6 +753,7 @@ class BotActions {
     }
   }
 
+  /** Close the bank. */
   async closeBank() {
     if (!this.sdk.isBankOpen()) return ok("The bank is closed");
     return this.closeInterface();
@@ -745,6 +769,7 @@ class BotActions {
     return ok(`Deposited ${item.name}`, { item });
   }
 
+  /** Deposit the whole inventory into the open bank. */
   async depositAll() {
     if (!this.sdk.isBankOpen()) return fail("bank_closed", "The bank is not open");
     this.sdk.sendBankDepositInventory();
@@ -752,6 +777,7 @@ class BotActions {
     return ok("Deposited the inventory");
   }
 
+  /** Withdraw an item from the open bank: an amount, or as notes. */
   async withdrawItem(target, amount = 1, { asNote = false } = {}) {
     if (!this.sdk.isBankOpen()) return fail("bank_closed", "The bank is not open");
     const item = typeof target === "number" ? this.sdk.getBankItems().find((entry) => entry.id === target)
@@ -772,6 +798,7 @@ class BotActions {
     }
   }
 
+  /** Open a shop by its keeper (name or pattern), walking to them. */
   async openShop(target = /shop|store|general/i, { timeoutTicks = 30 } = {}) {
     if (this.sdk.getShop()) return ok("A shop is open", { shop: this.sdk.getShop() });
     const npc = this.#npc(target, "Trade");
@@ -785,6 +812,7 @@ class BotActions {
     }
   }
 
+  /** Close the shop. */
   async closeShop() {
     if (!this.sdk.getShop()) return ok("No shop is open");
     return this.closeInterface();
@@ -805,6 +833,7 @@ class BotActions {
     return bought > 0 ? ok(`Bought ${bought} ${stock.name}`, { bought }) : fail("not_bought", `Could not buy ${stock.name} (coins or space?)`);
   }
 
+  /** Sell an amount of an inventory item to the open shop. */
   async sellToShop(target, amount = 1) {
     if (!this.sdk.getShop()) return fail("shop_closed", "No shop is open");
     const item = this.#inv(typeof target === "object" && !isRegExp(target) ? target.name : target);
@@ -825,6 +854,7 @@ class BotActions {
   // Trading with players
   // ---------------------------------------------------------------------------------------
 
+  /** Ask a player to trade; succeeds once the trade screen opens. */
   async tradeWith(target, { timeoutTicks = 30 } = {}) {
     const other = this.#player(target);
     if (!other) return fail("not_found", `No player ${target} nearby`);
@@ -866,6 +896,7 @@ class BotActions {
     return fail("timeout", "The other player did not accept", { trade: this.sdk.getTradeState() });
   }
 
+  /** Decline the open trade. */
   async declineTrade() {
     if (!this.sdk.getTradeState().isOpen) return ok("No trade is open");
     this.sdk.sendDeclineTrade();
@@ -925,6 +956,7 @@ class BotActions {
   // The Grand Exchange
   // ---------------------------------------------------------------------------------------
 
+  /** Open the Grand Exchange at its clerks or a booth, walking there. */
   async openGE({ timeoutTicks = 30 } = {}) {
     if (this.sdk.getGEState()?.isOpen) return ok("The Grand Exchange is open");
     const clerk = this.sdk.findNearbyNpc(/grand exchange clerk/i, { option: "Exchange" });
@@ -1038,19 +1070,23 @@ class BotActions {
   // Waits
   // ---------------------------------------------------------------------------------------
 
+  /** Wait until the player is doing nothing (not moving, animating or fighting). */
   async waitForIdle(timeoutTicks = 20) {
     const settled = await this.sdk.waitForSettle(timeoutTicks);
     return settled.result === "timeout" ? fail("timeout", "Still busy", settled) : ok(settled.result, settled);
   }
 
+  /** Wait until a skill reaches a level. */
   async waitForSkillLevel(skill, level, timeoutTicks = 1000) {
     return this.sdk.waitForCondition((sdk) => (sdk.getSkill(skill)?.baseLevel ?? 0) >= level && sdk.getSkill(skill), timeoutTicks);
   }
 
+  /** Wait until an item matching a name or pattern is in the inventory. */
   async waitForInventoryItem(pattern, timeoutTicks = 50) {
     return this.sdk.waitForCondition((sdk) => sdk.findInventoryItem(pattern), timeoutTicks);
   }
 
+  /** Wait until no dialogue is open. */
   async waitForDialogClose(timeoutTicks = 50) {
     await this.sdk.waitForCondition((sdk) => !sdk.getDialog(), timeoutTicks);
   }

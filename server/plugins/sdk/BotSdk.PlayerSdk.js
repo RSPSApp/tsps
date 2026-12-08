@@ -102,6 +102,7 @@ class BotSDK {
     return !!this.core.World.getPlayerByName(this.username);
   }
 
+  /** The game tick now (the world's process cycle). */
   tick() {
     return this.core.World.getProcessCycle();
   }
@@ -156,6 +157,47 @@ class BotSDK {
     return 0;
   }
 
+  /** When the state was read: it is read live, so now (ms since epoch), as rs-sdk's. */
+  getStateReceivedAt() {
+    return Date.now();
+  }
+
+  // rs-sdk's connection checks. There is no connection here: the SDK runs inside the server, so
+  // "connected" means the player is logged in.
+
+  /** Whether the player is logged in. */
+  isConnected() {
+    return this.isOnline();
+  }
+
+  /** Whether the player is logged in (rs-sdk: the gateway accepted the credentials). */
+  isAuthenticated() {
+    return this.isOnline();
+  }
+
+  /** "connected" while the player is logged in, "disconnected" after. */
+  getConnectionState() {
+    return this.isOnline() ? "connected" : "disconnected";
+  }
+
+  /** The state once the player is in the game: at once, as there is nothing to load. */
+  async waitForReady() {
+    await this.checkpoint();
+    return this.getState();
+  }
+
+  /** The state after the next game tick. */
+  async waitForStateUpdate() {
+    await this.waitForTicks(1);
+    return this.getState();
+  }
+
+  /** Wait `ticks` game ticks; rs-sdk's form of waitForTicks. */
+  async sendWait(ticks = 1) {
+    await this.waitForTicks(ticks);
+    return { success: true, message: `Waited ${ticks} ticks` };
+  }
+
   /** This player: position, hitpoints, run, prayer points, combat flags, what they are busy with. */
   getPlayer() {
     const p = this.player();
@@ -183,6 +225,7 @@ class BotSDK {
     };
   }
 
+  /** Every skill: level, base level and experience. */
   getSkills() {
     const p = this.player();
     const skills = p.getSkillManager();
@@ -196,18 +239,22 @@ class BotSDK {
     return this.getSkills().find((skill) => skill.name.toLowerCase() === String(name).toLowerCase()) ?? null;
   }
 
+  /** One skill's experience. */
   getSkillXp(name) {
     return this.getSkill(name)?.experience ?? null;
   }
 
+  /** The inventory: occupied slots with id, name, amount and options. */
   getInventory() {
     return this.#items(this.player().getInventory());
   }
 
+  /** The item in an inventory slot, or null. */
   getInventoryItem(slot) {
     return this.getInventory().find((item) => item.slot === slot) ?? null;
   }
 
+  /** The first inventory slot matching a name or pattern, or null. */
   findInventoryItem(pattern) {
     const regex = toRegex(pattern);
     return this.getInventory().find((item) => regex.test(item.name)) ?? null;
@@ -219,19 +266,23 @@ class BotSDK {
     return this.getInventory().filter((item) => regex.test(item.name)).reduce((sum, item) => sum + item.count, 0);
   }
 
+  /** What the player wears, by slot. */
   getEquipment() {
     return this.#items(this.player().getEquipment());
   }
 
+  /** The item worn in a slot, or null. */
   getEquipmentItem(slot) {
     return this.getEquipment().find((item) => item.slot === slot) ?? null;
   }
 
+  /** The worn item matching a name or pattern, or null. */
   findEquipmentItem(pattern) {
     const regex = toRegex(pattern);
     return this.getEquipment().find((item) => regex.test(item.name)) ?? null;
   }
 
+  /** Whether the bank is open. */
   isBankOpen() {
     return this.core.Bank.isOpen(this.player());
   }
@@ -247,10 +298,12 @@ class BotSDK {
     })).filter((item) => item.id >= 0 && item.count > 0);
   }
 
+  /** The item in a bank slot, or null. */
   getBankItem(slot) {
     return this.getBankItems().find((item) => item.slot === slot) ?? null;
   }
 
+  /** The first bank slot matching a name or pattern, or null. */
   findBankItem(pattern) {
     const regex = toRegex(pattern);
     return this.getBankItems().find((item) => regex.test(item.name)) ?? null;
@@ -266,11 +319,13 @@ class BotSDK {
     };
   }
 
+  /** NPCs the player can see within `radius` tiles: index, id, name, position, options, health. */
   getNearbyNpcs({ radius = DEFAULT_RADIUS } = {}) {
     const p = this.player();
     return this.#withDistance(p, scene(this.core, p, radius).npcs);
   }
 
+  /** The visible NPC with this index, or null. */
   getNearbyNpc(index) {
     return this.getNearbyNpcs({ radius: MAX_SCAN_RADIUS }).find((npc) => npc.index === index) ?? null;
   }
@@ -280,20 +335,24 @@ class BotSDK {
     return pickByName(this.getNearbyNpcs({ radius }), pattern, (npc) => hasOption(npc, option));
   }
 
+  /** Other players the player can see within `radius` tiles. */
   getNearbyPlayers({ radius = DEFAULT_RADIUS } = {}) {
     const p = this.player();
     return this.#withDistance(p, players(this.core, p, radius));
   }
 
+  /** The nearest visible player matching a name or pattern, or null. */
   findNearbyPlayer(pattern, { radius = DEFAULT_RADIUS } = {}) {
     return pickByName(this.getNearbyPlayers({ radius }), pattern);
   }
 
+  /** Map objects with options within `radius` tiles: id, name, position, options. */
   getNearbyLocs({ radius = DEFAULT_RADIUS } = {}) {
     const p = this.player();
     return this.#withDistance(p, scene(this.core, p, radius).objects);
   }
 
+  /** The map object with this id on this tile, or null. */
   getNearbyLoc(x, y, id) {
     return this.getNearbyLocs({ radius: MAX_SCAN_RADIUS }).find((loc) => loc.x === x && loc.y === y && (id === undefined || loc.id === id)) ?? null;
   }
@@ -303,11 +362,13 @@ class BotSDK {
     return pickByName(this.getNearbyLocs({ radius }), pattern, (loc) => hasOption(loc, withOption ?? option));
   }
 
+  /** Items on the ground within `radius` tiles that this player can see. */
   getGroundItems({ radius = DEFAULT_RADIUS } = {}) {
     const p = this.player();
     return this.#withDistance(p, scene(this.core, p, radius).groundItems.map((item) => ({ ...item, count: item.amount })));
   }
 
+  /** The nearest ground item matching a name or pattern, or null. */
   findGroundItem(pattern, { radius = DEFAULT_RADIUS } = {}) {
     return pickByName(this.getGroundItems({ radius }), pattern);
   }
@@ -317,14 +378,17 @@ class BotSDK {
     return Promise.resolve(this.getNearbyLocs({ radius: Math.min(radius, MAX_SCAN_RADIUS) }));
   }
 
+  /** Ground items within a wider radius than getGroundItems' default. */
   scanGroundItems(radius = 32) {
     return Promise.resolve(this.getGroundItems({ radius: Math.min(radius, MAX_SCAN_RADIUS) }));
   }
 
+  /** The nearest map object matching a name or pattern within a wider radius. */
   scanFindNearbyLoc(pattern, radius = 32) {
     return Promise.resolve(this.findNearbyLoc(pattern, { radius: Math.min(radius, MAX_SCAN_RADIUS) }));
   }
 
+  /** The nearest ground item matching a name or pattern within a wider radius. */
   scanFindGroundItem(pattern, radius = 32) {
     return Promise.resolve(this.findGroundItem(pattern, { radius: Math.min(radius, MAX_SCAN_RADIUS) }));
   }
@@ -386,6 +450,7 @@ class BotSDK {
     };
   }
 
+  /** The selected attack style: its combat-tab button (slot) and fight type name. */
   getCombatStyle() {
     const p = this.player();
     const fightType = p.getFightType?.();
@@ -403,11 +468,13 @@ class BotSDK {
     };
   }
 
+  /** The names of the prayers that are on. */
   getActivePrayers() {
     const active = this.player().getPrayerActive?.() ?? [];
     return prayerNames(this.core).filter(({ id }) => active[id]).map(({ name }) => name);
   }
 
+  /** Whether a prayer (name or id) is on. */
   isPrayerActive(prayer) {
     return !!this.player().getPrayerActive?.()?.[Messages.prayerId(this.core, prayer)];
   }
@@ -420,6 +487,7 @@ class BotSDK {
     }));
   }
 
+  /** Whether an interface group is open. */
   isInterfaceOpen(groupId) {
     return this.player().getPacketSender().isSubInterfaceOpen(groupId);
   }
@@ -436,18 +504,22 @@ class BotSDK {
     return items.map((item) => ({ ...item, name: Messages.itemName(this.core, item.id) }));
   }
 
+  /** Whether a widget (group << 16 | child) is hidden. */
   isWidgetHidden(widgetId) {
     return track(this.player(), this.core.World).hidden.get(widgetId) === true;
   }
 
+  /** A varp's value, as the client was told it. */
   getVarp(id) {
     return this.player().getPacketSender().getVarp(id);
   }
 
+  /** A varbit's value, as the client was told it. */
   getVarbit(id) {
     return this.player().getPacketSender().getVarbit(id);
   }
 
+  /** The hint arrow the client shows, or null. */
   getHintArrow() {
     return track(this.player(), this.core.World).hint;
   }
@@ -492,6 +564,7 @@ class BotSDK {
     return fresh;
   }
 
+  /** Recent chat from one player. */
   getChatFrom(name, limit = 100) {
     return this.getChat({ from: name, limit });
   }
@@ -525,6 +598,18 @@ class BotSDK {
       return { ...point, doors: [...doorsAt(point.x, point.y, point.z), ...doorsAt(before.x, before.y, before.z)] };
     });
     return { result: "planned", from, destination, tiles: plan.tiles, waypoints };
+  }
+
+  /** findPath in rs-sdk's shape: `{ success, waypoints: [{ x, z, level }], reachedDestination }`, z being y. */
+  async sendFindPath(x, y, maxWaypoints = 500) {
+    const route = this.findPath(x, y);
+    if (route.result !== "planned") return { success: false, waypoints: [], error: `No route to (${x}, ${y})` };
+    const last = route.waypoints.at(-1);
+    return {
+      success: true,
+      waypoints: route.waypoints.slice(0, maxWaypoints).map((point) => ({ x: point.x, z: point.y, level: point.z })),
+      reachedDestination: !!last && Math.max(Math.abs(last.x - x), Math.abs(last.y - y)) <= 1,
+    };
   }
 
   /**
@@ -574,6 +659,7 @@ class BotSDK {
     this.blockedDoors.set(`${x},${y},${z}`, this.tick() + ticks);
   }
 
+  /** Whether walkTo is avoiding the door on this tile (one that would not open). */
   isDoorTemporarilyBlocked(x, y, z) {
     const until = this.blockedDoors.get(`${x},${y},${z}`);
     return until !== undefined && until > this.tick();
@@ -624,6 +710,7 @@ class BotSDK {
     return { success: true, sent: message };
   }
 
+  /** Click a tile to walk there (run: force running on or off for this walk). */
   sendWalk(x, y, run) {
     return this.send(Messages.walk(x, y, run));
   }
@@ -641,6 +728,7 @@ class BotSDK {
     return this.send(Messages.npcOption(this.core, this.player(), npc, option));
   }
 
+  /** Click Talk-to on an NPC by index. */
   sendTalkToNpc(index) {
     return this.sendInteractNpc(index, "Talk-to");
   }
@@ -650,6 +738,7 @@ class BotSDK {
     return this.send(Messages.playerOption(index, option));
   }
 
+  /** Click Take (or another option) on a ground item. */
   sendPickup(x, y, itemId, option = "Take") {
     return this.send(Messages.groundItemOption(itemId, x, y, option));
   }
@@ -670,26 +759,32 @@ class BotSDK {
     return this.send(Messages.unequip(this.player(), slot));
   }
 
+  /** Click Drop on an inventory slot. */
   sendDropItem(slot) {
     return this.send(Messages.dropItem(this.player(), slot));
   }
 
+  /** Use an inventory slot on another. */
   sendUseItemOnItem(slot, targetSlot) {
     return this.send(Messages.useItemOn(this.player(), slot, { kind: "inventory", slot: targetSlot }));
   }
 
+  /** Use an inventory slot on a map object. */
   sendUseItemOnLoc(slot, x, y, id) {
     return this.send(Messages.useItemOn(this.player(), slot, { kind: "loc", id, x, y }));
   }
 
+  /** Use an inventory slot on an NPC. */
   sendUseItemOnNpc(slot, index) {
     return this.send(Messages.useItemOn(this.player(), slot, { kind: "npc", index }));
   }
 
+  /** Use an inventory slot on a player. */
   sendUseItemOnPlayer(slot, index) {
     return this.send(Messages.useItemOn(this.player(), slot, { kind: "player", index }));
   }
 
+  /** Use an inventory slot on a ground item. */
   sendUseItemOnGroundItem(slot, x, y, itemId) {
     return this.send(Messages.useItemOn(this.player(), slot, { kind: "ground", id: itemId, x, y }));
   }
@@ -745,10 +840,12 @@ class BotSDK {
     return this.sendClickInterfaceOption(widgetId, option, slot, itemId);
   }
 
+  /** Close the open interface or dialogue (Escape). */
   sendCloseModal() {
     return this.send(Messages.closeModal());
   }
 
+  /** Close the shop. */
   sendCloseShop() {
     return this.sendCloseModal();
   }
@@ -776,6 +873,7 @@ class BotSDK {
     return this.send(Messages.shopSell(this.core, slot, item.getId(), amount));
   }
 
+  /** Withdraw from a bank slot (amount: 1, 5, 10, a number, or all). */
   sendBankWithdraw(bankSlot, amount = 1) {
     const entry = this.getBankItem(bankSlot);
     if (!entry) throw new Error(this.isBankOpen() ? `The bank has nothing in slot ${bankSlot}` : "The bank is not open");
@@ -784,6 +882,7 @@ class BotSDK {
     return this.send(Messages.bankWithdraw(this.core, bankSlot, entry.displayId, label));
   }
 
+  /** Deposit an inventory slot into the bank. */
   sendBankDeposit(slot, amount = 1) {
     if (!this.isBankOpen()) throw new Error("The bank is not open");
     const item = Messages.inventoryItem(this.player(), slot);
@@ -792,10 +891,12 @@ class BotSDK {
     return this.send(Messages.bankDeposit(this.core, slot, item.getId(), label));
   }
 
+  /** Click Deposit inventory in the bank. */
   sendBankDepositInventory() {
     return this.send(Messages.bankDepositInventory(this.core));
   }
 
+  /** Click Trade with on a player by index. */
   sendTradeRequest(index) {
     return this.sendInteractPlayer(index, "Trade with");
   }
@@ -819,6 +920,7 @@ class BotSDK {
     return this.send(Messages.tradeAction(confirm ? "confirm_accept" : "accept"));
   }
 
+  /** Click Decline on the trade screen. */
   sendDeclineTrade() {
     const state = this.player().getTrading?.()?.getState?.();
     const { TradeState } = this.core;
@@ -841,30 +943,37 @@ class BotSDK {
     return this.send(Messages.togglePrayer(this.core, this.player(), prayer));
   }
 
+  /** Switch running on or off. */
   sendSetRun(on) {
     return this.send(Messages.setRun(on));
   }
 
+  /** Switch auto retaliate on or off. */
   sendSetAutoRetaliate(on) {
     return this.send(Messages.setAutoRetaliate(on));
   }
 
+  /** Cast a spell (by name) on an NPC by index. */
   sendSpellOnNpc(index, spell) {
     return this.send(Messages.castSpell(this.core, this.player(), spell, { kind: "npc", index }));
   }
 
+  /** Cast a spell (by name) on a player by index. */
   sendSpellOnPlayer(index, spell) {
     return this.send(Messages.castSpell(this.core, this.player(), spell, { kind: "player", index }));
   }
 
+  /** Cast a spell (by name) on an inventory slot (alchemy, enchanting). */
   sendSpellOnItem(slot, spell) {
     return this.send(Messages.castSpell(this.core, this.player(), spell, { kind: "inventory", slot }));
   }
 
+  /** Cast a spell (by name) on a map object. */
   sendSpellOnLoc(x, y, id, spell) {
     return this.send(Messages.castSpell(this.core, this.player(), spell, { kind: "loc", id, x, y }));
   }
 
+  /** Cast a spell (by name) on a ground item (Telekinetic Grab). */
   sendSpellOnGroundItem(x, y, itemId, spell) {
     return this.send(Messages.castSpell(this.core, this.player(), spell, { kind: "ground", id: itemId, x, y }));
   }
@@ -889,6 +998,7 @@ class BotSDK {
     return this.send({ type: "appearance", gender, kits, colors });
   }
 
+  /** Randomize the character design screen's choices. */
   sendRandomizeCharacterDesign() {
     const random = (max) => Math.floor(Math.random() * max);
     const gender = random(2);
@@ -897,6 +1007,7 @@ class BotSDK {
     return this.sendAcceptCharacterDesign({ gender, kits, colors: [random(12), random(16), random(16), random(6), random(8)] });
   }
 
+  /** Click an option on a world entity (a ship) by index. */
   sendWorldEntityOption(index, clickType = 1) {
     return this.send(Messages.worldEntityOption(index, clickType));
   }
@@ -906,6 +1017,7 @@ class BotSDK {
     return this.send(Messages.setHeading(heading));
   }
 
+  /** Perform an emote by its index in the emote tab. */
   sendEmote(index, loop = false) {
     return this.send(Messages.emote(index, loop));
   }
@@ -917,6 +1029,7 @@ class BotSDK {
     return { success: true, chunks: chunks.length };
   }
 
+  /** Say something in public chat. */
   sendSay(text) {
     return this.say(text);
   }
@@ -928,6 +1041,7 @@ class BotSDK {
     return { success: true, chunks: chunks.length };
   }
 
+  /** Send a private message to a player. */
   sendPrivateMessage(name, text) {
     return this.dm(name, text);
   }

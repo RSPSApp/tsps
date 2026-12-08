@@ -493,46 +493,38 @@ after a death is setup, like an account setup.
 
 ## Layout
 
-A plugin, following rule 12's naming:
-
 ```
 server/plugins/sdk/
-  PlayerSdk.plugin.js          registers the bot-input hook; no gameplay
-  BotSdk.PlayerSdk.js          the sdk layer
-  BotActions.PlayerSdk.js      the bot layer
-  State.PlayerSdk.js           visibility-limited state reads, getState()
-  Messages.PlayerSdk.js        builds ClientMessages entries (moved out of Context.AgentMcp.js)
-  Waits.PlayerSdk.js           tick-based waits
-  Script.PlayerSdk.js          defineBotScript and the script runtime
-  API.md                       generated method reference, as rs-sdk's
+  PlayerSdk.plugin.js          wires the runtime to the game's events; no gameplay
+  BotSdk.PlayerSdk.js          the sdk layer: reads, single clicks, waits
+  BotActions.PlayerSdk.js      the bot layer: whole actions
+  Messages.PlayerSdk.js        builds the client messages a click sends
+  Scene.PlayerSdk.js           what the player can see: NPCs, objects, ground items, players
+  ClientView.PlayerSdk.js      what the client was told: messages, widgets, varps, hint arrows
+  Travel.PlayerSdk.js          travel planning over the live game's transports (walkTo, travel_to)
+  Runner.PlayerSdk.js          runs code and scripts on a player: status, pause, stop, takeovers
+  Sandbox.PlayerSdk.js         isolated-vm runner for code an LLM or a user wrote
+  Script.PlayerSdk.js          defineBotScript, parameters, the script list
+  ScriptRuntime.PlayerSdk.js   scripts as a bot's routine (turn scripts included)
+  API.md                       generated method reference (node scripts/player-sdk-api.cjs)
+server/plugins/bots/scripts/   the bot scripts (pvp_fighter, gather, bank_items, walk_to)
 ```
 
-Other plugins `require` these modules, as the MCP already does with the bots' route
-planner. Core access goes through `api.core` (rule 2).
+Other plugins `require` these modules, as the MCP does with the bots' route planner. Core
+access goes through `api.core` (rule 2). `tests/player-sdk-api.test.cjs` keeps `API.md`
+current and holds the SDK to rs-sdk's method names (the few that have no meaning inside the
+server, its connection and browser calls, are named there with the reason).
 
-## Delivery
+## What is still to move
 
-Four PRs, each reviewable and mergeable on its own:
-
-1. **SDK core and MCP.** Both layers for connected players; the MCP's player-control tools
-   rebuilt on them with the same names and outputs; `execute_code`; generated `API.md`; tests.
-2. **Bot input and script framework.** The shared input pipeline so bots take client
-   messages; `defineBotScript` with `tasks`, `run` and `tick`; the runtime pieces above;
-   `run_script` in the MCP; one example script plugin.
-3. **SDK PvP bots.** The new plugin beside the old one, the parity harness, the config
-   switch, and the parity report in the PR.
-4. **AI bots on the SDK.** The sandboxed runner; the fixed tool list replaced by
-   `execute_code` and `run_script` on their own bot.
-
-After that, the other scripted routines (`bot-activities.json`, `brain/actions/`) move over
-to bot scripts one at a time, each in its own PR, and each old routine is removed once its
-script does the same job.
+The PvP bots are a script; the other scripted routines (`bot-activities.json`,
+`brain/actions/`) move to bot scripts the same way, one at a time, each old routine removed
+once its script does the same job. Living World's bots come over the same way.
 
 ## Decisions
 
-Defaults chosen until decided otherwise:
-
 1. `getNearby*` default to 15 tiles, with a `radius` option, as the MCP's `observe` does.
-2. `execute_code` and `run_script` drive only players that logged in, not spawned bots.
-3. Per-bot cost per tick on the client path is measured with the MCP perf tools
-   ([docs/agents/perf.md](agents/perf.md)) before and after PR 2, and reported in that PR.
+2. `execute_code` and `run_script` drive any player or bot; a bot's run is a takeover of its
+   routine, through bot control (above), until it ends or is released.
+3. Movement in a PvP fight stays on the bots' navigation, not walk clicks: a walk click resets
+   the player's combat, so clicking would change how the bots fight (see PvP bots).

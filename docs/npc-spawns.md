@@ -303,3 +303,18 @@ Check: `node --test tests/wilderness-slayer-cave-npcs.test.cjs`.
 Those four are task-only (Wiki): `plugins/areas/WildernessSlayerCave.plugin.js` refuses a player without a matching
 Slayer task, as the other Slayer guardians do: a game message, then Peeve's line over his chat head. Peeve (11237)
 himself isn't spawned.
+
+## Defender of Varrock
+
+197 rows from a revision 243 RSProx recording of a full Defender of Varrock run, each on the recording's tile and facing,
+standing still:
+- **Elias White:** the cache's multi-NPCs on varbit 9658 at the Jolly Boar Inn (6958, 3283,3501), the base
+  (12750, 3560,4551), the palace road (12751, 3209,3476) and Rovin's room (12752, 3203,3496,2). The trail follower
+  (12754) is the player's own spawn, not a row.
+- **The invaded palace:** live keeps a second copy of central Varrock at (+704,+1472). Its people are new rows there:
+  Rovin, Reldo, King Roald, Aeonisig, Sir Prysin, Ambassador Ferrnook, Queen Ellamaria, Treznor, Arrav, the monk of
+  Zamorak and a grizzly bear. There are also 95 guards (12713-12719) and the armoured zombies (12730-12763).
+  `Invasion.DefenderOfVarrock.js` moves the player in and out of the copy.
+
+This replaces the "left out" note under Open monster dungeons: the zombies are only in the copy, never in the real
+palace. The quest run in [docs/quests/defender-of-varrock](quests/defender-of-varrock/README.md) went through the copy.

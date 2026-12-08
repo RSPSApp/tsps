@@ -263,16 +263,26 @@ test("Take-boat to Entrana: the captured search line, ship_journey route 1, the 
   assert.equal(player.area, null);
 });
 
-test("landing re-mounts each side tab on its slot and re-sends its login setup", () => {
+test("landing re-mounts each side tab on its slot, re-sends its setup and announces it", (t) => {
+  const mounted = [];
+  hooks.events.set("gameframe:tab-mounted", [(event) => {
+    mounted.push(event.group);
+    event.player.sent.tabs.push(["mounted", null, event.group]);
+  }]);
+  t.after(() => hooks.events.delete("gameframe:tab-mounted"));
   const player = createPlayer();
   click(player, "Monk of Entrana", "Take-boat", { gameval: "shipmonk" });
   tick(14);
   for (const [slot, group] of [[79, 149], [80, 387], [77, 320], [78, 629], [86, 182], [87, 116], [88, 216], [89, 239]]) {
-    const mountAt = player.sent.tabs.findIndex(([kind, tab, mounted]) => kind === "mount" && tab === slot && mounted === group);
-    const setupAt = player.sent.tabs.findIndex(([kind, , setup]) => kind === "setup" && setup === group);
+    const mountAt = player.sent.tabs.findIndex(([kind, tab, mountedGroup]) => kind === "mount" && tab === slot && mountedGroup === group);
+    const setupAt = player.sent.tabs.findIndex(([kind, , setupGroup]) => kind === "setup" && setupGroup === group);
+    const mountedAt = player.sent.tabs.findIndex(([kind, , mountedGroup]) => kind === "mounted" && mountedGroup === group);
     assert.ok(mountAt >= 0, `group ${group} is mounted again on slot ${slot}`);
     assert.ok(setupAt > mountAt, `group ${group} gets its login setup after the mount`);
+    assert.equal(mountedAt, setupAt + 1, `group ${group} is announced straight after its setup`);
   }
+  assert.deepEqual(mounted, [320, 629, 149, 387, 182, 116, 216, 239],
+    "one tab-mounted event per re-mounted content tab");
 });
 
 test("a back-to-back trip keeps its own fade when the previous trip's delayed close fires", () => {

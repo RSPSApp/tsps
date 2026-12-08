@@ -10,6 +10,8 @@ import type { Model } from "../../rs/model/Model";
 import { Scene } from "../../rs/scene/Scene";
 import { MapManager } from "../MapManager";
 import { OsrsClient } from "../OsrsClient";
+import { getPerformancePolicy } from "../performance/PerformancePolicy";
+import { MAX_HD_DRAW_DISTANCE } from "../../render/RenderDistancePolicy";
 import { Ray, rayIntersectsBox } from "../math/Raycast";
 import { baseNpcTypeId } from "../../custom/npcs/NpcModelOverrideRegistry";
 import { InteractType } from "../../render/InteractType";
@@ -147,8 +149,16 @@ export class SceneRaycaster {
         return new Ray(newOrigin, newDir);
     }
 
-    /** The draw distance in tiles, the GPU plugin's while it is on. */
+    /**
+     * The draw distance in tiles: the Performance one when set, as the renderers draw it, else the
+     * GPU plugin's while it is on.
+     */
     private drawDistance(): number {
+        const explicit = getPerformancePolicy().explicitDrawDistance;
+        if (explicit !== null) {
+            const max = this.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90;
+            return Math.min(max, Math.max(25, explicit));
+        }
         return this.osrsClient.clientPlugins.gpuSettings()?.drawDistance ?? this.osrsClient.renderDistance;
     }
 

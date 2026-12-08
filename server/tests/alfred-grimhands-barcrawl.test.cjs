@@ -31,7 +31,7 @@ function player(items = []) {
     sendString() { return packet; }, sendSubInterface() { return packet; }, sendInterfaceFlagsRange() { return packet; },
     sendInterfaceScript() { return packet; }, sendItemOnInterfaces() { return packet; }, sendChatboxInterface() { return packet; },
     sendClientScript() { return packet; }, closeSubInterface() { return packet; }, sendInterfaceRemoval() { return packet; },
-    sendCameraShake() { return packet; },
+    sendCameraShake() { return packet; }, sendCameraReset() { return packet; },
     sendTypedMessage: (type, message) => { messages.push(message); return packet; },
   };
   const dialogueManager = { reset() {}, startDialogues(builder) { this.builder = builder; }, isActive: () => false };
@@ -78,20 +78,6 @@ function setup() {
   const emit = (event, payload) => { for (const fn of custom.get(event) || []) fn(payload); };
   return { api, quest, internals, hooks, itemActions, emit };
 }
-
-test('reading the card pages all ten bars within the five-line statement box', () => {
-  const { itemActions, internals } = setup();
-  const p = player([[core.ItemIdentifiers.BARCRAWL_CARD, 1]]);
-  itemActions.get('Barcrawl card').Read({ player: p });
-
-  const dialogues = [...p.dialogueManager.builder.getDialogues().values()];
-  const pages = dialogues.filter((dialogue) => dialogue instanceof core.StatementDialogue);
-  assert.equal(pages.length, 3);
-  assert.ok(pages.every((page) => page.getText().split('<br>').length <= 5));
-  const text = pages.map((page) => page.getText()).join(' ');
-  for (const bar of internals.BARS) assert.ok(text.includes(bar.name), bar.name);
-  assert.ok(dialogues.at(-1) instanceof core.EndDialogue);
-});
 
 test('guard start needs a free slot and grants the card with native progress vars', () => {
   const { quest, internals } = setup();

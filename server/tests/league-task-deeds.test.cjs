@@ -206,18 +206,18 @@ test("produce: a potion mixed is the potion, whatever its doses (Make an Attack 
 });
 
 /** A real tree chopped where the player stands: `count` logs' worth of woodcutting:success. */
-async function chop(t, f, x, y) {
+async function chop(t, f, x, y, treeDx = 1) {
   const skills = f.player.getSkillManager();
   skills.setMaxLevel(core.Skill.WOODCUTTING, 99);
   skills.setCurrentLevel(core.Skill.WOODCUTTING, 99);
   f.player.getInventory().add(new core.Item(item("Rune axe")), true);
   core.RegionManager.loadMapFiles(x, y);
-  const tree = new core.GameObject(core.ObjectIdentifiers.MAGIC_TREE, new core.Location(x + 1, y, 0), 10, 0, null);
+  const tree = new core.GameObject(core.ObjectIdentifiers.MAGIC_TREE, new core.Location(x + treeDx, y, 0), 10, 0, null);
   core.ObjectManager.register(tree, true);
   t.after(() => core.ObjectManager.deregister(tree, true));
   // Every roll succeeds but the bird's nest's (a nest takes a log's place).
   t.mock.method(Math, "random", () => (new Error().stack.includes("maybeDropBirdNest") ? 0.99 : 0));
-  await send(f, { type: "object_option", id: tree.getId(), x: x + 1, y, action: "Chop down" }, 12);
+  await send(f, { type: "object_option", id: tree.getId(), x: x + treeDx, y, action: "Chop down" }, 12);
   return f.player.getInventory().getAmount(item("Magic logs"));
 }
 
@@ -5713,4 +5713,176 @@ test("Trailblazer 2020: Take the Advanced Shortcut to the Cosmic Altar through t
   await send(f, { type: "object_option", id: 17002, x: 2409, y: 4401, action: "Squeeze-past" }, 16);
   assert.notEqual(f.player.getLocation().getY(), 4400, `the wall was crossed: ${f.messages}`);
   assert.ok(done(f, "take-the-advanced-shortcut-to-the-cosmic-altar"), `${f.messages}`);
+});
+
+// #7455: exercise resolved native hits and death, not a synthetic task receipt.
+test('7455 Jaguar: only positive resolved damage disqualifies; warrior counts too', t => {
+  const task = 'defeat-a-jaguar-without-taking-any-damage-from-it';
+  const npcId = name => {
+    const id = Array.from({length:core.CacheDefinitions.getCounts().npcs}, (_,i)=>i)
+      .find(i=>core.CacheDefinitions.getNpc(i)?.name === name);
+    assert.notEqual(id, undefined, name); return id;
+  };
+  for (const [name, damage, otherVictim, expected] of [
+    ['Jaguar',0,false,true], ['Jaguar warrior',0,false,true],
+    ['Jaguar',1,false,false], ['Jaguar warrior',1,true,false],
+    ['Jaguar cub',0,false,false],
+  ]) {
+    const f = pactsCharacter(t);
+    const victim = otherVictim ? pactsCharacter(t).player : f.player;
+    const npc = new core.NPC(npcId(name), f.player.getLocation().clone());
+    npc.setRegistered(true); npc.setNeedsPlacement(false);
+    t.after(()=>{npc.setRegistered(false);core.TaskManager.cancelTasks(npc);});
+    const hit = new core.PendingHit(npc,victim,core.CombatFactory.MELEE_COMBAT,
+      {damage,rollAccuracy:false,experience:false,handleAfterHitEffects:false});
+    core.CombatFactory.executeHit(hit);
+    victim.getCombat().getHitQueue().process(core.World.getProcessCycle()+1);
+    const kill = new core.PendingHit(f.player,npc,core.CombatFactory.MELEE_COMBAT,
+      {damage:npc.getHitpoints(),rollAccuracy:false,experience:false,handleAfterHitEffects:false});
+    core.CombatFactory.executeHit(kill);
+    npc.getCombat().getHitQueue().process(core.World.getProcessCycle()+2);
+    assert.equal(npc.getHitpoints(),0);
+    const {NPCDeathTask}=require('../dist/game/task/impl/NPCDeathTask');
+    const death=new NPCDeathTask(npc);death.execute();death.execute();
+    assert.equal(done(f,task),expected,`${name}, damage=${damage}, another player=${otherVictim}`);
+  }
+});
+
+test('7455 Hotfoot: actual Fishing delivery counts accepted cooked swordfish, including banked doubles', t => {
+  const Fishing=require('../plugins/skills/Fishing.plugin');
+  const task='cook-100-swordfish';
+  const fresh=(picks={1:1})=>{
+    const f=pactsCharacter(t);f.player.setAttribute('league:relics',picks);
+    f.player.getEquipment().setItem(core.Equipment.FEET_SLOT,new core.Item(core.ItemIdentifiers.SEARING_BOOTS));
+    return f;
+  };
+  const f=fresh();
+  const inventory=f.player.getInventory();
+  const catchFish=(who,raw='Raw swordfish',amount=1)=>Fishing.giveCatch(who.player,item(raw),amount,100);
+  for(let i=0;i<99;i++){catchFish(f);inventory.deleteNumber(item('Swordfish'),1);}
+  assert.equal(done(f,task),false,'99 actual cooked fish are below the threshold');
+  catchFish(f);assert.equal(done(f,task),true,'the 100th actual cooked product completes it');
+  assert.equal(inventory.getAmount(item('Raw swordfish')),0);
+  const banked=fresh({0:1,1:1});
+  for(let i=0;i<49;i++)catchFish(banked);
+  assert.equal(done(banked,task),false,'49 catches bank 98 cooked fish');
+  assert.equal(banked.player.getBank(core.Bank.getTabForItem(banked.player,item('Swordfish'))).getAmount(item('Swordfish')),98);
+  catchFish(banked);assert.equal(done(banked,task),true,'the 100th banked cooked fish counts too');
+  assert.equal(banked.player.getInventory().getAmount(item('Swordfish')),0,'banking does not require leftover inventory delivery');
+  for(const [guard,mutate] of [
+    ['no relic',p=>p.setAttribute('league:relics',{})],
+    ['no boots',p=>p.getEquipment().resetItems()],
+    ['other league',p=>p.setAttribute('league:type',5)],
+    ['normal world',p=>p.setProfile('main')],
+    ['full inventory',p=>p.getInventory().adds(item('Logs'),28)],
+  ]){
+    const g=fresh();mutate(g.player);for(let i=0;i<100;i++)catchFish(g);
+    assert.equal(done(g,task),false,guard);
+    assert.equal(g.player.getInventory().getAmount(item('Swordfish')),0,`${guard}: no cooked output was accepted`);
+  }
+  const noRecipe=fresh();for(let i=0;i<100;i++)catchFish(noRecipe,'Seaweed');
+  assert.equal(done(noRecipe,task),false,'no cooked recipe is no cooked swordfish');
+});
+
+test('7455 Ent trail: production startup ent creates a flower and native movement/area processing credits its step', t => {
+  const flowerIds=['ent_totems_trail_part_0','ent_totems_trail_part_1'].map(name=>core.CacheDefinitions.getLocId(name));
+  assert.ok(flowerIds.every(Number.isInteger));
+  const flowers=[];
+  const register=core.ObjectManager.register.bind(core.ObjectManager);
+  t.mock.method(core.ObjectManager,'register',(object,...args)=>{
+    if(flowerIds.includes(object.getId()))flowers.push(object);
+    return register(object,...args);
+  });
+  for(let tick=0;tick<80&&!flowers.length;tick++)core.TaskManager.process();
+  assert.ok(flowers.length,'the real startup ent task registers its visible flowers');
+  const at=flowers[0].getLocation();
+  const f=pactsCharacter(t,[at.getX(),at.getY(),at.getZ()],[1,21]);
+  assert.equal(done(f,'step-onto-an-ent-trail'),false,'standing/teleporting on the tile is not a step');
+  core.RegionManager.loadMapFiles(at.getX(),at.getY());
+  const queue=f.player.getMovementQueue();
+  let moved=false;
+  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1]]){
+    f.player.setLocation(at.transform(dx,dy));f.player.needsPlacement=false;f.player.setArea(null);
+    queue.reset();queue.beginCycle();queue.addSteps(at);queue.process();
+    if(f.player.getLocation().equals(at)&&queue.didMoveThisCycle()){
+      require('../dist/game/model/areas/AreaManager').AreaManager.process(f.player);moved=true;break;
+    }
+  }
+  assert.equal(moved,true,'a real adjacent native movement step reaches the flower');
+  assert.equal(f.player.getArea()?.constructor.name,'AuburnValleyTrails');
+  assert.equal(done(f,'step-onto-an-ent-trail'),true,'actual native step reaches the canonical task event');
+});
+
+
+test('7455 Tlati boundary: real Woodcutting task uses the tree tile, not the adjacent player', async t => {
+  const id='chop-a-tree-in-the-tlati-rainforest';
+  const outside=pactsCharacter(t,[1321,3166,0],[1,21]);
+  assert.ok(await chop(t,outside,1321,3166)>0,'logs really awarded from tree on existing authored boundary');
+  assert.equal(done(outside,id),true,'tree 1322,3166 is in the existing hardwood-derived bounds');
+  const inside=pactsCharacter(t,[1322,3166,0],[1,21]);
+  assert.ok(await chop(t,inside,1322,3166,-1)>0,'logs really awarded from tree outside that boundary');
+  assert.equal(done(inside,id),false,'player inside cannot make an outside tree count');
+});
+
+test('7455 Hotfoot Knapsack: accepted cooked output counts once; partial/full/kind refusals never invent products', t => {
+  const Fishing=require('../plugins/skills/Fishing.plugin');
+  const Storage=require('../plugins/items/storage/Common.StorageItems');
+  const Knapsack=require('../plugins/items/storage/Knapsack.StorageItems');
+  const task='cook-100-swordfish', cooked=item('Swordfish');
+  const fresh=(closed=false)=>{
+    const f=pactsCharacter(t);f.player.setAttribute('league:relics',{0:2,1:1});
+    f.player.getEquipment().setItem(core.Equipment.FEET_SLOT,new core.Item(core.ItemIdentifiers.SEARING_BOOTS));
+    f.player.getInventory().adds(core.CacheDefinitions.getObjId(closed?'barbarian_knapsack_closed':'barbarian_knapsack'),1);
+    return f;
+  };
+  const catchFish=(f,amount=1)=>Fishing.giveCatch(f.player,item('Raw swordfish'),amount,100);
+  const progress=f=>f.player.getAttribute('league:task-progress')?.[task]??0;
+  const receipts=[];let observing=true;
+  PM.createApi('HotfootKnapsackObserve').onCustomEvent('skills:produced',e=>{if(observing&&e.itemId===cooked)receipts.push(e);});
+  t.after(()=>{observing=false;});
+  const fullPack=fresh();fullPack.player.getInventory().adds(item('Logs'),27);
+  for(let i=0;i<99;i++)catchFish(fullPack);
+  assert.equal(done(fullPack,task),false,'99 accepted cooked fish remain below threshold');
+  assert.equal(progress(fullPack),99);
+  catchFish(fullPack);
+  assert.equal(done(fullPack,task),true,'100 accepted into the Knapsack completes the real task');
+  assert.equal(Storage.amountOf(fullPack.player,Knapsack.family,cooked),100);
+  assert.equal(fullPack.player.getInventory().getAmount(cooked),0);
+  assert.equal(fullPack.player.getBank(core.Bank.getTabForItem(fullPack.player,cooked)).getAmount(cooked),0);
+  assert.equal(receipts.filter(e=>e.player===fullPack.player).reduce((n,e)=>n+e.amount,0),100,'exactly once');
+
+  const split=fresh();
+  assert.equal(Storage.store(split.player,Knapsack.family,cooked,139),139,'pre-existing bag contents are not new cooking');
+  catchFish(split,3);
+  assert.equal(Storage.amountOf(split.player,Knapsack.family,cooked),140);
+  assert.equal(split.player.getInventory().getAmount(cooked),2);
+  assert.equal(progress(split),3,'one stored + two actual inventory products, without counting the old139');
+
+  const partial=fresh();Storage.store(partial.player,Knapsack.family,cooked,139);
+  partial.player.getInventory().adds(item('Logs'),27);
+  catchFish(partial,3);
+  assert.equal(Storage.amountOf(partial.player,Knapsack.family,cooked),140);
+  assert.equal(progress(partial),1,'only one accepted; the two rejected leftovers do not count');
+  for(let i=0;i<100;i++)catchFish(partial);
+  assert.equal(progress(partial),1,'full container + full inventory emits no further products');
+  assert.equal(done(partial,task),false);
+
+  const rawStored=fresh();
+  const barrel=Storage.FAMILIES.get('fish-barrel');
+  rawStored.player.getInventory().adds(core.CacheDefinitions.getObjId('fish_barrel_open'),1);
+  assert.equal(Storage.store(rawStored.player,barrel,item('Raw swordfish'),27),27);
+  catchFish(rawStored,3);
+  assert.equal(Storage.amountOf(rawStored.player,barrel,item('Raw swordfish')),28);
+  assert.equal(Storage.amountOf(rawStored.player,Knapsack.family,cooked),2);
+  assert.equal(progress(rawStored),2,'one raw fish stored before processing is not cooked output');
+
+  for(const closed of [false,true]){
+    const refused=fresh(closed);
+    if(!closed)for(const name of ['Logs','Coal','Raw shrimps'])Storage.store(refused.player,Knapsack.family,item(name),1);
+    refused.player.getInventory().adds(item('Logs'),27);
+    for(let i=0;i<100;i++)catchFish(refused);
+    assert.equal(Storage.amountOf(refused.player,Knapsack.family,cooked),0);
+    assert.equal(progress(refused),0,closed?'closed Knapsack':'fourth-kind refusal');
+    assert.equal(done(refused,task),false);
+  }
 });

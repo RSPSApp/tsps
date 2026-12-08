@@ -197,10 +197,10 @@ function count(player, kind, name, amount = 1) {
 }
 
 /** `amount` toward each of `tasks` still open (and done in its area); the ones reaching their count complete. */
-function countTasks(player, type, tasks, amount = 1) {
+function countTasks(player, type, tasks, amount = 1, location) {
   if (!tasks?.length) return;
   const done = new Set(Common.completedIds(player));
-  const open = tasks.filter((task) => !done.has(task.id) && inArea(player, type, task) && conditionsMet(player, task));
+  const open = tasks.filter((task) => !done.has(task.id) && inArea(player, type, task, location) && conditionsMet(player, task));
   if (!open.length) return;
   const external = Common.catalog(type).external;
   if (external) {
@@ -223,11 +223,12 @@ function countTasks(player, type, tasks, amount = 1) {
 /**
  * A task with an `area` (the areas plugin's id: "Chop 100 Maples in Tirannwn") counts only deeds
  * done on its map there, where the player stands (`league:area-at`, as kill tasks); one with a
- * `place` only deeds done inside the place's bounds.
+ * `place` only deeds done inside the place's bounds. A supplied action location (the
+ * tree on a chop-logs event) takes precedence over the adjacent player tile.
  */
-function inArea(player, type, task) {
+function inArea(player, type, task, location) {
   if (task.trigger.area === undefined && task.trigger.place === undefined) return true;
-  const at = player.getLocation?.();
+  const at = location ?? player.getLocation?.();
   if (!at) return false;
   if (task.trigger.place !== undefined && !Common.inPlace(task.trigger.place, at.getX(), at.getY())) return false;
   if (task.trigger.area === undefined) return true;
@@ -827,7 +828,9 @@ function onEvent(kind) {
     const type = player ? Common.leagueOf(player) : null;
     if (type === null) return;
     const accepts = EVENT_KINDS.get(kind);
-    countTasks(player, type, (indexOf(type).events.get(kind) ?? []).filter((task) => accepts(task.trigger, event)));
+    // Woodcutting supplies the actual tree tile, which can lie across a place boundary
+    // from the adjacent player. Other event kinds retain their existing player-location rule.
+    countTasks(player, type, (indexOf(type).events.get(kind) ?? []).filter((task) => accepts(task.trigger, event)), 1, kind === "chop-logs" ? event.location : undefined);
   };
 }
 

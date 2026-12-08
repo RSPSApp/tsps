@@ -1851,7 +1851,9 @@ export class Player extends Mobile {
     }
 
     public setCreationMenu(creationMenu: CreationMenu): void {
+        const previous = this.creationMenu;
         this.creationMenu = creationMenu;
+        if (previous && previous !== creationMenu) previous.close?.();
     }
 
     public getDonatorRights(): DonatorRights {

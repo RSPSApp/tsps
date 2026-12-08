@@ -275,6 +275,24 @@ function register(api, common) {
   /** A busy messagebox with no continue (the captured "busy" boxes). */
   const busyBox = (player, text) => StatementDialogue.send(player, text, false);
 
+  /**
+   * Busy while a skillmulti (wrap or light) is up. Live clears it as a chatbox closes unanswered, a walk-away
+   * too (docs/ferox-enclave.md, recording 238/04168 t30; a chatbox there, taken to hold for the skillmulti).
+   * The menu's onClose clears it the moment the menu is answered, closed or replaced, before the next owner
+   * (the furnace, a book, Equipment Stats) sets its own. Any menu still open is dropped first, so its clear
+   * can't follow this one's busy. Returns the menu options' onClose.
+   */
+  function menuBusy(player) {
+    player.setCreationMenu?.(null);
+    busy(player, true); // busy first, as recorded (t581)
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      busy(player, false);
+    };
+  }
+
   /** Runs on the world clock: loc resets happen whether or not the player is still here. */
   function worldLater(ticks, fn) {
     TaskManager.submit(new (class extends Task {
@@ -484,10 +502,10 @@ function register(api, common) {
     const unlit = ARROWS.get(arrowId);
     const max = Math.min(player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
     if (max <= 0) return;
-    busy(player, true);
-    player.getPacketSender().sendCreationMenu(new CreationMenu(TEXT.WRAP_TITLE, [unlit], {
+    const release = menuBusy(player);
+    const menu = new CreationMenu(TEXT.WRAP_TITLE, [unlit], {
       execute: (_item, amount) => {
-        busy(player, false);
+        release();
         const count = Math.min(amount, player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
         if (count <= 0) return;
         // The cloth (one per slot) goes first, so the wrapped arrows always have room.
@@ -495,7 +513,8 @@ function register(api, common) {
         convert(player, arrowId, unlit, count);
         common.message(player, TEXT.WRAP);
       },
-    }, { mode: 0, maxAmount: max }));
+    }, { mode: 0, maxAmount: max, onClose: release });
+    player.getPacketSender().sendCreationMenu(menu);
   }
 
   /** Skillmulti mode 21, as live sends it for lighting (t581). */
@@ -503,17 +522,18 @@ function register(api, common) {
     const lit = LIT.get(unlit);
     const max = player.getInventory().getAmount(unlit);
     if (max <= 0) return;
-    busy(player, true);
-    player.getPacketSender().sendCreationMenu(new CreationMenu(TEXT.LIGHT_TITLE, [lit], {
+    const release = menuBusy(player);
+    const menu = new CreationMenu(TEXT.LIGHT_TITLE, [lit], {
       execute: (_item, amount) => {
-        busy(player, false);
+        release();
         const count = Math.min(amount, player.getInventory().getAmount(unlit));
         if (count <= 0) return;
         if (!convert(player, unlit, lit, count)) return;
         common.message(player, TEXT.LIGHT);
         common.sound(player, SFX.FIRE_LIT);
       },
-    }, { mode: 21, maxAmount: max }));
+    }, { mode: 21, maxAmount: max, onClose: release });
+    player.getPacketSender().sendCreationMenu(menu);
   }
 
   // ---- the bridge ------------------------------------------------------------------------------------
@@ -1087,6 +1107,14 @@ function register(api, common) {
     if (arrow === undefined) return;
     event.handled = true;
     wrapArrows(player, arrow);
+  });
+
+  // Wiki (Orb of light): "Orbs of light cannot be banked". Ours: the refusal line (no source has one for the orbs;
+  // the game's usual line for an item that can't be banked).
+  api.onCanBankItem((event) => {
+    if (!ITEM.ORBS.includes(event.item?.getId?.())) return;
+    event.allow = false;
+    if (!event.quiet) event.player?.sendMessage?.("A magical force prevents you from banking this item!");
   });
 
   api.onItemAction((event) => {

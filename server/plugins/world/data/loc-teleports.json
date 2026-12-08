@@ -308,7 +308,7 @@
     {"name":"lost_tribe_cellar_wall","id":6898,"display":"Hole","option":"Squeeze-through","op":1,"x":3219,"y":9618,"z":0,"to":[3221,9618,0],"anim":746,"animTick":2,"tick":3,"messages":[{"text":"You squeeze through the hole.","afterMove":-2}],"recordings":12},
     {"name":"lost_tribe_cellar_wall_back","id":6899,"display":"Hole","option":"Squeeze-through","op":1,"x":3221,"y":9618,"z":0,"to":[3219,9618,0],"anim":746,"animTick":1,"tick":2,"messages":[{"text":"You squeeze through the hole.","afterMove":-2}],"recordings":2},
     {"name":"lotr_back_entrance1_inside","id":15830,"display":"Cart tunnel","option":"Crawl-through","op":1,"x":3408,"y":9623,"z":0,"to":[3428,3225,0],"anim":844,"animTick":2,"tick":3,"recordings":3},
-    {"name":"lotr_entrance_door","id":20822,"display":"Entrance","option":"Enter","op":1,"x":3424,"y":9661,"z":0,"to":[3166,4547,0],"tick":1,"recordings":3},
+    {"name":"lotr_entrance_door","id":20822,"display":"Entrance","option":"Enter","op":1,"x":3424,"y":9661,"z":0,"to":[3166,4547,0],"tick":1,"requires":[{"quest":"haunted_mine","refuse":{"message":"You need to complete Haunted Mine to enter Tarn's Lair."}}],"recordings":3},
     {"name":"lotr_ruins_door","id":16129,"display":"Passageway","option":"Enter","op":1,"x":3149,"y":4659,"z":0,"to":[3149,4664,0],"tick":1,"recordings":1},
     {"name":"lotr_ruins_door_01","id":20482,"display":"Passageway","option":"Enter","op":1,"x":3166,"y":4546,"z":0,"to":[3424,9660,0],"tick":1,"sound":1383,"recordings":2},
     {"name":"lotr_ruins_door_10b","id":20500,"display":"Passageway","option":"Enter","op":1,"x":3144,"y":4570,"z":2,"to":[3144,4566,1],"tick":1,"recordings":1},

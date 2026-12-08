@@ -1,12 +1,12 @@
 {
   "meta": {
-    "generated": "2026-12-07",
+    "generated": "2026-12-08",
     "source": "https://oldschool.runescape.wiki",
     "license": "CC BY-NC-SA 3.0 \u2014 content from the Old School RuneScape Wiki",
     "id_space": "osrs cache ids (item and npc ids from the osrsreboxed databases)",
-    "npc_count": 3236,
-    "table_count": 1148,
-    "table_refs": 3260,
+    "npc_count": 3237,
+    "table_count": 1150,
+    "table_refs": 3269,
     "wiki_pages_scanned": 1663,
     "shared_tables": [
       "combatHerb",
@@ -91235,6 +91235,416 @@
           "out_of": 5013,
           "rarity": 0.0001995,
           "section": "Tertiary"
+        }
+      ]
+    },
+    "gorak_drop_table_full": {
+      "table_id": "gorak_drop_table_full",
+      "label": "Full",
+      "table_name": "Gorak Full",
+      "wiki_page": "Gorak",
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 532,
+          "name": "Big bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 3192,
+          "name": "Iron halberd",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 5670,
+          "name": "Bronze dagger(p+)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1309,
+          "name": "Iron 2h sword",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 802,
+          "name": "Steel thrownaxe",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1365,
+          "name": "Steel battleaxe",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 803,
+          "name": "Mithril thrownaxe",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1199,
+          "name": "Adamant kiteshield",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1083,
+          "name": "Steel plateskirt",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1069,
+          "name": "Steel platelegs",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1113,
+          "name": "Rune chainbody",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            27,
+            27
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            97,
+            97
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            104,
+            104
+          ],
+          "weight": 29,
+          "out_of": 128,
+          "rarity": 0.2265625,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            132,
+            132
+          ],
+          "weight": 25,
+          "out_of": 128,
+          "rarity": 0.1953125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            286,
+            286
+          ],
+          "weight": 10,
+          "out_of": 128,
+          "rarity": 0.078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            475,
+            475
+          ],
+          "weight": 8,
+          "out_of": 128,
+          "rarity": 0.0625,
+          "section": "Coins"
+        },
+        {
+          "item_id": 5625,
+          "name": "Mithril arrow(p++)",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 2570,
+          "name": "Ring of life",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 16,
+          "out_of": 128,
+          "rarity": 0.125,
+          "section": "Herbs"
+        },
+        {
+          "shared_table": "gem",
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Gem drop table"
+        },
+        {
+          "item_id": 9016,
+          "name": "Gorak claws",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 3,
+          "rarity": 0.3333333,
+          "section": "Other",
+          "notes": [
+            "Gorak claws are only dropped after partial completion of Fairytale II - Cure a Queen."
+          ]
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 11941,
+          "name": "Looting bag",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 3,
+          "rarity": 0.3333333,
+          "section": "Tertiary",
+          "notes": [
+            "Only dropped in the Wilderness (looting bag)"
+          ]
+        },
+        {
+          "item_id": 10976,
+          "name": "Long bone",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 400,
+          "rarity": 0.0025,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 10977,
+          "name": "Curved bone",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 5013,
+          "rarity": 0.0001995,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 2722,
+          "name": "Clue scroll (hard)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Tertiary",
+          "clue_scroll_box": true,
+          "notes": [
+            "The hard clue scroll drop rate increases to 1/121 after unlocking the hard Combat Achievements rewards tier.",
+            "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ]
+    },
+    "gorak_drop_table_gems": {
+      "table_id": "gorak_drop_table_gems",
+      "label": "Gems",
+      "table_name": "Gorak Gems",
+      "wiki_page": "Gorak",
+      "main_max_roll": 3,
+      "entries": [
+        {
+          "item_id": 532,
+          "name": "Big bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 9016,
+          "name": "Gorak claws",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 3,
+          "rarity": 0.3333333,
+          "section": "Other",
+          "notes": [
+            "Gorak claws are only dropped after partial completion of Fairytale II - Cure a Queen."
+          ]
+        },
+        {
+          "shared_table": "gem",
+          "always": true,
+          "weight": 1,
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Gem drop table"
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 10976,
+          "name": "Long bone",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 400,
+          "rarity": 0.0025,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 10977,
+          "name": "Curved bone",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 5013,
+          "rarity": 0.0001995,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 2722,
+          "name": "Clue scroll (hard)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Tertiary",
+          "clue_scroll_box": true,
+          "notes": [
+            "The hard clue scroll drop rate increases to 1/121 after unlocking the hard Combat Achievements rewards tier.",
+            "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
         }
       ]
     },
@@ -239099,6 +239509,16 @@
         "white_knight_drop_table42"
       ]
     },
+    "1834": {
+      "npc_id": 1834,
+      "name": "Gorak",
+      "cache_name": "Gorak",
+      "wiki_page": "Gorak",
+      "tables": [
+        "gorak_drop_table_gems",
+        "gorak_drop_table_full"
+      ]
+    },
     "1845": {
       "npc_id": 1845,
       "name": "Stag",
@@ -242848,6 +243268,16 @@
         "icefiend"
       ]
     },
+    "3141": {
+      "npc_id": 3141,
+      "name": "Gorak",
+      "cache_name": "Gorak",
+      "wiki_page": "Gorak",
+      "tables": [
+        "gorak_drop_table_gems",
+        "gorak_drop_table_full"
+      ]
+    },
     "3159": {
       "npc_id": 3159,
       "name": "Spiritual warrior",
@@ -243817,14 +244247,6 @@
       "npc_id": 3612,
       "name": "Possessed pickaxe",
       "cache_name": "Possessed pickaxe",
-      "wiki_page": "Possessed pickaxe",
-      "tables": [
-        "possessed_pickaxe"
-      ]
-    },
-    "3613": {
-      "npc_id": 3613,
-      "name": "Possessed pickaxe",
       "wiki_page": "Possessed pickaxe",
       "tables": [
         "possessed_pickaxe"
@@ -251554,6 +251976,7 @@
       "cache_name": "Scurrius",
       "wiki_page": "Scurrius",
       "tables": [
+        "scurrius",
         "scurrius_2"
       ]
     },
@@ -259493,6 +259916,7 @@
       "cache_name": "Zombie pirate",
       "wiki_page": "Zombie pirate",
       "tables": [
+        "zombie_pirate",
         "zombie_pirate_2"
       ]
     },
@@ -259502,6 +259926,7 @@
       "cache_name": "Zombie pirate",
       "wiki_page": "Zombie pirate",
       "tables": [
+        "zombie_pirate",
         "zombie_pirate_2"
       ]
     },
@@ -259511,6 +259936,7 @@
       "cache_name": "Zombie pirate",
       "wiki_page": "Zombie pirate",
       "tables": [
+        "zombie_pirate",
         "zombie_pirate_2"
       ]
     },
@@ -259520,6 +259946,7 @@
       "cache_name": "Zombie pirate",
       "wiki_page": "Zombie pirate",
       "tables": [
+        "zombie_pirate",
         "zombie_pirate_2"
       ]
     },
@@ -259529,6 +259956,7 @@
       "cache_name": "Zombie pirate",
       "wiki_page": "Zombie pirate",
       "tables": [
+        "zombie_pirate",
         "zombie_pirate_2"
       ]
     },

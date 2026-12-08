@@ -137,7 +137,9 @@ function setup({ barcrawl = true } = {}) {
         getOwner: () => def.owner,
         getLocation: () => new core.Location(def.x, def.y, def.z),
         setNpcTransformationId(id) { this.transformationId = id; },
+        moveTo(at) { this.movedTo = [at.getX(), at.getY(), at.getZ()]; },
         forceChat(text) { (this.overheads ??= []).push(text); },
+        setFlag(flag) { (this.flags ??= new Set()).add(flag); },
         isRegistered: () => true,
       };
       spawned.push(npc);
@@ -161,6 +163,7 @@ function setup({ barcrawl = true } = {}) {
     core, quest, player, sender, attrs, inventory, skills, varbits, configs, varps, messages, hooks, spawned, emit,
     setFree(value) { free = value; },
     setLocation(x, y, z = 0) { location = { x, y, z }; },
+    position() { return [location.x, location.y, location.z]; },
     variant(npcId) { return hooks.variants[0]({ player, npcId }); },
     condition(npcId, text) { return hooks.conditions[0]({ player, npcId, text }); },
     object(objectId, x = 2515, y = 3627) {
@@ -229,7 +232,7 @@ test('q059 does not claim unrelated Iron Ladders globally', () => {
     player: h.player,
     object: {
       getId: () => O.IRON_LADDER,
-      getLocation: () => ({ x: 2508, y: 3645, z: 0 }),
+      getLocation: () => new h.core.Location(2508, 3644, 0),
     },
     handled: false,
   };
@@ -286,11 +289,23 @@ test('q059 mandatory handler route: start gate, bridge, key, door, light, wall, 
   assert.equal(h.inventory.get(I.LIGHTHOUSE_KEY), 1);
   h.setLocation(2509, 3635);
   h.object(4577, 2509, 3636);
-  assert.equal(h.inventory.get(I.LIGHTHOUSE_KEY), 0, 'the key unlocks the door');
+  assert.ok(h.messages.includes('You unlock the Lighthouse front door.'));
+  assert.equal(h.inventory.get(I.LIGHTHOUSE_KEY), 1, 'the key is kept (capture HorrorFromTheDeep)');
   h.object(4577, 2509, 3636);
   assert.equal(h.quest.getStage(h.player), 2, 'with the bridge fixed the door enters the lighthouse');
+  // Into the lighthouse copy: its matching tile outside its doorway, then through it a tick later.
+  assert.deepEqual(h.position(), [2445, 4595, 0]);
+  h.process();
+  assert.deepEqual(h.position(), [2445, 4596, 0]);
 
-  // Lighting mechanism: tar, tinderbox, molten glass.
+  // Larrissa inside: stage 3 as her talk opens.
+  assert.equal(h.variant(N.LARRISSA_2), 'talking-to-larrissa-inside-the-lighthouse');
+  h.emit('npc-dialogue:line', { npcId: N.LARRISSA_2, text: 'This is terrible...' });
+  assert.equal(h.quest.getStage(h.player), 3);
+  assert.equal(h.variant(N.LARRISSA_2), 'talking-to-larrissa-inside-the-lighthouse-talking-to-larrissa-again');
+
+  // Lighting mechanism (2443,4599,2 in the copy): tar, tinderbox, molten glass.
+  h.setLocation(2447, 4600, 2);
   h.inventory.set(I.SWAMP_TAR, 1);
   h.inventory.set(I.MOLTEN_GLASS, 1);
   h.inventory.set(I.TINDERBOX, 1);
@@ -298,36 +313,67 @@ test('q059 mandatory handler route: start gate, bridge, key, door, light, wall, 
   h.itemOnObject(4588, I.TINDERBOX);
   h.itemOnObject(4588, I.MOLTEN_GLASS);
   assert.equal(h.quest.getStage(h.player), 4);
+  assert.ok(h.messages.includes('You light the torch with your tinderbox.'));
+  assert.ok(h.messages.includes('You use the molten glass to repair the lens.'));
+  assert.deepEqual(h.position(), [2511, 3640, 2], 'the repair leaves the player on the real top floor');
   assert.equal(h.inventory.get(I.SWAMP_TAR), 0);
   assert.equal(h.inventory.get(I.MOLTEN_GLASS), 0);
   assert.equal(h.inventory.get(I.TINDERBOX), 1, 'tinderbox is not consumed');
 
-  // Strange wall: four runes, an arrow and a sword, each consumed once.
+  // Strange wall (cave copy, y 4627): four runes, an arrow and a sword, each consumed once on Yes.
+  h.setLocation(2516, 4626);
+  h.object(4545, 2516, 4627);
+  assert.ok(h.messages.includes('You cannot see any way to move this part of the wall...'));
   for (const id of [I.AIR_RUNE, I.WATER_RUNE, I.EARTH_RUNE, I.FIRE_RUNE, 882, 1277]) {
     h.inventory.set(id, 1);
     h.itemOnObject(4544, id);
+    const asked = JSON.stringify([...(h.player.dialogues.at(-1)?.getDialogues?.().values() ?? [])]);
+    assert.ok(asked.includes("I don't think I'll get that back if I put it in there."), 'the player says so first');
+    assert.equal(h.inventory.get(id), 1, 'nothing is taken before Yes');
+    h.action(N.JOSSIK_2, 'quest:horror-from-the-deep:place-in-wall');
     assert.equal(h.inventory.get(id), 0, `wall consumes ${id}`);
   }
-  h.setLocation(2514, 3627);
-  h.object(4545, 2516, 3627);
-  assert.equal(h.player.getLocation().getX(), 2517, 'the completed wall is walk-through');
+  assert.ok(h.messages.includes('You place an air rune into the slot in the wall.'));
+  assert.ok(h.messages.includes('You place a sword into the slot in the wall.'));
+  assert.ok(h.messages.includes('You hear the sound of something moving within the wall.'));
+  h.object(4545, 2516, 4627);
+  assert.deepEqual(h.position(), [2516, 4627, 0], 'the far right door opens from the south');
+  h.object(4545, 2516, 4627);
+  assert.ok(h.messages.includes('This door cannot be opened from this side.'));
+  h.object(4546, 2513, 4627);
+  assert.deepEqual(h.position(), [2513, 4626, 0], 'the far left door opens from the north');
 
   // Jossik's two spawn actions, then the dagannoth deaths.
+  h.setLocation(2518, 4634);
   h.action(N.JOSSIK_2, 'fhKQH9');
   const junior = h.spawned.at(-1);
   assert.equal(junior.getId(), 979);
+  assert.equal(junior.transformationId, 976, 'it appears as horror_dagannoth_jr1');
+  assert.deepEqual([junior.def.x, junior.def.y], [2509, 4637]);
+  for (let tick = 0; tick < 8; tick++) h.process();
+  assert.equal(junior.transformationId, 979, 'and fights as horror_dagannoth_jr4 8 ticks later');
+  assert.deepEqual(junior.movedTo, [2518, 4636, 0], 'beside the player');
   h.deathContent({ getOwner: () => h.player }, 979);
   assert.equal(h.quest.getStage(h.player), 4, 'an untracked same-ID junior cannot advance the quest');
   h.death(979);
   assert.equal(h.quest.getStage(h.player), 5);
+  const jossik = JSON.stringify([...(h.player.dialogues.at(-1)?.getDialogues?.().values() ?? [])]);
+  assert.ok(jossik.includes("Okay, now that the creature's dead we can get you out of here."), 'Jossik\'s talk opens');
+  assert.ok(!jossik.includes("NO! No, you can't leave me now!"), 'from the player\'s line');
+  const spawnedBefore = h.spawned.length;
   h.action(N.JOSSIK_2, 'yh8sGI');
-  assert.equal(h.spawned.at(-1).getId(), 988);
-  h.deathContent({ getOwner: () => h.player }, 988);
+  for (let tick = 0; tick < 7; tick++) h.process();
+  assert.equal(h.spawned.length, spawnedBefore, 'the mother is not there yet');
+  h.process();
+  assert.equal(h.spawned.at(-1).getId(), 983, 'she appears white');
+  assert.deepEqual([h.spawned.at(-1).def.x, h.spawned.at(-1).def.y], [2517, 4653]);
+  assert.ok(h.spawned.at(-1).flags?.has('combat:keep-target'), 'she hunts her owner across the cave');
+  h.deathContent({ getOwner: () => h.player }, 983);
   assert.equal(h.quest.getStage(h.player), 5, 'an untracked base-ID mother cannot complete the quest');
-  h.death(988);
+  h.death(983);
   assert.equal(h.quest.getStage(h.player), 10);
-  // Transcript: "(The player is teleported to outside the strange wall.)", then the player's and Jossik's lines.
-  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY()], [2514, 3627]);
+  // Transcript: "(The player is teleported to outside the strange wall.)"; capture tick 2396: 2515,10001.
+  assert.deepEqual(h.position(), [2515, 10001, 0]);
   const said = JSON.stringify([...(h.player.dialogues.at(-1)?.getDialogues?.().values() ?? [])]);
   assert.ok(said.includes("Okay, it's dead! Let's get out of here!"), 'the post-kill transcript plays: ' + said.slice(0, 200));
   for (const id of [35,36,37,38,40,41,42,43,44,45,46,47,48]) assert.equal(h.varbits.get(id), 1, `earned helper flag ${id}`);
@@ -384,14 +430,16 @@ test('q059 mother cycles canonical weaknesses and blocks damage from the wrong s
   const C = h.core.CombatType;
   h.quest.setStage(h.player, 5);
   h.action(N.JOSSIK_2, 'yh8sGI');
+  // She appears 8 ticks after Jossik's last line; the camera is given back a tick later.
+  for (let tick = 0; tick < 9; tick++) h.process();
   const mother = h.spawned.at(-1);
   assert.equal(h.tasks.filter((task) => task.isRunning()).length, 1, 'mother encounter owns one active phase task');
 
   const phases = [
     { name: 'white', id: N.DAGANNOTH_MOTHER_4, type: C.MAGIC, spells: ['WIND_STRIKE', 'WIND_BOLT', 'WIND_BLAST', 'WIND_WAVE', 'WIND_SURGE'] },
     { name: 'blue', id: N.DAGANNOTH_MOTHER_5, type: C.MAGIC, spells: ['WATER_STRIKE', 'WATER_BOLT', 'WATER_BLAST', 'WATER_WAVE', 'WATER_SURGE'] },
-    { name: 'orange', id: N.DAGANNOTH_MOTHER_7, type: C.MELEE },
-    { name: 'brown', id: N.DAGANNOTH_MOTHER_9, type: C.MAGIC, spells: ['EARTH_STRIKE', 'EARTH_BOLT', 'EARTH_BLAST', 'EARTH_WAVE', 'EARTH_SURGE'] },
+    { name: 'orange', id: N.DAGANNOTH_MOTHER_9, type: C.MELEE },
+    { name: 'brown', id: N.DAGANNOTH_MOTHER_7, type: C.MAGIC, spells: ['EARTH_STRIKE', 'EARTH_BOLT', 'EARTH_BLAST', 'EARTH_WAVE', 'EARTH_SURGE'] },
     { name: 'red', id: N.DAGANNOTH_MOTHER_6, type: C.MAGIC, spells: ['FIRE_STRIKE', 'FIRE_BOLT', 'FIRE_BLAST', 'FIRE_WAVE', 'FIRE_SURGE'] },
     { name: 'green', id: N.DAGANNOTH_MOTHER_8, type: C.RANGED },
   ];
@@ -408,7 +456,9 @@ test('q059 mother cycles canonical weaknesses and blocks damage from the wrong s
     if (!phase.spells) assert.equal(h.hit(mother, h.player, phase.type), 12, `${phase.name} phase accepts its weakness`);
     assert.equal(h.hit(mother, h.player, phase.type === C.MELEE ? C.RANGED : C.MELEE), 0, `${phase.name} phase blocks a wrong style`);
     if (index === phases.length - 1) break;
-    for (let tick = 0; tick < 29; tick++) h.process();
+    // Capture ticks 1592-2190: the first change 28 ticks after she appears (the fixture's task list ran her
+    // phase task on her arrival tick and the one after, above), then every 30.
+    for (let tick = 0; tick < (index === 0 ? 25 : 29); tick++) h.process();
     assert.equal(h.messages.includes(`The Dagannoth changes to ${phases[index + 1].name}...`), false);
     h.process();
     assert.ok(h.messages.includes(`The Dagannoth changes to ${phases[index + 1].name}...`));
@@ -423,6 +473,7 @@ test('q059 mother cycles canonical weaknesses and blocks damage from the wrong s
   for (const logout of h.hooks.logout) logout({ player: h.player });
   assert.equal(h.tasks.some((task) => task.isRunning()), false, 'logout stops the owner-attached phase task');
   h.action(N.JOSSIK_2, 'yh8sGI');
+  for (let tick = 0; tick < 9; tick++) h.process();
   assert.equal(h.tasks.filter((task) => task.isRunning()).length, 1, 'a new encounter starts its own phase task');
   assert.equal(h.hit(h.spawned.at(-1), h.player, C.MELEE), 0, 'a fresh mother starts in white');
 });
@@ -430,15 +481,16 @@ test('q059 mother cycles canonical weaknesses and blocks damage from the wrong s
 test('q059 completes from each transformed mother content ID and rejects a non-owner killer', () => {
   const N = PluginManager.getCoreApi().NpcIdentifiers;
   const phases = [
-    N.DAGANNOTH_MOTHER_4, N.DAGANNOTH_MOTHER_5, N.DAGANNOTH_MOTHER_7,
-    N.DAGANNOTH_MOTHER_9, N.DAGANNOTH_MOTHER_6, N.DAGANNOTH_MOTHER_8,
+    N.DAGANNOTH_MOTHER_4, N.DAGANNOTH_MOTHER_5, N.DAGANNOTH_MOTHER_9,
+    N.DAGANNOTH_MOTHER_7, N.DAGANNOTH_MOTHER_6, N.DAGANNOTH_MOTHER_8,
   ];
   for (let index = 0; index < phases.length; index++) {
     const h = setup();
     h.quest.setStage(h.player, 5);
     h.action(N.JOSSIK_2, 'yh8sGI');
+    for (let tick = 0; tick < 8; tick++) h.process();
     const mother = h.spawned.at(-1);
-    for (let tick = 0; tick < index * 30; tick++) h.process();
+    for (let tick = 0; tick < (index === 0 ? 0 : 28 + (index - 1) * 30); tick++) h.process();
     assert.equal(mother.transformationId, phases[index]);
 
     const otherPlayer = { isPlayer: () => true };
@@ -484,7 +536,7 @@ test('q059 auxiliary flags are earned individually and replay after bootstrap wi
   assert.deepEqual([...h.inventory],beforeItems);
 });
 
-test('real Doors-first dispatch crosses the keyed lighthouse threshold without changing shared clipping', () => {
+test('real Doors-first dispatch: the keyed doorway stays shut until stage 2, then leads into the copy', () => {
   const core = PluginManager.getCoreApi();
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(2509, 3636, false);
@@ -513,27 +565,24 @@ test('real Doors-first dispatch crosses the keyed lighthouse threshold without c
     require('../plugins/objects/Doors.plugin').register({ ...api, onRegionLoaded() {}, onServerStartup(handler) { handler(); } });
     for (const [name, handlers] of h.hooks.custom) for (const handler of handlers) api.onCustomEvent(name, handler);
     for (const handler of h.hooks.objects) api.onObjectInteraction(handler);
-    const click = (location = { x: 2509, y: 3636, z: 0 }) => {
+    const click = () => {
       const event = { player: h.player, object: door, objectId: 4577, definition: door.getDefinition(),
-        location, option: 'walk-through', clickType: 1, handled: false };
+        location: { x: 2509, y: 3636, z: 0 }, option: 'walk-through', clickType: 1, handled: false };
       PluginManager.emitObjectInteraction(event);
       return event;
     };
-    const position = () => {
-      const l = h.player.getLocation(); return [l.getX(), l.getY(), l.getZ()];
-    };
     h.setLocation(2509, 3635);
-    click();
-    assert.deepEqual(position(), [2509, 3635, 0], 'a locked doorway never crosses');
+    assert.equal(click().handled, true, 'the quest takes the doorway, not Doors');
+    assert.deepEqual(h.position(), [2509, 3635, 0], 'a locked doorway never crosses');
     assert.ok(h.messages.includes('This door is locked securely shut.'));
     h.quest.setStage(h.player, 1);
     h.action(h.core.NpcIdentifiers.GUNNJORN, 'Wh6Z8x');
     click();
-    assert.equal(h.inventory.get(h.core.ItemIdentifiers.LIGHTHOUSE_KEY), 0);
-    assert.deepEqual(position(), [2509, 3635, 0], 'unlocking alone does not skip the bridge gate');
+    assert.equal(h.inventory.get(h.core.ItemIdentifiers.LIGHTHOUSE_KEY), 1, 'the key is kept');
+    assert.deepEqual(h.position(), [2509, 3635, 0], 'unlocking alone does not skip the bridge gate');
     click();
     assert.equal(h.quest.getStage(h.player), 1);
-    assert.deepEqual(position(), [2509, 3635, 0]);
+    assert.deepEqual(h.position(), [2509, 3635, 0]);
     h.inventory.set(h.core.ItemIdentifiers.PLANK, 2);
     h.inventory.set(h.core.ItemIdentifiers.STEEL_NAILS, 60);
     h.inventory.set(h.core.ItemIdentifiers.HAMMER, 1);
@@ -541,38 +590,7 @@ test('real Doors-first dispatch crosses the keyed lighthouse threshold without c
     h.itemOnObject(4616, h.core.ItemIdentifiers.PLANK);
     click();
     assert.equal(h.quest.getStage(h.player), 2);
-    assert.deepEqual(position(), [2509, 3636, 0], 'earned entry crosses to the actual inside tile');
-    // The actual wall route brings a naturally north-adjacent click to the
-    // inside threshold before the object callback executes.
-    h.setLocation(2509, 3637);
-    const routeEvent = { player: h.player, object: door, objectId: 4577,
-      definition: door.getDefinition(), clickType: 1,
-      sourceLocation: { x: 2509, y: 3637, z: 0 }, destination: null };
-    PluginManager.emitObjectRoute(routeEvent);
-    assert.equal(routeEvent.destination, null, 'normal collision routing needs no quest override');
-    const { RsmodRouteFinding } = require('../dist/game/model/movement/path/RsmodRouteFinding');
-    const route = new RsmodRouteFinding().findRoute({
-      level: 0, srcX: 2509, srcY: 3637, srcSize: 1,
-      destX: 2509, destY: 3636, locAngle: door.getFace(), locShape: door.getType(),
-      blockAccessFlags: routeEvent.blockAccessFlags, privateArea: null, moveNear: false,
-    });
-    assert.equal(route.success, true);
-    assert.deepEqual([route.endX, route.endY], [2509, 3636], 'the production route selects the accepted inside approach');
-    assert.equal(core.RegionManager.canMove(2509, 3637, route.endX, route.endY, 0, 1, 1, null), true);
-    h.setLocation(route.endX, route.endY);
-    click();
-    assert.deepEqual(position(), [2509, 3635, 0], 'repeat exit crosses back outside after natural approach');
-    click();
-    assert.deepEqual(position(), [2509, 3636, 0], 'repeat entry stays available');
-    h.setLocation(2508, 3635);
-    click();
-    assert.deepEqual(position(), [2508, 3635, 0], 'the wall endpoint is not an approved doorway approach');
-    h.setLocation(2509, 3635, 1);
-    click();
-    assert.deepEqual(position(), [2509, 3635, 1], 'another floor cannot trigger the crossing');
-    h.setLocation(2509, 3635);
-    click({ x: 2509, y: 3637, z: 0 });
-    assert.deepEqual(position(), [2509, 3635, 0], 'another location cannot borrow this doorway');
+    assert.deepEqual(h.position(), [2445, 4595, 0], 'into the lighthouse copy, outside its doorway');
     assert.equal(crossing(), false, 'global collision remains intact for every other player');
     assert.equal(core.MapObjects.get(4577, anchor, null), door, 'no shared object is replaced');
   } finally { Object.assign(PluginManager, saved); }

@@ -128,7 +128,8 @@ function createPlayer(x, y, z, level = 99, { skills = {}, worn = [], held = [], 
       },
       getExperience: () => state.xp,
     }),
-    getPacketSender: () => chainable({
+    // getVarbit answers the varbits sent (the Lighthouse bridge reads Horror from the Deep's planks).
+    getPacketSender: () => Object.assign(chainable({
       // A shortcut's fade overlay and message boxes (the Karuulm pipe's).
       sendSubInterface: (uid, id, type, options) => { (state.overlays ??= []).push(["open", id, options?.postScripts?.[0]?.args ?? null]); },
       closeSubInterface: () => { (state.overlays ??= []).push(["close"]); },
@@ -145,7 +146,7 @@ function createPlayer(x, y, z, level = 99, { skills = {}, worn = [], held = [], 
       sendSoundEffect: (id, loops, delay) => { state.sounds.push(id); (state.soundDetails ??= []).push([id, loops, delay]); },
       sendObjectAnimation() {},
       sendGlobalGraphic: (graphic, at) => { (state.tileGraphics ??= []).push([graphic.id, graphic.delay, at.getX(), at.getY(), at.getZ()]); },
-    }),
+    }), { getVarbit: (id) => state.varbits.get(id) ?? 0 }),
     getCombat: () => ({
       getHitQueue: () => ({ addPendingDamage: (damage) => {
         state.hits++;

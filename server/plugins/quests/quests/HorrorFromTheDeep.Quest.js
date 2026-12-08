@@ -8,28 +8,25 @@
  * offerings, the lighting-mechanism repairs, and the dagannoth -> dagannoth mother
  * boss progression that completes the quest.
  *
- * Stages (varbit 34, bits 0-10 of varp 351 "deephorror"): 1 started, 2 entered
- * the lighthouse, 4 lighthouse repaired, 5 dagannoth defeated, 10 complete.
- * Cache quest DB row 74 column 19 requires 10, and script 4024 case 74 reads
- * varbit 34. Progress beyond the stage (bridge halves, key, door,
- * tar/glass/light, wall offerings) lives in the persisted
+ * Stages (varbit 34, bits 0-10 of varp 351 "deephorror"), as capture HorrorFromTheDeep (rev 243)
+ * sets them: 1 started, 2 Larrissa has heard about the key (with the bridge fixed), 3 Larrissa
+ * spoken to inside, 4 lighthouse repaired, 5 dagannoth defeated, 10 complete. Cache quest DB
+ * row 74 column 19 requires 10, and script 4024 case 74 reads varbit 34. Progress beyond the
+ * stage (bridge halves, key, door, tar/glass/light, wall offerings) lives in the persisted
  * "quest.horror_from_the_deep.flags" bitmask.
  *
- * Travel is explicit: the ground-floor iron ladder drops into the basement (the
- * strange-wall room at 2513-2516,10003), the basement's foyer ladders (4485/4413)
- * drop into the dagannoth dungeon at 2515,4632 where Jossik (4424) sits, and each
- * ladder climbs back the way it came. The upstairs Jossik (4423) only speaks the
- * post-quest transcript; the basement fight is Jossik 4424 in the dungeon.
+ * While the quest runs (stages 2-9) the lighthouse is the cache's copy of it a map square west
+ * and north (2445,4596 is the copy's doorway), and the strange-wall room and the cave are the
+ * copy at 2513-2516,4627 where Jossik (4424) sits. Live builds an instance of those chunks; the
+ * capture's de-instanced tiles are the copies' own, so the plugin moves the player between them:
+ * the front door into the lighthouse copy, the copy's ground-floor ladder down to the cave
+ * copy, its ladder back up, and the real top floor's staircase (where the repair leaves the
+ * player) back down into the copy. Once complete, the real lighthouse and basement are used.
  *
- * Source: LostCityRS/Content quest_horror (pinned in issue #196).
- * The mother cycles through its six documented weaknesses every 30 game ticks
- * (18 seconds). Damage is gated against the current phase and the canonical
- * colour-change message reports the phase. The cached recolour HSL values map
- * forms 983-988 to white, blue, red, orange, green and brown respectively.
- * Gaps: the basalt-rock and
- * broken-bridge jumps, the salvaged-prayerbook screen and the post-quest
- * bookcase are not simulated. After the casket exchange, his talk opens the
- * Lighthouse Store. Sword and arrow wall offerings are
+ * The mother cycles through its six weaknesses: first 28 ticks after she appears, then every
+ * 30 (capture ticks 1592-2190). Damage is gated against the current phase.
+ * Gaps: the salvaged-prayerbook screen and the post-quest bookcase are not simulated. After the
+ * casket exchange, his talk opens the Lighthouse Store. Sword and arrow wall offerings are
  * matched by item name rather than the cache weapon category.
  */
 module.exports = function registerHorrorFromTheDeepQuest(api) {
@@ -47,22 +44,34 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   const JOSSIK_DUNGEON_ID = NpcIdentifiers.JOSSIK_2; // 4424, seated in the cave during the quest
   const JOSSIK_NPC_IDS = new Set([NpcIdentifiers.JOSSIK, JOSSIK_DUNGEON_ID]);
   const GUNNJORN_NPC_ID = NpcIdentifiers.GUNNJORN;
+  // Capture HorrorFromTheDeep ticks 922-930: the dagannoth appears as horror_dagannoth_jr1 (976)
+  // and turns into horror_dagannoth_jr4 (979), the one that fights, 8 ticks later.
+  const DAGANNOTH_JR_SPAWN_ID = NpcIdentifiers.DAGANNOTH_8; // 976
   const DAGANNOTH_JR_ID = NpcIdentifiers.DAGANNOTH_11; // 979, walkable level-100 Dagannoth
-  const DAGANNOTH_MOTHER_ID = NpcIdentifiers.DAGANNOTH_MOTHER_9; // 988, attackable mother
-  const MOTHER_PHASE_TICKS = 18 / 0.6;
-  // Cache npc recolour HSL (hue is the high 6 bits, saturation the next 3,
-  // lightness the low 7) identifies the visible forms: 983 neutral white,
-  // 984 hue 42 blue, 985 hue 0 red, 986 hue 5 orange, 987 hue 21 green,
-  // 988 hue 7 brown. Spell IDs below are CombatSpell.spellId() values.
-  // Overheads: Transcript:Horror_from_the_Deep, "When dagannoth mother changes to <colour>".
+  const DAGANNOTH_JR_TILE = { x: 2509, y: 4637, z: 0 };
+  const DAGANNOTH_JR_ARRIVAL_TICKS = 8;
+  // Ticks 1583-1592: the camera moves over the cave, then the mother appears at 2517,4653 8 ticks later.
+  const MOTHER_TILE = { x: 2517, y: 4653, z: 0 };
+  const MOTHER_ARRIVAL_TICKS = 8;
+  const DAGANNOTH_ARRIVAL_SOUND = 1618; // dagganoth_chitters
+  const MOTHER_ARRIVAL_SOUND = 2582; // pick2
+  const CAMERA_RATES = { rate: 50, rate2: 10 };
+  const MOTHER_FIRST_PHASE_TICKS = 28;
+  const MOTHER_PHASE_TICKS = 30;
+  // Capture ticks 1592-2190: the forms she cycles through (horror_dagganoth_air 983 ... ranged 987).
+  // Spell IDs below are CombatSpell.spellId() values.
+  // Overheads: Transcript:Horror_from_the_Deep, "When dagannoth mother changes to <colour>". The
+  // capture's red one has six k's ("Sssssrrrkkkkkk"); this keeps the Wiki's five.
   const MOTHER_PHASES = [
     { colour: "white", weakness: "air", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_4, overhead: "Tktktktktktkt" },
     { colour: "blue", weakness: "water", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_5, overhead: "Krrrrrrk" },
-    { colour: "orange", weakness: "melee", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_7, overhead: "Chkhkhkhkhk" },
-    { colour: "brown", weakness: "earth", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_9, overhead: "Krrrrrrssssssss" },
+    { colour: "orange", weakness: "melee", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_9, overhead: "Chkhkhkhkhk" },
+    { colour: "brown", weakness: "earth", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_7, overhead: "Krrrrrrssssssss" },
     { colour: "red", weakness: "fire", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_6, overhead: "Sssssrrrkkkkk" },
     { colour: "green", weakness: "ranged", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_8, overhead: "Krkrkrkrkrkrkrkr" },
   ];
+  const DAGANNOTH_MOTHER_ID = MOTHER_PHASES[0].npcId; // 983, as she appears
+  const MOTHER_IDS = new Set(MOTHER_PHASES.map((phase) => phase.npcId));
   const ELEMENTAL_SPELLS = new Map([
     [1152, "air"], [1160, "air"], [1172, "air"], [1183, "air"], [21876, "air"],
     [1154, "water"], [1163, "water"], [1175, "water"], [1185, "water"], [21877, "water"],
@@ -72,6 +81,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
 
   const LIGHTHOUSE_DOOR_ID = ObjectIdentifiers.DOORWAY_6; // 4577
   const LIGHTHOUSE_DOOR_TILE = { x: 2509, y: 3636, z: 0 };
+  const COPY_DOOR_TILE = { x: 2445, y: 4596, z: 0 };
   const BOOKCASE_ID = ObjectIdentifiers.BOOKCASE_15; // 4617
   const BRIDGE_IDS = new Set([ObjectIdentifiers.BROKEN_BRIDGE, ObjectIdentifiers.BROKEN_BRIDGE_2]);
   const LIGHTING_MECHANISM_IDS = new Set([
@@ -88,36 +98,52 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     ObjectIdentifiers.STRANGE_WALL_3,
     ObjectIdentifiers.STRANGE_WALL_4,
   ]);
-  /** 4485, the foyer/dungeon ladder half that has no cache identifier. */
-  const CAVE_LADDER_ID = 4485;
+  /** 4485 (horror_ladder_top2), the cave ladder that has no cache identifier: a multiloc on varbit 34. */
+  const CAVE_LADDER_DOWN_ID = 4485;
+  const CAVE_LADDER_UP_ID = ObjectIdentifiers.IRON_LADDER_4; // 4413, horror_ladder_base2
   const GROUND_LADDER_IDS = new Set([
     ObjectIdentifiers.IRON_LADDER, // 4380, lighthouse ground floor
     ObjectIdentifiers.IRON_LADDER_2, // 4383
   ]);
   const BASEMENT_LADDER_ID = ObjectIdentifiers.IRON_LADDER_3; // 4412
-  const FOYER_LADDER_IDS = new Set([
-    CAVE_LADDER_ID,
-    ObjectIdentifiers.IRON_LADDER_4, // 4413
-  ]);
+  const TOP_STAIRCASE_ID = ObjectIdentifiers.STAIRCASE_23; // 4570, the lighthouse's top floor
 
-  // The cache carries the lighthouse twice; all four landings are the quest map's.
+  // The lighthouse copy the quest uses is the real lighthouse moved by this much (the real doorway
+  // 2509,3636 is the copy's 2445,4596).
+  const LIGHTHOUSE_COPY = { dx: -64, dy: 960 };
+  const inLighthouseCopy = (x, y) => x >= 2432 && x < 2464 && y >= 4588 && y < 4616;
+  const toLighthouseCopy = (location) => new Location(location.getX() + LIGHTHOUSE_COPY.dx,
+    location.getY() + LIGHTHOUSE_COPY.dy, location.getZ());
+  const fromLighthouseCopy = (location) => new Location(location.getX() - LIGHTHOUSE_COPY.dx,
+    location.getY() - LIGHTHOUSE_COPY.dy, location.getZ());
+
   const BASEMENT_LANDING = new Location(2519, 9995, 0);
-  // The quest transcript page (npc-dialogues.json "Horror from the Deep") and its post-kill variant.
+  // The quest transcript page (npc-dialogues.json "Horror from the Deep") and its variants.
   const PAGE = "Horror from the Deep";
   const MOTHER_KILLED_VARIANT = "upon-killing-the-dagannoth-mother";
-  // The ground-floor ladder stands in the north wall: its former (2508, 3645) landing is inside
-  // that wall and a player climbing up from the basement was stuck there. The walkable tile in
-  // front of it is one south, inside the room.
-  const LIGHTHOUSE_LANDING = new Location(2508, 3643, 0);
-  const FOYER_LANDING = new Location(2515, 10005, 0);
-  const DUNGEON_LANDING = new Location(2515, 4632, 0);
+  const DAGANNOTH_KILLED_VARIANT = "upon-killing-the-dagannoth-or-talking-to-jossik";
+  const LADDER_BEFORE_REPAIR_VARIANT = "talking-to-larrissa-inside-the-lighthouse-attempting-to-climb-down-the-iron-ladder-before-fixing-the-lighthouse";
+  const DOOR_BEFORE_BRIDGE_VARIANT = "getting-the-key-attempting-to-enter-the-lighthouse-before-repairing-the-bridge";
+  // Capture tick 994 (and the real basement at 2519,9994 once complete): the basement's ladder
+  // lands beside the ground floor's, on the copy's 2446,4604 or the real 2510,3644.
+  const LIGHTHOUSE_LANDING = new Location(2510, 3644, 0);
+  // Capture tick 746: the copy's ground-floor ladder lands in the cave copy's basement.
+  const CAVE_COPY_LANDING = new Location(2518, 4618, 0);
+  // Capture tick 682: the real top floor's staircase goes down into the copy's first floor.
+  const COPY_FIRST_FLOOR_LANDING = new Location(2442, 4602, 1);
+  // Capture tick 2396: the mother's death puts the player in the real basement, south of the strange wall.
+  const COMPLETION_LANDING = new Location(2515, 10001, 0);
+  // Capture ticks 922-1411: the dagannoth reaches the player's side two tiles north of them.
+  const DAGANNOTH_JR_APPROACH = { dx: 0, dy: 2 };
 
   const BRIDGE_NAILS = 30;
+  const PLANK_ANIMATION = 898; // human_smithing
 
   const VARP_HORROR_FROM_THE_DEEP = 351; // "deephorror"
   const VARBIT_HORROR_FROM_THE_DEEP = 34; // bits 0-10; script 4024 reads this for quest 74
   const STAGE_STARTED = 1;
   const STAGE_ENTERED_LIGHTHOUSE = 2;
+  const STAGE_SPOKEN_INSIDE = 3;
   const STAGE_REPAIRED_LIGHTHOUSE = 4;
   const STAGE_DEFEATED_DAGANNOTH = 5;
   const STAGE_COMPLETE = 10;
@@ -162,28 +188,38 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     FLAG_WALL_ARROW,
   ];
 
+  const RUNE_VARIANT = "returning-to-larrissa-using-a-fire-water-air-or-earth-rune-on-the-strange-wall";
+  const WALL_PLACE_ACTION_ID = "quest:horror-from-the-deep:place-in-wall";
+  const WALL_OPENED_SOUND = 1627;
+  const METAL_DOOR_INTERFACE = 142; // horror_metaldoor
+  /** The offering waiting on the player's Yes. */
+  const pendingWallPieces = new WeakMap();
   const WALL_RUNES = [
     {
       itemId: ItemIdentifiers.AIR_RUNE,
       bit: FLAG_WALL_AIR,
+      variant: RUNE_VARIANT,
       place: "You place an air rune into the slot in the wall.",
       already: "There is no space to put an air rune into the wall.",
     },
     {
       itemId: ItemIdentifiers.WATER_RUNE,
       bit: FLAG_WALL_WATER,
+      variant: RUNE_VARIANT,
       place: "You place a water rune into the slot in the wall.",
       already: "There is no space to put a water rune into the wall.",
     },
     {
       itemId: ItemIdentifiers.EARTH_RUNE,
       bit: FLAG_WALL_EARTH,
+      variant: RUNE_VARIANT,
       place: "You place an earth rune into the slot in the wall.",
       already: "There is no space to put an earth rune into the wall.",
     },
     {
       itemId: ItemIdentifiers.FIRE_RUNE,
       bit: FLAG_WALL_FIRE,
+      variant: RUNE_VARIANT,
       place: "You place a fire rune into the slot in the wall.",
       already: "There is no space to put a fire rune into the wall.",
     },
@@ -202,6 +238,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   ]);
 
   const START_HOOK = "quest:horror-from-the-deep:start";
+  const KEY_RETURNED_LINE = "Quickly, we must go inside and find out what has happened to my beloved Jossik!";
+  const INSIDE_FIRST_LINE = "This is terrible...";
   const SPAWN_DAGANNOTH_ACTION_ID = "fhKQH9";
   const SPAWN_MOTHER_ACTION_ID = "yh8sGI";
   const COMPLETE_ACTION_ID = "a0mVSp";
@@ -209,6 +247,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   let quest;
   const bossesByPlayer = new Map();
   const motherPhasesByPlayer = new Map();
+  /** The mother's arrival scene, between Jossik's last line and her spawn. */
+  const motherScenesByPlayer = new Map();
   const lighthouseJossikByPlayer = new WeakMap();
   const JOSSIK_LIGHTHOUSE = { x: 2509, y: 3639, z: 1 };
 
@@ -291,33 +331,41 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         "I need 35 <col=800000>Agility</col> and Alfred Grimhand's Barcrawl.",
       ];
     }
-    const lines = ["Larrissa is very worried about her boyfriend Jossik."];
-    lines.push(
-      bridgesFixed(player)
-        ? "<str>I have repaired the broken bridge to Rellekka.</str>"
-        : "I need to repair the bridge with two planks, a hammer and steel nails."
-    );
-    lines.push(
-      hasItem(player, LIGHTHOUSE_KEY) || hasFlag(player, FLAG_DOOR_UNLOCKED)
-        ? "<str>I have the lighthouse key from Gunnjorn.</str>"
-        : "I need to get the lighthouse key from <col=800000>Gunnjorn</col>."
-    );
-    if (stage >= STAGE_ENTERED_LIGHTHOUSE) {
-      lines.push("I must repair the lighthouse light:");
-      lines.push(hasFlag(player, FLAG_TAR) ? "<str>The torch has been re-tarred.</str>" : "Use swamp tar on the lighting mechanism.");
-      lines.push(hasFlag(player, FLAG_GLASS) ? "<str>The lens has been repaired.</str>" : "Use molten glass on the lighting mechanism.");
-      lines.push(hasFlag(player, FLAG_LIGHT) ? "<str>The torch has been lit.</str>" : "Light the torch with a tinderbox.");
-    }
-    if (stage >= STAGE_REPAIRED_LIGHTHOUSE) {
-      if (wallComplete(player)) {
-        lines.push("<str>The strange wall is open.</str>");
+    // Capture HorrorFromTheDeep ticks 250-988 (the journal's rows, wrapped where live wraps them).
+    // Stage 5's lines are ours: the capture never opened the journal then.
+    const HL = (text) => `<col=800000>${text}</col>`;
+    if (stage < STAGE_ENTERED_LIGHTHOUSE) {
+      const lines = [
+        "Larrissa is very worried about her boyfriend Jossik.",
+        bridgesFixed(player)
+          ? "<str>I need to repair the bridge leading to Rellekka."
+          : `I need to ${HL("repair the bridge")} leading to Rellekka.`,
+      ];
+      if (hasItem(player, LIGHTHOUSE_KEY) || hasFlag(player, FLAG_KEY_GIVEN)) {
+        lines.push("I also need to use the key I got from Gunnjorn to enter the", "lighthouse.");
       } else {
-        lines.push("I must put the four elemental runes, a sword and an arrow into the strange wall.");
+        lines.push(`I also need to get the ${HL("lighthouse key")} from her cousin`, `${HL("Gunnjorn")}.`);
       }
+      return lines;
     }
-    if (stage >= STAGE_DEFEATED_DAGANNOTH) {
-      lines.push("I must defeat the dagannoth mother to save Jossik!");
+    const lines = [
+      "<str>I repaired the bridge leading to Rellekka and got a <str>key from",
+      "<str>Gunnjorn so I could enter the lighthouse.",
+    ];
+    if (stage < STAGE_REPAIRED_LIGHTHOUSE) {
+      lines.push(`Now I need to find some way of ${HL("fixing")} the ${HL("lighthouse lamp")}.`);
+      return lines;
     }
+    lines.push("<str>I managed to repair the lighthouse light with some <str>molten",
+      "<str>glass, some swamp tar and a tinderbox.");
+    if (stage < STAGE_DEFEATED_DAGANNOTH) {
+      lines.push(`I must ${HL("search this place")} and find out what has happened to`,
+        `Larrissa's boyfriend ${HL("Jossik")}!`);
+      return lines;
+    }
+    lines.push("<str>I found Jossik in the caves under the lighthouse and killed",
+      "<str>the dagannoth that attacked him.",
+      `I must defeat the ${HL("dagannoth mother")} to save Jossik!`);
     return lines;
   }
 
@@ -328,14 +376,27 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     skills.addExperiences(Skill.RANGED, 4662);
   }
 
-  function larrissaVariant(player) {
+  /** Larrissa 4425 stands outside; 4426 is the one inside the lighthouse copy (capture tick 602). */
+  function larrissaVariant(player, npcId) {
     const stage = quest.getStage(player);
+    const inside = npcId === NpcIdentifiers.LARRISSA_2;
     if (stage >= STAGE_COMPLETE) return "after-horror-from-the-deep";
     if (stage >= STAGE_DEFEATED_DAGANNOTH) {
       return "upon-killing-the-dagannoth-or-talking-to-jossik-talking-to-larrissa-after-killing-the-dagannoth";
     }
-    if (stage >= STAGE_REPAIRED_LIGHTHOUSE) return "returning-to-larrissa-talking-to-larrissa-outside";
-    if (stage >= STAGE_ENTERED_LIGHTHOUSE) return "talking-to-larrissa-inside-the-lighthouse";
+    if (stage >= STAGE_REPAIRED_LIGHTHOUSE) {
+      return inside ? "returning-to-larrissa" : "returning-to-larrissa-talking-to-larrissa-outside";
+    }
+    if (stage >= STAGE_SPOKEN_INSIDE) {
+      return inside
+        ? "talking-to-larrissa-inside-the-lighthouse-talking-to-larrissa-again"
+        : "talking-to-larrissa-inside-the-lighthouse-talking-to-larrissa-outside-the-lighthouse-before-repairing-the-lighting-mechanism";
+    }
+    if (stage >= STAGE_ENTERED_LIGHTHOUSE) {
+      return inside
+        ? "talking-to-larrissa-inside-the-lighthouse"
+        : "returning-with-the-key-or-door-unlocked-and-the-bridge-repaired-talking-to-her-again-before-going-inside";
+    }
     if (stage >= STAGE_STARTED) {
       const unlocked = hasFlag(player, FLAG_DOOR_UNLOCKED);
       if (bridgesFixed(player) && (hasItem(player, LIGHTHOUSE_KEY) || unlocked)) {
@@ -350,6 +411,29 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       return "starting-off-talking-to-her-again";
     }
     return "starting-off";
+  }
+
+  /**
+   * Capture HorrorFromTheDeep: the stage moves on with Larrissa's lines. Stage 2 is set once the
+   * player continues past "Quickly, we must go inside..." with the key and the bridge fixed (tick
+   * 597), and stage 3 as Larrissa's talk inside opens (tick 619).
+   */
+  function handleLarrissaLine(event) {
+    const { player, npcId } = event;
+    if (!player || !LARRISSA_NPC_IDS.has(npcId)) return;
+    const stage = quest.getStage(player);
+    if (stage === STAGE_STARTED && event.text === KEY_RETURNED_LINE
+      && bridgesFixed(player) && (hasItem(player, LIGHTHOUSE_KEY) || hasFlag(player, FLAG_DOOR_UNLOCKED))) {
+      const previous = event.after;
+      event.after = () => {
+        previous?.();
+        if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_ENTERED_LIGHTHOUSE);
+      };
+      return;
+    }
+    if (stage === STAGE_ENTERED_LIGHTHOUSE && npcId === NpcIdentifiers.LARRISSA_2 && event.text === INSIDE_FIRST_LINE) {
+      quest.setStage(player, STAGE_SPOKEN_INSIDE);
+    }
   }
 
   function jossikVariant(player, npcId) {
@@ -414,7 +498,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   }
 
   function selectVariant({ npcId, player }) {
-    if (LARRISSA_NPC_IDS.has(npcId)) return larrissaVariant(player);
+    if (LARRISSA_NPC_IDS.has(npcId)) return larrissaVariant(player, npcId);
     // Only the dungeon Jossik (4424) runs the basement scenes; either Jossik
     // carries the post-quest casket exchange.
     if (JOSSIK_NPC_IDS.has(npcId)) return jossikVariant(player, npcId);
@@ -443,42 +527,76 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     return true;
   }
 
-  /** Where a lighthouse ladder leads, or null when the object is not one. */
-  function ladderMove(object) {
+  const inRealLighthouse = (x, y) => x >= 2500 && x <= 2520 && y >= 3630 && y <= 3655;
+  const REPAIR_FIRST_MESSAGE = "You must fix the lighthouse before any ships crash!";
+
+  /**
+   * Where one of the lighthouse's ladders or staircases takes this player, or null when the object
+   * is none of the quest's. `refuse` stops the climb instead: a message, or Larrissa's line.
+   * Capture HorrorFromTheDeep: the copy's ground-floor ladder (2445,4604) goes down to the cave
+   * copy (tick 746), the cave copy's 4412 back up beside it (tick 866), the cave ladders 4485 and
+   * 4413 two tiles north and south (ticks 838, 848), and the real top floor's staircase down into
+   * the copy's first floor (tick 682).
+   */
+  function ladderMove(player, object, clickType) {
     if (!object) return null;
-    const { x, y } = object.getLocation();
-    if (GROUND_LADDER_IDS.has(object.getId()) && x >= 2500 && x <= 2520 && y >= 3635 && y <= 3655) {
+    const id = object.getId();
+    const at = object.getLocation();
+    const [x, y, z] = [at.getX(), at.getY(), at.getZ()];
+    const stage = quest.getStage(player);
+    if (GROUND_LADDER_IDS.has(id) && inLighthouseCopy(x, y)) {
+      if (stage < STAGE_SPOKEN_INSIDE) return { refuse: REPAIR_FIRST_MESSAGE };
+      if (stage < STAGE_REPAIRED_LIGHTHOUSE) return { refuse: LADDER_BEFORE_REPAIR_VARIANT };
+      return { destination: CAVE_COPY_LANDING, up: false };
+    }
+    if (GROUND_LADDER_IDS.has(id) && inRealLighthouse(x, y)) {
+      if (stage < STAGE_REPAIRED_LIGHTHOUSE) return { refuse: REPAIR_FIRST_MESSAGE };
       return { destination: BASEMENT_LANDING, up: false };
     }
-    if (object.getId() === BASEMENT_LADDER_ID) {
-      // The main basement (y~9994) goes back up to the lighthouse; the dungeon's
-      // copy of that room (y~4618) leads out to the basement foyer.
-      return y > 9000
-        ? { destination: LIGHTHOUSE_LANDING, up: true }
-        : { destination: FOYER_LANDING, up: true };
+    if (id === BASEMENT_LADDER_ID) {
+      // The real basement goes up to the real lighthouse; the cave copy's to the copy, until complete.
+      const destination = y > 9000 || quest.isComplete(player) ? LIGHTHOUSE_LANDING : toLighthouseCopy(LIGHTHOUSE_LANDING);
+      return { destination, up: true, leavesCave: true };
     }
-    if (FOYER_LADDER_IDS.has(object.getId())) {
-      return y > 9000
-        ? { destination: DUNGEON_LANDING, up: false }
-        : { destination: FOYER_LANDING, up: true };
+    if (id === CAVE_LADDER_DOWN_ID) return { destination: new Location(x, y + 2, z), up: false };
+    if (id === CAVE_LADDER_UP_ID) return { destination: new Location(x, y - 2, z), up: true, leavesCave: true };
+    if (id === TOP_STAIRCASE_ID && z === 2 && inRealLighthouse(x, y)
+      && stage >= STAGE_ENTERED_LIGHTHOUSE && stage < STAGE_COMPLETE) {
+      // Op 2 is Bottom-floor: straight down to the copy's ground floor.
+      const destination = clickType === 2
+        ? new Location(COPY_FIRST_FLOOR_LANDING.getX(), COPY_FIRST_FLOOR_LANDING.getY(), 0)
+        : COPY_FIRST_FLOOR_LANDING;
+      return { destination, up: false, staircase: true };
     }
     return null;
   }
 
-  /** Claims the lighthouse ladders from the generic ladder handler. */
+  /** Claims the lighthouse's ladders and top staircase from the generic ladder handler. */
   function handleLadderClaim(request) {
     const { player } = request;
-    const move = ladderMove(request.object);
+    const move = ladderMove(player, request.object, request.clickType);
     if (!move) return;
     request.handled = true;
-    if (quest.getStage(player) < STAGE_REPAIRED_LIGHTHOUSE) {
-      player.sendMessage("You must fix the lighthouse before any ships crash!");
+    if (move.refuse === LADDER_BEFORE_REPAIR_VARIANT) {
+      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.LARRISSA_2, PAGE, move.refuse);
+      return;
+    }
+    if (move.refuse) {
+      player.sendMessage(move.refuse);
       return;
     }
     api.emitCustomEvent(move.up ? "ladders:climbUp" : "ladders:climbDown", {
       player,
       destination: move.destination,
+      ...(move.staircase ? { animate: false } : {}),
+      // Leaving the cave takes the player's dagannoth and its hint arrow with it (capture tick 976).
+      ...(move.leavesCave ? { onArrival: () => leaveCave(player) } : {}),
     });
+  }
+
+  function leaveCave(player) {
+    clearBoss(player);
+    player.getPacketSender().sendEntityHintRemoval();
   }
 
   function prayerbookStatus(request) {
@@ -529,29 +647,106 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     quest.setStage(player, STAGE_STARTED);
   }
 
-  function spawnAtPlayer(player, npcId) {
+  /** Runs `onTick(tick)` once a game tick, from the next one, until it returns true. */
+  function everyTick(key, onTick) {
+    let tick = 0;
+    const task = new api.core.Task(1, key, false);
+    task.execute = () => {
+      tick++;
+      if (onTick(tick)) task.stop();
+    };
+    api.core.TaskManager.submit(task);
+  }
+
+  function spawnOwned(player, id, tile) {
+    const npc = api.spawnNpc({ id, x: tile.x, y: tile.y, z: tile.z, wanderRadius: 0, owner: player, ownerOnly: true });
+    // Capture ticks 1593-1598: the mother fires from her spawn at a player 11 tiles off, then walks
+    // after them. A quest dagannoth hunts its owner across the cave; the open-world leash from the
+    // spawn tile would drop a player who stands back from it.
+    npc?.setFlag?.("combat:keep-target");
+    return npc;
+  }
+
+  /**
+   * Capture HorrorFromTheDeep ticks 922-931 (and 1403-1412): once Jossik's talk ends a dagannoth
+   * (976) appears at 2509,4637 with a hint arrow and its chittering, and the camera follows it a tile
+   * east every 2 ticks. 8 ticks later it is the fighting dagannoth (979), beside the player, and
+   * attacks; the camera is given back the tick after.
+   */
+  function spawnDagannoth(player) {
     // A stale spawn (logged out mid-fight, interrupted conversation) must not
     // leave two dagannoths in the room; replace everything tracked for them.
     clearBoss(player);
-    const location = player.getLocation();
-    const npc = api.spawnNpc({
-      id: npcId,
-      x: location.getX() + 1,
-      y: location.getY(),
-      z: location.getZ(),
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) {
-      bossesByPlayer.set(player, npc);
-      if (npcId === DAGANNOTH_MOTHER_ID) {
-        const state = { npc, ticks: 0, phase: 0, task: null };
-        motherPhasesByPlayer.set(player, state);
-        npc?.setNpcTransformationId?.(MOTHER_PHASES[state.phase].npcId);
-        startMotherPhaseTask(player, state);
+    const npc = spawnOwned(player, DAGANNOTH_JR_ID, DAGANNOTH_JR_TILE);
+    if (!npc) return;
+    npc.setNpcTransformationId?.(DAGANNOTH_JR_SPAWN_ID);
+    bossesByPlayer.set(player, npc);
+    const sender = player.getPacketSender();
+    sender.sendEntityHint(npc);
+    sender.sendSoundEffect(DAGANNOTH_ARRIVAL_SOUND, 1, 0);
+    sender.sendCameraLookAt(DAGANNOTH_JR_TILE.x, DAGANNOTH_JR_TILE.y, 10, CAMERA_RATES);
+    everyTick(npc, (tick) => {
+      if (bossesByPlayer.get(player) !== npc || player.isRegistered?.() === false) {
+        sender.sendCameraReset();
+        return true;
       }
-    }
+      if (tick > DAGANNOTH_JR_ARRIVAL_TICKS) {
+        sender.sendCameraReset();
+        return true;
+      }
+      if (tick % 2 === 0) sender.sendCameraLookAt(DAGANNOTH_JR_TILE.x + tick / 2, DAGANNOTH_JR_TILE.y, 10, CAMERA_RATES);
+      if (tick === DAGANNOTH_JR_ARRIVAL_TICKS) {
+        npc.setNpcTransformationId?.(DAGANNOTH_JR_ID);
+        const here = player.getLocation();
+        npc.moveTo?.(new Location(here.getX() + DAGANNOTH_JR_APPROACH.dx, here.getY() + DAGANNOTH_JR_APPROACH.dy, here.getZ()));
+        npc.getCombat?.()?.attack(player);
+      }
+      return false;
+    });
+  }
+
+  /**
+   * Capture ticks 1583-1593: after Jossik's "That was one of its babies...", the camera moves over
+   * the cave (2514,4645, height 500) looking at 2509,4644. 8 ticks later the mother appears at
+   * 2517,4653 white (983), marked by the hint arrow, and attacks; the camera is given back a tick later.
+   */
+  function summonMother(player) {
+    clearBoss(player);
+    const sender = player.getPacketSender();
+    const scene = {};
+    motherScenesByPlayer.set(player, scene);
+    sender.sendCameraMoveTo(2514, 4645, 500, CAMERA_RATES);
+    sender.sendCameraLookAt(2509, 4644, 100, CAMERA_RATES);
+    everyTick(scene, (tick) => {
+      if (motherScenesByPlayer.get(player) !== scene || player.isRegistered?.() === false) {
+        sender.sendCameraReset();
+        return true;
+      }
+      if (tick === MOTHER_ARRIVAL_TICKS) {
+        spawnMother(player);
+        return false;
+      }
+      if (tick > MOTHER_ARRIVAL_TICKS) {
+        motherScenesByPlayer.delete(player);
+        sender.sendCameraReset();
+        return true;
+      }
+      return false;
+    });
+  }
+
+  function spawnMother(player) {
+    const npc = spawnOwned(player, DAGANNOTH_MOTHER_ID, MOTHER_TILE);
+    if (!npc) return;
+    bossesByPlayer.set(player, npc);
+    const state = { npc, ticks: 0, next: MOTHER_FIRST_PHASE_TICKS, phase: 0, task: null };
+    motherPhasesByPlayer.set(player, state);
+    npc.setNpcTransformationId?.(MOTHER_PHASES[state.phase].npcId);
+    const sender = player.getPacketSender();
+    sender.sendEntityHint(npc);
+    sender.sendSoundEffect(MOTHER_ARRIVAL_SOUND, 1, 0);
+    npc.getCombat?.()?.attack(player);
+    startMotherPhaseTask(player, state);
   }
 
   function clearBoss(player) {
@@ -562,6 +757,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     const tracked = bossesByPlayer.get(player);
     if (tracked) api.removeNpc(tracked);
     bossesByPlayer.delete(player);
+    motherScenesByPlayer.delete(player);
     motherPhasesByPlayer.get(player)?.task?.stop?.();
     motherPhasesByPlayer.delete(player);
     // A dagannoth only exists once the lighthouse is fixed (both spawn actions
@@ -570,7 +766,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     if (quest.getStage(player) < STAGE_REPAIRED_LIGHTHOUSE) return;
     for (const npc of api.core.World.getNpcsNear(player.getLocation(), 32, null)) {
       const npcId = npc?.getId?.();
-      if ((npcId === DAGANNOTH_JR_ID || npcId === DAGANNOTH_MOTHER_ID) && npc.getOwner?.() === player) {
+      if ((npcId === DAGANNOTH_JR_ID || MOTHER_IDS.has(npcId)) && npc.getOwner?.() === player) {
         api.removeNpc(npc);
       }
     }
@@ -590,12 +786,17 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     if (npcId === JOSSIK_DUNGEON_ID && stepId === SPAWN_DAGANNOTH_ACTION_ID) {
       if (quest.getStage(player) < STAGE_REPAIRED_LIGHTHOUSE) return;
       if (quest.getStage(player) >= STAGE_DEFEATED_DAGANNOTH) return;
-      spawnAtPlayer(player, DAGANNOTH_JR_ID);
+      spawnDagannoth(player);
       return;
     }
     if (npcId === JOSSIK_DUNGEON_ID && stepId === SPAWN_MOTHER_ACTION_ID) {
       if (quest.getStage(player) < STAGE_DEFEATED_DAGANNOTH || quest.isComplete(player)) return;
-      spawnAtPlayer(player, DAGANNOTH_MOTHER_ID);
+      summonMother(player);
+      return;
+    }
+    if (stepId === WALL_PLACE_ACTION_ID) {
+      event.handled = true;
+      placeWallPiece(player);
       return;
     }
     if (stepId === COMPLETE_ACTION_ID) {
@@ -643,9 +844,10 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       if (bossesByPlayer.get(owner) === event.npc) bossesByPlayer.delete(owner);
       if (quest.getStage(owner) >= STAGE_DEFEATED_DAGANNOTH && !quest.isComplete(owner)) {
         quest.complete(owner);
-        // Transcript: "(The player is teleported to outside the strange wall.)", then the player and Jossik's lines.
-        // No recording gives the tile: the one west of the far strange wall (4545 at 2516,3627), where it is entered from.
-        owner.moveTo(new Location(2514, 3627, 0));
+        // Transcript: "(The player is teleported to outside the strange wall.)", then the player and Jossik's
+        // lines. Capture tick 2396: the real basement south of the wall, and the hint arrow goes.
+        owner.moveTo(COMPLETION_LANDING);
+        owner.getPacketSender().sendEntityHintRemoval();
         // The variant's first two steps are the completion and the teleport, done here; the rest is the spoken lines.
         require("../QuestRuntime").startTranscript(api, owner, JOSSIK_DUNGEON_ID, PAGE, MOTHER_KILLED_VARIANT,
           (steps) => steps.filter((step) => step.type !== "action"));
@@ -657,7 +859,12 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     motherPhasesByPlayer.get(player)?.task?.stop?.();
     if (motherPhasesByPlayer.get(player)?.npc === event.npc) motherPhasesByPlayer.delete(player);
     if (event.npcId === DAGANNOTH_JR_ID && quest.getStage(player) === STAGE_REPAIRED_LIGHTHOUSE) {
+      // Capture tick 1574: stage 5 as it dies, the hint arrow goes, and the talk with Jossik opens at the
+      // player's "Okay, now that the creature's dead..." (the variant's first line ends his basement talk).
       quest.setStage(player, STAGE_DEFEATED_DAGANNOTH);
+      player.getPacketSender().sendEntityHintRemoval();
+      require("../QuestRuntime").startTranscript(api, player, JOSSIK_DUNGEON_ID, PAGE, DAGANNOTH_KILLED_VARIANT,
+        (steps) => steps.slice(1));
     }
   }
 
@@ -696,8 +903,9 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
           return;
         }
         state.ticks++;
-        if (state.ticks < MOTHER_PHASE_TICKS) return;
+        if (state.ticks < state.next) return;
         state.ticks = 0;
+        state.next = MOTHER_PHASE_TICKS;
         state.phase = (state.phase + 1) % MOTHER_PHASES.length;
         state.npc.setNpcTransformationId?.(MOTHER_PHASES[state.phase].npcId);
         state.npc.forceChat?.(MOTHER_PHASES[state.phase].overhead);
@@ -708,34 +916,76 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     api.core.TaskManager.submit(state.task);
   }
 
+  /**
+   * Opens a doorway or strange-wall door through the Doors plugin (door:open), which carries the player
+   * across; without it (a test), steps the player onto `crossTo` itself.
+   */
+  function passThrough(player, object, crossTo) {
+    const request = { player, object, handled: false };
+    if (object) api.emitCustomEvent("door:open", request);
+    if (!request.handled) player.moveTo(crossTo);
+  }
+
+  function doorwayAt(tile) {
+    return api.core.MapObjects?.get?.(LIGHTHOUSE_DOOR_ID, new Location(tile.x, tile.y, tile.z), null) ?? null;
+  }
+
+  /** Whether the player may go in at stage 1, saying why not when they can't. */
+  function mayEnterBeforeStage2(player) {
+    if (!hasFlag(player, FLAG_DOOR_UNLOCKED)) {
+      if (!hasItem(player, LIGHTHOUSE_KEY)) {
+        player.sendMessage("This door is locked securely shut.");
+        return false;
+      }
+      // Transcript: "You unlock the Lighthouse front door." The capture keeps the key throughout.
+      setFlag(player, FLAG_DOOR_UNLOCKED, true);
+      player.sendMessage("You unlock the Lighthouse front door.");
+      return false;
+    }
+    if (!bridgesFixed(player)) {
+      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.LARRISSA, PAGE, DOOR_BEFORE_BRIDGE_VARIANT);
+      return false;
+    }
+    quest.setStage(player, STAGE_ENTERED_LIGHTHOUSE);
+    return true;
+  }
+
+  /**
+   * The lighthouse doorway: the real one (2509,3636) and the copy's (2445,4596). Capture
+   * HorrorFromTheDeep ticks 599-615: from stage 2 the real doorway puts the player on the copy's
+   * matching tile outside its doorway, and the copy's puts them on the real doorway's inside tile;
+   * a tick later that doorway opens and they step through it. Once the quest is complete the
+   * real doorway is an ordinary walk-through.
+   */
   function handleLighthouseDoor(event) {
     const { player, location } = event;
+    const copy = location?.x === COPY_DOOR_TILE.x && location?.y === COPY_DOOR_TILE.y && location?.z === COPY_DOOR_TILE.z;
+    const tile = copy ? COPY_DOOR_TILE : LIGHTHOUSE_DOOR_TILE;
     const from = player.getLocation();
-    const tile = LIGHTHOUSE_DOOR_TILE;
     if (location?.x !== tile.x || location?.y !== tile.y || location?.z !== tile.z
       || from.getX() !== tile.x || from.getZ() !== tile.z
       || (from.getY() !== tile.y - 1 && from.getY() !== tile.y)) return;
     event.handled = true;
-    if (quest.getStage(player) < STAGE_ENTERED_LIGHTHOUSE) {
-      if (!hasFlag(player, FLAG_DOOR_UNLOCKED)) {
-        if (hasItem(player, LIGHTHOUSE_KEY)) {
-          player.getInventory().deleteNumber(LIGHTHOUSE_KEY, 1);
-          setFlag(player, FLAG_DOOR_UNLOCKED, true);
-          player.sendMessage("You unlock the Lighthouse front door.");
-        } else {
-          player.sendMessage("This door is locked securely shut.");
+    const stage = quest.getStage(player);
+    if (!copy && stage < STAGE_ENTERED_LIGHTHOUSE && !mayEnterBeforeStage2(player)) return;
+    const outside = from.getY() < tile.y;
+    const crossTo = (at) => new Location(at.x, outside ? at.y : at.y - 1, at.z);
+    const questing = quest.getStage(player) < STAGE_COMPLETE;
+    // Out of the copy, or into it while the quest runs: to the other doorway, which then opens.
+    if (copy ? !outside : outside && questing) {
+      const target = copy ? LIGHTHOUSE_DOOR_TILE : COPY_DOOR_TILE;
+      player.moveTo(copy ? fromLighthouseCopy(from) : toLighthouseCopy(from));
+      everyTick(player, () => {
+        const here = player.getLocation();
+        if (here.getX() === target.x && here.getZ() === target.z
+          && here.getY() === (outside ? target.y - 1 : target.y)) {
+          passThrough(player, event.object && doorwayAt(target), crossTo(target));
         }
-        return;
-      }
-      if (!bridgesFixed(player)) {
-        player.sendMessage("Please adventurer... We are both curious as to what has happened in that lighthouse, but you need to fix the bridge for me!");
-        return;
-      }
-      quest.setStage(player, STAGE_ENTERED_LIGHTHOUSE);
+        return true;
+      });
+      return;
     }
-    // The cache Walk-through doorway remains a wall, so cross its threshold
-    // for this player without changing the shared clipping or other players' gates.
-    player.moveTo(new Location(tile.x, from.getY() < tile.y ? tile.y : tile.y - 1, tile.z));
+    passThrough(player, event.object ?? null, crossTo(tile));
   }
 
   function handleBookcase(event) {
@@ -754,26 +1004,33 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     player.sendMessage("You take the books from the bookcase.");
   }
 
+  /**
+   * The strange wall's far doors, in the cave copy (y 4627) and the real basement (y 10003). Capture
+   * HorrorFromTheDeep ticks 752-987: shut until all six offerings are in; then the far right one
+   * (4545) opens only from the south and the far left one (4546) only from the north.
+   */
   function handleFarStrangeDoor(event) {
     const { player } = event;
+    event.handled = true;
     if (!wallComplete(player)) {
-      event.handled = true;
       player.sendMessage("You cannot see any way to move this part of the wall...");
       return;
     }
     const from = player.getLocation();
     const wall = event.location;
-    const stepX = Math.sign(wall.x - from.getX());
-    const stepY = Math.sign(wall.y - from.getY());
-    event.handled = true;
-    player.moveTo(new Location(wall.x + stepX, wall.y + stepY, from.getZ()));
-    player.sendMessage("You pass through the opening in the strange wall.");
+    const south = from.getY() < wall.y;
+    if (south !== (event.objectId === ObjectIdentifiers.STRANGE_WALL_3)) {
+      player.sendMessage("This door cannot be opened from this side.");
+      return;
+    }
+    passThrough(player, event.object ?? null, new Location(wall.x, south ? wall.y : wall.y - 1, from.getZ()));
   }
 
   // Ladder IDs are reused throughout the world; the shared climb event reaches
   // ladderMove, which scopes this quest's destinations by object and location.
   function handleObjectInteraction(event) {
     if (event.objectId === LIGHTHOUSE_DOOR_ID) return handleLighthouseDoor(event);
+    if (STRANGE_WALL_MID_IDS.has(event.objectId)) return studyStrangeWall(event);
     if (event.objectId === BOOKCASE_ID) return handleBookcase(event);
     if (STRANGE_WALL_FAR_IDS.has(event.objectId)) return handleFarStrangeDoor(event);
   }
@@ -806,19 +1063,29 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     player.getInventory().deleteNumber(STEEL_NAILS, BRIDGE_NAILS);
     setFlag(player, side, true);
     const other = side === FLAG_BRIDGE_LEFT ? FLAG_BRIDGE_RIGHT : FLAG_BRIDGE_LEFT;
-    player.sendMessage(
-      hasFlag(player, other)
-        ? "You have now made a makeshift walkway over the bridge."
-        : "You create half a makeshift walkway out of the plank."
-    );
+    // Capture HorrorFromTheDeep ticks 316 and 337: a message box, with the smithing animation.
+    player.performAnimation?.(new api.core.Animation(PLANK_ANIMATION));
+    mesbox(player, hasFlag(player, other)
+      ? "You have now made a makeshift walkway over the bridge."
+      : "You create half a makeshift walkway out of the plank.");
   }
 
+  function mesbox(player, text) {
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(new api.core.StatementDialogue(0, text)));
+  }
+
+  /**
+   * Capture HorrorFromTheDeep tick 667: with the torch tarred, lit and its lens mended, the message and
+   * stage 4, and the player is on the real top floor's matching tile (the lit lamp's).
+   */
   function checkLighthouseRepaired(player) {
     if (!hasFlag(player, FLAG_TAR) || !hasFlag(player, FLAG_GLASS) || !hasFlag(player, FLAG_LIGHT)) return;
+    player.sendMessage("You have managed to repair the lighthouse torch!");
     if (quest.getStage(player) < STAGE_REPAIRED_LIGHTHOUSE) {
       quest.setStage(player, STAGE_REPAIRED_LIGHTHOUSE);
     }
-    player.sendMessage("You have managed to repair the lighthouse torch!");
+    const here = player.getLocation();
+    if (inLighthouseCopy(here.getX(), here.getY())) player.moveTo(fromLighthouseCopy(here));
   }
 
   function handleLightingMechanism(event) {
@@ -845,7 +1112,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         return;
       }
       setFlag(player, FLAG_LIGHT, true);
-      player.sendMessage("You light the torch with your tinderbox");
+      player.sendMessage("You light the torch with your tinderbox.");
       checkLighthouseRepaired(player);
       return;
     }
@@ -857,7 +1124,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       }
       setFlag(player, FLAG_GLASS, true);
       player.getInventory().deleteNumber(MOLTEN_GLASS, 1);
-      player.sendMessage("You use the molten glass to repair the lens");
+      player.sendMessage("You use the molten glass to repair the lens.");
       checkLighthouseRepaired(player);
     }
   }
@@ -871,6 +1138,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     if (name.endsWith("arrow") && !name.includes("ogre") && !name.includes("training")) {
       return {
         bit: FLAG_WALL_ARROW,
+        variant: "returning-to-larrissa-using-a-valid-arrow-on-the-strange-wall",
         place: "You place an arrow into the slot in the wall.",
         already: "There is no space to put an arrow into the wall.",
       };
@@ -878,6 +1146,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     if (SWORD_NAME_PATTERN.test(name) && !name.includes("rusty") && !name.includes("prop")) {
       return {
         bit: FLAG_WALL_SWORD,
+        variant: "returning-to-larrissa-using-a-valid-sword-on-the-strange-wall",
         place: "You place a sword into the slot in the wall.",
         already: "There is no space to put a weapon into the wall.",
       };
@@ -885,6 +1154,12 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     return null;
   }
 
+  /**
+   * An offering for the strange wall's middle doors. Capture HorrorFromTheDeep ticks 779-825: the
+   * player's "I don't think I'll get that back if I put it in there.", then "Really place the ...
+   * into the door?"; Yes takes one and says so ("slot", where the Wiki's rune lines say "slow"), and
+   * the sixth adds "You hear the sound of something moving within the wall.".
+   */
   function handleStrangeWall(event) {
     const { player, itemId } = event;
     const piece = wallPieceFor(itemId);
@@ -898,12 +1173,33 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       player.sendMessage(piece.already);
       return;
     }
-    player.getInventory().deleteNumber(itemId, 1);
-    setFlag(player, piece.bit, true);
-    player.sendMessage(piece.place);
+    pendingWallPieces.set(player, { itemId, piece });
+    const placeOnYes = (steps) => steps.map((step) => step.type !== "choice" ? step : {
+      ...step,
+      options: step.options.map((option) => option.text === "Yes"
+        ? { ...option, steps: [{ type: "action", id: WALL_PLACE_ACTION_ID, text: "" }] }
+        : option),
+    });
+    require("../QuestRuntime").startTranscript(api, player, JOSSIK_DUNGEON_ID, PAGE, piece.variant, placeOnYes);
+  }
+
+  function placeWallPiece(player) {
+    const pending = pendingWallPieces.get(player);
+    pendingWallPieces.delete(player);
+    if (!pending || !hasItem(player, pending.itemId) || hasFlag(player, pending.piece.bit)) return;
+    player.getInventory().deleteNumber(pending.itemId, 1);
+    setFlag(player, pending.piece.bit, true);
+    player.sendMessage(pending.piece.place);
     if (wallComplete(player)) {
       player.sendMessage("You hear the sound of something moving within the wall.");
+      player.getPacketSender().sendSoundEffect(WALL_OPENED_SOUND, 1, 0);
     }
+  }
+
+  /** Study: the wall's metal door close up (capture ticks 763-827, horror_metaldoor). */
+  function studyStrangeWall(event) {
+    event.handled = true;
+    event.player.getPacketSender().sendInterface(METAL_DOOR_INTERFACE);
   }
 
   function handleItemOnObject(event) {
@@ -940,14 +1236,15 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,
+    // Capture HorrorFromTheDeep tick 2396: the scroll's title, the casket's model and these lines.
+    scrollTitle: "You have survived the Horror from the Deep!",
     xpRewards: [
-      { skillId: Skill.MAGIC.getIndex(), amount: 4662, label: "Magic" },
       { skillId: Skill.STRENGTH.getIndex(), amount: 4662, label: "Strength" },
       { skillId: Skill.RANGED.getIndex(), amount: 4662, label: "Ranged" },
+      { skillId: Skill.MAGIC.getIndex(), amount: 4662, label: "Magic" },
     ],
     rewardItemId: RUSTY_CASKET,
-    rewardItemLabel: "A rusty casket",
-    otherRewards: ["The ability to buy god books from Jossik", "Access to the Dagannoth caves"],
+    rewardItemLabel: "A Damaged Book",
     buildJournal,
     onReward: grantReward,
   });
@@ -959,6 +1256,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   api.onNpcInteraction("Gunnjorn", { "Talk-to": talkToGunnjorn });
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", handleLarrissaLine);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onNpcDeath(handleNpcDeath);
   api.onNpcHitModify(handleMotherHit);

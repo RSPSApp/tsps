@@ -1704,6 +1704,9 @@ export interface PluginCoreApi {
   Item: any;
   Flag: any;
   Appearance: any;
+  Player: any;
+  BotPlayerSession: any;
+  PlayerSave: any;
   Direction: any;
   Equipment: any;
   Bank: any;

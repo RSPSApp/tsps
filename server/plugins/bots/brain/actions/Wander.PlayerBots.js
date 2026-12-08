@@ -1,16 +1,16 @@
 "use strict";
 
 const {
+  chooseNextTarget,
   clearMovementRequest,
   isAtTarget,
   randomInRange,
   requestMovement,
-} = require("../../../sdk/Movement.PlayerSdk");
-const { chooseNextTarget } = require("../../behaviours/navigation/Roaming.PlayerBots");
+} = require("../../behaviours/navigation/Navigation.PlayerBots");
 const {
   getWildernessHotspot,
   isOutsideWildernessHotspots,
-} = require("../../scripts/pvp/WildernessHotspotRegistry.PlayerBots");
+} = require("../../behaviours/pvp/WildernessHotspotRegistry.PlayerBots");
 const { Location } = require("../../../../src/main/typescript/elvarg/game/model/Location");
 
 const WALK_RADIUS = 10;

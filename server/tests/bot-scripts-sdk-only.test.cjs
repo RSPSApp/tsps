@@ -11,7 +11,7 @@ const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
 
 const SERVER = path.join(__dirname, "..");
-const SCRIPTS = path.join(SERVER, "plugins", "bots", "scripts");
+const SCRIPTS = path.join(SERVER, "plugins", "scriptbots", "scripts");
 const SDK = path.join(SERVER, "plugins", "sdk");
 
 function filesUnder(dir) {

@@ -1,9 +1,6 @@
 // Run after `yarn build`: node --test tests/pvp-f2p-eat.test.cjs
 const assert = require('node:assert/strict');
-const { test, before, after } = require('node:test');
-// Decisions only: the clicks themselves are held to the direct reference in tests/pvp-sdk-parity.test.cjs.
-const { useDirectEffects } = require('./helpers/pvp-direct-effects.cjs');
-
+const { test, before } = require('node:test');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
@@ -18,9 +15,9 @@ const Food = require('../plugins/items/Food.plugin');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
 const { ItemDefinition } = require('../dist/game/definition/ItemDefinition');
-const { PvpCombatExecutionNode } = require('../plugins/bots/scripts/pvp/PvpCombatExecutionNode.PlayerBots');
+const { PvpCombatExecutionNode } = require('../plugins/bots/behaviours/nodes/pvp/PvpCombatExecutionNode.PlayerBots');
 const Potions = require('../plugins/items/Potions.plugin');
-let core, eatFood, drinkPotion, restoreClicks;
+let core, eatFood, drinkPotion;
 
 // The bots ask the Food plugin what is food, and it reads item names from the cache.
 before(async () => {
@@ -45,11 +42,9 @@ before(async () => {
     emitCanEat: player => player.canEat !== false,
     emitCustomEvent() {},
   }, { get: (object, key) => object[key] ?? (() => {}) }));
-  restoreClicks = useDirectEffects(null, { ItemActionPacketListener: core.ItemActionPacketListener });
 });
-after(() => restoreClicks?.());
 
-const filename = path.resolve(__dirname, '../plugins/bots/scripts/pvp/EatFoodActionNode.PlayerBots.js');
+const filename = path.resolve(__dirname, '../plugins/bots/behaviours/nodes/actions/EatFoodActionNode.PlayerBots.js');
 const localRequire = createRequire(filename);
 
 function loadNode(comboEatChance, profileId) {
@@ -68,7 +63,7 @@ function loadNode(comboEatChance, profileId) {
       }
       // Delegate to the real threshold so these tests follow the implementation instead of
       // restating the F2P constant, which let a 24 -> 36 change pass them silently.
-      if (name.endsWith('/BotState.PlayerBots')) {
+      if (name.endsWith('/state/State.PlayerBots')) {
         const { computeEatThreshold } = localRequire(name);
         return { computeEatThreshold };
       }
@@ -211,7 +206,7 @@ test('low HP reacts with a real shark and karambwan in one turn, preserving food
 });
 
 test('F2P bots cross above a possible max hit, so the one-hit wait cannot leave them on fumes', () => {
-  const { computeEatThreshold } = localRequire('./EatFoodActionNode.PlayerBots');
+  const { computeEatThreshold } = localRequire('../../state/State.PlayerBots');
   // An F2P max hit is around 21 (rune 2h, ~90 Strength), so arming at 24 meant eating at 3 HP.
   assert.equal(computeEatThreshold(99, 0.4, true), 36, 'crosses 15 above a max hit');
   assert.equal(computeEatThreshold(30, 0.4, true), 29, 'never arms at or above full HP');
@@ -323,9 +318,8 @@ function prayerHarness({ prayer = 99, defence = 99, confidenceTier = 2 } = {}) {
     getServerPerf: () => ({ measurePhase: (_, fn) => fn() }),
   }, getProfile: () => profile });
   const state = { pvp: { preferredCombatStyle: 'melee' } };
-  const target = new Player(null, new core.Location(3244, 3526));
-  target.setUsername('opponent');
-  node.resolveObservedTargetCombatType = () => 'melee';
+  const target = { getUsername: () => 'opponent' };
+  node.resolveObservedTargetCombatType = () => core.CombatType.MELEE;
   node.resolveProtectionPrayer = () => PrayerHandler.PROTECT_FROM_MELEE;
   return { player, skills, node, state, target, profile,
     review() { return node.reviewPrayers(player, state, target, 1000, profile); } };
@@ -390,7 +384,7 @@ test('bots choose unlocked style prayers and retain Piety alongside Smite', () =
 });
 
 test('every Edgeville kit uses only Smite as its overhead at every difficulty', () => {
-  const { getEnabledWildernessHotspots } = require('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots');
+  const { getEnabledWildernessHotspots } = require('../plugins/bots/behaviours/pvp/WildernessHotspotRegistry.PlayerBots');
   const kits = require('../plugins/modes/data/pvp-presets-players.json');
   const spots = getEnabledWildernessHotspots().filter(spot => spot.smiteOnly);
   assert.deepEqual(spots.map(spot => spot.id).sort(), ['edge_low', 'edge_mains', 'edge_mid']);
@@ -410,7 +404,7 @@ test('every Edgeville kit uses only Smite as its overhead at every difficulty', 
 });
 
 test('Edgeville Smite respects the level threshold and depleted prayer points', () => {
-  const { getEnabledWildernessHotspots } = require('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots');
+  const { getEnabledWildernessHotspots } = require('../plugins/bots/behaviours/pvp/WildernessHotspotRegistry.PlayerBots');
   const spot = getEnabledWildernessHotspots().find(spot => spot.smiteOnly);
   for (const prayer of [51, 52]) {
     const f = prayerHarness({ prayer, confidenceTier: 1 });
@@ -446,7 +440,7 @@ test('Edgeville visitors use Smite regardless of missing, stale or different spa
 });
 
 test('the location rule stops at Edgeville region boundaries and the surface plane', () => {
-  const { usesSmiteOnlyPrayers } = require('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots');
+  const { usesSmiteOnlyPrayers } = require('../plugins/bots/behaviours/pvp/WildernessHotspotRegistry.PlayerBots');
   const f = prayerHarness();
   for (const [x, y, z, expected] of [[3008, 3456, 0, true], [3135, 3583, 0, true],
     [3007, 3490, 0, false], [3136, 3490, 0, false], [3090, 3455, 0, false],
@@ -457,7 +451,7 @@ test('the location rule stops at Edgeville region boundaries and the surface pla
 });
 
 test('idle Edgeville visitors immediately clear existing protection without disabling other prayers', () => {
-  const { ReplenishAfterKillNode } = require('../plugins/bots/scripts/pvp/ReplenishAfterKillNode.PlayerBots');
+  const { ReplenishAfterKillNode } = require('../plugins/bots/behaviours/nodes/pvp/ReplenishAfterKillNode.PlayerBots');
   for (const prayerId of PrayerHandler.PROTECTION_PRAYERS) {
     const f = prayerHarness();
     f.player.setLocation(new core.Location(3090, 3531));
@@ -481,8 +475,8 @@ test('idle Edgeville visitors immediately clear existing protection without disa
 });
 
 test('post-kill protection is disabled at Edgeville and retained at other sites', () => {
-  const { ReplenishAfterKillNode } = require('../plugins/bots/scripts/pvp/ReplenishAfterKillNode.PlayerBots');
-  const { getEnabledWildernessHotspots } = require('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots');
+  const { ReplenishAfterKillNode } = require('../plugins/bots/behaviours/nodes/pvp/ReplenishAfterKillNode.PlayerBots');
+  const { getEnabledWildernessHotspots } = require('../plugins/bots/behaviours/pvp/WildernessHotspotRegistry.PlayerBots');
   const spots = getEnabledWildernessHotspots().filter(spot => spot.smiteOnly);
   for (const site of [...spots, { id: 'varrock_ditch', smiteOnly: false },
     { id: null, smiteOnly: true, location: new core.Location(3090, 3531) }]) {
@@ -587,7 +581,7 @@ test('elite bots react to imminent lethal damage more reliably than veterans; lo
 });
 
 test('restore timing follows bot skill and a one-Prayer pure never wastes a dose', () => {
-  const { getPvpProfile } = require('../plugins/bots/scripts/pvp/PvpProfileRegistry.PlayerBots');
+  const { getPvpProfile } = require('../plugins/bots/behaviours/pvp/PvpProfileRegistry.PlayerBots');
   for (const [current, expected] of [[10, ['standard', 'veteran', 'elite']], [20, ['veteran', 'elite']], [26, ['elite']]]) {
     for (const profileId of ['novice', 'standard', 'veteran', 'elite']) {
       const f = prayerHarness();
@@ -638,7 +632,7 @@ test('F2P failed eating retries at unchanged HP without another hit', () => {
 });
 
 test('F2P pending reaction resets after healing, disengagement and state cleanup', () => {
-  const { setModeRoaming } = localRequire('../BotState.PlayerBots');
+  const { setModeRoaming } = localRequire('../../state/State.PlayerBots');
   for (const reset of ['heal', 'disengage', 'state']) {
     const h = buildHarness();
     h.setItems([ItemIdentifiers.SWORDFISH]);

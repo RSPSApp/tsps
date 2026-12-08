@@ -1,7 +1,7 @@
 "use strict";
 
 const { createWalkToAction } = require("../brain/actions/WalkTo.PlayerBots");
-const { clearMovementRequest, requestMovement } = require("../../sdk/Movement.PlayerSdk");
+const { clearMovementRequest, requestMovement } = require("../behaviours/navigation/Navigation.PlayerBots");
 
 /**
  * Brain activities only AI bots run: walking to a place, and keeping up with a player. They

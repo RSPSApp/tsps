@@ -2,7 +2,6 @@ const {
   FriendsChatManager,
   CLAN_CHAT_ATTRIBUTE,
 } = require("../../interface/FriendsChatManager");
-const { BotServer } = require("../../sdk/Server.PlayerSdk");
 const {
   ATTR_RECRUIT_OWNER_USERNAME,
   ATTR_RECRUIT_RETURN_AFTER_DEATH_AT,
@@ -14,14 +13,14 @@ const {
 } = require("./PersistenceConstants.PlayerBots");
 const {
   isPvpOnlyBotState,
-} = require("../scripts/BotState.PlayerBots");
+} = require("../behaviours/state/State.PlayerBots");
 const { startReactivePvp } = require("../brain/BrainActivities.PlayerBots");
 const {
   handlePlayerAttackReaction,
 } = require("../brain/PlayerAttackReaction.PlayerBots");
 const {
   randomInRange,
-} = require("../../sdk/Movement.PlayerSdk");
+} = require("../behaviours/navigation/Navigation.PlayerBots");
 const {
   initBotDeathLootCoreAccess,
   clearBotDeathLootPlan,
@@ -193,14 +192,14 @@ function handleClanRecruitAssist({ runtime, behaviorMode, player, target, nowMs,
     const alreadyHelping =
       combat?.getTarget?.() === target ||
       bot.getCombatFollowing?.() === target ||
-      state?.pvp?.targetPlayer === BotServer.handleOf(target) ||
+      state?.pvp?.targetPlayer === target ||
       (targetUsername && state?.pvp?.targetUsername === targetUsername);
 
     if (!alreadyHelping) {
       if (target.isPlayer?.() === true) {
         if (state.pvp) {
           state.pvp.targetUsername = target.getUsername?.() ?? null;
-          state.pvp.targetPlayer = BotServer.handleOf(target);
+          state.pvp.targetPlayer = target;
           state.pvp.endsAt = nowMs + CLAN_ASSIST_DURATION_MS;
           state.pvp.nextActionAt = nowMs;
         }
@@ -250,6 +249,8 @@ function registerBotEvents(options) {
     behaviorMode,
     playerPersistence,
     npcAggroBlockedModes,
+    avengeOpponentPolicy,
+    pvpJumpOnKillPolicy,
     playerAttackFleeChance,
   } = options;
 
@@ -385,23 +386,30 @@ function registerBotEvents(options) {
     });
   }
 
-  api.onPlayerDefeated((event) => {
-    const victim = event?.victim;
-    clearPersistentPvpRespawnAggro(victim, runtime, Date.now());
-    if (victim?.isPlayerBot?.() === true) {
-      const recruitOwnerUsername = victim.getAttribute?.(ATTR_RECRUIT_OWNER_USERNAME);
-      if (recruitOwnerUsername) {
-        const profileId =
-          victim.getAttribute?.(ATTR_BOT_PVP_PROFILE_ID) ??
-          runtime?.entriesByUsername?.get?.(victim.getUsername?.())?.state?.pvp?.profileId ??
-          "standard";
-        victim.setAttribute?.(
-          ATTR_RECRUIT_RETURN_AFTER_DEATH_AT,
-          Date.now() + getRecruitReturnDelayMs(profileId)
-        );
+  if (avengeOpponentPolicy) {
+    api.onPlayerDefeated((event) => {
+      const victim = event?.victim;
+      clearPersistentPvpRespawnAggro(victim, runtime, Date.now());
+      if (victim?.isPlayerBot?.() === true) {
+        const recruitOwnerUsername = victim.getAttribute?.(ATTR_RECRUIT_OWNER_USERNAME);
+        if (recruitOwnerUsername) {
+          const profileId =
+            victim.getAttribute?.(ATTR_BOT_PVP_PROFILE_ID) ??
+            runtime?.entriesByUsername?.get?.(victim.getUsername?.())?.state?.pvp?.profileId ??
+            "standard";
+          victim.setAttribute?.(
+            ATTR_RECRUIT_RETURN_AFTER_DEATH_AT,
+            Date.now() + getRecruitReturnDelayMs(profileId)
+          );
+        }
       }
-    }
-  });
+      avengeOpponentPolicy.handle({
+        killer: event?.killer,
+        victim: event?.victim,
+        nowMs: Date.now(),
+      });
+    });
+  }
 
   api.onPlayerDefeated((event) => {
     clearBotDeathLootPlan(event?.victim);
@@ -412,6 +420,31 @@ function registerBotEvents(options) {
       nowMs: Date.now(),
     });
   });
+
+  api.onPlayerDefeated((event) => {
+    const killer = event?.killer;
+    const victim = event?.victim;
+    if (killer?.isPlayerBot?.() !== true || victim?.isPlayerBot?.() !== true) {
+      return;
+    }
+    const killerUsername = killer.getUsername?.();
+    const killerEntry = killerUsername ? runtime?.entriesByUsername?.get?.(killerUsername) : null;
+    const killerState = killerEntry?.state ?? runtime?.botStatesByName?.get?.(killerUsername);
+    if (!killerState?.pvp) {
+      return;
+    }
+    killerState.pvp.replenishAfterKillPending = true;
+  });
+
+  if (pvpJumpOnKillPolicy) {
+    api.onPlayerDefeated((event) => {
+      pvpJumpOnKillPolicy.handle({
+        killer: event?.killer,
+        victim: event?.victim,
+        nowMs: Date.now(),
+      });
+    });
+  }
 }
 
 module.exports = {

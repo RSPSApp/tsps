@@ -144,14 +144,14 @@ test("the call limiter caps calls per bot and overall each minute", () => {
 });
 
 test("tool calls are checked before they run", () => {
-  const context = { routineIds: ["oak_trees"] };
+  const context = { activityIds: ["oak_trees"], placeIds: ["draynor_village"] };
   assert.deepEqual(validateCall({ name: "say", input: { text: "  hi <col=ff0000>all  " } }, context), {
     name: "say",
     input: { text: "hi col=ff0000all" },
   });
   assert.equal(validateCall({ name: "say", input: { text: "x".repeat(200) } }, context).input.text.length, 80);
-  assert.ok(validateCall({ name: "set_routine", input: { routine: "zulrah", params: "{}" } }, context).error);
-  assert.ok(validateCall({ name: "set_routine", input: { routine: "oak_trees", params: "not json" } }, context).error);
+  assert.ok(validateCall({ name: "start_activity", input: { activity: "zulrah", place: "here" } }, context).error);
+  assert.ok(validateCall({ name: "start_activity", input: { activity: "oak_trees", place: "mars" } }, context).error);
   assert.ok(validateCall({ name: "teleport", input: {} }, context).error);
   assert.deepEqual(
     validateCall({ name: "trade_offer", input: { items: [{ item: "Coins", amount: 500 }, { item: "Logs", amount: -1 }] } }, context).input.items,
@@ -320,33 +320,17 @@ function mindSetup({ results = [], places = new Map() } = {}) {
     catalog: [],
     system: "",
     tools: [],
-    toolContext: { routineIds: ["oak_trees", "yew_trees", "script_gather"] },
+    toolContext: { activityIds: ["oak_trees", "yew_trees"], placeIds: [...places.keys()] },
     limiter: new AiBotCallLimiter({ callsPerBotPerMinute: 10, callsPerMinute: 10 }),
     router: { noteConversation() {} },
     givenToday: new Map(),
     watched: () => true,
     getEntry: () => ({ brain, state }),
     log: () => {},
-    // BotControl's answers: the mind's routines and code go through it.
-    emitCustomEvent: (name, event) => {
-      if (name !== "bots:control") return;
-      controls.push({ ...event });
-      if (event.action === "run") {
-        const run = { id: controls.length, kind: event.interject ? "interject" : "code", status: "running", result: undefined, logs: [] };
-        run.summary = () => ({ status: run.status, result: run.result, error: run.error ?? null, logs: run.logs });
-        runs.push(run);
-        event.result = run;
-      } else if (event.action === "params") {
-        event.result = { script: { id: "gather", params: event.params } };
-      } else {
-        event.result = {};
-      }
-    },
+    emitCustomEvent: () => {},
   };
-  const controls = [];
-  const runs = [];
   const mind = new AiBotMind({ bot, profile: { persona: "chill", notes: [] }, provider, services });
-  return { mind, brain, state, spoken, provider, controls, runs };
+  return { mind, brain, state, spoken, provider };
 }
 
 test("a reply is said after a typing pause, and a line starting with :: runs no command", () => {
@@ -360,13 +344,13 @@ test("a reply is said after a typing pause, and a line starting with :: runs no 
 });
 
 test("a reply that arrives too late is dropped, but its actions still run", () => {
-  const { mind, spoken, controls } = mindSetup();
+  const { mind, brain, spoken } = mindSetup();
   const now = Date.now();
-  const calls = [{ name: "say", input: { text: "sure" } }, { name: "set_routine", input: { routine: "oak_trees", params: "{}" } }];
+  const calls = [{ name: "say", input: { text: "sure" } }, { name: "start_activity", input: { activity: "oak_trees", place: "here" } }];
   mind.apply({ want: { reasons: new Set(["addressed"]), reply: true, at: now - 60000 }, result: { calls, text: "" } }, now);
   mind.tick(now + 10000);
   assert.deepEqual(spoken, []);
-  assert.deepEqual(controls.map(({ action, routine }) => [action, routine]), [["assign", "oak_trees"]]);
+  assert.deepEqual(brain.roots, ["oak_trees"]);
 });
 
 test("a bot answers private messages only from someone who messaged it", () => {
@@ -377,26 +361,16 @@ test("a bot answers private messages only from someone who messaged it", () => {
   assert.match(mind.execute({ name: "reply_private", input: { player: "real", text: "hi" } }, { from: null }, now), /isn't online/);
 });
 
-test("routines, parameters and code go through BotControl; code that ends comes back to the model", () => {
-  const { mind, controls, runs } = mindSetup();
+test("start_activity checks levels, and a far place is walked to first", () => {
+  const places = new Map([["catherby", { id: "catherby", name: "Catherby", x: 2809, y: 3436, z: 0 }]]);
+  const { mind, brain, state } = mindSetup({ places });
   const now = Date.now();
-  assert.equal(mind.execute({ name: "set_routine", input: { routine: "script_gather", params: { target: "Oak" } } }, { from: null }, now), null);
-  assert.equal(mind.describeDoing(now), "gather (target=Oak)");
-  assert.equal(mind.execute({ name: "set_params", input: { params: { target: "Willow" } } }, { from: null }, now), null);
-  assert.equal(mind.execute({ name: "execute_code", input: { code: "return await sdk.getInventory();" } }, { from: null }, now), null);
-  const run = controls.at(-1);
-  assert.equal(run.action, "run");
-  assert.equal(run.sandbox, true, "a mind's code is always sandboxed");
-  assert.equal(run.origin, "mind");
-  assert.ok(run.sandboxBlocked.includes("acceptTrade"), "trading stays on the guarded tools");
-  assert.equal(mind.execute({ name: "stop_code", input: {} }, { from: null }, now), null);
-  mind.execute({ name: "execute_code", input: { code: "return 1" } }, { from: null }, now);
-  runs.at(-1).status = "finished";
-  runs.at(-1).result = { logs: 3 };
-  mind.want = null;
-  mind.tick(now);
-  assert.match(mind.events.at(-1).text, /Your code returned \{"logs":3\}/);
-  assert.ok(mind.want?.reasons.has("code") || mind.inFlight, "the model is asked what's next");
+  assert.match(mind.execute({ name: "start_activity", input: { activity: "yew_trees", place: "here" } }, { from: null }, now), /levels are too low/);
+  assert.equal(mind.execute({ name: "start_activity", input: { activity: "oak_trees", place: "catherby" } }, { from: null }, now), null);
+  assert.deepEqual(brain.roots, ["ai_travel"]);
+  // Arrived: the brain asks for its next activity and gets the planned one, at that place.
+  assert.equal(mind.chooseNext(now).id, "oak_trees");
+  assert.deepEqual(state.home, { x: 2809, y: 3436, z: 0 });
 });
 
 test("an idle bot waits for the model, then lets the brain choose if it takes too long", () => {
@@ -409,17 +383,17 @@ test("an idle bot waits for the model, then lets the brain choose if it takes to
 });
 
 test("a decision is asked on the tick, and its result applied on a later one", async () => {
-  const { mind, controls, provider } = mindSetup({
-    results: [{ calls: [{ name: "set_routine", input: { routine: "oak_trees", params: "{}" } }], text: "" }],
+  const { mind, brain, provider } = mindSetup({
+    results: [{ calls: [{ name: "start_activity", input: { activity: "oak_trees", place: "here" } }], text: "" }],
   });
   mind.requestDecision("login");
   mind.tick(Date.now());
   assert.equal(provider.calls, 1);
   assert.equal(mind.inFlight, true);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(controls, [], "nothing happens between ticks");
+  assert.deepEqual(brain.roots, [], "nothing happens between ticks");
   mind.tick(Date.now());
-  assert.deepEqual(controls.map(({ action, routine }) => [action, routine]), [["assign", "oak_trees"]]);
+  assert.deepEqual(brain.roots, ["oak_trees"]);
 });
 
 test("the situation shows what the bot can see", () => {
@@ -598,7 +572,7 @@ test("with pacing, a brain pauses after an action and before a new activity", ()
 });
 
 test("with pacing, a bot drops a slot or two a tick instead of all at once", () => {
-  const { createDropItemsAction } = require("../plugins/bots/scripts/skilling/DropItems.PlayerBots");
+  const { createDropItemsAction } = require("../plugins/bots/brain/actions/DropItems.PlayerBots");
   const items = Array.from({ length: 6 }, () => ({ getId: () => 1511, getDefinition: () => ({ isStackable: () => false }) }));
   const inventory = {
     getItems: () => items,
@@ -607,21 +581,13 @@ test("with pacing, a bot drops a slot or two a tick instead of all at once", () 
       for (let i = 0; i < amount; i++) items.splice(items.findIndex((item) => item.getId() === id), 1);
     },
   };
-  // The bot's Drop clicks: each one drops the slot's item.
-  const { BotServer } = require("../plugins/sdk/Server.PlayerSdk");
-  const realClient = BotServer.prototype.client;
-  BotServer.prototype.client = () => ({ sendDropItem: (slot) => items.splice(slot, 1) });
-  try {
-    const action = createDropItemsAction({ itemIds: [1511] });
-    const ctx = { player: { getInventory: () => inventory }, brain: { pacing: { dropsPerTick: [2, 2] } } };
-    assert.equal(action.update(ctx), "running");
-    assert.equal(items.length, 4);
-    action.update(ctx);
-    assert.equal(action.update(ctx), "success");
-    assert.equal(items.length, 0);
-  } finally {
-    BotServer.prototype.client = realClient;
-  }
+  const action = createDropItemsAction({ itemIds: [1511] });
+  const ctx = { player: { getInventory: () => inventory }, brain: { pacing: { dropsPerTick: [2, 2] } } };
+  assert.equal(action.update(ctx), "running");
+  assert.equal(items.length, 4);
+  action.update(ctx);
+  assert.equal(action.update(ctx), "success");
+  assert.equal(items.length, 0);
 });
 
 test("a walking bot stops while it types; a skilling bot keeps going", () => {
@@ -690,7 +656,7 @@ test("the Anthropic request caches the shared prompt, uses strict tools and the 
     },
   };
   const provider = new AnthropicProvider({ model: "claude-opus-5-5", client });
-  const tools = buildTools({ routineIds: ["oak_trees"] });
+  const tools = buildTools({ activityIds: ["oak_trees"], placeIds: [] });
   const result = await provider.generate({ system: "rules", prompt: "situation", tools });
   assert.deepEqual(result.calls, [{ name: "say", input: { text: "hi" } }]);
   assert.equal(result.usage.cacheRead, 900);

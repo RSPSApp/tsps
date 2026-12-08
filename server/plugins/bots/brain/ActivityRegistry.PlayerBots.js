@@ -4,25 +4,26 @@ const fs = require("fs");
 const path = require("path");
 const { Skill } = require("../../../src/main/typescript/elvarg/game/model/Skill");
 const { ItemIds } = require("../../../src/main/typescript/elvarg/util/IdEnums");
-const { createInteractObjectAction } = require("../scripts/skilling/InteractObject.PlayerBots");
-const { createDropItemsAction } = require("../scripts/skilling/DropItems.PlayerBots");
+const { createInteractObjectAction } = require("./actions/InteractObject.PlayerBots");
+const { createDropItemsAction } = require("./actions/DropItems.PlayerBots");
 const { createChooseAction } = require("./actions/Choose.PlayerBots");
 const { createIfAction } = require("./actions/If.PlayerBots");
 const { collectCodeDefinitions } = require("../runtime/CodeDefinitions.PlayerBots");
-const { createSellItemsAction } = require("../scripts/skilling/SellItems.PlayerBots");
-const { createEquipToolAction } = require("../scripts/skilling/EquipTool.PlayerBots");
-const { createBankAction } = require("../scripts/skilling/Bank.PlayerBots");
-const { readBotSites } = require("../../sdk/Sites.PlayerSdk");
+const { createSellItemsAction } = require("./actions/SellItems.PlayerBots");
+const { createEquipToolAction } = require("./actions/EquipTool.PlayerBots");
+const { createBankAction } = require("./actions/Bank.PlayerBots");
+const { readBotSites } = require("./Sites.PlayerBots");
 const { createOrElseAction } = require("./actions/OrElse.PlayerBots");
 const { createWalkToAction } = require("./actions/WalkTo.PlayerBots");
-const { createEnsureItemAction } = require("../scripts/skilling/EnsureItem.PlayerBots");
-const { createLightFireAction } = require("../scripts/skilling/LightFire.PlayerBots");
-const { createSmeltAction } = require("../scripts/skilling/Smelt.PlayerBots");
+const { createEnsureItemAction } = require("./actions/EnsureItem.PlayerBots");
+const { createLightFireAction } = require("./actions/LightFire.PlayerBots");
+const { createSmeltAction } = require("./actions/Smelt.PlayerBots");
 const { createTrainCombatAction } = require("./actions/TrainCombat.PlayerBots");
+const { createPvpCombatAction } = require("./actions/PvpCombat.PlayerBots");
 const { createWanderAction } = require("./actions/Wander.PlayerBots");
 const { createFollowOwnerAction } = require("./actions/FollowOwner.PlayerBots");
-const { createFishAction } = require("../scripts/skilling/Fish.PlayerBots");
-const { createCookAction } = require("../scripts/skilling/Cook.PlayerBots");
+const { createFishAction } = require("./actions/Fish.PlayerBots");
+const { createCookAction } = require("./actions/Cook.PlayerBots");
 const { createWaitAction } = require("./actions/Wait.PlayerBots");
 
 const DEFAULT_DEFINITIONS_PATH = path.join(
@@ -227,8 +228,8 @@ function createAction(spec, world) {
     }
     return createTrainCombatAction(spec, world);
   }
-  if (spec.type === "botScript") {
-    return createBotScriptStep(spec, world);
+  if (spec.type === "pvpCombat") {
+    return createPvpCombatAction(spec, world?.pvpController ?? null);
   }
   if (spec.type === "wander") {
     return createWanderAction(spec, world);
@@ -246,36 +247,6 @@ function createAction(spec, world) {
   throw new Error(`[bot activities] unknown action type '${spec.type}'`);
 }
 
-/**
- * A routine step that runs a bot script (plugins/bots/scripts, `defineBotScript`) through the
- * player SDK: `{ "type": "botScript", "script": "pvp_fighter", "params": { ... } }`. Without params
- * the bot's own script parameters are used. Scripts register after the routines compile, so the
- * script's action is made on the step's first update.
- */
-function createBotScriptStep(spec, world) {
-  if (typeof spec.script !== "string" || !spec.script) throw new Error("[bot activities] botScript needs a script id");
-  if (spec.params !== undefined && (!spec.params || typeof spec.params !== "object" || Array.isArray(spec.params))) {
-    throw new Error(`[bot activities] botScript ${spec.script}: params must be an object`);
-  }
-  let action = null;
-  const resolve = () => {
-    if (!action) {
-      if (typeof world?.scriptAction !== "function") throw new Error("[bot activities] botScript needs the player SDK");
-      action = world.scriptAction(spec.script, spec.params ?? null);
-    }
-    return action;
-  };
-  return {
-    id: spec.id ?? `script_${spec.script}`,
-    update: (ctx) => resolve().update(ctx),
-    madeProgress: (ctx) => resolve().madeProgress?.(ctx) ?? true,
-    stop: (ctx) => action?.stop?.(ctx),
-  };
-}
-
-// Scripts whose bots are PvP bots: spawned with a PvP profile, loadout and kit.
-const PVP_SCRIPTS = new Set(["pvp_fighter"]);
-
 function compileActivity(definition, templates, world, options = {}) {
   const template = definition.template ? templates[definition.template] : null;
   if (definition.template && !template) {
@@ -292,8 +263,7 @@ function compileActivity(definition, templates, world, options = {}) {
     mode: merged.mode ?? null,
     capacity: Number.isFinite(merged.capacity) ? Math.max(1, Math.floor(merged.capacity)) : 1,
     repeat: merged.repeat === true,
-    usesPvpEngine: (merged.actions ?? []).some(action =>
-      (action.type === "botScript" && PVP_SCRIPTS.has(action.script))),
+    usesPvpEngine: (merged.actions ?? []).some(action => action.type === "pvpCombat"),
     ephemeral: merged.ephemeral === true,
     manual: merged.manual === true,
     failureCooldownMs: Math.max(
@@ -419,7 +389,7 @@ function createBotActivityRegistry(options = {}) {
   // runtime site `<site>_<mode>_<tier>` whose bots only do that tier's activity for the mode.
   // A tier rolls every skill in its `skills` band and the combat stats into its `combat`
   // level band. PvP sites (with a `pvp` block) are hotspots, loaded by WildernessHotspotRegistry.
-  // The world config's pluginConfig "PlayerBots:sites" switches sites on or off (plugins/sdk/Sites.PlayerSdk.js).
+  // The world config's pluginConfig "PlayerBots:sites" switches sites on or off (Sites.PlayerBots.js).
   const sitesFile = readBotSites(options.sitesPath ?? DEFAULT_SITES_PATH);
   const tiers = Object.entries(raw.tiers ?? {});
   for (const [tierName, tier] of tiers) {

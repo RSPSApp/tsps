@@ -2,7 +2,7 @@
 // PvP engine (its port onto the player SDK, above all) can be held to what the bots did before.
 //
 // Each scenario runs in a fresh process (node tests/helpers/pvp-golden.cjs <scenario>): the whole
-// server with PlayerBots and no population of its own, PvP bots deployed on the pvp_fighter script
+// server with ScriptBots and no population of its own, PvP bots deployed on the pvp_fighter script
 // with their profile and loadout pinned, and a stand-in human for them to find (the engine seeks
 // real players only). Math.random is seeded and Date.now is a clock that moves 600 ms a tick, so a
 // scenario plays the same way every time. The process prints the scenario's trace as JSON: for
@@ -30,12 +30,13 @@ const HUMAN_STRONG = {
 /**
  * The scenarios: `bots` are deployed on pvp_fighter with these parameters, at `at`; `humans` stand
  * where they are put and fight back (`fights`: attack the nearest bot when not fighting). A human
- * stands where the Wilderness level lets the bot and it attack each other.
+ * stands where the Wilderness level lets the bot and it attack each other. Every tile is open and
+ * reachable from the others (3094,3660 is walled in: a bot there can never be reached).
  */
 const SCENARIOS = {
   edge_melee: {
-    seed: 11, ticks: 260,
-    bots: [{ at: [3094, 3660], params: { profile: "standard", loadout: "edge_main_melee", hotspot: "roaming" } }],
+    seed: 8, ticks: 260,
+    bots: [{ at: [3100, 3660], params: { profile: "standard", loadout: "edge_main_melee", hotspot: "roaming" } }],
     humans: [{ at: [3096, 3662], setup: HUMAN_MELEE, fights: true }],
   },
   deep_wild_nh: {
@@ -44,13 +45,13 @@ const SCENARIOS = {
     humans: [{ at: [3102, 3802], setup: HUMAN_STRONG, fights: true }],
   },
   outmatched_eats_and_runs: {
-    seed: 37, ticks: 360,
+    seed: 5, ticks: 360,
     bots: [{ at: [3100, 3800], params: { profile: "novice", loadout: "budget_pk", hotspot: "roaming" } }],
     humans: [{ at: [3102, 3802], setup: HUMAN_STRONG, fights: true }],
   },
   rusher_specs: {
     seed: 41, ticks: 200,
-    bots: [{ at: [3094, 3660], params: { profile: "veteran", loadout: "rusher", hotspot: "roaming" } }],
+    bots: [{ at: [3100, 3660], params: { profile: "veteran", loadout: "rusher", hotspot: "roaming" } }],
     humans: [{ at: [3096, 3662], setup: HUMAN_MELEE, fights: true }],
   },
   f2p_binder: {
@@ -61,9 +62,9 @@ const SCENARIOS = {
   // PvP-only bots with no human to fight pick each other: a fight, retreats and re-engagements.
   // The human looks on (bots far from players think less often), too strong to be attacked here.
   bots_fight_each_other: {
-    seed: 67, ticks: 360,
+    seed: 2, ticks: 360,
     bots: [
-      { at: [3094, 3660], params: { profile: "standard", loadout: "edge_venge_zerker", hotspot: "roaming" } },
+      { at: [3102, 3660], params: { profile: "standard", loadout: "edge_venge_zerker", hotspot: "roaming" } },
       { at: [3098, 3664], params: { profile: "veteran", loadout: "edge_ranged_melee", hotspot: "roaming" } },
     ],
     humans: [{ at: [3096, 3662], setup: HUMAN_STRONG, fights: false }],
@@ -96,8 +97,8 @@ async function play(name) {
   const { WeaponInterfaceManager } = req("dist/game/content/combat/WeaponInterfaceManager");
   const { AreaManager } = req("dist/game/model/areas/AreaManager");
   const { PrayerHandler } = req("dist/game/content/PrayerHandler");
-  const { planSetup, applySetup } = req("plugins/bots/runtime/AccountSetup.PlayerBots");
-  const Effects = req("plugins/bots/scripts/pvp/PvpEffects.PlayerBots");
+  const { planSetup, applySetup } = req("plugins/scriptbots/AccountSetup.ScriptBots");
+  const Effects = req("plugins/scriptbots/scripts/pvp/PvpEffects.ScriptBots");
 
   // The clock and the random numbers run from boot, so what the world draws at start-up (a
   // plugin's first event, a timer) is the same every time too.
@@ -184,9 +185,9 @@ async function play(name) {
     return { player, fights };
   });
 
-  const usernames = scenario.bots.map(({ at, params }) => {
-    const event = { action: "deploy", script: "pvp_fighter", params, count: 1, location: { x: at[0], y: at[1], z: at[2] ?? 0 }, source: "golden" };
-    PM.emitCustomEvent("bots:control", event);
+  const usernames = scenario.bots.map(({ at, params }, i) => {
+    const event = { action: "deploy", script: "pvp_fighter", params, count: 1, names: [`DevBot${i + 1}`], location: { x: at[0], y: at[1], z: at[2] ?? 0 }, source: "golden" };
+    PM.emitCustomEvent("script-bots:control", event);
     if (event.error) throw new Error(event.error);
     return event.result.spawned[0];
   });
@@ -199,7 +200,7 @@ async function play(name) {
     return player;
   });
 
-  const { pvpRuntime } = req("plugins/bots/scripts/pvp/PvpFight.PlayerBots");
+  const { pvpRuntime } = req("plugins/scriptbots/scripts/pvp/PvpFight.ScriptBots");
   const items = (container) => container.getItems()
     .map((item) => (item && item.getId() > 0 ? (item.getAmount() > 1 ? `${item.getId()}x${item.getAmount()}` : `${item.getId()}`) : ""))
     .join(",").replace(/,+$/, "");

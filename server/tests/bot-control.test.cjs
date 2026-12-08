@@ -1,13 +1,14 @@
+// The ScriptBots control surface (plugins/scriptbots/Control.ScriptBots.js): one set of actions
+// for every ScriptBots bot, from ::sbot, the agent MCP and Living World.
 // Run after `yarn build`: node --test tests/bot-control.test.cjs
-//
-// One control surface for every bot (plugins/bots/runtime/BotControl.PlayerBots.js): listing,
-// live script parameters, takeovers that hold the routine and give it back, holds, and the AI
-// mind's tools going through it.
+
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
-const { createBotControl, parseCommandParams } = require("../plugins/bots/runtime/BotControl.PlayerBots");
-const { validateCall, buildTools, MIND_BLOCKED_CALLS } = require("../plugins/bots/ai/Tools.PlayerBots");
+const Control = require("../plugins/scriptbots/Control.ScriptBots");
+const Host = require("../plugins/scriptbots/Host.ScriptBots");
+const { PARAMS_ATTRIBUTE } = require("../plugins/sdk/ScriptRuntime.PlayerSdk");
+const Scripts = require("../plugins/sdk/Script.PlayerSdk");
 const Runner = require("../plugins/sdk/Runner.PlayerSdk");
 const Sandbox = require("../plugins/sdk/Sandbox.PlayerSdk");
 
@@ -20,84 +21,89 @@ function fakeBot(username, attributes = new Map()) {
   };
 }
 
+const gatherScript = Scripts.defineBotScript({
+  id: "control_test_gather", name: "Gather", description: "test", style: "tick",
+  params: { target: { type: "string", default: "Tree" }, radius: { type: "number", default: 8 } },
+  tick() {},
+});
+
 function world() {
-  const params = { target: { type: "string", default: "Tree" }, radius: { type: "number", default: 8 } };
-  const script = {
-    id: "gather", params, paramsAttribute: "bot-scripts:params",
-    resolveParams: (given) => {
-      for (const key of Object.keys(given)) if (!params[key]) throw new Error(`no parameter '${key}'`);
-      return { target: "Tree", radius: 8, ...given };
-    },
-  };
-  const brainRegistry = { byId: new Map([["script_gather", { id: "script_gather", script }], ["roam", { id: "roam" }]]) };
-  const woodcutter = { player: fakeBot("woodcutter"), brain: { rootActivityId: "script_gather", paused: false }, behaviorPaused: false };
-  woodcutter.player.setAttribute("bot-scripts:params", { target: "Oak", radius: 8 });
-  const runtime = { entriesByUsername: new Map([["woodcutter", woodcutter]]) };
+  Host.host.entries.clear();
+  const player = fakeBot("woodcutter");
+  player.setAttribute(PARAMS_ATTRIBUTE, { target: "Oak", radius: 8 });
+  const woodcutter = { player, username: "woodcutter", script: gatherScript, state: {}, action: {}, source: "test", held: null, ready: true };
+  Host.host.entries.set("woodcutter", woodcutter);
   const emitted = [];
   const handlers = {};
-  const api = { core: {}, emitCustomEvent: (name, payload) => { emitted.push([name, payload]); handlers[name]?.(payload); } };
-  const control = createBotControl({ api, runtime, brainRegistry });
-  return { control, woodcutter, emitted, handlers };
+  const api = {
+    core: { PlayerRights: { ADMINISTRATOR: 2 } },
+    emitCustomEvent: (name, payload) => { emitted.push([name, payload]); handlers[name]?.(payload); },
+    onCustomEvent: (name, handler) => { handlers[name] = handler; },
+    registerCommand: () => {},
+  };
+  Control.registerControl(api);
+  const control = Control.actions;
+  const onRunStarted = handlers["sdk:run-started"];
+  return { control, onRunStarted, woodcutter, emitted, handlers };
 }
 
 test("list shows every bot with its script and parameters", () => {
   const { control } = world();
-  const [bot] = control.list();
+  const [bot] = control.list({});
   assert.equal(bot.username, "woodcutter");
-  assert.deepEqual(bot.script, { id: "gather", params: { target: "Oak", radius: 8 } });
-  assert.equal(bot.state, "running its routine");
+  assert.deepEqual(bot.script, { id: "control_test_gather", params: { target: "Oak", radius: 8 } });
+  assert.equal(bot.state, "running its script");
   assert.equal(control.list({ filter: "nobody" }).length, 0);
 });
 
 test("new parameters merge, are checked, and restart the script at once", () => {
   const { control, woodcutter, emitted } = world();
   control.params({ username: "woodcutter", params: { target: "Willow" } });
-  assert.deepEqual(woodcutter.player.getAttribute("bot-scripts:params"), { target: "Willow", radius: 8 });
+  assert.deepEqual(woodcutter.player.getAttribute(PARAMS_ATTRIBUTE), { target: "Willow", radius: 8 });
   assert.deepEqual(emitted.find(([name]) => name === "sdk:stop"), ["sdk:stop", { username: "woodcutter", kind: "restart", message: "New parameters" }]);
-  assert.throws(() => control.params({ username: "woodcutter", params: { nope: 1 } }), /no parameter/);
-  assert.throws(() => control.params({ username: "ghost", params: {} }), /No bot named ghost/);
+  assert.throws(() => control.params({ username: "woodcutter", params: { nope: 1 } }), /nope/);
+  assert.throws(() => control.params({ username: "ghost", params: {} }), /No ScriptBots bot named ghost/);
 });
 
-test("a takeover holds the routine while it runs and gives it back after", async () => {
-  const { control, woodcutter } = world();
+test("a takeover holds the script while it runs and gives it back after", async () => {
+  const { control, onRunStarted, woodcutter } = world();
   let finish;
   const execution = { id: 7, origin: "mcp", status: "running", stop() { this.status = "cancelled"; }, done: new Promise((resolve) => { finish = resolve; }) };
-  control.onRunStarted({ username: "woodcutter", execution, interject: false, then: "routine" });
-  assert.equal(woodcutter.behaviorPaused, true);
-  assert.equal(woodcutter.brain.paused, true);
-  assert.equal(woodcutter.takenOver, true);
-  assert.equal(control.list()[0].takeover.by, "mcp");
+  onRunStarted({ username: "woodcutter", execution, interject: false, then: "script" });
+  assert.ok(woodcutter.held);
+  assert.equal(control.list({})[0].takeover.by, "mcp");
   execution.status = "finished";
   finish();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(woodcutter.behaviorPaused, false, "the routine resumes when the run ends");
-  assert.equal(woodcutter.brain.paused, false);
-  assert.equal(control.list()[0].takeover, null);
+  assert.equal(woodcutter.held, null, "the script resumes when the run ends");
+  assert.equal(control.list({})[0].takeover, null);
 });
 
 test("then=hold keeps the bot still after the run, until release; interjections hold nothing", async () => {
-  const { control, woodcutter } = world();
-  control.onRunStarted({ username: "woodcutter", execution: { status: "running" }, interject: true });
-  assert.equal(woodcutter.behaviorPaused, false);
+  const { control, onRunStarted, woodcutter } = world();
+  onRunStarted({ username: "woodcutter", execution: { status: "running" }, interject: true });
+  assert.equal(woodcutter.held, null);
   let finish;
   const execution = { status: "running", stop() {}, done: new Promise((resolve) => { finish = resolve; }) };
-  control.onRunStarted({ username: "woodcutter", execution, interject: false, then: "hold" });
+  onRunStarted({ username: "woodcutter", execution, interject: false, then: "hold" });
   execution.status = "finished";
   finish();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(woodcutter.behaviorPaused, true, "held after the run");
+  assert.ok(woodcutter.held, "held after the run");
   control.release({ username: "woodcutter" });
-  assert.equal(woodcutter.behaviorPaused, false);
+  assert.equal(woodcutter.held, null);
 });
 
-test("a bot paused by an admin stays paused after a takeover", async () => {
-  const { control, woodcutter } = world();
-  woodcutter.behaviorPaused = true;
+test("release stops a takeover run; hold stops the script and keeps it still", () => {
+  const { control, onRunStarted, woodcutter, emitted } = world();
   const execution = { status: "running", stop() { this.status = "cancelled"; }, done: new Promise(() => {}) };
-  control.onRunStarted({ username: "woodcutter", execution, interject: false, then: "routine" });
+  onRunStarted({ username: "woodcutter", execution, interject: false, then: "script" });
   control.release({ username: "woodcutter" });
   assert.equal(execution.status, "cancelled", "release stops the takeover run");
-  assert.equal(woodcutter.behaviorPaused, true, "back to how the admin left it");
+  assert.equal(woodcutter.held, null);
+  control.hold({ username: "woodcutter" });
+  assert.equal(woodcutter.held.then, "hold");
+  assert.ok(emitted.some(([name, event]) => name === "sdk:stop" && event.message === "Held"));
 });
 
 test("run passes code to the SDK runner sandboxed, with who asked", () => {
@@ -111,29 +117,25 @@ test("run passes code to the SDK runner sandboxed, with who asked", () => {
   assert.throws(() => control.run({ username: "woodcutter" }), /Give code or a script/);
 });
 
-test("mind is answered by the AI plugin, or refused when there is none", () => {
+test("mind is answered by a mind provider, or refused when there is none", () => {
   const { control, handlers } = world();
   assert.throws(() => control.mind({ username: "woodcutter" }), /not available/);
-  handlers["bots:mind"] = (event) => { event.handled = true; };
-  handlers["bots:mind-status"] = (event) => { event.attached = true; event.summary = { doing: "gather" }; };
+  handlers["script-bots:mind"] = (event) => { event.handled = true; };
+  handlers["script-bots:mind-status"] = (event) => { event.attached = true; event.summary = { doing: "gather" }; };
   assert.deepEqual(control.mind({ username: "woodcutter" }).mind, { doing: "gather" });
 });
 
-test("chat command parameters: words or JSON, _ for spaces", () => {
-  assert.deepEqual(parseCommandParams("target Oak_tree radius 5"), { target: "Oak tree", radius: "5" });
-  assert.deepEqual(parseCommandParams('{"radius":3}'), { radius: 3 });
-  assert.throws(() => parseCommandParams("target"), /No value/);
+test("unknown actions are answered with the list of actions", () => {
+  world();
+  const event = { action: "explode" };
+  Control.answer(event);
+  assert.match(event.error, /No bot control action 'explode'; actions: list/);
 });
 
-test("a mind's tools: routines, parameters and code; trading stays on the guarded tools", () => {
-  const names = buildTools({ routineIds: ["script_gather"] }).map((tool) => tool.name);
-  for (const name of ["set_routine", "set_params", "execute_code", "interject", "stop_code", "trade_accept"]) assert.ok(names.includes(name), name);
-  assert.ok(!names.includes("start_activity"));
-  assert.deepEqual(validateCall({ name: "set_routine", input: { routine: "script_gather", params: '{"target":"Oak"}' } }, { routineIds: ["script_gather"] }).input.params, { target: "Oak" });
-  assert.match(validateCall({ name: "set_routine", input: { routine: "nope", params: "{}" } }, { routineIds: [] }).error, /unknown routine/);
-  assert.match(validateCall({ name: "set_params", input: { params: "[1]" } }).error, /JSON object/);
-  assert.match(validateCall({ name: "execute_code", input: { code: "x".repeat(5000) } }).error, /longer than/);
-  assert.ok(MIND_BLOCKED_CALLS.includes("acceptTrade") && MIND_BLOCKED_CALLS.includes("sendAcceptTrade"));
+test("chat command parameters: words or JSON, _ for spaces", () => {
+  assert.deepEqual(Control.parseCommandParams("target Oak_tree radius 5"), { target: "Oak tree", radius: "5" });
+  assert.deepEqual(Control.parseCommandParams('{"radius":3}'), { radius: 3 });
+  assert.throws(() => Control.parseCommandParams("target"), /No value/);
 });
 
 test("sandboxed code: player API only, no server, blocked calls refused, limits hold", { skip: !Sandbox.isAvailable() && "isolated-vm is not installed" }, async () => {

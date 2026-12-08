@@ -2,8 +2,9 @@
 
 const { AiBotTrade } = require("./Trade.PlayerBots");
 const { buildSituation } = require("./Prompt.PlayerBots");
-const { validateCall, MIND_BLOCKED_CALLS } = require("./Tools.PlayerBots");
+const { validateCall } = require("./Tools.PlayerBots");
 const { findPlayerNear, observe } = require("./Observer.PlayerBots");
+const { createFollowActivity, createTravelActivity } = require("./Activities.PlayerBots");
 
 /**
  * One AI bot. It collects what the bot hears and what happens to it, asks the model when
@@ -19,8 +20,8 @@ const MAX_EVENTS = 10;
 const STALE_REPLY_MS = 30000;
 // How long an idle bot waits for the model before the brain picks something itself.
 const IDLE_WAIT_MS = 25000;
-// How long a mind's code may run before it is stopped.
-const CODE_TIMEOUT_MS = 10 * 60000;
+// Places this close count as "here": no walk first.
+const ARRIVED_TILES = 12;
 // A bot answers private messages only from someone who messaged it this recently.
 const PRIVATE_REPLY_MS = 10 * 60000;
 // How long the brain stays held after each tick of a fight, so it resumes soon after.
@@ -29,22 +30,16 @@ const DEFEND_HOLD_MS = 1800;
 const DEFEND_RANGE_TILES = 15;
 // Decisions no player asked for. A bot no real player is near skips them: the brain plays
 // on and nobody misses a choice no one sees, so quiet worlds cost no model calls.
-const UNWATCHED_REASONS = new Set(["login", "idle", "checkIn", "code"]);
+const UNWATCHED_REASONS = new Set(["login", "idle", "checkIn"]);
 
 const ASKS = Object.freeze({
   reply: "Someone is talking to you or dealing with you. Answer them (say, or reply_private for a private message) and act if you want to.",
   chat: "Players are chatting near you. Join in only if you have something to add; staying quiet is fine.",
   trade: "There is a trade going on: decide what to do with it (trade_request, trade_offer, trade_accept or trade_decline), and say something if it helps.",
-  idle: "You aren't doing anything. Choose what to do next: set_routine, or execute_code for something no script does. Say something only if it fits.",
+  idle: "You aren't doing anything. Choose what to do next with start_activity, follow_player or hang_around. Say something only if it fits.",
   checkIn: "You've been at this a while. Keep going (make no call), or do something else.",
-  login: "You just logged in. Choose what to do (set_routine or execute_code). Say hi only if people you know are around.",
-  code: "Your code ended (see Recent events). Decide what's next: keep the routine, run more code, or choose another routine.",
+  login: "You just logged in. Choose what to do (start_activity, follow_player or hang_around). Say hi only if people you know are around.",
 });
-
-function describeRoutine(routine, params = {}) {
-  const shown = Object.entries(params ?? {}).map(([key, value]) => `${key}=${typeof value === "object" ? JSON.stringify(value) : value}`).join(", ");
-  return `${String(routine).replace(/^script_/, "")}${shown ? ` (${shown})` : ""}`;
-}
 
 class AiBotMind {
   /**
@@ -63,9 +58,7 @@ class AiBotMind {
     this.results = [];
     this.sayQueue = [];
     this.lastSpokeAt = 0;
-    // The code this mind started (a takeover run) and its interjections, watched for their end.
-    this.code = null;
-    this.interjections = new Set();
+    this.plan = null;
     this.idleSince = 0;
     this.doing = { label: "just logged in", since: Date.now() };
     this.nextCheckInAt = Date.now() + this.checkInDelay();
@@ -99,37 +92,6 @@ class AiBotMind {
     if (brain) brain.paused = paused;
   }
 
-  /** Asks BotControl (runtime/BotControl.PlayerBots) to act on this bot. */
-  control(request) {
-    const event = { ...request, username: this.name };
-    this.services.emitCustomEvent("bots:control", event);
-    return event;
-  }
-
-  /** Code that ended comes back as an event, and the model is asked what's next. */
-  watchCode() {
-    const ended = [];
-    if (this.code && this.code.status !== "running") {
-      ended.push(this.code);
-      this.code = null;
-    }
-    for (const run of this.interjections) {
-      if (run.status !== "running") {
-        ended.push(run);
-        this.interjections.delete(run);
-      }
-    }
-    for (const run of ended) {
-      const summary = run.summary();
-      const outcome = summary.status === "finished"
-        ? `returned ${JSON.stringify(summary.result ?? null).slice(0, 300)}`
-        : `${summary.status}${summary.error ? `: ${String(summary.error).split("\n")[0].slice(0, 200)}` : ""}`;
-      const logs = summary.logs.slice(-3).join(" | ").slice(0, 200);
-      this.addEvent(`Your ${run.kind === "interject" ? "interjection" : "code"} ${outcome}${logs ? ` (log: ${logs})` : ""}.`);
-      if (run.kind !== "interject") this.requestDecision("code");
-    }
-  }
-
   hear(line) {
     this.chat.push(line);
     if (this.chat.length > MAX_CHAT) this.chat.shift();
@@ -157,6 +119,13 @@ class AiBotMind {
 
   /** BotBrain.chooseNext: the planned activity, "wait" while the model decides, or null. */
   chooseNext(nowMs) {
+    if (this.plan) {
+      const { activity, home } = this.plan;
+      this.plan = null;
+      this.setHome(home);
+      this.doing = { label: activity.label ?? activity.id, since: nowMs };
+      return activity;
+    }
     if (!this.services.watched(this.bot)) {
       return null;
     }
@@ -186,7 +155,6 @@ class AiBotMind {
   tick(nowMs) {
     if (this.bot.isRegistered?.() !== true) return;
     this.trade.tick(nowMs);
-    this.watchCode();
     this.defend(nowMs);
     while (this.results.length > 0) {
       this.apply(this.results.shift(), nowMs);
@@ -214,7 +182,7 @@ class AiBotMind {
   }
 
   askFor(want) {
-    const order = ["reply", "trade", "code", "login", "idle", "checkIn", "chat"];
+    const order = ["reply", "trade", "login", "idle", "checkIn", "chat"];
     const reasons = new Set();
     for (const reason of want.reasons) {
       if (reason.startsWith("trade")) reasons.add("trade");
@@ -285,7 +253,7 @@ class AiBotMind {
 
   /** Runs one checked call. Returns why it couldn't, or null. */
   execute({ name, input }, want, nowMs) {
-    const { core, roster } = this.services;
+    const { core, registry, places, roster } = this.services;
     switch (name) {
       case "say":
         this.queueSay(input.text, want.from, nowMs);
@@ -301,42 +269,40 @@ class AiBotMind {
         if (event.sent) this.hear({ at: nowMs, from: `You to ${recipient.getUsername()}`, text: input.text, private: true });
         return event.sent ? null : `${input.player} can't get private messages from you`;
       }
-      case "set_routine": {
-        const answer = this.control({ action: "assign", script: undefined, routine: input.routine, params: input.params });
-        if (answer.error) return answer.error;
-        this.code = null;
-        this.idleSince = 0;
-        this.doing = { label: describeRoutine(input.routine, input.params), since: nowMs };
-        return null;
-      }
-      case "set_params": {
-        const answer = this.control({ action: "params", params: input.params });
-        if (answer.error) return answer.error;
-        this.doing = { label: describeRoutine(answer.result?.script ? `script_${answer.result.script.id}` : this.doing.label, answer.result?.script?.params ?? {}), since: this.doing.since };
-        return null;
-      }
-      case "execute_code":
-      case "interject": {
-        const interject = name === "interject";
-        const answer = this.control({
-          action: "run", code: input.code, sandbox: true, sandboxBlocked: MIND_BLOCKED_CALLS, origin: "mind",
-          interject, timeoutMs: interject ? 60000 : CODE_TIMEOUT_MS,
-        });
-        if (answer.error) return answer.error;
-        if (!interject) {
-          this.code = answer.result;
-          this.idleSince = 0;
-          this.doing = { label: "running your own code", since: nowMs };
+      case "start_activity": {
+        const activity = registry.byId.get(input.activity);
+        if (!activity) return `there's no ${input.activity}`;
+        if (!activity.requires.every((condition) => condition.check({ player: this.bot }))) {
+          return `your levels are too low for ${input.activity}`;
+        }
+        const here = this.bot.getLocation();
+        const place = input.place === "here" ? null : places.get(input.place);
+        const home = place ?? { x: here.getX(), y: here.getY(), z: here.getZ() };
+        if (place && (place.z ?? 0) === here.getZ() && Math.max(Math.abs(place.x - here.getX()), Math.abs(place.y - here.getY())) > ARRIVED_TILES) {
+          this.plan = { activity, home };
+          this.startRoot(createTravelActivity(place), `walking to ${place.name} to do ${activity.id}`, nowMs);
         } else {
-          this.interjections.add(answer.result);
+          this.setHome(home);
+          this.startRoot(activity, activity.id, nowMs);
         }
         return null;
       }
-      case "stop_code": {
-        if (!this.code) return "no code of yours is running";
-        const answer = this.control({ action: "release" });
-        this.code = null;
-        return answer.error ?? null;
+      case "follow_player": {
+        const target = findPlayerNear(core, this.bot, input.player);
+        if (!target) return `${input.player} isn't near you`;
+        const targetName = target.getUsername();
+        this.plan = null;
+        this.startRoot(createFollowActivity(targetName, (who) => core.World.getPlayerByName(who)), `following ${targetName}`, nowMs);
+        return null;
+      }
+      case "hang_around": {
+        const roam = registry.byId.get("roam");
+        if (!roam) return "you can't wander here";
+        const here = this.bot.getLocation();
+        this.plan = null;
+        this.setHome({ x: here.getX(), y: here.getY(), z: here.getZ() });
+        this.startRoot(roam, "hanging around", nowMs);
+        return null;
       }
       case "trade_request": {
         const target = findPlayerNear(core, this.bot, input.player);
@@ -350,16 +316,21 @@ class AiBotMind {
       case "trade_decline":
         return this.trade.decline();
       case "remember":
-        // A mind on a bot that isn't one of the roster's AI characters keeps its notes for this session.
-        if (!roster.remember(this.name, input.note)) {
-          this.profile.notes = [...(this.profile.notes ?? []), input.note].slice(-8);
-          return null;
-        }
+        roster.remember(this.name, input.note);
         this.profile = roster.get(this.name) ?? this.profile;
         return null;
       default:
         return `unknown action ${name}`;
     }
+  }
+
+  startRoot(activity, label, nowMs) {
+    const brain = this.brain();
+    if (!brain) return;
+    this.idleSince = 0;
+    this.doing = { label, since: nowMs };
+    if (!this.trade.open) brain.paused = false;
+    brain.replaceRoot(activity, nowMs);
   }
 
   /** Public chat goes out after a typing pause, and never faster than the chat cooldown. */

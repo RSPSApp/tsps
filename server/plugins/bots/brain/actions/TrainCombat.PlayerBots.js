@@ -1,10 +1,10 @@
 "use strict";
 
 const { playerState } = require("../ActionState.PlayerBots");
-const { nearestClusters, npcClustersFor } = require("../../../sdk/NpcClusters.PlayerSdk");
-const { canReachSpot } = require("../../../sdk/LongRoutes.PlayerSdk");
+const { nearestClusters, npcClustersFor } = require("../NpcClusterIndex.PlayerBots");
+const { canReachSpot } = require("../../behaviours/navigation/LongRoutes.PlayerBots");
 const { requestMovement, clearMovementRequest, peekMovementRequest, randomInRange } =
-  require("../../../sdk/Movement.PlayerSdk");
+  require("../../behaviours/navigation/Navigation.PlayerBots");
 
 const TARGET_RETRY_MS = 1800;
 const TARGET_SPREAD = 4;

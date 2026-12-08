@@ -78,8 +78,7 @@ function createLog(botApi) {
  */
 function heldByAdmin(runtime, bot) {
   const entry = [...(runtime?.entriesByUsername?.values?.() ?? [])].find((candidate) => candidate.player === bot);
-  // A takeover by BotControl (the mind's own code, an MCP run) pauses the routine but is no admin hold.
-  return entry?.manuallyControlled === true || (entry?.behaviorPaused === true && entry?.takenOver !== true);
+  return entry?.manuallyControlled === true || entry?.behaviorPaused === true;
 }
 
 /** Presence's logout of an AI bot (parking, idle): never one an administrator holds. */
@@ -126,9 +125,7 @@ function registerAiBots({ api, botApi, runtime, registry, world, resetMovementSt
   const core = api.core;
   const places = new Map(PLACES.map((place) => [place.id, place]));
   const catalog = buildCatalog(registry);
-  // Routines a mind may choose: the activities, wandering, and every bot script (filled in at
-  // startup, when the scripts have registered).
-  const toolContext = { routineIds: [...catalog.map((entry) => entry.id), "roam"] };
+  const toolContext = { activityIds: catalog.map((entry) => entry.id), placeIds: PLACES.map((place) => place.id) };
   const roster = new AiBotRoster();
   const minds = new Map();
   const services = {
@@ -138,8 +135,8 @@ function registerAiBots({ api, botApi, runtime, registry, world, resetMovementSt
     registry,
     places,
     catalog,
-    system: null,
-    tools: null,
+    system: buildSystemPrompt({ disclose: config.disclose === true, activities: catalog, places: PLACES }),
+    tools: buildTools(toolContext),
     toolContext,
     limiter: new AiBotCallLimiter(config.limits),
     router: null,
@@ -151,15 +148,6 @@ function registerAiBots({ api, botApi, runtime, registry, world, resetMovementSt
     emitCustomEvent: (name, payload) => api.emitCustomEvent(name, payload),
   };
   services.router = new AiBotChatRouter({ core, config, minds });
-  function buildPromptAndTools() {
-    const event = {};
-    api.emitCustomEvent("sdk:scripts", event);
-    const scripts = (event.scripts ?? []).filter((script) => registry.byId.has(`script_${script.id}`));
-    toolContext.routineIds = [...new Set([...catalog.map((entry) => entry.id), "roam", ...scripts.map((script) => `script_${script.id}`)])];
-    services.system = buildSystemPrompt({ disclose: config.disclose === true, activities: catalog, places: PLACES, scripts });
-    services.tools = buildTools(toolContext);
-  }
-  buildPromptAndTools();
   const tiers = JSON.parse(fs.readFileSync(ACTIVITIES_FILE, "utf8")).tiers ?? {};
 
   function nameTaken(name) {
@@ -323,58 +311,6 @@ function registerAiBots({ api, botApi, runtime, registry, world, resetMovementSt
     }
   }
 
-  // A mind for any bot (bots:control "mind", from the MCP or ::bots): the bot keeps its routine
-  // and its gear; the mind chats, chooses routines and writes code for it from now on.
-  const attachedTrading = new Map();
-  function onMind(event) {
-    event.handled = true;
-    const bot = core.World.getPlayerByName(event.username);
-    if (!bot?.isPlayerBot?.()) {
-      event.error = `${event.username} is not an online bot`;
-      return;
-    }
-    const key = bot.getUsername().toLowerCase();
-    if (event.attach === false) {
-      const mind = minds.get(key);
-      if (!mind) return;
-      minds.delete(key);
-      if (attachedTrading.has(key)) {
-        bot.getTradingInteraction = attachedTrading.get(key);
-        attachedTrading.delete(key);
-      }
-      if (mind.code?.status === "running") mind.control({ action: "release" });
-      log("ai_bot_mind_detached", { name: bot.getUsername() });
-      return;
-    }
-    if (minds.has(key)) return;
-    const profile = roster.get(bot.getUsername()) ?? {
-      name: bot.getUsername(),
-      persona: typeof event.persona === "string" && event.persona.trim() ? event.persona.trim().slice(0, 400) : rollPersona(),
-      notes: [],
-      attached: true,
-    };
-    const provider = providerFor(providers, profile, minds.size);
-    const mind = new AiBotMind({ bot, profile, provider, services });
-    attachedTrading.set(key, bot.getTradingInteraction);
-    bot.getTradingInteraction = () => mind.trade.interaction;
-    minds.set(key, mind);
-    const entry = runtime.entriesByUsername.get(bot.getUsername());
-    const routine = entry?.brain?.rootActivityId ?? entry?.adminDeployedActivityId ?? "its routine";
-    mind.doing = { label: String(routine).replace(/^script_/, ""), since: Date.now() };
-    mind.addEvent(`You took over this character. It was doing ${mind.doing.label}.`);
-    mind.requestDecision("login", { delayMs: 1000 });
-    log("ai_bot_mind_attached", { name: bot.getUsername(), provider: provider.name, model: provider.model });
-  }
-
-  function onMindStatus(event) {
-    const mind = minds.get(String(event.username).toLowerCase());
-    if (!mind) return;
-    event.attached = true;
-    event.summary = { doing: mind.describeDoing(Date.now()), provider: `${mind.provider.name}:${mind.provider.model}`, code: mind.code?.summary?.().status ?? null };
-  }
-
-  api.onCustomEvent("bots:mind", onMind);
-  api.onCustomEvent("bots:mind-status", onMindStatus);
   api.onSocialPacket(onSocialPacket);
   api.onCustomEvent("friends:private-message", onPrivateMessage);
   api.onTradeCompleted(onTradeCompleted);
@@ -383,7 +319,6 @@ function registerAiBots({ api, botApi, runtime, registry, world, resetMovementSt
   api.onServerShutdown(onShutdown);
   api.registerCommand("aibots", listAiBots, core.PlayerRights.OWNER, "List the AI bots and what they're doing");
   api.onServerStartup(() => {
-    buildPromptAndTools();
     core.TaskManager.submit(new AiBotTick());
     setTimeout(() => presence.start(), SPAWN_DELAY_MS);
   });

@@ -11,7 +11,6 @@
 // Tiles are plain `{ x, y, z }`.
 
 const { canAttackByWildernessLevel } = require("../areas/Wilderness.plugin");
-const { readBotSites } = require("./Sites.PlayerSdk");
 const {
   gameData, combatSpellObject, combatSpellNameOf, weaponInterfaceName, spellbookName, specialRecord, styleName,
 } = require("./Data.PlayerSdk");
@@ -19,7 +18,7 @@ const {
 const navigation = () => require("./Movement.PlayerSdk");
 
 /** The player attribute naming the player a recruited bot follows and fights for. */
-const ATTR_BOT_OWNER = "bot-recruit-owner-username";
+const ATTR_BOT_OWNER = "script-bots:owner-username";
 /** The player attribute naming the clan chat channel the player is in. */
 const ATTR_CLAN_CHANNEL = "clan-chat:channel";
 /** The player attribute holding the PvP kit (preset) the player last loaded. */
@@ -322,6 +321,18 @@ class BotServer {
     return out;
   }
 
+  /** Every connected, logged-in player who is not a bot, anywhere in the world. */
+  realPlayers() {
+    const { World } = this.core;
+    const out = [];
+    World.getPlayers().forEach((candidate) => {
+      if (!candidate || candidate.isPlayerBot?.() === true) return;
+      if (!World.isPlayerSessionConnected(candidate) || !candidate.isRegistered?.()) return;
+      out.push(BotServer.handleOf(candidate));
+    });
+    return out;
+  }
+
   /** Whether the player is teleporting. */
   teleporting(handle) {
     return BotServer.playerOf(handle)?.isTeleportingReturn?.() === true;
@@ -426,6 +437,11 @@ class BotServer {
   /** A skill's current (boosted or drained) level: any player's, which a client cannot see. */
   level(handle, skill) {
     return Number(BotServer.playerOf(handle)?.getSkillManager?.()?.getCurrentLevel?.(skillOf(this.core, skill)) ?? 0);
+  }
+
+  /** A skill's experience. */
+  experience(handle, skill) {
+    return Number(BotServer.playerOf(handle)?.getSkillManager?.()?.getExperience?.(skillOf(this.core, skill)) ?? 0);
   }
 
   /** A skill's base level. */
@@ -964,8 +980,8 @@ class BotServer {
 
   /** Writes a line to the server log, as the PlayerBots plugin logs. */
   log(message, extra) {
-    if (extra && Object.keys(extra).length > 0) console.log(`[plugin:PlayerBots] ${message}`, extra);
-    else console.log(`[plugin:PlayerBots] ${message}`);
+    if (extra && Object.keys(extra).length > 0) console.log(`[bot] ${message}`, extra);
+    else console.log(`[bot] ${message}`);
   }
 
   /** A value of the server's plugin config (world.json "pluginConfig"). */
@@ -1000,6 +1016,19 @@ class BotServer {
       regionRadius, z: z ?? loc.getZ(), privateArea: ownArea ? player.getPrivateArea?.() ?? null : null,
     }) ?? [];
     return found.map(objectRecord).filter(Boolean);
+  }
+
+  /**
+   * An object of this id the straight line from the bot to `to` ({ x, y, z? }) passes, within
+   * `margin` tiles (a ditch, a gate on the way): `{ id, x, y, z, face }` or null.
+   */
+  objectOnRoute(handle, to, objectId, margin = 1) {
+    const player = BotServer.playerOf(handle);
+    const from = player?.getLocation?.();
+    if (!from) return null;
+    const object = botWorld().objectSearch?.findObjectOnRoute?.(player, from, { x: to.x, y: to.y, z: to.z ?? from.getZ() }, objectId, margin);
+    const record = objectRecord(object);
+    return record ? { ...record, face: object.getFace?.() ?? 0 } : null;
   }
 
   /** The nearest indexed object of these ids anywhere (far regions too), `accept(id, x, y, z)` filtering: `{ x, y, z }` or null. */
@@ -1213,6 +1242,19 @@ class BotServer {
     return amount;
   }
 
+  /** Everything in the bank, every tab: `[{ id, amount }]`, one entry per item. */
+  bankItems(handle) {
+    const player = BotServer.playerOf(handle);
+    const amounts = new Map();
+    for (let tab = 0; tab < this.core.Bank.TOTAL_BANK_TABS; tab++) {
+      for (const item of player?.getBank?.(tab)?.getItems?.() ?? []) {
+        const id = item?.getId?.() ?? -1;
+        if (id > 0 && item.getAmount() > 0) amounts.set(id, (amounts.get(id) ?? 0) + item.getAmount());
+      }
+    }
+    return [...amounts].map(([id, amount]) => ({ id, amount }));
+  }
+
   /** Bot-only account setup: puts a tool (an axe, a tinderbox, bait) in the inventory. Tools only, never resources. */
   provide(handle, itemId, amount = 1) {
     const inventory = BotServer.playerOf(handle)?.getInventory?.();
@@ -1252,15 +1294,6 @@ class BotServer {
   /** Whether the tile is members-only land on this world (a free world's land outside its f2p zones). */
   membersArea(x, y) {
     return this.core.WorldDefinition.isMembersArea(x, y);
-  }
-
-  /**
-   * The world's bot population config: data/definitions/bot-sites.json with the world config's
-   * "PlayerBots:sites" overrides (plugins/sdk/Sites.PlayerSdk.js). Read fresh on each call, so
-   * read it once and keep it.
-   */
-  botSites() {
-    return readBotSites(path.join(DEFINITIONS, "bot-sites.json"));
   }
 
   /** Whether two players' combat levels are within the Wilderness level's range of each other. */

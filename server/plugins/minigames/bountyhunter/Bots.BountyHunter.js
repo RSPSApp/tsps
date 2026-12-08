@@ -16,14 +16,13 @@
  */
 
 const { getActiveBotRuntime } = require("../../bots/runtime/RuntimeRegistry.PlayerBots");
-const { BotServer } = require("../../sdk/Server.PlayerSdk");
 const { startActivity } = require("../../bots/brain/BrainActivities.PlayerBots");
-const { setModePvp } = require("../../bots/scripts/BotState.PlayerBots");
-const { clearMovementRequest, queueRouteAndFlagAppearance } = require("../../sdk/Movement.PlayerSdk");
-const { getPvpProfile } = require("../../bots/scripts/pvp/PvpProfileRegistry.PlayerBots");
-const { applyGeneratedPvpLoadout } = require("../../bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots");
-const { buildRoamingPvpMetadata } = require("../../bots/scripts/pvp/PvpAssignment.PlayerBots");
-const { buildStyle, pickTierChoice, tierCombatLevel, TIER_PROFILE_IDS } = require("../../bots/scripts/pvp/PvpTierLoadouts.PlayerBots");
+const { setModePvp } = require("../../bots/behaviours/state/State.PlayerBots");
+const { clearMovementRequest, queueRouteAndFlagAppearance } = require("../../bots/behaviours/navigation/Navigation.PlayerBots");
+const { getPvpProfile } = require("../../bots/behaviours/pvp/PvpProfileRegistry.PlayerBots");
+const { applyGeneratedPvpLoadout } = require("../../bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots");
+const { buildRoamingPvpMetadata } = require("../../bots/behaviours/pvp/PvpAssignment.PlayerBots");
+const { initPvpTierLoadouts, buildStyle, pickTierChoice, tierCombatLevel, TIER_PROFILE_IDS } = require("../../bots/behaviours/pvp/PvpTierLoadouts.PlayerBots");
 const { isFoodItem } = require("../../items/Food.plugin");
 const Entry = require("./Entry.BountyHunter");
 const Coffer = require("./Coffer.BountyHunter");
@@ -239,7 +238,7 @@ function hunt(bot, nowMs) {
     if (bot.getMovementQueue().size() === 0) wander(bot);
     return;
   }
-  if (state.pvp.targetPlayer !== BotServer.handleOf(quarry)) {
+  if (state.pvp.targetPlayer !== quarry) {
     const hold = bh.targetOf(bot) === quarry ? TARGET_HOLD_MS : ROGUE_HOLD_MS;
     setModePvp(bot, state, quarry, nowMs, hold, getActiveBotRuntime().behaviorMode, { allowInCombatTransition: true });
   }
@@ -358,6 +357,7 @@ function startTask() {
 module.exports = function attachBots(pluginApi, state) {
   api = pluginApi;
   core = pluginApi.core;
+  initPvpTierLoadouts(pluginApi);
   bh = state;
   api.onCustomEvent("bounty-hunter:entered-lobby", populate);
   api.onCustomEvent("bounty-hunter:target-assigned", huntTarget);

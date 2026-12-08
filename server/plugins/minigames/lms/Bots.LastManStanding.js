@@ -8,7 +8,6 @@
  * - they never retreat or teleport out, and log out once their game is over for them.
  */
 const Common = require("./Common.LastManStanding");
-const { BotServer } = require("../../sdk/Server.PlayerSdk");
 const Match = require("./Match.LastManStanding");
 const Lobby = require("./Lobby.LastManStanding");
 const Fog = require("./Fog.LastManStanding");
@@ -16,7 +15,7 @@ const Loot = require("./Loot.LastManStanding");
 const Stash = require("./Stash.LastManStanding");
 const { getActiveBotRuntime } = require("../../bots/runtime/RuntimeRegistry.PlayerBots");
 const { startActivity } = require("../../bots/brain/BrainActivities.PlayerBots");
-const { setModePvp } = require("../../bots/scripts/BotState.PlayerBots");
+const { setModePvp } = require("../../bots/behaviours/state/State.PlayerBots");
 
 const SEED_BOTS_CONFIG = "LastManStanding:seedBots";
 const BOT_ATTRIBUTE = "last-man-standing:bot";
@@ -153,7 +152,7 @@ function act(game, bot, nowMs) {
     }
     return;
   }
-  if (state.pvp.targetPlayer !== BotServer.handleOf(quarry)) {
+  if (state.pvp.targetPlayer !== quarry) {
     setModePvp(bot, state, quarry, nowMs, HOLD_MS, getActiveBotRuntime().behaviorMode, { allowInCombatTransition: true });
   }
   if (distance(bot, quarry) > ENGAGE_DISTANCE) walkToward(bot, quarry.getLocation().getX(), quarry.getLocation().getY(), CHASE_STEP);

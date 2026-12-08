@@ -5,17 +5,16 @@ const { BotActions } = require("./BotActions.PlayerSdk");
 const ClientView = require("./ClientView.PlayerSdk");
 const Runner = require("./Runner.PlayerSdk");
 const Scripts = require("./Script.PlayerSdk");
-const { startScript, scriptRoutine, scriptAction } = require("./ScriptRuntime.PlayerSdk");
+const { startScript, scriptAction } = require("./ScriptRuntime.PlayerSdk");
 const ServerFacts = require("./Server.PlayerSdk");
 const { bindCoreApi } = require("./Core.PlayerSdk");
-const { startObjectIndex } = require("./ObjectIndex.PlayerSdk");
 
 // The player SDK (docs/player-sdk.md): `sdk` (BotSDK) reads what one player's client shows and
 // sends the clicks a client sends; `bot` (BotActions) builds whole actions from them. The agent
 // MCP, bot scripts and AI bots all drive players through it. Other plugins ask for a pair with
 // the `sdk:create` custom event: `{ username, execution? }` in, `{ sdk, bot }` filled in. Runs go
 // through `sdk:run` (Runner.start's options in, `execution` filled in), `sdk:status` and `sdk:stop`.
-// Bot scripts (Script.PlayerSdk) are collected from `bots:collect-scripts`, listed by
+// Bot scripts (Script.PlayerSdk) are collected from `sdk:collect-scripts`, listed by
 // `sdk:scripts`, started by `sdk:run-script` and offered to the bots runtime as routines.
 
 let pluginApi = null;
@@ -105,10 +104,6 @@ function answerScriptAction(event) {
   event.action = scriptAction(script, createSdk, { params: event.params ?? null });
 }
 
-function offerScriptRoutines(registry) {
-  for (const script of scripts().values()) registry.registerRoutine(scriptRoutine(script, createSdk));
-}
-
 function forgetPlayer({ player }) {
   Runner.forget(player.getUsername());
 }
@@ -119,8 +114,6 @@ module.exports = {
   createSdk,
   register(api) {
     bindApi(api);
-    // The bots' world map of trees, rocks, booths and the ditch (sdk.server's object search).
-    startObjectIndex(api);
     api.onCustomEvent("sdk:create", answerCreate);
     api.onCustomEvent("sdk:run", answerRun);
     api.onCustomEvent("sdk:status", answerStatus);
@@ -128,7 +121,6 @@ module.exports = {
     api.onCustomEvent("sdk:scripts", answerScripts);
     api.onCustomEvent("sdk:run-script", answerRunScript);
     api.onCustomEvent("sdk:script-action", answerScriptAction);
-    api.onCustomEvent("bots:collect-definitions", offerScriptRoutines);
     api.onPlayerLogout(forgetPlayer);
   },
 };

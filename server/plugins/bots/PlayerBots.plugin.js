@@ -1,29 +1,23 @@
-const { registerBotControl } = require("./runtime/BotControl.PlayerBots");
 const path = require("path");
+const { initPvpTierLoadouts } = require("./behaviours/pvp/PvpTierLoadouts.PlayerBots");
 const { GameConstants } = require("../../src/main/typescript/elvarg/game/GameConstants");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const { ObjectIds } = require("../../src/main/typescript/elvarg/util/IdEnums");
 const {
   resetMovementState,
   initPlayerBotStateCoreAccess,
-} = require("./scripts/BotState.PlayerBots");
+} = require("./behaviours/state/State.PlayerBots");
 const { registerBotCommands } = require("./runtime/RegisterBotCommands.PlayerBots");
 const { registerBotsInterface } = require("./interface/Bots.PlayerBots");
 const { registerBotEvents } = require("./runtime/RegisterBotEvents.PlayerBots");
-const { startPvpWorld } = require("./scripts/pvp/PvpRuntime.PlayerBots");
-const { worldServer } = require("../sdk/Server.PlayerSdk");
-
-/** The PvP engine's kill reactions and chatter, on the world's sdk.server, once the server is up. */
-function startPvpEngineEvents() {
-  startPvpWorld(worldServer());
-}
+const { registerPvpChatter } = require("./behaviours/pvp/PvpChatter.PlayerBots");
 const { createBotPluginLogging } = require("./runtime/PluginLogging.PlayerBots");
 const { bootPlayerBotsRuntime } = require("./runtime/PluginBoot.PlayerBots");
 const { STARTUP_ROUTINES_KEY, registerStartupRoutines } = require("./runtime/StartupRoutines.PlayerBots");
 const { createBotBenchmark } = require("./runtime/Benchmark.PlayerBots");
 const { startBotSites } = require("./brain/SiteSpawner.PlayerBots");
 const { setActiveBotRuntime } = require("./runtime/RuntimeRegistry.PlayerBots");
-const { PVP_BOT_SETTINGS } = require("./scripts/pvp/WildernessHotspotRegistry.PlayerBots");
+const { PVP_BOT_SETTINGS } = require("./behaviours/pvp/WildernessHotspotRegistry.PlayerBots");
 const {
   registerBotStatusInteractions,
 } = require("./runtime/RegisterBotStatusInteractions.PlayerBots");
@@ -33,7 +27,7 @@ const { AI_BOT_ATTRIBUTE } = require("./ai/Config.PlayerBots");
 const {
   RETREAT_TELEPORT_CHANCE_CONFIG,
   DEFAULT_RETREAT_TELEPORT_CHANCE,
-} = require("./scripts/pvp/PvpDefensiveActionNode.PlayerBots");
+} = require("./behaviours/nodes/pvp/PvpDefensiveActionNode.PlayerBots");
 
 const BOT_BEHAVIOR_MODE = Object.freeze({
   ROAMING: "roaming",
@@ -65,6 +59,9 @@ const BOT_CONFIG = Object.freeze({
   wildernessActiveRegionBotsByRegion: PVP_BOT_SETTINGS.activeRegionBotsByRegion,
   wildernessActiveRegionInset: PVP_BOT_SETTINGS.activeRegionInset,
   botWalkRadius: 10,
+  // Tracked seed, read only; a rebuild is written to the untracked runtime file under data/saves.
+  objectIndexSeedPath: path.join(__dirname, "data", "object-index.json"),
+  objectIndexCachePath: path.join(__dirname, "..", "..", "data", "saves", "bot-object-index.json"),
   // Run the scheduler every game tick; near-player throttling is handled by
   // LOD/budget logic so PvP bots do not move in visible waves.
   botDecisionTicks: 1,
@@ -221,8 +218,6 @@ function registerDuelBotAcceptance(api) {
 
 module.exports = {
   name: "PlayerBots",
-  // The player SDK (movement, the object index, sdk.server) must be up before the bots.
-  dependsOn: ["PlayerSdk"],
   description: "Populates the world with player bots: PvP-loadout fighters and optional AI chat bots, with admin commands to manage them.",
   config: {
     "PlayerBots:allowedActivities": {
@@ -252,7 +247,8 @@ module.exports = {
     },
   },
   register(api) {
-    api.onServerStartup(startPvpEngineEvents);
+    registerPvpChatter(api);
+    initPvpTierLoadouts(api);
     registerDuelBotAcceptance(api);
     initPlayerBotStateCoreAccess(api);
     const { botApi, recentBotLogsByUsername } = createBotPluginLogging({
@@ -318,9 +314,6 @@ module.exports = {
 
     registerBotsInterface({ api, runtime: boot.runtime, brainRegistry: boot.brainRegistry });
 
-    // Every bot, however deployed, is listed, re-tasked and taken over through one place.
-    registerBotControl({ api, runtime: boot.runtime, brainRegistry: boot.brainRegistry });
-
     registerAiBots({
       api,
       botApi,
@@ -338,6 +331,8 @@ module.exports = {
       playerPersistence: GameConstants.PLAYER_PERSISTENCE,
       npcAggroBlockedModes: BOT_CONFIG.npcAggroBlockedModes,
       playerAttackFleeChance: BOT_CONFIG.playerAttackFleeChance,
+      avengeOpponentPolicy: boot.avengeOpponentPolicy,
+      pvpJumpOnKillPolicy: boot.pvpJumpOnKillPolicy,
     });
 
     api.onSpellRuneBypass((event) => {

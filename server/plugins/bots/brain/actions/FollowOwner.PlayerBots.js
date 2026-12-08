@@ -1,7 +1,6 @@
 "use strict";
 
 const { GameConstants } = require("../../../../src/main/typescript/elvarg/game/GameConstants");
-const { BotServer } = require("../../../sdk/Server.PlayerSdk");
 const { Misc } = require("../../../../src/main/typescript/elvarg/util/Misc");
 const {
   FriendsChatManager,
@@ -9,14 +8,14 @@ const {
 } = require("../../../interface/FriendsChatManager");
 const {
   resolveAlternativeLoadoutId,
-} = require("../../scripts/pvp/PvpAssignment.PlayerBots");
+} = require("../../behaviours/pvp/PvpAssignment.PlayerBots");
 const {
   applyGeneratedPvpLoadout,
-} = require("../../scripts/pvp/PvpLoadoutPolicy.PlayerBots");
+} = require("../../behaviours/policies/PvpLoadoutPolicy.PlayerBots");
 const { startBrainRoam, startReactivePvp } = require("../BrainActivities.PlayerBots");
 const { playerState } = require("../ActionState.PlayerBots");
-const { isTeleblocked } = require("../../scripts/BotState.PlayerBots");
-const { queueRouteAndFlagAppearance } = require("../../../sdk/Movement.PlayerSdk");
+const { isTeleblocked } = require("../../behaviours/state/State.PlayerBots");
+const { queueRouteAndFlagAppearance } = require("../../behaviours/navigation/Navigation.PlayerBots");
 const {
   ATTR_RECRUIT_OWNER_USERNAME,
   ATTR_RECRUIT_RETURN_AFTER_DEATH_AT,
@@ -236,7 +235,7 @@ function createFollowOwnerAction(spec, world) {
         }
         if (state.pvp) {
           state.pvp.targetUsername = assistTarget.getUsername?.() ?? null;
-          state.pvp.targetPlayer = BotServer.handleOf(assistTarget);
+          state.pvp.targetPlayer = assistTarget;
           state.pvp.endsAt = Math.max(
             Number(state.pvp.endsAt ?? 0),
             nowMs + ASSIST_DURATION_MS

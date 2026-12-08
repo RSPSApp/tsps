@@ -115,6 +115,8 @@ function build(core) {
     slots: Object.freeze(slots),
     /** Item ids by their identifier name (SHARK, SARADOMIN_BREW_4_...). */
     items: ItemIdentifiers,
+    /** Map object ids by their identifier name (WILDERNESS_DITCH, ...), from the cache dump. */
+    objects: core.ObjectIdentifiers,
     /**
      * The combat level of a stat line `[attack, defence, strength, hitpoints, ranged, prayer, magic]`,
      * by the game's formula.

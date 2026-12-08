@@ -9,7 +9,7 @@ const { test } = require('node:test');
 require('../dist/Server').Server.installProductionPathResolver();
 
 test('a player:defeated event runs the kill reactions and marks a bot killer to restock', (t) => {
-  const { createPvpRuntime, startPvpWorld } = require('../plugins/bots/scripts/pvp/PvpRuntime.PlayerBots');
+  const { createPvpRuntime, startPvpWorld } = require('../plugins/scriptbots/scripts/pvp/PvpRuntime.ScriptBots');
   const killerState = { pvp: {} };
   const runtime = createPvpRuntime({
     statesByName: new Map([['killer', killerState]]),

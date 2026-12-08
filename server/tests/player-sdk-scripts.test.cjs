@@ -3,11 +3,9 @@ const { test } = require('node:test');
 
 const Scripts = require('../plugins/sdk/Script.PlayerSdk');
 const Runner = require('../plugins/sdk/Runner.PlayerSdk');
-const { scriptRoutine, scriptAction, PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require('../plugins/sdk/ScriptRuntime.PlayerSdk');
-const { validateRoutineOverrides } = require('../plugins/bots/runtime/DeploymentOverrides.PlayerBots');
-const { parseSetupOverride, overrideValue } = require('../plugins/bots/interface/RoutineSetup.PlayerBots');
-const gather = require('../plugins/bots/scripts/GatherScript.plugin.js').script;
-const walkTo = require('../plugins/bots/scripts/WalkToScript.plugin.js').script;
+const { scriptAction, PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require('../plugins/sdk/ScriptRuntime.PlayerSdk');
+const gather = require('../plugins/scriptbots/scripts/GatherScript.plugin.js').script;
+const walkTo = require('../plugins/scriptbots/scripts/WalkToScript.plugin.js').script;
 
 // A clock-free stand-in for the SDK: waits resolve at once and checkpoints honour the execution.
 function fakeSdk(execution, tick = { now: 0 }) {
@@ -101,20 +99,6 @@ test('runner: code errors are reported with their message', async () => {
   const summary = await run.done;
   assert.equal(summary.status, 'failed');
   assert.match(summary.error, /boom/);
-});
-
-test('a script routine checks parameters in ::bots setup and deployment', () => {
-  const script = Scripts.defineBotScript(gather);
-  const routine = scriptRoutine(script, createSdk);
-  assert.equal(routine.id, 'script_gather');
-  assert.ok(routine.deploymentOverrides.includes('params'));
-  const activity = { ...routine, codeDefined: true };
-  const overrides = parseSetupOverride('params', 'target Oak', activity, {}, null, null);
-  assert.deepEqual(overrides, { params: { target: 'Oak' } });
-  assert.equal(overrideValue('params', overrides, activity), 'target=Oak');
-  assert.doesNotThrow(() => validateRoutineOverrides(activity, overrides));
-  assert.throws(() => parseSetupOverride('params', 'radius 99', activity, {}, null, null), /at most 30/);
-  assert.throws(() => validateRoutineOverrides({ deploymentOverrides: ['params'] }, { params: {} }), /no script parameters/);
 });
 
 test('the routine action starts the script with the bot\'s parameters and backs off after a failure', async () => {

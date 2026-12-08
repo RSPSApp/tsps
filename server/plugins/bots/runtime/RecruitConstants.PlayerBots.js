@@ -1,7 +1,6 @@
 "use strict";
 
-// The SDK reads the owner too (sdk.server.owner), so the name is the SDK's.
-const { ATTR_BOT_OWNER: ATTR_RECRUIT_OWNER_USERNAME } = require("../../sdk/Server.PlayerSdk");
+const ATTR_RECRUIT_OWNER_USERNAME = "bot-recruit-owner-username";
 const ATTR_RECRUIT_RETURN_AFTER_DEATH_AT = "bot-recruit-return-after-death-at";
 const ATTR_BOT_PVP_PROFILE_ID = "bot-pvp-profile-id";
 const ATTR_RECRUIT_OWNER_MISSING_SINCE = "bot-recruit-owner-missing-since";

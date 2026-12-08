@@ -1,7 +1,7 @@
 "use strict";
 
 const { playerState } = require("../ActionState.PlayerBots");
-const { clearMovementRequest } = require("../../../sdk/Movement.PlayerSdk");
+const { clearMovementRequest } = require("../../behaviours/navigation/Navigation.PlayerBots");
 
 /**
  * Weighted choice between short action lists, re-rolled every time the action

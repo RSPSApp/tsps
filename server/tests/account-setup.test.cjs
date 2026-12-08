@@ -1,11 +1,11 @@
 // Run after `yarn build`: node --test tests/account-setup.test.cjs
 //
-// One account format for every bot (plugins/bots/runtime/AccountSetup.PlayerBots.js): checked
+// One account format for every bot (plugins/scriptbots/AccountSetup.ScriptBots.js): checked
 // whole before anything changes, then applied to a player in a real headless world.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
-const { planSetup, applySetup, describeSetup } = require("../plugins/bots/runtime/AccountSetup.PlayerBots");
+const { planSetup, applySetup, describeSetup } = require("../plugins/scriptbots/AccountSetup.ScriptBots");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
 test("an account setup sets skills, items, bank, quests, spellbook and location", async (t) => {

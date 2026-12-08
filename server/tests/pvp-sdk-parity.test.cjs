@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/pvp-sdk-parity.test.cjs
 //
-// Parity harness for the PvP bots' effects (plugins/bots/scripts/pvp/PvpEffects.PlayerBots.js).
+// Parity harness for the PvP bots' effects (plugins/scriptbots/scripts/pvp/PvpEffects.ScriptBots.js).
 // Each scenario is played twice from the same start, with the same random numbers: once with the
 // direct calls the PvP brain made before it clicked (`Direct` below, kept here as the reference),
 // once with the client clicks that replace them. The game state after the effect, and a few ticks
@@ -25,7 +25,7 @@ const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketList
 const { WeaponInterfaceManager } = require("../dist/game/content/combat/WeaponInterfaceManager");
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
-const Effects = require("../plugins/bots/scripts/pvp/PvpEffects.PlayerBots");
+const Effects = require("../plugins/scriptbots/scripts/pvp/PvpEffects.ScriptBots");
 
 // The reference every click is held to: the PvP brain's effects as it made them before they
 // were clicks (the game's handlers, called directly), recording its own trace.

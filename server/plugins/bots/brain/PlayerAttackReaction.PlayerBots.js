@@ -1,7 +1,6 @@
 "use strict";
 
-const { isPvpOnlyBotState } = require("../scripts/BotState.PlayerBots");
-const { BotServer } = require("../../sdk/Server.PlayerSdk");
+const { isPvpOnlyBotState } = require("../behaviours/state/State.PlayerBots");
 const {
   canAttackByWildernessLevel,
 } = require("../../areas/Wilderness.plugin");
@@ -51,7 +50,7 @@ function seedTarget(state, attacker, nowMs, durationMs) {
     return;
   }
   state.pvp.targetUsername = attacker.getUsername?.() ?? null;
-  state.pvp.targetPlayer = BotServer.handleOf(attacker);
+  state.pvp.targetPlayer = attacker;
   state.pvp.endsAt = Math.max(Number(state.pvp.endsAt ?? 0), nowMs + durationMs);
   state.pvp.nextActionAt = nowMs;
 }

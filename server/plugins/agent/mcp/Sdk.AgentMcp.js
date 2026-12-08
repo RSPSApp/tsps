@@ -41,8 +41,8 @@ module.exports = function registerSdkTools(ctx, { emit }) {
       player, code: z.string().min(1), params: z.record(z.any()).default({}),
       waitSeconds: z.number().min(0).max(MAX_WAIT_SECONDS).default(DEFAULT_WAIT_SECONDS),
       timeoutSeconds: z.number().min(1).max(3600).default(600),
-      then: z.enum(["routine", "hold"]).default("routine")
-        .describe("On a bot: what it does when the code ends. routine = carry on with its routine (held meanwhile); hold = stand still until release_bot"),
+      then: z.enum(["script", "hold"]).default("script")
+        .describe("On a bot: what it does when the code ends. script = carry on with its script (held meanwhile); hold = stand still until release_bot"),
       sandboxed: z.boolean().default(false)
         .describe("Run it as an AI mind's code runs: in an isolate with only sdk/bot/log/params/state, no server access"),
     },
@@ -63,7 +63,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "list_scripts",
-    "The bot scripts plugins register (plugins/bots/scripts): id, name, description and parameters with their types and defaults. Run one with run_script; combine several with the combo script.",
+    "The bot scripts plugins register (plugins/scriptbots/scripts): id, name, description and parameters with their types and defaults. Run one with run_script; combine several with the combo script.",
     {},
     async () => {
       const event = {};
@@ -78,7 +78,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     {
       player, script: z.string().min(1), params: z.record(z.any()).default({}),
       waitSeconds: z.number().min(0).max(MAX_WAIT_SECONDS).default(30),
-      then: z.enum(["routine", "hold"]).default("routine"),
+      then: z.enum(["script", "hold"]).default("script"),
     },
     async ({ player: username, script, params, waitSeconds, then }) => {
       find(username);
@@ -90,21 +90,28 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     },
   );
 
-  // Every bot, however it was deployed (startup, panel, ::bots, here, an AI presence), through
-  // the bots runtime's one control surface (plugins/bots/runtime/BotControl.PlayerBots.js).
+  // Every ScriptBots bot, however it was deployed (startup, ::sbot, here, Living World), through
+  // the ScriptBots plugin's one control surface (plugins/scriptbots/Control.ScriptBots.js).
   const control = (action, args = {}) => {
     const event = { action, ...args };
-    emit("bots:control", event);
+    emit("script-bots:control", event);
     if (event.error) throw new Error(event.error);
-    if (event.result === undefined) throw new Error("The PlayerBots plugin is not loaded");
+    if (event.result === undefined) throw new Error("The ScriptBots plugin is not loaded");
     return event.result;
   };
 
   tool(
     "list_bots",
-    "Every bot in the world: routine, script and its parameters, what is running on it (a takeover by execute_code/run_script, a mind's code), whether an LLM mind drives it. filter matches any text in a row.",
+    "Every ScriptBots bot in the world: its script and parameters, what is running on it (a takeover by execute_code/run_script, a mind's code), whether an LLM mind drives it. filter matches any text in a row.",
     { filter: z.string().optional() },
     async ({ filter }) => control("list", { filter }),
+  );
+
+  tool(
+    "list_bot_scripts",
+    "The bot scripts a bot can run, with their parameters (deploy_bots, set_bot_routine, run_script).",
+    {},
+    async () => control("scripts"),
   );
 
   const ACCOUNT_SETUP = `Account setup: {"skills":{"woodcutting":30,"attack":{"xp":1000000}}, "inventory":["Bronze axe",["Logs",5],{"item":995,"amount":1000,"slot":27}], "equipment":["Rune scimitar"], "bank":[["Coins",100000]], "quests":{"Cook's Assistant":"complete","Dragon Slayer I":3,"all":"complete"}, "spellbook":"ancient", "hitpoints":50, "prayer":43, "runEnergy":100, "varps":{"281":1000}, "varbits":{"4596":1}, "location":[3222,3218,0], "replace":["inventory","equipment","bank"]}. Items by name or id; quests complete, started, reset or a stage; replace empties a section first (default adds). Checked whole: an invalid setup changes nothing.`;
@@ -112,15 +119,12 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "deploy_bots",
-    "Deploy new bots running a bot script (with parameters) or a routine, as ::bots and the panel do. location {x,y,z} is where they start.",
+    "Log in new ScriptBots bots running a bot script with parameters, as ::sbot does. location {x,y,z} is where they start.",
     {
-      script: z.string().optional(), routine: z.string().optional(), params: z.record(z.any()).default({}),
+      script: z.string(), params: z.record(z.any()).default({}),
       count: z.number().int().min(1).max(50).default(1),
-      location: z.object({ x: z.number().int(), y: z.number().int(), z: z.number().int().default(0) }).optional(),
-      skills: z.record(z.number().int().min(1).max(99)).optional().describe("Skill name to level, e.g. {\"woodcutting\": 30}"),
-      inventory: z.array(z.object({ id: z.number().int(), amount: z.number().int().min(1).default(1), slot: z.number().int().min(0).max(27).optional() })).optional(),
-      equipment: z.array(z.object({ slot: z.number().int().min(0).max(13), id: z.number().int(), amount: z.number().int().min(1).default(1) })).optional()
-        .describe("Worn items by equipment slot (3 = weapon)"),
+      location: z.object({ x: z.number().int(), y: z.number().int(), z: z.number().int().default(0) }),
+      names: z.array(z.string()).optional().describe("Usernames for the bots, in order; generated when left out"),
       setup: accountSetup.optional().describe(`The account each bot starts with, after the script's own setup. ${ACCOUNT_SETUP}`),
     },
     async (args) => control("deploy", { ...args, source: "mcp" }),
@@ -128,8 +132,8 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "set_bot_routine",
-    "Give any bot a new routine from now on: a bot script with parameters, or a routine id. Ends a takeover.",
-    { player, script: z.string().optional(), routine: z.string().optional(), params: z.record(z.any()).default({}) },
+    "Give a bot another bot script, with parameters, from now on. Ends a takeover.",
+    { player, script: z.string(), params: z.record(z.any()).default({}) },
     async ({ player: username, ...args }) => control("assign", { username, ...args }),
   );
 
@@ -142,14 +146,14 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "set_bot_setup",
-    `Change any bot's account where it stands: skills, inventory, worn items, bank, quests, spellbook, hitpoints, prayer, run energy, varps and varbits; location moves it. A running script starts again with the new account. ${ACCOUNT_SETUP}`,
+    `Change a bot's account where it stands: skills, inventory, worn items, bank, quests, spellbook, hitpoints, prayer, run energy, varps and varbits; location moves it. Its script starts again with the new account. ${ACCOUNT_SETUP}`,
     { player, setup: accountSetup },
     async ({ player: username, setup }) => control("setup", { username, setup }),
   );
 
   tool(
     "release_bot",
-    "End a takeover (code or a script run on the bot from here or by its mind) or a hold: the bot carries on with its routine.",
+    "End a takeover (code or a script run on the bot from here or by its mind) or a hold: the bot carries on with its script.",
     { player },
     async ({ player: username }) => control("release", { username }),
   );
@@ -162,8 +166,15 @@ module.exports = function registerSdkTools(ctx, { emit }) {
   );
 
   tool(
+    "remove_bot",
+    "Log a ScriptBots bot out.",
+    { player },
+    async ({ player: username }) => control("remove", { username }),
+  );
+
+  tool(
     "bot_mind",
-    "Give a bot an LLM mind (attach=true) or take it away. With a mind the bot chats with players and chooses its routines and writes its own code (sandboxed). Needs PlayerBots:ai enabled and a provider key.",
+    "Give a bot an LLM mind (attach=true) or take it away. With a mind the bot chats with players, chooses its scripts and writes its own code (sandboxed). Needs a mind provider configured.",
     { player, attach: z.boolean().default(true), persona: z.string().optional() },
     async ({ player: username, attach, persona }) => control("mind", { username, attach, persona }),
   );

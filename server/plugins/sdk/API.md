@@ -313,6 +313,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `instance(handle)` | A token for the instance the player is in (null in the open world): equal tokens, same instance. |
 | `location(handle)` | Where the player stands: `{ x, y, z }`. |
 | `realPlayersInWilderness()` | Every player a PvP bot may hunt anywhere in the world: people (not bots) with a connected client, in the world, alive and in the Wilderness, in the world's own order. |
+| `realPlayers()` | Every connected, logged-in player who is not a bot, anywhere in the world. |
 | `teleporting(handle)` | Whether the player is teleporting. |
 | `forceMoving(handle)` | Whether the game moves the player itself (a knockback, an agility obstacle): it cannot walk. |
 | `autoRetaliate(handle)` | Whether auto retaliate is on. |
@@ -338,6 +339,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `hitpoints(handle)` | Exact hitpoints now (a client sees only a health bar, and only in combat). |
 | `dying(handle)` | Whether the player is dying (its death animation is playing). |
 | `level(handle, skill)` | A skill's current (boosted or drained) level: any player's, which a client cannot see. |
+| `experience(handle, skill)` | A skill's experience. |
 | `maxLevel(handle, skill)` | A skill's base level. |
 | `frozen(handle)` | Whether the player is frozen (bound, iced, entangled). |
 | `timerActive(handle, name)` | Whether one of the player's game timers is running, by its name ("food", "potion", "stun", "freeze_immunity"...; the game's TimerKey names). |
@@ -460,6 +462,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | Signature | Description |
 |---|---|
 | `findObjects(handle, ids, { regionRadius = 1, z, ownArea = true } = {})` | Objects of these ids near the bot, from the bots' object index: `{ id, x, y, z }` each. `regionRadius` regions around it, on floor `z` (default its own); `ownArea: false` searches the open world rather than the bot's instance. |
+| `objectOnRoute(handle, to, objectId, margin = 1)` | An object of this id the straight line from the bot to `to` ({ x, y, z? }) passes, within `margin` tiles (a ditch, a gate on the way): `{ id, x, y, z, face }` or null. |
 | `nearestIndexedObject(handle, ids, accept)` | The nearest indexed object of these ids anywhere (far regions too), `accept(id, x, y, z)` filtering: `{ x, y, z }` or null. |
 | `objectExists(handle, object)` | Whether the object is still there (a felled tree, a depleted rock is another object). |
 | `objectOptions(handle, object)` | The object's options (Chop down, Bank, Smelt...), in click order. |
@@ -485,6 +488,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `generalStoreShop(npc)` | The shop a general store keeper runs, by NPC, or null. |
 | `bankBooths(handle, { regionRadius = 2 } = {})` | Usable bank booths near the bot, on every floor (an instance: its own floor): `{ id, x, y, z }` each. |
 | `bankAmount(handle, itemId)` | The bank's items by id, over every tab: amounts, for a withdrawal plan. |
+| `bankItems(handle)` | Everything in the bank, every tab: `[{ id, amount }]`, one entry per item. |
 | `provide(handle, itemId, amount = 1)` | Bot-only account setup: puts a tool (an axe, a tinderbox, bait) in the inventory. Tools only, never resources. |
 | `wieldTool(handle, itemId)` | Bot-only account setup: wields a tool, as a bot is set up holding it. |
 | `takeBack(handle, itemId, amount)` | Bot-only account setup: takes back what was provided (bait left after fishing). |
@@ -495,5 +499,4 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 |---|---|
 | `membersWorld()` | Whether this is a members world. |
 | `membersArea(x, y)` | Whether the tile is members-only land on this world (a free world's land outside its f2p zones). |
-| `botSites()` | The world's bot population config: data/definitions/bot-sites.json with the world config's "PlayerBots:sites" overrides (plugins/sdk/Sites.PlayerSdk.js). Read fresh on each call, so read it once and keep it. |
 | `inLevelRange(a, b)` | Whether two players' combat levels are within the Wilderness level's range of each other. |

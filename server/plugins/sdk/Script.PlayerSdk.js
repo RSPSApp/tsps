@@ -3,7 +3,7 @@
 const { ExecutionStopped } = require("./BotSdk.PlayerSdk");
 
 // Bot scripts: plugins that drive one player through the SDK. Each script is a plugin file under
-// plugins/bots/scripts/ that answers `bots:collect-scripts` with `event.register(defineBotScript({...}))`.
+// plugins/bots/scripts/ that answers `sdk:collect-scripts` with `event.register(defineBotScript({...}))`.
 //
 // A script is written in one of three styles:
 //   run(ctx)      an async function that plays until it returns (or forever);
@@ -200,10 +200,10 @@ async function runScript(script, { sdk, bot, log, state, params = {}, lookup, de
 }
 
 // ---------------------------------------------------------------------------------------
-// The script registry: every script that answered bots:collect-scripts
+// The script registry: every script that answered sdk:collect-scripts
 // ---------------------------------------------------------------------------------------
 
-const COLLECT_EVENT = "bots:collect-scripts";
+const COLLECT_EVENT = "sdk:collect-scripts";
 let registry = null;
 
 /** Collect scripts once (after every plugin registered); bad definitions are logged and skipped. */

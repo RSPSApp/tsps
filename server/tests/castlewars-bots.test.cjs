@@ -19,6 +19,9 @@ const routes = Bots._test.buildRoutes(core, TEAM);
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  require('../plugins/bots/behaviours/pvp/PvpTierLoadouts.PlayerBots').initPvpTierLoadouts({
+    core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(),
+  });
   RegionManager.init();
   RegionManager.loadMapFiles(2390, 3086);
 });
@@ -238,7 +241,7 @@ test('attacker route variants spread over the whole pool, not just the stone cro
 
 test('a lobby tier pins each bot to a loadout archetype inside its combat band', () => {
   const { pickTierChoice, tierCombatLevel, TIER_BANDS, TIER_PROFILE_IDS, ROLES } = Bots._test;
-  const { getPvpProfile } = require('../plugins/bots/scripts/pvp/PvpProfileRegistry.PlayerBots');
+  const { getPvpProfile } = require('../plugins/bots/behaviours/pvp/PvpProfileRegistry.PlayerBots');
   for (const tier of Object.keys(TIER_BANDS)) {
     const profile = getPvpProfile(TIER_PROFILE_IDS[tier]);
     const band = TIER_BANDS[tier];
@@ -415,7 +418,7 @@ test('both bot flag routes unlock the enemy side door and retry a failed lock pi
 
 test('maxed practice uses veteran style presets even if an old novice tier remains on the bot', () => {
   const player = { getUsername: () => 'CWBotZ1', getAttribute: (key) => key === 'castlewars:practice-maxed' };
-  const { getPvpProfile } = require('../plugins/bots/scripts/pvp/PvpProfileRegistry.PlayerBots');
+  const { getPvpProfile } = require('../plugins/bots/behaviours/pvp/PvpProfileRegistry.PlayerBots');
   for (const role of [Bots._test.ROLES.ATTACKER, Bots._test.ROLES.SCORER, Bots._test.ROLES.DEFENDER, Bots._test.ROLES.ARCHER]) {
     const choice = Bots._test.pickTierChoice(player, role, 'novice');
     const selected = Bots._test.tierCombatLevel(choice.entry, getPvpProfile('veteran'));

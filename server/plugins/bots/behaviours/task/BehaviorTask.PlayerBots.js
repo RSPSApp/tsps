@@ -1,20 +1,19 @@
 const { Task } = require("../../../../src/main/typescript/elvarg/game/task/Task");
-const { BotServer } = require("../../../sdk/Server.PlayerSdk");
 const { Location } = require("../../../../src/main/typescript/elvarg/game/model/Location");
 const { Wilderness } = require("../../../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const {
   CanAttackResponse,
 } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
 const {
+  chooseNextTarget,
   peekMovementRequest,
   randomInRange,
-} = require("../../../sdk/Movement.PlayerSdk");
-const { chooseNextTarget } = require("../navigation/Roaming.PlayerBots");
+} = require("../navigation/Navigation.PlayerBots");
 const {
   isPvpOnlyBotState,
   isTeleblocked,
   resetMovementState,
-} = require("../../scripts/BotState.PlayerBots");
+} = require("../state/State.PlayerBots");
 const {
   ATTR_RECRUIT_OWNER_USERNAME,
 } = require("../../runtime/RecruitConstants.PlayerBots");
@@ -24,11 +23,11 @@ const {
   getWildernessHotspot,
   hotspotContainsLocation,
   isOutsideWildernessHotspots,
-} = require("../../scripts/pvp/WildernessHotspotRegistry.PlayerBots");
+} = require("../pvp/WildernessHotspotRegistry.PlayerBots");
 const {
   applyGeneratedPvpLoadout,
   needsLoadoutRestore,
-} = require("../../scripts/pvp/PvpLoadoutPolicy.PlayerBots");
+} = require("../policies/PvpLoadoutPolicy.PlayerBots");
 const { startActivity } = require("../../brain/BrainActivities.PlayerBots");
 
 const NS_PER_MS = 1_000_000n;
@@ -649,8 +648,8 @@ class BotBehaviorTask extends Task {
       state.mode === this.behaviorMode?.PVP &&
       (
         (state.pvp?.phase === "combat" &&
-          BotServer.playerOf(state.pvp?.targetPlayer)?.isPlayerBot?.() === true) ||
-        BotServer.playerOf(state.pvp?.targetPlayer)?.isPlayerBot?.() === true
+          state.pvp?.targetPlayer?.getAsPlayer?.()?.isPlayerBot?.() === true) ||
+        state.pvp?.targetPlayer?.getAsPlayer?.()?.isPlayerBot?.() === true
       )
     ) {
       return this.isPvpCombatNearHumanInterest(entry, nowMs);

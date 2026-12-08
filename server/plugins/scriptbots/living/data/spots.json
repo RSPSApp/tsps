@@ -1,0 +1,24 @@
+{
+  "_about": "Towns, banks and hubs: where people hang around (roam), and at banks some stand doing a bank skill (bankstand, data/bankstand.json). Everything else, monsters, fishing spots, trees and rocks, is found around each player from tsps's own data (population/places.js), with members whose levels fit it. A spot within nearTiles of a real player gets its crowd. mix: how often each tier comes, by weight (endgame included): the GE and Edgeville are mostly high levels showing off, Lumbridge mostly new players. In town, members wear their own style, or their combat kit (data/wardrobe.json). Tiles are from tsps's places and NPC spawns; z is the plane (0 when left out).",
+  "spots": [
+    { "id": "lumbridge_castle", "x": 3222, "y": 3218, "radius": 8, "crowd": 10, "jobs": [{ "mode": "roam" }], "mix": { "novices": 6, "intermediates": 2, "advanced": 1, "experts": 0.3, "endgame": 0.2 } },
+    { "id": "draynor_village", "x": 3105, "y": 3251, "radius": 8, "crowd": 6, "jobs": [{ "mode": "roam" }], "mix": { "novices": 3, "intermediates": 3, "advanced": 1, "experts": 0.5, "endgame": 0.1 } },
+    { "id": "draynor_bank", "x": 3090, "y": 3243, "radius": 4, "crowd": 5, "jobs": [{ "mode": "roam", "weight": 3 }, { "mode": "bankstand", "weight": 2 }], "mix": { "novices": 1, "intermediates": 3, "advanced": 3, "experts": 2, "endgame": 0.5 } },
+    { "id": "varrock_square", "x": 3213, "y": 3424, "radius": 8, "crowd": 10, "jobs": [{ "mode": "roam" }], "mix": { "novices": 2, "intermediates": 3, "advanced": 2, "experts": 1, "endgame": 0.3 } },
+    { "id": "varrock_west_bank", "x": 3187, "y": 3442, "radius": 5, "crowd": 8, "jobs": [{ "mode": "roam", "weight": 3 }, { "mode": "bankstand", "weight": 2 }], "mix": { "novices": 1, "intermediates": 3, "advanced": 3, "experts": 2, "endgame": 0.5 } },
+    { "id": "varrock_east_bank", "x": 3254, "y": 3418, "radius": 5, "crowd": 6, "jobs": [{ "mode": "roam", "weight": 3 }, { "mode": "bankstand", "weight": 2 }], "mix": { "novices": 1, "intermediates": 3, "advanced": 3, "experts": 2, "endgame": 0.5 } },
+    { "id": "grand_exchange", "x": 3164, "y": 3486, "radius": 8, "crowd": 18, "jobs": [{ "mode": "roam", "weight": 3 }, { "mode": "bankstand", "weight": 2 }], "mix": { "novices": 1, "intermediates": 2, "advanced": 3, "experts": 4, "endgame": 2 } },
+    { "id": "edgeville", "x": 3087, "y": 3496, "radius": 10, "crowd": 40, "jobs": [{ "mode": "roam", "weight": 3 }, { "mode": "bankstand", "weight": 2 }], "mix": { "novices": 1, "intermediates": 2, "advanced": 3, "experts": 4, "endgame": 1.5 } },
+    { "id": "barbarian_village", "x": 3082, "y": 3420, "radius": 8, "crowd": 4, "jobs": [{ "mode": "roam" }], "mix": { "novices": 3, "intermediates": 3, "advanced": 1, "experts": 0.5, "endgame": 0.1 } },
+    { "id": "falador_square", "x": 2964, "y": 3378, "radius": 8, "crowd": 8, "jobs": [{ "mode": "roam" }], "mix": { "novices": 2, "intermediates": 3, "advanced": 2, "experts": 1, "endgame": 0.3 } },
+    { "id": "falador_park", "x": 2994, "y": 3377, "radius": 8, "crowd": 5, "jobs": [{ "mode": "roam" }], "mix": { "novices": 2, "intermediates": 3, "advanced": 2, "experts": 1, "endgame": 0.3 } },
+    { "id": "port_sarim", "x": 3028, "y": 3221, "radius": 5, "crowd": 4, "jobs": [{ "mode": "roam" }], "mix": { "novices": 3, "intermediates": 3, "advanced": 1, "experts": 0.5, "endgame": 0.1 } },
+    { "id": "al_kharid_bank", "x": 3267, "y": 3167, "radius": 4, "crowd": 5, "jobs": [{ "mode": "roam", "weight": 3 }, { "mode": "bankstand", "weight": 2 }], "mix": { "novices": 1, "intermediates": 3, "advanced": 3, "experts": 2, "endgame": 0.5 } },
+    { "id": "seers_village", "x": 2723, "y": 3484, "radius": 8, "crowd": 6, "jobs": [{ "mode": "roam" }], "mix": { "novices": 2, "intermediates": 3, "advanced": 2, "experts": 1, "endgame": 0.3 } },
+    { "id": "seers_bank", "x": 2726, "y": 3496, "radius": 4, "crowd": 5, "jobs": [{ "mode": "roam", "weight": 3 }, { "mode": "bankstand", "weight": 2 }], "mix": { "novices": 1, "intermediates": 3, "advanced": 3, "experts": 2, "endgame": 0.5 } },
+    { "id": "catherby", "x": 2809, "y": 3436, "radius": 8, "crowd": 6, "jobs": [{ "mode": "roam", "weight": 3 }, { "mode": "bankstand", "weight": 2 }], "mix": { "novices": 1, "intermediates": 3, "advanced": 3, "experts": 2, "endgame": 0.5 } },
+    { "id": "east_ardougne", "x": 2661, "y": 3301, "radius": 8, "crowd": 9, "jobs": [{ "mode": "roam" }], "mix": { "novices": 2, "intermediates": 3, "advanced": 2, "experts": 1, "endgame": 0.3 } },
+    { "id": "prifddinas_bank", "x": 3264, "y": 6104, "radius": 6, "crowd": 6, "jobs": [{ "mode": "roam", "weight": 3 }, { "mode": "bankstand", "weight": 2 }], "mix": { "experts": 3, "endgame": 2 } },
+    { "id": "ferox_enclave", "x": 3141, "y": 3633, "radius": 6, "crowd": 5, "jobs": [{ "mode": "roam" }], "mix": { "advanced": 2, "experts": 3, "endgame": 1 } }
+  ]
+}

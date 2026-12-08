@@ -4,7 +4,7 @@ const {
   clearMovementRequest,
   dispatchMovementRequest,
   peekMovementRequest,
-} = require("../../sdk/Movement.PlayerSdk");
+} = require("../behaviours/navigation/Navigation.PlayerBots");
 const { maybeCrossDitch } = require("./DitchCrossing.PlayerBots");
 const { maybeOpenDoor } = require("./DoorOpening.PlayerBots");
 const { maybeUseShortcut } = require("./ShortcutCrossing.PlayerBots");

@@ -1,11 +1,5 @@
 const assert = require('node:assert/strict');
-const { test, before, after } = require('node:test');
-
-// Decisions only: the clicks themselves are held to the direct reference in tests/pvp-sdk-parity.test.cjs.
-const { useDirectEffects } = require('./helpers/pvp-direct-effects.cjs');
-let restoreClicks;
-before(() => { restoreClicks = useDirectEffects(null); });
-after(() => restoreClicks?.());
+const { test } = require('node:test');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 
@@ -14,7 +8,7 @@ const { Skill } = require('../dist/game/model/Skill');
 const { CombatType } = require('../dist/game/content/combat/CombatType');
 const { Task } = require('../dist/game/task/Task');
 const { TaskManager } = require('../dist/game/task/TaskManager');
-const Chatter = require('../plugins/bots/scripts/pvp/PvpChatter.PlayerBots');
+const Chatter = require('../plugins/bots/behaviours/pvp/PvpChatter.PlayerBots');
 
 test('getRandomLine selects from the requested category, including every RNG fallback', t => {
   let roll = 0;
@@ -52,35 +46,29 @@ function harness(t) {
   const players = [];
   const events = new Map();
   const tasks = [];
+  let startup;
   let now = 1000;
   t.mock.method(Date, 'now', () => now);
-  // A fake sdk.server: the chatter's reads go to the test's stub players, its events and its
-  // every-tick task to the test.
-  const styleOf = { [CombatType.MELEE]: 'melee', [CombatType.RANGED]: 'ranged', [CombatType.MAGIC]: 'magic' };
-  const stop = Chatter.registerPvpChatter({
-    hitpoints: p => p.hp, online: p => p.registered, dying: p => p.dying, teleporting: p => p.teleporting,
-    isBot: p => p.bot, isPlayer: p => p.isPlayer(), prayersOn: p => p.prayers,
-    target: p => p.target, attacker: p => p.attacker, combatStyle: p => styleOf[p.combatType] ?? null,
-    maxLevel: p => p.maxHp, nearbyPlayers: () => players,
-    forceChat: (p, line) => { p.messages.push(line); p.messageTimes.push(now); },
-    on: (name, handler) => events.set(name, handler),
-    every: (ticks, fn) => {
-      const task = new (class extends Task { constructor() { super(ticks); } execute() { fn(); } })();
-      tasks.push(task);
-      TaskManager.submit(task);
-      return () => task.stop();
-    },
+  Chatter.registerPvpChatter({
+    core: { PrayerHandler, Skill, Task, CombatType,
+      CombatFactory: { getMethod: player => ({ type: () => player.combatType }) },
+      TaskManager: { submit(task) { tasks.push(task); TaskManager.submit(task); } },
+      World: { getNearbyPlayersForUpdate: () => players } },
+    onCustomEvent: (name, handler) => events.set(name, handler),
+    onPlayerProcess: () => assert.fail('the world skips player-process hooks for bots'),
+    onServerStartup: handler => { startup = handler; },
   });
+  startup();
   t.after(() => {
     for (const player of players) player.registered = false;
     TaskManager.process();
-    stop();
+    for (const task of tasks) task.stop();
     TaskManager.process();
   });
   function player(bot = true) {
     const actor = {
       hp: 100, maxHp: 100, prayers: [], messages: [], messageTimes: [], target: null, attacker: null,
-      dying: false, teleporting: false, registered: true, combatType: CombatType.MELEE, bot,
+      dying: false, teleporting: false, registered: true, combatType: CombatType.MELEE,
       isPlayer: () => true,
       isPlayerBot: () => bot,
       isRegistered: () => actor.registered,
@@ -609,7 +597,7 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     const { Player } = require('../dist/game/entity/impl/player/Player');
     const { Location } = require('../dist/game/model/Location');
     const { Wilderness } = require('../dist/game/content/wilderness/Wilderness');
-    const { AvengeOpponentPolicy } = require('../plugins/bots/scripts/pvp/AvengeOpponentPolicy.PlayerBots');
+    const { AvengeOpponentPolicy } = require('../plugins/bots/behaviours/policies/AvengeOpponentPolicy.PlayerBots');
     const player = (username, bot = false, x = 3200) => {
       const who = new Player(null, new Location(x, 3600, 0));
       who.setUsername(username); who.setPlayerBot(bot); who.setRegistered(true);
@@ -634,12 +622,9 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     const engage = t.mock.method(policy, 'engageImmediately', () => canEngage);
     const lines = [];
     t.mock.method(bot, 'forceChat', line => lines.push(line));
-    // The engine is handed handles (sdk.server.on), as the game's kill event reaches it.
-    const { BotServer } = require('../plugins/sdk/Server.PlayerSdk');
-    const h = (p) => BotServer.handleOf(p);
-    policy.handle({ killer: h(killer), victim: h(victim), nowMs: 1000 });
+    policy.handle({ killer, victim, nowMs: 1000 });
     assert.equal(engage.mock.callCount(), 1, 'the same human contribution still triggers the reaction');
-    assert.deepEqual(engage.mock.calls[0].arguments, [h(bot), state, h(human), 1000]);
+    assert.deepEqual(engage.mock.calls[0].arguments, [bot, state, human, 1000]);
     assert.deepEqual(lines, taunts);
   });
 }

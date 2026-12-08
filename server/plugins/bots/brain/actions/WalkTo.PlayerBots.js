@@ -3,7 +3,7 @@
 const {
   clearMovementRequest,
   requestMovement,
-} = require("../../../sdk/Movement.PlayerSdk");
+} = require("../../behaviours/navigation/Navigation.PlayerBots");
 
 const WALK_STALL_MS = 60000;
 

@@ -20,11 +20,11 @@ const Supplies = require("./Supplies.SoulWars");
 const Lobby = require("./Lobby.SoulWars");
 const { createBotPlayer } = require("../../bots/behaviours/spawn/PlayerFactory.PlayerBots");
 const { ATTR_SKIP_PERSISTENCE } = require("../../bots/runtime/PersistenceConstants.PlayerBots");
-const { applyGeneratedPvpLoadout } = require("../../bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots");
-const { buildRoamingPvpMetadata } = require("../../bots/scripts/pvp/PvpAssignment.PlayerBots");
+const { applyGeneratedPvpLoadout } = require("../../bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots");
+const { buildRoamingPvpMetadata } = require("../../bots/behaviours/pvp/PvpAssignment.PlayerBots");
 const { isFoodItem } = require("../../items/Food.plugin");
 const Roster = require("./Roster.SoulWars");
-const { planRoute } = require("../../sdk/LongRoutePlanner.PlayerSdk");
+const { planRoute } = require("../../bots/behaviours/navigation/LongRoutePlanner.PlayerBots");
 
 const SEED_BOTS_CONFIG = "SoulWars:seedBots";
 const BOT_ATTRIBUTE = "soul-wars:bot";

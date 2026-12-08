@@ -1,8 +1,7 @@
 const { GameConstants } = require("../../../src/main/typescript/elvarg/game/GameConstants");
-const { BotServer } = require("../../sdk/Server.PlayerSdk");
 const { Misc } = require("../../../src/main/typescript/elvarg/util/Misc");
-const { objectIndex } = require("../../sdk/ObjectIndex.PlayerSdk");
-const { randomInRange, peekMovementRequest } = require("../../sdk/Movement.PlayerSdk");
+const { createTraversalAssist } = require("../lib/TraversalAssist.PlayerBots");
+const { randomInRange, peekMovementRequest } = require("../behaviours/navigation/Navigation.PlayerBots");
 const {
   createSpawnOffsets,
   spawnLocationForIndex,
@@ -12,14 +11,18 @@ const {
   clearFollowState,
   createInitialState,
   resetMovementState,
-} = require("../scripts/BotState.PlayerBots");
+} = require("../behaviours/state/State.PlayerBots");
 const { BotBehaviorTask } = require("../behaviours/task/BehaviorTask.PlayerBots");
+const { AvengeOpponentPolicy } = require("../behaviours/policies/AvengeOpponentPolicy.PlayerBots");
+const { PvpJumpOnKillPolicy } = require("../behaviours/policies/PvpJumpOnKillPolicy.PlayerBots");
 const { createBotRegistry } = require("./Registry.PlayerBots");
 const { createBotTickMetrics } = require("./TickMetrics.PlayerBots");
 const { createBotActivityRegistry } = require("../brain/ActivityRegistry.PlayerBots");
-const { createPvpRuntime } = require("../scripts/pvp/PvpRuntime.PlayerBots");
+const { PvpController } = require("../brain/pvp/PvpController.PlayerBots");
 const { configureBrainActivities, startActivity } = require("../brain/BrainActivities.PlayerBots");
 const { registerBrainProgressEvents } = require("../brain/BrainEvents.PlayerBots");
+const { listCatalogObjectIds } = require("../brain/ObjectCatalog.PlayerBots");
+const { BANK_BOOTH_IDS } = require("../lib/BankBooths.PlayerBots");
 const Woodcutting = require("../../skills/Woodcutting.plugin");
 const Mining = require("../../skills/Mining.plugin");
 const Fishing = require("../../skills/Fishing.plugin");
@@ -28,19 +31,19 @@ const Firemaking = require("../../skills/Firemaking.plugin");
 const Smithing = require("../../skills/Smithing.plugin");
 const { BotStatusReporter } = require("./StatusReporter.PlayerBots");
 const { FlashHintArrowTask } = require("./FlashHintArrowTask.PlayerBots");
-const { listPvpProfiles } = require("../scripts/pvp/PvpProfileRegistry.PlayerBots");
-const { listPvpLoadouts } = require("../scripts/pvp/PvpLoadoutRegistry.PlayerBots");
+const { listPvpProfiles } = require("../behaviours/pvp/PvpProfileRegistry.PlayerBots");
+const { listPvpLoadouts } = require("../behaviours/pvp/PvpLoadoutRegistry.PlayerBots");
 const {
   listWildernessHotspots,
-} = require("../scripts/pvp/WildernessHotspotRegistry.PlayerBots");
-const { assignPvpMetadata } = require("../scripts/pvp/PvpAssignment.PlayerBots");
+} = require("../behaviours/pvp/WildernessHotspotRegistry.PlayerBots");
+const { assignPvpMetadata } = require("../behaviours/pvp/PvpAssignment.PlayerBots");
 const {
   buildHotspotPvpMetadata,
   buildRoamingPvpMetadata,
-} = require("../scripts/pvp/PvpAssignment.PlayerBots");
+} = require("../behaviours/pvp/PvpAssignment.PlayerBots");
 const {
   applyGeneratedPvpLoadout,
-} = require("../scripts/pvp/PvpLoadoutPolicy.PlayerBots");
+} = require("../behaviours/policies/PvpLoadoutPolicy.PlayerBots");
 
 function bootPlayerBotsRuntime(options = {}) {
   const api = options.api;
@@ -62,8 +65,11 @@ function bootPlayerBotsRuntime(options = {}) {
   const playerBotUsernames = new Set();
   const entries = [];
   const entriesByUsername = new Map();
-  // The SDK's object index (trees, rocks, booths, the ditch), started by the PlayerSdk plugin.
-  const traversalAssist = objectIndex();
+  const traversalAssist = createTraversalAssist(botApi, {
+    objectIds: [config.wildernessDitchObjectId],
+    cachePath: config.objectIndexCachePath,
+    seedPath: config.objectIndexSeedPath,
+  });
 
   const faceTarget = (event) => {
     const target = event?.object?.getLocation?.() ?? event?.npc?.getLocation?.();
@@ -117,29 +123,41 @@ function bootPlayerBotsRuntime(options = {}) {
     log: (message, extra) => botApi.log(message, extra),
   };
 
-  // The pvp_fighter script's engine: one controller for every PvP bot (scripts/pvp).
-  const pvp = createPvpRuntime({
-    statesByName: botStatesByName,
-    entrySource: () => entries,
+  // One pvp engine for the brain activities and reactive overlays.
+  const pvpController = new PvpController(botStatesByName, botApi, {
     behaviorMode,
-    config: config.pvp ?? {},
-    eatOptions: config.eatOptions ?? {},
+    ...(config.eatOptions ?? {}),
   });
-  const pvpController = pvp.controller;
+  pvpController.setEntrySource(() => entries);
   brainWorld.pvpController = pvpController;
-  // A JSON routine's botScript step: the Brain action the player SDK runs that script with.
-  brainWorld.scriptAction = (id, params) => {
-    const event = { id, params };
-    api.emitCustomEvent("sdk:script-action", event);
-    if (!event.action) throw new Error(event.error ?? `No bot script '${id}' (is PlayerSdk loaded?)`);
-    return event.action;
-  };
   brainWorld.supportTick = ({ player, state, nowMs }) =>
-    pvpController.tickSupport({ player: BotServer.handleOf(player), state, nowMs });
+    pvpController.tickSupport({ player, state, nowMs });
   // Every bot runs on the brain, so a broken bot-activities.json must fail boot
   // loudly rather than leave the whole population standing still.
   const brainRegistry = createBotActivityRegistry({ api: botApi, world: brainWorld, deferCodeDefinitions: true });
 
+  traversalAssist.trackObjectIds([
+    config.wildernessDitchObjectId,
+    ...listCatalogObjectIds(),
+    ...BANK_BOOTH_IDS,
+  ]);
+  // A valid dump loads here, before regions load; a missing/stale one is scanned and
+  // rewritten once core startup has initialized regions.
+  traversalAssist.initializePersistentIndex();
+  traversalAssist.schedulePersistentIndexInitialization(0);
+
+  const pvpJumpOnKillPolicy = new PvpJumpOnKillPolicy({
+    botStatesByName,
+    api: botApi,
+    behaviorMode,
+    config: config.pvp ?? {},
+  });
+  const avengeOpponentPolicy = new AvengeOpponentPolicy({
+    botStatesByName,
+    api: botApi,
+    behaviorMode,
+    config: config.pvp ?? {},
+  });
 
   const spawnOffsets = createSpawnOffsets(
     config.botCount,
@@ -266,6 +284,8 @@ function bootPlayerBotsRuntime(options = {}) {
 
   return {
     runtime,
+    avengeOpponentPolicy,
+    pvpJumpOnKillPolicy,
     botStatusReporter,
     tickMetrics,
     brainRegistry,

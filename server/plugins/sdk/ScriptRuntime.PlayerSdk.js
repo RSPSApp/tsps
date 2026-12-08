@@ -1,7 +1,7 @@
 "use strict";
 
 const Runner = require("./Runner.PlayerSdk");
-const { runScript, getScript, resolveParams, parseParamText, describeParams } = require("./Script.PlayerSdk");
+const { runScript, getScript, resolveParams } = require("./Script.PlayerSdk");
 
 // Runs bot scripts for deployed bots. Every script is offered to the bots runtime as a routine
 // (`script_<id>`) whose one Brain action keeps the script running through the Runner: a script
@@ -158,32 +158,4 @@ function scriptAction(script, createSdk, { params: fixedParams = null } = {}) {
   };
 }
 
-/**
- * One routine per script for the bots runtime (`bots:collect-definitions`): deployable from
- * ::bots with the usual setup fields plus the script's parameters.
- */
-function scriptRoutine(script, createSdk) {
-  return {
-    id: `${ROUTINE_PREFIX}${script.id}`,
-    name: script.name,
-    repeat: script.repeat ?? true,
-    capacity: script.capacity ?? 100,
-    ...(script.spawnSetup ? { spawnSetup: script.spawnSetup } : {}),
-    ...(script.setup ? { accountSetup: script.setup } : {}),
-    // A PvP script: its bots spawn as PvP bots (a profile, loadout and hotspot drawn, the kit worn).
-    ...(script.pvpEngine === true ? { usesPvpEngine: true } : {}),
-    deploymentOverrides: ["location", "skills", "inventory", "equipment", "params"],
-    // The ::bots setup screen edits parameters through these, without loading the SDK itself.
-    script: Object.freeze({
-      id: script.id,
-      params: script.params,
-      resolveParams: (params) => resolveParams(script, params),
-      parseParamText: (text, previous) => parseParamText(script, text, previous),
-      describeParams: (overrides) => describeParams(script, overrides),
-      paramsAttribute: PARAMS_ATTRIBUTE,
-    }),
-    createActions: () => [scriptAction(script, createSdk)],
-  };
-}
-
-module.exports = { startScript, startTurnScript, scriptAction, scriptRoutine, progressSignature, PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE, ROUTINE_PREFIX };
+module.exports = { startScript, startTurnScript, scriptAction, progressSignature, PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE, ROUTINE_PREFIX };

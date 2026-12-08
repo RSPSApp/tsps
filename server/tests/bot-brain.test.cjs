@@ -1,12 +1,15 @@
 // Run after `yarn build`: node --test tests/bot-brain.test.cjs
 const assert = require('node:assert/strict');
-const { afterEach, before, test } = require('node:test');
+const { before, test } = require('node:test');
 // Accounts writes its file to this path; keep it off the real data/saves, before `dist` is required.
 process.env.TSPS_ACCOUNTS_FILE = require('node:path').join(require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'accounts-')), 'accounts.json');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 before(async () => {
   await require('../dist/game/cache/CachePipeline').CachePipeline.initialize();
+  require('../plugins/bots/behaviours/pvp/PvpTierLoadouts.PlayerBots').initPvpTierLoadouts({
+    core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(),
+  });
   require('../plugins/items/ItemDefinitionLoader.plugin').register({
     log() {}, onPlayerLogin() {}, registerContentEndpoint() {},
   });
@@ -18,12 +21,10 @@ const {
   activeTargetCount,
   hotspotFightCount,
   trackEngagement,
-} = require('../plugins/bots/scripts/pvp/PvpSeekIndex.PlayerBots');
+} = require('../plugins/bots/brain/pvp/PvpSeekIndex.PlayerBots');
 
 const fakePlayer = (name = 'bot', x = 3100, y = 3600) => ({
   getUsername: () => name,
-  isRegistered: () => true,
-  isPlayerBot: () => true,
   getDisplayName() { return this.displayName || name; },
   setDisplayName(value) { this.displayName = value; },
   getForceMovement: () => null,
@@ -45,70 +46,6 @@ function fakeRegistry(next = []) {
     resolversFor: (req) => req.resolvers ?? [],
   };
 }
-
-/**
- * Runs the skilling steps (plugins/bots/scripts/skilling) on a test's fake world: sdk.server reads
- * its core overrides, object search and routes, and the bot's clicks are recorded in
- * `world.clicks` (`[name, ...args]`), each also handed to `world.onClick(name, args, player)`.
- * Objects the fake object search returned resolve as map objects. Undone after each test.
- */
-let skillingWorldBound = false;
-function skillingWorld(world) {
-  const sdkServer = require('../plugins/sdk/Server.PlayerSdk');
-  const real = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
-  const seen = [];
-  const search = world.objectSearch;
-  const objectSearch = search && {
-    ...search,
-    findCandidatesByIds: (...args) => {
-      const found = search.findCandidatesByIds?.(...args) ?? [];
-      seen.push(...found);
-      return found;
-    },
-  };
-  // The real core API (its properties are read-only), with the test's own parts in place.
-  const descriptors = Object.getOwnPropertyDescriptors(real);
-  for (const descriptor of Object.values(descriptors)) descriptor.configurable = true;
-  const core = Object.create(Object.getPrototypeOf(real), descriptors);
-  const put = (key, value) => Object.defineProperty(core, key, { value, writable: true, configurable: true, enumerable: true });
-  put('RsmodRouteFinding', undefined);
-  for (const [key, value] of Object.entries(world.core ?? {})) put(key, value);
-  put('MapObjects', world.core?.MapObjects ?? {
-    get: (id, loc, area) => seen.find((object) => object.getId() === id && object.getLocation().getX() === loc.getX() &&
-      object.getLocation().getY() === loc.getY() && object.getLocation().getZ() === loc.getZ()) ?? real.MapObjects.get(id, loc, area),
-  });
-  sdkServer.bindCore(core);
-  sdkServer.bindBotWorld({ ...world, core, objectSearch });
-  world.clicks = [];
-  const click = (player, name) => (...args) => {
-    world.clicks.push([name, ...args]);
-    return world.onClick?.(name, args, player);
-  };
-  sdkServer.BotServer.prototype.client = function client(handle) {
-    const player = sdkServer.BotServer.playerOf(handle);
-    const sends = ['sendInteractLoc', 'sendInteractNpc', 'sendUseItemOnLoc', 'sendUseItemOnItem', 'sendDropItem', 'sendMakeItem',
-      'sendShopSell', 'sendCloseShop', 'sendBankWithdraw', 'sendBankDeposit', 'sendBankDepositInventory', 'sendCloseModal',
-      'sendSetAutoRetaliate'];
-    return {
-      ...Object.fromEntries(sends.map((name) => [name, click(player, name)])),
-      getCreationMenu: () => world.creationMenu?.(player) ?? null,
-      getShop: () => world.shop?.(player) ?? null,
-      isBankOpen: () => world.bankOpen?.(player) === true,
-      getBankItems: () => world.bankItems?.(player) ?? [],
-    };
-  };
-  skillingWorldBound = true;
-  return world;
-}
-const realBotClient = require('../plugins/sdk/Server.PlayerSdk').BotServer.prototype.client;
-afterEach(() => {
-  if (!skillingWorldBound) return;
-  const sdkServer = require('../plugins/sdk/Server.PlayerSdk');
-  sdkServer.BotServer.prototype.client = realBotClient;
-  sdkServer.bindCore(null);
-  sdkServer.bindBotWorld(null);
-  skillingWorldBound = false;
-});
 
 const action = (id, results) => ({ id, update: () => results.shift() ?? 'running' });
 const tickN = (brain, n) => { for (let i = 0; i < n; i++) brain.tick(i); };
@@ -164,7 +101,7 @@ test('a failed activity is blocked, releases its slot and the brain picks the ne
 });
 
 test('an ended action takes its pending walk with it', () => {
-  const { requestMovement, peekMovementRequest } = require('../plugins/sdk/Movement.PlayerSdk');
+  const { requestMovement, peekMovementRequest } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   // A busy queue keeps the brain from dispatching the walk for real.
   const player = { ...fakePlayer('walker'), getMovementQueue: () => ({ size: () => 1 }) };
   let pendingAtMine = 'unset';
@@ -213,11 +150,11 @@ test('cooking: food goes on a fire nearby; with no range or fire about, the bot 
   const Cooking = require('../plugins/skills/Cooking.plugin');
   Cooking._test.setApi({ core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(), emitCustomEvent() {} });
   const Firemaking = require('../plugins/skills/Firemaking.plugin');
-  const { createCookAction } = require('../plugins/bots/scripts/skilling/Cook.PlayerBots');
+  const { createCookAction } = require('../plugins/bots/brain/actions/Cook.PlayerBots');
   const { Skill } = require('../dist/game/model/Skill');
   const { Location: Loc } = require('../dist/game/model/Location');
   const real = { cooking: Cooking.isCookingActive, firemaking: Firemaking.isFiremakingActive,
-    canBurn: Firemaking.canPlayerBurnLog, logs: Firemaking.LIGHTABLE_LOGS };
+    light: Firemaking.startBotInventoryFiremaking, canBurn: Firemaking.canPlayerBurnLog, logs: Firemaking.LIGHTABLE_LOGS };
   const RAW_SHRIMPS = 317;
   const LOGS = 1511;
   const items = new Map([[RAW_SHRIMPS, 27]]);
@@ -230,22 +167,18 @@ test('cooking: food goes on a fire nearby; with no range or fire about, the bot 
     Firemaking.isFiremakingActive = () => false;
     Firemaking.canPlayerBurnLog = () => true;
     Firemaking.LIGHTABLE_LOGS = [{ itemId: LOGS }];
-    const slots = () => [...items].flatMap(([id, n]) => Array.from({ length: n }, () => ({ getId: () => id, getAmount: () => 1 })));
-    const world = skillingWorld({
+    Firemaking.startBotInventoryFiremaking = (_, logId) => { lit = logId; return true; };
+    const world = {
       core: { Skill, World: { getObjects: () => objects } },
       objectSearch: { findCandidatesByIds: () => [] },
-      onClick: (name, [slot, ...rest]) => {
-        if (name === 'sendUseItemOnLoc') used.push([slots()[slot].getId(), rest[2]]);
-        // The tinderbox used on the log.
-        if (name === 'sendUseItemOnItem' && slots()[slot].getId() === 590) lit = slots()[rest[0]].getId();
-      },
-    });
+      emitItemOnObject: (event) => used.push([event.itemId, event.objectId]),
+    };
     const a = createCookAction({}, world);
     const player = {
       ...fakePlayer('cook', 3225, 3220),
       getSkillManager: () => ({ getCurrentLevel: () => 1 }),
       getInventory: () => ({
-        getItems: slots,
+        getItems: () => [...items].flatMap(([id, n]) => Array.from({ length: n }, () => ({ getId: () => id }))),
         getAmount: (id) => items.get(id) ?? 0,
         adds: (id, n) => items.set(id, (items.get(id) ?? 0) + n),
         isFull: () => false,
@@ -255,7 +188,7 @@ test('cooking: food goes on a fire nearby; with no range or fire about, the bot 
     };
     items.set(LOGS, 1);
     assert.equal(a.update({ player, nowMs: 1000 }), 'running');
-    assert.equal(lit, LOGS, 'no range or fire nearby: lights one fire with its log (the tinderbox used on it)');
+    assert.equal(lit, LOGS, 'no range or fire nearby: lights one fire with its log');
     assert.ok(items.get(590) > 0, 'with a tinderbox it was given (a tool)');
     objects.push(fire);
     a.update({ player, nowMs: 5000 });
@@ -264,7 +197,7 @@ test('cooking: food goes on a fire nearby; with no range or fire about, the bot 
     assert.equal(a.update({ player, nowMs: 9000 }), 'success', 'nothing left to cook');
   } finally {
     Object.assign(Cooking, { isCookingActive: real.cooking });
-    Object.assign(Firemaking, { isFiremakingActive: real.firemaking, canPlayerBurnLog: real.canBurn, LIGHTABLE_LOGS: real.logs });
+    Object.assign(Firemaking, { isFiremakingActive: real.firemaking, startBotInventoryFiremaking: real.light, canPlayerBurnLog: real.canBurn, LIGHTABLE_LOGS: real.logs });
   }
 });
 
@@ -274,7 +207,7 @@ test("cooking: a bot leaves Hunter meat its Hunters' Rumours do not unlock", () 
   let rumours = 0;
   const api = { core, emitCustomEvent: (name, request) => { if (name === 'hunter:rumours-completed') request.completed = rumours; } };
   Cooking._test.setApi(api);
-  const { createCookAction } = require('../plugins/bots/scripts/skilling/Cook.PlayerBots');
+  const { createCookAction } = require('../plugins/bots/brain/actions/Cook.PlayerBots');
   const { Skill } = require('../dist/game/model/Skill');
   const { Location: Loc } = require('../dist/game/model/Location');
   const { WorldDefinition } = core;
@@ -286,16 +219,16 @@ test("cooking: a bot leaves Hunter meat its Hunters' Rumours do not unlock", () 
   try {
     Cooking.isCookingActive = () => false;
     WorldDefinition.isMembersWorld = () => true;
-    const world = skillingWorld({
+    const world = {
       core: { Skill, World: { getObjects: () => [fire] } },
       objectSearch: { findCandidatesByIds: () => [] },
-      onClick: (name, [slot]) => { if (name === 'sendUseItemOnLoc') used.push(slot === 0 ? KYATT : -1); },
-    });
+      emitItemOnObject: (event) => used.push(event.itemId),
+    };
     const a = createCookAction({}, world);
     const player = {
       ...fakePlayer('hunter-cook', 3225, 3220),
       getSkillManager: () => ({ getCurrentLevel: () => 99 }),
-      getInventory: () => ({ getItems: () => [{ getId: () => KYATT, getAmount: () => 1 }], getAmount: (id) => (id === KYATT ? 1 : 0) }),
+      getInventory: () => ({ getItems: () => [{ getId: () => KYATT }], getAmount: (id) => (id === KYATT ? 1 : 0) }),
       getMovementQueue: () => ({ size: () => 0, walkToObject: (object, { execute }) => execute() }),
     };
     assert.equal(a.update({ player, nowMs: 1000 }), 'success', 'no rumours: nothing it may cook');
@@ -311,7 +244,7 @@ test("cooking: a bot leaves Hunter meat its Hunters' Rumours do not unlock", () 
 });
 
 test('fishing spots are indexed by the tools they take (from the cache option list)', () => {
-  const { spotKeys } = require('../plugins/bots/scripts/skilling/Fish.PlayerBots');
+  const { spotKeys } = require('../plugins/bots/brain/actions/Fish.PlayerBots');
   const spot = (name, actions) => ({ getName: () => name, getId: () => 1520, getActions: () => actions });
   assert.deepEqual(spotKeys(spot('Fishing spot', ['Cage', 'Harpoon', null, null, null])), ['LOBSTER_POT', 'HARPOON']);
   assert.deepEqual(spotKeys(spot('Rod Fishing spot', ['Lure', 'Bait', null, null, null])), ['FLY_FISHING_ROD', 'PIKE_ROD']);
@@ -321,8 +254,7 @@ test('fishing spots are indexed by the tools they take (from the cache option li
 /** Fishing action scene: a spot the bot cannot route into reach, and one it can. */
 function fishingScene(reachableDestX, playerX = 2600, playerY = 3400) {
   const { Location: Loc } = require('../dist/game/model/Location');
-  const spotNpc = (x, y, index) => ({
-    getIndex: () => index,
+  const spotNpc = (x, y) => ({
     getLocation: () => new Loc(x, y, 0),
     getSpawnPosition: () => new Loc(x, y, 0),
     getDefinition: () => ({ getName: () => 'Fishing spot', getId: () => 1520, getActions: () => ['Cage'] }),
@@ -330,12 +262,10 @@ function fishingScene(reachableDestX, playerX = 2600, playerY = 3400) {
     getSize: () => 1,
     isRegistered: () => true,
   });
-  const near = spotNpc(2600, 3400, 1);
-  const far = spotNpc(2608, 3400, 2);
+  const near = spotNpc(2600, 3400);
+  const far = spotNpc(2608, 3400);
   const walked = [];
-  const world = skillingWorld({
-    // The spot's fishing click: the bot walks at that spot.
-    onClick: (name, [index]) => { if (name === 'sendInteractNpc') walked.push(index === 1 ? near : far); },
+  const world = {
     core: {
       World: { getNpcs: () => [near, far], getNpcsNear: () => [near, far] },
       RsmodRouteFinding: class {
@@ -344,7 +274,7 @@ function fishingScene(reachableDestX, playerX = 2600, playerY = 3400) {
       },
     },
     routes: { canReachSpot: () => true },
-  });
+  };
   const player = {
     ...fakePlayer('fisher', playerX, playerY),
     getPrivateArea: () => null,
@@ -356,7 +286,7 @@ function fishingScene(reachableDestX, playerX = 2600, playerY = 3400) {
 }
 
 test('a fishing spot the bot cannot reach is skipped for a reachable one', () => {
-  const { createFishAction } = require('../plugins/bots/scripts/skilling/Fish.PlayerBots');
+  const { createFishAction } = require('../plugins/bots/brain/actions/Fish.PlayerBots');
   const Fishing = require('../plugins/skills/Fishing.plugin');
   const real = { spotTools: Fishing.spotTools, isFishingActive: Fishing.isFishingActive };
   Fishing.spotTools = () => [{ tool: 'LOBSTER_POT', clickType: 1 }];
@@ -376,7 +306,7 @@ test('a fishing spot the bot cannot reach is skipped for a reachable one', () =>
 });
 
 test('a fishing cluster with no reachable spot is dropped, not idled on', () => {
-  const { createFishAction } = require('../plugins/bots/scripts/skilling/Fish.PlayerBots');
+  const { createFishAction } = require('../plugins/bots/brain/actions/Fish.PlayerBots');
   const Fishing = require('../plugins/skills/Fishing.plugin');
   const real = { spotTools: Fishing.spotTools, isFishingActive: Fishing.isFishingActive };
   Fishing.spotTools = () => [{ tool: 'LOBSTER_POT', clickType: 1 }];
@@ -395,7 +325,7 @@ test('a fishing cluster with no reachable spot is dropped, not idled on', () => 
 });
 
 test('a fishing site whose planning is starved is taken after a short grace, not stood on', () => {
-  const { createFishAction } = require('../plugins/bots/scripts/skilling/Fish.PlayerBots');
+  const { createFishAction } = require('../plugins/bots/brain/actions/Fish.PlayerBots');
   const Fishing = require('../plugins/skills/Fishing.plugin');
   const real = { spotTools: Fishing.spotTools, isFishingActive: Fishing.isFishingActive };
   Fishing.spotTools = () => [{ tool: 'LOBSTER_POT', clickType: 1 }];
@@ -416,9 +346,9 @@ test('a fishing site whose planning is starved is taken after a short grace, not
 });
 
 test('a site walk that produces no movement at all is dropped quickly', () => {
-  const { createFishAction } = require('../plugins/bots/scripts/skilling/Fish.PlayerBots');
+  const { createFishAction } = require('../plugins/bots/brain/actions/Fish.PlayerBots');
   const { peekMovementRequest: peek } =
-    require('../plugins/sdk/Movement.PlayerSdk');
+    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const Fishing = require('../plugins/skills/Fishing.plugin');
   const real = { spotTools: Fishing.spotTools, isFishingActive: Fishing.isFishingActive };
   Fishing.spotTools = () => [{ tool: 'LOBSTER_POT', clickType: 1 }];
@@ -506,15 +436,15 @@ test('pvp seek index buckets nearby bots and tracks target caps within a tick', 
 });
 
 test('with nothing in live range a gatherer walks to the nearest indexed object, else searches home', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
+  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/sdk/Movement.PlayerSdk');
+    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   // Swamp copper sits 70 tiles from the Lumbridge spawn: outside the live 3x3 search.
   // The nearer indexed rock has no route (the planner says so), the next one does.
   const indexed = [{ id: 7, x: 3200, y: 3150 }, { id: 7, x: 3229, y: 3148 }];
   const asked = [];
-  const world = skillingWorld({
+  const world = {
     objectSearch: {
       findCandidatesByIds: () => [],
       findNearestIndexedLocation: (_, ids, { accept }) => {
@@ -524,7 +454,7 @@ test('with nothing in live range a gatherer walks to the nearest indexed object,
       },
     },
     routes: { canReachSpot: (_player, spot) => spot.x !== 3200 },
-  });
+  };
   const run = () => {
     const a = createInteractObjectAction({ catalog: 'rock', tier: 'copper', option: 'Mine' }, world);
     const player = {
@@ -546,15 +476,15 @@ test('with nothing in live range a gatherer walks to the nearest indexed object,
 });
 
 test('re-mining a respawned rock from the same tile is not mistaken for an unreachable rock', () => {
-  const { createInteractObjectAction, CLAIMS } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
+  const { createInteractObjectAction, CLAIMS } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const rock = { getId: () => 11161, getLocation: () => new Loc(3230, 3145, 0) };
   CLAIMS.clear();
   let clicks = 0;
-  const world = skillingWorld({
+  const world = {
     objectSearch: { findCandidatesByIds: () => [rock] },
-    onClick: (name) => { if (name === 'sendInteractLoc') clicks += 1; },
-  });
+    emitObjectInteraction: () => { clicks += 1; },
+  };
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'copper', option: 'Mine' }, world);
   const player = {
     ...fakePlayer('miner'), getLocation: () => new Loc(3230, 3146, 0),
@@ -620,8 +550,8 @@ test('forced facing is re-sent after walking (same-coordinate setPositionToFace 
 });
 
 test('walking at a live gather target counts as progress for the brain stall', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
-  const world = skillingWorld({ objectSearch: { findCandidatesByIds: () => [] }, emitObjectInteraction: () => {} });
+  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const world = { objectSearch: { findCandidatesByIds: () => [] }, emitObjectInteraction: () => {} };
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'tin', option: 'Mine' }, world);
   const player = { ...fakePlayer('miner'), getPrivateArea: () => null };
   let moved = true;
@@ -632,14 +562,14 @@ test('walking at a live gather target counts as progress for the brain stall', (
 });
 
 test('a gather walk that produces no movement is dropped instead of retried forever', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
+  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const rock = { getId: () => 11361, getLocation: () => new Loc(3155, 3340, 0), getType: () => 10, getFace: () => 0 };
-  const world = skillingWorld({
+  const world = {
     core: { RsmodRouteFinding: class { findRoute() { return { success: false }; } } },
     objectSearch: { findCandidatesByIds: () => [rock] },
     emitObjectInteraction: () => {},
-  });
+  };
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'tin', option: 'Mine' }, world);
   const player = {
     ...fakePlayer('miner'), getLocation: () => new Loc(3161, 3347, 0),
@@ -658,17 +588,17 @@ test('a gather walk that produces no movement is dropped instead of retried fore
 });
 
 test('an object behind a fence is walked at with brain movement, not clicked blindly', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
+  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/sdk/Movement.PlayerSdk');
+    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const rock = { getId: () => 11361, getLocation: () => new Loc(3172, 3366, 0), getType: () => 10, getFace: () => 0 };
   let clicks = 0;
-  const world = skillingWorld({
+  const world = {
     core: { RsmodRouteFinding: class { findRoute() { return { success: false }; } } },
     objectSearch: { findCandidatesByIds: () => [rock] },
-    onClick: (name) => { if (name === 'sendInteractLoc') clicks += 1; },
-  });
+    emitObjectInteraction: () => { clicks += 1; },
+  };
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'tin', option: 'Mine' }, world);
   const player = {
     ...fakePlayer('miner'), getLocation: () => new Loc(3161, 3347, 0),
@@ -687,17 +617,17 @@ test('an object behind a fence is walked at with brain movement, not clicked bli
 });
 
 test('a far spot the route planner cannot reach (an island) is never picked', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
-  const { clearMovementRequest: clear } = require('../plugins/sdk/Movement.PlayerSdk');
+  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const { clearMovementRequest: clear } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const spots = [{ x: 3100, y: 3100, z: 0 }, { x: 3150, y: 3230, z: 0 }]; // Tutorial Island, then the mainland
-  const world = skillingWorld({
+  const world = {
     objectSearch: {
       findCandidatesByIds: () => [],
       findNearestIndexedLocation: (_player, _ids, { accept }) => spots.find((spot) => accept(1276, spot.x, spot.y, 0)) ?? null,
     },
     routes: { canReachSpot: (_player, spot) => spot.x !== 3100 },
-  });
+  };
   const a = createInteractObjectAction({ catalog: 'tree', tier: 'normal', option: 'Chop down' }, world);
   const player = {
     ...fakePlayer('chopper'), getLocation: () => new Loc(3155, 3147, 0), getPrivateArea: () => null,
@@ -710,14 +640,14 @@ test('a far spot the route planner cannot reach (an island) is never picked', ()
 });
 
 test('gatherers claim their rock; a crowd moves on to the next spot instead of queueing', () => {
-  const { createInteractObjectAction, CLAIMS } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
+  const { createInteractObjectAction, CLAIMS } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/sdk/Movement.PlayerSdk');
+    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   CLAIMS.clear();
   const rock = { getId: () => 11161, getLocation: () => new Loc(3230, 3145, 0) };
   const asked = [];
-  const world = skillingWorld({
+  const world = {
     objectSearch: {
       findCandidatesByIds: () => [rock],
       // Another copper mine 150 tiles away, plus the crowded rock itself.
@@ -728,7 +658,7 @@ test('gatherers claim their rock; a crowd moves on to the next spot instead of q
       },
     },
     emitObjectInteraction: () => {},
-  });
+  };
   const miner = (name) => ({
     ...fakePlayer(name), getLocation: () => new Loc(3230, 3146, 0), isRegistered: () => true,
     getPrivateArea: () => ({ getObjects: () => [rock] }),
@@ -738,10 +668,10 @@ test('gatherers claim their rock; a crowd moves on to the next spot instead of q
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'copper', option: 'Mine' }, world);
   const first = miner('first');
   const second = miner('second');
-  const { requestMovement } = require('../plugins/sdk/Movement.PlayerSdk');
+  const { requestMovement } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   requestMovement(first, 3308, 3015, { reason: 'brain_search_walk' }); // leftover far search walk
   a.update({ player: first, state: {}, nowMs: 1000, frame: { lastProgressAt: 0 } });
-  assert.equal(CLAIMS.get('11161:3230:3145:0')?.bot, require('../plugins/sdk/Server.PlayerSdk').BotServer.handleOf(first), 'the first miner claims the rock');
+  assert.equal(CLAIMS.get('11161:3230:3145:0')?.player, first, 'the first miner claims the rock');
   assert.equal(peek(first), null, 'the leftover search walk is dropped, so it cannot drag the miner away');
   assert.equal(a.update({ player: second, state: {}, nowMs: 1000, frame: { lastProgressAt: 0 } }), 'wait');
   assert.equal(asked.length, 0, 'a short crowd is waited out: the rock respawns in seconds');
@@ -754,17 +684,17 @@ test('gatherers claim their rock; a crowd moves on to the next spot instead of q
 });
 
 test('a far walk that stalls makes only that bot try another spot', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
-  const { clearMovementRequest: clear } = require('../plugins/sdk/Movement.PlayerSdk');
+  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const { clearMovementRequest: clear } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const spots = [{ x: 3285, y: 3361, z: 0 }, { x: 3300, y: 3290, z: 0 }];
-  const world = skillingWorld({
+  const world = {
     objectSearch: {
       findCandidatesByIds: () => [],
       findNearestIndexedLocation: (_player, _ids, { accept }) => spots.find((spot) => accept(11161, spot.x, spot.y, 0)) ?? null,
     },
     routes: { canReachSpot: () => true },
-  });
+  };
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'copper', option: 'Mine' }, world);
   const bot = (name, x, y) => ({
     ...fakePlayer(name), getLocation: () => new Loc(x, y, 0), getPrivateArea: () => null,
@@ -810,56 +740,53 @@ test('choose re-rolls a weighted option each time and runs its actions in order'
 });
 
 test('sellItems walks to the nearest general store keeper and sells through the shop', () => {
-  const { createSellItemsAction } = require('../plugins/bots/scripts/skilling/SellItems.PlayerBots');
+  const { createSellItemsAction } = require('../plugins/bots/brain/actions/SellItems.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/sdk/Movement.PlayerSdk');
+    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
-  const { BotServer } = require('../plugins/sdk/Server.PlayerSdk');
-  // Lumbridge's general store keeper (shops.json): a general store by name.
   const keeper = {
     ...fakeNpc('Shop keeper', 3212, 3246),
-    getIndex: () => 7,
-    isNpc: () => true,
-    getId: () => 2813,
     getDefinition: () => ({ getId: () => 2813, getName: () => 'Shop keeper' }),
   };
-  assert.notEqual(new BotServer(require('../dist/plugins/PluginManager').PluginManager.getCoreApi()).generalStoreShop(keeper), null);
+  const sold = [];
+  let opened = null;
   let stand = new Loc(3230, 3146, 0);
-  let shopOpen = false;
   const inventory = new Map([[436, 3], [438, 2], [333, 16]]);
-  const slots = () => [...inventory.keys()].map((id) => ({ getId: () => id, getAmount: () => inventory.get(id) }));
-  const world = skillingWorld({
-    core: { World: { getNpcs: () => [keeper], getNpcsNear: () => [keeper] } },
-    shop: () => (shopOpen ? { name: 'General store', items: [] } : null),
-    onClick: (name, args) => {
-      if (name === 'sendInteractNpc') shopOpen = args[0] === 7 && args[1] === 'Trade';
-      if (name === 'sendShopSell') inventory.delete(slots()[args[0]].getId());
-      if (name === 'sendCloseShop') shopOpen = false;
+  const world = {
+    core: {
+      World: { getNpcs: () => [keeper], getNpcsNear: () => [keeper] },
+      ShopManager: {
+        INVENTORY_INTERFACE_ID: 3823,
+        open: (_p, shopId) => { opened = shopId; return true; },
+        close: () => {},
+        handleItemContainerAction: (_p, act) => { sold.push([act.itemId, act.amount]); inventory.delete(act.itemId); },
+      },
     },
-  });
+  };
   const player = {
     ...fakePlayer('miner'), getLocation: () => stand, getPrivateArea: () => null,
     getMovementQueue: () => ({ size: () => 0 }),
-    getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0, getItems: slots }),
+    getInventory: () => ({
+      getAmount: (id) => inventory.get(id) ?? 0,
+      getItems: () => [...inventory.keys()].map((id) => ({ getId: () => id })),
+    }),
   };
-  const a = createSellItemsAction({ itemIds: [436, 438] });
+  const a = createSellItemsAction({ itemIds: [436, 438] }, world, new Map([[2813, 1222]]));
   assert.equal(a.update({ player, nowMs: 1000 }), 'running');
-  assert.deepEqual([peek(player).x, peek(player).y], [3212, 3246], 'walks to the store keeper');
+  assert.deepEqual([peek(player).x, peek(player).y], [3212, 3246], 'walks to the store found in the NPC index');
   clear(player);
   stand = new Loc(3213, 3247, 0);
-  assert.equal(a.update({ player, nowMs: 60000 }), 'running');
-  assert.deepEqual(world.clicks[0], ['sendInteractNpc', 7, 'Trade'], "clicks Trade on the keeper");
-  assert.equal(a.update({ player, nowMs: 60600 }), 'success');
-  assert.deepEqual(world.clicks.slice(1).map(([name]) => name), ['sendShopSell', 'sendShopSell', 'sendCloseShop'],
-    'sells each listed resource with Sell clicks, then closes the shop');
+  assert.equal(a.update({ player, nowMs: 60000 }), 'success');
+  assert.equal(opened, 1222, 'opens the keeper\'s general store');
+  assert.deepEqual(sold, [[436, 3], [438, 2]], 'sells only the listed resources');
   assert.equal(inventory.get(333), 16, 'the rest of the inventory is kept');
 });
 
 test('a bank one bot cannot walk to is skipped by that bot only', () => {
-  const { createBankAction } = require('../plugins/bots/scripts/skilling/Bank.PlayerBots');
+  const { createBankAction } = require('../plugins/bots/brain/actions/Bank.PlayerBots');
   const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/sdk/Movement.PlayerSdk');
+    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const boothId = 6083; // a bank booth id; no cache in tests, so give it its Bank option
   const realForId = ObjectDefinition.forId;
@@ -867,7 +794,7 @@ test('a bank one bot cannot walk to is skipped by that bot only', () => {
   const booth = (x, y) => ({ getId: () => boothId, getLocation: () => new Loc(x, y, 0) });
   const alKharid = booth(3269, 3167);
   const draynor = booth(3092, 3243);
-  const world = skillingWorld({ objectSearch: { findCandidatesByIds: () => [alKharid, draynor] } });
+  const world = { objectSearch: { findCandidatesByIds: () => [alKharid, draynor] } };
   const a = createBankAction({}, world);
   const player = {
     ...fakePlayer('miner'), getLocation: () => new Loc(3240, 3180, 0), getPrivateArea: () => null,
@@ -889,10 +816,10 @@ test('a bank one bot cannot walk to is skipped by that bot only', () => {
 });
 
 test('a nearby bank booth across a wall is approached by brain movement, not a failed direct walk', () => {
-  const { createBankAction } = require('../plugins/bots/scripts/skilling/Bank.PlayerBots');
+  const { createBankAction } = require('../plugins/bots/brain/actions/Bank.PlayerBots');
   const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/sdk/Movement.PlayerSdk');
+    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const boothId = 6083;
   const realForId = ObjectDefinition.forId;
@@ -902,11 +829,11 @@ test('a nearby bank booth across a wall is approached by brain movement, not a f
     getLocation: () => new Loc(2946, 3369, 0),
     getDefinition: () => ({ getSizeX: () => 1, getSizeY: () => 1 }),
   };
-  const world = skillingWorld({
+  const world = {
     objectSearch: { findCandidatesByIds: () => [booth] },
     // Every strict route fails: the Falador wall between the bot and the booth.
     core: { RsmodRouteFinding: class { findRoute() { return { success: false }; } } },
-  });
+  };
   const a = createBankAction({}, world);
   const player = {
     ...fakePlayer('chopper'), getLocation: () => new Loc(2935, 3367, 0), getPrivateArea: () => null,
@@ -925,16 +852,16 @@ test('a nearby bank booth across a wall is approached by brain movement, not a f
 });
 
 test('a bank upstairs: the bot walks back down to its floor before the step ends', () => {
-  const { createBankAction } = require('../plugins/bots/scripts/skilling/Bank.PlayerBots');
+  const { createBankAction } = require('../plugins/bots/brain/actions/Bank.PlayerBots');
   const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/sdk/Movement.PlayerSdk');
+    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const boothId = 18491;
   const realForId = ObjectDefinition.forId;
   ObjectDefinition.forId = (id) => (id === boothId ? { getInteractions: () => [null, 'Bank'] } : realForId.call(ObjectDefinition, id));
   const castleBooth = { getId: () => boothId, getLocation: () => new Loc(3208, 3221, 2) };
-  const world = skillingWorld({ objectSearch: { findCandidatesByIds: (_, __, { z }) => (z === 2 ? [castleBooth] : []) } });
+  const world = { objectSearch: { findCandidatesByIds: (_, __, { z }) => (z === 2 ? [castleBooth] : []) } };
   const a = createBankAction({}, world);
   let at = new Loc(3215, 3218, 0);
   let full = true;
@@ -958,9 +885,9 @@ test('a bank upstairs: the bot walks back down to its floor before the step ends
 
 test('a firemaker on a tile that refuses fires (a bank floor) moves off it, and gives up if nowhere works', () => {
   const Firemaking = require('../plugins/skills/Firemaking.plugin');
-  const { createLightFireAction } = require('../plugins/bots/scripts/skilling/LightFire.PlayerBots');
+  const { createLightFireAction } = require('../plugins/bots/brain/actions/LightFire.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/sdk/Movement.PlayerSdk');
+    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   const real = { ...Firemaking };
   // The bank tile the bot stands on refuses fires; the street outside does not.
@@ -971,18 +898,13 @@ test('a firemaker on a tile that refuses fires (a bank floor) moves off it, and 
     isWoodcuttingLog: () => true,
     canPlayerBurnLog: () => true,
     isFireTileBlocked: (loc) => blockedTiles(loc),
+    startBotInventoryFiremaking: () => { started += 1; return true; },
   });
   try {
-    skillingWorld({ onClick: (name) => { if (name === 'sendUseItemOnItem') started += 1; } });
-    const a = createLightFireAction({});
-    const items = new Map([[1511, 1]]);
+    const a = createLightFireAction({}, {});
     const player = {
       ...fakePlayer('firemaker', 3208, 3220), getPrivateArea: () => null,
-      getInventory: () => ({
-        getItems: () => [...items.keys()].map((id) => ({ getId: () => id, getAmount: () => items.get(id) })),
-        getAmount: (id) => items.get(id) ?? 0,
-        adds: (id, n) => items.set(id, (items.get(id) ?? 0) + n),
-      }),
+      getInventory: () => ({ getItems: () => [{ getId: () => 1511 }] }),
       getMovementQueue: () => ({ size: () => 0 }),
     };
     assert.equal(a.update({ player }), 'running');
@@ -995,21 +917,20 @@ test('a firemaker on a tile that refuses fires (a bank floor) moves off it, and 
     assert.equal(a.update({ player }), 'failed', 'nowhere clear: the step gives up so the activity moves on');
     blockedTiles = () => false;
     assert.equal(a.update({ player }), 'running');
-    assert.equal(started, 1, 'lights on a clear tile: the tinderbox used on the log');
-    assert.ok(items.get(590) > 0, 'with a tinderbox it was given (a tool)');
+    assert.equal(started, 1, 'lights on a clear tile');
   } finally {
     Object.assign(Firemaking, real);
   }
 });
 
 test('a gatherer commits to its far spot: no turning back halfway, and it waits on arrival', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
+  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
   const { peekMovementRequest: peek, clearMovementRequest: clear } =
-    require('../plugins/sdk/Movement.PlayerSdk');
+    require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   let at = new Loc(3230, 3150, 0);
   const asked = [];
-  const world = skillingWorld({
+  const world = {
     objectSearch: {
       findCandidatesByIds: () => [],
       // Nearest spot from wherever the bot stands: the swamp mine behind it, or Varrock ahead.
@@ -1021,7 +942,7 @@ test('a gatherer commits to its far spot: no turning back halfway, and it waits 
       },
     },
     routes: { canReachSpot: () => true },
-  });
+  };
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'copper', option: 'Mine' }, world);
   const player = {
     ...fakePlayer('miner'), getLocation: () => at, getPrivateArea: () => null,
@@ -1046,11 +967,11 @@ test('a gatherer commits to its far spot: no turning back halfway, and it waits 
 });
 
 test('a long walk toward a far spot counts as progress for the brain', () => {
-  const { createInteractObjectAction } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
-  const { clearMovementRequest: clear } = require('../plugins/sdk/Movement.PlayerSdk');
+  const { createInteractObjectAction } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
+  const { clearMovementRequest: clear } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   let at = new Loc(3150, 3307, 0);
-  const world = skillingWorld({ objectSearch: { findCandidatesByIds: () => [], findNearestIndexedLocation: () => ({ x: 3285, y: 3361, z: 0 }) } });
+  const world = { objectSearch: { findCandidatesByIds: () => [], findNearestIndexedLocation: () => ({ x: 3285, y: 3361, z: 0 }) } };
   const a = createInteractObjectAction({ catalog: 'rock', tier: 'copper', option: 'Mine' }, world);
   const player = {
     ...fakePlayer('miner'), getLocation: () => at, getPrivateArea: () => null,
@@ -1069,7 +990,7 @@ test('a long walk toward a far spot counts as progress for the brain', () => {
 });
 
 test('a tier list gathers from every listed rock kind', () => {
-  const { resolveCatalogObjectIds } = require('../plugins/sdk/ObjectCatalog.PlayerSdk');
+  const { resolveCatalogObjectIds } = require('../plugins/bots/brain/ObjectCatalog.PlayerBots');
   const copper = resolveCatalogObjectIds({ catalog: 'rock', tier: 'copper' });
   const tin = resolveCatalogObjectIds({ catalog: 'rock', tier: 'tin' });
   const both = resolveCatalogObjectIds({ catalog: 'rock', tier: ['copper', 'tin'] });
@@ -1077,17 +998,17 @@ test('a tier list gathers from every listed rock kind', () => {
   assert.deepEqual([...both].sort(), [...new Set([...copper, ...tin])].sort());
 });
 
-const { pvpTurn } = require('../plugins/bots/scripts/pvp/PvpFight.PlayerBots');
-const { PvpController } = require('../plugins/bots/scripts/pvp/PvpController.PlayerBots');
+const { createPvpCombatAction } = require('../plugins/bots/brain/actions/PvpCombat.PlayerBots');
+const { PvpController } = require('../plugins/bots/brain/pvp/PvpController.PlayerBots');
 const { Location } = require('../dist/game/model/Location');
-const { peekMovementRequest, clearMovementRequest } = require('../plugins/sdk/Movement.PlayerSdk');
-const { __testing: loadoutTesting } = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots');
-const { getWildernessHotspot, listWildernessHotspots } = require('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots');
+const { peekMovementRequest, clearMovementRequest } = require('../plugins/bots/behaviours/navigation/Navigation.PlayerBots');
+const { __testing: loadoutTesting } = require('../plugins/bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots');
+const { getWildernessHotspot, listWildernessHotspots } = require('../plugins/bots/behaviours/pvp/WildernessHotspotRegistry.PlayerBots');
 const { SkillManager } = require('../dist/game/content/skill/SkillManager');
 
 test('a requested PvP profile and archetype reach the first kit before the bot joins the world', () => {
   const { createBotRegistry } = require('../plugins/bots/runtime/Registry.PlayerBots');
-  const { assignPvpMetadata } = require('../plugins/bots/scripts/pvp/PvpAssignment.PlayerBots');
+  const { assignPvpMetadata } = require('../plugins/bots/behaviours/pvp/PvpAssignment.PlayerBots');
   let equipped, joined = false;
   const activities = [];
   const metadata = { profileId: 'elite', loadoutId: 'deep_wild_nh', generatedArchetypeId: 'elite_nh_ags',
@@ -1122,8 +1043,8 @@ test('a requested PvP profile and archetype reach the first kit before the bot j
 test('regional PvP bots use varied catalogue gear and favour towns over the levelled Wilderness', (t) => {
   const { Wilderness } = require('../dist/game/content/wilderness/Wilderness');
   const { createBotRegistry } = require('../plugins/bots/runtime/Registry.PlayerBots');
-  const { buildRoamingPvpMetadata, assignPvpMetadata } = require('../plugins/bots/scripts/pvp/PvpAssignment.PlayerBots');
-  const { PVP_BOT_SETTINGS } = require('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots');
+  const { buildRoamingPvpMetadata, assignPvpMetadata } = require('../plugins/bots/behaviours/pvp/PvpAssignment.PlayerBots');
+  const { PVP_BOT_SETTINGS } = require('../plugins/bots/behaviours/pvp/WildernessHotspotRegistry.PlayerBots');
   let seed = 652;
   t.mock.method(Math, 'random', () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32));
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -1147,7 +1068,7 @@ test('regional PvP bots use varied catalogue gear and favour towns over the leve
     buildRoamingPvpMetadata: () => buildRoamingPvpMetadata({ config: { pvp: { profileWeights: [{ value: 'elite', weight: 1 }] } } }),
     assignPvpMetadata,
     applyInitialPvpLoadout: (player, state) => {
-      generated.push(loadoutTesting.buildGeneratedKit(player, state));
+      generated.push(loadoutTesting.buildGeneratedPreset(player, state));
       return true;
     },
     emitPlayerLogin() {}, ensureBehaviorTaskStarted() {},
@@ -1171,46 +1092,29 @@ test('regional PvP bots use varied catalogue gear and favour towns over the leve
     'roamers use the varied catalogue instead of the eighteen player presets');
   assert.ok(new Set(generated.map((entry) => entry.archetypeId)).size > 18);
   const { ItemIdentifiers } = require('../dist/util/ItemIdentifiers');
-  assert.ok(generated.some((entry) => entry.kit.inventory.some((item) => item.id === ItemIdentifiers.DRAGON_CLAWS)),
+  assert.ok(generated.some((entry) => entry.preset.getInventory().some((item) => item.getId() === ItemIdentifiers.DRAGON_CLAWS)),
     'valuable gear can appear in the loot');
 });
 
-test('unmatched pvp bots walk between seek retries; overlays return to their activity', (t) => {
-  let target = null;
-  useFakeServer(t, {
-    hitpoints: () => 99, dying: () => false, online: () => true,
-    attacker: () => null, target: () => target,
-  });
+test('unmatched pvp bots walk between seek retries; overlays return to their activity', () => {
   const calls = [];
   const controller = {
     tick: () => calls.push('fight'), ensureLoadout() {},
     seek: () => calls.push('seek'), wanderWhileSeeking: () => calls.push('walk'),
   };
   const ctx = { nowMs: 10, player: { getHitpoints: () => 99 }, state: { pvp: { nextActionAt: 100 } } };
-  pvpTurn({ ...ctx, controller });
+  createPvpCombatAction({}, controller).update(ctx);
   assert.deepEqual(calls, ['walk']);
   calls.length = 0;
-  assert.equal(pvpTurn({ ...ctx, controller, exitWhenIdle: true }), 'success');
+  assert.equal(createPvpCombatAction({ exitWhenIdle: true }, controller).update(ctx), 'success');
   assert.deepEqual(calls, []);
-  target = { name: 'opponent' };
-  pvpTurn({ ...ctx, controller });
+  ctx.player.getCombat = () => ({ getTarget: () => ({ getHitpoints: () => 99 }) });
+  createPvpCombatAction({}, controller).update(ctx);
   assert.deepEqual(calls, ['fight']);
 });
 
-/** Puts sdk.server in place with `overrides` over the real one, for the test's length. */
-function useFakeServer(t, overrides) {
-  const { bindServer } = require('../plugins/bots/scripts/pvp/Game.PlayerBots');
-  const { worldServer } = require('../plugins/sdk/Server.PlayerSdk');
-  bindServer(Object.assign(Object.create(worldServer()), overrides));
-  t.after(() => bindServer(null));
-}
-
-test('the PvP action and controller retaliate against bot attacks without a player-click event', (t) => {
-  // The decision only: the Attack click itself is covered by tests/pvp-sdk-parity.test.cjs.
-  const { BotServer } = require('../plugins/sdk/Server.PlayerSdk');
-  const raw = (handle) => BotServer.playerOf(handle);
-  t.mock.method(require('../plugins/bots/scripts/pvp/PvpEffects.PlayerBots'), 'attack', (bot, target) => raw(bot).getCombat().attack(raw(target)));
-  const { PvpValidateEngagementNode } = require('../plugins/bots/scripts/pvp/PvpValidateEngagementNode.PlayerBots');
+test('the PvP action and controller retaliate against bot attacks without a player-click event', () => {
+  const { PvpValidateEngagementNode } = require('../plugins/bots/behaviours/nodes/pvp/PvpValidateEngagementNode.PlayerBots');
   const { CanAttackResponse } = require('../dist/game/content/combat/CombatFactory');
   const actor = (name) => ({ ...fakePlayer(name), isPlayer: () => true,
     isRegistered: () => true, getHitpoints: () => 99, busy: () => false });
@@ -1231,15 +1135,15 @@ test('the PvP action and controller retaliate against bot attacks without a play
     CombatFactory: { getMethod: () => null, canAttackPermission: (_, target) =>
       permitted || target !== attacker ? CanAttackResponse.CAN_ATTACK : CanAttackResponse.CANT_ATTACK_IN_AREA },
   });
-  useFakeServer(t, { inMulti: () => false, canAttack: (a, b) =>
-    controller.CombatFactory.canAttackPermission(raw(a), raw(b)) === CanAttackResponse.CAN_ATTACK });
   controller.validateEngagementNode = new PvpValidateEngagementNode({
+    api: { getAreaManager: () => ({ inMulti: () => false }), getCombatFactory: () => controller.CombatFactory },
     resolveTargetPlayer: (state) => state.pvp.targetPlayer,
     isValidTarget: controller.isValidTarget.bind(controller),
   });
-  const tick = () => pvpTurn({ player, state, controller, nowMs: 1000 });
+  const action = createPvpCombatAction({}, controller);
+  const tick = () => action.update({ player, state, nowMs: 1000 });
   const pursue = () => { combatTarget = quarry; state.pvp = {
-    targetPlayer: BotServer.handleOf(quarry), targetUsername: quarry.getUsername(), endsAt: 10_000,
+    targetPlayer: quarry, targetUsername: quarry.getUsername(), endsAt: 10_000,
   }; attacks.length = 0; };
 
   tick();
@@ -1255,11 +1159,11 @@ test('the PvP action and controller retaliate against bot attacks without a play
     { ...attacker, isPlayer: () => false }, { ...attacker, getPrivateArea: () => ({}) },
   ]) {
     pursue(); incoming = invalid; tick();
-    assert.equal(state.pvp.targetPlayer, BotServer.handleOf(quarry), 'invalid or absent attackers cannot replace the quarry');
+    assert.equal(state.pvp.targetPlayer, quarry, 'invalid or absent attackers cannot replace the quarry');
     assert.equal(attacks.length, 0);
   }
   pursue(); incoming = attacker; permitted = false; tick();
-  assert.equal(state.pvp.targetPlayer, BotServer.handleOf(quarry), 'retaliation respects combat permissions');
+  assert.equal(state.pvp.targetPlayer, quarry, 'retaliation respects combat permissions');
   assert.equal(attacks.length, 0);
 });
 
@@ -1287,8 +1191,8 @@ test('a PvP bot rejects a real player outside the Wilderness combat-level range'
     'a player within 26 combat levels is still a valid target');
 });
 
-test('jump-on-kill only assigns bystander bots that can attack the player at this depth', (t) => {
-  const { PvpJumpOnKillPolicy } = require('../plugins/bots/scripts/pvp/PvpJumpOnKillPolicy.PlayerBots');
+test('jump-on-kill only assigns bystander bots that can attack the player at this depth', () => {
+  const { PvpJumpOnKillPolicy } = require('../plugins/bots/behaviours/policies/PvpJumpOnKillPolicy.PlayerBots');
   const at = new Location(3100, 3720, 0);
   const low = wildernessActor('LowBot', 70, true, at);
   const inRange = wildernessActor('MidBot', 100, true, at);
@@ -1299,9 +1203,9 @@ test('jump-on-kill only assigns bystander bots that can attack the player at thi
     pvp: { profileId, targetUsername: null, targetPlayer: null },
   });
   const lowState = state('elite'), midState = state('elite');
-  useFakeServer(t, { nearbyPlayers: () => [low, inRange] });
   const policy = new PvpJumpOnKillPolicy({
     botStatesByName: new Map([[low.getUsername(), lowState], [inRange.getUsername(), midState]]),
+    api: { getWorld: () => ({ getNearbyPlayersForUpdate: () => [low, inRange] }) },
     behaviorMode: { PVP: 'pvp' },
     config: { pjUseChanceByProfile: { elite: 1 }, pjObserveDistanceTiles: 12, pjMaxResponders: 3 },
   });
@@ -1330,12 +1234,8 @@ test('an attack click from outside the Wilderness range does not trigger a bot r
   assert.equal(state.pvp.targetUsername, null);
 });
 
-test('PvP brains retaliate before eating consumes the turn, including an assigned attacker', (t) => {
-  // The decision only: the Attack click itself is covered by tests/pvp-sdk-parity.test.cjs.
-  const { BotServer } = require('../plugins/sdk/Server.PlayerSdk');
-  const raw = (handle) => BotServer.playerOf(handle);
-  t.mock.method(require('../plugins/bots/scripts/pvp/PvpEffects.PlayerBots'), 'attack', (bot, target) => raw(bot).getCombat().attack(raw(target)));
-  const { PvpValidateEngagementNode } = require('../plugins/bots/scripts/pvp/PvpValidateEngagementNode.PlayerBots');
+test('PvP brains retaliate before eating consumes the turn, including an assigned attacker', () => {
+  const { PvpValidateEngagementNode } = require('../plugins/bots/behaviours/nodes/pvp/PvpValidateEngagementNode.PlayerBots');
   const { CanAttackResponse } = require('../dist/game/content/combat/CombatFactory');
   const actor = (name) => ({ ...fakePlayer(name), isPlayer: () => true,
     isRegistered: () => true, getHitpoints: () => 99, busy: () => false });
@@ -1344,7 +1244,7 @@ test('PvP brains retaliate before eating consumes the turn, including an assigne
   const attacks = [];
   player.getCombat = () => ({ getTarget: () => combatTarget, getAttacker: () => attacker,
     attack: (target) => { attacks.push(target); combatTarget = target; } });
-  const state = { mode: 'pvp', pvp: { targetPlayer: BotServer.handleOf(quarry), targetUsername: quarry.getUsername() } };
+  const state = { mode: 'pvp', pvp: { targetPlayer: quarry, targetUsername: quarry.getUsername() } };
   const controller = Object.create(PvpController.prototype);
   Object.assign(controller, {
     botStatesByName: new Map([[player.getUsername(), state]]), behaviorMode: { PVP: 'pvp' },
@@ -1355,9 +1255,8 @@ test('PvP brains retaliate before eating consumes the turn, including an assigne
     CombatFactory: { getMethod: () => null, canAttackPermission: () => permitted
       ? CanAttackResponse.CAN_ATTACK : CanAttackResponse.CANT_ATTACK_IN_AREA },
   });
-  useFakeServer(t, { inMulti: () => false, canAttack: (a, b) =>
-    controller.CombatFactory.canAttackPermission(raw(a), raw(b)) === CanAttackResponse.CAN_ATTACK });
   controller.validateEngagementNode = new PvpValidateEngagementNode({
+    api: { getAreaManager: () => ({ inMulti: () => false }), getCombatFactory: () => controller.CombatFactory },
     isValidTarget: controller.isValidTarget.bind(controller),
   });
   const brain = new BotBrain({ player, state, registry: fakeRegistry(),
@@ -1367,7 +1266,7 @@ test('PvP brains retaliate before eating consumes the turn, including an assigne
   brain.tick(1000);
   assert.equal(actions, 0, 'eating holds the normal action');
   assert.deepEqual(attacks, [attacker], 'support still establishes a legal return attack');
-  assert.equal(state.pvp.targetPlayer, BotServer.handleOf(attacker), 'an unrelated assignment cannot hide the actual attacker');
+  assert.equal(state.pvp.targetPlayer, attacker, 'an unrelated assignment cannot hide the actual attacker');
   assert.equal(state.pvp.targetUsername, attacker.getUsername());
   assert.equal(state.pvp.endsAt, 31000);
   brain.tick(1600);
@@ -1422,11 +1321,11 @@ test('hotspot clusters fill their band from their loadout catalogue; the ditch s
     const band = hotspot.combatLevelRange;
     for (const loadoutId of hotspot.allowedLoadouts) {
       assert.equal(loadoutId.startsWith('f2p_'), false, `${hotspot.id} is members-only`);
-      const generated = loadoutTesting.buildGeneratedKit(null, {
+      const generated = loadoutTesting.buildGeneratedPreset(null, {
         pvp: { hotspotId: hotspot.id, loadoutId, profileId: hotspot.allowedProfiles[0] },
       });
       assert.ok(generated, `${hotspot.id}/${loadoutId} generates a loadout`);
-      const stats = generated.kit.stats;
+      const stats = generated.preset.getStats();
       const level = SkillManager.prototype.getCombatLevel.call({ skills: { maxLevel: stats } });
       assert.ok(level >= band.min && level <= band.max,
         `${hotspot.id}/${loadoutId}: level ${level} outside ${band.min}-${band.max}`);
@@ -1435,16 +1334,16 @@ test('hotspot clusters fill their band from their loadout catalogue; the ditch s
 });
 
 test('every catalogue archetype builds a full loadout, including optional empty inventory slots', () => {
-  const { PVP_LOADOUTS, PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/scripts/pvp/PvpLoadoutRegistry.PlayerBots');
+  const { PVP_LOADOUTS, PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/behaviours/pvp/PvpLoadoutRegistry.PlayerBots');
   for (const loadout of Object.values(PVP_LOADOUTS)) {
     for (const archetypeId of loadout.archetypes) {
-      const generated = loadoutTesting.buildGeneratedKit(null, {
+      const generated = loadoutTesting.buildGeneratedPreset(null, {
         pvp: { loadoutId: loadout.id, profileId: 'elite', generatedArchetypeId: archetypeId },
       });
       assert.equal(generated?.archetypeId, archetypeId, `${loadout.id}/${archetypeId}`);
-      assert.equal(generated.kit.inventory.length, 28);
-      assert.ok(generated.kit.equipment.length > 0);
-      const slots = generated.kit.equipment.map((item) => require('../dist/game/definition/ItemDefinition').ItemDefinition.forId(item.id).getEquipmentType().getSlot());
+      assert.equal(generated.preset.getInventory().length, 28);
+      assert.ok(generated.preset.getEquipment().length > 0);
+      const slots = generated.preset.getEquipment().map((item) => item.getDefinition().getEquipmentType().getSlot());
       assert.ok(slots.includes(Equipment.WEAPON_SLOT), `${archetypeId} has a usable weapon`);
       const definition = PVP_LOADOUT_DEFINITIONS.archetypes.find((entry) => entry.id === archetypeId);
       for (const [key, slot] of [['body', Equipment.BODY_SLOT], ['legs', Equipment.LEG_SLOT]]) {
@@ -1808,21 +1707,19 @@ test('a long walk counts as progress for an action that reports none (a far bank
   assert.equal(brain.frames.length, 1, 'still walking after more than three minutes');
 });
 
-test('a pvp_fighter routine counts seeking and fighting as progress, so its wait is not a stall', () => {
-  const { scriptAction } = require('../plugins/sdk/ScriptRuntime.PlayerSdk');
+test('pvp combat reports seeking progress so the wait is not a stall', () => {
+  const { createPvpCombatAction } = require('../plugins/bots/brain/actions/PvpCombat.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
-  const fighter = require('../plugins/bots/scripts/PvpFighterScript.plugin').script;
-  const a = scriptAction(fighter, () => ({ sdk: {}, bot: {} }));
+  const controller = { tick() {}, seek() {}, wanderWhileSeeking() {}, ensureLoadout() {} };
+  const a = createPvpCombatAction({ id: 'pvpCombat' }, controller);
   let x = 3200;
-  const attributes = new Map();
   const player = {
     ...fakePlayer('wildy'), getLocation: () => new Loc(x, 3500, 0),
     getCombat: () => ({ getTarget: () => null, getAttacker: () => null }),
-    getInventory: () => ({ getItems: () => [] }), getSkillManager: () => ({ getTotalExp: () => 0 }), getHitpoints: () => 99,
-    getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
   };
-  const ctx = { player, state: {}, nowMs: 1000 };
-  a.update(ctx); // starts the run, which notes where the bot stands
+  const state = { pvp: { nextActionAt: Number.MAX_SAFE_INTEGER, targetUsername: null } };
+  const ctx = { player, state, nowMs: 1000 };
+  assert.equal(a.madeProgress(ctx), true, 'the first position counts as movement');
   assert.equal(a.madeProgress(ctx), false, 'standing still with no fight is not progress');
   x = 3201;
   assert.equal(a.madeProgress(ctx), true, 'seeking movement is progress without a target');
@@ -1830,7 +1727,6 @@ test('a pvp_fighter routine counts seeking and fighting as progress, so its wait
   player.getCombat = () => ({ getTarget: () => target, getAttacker: () => null });
   a.madeProgress(ctx);
   assert.equal(a.madeProgress(ctx), true, 'a live fight is progress while standing still');
-  a.stop(ctx);
 });
 
 test('a frame with no progress for three minutes fails and logs a stall', () => {
@@ -1901,7 +1797,7 @@ test('training stages pick opponents by overlapping NPC combat-level bands', () 
 });
 
 test('the NPC cluster index never places a cluster in the Wilderness', () => {
-  const { buildNpcClusters, nearestClusters } = require('../plugins/sdk/NpcClusters.PlayerSdk');
+  const { buildNpcClusters, nearestClusters } = require('../plugins/bots/brain/NpcClusterIndex.PlayerBots');
   const spawns = JSON.parse(fs.readFileSync('data/definitions/npc-spawns.json', 'utf8'));
   const index = buildNpcClusters(spawns.map((n) => ({ key: n.name, x: n.x, y: n.y, z: n.level })));
   assert.ok(nearestClusters(index, ['Goblin'], { x: 3222, y: 3218, z: 0 })[0].distance < 100);
@@ -1910,7 +1806,7 @@ test('the NPC cluster index never places a cluster in the Wilderness', () => {
 });
 
 test('bots discover unvisited NPC spawns and count activated spawns only once', () => {
-  const { npcClustersFor, nearestClusters } = require('../plugins/sdk/NpcClusters.PlayerSdk');
+  const { npcClustersFor, nearestClusters } = require('../plugins/bots/brain/NpcClusterIndex.PlayerBots');
   const at = { getX: () => 3222, getY: () => 3218, getZ: () => 0 };
   const npc = (owner) => ({
     getSpawnPosition: () => at,
@@ -1960,7 +1856,7 @@ test('far bots visited round-robin under the task budget still think every strid
 });
 
 test('the long route planner finds detours past walls and through gates, and gives up on islands', () => {
-  const { planRoute } = require('../plugins/sdk/LongRoutePlanner.PlayerSdk');
+  const { planRoute } = require('../plugins/bots/behaviours/navigation/LongRoutePlanner.PlayerBots');
   const WALL_EAST = 0x8, WALL_WEST = 0x80, BLOCK_WALK = 0x200000;
   // A north-south wall at x=100|101 from y=0..399; its only gap is 150 tiles north of the bot.
   const wall = (x, y) => (y < 400 && y !== 350 ? (x === 100 ? WALL_EAST : x === 101 ? WALL_WEST : 0) : 0);
@@ -1978,7 +1874,7 @@ test('the long route planner finds detours past walls and through gates, and giv
 });
 
 test('the long route planner goes through a closed door that blocks its whole tile (a diagonal door)', () => {
-  const { planRoute } = require('../plugins/sdk/LongRoutePlanner.PlayerSdk');
+  const { planRoute } = require('../plugins/bots/behaviours/navigation/LongRoutePlanner.PlayerBots');
   const LOC = 0x100, BLOCK_WALK = 0x200000;
   // A one-tile corridor north-south at x=158, y=120..160, blocked floor all round; a closed
   // diagonal door stands on (158, 140), the only way from the north half to the south half.
@@ -1995,7 +1891,7 @@ test('the long route planner goes through a closed door that blocks its whole ti
 });
 
 test('a planned walk never skips the far side of a gate it has not crossed', () => {
-  const { nextWaypoint } = require('../plugins/sdk/LongRoutes.PlayerSdk');
+  const { nextWaypoint } = require('../plugins/bots/behaviours/navigation/LongRoutes.PlayerBots');
   const { Location: Loc } = require('../dist/game/model/Location');
   let at = new Loc(3254, 3268, 0);
   const player = { getLocation: () => at, getPrivateArea: () => null };
@@ -2160,14 +2056,14 @@ test('sites split each mode\'s count over the tiers and the registry only assign
   const yewShare = weighted.get('yew_trees') / 2000;
   assert.ok(yewShare > 0.68 && yewShare < 0.82, `weights bias the pick (yews ${yewShare})`);
   const sitesFile = JSON.parse(fs.readFileSync('data/definitions/bot-sites.json', 'utf8'));
-  const loadouts = JSON.parse(fs.readFileSync('plugins/bots/scripts/pvp/data/pvp-bot-loadouts.json', 'utf8')).loadouts;
+  const loadouts = JSON.parse(fs.readFileSync('data/definitions/pvp-bot-loadouts.json', 'utf8')).loadouts;
   for (const site of sitesFile.sites.filter((entry) => entry.pvp)) {
     const tagged = loadouts.filter((loadout) => loadout.tags.includes(site.pvp.style) &&
       (site.pvp.style === 'f2p' || !loadout.tags.includes('f2p'))).map((loadout) => loadout.id);
     assert.deepEqual([...getWildernessHotspot(site.id).allowedLoadouts], tagged, `${site.id} gears from its '${site.pvp.style}' loadouts`);
     assert.equal(getWildernessHotspot(site.id).targetBots, site.bots, site.id);
   }
-  const { siteToHotspot } = require('../plugins/bots/scripts/pvp/WildernessHotspotRegistry.PlayerBots')._test;
+  const { siteToHotspot } = require('../plugins/bots/behaviours/pvp/WildernessHotspotRegistry.PlayerBots')._test;
   const pure = sitesFile.sites.find((entry) => entry.pvp?.style === 'pure');
   const listed = (ids) => siteToHotspot({ ...pure, pvp: { ...pure.pvp, loadouts: ids } }, loadouts).allowedLoadouts;
   assert.deepEqual(listed(['initiate_pure', 'f2p_rune_pure', 'initiate_pure']), ['initiate_pure', 'f2p_rune_pure'],
@@ -2678,17 +2574,19 @@ test('a failed step falls back down its orElse chain: bank, else sell, else drop
   }
 });
 
-test('a bot stows a KO weapon it has held for 15-20s without finishing the fight', (t) => {
-  const { trackSpecWeaponHold } = require('../plugins/bots/scripts/pvp/PvpSpecialAttackPolicy.PlayerBots');
-  const { SUPPORTED_SPEC_WEAPONS } = require('../plugins/bots/scripts/pvp/PvpCombatRuntimeCache.PlayerBots');
+test('a bot stows a KO weapon it has held for 15-20s without finishing the fight', () => {
+  const { trackSpecWeaponHold } = require('../plugins/bots/behaviours/policies/PvpSpecialAttackPolicy.PlayerBots');
+  const { SUPPORTED_SPEC_WEAPONS } = require('../plugins/bots/behaviours/policies/PvpCombatRuntimeCache.PlayerBots');
   const { Equipment } = require('../dist/game/model/container/impl/Equipment');
 
   const specWeaponId = SUPPORTED_SPEC_WEAPONS[0];
   const primaryWeaponId = SUPPORTED_SPEC_WEAPONS[SUPPORTED_SPEC_WEAPONS.length - 1];
   assert.notEqual(specWeaponId, primaryWeaponId, 'need distinct spec and primary weapons');
-  let wielded = specWeaponId;
-  useFakeServer(t, { equipment: () => Object.assign([], { [Equipment.WEAPON_SLOT]: { id: wielded, amount: 1 } }) });
-  const player = {};
+  const player = {
+    getEquipment: () => ({
+      get: (slot) => (slot === Equipment.WEAPON_SLOT ? { getId: () => specWeaponId } : null),
+    }),
+  };
   const pvp = { generatedPrimaryWeaponId: primaryWeaponId };
 
   assert.equal(trackSpecWeaponHold(pvp, player, 1000), false, 'hold starts');
@@ -2696,13 +2594,15 @@ test('a bot stows a KO weapon it has held for 15-20s without finishing the fight
   assert.equal(trackSpecWeaponHold(pvp, player, pvp.specWeaponStowAt - 1), false, 'still holding before the deadline');
   assert.equal(trackSpecWeaponHold(pvp, player, pvp.specWeaponStowAt), true, 'stows once the hold expires');
 
-  wielded = primaryWeaponId;
+  player.getEquipment = () => ({
+    get: (slot) => (slot === Equipment.WEAPON_SLOT ? { getId: () => primaryWeaponId } : null),
+  });
   assert.equal(trackSpecWeaponHold(pvp, player, pvp.specWeaponStowAt + 1), false, 'back on primary');
   assert.equal(pvp.heldSpecWeaponId, 0, 'hold state cleared');
 });
 
 test('random bot chatter excludes event-only prayer reactions', () => {
-  const { selectChatterLine, CHATTER_LINES, PRAYER_LINES } = require('../plugins/bots/scripts/pvp/PvpChatter.PlayerBots');
+  const { selectChatterLine, CHATTER_LINES, PRAYER_LINES } = require('../plugins/bots/behaviours/pvp/PvpChatter.PlayerBots');
   for (let i = 0; i < 400; i++) {
     const line = selectChatterLine();
     assert.ok(CHATTER_LINES.includes(line));
@@ -2712,7 +2612,7 @@ test('random bot chatter excludes event-only prayer reactions', () => {
 
 test('a stale bot index rebuilds without loading live maps and preserves bridge planes', () => {
   const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-  const { createObjectIndex } = require('../plugins/sdk/ObjectIndex.PlayerSdk');
+  const { createTraversalAssist } = require('../plugins/bots/lib/TraversalAssist.PlayerBots');
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-index-test-'));
   const cachePath = path.join(directory, 'object-index.json');
   const settings = new Uint8Array(4 * 64 * 64);
@@ -2737,13 +2637,13 @@ test('a stale bot index rebuilds without loading live maps and preserves bridge 
   };
   try {
     fs.writeFileSync(cachePath, JSON.stringify({ v: 2, cache: fs.readFileSync('target.txt', 'utf8').trim(), ids: '1', r: {} }));
-    const index = createObjectIndex(api, { objectIds: [2], cachePath });
+    const index = createTraversalAssist(api, { objectIds: [2], cachePath });
     assert.equal(index.initializePersistentIndex(), true);
     assert.equal(reads, 2);
     const saved = JSON.parse(fs.readFileSync(cachePath));
     assert.deepEqual(saved.r, { 0: { 2: [[3, 4, 0], [10, 11, 0], [10, 11, 1]] } });
     assert.deepEqual(index.findNearestIndexedLocation(fakePlayer('bot', 10, 10), [2]), { x: 10, y: 11, z: 0 });
-    const cached = createObjectIndex(api, { objectIds: [2], cachePath });
+    const cached = createTraversalAssist(api, { objectIds: [2], cachePath });
     assert.equal(cached.initializePersistentIndex(), true);
     assert.equal(reads, 2, 'a valid index needs no rescan');
     assert.ok([...regions.values()].every(region => !region.isLoaded()));
@@ -2759,10 +2659,10 @@ test('the packaged bot object index matches the current cache and tracked resour
     (async () => {
       await require('./dist/game/cache/CachePipeline').CachePipeline.initialize();
       const { ObjectIds } = require('./dist/util/IdEnums');
-      const { listCatalogObjectIds } = require('./plugins/sdk/ObjectCatalog.PlayerSdk');
-      const { BANK_BOOTH_IDS } = require('./plugins/sdk/BankBooths.PlayerSdk');
+      const { listCatalogObjectIds } = require('./plugins/bots/brain/ObjectCatalog.PlayerBots');
+      const { BANK_BOOTH_IDS } = require('./plugins/bots/lib/BankBooths.PlayerBots');
       const ids = [...new Set([ObjectIds.WILDERNESS_DITCH, ...listCatalogObjectIds(), ...BANK_BOOTH_IDS])].sort((a, b) => a - b).join(',');
-      const index = require('./plugins/sdk/data/object-index.json');
+      const index = require('./plugins/bots/data/object-index.json');
       assert.equal(index.cache, fs.readFileSync('target.txt', 'utf8').trim());
       assert.equal(index.ids, ids, 'regenerate the bot object index when resource IDs change');
     })().catch(error => { console.error(error); process.exitCode = 1; });
@@ -2779,16 +2679,16 @@ test('the shared PvP world population has more one-defence pures without protect
   const context = { require: createRequire(filename), module: { exports: {} }, process, console,
     __dirname: path.dirname(filename) };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8') + '\nmodule.exports.config = BOT_CONFIG;', context, { filename });
-  const { buildRoamingPvpMetadata } = require('../plugins/bots/scripts/pvp/PvpAssignment.PlayerBots');
+  const { buildRoamingPvpMetadata } = require('../plugins/bots/behaviours/pvp/PvpAssignment.PlayerBots');
   let seed = 1385;
   t.mock.method(Math, 'random', () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32));
   let noProtectionPures = 0;
   const types = new Set();
   for (let index = 0; index < 1000; index++) {
     const metadata = buildRoamingPvpMetadata({ config: context.module.exports.config });
-    const generated = loadoutTesting.buildGeneratedKit(null, { pvp: metadata });
+    const generated = loadoutTesting.buildGeneratedPreset(null, { pvp: metadata });
     assert.ok(generated);
-    const stats = generated.kit.stats;
+    const stats = generated.preset.getStats();
     if (stats[1] === 1 && stats[5] < 37) noProtectionPures++;
     types.add(generated.archetypeId);
   }
@@ -2858,16 +2758,15 @@ test('a wilderness bot pacing one 8x8 square is flagged as stuck, a fight or its
     'a live fight is real progress');
 });
 
-test('a PvP bot wearing armour but no weapon needs a loadout restore', (t) => {
+test('a PvP bot wearing armour but no weapon needs a loadout restore', () => {
   const { Equipment } = require('../dist/game/model/container/impl/Equipment');
-  const { needsLoadoutRestore } = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots');
-  const empty = Array.from({ length: 14 }, () => null);
+  const { needsLoadoutRestore } = require('../plugins/bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots');
+  const empty = Array.from({ length: 14 }, () => ({ getId: () => 0 }));
   const armourOnly = empty.slice();
-  armourOnly[Equipment.BODY_SLOT] = { id: 1129, amount: 1 };
+  armourOnly[Equipment.BODY_SLOT] = { getId: () => 1129 };
   const armed = armourOnly.slice();
-  armed[Equipment.WEAPON_SLOT] = { id: 4151, amount: 1 };
-  useFakeServer(t, { equipment: (handle) => handle.items });
-  const bot = (items) => ({ items });
+  armed[Equipment.WEAPON_SLOT] = { getId: () => 4151 };
+  const bot = (items) => ({ getEquipment: () => ({ getItems: () => items }) });
   assert.equal(needsLoadoutRestore(bot(empty)), true, 'nothing worn');
   assert.equal(needsLoadoutRestore(bot(armourOnly)), true, 'armour but no weapon');
   assert.equal(needsLoadoutRestore(bot(armed)), false, 'a complete kit is left alone');
@@ -3003,8 +2902,7 @@ test('recovery watchdogs leave independently managed PvP waiters untouched', () 
 function nativeFollowCombatPlayer(t, name, location) {
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const { Skill } = require('../dist/game/model/Skill');
-  const { BotPlayerSession } = require('../dist/net/BotPlayerSession');
-  const player = new Player(new BotPlayerSession(), location);
+  const player = new Player(null, location);
   const sender = new Proxy({}, { get: () => () => sender });
   player.setUsername(name);
   player.setPlayerBot(true);
@@ -3151,7 +3049,7 @@ test('every PvP archetype equips real, wearable, un-noted gear', () => {
   // A noted item and an item with no wear position are both slot -1, so both would silently drop
   // out of the equipment filter and leave the bot half-dressed instead of failing loudly.
   const coreLocal = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
-  const definitions = JSON.parse(fs.readFileSync('plugins/bots/scripts/pvp/data/pvp-bot-loadouts.json', 'utf8'));
+  const definitions = JSON.parse(fs.readFileSync('data/definitions/pvp-bot-loadouts.json', 'utf8'));
   const I = coreLocal.ItemIdentifiers;
   const SLOTS = { 0: 'head', 1: 'cape', 2: 'amulet', 3: 'weapon', 4: 'body', 5: 'shield',
     7: 'legs', 9: 'hands', 10: 'feet', 12: 'ring', 13: 'ammo' };
@@ -3192,20 +3090,8 @@ function nativePvpSwitchKit(t, weaponId, spell, staffId) {
   const { ItemIdentifiers: ids } = require('../dist/util/ItemIdentifiers');
   const { Equipment } = require('../dist/game/model/container/impl/Equipment');
   const { WeaponInterfaceManager } = require('../dist/game/content/combat/WeaponInterfaceManager');
-  const kit = ++nativePvpSwitchKit.count;
-  const player = nativeFollowCombatPlayer(t, `switch-kit${kit}`, new Location(3100, 3550));
-  const target = nativeFollowCombatPlayer(t, `switch-target${kit}`, new Location(3101, 3550));
-  // In the World, as the bots' clicks name a player by index.
-  const { World } = require('../dist/game/World');
-  for (const p of [player, target]) {
-    const quiet = p.getPacketSender;
-    delete p.getPacketSender; // log in with the real sender, then stay quiet
-    p.setRegistered(false);
-    assert.equal(World.getPlayers().add(p), true);
-    p.getPacketSender = quiet;
-    p.setNeedsPlacement(false);
-    t.after(() => { if (World.getPlayers().get(p.getIndex()) === p) World.getPlayers().remove(p); });
-  }
+  const player = nativeFollowCombatPlayer(t, 'switch-kit', new Location(3100, 3550));
+  const target = nativeFollowCombatPlayer(t, 'switch-target', new Location(3101, 3550));
   player.getEquipment().set(Equipment.WEAPON_SLOT, new Item(weaponId));
   player.getInventory().setItem(0, new Item(staffId));
   for (const [i, id] of [ids.AIR_RUNE, ids.FIRE_RUNE, ids.DEATH_RUNE].entries()) {
@@ -3217,15 +3103,18 @@ function nativePvpSwitchKit(t, weaponId, spell, staffId) {
   WeaponInterfaceManager.assign(target);
   return { player, target, state: { pvp: { generatedPrimaryWeaponId: staffId } } };
 }
-nativePvpSwitchKit.count = 0;
 
 test('F2P pressure restores the elemental staff and queues magic against melee protection', t => {
   const { CombatSpells } = require('../dist/game/content/combat/magic/CombatSpells');
   const { ItemIdentifiers: ids } = require('../dist/util/ItemIdentifiers');
   const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
   const { CombatType } = require('../dist/game/content/combat/CombatType');
-  const { maybeRunPressureCombatScript } =
-    require('../plugins/bots/scripts/pvp/PvpPressureCombatPolicy.PlayerBots');
+  const { initPvpPressureCombatPolicyCoreAccess, maybeRunPressureCombatScript } =
+    require('../plugins/bots/behaviours/policies/PvpPressureCombatPolicy.PlayerBots');
+  initPvpPressureCombatPolicyCoreAccess({
+    getPrayerHandler: () => PrayerHandler,
+    getServerPerf: () => ({ measurePhase: (_, fn) => fn() }),
+  });
   t.mock.method(Math, 'random', () => 0);
   for (const weapon of [ids.RUNE_2H_SWORD, ids.RUNE_BATTLEAXE, ids.RUNE_WARHAMMER]) {
    for (const hp of [20, 99]) {
@@ -3236,7 +3125,7 @@ test('F2P pressure restores the elemental staff and queues magic against melee p
     const result = maybeRunPressureCombatScript({ ...h, nowMs: 100000, profile: {
       id: 'standard', nextHitScriptChance: 1, nextHitStyleSwitchChance: 1,
     } });
-    assert.equal(result.forcedCombatType, 'magic');
+    assert.equal(result.forcedCombatType, CombatType.MAGIC);
     assert.equal(h.player.getEquipment().getWeapon().getId(), staff);
     assert.equal(h.player.getCombat().getCastSpell(), spell);
     assert.equal(h.player.getCombat().getTarget(), h.target);
@@ -3250,7 +3139,7 @@ test('F2P pressure restores the elemental staff and queues magic against melee p
     const result = maybeRunPressureCombatScript({ ...h, nowMs: 100000, profile: {
       id: 'standard', nextHitScriptChance: 1, nextHitStyleSwitchChance: 1,
     } });
-    assert.equal(result.forcedCombatType, 'melee', 'unprotected melee finisher stays viable');
+    assert.equal(result.forcedCombatType, CombatType.MELEE, 'unprotected melee finisher stays viable');
     assert.equal(h.player.getEquipment().getWeapon().getId(), ids.RUNE_BATTLEAXE);
   }
 });
@@ -3259,8 +3148,8 @@ test('all F2P KO weapons share P2P hold/stow and primary/ordinary weapons stay e
   const { CombatSpells } = require('../dist/game/content/combat/magic/CombatSpells');
   const { ItemIdentifiers: ids } = require('../dist/util/ItemIdentifiers');
   const { trackSpecWeaponHold, maybeSwitchBackToPrimaryWeapon } =
-    require('../plugins/bots/scripts/pvp/PvpSpecialAttackPolicy.PlayerBots');
-  const { SUPPORTED_SPEC_WEAPONS } = require('../plugins/bots/scripts/pvp/PvpCombatRuntimeCache.PlayerBots');
+    require('../plugins/bots/behaviours/policies/PvpSpecialAttackPolicy.PlayerBots');
+  const { SUPPORTED_SPEC_WEAPONS } = require('../plugins/bots/behaviours/policies/PvpCombatRuntimeCache.PlayerBots');
   t.mock.method(Math, 'random', () => 0);
   for (const weapon of [ids.RUNE_2H_SWORD, ids.RUNE_BATTLEAXE, ids.RUNE_WARHAMMER, SUPPORTED_SPEC_WEAPONS[0]]) {
     const h = nativePvpSwitchKit(t, weapon, CombatSpells.FIRE_BLAST, ids.STAFF_OF_FIRE);
@@ -3504,7 +3393,7 @@ test('a controlled bot accepts walking and Follow packets on its next turn', asy
 test('bh manual stops AI and movement without logging out; another bh assignment resumes it', (t) => {
   const { registerBotCommands } = require('../plugins/bots/runtime/RegisterBotCommands.PlayerBots');
   const { configureBrainActivities } = require('../plugins/bots/brain/BrainActivities.PlayerBots');
-  const { resetMovementState } = require('../plugins/bots/scripts/BotState.PlayerBots');
+  const { resetMovementState } = require('../plugins/bots/behaviours/state/State.PlayerBots');
   const { PlayerRights } = require('../dist/game/model/rights/PlayerRights');
   const owner = nativeFollowCombatPlayer(t, 'manual-owner', new Location(3089, 3524));
   const bot = nativeFollowCombatPlayer(t, 'manual-bot', new Location(3085, 3524));
@@ -3891,8 +3780,8 @@ test('a bot fighting away from players eats every cycle while its activity stays
   const { BotPlayerSession } = require('../dist/net/BotPlayerSession');
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const { BotBehaviorTask } = require('../plugins/bots/behaviours/task/BehaviorTask.PlayerBots');
-  const { PvpController } = require('../plugins/bots/scripts/pvp/PvpController.PlayerBots');
-  const { createInitialState } = require('../plugins/bots/scripts/BotState.PlayerBots');
+  const { PvpController } = require('../plugins/bots/brain/pvp/PvpController.PlayerBots');
+  const { createInitialState } = require('../plugins/bots/behaviours/state/State.PlayerBots');
   const Food = require('../plugins/items/Food.plugin');
   const core = PluginManager.getCoreApi();
   Food.register(PluginManager.createApi('Food'));
@@ -3963,7 +3852,7 @@ test('a bot retreating on foot away from players walks every cycle; its activity
   const { BotPlayerSession } = require('../dist/net/BotPlayerSession');
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const { BotBehaviorTask } = require('../plugins/bots/behaviours/task/BehaviorTask.PlayerBots');
-  const { createInitialState } = require('../plugins/bots/scripts/BotState.PlayerBots');
+  const { createInitialState } = require('../plugins/bots/behaviours/state/State.PlayerBots');
   const core = PluginManager.getCoreApi();
   const bot = (name, y) => {
     const player = new Player(null, new core.Location(3093, y, 0));
@@ -4016,14 +3905,14 @@ test('a bot retreating on foot away from players walks every cycle; its activity
 test('rare cosmetic swaps replace armour with stat-identical variants in the same slot', () => {
   const { ItemIdentifiers } = require('../dist/util/ItemIdentifiers');
   const { Item } = require('../dist/game/model/Item');
-  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/scripts/pvp/PvpLoadoutRegistry.PlayerBots');
+  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/behaviours/pvp/PvpLoadoutRegistry.PlayerBots');
   const { applyCosmeticSwaps } = loadoutTesting;
   const rolls = (...values) => () => values.shift() ?? 0;
-  const body = { id: ItemIdentifiers.RUNE_PLATEBODY, amount: 1 };
-  const legs = { id: ItemIdentifiers.RUNE_PLATELEGS, amount: 1 };
+  const body = new Item(ItemIdentifiers.RUNE_PLATEBODY, 1);
+  const legs = new Item(ItemIdentifiers.RUNE_PLATELEGS, 1);
   // Roll under the chance, then 1 slot, then pick the body, then its first variant (gilded).
   const [swapped, kept] = applyCosmeticSwaps([body, legs], () => true, rolls(0, 0, 0, 0));
-  assert.equal(swapped.id, ItemIdentifiers.GILDED_PLATEBODY);
+  assert.equal(swapped.getId(), ItemIdentifiers.GILDED_PLATEBODY);
   assert.equal(kept, legs);
   assert.deepEqual(applyCosmeticSwaps([body, legs], () => true, rolls(0.99)), [body, legs]);
   for (const [base, variants] of Object.entries(PVP_LOADOUT_DEFINITIONS.cosmetics.swaps)) {
@@ -4102,7 +3991,7 @@ test('admin bot deployment works without registering or calling the standalone b
 });
 
 test('expired object claims are swept without waiting for the claim map to fill', () => {
-  const { CLAIMS, claim } = require('../plugins/bots/scripts/skilling/InteractObject.PlayerBots');
+  const { CLAIMS, claim } = require('../plugins/bots/brain/actions/InteractObject.PlayerBots');
   CLAIMS.clear();
   const t0 = Date.now() + 1e7; // past any sweep earlier tests scheduled on the real clock
   const loggedOut = { isRegistered: () => false };

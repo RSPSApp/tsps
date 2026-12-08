@@ -323,8 +323,9 @@ function prayerHarness({ prayer = 99, defence = 99, confidenceTier = 2 } = {}) {
     getServerPerf: () => ({ measurePhase: (_, fn) => fn() }),
   }, getProfile: () => profile });
   const state = { pvp: { preferredCombatStyle: 'melee' } };
-  const target = { getUsername: () => 'opponent' };
-  node.resolveObservedTargetCombatType = () => core.CombatType.MELEE;
+  const target = new Player(null, new core.Location(3244, 3526));
+  target.setUsername('opponent');
+  node.resolveObservedTargetCombatType = () => 'melee';
   node.resolveProtectionPrayer = () => PrayerHandler.PROTECT_FROM_MELEE;
   return { player, skills, node, state, target, profile,
     review() { return node.reviewPrayers(player, state, target, 1000, profile); } };

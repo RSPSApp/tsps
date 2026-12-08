@@ -2587,7 +2587,7 @@ test('a failed step falls back down its orElse chain: bank, else sell, else drop
   }
 });
 
-test('a bot stows a KO weapon it has held for 15-20s without finishing the fight', () => {
+test('a bot stows a KO weapon it has held for 15-20s without finishing the fight', (t) => {
   const { trackSpecWeaponHold } = require('../plugins/bots/scripts/pvp/PvpSpecialAttackPolicy.PlayerBots');
   const { SUPPORTED_SPEC_WEAPONS } = require('../plugins/bots/scripts/pvp/PvpCombatRuntimeCache.PlayerBots');
   const { Equipment } = require('../dist/game/model/container/impl/Equipment');
@@ -2595,11 +2595,9 @@ test('a bot stows a KO weapon it has held for 15-20s without finishing the fight
   const specWeaponId = SUPPORTED_SPEC_WEAPONS[0];
   const primaryWeaponId = SUPPORTED_SPEC_WEAPONS[SUPPORTED_SPEC_WEAPONS.length - 1];
   assert.notEqual(specWeaponId, primaryWeaponId, 'need distinct spec and primary weapons');
-  const player = {
-    getEquipment: () => ({
-      get: (slot) => (slot === Equipment.WEAPON_SLOT ? { getId: () => specWeaponId } : null),
-    }),
-  };
+  let wielded = specWeaponId;
+  useFakeServer(t, { equipment: () => Object.assign([], { [Equipment.WEAPON_SLOT]: { id: wielded, amount: 1 } }) });
+  const player = {};
   const pvp = { generatedPrimaryWeaponId: primaryWeaponId };
 
   assert.equal(trackSpecWeaponHold(pvp, player, 1000), false, 'hold starts');
@@ -2607,9 +2605,7 @@ test('a bot stows a KO weapon it has held for 15-20s without finishing the fight
   assert.equal(trackSpecWeaponHold(pvp, player, pvp.specWeaponStowAt - 1), false, 'still holding before the deadline');
   assert.equal(trackSpecWeaponHold(pvp, player, pvp.specWeaponStowAt), true, 'stows once the hold expires');
 
-  player.getEquipment = () => ({
-    get: (slot) => (slot === Equipment.WEAPON_SLOT ? { getId: () => primaryWeaponId } : null),
-  });
+  wielded = primaryWeaponId;
   assert.equal(trackSpecWeaponHold(pvp, player, pvp.specWeaponStowAt + 1), false, 'back on primary');
   assert.equal(pvp.heldSpecWeaponId, 0, 'hold state cleared');
 });
@@ -2771,15 +2767,16 @@ test('a wilderness bot pacing one 8x8 square is flagged as stuck, a fight or its
     'a live fight is real progress');
 });
 
-test('a PvP bot wearing armour but no weapon needs a loadout restore', () => {
+test('a PvP bot wearing armour but no weapon needs a loadout restore', (t) => {
   const { Equipment } = require('../dist/game/model/container/impl/Equipment');
   const { needsLoadoutRestore } = require('../plugins/bots/scripts/pvp/PvpLoadoutPolicy.PlayerBots');
-  const empty = Array.from({ length: 14 }, () => ({ getId: () => 0 }));
+  const empty = Array.from({ length: 14 }, () => null);
   const armourOnly = empty.slice();
-  armourOnly[Equipment.BODY_SLOT] = { getId: () => 1129 };
+  armourOnly[Equipment.BODY_SLOT] = { id: 1129, amount: 1 };
   const armed = armourOnly.slice();
-  armed[Equipment.WEAPON_SLOT] = { getId: () => 4151 };
-  const bot = (items) => ({ getEquipment: () => ({ getItems: () => items }) });
+  armed[Equipment.WEAPON_SLOT] = { id: 4151, amount: 1 };
+  useFakeServer(t, { equipment: (handle) => handle.items });
+  const bot = (items) => ({ items });
   assert.equal(needsLoadoutRestore(bot(empty)), true, 'nothing worn');
   assert.equal(needsLoadoutRestore(bot(armourOnly)), true, 'armour but no weapon');
   assert.equal(needsLoadoutRestore(bot(armed)), false, 'a complete kit is left alone');
@@ -3931,11 +3928,11 @@ test('rare cosmetic swaps replace armour with stat-identical variants in the sam
   const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/bots/scripts/pvp/PvpLoadoutRegistry.PlayerBots');
   const { applyCosmeticSwaps } = loadoutTesting;
   const rolls = (...values) => () => values.shift() ?? 0;
-  const body = new Item(ItemIdentifiers.RUNE_PLATEBODY, 1);
-  const legs = new Item(ItemIdentifiers.RUNE_PLATELEGS, 1);
+  const body = { id: ItemIdentifiers.RUNE_PLATEBODY, amount: 1 };
+  const legs = { id: ItemIdentifiers.RUNE_PLATELEGS, amount: 1 };
   // Roll under the chance, then 1 slot, then pick the body, then its first variant (gilded).
   const [swapped, kept] = applyCosmeticSwaps([body, legs], () => true, rolls(0, 0, 0, 0));
-  assert.equal(swapped.getId(), ItemIdentifiers.GILDED_PLATEBODY);
+  assert.equal(swapped.id, ItemIdentifiers.GILDED_PLATEBODY);
   assert.equal(kept, legs);
   assert.deepEqual(applyCosmeticSwaps([body, legs], () => true, rolls(0.99)), [body, legs]);
   for (const [base, variants] of Object.entries(PVP_LOADOUT_DEFINITIONS.cosmetics.swaps)) {

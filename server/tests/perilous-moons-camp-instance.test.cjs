@@ -315,6 +315,96 @@ const CRATE_AT = [1511, 9695, 0];
 const CRATE_STAND = [1511, 9693, 0];
 const amount = (f, id) => f.player.getInventory().getAmount(id);
 
+test("a stove re-click after the scheduled cook cannot cook again in the same cycle (#7050)", async (t) => {
+  const f = gatherer(t, 23, [1349, 9579, 0]);
+  f.player.getSkillManager().setMaxLevels(core.Skill.COOKING, 99, false);
+  f.player.getSkillManager().setCurrentLevels(core.Skill.COOKING, 99, false);
+  t.mock.method(Math, "random", () => 0.99); // One bream per action, not the optional second.
+  f.player.getInventory().adds(RAW_BREAM, 10);
+  const stove = { type: "object_option", id: O.RANGE, x: 1349, y: 9580, clickType: 1 };
+  await f.connection.dispatch([stove]);
+  tick(f);
+  assert.equal(amount(f, RAW_BREAM), 9, "the first real stove click cooks immediately");
+  await f.connection.dispatch([stove]);
+  tick(f); // TaskManager cooks first; the queued re-click resolves in the actor turn.
+  assert.equal(amount(f, RAW_BREAM), 8, "one cook in this cycle, despite the re-click");
+  tick(f);
+  assert.equal(amount(f, RAW_BREAM), 7, "the re-click retains automatic cooking next cycle");
+});
+
+test("queued stove clicks still perform one action, with the existing bream and lizard extras (#7050)", async (t) => {
+  for (const [raw, cooked, perAction, xp] of [
+    [core.ItemIdentifiers.RAW_BREAM, core.ItemIdentifiers.COOKED_BREAM, 2, 90],
+    [core.ItemIdentifiers.RAW_MOSS_LIZARD, core.ItemIdentifiers.COOKED_MOSS_LIZARD, 3, 60],
+  ]) {
+    const f = gatherer(t, 23, [1349, 9579, 0]);
+    f.player.getSkillManager().setMaxLevels(core.Skill.COOKING, 99, false);
+    f.player.getSkillManager().setCurrentLevels(core.Skill.COOKING, 99, false);
+    t.mock.method(Math, "random", () => 0); // Successful extra-food rolls; odds remain unchanged.
+    f.player.getInventory().adds(raw, 8);
+    const before = f.player.getSkillManager().getExperience(core.Skill.COOKING);
+    const stove = { type: "object_option", id: O.RANGE, x: 1349, y: 9580, clickType: 1 };
+    await f.connection.dispatch([stove, stove, stove]);
+    tick(f);
+    assert.equal(amount(f, cooked), perAction, "queued clicks produce one action's chance-dependent quantity");
+    assert.equal(f.player.getSkillManager().getExperience(core.Skill.COOKING) - before, xp);
+    await f.connection.dispatch([{
+      type: "item_on_object", widgetId: 149 << 16, objectId: O.RANGE,
+      x: 1349, y: 9580, itemId: raw, slot: f.player.getInventory().getSlotForItemId(raw),
+    }]);
+    tick(f);
+    assert.equal(amount(f, cooked), perAction * 2, "scheduled cook plus item-on-stove re-click still commits once");
+    assert.equal(f.player.getSkillManager().getExperience(core.Skill.COOKING) - before, xp * 2);
+    tick(f);
+    assert.equal(amount(f, cooked), perAction * 3, "automatic cooking survives that re-click");
+  }
+});
+
+test("cooking without a re-click continues each cycle until the raw food is gone (#7050)", async (t) => {
+  const f = gatherer(t, 23, [1349, 9579, 0]);
+  f.player.getSkillManager().setMaxLevels(core.Skill.COOKING, 99, false);
+  f.player.getSkillManager().setCurrentLevels(core.Skill.COOKING, 99, false);
+  t.mock.method(Math, "random", () => 0.99);
+  f.player.getInventory().adds(RAW_BREAM, 3);
+  await f.connection.dispatch([{ type: "object_option", id: O.RANGE, x: 1349, y: 9580, clickType: 1 }]);
+  for (let cooked = 1; cooked <= 3; cooked++) {
+    tick(f);
+    assert.equal(amount(f, core.ItemIdentifiers.COOKED_BREAM), cooked);
+  }
+  ticks(f, 2);
+  assert.equal(amount(f, core.ItemIdentifiers.COOKED_BREAM), 3);
+});
+
+test("only successful cooks use the cycle allowance, and players have separate allowances (#7050)", async (t) => {
+  const f = gatherer(t, 23, [1349, 9579, 0]);
+  const other = gatherer(t, 23, [1349, 9579, 0]);
+  const stove = { type: "object_option", id: O.RANGE, x: 1349, y: 9580, clickType: 1 };
+  t.mock.method(Math, "random", () => 0.99);
+  const statements = t.mock.method(core.StatementDialogue, "send");
+  const flush = async (fixture) => {
+    await fixture.connection.dispatch([stove]);
+    fixture.connection.processTurnPackets();
+    core.TaskManager.processWalkTo(fixture.player.getIndex());
+  };
+  // Receiver-boundary control: execute ordinary packet turns without advancing the world clock.
+  await flush(f);
+  assert.ok(statements.mock.calls.some(({ arguments: args }) => args[0] === f.player && args[1] === "You haven't got anything to cook."));
+  f.player.getInventory().adds(RAW_BREAM, 3);
+  await flush(f);
+  assert.equal(amount(f, RAW_BREAM), 3, "a low Cooking level still refuses");
+  for (const fixture of [f, other]) {
+    fixture.player.getSkillManager().setMaxLevels(core.Skill.COOKING, 99, false);
+    fixture.player.getSkillManager().setCurrentLevels(core.Skill.COOKING, 99, false);
+  }
+  await flush(f);
+  assert.equal(amount(f, RAW_BREAM), 2, "neither empty nor low-level attempts consumed the cycle allowance");
+  other.player.getInventory().adds(RAW_BREAM, 3);
+  await flush(other);
+  assert.equal(amount(other, RAW_BREAM), 2, "the other player can cook on the same World cycle");
+  await flush(f);
+  assert.equal(amount(f, RAW_BREAM), 2, "a second successful-player request cannot cook again this cycle");
+});
+
 test("the Herblore crate gives a pestle and mortar and two vials of water, every time (rec 1693 tick 2050)", async (t) => {
   const f = gatherer(t, 23, CRATE_STAND);
   await click(f, O.CRATE, CRATE_AT, CRATE_STAND, 6, 4);

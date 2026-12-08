@@ -322,7 +322,7 @@ module.exports = function registerLegendsQuest(api) {
     ["quest.family_crest.stage", 11, "Family Crest"],
     ["quest.heroes_quest.stage", 15, "Heroes' Quest"],
     ["quest.shilo_village.stage", 15, "Shilo Village"],
-    ["quest.underground_pass.stage", 10, "Underground Pass"],
+    ["quest.underground_pass.stage", 11, "Underground Pass"],
   ];
 
   const TRAINING_SKILLS = [

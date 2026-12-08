@@ -429,6 +429,11 @@ export class Combat {
             state.skipPost = true;
             if (!CombatRange.canReach(this.character, method, target)) {
                 this.character.getMovementQueue().setPursuitCheckpoint(PathFinder.naiveEntityDestination(this.character, target));
+            } else {
+                const closeIn = Combat.closeInDistance(this.character);
+                if (closeIn === null || CombatRange.within(this.character, target, closeIn)) {
+                    this.character.getMovementQueue().reset();
+                }
             }
             return;
         }

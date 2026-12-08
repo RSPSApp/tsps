@@ -573,6 +573,22 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId,
     })),
+    // Underground Pass, Kardia's door (cavewitch_door 3270): the user's capture "Underground Pass" (rev 243.1)
+    // ticks 4403-4408 (in) and 4448-4452 (out). Live swaps in inviswall on the doorway and witchdoor (3271)
+    // one tile west, plays door_open (62), crosses the west edge and restores the door two ticks later.
+    // Until the witch has her cat it stays shut: undergroundpass/Lair.UndergroundPass.js claims the click first.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("cavewitch_door"), 2158, 4566, 1, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2158, 4566, 1, 0],
+        [core.CacheDefinitions.getLocId("witchdoor"), 2157, 4566, 1, 1],
+      ],
+      crossX: 2158,
+      walkOver: true,
+      strictCrossing: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     // Museum cleaning gate: captures 1702 (rev226) and 1704 (rev227) show this shared
     // swap and three-tick restore; MuseumEntrance owns the admission check.
     Object.freeze({
@@ -1189,21 +1205,6 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
         [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2869, 10085, 0, 3],
       ],
       crossY: 10085,
-      carry: true,
-      closeTicks: 2,
-      openSoundId: 62,
-    }),
-    // Underground Pass, the witch Kardia's door (a full-run recording, ticks 4403-4408): once her cat
-    // is back the player walks in. 3271 swings to the tile west, inviswall 38848 holds the doorway,
-    // sound 62, and the door shuts two ticks later. UndergroundPass.Quest's guard keeps it shut
-    // until then (door:toggle).
-    Object.freeze({
-      closed: [[O.DOOR_107, 2158, 4566, 1, 0]],
-      opened: [
-        [O.DOOR_108, 2157, 4566, 1, 1],
-        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2158, 4566, 1, 0],
-      ],
-      crossX: 2158,
       carry: true,
       closeTicks: 2,
       openSoundId: 62,

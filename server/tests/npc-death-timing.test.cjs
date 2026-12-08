@@ -132,7 +132,7 @@ test("a cow killed on tick T animates on T+1 and drops and leaves on T+5", (t) =
  * The man walks east for `steps` steps from tick T-2, or `attacks` the player. World ticks in their order: tasks,
  * then the NPC's turn, whose hit queue lands the killing hit before he moves.
  */
-function shootMan({ steps = 0, attacks = false, at = [3214, 3226], runs = false }) {
+function shootMan({ steps = 0, attacks = false, at = [3214, 3226], runs = false, npcId = MAN, configure = () => {}, onTick = () => {} }) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
   player.setIndex(9801);
@@ -140,14 +140,15 @@ function shootMan({ steps = 0, attacks = false, at = [3214, 3226], runs = false 
   player.setRegistered(true);
   player.setAttribute("bot-skip-persistence", true);
   player.setLocation(new Location(at[0], at[1], 0));
-  const man = new NPC(MAN, new Location(3214, 3219, 0));
+  const man = new NPC(npcId, new Location(3214, 3219, 0));
   man.setRegistered(true);
   const removals = World.getRemoveNPCQueue();
   const queued = removals.length;
   for (let x = 3215; x < 3215 + steps; x++) man.getMovementQueue().addSteps(new Location(x, 3219, 0));
+  configure(man, player);
   if (attacks) man.getCombat().attack(player);
   const ranged = new (class extends CombatMethod { type() { return CombatType.RANGED; } hits() { return []; } })();
-  const deathAnim = NpcDefinition.forId(MAN).getDeathAnim();
+  const deathAnim = NpcDefinition.forId(npcId).getDeathAnim();
   let diedOn = null;
   let animatedOn = null;
   let removedOn = null;
@@ -157,6 +158,7 @@ function shootMan({ steps = 0, attacks = false, at = [3214, 3226], runs = false 
       CombatFactory.addPendingHit(new PendingHit(player, man, ranged, { delay: 1, damage: man.getHitpoints(), rollAccuracy: false }));
     }
     if (runs) player.setLocation(player.getLocation().transform(1, 0));
+    onTick(tick, man, player);
     TaskManager.process();
     if (!removals.includes(man)) man.process();
     if (diedOn === null && man.getHitpoints() <= 0) diedOn = tick;
@@ -208,4 +210,142 @@ test("a plugin that plays the death itself keeps the animation on T+1, walking o
   } finally {
     hooks.splice(hooks.indexOf(hook), 1);
   }
+});
+
+
+test("a dying chaser drops its old checkpoint when the target enters range, but close-in movement continues", () => {
+  for (const closeIn of [false, true]) {
+    const seen = shootMan({ attacks: true, at: [3222, 3219],
+      configure(npc) {
+        const method = new (class extends CombatMethod {
+          type() { return CombatType.RANGED; }
+          attackDistance() { return 4; }
+          hits() { return []; }
+        })();
+        npc.getCombat().resolveMethodForCurrentCycle = () => method;
+        if (closeIn) npc.setAttribute("combat:close-in-distance", 1);
+      },
+      onTick(tick, npc, player) { if (tick === 0) player.setLocation(new Location(3220, 3219, 0)); },
+    });
+    assert.equal(seen.diedOn, 0);
+    assert.equal(seen.x, closeIn ? 3217 : 3216, "only an NPC that keeps closing while attacking takes a step on T");
+    assert.equal(seen.animatedOn, closeIn ? 3 : 2);
+  }
+});
+
+test("the actual Theatre room death hook opts out only its small/big wave nylocas", () => {
+  const api = PluginManager.createApi("DeathTimingTheatre");
+  const before = PluginManager.npcBeforeDeathHooks.length;
+  require("../plugins/minigames/tob/Raid.TheatreOfBlood")(api);
+  const { NylocasRoom } = require("../plugins/minigames/tob/Nylocas.TheatreOfBlood");
+  const room = new NylocasRoom({ mode: "normal", size: 1 }, { key: "NYLOCAS" });
+  room.onBuild();
+  try {
+    for (const [npcId, size] of [[8342, "small"], [8345, "big"], [8351, "big"]]) {
+      const seen = shootMan({ steps: 10, npcId, configure(npc) {
+        npc.setFlag("movement:ignore-clipping");
+        npc.__tobRoom = room;
+        npc.__nylo = { size, style: "ranged", immune: new Set() };
+      } });
+      assert.equal(seen.animatedOn, 1, `${npcId}: room-owned death starts without the movement wait`);
+      assert.equal(seen.removedOn, 1 + NpcDefinition.forId(npcId).getDeathTicks());
+    }
+    // Vasilias/Prinkipas are bosses, and Verzik's 8381 is a different owner/tag from 8351.
+    for (const [npcId, tag] of [[8355, "__boss"], [10804, "__boss"], [8381, "__verzikNylo"]]) {
+      const seen = shootMan({ steps: 10, npcId, configure(npc) {
+        npc.setFlag("movement:ignore-clipping");
+        // These owner-spawned definitions get their hitpoints from their room, not the generic NPC constructor.
+        npc.setMaxHitpoints(100); npc.setHitpoints(100);
+        npc.__tobRoom = tag === "__boss" ? room : {};
+        npc[tag] = { form: "ranged" };
+      } });
+      assert.equal(seen.removedOn, 3 + NpcDefinition.forId(npcId).getDeathTicks(),
+        `${npcId}: no unsupported blanket Nylocas timing exception (bosses may have no generic death animation)`);
+    }
+  } finally { PluginManager.npcBeforeDeathHooks.splice(before); }
+});
+
+test("the Mysterious Figure's actual quest hook preserves its immediate death sequence while moving", () => {
+  const api = PluginManager.createApi("DeathTimingFinale");
+  const before = PluginManager.npcBeforeDeathHooks.length;
+  require("../plugins/quests/dt2/Finale.DesertTreasureII")(new Proxy(api, {
+    get(target, key) { return key === "registerArea" || key === "persistAttribute" ? () => {} : target[key]; },
+  }), { I: api.core.ItemIdentifiers, N: api.core.NpcIdentifiers, S: {}, attrs: {} });
+  try {
+    const seen = shootMan({ steps: 10, npcId: 12301, configure(npc) { npc.__dt2FinalFigure = true; } });
+    assert.equal(seen.animatedOn, 0, "the owner plays its death on the killing tick");
+    assert.equal(seen.removedOn, 1 + NpcDefinition.forId(12301).getDeathTicks(), "engine keeps the pre-existing owner timeline");
+    const ordinary = shootMan({ steps: 10, npcId: 12301 });
+    assert.equal(ordinary.animatedOn, 3, "an unrelated same-ID NPC is not opted out");
+  } finally { PluginManager.npcBeforeDeathHooks.splice(before); }
+});
+
+test("Damien's actual owned-scene hook animates before his scripted two-tick removal", () => {
+  const api = PluginManager.createApi("DeathTimingDamien");
+  const before = PluginManager.npcBeforeDeathHooks.length;
+  let cut = null;
+  const cutscenes = { get: () => cut, Scenes: { later(player, ticks, action) {
+    TaskManager.submit(new (class extends api.core.Task {
+      constructor() { super(ticks, player, false); }
+      execute() { this.stop(); action(); }
+    })());
+  } } };
+  require("../plugins/quests/quests/Manor.SinsOfTheFather")(api, {
+    cutscenes, stageOf: () => 99, advance() {}, play() {}, fires: { stop() {} }, scent() {},
+  });
+  try {
+    const seen = shootMan({ steps: 10, npcId: 9564, configure(npc, player) {
+      npc.setOwner(player);
+      cut = { data: { damien: npc }, removeActor(actor) { World.getRemoveNPCQueue().push(actor); } };
+    } });
+    assert.equal(seen.animatedOn, 1, "animation happens before the scene removes him");
+    assert.equal(seen.removedOn, 2, "the actual scene callback keeps its two-tick contract");
+    cut = null;
+    assert.equal(shootMan({ steps: 10, npcId: 9564 }).animatedOn, 3, "an unowned Damien keeps ordinary timing");
+  } finally { PluginManager.npcBeforeDeathHooks.splice(before); }
+});
+
+test("World.process clears the fatal in-range chase step before the NPC's movement turn", t => {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+    send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setUsername("deathworld");
+  p.setLongUsername(PluginManager.getCoreApi().Misc.stringToLongBigInt("deathworld"));
+  p.setAttribute("bot-skip-persistence", true);
+  p.setAutoRetaliate(false);
+  p.getSession().setPlayer(p);
+  assert.equal(World.getPlayers().add(p), true);
+  p.moveTo(new Location(3222, 3219, 0));
+  p.setNeedsPlacement(false);
+  const npc = new NPC(MAN, new Location(3214, 3219, 0));
+  assert.equal(World.getNpcs().add(npc), true);
+  npc.setNeedsPlacement(false);
+  npc.setFlag("movement:ignore-clipping");
+  const ranged = new (class extends CombatMethod {
+    type() { return CombatType.RANGED; }
+    attackDistance() { return 4; }
+    hits() { return []; }
+  })();
+  npc.getCombat().resolveMethodForCurrentCycle = () => ranged;
+  npc.getCombat().attack(p);
+  const animations = [];
+  const animate = npc.performAnimation.bind(npc);
+  npc.performAnimation = animation => { animations.push(World.getProcessCycle()); return animate(animation); };
+  t.after(() => {
+    TaskManager.cancelTasks(npc); TaskManager.cancelTasks(p); TaskManager.cancelTasks(p.getIndex());
+    if (npc.isRegistered()) World.getNpcs().remove(npc);
+    if (p.isRegistered()) World.getPlayers().remove(p);
+  });
+  const start = World.getProcessCycle();
+  CombatFactory.addPendingHit(new PendingHit(p, npc, ranged, { delay: 1, damage: npc.getHitpoints(), rollAccuracy: false }));
+  for (let i = 0; i < 3; i++) {
+    if (i === 2) p.setLocation(new Location(3220, 3219, 0));
+    World.process();
+  }
+  assert.equal(npc.getHitpoints(), 0, "the actual hit queue kills him on the third world turn");
+  assert.equal(npc.getLocation().getX(), 3216, "the old chase checkpoint did not move the dying NPC");
+  World.process();
+  assert.equal(animations.length, 0);
+  World.process();
+  assert.equal(animations.at(-1) - start, 5, "T+2 death animation after the last step on T-1");
 });

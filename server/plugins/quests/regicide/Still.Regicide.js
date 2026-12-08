@@ -169,7 +169,8 @@ function register(api, common, { random = Math.random } = {}) {
     const still = stills.get(player);
     if (!still?.open) return;
     still.open = false;
-    if (!still.done) {
+    // A full bar counts even in the tick or two before the run marks itself done (t2785: full; closed at t2804).
+    if (!still.done && still.total < DONE) {
       // Ours: the tar stays in (Operate reopens) and the run starts over.
       stills.delete(player);
       return;
@@ -178,8 +179,12 @@ function register(api, common, { random = Math.random } = {}) {
     still.total = 0;
     sendTotal(player, still);
     common.setFlag(player, "HAD_TAR", false);
-    // t2804: the naphtha takes the empty barrel's slot in one update.
-    if (!common.replaceInSlot(player, ITEM.BARREL, ITEM.BARREL_NAPHTHA)) common.give(player, ITEM.BARREL_NAPHTHA);
+    // t2804, t2895: the naphtha goes to the first free slot, then the empty barrel goes. Ours: with a full pack it
+    // takes the barrel's slot instead.
+    if (common.freeSlots(player) > 0 || !common.replaceInSlot(player, ITEM.BARREL, ITEM.BARREL_NAPHTHA)) {
+      common.give(player, ITEM.BARREL_NAPHTHA);
+      common.take(player, ITEM.BARREL);
+    }
     common.sound(player, SOUND.pressure_off);
     common.itemBox(player, ITEM.BARREL_NAPHTHA, "You get a barrel of naphtha from the still.");
   }

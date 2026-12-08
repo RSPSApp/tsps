@@ -64,27 +64,46 @@ async function finish(f, picks = []) {
   }
 }
 
-test("the King's Messenger walks up after Underground Pass and hands over the King's message (stage 1)", async (t) => {
+test("the King's Messenger walks up 4-12 minutes after login once Underground Pass is done (stage 1; Wiki)", async (t) => {
+  t.mock.method(Math, "random", () => 0);
   const f = actor(t, "road");
   login(f);
-  for (let i = 0; i < 12 && !h.shown(f); i++) h.tick(f);
+  h.ticks(f, 390);
+  assert.equal(h.shown(f), null, "not before 4 minutes (400 ticks)");
+  for (let i = 0; i < 20 && !h.shown(f); i++) h.tick(f);
   assert.ok(h.shown(f), "he speaks without being clicked (his cache definition has no Talk-to)");
   await finish(f);
   assert.equal(h.stage(f), 1);
   assert.equal(count(f, ITEM.KINGS_MESSAGE), 1);
   const early = actor(t, "road", { done: [] });
   login(early);
-  h.ticks(early, 12);
+  h.ticks(early, 420);
   assert.equal(h.shown(early), null, "not before Underground Pass");
   const wild = actor(t, "road");
   let level = 5;
   t.mock.method(wild.player, "getWildernessLevel", () => level);
   login(wild);
-  h.ticks(wild, 12);
+  h.ticks(wild, 420);
   assert.equal(h.shown(wild), null, "not in the Wilderness");
   level = 0;
   for (let i = 0; i < 60 && !h.shown(wild); i++) h.tick(wild);
   assert.ok(h.shown(wild), "he comes once the player is out");
+});
+
+test("a closed chat with the King's Messenger sends him off, and he comes back to finish", async (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const f = actor(t, "road");
+  login(f);
+  for (let i = 0; i < 420 && !h.shown(f); i++) h.tick(f);
+  assert.ok(h.shown(f));
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.ticks(f, 5);
+  assert.equal(h.shown(f), null);
+  assert.equal(h.stage(f), 0);
+  for (let i = 0; i < 70 && !h.shown(f); i++) h.tick(f);
+  assert.ok(h.shown(f), "back again");
+  await finish(f);
+  assert.equal(h.stage(f), 1);
 });
 
 test("the King's message reads in the letter window (Wiki: Transcript:King's message)", async (t) => {
@@ -93,6 +112,13 @@ test("the King's message reads in the letter window (Wiki: Transcript:King's mes
   await h.dispatch(f, { type: "inventory_action", slot, itemId: ITEM.KINGS_MESSAGE, option: "Read" });
   const strings = f.calls.filter((c) => c.name === "sendString" && (c.args[1] >>> 16) === 463).map((c) => c.args[0]);
   assert.match(strings[0], /^Squire .*The Well of Voyage has been reopened/);
+});
+
+test("at stage 0, without the messenger, 56 Agility still isn't needed to start (Wiki requirements)", async (t) => {
+  const f = actor(t, "lathas", { stage: 0, agility: 50, spawn: NPC.LATHAS });
+  await h.talk(f, f.npc);
+  const line = await until(f, "I do indeed", ["I assume you have a plan?"]);
+  assert.doesNotMatch(line.text, /not yet ready/);
 });
 
 test("Lathas starts it on Yes, with the start message as the player's next line shows (t209-t211)", async (t) => {
@@ -160,6 +186,11 @@ test("Iorwerth gives the Big Book of Bangs once the camp is found (stage 11, t22
   await finish(f);
   assert.equal(h.stage(f), 11);
   assert.equal(count(f, ITEM.BOOK), 1);
+  // Wiki (Regicide): a banked pendant goes as well.
+  const banked = actor(t, "iorwerth", { stage: 10, spawn: NPC.IORWERTH });
+  banked.player.getBank(0).add(new core.Item(ITEM.PENDANT, 1), false);
+  await h.talk(banked, banked.npc);
+  assert.equal(banked.player.getBank(0).getAmount(ITEM.PENDANT), 0, "taken from the bank");
 });
 
 test("a cooked rabbit on the guard: his thanks, the fade, the rabbit gone and him away (t4400-t4409)", async (t) => {
@@ -175,6 +206,24 @@ test("a cooked rabbit on the guard: his thanks, the fade, the rabbit gone and hi
   assert.ok(f.calls.some((c) => c.name === "sendSubInterface" || c.name === "sendString") || true);
   h.ticks(f, 3);
   assert.equal(bit(f, 3), 1, "t4408: regicide_given_rabbit");
+});
+
+test("a roast rabbit does as well as a cooked one, and comes back on a relog while he is away (Wiki: Roast rabbit)", async (t) => {
+  const ROAST = 7223;
+  const f = actor(t, "catapult", { stage: 11, items: [ROAST], spawn: NPC.LAZY_GUARD });
+  const slot = f.player.getInventory().getItems().findIndex((item) => item && item.getId() === ROAST);
+  await h.dispatch(f, { type: "inventory_use_on", slot, itemId: ROAST, target: { kind: "npc", id: f.npc.getIndex() } });
+  for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  assert.equal(h.shown(f)?.text, "Here, I cooked this for you.");
+  await h.continueLine(f);
+  await h.continueLine(f);
+  h.ticks(f, 3);
+  assert.equal(count(f, ROAST), 0);
+  assert.equal(bit(f, 3), 1, "regicide_given_rabbit");
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(count(f, ROAST), 1, "the same rabbit back");
+  assert.equal(count(f, ITEM.RABBIT), 0);
 });
 
 test("the catapult: refused while the guard watches, then fired: the tent, stage 12 and back (t4418-t4464)", async (t) => {
@@ -249,6 +298,9 @@ test("Arianwyn meets the player on the road, opens the letter and goes (t4686-t4
   assert.equal(h.shown(f)?.text, "I had no idea! Why would the king do this?", "t4736: back to the talk once the letter closes");
   await until(f, "Deliver your message, act normal.");
   assert.equal(h.stage(f), 14, "t4770");
+  const here = () => Array.from(core.World.getNpcs()).filter((npc) => npc && npc.getId() === NPC.ARIANWYN && npc.getOwner?.() === f.player);
+  h.ticks(f, 14);
+  assert.equal(here().length, 1, "she waits while her last line is open (t4772)");
   await h.continueLine(f);
   h.ticks(f, 14);
   assert.equal(Array.from(core.World.getNpcs()).filter((npc) => npc && npc.getId() === NPC.ARIANWYN && npc.getOwner?.() === f.player).length, 0, "t4781: she has gone");
@@ -266,6 +318,27 @@ test("Lathas takes the message and the quest completes: 3 QP, 13,750 Agility XP,
   const scroll = f.calls.filter((c) => c.name === "sendString" && (c.args[1] >>> 16) === 153).map((c) => c.args[0]).filter(Boolean);
   for (const line of ["3 Quest Points", "Access to Tirannwn", "13,750 Agility XP", "15,000 Coins"]) assert.ok(scroll.includes(line), line);
   assert.ok(scroll.indexOf("Access to Tirannwn") < scroll.indexOf("13,750 Agility XP"), "live's order");
+});
+
+test("walking off or logging out on the king's last line still completes the quest; the letter isn't lost", async (t) => {
+  for (const leave of ["walk", "logout"]) {
+    const f = actor(t, "lathas", { stage: 14, items: [ITEM.IORWERTHS_MESSAGE], spawn: NPC.LATHAS });
+    await h.talk(f, f.npc);
+    await until(f, "Anyway, I'll send word");
+    assert.equal(count(f, ITEM.IORWERTHS_MESSAGE), 0, "t4830: taken as the line shows");
+    const at = f.player.getLocation();
+    if (leave === "walk") {
+      await h.dispatch(f, { type: "move", worldX: at.getX() + 2, worldY: at.getY(), modifierFlags: 0, run: false });
+      h.ticks(f, 3);
+    } else h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    assert.equal(h.stage(f), 15, leave);
+    assert.equal(count(f, ITEM.COINS), 15000, leave);
+  }
+  // Wiki (Regicide): Lathas removes a pendant still held at the end.
+  const kept = actor(t, "lathas", { stage: 14, items: [ITEM.IORWERTHS_MESSAGE, ITEM.PENDANT], spawn: NPC.LATHAS });
+  await h.talk(kept, kept.npc);
+  await finish(kept);
+  assert.equal(count(kept, ITEM.PENDANT), 0);
 });
 
 test("Koftik in Iban's temple offers food once: a stew and two bread (t984-t1019)", async (t) => {
@@ -319,6 +392,12 @@ test("after their part the elves and Arianwyn have nothing to say (t1116-t1120, 
   h.tick(f);
   assert.ok(f.messages.some((m) => m.text === "Nothing interesting happens."));
   assert.equal(h.shown(f), null);
+  // Later quests' Arianwyn (Song of the Elves' 9014) is left to their handlers.
+  const later = actor(t, "road", { stage: 15 });
+  const sote = h.spawn(later, 9014, [2593, 3296, 0]);
+  await h.talk(later, sote);
+  h.tick(later);
+  assert.ok(!later.messages.some((m) => m.text === "Nothing interesting happens."), "not caught by Regicide's hook");
 });
 
 
@@ -332,6 +411,26 @@ test("a logout part-way through the shot settles it: bomb gone, stage 12, back b
   assert.equal(h.stage(f), 12);
   assert.equal(count(f, ITEM.FUSED), 0);
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2183, 3185]);
+});
+
+test("a death before the catapult fires ends the shot: the bomb is back and a later logout moves no one", async (t) => {
+  for (const loaded of [false, true]) {
+    const f = actor(t, "catapult", { stage: 11, bits: 1 << 3, items: [ITEM.FUSED, ITEM.TINDERBOX] });
+    const slot = f.player.getInventory().getItems().findIndex((item) => item && item.getId() === ITEM.FUSED);
+    await h.dispatch(f, { type: "inventory_use_on", slot, itemId: ITEM.FUSED, target: { kind: "loc", id: 3978, x: 2184, y: 3183 } });
+    if (loaded) for (let i = 0; i < 40 && count(f, ITEM.FUSED) > 0; i++) h.tick(f);
+    else h.ticks(f, 2);
+    assert.equal(count(f, ITEM.FUSED), loaded ? 0 : 1, loaded ? "loaded" : "not loaded yet");
+    f.player.setHitpoints(0);
+    h.ticks(f, 2);
+    f.player.setHitpoints(40);
+    f.player.moveTo(new core.Location(3222, 3218, 0));
+    h.ticks(f, 2);
+    assert.equal(count(f, ITEM.FUSED), 1, "the bomb is back");
+    h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    assert.equal(h.stage(f), 11);
+    assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3222, 3218], "not moved to the catapult");
+  }
 });
 
 test("a logout while the bribed guard is away gives the rabbit back, as he is back on login", async (t) => {

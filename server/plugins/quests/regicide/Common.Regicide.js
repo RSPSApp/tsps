@@ -90,6 +90,8 @@ const ITEM = Object.freeze({
   IORWERTHS_MESSAGE: 3207,
   RAW_RABBIT: 3226,
   COOKED_RABBIT: 3228,
+  // Wiki (Roast rabbit): "Either roast rabbit or cooked rabbit is required for the quest Regicide."
+  ROAST_RABBIT: 7223,
   POT: 1931,
   PESTLE: 233,
   COAL: 453,
@@ -199,6 +201,26 @@ function createCommon(api) {
   const banked = (player, id) => (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount?.(id) ?? 0) > 0);
   /** Held, worn or banked. */
   const owns = (player, id) => has(player, id) || wearing(player, id) || banked(player, id);
+  /** Every copy held or banked goes (the search tab is a view, not a store); the open bank redraws. */
+  function takeEverywhere(player, id) {
+    while (has(player, id)) take(player, id);
+    const Bank = api.core.Bank;
+    const banks = (player.getBanks?.() ?? []).filter((bank, index) => bank && index !== Bank?.BANK_SEARCH_TAB_INDEX);
+    for (const bank of banks) {
+      for (const item of [...bank.getItems()]) {
+        if (item?.getId() !== id || !(item.getAmount() > 0)) continue;
+        const amount = item.getAmount();
+        bank.deleteItemContainer(new Item(id, amount), bank.getItems().indexOf(item), false, inventory(player));
+        if (player.isSearchingBank?.()) Bank.removeFromBankSearch(player, new Item(id, amount), false);
+      }
+    }
+    if (Bank?.isOpen?.(player)) {
+      if (player.isSearchingBank()) player.getBank(Bank.BANK_SEARCH_TAB_INDEX).refreshItems();
+      else player.getBank(player.getCurrentBankTab()).refreshItems();
+    }
+  }
+  /** The rabbit the guard takes: cooked or roast (Wiki: Roast rabbit), whichever is held, cooked first. */
+  const heldRabbit = (player) => [ITEM.COOKED_RABBIT, ITEM.ROAST_RABBIT].find((id) => has(player, id)) ?? null;
   function freeSlots(player) {
     const inv = inventory(player);
     return typeof inv.getFreeSlots === "function" ? inv.getFreeSlots() : inv.isFull() ? 0 : 28;
@@ -308,7 +330,7 @@ function createCommon(api) {
     setQuest: (handle) => { quest = handle; },
     quest: () => quest,
     stage, advance, bits, sendBits, field, setField, flag, setFlag, count, login,
-    has, wearing, owns, freeSlots, give, take, replaceInSlot,
+    has, wearing, owns, freeSlots, give, take, takeEverywhere, replaceInSlot, heldRabbit,
     play, chain, mesbox, itemBox, closeChat,
     later, anim, gfx, sound, message, busy, at, moveTo, hurt, fade, closeFade, minimap, run, questComplete, walkNpc,
   };

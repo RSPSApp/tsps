@@ -274,8 +274,8 @@ function register(api, common) {
       case STEP.SCROLL_FULL: case STEP.LOST_SCROLL_FULL: return !common.has(player, ITEM.IORWERTHS_MESSAGE) && !room;
       case STEP.SCROLL_ROOM: case STEP.LOST_SCROLL_ROOM: return common.has(player, ITEM.IORWERTHS_MESSAGE) || room;
       // Ours: before the book there is nothing to distract him for, so the rabbit stays in the pack.
-      case STEP.NO_RABBIT: return !common.has(player, ITEM.COOKED_RABBIT) || stage(player) !== STAGE.BOOK;
-      case STEP.RABBIT: return common.has(player, ITEM.COOKED_RABBIT) && stage(player) === STAGE.BOOK;
+      case STEP.NO_RABBIT: return !common.heldRabbit(player) || stage(player) !== STAGE.BOOK;
+      case STEP.RABBIT: return common.heldRabbit(player) != null && stage(player) === STAGE.BOOK;
       case STEP.NO_PROOF: return !common.has(player, ITEM.IORWERTHS_MESSAGE);
       case STEP.PROOF: return common.has(player, ITEM.IORWERTHS_MESSAGE);
       default: return undefined;
@@ -297,8 +297,27 @@ function register(api, common) {
   }
   function complete(player) {
     if (stage(player) !== STAGE.ARIANWYN) return;
+    handingIn.delete(player);
     common.quest().complete(player);
   }
+  /**
+   * The letter goes as the king's last line shows (t4830) and the quest completes as it is continued (t4835). Ours:
+   * a line closed any other way (walking off, a logout) completes it as well, so the letter is never lost for nothing.
+   */
+  const handingIn = new WeakSet();
+  function handIn(player) {
+    common.take(player, ITEM.IORWERTHS_MESSAGE);
+    // Wiki (Regicide): a crystal pendant still held or banked is removed at the end.
+    common.takeEverywhere(player, ITEM.PENDANT);
+    handingIn.add(player);
+    const watch = () => common.later(player, 1, () => {
+      if (!handingIn.has(player)) return;
+      if (player.getDialogueManager?.()?.getCurrent?.()) return watch();
+      complete(player);
+    });
+    watch();
+  }
+  api.onPlayerLogout(({ player }) => { if (handingIn.has(player)) complete(player); });
 
   let effects = null;
   function table() {
@@ -307,7 +326,7 @@ function register(api, common) {
     const add = (map, text, run) => map.set(text, [...(map.get(text) ?? []), run]);
     // Lathas: t211, t4830, t4835.
     add(SHOWN, lineOf(V.LATHAS_START, /^Very well\. Anything else/), start);
-    add(SHOWN, lineOf(V.LATHAS_END, /^Anyway, I'll send word/), at(STAGE.ARIANWYN, (player) => common.take(player, ITEM.IORWERTHS_MESSAGE)));
+    add(SHOWN, lineOf(V.LATHAS_END, /^Anyway, I'll send word/), at(STAGE.ARIANWYN, handIn));
     add(AFTER, lineOf(V.LATHAS_END, /^Anyway, I'll send word/), complete);
     // Essyllt: t1112.
     add(AFTER, lineOf(V.ELVES, /^You should speak with Lord Iorwerth/), (player) => {
@@ -317,7 +336,8 @@ function register(api, common) {
     // Iorwerth: t1286, t2198, t2270-2345.
     add(SHOWN, lineOf(V.IORWERTH_FIRST, /^You'll find him at Tyras's old camp/), at(STAGE.SCOUTS, (player) => common.advance(player, STAGE.IORWERTH)));
     add(SHOWN, lineOf(V.IORWERTH_BOOK, /how goes your search/), (player) => {
-      if (common.has(player, ITEM.PENDANT)) common.take(player, ITEM.PENDANT);
+      // Wiki (Regicide): he takes it back from the inventory or the bank.
+      common.takeEverywhere(player, ITEM.PENDANT);
     });
     add(SHOWN, lineOf(V.IORWERTH_INGREDIENTS, /^Ah, I see\. There's a mine/), (player) => common.setFlag(player, "QUICKLIME_CHAT"));
     add(SHOWN, lineOf(V.IORWERTH_INGREDIENTS, /^Check the shore south/), (player) => common.setFlag(player, "SULPHUR_CHAT"));
@@ -334,9 +354,14 @@ function register(api, common) {
     // The catapult guard: t4405 (Catapult's fade).
     add(AFTER, lineOf(V.BRIBE, /^You cooked me a rabbit!/), (player) => api.emitCustomEvent("regicide:guard-bribed", { player }));
     // Arianwyn: t4770.
+    // Stage 14 as the line shows (t4770); she leaves once it is continued (t4772), or closed any other way.
     add(SHOWN, lineOf(V.ARIANWYN, /^Deliver your message, act normal/), at(STAGE.SCROLL, (player) => {
       common.advance(player, STAGE.ARIANWYN);
-      api.emitCustomEvent("regicide:arianwyn-done", { player });
+      const watch = () => common.later(player, 1, () => {
+        if (player.getDialogueManager?.()?.getCurrent?.()) return watch();
+        api.emitCustomEvent("regicide:arianwyn-done", { player });
+      });
+      watch();
     }));
     effects = { SHOWN, AFTER };
     return effects;
@@ -515,9 +540,11 @@ function register(api, common) {
       api.emitCustomEvent("regicide:elves-talk", { player, npc });
       return;
     }
-    const group = GROUP.get(npc.getId?.());
-    const done = (group === "IDRIS" || group === "MORVRAN" || group === "ESSYLLT") ? stage(player) >= STAGE.SCOUTS
-      : group === "ARIANWYN" ? stage(player) >= STAGE.ARIANWYN : false;
+    // Only Regicide's own scene actors: later quests' variants of these elves (Song of the Elves' Arianwyn 9014,
+    // say) have handlers of their own, which this hook runs ahead of.
+    const id = npc.getId?.();
+    const done = SCENE_ELVES.has(id) ? stage(player) >= STAGE.SCOUTS
+      : id === NPC.ARIANWYN ? stage(player) >= STAGE.ARIANWYN : false;
     if (!done) return;
     event.handled = true;
     common.message(player, "Nothing interesting happens.");

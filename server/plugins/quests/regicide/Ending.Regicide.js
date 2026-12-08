@@ -12,8 +12,10 @@
  * "Message from the King": he finds the player and hands over the King's message); the two messages' words
  * (Transcript:Iorwerth's message rev 15371632, Transcript:King's message rev 14232786).
  *
- * Ours (no capture, no Wiki): the messenger walks up and speaks four ticks after login or after Underground
- * Pass's scroll is closed (his cache definition has no Talk-to), waiting while another chat is open; Arianwyn's trigger area
+ * Wiki (King's Messenger, citing Mod Ash): he comes 4-12 minutes after login once the player is eligible; the same
+ * delay is used here after Underground Pass's scroll is closed. Ours (no capture, no Wiki): he walks up and speaks
+ * himself (his cache definition has no Talk-to), waiting while another chat is open, and comes again
+ * MESSENGER_RETRY ticks after his chat is closed before the letter is handed over; Arianwyn's trigger area
  * (the road from Ardougne's market to the castle, x 2580-2600, y 3290-3305); the King's message's layout in
  * the letter (its signature in red, as the Wiki colours it).
  */
@@ -21,6 +23,9 @@ const MESSENGER = 3439;
 const MESSENGER_FROM = 3;
 const MESSENGER_SPEAKS = 4;
 const MESSENGER_RETRY = 50;
+/** 4-12 minutes, in ticks. */
+const MESSENGER_DELAY = Object.freeze({ MIN: 400, MAX: 1200 });
+const messengerDelay = () => MESSENGER_DELAY.MIN + Math.floor(Math.random() * (MESSENGER_DELAY.MAX - MESSENGER_DELAY.MIN + 1));
 const ROAD = Object.freeze({ minX: 2580, maxX: 2600, minY: 3290, maxY: 3305, levels: [0] });
 const ARIANWYN_BEHIND = 3;
 const ARIANWYN_SPEAKS = 4;
@@ -82,6 +87,16 @@ function register(api, common, talk) {
       }
       npc.setPositionToFace?.(player.getLocation());
       talk.play(player, MESSENGER, talk.V.MESSENGER, npc);
+      watchMessenger(player, npc);
+    });
+  }
+  /** His chat closed (walked off, another interface) before the letter: he goes, and comes back a little later. */
+  function watchMessenger(player, npc) {
+    common.later(player, 2, () => {
+      if (messengers.get(player) !== npc || stage(player) !== STAGE.NOT_STARTED) return;
+      if (player.getDialogueManager().getCurrent?.()) return watchMessenger(player, npc);
+      removeMessenger({ player });
+      common.later(player, MESSENGER_RETRY, () => sendMessenger(player));
     });
   }
   function removeMessenger({ player }) {
@@ -109,14 +124,15 @@ function register(api, common, talk) {
       talk.play(player, NPC.ARIANWYN, talk.V.ARIANWYN, npc);
     });
   }
+  /** Her chat over (t4772): east along the road from the next tick (t4773), gone at t4781. */
+  const leaving = new WeakSet();
   function arianwynDone({ player }) {
     const npc = arianwyns.get(player);
-    if (!npc) return;
-    common.later(player, 3, () => {
-      const at = npc.getLocation();
-      common.walkNpc(npc, [at.getX() + ARIANWYN_LEAVES, at.getY()]);
-    });
-    common.later(player, 3 + ARIANWYN_LEAVES, () => removeArianwyn({ player }));
+    if (!npc || leaving.has(npc)) return;
+    leaving.add(npc);
+    const at = npc.getLocation();
+    common.walkNpc(npc, [at.getX() + ARIANWYN_LEAVES, at.getY()]);
+    common.later(player, ARIANWYN_LEAVES, () => { if (arianwyns.get(player) === npc) removeArianwyn({ player }); });
   }
   function removeArianwyn({ player }) {
     const npc = arianwyns.get(player);
@@ -126,8 +142,8 @@ function register(api, common, talk) {
 
   api.onItemAction(itemAction);
   api.onZoneEnter(ROAD, meetArianwyn);
-  api.onPlayerLogin(({ player }) => common.later(player, MESSENGER_SPEAKS, () => sendMessenger(player)));
-  api.onCustomEvent("quest:completed-scroll-closed", ({ player }) => sendMessenger(player));
+  api.onPlayerLogin(({ player }) => common.later(player, messengerDelay(), () => sendMessenger(player)));
+  api.onCustomEvent("quest:completed-scroll-closed", ({ player }) => common.later(player, messengerDelay(), () => sendMessenger(player)));
   api.onPlayerLogout((event) => { removeMessenger(event); removeArianwyn(event); });
   api.onCustomEvent("regicide:message-delivered", removeMessenger);
   api.onCustomEvent("regicide:arianwyn-done", arianwynDone);

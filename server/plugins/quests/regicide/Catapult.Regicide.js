@@ -48,7 +48,7 @@ function register(api, common, talk) {
   function rabbitOnGuard(event) {
     const { player, itemId } = event;
     const id = event.target?.getId?.();
-    if (!player || itemId !== ITEM.COOKED_RABBIT || (id !== NPC.LAZY_GUARD && event.npcId !== 8762)) return;
+    if (!player || (itemId !== ITEM.COOKED_RABBIT && itemId !== ITEM.ROAST_RABBIT) || (id !== NPC.LAZY_GUARD && event.npcId !== 8762)) return;
     if (stage(player) !== STAGE.BOOK || common.flag(player, "GIVEN_RABBIT")) return;
     event.handled = true;
     talk.rabbitOnGuard(player, event.target);
@@ -57,16 +57,17 @@ function register(api, common, talk) {
   const away = new WeakMap();
   /** t4405-t4411, raised by Talk as his line is continued. */
   function bribed({ player }) {
-    if (!common.has(player, ITEM.COOKED_RABBIT)) return;
+    const rabbit = common.heldRabbit(player);
+    if (!rabbit) return;
     common.busy(player, true);
     common.fade(player, FADE.TO_BLACK);
-    common.take(player, ITEM.COOKED_RABBIT);
+    common.take(player, rabbit);
     common.later(player, 2, () => common.setFlag(player, "GIVEN_RABBIT"));
     common.later(player, 3, () => {
       common.busy(player, false);
       common.fade(player, FADE.FROM_BLACK, { close: 2 });
     });
-    const token = {};
+    const token = { rabbit };
     away.set(player, token);
     common.later(player, 2 + GUARD_AWAY_TICKS, () => {
       if (away.get(player) !== token) return;
@@ -101,8 +102,24 @@ function register(api, common, talk) {
     common.moveTo(player, TILE.BACK);
   }
 
+  /**
+   * A shot cut short by death or a teleport (ObstacleRunner finishes with completed false; a logout fast-forwards it
+   * instead): once fired it counts, as at logout but without the move; before that the bomb is handed back if it
+   * was already loaded. Ours: no recording of either.
+   */
+  function cancelShot(player, phase) {
+    if (!firing.delete(player)) return;
+    if (phase.fired) {
+      common.advance(player, STAGE.TYRAS);
+      // Still at the tent (a logout sweep that cancelled rather than fast-forwarded): back by the catapult.
+      const here = player.getLocation();
+      if (here.getX() === TILE.TENT[0] && here.getY() === TILE.TENT[1]) common.moveTo(player, TILE.BACK);
+    } else if (phase.loaded && !common.has(player, ITEM.BOMB_FUSED)) common.give(player, ITEM.BOMB_FUSED);
+  }
+
   function fire(player) {
     const start = approach(player, [2184, 3188]);
+    const phase = { loaded: false, fired: false };
     firing.add(player);
     common.run(player, [
       start.length ? { walk: start } : null,
@@ -123,6 +140,7 @@ function register(api, common, talk) {
       { run: () => {
         locAnim(player, CATAPULT.ARM, LOC_ANIM.UNLIT);
         common.take(player, ITEM.BOMB_FUSED);
+        phase.loaded = true;
       } },
       { wait: 1 },
       { anim: SEQ.CREATE_FIRE },
@@ -137,6 +155,7 @@ function register(api, common, talk) {
         locAnim(player, CATAPULT.TRIGGER, LOC_ANIM.TRIGGER);
         locAnim(player, CATAPULT.ARM, LOC_ANIM.FIRE);
         common.sound(player, SOUND.catapult_fire);
+        phase.fired = true;
       } },
       { wait: 5 },
       { tele: TILE.TENT },
@@ -145,7 +164,7 @@ function register(api, common, talk) {
       { wait: 11 },
       { run: () => { firing.delete(player); common.advance(player, STAGE.TYRAS); } },
       { tele: TILE.BACK },
-    ], { busyVarbit: true });
+    ], { busyVarbit: true, onFinish: (completed) => { if (!completed) cancelShot(player, phase); } });
   }
 
   /** t4453-t4458 at the tent. */
@@ -210,7 +229,8 @@ function register(api, common, talk) {
   api.onPlayerLogout(({ player }) => {
     // The guard is back on login (Common.login clears regicide_given_rabbit), so a logout while he is away and before
     // the shot hands the rabbit back to be given again. Ours: no capture of a relog in that window.
-    if (away.delete(player) && stage(player) === STAGE.BOOK) common.give(player, ITEM.COOKED_RABBIT);
+    const token = away.get(player);
+    if (away.delete(player) && stage(player) === STAGE.BOOK) common.give(player, token.rabbit);
     settleShot(player);
   });
 

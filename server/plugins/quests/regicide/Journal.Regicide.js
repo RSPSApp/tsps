@@ -20,8 +20,11 @@ function createJournal(common, api) {
         "",
         "To start this quest I need:",
         struck(common.questComplete(player, "underground_pass"), "Underground Pass"),
-        struck(level(player, Skill.AGILITY) >= 56, "Level 56 Agility"),
         struck(level(player, Skill.CRAFTING) >= 10, "Level 10 Crafting"),
+        "",
+        // Wiki (Regicide, Requirements): boostable, and not needed to start.
+        "To complete this quest I need:",
+        struck(level(player, Skill.AGILITY) >= 56, "Level 56 Agility"),
       ];
     },
   };

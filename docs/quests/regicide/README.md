@@ -82,7 +82,13 @@ by osrsreboxed-db#198.
 - Talk-to on the ambush's elves at stage 2, after a closed chat: their part of the scene plays again.
 - A logout while the bribed guard is away gives the rabbit back; he is at his post on login.
 - Where the King's Messenger won't come: instances, the Wilderness and combat. The Wiki's Changes (8 December
-  2016) say some places were excluded without naming them.
+  2016) say some places were excluded without naming them. He comes again 50 ticks after his chat is closed early.
+- A shot cut short by death or a teleport: once fired it counts (stage 12), before that the bomb is handed back.
+- The king's last line closed by walking off or a logout still completes the quest.
+- The forest guard's idle time before he leaves (two 50-tick checks out of combat).
+- The naphtha takes the barrel's slot when the pack is full.
+- Which way through each uncaptured thicket is "in": counted from the cave exit over the map's walkable tiles.
+  It agrees with every captured crossing.
 
 ## Findings
 
@@ -95,8 +101,15 @@ by osrsreboxed-db#198.
 - **fixed** (self-review) Lathas finished the quest at stage 13. The Wiki (Trivia) has him too busy before Arianwyn.
 - **fixed** (self-review) 56 Agility was required to start, and to leave through the dense forest. The Wiki needs it
   for neither.
-- **fixed** (self-review) The naphtha now goes in the empty barrel's slot (t2804). The temple door shows its open loc
-  and sound (t976-t977).
+- **fixed** (self-review) The temple door shows its open loc and sound (t976-t977).
+- **fixed** (review) The naphtha goes to the first free slot, then the barrel goes (t2804, t2895). A bar that has
+  just filled pays out when closed.
+- **fixed** (review) The forest's Agility check follows each thicket's inbound direction (t1835 north, t2038 south
+  back); the stage-0 start (Underground Pass's Lathas lines) no longer asks for 56 Agility.
+- **fixed** (review) The guard by Tyras Camp's entrance counts; roast rabbit bribes; the pendant is taken from the
+  bank too and at the hand-in; the northern leaf pit (y 3261-3263) drops the player.
+- **fixed** (review) The messenger comes 4-12 minutes after login (Wiki, Mod Ash); Arianwyn leaves after her last line
+  is continued (t4772-t4773); the finished-scene hook no longer catches later quests' elves (Song of the Elves 9014).
 
 ## Runs
 

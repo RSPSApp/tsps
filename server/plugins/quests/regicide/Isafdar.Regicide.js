@@ -49,6 +49,7 @@ const TILE = Object.freeze({
   PIT: [2314, 9657, 0], // t1517
 });
 /** Around the cave exit, where Idris meets a stage-2 player. */
+const GUARD_IDLE_TICKS = 50;
 const EXIT_AREA = Object.freeze({ minX: 2296, maxX: 2326, minY: 3200, maxY: 3232 });
 const PORTAL = Object.freeze({
   OVERLAY: 634, OPEN_SCRIPT: 2893, REMOVE_SCRIPT: 2894, MODEL: 38742, COLOUR: 16053492,
@@ -62,6 +63,23 @@ const CROSSING = Object.freeze({
   3937: { anim: 839, sound: 1358, delay: 30 }, 3999: { anim: 839, sound: 1358, delay: 30 },
   3938: { anim: 749, sound: 1348, delay: 30 }, 3998: { anim: 749, sound: 1348, delay: 30 },
   3939: { anim: 1237, sound: 1361, delay: 40 },
+});
+/**
+ * Which way through each thicket leads deeper into the forest, away from the Underground Pass exit. Wiki (Regicide,
+ * Dense forest): 56 Agility to get through, not to come back. Taken from the map: the number of thickets between
+ * each side and the cave exit (2312,3216), counted over walkable tiles; it agrees with every recorded crossing
+ * (t1676-t1692 west along y 3148, t1835-t1877 north at x 2216 and south into the camp; back t2038-t2042). A
+ * placement missing here (both sides as deep, or out of reach) asks both ways.
+ */
+const INBOUND = Object.freeze({
+  "2187,3163": "south", "2187,3166": "south", "2187,3169": "south",
+  "2216,3161": "north", "2216,3164": "north", "2216,3167": "north",
+  "2227,3218": "east", "2230,3218": "east", "2233,3218": "west", "2236,3218": "west",
+  "2231,3248": "west", "2234,3248": "west", "2237,3248": "west",
+  "2232,3148": "west", "2235,3148": "west", "2238,3148": "west",
+  "2266,3191": "east", "2272,3191": "west",
+  "2278,3223": "north", "2278,3226": "north", "2278,3229": "north",
+  "2302,3214": "north", "2302,3217": "north", "2302,3220": "north", "2302,3223": "north",
 });
 const LOG_BALANCES = Object.freeze({
   // regicide_logbalance1_start at either end (t1231: 2202 -> 2196 along y 3237).
@@ -288,9 +306,8 @@ function register(api, common, talk) {
       if (py < location.y) { start = [mid, location.y - 1]; end = [mid, location.y + height]; dir = "north"; }
       else { start = [mid, location.y + height]; end = [mid, location.y - 1]; dir = "south"; }
     }
-    // Wiki (Regicide): 56 Agility to get through, "not needed to go back the other way". In is west along the
-    // first thickets and south through the camp's (t1676-t1692, t1835-t1877); out is east and north.
-    if ((dir === "west" || dir === "south") && agility(player) < 56) {
+    const inbound = INBOUND[`${location.x},${location.y}`];
+    if ((inbound == null || dir === inbound) && agility(player) < 56) {
       return common.message(player, "You need an Agility level of 56 to get through this.");
     }
     if (s === STAGE.GUARD && objectId === LOC.CROSS_OVER_CAMP[0]) common.advance(player, STAGE.CAMP);
@@ -317,10 +334,38 @@ function register(api, common, talk) {
     const shout = talk.guardShout();
     if (shout) guard.forceChat(shout);
     guard.getCombat().attack(player);
+    leaveWhenIdle(player, guard);
+  }
+
+  /**
+   * Wiki (Regicide): the forest guard leaves after a while and comes again on the next crossing. Ours: how long; here
+   * once he has been out of combat for two checks GUARD_IDLE_TICKS apart.
+   */
+  function leaveWhenIdle(player, guard, idle = 0) {
+    common.later(player, GUARD_IDLE_TICKS, () => {
+      if (guards.get(player) !== guard) return;
+      const combat = guard.getCombat?.();
+      const fighting = combat?.getTarget?.() != null || combat?.getAttacker?.() != null;
+      const next = fighting ? 0 : idle + 1;
+      if (next < 2) return leaveWhenIdle(player, guard, next);
+      guards.delete(player);
+      api.removeNpc(guard);
+    });
   }
 
   function npcDeath(event) {
     const { npc } = event;
+    // Wiki (Regicide): the guard by Tyras Camp's entrance can be killed instead of the forest one.
+    if (npc?.getId?.() === NPC.CAMP_GUARD) {
+      for (const player of new Set([event.killer, event.lastDamager].filter((p) => p?.isPlayer?.()))) {
+        if (stage(player) !== STAGE.FOREST) continue;
+        const guard = guards.get(player);
+        guards.delete(player);
+        if (guard) api.removeNpc(guard);
+        common.advance(player, STAGE.GUARD);
+      }
+      return;
+    }
     for (const [player, guard] of guards) {
       if (guard !== npc) continue;
       guards.delete(player);
@@ -418,7 +463,8 @@ function register(api, common, talk) {
    * leaf tile instead of jumping falls the same way (the leaves do not block movement in the cache); the hand holds
    * then bring the player back to the tile they stepped on from.
    */
-  const ISAFDAR = { minX: 2180, maxX: 2330, minY: 3130, maxY: 3260 };
+  // To y 3270: the northern pit's leaves are at y 3261-3263 (cache; the Wiki's map of the pits).
+  const ISAFDAR = { minX: 2180, maxX: 2330, minY: 3130, maxY: 3270 };
   const leafZones = new Set();
   /** Each leaf tile is its own one-tile zone (AGENTS.md rule 7: no hook for every player every tick). */
   function zoneLeaves({ absX, absY }) {
@@ -602,10 +648,12 @@ function register(api, common, talk) {
   // ---- routing --------------------------------------------------------------------------------
   function objectRoute(event) {
     if (!LOC.PITFALL.includes(event.objectId)) {
-      // One thicket opens onto the north path only at these two clear tiles (the old plugin's).
+      // One thicket is reached only from these clear tiles: its north landing (2303,3216) and the path west of it,
+      // or (2305,3213) on the south side.
       const at = event.object?.getLocation?.();
       if (event.objectId !== LOC.CROSS_OVER[0] || at?.getX() !== 2302 || at?.getY() !== 3214) return;
-      event.destination = event.sourceLocation.x < 2302 ? { x: 2301, y: 3215, z: at.getZ() } : { x: 2305, y: 3213, z: at.getZ() };
+      const { x, y } = event.sourceLocation;
+      event.destination = y >= 3215 || x < 2302 ? { x: 2303, y: 3216, z: at.getZ() } : { x: 2305, y: 3213, z: at.getZ() };
       return;
     }
     const at = event.object?.getLocation?.();

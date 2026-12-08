@@ -146,6 +146,26 @@ test("Read on the Big Book of Bangs sets regicide_read_book and opens the book (
   assert.ok(f.calls.some((c) => c.name === "sendString" && /Big Book of Bangs/.test(String(c.args[0]))), "the title");
 });
 
+test("closing the still on the tick its bar fills still pays out the naphtha", async (t) => {
+  const coal = Array(20).fill(ITEM.COAL);
+  const f = actor(t, "still", { items: [ITEM.TAR, ...coal] });
+  await useOnLoc(f, ITEM.TAR, LOC.STILL);
+  await button(f, STILL.TAR_UP);
+  await button(f, STILL.TAR_UP);
+  for (let i = 0; i < 8 && ((varp(f, 331).at(-1) & 0x1fff) < (1 << 8)); i++) h.tick(f);
+  await button(f, STILL.PRESSURE_UP);
+  for (let i = 0, quiet = 0; i < 240 && !varp(f, 330).includes(26); i++, quiet++) {
+    const heat = Math.log2((varp(f, 331).at(-1) >>> 13) & 0x1fff);
+    if (heat <= 5 && quiet >= 4 && count(f, ITEM.COAL) > 0) { await button(f, STILL.COAL); quiet = 0; }
+    h.tick(f);
+  }
+  assert.ok(varp(f, 330).includes(26), "the bar is full");
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.ticks(f, 2);
+  assert.equal(count(f, ITEM.NAPHTHA), 1);
+  assert.equal(count(f, ITEM.BARREL), 0);
+});
+
 test("the still: tar in, pressure and heat, naphtha out once full (t2611-t2804)", async (t) => {
   const coal = Array(20).fill(ITEM.COAL);
   const f = actor(t, "still", { items: [ITEM.TAR, ...coal] });
@@ -156,7 +176,6 @@ test("the still: tar in, pressure and heat, naphtha out once full (t2611-t2804)"
   assert.ok(texts(f).includes("You add the coal tar to the still."));
   assert.equal(count(f, ITEM.TAR), 0);
   assert.equal(count(f, ITEM.BARREL), 1);
-  const barrelSlot = slot(f, ITEM.BARREL);
   assert.equal(bit(f, 4), 1, "regicide_had_tar");
   assert.equal(varp(f, 331).at(-1), Still.RESET);
   // Afterburner with the valve closed: +2 a step (t2647-t2655), then past 12 it resets (t2657).
@@ -180,12 +199,13 @@ test("the still: tar in, pressure and heat, naphtha out once full (t2611-t2804)"
   assert.ok(varp(f, 330).includes(26), `progress full: ${varp(f, 330)}`);
   h.ticks(f, 3);
   assert.equal(varp(f, 331).at(-1), Still.RESET, "t2787: the dials reset");
+  const firstFree = f.player.getInventory().getItems().findIndex((item) => !item || item.getId() <= 0);
   // The close button is buttonType 3: the client sends close_modal (t2804).
   await f.connection.dispatch([{ type: "interface_close" }]);
   h.ticks(f, 2);
   assert.equal(count(f, ITEM.NAPHTHA), 1);
   assert.equal(count(f, ITEM.BARREL), 0);
-  assert.equal(slot(f, ITEM.NAPHTHA), barrelSlot, "t2804: in the empty barrel's slot");
+  assert.equal(slot(f, ITEM.NAPHTHA), firstFree, "t2804/t2895: the first free slot, not the barrel's");
   assert.equal(bit(f, 4), 0);
   assert.equal(f.player.getPacketSender().varps.get(330), 0, "sent within the close");
   assert.deepEqual(box(f), { item: ITEM.NAPHTHA, text: "You get a barrel of naphtha from the still." });

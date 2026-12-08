@@ -8,7 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const BITS = "quest.regicide.varp329";
 const REGIONS = [[2008, 4711], [2343, 9622], [2312, 3216], [2268, 3204], [2235, 3181], [2201, 3237], [2238, 3148],
-  [2187, 3163], [2266, 3206], [2314, 9657], [2302, 3214], [2261, 3250], [2143, 4648], [2014, 4712], [2209, 3204]];
+  [2187, 3163], [2266, 3206], [2314, 9657], [2302, 3214], [2261, 3250], [2277, 3261], [2143, 4648], [2014, 4712], [2209, 3204]];
 let core;
 
 before(async () => {
@@ -71,6 +71,14 @@ test("the dense forest: a 3-tile squeeze at stage 8, refused before, and below 5
   const back = actor(t, [2237, 3149, 0], { agility: 50 });
   await click(back, 3939, 2238, 3148);
   assert.deepEqual(tile(back).slice(0, 2), [2240, 3149], "Wiki: not needed to go back the other way");
+  // The chain at x 2216 is crossed north on the way in (t1835) and south on the way back (t2038-t2042).
+  const home = actor(t, [2217, 3163, 0], { stage: 10, agility: 50 });
+  await click(home, 3939, 2216, 3161);
+  assert.deepEqual(tile(home).slice(0, 2), [2217, 3160], "back south from Tyras Camp without 56 Agility");
+  const deeper = actor(t, [2217, 3160, 0], { stage: 10, agility: 50 });
+  await click(deeper, 3939, 2216, 3161);
+  assert.deepEqual(tile(deeper).slice(0, 2), [2217, 3160], "north is the way in");
+  assert.ok(texts(deeper).includes("You need an Agility level of 56 to get through this."));
   const f = actor(t, [2240, 3149, 0]);
   await click(f, 3939, 2238, 3148);
   assert.deepEqual(tile(f), [2237, 3149, 0], "t1684");
@@ -131,6 +139,26 @@ test("the forest guard appears after the first squeeze, shouts and fights; his d
   assert.equal(h.stage(f), 9);
 });
 
+test("the guard by Tyras Camp's entrance counts instead; an idle forest guard leaves and comes back (Wiki)", async (t) => {
+  const f = actor(t, [2234, 3149, 0]);
+  await click(f, 3937, 2232, 3148, 10);
+  const mine = () => Array.from(core.World.getNpcs()).filter((npc) => npc && npc.getId() === 639 && npc.getOwner?.() === f.player);
+  const guard = mine()[0];
+  assert.ok(guard);
+  guard.getCombat().reset?.();
+  t.mock.method(guard.getCombat(), "getTarget", () => null);
+  t.mock.method(guard.getCombat(), "getAttacker", () => null);
+  h.ticks(f, 110);
+  assert.equal(mine().length, 0, "gone once out of combat a while");
+  await click(f, 3937, 2232, 3148, 10);
+  assert.equal(mine().length, 1, "summoned again by the next squeeze");
+
+  const other = actor(t, [2234, 3149, 0]);
+  const campGuard = h.spawn(other, 3433, [2190, 3170, 0]);
+  h.PM.emitNpcDeath({ npc: campGuard, killer: other.player });
+  assert.equal(h.stage(other), 9);
+});
+
 test("Isafdar's trees answer Chop down with nothing (t1136-t1143)", async (t) => {
   const f = actor(t, [2267, 3207, 0]);
   f.player.getInventory().add(new core.Item(1351, 1), false);
@@ -152,6 +180,12 @@ test("both ways over the logs and the Meilyr thicket (the placements the old plu
   // Rotation 0 here: its two-tile side runs north-south, so it is crossed that way (as the captured ones, t1684).
   assert.deepEqual(await cross(3937, 2302, 3214, [2301, 3215, 0]), [2303, 3213], "Meilyr thicket from the west path");
   assert.deepEqual(await cross(3937, 2302, 3214, [2303, 3213, 0]), [2303, 3216], "and back");
+  // A round trip by one player: the north landing has to reach the thicket again.
+  const trip = actor(t, [2305, 3213, 0], { stage: 15 });
+  await click(trip, 3937, 2302, 3214, 14);
+  assert.deepEqual(tile(trip).slice(0, 2), [2303, 3216], "over to the north");
+  await click(trip, 3937, 2302, 3214, 14);
+  assert.deepEqual(tile(trip).slice(0, 2), [2303, 3213], "and straight back from the landing");
 });
 
 test("Iban's temple doors lead to the Well of Voyage copy once Regicide is under way, and back out (t974-t979)", async (t) => {
@@ -179,4 +213,9 @@ test("walking onto the leaves instead of jumping drops the player in the pit; th
   assert.ok(texts(f).includes("It's a trap!") && texts(f).includes("You fall through and onto some spikes."), texts(f).join(" | "));
   await click(f, 3927, 2314, 9657, 6);
   assert.deepEqual(tile(f), [2209, 3205, 0], "back where they stepped on from");
+  // The northern pit, its leaves at y 3261-3263.
+  const north = actor(t, [2275, 3262, 0]);
+  await h.dispatch(north, { type: "move", worldX: 2277, worldY: 3262, modifierFlags: 0, run: false });
+  for (let i = 0; i < 10 && tile(north)[1] !== 9657; i++) h.tick(north);
+  assert.deepEqual(tile(north), [2314, 9657, 0], "the northern pit drops the player too");
 });

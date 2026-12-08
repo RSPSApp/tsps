@@ -36,7 +36,9 @@ function checkParamSpec(name, spec) {
 
 /**
  * Declare a bot script. Returns the frozen definition plugins register.
- * `{ id, name, description, members?, params?, spawnSetup?, tasks? | run? | tick?, onStart?, onStop? }`
+ * `{ id, name, description, members?, params?, setup?, tasks? | run? | tick?, onStart?, onStop? }`
+ * `setup` is the account a deployed bot starts with (skills, items, bank, quests…), in the format of
+ * plugins/bots/runtime/AccountSetup.PlayerBots.js; a deployment's own setup is applied after it.
  */
 function defineBotScript(definition) {
   const { id, name, description = "", params = {}, tasks, run, tick } = definition ?? {};
@@ -49,6 +51,7 @@ function defineBotScript(definition) {
     fail(`Script ${id}: tasks are { name, when(ctx), run(ctx) }`);
   }
   if (run !== undefined && typeof run !== "function") fail(`Script ${id}: run must be a function`);
+  if (definition.setup !== undefined && (!definition.setup || typeof definition.setup !== "object" || Array.isArray(definition.setup))) fail(`Script ${id}: setup must be an account setup object`);
   if (tick !== undefined && typeof tick !== "function") fail(`Script ${id}: tick must be a function`);
   const entries = Object.entries(params);
   if (entries.length > MAX_PARAMS) fail(`Script ${id} has more than ${MAX_PARAMS} parameters`);

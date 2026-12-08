@@ -106,6 +106,9 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     async ({ filter }) => control("list", { filter }),
   );
 
+  const ACCOUNT_SETUP = `Account setup: {"skills":{"woodcutting":30,"attack":{"xp":1000000}}, "inventory":["Bronze axe",["Logs",5],{"item":995,"amount":1000,"slot":27}], "equipment":["Rune scimitar"], "bank":[["Coins",100000]], "quests":{"Cook's Assistant":"complete","Dragon Slayer I":3,"all":"complete"}, "spellbook":"ancient", "hitpoints":50, "prayer":43, "runEnergy":100, "varps":{"281":1000}, "varbits":{"4596":1}, "location":[3222,3218,0], "replace":["inventory","equipment","bank"]}. Items by name or id; quests complete, started, reset or a stage; replace empties a section first (default adds). Checked whole: an invalid setup changes nothing.`;
+  const accountSetup = z.record(z.any());
+
   tool(
     "deploy_bots",
     "Deploy new bots running a bot script (with parameters) or a routine, as ::bots and the panel do. location {x,y,z} is where they start.",
@@ -117,6 +120,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
       inventory: z.array(z.object({ id: z.number().int(), amount: z.number().int().min(1).default(1), slot: z.number().int().min(0).max(27).optional() })).optional(),
       equipment: z.array(z.object({ slot: z.number().int().min(0).max(13), id: z.number().int(), amount: z.number().int().min(1).default(1) })).optional()
         .describe("Worn items by equipment slot (3 = weapon)"),
+      setup: accountSetup.optional().describe(`The account each bot starts with, after the script's own setup. ${ACCOUNT_SETUP}`),
     },
     async (args) => control("deploy", { ...args, source: "mcp" }),
   );
@@ -133,6 +137,13 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     "Change the parameters of the script a bot is running; it starts again with them at once. Merges with the current ones unless replace=true.",
     { player, params: z.record(z.any()), replace: z.boolean().default(false) },
     async ({ player: username, params, replace }) => control("params", { username, params, replace }),
+  );
+
+  tool(
+    "set_bot_setup",
+    `Change any bot's account where it stands: skills, inventory, worn items, bank, quests, spellbook, hitpoints, prayer, run energy, varps and varbits; location moves it. A running script starts again with the new account. ${ACCOUNT_SETUP}`,
+    { player, setup: accountSetup },
+    async ({ player: username, setup }) => control("setup", { username, setup }),
   );
 
   tool(

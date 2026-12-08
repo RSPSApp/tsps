@@ -42,12 +42,16 @@ function collectCodeDefinitions(api, world, byId, compileAction, compileConditio
       if (at != null && ![at.x, at.y, at.z].every((value, i) => Number.isInteger(value) && value >= 0 && value <= (i === 2 ? 3 : 16383))) throw new Error("Start location must use valid world coordinates and plane.");
       const setupError = setup && validateSpawnSetup(setup, world.core);
       if (setupError) throw new Error(`Start setup: ${setupError}`);
+      const accountSetup = definition.accountSetup ?? null;
+      if (accountSetup !== null && (typeof accountSetup !== "object" || Array.isArray(accountSetup))) throw new Error("accountSetup must be an account setup object.");
       const actions = createActions({ api, core: world.core, action: compileAction, condition: compileCondition });
       if (!Array.isArray(actions) || actions.length < 1 || actions.length > 50 || actions.some(action => !action || typeof action.update !== "function")) throw new Error("Return 1–50 synchronous Brain actions.");
       const routine = { id, name, mode: id, manual: true, codeDefined: true, capacity, repeat, oneShot: !repeat, failureCooldownMs: 15000,
         spawnSetup: setup, deploymentOverrides, actions, requires: [], setup: [], produces: [],
         // A player SDK script routine: its parameter schema and checks, for setup and deployment.
-        ...(definition.script ? { script: definition.script } : {}) };
+        ...(definition.script ? { script: definition.script } : {}),
+        // An account setup (AccountSetup.PlayerBots.js) every deployment starts from; checked at deploy.
+        ...(accountSetup ? { accountSetup: structuredClone(accountSetup) } : {}) };
       definitions.set(id, routine);
       routines.push(routine);
     } catch (error) { reject("routine", definition, error); }

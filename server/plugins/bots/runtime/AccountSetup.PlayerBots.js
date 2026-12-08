@@ -15,6 +15,7 @@
 //     spellbook: "ancient" | "lunar" | "arceuus" | "normal",
 //     hitpoints: 50, prayer: 43, runEnergy: 100,
 //     varps:     { 281: 1000 }, varbits: { 4596: 1 },
+//     location:  [3222, 3218, 0] or { x, y, z }     where a deployed bot spawns; moves a bot in the world
 //     replace:   ["inventory", "equipment", "bank"]   empty these first (default: add to them)
 //   }
 //
@@ -129,6 +130,11 @@ function planSetup(setup, core) {
       return [Number(id), value];
     });
   }
+  if (setup.location !== undefined) {
+    const at = Array.isArray(setup.location) ? { x: setup.location[0], y: setup.location[1], z: setup.location[2] ?? 0 } : { z: 0, ...setup.location };
+    if (![at.x, at.y, at.z].every((value, i) => Number.isInteger(value) && value >= 0 && value <= (i === 2 ? 3 : 16383))) throw new Error("location: valid world coordinates and plane");
+    plan.location = { x: at.x, y: at.y, z: at.z };
+  }
   return plan;
 }
 
@@ -173,6 +179,7 @@ function applySetup(player, setup, core) {
   if (plan.runEnergy !== undefined) player.setRunEnergy(plan.runEnergy);
   for (const [id, value] of plan.varps ?? []) player.getPacketSender().sendConfig(id, value);
   for (const [id, value] of plan.varbits ?? []) player.getPacketSender().sendVarbit(id, value);
+  if (plan.location) player.moveTo(new core.Location(plan.location.x, plan.location.y, plan.location.z));
   core.BonusManager?.update?.(player);
   core.WeaponInterfaceManager?.assign?.(player);
   player.getUpdateFlag?.().flag?.(core.Flag.APPEARANCE);
@@ -185,6 +192,7 @@ function describeSetup(plan) {
   if (plan.skills) parts.push(`${plan.skills.length} skills`);
   for (const section of ITEM_SECTIONS) if (plan[section]) parts.push(`${plan[section].length} ${section} items${plan.replace.has(section) ? " (replaced)" : ""}`);
   if (plan.quests) parts.push(`${plan.quests.length} quests`);
+  if (plan.location) parts.push(`location ${plan.location.x},${plan.location.y},${plan.location.z}`);
   for (const key of ["spellbook", "hitpoints", "prayer", "runEnergy"]) if (plan[key] !== undefined) parts.push(key);
   for (const key of ["varps", "varbits"]) if (plan[key]) parts.push(`${plan[key].length} ${key}`);
   return parts.join(", ") || "nothing";

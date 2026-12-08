@@ -261,13 +261,40 @@ that logs in AI characters. All of them are listed and controlled through one pl
 | Action | What it does | MCP tool | In game |
 | --- | --- | --- | --- |
 | `list` | every bot: routine, script and parameters, what runs on it, mind | `list_bots` | |
-| `deploy` | new bots on a script or routine, with location, skills and gear | `deploy_bots` | `::bots` |
+| `deploy` | new bots on a script or routine, with an account setup | `deploy_bots` | `::bots` |
+| `setup` | change a bot's account where it stands (below) | `set_bot_setup` | `::botsetup` |
 | `assign` | a bot's routine from now on (a script with parameters, or a routine) | `set_bot_routine` | `::botscript` |
 | `params` | change a running script's parameters; it starts again with them at once | `set_bot_params` | `::botparams` |
 | `run` | a takeover run: code or a script on the bot, instead of its routine | `execute_code`, `run_script` | |
 | `release` | end a takeover or hold: back to the routine | `release_bot` | `::botrelease` |
 | `hold` | stop everything and stand still until release | `hold_bot` | `::bothold` |
 | `mind` | give the bot an LLM mind, or take it away | `bot_mind` | `::botmind` |
+
+**Account setup.** What a bot knows, owns and has done is one plain object
+(`plugins/bots/runtime/AccountSetup.PlayerBots.js`), the same wherever it comes from: a
+script's `setup`, a deployment (`deploy_bots`' `setup`, a preset's overrides), a change to a
+bot in the world (`set_bot_setup`, `::botsetup <bot> <json>`) and a scenario test's player.
+
+```js
+{
+  skills:    { woodcutting: 30, attack: { xp: 1_000_000 } },     // level, or exact experience
+  inventory: ["Bronze axe", ["Logs", 5], { item: 995, amount: 1000, slot: 27 }],
+  equipment: ["Rune scimitar", "Amulet of glory(4)"],            // the slot comes from the item
+  bank:      [["Coins", 100000], "Lobster"],
+  quests:    { "Cook's Assistant": "complete", "Dragon Slayer I": 3, all: "complete" },
+  spellbook: "ancient", hitpoints: 50, prayer: 43, runEnergy: 100,
+  varps:     { 281: 1000 }, varbits: { 4596: 1 },
+  location:  [3222, 3218, 0],                                    // spawn here; moves a bot in the world
+  replace:   ["inventory", "equipment", "bank"],                 // empty these first (default: add)
+}
+```
+
+Items are names or ids; a name means the tradeable item of that name when there is one (one
+"Coins" is a quest item that does not stack). Quests take `complete`, `started`, `reset` or a
+stage, and quest points follow. The whole setup is checked before anything changes: an unknown
+item, a level over 99 or an item that cannot be worn refuses it all. A deployment applies the
+script's setup first, then its own; a bot running a script starts it again after a change, so
+it reads its new account.
 
 **Takeovers.** Any run started on a bot from outside its own routine (the MCP's
 `execute_code` or `run_script`, a mind's code) holds the routine while it runs and resumes
@@ -357,7 +384,7 @@ goes through a custom event (rule 5), as `bots:collect-definitions` does today.
 | `id`, `name` | yes | Unique id (lowercase, `_`) and the name shown in the bots panel |
 | `members` | no | Members-only script; skipped on free-to-play worlds |
 | `capacity` | no | How many bots may run it at once (default 20) |
-| `setup` | no | Start location, skills, inventory, equipment. Applied by the runtime before the script starts; not an SDK action, since no player can do it |
+| `setup` | no | The account a deployed bot starts with: an account setup (above), applied before the script starts and before a deployment's own setup; not an SDK action, since no player can do it |
 | One of `tasks`, `run`, `tick` | yes | The behaviour, in one of the three styles below |
 | `onStart`, `onStop` | no | Lifecycle hooks, given `{ bot, sdk }` |
 | `on` | no | Event handlers: `death`, `chat`, `privateMessage`, `tradeRequest`, `attacked`, `levelUp` |

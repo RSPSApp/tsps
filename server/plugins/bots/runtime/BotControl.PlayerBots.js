@@ -3,13 +3,15 @@
 const { deployRoutineBots } = require("./Deploy.PlayerBots");
 const { validateRoutineOverrides } = require("./DeploymentOverrides.PlayerBots");
 const { startActivity } = require("../brain/BrainActivities.PlayerBots");
+const { applySetup, planSetup, describeSetup } = require("./AccountSetup.PlayerBots");
 
 // One control surface for every bot, however it came into the world: a startup preset, the world
 // admin panel, ::bots, the agent MCP or an AI mind. Everyone asks through the `bots:control` custom
 // event, `{ action, ...arguments }` in, `result` or `error` filled in:
 //
 //   list                       every bot with its routine, script and parameters, run and mind
-//   deploy    routine|script, params, count, location
+//   deploy    routine|script, params, count, location, setup
+//   setup     username, setup                      change a bot's account: skills, items, bank, quests…
 //   assign    username, routine|script, params     the bot's routine from now on
 //   params    username, params, replace?           change a running script's parameters live
 //   run       username, code|script, params, sandbox, origin, then   a takeover run (below)
@@ -87,9 +89,10 @@ function createBotControl({ api, runtime, brainRegistry }) {
   };
 
   /** As ::bots deploys: start location, skills, inventory ({id, amount}, slots in order) and worn items ({slot, id}). */
-  function deploy({ routine, script, params, count = 1, location, skills, inventory, equipment, source = "control" }) {
+  function deploy({ routine, script, params, count = 1, location, skills, inventory, equipment, setup, source = "control" }) {
     const activityId = routineId({ routine, script });
     const overrides = {};
+    if (setup) overrides.setup = setup;
     if (location) overrides.location = { x: location.x, y: location.y, z: location.z ?? 0 };
     if (params && Object.keys(params).length > 0) overrides.params = params;
     if (skills) overrides.skills = skills;
@@ -140,6 +143,18 @@ function createBotControl({ api, runtime, brainRegistry }) {
     const event = { username: entry.player.getUsername(), kind: "restart", message: "New parameters" };
     emit("sdk:stop", event);
     return describe(entry);
+  }
+
+  /**
+   * Changes a bot's account (AccountSetup.PlayerBots.js) where it stands. Checked whole first; a
+   * running script starts again so it reads the new account rather than what it remembered.
+   */
+  function setup({ username, setup: given, restart = true }) {
+    const entry = entryOf(username);
+    const plan = planSetup(given, api.core);
+    applySetup(entry.player, plan, api.core);
+    if (restart && scriptOf(entry)) emit("sdk:stop", { username: entry.player.getUsername(), kind: "restart", message: "New account setup" });
+    return { ...describe(entry), applied: describeSetup(plan) };
   }
 
   function hold(entry, execution, then) {
@@ -217,7 +232,7 @@ function createBotControl({ api, runtime, brainRegistry }) {
   }
 
   const actions = {
-    list, deploy, assign, params: setParams, run, release, hold: holdStill, mind,
+    list, deploy, assign, params: setParams, setup, run, release, hold: holdStill, mind,
     describe: ({ username }) => describe(entryOf(username)),
   };
 
@@ -251,7 +266,7 @@ function parseCommandParams(text) {
   return params;
 }
 
-// ::botscript <bot> <script> [params], ::botparams <bot> <params>, ::botrelease <bot>,
+// ::botscript <bot> <script> [params], ::botparams <bot> <params>, ::botsetup <bot> <json>, ::botrelease <bot>,
 // ::bothold <bot>, ::botmind <bot> on|off [persona]. Bot names use _ for spaces.
 function registerControlCommands(api, control) {
   const say = (player, text) => player.sendMessage(String(text).slice(0, 240));
@@ -260,7 +275,7 @@ function registerControlCommands(api, control) {
     try {
       if (!parts[1]) throw new Error(`Usage: ${usage}`);
       const bot = fn(player, parts);
-      say(player, `${bot.name}: ${bot.state}${bot.script ? `, ${bot.script.id} ${JSON.stringify(bot.script.params)}` : bot.routine ? `, ${bot.routine}` : ""}${bot.mind ? ", with a mind" : ""}`);
+      say(player, `${bot.name}: ${bot.applied ? `set up ${bot.applied}; ` : ""}${bot.state}${bot.script ? `, ${bot.script.id} ${JSON.stringify(bot.script.params)}` : bot.routine ? `, ${bot.routine}` : ""}${bot.mind ? ", with a mind" : ""}`);
     } catch (error) {
       say(player, error.message);
     }
@@ -271,6 +286,8 @@ function registerControlCommands(api, control) {
     control.assign({ username: name(parts), script: parts[2], params: parseCommandParams(parts.slice(3).join(" ")) })), rights, "Give a bot a bot script with parameters");
   api.registerCommand("botparams", run("::botparams <bot> <name> <value> ...", (player, parts) =>
     control.params({ username: name(parts), params: parseCommandParams(parts.slice(2).join(" ")) })), rights, "Change a bot's script parameters live");
+  api.registerCommand("botsetup", run("::botsetup <bot> <setup JSON>", (player, parts) =>
+    control.setup({ username: name(parts), setup: JSON.parse(parts.slice(2).join(" ") || "null") })), rights, "Set a bot's skills, items, bank, quests, spellbook… (account setup JSON)");
   api.registerCommand("botrelease", run("::botrelease <bot>", (player, parts) => control.release({ username: name(parts) })), rights, "End a takeover; the bot goes back to its routine");
   api.registerCommand("bothold", run("::bothold <bot>", (player, parts) => control.hold({ username: name(parts) })), rights, "Stop a bot and keep it still until ::botrelease");
   api.registerCommand("botmind", run("::botmind <bot> on|off [persona]", (player, parts) =>

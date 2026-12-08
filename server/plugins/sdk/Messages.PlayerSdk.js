@@ -46,14 +46,20 @@ let itemIndex = null;
 function itemIdByName(core, name) {
   if (!itemIndex) {
     itemIndex = new Map();
+    // Several items share a name (quest and minigame copies: one "Coins" does not stack). The
+    // first tradeable one is the item players mean; with none tradeable, the first.
     const { CacheDefinitions } = core;
     const count = CacheDefinitions.getBaseCounts().items;
+    const tradeable = new Set();
     for (let id = 0; id < count; id++) {
       if (!CacheDefinitions.hasItem(id)) continue;
       const definition = core.ItemDefinition.forId(id);
       const key = definition?.getName?.()?.toLowerCase();
-      if (!key || key === "null" || definition.isNoted?.() || itemIndex.has(key)) continue;
+      if (!key || key === "null" || definition.isNoted?.() || tradeable.has(key)) continue;
+      const isTradeable = definition.isTradeable?.() === true;
+      if (itemIndex.has(key) && !isTradeable) continue;
       itemIndex.set(key, id);
+      if (isTradeable) tradeable.add(key);
     }
   }
   return itemIndex.get(String(name).toLowerCase()) ?? null;

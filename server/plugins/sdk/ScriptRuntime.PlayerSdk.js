@@ -100,6 +100,7 @@ function scriptRoutine(script, createSdk) {
     repeat: script.repeat ?? true,
     capacity: script.capacity ?? 100,
     ...(script.spawnSetup ? { spawnSetup: script.spawnSetup } : {}),
+    ...(script.setup ? { accountSetup: script.setup } : {}),
     deploymentOverrides: ["location", "skills", "inventory", "equipment", "params"],
     // The ::bots setup screen edits parameters through these, without loading the SDK itself.
     script: Object.freeze({

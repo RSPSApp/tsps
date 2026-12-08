@@ -26,8 +26,8 @@ const { AreaManager } = require(path.join(ROOT, "dist/game/model/areas/AreaManag
 const { TaskManager } = require(path.join(ROOT, "dist/game/task/TaskManager"));
 const { WeaponInterfaceManager } = require(path.join(ROOT, "dist/game/content/combat/WeaponInterfaceManager"));
 const { BotSDK } = require(path.join(ROOT, "plugins/sdk/BotSdk.PlayerSdk"));
-const Messages = require(path.join(ROOT, "plugins/sdk/Messages.PlayerSdk"));
 const Runner = require(path.join(ROOT, "plugins/sdk/Runner.PlayerSdk"));
+const { planSetup, applySetup } = require(path.join(ROOT, "plugins/bots/runtime/AccountSetup.PlayerBots"));
 
 const DEFAULT_MAX_TICKS = 500;
 let booted = null;
@@ -64,57 +64,32 @@ function nextTick() {
 }
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-function itemId(core, item) {
-  if (typeof item === "number") return item;
-  const id = Messages.itemIdByName(core, item);
-  if (id == null) throw new Error(`No item named "${item}"`);
-  return id;
-}
-
-function itemEntry(core, entry) {
-  if (Array.isArray(entry)) return { id: itemId(core, entry[0]), amount: entry[1] ?? 1 };
-  if (entry && typeof entry === "object") return { id: itemId(core, entry.item ?? entry.id), amount: entry.amount ?? 1 };
-  return { id: itemId(core, entry), amount: 1 };
-}
-
 /**
  * A fresh player in the world for one test, removed when the test ends.
- * setup: at [x, y, z?], skills { woodcutting: 30 }, inventory ["Tinderbox", ["Logs", 5]],
- * equipment ["Bronze axe"], seed (number), name.
+ * setup: at [x, y, z?], seed (number), name, and any account setup field (skills, inventory,
+ * equipment, bank, quests, spellbook… plugins/bots/runtime/AccountSetup.PlayerBots.js), applied
+ * as a deployment applies it.
  */
 async function scenario(t, setup = {}) {
   const core = await boot();
-  const [x, y, z = 0] = setup.at ?? [3222, 3218, 0];
+  const { at, seed, name, ...account } = setup;
+  const plan = planSetup(account, core);
+  const [x, y, z = 0] = at ?? [3222, 3218, 0];
   const regionKey = `${x >> 6},${y >> 6}`;
   if (!loadedRegions.has(regionKey)) {
     for (const dx of [-64, 0, 64]) for (const dy of [-64, 0, 64]) RegionManager.loadMapFiles(x + dx, y + dy);
     loadedRegions.add(regionKey);
   }
   const player = new Player(new BotPlayerSession(), new core.Location(x, y, z));
-  const username = (setup.name ?? `scenario${nextId++}`).slice(0, 12);
+  const username = (name ?? `scenario${nextId++}`).slice(0, 12);
   player.setUsername(username);
   player.setPlayerBot(true);
   player.setAttribute("bot-skip-persistence", true);
-  for (const [name, level] of Object.entries(setup.skills ?? {})) {
-    const skill = core.Skill[name.toUpperCase()];
-    if (!skill) throw new Error(`No skill ${name}`);
-    player.getSkillManager().setMaxLevels(skill, level, false).setCurrentLevels(skill, level, false);
-    if (skill === core.Skill.HITPOINTS) player.setHitpoints?.(level);
-  }
   if (!core.World.getPlayers().add(player)) throw new Error("The world has no room for the scenario player");
   for (let tick = 0; tick < 4 && player.isNeedsPlacement(); tick++) core.World.process();
   player.needsPlacement = false;
   player.setRegistered(true);
-  (setup.inventory ?? []).forEach((entry, slot) => {
-    const { id, amount } = itemEntry(core, entry);
-    player.getInventory().set(slot, new core.Item(id, amount));
-  });
-  for (const entry of setup.equipment ?? []) {
-    const { id, amount } = itemEntry(core, entry);
-    const slot = core.ItemDefinition.forId(id).getEquipmentType().getSlot();
-    if (slot < 0) throw new Error(`${entry} cannot be worn`);
-    player.getEquipment().setItem(slot, new core.Item(id, amount));
-  }
+  applySetup(player, plan, core);
   WeaponInterfaceManager.assign(player);
   player.setArea(AreaManager.get(player.getLocation()));
   core.attachBotInput(player);
@@ -139,7 +114,7 @@ async function scenario(t, setup = {}) {
    */
   async function drive(execution, { until, maxTicks = DEFAULT_MAX_TICKS } = {}) {
     const random = Math.random;
-    if (setup.seed !== undefined) Math.random = seeded(setup.seed);
+    if (seed !== undefined) Math.random = seeded(seed);
     BotSDK.nextTick = nextTick;
     let ticks = 0;
     let held = false;

@@ -1,6 +1,7 @@
 "use strict";
 
 const { validateSpawnSetup, applySpawnSetup } = require("./SpawnSetup.PlayerBots");
+const { planSetup, applySetup } = require("./AccountSetup.PlayerBots");
 const { isDeployableRoutine } = require("./RoutineCatalog.PlayerBots");
 const { canSpawn } = require("./Activation.PlayerBots");
 const { validateSetupValues } = require("./LauncherCatalog.PlayerBots");
@@ -122,7 +123,15 @@ function prepareRoutineDeployment({ runtime, brainRegistry, core, activityId, co
   const capacityError = checkDeploymentLimits(runtime, count, core.World);
   if (capacityError) return capacityError;
   const base = activity.spawnSetup ?? DEFAULT_SPAWN_SETUP;
-  const spawnAt = overrides.location ?? base.location ?? fallbackLocation ?? DEFAULT_LOCATION;
+  // The routine's own account setup, then the deployment's: both are checked before anything spawns.
+  const accountPlans = [];
+  for (const [label, given] of [["Routine setup", activity.accountSetup], ["Account setup", overrides.setup]]) {
+    if (!given) continue;
+    try { accountPlans.push(planSetup(given, core)); }
+    catch (error) { return { ok: false, status: 400, error: `${label}: ${error.message}.` }; }
+  }
+  const setupLocation = accountPlans.map((plan) => plan.location).filter(Boolean).at(-1);
+  const spawnAt = overrides.location ?? setupLocation ?? base.location ?? fallbackLocation ?? DEFAULT_LOCATION;
   if (!spawnAt || ![spawnAt.x, spawnAt.y, spawnAt.z].every(Number.isInteger) ||
       spawnAt.x < 0 || spawnAt.x > 16383 || spawnAt.y < 0 || spawnAt.y > 16383 || spawnAt.z < 0 || spawnAt.z > 3) {
     return { ok: false, status: 400, error: "Spawn location must use valid world coordinates and plane." };
@@ -142,7 +151,7 @@ function prepareRoutineDeployment({ runtime, brainRegistry, core, activityId, co
     catch (error) { return { ok: false, status: 400, error: `Script parameters: ${error.message}.` }; }
   }
 
-  return { ok: true, activity, setup, params, spawnLocation: new core.Location(location.x, location.y, location.z) };
+  return { ok: true, activity, setup, accountPlans, params, spawnLocation: new core.Location(location.x, location.y, location.z) };
 }
 
 function spawnPreparedBot({ runtime, core, plan, location, source = "developer", deferStart = false, launcherId }) {
@@ -152,6 +161,7 @@ function spawnPreparedBot({ runtime, core, plan, location, source = "developer",
   if (!bot) throw new Error("spawn capacity or name allocation failed");
   try {
     if (setup) applySpawnSetup(bot, setup, core);
+    for (const accountPlan of plan?.accountPlans ?? []) applySetup(bot, { ...accountPlan, location: undefined }, core);
     // A script routine reads its parameters from the bot when it starts.
     if (plan?.params && activity?.script) bot.setAttribute?.(activity.script.paramsAttribute, plan.params);
     const entry = runtime.entriesByUsername.get(bot.getUsername());

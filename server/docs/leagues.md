@@ -2479,6 +2479,23 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   CKQ; the two named voyages are `charter-ships:arrived` by `fromPort` and `toPort`; Molch Island
   is the Boaty's `lake-molch:travelled` { player, dock }; a polar kebbit is `hunter:success` by its
   `creature` (tracking names no NPC); the red salamander is an ordinary `hunt`.
+- **Forthos Dungeon's temple key** (Demonic Pacts "Obtain the Temple Key"; `ForthosTempleKey` plugin): Olbertus'
+  transcript trades the temple coin for five unnoted dragonstones (and gives it again when it is lost);
+  the coin used on the closed Stone Relief opens it for good and Travel crosses it; bones used on the
+  Sacred Bone Burner count 1 point (baby, regular), 2 (lava) or 3 (superior), 3x Prayer experience from
+  100 points, and the 200th puts a temple key on the ground for that player (`forthos:temple-key-taken`
+  when taken, which Brother Aimeri's "received a temple key" check reads). Wiki only, no recording: the
+  Shaeded Beast fight branch (curses the Altar of the Sun, faith from 1), the lever and the burner gate
+  are not here, so faith starts at the dragonstone trade's 100.
+  Relief Travel lands at (1810, 9954) inside the chamber and the Passage returns to (1810, 9960);
+  these reachable tiles are inferred from the cache map, not a recording. Only draconic bones gain
+  faith, with the message for the resulting tier; Zealot's robes cannot spare the offering. Moving
+  away ends the offering loop. A transferred key counts after either Take or Telekinetic Grab;
+  Brother Aimeri returns a previously received key only when none is carried or banked and there is
+  inventory space. A key never picked up can still despawn without unlocking reclaim. Remaining
+  gaps: the key does not yet unlock the Temple Doors, ashes are not offered, and relief Operate/Inspect
+  are not implemented. Native tests cover the packet-routed chamber journey, offering and relocation,
+  actual Aimeri transcript, and the Telekinetic Grab transfer; no rendered client check is claimed.
 - **Lumbridge and Varrock deeds for Raging Echoes** (overlay): "Ask for a Quest from Bob" credits continuing
   the player's "Give me a quest!" line; "Upset the homeless" credits continuing "Sorry, you'll have to
   earn it yourself, just like I did." or "I haven't got any.". Both complete as the NPC's reply appears,

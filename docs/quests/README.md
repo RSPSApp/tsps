@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 24 · ⚠️ passed with issues: 34 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 64 · untested: 62
+200 quests · ✅ passed: 24 · ⚠️ passed with issues: 35 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 64 · untested: 61
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -80,7 +80,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Ghosts Ahoy](ghosts-ahoy/README.md) | ⚠️ passed with issues | 2026-11-12 | agent | claude-opus-5-5 |  |
 | [Goblin Diplomacy](goblin-diplomacy/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  |  |
 | [Grim Tales](grim-tales/README.md) | untested |  |  |  |  |
-| Haunted Mine | untested |  |  |  |  |
+| [Haunted Mine](haunted-mine/README.md) | ⚠️ passed with issues | 2026-12-07 | agent | claude-opus-5-5 | 2 |
 | [Hazeel Cult](hazeel-cult/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-opus-5-5 |  |
 | [Heroes' Quest](heroes-quest/README.md) | 🔄 in progress | 2026-12-07 | agent | claude-opus-5-5 | 1 |
 | [His Faithful Servants](his-faithful-servants/README.md) | untested |  |  |  |  |

@@ -5387,3 +5387,14 @@ test('Raging kill: Barbarian Village task excludes Kourend and the Outpost', t =
   ragingKill(t, f, 3055);
   assert.equal(done(f, 'kill-a-barbarian-in-the-barbarian-village'), true);
 });
+
+test("Leagues V: Dance in a graveyard counts beside a gravestone too (the shared deed, RSProx 237/1718 tick 600)", async (t) => {
+  core.RegionManager.loadMapFiles(3241, 3195);
+  const f = pactsCharacter(t, [3241, 3195, 0], [1]);
+  f.player.setAttribute("league:type", 5);
+  await emote(f, 0);
+  f.player.moveTo(new core.Location(3241, 3195, 0));
+  f.player.needsPlacement = false;
+  await emote(f, 12);
+  assert.ok(done(f, "dance-in-a-graveyard"), `danced among the graves: ${f.messages}`);
+});

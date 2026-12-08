@@ -31,6 +31,7 @@ const PRONOUN_VARBIT = 10988; // settings_transmit_pronouns, varp 2855 bits 24..
 const PRONOUN_TRANSMIT_VARP = 2855;
 
 let core;
+let pluginApi;
 const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
 const MAKEOVER_COMMANDS = ["mm", "makeover", "makeovermage"];
 
@@ -142,7 +143,18 @@ function confirmDesign(player) {
   afterMakeover.delete(player);
   player.getPacketSender().sendInterfaceRemoval();
   player.getAppearance().setCanChangeAppearance(false);
+  pluginApi.emitCustomEvent?.("appearance:confirmed", { player });
   resume?.();
+}
+
+/** Modes may put their own welcome before the ordinary first-login designer. */
+function initialDesign({ player, isNewAccount }) {
+  if (!isNewAccount || player.isPlayerBot?.() === true) return;
+  queueMicrotask(() => {
+    const request = { player, handled: false };
+    pluginApi.emitCustomEvent?.("account:initial-design", request);
+    if (!request.handled) openMakeoverInterface(player);
+  });
 }
 
 /** A click in the designer; the official client sends them, the browser designs locally. */
@@ -227,6 +239,7 @@ module.exports = {
   _test: { canOpenMakeover, clickDesign, unlockHalloweenSkins },
   register(api) {
     core = api.core;
+    pluginApi = api;
     api.onInterfaceActionButton(MAKEOVER_BUTTON_UIDS, clickDesign);
     api.persistAttribute(core.Appearance.PRONOUNS_ATTRIBUTE, -1);
     api.onPlayerLogin(syncPronouns);
@@ -239,12 +252,7 @@ module.exports = {
     const CombatFactory = api.getCombatFactory();
     // A new account designs its character first, as in OSRS (there is no welcome screen for it).
     // The login hook runs just before the gameframe is sent: mount the modal after it.
-    api.onPlayerLogin(({ player, isNewAccount }) => {
-      if (!isNewAccount || player.isPlayerBot?.() === true) {
-        return;
-      }
-      queueMicrotask(() => openMakeoverInterface(player));
-    });
+    api.onPlayerLogin(initialDesign);
 
     api.onCustomEvent("account:skip-onboarding", skipInitialDesign);
 

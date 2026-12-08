@@ -665,3 +665,27 @@ test("the log trap's disarm holds the player through its two ticks (the runner's
   ticks(g, 1);
   assert.deepEqual(at(g), [2383, 9668, 0], "held while the disarm is tried");
 });
+
+test("amethyst arrows wrap into fire arrows, and unlit fire arrows light on any fire, out of the pass too (Wiki: Fire arrows)", async (t) => {
+  const f = player(t, { at: [2451, 9716, 0], items: [[21326, 3], ITEM.DAMP_CLOTH] });
+  const inv = f.player.getInventory();
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: inv.getSlotForItemId(ITEM.DAMP_CLOTH), itemId: ITEM.DAMP_CLOTH,
+    target: { kind: "inventory", slot: inv.getSlotForItemId(21326) } }]);
+  step(f);
+  assert.ok(f.player.getCreationMenu?.(), "skillmulti open");
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 10 }]);
+  step(f);
+  assert.equal(count(f, 21328), 1);
+
+  const out = player(t, { at: [2433, 3312, 0], items: [[ITEM.STEEL_UNLIT, 2], [21328, 1]] });
+  for (const [unlit, lit] of [[ITEM.STEEL_UNLIT, ITEM.STEEL_LIT], [21328, 21330]]) {
+    const fire = new core.GameObject(LOC.FIRE, new core.Location(2433, 3311, 0), 10, 0, null);
+    const event = { player: out.player, object: fire, objectId: LOC.FIRE, itemId: unlit, item: new core.Item(unlit, 1),
+      itemSlot: out.player.getInventory().getSlotForItemId(unlit), location: { x: 2433, y: 3311, z: 0 }, handled: false };
+    assert.equal(H.PM.emitItemOnObject(event), true, `fire takes ${unlit} outside the pass`);
+    step(out);
+    await out.connection.dispatch([{ type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 10 }]);
+    step(out);
+    assert.ok(count(out, lit) > 0, `lit ${lit}`);
+  }
+});

@@ -341,8 +341,27 @@ function register(api, common) {
     common.advance(player, STAGE.KOFTIK);
     common.koftik(player, { bridge: 0 });
   }
+  /**
+   * Wiki (Underground Pass): "all quest items will be removed upon completing the quest. In order to keep the
+   * desired quest item(s), it/they should be dropped before speaking to King Lathas". The inventory only (the
+   * Wiki doesn't mention the bank); Iban's staff and Klank's gauntlets are rewards and stay. The recording's
+   * player kept the history of Iban (t5958): the Wiki wins.
+   */
+  const QUEST_ITEMS = Object.freeze([...ITEM.ORBS, ITEM.DAMP_CLOTH, ITEM.RAILING, ITEM.UNICORN_HORN, ...ITEM.BADGES,
+    ITEM.CAT, ITEM.DOLL, ITEM.JOURNAL, ITEM.OLD_JOURNAL, ...ITEM.AMULETS, ITEM.DOVE, ITEM.SHADOW, ITEM.DWARF_BREW,
+    ITEM.ASHES]);
+  function removeQuestItems(player) {
+    const inventory = player.getInventory();
+    for (const id of QUEST_ITEMS) {
+      const amount = inventory.getAmount(id);
+      if (amount > 0) inventory.delete(id, amount);
+    }
+    inventory.refreshItems?.();
+  }
+
   function complete(player) {
     if (stage(player) !== STAGE.DOLL) return;
+    removeQuestItems(player);
     common.quest().complete(player);
     common.koftik(player, { bridge: 1 });
   }

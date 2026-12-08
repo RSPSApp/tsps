@@ -699,7 +699,20 @@ function register(api, common) {
     // the step's first ticks cancels it; the player is then put on the tile it was taking them to
     // (t5709: inside the doors), so stage 9 never leaves them outside or on the doors' tile, unblasted.
     let token = null;
+    let over = false;
+    // The speech's end: by its timer (t5733), or early by the doll used on the well (Wiki: "You can use the doll on
+    // the well while in dialogue. It's possible to reach the well before being attacked"; Ours: the timing).
+    const finish = () => {
+      if (over) return;
+      over = true;
+      speaking.delete(player);
+      common.closeChat(player);
+      if (token) release(player, token);
+      rounds.set(player, { wait: ROUND.AFTER_SPEECH, t: -1, shout: "I'll swallow your soul!", doorY: inside?.[1] });
+    };
+    speaking.set(player, finish);
     common.later(player, 2, () => {
+      if (over) return;
       token = hold(player);
       if (inside && player.getLocation().getX() >= TEMPLE_ENTRY_X) common.moveTo(player, inside);
     });
@@ -714,12 +727,17 @@ function register(api, common) {
     // No round until the speech's hold ends (t5733); its shout is then the recording's (t5735), and later
     // rounds take the transcript's random six.
     rounds.set(player, { wait: Infinity, t: -1, doorY: inside?.[1] });
-    common.later(player, 24, () => {
-      common.closeChat(player);
-      if (token) release(player, token);
-      rounds.set(player, { wait: ROUND.FIRST_WAIT, t: -1, shout: "I'll swallow your soul!", doorY: inside?.[1] });
-    });
+    common.later(player, 24, finish);
   }
+  /** Players in Iban's speech: the function that ends it. */
+  const speaking = new WeakMap();
+  // A use of an item on the well (an item use routes with click type 0) with the doll in the pack ends the speech
+  // as the walk starts; the use itself then reaches dollIntoWell.
+  api.onObjectRoute((event) => {
+    if (event.objectId !== LOC.ALTAR || event.clickType !== 0) return;
+    const finish = speaking.get(event.player);
+    if (finish && common.has(event.player, ITEM.DOLL)) finish();
+  });
 
   // ---- Iban's attack ----------------------------------------------------------------------------------
   /**
@@ -732,7 +750,9 @@ function register(api, common) {
    * you and teleport you back to the entrance"; the recording moves the player a tile north, then two west).
    * Ours: the round's length past the throw (the one recorded ends with it) and the gap between rounds.
    */
-  const ROUND = Object.freeze({ FIRST_WAIT: 2, SHOUT_TO_BOLTS: 2, BOLT_TICKS: 7, GAP: 10, AIMED: [0, 2] });
+  // AFTER_SPEECH: the speech ends in a task and templeTick runs later that tick, counting it, so 3 puts the shout two
+  // ticks after the release (t5733 -> t5735) and the first bolts at four (t5737).
+  const ROUND = Object.freeze({ FIRST_WAIT: 2, AFTER_SPEECH: 3, SHOUT_TO_BOLTS: 2, BOLT_TICKS: 7, GAP: 10, AIMED: [0, 2] });
   const BOLT_AREA = Object.freeze({ x: [2137, 2142], y: [4643, 4653] });
   const TEMPLE_Z = 1;
   const SHOUTS = Object.freeze(["I am the great Iban, I cannot die!", "You will die, frail mortal!", "Fool!",

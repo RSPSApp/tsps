@@ -26,6 +26,7 @@
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
 const { openBook } = require("../QuestRuntime");
+const Cookers = require("../../skills/cooking/Cookers.Cooking");
 
 const BUSY = 12393;
 const PLANE = 0;
@@ -113,9 +114,10 @@ const PORTCULLIS_TILES = [[2465, 9674], [2465, 9676], [2465, 9678], [2465, 9680]
 const PORTCULLIS_WALK = [[2466, 9675], [2465, 9676], [2464, 9676]];
 
 const ARROWS = new Map([ // arrow -> its fire arrow (unlit); lit is the next id
-  [882, 598], [884, 2532], [886, 2534], [888, 2536], [890, 2538], [892, 2540], [11212, 11217],
+  [882, 598], [884, 2532], [886, 2534], [888, 2536], [890, 2538], [892, 2540], [11212, 11217], [21326, 21328],
 ]);
-const LIT = new Map([[598, 942], [2532, 2533], [2534, 2535], [2536, 2537], [2538, 2539], [2540, 2541], [11217, 11222]]);
+const LIT = new Map([[598, 942], [2532, 2533], [2534, 2535], [2536, 2537], [2538, 2539], [2540, 2541], [11217, 11222],
+  [21328, 21330]]); // Wiki (Fire arrows): the amethyst fire arrow too
 const LIT_IDS = new Set(LIT.values());
 
 /** Spear trap markings (1x2 after rotation, the corridor runs east-west through them). */
@@ -1047,15 +1049,19 @@ function register(api, common) {
 
   api.onItemOnObject((event) => {
     const { player, objectId, itemId, object } = event;
-    if (!player || !inPass(player.getLocation())) return;
+    if (!player) return;
+    // Wiki (Fire arrows): lit "by using them on a tinderbox or any fire", in the pass or out of it.
+    if (LIT.has(itemId) && (objectId === LOC.FIRE || Cookers.isFire(event.definition ?? object?.getDefinition?.()))) {
+      event.handled = true;
+      lightArrows(player, itemId);
+      return;
+    }
+    if (!inPass(player.getLocation())) return;
     if (objectId === LOC.ROCK_NO_ROPE && itemId === ITEM.ROPE) {
       if (isBusy(player) || ropeOnRock(player)) event.handled = true;
     } else if (objectId === LOC.FLAT_ROCK && itemId === ITEM.PLANK) {
       event.handled = true;
       if (!isBusy(player)) plankOnRock(player, object);
-    } else if (objectId === LOC.FIRE && LIT.has(itemId)) {
-      event.handled = true;
-      lightArrows(player, itemId);
     } else if (objectId === LOC.FURNACE && ITEM.ORBS.includes(itemId)) {
       event.handled = true;
       throwOrb(player, itemId);

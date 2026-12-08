@@ -509,3 +509,29 @@ test("The Mysterious Voice keeps to the pass: none in the Stronghold Slayer Cave
   assert.equal(inPass(new core.Location(2448, 9716, 0)), true);
   assert.equal(inPass(new core.Location(2336, 9794, 0)), true, "the lower lair");
 });
+
+test("the hand-in: the recorded scroll (the doll, its lines) and the quest's items gone, the rewards kept (Wiki)", async (t) => {
+  const f = actor(t, "lathas", 10, { bits: 0, free: 28 });
+  const inv = f.player.getInventory();
+  const sender = f.player.getPacketSender();
+  const positions = [];
+  const position = sender.sendInterfacePosition?.bind(sender);
+  sender.sendInterfacePosition = (...args) => { positions.push(args.slice(0, 3)); return position?.(...args); };
+  const questItems = [1481, 1485, 1486, 1487, 1488, 1491, 1492, 1493, 1494, 1496, 1497, 1498, 1499, 1500, 1501, 1502];
+  for (const id of [...questItems, ITEM.GAUNTLETS]) inv.add(new core.Item(id, 1), false);
+  await h.talk(f, f.npc);
+  await until(f, "For now, I thank you for your help adventurer.");
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 11);
+  for (const id of questItems) assert.equal(count(f, id), 0, `item ${id} removed`);
+  assert.equal(count(f, ITEM.GAUNTLETS), 1, "Klank's gauntlets stay");
+  await until(f, "So how long do you think the repairs will take?");
+  await h.converse(f, () => h.continueLine(f), ["Sounds good. See you later."]);
+  for (let i = 0; i < 4; i++) h.tick(f);
+  const model = f.calls.find((call) => call.name === "sendItemOnInterfaces" && call.args[0] === ((153 << 16) | 5));
+  assert.equal(model?.args[1], 1492, "the doll on the scroll (t5958)");
+  assert.deepEqual(positions.at(-1), [(153 << 16) | 5, 78, 128], "placed at (78, 128)");
+  const strings = f.calls.filter((call) => call.name === "sendString").map((call) => String(call.args[0]));
+  assert.ok(strings.includes("Use of the Iban Blast spell") && strings.includes("Iban's Staff"));
+  assert.ok(!strings.includes("Klank's gauntlets"));
+});

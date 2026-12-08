@@ -56,8 +56,10 @@ module.exports = function registerUndergroundPassQuest(api) {
       { skillId: Skill.AGILITY.getIndex(), amount: 3000, label: "Agility" },
       { skillId: Skill.ATTACK.getIndex(), amount: 3000, label: "Attack" },
     ],
-    scrollItemId: ITEM.STAFF,
-    otherRewards: ["The Iban Blast spell", "Klank's gauntlets"],
+    // The recording (t5958) and the Wiki's reward scroll: the doll, placed at 78,128, and these two lines.
+    scrollItemId: ITEM.DOLL,
+    scrollItemPosition: [78, 128],
+    otherRewards: ["Use of the Iban Blast spell", "Iban's Staff"],
     buildJournal: (player) => journal.build(player),
     onReward: grantReward,
   });

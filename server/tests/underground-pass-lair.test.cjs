@@ -637,3 +637,54 @@ test("Iban's bolts stop on a dying player: no stun over the death", async (t) =>
   H.ticks(f, 12);
   assert.equal(stuns(), 1, "the first aimed bolt only");
 });
+
+// ---- fourth review (#7490) -------------------------------------------------------------------------------------------
+/** Ticks (f.tick) of each Iban's bolt graphic the player is sent, and of the speech's release (busy varbit to 0). */
+function watchBolts(f) {
+  const sender = f.player.getPacketSender();
+  const bolts = [];
+  const original = sender.sendGraphic.bind(sender);
+  sender.sendGraphic = (graphic, ...rest) => {
+    if (graphic?.getId?.() === 83 || graphic?.id === 83) bolts.push(f.tick);
+    return original(graphic, ...rest);
+  };
+  return bolts;
+}
+const releaseTick = (f) => H.callsNamed(f, "sendVarbit").filter((call) => call.args[0] === 12393 && call.args[1] === 0).at(-1)?.tick;
+
+test("Iban's first round after the speech: the first bolts four ticks after the player is free (t5733 -> t5737)", async (t) => {
+  withRandom(t, 0.99);
+  const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
+    worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+  const bolts = watchBolts(f);
+  await H.objectOption(f, 3333, [2143, 4648]);
+  H.ticks(f, 34);
+  const free = releaseTick(f);
+  assert.ok(free !== undefined, "the speech's hold released");
+  assert.equal(bolts[0] - free, 4);
+});
+
+test("the doll used on the well during Iban's speech ends it: the player gets there before the first bolt (Wiki)", async (t) => {
+  withRandom(t, 0);
+  const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
+    worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+  f.player.getSkillManager().setCurrentLevel(H.core.Skill.HITPOINTS, 50);
+  const bolts = watchBolts(f);
+  await H.objectOption(f, 3333, [2143, 4648]);
+  H.ticks(f, 6); // inside, held, Iban talking
+  assert.equal(stage(f), STAGE.TEMPLE);
+  await H.useOnObject(f, ITEM.DOLL, LOC.ALTAR, [2136, 4647]);
+  H.ticks(f, 20);
+  assert.equal(stage(f), STAGE.DOLL, "the doll reached the well");
+  assert.equal(f.player.getSkillManager().getCurrentLevel(H.core.Skill.HITPOINTS), 50, "no bolt landed on the player");
+  assert.ok(bolts.length === 0 || bolts[0] > releaseTick(f));
+
+  // A plain click on the well during the speech doesn't end it.
+  const g = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
+    worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+  await H.objectOption(g, 3333, [2143, 4648]);
+  H.ticks(g, 6);
+  await H.objectOption(g, LOC.ALTAR, [2136, 4647]);
+  H.ticks(g, 4);
+  assert.equal(g.player.getLocation().getX(), 2142, "still held inside the doors");
+});

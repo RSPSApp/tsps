@@ -341,7 +341,11 @@ test("using the key on the closet door is the same crossing as its Open", () => 
   const { player, messages } = actor(3108, 3367, 0, { items: [KEY] });
   const door = core.MapObjects.get(O.CLOSET_DOOR, new core.Location(3107, 3367, 0), null);
   assert.ok(door, "the closed door is in the map");
-  PluginManager.emitItemOnObject({ player, object: door, objectId: O.CLOSET_DOOR, itemId: KEY, handled: false });
+  PluginManager.emitItemOnObject({
+    player, object: door, objectId: O.CLOSET_DOOR, itemId: KEY, item: { getId: () => KEY },
+    definition: core.ObjectDefinition.forPlayer(O.CLOSET_DOOR, player),
+    location: { x: 3107, y: 3367, z: 0 }, sourceLocation: { x: 3108, y: 3367, z: 0 }, handled: false,
+  });
   assert.ok(until(() => hasLoc(3107, 3367, 0, INVISWALL)), "the door opens for two ticks");
   assert.deepEqual(messages, ["You unlock the door."]);
   assert.ok(until(() => at(player)[0] === 3106), "the player is walked into the room");

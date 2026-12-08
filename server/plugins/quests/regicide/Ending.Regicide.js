@@ -91,6 +91,9 @@ function register(api, common, talk) {
     const npc = api.spawnNpc({ id: NPC.ARIANWYN, x: at.getX() + ARIANWYN_BEHIND, y: at.getY(), z: at.getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
     if (!npc) return;
     arianwyns.set(player, npc);
+    // t4685-t4690: the player stops where the road check caught them and is held (busy) until she speaks.
+    player.getMovementQueue().reset();
+    common.run(player, [{ wait: ARIANWYN_SPEAKS }], { busyVarbit: true });
     // t4687-t4688: south-west, then west, beside the player.
     common.walkNpc(npc, [at.getX() + 2, at.getY() - 1], [at.getX() + 1, at.getY() - 1]);
     common.later(player, ARIANWYN_SPEAKS, () => {

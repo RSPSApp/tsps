@@ -362,11 +362,15 @@ function register(api, common, talk) {
       ], { busyVarbit: true, agility: true });
       return;
     }
-    const from = xy(player.getLocation());
-    fellFrom.set(player, from);
+    fellFrom.set(player, xy(player.getLocation()));
     // t1514-t1517: onto the leaves, the stumble, then the spikes.
+    fall(player, crossing.first);
+  }
+
+  /** A failed jump walks onto the leaves first; a player who walks onto them is already there. */
+  function fall(player, onto) {
     common.run(player, [
-      { walk: [crossing.first] },
+      onto ? { walk: [onto] } : null,
       { wait: 1 },
       { msg: "It's a trap!" },
       { anim: SEQ.STUMBLE },
@@ -380,6 +384,27 @@ function register(api, common, talk) {
       { sound: SOUND.fall_land },
       { sound: SOUND.human_hit_3, delay: 20 },
     ], { busyVarbit: true, agility: true });
+  }
+
+  /**
+   * Wiki (Regicide, Isafdar): "If you ignore or fail the trap, you will fall through the leaves". Walking onto a
+   * leaf tile instead of jumping falls the same way (the leaves do not block movement in the cache); the hand holds
+   * then bring the player back to the tile they stepped on from.
+   */
+  const ISAFDAR = { minX: 2180, maxX: 2330, minY: 3130, maxY: 3260 };
+  const lastTile = new WeakMap();
+  function onLeaves(x, y, z) {
+    const objects = MapObjects?.mapObjects?.get?.(MapObjects.getHash(x, y, z)) ?? [];
+    return objects.some((object) => LOC.PITFALL.includes(object.getId?.()));
+  }
+  function walkedOntoLeaves({ player }) {
+    const [x, y, z] = xy(player.getLocation());
+    if (z !== 0 || x < ISAFDAR.minX || x > ISAFDAR.maxX || y < ISAFDAR.minY || y > ISAFDAR.maxY) return;
+    if (!onLeaves(x, y, z)) { lastTile.set(player, [x, y, z]); return; }
+    if (ObstacleRunner.isBusy?.(player) || player.isPlayerBot?.() === true) return;
+    player.getMovementQueue().reset();
+    fellFrom.set(player, lastTile.get(player) ?? TILE.EXIT_LANDING);
+    fall(player, null);
   }
 
   /** t1524-t1525: reach for the hand holds, out the tick after. */
@@ -595,6 +620,7 @@ function register(api, common, talk) {
   api.onNpcDeath(npcDeath);
   api.onPlayerLogin(login);
   api.onPlayerLogout(logout);
+  api.onPlayerProcess(walkedOntoLeaves);
   api.onCustomEvent("regicide:idris-attacked", idrisAttacked);
   api.onCustomEvent("regicide:elves-briefed", elvesBriefed);
 

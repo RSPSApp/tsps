@@ -4,7 +4,7 @@
  * - Coal tar (3975) with an empty barrel held: busy, human_pickupfloor, the barrel gone and a barrel of
  *   coal tar in the first free slot, objectbox "You fill the barrel with coal tar." (t2091, t2095).
  * - Sulphur (3962-3964): three ticks on, the sulphur and its objectbox (t2099-t2102).
- * - Limestone on any furnace: "You put the limestone in the furnace.", human_furnace and furnace; three
+ * - Limestone on any furnace, Tyras Camp's "Small furnace" (3994) included (Wiki: Furnace, Locations): "You put the limestone in the furnace.", human_furnace and furnace; three
  *   ticks later "You retrieve a block of quicklime.", human_furnace again, sizzle and the quicklime in the
  *   limestone's slot (t2409-t2412).
  * - The pestle and mortar on quicklime with a pot held: the spam line, human_herbing_grind and grind, the
@@ -165,7 +165,7 @@ function register(api, common) {
     const { player, itemId, objectId } = event;
     if (!player) return;
     if (objectId === LOC.TAR && itemId === ITEM.BARREL) { event.handled = true; fillBarrel(player); return; }
-    if (itemId === ITEM.LIMESTONE && String(ObjectDefinition.forId(objectId)?.getName?.() ?? "") === "Furnace") {
+    if (itemId === ITEM.LIMESTONE && /^(small )?furnace$/i.test(String(ObjectDefinition.forId(objectId)?.getName?.() ?? ""))) {
       event.handled = true;
       burnLimestone(player);
     }

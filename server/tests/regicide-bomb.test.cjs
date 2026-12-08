@@ -7,8 +7,9 @@ const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 const BITS = "quest.regicide.varp329";
-const AT = { swamp: [2262, 3128, 0], still: [2928, 3212, 0], furnace: [2975, 3369, 0] };
-const LOC = { TAR: [3975, 2263, 3127], SULPHUR: [3963, 2261, 3130], STILL: [4026, 2927, 3212], FURNACE: [24009, 2976, 3368] };
+const AT = { swamp: [2262, 3128, 0], still: [2928, 3212, 0], furnace: [2975, 3369, 0], camp: [2192, 3148, 0] };
+const LOC = { TAR: [3975, 2263, 3127], SULPHUR: [3963, 2261, 3130], STILL: [4026, 2927, 3212], FURNACE: [24009, 2976, 3368],
+  SMALL_FURNACE: [3994, 2193, 3146] };
 const ITEM = { BARREL: 3216, TAR: 3220, NAPHTHA: 3221, MIX_SULPHUR: 3222, MIX_QUICKLIME: 3223, BOMB: 3218, FUSED: 3219,
   SULPHUR: 3209, SULPHUR_DUST: 3215, LIMESTONE: 3211, QUICKLIME: 3213, QUICKLIME_DUST: 3214, CLOTH: 3224, BOOK: 3230,
   POT: 1931, PESTLE: 233, COAL: 453, LEATHER_GLOVES: 1059 };
@@ -186,4 +187,12 @@ test("the still: tar in, pressure and heat, naphtha out once full (t2611-t2804)"
   assert.equal(bit(f, 4), 0);
   assert.equal(f.player.getPacketSender().varps.get(330), 0, "sent within the close");
   assert.deepEqual(box(f), { item: ITEM.NAPHTHA, text: "You get a barrel of naphtha from the still." });
+});
+
+test("Tyras Camp's small furnace makes quicklime too (Wiki: Furnace, Locations)", async (t) => {
+  const f = actor(t, "camp", { items: [ITEM.LIMESTONE] });
+  f.player.getEquipment().setItem(core.Equipment.HANDS_SLOT, new core.Item(ITEM.LEATHER_GLOVES, 1));
+  await useOnLoc(f, ITEM.LIMESTONE, LOC.SMALL_FURNACE);
+  h.ticks(f, 6);
+  assert.equal(count(f, ITEM.QUICKLIME), 1);
 });

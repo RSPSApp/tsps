@@ -201,8 +201,13 @@ test("Iorwerth's scroll and the Arandar pass (stage 13, t4622)", async (t) => {
 
 test("Arianwyn meets the player on the road, opens the letter and goes (t4686-t4781)", async (t) => {
   const f = actor(t, "road", { stage: 13, items: [ITEM.IORWERTHS_MESSAGE] });
-  f.player.moveTo(new core.Location(2590, 3297, 0));
-  for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  // Walk in from the east, aiming well past her (live stopped at once, t4685).
+  f.player.moveTo(new core.Location(2603, 3297, 0));
+  h.tick(f);
+  await h.dispatch(f, { type: "move", worldX: 2575, worldY: 3297, modifierFlags: 0, run: false });
+  for (let i = 0; i < 14 && !h.shown(f); i++) h.tick(f);
+  const stopped = f.player.getLocation().getX();
+  assert.ok(stopped >= 2598, `held where the road caught them: ${stopped}`);
   assert.match(h.shown(f)?.text ?? "", /^Are you the human by the name /);
   assert.equal(h.shown(f)?.npcId, NPC.ARIANWYN);
   await until(f, "Good, we understand each other well.");
@@ -324,4 +329,24 @@ test("after the quest Lathas has nothing for the player, and scolds a 'Mourner' 
   assert.equal(h.shown(mourner).text, "Good day.");
   await h.continueLine(mourner);
   assert.match(h.shown(mourner).text, /^What are you doing here\? All Mourners/);
+});
+
+test("reporting the camp: Iorwerth takes the pendant on his first line and gives the book (t2198-t2235)", async (t) => {
+  const f = actor(t, "iorwerth", { stage: 10, items: [ITEM.PENDANT], spawn: NPC.IORWERTH });
+  await h.talk(f, f.npc);
+  assert.match(h.shown(f).text, /how goes your search/);
+  assert.equal(count(f, ITEM.PENDANT), 0, "t2198");
+  await finish(f);
+  assert.equal(h.stage(f), 11);
+  assert.equal(count(f, ITEM.BOOK), 1);
+});
+
+test("the catapult guard before stage 11 has his camp talk, not the post-war line, and keeps away from the rabbit", async (t) => {
+  const f = actor(t, "catapult", { stage: 9, items: [ITEM.RABBIT], spawn: NPC.LAZY_GUARD });
+  await h.talk(f, f.npc);
+  assert.equal(h.shown(f).text, "Good day.");
+  await finish(f);
+  assert.ok(f.said.some((line) => line.text === "I can see how that would be distracting."));
+  assert.equal(count(f, ITEM.RABBIT), 1);
+  assert.equal(bit(f, 3), 0);
 });

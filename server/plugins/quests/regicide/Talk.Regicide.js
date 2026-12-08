@@ -248,7 +248,8 @@ function register(api, common) {
         return s >= STAGE.GUARD ? { page: GUARD_PAGE, variant: GUARD_IN_CAMP } : null;
       case "LAZY_GUARD":
         if (s >= STAGE.TYRAS) return regicide(V.AFTER_CATAPULT_GUARD);
-        return s === STAGE.BOOK ? regicide(V.BRIBE) : null;
+        // t4378 at stage 11; Ours before it: his own page has only the after-Song-of-the-Elves line.
+        return s >= STAGE.STARTED ? regicide(V.BRIBE) : null;
       case "CHEMIST": return s === STAGE.BOOK ? regicide(V.CHEMIST) : null;
       case "ARIANWYN": return s === STAGE.SCROLL ? regicide(V.ARIANWYN) : null;
       default: return null;
@@ -270,8 +271,9 @@ function register(api, common) {
       case STEP.BOOK_ROOM: case STEP.LOST_BOOK_ROOM: return common.has(player, ITEM.BOOK) || room;
       case STEP.SCROLL_FULL: case STEP.LOST_SCROLL_FULL: return !common.has(player, ITEM.IORWERTHS_MESSAGE) && !room;
       case STEP.SCROLL_ROOM: case STEP.LOST_SCROLL_ROOM: return common.has(player, ITEM.IORWERTHS_MESSAGE) || room;
-      case STEP.NO_RABBIT: return !common.has(player, ITEM.COOKED_RABBIT);
-      case STEP.RABBIT: return common.has(player, ITEM.COOKED_RABBIT);
+      // Ours: before the book there is nothing to distract him for, so the rabbit stays in the pack.
+      case STEP.NO_RABBIT: return !common.has(player, ITEM.COOKED_RABBIT) || stage(player) !== STAGE.BOOK;
+      case STEP.RABBIT: return common.has(player, ITEM.COOKED_RABBIT) && stage(player) === STAGE.BOOK;
       case STEP.NO_PROOF: return !common.has(player, ITEM.IORWERTHS_MESSAGE);
       case STEP.PROOF: return common.has(player, ITEM.IORWERTHS_MESSAGE);
       default: return undefined;
@@ -356,7 +358,9 @@ function register(api, common) {
     if (Number.isInteger(anim)) request.expression = anim;
     const { SHOWN, AFTER } = table();
     for (const [map, slot] of [[SHOWN, "before"], [AFTER, "after"]]) {
-      const runs = map.get(text);
+      // The table holds the record's own words; a shown line has "[player name]" filled in (t2198).
+      const raw = request.step?.text ?? request.step?.npc ?? request.step?.player;
+      const runs = map.get(text) ?? (typeof raw === "string" ? map.get(raw) : undefined);
       if (!runs) continue;
       const earlier = request[slot];
       request[slot] = () => { earlier?.(); runs.forEach((run) => run(player)); };

@@ -8,7 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const BITS = "quest.regicide.varp329";
 const REGIONS = [[2008, 4711], [2343, 9622], [2312, 3216], [2268, 3204], [2235, 3181], [2201, 3237], [2238, 3148],
-  [2187, 3163], [2266, 3206], [2314, 9657], [2302, 3214], [2261, 3250]];
+  [2187, 3163], [2266, 3206], [2314, 9657], [2302, 3214], [2261, 3250], [2143, 4648], [2014, 4712], [2209, 3204]];
 let core;
 
 before(async () => {
@@ -149,4 +149,28 @@ test("both ways over the logs and the Meilyr thicket (the placements the old plu
   // Rotation 0 here: its two-tile side runs north-south, so it is crossed that way (as the captured ones, t1684).
   assert.deepEqual(await cross(3937, 2302, 3214, [2301, 3215, 0]), [2303, 3213], "Meilyr thicket from the west path");
   assert.deepEqual(await cross(3937, 2302, 3214, [2303, 3213, 0]), [2303, 3216], "and back");
+});
+
+test("Iban's temple doors lead to the Well of Voyage copy once Regicide is under way, and back out (t974-t979)", async (t) => {
+  const f = actor(t, [2144, 4648, 1], { stage: 2 });
+  await click(f, 3333, 2143, 4648, 6);
+  assert.deepEqual(tile(f), [2014, 4712, 1]);
+  assert.deepEqual(texts(f), ["You pull open the large doors...", "...and enter the temple."]);
+  await click(f, 3333, 2015, 4712, 6);
+  assert.deepEqual(tile(f), [2144, 4648, 1]);
+});
+
+test("walking onto the leaves instead of jumping drops the player in the pit; the hand holds bring them back (Wiki)", async (t) => {
+  const f = actor(t, [2209, 3205, 0]);
+  h.PM.emitPlayerProcess({ player: f.player });
+  await h.dispatch(f, { type: "move", worldX: 2209, worldY: 3203, modifierFlags: 0, run: false });
+  for (let i = 0; i < 10 && tile(f)[1] !== 9657; i++) {
+    h.tick(f);
+    h.PM.emitPlayerProcess({ player: f.player }); // World.process does this each tick; the harness does not
+    f.player.getCombat().getHitQueue().process(core.World.processCycle);
+  }
+  assert.deepEqual(tile(f), [2314, 9657, 0]);
+  assert.ok(texts(f).includes("It's a trap!") && texts(f).includes("You fall through and onto some spikes."), texts(f).join(" | "));
+  await click(f, 3927, 2314, 9657, 6);
+  assert.deepEqual(tile(f), [2209, 3205, 0], "back where they stepped on from");
 });

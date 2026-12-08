@@ -36,8 +36,18 @@ function answerCreate(event) {
   Object.assign(event, createSdk(event));
 }
 
+// Every run started from outside a bot's own routine is announced, so the bots runtime can hold
+// that bot's routine while it runs (BotControl) and resume it after.
+function announce(event) {
+  if (event.execution && !event.execution.announced) {
+    event.execution.announced = true;
+    pluginApi.emitCustomEvent("sdk:run-started", { username: event.username, execution: event.execution, interject: event.interject === true, then: event.then ?? "routine" });
+  }
+}
+
 function answerRun(event) {
   event.execution = Runner.start({ ...event, createSdk });
+  announce(event);
 }
 
 function answerStatus(event) {
@@ -63,7 +73,8 @@ function answerRunScript(event) {
     return;
   }
   try {
-    event.execution = startScript({ username: event.username, script, params: event.params ?? {}, createSdk });
+    event.execution = startScript({ username: event.username, script, params: event.params ?? {}, createSdk, origin: event.origin ?? null });
+    announce(event);
   } catch (error) {
     event.error = error.message;
   }

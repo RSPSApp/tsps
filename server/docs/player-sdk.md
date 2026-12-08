@@ -236,53 +236,68 @@ One code runner serves both callers, in two modes:
 
 - **Trusted** (the agent MCP): plain `vm` for scoping. It is not a security boundary, and
   does not need to be here.
-- **Sandboxed** (AI bots): a separate V8 isolate (`isolated-vm`) with only `sdk`, `bot`,
-  `args` and `console` passed in: no `require`, no files, no network, no access to the
-  server's objects. CPU time and memory are capped. `sdk` and `bot` calls cross into the
-  server as messages and are answered for that one bot only.
+- **Sandboxed** (code an in-game LLM mind writes, or `execute_code` with `sandboxed: true`):
+  a separate V8 isolate (`isolated-vm`, `plugins/sdk/Sandbox.PlayerSdk.js`) with only `sdk`,
+  `bot`, `log`, `params` and `state`: no `require`, no files, no network, no timers, no access
+  to the server's objects. Memory is capped (64 MB), a synchronous loop is cut off after
+  250 ms, and stopping the run disposes of the isolate. `sdk` and `bot` calls cross into the
+  server as copied JSON and are answered for that one bot only; a predicate
+  (`waitForCondition(s => ...)`) is called back inside the isolate.
 
-### AI bots
+Which runner a run uses depends on who wrote the code, not on what kind of bot it drives.
+Bot scripts are plugin code and the agent MCP is a localhost developer tool, so both are
+trusted; a mind's code is not, because players talk to the mind and can try to steer it.
+isolated-vm is a native module: install it with `yarn add isolated-vm` in `server/`.
+Without it, sandboxed runs refuse to start; they never fall back to the trusted runner.
 
-AI bots (`plugins/bots/ai/`) stop using a fixed tool list (`say`, `start_activity`,
-`follow_player`, `trade_offer`, ...). Their model gets two tools instead:
+### One system for every bot
 
-- `execute_code { code }`: run code on its own bot in the sandboxed runner, as an agent
-  does over MCP. Talking is `sdk.say(...)` or `sdk.dm(...)` in that code.
-- `run_script { script, args? }`: start a registered bot script by name. Small local models
-  that write poor code can still play by picking scripts.
-- `say { text }` and `dm { player, text }`: the chat lane. They answer without touching the
-  running script, like rs-sdk's chat-only observe connection.
+There are no separate "AI bots" and "normal bots". Every bot is a PlayerBots bot with a
+routine (a bot script with parameters, or a built-in routine), however it came into the
+world: a startup preset, the world admin panel, `::bots`, the agent MCP, or the AI presence
+that logs in AI characters. All of them are listed and controlled through one place,
+`plugins/bots/runtime/BotControl.PlayerBots.js`, behind the `bots:control` custom event:
 
-- `interject { code, pause? }`: run one short piece of code (say something, switch a
-  prayer, eat, hand a player an item) alongside the running script, which keeps running.
-  With `pause: true` the script instead holds at its next `await` or tick until the code is
-  done, for actions it must not click through (finishing a trade). It has a short time
-  limit; a failure is reported to the model and never stops the script.
+| Action | What it does | MCP tool | In game |
+| --- | --- | --- | --- |
+| `list` | every bot: routine, script and parameters, what runs on it, mind | `list_bots` | |
+| `deploy` | new bots on a script or routine, with location, skills and gear | `deploy_bots` | `::bots` |
+| `assign` | a bot's routine from now on (a script with parameters, or a routine) | `set_bot_routine` | `::botscript` |
+| `params` | change a running script's parameters; it starts again with them at once | `set_bot_params` | `::botparams` |
+| `run` | a takeover run: code or a script on the bot, instead of its routine | `execute_code`, `run_script` | |
+| `release` | end a takeover or hold: back to the routine | `release_bot` | `::botrelease` |
+| `hold` | stop everything and stand still until release | `hold_bot` | `::bothold` |
+| `mind` | give the bot an LLM mind, or take it away | `bot_mind` | `::botmind` |
 
-There is one action lane per bot: a new `execute_code` or `run_script` replaces the running
-one live, stopping it cleanly at its next `await` or tick before the new one starts. When
-the model is woken, it is shown the running script's code, task and state, so it can only
-reply (the script keeps going), add one action while the script carries on, reply and
-replace the script ("sure, I'll follow you"), or send back an edited version of it.
+**Takeovers.** Any run started on a bot from outside its own routine (the MCP's
+`execute_code` or `run_script`, a mind's code) holds the routine while it runs and resumes
+it when the run ends. With `then: "hold"` the bot stands still afterwards until it is
+released. Interjections run beside the routine and hold nothing. A bot an admin had paused
+stays paused after a takeover.
 
-An interjected action and the script send clicks to the same player, so the game decides
-what happens, as for a real player. Talking, prayers, run, the special attack bar and
-combat styles interrupt nothing: the script carries on undisturbed. Walking, clicking an
-NPC or object and some item actions replace what the player was doing (it stops chopping);
-the script keeps running, and its next `bot` step sees that and carries on, since `bot`
-methods check the world again before each step (`chopTree` clicks the tree again). The
-same `interject` is offered to the agent MCP, so an agent can add an action to a running
-`execute_code` or `run_script` the same way.
+**Minds.** A mind (`plugins/bots/ai/`) is an attachment, not a kind of bot: any bot can be
+given one (`bot_mind`, `::botmind <bot> on [persona]`), and the AI presence gives one to each
+AI character it logs in. A mind chats as a player, and drives its bot through the same
+control as the MCP. Its model's tools:
 
-A script runs until it ends or something the model should hear about happens: a player
-speaks or sends a private message, a trade request, the bot dies, or a timer for a periodic
-check-in. The model is then asked again, given the script's result, its logs and what
-happened. The persona, notes, chat pacing and providers (`Persona`, `Mind`, `Providers`)
-stay.
+- `say`, `reply_private`: the chat lane; they don't touch what the bot is doing.
+- `set_routine { routine, params }`: a bot script with parameters (JSON), or a routine,
+  from now on.
+- `set_params { params }`: change the running script's parameters without starting over.
+- `execute_code { code }`: code it writes against `sdk` and `bot`, sandboxed, as a takeover;
+  what it returns, its errors and log lines come back to the model as an event, and the
+  model is asked what's next.
+- `interject { code }`: a short piece of code beside the routine. `stop_code` ends the
+  model's code and goes back to the routine.
+- `trade_request`, `trade_offer`, `trade_accept`, `trade_decline`: trading stays on these.
+  `Trade.PlayerBots.js` refuses trades that give away more than the configured gift limits;
+  a player who talks the model into it must not get around that with code, so a mind's code
+  cannot call the trade methods.
+- `remember`: notes for later sessions.
 
-The sandbox matters because players talk to AI bots: a player can try to talk the model
-into writing harmful code (prompt injection). In the isolate, the worst such code can do is
-make that one bot act oddly, which a real player could do anyway.
+The system prompt lists the bot scripts with their parameters, the routines and the places
+with their tiles. The model is woken when it is spoken to, a trade starts, its code ends, it
+idles, it dies, or a periodic check-in comes due.
 
 ## Bot script framework
 

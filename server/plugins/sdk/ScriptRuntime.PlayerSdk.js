@@ -15,10 +15,10 @@ const MAX_FAILURES = 6;
 const ROUTINE_PREFIX = "script_";
 
 /** Start `script` for a player through the Runner (the MCP's run_script and the routine both use it). */
-function startScript({ username, script, params = {}, createSdk, kind = "script" }) {
+function startScript({ username, script, params = {}, createSdk, kind = "script", origin = null }) {
   const resolved = resolveParams(script, params);
   return Runner.start({
-    username, createSdk, kind, name: script.id, params: resolved,
+    username, createSdk, kind, name: script.id, params: resolved, origin,
     run: (sdk, bot, log, runParams, state) => runScript(script, { sdk, bot, log, state, params: runParams, lookup: getScript }),
   });
 }
@@ -52,8 +52,11 @@ function scriptAction(script, createSdk) {
         setStatus(player, run, { status: "finished" });
         return "success";
       }
-      if (execution && execution.status !== "running") {
-        // Failed, or stopped from outside (superseded by an MCP run or an AI): count and back off.
+      if (execution && (execution.status === "superseded" || execution.status === "restart")) {
+        // Replaced from outside (a takeover, new parameters): not the script's failure. Start again now.
+        run.execution = null;
+      } else if (execution && execution.status !== "running") {
+        // Failed, cancelled or timed out: count and back off.
         run.execution = null;
         run.failures += 1;
         run.retryAt = ctx.nowMs + BACKOFF_MS[Math.min(run.failures - 1, BACKOFF_MS.length - 1)];

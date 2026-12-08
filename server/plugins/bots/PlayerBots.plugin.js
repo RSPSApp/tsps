@@ -1,3 +1,4 @@
+const { registerBotControl } = require("./runtime/BotControl.PlayerBots");
 const path = require("path");
 const { initPvpTierLoadouts } = require("./behaviours/pvp/PvpTierLoadouts.PlayerBots");
 const { GameConstants } = require("../../src/main/typescript/elvarg/game/GameConstants");
@@ -313,6 +314,9 @@ module.exports = {
     });
 
     registerBotsInterface({ api, runtime: boot.runtime, brainRegistry: boot.brainRegistry });
+
+    // Every bot, however deployed, is listed, re-tasked and taken over through one place.
+    registerBotControl({ api, runtime: boot.runtime, brainRegistry: boot.brainRegistry });
 
     registerAiBots({
       api,

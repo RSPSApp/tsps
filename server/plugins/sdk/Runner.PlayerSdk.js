@@ -69,6 +69,7 @@ class Execution {
   summary() {
     return {
       id: this.id, kind: this.kind, name: this.name, status: this.status, paused: !!this.gate,
+      sandboxed: !!this.sandboxed, origin: this.origin ?? null,
       startedAt: this.startedAt, endedAt: this.endedAt, result: describe(this.result, 0, RESULT_DEPTH), error: this.error,
       logs: this.logs.slice(-50).map((entry) => entry.line),
     };
@@ -87,10 +88,13 @@ function compile(code) {
  * `(sdk, bot, log, params, state) => Promise`. `createSdk({ username, execution })` makes the pair.
  * Returns the Execution; await `execution.done` for its end.
  */
-function start({ username, createSdk, code, run, params = {}, name, kind = "code", interject = false, pause = false, timeoutMs = DEFAULT_TIMEOUT_MS }) {
+function start({ username, createSdk, code, run, params = {}, name, kind = "code", interject = false, pause = false, timeoutMs = DEFAULT_TIMEOUT_MS, sandbox = false, sandboxBlocked = [], origin = null }) {
   const key = String(username).toLowerCase();
-  const fn = run ?? compile(code);
+  // Untrusted code (an in-game LLM's) runs in an isolate; trusted code in a vm context.
+  const fn = run ?? (sandbox ? require("./Sandbox.PlayerSdk").sandboxed(code, { blocked: sandboxBlocked }) : compile(code));
   const execution = new Execution({ username, kind, name, code: typeof code === "string" ? code : null, timeoutMs });
+  execution.sandboxed = !run && sandbox;
+  execution.origin = origin;
   const main = mains.get(key);
   if (interject) {
     if (!interjections.has(key)) interjections.set(key, new Set());
@@ -104,7 +108,7 @@ function start({ username, createSdk, code, run, params = {}, name, kind = "code
   const { sdk, bot } = createSdk({ username, execution });
   execution.done = (async () => {
     try {
-      execution.result = await fn(sdk, bot, (...values) => execution.log(...values), params, playerState.get(key));
+      execution.result = await fn(sdk, bot, (...values) => execution.log(...values), params, playerState.get(key), execution);
       execution.status = execution.signal.aborted ? execution.signal.reason?.kind ?? "cancelled" : "finished";
     } catch (error) {
       if (error instanceof ExecutionStopped || execution.signal.aborted) {

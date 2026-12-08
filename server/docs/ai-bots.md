@@ -1,9 +1,14 @@
 # AI bots
 
-AI bots are PlayerBots bots whose decisions come from a language model: what to do next,
-what to say, and how to trade. Between decisions the normal bot brain plays them. They chop,
-mine, fish and fight like any other bot, but they also talk to players, follow them, give
-small gifts and keep notes between sessions.
+AI bots are PlayerBots bots with an LLM mind: a language model decides what they do next,
+what they say and how they trade. Between decisions their routine plays them. They chop,
+mine, fish and fight like any other bot, but they also talk to players, write their own
+code against the player SDK, give small gifts and keep notes between sessions.
+
+A mind is an attachment, not a kind of bot: the AI presence below gives one to each AI
+character it logs in, and any other bot can be given one with `bot_mind` (agent MCP) or
+`::botmind <bot> on`. Every bot, with a mind or without, is controlled through the same
+place; see "One system for every bot" in [player-sdk.md](player-sdk.md).
 
 Code: `plugins/bots/ai/`, wired from `PlayerBots.plugin.js`. Tests: `tests/ai-bots.test.cjs`.
 
@@ -57,15 +62,18 @@ A bot asks its model only when there's a reason: it's spoken to, it's idle, ther
 it logged in, or a check-in comes due. Each call is a single request: a system prompt that is
 the same for every bot (cached by Claude), and the bot's situation. The situation covers where
 it is, what it's doing, its stats, items and notes, nearby players, recent chat and events.
-The model answers with tool calls (`Tools.PlayerBots.js`): `say`, `reply_private`, `start_activity`,
-`follow_player`, `hang_around`, `trade_request`, `trade_offer`, `trade_accept`,
-`trade_decline` and `remember`. Every call is checked again before it runs. Calls run in the
-background and their results are applied on a later tick, so the game loop never waits on a model.
+The model answers with tool calls (`Tools.PlayerBots.js`): `say`, `reply_private`,
+`set_routine`, `set_params`, `execute_code`, `interject`, `stop_code`, `trade_request`,
+`trade_offer`, `trade_accept`, `trade_decline` and `remember`. Every call is checked again
+before it runs. Calls run in the background and their results are applied on a later tick, so
+the game loop never waits on a model.
 
-`start_activity` runs one of the activities in `bot-activities.json` that the bot's levels
-allow, optionally at a place: the bot walks there first. When an activity ends, the brain asks
-the bot for its next one (`BotBrain` `chooseNext`). If the model doesn't answer within 25
-seconds, the brain picks one itself.
+`set_routine` gives the bot a bot script with parameters, or one of the activities in
+`bot-activities.json`; `set_params` changes the running script's parameters. `execute_code`
+runs code the model writes, sandboxed (isolated-vm), in place of the routine until it ends;
+its result comes back to the model, which is then asked what's next. When an activity ends,
+the brain asks the bot for its next one (`BotBrain` `chooseNext`). If the model doesn't
+answer within 25 seconds, the brain picks one itself.
 
 ## Quiet worlds
 

@@ -250,6 +250,14 @@ AI bots (`plugins/bots/ai/`) stop using a fixed tool list (`say`, `start_activit
   does over MCP. Talking is `sdk.say(...)` or `sdk.dm(...)` in that code.
 - `run_script { script, args? }`: start a registered bot script by name. Small local models
   that write poor code can still play by picking scripts.
+- `say { text }` and `dm { player, text }`: the chat lane. They answer without touching the
+  running script, like rs-sdk's chat-only observe connection.
+
+There is one action lane per bot: a new `execute_code` or `run_script` replaces the running
+one live, stopping it cleanly at its next `await` or tick before the new one starts. When
+the model is woken, it is shown the running script's code, task and state, so it can only
+reply (the script keeps going), reply and replace the script ("sure, I'll follow you"), or
+send back an edited version of it.
 
 A script runs until it ends or something the model should hear about happens: a player
 speaks or sends a private message, a trade request, the bot dies, or a timer for a periodic

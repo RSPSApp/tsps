@@ -1815,12 +1815,12 @@ test("Evil Eye: Mimic stays in Watson's small upstairs room, including Last-dest
     click(player, I.EVIL_EYE, "Teleport");
     pick(player, "Great Kourend");
     pick(player, "Mimic");
-    core.TaskManager.process(); // cast tick 0, before its recorded animation/lock tick
-    relocate(player, new Location(3201, 3200, 0)); // movement interrupts an unlocked cast
-    assert.equal(ticksTo(player, destination, 10), -1, "interrupted cast does not land");
-    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()],
-      [3201, 3200, 0]);
-    assert.deepEqual(player.getAttribute("league:last-destination:evil-eye"), last, "cancel does not replace remembered arrival");
+    core.TaskManager.process(); // cast tick 0, before its recorded animation
+    player.getMovementQueue().requestWalk(new Location(3201, 3200, 0));
+    player.getMovementQueue().process();
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3200, 3200], "a walk cannot interrupt the committed item cast");
+    assert.ok(ticksTo(player, destination, 10) > 0, "the item still lands in the room");
+    assert.deepEqual(player.getAttribute("league:last-destination:evil-eye"), last, "arrival keeps the same remembered room");
   });
 });
 
@@ -1896,6 +1896,45 @@ test("Evil Eye: the cast plays live's two synths on its own tick (rsprox.net 109
     assert.ok(ticksTo(player, target) > 0, `landed on ${target.name}`);
     assert.equal(player.sent.sounds.length, 2, "once a cast");
   });
+});
+
+test("recorded relic item teleports stop a queued walk and commit before their first animation", () => {
+  for (const [picks, itemId, data] of [[EVIL_EYE, I.EVIL_EYE, EVIL_EYE_DATA], [MAP_OF_ALACRITY, I.MAP_OF_ALACRITY, ALACRITY_DATA]]) {
+    const player = character(`moving-${itemId}`, "league", picks);
+    const region = data.areas.find((entry) => entry.name === "Varlamore") ?? data.areas[0];
+    const target = region.destinations[0];
+    withLeague({}, () => {
+      click(player, itemId, itemId === I.MAP_OF_ALACRITY ? "Read" : "Teleport", { subOp: data.areas.indexOf(region) });
+      player.getMovementQueue().addStep(3201, 3200, 0);
+      assert.ok(player.getMovementQueue().size() > 0, "a route is queued at the actual destination pick");
+      pick(player, target.name);
+      assert.equal(player.getMovementQueue().size(), 0, "the item cancels the queued walk");
+      assert.equal(player.getMovementQueue().isMovementBlocked(), true, "locked before the first task pass");
+      assert.equal(player.isTeleportingReturn(), true);
+      assert.ok(ticksTo(player, target) > 0, "the registered item handler lands");
+      assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+      assert.equal(player.isTeleportingReturn(), false);
+    });
+  }
+});
+
+test("committed relic item casts release movement on logout or death before their first animation", () => {
+  for (const cancel of [(player) => player.setRegistered(false), (player) => player.setHitpoints(0)]) {
+    const player = character("cancel-eye", "league", EVIL_EYE);
+    const region = area(EVIL_EYE_DATA, "Varlamore");
+    const target = region.destinations[0];
+    withLeague({}, () => {
+      click(player, I.EVIL_EYE, "Teleport", { subOp: EVIL_EYE_DATA.areas.indexOf(region) });
+      pick(player, target.name);
+      assert.equal(player.getMovementQueue().isMovementBlocked(), true);
+      cancel(player);
+      assert.equal(ticksTo(player, target, 8), -1);
+      assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+      assert.equal(player.isTeleportingReturn(), false);
+      assert.equal(player.sent.varbits.get(12393), 0);
+      assert.equal(player.getAttribute("league:last-destination:evil-eye"), undefined, "no arrival remembered");
+    });
+  }
 });
 
 test("Evil Eye: being attacked doesn't stop the cast (rsprox.net 1137 ticks 6238-6254: hit, the cast, a block, the landing)", (t) => {
@@ -3153,7 +3192,11 @@ test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff aske
     assert.equal(trees.labels.at(-1), "Cancel", "the trees' own menu");
     const ge = emit("spirit-trees:destinations", { player, list: [] }).list.find((tree) => tree.name === "Grand Exchange");
     assert.ok(ge, "the Grand Exchange tree");
+    player.getMovementQueue().addStep(3201, 3200, 0);
+    assert.ok(player.getMovementQueue().size() > 0);
     pick(player, "Grand Exchange");
+    assert.equal(player.getMovementQueue().size(), 0, "the mushroom stops the queued walk too");
+    assert.equal(player.getMovementQueue().isMovementBlocked(), true);
     core.TaskManager.process();
     assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("human_fairy_vanish"), "the mushroom's own cast (234/3275)");
     const landed = ticksTo(player, { x: ge.location.getX(), y: ge.location.getY(), z: ge.location.getZ() });

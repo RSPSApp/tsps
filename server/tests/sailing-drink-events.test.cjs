@@ -63,14 +63,14 @@ test('paired soul drinks preserve order through player attributes and damage onl
 });
 test('toad cider creates fifteen owner-attributed ground items, not just messages',t=>{
  const f=captain(t);const record=[];t.mock.method(c.ItemOnGroundManager,'registers',(p,item)=>record.push([p,item]));
- apply(f,'toad_cider');ticks(50);assert.equal(record.length,15);assert.ok(record.every(([p,x])=>p===f.p&&x.getId()===c.ItemIdentifiers.SWAMP_TOAD));
+ apply(f,'toad_cider');ticks(75);assert.equal(record.length,15);assert.ok(record.every(([p,x])=>p===f.p&&x.getId()===c.ItemIdentifiers.SWAMP_TOAD));
 });
 test('get-to-point punch yields five stacks of five arrowtips and five points of damage',t=>{
- const f=captain(t);apply(f,'point_punch');ticks(18);assert.equal(f.p.getInventory().getValidItems().reduce((n,x)=>n+x.getAmount(),0),25);assert.equal(hitTotal(f.p),5);
+ const f=captain(t);apply(f,'point_punch');ticks(26);assert.equal(f.p.getInventory().getValidItems().reduce((n,x)=>n+x.getAmount(),0),25);assert.equal(hitTotal(f.p),5);
 });
 test('Robert regular kebab cancels all damage, while a cooked fish prevents one hit',t=>{
- const f=captain(t);f.p.getInventory().adds(c.ItemIdentifiers.KEBAB,1);apply(f,'roberts_port');ticks(18);assert.equal(hitTotal(f.p),0);assert.equal(f.p.getInventory().contains(c.ItemIdentifiers.KEBAB),false);
- const g=captain(t);g.p.getInventory().adds(c.ItemIdentifiers.TUNA,1);apply(g,'roberts_port');ticks(18);assert.equal(hitTotal(g.p),36);assert.equal(g.p.getInventory().contains(c.ItemIdentifiers.TUNA),false);
+ const f=captain(t);f.p.getInventory().adds(c.ItemIdentifiers.KEBAB,1);apply(f,'roberts_port');ticks(100);assert.equal(hitTotal(f.p),0);assert.equal(f.p.getInventory().contains(c.ItemIdentifiers.KEBAB),false);
+ const g=captain(t);g.p.getInventory().adds(c.ItemIdentifiers.TUNA,1);apply(g,'roberts_port');ticks(100);assert.equal(hitTotal(g.p),36);assert.equal(g.p.getInventory().contains(c.ItemIdentifiers.TUNA),false);
 });
 test('banker draught conserves inventory and equipment through bank deposit',t=>{
  const f=captain(t);f.p.getInventory().adds(c.ItemIdentifiers.TUNA,3);f.p.getEquipment().setItem(c.Equipment.WEAPON_SLOT,new c.Item(c.ItemIdentifiers.RUNE_SCIMITAR,1));
@@ -101,7 +101,7 @@ test('scene state cancels after logout and never awards delayed items afterwards
 test('stale scene cleanup never releases a newer movement hold or removes a replacement overlay',t=>{
  const f=captain(t);apply(f,'alco_sol');f.p.getMovementQueue().setBlockMovement(true);
  f.p.getPacketSender().sendSubInterface((161<<16)|1,174,1);const replacement=f.p.getPacketSender().getSubInterfaceAt((161<<16)|1);
- ticks(10);assert.equal(f.p.getMovementQueue().isMovementBlocked(),true);assert.equal(f.p.getPacketSender().getSubInterfaceAt((161<<16)|1),replacement);
+ ticks(24);assert.equal(f.p.getMovementQueue().isMovementBlocked(),true);assert.equal(f.p.getPacketSender().getSubInterfaceAt((161<<16)|1),replacement);
 });
 test('banana uses the cached Sailing transform and logout restores only its own transformation',t=>{
  const f=captain(t);apply(f,'banana_daiquiri');assert.equal(f.p.getNpcTransformationId(),c.CacheDefinitions.getNpcId('sailing_charting_drink_crate_banana_daiquiri_transmog'));
@@ -162,7 +162,7 @@ test('full waterskin protects the final crocodile dehydration hit, not the three
 test('fishtongue prevents a crew command then releases the restriction',t=>{
  const f=captain(t);apply(f,'fishtongue_tonic');
  const q={player:f.p,allowed:true};PM.emitCustomEvent('sailing:can-order-crew',q);assert.equal(q.allowed,false);
- ticks(35);const next={player:f.p,allowed:true};PM.emitCustomEvent('sailing:can-order-crew',next);assert.equal(next.allowed,true);
+ ticks(100);const next={player:f.p,allowed:true};PM.emitCustomEvent('sailing:can-order-crew',next);assert.equal(next.allowed,true);
 });
 function completed(p,key){const q=require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(x=>x.key===key);assert.ok(q,key);q.setStage(p,q.completionValue);}
 for(const key of ['myths_mixer','destructors_cocktail','creators_cocktail','underground_milk','crystal_vodka','ogre_prayer'])test(`${key} uses the real self-damage queue and can be lethal`,t=>{
@@ -219,7 +219,7 @@ test('exiles welcome samples exactly five canonical Lunar destinations, never Ou
 });
 test('KGP martini creates its actual penguin actor, then uses the quest-aware dock without losing supplies',t=>{
  const f=captain(t);f.owned.cargo=[{id:c.ItemIdentifiers.CANNONBALL,amount:5}];apply(f,'kgp_martini');
- const s=scenes.states.get(f.p).get('kgp_martini');assert.equal(s.actor.getId(),c.NpcIdentifiers.KGP_AGENT);ticks(10);
+ const s=scenes.states.get(f.p).get('kgp_martini');assert.equal(s.actor.getId(),c.NpcIdentifiers.KGP_AGENT);ticks(11);
  assert.equal(f.owned.location.dock,'port_sarim');assert.deepEqual(f.owned.cargo,[{id:c.ItemIdentifiers.CANNONBALL,amount:5}]);assert.equal(s.actor.isRegistered(),false);
 });
 test('a guest relocation cannot dock or strip cargo from the captain boat',t=>{
@@ -338,14 +338,14 @@ test('Alone at Sea message boxes, music and fades follow recording 940',t=>{
 for(const [key,quest,destination,wake]of [['elven_wine','regicide',[2216,3158],'And wake up somewhere strange.'],['portal_perry','enter_the_abyss',[3039,4829],'And wake up somewhere strange.'],['slug_balm',null,[2697,3283],'You wake up somewhere strange with your strength and mind sapped.']])test(`recorded ${key} relocation lands at +3 and wakes at +6`,t=>{
  const f=captain(t);if(quest)completed(f.p,quest);const before=f.p.getLocation().clone();apply(f,key);ticks(2);assert.ok(f.p.getLocation().equals(before));ticks(1);
  assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],destination);assert.equal(f.messages.includes(wake),false);
- ticks(3);assert.equal(f.messages.filter(s=>s===wake).length,1);ticks(1);assert.equal(scenes.states.has(f.p),false);
+ ticks(3);assert.equal(f.messages.filter(s=>s===wake).length,1);ticks(2);assert.equal(scenes.states.has(f.p),false);
 });
 
 test('KGP blackout at +5, relocation at +6 and wake-up at +9 match recording 948',t=>{
  const f=captain(t),before=f.p.getLocation().clone();apply(f,'kgp_martini');ticks(5);
  assert.ok(f.p.getLocation().equals(before));assert.ok(f.messages.includes('... something cold and wet hits you, and you black out...'));
  ticks(1);assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],[2701,3806]);
- assert.equal(f.messages.includes('And wake up somewhere strange.'),false);ticks(3);assert.ok(f.messages.includes('And wake up somewhere strange.'));ticks(1);assert.equal(scenes.states.has(f.p),false);
+ assert.equal(f.messages.includes('And wake up somewhere strange.'),false);ticks(3);assert.ok(f.messages.includes('And wake up somewhere strange.'));ticks(2);assert.equal(scenes.states.has(f.p),false);
 });
 
 for(const [key,destination,wake] of [
@@ -365,6 +365,7 @@ for(const [key,teleblock] of [['portal_perry',false],['elven_wine',false],['slug
  ticks(3);assert.equal(f.messages.some(x=>x.includes('wake up exactly')),false);ticks(1);
  assert.ok(f.messages.includes(key==='slug_balm'?'You wake up exactly where you were with your strength and mind sapped.':'And wake up exactly where you were.'));
  assert.ok(f.p.getLocation().equals(before));assert.equal(c.Sailing.instanceAboard(f.p),f.boat);assert.deepEqual(f.owned.cargo,[{id:c.ItemIdentifiers.CANNONBALL,amount:5}]);
+ ticks(1);assert.equal(scenes.states.has(f.p),true);assert.ok(out.getSubInterfaceAt((161<<16)|1));
  ticks(1);assert.equal(scenes.states.has(f.p),false);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
 });
 test('Ultimate Ironman banker blackout uses its fight line without depositing inventory',t=>{
@@ -400,4 +401,101 @@ for(const key of ALWAYS_WARN)test(`dangerous ${key} ignores general opt-out and 
  assert.ok(MultiChatboxPrompt.getPending(f.p));
  MultiChatboxPrompt.handleInterfaceActionClick({player:f.p,groupId:219,childId:1,buttonId:(219<<16)|1,slot:2,action:1});
  assert.equal(f.p.getInventory().getAmount(spot.item),1);assert.equal(common.isCharted(f.p,spot),false);
+});
+
+// Trace the real scheduler and packet methods, rather than replacing scene handlers.
+function drinkTimeline(t,f){
+ const start=c.World.processCycle,log={lines:[],say:[],hits:[],fades:[],closed:[],boxes:[],walks:[]},out=f.p.getPacketSender();
+ function record(target,method,fn){const original=target[method].bind(target);t.mock.method(target,method,(...args)=>{fn(c.World.processCycle-start,...args);return original(...args);});}
+ record(f.p,'sendMessage',(at,text)=>log.lines.push([at,text]));
+ record(f.p,'forceChat',(at,text)=>log.say.push([at,text]));
+ record(f.p.getCombat().getHitQueue(),'addPendingDamage',(at,hits)=>log.hits.push([at,hits.map(x=>x.getDamage())]));
+ record(out,'sendSubInterface',(at,uid,group,type,options)=>{if(group===174)log.fades.push([at,options.postScripts[0].args]);});
+ record(out,'sendInterfaceScript',(at,id,args)=>{if(id===948)log.fades.push([at,args]);});
+ record(out,'closeSubInterface',(at,uid)=>{if(uid===((161<<16)|1))log.closed.push(at);});
+ record(c.StatementDialogue,'send',(at,p,text,canContinue=true)=>{if(p===f.p)log.boxes.push([at,text,canContinue]);});
+ record(f.p.getMovementQueue(),'addSteps',(at)=>log.walks.push(at));
+ return log;
+}
+for(const key of ['slug_balm','way_home','elven_wine','kgp_martini','winter_sun','portal_perry','sea_shandy','exiles_welcome','bankers_draught'])test(`review regression: ${key} keeps overlay for both fade-in ticks`,t=>{
+ const f=captain(t),log=drinkTimeline(t,f),wake=key==='kgp_martini'?9:6,out=f.p.getPacketSender();
+ if(key==='elven_wine')completed(f.p,'regicide');if(key==='portal_perry')completed(f.p,'enter_the_abyss');
+ apply(f,key);ticks(wake+1);
+ assert.ok(out.getSubInterfaceAt((161<<16)|1));assert.equal(f.p.getMovementQueue().isMovementBlocked(),true);assert.deepEqual(log.closed,[]);
+ ticks(1);assert.deepEqual(log.fades,[[key==='kgp_martini'?3:0,[0,255,0,0,50]],[wake,[0,0,0,255,50]]]);assert.deepEqual(log.closed,[wake+2]);
+ assert.equal(scenes.states.has(f.p),false);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+});
+test('review regression: endless night fades in with the wake lines at +3 and closes at +5',t=>{
+ const f=captain(t),log=drinkTimeline(t,f);apply(f,'endless_night');ticks(4);
+ assert.ok(f.p.getPacketSender().getSubInterfaceAt((161<<16)|1));assert.equal(f.p.getMovementQueue().isMovementBlocked(),true);
+ assert.deepEqual(log.fades,[[0,[0,255,0,0,50]],[3,[0,0,0,255,50]]]);assert.ok(log.lines.some(([at,line])=>at===3&&line==='And wake up exactly where you were...'));
+ ticks(1);assert.deepEqual(log.closed,[5]);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+});
+for(const disabled of [0,1])test(`review regression: alco-sol recorded boxes and matching fade colours, disabled=${disabled}`,t=>{
+ const f=captain(t),out=f.p.getPacketSender();out.sendVarbit(c.CacheDefinitions.getVarbitId('settings_colourful_fade_disabled'),disabled);
+ const log=drinkTimeline(t,f),colour=disabled?0:0xffffff;apply(f,'alco_sol');ticks(20);
+ assert.deepEqual(log.boxes,[[0,'Your eyes burn. This is very much the sort of thing you expected from drinking random bottles of expired alcohol.',false]]);
+ ticks(1);assert.deepEqual(log.boxes[1],[21,'Your vision returns to normal, but now everything else burns.',true]);
+ assert.deepEqual(log.fades,[[0,[colour,255,colour,0,50]],[21,[colour,0,colour,255,50]]]);
+ ticks(1);assert.ok(out.getSubInterfaceAt((161<<16)|1));ticks(1);assert.deepEqual(log.closed,[23]);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+ assert.equal(out.getChatboxGroupId(),229);assert.equal(out.getChatboxOwner(),undefined);f.p.getDialogueManager().advance();assert.equal(out.getChatboxGroupId(),-1);
+});
+test('review regression: cancelling alco-sol closes its first box without replaying the final box',t=>{
+ const f=captain(t),log=drinkTimeline(t,f);apply(f,'alco_sol');PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()});ticks(24);
+ assert.equal(f.p.getPacketSender().getChatboxGroupId(),-1);assert.equal(log.boxes.length,1);assert.equal(log.fades.length,1);
+});
+test('review regression: Robert hunger runs at +20 through +100 with fish and kebab lines',t=>{
+ const f=captain(t),log=drinkTimeline(t,f);f.p.getInventory().adds(c.ItemIdentifiers.COD,1);apply(f,'roberts_port');ticks(19);
+ assert.equal(f.p.getInventory().getAmount(c.ItemIdentifiers.COD),1);assert.deepEqual(log.hits,[]);ticks(81);
+ assert.deepEqual(log.lines,[[20,'You eat a fish.'],[20,'It reduces your desperate hunger a bit.'],...[40,60,80,100].map(at=>[at,'Your stomach rebels at the lack of food. A nice fish would be welcome.'])]);
+ assert.deepEqual(log.hits,[40,60,80,100].map(at=>[at,[9]]));assert.equal(scenes.states.has(f.p),false);
+ const g=captain(t),other=drinkTimeline(t,g);g.p.getInventory().adds(c.ItemIdentifiers.KEBAB,1);apply(g,'roberts_port');ticks(100);
+ assert.deepEqual(other.lines,[[20,'You eat a kebab.'],[20,'The kebab entirely sates your desperate hunger.']]);assert.deepEqual(other.hits,[]);
+});
+test('review regression: Robert consumes each canonical cooked fish, including the missing cod and eels',t=>{
+ const rows=require('../plugins/skills/data/cooking.json').cookables.filter(row=>row.fish),f=captain(t),log=drinkTimeline(t,f);
+ for(const name of ['shrimp','mackerel','cod','tbwt_cooked_karambwan','giant_krill','yellowfin','bluefin','marlin','hunting_fish_special','cave_eel','lava_eel','mort_slimey_eel_cooked','trout','shark','haddock','halibut'])assert.ok(rows.some(x=>x.cooked===name),name);
+ for(const row of rows){const id=c.CacheDefinitions.getObjId(row.cooked);assert.ok(Number.isInteger(id),row.cooked);f.p.getInventory().adds(id,1);apply(f,'roberts_port');ticks(20);assert.equal(f.p.getInventory().getAmount(id),0,row.cooked);scenes.cleanup({player:f.p});}
+ assert.deepEqual(log.hits,[]);
+});
+for(const name of ['raw_cod','burntfish2','cooked_meat','bread','fish_pie'])test(`review regression: Robert rejects non-fish ${name}`,t=>{
+ const f=captain(t),log=drinkTimeline(t,f),id=c.CacheDefinitions.getObjId(name);assert.ok(Number.isInteger(id));f.p.getInventory().adds(id,1);apply(f,'roberts_port');ticks(20);
+ assert.equal(f.p.getInventory().getAmount(id),1);assert.deepEqual(log.hits,[[20,[9]]]);
+});
+test('review regression: Robert rejects a noted cooked cod',t=>{
+ const f=captain(t),log=drinkTimeline(t,f),id=c.ItemDefinition.forId(c.ItemIdentifiers.COD).getNoteId();assert.ok(id>0);f.p.getInventory().adds(id,1);apply(f,'roberts_port');ticks(20);
+ assert.equal(f.p.getInventory().getAmount(id),1);assert.deepEqual(log.hits,[[20,[9]]]);
+});
+test('review regression: mango gin keeps its +10 through +50 lines while navigating, without forced steps',t=>{
+ const f=captain(t),log=drinkTimeline(t,f);apply(f,'mango_gin');ticks(9);assert.deepEqual(log.say,[]);f.boat.helmPlayerId=f.p.getIndex();ticks(41);
+ assert.deepEqual(log.lines,[10,20,30,40,50].map(at=>[at,'Your legs have a mind of their own.']));assert.deepEqual(log.say,[10,20,30,40,50].map(at=>[at,'Whoa...']));assert.deepEqual(log.walks,[]);assert.equal(scenes.states.has(f.p),false);
+});
+test('review regression: mango gin forces one safe deck step at each recorded interval off the helm',t=>{
+ const f=captain(t),log=drinkTimeline(t,f);t.mock.method(c.RegionManager,'canMovestart',()=>true);apply(f,'mango_gin');ticks(50);assert.deepEqual(log.walks,[10,20,30,40,50]);
+});
+test('review regression: punch coughs at +5 through +25 and queues each hit one tick later',t=>{
+ const f=captain(t),log=drinkTimeline(t,f);apply(f,'point_punch');ticks(26);
+ assert.deepEqual(log.lines,[5,10,15,20,25].map(at=>[at,'You cough up something sharp!']));assert.deepEqual(log.say,[5,10,15,20,25].map(at=>[at,'*cough*']));assert.deepEqual(log.hits,[6,11,16,21,26].map(at=>[at,[1]]));
+ assert.equal(f.p.getInventory().getValidItems().reduce((n,x)=>n+x.getAmount(),0),25);assert.equal(scenes.states.has(f.p),false);
+});
+test('review regression: leaving after a punch cough cancels its pending damage and later rewards',t=>{
+ const f=captain(t),log=drinkTimeline(t,f);apply(f,'point_punch');ticks(5);travel.relocate(f.p,'port_sarim');ticks(30);assert.deepEqual(log.hits,[]);assert.equal(f.p.getInventory().getValidItems().reduce((n,x)=>n+x.getAmount(),0),5);
+});
+test('review regression: toad cider lines, overhead and ground rewards run every five ticks',t=>{
+ const f=captain(t),log=drinkTimeline(t,f),drops=[],start=c.World.processCycle;t.mock.method(c.ItemOnGroundManager,'registers',(p,item)=>drops.push([c.World.processCycle-start,item.getId()]));
+ apply(f,'toad_cider');ticks(75);const at=Array.from({length:15},(_,i)=>(i+1)*5);assert.deepEqual(log.lines,at.map(n=>[n,'You feel a toad in your throat.']));assert.deepEqual(log.say,at.map(n=>[n,'Ribbit!']));assert.deepEqual(drops,at.map(n=>[n,c.ItemIdentifiers.SWAMP_TOAD]));
+});
+test('review regression: fishtongue lines repeat every ten ticks and crew refusals keep their paired text for one minute',t=>{
+ const f=captain(t),log=drinkTimeline(t,f);apply(f,'fishtongue_tonic');const order=()=>{const q={player:f.p,allowed:true};PM.emitCustomEvent('sailing:can-order-crew',q);return q.allowed;};
+ ticks(5);assert.equal(order(),false);ticks(8);assert.equal(order(),false);ticks(86);assert.equal(order(),false);ticks(1);assert.equal(order(),true);
+ assert.deepEqual(log.lines.filter(x=>x[1]==='Blub! Glub gulp blub!'),[5,13,99].map(at=>[at,'Blub! Glub gulp blub!']));assert.deepEqual(log.say.filter(x=>x[1]==='Glub, blub glub!'),[5,13,99].map(at=>[at,'Glub, blub glub!']));
+ const at=Array.from({length:10},(_,i)=>(i+1)*10);assert.deepEqual(log.lines.filter(x=>x[1]==='Blub blub glub, gulp!'),at.map(n=>[n,'Blub blub glub, gulp!']));assert.deepEqual(log.say.filter(x=>['Glub.','Gulp.','Blub.'].includes(x[1])).map(x=>x[0]),at);assert.equal(scenes.states.has(f.p),false);
+});
+for(const water of [false,true])test(`review regression: crocodile cries at +3/6/9/12 and all damage waits until +15, water=${water}`,t=>{
+ const f=captain(t),log=drinkTimeline(t,f);if(water)f.p.getInventory().adds(c.ItemIdentifiers.WATERSKIN_4_,1);apply(f,'crocodile_tears');ticks(14);assert.deepEqual(log.hits,[]);
+ assert.deepEqual(log.lines,[[3,'Your eyes begin to water.'],[6,'Your tear ducts burn.'],[9,'All the times you stubbed your toe flash before your eyes.'],[12,'You regret not joining the circus.']]);ticks(1);
+ assert.deepEqual(log.hits.slice(0,3),[[15,[1]],[15,[1]],[15,[1]]]);assert.equal(log.hits.length,water?3:4);assert.ok(log.hits.every(x=>x[0]===15));assert.deepEqual(log.lines.slice(4),[[15,'You feel a little better, emotionally, after your cry.'],[15,'You also feel dehydrated.'],[15,water?'You take a drink of water.':'Unfortunately, you have no waterskins, so you are weakened by the dehydration.']]);
+});
+test('review regression: light in the dark queues its hit and Ow at +4 as the shake ends',t=>{
+ const f=captain(t),log=drinkTimeline(t,f);apply(f,'light_dark');ticks(3);assert.deepEqual(log.hits,[]);assert.deepEqual(log.say,[]);ticks(1);assert.deepEqual(log.hits,[[4,[5]]]);assert.deepEqual(log.say,[[4,'Ow!']]);assert.equal(scenes.states.has(f.p),false);
 });

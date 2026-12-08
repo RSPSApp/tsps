@@ -171,7 +171,7 @@ function mystery(player) { const id = common.core().CacheDefinitions.getVarbitId
 const HANDLERS = {
     prying_times: stout, smuggled_rum: smuggled, sorodamin_bru: bru, marrow_wine: marrow, slug_balm: slug,
     spinners_gasp: p => common.core().CombatFactory.poisonEntity(p, 16), kharazi_cooler: p => p.setRunEnergy(0), dognose_draught: dognose,
-    light_dark: p => damage(p, 5), ogre_prayer: p => { healthFraction(p, .5); potion(p, 'Prayer potion'); },
+    ogre_prayer: p => { healthFraction(p, .5); potion(p, 'Prayer potion'); },
     ooglug: p => common.api().emitCustomEvent('potions:apply-stamina', { player: p }), myths_mixer: p => healthFraction(p, .25),
     goldless_ale: p => p.getInventory().deleteNumber(item('COINS'), Math.min(100, p.getInventory().getAmount(item('COINS')))),
     destructors_cocktail: p => cocktail(p, 'soul_cape_red'), creators_cocktail: p => cocktail(p, 'soul_cape_blue'),

@@ -589,7 +589,7 @@ function boostClock() {
 function sendBoostDrainTimer({ player, remaining: restoreLeft }) {
   if (player?.isPlayerBot?.()) return;
   const { PrayerHandler } = pluginApi.core;
-  const preserve = PrayerHandler.isActivated(player, PrayerHandler.PRESERVE);
+  const preserve = preserving(player);
   const stretched = Boolean(player.getAttribute(ATTR_BOOST_CYCLE_PRESERVED));
   const now = boostClock();
   // Not running yet: after a login it resumes from the segment saved at logout, on the same tick
@@ -654,10 +654,16 @@ function hasDecayingBoost(player) {
   return false;
 }
 
+/** Preserve, or Ruinous Powers' Berserker (Wiki: boosted combat stats last 50% longer), is on. */
+function preserving(player) {
+  const { PrayerHandler } = pluginApi.core;
+  return PrayerHandler.isActivated(player, PrayerHandler.PRESERVE) === true || PrayerHandler.isActivated(player, PrayerHandler.BERSERKER) === true;
+}
+
 /** Whether Preserve is on and has been for 15 seconds. */
 function preserveWarm(player, now) {
   const { PrayerHandler } = pluginApi.core;
-  if (!PrayerHandler.isActivated(player, PrayerHandler.PRESERVE)) return false;
+  if (!preserving(player)) return false;
   return now - Number(player.getAttribute(ATTR_PRESERVE_SINCE)) >= PRESERVE_WARMUP_MS;
 }
 
@@ -681,7 +687,8 @@ function preserveStretchesCycle(player, now, cycleEnd) {
 }
 
 function notePreserveActivated({ player, prayerId }) {
-  if (prayerId === pluginApi.core.PrayerHandler.PRESERVE) player.setAttribute(ATTR_PRESERVE_SINCE, boostClock());
+  const { PRESERVE, BERSERKER } = pluginApi.core.PrayerHandler;
+  if (prayerId === PRESERVE || prayerId === BERSERKER) player.setAttribute(ATTR_PRESERVE_SINCE, boostClock());
 }
 
 /**

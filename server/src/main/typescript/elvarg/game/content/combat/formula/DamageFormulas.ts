@@ -119,6 +119,8 @@ export class DamageFormulas {
     }
 
     private static meleeStrengthPrayerPercent(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "strength");
+        if (ruinous !== 100) return ruinous;
         if (PrayerHandler.isActivated(player, PrayerHandler.BURST_OF_STRENGTH)) {
             return 105;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.SUPERHUMAN_STRENGTH)) {
@@ -136,6 +138,8 @@ export class DamageFormulas {
     }
 
     private static rangedStrengthPrayerPercent(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "rangedStrength");
+        if (ruinous !== 100) return ruinous;
         if (PrayerHandler.isActivated(player, PrayerHandler.SHARP_EYE)) {
             return 105;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.HAWK_EYE)) {
@@ -173,7 +177,10 @@ export class DamageFormulas {
         let maxHit: number;
         if (entity.isPlayer()) {
             let player = entity.getAsPlayer();
-            const traits = CombatSpecial.activeTraitsFor(entity);
+            const special = getPlayerCombatSpecial(player);
+            const previewTraits = includeSpecial === true && special?.getCombatMethod().type() === CombatType.MELEE
+                ? special.getTraitsFor(player) : null;
+            const traits = includeSpecial === false ? null : previewTraits ?? CombatSpecial.activeTraitsFor(entity);
             const strengthBonus = applyMeleeStrengthBonusModifiers(player, player.getBonusManager().getOtherBonus()[BonusManager.STRENGTH]);
             maxHit = DamageFormulas.scaleRatio(
                 DamageFormulas.effectiveStrengthLevel(player, traits?.strengthLevelMultiplier) * (strengthBonus + 64) + 320,
@@ -181,7 +188,6 @@ export class DamageFormulas {
                 640
             );
 
-            const special = getPlayerCombatSpecial(player);
             const specialApplies =
                 traits != null ||
                 ((includeSpecial ?? player.isSpecialActivated()) &&
@@ -409,6 +415,8 @@ export class DamageFormulas {
     }
 
     private static magicDamagePrayerPermille(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "magicDamage");
+        if (ruinous !== 0) return ruinous;
         if (PrayerHandler.isActivated(player, PrayerHandler.AUGURY)) {
             return 40;
         }

@@ -3,6 +3,7 @@ const common = require('./Common.Charting');
 const Stats = require('./DrinkStats.Charting');
 const Travel = require('./DrinkTravel.Charting');
 const Camera = require('../../../interface/CameraShake.plugin');
+const COOKED_FISH = require('../../data/cooking.json').cookables.filter(row => row.fish).map(row => row.cooked);
 const states = new Map();
 let nextToken = 1;
 const GAMEFRAME_GROUP = 161;
@@ -15,8 +16,8 @@ const FADE_GROUP = 174;
 const UNMORPH_UID = 136 << 16;
 const TOXIC_SPEECH_ATTRIBUTE = 'charting:fishtongue-active';
 const CINEMATIC_ATTRIBUTE = 'charting:drink-cinematic';
-// Uncaptured presentation pacing is deliberately isolated; gameplay counts/durations are Wiki-backed.
-const SHORT_SCENE_TICKS = 8, REPEAT_INTERVAL = 3;
+// Barracuda immersion cadence remains uncaptured; other drinks use their recorded intervals.
+const BARRACUDA_INTERVAL = 3;
 const TRAVEL_KEYS = new Set(['slug_balm', 'way_home', 'elven_wine', 'kgp_martini', 'winter_sun', 'portal_perry', 'sea_shandy', 'exiles_welcome', 'bankers_draught']);
 const MORPHS = ['coins_transmog', 'bush_transmog', 'xm21_snowman_ring_traditional', 'tzhaar_morph_rock', '3rd_age_wand_transmog', '3rd_age_bow_transmog', '3rd_age_sword_transmog', '3rd_age_cape_transmog', '3rd_age_range_top_transmog', '3rd_age_range_legs_transmog', '3rd_age_coif_transmog', '3rd_age_vambraces_transmog', '3rd_age_mage_top_transmog', '3rd_age_mage_legs_transmog', '3rd_age_mage_hat_transmog', '3rd_age_amulet_transmog', '3rd_age_melee_top_transmog', '3rd_age_melee_legs_transmog', '3rd_age_melee_skirt_transmog', '3rd_age_melee_helm_transmog', '3rd_age_kiteshield_transmog'];
 function entries(player) { return states.get(player) ?? new Map(); }
@@ -77,12 +78,13 @@ function fade(s, white = false, cycles = 20) {
     const out = s.player.getPacketSender();
     if (white && out.getVarbit(common.core().CacheDefinitions.getVarbitId('settings_colourful_fade_disabled')) === 1)
         white = false;
+    s.fadeColour = white ? 0xffffff : 0;
     out.sendSubInterface(FADE_UID, FADE_GROUP, 1, { postScripts: [{ scriptId: SCRIPT_FADE, args: [white ? 0xffffff : 0, 255, white ? 0xffffff : 0, 0, cycles] }] });
     const mount = out.getSubInterfaceAt(FADE_UID);
     s.cleanup.push(() => { if (out.getSubInterfaceAt(FADE_UID) === mount)
         out.closeSubInterface(FADE_UID); });
 }
-function repeat(s, count, fn, interval = REPEAT_INTERVAL) {
+function repeat(s, count, fn, interval) {
     for (let i = 0; i < count; i++)
         later(s, (i + 1) * interval, () => { fn(i); if (i === count - 1)
             end(s); });
@@ -118,10 +120,10 @@ function morph(s, name) {
 }
 function randomWalk(s) {
     repeat(s, 5, () => {
-        if (s.boat.helmPlayerId === s.player.getIndex()) {
-            end(s);
+        s.player.sendMessage('Your legs have a mind of their own.');
+        s.player.forceChat('Whoa...');
+        if (s.boat.helmPlayerId === s.player.getIndex())
             return;
-        }
         const { Location, RegionManager } = common.core(), from = s.player.getLocation();
         const all = [[0, 1], [1, 0], [0, -1], [-1, 0]], first = Math.floor(Math.random() * 4);
         const dirs = [...all.slice(first), ...all.slice(0, first)];
@@ -132,50 +134,81 @@ function randomWalk(s) {
             s.player.getMovementQueue().addSteps(to);
             break;
         }
-    });
+    }, 10);
 }
 function roberts(s) {
+    const cookedFish = new Set(COOKED_FISH.map(name => common.core().CacheDefinitions.getObjId(name)));
     repeat(s, 5, () => {
         const inv = s.player.getInventory(), I = common.core().ItemIdentifiers;
         if (inv.contains(I.KEBAB)) {
             inv.deleteNumber(I.KEBAB, 1);
+            s.player.sendMessage('You eat a kebab.');
+            s.player.sendMessage('The kebab entirely sates your desperate hunger.');
             end(s);
             return;
         }
-        const fish = inv.getItems().find(x => x && x.getAmount() > 0 && /^(Anchovies|Sardine|Herring|Trout|Pike|Salmon|Tuna|Lobster|Bass|Swordfish|Monkfish|Shark|Sea turtle|Manta ray|Anglerfish|Dark crab|Karambwan|Bream|Haddock|Halibut)$/.test(x.getDefinition().getName()));
+        const fish = inv.getItems().find(x => x && x.getAmount() > 0 && cookedFish.has(x.getId()));
         if (fish) {
             inv.deleteAtSlot(inv.getItems().indexOf(fish), 1, true);
+            s.player.sendMessage('You eat a fish.');
+            s.player.sendMessage('It reduces your desperate hunger a bit.');
             return;
         }
+        s.player.sendMessage('Your stomach rebels at the lack of food. A nice fish would be welcome.');
         Stats.healthFraction(s.player, .1);
-    });
+    }, 20);
 }
-function arrowtips(s) { repeat(s, 5, () => { Stats.reward(s.player, Stats.item(Stats.randomOf(['BRONZE', 'IRON', 'STEEL', 'MITHRIL', 'ADAMANT', 'RUNE', 'DRAGON']) + '_ARROWTIPS'), 5); Stats.damage(s.player, 1); }); }
-function toads(s) { repeat(s, 15, () => { s.player.forceChat('Ribbit'); common.core().ItemOnGroundManager.registers(s.player, new (common.core().Item)(Stats.item('SWAMP_TOAD'), 1)); }); }
+function arrowtips(s) {
+    for (let i = 1; i <= 5; i++) {
+        later(s, i * 5, () => {
+            s.player.sendMessage('You cough up something sharp!');
+            s.player.forceChat('*cough*');
+            Stats.reward(s.player, Stats.item(Stats.randomOf(['BRONZE', 'IRON', 'STEEL', 'MITHRIL', 'ADAMANT', 'RUNE', 'DRAGON']) + '_ARROWTIPS'), 5);
+        });
+        later(s, i * 5 + 1, () => {
+            Stats.damage(s.player, 1);
+            if (i === 5)
+                end(s);
+        });
+    }
+}
+function toads(s) { repeat(s, 15, () => { s.player.sendMessage('You feel a toad in your throat.'); s.player.forceChat('Ribbit!'); common.core().ItemOnGroundManager.registers(s.player, new (common.core().Item)(Stats.item('SWAMP_TOAD'), 1)); }, 5); }
 function fishtongue(s) {
     s.player.setAttribute(TOXIC_SPEECH_ATTRIBUTE, s.token);
     s.cleanup.push(() => { if (s.player.getAttribute(TOXIC_SPEECH_ATTRIBUTE) === s.token)
         s.player.setAttribute(TOXIC_SPEECH_ATTRIBUTE, null); });
-    repeat(s, 10, () => s.player.forceChat(Math.random() < .5 ? 'Glub.' : 'Blub.'));
+    // Wiki says one minute; recording 948 only shows the first five periodic lines.
+    repeat(s, 10, () => {
+        s.player.sendMessage('Blub blub glub, gulp!');
+        s.player.forceChat(Stats.randomOf(['Glub.', 'Gulp.', 'Blub.']));
+    }, 10);
 }
 function crocodile(s) {
     const { Animation, Item } = common.core(), inv = s.player.getInventory();
-    repeat(s, 4, index => {
-        s.player.performAnimation(new Animation(common.core().CacheDefinitions.getSeqId('emote_cry')));
-        // The transcript has three initial crying hits even with water; a full skin
-        // protects against the final dehydration hit, not the earlier tears.
-        if (index < 3) {
+    const lines = ['Your eyes begin to water.', 'Your tear ducts burn.', 'All the times you stubbed your toe flash before your eyes.', 'You regret not joining the circus.'];
+    for (let i = 0; i < lines.length; i++)
+        later(s, (i + 1) * 3, () => {
+            // The first line is already scheduled by charting.json.
+            if (i > 0) s.player.sendMessage(lines[i]);
+            s.player.performAnimation(new Animation(common.core().CacheDefinitions.getSeqId('emote_cry')));
+        });
+    later(s, 15, () => {
+        s.player.sendMessage('You feel a little better, emotionally, after your cry.');
+        s.player.sendMessage('You also feel dehydrated.');
+        for (let i = 0; i < 3; i++)
             Stats.damage(s.player, 1);
-            return;
-        }
         const waterskin = inv.getItems().find(x => x && x.getAmount() > 0 && x.getId() === Stats.item('WATERSKIN_4_'));
         if (waterskin) {
             const slot = inv.getItems().indexOf(waterskin);
             inv.setItem(slot, new Item(Stats.item('WATERSKIN_0_'), 1));
             inv.refreshItems();
-            return;
+            s.player.sendMessage('You take a drink of water.');
         }
-        Stats.damage(s.player, 1 + Math.floor(Math.random() * 10));
+        else {
+            s.player.sendMessage('Unfortunately, you have no waterskins, so you are weakened by the dehydration.');
+            Stats.damage(s.player, 1 + Math.floor(Math.random() * 10));
+        }
+        end(s);
     });
 }
 function barracuda(s) {
@@ -191,7 +224,7 @@ function barracuda(s) {
     if (raft && water) {
         const { Task, TaskManager } = common.core();
         TaskManager.submit(new (class extends Task {
-            constructor() { super(REPEAT_INTERVAL, s, false); }
+            constructor() { super(BARRACUDA_INTERVAL, s, false); }
             execute() {
                 if (!alive(s) || !RegionManager.blocked(p.getLocation(), p.getPrivateArea())) {
                     end(s);
@@ -208,7 +241,29 @@ function statement(s, text) {
     s.player.getPacketSender().withChatboxOwner(s, () => common.core().StatementDialogue.send(s.player, text, false));
 }
 function fadeIn(s, cycles) {
-    s.player.getPacketSender().sendInterfaceScript(SCRIPT_FADE, [0, 0, 0, 255, cycles]);
+    s.player.getPacketSender().sendInterfaceScript(SCRIPT_FADE, [s.fadeColour ?? 0, 0, s.fadeColour ?? 0, 255, cycles]);
+}
+function alcoSol(s) {
+    lock(s);
+    fade(s, true, 50);
+    s.cleanup.push(() => s.player.getPacketSender().closeChatboxFor(s));
+    statement(s, 'Your eyes burn. This is very much the sort of thing you expected from drinking random bottles of expired alcohol.');
+    later(s, 21, () => {
+        const { DialogueChainBuilder, StatementDialogue } = common.core();
+        s.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, 'Your vision returns to normal, but now everything else burns.')));
+        fadeIn(s, 50);
+    });
+    later(s, 23, () => end(s));
+}
+function endlessNight(s) {
+    lock(s);
+    fade(s, false, 50);
+    later(s, 3, () => fadeIn(s, 50));
+    later(s, 5, () => end(s));
+}
+function lightDark(s) {
+    later(s, 4, () => { Stats.damage(s.player, 5); s.player.forceChat('Ow!'); });
+    camera(s, 4);
 }
 function alone(s) {
     lock(s);
@@ -269,7 +324,7 @@ function travelScene(s, key, spot) {
         for (const line of lines)
             s.player.sendMessage(line);
         fadeIn(s, 50);
-        later(s, 1, () => end(s));
+        later(s, 2, () => end(s));
     });
 }
 function apply(player, spot) {
@@ -303,14 +358,15 @@ function apply(player, spot) {
 }
 const HANDLERS = {
     banana_daiquiri: s => morph(s, 'sailing_charting_drink_crate_banana_daiquiri_transmog'), reddest_rum: s => morph(s, Stats.randomOf(Stats.randomOf([MORPHS.slice(0, 1), MORPHS.slice(1, 2), MORPHS.slice(2, 3), MORPHS.slice(3, 4), MORPHS.slice(4)]))),
-    sea_spray: s => camera(s, 34, 'trawler'), light_dark: s => camera(s, 4), alco_sol: s => { lock(s); fade(s, true); later(s, SHORT_SCENE_TICKS, () => end(s)); },
-    alone_at_sea: alone, endless_night: s => { lock(s); fade(s); later(s, SHORT_SCENE_TICKS, () => end(s)); },
+    sea_spray: s => camera(s, 34, 'trawler'), light_dark: lightDark, alco_sol: alcoSol,
+    alone_at_sea: alone, endless_night: endlessNight,
     mango_gin: randomWalk, roberts_port: roberts, point_punch: arrowtips, toad_cider: toads, fishtongue_tonic: fishtongue, crocodile_tears: crocodile, barracuda_brew: barracuda,
     congratulation_wine: s => { s.player.performGraphic(new (common.core().Graphic)(LEVEL_99_GRAPHIC, 0, 92)); end(s); },
 };
 function canOrder(request) { if (request.player.getAttribute(TOXIC_SPEECH_ATTRIBUTE)) {
     request.allowed = false;
-    request.player.forceChat('Glub.');
+    request.player.sendMessage('Blub! Glub gulp blub!');
+    request.player.forceChat('Glub, blub glub!');
 } }
 function unmorph({ player }) { for (const s of [...entries(player).values()])
     if (s.key === 'banana_daiquiri' || s.key === 'reddest_rum')

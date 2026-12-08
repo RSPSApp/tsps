@@ -1248,6 +1248,20 @@ test("Chartin' Charles pays the owed ocean bonuses at once (rsprox 948)", () => 
   assert.deepEqual(player.xp, [2000]);
 });
 
+test("Chartin' Charles hands a spyglass to a player without one (rsprox 242, 20261105T101904)", () => {
+  const player = captain();
+  assert.equal(tutor.answerCondition({ player, npcId: 15151, stepId: "EjKWJ1" }), true, "no spyglass: he offers his spare");
+  tutor.onSpyglassHandout({ player, kind: "message", stepId: "yor4rf" });
+  assert.equal(player.getInventory().getAmount(31803), 1, "the thrust spyglass is in the inventory");
+  assert.equal(tutor.answerCondition({ player, npcId: 15151, stepId: "EjKWJ1" }), false, "carrying one: no offer");
+  tutor.onSpyglassHandout({ player, kind: "message", stepId: "yor4rf" });
+  assert.equal(player.getInventory().getAmount(31803), 1, "never a second one");
+  const other = captain();
+  tutor.onSpyglassHandout({ player: other, stepId: "yor4rf" });
+  tutor.onSpyglassHandout({ player: other, kind: "message", stepId: "UmW_wU" });
+  assert.equal(other.getInventory().getAmount(31803), 0, "only his hand-out message gives it");
+});
+
 test("Chartin' Charles pays no bonus without the captain's log in the inventory (Wiki)", () => {
   // Wiki (Chartin' Charles, Training): "You must have the captain's log in your inventory to receive the bonus XP."
   const player = captain();

@@ -5,12 +5,14 @@
 - `Common.Cooking.js` – the data, level and cape checks, message helpers and the keyed step runner.
 - `Cookers.Cooking.js` – fires, ranges and ovens: one loop for every cooker.
 - `Recipes.Cooking.js` – one item used on another: doughs, pie shells, pie fillings, the pizza
-  steps and toppings, the baked potato toppings and the bowl foods chopped with a knife.
+  steps and toppings, the chocolate cake, the baked potato toppings and the bowl foods chopped with
+  a knife.
 - `Wine.Cooking.js` – unfermented wine and its fermenting.
 - `Churn.Cooking.js` – dairy churns: cream, butter and cheese.
 
 Every food, dough, recipe and wine is in `server/plugins/skills/data/cooking.json`, by cache
-gameval. The Gauntlet's range is `server/plugins/minigames/gauntlet/Prep.Gauntlet.js`. Tests:
+gameval. Cookable fish carry `fish: true`, also used by Robert's Port to recognize cooked
+fish without maintaining a separate item-name list. The Gauntlet's range is `server/plugins/minigames/gauntlet/Prep.Gauntlet.js`. Tests:
 `server/tests/cooking.test.cjs`, `server/tests/cooking-gauntlets.test.cjs`,
 `server/tests/cooking-burn-chances.test.cjs`, `server/tests/cooking-dairy-churn.test.cjs`.
 
@@ -229,6 +231,13 @@ the Wiki ([Nettle tea](https://oldschool.runescape.wiki/w/Nettle_tea),
   on a baked potato at 39 (40 XP), then on the potato with butter cheese at 47 (40), chilli con
   carne at 41 (15), egg and tomato at 51 (45), mushroom & onion at 64 (55) or tuna and corn at
   68 (10). Every step is 2 ticks. The chilli and tuna bowls come back empty.
+- Chocolate cake ([Chocolate cake](https://oldschool.runescape.wiki/w/Chocolate_cake),
+  [Money making guide/Making chocolate cake](https://oldschool.runescape.wiki/w/Money_making_guide/Making_chocolate_cake)):
+  a chocolate bar or chocolate dust on a cake at 50 (30 XP); both are used up, and it is
+  free-to-play. The guide uses either item on the other and gets a menu for several cakes; the
+  recipe box gives 2 ticks a cake. No capture shows a chocolate cake made, so the first comes a
+  tick after the use, with no animation or sound, as on the captured pineapple topping (rsprox
+  1858).
 - Bowl foods, from each item's recipe box ([Chopped onion](https://oldschool.runescape.wiki/w/Chopped_onion),
   [Sliced mushrooms](https://oldschool.runescape.wiki/w/Sliced_mushrooms),
   [Chopped tomato](https://oldschool.runescape.wiki/w/Chopped_tomato),
@@ -340,6 +349,10 @@ the Wiki ([Nettle tea](https://oldschool.runescape.wiki/w/Nettle_tea),
   battas and crunchies, the cocktails' drunk dragon), the stuffed snake, fresh monkfish, undead
   meat and chicken, and giant seaweed's six soda ash.
 
+- The chocolate cake's line: no OSRS source or recording gives one, so "You make a chocolate
+  cake." follows Lost City's 2004 content. Its level refusal is the recipes' template. Chocolate on
+  a 2/3 cake or a slice does nothing (no source adds it). With both bars and dust carried, a use
+  makes cakes from the clicked chocolate only (no source covers a mixed inventory).
 - The bottomless milk bucket on a churn (Wiki: it replaces a bucket of milk).
 
 ## Pending wine limit regression coverage

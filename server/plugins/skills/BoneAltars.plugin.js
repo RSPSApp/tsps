@@ -8,9 +8,10 @@
  *
  *   api.emitCustomEvent("bone-altars:offer", { player, object, itemId, altar, handled: false })
  *     -> offers `itemId` on another plugin's altar (Construction's house altars) with the same
- *        offering loop, and sets `handled` when `itemId` is a bone. `altar.blessing(bone)` gives
+ *        offering loop, and sets `handled` when `itemId` is a bone. `altar.blessing(bone, itemId)` gives
  *        `{ experience, message }` for each offering, or null once the altar is gone; it is asked
  *        again for every bone, so a house's incense burners going out show at once.
+ *        `altar.zealot: false` disables the robes saving remains at an altar.
  *        `altar.spareChance` (default 0) and `spareMessage` keep a bone as the Chaos altar does.
  *
  *   api.onCustomEvent("bone-altars:offering", (request) => ...)
@@ -91,6 +92,7 @@ function zealotPieces(player) {
 /** The altar keeps the bone, or failing that the Zealot's robes do (Wiki: two rolls). */
 function spared(player, altar) {
   if (Math.random() < (altar.spareChance ?? 0)) return "altar";
+  if (altar.zealot === false) return null;
   return Math.random() < zealotPieces(player) * DATA.zealot.chancePerPiece ? "robes" : null;
 }
 
@@ -119,7 +121,7 @@ function offer(player, object, altar, boneId, bone, cost = 1) {
   const inventory = player.getInventory();
   const slot = inventory.getSlotForItemId(boneId);
   if (slot < 0 || (cost > 1 && inventory.getAmount(boneId) < cost)) return false;
-  const blessing = altar.blessing(bone);
+  const blessing = altar.blessing(bone, boneId);
   if (!blessing) return false;
   lastOffering.set(player, core.World.getProcessCycle());
   const kept = spared(player, altar);
@@ -128,7 +130,7 @@ function offer(player, object, altar, boneId, bone, cost = 1) {
     else inventory.deleteAtSlot(slot, 1);
   }
   const message = kept === "altar" ? altar.spareMessage : blessing.message;
-  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, message);
+  if (message) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, message);
   // Experience first: a level-up pop-up resets the player's animation, and this offering's
   // animation still plays over it.
   player.getSkillManager().addExperiences(core.Skill.PRAYER, blessing.experience);

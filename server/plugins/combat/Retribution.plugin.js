@@ -2,7 +2,7 @@
 
 /**
  * Retribution (https://oldschool.runescape.wiki/w/Retribution; docs/retribution.md): when a
- * player with the prayer active dies, it hurts the enemies around them for up to a quarter of
+ * player with the prayer active dies (Ruinous Powers' Wrath does the same over a 5x5 area), it hurts the enemies around them for up to a quarter of
  * their base Prayer level, rounded down. It doesn't go off when the killing blow was reflected
  * damage (Vengeance, a recoil ring, another Retribution) or came from a failed pickpocket.
  *
@@ -19,10 +19,20 @@ const PROJECTILE = { ID: 438, START: 36, END: 48, ANGLE: 0, PROGRESS: 0, HEIGHT:
 const SOUND = { ID: 159, RADIUS: 5 };
 /** The widest NPC that can be found by its south-west tile and still cover a tile next to the wearer. */
 const MOST_NPC_SIZE = 9;
-const NEIGHBOURS = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, -1], [-1, 1]];
+const ring = (radius) => {
+  const tiles = [];
+  for (let dx = -radius; dx <= radius; dx++) for (let dy = -radius; dy <= radius; dy++) if (Math.max(Math.abs(dx), Math.abs(dy)) === radius) tiles.push([dx, dy]);
+  return tiles;
+};
 
 let core;
 let api;
+
+/** Tiles around the dying player the fire reaches: Retribution 1 (3x3), Ruinous Powers' Wrath 2 (5x5), else 0. */
+function radiusOf(player) {
+  if (core.PrayerHandler.isActivated(player, core.PrayerHandler.WRATH)) return 2;
+  return core.PrayerHandler.isActivated(player, core.PrayerHandler.RETRIBUTION) ? 1 : 0;
+}
 
 function maxHit(player) {
   return Math.floor(player.getSkillManager().getMaxLevel(core.Skill.PRAYER) / PRAYER_LEVEL_DIVISOR);
@@ -30,7 +40,7 @@ function maxHit(player) {
 
 /** Content may say the death doesn't set Retribution off: `retribution:trigger` with `allow = false`. */
 function setsOff(player) {
-  if (!core.PrayerHandler.isActivated(player, core.PrayerHandler.RETRIBUTION)) return false;
+  if (radiusOf(player) === 0) return false;
   const blow = player.getCombat().getHitQueue().getLastAppliedHit();
   if (blow?.isReflected()) return false;
   const check = { player, hit: blow, allow: true };
@@ -72,26 +82,27 @@ function reach(centre, mobile) {
   return Math.max(dx, dy);
 }
 
-/** Everything standing on, or covering, one of the eight tiles around `centre`. */
-function occupants(centre, area) {
-  const found = core.World.getNpcsNear(centre, 1 + MOST_NPC_SIZE, area).filter((npc) => reach(centre, npc) === 1);
+/** Everything standing on, or covering, a tile around `centre` within `radius` (not the centre itself). */
+function occupants(centre, area, radius = 1) {
+  const near = (mobile) => reach(centre, mobile) >= 1 && reach(centre, mobile) <= radius;
+  const found = core.World.getNpcsNear(centre, radius + MOST_NPC_SIZE, area).filter(near);
   for (const other of core.World.getPlayers()) {
-    if (other.getPrivateArea() === area && other.getLocation().getZ() === centre.getZ() && reach(centre, other) === 1) found.push(other);
+    if (other.getPrivateArea() === area && other.getLocation().getZ() === centre.getZ() && near(other)) found.push(other);
   }
   return found;
 }
 
-function fire(player, centre, area) {
+function fire(player, centre, area, radius) {
   player.performGraphic(core.Graphic.delayed(GRAPHIC, GRAPHIC_DELAY));
   core.Sounds.playAreaSound({ soundId: SOUND.ID, x: centre.getX(), y: centre.getY(), level: centre.getZ(), radius: SOUND.RADIUS, source: player });
-  for (const [dx, dy] of NEIGHBOURS) {
+  for (let r = 1; r <= radius; r++) for (const [dx, dy] of ring(r)) {
     new core.Projectile(centre, centre.transform(dx, dy), null, PROJECTILE.ID, PROJECTILE.START, PROJECTILE.END,
       PROJECTILE.HEIGHT, PROJECTILE.HEIGHT, area).withAngle(PROJECTILE.ANGLE).withProgress(PROJECTILE.PROGRESS).sendProjectile();
   }
 }
 
-function land(player, centre, area, most) {
-  for (const target of occupants(centre, area)) {
+function land(player, centre, area, most, radius = 1) {
+  for (const target of occupants(centre, area, radius)) {
     if (!isEnemy(player, target)) continue;
     target.getCombat().getHitQueue().addPendingDamage([
       new core.HitDamage(core.Misc.randomInclusive(0, most), core.HitMask.RED).markReflected().setSource(player),
@@ -104,8 +115,9 @@ function retribute({ player }) {
   const centre = player.getLocation().clone();
   const area = player.getPrivateArea();
   const most = maxHit(player);
-  fire(player, centre, area);
-  core.TaskManager.submit(new core.CountdownTask({}, core.Projectile.ticksToLand(PROJECTILE.END), () => land(player, centre, area, most)));
+  const radius = radiusOf(player);
+  fire(player, centre, area, radius);
+  core.TaskManager.submit(new core.CountdownTask({}, core.Projectile.ticksToLand(PROJECTILE.END), () => land(player, centre, area, most, radius)));
 }
 
 module.exports = {

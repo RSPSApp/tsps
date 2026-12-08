@@ -42,7 +42,7 @@ function route(from, to) {
 }
 
 function setupQuest() {
-  const hooks = { custom: new Map(), objects: [], deaths: [], logins: [], logouts: [], variants: [], npcs: new Map() };
+  const hooks = { custom: new Map(), objects: [], itemOnObjects: [], areas: [], deaths: [], logins: [], logouts: [], variants: [], npcs: new Map() };
   const tasks = [], spawned = [], ground = [];
   let tick = 0, freeSlots = 28;
   const core = {
@@ -58,7 +58,8 @@ function setupQuest() {
     onNpcDialogueCondition() {},
     onNpcInteraction(name, options) { hooks.npcs.set(name, options); },
     onObjectInteraction(fn) { hooks.objects.push(fn); },
-    onItemOnObject() {},
+    onItemOnObject(fn) { hooks.itemOnObjects.push(fn); },
+    registerArea(area) { hooks.areas.push(area); },
     onItemAction() {},
     onNpcDeath(fn) { hooks.deaths.push(fn); },
     onCanTeleport() {},
@@ -88,6 +89,7 @@ function setupQuest() {
   const sender = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendSoundEffect(id) { sounds.push(id); return sender; },
+    sendSound(id) { sounds.push(id); return sender; },
     sendConfig() { return sender; }, sendInterfaceRemoval() { return sender; }, sendJingle() { return sender; },
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const player = {
@@ -109,7 +111,8 @@ function setupQuest() {
     setFreeSlots(count) { freeSlots = count; },
     tick(count) { while (count-- > 0) { tick++; for (const task of [...tasks]) if (!task.__done && task.due <= tick) { task.__done = true; task.run(); } } },
     action(stepId, kind = 'action') { const event = { player, stepId, kind, handled: false }; api.emitCustomEvent('npc-dialogue:action', event); return event; },
-    object(objectId, x, y) { const event = { player, objectId, object: { getLocation: () => new core.Location(x, y, 0) }, handled: false }; for (const fn of hooks.objects) fn(event); return event; },
+    itemOnObject(itemId, objectId, x, y) { const event = { player, itemId, objectId, object: { getLocation: () => new core.Location(x, y, 0) }, handled: false }; for (const fn of hooks.itemOnObjects) fn(event); return event; },
+    object(objectId, x, y) { const event = { player, objectId, object: { getLocation: () => new core.Location(x, y, 0), getType: () => 10, getFace: () => 0 }, handled: false }; for (const fn of hooks.objects) fn(event); return event; },
   };
 }
 
@@ -172,23 +175,59 @@ test('captured Haunted stairs that LocTeleports misses are owned with real cache
   }
 });
 
-test('captured ghost timer keeps the valve open 41 ticks and then closes it', () => {
+test('captured ghost waits for the corridor, then closes the valve as it reaches it', () => {
   const h = setupQuest();
   h.quest.setStage(h.player, 3);
   h.player.setAttribute('quest.haunted_mine.bits', 0);
   h.action('TbCdkn', 'message');
   assert.equal(h.varbits.get(2394), 1, 'valve opens');
-  h.tick(19);
-  assert.equal(h.spawned.filter((npc) => npc.getId() === 3627).length, 0, 'ghost waits 20 captured ticks');
-  h.tick(1);
+  assert.ok(h.sounds.includes(1541), 'squeaky_valve as it opens');
+  h.tick(40);
+  assert.equal(h.spawned.filter((npc) => npc.getId() === 3627).length, 0, 'no ghost until the player walks the corridor');
+  const corridor = h.hooks.areas.find((area) => area.constructor.name === 'GhostCorridor');
+  assert.ok(corridor, 'the corridor is an Area');
+  corridor.postEnter(h.player);
   const ghost = h.spawned.find((npc) => npc.getId() === 3627);
-  assert.ok(ghost, 'ghost appears at the captured tick');
+  assert.ok(ghost, 'ghost appears as the player reaches the corridor');
+  assert.deepEqual([ghost.def.x, ghost.def.y], [2802, 4516]);
   assert.equal(ghost.chat, 'Ooooo Wooooo Woo');
   assert.equal(ghost.animation, 5478);
+  corridor.postEnter(h.player);
+  assert.equal(h.spawned.filter((npc) => npc.getId() === 3627).length, 1, 'one ghost at a time');
   h.tick(20);
-  assert.equal(h.varbits.get(2394), 1, 'valve still open before the ghost reaches it');
+  assert.deepEqual([ghost.tile.getX(), ghost.tile.getY()], [2807, 4496], 'captured 20 moves to the valve');
+  assert.equal(h.varbits.get(2394), 1, 'valve still open as the ghost arrives');
   h.tick(1);
-  assert.equal(h.varbits.get(2394), 0, 'ghost closes the valve after the captured 21 ticks');
+  assert.equal(h.varbits.get(2394), 0, 'the ghost turns the valve the tick after');
+});
+
+test('captured: the Zealot key unlocks the valve and stays in the inventory', () => {
+  const h = setupQuest();
+  const key = h.core.ItemIdentifiers.ZEALOTS_KEY;
+  h.quest.setStage(h.player, 1);
+  h.player.setAttribute('quest.haunted_mine.bits', 0);
+  h.inventory.set(key, 1);
+  const event = h.itemOnObject(key, 4924, 2808, 4496);
+  assert.equal(event.handled, true);
+  assert.equal(h.inventory.get(key), 1, 'key kept');
+  assert.equal(h.varbits.get(2393), 1, 'liftpoweredonce set by the key');
+});
+
+test('captured: first lever pull starts the puzzle and flips only that lever afterwards', () => {
+  const h = setupQuest();
+  h.quest.setStage(h.player, 1);
+  h.player.setAttribute('quest.haunted_mine.bits', 0);
+  h.player.setAttribute('haunted-mine:levers', 0);
+  h.player.setPositionToFace = () => {};
+  const pull = () => h.object(4950, 2780, 4510);
+  assert.equal(pull().handled, true);
+  assert.equal(h.varbits.get(2384), 1, 'pointspuzzlestarted');
+  const first = h.varbits.get(2385);
+  assert.ok(h.sounds.includes(1612), 'points_change');
+  pull();
+  assert.equal(h.varbits.get(2385), first ^ 1, 'the pulled lever toggles');
+  h.quest.setStage(h.player, 11);
+  assert.equal(pull().handled, true, 'levers still work after the lift and the quest');
 });
 
 test('captured Zealot pickpocket plays the steal, then refuses while the key is held', () => {

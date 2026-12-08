@@ -301,7 +301,7 @@ test('the quest summon starts the controller and only its owned boss death unloc
   assert.equal(quest.getStage(f.p),9,'repeated death event does not advance further');
   const take=interactions.get('Innocent-looking key').Take;
   take({player:f.p,npcId:f.core.NpcIdentifiers.INNOCENT_LOOKING_KEY});
-  assert.equal(quest.getStage(f.p),10);assert.equal(f.p.getInventory().getAmount(f.core.ItemIdentifiers.CRYSTAL_MINE_KEY),1);
+  assert.equal(quest.getStage(f.p),9,'captured: taking the key leaves stage 9');assert.equal(f.p.getInventory().getAmount(f.core.ItemIdentifiers.CRYSTAL_MINE_KEY),1);
   take({player:f.p,npcId:f.core.NpcIdentifiers.INNOCENT_LOOKING_KEY});
   assert.equal(f.p.getInventory().getAmount(f.core.ItemIdentifiers.CRYSTAL_MINE_KEY),1);
 });

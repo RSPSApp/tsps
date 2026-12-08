@@ -4994,6 +4994,109 @@ for (const type of [2, 4, 5]) test(`Check a grown Magic Tree in Lumbridge: the p
   assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));
 });
 
+test("native Gorak deaths use exported tables, unlock only in the Plane and credit surviving shared loot", (t) => {
+  const plugin = require("../plugins/npcs/Goraks.plugin.js")._test;
+  const f = pactsCharacter(t, [3030, 5340, 0], [21]);
+  const selections = [], settled = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    const result = emit(name, event);
+    if (event.player === f.player && name === "npc-drops:table") selections.push(event.table?.label);
+    if (event.player === f.player && name === "npc-drops:generated") settled.push(event.drops.map(drop => drop.itemId));
+    return result;
+  });
+  t.mock.method(Math, "random", () => 0.6);
+  assert.equal(f.player.getLocation().getX(), 3030, "General Gorak square does not bounce");
+  f.player.moveTo(new core.Location(2900, 5350, 0)); f.player.needsPlacement = false;
+  assert.notEqual(f.player.getLocation().getX(), 2900, "nearby locked GWD area stays blocked");
+  f.player.setAttribute("league:areas", [3, 21]);
+  f.player.setLocation(new core.Location(2900, 5350, 0)); f.player.needsPlacement = false;
+  ragingKill(t, f, 3141);
+  assert.equal(selections.at(-1), "Full", "GWD before a Plane kill uses Full");
+  assert.equal(f.player.getAttribute(plugin.PLANE_KILL_ATTRIBUTE) ?? 0, 0);
+  assert.equal(done(f, "get-a-gem-from-a-gorak"), false);
+  f.player.setLocation(new core.Location(3030, 5340, 0)); f.player.needsPlacement = false;
+  ragingKill(t, f, 1834);
+  assert.equal(selections.at(-1), "Full", "the first Plane kill itself still uses Full");
+  assert.equal(f.player.getAttribute(plugin.PLANE_KILL_ATTRIBUTE), 1);
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const snapshot = PlayerSave.fromPlayer(f.player);
+  assert.equal(snapshot.attributes[plugin.PLANE_KILL_ATTRIBUTE], 1);
+  f.player.setAttribute(plugin.PLANE_KILL_ATTRIBUTE, 0);
+  snapshot.applyToPlayer(f.player);
+  assert.equal(f.player.getAttribute(plugin.PLANE_KILL_ATTRIBUTE), 1, "real save snapshot restores unlock");
+  ragingKill(t, f, 1834);
+  assert.equal(selections.at(-1), "Gems");
+  assert.deepEqual(settled.at(-1), [532, 1623], "exported guaranteed bones and shared sapphire");
+  assert.equal(done(f, "get-a-gem-from-a-gorak"), true);
+  f.player.setLocation(new core.Location(2900, 5350, 0)); f.player.needsPlacement = false;
+  ragingKill(t, f, 3141);
+  assert.equal(selections.at(-1), "Gems", "saved Plane kill applies to GWD too");
+  ragingKill(t, f, 3141, () => f.player.setTeleporting(true));
+  assert.equal(selections.at(-1), "Full", "native teleport hold selects Full");
+  f.player.setTeleporting(false);
+});
+
+
+test("native assisted Ironman Gorak death removes the actual gem before task credit", (t) => {
+  const f = pactsCharacter(t, [3030, 5340, 0], [21]);
+  const assist = pactsCharacter(t, [3030, 5340, 0], [21]);
+  const plugin = require("../plugins/npcs/Goraks.plugin.js")._test;
+  t.mock.method(Math, "random", () => 0.6);
+  ragingKill(t, f, 1834);
+  assert.equal(f.player.getAttribute(plugin.PLANE_KILL_ATTRIBUTE), 1);
+  assert.equal(done(f, "get-a-gem-from-a-gorak"), false);
+  f.player.setAttribute("ironman:mode", "ironman");
+  ragingKill(t, f, 1834, () => {}, assist);
+  assert.equal(done(f, "get-a-gem-from-a-gorak"), false, "settled shared-kill loot is empty");
+  assert.ok(f.messages.some(line => line.includes("don't get loot if other")));
+});
+
+
+test("native Zombie pirate death explicitly selects regular or medium-diary loot", t => {
+  const f = pactsCharacter(t, [3240, 3600, 0], [11, 21]);
+  const tables = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    const result = emit(name, event);
+    if (name === "npc-drops:table" && event.player === f.player) tables.push(event.table?.table_id);
+    return result;
+  });
+  ragingKill(t, f, 13489);
+  assert.equal(tables.at(-1), "zombie_pirate_2", "regular even when diary table is first in export");
+  const diary = require("../plugins/achievements/diaries/Data.AchievementDiaries").BY_KEY.get("wilderness");
+  const progress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
+  for (const task of diary.tiers.medium.tasks) progress.completeTask(f.player, diary, task.key, { silent: true });
+  ragingKill(t, f, 13489);
+  assert.equal(tables.at(-1), "zombie_pirate", "medium diary now selects its own table");
+});
+
+test("native public Scurrius death gives the helper its explicit non-MVP table", t => {
+  const f = pactsCharacter(t);
+  const assist = pactsCharacter(t);
+  for (const fixture of [f, assist]) {
+    fixture.player.setAttribute("league:type", 5);
+    fixture.player.setAttribute("league:areas", [1]);
+    fixture.player.moveTo(new core.Location(3295, 9867, 0)); fixture.player.needsPlacement = false;
+  }
+  const rolled = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    const result = emit(name, event);
+    if (name === "npc-drops:roll-table" && [f.player, assist.player].includes(event.player)) {
+      rolled.push([event.player, event.tableId, event.drops.slice()]);
+    }
+    return result;
+  });
+  t.mock.method(Math, "random", () => 0.6);
+  ragingKill(t, f, core.NpcIdentifiers.SCURRIUS, () => {}, assist);
+  assert.equal(rolled.find(([player]) => player === f.player)?.[1], "scurrius");
+  const helper = rolled.find(([player]) => player === assist.player);
+  assert.equal(helper?.[1], "scurrius_2", "a helper's NPC now maps both variants, so role is explicit");
+  assert.deepEqual(helper[2].map(drop => drop.itemId), [532, 361], "real non-MVP bones and tuna, not MVP loot");
+});
+
+
 test("Leagues IV gaps 4: Barrows sets worn together over time, and a kill in Karuulm without protective boots", (t) => {
   const f = pactsCharacter(t, [3222, 3218, 0], [1, 20]);
   f.player.setAttribute("league:type", 4);
@@ -5384,14 +5487,20 @@ for (const sessions of [1, 2, 3]) {
 
 
 // Raging Echoes recorded kills: real PendingHit resolution and the NPC's native death task.
-function ragingKill(t, f, npcId, afterImpact = () => {}) {
+function ragingKill(t, f, npcId, afterImpact = () => {}, assist = null) {
   const npc = new core.NPC(npcId, f.player.getLocation().clone());
   npc.setRegistered(true); npc.setNeedsPlacement(false);
   t.after(() => { npc.setRegistered(false); core.TaskManager.cancelTasks(npc); });
+  if (assist) {
+    const assistHit = new core.PendingHit(assist.player, npc, core.CombatFactory.MELEE_COMBAT,
+      { damage: 1, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+    core.CombatFactory.executeHit(assistHit);
+    npc.getCombat().getHitQueue().process(core.World.getProcessCycle() + 1);
+  }
   const hit = new core.PendingHit(f.player, npc, core.CombatFactory.MELEE_COMBAT,
     { damage: npc.getHitpoints(), rollAccuracy: false, experience: false, handleAfterHitEffects: false });
   core.CombatFactory.executeHit(hit);
-  npc.getCombat().getHitQueue().process(core.World.getProcessCycle() + 1);
+  npc.getCombat().getHitQueue().process(core.World.getProcessCycle() + (assist ? 2 : 1));
   assert.equal(npc.getHitpoints(), 0, 'the native killing blow lands');
   afterImpact();
   const { NPCDeathTask } = require('../dist/game/task/impl/NPCDeathTask');

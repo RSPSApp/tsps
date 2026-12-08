@@ -8,15 +8,15 @@
  *   zombie_pirate    "Medium Wilderness Diary drops"  50% chance, once the Medium Wilderness
  *                                                     Diary is complete
  *
- * The NPC lists the regular table first, so without an answer to npc-drops:table the diary table
- * is never rolled and completing the diary changes nothing. This picks the diary table for the
- * five Chaos Temple ids when the player has the diary.
+ * The exporter maps both alternatives. This explicitly chooses regular or diary loot for the
+ * five Chaos Temple ids, regardless of the export's table order.
  *
  * The level-57 zombie pirates (Braindeath Island, Harmony Island) are a different monster with a
  * single table and are not touched here.
  */
 const ZOMBIE_PIRATE_IDS = new Set([13489, 13490, 13491, 13492, 13493]);
 const DIARY_TABLE = "zombie_pirate";
+const REGULAR_TABLE = "zombie_pirate_2";
 const DIARY = "wilderness";
 const TIER = "medium";
 
@@ -32,9 +32,10 @@ function diaryComplete(player) {
 /** npc-drops:table { player, npc, npcId, tables, table }: pick the diary table when it applies. */
 function chooseTable(request) {
   if (!ZOMBIE_PIRATE_IDS.has(request.npcId)) return;
-  if (!request.player || !diaryComplete(request.player)) return;
-  const diary = (request.tables || []).find((table) => table.table_id === DIARY_TABLE);
-  if (diary) request.table = diary;
+  if (!request.player) return;
+  const tableId = diaryComplete(request.player) ? DIARY_TABLE : REGULAR_TABLE;
+  const table = (request.tables || []).find((candidate) => candidate.table_id === tableId);
+  if (table) request.table = table;
 }
 
 /** Wiki: the Chaos Temple pirates and Elder Chaos druids fight each other. */

@@ -146,71 +146,7 @@ test('Restless river scene has three captured projectiles, delayed reward and sa
   const q=player();h.quest.setStage(q,4);q.attrs.set('restless-ghost:release-pending',1);h.hooks.onPlayerLogin.at(-1)({player:q});h.hooks.onPlayerLogin.at(-1)({player:q});assert.equal(q.xp.length,1);
 });
 
-test('Romeo message and potion changes occur on the captured lines and handover boxes', () => {
-  const h=harness('RomeoAndJuliet'),p=player();h.emit('npc-dialogue:hook',{player:p,npcId:N.ROMEO,hook:'quest:romeo-juliet:start'});
-  assert.equal(h.quest.getStage(p),0);h.line(p,N.ROMEO,'Oh great! And tell her that I want to kiss her a give.').after();assert.equal(h.quest.getStage(p),10);
-  h.action(p,N.JULIET,'2xqCe8');assert.equal(h.quest.getStage(p),20);assert.equal(p.items.get(I.MESSAGE),1);
-  h.action(p,N.ROMEO,'azqQuD');assert.equal(h.quest.getStage(p),20);assert.equal(p.items.get(I.MESSAGE),0);
-  h.line(p,N.ROMEO,'Father Lawrence?').before();assert.equal(h.quest.getStage(p),30);
-  h.line(p,N.FATHER_LAWRENCE,"Then Romeo can collect her from the crypt! Go to the Apothecary, tell him I sent you and that you'll need a 'Cadava' potion.").before();assert.equal(h.quest.getStage(p),40);
-  h.line(p,N.APOTHECARY,'I have all that, but I need some Cadava berries.').before();assert.equal(h.quest.getStage(p),50);
-  p.items.set(I.CADAVA_BERRIES,1);assert.deepEqual(h.action(p,N.APOTHECARY,'3oxHI6').box.items,[I.CADAVA_BERRIES]);assert.equal(p.items.get(I.CADAVA_BERRIES),0);
-  h.action(p,N.APOTHECARY,'eeTqTE');assert.equal(p.items.get(I.CADAVA_BERRIES),0);assert.equal(p.items.get(I.CADAVA_POTION),1);
-  assert.deepEqual(h.action(p,N.JULIET,'9YlDKS').box.items,[I.CADAVA_POTION]);assert.equal(h.quest.getStage(p),50);assert.equal(p.items.get(I.CADAVA_POTION),1);
-});
-
-test('Romeo berries handed over in a closed conversation still make one potion after a relog', () => {
-  const h=harness('RomeoAndJuliet'),p=player(),cond=text=>h.hooks.onNpcDialogueCondition.map(fn=>fn({player:p,npcId:N.APOTHECARY,text})).find(a=>a!==null&&a!==undefined);
-  h.quest.setStage(p,50);p.items.set(I.CADAVA_BERRIES,1);h.action(p,N.APOTHECARY,'Be9l32');
-  assert.equal(p.items.get(I.CADAVA_BERRIES),0);assert.equal(p.attrs.get('romeo-and-juliet:berries-handed-over'),1);
-  h.hooks.onPlayerLogout.at(-1)({player:p});assert.equal(cond('With some cadava berries:'),true);
-  p.full=true;h.action(p,N.APOTHECARY,'Be9l32');assert.equal(h.action(p,N.APOTHECARY,'Cw477j').end,true);
-  assert.equal(p.items.get(I.CADAVA_POTION)??0,0);assert.equal(p.attrs.get('romeo-and-juliet:berries-handed-over'),1);
-  p.full=false;h.action(p,N.APOTHECARY,'Be9l32');assert.equal(p.items.get(I.CADAVA_BERRIES),0);
-  h.action(p,N.APOTHECARY,'Cw477j');assert.equal(p.items.get(I.CADAVA_POTION),1);assert.equal(p.attrs.get('romeo-and-juliet:berries-handed-over'),0);
-  p.items.set(I.CADAVA_POTION,0);assert.equal(cond('Without any cadava berries:'),true);
-  h.action(p,N.APOTHECARY,'Cw477j');assert.equal(p.items.get(I.CADAVA_POTION),0);
-});
-
-test('Juliet and crypt scenes use separate copied maps, retain potion until the last line, and clean up', () => {
-  const h=harness('RomeoAndJuliet'),p=player();h.quest.setStage(p,50);p.items.set(I.CADAVA_POTION,1);p.moveTo(new core.Location(3158,3426,1));
-  h.action(p,N.JULIET,'LEub3y');h.tick(3);const room=p.getArea();assert.ok(room instanceof core.TemplatedInstanceArea);assert.equal(room.getChunk(1,0,0).sourceChunkX,393);
-  for(let x=0;x<4;x++)for(let y=0;y<4;y++)assert.deepEqual(room.getChunk(0,x,y),{...room.getChunk(1,x,y),sourcePlane:0},'the balcony retains the ground floor beneath every copied upper-floor chunk');
-  const chunkCounts=scene=>scene.buildScenePalette(scene.baseChunkX,scene.baseChunkY).palette.map(plane=>plane.flat().filter(chunk=>chunk!==-1).length);
-  assert.deepEqual(chunkCounts(room),[16,16,0,0]);
-  h.line(p,N.JULIET,'Poor Juliet...make preparations for her body to be placed in the Crypt...').after();assert.equal(h.quest.getStage(p),60);assert.equal(p.items.get(I.CADAVA_POTION),0);h.tick(3);assert.equal(p.getArea(),null);
-  p.moveTo(new core.Location(3215,3418,0));h.action(p,N.ROMEO,'UCaOJi');h.tick(3);assert.equal(p.getArea().getChunk(0,0,0).sourceChunkX,290);
-  assert.deepEqual(chunkCounts(p.getArea()),[16,0,0,0],'the crypt still copies only its original ground-floor map');
-  h.action(p,N.ROMEO,'PO2Wli');assert.equal(h.quest.getStage(p),60);h.tick(5);assert.equal(h.quest.getStage(p),100);assert.equal(p.attrs.get('quest.points'),5);assert.equal(p.varbits.get(1838),2);assert.equal(p.items.get(I.CADAVA_POTION),0);
-  assert.deepEqual([p.getLocation().getX(),p.getLocation().getY()],[3215,3418]);
-});
-
-test('the optional Cadava drink preserves Hitpoints, swaps only the potion for a vial, and restores camera', () => {
-  const h=harness('RomeoAndJuliet'),p=player();p.items.set(I.CADAVA_POTION,1);p.moveTo(new core.Location(3193,3403,0));
-  h.hooks.onItemAction[0]({player:p,itemId:I.CADAVA_POTION,option:'Drink'});h.choose(p,"Yes, I'll drink it all down.");assert.match(p.text,/defiance/);p.manager.advance();
-  h.tick(2);assert.equal(p.items.get(I.CADAVA_POTION),0);assert.equal(p.items.get(I.VIAL),1);h.tick(18);assert.equal(p.blocked,false);assert.equal(p.untargetable,false);assert.match(p.text,/out for hours/);assert.deepEqual(p.animations,[829,836,65535]);assert.equal(h.quest.getStage(p),0);
-});
-test('the crypt tour restores every captured camera shot and waits for each timed pan before continuing',()=>{
-  const h=harness('RomeoAndJuliet'),p=player();h.quest.setStage(p,60);h.action(p,N.ROMEO,'UCaOJi');h.tick(3);
-  const scene=p.getArea(),tile=(x,y)=>{const p=scene.sourceTile(x,y);return [p.getX(),p.getY()];};
-  h.continueUntil(p,()=>p.text==="We're here. Look, Juliet is over there!");
-  assert.deepEqual(p.log.filter(row=>row[0]==='sendCameraMoveTo').at(-1),['sendCameraMoveTo',...tile(2330,4641),400,{rate:100,rate2:100,heightRelative:false}]);
-  const start=p.log.length;p.manager.advance();
-  assert.deepEqual(p.log.filter(row=>row[0]==='sendCameraMoveTo').at(-1).slice(1,4),[...tile(2334,4647),375]);
-  h.tick(4);assert.equal(p.log.slice(start).filter(row=>row[0]==='sendCameraMoveTo').length,1);
-  h.tick(1);assert.deepEqual(p.log.filter(row=>row[0]==='sendCameraMoveTo').at(-1).slice(1,4),[...tile(2330,4647),375]);
-  h.tick(3);assert.deepEqual(p.log.filter(row=>row[0]==='sendCameraMoveTo').at(-1).slice(1,4),[...tile(2324,4644),250]);
-  h.tick(7);assert.deepEqual(p.log.filter(row=>row[0]==='sendCameraMoveTo').at(-1).slice(1,4),[...tile(2330,4641),400]);
-  h.tick(1);assert.match(p.text,/You go over to her/);
-  assert.deepEqual(p.log.slice(start).filter(row=>/^sendCamera(MoveTo|LookAt)$/.test(row[0])),[
-    ['sendCameraMoveTo',...tile(2334,4647),375,{rate:10,rate2:10,heightRelative:false}],['sendCameraLookAt',...tile(2322,4639),250,{rate:10,rate2:10,heightRelative:false}],
-    ['sendCameraMoveTo',...tile(2330,4647),375,{rate:5,rate2:5,heightRelative:false}],['sendCameraLookAt',...tile(2320,4639),250,{rate:5,rate2:5,heightRelative:false}],
-    ['sendCameraMoveTo',...tile(2324,4644),250,{rate:5,rate2:5,heightRelative:false}],['sendCameraLookAt',...tile(2320,4639),200,{rate:5,rate2:5,heightRelative:false}],
-    ['sendCameraMoveTo',...tile(2330,4641),400,{rate:100,rate2:100,heightRelative:false}],['sendCameraLookAt',...tile(2342,4655),25,{rate:100,rate2:100,heightRelative:false}],
-  ]);
-  h.continueUntil(p,()=>!p.manager.getCurrent());h.tick(5);assert.equal(h.quest.getStage(p),100);
-  assert.ok(p.log.some(row=>row[0]==='sendCameraUnlock'&&row[1]===false));
-});
+// Romeo & Juliet's hand-overs, scenes and drink: tests/romeo-and-juliet-capture.test.cjs (against the capture).
 
 test('Imp Catcher fast-start plays the check, timed ritual, separate stage/reward ticks and one spare exchange', () => {
   const h=harness('ImpCatcher'),p=player();for(const id of [I.RED_BEAD,I.BLACK_BEAD,I.WHITE_BEAD,I.YELLOW_BEAD])p.items.set(id,2);
@@ -310,13 +246,6 @@ test('Rune Mysteries complete short-route dialogue round trip gives the package,
   assert.equal(p.prompt ?? null,null);h.emit('interface:closed',{player:p,interfaceId:153});continueToMenu(h,p);
   assert.ok(p.prompt?.options?.includes("Can you teleport me to the Rune Essence Mine?"), "Sedridor's follow-up menu");
   assert.ok(p.prompt?.options?.includes("I'd better get going."));
-});
-
-test('Juliet potion and Romeo crypt round trip renders each speaker and completes after returning', () => {
-  const h=harness('RomeoAndJuliet'),p=player();h.quest.setStage(p,50);p.items.set(I.CADAVA_POTION,1);p.moveTo(new core.Location(3158,3426,1));
-  h.talk(p,N.JULIET);h.continueUntil(p,()=>p.blocked===true);h.tick(3);h.continueUntil(p,()=>h.quest.getStage(p)===60);h.tick(3);
-  assert.equal(p.items.get(I.CADAVA_POTION),0);assert.equal(p.getArea(),null);assert.ok(p.log.some(row=>row[0]==='text'&&String(row[2]).includes('quite the actress')));
-  h.talk(p,N.ROMEO);h.continueUntil(p,()=>p.blocked===true);h.tick(3);h.continueUntil(p,()=>!p.manager.getCurrent());h.tick(5);assert.equal(h.quest.getStage(p),100);assert.equal(p.attrs.get('quest.points'),5);
 });
 
 test('the ghost amulet dialogue reaches the complete skull explanation before advancing', () => {

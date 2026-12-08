@@ -7028,7 +7028,8 @@
             "Main 82657e165: #1675 the Cadava berries are taken at the hand-over box.",
             "Main 8403b60db (4 November 2026): #2140, #2215 — Restore ground scenery beneath Juliet's balcony scene; fix: route crypt actors around blocked map steps. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4234 Settings: camera shake effects follow the combat and atmospheric camera shake settings.",
-            "2026-11-24, main 74609edfe: The 3 Nov 2026 XP reward and antique lamp apply on completion (https://github.com/RSPSApp/tsps/pull/4728). Verified by server/tests/quest-xp-rewards-f2p-2026-11.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The 3 Nov 2026 XP reward and antique lamp apply on completion (https://github.com/RSPSApp/tsps/pull/4728). Verified by server/tests/quest-xp-rewards-f2p-2026-11.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-06, branch feat/quest-romeo-and-juliet: reworked against a revision 243 recording of a whole run (rjquest 0-100): dialogue heads and chathead animations per line, hand-overs on the recorded lines, the sermon, the drink, both cutscenes with their recorded client state, Draul through Juliet's door, the tailored cadava bush (varbit 6530), live's journal lines and the scroll's lamp line; dialogue text from osrsreboxed-db. Verified by server/tests/romeo-and-juliet-capture.test.cjs and docs/quests/romeo-and-juliet/README.md. Task statuses unchanged. A Tail of Two Cats keeps the Apothecary during its hat errand. Limitations: the last-started/last-completed quest varbits, quest rating, hidelocops and lamp reclaim are not implemented for any quest."
           ],
           "taskDetails": [
             {

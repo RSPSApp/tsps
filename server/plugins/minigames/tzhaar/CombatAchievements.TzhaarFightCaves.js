@@ -93,11 +93,16 @@ function preciseTiming(player) {
 }
 
 /** Recorded: 3,166 ticks (1,899.6 s) showed as 31:39 with precise timing off; on, m:ss.cc. */
+// From an hour up the time has an hours part (a public recording, rev 241: "Duration: 1:06:50.40").
 function formatTicks(ticks, precise) {
   const pad = (value) => String(value).padStart(2, "0");
   const centis = Math.round(ticks * 60);
   const seconds = Math.floor(centis / 100);
-  const time = `${Math.floor(seconds / 60)}:${pad(seconds % 60)}`;
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const time = hours > 0
+    ? `${hours}:${pad(minutes % 60)}:${pad(seconds % 60)}`
+    : `${minutes}:${pad(seconds % 60)}`;
   return precise ? `${time}.${pad(centis % 100)}` : time;
 }
 
@@ -130,6 +135,11 @@ function jadKilled(player) {
   if (run) run.killTick = tick();
   // A run resumed after a logout is not timed from its start.
   countKill(player, run ? tick() - run.startTick : 0);
+}
+
+/** A win resumed after a save: its kill was counted (and saved) on the killing hit. */
+function killCounted(player) {
+  killed.add(player);
 }
 
 function finish(player, wonJad) {
@@ -165,4 +175,4 @@ module.exports = function registerFightCavesCombatAchievements(pluginApi) {
   pluginApi.onCombatHitResolved(hitResolved);
   pluginApi.onCustomEvent("combat-achievements:personal-best", answerPersonalBest);
 };
-Object.assign(module.exports, { start, tick: tickRun, mejKotHealed, jadHealed, jadKilled, finish, formatTicks });
+Object.assign(module.exports, { start, tick: tickRun, mejKotHealed, jadHealed, jadKilled, killCounted, finish, formatTicks });

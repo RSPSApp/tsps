@@ -13,6 +13,9 @@ const Monsters = require("./tzhaar/Monsters.TzhaarFightCaves");
 
 const ATTR_WAVE = "tzhaar:fight-cave-wave";
 const ATTR_ROTATION = "tzhaar:fight-cave-rotation";
+// Set with Jad's kill count, on his killing hit, until the run is paid: a save in between (a restart, a dropped
+// connection) resumes the win at login instead of wave 63, so the kill is counted once and the cape not lost.
+const ATTR_WON = "tzhaar:fight-cave-won";
 /** ::fightcavewave outside a run: the wave the next run starts at (not saved). */
 const ATTR_START_WAVE = "tzhaar:fight-cave-start-wave";
 const WAVE_MESSAGE_COLOUR = "ef1020";
@@ -182,6 +185,7 @@ function createArea() {
       sessions.delete(mobile);
       mobile.setAttribute(ATTR_WAVE, null);
       mobile.setAttribute(ATTR_ROTATION, null);
+      mobile.setAttribute(ATTR_WON, false);
     }
   };
   return new FightCaveArea();
@@ -215,7 +219,6 @@ function startRun(player, wave, rotation, at) {
     healerWaves: 0,
     jadHealedToFull: false,
     wavesStarted: 0,
-    /** npc -> { at, lastStep, released }: monsters at 0 hitpoints whose death waits for them to stand still. */
   });
   // A run resumed after a logout is not watched from its start.
   if (wave === 1) CombatAchievements.start(player);
@@ -408,6 +411,7 @@ function jadFalls(player, session, cycle) {
   const jad = session.jad;
   if (session.jadDownAt === -1) {
     session.jadDownAt = cycle;
+    player.setAttribute(ATTR_WON, true);
     CombatAchievements.jadKilled(player);
   }
   if (cycle === session.jadDownAt + JAD_DEATH_GRAPHIC_TICKS) {
@@ -434,6 +438,7 @@ function finishRun(player, wavesCleared, wonJad, paidWaves = wavesCleared) {
   sessions.delete(player);
   player.setAttribute(ATTR_WAVE, null);
   player.setAttribute(ATTR_ROTATION, null);
+  player.setAttribute(ATTR_WON, false);
   if (session) {
     // A pending logout request ends with the run (death, the exit, Jad's win), so its varbit goes too.
     if (session.logoutRequested) {
@@ -518,21 +523,33 @@ function openIntro(player, session) {
   say(player, ENTRY_LINE, session.intro);
 }
 
-/** "player:bootstrap-complete": a resumed run's entry line, once the login's game frame is up. */
+/**
+ * "player:bootstrap-complete": a resumed run's entry line, once the login's game frame is up; or a win saved before
+ * its pay-out is paid now (cape, TokKul and TzHaar-Mej-Jal's line at the exit), its kill already counted.
+ */
 function resumeIntro({ player }) {
+  if (pendingWins.delete(player)) {
+    CombatAchievements.killCounted(player);
+    finishRun(player, FINAL_WAVE, true);
+    return;
+  }
   const session = sessions.get(player);
   if (session?.intro && player.getDialogueManager().getOwner() !== session.intro) openIntro(player, session);
 }
 
 /** "welcome-screen:skip": live logs a player back into a run without the welcome screen. */
 function skipWelcomeScreen(event) {
-  if (hasSavedRun(event.player)) event.skip = true;
+  if (hasSavedRun(event.player) || hasSavedWin(event.player)) event.skip = true;
 }
 
 // Recorded (rev 243): leaving by the exit while paused before wave 3 paid 24 Tokkul with the Elite Karamja Diary,
-// 2 x 3 x 4: the wave the run is on counts, as on a death, not the 2 cleared.
+// 2 x 3 x 4: the wave the run is on counts, as on a death, not the 2 cleared. Once Jad is down the exit is the win.
 function leaveCave({ player }) {
   const session = sessions.get(player);
+  if (session && session.jadDownAt !== -1) {
+    finishRun(player, FINAL_WAVE, true);
+    return true;
+  }
   const wave = session?.wave ?? 0;
   finishRun(player, Math.max(wave - 1, 0), false, wave > 1 ? wave : 0);
   return true;
@@ -591,6 +608,13 @@ function holdLogout(event) {
   event.reason = LOGOUT_PAUSED;
 }
 
+/** Players saved between Jad's killing hit and the pay-out, paid once the login's game frame is up. */
+const pendingWins = new WeakSet();
+
+function hasSavedWin(player) {
+  return player.getAttribute(ATTR_WON) === true && inCave(player);
+}
+
 function hasSavedRun(player) {
   const wave = Number(player.getAttribute(ATTR_WAVE) ?? 0);
   return wave >= 1 && wave <= FINAL_WAVE && inCave(player);
@@ -603,13 +627,16 @@ function hasSavedRun(player) {
 // saved by someone who had already left the cave is dropped.
 function resumeRun({ player }) {
   const wave = Number(player.getAttribute(ATTR_WAVE) ?? 0);
-  if (hasSavedRun(player)) {
+  if (hasSavedWin(player)) {
+    pendingWins.add(player);
+  } else if (hasSavedRun(player)) {
     startRun(player, wave, Number(player.getAttribute(ATTR_ROTATION) ?? 0), RESUME).intro = {};
   } else if (inCave(player)) {
     player.moveTo(tile(EXIT));
   } else {
     player.setAttribute(ATTR_WAVE, null);
     player.setAttribute(ATTR_ROTATION, null);
+    player.setAttribute(ATTR_WON, false);
   }
 }
 
@@ -654,6 +681,7 @@ module.exports = {
     require("./tzhaar/FireCapeExchange.TzhaarFightCaves")(pluginApi);
     pluginApi.persistAttribute(ATTR_WAVE, null);
     pluginApi.persistAttribute(ATTR_ROTATION, null);
+    pluginApi.persistAttribute(ATTR_WON, false);
     pluginApi.onObjectFirstClick(core.ObjectIdentifiers.CAVE_ENTRANCE_44, enterCave);
     pluginApi.onObjectFirstClick(core.ObjectIdentifiers.CAVE_ENTRANCE_45, leaveCave);
     pluginApi.onObjectSecondClick(core.ObjectIdentifiers.CAVE_ENTRANCE_45, leaveCave);

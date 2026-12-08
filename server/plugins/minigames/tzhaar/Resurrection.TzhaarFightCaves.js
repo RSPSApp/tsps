@@ -13,6 +13,9 @@
  */
 
 const RESURRECTED_ATTRIBUTE = "tzhaar:fight-cave-resurrected-on";
+// Saved with the day's use: a save inside the held death (a logout, a restart, the periodic save) would otherwise keep
+// the use with 0 hitpoints. A logout restores before its save; anything else restores at the next login.
+const RESURRECTING_ATTRIBUTE = "tzhaar:fight-cave-resurrecting";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEATH_ANIMATION = 836; // HUMAN_DEATH
 /** Ticks from 0 hitpoints to the death animation, and to the blessing, as recorded (the real death's respawn too). */
@@ -40,8 +43,9 @@ function sendUsed(player, used) {
   if (id != null && id >= 0) player.getPacketSender().sendVarbit(id, used ? 1 : 0);
 }
 
-function restore(player) {
+function restore(player, blessing = true) {
   const { Animation, Skill } = api.core;
+  player.setAttribute(RESURRECTING_ATTRIBUTE, false);
   player.getMovementQueue?.().setBlockMovement(false);
   player.setUntargetable?.(false);
   player.performAnimation(Animation.DEFAULT_RESET_ANIMATION ?? new Animation(-1));
@@ -50,7 +54,7 @@ function restore(player) {
     skills.setCurrentLevels(skill, skills.getMaxLevel(skill));
     player.getPacketSender().sendSkill(skill);
   }
-  player.sendMessage(BLESSING_MESSAGE);
+  if (blessing) player.sendMessage(BLESSING_MESSAGE);
 }
 
 /** Ticks through the held death: the animation, then the blessing. */
@@ -59,12 +63,10 @@ function heldDeath(player) {
   return new (class extends api.core.Task {
     execute() {
       ticks++;
-      // Logged out meanwhile: the stats still come back, so the save isn't left at 0 hitpoints.
-      const gone = player.isRegistered?.() === false;
-      if (ticks === ANIMATION_TICKS && !gone) player.performAnimation(new api.core.Animation(DEATH_ANIMATION));
-      if (ticks < BLESSING_TICKS && !gone) return;
+      if (ticks === ANIMATION_TICKS) player.performAnimation(new api.core.Animation(DEATH_ANIMATION));
+      if (ticks < BLESSING_TICKS) return;
       this.stop();
-      restore(player);
+      if (player.getAttribute(RESURRECTING_ATTRIBUTE) === true) restore(player);
     }
   })(1, player, false);
 }
@@ -75,6 +77,7 @@ function resurrect(event) {
   if (!eliteDiaryDone(player)) return;
   event.preventDeath = true;
   player.setAttribute(RESURRECTED_ATTRIBUTE, today());
+  player.setAttribute(RESURRECTING_ATTRIBUTE, true);
   sendUsed(player, true);
   // Hits already on their way would kill the player again.
   player.getCombat().getHitQueue().clear();
@@ -87,14 +90,22 @@ function resurrect(event) {
 }
 
 function showUsed({ player }) {
+  if (player.getAttribute(RESURRECTING_ATTRIBUTE) === true) restore(player);
   if (player.getAttribute(RESURRECTED_ATTRIBUTE) === today()) sendUsed(player, true);
+}
+
+/** Logging out inside the held death: the stats come back before the save (the task is cancelled first). */
+function finishOnLogout({ player }) {
+  if (player.getAttribute(RESURRECTING_ATTRIBUTE) === true) restore(player, false);
 }
 
 module.exports = function attachResurrection(pluginApi, { inRun: isInRun }) {
   api = pluginApi;
   inRun = isInRun;
   pluginApi.persistAttribute(RESURRECTED_ATTRIBUTE, 0);
+  pluginApi.persistAttribute(RESURRECTING_ATTRIBUTE, false);
   pluginApi.onPlayerBeforeDeath(resurrect);
   pluginApi.onPlayerLogin(showUsed);
+  pluginApi.onPlayerLogout(finishOnLogout);
 };
-Object.assign(module.exports, { resurrect, today, RESURRECTED_ATTRIBUTE, BLESSING_MESSAGE, BLESSING_TICKS });
+Object.assign(module.exports, { resurrect, today, RESURRECTED_ATTRIBUTE, RESURRECTING_ATTRIBUTE, BLESSING_MESSAGE, BLESSING_TICKS });

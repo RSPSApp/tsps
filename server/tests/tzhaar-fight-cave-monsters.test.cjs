@@ -17,6 +17,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const Plugin = require("../plugins/minigames/TzhaarFightCaves.plugin");
 
 const ATTR_WAVE = "tzhaar:fight-cave-wave";
@@ -270,6 +271,7 @@ test("a healer fighting the player heals a healer beside it under half health, n
     npc.setAttribute("tzhaar:healer-last-hit", core.World.getProcessCycle());
     npc.getCombat().attack(f.p);
   }
+  patient.getCombat().setAttackDelay(20); // its own turn would heal itself (next test)
   const max = patient.getDefinition().getHitpoints();
   patient.setHitpoints(Math.floor(max / 2) - 5);
   const before = patient.getHitpoints();
@@ -282,6 +284,96 @@ test("a healer fighting the player heals a healer beside it under half health, n
   assert.ok(anims.includes(2639), "with the heal animation");
   assert.equal(jad.getHitpoints(), jadBefore, "and Jad was not healed");
   assert.equal(healer.getCombat().getTarget(), f.p, "still after the player");
+});
+
+// #7517 review (Wiki: "heal themselves or adjacent Yt-HurKot"; recordings 83 t8787, 3276 t18883 and a public run where
+// fighting healers attacked at least twice between heals).
+test("a healer fighting the player heals itself under half health, then attacks twice before healing again", (t) => {
+  const f = resume(t, 63);
+  f.p.setAutoRetaliate(false);
+  const { NpcIdentifiers: N } = core;
+  waitForWave(f, N.TZTOK_JAD);
+  const [jad] = alive(f, N.TZTOK_JAD);
+  jad.setFlag("combat:no-regen");
+  jad.setHitpoints(100);
+  const method = new (class extends core.CombatMethod {
+    type() { return core.CombatType.RANGED; }
+  })();
+  const hit = new core.PendingHit(f.p, jad, method, { delay: 0, damage: 0, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+  PM.emitCombatHitResolved({ attacker: f.p, target: jad, hit });
+  tick(f, 1);
+  const healers = alive(f, N.YT_HURKOT);
+  assert.equal(healers.length, 4, "control: 4 healers on a hit under 150");
+  for (const other of healers.slice(1)) other.setHitpoints(0);
+  tick(f, 1);
+  const [healer] = healers;
+  const at = f.p.getLocation();
+  put(healer, at.getX() - 1, at.getY());
+  healer.setFlag("combat:no-regen");
+  healer.setAttribute("tzhaar:healer-last-hit", core.World.getProcessCycle());
+  healer.getCombat().attack(f.p);
+  healer.setHitpoints(3);
+  const turns = [];
+  const perform = healer.performAnimation.bind(healer);
+  healer.performAnimation = (animation) => {
+    const id = animation?.getId?.();
+    if (id > 0) turns.push(id === 2639 ? "heal" : "attack");
+    return perform(animation);
+  };
+  for (let i = 0; i < 44; i++) {
+    healer.setAttribute("tzhaar:healer-last-hit", core.World.getProcessCycle());
+    tick(f, 1);
+  }
+  assert.equal(turns[0], "heal", `its first turn heals itself: ${turns}`);
+  assert.equal(healer.getHitpoints(), 3 + 5 * turns.filter((turn) => turn === "heal").length, "by 5 each time");
+  assert.ok(turns.filter((turn) => turn === "heal").length >= 3, `heals again: ${turns}`);
+  const heals = turns.flatMap((turn, i) => (turn === "heal" ? [i] : []));
+  for (let i = 1; i < heals.length; i++) assert.ok(heals[i] - heals[i - 1] - 1 >= 2, `two attacks between heals: ${turns}`);
+  assert.equal(jad.getHitpoints(), 100, "and Jad was not healed");
+});
+
+// #7517 review, finding 1: a save inside the 7-tick held death (a restart's, the periodic one) used to keep the day's
+// resurrection with 0 hitpoints. Through the real save: PlayerSave.fromPlayer, then applyToPlayer and the login.
+test("a save inside the resurrection's held death loads with the stats back and the day's use kept", (t) => {
+  const f = resume(t, 31);
+  const answers = PM.customEventHooks.get("diary:is-complete");
+  const answer = { ...answers[0], handler: (request) => { if (request.diary === "karamja") request.complete = true; } };
+  answers.push(answer);
+  t.after(() => answers.splice(answers.indexOf(answer), 1));
+  const { Skill } = core;
+  const skills = f.p.getSkillManager();
+  for (const skill of [Skill.HITPOINTS, Skill.PRAYER]) skills.setLevel(skill, 90);
+  skills.setCurrentLevel(Skill.PRAYER, 5, false);
+  f.p.setHitpoints(0); // the engine's before-death hooks run on it
+  assert.equal(f.p.getAttribute("tzhaar:fight-cave-resurrecting"), true, "control: resurrected");
+  core.TaskManager.process();
+  core.TaskManager.process();
+  assert.equal(f.p.getHitpoints(), 0, "control: still down 2 ticks on");
+  const saved = PlayerSave.fromPlayer(f.p);
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  };
+  const back = new Player(new PlayerSession(channel));
+  back.setIndex(next++);
+  back.setUsername("caveqa" + back.getIndex());
+  back.setRegistered(true);
+  back.setAttribute("bot-skip-persistence", true);
+  saved.applyToPlayer(back);
+  t.after(() => {
+    PM.emitPlayerLogout({ player: back, username: back.getUsername() });
+    back.setRegistered(false);
+    core.TaskManager.cancelTasks(back);
+  });
+  for (const hook of PM.loginHooks.filter((h) => h.pluginName === "TzhaarFightCaves")) hook.handler({ player: back, username: back.getUsername() });
+  assert.equal(back.getHitpoints(), 90, "hitpoints back");
+  assert.equal(back.getSkillManager().getCurrentLevel(Skill.PRAYER), 90, "prayer back");
+  assert.equal(back.getAttribute("tzhaar:fight-cave-resurrected-on"), Math.floor(Date.now() / 86400000), "used today");
+  // The same player logging out inside it instead: the logout hook restores before the task cancel and the save.
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  core.TaskManager.cancelTasks(f.p);
+  assert.equal(f.p.getHitpoints(), 90, "restored on logout");
+  assert.equal(PlayerSave.fromPlayer(f.p).attributes?.["tzhaar:fight-cave-resurrecting"] ?? false, false);
 });
 
 // Recorded (rev 243): logged back into a run, live sent no welcome screen and the entry line came with the login. Here

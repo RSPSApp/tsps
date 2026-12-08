@@ -35,7 +35,8 @@ before(async () => {
       const earlier = hooks.beforeDeath;
       hooks.beforeDeath = (event) => { earlier?.(event); handler(event); };
     },
-    onPlayerLogin: (handler) => { hooks.login = handler; },
+    onPlayerLogin: (handler) => { hooks.login = handler; (hooks.playerLogins ??= []).push(handler); },
+    onPlayerLogout: (handler) => { hooks.logout = handler; },
     onPlayerDeath: (handler) => { hooks.death = handler; },
     onPlayerProcess: (handler) => { hooks.process = handler; },
     onCombatHitResolved: (handler) => { (hooks.hitResolved ??= []).push(handler); },
@@ -553,6 +554,62 @@ test('the Jad Slayer task is cleared when a run ends, naming the cave', () => {
 
 // Recorded (rev 243): 0 hitpoints, the death animation 3 ticks on, and 7 ticks on (where a death moves the player out)
 // the animation stops, every stat is back and the blessing line comes.
+// #7517 review: from an hour up the time has an hours part (a public recording, rev 241: "Duration: 1:06:50.40").
+test('a run time of an hour or more shows its hours', () => {
+  const { formatTicks } = require('../plugins/minigames/tzhaar/CombatAchievements.TzhaarFightCaves');
+  assert.equal(formatTicks(6684, true), '1:06:50.40');
+  assert.equal(formatTicks(6684, false), '1:06:50');
+  assert.equal(formatTicks(6000, false), '1:00:00');
+  assert.equal(formatTicks(5999, false), '59:59', 'under an hour: minutes and seconds, as before');
+  assert.equal(formatTicks(3165, true), '31:39.00');
+});
+
+// #7517 review: the kill is counted on the killing hit, about 10 ticks before the exit pays the run. The win is saved with
+// it, so a save in between (a restart, a dropped connection) pays the win at the next login instead of wave 63 again.
+test('Jad down: the win is saved with his kill; a save before the exit pays it at login, counted once, and so does the exit', (t) => {
+  let cycle = 0;
+  t.mock.method(core.World, 'getProcessCycle', () => cycle);
+  const { list: spawned, spawn } = liveNpcs();
+  spawnNpc = spawn;
+  const player = fakePlayer();
+  player.attributes['tzhaar:fight-cave-wave'] = 63;
+  player.moveTo(loc(2400, 5088));
+  hooks.login({ player });
+  player.closeDialogue();
+  let jad = null;
+  for (let i = 0; i < 20 && !jad; i++) { cycle++; hooks.process({ player }); jad = spawned.find((npc) => npc.getId() === core.NpcIdentifiers.TZTOK_JAD); }
+  assert.ok(jad, 'control: Jad spawns on wave 63');
+  const kills = () => events.filter(([name]) => name === 'combat-achievements:kill');
+  assert.equal(player.attributes['tzhaar:fight-cave-won'], undefined, 'control: not won yet');
+  jad.setHitpoints(0);
+  cycle++; hooks.process({ player });
+  assert.equal(kills().length, 1, 'control: the kill counted on the killing hit');
+  assert.equal(player.attributes['tzhaar:fight-cave-won'], true, 'the win saved on the same tick');
+  // Saved now and loaded on the next login.
+  const back = fakePlayer();
+  Object.assign(back.attributes, player.attributes);
+  back.moveTo(loc(2400, 5088));
+  hooks.login({ player: back });
+  const skip = { player: back, skip: false };
+  for (const handler of hooks.custom['welcome-screen:skip']) handler(skip);
+  assert.equal(skip.skip, true, 'no welcome screen');
+  for (let i = 0; i < 3; i++) { cycle++; hooks.process({ player: back }); }
+  assert.equal(spawned.filter((npc) => npc.getId() === core.NpcIdentifiers.TZTOK_JAD).length, 1, 'no wave 63 again');
+  assert.equal(back.inventory.length, 0, 'paid once the game frame is up');
+  for (const handler of hooks.custom['player:bootstrap-complete']) handler({ player: back });
+  assert.ok(back.inventory.some(([id]) => id === core.ItemIdentifiers.FIRE_CAPE), 'the Fire cape is paid');
+  assert.ok(back.inventory.some(([id, amount]) => id === core.ItemIdentifiers.TOKKUL && amount === 63 * 64 + 4000), 'and the Tokkul');
+  assert.equal(back.getLocation().getX(), 2438, 'at the exit');
+  assert.equal(back.dialogues.length, 1, "with TzHaar-Mej-Jal's line");
+  assert.equal(back.attributes['tzhaar:fight-cave-wave'], null);
+  assert.equal(back.attributes['tzhaar:fight-cave-won'], false, 'nothing left to pay');
+  assert.equal(kills().length, 1, 'the kill not counted again');
+  // The first player clicking the exit before the move out (#7517 review note): the win, not a loss.
+  hooks.leave({ player });
+  assert.ok(player.inventory.some(([id]) => id === core.ItemIdentifiers.FIRE_CAPE), 'the exit after Jad falls pays the cape');
+  assert.equal(kills().length, 1, 'still counted once');
+});
+
 test('a lethal blow in the cave is undone once a day with the Elite Karamja Diary, on the recorded ticks', () => {
   diaryElite = true;
   const player = fakePlayer();
@@ -583,6 +640,37 @@ test('a lethal blow in the cave is undone once a day with the Elite Karamja Diar
   assert.equal(nextDay.preventDeath, true, 'the next day it works again');
   for (let tick = 1; tick <= 7; tick++) core.TaskManager.process();
   hooks.leave({ player });
+});
+
+// #7517 review: the day's use and the stats coming back are saved together, so a save inside the 7 ticks keeps both.
+test('a save inside the held death keeps the resurrection: a logout restores before it, a login after any other save', () => {
+  diaryElite = true;
+  const player = fakePlayer();
+  hooks.enter({ player });
+  const death = { player, preventDeath: false };
+  hooks.beforeDeath(death);
+  assert.equal(death.preventDeath, true, 'control: resurrected');
+  core.TaskManager.process();
+  core.TaskManager.process();
+  assert.equal(player.attributes[Resurrection.RESURRECTING_ATTRIBUTE], true, 'saved as under way with the day\'s use');
+  // A save now (a restart, the periodic save) at 0 hitpoints, loaded on the next login.
+  const back = fakePlayer();
+  Object.assign(back.attributes, player.attributes);
+  back.moveTo(loc(2400, 5088));
+  hooks.playerLogins.forEach((handler) => handler({ player: back }));
+  assert.equal(back.levels.Hitpoints, 99, 'the login restores the stats');
+  assert.equal(back.levels.Prayer, 70);
+  assert.equal(back.attributes[Resurrection.RESURRECTING_ATTRIBUTE], false);
+  assert.equal(back.attributes[Resurrection.RESURRECTED_ATTRIBUTE], Resurrection.today(), 'still used today');
+  // The player logging out inside it: restored by the logout hook, before the save.
+  hooks.logout({ player });
+  assert.equal(player.levels.Hitpoints, 99, 'the logout restores the stats');
+  assert.equal(player.attributes[Resurrection.RESURRECTING_ATTRIBUTE], false);
+  const messages = player.messages.length;
+  for (let tick = 1; tick <= 6; tick++) core.TaskManager.process();
+  assert.equal(player.messages.length, messages, 'the held death, cancelled with the logout, does not restore twice');
+  hooks.leave({ player });
+  hooks.leave({ player: back });
 });
 
 // Recorded (rev 243): "Oh dear, you are dead!" in wave 31, and 1,984 Tokkul with the Elite Karamja Diary, 2 x 31 x 32.

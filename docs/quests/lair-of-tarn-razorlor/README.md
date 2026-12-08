@@ -27,6 +27,12 @@ Newest first. One line each, linked to its issue or PR when there is one.
   - the spear wall takes a tenth of current Hitpoints (Wiki 7-10)
   - the miniquest completes on taking the diary (Wiki: on reading it)
   - the diary's tile is 3184,4634 (Wiki 3179,4634)
+  - the log trap stays off for 99 ticks after its button (Wiki 10-15 seconds)
+- **fixed** Review 2 (8b58169c9c), from unit tests only, not replayed in game:
+  - A spike disarm or a death in a trap left the busy varbit set.
+  - A wall going out didn't crush a player standing in its way.
+  - Every wall in view played its push animation each cycle.
+  - Odovacar's Collect used an invented refusal for ultimate ironmen.
 - **fixed** Review 1 (8b486601f5), from unit tests only, not replayed in game:
   - The diary taken with a full pack completed the miniquest and lost the diary.
   - The wall crushers were always armed.

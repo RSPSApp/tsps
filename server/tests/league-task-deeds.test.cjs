@@ -5651,3 +5651,17 @@ test("Hat stand: a hat falls to the floor and completes Leagues V's Use a Hat St
   assert.ok(f.messages.includes("Oops - it fell off the hatstand!"));
   assert.ok(done(f, "use-a-hat-stand"), f.messages.join("|"));
 });
+
+test("Trailblazer 2020: Take the Advanced Shortcut to the Cosmic Altar through the real Zanaris jutting wall (the deed Trailblazer Reloaded maps by its name)", async (t) => {
+  core.RegionManager.loadMapFiles(2409, 4401);
+  const f = pactsCharacter(t, [2409, 4400, 0], [1, 3]);
+  f.player.setAttribute("league:type", 2);
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevel(core.Skill.AGILITY, 99);
+  skills.setCurrentLevel(core.Skill.AGILITY, 99);
+  f.player.moveTo(new core.Location(2409, 4400, 0));
+  f.player.needsPlacement = false;
+  await send(f, { type: "object_option", id: 17002, x: 2409, y: 4401, action: "Squeeze-past" }, 16);
+  assert.notEqual(f.player.getLocation().getY(), 4400, `the wall was crossed: ${f.messages}`);
+  assert.ok(done(f, "take-the-advanced-shortcut-to-the-cosmic-altar"), `${f.messages}`);
+});

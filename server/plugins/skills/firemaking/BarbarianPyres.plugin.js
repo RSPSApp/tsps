@@ -14,6 +14,11 @@
  * spawn a ferocious barbarian spirit after the pyre begins to float (Wiki: Elite pyre clue and
  * Ferocious barbarian spirit); it expires after roughly 3 minutes.
  * Chewed bones also roll the peaceful spirit's item reward.
+ * After Barbarian Training's firemaking is finished (Otto has been told), chewed bones store
+ * 3× Prayer experience for the next burials. The count follows the logs: 1, 2, 3, 4, then 5,
+ * and it stacks up to 200 (Wiki: Chewed bones). Mangled bones store nothing. Altars do not
+ * spend a charge; burying and the bonecrusher do. Giant bones, bull bones, and Hopespear's
+ * bones never come through that burial.
  */
 
 const PYRE_SITE = 25286;
@@ -55,6 +60,19 @@ const PEACEFUL_SPIRIT_REWARDS = Object.freeze([
   { id: 867, weight: 6, amount: [20, 20] }, // Adamant knives
 ]);
 const PEACEFUL_SPIRIT_REWARD_WEIGHT = PEACEFUL_SPIRIT_REWARDS.reduce((sum, row) => sum + row.weight, 0);
+
+/** Stored 3× burials, keyed by the same log ids as PYRE_LOGS (Wiki: Chewed bones). */
+const BURIAL_CHARGES = "barbarian-pyre:burial-charges";
+const MAX_BURIAL_CHARGES = 200;
+const BURIAL_BONUS_SCALE = 3;
+const BURIAL_BONUS_MESSAGE = "You gain extra prayer experience as the ancestral barbarian spirits watch over you.";
+const BURIAL_CHARGES_BY_LOG = new Map([
+  [1511, 1], [2862, 1],
+  [1521, 2], [1519, 2],
+  [6333, 3], [10810, 3], [1517, 3],
+  [6332, 4], [1515, 4], [32904, 4],
+  [1513, 5], [32907, 5], [19669, 5], [32910, 5],
+]);
 
 /** Wiki Table/Pyre ships: logs -> { craft, firemaking, craftXp, firemakingXp }. */
 const PYRE_LOGS = new Map([
@@ -132,6 +150,34 @@ function rollPeacefulReward(random = Math.random) {
     }
   }
   return { id: 11335, amount: 1 };
+}
+
+function burialCharges(player) {
+  const value = player.getAttribute?.(BURIAL_CHARGES);
+  return Number.isInteger(value) && value > 0 ? value : 0;
+}
+
+function firemakingFinished(player) {
+  const request = { player, complete: false };
+  api.emitCustomEvent("barbarian-training:firemaking-complete", request);
+  return request.complete === true;
+}
+
+/** Chewed bones, after the firemaking lessons, add that log's burial charges up to 200. */
+function addBurialCharges(player, logsId) {
+  const grant = BURIAL_CHARGES_BY_LOG.get(logsId) ?? 0;
+  if (grant <= 0 || !firemakingFinished(player)) return 0;
+  const next = Math.min(MAX_BURIAL_CHARGES, burialCharges(player) + grant);
+  player.setAttribute(BURIAL_CHARGES, next);
+  return next;
+}
+
+/** "barbarian-pyre:burial-bonus": a hand burial or a bonecrusher crush spends one charge for 3× Prayer XP. */
+function burialBonus(request) {
+  if (!request?.player || burialCharges(request.player) <= 0) return;
+  request.player.setAttribute(BURIAL_CHARGES, burialCharges(request.player) - 1);
+  request.scale = BURIAL_BONUS_SCALE;
+  request.player.sendMessage(BURIAL_BONUS_MESSAGE);
 }
 
 function rewardPeacefulSpirit(player, object, random = Math.random) {
@@ -279,7 +325,10 @@ function itemOnPyre(event) {
     player.getSkillManager().addExperiences(core.Skill.FIREMAKING, row.firemakingXp);
     use.object = swap(object, PYRE_LIT);
     player.sendMessage("You light the pyre.");
-    if (use.bonesId === CHEWED_BONES) rewardPeacefulSpirit(player, use.object);
+    if (use.bonesId === CHEWED_BONES) {
+      rewardPeacefulSpirit(player, use.object);
+      addBurialCharges(player, use.logsId);
+    }
     // `barbarian-pyre:lit` { player, logsId } (a league's "Light a Barbarian Pyre Ship").
     api.emitCustomEvent("barbarian-pyre:lit", { player, logsId: use.logsId });
     event.handled = true;
@@ -312,6 +361,8 @@ function attach(registry) {
   registry.onItemOnObject(itemOnSite, { noted: false });
   registry.onItemOnObject(itemOnPyre, { noted: false });
   registry.onPlayerDisconnect(disconnected);
+  registry.persistAttribute(BURIAL_CHARGES, 0);
+  registry.onCustomEvent("barbarian-pyre:burial-bonus", burialBonus);
 }
 
 module.exports = {
@@ -323,5 +374,6 @@ module.exports = {
     PYRE_SITE, PYRE_BOAT, PYRE_BOAT_BONES, PYRE_LIT, PYRE_LOGS,
     PEACEFUL_SPIRIT_REWARDS, PEACEFUL_SPIRIT_REWARD_WEIGHT,
     construct, itemOnSite, itemOnPyre, pyres, isAxe, isBow, rollPeacefulReward, rewardPeacefulSpirit,
+    BURIAL_CHARGES, MAX_BURIAL_CHARGES, BURIAL_CHARGES_BY_LOG, addBurialCharges, burialBonus,
   },
 };

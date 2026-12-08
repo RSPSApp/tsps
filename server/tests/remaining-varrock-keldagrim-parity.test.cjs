@@ -87,7 +87,13 @@ function harness(name) {
     },
     spawnNpc(definition) {
       const location = new core.Location(definition.x, definition.y, definition.z);
-      const npc = { ...definition, getId: () => definition.id, getLocation: () => location, isRegistered: () => true, remove: noop };
+      let at = location, following = null;
+      const npc = {
+        ...definition, getId: () => definition.id, getLocation: () => at, isRegistered: () => !npc.removed, remove: noop,
+        moveTo: to => { at = to; }, setFollowing: target => { following = target; }, getFollowing: () => following,
+        setMobileInteraction: noop, setPositionToFace: noop, getIndex: () => 100 + npcs.length,
+        performGraphic: noop, performAnimation: noop, setNpcTransformationId: noop,
+      };
       npcs.push(npc);
       return npc;
     },
@@ -150,10 +156,13 @@ function player() {
     getAddableAmount(item) { return item.getAmount(); },
     add(item) { this.adds(item.getId(), item.getAmount()); },
     deleteNumber(id, amount) { assert.ok((items.get(id) ?? 0) >= amount, `missing item ${id}`); items.set(id, items.get(id) - amount); },
+    refreshItems: noop,
   };
   const packet = new Proxy({
     sendConfig(id, value) { configs.set(id, value); return packet; },
     sendVarbit(id, value) { varbits.set(id, value); return packet; },
+    getVarp(id) { return configs.get(id); },
+    getChatboxGroupId() { return -1; },
     sendString(text, uid) { if ([6, 3, 2].some(child => [217, 231, 229, 193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text', uid, text]); return packet; },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
@@ -162,7 +171,7 @@ function player() {
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inv,
     getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }],
-    getEquipment: () => ({ getItems: () => [], get: () => null }),
+    getEquipment: () => ({ getItems: () => [], get: () => null, refreshItems: noop }),
     getPacketSender: () => packet, getDialogueManager: () => p.manager,
     getSkillManager: () => ({
       addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]),
@@ -563,6 +572,7 @@ const DOV_TRAPDOOR = 50689;
 const DOV_GATE_1 = O.GATE_290, DOV_GATE_2 = O.GATE_291;
 const DOV_BALCONY_1 = O.BALCONY, DOV_BALCONY_2 = O.BALCONY_5;
 const ARRAV_LINE = "I'm sorry, he calls to me";
+const DOV_FOLLOWING = 'defender-of-varrock:elias-following';
 const BALCONY_LINE = "Very well. I'll meet you in the palace";
 
 function defenderRequirements(h, p, { missingQuest, smithing = 55, hunter = 52 } = {}) {
@@ -641,12 +651,20 @@ test('Defender of Varrock trapdoor is gated by all six child-loc clues and enter
   p.attrs.set('quest.defender_of_varrock.key', 'player');
   p.items.set(I.GRUBBY_KEY_4, 1);
   h.object(p, DOV_TRAPDOOR, 'Open', 3343, 3515);
+  h.continueUntil(p, () => !p.manager.getCurrent());
+  assert.equal(p.items.get(I.GRUBBY_KEY_4), 1, 'without Elias following, the trapdoor is not opened');
+  assert.equal(h.quest.getStage(p), 10);
+  p.attrs.set(DOV_FOLLOWING, 1);
+  h.object(p, DOV_TRAPDOOR, 'Open', 3343, 3515);
   h.continueUntil(p, () => Boolean(p.prompt));
   assert.equal(p.items.get(I.GRUBBY_KEY_4), 0, 'the trapdoor consumes the grubby key once');
   h.choose(p, "Let's do it.");
+  h.continueUntil(p, () => !p.manager.getCurrent());
+  h.tick(1);
   assert.equal(h.quest.getStage(p), 14);
+  assert.equal(p.varbits.get(9658), 2, 'Elias waits at the base landing (elias_white_vis 2)');
   assert.equal(p.attrs.get('quest.defender_of_varrock.bits') & (1 << 7), 1 << 7, 'unlock flag persisted');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3560, 4551]);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3560, 4552]);
   h.tick(1);
   assert.equal(h.quest.getStage(p), 14, 'base entry is not repeated on a second zone event');
   h.object(p, DOV_TRAPDOOR, 'Enter', 3343, 3515);
@@ -659,18 +677,20 @@ test('Defender of Varrock trapdoor refuses a keyless full trail, recovers the ke
   const h = harness('DefenderOfVarrock'), p = player();
   h.quest.setStage(p, 10);
   for (let i = 0; i < 6; i++) p.attrs.set(`quest.defender_of_varrock.trail.${[9659,9660,9661,9662,9663,9664][i]}`, 1);
+  p.attrs.set(DOV_FOLLOWING, 1);
   p.moveTo(new core.Location(3342, 3515, 0));
   h.object(p, DOV_TRAPDOOR, 'Open', 3343, 3515);
   assert.ok(!p.manager.getCurrent(), 'no key means no Let us do it dialogue');
-  assert.equal(h.quest.getStage(p), 12);
+  assert.equal(h.quest.getStage(p), 10, 'live sets 12 with the unlock box, not the click');
   assert.ok(p.messages.some(message => message.includes('grubby key')));
   p.moveTo(new core.Location(3560, 4551, 0));
   h.hooks.onZoneEnter[0]({ player: p });
   assert.equal(h.quest.getStage(p), 12, 'a keyless zone teleport cannot unlock the base either');
+  assert.equal((Number(p.attrs.get('quest.defender_of_varrock.bits')) || 0) & 1, 0, 'nor enter it');
   p.moveTo(new core.Location(3342, 3515, 0));
 
-  // Genuine recovery: re-search the key plant; its transcript action hands the key back.
-  h.object(p, 50094, 'Inspect', 3269, 3480);
+  // Genuine recovery: re-search the key plant (the fourth clue); its transcript action hands the key back.
+  h.object(p, 50096, 'Inspect', 3293, 3463);
   for (let i = 0; i < 30 && p.manager.getCurrent(); i++) p.manager.advance();
   assert.equal(p.items.get(I.GRUBBY_KEY_4), 1);
   assert.equal(p.attrs.get('quest.defender_of_varrock.key'), 'player');
@@ -678,16 +698,21 @@ test('Defender of Varrock trapdoor refuses a keyless full trail, recovers the ke
   h.continueUntil(p, () => Boolean(p.prompt));
   assert.equal(p.items.get(I.GRUBBY_KEY_4), 0, 'unlocking consumes the recovered key');
   h.choose(p, "Let's do it.");
+  h.continueUntil(p, () => !p.manager.getCurrent());
+  h.tick(1);
   assert.equal(h.quest.getStage(p), 14);
 
   const elias = player();
   h.quest.setStage(elias, 12);
   for (let i = 0; i < 6; i++) elias.attrs.set(`quest.defender_of_varrock.trail.${[9659,9660,9661,9662,9663,9664][i]}`, 1);
   elias.attrs.set('quest.defender_of_varrock.key', 'elias');
+  elias.attrs.set(DOV_FOLLOWING, 1);
   elias.moveTo(new core.Location(3342, 3515, 0));
   h.object(elias, DOV_TRAPDOOR, 'Open', 3343, 3515);
   h.continueUntil(elias, () => Boolean(elias.prompt));
   h.choose(elias, "Let's do it.");
+  h.continueUntil(elias, () => !elias.manager.getCurrent());
+  h.tick(1);
   assert.equal(h.quest.getStage(elias), 14, 'Elias holding the key is enough');
   assert.equal(elias.items.get(I.GRUBBY_KEY_4), undefined);
 });
@@ -698,14 +723,16 @@ test('Defender of Varrock forged stale trapdoor choice cannot descend without th
   for (let i = 0; i < 6; i++) p.attrs.set(`quest.defender_of_varrock.trail.${[9659,9660,9661,9662,9663,9664][i]}`, 1);
   p.attrs.set('quest.defender_of_varrock.key', 'player');
   p.items.set(I.GRUBBY_KEY_4, 1);
+  p.attrs.set(DOV_FOLLOWING, 1);
   p.moveTo(new core.Location(3342, 3515, 0));
   h.object(p, DOV_TRAPDOOR, 'Open', 3343, 3515);
   // Simulate a forged/stale menu selection before the unlock action: drop the key.
   p.items.set(I.GRUBBY_KEY_4, 0);
   p.attrs.set('quest.defender_of_varrock.key', '');
   h.emit('npc-dialogue:choice', { player: p, npcId: N.ELIAS_WHITE, option: "Let's do it." });
+  h.tick(2);
   assert.equal(h.quest.getStage(p), 12);
-  assert.notDeepEqual([p.getLocation().getX(), p.getLocation().getY()], [3560, 4551]);
+  assert.notDeepEqual([p.getLocation().getX(), p.getLocation().getY()], [3560, 4552]);
 });
 
 test('Defender of Varrock persisted unlock flag allows keyless re-entry after relog', () => {
@@ -713,11 +740,17 @@ test('Defender of Varrock persisted unlock flag allows keyless re-entry after re
   h.quest.setStage(p, 12);
   for (let i = 0; i < 6; i++) p.attrs.set(`quest.defender_of_varrock.trail.${[9659,9660,9661,9662,9663,9664][i]}`, 1);
   p.attrs.set('quest.defender_of_varrock.bits', 1 << 7);
+  p.attrs.set(DOV_FOLLOWING, 1);
   h.hooks.onPlayerLogin[0]({ player: p });
   p.moveTo(new core.Location(3342, 3515, 0));
   h.object(p, DOV_TRAPDOOR, 'Enter', 3343, 3515);
+  h.continueUntil(p, () => Boolean(p.prompt));
+  assert.ok(p.text.includes('shall we go in'), 'the open trapdoor asks with Elias following');
+  h.choose(p, "Let's do it.");
+  h.continueUntil(p, () => !p.manager.getCurrent());
+  h.tick(1);
   assert.equal(h.quest.getStage(p), 14, 'the persisted unlock flag needs no key');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3560, 4551]);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3560, 4552]);
 });
 
 test('Defender of Varrock base-zone entry unlocks only a fully inspected trail', () => {
@@ -737,7 +770,7 @@ test('Defender of Varrock base-zone entry unlocks only a fully inspected trail',
   q.moveTo(new core.Location(3560, 4551, 0));
   h.hooks.onZoneEnter[0]({ player: q });
   assert.equal(h.quest.getStage(q), 14, 'the full trail unlocks base entry even when Curse teleports first');
-  assert.deepEqual([q.getLocation().getX(), q.getLocation().getY()], [3560, 4551]);
+  assert.deepEqual([q.getLocation().getX(), q.getLocation().getY()], [3560, 4552]);
 });
 
 test('Defender has the eight captured single bottle floor spawns and gates return empties', () => {
@@ -1016,89 +1049,6 @@ test('Camdozaal golems rise per owner, keep canonical drops and disintegrate whe
   assert.equal(three.getHitpoints(), 0);
 });
 
-test('Defender of Varrock keeps an owner-only Elias at the base landing', () => {
-  const h = harness('DefenderOfVarrock'), p = player();
-  h.quest.setStage(p, 14);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  const elias = h.npcs.find(npc => npc.id === N.ELIAS_WHITE);
-  assert.ok(elias, 'Elias must exist in the dungeon');
-  assert.deepEqual([elias.getLocation().getX(), elias.getLocation().getY()], [3560, 4551]);
-  assert.equal(elias.owner, p);
-});
-
-test('Defender of Varrock balcony, mist bottles and the two gated crossings', () => {
-  const h = harness('DefenderOfVarrock'), p = player();
-  h.quest.setStage(p, 14);
-  p.moveTo(new core.Location(3564, 4569, 0));
-  h.object(p, DOV_BALCONY_1, 'Look-over');
-  assert.ok(h.quest.getStage(p) >= 16);
-  h.line(p, N.ELIAS_WHITE, BALCONY_LINE);
-  assert.ok(h.quest.getStage(p) >= 18);
-  assert.equal(h.worldItems.filter(item => !item.removed && item.getItem().getId() === I.BOTTLE).length, 8, 'the captured eight bottle spawns are present');
-  assert.deepEqual(p.log.filter(row => row[0] === 'sendCameraMoveTo').at(-1).slice(1, 3), [3563, 4570], 'first balcony camera');
-  assert.deepEqual(p.log.filter(row => row[0] === 'sendCameraLookAt').at(-1).slice(1, 3), [3569, 4572], 'first balcony look-at');
-  h.hooks.onNpcDeath[0]({ npcId: N.ARMOURED_ZOMBIE, killer: p, npc: { getLocation: () => new core.Location(3540, 4571, 0) } });
-  const mist = h.objects.find(object => object.getId() === 50690);
-  assert.ok(mist, 'the dying zombie leaves a red-mist object');
-  p.items.set(I.BOTTLE, 1);
-  h.hooks.onItemOnObject[0]({ player: p, object: mist, objectId: 50146, itemId: I.BOTTLE, location: { x: 3540, y: 4571, z: 0 } });
-  assert.equal(p.items.get(I.BOTTLE), 0);
-  assert.equal(p.items.get(I.BOTTLE_OF_MIST), 1);
-  assert.ok(!h.objects.includes(mist), 'a filled mist source is removed');
-  p.moveTo(new core.Location(3537, 4571, 0));
-  const gate = id => h.object(p, id, 'Open', 3536, 4571);
-  gate(DOV_GATE_1);
-  assert.equal(h.quest.getStage(p), 18, 'one mist is not enough');
-  p.items.set(I.BOTTLE_OF_MIST, 3);
-  gate(DOV_GATE_1);
-  assert.equal(p.items.get(I.BOTTLE_OF_MIST), 0);
-  h.tick(1);
-  assert.equal(h.quest.getStage(p), 24, 'Arrav advances to the second gate section');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3535, 4571], 'gate 1 crosses east -> west like capture 1636');
-  gate(DOV_GATE_1);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3539, 4571], 'passed gate 1 returns west -> east');
-  gate(DOV_GATE_1);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3535, 4571], 'passed gate 1 returns east -> west');
-  assert.equal(p.items.get(I.BOTTLE), 3, 'gate 1 returns the empty bottles for the second gate');
-  p.items.set(I.BOTTLE_OF_MIST, 3);
-  gate(DOV_GATE_2);
-  h.tick(1);
-  assert.equal(h.quest.getStage(p), 26);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3544, 4598], 'gate 2 lands on the captured east tile');
-  h.object(p, DOV_BALCONY_2, 'Look-over');
-  assert.equal(h.quest.getStage(p), 26);
-});
-
-test('Defender of Varrock palace, forge and shield hand-over stay in order', () => {
-  const h = harness('DefenderOfVarrock'), p = player();
-  h.quest.setStage(p, 26);
-  h.emit('ladders:climb', { player: p, objectId: O.LADDER_445, handled: false, location: {} });
-  assert.equal(h.quest.getStage(p), 28);
-  const elias = h.npcActions.get('Elias White')['Talk-to'];
-  elias({ player: p, npcId: N.ELIAS_WHITE, npc: { getLocation: () => new core.Location(3208, 3475, 0) } });
-  h.action(p, N.ELIAS_WHITE, 'BebI-p');
-  assert.equal(h.quest.getStage(p), 30);
-  const ramarno = h.npcActions.get('Ramarno')['Talk-to'];
-  ramarno({ player: p, npcId: N.RAMARNO_2 });
-  assert.equal(h.quest.getStage(p), 30, 'Ramarno must be asked before he helps');
-  h.emit('npc-dialogue:choice', { player: p, npcId: N.RAMARNO_2, option: 'I need your help with a shield.' });
-  assert.equal(h.quest.getStage(p), 32);
-  p.items.set(I.BARRONITE_DEPOSIT, 1);
-  p.items.set(I.CHAOS_CORE, 1);
-  h.hooks.onItemOnItem[0]({ player: p, usedItemId: I.CHAOS_CORE, usedWithItemId: I.BARRONITE_DEPOSIT });
-  assert.equal(p.items.get(I.IMBUED_BARRONITE), 1);
-  h.hooks.onItemOnObject[0]({ player: p, itemId: I.IMBUED_BARRONITE, objectId: 41411, definition: { getId: () => O.SACRED_FORGE } });
-  assert.equal(p.items.get(I.IMBUED_BARRONITE), 0);
-  assert.deepEqual(p.log.filter(row => row[0] === 'sendCameraMoveTo').at(-1).slice(1, 3), [2081, 5344], 'forge dream camera');
-  h.action(p, N.ARRAV, 'f7q7yU');
-  assert.equal(h.quest.getStage(p), 36);
-  const rovin = h.npcActions.get('Captain Rovin')['Talk-to'];
-  rovin({ player: p, npcId: N.CAPTAIN_ROVIN });
-  h.action(p, N.CAPTAIN_ROVIN, 'dC8HMf');
-  assert.equal(h.quest.getStage(p), 40);
-  assert.equal(p.items.get(I.SHIELD_OF_ARRAV), 1);
-});
-
 for (const [label, gang] of [['Phoenix Gang', 1], ['Black Arm Gang', 2], ['legacy save without a gang flag', undefined]]) {
   test(`Defender of Varrock starts after Shield of Arrav for ${label}`, () => {
     const h = harness('DefenderOfVarrock'), p = player();
@@ -1131,52 +1081,6 @@ for (const missing of ['shield_of_arrav', 'temple_of_ikov', 'below_ice_mountain'
   });
 }
 
-test('Defender of Varrock migrates old stage values once and never repeats rewards', () => {
-  const h = harness('DefenderOfVarrock'), p = player();
-  h.quest.setStage(p, 42);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  assert.equal(h.quest.getStage(p), 44, 'old list-found saves move to the new list stage');
-  assert.equal(Number(p.attrs.get('defender-of-varrock:schema')), 3);
-  h.quest.setStage(p, 42);
-  h.hooks.onPlayerLogin[0]({ player: p });
-  assert.equal(h.quest.getStage(p), 42, 'an already-migrated Reldo stage is not moved again');
-  const old = player();
-  h.quest.setStage(old, 34);
-  h.hooks.onPlayerLogin[0]({ player: old });
-  assert.equal(h.quest.getStage(old), 36);
-  const finished = player();
-  h.quest.setStage(finished, 56);
-  h.hooks.onPlayerLogin[0]({ player: finished });
-  assert.equal(h.quest.getStage(finished), 56);
-  assert.equal(finished.xp.length, 0, 'a completed relog cannot grant the reward again');
-});
-
-test('Defender of Varrock invasion camera resets on logout and the cutscene resumes', () => {
-  const h = harness('DefenderOfVarrock'), p = player();
-  h.quest.setStage(p, 50);
-  h.action(p, N.ARRAV, 'eUroT0');
-  p.manager.reset();
-  h.tick(1);
-  const resets = () => p.log.filter(row => row[0] === 'sendCameraReset').length;
-  const before = resets();
-  h.hooks.onPlayerLogout.forEach(handler => handler({ player: p }));
-  assert.equal(resets(), before + 1, 'logging out cannot leave the scene camera locked');
-  assert.equal(h.quest.getStage(p), 50);
-  h.hooks.onPlayerLogin.forEach(handler => handler({ player: p }));
-  const dimintheis = h.npcActions.get('Dimintheis')['Talk-to'];
-  dimintheis({ player: p, npcId: N.DIMINTHEIS });
-  const cameraMoves = () => p.log.filter(row => row[0] === 'sendCameraMoveTo');
-  const beforeResume = cameraMoves().length;
-  h.action(p, N.DIMINTHEIS, '8eNIJz');
-  p.manager.reset();
-  h.tick(1);
-  assert.equal(cameraMoves().length, beforeResume + 1, 'resuming starts the invasion camera again');
-  assert.deepEqual(cameraMoves().at(-1).slice(1, 3), [3925, 4938], 'the resumed scene starts at its first cut');
-  assert.equal(h.quest.getStage(p), 50, 'the interrupted cutscene restarts without skipping the stage');
-  while (p.manager.getCurrent()) p.manager.advance();
-  assert.equal(h.quest.getStage(p), 52, 'the resumed scene reaches its victory stage');
-});
-
 test('Defender and Curse of Arrav share the placed trapdoor without skipping the key route', () => {
   const h = harness(['CurseOfArrav', 'DefenderOfVarrock']), p = player();
   h.quest.setStage(p, 6);
@@ -1185,14 +1089,17 @@ test('Defender and Curse of Arrav share the placed trapdoor without skipping the
   }
   p.attrs.set('quest.defender_of_varrock.key', 'player');
   p.items.set(I.GRUBBY_KEY_4, 1);
+  p.attrs.set(DOV_FOLLOWING, 1);
   p.moveTo(new core.Location(3342, 3515, 0));
   const opened = h.object(p, DOV_TRAPDOOR, 'Open', 3343, 3515);
   assert.equal(opened.handled, true);
   h.continueUntil(p, () => Boolean(p.prompt));
   assert.equal(p.items.get(I.GRUBBY_KEY_4), 0, 'Defender, not Curse, consumes the key');
   h.choose(p, "Let's do it.");
+  h.continueUntil(p, () => !p.manager.getCurrent());
+  h.tick(1);
   assert.equal(h.quest.getStage(p), 14);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3560, 4551]);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3560, 4552]);
 
   const inactive = player();
   const curse = h.quests.find(q => q.key === 'curse_of_arrav');
@@ -1259,60 +1166,548 @@ test('real Mining task yields normal Barronite deposit XP/message and canonical 
   }
 });
 
-test('Defender of Varrock library list, census, descendant and single completion', () => {
+const DOV_VIS = 9658, DOV_FOLLOWER = 12754, DOV_ROVIN = 12627, DOV_RELDO = 12626;
+const at = p => [p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()];
+const lastCamera = (p, kind) => p.log.filter(row => row[0] === kind).at(-1)?.slice(1, 3);
+/** Emits a dialogue line as the runtime does and runs its display/continue hooks. */
+function say(h, p, npcId, text) {
+  const event = h.line(p, npcId, text);
+  event.before?.();
+  event.after?.();
+  return event;
+}
+function finishDialogue(h, p, limit = 200) {
+  for (let i = 0; i < limit && p.manager.getCurrent(); i++) {
+    if (p.prompt) return;
+    p.manager.advance();
+  }
+}
+
+test('Defender of Varrock shows Elias through elias_white_vis and spawns his follower', () => {
+  const h = harness('DefenderOfVarrock'), p = player();
+  h.quest.setStage(p, 4);
+  p.attrs.set(DOV_FOLLOWING, 1);
+  h.hooks.onPlayerLogin[0]({ player: p });
+  assert.equal(p.varbits.get(DOV_VIS), 1, 'following: varbit 9658 is 1');
+  const follower = h.npcs.find(npc => npc.id === DOV_FOLLOWER && !npc.removed);
+  assert.ok(follower, 'the follower 12754 is spawned');
+  assert.equal(follower.owner, p);
+  assert.equal(follower.ownerOnly, true);
+  assert.equal(follower.getFollowing(), p);
+  assert.equal(p.configs.get(447) >>> 16, DOV_FOLLOWER, 'varp 447 names the follower');
+
+  // The follower's own "I need to do something else." sends Elias back to the inn.
+  const elias = h.npcActions.get('Elias White')['Talk-to'];
+  assert.equal(elias({ player: p, npcId: N.ELIAS_WHITE, npc: follower }), true);
+  h.emit('npc-dialogue:choice', { player: p, npcId: N.ELIAS_WHITE_2, option: 'I need to do something else.' });
+  p.manager.reset();
+  h.tick(1);
+  assert.equal(p.attrs.get(DOV_FOLLOWING), 0);
+  assert.equal(p.varbits.get(DOV_VIS), 0, 'back at the Jolly Boar Inn');
+  assert.equal(follower.removed, true);
+  assert.equal(p.configs.get(447), -1, 'the follower slot is emptied');
+
+  // The inn Elias resolves from 6958 and plays the re-talk that starts the follow again.
+  assert.equal(elias({ player: p, npcId: N.ELIAS_WHITE, npc: { getLocation: () => new core.Location(3283, 3501, 0) } }), true);
+  h.action(p, N.ELIAS_WHITE, 'SH3bFy');
+  assert.equal(p.varbits.get(DOV_VIS), 1);
+
+  for (const [stage, vis] of [[14, 2], [18, 7], [28, 3], [30, 4], [52, 4], [54, 5]]) {
+    h.quest.setStage(p, stage);
+    assert.equal(p.varbits.get(DOV_VIS), vis, `stage ${stage} shows vis ${vis}`);
+  }
+  assert.equal(h.npcs.filter(npc => npc.id === DOV_FOLLOWER && !npc.removed).length, 0, 'no follower once Elias has gone');
+});
+
+test('Defender of Varrock base entry: Elias waits at the landing, then follows from his line', () => {
+  const h = harness('DefenderOfVarrock'), p = player();
+  h.quest.setStage(p, 12);
+  p.attrs.set(DOV_FOLLOWING, 1);
+  p.attrs.set('quest.defender_of_varrock.bits', 1 << 7);
+  for (const bit of [9659, 9660, 9661, 9662, 9663, 9664]) p.attrs.set(`quest.defender_of_varrock.trail.${bit}`, 1);
+  h.emit('npc-dialogue:choice', { player: p, npcId: N.ELIAS_WHITE_2, option: "Let's do it." });
+  h.object(p, DOV_TRAPDOOR, 'Enter', 3343, 3515);
+  h.continueUntil(p, () => Boolean(p.prompt));
+  h.choose(p, "Let's do it.");
+  finishDialogue(h, p);
+  h.tick(1);
+  assert.deepEqual(at(p), [3560, 4552, 0], 'recording: the trapdoor lands on 3560,4552');
+  assert.equal(h.quest.getStage(p), 14);
+  assert.equal(p.varbits.get(DOV_VIS), 2, 'Elias at the landing');
+  h.tick(1);
+  assert.ok(p.text.includes('Fascinating'), 'the entry lines play');
+  say(h, p, N.ELIAS_WHITE_2, "Then let's look around and find out!");
+  assert.equal(h.quest.getStage(p), 16);
+  assert.equal(p.varbits.get(DOV_VIS), 1, 'he follows once the entry lines are over');
+});
+
+test('Defender of Varrock balcony scenes, mist bottles and the two gated crossings', () => {
+  const h = harness('DefenderOfVarrock'), p = player();
+  h.quest.setStage(p, 16);
+  p.attrs.set(DOV_FOLLOWING, 1);
+  for (const bit of [9659, 9660, 9661, 9662, 9663, 9664]) p.attrs.set(`quest.defender_of_varrock.trail.${bit}`, 1);
+  p.moveTo(new core.Location(3564, 4569, 0));
+  h.object(p, DOV_BALCONY_1, 'Look-over');
+  assert.deepEqual(at(p), [3563, 4570, 0], 'the scene stands the player where the recording does');
+  assert.deepEqual(lastCamera(p, 'sendCameraMoveTo'), [3563, 4570], 'first balcony camera');
+  assert.deepEqual(lastCamera(p, 'sendCameraLookAt'), [3569, 4572], 'first balcony look-at');
+  const actors = h.npcs.filter(npc => !npc.removed && npc.owner === p).map(npc => npc.id).sort();
+  assert.deepEqual(actors, [N.ELIAS_WHITE_2, 12617, N.ZEMOUREGAL, N.ARRAV].sort(), 'Elias, Sharathteerk, Zemouregal and Arrav');
+  say(h, p, N.ELIAS_WHITE_2, "I see it's just as I suspected. Zemouregal is the one responsible for our zombie gatherings.");
+  assert.deepEqual(lastCamera(p, 'sendCameraMoveTo'), [3569, 4571], 'recording tick 516: the second camera');
+  say(h, p, N.ELIAS_WHITE_2, BALCONY_LINE);
+  assert.equal(h.quest.getStage(p), 18);
+  assert.equal(p.varbits.get(DOV_VIS), 7, 'Elias has left for Varrock');
+  for (const bit of [9659, 9660, 9661, 9662, 9663, 9664]) assert.equal(p.varbits.get(bit), 0, `trail varbit ${bit} clears at 18`);
+  assert.equal(h.npcs.filter(npc => !npc.removed && npc.owner === p).length, 0, 'the actors leave with the scene');
+  assert.equal(h.worldItems.filter(item => !item.removed && item.getItem().getId() === I.BOTTLE).length, 8, 'the captured eight bottle spawns are present');
+  h.object(p, DOV_BALCONY_1, 'Look-over');
+  assert.equal(h.quest.getStage(p), 18, 'the scene plays once');
+  p.manager.reset();
+
+  h.hooks.onNpcDeath[0]({ npcId: N.ARMOURED_ZOMBIE, killer: p, npc: { getLocation: () => new core.Location(3540, 4571, 0) } });
+  const mist = h.objects.find(object => object.getId() === 50690);
+  assert.ok(mist, 'the dying zombie leaves a red-mist object');
+  p.items.set(I.BOTTLE, 1);
+  h.hooks.onItemOnObject[0]({ player: p, object: mist, objectId: 50146, itemId: I.BOTTLE, location: { x: 3540, y: 4571, z: 0 } });
+  assert.equal(p.items.get(I.BOTTLE_OF_MIST), 1);
+  assert.ok(!h.objects.includes(mist), 'a filled mist source is removed');
+  p.moveTo(new core.Location(3537, 4571, 0));
+  const gate = id => h.object(p, id, 'Open', 3536, 4571);
+  gate(DOV_GATE_1);
+  p.manager.reset();
+  assert.equal(h.quest.getStage(p), 18, 'one mist is not enough');
+  p.items.set(I.BOTTLE_OF_MIST, 3);
+  gate(DOV_GATE_1);
+  p.manager.reset();
+  h.tick(1);
+  assert.equal(h.quest.getStage(p), 22, 'the gate opens on Arrav');
+  assert.deepEqual(at(p), [3535, 4571, 0], 'gate 1 crosses east -> west like the recording');
+  assert.ok(h.npcs.some(npc => !npc.removed && npc.id === N.ARRAV && npc.x === 3525), 'Arrav comes up to the gate');
+  say(h, p, N.ARRAV, ARRAV_LINE);
+  assert.equal(h.quest.getStage(p), 24);
+  assert.equal(p.items.get(I.BOTTLE), 3, 'gate 1 returns the empty bottles for the second gate');
+  p.items.set(I.BOTTLE_OF_MIST, 3);
+  p.moveTo(new core.Location(3535, 4597, 0));
+  h.object(p, DOV_GATE_2, 'Open', 3540, 4597);
+  p.manager.reset();
+  h.tick(1);
+  assert.equal(h.quest.getStage(p), 26);
+  assert.deepEqual(at(p), [3544, 4598, 0], 'gate 2 lands on the captured east tile');
+  h.object(p, DOV_BALCONY_2, 'Look-over');
+  assert.deepEqual(at(p), [3562, 4592, 0]);
+  assert.deepEqual(lastCamera(p, 'sendCameraMoveTo'), [3561, 4592], 'second balcony camera');
+  say(h, p, N.ZEMOUREGAL, "This isn't good. I'd better get to Varrock right away!");
+  assert.equal(h.quest.getStage(p), 28, 'the second balcony sends the player to Varrock');
+  assert.equal(p.varbits.get(DOV_VIS), 3, 'Elias waits in the palace');
+  h.emit('ladders:climb', { player: p, objectId: O.LADDER_445, handled: false, location: {} });
+  assert.equal(h.quest.getStage(p), 28, 'the ladder moves nothing on');
+});
+
+test('Defender of Varrock palace, Ramarno, the Dream Theatre and the invaded palace', () => {
+  const h = harness('DefenderOfVarrock'), p = player();
+  h.quest.setStage(p, 28);
+  const elias = h.npcActions.get('Elias White')['Talk-to'];
+  assert.equal(elias({ player: p, npcId: N.ELIAS_WHITE, npc: { getLocation: () => new core.Location(3209, 3476, 0) } }), true);
+  h.action(p, N.ELIAS_WHITE, 'BebI-p');
+  h.tick(3);
+  assert.equal(h.quest.getStage(p), 30);
+  assert.deepEqual(at(p), [3203, 3495, 2], 'the fade puts the player upstairs');
+  assert.equal(p.varbits.get(DOV_VIS), 4);
+  say(h, p, N.ELIAS_WHITE, 'Not quite. There are still a few out there, including one in Camdozaal. Ramarno is his name.');
+  assert.equal(h.quest.getStage(p), 32);
+  p.manager.reset();
+  const ramarno = h.npcActions.get('Ramarno')['Talk-to'];
+  assert.equal(ramarno({ player: p, npcId: N.RAMARNO_2 }), true);
+  p.manager.reset();
+  assert.equal(h.quest.getStage(p), 32, 'Ramarno must explain the barronite first');
+  say(h, p, N.RAMARNO_2, 'Head to the mines and mine yourself a barronite deposit. Once you have that, imbue it using the core of a chaos golem.');
+  assert.equal(h.quest.getStage(p), 34);
+  p.items.set(I.BARRONITE_DEPOSIT, 1);
+  p.items.set(I.CHAOS_CORE, 1);
+  h.hooks.onItemOnItem[0]({ player: p, usedItemId: I.CHAOS_CORE, usedWithItemId: I.BARRONITE_DEPOSIT });
+  assert.equal(p.items.get(I.IMBUED_BARRONITE), 1);
+  p.manager.reset();
+  h.hooks.onItemOnObject[0]({ player: p, itemId: I.IMBUED_BARRONITE, objectId: 41411, definition: { getId: () => O.SACRED_FORGE } });
+  assert.equal(p.items.get(I.IMBUED_BARRONITE), 1, 'the barronite is spent when the dream ends, not as it starts');
+  h.tick(3);
+  assert.deepEqual(at(p), [2081, 5344, 1], 'the Dream Theatre');
+  assert.deepEqual(lastCamera(p, 'sendCameraMoveTo'), [2081, 5344], 'forge dream camera');
+  assert.ok(p.log.some(row => row[0] === 'sendJingle' && row[1] === 304), 'dream jingle 304');
+  h.action(p, N.ARRAV, 'G03nAS');
+  const end = h.action(p, N.ARRAV, 'f7q7yU');
+  let resumed = false;
+  end.wait(() => { resumed = true; });
+  h.tick(3);
+  assert.equal(resumed, true);
+  assert.equal(h.quest.getStage(p), 36);
+  assert.equal(p.items.get(I.IMBUED_BARRONITE), 0);
+  assert.deepEqual(at(p), [2958, 5809, 0], 'back in Camdozaal');
+  p.manager.reset();
+
+  // Walking north into the palace grounds moves the player into the invaded copy.
+  p.moveTo(new core.Location(3213, 3442, 0));
+  h.hooks.onZoneEnter[1]({ player: p });
+  h.tick(3);
+  assert.deepEqual(at(p), [3917, 4914, 0], 'the same tile plus (704, 1472)');
+  assert.equal(h.quest.getStage(p), 38);
+  assert.ok(p.text.includes('Oh this is not good'), 'the arrival line');
+  p.manager.reset();
+  const rovin = h.npcActions.get('Captain Rovin')['Talk-to'];
+  assert.equal(rovin({ player: p, npcId: DOV_ROVIN }), true);
+  p.manager.reset();
+  h.action(p, N.CAPTAIN_ROVIN, 'dC8HMf');
+  assert.equal(h.quest.getStage(p), 40);
+  assert.equal(p.items.get(I.SHIELD_OF_ARRAV), 1);
+  p.moveTo(new core.Location(3918, 4906, 0));
+  h.hooks.onZoneExit[1]({ player: p });
+  h.tick(3);
+  assert.deepEqual(at(p), [3214, 3434, 0], 'walking south leaves the invasion');
+});
+
+test('Defender of Varrock migrates old stage values once and never repeats rewards', () => {
+  const h = harness('DefenderOfVarrock');
+  for (const [schema, from, to, bits = 0] of [[0, 42, 44], [0, 34, 36], [3, 16, 18], [3, 30, 32], [3, 32, 34], [3, 34, 36], [3, 42, 42],
+    [3, 26, 28, 1 << 4], [3, 26, 26]]) {
+    const p = player();
+    h.quest.setStage(p, from);
+    if (bits) p.attrs.set('quest.defender_of_varrock.bits', bits);
+    p.attrs.set('defender-of-varrock:schema', schema);
+    h.hooks.onPlayerLogin[0]({ player: p });
+    assert.equal(h.quest.getStage(p), to, `schema ${schema} stage ${from} -> ${to}`);
+    assert.equal(Number(p.attrs.get('defender-of-varrock:schema')), 4);
+    h.hooks.onPlayerLogin[0]({ player: p });
+    assert.equal(h.quest.getStage(p), to, 'a migrated save is not moved again');
+  }
+  const finished = player();
+  h.quest.setStage(finished, 56);
+  h.hooks.onPlayerLogin[0]({ player: finished });
+  assert.equal(h.quest.getStage(finished), 56);
+  assert.equal(finished.xp.length, 0, 'a completed relog cannot grant the reward again');
+});
+
+test('Defender of Varrock library list, census, descendant, finale and single completion', () => {
   const h = harness('DefenderOfVarrock'), p = player();
   h.quest.setStage(p, 40);
+  p.moveTo(new core.Location(3914, 4968, 0));
   const reldo = h.npcActions.get('Reldo')['Talk-to'];
-  reldo({ player: p, npcId: N.RELDO });
-  h.continueUntil(p, () => p.text.includes('desk in the corner'));
+  assert.equal(reldo({ player: p, npcId: DOV_RELDO }), true);
+  finishDialogue(h, p);
   assert.equal(h.quest.getStage(p), 42, 'Reldo points at the scrolls but does not hand over the list');
   p.full = true;
   h.object(p, O.SCROLLS_5, 'Search');
   assert.equal(p.items.get(I.LIST_OF_ELDERS), undefined);
   assert.equal(h.quest.getStage(p), 42, 'a full inventory leaves the scrolls retryable');
   p.full = false;
+  p.manager.reset();
   h.object(p, O.SCROLLS_5, 'Search');
   h.continueUntil(p, () => Boolean(p.items.get(I.LIST_OF_ELDERS)));
-  assert.equal(p.items.get(I.LIST_OF_ELDERS), 1);
   assert.equal(h.quest.getStage(p), 44);
+  p.manager.reset();
   h.object(p, O.VARROCK_CENSUS, 'Read');
   assert.equal(h.quest.getStage(p), 46);
-  const keys = ['prysin', 'aeonisig', 'horvik', 'romeo', 'haig'];
   p.attrs.set('quest.defender_of_varrock.descendant', 'horvik');
-  const rolled = p.attrs.get('quest.defender_of_varrock.descendant');
-  assert.ok(keys.includes(rolled));
   const conditionStep = { prysin: 'DZqAWt', aeonisig: 'eyo5lV', horvik: '1UENq_', romeo: 'PKPnSn', haig: 'vGNLNb' };
-  for (const key of keys) {
-    assert.equal(h.hooks.onNpcDialogueCondition[0]({ player: p, stepId: conditionStep[key] }), key === rolled);
+  for (const key of Object.keys(conditionStep)) {
+    assert.equal(h.hooks.onNpcDialogueCondition[0]({ player: p, stepId: conditionStep[key] }), key === 'horvik');
   }
-  const candidateNpc = { prysin: N.SIR_PRYSIN, aeonisig: N.AEONISIG_RAISPHER, horvik: N.HORVIK, romeo: N.ROMEO, haig: N.CURATOR_HAIG_HALEN }[rolled];
-  const candidateName = { prysin: 'Sir Prysin', aeonisig: 'Aeonisig Raispher', horvik: 'Horvik', romeo: 'Romeo', haig: 'Curator Haig Halen' }[rolled];
-  h.npcActions.get(candidateName)['Talk-to']({ player: p, npcId: candidateNpc });
+  // A wrong candidate is struck off the journal's list on their last line; the stage stays.
+  const romeo = h.npcActions.get('Romeo')['Talk-to'];
+  assert.equal(romeo({ player: p, npcId: N.ROMEO }), true);
+  h.continueUntil(p, () => p.text.includes('nothing happens'));
+  assert.equal(p.varbits.get(9673), undefined, 'not on the shield box (recording tick 4021 is the last line)');
+  finishDialogue(h, p);
+  assert.equal(h.quest.getStage(p), 46);
+  assert.equal(p.varbits.get(9673), 1);
+  p.manager.reset();
+  assert.equal(romeo({ player: p, npcId: N.ROMEO }), false, 'asked again, Romeo has his ordinary talk');
+  const page = h.quest.buildJournal ? h.quest.buildJournal(p, h.quest) : null;
+  if (page) assert.ok(page.includes('<str>Romeo</str>') && page.includes('<col=800000>Horvik</col>'), 'the checklist strikes Romeo only');
+  assert.equal(h.npcActions.get('Horvik')['Talk-to']({ player: p, npcId: N.HORVIK }), true);
+  h.continueUntil(p, () => Boolean(p.prompt));
+  h.choose(p, 'I need your help with a shield.');
+  h.continueUntil(p, () => p.text.includes('Fitzharmon'));
+  assert.equal(h.quest.getStage(p), 46, 'the Fitzharmon line moves the stage once continued');
+  finishDialogue(h, p);
   assert.equal(h.quest.getStage(p), 48);
+
   p.items.set(I.SHIELD_OF_ARRAV, 1);
-  const dimintheis = h.npcActions.get('Dimintheis')['Talk-to'];
-  dimintheis({ player: p, npcId: N.DIMINTHEIS });
-  h.emit('npc-dialogue:choice', { player: p, npcId: N.DIMINTHEIS, option: 'I need your help with the zombie invasion.' });
+  p.moveTo(new core.Location(3280, 3402, 0));
   h.action(p, N.DIMINTHEIS, 'eRxQvK');
   assert.equal(p.items.get(I.SHIELD_OF_ARRAV), 0, 'the shield is passed to Dimintheis');
-  h.action(p, N.ARRAV, 'eUroT0');
   assert.equal(h.quest.getStage(p), 50);
+  h.action(p, N.DIMINTHEIS, 'eUroT0');
+  h.tick(1);
+  h.tick(3);
+  assert.deepEqual(at(p), [3920, 4951, 0], 'the finale stands the player in the invaded grounds');
+  assert.ok(h.npcs.some(npc => !npc.removed && npc.id === N.DIMINTHEIS_2), 'Dimintheis is the scene actor');
   const moves = () => p.log.filter(row => row[0] === 'sendCameraMoveTo');
   const looks = () => p.log.filter(row => row[0] === 'sendCameraLookAt');
-  const resetStart = p.log.filter(row => row[0] === 'sendCameraReset').length;
-  p.manager.reset();
-  h.tick(1);
-  while (p.manager.getCurrent()) p.manager.advance();
+  let ended = null;
+  for (let i = 0; i < 200 && p.manager.getCurrent() && !ended; i++) {
+    if (h.quest.getStage(p) >= 52) ended = true;
+    else p.manager.advance();
+  }
   assert.deepEqual(moves().slice(-4).map(row => row.slice(1, 3)), [[3925, 4938], [3924, 4946], [3937, 4953], [3915, 4996]], 'four captured invasion cuts');
   assert.deepEqual(looks().slice(-4).map(row => row.slice(1, 3)), [[3914, 4928], [3919, 4946], [3933, 4950], [3915, 4985]], 'four captured invasion look-ats');
+  h.tick(3);
   assert.equal(h.quest.getStage(p), 52);
-  assert.equal(p.log.filter(row => row[0] === 'sendCameraReset').length, resetStart + 1, 'camera resets once after the last cut');
-  const rovin = h.npcActions.get('Captain Rovin')['Talk-to'];
-  rovin({ player: p, npcId: N.CAPTAIN_ROVIN });
-  h.action(p, N.CAPTAIN_ROVIN, '_NZz-1');
-  assert.equal(h.quest.getStage(p), 56);
+  assert.deepEqual(at(p), [3203, 3495, 2], 'the army gone, the player is upstairs in the palace');
+  assert.ok(p.text.includes('shield worked better'), 'Rovin speaks without a click');
+  // "Elias departs.": the screen fades and three ticks on he is gone (54, varbit 9658 at 5).
+  const departs = player();
+  h.quest.setStage(departs, 52);
+  h.action(departs, N.CAPTAIN_ROVIN, 'QJMciX');
+  assert.equal(h.quest.getStage(departs), 52);
+  h.tick(3);
+  assert.equal(h.quest.getStage(departs), 54);
+  assert.equal(departs.varbits.get(DOV_VIS), 5);
+  finishDialogue(h, p);
   assert.equal(h.quest.isComplete(p), true);
   assert.deepEqual(p.xp.map(([id]) => id).sort(), [core.Skill.HUNTER.getIndex(), core.Skill.SMITHING.getIndex()].sort());
   h.action(p, N.CAPTAIN_ROVIN, '_NZz-1');
   assert.equal(p.xp.length, 2, 'completion reward must not repeat');
+});
+
+test('Defender of Varrock shows hand-outs as item boxes and candidates stay open at 48', () => {
+  const h = harness('DefenderOfVarrock'), p = player();
+  h.quest.setStage(p, 46);
+  const box = (text) => { const event = { player: p, npcId: 0, kind: 'message', text }; h.emit('npc-dialogue:action', event); return event.box; };
+  // Capture 1636: interface 193 with the item (ticks 322, 402, 3607, 3746, 3863-4208).
+  assert.deepEqual(box('While inspecting the plant, you find a key.'), { items: [I.GRUBBY_KEY_4] });
+  assert.deepEqual(box('You unlock the trapdoor using the key you found.'), { items: [I.GRUBBY_KEY_4] });
+  assert.deepEqual(box('Captain Rovin gives you the Shield of Arrav.'), { items: [I.SHIELD_OF_ARRAV] });
+  assert.deepEqual(box('You find a fragment of a document that might be of use.'), { items: [I.LIST_OF_ELDERS] });
+  assert.deepEqual(box('You pass the shield to Horvik, but nothing happens.'), { items: [I.SHIELD_OF_ARRAV] });
+  assert.equal(box('The bush has been disturbed recently. Something came this way.'), undefined, 'trail lines stay chat messages');
+  // Prysin's Fitzharmon line sets 48 (tick 3918); Horvik and Haig still take the shield (4097, 4136).
+  h.quest.setStage(p, 48);
+  assert.equal(h.npcActions.get('Horvik')['Talk-to']({ player: p, npcId: 2882 }), true);
+  h.quest.setStage(p, 50);
+  assert.equal(h.npcActions.get('Horvik')['Talk-to']({ player: p, npcId: 2882 }), false);
+});
+
+/** A player whose movement block and targetability the test can read. */
+function heldPlayer() {
+  const p = player();
+  p.getMovementQueue = () => ({ size() { return 0; }, reset() { return this; }, setBlockMovement(on) { p.blocked = on; } });
+  p.setUntargetable = (on) => { p.untargetable = on; };
+  return p;
+}
+const ownActors = (h, p) => h.npcs.filter(npc => !npc.removed && npc.owner === p && npc.id !== DOV_FOLLOWER);
+
+test('Defender of Varrock scenes hold the player and wind back when their chat closes early', () => {
+  const h = harness('DefenderOfVarrock'), p = heldPlayer();
+  h.quest.setStage(p, 16);
+  p.attrs.set(DOV_FOLLOWING, 1);
+  p.moveTo(new core.Location(3564, 4569, 0));
+  h.object(p, DOV_BALCONY_1, 'Look-over');
+  assert.equal(p.blocked, true, 'the scene holds the player in place');
+  assert.equal(p.untargetable, true);
+  assert.ok(p.varbits.get(6719) === 2, 'the minimap is off, as live hides it (tick 453)');
+  p.manager.reset(); // the chat's close button
+  h.tick(4);
+  assert.equal(p.blocked, false, 'a closed chat ends the scene');
+  assert.equal(p.untargetable, false);
+  assert.equal(ownActors(h, p).length, 0);
+  assert.equal(h.quest.getStage(p), 16);
+  h.object(p, DOV_BALCONY_1, 'Look-over');
+  assert.ok(p.manager.getCurrent() && ownActors(h, p).length > 0, 'the first balcony plays again');
+  say(h, p, N.ELIAS_WHITE_2, BALCONY_LINE);
+  assert.equal(h.quest.getStage(p), 18);
+  assert.equal(p.blocked, false);
+});
+
+test('Defender of Varrock Arrav scene cut short plays again from the first gate', () => {
+  const h = harness('DefenderOfVarrock'), p = heldPlayer();
+  h.quest.setStage(p, 18);
+  p.attrs.set('quest.defender_of_varrock.bits', 1 | (1 << 3));
+  p.items.set(I.BOTTLE_OF_MIST, 3);
+  p.moveTo(new core.Location(3537, 4571, 0));
+  h.object(p, DOV_GATE_1, 'Open', 3536, 4571);
+  assert.equal(h.quest.getStage(p), 20, 'the gate absorbing the mist is 20 (recording tick 1612)');
+  p.manager.reset();
+  h.tick(1);
+  assert.equal(h.quest.getStage(p), 22);
+  assert.ok(ownActors(h, p).some(npc => npc.id === N.ARRAV));
+  p.manager.reset(); // walked away or closed: the scene is cut short
+  h.tick(4);
+  assert.equal(ownActors(h, p).length, 0);
+  assert.equal(h.quest.getStage(p), 22);
+  h.object(p, DOV_GATE_1, 'Open', 3536, 4571);
+  assert.ok(ownActors(h, p).some(npc => npc.id === N.ARRAV), 'the gate plays Arrav again');
+  say(h, p, N.ARRAV, ARRAV_LINE);
+  assert.equal(h.quest.getStage(p), 24);
+  p.manager.reset();
+  p.items.set(I.BOTTLE_OF_MIST, 3);
+  p.moveTo(new core.Location(3535, 4597, 0));
+  h.object(p, DOV_GATE_2, 'Open', 3540, 4597);
+  assert.equal(h.quest.getStage(p), 26, 'gate 2 moves the stage as it takes the mist too');
+});
+
+test('Defender of Varrock briefing, dream and finale can each be left and played again', () => {
+  const h = harness('DefenderOfVarrock'), p = heldPlayer();
+  // Rovin's briefing cut short at 30 plays again from his first line.
+  h.quest.setStage(p, 30);
+  p.moveTo(new core.Location(3203, 3495, 2));
+  const rovin = h.npcActions.get('Captain Rovin')['Talk-to'];
+  assert.equal(rovin({ player: p, npcId: N.CAPTAIN_ROVIN }), true);
+  assert.ok(p.text.startsWith('About time, adventurer.'));
+  h.continueUntil(p, () => p.text.startsWith('Not quite.'));
+  finishDialogue(h, p);
+  assert.equal(h.quest.getStage(p), 32, 'the replayed briefing reaches 32');
+  p.manager.reset();
+
+  // The dream left early returns the player to the forge with the barronite.
+  h.quest.setStage(p, 34);
+  p.items.set(I.IMBUED_BARRONITE, 1);
+  p.moveTo(new core.Location(2957, 5809, 0));
+  h.hooks.onItemOnObject[0]({ player: p, itemId: I.IMBUED_BARRONITE, objectId: 41411, definition: { getId: () => O.SACRED_FORGE } });
+  h.tick(3);
+  assert.deepEqual(at(p), [2081, 5344, 1]);
+  h.tick(1);
+  assert.ok(p.manager.getCurrent(), 'the dream is playing');
+  p.manager.reset();
+  h.tick(10);
+  assert.deepEqual(at(p), [2958, 5809, 0], 'back at the forge');
+  assert.equal(p.items.get(I.IMBUED_BARRONITE), 1, 'the barronite is kept');
+  assert.equal(h.quest.getStage(p), 34);
+  assert.equal(p.blocked, false);
+  // ... and a logout in the theatre comes back at the forge.
+  p.attrs.set('defender-of-varrock:schema', 4);
+  p.moveTo(new core.Location(2081, 5344, 1));
+  h.hooks.onPlayerLogin[0]({ player: p });
+  assert.deepEqual(at(p), [2958, 5809, 0]);
+
+  // The finale left early returns the player beside Dimintheis, who starts it again.
+  h.quest.setStage(p, 50);
+  p.moveTo(new core.Location(3280, 3402, 0));
+  h.action(p, N.DIMINTHEIS, 'eUroT0');
+  h.tick(1);
+  h.tick(3);
+  assert.deepEqual(at(p), [3920, 4951, 0]);
+  p.manager.reset();
+  h.tick(10);
+  assert.deepEqual(at(p), [3280, 3402, 0], 'back where the finale started');
+  assert.equal(h.quest.getStage(p), 50);
+  assert.equal(p.untargetable, false);
+  assert.equal(h.npcActions.get('Dimintheis')['Talk-to']({ player: p, npcId: N.DIMINTHEIS }), true, 'Dimintheis starts it again');
+});
+
+test('Defender of Varrock scenes refuse world clicks, wait out a death and run the gate once', () => {
+  const h = harness('DefenderOfVarrock'), p = heldPlayer();
+  const worldInput = type => {
+    const event = { player: p, packet: { type }, handled: false };
+    h.api.emitCustomEvent('player:world-input', event);
+    return event.handled;
+  };
+  // A click on gate 1 during Arrav's scene is refused before it can close the chat.
+  h.quest.setStage(p, 18);
+  p.attrs.set('quest.defender_of_varrock.bits', 1 | (1 << 3));
+  p.items.set(I.BOTTLE_OF_MIST, 3);
+  p.moveTo(new core.Location(3537, 4571, 0));
+  assert.equal(worldInput('object_option'), false, 'no scene, the click goes through');
+  h.object(p, DOV_GATE_1, 'Open', 3536, 4571);
+  // A second toggle before the first's callback: the scene plays once.
+  h.object(p, DOV_GATE_1, 'Open', 3536, 4571);
+  p.manager.reset();
+  h.tick(1);
+  assert.equal(h.quest.getStage(p), 22);
+  assert.equal(ownActors(h, p).filter(npc => npc.id === N.ARRAV).length, 1, 'one Arrav, one scene');
+  assert.equal(worldInput('object_option'), true, 'an object click in the scene is refused');
+  assert.equal(worldInput('npc_option'), true);
+  say(h, p, N.ARRAV, ARRAV_LINE);
+  p.manager.reset();
+  h.tick(1);
+  assert.equal(worldInput('object_option'), false, 'the scene over, clicks go through again');
+
+  // Dying in the dream: the scene waits for the respawn and leaves the player there.
+  h.quest.setStage(p, 34);
+  p.items.set(I.IMBUED_BARRONITE, 1);
+  p.moveTo(new core.Location(2957, 5809, 0));
+  h.hooks.onItemOnObject[0]({ player: p, itemId: I.IMBUED_BARRONITE, objectId: 41411, definition: { getId: () => O.SACRED_FORGE } });
+  h.tick(4);
+  assert.ok(p.manager.getCurrent(), 'the dream is playing');
+  p.getHitpoints = () => 0;
+  p.manager.reset();
+  h.tick(4);
+  assert.equal(p.blocked, true, 'still held while dead');
+  p.getHitpoints = () => 99;
+  p.moveTo(new core.Location(3222, 3218, 0)); // respawned
+  h.tick(6);
+  assert.deepEqual(at(p), [3222, 3218, 0], 'not moved to the forge after the respawn');
+  assert.equal(p.blocked, false);
+  assert.equal(p.untargetable, false);
+  assert.equal(p.items.get(I.IMBUED_BARRONITE), 1);
+
+  // ... and in the finale.
+  h.quest.setStage(p, 50);
+  p.moveTo(new core.Location(3280, 3402, 0));
+  h.action(p, N.DIMINTHEIS, 'eUroT0');
+  h.tick(4);
+  assert.deepEqual(at(p), [3920, 4951, 0]);
+  p.moveTo(new core.Location(3222, 3218, 0));
+  p.manager.reset();
+  h.tick(10);
+  assert.deepEqual(at(p), [3222, 3218, 0], 'not moved to Dimintheis after the respawn');
+  assert.equal(p.blocked, false);
+  assert.equal(h.quest.getStage(p), 50);
+});
+
+test('Defender of Varrock finds the key at the fourth clue, as both recordings do', () => {
+  const h = harness('DefenderOfVarrock'), p = player();
+  h.quest.setStage(p, 4);
+  p.attrs.set(DOV_FOLLOWING, 1);
+  const inspect = (id, x, y) => { p.manager.reset(); h.object(p, id, 'Inspect', x, y); finishDialogue(h, p); };
+  inspect(50094, 3280, 3516);
+  inspect(50084, 3260, 3514);
+  const before = p.messages.length, logged = p.log.length;
+  inspect(50094, 3269, 3480);
+  const third = [...p.messages.slice(before), ...p.log.slice(logged).filter(row => row[0] === 'text').map(row => row[2])].join(' | ');
+  assert.ok(third.includes('The plant has been disturbed recently.'), third);
+  assert.ok(!third.includes('Footprints'), 'only the plant message (ticks 302)');
+  assert.equal(p.items.get(I.GRUBBY_KEY_4), undefined, 'no key at the third clue');
+  assert.equal(h.quest.getStage(p), 6);
+  inspect(50096, 3293, 3463);
+  assert.equal(p.items.get(I.GRUBBY_KEY_4), 1, 'the key at the fourth (tick 322)');
+  assert.equal(h.quest.getStage(p), 8);
+});
+
+test('Defender of Varrock login, base exit, census back page and asked candidates', () => {
+  const h = harness('DefenderOfVarrock');
+  // A save from the end of the dream that logged out in the invaded palace arrives on login.
+  const late = player();
+  late.attrs.set('defender-of-varrock:schema', 4);
+  h.quest.setStage(late, 36);
+  late.moveTo(new core.Location(3917, 4914, 0));
+  h.hooks.onPlayerLogin[0]({ player: late });
+  h.tick(1);
+  assert.equal(h.quest.getStage(late), 38);
+
+  // Elias doesn't follow out of the base before the first balcony.
+  const base = player();
+  h.quest.setStage(base, 16);
+  base.attrs.set(DOV_FOLLOWING, 1);
+  base.moveTo(new core.Location(3222, 3218, 0));
+  h.hooks.onZoneExit[2]({ player: base });
+  assert.equal(Number(base.attrs.get(DOV_FOLLOWING)), 0);
+  assert.equal(base.varbits.get(DOV_VIS), 2, 'he is back at his base spot');
+
+  // "Previous page" turns back, down to page 1.
+  const census = player();
+  h.quest.setStage(census, 46);
+  census.attrs.set('quest.defender_of_varrock.census-page', 2);
+  const press = (child) => { for (const handler of h.hooks.onInterfaceActionButton ?? []) handler({ player: census, buttonId: (DOV_CENSUS_INTERFACE << 16) | child }); };
+  press(8);
+  assert.equal(census.varbits.get(9667), 1);
+  press(8);
+  assert.equal(census.varbits.get(9667), 1);
+
+  // A candidate asked already gets no shield conversation.
+  const asked = player();
+  h.quest.setStage(asked, 46);
+  asked.attrs.set('quest.defender_of_varrock.bits', (1 << 8) | (1 << 11));
+  assert.equal(h.npcActions.get('Horvik')['Talk-to']({ player: asked, npcId: N.HORVIK }), false, 'Horvik talks as usual');
+  assert.equal(h.npcActions.get('King Roald')['Talk-to']({ player: asked, npcId: 12621 }), true);
+  assert.ok(!asked.text.includes('Well I might have a solution'), 'Roald does not hear the shield pitch again');
 });

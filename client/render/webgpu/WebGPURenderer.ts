@@ -1039,6 +1039,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             // A hidden HUD has no viewport listener, so its unclaimed world wheel still zooms.
             const viewportWheel = inputManager.viewportWheelDeltaY || inputManager.getCameraZoomDelta();
             if (
+                this.osrsClient.settings?.scrollWheelZoomEnabled !== false &&
                 this.osrsClient.clientPlugins.hdEnabled() === true &&
                 this.osrsClient.followPlayerCamera &&
                 this.osrsClient.camera.getViewPitchOverride() === undefined &&

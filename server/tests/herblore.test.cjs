@@ -14,7 +14,7 @@ const AmuletOfChemistry = require("../plugins/items/AmuletOfChemistry.plugin");
 
 let core;
 const hooks = { firstAction: [], itemOnItem: [], itemActions: new Map(), customEvents: new Map() };
-const world = { quests: new Map(), cape: false, diaries: new Set(), unlocks: new Map() };
+const world = { quests: new Map(), cape: false, diaries: new Set(), unlocks: new Map(), pouch: new Map() };
 
 const api = new Proxy({
   onItemFirstAction(handler) { hooks.firstAction.push(handler); },
@@ -29,6 +29,13 @@ const api = new Proxy({
     if (name === "skillcape:has-perk") request.result = world.cape;
     if (name === "diary:is-complete") request.complete = world.diaries.has(`${request.diary}:${request.tier}`);
     if (name === "herblore:unlocked" && world.unlocks.has(request.unlock)) request.allowed = world.unlocks.get(request.unlock);
+    if (name === "reagent-pouch:supply") request.amount = world.pouch.get(request.id) ?? 0;
+    if (name === "reagent-pouch:take") {
+      const held = world.pouch.get(request.id) ?? 0;
+      const taken = Math.min(held, Math.max(0, request.count | 0));
+      world.pouch.set(request.id, held - taken);
+      request.taken = taken;
+    }
   },
 }, { get: (target, key) => (key === "core" ? core : key in target ? target[key] : () => {}) });
 
@@ -49,6 +56,7 @@ beforeEach(() => {
   world.cape = false;
   world.diaries.clear();
   world.unlocks.clear();
+  world.pouch.clear();
 });
 
 const obj = (name) => core.CacheDefinitions.getObjId(name);
@@ -330,6 +338,18 @@ test("unfinished potions come a tick after the menu closes, then one a tick", ()
   assert.equal(who.sent.spam.length, 14);
   ticks(2);
   assert.equal(who.sent.sounds.length, 15);
+});
+
+test("an open pouch is used before the last inventory secondary", () => {
+  const grass = obj("snape_grass");
+  world.pouch.set(grass, 26);
+  const who = player([["snape_grass", 1], ["ranarrvial", 25]], 38);
+  use(who, "snape_grass", "ranarrvial");
+  choose(who, 25);
+  ticks(49);
+  assert.equal(who.inv.count("3doseprayerrestore"), 25);
+  assert.equal(who.inv.count("snape_grass"), 1);
+  assert.equal(world.pouch.get(grass), 1);
 });
 
 test("finished potions come every two ticks, and stop at the amount chosen", () => {

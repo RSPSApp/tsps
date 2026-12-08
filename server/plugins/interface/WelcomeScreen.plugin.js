@@ -49,6 +49,11 @@ function login({ player, isNewAccount }) {
   // Mobile, new accounts and Wilderness logins enter the world directly.
   if (isNewAccount || player.isPlayerBot?.() === true || inWilderness(player)
       || player.getAttribute(api.core.MOBILE_CLIENT_ATTRIBUTE) === true) return;
+  // So does a login a plugin answers without it (`welcome-screen:skip` { player, skip }), such as a Fight Cave run
+  // resumed: live greets it with the cave's own line.
+  const request = { player, skip: false };
+  api.emitCustomEvent("welcome-screen:skip", request);
+  if (request.skip) return;
   pending.add(player);
   // The synchronous login bootstrap initializes camera, chat and account varcs first.
   queueMicrotask(() => showWelcomeScreen(player));

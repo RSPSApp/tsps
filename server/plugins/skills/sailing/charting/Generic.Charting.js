@@ -18,7 +18,9 @@ const USED_AT_PORT_SARIM = Object.freeze([
 const PORT_SARIM_REACH = 3;
 /**
  * The crab statue on Wintumber Island also hands over a Medallion fragment (rsprox 944: the
- * collection log line, then this object box, with the fragment in the inventory).
+ * collection log line, then this object box, with the fragment in the inventory). Charting it
+ * while ashore unlocks the crab dance emote (Wiki: Wintumber Island). A later Chart while ashore
+ * still unlocks it if the monument was already charted. Charting from the boat does not.
  */
 const CRAB_STATUE = Object.freeze({
   key: "generic_crab_statue",
@@ -40,8 +42,20 @@ function spotsByLoc() {
   return byLoc;
 }
 
+/** Ashore at the monument, not on a boat. The Wiki only unlocks the emote from the island. */
+function ashore(player) {
+  return common.core().Sailing.instanceAboard(player) == null;
+}
+
+/** Charting the monument while ashore unlocks the crab dance. No unlock line is recorded. */
+function unlockCrabDance(player) {
+  if (!ashore(player)) return;
+  common.api().emitCustomEvent("emotes:unlock", { player, varbit: "emote_crab" });
+}
+
 function chart(player, spot) {
   if (common.isCharted(player, spot)) {
+    if (spot.key === CRAB_STATUE.key) unlockCrabDance(player);
     player.sendMessage(ALREADY_CHARTED);
     return;
   }
@@ -49,7 +63,9 @@ function chart(player, spot) {
   common.afterHelm(player, () => {
     if (common.isCharted(player, spot) || !roomForReward(player, spot)) return;
     player.performAnimation(new (common.core().Animation)(SEQ_WRITING));
-    if (common.complete(player, spot) && spot.key === CRAB_STATUE.key) crabFragment(player);
+    if (!common.complete(player, spot) || spot.key !== CRAB_STATUE.key) return;
+    crabFragment(player);
+    unlockCrabDance(player);
   });
 }
 

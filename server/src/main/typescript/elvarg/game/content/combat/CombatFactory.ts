@@ -1766,7 +1766,9 @@ export class CombatFactory {
                 return;
             }
 
-            if (target.isNpc()) {
+            // Not on a killing hit, whose damage is queued by now: the NPC still takes this tick's step and its
+            // death animation waits for it (NPCDeathTask).
+            if (target.isNpc() && target.getHitpoints() > target.getCombat().getHitQueue().getQueuedDamage()) {
                 target.getMovementQueue().reset();
             }
             // OSRS flinch: whoever was not already mid-fight waits half an attack

@@ -794,7 +794,8 @@ function createLunarDream(api, ctx) {
   // ==========================================================================
 
   function newSequence(player) {
-    const ids = [...SEQUENCES.keys()];
+    const last = session(player).number?.id;
+    const ids = [...SEQUENCES.keys()].filter((id) => id !== last);
     const id = ids[Math.floor(Math.random() * ids.length)];
     session(player).number = { id, n: 0 };
     set(player, VB.numSeqN, 0);

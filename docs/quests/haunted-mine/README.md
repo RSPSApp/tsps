@@ -28,6 +28,15 @@ shortbow.
   2 ticks, and hits landing on the fade-out tick were dropped. The capture's windows never go
   below 5 ticks (7, 5, 5 at 14, 10, 6 of 30 health bar), and its hits on the fade-out tick
   (1611, 1632, 1653) count.
+- **fixed** (review) The crystal door stood open after a stage-9 player's opening, so a second
+  stage-9 player could walk through without setting stage 10 and couldn't cut the outcrop. It
+  is now a pass-through gate (ticks 1791-1796) and a stage-9 player with the key can cut anyway.
+- **fixed** (review) The ghost came back after the first descent, and a running player could
+  step over its one-row trigger. It now stays away once the lift has been used (Wiki, capture
+  3063) and the trigger is two rows deep.
+- **fixed** (review) Turning the open valve opened it again; it now says "The valve is already
+  open." (3063). Searching an empty cart says "The cart is empty." (1768).
+- **fixed** (review) A cart run went on after its player teleported away or started dying.
 - **open** Only one derailment (H, sink 37_47) is captured. The other sinks are placed by the
   Wiki track diagram, and the run back to the start uses the Wiki's message.
 - **fixed** Start on the points panel showed no carts moving (issue 6075 item 1).

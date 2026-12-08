@@ -21124,7 +21124,16 @@
             "server/plugins/quests/quests/DesertTreasureII.Quest.js",
             "server/plugins/quests/Quests.plugin.js",
             "server/docs/quests-196-playthrough.md",
-            "server/plugins/quests/dt2/Prison.DesertTreasureII.js"
+            "server/plugins/quests/dt2/Prison.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Opening.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Stranglewood.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Infection.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Hideout.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Ghorrock.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Scar.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Lassar.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Finale.DesertTreasureII.js",
+            "server/plugins/quests/dt2/Journal.DesertTreasureII.js"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
@@ -21132,7 +21141,8 @@
             "Main 281766303 (2 November 2026): #1700/#1716 unblock Vardorvis, allow independent chapter order and reconcile recorded scenes/stages. Existing completed task credit is retained; the PR documents remaining Scar shipwreck-route and scene gaps.",
             "Main 3b61a15a8 (6 November 2026): #2617 Stop Desert Treasure II and Fenkenstrain dead-ending on a full inventory. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates. #3046 Quests: room checks that relied on adds failing now check first (DT2 prison keys, Blood Moon items). #2931 Respect floor-decoration collision in plugin walkable-tile checks.",
-            "2026-11-24, main 74609edfe: Ketla no longer gives a second blackstone fragment while one is banked (https://github.com/RSPSApp/tsps/pull/4775); the medallion item box and mushroom spam line follow the capture (https://github.com/RSPSApp/tsps/pull/4468); the Figure's prayers let prayer-penetrating hits through (https://github.com/RSPSApp/tsps/pull/5154); the Forsaken Assassin fires its recorded mithril-arrow shot (https://github.com/RSPSApp/tsps/pull/5830, https://github.com/RSPSApp/tsps/pull/5925); the start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5650). Reward items: the quest's Vardorvis kill lets the Ultor ring be worn (https://github.com/RSPSApp/tsps/pull/4431), ring-to-icon chiselling needs the quest (https://github.com/RSPSApp/tsps/pull/4911) and the quartzes combine with the ancient sceptre (https://github.com/RSPSApp/tsps/pull/5264). Verified by server/tests/dt2-ketla-fragment-bank.test.cjs, server/tests/ultor-ring-quest-vardorvis.test.cjs, server/tests/guard-3272-projectile.test.cjs and docs/quartz-sceptres.md. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: Ketla no longer gives a second blackstone fragment while one is banked (https://github.com/RSPSApp/tsps/pull/4775); the medallion item box and mushroom spam line follow the capture (https://github.com/RSPSApp/tsps/pull/4468); the Figure's prayers let prayer-penetrating hits through (https://github.com/RSPSApp/tsps/pull/5154); the Forsaken Assassin fires its recorded mithril-arrow shot (https://github.com/RSPSApp/tsps/pull/5830, https://github.com/RSPSApp/tsps/pull/5925); the start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5650). Reward items: the quest's Vardorvis kill lets the Ultor ring be worn (https://github.com/RSPSApp/tsps/pull/4431), ring-to-icon chiselling needs the quest (https://github.com/RSPSApp/tsps/pull/4911) and the quartzes combine with the ancient sceptre (https://github.com/RSPSApp/tsps/pull/5264). Verified by server/tests/dt2-ketla-fragment-bank.test.cjs, server/tests/ultor-ring-quest-vardorvis.test.cjs, server/tests/guard-3272-projectile.test.cjs and docs/quartz-sceptres.md. All tasks were already done; no status change.",
+            "2026-12-07, https://github.com/RSPSApp/tsps/pull/7496: every chapter compared with rsprox 1703 and the Wiki, and its scenes, varbit steps, boxes and sounds moved into server/plugins/quests/dt2/. Fixes player dead ends: the Stranglewood temple doors, Ghorrock's keyless gates, arena exit and west-room Assassin, the Scar brain holds, Lassar's sanity during dialogue and the lost blackstone fragment, the finale's white smoke and post-quest vault door. Verified by a per-chapter in-game run recorded in docs/quests/desert-treasure-ii/README.md and server/tests/quest-plugins.test.cjs, dt2-*.test.cjs. Not played in game: the Leviathan and Whisperer kills. All tasks were already done; no status change."
           ],
           "taskDetails": [
             {
@@ -35154,6 +35164,407 @@
               ],
               "refs": [
                 "server/plugins/modes/leaguepacts/Interface.LeaguePacts.js",
+                "server/docs/leagues.md"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Leagues I - Twisted",
+          "tasks": [
+            "in-progress",
+            "todo",
+            "todo",
+            "todo"
+          ],
+          "plugin": {
+            "name": "LeagueMode",
+            "path": "server/plugins/modes/LeagueMode.plugin.js",
+            "exists": true
+          },
+          "wiki": "https://oldschool.runescape.wiki/w/Twisted_League",
+          "implementedIn": [
+            "server/plugins/modes/LeagueMode.plugin.js",
+            "server/plugins/modes/Base.LeagueMode.js",
+            "server/plugins/modes/data/leagues.json"
+          ],
+          "devNotes": [
+            "2026-12-07: inventory entry added. Twisted is a selectable league type (name, colours, Herblore 3 start, league character profile, Ironman rule, 5x-style XP rate from leagues.json) with no relic, area or task catalog; the cache this server carries has none of them. Resuming needs the league's task list, relic tiers and area rules from the Wiki (no recording exists: the league ended in 2018)."
+          ],
+          "taskDetails": [
+            {
+              "name": "Implement mode account rules",
+              "steps": [
+                "Keep the league character profile, Ironman rule and starting levels (Herblore 3) as the shared LeagueMode gives every league.",
+                "Add the Twisted League's own rules from the Wiki (its XP rate, region and trade rules, Wiki: Twisted League)."
+              ],
+              "acceptanceCriteria": [
+                "A Twisted world logs a league character with the Wiki's starting state and rules; a normal world is unaffected."
+              ],
+              "refs": [
+                "server/docs/leagues.md",
+                "server/plugins/modes/data/leagues.json"
+              ]
+            },
+            {
+              "name": "Implement progression data",
+              "steps": [
+                "Author the Twisted relic tiers and area/region data as JSON beside league-relics.json and league-areas.json, from the Wiki.",
+                "Validate unlocks server-side and idempotently."
+              ],
+              "acceptanceCriteria": [
+                "Relic and area picks persist and cannot be repeated or taken out of order."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-relics.json",
+                "server/plugins/modes/data/league-areas.json"
+              ]
+            },
+            {
+              "name": "Implement tasks, points and rewards",
+              "steps": [
+                "Add the Twisted task catalog to league-tasks.json (the generator's era-cache support) and map its deeds.",
+                "Pay points once at the deed through LeagueTasks."
+              ],
+              "acceptanceCriteria": [
+                "Each Wiki task has a stable id, points and a trigger; repeated deeds award once."
+              ],
+              "refs": [
+                "server/scripts/generate-league-tasks.ts",
+                "server/plugins/modes/leaguetasks/Complete.LeagueTasks.js"
+              ]
+            },
+            {
+              "name": "Connect league interfaces",
+              "steps": [
+                "Feed the journal panel, task list, relic and area screens from the Twisted catalogs.",
+                "Handle empty and locked states."
+              ],
+              "acceptanceCriteria": [
+                "The screens match a fresh server snapshot after login."
+              ],
+              "refs": [
+                "server/docs/leagues.md"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Leagues II - Trailblazer",
+          "tasks": [
+            "in-progress",
+            "in-progress",
+            "in-progress",
+            "in-progress"
+          ],
+          "plugin": {
+            "name": "LeagueMode",
+            "path": "server/plugins/modes/LeagueMode.plugin.js",
+            "exists": true
+          },
+          "wiki": "https://oldschool.runescape.wiki/w/Trailblazer_League",
+          "implementedIn": [
+            "server/plugins/modes/LeagueMode.plugin.js",
+            "server/plugins/modes/data/league-tasks.json",
+            "server/plugins/modes/data/league-task-triggers.json",
+            "server/plugins/modes/data/league-boosted-drops.json",
+            "server/plugins/modes/leaguerelics/TreasureSeeker.LeagueRelics.js"
+          ],
+          "devNotes": [
+            "2026-12-07: inventory entry added. league-tasks.json carries 963 Trailblazer (2020) tasks, mapped by the generator and the shared overlay (league-task-triggers.json, \"2\"). league-relics.json and league-areas.json have type 2 (six relic tiers with 17 relics; defaults and the 60/140/300-task area picks) and the shared selection consumers accept it. Relic effects with a Trailblazer 2020 variant exist (Treasure Seeker, run energy, boosted drops from tier 3 on its own sources). Remaining work is behaviour, not catalogs: per-area automatic quests and starter-house support, plus tasks without a trigger (ids in league-tasks.json leagues.2.tasks that neither the generator's derived triggers nor league-task-triggers.json \"2\" award)."
+          ],
+          "taskDetails": [
+            {
+              "name": "Implement mode account rules",
+              "steps": [
+                "League character profile, Ironman rule and Herblore 3, Runecraft 5, Agility 10 starting levels are in place.",
+                "Verify the 2020 XP rate and region rules against the Wiki."
+              ],
+              "acceptanceCriteria": [
+                "A Trailblazer world logs a league character with the 2020 rules."
+              ],
+              "refs": [
+                "server/docs/leagues.md",
+                "server/plugins/modes/data/leagues.json"
+              ]
+            },
+            {
+              "name": "Implement progression data",
+              "steps": [
+                "Relic tiers and area picks for type 2 already exist in league-relics.json and league-areas.json and use the shared selection flow; check them against the Wiki.",
+                "Add the per-area automatic quests and starter-house support that are not yet done."
+              ],
+              "acceptanceCriteria": [
+                "Relics and regions are choosable once, in order, and persisted; each area's automatic quests and starter house follow the Wiki."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-relics.json",
+                "server/plugins/modes/data/league-areas.json"
+              ]
+            },
+            {
+              "name": "Implement tasks, points and rewards",
+              "steps": [
+                "Find the tasks in league-tasks.json leagues.2 that no trigger (generated or overlay) awards, and map them from rsprox, then the Wiki.",
+                "Subtract ids already in open PRs first."
+              ],
+              "acceptanceCriteria": [
+                "Every Trailblazer task has a trigger and awards once."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-task-triggers.json",
+                "server/plugins/modes/leaguetasks/Complete.LeagueTasks.js"
+              ]
+            },
+            {
+              "name": "Connect league interfaces",
+              "steps": [
+                "Serve the 2020 task list, relic and area screens from the catalogs.",
+                "Keep the Trailblazer 2020 sprites and texts."
+              ],
+              "acceptanceCriteria": [
+                "The task list and points match server state after login."
+              ],
+              "refs": [
+                "server/docs/leagues.md"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Leagues III - Shattered Relics",
+          "tasks": [
+            "in-progress",
+            "in-progress",
+            "todo",
+            "in-progress"
+          ],
+          "plugin": {
+            "name": "LeagueMode",
+            "path": "server/plugins/modes/LeagueMode.plugin.js",
+            "exists": true
+          },
+          "wiki": "https://oldschool.runescape.wiki/w/Shattered_Relics_League",
+          "implementedIn": [
+            "server/plugins/modes/league/Shattered.LeagueMode.js",
+            "server/plugins/modes/league/Fragments.LeagueMode.js",
+            "server/plugins/modes/league/Unlocks.LeagueMode.js",
+            "server/plugins/modes/league/Sage.LeagueMode.js",
+            "server/plugins/modes/data/league-shattered.json"
+          ],
+          "devNotes": [
+            "2026-12-07: inventory entry added. Delivered per server/docs/leagues.md (Shattered Relics): side panel 736, Sage's Renown, class choice 737, fragments (slots, XP, drops, batch 1 and 2 effects), skill unlocks and the Sage, all from the cache's scripts and the Wiki (no recording exists). Not delivered: the Shattered Relics task catalog (no entry in league-tasks.json: Tasks only emits league:open-tasks), remaining fragment effects, and the league's area rules."
+          ],
+          "taskDetails": [
+            {
+              "name": "Implement mode account rules",
+              "steps": [
+                "Class choice, skill unlocks with Renown and no starting levels are in place.",
+                "Check the remaining account rules against the Wiki."
+              ],
+              "acceptanceCriteria": [
+                "A Shattered Relics character starts with Defence, Fishing and Thieving plus the chosen class's combat skill available, and the other unlockable skills gated by Renown."
+              ],
+              "refs": [
+                "server/docs/leagues.md",
+                "server/plugins/modes/data/league-shattered.json"
+              ]
+            },
+            {
+              "name": "Implement progression data",
+              "steps": [
+                "Fragments, slots and Renown costs persist (varbits 13395-13455, varp 3276).",
+                "Finish the fragment effects not yet implemented."
+              ],
+              "acceptanceCriteria": [
+                "Fragment ownership, slots and XP survive relog; effects match their cache levels."
+              ],
+              "refs": [
+                "server/plugins/modes/league/Fragments.LeagueMode.js"
+              ]
+            },
+            {
+              "name": "Implement tasks, points and rewards",
+              "steps": [
+                "Add the Shattered Relics task catalog and deeds (5/25/50/125/250 point tiers paying 1-5 Renown).",
+                "Award once through LeagueTasks."
+              ],
+              "acceptanceCriteria": [
+                "Each task pays its points and Renown once."
+              ],
+              "refs": [
+                "server/plugins/modes/league/Shattered.LeagueMode.js",
+                "server/plugins/modes/leaguetasks/Complete.LeagueTasks.js"
+              ]
+            },
+            {
+              "name": "Connect league interfaces",
+              "steps": [
+                "Side panel 736, class choice 737, fragments 735 and unlocks are mounted.",
+                "Mount the task list for this league."
+              ],
+              "acceptanceCriteria": [
+                "Every screen the Wiki names opens with server state."
+              ],
+              "refs": [
+                "server/docs/leagues.md"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Leagues IV - Trailblazer Reloaded",
+          "tasks": [
+            "done",
+            "done",
+            "in-progress",
+            "done"
+          ],
+          "plugin": {
+            "name": "LeagueMode",
+            "path": "server/plugins/modes/LeagueMode.plugin.js",
+            "exists": true
+          },
+          "wiki": "https://oldschool.runescape.wiki/w/Trailblazer_Reloaded_League",
+          "implementedIn": [
+            "server/plugins/modes/Relics.LeagueMode.js",
+            "server/plugins/modes/leaguerelics/",
+            "server/plugins/modes/league/Passives.LeagueMode.js",
+            "server/plugins/modes/data/league-relics.json",
+            "server/plugins/modes/data/league-task-triggers.json",
+            "server/tests/league-passives.test.cjs",
+            "server/tests/league-task-deeds.test.cjs"
+          ],
+          "devNotes": [
+            "2026-12-07: inventory entry added. Relics: all 24 have their effects (docs/leagues.md, Trailblazer Reloaded's combat, gathering, item and teleport relics) with tier passives (XP 5/8/12/16x, drops, Bigger and Badder with the 150-point refund). Already registered at this head with league 4 in their effect data: Infernal Gathering (processes gathered products), the Crystal of Memories (records and returns to teleport origins), Ruinous Powers prayer effects, and the league-4 minigame multipliers in Passives. Tasks: 1,480 in the catalog; the untriggered ones are the ids in league-tasks.json leagues.4 with no generated or league-task-triggers.json \"4\" trigger. Remaining ones need content with no recording (the Wise Old Man's tasks, Daeyalt shards, House favour, pet cat talk, chair following, 100 Agility Arena tickets in one go); list any relic effect that still has no behaviour against the Wiki before closing the status."
+          ],
+          "taskDetails": [
+            {
+              "name": "Implement mode account rules",
+              "steps": [
+                "League character, Ironman rule, Herblore 3, Runecraft 5, Agility 10 and the Reloaded rules are in place."
+              ],
+              "acceptanceCriteria": [
+                "A Reloaded world logs its league character; a normal world is unaffected."
+              ],
+              "refs": [
+                "server/docs/leagues.md"
+              ]
+            },
+            {
+              "name": "Implement progression data",
+              "steps": [
+                "Eight relic tiers (0/500/1,200/2,000/4,000/7,500/15,000/24,000 points), their passives, areas and boosted drops are data-driven."
+              ],
+              "acceptanceCriteria": [
+                "Relic and area picks are validated, idempotent and persisted."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-relics.json",
+                "server/plugins/modes/data/league-areas.json"
+              ]
+            },
+            {
+              "name": "Implement tasks, points and rewards",
+              "steps": [
+                "Map the remaining untriggered tasks from rsprox, then the Wiki.",
+                "Check the registered relic handlers (Infernal Gathering, Crystal of Memories, Ruinous Powers, minigame boosts) against the Wiki and list any effect or prayer that still has no behaviour."
+              ],
+              "acceptanceCriteria": [
+                "Every Reloaded task has a trigger and awards once; every relic effect on the Wiki page works."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-task-triggers.json",
+                "server/plugins/modes/leaguetasks/Complete.LeagueTasks.js"
+              ]
+            },
+            {
+              "name": "Connect league interfaces",
+              "steps": [
+                "Task list, relic, area and summary screens are fed from the Reloaded catalogs."
+              ],
+              "acceptanceCriteria": [
+                "The screens match a fresh snapshot after login."
+              ],
+              "refs": [
+                "server/docs/leagues.md"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Leagues V - Raging Echoes",
+          "tasks": [
+            "done",
+            "done",
+            "in-progress",
+            "done"
+          ],
+          "plugin": {
+            "name": "LeagueMode",
+            "path": "server/plugins/modes/LeagueMode.plugin.js",
+            "exists": true
+          },
+          "wiki": "https://oldschool.runescape.wiki/w/Raging_Echoes_League",
+          "implementedIn": [
+            "server/plugins/modes/Relics.LeagueMode.js",
+            "server/plugins/modes/leaguerelics/",
+            "server/plugins/modes/leaguemasteries/",
+            "server/plugins/modes/data/league-task-triggers.json"
+          ],
+          "devNotes": [
+            "2026-12-07: inventory entry added. Relics (24), combat masteries and areas are delivered (docs/leagues.md). Combat XP: leagues.json gives league 5 a 2x multiplier and combatExperience applies it after the tier gate, so the Wiki's 2x at tier 3 is in place (1.5 is league 6's). Echo encounters: main enables league types 5 and 6 for orb production and session eligibility, and the Raging Echoes mastery Points module (Points.LeagueCombatMasteries.js) awards the one, two and three distinct Echo boss points from committed encounter progress, with saved-state catch-up at login; eight shared encounters are in place (docs/echo-bosses.md). Tasks: 1,589 in the catalog; the untriggered ones are the ids in league-tasks.json leagues.5 with no generated or league-task-triggers.json \"5\" trigger. Not delivered: Sol Heredit's Echo and the league-specific encounter stats and models (docs/leagues.md, Not yet), and the tier 1 passives for farming ticks every minute and clue-step progress saved between clues (Tier passives)."
+          ],
+          "taskDetails": [
+            {
+              "name": "Implement mode account rules",
+              "steps": [
+                "League character, Ironman rule, Herblore 3 and Runecraft 5 starts and the Raging Echoes rules are in place."
+              ],
+              "acceptanceCriteria": [
+                "A Raging Echoes world logs its league character."
+              ],
+              "refs": [
+                "server/docs/leagues.md"
+              ]
+            },
+            {
+              "name": "Implement progression data",
+              "steps": [
+                "Eight relic tiers (0/750/1,500/2,500/5,000/8,000/16,000/25,000 points), areas and masteries are data-driven."
+              ],
+              "acceptanceCriteria": [
+                "Picks are validated, idempotent and persisted."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-relics.json",
+                "server/plugins/modes/data/league-areas.json"
+              ]
+            },
+            {
+              "name": "Implement tasks, points and rewards",
+              "steps": [
+                "Map the remaining untriggered tasks from rsprox, then the Wiki.",
+                "Add per-minute farming ticks and saved clue-step progress for the tier 1 passives.",
+                "Add Sol Heredit's Echo and the league-specific Echo encounter stats and models for Raging Echoes; the shared encounters and their mastery point progression already work."
+              ],
+              "acceptanceCriteria": [
+                "Every Raging Echoes task has a trigger and awards once; the tier 1 passives match the Wiki; the Sol Heredit Echo and league-specific encounter data match the Wiki."
+              ],
+              "refs": [
+                "server/plugins/modes/data/league-task-triggers.json",
+                "server/plugins/modes/league/Passives.LeagueMode.js"
+              ]
+            },
+            {
+              "name": "Connect league interfaces",
+              "steps": [
+                "Task list, relic, area and mastery screens are fed from the Raging Echoes catalogs."
+              ],
+              "acceptanceCriteria": [
+                "The screens match a fresh snapshot after login."
+              ],
+              "refs": [
                 "server/docs/leagues.md"
               ]
             }

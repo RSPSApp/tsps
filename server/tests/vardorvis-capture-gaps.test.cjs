@@ -20,7 +20,7 @@ class Location {
     equals(other) { return this.x === other.x && this.y === other.y && this.z === other.z; }
 }
 
-function fixture({ awakened = false, hp } = {}) {
+function fixture({ awakened = false, hp, quest = false } = {}) {
     const listeners = new Map();
     const buttons = [];
     const typed = [];
@@ -77,7 +77,7 @@ function fixture({ awakened = false, hp } = {}) {
     const failed = [];
     api.onCustomEvent('combat-achievements:failed', event => failed.push(event));
     const session = {
-        player, awakened, ended: false,
+        player, awakened, quest, ended: false, exits: [], setExit(sealed) { this.exits.push(sealed); },
         area: { getBaseX: () => 1112, getBaseY: () => 3400 },
         tile: ([x, y, z]) => new Location(x, y, z),
         spawn(id, tile, face) {
@@ -263,4 +263,27 @@ test('an axe prop rises with him, plays 10335 at eight ticks and goes two ticks 
     assert.equal(f.removed.includes(prop), false);
     step();
     assert.equal(f.removed.includes(prop), true);
+});
+
+test("Desert Treasure II's kill is the same fight with the quest's Vardorvis (12224) and no duration (rsprox 1703 [3759])", t => {
+    t.mock.method(Barrier, 'fall', () => {});
+    t.mock.method(CombatAchievements, 'killed', (_player, own, send) => { send(own); return null; });
+    const f = fixture({ quest: true });
+    const attrs = new Map();
+    Object.assign(f.player, { getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value) });
+    assert.deepEqual(f.fight.stats, Common.data.boss.quest);
+    assert.equal(Common.data.boss.quest.hitpoints, 500, 'cache 12224');
+    const huds = [];
+    f.api.onCustomEvent('boss-hud:show', event => huds.push(event));
+    f.fight.showHud();
+    assert.equal(huds[0].npcId, 12224, 'rsprox 1703 [3532]: varp 1683 = 12224');
+    const killed = [];
+    f.api.onCustomEvent('vardorvis:quest-killed', event => killed.push(event));
+    f.fight.won();
+    assert.equal(killed.length, 1, 'the quest hears its kill');
+    assert.equal(killed[0].player, f.player);
+    const said = [...f.typed.map(({ text }) => text), ...f.plain];
+    assert.ok(said.some(text => text === Common.data.kill.message.replace('%d', 1)), `the kill counts: ${said}`);
+    assert.ok(!f.plain.some(text => /Fight duration/.test(text)), 'no fight duration on the quest kill');
+    assert.deepEqual(f.session.exits, [false]);
 });

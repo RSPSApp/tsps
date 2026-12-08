@@ -216,7 +216,7 @@ test("DT2: the Whisperer's remains refuse a full bag and flag nothing; with room
   searchRemains(control);
   assert.equal(control.inv.getAmount(I.WHISPERERS_MEDALLION), 1, "control: the medallion");
   assert.equal(control.p.getAttribute(LASSAR).medallion, true, "control: and the flag");
-  // rsprox 1703 t16262 (341501-341515): the mesbox chat line, then an item box (objectbox 193) with the medallion.
+  // rsprox 1703 t16262 (310097-310109): the mesbox chat line, then an item box (objectbox 193) with the medallion.
   const box = control.p.getDialogueManager().getCurrent();
   assert.ok(box instanceof core.ItemStatementDialogue, `an item box: ${box?.constructor?.name}`);
   assert.equal(String(box.getText?.() ?? ""), FOUND);
@@ -228,7 +228,10 @@ test("DT2: the Whisperer's remains refuse a full bag and flag nothing; with room
   searchRemains(f);
   assert.equal(f.p.getAttribute(LASSAR).medallion, undefined, "no flag without the medallion");
   assert.equal(f.messages.includes(FOUND), false, "and it isn't said to");
-  assert.ok(f.messages.some((text) => /inventory space/.test(text)), JSON.stringify(f.messages));
+  // Not recorded: the chapter's own full-inventory box (229), as its device recall sends it (rsprox 1703).
+  const full = f.p.getDialogueManager().getCurrent();
+  assert.ok(full instanceof core.StatementDialogue, `a message box: ${full?.constructor?.name}`);
+  assert.equal(String(full.getText?.() ?? ""), "You don't have enough inventory space to do that.");
   freeSlot(f);
   searchRemains(f);
   assert.equal(f.inv.getAmount(I.WHISPERERS_MEDALLION), 1, "with room they give it");
@@ -265,6 +268,8 @@ function enterAsylum(t, f) {
     player: f.p, object: new core.GameObject(49138, new core.Location(3039, 6433, 0), 10, 0), objectId: 49138, clickType: 1,
     location: { x: 3039, y: 6433, z: 0 }, handled: false,
   });
+  // The gate plays the Duke's intro cutscene first (1703, 208572-208814); the supplies follow it.
+  for (let i = 0; i < 80 && !f.p.getAttribute("desert-treasure-ii:sucellus-area")?.arena; i++) ticks(f, 1);
   const area = f.p.getAttribute("desert-treasure-ii:sucellus-area");
   assert.ok(area, "control: in the instance");
   return area;
@@ -281,66 +286,67 @@ function clickInAsylum(f, id, option, offset = [1, 0]) {
   return { x, y };
 }
 
-/** The instance's own loc by the hook: this fixture's packet click doesn't land there (see the probe). */
-function pick(f, area, id) {
-  const loc = area.getObjects().find((object) => object.getId() === id);
-  assert.ok(loc, `control: the instance has ${id}`);
-  const at = loc.getLocation();
+/** A source (cache) tile of the asylum, in this player's instance copy. */
+function asylumTile(area, [x, y, z = 0]) {
+  return new core.Location(area.getBaseX() + x - 2872, area.getBaseY() + y - 6336, z);
+}
+
+/** Stands beside a source tile and clicks the loc on it by the hook, as the client's op1 does. */
+function clickSource(f, area, id, tile, option, standOffset = [0, -1]) {
+  const at = asylumTile(area, tile);
+  f.p.moveTo(new core.Location(at.getX() + standOffset[0], at.getY() + standOffset[1], at.getZ()));
   PM.emitObjectInteraction({
-    player: f.p, object: loc, objectId: id, clickType: 1, option: "Pick",
+    player: f.p, object: new core.GameObject(id, at, 10, 0, f.p.getPrivateArea?.()), objectId: id, clickType: 1, option,
     location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false,
   });
 }
 
-/** Logs what a real click does here, without asserting on it, so the difference can be read from a run. */
-async function probeClick(t, f, area, id, item) {
-  const loc = area.getObjects().find((object) => object.getId() === id);
-  const at = loc.getLocation();
-  const from = f.p.getLocation();
-  const before = f.messages.length;
-  await send(f, { type: "object_option", id, x: at.getX(), y: at.getY(), clickType: 1 });
-  ticks(f, 12);
-  const to = f.p.getLocation();
-  t.diagnostic(`probe loc ${at.getX()},${at.getY()},${at.getZ()} player ${from.getX()},${from.getY()},${from.getZ()} to ${to.getX()},${to.getY()} `
-    + `area same ${f.p.getPrivateArea?.() === area} busy ${f.p.busy?.()} held ${f.inv.getAmount(item)} messages ${JSON.stringify(f.messages.slice(before))}`);
-}
-
-for (const [name, loc, item] of [["Musca", "MUSCA_MUSHROOMS", "MUSCA_MUSHROOM"], ["Arder", "ARDER_MUSHROOMS", "ARDER_MUSHROOM"]]) {
-  test(`DT2: ${name} mushrooms have no cap, and a full bag is refused, as 91 and 1703 have it`, async (t) => {
+const SUCELLUS_DATA = require("../plugins/bosses/data/duke-sucellus.json");
+for (const [name, type] of [["Musca", "musca"], ["Arder", "arder"]]) {
+  test(`DT2: ${name} mushrooms have no cap, and a full bag is refused, as 91 and 1703 have it`, (t) => {
     const f = actor(t, DT2, CHAPTERS_STAGE);
     const area = enterAsylum(t, f);
-    await probeClick(t, f, area, O[loc], I[item]);
-    const start = f.inv.getAmount(I[item]);
-    for (let i = 0; i < 5; i++) pick(f, area, O[loc]);
-    assert.equal(f.inv.getAmount(I[item]), start + 5, "five picks, five mushrooms");
+    const item = SUCELLUS_DATA.items[type];
+    const start = f.inv.getAmount(item);
+    // One click repeats every 3 ticks (1703, 210142-210298); the boss's cap of 8 doesn't apply here.
+    clickSource(f, area, SUCELLUS_DATA.objects[type], SUCELLUS_DATA.resources[type], "Pick");
+    ticks(f, 3 * 11);
+    assert.ok(f.inv.getAmount(item) - start > SUCELLUS_DATA.resources.picks, `past the boss's cap: ${f.inv.getAmount(item) - start}`);
+    assert.ok(!f.messages.includes("These mushrooms have been picked clean."), "never picked clean in the quest");
     assert.ok(f.spam.includes("You pick a mushroom."), "a spam line, as captured: " + JSON.stringify(f.spam.slice(-2)));
 
+    // Rev 241's cache makes the mushrooms stack (captures up to rev 228 give each its own slot),
+    // so a full bag refuses only while none are held.
+    for (let slot = 0; slot < 28; slot++) if (f.inv.getItems()[slot]?.getId() === item) f.inv.setItem(slot, new core.Item(-1, 0));
+    f.inv.refreshItems();
     fill(f);
-    const before = f.inv.getAmount(I[item]);
-    pick(f, area, O[loc]);
-    assert.equal(f.inv.getAmount(I[item]), before, "control: no room");
+    const before = f.inv.getAmount(item);
+    clickSource(f, area, SUCELLUS_DATA.objects[type], SUCELLUS_DATA.resources[type], "Pick");
+    ticks(f, 3);
+    assert.equal(before, 0, "control: none held");
+    assert.equal(f.inv.getAmount(item), before, "control: no room");
     assert.ok(f.messages.includes(NO_MUSHROOM_ROOM), JSON.stringify(f.messages.slice(-2)));
     freeSlot(f);
-    pick(f, area, O[loc]);
-    assert.equal(f.inv.getAmount(I[item]), before + 1, "picking resumes with room");
+    clickSource(f, area, SUCELLUS_DATA.objects[type], SUCELLUS_DATA.resources[type], "Pick");
+    assert.equal(f.inv.getAmount(item), before + 1, "picking resumes with room");
   });
 }
 
-test("DT2: an emptied vat refuses a full bag and stays ready", (t) => {
+test("DT2: a ready vat refuses a full bag and stays ready", (t) => {
   const f = actor(t, DT2, CHAPTERS_STAGE);
   const area = enterAsylum(t, f);
-  const VAT = 47536;
-  const at = f.p.getLocation();
-  const key = `${VAT}:${at.getX() + 1 - area.getBaseX() + 2872}:${at.getY() - area.getBaseY() + 6336}`;
-  f.p.setAttribute("desert-treasure-ii:sucellus-vats", { [key]: { powders: [I.ARDER_POWDER, I.MUSCA_POWDER], salt: 6 } });
+  const tile = SUCELLUS_DATA.resources.vats[0];
+  const key = `${tile[0]},${tile[1]}`;
+  assert.ok(area.arena, "control: the asylum's preparation runs");
+  area.arena.vats.set(key, { ready: true });
   fill(f);
-  clickInAsylum(f, VAT, "Empty");
-  assert.equal(f.p.getAttribute("desert-treasure-ii:sucellus-vats")[key].salt, 6, "the vat stays ready");
+  clickSource(f, area, SUCELLUS_DATA.objects.readyVat, tile, "Collect-from");
+  assert.equal(area.arena.vats.get(key)?.ready, true, "the vat stays ready");
   assert.ok(f.messages.some((text) => /inventory space/.test(text)), JSON.stringify(f.messages.slice(-2)));
   freeSlot(f);
-  clickInAsylum(f, VAT, "Empty");
-  assert.equal(f.inv.getAmount(I.ARDER_MUSCA_POISON), 1, "with room it gives the poison");
-  assert.equal(f.p.getAttribute("desert-treasure-ii:sucellus-vats")[key].salt, 0, "control: and empties");
+  clickSource(f, area, SUCELLUS_DATA.objects.readyVat, tile, "Collect-from");
+  assert.equal(f.inv.getAmount(SUCELLUS_DATA.items.poison), 1, "with room it gives the poison");
+  assert.equal(area.arena.vats.has(key), false, "control: and empties");
 });
 
 // ------------------------------------------------------------------ Creature of Fenkenstrain

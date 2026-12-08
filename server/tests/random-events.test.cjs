@@ -44,6 +44,8 @@ class FakeGameObject {
 const NPC_NAMES = { [N.NILES]: 'Niles', [N.RICK_TURPENTINE]: 'Rick Turpentine', [N.GENIE]: 'Genie', [N.SANDWICH_LADY]: 'Sandwich lady' };
 const ITEM_NAMES = { [I.LAMP]: 'Lamp', [I.BEER]: 'Beer', [I.KEBAB]: 'Kebab', [I.COINS]: 'Coins',
   [I.MEAT_PIE]: 'Meat pie', [I.STRANGE_FRUIT]: 'Strange fruit', [I.CAMO_TOP]: 'Camo top',
+  [I.ZOMBIE_SHIRT]: 'Zombie shirt', [I.ZOMBIE_TROUSERS]: 'Zombie trousers', [I.ZOMBIE_MASK]: 'Zombie mask',
+  [I.ZOMBIE_GLOVES]: 'Zombie gloves', [I.ZOMBIE_BOOTS]: 'Zombie boots',
   [I.SAPPHIRE_2]: 'Sapphire', [I.EMERALD_2]: 'Emerald', [I.RUBY_2]: 'Ruby', [I.DIAMOND_2]: 'Diamond' };
 const UNTRADEABLE = new Set([I.CAMO_TOP]);
 // Coins plus the runes, feathers and arrows the Maze pays: rewards that stack live.
@@ -1983,9 +1985,116 @@ test('Gravedigger: any coffin fits, Leo judges them, and the right five pay zomb
   openOptions(h, p);
   assert.deepEqual(npcLines(p), ["Wonderful! That's taken care of them. I'll take you back, and give you your reward."]);
   assert.equal(Teleports.sessionOf(p), session, 'live waits a few ticks');
+  // Talking to Leo again during the return delay must not queue a second reward.
+  h.hooks.Leo['Talk-to']({ player: p, npc: session.leo, handled: false });
+  assert.equal(Teleports.sessionOf(p), session);
+  const paidBefore = p.rewards.length;
   h.ticks(9);
-  assert.ok(p.rewards.includes(13283) && p.rewards.includes(13284));
+  assert.deepEqual(p.rewards.slice(paidBefore), [I.ZOMBIE_SHIRT, I.ZOMBIE_TROUSERS],
+    'the first two missing zombie outfit pieces, in cache order');
+  const gravedigger = [I.GRAVEDIGGER_MASK, I.GRAVEDIGGER_TOP, I.GRAVEDIGGER_LEGGINGS,
+    I.GRAVEDIGGER_BOOTS, I.GRAVEDIGGER_GLOVES];
+  for (const id of gravedigger) assert.ok(!p.rewards.includes(id), `${id} is the 2015 Gravedigger outfit`);
+  assert.deepEqual(p.messages, [REWARD(1, 'Zombie shirt'), REWARD(1, 'Zombie trousers')]);
   assert.equal(Teleports.sessionOf(p), undefined);
+});
+
+test('Gravedigger pays only zombie pieces the player is missing', t => {
+  const h = harness(t), p = h.player(), npc = h.spawn(p, 14);
+  // The mask, shirt and trousers are already owned, wherever the player keeps them.
+  p.slots[1] = new Item(I.ZOMBIE_MASK, 1);
+  p.slots[2] = new Item(I.ZOMBIE_SHIRT, 1);
+  p.slots[3] = new Item(I.ZOMBIE_TROUSERS, 1);
+  h.hooks.Leo['Talk-to']({ player: p, npc, handled: false });
+  accept(h, p);
+  const session = Teleports.sessionOf(p);
+  const graves = [[1924, 4996], [1926, 4999], [1928, 4996], [1930, 4999], [1932, 4996]];
+  const filled = [9364, 9365, 9366, 9367, 10049];
+  for (let i = 0; i < 5; i++) {
+    h.hooks['object:Grave']['Take-Coffin']({ player: p, handled: false,
+      object: { getId: () => filled[i], getType: () => 10, getFace: () => 0, getPrivateArea: () => null,
+        getLocation: () => new Location(graves[i][0], graves[i][1], 0) } });
+    h.ticks(1);
+    const owner = session.data.owners[i];
+    p.slots[0] = new Item(owner, 1);
+    assert.equal(fireRaw(h, 'itemOnObject', { player: p, itemId: owner,
+      object: { getId: () => 10050 + i, getType: () => 10, getFace: () => 0, getPrivateArea: () => null,
+        getLocation: () => new Location(graves[i][0], graves[i][1], 0) } }), true);
+    h.ticks(1);
+  }
+  h.hooks.Leo['Talk-to']({ player: p, npc: session.leo, handled: false });
+  h.prompts.at(-1).options[0].cb();
+  openOptions(h, p);
+  const paidBefore = p.rewards.length;
+  h.ticks(9);
+  assert.deepEqual(p.rewards.slice(paidBefore), [I.ZOMBIE_GLOVES, I.ZOMBIE_BOOTS]);
+  assert.deepEqual(p.messages, [REWARD(1, 'Zombie gloves'), REWARD(1, 'Zombie boots')]);
+  assert.deepEqual(p.slots.slice(1, 4).map(item => item.getId()),
+    [I.ZOMBIE_MASK, I.ZOMBIE_SHIRT, I.ZOMBIE_TROUSERS], 'owned pieces are not duplicated');
+});
+
+test('Gravedigger gives no duplicate piece once the zombie outfit is complete', t => {
+  const h = harness(t), p = h.player(), npc = h.spawn(p, 14);
+  // The Emotes plugin is what turns an unlock request into an unlocked varbit.
+  h.api.onCustomEvent('emotes:unlock', request => { request.unlocked = true; });
+  for (const [slot, id] of [I.ZOMBIE_MASK, I.ZOMBIE_SHIRT, I.ZOMBIE_TROUSERS, I.ZOMBIE_GLOVES, I.ZOMBIE_BOOTS]
+    .entries()) p.slots[slot + 1] = new Item(id, 1);
+  h.hooks.Leo['Talk-to']({ player: p, npc, handled: false });
+  accept(h, p);
+  const session = Teleports.sessionOf(p);
+  const graves = [[1924, 4996], [1926, 4999], [1928, 4996], [1930, 4999], [1932, 4996]];
+  const filled = [9364, 9365, 9366, 9367, 10049];
+  for (let i = 0; i < 5; i++) {
+    h.hooks['object:Grave']['Take-Coffin']({ player: p, handled: false,
+      object: { getId: () => filled[i], getType: () => 10, getFace: () => 0, getPrivateArea: () => null,
+        getLocation: () => new Location(graves[i][0], graves[i][1], 0) } });
+    h.ticks(1);
+    const owner = session.data.owners[i];
+    p.slots[0] = new Item(owner, 1);
+    assert.equal(fireRaw(h, 'itemOnObject', { player: p, itemId: owner,
+      object: { getId: () => 10050 + i, getType: () => 10, getFace: () => 0, getPrivateArea: () => null,
+        getLocation: () => new Location(graves[i][0], graves[i][1], 0) } }), true);
+    h.ticks(1);
+  }
+  h.hooks.Leo['Talk-to']({ player: p, npc: session.leo, handled: false });
+  h.prompts.at(-1).options[0].cb();
+  openOptions(h, p);
+  const paidBefore = p.rewards.length;
+  h.ticks(9);
+  assert.deepEqual(p.rewards.slice(paidBefore), [], 'no zombie piece is paid twice');
+  assert.deepEqual(p.messages, []);
+  assert.ok(npcLines(p).includes('You can now use the Zombie Dance emote!'));
+  assert.equal(p.slots.filter(Boolean).length, 5, 'the owned set is untouched');
+});
+
+test('Gravedigger places a missing zombie piece on the ground when the inventory is full', t => {
+  const h = harness(t), p = h.player(), npc = h.spawn(p, 14);
+  h.hooks.Leo['Talk-to']({ player: p, npc, handled: false });
+  accept(h, p);
+  const session = Teleports.sessionOf(p);
+  const graves = [[1924, 4996], [1926, 4999], [1928, 4996], [1930, 4999], [1932, 4996]];
+  const filled = [9364, 9365, 9366, 9367, 10049];
+  for (let i = 0; i < 5; i++) {
+    h.hooks['object:Grave']['Take-Coffin']({ player: p, handled: false,
+      object: { getId: () => filled[i], getType: () => 10, getFace: () => 0, getPrivateArea: () => null,
+        getLocation: () => new Location(graves[i][0], graves[i][1], 0) } });
+    h.ticks(1);
+    const owner = session.data.owners[i];
+    p.slots[0] = new Item(owner, 1);
+    assert.equal(fireRaw(h, 'itemOnObject', { player: p, itemId: owner,
+      object: { getId: () => 10050 + i, getType: () => 10, getFace: () => 0, getPrivateArea: () => null,
+        getLocation: () => new Location(graves[i][0], graves[i][1], 0) } }), true);
+    h.ticks(1);
+  }
+  h.hooks.Leo['Talk-to']({ player: p, npc: session.leo, handled: false });
+  h.prompts.at(-1).options[0].cb();
+  openOptions(h, p);
+  p.free = 0;
+  h.ticks(9);
+  assert.deepEqual(h.drops.map(drop => drop.getItem().getId()), [I.ZOMBIE_SHIRT, I.ZOMBIE_TROUSERS]);
+  assert.deepEqual(p.messages, [PLACED(1, 'Zombie shirt'), PLACED(1, 'Zombie trousers')]);
+  assert.ok(!h.drops.some(drop => [I.GRAVEDIGGER_MASK, I.GRAVEDIGGER_TOP, I.GRAVEDIGGER_LEGGINGS,
+    I.GRAVEDIGGER_BOOTS, I.GRAVEDIGGER_GLOVES].includes(drop.getItem().getId())));
 });
 
 test('Gravedigger stones and coffins show pictures, and bones cannot be buried', t => {

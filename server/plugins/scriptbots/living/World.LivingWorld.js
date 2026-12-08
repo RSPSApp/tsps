@@ -504,6 +504,11 @@ function play(profile, minutes, nowMs, world) {
     doing.xp += gained;
     if (doing.left <= 0.01) finish(profile, nowMs, world);
   }
+  // A job that ended with the turn: the next one starts now, so near mode can place it.
+  if (!profile.doing) {
+    profile.doing = pickJob(profile, nowMs, world);
+    world.place(profile);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

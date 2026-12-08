@@ -133,10 +133,10 @@ function treusFixture(t, { machinery = true, observeHits = true } = {}) {
   return {core,api,encounter,hooks,tasks,npcs,removed,retired,actor,player,record,p,boss,damage,rolled,projectiles,animations,sounds,graphics,tick,cycle:()=>cycle};
 }
 
-test('Treus stays on his spawn tile until attacked, including after the introduction', t => {
-  const f=treusFixture(t),state=f.encounter.start(f.p,f.boss,{introTicks:2});
+test('captured: Treus leaves his walled-in spawn tile on his own and lands where the player can reach him', t => {
+  const f=treusFixture(t),state=f.encounter.start(f.p,f.boss);
   assert.equal(f.hooks.area.canAttack(f.p,f.boss),false);
-  f.tick();assert.equal(state.phase,'intro');
+  f.tick();f.tick();assert.equal(state.phase,'intro');
   f.tick();assert.equal(state.phase,'visible');
   assert.equal(f.hooks.area.canAttack(f.p,f.boss),null);
   assert.equal(f.hooks.area.canFreeze(f.boss),false);
@@ -144,6 +144,13 @@ test('Treus stays on his spawn tile until attacked, including after the introduc
   assert.equal(f.boss.getLocation().toString(),'[2788, 4458, 0]');
   assert.deepEqual(f.hooks.controlledIds,[f.core.NpcIdentifiers.TREUS_DAYTH]);
   const method=new f.hooks.Method();assert.equal(method.canPursue(f.boss,f.p),true);assert.equal(method.canAttack(f.boss,f.p),true);assert.deepEqual(method.hits(f.boss,f.p),[]);
+  // RSProx: summon at T, fade-out at T+7 without any attack, visible again on open floor.
+  for(let i=0;i<3;i++){f.tick();assert.equal(state.phase,'visible',`still visible at T+${4+i}`);}
+  f.tick();assert.equal(state.phase,'fading','fades out at T+7');
+  let ticks=0;while(state.phase!=='visible'&&ticks++<30)f.tick();
+  assert.equal(state.phase,'visible');
+  assert.notEqual(f.boss.getLocation().toString(),'[2788, 4458, 0]');
+  assert.ok(f.encounter.reachable(f.p).some(at=>at.equals(f.boss.getLocation())),'lands on the player floor');
 });
 
 test('attacking starts repeated fades, damage cannot land while intangible, and HP survives transformations', t => {
@@ -161,10 +168,10 @@ test('attacking starts repeated fades, damage cannot land while intangible, and 
   assert.ok(f.encounter.reachable(f.p).some(at=>at.equals(landing)));
 });
 
-for(const hp of [100,10])test(`Treus visibility window shortens with ${hp} HP remaining`,t=>{
+for(const [hp,ticks] of [[100,16],[47,8],[10,5]])test(`captured: Treus visibility window is ${ticks} ticks with ${hp} HP remaining`,t=>{
   const f=treusFixture(t),s=f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();f.boss.setHitpoints(hp);
   f.hooks.hit({npc:f.boss,hit:{getAttacker:()=>f.p,setTotalDamage(){}}});
-  assert.equal(s.nextFade-f.cycle(),hp===100?16:2);
+  assert.equal(s.nextFade-f.cycle(),ticks);
 });
 
 for(const prayer of [false,true])test(`possessed pickaxe projectile rolls ranged damage, missiles prayer=${prayer}`,t=>{
@@ -363,6 +370,19 @@ test('Treus uses one persistent combat interaction instead of sending facing til
   assert.equal(f.boss.getInteractingMobile(),f.p);
   assert.equal(targets.length,1,'set the target on engagement, not every tick');
 });
+test('captured: a hit landing on the fade-out tick counts, one landing while faded does not', t => {
+  const f = treusFixture(t, { machinery: false });
+  const state = f.encounter.start(f.p, f.boss, { introTicks: 0 }); f.tick();
+  const hit = () => { let zeroed = false; f.hooks.hit({ npc: f.boss, hit: { getAttacker: () => f.p, setTotalDamage(v) { if (v === 0) zeroed = true; } } }); return zeroed; };
+  hit(); f.tick(state.nextFade - f.cycle());
+  assert.equal(state.phase, 'fading');
+  assert.equal(f.boss.isUntargetable(), false, 'pending projectile hits still reach him on the fade-out tick');
+  assert.equal(hit(), false, 'ticks 1611, 1632 and 1653: the hit lands with the fade-out');
+  f.tick();
+  assert.equal(state.phase, 'faded'); assert.equal(f.boss.isUntargetable(), true);
+  assert.equal(hit(), true);
+});
+
 test('fade-out, gliding, fade-in and body restoration follow distinct recorded ticks', t => {
   const f = treusFixture(t, { machinery: false });
   const state = f.encounter.start(f.p, f.boss, { introTicks: 0 }); f.tick();
@@ -427,7 +447,8 @@ test('Treus reacquires his combat-facing target after fading and releases it on 
 test('ordinary NPC combat processing retains the scripted target without adding a second attack',t=>{
   const f=treusFixture(t,{machinery:false}),method=new f.hooks.Method();
   t.mock.method(f.core.CombatFactory,'getMethod',()=>method);
-  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  const state=f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  state.firstFadeAt=null; // isolate combat processing from the captured unprompted first glide
   for(let i=0;i<5;i++){
     f.boss.setNeedsPlacement(false);f.boss.setTeleporting(false);
     f.boss.getCombat().preMovementProcess();f.boss.getCombat().postMovementProcess();f.tick();

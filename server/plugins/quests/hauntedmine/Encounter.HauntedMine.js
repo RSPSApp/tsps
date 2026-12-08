@@ -7,6 +7,14 @@ const CARDINALS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const ATTACK_PERIOD = 4;
 // RSProx recording 1768: fade-in occurs 5-17 ticks after fade-out; faded steps cover 1-2 tiles.
 const MIN_GLIDE_TICKS = 5;
+/** Captured: the first fade-out lands this many ticks after the introduction ends (summon + 7). */
+const FIRST_FADE_TICKS = 4;
+/**
+ * Captured (rev 243 run): reappear to fade-out took 7, 5 and 5 ticks at 14, 10 and 6 of 30 health
+ * bar, and at 3 of 30 Treus was still visible 4 ticks after reappearing when he died. The window
+ * shrinks with his hitpoints but never below this, so delayed ranged and magic hits can land.
+ */
+const MIN_VISIBLE_TICKS = 5;
 const MAX_GLIDE_TICKS = 17;
 const PICKAXE_START_CYCLE = 20;
 const SOUND = Object.freeze({ summon: 1594, fadeOut: 1599, glide: 1598, glideAttack: 1602, fadeIn: 1601, pickaxe: 1611, crane: 1608 });
@@ -266,6 +274,10 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     if (state.phase === 'intro') {
       state.phase = 'visible'; state.npc.getCombat().attack(player);
       player.getPacketSender().sendEntityHint(state.npc);
+      // RSProx (rev 243 run, ticks 1484-1497): Treus does not wait to be attacked. His spawn tile
+      // is walled in, so seven ticks after the summon he fades out and glides to open floor
+      // (visible again at T+13), where the fight starts.
+      if (!state.engaged) state.firstFadeAt = now() + FIRST_FADE_TICKS;
     }
     stepMachinery();
     // Each owner is tested on their own post-movement turn; a second fighter must not
@@ -281,7 +293,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     state.pending = state.pending.filter(h => h.due > now());
     let reappeared = false;
     if (state.phase === 'fading' && now() > state.fadeAt) {
-      state.npc.setNpcTransformationId(ids.faded);
+      state.npc.setNpcTransformationId(ids.faded); state.npc.setUntargetable(true);
       state.phase = 'faded';
     }
     if (state.phase === 'faded') {
@@ -302,15 +314,18 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
       reappeared = true;
       state.phase = 'visible';
       state.nextFade = now() + visibleTicks(state);
-    } else if (state.engaged && state.phase === 'visible' && now() >= state.nextFade) {
+    } else if (state.phase === 'visible' && (state.engaged ? now() >= state.nextFade
+        : state.firstFadeAt != null && now() >= state.firstFadeAt)) {
       const landing = chooseGlideLanding(state);
       if (landing) {
         animate(state.npc, ids.fadeOut);
         player.getPacketSender().sendSoundEffect(SOUND.fadeOut);
         player.getPacketSender().sendSoundEffect(SOUND.glide);
-        state.npc.setUntargetable(true); state.npc.getCombat().clearInteraction(false);
+        // Captured: a hit landing on the fade-out tick still counts (ticks 1611, 1632 and 1653);
+        // Treus stops taking hits once he turns into the faded form on the next tick.
+        state.npc.getCombat().clearInteraction(false);
         state.glidePath = glidePath(state.npc.getLocation(), landing);
-        state.phase = 'fading'; state.fadeAt = now();
+        state.phase = 'fading'; state.fadeAt = now(); state.firstFadeAt = null;
         state.appearAt = now() + Math.max(MIN_GLIDE_TICKS, Math.ceil(state.glidePath.length / 2));
       }
     }
@@ -386,16 +401,17 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
   }
 
   function visibleTicks(state) {
-    return Math.max(1, Math.ceil(16 * state.npc.getHitpoints() / state.npc.getMaxHitpoints()));
+    return Math.max(MIN_VISIBLE_TICKS, Math.ceil(16 * state.npc.getHitpoints() / state.npc.getMaxHitpoints()));
   }
 
   function attacked({ npc, hit }) {
     const state = npc.__hauntedMineEncounter;
     if (!state || states.get(state.player) !== state) return;
-    if (!active(state) || state.phase !== 'visible' || hit.getAttacker()?.getAsPlayer?.() !== state.player) {
+    const hittable = state.phase === 'visible' || state.phase === 'fading';
+    if (!active(state) || !hittable || hit.getAttacker()?.getAsPlayer?.() !== state.player) {
       hit.setTotalDamage(0); return;
     }
-    if (!state.engaged) { state.engaged = true; state.nextFade = now() + visibleTicks(state); }
+    if (!state.engaged) { state.engaged = true; state.firstFadeAt = null; state.nextFade = now() + visibleTicks(state); }
   }
 
   class RoomArea extends c.Area {

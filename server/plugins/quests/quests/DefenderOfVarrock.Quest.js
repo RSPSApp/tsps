@@ -873,6 +873,20 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     return at.getZ() === DREAM_THEATRE_STAND.z && nearTile(at, DREAM_THEATRE_STAND, 16);
   }
 
+  /** The invaded palace copy, where the finale starts, or the army's field it fades to. */
+  function inFinaleArea(player) {
+    const at = player.getLocation();
+    return invasion.inCopy(player) || (at.getZ() === FINALE_STAND.z && nearTile(at, FINALE_STAND, 64));
+  }
+
+  /**
+   * World clicks are refused while a scene plays: live hides the options (recording tick 453),
+   * and here any click would close the scene's chat before its handler ran.
+   */
+  function holdSceneInput(event) {
+    if (inScene.has(event.player)) event.handled = true;
+  }
+
   function inCutscene(player) {
     return inScene.has(player);
   }
@@ -915,11 +929,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     const movement = player.getMovementQueue();
     movement.reset();
     movement.setBlockMovement?.(on);
-    try {
-      setCutsceneInterface(player, on);
-    } catch (error) {
-      // A test's stub sender may not carry the tab packets.
-    }
+    setCutsceneInterface(player, on);
   }
 
   /**
@@ -941,7 +951,9 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     later(player, 1, () => {
       const state = sceneState.get(player);
       if (!state || !inScene.has(player) || state.aborting) return;
-      if (state.busy > 0 || player.getDialogueManager?.()?.isActive?.()) state.idle = 0;
+      // A death closes the chat too: the scene waits for the respawn, then lets the player go.
+      const dead = (player.getHitpoints?.() ?? 1) <= 0;
+      if (dead || state.busy > 0 || player.getDialogueManager?.()?.isActive?.()) state.idle = 0;
       else if (++state.idle >= SCENE_IDLE_TICKS) {
         abortScene(player);
         return;
@@ -959,6 +971,16 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     const state = sceneState.get(player);
     if (!state || state.aborting) return;
     state.aborting = true;
+    // A player who left the scene's area (a death's respawn) stays where they are.
+    if (state.kind === "dream" && !inDreamTheatre(player)) {
+      endScene(player);
+      return;
+    }
+    if (state.kind === "finale" && !inFinaleArea(player)) {
+      invasion.clearTint(player);
+      endScene(player);
+      return;
+    }
     if (state.kind === "dream") {
       fadeMove(player, DREAM_RETURN_STAND, () => endScene(player));
       return;
@@ -1927,6 +1949,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       ensureStage(player, gate2 ? STAGE_GATE_2 : STAGE_GATE_1);
       afterDialogue(player, () => {
         if (player.isRegistered?.() === false || !questActive(player)) return;
+        // A second toggle before this ran has already crossed and started the scene.
+        if (inCutscene(player) || (!gate2 && stageOf(player) >= STAGE_ARRAV)) return;
         crossGate(player, gate2);
         if (gate2) {
           ensureBottleSource(player);
@@ -2284,6 +2308,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onInterfaceActionButton([CENSUS_NEXT_PAGE_BUTTON, CENSUS_PREVIOUS_PAGE_BUTTON], handleCensusPage);
   api.onCustomEvent("door:toggle", claimGateToggle);
+  api.onCustomEvent("player:world-input", holdSceneInput);
   api.onItemOnObject(handleItemOnObject);
   api.onItemOnItem(handleItemOnItem);
   api.onNpcDeath(handleNpcDeath);

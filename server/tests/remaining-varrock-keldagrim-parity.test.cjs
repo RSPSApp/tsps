@@ -156,6 +156,7 @@ function player() {
     getAddableAmount(item) { return item.getAmount(); },
     add(item) { this.adds(item.getId(), item.getAmount()); },
     deleteNumber(id, amount) { assert.ok((items.get(id) ?? 0) >= amount, `missing item ${id}`); items.set(id, items.get(id) - amount); },
+    refreshItems: noop,
   };
   const packet = new Proxy({
     sendConfig(id, value) { configs.set(id, value); return packet; },
@@ -170,7 +171,7 @@ function player() {
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inv,
     getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }],
-    getEquipment: () => ({ getItems: () => [], get: () => null }),
+    getEquipment: () => ({ getItems: () => [], get: () => null, refreshItems: noop }),
     getPacketSender: () => packet, getDialogueManager: () => p.manager,
     getSkillManager: () => ({
       addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]),
@@ -1591,6 +1592,66 @@ test('Defender of Varrock briefing, dream and finale can each be left and played
   assert.equal(h.quest.getStage(p), 50);
   assert.equal(p.untargetable, false);
   assert.equal(h.npcActions.get('Dimintheis')['Talk-to']({ player: p, npcId: N.DIMINTHEIS }), true, 'Dimintheis starts it again');
+});
+
+test('Defender of Varrock scenes refuse world clicks, wait out a death and run the gate once', () => {
+  const h = harness('DefenderOfVarrock'), p = heldPlayer();
+  const worldInput = type => {
+    const event = { player: p, packet: { type }, handled: false };
+    h.api.emitCustomEvent('player:world-input', event);
+    return event.handled;
+  };
+  // A click on gate 1 during Arrav's scene is refused before it can close the chat.
+  h.quest.setStage(p, 18);
+  p.attrs.set('quest.defender_of_varrock.bits', 1 | (1 << 3));
+  p.items.set(I.BOTTLE_OF_MIST, 3);
+  p.moveTo(new core.Location(3537, 4571, 0));
+  assert.equal(worldInput('object_option'), false, 'no scene, the click goes through');
+  h.object(p, DOV_GATE_1, 'Open', 3536, 4571);
+  // A second toggle before the first's callback: the scene plays once.
+  h.object(p, DOV_GATE_1, 'Open', 3536, 4571);
+  p.manager.reset();
+  h.tick(1);
+  assert.equal(h.quest.getStage(p), 22);
+  assert.equal(ownActors(h, p).filter(npc => npc.id === N.ARRAV).length, 1, 'one Arrav, one scene');
+  assert.equal(worldInput('object_option'), true, 'an object click in the scene is refused');
+  assert.equal(worldInput('npc_option'), true);
+  say(h, p, N.ARRAV, ARRAV_LINE);
+  p.manager.reset();
+  h.tick(1);
+  assert.equal(worldInput('object_option'), false, 'the scene over, clicks go through again');
+
+  // Dying in the dream: the scene waits for the respawn and leaves the player there.
+  h.quest.setStage(p, 34);
+  p.items.set(I.IMBUED_BARRONITE, 1);
+  p.moveTo(new core.Location(2957, 5809, 0));
+  h.hooks.onItemOnObject[0]({ player: p, itemId: I.IMBUED_BARRONITE, objectId: 41411, definition: { getId: () => O.SACRED_FORGE } });
+  h.tick(4);
+  assert.ok(p.manager.getCurrent(), 'the dream is playing');
+  p.getHitpoints = () => 0;
+  p.manager.reset();
+  h.tick(4);
+  assert.equal(p.blocked, true, 'still held while dead');
+  p.getHitpoints = () => 99;
+  p.moveTo(new core.Location(3222, 3218, 0)); // respawned
+  h.tick(6);
+  assert.deepEqual(at(p), [3222, 3218, 0], 'not moved to the forge after the respawn');
+  assert.equal(p.blocked, false);
+  assert.equal(p.untargetable, false);
+  assert.equal(p.items.get(I.IMBUED_BARRONITE), 1);
+
+  // ... and in the finale.
+  h.quest.setStage(p, 50);
+  p.moveTo(new core.Location(3280, 3402, 0));
+  h.action(p, N.DIMINTHEIS, 'eUroT0');
+  h.tick(4);
+  assert.deepEqual(at(p), [3920, 4951, 0]);
+  p.moveTo(new core.Location(3222, 3218, 0));
+  p.manager.reset();
+  h.tick(10);
+  assert.deepEqual(at(p), [3222, 3218, 0], 'not moved to Dimintheis after the respawn');
+  assert.equal(p.blocked, false);
+  assert.equal(h.quest.getStage(p), 50);
 });
 
 test('Defender of Varrock finds the key at the fourth clue, as both recordings do', () => {

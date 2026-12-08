@@ -15353,7 +15353,7 @@ test('manor front doors close after entry and the back door crosses both ways', 
     assert.match(messages.at(-1), /slam shut/);
     assert.equal(front.length, before + 1, "a league's Enter Draynor Manor: the front door crossed from the south");
     assert.deepEqual(open(id, x, 3353, 1, tile(x, 3354)), [x, 3354]);
-    assert.match(messages.at(-1), /another way out/);
+    assert.equal(messages.at(-1), "The doors won't open."); // rsprox 105337 [289]
     assert.equal(front.length, before + 1, "the doors that will not open award nothing");
   }
   assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3360)), [3123, 3362]);

@@ -1705,9 +1705,16 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   `Common.effect(player, varbit)`, so what a pact gives is the node values the client also shows.
   Shared within the plugin: Regenerate (General: `magic:spell-cost`/`magic:rune-saving`/
   `magic:cast-committed` for runes, `ranged:ammo-saving` per shot, `combat:consume-charge`) emits
-  `league:pact-regenerated` { player, kind rune | ammo | charge, itemId, amount, combat, target?,
-  special? }, which the element pacts (Magic), the staff-charge rune pacts (Magic) and the regen
-  echo (Ranged) hear; every pact heal goes through `league:pact-heal` { player, amount } (General,
+  `league:pact-regenerated` { player, kind rune | ammo | charge, itemId, weaponId?, amount, combat,
+  target?, special? }, which the element pacts (Magic), the staff-charge rune pacts (Magic) and the regen
+  echo (Ranged) hear. The ranged echo accepts regenerated ammo and charges from the currently
+  equipped, registered ranged weapon identified by `weaponId`; melee/magic charges and stale
+  item IDs cannot trigger it. It rolls once per Regenerate event, even when more than one copy
+  is returned, and retains the NPC-only, ordinary-attack and pact/profile restrictions. The
+  actual Bowfa charge owner has a producer regression, alongside registered-weapon contract
+  cases in `league-pacts-ranged.test.cjs`; Wiki [Demonic Pacts](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Demonic_Pacts)
+  (the 23 April 2026 change explicitly includes crystal/corrupted bow Regenerate).
+  Every pact heal goes through `league:pact-heal` { player, amount } (General,
   overhealing up to `talent_overhealing_via_talents`); a Ranged echo is Ranged's, also fired by
   the two-handed melee pact over `league:pact-ranged-echo` { player, target, source }. Each small
   damage node's "+10% accuracy in all combat styles" is applied by its own style's unit (7 Magic,

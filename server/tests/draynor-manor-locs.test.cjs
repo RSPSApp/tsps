@@ -487,8 +487,19 @@ test("the crypt stairs teleport the player with no animation", () => {
 
 test("the three possessed chairs are spawned in the manor at the captured tiles", () => {
   const spawns = require("../data/definitions/npc-spawns.json");
-  const chairs = spawns.filter((spawn) => spawn.id === 3567);
-  assert.deepEqual(chairs.map((spawn) => [spawn.x, spawn.y, spawn.level]).sort(),
+  const entries = spawns.filter((spawn) => spawn.id === 3567);
+  assert.deepEqual(entries.map((spawn) => [spawn.x, spawn.y, spawn.level]).sort(),
     [[3117, 3356, 0], [3118, 3356, 0], [3119, 3356, 0]], "the captured chair spawns");
   assert.equal(core.CacheDefinitions.getNpcId("draynor_possesed_chair"), 3567, "the cache's gameval");
+
+  // And the real spawn loader puts them in the world at those tiles.
+  const { NpcSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcSpawnDefinitionLoader");
+  core.RegionManager.loadMapFiles(3117, 3356);
+  new NpcSpawnDefinitionLoader().load();
+  NpcSpawnDefinitionLoader.activateNear(new core.Location(3117, 3356, 0), 20);
+  const live = core.World.getNpcsNear(new core.Location(3117, 3356, 0), 2)
+    .filter((npc) => npc.getId() === 3567)
+    .map((npc) => [npc.getLocation().getX(), npc.getLocation().getY()])
+    .sort();
+  assert.deepEqual(live, [[3117, 3356], [3118, 3356], [3119, 3356]], "the loader spawns the chairs");
 });

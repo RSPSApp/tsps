@@ -115,10 +115,12 @@ No capture of this door exists. It uses the panelled doors' captured pattern: `d
 ### Possessed chairs (NPC 3567; login scene, t144)
 
 The capture spawns `draynor_possesed_chair` (gameval; the cache name is `null`) at **3117,3356**,
-**3118,3356** and **3119,3356**; `npc-spawns.json` now holds all three. They are normal world NPCs,
-not event-only. The capture shows them stepping west toward the player once (t144, t151), but no
-Wiki page or longer recording establishes a follow rule (range, cadence, whether they path around
-furniture), so no follow behaviour is scripted; the report stays `needs-evidence` for that part.
+**3118,3356** and **3119,3356**; `npc-spawns.json` now holds all three, and the test drives the
+real spawn loader to prove they activate there. They are normal world NPCs, not event-only, and the
+loader's default wander radius of 5 lets them move around the room as the capture shows (t144, t151).
+No Wiki page or longer recording establishes a follow rule (range, cadence, whether they path
+around furniture), so no scripted follow is implemented; the report stays `needs-evidence` for
+that part.
 
 ## Not verified
 

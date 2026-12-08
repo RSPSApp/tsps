@@ -66,9 +66,13 @@ Mirrors rs-sdk's `BotSDK`. Everything is synchronous except the waits.
   `getStateAge()`, `getGEState()`.
 - **Wider scans and paths:** `scanNearbyLocs(radius)`, `scanGroundItems(radius)`,
   `scanFindNearbyLoc(pattern, radius)`, `scanFindGroundItem(pattern, radius)` look past the
-  default radius; `findPath(x, y, z?)` returns the planned route without walking it.
-  `isDoorTemporarilyBlocked` and `blockDoorTemporarily` let `walkTo` route around a door that
-  would not open, as in rs-sdk.
+  default radius; `findPath(x, y, z?)` returns the planned route on this floor without walking
+  it. `planTravel(x, y, z, { exact?, avoid? })` plans anywhere on the main map, the way the MCP's
+  `travel_to` does: walking joined by the live game's doors, stairs, ladders, shortcuts, boats
+  and other transports this player meets the requirements of (legs of `walk` tiles and
+  `transport`s; `needs-requirements` lists what the only ways need). `clickTransport(transport)`
+  clicks a planned transport's loc or NPC. `isDoorTemporarilyBlocked` and `blockDoorTemporarily`
+  let `walkTo` route around a door that would not open, as in rs-sdk.
 - **Raw actions**, one client message each: `sendWalk`, `sendInteractLoc`,
   `sendInteractNpc`, `sendInteractPlayer`, `sendTalkToNpc`, `sendPickup`, `sendUseItem`,
   `sendUseEquipmentItem`, `sendDropItem`, `sendUseItemOnItem`, `sendUseItemOnLoc`,
@@ -118,8 +122,17 @@ Onboarding: `skipTutorial`, which in tsps answers a new account's first-login sc
 character designer, Ironman setup, an unstarted league tutorial) as the MCP's `login` does.
 Waits: `waitForSkillLevel`, `waitForInventoryItem`, `waitForIdle`.
 
-`walkTo` uses the existing long-route planner (`LongRoutePlanner.PlayerBots.js`, already used
-by the MCP's `plan_route`) and opens doors by clicking them, like a player.
+`walkTo(x, y, tolerance?, { z?, run?, timeoutTicks? })` goes anywhere a player can walk to. On
+its own floor it uses the long-route planner (`LongRoutePlanner.PlayerBots.js`, also the MCP's
+`plan_route`) and opens doors by clicking them. On another floor, or where no walk gets there
+(the goal behind a wall, across water), it travels: `planTravel`'s route, its walking done tile by
+tile and each transport clicked (stairs, ladders, trapdoors, shortcuts, boats), routing around one
+that doesn't take it where the route says. The planner is `plugins/sdk/Travel.PlayerSdk.js`,
+shared with `travel_to`. A way that needs what the player hasn't got (Agility for a shortcut, a
+quest for a boat) is not taken; when it is the only way, `walkTo` fails with
+`needs_requirements` and lists them. The result's `legs` say what was walked and taken. A
+transport that asks a question (a boat's fare) stops the walk with `dialogue`: answer it, then
+call `walkTo` again.
 
 This is rs-sdk's whole `BotActions` set. Only its connection methods are left out, since
 there is no connection to manage. `bot` is open-ended: methods and modules are added
@@ -192,8 +205,9 @@ A script can always drop to `sdk` for something no module covers yet.
 - **Interfaces driven by the real client's own scripts (CS2).** Some UIs work out in the
   client what to send. A script has to send the same result itself, which needs that
   knowledge in a `bot` module; nothing on the server is missing.
-- **Pathing across special terrain** (agility shortcuts, boats, ladders between planes) is
-  what `walkTo` must learn over time; a script can always click the obstacle itself.
+- **Transports the table doesn't have.** `walkTo` knows the transports in
+  `plugins/agent/data/transports.json` (imported from the live game) and closed doors on the
+  map; a way only through something else needs the script to click it itself.
 - **Timing.** A tick-perfect action is possible only with the `tick` style, not with async
   `bot` calls that wait between steps.
 

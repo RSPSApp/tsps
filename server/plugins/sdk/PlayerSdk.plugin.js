@@ -46,7 +46,13 @@ function announce(event) {
 }
 
 function answerRun(event) {
-  event.execution = Runner.start({ ...event, createSdk });
+  try {
+    event.execution = Runner.start({ ...event, createSdk });
+  } catch (error) {
+    // Code that doesn't compile, say: the caller reports it (a hook's throw only reaches the log).
+    event.error = error?.message ?? String(error);
+    return;
+  }
   announce(event);
 }
 

@@ -24,10 +24,17 @@ const CHARACTER_DESIGN_GROUP = 679;
 const MAX_WALK_LEGS = 60;
 const BANK_NOTE_VARBIT = 3958;
 const DOOR_RETRIES = 3;
+// A transport lands within this of where the route says (boats and stairs place loosely).
+const TRANSPORT_ARRIVE_REACH = 2;
+const TRANSPORT_WAIT_TICKS = 30;
+// A travel leg is walked this many path tiles a click (inside the route finder's window).
+const WALK_STEP = 30;
+const WALK_STEP_TICKS = 40;
 
 const ok = (message, extra = {}) => ({ success: true, message, ...extra });
 const fail = (reason, message, extra = {}) => ({ success: false, reason, message, ...extra });
 const chebyshev = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+const sameTile = (a, b) => a.x === b.x && a.y === b.y && a.z === b.z;
 const itemOptions = (core, id) => (core.CacheDefinitions.getItem(id)?.inventoryActions ?? []).filter(Boolean);
 
 class BotActions {
@@ -75,14 +82,26 @@ class BotActions {
   // ---------------------------------------------------------------------------------------
 
   /**
-   * Walk to a tile on this plane: plans the route, walks it leg by leg, opens closed doors and
-   * gates on the way, and replans when blocked. Arrives within `tolerance` tiles.
+   * Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens
+   * closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no
+   * walk gets there, it travels: the route joins the walking by the live game's stairs, ladders,
+   * shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel),
+   * and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one).
    */
-  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run } = {}) {
+  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return fail("bad_args", `walkTo needs numeric coordinates, got (${x}, ${y})`);
+    if (z !== undefined && (!Number.isInteger(z) || z < 0 || z > 3)) return fail("bad_args", `walkTo's z is a floor, 0-3, got ${z}`);
     const deadline = this.sdk.tick() + timeoutTicks;
     if (run !== undefined && this.sdk.getPlayer().running !== run) this.sdk.sendSetRun(run);
     await this.dismissBlockingUI();
+    if (z !== undefined && z !== this.sdk.getPlayer().z) return this.#travel(x, y, z, tolerance, deadline);
+    const walked = await this.#walkOnFloor(x, y, tolerance, deadline);
+    if (walked.success || !["cant_reach", "stuck"].includes(walked.reason)) return walked;
+    return this.#travel(x, y, this.sdk.getPlayer().z, tolerance, deadline);
+  }
+
+  /** walkTo on this floor: the route planner, doors and gates opened on the way. */
+  async #walkOnFloor(x, y, tolerance, deadline) {
     let doorTries = 0;
     for (let leg = 0; leg < MAX_WALK_LEGS; leg++) {
       const here = this.sdk.getPlayer();
@@ -90,6 +109,10 @@ class BotActions {
       if (this.sdk.tick() >= deadline) return fail("timeout", `Walk timed out at (${here.x}, ${here.y}), destination (${x}, ${y})`);
       const route = this.sdk.findPath(x, y);
       if (route.result !== "planned" || !route.waypoints.length) return fail("cant_reach", `No route from (${here.x}, ${here.y}) to (${x}, ${y})`);
+      // A route that stops short (the goal is behind a wall) is no way there: travel finds one.
+      if (chebyshev(route.waypoints.at(-1), { x, y }) > Math.max(tolerance, 1)) {
+        return fail("cant_reach", `The walk from (${here.x}, ${here.y}) stops short of (${x}, ${y})`);
+      }
       // Walk to the first door on the route, or as far as the route goes.
       const doorAt = route.waypoints.findIndex((point) => point.door);
       const next = doorAt >= 0 ? route.waypoints[Math.max(0, doorAt - 1)] : route.waypoints.at(-1);
@@ -116,6 +139,135 @@ class BotActions {
       }
     }
     return fail("timeout", `Gave up walking to (${x}, ${y}) after ${MAX_WALK_LEGS} legs`);
+  }
+
+  /**
+   * walkTo by travel: sdk.planTravel's route, walked on each floor and its transports clicked. A
+   * transport that does not take the player where the route says is routed around.
+   */
+  async #travel(x, y, z, tolerance, deadline) {
+    const avoid = new Set();
+    const legs = []; // what was taken, for the result
+    const taken = new Set();
+    const done = (result) => ({ ...result, legs });
+    const at = () => this.sdk.getPlayer();
+    for (let leg = 0; leg < MAX_WALK_LEGS; leg++) {
+      const here = at();
+      if (here.z === z && chebyshev(here, { x, y }) <= tolerance) return done(ok(`Arrived at (${here.x}, ${here.y}, ${here.z})`, { x: here.x, y: here.y, z: here.z }));
+      if (this.sdk.tick() >= deadline) return done(fail("timeout", `Travel timed out at (${here.x}, ${here.y}, ${here.z}), destination (${x}, ${y}, ${z})`));
+      const route = this.sdk.planTravel(x, y, z, { avoid: [...avoid], exact: tolerance === 0 });
+      if (route.result === "needs-requirements") {
+        return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) needs: ${route.needs.map((need) => `${need.menu} (${need.unmet.join(", ")})`).join("; ")}`, { needs: route.needs }));
+      }
+      if (route.result !== "planned") return done(fail("cant_reach", `No route from (${here.x}, ${here.y}, ${here.z}) to (${x}, ${y}, ${z})`));
+      // A walk the player is already at the end of is no step.
+      const steps = route.legs.filter((leg) => leg.kind !== "walk" || !sameTile(leg.tiles.at(-1), here));
+      const next = steps[0];
+      if (!steps.some((leg) => leg.kind === "transport")) {
+        // Only walking left: walk the planned tiles to the end, then see where that left us.
+        for (const walk of steps) {
+          const walked = await this.#walkTiles(walk.tiles, deadline);
+          legs.push({ walk: walk.tiles.length - 1, to: walk.tiles.at(-1) });
+          if (!walked.success) return done(walked);
+        }
+        const now = at();
+        if (now.z === z && chebyshev(now, { x, y }) <= Math.max(tolerance, 1)) return done(ok(`Arrived at (${now.x}, ${now.y}, ${now.z})`, { x: now.x, y: now.y, z: now.z }));
+        return done(fail("cant_reach", `Stopped at (${now.x}, ${now.y}, ${now.z}), short of (${x}, ${y}, ${z})`));
+      }
+      if (next.kind === "walk") {
+        const walked = await this.#walkTiles(next.tiles, deadline);
+        legs.push({ walk: next.tiles.length - 1, to: next.tiles.at(-1) });
+        if (!walked.success) return done(walked);
+        continue;
+      }
+      // Planned again after taking it: it didn't get the player past it.
+      if (taken.has(next.key)) {
+        avoid.add(next.key);
+        legs.push({ transport: next.transport.menu, failed: "taken, but the route still starts with it" });
+        continue;
+      }
+      taken.add(next.key);
+      const crossed = await this.#takeTransport(next, deadline);
+      legs.push({ transport: next.transport.menu, ...(crossed.success ? {} : { failed: crossed.message }) });
+      if (crossed.reason === "dialogue") return done(crossed);
+      if (!crossed.success) avoid.add(next.key);
+    }
+    return done(fail("timeout", `Gave up travelling to (${x}, ${y}, ${z}) after ${MAX_WALK_LEGS} legs`));
+  }
+
+  /**
+   * Walk a planned path (a travel leg's tiles), a click at most WALK_STEP tiles along it at a time,
+   * picking up from the path tile nearest the player.
+   */
+  async #walkTiles(tiles, deadline) {
+    const last = tiles.length - 1;
+    let stuckAt = null;
+    while (this.sdk.tick() < deadline) {
+      const here = this.sdk.getPlayer();
+      const end = tiles[last];
+      if (here.x === end.x && here.y === end.y && here.z === end.z) return ok(`Walked to (${end.x}, ${end.y}, ${end.z})`);
+      let at = 0;
+      tiles.forEach((tile, index) => {
+        if (tile.z === here.z && chebyshev(tile, here) <= chebyshev(tiles[at], here)) at = index;
+      });
+      const target = tiles[Math.min(last, at + WALK_STEP)];
+      this.sdk.sendWalk(target.x, target.y);
+      const settled = await this.sdk.waitForSettle(Math.max(1, Math.min(WALK_STEP_TICKS, deadline - this.sdk.tick())), target);
+      if (settled.result === "dialogue" || settled.result === "interface") await this.dismissBlockingUI();
+      if (settled.result === "arrived") {
+        stuckAt = null;
+        continue;
+      }
+      const now = this.sdk.getPlayer();
+      // Stuck twice on one tile: something the map says is open isn't.
+      if (stuckAt && stuckAt.x === now.x && stuckAt.y === now.y && stuckAt.z === now.z) {
+        return fail("stuck", `Stuck at (${now.x}, ${now.y}, ${now.z}) walking to (${target.x}, ${target.y}, ${target.z})`);
+      }
+      stuckAt = now;
+    }
+    return fail("timeout", `Ran out of time walking to (${tiles[last].x}, ${tiles[last].y}, ${tiles[last].z})`);
+  }
+
+  /** waitForCondition, false on its timeout; a stop or abort still throws. */
+  async #waitUntil(predicate, ticks) {
+    try {
+      return await this.sdk.waitForCondition(predicate, ticks);
+    } catch (error) {
+      if (/^Condition not met within/.test(error?.message ?? "")) return false;
+      throw error;
+    }
+  }
+
+  /** Click a planned transport and wait to land near where it goes. */
+  async #takeTransport({ transport, arrive }, deadline) {
+    // A short hop (a door, a wall) lands on its one tile; longer rides (boats, stairs) land loosely.
+    const from = { x: transport.from[0], y: transport.from[1], z: transport.from[2] };
+    const reach = from.z === arrive.z && chebyshev(from, arrive) <= TRANSPORT_ARRIVE_REACH ? 0 : TRANSPORT_ARRIVE_REACH;
+    const landed = () => {
+      const now = this.sdk.getPlayer();
+      return now.z === arrive.z && chebyshev(now, arrive) <= reach;
+    };
+    const ride = Math.min(Math.max(1, deadline - this.sdk.tick()), (transport.ticks ?? 1) * 2 + TRANSPORT_WAIT_TICKS);
+    for (let click = 0; click < 2; click++) {
+      const clicked = this.sdk.clickTransport(transport);
+      if (clicked.error) return fail("blocked", clicked.error);
+      await this.#waitUntil(() => landed() || !!this.sdk.getDialog(), ride);
+      if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+      const dialog = this.sdk.getDialog();
+      if (dialog?.kind === "options") return fail("dialogue", `${clicked.name} asks a question: answer it, then walk on`, { clicked, dialog });
+      if (dialog) {
+        await this.dismissBlockingUI();
+        if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+      }
+      // An opened door leaves the player in front of it: step through.
+      if (arrive.z === from.z && chebyshev(arrive, from) <= 1 && !clicked.opensFirst) {
+        this.sdk.sendWalk(arrive.x, arrive.y);
+        await this.sdk.waitForSettle(5, arrive);
+        if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+      }
+      if (!clicked.opensFirst) return fail("blocked", `Nothing happened after ${clicked.option} on ${clicked.name}`, { clicked });
+    }
+    return fail("blocked", `${transport.menu} did not open`);
   }
 
   /** Open the nearest closed door or gate (or the one given). */

@@ -4,6 +4,14 @@ const { track, takeMessages, takeClient, describe } = require("./ClientView.Play
 const { scene, players } = require("./Scene.PlayerSdk");
 const Messages = require("./Messages.PlayerSdk");
 const { planRoute } = require("../bots/behaviours/navigation/LongRoutePlanner.PlayerBots");
+const Travel = require("./Travel.PlayerSdk");
+
+// One travel planner per core: it caches which map squares exist.
+const travels = new WeakMap();
+const travelFor = (core) => {
+  if (!travels.has(core)) travels.set(core, Travel.createTravel(core));
+  return travels.get(core);
+};
 
 // The player SDK's low layer, shaped like rs-sdk's BotSDK: state reads limited to what this
 // player's client is shown, single clicks sent as the client messages a real client sends, and
@@ -517,6 +525,48 @@ class BotSDK {
       return { ...point, doors: [...doorsAt(point.x, point.y, point.z), ...doorsAt(before.x, before.y, before.z)] };
     });
     return { result: "planned", from, destination, tiles: plan.tiles, waypoints };
+  }
+
+  /**
+   * A route to (x, y, z) the way a player goes anywhere on the main map: walking on every floor,
+   * joined by the live game's doors, stairs, ladders, shortcuts, boats and other transports
+   * (plugins/sdk/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests,
+   * varbits) this player meets. `{ result: "planned", legs: [{ kind: "walk", tiles } | { kind:
+   * "transport", transport, arrive }], cost }`; `{ result: "needs-requirements", needs }` when only
+   * transports this player can't use lead there; `{ result: "no-route" }`. `avoid` lists transport
+   * keys (from a leg's `key`) to route around.
+   */
+  planTravel(x, y, z, { exact = false, avoid = [] } = {}) {
+    const p = this.player();
+    const { transportKey, describe, itemGroupsOf } = Travel;
+    const travel = travelFor(this.core);
+    const goal = { x, y, z: z ?? p.getLocation().getZ() };
+    const failed = new Set(avoid);
+    const route = travel.plan(p, goal, { exact, failed });
+    const withKeys = (legs) => legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: transportKey(leg.transport) } : leg));
+    if (route) return { result: "planned", legs: withKeys(route.legs), cost: route.cost };
+    const unrestricted = travel.plan(p, goal, { exact, failed, ignoreRequirements: true });
+    if (!unrestricted) return { result: "no-route" };
+    const needs = unrestricted.legs.filter((leg) => leg.kind === "transport")
+      .map((leg) => ({ ...describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroupsOf()) }))
+      .filter((entry) => entry.unmet.length);
+    return { result: "needs-requirements", needs };
+  }
+
+  /**
+   * Click the loc or NPC a planned transport takes (a planTravel leg's `transport`), from near its
+   * origin: `{ kind, name, id, x, y, option, opensFirst? }`, where opensFirst means the click
+   * opened a closed loc and the transport's own click is still to come. `{ error }` when nothing
+   * near offers it.
+   */
+  clickTransport(transport) {
+    const p = this.player();
+    const travel = travelFor(this.core);
+    const click = travel.resolveClick(p, transport);
+    if (click.error) return { error: click.error };
+    this.send(travel.clickPacket(p, click));
+    return { kind: click.kind, name: click.thing.name, id: click.thing.id, x: click.thing.x, y: click.thing.y, option: click.option,
+      ...(click.opensFirst ? { opensFirst: true } : {}) };
   }
 
   /** A door `walkTo` gave up on stays out of routes for `ticks` (rs-sdk's temporary door block). */

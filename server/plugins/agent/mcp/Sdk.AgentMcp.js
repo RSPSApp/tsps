@@ -12,6 +12,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     find(username);
     const event = { username, ...options };
     emit("sdk:run", event);
+    if (event.error) throw new Error(event.error);
     if (!event.execution) throw new Error("The PlayerSdk plugin is not loaded");
     return event.execution;
   };

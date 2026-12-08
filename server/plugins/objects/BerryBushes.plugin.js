@@ -24,6 +24,8 @@
  * It doesn't grow back by itself: 826 rsprox.net recordings log in with the varbit at 2 and it stays
  * there (203 of them run 400 ticks or more), and its only refills are the Apothecary's (the tick
  * above and 1001334 tick 2710).
+ * Recorded difference from the Wiki: Cadava bush (wild) says this bush is always empty, and Cadava
+ * berries says each of the four bushes regrows in 2 minutes (docs/quests/romeo-and-juliet/README.md).
  */
 const PICK_ANIMATION_NAME = "picking_low";
 const REGROW_TICKS = 200;

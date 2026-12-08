@@ -63,6 +63,12 @@ varbit 6530: 0 is two berries, 1 is one and 2 is none.
 - It doesn't grow back. 826 rsprox.net recordings log in with the varbit at 2 and it never changes again
   (203 of them run 400 ticks or more: 00310, 02376, 03075). Its only refills are the Apothecary asking for
   berries, with stage 50 (1074, and local 1001334 tick 2710). The count is saved.
+- **Recorded difference from the Wiki**, whose two pages also disagree with each other:
+  - [Cadava bush (wild)](https://oldschool.runescape.wiki/w/Cadava_bush_(wild)): the south-western bush (this
+    one) is always empty. Both recorded runs pick from it (local 1002628 and 1001334).
+  - [Cadava berries](https://oldschool.runescape.wiki/w/Cadava_berries): two berries from each of the four
+    bushes, back after 2 minutes. The two berries match; the regrowth is never recorded on this bush.
+  - Ours follows the recordings. A maintainer's decision on this is open (PR #7441).
 
 **The drink** (1414-1451):
 - Answering No sends a game message (1418).

@@ -25,7 +25,9 @@ export type ClickTarget = {
     onMiddleClick?: (x?: number, y?: number, targetId?: string) => void;
     // When true, onClick fires only for a release whose press this target received. A press
     // the widget click path consumed never reaches the registry, so its release must not
-    // click whatever that press put under the pointer.
+    // click whatever that press put under the pointer. The press decides, so the release still
+    // counts when the pressed widget is gone by then (scripts rebuild the mouseover text, which
+    // covers most of the screen, every client cycle).
     requiresPress?: boolean;
     // For a target that acts on press: runs on release when the press landed on this target but
     // never reached the registry (the widget click path consumed it). Receives the press position.
@@ -172,7 +174,7 @@ export class ClickRegistry {
         }
         this.activeId = null;
         this.activeTarget = null;
-        if (target && this.isTargetHidden(target)) {
+        if (target && !target.requiresPress && this.isTargetHidden(target)) {
             return false;
         }
         if (!target) {

@@ -122,11 +122,12 @@ function identicalRebuildStillCancelsSelection(): void {
     const parent: any = { uid: 162 << 16, groupId: 162, parentUid: -1, children: null };
     manager.registerWidget(parent);
     manager.registerRootWidget(parent, 0, 0, 800, 600);
-    const build = () => {
+    clicks.setWidgetHiddenChecker((uid) => manager.isEffectivelyHidden(uid));
+    const build = (text = "Plain") => {
         manager.beginChildRebuild(parent);
         for (const child of parent.children ?? []) manager.unregisterWidgetTree(child);
         parent.children = [0, 1].map((childIndex) => ({
-            uid: manager.allocateDynamicUid(162), parentUid: parent.uid, childIndex, type: 4, text: "Plain",
+            uid: manager.allocateDynamicUid(162), parentUid: parent.uid, childIndex, type: 4, text,
             x: 0, y: 0, width: 0, height: 0, isLayoutValid: false, actions: [], children: null,
         }));
         for (const child of parent.children) manager.registerWidget(child);
@@ -152,10 +153,19 @@ function identicalRebuildStillCancelsSelection(): void {
             assert.equal(clicks.getTargetCount(), 1);
             assert.deepEqual([shown.width, shown.height, shown._textBounds?.width], [50, 20, 30], "and its size, for hit tests");
         }
+        // The button is held past the next client cycle, which replaces the pressed widget.
         clicks.onPointerDown(10, 10);
+        assert.equal(build(), false);
         clicks.onPointerUp(10, 10);
         assert.equal(ClientState.isItemSelected, 0, "clicking it cancels the selection");
+
+        ClientState.isItemSelected = 1;
         build();
+        clicks.onPointerDown(10, 10);
+        assert.equal(build("Changed"), true);
+        clicks.onPointerUp(10, 10);
+        assert.equal(ClientState.isItemSelected, 0, "also when the text changed while it was held");
+        build("Changed");
         assert.equal(clicks.getTargetCount(), 0, "no target is carried over without a selection");
     } finally {
         ClientState.isItemSelected = 0;

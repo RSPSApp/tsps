@@ -35,10 +35,10 @@ const handles = new WeakMap(); // player -> handle
 const players = new WeakMap(); // handle -> player
 
 /**
- * While the PvP engine is being ported, a handle is the player itself, so ported and unported
- * code pass the same values. Off: handles are opaque values only these methods understand.
+ * A script sees players and NPCs as handles: opaque, comparable values only sdk.server reads.
+ * (setHandlesArePlayers(true) makes a handle the entity itself, for a test that wants that.)
  */
-let handlesArePlayers = true;
+let handlesArePlayers = false;
 
 function setHandlesArePlayers(value) {
   handlesArePlayers = value === true;
@@ -138,6 +138,7 @@ class BotServer {
   static handleOf(player) {
     if (!player) return null;
     if (handlesArePlayers) return player;
+    if (players.has(player)) return player; // already a handle
     let handle = handles.get(player);
     if (!handle) {
       handle = Object.freeze({ name: player.getUsername?.() ?? null });
@@ -151,7 +152,9 @@ class BotServer {
   static playerOf(handle) {
     if (!handle) return null;
     if (handlesArePlayers) return handle;
-    return players.get(handle) ?? null;
+    // Every handle is in the map from its making: anything else is a game entity passed where a
+    // handle goes (code outside the scripts), taken as it is.
+    return players.get(handle) ?? handle;
   }
 
   /** This bot's own handle. */

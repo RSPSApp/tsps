@@ -39,8 +39,6 @@ rule 2 in [server/AGENTS.md](../AGENTS.md).
 
 - Vision, map editing, cache, perf, quest helper and the other non-player MCP tools. They
   stay as they are.
-- Changing the existing PvP bots. They keep running unchanged; an SDK version is built
-  beside them (see [PvP bots](#pvp-bots)).
 - rs-sdk's architecture (gateway, browser or lite client per bot, state over the network).
 - Things no player can do (spawning a loadout, placing a bot at its start tile). Those stay
   in the bot runtime as setup steps, outside the SDK.
@@ -402,7 +400,7 @@ goes through a custom event (rule 5), as `bots:collect-definitions` does today.
 | One of `tasks`, `run`, `tick` | yes | The behaviour, in one of the three styles below |
 | `onStart`, `onStop` | no | Lifecycle hooks, given the script's context |
 | `pvpEngine` | no | Its bots spawn as PvP bots (a profile, loadout and hotspot drawn, the kit worn) |
-| `progress(player)` | no | For a script deployed as a routine: true when the bot is getting somewhere without moving, gaining or losing anything (a fight, for `pvp_fighter`), so the routine's stall check leaves it running |
+| `progress(server)` | no | For a script deployed as a routine: given the bot's `sdk.server`, true when the bot is getting somewhere without moving, gaining or losing anything (a fight, for `pvp_fighter`), so the routine's stall check leaves it running |
 | `on` | no | Event handlers: `death`, `chat`, `privateMessage`, `tradeRequest`, `attacked`, `levelUp` |
 
 ### Three styles, one runtime
@@ -463,13 +461,27 @@ JSON routines whose one step is that script (`{ "type": "botScript", "script": "
 
 `any` keeps what the bot was given when it spawned, or draws one as the PvP bots always have.
 
-**How it plays.** The decision code is the PvP brain as it was (`brain/pvp/`,
-`behaviours/nodes/pvp/`, `behaviours/policies/Pvp*`): target selection, timing, specs, freeze
-and kite, prayer review, food, loadouts. One turn of it is `pvpTurn`
-(`brain/pvp/PvpFight.PlayerBots.js`), which the script's `tick` calls. Every effect it has on the
-game is a client click through the script's SDK (`scripts/pvp/PvpEffects.PlayerBots.js`): prayer
-buttons, Eat and Drink, Wield, Attack on a player, a spell on a player, the spec bar, the autocast
-selector, the run and auto-retaliate settings.
+**How it plays.** The decision code is the PvP engine (`plugins/bots/scripts/pvp/`): target
+selection, timing, specs, freeze and kite, prayer review, food, loadouts, the reactions to a kill
+(avenge a killed bot, jump the next target, restock) and the fight chatter. One turn of it is
+`pvpTurn` (`scripts/pvp/PvpFight.PlayerBots.js`), which the script's `tick` calls.
+`scripts/pvp/PvpRuntime.PlayerBots.js` builds the engine: the bots plugin hands it the bots'
+states and entries, and nothing else. The engine reads the game only through `sdk.server` and
+`sdk.data`, and acts on it only through clicks.
+
+**SDK only.** A bot script requires nothing but other bot scripts, the SDK (`plugins/sdk/`) and
+Node built-ins: no game classes, no `api.core`, no bots-plugin code. Players and NPCs reach it
+as handles, opaque values only `sdk.server` reads (`sdk.server.hitpoints(handle)`,
+`sdk.server.target(handle)`). `tests/bot-scripts-sdk-only.test.cjs` holds every script to that.
+Code outside the scripts that writes the engine's state (a minigame naming a bot's target) stores
+a handle (`BotServer.handleOf(player)`).
+
+**Clicks.** Every effect the engine has on the game is a client click through the bot's SDK
+(`scripts/pvp/PvpEffects.PlayerBots.js`): prayer buttons, Eat and Drink, Wield, Attack on a player
+or NPC, a spell on a player, the spec bar, the autocast selector, the run and auto-retaliate
+settings. A bot running `pvp_fighter` clicks through its script's SDK; the brain's support turn
+(eating when hit, on any routine) clicks through the bot's own client SDK
+(`sdk.server.client(handle)`).
 
 **Same tick.** A tick script deployed as a routine runs inside the bot's turn: its routine's Brain
 action calls `tick` itself, in the tick slot the brain always had, and its SDK is immediate (each
@@ -477,19 +489,32 @@ click acts at once through the same handlers a player's turn uses, `sdk.sendNow`
 reads the result of a click in the same tick (a prayer switched on, a brew drunk), as it always
 has.
 
-**Parity.** `tests/pvp-sdk-parity.test.cjs` plays every effect twice from the same start with the
-same random numbers, once as the old direct call and once as the click, and compares the decision
-trace, what the brain got back, the state in the deciding tick and the state ticks later. The
-old direct calls are kept as that reference in `tests/helpers/pvp-direct-effects.cjs`; tests of
-the brain's decisions, which run on stub players that cannot take a click, put it in place of the
-clicks (`useDirectEffects`).
+**What is not a click.** Movement in a fight (combat steps, kiting, backsteps, roaming) goes
+through `sdk.server`'s bot-only movement (`queueRoute`, `holdMovement`, `resetMovement`): a walk
+click resets a player's combat (it does in OSRS, and in `NetworkBuilder.walk`), and the bots step
+in a fight without dropping their target. Gear after a death is a kit (`sdk.server.applyKit`),
+account setup as at spawn.
 
-**What is still not a click.** Movement: combat steps, kiting, backsteps and roaming go through
-the bots' navigation, which writes the movement queue. A walk click resets a player's combat
-(it does in OSRS, and in `NetworkBuilder.walk`), and the bots step in a fight without dropping
-their target, so walk clicks would change how they fight. Clearing a stale cast spell or a
-special attack the target can't be hit with is state bookkeeping, also not a click. Re-gearing
-after a death is setup, like an account setup.
+**Parity.** `tests/pvp-golden.test.cjs` plays fixed fight scenarios on real players and compares
+each bot's state, tick by tick, with recorded traces (`tests/fixtures/pvp-golden.json`;
+`PVP_GOLDEN_RECORD=1` records them again). `tests/pvp-sdk-parity.test.cjs` plays every click
+twice from the same start with the same random numbers, once as the old direct call
+(`tests/helpers/pvp-direct-effects.cjs`) and once as the click, and compares the results.
+
+## `sdk.server`: server facts (bot-only)
+
+A server bot is not a client: the server also knows what its client would not show (another
+player's prayers, a timer's ticks left, who may attack whom here) and does what no click does for
+it (wear a kit, plan a route). That is `sdk.server` (`Server.PlayerSdk.js`); static data a client
+also has (items, spells, prayers) is `sdk.data` (`Data.PlayerSdk.js`). The rule: a bot reads
+anything through `sdk.server`, and acts on the game only through clicks, apart from account setup
+and its own movement requests.
+
+Only the bot-script runtime grants `sdk.server`. The MCP player tools, `execute_code` and
+sandboxed code get a client's SDK, where reading it throws; a player's own SDK never has it.
+`sdk.server.on(event, fn)` and `sdk.server.every(ticks, fn)` let world-level bot code (the PvP
+kill reactions, the chatter) react to the game without plugin hooks. The methods are listed in
+[API.md](../plugins/sdk/API.md#sdkserver-server-facts-and-actions-bot-only).
 
 ## Layout
 
@@ -502,12 +527,15 @@ server/plugins/sdk/
   Scene.PlayerSdk.js           what the player can see: NPCs, objects, ground items, players
   ClientView.PlayerSdk.js      what the client was told: messages, widgets, varps, hint arrows
   Travel.PlayerSdk.js          travel planning over the live game's transports (walkTo, travel_to)
+  Server.PlayerSdk.js          sdk.server: server facts and bot-only actions, handles
+  Data.PlayerSdk.js            sdk.data: static game data a client also has
   Runner.PlayerSdk.js          runs code and scripts on a player: status, pause, stop, takeovers
   Sandbox.PlayerSdk.js         isolated-vm runner for code an LLM or a user wrote
   Script.PlayerSdk.js          defineBotScript, parameters, the script list
   ScriptRuntime.PlayerSdk.js   scripts as a bot's routine (turn scripts included)
   API.md                       generated method reference (node scripts/player-sdk-api.cjs)
-server/plugins/bots/scripts/   the bot scripts (pvp_fighter, gather, bank_items, walk_to)
+server/plugins/bots/scripts/   the bot scripts (pvp_fighter, gather, bank_items, walk_to); SDK only
+  pvp/                         the PvP engine pvp_fighter runs
 ```
 
 Other plugins `require` these modules, as the MCP does with the bots' route planner. Core
@@ -517,7 +545,7 @@ server, its connection and browser calls, are named there with the reason).
 
 ## What is still to move
 
-The PvP bots are a script; the other scripted routines (`bot-activities.json`,
+The PvP bots are a script on the SDK alone; the other scripted routines (`bot-activities.json`,
 `brain/actions/`) move to bot scripts the same way, one at a time, each old routine removed
 once its script does the same job. Living World's bots come over the same way.
 
@@ -526,5 +554,7 @@ once its script does the same job. Living World's bots come over the same way.
 1. `getNearby*` default to 15 tiles, with a `radius` option, as the MCP's `observe` does.
 2. `execute_code` and `run_script` drive any player or bot; a bot's run is a takeover of its
    routine, through bot control (above), until it ends or is released.
-3. Movement in a PvP fight stays on the bots' navigation, not walk clicks: a walk click resets
-   the player's combat, so clicking would change how the bots fight (see PvP bots).
+3. Movement in a PvP fight is `sdk.server`'s bot-only movement, not walk clicks: a walk click
+   resets the player's combat, so clicking would change how the bots fight (see PvP bots).
+4. Bots read the server, and act only through clicks: `sdk.server` is richer than a client's view,
+   but the only things it does are account setup and a bot's own movement requests.

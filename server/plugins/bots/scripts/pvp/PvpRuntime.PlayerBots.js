@@ -5,10 +5,23 @@
 // The bots plugin hands it the bots' states; everything else it reads through sdk.server.
 
 const { PvpController } = require("./PvpController.PlayerBots");
+const { BotServer } = require("../../../sdk/Server.PlayerSdk");
 const { AvengeOpponentPolicy } = require("./AvengeOpponentPolicy.PlayerBots");
 const { PvpJumpOnKillPolicy } = require("./PvpJumpOnKillPolicy.PlayerBots");
 const { registerPvpChatter } = require("./PvpChatter.PlayerBots");
 const { bindPvpRuntime, pvpRuntime } = require("./PvpFight.PlayerBots");
+
+// The bots plugin's entries, as the engine sees them: the player is a handle. A view reads every
+// other field from the entry itself.
+const views = new WeakMap();
+function entryView(entry) {
+  let view = views.get(entry);
+  if (!view) {
+    view = Object.create(entry, { player: { get: () => BotServer.handleOf(entry.player), enumerable: true } });
+    views.set(entry, view);
+  }
+  return view;
+}
 
 /**
  * Builds the engine and binds it for the pvp_fighter script.
@@ -21,7 +34,7 @@ const { bindPvpRuntime, pvpRuntime } = require("./PvpFight.PlayerBots");
  */
 function createPvpRuntime({ statesByName, entrySource, behaviorMode, config = {}, eatOptions = {} }) {
   const controller = new PvpController(statesByName, null, { behaviorMode, ...eatOptions });
-  controller.setEntrySource(entrySource);
+  controller.setEntrySource(() => entrySource().map(entryView));
   const policyOptions = { botStatesByName: statesByName, behaviorMode, config };
   const runtime = {
     controller,

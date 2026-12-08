@@ -1,4 +1,5 @@
 const { GameConstants } = require("../../../src/main/typescript/elvarg/game/GameConstants");
+const { BotServer } = require("../../sdk/Server.PlayerSdk");
 const { Misc } = require("../../../src/main/typescript/elvarg/util/Misc");
 const { createTraversalAssist } = require("../lib/TraversalAssist.PlayerBots");
 const { randomInRange, peekMovementRequest } = require("../behaviours/navigation/Navigation.PlayerBots");
@@ -139,7 +140,7 @@ function bootPlayerBotsRuntime(options = {}) {
     return event.action;
   };
   brainWorld.supportTick = ({ player, state, nowMs }) =>
-    pvpController.tickSupport({ player, state, nowMs });
+    pvpController.tickSupport({ player: BotServer.handleOf(player), state, nowMs });
   // Every bot runs on the brain, so a broken bot-activities.json must fail boot
   // loudly rather than leave the whole population standing still.
   const brainRegistry = createBotActivityRegistry({ api: botApi, world: brainWorld, deferCodeDefinitions: true });

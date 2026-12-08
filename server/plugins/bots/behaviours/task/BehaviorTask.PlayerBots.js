@@ -1,4 +1,5 @@
 const { Task } = require("../../../../src/main/typescript/elvarg/game/task/Task");
+const { BotServer } = require("../../../sdk/Server.PlayerSdk");
 const { Location } = require("../../../../src/main/typescript/elvarg/game/model/Location");
 const { Wilderness } = require("../../../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const {
@@ -648,8 +649,8 @@ class BotBehaviorTask extends Task {
       state.mode === this.behaviorMode?.PVP &&
       (
         (state.pvp?.phase === "combat" &&
-          state.pvp?.targetPlayer?.getAsPlayer?.()?.isPlayerBot?.() === true) ||
-        state.pvp?.targetPlayer?.getAsPlayer?.()?.isPlayerBot?.() === true
+          BotServer.playerOf(state.pvp?.targetPlayer)?.isPlayerBot?.() === true) ||
+        BotServer.playerOf(state.pvp?.targetPlayer)?.isPlayerBot?.() === true
       )
     ) {
       return this.isPvpCombatNearHumanInterest(entry, nowMs);

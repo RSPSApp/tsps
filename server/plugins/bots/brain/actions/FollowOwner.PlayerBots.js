@@ -1,6 +1,7 @@
 "use strict";
 
 const { GameConstants } = require("../../../../src/main/typescript/elvarg/game/GameConstants");
+const { BotServer } = require("../../../sdk/Server.PlayerSdk");
 const { Misc } = require("../../../../src/main/typescript/elvarg/util/Misc");
 const {
   FriendsChatManager,
@@ -235,7 +236,7 @@ function createFollowOwnerAction(spec, world) {
         }
         if (state.pvp) {
           state.pvp.targetUsername = assistTarget.getUsername?.() ?? null;
-          state.pvp.targetPlayer = assistTarget;
+          state.pvp.targetPlayer = BotServer.handleOf(assistTarget);
           state.pvp.endsAt = Math.max(
             Number(state.pvp.endsAt ?? 0),
             nowMs + ASSIST_DURATION_MS

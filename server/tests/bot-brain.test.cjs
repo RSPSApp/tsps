@@ -1125,7 +1125,9 @@ function useFakeServer(t, overrides) {
 
 test('the PvP action and controller retaliate against bot attacks without a player-click event', (t) => {
   // The decision only: the Attack click itself is covered by tests/pvp-sdk-parity.test.cjs.
-  t.mock.method(require('../plugins/bots/scripts/pvp/PvpEffects.PlayerBots'), 'attack', (bot, target) => bot.getCombat().attack(target));
+  const { BotServer } = require('../plugins/sdk/Server.PlayerSdk');
+  const raw = (handle) => BotServer.playerOf(handle);
+  t.mock.method(require('../plugins/bots/scripts/pvp/PvpEffects.PlayerBots'), 'attack', (bot, target) => raw(bot).getCombat().attack(raw(target)));
   const { PvpValidateEngagementNode } = require('../plugins/bots/scripts/pvp/PvpValidateEngagementNode.PlayerBots');
   const { CanAttackResponse } = require('../dist/game/content/combat/CombatFactory');
   const actor = (name) => ({ ...fakePlayer(name), isPlayer: () => true,
@@ -1148,14 +1150,14 @@ test('the PvP action and controller retaliate against bot attacks without a play
       permitted || target !== attacker ? CanAttackResponse.CAN_ATTACK : CanAttackResponse.CANT_ATTACK_IN_AREA },
   });
   useFakeServer(t, { inMulti: () => false, canAttack: (a, b) =>
-    controller.CombatFactory.canAttackPermission(a, b) === CanAttackResponse.CAN_ATTACK });
+    controller.CombatFactory.canAttackPermission(raw(a), raw(b)) === CanAttackResponse.CAN_ATTACK });
   controller.validateEngagementNode = new PvpValidateEngagementNode({
     resolveTargetPlayer: (state) => state.pvp.targetPlayer,
     isValidTarget: controller.isValidTarget.bind(controller),
   });
   const tick = () => pvpTurn({ player, state, controller, nowMs: 1000 });
   const pursue = () => { combatTarget = quarry; state.pvp = {
-    targetPlayer: quarry, targetUsername: quarry.getUsername(), endsAt: 10_000,
+    targetPlayer: BotServer.handleOf(quarry), targetUsername: quarry.getUsername(), endsAt: 10_000,
   }; attacks.length = 0; };
 
   tick();
@@ -1171,11 +1173,11 @@ test('the PvP action and controller retaliate against bot attacks without a play
     { ...attacker, isPlayer: () => false }, { ...attacker, getPrivateArea: () => ({}) },
   ]) {
     pursue(); incoming = invalid; tick();
-    assert.equal(state.pvp.targetPlayer, quarry, 'invalid or absent attackers cannot replace the quarry');
+    assert.equal(state.pvp.targetPlayer, BotServer.handleOf(quarry), 'invalid or absent attackers cannot replace the quarry');
     assert.equal(attacks.length, 0);
   }
   pursue(); incoming = attacker; permitted = false; tick();
-  assert.equal(state.pvp.targetPlayer, quarry, 'retaliation respects combat permissions');
+  assert.equal(state.pvp.targetPlayer, BotServer.handleOf(quarry), 'retaliation respects combat permissions');
   assert.equal(attacks.length, 0);
 });
 
@@ -1248,7 +1250,9 @@ test('an attack click from outside the Wilderness range does not trigger a bot r
 
 test('PvP brains retaliate before eating consumes the turn, including an assigned attacker', (t) => {
   // The decision only: the Attack click itself is covered by tests/pvp-sdk-parity.test.cjs.
-  t.mock.method(require('../plugins/bots/scripts/pvp/PvpEffects.PlayerBots'), 'attack', (bot, target) => bot.getCombat().attack(target));
+  const { BotServer } = require('../plugins/sdk/Server.PlayerSdk');
+  const raw = (handle) => BotServer.playerOf(handle);
+  t.mock.method(require('../plugins/bots/scripts/pvp/PvpEffects.PlayerBots'), 'attack', (bot, target) => raw(bot).getCombat().attack(raw(target)));
   const { PvpValidateEngagementNode } = require('../plugins/bots/scripts/pvp/PvpValidateEngagementNode.PlayerBots');
   const { CanAttackResponse } = require('../dist/game/content/combat/CombatFactory');
   const actor = (name) => ({ ...fakePlayer(name), isPlayer: () => true,
@@ -1258,7 +1262,7 @@ test('PvP brains retaliate before eating consumes the turn, including an assigne
   const attacks = [];
   player.getCombat = () => ({ getTarget: () => combatTarget, getAttacker: () => attacker,
     attack: (target) => { attacks.push(target); combatTarget = target; } });
-  const state = { mode: 'pvp', pvp: { targetPlayer: quarry, targetUsername: quarry.getUsername() } };
+  const state = { mode: 'pvp', pvp: { targetPlayer: BotServer.handleOf(quarry), targetUsername: quarry.getUsername() } };
   const controller = Object.create(PvpController.prototype);
   Object.assign(controller, {
     botStatesByName: new Map([[player.getUsername(), state]]), behaviorMode: { PVP: 'pvp' },
@@ -1270,7 +1274,7 @@ test('PvP brains retaliate before eating consumes the turn, including an assigne
       ? CanAttackResponse.CAN_ATTACK : CanAttackResponse.CANT_ATTACK_IN_AREA },
   });
   useFakeServer(t, { inMulti: () => false, canAttack: (a, b) =>
-    controller.CombatFactory.canAttackPermission(a, b) === CanAttackResponse.CAN_ATTACK });
+    controller.CombatFactory.canAttackPermission(raw(a), raw(b)) === CanAttackResponse.CAN_ATTACK });
   controller.validateEngagementNode = new PvpValidateEngagementNode({
     isValidTarget: controller.isValidTarget.bind(controller),
   });
@@ -1281,7 +1285,7 @@ test('PvP brains retaliate before eating consumes the turn, including an assigne
   brain.tick(1000);
   assert.equal(actions, 0, 'eating holds the normal action');
   assert.deepEqual(attacks, [attacker], 'support still establishes a legal return attack');
-  assert.equal(state.pvp.targetPlayer, attacker, 'an unrelated assignment cannot hide the actual attacker');
+  assert.equal(state.pvp.targetPlayer, BotServer.handleOf(attacker), 'an unrelated assignment cannot hide the actual attacker');
   assert.equal(state.pvp.targetUsername, attacker.getUsername());
   assert.equal(state.pvp.endsAt, 31000);
   brain.tick(1600);

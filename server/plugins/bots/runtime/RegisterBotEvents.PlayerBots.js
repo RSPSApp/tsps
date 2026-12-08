@@ -2,6 +2,7 @@ const {
   FriendsChatManager,
   CLAN_CHAT_ATTRIBUTE,
 } = require("../../interface/FriendsChatManager");
+const { BotServer } = require("../../sdk/Server.PlayerSdk");
 const {
   ATTR_RECRUIT_OWNER_USERNAME,
   ATTR_RECRUIT_RETURN_AFTER_DEATH_AT,
@@ -192,14 +193,14 @@ function handleClanRecruitAssist({ runtime, behaviorMode, player, target, nowMs,
     const alreadyHelping =
       combat?.getTarget?.() === target ||
       bot.getCombatFollowing?.() === target ||
-      state?.pvp?.targetPlayer === target ||
+      state?.pvp?.targetPlayer === BotServer.handleOf(target) ||
       (targetUsername && state?.pvp?.targetUsername === targetUsername);
 
     if (!alreadyHelping) {
       if (target.isPlayer?.() === true) {
         if (state.pvp) {
           state.pvp.targetUsername = target.getUsername?.() ?? null;
-          state.pvp.targetPlayer = target;
+          state.pvp.targetPlayer = BotServer.handleOf(target);
           state.pvp.endsAt = nowMs + CLAN_ASSIST_DURATION_MS;
           state.pvp.nextActionAt = nowMs;
         }

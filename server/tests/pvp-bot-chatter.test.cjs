@@ -634,9 +634,12 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     const engage = t.mock.method(policy, 'engageImmediately', () => canEngage);
     const lines = [];
     t.mock.method(bot, 'forceChat', line => lines.push(line));
-    policy.handle({ killer, victim, nowMs: 1000 });
+    // The engine is handed handles (sdk.server.on), as the game's kill event reaches it.
+    const { BotServer } = require('../plugins/sdk/Server.PlayerSdk');
+    const h = (p) => BotServer.handleOf(p);
+    policy.handle({ killer: h(killer), victim: h(victim), nowMs: 1000 });
     assert.equal(engage.mock.callCount(), 1, 'the same human contribution still triggers the reaction');
-    assert.deepEqual(engage.mock.calls[0].arguments, [bot, state, human, 1000]);
+    assert.deepEqual(engage.mock.calls[0].arguments, [h(bot), state, h(human), 1000]);
     assert.deepEqual(lines, taunts);
   });
 }

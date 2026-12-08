@@ -8,6 +8,7 @@
  * - they never retreat or teleport out, and log out once their game is over for them.
  */
 const Common = require("./Common.LastManStanding");
+const { BotServer } = require("../../sdk/Server.PlayerSdk");
 const Match = require("./Match.LastManStanding");
 const Lobby = require("./Lobby.LastManStanding");
 const Fog = require("./Fog.LastManStanding");
@@ -152,7 +153,7 @@ function act(game, bot, nowMs) {
     }
     return;
   }
-  if (state.pvp.targetPlayer !== quarry) {
+  if (state.pvp.targetPlayer !== BotServer.handleOf(quarry)) {
     setModePvp(bot, state, quarry, nowMs, HOLD_MS, getActiveBotRuntime().behaviorMode, { allowInCombatTransition: true });
   }
   if (distance(bot, quarry) > ENGAGE_DISTANCE) walkToward(bot, quarry.getLocation().getX(), quarry.getLocation().getY(), CHASE_STEP);

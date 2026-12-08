@@ -16,6 +16,7 @@
  */
 
 const { getActiveBotRuntime } = require("../../bots/runtime/RuntimeRegistry.PlayerBots");
+const { BotServer } = require("../../sdk/Server.PlayerSdk");
 const { startActivity } = require("../../bots/brain/BrainActivities.PlayerBots");
 const { setModePvp } = require("../../bots/scripts/BotState.PlayerBots");
 const { clearMovementRequest, queueRouteAndFlagAppearance } = require("../../bots/behaviours/navigation/Navigation.PlayerBots");
@@ -238,7 +239,7 @@ function hunt(bot, nowMs) {
     if (bot.getMovementQueue().size() === 0) wander(bot);
     return;
   }
-  if (state.pvp.targetPlayer !== quarry) {
+  if (state.pvp.targetPlayer !== BotServer.handleOf(quarry)) {
     const hold = bh.targetOf(bot) === quarry ? TARGET_HOLD_MS : ROGUE_HOLD_MS;
     setModePvp(bot, state, quarry, nowMs, hold, getActiveBotRuntime().behaviorMode, { allowInCombatTransition: true });
   }

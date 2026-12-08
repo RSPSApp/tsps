@@ -1,0 +1,319 @@
+# Player SDK (design)
+
+Status: **proposal**, nothing built yet. This page is the plan to review before any code.
+
+One API for controlling a player, shared by the agent MCP, scripted bots and AI bots. It
+copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers (`sdk.*` and
+`bot.*`), but runs inside the tsps server: no game client, gateway or WebSocket per bot.
+
+## Why
+
+Today there are three ways to control a player, and they don't share code:
+
+| Interface | Driven by | How actions run |
+| --- | --- | --- |
+| Agent MCP player tools (`walk_to`, `interact`, ...) | Claude Code / an external agent | Client path: decoded client messages through `dispatchClientMessages` |
+| Scripted bots (`plugins/bots/brain`, `behaviours`) | Behaviour trees, brain actions | Direct path: calls into core (`combat.attack`, `setFollowing`, ...) |
+| AI bots (`plugins/bots/ai/Tools.PlayerBots.js`) | A language model | Direct path, through the bot brain |
+
+The direct path skips the input handling a real player goes through, so bots need their own
+copies of rules (door, ladder, ditch and shortcut handling, combat checks) and can drift from
+what players can actually do. Bot code also imports core directly in 118 places, against
+rule 2 in [server/AGENTS.md](../AGENTS.md).
+
+## Goals
+
+1. **One player-control API** used by the MCP, bots and AI bots.
+2. **The client path for every player action.** An action is the decoded message a real
+   client would send, run through that player's own input handling on their turn. Game
+   rules, stalls and plugin hooks apply exactly as for a human.
+3. **The rs-sdk API shape**, with method names and result objects kept as close as possible,
+   so rs-sdk scripts and know-how carry over.
+4. **Watching live keeps working.** Logging into an agent-driven player in a browser shows it
+   acting, as with the MCP today: the SDK injects into that player's own connection, and the
+   connection keeps sending the client everything.
+5. **Bots are plugins.** Every bot is a bot script in one standard format, registered by a
+   plugin; the bot runtime spawns and runs it, and the MCP can run it on a test player.
+
+## Non-goals
+
+- Vision, map editing, cache, perf, quest helper and the other non-player MCP tools. They
+  stay as they are.
+- Changing the existing PvP bots. They keep running unchanged; an SDK version is built
+  beside them (see [PvP bots](#pvp-bots)).
+- rs-sdk's architecture (gateway, browser or lite client per bot, state over the network).
+- Things no player can do (spawning a loadout, placing a bot at its start tile). Those stay
+  in the bot runtime as setup steps, outside the SDK.
+
+## The two layers
+
+### `sdk`: state and single clicks
+
+Mirrors rs-sdk's `BotSDK`. Everything is synchronous except the waits.
+
+- **State reads**, answered straight from server memory and limited to what this player's
+  client could see (the same radius and visibility the client gets; nothing about other
+  players that the client doesn't show):
+  `getState()`, `getSkill(name)`, `getSkillXp(name)`, `getSkills()`, `getInventory()`,
+  `findInventoryItem(pattern)`, `countInventoryItems(pattern)`, `getEquipment()`,
+  `findEquipmentItem(pattern)`, `getBankItems()`, `findBankItem(pattern)`, `isBankOpen()`,
+  `getNearbyNpcs()`, `findNearbyNpc(pattern, opts?)`, `getNearbyPlayers()`,
+  `findNearbyPlayer(pattern)`, `getNearbyLocs()`, `findNearbyLoc(pattern, opts?)`,
+  `getGroundItems()`, `findGroundItem(pattern)`, `getDialog()`, `getTradeState()`,
+  `getPrayerState()`, `isPrayerActive(name)`, `getActivePrayers()`, `getChat(opts?)`,
+  `getNewChat(opts?)`.
+- **Raw actions**, one client message each: `sendWalk`, `sendInteractLoc`,
+  `sendInteractNpc`, `sendInteractPlayer`, `sendTalkToNpc`, `sendPickup`, `sendUseItem`,
+  `sendUseEquipmentItem`, `sendDropItem`, `sendUseItemOnItem`, `sendUseItemOnLoc`,
+  `sendUseItemOnNpc`, `sendClickDialog`, `clickDialogByText`, `sendClickComponent`,
+  `sendClickComponentWithOption`, `sendShopBuy`, `sendShopSell`, `sendCloseShop`,
+  `sendCloseModal`, `sendCountDialog`, `sendTradeRequest`, `sendOfferItem`,
+  `sendAcceptTrade`, `sendDeclineTrade`, `sendSetCombatStyle`, `sendSpecialAttack`,
+  `sendTogglePrayer`, `sendSpellOnNpc`, `sendSpellOnPlayer`, `sendSpellOnItem`,
+  `sendBankDeposit`, `sendBankWithdraw`, `say`, `dm`, `sendPrivateMessage`.
+- **Waits:** `waitForCondition(pred, timeout)`, `waitForTicks(n)`, `waitForStateChange()`,
+  `waitForChat(opts)`, `waitForTradeRequest()`. They resolve on game ticks, not timers.
+- **Op feedback:** `state.opFeedback` counts ops the server rejected (as rs-sdk's does), so
+  a script can tell "sent" from "applied".
+
+As in rs-sdk, a successful `send*` means the message was queued for the player's turn, not
+that it had its effect.
+
+### `bot`: complete tasks that check their result
+
+Mirrors rs-sdk's `BotActions`, built only from `sdk` calls (never core). Each returns
+`{ success, message, ... }` from what it observed: logs gained, the tile reached, the bank
+open.
+
+Movement and interaction: `walkTo`, `openDoor`, `talkTo`, `interactNpc`, `interactLoc`,
+`pickpocketNpc`, `pickupItem`, `dropItem`, `useItemOnLoc`, `useItemOnNpc`.
+UI: `dismissBlockingUI`, `navigateDialog`, `waitForDialogClose`, `closeInterface`.
+Bank and shop: `openBank`, `closeBank`, `depositItem`, `withdrawItem`, `openShop`,
+`closeShop`, `buyFromShop`, `sellToShop`.
+Combat: `attack`, `attackPlayer`, `castSpell`, `castSpellOnPlayer`, `equipItem`,
+`unequipItem`, `eatFood`, `activatePrayer`, `deactivatePrayer`, `deactivateAllPrayers`.
+Skills: `chopTree`, `mineRock`, `burnLogs`, `fletchLogs`, `craftLeather`, `smithAtAnvil`,
+`craftJewelry`, `enchantItem`, `stringAmulet`.
+Trade: `tradeWith`, `offerTradeItems`, `acceptTrade`, `declineTrade`.
+Waits: `waitForSkillLevel`, `waitForInventoryItem`, `waitForIdle`.
+
+`walkTo` uses the existing long-route planner (`LongRoutePlanner.PlayerBots.js`, already used
+by the MCP's `plan_route`) and opens doors by clicking them, like a player.
+
+Left out at first: the Grand Exchange methods (tsps's exchange differs), `skipTutorial`, and
+rs-sdk's connection methods (there is no connection to manage).
+
+### Where tsps differs from rs-sdk
+
+| | rs-sdk | tsps |
+| --- | --- | --- |
+| Coordinates | `x`, `z` (north), `level` | `x`, `y`, `z` (plane), as everywhere else in tsps and the MCP |
+| Objects | "locs" | Kept as `Loc` in the API for parity; they are tsps map objects |
+| State | A snapshot the client publishes | Read on demand from the server; `getState()` builds a full snapshot only when asked |
+| Waiting | Wall-clock timeouts | Game ticks |
+| Language | TypeScript, Bun | Plain JS plugin modules with JSDoc types, like the rest of `plugins/` |
+
+## How actions reach the game
+
+Every `send*` builds a `ClientMessages` entry and hands it to the player's input queue. The
+queue is processed at the start of the player's turn (`processTurnPackets` in
+`net/NetworkBuilder.ts`), with the same animation-stall and coalescing rules as a real
+client.
+
+- **Players with a connection** (a browser, or an MCP `login` headless client): unchanged.
+  This is `dispatchClientMessages` today, so the browser keeps rendering everything.
+- **Bots:** `BotPlayerSession` has no input handling. The one core change is to move the
+  turn queue and `dispatch` out of `ClientConnection` into a small input pipeline that both a
+  real connection and a bot session use, and to register bots with it, so
+  `dispatchClientMessages` works for bots too. Bots still send nothing to a client.
+  Following rule 1, this is the generic core hook; nothing bot-specific goes into core.
+
+A message sent during a tick is handled on the player's next turn, as a click would be.
+Tick-driven bot code has to expect that one-tick delay.
+
+## Who uses which layer
+
+| Caller | Layer | Style |
+| --- | --- | --- |
+| Agent MCP: new `execute_code` tool | `bot` and `sdk` | An async script, as in rs-sdk |
+| Agent MCP: existing player tools | `bot` / `sdk` | Same tool names, inputs and outputs, rebuilt on the SDK |
+| Bot scripts, `tasks` or `run` style | `bot` and `sdk` | Async (see [Bot script framework](#bot-script-framework)) |
+| Bot scripts, `tick` style (PvP) | `sdk` | A synchronous `tick` per game tick: read state, send clicks |
+| AI bots | `bot` | Their model's tools (`say`, `follow_player`, `trade_offer`, ...) call `bot` methods |
+
+### `execute_code`
+
+Runs agent-written JS with `bot`, `sdk` and `args` in scope for one named player, as rs-sdk's
+does: one execution per player (a new call cancels the running one), a time limit, captured
+`console.log`, and a result of `{ ok, result, logs, error, elapsedMs, world }`. It only exists
+when `AGENT_MCP=1`, on the localhost-only MCP port, the same trust as today's `command` tool.
+`vm` is used for scoping, not as a security boundary.
+
+## Bot script framework
+
+Every bot, scripted or agent-tested, is written the same way: a **bot script**. One format,
+registered as a plugin, runnable by the bot runtime and by the MCP.
+
+### A script is a plugin
+
+Each script is its own plugin file, so it is enabled, disabled, reloaded and marked
+`members: true` (rule 6) like any other content:
+
+```
+server/plugins/bots/scripts/
+  OakChopper.plugin.js
+  VarrockGuardTrainer.plugin.js
+  EdgevillePker.plugin.js
+```
+
+```js
+const { defineBotScript } = require("../../sdk/Script.PlayerSdk");
+
+const oakChopper = defineBotScript({
+  id: "oak_chopper",
+  name: "Oak chopper",
+  capacity: 20,
+  setup: { location: { x: 3166, y: 3416, z: 0 }, equipment: ["Rune axe"] },
+  tasks: [
+    { name: "bank logs", when: ({ sdk }) => sdk.getInventory().length >= 28, run: bankLogs },
+    { name: "chop", when: () => true, run: chopOak },
+  ],
+});
+
+async function bankLogs({ bot }) {
+  await bot.openBank();
+  await bot.depositItem(/logs/i, -1);
+}
+
+async function chopOak({ bot }) {
+  await bot.chopTree(/^oak$/i);
+}
+
+module.exports = {
+  name: "OakChopper",
+  register(api) {
+    api.onCustomEvent("bots:collect-scripts", ({ registerScript }) => registerScript(oakChopper));
+  },
+};
+```
+
+`register` stays attach-only (rule 3); the script is a module-level constant. Registration
+goes through a custom event (rule 5), as `bots:collect-definitions` does today.
+
+### `defineBotScript` fields
+
+| Field | Required | What it is |
+| --- | --- | --- |
+| `id`, `name` | yes | Unique id (lowercase, `_`) and the name shown in the bots panel |
+| `members` | no | Members-only script; skipped on free-to-play worlds |
+| `capacity` | no | How many bots may run it at once (default 20) |
+| `setup` | no | Start location, skills, inventory, equipment. Applied by the runtime before the script starts; not an SDK action, since no player can do it |
+| One of `tasks`, `run`, `tick` | yes | The behaviour, in one of the three styles below |
+| `onStart`, `onStop` | no | Lifecycle hooks, given `{ bot, sdk }` |
+| `on` | no | Event handlers: `death`, `chat`, `privateMessage`, `tradeRequest`, `attacked`, `levelUp` |
+
+### Three styles, one runtime
+
+1. **`tasks`** (the default for most scripts): an ordered list of `{ name, when, run }`. Each
+   loop the runtime runs the first task whose `when` is true, then checks again. This is the
+   standard RSPS/botting "task script" pattern. It keeps scripts small, and the bots panel
+   and logs can show which task a bot is on.
+2. **`run`**: one async function for scripts that are easier as a straight sequence, like a
+   quest or a one-off errand. It is exactly what `execute_code` runs.
+3. **`tick`**: a synchronous function called once per game tick, for reaction-critical bots
+   (PvP). It reads state and sends clicks with `sdk` and never awaits.
+
+All three get the same context: `{ bot, sdk, state, signal, log, args }`. `state` is a plain
+object the script keeps between calls; `signal` is aborted when the bot is stopped, killed
+or logged out; `log` writes to the PlayerBots log and the bots panel.
+
+### What the runtime standardizes
+
+So scripts don't each reinvent it:
+
+- **Start and stop:** spawning, applying `setup`, starting the script, stopping it on
+  `signal`, cleaning up on logout.
+- **Errors:** a task or `run` that throws is logged with the task name; the bot backs off and
+  retries (the existing `failureCooldownMs` behaviour) instead of the error escaping.
+- **Stuck detection:** a bot that hasn't moved, gained XP or changed inventory for a set time
+  is reported and restarted at its current task.
+- **Blocking UI:** level-up dialogs are dismissed before every `bot` call, as in rs-sdk.
+- **Status:** current task, last result and errors, shown in the bots panel and `::bots`.
+
+### Running scripts from the MCP
+
+The MCP gets `run_script { player, script, args? }`, which runs a registered script on a
+player who logged in. An agent can write or change a script, run it on a test account and
+watch it live in a browser before it is ever deployed to bots. `execute_code` stays for
+one-off code.
+
+The existing JSON routines (`data/definitions/bot-activities.json`) and the
+`bots:collect-definitions` brain actions keep working. They move over to bot scripts one at
+a time after PR 2.
+
+## PvP bots
+
+The current PvP bots (`brain/pvp/`, `behaviours/policies/Pvp*`, `behaviours/nodes/pvp/`)
+**stay as they are** and keep running by default. Separately, a `tick`-style bot script plugin
+ports them to the
+SDK:
+
+- The decision code (target selection, timing, specs, freeze and kite, prayer review, food,
+  loadouts) is reused as-is where it only reads state, switched to `sdk` reads where it
+  reads core.
+- Each action that is a direct call today becomes the click a player makes:
+  `combat.attack(target)` with `setFollowing` becomes `sdk.sendInteractPlayer(target, "Attack")`,
+  prayer toggles become `sendTogglePrayer`, gear switches `sendUseItem` on the Wield/Wear
+  option, eating the Eat option.
+- Loadout spawning and placement stay runtime setup steps, not SDK actions.
+- Anything the old bots read that a client couldn't see is listed in the PR, with what the
+  SDK version does instead. For example, `PvpCombatExecutionNode` values a target's worn gear,
+  which a player sees, but some checks read core combat state directly.
+- A parity harness runs old and new bots in the same fixed scenarios (seeded RNG, fixed
+  loadouts, tick-stepped) and compares per-tick decision traces and outcomes: hits, eats,
+  prayer switches, specs, kills, deaths. Every difference is reported, so each can be judged
+  as "a rule the old bot skipped" or "a porting bug".
+- A config switch picks which implementation spawns. Removing the old one is a later,
+  separate decision.
+
+## Layout
+
+A plugin, following rule 12's naming:
+
+```
+server/plugins/sdk/
+  PlayerSdk.plugin.js          registers the bot-input hook; no gameplay
+  BotSdk.PlayerSdk.js          the sdk layer
+  BotActions.PlayerSdk.js      the bot layer
+  State.PlayerSdk.js           visibility-limited state reads, getState()
+  Messages.PlayerSdk.js        builds ClientMessages entries (moved out of Context.AgentMcp.js)
+  Waits.PlayerSdk.js           tick-based waits
+  Script.PlayerSdk.js          defineBotScript and the script runtime
+  API.md                       generated method reference, as rs-sdk's
+```
+
+Other plugins `require` these modules, as the MCP already does with the bots' route
+planner. Core access goes through `api.core` (rule 2).
+
+## Delivery
+
+Four PRs, each reviewable and mergeable on its own:
+
+1. **SDK core and MCP.** Both layers for connected players; the MCP's player-control tools
+   rebuilt on them with the same names and outputs; `execute_code`; generated `API.md`; tests.
+2. **Bot input and script framework.** The shared input pipeline so bots take client
+   messages; `defineBotScript` with `tasks`, `run` and `tick`; the runtime pieces above;
+   `run_script` in the MCP; one example script plugin.
+3. **SDK PvP bots.** The new plugin beside the old one, the parity harness, the config
+   switch, and the parity report in the PR.
+4. **AI bots on the SDK.** Their tool list calls `bot` methods; other routines move over
+   one at a time afterwards.
+
+## Open questions
+
+1. Visibility radius for `getNearby*`: the client's view distance, or a smaller default with
+   a `radius` option as in the MCP's `observe` (default 15)?
+2. Should `execute_code` also be allowed to drive bots (spawned with `::bots`), or only
+   players that logged in?
+3. Perf budget for bots on the client path: target per-bot cost per tick, measured with the
+   MCP perf tools ([docs/agents/perf.md](agents/perf.md)) before and after PR 2.

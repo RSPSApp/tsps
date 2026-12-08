@@ -66,6 +66,8 @@ export class Bank extends ItemContainer {
     public static readonly FULL_EVENT = "bank:full";
     /** `{ player }` once the bank interface has opened (not on a tab change). */
     public static readonly OPENED_EVENT = "bank:opened";
+    /** `{ player }` after the interface is sent, including a reopen while already banking. */
+    public static readonly INTERFACE_OPENED_EVENT = "bank:interface-opened";
     /** Live's line when a withdraw finds no inventory room, for plugin storages in the bank too. */
     public static readonly INVENTORY_FULL_MESSAGE = INVENTORY_FULL_MESSAGE;
     /** Players whose items move between tabs, or load, without the capacity applying. */
@@ -1509,6 +1511,7 @@ export class Bank extends ItemContainer {
             .sendInterfaceFlagsRange((Bank.SIDE_INTERFACE_ID << 16) | Bank.SIDE_WORN_CHILD, 0, 27, Bank.SIDE_WORN_FLAGS)
             .sendVarbit(12393, 1)
             .sendString(`Bank of ${getWorldDefinition().name}`, (Bank.MAIN_INTERFACE_ID << 16) | 3);
+        getPluginManager().emitCustomEvent(Bank.INTERFACE_OPENED_EVENT, { player });
         // Captured: the bank opens on the inventory, not a container left in view last time.
         if (opening && sender.getVarbit(Bank.VIEW_CONTAINER_VARBIT) !== 0) {
             sender.sendVarbit(Bank.VIEW_CONTAINER_VARBIT, 0).sendConfig(Bank.VIEW_CONTAINER_OBJ_VARP, -1);

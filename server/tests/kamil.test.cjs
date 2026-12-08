@@ -1,4 +1,5 @@
-// Kamil (Desert Treasure I, Nightmare Zone): sword melee and an ice spell that hits twice and encases.
+// Kamil (Desert Treasure I, Nightmare Zone): sword melee and an ice spell that encases and hits 5.
+// Unit checks on the method; tests/kamil-engine.test.cjs runs the fight through the real engine.
 process.env.DISABLE_PLAYER_BOTS = '1';
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -49,24 +50,26 @@ test('every Kamil uses the plugin method, attacking every 4 ticks', t => {
   }
 });
 
-test('out of melee range he always casts: "Sallamakar Ro!" and two always-landing hits of at most 5', t => {
+test('out of melee range he always casts: "Sallamakar Ro!", no animation, one always-landing hit of exactly 5 two ticks later', t => {
   const { player, npc } = actors(t, KAMIL_IDS.quest, [3225, 3218]);
   withRandom(t, 0.99);
   const chat = [];
   t.mock.method(npc, 'forceChat', line => { chat.push(line); return npc; });
+  const animations = [];
+  t.mock.method(npc, 'performAnimation', a => { animations.push(a); return npc; });
   const method = core.CombatFactory.getMethod(npc);
   for (let i = 0; i < 30; i++) {
+    for (const key of [core.TimerKey.STUN, core.TimerKey.STUN_IMMUNITY]) player.getTimers().cancel(key);
     method.start(npc, player);
     assert.equal(method.type(), core.CombatType.MAGIC);
     const hits = method.hits(npc, player);
-    assert.equal(hits.length, 2);
-    for (const hit of hits) {
-      assert.equal(hit.isAccurate(), true);
-      assert.ok(hit.getTotalDamage() >= 0 && hit.getTotalDamage() <= 5, `damage ${hit.getTotalDamage()}`);
-      assert.equal(hit.getDelay(), Kamil._test.magicHitDelay(npc, player));
-    }
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].isAccurate(), true);
+    assert.equal(hits[0].getTotalDamage(), 5);
+    assert.equal(hits[0].getDelay(), 2);
   }
   assert.ok(chat.length === 30 && chat.every(line => line === 'Sallamakar Ro!'));
+  assert.deepEqual(animations, []);
 });
 
 test('beside him he swings his sword for up to his melee max hit (23; 43 hard)', t => {
@@ -91,23 +94,24 @@ test('diagonal is not melee range', t => {
   assert.equal(Kamil._test.inMeleeRange(npc, player), true);
 });
 
-test('a landed spell encases the player: stunned (no moving, attacking or eating), ice graphic, no teleport', t => {
+test('the cast encases the player at once: stunned (no moving, attacking or eating), frozen graphic and message, no teleport', t => {
   const { player, npc } = actors(t, KAMIL_IDS.quest, [3225, 3218]);
   const graphics = [];
-  t.mock.method(player, 'performGraphic', g => graphics.push(g.id ?? g.getId?.()));
+  t.mock.method(player, 'performGraphic', g => graphics.push([g.id, g.delay]));
+  const messages = [];
+  t.mock.method(player, 'sendMessage', m => messages.push(m));
   const method = core.CombatFactory.getMethod(npc);
   method.start(npc, player);
-  const [first, second] = method.hits(npc, player);
-  method.handleAfterHitEffects(first);
-  assert.deepEqual(graphics, [Kamil._test.ICE_IMPACT_GRAPHIC]);
+  assert.deepEqual(graphics, [[369, 10]]);
+  assert.deepEqual(messages, ["You've been frozen!"]);
   assert.equal(player.getTimers().has(core.TimerKey.STUN), true);
   assert.equal(player.getTimers().getTicks(core.TimerKey.STUN), Kamil._test.ENCASED_TICKS);
   assert.equal(Kamil._test.encased(player), true);
   const restriction = { player, destination: new core.Location(3222, 3222), allow: null };
   PluginManager.emitCustomEvent('teleport:can-start', restriction);
   assert.equal(restriction.allow, false);
-  assert.equal(first.getHandleAfterHitEffects(), true);
-  assert.equal(second.getHandleAfterHitEffects(), false, 'only the first hit encases');
+  const [hit] = method.hits(npc, player);
+  assert.equal(hit.getHandleAfterHitEffects(), false, 'the hit itself carries nothing');
 });
 
 test('the teleport refusal ends with the encasing', t => {

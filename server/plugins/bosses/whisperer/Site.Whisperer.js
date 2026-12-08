@@ -142,11 +142,20 @@ function ownsFragment(player) {
   return hasFragment(player) || (player.getBanks?.() ?? [])
     .some((bank, tab) => tab !== searchTab && fragments().some(id => bank?.getAmount?.(id) > 0));
 }
+/** Desert Treasure II's Whisperer chapter answers whether this player's disturb is the quest fight. */
+function questFight(player) {
+  const request = { player, allow: false };
+  Common.api.emitCustomEvent('whisperer:quest-eligible', request);
+  return request.allow === true;
+}
 function disturb({ player, npc }) {
   if (npc?.getId() !== Common.data.npcs.figure && npc?.getContentId?.(player) !== Common.data.npcs.figure)
     return false;
-  if (!complete(player))
+  const quest = !complete(player) && questFight(player);
+  if (!complete(player) && !quest)
     return false;
+  // The quest kill is the ordinary fight without the awakener's orb (rsprox 1703, 16251).
+  const offer = quest ? (_player, begin) => begin(false) : offerAwakening;
   if (!hasFragment(player)) {
     Common.objectBox(player, Common.data.items.fragment, Common.data.messages.noFragment);
     return true;
@@ -157,7 +166,7 @@ function disturb({ player, npc }) {
   const existing = sessionOf(player);
   if (existing) {
     if (existing.figure === npc)
-      offerAwakening(player, awakened => {
+      offer(player, awakened => {
         if (sessionOf(player) !== existing || existing.ended || existing.fight?.alive() || !atFigure())
           return false;
         existing.awakened = awakened;
@@ -169,10 +178,11 @@ function disturb({ player, npc }) {
   const p = npc.getLocation();
   if (!Common.inBounds(Common.data.site.arena, p))
     return false;
-  offerAwakening(player, awakened => {
+  offer(player, awakened => {
     if (sessionOf(player) || !atFigure())
       return false;
     const session = new Session(player);
+    session.quest = quest;
     session.awakened = awakened;
     sessions.set(player, session);
     session.area.enter(player);
@@ -317,4 +327,4 @@ function attach(api) {
   api.onCustomEvent('combat-achievements:kill-count', counts);
   api.onCustomEvent('combat-achievements:personal-best', best);
 }
-module.exports = { attach, Session, sessionOf, disturb, leave, fragmentAction, fragments, respawn, grave, suppressSpawn, reclaim, travel: Travel.travel };
+module.exports = { attach, Session, sessionOf, disturb, questFight, leave, fragmentAction, fragments, respawn, grave, suppressSpawn, reclaim, travel: Travel.travel };

@@ -54,6 +54,11 @@ export class TouchInputAdapter {
         this.applyIntents(this.recognizer.cancel());
     }
 
+    /** True while the finger is still a tap: not yet a drag, orbit or long-press. */
+    isTapPending(): boolean {
+        return this.recognizer.isAwaitingLongPress();
+    }
+
     destroy(): void {
         this.clearLongPressTimer();
         this.applyIntents(this.recognizer.cancel());

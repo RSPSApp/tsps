@@ -468,6 +468,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `EnchantedValley` | EnchantedValley | areas | yes | Enchanted Valley's trees: chopping wakes a level-scaled tree spirit instead of cutting the tree. (members only) |
 | `FeroxEnclave` | FeroxEnclave | areas | yes | Ferox Enclave: its barriers and safe ground, the Pools of Refreshment and the Clan Wars free-for-all arena behind the white portal. |
 | `ForthosDungeon` | ForthosDungeon | areas | yes | Forthos Dungeon: the Spider's Den's multi-combat room, the grubby gate's 57 Thieving unlock and the one-way east Temple Door. (members only) |
+| `ForthosTempleKey` | ForthosTempleKey | areas | yes | Forthos Dungeon's temple key: Olbertus' coin for dragonstones, the Stone Relief, the Sacred Bone Burner's faith, ashes and the key. (members only) |
 | `FossilBoneMachine` | FossilBoneMachine | areas | yes | Feed enriched bones into Fossil Island's strange machine for Prayer experience. (members only) |
 | `FossilIslandUnderwater` | FossilIslandUnderwater | areas | yes | Fossil Island rowboats and the sea floor dive, with an oxygen bar that drowns players lacking a fishbowl helmet and diving apparatus, and the merfolk trident's pufferfish charges. (members only) |
 | `FossilStorage` | FossilStorage | areas | yes | Fossil Island Museum Camp's fossil storage crates and the cleaning bench that cleans unidentified fossils. (members only) |
@@ -532,12 +533,14 @@ This table lists bundled plugins that have a description. The world config page 
 | `DoomOfMokhaiotl` | DoomOfMokhaiotl | bosses | yes | The Doom of Mokhaiotl: the ruins' entrance, the lobby and the delves. |
 | `DukeSucellus` | Duke Sucellus | bosses | yes | Duke Sucellus: his site, the preparation, the kill records and the fight. (members only) |
 | `Elvarg` | Elvarg | bosses | yes | Elvarg for Dragon Slayer: her lair, melee and dragonfire breath checked against antifire protection, and her kill state. |
+| `FossilWyverns` | FossilWyverns | bosses | yes | Fossil Island wyverns: slash melee, the spit or typeless ranged attack and the icy breath with its freeze. (members only) |
 | `GemstoneCrab` | GemstoneCrab | bosses | yes | The Gemstone Crab world boss in the Tlati Rainforest: a ten-minute timer that burrows between three mines and leaves a shell to mine for gems. (members only) |
 | `GiantLairs` | GiantLairs | bosses | yes | Obor and Bryophyta: their key-locked lairs, fights, chests and giant bones. |
 | `GiantMole` | GiantMole | bosses | yes | The Giant Mole in the Falador Mole Hole: melee only, burrowing to fixed resurface spots between 5% and 50% hitpoints. (members only) |
 | `GodWars` | GodWars | bosses | yes | God Wars Dungeon: the dungeon and its essence, camp crossings, the generals' shared or private chambers, and the generals' and bodyguards' fights. (members only) |
 | `GrotesqueGuardians` | GrotesqueGuardians | bosses | yes | Dusk and Dawn on the Slayer Tower roof: the key, bell and exit, the four-phase fight and the kill. (members only) |
 | `Hueycoatl` | Hueycoatl | bosses | yes | The Hueycoatl in the Darkfrost, Varlamore: a public or private fight with five body segments, Rain Fire, pillars, the half-health shield and a final phase. (members only) |
+| `IceTrollKing` | IceTrollKing | bosses | yes | The Ice Troll King (The Fremennik Isles): melee, a freezing Magic attack, thrown rocks and the knockback special. (members only) |
 | `KalphiteQueen` | KalphiteQueen | bosses | yes | The Kalphite Queen fight, run entirely from its encounter unit. (members only) |
 | `KillCountMessages` | KillCountMessages | bosses | yes | Tells the kill count on a kill for bosses whose count is kept only by Combat Achievements. (members only) |
 | `KingBlackDragon` | KingBlackDragon | bosses | yes | The King Black Dragon: the Lava Maze ladder, the spider room's lever into the lair and the lair's lever out, and the fight with dragonfire checked against antifire protection. (members only) |
@@ -595,6 +598,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `StandardBindings` | Standard Bindings | combat | yes | Standard-spellbook Bind, Snare and Entangle rules, including Swampbark armour. |
 | `StandardCurses` | Standard Curses | combat | yes | Standard-spellbook Confuse, Weaken and Curse, Vulnerability, Enfeeble and Stun stat drains. |
 | `TeleBlock` | TeleBlock | combat | yes | Tele Block follow-up: warns 30 seconds before it expires and keeps it on in the Ferox Enclave. |
+| `Teleother` | Teleother | combat | yes | The standard-spellbook Teleother Lumbridge, Falador and Camelot spells. (members only) |
 | `AdminCommands` | AdminCommands | commands | yes | Staff commands: teleporting, items and spawns, levels, kicks, mutes and bans, reloading data, and logging and debug tools. |
 | `ClickTeleport` | ClickTeleport | commands | yes | Lets staff teleport to a clicked tile with Ctrl+Shift click; for everyone else the click is a plain Ctrl-click walk. |
 | `DisplayName` | DisplayName | commands | yes | The ::displayname command, setting the name other players see within the 12-character, 28-day and 35-day reservation rules. |
@@ -634,7 +638,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GroupStorage` | GroupStorage | interface | yes | Group Ironman's shared group storage at the Group storage chests: 80 spaces (up to 200 with unlocks), one member at a time, Save to keep changes, deposit-only for leavers, members' items fixed on free-to-play worlds. |
 | `Grouping` | Grouping | interface | yes | Player groups of up to five with their own chat-channel, and the Grouping tab's activity chat-channels: ::group to form, invite, accept, promote, kick, leave or disband, kept across logins. A Group Ironman's group takes only Group Ironmen and keeps leavers for seven days. |
 | `HitpointsXpRate` | Hitpoints XP Rate | interface | yes | Tells the client the player's Hitpoints XP rate, so XP drops predict hits correctly. |
-| `IgnoreList` | IgnoreList | interface | yes | Reserved for the ignore list. Nothing is attached yet because the client does not send add or remove actions. |
+| `IgnoreList` | IgnoreList | interface | yes | The ignore list is handled by FriendsChatManager and PlayerRelations. |
 | `ItemsKeptOnDeath` | ItemsKeptOnDeath | interface | yes | Items Kept on Death screen showing what you would keep or lose, with skull, Protect Item, PvP and Wilderness level toggles. |
 | `KillLog` | KillLog | interface | yes | The Boss Kill Log: each boss's kill count and the player's resettable streak, opened from the ring of wealth and the POH adventure log. (members only) |
 | `LoginTips` | LoginTips | interface | yes | Sends a 'Did you know?' tip after the login greeting, following the All Settings row that turns them off. |
@@ -658,7 +662,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `SkillGuide` | SkillGuide | interface | yes | Opens the skill guide (new or old style, as All Settings chooses) when you pick View guide on a Skills tab stat, highlighting what your level-ups since you last looked unlocked (the Skills tab flashes until clicked), and opens a quest's journal from the Quest XP tab. |
 | `SkillLevelUp` | SkillLevelUp | interface | yes | Level-up feedback: chat message, unlock messages, graphic, sound and the level-up pop-up, which pauses skilling until you press Continue. |
 | `SpellbookSublist` | SpellbookSublist | interface | yes | The spellbook's Jewellery Enchantments View and Back buttons, which show the Enchant spells in the Magic tab. |
-| `StaffCrowns` | StaffCrowns | interface | yes | Shows the right chat icon before a player's name: a moderator or admin crown from their rights, else the Ironman icon. |
+| `StaffCrowns` | StaffCrowns | interface | yes | Shows rank crowns or account-mode icons before player names. |
 | `TabFilters` | TabFilters | interface | yes | Prayer and spellbook filter menus that hide prayers or spells, saved per player, with unusable spells hidden for new accounts. |
 | `TeleportInterface` | TeleportInterface | interface | yes | Adds the ::teleports command, a searchable teleport list with tabs, favourites, recent teleports and a Wilderness warning. |
 | `Teleports` | Teleports | interface | yes | Handles the home, training, PvP and boss teleport buttons and their dialogue menus, including boss instance destinations. |
@@ -691,7 +695,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `BoltPouch` | BoltPouch | items | yes | Adds the bolt pouch: four slots of up to 10,000 bolts, stored with Use, the Open interface's Remove and Unwield, and Hirko's sale. (members only) |
 | `Bonds` | Bonds | items | yes | Old school bonds: tradeable and untradeable forms, bond pouch interface, redeeming for membership days, converting and gifting bonds. |
 | `BoneSeeds` | BoneSeeds | items | yes | Opening a pot of bone seeds raises a Skeleton Mage that does a random emote and dies. (members only) |
-| `Bonecrusher` | Bonecrusher | items | yes | Bonecrusher: while charged and active in the inventory, crushes the bones a kill drops for Prayer XP, in full with the elite Morytania diary. (members only) |
+| `Bonecrusher` | Bonecrusher | items | yes | Bonecrusher and bonecrusher necklace: while charged and active, crushes the bones a kill drops for Prayer XP, in full with the elite Morytania diary. The necklace also restores Prayer while worn. (members only) |
 | `BottomlessMilkBucket` | BottomlessMilkBucket | items | yes | Bottomless milk bucket: holds up to 10,000 uses of one kind of milk, with Check, Fill and Empty; quests and dairy cows use it a use at a time. (members only) |
 | `BountyHunterWeapons` | BountyHunterWeapons | items | yes | Restricts imbued Bounty Hunter weapons, like the dark bow (BH), abyssal daggers (BH) and Zuriel's staff (bh), to permitted PvP minigames and combat rings. (members only) |
 | `BowOfFaerdhinen` | BowOfFaerdhinen | items | yes | Bow of Faerdhinen: uses one charge per shot, hit or miss, and has its inactive form, built on the shared crystal-weapon charge code. (members only) |
@@ -714,14 +718,14 @@ This table lists bundled plugins that have a description. The world config page 
 | `CrystalRecolour` | CrystalRecolour | items | yes | Crystal equipment recolours: the Elven Clan crystals recolour crystal armour and the corrupted blade of Saeldor and bow of Faerdhinen, keeping their charges. (members only) |
 | `CrystalSaw` | CrystalSaw | items | yes | Crystal saw: an invisible +3 Construction boost from the inventory for saw-and-hammer furniture, 28 charges (56 with the medium Western Provinces Diary), Check. (members only) |
 | `CrystalSinging` | CrystalSinging | items | yes | Crystal singing at the Prifddinas singing bowl: turns crystal seeds and shards into crystal armour, tools, weapons and teleport crystals for Smithing and Crafting XP. (members only) |
-| `DevilsElement` | DevilsElement | items | yes | The Devil's element's Demonic Pacts effect: a 30% weakness to every element on every target. (members only) |
+| `DevilsElement` | DevilsElement | items | yes | The Devil's element's effects: Demonic Pacts' 30% weakness to every element on every target, and the older doubled weakness (Raging Echoes, Grid Master). (members only) |
 | `DiaryRewards` | DiaryRewards | items | yes | Achievement diary reward items: their daily teleports, Falador shield prayer restore, Explorer's ring energy and the other diary rewards. (members only) |
 | `DizanasQuiver` | DizanasQuiver | items | yes | Dizana's quiver: an extra ammunition slot with Fill, charges, Open, Empty and Uncharge, plus its death rules and the Shrine of Ralos blessing. (members only) |
 | `DragonHunterLance` | DragonHunterLance | items | yes | Lets players combine a Hydra's claw with a Zamorakian hasta into a Dragon hunter lance, after a warning and a Proceed or Cancel menu. (members only) |
 | `DragonboneNecklace` | DragonboneNecklace | items | yes | Dragonbone necklace: while worn, burying or crushing bones restores Prayer points. (members only) |
 | `DragonfireShield` | DragonfireShield | items | yes | Dragonfire shield, ward and ancient wyvern shield: charges, Inspect, Check, Empty, absorbing dragonfire, the blast special and bonus defence. (members only) |
 | `DrakansMedallion` | DrakansMedallion | items | yes | Drakan's medallion: teleports to Ver Sinhaza, Darkmeyer, Slepe and Castle Drakan from the inventory or worn option, capped at Wilderness level 20. (members only) |
-| `DrygoreBlowpipe` | DrygoreBlowpipe | items | yes | The Drygore blowpipe: its attack, and in Leagues VI its double accuracy roll and burn. (members only) |
+| `DrygoreBlowpipe` | DrygoreBlowpipe | items | yes | The Drygore blowpipe: its attack, its double accuracy roll in Leagues V and VI, and its burn in Leagues VI. (members only) |
 | `DwarfCannon` | DwarfCannon | items | yes | Dwarf multicannon: setup, cannonballs, turning and firing, decay and repair, Nulodion's replacements, restricted areas and the ornament kit. (members only) |
 | `DyeMixing` | DyeMixing | items | yes | Mixes red, yellow and blue dyes into orange, green and purple dye, and dyes capes. |
 | `EclipseAtlatl` | EclipseAtlatl | items | yes | Eclipse atlatl: a short-range thrown weapon using atlatl darts, with its own attack speed and combat method and the Eclipse Moon set bonus. (members only) |
@@ -935,6 +939,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `CivilianCats` | CivilianCats | npcs | yes | West Ardougne civilians buy adult, overgrown, wily, lazy and hell cats for 100 Death runes (200 after the Ardougne easy diary) when the cat is used on them; Talk-to offers the price. (members only) |
 | `DarkmeyerFrank` | DarkmeyerFrank | npcs | yes | Lets players pet Frank, the bloodveld of Darkmeyer. (members only) |
 | `DemonicGorillas` | DemonicGorillas | npcs | yes | Adds the Crash Site Cavern's demonic and tortured gorillas: style changes after misses, protection prayers, boulders and anti-safespot rules. (members only) |
+| `DialogueHandouts` | DialogueHandouts | npcs | yes | NPCs whose dialogue says they sell, give, take or heal (pubs, monks, traders, guides) actually do it. |
 | `DormantNpcs` | DormantNpcs | npcs | yes | Makes disguised crabs, wyrms and Zanaris' zygomites lie dormant as scenery, rising and sinking when a player steps near, attacks or picks them. (members only) |
 | `DrJekyll` | DrJekyll | npcs | yes | Adds Dr Jekyll, the random-event NPC, with Talk-to and Dismiss options. (members only) |
 | `Dragons` | Dragons | npcs | yes | Gives standard, brutal and metallic dragons their melee and dragonfire attacks, with long range for brutal and metallic ones. |
@@ -947,13 +952,18 @@ This table lists bundled plugins that have a description. The world config page 
 | `Entrana` | Entrana | npcs | yes | Enforces Entrana's item restrictions on ferry and balloon travel: the monks search for armour, weapons, jars and supplies, with the Wiki's exceptions. (members only) |
 | `ForgottenFourRewards` | ForgottenFourRewards | npcs | yes | Saves each player's Forgotten Four reward state, using combat-achievement kill counts, for the ordered boss drop tables. (members only) |
 | `GeDecanters` | GeDecanters | npcs | yes | Adds the Grand Exchange decanting service, which swaps potion doses between vials in a player's inventory for a fee. (members only) |
+| `GelatinnothMother` | GelatinnothMother | npcs | yes | The Gelatinnoth Mother (Recipe for Disaster, Nightmare Zone): her 18-second colour cycle, damage only from the colour's weakness, and her paired ranged and magic attack. (members only) |
 | `Gertrude` | Gertrude | npcs | yes | Lets players buy another kitten from Gertrude after her quest for 100 coins, of a random colour, or of their choice while wearing an activated Ring of Charos. (members only) |
+| `Goraks` | Goraks | npcs | yes | Selects exported Gorak drops from the player's saved Gorak Plane kill and action hold. (members only) |
 | `Hans` | Hans | npcs | yes | Lets Hans in Lumbridge tell players how long they have played, completing the Lumbridge diary task for it. |
 | `HoopSnake` | HoopSnake | npcs | yes | Fossil Island's Hoop Snakes: stun one with a blunt attack, pick it up, then roll or release it. (members only) |
 | `Hydras` | Hydras | npcs | yes | Karuulm Slayer Dungeon hydras: magic and ranged attacks that switch style every three attacks, and a poison spit every twelfth that leaves pools on three tiles, with the captured animations, projectiles and sounds. (members only) |
 | `Imps` | Imps | npcs | yes | Imps teleport away in a puff of smoke, when hit and every 30-120 seconds. |
+| `IorwerthMossGiants` | IorwerthMossGiants | npcs | yes | The Iorwerth Dungeon moss giants use melee or magic in melee reach, and only walk in from further away. (members only) |
+| `JossikPrayerbooks` | JossikPrayerbooks | npcs | yes | Jossik's prayerbook unlocks and reclaims after Horror from the Deep. (members only) |
+| `Kamil` | Kamil | npcs | yes | Kamil (Desert Treasure I and Nightmare Zone) fights with a sword and an ice spell that freezes the player as he casts it and hits 5, stopping them moving, attacking, eating and teleporting; he teleports beside a player he can't hit. (members only) |
 | `Karim` | Karim | npcs | yes | Karim sells a kebab for one coin through his Talk-to dialogue. |
-| `Killerwatt` | Killerwatt | npcs | yes | Makes Killerwatts hit hard unless the player wears insulated boots, rerolling their hits to max 6 with the boots on and 15 without. (members only) |
+| `Killerwatt` | Killerwatt | npcs | yes | Killerwatts grow into their armed form when clicked, chase on a melee first attack, and answer at range with magical ranged attacks; hits are re-rolled to the Wiki's boots maxima. (members only) |
 | `LostProperty` | LostProperty | npcs | yes | Adds the Lost Property shop of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them. |
 | `LumbridgeGuide` | LumbridgeGuide | npcs | yes | Picks the Lumbridge Guide's dialogue depending on whether the player has lost their Amulet of the Eye. |
 | `MakeOverMage` | MakeOverMage | npcs | yes | Makeover Mage and the ::makeover command: change body kits and colours, pick pronouns, and unlock Halloween skins; new accounts see it at creation. |
@@ -1000,7 +1010,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `WiseOldMan` | WiseOldMan | npcs | yes | The Wise Old Man's world conditions and Recycling Centre cleanup. |
 | `WizardJalarast` | WizardJalarast | npcs | yes | Wizard Jalarast at the Wizards' Tower makes splitbark armour: Trade opens the purchase menu, and each piece takes its bark, fine cloth and coins. (members only) |
 | `Wyrms` | Wyrms | npcs | yes | Wyrm and wyrmling combat: melee when the target is adjacent, magic from range, with separate max hits per style. (members only) |
-| `Wyson` | Wyson | npcs | yes | Wyson the gardener sells woad leaves through his dialogue (15 coins for one leaf, 20 coins for two) and trades mole claws and skins for bird nests. |
+| `Wyson` | Wyson | npcs | yes | Wyson the gardener sells woad leaves through his dialogue (15 coins for one leaf, 20 coins for two) and trades mole claws and skins for bird nests, with nest boxes when they do not fit. |
 | `Zahur` | Zahur | npcs | yes | Zahur in Nardah makes unfinished potions from clean herbs and vials of water or blood for 200 coins each, after the hard Desert Diary or with a Herblore cape. (members only) |
 | `Zogres` | Zogres | npcs | yes | Zogres, skogres and Slash Bash take a quarter of most damage, half from Crumble Undead and full from brutal arrows. (members only) |
 | `ZombiePirates` | ZombiePirates | npcs | yes | Registers Chaos Temple pirate/druid hostility and selects the Medium Wilderness Diary pirate drop table. (members only) |
@@ -1019,6 +1029,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Doors` | Doors | objects | yes | Opens and closes doors, gates and double doors, swapping between closed and open locs, with route handling and reapplied state on region load. |
 | `FarmingShed` | FarmingShed | objects | yes | Borrow a rake and spade from the Lumbridge Swamp shed. |
 | `GreenFlame` | GreenFlame | objects | yes | The green campfire near the Salvager Overlook can be inspected. (members only) |
+| `HatStand` | HatStand | objects | yes | Hat stands: a hat used on one falls off onto the floor; other items cannot be put on it. |
 | `KeyChests` | KeyChests | objects | yes | Key-opened chests: Taverley crystal chest, Mount Karuulm brimstone chest, Larran's Wilderness chests, Prifddinas' Elven chest, Forthos' Grubby Chest, the Zombie Pirate's Locker and the Ruins of Tapoyauik moon key chest, plus crystal and moon key crafting. (members only) |
 | `Ladders` | Ladders | objects | yes | Climbing for ladders, staircases, trapdoors, ropes and similar scenery, moving the player a level up or down: ladders with the climb animation, staircases walked with none. |
 | `LeafyPalmTree` | LeafyPalmTree | objects | yes | Lets players shake Kharazi Jungle's Leafy Palm Trees for a palm leaf on the ground, with a 35-second cooldown per tree. (members only) |

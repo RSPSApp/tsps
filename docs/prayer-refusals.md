@@ -32,5 +32,6 @@ Prayer 72), so the unlock check runs before the level check.
 ## Not covered
 
 - The level line is captured for Rigour and Augury only; every other prayer uses the same template.
-- Ours: a learnt Rigour/Augury with enough Prayer but under 70 Defence keeps the old chat line
-  ("You need a Defence level of at least 70 to use that prayer."); no capture has that case.
+- A learnt Rigour or Augury with enough Prayer but under 70 Defence uses the same chat line as
+  Chivalry and Piety, naming the prayer: "You need a Defence level of at least 70 to use Rigour."
+  Augury and Piety use their own names. No capture has that case.

@@ -23,8 +23,9 @@
  * captured, and the other spots add it on the player's tile (Ours). The band's practice rhythm
  * animations are not played. No post-quest beach-crab
  * variant exists, so a completed player replays "crab-hunting-talking-to-the-crab-again".
- * The Crab dance emote is not unlocked (the dance conditions answer "not unlocked"). The
- * requirement refusal is a plain system message because the transcript has none.
+ * The crab dance is not a quest reward. Charting the Wintumber monument while ashore unlocks it,
+ * and these dance conditions follow that unlock. The requirement refusal is a plain system
+ * message because the transcript has none.
  */
 module.exports = function registerCrabQuestQuest(api) {
   const {
@@ -1372,6 +1373,14 @@ module.exports = function registerCrabQuestQuest(api) {
   // Conditions, choices and stage directions
   // ==========================================================================
 
+  /** The emote from charting the Wintumber monument ashore (emotes:unlock saves this name). */
+  function crabDanceUnlocked(player) {
+    const saved = player.getAttribute("emotes:unlocked");
+    if (Array.isArray(saved) && saved.includes("emote_crab")) return true;
+    const id = api.core.CacheDefinitions.getVarbitId("emote_crab");
+    return id != null && player.getPacketSender().getVarbit(id) >= 1;
+  }
+
   function answerCondition(event) {
     const { player, npcId, stepId } = event;
     if (!CRAB_NPC_IDS.has(npcId)) return null;
@@ -1436,9 +1445,9 @@ module.exports = function registerCrabQuestQuest(api) {
         return leaderCount(player) < ALL_LEADER_COUNT;
       case "U-Ic3c":
       case "sL_fYT":
-        return false;
+        return crabDanceUnlocked(player);
       case "foHwur":
-        return true;
+        return !crabDanceUnlocked(player);
       case "hdDZkC":
         return quest.isComplete(player) && !hasItem(player, SHELL_COLLECTION_ITEM_ID);
       // The practice talks: "the crab playing coconut" stands next to the red-shell crab.

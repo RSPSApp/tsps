@@ -308,6 +308,13 @@ test("t6025-6221: a son hands out his pairs at once to a player without any (Joh
   assert.equal(g.player.getInventory().getAmount(I.GOLDSMITH_GAUNTLETS), 3);
 });
 
+test("the Wiki: Avan hands a player without goldsmith gauntlets one pair in an objectbox", async (t) => {
+  const f = actor(t, { tile: AT.AVAN, value: 3 });
+  const { said } = await talk(f, AVAN, AT.AVAN, [], 1);
+  assert.ok(lines(said).includes(`BOX ${OBJECTBOX} ${I.GOLDSMITH_GAUNTLETS}: Avan hands you a pair of Goldsmith gauntlets.`), lines(said).join("\n"));
+  assert.equal(count(f, I.GOLDSMITH_GAUNTLETS), 1);
+});
+
 test("the Wiki: asked again, a son's 'Family Pest' is his short refusal; Dimintheis before all three asks after them", async (t) => {
   const f = actor(t, { tile: AT.JOHNATHON, value: 1, talked: ["johnathon"] });
   assert.deepEqual(lines((await talk(f, JOHNATHON, AT.JOHNATHON, ["Family Pest"])).said), [

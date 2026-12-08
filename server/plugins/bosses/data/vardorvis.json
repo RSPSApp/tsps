@@ -3,6 +3,7 @@
   "instance": { "sourceChunkX": 139, "sourceChunkY": 425, "width": 5, "height": 5 },
   "npcs": {
     "boss": 12223,
+    "questBoss": 12224,
     "largeTendril": 12225,
     "head": 12226,
     "axe": 12227,
@@ -36,6 +37,14 @@
       "strength": [270, 360],
       "defence": [215, 145],
       "maxHit": [32, 43]
+    },
+    "quest": {
+      "$comment": "Desert Treasure II's own Vardorvis (12224): cache hitpoints 500 and base levels 260/210/180, max hit 37 (osrsreboxed monsters). Defence 180-130 and max hit 30-37 are the Wiki's Quest column. The quest kill has no fight duration, personal best or respawn (rsprox 1703 [3759]).",
+      "hitpoints": 500,
+      "attack": 260,
+      "strength": [210, 280],
+      "defence": [180, 130],
+      "maxHit": [30, 37]
     },
     "awakened": {
       "hitpoints": 1400,

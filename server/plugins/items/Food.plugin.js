@@ -330,7 +330,7 @@ function mayEat(player, itemId, food) {
 function startTimers(player, food, bite) {
   const timers = player.getTimers();
   timers.extendOrRegister(core.TimerKey.FOOD, eatDelay(food, bite));
-  player.getCombat().delayAttack(food.combo ? COMBO_ATTACK_DELAY : ATTACK_DELAY);
+  player.getCombat().delayAttack((food.combo ? COMBO_ATTACK_DELAY : ATTACK_DELAY) - (core.PrayerHandler.metabolising(player) ? 1 : 0));
   if (food.combo) {
     timers.registers(core.TimerKey.KARAMBWAN, COMBO_DELAY);
     timers.registers(core.TimerKey.POTION, COMBO_DELAY);
@@ -399,7 +399,7 @@ function eat(event) {
   if (!mayEat(player, itemId, food)) return;
 
   startTimers(player, food, bite);
-  player.getPacketSender().sendInterfaceRemoval();
+  if (!event.preserveInterface) player.getPacketSender().sendInterfaceRemoval();
   player.getSkillManager().stopSkillable();
   // Wiki Tick_manipulation: eating delays the skilling timer by 3 ticks, a cooked karambwan by 2.
   SkillActions.delaySkilling(pluginApi, player, itemId === core.ItemIdentifiers.COOKED_KARAMBWAN ? KARAMBWAN_SKILL_DELAY : FOOD_SKILL_DELAY);

@@ -63,8 +63,8 @@
  *  - The tax bag is tracked in the persisted "quest.the_fremennik_isles.tax"
  *    attribute and mirrored onto the 5 cache tax bag items (0/10k/20k/29k
  *    thresholds); its Check option prints the exact wiki line.
- *  - Thorkel's alternative ore hand-in (starting-off-ore-delivery-talking-to-
- *    thorkel) is not wired to consume ore; the King's hand-in is the path.
+ *  - Thorkel's ore hand-in continues into the King's reward from "Please reward
+ *    this [man/woman]": the same boxes take the ore and pay the coins.
  *  - The Ice Troll King (5822) has no spawn in npc-spawns.json: he is spawned
  *    owner-only south of the cave bridge once the player has killed 10 frenzied
  *    trolls, at (2392,10244,1) (the lair tiles across the bridge); the head is
@@ -1537,6 +1537,26 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       value.includes("[number]")
     ) {
       event.text = fillText(event.player, value);
+    }
+    // Thorkel's "continue" has no stored target. The King's variant holds the boxes that take the ore.
+    if (
+      event.playing?.variant === "starting-off-ore-delivery-talking-to-thorkel" &&
+      value.includes("Please reward this") &&
+      stageOf(event.player) === STAGE_ORE_TASK
+    ) {
+      event.after = () => {
+        startTranscript(
+          api,
+          event.player,
+          KING_GJUKI_SORVOTT_IV,
+          PAGE,
+          "starting-off-ore-delivery-talking-to-king-sorvott-iv",
+          (steps) => {
+            const at = steps.findIndex((step) => step.id === "-UQEZy");
+            return at < 0 ? [] : steps.slice(at);
+          },
+        );
+      };
     }
   }
 

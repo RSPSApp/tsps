@@ -99,7 +99,7 @@ function end(event) {
   }
   for (const player of new Set([...event.site.participants, ...event.eggTakers, ...Common.nearbyPlayers(event.site.location, 15)])) dropEggs(player);
   // `forestry:event-completed` at the end, for each player who handed in an eligible egg ("Complete the Pheasant
-  // event"). Ours: the Wiki's end bonus (Woodcutting XP and bark by activity) isn't paid yet; the hand-ins are.
+  // event"). The event page says nothing extra is paid when it ends; the egg hand-ins already paid the bark and XP.
   for (const player of event.handedIn ?? []) Common.api.emitCustomEvent("forestry:event-completed", { player, event: "pheasant" });
   Spawns.ended(event);
 }

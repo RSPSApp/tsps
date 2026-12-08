@@ -21,7 +21,8 @@
  * the chatbox and opens the box that many ticks later instead, and `box.pauseTicks` closes it once the
  * box is continued and waits that many ticks before carrying on. A line's `pauseTicks`
  * closes the chatbox after it and waits that many ticks before the conversation carries on (a
- * scene between two lines). "npc-dialogue:start" plays a named variant on demand
+ * scene between two lines); an overhead line's `overheadTicks` replaces the generic 2-tick wait
+ * before the next step. "npc-dialogue:start" plays a named variant on demand
  * and returns an optional request.cancel handle scoped to that playback's chain/chatbox.
  * Speech, choices, random alternatives and named shops run through existing systems; a shop
  * with versions emits "npc-dialogue:shop" ({ player, npcId, target, shops, shop }) to pick one.
@@ -263,6 +264,17 @@ function listedSpeakerId(step, definition, speakerIdByName) {
   if (ids.includes(clicked)) return clicked;
   const named = speakerIdByName?.get(step.speaker);
   return ids.includes(named) ? named : ids[0];
+}
+
+/**
+ * The dialogue index entry for a talked-to actor: its own id, the spawned
+ * definition's id, a retired predecessor, the spawned parent, or an indexed
+ * child of that parent (a multi-NPC form the dump never lists as a separate NPC).
+ */
+function indexEntryFor(index, { npcId, definitionId, predecessorId, parentId, transformIds = [] } = {}) {
+  return [npcId, definitionId, predecessorId, parentId, ...transformIds]
+    .map((id) => (id === undefined ? undefined : index[String(id)]))
+    .find(Array.isArray) ?? [];
 }
 
 /** Transcript page name -> an NPC id that speaks it, so cutscene/paired speakers
@@ -1253,8 +1265,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             } else {
               actors.forEach(actor => actor.forceChat(formatted));
             }
-            // shortcut: generic 2-tick cadence, not a captured OSRS overhead timing.
-            api.core.TaskManager.submit(new api.core.CountdownTask(player, OVERHEAD_CONTINUATION_TICKS, () => {
+            // shortcut: generic 2-tick cadence, not a captured OSRS overhead timing, unless a line
+            // handler sets `overheadTicks` from a capture.
+            const overheadTicks = Number.isInteger(request.overheadTicks) && request.overheadTicks > 0
+              ? request.overheadTicks : OVERHEAD_CONTINUATION_TICKS;
+            api.core.TaskManager.submit(new api.core.CountdownTask(player, overheadTicks, () => {
               const current = manager.getCurrent?.();
               // A replacement dialogue owns the chat now; never close or continue it.
               if (current !== overheadAction) return;
@@ -1589,6 +1604,18 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   return cancel;
 }
 
+/** The cache uses both spellings, including Talk-To on the Tunnel of Chaos's three mages. */
+function talkToNpc(api, resolveTranscript, event) {
+  const name = event.definition.getName();
+  if (SPECIAL_NPC_DIALOGUES.has(name)) return false;
+  const resolved = resolveTranscript(event);
+  if (!resolved?.steps?.length) reportDialogueGap(event, resolved);
+  startDialogue(api, event, resolved?.steps?.length ? resolved.steps : [
+    { npc: PLACEHOLDER_LINE },
+  ], resolved?.branches, resolved?.context);
+  return true;
+}
+
 module.exports = {
   name: "NpcDialogues",
   description: "Plays Talk-to dialogue transcripts for NPCs from the generated dialogue data, with hooks so quests can alter lines, choices and conditions.",
@@ -1604,6 +1631,7 @@ module.exports = {
   collectPageLines,
   collectPageOptions,
   collectMenuBefore,
+  indexEntryFor,
   speakerIdIndex,
   listedSpeakerId,
   register(api) {
@@ -1665,8 +1693,27 @@ module.exports = {
       const npcId = event.npcId;
       // A transform the index doesn't know (Dr Harlow 16277) falls back to the spawned parent (3480),
       // and a successor of a retired NPC (Captain Harlan 16821) to the NPC it replaced (3216).
-      const entries = [npcId, event.npc?.getId?.(), PREDECESSOR.get(npcId)]
-        .map((id) => index[String(id)]).find(Array.isArray) ?? [];
+      // An unindexed child of a multi-NPC (Gnormadium's glider destinations 10445-10451 under
+      // parent 1359) falls back to an indexed child of that same clicked parent, never to an
+      // unrelated NPC that merely shares its cache name.
+      const parentId = event.npc?.getRealId?.() ?? npcId;
+      // A dialogue-only test may register this plugin before the cache is loaded; play always has it.
+      const transforms = api.core.CachePipeline?.isInitialized?.() === false
+        ? undefined
+        : api.core.CacheDefinitions.getNpc(parentId)?.transforms;
+      // Multi-NPC children often swap between different characters or states (Ice block 706 and
+      // Troll father 708). Only a sibling with the clicked child's own cache name is a form of
+      // the same NPC; anything else keeps its own page.
+      const clickedName = event.definition?.getName?.();
+      const cacheReady = api.core.CachePipeline?.isInitialized?.() !== false;
+      const sameName = (id) => cacheReady && api.core.NpcDefinition?.forId?.(Number(id))?.getName?.() === clickedName;
+      const entries = indexEntryFor(index, {
+        npcId,
+        definitionId: event.npc?.getId?.(),
+        predecessorId: PREDECESSOR.get(npcId),
+        parentId: sameName(parentId) ? parentId : undefined,
+        transformIds: (Array.isArray(transforms) ? transforms : []).filter((id) => id >= 0 && sameName(id)),
+      });
       const pages = entries
         .map((entry) => ({ page: String(entry.page ?? "").replace(/^Transcript:/, ""), variants: Array.isArray(entry.variants) ? entry.variants : [] }))
         .filter((entry) => Object.hasOwn(data, entry.page));
@@ -1797,16 +1844,8 @@ module.exports = {
     });
 
     api.onAnyNpcInteraction({
-      "Talk-to": (event) => {
-        const name = event.definition.getName();
-        if (SPECIAL_NPC_DIALOGUES.has(name)) return false;
-        const resolved = resolveTranscript(event);
-        if (!resolved?.steps?.length) reportDialogueGap(event, resolved);
-        startDialogue(api, event, resolved?.steps?.length ? resolved.steps : [
-          { npc: PLACEHOLDER_LINE },
-        ], resolved?.branches, resolved?.context);
-        return true;
-      },
+      "Talk-to": talkToNpc.bind(null, api, resolveTranscript),
+      "Talk-To": talkToNpc.bind(null, api, resolveTranscript),
     });
   },
 };

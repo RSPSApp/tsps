@@ -302,8 +302,46 @@ function fromFirstQuestion(steps) {
 }
 
 /** Counts right answers, and starts a retake of the first exam (its "same as above" has no target). */
+const CURATOR_PAGE = "Curator Haig Halen";
+const CERTIFICATE_VARIANTS = new Map([
+  ["LEVEL_1_CERTIFICATE", "showing-digsite-certificates-level-1-certificate"],
+  ["LEVEL_2_CERTIFICATE", "showing-digsite-certificates-level-2-certificate"],
+  ["LEVEL_3_CERTIFICATE", "showing-digsite-certificates-level-3-certificate"],
+]);
+const CERTIFICATE_TAKES = new Map([
+  ["Well that's great, well done. I'll take that for safekeeping; come and tell me when you are the next level.", "LEVEL_1_CERTIFICATE"],
+  ["Excellent work! I'll take that for safekeeping. Remember to come and see me when you have graduated.", "LEVEL_2_CERTIFICATE"],
+]);
+
+function showCertificate(event) {
+  const I = items();
+  const key = [...CERTIFICATE_VARIANTS.keys()].find((name) => I[name] === event.itemId);
+  const targetId = event.npcId ?? event.target?.getId?.();
+  if (!key || targetId !== curatorId() || golemCuratorStep(event.player)) return false;
+  event.handled = true;
+  const { startTranscript } = require("../QuestRuntime");
+  startTranscript(S.shared.api, event.player, targetId, CURATOR_PAGE, CERTIFICATE_VARIANTS.get(key), null, event.npc ?? event.target);
+  return true;
+}
+
+function takeShownCertificate(event) {
+  if (event.npcId !== curatorId()) return;
+  const key = CERTIFICATE_TAKES.get(event.text);
+  if (key) S.takeOne(event.player, items()[key]);
+}
+
+function giveCertificateReward(event) {
+  const reward = event.option === "Something to eat please." ? "CHOCOLATE_CAKE"
+    : event.option === "Something to drink please." ? "FRUIT_BLAST" : null;
+  if (!reward || event.npcId !== curatorId()) return;
+  const I = items();
+  if (!S.takeOne(event.player, I.LEVEL_3_CERTIFICATE)) return;
+  S.give(event.player, I[reward]);
+}
+
 function handleChoice(event) {
   const { player, npcId, option, stepId } = event;
+  if (npcId === curatorId()) return giveCertificateReward(event);
   if (!EXAMINER_NPC_IDS.has(npcId)) return;
   if (RIGHT_ANSWERS.has(stepId)) scores.set(player, (scores.get(player) ?? 0) + 1);
   if (NEXT_EXAM_OPTIONS.has(option)) scores.set(player, 0);
@@ -357,6 +395,7 @@ function acceptTea(player, slot) {
 
 /** The letters used on the examiner and the curator, and tea on the panning guide. */
 function handleItemOnNpc(event) {
+  if (showCertificate(event)) return;
   const { player, itemId } = event;
   const targetId = event.npcId ?? event.target?.getId?.();
   const I = items();
@@ -437,6 +476,7 @@ function attach(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
   api.onCustomEvent("npc-dialogue:line", handleGuideLine);
+  api.onCustomEvent("npc-dialogue:line", takeShownCertificate);
 }
 
 module.exports = { attach, selectVariant, answerCondition, helped, learnt, canPan, stamped, STUDENTS, PANNING_GUIDE_NPC_ID, PANNING_GUIDE_VARIANT };

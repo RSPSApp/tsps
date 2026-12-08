@@ -35,6 +35,8 @@ module.exports = {
     require("./leaguerelics/Toggles.LeagueRelics")(api);
     require("./leaguerelics/Hotfoot.LeagueRelics")(api);
     require("./leaguerelics/Woodsman.LeagueRelics")(api);
+    // Before Endless Harvest: its doubling banks what Infernal Gathering has burnt, smelted or cooked.
+    require("./leaguerelics/InfernalGathering.LeagueRelics")(api);
     require("./leaguerelics/EndlessHarvest.LeagueRelics")(api);
     require("./leaguerelics/Trickster.LeagueRelics")(api);
     require("./leaguerelics/PowerMiner.LeagueRelics")(api);
@@ -55,6 +57,9 @@ module.exports = {
     require("./leaguerelics/Bloodthirsty.LeagueRelics")(api);
     require("./leaguerelics/SlayerMaster.LeagueRelics")(api);
     require("./leaguerelics/FairysFlight.LeagueRelics")(api);
+    require("./leaguerelics/EternalJeweller.LeagueRelics")(api);
+    require("./leaguerelics/UnnaturalSelection.LeagueRelics")(api);
+    require("./leaguerelics/Botanist.LeagueRelics")(api);
     require("./leaguerelics/Globetrotter.LeagueRelics")(api);
     require("./leaguerelics/BankersNote.LeagueRelics")(api);
     require("./leaguerelics/ClueCompass.LeagueRelics")(api);
@@ -72,6 +77,7 @@ module.exports = {
     require("./leaguerelics/SoulHarvest.LeagueRelics")(api);
     require("./leaguerelics/EternalSustenance.LeagueRelics")(api);
     require("./leaguerelics/CullingSpree.LeagueRelics")(api);
+    require("./leaguerelics/RuinousPowers.LeagueRelics")(api);
     require("./leaguerelics/FlowState.LeagueRelics")(api);
     require("./leaguerelics/FlaskOfFervour.LeagueRelics")(api);
     require("./leaguerelics/Transmute.LeagueRelics")(api);
@@ -83,5 +89,6 @@ module.exports = {
     // The Knapsack hears gathering after Hotfoot's processing (attached above) and before its delivery.
     require("../items/storage/Knapsack.StorageItems").gathering(api, { product: require("./leaguerelics/Hotfoot.LeagueRelics").product });
     require("./leaguerelics/Hotfoot.LeagueRelics").late(api);
+    require("./leaguerelics/InfernalGathering.LeagueRelics").late(api);
   },
 };

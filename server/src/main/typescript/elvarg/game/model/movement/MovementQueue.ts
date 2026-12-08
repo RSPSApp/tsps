@@ -539,6 +539,11 @@ export class MovementQueue {
         return this.lastMoveCycle === World.getProcessCycle() - 1;
     }
 
+    /** The world cycle of this mobile's last step; negative before its first. */
+    public getLastMoveCycle(): number {
+        return this.lastMoveCycle;
+    }
+
     public wasBlockedByDynamicOccupancy(): boolean {
         return this.blockedByDynamicOccupancy;
     }
@@ -888,6 +893,8 @@ export class MovementQueue {
         const weight = Math.max(0, Math.min(64, p.getWeightKg()));
         const agility = p.getSkillManager().getCurrentLevel(Skill.AGILITY);
         const base = Math.floor((60 + Math.floor((67 * weight) / 64)) * (1 - agility / 300));
+        // The step's own cost, before any modifier (stamina, the endurance ring, a league): Ruinous Grace pays prayer for it.
+        PluginManager.emitCustomEvent("movement:run-step", { player: p, units: base });
         return Math.max(0, Math.floor(applyRunEnergyDrainModifiers(p, base)));
     }
 
@@ -1879,7 +1886,7 @@ export class MovementQueue {
         );
     }
 
-    public walkToObject(object: GameObject, action: Action, clickType = 0) {
+    public walkToObject(object: GameObject, action: Action, clickType = 0, itemId?: number) {
         const location = this.player.getLocation();
         const routeEvent: PluginObjectRouteEvent = {
             player: this.player,
@@ -1889,6 +1896,7 @@ export class MovementQueue {
             clickType,
             sourceLocation: { x: location.getX(), y: location.getY(), z: location.getZ() },
             destination: null,
+            ...(itemId === undefined ? {} : { itemId }),
         };
         // All object users share route overrides and reach restrictions, including items and bots.
         PluginManager.emitObjectRoute(routeEvent);

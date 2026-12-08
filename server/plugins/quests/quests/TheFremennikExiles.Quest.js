@@ -1309,11 +1309,11 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       // Molten glass and molten glass (i).
       case "hia57h":
       case "L9f-vG":
-      case "yj3IxO":
+      case "GNSB41":
         return !hasItem(player, MOLTEN_GLASS_ITEM);
       case "ffjoLb":
       case "tEOn3E":
-      case "OQRvzn":
+      case "MaVS6z":
         return hasItem(player, MOLTEN_GLASS_ITEM);
       case "wh85o9":
         return !hasItem(player, MOLTEN_GLASS_I_ITEM);
@@ -1321,11 +1321,11 @@ module.exports = function registerTheFremennikExilesQuest(api) {
         return hasItem(player, MOLTEN_GLASS_I_ITEM) && !hasItem(player, ASTRAL_RUNE_ITEM, 100);
       case "Bsq0Q6":
         return hasItem(player, MOLTEN_GLASS_I_ITEM) && hasItem(player, ASTRAL_RUNE_ITEM, 100);
-      case "Mw2A_K":
+      case "WsrhhY":
         return hasItem(player, MOLTEN_GLASS_I_ITEM);
-      case "puIcJz":
+      case "rKorlT":
         return !hasItem(player, MOLTEN_GLASS_I_ITEM);
-      case "7Qi3Ua":
+      case "JpJCRQ":
         return hasItemAnywhere(player, LUNAR_GLASS_ITEM);
       // Pet rock and the geyser.
       case "4wwkfk":
@@ -1419,7 +1419,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
         if (!hasPetRock(player) && !rockGone(player)) addItem(player, PET_ROCK_ITEM);
         return;
       case "jql-pN":
-      case "GEaVzt":
+      case "EmHvKv":
       case "hsbo5w":
         if (takeItem(player, MOLTEN_GLASS_ITEM)) {
           addItem(player, MOLTEN_GLASS_I_ITEM);

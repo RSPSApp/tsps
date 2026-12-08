@@ -115,6 +115,22 @@ test('Soulshot drains Magic by its reduced damage and cannot drain an already lo
   assert.equal(skills.getCurrentLevel(Skill.MAGIC), 88);
 });
 
+test('Soulshot fires the daggannoth arrow travel graphic', t => {
+  const attacker = fighter(t, 3100);
+  const target = fighter(t, 3104);
+  attacker.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(Items.SEERCULL));
+  attacker.getEquipment().setItem(Equipment.AMMUNITION_SLOT, new Item(Items.RUNE_ARROW, 10));
+  attacker.setSpecialActivated(true);
+  CombatFactory.getMethod(attacker);
+  const ids = [];
+  t.mock.method(PluginManager.getCoreApi().Projectile, 'createProjectile', (...args) => {
+    ids.push(args[2]);
+    return { withAngle() { return this; }, withProgress() { return this; }, sendProjectile() {} };
+  });
+  CombatSpecial.getById('seercull').getCombatMethod().start(attacker, target);
+  assert.deepEqual(ids, [473]);
+});
+
 test('Soulshot zero damage leaves Magic intact', t => {
   const hit = shot(t, { roll: 'min' });
   hit.getCombatMethod().handleAfterHitEffects(hit);

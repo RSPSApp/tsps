@@ -53,18 +53,50 @@ export class HitDamage {
 
     public setDamage(damage: number): void {
         this.damage = damage;
+        this.uncapped = undefined;
         this.update();
     }
 
     public incrementDamage(damage: number): void {
         this.damage += damage;
+        this.uncapped = undefined;
         this.update();
     }
 
-    /** Scales the damage, rounding down as OSRS does (a 17 into a protection prayer in PvP is 10). */
-    public multiplyDamage(mod: number): void {
-        this.damage *= mod;
+    /**
+     * What this splat held before capTo cut it to the health its target had left; undefined when
+     * it was not cut, or was set to something else since.
+     */
+    private uncapped: number | undefined;
+
+    /**
+     * Caps the damage to the health the target has left for this splat, keeping the larger roll: a
+     * reduction that follows (a protection prayer between players, the Elysian spirit shield) takes
+     * its share of that roll, not of the capped amount. Scaling the capped amount left a player on
+     * 1 health untouched by every hit through their prayer (40% off 1, rounded down, is 0).
+     */
+    public capTo(limit: number): void {
+        if (!Number.isFinite(limit)) return; // no limit to cap to
+        const cap = Math.max(0, Math.floor(limit));
+        if (this.damage <= cap) return;
+        const rolled = this.uncapped ?? this.damage;
+        this.damage = cap;
         this.update();
+        this.uncapped = rolled;
+    }
+
+    /**
+     * Scales the damage, rounding down as OSRS does (a 17 into a protection prayer in PvP is 10).
+     * A splat capTo cut scales its uncapped roll and is capped again: to `limit` when given (the
+     * health a multi-splat hit has left for this splat), else to what it was cut to.
+     */
+    public multiplyDamage(mod: number, limit?: number): void {
+        const scaled = (this.uncapped ?? this.damage) * mod;
+        const cap = limit ?? (this.uncapped !== undefined ? this.damage : undefined);
+        this.uncapped = undefined;
+        this.damage = scaled;
+        this.update();
+        if (cap !== undefined) this.capTo(cap);
     }
 
     /** Damage is always whole: anything scaled (prayer, the Elysian, bolt effects) rounds down. */

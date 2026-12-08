@@ -12,9 +12,11 @@ const Common = require("./Common.Scurrius");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
 const MONSTER = "Scurrius";
-/** data/definitions/npc-drops.json: the MVP (solo) and non-MVP tables, by the NPC whose first table they are. */
+/** data/definitions/npc-drops.json: the MVP (solo) and non-MVP tables, selected by explicit table id for each role. */
 const MVP_TABLE_NPC = Common.SOLO_ID;
 const NON_MVP_TABLE_NPC = Common.PUBLIC_ID;
+const MVP_TABLE = "scurrius";
+const NON_MVP_TABLE = "scurrius_2";
 
 let api = null;
 let core = null;
@@ -43,7 +45,7 @@ function onDeath({ npc, killer, damagers }) {
 }
 
 function roll(player, npcId) {
-  const request = { player, npcId, drops: [] };
+  const request = { player, npcId, tableId: npcId === MVP_TABLE_NPC ? MVP_TABLE : NON_MVP_TABLE, drops: [] };
   api.emitCustomEvent("npc-drops:roll-table", request);
   return request.drops;
 }

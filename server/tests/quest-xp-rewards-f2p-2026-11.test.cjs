@@ -25,9 +25,9 @@ const XP = [
   { file: 'BelowIceMountain', key: 'below_ice_mountain', xp: [[S.MINING, 1200, 'Mining']] },
 ];
 const LAMPS = [
-  { file: 'RomeoAndJuliet', key: 'romeo_and_juliet', lamp: 34754, count: 1, line: 'An antique lamp giving 500 XP' },
-  { file: 'ShieldOfArrav', key: 'shield_of_arrav', lamp: 34755, count: 1, line: 'An antique lamp giving 500 XP' },
-  { file: 'ErnestTheChicken', key: 'ernest_the_chicken', lamp: 34750, count: 1, line: 'An antique lamp giving 500 XP' },
+  { file: 'RomeoAndJuliet', key: 'romeo_and_juliet', lamp: 34754, count: 1, line: 'An Antique Lamp' }, // the rev 243 scroll (Romeo & Juliet recording, tick 1999)
+  { file: 'ShieldOfArrav', key: 'shield_of_arrav', lamp: 34755, count: 1, line: 'An Antique Lamp' },
+  { file: 'ErnestTheChicken', key: 'ernest_the_chicken', lamp: 34750, count: 1, line: 'An Antique Lamp' }, // rsprox 106205 scroll
   { file: 'BlackKnightsFortress', key: 'black_knights_fortress', lamp: 34748, count: 2, line: '2 Antique Lamps' }, // the rev 242 scroll (BlackKnightsFortress.bin tick 1113)
 ];
 
@@ -109,7 +109,7 @@ test('rubbing a lamp: any skill for 500, a combat skill or Prayer for 1,000; the
   const romeo = make(34754);
   assert.equal(rub({ player: romeo.p, item: romeo.item, itemId: 34754, slot: 3 }), true);
   assert.equal(xpreward.skills, undefined, 'any skill');
-  assert.equal(xpreward.onConfirm(S.FLETCHING, 'Fletching'), '<col=0000ff>Your wish has been granted!</col> You have been awarded 500 Fletching experience!');
+  assert.equal(xpreward.onConfirm(S.FLETCHING, 'Fletching'), '<col=0000ff>Your wish has been granted!</col><br>You have been awarded 500 Fletching experience!');
   assert.deepEqual(romeo.gained, [[S.FLETCHING, 500]]);
   assert.deepEqual(romeo.removed, [[3, 1]]);
   const knights = make(34748);

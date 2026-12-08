@@ -349,7 +349,7 @@ test('q059 post-quest casket exchange and recovery branches', () => {
   h.action(N.JOSSIK, 'wZLOyL'); // Saradomin
   assert.equal(h.inventory.get(I.RUSTY_CASKET), 0, 'the casket is handed over');
   assert.equal(h.inventory.get(I.DAMAGED_BOOK), 1);
-  assert.equal(h.variant(N.JOSSIK), null, 'after the exchange Jossik uses his default shop page');
+  assert.equal(h.variant(N.JOSSIK), 'subsequent-dialogue', 'after the exchange Jossik uses his default shop page');
 
   // Second claim is refused, so the reward is once-only.
   h.action(N.JOSSIK, 'UDtF8K');
@@ -369,7 +369,7 @@ test('q059 lost-casket recovery offers the book once without consuming one', () 
 
   h.action(N.JOSSIK, 'frpSFr'); // Guthix
   assert.equal(h.inventory.get(I.DAMAGED_BOOK_3), 1);
-  assert.equal(h.variant(N.JOSSIK), null);
+  assert.equal(h.variant(N.JOSSIK), 'subsequent-dialogue');
 
   // With no casket and no free slot the dialogue's full-inventory guard wins.
   const full = setup();

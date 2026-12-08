@@ -441,7 +441,8 @@ export class NPC extends Mobile {
 
     public appendDeath() {
         if (!this.isDying) {
-            if (PluginManager.emitNpcBeforeDeath({ npc: this, preventDeath: false })) {
+            const beforeDeath = { npc: this, preventDeath: false, animateAtOnce: false };
+            if (PluginManager.emitNpcBeforeDeath(beforeDeath)) {
                 return;
             }
             // A transformed or respawned NPC must not reuse rolls cached for its old state.
@@ -454,7 +455,7 @@ export class NPC extends Mobile {
                 player.getCombat().noteDyingOpponent(this);
                 player.getCombat().clearAttackerIf(this);
             }
-            TaskManager.submit(new NPCDeathTask(this));
+            TaskManager.submit(new NPCDeathTask(this, beforeDeath.animateAtOnce));
             this.isDying = true;
         }
     }

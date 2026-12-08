@@ -358,6 +358,7 @@ test("StaffCrowns: a staff crown wins, else the account's icon, else none", () =
   const icons = {};
   const staffApi = {
     core,
+    onServerStartup() {},
     onPlayerLogin: (handler) => (icons.login = handler),
     onCustomEvent: (name, handler) => (icons[name] = handler),
     emitCustomEvent: (name, payload) => custom[name]?.(payload),

@@ -16,11 +16,24 @@
  * Its full damage to the Corporeal Beast when stabbing is the Beast's own Corpbane list.
  */
 const Common = require("./Common.GridMaster");
+const League = require("../league/Common.LeagueMode");
 
 const { weapons } = Common.DATA;
 
+/**
+ * Who the effects serve: Grid Master characters, and any other mode that attaches (the Raging Echoes
+ * Echo bosses' khopesh, dogsword and spear are these same items). `core` is the attaching plugin's
+ * when no Grid Master world set Common's.
+ */
+const gates = [(player) => Common.isPlaying(player)];
+let attachedCore = null;
+const ctx = {
+  get core() { return Common.api ? Common.core : attachedCore; },
+  playing: (player) => gates.some((gate) => gate(player)),
+};
+
 function objId(gameval) {
-  return Common.core.CacheDefinitions.getObjId(gameval);
+  return ctx.core.CacheDefinitions.getObjId(gameval);
 }
 
 /** Whether `mobile` stands within `reach` tiles of `tile` (the 3x3 by default), with any of its tiles. */
@@ -33,7 +46,7 @@ function struck(tile, mobile, reach = 1) {
 
 /** The bolt lands on `tile`: the target if it is still there, and others content lets a splash hit. */
 function strike(attacker, target, tile, maximum, random = Math.random, struckBy = () => {}) {
-  const { CombatFactory, HitDamage, HitMask } = Common.core;
+  const { CombatFactory, HitDamage, HitMask } = ctx.core;
   const nearby = target.isNpc() ? attacker.getLocalNpcs() : attacker.getLocalPlayers();
   const victims = new Set([target, ...nearby].filter((mobile) => mobile && struck(tile, mobile) &&
     (mobile === target ? mobile.getHitpoints() > 0 : CombatFactory.canAttackSecondaryTarget(attacker, target, mobile))));
@@ -46,7 +59,7 @@ function strike(attacker, target, tile, maximum, random = Math.random, struckBy 
 }
 
 function graphic(gameval, delay = 0) {
-  const { CacheDefinitions, Graphic } = Common.core;
+  const { CacheDefinitions, Graphic } = ctx.core;
   return Graphic.atHeight(CacheDefinitions.getSpotanimId(gameval), 0, delay);
 }
 
@@ -56,14 +69,15 @@ function sound(player, id, delay = 0) {
 
 /** Calls a bolt onto where `target` stands now: `kind` is "passive" or "special" (data). */
 function callLightning(attacker, target, kind) {
-  const { Task, TaskManager, DamageFormulas, CombatType } = Common.core;
+  const { Task, TaskManager, DamageFormulas } = ctx.core;
   // "Summoned at the centre of the target's location" (Wiki; rsprox 3267 tick 297, a size-3 mammoth): a large target's centre tile.
   const at = target.getLocation();
   const half = Math.floor((Math.max(1, target.getSize?.() ?? 1) - 1) / 2);
   const tile = { x: at.getX() + half, y: at.getY() + half, z: at.getZ() };
   const { lightning, passiveShare, specialShare } = weapons.khopesh;
-  const share = kind === "special" ? specialShare : passiveShare;
-  const maximum = Math.floor(DamageFormulas.sourceMaxHit(attacker, CombatType.MELEE) * share);
+  const share = kind === "special" ? (League.leagueOf(attacker) === 5 ? 2.25 : specialShare) : passiveShare;
+  // A newly queued special at impact must not boost this bolt a second time.
+  const maximum = Math.floor(DamageFormulas.calculateMaxMeleeHit(attacker, false) * share);
   target.performGraphic(graphic(lightning[kind].charge));
   sound(attacker, lightning[kind].sound.id, lightning[kind].sound.delay);
   TaskManager.submit(new (class extends Task {
@@ -71,7 +85,7 @@ function callLightning(attacker, target, kind) {
     execute() {
       this.stop();
       if (!attacker.isRegistered() || attacker.getHitpoints() <= 0) return;
-      const { World, Location, CacheDefinitions } = Common.core;
+      const { World, Location, CacheDefinitions } = ctx.core;
       World.sendLocalGraphics(CacheDefinitions.getSpotanimId(lightning.strike.graphic), new Location(tile.x, tile.y, tile.z));
       sound(attacker, lightning.strike.sound.id, lightning.strike.sound.delay);
       // The strike shows on every victim in the 3x3 (rsprox 91, lines 275423-275431), not only the target.
@@ -94,7 +108,7 @@ function setStacks(player, value) {
 
 /** One stack goes after each run of `decayTicks` without an attack. */
 function restartDecay(player) {
-  const { Task, TaskManager } = Common.core;
+  const { Task, TaskManager } = ctx.core;
   decays.get(player)?.stop();
   if (!stacks(player)) return;
   const task = new (class extends Task {
@@ -109,12 +123,12 @@ function restartDecay(player) {
 }
 
 function wieldsSpear(player) {
-  return player.getEquipment().get(Common.core.Equipment.WEAPON_SLOT)?.getId?.() === objId(weapons.sunlightSpear.item);
+  return player.getEquipment().get(ctx.core.Equipment.WEAPON_SLOT)?.getId?.() === objId(weapons.sunlightSpear.item);
 }
 
 /** Each melee attack with the spear, a miss too, adds a stack. */
 function addStack({ attacker, combatType }) {
-  if (!attacker?.isPlayer?.() || combatType !== Common.core.CombatType.MELEE || !Common.isPlaying(attacker)) return;
+  if (!attacker?.isPlayer?.() || combatType !== ctx.core.CombatType.MELEE || !ctx.playing(attacker)) return;
   const player = attacker.getAsPlayer();
   if (!wieldsSpear(player)) return;
   setStacks(player, Math.min(weapons.sunlightSpear.maxStacks, stacks(player) + 1));
@@ -127,7 +141,7 @@ function teleported({ player }) {
 
 /** The slam's dust: eight rays of `reach` tiles from the player, the graphic a tile further out arriving later (rsprox 3299). */
 function sendRays(player) {
-  const { Location } = Common.core;
+  const { Location } = ctx.core;
   const { reach, rays } = weapons.sunlightSpear;
   const at = player.getLocation();
   for (const [name, [dx, dy]] of Object.entries(rays.directions)) {
@@ -140,12 +154,12 @@ function sendRays(player) {
 
 /** Sol Slam: the stacks pay for a hit on every NPC in reach, rolled up to the max hit plus 3% per prayer bonus. */
 function solSlam(player, random = Math.random) {
-  const { CombatFactory, CombatType, DamageFormulas, BonusManager, TaskManager, Task, HitDamage, HitMask } = Common.core;
+  const { CombatFactory, CombatType, DamageFormulas, BonusManager, TaskManager, Task, HitDamage, HitMask } = ctx.core;
   const spear = weapons.sunlightSpear;
   if (stacks(player) < spear.cost) return player.sendMessage(spear.needStacks);
   setStacks(player, stacks(player) - spear.cost);
   restartDecay(player);
-  player.performAnimation(new Common.core.Animation(Common.core.CacheDefinitions.getSeqId(spear.animation)));
+  player.performAnimation(new ctx.core.Animation(ctx.core.CacheDefinitions.getSeqId(spear.animation)));
   player.performGraphic(graphic(spear.graphic));
   sendRays(player);
   const prayer = player.getBonusManager().getOtherBonus()[BonusManager.PRAYER] ?? 0;
@@ -175,14 +189,14 @@ function solSlam(player, random = Math.random) {
 let lingeringLightning = null;
 
 function passive({ attacker, target, hit }, call = callLightning, random = Math.random) {
-  if (!target || !Common.isPlaying(attacker) || hit.getCombatMethod() === lingeringLightning) return;
-  if (!hit.isAccurate() || hit.getCombatType() !== Common.core.CombatType.MELEE) return;
-  const weapon = attacker.getEquipment().get(Common.core.Equipment.WEAPON_SLOT)?.getId?.();
+  if (!target || !ctx.playing(attacker) || hit.getCombatMethod() === lingeringLightning) return;
+  if (!hit.isAccurate() || hit.getCombatType() !== ctx.core.CombatType.MELEE) return;
+  const weapon = attacker.getEquipment().get(ctx.core.Equipment.WEAPON_SLOT)?.getId?.();
   if (weapon === objId(weapons.khopesh.item) && random() < weapons.khopesh.chance) call(attacker, target, "passive");
 }
 
 function registerSpecials(api) {
-  const { CombatSpecial, MeleeCombatMethod, Animation, ItemIdentifiers } = Common.core;
+  const { CombatSpecial, MeleeCombatMethod, Animation, ItemIdentifiers } = ctx.core;
   const { khopesh, dogsword, sunlightSpear } = weapons;
 
   api.registerCombatSpecial({
@@ -200,7 +214,7 @@ function registerSpecials(api) {
   lingeringLightning = new (class extends MeleeCombatMethod {
     start(character) {
       CombatSpecial.drain(character, khopesh.drain);
-      character.performAnimation(new Animation(Common.core.CacheDefinitions.getSeqId(khopesh.special.animation)));
+      character.performAnimation(new Animation(ctx.core.CacheDefinitions.getSeqId(khopesh.special.animation)));
       character.performGraphic(graphic(khopesh.special.graphic));
     }
 
@@ -210,14 +224,16 @@ function registerSpecials(api) {
   })();
   api.registerCombatSpecial({
     id: "thunder_khopesh", itemIds: [objId(khopesh.item)], drainAmount: khopesh.drain,
-    strengthMultiplier: 1, accuracyMultiplier: 1, traits: { hitCount: 2 }, combatMethod: lingeringLightning,
+    strengthMultiplier: 1, accuracyMultiplier: 1, traits: { hitCount: 2 },
+    traitsFor: (player) => ({ hitCount: 2, damageMultiplier: League.leagueOf(player) === 5 ? 1.5 : 1 }),
+    combatMethod: lingeringLightning,
   });
 
   const others = dogsword.effects.map((name) => ItemIdentifiers[name]);
   const judgement = new (class extends MeleeCombatMethod {
     start(character) {
       CombatSpecial.drain(character, dogsword.drain);
-      character.performAnimation(new Animation(Common.core.CacheDefinitions.getSeqId(dogsword.animation)));
+      character.performAnimation(new Animation(ctx.core.CacheDefinitions.getSeqId(dogsword.animation)));
       character.performGraphic(graphic(dogsword.graphic));
       if (!character.isPlayer()) return;
       const woof = Math.random() < dogsword.woof.chance;
@@ -238,7 +254,14 @@ function registerSpecials(api) {
   });
 }
 
-module.exports = function attach(api) {
+let attached = false;
+
+/** Registers the weapons once; every later call only widens who they serve (`playing`: a player predicate). */
+module.exports = function attach(api, playing) {
+  if (playing) gates.push(playing);
+  if (attached) return;
+  attached = true;
+  attachedCore = api.core;
   registerSpecials(api);
   api.onCombatHitResolved((event) => passive(event));
   api.onCombatHitDamage(addStack);

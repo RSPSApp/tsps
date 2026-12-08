@@ -423,6 +423,21 @@ export class Combat {
         this.cycleState = state;
         this.method = method;
 
+        // A dying NPC attacks no more but still takes the chase step of the tick it was killed on: its
+        // death animation waits for that step (NPCDeathTask, which stops it and ends the fight next tick).
+        if (this.character.isNpc() && this.character.getAsNpc().isDyingFunction()) {
+            state.skipPost = true;
+            if (!CombatRange.canReach(this.character, method, target)) {
+                this.character.getMovementQueue().setPursuitCheckpoint(PathFinder.naiveEntityDestination(this.character, target));
+            } else {
+                const closeIn = Combat.closeInDistance(this.character);
+                if (closeIn === null || CombatRange.within(this.character, target, closeIn)) {
+                    this.character.getMovementQueue().reset();
+                }
+            }
+            return;
+        }
+
         if (!CombatFactory.validTarget(this.character, target)) {
             this.trace("bail=invalidTarget", target);
             this.cancelIfCurrent(target, generation);

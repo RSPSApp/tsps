@@ -1,0 +1,1032 @@
+/**
+ * Desert Treasure II: the last medallion's trial and the finale, as live plays them (rsprox 1703,
+ * ticks 16260-18142): the knockout at the vault door, the hideout cell (hairclip, lockpicking,
+ * gate, chest), the altar scene and the Mysterious Figure's fight with its barrier, Asgarnia
+ * Smith's betrayal, the horn room, the four wights, the aftermath, the completion scroll and the
+ * ancient lamps. The main quest file keeps the shared state and calls in through the returned
+ * functions.
+ */
+module.exports = function registerDesertTreasureIIFinale(api, dt2) {
+  const { createQuestLockpicking } = require("../QuestLockpicking");
+  const { setCutsceneInterface } = require("../QuestScenes");
+  const core = api.core;
+  const { I, N, S, PAGE, attrs: A } = dt2;
+
+  // ---------------------------------------------------------------- ids (rsprox 1703 and the cache)
+  const VAULT_DOOR_SOUND = 228;
+  const KNOCKOUT_GRAPHIC = 157, KNOCKOUT_ANIM = 836, KNOCKOUT_SOUNDS = [163, 512, 2727];
+  const KNOCKOUT_HEAD = N.MYSTERIOUS_FIGURE_3; // 12298, chathead of "Pathetic."
+  const KNOCKOUT_HEAD_ANIM = 588;
+  const WAKE_ANIM = 8328;
+  const PRISON_SONG = 147;
+  const HOLDING_INVENTORY_VARBIT = 14283; // holding_inventory_location: 3 while the gear is in the chest
+  const CELL_LOCK_PICKED_VARBIT = 15124; // varp 3786 bit 31
+  const HORN_ROOM_VARBIT = 15158; // varp 3956 bit 0
+  const HORN_SCENE_VARBIT = 15174; // varp 3958 bits 13-15
+  const QUEST_FINISHED_VARBIT = 15175; // varp 3958 bits 16-17
+  const HAIRCLIP = I.HAIR_CLIP_3; // 28408
+  const ITEM_FOUND_SOUND = 2582;
+  const LOCK_FAIL_SOUND = 2402, LOCK_PICKED_SOUND = 2419;
+  const LOCK_PINS = 5;
+  const GATE_SOUND = 71;
+  const CELL_GATE = 48774, CELL_GATE_OPEN_FRAME = 38848, CELL_GATE_OPEN_LEAF = 48776;
+  const CELL_GATE_TILE = [3107, 9248], CELL_GATE_LEAF_TILE = [3107, 9249], CELL_INSIDE_TILE = [3106, 9248];
+  const CELL_BED = 48777, CELL_BED_TILE = [3103, 9246];
+  const CELL_CHEST = 48771, CELL_CHEST_OPEN = 48773, CELL_CHEST_TILE = [3115, 9263];
+  const CHEST_ANIM = 536, CHEST_SOUND = 52, CHEST_OPEN_SOUND = 51;
+  const CELL_ALTAR_TILE = [3086, 9259];
+  const WARD_TILE = [3098, 9260], WARD_GRAPHIC = 2287, WARD_SOUND = 6847;
+  const CELL_PORTAL = 48767;
+  const RETURN_PORTAL = 48770, RETURN_PORTAL_TILE = [3175, 2887];
+  const CELL_LANDING = [3105, 9247, 0];
+  const FIGHT_LANDING = [3087, 9260, 0];
+  const QUARRY_LANDING = [3175, 2888, 0];
+  const FIGURE_SCENE_TILE = [3101, 9260, 0]; // 14 tiles east of the altar landing
+  // The fight's locs, as live's fight instance has them (t16443): the escape barrier and the
+  // cell's furniture swapped for forms without ops. [id, x, y, shape, rotation]
+  const BARRIER_ESCAPE = 48781, BARRIER_LEAVE = 48782;
+  const FIGHT_LOCS = [
+    [BARRIER_ESCAPE, 3099, 9260, 0, 0],
+    [48768, 3104, 9266, 10, 3], // the portal
+    [48775, 3107, 9248, 0, 1], // the gate
+    [48772, 3115, 9263, 10, 0], // the chest
+    [48780, 3086, 9259, 10, 3], // the altar
+    [48778, 3103, 9246, 10, 3], // the bed
+  ];
+  const FIGURE_DEATH_SOUNDS = [2663, 2663, 512];
+  const FIGURE_TAUNTS = [
+    "Come on! Show me a challenge!", "You can do better than that!", "Is that all you have to give?!",
+    "I don't know how you lasted this long!", "Some fighter you are!", "Really? Is that it?",
+    "Yes! Show me what you've got!", "Finally, a proper challenger!",
+  ];
+  // The first taunt 22 ticks into the fight, then every 24-30 ticks (t16445-17161).
+  const FIRST_TAUNT_TICKS = 22, TAUNT_TICKS = [24, 30];
+  const PRAYER_HEAD_ICONS = 440; // headicons_prayer: 0 melee, 1 ranged, 2 magic
+  // Smith's betrayal (t17302-17348).
+  const SMITH_CAST_ANIM = 7617, SMOKE_BOMB_PROJECTILE = 2295, SMOKE_BOMB_SOUND = 2708;
+  const SMOKE_CLOUD = 46622, SMOKE_SOUND = 2412, DAZED_SOUNDS = [1678, 1464];
+  const ATMOSPHERE_GROUP = 845, ATMOSPHERE_SCRIPT = 7057;
+  const SMITH_SCENE_SOUND = 4195;
+  const VAULT_LANDING = [3165, 6431, 1];
+  const LANDING_SOUND = 2607;
+  const VAULT_STEPS = 48797, VAULT_STEPS_TILE = [3167, 6429, 1];
+  // The horn room, at the FinalVaultArea's source coordinates (live's cutscene shifted by -4736,+3650).
+  const HORN_SCENE_START = [3296, 6430], HORN_SCENE_STEPS = 11;
+  const HORN_SMITH_TILE = [3296, 6444], HORN_TILE = [3296, 6448];
+  const HORN_ROOM_SOUND = 3924, ARRIVAL_SOUND = 6767, SPELL_SOUND = 6656, DEPART_SOUND = 6833;
+  const MUSIC = { tickTock: 748, masterOfPuppets: 752, hisFaithfulServants: 746 };
+  const REVEAL_JINGLE = 300;
+  const DISGUISED = { smith: 12421, azzanadra: 12420, persten: 12423, assassin: 12422, ketla: 12418, kasonde: 12419 };
+  const AFTERMATH_HAZEEL = 12406, AFTERMATH_AZZANADRA = 12407;
+  const AFTERMATH_LANDING = [3296, 6442, 0];
+  const SLISKE_WIGHTS_TILE = [3295, 6441]; // live: (-1,+3) from the player's start, as the wights' tiles in the main file
+  const BARROWS = [
+    [N.GUTHAN_THE_INFESTED_2, 3292], [N.DHAROK_THE_WRETCHED_2, 3293], [N.AHRIM_THE_BLIGHTED_2, 3294],
+    [N.TORAG_THE_CORRUPTED_2, 3298], [N.KARIL_THE_TAINTED_2, 3299], [N.VERAC_THE_DEFILED_2, 3300],
+  ];
+  // The aftermath's chatheads as live sends them; the transcript's speaker ids list older forms.
+  const LIVE_HEADS = {
+    "Asgarnia Smith": 12292, "Mysterious Voice": 12295, "Dr Banikan": 12294, "Hazeel": 12303, "Azzanadra": 12306,
+    "Enakhra": 12309, "Akthanakos": 12311, "Sliske": 12314, "Wizard Persten": 12381, "Assassin": 12350,
+    "Ketla": 12233, "Kasonde": 12260, "Mysterious Figure": 12298,
+  };
+  const STATIC_ROOM_HEADS = { "Hazeel": AFTERMATH_HAZEEL, "Azzanadra": AFTERMATH_AZZANADRA };
+  const FINALE_VARIANTS = new Set(["the-desert-treasure-disputes-of-the-mahjarrat", "the-desert-treasure-aftermath",
+    "the-desert-treasure-inspecting-the-altar-in-the-temple"]);
+  const DISPUTES = "the-desert-treasure-disputes-of-the-mahjarrat";
+  const SMOKE_BOMB_STEP = "lnBBaf";
+  const RING_NOT_BROUGHT_STEP = "5SaTEj", RING_BROUGHT_STEP = "ZicU9h";
+  const LAMP_SOUND = 2655, LAMP_XP = 100000, LAMP_MIN_LEVEL = 60;
+
+  const FADE_MOUNT = (161 << 16) | 1, FADE_GROUP = 174, FADE_SCRIPT = 948;
+  const FADE_OUT = [0, 255, 0, 0, 50], FADE_IN = [0, 0, 0, 255, 50], FADE_BLACK = [0, 0, 0, 0, 0];
+
+  const GATE_OPENED = A.FINAL_CELL_GATE_OPENED;
+  const HORN_REVEALED = "desert-treasure-ii:final-horn-revealed";
+  api.persistAttribute?.(GATE_OPENED, false);
+  api.persistAttribute?.(HORN_REVEALED, false);
+
+  const scenes = new WeakMap(); // player -> the scene playing (knockout, altar, betrayal ...)
+  const fightLocs = new WeakMap(); // player -> the owner-only locs of the Figure's fight
+  const figureClock = new WeakMap(); // the Figure -> { ticks, nextTaunt, taunt }
+  const wardTiles = new WeakMap(); // player -> the last tile seen in the cell
+  const hornRoom = new WeakSet(); // players shown the horn room (dt2_hornroom 15158)
+
+  // ---------------------------------------------------------------- helpers
+  const tile = (x, y, z = 0) => new core.Location(x, y, z);
+  const at = (p) => {
+    const location = p?.getLocation?.();
+    return location ? { x: location.getX?.() ?? location.x, y: location.getY?.() ?? location.y, z: location.getZ?.() ?? location.z ?? 0 } : null;
+  };
+  const sender = (p) => p.getPacketSender();
+  function later(p, ticks, action) {
+    if (ticks <= 0) return action();
+    core.TaskManager.submit(new (class extends core.Task {
+      constructor() { super(ticks, p); }
+      execute() { this.stop(); if (p.isRegistered?.() !== false) action(); }
+    })());
+  }
+  /** Runs [tick, action] pairs; the scene's name holds `inScene` until its last step. */
+  function scene(p, name, steps) {
+    scenes.set(p, name);
+    const last = Math.max(...steps.map(([ticks]) => ticks));
+    for (const [ticks, action] of steps) {
+      later(p, ticks, () => {
+        if (scenes.get(p) !== name) return;
+        action();
+        if (ticks === last) scenes.delete(p);
+      });
+    }
+  }
+  const inScene = (p, name) => (name ? scenes.get(p) === name : scenes.has(p));
+  function fade(p, args) {
+    sender(p).sendSubInterface?.(FADE_MOUNT, FADE_GROUP, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+  }
+  const closeFade = (p) => sender(p).closeSubInterface?.(FADE_MOUNT);
+  const sound = (p, id, delay = 0, loops = 1) => sender(p).sendSoundEffect?.(id, loops, delay, 1);
+  const unlockMusic = (p, trackId) => api.emitCustomEvent("music:unlock-track", { player: p, trackId });
+  /** OSRS angles: 0 south, 512 west, 1024 north, 1536 east. */
+  function face(entity, angle) {
+    const here = at(entity);
+    if (!here) return;
+    const [dx, dy] = { 0: [0, -1], 512: [-1, 0], 1024: [0, 1], 1536: [1, 0] }[angle];
+    entity.setPositionToFace?.(tile(here.x + dx, here.y + dy, here.z));
+  }
+  const animate = (entity, id, delay = 0) => entity?.performAnimation?.(new core.Animation(id, delay));
+  const graphic = (entity, id) => entity?.performGraphic?.(new core.Graphic(id));
+  const blockMovement = (p, blocked) => p.getMovementQueue?.()?.setBlockMovement?.(blocked)?.reset?.();
+  const owned = (p) => {
+    let actors = dt2.spawned().get(p);
+    if (!actors) dt2.spawned().set(p, actors = {});
+    return actors;
+  };
+  function removeNpc(npc) {
+    if (!npc) return;
+    const add = core.World.getAddNPCQueue();
+    for (let index = add.indexOf(npc); index >= 0; index = add.indexOf(npc)) add.splice(index, 1);
+    if (npc.isRegistered?.() && !core.World.getRemoveNPCQueue().includes(npc)) core.World.getRemoveNPCQueue().push(npc);
+    npc.getArea?.()?.detach?.(npc);
+  }
+  function spawnOwned(p, id, [x, y, z = 0]) {
+    return api.spawnNpc({ id, x, y, z, wanderRadius: 0, owner: p, ownerOnly: true });
+  }
+  const typed = (p, speaker, line) => sender(p).sendTypedMessage?.(116, `${speaker}|${line}`);
+
+  // ---------------------------------------------------------------- varbits
+  /** The finale's varbits that the main file's progress sync does not send. */
+  function syncVarbits(p) {
+    const out = sender(p);
+    const complete = dt2.quest().isComplete?.(p) === true;
+    out.sendVarbit(CELL_LOCK_PICKED_VARBIT, p.getAttribute(A.FINAL_CELL_OPEN) === true ? 1 : 0);
+    out.sendVarbit(HOLDING_INVENTORY_VARBIT, p.getAttribute(A.FINAL_CELL_GEAR) ? 3 : 0);
+    out.sendVarbit(HORN_ROOM_VARBIT, hornRoom.has(p) ? 1 : 0);
+    out.sendVarbit(QUEST_FINISHED_VARBIT, complete ? 1 : 0);
+  }
+  function leaveHornRoom(p) {
+    if (!hornRoom.delete(p)) return;
+    sender(p).sendVarbit(HORN_ROOM_VARBIT, 0);
+  }
+
+  // ---------------------------------------------------------------- the knockout (t16333-16354)
+  /** The vault door with the last medallion: the Figure knocks the player out and locks them up. */
+  function startKnockout(p) {
+    if (inScene(p)) return true;
+    blockMovement(p, true);
+    sound(p, VAULT_DOOR_SOUND);
+    scene(p, "knockout", [
+      [2, () => face(p, 1536)],
+      [3, () => {
+        graphic(p, KNOCKOUT_GRAPHIC);
+        KNOCKOUT_SOUNDS.forEach(id => sound(p, id));
+        animate(p, KNOCKOUT_ANIM);
+      }],
+      [5, () => {
+        new core.NpcDialogue(-1, KNOCKOUT_HEAD, "Pathetic.", "Mysterious Figure", KNOCKOUT_HEAD_ANIM).sendHeld(p);
+        fade(p, FADE_OUT);
+      }],
+      [8, () => imprison(p)],
+      [9, () => dt2.syncNativeProgress(p)],
+      [16, () => {
+        animate(p, WAKE_ANIM);
+        sender(p).sendInterfaceRemoval();
+        fade(p, [0, 0, 0, 255, 80]);
+        blockMovement(p, false);
+      }],
+      [19, () => closeFade(p)],
+    ]);
+    return true;
+  }
+  function imprison(p) {
+    if (!dt2.inLastMedallionTrial(p) || p.getAttribute(A.FINAL_CELL_ACTIVE)) return;
+    p.setAttribute(A.FINAL_CELL_ACTIVE, true);
+    p.setAttribute("desert-treasure-ii:final-cell-pending", false);
+    p.getInventory().deleteNumber(dt2.lastMedallion(p), 1);
+    dt2.storeFinalCellGear(p);
+    p.moveTo(tile(...CELL_LANDING));
+    face(p, 1024);
+    sender(p).sendSong?.(PRISON_SONG);
+    syncVarbits(p);
+  }
+
+  // ---------------------------------------------------------------- the cell
+  // The lock's own logout and death hooks would come after the quest's; the quest's handlers
+  // cancel it instead (handleLogout, handleDeath), so its hook order is unchanged.
+  const lockApi = new Proxy(api, {
+    get: (target, key) => {
+      if (key === "onPlayerLogout" || key === "onPlayerDeath") return () => {};
+      const value = target[key];
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  const lockpicking = createQuestLockpicking(lockApi, {
+    activePins: LOCK_PINS,
+    target: () => Math.floor(Math.random() * 6 ** LOCK_PINS),
+    failSound: LOCK_FAIL_SOUND,
+    onSolved: lockPicked,
+  });
+  function lockPicked(p) {
+    if (!p.getAttribute(A.FINAL_CELL_ACTIVE)) return;
+    p.setAttribute(A.FINAL_CELL_OPEN, true);
+    const inventory = p.getInventory();
+    if (inventory.getAmount(HAIRCLIP) > 0) inventory.deleteNumber(HAIRCLIP, 1);
+    syncVarbits(p);
+    sound(p, LOCK_PICKED_SOUND);
+    sound(p, LOCK_PICKED_SOUND);
+    dt2.statement(p, "You manage to pick the lock on the gate.");
+  }
+  function searchBed(p) {
+    if (p.getAttribute(A.FINAL_CELL_OPEN)) return true;
+    if (!dt2.has(p, HAIRCLIP)) p.getInventory().adds(HAIRCLIP, 1);
+    sound(p, ITEM_FOUND_SOUND);
+    dt2.itemStatement(p, HAIRCLIP, "You find a hairclip hidden in the bed.");
+    return true;
+  }
+  /** Gate 48774's Open: the lockpicking until 15124 is set, then the gate swings for one pass (dt2 88 -> 90). */
+  function useCellGate(p) {
+    if (inScene(p)) return true;
+    if (!p.getAttribute(A.FINAL_CELL_OPEN)) {
+      if (dt2.has(p, HAIRCLIP)) {
+        face(p, 1536);
+        lockpicking.open(p);
+      }
+      return true;
+    }
+    if (!p.getAttribute(GATE_OPENED)) {
+      p.setAttribute(GATE_OPENED, true);
+      dt2.syncNativeProgress(p);
+    }
+    sound(p, GATE_SOUND);
+    const here = at(p);
+    // The cell is south and west of the gate (the lock is picked from 3106,9248); the way out is north.
+    const inside = !here || here.y <= CELL_GATE_TILE[1];
+    const [first, second] = inside ? [CELL_GATE_TILE, CELL_GATE_LEAF_TILE] : [CELL_GATE_LEAF_TILE, CELL_GATE_TILE];
+    const shut = new core.GameObject(CELL_GATE, tile(...CELL_GATE_TILE), 0, 1, null);
+    const frame = new core.GameObject(CELL_GATE_OPEN_FRAME, tile(...CELL_GATE_TILE), 0, 1, null);
+    const leaf = new core.GameObject(CELL_GATE_OPEN_LEAF, tile(...CELL_GATE_LEAF_TILE), 0, 2, null);
+    p.moveTo(tile(...first));
+    scene(p, "gate", [
+      [2, () => {
+        sender(p).sendObject?.(frame);
+        sender(p).sendObject?.(leaf);
+        p.moveTo(tile(...(inside ? second : CELL_INSIDE_TILE)));
+      }],
+      [4, () => {
+        sender(p).sendObjectRemoval?.(leaf);
+        sender(p).sendObject?.(shut);
+      }],
+    ]);
+    return true;
+  }
+  /** The chest outside the cell gives the gear back (t16387-16399). */
+  function searchChest(p) {
+    if (inScene(p) || !p.getAttribute(GATE_OPENED) && !p.getAttribute(A.FINAL_CELL_CHEST)) return true;
+    if (p.getAttribute(A.FINAL_CELL_CHEST)) return true;
+    face(p, 1024);
+    const closed = new core.GameObject(CELL_CHEST, tile(...CELL_CHEST_TILE), 10, 0, null);
+    const open = new core.GameObject(CELL_CHEST_OPEN, tile(...CELL_CHEST_TILE), 10, 0, null);
+    scene(p, "chest", [
+      [1, () => {
+        animate(p, CHEST_ANIM, 10);
+        sound(p, CHEST_SOUND, 10);
+      }],
+      [2, () => {
+        // Refused (bank full): the gear stays in the chest, and the chest can be searched again.
+        if (!dt2.restoreFinalCellGear(p)) return;
+        p.setAttribute(A.FINAL_CELL_CHEST, true);
+        syncVarbits(p);
+        sender(p).sendObject?.(open);
+        sound(p, CHEST_OPEN_SOUND, 45);
+        sound(p, ITEM_FOUND_SOUND);
+        dt2.statement(p, "You find your items in the chest, but the medallion is missing.");
+      }],
+      [4, () => sender(p).sendObject?.(closed)],
+    ]);
+    return true;
+  }
+  /** The altar: a cutscene with the Figure, then the fight once she says "Very well..." (t16408-16445). */
+  function inspectAltar(p) {
+    if (inScene(p) || !p.getAttribute(A.FINAL_CELL_CHEST) || p.getAttribute(A.FINAL_FIGURE_STARTED)) return true;
+    face(p, 512);
+    blockMovement(p, true);
+    scene(p, "altar", [
+      [1, () => {
+        fade(p, FADE_OUT);
+        dt2.statement(p, "");
+      }],
+      [3, () => {
+        sender(p).sendInterfaceRemoval();
+        // rsprox 1703 [16418] (344124-344246): cutscene_status 1, minimap_state 2, the options
+        // hidden and the side tabs closed, so nothing can end the altar's chat halfway.
+        setCutsceneInterface(p, true);
+        p.moveTo(tile(...FIGHT_LANDING));
+        face(p, 1536);
+        const figure = spawnOwned(p, N.MYSTERIOUS_FIGURE_3, FIGURE_SCENE_TILE);
+        if (figure) {
+          face(figure, 512);
+          owned(p).altarFigure = figure;
+        }
+      }],
+      [5, () => fade(p, FADE_IN)],
+      [10, () => {
+        closeFade(p);
+        p.setAttribute("desert-treasure-ii:final-altar-scene", true);
+        dt2.startTranscript(api, p, N.MYSTERIOUS_FIGURE_3, PAGE, "the-desert-treasure-inspecting-the-altar-in-the-temple");
+      }],
+    ]);
+    return true;
+  }
+  function startFigureFight(p) {
+    p.setAttribute("desert-treasure-ii:final-altar-scene", false);
+    p.setAttribute(A.FINAL_FIGURE_STARTED, true);
+    dt2.syncNativeProgress(p);
+    fade(p, FADE_OUT);
+    scene(p, "fight", [
+      [2, () => {
+        const actors = owned(p);
+        if (actors.altarFigure) { api.removeNpc(actors.altarFigure); actors.altarFigure = null; }
+        setCutsceneInterface(p, false); // rsprox 1703 [16443] (344584-344734): the tabs come back
+        placeFightLocs(p);
+        p.moveTo(tile(...FIGHT_LANDING));
+        blockMovement(p, false);
+        dt2.spawnFinalFigure(p);
+      }],
+      [4, () => fade(p, FADE_IN)],
+      [6, () => closeFade(p)],
+    ]);
+  }
+
+  // ---------------------------------------------------------------- the fight's locs
+  function placeFightLocs(p) {
+    const defeated = p.getAttribute(A.FINAL_FIGURE_DEFEATED) === true;
+    const current = fightLocs.get(p);
+    if (current && current.defeated === defeated) return;
+    clearFightLocs(p);
+    const objects = FIGHT_LOCS.map(([id, x, y, shape, rotation]) => {
+      const object = new core.GameObject(id === BARRIER_ESCAPE && defeated ? BARRIER_LEAVE : id, tile(x, y), shape, rotation, null);
+      object.setOwner?.(p);
+      core.ObjectManager.register(object, true);
+      return object;
+    });
+    fightLocs.set(p, { objects, defeated });
+  }
+  function clearFightLocs(p) {
+    const current = fightLocs.get(p);
+    if (!current) return;
+    for (const object of current.objects) core.ObjectManager.deregister(object, true);
+    fightLocs.delete(p);
+  }
+  const fightActive = (p) => dt2.inLastMedallionTrial(p)
+    && (p.getAttribute(A.FINAL_FIGURE_STARTED) === true || p.getAttribute(A.FINAL_FIGURE_DEFEATED) === true);
+  /** Leaves the temple to the south of the Desert Quarry. */
+  function leaveTemple(p, delay = 0) {
+    scene(p, "leave", [
+      [delay, () => fade(p, FADE_OUT)],
+      [delay + 2, () => {
+        dt2.dismissFinalFigure(p);
+        clearFightLocs(p);
+        blockMovement(p, false);
+        p.moveTo(tile(...QUARRY_LANDING));
+        face(p, 1024);
+      }],
+      [delay + 4, () => fade(p, FADE_IN)],
+      [delay + 6, () => closeFade(p)],
+    ]);
+  }
+  function useBarrier(p, visibleId, option) {
+    if (!fightActive(p) || inScene(p)) return true;
+    if (visibleId === BARRIER_LEAVE) {
+      face(p, 1536);
+      leaveTemple(p, 3);
+      return true;
+    }
+    if (option === "quick-escape") {
+      leaveTemple(p);
+      return true;
+    }
+    api.sendMultiChatboxPrompt(p, "Are you sure you want to leave?", "Yes.", () => leaveTemple(p, 1), "No.", () => {});
+    return true;
+  }
+  /**
+   * Loc 49497's Use at the quarry: back to the altar, where the Figure is waiting (t16857-16867).
+   * Wiki (quick guide): "If you die or leave, you can return to the fight via a portal just south of
+   * the quarry." Before the fight starts (a death in the cell, the knockout or the altar's talk) it
+   * takes the player back too: to the cell until its chest is searched, else beside the altar (ours;
+   * no recording has a death there).
+   */
+  function useReturnPortal(p) {
+    if (inScene(p)) return true;
+    if (!dt2.lastMedallionUnclaimed(p) && (!dt2.inLastMedallionTrial(p) || !p.getAttribute(A.FINAL_CELL_ACTIVE)
+      || p.getAttribute(A.FINAL_FIGURE_DEFEATED))) return true;
+    const inCell = !dt2.lastMedallionUnclaimed(p) && !p.getAttribute(A.FINAL_CELL_CHEST);
+    face(p, 0);
+    scene(p, "return", [
+      [1, () => fade(p, FADE_OUT)],
+      [3, () => {
+        if (p.getAttribute(A.FINAL_FIGURE_STARTED)) placeFightLocs(p);
+        p.moveTo(tile(...(inCell ? CELL_LANDING : FIGHT_LANDING)));
+      }],
+      [5, () => fade(p, FADE_IN)],
+      [7, () => closeFade(p)],
+    ]);
+    return true;
+  }
+
+  /** The temple's own objects; true when one was answered. */
+  function handleObject(event, visibleId, option) {
+    const { player: p, location } = event;
+    const x = location?.x, y = location?.y, z = location?.z ?? 0;
+    if ([BARRIER_ESCAPE, BARRIER_LEAVE].includes(visibleId) && z === 0 && x >= 3082 && x <= 3122 && y >= 9243 && y <= 9271
+      && ["escape", "quick-escape", "leave"].includes(option)) return useBarrier(p, visibleId, option);
+    if (visibleId === CELL_PORTAL && x === 3104 && y === 9266 && z === 0 && option === "use") return dt2.inLastMedallionTrial(p);
+    if (visibleId === RETURN_PORTAL && x === RETURN_PORTAL_TILE[0] && y === RETURN_PORTAL_TILE[1] && z === 0 && option === "use") {
+      return useReturnPortal(p);
+    }
+    if (visibleId === VAULT_STEPS && x === VAULT_STEPS_TILE[0] && y === VAULT_STEPS_TILE[1] && z === VAULT_STEPS_TILE[2]
+      && option === "climb-down") return climbVaultSteps(p);
+    if (!p.getAttribute(A.FINAL_CELL_ACTIVE) || z !== 0) return false;
+    if (visibleId === CELL_BED && x === CELL_BED_TILE[0] && y === CELL_BED_TILE[1] && option === "search") return searchBed(p);
+    if (visibleId === CELL_GATE && x === CELL_GATE_TILE[0] && y === CELL_GATE_TILE[1] && option === "open") return useCellGate(p);
+    if (visibleId === CELL_CHEST && x === CELL_CHEST_TILE[0] && y === CELL_CHEST_TILE[1] && option === "search") return searchChest(p);
+    if (visibleId === core.ObjectIdentifiers.ALTAR_91 && x === CELL_ALTAR_TILE[0] && y === CELL_ALTAR_TILE[1] && option === "inspect") {
+      return inspectAltar(p);
+    }
+    return false;
+  }
+  /** Doors.plugin owns Gate/Open before the quest's object hook; the cell gate answers through door:toggle. */
+  function handleGateToggle(event) {
+    const p = event?.player;
+    const location = event?.location;
+    const x = location?.getX?.() ?? location?.x, y = location?.getY?.() ?? location?.y, z = location?.getZ?.() ?? location?.z;
+    if (!p?.getAttribute?.(A.FINAL_CELL_ACTIVE) || event.objectId !== CELL_GATE || event.clickType !== 1
+      || x !== CELL_GATE_TILE[0] || y !== CELL_GATE_TILE[1] || z !== 0) return false;
+    useCellGate(p);
+    event.handled = true;
+    return true;
+  }
+
+  // ---------------------------------------------------------------- the cell area
+  /** Runs each tick for a player in the temple. */
+  function processCell(player) {
+    const here = at(player);
+    const key = here && `${here.x},${here.y},${here.z}`;
+    const before = wardTiles.get(player);
+    wardTiles.set(player, key);
+    if (before && key !== before && here.x === WARD_TILE[0] && here.y === WARD_TILE[1] && here.z === 0) {
+      graphic(player, WARD_GRAPHIC);
+      sound(player, WARD_SOUND);
+    }
+    if (inScene(player)) return;
+    if (fightActive(player) && player.getAttribute(A.FINAL_CELL_ACTIVE) !== false
+      && here && here.x <= WARD_TILE[0] + 1) placeFightLocs(player);
+    else if (player.getAttribute(A.FINAL_FIGURE_DEFEATED) && fightLocs.has(player)) placeFightLocs(player);
+    const figure = owned(player).finalFigure;
+    if (figure?.isRegistered?.() && figure.getHitpoints?.() > 0) tauntTick(player, figure);
+  }
+  function tauntTick(player, figure) {
+    let clock = figureClock.get(figure);
+    if (!clock) figureClock.set(figure, clock = { ticks: 0, next: FIRST_TAUNT_TICKS, line: 0 });
+    if (++clock.ticks < clock.next) return;
+    const line = FIGURE_TAUNTS[clock.line++ % FIGURE_TAUNTS.length];
+    figure.forceChat?.(line);
+    typed(player, "Mysterious Figure", line);
+    clock.next = clock.ticks + TAUNT_TICKS[0] + Math.floor(Math.random() * (TAUNT_TICKS[1] - TAUNT_TICKS[0] + 1));
+  }
+  /** The Figure's overhead prayer as she switches (headicons_prayer: 0 melee, 1 ranged, 2 magic). */
+  function figurePrays(player, figure, style) {
+    const index = style === 4 ? 1 : style === 3 ? 2 : 0;
+    if (Number.isInteger(figure?.getIndex?.())) sender(player).sendNpcHeadIconSpecific?.(figure, 0, PRAYER_HEAD_ICONS, index);
+  }
+  function leaveCell(player) {
+    clearFightLocs(player);
+    wardTiles.delete(player);
+  }
+  function figureBeforeDeath(event) {
+    const npc = event?.npc;
+    if (!npc?.__dt2FinalFigure || event.preventDeath) return;
+    event.animateAtOnce = true;
+    const owner = npc.getOwner?.();
+    npc.forceChat?.("A worthy foe...");
+    animate(npc, KNOCKOUT_ANIM);
+    if (!owner) return;
+    typed(owner, "Mysterious Figure", "A worthy foe...");
+    FIGURE_DEATH_SOUNDS.forEach(id => sound(owner, id));
+  }
+  /** The Figure is dead: the barrier becomes Leave (t17206). */
+  function figureDefeated(p) {
+    if (fightLocs.has(p)) placeFightLocs(p);
+  }
+  function medallionPickup(event) {
+    const p = event?.player;
+    if (!p || !dt2.lastMedallionUnclaimed(p) || event.groundItemId !== dt2.lastMedallion(p)) return;
+    sound(p, ITEM_FOUND_SOUND);
+  }
+
+  // ---------------------------------------------------------------- Smith's betrayal (t17302-17348)
+  function startBetrayal(p) {
+    if (inScene(p)) return true;
+    face(p, 1536);
+    scene(p, "betrayal", [
+      [1, () => {
+        fade(p, FADE_OUT);
+        dt2.statement(p, "");
+      }],
+      [3, () => {
+        sender(p).sendInterfaceRemoval();
+        dt2.enterVault(p);
+        p.setAttribute("desert-treasure-ii:final-cutscene-started", true);
+        const smith = dt2.vaultSmith(p);
+        smith?.setNpcTransformationId?.(N.ASGARNIA_SMITH_3);
+        face(p, 1536);
+      }],
+      [5, () => {
+        fade(p, FADE_IN);
+        sound(p, SMITH_SCENE_SOUND, 0, 3);
+      }],
+      [9, () => {
+        closeFade(p);
+        playDisputes(p, N.ASGARNIA_SMITH_3);
+      }],
+    ]);
+    return true;
+  }
+  /** Smith's lines up to the smoke bomb; the rest plays once the player climbs down to the horn. */
+  function playDisputes(p, npcId) {
+    dt2.startTranscript(api, p, npcId, PAGE, DISPUTES, (steps) => {
+      const bomb = steps.findIndex(step => step.id === SMOKE_BOMB_STEP);
+      return bomb >= 0 ? steps.slice(0, bomb + 1) : steps;
+    });
+  }
+  function playHornScene(p) {
+    dt2.startTranscript(api, p, N.ASGARNIA_SMITH_3, PAGE, DISPUTES, (steps) => {
+      const bomb = steps.findIndex(step => step.id === SMOKE_BOMB_STEP);
+      return steps.slice(bomb + 1);
+    });
+  }
+  function smokeBomb(p) {
+    const smith = dt2.vaultSmith(p);
+    const area = p.getPrivateArea?.() ?? null;
+    let cloud = null;
+    scene(p, "smoke", [
+      [0, () => {
+        animate(smith, SMITH_CAST_ANIM);
+        const from = smith?.getLocation?.(), to = p.getLocation?.();
+        if (from && to && core.Projectile) new core.Projectile(from, to, null, SMOKE_BOMB_PROJECTILE, 40, 50, 29, 2, area).sendProjectile?.();
+        sound(p, SMOKE_BOMB_SOUND);
+      }],
+      [3, () => {
+        const here = p.getLocation?.();
+        if (here) {
+          cloud = new core.GameObject(SMOKE_CLOUD, here.clone?.() ?? here, 10, 0, area);
+          sender(p).sendObject?.(cloud);
+        }
+        sound(p, SMOKE_SOUND);
+        const uid = (ATMOSPHERE_GROUP << 16) | 2;
+        sender(p).sendSubInterface?.(FADE_MOUNT, ATMOSPHERE_GROUP, 1);
+        sender(p).sendClientScript?.(ATMOSPHERE_SCRIPT, 5592405, 255, 5592405, 5, 20, uid);
+      }],
+      [4, () => sender(p).sendClientScript?.(ATMOSPHERE_SCRIPT, 5592405, 5, 0, 0, 30, (ATMOSPHERE_GROUP << 16) | 2)],
+      [7, () => DAZED_SOUNDS.forEach(id => sound(p, id))],
+      [13, () => {
+        if (dt2.inLastMedallionTrial(p) && p.getAttribute(A.FINAL_FIGURE_DEFEATED)) dt2.giveSmithLastMedallion(p);
+        syncVarbits(p);
+        fade(p, FADE_BLACK);
+        dt2.statement(p, "");
+      }],
+      [15, () => {
+        if (cloud) sender(p).sendObjectRemoval?.(cloud);
+        sender(p).sendInterfaceRemoval();
+        p.moveTo(tile(...VAULT_LANDING));
+        face(p, 1536);
+      }],
+      [17, () => fade(p, FADE_IN)],
+      [18, () => sound(p, LANDING_SOUND)],
+      [20, () => closeFade(p)],
+    ]);
+  }
+  /** Steps 48797 above the horn room: Tick Tock, dt2_hornroom and the horn-room scene (t17352-17373). */
+  function climbVaultSteps(p) {
+    if (dt2.stage(p) !== S.FINALE || p.getAttribute(A.FINAL_WIGHTS_COMPLETE)) return false;
+    if (inScene(p)) return true;
+    if (p.getAttribute("desert-treasure-ii:final-cutscene-started") && p.getAttribute(A.FINAL_WIGHTS_STARTED) !== true
+      && p.getAttribute(HORN_REVEALED)) {
+      // The reveal already played: straight back to the wights.
+      dt2.enterFinalRoom(p);
+      hornAction(p, "2at3Ae");
+      return true;
+    }
+    face(p, 1536);
+    scene(p, "horn", [
+      [0, () => fade(p, FADE_OUT)],
+      [3, () => {
+        sender(p).sendVarbit(HORN_SCENE_VARBIT, 1);
+        unlockMusic(p, MUSIC.tickTock);
+        hornRoom.add(p);
+        syncVarbits(p);
+        p.setAttribute("desert-treasure-ii:final-cutscene-started", true);
+        sender(p).sendHideNpcOps?.(true);
+        const area = dt2.enterFinalRoom(p);
+        const smith = dt2.spawnFinalActor(p, N.ASGARNIA_SMITH_3, ...HORN_SMITH_TILE);
+        if (smith) {
+          smith.setPositionToFace?.(area.tile(HORN_TILE[0] - 3264, HORN_TILE[1] - 6400, 0));
+          owned(p).finalSmith = smith;
+        }
+        p.moveTo(area.tile(HORN_SCENE_START[0] - 3264, HORN_SCENE_START[1] - 6400, 0));
+        face(p, 1024);
+        sound(p, HORN_ROOM_SOUND);
+      }],
+      [5, () => {
+        fade(p, FADE_IN);
+        p.getMovementQueue?.()?.walkStep?.(0, HORN_SCENE_STEPS);
+      }],
+      [7, () => closeFade(p)],
+      [18, () => playHornScene(p)],
+    ]);
+    return true;
+  }
+
+  // ---------------------------------------------------------------- the horn room's actors (t17378-17547)
+  function actor(p, key, id, x, y, anim, spot) {
+    const npc = dt2.spawnFinalActor(p, id, x, y);
+    if (!npc) return null;
+    owned(p)[key] = npc;
+    if (Number.isInteger(anim)) animate(npc, anim);
+    if (Number.isInteger(spot)) graphic(npc, spot);
+    sound(p, ARRIVAL_SOUND);
+    return npc;
+  }
+  /** Turns an actor into a disguised form, then (3 ticks later, unless it changed again) its final one. */
+  function morph(p, npc, between, form, ticks = 3) {
+    if (!npc) return;
+    npc.setNpcTransformationId?.(between);
+    npc.__dt2Form = between;
+    later(p, ticks, () => {
+      if (npc.__dt2Form !== between) return;
+      npc.setNpcTransformationId?.(form);
+      npc.__dt2Form = form;
+    });
+  }
+  function hornAction(p, stepId) {
+    const actors = owned(p);
+    const out = sender(p);
+    switch (stepId) {
+      case "OKeago": out.sendVarbit(HORN_SCENE_VARBIT, 2); break;
+      case "2ucP4K": actor(p, "finalBanikan", N.DR_BANIKAN_2, 3296, 6437); break;
+      case "s3g1xZ":
+        out.sendVarbit(HORN_SCENE_VARBIT, 3);
+        animate(actors.finalBanikan, 10136);
+        sound(p, ARRIVAL_SOUND);
+        morph(p, actors.finalBanikan, DISGUISED.azzanadra, N.AZZANADRA_4, 2);
+        actors.finalAzzanadra = actors.finalBanikan;
+        break;
+      case "CQXcy8":
+        out.sendVarbit(HORN_SCENE_VARBIT, 4);
+        actor(p, "finalHazeel", N.HAZEEL_6, 3292, 6438, 9871);
+        break;
+      case "F2TgOo": actor(p, "finalEnakhra", N.ENAKHRA_4, 3292, 6435, 10126, 2389); break;
+      case "t8wSqb":
+        out.sendVarbit(HORN_SCENE_VARBIT, 5);
+        actor(p, "finalAkthanakos", N.AKTHANAKOS_2, 3297, 6434, 9880, 2391);
+        break;
+      case "P2nG_c":
+        out.sendVarbit(HORN_SCENE_VARBIT, 6);
+        if (actors.finalAzzanadra) removeNpc(actors.finalAzzanadra);
+        actors.finalBanikan = null;
+        actor(p, "finalAzzanadra", N.AZZANADRA_3, 3299, 6437);
+        break;
+      case "fknd65": {
+        animate(actors.finalEnakhra, 10123);
+        const from = actors.finalEnakhra?.getLocation?.(), to = actors.finalSmith?.getLocation?.();
+        if (from && to && core.Projectile) new core.Projectile(from, to, null, 168, 40, 50, 43, 31, p.getPrivateArea?.() ?? null).sendProjectile?.();
+        sound(p, SPELL_SOUND);
+        actors.finalSliske = actors.finalSmith;
+        later(p, 3, () => {
+          out.sendVarbit(HORN_SCENE_VARBIT, 0);
+          unlockMusic(p, MUSIC.masterOfPuppets);
+          out.sendJingle?.(REVEAL_JINGLE);
+          animate(actors.finalSliske, 10155);
+          // The Smith's disguise falls (12421), then Sliske himself 15 ticks later (t17477-17492).
+          morph(p, actors.finalSliske, DISGUISED.smith, N.SLISKE, 15);
+          animate(actors.finalSliske, 10156);
+        });
+        p.setAttribute(HORN_REVEALED, true);
+        break;
+      }
+      case "VyE7pP": disguise(p, 10147, 2392, DISGUISED.persten, N.WIZARD_PERSTEN_7); break;
+      case "j4r_NI": disguise(p, 10132, 2414, DISGUISED.assassin, N.ASSASSIN_10); break;
+      case "2PDmE7": disguise(p, 10132, 2417, DISGUISED.ketla, N.KETLA_2); break;
+      case "-qlPgg": disguise(p, 10164, 2548, DISGUISED.kasonde, N.KASONDE_6); break;
+      case "3rolVc": disguise(p, 10136, undefined, DISGUISED.smith, N.SLISKE); break;
+      case "FG6aPB":
+        animate(actors.finalSliske, 10145);
+        graphic(actors.finalSliske, 2393);
+        sound(p, SPELL_SOUND);
+        later(p, 2, () => {
+          actors.finalBarrows = BARROWS.map(([id, x]) => {
+            const brother = dt2.spawnFinalActor(p, id, x, 6446);
+            animate(brother, 10159);
+            graphic(brother, 2410);
+            return brother;
+          }).filter(Boolean);
+          sound(p, ARRIVAL_SOUND);
+        });
+        later(p, 7, () => unlockMusic(p, MUSIC.hisFaithfulServants));
+        break;
+      case "2at3Ae": {
+        // rsprox 1703 t17576: Sliske (12315) watches from beside the horn while the wights fight.
+        out.sendHideNpcOps?.(false);
+        let sliske = actors.finalSliske;
+        if (!sliske?.isRegistered?.() && !core.World.getAddNPCQueue().includes(sliske)) {
+          sliske = actors.finalSliske = dt2.spawnFinalActor(p, N.SLISKE_2, ...SLISKE_WIGHTS_TILE);
+        }
+        sliske?.setNpcTransformationId?.(N.SLISKE_2);
+        if (sliske) sliske.__dt2Form = N.SLISKE_2;
+        dt2.startFinalWights(p);
+        break;
+      }
+      default: return false;
+    }
+    return true;
+  }
+  function disguise(p, anim, spot, between, form) {
+    const sliske = owned(p).finalSliske;
+    if (!sliske) return;
+    animate(sliske, anim);
+    if (Number.isInteger(spot)) graphic(sliske, spot);
+    sound(p, ARRIVAL_SOUND);
+    morph(p, sliske, between, form);
+  }
+
+  // ---------------------------------------------------------------- the aftermath (t17912-18010)
+  /** The four wights are dead: no message; a fade, then the aftermath scene. */
+  function wightsDefeated(p) {
+    p.setAttribute(A.FINAL_WIGHTS_COMPLETE, true);
+    sender(p).sendEntityHintRemoval?.(false);
+    dt2.syncNativeProgress(p);
+    fade(p, FADE_OUT);
+    scene(p, "aftermath", [
+      [2, () => {
+        const sliske = owned(p).finalSliske;
+        sliske?.setNpcTransformationId?.(N.SLISKE);
+        fade(p, FADE_IN);
+      }],
+      [4, () => {
+        closeFade(p);
+        dt2.talk(p, N.SLISKE_2, "the-desert-treasure-aftermath");
+      }],
+    ]);
+  }
+  function depart(p, npc, anim, spot) {
+    if (!npc) return;
+    if (Number.isInteger(anim)) animate(npc, anim);
+    graphic(npc, spot);
+    sound(p, DEPART_SOUND);
+    later(p, 2, () => (npc.getArea?.() ? removeNpc(npc) : api.removeNpc(npc)));
+  }
+  function aftermathAction(event) {
+    const { player: p, stepId } = event;
+    const actors = owned(p);
+    if (stepId === "nMmtg3") {
+      depart(p, actors.finalSliske, 10147, 2392);
+      actors.finalSliske = null;
+      for (const brother of actors.finalBarrows ?? []) {
+        animate(brother, 10160);
+        graphic(brother, 2411);
+        later(p, 2, () => removeNpc(brother));
+      }
+      actors.finalBarrows = [];
+      return;
+    }
+    if (stepId === "A-dpq5") {
+      depart(p, actors.finalEnakhra, 10127, 2389);
+      actors.finalEnakhra = null;
+      return;
+    }
+    if (stepId === "THImb4") {
+      depart(p, actors.finalAkthanakos, 9881, 2391);
+      actors.finalAkthanakos = null;
+      event.wait = (resume) => scene(p, "static-room", [
+        [4, () => {
+          dt2.setFinalAftermath(p, 112);
+          fade(p, FADE_OUT);
+        }],
+        [6, () => {
+          const area = p.getAttribute(A.FINAL_ROOM);
+          for (const key of ["finalHazeel", "finalAzzanadra", "finalSmith", "finalBanikan"]) actors[key] = null;
+          if (area && !area.isDestroyed?.()) {
+            area.leave?.(p, false);
+            area.destroy?.();
+          }
+          p.setAttribute(A.FINAL_ROOM, null);
+          p.moveTo(tile(...AFTERMATH_LANDING));
+          face(p, 0);
+          actors.aftermathHazeel = spawnOwned(p, AFTERMATH_HAZEEL, [3293, 6440, 0]);
+          face(actors.aftermathHazeel, 1536);
+          actors.aftermathAzzanadra = spawnOwned(p, AFTERMATH_AZZANADRA, [3298, 6440, 0]);
+          face(actors.aftermathAzzanadra, 512);
+        }],
+        [8, () => fade(p, FADE_IN)],
+        [10, () => {
+          closeFade(p);
+          resume();
+        }],
+      ]);
+      return;
+    }
+    if (stepId === "aP86Oy") {
+      depart(p, actors.aftermathHazeel, undefined, 2385);
+      actors.aftermathHazeel = null;
+      dt2.setFinalAftermath(p, 114);
+      return;
+    }
+    if (stepId === "xGIiPZ") {
+      dt2.rewardFinalQuest(p);
+      leaveHornRoom(p);
+      syncVarbits(p);
+    }
+  }
+  /** Azzanadra's farewell line: he leaves before the completion scroll (t18008). */
+  function azzanadraLeaves(p) {
+    const actors = owned(p);
+    depart(p, actors.aftermathAzzanadra, undefined, 2390);
+    actors.aftermathAzzanadra = null;
+  }
+
+  // ---------------------------------------------------------------- dialogue hooks
+  function handleDialogueAction(event) {
+    const p = event?.player;
+    if (!p) return;
+    const { stepId } = event;
+    if (stepId === SMOKE_BOMB_STEP && (dt2.stage(p) === S.FINALE
+      || dt2.inLastMedallionTrial(p) && p.getAttribute(A.FINAL_FIGURE_DEFEATED))) {
+      event.handled = true;
+      event.end = true;
+      smokeBomb(p);
+      return;
+    }
+    if (dt2.stage(p) === S.FINALE && !p.getAttribute(A.FINAL_WIGHTS_COMPLETE) && hornAction(p, stepId)) return;
+    if (p.getAttribute(A.FINAL_WIGHTS_COMPLETE) && dt2.stage(p) >= S.FINALE) aftermathAction(event);
+  }
+  function variantOf(event) {
+    return event?.playing?.variant ?? event?.pages?.[0]?.variants?.[0];
+  }
+  function handleDialogueLine(event) {
+    const p = event?.player;
+    if (!p) return;
+    if (event.text === "Very well..." && p.getAttribute("desert-treasure-ii:final-altar-scene")
+      && [N.MYSTERIOUS_FIGURE_2, N.MYSTERIOUS_FIGURE_3].includes(event.npcId)) {
+      event.after = () => startFigureFight(p);
+    }
+    const variant = variantOf(event);
+    const speaker = event.step?.speaker;
+    if (FINALE_VARIANTS.has(variant) && speaker && event.step?.type === "line") {
+      const staticRoom = variant === "the-desert-treasure-aftermath" && (Number(p.getAttribute(A.FINAL_AFTERMATH_PROGRESS)) || 0) >= 112;
+      const head = (staticRoom && STATIC_ROOM_HEADS[speaker]) || LIVE_HEADS[speaker];
+      if (head) event.speakerId = head;
+    }
+    if (variant === "the-desert-treasure-aftermath" && speaker === "Azzanadra"
+      && /^And on that note, I must leave you/.test(event.text ?? "")) event.after = () => azzanadraLeaves(p);
+  }
+  /** The aftermath's ring of visibility branch (the transcript leaves it to the server). */
+  function resolveRingCondition({ player, stepId }) {
+    if (stepId !== RING_NOT_BROUGHT_STEP && stepId !== RING_BROUGHT_STEP) return null;
+    const ring = I.RING_OF_VISIBILITY;
+    const brought = player.getInventory().getAmount(ring) > 0 || (player.getEquipment?.()?.getAmount?.(ring) ?? 0) > 0;
+    return stepId === RING_BROUGHT_STEP ? brought : !brought;
+  }
+
+  // ---------------------------------------------------------------- ancient lamps (t18048+)
+  const LAMP_SKILLS = [
+    ["Attack.", "Attack", core.Skill?.ATTACK], ["Strength.", "Strength", core.Skill?.STRENGTH],
+    ["Defence.", "Defence", core.Skill?.DEFENCE], ["Ranged.", "Ranged", core.Skill?.RANGED],
+    ["Magic.", "Magic", core.Skill?.MAGIC], ["Hitpoints.", "Hitpoints", core.Skill?.HITPOINTS], ["Prayer", "Prayer", core.Skill?.PRAYER],
+  ];
+  function rubLamp(event) {
+    const { player: p, item, slot } = event;
+    if (!dt2.quest().isComplete(p)) return false;
+    event.handled = true;
+    if (!item || p.getInventory().get(slot) !== item) return true;
+    chooseLampSkill(p, item, slot, 0);
+    return true;
+  }
+  function chooseLampSkill(p, item, slot, page) {
+    const options = [];
+    const entries = page === 0 ? LAMP_SKILLS.slice(0, 4) : LAMP_SKILLS.slice(4);
+    for (const [label, name, skill] of entries) options.push(label, () => confirmLamp(p, item, slot, name, skill));
+    if (page === 0) options.push("More options...", () => chooseLampSkill(p, item, slot, 1));
+    else options.push("Previous options...", () => chooseLampSkill(p, item, slot, 0));
+    api.sendMultiChatboxPrompt(p, "Choose the skill you wish to gain XP in.", ...options);
+  }
+  function confirmLamp(p, item, slot, name, skill) {
+    api.sendMultiChatboxPrompt(p, `Use the lamp to receive 100,000 ${name} experience?`,
+      "Yes.", () => useLamp(p, item, slot, name, skill), "No.", () => {});
+  }
+  function useLamp(p, item, slot, name, skill) {
+    const inventory = p.getInventory();
+    if (inventory.get(slot) !== item) return;
+    const skills = p.getSkillManager();
+    if (skills.getMaxLevel(skill) < LAMP_MIN_LEVEL) {
+      // Wiki: the lamps need level 60 in the chosen skill. No capture shows the refusal; the wording is ours.
+      dt2.statement(p, `You need at least level ${LAMP_MIN_LEVEL} ${name} to use the lamp on it.`);
+      return;
+    }
+    const before = skills.getExperience(skill);
+    skills.addExperience(skill, LAMP_XP, true);
+    if (skills.getExperience(skill) === before) return;
+    inventory.deleteAtSlot(slot, 1);
+    // dt2_reward_lamp is set by the first lamp used (rsprox 1703).
+    p.setAttribute(A.REWARD_LAMP_USED, true);
+    dt2.syncNativeProgress(p);
+    sound(p, LAMP_SOUND);
+    dt2.statement(p, `<col=0000ff>Your wish has been granted!</col><br>You have been awarded 100,000 ${name} experience!`);
+  }
+
+  // ---------------------------------------------------------------- the static vault chamber
+  class StaticChamberArea extends core.Area {
+    getName() { return "Elder Vault"; }
+    postLeave(actor) {
+      if (actor?.isPlayer?.()) leaveHornRoom(actor.getAsPlayer?.() ?? actor);
+    }
+  }
+
+  /**
+   * The static vault (after the smoke bomb) and the static horn chamber (after THImb4) have no
+   * walkable way out: live leaves them by teleport (rsprox 1703 t18138-18142, a worn item's
+   * teleport, no scripted exit). A player who logs out there comes back at the vault entrance,
+   * as the main file does for the instanced vault and final room; Smith resumes the finale.
+   */
+  const STATIC_FINALE_EXIT = [3510, 2971, 0];
+  function inStaticFinale(player) {
+    const here = at(player);
+    if (!here) return false;
+    if (here.z === 0) return here.x >= 3264 && here.x <= 3319 && here.y >= 6400 && here.y <= 6463;
+    return here.z === 1 && here.x >= 3150 && here.x <= 3180 && here.y >= 6420 && here.y <= 6440;
+  }
+  function leaveStaticFinale(player) {
+    if (!inStaticFinale(player)) return false;
+    player.moveTo(tile(...STATIC_FINALE_EXIT));
+    return true;
+  }
+  function handleLogin(player) {
+    leaveStaticFinale(player);
+    syncVarbits(player);
+  }
+  function handleDeath(player) {
+    lockpicking.cancel(player);
+    leaveHornRoom(player); // dt2_hornroom clears as the player leaves the vault
+    // A death mid-scene ends it: its later steps would otherwise run on after the respawn.
+    const playing = scenes.get(player);
+    scenes.delete(player);
+    // The altar's chat outlives its scene steps (it opens on the last one), so the flag counts too.
+    if (playing === "altar" || playing === "fight" || player.getAttribute("desert-treasure-ii:final-altar-scene") === true) {
+      if (player.getAttribute("desert-treasure-ii:final-altar-scene") === true) {
+        player.getDialogueManager?.()?.reset?.();
+        sender(player).sendInterfaceRemoval?.();
+      }
+      const actors = owned(player);
+      if (actors.altarFigure) { api.removeNpc(actors.altarFigure); actors.altarFigure = null; }
+      player.setAttribute("desert-treasure-ii:final-altar-scene", false);
+      setCutsceneInterface(player, false);
+      blockMovement(player, false);
+      closeFade(player);
+    }
+  }
+  function handleLogout(player) {
+    lockpicking.cancel(player);
+    leaveStaticFinale(player);
+    clearFightLocs(player);
+    scenes.delete(player);
+    hornRoom.delete(player);
+  }
+
+  api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+  api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onNpcDialogueCondition(resolveRingCondition);
+  api.onNpcBeforeDeath(figureBeforeDeath);
+  api.onGroundItemPickup(medallionPickup);
+  api.registerArea(new StaticChamberArea([new core.Boundary(3264, 3319, 6400, 6463, 0)]));
+
+  return {
+    startKnockout, startBetrayal, handleObject, handleGateToggle, processCell, leaveCell, figurePrays,
+    figureDefeated, wightsDefeated, handleLogin, handleLogout, handleDeath, resumeHornRoom: climbVaultSteps, rubLamp, syncVarbits, leaveHornRoom, inScene, lockpicking, placeFightLocs, clearFightLocs,
+  };
+};

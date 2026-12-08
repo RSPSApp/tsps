@@ -65,7 +65,8 @@ test('locked prayers report their own name and exact Prayer requirement in a mes
   f.player.getSkillManager().setMaxLevel(Skill.PRAYER, 1);
   for (const [name, prayer] of Object.entries(PrayerData)) {
     if (!(prayer instanceof PrayerData)) continue;
-    const formatted = name.toLowerCase().split('_').map(word => ['of', 'from'].includes(word) ? word : word[0].toUpperCase() + word.slice(1)).join(' ');
+    // Ruinous Powers names are written out (Fumus' Vow, Protect Item), not read off the field.
+    const formatted = prayer.ruinousBit >= 0 ? prayer.getPrayerName() : name.toLowerCase().split('_').map(word => ['of', 'from'].includes(word) ? word : word[0].toUpperCase() + word.slice(1)).join(' ');
     assert.equal(prayer.getPrayerName(), formatted);
     if (prayer.requirement === 1) continue;
     assert.equal(PrayerHandler.canUse(f.player, prayer, true), false);
@@ -85,6 +86,21 @@ test('Chivalry also needs 65 Defence, not the 60 the old check used', (t) => {
   assert.equal(f.messages.at(-1), 'You need a Defence level of at least 65 to use Chivalry.');
   f.player.getSkillManager().setMaxLevel(Skill.DEFENCE, 65);
   assert.equal(PrayerHandler.canUse(f.player, PrayerData.CHIVALRY, true), true);
+});
+
+test('Piety, Rigour and Augury name themselves when Defence is under 70', (t) => {
+  t.mock.method(PluginManager, 'emitPrayerDisabled', () => null);
+  const f = fixture(t);
+  f.player.getSkillManager().setMaxLevel(Skill.PRAYER, 99);
+  f.player.getSkillManager().setMaxLevel(Skill.DEFENCE, 69);
+  for (const prayer of [PrayerData.PIETY, PrayerData.RIGOUR, PrayerData.AUGURY]) {
+    assert.equal(PrayerHandler.canUse(f.player, prayer, true), false);
+    assert.equal(f.messages.at(-1), `You need a Defence level of at least 70 to use ${prayer.getPrayerName()}.`);
+  }
+  f.player.getSkillManager().setMaxLevel(Skill.DEFENCE, 70);
+  for (const prayer of [PrayerData.PIETY, PrayerData.RIGOUR, PrayerData.AUGURY]) {
+    assert.equal(PrayerHandler.canUse(f.player, prayer, true), true);
+  }
 });
 
 test('a prayer costs a point every 60 / drain effect ticks at 0 prayer bonus', (t) => {

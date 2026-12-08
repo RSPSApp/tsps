@@ -1,11 +1,12 @@
 /**
  * Heroes' Quest (members).
  *
- * The words come from the "Heroes' Quest" transcript page. This plugin supplies
+ * The words come from the "Heroes' Quest" transcript page, and the fire feather's
+ * pre-quest and Telekinetic Grab lines from its Wiki page. This plugin supplies
  * the variant selector for Achietties and the Phoenix / Black Arm contacts, the
  * start hook, the prose-condition answers, the three-proof hand-in, Gerrant's
- * slime, the blamish-oil / oily-rod crafting, the ice gloves / fire feather
- * drops, the Grip keyring and the two candlestick hand-ins.
+ * slime, the blamish-oil / oily-rod crafting, the fire feather's take rules,
+ * the Grip keyring and the two candlestick hand-ins.
  *
  * Stages (varp 188): 1 started, 2 Phoenix told by Straven, 3 Alfonse, 4 Charlie
  * 5 Grip (Phoenix), 6 Phoenix armband; 7 Black Arm told by Katrine, 8 Grubor,
@@ -13,8 +14,9 @@
  * Arm armband; 15 complete.
  *
  * Gaps (no dump/index support): Gerrant (2891) is not indexed, so he is replayed
- * from an interaction; the lava-fishing spot (2630) is not in ObjectIdentifiers,
- * so raw lava eels must be obtained elsewhere and only the cook step is wired.
+ * from an interaction. Lava eels are already fished with the oily rod at the Fishing
+ * spot NPCs (4928 in Taverley Dungeon, 6784 in the Lava Maze). Object 2630 is not
+ * that spot.
  * The gang route is the player's Shield of Arrav gang (shield-of-arrav.gang): Straven and the Phoenix steps are for
  * Phoenix members, Katrine and the Black Arm steps for Black Arm members. Each gang step is written on the answer
  * that earns it (see handleChoice).
@@ -24,7 +26,7 @@
  * low-population server a partner from the other gang is often not online and would block the quest.
  */
 module.exports = function registerHeroesQuest(api) {
-  const { Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
+  const { Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, startTranscript, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
   const Herblore = require("../../skills/herblore/Common.Herblore");
 
@@ -96,6 +98,7 @@ module.exports = function registerHeroesQuest(api) {
   const RAW_LAVA_EEL = ItemIdentifiers.RAW_LAVA_EEL;
   const ARMBAND = ItemIdentifiers.THIEVES_ARMBAND;
   const ICE_GLOVES = ItemIdentifiers.ICE_GLOVES;
+  const SMITHS_GLOVES_I = ItemIdentifiers.SMITHS_GLOVES_I_; // 27031
   const BLAMISH_SLIME = ItemIdentifiers.BLAMISH_SNAIL_SLIME;
   const BLAMISH_OIL = ItemIdentifiers.BLAMISH_OIL;
   const HARRALANDER_UNF = ItemIdentifiers.HARRALANDER_POTION_UNF_;
@@ -457,20 +460,6 @@ module.exports = function registerHeroesQuest(api) {
     const player = event.killer ?? event.player;
     const { npcId } = event;
     if (!player) return;
-    if (npcId === ICE_QUEEN_NPC_ID) {
-      if (quest.getStage(player) >= STAGE_STARTED && !has(player, ICE_GLOVES)) {
-        give(player, ICE_GLOVES);
-        player.sendMessage("You take the Queen of Ice's gloves.");
-      }
-      return;
-    }
-    if (npcId === FIREBIRD_NPC_ID) {
-      if (quest.getStage(player) >= STAGE_STARTED && !has(player, FIRE_FEATHER)) {
-        give(player, FIRE_FEATHER);
-        player.sendMessage("The firebird's feather is cool enough to take.");
-      }
-      return;
-    }
     if (npcId === GRIP_NPC_ID) {
       const stage = quest.getStage(player);
       // Only this kill gives a keyring, and stage 4 moves on, so a lost one comes from him again.
@@ -480,6 +469,68 @@ module.exports = function registerHeroesQuest(api) {
       if (!has(player, KEYRING)) player.getInventory().forceAdd(player, new Item(KEYRING, 1));
       if (stage === STAGE_PHOENIX_CHARLIE) quest.setStage(player, STAGE_PHOENIX_GRIP);
     }
+  }
+
+  // The Entrana firebird and the Ice Queen drop the feather and the gloves to the ground through their drop tables.
+
+  /** Worn ice gloves, or smiths gloves (i) (Wiki: Heroes' Quest; Quest Helper). */
+  function wearingIceGloves(player) {
+    const id = player.getEquipment().get(Equipment.HANDS_SLOT)?.getId?.();
+    return id === ICE_GLOVES || id === SMITHS_GLOVES_I;
+  }
+
+  /**
+   * After the quest the fire feather "cannot be re-obtained" (Wiki: Fire feather): the Entrana firebird's drop table
+   * keeps it off the floor for a killer who has completed the quest, as Lost City's 2004 content does.
+   */
+  function withholdFireFeather({ player, npcId, context }) {
+    if (npcId !== FIREBIRD_NPC_ID || !context || !player) return;
+    if (quest.getStage(player) >= STAGE_COMPLETE) context.handledItemIds.add(FIRE_FEATHER);
+  }
+
+  /**
+   * Before the quest, after it, or with a feather already owned: the Wiki's pre-quest line, and the feather stays.
+   * Only the first is the Wiki's case; the other two are ours (the Wiki: after the quest it "cannot be re-obtained",
+   * which also covers a feather left on the ground from an earlier kill, and a duplicate comes via Death's Office).
+   */
+  function noReasonToTake(player) {
+    const stage = quest.getStage(player);
+    return stage < STAGE_STARTED || stage >= STAGE_COMPLETE || api.core.Bank.owns(player, FIRE_FEATHER);
+  }
+
+  /** Take on the fire feather (Wiki: Fire feather; Transcript:Heroes' Quest). */
+  function handleFeatherPickup(event) {
+    const { player } = event;
+    if (event.groundItemId !== FIRE_FEATHER) return;
+    if (noReasonToTake(player)) {
+      event.handled = true;
+      player.sendMessage("It looks dangerously hot, and you have no reason to take it.");
+      return;
+    }
+    if (wearingIceGloves(player)) return;
+    event.handled = true;
+    player.forceChat("Ouch!");
+    // "About 1/8 of their current HP" (Wiki); ours: after pending damage, rounded down, at least 1, never the last
+    // Hitpoint.
+    const hitpoints = player.getHitpointsAfterPendingDamage();
+    const damage = Math.min(Math.max(1, Math.floor(hitpoints / 8)), hitpoints - 1);
+    if (damage > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+    player.sendMessage("It is too hot to take. You need something cold to pick it up with.");
+  }
+
+  /**
+   * A second guard on Telekinetic Grab's landing, which asks magic:can-telekinetic-grab first: the only transfer
+   * that does not pass handleFeatherPickup.
+   */
+  function handleFeatherTransfer(event) {
+    if (event.itemId === FIRE_FEATHER && event.source === "telegrab") event.allow = false;
+  }
+
+  /** "It is impossible to telegrab this item, even if the player is wearing the ice gloves." (Wiki: Fire feather) */
+  function handleFeatherTelegrab(event) {
+    if (event.groundItem?.getItem?.()?.getId() !== FIRE_FEATHER) return;
+    event.allow = false;
+    event.player.sendMessage("I can't use Telekinetic Grab on this object.");
   }
 
   /** The candlestick chest opens with Grip's keyring. */
@@ -557,6 +608,10 @@ module.exports = function registerHeroesQuest(api) {
   api.onItemOnItem(handleSlimeOnPotion);
   api.onItemOnItem(handleOilOnRod);
   api.onNpcDeath(handleNpcDeath);
+  api.onGroundItemPickup(handleFeatherPickup);
+  api.onCustomEvent("ground-items:take", handleFeatherTransfer);
+  api.onCustomEvent("magic:can-telekinetic-grab", handleFeatherTelegrab);
+  api.onCustomEvent("npc-drops:context", withholdFireFeather);
   api.onItemOnObject(handleChestItem, { noted: false });
   api.onItemAction(handleItemAction);
   api.onPlayerLogin(handleLogin);

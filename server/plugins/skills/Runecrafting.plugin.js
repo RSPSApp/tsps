@@ -24,6 +24,7 @@ const Pouches = require("./runecrafting/Pouches.Runecrafting");
 const Combination = require("./runecrafting/Combination.Runecrafting");
 const ElementalAmulets = require("./runecrafting/ElementalAmulets.Runecrafting");
 const Raiments = require("./runecrafting/Raiments.Runecrafting");
+const BloodEssence = require("./runecrafting/BloodEssence.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
 let RUINS;
@@ -54,6 +55,12 @@ const SINS_OF_THE_FATHER_KEY = "sins_of_the_father";
 const BLOOD_RIFT_LOCKED_MESSAGE = "You need to complete Sins of the Father before you can use this rift.";
 /** rsprox 1636, Exit-through (Kourend) by a player who hasn't unlocked it. */
 const BLOOD_RIFT_KOUREND_TEXT = "The rift cannot find the true Blood Altar. However, if you bring a<br>sample of the Dark Altar's power to the rift, the Dark Altar can<br>redirect the rift to the place in Arceuus where it focuses the Blood<br>Altar's energy.";
+/** Wiki (Blood Altar (Kourend)): the chatbox line when a dark essence block or fragments redirects the rift. The item is not used up. */
+const BLOOD_RIFT_UNLOCK_TEXT = "The power of the Dark Altar redirects the rift to the place in Arceuus where the energy of the true Blood Altar is focused.";
+/** Set once blood runes have been bound at Kourend's Blood Altar. The essence use does nothing until then; no refusal line is captured. */
+const KOUREND_BLOOD_CRAFTED_ATTRIBUTE = "runecrafting:kourend-blood-crafted";
+/** Set once dark essence has redirected the blood rift. Exit-through (Kourend) then uses the blood talisman's altar tile. */
+const BLOOD_RIFT_UNLOCK_ATTRIBUTE = "runecrafting:blood-rift-kourend";
 const ABYSS_SKULL_SECONDS = 10 * 60;
 /**
  * The Mage of Zamorak's cast (rsprox capture 1636, both teleports): his overhead line, animation
@@ -596,8 +603,10 @@ function handleCraftRunes(event) {
   const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
   const plan = [];
   // The raiments' bonus runes (no XP) come with the first stack, rolled once for the whole craft.
-  let bonus = Raiments.bonusRunes(
-    player, essenceIds.reduce((sum, essenceId) => sum + essenceCount(preview, essenceId), 0) * amountPerEssence);
+  const essences = essenceIds.reduce((sum, essenceId) => sum + essenceCount(preview, essenceId), 0);
+  // The active blood essence's extra blood runes, charged once the craft goes through.
+  const blood = BloodEssence.roll(player, runeData.runeId, essences);
+  let bonus = Raiments.bonusRunes(player, essences * amountPerEssence) + blood.amount;
   const bonusRunes = bonus;
   for (const essenceId of essenceIds) {
     // Simulate each complete input stack in order: its freed slot can hold the runes.
@@ -627,6 +636,7 @@ function handleCraftRunes(event) {
   }
 
   if (craftedEssence > 0) {
+    BloodEssence.spend(player, blood);
     player.performGraphic(CRAFT_RUNES_GRAPHIC);
     player.performAnimation(CRAFT_RUNES_ANIMATION);
     Sounds.sendSound(player, Sound.CRAFT_RUNES);
@@ -650,6 +660,7 @@ function handleCraftRunes(event) {
       altarId: event.objectId,
     });
     reportDaeyalt(player, craftedEssenceIds);
+    if (event.objectId === ObjectIdentifiers.BLOOD_ALTAR) player.setAttribute(KOUREND_BLOOD_CRAFTED_ATTRIBUTE, 1);
   }
 
   event.handled = true;
@@ -1156,13 +1167,16 @@ function handleExitPortal(event) {
 }
 
 /**
- * rsprox 1636: Exit-through lands at 3226,4831; Exit-through (Kourend) gives a message box. Varbit 13783
- * swaps which slot each is in, so this goes by the label. The Wiki's unlock for the Kourend side, dark
- * essence used on the rift, isn't implemented, so that side always refuses.
+ * rsprox 1636: Exit-through lands at 3226,4831; Exit-through (Kourend) gives a message box until the rift is
+ * redirected. Varbit 13783 swaps which slot each is in, so this goes by the label. Wiki (Blood Altar
+ * (Kourend)): after blood runes have been bound at that altar, one dark essence block or stack of
+ * fragments used on the rift redirects it. The essence is not consumed. The Kourend landing is the
+ * blood talisman's altar tile, 1722, 3826.
  */
 function handleBloodRift(event) {
   const { player } = event;
-  if (String(event.option ?? "").toLowerCase().includes("kourend")) {
+  const kourend = String(event.option ?? "").toLowerCase().includes("kourend");
+  if (kourend && player.getAttribute(BLOOD_RIFT_UNLOCK_ATTRIBUTE) !== 1) {
     const { DialogueChainBuilder, StatementDialogue } = pluginApi.core;
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, BLOOD_RIFT_KOUREND_TEXT)));
     return true;
@@ -1173,8 +1187,24 @@ function handleBloodRift(event) {
     player.sendMessage(BLOOD_RIFT_LOCKED_MESSAGE);
     return true;
   }
-  requestTeleport(player, new Location(3226, 4831, 0));
+  const landing = kourend ? TALISMANS.get(ItemIdentifiers.BLOOD_TALISMAN) : null;
+  requestTeleport(player, landing ? new Location(landing.x, landing.y, 0) : new Location(3226, 4831, 0));
   return true;
+}
+
+/** A dark essence block or fragments used on the blood rift, after Kourend blood runes have been bound. */
+function useDarkEssenceOnBloodRift(event) {
+  const objectId = event.definition?.id ?? event.objectId;
+  const bloodRift = RIFT_RUNES.get(objectId) === ItemIdentifiers.BLOOD_RUNE
+    || RIFT_RUNES.get(event.objectId) === ItemIdentifiers.BLOOD_RUNE;
+  if (!bloodRift) return;
+  if (event.itemId !== ItemIdentifiers.DARK_ESSENCE_BLOCK && event.itemId !== ItemIdentifiers.DARK_ESSENCE_FRAGMENTS) return;
+  event.handled = true;
+  const { player } = event;
+  if (player.getAttribute(BLOOD_RIFT_UNLOCK_ATTRIBUTE) === 1) return;
+  if (player.getAttribute(KOUREND_BLOOD_CRAFTED_ATTRIBUTE) !== 1) return;
+  player.setAttribute(BLOOD_RIFT_UNLOCK_ATTRIBUTE, 1);
+  player.sendMessage(BLOOD_RIFT_UNLOCK_TEXT);
 }
 
 function handleEnterRift(event) {
@@ -1238,6 +1268,8 @@ module.exports = {
     initialize(api);
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
     api.persistAttribute(ESSENCE_MINE_RETURN_ATTRIBUTE);
+    api.persistAttribute(KOUREND_BLOOD_CRAFTED_ATTRIBUTE);
+    api.persistAttribute(BLOOD_RIFT_UNLOCK_ATTRIBUTE);
 
     api.onPlayerLogin(syncTiaraOptions);
     api.onPlayerDeath(cancelTravelOnDeath);
@@ -1246,6 +1278,7 @@ module.exports = {
     api.onItemOnObject(handleTalismanOnRuins, { noted: false });
     api.onItemOnObject(handleBindTiara, { noted: false });
     api.onItemOnObject(useDenseOnDarkAltar, { noted: false });
+    api.onItemOnObject(useDarkEssenceOnBloodRift, { noted: false });
     api.onObjectInteraction("Mysterious ruins", { Enter: handleEnterRuins });
     api.onObjectInteraction("Altar", { "Craft-rune": handleCraftRunes });
     api.onObjectInteraction("Blood Altar", { Bind: handleCraftRunes });
@@ -1256,6 +1289,7 @@ module.exports = {
     Combination.attach(api, { standIns });
     ElementalAmulets.attach(api);
     Raiments.attach(api);
+    BloodEssence.attach(api);
     DarkEssence.attach(api);
     BarkArmour.attach(api);
     api.onCustomEvent("runecrafting:altar-rune", answerAltarRune);

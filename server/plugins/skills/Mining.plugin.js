@@ -112,6 +112,8 @@ const PICKAXES = [
   { id: ItemIds.CRYSTAL_PICKAXE_INACTIVE_, key: "crystal", requiredLevel: 71, rank: 61, requiredAgility: 50, attemptIntervalTicks: 3, fastRollChance: 1 / 6, animation: new Animation(8347) },
   // The league's Echo pickaxe (Wiki): a crystal pickaxe with no requirement that always rolls every 2 ticks; `rank` places it above the crystal one.
   { id: ItemIds.ECHO_PICKAXE, key: "crystal", requiredLevel: 1, rank: 72, attemptIntervalTicks: 2, animation: new Animation(8347) },
+  // Trailblazer Reloaded's Infernal Gathering pickaxe (custom item 50004, Wiki): a crystal pickaxe, no requirement, a tick quicker.
+  { id: 50004, key: "crystal", requiredLevel: 1, rank: 72, attemptIntervalTicks: 2, animation: new Animation(8347) },
 ];
 
 /** Best first: by the level they need, a `rank` standing in for a tool whose requirement understates it. */
@@ -265,8 +267,10 @@ const ROCKS = [
   // Wiki Rubium rocks: stackable splinters, two a success from 72; at least two before the rock goes,
   // then a 1/6 chance on each. 35.4 s respawn. The chart is an estimate from the Wiki's splinter rates.
   { objectName: "Rubium rocks", level: 48, xp: 30, oreId: ItemIdentifiers.RUBIUM_SPLINTERS, chance: [107, 230], gems: true, respawnTicks: 59, yield: { min: 2, chance: 1 / 6 }, doubleFromLevel: 72, oreMessage: "You manage to mine some rubium splinters." },
-  // Wiki Sunstone rocks: 5.4 s respawn. Its chart is the Wiki's momentum rate (75% at 53, 100% at 80);
-  // momentum itself is not modelled. No gem pre-roll on the Wiki page.
+  // Wiki Sunstone rocks: 5.4 s respawn. A success starts momentum for 5 ticks. A later success
+  // inside that window pays 28 Mining XP and has a 20% chance of one more sunstone. The success
+  // chart stays the Wiki's momentum rate (75% at 53, 100% at 80); that curve is marked unconfirmed.
+  // No gem pre-roll on the Wiki page.
   { objectName: "Sunstone rocks", level: 53, xp: 23, oreId: ItemIdentifiers.SUNSTONE, petBase: 741600, chance: [69, 301], respawnTicks: 9 },
   // Wiki Infernal shale rocks: one of ten XP values per shale, 9-tick respawn, no mining enhancers.
   // "Between iron and coal" to mine: the chart is an estimate.
@@ -537,7 +541,19 @@ function answerRollInterval(request) {
   }
 }
 
+/**
+ * The best pickaxe the player can use. Content may swap the row ("mining:pickaxe-row" { player, pickaxe }: a
+ * league relic whose pickaxe mines at another pace), so every caller, whatever loop it paces, sees one row.
+ */
 function findBestPickaxe(player) {
+  const pickaxe = bestOwnedPickaxe(player);
+  if (!pickaxe) return pickaxe;
+  const request = { player, pickaxe };
+  pluginApi?.emitCustomEvent("mining:pickaxe-row", request);
+  return request.pickaxe;
+}
+
+function bestOwnedPickaxe(player) {
   const miningLevel = getMiningLevel(player);
   const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
   const weaponId = weapon ? weapon.getId() : -1;
@@ -855,8 +871,7 @@ function giveGem(player, { itemId }) {
   // "mining:gem" { player, itemId }: the gem pre-roll's find, for a league's "Obtain a Gem While Mining".
   pluginApi.emitCustomEvent("mining:gem", { player, itemId });
   player.sendMessage(gemMessage(itemId));
-  // Ours (no source covers it): with no room anywhere, which an open coal bag can bring about while
-  // still mining, the gem falls to the floor rather than vanishing.
+  // The find line is the only message. With no room in the inventory or an open gem bag, the gem is dropped.
   deliverOre(player, prepareOre(player, itemId, 1, 0));
 }
 
@@ -1255,6 +1270,23 @@ function interruptMiningForEmote({ player }) {
   stopMining(activeSessions, player, false);
 }
 
+const SUNSTONE_MOMENTUM = "mining:sunstone-momentum";
+const SUNSTONE_MOMENTUM_TICKS = 5;
+const SUNSTONE_MOMENTUM_XP = 28;
+
+/** A sunstone success starts 5 ticks of momentum. One already inside that window pays 28 XP and may give another sunstone. */
+function sunstoneMomentum(event) {
+  if (event.itemId !== ItemIdentifiers.SUNSTONE || !event.player) return;
+  const player = event.player;
+  const now = pluginApi.core.World.getProcessCycle();
+  const until = Number(player.getAttribute(SUNSTONE_MOMENTUM)) || 0;
+  if (now <= until) {
+    player.getSkillManager().addExperiences(Skill.MINING, (SUNSTONE_MOMENTUM_XP - 23) * ProspectorOutfit.xpMultiplier(player));
+    if (Math.random() < 0.2 && giveOre(player, ItemIdentifiers.SUNSTONE, 1) === 1) countOre(player);
+  }
+  player.setAttribute(SUNSTONE_MOMENTUM, now + SUNSTONE_MOMENTUM_TICKS);
+}
+
 function endMiningSession({ player }) {
   stopMining(activeSessions, player, false);
   ROLL_STREAKS.delete(player);
@@ -1322,6 +1354,7 @@ module.exports = {
     api.onCustomEvent("mining:count-ore", countKeptOre);
     api.onCustomEvent("mining:mine-npc-rock", mineNpcRock);
     api.onCustomEvent("mining:ores-mined", answerOresMined);
+    api.onCustomEvent("mining:success", sunstoneMomentum);
     api.onObjectInteraction("Rocks", { Mine: mineDepletedRock });
     for (const name of EMPTY_ROCK_NAMES) api.onObjectInteraction(name, { Mine: mineDepletedRock });
     api.onObjectInteraction(DEPLETED_VEIN, { Mine: mineDepletedRock });

@@ -914,6 +914,12 @@ export function* addSceneModels(
 /** Scenery chunks packed by loc-only builds, per worker state (a new cache gets an empty one). */
 const sceneChunkCaches = new WeakMap<object, SceneChunkCache>();
 
+export function getSceneChunkCache(state: object): SceneChunkCache {
+    let cache = sceneChunkCaches.get(state);
+    if (!cache) sceneChunkCaches.set(state, cache = new SceneChunkCache());
+    return cache;
+}
+
 /**
  * addSceneModels for a loc-only rebuild, chunk by chunk (the 8x8 tiles its models are already
  * grouped by): a chunk whose models and positions match the last build of this square reuses
@@ -943,7 +949,8 @@ export function* addSceneModelsByChunk(
 
     const modelSignatures = new Map<Model, number>();
     const previous = cache.chunksOf(squareId);
-    const next = new Map<number, { signature: string; fragment: SceneFragment }>();
+    const next = new Map<number, { signature: string; fragment: SceneFragment;
+        vertexByteOffset: number; vertexOffset: number; indexOffset: number }>();
     for (const [key, models] of byChunk) {
         yield;
         const parts: string[] = [context];
@@ -954,11 +961,13 @@ export function* addSceneModelsByChunk(
                 hash = getModelSignature(modelHashBuf, model);
                 modelSignatures.set(model, hash);
             }
+            const ground = sm.hdGroundColor;
+            const groundKey = ground === undefined ? "none" : `${ground.rule}:${ground.hsl}:${Number(ground.winterOnly)}`;
             parts.push(
                 `${hash},${model.faceCount},${model.verticesCount},${sm.interactId},${sm.interactType},${sm.level},` +
                 `${sm.planeCullLevel ?? sm.level},${sm.priority},${sm.sceneX},${sm.sceneZ},${sm.sceneHeight},` +
                 `${sm.roofTile?.join(":") ?? ""},${sm.heightOffset},${sm.doubleSided ? 1 : 0},${sm.lowDetail ? 1 : 0},${sm.forceMerge ? 1 : 0},` +
-                `${sm.groundConforming ? 1 : 0},${sm.contourGround},${sm.hdFaceProfile ?? 0},${sm.hdGroundColor ?? 0}`,
+                `${sm.groundConforming ? 1 : 0},${sm.contourGround},${sm.hdFaceProfile ?? 0},${groundKey}`,
             );
         }
         const signature = parts.join(";");
@@ -969,7 +978,9 @@ export function* addSceneModelsByChunk(
             yield* addSceneModels(modelHashBuf, textureLoader, chunkBuf, models, minimizeDrawCalls);
             fragment = chunkBuf.toFragment();
         }
-        next.set(key, { signature, fragment });
+        // Animated geometry may already precede these chunks in the destination buffer.
+        next.set(key, { signature, fragment, vertexByteOffset: sceneBuf.vertexBuf.byteOffset(),
+            vertexOffset: sceneBuf.vertexCount(), indexOffset: sceneBuf.indices.length });
         sceneBuf.appendFragment(fragment);
     }
     cache.store(squareId, next);
@@ -2014,10 +2025,9 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         }
 
         if (!shouldLoadDoorOnly) {
-            // A loc-only rebuild keeps the chunks it packed, for the next change in this square.
-            let chunkCache = sceneChunkCaches.get(state);
-            if (!chunkCache) sceneChunkCaches.set(state, chunkCache = new SceneChunkCache());
-            await build.run(shouldLoadLocOnly && !isInstance && !farOnly
+            // Seed the initial square too: its first tree/stall change must already find chunks.
+            const chunkCache = getSceneChunkCache(state);
+            await build.run(!isInstance && !farOnly && !minimapOnly && !overrideRenderPos
                 ? addSceneModelsByChunk(
                     this.modelHashBuf!,
                     textureLoader,

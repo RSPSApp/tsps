@@ -170,3 +170,33 @@ The import is the output of pin-line producer commit `68dd512f85` (branch `pin-s
 Three tables change against the previous import: `chasm_crawler`, `king_kurask` and `mutated_tortoise` gain `rolls: 3`, and Chasm crawler's "Tooth half of key (moon key)" (a single 1/729 roll; the pinned cache files it under Other, the live Wiki page under Tertiary, with no `rolls=`) gains `once_per_kill: true`. Without that flag the table's three rolls would try it three times per kill (measured 3.12 times its rate in review). No other table changes: the other tables whose `separate_roll` rows lack `once_per_kill` carry their own `rolls` on the Wiki and stay repeated. Two generations with `SOURCE_DATE_EPOCH=1793491200` are byte-identical: `npc-drops.json` SHA-256 `18406d0b9c630d0b9000bc4d99bfc9826460a88a68248ba182c9514a4b7322ff`; subtables stay `719e91adadfea92ee8d0dac8b66bfdb38b50104804a91bac059096783b8877ef`. No generated output was edited manually.
 
 Not covered: the `bloodthirsty_*` tables (their explicit counts are 9 beside plain rows, which the page's "3" does not explain) and the `venator` page (its statement still says 2 beside `rolls=3` rows). Both keep their previous export. Verified by unit tests only (`npc-drops-superior-rolls`: the three tables' `rolls`, the moon key's flag, and a seeded rate for it); not checked in game.
+
+## Bare infobox id lists that open with a non-numeric token
+
+Imported from osrsreboxed-db master `bba95d0713` ([RSPSApp/osrsreboxed-db#189](https://github.com/RSPSApp/osrsreboxed-db/pull/189)). A bare `|id =` list that opens with a non-numeric token (Alomone's `hist1204,12092,12093,12094,11976`) lost all its ids, so the `alomone` table had no NPC. The field is now read in full up to a comment, keeping the numeric tokens. Only Alomone's four ids are added (`npc_count` and `table_refs` +4); no table changes. Two generations match apart from `meta.generated`, and a run with `SOURCE_DATE_EPOCH` pinned to 2026-12-05 matches the committed export. The local `addNpcs` row for 12093 in `npc-drop-overrides.json` is removed. `npc-drops.json` SHA-256 `0d32045b5c114933f1060a6f1c00d6563035c6e20ea674db08c68bfb0818740a`. No generated output was edited by hand.
+
+## A row's own drop version
+
+Damis' first form (682) dropped a Shadow diamond. The Wiki row is `{{DropsLine|name=Shadow diamond|...|dropversion=Second form}}`, but the dumper only read `dropversion` on a table's header, so the `damis` table went to both forms. The dumper now gives a row with its own `dropversion` only to the infobox ids of that version ([RSPSApp/osrsreboxed-db#191](https://github.com/RSPSApp/osrsreboxed-db/pull/191), `split_row_drop_versions`). A version left with no row and no shared-table access gets no table; when several versions keep rows, each gets its own table, named after the versions of the rows it keeps. An id that no infobox version names (Ancient Zygomite's Ancient Fungi) keeps every row. An empty `|dropversion1 =` no longer reads the next line as its value.
+
+Nine Wiki pages use a row `dropversion`, and all nine change:
+
+| Page | Before | Now |
+| --- | --- | --- |
+| Damis | the Shadow diamond for 682 and 683 | 683 only; 682 has no table |
+| Goblin (Goblin Village) | both goblin mails for every goblin | `_red` (655-661) and `_green` (662-668) tables, one mail each |
+| Hill Giant | Giants' Plateau's Iron med helm and Steel scimitar everywhere | `hill_giant_drop_table_giants_plateau` (10374-10376) |
+| Experiment | Cavern key for all three | `experiment_drop_table_level51` (1273) |
+| Icefiend | the moon key half and Frozen tear for both | `icefiend_drop_table_level13` (4813) |
+| Ghost | Looting bag for every ghost | `ghost_drop_table_level19` (the level 19 ghosts) |
+| Ankou | Looting bag on the members' table for every Ankou | `ankou_drop_table_level86` (2516, 2519, 6608) |
+| Lesser demon (The Scar) | the champion scroll for all five | level 82 (12389) only; the Wiki notes no data for the others, so 12361, 12363, 12365 and 12376 have no table |
+| Ancient Zygomite | Fossil Island and Varlamore rows on one table | unchanged: both versions are the one monster id, and the fungi keep every row |
+
+Imported from osrsreboxed-db `95b674b042` ([RSPSApp/osrsreboxed-db#191](https://github.com/RSPSApp/osrsreboxed-db/pull/191)), whose parent is master `604bf9bf`. An unmodified `604bf9bf` generation with `SOURCE_DATE_EPOCH=1796428800` (2026-12-05, the previous import's date) reproduces the previous `npc-drops.json` byte for byte (`0d32045b5c11…`). Two generations with the change and `SOURCE_DATE_EPOCH=1796601600` (2026-12-07) match byte for byte: `npc-drops.json` SHA-256 `44897ffe2c9981173b697220ae3d7be105fcbeda4f679d57ac917446e72b349e`, the same file the PR commits as `docs/drops-json/npc-drops.json`; subtables (`1a7818129d73…`) and unresolved items (`e40dbeb02cea…`) unchanged. 1148 tables, 3236 NPCs. Only the tables and NPCs above change. `npc-drop-overrides.json` drops its 682 entry; 683's stays, because Desert Treasure I drops that diamond itself (with its lost-diamond recovery). No generated output was edited manually.
+
+## Gorak table selection and alternative bindings
+
+The source dumper parses bare comma-separated drop versions and version-qualified table headings. Goraks now use its Full/Gems exports; the first Gorak Plane kill unlocks Gems for both Plane and GWD variants, with Full during the engine's teleport/agility hold. The shared roller reports its actual results through `npc-drops:shared-rolled`, and task credit waits until a result survives kill filters. Fairytale II retains its existing Plane-specific guaranteed claw producer and refuses that duplicate exported row; GWD claw rolls require the same quest stage.
+
+The same generic parser correction maps both alternatives to public Scurrius and the five Chaos Temple Zombie pirate IDs. Their consumers explicitly choose MVP/non-MVP and regular/medium-diary tables; the obsolete pirate mapping override is removed. Nechryarch's uniform Normal/Greater headers preserve both bindings. NPC 3613 is the separate Take-only iron pickaxe, so the monster export no longer gives it a death-drop table; the monster IDs remain 3612, 6469 and 7268. No existing table bodies were changed. The complete generated import is repeatable from the same source inputs.

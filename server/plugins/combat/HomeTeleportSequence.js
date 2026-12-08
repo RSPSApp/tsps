@@ -25,7 +25,8 @@
  *
  * An item's own cast (`combatInterrupts: false`, a league relic's teleport item) is not ended by
  * combat: rsprox.net 1137 ticks 6238-6254 casts the Evil Eye mid-fight, is hit and blocks during the
- * cast, and still lands. Walking still interrupts it (#2876).
+ * cast, and still lands. Item casts stop a queued walk immediately; the long home cast
+ * instead requires a standstill (#7459).
  */
 
 const BUSY_VARBIT = 12393;
@@ -140,11 +141,21 @@ function castOf(definition) {
  * to play, the standard one unless given (see castOf).
  */
 function startHomeTeleport(core, player, destination, onArrival, cast = chosenCast(player)) {
+  return startCast(core, player, destination, onArrival, cast, false);
+}
+
+/** An item's short cast commits immediately, stopping an existing walk rather than refusing it. */
+function startItemTeleport(core, player, destination, onArrival, cast) {
+  return startCast(core, player, destination, onArrival, cast, true);
+}
+
+function startCast(core, player, destination, onArrival, cast, itemCast) {
   const { steps: STEPS, lockTick: LOCK_TICK, landTick: LAND_TICK } = cast;
   const combatInterrupts = cast.combatInterrupts !== false;
   // OSRS: the home teleport does not stop the player's walk, it simply cannot be cast
   // while moving. Refuse the click without clearing the route or playing tick 0.
-  if (!standingStill(player)) {
+  if (!itemCast && !standingStill(player)) {
+    player.sendMessage("You can't use that teleport at the moment.");
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
     return null;
   }
@@ -158,7 +169,13 @@ function startHomeTeleport(core, player, destination, onArrival, cast = chosenCa
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
 
   let tick = -1;
-  let locked = false;
+  let locked = itemCast;
+  if (itemCast) {
+    core.TeleportHandler.onTeleporting(player);
+    player.getMovementQueue().setBlockMovement(true).reset();
+    player.setTeleporting(true);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+  }
   const task = new (class extends core.Task {
     constructor() {
       // Not immediate: the first run is this tick's task pass, tick 0.
@@ -227,4 +244,4 @@ function dateMinutes(nowMs = Date.now()) {
   return Math.floor(nowMs / 60_000);
 }
 
-module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };
+module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };

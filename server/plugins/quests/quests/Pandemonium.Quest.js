@@ -23,9 +23,8 @@
  *
  * Rewards (OSRS Wiki): 1 Quest point, 300 Sailing XP (plus 100 on delivering the cargo), access to
  * Sailing and The Pandemonium, a raft, 25 sawmill coupon (wood plank) and 2 repair kits (in the
- * raft's cargo hold) and a spyglass. Ours: live has Chartin' Charles hand the spyglass out (rsprox 242,
- * 20261105T101904), not this quest; the Wiki lists it as a reward and Charles's hand-out is not
- * implemented, so onReward grants it until it is.
+ * raft's cargo hold) and a spyglass. Live has Chartin' Charles hand the spyglass out (rsprox 242,
+ * 20261105T101904), not this quest, so the completion doesn't grant it (charting/Tutor.Charting.js).
  *
  * The intro HUD (345) with its step text (clientscript 627), the hint arrows, the crew's overhead
  * lines on the voyage and the quest's item boxes follow the rev 242 capture.
@@ -34,8 +33,8 @@
  * - Will and Anne's tutorial ship is the shared `pandemonium_tutorial_ship` static ship
  *   (owner-only), with its rev 242 deck (helm, mast, sails, hook). Taking the helm uses the
  *   canonical controls and raising the sails starts a real BoatManager voyage; the player steers
- *   and stops at the wreck. Exact journey timing is not reproduced. Ours: Anne repeats "We need to
- *   be going south." every 35 ticks only while the boat is north of y 3140.
+ *   and stops at the wreck. Exact journey timing is not reproduced. Will or Anne points the way to the
+ *   wreck (8-way compass) every 35 ticks outside gusts and calls the stop within 14 tiles of it.
  * - The raft and cargo route use the real Sailing system: Junior Jim grants a raft in the player's
  *   boat slot, the shipyard visit shows it and the cargo hold is built on its hotspot, and the crate
  *   is port task 599 (crate 32807) collected and delivered through the real ledger tables and
@@ -113,7 +112,6 @@ module.exports = function registerPandemoniumQuest(api) {
   const CRATE_OF_SHIP_PARTS_ITEM_ID = ItemIdentifiers.CRATE_OF_SHIP_PARTS_7; // 32807, quest crate
   const SAWMILL_COUPON_ITEM_ID = ItemIdentifiers.SAWMILL_COUPON_WOOD_PLANK_; // 32083
   const REPAIR_KIT_ITEM_ID = ItemIdentifiers.REPAIR_KIT; // 31964
-  const SPYGLASS_ITEM_ID = ItemIdentifiers.SPYGLASS; // 31803
   // Tutorial-box icons (rsprox 242: objectbox models).
   const SHIPWRIGHT_ICON_ITEM_ID = 32916; // shipwright_icon_dummy
   const PORT_TASK_ICON_ITEM_ID = 32913; // port_task_board_icon_dummy
@@ -720,7 +718,17 @@ module.exports = function registerPandemoniumQuest(api) {
   // Owned tutorial entity16 in rsprox381: the 2x5 ship's observed start and stopped wreck root.
   const TUTORIAL_START_FINE = { fineX: 3056 * 128 + 64, fineY: 3190 * 128 + 64 };
   const WORLD_WRECK_FINE = { fineX: 3035 * 128 + 32, fineY: 3048 * 128 + 96 };
-  const WORLD_WRECK_ZONE = { minX: 3018, maxX: 3040, minY: 3030, maxY: 3050 };
+  /**
+   * The wreck (loc 58208 at 3031,3035). The crew call the stop on the first tick the boat's tile
+   * is within 14 tiles of it, square, from any side; live switches the HUD back once it is 15 out
+   * (rsprox captures: rev 242 local 1001900, 1001910, 1001955, 1001993, 1002134, 1002185 and
+   * 1002482 approach from the north and are called on the first tick at y <= 3049; rev 235 3651 from the east at x 3044, tick 577,
+   * and clips the corner for one tick at 3045,3048, ticks 511-512).
+   */
+  const WRECK_TILE = { x: 3031, y: 3035 };
+  const WRECK_ARRIVAL_RANGE = 14;
+  /** The crew's compass word is the 8-way bearing from the boat to here (all 14 captured lines fit). */
+  const WRECK_BEARING_TILE = { x: 3030, y: 3036 };
   // Capture381's headings at367/393/399/429 are client inputs, not an automatic course.
 
   function tutorialScene(player) {
@@ -783,13 +791,15 @@ module.exports = function registerPandemoniumQuest(api) {
     const helmTaken = atWreck || (stage >= STAGE_SAIL_ACCEPTED && player.getAttribute(TUTORIAL_HELM_ATTRIBUTE) === true);
     const sailsRaised = atWreck || (stage >= STAGE_SAIL_ACCEPTED && player.getAttribute(TUTORIAL_SAILS_ATTRIBUTE) === true);
     const scene = { boat: ship.boat, deck, will, anne, staticShip: ship, helmTaken, sailsRaised, voyageStarted: false,
-      arrived: atWreck, ticks: 0, southSaidAt: undefined, toldToStop: false };
+      arrived: atWreck, ticks: 0, headingSaidAt: undefined, lullAt: undefined, wind: "calm", toldToStop: false };
     tutorialScenes.set(player, scene);
     api.emitCustomEvent("sailing:board-supplied-panel", { player, boat: scene.boat, stopped: atWreck, accepted: false });
     if (helmTaken && !atWreck) {
       const request = { player, boat: scene.boat, accepted: false };
       api.emitCustomEvent("sailing:take-helm", request);
       scene.helmTaken = request.accepted === true;
+      // Ours: a restored voyage carries on with the reminders, the first 35 ticks after boarding.
+      if (scene.helmTaken) scene.headingSaidAt = 0;
     }
     scene.boat.moveMode = sailingContent.MOVE_MODE.STOPPED;
     if (scene.helmTaken && sailsRaised && !atWreck) api.emitCustomEvent("sailing:set-supplied-sails", {
@@ -811,42 +821,107 @@ module.exports = function registerPandemoniumQuest(api) {
     player.getPacketSender().sendTypedMessage(api.core.ChatType.NPC_SAY, line, name);
   }
 
-  // The crew's lines on the voyage (rsprox 242 20261104T121356, ticks 3195-3293).
-  const SOUTH_LINE = "We need to be going south.";
-  const TRIM_LINE = "[player name]! The sails need trimming! Don't miss out on that wind!";
-  const TRIMMED_LINE = "Very good!";
-  const STOP_HERE_LINE = "Stop here, [player name]! This is where we want to be!";
-  /** Anne repeats the heading 35 ticks after taking the helm (3195, 3230). */
-  const SOUTH_REPEAT_TICKS = 35;
-  /** Ours: she stops once the boat is well clear of Port Sarim (live never repeated it south of here). */
-  const SOUTH_REMINDER_MAX_Y = 3140;
+  function pickLine(lines) {
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+
+  /** Live has Will or Anne say any of the voyage lines (rsprox 242: both speak every kind). */
+  function eitherCrewSays(player, scene, text) {
+    if (Math.random() < 0.5) crewSays(player, scene.anne, "Anne", text);
+    else crewSays(player, scene.will, "Will", text);
+  }
+
+  // The crew's lines on the voyage, by kind (rsprox captures: rev 242 local 1001900, 1001910,
+  // 1001955, 1001993, 1002134, 1002185, 1002482; rev 235 3448 and 3651 for "Good work!" and
+  // "Nicely done!"). {dir} is the compass word towards the wreck.
+  const HEADING_LINES = Object.freeze([
+    "We need to be going {dir}.",
+    "You need to head {dir}.",
+    "The wreck should be {dir} of here.",
+  ]);
+  const TRIM_LINES = Object.freeze([
+    "[player name]! The sails need trimming! Don't miss out on that wind!",
+    "The wind's picked up, [player name]! You'll need to trim the sails!",
+    "You need to trim the sails, [player name]! We need to catch that wind!",
+  ]);
+  const TRIMMED_LINES = Object.freeze(["Very good!", "Good work!", "Nicely done!"]);
+  const STOP_HERE_LINES = Object.freeze([
+    "Stop here, [player name]! This is where we want to be!",
+    "I think this is it! Let's stop here!",
+    "We're here, [player name]! Bring us to a stop!",
+  ]);
+  const COMPASS = Object.freeze(["south", "south west", "west", "north west", "north", "north east", "east", "south east"]);
+  /**
+   * A heading reminder is due 35 ticks after the last one, or after the crew's reply to a trim; it
+   * waits out a gust and comes just after the lull (rev 242: 35 after the helm line, then 57-60,
+   * 1-4 ticks after each lull; 1002482's reply at 3260 pushed it past the stop call at 3293.
+   * Rev 235 3651 t519 and 3448 t744 instead gave a heading during the boost; rev 242 is followed).
+   */
+  const HEADING_REPEAT_TICKS = 35;
+  /** Ours: live's gap after a lull was 1 to 4 ticks; two is the middle of that. */
+  const HEADING_AFTER_LULL_TICKS = 2;
+
+  /** The 8-way compass word from the boat towards the wreck. */
+  function wreckDirection(boat) {
+    const dx = WRECK_BEARING_TILE.x - boat.tileX;
+    const dy = WRECK_BEARING_TILE.y - boat.tileY;
+    if (dx === 0 && dy === 0) return COMPASS[0];
+    // Clockwise from south, as the client's own angles run (0 south, 512 west, 1024 north).
+    const angle = (Math.atan2(-dx, -dy) * 180 / Math.PI + 360) % 360;
+    return COMPASS[Math.floor(((angle + 22.5) % 360) / 45)];
+  }
+
+  function sayHeading(player, scene) {
+    eitherCrewSays(player, scene, pickLine(HEADING_LINES).replace("{dir}", wreckDirection(scene.boat)));
+    scene.headingSaidAt = scene.ticks;
+  }
 
   function voyageScene(player, boat) {
     const scene = tutorialScene(player);
     return scene && scene.boat === boat && !scene.arrived && quest.getStage(player) === STAGE_SAIL_ACCEPTED ? scene : null;
   }
 
+  /** The HUD step while under way: stop here once called, else the wind's state. */
+  function sailingHint(player, scene) {
+    if (scene.toldToStop) introHint(player, HINT.STOP_HERE);
+    else if (scene.wind === "gust") introHint(player, HINT.TRIM, deckArrow(scene.boat, ARROW_SAILS));
+    else if (scene.wind === "boost") introHint(player, HINT.BOOST);
+    else introHint(player, HINT.STOP);
+  }
+
   function handleTutorialGust({ player, boat }) {
     const scene = voyageScene(player, boat);
     if (!scene) return;
-    crewSays(player, scene.will, "Will", TRIM_LINE);
+    scene.wind = "gust";
+    eitherCrewSays(player, scene, pickLine(TRIM_LINES));
     introHint(player, HINT.TRIM, deckArrow(scene.boat, ARROW_SAILS));
   }
 
   function handleTrimmed({ player, boat }) {
     const scene = voyageScene(player, boat);
     if (!scene) return;
-    crewSays(player, scene.anne, "Anne", TRIMMED_LINE);
+    scene.wind = "boost";
+    eitherCrewSays(player, scene, pickLine(TRIMMED_LINES));
+    if (scene.headingSaidAt !== undefined) scene.headingSaidAt = scene.ticks;
     introHint(player, HINT.BOOST);
   }
 
   function handleTutorialLull({ player, boat }) {
-    if (voyageScene(player, boat) && boat.moveMode !== sailingContent.MOVE_MODE.STOPPED) introHint(player, HINT.STOP);
+    const scene = voyageScene(player, boat);
+    if (!scene) return;
+    scene.wind = "calm";
+    scene.lullAt = scene.ticks;
+    if (boat.moveMode !== sailingContent.MOVE_MODE.STOPPED) sailingHint(player, scene);
   }
 
-  function inWreckZone(boat) {
-    return boat.tileX >= WORLD_WRECK_ZONE.minX && boat.tileX <= WORLD_WRECK_ZONE.maxX
-      && boat.tileY >= WORLD_WRECK_ZONE.minY && boat.tileY <= WORLD_WRECK_ZONE.maxY;
+  function headingDue(scene) {
+    return scene.headingSaidAt !== undefined && !scene.toldToStop && scene.wind === "calm"
+      && scene.ticks - scene.headingSaidAt >= HEADING_REPEAT_TICKS
+      && (scene.lullAt === undefined || scene.ticks - scene.lullAt >= HEADING_AFTER_LULL_TICKS);
+  }
+
+  function nearWreck(boat) {
+    return Math.max(Math.abs(boat.tileX - WRECK_TILE.x), Math.abs(boat.tileY - WRECK_TILE.y)) <= WRECK_ARRIVAL_RANGE;
   }
 
   function tutorialFadeIn(player, scene) {
@@ -1593,8 +1668,7 @@ module.exports = function registerPandemoniumQuest(api) {
     if (stage === STAGE_SAILING) quest.setStage(player, STAGE_SAIL_ACCEPTED);
     Scenes.cancel(player);
     Scenes.closeFade(player);
-    crewSays(player, scene.anne, "Anne", SOUTH_LINE);
-    scene.southSaidAt = scene.ticks;
+    sayHeading(player, scene);
     introHint(player, HINT.HEADING);
     return true;
   }
@@ -1625,7 +1699,7 @@ module.exports = function registerPandemoniumQuest(api) {
       && quest.getStage(player) === STAGE_SAIL_ACCEPTED) {
       // Live arrives when the player stops the boat at the wreck (rsprox 242, tick 3300).
       if (mode === "stop") {
-        if (scene.voyageStarted && inWreckZone(boat)) arriveAtWreck(player, scene);
+        if (scene.voyageStarted && nearWreck(boat)) arriveAtWreck(player, scene);
         else introHint(player, HINT.RESTART);
         return;
       }
@@ -1671,20 +1745,21 @@ module.exports = function registerPandemoniumQuest(api) {
       if (!scene.helmTaken || scene.arrived) continue;
       if (player.isRegistered?.() === false) continue;
       const boat = scene.boat;
-      if (scene.southSaidAt !== undefined && scene.ticks - scene.southSaidAt >= SOUTH_REPEAT_TICKS) {
-        scene.southSaidAt = boat.tileY > SOUTH_REMINDER_MAX_Y ? scene.ticks : undefined;
-        if (scene.southSaidAt !== undefined) crewSays(player, scene.anne, "Anne", SOUTH_LINE);
+      // Away from the helm the gust passes with no lull event (Trim.Helm), so don't wait on one.
+      if (boat.helmPlayerId !== player.getIndex()) scene.wind = "calm";
+      if (scene.voyageStarted) {
+        const near = nearWreck(boat);
+        if (near && !scene.toldToStop && boat.moveMode !== sailingContent.MOVE_MODE.STOPPED) {
+          scene.toldToStop = true;
+          eitherCrewSays(player, scene, pickLine(STOP_HERE_LINES));
+          introHint(player, HINT.STOP_HERE);
+        } else if (!near && scene.toldToStop) {
+          // Live puts the HUD back on leaving (rsprox 235 3651, tick 512); a return calls it again.
+          scene.toldToStop = false;
+          if (boat.moveMode !== sailingContent.MOVE_MODE.STOPPED) sailingHint(player, scene);
+        }
       }
-      if (!scene.voyageStarted) continue;
-      const inZone = inWreckZone(boat);
-      if (inZone && !scene.toldToStop && boat.moveMode !== sailingContent.MOVE_MODE.STOPPED) {
-        scene.toldToStop = true;
-        crewSays(player, scene.anne, "Anne", STOP_HERE_LINE);
-        introHint(player, HINT.STOP_HERE);
-      } else if (!inZone && scene.toldToStop) {
-        // Ours: sailing back out lets her call it again when the boat returns.
-        scene.toldToStop = false;
-      }
+      if (headingDue(scene)) sayHeading(player, scene);
     }
   }
 
@@ -1946,8 +2021,6 @@ module.exports = function registerPandemoniumQuest(api) {
     // Jim stows the kits in the raft's hold first (stage 44's dialogue); a completion that never
     // went through it still gets them.
     stowCargoHoldGifts(player);
-    // Ours: the Wiki's spyglass reward, kept until Chartin' Charles's hand-out exists.
-    inventory.forceAdd(player, new Item(SPYGLASS_ITEM_ID, 1));
     player.getPacketSender().sendVarbit(VARBIT_RECEIVED_REPAIR_KITS, 1);
   }
 

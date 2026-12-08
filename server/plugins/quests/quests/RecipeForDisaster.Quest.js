@@ -3,7 +3,7 @@
  * Culinaromancer finale. Dialogue and action ids are the OSRS Wiki transcripts.
  */
 module.exports = function registerRecipeForDisasterQuest(api) {
-  const { CombatSpells, CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
+  const { CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts } = require("../QuestRuntime");
 
   const PAGE = "Recipe for Disaster/Another Cook's Quest";
@@ -106,7 +106,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const JUBBLY_BY_PLAYER = new WeakMap();
   const LAMP_PENDING = new WeakMap();
   const FINALE_NPCS = new WeakMap();
-  const MOTHER_PHASES = new WeakMap();
   const FINAL_AREA_BY_PLAYER = new WeakMap();
   const COUNCIL_BY_PLAYER = new WeakMap();
   let pirateRockPilesInstalled = false;
@@ -1978,28 +1977,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     NpcIdentifiers.AGRITH_NA_NA, NpcIdentifiers.FLAMBEED, NpcIdentifiers.KARAMEL,
     NpcIdentifiers.DESSOURT, NpcIdentifiers.GELATINNOTH_MOTHER, NpcIdentifiers.CULINAROMANCER_9,
   ];
-  // These cache variants are white/air, blue/water, orange/melee, brown/earth,
-  // red/fire, and green/ranged. The OSRS Wiki documents an 18-second cycle.
-  const MOTHER_COLOURS = [
-    { id: 4884, colour: "white", style: "air" },
-    { id: 4885, colour: "blue", style: "water" },
-    { id: 4886, colour: "orange", style: "melee" },
-    { id: 4887, colour: "brown", style: "earth" },
-    { id: 4888, colour: "red", style: "fire" },
-    { id: 4889, colour: "green", style: "ranged" },
+  // The Gelatinnoth Mother cycles through six cache forms (plugins/npcs/GelatinnothMother.plugin.js,
+  // which owns her colours, weakness and attack). Death reports the form she wears, so every
+  // form must advance the same wave.
+  const MOTHER_FORMS = [
+    NpcIdentifiers.GELATINNOTH_MOTHER, NpcIdentifiers.GELATINNOTH_MOTHER_2, NpcIdentifiers.GELATINNOTH_MOTHER_3,
+    NpcIdentifiers.GELATINNOTH_MOTHER_4, NpcIdentifiers.GELATINNOTH_MOTHER_5, NpcIdentifiers.GELATINNOTH_MOTHER_6,
   ];
-  const MOTHER_ELEMENTAL_SPELL_KEYS = {
-    air: ["WIND_STRIKE", "WIND_BOLT", "WIND_BLAST", "WIND_WAVE", "WIND_SURGE"],
-    water: ["WATER_STRIKE", "WATER_BOLT", "WATER_BLAST", "WATER_WAVE", "WATER_SURGE"],
-    earth: ["EARTH_STRIKE", "EARTH_BOLT", "EARTH_BLAST", "EARTH_WAVE", "EARTH_SURGE"],
-    fire: ["FIRE_STRIKE", "FIRE_BOLT", "FIRE_BLAST", "FIRE_WAVE", "FIRE_SURGE"],
-  };
-  const MOTHER_ELEMENTAL_SPELLS = Object.fromEntries(Object.entries(MOTHER_ELEMENTAL_SPELL_KEYS).map(([element, keys]) => [
-    element, new Set(keys.map((key) => Number(CombatSpells[key]?.spellId?.())).filter(Number.isFinite)),
-  ]));
-  // The Mother changes to six cache NPC variants as its weakness cycles. Death
-  // reports the transformed id, so every variant must advance the same wave.
-  const FINAL_NPCS = new Set([...FINAL_WAVES, ...MOTHER_COLOURS.map(({ id }) => id)]);
+  const FINAL_NPCS = new Set([...FINAL_WAVES, ...MOTHER_FORMS]);
 
   function createFinalRoomArea(player) {
     const { Boundary, PrivateArea } = api.core;
@@ -2017,17 +2002,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         // Keep the NPC's combat stopwatch fresh only for the owner in this
         // encounter. Incoming hits stay on the ordinary combat path.
         npc.getCombat?.()?.getLastAttack?.()?.reset?.();
-        const mother = MOTHER_PHASES.get(npc);
-        if (mother) {
-          mother.ticks++;
-          if (mother.ticks >= 30) {
-            mother.ticks = 0;
-            mother.index = (mother.index + 1) % MOTHER_COLOURS.length;
-            const phase = MOTHER_COLOURS[mother.index];
-            npc.setNpcTransformationId?.(phase.id);
-            this.owner.sendMessage(`The Gelatinnoth Mother turns ${phase.colour}.`);
-          }
-        }
       }
     }
     return new RecipeForDisasterFinalRoom();
@@ -2083,35 +2057,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
   }
 
-  function motherPhaseFor(target) {
-    if (!target?.isNpc?.()) return null;
-    const state = MOTHER_PHASES.get(target);
-    if (!state) return null;
-    return MOTHER_COLOURS[state.index];
-  }
-
-  function enforceMotherWeakness({ npc, hit }) {
-    const attacker = hit?.getAttacker?.();
-    const phase = motherPhaseFor(npc);
-    if (!phase || !attacker?.isPlayer?.() || Number(attacker.getAttribute(FINAL_FIGHT_ATTRIBUTE)) !== 5
-      || !hit || typeof hit.getHits !== "function" || hit.isAccurate?.() !== true) return;
-    let matches = false;
-    if (phase.style === "melee" || phase.style === "ranged") {
-      matches = hit.getCombatType?.() === CombatType?.[phase.style.toUpperCase()];
-    } else if (hit.getCombatType?.() === CombatType?.MAGIC) {
-      const spellId = Number(hit.getSpell?.()?.spellId?.());
-      matches = MOTHER_ELEMENTAL_SPELLS[phase.style]?.has(spellId) === true;
-    }
-    if (matches) return;
-    if (typeof hit.setTotalDamage === "function") hit.setTotalDamage(0);
-    else for (const damage of hit.getHits()) damage.setDamage(0);
-    const message = `The ${phase.colour} Gelatinnoth Mother can only be hurt by ${phase.style} attacks.`;
-    if (attacker.getAttribute("recipe-for-disaster:mother-style-message") !== message) {
-      attacker.setAttribute("recipe-for-disaster:mother-style-message", message);
-      attacker.sendMessage(message);
-    }
-  }
-
   function applyKaramelMagicEffects({ attacker, target, hit }) {
     if (!attacker?.isNpc?.() || attacker.getId?.() !== NpcIdentifiers.KARAMEL
       || !target?.isPlayer?.() || !FINAL_AREA_BY_PLAYER.has(target)
@@ -2158,10 +2103,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (npc && typeof npc === "object") {
       area.enter(npc);
       FINALE_NPCS.set(npc, { player, wave });
-      if (wave === 5) {
-        npc.setNpcTransformationId?.(MOTHER_COLOURS[0].id);
-        MOTHER_PHASES.set(npc, { index: 0, ticks: 0 });
-      }
       ACTIVE_FINAL_NPC_BY_PLAYER.set(player, npc);
     }
     player.setAttribute(FINAL_FIGHT_ATTRIBUTE, wave);
@@ -3966,7 +3907,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcDeath(handleBigSnakeDeath);
   api.onCanAttack(requireOgreHuntingGear);
   api.onCanAttack(enforceFlambeedIceGloves);
-  api.onNpcHitModify(enforceMotherWeakness);
   api.onCombatHitResolved(applyKaramelMagicEffects);
   api.onPrayerDisabled(disableFinalRoomPrayers);
   api.onPlayerDeath(handleFinalRoomDeath);

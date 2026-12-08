@@ -129,20 +129,23 @@ export class AccuracyFormulasDpsCalc {
     }
 
     private static meleeAttackPrayerPercent(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "attack");
+        if (ruinous !== 100) return ruinous;
+        let percent = 100;
         if (PrayerHandler.isActivated(player, PrayerHandler.CLARITY_OF_THOUGHT)) {
-            return 105;
+            percent = 105;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.IMPROVED_REFLEXES)) {
-            return 110;
+            percent = 110;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.INCREDIBLE_REFLEXES)) {
-            return 115;
+            percent = 115;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.CHIVALRY)) {
-            return 115;
+            percent = 115;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.PIETY)) {
-            return 120;
+            percent = 120;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.ZEAL)) {
-            return 125; // Wiki: Zeal
+            percent = 125; // Wiki: Zeal
         }
-        return 100;
+        return percent;
     }
 
     /**
@@ -196,29 +199,35 @@ export class AccuracyFormulasDpsCalc {
     }
 
     private static rangedAttackPrayerPercent(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "rangedAttack");
+        if (ruinous !== 100) return ruinous;
+        let percent = 100;
         if (PrayerHandler.isActivated(player, PrayerHandler.SHARP_EYE)) {
-            return 105;
+            percent = 105;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.HAWK_EYE)) {
-            return 110;
+            percent = 110;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.EAGLE_EYE)) {
-            return PrayerHandler.deadeyeActive(player) ? 118 : 115; // Wiki: Deadeye
+            percent = PrayerHandler.deadeyeActive(player) ? 118 : 115; // Wiki: Deadeye
         } else if (PrayerHandler.isActivated(player, PrayerHandler.RIGOUR)) {
-            return 120;
+            percent = 120;
         }
-        return 100;
+        return percent;
     }
 
     private static magicAttackPrayerPercent(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "magicAttack");
+        if (ruinous !== 100) return ruinous;
+        let percent = 100;
         if (PrayerHandler.isActivated(player, PrayerHandler.MYSTIC_WILL)) {
-            return 105;
+            percent = 105;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.MYSTIC_LORE)) {
-            return 110;
+            percent = 110;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.MYSTIC_MIGHT)) {
-            return PrayerHandler.mysticVigourActive(player) ? 118 : 115; // Wiki: Mystic Vigour
+            percent = PrayerHandler.mysticVigourActive(player) ? 118 : 115; // Wiki: Mystic Vigour
         } else if (PrayerHandler.isActivated(player, PrayerHandler.AUGURY)) {
-            return 125;
+            percent = 125;
         }
-        return 100;
+        return percent;
     }
 
     /**

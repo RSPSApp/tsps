@@ -28,9 +28,16 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
   salvaging!". Both are osrsreboxed-db corrections.
 - **open** Boarding the tutorial ship unlocks Set Sail/All Aboard; live unlocks Crest of a Wave,
   High Seas, Jolly R and Sea Shanty (its ship sits in a different map square). General Sailing.
-- **open** Chartin' Charles doesn't hand out the spyglass yet, so completion still grants the
-  Wiki's spyglass (Ours:). Drop that grant when Charles's hand-out exists.
+- **fixed** Chartin' Charles hands out the spyglass, as live does, and the completion no longer
+  grants it.
 - **fixed** Junior Jim didn't provide the cargo hold's materials at stage 28. #4406
+- **fixed** The crew only recognised the wreck inside a fixed box north-west of it. They only ever
+  said "south", and went quiet south of y 3140. So a boat that came in from the east or overshot
+  got no call and no directions, and stopping there didn't arrive.
+- **open** Rev 235 gave a heading line during the boost after a trim (3651 t519, 3448 t744). Ours
+  follows rev 242 1002482, where the reply restarted the wait; no other rev 242 trim was recorded.
+- **open** Rec 3651 tick 511: live showed the stop step without a crew line, two ticks after the
+  crew's trim reply. Whether a recent line holds the call back isn't known; ours always calls it.
 
 ## Capture facts (rsprox 242, 20261104T121356-9573646)
 
@@ -69,10 +76,27 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
 - **Hint arrows** (varbit 14192 toggles round each): helm deck (4,5) west 70, sail cloth (4,3)
   south 250, hook (3,2) west 90; shipyard saws 2082,2720 centre 60, hammers 2082,2721 centre 60,
   gangplank 2087,2724 south 30, raft hotspot deck (3,2) centre 30.
-- **Crew lines** (npc_say, overhead and in chat): Anne "We need to be going south." on taking the
-  helm and 35 ticks later; Will "...! The sails need trimming! Don't miss out on that wind!" on a
-  gust; Anne "Very good!" on the trim; Anne "Stop here, ...! This is where we want to be!" near
-  the wreck.
+- **Crew lines** (npc_say, overhead and in chat; rsprox captures rev 242 local 1001900, 1001910,
+  1001955, 1001993, 1002134, 1002185, 1002482 and rev 235 3448, 3651). Will or Anne says each one,
+  picked from these:
+  - heading, on taking the helm and then every 35 ticks: "We need to be going {dir}." / "You need
+    to head {dir}." / "The wreck should be {dir} of here.". {dir} is the 8-way compass bearing from
+    the boat to 3030,3036 (all 14 captured lines fit: south, south west, west, north west). A gust
+    holds the reminder until 1-4 ticks after the lull (rev 242: 35, then 57-60 ticks). The crew's
+    reply to a trim restarts the wait (1002482: reply 3260, then only the stop call at 3293).
+    That rule is fitted to the only rev 242 trim. Rev 235 differs: 3651 t519 and 3448 t744 gave
+    the heading during the boost, 10-13 ticks after the reply.
+  - gust: "...! The sails need trimming! Don't miss out on that wind!" / "The wind's picked up,
+    ...! You'll need to trim the sails!" / "You need to trim the sails, ...! We need to catch that
+    wind!"
+  - trimmed: "Very good!" (rev 242) / "Good work!" / "Nicely done!" (rev 235).
+  - stop: "Stop here, ...! This is where we want to be!" / "I think this is it! Let's stop here!"
+    / "We're here, ...! Bring us to a stop!". The stop call comes on the first tick the boat's tile
+    is within 14 tiles, square, of the wreck (loc 58208 at 3031,3035), from any side. Every rev 242
+    run came from the north and was called on the first tick at y 3049 or lower (3048 or 3049 at
+    two tiles a tick), never at 3050. Rec 3651 came from the east
+    and was called at x 3044 (tick 577). At ticks 511-512 it clipped the corner at 3045,3048: HUD
+    step 12, then back to 6 at 3046,3047. Stopping inside that range arrives (stage 12).
 - **Cargo hold**: at stage 28 the client treats facility row 8462 (the raft's cargo hold) as
   buildable before the quest is done (script 8807) and shows Jim providing its materials
   (scripts 8828, 8839). The build takes nothing from the inventory; "Junior Jim helpfully provides
@@ -86,8 +110,7 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
 - **Rewards**: Jim puts the two repair kits (31964) in the raft's cargo hold with varbit 18316 when
   he says so (the hold later holds just the kits); the completion adds the 25 sawmill coupons. On live
   the spyglass the Wiki lists comes from Chartin' Charles McAtless ("Charles thrusts a spyglass into
-  your hands.", rsprox 242 20261105T101904), not from Jim; until that hand-out exists, our
-  completion grants it too. Sailing reaches level 2
+  your hands.", rsprox 242 20261105T101904), not from Jim. Sailing reaches level 2
   at the delivery (100 XP) and level 5 at completion (Wiki: 300 XP).
 
 ## Runs

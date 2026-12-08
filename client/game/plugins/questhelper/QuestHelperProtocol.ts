@@ -91,6 +91,8 @@ export type ReadonlyClientSnapshot = Readonly<{
         orientation?: number;
         interactingIndex?: number;
     };
+    /** Other players currently visible to this client; indices use server identities. */
+    players?: readonly ReadonlyClientSnapshot["localPlayer"][];
     skills: Readonly<Record<string, {
         real: number;
         boosted: number;

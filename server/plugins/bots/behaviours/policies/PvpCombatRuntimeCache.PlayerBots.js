@@ -1,5 +1,7 @@
 "use strict";
 
+const PvpEffects = require("../../scripts/pvp/PvpEffects.PlayerBots");
+
 const { CombatType } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatType");
 const { Equipment } = require("../../../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { WeaponInterfaces } = require("../../../../src/main/typescript/elvarg/game/content/combat/WeaponInterfaces");
@@ -59,7 +61,7 @@ function equipStyleGear(player, combatType) {
     // Every equip can move inventory entries; resolve the live slot each time.
     const inventorySlot = resolveInventorySlotByItemId(player, id);
     if (inventorySlot >= 0) {
-      EquipPacketListener.equip(player, id, inventorySlot, Inventory.INTERFACE_ID);
+      PvpEffects.equip(player, EquipPacketListener, id, inventorySlot, Inventory.INTERFACE_ID);
       changed ||= equipment.get(slot).getId() === id;
     }
   }

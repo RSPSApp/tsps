@@ -1,5 +1,7 @@
 "use strict";
 
+const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
+
 const { CombatSpells } = require("../../../../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
 const { MagicSpellbook } = require("../../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
 const { CombatType } = require("../../../../../src/main/typescript/elvarg/game/content/combat/CombatType");
@@ -95,7 +97,7 @@ class PvpFreezeAndKiteNode {
       combat.reset?.();
     }
 
-    combat.castSpellOn?.(target, freezeSpell);
+    PvpEffects.castOn(player, target, freezeSpell);
     pvp.lastFreezeAt = nowMs;
     this.scheduleCombatAction?.(state, nowMs);
     this.setPhase?.(state, this.pvpPhase?.COMBAT ?? "combat");

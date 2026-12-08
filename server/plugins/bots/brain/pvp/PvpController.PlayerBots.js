@@ -1,3 +1,4 @@
+const PvpEffects = require("../../scripts/pvp/PvpEffects.PlayerBots");
 const { Wilderness } = require("../../../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const {
   canAttackByWildernessLevel,
@@ -327,7 +328,7 @@ class PvpController {
     const prayerHandler = this.api.getPrayerHandler();
     for (const prayerId of MANAGED_PVP_PRAYERS) {
       if (prayerHandler.isActivated(player, prayerId)) {
-        prayerHandler.deactivatePrayer(player, prayerId);
+        PvpEffects.prayerOff(player, prayerHandler, prayerId);
       }
     }
   }
@@ -1183,7 +1184,7 @@ class PvpController {
     if (target && player.getCombat().getTarget() !== target &&
         this.CombatFactory.canAttackPermission(player, target, false,
           this.CombatFactory.getMethod(player)) === CanAttackResponse.CAN_ATTACK) {
-      player.getCombat().attack(target);
+      PvpEffects.attack(player, target);
     }
     const freeze = this.ServerPerf.measurePhase("bot.pvp.tick.freeze", () =>
       this.freezeAndKiteNode.tick({

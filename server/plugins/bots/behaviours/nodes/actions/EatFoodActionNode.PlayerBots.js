@@ -1,3 +1,4 @@
+const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
 const { getPvpProfile } = require("../../pvp/PvpAssignment.PlayerBots");
 const { isFoodItem, isComboFoodItem, foodBite, eatDelay } = require("../../../../items/Food.plugin");
 const { computeEatThreshold } = require("../../state/State.PlayerBots");
@@ -149,7 +150,7 @@ class EatFoodActionNode {
       const item = inventory.getItems()[slot];
       const itemId = item.getId();
       const amount = item.getAmount?.() ?? 1;
-      ItemActionPacketListener.handleAction(player, Inventory.INTERFACE_ID, itemId, slot, 1);
+      PvpEffects.itemAction(player, ItemActionPacketListener, Inventory.INTERFACE_ID, itemId, slot);
       const remaining = inventory.getItems()[slot];
       return remaining?.getId() !== itemId || (remaining.getAmount?.() ?? 1) < amount;
     };

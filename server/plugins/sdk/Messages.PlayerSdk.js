@@ -183,7 +183,7 @@ function setAutoRetaliate(on) {
 }
 
 function spell(core, name) {
-  const found = core.CacheDefinitions.getSpellByName(name);
+  const found = core.CacheDefinitions.getSpellByName(name) ?? core.CacheDefinitions.getSpellByLooseName?.(name);
   if (!found) throw new Error(`No spell named "${name}" in the cache`);
   return found;
 }

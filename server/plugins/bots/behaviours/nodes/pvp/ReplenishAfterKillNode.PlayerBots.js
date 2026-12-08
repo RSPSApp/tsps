@@ -1,5 +1,7 @@
 "use strict";
 
+const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
+
 const { PvpProfileId } = require("../../pvp/PvpProfileRegistry.PlayerBots");
 const { isVisibleRealPlayer } = require("../../pvp/PvpTargetFilters.PlayerBots");
 const { EatFoodActionNode } = require("../actions/EatFoodActionNode.PlayerBots");
@@ -26,7 +28,7 @@ class ReplenishAfterKillNode {
     if (smiteOnly) {
       for (const prayerId of this.PrayerHandler.PROTECTION_PRAYERS) {
         if (this.PrayerHandler.isActivated(player, prayerId)) {
-          this.PrayerHandler.deactivatePrayer(player, prayerId);
+          PvpEffects.prayerOff(player, this.PrayerHandler, prayerId);
           pvp.nextPrayerReviewAt = 0;
         }
       }
@@ -59,7 +61,7 @@ class ReplenishAfterKillNode {
         ? this.resolveProtectPrayerForTarget(closestRealPlayer)
         : this.PrayerHandler.PROTECT_FROM_MELEE;
 
-    this.PrayerHandler.activatePrayerPrayerId(player, prayerId);
+    PvpEffects.prayerOn(player, this.PrayerHandler, prayerId);
     pvp.replenishPrayerId = prayerId;
     pvp.replenishPrayerUntil = Date.now() + PROTECTION_DURATION_MS;
     return RUNNING;
@@ -72,7 +74,7 @@ class ReplenishAfterKillNode {
     }
     const prayerId = Number(pvp?.replenishPrayerId);
     if (Number.isInteger(prayerId) && this.PrayerHandler.isActivated(player, prayerId)) {
-      this.PrayerHandler.deactivatePrayer(player, prayerId);
+      PvpEffects.prayerOff(player, this.PrayerHandler, prayerId);
     }
     pvp.replenishPrayerId = null;
     pvp.replenishPrayerUntil = 0;

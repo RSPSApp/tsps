@@ -1846,6 +1846,7 @@ export interface PluginCoreApi {
   dispatchClientMessages: (player: any, messages: any[]) => boolean;
   /** Gives a server bot a client input queue, so client messages can drive it (the player SDK). */
   attachBotInput: (player: any) => boolean;
+  dispatchClientMessagesNow: (player: any, messages: any[]) => boolean;
   connectHeadlessClient: (username: string, password: string) => Promise<{ player?: any; error?: string }>;
   CachePipeline: typeof import("../game/cache/CachePipeline").CachePipeline;
   CacheIndexDat2: typeof import("../game/cache/codec/rs/cache/CacheIndex").CacheIndexDat2;

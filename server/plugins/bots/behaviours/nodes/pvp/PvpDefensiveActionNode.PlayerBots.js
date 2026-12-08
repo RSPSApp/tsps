@@ -1,5 +1,7 @@
 "use strict";
 
+const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
+
 const { Location } = require("../../../../../src/main/typescript/elvarg/game/model/Location");
 const { hasGlobalWorldTag } = require("../../../../../src/main/typescript/elvarg/game/definition/WorldDefinition");
 const { TeleportHandler } = require("../../../../../src/main/typescript/elvarg/game/model/teleportation/TeleportHandler");
@@ -52,7 +54,7 @@ class PvpDefensiveActionNode {
         teleportStarted: false,
         runUntilMs: Number(nowMs ?? 0) + RETREAT_RUN_GRACE_MS,
       };
-      player.setAutoRetaliate(false);
+      PvpEffects.setAutoRetaliate(player, false);
       clearMovementRequest(player);
       player.getMovementQueue().reset();
     }
@@ -105,7 +107,7 @@ class PvpDefensiveActionNode {
       clearMovementRequest(player);
       if (!applyGeneratedPvpLoadout(player, state, { api: this.api })) return running;
       state.virtualFoodChargesRemaining = null;
-      player.setAutoRetaliate(retreat.autoRetaliate);
+      PvpEffects.setAutoRetaliate(player, retreat.autoRetaliate);
       pvp.retreat = null;
       this.stopPvp(player, state, nowMs, "retreated");
       return { handled: true, status: "success" };
@@ -148,7 +150,7 @@ class PvpDefensiveActionNode {
       return running;
     }
     if (combat.getTarget()) combat.reset();
-    player.setRunning(player.getRunEnergy() > 0);
+    PvpEffects.setRunning(player, player.getRunEnergy() > 0);
     if (level < RETREAT_TELEPORT_LEVEL && !combat.getAttacker()) {
       queueRouteAndFlagAppearance(player, home.getX(), home.getY(), {
         state, reason: "pvp_retreat_return",
@@ -177,7 +179,7 @@ class PvpDefensiveActionNode {
     state.pvp.targetPlayer = attacker;
     state.pvp.targetUsername = attacker.getUsername();
     state.pvp.endsAt = Math.max(state.pvp.endsAt ?? 0, nowMs + 30000);
-    if (combat.getTarget() !== attacker) combat.attack(attacker);
+    if (combat.getTarget() !== attacker) PvpEffects.attack(player, attacker);
     return { handled: false, status: "running" };
   }
 }

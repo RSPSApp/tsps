@@ -1,5 +1,7 @@
 "use strict";
 
+const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
+
 const { CombatSpells } = require("../../../../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
 const { MagicSpellbook } = require("../../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
 const { PvpProfileId } = require("../../pvp/PvpProfileRegistry.PlayerBots");
@@ -152,7 +154,7 @@ class PvpJumpKilledTargetNode {
     if (!combat?.castSpellOn) {
       return false;
     }
-    combat.castSpellOn(target, CombatSpells.TELEBLOCK);
+    PvpEffects.castOn(player, target, CombatSpells.TELEBLOCK);
     if (state?.pvp) {
       state.pvp.lastTeleblockAt = nowMs;
     }

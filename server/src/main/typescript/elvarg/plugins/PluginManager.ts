@@ -2892,6 +2892,7 @@ export class PluginManager {
       endPlayerControl: require("../net/NetworkBuilder").endPlayerControl,
       dispatchClientMessages: require("../net/NetworkBuilder").dispatchClientMessages,
       attachBotInput: require("../net/NetworkBuilder").attachBotInput,
+      dispatchClientMessagesNow: require("../net/NetworkBuilder").dispatchClientMessagesNow,
       connectHeadlessClient: require("../net/NetworkBuilder").connectHeadlessClient,
       CachePipeline: require("../game/cache/CachePipeline").CachePipeline,
       CacheIndexDat2: require("../game/cache/codec/rs/cache/CacheIndex").CacheIndexDat2,

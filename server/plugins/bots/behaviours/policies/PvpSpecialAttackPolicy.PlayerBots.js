@@ -1,5 +1,7 @@
 "use strict";
 
+const PvpEffects = require("../../scripts/pvp/PvpEffects.PlayerBots");
+
 const { equipStyleGear } = require("./PvpCombatRuntimeCache.PlayerBots");
 
 const { CombatSpecial } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatSpecial");
@@ -226,8 +228,9 @@ function equipWeaponFromInventory(player, state, slot, weaponId) {
   if (slot < 0 || weaponId <= 0) {
     return false;
   }
-  EquipPacketListener.equip(
+  PvpEffects.equip(
     player,
+    EquipPacketListener,
     weaponId,
     slot,
     require("../../../../src/main/typescript/elvarg/game/model/container/impl/Inventory").Inventory.INTERFACE_ID
@@ -250,8 +253,9 @@ function equipAmmoFromInventory(player, state, ammoId, snapshot = null) {
   if (slot < 0) {
     return false;
   }
-  EquipPacketListener.equip(
+  PvpEffects.equip(
     player,
+    EquipPacketListener,
     ammoId,
     slot,
     require("../../../../src/main/typescript/elvarg/game/model/container/impl/Inventory").Inventory.INTERFACE_ID

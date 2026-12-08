@@ -1,5 +1,7 @@
 "use strict";
 
+const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
+
 const { CanAttackResponse } = require("../../../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
 
 class PvpValidateEngagementNode {
@@ -33,7 +35,7 @@ class PvpValidateEngagementNode {
       pvp.targetPlayer = attacker;
       pvp.targetUsername = attacker.getUsername();
       pvp.endsAt = Math.max(pvp.endsAt ?? 0, nowMs + 30_000);
-      if (combat.getTarget?.() !== attacker) combat.attack(attacker);
+      if (combat.getTarget?.() !== attacker) PvpEffects.attack(player, attacker);
     }
   }
 

@@ -1086,6 +1086,16 @@ export class CacheDefinitions {
         this.spellWidgetGroups = spellWidgetGroups;
     }
 
+    /** A spell by its name ignoring case, spaces and punctuation ("TELEBLOCK" finds "Tele Block"). */
+    static getSpellByLooseName(name: string): { name: string; widgetId: number; itemId: number } | undefined {
+        this.ensureSpellMetadata();
+        const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+        for (const [spellName, spell] of this.spellsByName!) {
+            if (spellName.replace(/[^a-z0-9]/g, "") === key) return { name: spellName, ...spell };
+        }
+        return undefined;
+    }
+
     static getSpellName(widgetId: number, itemId: number): string | undefined {
         if (itemId > 0 && itemId < this.getState().items.getCount()) {
             const name = this.getItem(itemId).params?.get(this.SPELL_NAME_PARAM_ID);

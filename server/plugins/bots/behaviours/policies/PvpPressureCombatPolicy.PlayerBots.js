@@ -1,5 +1,7 @@
 "use strict";
 
+const PvpEffects = require("../../scripts/pvp/PvpEffects.PlayerBots");
+
 const { CombatType } = require("../../../../src/main/typescript/elvarg/game/content/combat/CombatType");
 const { CombatSpells } = require("../../../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
 const { MagicSpellbook } = require("../../../../src/main/typescript/elvarg/game/model/MagicSpellbook");
@@ -87,7 +89,7 @@ function equipInventoryItem(player, slot, itemId) {
   if (!player || slot < 0 || itemId <= 0) {
     return false;
   }
-  EquipPacketListener.equip(player, itemId, slot, Inventory.INTERFACE_ID);
+  PvpEffects.equip(player, EquipPacketListener, itemId, slot, Inventory.INTERFACE_ID);
   return true;
 }
 
@@ -310,7 +312,7 @@ function tryQueuedSpecialAttack(player, target) {
   if (player?.isSpecialActivated?.() !== true && !graniteQueued) {
     return false;
   }
-  combat.attack(target);
+  PvpEffects.attack(player, target);
   return true;
 }
 
@@ -329,11 +331,11 @@ function executePressureStyle(player, target, candidate, state) {
       const { Autocasting } = require("../../../../src/main/typescript/elvarg/game/content/combat/magic/Autocasting");
       Autocasting.setAutocast(player, spell);
     }
-    combat.castSpellOn(target, spell);
+    PvpEffects.castOn(player, target, spell);
   } else {
     combat.setCastSpell(null);
     combat.setAutocastSpell(null);
-    combat.attack(target);
+    PvpEffects.attack(player, target);
   }
   return true;
 }
@@ -442,7 +444,7 @@ function maybeRunPressureCombatScript(context) {
         maybeEquipCandidate(player, magicCandidate, state)
       )
     ) {
-      player.getCombat?.().castSpellOn?.(target, FREEZE_SPELLS[profile.id]);
+      PvpEffects.castOn(player, target, FREEZE_SPELLS[profile.id]);
       pvp.lastStyleSwitchAt = nowMs;
       pvp.lastFreezeAt = nowMs;
       pvp.lastPressureScriptAt = nowMs;

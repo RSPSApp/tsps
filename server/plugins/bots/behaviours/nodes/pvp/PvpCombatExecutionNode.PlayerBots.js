@@ -1,5 +1,7 @@
 "use strict";
 
+const PvpEffects = require("../../../scripts/pvp/PvpEffects.PlayerBots");
+
 const { PrayerHandler } = require("../../../../../src/main/typescript/elvarg/game/content/PrayerHandler");
 const {
   CombatType,
@@ -71,7 +73,7 @@ function deactivatePrayerSet(prayerHandler, player, prayerIds, exceptPrayerId = 
       continue;
     }
     if (prayerHandler.isActivated(player, prayerId)) {
-      prayerHandler.deactivatePrayer(player, prayerId);
+      PvpEffects.prayerOff(player, prayerHandler, prayerId);
     }
   }
 }
@@ -86,7 +88,7 @@ function activateFirstAvailablePrayer(prayerHandler, player, prayerIds, core) {
     }
     if (player.getSkillManager().getCurrentLevel(core.Skill.PRAYER) <= 0 ||
         !prayerHandler.canUse(player, core.PrayerData.prayerData.get(prayerId), false)) continue;
-    prayerHandler.activatePrayerPrayerId(player, prayerId);
+    PvpEffects.prayerOn(player, prayerHandler, prayerId);
     if (prayerHandler.isActivated(player, prayerId)) {
       return prayerId;
     }
@@ -507,7 +509,7 @@ class PvpCombatExecutionNode {
       ["Super restore", "Prayer potion", "Sanfew serum"].includes(getPotionName(item?.getId?.())));
     if (slot < 0) return false;
     const itemId = inventory.getItems()[slot].getId();
-    ItemActionPacketListener.handleAction(player, Inventory.INTERFACE_ID, itemId, slot, 1);
+    PvpEffects.itemAction(player, ItemActionPacketListener, Inventory.INTERFACE_ID, itemId, slot);
     return inventory.getItems()[slot]?.getId() !== itemId;
   }
 
@@ -533,13 +535,7 @@ class PvpCombatExecutionNode {
     }
 
     const itemId = potion.item.getId?.();
-    const handled = ItemActionPacketListener.handleAction(
-      player,
-      Inventory.INTERFACE_ID,
-      itemId,
-      potion.slot,
-      1
-    );
+    const handled = PvpEffects.itemAction(player, ItemActionPacketListener, Inventory.INTERFACE_ID, itemId, potion.slot);
     const replaced = inventory.getItems?.()[potion.slot]?.getId?.() !== itemId;
     if (handled && replaced) {
       pvp.startCombatPotionNames = [...usedPotionNames, potion.name];
@@ -673,7 +669,7 @@ class PvpCombatExecutionNode {
           player.getMovementQueue?.().reset?.();
           player.setFollowing?.(target);
           player.setMobileInteraction?.(target);
-          combat.attack(target);
+          PvpEffects.attack(player, target);
         }
       })
     );

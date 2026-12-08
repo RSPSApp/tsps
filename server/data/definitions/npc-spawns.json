@@ -26804,7 +26804,7 @@
   {"level":0,"name":"Achilka","x":1259,"y":3124,"id":14728,"source":"wiki","wanderRadius":1},
   {"level":0,"name":"Achilka","x":1399,"y":3245,"id":14729,"source":"wiki"},
   {"level":0,"name":"Aub","x":1366,"y":3321,"id":14514,"source":"wiki","wanderRadius":3},
-  {"level":0,"name":"Ikniu","x":1675,"y":3175,"id":14380,"source":"wiki"},
+  {"level":0,"name":"Ikniu","x":1675,"y":3175,"id":14380,"wanderRadius":0,"source":"wiki"},
   {"level":0,"name":"Sulisal","x":1375,"y":3037,"id":14762,"source":"wiki","wanderRadius":2},
   {"level":0,"name":"Ameyalli","x":1357,"y":3061,"id":14761,"source":"wiki"},
   {"level":0,"name":"Tziuhtla","x":1367,"y":3032,"id":14515,"source":"wiki"},

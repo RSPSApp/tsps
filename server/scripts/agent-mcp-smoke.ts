@@ -1,9 +1,10 @@
 import * as assert from "node:assert/strict";
 
 const { buildMcpServer } = require("../plugins/agent/AgentMcp.plugin.js");
-const travelTools = require("../plugins/agent/mcp/Travel.AgentMcp.js");
-const travelRoutes = require("../plugins/agent/mcp/TravelRoutes.AgentMcp.js");
-const transportData = require("../plugins/agent/data/transports.json");
+const travelPlugin = require("../plugins/world/Travel.plugin.js");
+const travelTrips = require("../plugins/world/travel/Trip.Travel.js");
+const travelRoutes = require("../plugins/world/travel/Routes.Travel.js");
+const transportData = require("../plugins/world/data/transports.json");
 const { Client } = require("@modelcontextprotocol/sdk/client/index.js");
 const { InMemoryTransport } = require("@modelcontextprotocol/sdk/inMemory.js");
 
@@ -141,6 +142,7 @@ const connectHeadlessClient = async (username: string) => {
 };
 
 const advanced: any[] = [];
+const travelEvents = new Map<string, (event: any) => void>();
 const commandRights: string[] = [];
 const loadedMapRegions: any[] = [];
 const routeFlags = new Map<string, number>();
@@ -169,6 +171,7 @@ const core = {
     },
     PluginManager: {
         emitCustomEvent: (name: string, event: any) => {
+            if (travelEvents.has(name)) { travelEvents.get(name)!(event); return; }
             if (name === "agent-mcp:normal-player") { normalPlayerRequests.push(event.player); event.player.setRights("NONE"); return; }
             advanced.push([name, event.ms]);
             if (name === "agent:advance-time") event.handledBy.push("Farming");
@@ -274,6 +277,9 @@ const call = async (client: any, name: string, args: Record<string, unknown>) =>
 
 // Even an existing staff test account plays as a normal player until logout.
 const agentPlugin = require("../plugins/agent/AgentMcp.plugin.js");
+// travel_to asks the Travel plugin for the trip: register it over the same mocked core.
+travelPlugin.register({ core, onCustomEvent: (name: string, handler: (event: any) => void) => travelEvents.set(name, handler),
+    getPluginConfig: (_key: string, fallback: unknown) => fallback });
 const sessionHooks: Record<string, any> = {};
 const previousMcpFlag = process.env.AGENT_MCP;
 process.env.AGENT_MCP = "0";
@@ -453,7 +459,7 @@ else process.env.AGENT_MCP = previousMcpFlag;
     assert.deepEqual(travelPackets[0], { type: "move", worldX: 3224, worldY: 3218, modifierFlags: 0 }, "it walks up to the gate first");
     dispatched.length = beforeTravel;
     // A ride longer than the call's budget returns progress at the deadline, not a failed transport.
-    travelTools._test.setTransports({
+    travelTrips.setTransports({
         columns: transportData.columns, itemGroups: {},
         transports: { test: [[[3222, 3218, 0], [3300, 3218, 0], "Climb Rope", 99901, null, null, null, null, null, 30]] },
     });
@@ -471,7 +477,7 @@ else process.env.AGENT_MCP = previousMcpFlag;
     assert.equal(riding.routedAround, undefined, "an unfinished ride is not marked as failed");
     assert.ok(Date.now() - started < 30, "the ride's wait stops at the budget (one mock tick per millisecond)");
     assert.deepEqual(dispatched.slice(beforeTravel), [{ type: "object_option", id: 99901, x: 3223, y: 3218, action: "Climb" }]);
-    travelTools._test.setTransports(null);
+    travelTrips.setTransports(null);
     core.ObjectDefinition.forPlayer = doorForPlayer;
     core.MapObjects.mapObjects.delete("3223,3218,0");
     dispatched.length = beforeTravel;

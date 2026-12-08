@@ -183,6 +183,23 @@ locally and never send a widget gameplay packet. Empty info fields omit that men
   show them. Text controls can take `label`, `groupLabel` and `expandedLabel` according
   to the row type and expansion state. In a clickable list these controls share the row's
   action slot, so the server receives the row ID even after scrolling or filtering.
+- `dropdowns` makes dropdowns that answer on the client, as the Settings interface's do.
+  Each entry names the `components` that open it (the box with the current value), its
+  `label` text, the hidden `layer` holding the options, and `optionStart`, `optionCount` and
+  an optional `optionLabelStart` for the options' components. A click on the box shows or
+  hides the layer and is not sent. A click on an option copies its text into `label`, hides
+  the layer and is sent as that option's ordinary widget action, so register a handler for
+  each option. A click anywhere else closes the layer. Add the layers last and give them
+  `noClickThrough`, so that an open list is drawn over the window and takes its clicks.
+  A client without `dropdowns` sends the box's click: handle it as "next value".
+- `toggles` flips a tick box at once: a click on one of an entry's `components` swaps the
+  visibility of its `empty` and `set` graphics. The click is still sent, and the server
+  keeps the value.
+- `movable: { name, position }` on an `overlay` panel lets the player move it like the
+  client's own overlays: Alt-drag, drop on a snap corner, Alt + right-click to reset. The
+  panel's root is moved, so its buttons go with it. `name` keys the saved place and
+  `position` is the starting snap corner (default `TOP_LEFT`); the root's own `rawX` and
+  `rawY` apply only on a client without the overlay layout.
 - `tabs.serverDriven: true` waits for the server to send `active` to `tabs.layoutComponent`
   before switching tabs. Use `pendingComponents` to hide controls while the new data and
   layout arrive. The layout can also set widget visibility through `visibility` entries

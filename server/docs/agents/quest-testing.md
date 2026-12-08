@@ -249,7 +249,7 @@ arguments; do not search for a developer command when the documented tool exists
 
 For travel between quest steps, use `travel_to`. It plans across floors and the live game's
 transports (doors, stairs, ladders, shortcuts, boats; from the Shortest Path plugin's tables,
-`plugins/agent/data/transports.json`) and plays each hop as a normal click. A call returns on
+`plugins/world/data/transports.json`) and plays each hop as a normal click. A call returns on
 arrival, on a dialogue to answer (a boat's fare, then call it again), on a failed hop, or when
 `budgetTicks` runs out (call again). Read `legs` for what it clicked: a `blocked` leg names the
 loc or NPC, option and game messages, and a `note` marks where this server differs from the

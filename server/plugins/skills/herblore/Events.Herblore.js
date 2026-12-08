@@ -14,4 +14,5 @@ module.exports = function attachEvents(api) {
   api.onCustomEvent("herblore:clean", Common.answerClean);
   api.onCustomEvent("herblore:unfinished", Common.answerUnfinished);
   api.onCustomEvent("herblore:herbs", Common.answerHerbs);
+  api.onCustomEvent("herblore:describe", Common.answerDescribe);
 };

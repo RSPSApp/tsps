@@ -23,6 +23,20 @@ const UNITS = [
   require("./fletching/Diaries.Fletching"),
 ];
 
+// The fletching recipes as plain data, for a plugin that lists or plans fletching
+// (fletching:describe). A material's `ids` are alternatives; `tool` names an entry of `tools`.
+function describeFletching(event) {
+  const tools = require("./data/fletching.json").tools;
+  event.source = {
+    tools: Object.fromEntries(Object.entries(tools).map(([name, items]) => [name, items.map(Shared.itemId)])),
+    recipes: Shared.getRecipes().map((recipe) => ({
+      group: recipe.group, outputId: recipe.outputId, amount: recipe.amount, level: recipe.level, xp: recipe.xp, tool: recipe.tool ?? null,
+      materials: recipe.materials.map((material) => ({ ids: [...material.ids], amount: material.amount })),
+      quest: recipe.quest ? { ...recipe.quest } : null, unlock: recipe.unlock ?? null,
+    })),
+  };
+}
+
 module.exports = {
   answerShafts,
   name: "Fletching",
@@ -32,5 +46,6 @@ module.exports = {
     for (const unit of UNITS) unit.init?.(api);
     for (const unit of UNITS) unit.attach?.(api);
     api.onCustomEvent("fletching:shafts", answerShafts);
+    api.onCustomEvent("fletching:describe", describeFletching);
   },
 };

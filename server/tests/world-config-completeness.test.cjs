@@ -186,13 +186,16 @@ function scanReads() {
 
 const rel = (file) => path.relative(PLUGINS, file).split(path.sep).join('/');
 
-/** Plugin modules as the loader requires them: every top-level *.plugin.js under server/plugins. */
+/** Plugin modules as the loader requires them: every top-level *.plugin.js under server/plugins, and the packaged plugins' entries. */
 function loadPluginModules() {
   const modules = [];
   const originalWarn = console.warn;
   console.warn = () => {};
   try {
-    for (const file of walk(PLUGINS, ['.plugin.js'])) {
+    // A packaged plugin's source is its *.entry.js (the loader skips it; it ships as a zip),
+    // and its installed copy under imported/ is local to this checkout, not part of the tree.
+    for (const file of walk(PLUGINS, ['.plugin.js', '.entry.js'])) {
+      if (rel(file).startsWith('imported/')) continue;
       const loaded = require(file);
       const mod = loaded?.default ?? loaded;
       if (mod && typeof mod === 'object' && typeof mod.name === 'string') modules.push({ file: rel(file), mod });

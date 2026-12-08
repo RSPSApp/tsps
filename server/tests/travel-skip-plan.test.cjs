@@ -2,7 +2,7 @@
 // travel_to's skipWalks: which stretches of a walk leg are moved over in one hop and which are walked.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { skipPlan } = require("../plugins/agent/mcp/TravelRoutes.AgentMcp");
+const { skipPlan } = require("../plugins/world/travel/Routes.Travel");
 
 /** A straight east-west path of `length` tiles from (3200, 3200). */
 const path = (length) => Array.from({ length }, (_, i) => ({ x: 3200 + i, y: 3200, z: 0 }));

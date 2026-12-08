@@ -1,5 +1,5 @@
 {
-  "$comment": "Underground Pass travel links (object, the tile it is used from, the landing tile), copied from the Shortest Path RuneLite plugin's live transport table (github.com/Skretzo/shortest-path @ 65314c0, BSD 2-Clause; also vendored in plugins/agent/data/transports.json). Used by UndergroundPass.Quest.js for the obstacles that previously advanced the quest without moving the player.",
+  "$comment": "Underground Pass travel links (object, the tile it is used from, the landing tile), copied from the Shortest Path RuneLite plugin's live transport table (github.com/Skretzo/shortest-path @ 65314c0, BSD 2-Clause; also vendored in plugins/world/data/transports.json). Used by UndergroundPass.Quest.js for the obstacles that previously advanced the quest without moving the player.",
   "links": [
     {
       "id": 23123,

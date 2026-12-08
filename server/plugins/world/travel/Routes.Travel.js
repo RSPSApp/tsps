@@ -1,9 +1,13 @@
 // Route planning for travel_to: A* over tile collision on every floor, joined by transports
-// (doors, stairs, shortcuts, boats ...) from plugins/agent/data/transports.json and closed doors
+// (doors, stairs, shortcuts, boats ...) from plugins/world/data/transports.json and closed doors
 // found on the map. A transport is an edge from the tile a player clicks it from to where it
 // takes them; the walk between transports follows the server's collision.
 //
 // Pure: collision, doors and which transports may be used are passed in.
+//
+// planTravelSlices is the same search as a generator that pauses every SLICE_EXPANSIONS tiles,
+// so a caller on the game thread can spread a long plan over several ticks; planTravel runs it
+// to the end in one go.
 
 // Collision flags, as in RsmodRouteFinding.
 const WALL_NORTH_WEST = 0x1;
@@ -34,6 +38,8 @@ const DIAGONAL = [
 
 // Tiles searched per plan: bounds the cost of proving a goal unreachable.
 const MAX_EXPANSIONS = 600000;
+// Tiles searched between two pauses of planTravelSlices.
+const SLICE_EXPANSIONS = 512;
 // A door costs a few steps more than walking past it, so open ways are preferred.
 const DOOR_COST = 4;
 // The goal tile may itself be blocked (a rock, a counter): this close counts.
@@ -42,6 +48,18 @@ const GOAL_REACH = 1;
 const key = (x, y, z) => z * 268435456 + x * 16384 + y;
 const unkey = (k) => ({ z: Math.floor(k / 268435456), x: Math.floor(k / 16384) % 16384, y: k % 16384 });
 const chebyshev = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+/** The tiles one step from a tile that nothing stands in the way of: [[x, y]]. */
+function openSteps(getFlag, x, y, z) {
+  const steps = [];
+  for (const { dx, dy, wall } of STRAIGHT) if (!(getFlag(x + dx, y + dy, z) & (BLOCKED | wall))) steps.push([x + dx, y + dy]);
+  for (const move of DIAGONAL) {
+    const [nx, ny] = [x + move.dx, y + move.dy];
+    if (getFlag(nx, ny, z) & (BLOCKED | move.corner) || getFlag(nx, y, z) & (BLOCKED | move.x) || getFlag(x, ny, z) & (BLOCKED | move.y)) continue;
+    steps.push([nx, ny]);
+  }
+  return steps;
+}
 
 /** Binary min-heap of keys by f-score. */
 class Heap {
@@ -116,20 +134,33 @@ function indexTransports(data) {
  * @param doorAt (x, y, z) => a closed door/gate on that tile as a transport-like
  *   { menu, id, object }, or null; used where no transport row crosses the wall
  * @param usable (transport) => true when the route may take it
+ * @param approach Pockets.Travel's answer for this way, when known
  * @param goalReach how close to `to` counts as there (0: the exact tile)
  * @returns {{ steps: {x, y, z, via?}[], cost, expansions } | null} where `via` is the transport
  *   that reached that step (walks have none)
  */
-function planTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usable = () => true, goalReach = GOAL_REACH, maxExpansions = MAX_EXPANSIONS }) {
+function planTravel(options) {
+  const search = planTravelSlices(options);
+  for (;;) {
+    const { done, value } = search.next();
+    if (done) return value;
+  }
+}
+
+/** planTravel as a generator: yields the tiles searched so far, returns planTravel's result. */
+function* planTravelSlices({ from, to, getFlag, transportsAt, doorAt = () => null, usable = () => true, goalReach = GOAL_REACH, maxExpansions = MAX_EXPANSIONS, approach = null }) {
   const g = new Map();
   const parent = new Map();
   const via = new Map();
   const closed = new Set();
   const open = new Heap();
   const start = key(from.x, from.y, from.z);
-  const heuristic = (x, y) => Math.max(Math.abs(x - to.x), Math.abs(y - to.y));
+  const toGoal = (x, y) => Math.max(Math.abs(x - to.x), Math.abs(y - to.y));
+  // With the goal in another pocket the straight line to it means nothing (a dungeon lies
+  // thousands of tiles off): towards the ways on to it, and only through pockets that have one.
+  const heuristic = approach && !approach.direct ? approach.left : toGoal;
   g.set(start, 0);
-  open.push(start, heuristic(from.x, from.y));
+  open.push(start, heuristic(from.x, from.y, from.z));
   let expansions = 0;
   let found = null;
 
@@ -143,7 +174,8 @@ function planTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usab
     if (transport) via.set(next, transport);
     else via.delete(next);
     const at = unkey(next);
-    open.push(next, tentative + heuristic(at.x, at.y));
+    const left = heuristic(at.x, at.y, at.z);
+    if (left !== Infinity) open.push(next, tentative + left);
   };
 
   while (open.size > 0 && expansions < maxExpansions) {
@@ -151,8 +183,9 @@ function planTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usab
     if (closed.has(current)) continue;
     closed.add(current);
     expansions += 1;
+    if (expansions % SLICE_EXPANSIONS === 0) yield expansions;
     const { x, y, z } = unkey(current);
-    if (z === to.z && heuristic(x, y) <= goalReach) {
+    if (z === to.z && toGoal(x, y) <= goalReach) {
       found = current;
       break;
     }
@@ -294,4 +327,4 @@ function skipPlan(tiles, { areaAt, unsafe = () => false, margin = SKIP_MARGIN, m
   return steps;
 }
 
-module.exports = { planTravel, toLegs, indexTransports, unmetRequirements, skipPlan, key, BLOCKED };
+module.exports = { planTravel, planTravelSlices, toLegs, indexTransports, unmetRequirements, skipPlan, key, openSteps, STRAIGHT, BLOCKED, LOC };

@@ -72,6 +72,7 @@ assert.equal(clickCrossOverlay.drawBeforeMenu, true);
 
 // --- The UI pass draws it.
 const src = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-assert.match(src("../ui/devoverlay/WidgetsOverlay.ts"), /widgetOverlays\?\.\(\) \?\? \[\]\),\s*clickCrossOverlay,/);
+// Last of the overlays, so over the plugins' and over the server pointer whose click it marks.
+assert.match(src("../ui/devoverlay/WidgetsOverlay.ts"), /serverPointerOverlay,\s*clickCrossOverlay,\s*\], this\.ctx\.getWidgetManager/);
 
 console.log("click-cross-native: ok");

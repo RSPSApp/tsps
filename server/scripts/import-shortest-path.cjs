@@ -1,6 +1,6 @@
 // Imports the transport tables of the Shortest Path RuneLite plugin
 // (https://github.com/Skretzo/shortest-path, BSD 2-Clause) into
-// plugins/agent/data/transports.json, for the agent MCP's travel_to tool: how a player gets
+// plugins/world/data/transports.json, for the agent MCP's travel_to tool: how a player gets
 // from one tile to another in live OSRS (doors, stairs, shortcuts, boats ...), with the click
 // that does it and what it needs. It is a description of live OSRS kept apart from tsps's own
 // data, so a route that works live but not here shows up as a failed leg.
@@ -18,7 +18,7 @@ const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 
 const SERVER = path.resolve(__dirname, "..");
-const OUT_FILE = path.join(SERVER, "plugins", "agent", "data", "transports.json");
+const OUT_FILE = path.join(SERVER, "plugins", "world", "data", "transports.json");
 const REPO_URL = "https://github.com/Skretzo/shortest-path";
 const CORRECTIONS = path.join(__dirname, "shortest-path-corrections.json");
 

@@ -10,7 +10,7 @@
 //    couple of ticks later.
 //  - Wiki: the fee is 7,500, 6,000 after the medium Wilderness Diary, 3,750 after the hard one, free after the
 //    elite one ("completing"); logging out inside brings the player outside the entrance.
-//  - agent/data/transports.json rows 4135-4139: the same tiers keyed to the diary tiers' complete varbits
+//  - world/data/transports.json rows 4135-4139: the same tiers keyed to the diary tiers' complete varbits
 //    4467/4468/4469, entering from 3184,3945 and leaving from 3184,3944 free.
 //  - rsprox 1444 ticks 780-792, LEAVING (captured): oploc1 on 26760 from inside, the player runs to 3185,3943,
 //    sound 71 plays on arrival (no 2400), two ticks later the gate swings (38848 at 3184,3944, 1548 at

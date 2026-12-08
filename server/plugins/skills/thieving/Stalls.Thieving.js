@@ -497,9 +497,19 @@ function handleStealFromStall(event) {
   event.handled = true;
 }
 
+// "thieving:describe": every stall stolen from here, as plain data for a plugin that lists or
+// plans thieving. Adds `stalls: [{ name, level, xp, rewards: [item identifier names] }]` to
+// `event.source`; `name` is the stall's object name.
+function describeStalls(event) {
+  (event.source ??= {}).stalls = [...STALLS].map(([name, stall]) => ({
+    name, level: stall.level, xp: stall.xp, rewards: stall.rewards.map(([item]) => item),
+  }));
+}
+
 function attach(api) {
   core = api.core;
   pluginApi = api;
+  api.onCustomEvent("thieving:describe", describeStalls);
   api.persistAttribute(THEFT_ATTRIBUTE, null);
   api.onPlayerLogin(login);
   api.onPlayerLogout(logout);

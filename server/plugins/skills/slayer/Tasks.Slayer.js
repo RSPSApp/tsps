@@ -656,13 +656,16 @@ const POINTS_CAP = (1 << 17) - 1;
 
 /**
  * "slayer:current-task" { player, task: null, points: 0 }: fills points and task with { master, taskId, name, count,
- * area } (name lowercase, as "kalphites"; area the slayer_area row's text) or leaves it null.
+ * area, counts } (name lowercase, as "kalphites"; area the slayer_area row's text, Konar's tasks only) or leaves it
+ * null. `counts(npcId, location)`: whether that NPC there counts for the task itself (Konar's area and the
+ * Wilderness included, "slayer:always-on-task" left out), the same for every player with the task.
  */
 function currentTaskEvent(request) {
   request.points = request.player ? State.varbit(request.player, "slayer_points") : 0;
   const task = request?.player ? current(request.player) : null;
   if (!task) return;
-  request.task = { master: task.masterId, taskId: task.taskId, name: taskName(task.task), count: task.count, area: task.area?.text ?? null };
+  request.task = { master: task.masterId, taskId: task.taskId, name: taskName(task.task), count: task.count, area: task.area?.text ?? null,
+    counts: (npcId, location) => countsForTarget(task, { id: npcId, name: core.NpcDefinition.forId(npcId)?.getName?.() ?? "", location }) };
 }
 
 /**
@@ -712,6 +715,12 @@ function attach(pluginApi) {
   pluginApi.onCustomEvent("slayer:on-task", onTaskEvent);
   pluginApi.onCustomEvent("slayer:grant-points", grantPointsEvent);
   pluginApi.onCustomEvent("slayer:current-task", currentTaskEvent);
+  // The masters and what each asks of a player before assigning (slayer:describe).
+  pluginApi.onCustomEvent("slayer:describe", (event) => {
+    event.source = {
+      masters: [...Data.get().masters.values()].map((master) => ({ id: master.id, names: [...master.names], combat: master.combat ?? 0, slayer: master.slayer ?? 1 })),
+    };
+  });
   pluginApi.onCustomEvent("slayer:has-unlock", hasUnlockEvent);
   pluginApi.onCustomEvent("npc-drops:tertiary-chance", clueChance);
   pluginApi.onCustomEvent("slayer:leave-task-area", leaveTaskAreaEvent);

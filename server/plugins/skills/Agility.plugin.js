@@ -986,6 +986,23 @@ module.exports = {
     api.onPlayerProcess(({ player }) => Pyramid.clearPyramidTop(player));
     api.onCustomEvent("ground-items:taken", creditMarkTaken);
     api.onCustomEvent("agility:course-find-taken", courseFindTaken);
+    // The courses and their obstacles in lap order, for a plugin that lists or plans agility.
+    api.onCustomEvent("agility:describe", (event) => {
+      const { CacheDefinitions } = api.core;
+      event.source = {
+        courses: COURSES.map((course) => ({
+          key: course.key, name: course.name, lapXp: course.lapXp, markTiles: course.marks?.tiles ?? [],
+          obstacles: course.obstacles.filter((obstacle) => obstacle.index != null && obstacle.object != null).map((obstacle) => {
+            const objectIds = [].concat(obstacle.object);
+            const definition = CacheDefinitions.getObject(objectIds[0]);
+            return {
+              index: obstacle.index, objectIds, name: definition?.name ?? null, option: obstacle.option ?? definition?.actions?.find(Boolean) ?? null,
+              level: obstacle.level ?? 1, xp: typeof obstacle.xp === "number" ? obstacle.xp : 0, route: Array.isArray(obstacle.route) ? obstacle.route : null,
+            };
+          }),
+        })),
+      };
+    });
     api.onCustomEvent("interface:closed", KaruulmPipe.boxClosed);
 
     api.log("registered", {

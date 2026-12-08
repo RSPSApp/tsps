@@ -1265,6 +1265,24 @@ function pauseMining(event) {
   pauseForLevelUp(event, activeSessions, (player) => stopMining(activeSessions, player, false));
 }
 
+// "skills:gathering" { player, active }: whether the player is at work on a rock, tree or fishing
+// spot, also between two swings (a bronze pickaxe swings every 8 ticks).
+function answerGathering(request) {
+  if (activeSessions.has(request.player)) request.active = true;
+}
+
+// "mining:describe": every rock mined here and every pickaxe, as plain data for a plugin that
+// lists or plans mining. `event.source` = { rocks: [{ objectName, option, level, xp, oreId }],
+// pickaxes: [{ id, level }] }.
+function describeMining(event) {
+  event.source = {
+    rocks: [...ROCKS, ...ESSENCE_ROCKS].map((rock) => ({
+      objectName: rock.objectName, option: "Mine", level: rock.level, xp: rock.xp, oreId: rock.oreId,
+    })),
+    pickaxes: PICKAXES.map((pickaxe) => ({ id: pickaxe.id, level: pickaxe.requiredLevel })),
+  };
+}
+
 module.exports = {
   name: "Mining",
   description: "Mining: rocks and ores with pickaxes, respawn timers and depleted rocks, plus events other content uses for pickaxe and ore checks.",
@@ -1294,6 +1312,8 @@ module.exports = {
     api.onCustomEvent("skills:delay", SkillingTimer.delay);
     api.onCustomEvent("level-up:popup-opened", pauseMining);
     api.onCustomEvent("mining:best-pickaxe", answerBestPickaxe);
+    api.onCustomEvent("mining:describe", describeMining);
+    api.onCustomEvent("skills:gathering", answerGathering);
     api.onCustomEvent("mining:pickaxe", answerPickaxe);
     api.onCustomEvent("mining:roll-interval", answerRollInterval);
     api.onCustomEvent("mining:gem-roll", answerGemRoll);

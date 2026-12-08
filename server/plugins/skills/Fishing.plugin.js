@@ -1152,6 +1152,30 @@ function endFishingSession({ player }) {
   SkillingTimer.clear(player);
 }
 
+// "skills:gathering" (Mining.plugin.js has the contract).
+function answerGathering(request) {
+  if (activeSessionsRef?.has(request.player)) request.active = true;
+}
+
+// "fishing:describe": every kind of fishing spot fished here, as plain data for a plugin that
+// lists or plans fishing. `event.source` = { spotNames, spots: [{ options | npcId, methods: [{
+// option, toolIds, level, bait, worn, fish: [{ id, level, xp }] }] }] }. A spot is told by its
+// NPC id when one is listed, otherwise by its options joined with "/" ("Lure/Bait").
+function describeFishing(event) {
+  const methods = (tools) => Object.entries(tools).map(([option, tool]) => ({
+    option, toolIds: tool.variants.flatMap((variant) => variant.ids), level: tool.level,
+    bait: [...tool.bait], worn: [...tool.worn],
+    fish: tool.fish.filter((fish) => !fish.junk).map((fish) => ({ id: fish.id, level: fish.level, xp: fish.experience })),
+  }));
+  event.source = {
+    spotNames: [...FISHING_SPOT_NAMES],
+    spots: [
+      ...[...SPOT_TOOLS_BY_OPTIONS].map(([options, tools]) => ({ options, methods: methods(tools) })),
+      ...[...SPOT_TOOLS_BY_NPC].map(([npcId, tools]) => ({ npcId, methods: methods(tools) })),
+    ],
+  };
+}
+
 module.exports = {
   name: "Fishing",
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls and catches.",
@@ -1176,6 +1200,8 @@ module.exports = {
     api.onPlayerDisconnect(endFishingSession);
     api.onCustomEvent("skills:delay", SkillingTimer.delay);
     api.onCustomEvent("level-up:popup-opened", pauseFishing);
+    api.onCustomEvent("fishing:describe", describeFishing);
+    api.onCustomEvent("skills:gathering", answerGathering);
     api.onCustomEvent("player:interaction-cleared", interruptFishingForInteraction);
     api.onCustomEvent("player:emote", interruptFishingForEmote);
 

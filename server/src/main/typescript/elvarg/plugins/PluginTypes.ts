@@ -1788,6 +1788,8 @@ export interface PluginCoreApi {
   CacheMaps: any;
   MapRegionReplacementManager: any;
   readTemplateRegion: typeof import("../game/collision/TemplateRegionData").readTemplateRegion;
+  /** The world map's place names with the tiles they stand on, read from the cache. */
+  worldMapLabels: typeof import("../game/cache/WorldMapLabels").worldMapLabels;
   Wilderness: any;
   PathFinder: any;
   RsmodRouteFinding: any;

@@ -1259,6 +1259,22 @@ module.exports = {
     DarkEssence.attach(api);
     BarkArmour.attach(api);
     api.onCustomEvent("runecrafting:altar-rune", answerAltarRune);
+    // The altars reached through ruins: where the ruins stand, what opens them and what the
+    // altar inside makes (runecrafting:describe).
+    api.onCustomEvent("runecrafting:describe", (event) => {
+      const runes = new Map([...RUNES_BY_ALTAR_ID.values()].map((rune) => [rune.runeId, rune]));
+      event.source = {
+        altars: RUINS.map((ruins) => {
+          const talisman = TALISMANS.get(ruins.talismanId);
+          const rune = runes.get(talisman?.runeId);
+          return talisman && rune ? {
+            name: ruins.name, ruinsId: ruins.ruinsId, ruins: [talisman.ruinX, talisman.ruinY, 0], inside: ruins.destination,
+            talismanId: ruins.talismanId, tiaraId: ruins.tiaraId ?? null, runeId: rune.runeId, level: rune.level, xp: rune.xp,
+            essenceIds: [...rune.essence.ids],
+          } : null;
+        }).filter(Boolean),
+      };
+    });
 
     for (const talisman of TALISMANS.values()) {
       api.onItemAction(talisman.name, { Locate: handleTalismanLocate });

@@ -9,6 +9,7 @@ const {PlayerSession}=require('../dist/net/PlayerSession');
 const {ObjectActionPacketListener}=require('../dist/net/packet/impl/ObjectActionPacketListener');
 const {createContext}=require('../plugins/agent/mcp/Context.AgentMcp');
 const travel=require('../plugins/agent/mcp/Travel.AgentMcp');
+const {setTransports}=require('../plugins/world/travel/Trip.Travel');
 const locs=require('../plugins/world/LocTeleports.plugin');
 let core; let nextIndex=1600;
 before(async()=>{
@@ -20,6 +21,7 @@ before(async()=>{
    }
  });
  locs.register(PluginManager.createApi('TravelMultilocNative'));
+ require('../plugins/world/Travel.plugin').register(PluginManager.createApi('TravelMultilocService'));
 });
 function setup(open=0, control={}){
  const p=new Player(new PlayerSession({kind:'test',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}}));
@@ -30,7 +32,7 @@ function setup(open=0, control={}){
  ctx.find=()=>p;ctx.tool=(_n,_d,_s,h)=>handler=h;
  ctx.sleepTicks=async(count)=>{for(let i=0;i<count;i++){core.World.processCycle++;core.TaskManager.process();p.getMovementQueue().process();core.TaskManager.processRemainingWalkTo();p.resetUpdating();control.afterTick?.(p);}};
  ctx.send=(player,packet)=>{sent.push(packet);assert.equal(packet.type,'object_option');new ObjectActionPacketListener().executeAction(player,packet.id,packet.x,packet.y,undefined,packet.action);};
- travel._test.setTransports({columns:['from','to','menu','id','ticks'],transports:{transports:[[[3077,3493,0],[3077,9893,0],'Open trapdoor',12267,1]]}});
+ setTransports({columns:['from','to','menu','id','ticks'],transports:{transports:[[[3077,3493,0],[3077,9893,0],'Open trapdoor',12267,1]]}});
  travel(ctx,{areas:{get:()=>null}});
  return {p,sent,ctx,go:(budgetTicks=35)=>handler({player:p.getUsername(),x:3077,y:9893,z:0,exact:false,run:false,budgetTicks,retryFailed:true,skipWalks:false})};
 }

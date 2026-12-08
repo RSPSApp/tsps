@@ -18,7 +18,7 @@ The Slayer cave east of the Shantay Pass, entered through `slayer_kaphite_cave_e
   already in `plugins/world/data/loc-teleports.json`.
 - **Out** is the Crevice `slayer_cave_passage_dark` (26712, "Use"), a wall at (3306, 9497, 0)
   beside the landing. It had no handler. Its loc-teleports entry lands on (3321, 3122, 0), beside
-  the entrance, which is where the Shortest Path transports (`plugins/agent/data/transports.json`)
+  the entrance, which is where the Shortest Path transports (`plugins/world/data/transports.json`)
   put it. Ours: no capture exists, so no animation, sound or fade is played, and the move takes
   one tick.
 

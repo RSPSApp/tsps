@@ -349,6 +349,14 @@ module.exports = {
     api.onCustomEvent("magic:can-telekinetic-grab", preventGroundOnlyBoneTelegrab);
     api.onCustomEvent("prayer:bury", buryRequest);
     api.onCustomEvent("prayer:bone", boneRequest);
+    // The bones and ashes an inventory click uses up, for a plugin that lists or plans prayer.
+    api.onCustomEvent("prayer:describe", (event) => {
+      const id = (name) => api.core.CacheDefinitions.getObjId(name);
+      event.source = {
+        bones: DATA.bones.filter((bone) => !bone.groundOnly).map((bone) => ({ itemId: id(bone.obj), level: bone.level ?? 1, xp: bone.xp, option: "Bury" })),
+        ashes: ASHES.ashes.map((ash) => ({ itemId: id(ash.obj), level: 1, xp: ash.xp, option: "Scatter" })),
+      };
+    });
     api.onCanUseItem(interruptBurialForItem);
     api.onPlayerLogout(stopBurial);
     api.onPlayerDisconnect(stopBurial);

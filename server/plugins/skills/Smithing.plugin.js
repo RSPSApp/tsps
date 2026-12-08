@@ -47,6 +47,25 @@ function startBotSmelting(player, recipe, amount) {
   return Smelting.startSmelting(player, recipe, amount);
 }
 
+// What furnaces smelt and anvils make, for a plugin that lists or plans smithing
+// (smithing:describe). An anvil product is picked by its component on `interfaceId`.
+function describeSmithing(event) {
+  event.source = {
+    interfaceId: Data.smithingInterface(), furnaceNames: [...FURNACE_NAMES], anvilNames: [...Anvil.ANVIL_NAMES],
+    smelting: Data.SMELTING_RECIPES.filter((recipe) => !recipe.notInMenu).map((recipe) => ({
+      name: recipe.name, barId: recipe.barId, level: recipe.level, xp: recipe.xp, crafting: !!recipe.skill, quest: recipe.quest ?? null,
+      ingredients: recipe.ingredients.map(([id, amount]) => ({ id, amount })),
+    })),
+    anvil: Data.anvilBars().map((barId) => ({
+      barId,
+      products: Data.productsFor(barId).map((product) => ({
+        component: product.component, itemId: product.itemId, label: product.label, level: product.level, bars: product.bars,
+        amount: product.amount, xp: product.xp, quest: product.quest ?? null,
+      })),
+    })),
+  };
+}
+
 module.exports = {
   name: "Smithing",
   description: "Smelting at furnaces and smithing at anvils, plus cannonballs, godswords, dragon and visage shields, barbarian spears, Varrock armour and Superheat Item.",
@@ -68,6 +87,7 @@ module.exports = {
     api.onPlayerDisconnect(disconnect);
     api.onCustomEvent("player:interaction-cleared", interrupt);
     api.onCustomEvent("level-up:popup-opened", Sessions.pause);
+    api.onCustomEvent("smithing:describe", describeSmithing);
     api.onItemOnObject(useItemOnObject, { noted: false });
     QuestFurnaces(api);
     Sessions(api);

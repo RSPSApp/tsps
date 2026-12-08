@@ -1184,6 +1184,13 @@ function attach(api) {
   sessionTick = 0;
   TaskManager.submit(createFiremakingTask(activeSessionsRef));
   api.onCustomEvent("firemaking:log-xp", answerLogXp);
+  // The logs a tinderbox lights, for a plugin that lists or plans firemaking.
+  api.onCustomEvent("firemaking:describe", (event) => {
+    event.source = {
+      logs: LIGHTABLE_LOGS.map((log) => ({ name: log.name, logId: log.itemId, level: log.requiredLevel, xp: log.xpReward })),
+      toolId: TINDERBOX_ID,
+    };
+  });
   api.onCustomEvent("firemaking:xp-multiplier", answerXpMultiplier);
   api.onCustomEvent("equipment:effects", addPyromancerSetText);
   api.onPlayerDisconnect(handlePlayerDisconnect);

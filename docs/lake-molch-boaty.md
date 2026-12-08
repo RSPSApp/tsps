@@ -11,7 +11,7 @@ Alry runs aerial fishing. The cache places it at four docks (`yarn dump:loc 3361
 |---|---|---|---|
 | Molch Island | 1368,3640 | 1369,3639 | rsprox capture database rec 1692, tick 328 |
 | Molch | 1343,3645 | 1341,3645 | rec 1692, tick 435 |
-| Battlefront | 1383,3662 | 1384,3665 | Ours: not captured; the tile `server/plugins/agent/data/transports.json` gives (it matches both captured landings) |
+| Battlefront | 1383,3662 | 1384,3665 | Ours: not captured; the tile `server/plugins/world/data/transports.json` gives (it matches both captured landings) |
 | Shayzien | 1405,3611 | 1408,3612 | the tile the player walked to before boarding there (rec 1692, tick 322) |
 
 ## What live sends (rsprox captures, rec 1692, revision 226)

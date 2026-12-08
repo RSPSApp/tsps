@@ -471,5 +471,9 @@ module.exports = {
     api.onPlayerLogin(sendFoodEaten);
     api.onItemAction(eat);
     api.onCustomEvent("food:container", answerContainer);
+    // Every food item and what a bite of it heals where that is a plain number (food:describe).
+    api.onCustomEvent("food:describe", (event) => {
+      event.source = { option: EAT_OPTION, foods: foodItemIds().map((itemId) => ({ itemId, heal: Number.isFinite(foodBite(itemId)?.food.heal) ? foodBite(itemId).food.heal : null })) };
+    });
   },
 };

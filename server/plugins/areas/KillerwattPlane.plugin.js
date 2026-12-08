@@ -16,7 +16,7 @@
  *
  * Members only: on a free-to-play world the plugin is not loaded, so the portal stays hidden.
  * No packet capture shows either crossing: the landing tiles are the Shortest Path transports'
- * (plugins/agent/data/transports.json), and the move plays no animation or sound, as a video of the way in shows.
+ * (plugins/world/data/transports.json), and the move plays no animation or sound, as a video of the way in shows.
  */
 
 const ERNEST_THE_CHICKEN = "ernest_the_chicken";

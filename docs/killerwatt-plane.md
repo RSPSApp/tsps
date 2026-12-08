@@ -52,7 +52,7 @@ there, reachable only with `::tele`.
 ## Not covered
 
 - Ours: the crossing itself. The move plays no animation, sound or fade, and both landing tiles are the Shortest Path
-  transports' (`server/plugins/agent/data/transports.json`); both are walkable. A [YouTube video of the crossing](https://www.youtube.com/watch?v=q3Pt2K8rG6g) into the plane
+  transports' (`server/plugins/world/data/transports.json`); both are walkable. A [YouTube video of the crossing](https://www.youtube.com/watch?v=q3Pt2K8rG6g) into the plane
   shows no player animation and the player beside Portal Home on arrival, matching the landing tile. It is not a
   packet recording, so sound, any fade and the exact tick timing remain unverified.
 - Ours: when live sends the varbit. The plugin sends it at login and when the quest's stage changes, which is what

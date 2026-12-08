@@ -83,7 +83,7 @@ const FAVOURITES_ATTRIBUTE = "fairy-rings:favourites";
 /**
  * Zanaris' one-way exit rings by loc id. Lumbridge Swamp: rsprox capture 3173 (rev 232), the
  * fairy teleport to (3201,3169). Al Kharid: no capture; the landing tile is RuneLite's
- * transport data (plugins/agent/data/transports.json).
+ * transport data (plugins/world/data/transports.json).
  */
 let exitRings = new Map();
 function loadExitRings(ids) {

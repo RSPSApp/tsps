@@ -125,7 +125,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   /** Where the feast's walk-in from the large doors ends. */
   const DINING_ENTRY = { x: 1867, y: 5348, z: 0 };
   // Live lands a large-door entrant on 1866,5323 in the cache's frozen copy of the room (the
-  // Shortest Path transport in plugins/agent/data/transports.json): just inside the barrier.
+  // Shortest Path transport in plugins/world/data/transports.json): just inside the barrier.
   // This room is that copy 24 tiles north, so the same tile is 1866,5347.
   const COUNCIL_ENTRY = { x: 1866, y: 5347, z: 0 };
   const COUNCIL_KITCHEN_ENTRY = { x: 1861, y: 5341, z: 0 };

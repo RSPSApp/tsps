@@ -73,8 +73,8 @@ test('opening the city threshold dispatches the captured inter-zone transport, n
 });
 
 test('agent entrance rows reject unfinished quests and accept the real completion boundary', () => {
-  const { indexTransports, unmetRequirements, key } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
-  const data = require('../plugins/agent/data/transports.json');
+  const { indexTransports, unmetRequirements, key } = require('../plugins/world/travel/Routes.Travel');
+  const data = require('../plugins/world/data/transports.json');
   const index = indexTransports(data);
   const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find((q) => q.key === 'death_to_the_dorgeshuun');
   const p = player();

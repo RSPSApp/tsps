@@ -122,7 +122,7 @@ test('duration corrections reject stale, missing, ambiguous and invalid inputs a
 });
 
 test('travel plans through a closed door that blocks its whole tile (a diagonal door), opening it from the tile before', () => {
-  const { planTravel } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
+  const { planTravel } = require('../plugins/world/travel/Routes.Travel');
   const LOC = 0x100, BLOCK_WALK = 0x200000;
   // A one-tile corridor at x=158, y=120..160, with a closed diagonal door on (158, 140).
   const getFlag = (x, y) => (x !== 158 || y < 120 || y > 160 ? BLOCK_WALK : y === 140 ? LOC : 0);
@@ -142,8 +142,8 @@ test('travel plans through a closed door that blocks its whole tile (a diagonal 
 });
 
 test('the production planner charges four ticks for both generated GE crossings', () => {
-  const { planTravel, indexTransports, key, BLOCKED } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
-  const generated = require('../plugins/agent/data/transports.json');
+  const { planTravel, indexTransports, key, BLOCKED } = require('../plugins/world/travel/Routes.Travel');
+  const generated = require('../plugins/world/data/transports.json');
   const byOrigin = indexTransports(generated);
   for (const correction of durationInput.corrections) {
     const [x, y, z] = correction.from;
@@ -219,8 +219,8 @@ test('move corrections reject missing, ambiguous, already moved and invalid inpu
 });
 
 test('the production planner crosses the East Ardougne gangplanks from their map tiles', () => {
-  const { planTravel, indexTransports, key, BLOCKED } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
-  const generated = require('../plugins/agent/data/transports.json');
+  const { planTravel, indexTransports, key, BLOCKED } = require('../plugins/world/travel/Routes.Travel');
+  const generated = require('../plugins/world/data/transports.json');
   const byOrigin = indexTransports(generated);
   for (const correction of gangplanks) {
     assert.ok(!(byOrigin.get(key(...correction.from)) ?? []).some((t) => t.id === correction.id));
@@ -263,7 +263,7 @@ test('a moved row owns its tiles, takes a quest correction too, and two moves ma
 });
 
 test("Captain Barnaby's East Ardougne rows start and end at the dock end of the ship's gangplank", () => {
-  const generated = require('../plugins/agent/data/transports.json');
+  const generated = require('../plugins/world/data/transports.json');
   const dock = gangplanks.find((c) => c.newFrom[2] === 0).newFrom;
   const ardougne = generated.transports.ships.filter((row) => row[2].endsWith('Captain Barnaby')
     && (row[2].startsWith('Ardougne') || row[3] === 9250));

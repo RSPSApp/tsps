@@ -11,6 +11,7 @@ import { getUiScale } from "../UiScale";
 import { FONT_BOLD_12, FONT_VERDANA_13 } from "../fonts";
 import { getChooseOptionMenuRect } from "../../widgets/gl/choose-option";
 import { clickCrossOverlay } from "../ClickCross";
+import { serverPointerOverlay, setPointerHost } from "../pointer/ServerPointer";
 import { MINIMAP_REFRESH_MS, minimapSignature } from "../../widgets/gl/minimapSignature";
 
 import { GLRenderer } from "../../widgets/gl/renderer";
@@ -892,9 +893,14 @@ export class WidgetsOverlay implements Overlay {
             this.rootSetChanged = true;
         }
         const gameFrame = plugins?.activeGameFrame?.();
+        setPointerHost({ client: this.ctx.getGameContext?.()?.osrsClient, widgets: this.ctx.getWidgetManager?.() });
         // The click cross goes last: over the interfaces and every plugin overlay, under the menu.
         const allWidgetOverlays: WidgetOverlay[] = overlaysForRootInterface([
+            // Server-defined panels the player may move: placed before the overlay layout ends its pass.
+            ...(this.ctx.getGameContext?.()?.osrsClient?.customInterfaces?.movableOverlays?.() ?? []),
             ...(this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.widgetOverlays?.() ?? []),
+            // A cursor the server moves (a character it is playing), then its click cross over it.
+            serverPointerOverlay,
             clickCrossOverlay,
         ], this.ctx.getWidgetManager?.()?.rootInterface ?? -1);
         // Below-widget overlays draw first in a full pass; the rest draw in or above the tree.

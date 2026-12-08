@@ -1675,6 +1675,24 @@ function endWoodcuttingSession({ player }) {
   clearSkillingTimer(player);
 }
 
+// "skills:gathering" (Mining.plugin.js has the contract).
+function answerGathering(request) {
+  if (activeSessionsRef?.has(request.player)) request.active = true;
+}
+
+// "woodcutting:describe": every tree chopped here and every axe, as plain data for a plugin that
+// lists or plans woodcutting. `event.source` = { trees: [{ name, objectNames, options, level, xp,
+// logId }], axes: [{ id, level }] } (axes worst to best).
+function describeWoodcutting(event) {
+  event.source = {
+    trees: TREES.filter((tree) => tree.objectNames.length).map((tree) => ({
+      name: tree.name, objectNames: [...tree.objectNames], options: [].concat(tree.action),
+      level: tree.requiredLevel, xp: tree.xpReward, logId: tree.logId,
+    })),
+    axes: AXES.map((axe) => ({ id: axe.id, level: axe.requiredLevel })),
+  };
+}
+
 module.exports = {
   name: "Woodcutting",
   description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, and bird's nest and ring drops.",
@@ -1683,6 +1701,8 @@ module.exports = {
     api.onCustomEvent("woodcutting:chop", requestedChop);
     api.onCustomEvent("woodcutting:axe", requestedAxe);
     api.onCustomEvent("woodcutting:group-bonus", answerGroupBonus);
+    api.onCustomEvent("woodcutting:describe", describeWoodcutting);
+    api.onCustomEvent("skills:gathering", answerGathering);
     TaskManager = api.getTaskManager();
     ObjectManager = api.getObjectManager();
     ItemOnGroundManager = api.getItemOnGroundManager();

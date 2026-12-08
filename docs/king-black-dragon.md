@@ -15,7 +15,7 @@ Dragon's lair"; [Lava Maze Dungeon](https://oldschool.runescape.wiki/w/Lava_Maze
 | `dragonkingoutlever` (1817) | lair, 2271,4680 | Pull | 3067,10254 (beside the spider room's lever) |
 
 The landing tiles are the ones the [Shortest Path](https://github.com/Skretzo/shortest-path) plugin's
-transports record for these locs (`server/plugins/agent/data/transports.json`). The ladders climb as
+transports record for these locs (`server/plugins/world/data/transports.json`). The ladders climb as
 every ladder does (`ladders:climbDown`/`ladders:climbUp`).
 
 The entrance lever is captured: `rsprox_transcripts/242/900155.txt` ticks 1103-1114 record the ladder,

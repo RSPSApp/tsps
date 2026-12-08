@@ -14,7 +14,7 @@
  * 71 plays on arrival (no 2400), two ticks later the gate swings and the player steps out onto 3184,3945, and
  * two ticks after that the gate is restored. No prompt, no coins, no message.
  *
- * The fee follows the COMPLETED Wilderness Diary tiers (Wiki; agent/data/transports.json keys its rows to the
+ * The fee follows the COMPLETED Wilderness Diary tiers (Wiki; world/data/transports.json keys its rows to the
  * tiers' complete varbits 4467/4468/4469): 7,500; 6,000 after the medium; 3,750 after the hard; free after the
  * elite. INFERRED, no capture: the hard prompt follows the medium one; the elite entry has no prompt and no
  * message; "You don't have enough coins." (AlKharidGate's string, ours here) when the player cannot pay; and

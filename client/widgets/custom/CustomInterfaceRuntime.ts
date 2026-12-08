@@ -7,6 +7,7 @@ import { tooltipManager, type Tooltip } from "@runelite/client/ui/overlay/toolti
 import { collectInputWidgetsAtPoint } from "../../game/widgets/interaction/widgetClickProbe";
 import { layoutCards, type CardPlacement, type CardStyle } from './cardLayout';
 import { CardGroupBackdropPool, type CardGroupBackdrop } from './cardGroupBackdrops';
+import type { WidgetOverlay } from "../../game/plugins/ClientPluginManager";
 
 type CardPart = { start: number; x: number; y: number; width: number; height: number;
     stretch?: boolean; align?: 'center' | 'right'; textTemplate?: string; singleLine?: boolean;
@@ -38,6 +39,13 @@ export type CustomInterfaceDeclaration = {
      * moves so its right edge touches the side panel's left edge. The fixed frame keeps `rawX`.
      */
     dockBesideSidePanel?: boolean;
+    /**
+     * Lets the player move an overlay panel as they move the client's own overlays: hold Alt
+     * and drag it, drop it on a snap corner to lock it there, Alt + right-click to put it back.
+     * `name` keys the saved place; `position` is the snap corner it starts in (TOP_LEFT). The
+     * panel's root is what moves, so its buttons go with it.
+     */
+    movable?: { name: string; position?: string };
     /** Retain public browser state while another custom interface is open. */
     preserveState?: boolean;
     search?: {
@@ -193,6 +201,30 @@ export type CustomInterfaceDeclaration = {
      * Containers that scroll their own children. The rows are part of the definition, so
      * the client only has to give the view a scroll height and wire up a scrollbar.
      */
+    /**
+     * Dropdowns, as the Settings interface has them: a click on one of `components` (the box
+     * showing the current value, its arrow) opens `layer`, a hidden layer of option rows, and
+     * a click on an option puts its text in `label` and closes the layer; a click anywhere else
+     * closes it. All of it happens on the client at once. Only the option's click goes to the
+     * server, as the ordinary widget action of that option's component.
+     */
+    dropdowns?: Array<{
+        components: number[];
+        label: number;
+        layer: number;
+        /** The options' clickable components, one per option. */
+        optionStart: number;
+        /** The options' text components when the clickable ones carry no text. */
+        optionLabelStart?: number;
+        optionCount: number;
+        /** Text kept after the value in `label` (an arrow glyph). */
+        suffix?: string;
+    }>;
+    /**
+     * Tick boxes: a click on one of `components` swaps the `empty` and `set` graphics at once.
+     * The click still goes to the server, which keeps the value.
+     */
+    toggles?: Array<{ components: number[]; empty: number; set: number }>;
     scroll?: Array<{
         viewComponent: number;
         scrollbarComponent?: number;
@@ -479,7 +511,7 @@ export class CustomInterfaceRuntime {
     private readonly retained = new Map<number, ParkedInterfaceState>();
     private parked?: { groupId: number; state: ParkedInterfaceState };
     /** Open overlay panels by group. */
-    private overlays = new Map<number, { declaration: CustomInterfaceDeclaration; rawX?: number }>();
+    private overlays = new Map<number, { declaration: CustomInterfaceDeclaration; rawX?: number; mover?: WidgetOverlay }>();
 
     constructor(private readonly deps: CustomInterfaceRuntimeDeps) {}
 
@@ -523,7 +555,7 @@ export class CustomInterfaceRuntime {
             return false;
         }
         if (declaration.overlay) {
-            this.overlays.set(groupId | 0, { declaration });
+            this.overlays.set(groupId | 0, { declaration, mover: declaration.movable ? this.moverFor(groupId | 0, declaration.movable) : undefined });
             this.tickOverlays();
             return true;
         }
@@ -946,8 +978,41 @@ export class CustomInterfaceRuntime {
         }
     }
 
+    /** A press on a dropdown or a tick box. True when it only opened or closed a dropdown: nothing to send. */
+    private handleControlClick(childId: number): boolean {
+        const declaration = this.declaration!;
+        let consumed = false;
+        for (const dropdown of declaration.dropdowns ?? []) {
+            const layer = this.widget(dropdown.layer);
+            const open = !!layer && !(layer.hidden || layer.isHidden);
+            if (dropdown.components.includes(childId)) {
+                this.writeHidden(dropdown.layer, open);
+                consumed = true;
+                continue;
+            }
+            if (!open) continue;
+            for (const start of [dropdown.optionStart, dropdown.optionLabelStart]) {
+                const option = start === undefined ? -1 : childId - start;
+                if (option < 0 || option >= dropdown.optionCount) continue;
+                const text = this.widget((dropdown.optionLabelStart ?? dropdown.optionStart) + option)?.text;
+                if (typeof text === "string" && text) this.setText(dropdown.label, `${text}${dropdown.suffix ?? ""}`);
+                break;
+            }
+            this.writeHidden(dropdown.layer, true);
+        }
+        for (const toggle of declaration.toggles ?? []) {
+            if (!toggle.components.includes(childId)) continue;
+            const set = this.widget(toggle.set);
+            const ticked = !!set && !(set.hidden || set.isHidden);
+            this.writeHidden(toggle.set, ticked);
+            this.writeHidden(toggle.empty, !ticked);
+        }
+        return consumed;
+    }
+
     handleWidgetClick(groupId: number, childId: number, opId = ROW_PRIMARY_OP): boolean {
         if (groupId === this.declaration?.groupId) {
+            if (this.handleControlClick(childId | 0)) return true;
             for (const region of this.declaration.scroll ?? []) {
                 if (!region.resetOnComponents?.includes(childId)) continue;
                 const view = this.widget(region.viewComponent);
@@ -997,6 +1062,13 @@ export class CustomInterfaceRuntime {
 
     /** Update focus for any press without executing a row's action a second time. */
     handleWidgetFocus(groupId: number, childId: number): boolean {
+        // A press anywhere but on a dropdown's own box and options closes it: on another
+        // control, on the interface's plain background, or outside the interface.
+        for (const dropdown of this.declaration?.dropdowns ?? []) {
+            const own = groupId === this.declaration!.groupId && (dropdown.components.includes(childId) || childId === dropdown.layer
+                || [dropdown.optionStart, dropdown.optionLabelStart].some(start => start !== undefined && childId >= start && childId < start + dropdown.optionCount));
+            if (!own) this.writeHidden(dropdown.layer, true);
+        }
         const search = this.declaration?.search;
         if (!search) {
             return false;
@@ -1190,6 +1262,63 @@ export class CustomInterfaceRuntime {
         root.rawX = rawX;
         if (container) root.x = ((container.width | 0) - (root.width | 0) - rawX) | 0;
         manager.invalidateWidget(root, "custom-interface-dock");
+    }
+
+    /**
+     * The movable overlay standing for a movable panel: it draws nothing, asks the overlay
+     * layout where a box of the panel's size goes this frame, and moves the panel's root there.
+     */
+    private moverFor(groupId: number, movable: { name: string; position?: string }): WidgetOverlay {
+        const manager = this.deps.widgetManager;
+        const rootOf = () => manager.getWidgetByUid((groupId & 0xffff) << 16) as any;
+        // The box the panel fills now: what is showing of it, so a panel showing one small
+        // button takes a small button's room among the other overlays.
+        const sizeOf = (root: any): [number, number] => {
+            let width = 0;
+            let height = 0;
+            for (const child of (root.children ?? []) as any[]) {
+                if (!child || child.hidden || child.isHidden) continue;
+                width = Math.max(width, (child.x | 0) + (child.width | 0));
+                height = Math.max(height, (child.y | 0) + (child.height | 0));
+            }
+            return width > 0 && height > 0 ? [width, height] : [root.width | 0, root.height | 0];
+        };
+        // Where the root was drawn when it was last moved: until it is drawn again its position
+        // still says the old place, and moving by the same difference again would run away.
+        let movedFrom: { x: number; y: number } | undefined;
+        const mover: WidgetOverlay = {
+            movable: { name: movable.name, position: (movable.position ?? "TOP_LEFT") as any },
+            signature: () => {
+                const root = rootOf();
+                return root ? sizeOf(root).join("x") : "";
+            },
+            draw: (context) => {
+                const root = rootOf();
+                if (!root || manager.isEffectivelyHidden?.(root.uid) || typeof root._absX !== "number") return [];
+                const at = context.place(mover, ...sizeOf(root));
+                if (!at) return [];
+                // Where it should be against where it was drawn, both in device pixels, as layout units.
+                const dx = Math.round((at.x - root._absX) / at.scaleX);
+                const dy = Math.round((at.y - root._absY) / at.scaleY);
+                if (dx === 0 && dy === 0) return [];
+                if (movedFrom && movedFrom.x === root._absX && movedFrom.y === root._absY) return [];
+                movedFrom = { x: root._absX, y: root._absY };
+                root.rawX = (root.rawX | 0) + (root.xPositionMode === 2 ? -dx : dx);
+                root.rawY = (root.rawY | 0) + (root.yPositionMode === 2 ? -dy : dy);
+                root.x = (root.x | 0) + dx;
+                root.y = (root.y | 0) + dy;
+                manager.invalidateWidget(root, "custom-interface-move");
+                return [];
+            },
+        };
+        return mover;
+    }
+
+    /** The movable overlays of the open movable panels, for the overlay layout to place each frame. */
+    movableOverlays(): WidgetOverlay[] {
+        const movers: WidgetOverlay[] = [];
+        for (const overlay of this.overlays.values()) if (overlay.mover) movers.push(overlay.mover);
+        return movers;
     }
 
     /** Keeps each open side panel docked. */

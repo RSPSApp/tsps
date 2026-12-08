@@ -761,6 +761,13 @@ function register(api) {
   core = api.core;
   pluginApi = api;
   api.onCustomEvent("retribution:trigger", stunDeathSkipsRetribution);
+  // Who can be pickpocketed, added to what the stalls say (thieving:describe).
+  api.onCustomEvent("thieving:describe", (event) => {
+    (event.source ??= {}).pickpockets = TARGETS.map((target) => ({
+      key: target.key, npcs: [...target.npcs], option: target.option ?? "Pickpocket", level: target.level, xp: target.xp,
+      stunTicks: PICKPOCKET_STUN_TICKS, coinPouchId: target.coinPouch?.id ?? null, maxPouches: MAX_COIN_POUCHES,
+    }));
+  });
   api.onCustomEvent("equipment:effects", addRogueSetText);
   // The gloves' wear and the necklace's charges outlast a relog (Wiki: both wear out on use, not per session).
   api.persistAttribute(GLOVES_OF_SILENCE_ATTRIBUTE, 0);

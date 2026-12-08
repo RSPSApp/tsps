@@ -7,6 +7,17 @@ const Common = require("./cooking/Common.Cooking");
 const Cookers = require("./cooking/Cookers.Cooking");
 const Wine = require("./cooking/Wine.Cooking");
 
+// What fires and ranges cook, for a plugin that lists or plans cooking (cooking:describe).
+function describeCooking(event) {
+  event.source = {
+    foods: [...Common.cookables().values()].filter((food) => !food.facility).map((food) => ({
+      name: food.name, rawId: food.raw, cookedId: food.cooked, burntId: food.burnt, level: food.level, xp: food.xp,
+      rangeOnly: food.rangeOnly === true,
+    })),
+    fireNames: [...Cookers.FIRE_OBJECT_NAMES], cookerNames: [...Cookers.COOKABLE_OBJECT_NAMES], option: "Cook",
+  };
+}
+
 module.exports = {
   name: "Cooking",
   description: "Cooking on fires, ranges and ovens, plus doughs, pies, pizzas, wine, nettle tea, sacred eels, leaping fish, gnome cooking and dairy churns.",
@@ -19,6 +30,7 @@ module.exports = {
     require("./cooking/LeapingFish.Cooking")(api);
     require("./cooking/Gnome.Cooking")(api);
     require("./cooking/Churn.Cooking")(api);
+    api.onCustomEvent("cooking:describe", describeCooking);
   },
   isCookingActive: Cookers.isCookingActive,
   /** True for a fire, range or oven the game lets you cook on (name and Cook action). */

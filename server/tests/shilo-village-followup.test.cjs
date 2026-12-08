@@ -4,7 +4,7 @@
 //  - broken cart (cache: multiloc 2216 on varp zombiequeen, "Climb over" only after the quest; rsprox 1102 ticks 13657-13659
 //    road side to village: oploc2 on 2216, sequence 828 delay 15, sounds 4035, 4033 (delay 13), 4034 (delay 19), then the next
 //    tick the line "You nimbly jump from one side of the cart to the other, and climb down again." and the teleport to
-//    2876,2952). The way back to 2880,2952 (agent/data/transports.json, Wiki-derived) has no capture: the same sequence.
+//    2876,2952). The way back to 2880,2952 (world/data/transports.json, Wiki-derived) has no capture: the same sequence.
 //  - the village gate (rsprox 1102 ticks 13663-13666): oploc1 on metal gate 2259 at 2875,2952 from 2876,2952, steps to 2875 and
 //    2874, "You open the gates and make your way through into the village." and sound 71 on the second step. 2876,2952, where
 //    the cart lands, is outside the gate. Leaving is the same walk back (inferred).

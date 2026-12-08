@@ -219,6 +219,19 @@ function answerHerbs(request) {
   request.herbs = [...herbsByGrimy.values()].map(({ grimyId, cleanId, level, xp }) => ({ grimyId, cleanId, level, xp }));
 }
 
+/** Herbs and recipes as plain data, for a plugin that lists or plans herblore (herblore:describe). */
+function answerDescribe(event) {
+  if (!event) return;
+  index();
+  event.source = {
+    herbs: DATA.herbs.map((herb) => ({ grimyId: gameval("obj", herb.grimy), cleanId: gameval("obj", herb.clean), level: herb.level, xp: herb.xp, option: "Clean" })),
+    recipes: DATA.recipes.map((recipe) => ({
+      productId: gameval("obj", recipe.product), level: recipe.level, xp: recipe.xp ?? 0, ingredients: items(recipe.ingredients),
+      manual: recipe.manual === true, quest: recipe.quest ?? null, unlock: recipe.unlock ?? null,
+    })),
+  };
+}
+
 const PRESET_REFUSAL = "Preset items cannot be used for this.";
 
 /** Preset, untradeable and unbankable copies keep their restrictions, so a mix never takes them. */
@@ -248,7 +261,7 @@ function takePlain(inventory, id, count) {
 
 module.exports = {
   MIX_ANIMATION, MIX_SOUND, PRESET_REFUSAL, restricted, plainAmount, takePlain,
-  init, gameval, herbFor, grindFor, recipesWith, repeatMessage, answerClean, answerUnfinished, answerHerbs, level, actionsPerCycle, questDone, unlocked, questStage, canUseHerblore,
+  init, gameval, herbFor, grindFor, recipesWith, repeatMessage, answerClean, answerUnfinished, answerHerbs, answerDescribe, level, actionsPerCycle, questDone, unlocked, questStage, canUseHerblore,
   wearsHerbloreCape, spam, mesbox, animate, sound, addXp, run,
   get api() { return api; },
   get core() { return core; },

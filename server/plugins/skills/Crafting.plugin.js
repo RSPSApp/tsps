@@ -9,12 +9,25 @@ function stopCraftingOnInteractionCleared({ player }) {
   Shared.stopCrafting(player);
 }
 
+// The crafting tables as plain data, for a plugin that lists or plans crafting
+// (crafting:describe): `data` is crafting.json, `itemIds` the id of every item name in it.
+function describeCrafting(event) {
+  const ids = Shared.getCore().ItemIds;
+  const itemIds = {};
+  const data = JSON.parse(JSON.stringify(Shared.DATA, (key, value) => {
+    if (typeof value === "string" && Number.isInteger(ids[value])) itemIds[value] = ids[value];
+    return value;
+  }));
+  event.source = { data, itemIds };
+}
+
 module.exports = {
   name: "Crafting",
   description: "Crafting: leather, gems, jewellery, glassblowing, pottery, spinning, weaving, battlestaves, snelms, limestone bricks and light orbs.",
   register(api) {
     Shared.attach(api);
     api.onCustomEvent("player:interaction-cleared", stopCraftingOnInteractionCleared);
+    api.onCustomEvent("crafting:describe", describeCrafting);
     require("./crafting/Leather.Crafting")(api);
     require("./crafting/Gems.Crafting")(api);
     require("./crafting/Snelms.Crafting")(api);

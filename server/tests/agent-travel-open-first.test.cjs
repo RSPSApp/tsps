@@ -12,6 +12,7 @@ const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ObjectActionPacketListener } = require('../dist/net/packet/impl/ObjectActionPacketListener');
 const { createContext } = require('../plugins/agent/mcp/Context.AgentMcp');
 const travel = require('../plugins/agent/mcp/Travel.AgentMcp');
+const { setTransports } = require('../plugins/world/travel/Trip.Travel');
 
 const TRAPDOOR = { x: 3097, y: 3468, z: 0 };
 const ROW = [[3096, 3468, 0], [3096, 9867, 0], 'Climb-down Trapdoor', 1581, 1];
@@ -23,7 +24,7 @@ before(async () => {
   PluginManager.createApi('TravelOpenFirstRefusal').onObjectInteraction((event) => {
     if (event.objectId === core.ObjectIdentifiers.TRAPDOOR_4 && event.player.getAttribute('travel-test:stuck')) event.handled = true;
   });
-  for (const name of ['world/LocTeleports', 'areas/Misthalin', 'objects/Ladders']) {
+  for (const name of ['world/Travel', 'world/LocTeleports', 'areas/Misthalin', 'objects/Ladders']) {
     require(`../plugins/${name}.plugin`).register(PluginManager.createApi(`TravelOpenFirst${name}`));
   }
 });
@@ -43,7 +44,7 @@ function setup() {
   ctx.find = () => p; ctx.tool = (_n, _d, _s, h) => handler = h;
   ctx.sleepTicks = async (count) => { for (let i = 0; i < count; i++) { core.World.processCycle++; core.TaskManager.process(); p.getMovementQueue().process(); core.TaskManager.processRemainingWalkTo(); p.resetUpdating(); } };
   ctx.send = (player, packet) => { sent.push(packet); assert.equal(packet.type, 'object_option'); new ObjectActionPacketListener().executeAction(player, packet.id, packet.x, packet.y, undefined, packet.action); };
-  travel._test.setTransports({ columns: ['from', 'to', 'menu', 'id', 'ticks'], transports: { transports: [ROW] } });
+  setTransports({ columns: ['from', 'to', 'menu', 'id', 'ticks'], transports: { transports: [ROW] } });
   travel(ctx, { areas: { get: () => null } });
   return { p, sent, go: () => handler({ player: p.getUsername(), x: 3096, y: 9867, z: 0, exact: false, run: false, budgetTicks: 60, retryFailed: true, skipWalks: false }) };
 }

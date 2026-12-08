@@ -1,5 +1,6 @@
 /** Desert Treasure II - The Fallen Empire. */
 module.exports = function registerDesertTreasureII(api) {
+  const MAX_STACK_AMOUNT = 0x7fffffff;
   const { Skill, Item, MagicSpellbook, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
 
   /** Room for one more of `itemId` (`adds` never reports a failure); a slotless stand-in falls back to free slots. */
@@ -6721,17 +6722,25 @@ module.exports = function registerDesertTreasureII(api) {
    * that will not fit goes to the bank. Items in `takenBack` leave the bag. Moves nothing and
    * returns null if the overflow cannot be banked; otherwise returns the banked overflow.
    */
+  function isUltimateIronman(player) {
+    const query = { player, mode: "none" };
+    api.emitCustomEvent("ironman:mode", query);
+    return query.mode === "ultimate" || player.getAttribute?.("ironman:mode") === "ultimate";
+  }
   function returnStoredGear(player, gear, takenBack = new Set()) {
     if (!Array.isArray(gear?.inventory) || !Array.isArray(gear?.equipment)) return null;
     const inventory = player.getInventory(), equipment = player.getEquipment();
     const bag = inventory.getItems().map(item => takenBack.has(item.getId()) ? new Item(-1, 0) : item.clone());
     const worn = equipment.getItems().map(item => item.clone());
     const overflow = [];
+    const sameStack = (slot, item) => slot.getId() === item.getId() && slot.getAmount() > 0
+      && JSON.stringify(slot.getMeta() ?? null) === JSON.stringify(item.getMeta() ?? null);
     const place = (items, item, stackable) => {
       if (item.getId() <= 0 || item.getAmount() <= 0) return true;
-      const matching = stackable ? items.find(slot => slot.getId() === item.getId()
-        && JSON.stringify(slot.getMeta() ?? null) === JSON.stringify(item.getMeta() ?? null)) : null;
-      if (matching && Number.isSafeInteger(matching.getAmount() + item.getAmount())) {
+      const matching = stackable ? items.find(slot => sameStack(slot, item)) : null;
+      if (matching) {
+        // A stack never passes the item limit; one that would does not fit here.
+        if (matching.getAmount() + item.getAmount() > MAX_STACK_AMOUNT) return false;
         matching.setAmount(matching.getAmount() + item.getAmount());
         return true;
       }
@@ -6747,7 +6756,9 @@ module.exports = function registerDesertTreasureII(api) {
     gear.inventory.forEach(([id, amount, meta], slot) => {
       if (!(id > 0 && amount > 0)) return;
       const item = new Item(id, amount, meta);
-      if (slot < bag.length && (bag[slot].getId() <= 0 || bag[slot].getAmount() <= 0)) bag[slot] = item;
+      // A stack the player already holds takes the stored one, rather than a second stack.
+      const held = item.getDefinition().isStackable() && bag.some(other => sameStack(other, item));
+      if (!held && slot < bag.length && (bag[slot].getId() <= 0 || bag[slot].getAmount() <= 0)) bag[slot] = item;
       else recover(item);
     });
     for (let slot = 0; slot < gear.equipment.length; slot++) {
@@ -6757,7 +6768,20 @@ module.exports = function registerDesertTreasureII(api) {
       recover(worn[slot]);
       worn[slot] = new Item(id, amount, meta);
     }
+    // Stored and brought gear can pair a two-handed weapon with a shield (EquipPacketListener
+    // forbids it): the brought one goes to the bag.
+    const { WEAPON_SLOT, SHIELD_SLOT } = api.core.Equipment;
+    if (worn[SHIELD_SLOT]?.getId() > 0 && worn[WEAPON_SLOT]?.getId() > 0
+      && worn[WEAPON_SLOT].getDefinition().isDoubleHanded()) {
+      const brought = gear.equipment[WEAPON_SLOT]?.[0] > 0 ? SHIELD_SLOT : WEAPON_SLOT;
+      recover(worn[brought]);
+      worn[brought] = new Item(-1, 0);
+    }
     // Keep what the player carries; send what will not fit to the bank.
+    if (overflow.length && isUltimateIronman(player)) {
+      player.sendMessage("Make room in your inventory before recovering your belongings. Nothing has been moved.");
+      return null;
+    }
     if (overflow.some(item => item.getMetaValue(Item.UNBANKABLE_META) === true)) {
       player.sendMessage("Make room in your inventory for belongings that cannot be banked. Nothing has been moved.");
       return null;
@@ -6765,7 +6789,10 @@ module.exports = function registerDesertTreasureII(api) {
     const bank = overflow.length ? player.getBank(0) : null;
     const bankItems = bank?.getItems().map(item => item.clone());
     for (const item of overflow) {
-      if (!place(bankItems, item, true)) {
+      // The bank keeps items unnoted.
+      const unnoted = item.getDefinition().unNote();
+      const banked = unnoted === item.getId() ? item : new Item(unnoted, item.getAmount(), item.getMeta?.() ?? null);
+      if (!place(bankItems, banked, true)) {
         player.sendMessage("Make room in your bank before recovering your belongings. Nothing has been moved.");
         return null;
       }

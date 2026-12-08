@@ -61,7 +61,8 @@ Newest first.
 - **fixed** (2026-12-07, review of #7496) A death before the Figure's fight is undone by the
   quarry portal (Wiki): the cell until its chest is searched, then the altar (the cell is
   inferred). The chest returns the stored gear around anything brought back through the portal,
-  as Ghorrock's chest does, with the excess banked. A death closes the altar chat, and a teleport
+  as Ghorrock's chest does, with the excess banked unnoted and within the stack limit (an
+  Ultimate Ironman must make room instead), and never a two-hander with a shield. A death closes the altar chat, and a teleport
   or death after the vault door's fade stops the vault scene with the interface back.
 - **fixed** (2026-12-07, review of #7496) A Temple key lost or not picked up comes back from the
   rocks (Wiki) instead of a second Vardorvis, and the hand-over to Kasonde is saved; the Ghorrock

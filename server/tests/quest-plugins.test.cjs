@@ -22164,7 +22164,8 @@ test('Duke prison recovery retains earned items, kit metadata, overflow and fail
   });
   const bag = container(3, [new Item(I.SAPPHIRE_KEY_2), new Item(I.PRISONERS_LETTER), new Item(I.RATIONS)]);
   const worn = container(14), bank = container(2);
-  const saved = { inventory: [[I.SHARK, 1, null], [I.DEATH_RUNE, 250, null]],
+  // 1703 (205871): the chest also takes the letter back, so a third item is needed to overflow.
+  const saved = { inventory: [[I.SHARK, 1, null], [I.DEATH_RUNE, 250, null], [I.LOBSTER, 1, null]],
     equipment: Array.from({ length: 14 }, (_, slot) => slot === 3 ? [I.ABYSSAL_WHIP, 1, { charge: 37 }] : [-1, 0, null]) };
   const attrs = new Map([['quest.desert_treasure_ii.stage', 9], ['desert-treasure-ii:sucellus-prison-gear', saved]]);
   const messages = [];
@@ -22182,16 +22183,74 @@ test('Duke prison recovery retains earned items, kit metadata, overflow and fail
   request = { player, restored: false }; recover(request);
   assert.equal(request.restored, true);
   assert.equal(bag.items[0].getId(), I.SAPPHIRE_KEY_2);
-  assert.equal(bag.items[1].getId(), I.PRISONERS_LETTER);
-  assert.equal(bag.items[2].getId(), I.SHARK, 'successful retrieval removes prison rations before restoring supplies');
-  assert.equal(bank.items[1].getId(), I.DEATH_RUNE);
-  assert.equal(bank.items[1].getAmount(), 250);
+  assert.equal(bag.items[1].getId(), I.SHARK, 'successful retrieval removes the letter and rations before restoring supplies');
+  assert.equal(bag.items[2].getId(), I.DEATH_RUNE);
+  assert.equal(bag.items[2].getAmount(), 250);
+  assert.equal(bank.items[1].getId(), I.LOBSTER);
   assert.deepEqual(worn.items[3].getMeta(), { charge: 37 });
   assert.equal(attrs.get('desert-treasure-ii:sucellus-prison-gear'), null);
   assert.ok(messages.some(text => text.includes('sent to your bank')));
   const recovered = JSON.stringify([bag.items, worn.items, bank.items]);
   recover({ player, restored: false });
   assert.equal(JSON.stringify([bag.items, worn.items, bank.items]), recovered, 'reopening cannot duplicate gear');
+});
+
+
+test('Desert Treasure II gear chests keep one two-hander, the stack limit, unnoted banking and no Ultimate Ironman bank', () => {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+  const { Item, Equipment } = api.core;
+  const TWISTED_BOW = 20997, SHIELD = 1201, WHIP_NOTE = 4152, WHIP = 4151, COINS = 995, LOGS = 1511, MAX = 0x7fffffff;
+  assert.equal(new Item(TWISTED_BOW).getDefinition().isDoubleHanded(), true);
+  assert.equal(new Item(WHIP_NOTE).getDefinition().unNote(), WHIP);
+  const container = (capacity, items = []) => ({
+    items: Array.from({ length: capacity }, (_, slot) => items[slot] ?? new Item(-1, 0)),
+    getItems() { return this.items; }, setItems(items) { this.items = items; }, refreshItems() {},
+  });
+  const worn = (slots) => Array.from({ length: 14 }, (_, slot) => slots[slot] ?? [-1, 0, null]);
+  const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
+  const run = ({ bag = [], wearing = [], stored, bankItems = [], mode }) => {
+    const attrs = new Map([['quest.desert_treasure_ii.stage', 9], ['desert-treasure-ii:sucellus-prison-gear', stored]]);
+    if (mode) attrs.set('ironman:mode', mode);
+    const p = { inventory: container(28, bag), equipment: container(14, wearing), bank: container(4, bankItems), messages: [],
+      getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value) };
+    Object.assign(p, { getInventory: () => p.inventory, getEquipment: () => p.equipment, getBank: () => p.bank,
+      sendMessage: text => p.messages.push(text) });
+    const request = { player: p, restored: false };
+    recover(request);
+    return { ...p, restored: request.restored };
+  };
+  const ids = (items) => items.filter(item => item.getId() > 0).map(item => [item.getId(), item.getAmount()]);
+  // A stored shield and a brought two-handed bow: the bow goes to the bag, and the other way round.
+  let r = run({ wearing: { [Equipment.WEAPON_SLOT]: new Item(TWISTED_BOW) }, stored: { inventory: [], equipment: worn({ [Equipment.SHIELD_SLOT]: [SHIELD, 1, null] }) } });
+  assert.equal(r.restored, true);
+  assert.equal(r.equipment.items[Equipment.WEAPON_SLOT].getId(), -1, 'the brought two-hander comes off');
+  assert.equal(r.equipment.items[Equipment.SHIELD_SLOT].getId(), SHIELD);
+  assert.deepEqual(ids(r.inventory.items), [[TWISTED_BOW, 1]]);
+  r = run({ wearing: { [Equipment.SHIELD_SLOT]: new Item(SHIELD) }, stored: { inventory: [], equipment: worn({ [Equipment.WEAPON_SLOT]: [TWISTED_BOW, 1, null] }) } });
+  assert.equal(r.equipment.items[Equipment.WEAPON_SLOT].getId(), TWISTED_BOW);
+  assert.equal(r.equipment.items[Equipment.SHIELD_SLOT].getId(), -1, 'the brought shield comes off');
+  assert.deepEqual(ids(r.inventory.items), [[SHIELD, 1]]);
+  // A held stack takes the stored one instead of a second stack in the stored slot.
+  r = run({ bag: [new Item(COINS, 100)], stored: { inventory: [[-1, 0, null], [-1, 0, null], [COINS, 100, null]], equipment: worn({}) } });
+  assert.deepEqual(ids(r.inventory.items), [[COINS, 200]]);
+  // Stacks never pass the item limit: the stored coins go to the bank, and notes are banked unnoted.
+  const full = Array.from({ length: 28 }, (_, slot) => slot === 0 ? new Item(COINS, 2000000000) : new Item(LOGS));
+  r = run({ bag: full, stored: { inventory: [[COINS, 2000000000, null], [WHIP_NOTE, 5, null]], equipment: worn({}) } });
+  assert.equal(r.restored, true);
+  assert.equal(r.inventory.items[0].getAmount(), 2000000000, 'the held stack stays under the limit');
+  assert.deepEqual(ids(r.bank.items), [[COINS, 2000000000], [WHIP, 5]]);
+  r = run({ bag: full, bankItems: [new Item(COINS, MAX - 10), new Item(1, 1), new Item(2, 1), new Item(3, 1)],
+    stored: { inventory: [[COINS, 2000000000, null]], equipment: worn({}) } });
+  assert.equal(r.restored, false, 'a bank stack that would pass the limit refuses the search');
+  assert.equal(r.bank.items[0].getAmount(), MAX - 10);
+  // An Ultimate Ironman has no bank: overflow refuses the search, and nothing moves.
+  r = run({ bag: full, mode: 'ultimate', stored: { inventory: [[WHIP, 1, null]], equipment: worn({}) } });
+  assert.equal(r.restored, false);
+  assert.deepEqual(ids(r.bank.items), []);
+  assert.match(r.messages.at(-1), /Make room in your inventory/);
+  r = run({ mode: 'ultimate', stored: { inventory: [[WHIP, 1, null]], equipment: worn({}) } });
+  assert.equal(r.restored, true, 'an Ultimate Ironman with room gets the gear back');
 });
 
 

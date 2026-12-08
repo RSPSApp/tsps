@@ -232,7 +232,11 @@ list, welcome messages and bank title use it. It is plain text of 1 to 64 charac
 as the default respawn point. Set `x` and `y` to the tile coordinates and `z` to the plane
 (`0` is the ground level).
 
-Lumbridge example:
+The shipped world starts in Lumbridge and runs Tutorial Island, as OSRS does: a new account
+starts on the island and arrives at the spawn when it leaves. Turn the island off with
+`"plugins": { "TutorialIsland": false }` and new accounts start at the spawn directly.
+
+Lumbridge (the shipped spawn):
 
 ```json
 {
@@ -250,8 +254,8 @@ Edgeville example:
 
 ## Player bot activities
 
-`pluginConfig` `"PlayerBots:allowedActivities"` limits what player bots are spawned for. Unset (the
-default), every kind spawns as configured elsewhere. A list lets only those activities spawn
+`pluginConfig` `"PlayerBots:allowedActivities"` limits what player bots are spawned for. Unset,
+every kind spawns as configured elsewhere. A list lets only those activities spawn
 bots, and any other spawn is refused: `world` (the world's own population: Wilderness roamers,
 hotspots and the bot sites), `ai`, `bounty-hunter`, `last-man-standing`, `castle-wars`,
 `soul-wars`, `pest-control` and `developer` (bot commands, the benchmark, `--stressTest`). The
@@ -260,6 +264,29 @@ minigames' own switches, such as `LastManStanding:seedBots`, still apply on top.
 ```json
 {
   "pluginConfig": { "PlayerBots:allowedActivities": ["bounty-hunter", "last-man-standing"] }
+}
+```
+
+The shipped `world.json` lists every activity except `world`: OSRS has no bots of its own in the
+world, and the minigames keep their fill-ins. To bring the Wilderness roamers, hotspots and bot
+sites back, add `"world"` to the list in your `world.local.json`, or set the key to `null` for
+every activity:
+
+```json
+{
+  "pluginConfig": { "PlayerBots:allowedActivities": null }
+}
+```
+
+## PvP mode
+
+The shipped `world.json` turns `PvpMode` off, as OSRS has none of it: no `::presets` or `::kits`,
+no presets after a PvP death, prayers need their unlock quests and scrolls, and clicking a stat
+in the Skills tab opens its skill guide instead of asking for a level. A PvP world turns it on:
+
+```json
+{
+  "plugins": { "PvpMode": true }
 }
 ```
 
@@ -915,6 +942,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `HardcoreWorld` | HardcoreWorld | modes | yes | Hardcore Worlds: every login is the account's Hardcore character, which resets or transfers out when it dies. |
 | `Ironman` | Ironman | modes | yes | Adds Ironman, Ultimate, Hardcore and Group Ironman accounts (Group, Hardcore Group and Unranked Group), chosen at the Ironman tutor, downgraded with Adam, or set by the ::ironman command. |
 | `LeagueMode` | LeagueMode | modes | yes | Leagues characters, progression, tasks, relics, region unlocks, combat masteries, Demonic Pacts and rewards. (members only) |
+| `PresetItems` | PresetItems | modes | yes | Keeps players' saved presets in their saves and preset copies out of the bank, whether or not PvP mode is on. |
 | `PvpMode` | PvpMode | modes | yes | Adds the ::presets and ::kits commands, opens presets after a PvP death, and lets accounts that may use presets have their prayers without the unlock quests. |
 | `AggressionToggle` | AggressionToggle | npcs | yes | Adds the ::aggro command, an administrator cheat that keeps monsters aggressive after the ten-minute tolerance, usable by all if commands allow. |
 | `AliLeafletDropper` | AliLeafletDropper | npcs | yes | Ali the Leaflet Dropper in Al Kharid hands out the Al kharid flyer (Take-flyer and his Talk-to), and the flyer can be read. |

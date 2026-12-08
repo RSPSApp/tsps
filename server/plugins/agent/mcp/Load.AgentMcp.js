@@ -60,6 +60,8 @@ module.exports = function registerLoadTools(ctx) {
     const { player, error } = await core.connectHeadlessClient(username, LOAD_PASSWORD);
     if (!player) return error;
     player.setAttribute(SKIP_PERSISTENCE_ATTRIBUTE, true);
+    // New accounts every time: without this they would stand where they are sent still on Tutorial Island's first step.
+    core.PluginManager.emitCustomEvent("account:skip-onboarding", { player });
     player.moveTo(randomTile(spec.x, spec.y, spec.z, spec.radius));
     loadPlayers.set(username, { player, ...spec });
     return null;

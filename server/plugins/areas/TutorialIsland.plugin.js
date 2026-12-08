@@ -12,7 +12,8 @@
  *  - Paths: doors, gates, ladders, the bank and the poll booth
  *  - Leave: starting, the skip offer, the Home Teleport off the island and the starter kit
  *
- * Off in the shipped world.json ("plugins"); a world turns it on in its world.local.json.
+ * On in the shipped world.json, as in OSRS; a world turns it off with "plugins": { "TutorialIsland": false }
+ * in its world.local.json.
  */
 const Common = require("./tutorialisland/Common.TutorialIsland");
 

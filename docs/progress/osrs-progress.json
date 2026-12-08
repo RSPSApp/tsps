@@ -5646,7 +5646,8 @@
             "Synced with tsps main e811aff0c (15 October 2026): PR #516 adds the quest tracker over Tutorial Island varp 281, with journal, one quest point and completion at the tutorial endpoint; PR #500 fixes the tutorial tabs.",
             "Main 0a219d100 (2026-11-03): #1938 reproduces the captured 39-line completed Tutorial Island journal. The existing completion at step 671 and varp 281 progression through 1000 were already correct and remain unchanged.",
             "Main 3b61a15a8 (6 November 2026): #2304 Let players cross the West Ardougne wall gate; #2414 Walk through Dragon Slayer's Crandor shortcut wall. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3835 World config: plugins declare their own options (v0.1). #3226 Quest Helper: respect Tutorial Island availability."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3835 World config: plugins declare their own options (v0.1). #3226 Quest Helper: respect Tutorial Island availability.",
+            "2026-12-04, PR #7362: the shipped world.json runs Tutorial Island (new accounts start Learning the Ropes on the island, as in OSRS) and spawns in Lumbridge; before, the island was off unless a world's world.local.json turned it on. Quest steps and completion are unchanged. The agent MCP's test accounts skip the island without completing the quest. Evidence: server/tests/tutorial-island.test.cjs. The Guide's skip offer (TutorialIsland:allowSkip, ours) stays on by default."
           ],
           "taskDetails": [
             {

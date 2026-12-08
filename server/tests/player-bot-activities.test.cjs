@@ -24,7 +24,8 @@ const refusedOptions = (activity) => ({
   api: new Proxy({}, { get() { assert.fail('a refused bot must not touch the world or a save'); } }),
 });
 
-test('unset, every activity may spawn, a spawn naming none included', () => {
+test('unset, every activity may spawn, a spawn naming none included', (t) => {
+  allowed(t, undefined);
   for (const activity of [undefined, 'world', 'ai', 'bounty-hunter', 'castle-wars', 'developer']) {
     assert.equal(botActivityAllowed(activity), true, String(activity));
   }
@@ -56,6 +57,7 @@ test('without "world" in the list the bot sites are not started', (t) => {
 
 test('extreme bot site counts queue at most the world capacity, shared across sites', (t) => {
   const { SPAWN_BATCH_DELAY_MS } = require('../plugins/bots/runtime/SpawnPacing.PlayerBots');
+  allowed(t, undefined);
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const capacity = 25;
   const spawnedAt = [];
@@ -90,4 +92,20 @@ test('every bot spawn names one of the documented activities', () => {
     assert.ok(named.length > 0, `${file} names an activity`);
     for (const activity of named) assert.ok(declared.includes(activity), `${file}: ${activity} is documented`);
   }
+});
+
+// OSRS has no bots of its own in the world: the shipped world leaves "world" out, keeping the
+// minigames' fill-ins, and runs no PvP mode (presets, kits, set-your-own skill levels).
+test('the shipped world.json spawns no world population and runs no PvP mode', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { resolvePluginEnabled } = require('../dist/plugins/PluginManager');
+  const shipped = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/definitions/world.json'), 'utf8'));
+  const activities = shipped.pluginConfig['PlayerBots:allowedActivities'];
+  assert.deepEqual(activities, ['ai', 'bounty-hunter', 'last-man-standing', 'castle-wars', 'soul-wars', 'pest-control', 'developer']);
+  const { switches, defaultEnabled } = PluginManager.parsePluginSwitches(shipped);
+  const pvp = require('../plugins/modes/PvpMode.plugin');
+  assert.equal(resolvePluginEnabled(switches, defaultEnabled, pvp.name, 'PvpMode', pvp.enabled), false, 'PvP mode is off');
+  const bots = require('../plugins/bots/PlayerBots.plugin');
+  assert.equal(resolvePluginEnabled(switches, defaultEnabled, bots.name, 'PlayerBots', bots.enabled), true, 'minigame bots stay');
 });

@@ -688,3 +688,14 @@ test("the doll used on the well during Iban's speech ends it: the player gets th
   H.ticks(g, 4);
   assert.equal(g.player.getLocation().getX(), 2142, "still held inside the doors");
 });
+
+test("only the doll used on the well ends Iban's speech: another item leaves the player held", async (t) => {
+  const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1],
+    items: [ITEM.DOLL, 1925], worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+  await H.objectOption(f, 3333, [2143, 4648]);
+  H.ticks(f, 6);
+  await H.useOnObject(f, 1925, LOC.ALTAR, [2136, 4647]);
+  H.ticks(f, 4);
+  assert.equal(f.player.getLocation().getX(), 2142, "still held inside the doors");
+  assert.equal(stage(f), STAGE.TEMPLE);
+});

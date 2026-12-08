@@ -731,12 +731,11 @@ function register(api, common) {
   }
   /** Players in Iban's speech: the function that ends it. */
   const speaking = new WeakMap();
-  // A use of an item on the well (an item use routes with click type 0) with the doll in the pack ends the speech
-  // as the walk starts; the use itself then reaches dollIntoWell.
+  // The doll used on the well (the route event carries the used item) ends the speech as the walk starts; the use
+  // itself then reaches dollIntoWell. Any other item, or a click, leaves the player held.
   api.onObjectRoute((event) => {
-    if (event.objectId !== LOC.ALTAR || event.clickType !== 0) return;
-    const finish = speaking.get(event.player);
-    if (finish && common.has(event.player, ITEM.DOLL)) finish();
+    if (event.objectId !== LOC.ALTAR || event.itemId !== ITEM.DOLL) return;
+    speaking.get(event.player)?.();
   });
 
   // ---- Iban's attack ----------------------------------------------------------------------------------

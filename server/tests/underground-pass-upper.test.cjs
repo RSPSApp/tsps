@@ -689,3 +689,23 @@ test("amethyst arrows wrap into fire arrows, and unlit fire arrows light on any 
     assert.ok(count(out, lit) > 0, `lit ${lit}`);
   }
 });
+
+// ---- follow-ups to #7490's last review ------------------------------------------------------------------------------
+test("the light menu closed unanswered (a walk-away) clears busy, as live does for a chatbox closed unanswered", async (t) => {
+  const f = player(t, { at: [2451, 9716, 0], items: [[ITEM.STEEL_UNLIT, 2], ITEM.TINDERBOX] });
+  const inv = f.player.getInventory();
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: inv.getSlotForItemId(ITEM.TINDERBOX), itemId: ITEM.TINDERBOX,
+    target: { kind: "inventory", slot: inv.getSlotForItemId(ITEM.STEEL_UNLIT) } }]);
+  step(f);
+  assert.ok(f.player.getCreationMenu?.(), "skillmulti open");
+  assert.equal(busyValues(f).at(-1), 1);
+  await f.connection.dispatch([{ type: "move", worldX: 2452, worldY: 9716, modifierFlags: 0, run: false }]);
+  ticks(f, 2);
+  assert.equal(busyValues(f).at(-1), 0, "busy cleared as the menu closes");
+});
+
+test("orbs of light can't be banked (Wiki: Orb of light)", (t) => {
+  const f = player(t, { at: [2451, 9716, 0], items: [ITEM.ORBS[0]] });
+  for (const id of ITEM.ORBS) assert.equal(H.PM.emitCanBankItem(f.player, new core.Item(id, 1), { quiet: true }), false, `orb ${id}`);
+  assert.notEqual(H.PM.emitCanBankItem(f.player, new core.Item(ITEM.ROPE, 1), { quiet: true }), false);
+});

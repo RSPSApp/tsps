@@ -93,9 +93,10 @@ function relicOption() {
   return option ? JSON.parse(JSON.stringify(option)) : null;
 }
 
-/** His ordinary menu gains the transcript's Camdozaal option once Below Ice Mountain is done. */
+/** His ordinary menu gains the transcript's Camdozaal option once Below Ice Mountain is done and a relic is carried. */
 function offerRelic(notice) {
   if (notice?.npcId !== ids.curator || !questComplete(notice.player)) return;
+  if (!selection(notice.player)) return;
   if (!(notice.options ?? []).some((option) => option.text === GENERAL_OPTION)) return;
   if ((notice.options ?? []).some((option) => option.text === OPTION)) return;
   const option = relicOption();
@@ -138,9 +139,14 @@ function payRelic(message) {
   const { player } = message;
   player.getInventory().delete(pick.relic.itemId, 1);
   if (pick.first) {
-    player.setAttribute(CLAIMED_ATTRIBUTE, claimedOf(player) | pick.relic.bit);
-    sync(player);
-    api.emitCustomEvent(AWARD_KUDOS_EVENT, { player, amount: KUDOS, source: `ancient-relic:${pick.relic.itemId}` });
+    // The claimed bit is the museum's record of the Kudos. Set it only once that award is answered,
+    // so a free world (where the members museum is not loaded) cannot lose the relic for good.
+    const award = { player, amount: KUDOS, source: `ancient-relic:${pick.relic.itemId}` };
+    api.emitCustomEvent(AWARD_KUDOS_EVENT, award);
+    if (Number.isInteger(award.kudos)) {
+      player.setAttribute(CLAIMED_ATTRIBUTE, claimedOf(player) | pick.relic.bit);
+      sync(player);
+    }
   }
   payCoins(player, pick.first ? FIRST_COINS : REPEAT_COINS);
 }

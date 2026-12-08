@@ -14,6 +14,7 @@ const { DialogueManager } = require("../dist/game/model/dialogues/DialogueManage
 
 const NpcDialogues = require("../plugins/npcs/NpcDialogues.plugin.js");
 const Museum = require("../plugins/world/Museum.plugin.js");
+const Kudos = require("../plugins/world/museum/Kudos.Museum.js");
 const Relics = require("../plugins/minigames/camdozaal/Relics.Camdozaal.js");
 
 const QUEST = "test:below-ice-mountain";
@@ -109,7 +110,7 @@ function makePlayer(stacks, attributes = {}) {
   return player;
 }
 
-function makeWorld() {
+function makeWorld({ kudos = "museum" } = {}) {
   const custom = new Map();
   let anyNpc = null;
   const api = {
@@ -139,7 +140,8 @@ function makeWorld() {
       return true;
     },
   };
-  Museum.register(api);
+  if (kudos === "museum") Museum.register(api);
+  if (kudos === "unit") Kudos.register(api);
   Relics(api);
   NpcDialogues.register(api);
   return { get anyNpc() { return anyNpc; } };
@@ -212,14 +214,36 @@ test("a carried ledger is handed in before a duplicate globe", () => {
   assert.equal(player.varbit(ids.ledgerVarbit), 1);
 });
 
-test("the coin line is not said when he is carrying no relic", () => {
+test("the relic option is absent when he is carrying no relic", () => {
   const world = makeWorld();
   const player = makePlayer([], { [QUEST]: true });
   talk(world, player);
-  play(player, [OPTION]);
-  assert.equal(player.lines.includes(COIN_LINE), false);
-  assert.equal(player.messages.includes(COIN_LINE), false);
-  assert.equal(player.inventory.getAmount(ids.coins), 0);
+  play(player, ["Have you any interesting news?"]);
+  const menus = player.lines.filter((line) => line.menu);
+  assert.equal(menus.some((menu) => menu.options.includes(OPTION)), false);
+});
+
+test("a handed-in relic is not marked claimed until Kudos are awarded", () => {
+  const world = makeWorld({ kudos: "none" });
+  const player = makePlayer([[ids.globe, 1]], { [QUEST]: true, [KUDOS]: 10 });
+  talk(world, player);
+  play(player, ["More...", OPTION]);
+  assert.equal(player.inventory.getAmount(ids.globe), 0);
+  assert.equal(player.inventory.getAmount(ids.coins), 200);
+  assert.equal(player.attrs.get(KUDOS), 10);
+  assert.equal(player.attrs.get(CLAIMED) ?? 0, 0);
+  assert.equal(player.varbit(ids.globeVarbit), 0);
+});
+
+test("the free-to-play kudos unit awards the relic without the members museum", () => {
+  const world = makeWorld({ kudos: "unit" });
+  const player = makePlayer([[ids.globe, 1]], { [QUEST]: true, [KUDOS]: 10 });
+  talk(world, player);
+  play(player, ["More...", OPTION]);
+  assert.equal(player.attrs.get(KUDOS), 11);
+  assert.equal(player.attrs.get(CLAIMED), 1);
+  assert.equal(player.varbit(ids.globeVarbit), 1);
+  assert.equal(player.inventory.getAmount(ids.coins), 200);
 });
 
 test("the option stays off the menu before Below Ice Mountain", () => {

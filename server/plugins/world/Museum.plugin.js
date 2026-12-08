@@ -46,6 +46,7 @@
 const runtime = require("../quests/QuestRuntime");
 const FossilDisplays = require("./museum/FossilDisplays.Museum");
 const MuseumMap = require("./museum/Map.Museum");
+const Kudos = require("./museum/Kudos.Museum");
 
 const KUDOS_ATTRIBUTE = "museum:kudos";
 const STATE_ATTRIBUTE = "museum:state";
@@ -53,11 +54,6 @@ const VARBIT_VM_KUDOS = 3637; // cache gameval vm_kudos: varp 1010, bits 0-10
 const KUDOS_EVENT = "museum:get-kudos";
 const AWARD_KUDOS_EVENT = "museum:award-kudos";
 const HAS_KIT_EVENT = "archaeology:has-kit";
-const KUDOS_CHANGED_EVENT = "museum:kudos-changed";
-// rsprox 3278, 1757, 1843, 1723, 960: every vm_kudos rise (reports, display cases, the quiz,
-// salvaging finds) comes with this spam message and synth sound 3653 on the same tick.
-const KUDOS_MESSAGE = "You have earned Kudos with the Museum!";
-const SOUND_KUDOS = 3653;
 // rsprox 1843 tick 7894: the player's own line, and its chathead animation.
 const SHOW_FIRST_LINE = "Perhaps I should talk to the archaeologists before updating their displays.";
 const SHOW_FIRST_ANIMATION = 555;
@@ -410,14 +406,7 @@ function sendKudosVarbit(player) {
 }
 
 function awardKudos(player, amount, source) {
-  const next = kudosOf(player) + amount;
-  player.setAttribute(KUDOS_ATTRIBUTE, next);
-  sendKudosVarbit(player);
-  // rsprox 227/01723.txt:300257: the line is spam (filtered chat), not a game message.
-  player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, KUDOS_MESSAGE);
-  player.getPacketSender().sendSound(SOUND_KUDOS, 255, 0);
-  api.emitCustomEvent(KUDOS_CHANGED_EVENT, { player, kudos: next, amount, source });
-  return next;
+  return Kudos.award(api, player, amount, source);
 }
 
 function isQuestComplete(player, key) {

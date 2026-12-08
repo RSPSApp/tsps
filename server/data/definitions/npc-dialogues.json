@@ -1031152,7 +1031152,11 @@
         {
           "type": "line",
           "speaker": "Koftik",
-          "text": "Hello there. I have some food here if you need some."
+          "text": "Hello there. I have some food here if you need some.",
+          "speaker_ids": [
+            3413,
+            8976
+          ]
         },
         {
           "type": "choice",
@@ -1031174,7 +1031178,11 @@
                 {
                   "type": "line",
                   "speaker": "Koftik",
-                  "text": "No problem."
+                  "text": "No problem.",
+                  "speaker_ids": [
+                    3413,
+                    8976
+                  ]
                 }
               ]
             },

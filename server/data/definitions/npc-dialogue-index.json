@@ -25214,6 +25214,12 @@
       ]
     },
     {
+      "page": "Transcript:Regicide",
+      "variants": [
+        "starting-off-talking-to-koftik-in-iban-s-temple"
+      ]
+    },
+    {
       "page": "Transcript:Underground Pass",
       "variants": [
         "the-underground-pass-talking-to-koftik-or-attempting-to-enter-the-pass",
@@ -83409,6 +83415,12 @@
         "standard-dialogue-attempting-to-enter-the-underground-pass",
         "after-underground-pass",
         "after-underground-pass-after-underground-pass-inside-iban-s-temple"
+      ]
+    },
+    {
+      "page": "Transcript:Regicide",
+      "variants": [
+        "starting-off-talking-to-koftik-in-iban-s-temple"
       ]
     },
     {

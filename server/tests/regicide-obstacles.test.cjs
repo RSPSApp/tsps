@@ -1,0 +1,137 @@
+// Run after `yarn build`: node --test tests/regicide-obstacles.test.cjs
+// Regicide's ways in and through Isafdar (regicide/Isafdar.Regicide.js) against the user's capture "Regicide"
+// (rev 243.1): the Well of Voyage, the cave exit, the dense forest and its guard, the leaves, the sticks, the logs
+// and the trees. Real packets, real plugins, cache and map; chances fixed with Math.random.
+const assert = require("node:assert/strict");
+const { test, before, after } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const BITS = "quest.regicide.varp329";
+const REGIONS = [[2008, 4711], [2343, 9622], [2312, 3216], [2268, 3204], [2235, 3181], [2201, 3237], [2238, 3148],
+  [2187, 3163], [2266, 3206], [2314, 9657]];
+let core;
+
+before(async () => {
+  h.key = "regicide";
+  await h.setup(REGIONS);
+  core = h.core;
+});
+after(() => h.teardown());
+
+function actor(t, at, { stage = 8, bits = 0, agility = 60 } = {}) {
+  const f = h.actor(t, { stage, at, done: ["underground_pass"], attributes: { [BITS]: bits } });
+  const skills = f.player.getSkillManager();
+  for (const [skill, level] of [[core.Skill.AGILITY, agility], [core.Skill.HITPOINTS, 40]]) {
+    skills.setMaxLevels(skill, level);
+    skills.setCurrentLevel(skill, level, false);
+  }
+  return f;
+}
+const tile = (f) => { const at = f.player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
+const texts = (f) => f.messages.map((m) => m.text).filter((text) => !/new music track/.test(text));
+const bit = (f, b) => ((Number(f.player.getAttribute(BITS)) | 0) >>> b) & 1;
+async function click(f, id, x, y, ticks = 12) {
+  await h.dispatch(f, { type: "object_option", id, x, y, clickType: 1 });
+  for (let i = 0; i < ticks; i++) {
+    h.tick(f);
+    f.player.getCombat().getHitQueue().process(core.World.processCycle);
+  }
+}
+
+test("the Well of Voyage: the journey box and the landing in the cave (t1029-t1031)", async (t) => {
+  const f = actor(t, [2009, 4713, 1], { stage: 2 });
+  await h.dispatch(f, { type: "object_option", id: 4004, x: 2008, y: 4711, clickType: 1 });
+  for (let i = 0; i < 6 && !h.shown(f); i++) h.tick(f);
+  assert.equal(h.shown(f)?.text, "You journey through the Well of Voyage.");
+  h.ticks(f, 5);
+  assert.deepEqual(tile(f), [2343, 9622, 0]);
+  assert.equal(bit(f, 1), 1, "regicide_down_well");
+});
+
+test("the cave exit: out to Isafdar at (2312,3216) behind the fade, and Idris comes (t1048-t1089)", async (t) => {
+  const f = actor(t, [2313, 9623, 0], { stage: 2, bits: 1 << 1 });
+  await h.dispatch(f, { type: "object_option", id: 4007, x: 2312, y: 9623, clickType: 1 });
+  for (let i = 0; i < 8 && !h.shown(f); i++) h.tick(f);
+  assert.equal(h.shown(f)?.text, "You exit the cave...");
+  for (let i = 0; i < 20 && tile(f)[1] !== 3216; i++) h.tick(f);
+  assert.deepEqual(tile(f), [2312, 3216, 0]);
+  for (let i = 0; i < 15 && h.shown(f)?.text !== "Halt human! What are you doing here?"; i++) {
+    if (h.shown(f) && h.shown(f).npcId == null) await h.continueLine(f); else h.tick(f);
+  }
+  assert.equal(h.shown(f)?.text, "Halt human! What are you doing here?");
+});
+
+test("the dense forest: a 3-tile squeeze at stage 8, refused before and below 56 Agility (t1676-t1684)", async (t) => {
+  const early = actor(t, [2240, 3149, 0], { stage: 7 });
+  await click(early, 3939, 2238, 3148);
+  assert.deepEqual(tile(early).slice(0, 2), [2240, 3149], "not before the tracker's tip");
+  const weak = actor(t, [2240, 3149, 0], { agility: 50 });
+  await click(weak, 3939, 2238, 3148);
+  assert.deepEqual(tile(weak).slice(0, 2), [2240, 3149]);
+  const f = actor(t, [2240, 3149, 0]);
+  await click(f, 3939, 2238, 3148);
+  assert.deepEqual(tile(f), [2237, 3149, 0], "t1684");
+  assert.ok(f.animations.some((a) => a.id === 1237), "regicide_tightfit");
+});
+
+test("through the last forest into Tyras's camp: stage 10 (t1877)", async (t) => {
+  const f = actor(t, [2188, 3165, 0], { stage: 9 });
+  await click(f, 3999, 2187, 3163);
+  assert.deepEqual(tile(f), [2188, 3162, 0]);
+  assert.equal(h.stage(f), 10);
+});
+
+test("leaves: a clean jump across, or a fall into the spike pit (t1152-t1157, t552)", async (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const f = actor(t, [2267, 3205, 0]);
+  await click(f, 3923, 2268, 3204);
+  assert.ok(texts(f).includes("You safely jump across."), texts(f).join(" | "));
+  assert.deepEqual(tile(f), [2267, 3201, 0]);
+  t.mock.restoreAll();
+  t.mock.method(Math, "random", () => 0.999);
+  const fall = actor(t, [2267, 3205, 0]);
+  await click(fall, 3923, 2268, 3204, 16);
+  assert.ok(texts(fall).includes("You fall through and onto some spikes."), texts(fall).join(" | "));
+  assert.deepEqual(tile(fall), [2314, 9657, 0], "the pit");
+  assert.ok(fall.player.getHitpoints() < 40);
+});
+
+test("sticks: passed with the message, or sprung (t1178-t1184)", async (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const f = actor(t, [2235, 3182, 0]);
+  await click(f, 3922, 2235, 3181);
+  assert.ok(texts(f).includes("You manage to skillfully pass the trap."), texts(f).join(" | "));
+  t.mock.restoreAll();
+  t.mock.method(Math, "random", () => 0.999);
+  const sprung = actor(t, [2235, 3182, 0]);
+  await click(sprung, 3922, 2235, 3181);
+  assert.equal((Number(sprung.player.getAttribute(BITS)) >>> 12) & 7, 1, "regicide_spring_count");
+  assert.ok(sprung.player.getHitpoints() < 40);
+});
+
+test("the log balance crosses at 45 Agility and refuses below (Wiki)", async (t) => {
+  const f = actor(t, [2202, 3237, 0]);
+  await click(f, 3931, 2201, 3237, 12);
+  assert.equal(tile(f)[0], 2196);
+  const weak = actor(t, [2202, 3237, 0], { agility: 40 });
+  await click(weak, 3931, 2201, 3237);
+  assert.ok(texts(weak).includes("You need an Agility level of 45 to cross this log balance."));
+});
+
+test("the forest guard appears after the first squeeze, shouts and fights; his death is stage 9 (t1691-t1795)", async (t) => {
+  const f = actor(t, [2234, 3149, 0]);
+  await click(f, 3937, 2232, 3148, 10);
+  assert.equal(bit(f, 2), 1, "regicide_seen_guard");
+  const guard = Array.from(core.World.getNpcs()).find((npc) => npc && npc.getId() === 639 && npc.getOwner?.() === f.player);
+  assert.ok(guard, "the old camp guard, owner-spawned");
+  h.PM.emitNpcDeath({ npc: guard, killer: f.player });
+  assert.equal(h.stage(f), 9);
+});
+
+test("Isafdar's trees answer Chop down with nothing (t1136-t1143)", async (t) => {
+  const f = actor(t, [2267, 3207, 0]);
+  f.player.getInventory().add(new core.Item(1351, 1), false);
+  await click(f, 3879, 2266, 3206, 4);
+  assert.deepEqual(texts(f), []);
+  assert.deepEqual(f.animations, []);
+});

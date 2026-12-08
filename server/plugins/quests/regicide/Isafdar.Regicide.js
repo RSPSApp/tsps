@@ -71,6 +71,8 @@ const LOG_BALANCES = Object.freeze({
 });
 const ARANDAR_GATES = new Set([3944, 3945]);
 const IDRIS_DELAY = 5;
+/** regicide_tree_large, _large2, _large3, _small. */
+const ISAFDAR_TREES = new Set([3879, 3881, 3882, 3883]);
 const ELVES_LEAVE_TICKS = 9;
 const GUARD_DELAY = 4;
 
@@ -553,6 +555,9 @@ function register(api, common, talk) {
     const { player, objectId } = event;
     if (!player || !event.location || ObstacleRunner.isBusy?.(player)) return;
     const option = String(event.option ?? event.definition?.getActions?.()?.[event.clickType - 1] ?? "").toLowerCase();
+    // Isafdar's trees (regicide_tree_*): Chop down answers nothing at all (t1136-t1143, t1392, t4221; no axe
+    // message either). Ours: the same with an axe, which the capture did not hold.
+    if (ISAFDAR_TREES.has(objectId) && option === "chop down") { event.handled = true; return; }
     if (objectId === LOC.WELL) {
       if (stage(player) < STAGE.STARTED) return;
       event.handled = true;

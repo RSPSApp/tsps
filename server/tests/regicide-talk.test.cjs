@@ -7,11 +7,12 @@ const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 const BITS = "quest.regicide.varp329";
-const AT = { lathas: [2579, 3292, 1], road: [2600, 3297, 0], iorwerth: [2205, 3252, 0], tracker: [2242, 3150, 0],
+const AT = { koftik: [2012, 4713, 1], chemist: [2934, 3207, 0], hining: [2186, 3150, 0], tent: [2186, 3146, 0],
+  lathas: [2579, 3292, 1], road: [2600, 3297, 0], iorwerth: [2205, 3252, 0], tracker: [2242, 3150, 0],
   catapult: [2183, 3188, 0], swamp: [2262, 3128, 0] };
-const NPC = { LATHAS: 9228, MESSENGER: 3439, IORWERTH: 638, TRACKER: 889, LAZY_GUARD: 1114, ARIANWYN: 3432 };
+const NPC = { KOFTIK: 3413, CHEMIST: 1146, HINING: 3437, LATHAS: 9228, MESSENGER: 3439, IORWERTH: 638, TRACKER: 889, LAZY_GUARD: 1114, ARIANWYN: 3432 };
 const ITEM = { KINGS_MESSAGE: 3206, IORWERTHS_MESSAGE: 3207, PENDANT: 3208, BOOK: 3230, RABBIT: 3228, FUSED: 3219,
-  TINDERBOX: 590, COINS: 995 };
+  TINDERBOX: 590, COINS: 995, STEW: 2003, BREAD: 2309 };
 let core;
 
 before(async () => {
@@ -234,4 +235,48 @@ test("Lathas takes the message and the quest completes: 3 QP, 13,750 Agility XP,
   const scroll = f.calls.filter((c) => c.name === "sendString" && (c.args[1] >>> 16) === 153).map((c) => c.args[0]).filter(Boolean);
   for (const line of ["3 Quest Points", "Access to Tirannwn", "13,750 Agility XP", "15,000 Coins"]) assert.ok(scroll.includes(line), line);
   assert.ok(scroll.indexOf("Access to Tirannwn") < scroll.indexOf("13,750 Agility XP"), "live's order");
+});
+
+test("Koftik in Iban's temple offers food once: a stew and two bread (t984-t1019)", async (t) => {
+  const f = actor(t, "koftik", { stage: 2, spawn: NPC.KOFTIK });
+  await h.talk(f, f.npc);
+  assert.equal(h.shown(f).text, "Hello Koftik.");
+  await finish(f, ["Yes please."]);
+  assert.equal(count(f, ITEM.STEW), 1);
+  assert.equal(count(f, ITEM.BREAD), 2);
+  assert.equal(bit(f, 0), 1, "regicide_koftik_food");
+  await h.talk(f, f.npc);
+  await finish(f);
+  assert.ok(!f.said.slice(-6).some((line) => line.text === "Hello there. I have some food here if you need some."), "not offered twice");
+  assert.equal(count(f, ITEM.STEW), 1);
+});
+
+test("the Chemist explains the still once asked about the quest (t2562-t2590)", async (t) => {
+  const f = actor(t, "chemist", { stage: 11, spawn: NPC.CHEMIST });
+  await h.talk(f, f.npc);
+  assert.deepEqual(h.shown(f), { who: "menu", text: "Lamps.|Your quest.|Impling jars.", title: "What do you want to talk about?" });
+  await finish(f, ["Your quest."]);
+  assert.ok(f.said.some((line) => line.text === "I see, thanks for the information."));
+  assert.equal(bit(f, 5), 1, "regicide_chemist_chat");
+});
+
+test("General Hining and the tent door as the capture words them (t1912-t1976)", async (t) => {
+  const f = actor(t, "hining", { stage: 10, spawn: NPC.HINING });
+  await h.talk(f, f.npc);
+  assert.match(h.shown(f).text, /^Yes, is there anything I can help with\? I'm in charge of/);
+  await finish(f);
+  const door = actor(t, "tent", { stage: 10 });
+  await h.dispatch(door, { type: "object_option", id: 3980, x: 2186, y: 3144, clickType: 1 });
+  for (let i = 0; i < 8 && !h.shown(door); i++) h.tick(door);
+  assert.match(h.shown(door)?.text ?? "", /^You cannot pass!/);
+});
+
+test("No. to Lathas leaves the quest unstarted (Wiki: Transcript:Regicide)", async (t) => {
+  const f = actor(t, "lathas", { stage: 1, spawn: NPC.LATHAS });
+  await h.talk(f, f.npc);
+  await until(f, "With their help", ["I assume you have a plan?"]);
+  await h.continueLine(f);
+  await h.choose(f, "No.");
+  await finish(f);
+  assert.equal(h.stage(f), 1);
 });

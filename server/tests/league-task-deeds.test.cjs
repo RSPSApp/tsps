@@ -5331,6 +5331,57 @@ test("deed: the Revenant Caves' Emblem Trader buys an ancient medallion for coin
   assert.ok(done(f, "trade-with-the-emblem-trader"), `${f.messages}`);
 });
 
+for (const sessions of [1, 2, 3]) {
+  for (const offered of [24999, 25000]) {
+    test(`Atlas post-quest Talk-to retraining: ${sessions} earlier sessions and ${offered} coins`, async t => {
+      const f = pactsCharacter(t, [3029, 3464, 0], [1, 3]);
+      f.player.setAttribute("league:type", 4);
+      const quest = require("../plugins/quests/QuestRuntime").questNamed("Below Ice Mountain");
+      quest.setStage(f.player, quest.completionValue);
+      f.player.setAttribute("quest.below_ice_mountain.atlas-sessions", sessions);
+      const inventory = f.player.getInventory();
+      inventory.add(new core.Item(core.ItemIdentifiers.COINS, offered), false);
+      await ticks(f, 1);
+      f.player.getPacketSender().sendInterfaceRemoval();
+      const { npc, clickType } = npcBeside(t, f, "Atlas", "talk-to");
+      await send(f, { type: "npc_option", index: npc.getIndex(), clickType }, 3);
+      const manager = f.player.getDialogueManager();
+      const lines = [];
+      const pending = () => core.MultiChatboxPrompt.getPending(f.player);
+      const resume = async choice => {
+        const group = f.player.getPacketSender().getChatboxGroupId();
+        const widgetId = choice == null ? (group << 16) | ([231, 217].includes(group) ? 5 : 0) : core.OptionDialogue.OPTIONS_WIDGET_ID;
+        await send(f, { type: "dialogue_continue", widgetId, childIndex: choice ?? -1 }, 0);
+      };
+      for (let i = 0; i < 30 && manager.isActive() && !pending(); i++) {
+        lines.push(manager.getCurrent()?.getText?.());
+        await resume();
+      }
+      const options = pending()?.options ?? [];
+      assert.ok(options.includes("Yes"), `Atlas offers the paid workout: ${lines}`);
+      assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), offered, "the offer does not take payment");
+      await resume(options.indexOf("Yes") + 1);
+      for (let i = 0; i < 30 && manager.isActive() && !f.player.getAttribute("below-ice-mountain:training"); i++) {
+        lines.push(manager.getCurrent()?.getText?.());
+        await resume();
+      }
+      if (offered < 25000) {
+        assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), offered);
+        assert.ok(!f.player.getAttribute("below-ice-mountain:training"));
+        assert.ok(!done(f, "pay-atlas-to-re-train-you"));
+        assert.ok(lines.some(line => /don't have enough money/.test(line)), String(lines));
+      } else {
+        assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 0, "the real paid-training action takes exactly 25,000");
+        assert.ok(done(f, "pay-atlas-to-re-train-you"), String(f.messages));
+        assert.equal(f.player.getAttribute("below-ice-mountain:training"), 1);
+        assert.equal(f.player.getPrivateArea()?.getName(), "Barbarian Workout");
+        assert.equal(f.player.getAttribute("quest.below_ice_mountain.atlas-sessions"), sessions, "session count increments only after completing the workout");
+      }
+      assert.ok(!lines.some(line => /uncover ancient ruins/.test(line)), "Atlas never jumps to Willow's quest offer");
+    });
+  }
+}
+
 
 // Raging Echoes recorded kills: real PendingHit resolution and the NPC's native death task.
 function ragingKill(t, f, npcId, afterImpact = () => {}) {

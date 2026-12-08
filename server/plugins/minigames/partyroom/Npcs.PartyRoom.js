@@ -8,10 +8,10 @@
  *
  * The words are the generated transcript in data/definitions/npc-dialogues.json; this file only
  * owns the steps the Wiki leaves to the game: the coin condition, the beer hand-out and the two
- * dance scenes. The scene uses the cache's own emote animations (`emote_dance`, `emote_cheer`,
- * `emote_bow`) for the NPC as well as the player, timed by each sequence's length. A live capture
- * of either scene has not been checked, so the shared emotes are inferred from the transcript's
- * "dances and cheers, then ends in a bow".
+ * dance scenes. The dances are one sequence, the cache's `partyroom_dance` (784, loops, 37 ticks),
+ * as live OSRS sends it in the reporter's captures megan_dancing and party_pete_dancing: Megan and
+ * the player both get it on the tick after "Dance with me Megan!", Pete alone gets it as the
+ * chatbox closes. No sound is sent.
  */
 const Store = require("./Store.PartyRoom");
 
@@ -23,6 +23,7 @@ const FREE_VALUE = 50000;
 const MEMBERS_VALUE = 76000;
 
 let core = null;
+let danceId = null;
 
 /** The receive steps, by step id, with the transcript page that owns them. */
 const BEER_RECEIVES = new Map([
@@ -47,9 +48,8 @@ const DANCES = new Map([
   ["GFvvhz", { page: "Party Pete", together: false }],
 ]);
 
-let emotes = null;
-
 const page = (event, wanted) => (event.pages ?? []).some((entry) => entry.page === wanted);
+
 
 /** The free slot exactly two coins leave behind is enough for the beer. */
 function canTakeBeer(inventory, coins) {
@@ -119,55 +119,26 @@ function beerMessage(event) {
   if (coins >= BEER_PRICE && !canTakeBeer(inventory, coins)) refuse(event, FULL_INVENTORY);
 }
 
-/** A named emote sequence's id and length in game ticks, from the cache. */
-function sequence(name) {
-  const id = core.CacheDefinitions.getSeqId(name);
-  if (id == null) throw new Error(`PartyRoom: the cache has no animation named ${name}`);
-  const lengths = core.CacheDefinitions.getSeq(id)?.frameLengths ?? [];
-  const cycles = lengths.reduce((sum, length) => sum + length, 0);
-  return { id, ticks: Math.max(1, Math.ceil(cycles / 30)) };
+/** The dance capture's sequence, resolved from the cache by its gameval name. */
+function danceSequence() {
+  const id = core.CacheDefinitions.getSeqId("partyroom_dance");
+  if (id == null) throw new Error("PartyRoom: the cache has no animation named partyroom_dance");
+  return id;
 }
 
-/** The three emotes, resolved once: dance, then cheer, then bow. */
-function emoteScene() {
-  emotes ??= { dance: sequence("emote_dance"), cheer: sequence("emote_cheer"), bow: sequence("emote_bow") };
-  return emotes;
-}
-
-/** The dance, cheer and bow, with the player taking part when `withPlayer` (Megan's scene). */
-function playEmotes(player, npc, withPlayer, resume) {
-  const { dance, cheer, bow } = emoteScene();
-  const steps = [
-    { at: 0, animation: dance },
-    { at: dance.ticks, animation: cheer },
-    { at: dance.ticks + cheer.ticks, animation: bow },
-  ];
-  const play = ({ animation }) => {
-    if (!player.isRegistered()) return;
-    if (withPlayer) player.performAnimation(new core.Animation(animation.id));
-    if (npc?.isRegistered?.()) npc.performAnimation(new core.Animation(animation.id));
-  };
-  play(steps[0]);
-  for (const step of steps.slice(1)) {
-    core.TaskManager.submit(new core.CountdownTask(player, step.at, () => play(step)));
-  }
-  core.TaskManager.submit(new core.CountdownTask(player, dance.ticks + cheer.ticks + bow.ticks, () => {
-    if (player.isRegistered()) resume();
-  }));
-}
-
-/** An action step's dance: the chatbox closes, the NPC dances (with the player for Megan), then it ends. */
+/** The action's dance: both dance for Megan, Pete alone for his, and the chatbox closes in the same tick. */
 function dance(event) {
   const wanted = DANCES.get(event.stepId);
   if (!wanted || !page(event, wanted.page) || !event.npc) return;
   event.handled = true;
-  event.wait = (resume) => playEmotes(event.player, event.npc, wanted.together, resume);
+  if (wanted.together) event.player.performAnimation(new core.Animation(danceId));
+  if (event.npc.isRegistered?.()) event.npc.performAnimation(new core.Animation(danceId));
 }
 
 function attach(pluginApi) {
   core = pluginApi.core;
-  // Resolve the emotes now, so a cache without them stops this plugin loading instead of a silent no-op.
-  emoteScene();
+  // Resolve the dance now, so a cache without it stops this plugin loading instead of a silent no-op.
+  danceId = danceSequence();
   pluginApi.onNpcDialogueCondition(answerCondition);
   pluginApi.onCustomEvent("npc-dialogue:action", beerMessage);
   pluginApi.onCustomEvent("npc-dialogue:action", buyBeer);

@@ -1059,12 +1059,8 @@ test('a refused Open leaves the chest shut: no animation, sound or swap', async 
 
 // ---------------------------------------------------------------- the room's people and stairs
 
-/** An emote's id and length in ticks, as the cache plays it. */
-function emote(name) {
-  const id = core.CacheDefinitions.getSeqId(name);
-  const lengths = core.CacheDefinitions.getSeq(id)?.frameLengths ?? [];
-  return { id, ticks: Math.max(1, Math.ceil(lengths.reduce((sum, length) => sum + length, 0) / 30)) };
-}
+/** `partyroom_dance`: the one sequence the live Megan/Party Pete captures send (cache 784). */
+const PARTY_DANCE = 784;
 
 test('Megan sells a beer for 2 coins through her generated transcript', async () => {
   present();
@@ -1157,27 +1153,19 @@ test('Lucy sells a beer for 2 coins through her generated transcript', async () 
   }
 });
 
-test('Megan dances with the player, then both cheer and bow', async () => {
+test('Megan and the player both dance on the captured partyroom_dance tick', async () => {
   present();
+  assert.equal(core.CacheDefinitions.getSeqId('partyroom_dance'), PARTY_DANCE, 'the cache names the captured sequence');
   const megan = spawnNpc(core.NpcIdentifiers.MEGAN, 3043, 3373, 1);
   try {
     const player = newPlayer('megandance', new core.Location(3043, 3374, 1));
-    const dance = emote('emote_dance');
-    const cheer = emote('emote_cheer');
-    const bow = emote('emote_bow');
     await talkTo(player, megan);
     await choose(player, 'Can you dance, Megan?');
     for (let i = 0; i < 4; i++) await advance(player);
-    assert.equal(player.getAnimation().getId(), dance.id, 'the player dances');
-    assert.equal(megan.getAnimation().getId(), dance.id, 'Megan dances too');
-    ticks(dance.ticks);
-    assert.equal(player.getAnimation().getId(), cheer.id, 'then the player cheers');
-    assert.equal(megan.getAnimation().getId(), cheer.id, 'and Megan cheers');
-    ticks(cheer.ticks);
-    assert.equal(player.getAnimation().getId(), bow.id, 'then the player bows');
-    assert.equal(megan.getAnimation().getId(), bow.id, 'and Megan bows');
-    ticks(bow.ticks);
-    assert.equal(player.getDialogueManager().isActive(), false, 'the scene ends the conversation');
+    assert.equal(player.getAnimation().getId(), PARTY_DANCE, 'the player dances');
+    assert.equal(megan.getAnimation().getId(), PARTY_DANCE, 'Megan dances on the same tick');
+    assert.equal(player.getDialogueManager().isActive(), false, 'the chatbox closes on that tick');
+    assert.ok(player.getPacketSender().getChatboxGroupId() < 0, 'no chatbox is left open');
     await talkTo(player, megan);
     const again = await menuOf(player);
     assert.ok(again?.options.includes('Can you dance, Megan?'), 'the option is there on a second talk');
@@ -1186,25 +1174,19 @@ test('Megan dances with the player, then both cheer and bow', async () => {
   }
 });
 
-test('Party Pete dances, cheers and bows for "I wanna party!"', async () => {
+test('Party Pete alone dances on the captured partyroom_dance tick', async () => {
   present();
+  assert.equal(core.CacheDefinitions.getSeqId('partyroom_dance'), PARTY_DANCE, 'the cache names the captured sequence');
   const pete = spawnNpc(core.NpcIdentifiers.PARTY_PETE, 3052, 3373);
   try {
     const player = newPlayer('petedance', new core.Location(3052, 3374, 0));
-    const dance = emote('emote_dance');
-    const cheer = emote('emote_cheer');
-    const bow = emote('emote_bow');
     await talkTo(player, pete);
     await choose(player, 'I wanna party!');
     for (let i = 0; i < 3; i++) await advance(player);
-    assert.equal(pete.getAnimation().getId(), dance.id, 'Pete dances');
-    assert.notEqual(player.getAnimation()?.getId(), dance.id, 'the player does not join in');
-    ticks(dance.ticks);
-    assert.equal(pete.getAnimation().getId(), cheer.id, 'then Pete cheers');
-    ticks(cheer.ticks);
-    assert.equal(pete.getAnimation().getId(), bow.id, 'and Pete bows');
-    ticks(bow.ticks);
-    assert.equal(player.getDialogueManager().isActive(), false, 'the scene ends the conversation');
+    assert.equal(pete.getAnimation().getId(), PARTY_DANCE, 'Pete dances');
+    assert.notEqual(player.getAnimation()?.getId(), PARTY_DANCE, 'the player does not join in');
+    assert.equal(player.getDialogueManager().isActive(), false, 'the chatbox closes on the same tick');
+    assert.ok(player.getPacketSender().getChatboxGroupId() < 0, 'no chatbox is left open');
   } finally {
     removeNpc(pete);
   }

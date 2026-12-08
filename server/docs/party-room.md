@@ -26,10 +26,11 @@ Halls in `plugins/interface/partychest/`.
   generated Knight (Falador Party Room) transcript. The matching cache names the knight's idle animation `partyroom_dance`.
 - **Bar:** Megan and Lucy play their generated transcripts (`npc-dialogues.json`): one beer for 2 coins, taken and handed
   over only when the coins are there and the beer fits. Megan's "Can you dance, Megan?" and Party Pete's "I wanna party!"
-  play `emote_dance`, `emote_cheer` and `emote_bow` (the cache's own sequences, each for its own length) on the NPC, and
-  on the player too for Megan. The city barmaids (Emily, Kaylee, Tina) answer "If there are high value items in the party
-  room chest:" from the chest's Grand Exchange value (50,000 free / 76,000 members), so their party-room line is only
-  offered while there is a party in the chest.
+  play the cache's single `partyroom_dance` sequence (784, loops, 37 ticks), as live OSRS sends it in the captures
+  `megan_dancing` and `party_pete_dancing` (8 December 2026): Megan and the player both get it on the tick after "Dance
+  with me Megan!", Pete alone gets it as the chatbox closes, and neither sends a sound. The city barmaids (Emily, Kaylee,
+  Tina) answer "If there are high value items in the party room chest:" from the chest's Grand Exchange value (50,000
+  free / 76,000 members), so their party-room line is only offered while there is a party in the chest.
 - **Stairs:** Climb-down on either spiral staircase at the room's south wall (24248, 24249) walks the player into the Old
   School Museum's upper gallery (3014,9951 or 3065,9951), and Leave on the museum's old passageway (31892) walks them
   back beside the same staircase (3038,3382 or 3053,3382). See `Npcs.PartyRoom.js` and `Stairs.PartyRoom.js`.
@@ -45,11 +46,9 @@ Halls in `plugins/interface/partychest/`.
 ## Not done / ours
 
 - Party Pete removing cheap items, and the NPCs shouting that a party is on.
-- The two dance scenes' NPC animations are the human emote sequences inferred from the transcript's "dances and cheers,
-  then ends in a bow"; no live capture of either scene was checked. Their timing is each sequence's own cache length
-  (`yarn dump:seq`: dance 7 ticks, cheer 4, bow 3). The stairs' landing pairs come from the Shortest Path plugin's
-  live-game transport table (`plugins/agent/data/transports.json`), not from an rsprox capture; the map cannot derive
-  them because the museum is a separate map area.
+- The stairs' landing pairs come from the Shortest Path plugin's live-game transport table
+  (`plugins/agent/data/transports.json`), not from an rsprox capture; the map cannot derive them because the museum is a
+  separate map area.
 - The six knight positions and four-tick song cadence follow the Near-Reality reference, not a live OSRS capture; the
   existing map control finds blocked tiles there but does not establish the tabletop or exact retail positions. Pete's
   final line is played when he is nearby. No client rendering or live timing was verified.
@@ -62,8 +61,10 @@ Halls in `plugins/interface/partychest/`.
 - The record of a deposit is keyed by the lower-cased username; a rename between a crash and the next login would miss it.
 - Evidence: the cache (gameval names for the locs and animations), RSProx 4001, 349, 3237 (open chest at
   3054,3376,0; Pete walking) and 101126 (rev 227, a Leagues ironman's own drop: chest, lever, prompts, 148 balloons
-  over 68 ticks until the player left, one burst). Captured once only; the drop's total and pace after tick 68 are not
-  shown.
+  over 68 ticks until the player left, one burst), and the live captures `megan_dancing` (tick 45 the player asks, tick
+  46 both get `partyroom_dance` and the chatbox closes) and `party_pete_dancing` (tick 21 the player asks, tick 22 Pete
+  gets `partyroom_dance` and the chatbox closes). The drop capture is one run only; the drop's total and pace after tick
+  68 are not shown.
 
 ## How a deposit stays safe
 

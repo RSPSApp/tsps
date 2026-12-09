@@ -23,6 +23,7 @@
 //   plan-save   plan                               add or replace a plan
 //   plan-delete id                                 delete a plan (stops it first)
 //   plan-deploy id, location?                      deploy a plan; rows without a location use this one
+//   play-many   players, script, params            one script on several online players (bots or real)
 //   plan-stop   id                                 log a plan's bots out
 //
 // A takeover: a run started on a bot from outside its script (the MCP's execute_code and
@@ -195,7 +196,9 @@ const actions = {
   "plan-deploy": ({ id, location, source = "plan" }) => Plans.deploy(id, {
     location, source,
     deploy: (args) => deploy(args),
+    play: (args) => play(args),
   }),
+  "play-many": playMany,
   "plan-stop": (args) => stopPlan(args),
 };
 
@@ -213,6 +216,22 @@ function play({ username, script, params = {}, origin = "control" }) {
   if (event.error) throw new Error(event.error);
   if (!event.execution) throw new Error("The PlayerSdk plugin is not loaded");
   return { username: name, bot: false, script: { id: script, params: event.execution.params ?? params }, run: event.execution.summary?.() ?? null };
+}
+
+/** One script on several online players: each result, and the ones that could not take it. */
+function playMany({ players, script, params = {}, origin = "control" }) {
+  if (!Array.isArray(players) || !players.length) throw new Error("Name the players");
+  if (players.length > 100) throw new Error("At most 100 players at once");
+  const played = [];
+  const problems = [];
+  for (const username of new Set(players.map((name) => String(name).trim()).filter(Boolean))) {
+    try {
+      played.push(play({ username, script, params, origin }));
+    } catch (error) {
+      problems.push(`${username}: ${error.message}`);
+    }
+  }
+  return { script, played: played.map((entry) => entry.username), problems };
 }
 
 function unplay(username) {
@@ -240,7 +259,7 @@ function isScriptBot(name) {
 }
 
 function stopPlan({ id }) {
-  return Plans.stop(id, { removeBot: (name) => Host.remove(name) });
+  return Plans.stop(id, { removeBot: (name) => Host.remove(name), unplay: (name) => unplay(name) });
 }
 
 /** The scripts there are, for checking a plan before it is saved. */

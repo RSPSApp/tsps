@@ -180,6 +180,13 @@ module.exports = function registerSdkTools(ctx, { emit }) {
   );
 
   tool(
+    "run_script_on_players",
+    "Run one bot script, with the same parameters, on several online players at once (ScriptBots bots get it as their script, anyone else runs it through the player SDK). This is what a deployment plan row with `players` does; the difference is that you can intervene afterwards (execute_code, set_bot_params, stop_execution). Reports which players took it and which did not.",
+    { players: z.array(z.string()).min(1).max(100), script: z.string().min(1), params: z.record(z.any()).default({}) },
+    async ({ players, script, params }) => control("play-many", { players, script, params, origin: "mcp" }),
+  );
+
+  tool(
     "list_bot_plans",
     "ScriptBots deployment plans: named sets of bot deployments (script, count, params, location) that start and stop together (living-world logs sixty Living World accounts in). Each with its rows, where it comes from (default, plugin, saved, edited) and what it has deployed now.",
     {},
@@ -188,7 +195,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "bot_plan",
-    "Deploy, stop, save or delete a ScriptBots deployment plan. deploy: rows without a location log in at `location`. stop: logs the plan's bots out. save: `plan` is { id, name, description?, rows: [{ script, count, params?, location?: { x, y, z } }] } with 1-12 rows; it adds or replaces the plan.",
+    "Deploy, stop, save or delete a ScriptBots deployment plan. deploy: rows without a location log in at `location`. stop: logs the plan's bots out. save: `plan` is { id, name, description?, rows: [{ script, count, params?, location?: { x, y, z } } or { script, players: [names], params? } to run a script on players already online] } with 1-12 rows; it adds or replaces the plan.",
     {
       op: z.enum(["deploy", "stop", "save", "delete"]),
       id: z.string().optional().describe("The plan id (deploy, stop, delete)"),

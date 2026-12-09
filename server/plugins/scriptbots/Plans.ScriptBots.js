@@ -2,7 +2,11 @@
 
 // Deployment plans: named sets of ScriptBots deployments started and stopped together. A plan is
 //
-//   { id, name, description?, rows: [{ script, count, params?, location?, setup?, prefix? }] }
+//   { id, name, description?, rows: [{ script, count, params?, location?, setup?, prefix? }
+//                                   | { script, players: [names], params? }] }
+//
+// A row with `players` runs the script on players already online (real ones too) through the
+// same `play` the agent MCP's run_script_on_players uses; a row with `count` logs new bots in.
 //
 // with 1-12 rows. A script row without a location logs its bots in where the plan is deployed
 // (the admin's tile in game). Plans come from three places, later ones winning on the same id:
@@ -81,6 +85,11 @@ function normalize(given, known = {}) {
       const script = String(row?.script ?? "");
       if (!script) fail(`${where}: name a script`);
       if (known.scripts && !known.scripts.has(script)) fail(`${where}: no script '${script}'`);
+      if (row.players !== undefined) {
+        const players = Array.isArray(row.players) ? row.players.map((name) => String(name).trim()).filter(Boolean) : fail(`${where}: players must be a list of names`);
+        if (!players.length || players.length > MAX_COUNT) fail(`${where}: players must name 1-${MAX_COUNT} players`);
+        return { script, count: players.length, params: { ...params }, players: [...new Set(players)] };
+      }
       const count = Number(row.count ?? 1);
       if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) fail(`${where}: count must be 1-${MAX_COUNT}`);
       const out = { script, count, params: { ...params } };
@@ -129,7 +138,7 @@ function list() {
   for (const id of state.removed) if (!state.saved.has(id)) all.delete(id);
   return [...all.values()].map((plan) => {
     const deployed = state.deployed.get(plan.id);
-    return { ...plan, deployed: deployed ? { bots: [...deployed.bots] } : null };
+    return { ...plan, deployed: deployed ? { bots: [...deployed.bots], players: [...deployed.players] } : null };
   });
 }
 
@@ -172,13 +181,24 @@ function registerPluginPlan(given) {
  * Deploys a plan through `deploy(args)`. Rows without a location use `location`. A row that could
  * not log its bots in is reported, not fatal.
  */
-function deploy(id, { location, deploy: deployBots, source = "plan" }) {
+function deploy(id, { location, deploy: deployBots, play, source = "plan" }) {
   const plan = get(id);
   if (state.deployed.has(plan.id)) fail(`Plan ${plan.name} is already deployed; stop it first`);
-  const record = { bots: [], at: location ?? null };
+  const record = { bots: [], players: [], at: location ?? null };
   const problems = [];
   for (const [index, row] of plan.rows.entries()) {
     try {
+      if (row.players) {
+        for (const username of row.players) {
+          try {
+            play({ username, script: row.script, params: row.params, origin: `${source}:${plan.id}` });
+            record.players.push(username);
+          } catch (error) {
+            problems.push(`row ${index + 1}: ${username}: ${error.message}`);
+          }
+        }
+        continue;
+      }
       const at = row.location ?? location;
       if (!at) fail(`row ${index + 1} has no location: deploy the plan from a place`);
       const { spawned } = deployBots({ script: row.script, count: row.count, params: row.params, location: at, setup: row.setup, prefix: row.prefix ?? "Bot", source: `${source}:${plan.id}` });
@@ -187,12 +207,12 @@ function deploy(id, { location, deploy: deployBots, source = "plan" }) {
       problems.push(`row ${index + 1}: ${error.message}`);
     }
   }
-  if (record.bots.length) state.deployed.set(plan.id, record);
-  return { plan: plan.id, name: plan.name, bots: record.bots, problems };
+  if (record.bots.length || record.players.length) state.deployed.set(plan.id, record);
+  return { plan: plan.id, name: plan.name, bots: record.bots, players: record.players, problems };
 }
 
 /** Stops a deployed plan: its bots log out (`removeBot(name)`). */
-function stop(id, { removeBot }) {
+function stop(id, { removeBot, unplay }) {
   const key = String(id ?? "").toLowerCase();
   const record = state.deployed.get(key);
   if (!record) fail(`Plan '${id}' is not deployed`);
@@ -206,7 +226,16 @@ function stop(id, { removeBot }) {
       // logged out already
     }
   }
-  return { plan: key, removed };
+  const stopped = [];
+  for (const name of record.players) {
+    try {
+      unplay(name);
+      stopped.push(name);
+    } catch {
+      // gone already
+    }
+  }
+  return { plan: key, removed, stopped };
 }
 
 /** A bot logged out some other way: it is no longer part of its plan. */

@@ -478,6 +478,66 @@ test("the basement prison gates open for two ticks and walk the player through",
   assert.ok(until(() => locsAt(3105, 9760, 0).some((loc) => loc.id === 139)), "the gate is back");
 });
 
+test("a gate opens on the tick the player reaches it, not a fixed offset from the click", () => {
+  const cases = [
+    { id: 144, adjacent: [3108, 9757], gate: [3108, 9758], far: [3108, 9756], rotation: 0 },
+    { id: 139, adjacent: [3106, 9760], gate: [3105, 9760], far: [3107, 9760], rotation: 1 },
+  ];
+  for (const c of cases) {
+    // Adjacent click: the handler runs on the click; the player steps onto the gate on the next
+    // tick and 1553 replaces it on that same step (capture t82/t92).
+    const a = actor(c.adjacent[0], c.adjacent[1], 0);
+    a.player.setAttribute("ernest-the-chicken.levers", 3);
+    click(a.player, c.id, c.gate[0], c.gate[1]);
+    assert.deepEqual(a.sounds, [[71, 1, 15]], `${c.id}: iron_door_open on the click`);
+    assert.ok(!hasLoc(c.gate[0], c.gate[1], 0, 1553), `${c.id}: not open before the step`);
+    tick(1);
+    assert.deepEqual(at(a.player), [c.gate[0], c.gate[1], 0], `${c.id}: stepped onto the gate`);
+    assert.ok(hasLoc(c.gate[0], c.gate[1], 0, 1553, c.rotation, 0),
+      `${c.id}: 1553 opens on the step tick, rotation ${c.rotation}`);
+    assert.deepEqual(a.varbits.filter(([id]) => id === BUSY_VARBIT).map(([, value]) => value), [1],
+      `${c.id}: BUSY opens with the swap`);
+    tick(1);
+    assert.deepEqual(a.varbits.filter(([id]) => id === BUSY_VARBIT).map(([, value]) => value), [1, 0],
+      `${c.id}: BUSY clears a tick later`);
+    tick(1);
+    assert.ok(hasLoc(c.gate[0], c.gate[1], 0, c.id), `${c.id}: gate back two ticks after opening`);
+    tick(4);
+
+    // One tile to walk: the handler runs when the player reaches the adjacent tile, so the
+    // sound is a tick after that and the swap still rides the step (today's behaviour).
+    const f = actor(c.far[0], c.far[1], 0);
+    f.player.setAttribute("ernest-the-chicken.levers", 3);
+    click(f.player, c.id, c.gate[0], c.gate[1]);
+    assert.deepEqual(f.sounds, [], `${c.id}: no sound on the far click`);
+    tick(1);
+    assert.deepEqual(at(f.player), [c.adjacent[0], c.adjacent[1], 0], `${c.id}: walked one tile`);
+    assert.deepEqual(f.sounds, [], `${c.id}: still no sound before the handler`);
+    tick(1);
+    assert.deepEqual(f.sounds, [[71, 1, 15]], `${c.id}: sound when the player is adjacent`);
+    assert.ok(!hasLoc(c.gate[0], c.gate[1], 0, 1553), `${c.id}: not open until the step`);
+    tick(1);
+    assert.deepEqual(at(f.player), [c.gate[0], c.gate[1], 0], `${c.id}: stepped onto the gate`);
+    assert.ok(hasLoc(c.gate[0], c.gate[1], 0, 1553, c.rotation, 0), `${c.id}: 1553 on the step tick`);
+    tick(3);
+    assert.ok(hasLoc(c.gate[0], c.gate[1], 0, c.id), `${c.id}: gate back`);
+  }
+});
+
+test("an adjacent gate click opens with the step when the step runs in the click cycle", () => {
+  const { player, varbits } = actor(3108, 9757, 0);
+  player.setAttribute("ernest-the-chicken.levers", 3);
+  click(player, 144, 3108, 9758);
+  // Production order: the click runs inside the player's own turn, so this cycle's movement and
+  // walk-to pass are already done before the next TaskManager.process. A fixed +1 task would
+  // leave the gate closed while the player stands on it.
+  player.getMovementQueue().process();
+  core.TaskManager.processWalkTo(player.getIndex());
+  assert.deepEqual(at(player), [3108, 9758, 0], "the step ran in this cycle");
+  assert.ok(hasLoc(3108, 9758, 0, 1553, 0, 0), "the swap rides the step, not a later task tick");
+  assert.deepEqual(varbits.filter(([id]) => id === BUSY_VARBIT).map(([, value]) => value), [1]);
+});
+
 // ---------------------------------------------------------------------------
 // The panelled doors (capture t32 and t154)
 // ---------------------------------------------------------------------------

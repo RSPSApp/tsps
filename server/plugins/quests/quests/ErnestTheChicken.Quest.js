@@ -607,10 +607,12 @@ module.exports = function registerErnestTheChickenQuest(api) {
   const GATE_OPEN = locId("inactiveprisondoor_l") ?? 1553;
 
   /**
-   * A basement prison gate (capture t76-t94): the click plays iron_door_open 71 delay 15; when
-   * the player steps onto the gate (a tick later) 1553 replaces it with the BUSY varbit; they
-   * walk off it on the next tick, BUSY clears, and the gate reverts two ticks after opening
-   * (t82 -> t84, t92 -> t94). The player walks through instead of being moved.
+   * A basement prison gate (capture t76-t94): the click plays iron_door_open 71 delay 15; the
+   * tick the player actually stands on the gate, 1553 replaces it with the BUSY varbit; they walk
+   * off it on the next tick, BUSY clears, and the gate reverts two ticks after opening (t82 ->
+   * t84, t92 -> t94). The swap follows the step, not a fixed offset from the click, so an
+   * adjacent click opens on the next tick and a longer approach opens when it arrives. The
+   * player walks through instead of being moved.
    */
   function usePuzzleDoor(player, tile, object) {
     const index = DOOR_TILES.findIndex(([x, y]) => x === tile.x && y === tile.y);
@@ -625,16 +627,25 @@ module.exports = function registerErnestTheChickenQuest(api) {
     const wallSide = (position.getX() - tile.x) * step.x + (position.getY() - tile.y) * step.y > 0;
     const direction = wallSide ? -1 : 1;
     const gateZ = tile.z ?? position.getZ();
+    let opened = false;
     player.getPacketSender().sendSoundEffect(PUZZLE_DOOR_SOUND, 1, 15);
-    PassThroughLoc.walk(api, player, [[tile.x + direction * step.x, tile.y + direction * step.y, gateZ]]);
-    later(null, 1, () => {
-      const restore = PassThroughLoc.swapLocs(api.core,
-        [[object.getId(), tile.x, tile.y, gateZ]],
-        [[GATE_OPEN, tile.x, tile.y, gateZ, 0, ((object.getFace?.() ?? 0) + 1) & 3]]);
-      player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
-      later(null, 1, () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0));
-      later(null, 2, restore);
-    });
+    PassThroughLoc.walk(
+      api,
+      player,
+      [[tile.x + direction * step.x, tile.y + direction * step.y, gateZ]],
+      {
+        onStep: (at) => {
+          if (opened || at.getX() !== tile.x || at.getY() !== tile.y || at.getZ() !== gateZ) return;
+          opened = true;
+          const restore = PassThroughLoc.swapLocs(api.core,
+            [[object.getId(), tile.x, tile.y, gateZ]],
+            [[GATE_OPEN, tile.x, tile.y, gateZ, 0, ((object.getFace?.() ?? 0) + 1) & 3]]);
+          player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+          later(null, 1, () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0));
+          later(null, 2, restore);
+        },
+      },
+    );
   }
 
   /**

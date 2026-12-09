@@ -54,10 +54,12 @@ Three local captures play the whole quest: 106205 and 105728 (start to completio
   "You climb up the ladder." (capture t61-62, t106-107).
 - **fixed** The basement prison gates (137-145) open as `inactiveprisondoor_l` 1553 for two ticks
   with `iron_door_open` 71 delay 15 and the player walks through, instead of being moved across
-  (capture t76-101); the BUSY varbit clears a tick after the gate opens. The levers and gates are
-  multi-locs driven by varp 33/668 (capture t66/t75 sends the varps only); the plugin no longer
-  sends a resolved 11449/11450 leaf per player, which had left two locs on the tile on the first
-  crossing.
+  (capture t76-101); the BUSY varbit clears a tick after the gate opens. The 1553 swap follows the
+  player's step onto the gate (after-movement walk callback), not a fixed click offset, so an
+  adjacent click opens on the next tick and a one-tile approach when it arrives. The levers and
+  gates are multi-locs driven by varp 33/668 (capture t66/t75 sends the varps only); the plugin no
+  longer sends a resolved 11449/11450 leaf per player, which had left two locs on the tile on the
+  first crossing.
 - **fixed** Every forced crossing is a real walk (movement queue, `setWalkOnly`) so run cannot
   outpace a closed gate; the lever's exit walks +4/+5 and the panels are back at +6. The bookcase
   entry picks the nearer middle row (3096,3358/3359) and the backdoor is used from the player's

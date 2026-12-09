@@ -79,6 +79,7 @@ function endWalk(player, token = null) {
   if (!state || (token && state.token !== token)) return;
   WALKS.delete(player);
   state.task?.stop();
+  state.stepTask?.stop();
   player.setWalkOnly?.(WALK_ONLY_SOURCE, false);
   if (!state.previousClipping) player.removeFlag?.(IGNORE_CLIPPING_FLAG);
 }
@@ -86,9 +87,12 @@ function endWalk(player, token = null) {
 /**
  * Walks the player through `tiles` (`[x, y]`, or `[x, y, z]`) one tile per tick: the movement
  * queue's own path, with clipping ignored for the blocked doorway and every step held to a walk.
- * `onArrive` runs once the last tile is reached; a refused or interrupted walk never calls it.
+ * `onStep(location)` runs after each movement tick, so a caller can react on the tick the player
+ * actually stands on a tile (the basement gate opens on that step, not a fixed offset from the
+ * click). `onArrive` runs once the last tile is reached; a refused or interrupted walk never
+ * calls either.
  */
-function walk(api, player, tiles, { onArrive = null } = {}) {
+function walk(api, player, tiles, { onArrive = null, onStep = null } = {}) {
   if (!tiles.length) return null;
   const core = api.core;
   endWalk(player);
@@ -101,7 +105,17 @@ function walk(api, player, tiles, { onArrive = null } = {}) {
   const z = player.getLocation().getZ();
   for (const [x, y, tileZ] of tiles) queue.addSteps(new core.Location(x, y, tileZ ?? z));
   const task = new core.Task(1, false);
-  WALKS.set(player, { token, previousClipping, task, onArrive });
+  const stepTask = onStep
+    ? new core.Task(1, player.getIndex?.() ?? core.Task.DEFAULT_KEY)
+    : null;
+  WALKS.set(player, { token, previousClipping, task, stepTask, onArrive });
+  if (stepTask) {
+    stepTask.type = core.TaskType.WALK_TO;
+    stepTask.execute = () => {
+      if (WALKS.get(player)?.token !== token) { stepTask.stop(); return; }
+      if (player.isRegistered?.() && player.getHitpoints?.() > 0) onStep(player.getLocation());
+    };
+  }
   let ticks = tiles.length + 2;
   task.execute = () => {
     if (WALKS.get(player)?.token !== token) { task.stop(); return; }
@@ -115,6 +129,7 @@ function walk(api, player, tiles, { onArrive = null } = {}) {
     }
   };
   core.TaskManager.submit(task);
+  if (stepTask) core.TaskManager.submit(stepTask);
   return task;
 }
 

@@ -72,6 +72,12 @@ south for doors 6-9); the levers open the state and the gate is then used normal
   4to5 shape 10 rotation 0).
 - The player is never moved across the gate; they walk through it (t82/t92 open, t83/t93 off,
   t84/t94 back).
+- The open is keyed to the step, not the click: `PassThroughLoc.walk` runs a `TaskType.WALK_TO`
+  callback after movement, and the gate swaps on the tick the player actually stands on its tile.
+  An adjacent click therefore opens on the next tick, and a one-tile approach opens when the
+  player arrives (the click only sends the sound). A click handled inside the player's turn puts
+  the swap in that same cycle as the step, so it cannot arrive a tick after the player is already
+  standing on a closed gate; the tests pin both cases on 4to7 (rotation 0) and 4to5 (rotation 1).
 - The levers and gates are client **multi-locs**: lever 146-151 transform from varp 33 bits 1-6
   and gates 137-145 from varp 668 bits 0-8. The capture sends the changed varps and no loc change
   at all (t66: 1789; t75: 1788, 1796, 1801). Sending a resolved 11449/11450 leaf per player on

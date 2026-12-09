@@ -493,7 +493,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const STREAMBOUND_TILE = { x: 1481, y: 9669, z: 0 };
   const EARTHBOUND_TILE = { x: 1390, y: 9676, z: 0 };
   const ANCIENT_PRISON_TILE = { x: 1347, y: 9590, z: 0 };
-  const TWINS_ARENA_TILE = { x: 1362, y: 9520, z: 0 };
+  // Capture 3128 tick 1905: the twins appear on these tiles as the fight starts.
+  const LUCIUS_TILE = { x: 1361, y: 9513, z: 0 };
+  const CHIMALLI_TILE = { x: 1365, y: 9513, z: 0 };
   const TWINS_ARENA_LANDING = { x: 1363, y: 9518, z: 0 }; // capture 3128 after the twins cutscene
   const TONALI_CAVERN_TILE = { x: 1330, y: 9450, z: 1 };
   const METZLI_CHAMBER_TILE = { x: 1311, y: 9497, z: 1 };
@@ -2680,8 +2682,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
 
   function spawnTwins(player) {
-    syncTracked(player, "chimalli", { id: CHIMALLI_ID, x: TWINS_ARENA_TILE.x - 1, y: TWINS_ARENA_TILE.y, z: TWINS_ARENA_TILE.z, wanderRadius: 0 });
-    syncTracked(player, "lucius", { id: LUCIUS_ID, x: TWINS_ARENA_TILE.x + 1, y: TWINS_ARENA_TILE.y, z: TWINS_ARENA_TILE.z, wanderRadius: 0 });
+    syncTracked(player, "chimalli", { id: CHIMALLI_ID, ...CHIMALLI_TILE, wanderRadius: 0 });
+    syncTracked(player, "lucius", { id: LUCIUS_ID, ...LUCIUS_TILE, wanderRadius: 0 });
   }
 
   /** Capture 3128: fade out, land inside the twins arena, then release controls and fight. */
@@ -3275,6 +3277,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onObjectInteraction(handleObject);
   api.onObjectInteraction(handleGlowingSymbol);
   api.onNpcDeath(handleNpcDeath);
+  // The twins' fight (Lucius and Chimalli) keys on their ids alone, so it lives in its own file.
+  require("../finaldawn/Twins.TheFinalDawn")(api);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onNpcDialogueCondition(answerCondition);

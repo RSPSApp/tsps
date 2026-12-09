@@ -580,38 +580,42 @@ the PvP bots.
 
 ## Living World
 
-`plugins/scriptbots/living/` is the Living World as ScriptBots bots: the **`living_world`** bot
-script, a director (above). Each bot is one account of the Living World roster and plays it; deploy
-one, ten or sixty like any other script (`::sbots` Scripts tab, `::sbot living_world 10`, the MCP's
-`deploy_bots`, the panel, or the `living-world` plan for sixty at once) and stop them the same ways.
-There is no Living World service, command or window of its own. It is written on the SDK alone (it
-shares no code with the Living World package it follows; `tests/living-world.test.cjs` holds it to
-the SDK and to being a plain script).
+The Living World is **not a system of its own**: it is deployment plans over plain bot scripts. Every
+kind of bot the world needs is a script you can run on any player by itself, and a plan is only a list
+of rows (script, how many, where, parameters, the account each starts with) with variables for the
+counts. Nothing in it spawns a bot except `::sbots`, `::sbot`, the panel and the agent MCP; it has no
+commands.
 
-- **Parameters**: `persona` (any, skiller, fighter, pker, quester, tryhard, casual), `account` (one
-  account by name; a new one is made if there is none) and `where` (`its job`: each logs in where
-  its job is; `here`: where it is deployed).
-- **Roster** (`Roster.LivingWorld.js`, saved in `data/saves/living-world.json`): accounts with a
-  personality, a build (main, skiller, pures, with their caps), levels, a bank, quests and a record.
-  It grows as more accounts are asked for than it has free.
-- **Jobs** (`World.LivingWorld.js`): the account picks its jobs as its persona would: a PK trip, the
-  next quest whose requirements it meets, Slayer, else skilling or combat from 448 methods
-  (`data/world-methods.json`), weighed by personality, build, its next quest and its lowest levels.
-  Boss trips and minigames are paper-only, so a bot in the game passes them over.
-- **Places** (`Places.LivingWorld.js`): where a job is and the script it is played on: a skilling
-  routine on `skilling` (`data/live-jobs.json`), a PK trip on `pvp_fighter` at the Edgeville ditch,
-  quests, Slayer, bank skills and idling on `roam`. Each job plays for its minutes (at most 30), then
-  the next.
-- **Its account** goes with it: it logs in with its levels, bank and quests as its account setup;
-  when it leaves (logged out, removed, given another script) its levels and bank are read back
-  through `sdk.server`, and the next time it logs in it first plays the time it was away on paper.
-- **Chat** (`Chat.LivingWorld.js`): now and then a line about its job, its level-ups and a "gz" from
-  those around (`data/phrases.json`), typed as public chat.
+| Script | What it plays | Params |
+| --- | --- | --- |
+| `skilling` | the gather-and-bank routines (woodcutting, mining, fishing, ...) | `routine`, `area`, `pace` |
+| `make` | 214 methods: cook, burn, smelt, smith, fletch, craft, spin, mix, clean, bury, runecraft | `method`, `rounds` |
+| `train_combat` | fights monsters that suit its level (or a named one), eats, rests, loots, moves on | `style`, `trains`, `target`, `area`, `food`, `until`, ... |
+| `slayer` | a master's task, its monster's spawns, `train_combat` until done | `master`, `style`, `tasks` |
+| `boss` | banks for food, walks to a boss's spawn, prays, fights | `boss`, `protect`, `food`, `kills` |
+| `quest` | free-to-play quests: buys at the Grand Exchange, talks, kills, until the game says done | `quest` |
+| `ge_life` | bankstander, high alchemist, crafter, bonfire tender, chatter at the exchange | `role`, ... |
+| `pvp_fighter`, `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing`, `bounty_hunter` | PvP and minigames | see their params |
+| `living_world` | the persona director: an account with a roster name and daily life that picks its own job and plays the scripts above | `persona`, `account`, `focus`, `where` |
 
-Not carried over: Group Ironman teams, gambling hosts, Grand Exchange traders, Sailing, Zezima,
-achievement diaries, the PvP worlds on paper, Auto-skill and Auto-bossing's live play beyond the
-ScriptBots routines, the `::wd` client windows, and Luka's PK brain with Naton1's NH model: that
-code is GPL-3.0 and tsps is BSD-2, so it is not ported; the live PKers fight with the PvP engine.
+The plans (`living/Plans.LivingWorld.js`, registered with ScriptBots; variables set in `::sbots` Plans,
+`::sbot plan deploy <id> <variable> <value>`, the MCP's `bot_plan` or `plan-deploy`):
+
+`living-world` (everything, a count per kind), `living-skilling`, `living-combat`, `living-quests`,
+`living-minigames`, `living-pking`, `living-ge` and `living-personas` (the director, with `focus`).
+
+The director (`living_world`) keeps the roster (`Roster.LivingWorld.js`, saved in
+`data/saves/living-world.json`): accounts with a personality, a build, levels, a bank, quests and a
+record. It picks jobs as the persona would (`World.LivingWorld.js`, `data/world-methods.json`: 448
+methods) and `Places.LivingWorld.js` maps each to the script above that plays it live: a fight to
+`train_combat`, a bank skill to `make`, a quest to `quest` (the six it can play), Slayer to `slayer`,
+a boss trip to `boss`, a minigame to its script, a PK trip to `pvp_fighter`. A job with no live script
+is waited on where it happens (a lobby, a bank) and played on paper. Its account goes with it: it logs in
+with its levels, bank and quests, and when it leaves its levels and bank are read back through
+`sdk.server`. Chat (`Chat.LivingWorld.js`) adds a line about its job, level-ups and a "gz".
+
+What is and is not carried over from the Living World bots package, and why:
+[docs/living-world-port.md](living-world-port.md).
 
 ## `sdk.server`: server facts (bot-only)
 

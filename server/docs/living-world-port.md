@@ -1,0 +1,46 @@
+# Living World bots: what is ported
+
+The Living World bots package (progressive bots, Living World, Auto-skill, Auto-bossing, GE hub,
+gambling, Sailing, the PK brain) ran inside the PlayerBots framework and reached into the server's
+classes. Here every behaviour is a bot script that uses the player SDK only
+([bot-scripts.md](agents/bot-scripts.md)), and the "Living World" is plans over those scripts
+([player-sdk.md](player-sdk.md#living-world)). This page says what is done, what is deliberately
+different, and what is not done.
+
+## Ported as scripts
+
+| Was | Is | Notes |
+| --- | --- | --- |
+| Progressive `TrainCombat` | `train_combat` | stage bands by level, lowest melee skill and its attack style, eat/rest, bones, loot, best metal gear carried, nearest cluster of fitting monsters (`sdk.server.npcClusters("combatLevels")`), named target, stop on a game message. Not ported: earned-gear buying, Slayer-helm/BiS lists, Twisted bow rules, rune/ammo restock |
+| `Slayer.PlayerBots` | `slayer` | masters by combat/Slayer level, the Assignment dialogue, task monster's spawns (`"attackableNames"`), `train_combat` until "completed your task". Not ported: teleports, the player-owned house, task swaps, Slayer gear |
+| `Quests.PlayerBots` | `quest` | six free-to-play quests (Cook's Assistant, Sheep Shearer, Imp Catcher, Doric's, Witch's Potion, Rune Mysteries) played through the game: GE buys, dialogue, kills, objects. **Not ported on purpose:** the other "routes" and the members quests, which mark a part of the quest done on arrival by editing its stage in the core; that is not something a player does |
+| Auto-skill methods (214 make methods) | `make` | cook, burn, tend, smelt, smith, fletch, craft, spin, dough, mix, clean, bury, scatter, grind, gem, runecraft. Not ported: farming (needs patch state), the 4 crafting gather methods, methods with quests |
+| Auto-skill gather jobs | `skilling` + `gather` | already scripts |
+| `Bossing.Living` (the fights) | `boss` | a boss fought like any monster, with banking and a protection prayer. Not ported: phase-by-phase fights (Nex, raids, Zulrah, Vorkath ...), team bosses |
+| GE hub | `ge_life` | bankstander, alchemist, crafter, bonfire, chatter. Not ported: visitors who teleport in and out, conversation groups |
+| Living World director | `living_world` and plans | see player-sdk.md |
+| PK brain | `pvp_fighter` | the PvP engine, not Luka's NH-model brain (GPL-3.0, tsps is BSD-2) |
+| Minigame bots | `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing`, `bounty_hunter` | |
+
+## Not ported, and why
+
+- **Gambling hosts (dice and flower poker).** The host NPCs and their betting rules live in the
+  Living World package (`plugins/bots/gamble`), not in this server, so a bettor script has nothing to
+  bet at. When the hosts are content here, a `gamble` script is a trade and a dialogue.
+- **Sailing, Barbarian Assault, Wintertodt, Tempoross, Zalcano, Mahogany Homes and the other skilling
+  minigames, Nex and the raids.** Each needs its own phase-reading script (boat heading, the
+  minigame's interface and state). They were played on paper in the package, and still are in the
+  director. They are the next scripts to write, one at a time, each tried in game over the agent MCP
+  first.
+- **Group Ironman teams, achievement diaries, near mode and the PvP worlds on paper, the `::wd`
+  windows.** They belong to the old framework's services and windows.
+- **Zezima and the earned-supply economy** (bots buying their own gear). Scripts take their gear from
+  the account setup of the row or deployment instead.
+
+## How well it is checked
+
+The scripts are unit-tested against a fake SDK (what they ask for, in what order, when they stop;
+`tests/script-bots-*.test.cjs`) and the plans and director against their rules. They have **not**
+been played in a running game yet: NPC names, item names on the Grand Exchange, dialogue wording and
+walk targets are the first thing to check when one is tried over the agent MCP (see
+[bot-scripts.md](agents/bot-scripts.md#using-the-agent-mcp)).

@@ -16,8 +16,8 @@ module.exports = {
     },
   },
   // Points re-registers the "BOUNTY HUNTER POINTS" shop currency on varp bh_2023_points;
-  // the bots are the PlayerBots runtime's PvP bots.
-  dependsOn: ["Shopkeepers", "PlayerBots"],
+  // the bots are ScriptBots bots on the bounty_hunter script (none while ScriptBots is off).
+  dependsOn: ["Shopkeepers"],
   register(api) {
     const bh = require("./bountyhunter/State.BountyHunter");
     require("./bountyhunter/Hud.BountyHunter")(api, bh);

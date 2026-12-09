@@ -406,6 +406,7 @@ function createInitialState(home, behaviorMode) {
 }
 
 module.exports = {
+  createPvpBehaviorState,
   initPlayerBotStateCoreAccess,
   clearAllBehaviorStates,
   clearFollowState,

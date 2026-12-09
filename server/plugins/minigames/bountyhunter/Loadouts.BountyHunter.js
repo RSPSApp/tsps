@@ -1,15 +1,28 @@
 "use strict";
 
 const GEAR = require("./data/bot-gear.json");
-const { canEquipPresetItem } = require("../../modes/pvp/Presets.PvpMode");
+const { canEquipPresetItem, canWearAtStats } = require("../../modes/pvp/Presets.PvpMode");
 
 let core;
 let bh;
 let upgrades;
 
-/** Upgrade eligible crater presets before the shared engine equips and indexes their specs. */
-function upgradeLoadout({ player, preset }) {
-  if (!bh.isArenaTile(player.getLocation())) return;
+/**
+ * Upgrade eligible crater kits before the PvP engine equips and indexes their specs: a ScriptBots
+ * bot's `kit` ({ id, amount } items, its stats) or a preset (Presetable).
+ */
+function upgradeLoadout({ player, preset, kit }) {
+  if (!player || !bh.isArenaTile(player.getLocation())) return;
+  if (kit) {
+    const upgradeEntry = (entry) => {
+      const id = upgrades.get(entry?.id);
+      return id !== undefined && canWearAtStats(kit.stats, id) ? { ...entry, id } : entry;
+    };
+    kit.equipment = (kit.equipment ?? []).map(upgradeEntry);
+    kit.inventory = (kit.inventory ?? []).map(upgradeEntry);
+    return;
+  }
+  if (!preset) return;
   const upgrade = (item) => {
     const id = upgrades.get(item?.getId());
     if (id === undefined) return item;

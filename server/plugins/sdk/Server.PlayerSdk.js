@@ -69,24 +69,32 @@ function eventApi() {
 // Game events that are plugin hooks rather than custom events: sdk.server.on's name for each.
 const CORE_EVENTS = Object.freeze({ "player:defeated": "onPlayerDefeated" });
 
-/** An event's payload as a script sees it: each player or NPC in it is a handle. */
-function payloadOf(payload) {
+const plain = (value) => value && typeof value === "object" &&
+  (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+const isEntity = (value) => value && typeof value === "object" &&
+  (typeof value.isPlayer === "function" || typeof value.isNpc === "function");
+
+/**
+ * An event's payload as a script sees it: each player or NPC in it is a handle, also inside its
+ * plain objects and arrays (a minigame's order naming a target), to three levels.
+ */
+function payloadOf(payload, depth = 0) {
   if (!payload || typeof payload !== "object") return payload;
-  const out = {};
+  const out = Array.isArray(payload) ? [] : {};
   for (const [key, value] of Object.entries(payload)) {
-    const entity = value && typeof value === "object" &&
-      (typeof value.isPlayer === "function" || typeof value.isNpc === "function");
-    out[key] = entity ? BotServer.handleOf(value) : value;
+    if (isEntity(value)) out[key] = BotServer.handleOf(value);
+    else out[key] = depth < 3 && plain(value) && !players.has(value) ? payloadOf(value, depth + 1) : value;
   }
   return out;
 }
 
-/** A script's payload as other plugins see it: each handle in it is the game entity. */
-function entitiesOf(payload) {
+/** A script's payload as other plugins see it: each handle in it is the game entity (as deep). */
+function entitiesOf(payload, depth = 0) {
   if (!payload || typeof payload !== "object") return payload;
-  const out = {};
+  const out = Array.isArray(payload) ? [] : {};
   for (const [key, value] of Object.entries(payload)) {
-    out[key] = value && typeof value === "object" && players.has(value) ? players.get(value) : value;
+    if (value && typeof value === "object" && players.has(value)) out[key] = players.get(value);
+    else out[key] = depth < 3 && plain(value) ? entitiesOf(value, depth + 1) : value;
   }
   return out;
 }

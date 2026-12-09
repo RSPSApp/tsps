@@ -91,9 +91,14 @@ function createScenes(api, ctx) {
     for (const [name, value] of DATA.cutsceneVarps) sender.sendConfig(cache.getVarpId(name), on ? value : 0);
   }
 
+  const CUTSCENE_VIEW_DISTANCE = 32;
+
   function cutsceneState(player, on) {
     Scenes.controls(player, on, on);
     sceneVars(player, on);
+    // The finale's first cut has Dimintheis 23 tiles from the held player (3917,4928 against
+    // 3920,4951), past the usual 15, so a cutscene sees NPCs further out.
+    player.setNpcViewDistance?.(on ? CUTSCENE_VIEW_DISTANCE : null);
     if (on) Scenes.hideTabs(player);
     else {
       Scenes.restoreTabs(player);

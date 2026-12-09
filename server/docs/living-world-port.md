@@ -42,8 +42,18 @@ different, and what is not done.
 The scripts are unit-tested against a fake SDK (what they ask for, in what order, when they stop;
 `tests/script-bots-*.test.cjs`) and the plans and director against their rules.
 
-Played in a running server over the agent MCP: **`train_combat` only** (a fresh account on the Lumbridge
-cows picked a target, fought it and gained Attack XP; that run also caught that number parameters must be
-whole numbers). `slayer`, `quest`, `boss`, `make` and `ge_life` have **not** been played in a game yet:
-NPC names, item names on the Grand Exchange, dialogue wording and walk targets are the first thing to
-check when each is tried (see [bot-scripts.md](agents/bot-scripts.md#using-the-agent-mcp)).
+Played in a running server over the agent MCP, each with a fresh account:
+
+| Script | What the game showed |
+|---|---|
+| `train_combat` | Lumbridge cows: picked a target, fought, gained Attack XP; a named target (`^Chicken$`) kills and stops after `trips`. Caught: number params must be whole numbers. |
+| `make` | `smelt-bronze` at Falador: banked, walked to the furnace, smelted a bag (86 Smithing XP). Caught: the SDK's bank withdraw-X sent the amount before the click (fixed in `sendBankWithdraw`/`sendBankDeposit`); a random furnace could be behind the Al Kharid toll gate (now the nearest reachable site). |
+| `quest` | Cook's Assistant: bought egg, milk and flour at the Grand Exchange, talked to the Cook, stopped complete. Caught: chat text was not a reliable completion signal (now the quest log, `quest:is-complete`). |
+| `slayer` | Turael's task, walked to the monsters (Dwarves) and gained Slayer XP. Caught: task monsters must come from the game's own task data (`slayerTask` clusters, `slayerTaskMonsters`); `train_combat` looked a named target up by level, not by name. |
+| `boss` | Played against a chicken as the "boss": banked for food, walked, fought, stopped after one kill. The Giant Mole's lair is reached by digging, which `walkTo` cannot do, so real lairs behind digs, trapdoors or levers are **not** reachable yet (it logs that it cannot walk there). |
+| `ge_life` | Bankstanders idle and bank at the Grand Exchange; the bonfire role burned logs (Firemaking XP). Alcher, crafter and social roles run but were not checked for their results. |
+
+Everything else (the director picking these jobs for a whole account, the plans at their full size) is
+checked against the rules and fake SDKs only. NPC names, item names on the Grand Exchange, dialogue wording
+and walk targets are the first thing to check when a script is tried somewhere new (see
+[bot-scripts.md](agents/bot-scripts.md#using-the-agent-mcp)).

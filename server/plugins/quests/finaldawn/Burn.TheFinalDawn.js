@@ -17,8 +17,15 @@
  * - A death clears both varbits (rsprox 1002565, 1002569). Here the pulse ends a burn on a player at 0
  *   hitpoints, which their death animation always spans, and a dying player is not set alight.
  *
- * Ours (estimates): no cap on stacks (no recording reaches 3). Ennius's own stacking is not recorded: every
- * burn of his in 3128 ran out before the next; it follows Metzli's.
+ * Wiki (Burn): "Up to 5 separate instances [...] After 5 burn stacks, any further burn instances will be
+ * discarded", and "Burn damage can be cleared through use of an Ornate rejuvenation pool, or by entering or
+ * leaving a player-owned house". So a 6th stack is dropped, and the clearers that end a player's burn in
+ * plugins/combat/Burns.plugin.js end this one too: "combat:clear-burn" (the house, the combat rings, the
+ * Escape Crystal) and "rejuvenation-pool:restored" at tier 4 or more (the ornate pool). No recording has
+ * a quest burn meet any of them, or reach 3 stacks.
+ *
+ * Ours (estimate): Ennius's own stacking is not recorded: every burn of his in 3128 ran out before the
+ * next; it follows Metzli's.
  */
 
 const VARBIT_TOTAL = 10964; // player_own_burn_damage_total
@@ -26,13 +33,29 @@ const VARBIT_SPLAT = 10965; // player_own_burn_damage_hitsplat_size
 const SPLAT = 74;
 const EVERY = 4;
 const COUNT = 10; // a burn's 10964 starts here, and a hit goes with every count, 0 too
+const MAX_STACKS = 5; // Wiki (Burn)
+const POOL_CLEARS_FROM_TIER = 4; // the ornate pool, as Burns.plugin.js reads it
 const SET_ALIGHT = "<col=ff8e32>You have been set alight!";
 
 const burns = new WeakMap(); // player -> { stacks: counts left, task }
 let core = null;
+let listening = false;
 
+/** Takes the plugin API; both fights call it, and the clearers are registered once. */
 function attach(api) {
   core = api.core;
+  if (listening) return;
+  listening = true;
+  api.onCustomEvent("combat:clear-burn", ({ target }) => clear(target));
+  api.onCustomEvent("rejuvenation-pool:restored", ({ player, tier }) => {
+    if (tier >= POOL_CLEARS_FROM_TIER) clear(player);
+  });
+}
+
+/** Ends a running burn on `player` (a clearer above): both varbits go to 0. */
+function clear(player) {
+  const burn = player && burns.get(player);
+  if (burn?.task) end(player, burn, burn.task);
 }
 
 const total = (burn) => burn.stacks.reduce((sum, left) => sum + left, 0);
@@ -50,6 +73,7 @@ function setAlight(source, player) {
   const sender = player.getPacketSender();
   let burn = burns.get(player);
   if (burning(player)) {
+    if (burn.stacks.length >= MAX_STACKS) return; // "any further burn instances will be discarded"
     burn.stacks.push(COUNT);
     sender.sendVarbit(VARBIT_TOTAL, total(burn));
     sender.sendVarbit(VARBIT_SPLAT, burn.stacks.length);
@@ -118,4 +142,4 @@ function hit(source, player, amount) {
   player.getCombat().addDamage?.(source, amount);
 }
 
-module.exports = { attach, setAlight, burning, burns, SET_ALIGHT, VARBIT_TOTAL, VARBIT_SPLAT, SPLAT };
+module.exports = { attach, setAlight, burning, clear, burns, MAX_STACKS, SET_ALIGHT, VARBIT_TOTAL, VARBIT_SPLAT, SPLAT };

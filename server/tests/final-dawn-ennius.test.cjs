@@ -228,6 +228,50 @@ test("a dying player is not set alight: no burn after the respawn", (t) => {
   assert.ok(!s.log.messages.some(([, text]) => text.includes("set alight")), "no message");
 });
 
+/** Burning from +0, cleared at +5 by `clearer`: the burn splats after +5 and the last values of both varbits. */
+function clearedAt5(t, clearer) {
+  const s = still(t);
+  const from = s.cycle();
+  Ennius._test.setAlight(s.npc, s.player);
+  s.tick(5);
+  clearer(s);
+  s.tick(20);
+  const last = (id) => s.log.varbits.filter(([, v]) => v === id).at(-1)?.[2];
+  return {
+    after: s.log.hits.filter(([c, , splat]) => splat === 74 && c - from > 5).map(([c]) => c - from),
+    total: last(10964),
+    size: last(10965),
+  };
+}
+
+const emit = (name, payload) => require("../dist/plugins/PluginManager").PluginManager.emitCustomEvent(name, payload);
+
+test("entering or leaving a house (combat:clear-burn) ends the burn and clears both varbits (Wiki: Burn)", (t) => {
+  const r = clearedAt5(t, (s) => emit("combat:clear-burn", { target: s.player }));
+  assert.deepEqual(r.after, [], "no burn splat after the clear");
+  assert.equal(r.total, 0);
+  assert.equal(r.size, 0);
+});
+
+test("the ornate rejuvenation pool (tier 4 or more) ends the burn; a lesser pool does not (Wiki: Burn)", (t) => {
+  const ornate = clearedAt5(t, (s) => emit("rejuvenation-pool:restored", { player: s.player, tier: 4 }));
+  assert.deepEqual(ornate.after, []);
+  assert.equal(ornate.total, 0);
+  assert.equal(ornate.size, 0);
+  const lesser = clearedAt5(t, (s) => emit("rejuvenation-pool:restored", { player: s.player, tier: 3 }));
+  assert.deepEqual(lesser.after, [8, 12, 16, 20, 24], "still burning");
+});
+
+test("a 6th stack is discarded (Wiki: Burn, \"After 5 burn stacks, any further burn instances will be discarded\")", (t) => {
+  const s = still(t);
+  for (let i = 0; i < 6; i++) Ennius._test.setAlight(s.npc, s.player);
+  const values = (id) => s.log.varbits.filter(([, v]) => v === id).map(([, , value]) => value);
+  assert.equal(Math.max(...values(10965)), 5, "the splat size tops out at 5 stacks");
+  assert.equal(Math.max(...values(10964)), 50, "five burns of 10");
+  s.tick(5);
+  assert.deepEqual(s.log.hits.filter(([, , splat]) => splat === 74).map(([, d]) => d), [1, 5], "1 at once, then 5 a pulse");
+});
+
 test("standing on the Blast's safe ring takes nothing (3128 2656, 2673, 2742)", (t) => {
   const s = arena(t, { special: "blast", radius: 2 });
   s.tick(17);

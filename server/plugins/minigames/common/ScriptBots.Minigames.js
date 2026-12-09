@@ -33,6 +33,7 @@ function deployBot(api, { script, at, params = {}, name = null, prefix = "Bot", 
   try {
     const result = control(api, "deploy", {
       script, params, count: 1, location: tileOf(at), names: name ? [name] : undefined, prefix, setup, source: source ?? script,
+      activity: source, // the game's id (castle-wars, ...), as the world's bot settings name it
     });
     return result.spawned?.[0] ?? null;
   } catch (error) {

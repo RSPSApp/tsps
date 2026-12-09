@@ -83,10 +83,10 @@ function scripts() {
   return [...Host.scripts().values()];
 }
 
-function deploy({ script, params, count = 1, location, setup, names, prefix, source = "control" }) {
+function deploy({ script, params, count = 1, location, setup, names, prefix, source = "control", activity }) {
   if (!script) throw new Error("Name a script");
   if (!location) throw new Error("Give a location { x, y, z }");
-  const spawned = Host.deploy({ script, params, count, at: location, setup, names, prefix, source });
+  const spawned = Host.deploy({ script, params, count, at: location, setup, names, prefix, source, activity });
   return { ok: spawned.length > 0, spawned };
 }
 

@@ -34,6 +34,8 @@ const host = {
   pvp: null,
   scripts: null,
   started: false,
+  /** The world-admin panel's bot on/off switches (shared with PlayerBots). */
+  activationFile: require("node:path").resolve(__dirname, "../../data/saves/bot-activation.json"),
 };
 
 const entryList = () => [...host.entries.values()];
@@ -139,12 +141,38 @@ function directNext(entry, nowMs) {
   entry.playing = { script: child.id, params, label: pick.label ?? child.name, since: nowMs, until: nowMs + (pick.forMs ?? Infinity) };
 }
 
+// The world's say over which bots may log in, shared with PlayerBots (docs/world-configuration.md):
+// the "PlayerBots:allowedActivities" world config, and the world-admin panel's on/off switches in
+// host.activationFile (read here rather than through PlayerBots, which ScriptBots never requires).
+const ALLOWED_ACTIVITIES_CONFIG = "PlayerBots:allowedActivities";
+/** The activities the panel can switch off; any other (developer) it has no switch for. */
+const SWITCHED_ACTIVITIES = new Set(["castle-wars", "soul-wars", "last-man-standing", "bounty-hunter", "pest-control"]);
+
+/** Throws unless the world lets bots log in for `activity` (a minigame's id, "world" or "developer"). */
+function checkActivityAllowed(activity) {
+  const allowed = host.api.getPluginConfig?.(ALLOWED_ACTIVITIES_CONFIG);
+  if (Array.isArray(allowed) && !allowed.includes(activity)) throw new Error(`This world does not allow ${activity} bots`);
+  if (!SWITCHED_ACTIVITIES.has(activity)) return;
+  let enabled;
+  try {
+    enabled = JSON.parse(require("node:fs").readFileSync(host.activationFile, "utf8")).overrides?.[activity]?.enabled;
+  } catch (error) {
+    // A corrupt file must not turn a deliberately disabled deployment back on.
+    if (error.code !== "ENOENT") enabled = false;
+  }
+  if (enabled === false) throw new Error(`${activity} bots are switched off on this world`);
+}
+
 /**
  * Logs bots in on a script. `at` is { x, y, z }; `names` the usernames to use (else generated from
- * `prefix`); `setup` an account setup (AccountSetup.ScriptBots) applied over the script's own.
+ * `prefix`); `setup` an account setup (AccountSetup.ScriptBots) applied over the script's own;
+ * `activity` what the world's bot settings know the deploy as: a minigame's id, "world" for the
+ * startup population (source "population" or "population:<plan>"), else "developer".
  * Returns the usernames logged in.
  */
-function deploy({ script: scriptId, params = {}, count = 1, at, names = null, prefix = "Bot", setup = null, source = "control", persistent = false }) {
+function deploy({ script: scriptId, params = {}, count = 1, at, names = null, prefix = "Bot", setup = null, source = "control", persistent = false,
+  activity = String(source).split(":")[0] === "population" ? "world" : "developer" }) {
+  checkActivityAllowed(activity);
   const script = scriptById(scriptId);
   const { resolveParams } = require("../sdk/Script.PlayerSdk");
   const resolved = resolveParams(script, params);

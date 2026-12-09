@@ -138,6 +138,45 @@ test("chat command parameters: words or JSON, _ for spaces", () => {
   assert.throws(() => Control.parseCommandParams("target"), /No value/);
 });
 
+test("a choice given with _ for spaces, as ::sbot sends it, still matches its id", () => {
+  const script = Scripts.defineBotScript({
+    id: "control_test_choice", name: "Choice", description: "test", style: "tick", tick() {},
+    params: { routine: { type: "choice", label: "Routine", choices: ["willow_trees", "oak_trees"], default: "oak_trees" } },
+  });
+  assert.equal(Scripts.resolveParams(script, Control.parseCommandParams("routine willow_trees")).routine, "willow_trees");
+  assert.equal(Scripts.resolveParams(script, { routine: "Willow Trees" }).routine, "willow_trees");
+  assert.throws(() => Scripts.resolveParams(script, { routine: "yew_trees" }), /Routine must be one of/);
+});
+
+test("deploys keep to the world's allowed bot activities and the panel's on/off switches", (t) => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const saved = { api: Host.host.api, scripts: Host.host.scripts, activationFile: Host.host.activationFile };
+  t.after(() => Object.assign(Host.host, saved));
+  let allowed = ["developer", "castle-wars", "soul-wars"];
+  Host.host.api = { getPluginConfig: (key) => (key === "PlayerBots:allowedActivities" ? allowed : undefined), emitCustomEvent() {} };
+  Host.host.scripts = null;
+  Host.host.activationFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sbots-")), "bot-activation.json");
+  const deploy = (activity) => Host.deploy({ script: "no_such_script", at: { x: 3200, y: 3200, z: 0 }, activity });
+  // Past the world's checks, a deploy fails only on the made-up script.
+  assert.throws(() => deploy(undefined), /No bot script/, "a deploy with no activity is a developer's");
+  assert.throws(() => deploy("castle-wars"), /No bot script/);
+  assert.throws(() => deploy("bounty-hunter"), /does not allow bounty-hunter bots/);
+  fs.writeFileSync(Host.host.activationFile, JSON.stringify({ version: 1, overrides: { "castle-wars": { enabled: false } } }));
+  assert.throws(() => deploy("castle-wars"), /castle-wars bots are switched off/);
+  assert.throws(() => deploy("soul-wars"), /No bot script/);
+  fs.writeFileSync(Host.host.activationFile, "{ corrupt");
+  assert.throws(() => deploy("soul-wars"), /switched off/, "a corrupt file never turns a switched-off deployment back on");
+  allowed = ["castle-wars"];
+  assert.throws(() => deploy(undefined), /does not allow developer bots/);
+  const startup = (source) => Host.deploy({ script: "no_such_script", at: { x: 3200, y: 3200, z: 0 }, source });
+  assert.throws(() => startup("population"), /does not allow world bots/, "the startup population is the world's own");
+  assert.throws(() => startup("population:living-world"), /does not allow world bots/);
+  allowed = ["world"];
+  assert.throws(() => startup("population:living-world"), /No bot script/);
+});
+
 test("sandboxed code: player API only, no server, blocked calls refused, limits hold", { skip: !Sandbox.isAvailable() && "isolated-vm is not installed" }, async () => {
   const createSdk = ({ execution }) => ({
     sdk: {
@@ -204,4 +243,16 @@ test("a director's bot plays its picks in turn, keeps the director as its script
   assert.equal(player.loggedOut, true);
   Scripts.resetScripts();
   Host.host.scripts = null;
+});
+
+test("a skilling routine the bot lacks the level for fails with why, instead of clicking forever", () => {
+  const { script } = require("../plugins/scriptbots/scripts/SkillingScript.plugin");
+  const ctx = (woodcutting) => ({
+    params: { routine: "willow_trees", pace: "bot" },
+    sdk: { server: { self: () => "bot", location: () => ({ x: 3087, y: 3235, z: 0 }), level: (_, skill) => (skill === "woodcutting" ? woodcutting : 99) } },
+  });
+  assert.throws(() => script.onStart(ctx(1)), /willow_trees needs woodcutting 30; the bot has 1/);
+  const able = ctx(30);
+  script.onStart(able);
+  assert.ok(able.skilling, "at the level it starts the routine");
 });

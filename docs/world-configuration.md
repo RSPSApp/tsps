@@ -259,7 +259,11 @@ every kind spawns as configured elsewhere. A list lets only those activities spa
 bots, and any other spawn is refused: `world` (the world's own population: Wilderness roamers,
 hotspots and the bot sites), `ai`, `bounty-hunter`, `last-man-standing`, `castle-wars`,
 `soul-wars`, `pest-control` and `developer` (bot commands, the benchmark, `--stressTest`). The
-minigames' own switches, such as `LastManStanding:seedBots`, still apply on top.
+minigames' own switches, such as `LastManStanding:seedBots`, still apply on top. ScriptBots keeps
+to the same list: the minigames' bots count as their minigame, the `ScriptBots:population`
+startup bots (Living World included) as `world`, and `::sbot`, `::sbots`, plans and the agent
+MCP as `developer`. Both frameworks also obey the world-admin panel's on/off switches for the
+minigame bots.
 
 ```json
 {
@@ -1093,12 +1097,19 @@ This table lists bundled plugins that have a description. The world config page 
 | `QuestCommand` | QuestCommand | quests | yes | Adds the admin ::quest command to show, set, complete or reset a player's quest stage, for testing quest-gated content. |
 | `Quests` | Quests | quests | yes | Registers every implemented quest from the quests folder, members and free-to-play, plus their shared widgets and ground items. |
 | `BankItemsScript` | BankItemsScript | scriptbots | yes | Bot script that banks a bot's items. |
+| `BossScript` | BossScript | scriptbots | yes | Bot script: kill a boss, with banking and prayer. (members only) |
+| `CombatScript` | CombatScript | scriptbots | yes | Bot script: train combat on the monsters that suit the bot, melee, ranged or magic. |
 | `GatherScript` | GatherScript | scriptbots | yes | Bot script that gathers from objects or NPCs for any gathering skill. |
+| `GeLifeScript` | GeLifeScript | scriptbots | yes | Bot script: life around the Grand Exchange. |
 | `LivingWorld` | LivingWorld | scriptbots | yes | Living World accounts as ScriptBots bots: the living_world bot script. |
+| `MakeScript` | MakeScript | scriptbots | yes | Bot script: the make methods (cooking to runecrafting) from the bank. |
+| `MinigameScripts` | MinigameScripts | scriptbots | yes | Bot scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
 | `PvpFighterScript` | PvpFighterScript | scriptbots | yes | Bot script: the PvP bots' fighting, as a configurable script. |
+| `QuestScript` | QuestScript | scriptbots | yes | Bot script: free-to-play quests played through the player SDK. |
 | `RoamScript` | RoamScript | scriptbots | yes | Bot script: hang around a place, walking about it now and then. |
 | `ScriptBots` | ScriptBots | scriptbots | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, Living World), acting only through client clicks. |
 | `SkillingScript` | SkillingScript | scriptbots | yes | Bot script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script. |
+| `SlayerScript` | SlayerScript | scriptbots | yes | Bot script: Slayer tasks from a master, hunted with train_combat. (members only) |
 | `WalkToScript` | WalkToScript | scriptbots | yes | Bot script that walks a bot to a tile. |
 | `PlayerSdk` | PlayerSdk | sdk | yes | The player SDK: client-view state reads, client-message clicks and whole actions for one player, used by the agent MCP, bot scripts and AI bots. |
 | `Agility` | Agility | skills | yes | The Agility skill: rooftop and other obstacle courses, lap counting, marks of grace and Grace's lap counts and lap-counter toggle. (members only) |

@@ -23,6 +23,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { choiceKey } = require("../sdk/Script.PlayerSdk");
 
 const MAX_ROWS = 12;
 const MAX_SAVED = 50;
@@ -122,6 +123,8 @@ function coerceVariables(plan, text = {}) {
       out[name] = Number(raw);
     } else if (spec.type === "boolean") {
       out[name] = ["yes", "true", "on", "1"].includes(raw.toLowerCase());
+    } else if (spec.type === "choice") {
+      out[name] = spec.choices.find((choice) => choiceKey(choice) === choiceKey(raw)) ?? raw;
     } else {
       out[name] = raw;
     }

@@ -27,7 +27,12 @@ const skilling = {
     const bot = S.self();
     const at = S.location(bot);
     const home = ctx.params.area ? { x: ctx.params.area.x, y: ctx.params.area.y, z: ctx.params.area.z ?? 0 } : { x: at.x, y: at.y, z: at.z };
-    ctx.skilling = createRoutineRun(compileRoutine(ctx.params.routine), bot, { home, pace: ctx.params.pace });
+    const routine = compileRoutine(ctx.params.routine);
+    // Say so rather than click a tree or rock forever that the game refuses.
+    const needed = Number(routine.skill?.min ?? 1);
+    const has = routine.skill ? S.level(bot, routine.skill.id) : needed;
+    if (has < needed) throw new Error(`${routine.id} needs ${routine.skill.id} ${needed}; the bot has ${has}`);
+    ctx.skilling = createRoutineRun(routine, bot, { home, pace: ctx.params.pace });
   },
   tick(ctx) {
     ctx.skilling.turn(ctx.nowMs ?? Date.now());

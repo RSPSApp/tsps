@@ -27,6 +27,9 @@ function fail(message) {
   throw new Error(message);
 }
 
+/** A choice compared loosely: case, and "_" or spaces (chat commands send "_" as a space). */
+const choiceKey = (value) => String(value).trim().toLowerCase().replace(/[\s_]+/g, " ");
+
 function checkParamSpec(name, spec) {
   if (!/^[a-z][a-zA-Z0-9_]{0,31}$/.test(name)) fail(`Parameter names are letters, digits and _: '${name}'`);
   if (!spec || !PARAM_TYPES.has(spec.type)) fail(`Parameter '${name}' needs a type: ${[...PARAM_TYPES].join(", ")}`);
@@ -106,8 +109,8 @@ function coerceParam(name, spec, value, { partial = false } = {}) {
       return fail(`${spec.label} must be yes or no`);
     }
     case "choice": {
-      const text = String(value).trim().toLowerCase();
-      const match = spec.choices.find((choice) => String(choice).toLowerCase() === text);
+      const text = choiceKey(value);
+      const match = spec.choices.find((choice) => choiceKey(choice) === text);
       if (match === undefined) fail(`${spec.label} must be one of ${spec.choices.join(", ")}`);
       return match;
     }
@@ -302,6 +305,6 @@ const combo = defineBotScript({
 const BUILTIN_SCRIPTS = [combo];
 
 module.exports = {
-  defineBotScript, resolveParams, coerceParam, parseParamText, describeParams, runScript, parseSteps,
+  defineBotScript, resolveParams, coerceParam, choiceKey, parseParamText, describeParams, runScript, parseSteps,
   collectScripts, listScripts, getScript, resetScripts, COLLECT_EVENT, ExecutionStopped,
 };

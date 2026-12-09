@@ -23,6 +23,21 @@ been played in a client.
 
 ## Findings
 
+### 2026-12-09 · partial #6614 banking correction
+
+The zoo monkey (4033) cannot be newly deposited through the bank or deposit box, as the
+[Wiki's Monkey page, revision 15381016](https://oldschool.runescape.wiki/w/Monkey_(Monkey_Madness_I)?oldid=15381016) states.
+The existing quest-owned item-deposit policy refuses it without changing generated item data.
+Ordinary deposits still work, and legacy banked monkeys can be withdrawn; no saved bank history is deleted.
+Focused checks use the real Bank and registered deposit-box handlers, including mixed bulk deposits, drag,
+legacy tab/search withdrawal and repeated deposit refusal. The generic refusal text is the repository's
+unbankable-item message, not a recorded Monkey-specific line.
+
+Refs #6614 only: this is the banking boundary for item 9. **Teleporting still does not remove the monkey.**
+The chapter plaques, gorilla patrol, Monkey's Aunt and other reported scenes/map/dialogue gaps remain outside
+this repair. The RFD/Awowogei blocker was addressed separately by [#7122](https://github.com/RSPSApp/tsps/pull/7122).
+
+
 Newest first. Nothing is filed as an issue yet; the fixes are in this branch's PR and #1645.
 
 - **fixed** The hangar Teleportation Device (4868-4870, Operate) did nothing. It is the hangar's

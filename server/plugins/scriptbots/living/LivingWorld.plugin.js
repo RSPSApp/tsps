@@ -142,10 +142,12 @@ function accounts({ count, params, at, names, taken }) {
 }
 
 /** The job to play now; the time played of the one before counts towards it. */
-function next({ username, previous, nowMs }) {
+function next({ username, isBot = false, previous, nowMs }) {
   const key = String(username).toLowerCase();
   let entry = state.live.get(key);
   if (!entry) {
+    // A real player's account never joins the roster: a later deploy would log a bot in under its name.
+    if (!isBot) return null;
     // A bot given living_world after it logged in (assign): it plays the account of its name.
     const profile = byName(username) ?? newAccount({ name: username });
     entry = { profile, since: nowMs };

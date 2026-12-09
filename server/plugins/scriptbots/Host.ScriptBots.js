@@ -127,7 +127,7 @@ function directNext(entry, nowMs) {
   entry.action?.stop?.({ player: entry.player });
   entry.action = null;
   entry.playing = null;
-  const pick = entry.script.next({ username: entry.username, params: entry.player.getAttribute(PARAMS_ATTRIBUTE) ?? {}, state: entry.state, previous, nowMs });
+  const pick = entry.script.next({ username: entry.username, isBot: isScriptBot(entry.player), params: entry.player.getAttribute(PARAMS_ATTRIBUTE) ?? {}, state: entry.state, previous, nowMs });
   if (!pick?.script) return;
   const child = scriptById(pick.script);
   if (child.style === "director") throw new Error(`${entry.script.id} cannot play another director (${child.id})`);

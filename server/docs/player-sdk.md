@@ -331,7 +331,7 @@ those out. `ScriptBots:population` can name plans and bot groups to start at sta
 `["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}]`.
 
 **Director scripts.** A script with `next` in place of `tasks`, `run` or `tick` plays other scripts
-in turn: `next({ username, params, state, previous, nowMs })` returns `{ script, params, forMs?, label? }`
+in turn: `next({ username, isBot, params, state, previous, nowMs })` returns `{ script, params, forMs?, label? }`
 and the host runs that as the bot's action until its time is up or it ends, then asks again
 (`previous` says what it played and for how long). The bot keeps the director as its script, so the
 window, the MCP and plans see one bot on it, with what it plays now (`describe().playing`). A

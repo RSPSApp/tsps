@@ -1,5 +1,5 @@
 // The world-admin panel's Script bots section: its API asks ScriptBots only through
-// script-bots:control, and the page lists services, deploys and removes bots through it.
+// script-bots:control, and the page lists, deploys and removes bots through it.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -10,22 +10,19 @@ const { JSDOM } = require(require.resolve("jsdom", { paths: [path.resolve(__dirn
 const panel = path.resolve(__dirname, "../plugins/tools/worldadmin/panel");
 const { scriptBotRoutes } = require("../plugins/tools/worldadmin/ScriptBots.WorldAdmin");
 
-/** A fake ScriptBots behind script-bots:control: one bot, two scripts, the Living World service. */
+/** A fake ScriptBots behind script-bots:control: one bot, two scripts. */
 function fakeScriptBots() {
   const calls = [];
   const state = {
     bots: [{ username: "sb1", name: "sb1", at: { x: 3222, y: 3218, z: 0 }, script: { id: "roam", params: {} }, state: "running its script", takeover: null, deployedVia: "command" }],
-    living: false,
   };
   const results = {
     list: () => state.bots,
     scripts: () => [{ id: "roam", params: { radius: {} } }, { id: "skilling", params: { routine: {} } }],
-    services: () => [{ id: "living", name: "Living World", running: state.living, summary: state.living ? "300 accounts" : "not started yet" }],
     deploy: (event) => ({ ok: true, spawned: Array.from({ length: event.count }, (_, i) => `new${i}`) }),
     remove: (event) => { state.bots = state.bots.filter((bot) => bot.username !== event.username); return { removed: event.username }; },
     removeall: () => { const removed = state.bots.map((bot) => bot.username); state.bots = []; return { removed }; },
     hold: (event) => state.bots.find((bot) => bot.username === event.username),
-    service: (event) => { state.living = event.op === "start"; return results.services()[0]; },
   };
   const api = {
     emitCustomEvent(name, event) {
@@ -59,7 +56,8 @@ test("the routes ask script-bots:control only, and refuse actions outside the pa
   const snapshot = await request(api, "GET", "/api/script-bots");
   assert.equal(snapshot.status, 200);
   assert.equal(snapshot.body.available, true);
-  assert.deepEqual(snapshot.body.services.map((service) => service.id), ["living"]);
+  assert.deepEqual(snapshot.body.scripts.map((script) => script.id), ["roam", "skilling"]);
+  assert.equal(snapshot.body.services, undefined, "there are no services: Living World is a script");
   const deploy = await request(api, "POST", "/api/script-bots/control", { action: "deploy", script: "roam", count: 2, location: { x: 1, y: 2, z: 0 } });
   assert.deepEqual(deploy.body.result.spawned, ["new0", "new1"]);
   assert.equal(calls.at(-1).source, "panel");
@@ -73,7 +71,7 @@ test("without ScriptBots the snapshot says so instead of failing", async () => {
   assert.match(snapshot.body.error, /not running/);
 });
 
-test("the Script bots section turns the Living World on, deploys and removes a bot", async (t) => {
+test("the Script bots section deploys and removes a bot", async (t) => {
   const { api: game, calls, state } = fakeScriptBots();
   const dom = new JSDOM("<main></main>", { runScripts: "outside-only", url: "http://localhost:49600/" });
   t.after(() => dom.window.close());
@@ -91,15 +89,8 @@ test("the Script bots section turns the Living World on, deploys and removes a b
   const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   await settle();
   const button = (text) => [...container.querySelectorAll("button")].find((b) => b.textContent === text);
-  assert.match(container.textContent, /Living World · off/);
   assert.match(container.textContent, /Logged in \(1\)/);
-
-  button("Turn on").click();
-  await settle();
-  assert.equal(state.living, true);
-  assert.match(container.textContent, /Living World · on/);
-  const asked = calls.find((call) => call.action === "service");
-  assert.deepEqual([asked.id, asked.op, asked.source], ["living", "start", "panel"]);
+  assert.doesNotMatch(container.textContent, /Living World ·/);
 
   container.querySelector("form").dispatchEvent(new w.Event("submit", { cancelable: true }));
   await settle();

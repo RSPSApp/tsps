@@ -211,15 +211,20 @@ test("living_world: a director script that logs accounts in, plays their jobs an
   assert.throws(() => script.accounts({ count: 1, params: { ...params, account: "Zed Living" }, at: here, taken: () => true }), /in the game already/);
 
   const name = accounts[0].name;
-  const pick = script.next({ username: name, previous: null, nowMs: Date.now() });
+  const pick = script.next({ username: name, isBot: true, previous: null, nowMs: Date.now() });
   assert.ok(["skilling", "roam", "pvp_fighter"].includes(pick.script), pick.script);
   assert.ok(pick.forMs >= 60_000 && pick.forMs <= 30 * 60_000);
   assert.ok(pick.label);
   const profile = roster.find((entry) => entry.name === name);
   const left = profile.doing.left;
-  script.next({ username: name, previous: { ...pick, playedMs: 60_000 }, nowMs: Date.now() });
+  script.next({ username: name, isBot: true, previous: { ...pick, playedMs: 60_000 }, nowMs: Date.now() });
   assert.ok(profile.doing !== null);
   assert.ok(profile.doing.left <= left, "the minutes played live are the job's");
+
+  const before = roster.length;
+  assert.equal(script.next({ username: "A Real Player", isBot: false, previous: null, nowMs: Date.now() }), null);
+  assert.equal(LivingWorld._state.live.has("a real player"), false, "a real player's account never joins the roster");
+  assert.equal(roster.length, before);
 
   script.leave({ username: name });
   assert.equal(LivingWorld._state.live.has(name.toLowerCase()), false);

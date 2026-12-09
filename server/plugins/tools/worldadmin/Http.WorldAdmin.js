@@ -14,6 +14,7 @@ const PANEL_ASSETS = new Map([
   ["panel.js", "application/javascript; charset=utf-8"],
   ["Players.WorldAdmin.js", "application/javascript; charset=utf-8"],
   ["ScriptBots.WorldAdmin.js", "application/javascript; charset=utf-8"],
+  ["ScriptBots.WorldAdmin.css", "text/css; charset=utf-8"],
   ["silver-crown.png", "image/png"],
   ["gold-crown.png", "image/png"],
   ["panel.css", "text/css; charset=utf-8"],

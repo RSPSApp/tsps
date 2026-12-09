@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-201 quests · ✅ passed: 24 · ⚠️ passed with issues: 35 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 69 · untested: 57
+201 quests · ✅ passed: 25 · ⚠️ passed with issues: 35 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 68 · untested: 57
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -33,7 +33,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Cabin Fever](cabin-fever/README.md) | ⚠️ passed with issues | 2026-11-20 | agent | claude-opus-5-5 | 4 |
 | [Children of the Sun](children-of-the-sun/README.md) | 🔁 needs recheck | 2026-10-30 | agent | grok-4.7 | 6 |
 | [Client of Kourend](client-of-kourend/README.md) | ✅ passed | 2026-10-23 | agent |  | 1 |
-| [Clock Tower](clock-tower/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-opus-5-5 | 1 |
+| [Clock Tower](clock-tower/README.md) | ✅ passed | 2026-12-09 | agent | claude-opus-5-5 | 1 |
 | Cold War | untested |  |  |  |  |
 | [Contact!](contact/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | [Cook's Assistant](cooks-assistant/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 1 |

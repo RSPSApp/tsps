@@ -11,6 +11,7 @@
 // starts again after a back-off, its status and parameters are kept on the bot, and a run started
 // on the bot from outside (the MCP, a mind) holds its script meanwhile (Control.ScriptBots).
 
+const Services = require("./Services.ScriptBots");
 const { scriptAction, PARAMS_ATTRIBUTE } = require("../sdk/ScriptRuntime.PlayerSdk");
 const { BotServer, worldServer } = require("../sdk/Server.PlayerSdk");
 const { startObjectIndex } = require("../sdk/ObjectIndex.PlayerSdk");
@@ -75,7 +76,8 @@ function startWorld() {
   if (host.started) return;
   host.started = true;
   startPvpWorld(worldServer());
-  class ScriptBotsTask extends host.api.core.Task { execute() { tickAll(); } }
+  // The bots' turns, then the services built on them (Living World): one tick for all.
+  class ScriptBotsTask extends host.api.core.Task { execute() { tickAll(); Services.tick(); } }
   host.api.core.TaskManager.submit(new ScriptBotsTask(1));
 }
 

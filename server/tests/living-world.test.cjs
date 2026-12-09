@@ -166,3 +166,61 @@ test("every routine the Living World plays live is a ScriptBots skilling routine
   const routines = new Set(listRoutines().map((routine) => routine.id));
   for (const [product, entry] of Object.entries(D.file("live-jobs.json").routines)) assert.ok(routines.has(entry.routine), product);
 });
+
+test("the Living World uses nothing of the core API: it is a ScriptBots service", () => {
+  for (const file of fs.readdirSync(LIVING).filter((name) => name.endsWith(".js"))) {
+    const code = fs.readFileSync(path.join(LIVING, file), "utf8").replace(/\/\/.*$/gm, "");
+    assert.doesNotMatch(code, /\bapi\.core\b|\.core\./, `${file} reaches the core API`);
+  }
+});
+
+test("as a service: registered with ScriptBots, turned on, ticked, asked and turned off through script-bots:control", () => {
+  const Services = require("../plugins/scriptbots/Services.ScriptBots");
+  const Control = require("../plugins/scriptbots/Control.ScriptBots");
+  const LivingWorld = require("../plugins/scriptbots/living/LivingWorld.plugin");
+  const listeners = new Map();
+  const commands = new Map();
+  const deploys = [];
+  const api = {
+    core: { PlayerRights: { ADMINISTRATOR: "admin" } },
+    onCustomEvent: (name, fn) => listeners.set(name, [...(listeners.get(name) ?? []), fn]),
+    emitCustomEvent: (name, event) => {
+      if (name === "script-bots:control" && event.action === "deploy") {
+        deploys.push(event);
+        event.result = { ok: true, spawned: event.names };
+        return;
+      }
+      for (const fn of listeners.get(name) ?? []) fn(event);
+    },
+    registerCommand: (name, fn, rights) => commands.set(name, { fn, rights }),
+    onServerStartup() {}, onServerShutdown() {}, onPlayerLogout() {},
+    getPluginConfig: (key, fallback) => (key === "LivingWorld:population" ? 20 : fallback),
+    log() {},
+  };
+  Services._services.clear();
+  Control.registerControl(api);
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "living-")), "living-world.json");
+  LivingWorld._state.file = file;
+  LivingWorld.register({ ...api, onCustomEvent: api.onCustomEvent });
+  const control = (action, args = {}) => {
+    const event = { action, ...args };
+    api.emitCustomEvent("script-bots:control", event);
+    if (event.error) throw new Error(event.error);
+    return event.result;
+  };
+  assert.equal(commands.get("lw")?.rights, "admin", "ScriptBots registers ::lw for admins");
+  assert.deepEqual(control("services").map((service) => [service.id, service.running]), [["living", false]]);
+  assert.equal(control("service", { id: "living", op: "start" }).running, true);
+  Services.tick(Date.now());
+  assert.ok(LivingWorld._state.ticks >= 1, "ScriptBots' tick reaches the service");
+  const status = control("service", { id: "living", op: "status" });
+  assert.match(status.summary, /20 accounts/);
+  const name = LivingWorld._state.roster.bots[0].name;
+  const who = control("service", { id: "living", op: "command", words: ["who", name.replace(/ /g, "_")] });
+  assert.match(who.lines[0], new RegExp(name));
+  const said = [];
+  commands.get("lw").fn({ player: { sendMessage: (text) => said.push(text) }, parts: ["lw", "off"] });
+  assert.match(said[0], /Living World off/);
+  assert.equal(LivingWorld._state.running, false);
+  assert.ok(fs.existsSync(file), "turning it off saves the roster");
+});

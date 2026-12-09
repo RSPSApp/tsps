@@ -8,7 +8,11 @@
 //
 // It is built on the player SDK alone: it reads the game through sdk.server and sdk.data, and its
 // bots are deployed, steered and removed through ScriptBots' control surface (script-bots:control).
+// It is a ScriptBots service (Services.ScriptBots): ScriptBots gives it its game tick and its chat
+// command, and turns it on and off for ::sbot, the agent MCP and the panels. It uses nothing of the
+// core API.
 //
+//   ::lw  (or ::sbot living ...)
 //   ::lw                 the world at a glance
 //   ::lw who <name>      one account: levels, job, bank worth, record
 //   ::lw live            who is in the game now
@@ -111,7 +115,6 @@ function tick() {
 // ::lw
 // ---------------------------------------------------------------------------------------------
 
-const say = (player, text) => player.sendMessage(String(text).slice(0, 240));
 const coins = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}b` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}m` : n >= 1e3 ? `${Math.floor(n / 1e3)}k` : String(Math.floor(n)));
 const bankWorth = (profile) => Object.entries(profile.items).reduce((sum, [id, amount]) => sum + D.priceOf(Number(id)) * amount, 0);
 
@@ -133,46 +136,48 @@ function describe(profile) {
     + `${profile.record.kills} kills/${profile.record.deaths} deaths`;
 }
 
-function command({ player, parts = [] }) {
-  const [, sub = "", ...rest] = parts;
-  try {
-    switch (sub.toLowerCase()) {
-      case "": {
-        const s = summary();
-        say(player, `Living World ${s.running ? "on" : "off"}: ${s.accounts} accounts, ${s.live} in the game; ${Object.entries(s.doing).map(([kind, n]) => `${n} ${kind}`).join(", ")}`);
-        break;
-      }
-      case "who": {
-        const name = rest.join(" ").replace(/_/g, " ").toLowerCase();
-        const profile = state.roster?.bots.find((entry) => entry.name.toLowerCase() === name);
-        say(player, profile ? describe(profile) : `No Living World account named ${name}`);
-        if (profile?.feed?.length) say(player, `Lately: ${profile.feed.slice(-3).join("; ")}`);
-        break;
-      }
-      case "live": {
-        const live = [...(state.near?.live.values() ?? [])];
-        say(player, live.length ? `In the game: ${live.map((entry) => `${entry.profile.name} (${entry.job?.label ?? "?"})`).join(", ")}` : "No Living World account is in the game");
-        break;
-      }
-      case "feed":
-        for (const line of (state.world?.feed ?? []).slice(-6)) say(player, line.text);
-        break;
-      case "on":
-        start();
-        say(player, "Living World on");
-        break;
-      case "off":
-        stop();
-        say(player, "Living World off: every account is back on paper");
-        break;
-      default:
-        say(player, "::lw | who <name> | live | feed | on | off");
-    }
-  } catch (error) {
-    say(player, error.message);
-  }
-  return true;
+function summaryLine() {
+  const s = summary();
+  const doing = Object.entries(s.doing).map(([kind, n]) => `${n} ${kind}`).join(", ");
+  return `${s.accounts} accounts, ${s.live} in the game${doing ? `; ${doing}` : ""}`;
 }
+
+/** The words after ::lw (or ::sbot living): the lines to show. on, off and status ScriptBots answers. */
+function commandLines(words = []) {
+  const [sub = "", ...rest] = words;
+  switch (sub.toLowerCase()) {
+    case "":
+      return [`Living World ${state.running ? "on" : "off"}: ${summaryLine()}`];
+    case "who": {
+      const name = rest.join(" ").replace(/_/g, " ").toLowerCase();
+      const profile = state.roster?.bots.find((entry) => entry.name.toLowerCase() === name);
+      if (!profile) return [`No Living World account named ${name}`];
+      return [describe(profile), ...(profile.feed?.length ? [`Lately: ${profile.feed.slice(-3).join("; ")}`] : [])];
+    }
+    case "live": {
+      const live = [...(state.near?.live.values() ?? [])];
+      return [live.length ? `In the game: ${live.map((entry) => `${entry.profile.name} (${entry.job?.label ?? "?"})`).join(", ")}` : "No Living World account is in the game"];
+    }
+    case "feed": {
+      const lines = (state.world?.feed ?? []).slice(-6).map((line) => line.text);
+      return lines.length ? lines : ["Nothing has happened yet"];
+    }
+    default:
+      return ["::lw | who <name> | live | feed | on | off | status"];
+  }
+}
+
+/** The Living World as a ScriptBots service. */
+const service = {
+  id: "living",
+  name: "Living World",
+  description: "A population that keeps playing on paper and logs in as ScriptBots bots near players.",
+  start,
+  stop,
+  status: () => ({ running: state.running, summary: state.roster ? summaryLine() : "not started yet", details: summary() }),
+  tick: () => tick(),
+  command: { name: "lw", help: "Living World: the background population and its accounts in the game", run: commandLines },
+};
 
 module.exports = {
   name: "LivingWorld",
@@ -188,15 +193,15 @@ module.exports = {
   },
   register(api) {
     state.api = api;
-    api.registerCommand("lw", command, api.core.PlayerRights.ADMINISTRATOR, "Living World: the background population and its accounts in the game");
+    const event = { service };
+    api.emitCustomEvent("script-bots:service", event);
+    if (!event.registered) console.warn(`[LivingWorld] not registered with ScriptBots: ${event.error ?? "ScriptBots is not loaded"}`);
     api.onServerStartup(() => {
-      class LivingWorldTask extends api.core.Task { execute() { tick(); } }
-      api.core.TaskManager.submit(new LivingWorldTask(1));
       if (setting(CONFIG.enabled, false) === true) start();
     });
     api.onServerShutdown?.(() => saveRoster(true));
     api.onCustomEvent("living-world:summary", (event) => { event.summary = summary(); });
   },
   // For tests and tools.
-  _state: state, start, stop, tick, summary, describe,
+  _state: state, start, stop, tick, summary, describe, commandLines, service,
 };

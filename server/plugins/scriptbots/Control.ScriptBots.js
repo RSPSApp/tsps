@@ -15,6 +15,8 @@
 //   hold      username                             stop everything, stand still until release
 //   remove    username                             log the bot out
 //   mind      username, attach (true/false)        give the bot an LLM mind, or take it away
+//   services                                       the services built on ScriptBots (Living World)
+//   service   id, op (start|stop|status|command), words   turn a service on or off, or ask it
 //
 // A takeover: a run started on a bot from outside its script (the MCP's execute_code and
 // run_script, a mind's code) holds the script while it runs and resumes it when the run ends,
@@ -23,6 +25,7 @@
 const Host = require("./Host.ScriptBots");
 const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../sdk/ScriptRuntime.PlayerSdk");
 const { applySetup, planSetup, describeSetup } = require("./AccountSetup.ScriptBots");
+const Services = require("./Services.ScriptBots");
 
 let api = null;
 const emit = (name, payload) => api.emitCustomEvent(name, payload);
@@ -163,6 +166,8 @@ function onRunStarted({ username, execution, interject, then }) {
 const actions = {
   list, scripts, deploy, assign, params: setParams, setup, run, release, hold: holdStill, remove, mind,
   describe: ({ username }) => describe(Host.entryOf(username)),
+  services: () => Services.list(),
+  service: ({ id, op, words }) => Services.run({ id, op, words }),
 };
 
 function answer(event) {
@@ -207,7 +212,7 @@ function command({ player, parts = [] }) {
     switch ((sub ?? "").toLowerCase()) {
       case "":
       case "help":
-        say(player, "::sbot <script> [count] [name value ...] | list | scripts | params | assign | setup | hold | release | remove | removeall | mind");
+        say(player, "::sbot <script> [count] [name value ...] | list | scripts | params | assign | setup | hold | release | remove | removeall | mind | services | <service> on|off|...");
         break;
       case "list": {
         const bots = list();
@@ -217,6 +222,11 @@ function command({ player, parts = [] }) {
       case "scripts":
         say(player, `Scripts: ${scripts().map((script) => script.id).join(", ")}`);
         break;
+      case "services": {
+        const all = Services.list();
+        say(player, all.length ? all.map((service) => `${service.id} (${service.name}): ${service.running ? "on" : "off"}`).join("; ") : "No services");
+        break;
+      }
       case "remove":
         remove({ username: botName(rest[0]) });
         say(player, `Removed ${botName(rest[0])}`);
@@ -246,6 +256,10 @@ function command({ player, parts = [] }) {
         say(player, summary(mind({ username: botName(rest[0]), attach: (rest[1] ?? "on").toLowerCase() !== "off", persona: rest.slice(2).join(" ") || undefined })));
         break;
       default: {
+        if (Services._services.has(sub.toLowerCase())) {
+          serviceCommand(player, sub, rest);
+          break;
+        }
         const count = /^\d+$/.test(rest[0] ?? "") ? Math.min(50, Number(rest.shift())) : 1;
         const at = player.getLocation();
         const result = deploy({ script: sub, count, params: parseCommandParams(rest.join(" ")), location: { x: at.getX(), y: at.getY(), z: at.getZ() }, source: "command" });
@@ -258,8 +272,29 @@ function command({ player, parts = [] }) {
   return true;
 }
 
+/** `::sbot <service> on|off|status|<its own words>`, and the service's own command (`::lw ...`). */
+function serviceCommand(player, id, words) {
+  const op = (words[0] ?? "status").toLowerCase();
+  if (["on", "off", "start", "stop", "status"].includes(op)) {
+    const result = Services.run({ id, op });
+    say(player, `${result.name} ${result.running ? "on" : "off"}${result.summary ? `: ${result.summary}` : ""}`);
+    return;
+  }
+  for (const line of Services.run({ id, op: "command", words }).lines) say(player, line);
+}
+
+const commandFor = (service) => ({ player, parts = [] }) => {
+  try {
+    serviceCommand(player, service.id, parts.slice(1));
+  } catch (error) {
+    say(player, error.message);
+  }
+  return true;
+};
+
 function registerControl(pluginApi) {
   api = pluginApi;
+  Services.startServices(api, commandFor);
   api.onCustomEvent("script-bots:control", answer);
   api.onCustomEvent("sdk:run-started", onRunStarted);
   api.registerCommand("sbot", command, api.core.PlayerRights.ADMINISTRATOR, "ScriptBots: log in and control bots that run bot scripts");

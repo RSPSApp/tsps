@@ -74,7 +74,7 @@ function scripts() {
 }
 
 function answerScripts(event) {
-  event.scripts = [...scripts().values()].map(({ id, name, description, style, params, members }) => ({ id, name, description, style, params, members: members === true }));
+  event.scripts = [...scripts().values()].map(({ id, name, description, style, params, members, group }) => ({ id, name, description, style, params, members: members === true, group: group ?? null }));
 }
 
 function answerRunScript(event) {

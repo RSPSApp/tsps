@@ -88,7 +88,7 @@ function fakeControl() {
     calls.push([action, args]);
     switch (action) {
       case "list": return bots;
-      case "scripts": return [{ id: "roam", name: "Roam", description: "Walks around", params: { radius: { type: "number", default: 6, min: 1, max: 30 }, run: { type: "boolean", default: false } } },
+      case "scripts": return [{ id: "roam", name: "Roam", group: "world", description: "Walks around", params: { radius: { type: "number", default: 6, min: 1, max: 30 }, run: { type: "boolean", default: false } } },
         { id: "skilling", name: "Skilling", description: "", params: {} }];
       case "plans": return plans;
       case "playing": return { username: args.username, bot: false, run: mine };
@@ -160,12 +160,18 @@ test("Scripts tab: draft parameters, then deploy new bots here, on yourself or o
   const ui = makeHandlers(ctxOf(control));
   const player = fakePlayer();
   ui.open(player, L.TAB.SCRIPTS);
+  // Scripts sit under a group header (roam is World life); a header cannot be selected.
+  assert.equal(text(player, K.ROW_LABEL[0]), "WORLD LIFE");
   ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
+  assert.equal(text(player, K.FIELD_LABEL[0]) || "", "");
+  ui.clickRow({ player, ...click(K.ROW_BAND[1]) });
   assert.equal(text(player, K.FIELD_LABEL[0]), "Run on");
   assert.equal(text(player, K.FIELD_VALUE[0]), "New bots");
+  assert.equal(text(player, K.FIELD_LABEL[2]), "Usually set");
+  assert.match(text(player, K.FIELD_VALUE[2]), /^radius=/);
   ui.clickField({ player, ...click(K.FIELD_BAND[1]) }); // How many
   player.input.execute("5");
-  ui.clickField({ player, ...click(K.FIELD_BAND[3]) }); // run: yes/no
+  ui.clickField({ player, ...click(K.FIELD_BAND[4]) }); // run: yes/no
   ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.SCRIPTS][0][0]) });
   assert.deepEqual(calls.find(([action]) => action === "deploy")[1], { script: "roam", count: 5, params: { run: true }, location: { x: 3200, y: 3210, z: 0 }, source: "sbots" });
   assert.match(text(player, K.STATUS), /Logged in 5 on roam/);

@@ -89,6 +89,7 @@ async function run(ctx) {
 
 const geLife = {
   id: "ge_life",
+  group: "world",
   name: "Grand Exchange life",
   description:
     "Stands around the Grand Exchange as a bankstander, high alchemist, crafter (fletching, stringing, gems), bonfire tender or " +

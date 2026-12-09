@@ -5,6 +5,7 @@
 // woodcutting is target=Oak option="Chop down", fishing kind=npc target="Fishing spot" option=Net.
 const gather = {
   id: "gather",
+  group: "skilling",
   name: "Gather (any skill)",
   description: "Clicks an option on the nearest matching object or NPC in an area until the inventory is full, then drops, banks or stops. Covers woodcutting, mining, fishing, thieving stalls and the like.",
   params: {

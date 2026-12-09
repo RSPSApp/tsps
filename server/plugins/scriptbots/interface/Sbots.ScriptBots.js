@@ -81,6 +81,32 @@ function registerSbots(api, control, deps = {}) {
   return handlers.open;
 }
 
+const GROUPS = [
+  ["skilling", "SKILLING"], ["combat", "COMBAT"], ["quests", "QUESTS"],
+  ["minigames", "MINIGAMES"], ["world", "WORLD LIFE"], ["tools", "TOOLS"],
+];
+
+/** A script's kind: its own `group`, else minigames for minigame scripts, else tools. */
+const groupOf = (script) => (GROUPS.some(([id]) => id === script.group) ? script.group : script.minigame ? "minigames" : "tools");
+
+/** The scripts grouped by kind, each group under a header row that cannot be selected. */
+function scriptRows(scripts) {
+  const rows = [];
+  for (const [id, title] of GROUPS) {
+    const own = scripts.filter((script) => groupOf(script) === id).sort((a, b) => a.name.localeCompare(b.name));
+    if (!own.length) continue;
+    rows.push({ key: `#${id}`, label: title, detail: `${own.length}`, header: true });
+    for (const script of own) rows.push({ key: script.id, label: script.name, detail: script.id, script });
+  }
+  return rows;
+}
+
+/** One line of the parameters usually changed: the first few, with their defaults. */
+function usuallySet(script) {
+  const shown = Object.entries(script.params ?? {}).slice(0, 3).map(([key, spec]) => (spec.default === undefined || spec.default === "" ? key : `${key}=${spec.default}`));
+  return shown.join(", ");
+}
+
 function makeHandlers(ctx) {
   const { control } = ctx;
   const sessionOf = (player) => (player.getInterfaceId?.() === GROUP_ID ? sessions.get(player) ?? null : null);
@@ -127,13 +153,15 @@ function makeHandlers(ctx) {
     },
     [TAB.SCRIPTS]: {
       head: "Bot scripts",
-      rows: () => control("scripts").map((script) => ({ key: script.id, label: script.name, detail: script.id, script })),
+      rows: () => scriptRows(control("scripts")),
       inspect(state, row) {
         if (!row) return { title: "No script selected", subtitle: "Pick a script to set it up", fields: [] };
         const draft = draftOf(state, row.script);
         const fields = [{ kind: "target", label: "Run on", value: TARGETS[draft.target] }];
         if (draft.target === 0) fields.push({ kind: "count", label: "How many", value: draft.count });
         if (draft.target === 2) fields.push({ kind: "player", label: "Player", value: draft.player || "(type a name)" });
+        const usual = usuallySet(row.script);
+        if (usual) fields.push({ kind: "info", label: "Usually set", value: usual });
         for (const [key, spec] of Object.entries(row.script.params ?? {})) {
           fields.push({ kind: "param", key, spec, label: spec.label ?? key, value: draft.params[key] ?? spec.default });
         }
@@ -333,7 +361,7 @@ function makeHandlers(ctx) {
     const state = sessionOf(player);
     if (!state) return false;
     const row = state.rows[K.ROW_BAND.indexOf(buttonId & 0xffff)];
-    if (!row) return true;
+    if (!row || row.header) return true;
     state.selected[state.tab] = row.key;
     state.prompt = null;
     state.status = "";
@@ -556,4 +584,4 @@ function makeHandlers(ctx) {
   return { open, clickTab, clickRow, clickField, clickButton, render, sessionOf, planOfBots };
 }
 
-module.exports = { registerSbots, makeHandlers, INTERFACE, sessions, GROUP_ID };
+module.exports = { scriptRows, usuallySet, registerSbots, makeHandlers, INTERFACE, sessions, GROUP_ID };

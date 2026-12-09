@@ -3,6 +3,7 @@
 // Bot script: walk to a tile (doors and gates on the way are opened), then end.
 const walkTo = {
   id: "walk_to",
+  group: "world",
   name: "Walk to a tile",
   description: "Walks to a tile, opening doors and gates on the way, and ends there.",
   params: {

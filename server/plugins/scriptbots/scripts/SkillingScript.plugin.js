@@ -9,6 +9,7 @@ const { listRoutines, compileRoutine, createRoutineRun } = require("./skilling/R
 
 const skilling = {
   id: "skilling",
+  group: "skilling",
   name: "Skilling routine",
   description:
     "Plays a skilling routine where the bot stands (or at `area`): gathers until the inventory is full, then " +

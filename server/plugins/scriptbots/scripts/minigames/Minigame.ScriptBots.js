@@ -208,6 +208,7 @@ function assignForcedKit(state, { loadoutId, archetypeId, tier = null, excludeF2
 function defineMinigameScript({ id, name, description, game, params = {}, prepare, enter, setup }) {
   return {
     id, name, description, params, setup, prepare, enter,
+    group: "minigames",
     style: "tick",
     pvpEngine: true,
     minigame: game,

@@ -3,6 +3,7 @@
 // Bot script: go to a bank, deposit everything except the items to keep, then end.
 const bankItems = {
   id: "bank_items",
+  group: "skilling",
   name: "Bank items",
   description: "Walks to the bank tile (or the nearest bank in view), deposits everything but the kept items, and ends.",
   params: {

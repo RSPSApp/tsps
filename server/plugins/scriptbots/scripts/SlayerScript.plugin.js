@@ -118,6 +118,7 @@ async function run(ctx) {
 
 const slayer = {
   id: "slayer",
+  group: "combat",
   name: "Slayer",
   members: true,
   description:

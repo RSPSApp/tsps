@@ -210,6 +210,7 @@ function leave({ username }) {
 
 const script = {
   id: "living_world",
+  group: "world",
   name: "Living World account",
   description: "Plays one Living World account: logs in with its levels and bank and works its persona's jobs (skilling, PKing, questing, banking), keeping what it gains.",
   params: {

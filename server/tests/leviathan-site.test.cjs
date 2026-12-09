@@ -387,7 +387,9 @@ test('a death on the way out still brings the minimap back and clears busy', t =
   const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan'), varbits = [];
   Site.attach(h.api);
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
-  t.mock.method(h.p.getPacketSender(), 'sendVarbit', function (id, value) { varbits.push([id, value]); return this; });
+  const sender = new Proxy({}, { get: (_, name) => name === 'sendVarbit' ? (id, value) => (varbits.push([id, value]), sender)
+    : name === 'getVarbit' || name === 'getVarp' ? () => 0 : () => sender });
+  h.p.getPacketSender = () => sender;
   h.p.setLocation(h.Common.location(h.Common.data.site.campReturn));
   Site.travel({ player: h.p, objectId: 49212 });
   h.step(3);

@@ -60,9 +60,9 @@ function foodIn(sdk, params) {
   return sdk.getInventory().find(isFood) ?? null;
 }
 
-function hurt(sdk, fraction) {
+function hurt(sdk, percent) {
   const me = sdk.getPlayer();
-  return me.hitpoints <= Math.max(1, Math.floor(me.maxHitpoints * fraction));
+  return me.hitpoints <= Math.max(1, Math.floor((me.maxHitpoints * percent) / 100));
 }
 
 /** Whether another player or monster is already fighting this NPC. */
@@ -161,7 +161,7 @@ const tasks = [
     async run({ sdk, state, params }) {
       await sdk.waitForTicks(10);
       const me = sdk.getPlayer();
-      if (me.hitpoints >= me.maxHitpoints * params.startAt || foodIn(sdk, params)) state.restUntil = 0;
+      if (me.hitpoints >= (me.maxHitpoints * params.startAt) / 100 || foodIn(sdk, params)) state.restUntil = 0;
     },
   },
   {
@@ -269,8 +269,8 @@ const trainCombat = {
     area: { type: "tile", label: "Stay within this tile's radius (x y plane); empty: wherever the monsters are" },
     radius: { type: "number", label: "How far to look for monsters", default: 14, min: 3, max: 40 },
     food: { type: "string", label: "Food to eat (a regular expression); empty: anything edible" },
-    eatAt: { type: "number", label: "Eat in a fight at this share of hitpoints", default: 0.5, min: 0.1, max: 0.9 },
-    startAt: { type: "number", label: "Do not start a fight below this share of hitpoints", default: 0.6, min: 0.1, max: 1 },
+    eatAt: { type: "number", label: "Eat in a fight below this percent of hitpoints", default: 50, min: 10, max: 90 },
+    startAt: { type: "number", label: "Do not start a fight below this percent of hitpoints", default: 60, min: 10, max: 100 },
     bury: { type: "boolean", label: "Bury bones", default: true },
     loot: { type: "list", label: "Ground items to pick up (names)", default: ["Coins"] },
     dress: { type: "boolean", label: "Wear better metal armour and weapons from the inventory", default: true },

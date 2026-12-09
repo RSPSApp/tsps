@@ -40,7 +40,10 @@ different, and what is not done.
 ## How well it is checked
 
 The scripts are unit-tested against a fake SDK (what they ask for, in what order, when they stop;
-`tests/script-bots-*.test.cjs`) and the plans and director against their rules. They have **not**
-been played in a running game yet: NPC names, item names on the Grand Exchange, dialogue wording and
-walk targets are the first thing to check when one is tried over the agent MCP (see
-[bot-scripts.md](agents/bot-scripts.md#using-the-agent-mcp)).
+`tests/script-bots-*.test.cjs`) and the plans and director against their rules.
+
+Played in a running server over the agent MCP: **`train_combat` only** (a fresh account on the Lumbridge
+cows picked a target, fought it and gained Attack XP; that run also caught that number parameters must be
+whole numbers). `slayer`, `quest`, `boss`, `make` and `ge_life` have **not** been played in a game yet:
+NPC names, item names on the Grand Exchange, dialogue wording and walk targets are the first thing to
+check when each is tried (see [bot-scripts.md](agents/bot-scripts.md#using-the-agent-mcp)).

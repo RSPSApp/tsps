@@ -59,7 +59,7 @@ async function run(ctx) {
     const before = state.bossKills;
     await ctx.runScript("train_combat", {
       style: params.style, target: `^${escapeRegex(params.boss)}$`, radius: 30, food: params.food || undefined,
-      loot: params.loot, until: "you (have )?(defeated|killed)|valuable drop", trips: 1, eatAt: 0.55,
+      loot: params.loot, until: "you (have )?(defeated|killed)|valuable drop", trips: 1, eatAt: 55,
     });
     state.bossKills += 1;
     log(`${params.boss}: kill ${state.bossKills}${before === state.bossKills ? " (none)" : ""}`);

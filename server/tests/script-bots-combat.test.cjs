@@ -89,3 +89,15 @@ test('the script reads only through the SDK', () => {
   const source = require('node:fs').readFileSync(require.resolve('../plugins/scriptbots/scripts/CombatScript.plugin.js'), 'utf8');
   assert.doesNotMatch(source, /require\((?!["']\.\.?\/)/);
 });
+
+test('every number parameter of the combat, Slayer, boss, quest, make and exchange scripts is a whole number a caller can give', () => {
+  const dir = '../plugins/scriptbots/scripts/';
+  for (const file of ['CombatScript', 'SlayerScript', 'BossScript', 'QuestScript', 'MakeScript', 'GeLifeScript']) {
+    const def = Scripts.defineBotScript(require(`${dir}${file}.plugin.js`).script);
+    for (const [name, spec] of Object.entries(def.params)) {
+      if (spec.type !== 'number') continue;
+      for (const value of [spec.default, spec.min, spec.max]) if (value !== undefined) assert.ok(Number.isInteger(value), `${def.id}.${name}`);
+      assert.doesNotThrow(() => Scripts.resolveParams(def, { [name]: spec.default ?? 1 }), `${def.id}.${name}`);
+    }
+  }
+});

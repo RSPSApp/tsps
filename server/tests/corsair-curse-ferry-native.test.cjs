@@ -22,7 +22,7 @@ const core = PluginManager.getCoreApi();
 
 const FERRY_RIMMINGTON = 1064, FERRY_COVE = 7980, CROSSROADS = 7959;
 const TOCK_1OP = 7956, TOCK_2OPS = 7958, INVISIBLE = 716;
-const RIMMINGTON_LANDING = [2911, 3226, 0], COVE_LANDING = [2578, 2837, 1];
+const RIMMINGTON_LANDING = [2909, 3230, 1], COVE_LANDING = [2578, 2837, 1];
 let quest, rimmington, cove, crossroads, nextIndex = 1900;
 
 before(async () => {
@@ -184,4 +184,22 @@ test("at wire 5 Tock at the crossroads still leads to wire 10, the only way on",
   // Parent 7959 transforms to -1 (no NPC) past wire 5, so it keeps its own id but offers nothing to click.
   assert.deepEqual(h.actions(crossroads), [], "and the crossroads is empty: nothing left to talk to");
   assert.equal(rimmington.getContentId(h.player), TOCK_1OP, "the captain now waits at Rimmington to be asked");
+});
+
+test("Tock's 'Please take me back to Rimmington.' sails as live does: the box, then his deck three ticks later", async (t) => {
+  const h = harness(t, [2577, 2837, 1]);
+  h.setWire(15);
+  await h.option(cove, "Talk-to");
+  await h.chooseWhenOffered("Please take me back to Rimmington.");
+  // The player's line, then the held box (capture ticks 7436-7445).
+  let boxAt = -1;
+  for (let i = 0; i < 12 && boxAt < 0; i++) {
+    if (h.player.getPacketSender().getChatboxGroupId() === 229) boxAt = i;
+    else if (h.manager.isActive()) await h.nextLine();
+    else h.tick();
+  }
+  assert.ok(boxAt >= 0, "the sailing box opened");
+  assert.ok(h.where()[0] < 2600 && h.where()[2] === 1, "still aboard at the cove while the box shows");
+  for (let i = 0; i < 3; i++) h.tick();
+  assert.deepEqual(h.where(), RIMMINGTON_LANDING, "on the Rimmington ship's deck three ticks after the box");
 });

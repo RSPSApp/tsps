@@ -102,6 +102,12 @@ module.exports = function registerCorsairCurseQuest(api) {
   // Action / message stage directions on the same page.
   const ACTION_TOCK_LEAVES = "9srM-C";
   const ACTION_SAIL_TO_COVE = "GnY-u6";
+  // Cabin Boy Colin's page: "The ship sails to Rimmington..." and, from Rimmington, "...to Corsair Cove...".
+  const ACTION_SAIL_TO_RIMMINGTON = "3sC14I";
+  const ACTION_SAIL_BACK_TO_COVE = "T6_PWa";
+  const COLIN_PAGE = "Cabin Boy Colin";
+  const VARIANT_FERRY_FROM_COVE = "after-the-corsair-curse-corsair-cove";
+  const VARIANT_FERRY_FROM_RIMMINGTON = "after-the-corsair-curse-rimmington";
   const ACTION_RECEIVE_ARTEFACT = "yRckkD";
   const ACTION_PRESENT_ARTEFACT = "wenZvG";
   const ACTION_TELESCOPE_VIEW = "36K07h";
@@ -116,7 +122,8 @@ module.exports = function registerCorsairCurseQuest(api) {
 
   // Tiles verified against the cache collision map.
   const RIMMINGTON_TILE = { x: 2910, y: 3226, z: 0 };
-  const RIMMINGTON_LANDING = { x: 2911, y: 3226, z: 0 };
+  /** The deck of the ship moored at Rimmington, where the voyage back lands (capture tick 7442). */
+  const RIMMINGTON_LANDING = { x: 2909, y: 3230, z: 1 };
   const COVE_LANDING = { x: 2578, y: 2837, z: 1 };
   const DUNGEON_LANDING = { x: 2011, y: 9007, z: 1 };
   const DIG_TILE = { x: 2503, y: 2839, z: 0 };
@@ -198,6 +205,22 @@ module.exports = function registerCorsairCurseQuest(api) {
     if ((flags & TRAITOR_GNOCCI) !== 0 && (flags & TRAITOR_ARSEN) !== 0) {
       advance(player, STAGE_FIRING_KNOWN);
     }
+  }
+
+  function bankHasItem(player, itemId) {
+    const banks = player.getBanks?.() ?? [];
+    if (banks.some((bank) => bank?.getAmount?.(itemId) > 0)) return true;
+    return (player.getBank?.()?.getAmount?.(itemId) ?? 0) > 0;
+  }
+
+  /** The artefact Tock handed over, carried or banked: Wiki, "Captain Tock can replace it if necessary." */
+  function ownsArtefact(player) {
+    return player.getInventory().getAmount(OGRE_ARTEFACT_ITEM) > 0 || bankHasItem(player, OGRE_ARTEFACT_ITEM);
+  }
+
+  /** Holding the artefact Tess still waits for, but carrying none: Tock hands over another. */
+  function artefactLost(player) {
+    return thief(player) === THIEF_HAS_ARTEFACT && !ownsArtefact(player);
   }
 
   function anyTheoryHeard(player) {
@@ -305,21 +328,24 @@ module.exports = function registerCorsairCurseQuest(api) {
   // Travel
   // ==========================================================================
 
-  function sailToCove(player) {
-    moveTo(player, COVE_LANDING);
-    advance(player, STAGE_ARRIVED);
-  }
-
-  function sailToRimmington(player) {
-    moveTo(player, RIMMINGTON_LANDING);
+  /**
+   * A voyage between the docks as its box: Colin's own "Please take me back to Rimmington." / "Yes please."
+   * steps, or (Travel) the box alone. Every voyage goes through sail() on the box's action.
+   */
+  function voyage(player, npcId, toCove, { withLine = true } = {}) {
+    const variant = toCove ? VARIANT_FERRY_FROM_RIMMINGTON : VARIANT_FERRY_FROM_COVE;
+    return startTranscript(api, player, npcId, COLIN_PAGE, variant, (steps) => {
+      const option = steps.find((step) => step.type === "choice")?.options?.[0]?.steps ?? [];
+      return withLine ? option : option.filter((step) => step.type === "message");
+    });
   }
 
   function handleTravel(event) {
     const { player, npc } = event;
     if (!player || !npc) return false;
     if (quest.getStage(player) === STAGE_NOT_STARTED) return false;
-    if (nearRimmington(npc)) sailToCove(player);
-    else sailToRimmington(player);
+    if (Scenes.playing(player)) return true;
+    voyage(player, npc.getId?.() ?? CAPTAIN_TOCK_FERRY, nearRimmington(npc), { withLine: false });
     return true;
   }
 
@@ -336,7 +362,7 @@ module.exports = function registerCorsairCurseQuest(api) {
       case STAGE_STARTED:
         return VARIANT_START;
       case STAGE_INVESTIGATING:
-        if (thief(player) === THIEF_HEARD) return "arsen-s-curse-talking-to-captain-tock";
+        if (thief(player) === THIEF_HEARD || artefactLost(player)) return "arsen-s-curse-talking-to-captain-tock";
         if (crewResolved(player)) return "traitor-in-the-midst-talking-to-captain-tock";
         if (anyTheoryHeard(player)) {
           return "gnocci-s-curse-talking-to-captain-tock-during-the-investigation-of-the-curses";
@@ -466,7 +492,10 @@ module.exports = function registerCorsairCurseQuest(api) {
       return "arsen-s-curse-talking-to-chief-tess-before-talking-to-captain-tock";
     }
     if (thief(player) === THIEF_HAS_ARTEFACT) {
-      return "arsen-s-curse-talking-to-chief-tess-after-talking-to-captain-tock";
+      // Nothing to present without the artefact in hand: Tess's greeting as before Tock gave it.
+      return player.getInventory().getAmount(OGRE_ARTEFACT_ITEM) > 0
+        ? "arsen-s-curse-talking-to-chief-tess-after-talking-to-captain-tock"
+        : "arsen-s-curse-talking-to-chief-tess-before-talking-to-captain-tock";
     }
     return null;
   }
@@ -535,9 +564,14 @@ module.exports = function registerCorsairCurseQuest(api) {
       player.getPacketSender().sendSoundEffect(SOUND_TOCK_LEAVES, 1, 0, 255);
       return;
     }
-    if (stepId === ACTION_SAIL_TO_COVE) {
+    if (stepId === ACTION_SAIL_TO_COVE || stepId === ACTION_SAIL_BACK_TO_COVE) {
       event.handled = true;
-      sail(player, event);
+      sail(player, event, COVE_LANDING);
+      return;
+    }
+    if (stepId === ACTION_SAIL_TO_RIMMINGTON) {
+      event.handled = true;
+      sail(player, event, RIMMINGTON_LANDING);
       return;
     }
     if (stepId === ACTION_RECEIVE_ARTEFACT) {
@@ -547,6 +581,8 @@ module.exports = function registerCorsairCurseQuest(api) {
       if (thief(player) === THIEF_HEARD) {
         player.getInventory().adds(OGRE_ARTEFACT_ITEM, 1);
         setThief(player, THIEF_HAS_ARTEFACT);
+      } else if (artefactLost(player)) {
+        player.getInventory().adds(OGRE_ARTEFACT_ITEM, 1);
       }
       return;
     }
@@ -574,16 +610,17 @@ module.exports = function registerCorsairCurseQuest(api) {
   }
 
   /**
-   * "The ship sails to Corsair Cove..." (capture ticks 4702-4708): progress 15 and the fade out with the
-   * box, jingle 171; the player is on the cove's deck three ticks later, the fade back in a tick after
-   * that, and the box goes by itself a tick later.
+   * "The ship sails to Corsair Cove..." (capture ticks 4702-4708) and "The ship sails to Rimmington..."
+   * (7439-7445): the fade out with the box, jingle 171; the player is on the other ship's deck three ticks
+   * later, the fade back in a tick after that, and the box goes by itself a tick later. The first voyage
+   * to the cove is progress 15.
    */
-  function sail(player, event) {
-    advance(player, STAGE_ARRIVED);
+  function sail(player, event, landing) {
+    if (landing === COVE_LANDING) advance(player, STAGE_ARRIVED);
     event.box = { statement: true, holdTicks: 5, advance: true };
     Scenes.fade(player, "out");
     player.getPacketSender().sendJingle(JINGLE_SAIL);
-    later(player, 3, () => moveTo(player, COVE_LANDING));
+    later(player, 3, () => moveTo(player, landing));
     later(player, 4, () => Scenes.fade(player, "in"));
   }
 
@@ -598,10 +635,10 @@ module.exports = function registerCorsairCurseQuest(api) {
   function handleDialogueChoice(event) {
     const { player, npcId, option } = event;
     if (!player) return;
-    if (TOCK_NPC_IDS.has(npcId) && option === "Please take me back to Rimmington.") sailToRimmington(player);
-    if (npcId === COLIN_POST && quest.isComplete(player)) {
-      if (option === "Please take me back to Rimmington.") sailToRimmington(player);
-      if (option === "Yes please.") sailToCove(player);
+    // Tock's menu option has no steps on his page: the voyage plays as Colin's does (his own page's).
+    if (TOCK_NPC_IDS.has(npcId) && option === "Please take me back to Rimmington.") {
+      event.end = true;
+      voyage(player, npcId, false);
     }
     if (GNOCCI_NPC_IDS.has(npcId) && option === "Search for the possessed doll and face the consequences." && cook(player) === COOK_HEARD) {
       event.end = true;

@@ -260,6 +260,7 @@ function harness() {
     player, quest, ground, spawned, variant, condition, action, message, choice, line, menu, item, talk, object,
     enterZone, pickUp, add, wield, titan, transcript: () => transcripts.at(-1),
     stage: () => quest.getStage(player),
+    on: (name, handler) => custom.set(name, [...(custom.get(name) ?? []), handler]),
   };
 }
 
@@ -315,6 +316,15 @@ test('stage 0 reaches completion along the wiki route', (ctx) => {
   h.line(N.MERLIN, 'I believe there is a holy island somewhere not far away... I\'m not entirely sure... I spent too long inside that crystal! Anyway, go and talk to someone over there.');
   assert.equal(h.stage(), 3);
   assert.equal(h.variant(N.KING_ARTHUR), 'talking-to-merlin-updating-king-arthur');
+
+  // Devious Minds' High Priest stages (6-8) speak first, as Desert Treasure I defers to them.
+  let deviousMinds = 6;
+  h.on('quest:get-stage', (request) => { if (request.key === 'devious_minds') request.stage = deviousMinds; });
+  for (const stage of [6, 7, 8]) {
+    deviousMinds = stage;
+    assert.equal(h.talk('High Priest', N.HIGH_PRIEST), false, `Devious Minds at ${stage} keeps the High Priest`);
+  }
+  deviousMinds = 9;
 
   // The High Priest asks first; the Grail talk is behind "Ask about the Holy Grail Quest.".
   assert.equal(h.talk('High Priest', N.HIGH_PRIEST), true);
@@ -451,6 +461,7 @@ test('stage 0 reaches completion along the wiki route', (ctx) => {
   assert.equal(h.condition(N.SIR_PERCIVAL, 'If the player has the magic whistle:'), true);
   h.message(N.SIR_PERCIVAL, 'xUC5cW');
   assert.equal(h.stage(), 8);
+  assert.equal(p.inventory.getAmount(I.MAGIC_WHISTLE), 2, 'closing on the whistle box keeps both whistles and the stage');
   h.line(N.SIR_PERCIVAL, 'Ok, I will see you there then!');
   assert.equal(h.stage(), 9);
   assert.equal(p.inventory.getAmount(I.MAGIC_WHISTLE), 1, 'one whistle went to Percival');

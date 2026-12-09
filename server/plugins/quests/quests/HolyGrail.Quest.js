@@ -119,6 +119,9 @@ module.exports = function registerHolyGrailQuest(api) {
   const STAGE_LEGACY_TITAN = 7;
   const STAGE_FINDING_PERCIVAL = 8;
   const STAGE_GIVEN_WHISTLE = 9;
+  /** Devious Minds' stages from the altar to the dead monk, when its High Priest talk comes first. */
+  const DEVIOUS_MINDS_ALTAR_STAGE = 6;
+  const DEVIOUS_MINDS_DEAD_MONK_STAGE = 8;
   const STAGE_COMPLETE = 10;
 
   const NAPKIN_ITEM_ID = ItemIdentifiers.HOLY_TABLE_NAPKIN;
@@ -418,6 +421,8 @@ module.exports = function registerHolyGrailQuest(api) {
     if (!step || !DIALOGUE_NPC_IDS.has(npcId)) return;
     if (!step.from.includes(quest.getStage(player))) return;
     if (step.to === STAGE_STARTED && (merlinsCrystalIncomplete(player) || !meetsSkillRequirements(player))) return;
+    // Tick 3214: the whistle leaves the inventory on the same tick as stage 9.
+    if (step.to === STAGE_GIVEN_WHISTLE) player.getInventory().deleteNumber(MAGIC_WHISTLE_ITEM_ID, 1);
     quest.setStage(player, step.to);
   }
 
@@ -539,6 +544,7 @@ module.exports = function registerHolyGrailQuest(api) {
     if (!HIGH_PRIEST_NPC_IDS.has(npcId)) return false;
     const stage = quest.getStage(player);
     if (stage < STAGE_SPOKEN_MERLIN || stage >= STAGE_COMPLETE) return false;
+    if (deviousMindsAtPriest(player)) return false;
     return startTranscript(api, player, npcId, PAGE, "talking-to-the-high-priest-of-entrana", (raw) => {
       const [greeting, ...grail] = raw;
       const crone = grail.findIndex((step) => step.speaker === "Crone");
@@ -553,6 +559,13 @@ module.exports = function registerHolyGrailQuest(api) {
         ],
       }];
     }, npc);
+  }
+
+  /** Devious Minds' High Priest stages (6-8) speak first, as Desert Treasure I defers to them. */
+  function deviousMindsAtPriest(player) {
+    const request = { player, key: "devious_minds", stage: 0 };
+    api.emitCustomEvent("quest:get-stage", request);
+    return request.stage >= DEVIOUS_MINDS_ALTAR_STAGE && request.stage <= DEVIOUS_MINDS_DEAD_MONK_STAGE;
   }
 
   /** Merlin once the Grail is carried (tick 3880); the transcript has no line for it. */
@@ -882,8 +895,6 @@ module.exports = function registerHolyGrailQuest(api) {
     if (stepId === SACK_OPENED_MESSAGE_ID) openingSack.delete(player);
     // Tick 2574: inside as the box shows, not once it is continued.
     if (stepId === INSIDE_CASTLE_MESSAGE_ID) player.moveTo(toLocation(CASTLE_INSIDE_TILE));
-    // The stage follows on Percival's next line (STAGE_LINES).
-    if (WHISTLE_ACTION_IDS.has(stepId)) player.getInventory().deleteNumber(MAGIC_WHISTLE_ITEM_ID, 1);
   }
 
   function handleAction(event) {

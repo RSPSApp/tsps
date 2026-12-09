@@ -61,6 +61,9 @@
  *   (3128 and 1162 only ever use these); elsewhere, any clear 2x2 within 6 tiles of his spawn.
  * - The enraged special waits a turn when the survivor's own last attack was a special (no recording
  *   has a twin use two in a row; the enraged specials in 3128 and 1162 both follow a plain attack).
+ * - Whichever twin takes the player first opens, and the other waits four ticks. Both recordings
+ *   have Lucius open (3128 1910, 1162 9405); in game both are aggressive, so either may.
+ * - Neither opens with a special. Both recordings open with plain attacks, but neither shows a rule.
  * - The specials go with their caster's death, like the engine's hits in the air (HitQueue.dropHitsFrom).
  */
 

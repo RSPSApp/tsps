@@ -155,11 +155,24 @@ test("places: a skilling routine's job plays the skilling script there, a PK tri
   assert.equal(profile.doing.live.script, "pvp_fighter");
   profile.doing = { kind: "boss", key: "giant_mole", label: "Killing Giant Mole", left: 10, xp: 0 };
   place(profile);
-  assert.equal(profile.doing.live.script, "roam", "a boss trip gears up at a bank where players see it");
+  assert.equal(profile.doing.live.script, "boss", "a boss trip plays the boss script");
+  assert.equal(profile.doing.live.params.boss, "Giant Mole");
   profile.doing = { kind: "minigame", key: "pest_control", label: "Playing Pest Control", left: 10, xp: 0 };
   place(profile);
   assert.deepEqual(profile.doing.at, [2657, 2639, 0], "a minigame with a lobby is played there");
-  assert.equal(profile.doing.live.script, "roam");
+  assert.equal(profile.doing.live.script, "pest_control", "by its own script");
+  profile.doing = { kind: "minigame", key: "wintertodt", label: "Playing Wintertodt", left: 10, xp: 0 };
+  place(profile);
+  assert.equal(profile.doing.live.script, "roam", "one with no script waits at its lobby");
+  profile.doing = { kind: "slayer", key: "task", label: "On a Slayer task", left: 10, xp: 0 };
+  place(profile);
+  assert.equal(profile.doing.live.script, "slayer");
+  profile.doing = { kind: "quest", key: "cooks_assistant", label: "Questing", left: 10, xp: 0 };
+  place(profile);
+  assert.deepEqual(profile.doing.live, { script: "quest", params: { quest: "cooks_assistant" } });
+  profile.doing = { kind: "quest", key: "dragon_slayer_i", label: "Questing", left: 10, xp: 0 };
+  place(profile);
+  assert.equal(profile.doing.live.script, "roam", "a quest with no script is waited on at its first place");
   profile.doing = { kind: "minigame", key: "some_unlisted_game", label: "Playing it", left: 10, xp: 0 };
   place(profile);
   assert.equal(profile.doing.live.script, "roam", "a minigame without a lobby waits at a bank");
@@ -286,4 +299,22 @@ test("focus: a kind of job is certain when the account can do it, whatever the p
   }
   assert.equal(share("skilling", "work") + 0, share("skilling", "work"));
   assert.ok(flush.script.params.focus.choices.includes("minigames"));
+});
+
+test("work: a fight plays train_combat, a bank skill the make script, every make method exists", () => {
+  const profile = Roster.newProfile(new Set());
+  const fight = W.methods().find((method) => method.fight);
+  profile.doing = { kind: "work", key: fight.key, trains: "attack", label: fight.activity, left: 10, xp: 0 };
+  place(profile);
+  assert.equal(profile.doing.live.script, "train_combat");
+  const { METHODS } = require("../plugins/scriptbots/scripts/make/Methods.ScriptBots");
+  const jobs = D.file("live-jobs.json");
+  for (const [skill, list] of Object.entries(jobs.make)) for (const [level, id] of list) assert.ok(METHODS.get(id)?.skill === skill && METHODS.get(id).level === level, id);
+  const smith = W.methods().find((method) => method.skill === "smithing");
+  profile.doing = { kind: "work", key: smith.key, trains: "smithing", label: smith.activity, left: 10, xp: 0 };
+  place(profile);
+  assert.equal(profile.doing.live.script, "make");
+  assert.ok(METHODS.has(profile.doing.live.params.method));
+  const { QUESTS } = require("../plugins/scriptbots/scripts/quests/Quests.ScriptBots");
+  assert.deepEqual([...jobs.quests].sort(), Object.keys(QUESTS).sort());
 });

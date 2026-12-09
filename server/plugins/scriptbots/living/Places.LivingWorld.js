@@ -5,12 +5,15 @@
 // the ScriptBots script and parameters it plays live, or null for a job only played on paper.
 //
 //   skilling routine   a work method data/live-jobs.json lists: the skilling script on its routine;
-//   bank skills        hangs around the nearest bank (roam), as bank-standers do;
-//   quest, Slayer      roams by the quest's first place or the Slayer master;
+//   combat method      the train_combat script (melee or ranged), on the cows to begin with;
+//   bank skills        the make script on the best method its level allows, else it hangs round a bank;
+//   quest              the quest script when it plays that quest, else roams by its first place;
+//   Slayer             the slayer script, from the master it qualifies for;
 //   PK trip            the pvp_fighter script at the Edgeville ditch;
 //   idle               roams a bank;
-//   minigame           roams its lobby when data/live-jobs.json has one, else a bank;
-//   boss               roams a bank: its fight is in an instance, so it gears up where players see it.
+//   minigame           its script (Pest Control, Castle Wars, Soul Wars, Last Man Standing), else it roams
+//                      the lobby data/live-jobs.json has for it, else a bank;
+//   boss               the boss script on a boss it can fight where the world spawned it.
 
 const D = require("./Data.LivingWorld");
 const World = require("./World.LivingWorld");
@@ -47,24 +50,30 @@ function place(profile) {
       if (routine) {
         doing.at = tile(routine.at);
         doing.live = { script: "skilling", params: { routine: routine.routine, area: { x: routine.at[0], y: routine.at[1], z: routine.at[2] ?? 0 }, pace: "human" } };
+      } else if (method?.fight) {
+        const cows = live().combat;
+        doing.at = tile(cows.at);
+        doing.live = { script: "train_combat", params: { style: doing.trains === "ranged" ? "ranged" : "melee" } };
       } else if (method && live().bankSkills.includes(method.skill)) {
         const bank = nearest(banks(), from);
+        // The make script's methods for this skill (data/live-jobs.json "make"): the best its level allows.
+        const makes = (live().make?.[method.skill] ?? []).filter(([level]) => level <= method.level);
         doing.at = bank ? [bank.x, bank.y, bank.z ?? 0] : null;
-        doing.live = roam(bank, 3);
+        doing.live = makes.length ? { script: "make", params: { method: makes[makes.length - 1][1], rounds: 3 } } : roam(bank, 3);
       }
       break;
     }
     case "quest": {
       const at = tile(D.file("places.json").quests?.[doing.key]);
       doing.at = at;
-      doing.live = at ? roam({ x: at[0], y: at[1], z: at[2] }, 4) : null;
+      doing.live = (live().quests ?? []).includes(doing.key) ? { script: "quest", params: { quest: doing.key } } : at ? roam({ x: at[0], y: at[1], z: at[2] }, 4) : null;
       break;
     }
     case "slayer": {
       const masters = Object.values(D.file("places.json").masters ?? {}).map(tile).filter((at) => at && at[2] === 0 && at[1] < 6400);
       const at = masters.length ? masters.reduce((best, next) => (distance(next, from) < distance(best, from) ? next : best)) : null;
       doing.at = at;
-      doing.live = at ? roam({ x: at[0], y: at[1], z: at[2] }, 3) : null;
+      doing.live = { script: "slayer", params: { tasks: 1 } };
       break;
     }
     case "pk": {
@@ -83,13 +92,15 @@ function place(profile) {
       const lobby = live().minigames?.[doing.key];
       const bank = lobby ? null : nearest(banks(), from);
       doing.at = lobby ? tile(lobby.at) : bank ? [bank.x, bank.y, bank.z ?? 0] : null;
-      doing.live = lobby ? roam({ x: lobby.at[0], y: lobby.at[1], z: lobby.at[2] ?? 0 }, lobby.radius ?? 5) : roam(bank, 4);
+      doing.live = lobby?.script ? { script: lobby.script, params: {} }
+        : lobby ? roam({ x: lobby.at[0], y: lobby.at[1], z: lobby.at[2] ?? 0 }, lobby.radius ?? 5) : roam(bank, 4);
       break;
     }
     case "boss": {
       const bank = nearest(banks(), from);
+      const boss = D.file("bosses.json").bosses.find((entry) => entry.key === doing.key);
       doing.at = bank ? [bank.x, bank.y, bank.z ?? 0] : null;
-      doing.live = roam(bank, 4);
+      doing.live = boss ? { script: "boss", params: { boss: boss.name, style: boss.style === "ranged" ? "ranged" : boss.style === "magic" ? "magic" : "melee", kills: 2 } } : roam(bank, 4);
       break;
     }
     default:

@@ -542,7 +542,7 @@ test('a valid sidestep cannot pull Brutus out of his charge windup', () => {
     getMovementSteps: () => 1, getTimers: () => ({ has: () => false }),
     isNeedsPlacement: () => false, getFollowing: () => null,
     setLocation: npc.moveTo, setWalkingDirection: noop, setRunningDirection: noop,
-    hasFlag: () => false, canWalkThroughNPCs: () => false,
+    hasFlag: () => false, canWalkThroughNPCs: () => false, canWalkThroughPlayers: () => false,
   });
   Object.assign(p, { isPlayer: () => true, isNpc: () => false,
     getSize: () => 1, getPrivateArea: () => arena });

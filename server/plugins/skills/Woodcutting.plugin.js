@@ -394,7 +394,6 @@ const TREES = [
     logId: ItemIds.OAK_LOGS, petBase: 361146,
     leavesId: ItemIds.OAK_LEAVES,
     objectIds: [
-      ObjectIds.ARCTIC_PINE_TREE,
       ObjectIds.OAK_TREE, ObjectIds.OAK_TREE_2, ObjectIds.OAK_TREE_3, ObjectIds.OAK_TREE_4,
       ObjectIds.OAK_TREE_5, ObjectIds.OAK_TREE_6, ObjectIds.OAK_TREE_7, ObjectIds.OAK_TREE_8,
       ObjectIds.OAK_TREE_9, ObjectIds.OAK_TREE_10, ObjectIds.OAK_TREE_11, ObjectIds.OAK_TREE_12,
@@ -610,6 +609,7 @@ const TREES = [
   {
     name: "arctic pine",
     objectNames: ["Arctic pine tree"],
+    objectIds: [ObjectIds.ARCTIC_PINE_TREE],
     action: "Cut down",
     requiredLevel: 54,
     xpReward: 40,

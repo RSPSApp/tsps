@@ -1933,8 +1933,8 @@ item rewards.
 starts with what live's holds at its first login (237/01098, in slot order): the Lumbridge kit
 (bronze axe, pickaxe, dagger and sword, tinderbox, small fishing net, shrimps, wooden shield,
 shortbow and 25 bronze arrows, 25 air, 15 mind, 6 water, 4 earth and 2 body runes, a bucket, a pot,
-bread) and a Dramen staff, nothing worn. Account gives it once, as the character joins: this world
-runs no Tutorial Island (world.json turns its plugin off), whose leaving is the only other kit. The
+bread) and a Dramen staff, nothing worn. Account gives it once, as the character joins: a league
+character does no Tutorial Island (its profile has the league's onboarding instead), whose leaving is the only other kit. The
 Wiki has the Leagues Tutor hand out the Dramen staff (with a spade, an impling jar and two strange
 devices); with no Leagues Tutor here, the staff comes with the kit, as the recording shows it held.
 The other leagues have no recorded kit, so none.
@@ -2064,6 +2064,31 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
 `Tasks.LeagueMode.js` with its units in `plugins/modes/leaguetasks/`: the catalog of each league's
 tasks, the triggers that award them and the cache's task list interface. A completed task is a key
 of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's.
+
+
+**Demonic Pacts task receipts (#7455).**
+
+The [task requirements](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Tasks)
+allow both a Jaguar and Jaguar warrior for the no-damage task. Only positive resolved damage
+to any player disqualifies that individual NPC; a missed/zero hit does not. Hotfoot reports
+actual cooked fish received in the inventory, bank or open Knapsack, including Endless Harvest's extra fish,
+to the generic product counter (so 100 Swordfish completes that task). Rejected output does
+not count; partial Knapsack acceptance counts only the accepted output, and raw fish stored before
+Hotfoot processes the remainder do not count as cooking. The receipt identifies automatic cooking and does not invent a fire/range location.
+This follows [Hotfoot's automatic cooking](https://oldschool.runescape.wiki/w/Hotfoot_(Demonic_Pacts_League))
+and the existing product task contract; no retail capture of the 100-fish completion is claimed.
+
+A `chop-logs` task checks Woodcutting's actual tree tile, rather than the adjacent player's tile.
+This repairs boundary credit within existing places. The Tlati Rainforest place still consists
+of the Wiki hardwood location lines with their existing three-tile padding: it is not a verified
+outline of the whole rainforest, so the wider “any tree” report remains open. No broader polygon
+has been inferred from the [Tlati Rainforest map pin](https://oldschool.runescape.wiki/w/Tlati_Rainforest).
+
+`server/tests/league-task-deeds.test.cjs` covers real resolved hits/deaths, Fishing delivery with
+storage/profile/count controls, both sides of a Woodcutting tree boundary, and the real startup
+Ent task creating a flower followed by a native movement step and area processing. The latter
+credits the existing Ent trail task; no Ent timing or route change was needed. These are native
+producer checks, not a rendered-client or retail playthrough of all four reports.
 
 - **The catalog** is `data/league-tasks.json`, **generated** by `scripts/generate-league-tasks.ts`
   (`yarn generate:league-tasks [--from <dir>] [--save <dir>] [--check]`) from the Wiki's
@@ -2532,6 +2557,8 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   hitpoints) - and completing it emits `tzhaar-ket-rak:challenge-completed` number 8.
 - **Awakened Whisperer** (overlay): the Whispered combat achievement; an awakener's orb at the Odd
   Figure now starts the awakened fight.
+- **Awakened Leviathan** (overlay): the Leviathan Sleeper combat achievement; an awakener's orb at his
+  handholds now starts the awakened fight.
 - **Awakened Duke Sucellus** (overlay): the Duke Sucellus Sleeper combat achievement; an awakener's orb at
   the asylum gate now starts the awakened fight.
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.

@@ -11,12 +11,7 @@ const { DATA } = Common;
 const TASKS_TYPE = 1001;
 
 function start(player) {
-  const { CacheDefinitions, Item, Location } = Common.core;
-  for (const [name, amount] of DATA.starterKit) {
-    const id = CacheDefinitions.getObjId(name);
-    if (id === null) Common.api.log?.("Grid Master starter kit: no obj", { name });
-    else player.getInventory().add(new Item(id, amount));
-  }
+  const { Location } = Common.core;
   player.moveTo(new Location(DATA.start.x, DATA.start.y, DATA.start.z));
   startingLevels(player);
   player.sendMessage(DATA.questsCompletedLine);
@@ -42,20 +37,12 @@ function ironman(player) {
   Common.api.emitCustomEvent("ironman:set-mode", { player, mode: DATA.ironmanMode, handled: false });
 }
 
-/** The character designer (make_over): live shows the welcome's second page as it closes (Grid.welcome). */
-const DESIGNER = 679;
-const designing = new WeakSet();
-
-function designerClosed({ player, interfaceId }) {
-  if (interfaceId === DESIGNER && designing.delete(player)) Grid.welcome(player);
-}
-
 function login({ player, isNewAccount }) {
   if (!Common.isPlaying(player)) return;
   if (isNewAccount) {
     start(player);
-    designing.add(player);
   }
+  Grid.beginTutorial(player, isNewAccount);
   ironman(player);
   Common.api.emitCustomEvent("league:complete-quests", { player, quests: DATA.startQuests, items: false, announce: false });
   Grid.sync(player);
@@ -83,7 +70,6 @@ function runEnergyDrain(entity, amount) {
 module.exports = function attach(api) {
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onPlayerLogin(login);
-  api.onCustomEvent("interface:closed", designerClosed);
   api.onCustomEvent("ironman:change-mode", refuseModeChange);
   api.onCanGainExperience(experienceRate);
 };

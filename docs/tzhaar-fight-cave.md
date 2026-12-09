@@ -111,8 +111,10 @@ contradict often enough to change.
   a 25 took him from 167 to 142 and called nobody, the next hit, a 0, brought all four. They stand on 2417,5080,
   2379,5105, 2379,5071 and 2403,5071. Each heal on
   Jad shows the healer's animation 2639 and graphic 444 at height 256 on him.
-- **Jad's kill line.** On the killing hit: "Your TzTok-Jad kill count is: N." then "Duration: <col=ff0000>31:39</col>.
-  Personal best: 28:10" (3,166 ticks from entering, 1,899.6 s, shown rounded down; m:ss.cc with precise timing on;
+- **Jad's kill line.** With his death animation, a tick after the killing hit when he stood still (later when he had
+  just stepped; the same tick in 13 recorded kills, including ours): "Your TzTok-Jad kill count is: N." then
+  "Duration: <col=ff0000>31:39</col>. Personal best: 28:10" (3,166 ticks from entering to that tick, 1,899.6 s, shown
+  rounded down; m:ss.cc with precise timing on;
   from an hour up h:mm:ss, as a public rev 241 recording's "Duration: 1:06:50.40").
   The best is kept per player (`tzhaar:fight-cave-best-ticks`) and shown on the Combat Achievements boss page; a new
   best reads "(new personal best)", the other bosses' wording, as the recording had none. A run resumed after a logout
@@ -120,15 +122,21 @@ contradict often enough to change.
 - **Jad's death.** In the stationary recording, graphic 453 at his centre comes 4 ticks after the killing hit,
   3 ticks into his death animation. The graphic follows the general NPC movement wait, preserving that animation
   offset when Jad was walking; this relative timing is covered by a native regression, not a moving-Jad live
-  recording. The player cheers (animation 862) when his body goes, and leaves 3 ticks later. His healers stay until then. His Slayer credit, drops and pet roll come from
-  his death event, as his death animation ends, so the win waits for it. The win is saved with the kill count on the
-  killing hit (`tzhaar:fight-cave-won`, `dying`, then `dead` after his death event): a save before the exit (a server
-  restart, a dropped connection) comes back at the next login, behind no welcome screen, instead of wave 63 again, and
-  the kill is not counted twice. Saved after his death event, the win is paid at login; saved in his death animation,
-  the player is back in the cave and Jad falls again, killed by them, for the death event that never came. The exit
-  clicked from the killing hit (its own tick included) to his death event does nothing, and the usual pay-out follows;
-  clicked after it, it pays the win at once. A death to a healer in his death animation pays the win, and the task
-  is cleared only after his death event has credited it.
+  recording. The player cheers (animation 862) when his body goes, and leaves 3 ticks later. His healers stay until
+  then. His Slayer credit comes with his kill count line, as his death animation starts (recorded, rev 243, tick
+  3187: the task's count, "You are granted an extra reward of 25k Slayer XP for slaying TzTok-Jad." and the
+  experience, before the kill count line), through `slayer:credit-kill`, so his death event gives no second one. His
+  drops and pet roll come from his death event, as his death animation ends, so the win waits for it. The win is
+  saved from the killing hit (`tzhaar:fight-cave-won`: `falling`, `credited` once the kill is counted and credited with
+  his death animation, then `dead` after his death event; `tzhaar:fight-cave-jad-on-task` keeps the pet's on-task
+  chance, the task being done by then; `dying`, from saves made before this credit moved, has the kill counted
+  but not credited, so the credit comes when he falls again): a save before the exit (a server restart, a dropped connection) comes back at
+  the next login, behind no welcome screen, instead of wave 63 again, and the kill is counted and credited once.
+  Saved after his death event, the win is paid at login; saved before it, the player is back in the cave and Jad
+  falls again, killed by them, for the death event (the pet roll) that never came, and the kill line and credit if
+  his first death animation never started. The exit clicked from the killing hit (its own tick included) to his death
+  event does nothing, and the usual pay-out follows; clicked after it, it pays the win at once. A death to a healer
+  in that window pays the win; before his death animation, the kill is counted and credited with the pay-out.
 - **Fire cape on TzHaar-Mej-Jal.** Using the cape on him: "I have a fire cape here.", then straight to the menu "Sell
   your fire cape?" (Yes, sell it for 8,000 TokKul. / No, keep it. / Bargain for TzRek-Jad.); the bargain asks once,
   "Sacrifice your firecape for a chance at TzRek-Jad?" (Yes, I know I won't get my cape back. / No, I like my cape!),
@@ -153,14 +161,18 @@ contradict often enough to change.
   Agility & Chambers of Xeric Changes): "You can now re-enter the Fight Caves immediately after
   leaving, with no cooldown." Recording 3889 (rev 235) shows the wait this replaces ("you were in
   cave only a moment ago. You wait a minute or so before going in again.").
-- Leaving a run in any way clears a TzTok-Jad Slayer task, with the message "You no longer have a
-  slayer task as you left the fight cave." and without resetting the streak (Wiki: TzTok-Jad,
-  Slayer; TzHaar Fight Cave, 13 August 2015). The cave sends `slayer:leave-task-area`, which
-  `Tasks.Slayer.js` answers. On a win it goes after Jad's death event, so a Jad task is completed first.
-- A Jad kill on task gives 25,250 Slayer experience (Wiki: TzTok-Jad), not his 250 hitpoints: the cave answers
-  `slayer:task-kill`.
+- Leaving a run without the win (the exit or a death) clears a TzTok-Jad Slayer task, with the message "You no longer
+  have a slayer task as you left the fight cave." and without resetting the streak (Wiki: TzTok-Jad, Slayer; TzHaar
+  Fight Cave, 13 August 2015). The cave sends `slayer:leave-task-area`, which `Tasks.Slayer.js` answers. A win keeps
+  the task: Jad's death event credits his kill, and a task of 2 or 3 Jads (Wiki: with the Master and Grandmaster
+  Combat Achievements) keeps the rest for the next runs.
+- A Jad kill on task gives 25,250 Slayer experience (Wiki: TzTok-Jad), not his 250 hitpoints, with the recorded
+  "You are granted an extra reward of 25k Slayer XP for slaying TzTok-Jad.": the cave answers `slayer:task-kill`.
+  The task's end ("You have completed your task!" and the streak line) is told a tick after the credit, as recorded
+  (tick 3188; the Abyssal Sire's recording has the same gap). That is Slayer's own rule, for every task.
 - The TzRek-Jad pet is 1/100 from a Jad killed on a Slayer task, 1/200 otherwise (Wiki: TzTok-Jad,
-  drops). The cave answers `npc-drops:tertiary-chance` by asking `slayer:on-task`.
+  drops). The cave answers `npc-drops:tertiary-chance` from whether the kill was on task when it was credited (the
+  last Jad of a task has ended it by the pet roll), else by asking `slayer:on-task`.
 
 ## Elite Karamja Diary
 

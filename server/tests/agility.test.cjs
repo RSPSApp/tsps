@@ -128,7 +128,8 @@ function createPlayer(x, y, z, level = 99, { skills = {}, worn = [], held = [], 
       },
       getExperience: () => state.xp,
     }),
-    getPacketSender: () => chainable({
+    // getVarbit answers the varbits sent (the Lighthouse bridge reads Horror from the Deep's planks).
+    getPacketSender: () => Object.assign(chainable({
       // A shortcut's fade overlay and message boxes (the Karuulm pipe's).
       sendSubInterface: (uid, id, type, options) => { (state.overlays ??= []).push(["open", id, options?.postScripts?.[0]?.args ?? null]); },
       closeSubInterface: () => { (state.overlays ??= []).push(["close"]); },
@@ -145,7 +146,7 @@ function createPlayer(x, y, z, level = 99, { skills = {}, worn = [], held = [], 
       sendSoundEffect: (id, loops, delay) => { state.sounds.push(id); (state.soundDetails ??= []).push([id, loops, delay]); },
       sendObjectAnimation() {},
       sendGlobalGraphic: (graphic, at) => { (state.tileGraphics ??= []).push([graphic.id, graphic.delay, at.getX(), at.getY(), at.getZ()]); },
-    }),
+    }), { getVarbit: (id) => state.varbits.get(id) ?? 0 }),
     getCombat: () => ({
       getHitQueue: () => ({ addPendingDamage: (damage) => {
         state.hits++;
@@ -1437,6 +1438,54 @@ test("a failure that still crosses moves the player and hurts them (Wiki: Juttin
     assert.deepEqual(tileOf(player), [2400, 4402, 0], "still crossed");
     assert.equal(player.state.hits, 1);
     assert.equal(player.state.xp, 6, "the failure's 6 XP");
+  } finally {
+    Math.random = random;
+  }
+});
+
+test("Lighthouse basalt rocks: a jump lands on the far rock with 2 XP, a slip washes the player back and hurts them (capture HorrorFromTheDeep ticks 81-96)", () => {
+  const random = Math.random;
+  try {
+    Math.random = () => 0;
+    const jumper = createPlayer(2522, 3600, 0, 99);
+    const jump = timeline(jumper, 4553, [2522, 3602, 0]);
+    assert.ok(jump[0].moved, "lands on the click tick");
+    assert.deepEqual(tileOf(jumper), [2522, 3602, 0]);
+    assert.ok(jump.some((entry) => entry.sounds.includes(2461)), "the jump sound");
+    assert.equal(jumper.state.xp, 2);
+    assert.equal(jumper.state.hits, 0);
+
+    Math.random = () => 0.999;
+    const slipper = createPlayer(2522, 3600, 0, 1);
+    const slip = timeline(slipper, 4553, [2522, 3602, 0]);
+    const messages = slip.flatMap((entry) => entry.messages);
+    assert.deepEqual(messages, ["You slip on the slimy causeway.", "The tide sweeps you back to shore."]);
+    assert.deepEqual(tileOf(slipper), [2521, 3595, 0], "washed back to the beach beside the fall tile");
+    assert.equal(slipper.state.hits, 1);
+    assert.equal(slipper.state.xp, 0.5);
+    assert.equal(slipper.getAttribute("agility.obstacle") ?? null, null, "the obstacle is released");
+  } finally {
+    Math.random = random;
+  }
+});
+
+test("Rellekka's broken bridge: a dive that can fail before Horror from the Deep's planks, a safe walk after (capture HorrorFromTheDeep ticks 326-362)", () => {
+  const random = Math.random;
+  try {
+    Math.random = () => 0.999;
+    const diver = createPlayer(2596, 3608, 0, 1);
+    timeline(diver, 4616, [2598, 3608, 0]);
+    assert.deepEqual(tileOf(diver), [2598, 3608, 0], "a failed dive still lands on the far spot");
+    assert.equal(diver.state.hits, 1);
+    assert.equal(diver.state.xp, 0.7);
+
+    const walker = createPlayer(2596, 3608, 0, 1);
+    walker.state.varbits.set(36, 1).set(37, 1);
+    timeline(walker, 4616, [2598, 3608, 0]);
+    assert.deepEqual(tileOf(walker), [2599, 3608, 0], "past the far spot");
+    assert.equal(walker.state.hits, 0, "the repaired bridge never fails, even on the worst roll");
+    assert.equal(walker.state.xp, 1);
+    assert.ok(walker.state.sounds.includes(2451), "the balancing sound");
   } finally {
     Math.random = random;
   }

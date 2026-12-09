@@ -88,4 +88,19 @@ export class Frustum {
 
         return true;
     }
+
+    /** Outside, intersecting, or fully contained in the frustum. */
+    classifyBox(box: number[][]): -1 | 0 | 1 {
+        let contained = true;
+        for (const plane of this.planes) {
+            const x = plane[0] > 0 ? 1 : 0, y = plane[1] > 0 ? 1 : 0, z = plane[2] > 0 ? 1 : 0;
+            const far = plane[0] * box[x][0] + plane[1] * box[y][1] + plane[2] * box[z][2] + plane[3];
+            if (far < 0) return -1;
+            if (contained) {
+                const near = plane[0] * box[1 - x][0] + plane[1] * box[1 - y][1] + plane[2] * box[1 - z][2] + plane[3];
+                contained = near >= 0;
+            }
+        }
+        return contained ? 1 : 0;
+    }
 }

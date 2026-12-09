@@ -41,7 +41,6 @@ const DIG_ANIMATION = 2272;
 const EMPTY_TRAY_CHAT_EXPRESSION = 554; // chatquiz1, rsprox 232/03231 tick 3074
 const FULL_TRAY_CHAT_EXPRESSION = 576; // chatcon2, rsprox 232/03231 tick 3463
 
-const TALISMAN_CHANCE = 1 / 20; // Wiki: Soil, level 3 digs
 const DIG_XP = 8;
 const SIFT_XP = 0.5;
 
@@ -287,19 +286,36 @@ function inLevel3Dig(location) {
     location.x >= minX && location.x <= maxX && location.y >= minY && location.y <= maxY);
 }
 
+/** Soil, level 3 digs (OSRS Wiki revision 15201241): twenty equal slots, coins twice. */
+function soilRewards() {
+  const I = items();
+  return [
+    [I.ANCIENT_TALISMAN, 1], null, [I.BELT_BUCKLE, 1], [I.BLACK_MED_HELM, 1],
+    [I.BONES, 1], [I.BROKEN_ARMOUR, 1], [I.BROKEN_ARROW, 1], [I.BROKEN_STAFF, 1],
+    [I.BRONZE_SPEAR, 1], [I.BUTTONS, 1], [I.CERAMIC_REMAINS, 1], [I.CLAY, 1],
+    [I.COINS, 10], [I.COINS, 10], [I.DAMAGED_ARMOUR, 1], [I.IRON_KNIFE, 1],
+    [I.LEATHER_BOOTS, 1], [I.NEEDLE, 1], [I.OLD_TOOTH, 1], [I.PIE_DISH, 1],
+  ];
+}
+
 function digSoil(player) {
   const I = items();
   const { Animation, Skill } = S.shared.core;
   player.performAnimation(new Animation(DIG_ANIMATION));
   stayAndWork(player, 4, () => {
     player.getSkillManager().addExperiences(Skill.MINING, DIG_XP);
+    const rewards = soilRewards();
+    let reward = rewards[Math.floor(Math.random() * rewards.length)];
+    if (!reward) return void player.sendMessage("You find nothing of interest.");
     const dueTalisman = S.stageOf(player) === STAGE.TALISMAN &&
       player.getAttribute(S.EXPERT_LETTER_ATTRIBUTE) !== true && !S.owned(player, I.ANCIENT_TALISMAN);
-    if (dueTalisman && Math.random() < TALISMAN_CHANCE) {
-      S.give(player, I.ANCIENT_TALISMAN);
+    // The quest-only talisman slot gives ten coins when no talisman is due.
+    if (reward[0] === I.ANCIENT_TALISMAN && !dueTalisman) reward = [I.COINS, 10];
+    S.give(player, reward[0], reward[1]);
+    if (reward[0] === I.ANCIENT_TALISMAN) {
       S.dialogue(player, S.itemBox(I.ANCIENT_TALISMAN, "You find a strange talisman."));
     } else {
-      player.sendMessage("You find nothing of interest.");
+      player.sendMessage("You find something of interest.");
     }
   });
 }

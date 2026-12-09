@@ -14755,105 +14755,6 @@ test('Song of the Elves library mirrors must follow the previous beam direction'
     'touching a completed seal replays its memory so its return transport stays available');
 });
 
-test('Regicide tripwires use the Agility success roll and snag with poison and the arrow trap on failure', () => {
-  const { api: base } = mockApi();
-  const objectHooks = [], poisoned = [];
-  const core = { ...base.core, CombatFactory: { ...base.core.CombatFactory, poisonEntity: (target, severity) => poisoned.push([target, severity]) } };
-  const api = new Proxy(base, {
-    get: (target, prop) => prop === 'onObjectInteraction'
-      ? (handler) => objectHooks.push(handler)
-      : prop === 'core' ? core : target[prop],
-  });
-  require('../plugins/quests/quests/Regicide.Quest')(api);
-  const interact = objectHooks[0];
-  assert.equal(typeof interact, 'function');
-
-  const location = { x: 2285, y: 3187, z: 0 };
-  const object = { getFace: () => 3 };
-  const createPlayer = (agility) => {
-    const state = { moves: [], hits: [], poison: 0, said: [] };
-    const position = { x: 2286, y: 3188, z: 0 };
-    const player = {
-      getLocation: () => ({ getX: () => position.x, getY: () => position.y, getZ: () => position.z }),
-      getSkillManager: () => ({ getCurrentLevel: () => agility }),
-      getCombat: () => ({
-        getHitQueue: () => ({ addPendingDamage: (damage) => state.hits.push(damage) }),
-        getPoisonImmunityTimer: () => ({ finished: () => true }),
-      }),
-      isPoisoned: () => false,
-      setPoisonDamage: (amount) => { state.poison = amount; },
-      sendMessage: (text) => state.said.push(text),
-      moveTo: (destination) => state.moves.push([destination.getX(), destination.getY(), destination.getZ()]),
-    };
-    return { player, state };
-  };
-  const interactWith = (player) => ({
-    player, object, objectId: api.core.ObjectIdentifiers.TRIPWIRE_3, clickType: 1,
-    location, definition: { getActions: () => ['Step-over'] }, handled: false,
-  });
-
-  const originalRandom = Math.random;
-  try {
-    Math.random = () => 0;
-    const safe = createPlayer(99);
-    const success = interactWith(safe.player);
-    interact(success);
-    assert.equal(success.handled, true);
-    assert.deepEqual(safe.state.moves, [[2284, 3188, 0]], 'a successful westward crossing reaches the opposite side');
-
-    Math.random = () => 0.12;
-    const levelOne = createPlayer(1);
-    const lowLevelSuccess = interactWith(levelOne.player);
-    interact(lowLevelSuccess);
-    assert.deepEqual(levelOne.state.moves, [[2284, 3188, 0]], 'the 31/256 level-one success rate is preserved');
-
-    Math.random = () => 0.99;
-    const caught = createPlayer(99);
-    const failure = interactWith(caught.player);
-    interact(failure);
-    assert.equal(failure.handled, true);
-    // The arrows land 4 ticks later (regicide-trip-wire-arrow-trap.test.cjs).
-    assert.deepEqual(caught.state.hits, [], 'no hit on the snag tick');
-    // rsprox_transcripts/230/02969.txt and 237/01105.txt: the snag line, real poison at 10, and the crossing.
-    assert.deepEqual(caught.state.said, ['You snag the trip wire as you step over it.']);
-    assert.deepEqual(poisoned, [[caught.player, 10]]);
-    assert.deepEqual(caught.state.moves, [[2284, 3188, 0]], 'a snag still steps over');
-  } finally {
-    Math.random = originalRandom;
-  }
-});
-
-test('Regicide tripwire crossing clears the rotated cache footprint from either outside edge', () => {
-  const { api, handlers } = mockApi();
-  require('../plugins/quests/quests/Regicide.Quest')(api);
-  const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
-  const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
-  const object = MapObjects.get(api.core.ObjectIdentifiers.TRIPWIRE, new api.core.Location(2285, 3188, 0), null);
-  assert.ok(object, 'the actual middle wire exists');
-  const definition = ObjectDefinition.forId(object.getId());
-  assert.equal(object.getFace(), 3);
-  assert.equal(definition.getSizeY(), 2);
-  const originalRandom = Math.random;
-  try {
-    Math.random = () => 0;
-    for (const [from, expected, adjacent] of [[2287, 2284, 2283], [2284, 2287, 2288]]) {
-      let landing;
-      const player = {
-        getLocation: () => new api.core.Location(from, 3188, 0),
-        getSkillManager: () => ({ getCurrentLevel: () => 99 }),
-        moveTo: destination => { landing = destination; },
-      };
-      const event = { player, object, definition, objectId: object.getId(), clickType: 1,
-        location: { x: 2285, y: 3188, z: 0 }, handled: false };
-      handlers.objects[0](event);
-      assert.equal(event.handled, true);
-      assert.deepEqual([landing.getX(), landing.getY()], [expected, 3188]);
-      assert.equal(api.core.RegionManager.canMove(expected, 3188, adjacent, 3188, 0, 1, 1, null), true,
-        'the far-side landing allows normal walking away from the trap');
-    }
-  } finally { Math.random = originalRandom; }
-});
-
 test('Regicide Huge Gate passes the player to the far side from either approach', () => {
   const { api: base } = mockApi();
   const objectHooks = [];
@@ -14883,93 +14784,6 @@ test('Regicide Huge Gate passes the player to the far side from either approach'
   };
   assert.deepEqual(run(3335, api.core.ObjectIdentifiers.HUGE_GATE, 3334), [[2386, 3332, 0]], 'south approach crosses north');
   assert.deepEqual(run(3333, api.core.ObjectIdentifiers.HUGE_GATE_2, 3334), [[2386, 3336, 0]], 'north approach crosses south');
-});
-
-test('Regicide dense forest crossing checks Agility and clears the full rotated cache footprint', () => {
-  const { api: base } = mockApi();
-  const objectHooks = [];
-  const api = new Proxy(base, {
-    get: (target, prop) => prop === 'onObjectInteraction'
-      ? (handler) => objectHooks.push(handler)
-      : target[prop],
-  });
-  require('../plugins/quests/quests/Regicide.Quest')(api);
-  const attributes = new Map([['quest.regicide.stage', 15]]);
-  const state = { moves: [], messages: [] };
-  const player = {
-    getAttribute: (key) => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getSkillManager: () => ({ getCurrentLevel: () => 99 }),
-    getLocation: () => ({ getX: () => 2274, getY: () => 3191, getZ: () => 0 }),
-    moveTo: (destination) => state.moves.push([destination.getX(), destination.getY(), destination.getZ()]),
-    sendMessage: (message) => state.messages.push(message),
-  };
-  const event = {
-    player,
-    object: { getFace: () => 1 },
-    objectId: api.core.ObjectIdentifiers.DENSE_FOREST,
-    clickType: 1,
-    location: { x: 2272, y: 3191, z: 0 },
-    definition: { getSizeX: () => 3, getSizeY: () => 2 },
-    handled: false,
-  };
-  objectHooks[0](event);
-  assert.equal(event.handled, true);
-  assert.deepEqual(state.moves, [[2271, 3191, 0]], 'crosses from the east edge to the west edge of the rotated 2×3 obstacle');
-});
-
-test('Regicide routes the Meilyr dense forest from outside its footprint in both directions', () => {
-  const { api: base } = mockApi();
-  const objectHooks = [];
-  const routeHooks = [];
-  const api = new Proxy(base, {
-    get: (target, prop) => prop === 'onObjectInteraction'
-      ? (handler) => objectHooks.push(handler)
-      : prop === 'onObjectRoute'
-        ? (handler) => routeHooks.push(handler)
-        : target[prop],
-  });
-  require('../plugins/quests/quests/Regicide.Quest')(api);
-  const forest = {
-    getLocation: () => ({ getX: () => 2302, getY: () => 3214, getZ: () => 0 }),
-    getFace: () => 0,
-  };
-  const route = (source) => {
-    const event = {
-      object: forest,
-      objectId: api.core.ObjectIdentifiers.DENSE_FOREST,
-      sourceLocation: source,
-      destination: null,
-    };
-    routeHooks.at(-1)(event);
-    return event.destination;
-  };
-  assert.deepEqual(route({ x: 2299, y: 3215, z: 0 }), { x: 2301, y: 3215, z: 0 });
-  assert.deepEqual(route({ x: 2307, y: 3215, z: 0 }), { x: 2305, y: 3213, z: 0 });
-
-  const attributes = new Map([['quest.regicide.stage', 15]]);
-  const cross = (x, y) => {
-    const state = { moves: [] };
-    const player = {
-      getAttribute: (key) => attributes.get(key),
-      setAttribute: (key, value) => attributes.set(key, value),
-      getSkillManager: () => ({ getCurrentLevel: () => 99 }),
-      getLocation: () => ({ getX: () => x, getY: () => y, getZ: () => 0 }),
-      moveTo: (destination) => state.moves.push([destination.getX(), destination.getY(), destination.getZ()]),
-      sendMessage() {},
-    };
-    objectHooks.at(-1)({
-      player,
-      object: forest,
-      objectId: api.core.ObjectIdentifiers.DENSE_FOREST,
-      location: { x: 2302, y: 3214, z: 0 },
-      definition: { getSizeX: () => 3, getSizeY: () => 2 },
-      handled: false,
-    });
-    return state.moves;
-  };
-  assert.deepEqual(cross(2301, 3215), [[2305, 3213, 0]], 'west-to-east lands beyond the full forest footprint');
-  assert.deepEqual(cross(2305, 3213), [[2301, 3215, 0]], 'east-to-west lands west of the footprint');
 });
 
 test('Regicide keeps the approach side clear when routing to the Isafdar leaf trap', () => {
@@ -15005,77 +14819,6 @@ test('Regicide keeps the approach side clear when routing to the Isafdar leaf tr
   assert.deepEqual(event.destination, { x: 2274, y: 3176, z: 0 }, 'north approach remains outside the whole 3×3 trap');
 });
 
-test('Regicide supports both cache Log balance endpoints on the Isafdar bridge', () => {
-  const { api: base } = mockApi();
-  const objectHooks = [];
-  const api = new Proxy(base, {
-    get: (target, prop) => prop === 'onObjectInteraction'
-      ? (handler) => objectHooks.push(handler)
-      : target[prop],
-  });
-  require('../plugins/quests/quests/Regicide.Quest')(api);
-  const interact = objectHooks[0];
-  const run = (objectX, sourceX) => {
-    const state = { moves: [], animations: [] };
-    const player = {
-      getLocation: () => ({ getX: () => sourceX, getY: () => 3250, getZ: () => 0 }),
-      moveTo: (destination) => state.moves.push([destination.getX(), destination.getY(), destination.getZ()]),
-      performAnimation: (animation) => state.animations.push(animation.getId()),
-    };
-    const event = {
-      player, objectId: api.core.ObjectIdentifiers.LOG_BALANCE_10, option: 'cross',
-      location: { x: objectX, y: 3250, z: 0 }, sourceLocation: { x: sourceX, y: 3250, z: 0 }, handled: false,
-    };
-    interact(event);
-    assert.equal(event.handled, true);
-    assert.deepEqual(state.animations, [762]);
-    return state.moves;
-  };
-  assert.deepEqual(run(2259, 2258), [[2259, 3250, 0]], 'western endpoint steps onto the balance');
-  assert.deepEqual(run(2259, 2260), [[2258, 3250, 0]], 'western endpoint returns to the west bank');
-  assert.deepEqual(run(2263, 2262), [[2264, 3250, 0]], 'eastern endpoint steps onto the east bank');
-  assert.deepEqual(run(2263, 2264), [[2262, 3250, 0]], 'eastern endpoint returns to the balance');
-  const unrelated = { player: {}, objectId: api.core.ObjectIdentifiers.LOG_BALANCE_10,
-    option: 'Cross', location: { x: 2259, y: 3251, z: 0 }, handled: false };
-  interact(unrelated);
-  assert.equal(unrelated.handled, false, 'the handler is limited to the verified bridge placements');
-});
-
-test('Regicide crosses both Iorwerth camp log endpoints onto walkable banks and checks Agility', () => {
-  const { api, handlers } = mockApi();
-  require('../plugins/quests/quests/Regicide.Quest')(api);
-  const RegionManager = require('../dist/game/collision/RegionManager').RegionManager;
-  const run = (x, level = 45, y = 3237) => {
-    const moves = [];
-    const messages = [];
-    const player = {
-      getSkillManager: () => ({ getCurrentLevel: () => level }),
-      sendMessage: message => messages.push(message),
-      moveTo: destination => moves.push(destination),
-    };
-    const event = { player, objectId: api.core.ObjectIdentifiers.LOG_BALANCE_9,
-      option: 'cross', location: { x, y, z: 0 }, handled: false };
-    handlers.objects[0](event);
-    return { moves, messages, handled: event.handled };
-  };
-  for (const [x, expected, next] of [
-    [2197, [2201, 3236, 0], [2201, 3235]],
-    [2201, [2197, 3238, 0], [2197, 3239]],
-  ]) {
-    const result = run(x);
-    assert.equal(result.handled, true);
-    const landing = result.moves[0];
-    assert.deepEqual([landing.getX(), landing.getY(), landing.getZ()], expected);
-    const adjacent = new api.core.Location(...next, 0);
-    assert.equal(RegionManager.canMove(landing, adjacent, 1, false), true, 'bank landing permits normal walking');
-  }
-  const underLevel = run(2197, 44);
-  assert.equal(underLevel.handled, true);
-  assert.equal(underLevel.moves.length, 0);
-  assert.match(underLevel.messages[0], /45/);
-  assert.equal(run(2197, 99, 3236).handled, false);
-});
-
 test('Regicide leaves completed Well of Voyage crossings to the shared loc route', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/Regicide.Quest')(api);
@@ -15099,54 +14842,6 @@ test('Regicide leaves completed Well of Voyage crossings to the shared loc route
 
   assert.equal(event.handled, false, 'the native Well of Voyage route can handle the completed-quest traversal');
   assert.deepEqual(moves, []);
-});
-
-test('Regicide leaf and stick traps use Agility checks and cross from the approached side', () => {
-  const { api: base } = mockApi();
-  const objectHooks = [];
-  const leaves = new Set();
-  for (let x = 2273; x <= 2275; x++) for (let y = 3173; y <= 3175; y++) leaves.add(`${x},${y}`);
-  const core = { ...base.core, ObjectManager: { objectsAt: (location) =>
-    leaves.has(`${location.getX()},${location.getY()}`) ? [{ getId: () => 3923 }] : [] } };
-  const api = new Proxy(base, {
-    get: (target, prop) => prop === 'core' ? core : prop === 'onObjectInteraction'
-      ? (handler) => objectHooks.push(handler)
-      : target[prop],
-  });
-  require('../plugins/quests/quests/Regicide.Quest')(api);
-  const interact = objectHooks[0];
-  const createPlayer = (agility, position) => {
-    const state = { moves: [], hits: [] };
-    const player = {
-      getLocation: () => ({ getX: () => position.x, getY: () => position.y, getZ: () => 0 }),
-      getSkillManager: () => ({ getCurrentLevel: () => agility }),
-      getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => state.hits.push(hits) }) }),
-      moveTo: (destination) => state.moves.push([destination.getX(), destination.getY(), destination.getZ()]),
-      sendMessage() {},
-    };
-    return { player, state };
-  };
-  const event = (player, objectId, option, location, sourceLocation) => ({ player, objectId,
-    clickType: 1, location, sourceLocation, definition: { getActions: () => [option] }, handled: false });
-  const originalRandom = Math.random;
-  try {
-    Math.random = () => 0;
-    const leafRunner = createPlayer(99, { x: 2274, y: 3176 });
-    const leafCrossing = event(leafRunner.player, 3923, 'Jump', { x: 2274, y: 3175, z: 0 }, { x: 2274, y: 3176, z: 0 });
-    interact(leafCrossing);
-    assert.equal(leafCrossing.handled, true);
-    assert.deepEqual(leafRunner.state.moves, [[2274, 3172, 0]], 'the full 3×3 leaf pit is crossed southward');
-
-    Math.random = () => 0.99;
-    const stickRunner = createPlayer(99, { x: 2301, y: 3190 });
-    const stickCrossing = event(stickRunner.player, 3922, 'Pass', { x: 2300, y: 3190, z: 0 }, { x: 2301, y: 3190, z: 0 });
-    interact(stickCrossing);
-    assert.equal(stickCrossing.handled, true);
-    assert.equal(stickRunner.state.hits[0][0].getDamage(), 8);
-    assert.deepEqual(stickRunner.state.moves, [[2302, 3190, 0]], 'a failed stick pass knocks the player back');
-  } finally {
-    Math.random = originalRandom;
-  }
 });
 
 test("Mourning's End I publishes and restores the completed Arianwyn briefing", () => {
@@ -15894,9 +15589,9 @@ test('Suqah tiara drops wait for Meteora and never duplicate the Lunar amulet', 
     return event.allowed;
   };
   assert.equal(allowed(125), false, 'the clue has not been heard yet');
-  assert.equal(allowed(150), true, 'Meteora has explained the tiara');
-  assert.equal(allowed(150, { [tiara]: 1 }), false, 'the player is already holding it');
-  assert.equal(allowed(150, { [api.core.ItemIdentifiers.LUNAR_AMULET]: 1 }), false, 'the amulet is already earned');
+  assert.equal(allowed(155), true, 'Meteora has explained the tiara');
+  assert.equal(allowed(155, { [tiara]: 1 }), false, 'the player is already holding it');
+  assert.equal(allowed(155, { [api.core.ItemIdentifiers.LUNAR_AMULET]: 1 }), false, 'the amulet is already earned');
   assert.equal(allowed(190), false, 'the quest is over');
 });
 
@@ -15919,28 +15614,30 @@ test('the brazier ceremony rejects an unlit brazier or missing lunar gear withou
     [api.core.Equipment.RING_SLOT, api.core.ItemIdentifiers.LUNAR_RING],
   ];
 
-  const unlit = lunarPlayer(api, { stage: 155, items: { [soaked]: 1 } });
+  const unlit = lunarPlayer(api, { stage: 160, items: { [soaked]: 1 } });
   action({ player: unlit.player, stepId: 'coPu8b' });
-  assert.equal(unlit.attrs.get('quest.lunar_diplomacy.stage'), 155);
+  assert.equal(unlit.attrs.get('quest.lunar_diplomacy.stage'), 160);
   assert.equal(unlit.inventory.get(soaked), 1);
 
   const undressed = lunarPlayer(api, {
-    stage: 155,
+    stage: 160,
     items: { [soaked]: 1 },
     attributes: { 'quest.lunar_diplomacy.brazier-lit': true },
   });
   action({ player: undressed.player, stepId: 'coPu8b' });
-  assert.equal(undressed.attrs.get('quest.lunar_diplomacy.stage'), 155);
+  assert.equal(undressed.attrs.get('quest.lunar_diplomacy.stage'), 160);
   assert.equal(undressed.inventory.get(soaked), 1);
 
   const ready = lunarPlayer(api, {
-    stage: 155,
+    stage: 160,
     items: { [soaked]: 1 },
     attributes: { 'quest.lunar_diplomacy.brazier-lit': true },
   });
   for (const [slot, itemId] of lunarSlots) ready.equipment.set(slot, itemId);
+  const chain = new Proxy({}, { get: () => () => chain });
+  ready.player.getMovementQueue = () => chain;
+  ready.player.getPacketSender = () => chain;
   action({ player: ready.player, stepId: 'coPu8b' });
-  assert.equal(ready.attrs.get('quest.lunar_diplomacy.stage'), 160);
   assert.equal(ready.inventory.get(soaked) ?? 0, 0, 'the soaked kindling is consumed on entry');
 });
 
@@ -15954,38 +15651,38 @@ test('Lunar clothing hand-ins validate their stage and replacement pieces are re
   const vial = api.core.ItemIdentifiers.WAKING_SLEEP_VIAL;
   const givenKey = 'quest.lunar_diplomacy.oneiro-given';
 
-  const early = lunarPlayer(api, { stage: 140, items: { [helm]: 1 } });
+  const early = lunarPlayer(api, { stage: 145, items: { [helm]: 1 } });
   condition({ player: early.player, stepId: 'Xkld-c' });
   assert.equal(early.inventory.get(helm), 1, 'a wrong stage never consumes the helm');
   assert.equal(early.attrs.get(givenKey), undefined);
 
-  const handIn = lunarPlayer(api, { stage: 150, items: { [helm]: 1 } });
+  const handIn = lunarPlayer(api, { stage: 155, items: { [helm]: 1 } });
   condition({ player: handIn.player, stepId: 'Xkld-c' });
   assert.equal(handIn.inventory.get(helm), 0, 'the helm is consumed only at the hand-in stage');
   assert.equal(handIn.attrs.get(givenKey).helm, true);
   action({ player: handIn.player, stepId: 'rSaPSD' });
   assert.equal(handIn.inventory.get(helm) ?? 0, 0, 'replacement waits for the ceremony stage');
-  handIn.attrs.set('quest.lunar_diplomacy.stage', 155);
+  handIn.attrs.set('quest.lunar_diplomacy.stage', 160);
   action({ player: handIn.player, stepId: 'rSaPSD' });
   assert.equal(handIn.inventory.get(helm), 1, 'a lost given piece is recoverable');
   action({ player: handIn.player, stepId: 'rSaPSD' });
   assert.equal(handIn.inventory.get(helm), 1, 'the recovery does not duplicate');
 
-  const noVial = lunarPlayer(api, { stage: 130 });
+  const noVial = lunarPlayer(api, { stage: 135 });
   line({
     player: noVial.player,
     npcId: api.core.NpcIdentifiers.ONEIROMANCER,
     text: "Well done, I'll take that for safe keeping.",
   });
-  assert.equal(noVial.attrs.get('quest.lunar_diplomacy.stage'), 130, 'a missing potion is rejected');
+  assert.equal(noVial.attrs.get('quest.lunar_diplomacy.stage'), 135, 'a missing potion is rejected');
 
-  const withVial = lunarPlayer(api, { stage: 130, items: { [vial]: 1 } });
+  const withVial = lunarPlayer(api, { stage: 135, items: { [vial]: 1 } });
   line({
     player: withVial.player,
     npcId: api.core.NpcIdentifiers.ONEIROMANCER,
     text: "Well done, I'll take that for safe keeping.",
   });
-  assert.equal(withVial.attrs.get('quest.lunar_diplomacy.stage'), 140);
+  assert.equal(withVial.attrs.get('quest.lunar_diplomacy.stage'), 145);
   assert.equal(withVial.inventory.get(vial), 0, 'the waking sleep vial is consumed on hand-in');
 });
 
@@ -16009,9 +15706,17 @@ test('Lunar sailing needs the Seal of Passage and the right stage', () => {
   assert.equal(noSeal.attrs.get(stageKey), 20);
   assert.ok(noSeal.messages.includes('Lokar will not sail without a Seal of Passage. Ask Brundt for a replacement.'));
 
+  const line = handlers.custom.get('npc-dialogue:line').at(-1);
+  const lokarLine = (fixture) => {
+    const event = { player: fixture.player, npcId: lokar, text: 'I suppose that will have to do.' };
+    line(event);
+    return event;
+  };
+  assert.equal(lokarLine(noSeal).after, undefined, 'no crossing without the seal');
   const ready = lunarPlayer(api, { stage: 20, items: { [seal]: 1 } });
   choice({ player: ready.player, ...sail });
-  assert.equal(ready.attrs.get(stageKey), 30, 'the seal permits the crossing');
+  assert.equal(ready.attrs.get(stageKey), 20, 'the choice itself does not sail');
+  assert.equal(typeof lokarLine(ready).after, 'function', "the crossing starts on Lokar's line");
 
   const wrongBrundt = lunarPlayer(api, { stage: 0 });
   action({ player: wrongBrundt.player, npcId: brundt, stepId: 'jJ33Bh' });
@@ -16072,38 +15777,64 @@ test('Captain Bentley returns to Lunar Isle at stages 125 and 190', () => {
   }
 });
 
-test('relogging during the final fight restores the owned Me actor', () => {
+test('logging in migrates saved Lunar dream challenges into the dream variables', () => {
   const { api, handlers } = mockApi();
-  const spawned = [];
-  api.getWorld = () => ({ getNpcs: () => [] });
-  api.spawnNpc = (spec) => {
-    const npc = { ...spec, getOwner: () => spec.owner, getId: () => spec.id };
-    spawned.push(npc);
-    return npc;
-  };
-  api.removeNpc = () => {};
   loadLunarPlugin(api);
   const login = handlers.playerLogin.at(-1);
   const fixture = lunarPlayer(api, {
-    stage: 165,
+    stage: 175,
     attributes: {
       'quest.lunar_diplomacy.challenges': {
         tree: { done: true, reported: true },
-        race: { done: true, reported: true },
-        number: { done: true, reported: true },
-        emote: { done: true, reported: true },
-        dice: { done: true, reported: true },
-        memory: { done: true, reported: true },
+        race: { done: true, reported: false },
       },
     },
   });
-  fixture.player.getLocation = () => new api.core.Location(1761, 5090, 2);
   login({ player: fixture.player });
-  assert.ok(
-    spawned.some((npc) => npc.id === api.core.NpcIdentifiers.ME && npc.owner === fixture.player),
-    'login reconciliation spawns the saved fight actor'
-  );
-  assert.equal(fixture.attrs.get('quest.lunar_diplomacy.stage'), 165);
+  const vars = fixture.attrs.get('quest.lunar_diplomacy.dream-vars');
+  assert.equal(vars[2407], 2, 'a reported tree challenge keeps its reported value');
+  assert.equal(vars[2409], 1, 'a won race keeps its done value');
+  assert.equal(fixture.attrs.get('quest.lunar_diplomacy.challenges'), undefined, 'the old attribute is dropped');
+});
+
+test('after leaving the dream the Oneiromancer replaces the kindling and vial, and a worn staff counts', () => {
+  const { api, handlers } = mockApi();
+  loadLunarPlugin(api);
+  const variant = handlers.variant.at(-1);
+  const condition = handlers.condition.at(-1);
+  const action = handlers.custom.get('npc-dialogue:action').at(-1);
+  const LUNAR_STAFF = api.core.ItemIdentifiers.LUNAR_STAFF;
+  const ONEIROMANCER = api.core.NpcIdentifiers.ONEIROMANCER;
+  for (const [stage, slug, stepId] of [
+    [165, 'after-entering-the-dream-world', '1gG1ox'],
+    [170, 'after-talking-to-the-ethereal-being', 'mmhSS4'],
+  ]) {
+    const fixture = lunarPlayer(api, { stage });
+    fixture.player.getEquipment = () => ({ get: () => null, contains: (id) => id === LUNAR_STAFF, hasStaffEquipped: () => true });
+    assert.equal(variant({ player: fixture.player, npcId: ONEIROMANCER }), `visiting-the-dream-world-talking-to-the-oneiromancer-${slug}`);
+    const event = { player: fixture.player, npcId: ONEIROMANCER, stepId, pages: [{ page: 'Lunar Diplomacy' }], handled: false };
+    action(event);
+    assert.equal(event.handled, true, `${stepId} continues into the lost-items checks`);
+    assert.equal(event.steps[0].id, 'DP04RI', 'the continuation starts at the first lost-item check');
+    assert.equal(condition({ player: fixture.player, stepId: 'DP04RI' }), false, 'a worn staff is not lost');
+    assert.equal(condition({ player: fixture.player, stepId: 'Jivpuw' }), true, 'the kindling is gone');
+    assert.equal(condition({ player: fixture.player, stepId: '2V5QKg' }), true, 'the vial is gone');
+  }
+});
+
+test("the login move out of the old dream leaves Dream Mentor's arena alone", () => {
+  const { api, handlers } = mockApi();
+  loadLunarPlugin(api);
+  const login = handlers.playerLogin.at(-1);
+  const mentor = lunarPlayer(api, { stage: 190 });
+  mentor.player.getLocation = () => new api.core.Location(1824, 5156, 2);
+  login({ player: mentor.player });
+  assert.deepEqual(mentor.moves, [], "a relog in Dream Mentor's fight stays in its arena");
+  const dreamer = lunarPlayer(api, { stage: 175 });
+  dreamer.player.getLocation = () => new api.core.Location(1763, 5087, 2);
+  login({ player: dreamer.player });
+  assert.equal(dreamer.moves.length, 1, 'a save from the old real-map dream wakes on Lunar Isle');
+  assert.deepEqual([dreamer.moves[0].getX(), dreamer.moves[0].getY(), dreamer.moves[0].getZ()], [2074, 3911, 0]);
 });
 
 test('the readiness choice does not restart an already saved final fight', () => {

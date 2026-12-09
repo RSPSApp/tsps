@@ -130,6 +130,7 @@ function canTargetInventory(player: Player): boolean {
   return !player.isDyingReturn() && player.getHitpoints() > 0 && !player.isTeleportingReturn();
 }
 const CONNECTIONS = new WeakMap<Player, ClientConnection>();
+const WELCOME_SCREEN_GROUP_ID = 378;
 
 /** Runs already-decoded messages through a logged-in player's own dispatch, as if their client sent them. */
 export function dispatchClientMessages(player: Player, messages: ClientMessages): boolean {
@@ -1277,6 +1278,8 @@ export class ClientConnection {
               }
             }
             if (this.player.getDialogueManager().isActive() && openDialogue != null &&
+                // Welcome Play (including its Esc alias) enters the world; it answers no dialogue.
+                (actionPacket.widgetId >>> 16) !== WELCOME_SCREEN_GROUP_ID &&
                 this.player.getDialogueManager().getCurrent() === openDialogue &&
                 actionPacket.buttonNum > 0 && actionPacket.buttonNum <= 5) {
               this.player.getDialogueManager().handleOption(actionPacket.buttonNum - 1 as DialogueOption);

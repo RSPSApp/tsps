@@ -86,6 +86,9 @@ function play({ player }) {
     player.getSession().sendClientPacket(packet);
   }
   // The saved spellbook selector and quest varps were sent at login and survive a root swap.
+  // The bootstrap replaces chat group 162, including a dialogue opened while welcome was up.
+  // Redraw before other ready listeners can install a newer pane; never restart scene actions.
+  player.getDialogueManager().refreshCurrent();
   api.emitCustomEvent("gameframe:ready", { player });
   return false;
 }

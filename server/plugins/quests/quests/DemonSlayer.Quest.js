@@ -9,6 +9,11 @@ module.exports = function registerDemonSlayerQuest(api) {
   const ARIS_NPC_ID = NpcIdentifiers.ARIS;
   /** Aris' legacy cache id 5082 has no generated NpcIdentifiers member. */
   const ARIS_LEGACY_NPC_ID = 5082;
+  const ARIS_LAMP_ID = require("../../items/QuestRewardLamps.plugin").LAMP_IDS.DEMON_SLAYER;
+  const LAMPS_USED_ATTRIBUTE = "demon-slayer:lamps-used";
+  const LAMP_CLAIM_VARIANT = "claiming-the-lamps-after-completion-of-demon-slayer";
+  const LAMP_RECEIVE_ACTION = "T1i72z";
+  const LAMP_ENTITLEMENT = 2;
   const TRAIBORN_NPC_ID = NpcIdentifiers.WIZARD_TRAIBORN;
   const PRYSIN_NPC_IDS = new Set([
     NpcIdentifiers.SIR_PRYSIN,
@@ -453,12 +458,73 @@ module.exports = function registerDemonSlayerQuest(api) {
     return stage >= TOTE_TOWER_STAGE && stage < TOTE_COMPLETE_STAGE;
   }
 
+  /** Two managed uses, not a guessed retail varbit or a reset of pre-existing XP. */
+  function lampsUsed(player) {
+    const value = Number(player.getAttribute(LAMPS_USED_ATTRIBUTE) ?? 0);
+    return Number.isFinite(value) ? Math.max(0, Math.min(LAMP_ENTITLEMENT, Math.floor(value))) : LAMP_ENTITLEMENT;
+  }
+
+  function lampEligible(player) {
+    return quest.isComplete(player) && !quest.experienceWithheld(player) && lampsUsed(player) < LAMP_ENTITLEMENT;
+  }
+
+  function missingLamps(player) {
+    if (!lampEligible(player)) return 0;
+    // The Wiki forbids banking; an old banked copy still counts until withdrawn.
+    const banked = player.getBanks().reduce((count, bank, index) =>
+      count + (index === api.core.Bank.BANK_SEARCH_TAB_INDEX ? 0 : (bank?.getAmount(ARIS_LAMP_ID) ?? 0)), 0);
+    return Math.max(0, LAMP_ENTITLEMENT - lampsUsed(player) - player.getInventory().getAmount(ARIS_LAMP_ID) - banked);
+  }
+
+  /** The canonical receive step, after Aris's gift line; refused adds preserve the entitlement. */
+  function receiveArisLamps(event) {
+    const { player, npc, npcId, playing } = event;
+    if (event.stepId !== LAMP_RECEIVE_ACTION || playing?.page !== "Aris" || playing.variant !== LAMP_CLAIM_VARIANT
+        || (npcId !== ARIS_NPC_ID && npcId !== ARIS_LEGACY_NPC_ID)) return;
+    event.handled = true;
+    if (!player?.isRegistered() || player.isDyingReturn() || player.getHitpoints() <= 0 || !npc?.isRegistered()
+        || npc.getPrivateArea() !== player.getPrivateArea() || npc.getLocation().getZ() !== player.getLocation().getZ()
+        || npc.getLocation().getDistance(player.getLocation()) > 2) {
+      event.end = true;
+      return;
+    }
+    const needed = missingLamps(player);
+    if (needed <= 0) { event.end = true; return; }
+    const inventory = player.getInventory();
+    const planned = new api.core.Inventory(player).setItems(inventory.getCopiedItems());
+    const item = new api.core.Item(ARIS_LAMP_ID, needed);
+    if (planned.getAddableAmount(item) !== needed) {
+      player.sendMessage("Make room in your inventory for your lamps, then speak to Aris again.");
+      event.end = true;
+      return;
+    }
+    planned.add(item, false);
+    inventory.setItems(planned.getCopiedItems());
+    inventory.refreshItems();
+    api.emitCustomEvent("inventory:acquired", { player, itemId: ARIS_LAMP_ID, amount: needed });
+  }
+
+  function allowArisLamp(event) {
+    if (event.itemId === ARIS_LAMP_ID && !lampEligible(event.player)) event.allowed = false;
+  }
+
+  function usedArisLamp({ player, itemId }) {
+    if (itemId === ARIS_LAMP_ID) player.setAttribute(LAMPS_USED_ATTRIBUTE, Math.min(LAMP_ENTITLEMENT, lampsUsed(player) + 1));
+  }
+
+  function refuseArisLampBanking(event) {
+    if (event.item?.getId() !== ARIS_LAMP_ID) return;
+    event.allow = false;
+    if (!event.quiet) event.player.sendMessage("A magical force prevents you from banking this item!");
+  }
+
   // Which transcript each quest NPC plays, by quest stage / keys carried.
   function selectDialogueVariant({ npcId, player }) {
     const stage = quest.getStage(player);
 
     if (npcId === ARIS_NPC_ID || npcId === ARIS_LEGACY_NPC_ID) {
-      if (stage >= STAGE_COMPLETE) return { page: "Aris", variant: "after-demon-slayer" };
+      if (stage >= STAGE_COMPLETE) return { page: "Aris", variant: missingLamps(player) > 0
+        ? LAMP_CLAIM_VARIANT : "after-demon-slayer" };
       if (stage >= STAGE_SILVERLIGHT) {
         return { page: "Demon Slayer", variant: "getting-the-key-from-traiborn-aris-after-acquiring-the-sword" };
       }
@@ -1483,6 +1549,7 @@ module.exports = function registerDemonSlayerQuest(api) {
     buildJournal,
   });
 
+  api.persistAttribute(LAMPS_USED_ATTRIBUTE, 0);
   api.persistAttribute(DRAIN_ATTRIBUTE, 0);
   api.persistAttribute(INCANTATION_ATTRIBUTE);
 
@@ -1493,6 +1560,10 @@ module.exports = function registerDemonSlayerQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onCustomEvent("npc-dialogue:hook", handleDialogueHook);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+  api.onCustomEvent("npc-dialogue:action", receiveArisLamps);
+  api.onCustomEvent("quest-lamps:use", allowArisLamp);
+  api.onCustomEvent("quest-lamps:used", usedArisLamp);
+  api.onCanBankItem(refuseArisLampBanking);
   api.onCustomEvent("npc-dialogue:condition", restoreSilverlightCondition);
   api.onItemOnNpc(handBonesToTraiborn);
   api.onObjectInteraction("Rusty key", { Take: pickUpSewerKey });

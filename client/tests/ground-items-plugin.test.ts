@@ -261,6 +261,31 @@ async function main(): Promise<void> {
     const [bx, by] = boxes[bonesIndex * 2];
     assert.equal(boxes[bonesIndex * 2][3], true, "the hidden box is filled for a hidden item");
     plugin.input.mouse = [bx + 1, by + 1];
+    // Outside the scene viewport (fixed mode's frame, the pillarboxes) the labels are clipped
+    // away, so the mouse there picks none of them: no hover box or background, clicks pass.
+    // The renderer's clip rect (the camera's bounds) wins over the viewport widget's rect.
+    const hiddenBefore = config.getConfiguration("grounditems", "hiddenItems");
+    client.renderer.getSceneViewportWidgetRect = () => ({ x: 0, y: 0, width: 1e6, height: 1e6 });
+    client.renderer.getSceneViewportClipRect = () => ({ x: bx + 50, y: 0, width: 1e6, height: 1e6 });
+    frame = JSON.parse(plugin.widgetOverlay.signature());
+    assert.equal(plugin.textBox ?? plugin.hiddenBox ?? plugin.highlightBox, undefined, "nothing hovered off the viewport");
+    assert.deepEqual(frame[4], [], "no hover background off the viewport");
+    assert.ok(!(frame[2] as any[]).some((b) => b[2] === 0xffff0000), "no hover colour off the viewport");
+    assert.equal(plugin.input.mousePressed({ button: 0 }), false, "the click reaches the game");
+    assert.equal(config.getConfiguration("grounditems", "hiddenItems"), hiddenBefore);
+    // A box straddling the viewport's edge keeps only its part inside: its clipped-off part
+    // never takes a click, even a frame after the box moved.
+    client.renderer.getSceneViewportClipRect = () => ({ x: bx + 1, y: by + 1, width: 1e6, height: 1e6 });
+    plugin.widgetOverlay.signature();
+    const straddling = plugin.hiddenBox!;
+    assert.deepEqual([straddling.x, straddling.y, straddling.w, straddling.h], [bx + 1, by + 1, RECTANGLE_SIZE - 1, RECTANGLE_SIZE - 1],
+        "the stored box is clamped to the viewport");
+    delete client.renderer.getSceneViewportClipRect;
+    plugin.widgetOverlay.signature();
+    assert.ok(plugin.hiddenBox, "inside the viewport the box is hovered");
+    frame = JSON.parse(plugin.widgetOverlay.signature());
+    assert.ok((frame[2] as any[]).some((b) => b[2] === 0xffff0000), "and, from the next frame, in the hover colour");
+    delete client.renderer.getSceneViewportWidgetRect;
     plugin.widgetOverlay.signature();
     assert.ok(plugin.hiddenBox, "hovered box remembered");
     assert.equal(plugin.input.mousePressed({ button: 0 }), true, "consumed");

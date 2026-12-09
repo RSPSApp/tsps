@@ -10,7 +10,7 @@ import type { Frustum } from "../../game/Frustum";
 import { getMapSquareId } from "../../rs/map/MapFileIndex";
 import { Scene } from "../../rs/scene/Scene";
 import { hdSceneryPassMatches, type DrawRange } from "../DrawRange";
-import { sceneryBoundsVisible, sceneryRangeVisible } from "../SceneryVisibility";
+import { sceneryBatchVisibility, sceneryRangeVisible } from "../SceneryVisibility";
 import { LocAnimated, type LocFrameSoundHandler } from "../loc/LocAnimated";
 import { LocAnimationUpdater, type LocAnimationGeometry } from "../loc/LocAnimationUpdater";
 import { hasSunkenLocs, sunkenRangeIndices } from "../loc/SunkenLocs";
@@ -48,7 +48,6 @@ type MapDrawBatch = {
     vertexBuffer: GPUBuffer;
     indexBuffer: GPUBuffer;
     ranges: DrawRange[];
-    bounds?: number[];
     planes: Uint8Array | undefined;
     bindGroup: GPUBindGroup;
     /** The group's MapUniforms (one entry per range, u_drawId = range index). */
@@ -661,18 +660,9 @@ export class WebGPUMapSquare implements MapSquare {
                 entry = 0;
                 for (const batch of batches) {
                     if (batch.ranges.length > 0) {
-                        // A missing animation bound must keep the whole batch conservative.
-                        let bounds = batch.ranges[0].bounds?.slice();
-                        for (const range of batch.ranges) {
-                            if (!bounds || !range.bounds) { bounds = undefined; break; }
-                            for (let axis = 0; axis < 3; axis++) {
-                                bounds[axis] = Math.min(bounds[axis], range.bounds[axis]);
-                                bounds[axis + 3] = Math.max(bounds[axis + 3], range.bounds[axis + 3]);
-                            }
-                        }
                         group[batch.key] = {
                             stride: input!.stride, vertexBuffer: geometry.vertexBuffer, indexBuffer: geometry.indexBuffer,
-                            ranges: batch.ranges, bounds, planes: batch.planes, bindGroup: batch.bindGroup,
+                            ranges: batch.ranges, planes: batch.planes, bindGroup: batch.bindGroup,
                             uniformsBindGroup, uniformBase: entry, uniformEntries: entries, lod: batch.lod,
                         };
                     }
@@ -1095,8 +1085,11 @@ export class WebGPUMapSquare implements MapSquare {
             const pipeline = resources.mapPipeline(batch.stride, alpha, depth);
             if (!pipeline) continue;
             if (batch.lod && (depth || this.worldEntity)) continue;
-            if (!this.worldEntity && batch.bounds && !sceneryBoundsVisible(batch.bounds, baseX, baseZ,
-                visibility.tileX, visibility.tileZ, visibility.distance, visibility.camera, visibility.shadow)) continue;
+            const batchVisibility = this.worldEntity ? 0 : sceneryBatchVisibility(batch.ranges, baseX, baseZ,
+                visibility.tileX, visibility.tileZ, visibility.distance, visibility.lodDistance,
+                batch.lod, visibility.camera, visibility.shadow);
+            if (batchVisibility < 0) continue;
+            const contained = batchVisibility === 1;
             batch.bundles ??= [[], []];
             const bundles = batch.bundles[depth ? 1 : 0];
             for (const bundle of bundles) if (bundle) bundle.commands.length = 0;
@@ -1109,7 +1102,7 @@ export class WebGPUMapSquare implements MapSquare {
                     roofRangeVisible(range, planes?.[i] ?? 0, roofPlaneLimit, roofMask) &&
                     (this.worldEntity || sceneryRangeVisible(range, baseX, baseZ,
                         visibility.tileX, visibility.tileZ, visibility.distance, visibility.lodDistance,
-                        batch.lod, visibility.camera, visibility.shadow));
+                        batch.lod, visibility.camera, visibility.shadow, contained));
             };
             for (let i = 0; i < batch.ranges.length; i++) {
                 if (!visible(i)) continue;

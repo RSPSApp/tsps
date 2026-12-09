@@ -25,7 +25,7 @@ const XP = [
   { file: 'BelowIceMountain', key: 'below_ice_mountain', xp: [[S.MINING, 1200, 'Mining']] },
 ];
 const LAMPS = [
-  { file: 'RomeoAndJuliet', key: 'romeo_and_juliet', lamp: 34754, count: 1, line: 'An antique lamp giving 500 XP' },
+  { file: 'RomeoAndJuliet', key: 'romeo_and_juliet', lamp: 34754, count: 1, line: 'An Antique Lamp' }, // the rev 243 scroll (Romeo & Juliet recording, tick 1999)
   { file: 'ShieldOfArrav', key: 'shield_of_arrav', lamp: 34755, count: 1, line: 'An Antique Lamp' },
   { file: 'ErnestTheChicken', key: 'ernest_the_chicken', lamp: 34750, count: 1, line: 'An Antique Lamp' }, // rsprox 106205 scroll
   { file: 'BlackKnightsFortress', key: 'black_knights_fortress', lamp: 34748, count: 2, line: '2 Antique Lamps' }, // the rev 242 scroll (BlackKnightsFortress.bin tick 1113)

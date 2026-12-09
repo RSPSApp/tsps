@@ -69,10 +69,11 @@
     }
   ],
   "offsets": {
-    "about": "From the Sire's sleeping tile (south-west corner), the same in every lair (captured): where it stands in phase 2 and in phase 3, and the tile the explosion pulls the player to.",
+    "about": "From the Sire's sleeping tile (south-west corner), the same in every lair (captured): where it stands in phase 2 and in phase 3, the tile the explosion pulls the player to, and the tile it faces once it panics (the rev 243 recording: (3111, 4763) in the south-east lair, 3 of 3 kills, never the player again).",
     "phase2": [0, -10],
     "phase3": [0, -18],
-    "explosionTile": [2, -19]
+    "explosionTile": [2, -19],
+    "panicFace": [4, -28]
   },
   "anims": {
     "sleeping": 4527,
@@ -152,16 +153,22 @@
     "lungSlayerXp": 50,
     "blockedDamage": [0, 3],
     "lungDyingTicks": 7,
+    "lungDeath": {
+      "about": "Live recording (rev 243, 11 lungs): the lung keeps its hitsplat and empty health bar on the killing tick and goes the tick after; its dying vent NPC and the blocker come the tick after that.",
+      "removeTicks": 1,
+      "dyingTicks": 2
+    },
     "lungHalberd": "halberd",
     "toPhase2": {
-      "about": "After the last lung: the Sire turns to its puppet form with sire_mobilising, sets off 7 ticks later at the player's running pace (Wiki, Poll 84; captured at 1 tile a tick before it) and stands up 1 tick after arriving.",
-      "startTicks": 7,
+      "about": "Live recording (rev 243, 3 kills): 2 ticks after the last lung goes (3 after its killing hit) the Sire turns to its puppet form with sire_mobilising; 11 ticks later it sets off, 2 tiles a tick (Wiki, Poll 84: the player's running pace) by teleports without the jump flag, which the client walks over; it stands up 2 ticks after its last step.",
+      "mobiliseTicks": 2,
+      "startTicks": 11,
       "tilesPerTick": 2,
-      "arriveTicks": 1
+      "arriveTicks": 2
     }
   },
   "phase2": {
-    "about": "Melee within 2 tiles of its body (Wiki), every 7 ticks, in the captured mix. Prayed maxima are the Wiki's (6, 6, 26); unprayed are the Wiki's 66 for the double whip and the same ratio for the other two (no source gives them). Further than 2 tiles: spawns or a pool; attacked from there: the player is pulled in (busy for 3 ticks) and hit by the double hook. Below half its hitpoints it walks to the middle.",
+    "about": "Melee within 2 tiles of its body (Wiki), every 7 ticks, in the captured mix; in reach it also pools the player now and then (Wiki: miasma pools in all phases; live recording, rev 243: 2 of 14 attacks in reach). Prayed maxima are the Wiki's (6, 6, 26); unprayed are the Wiki's 66 for the double whip and the same ratio for the other two (no source gives them). Further than 2 tiles: spawns or a pool; attacked from there: the player is pulled in (busy for 3 ticks) and hit by the double hook. Below half its hitpoints it walks to the middle.",
     "reach": 2,
     "attackTicks": 7,
     "attacks": [
@@ -170,20 +177,21 @@
       { "name": "doubleWhips", "anim": "doubleWhips", "weight": 39, "max": 66, "prayedMax": 26 }
     ],
     "rangedAttacks": { "spawnsWeight": 1, "miasmaWeight": 3 },
+    "inReachMiasmaChance": 0.14,
     "teleport": { "busyTicks": 3, "max": 60, "prayedMax": 26 },
     "threshold": 0.5,
     "phase1Floor": 0.4,
     "idleResetTicks": 100,
     "toPhase3": {
-      "about": "It walks to its phase 3 tile, plays sire_panic_mode 1 tick after arriving and panics 7 ticks after that, with four spawns (Wiki) and its tentacles awake.",
+      "about": "Live recording (rev 243, 3 kills): the tick after the hit that takes it below half it turns to its puppet form, and walks to its phase 3 tile from the tick after that, 2 tiles a tick as from phase 1; sire_panic_mode the tick after its last step, and it panics 6 ticks later, with four spawns (Wiki) and its tentacles awake.",
       "tilesPerTick": 2,
       "panicModeTicks": 1,
-      "panicTicks": 7,
+      "panicTicks": 6,
       "floor": 0.2
     }
   },
   "phase3": {
-    "about": "Panicking: a pool every 6-11 ticks (captured), no melee. Below 35% (Wiki): sire_apocalypse, the player pulled to the explosion tile 3 ticks later, the explosion 3 ticks after that: up to 96 within 4 tiles of its body (captured: hit at 1-4, never at 5 or more). Then a flood of spawns and pools until 15 minions are out and 3 pools are done (Wiki).",
+    "about": "Panicking: a pool every 6-11 ticks (captured), no melee. Below 35% (Wiki), the tick after the hit (live recording, rev 243, 3 kills): sire_apocalypse, the player pulled to the explosion tile 3 ticks later, the explosion 3 ticks after that: up to 96 within 4 tiles of its body (captured: hit at 1-4, never at 5 or more). Then a flood of spawns and pools until 15 minions are out and 3 pools are done (Wiki).",
     "spawnsOnPanic": 4,
     "poolTicks": [6, 11],
     "explosionThreshold": 0.35,
@@ -204,8 +212,8 @@
     "poison": 8
   },
   "tentacles": {
-    "about": "Active tentacles strike a player within a tile of their footprint every 4 ticks (Wiki), the hit a tick later (captured); typeless, up to 30 (Wiki), Protect from Melee taking a little off (assumed a fifth).",
-    "reach": 1,
+    "about": "Active tentacles strike a player standing in their 9x9 footprint every 4 ticks (Wiki), the hit a tick later (captured; live recording, rev 243: 3 strikes, all from inside, none in 81 ticks a tile outside an awake one); typeless, up to 30 (Wiki), Protect from Melee taking a little off (assumed a fifth).",
+    "reach": 0,
     "attackTicks": 4,
     "max": 30,
     "prayedFactor": 0.8

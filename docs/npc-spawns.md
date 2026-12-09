@@ -318,3 +318,32 @@ standing still:
 
 This replaces the "left out" note under Open monster dungeons: the zombies are only in the copy, never in the real
 palace. The quest run in [docs/quests/defender-of-varrock](quests/defender-of-varrock/README.md) went through the copy.
+
+
+## Outer Fortis buffalo (#7294)
+
+The non-attackable Buffalo (13005) uses the repeated packet position **1660,3060,0**, replacing
+its Wiki marker at1661,3061. Public RSProx recordings [1098](https://rsprox.net/download/1098),
+[1104](https://rsprox.net/download/1104) (revision237) and
+[3275](https://rsprox.net/download/3275) (revision234) show eight separate visibility windows,
+168 ticks in total, all at1660,3060 with no movement updates. Its authored radius is0 from this
+stationary evidence. These are historical Leagues VI/Grid Master worlds; this is a specific
+content decision, not an automatic special-world refinement or a claim about every retail tick.
+
+The current [Wiki page](https://oldschool.runescape.wiki/w/Buffalo_(Outer_Fortis)?oldid=15197540)
+still pins1661,3061. No universal Wiki-marker-to-NPC-anchor conversion is inferred. The size-2
+NPC's former footprint overlaps a solid crate on the current map; the new row leaves map collision
+unchanged. The focused real-loader/map regression is in `server/tests/npc-spawn-lifecycle.test.cjs`.
+
+
+## Ikniu (#7457, item 1)
+
+Ikniu (14380) keeps his existing Wiki tile at1675,3175,0 with an explicit wander radius of0.
+The current revision242 cache uses `vmq4_ikniu_idle` (12304) for both idle and walking, with no
+separate back/left/right/run/crawl sequence. Allowing the loader's default radius5 therefore
+moves him while playing his idle pose, matching the reported sliding. This is a specific
+stationary spawn correction, not a replacement walk animation or a global movement rule.
+
+`server/tests/npc-spawn-lifecycle.test.cjs` loads the actual row on its current map and forces
+200 ordinary wander rolls, checking that he queues no steps and remains on his home tile.
+This addresses only item1 of #7457; the other four animation/movement reports remain open.

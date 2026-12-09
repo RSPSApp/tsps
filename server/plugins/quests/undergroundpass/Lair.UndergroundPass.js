@@ -649,8 +649,34 @@ function register(api, common) {
    * dead the doors stay shut until Regicide has begun, and from then on open without the robes or the doll (Wiki:
    * Iban's Temple); Iban speaks only on the first entry (Wiki: Underground Pass, Changes, 25 July 2019).
    */
+  /**
+   * Once Regicide is under way the doors lead to the temple's Well of Voyage copy: a fade, the entry line, the player
+   * at (2014,4712,1) beside Koftik and the well, then the second line and the fade back (Regicide capture t974-t979).
+   * That copy's own doors (x 2015) lead back out the same way (Ours: unrecorded, mirrored).
+   */
+  const WELL_TEMPLE_DOOR_X = 2015;
+  const WELL_TEMPLE_OFFSET = [-129, 64];
+  function wellTempleDoor(player, object, leaving) {
+    const location = object.getLocation();
+    const [dx, dy] = WELL_TEMPLE_OFFSET;
+    const to = leaving ? [TEMPLE_ENTRY_X + 1, location.getY() - dy, 1] : [TEMPLE_ENTRY_X + dx, location.getY() + dy, 1];
+    // Regicide t976-t978: the sound with the fade, the open door with the message, the move a tick on.
+    common.sound(player, SOUND.bigdoor_open);
+    common.fade(player, [0, 255, 0, 0, 50]);
+    common.later(player, 1, () => {
+      common.message(player, "You pull open the large doors...");
+      swapLoc(player, object, object.getId() + 2, 3);
+    });
+    common.later(player, 2, () => common.moveTo(player, to));
+    common.later(player, 3, () => {
+      common.message(player, leaving ? "...and walk out of the temple" : "...and enter the temple.");
+      common.fade(player, [0, 0, 0, 255, 50], { close: 2 });
+    });
+  }
+
   function templeDoor(player, object) {
     const location = object.getLocation();
+    if (location.getX() === WELL_TEMPLE_DOOR_X) return wellTempleDoor(player, object, true);
     const inside = player.getLocation().getX() < TEMPLE_ENTRY_X;
     const open = () => {
       swapLoc(player, object, object.getId() + 2, 3);
@@ -672,6 +698,7 @@ function register(api, common) {
     }
     if (stage(player) >= STAGE.DOLL) {
       if (stage(player) < STAGE.COMPLETE || regicideStage(player) <= 0) return common.message(player, "The door refuses to open.");
+      if (regicideStage(player) >= 2) return wellTempleDoor(player, object, false);
       return walkIn(); // Ours: the entry's two lines, as before the quest's end
     }
     if (!readBook(player)) return common.message(player, "You have no reason to go in there.");
@@ -731,12 +758,11 @@ function register(api, common) {
   }
   /** Players in Iban's speech: the function that ends it. */
   const speaking = new WeakMap();
-  // A use of an item on the well (an item use routes with click type 0) with the doll in the pack ends the speech
-  // as the walk starts; the use itself then reaches dollIntoWell.
+  // The doll used on the well (the route event carries the used item) ends the speech as the walk starts; the use
+  // itself then reaches dollIntoWell. Any other item, or a click, leaves the player held.
   api.onObjectRoute((event) => {
-    if (event.objectId !== LOC.ALTAR || event.clickType !== 0) return;
-    const finish = speaking.get(event.player);
-    if (finish && common.has(event.player, ITEM.DOLL)) finish();
+    if (event.objectId !== LOC.ALTAR || event.itemId !== ITEM.DOLL) return;
+    speaking.get(event.player)?.();
   });
 
   // ---- Iban's attack ----------------------------------------------------------------------------------

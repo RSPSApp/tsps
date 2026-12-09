@@ -166,6 +166,8 @@ export interface PluginObjectRouteEvent {
   clickType: number;
   sourceLocation: { x: number; y: number; z: number };
   destination: { x: number; y: number; z: number } | null;
+  /** The inventory item used on the loc, when the walk is for an item use. */
+  itemId?: number;
   /** Additional blocked approach sides, in the object's unrotated local frame. */
   blockAccessFlags?: number;
   /**
@@ -1647,6 +1649,8 @@ export interface PluginApi {
  * Typed as `any` on purpose: this is a deliberately thin, evolving surface.
  */
 export interface PluginCoreApi {
+  Player: typeof import("../game/entity/impl/player/Player").Player;
+  PlayerSession: typeof import("../net/PlayerSession").PlayerSession;
   CrossFloor: typeof import("../game/CrossFloor").CrossFloor;
   WorldConfigCatalog: typeof import("./WorldConfigCatalog").WorldConfigCatalog;
   WorldConfigStore: typeof import("../game/definition/WorldConfigStore").WorldConfigStore;

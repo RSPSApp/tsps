@@ -113,6 +113,12 @@ function useThread(player, needleId) {
   Shared.spam(player, "You use up one of your reels of thread.");
 }
 
+/** `crafting:use-thread` { player, needleId? }: a sewing step another plugin owns uses the reel the same way. */
+function useThreadRequest(request) {
+  if (!request?.player) return;
+  useThread(request.player, request.needleId ?? Shared.getCore().ItemIds.NEEDLE);
+}
+
 function craftLeatherItem(player, recipe, needleId) {
   if (!hasLeatherMaterials(player, recipe, needleId)) return false;
   const inventory = player.getInventory();
@@ -416,5 +422,6 @@ module.exports = function attach(api) {
   api.onItemOnItem(handleNeedleOnLeather, { noted: false });
   api.onItemOnItem(handleNeedleOnFur, { noted: false });
   api.onCustomEvent("crafting:sew-pouch", answerSewPouch);
+  api.onCustomEvent("crafting:use-thread", useThreadRequest);
   api.onItemOnItem(handleCombine, { noted: false });
 };

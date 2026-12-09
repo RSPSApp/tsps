@@ -106307,6 +106307,23 @@
         {
           "npc": "Here, have this."
         }
+      ],
+      "claiming-the-lamps-after-completion-of-demon-slayer": [
+        {
+          "npc": "I have a little something here for you, young one. Consider it a gift for slaying that demon."
+        },
+        {
+          "type": "action",
+          "action": "receive",
+          "text": "two antique lamps",
+          "id": "T1i72z"
+        },
+        {
+          "player": "How do you know I killed it?"
+        },
+        {
+          "npc": "You forget. I'm good at knowing things."
+        }
       ]
     }
   },
@@ -577949,8 +577966,11 @@
                   "npc": "me anytime soon!"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "SPE2oi"
+                  "type": "action",
+                  "text": "Grip laughs to himself at the thought.",
+                  "action": "emote",
+                  "action_source": "text",
+                  "id": "RR18zg"
                 },
                 {
                   "type": "choice",
@@ -691258,7 +691278,7 @@
           "player": "Hello Koftik."
         },
         {
-          "npc": "Hello [player name], how's things?"
+          "npc": "Hello [player name]. How's things?"
         },
         {
           "player": "These traps don't get any easier. But I'm alright, thanks."
@@ -1031128,6 +1031148,58 @@
           ]
         }
       ],
+      "starting-off-talking-to-koftik-in-iban-s-temple": [
+        {
+          "player": "Hello Koftik."
+        },
+        {
+          "type": "line",
+          "speaker": "Koftik",
+          "text": "Hello there. I have some food here if you need some.",
+          "speaker_ids": [
+            3413,
+            8976
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "Yes please.",
+              "steps": [
+                {
+                  "player": "Yes please."
+                },
+                {
+                  "type": "message",
+                  "text": "Koftik gives you some food.",
+                  "id": "7F7cHs"
+                },
+                {
+                  "player": "Thanks Koftik."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Koftik",
+                  "text": "No problem.",
+                  "speaker_ids": [
+                    3413,
+                    8976
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "No thanks.",
+              "steps": [
+                {
+                  "player": "No thanks."
+                }
+              ]
+            }
+          ]
+        }
+      ],
       "entering-isafdar-encountering-idris-morvran-and-essyllt": [
         {
           "type": "line",
@@ -1031567,22 +1031639,25 @@
         {
           "type": "line",
           "speaker": "Tyras Guard",
-          "text": "I see you making friends with that elf, traitor!",
+          "text": "I see you making nice with that elf, traitor!",
           "presentation": "overhead"
         }
       ],
       "tracking-tyras-camp-talking-to-general-hining": [
         {
+          "player": "Hello."
+        },
+        {
           "type": "line",
           "speaker": "General Hining",
-          "text": "Yes, is there anything I can help with? I'm General of what's left of this army and I'm rather busy.",
+          "text": "Yes, is there anything I can help with? I'm in charge of what's left of this army and I'm rather busy.",
           "speaker_ids": [
             3437,
             8944
           ]
         },
         {
-          "player": "If you're a General can you help me meet the king?"
+          "player": "Can you help me meet the king?"
         },
         {
           "type": "line",
@@ -1031607,6 +1031682,49 @@
         },
         {
           "player": "Not quite what I had in mind."
+        }
+      ],
+      "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest": [
+        {
+          "player": "Hello."
+        },
+        {
+          "type": "line",
+          "speaker": "Tyras guard",
+          "text": "Sorry, can't stop to talk, you should go to General Hining."
+        }
+      ],
+      "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent": [
+        {
+          "player": "Hello."
+        },
+        {
+          "type": "line",
+          "speaker": "Tyras guard",
+          "text": "Good day, I'm busy guarding King Tyras. I have no time for idle chat."
+        }
+      ],
+      "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent": [
+        {
+          "type": "line",
+          "speaker": "Tyras guard",
+          "text": "You cannot pass! These are the king's quarters. No one enters without invitation."
+        },
+        {
+          "player": "How do I get an invitation?"
+        },
+        {
+          "type": "line",
+          "speaker": "Tyras guard",
+          "text": "If the king wants to see you he will ask for you."
+        },
+        {
+          "player": "What's the chances of that?"
+        },
+        {
+          "type": "line",
+          "speaker": "Tyras guard",
+          "text": "Absolutely none! Now let me get on with my job."
         }
       ],
       "making-a-bomb-speaking-with-lord-iorwerth": [
@@ -1031737,6 +1031855,38 @@
             }
           ],
           "id": "0Xdj57"
+        }
+      ],
+      "making-a-bomb-speaking-with-lord-iorwerth-before-reading-the-book": [
+        {
+          "player": "Hello."
+        },
+        {
+          "type": "line",
+          "speaker": "Lord Iorwerth",
+          "text": "Good day [player name]. Have you had any luck with that book?",
+          "speaker_ids": [
+            8758,
+            8873,
+            8874,
+            8875,
+            8876
+          ]
+        },
+        {
+          "player": "I haven't read it yet."
+        },
+        {
+          "type": "line",
+          "speaker": "Lord Iorwerth",
+          "text": "Well you should. Once you have, let me know if you have any questions.",
+          "speaker_ids": [
+            8758,
+            8873,
+            8874,
+            8875,
+            8876
+          ]
         }
       ],
       "making-a-bomb-speaking-with-lord-iorwerth-about-ingredients": [
@@ -1032159,6 +1032309,11 @@
           "type": "line",
           "speaker": "Tyras guard",
           "text": "Oi! Don't mess with that."
+        }
+      ],
+      "committing-regicide-using-a-cooked-rabbit-on-the-guard": [
+        {
+          "player": "Here, I cooked this for you."
         }
       ],
       "committing-regicide-bribing-the-guard": [
@@ -1040287,9 +1040442,28 @@
           },
           {
             "npc": "Her cousin and I are getting on well though. Thanks for your help."
+          },
+          {
+            "type": "end"
           }
         ],
         "id": "wM5zwM"
+      },
+      {
+        "type": "condition",
+        "text": "If the player had completed Romeo & Juliet before 3 November 2026 and not claimed the Antique lamp:",
+        "steps": [
+          {
+            "npc": "I heard Juliet had died. Terrible business. Her cousin and I are getting on well though. Here, take this as thanks for your help."
+          },
+          {
+            "type": "action",
+            "action": "receive",
+            "text": "Antique lamp (Romeo & Juliet)",
+            "id": "Ds2uS8"
+          }
+        ],
+        "id": "HaRti_"
       }
     ]
   },
@@ -1170350,6 +1170524,20 @@
         },
         {
           "player": "Okay, 'bye then Amik!"
+        }
+      ],
+      "when-claiming-the-antique-lamps-from-black-knights-fortress": [
+        {
+          "npc": "I have a reward here for you, friend."
+        },
+        {
+          "type": "action",
+          "action": "receive",
+          "text": "two antique lamps",
+          "id": "5pH1Ng"
+        },
+        {
+          "player": "Thanks!"
         }
       ]
     }
@@ -1530809,6 +1530997,20 @@
         },
         {
           "npc": "Oh he went off to talk to some green warty guy. I'm sure he'll be back soon."
+        }
+      ],
+      "standard-dialogue-claiming-the-lamp-from-the-quest": [
+        {
+          "npc": "Thank you for rescuing Ernest. He left this lamp for you."
+        },
+        {
+          "type": "action",
+          "action": "receive",
+          "text": "Antique lamp (Ernest the Chicken)",
+          "id": "WLmpAJ"
+        },
+        {
+          "player": "Thanks!"
         }
       ],
       "treasure-trails-beginner": [

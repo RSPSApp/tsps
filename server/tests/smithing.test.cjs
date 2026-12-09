@@ -14,7 +14,7 @@ const Superheat = require("../plugins/skills/smithing/Superheat.Smithing");
 
 const buttons = new Map(), objects = new Map(), itemActions = new Map(), events = new Map(), tasks = [], players = [];
 const successEvents = [];
-let disconnect, itemOnObject, CacheDefinitions;
+let disconnect, itemOnObject, CacheDefinitions, joinByHandHandler;
 const extraItemOnObject = [], startups = [], beforeObject = [];
 let denyAnvil = false;
 function registerSmithing() {
@@ -34,7 +34,7 @@ function registerSmithing() {
     onServerStartup: handler => startups.push(handler),
     onItemAction: (name, actions) => itemActions.set(name, actions),
     onItemOnObject: (handler) => { if (!itemOnObject) itemOnObject = handler; else extraItemOnObject.push(handler); },
-    onItemOnItem() {}, onSpellOnItem() {}, log() {},
+    onItemOnItem: (handler) => { if (handler.name === "joinByHand") joinByHandHandler = handler; }, onSpellOnItem() {}, log() {},
     onObjectInteraction: (name, actions) => objects.set(name, actions),
     onBeforeObjectInteraction: handler => beforeObject.push(handler),
     onInterfaceActionButton: (ids, handler) => { for (const id of ids) buttons.set(id, handler); },
@@ -64,7 +64,7 @@ function playerWith(barId = I.BRONZE_BAR, bars = 27) {
       deleteNumber: (id, n) => items.set(id, items.get(id) - n),
       addItem: item => items.set(item.getId(), (items.get(item.getId()) ?? 0) + item.getAmount()),
       // Plain stand-ins, one per held id, for the dragon shields' preset check (it reads slots).
-      getItems: () => [...items].filter(([, n]) => n > 0).map(([id, n]) => ({ getId: () => id, getAmount: () => n })),
+      getItems: () => [...items].filter(([, n]) => n > 0).map(([id, n]) => ({ getId: () => id, getAmount: () => n, isPresetItem: () => player.presetIds?.has(id) === true })),
       deleteAtSlot(slot, amount = 1) {
         const id = [...items].filter(([, n]) => n > 0)[slot]?.[0];
         if (id !== undefined) items.set(id, items.get(id) - amount);
@@ -786,6 +786,22 @@ test("two godsword shards forge into a pair, then the blade, 100 XP each", () =>
   const one = playerWith(I.GODSWORD_SHARD_1, 1);
   itemOnObject({ player: one, itemId: I.GODSWORD_SHARD_1, object: anvil });
   assert.match(dialogueTexts(one).join(), /at least two different Godsword blade pieces/);
+});
+
+test("preset godsword pieces and blades are not forged or joined into plain products", () => {
+  const player = playerWith(I.GODSWORD_SHARD_1, 1);
+  player.items.set(I.GODSWORD_SHARD_2, 1);
+  player.presetIds = new Set([I.GODSWORD_SHARD_1]);
+  itemOnObject({ player, itemId: I.GODSWORD_SHARD_2, object: anvil });
+  ticks(8);
+  assert.equal(player.items.get(I.GODSWORD_SHARDS_1_2) ?? 0, 0, "no pair is forged from a preset shard");
+  assert.equal(player.items.get(I.GODSWORD_SHARD_1), 1, "the preset shard stays");
+  assert.equal(player.xp, 0);
+  player.items.set(I.GODSWORD_BLADE, 1);
+  player.items.set(I.ARMADYL_HILT, 1);
+  player.presetIds = new Set([I.GODSWORD_BLADE]);
+  joinByHandHandler({ player, usedItemId: I.ARMADYL_HILT, usedWithItemId: I.GODSWORD_BLADE, handled: false });
+  assert.equal(player.items.get(I.ARMADYL_GODSWORD) ?? 0, 0, "a preset blade does not become a plain godsword");
 });
 
 test("dragon sq shield halves are repaired at an anvil after the message boxes", () => {

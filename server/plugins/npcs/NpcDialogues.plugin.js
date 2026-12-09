@@ -996,7 +996,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
    * replace `options` with option nodes from this or an earlier menu (`history`), given the option
    * just chosen (`chosen`): an NPC whose "other options" are not simply this menu again, or name one
    * of the options as `select` to play it without drawing the menu. With `direct`, a menu that has one
-   * option left after its conditions takes it without asking.
+   * option left after its conditions takes it without asking. `pageSize` and `moreLabel` shape a menu of more
+   * than five options: the options on its first page and the words of its "More..." entry.
    */
   function presentMenu(menu, offset = 0, tail = [], via = null) {
     // A menu breaks the line-then-call link the called-branch jump rule relies on.
@@ -1029,7 +1030,10 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     const options = offered.filter((option) =>
       !option.condition || resolveCondition({ text: option.condition, id: option.condition_id ?? option.id }) !== false);
     const more = options.length - offset > 5;
-    const visible = options.slice(offset, offset + (more ? 4 : 5));
+    // `pageSize`/`moreLabel` (set by an npc-dialogue:menu handler): how many options a paged menu shows before its
+    // "More..." entry, and that entry's words (Lord Iorwerth's three and "More options..." in Regicide).
+    const pageSize = more && Number.isInteger(notice.pageSize) && notice.pageSize > 0 && notice.pageSize < 5 ? notice.pageSize : 4;
+    const visible = options.slice(offset, offset + (more ? pageSize : 5));
     // Record every option when the prompt is shown (not on selection) so that a
     // nested option's "jump above" can find its unselected sibling by text.
     visible.forEach(recordOption);
@@ -1080,7 +1084,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     // `direct` (set by an npc-dialogue:menu handler): a menu left with one option goes straight into it, as live
     // does where the Wiki notes so (Murder Mystery's evidence menu with one piece of evidence).
     if (notice.direct === true && visible.length === 1 && !more) return pairs[1]();
-    if (more) pairs.push("More...", () => presentMenu(menu, offset + 4, tail, via));
+    if (more) pairs.push(typeof notice.moreLabel === "string" && notice.moreLabel ? notice.moreLabel : "More...", () => presentMenu(menu, offset + pageSize, tail, via));
     if (visible.length === 1) pairs.push("Goodbye.", close);
     // A parsed menu with no options is a wiki-export gap; continue the branch
     // instead of silently closing the chat.
@@ -1604,6 +1608,18 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   return cancel;
 }
 
+/** The cache uses both spellings, including Talk-To on the Tunnel of Chaos's three mages. */
+function talkToNpc(api, resolveTranscript, event) {
+  const name = event.definition.getName();
+  if (SPECIAL_NPC_DIALOGUES.has(name)) return false;
+  const resolved = resolveTranscript(event);
+  if (!resolved?.steps?.length) reportDialogueGap(event, resolved);
+  startDialogue(api, event, resolved?.steps?.length ? resolved.steps : [
+    { npc: PLACEHOLDER_LINE },
+  ], resolved?.branches, resolved?.context);
+  return true;
+}
+
 module.exports = {
   name: "NpcDialogues",
   description: "Plays Talk-to dialogue transcripts for NPCs from the generated dialogue data, with hooks so quests can alter lines, choices and conditions.",
@@ -1832,16 +1848,8 @@ module.exports = {
     });
 
     api.onAnyNpcInteraction({
-      "Talk-to": (event) => {
-        const name = event.definition.getName();
-        if (SPECIAL_NPC_DIALOGUES.has(name)) return false;
-        const resolved = resolveTranscript(event);
-        if (!resolved?.steps?.length) reportDialogueGap(event, resolved);
-        startDialogue(api, event, resolved?.steps?.length ? resolved.steps : [
-          { npc: PLACEHOLDER_LINE },
-        ], resolved?.branches, resolved?.context);
-        return true;
-      },
+      "Talk-to": talkToNpc.bind(null, api, resolveTranscript),
+      "Talk-To": talkToNpc.bind(null, api, resolveTranscript),
     });
   },
 };

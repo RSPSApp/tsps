@@ -32,16 +32,13 @@ caches/
 Function
 Server
 
-# AI bots roster (plugins/bots/ai/AiBotRoster.js)
-data/saves/ai-bots.json
-data/saves/bot-activation.json
-data/saves/bot-activation.json.tmp
-data/saves/bot-deployment-plans.json
-data/saves/bot-deployment-plans.json.tmp
-data/saves/bot-routine-setups.json
-data/saves/bot-routine-setups.json.tmp
-# Player bots' rebuilt object index (plugins/bots/lib/TraversalAssist.PlayerBots.js); the tracked
-# plugins/bots/data/object-index.json is only its seed.
+# ScriptBots' saved plans and the Living World's accounts (plugins/scriptbots).
+data/saves/script-bots-plans.json
+data/saves/script-bots-plans.json.tmp
+data/saves/living-world.json
+data/saves/living-world.json.tmp
+# The player SDK's rebuilt object index (plugins/sdk/ObjectIndex.PlayerSdk.js); the tracked
+# plugins/sdk/data/object-index.json is only its seed.
 data/saves/bot-object-index.json
 data/saves/bot-object-index.json.tmp
 data/saves/colosseum-scoreboard.json

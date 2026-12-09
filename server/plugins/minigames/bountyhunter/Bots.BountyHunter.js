@@ -320,7 +320,7 @@ module.exports = function attachBots(pluginApi, state) {
   api.onCustomEvent("bounty-hunter:entered-lobby", populate);
   api.onCustomEvent("bounty-hunter:target-assigned", huntTarget);
   api.onCustomEvent("bounty-hunter:target-cleared", dropTarget);
-  api.onCustomEvent("player-bots:pvp-defensive-action", defensiveAction);
+  api.onCustomEvent("script-bots:pvp-defensive-action", defensiveAction);
   Minigames.onBotTurn(api, GAME, decide);
   api.onPlayerBeforeDeath(clearRetreat);
   api.onPlayerLogout(forgetBot);

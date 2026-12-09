@@ -8,7 +8,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { ATTR_SKIP_PERSISTENCE } = require("../plugins/bots/runtime/PersistenceConstants.PlayerBots");
+const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
 const GERTRUDE_BASE_NPC = 3500; // cache base transforms by the quest varp
 let core, nextIndex = 1650, hunterStarted = false;
 const oldBots = process.env.DISABLE_PLAYER_BOTS, oldError = console.error, errors = [];

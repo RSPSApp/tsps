@@ -165,7 +165,7 @@ test('low on food a bot may commit to the nearest gate once, and leaves through 
   const shark = { getId: () => core.ItemIdentifiers.SHARK };
   const defend = () => {
     const request = { player: bot, state: { pvp: { riskTolerance: 0.3 } }, nowMs: 1000 };
-    c.hooks.get('player-bots:pvp-defensive-action')(request);
+    c.hooks.get('script-bots:pvp-defensive-action')(request);
     return request.result;
   };
   bot.food = Array(8).fill(shark);
@@ -199,7 +199,7 @@ test('death clears the escape: the next life decides again', (t) => {
   t.mock.method(Math, 'random', () => 0.99);
   bot.food = [];
   const request = { player: bot, state: { pvp: { riskTolerance: 0.3 } } };
-  c.hooks.get('player-bots:pvp-defensive-action')(request);
+  c.hooks.get('script-bots:pvp-defensive-action')(request);
   assert.equal(c.ask(bot)[1].do, 'object');
   c.hooks.get('before-death')({ player: bot });
   bot.food = Array(8).fill({ getId: () => core.ItemIdentifiers.SHARK });

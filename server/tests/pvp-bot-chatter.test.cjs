@@ -6,9 +6,7 @@ Server.installProductionPathResolver();
 const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
 const { Skill } = require('../dist/game/model/Skill');
 const { CombatType } = require('../dist/game/content/combat/CombatType');
-const { Task } = require('../dist/game/task/Task');
-const { TaskManager } = require('../dist/game/task/TaskManager');
-const Chatter = require('../plugins/bots/behaviours/pvp/PvpChatter.PlayerBots');
+const Chatter = require('../plugins/scriptbots/scripts/pvp/PvpChatter.ScriptBots');
 
 test('getRandomLine selects from the requested category, including every RNG fallback', t => {
   let roll = 0;
@@ -42,29 +40,26 @@ test('unmatched RNG data uses the random pool, while unknown categories return n
   assert.equal(Chatter.getRandomLine('start', { isSplash: true }), Chatter.START_LINES.at(-1));
 });
 
+require('./helpers/sdk-core.cjs'); // sdk.data (protection prayer ids) reads the build's core
+
 function harness(t) {
   const players = [];
   const events = new Map();
-  const tasks = [];
-  let startup;
+  const ticks = [];
   let now = 1000;
   t.mock.method(Date, 'now', () => now);
+  const styles = new Map([[CombatType.MELEE, 'melee'], [CombatType.RANGED, 'ranged'], [CombatType.MAGIC, 'magic']]);
+  // The sdk.server the chatter reads its players through, over the fake players below.
   Chatter.registerPvpChatter({
-    core: { PrayerHandler, Skill, Task, CombatType,
-      CombatFactory: { getMethod: player => ({ type: () => player.combatType }) },
-      TaskManager: { submit(task) { tasks.push(task); TaskManager.submit(task); } },
-      World: { getNearbyPlayersForUpdate: () => players } },
-    onCustomEvent: (name, handler) => events.set(name, handler),
-    onPlayerProcess: () => assert.fail('the world skips player-process hooks for bots'),
-    onServerStartup: handler => { startup = handler; },
+    on: (name, handler) => events.set(name, handler),
+    every: (ticksBetween, fn) => { ticks.push(fn); return () => {}; },
+    hitpoints: (p) => p.hp, maxLevel: (p) => p.maxHp, online: (p) => p.registered, dying: (p) => p.dying,
+    teleporting: (p) => p.teleporting, isBot: (p) => p.isPlayerBot(), isPlayer: (p) => p.isPlayer(),
+    target: (p) => p.target, attacker: (p) => p.attacker, prayersOn: (p) => p.prayers,
+    forceChat: (p, line) => p.forceChat(line), nearbyPlayers: () => players,
+    combatStyle: (p) => styles.get(p.combatType) ?? null,
   });
-  startup();
-  t.after(() => {
-    for (const player of players) player.registered = false;
-    TaskManager.process();
-    for (const task of tasks) task.stop();
-    TaskManager.process();
-  });
+  t.after(() => { for (const player of players) player.registered = false; });
   function player(bot = true) {
     const actor = {
       hp: 100, maxHp: 100, prayers: [], messages: [], messageTimes: [], target: null, attacker: null,
@@ -89,7 +84,7 @@ function harness(t) {
     target.attacker = attacker;
     emit('combat:attack-started', { attacker, target });
   }
-  return { player, emit, attack, process: () => TaskManager.process(), advance: ms => { now += ms; } };
+  return { player, emit, attack, process: () => { for (const tick of ticks) tick(); }, advance: ms => { now += ms; } };
 }
 
 test('fight openers roll 50% once per fight, for initiating and defending bots', t => {
@@ -412,12 +407,13 @@ test('prayer reactions roll 50% only for an opponent activating a protection pra
     h.emit('prayer:activated', { player: opponent, prayerId });
     opponent.prayers[prayerId] = false;
   }
-  assert.deepEqual(bot.messages, Array(3).fill(Chatter.PRAYER_LINES[0]));
+  // Every protection prayer, the Dampen ones too, gets the reaction.
+  assert.deepEqual(bot.messages, Array(PrayerHandler.PROTECTION_PRAYERS.length).fill(Chatter.PRAYER_LINES[0]));
   assert.deepEqual(opponent.messages, [], 'a bot never reacts to its own prayer');
   value = 0.5;
   opponent.prayers[PrayerHandler.PROTECT_FROM_MAGIC] = true;
   h.emit('prayer:activated', { player: opponent, prayerId: PrayerHandler.PROTECT_FROM_MAGIC });
-  assert.equal(bot.messages.length, 3);
+  assert.equal(bot.messages.length, PrayerHandler.PROTECTION_PRAYERS.length, 'a 50% roll that misses says nothing');
 });
 
 test('starting a fight against Smite or other non-protection prayers never queues a prayer reaction', t => {
@@ -597,7 +593,7 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     const { Player } = require('../dist/game/entity/impl/player/Player');
     const { Location } = require('../dist/game/model/Location');
     const { Wilderness } = require('../dist/game/content/wilderness/Wilderness');
-    const { AvengeOpponentPolicy } = require('../plugins/bots/behaviours/policies/AvengeOpponentPolicy.PlayerBots');
+    const { AvengeOpponentPolicy } = require('../plugins/scriptbots/scripts/pvp/AvengeOpponentPolicy.ScriptBots');
     const player = (username, bot = false, x = 3200) => {
       const who = new Player(null, new Location(x, 3600, 0));
       who.setUsername(username); who.setPlayerBot(bot); who.setRegistered(true);
@@ -622,9 +618,13 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     const engage = t.mock.method(policy, 'engageImmediately', () => canEngage);
     const lines = [];
     t.mock.method(bot, 'forceChat', line => lines.push(line));
-    policy.handle({ killer, victim, nowMs: 1000 });
+    // The policy hears the death as sdk.server does: player handles.
+    const { BotServer: Handles } = require('../plugins/sdk/Server.PlayerSdk');
+    policy.handle({ killer: Handles.handleOf(killer), victim: Handles.handleOf(victim), nowMs: 1000 });
     assert.equal(engage.mock.callCount(), 1, 'the same human contribution still triggers the reaction');
-    assert.deepEqual(engage.mock.calls[0].arguments, [bot, state, human, 1000]);
+    const { BotServer } = require('../plugins/sdk/Server.PlayerSdk');
+    const [engager, engagerState, target, at] = engage.mock.calls[0].arguments;
+    assert.deepEqual([BotServer.playerOf(engager), engagerState, BotServer.playerOf(target), at], [bot, state, human, 1000]);
     assert.deepEqual(lines, taunts);
   });
 }

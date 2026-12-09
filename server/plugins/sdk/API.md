@@ -453,7 +453,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 |---|---|
 | `on(event, handler)` | Bot-only: calls `handler(payload)` on each of the game's events by that name: its custom events ("combat:attack-started", "prayer:activated", "food:eaten", "player:dying") and "player:defeated" ({ killer, victim }, once a player has died). Players and NPCs in the payload are handles; the payload is a copy, so the handler only reads it. |
 | `every(ticks, fn)` | Bot-only: runs `fn` every `ticks` game ticks, from the next one; returns a function that stops it. |
-| `log(message, extra)` | Writes a line to the server log, as the PlayerBots plugin logs. |
+| `log(message, extra)` | Writes a line to the server log (`[bot] message`). |
 | `config(key)` | A value of the server's plugin config (world.json "pluginConfig"). |
 | `ask(event, payload)` | Asks the server's plugins: emits a custom event with `payload` and returns the payload. |
 

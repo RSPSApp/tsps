@@ -754,7 +754,7 @@ test("native saved Renu owners can fly to Auburnvale and use its published bird 
   session.setPlayer(player);
   save.applyToPlayer(player);
   player.setUsername("quetzal-return-native");
-  player.setAttribute(require("../plugins/bots/runtime/PersistenceConstants.PlayerBots").ATTR_SKIP_PERSISTENCE, true);
+  player.setAttribute("bot-skip-persistence", true);
   // World registration/sync without account-file lifecycle or opening a socket.
   t.mock.method(player, "onAdd", () => {});
   t.mock.method(player, "onRemove", () => {});

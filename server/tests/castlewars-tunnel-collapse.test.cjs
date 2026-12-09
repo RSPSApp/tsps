@@ -128,7 +128,7 @@ test('native Castle Wars tunnel drops use the current rock state through equipme
     const p = new Player(session, at(location));
     p.setUsername(`cwtunnel${actors.length}`);
     p.setNeedsPlacement(false);
-    p.setAttribute(require('../plugins/bots/runtime/PersistenceConstants.PlayerBots').ATTR_SKIP_PERSISTENCE, true);
+    p.setAttribute("bot-skip-persistence", true);
     session.setPlayer(p);
     t.mock.method(p, 'onAdd', () => {});
     t.mock.method(p, 'onRemove', () => {});

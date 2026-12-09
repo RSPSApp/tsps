@@ -13,7 +13,7 @@ const { BoatManager } = require("../dist/game/content/sailing/BoatManager");
 const { normalizeSailingState } = require("../dist/game/content/sailing/SailingState");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const JsonPersistence = require("../plugins/persistence/JsonPlayerPersistence.plugin");
-const { ATTR_SKIP_PERSISTENCE } = require("../plugins/bots/runtime/PersistenceConstants.PlayerBots");
+const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
 
 const LAGUNA = "laguna_aurorae";
 const HOME = "the_pandemonium";

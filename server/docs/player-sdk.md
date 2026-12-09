@@ -2,31 +2,25 @@
 
 > Writing a script? Start with [docs/agents/bot-scripts.md](agents/bot-scripts.md).
 
-Status: **built**. The SDK, the bot script framework and the PvP bots (`pvp_fighter`, on the SDK
-alone) are in; the other scripted routines move over next (see [What is still to move](#what-is-still-to-move)).
+Status: **built**. The SDK and the bot script framework (ScriptBots) are the server's one bot
+system: PvP, skilling, the Living World, minigames, companions and stress tests are all bot scripts.
 
-One API for controlling a player, shared by the agent MCP, scripted bots and AI bots. It
+One API for controlling a player, shared by the agent MCP and the server's bots. It
 copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers (`sdk.*` and
 `bot.*`), but runs inside the tsps server: no game client, gateway or WebSocket per bot.
 
 ## Why
 
-Today there are three ways to control a player, and they don't share code:
-
-| Interface | Driven by | How actions run |
-| --- | --- | --- |
-| Agent MCP player tools (`walk_to`, `interact`, ...) | Claude Code / an external agent | Client path: decoded client messages through `dispatchClientMessages` |
-| PlayerBots (`plugins/bots/brain`, `behaviours`) | Behaviour trees, brain actions | Direct path: calls into core (`combat.attack`, `setFollowing`, ...) |
-| AI bots (`plugins/bots/ai/Tools.PlayerBots.js`) | A language model | Direct path, through the bot brain |
-
-The direct path skips the input handling a real player goes through, so bots need their own
-copies of rules (door, ladder, ditch and shortcut handling, combat checks) and can drift from
-what players can actually do. Bot code also imports core directly in 118 places, against
-rule 2 in [server/AGENTS.md](../AGENTS.md).
+Before the SDK there were three ways to control a player that shared no code: the agent MCP's
+player tools (client messages), the PlayerBots framework (behaviour trees calling into core) and
+its AI bots (a language model, through that brain). The direct path skipped the input handling a
+real player goes through, so bots needed their own copies of rules (door, ladder, ditch and
+shortcut handling, combat checks) and drifted from what players can actually do. PlayerBots and
+its AI bots are gone; the agent MCP drives a bot through the same SDK.
 
 ## Goals
 
-1. **One player-control API** used by the MCP, bots and AI bots.
+1. **One player-control API** used by the MCP and the bots.
 2. **The client path for every player action.** An action is the decoded message a real
    client would send, run through that player's own input handling on their turn. Game
    rules, stalls and plugin hooks apply exactly as for a human.
@@ -238,7 +232,6 @@ Tick-driven bot code has to expect that one-tick delay.
 | Agent MCP: existing player tools | `bot` / `sdk` | Same tool names, inputs and outputs, rebuilt on the SDK |
 | Bot scripts, `tasks` or `run` style | `bot` and `sdk` | Async (see [Bot script framework](#bot-script-framework)) |
 | Bot scripts, `tick` style (PvP) | `sdk` | A synchronous `tick` per game tick: read state, send clicks |
-| AI bots | `bot` and `sdk` | The model writes code that runs on its own bot, sandboxed (see [AI bots](#ai-bots)) |
 
 ### `execute_code`
 
@@ -265,19 +258,14 @@ trusted; a mind's code is not, because players talk to the mind and can try to s
 isolated-vm is a native module: install it with `yarn add isolated-vm` in `server/`.
 Without it, sandboxed runs refuse to start; they never fall back to the trusted runner.
 
-### Two bot frameworks, side by side
+### One bot framework
 
-The server has two bot frameworks, and they share no code:
-
-- **PlayerBots** (`plugins/bots`): the brain, its JSON activities, the old PvP and skilling bots,
-  the AI minds. It is as it is on main and stays for player testing. It requires nothing of the
-  SDK or ScriptBots.
-- **ScriptBots** (`plugins/scriptbots`, on the player SDK in `plugins/sdk`): bots that run bot
-  scripts and nothing else. Everything they do is a client click, everything they read comes
-  through the SDK. They require nothing of PlayerBots.
-
-`tests/bot-frameworks-disjoint.test.cjs` holds both sides to that. Each framework logs in and
-drives its own bots; neither touches the other's.
+**ScriptBots** (`plugins/scriptbots`, on the player SDK in `plugins/sdk`) is the server's only bot
+framework: bots that run bot scripts and nothing else. Everything they do is a client click,
+everything they read comes through the SDK. Beside the scripts it keeps the few rules a bot is
+held to that a player is not: a bot killed in the Wilderness drops its kit only to the real player
+who killed it, with blood money on a PvP world, and nothing otherwise (`DeathLoot.ScriptBots.js`),
+and a bot's fired ammunition never lands for players to pick up.
 
 ### One system for every ScriptBots bot
 
@@ -319,14 +307,14 @@ four tabs, each a list on the left and the selected entry's settings on the righ
 
 Running a script on yourself or another real player goes through the `play`, `unplay` and `playing`
 actions: a ScriptBots bot is assigned the script, anyone else runs it through the player SDK. The
-world-admin panel's **Bots** section is the legacy panel's own component on ScriptBots
+world-admin panel's **Bots** section is the bots panel component on ScriptBots
 (`tools/worldadmin/ScriptBots.WorldAdmin.js` answers `/api/script-bots` in the shape that component
 reads, asking ScriptBots only through `script-bots:control`; a script is an activity, and a script's
-`routine` choices are its variants). The PlayerBots window (`::bots`) and the panel's
-**Bots (legacy)** section stay with PlayerBots.
+`routine` choices are its variants). The in-game admin panel's Bots tab (`::bots`) is answered by
+`AdminPanel.ScriptBots.js`: the scripts as launchers, and pause or "follow me" on a bot.
 
 **Deployment plans** (`Plans.ScriptBots.js`) are named sets of deployments that start and stop
-together, as PlayerBots' plans are for its routines: `{ id, name, description, rows }` with 1-12
+together: `{ id, name, description, rows }` with 1-12
 rows, each `{ script, count, params, location?, setup?, prefix? }` (bots on a script; without a
 location they log in where the plan is deployed). They come from defaults
 (`living-world`, `varrock-oaks`, `wilderness-pvp`), from plugins (the `script-bots:plan` event,
@@ -382,9 +370,8 @@ it when the run ends. With `then: "hold"` the bot stands still afterwards until 
 released. Interjections run beside the script and hold nothing.
 
 **Minds.** A mind is an attachment, not a kind of bot: `bot_mind` and `::sbot mind` ask for one
-through the `script-bots:mind` event, answered by a mind provider plugin. The AI minds of the
-PlayerBots framework (`plugins/bots/ai/`) belong to that framework and drive its bots only; on
-ScriptBots no provider is shipped yet, and the action says so. A provider's code runs sandboxed
+through the `script-bots:mind` event, answered by a mind provider plugin. No provider is shipped
+yet, and the action says so. A provider's code runs sandboxed
 (`sandbox: true` on `run`), with the trade calls blocked.
 
 ## Bot script framework
@@ -489,9 +476,7 @@ player who logged in. An agent can write or change a script, run it on a test ac
 watch it live in a browser before it is ever deployed to bots. `execute_code` stays for
 one-off code.
 
-The existing JSON routines (`data/definitions/bot-activities.json`) and the
-`bots:collect-definitions` brain actions belong to the PlayerBots framework and are untouched;
-ScriptBots plays its own copies of the skilling routines (below).
+The skilling routines are the `skilling` script's own data (below).
 
 ## PvP bots
 
@@ -530,7 +515,7 @@ states and entries, and nothing else. The engine reads the game only through `sd
 `sdk.data`, and acts on it only through clicks.
 
 **SDK only.** A bot script requires nothing but other bot scripts, the SDK (`plugins/sdk/`) and
-Node built-ins: no game classes, no `api.core`, no PlayerBots code. Players and NPCs reach it
+Node built-ins: no game classes, no `api.core`. Players and NPCs reach it
 as handles, opaque values only `sdk.server` reads (`sdk.server.hitpoints(handle)`,
 `sdk.server.target(handle)`). `tests/bot-scripts-sdk-only.test.cjs` holds every script to that.
 Code outside the scripts that writes the engine's state (a minigame naming a bot's target) stores
@@ -565,8 +550,7 @@ twice from the same start with the same random numbers, once as the old direct c
 
 ## Skilling bots
 
-The `skilling` script plays a skilling routine (`scripts/skilling/data/skilling-routines.json`, a
-copy of the PlayerBots routines: chop and bank, mine and smelt, fish and cook, sell at a general
+The `skilling` script plays a skilling routine (`scripts/skilling/data/skilling-routines.json`: chop and bank, mine and smelt, fish and cook, sell at a general
 store), `::sbot skilling routine oak_trees pace human`. Its steps are in
 `plugins/scriptbots/scripts/skilling/`, held to the same rule as the PvP engine: SDK only, and
 actions are clicks.
@@ -583,7 +567,7 @@ actions are clicks.
 - **Smelt**: the furnace's Smelt click, then the bar in its menu.
 - **Bank**: the booth's Bank click, then the bank's deposit or withdraw clicks and Close.
 - **Sell**: Trade on a general store keeper, then the shop's Sell clicks.
-- **Drop**: Drop clicks, paced for AI bots.
+- **Drop**: Drop clicks, paced as a player's.
 - **Tools**: the axe or pickaxe (`sdk.server.bestTool`, `wieldTool`) and a tinderbox
   (`provide`) are bot-only setup, as at spawn. Resources never are: ores and logs come from
   gathering or the bank.
@@ -611,6 +595,8 @@ commands.
 | `ge_life` | bankstander, high alchemist, crafter, bonfire tender, chatter at the exchange | `role`, ... |
 | `pyramid_plunder` | Pyramid Plunder: the Guardian mummy, urns, chest, sarcophagus, doors; sells artefacts to Simon | `runs`, `sellAt` |
 | `pvp_fighter`, `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing`, `bounty_hunter` | PvP and minigames | see their params |
+| `follow_player` | a companion: follows `owner`, joins its fights in multi-combat, eats, logs out when it dies or its owner has gone a minute; `::sbot recruit` logs one in beside you in a PvP kit | `owner`, `assist`, `eatAt`, `kit` |
+| `stress_test` | load for player updates: steps about, chats, emotes; `--stressTest[=count]` logs that many in at the Grand Exchange | `radius` |
 | `living_world` | the persona director: an account with a roster name and daily life that picks its own job and plays the scripts above | `persona`, `account`, `focus`, `where` |
 
 The plans (`living/Plans.LivingWorld.js`, registered with ScriptBots; variables set in `::sbots` Plans,
@@ -671,12 +657,13 @@ server/plugins/scriptbots/
   Control.ScriptBots.js        script-bots:control and ::sbot
   Spawn.ScriptBots.js          logs a bot in (api.core)
   AccountSetup.ScriptBots.js   account setups
-  scripts/                     the bot scripts (pvp_fighter, skilling, roam, gather, bank_items, walk_to); SDK only
+  AdminPanel.ScriptBots.js     the in-game admin panel's Bots tab (admin:bots, admin:bot-controls, ::bots)
+  DeathLoot.ScriptBots.js      what a bot leaves when it dies in the Wilderness
+  scripts/                     the bot scripts (pvp_fighter, skilling, train_combat, follow_player, stress_test, minigames, ...); SDK only
     pvp/                       the PvP engine pvp_fighter runs
     skilling/                  the skilling routines and their steps (gather, fish, cook, bank, ...)
     movement/                  a bot's walking turn
   living/                      the Living World (above)
-server/plugins/bots/           the PlayerBots framework, as on main
 ```
 
 Other plugins `require` these modules, as the MCP does with the bots' route planner. Core
@@ -686,8 +673,8 @@ server, its connection and browser calls, are named there with the reason).
 
 ## What is still to move
 
-ScriptBots has no mind provider yet (the PlayerBots minds stay with PlayerBots), and the Living
-World's parts listed above as not carried over.
+ScriptBots has no mind provider yet, and the Living World's parts listed above are not carried
+over.
 
 ## Minigame scripts
 
@@ -696,8 +683,7 @@ World's parts listed above as not carried over.
 `::sbots`, the panel and the MCP, deployable and stoppable like any other. The minigame decides
 and the script acts: each turn the script asks the minigame (`<game>:bot-turn`) and carries out
 the order it answers with (walk, attack, click an object, use an item, gear, wait, leave) through
-client clicks. Minigames deploy and remove their bots through `script-bots:control`; none of them
-requires `plugins/bots` (a test enforces it). Their bots wear no cape, and Castle Wars bots no
+client clicks. Minigames deploy and remove their bots through `script-bots:control`. Their bots wear no cape, and Castle Wars bots no
 head item, so the team hood and cloak fit.
 
 ## One system for runs and plans

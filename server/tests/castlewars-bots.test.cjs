@@ -22,9 +22,6 @@ require('./helpers/castlewars-clicks.cjs').install(Bots, () => activeGame);
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
-  require('../plugins/bots/behaviours/pvp/PvpTierLoadouts.PlayerBots').initPvpTierLoadouts({
-    core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(),
-  });
   RegionManager.init();
   RegionManager.loadMapFiles(2390, 3086);
 });

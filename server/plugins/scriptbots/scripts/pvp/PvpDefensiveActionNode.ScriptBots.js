@@ -36,7 +36,7 @@ class PvpDefensiveActionNode {
       return { handled: true, status: "failure" };
     }
     const request = { player, state, nowMs, target, result: null };
-    S.ask("player-bots:pvp-defensive-action", request);
+    S.ask("script-bots:pvp-defensive-action", request);
     if (request.result) return request.result;
     if (!pvp.retreat && this.shouldRetreat(player)) {
       const configuredChance = S.config(RETREAT_TELEPORT_CHANCE_CONFIG);

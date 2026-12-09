@@ -251,7 +251,7 @@ function attachBots(api) {
   Match.onKill(killed);
   Match.onEnd(gameEnded);
   Minigames.onBotTurn(api, GAME, decide);
-  api.onCustomEvent("player-bots:pvp-defensive-action", defensiveAction);
+  api.onCustomEvent("script-bots:pvp-defensive-action", defensiveAction);
   api.onPlayerLogin(loggedIn);
   api.onPlayerLogout(forget);
 }

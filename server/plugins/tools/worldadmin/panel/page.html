@@ -251,10 +251,6 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v4m6-4v4M7 8h10v3a5 5 0 0 1-10 0V8zm5 8v4"/></svg>
         Plugins
       </button>
-      <button type="button" role="tab" id="tab-bots" aria-controls="panel-bots" aria-selected="false" tabindex="-1">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 4v3M9 12h.01M15 12h.01M9 16h6"/></svg>
-        Bots (legacy)
-      </button>
       <button type="button" role="tab" id="tab-scriptbots" aria-controls="panel-scriptbots" aria-selected="false" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 4v3M8.5 12.5l2 1.5-2 1.5M13 16h3"/></svg>
         Bots
@@ -310,7 +306,6 @@
       </div>
       <div id="panel-players" role="tabpanel" aria-labelledby="tab-players" hidden></div>
       <div id="panel-plugins" class="host-plugin-panel" role="tabpanel" aria-labelledby="tab-plugins" hidden></div>
-      <div id="panel-bots" role="tabpanel" aria-labelledby="tab-bots" hidden></div>
       <div id="panel-scriptbots" role="tabpanel" aria-labelledby="tab-scriptbots" hidden></div>
       <p id="loading" class="empty">Loading…</p>
     </main>
@@ -492,8 +487,8 @@
     });
   }
 
-  // The Bots section is the legacy bot panel's component on the ScriptBots framework: the same
-  // requests, answered by /api/script-bots (item icons and search stay on /api/bots).
+  // The Bots section is the bots panel component on the ScriptBots framework: its requests are
+  // answered by /api/script-bots (item icons and search stay on /api/bots).
   function scriptBotsApi(path, body) {
     return api(path.replace(/^\/api\/bots(?!\/item-)/, "/api/script-bots"), body);
   }
@@ -621,8 +616,8 @@
     if (!event.matches && sidebar.classList.contains("open")) setMenuOpen(false);
   });
 
-  var sections = ["settings", "players", "plugins", "bots", "scriptbots"];
-  var sectionTitles = { scriptbots: "Bots", bots: "Bots (legacy)" };
+  var sections = ["settings", "players", "plugins", "scriptbots"];
+  var sectionTitles = { scriptbots: "Bots" };
   var settingsCategory = "general";
   var imagePreviewsMounted = false;
   function selectSettingsCategory(category) {
@@ -653,7 +648,6 @@
     document.getElementById("settings-tab-" + next).focus();
   });
   var playersPanel;
-  var botsPanel;
   var scriptBotsPanel;
   var serverOnline = false;
   function selectTab(tab) {
@@ -669,17 +663,13 @@
     var title = sectionTitles[tab] || tab[0].toUpperCase() + tab.slice(1);
     document.getElementById("page-title").textContent = title;
     document.getElementById("search").placeholder = "Search " + title.toLowerCase();
-    document.querySelector("header .search").hidden = tab === "players" || tab === "bots" || tab === "scriptbots" || (tab === "settings" && settingsCategory === "images");
-    document.querySelector(".workspace > footer").hidden = tab === "players" || tab === "bots" || tab === "scriptbots";
+    document.querySelector("header .search").hidden = tab === "players" || tab === "scriptbots" || (tab === "settings" && settingsCategory === "images");
+    document.querySelector(".workspace > footer").hidden = tab === "players" || tab === "scriptbots";
     if (tab === "players") {
       playersPanel ||= window.LocalPlayers.mount(document.getElementById("panel-players"), el, api, flash);
       playersPanel.setOnline(serverOnline);
       playersPanel.refresh();
     }
-    if (tab === "bots") {
-      botsPanel ||= window.LocalPanelComponents.botsPanel(document.getElementById("panel-bots"), api, flash);
-    }
-    botsPanel?.(tab === "bots", serverOnline);
     if (tab === "scriptbots") {
       scriptBotsPanel ||= window.LocalPanelComponents.botsPanel(document.getElementById("panel-scriptbots"), scriptBotsApi, flash);
     }
@@ -721,7 +711,6 @@
     var phase = data.serverStatus || "online";
     var running = phase === "online";
     serverOnline = running;
-    botsPanel?.(state.tab === "bots", running);
     scriptBotsPanel?.(state.tab === "scriptbots", running);
     var status = document.getElementById("server-status");
     var text = { online: "Online", starting: "Starting", stopping: "Stopping", stopped: "Stopped", failed: "Stopped" }[phase];

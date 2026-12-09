@@ -12,7 +12,6 @@
 // wording is OilLights' (uncaptured). The oil, bullseye and sapphire lanterns' light and Extinguish lines are
 // captured; their tests are at the end of this file.
 // Native fixture: the click goes through ClientConnection.dispatch as the decoded "inventory_use_on" packet.
-// Native plugin loading excludes PlayerBots and its dependent BountyHunter.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");

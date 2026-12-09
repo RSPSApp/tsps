@@ -16,7 +16,7 @@
 // on the bot from outside (the MCP, a mind) holds its script meanwhile (Control.ScriptBots).
 
 const { scriptAction, PARAMS_ATTRIBUTE } = require("../sdk/ScriptRuntime.PlayerSdk");
-const { BotServer, worldServer } = require("../sdk/Server.PlayerSdk");
+const { BotServer, worldServer, ATTR_BOT_OWNER } = require("../sdk/Server.PlayerSdk");
 const { startObjectIndex } = require("../sdk/ObjectIndex.PlayerSdk");
 const { createInitialState, clearAllBehaviorStates } = require("./scripts/BotState.ScriptBots");
 const { createPvpRuntime, startPvpWorld } = require("./scripts/pvp/PvpRuntime.ScriptBots");
@@ -34,8 +34,6 @@ const host = {
   pvp: null,
   scripts: null,
   started: false,
-  /** The world-admin panel's bot on/off switches (shared with PlayerBots). */
-  activationFile: require("node:path").resolve(__dirname, "../../data/saves/bot-activation.json"),
 };
 
 const entryList = () => [...host.entries.values()];
@@ -97,6 +95,8 @@ function newEntry(player, script, params, { home, source, setup }) {
   }
   script.prepare?.({ state, params });
   player.setAttribute(PARAMS_ATTRIBUTE, params);
+  // A bot with an `owner` (follow_player) belongs to that player: sdk.server.owner, its kills' blood money.
+  player.setAttribute(ATTR_BOT_OWNER, typeof params.owner === "string" && params.owner ? params.owner : null);
   const entry = {
     player, username, state, script, action: script.style === "director" ? null : scriptAction(script, createSdk),
     source, setup, deployedAt: Date.now(), held: null, ready: false, playing: null,
@@ -141,26 +141,14 @@ function directNext(entry, nowMs) {
   entry.playing = { script: child.id, params, label: pick.label ?? child.name, since: nowMs, until: nowMs + (pick.forMs ?? Infinity) };
 }
 
-// The world's say over which bots may log in, shared with PlayerBots (docs/world-configuration.md):
-// the "PlayerBots:allowedActivities" world config, and the world-admin panel's on/off switches in
-// host.activationFile (read here rather than through PlayerBots, which ScriptBots never requires).
-const ALLOWED_ACTIVITIES_CONFIG = "PlayerBots:allowedActivities";
-/** The activities the panel can switch off; any other (developer) it has no switch for. */
-const SWITCHED_ACTIVITIES = new Set(["castle-wars", "soul-wars", "last-man-standing", "bounty-hunter", "pest-control"]);
+// The world's say over which bots may log in: the "ScriptBots:allowedActivities" world config
+// (docs/world-configuration.md).
+const ALLOWED_ACTIVITIES_CONFIG = "ScriptBots:allowedActivities";
 
 /** Throws unless the world lets bots log in for `activity` (a minigame's id, "world" or "developer"). */
 function checkActivityAllowed(activity) {
   const allowed = host.api.getPluginConfig?.(ALLOWED_ACTIVITIES_CONFIG);
   if (Array.isArray(allowed) && !allowed.includes(activity)) throw new Error(`This world does not allow ${activity} bots`);
-  if (!SWITCHED_ACTIVITIES.has(activity)) return;
-  let enabled;
-  try {
-    enabled = JSON.parse(require("node:fs").readFileSync(host.activationFile, "utf8")).overrides?.[activity]?.enabled;
-  } catch (error) {
-    // A corrupt file must not turn a deliberately disabled deployment back on.
-    if (error.code !== "ENOENT") enabled = false;
-  }
-  if (enabled === false) throw new Error(`${activity} bots are switched off on this world`);
 }
 
 /**
@@ -177,8 +165,10 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
   const { resolveParams } = require("../sdk/Script.PlayerSdk");
   const resolved = resolveParams(script, params);
   if (!at) throw new Error("Give a tile to log the bots in at");
-  const own = typeof script.setup === "function" ? script.setup(resolved) : script.setup;
-  const plans = [own, setup].filter(Boolean).map((given) => planSetup(given, host.api.core));
+  // A setup function is asked once per bot (each PvP kit is rolled afresh); an object is planned once.
+  const plan = (given) => (given ? planSetup(given, host.api.core) : null);
+  const fixed = typeof script.setup === "function" ? null : plan(script.setup);
+  const given = plan(setup);
   // A script that says who logs in (living_world: its accounts, their levels, banks and places).
   const accounts = script.accounts
     ? script.accounts({ count, params: resolved, at: { x: at.x, y: at.y, z: at.z ?? 0 }, names, taken: (name) => takenName(name) })
@@ -189,6 +179,7 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
     const username = account?.name ?? names?.[i] ?? freeName(prefix);
     const place = account?.at ?? at;
     const own = account?.setup ? [planSetup(account.setup, host.api.core)] : [];
+    const plans = [typeof script.setup === "function" ? plan(script.setup(resolved)) : fixed, given].filter(Boolean);
     const player = spawnBot(host.api.core, username, openTile(place), { persistent });
     if (!player) continue;
     newEntry(player, script, resolved, { home: { x: place.x, y: place.y, z: place.z ?? 0 }, source, setup: [...plans, ...own] });

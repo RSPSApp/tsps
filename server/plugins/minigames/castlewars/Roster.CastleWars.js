@@ -1,7 +1,7 @@
 "use strict";
 
 const routines = new WeakMap();
-// PlayerBots' roster routine that means "Castle Wars' own bots" (its RoutineCatalog's match id).
+// The roster routine that means "Castle Wars' own bots" (a `bots:deploy-castle-wars-roster` request's match id).
 const nativeRoutineId = (routine) => (routine === "castle_wars_match" || routine === "mixed" ? "castle_wars_match" : null);
 
 function planRosterOrder(counts, teams, chooseTeam) {

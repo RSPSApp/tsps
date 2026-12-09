@@ -149,9 +149,10 @@ function forwardedCalls(text, offset, param) {
   return calls;
 }
 
-const CALL = /getPluginConfig\s*(?:<[^>()]*>)?\s*(?:\?\.)?\s*\(/g;
-// Where getPluginConfig is defined and documented: only literal-key calls count there.
-const DEFINITION_FILES = ['PluginManager.ts', 'PluginTypes.ts'];
+// getPluginConfig, and bot scripts' sdk.server.config (the SDK's forwarder to it).
+const CALL = /(?:getPluginConfig|\b(?:S|sdk\.server|server\(\))\.config)\s*(?:<[^>()]*>)?\s*(?:\?\.)?\s*\(/g;
+// Where getPluginConfig is defined, documented or forwarded: only literal-key calls count there.
+const DEFINITION_FILES = ['PluginManager.ts', 'PluginTypes.ts', 'Server.PlayerSdk.js'];
 
 /** Every getPluginConfig read: { key, defaultExpr, where } or { unresolved, where }. */
 function scanReads() {

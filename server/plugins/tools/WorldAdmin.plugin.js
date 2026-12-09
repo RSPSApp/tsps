@@ -335,11 +335,6 @@ const actions = {
       send(response, 202, { stopping: true });
       return true;
     }
-    if (url.pathname === "/bot-editor" || url.pathname === "/bot-graph") {
-      if (request.method !== "GET") throw new HttpError(405, "Method not allowed");
-      send(response, 302, "", { Location: "/?view=bots&edit=1" });
-      return true;
-    }
     if (await scriptBotRoutes(request, response, url, pluginApi)) return true;
     if (await botRoutes(request, response, url, pluginApi)) return true;
     return playerRoutes(request, response, url, pluginApi);

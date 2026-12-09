@@ -996,7 +996,7 @@ class BotServer {
     return () => task.stop();
   }
 
-  /** Writes a line to the server log, as the PlayerBots plugin logs. */
+  /** Writes a line to the server log (`[bot] message`). */
   log(message, extra) {
     if (extra && Object.keys(extra).length > 0) console.log(`[bot] ${message}`, extra);
     else console.log(`[bot] ${message}`);

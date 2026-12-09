@@ -43,7 +43,7 @@ let next = 5200;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
-  // Bounty Hunter depends on PlayerBots, so attach its real coffer with bots disabled.
+  // Attach Bounty Hunter's real coffer on its own.
   require("../plugins/minigames/bountyhunter/Coffer.BountyHunter")(PM.createApi("BountyHunterCofferTest"));
   core = PM.getCoreApi();
   I = core.ItemIdentifiers;

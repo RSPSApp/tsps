@@ -33,10 +33,8 @@ const submittedTasks = [];
 function scriptBotsControl(name, event) {
   if (name !== 'script-bots:control') return;
   if (event.action === 'deploy') {
-    const { createBotPlayer } = require('../plugins/bots/behaviours/spawn/PlayerFactory.PlayerBots');
-    const at = new core.Location(event.location.x, event.location.y, event.location.z);
-    const bot = createBotPlayer(event.names[0], at, { api: registry, activity: 'castle-wars', loadPersistence: false, saveRandomizedAppearance: false });
-    bot.setPlayerBot(true);
+    const { spawnBot } = require('../plugins/scriptbots/Spawn.ScriptBots');
+    const bot = spawnBot(core, event.names[0], event.location, { persistent: false });
     botLogins += 1;
     deployed.set(bot.getUsername(), { bot, event });
     event.result = { ok: true, spawned: [bot.getUsername()] };

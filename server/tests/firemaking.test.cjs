@@ -824,7 +824,7 @@ test("Otto teaches bow firemaking and remembers an owned oak exercise through sa
   const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
   const Firemaking = require("../plugins/skills/Firemaking.plugin");
   const Json = require("../plugins/persistence/JsonPlayerPersistence.plugin");
-  const { ATTR_SKIP_PERSISTENCE } = require("../plugins/bots/runtime/PersistenceConstants.PlayerBots");
+  const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
   const I = core.ItemIdentifiers, K = core.Skill, KEY = "barbarian-training";
   const LESSON = "I'm ready for your firemaking wisdom. Please instruct me.";
   const RETURN = "I've set fire to logs with a bow!";

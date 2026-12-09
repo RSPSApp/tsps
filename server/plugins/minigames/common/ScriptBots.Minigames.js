@@ -77,7 +77,7 @@ function onBotTurn(api, game, decide) {
   });
 }
 
-/** Whether a player is a server bot (a ScriptBots bot; PlayerBots bots are no minigame's). */
+/** Whether a player is a server bot (a ScriptBots bot). */
 function isServerBot(player) {
   return player?.isPlayerBot?.() === true;
 }

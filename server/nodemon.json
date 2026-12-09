@@ -6,7 +6,6 @@
     "data/saves/**",
     "caches/**",
     "plugins/world/data/**",
-    "plugins/bots/data/**",
     "data/npc-spawns*.json",
     "data/definitions/npc-spawns*.json",
     "data/definitions/object-spawns*.json",

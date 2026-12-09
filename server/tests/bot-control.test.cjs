@@ -148,26 +148,17 @@ test("a choice given with _ for spaces, as ::sbot sends it, still matches its id
   assert.throws(() => Scripts.resolveParams(script, { routine: "yew_trees" }), /Routine must be one of/);
 });
 
-test("deploys keep to the world's allowed bot activities and the panel's on/off switches", (t) => {
-  const fs = require("node:fs");
-  const os = require("node:os");
-  const path = require("node:path");
-  const saved = { api: Host.host.api, scripts: Host.host.scripts, activationFile: Host.host.activationFile };
+test("deploys keep to the world's allowed bot activities", (t) => {
+  const saved = { api: Host.host.api, scripts: Host.host.scripts };
   t.after(() => Object.assign(Host.host, saved));
   let allowed = ["developer", "castle-wars", "soul-wars"];
-  Host.host.api = { getPluginConfig: (key) => (key === "PlayerBots:allowedActivities" ? allowed : undefined), emitCustomEvent() {} };
+  Host.host.api = { getPluginConfig: (key) => (key === "ScriptBots:allowedActivities" ? allowed : undefined), emitCustomEvent() {} };
   Host.host.scripts = null;
-  Host.host.activationFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sbots-")), "bot-activation.json");
   const deploy = (activity) => Host.deploy({ script: "no_such_script", at: { x: 3200, y: 3200, z: 0 }, activity });
   // Past the world's checks, a deploy fails only on the made-up script.
   assert.throws(() => deploy(undefined), /No bot script/, "a deploy with no activity is a developer's");
   assert.throws(() => deploy("castle-wars"), /No bot script/);
   assert.throws(() => deploy("bounty-hunter"), /does not allow bounty-hunter bots/);
-  fs.writeFileSync(Host.host.activationFile, JSON.stringify({ version: 1, overrides: { "castle-wars": { enabled: false } } }));
-  assert.throws(() => deploy("castle-wars"), /castle-wars bots are switched off/);
-  assert.throws(() => deploy("soul-wars"), /No bot script/);
-  fs.writeFileSync(Host.host.activationFile, "{ corrupt");
-  assert.throws(() => deploy("soul-wars"), /switched off/, "a corrupt file never turns a switched-off deployment back on");
   allowed = ["castle-wars"];
   assert.throws(() => deploy(undefined), /does not allow developer bots/);
   const startup = (source) => Host.deploy({ script: "no_such_script", at: { x: 3200, y: 3200, z: 0 }, source });

@@ -1,10 +1,7 @@
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { TeleportHandler } = require("../../src/main/typescript/elvarg/game/model/teleportation/TeleportHandler");
 const { GameConstants } = require("../../src/main/typescript/elvarg/game/GameConstants");
-const {
-  createHotspotAnchorLocation,
-  getEnabledWildernessHotspots,
-} = require("../bots/behaviours/pvp/WildernessHotspotRegistry.PlayerBots.js");
+const { getEnabledWildernessHotspots } = require("../scriptbots/scripts/pvp/WildernessHotspotRegistry.ScriptBots");
 
 const HOME_TELEPORT_BUTTON_IDS = new Set([19210, 21741]);
 const TRAINING_TELEPORT_BUTTON_IDS = new Set([1164, 13035, 30064]);
@@ -188,7 +185,8 @@ function handlePvPTeleportOption(player, buttonId) {
     return true;
   }
 
-  const destination = createHotspotAnchorLocation(option.hotspot);
+  const anchor = option.hotspot?.anchor;
+  const destination = anchor ? new Location(anchor.x, anchor.y, anchor.z ?? 0) : null;
   closeTeleportDialogue(player);
   if (!destination || !TeleportHandler.checkReqs(player, destination)) {
     setBossInstancePending(player, null);

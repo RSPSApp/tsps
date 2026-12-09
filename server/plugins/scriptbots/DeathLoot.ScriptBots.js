@@ -1,37 +1,39 @@
 "use strict";
 
-const { Item } = require("../../../src/main/typescript/elvarg/game/model/Item");
-const { ItemIdentifiers } = require("../../../src/main/typescript/elvarg/util/ItemIdentifiers");
-const { Wilderness } = require("../../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
-const {
-  ATTR_BOT_PVP_PROFILE_ID,
-  ATTR_CUSTOM_DEATH_LOOT_DROPPED,
-  ATTR_RECRUIT_OWNER_USERNAME,
-} = require("./RecruitConstants.PlayerBots");
-const { PvpProfileId } = require("../behaviours/pvp/PvpProfileRegistry.PlayerBots");
-const LootKeys = require("../../items/LootKeys.plugin");
-const Presets = require("../../modes/pvp/Presets.PvpMode");
+// What a bot leaves when it dies in the Wilderness. Killed by a real player (or a player's
+// follow_player companion), its drop goes to that player alone, with blood money by its PvP profile
+// on a PvP world (Presets); killed by anything else it drops nothing, so bots fighting bots do not
+// litter the Wilderness with their kits. Elsewhere a bot dies as any player does.
+
+const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
+const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
+const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
+const { ATTR_BOT_OWNER } = require("../sdk/Server.PlayerSdk");
+const LootKeys = require("../items/LootKeys.plugin");
+const Presets = require("../modes/pvp/Presets.PvpMode");
+
+const ATTR_RECRUIT_OWNER_USERNAME = ATTR_BOT_OWNER;
 
 let World = null;
 let ItemOnGroundManager = null;
 
-/** Called once from RegisterBotEvents.PlayerBots.js, before any death-loot event fires. */
+/** Called once at register, before any death-loot event fires. */
 function initBotDeathLootCoreAccess(api) {
   World = api.getWorld();
   ItemOnGroundManager = api.getItemOnGroundManager();
 }
 
 const PROFILE_LOOT_RULES = Object.freeze({
-  [PvpProfileId.NOVICE]: Object.freeze({
+  novice: Object.freeze({
     bloodMoney: 75,
   }),
-  [PvpProfileId.STANDARD]: Object.freeze({
+  standard: Object.freeze({
     bloodMoney: 150,
   }),
-  [PvpProfileId.VETERAN]: Object.freeze({
+  veteran: Object.freeze({
     bloodMoney: 300,
   }),
-  [PvpProfileId.ELITE]: Object.freeze({
+  elite: Object.freeze({
     bloodMoney: 500,
   }),
 });
@@ -64,11 +66,7 @@ function shouldSuppressDefaultBotDrops(victim) {
 }
 
 function resolveProfileId(victim, runtime) {
-  return (
-    victim?.getAttribute?.(ATTR_BOT_PVP_PROFILE_ID) ??
-    runtime?.entriesByUsername?.get?.(victim?.getUsername?.())?.state?.pvp?.profileId ??
-    PvpProfileId.STANDARD
-  );
+  return runtime?.statesByName?.get?.(victim?.getUsername?.())?.pvp?.profileId ?? "standard";
 }
 
 function resolveBloodMoneyRecipient(killer) {
@@ -114,7 +112,6 @@ function rewardBloodMoney(killer, victim, amount) {
 
   const recipient = payout.recipient;
   const viaBot = payout.viaBot;
-  victim.setAttribute?.(ATTR_CUSTOM_DEATH_LOOT_DROPPED, true);
   if (
     recipient.getInventory?.().contains?.(ItemIdentifiers.BLOOD_MONEY) ||
     (recipient.getInventory?.().getFreeSlots?.() ?? 0) > 0
@@ -180,7 +177,6 @@ function handleBotDeathItemDrop(event, runtime) {
   if (!selectedDrop) {
     return;
   }
-  victim.setAttribute?.(ATTR_CUSTOM_DEATH_LOOT_DROPPED, true);
 
   const location = event?.location ?? victim?.getLocation?.()?.clone?.();
   if (!location) {
@@ -196,7 +192,6 @@ function handleBotDeathItemDrop(event, runtime) {
 
 function clearBotDeathLootPlan(victim) {
   if (victim) {
-    victim.setAttribute?.(ATTR_CUSTOM_DEATH_LOOT_DROPPED, false);
     deathLootPlans.delete(victim);
   }
 }

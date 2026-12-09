@@ -18,7 +18,7 @@ enabled state. The `enabled` field, when present, must be a boolean.
     "BountyHunter": { "levelDifference": 10 },
     "Characters": { "maxPerAccount": 6 },
     "Prayer": { "enabled": true, "sequentialBurying": true },
-    "PlayerBots": { "ai": { "enabled": false } },
+    "ScriptBots": { "retreatTeleportChance": 25 },
     "Wilderness": { "pvpWorldLevelDifference": 10 }
   }
 }
@@ -252,33 +252,29 @@ Edgeville example:
 }
 ```
 
-## Player bot activities
+## Bot activities
 
-`pluginConfig` `"PlayerBots:allowedActivities"` limits what player bots are spawned for. Unset,
-every kind spawns as configured elsewhere. A list lets only those activities spawn
-bots, and any other spawn is refused: `world` (the world's own population: Wilderness roamers,
-hotspots and the bot sites), `ai`, `bounty-hunter`, `last-man-standing`, `castle-wars`,
-`soul-wars`, `pest-control` and `developer` (bot commands, the benchmark, `--stressTest`). The
-minigames' own switches, such as `LastManStanding:seedBots`, still apply on top. ScriptBots keeps
-to the same list: the minigames' bots count as their minigame, the `ScriptBots:population`
-startup bots (Living World included) as `world`, and `::sbot`, `::sbots`, plans and the agent
-MCP as `developer`. Both frameworks also obey the world-admin panel's on/off switches for the
-minigame bots.
+`pluginConfig` `"ScriptBots:allowedActivities"` limits what bots log in for. Unset, every kind
+does. A list lets only those activities log bots in, and any other is refused: `world` (the
+`ScriptBots:population` startup bots, the Living World and the PvP plan included),
+`bounty-hunter`, `last-man-standing`, `castle-wars`, `soul-wars`, `pest-control` and `developer`
+(`::sbot`, `::sbots`, the admin panels, plans deployed by hand, the agent MCP, `--stressTest`). The
+minigames' own switches, such as `LastManStanding:seedBots`, still apply on top.
 
 ```json
 {
-  "pluginConfig": { "PlayerBots:allowedActivities": ["bounty-hunter", "last-man-standing"] }
+  "pluginConfig": { "ScriptBots:allowedActivities": ["bounty-hunter", "last-man-standing"] }
 }
 ```
 
 The shipped `world.json` lists every activity except `world`: OSRS has no bots of its own in the
-world, and the minigames keep their fill-ins. To bring the Wilderness roamers, hotspots and bot
-sites back, add `"world"` to the list in your `world.local.json`, or set the key to `null` for
-every activity:
+world, and the minigames keep their fill-ins. To bring a startup population back (the
+`wilderness-pvp` plan's hotspots and roamers, say), add `"world"` to the list in your
+`world.local.json`, or set the key to `null` for every activity:
 
 ```json
 {
-  "pluginConfig": { "PlayerBots:allowedActivities": null }
+  "pluginConfig": { "ScriptBots:allowedActivities": null }
 }
 ```
 
@@ -362,17 +358,6 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | `WildernessBosses:entryFee` | number (integer, >= 0, <= 2147483647) | *50,000, as on the Wiki (wilderness-bosses.json)* | **Wilderness boss cave entry fee.** Coins the lairs and the Escape Caves share as their entry fee. Boss kills take up to this much off it. 0 lets everyone in for free, with nothing to lose to a player killer. |
 | `WildernessBosses:requireDiary` | boolean | `true` | **Wilderness boss lairs need the diary.** As on the Wiki, each lair needs the medium Wilderness Diary or a Slayer task for that boss. Turn off to let anyone in. |
 
-#### Plugin area `bots` (`pluginConfig`)
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `PlayerBots:activeRegionBotsByRegion` | json | *Shipped value in bot-sites.json* | **Wilderness bots per map square.** Target number of bots in individual 64x64 map squares, keyed plane:regionX:regionY with whole-number counts. Replaces pvp.activeRegionBotsByRegion in bot-sites.json. |
-| `PlayerBots:ai` | json | *AI bots off (3 bots when enabled)* | **AI bots.** Settings for bots that chat through an AI model, merged over the shipped defaults, e.g. { "enabled": true, "count": 3, "places": ["lumbridge"] }. Count is capped at the world's player capacity. Also takes names, disclose, providers and gifts; API keys come from the server environment, never here. |
-| `PlayerBots:allowedActivities` | json | *Every activity* | **Bot activities allowed.** A list of the activities bots may be spawned for; any other spawn is refused, e.g. ["bounty-hunter", "last-man-standing"]. Activities: world (the world's own population: Wilderness roamers and the bot sites), ai, bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (bot commands, the benchmark, --stressTest). |
-| `PlayerBots:retreatTeleportChance` | number (integer, >= 0, <= 100) | `25` | **PvP bot retreat teleport chance (%).** Percentage chance, rolled once when a PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot. |
-| `PlayerBots:sites` | json | *No overrides: the shipped bot-sites.json applies* | **Bot site overrides.** Maps a bot site id to the properties to change for it, e.g. { "some_site": { "enabled": false } }. Total queued site bots are capped at the world's player capacity. Sites not named keep their shipped properties; a world.local.json value replaces the world.json one as a whole. |
-| `PlayerBots:startupRoutines` | json | *No additional startup deployments* | **Start bot routines on boot.** List registered routine IDs and counts, e.g. [{"id":"varrock_patrol","count":2}]. Uses the same routine, start setup and optional environment caps as manual deployment. |
-
 #### Plugin area `combat` (`pluginConfig`)
 
 | Key | Type | Default | Description |
@@ -440,8 +425,9 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `ScriptBots:population` | json | *None* | **ScriptBots at startup.** Started at startup: deployment plans by id and bot groups, e.g. ["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}, {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
-| `ScriptBots:retreatTeleportChance` | number (integer, >= 0, <= 100) | `50` | **PvP bot retreat teleport chance (%).** Percentage chance, rolled once when a ScriptBots PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot. |
+| `ScriptBots:allowedActivities` | json | *Every activity* | **Bot activities allowed.** A list of the activities bots may log in for; any other is refused, e.g. ["bounty-hunter", "last-man-standing"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::sbot, the admin panels, the agent MCP, --stressTest). |
+| `ScriptBots:population` | json | `[]` | **ScriptBots at startup.** Started at startup: deployment plans by id and bot groups, e.g. ["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}, {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
+| `ScriptBots:retreatTeleportChance` | number (integer, >= 0, <= 100) | `25` | **PvP bot retreat teleport chance (%).** Percentage chance, rolled once when a ScriptBots PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot. |
 
 #### Plugin area `skills` (`pluginConfig`)
 
@@ -606,8 +592,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `Yama` | Yama | bosses | yes | Yama at the bottom of the Chasm of Fire: the Voice of Yama, a solo instance, the three-phase fight with the Judge of Yama, the loot, and his contracts. (members only) |
 | `Zalcano` | Zalcano | bosses | yes | Zalcano under Prifddinas: the platforms and barrier, the shared fight, mining, refining, imbuing and throwing tephra, and contribution rewards. (members only) |
 | `Zulrah` | Zulrah | bosses | yes | Zulrah: the sacrificial boat from Zul-Andra, the fight at its shrine and what it leaves behind. (members only) |
-| `PlayerBots` | PlayerBots | bots | yes | Populates the world with player bots: PvP-loadout fighters and optional AI chat bots, with admin commands to manage them. |
-| `StressTestBots` | StressTestBots | bots | yes | Spawns many equipped bots that walk, chat and emote to load-test player updates. Only runs with the --stressTest server flag. |
 | `AnimationStalls` | AnimationStalls | combat | yes | Holds a place for fully stalling animations, where movement and hits freeze, that the cache cannot express. It has no entries yet. |
 | `ArceuusQuestLock` | ArceuusQuestLock | combat | yes | Blocks the Arceuus combat and utility spells until A Kingdom Divided is done, except Ghostly Grasp, Inferior Demonbane, teleports and reanimation. |
 | `Burns` | Burns | combat | yes | Player-inflicted burns on monsters: a 4-tick damage hitsplat that stacks up to five times, with boss immunities. (members only) |
@@ -1099,18 +1083,22 @@ This table lists bundled plugins that have a description. The world config page 
 | `BankItemsScript` | BankItemsScript | scriptbots | yes | Bot script that banks a bot's items. |
 | `BossScript` | BossScript | scriptbots | yes | Bot script: kill a boss, with banking and prayer. (members only) |
 | `CombatScript` | CombatScript | scriptbots | yes | Bot script: train combat on the monsters that suit the bot, melee, ranged or magic. |
+| `FollowPlayerScript` | FollowPlayerScript | scriptbots | yes | Bot script: a companion that follows a player and fights beside them. |
 | `GatherScript` | GatherScript | scriptbots | yes | Bot script that gathers from objects or NPCs for any gathering skill. |
 | `GeLifeScript` | GeLifeScript | scriptbots | yes | Bot script: life around the Grand Exchange. |
 | `LivingWorld` | LivingWorld | scriptbots | yes | Living World accounts as ScriptBots bots: the living_world bot script. |
 | `MakeScript` | MakeScript | scriptbots | yes | Bot script: the make methods (cooking to runecrafting) from the bank. |
 | `MinigameScripts` | MinigameScripts | scriptbots | yes | Bot scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
 | `PvpFighterScript` | PvpFighterScript | scriptbots | yes | Bot script: the PvP bots' fighting, as a configurable script. |
+| `PyramidPlunderScript` | PyramidPlunderScript | scriptbots | yes | Bot script: Pyramid Plunder. (members only) |
 | `QuestScript` | QuestScript | scriptbots | yes | Bot script: free-to-play quests played through the player SDK. |
 | `RoamScript` | RoamScript | scriptbots | yes | Bot script: hang around a place, walking about it now and then. |
 | `ScriptBots` | ScriptBots | scriptbots | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, Living World), acting only through client clicks. |
 | `SkillingScript` | SkillingScript | scriptbots | yes | Bot script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script. |
 | `SlayerScript` | SlayerScript | scriptbots | yes | Bot script: Slayer tasks from a master, hunted with train_combat. (members only) |
+| `StressTestScript` | StressTestScript | scriptbots | yes | Bot script: bots that load-test player updates. |
 | `WalkToScript` | WalkToScript | scriptbots | yes | Bot script that walks a bot to a tile. |
+| `WintertodtScript` | WintertodtScript | scriptbots | yes | Bot script: Wintertodt. (members only) |
 | `PlayerSdk` | PlayerSdk | sdk | yes | The player SDK: client-view state reads, client-message clicks and whole actions for one player, used by the agent MCP, bot scripts and AI bots. |
 | `Agility` | Agility | skills | yes | The Agility skill: rooftop and other obstacle courses, lap counting, marks of grace and Grace's lap counts and lap-counter toggle. (members only) |
 | `AgilityDispenser` | AgilityDispenser | skills | yes | The Wilderness Agility Course dispenser: lap tickets, the 150,000 coin fee and reward streak, and tag, pay and redeem for loot or XP. (members only) |

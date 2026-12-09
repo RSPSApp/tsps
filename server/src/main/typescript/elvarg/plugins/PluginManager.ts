@@ -730,28 +730,13 @@ export class PluginManager {
       return;
     }
 
-    const disablePlayerBots =
-      process.argv.includes("--disablePlayerBots") ||
-      process.env.DISABLE_PLAYER_BOTS === "1";
-
     let disabledCount = 0;
-    const filteredPluginFiles = pluginFiles.filter((pluginPath) => {
-      if (
-        disablePlayerBots &&
-        pluginPath.includes(path.sep + "bots" + path.sep) &&
-        pluginPath.endsWith("PlayerBots.plugin.js")
-      ) {
-        disabledCount++;
-        return false;
-      }
-      return true;
-    });
 
     // The exported name is only known after evaluation; filter by filename first.
     const scopedSettings: ScopedPluginSettings = new Map();
     const { switches, defaultEnabled } = PluginManager.loadPluginSwitches(scopedSettings);
     const switchFor = (name: string) => switches.get(normalizePluginName(name));
-    const enabledPluginFiles = filteredPluginFiles.filter((pluginPath) => {
+    const enabledPluginFiles = pluginFiles.filter((pluginPath) => {
       if (switchFor(pluginNameFromFile(pluginPath)) !== false) {
         return true;
       }

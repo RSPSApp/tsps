@@ -323,6 +323,25 @@ function buildGeneratedKit(player, state) {
   return { kit, kitId: definition.id, style: kitStyle(definition), profileId: profile?.id ?? "standard" };
 }
 
+/**
+ * A PvP kit as an account setup (AccountSetup.ScriptBots), for a script's `setup`: its levels,
+ * worn gear, inventory and spellbook, rolled as a PvP bot's would be. `kitId` null draws a
+ * members kit (any kit on a free world).
+ */
+function kitAccountSetup(kitId = null, profileId = "standard") {
+  const generated = buildGeneratedKit(null, { pvp: { kitId, profileId } });
+  if (!generated) return {};
+  const { kit } = generated;
+  const names = ["attack", "defence", "strength", "hitpoints", "ranged", "prayer", "magic"];
+  const items = (list) => list.filter((entry) => entry?.id > 0).map((entry) => [entry.id, entry.amount ?? 1]);
+  return {
+    skills: Object.fromEntries(names.map((name, i) => [name, kit.stats[i]])),
+    equipment: items(kit.equipment),
+    inventory: items(kit.inventory),
+    spellbook: kit.spellbook,
+  };
+}
+
 /** True when a PvP bot has nothing on, or is wearing armour but no weapon. */
 function needsLoadoutRestore(player) {
   const items = player ? server().equipment(player) : [];
@@ -365,7 +384,7 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
     generated = buildGeneratedKit(player, state);
     if (generated?.kit) {
       // Other plugins adjust the kit before the bot loads it (Bounty Hunter's crater gear).
-      S.ask("player-bots:pvp-loadout", { player, state, kit: generated.kit });
+      S.ask("script-bots:pvp-loadout", { player, state, kit: generated.kit });
       emptySlots(generated.kit, state?.pvp?.emptySlots);
     }
   } catch (error) {
@@ -441,6 +460,7 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
 
 module.exports = {
   applyGeneratedPvpLoadout,
+  kitAccountSetup,
   needsLoadoutRestore,
   __testing: { applyCosmeticSwaps, buildGeneratedKit, emptySlots },
 };

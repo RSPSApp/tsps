@@ -41,5 +41,5 @@ module.exports = function attachLoadouts(api, state) {
     if (!Number.isInteger(source) || !Number.isInteger(target)) throw new Error(`Unknown Bounty Hunter bot gear: ${from}/${to}`);
     return [source, target];
   }));
-  api.onCustomEvent("player-bots:pvp-loadout", upgradeLoadout);
+  api.onCustomEvent("script-bots:pvp-loadout", upgradeLoadout);
 };

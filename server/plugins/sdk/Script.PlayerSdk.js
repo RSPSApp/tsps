@@ -3,7 +3,7 @@
 const { ExecutionStopped } = require("./Sdk.PlayerSdk");
 
 // Bot scripts: plugins that drive one player through the SDK. Each script is a plugin file under
-// plugins/bots/scripts/ that answers `sdk:collect-scripts` with `event.register(defineBotScript({...}))`.
+// plugins/scriptbots/scripts/ that answers `sdk:collect-scripts` with `event.register(defineBotScript({...}))`.
 //
 // A script is written in one of three styles:
 //   run(ctx)      an async function that plays until it returns (or forever);
@@ -43,7 +43,8 @@ function checkParamSpec(name, spec) {
  * `progress(server)`, for a script deployed as a routine, given the bot's sdk.server: true when the bot is getting somewhere
  * though it has not moved, gained or lost anything (in a fight, say), so the routine's stall check
  * leaves it running. `setup` is the account a deployed bot starts with (skills, items, bank, quests…), in the format of
- * plugins/bots/runtime/AccountSetup.PlayerBots.js; a deployment's own setup is applied after it.
+ * plugins/scriptbots/AccountSetup.ScriptBots.js, or a function of the params that returns one (asked per
+ * bot); a deployment's own setup is applied after it.
  *
  * A director (`next` in place of tasks, run or tick) plays other scripts one after another:
  * `next({ username, params, state, previous, nowMs })` returns `{ script, params, forMs?, label? }`,

@@ -318,7 +318,6 @@ let nativeRatcatchers, felkrash, nativeIndex = 1800;
 test('native Felkrash training control reaches naming interface after quest completion', async (t) => {
   // Register only the three needed plugins; no directory load, startup, or bots.
   // A single test owns these registrations and all mutable world objects.
-  assert.equal(PluginManager.loadedPlugins.includes('PlayerBots'), false, 'bots are off in this selectively registered fixture');
   const previousCycle = core.World.processCycle;
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3222, 3218);

@@ -525,7 +525,7 @@ test('native Castle Wars supplies work with production plugin ordering and the c
 
   // Reuse this one production-order registration and canonical NPC for native Trade too.
   const PLAUDITS = 'castlewars:plaudits';
-  const { ATTR_SKIP_PERSISTENCE } = require('../plugins/bots/runtime/PersistenceConstants.PlayerBots');
+  const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
   function shopActor(subtest) {
     let h;
     const errors = [];

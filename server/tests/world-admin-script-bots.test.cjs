@@ -159,10 +159,9 @@ test("watching a bot is read only; a viewer watches one bot at a time", async ()
   await assert.rejects(request(api, "POST", "/api/script-bots/watch", { bot: "sb1", viewer: "sb1" }), { status: 403 });
 });
 
-test("the page mounts the legacy bots component for the ScriptBots section, and the legacy section is unchanged", () => {
+test("the page has one Bots section: the bots component on the ScriptBots API", () => {
   const page = fs.readFileSync(path.join(worldAdmin, "panel/page.html"), "utf8");
-  assert.match(page, /botsPanel\(document\.getElementById\("panel-bots"\), api, flash\)/, "legacy section keeps the plain api");
+  assert.doesNotMatch(page, /panel-bots"|Bots \(legacy\)/, "the old PlayerBots section is gone");
   assert.match(page, /botsPanel\(document\.getElementById\("panel-scriptbots"\), scriptBotsApi, flash\)/);
-  assert.match(page, /Bots \(legacy\)/);
   assert.match(page, /\/api\/script-bots/);
 });

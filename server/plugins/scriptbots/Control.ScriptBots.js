@@ -310,6 +310,7 @@ const summary = (bot) => `${bot.name}: ${bot.applied ? `set up ${bot.applied}; `
  * ::sbot, ::sbots                             the ScriptBots window: bots, scripts, plans, Auto-skill (Me)
  * ::sbot help                                these commands
  * ::sbot <script> [count] [name value ...]   log bots in here on a script
+ * ::sbot recruit [kit <id>]                  a companion in a PvP kit that follows you (follow_player)
  * ::sbot list | scripts | remove <bot> | removeall | params <bot> <name> <value> ... |
  *        assign <bot> <script> [params] | setup <bot> <json> | hold <bot> | release <bot> | mind <bot> on|off
  */
@@ -325,7 +326,7 @@ function command({ player, parts = [] }) {
         }
       // falls through without a window (tests)
       case "help":
-        say(player, "::sbot <script> [count] [name value ...] | list | scripts | params | assign | setup | hold | release | remove | removeall | mind | plans | plan deploy|stop <id>");
+        say(player, "::sbot <script> [count] [name value ...] | recruit [kit <id>] | list | scripts | params | assign | setup | hold | release | remove | removeall | mind | plans | plan deploy|stop <id>");
         break;
       case "list": {
         const bots = list();
@@ -362,6 +363,14 @@ function command({ player, parts = [] }) {
       case "removeall":
         say(player, `Removed ${actions.removeall().removed.length} bots`);
         break;
+      case "recruit": {
+        // A companion in a PvP kit that follows you and fights beside you (follow_player).
+        const at = player.getLocation();
+        const params = { ...parseCommandParams(rest.join(" ")), owner: player.getUsername() };
+        const result = deploy({ script: "follow_player", params, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, source: "command", prefix: "Recruit" });
+        say(player, result.spawned.length ? `${result.spawned[0]} is following you.` : "No recruit could log in here.");
+        break;
+      }
       case "params":
         say(player, summary(setParams({ username: botName(rest[0]), params: parseCommandParams(rest.slice(1).join(" ")) })));
         break;

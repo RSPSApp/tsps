@@ -1,6 +1,6 @@
 "use strict";
 
-// PlayerBots' roster routine that means "Soul Wars' own bots" (its RoutineCatalog's match id).
+// The roster routine that means "Soul Wars' own bots" (a roster request's match id).
 const nativeRoutineId = (routine) => (routine === "soul_wars_match" || routine === "mixed" ? "soul_wars_match" : null);
 
 const Common = require("./Common.SoulWars");

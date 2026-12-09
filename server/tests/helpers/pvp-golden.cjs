@@ -125,7 +125,7 @@ async function play(name) {
   // Timers (SecondsTimer) read the monotonic clock: it is the same clock.
   performance.now = () => clock - START_CLOCK;
   // No population: the world is the scenario's.
-  PM.pluginConfigCache = { "PlayerBots:allowedActivities": ["developer"] };
+  PM.pluginConfigCache = { "ScriptBots:allowedActivities": ["developer"] };
   const quiet = { log: console.log, info: console.info, warn: console.warn };
   console.log = console.info = console.warn = () => {};
   try {

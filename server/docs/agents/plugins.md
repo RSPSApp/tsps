@@ -268,8 +268,8 @@ update from main by fast-forward:
 { "experienceMultiplier": 10, "plugins": { "TutorialIsland": false } }
 ```
 
-The bot population follows the same layering: `pluginConfig` `"PlayerBots:sites"` overrides
-bot-sites.json sites by id, property by property, and adds new ones (`plugins/bots/brain/Sites.PlayerBots.js`; docs/bot-combat-training.md).
+The bot population is `pluginConfig` `"ScriptBots:population"`: deployment plans and bot groups
+started at startup (docs/player-sdk.md).
 
 ## Conventions
 
@@ -281,7 +281,7 @@ bot-sites.json sites by id, property by property, and adds new ones (`plugins/bo
   constant and read/write through it; item `getMetaValue`/`setMetaValue` keys follow the
   same rule.
 - world.json `pluginConfig` keys are `<plugin name>:<camelCaseOption>`, the plugin's `name`
-  as registered (`TutorialIsland:allowSkip`, `PlayerBots:sites`). Read them with
+  as registered (`TutorialIsland:allowSkip`, `ScriptBots:population`). Read them with
   `api.getPluginConfig(key, defaultValue)`, and give the key one constant. Every new
   `getPluginConfig` read must also be declared in the plugin's `config` export
   (tests/world-config-completeness.test.cjs fails on an undeclared key).

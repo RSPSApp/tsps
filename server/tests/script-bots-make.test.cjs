@@ -24,7 +24,7 @@ test('a bronze smelt: bank, furnace, menu, bank again until the bank is out', as
   const bag = [];
   const sdk = {
     findInventoryItem: (re) => bag.find((item) => re.test(item.name)) ?? null,
-    getCreationMenu: () => null, sendUseItem() {}, async waitForTicks() {},
+    getPlayer: () => ({ x: 3200, y: 3200, z: 0 }), getCreationMenu: () => null, sendUseItem() {}, async waitForTicks() {},
   };
   let banks = 0;
   const bot = {

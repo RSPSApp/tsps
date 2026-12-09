@@ -905,8 +905,10 @@ class PlayerSDK {
     const entry = this.getBankItem(bankSlot);
     if (!entry) throw new Error(this.isBankOpen() ? `The bank has nothing in slot ${bankSlot}` : "The bank is not open");
     const label = amount === "all" || amount === -1 ? "All" : [1, 5, 10].includes(amount) ? amount : "X";
+    // Withdraw-X opens the amount prompt; the answer is the next message, as a client sends it.
+    const click = this.send(Messages.bankWithdraw(this.core, bankSlot, entry.displayId, label));
     if (label === "X") this.send(Messages.enterAmount(amount));
-    return this.send(Messages.bankWithdraw(this.core, bankSlot, entry.displayId, label));
+    return click;
   }
 
   /** Deposit an inventory slot into the bank. */
@@ -914,8 +916,9 @@ class PlayerSDK {
     if (!this.isBankOpen()) throw new Error("The bank is not open");
     const item = Messages.inventoryItem(this.player(), slot);
     const label = amount === "all" || amount === -1 ? "All" : [1, 5, 10].includes(amount) ? amount : "X";
+    const click = this.send(Messages.bankDeposit(this.core, slot, item.getId(), label));
     if (label === "X") this.send(Messages.enterAmount(amount));
-    return this.send(Messages.bankDeposit(this.core, slot, item.getId(), label));
+    return click;
   }
 
   /** Click Deposit inventory in the bank. */

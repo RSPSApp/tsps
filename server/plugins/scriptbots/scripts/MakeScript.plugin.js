@@ -86,8 +86,23 @@ async function run(ctx) {
       log(`Out of ${Object.keys(method.inputs).join(", ")} for ${method.activity}`);
       return "stop";
     }
-    const site = method.sites[Math.floor(Math.random() * method.sites.length)];
-    await bot.walkTo(site.at[0], site.at[1], 3, { z: site.at[2] });
+    // The nearest site that can be reached; one that cannot (a toll gate, a locked door) is left
+    // for the next round and the bot tries the next nearest.
+    const me = sdk.getPlayer();
+    const near = [...method.sites].sort((a, b) => Math.hypot(a.at[0] - me.x, a.at[1] - me.y) - Math.hypot(b.at[0] - me.x, b.at[1] - me.y));
+    state.skipSites ??= new Set();
+    const candidates = near.filter((site) => !state.skipSites.has(site.at.join(",")));
+    if (!candidates.length) {
+      log(`No way to reach ${method.activity}`);
+      return "stop";
+    }
+    const site = candidates[0];
+    const walked = await bot.walkTo(site.at[0], site.at[1], 3, { z: site.at[2] });
+    if (walked?.success === false) {
+      log(`Cannot reach ${site.at.join(",")}: ${walked.message}`);
+      state.skipSites.add(site.at.join(","));
+      continue;
+    }
     if (method.make.verb === "rc") await runecraft(ctx, method);
     else {
       for (let guard = 0; guard < 60 && (await makeOnce(ctx, method)); guard += 1) {

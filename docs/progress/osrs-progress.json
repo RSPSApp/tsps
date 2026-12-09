@@ -16188,7 +16188,9 @@
           "implementedIn": [
             "server/plugins/quests/quests/Contact.Quest.js",
             "server/plugins/quests/QuestRuntime.js",
-            "server/plugins/quests/contact/Traps.Contact.js"
+            "server/plugins/quests/contact/Traps.Contact.js",
+            "server/plugins/quests/contact/Scenes.Contact.js",
+            "server/plugins/quests/contact/Boss.Contact.js"
           ],
           "devNotes": [
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/Contact.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
@@ -16197,7 +16199,8 @@
             "The dungeon requires a light source that traps can extinguish; the Giant Scarab summons locust riders and scarab mages and is weak to fire spells.",
             "Main 8403b60db (4 November 2026): #2063 — Quests: restore captured auxiliary varbits on login. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4234 Settings: camera shake effects follow the combat and atmospheric camera shake settings. #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates. #2803 Quests: Unlock Sorceress's Garden through Osman dialogue.",
-            "2026-11-24, main 74609edfe: The dungeon spike and spear traps can be set off, evaded or disabled as captured (https://github.com/RSPSApp/tsps/pull/5546), and a set-off trap's hit lands once the player stops moving (https://github.com/RSPSApp/tsps/pull/5841). Verified by docs/quests/contact/README.md and server/tests/contact-traps.test.cjs. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: The dungeon spike and spear traps can be set off, evaded or disabled as captured (https://github.com/RSPSApp/tsps/pull/5546), and a set-off trap's hit lands once the player stops moving (https://github.com/RSPSApp/tsps/pull/5841). Verified by docs/quests/contact/README.md and server/tests/contact-traps.test.cjs. All tasks were already done; no status change.",
+            "2026-12-09, branch fix/contact-parity (1698afd539): the three cut-scenes (bridge, Osman and Jex, the cave-in) play in instanced copies as in RSProx 106029, the Giant Scarab has its captured melee/ranged attacks and summons scarab mages and locust riders, one Keris drops on its centre tile, and the stage and progress varbits move on the captured lines. Played from a fresh start to completion through the agent MCP (docs/quests/contact/README.md); tests server/tests/contact-scenes.test.cjs and server/tests/remaining-desert-parity.test.cjs. Not done: poison/venom immunity (needs an osrsreboxed-db fix), the Wiki's mystical poison, the darkness overlay. All tasks were already done; no status change."
           ],
           "taskDetails": [
             {

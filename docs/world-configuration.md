@@ -1013,6 +1013,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Pennant` | Pennant | npcs | yes | Pennant the seedsman trades a crystal weapon, armour or tool seed for a crystal acorn. (members only) |
 | `Peter` | Peter | npcs | yes | Peter at the Fossil Island Museum Camp turns rare or normal fossil drops off and on for the player, through his fossils talk and the Toggle Fossils option. (members only) |
 | `Pets` | Pets | npcs | yes | Pet followers: summoning, dismissing, item-backed ownership, storage, Probita reclaim, Metamorphosis variants and pet-specific behaviour. |
+| `PossessedChairs` | PossessedChairs | npcs | yes | Draynor Manor's possessed chairs follow a player who walks into their line of sight. |
 | `RandomEvents` | RandomEvents | npcs | yes | Random events: Genie, Drill Demon, Mime, Maze, Pillory and others, plus the Lamp and Book of Knowledge; owner-only ::randevt tests them. |
 | `Revenants` | Revenants | npcs | yes | Revenant combat, the shared revenant drop table, bracelet of ethereum, ancient artefact dismantling and cave-trader exchanges, amulet of avarice and Revenant maledictus. (members only) |
 | `RisingSunInn` | RisingSunInn | npcs | yes | Lets players talk to Emily across the Rising Sun Inn bar. |

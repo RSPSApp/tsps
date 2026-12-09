@@ -14993,7 +14993,7 @@ test('manor front doors close after entry and the back door crosses both ways', 
     swaps.push({ remove, add });
     return () => {};
   });
-  t.mock.method(PassThroughLoc, 'walk', (_api, _player, steps) => { walks.push(steps[0].walk[0]); return null; });
+  t.mock.method(PassThroughLoc, 'walk', (_api, _player, tiles) => { walks.push(tiles[tiles.length - 1]); return null; });
   const front = [];
   const emit = api.emitCustomEvent;
   api.emitCustomEvent = (name, payload) => (name === 'draynor-manor:front-door' ? front.push(payload) : emit?.call(api, name, payload));
@@ -15002,8 +15002,9 @@ test('manor front doors close after entry and the back door crosses both ways', 
     const object = new GameObject(id, tile(x, y), 0, face);
     const route = { player, object, objectId: id, sourceLocation: { x: from.getX(), y: from.getY(), z: 0 } };
     handlers.route.forEach((h) => h(route));
-    assert.ok(route.destination);
-    player.moveTo(tile(route.destination.x, route.destination.y));
+    // The backdoor is used from the player's own side with no forced route (item 5).
+    if (id !== O.DOOR_15) assert.ok(route.destination);
+    if (route.destination) player.moveTo(tile(route.destination.x, route.destination.y));
     const event = { player, object, objectId: id, location: { x, y, z: 0 }, clickType: 1,
       definition: { getInteractions: () => ['Open'] } };
     handlers.custom.get('door:toggle').forEach((h) => h(event));

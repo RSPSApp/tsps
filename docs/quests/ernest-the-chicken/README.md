@@ -52,6 +52,13 @@ Three local captures play the whole quest: 106205 and 105728 (start to completio
 - **fixed** The basement and secret-room puzzle ladders land on the walkable tile south of the
   destination ladder, play 827/828, send `ernest_clunk` 1565 with delay 5, and the up climb says
   "You climb up the ladder." (capture t61-62, t106-107).
+- **fixed** The basement prison gates (137-145) open as `inactiveprisondoor_l` 1553 for two ticks
+  with `iron_door_open` 71 delay 15 and the player walks through, instead of being moved across
+  (capture t76-101); the BUSY varbit clears a tick after the gate opens.
+- **fixed** Every forced crossing is a real walk (movement queue, `setWalkOnly`) so run cannot
+  outpace a closed gate; the lever's exit walks +4/+5 and the panels are back at +6. The bookcase
+  entry picks the nearer middle row (3096,3358/3359) and the backdoor is used from the player's
+  own side with no forced north route step.
 - **open** The journal's not-started and stage 1 pages have no capture. 105337 opens the journal
   at stage 2 [489] and complete [1347], after the January 2026 rewrite, and `buildJournal` matches
   both pages line for line.

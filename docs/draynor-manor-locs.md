@@ -19,9 +19,10 @@ short where the live client's does not); it does not teleport.
 | Whistle-room door 22 (plane 2) | `plugins/quests/quests/HolyGrail.Quest.js` |
 | Wardrobes 388/5622 and their `_open`/`_open_skeleton` leaves | `plugins/objects/Wardrobes.plugin.js` |
 | Panelled doors 11470/11471 | `plugins/objects/Doors.plugin.js` (the cache names the pair; the generic transform lands the captured leaf) |
+| Basement prison gates 137-145 → 1553 | `ErnestTheChicken.Quest.js` |
 | Puzzle ladders 132/133 | `ErnestTheChicken.Quest.js` claims the climb, `Ladders.plugin.js` plays it |
 | Crypt stairs 2616/2617 | `plugins/bosses/CountDraynor.plugin.js` (`animate: false`) |
-| Possessed chairs 3567 | `data/definitions/npc-spawns.json` |
+| Possessed chairs 3567 | `data/definitions/npc-spawns.json` + `plugins/npcs/PossessedChairs.plugin.js` |
 
 ## Captured behaviour
 
@@ -52,6 +53,25 @@ short where the live client's does not); it does not teleport.
   3097,3360 (shape 10, rotation 0). The middle is the passage; the player walks in.
 - Two ticks later the two 157s go and 155/156 are back in the middle.
 - The lever's exit uses the same pair with `bookcase_open_and_close` **42** instead of 54.
+- Entering from the east walks to **3096,3358 or 3096,3359**, whichever middle row is nearest to
+  the tile the player stands on when the search runs, stepping diagonally into the middle first;
+  the walk never crosses the outer panel tiles (3097,3357/3360). Leaving to the east mirrors it.
+
+### Basement prison gates (137-145 → 1553; t76-101)
+
+A gate is a shape-10 scenery door with the wall on one edge (face 0 west for doors 1-5, face 3
+south for doors 6-9); the levers open the state and the gate is then used normally.
+
+- Click: `iron_door_open` **71** with client **delay 15**. The player walks onto the gate tile (one
+  tile of the two-tile crossing).
+- On the step onto the gate: `inactiveprisondoor_l` **1553** replaces the gate (shape 0,
+  rotation `(face + 1) & 3`: 0 for 4to7 at 3108,9758 face 3; 1 for 4to5 at 3105,9760 face 0) and
+  the client BUSY varbit 12393 = 1.
+- Next tick: the player walks off the gate, BUSY = 0.
+- Two ticks after the gate opened: the original gate id is back (4to7 shape 10 rotation 3,
+  4to5 shape 10 rotation 0).
+- The player is never moved across the gate; they walk through it (t82/t92 open, t83/t93 off,
+  t84/t94 back).
 
 ### Secret-room lever (160 at 3096,3357; t113-119)
 
@@ -60,11 +80,14 @@ short where the live client's does not); it does not teleport.
 | +0 | `"The lever opens the secret door!"`; `human_leverdown` **834**; `hauntedleverdown` 161 on the same tile (shape 4, rotation 2); `lever` **2400**; the client BUSY varbit 12393 = 1. |
 | +2 | The player steps south to 3096,3358. |
 | +3 | 160 is back on the lever tile. |
-| +4 | The bookcases move outward with **42**; the player steps through the cleared middle to 3098,3358; BUSY varbit 0. |
-| +6 | 155/156 are back in the middle. |
+| +4 | The bookcases move outward with **42**; the player's walk through the cleared middle starts (3097,3358); BUSY varbit 0. |
+| +5 | The walk reaches 3098,3358 (the capture's live player runs this two-tile step in one tick; ours is a walk, per the "every forced move is a walk" rule). |
+| +6 | 155/156 are back in the middle (t119). |
 
 ### Backdoor (136 at 3123,3361; t161-163)
 
+- There is no forced route step: the player is used from whichever side they stand on, so a
+  player north of the door walks straight in rather than being stepped north first.
 - The player walks onto the door tile (from 3123,3358 they stop at 3123,3361); `inviswall` 38848 at
   3123,3361 (shape 0, rotation 3) and `hauntedbackdoor_inactive` 11448 at 3123,3360 (shape 0,
   rotation 0), with `creakydoor_open` **56**. No message.
@@ -114,20 +137,26 @@ No player animation at all. Down teleports 3115,3357 → 3078,9771; up teleports
 No capture of this door exists. It uses the panelled doors' captured pattern: `door_open` 62,
 `inviswall` + the 11445 panelled leaf, two ticks, and the player walks through. Marked unverified.
 
-### Possessed chairs (NPC 3567; login scene, t144)
+### Possessed chairs (NPC 3567; login scene, t144, t151)
 
 The capture spawns `draynor_possesed_chair` (gameval; the cache name is `null`) at **3117,3356**,
-**3118,3356** and **3119,3356**; `npc-spawns.json` now holds all three, and the test drives the
-real spawn loader to prove they activate there. They are normal world NPCs, not event-only, and the
-loader's default wander radius of 5 lets them move around the room as the capture shows (t144, t151).
-No Wiki page or longer recording establishes a follow rule (range, cadence, whether they path
-around furniture), so no scripted follow is implemented; the report stays `needs-evidence` for
-that part.
+**3118,3356** and **3119,3356**; `npc-spawns.json` holds all three and the test drives the real
+spawn loader to prove they activate there.
+
+Wiki (Possessed chair): "Chairs with no name or examine text are NPCs rather than scenery like the
+others, and if the player walks into their line of sight, they will begin to follow."
+`plugins/npcs/PossessedChairs.plugin.js` registers a manor area; when a player enters a chair's
+line of sight (a projectile ray, within 8 tiles, same plane) the chair calls the core's
+`setFollowing(player)` — the same follow movement pets use — and stops when the player dies, logs
+out, changes plane or gets more than 12 tiles away. The capture's westward steps at t144/t151 are
+the same movement.
 
 ## Not verified
 
 - The whistle-room door 22: no capture; its leaf/sound follow the panelled-door pattern.
 - The closet door 131: not in this capture; it uses the earlier rsprox 106205 recording.
-- The chairs' follow mechanics (above).
+- The exact follow trigger range and cadence: the Wiki gives "line of sight" but no numbers; 8
+  tiles sight and 12 tiles lose range are ours. The capture shows a chair step toward a player
+  and stop adjacent, which the core follow reproduces.
 - A rendered client check: the loc ids, rotations and ticks here come from the transcript, not a
   screenshot.

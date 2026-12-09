@@ -78,6 +78,9 @@ after(() => PluginManager.emitServerShutdown({}));
 afterEach(() => {
   tick(4);
   for (const player of players.splice(0)) {
+    const here = player.getLocation();
+    const away = new core.Location(3000, 3000, 0);
+    if (!here.equals(away)) core.World.onPlayerMoved?.(player, here, away);
     player.setRegistered(false);
     core.TaskManager.cancelTasks(player.getIndex());
   }
@@ -226,16 +229,12 @@ for (const [id, x, leaf, leafFace] of [
     assert.ok(hasLoc(3108, 3354, 0, O.FRONT_LEAF_L, 0), "left open leaf at 3108,3354 rotation 0");
     assert.ok(hasLoc(3109, 3354, 0, O.FRONT_LEAF_R, 2), "right open leaf at 3109,3354 rotation 2");
     assert.ok(hasLoc(x, 3354, 0, leaf, leafFace), "the clicked leaf is among them");
-    assert.deepEqual(at(player), [x, 3354, 0], "the player is walked inside");
     assert.ok(sounds.some(([sound]) => sound === 46), "bigdoor_open 46");
-    assert.deepEqual(messages, [], "the message comes a tick later");
-
-    tick(1);
+    assert.ok(until(() => at(player)[1] === 3354), "the player is walked inside one tile at a time");
+    assert.deepEqual(at(player), [x, 3354, 0]);
     assert.deepEqual(messages, ["The doors slam shut behind you."]);
     assert.ok(sounds.some(([sound]) => sound === 45), "bigdoor_close 45");
-
-    tick(1);
-    assert.ok(hasLoc(3108, 3353, 0, O.LARGE_DOOR_L, 1), "the left door is back, rotation 1");
+    assert.ok(until(() => hasLoc(3108, 3353, 0, O.LARGE_DOOR_L, 1)), "the left door is back, rotation 1");
     assert.ok(hasLoc(3109, 3353, 0, O.LARGE_DOOR_R, 1), "the right door is back, rotation 1");
     assert.ok(!idsAt(3108, 3354, 0).includes(O.FRONT_LEAF_L), "the left leaf is gone");
     assert.ok(!idsAt(3109, 3354, 0).includes(O.FRONT_LEAF_R), "the right leaf is gone");
@@ -303,9 +302,9 @@ test("the backdoor opens with the captured blocker, leaf and sound, both ways", 
   assert.ok(hasLoc(3123, 3360, 0, O.BACK_LEAF, 0), "hauntedbackdoor_inactive at 3123,3360 rotation 0");
   assert.ok(out.sounds.some(([sound]) => sound === 56), "creakydoor_open 56");
   assert.deepEqual(out.messages, [], "no message");
+  assert.ok(until(() => at(out.player)[1] === 3361), "the player is walked to the doorway tile");
   assert.deepEqual(at(out.player), [3123, 3361, 0], "the player stops on the captured doorway tile");
-  tick(2);
-  assert.ok(hasLoc(3123, 3361, 0, O.BACK_DOOR, 3), "the door is back, rotation 3");
+  assert.ok(until(() => hasLoc(3123, 3361, 0, O.BACK_DOOR, 3)), "the door is back, rotation 3");
   assert.ok(!idsAt(3123, 3360, 0).includes(O.BACK_LEAF), "the leaf is gone");
 
   tick(4);
@@ -352,6 +351,80 @@ test("using the key on the closet door is the same crossing as its Open", () => 
   assert.ok(until(() => hasLoc(3107, 3367, 0, INVISWALL)), "the door opens for two ticks");
   assert.deepEqual(messages, ["You unlock the door."]);
   assert.ok(until(() => at(player)[0] === 3106), "the player is walked into the room");
+});
+
+test("every forced crossing is a real walk: one tile a tick even with run turned on", () => {
+  const { player } = actor(3108, 3352, 0);
+  player.setRunning(true);
+  click(player, O.LARGE_DOOR_L, 3108, 3353);
+  assert.ok(until(() => hasLoc(3108, 3353, 0, INVISWALL)), "the door opens");
+  assert.equal(player.isWalkOnly(), true, "the crossing holds the player to walking");
+  const steps = [];
+  for (let i = 0; i < 3 && at(player)[1] !== 3354; i++) {
+    tick(1);
+    steps.push(at(player)[1]);
+  }
+  assert.deepEqual(steps, [3353, 3354], "one tile per tick, not a two-tile run");
+  tick(1);
+  assert.equal(player.isWalkOnly(), false, "the walk-only hold ends when the crossing does");
+});
+
+test("the backdoor from the north walks straight in with no forced step north first", () => {
+  const { player } = actor(3123, 3362, 0);
+  click(player, O.BACK_DOOR, 3123, 3361);
+  const path = [];
+  for (let i = 0; i < 6 && at(player)[1] !== 3360; i++) {
+    tick(1);
+    path.push(at(player)[1]);
+  }
+  assert.ok(path.every((y) => y <= 3362), `never steps north first (${path})`);
+  assert.deepEqual(at(player), [3123, 3360, 0], "ends on the far side of the backdoor");
+});
+
+test("entering the bookcases diagonally uses the nearer middle row, never the panel tile", () => {
+  const enter = (from, id, tile, panelY) => {
+    const { player, messages } = actor(from[0], from[1], 0);
+    click(player, id, tile[0], tile[1]);
+    assert.ok(until(() => messages.length > 0), "the secret door is found");
+    const entryRow = at(player)[1];
+    const expectedRow = Math.abs(entryRow - 3358) <= Math.abs(entryRow - 3359) ? 3358 : 3359;
+    const walked = [];
+    for (let i = 0; i < 6 && at(player)[0] !== 3096; i++) {
+      tick(1);
+      walked.push([at(player)[0], at(player)[1]]);
+    }
+    assert.deepEqual(at(player), [3096, expectedRow, 0], `the nearer middle row (${expectedRow})`);
+    assert.ok(!walked.some(([x, y]) => x === 3097 && y === panelY), `panel tile 3097,${panelY} is never crossed`);
+    tick(4);
+  };
+  enter([3098, 3358], O.BOOKCASE_L, [3097, 3358], 3357);
+  enter([3098, 3360], O.BOOKCASE_R, [3097, 3359], 3360);
+});
+
+test("the basement prison gates open for two ticks and walk the player through", () => {
+  // Lever state: doors 4 (index 3, bit 8) and 7 (index 6? no: 4to7 is door 7, index 7, bits 3)
+  // are open, as the capture's lever A left them (varbits 1796 and 1801).
+  const gate = actor(3108, 9757, 0);
+  gate.player.setAttribute("ernest-the-chicken.levers", 8 | 3);
+  click(gate.player, 144, 3108, 9758);
+  assert.ok(gate.sounds.some(([id, loops, delay]) => id === 71 && delay === 15), "iron_door_open 71 delay 15");
+  assert.ok(until(() => locsAt(3108, 9758, 0).some((loc) => loc.id === 1553 && loc.type === 0 && loc.face === 0)),
+    "inactiveprisondoor_l 1553 appears on the gate tile rotation 0");
+  assert.deepEqual(gate.varbits.filter(([id]) => id === BUSY_VARBIT).map(([, value]) => value), [1],
+    "the BUSY varbit opens with it");
+  assert.ok(until(() => at(gate.player)[1] === 9759), "the player walks through the gate");
+  assert.ok(until(() => locsAt(3108, 9758, 0).some((loc) => loc.id === 144)), "the gate is back");
+  assert.deepEqual(gate.varbits.filter(([id]) => id === BUSY_VARBIT).map(([, value]) => value), [1, 0],
+    "BUSY clears a tick after it opens");
+
+  tick(4);
+  const wide = actor(3106, 9760, 0);
+  wide.player.setAttribute("ernest-the-chicken.levers", 8 | 3);
+  click(wide.player, 139, 3105, 9760);
+  assert.ok(until(() => locsAt(3105, 9760, 0).some((loc) => loc.id === 1553 && loc.face === 1)),
+    "inactiveprisondoor_l 1553 rotation 1");
+  assert.ok(until(() => at(wide.player)[0] === 3104), "the player walks through");
+  assert.ok(until(() => locsAt(3105, 9760, 0).some((loc) => loc.id === 139)), "the gate is back");
 });
 
 // ---------------------------------------------------------------------------
@@ -415,13 +488,15 @@ test("the lever steps the player out at +2 and through the bookcases at +4", () 
   tick(1);
   assert.ok(hasLoc(3096, 3357, 0, O.LEVER), "the lever is up again at +3");
   tick(1);
-  assert.deepEqual(at(player), [3098, 3358, 0], "the player leaves through the bookcases at +4");
+  assert.deepEqual(at(player), [3097, 3358, 0], "the walk through the bookcases starts at +4");
   assert.ok(sounds.some(([id]) => id === 42), "bookcase_open_and_close 42");
   assert.ok(hasLoc(3097, 3357, 0, O.BOOKCASE_OPEN) && hasLoc(3097, 3360, 0, O.BOOKCASE_OPEN),
     "the bookcases are out");
   assert.deepEqual(varbits.filter(([id]) => id === BUSY_VARBIT), [[BUSY_VARBIT, 1], [BUSY_VARBIT, 0]],
     "BUSY cleared at +4");
-  tick(2);
+  tick(1);
+  assert.deepEqual(at(player), [3098, 3358, 0], "the player is through at +5");
+  tick(1);
   assert.ok(hasLoc(3097, 3358, 0, O.BOOKCASE_L), "the bookcases are back at +6");
   assert.ok(hasLoc(3097, 3359, 0, O.BOOKCASE_R));
 });
@@ -487,6 +562,64 @@ test("the crypt stairs teleport the player with no animation", () => {
 // ---------------------------------------------------------------------------
 // The possessed chairs (capture login scene and t144, bug report -015134)
 // ---------------------------------------------------------------------------
+
+function worldActor(x, y, z) {
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  };
+  const player = new Player(new PlayerSession(channel));
+  player.setUsername("chair" + next++);
+  player.setRegistered(false);
+  player.setLocation(new core.Location(x, y, z));
+  player.needsPlacement = false;
+  assert.equal(core.World.getPlayers().add(player), true, "the player joins the world");
+  return player;
+}
+
+/** A world tick with the manor's NPCs processed, so their areas (the chair follow) run. */
+function tickManor(count = 1) {
+  for (let i = 0; i < count; i++) {
+    core.TaskManager.process();
+    for (const player of core.World.getPlayers()) {
+      player?.getMovementQueue?.().process?.();
+      core.TaskManager.processWalkTo(player.getIndex());
+    }
+    for (const npc of core.World.getNpcs()) if (npc?.isRegistered?.()) npc.process();
+  }
+}
+
+test("a possessed chair that sees a player begins to follow them, and stops when they leave", (t) => {
+  const { NpcSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcSpawnDefinitionLoader");
+  core.RegionManager.loadMapFiles(3117, 3356);
+  new NpcSpawnDefinitionLoader().load();
+  NpcSpawnDefinitionLoader.activateNear(new core.Location(3117, 3356, 0), 20);
+  const chairs = core.World.getNpcsNear(new core.Location(3117, 3356, 0), 2)
+    .filter((npc) => npc.getId() === 3567)
+    .sort((a, b) => a.getLocation().getX() - b.getLocation().getX());
+  assert.equal(chairs.length, 3, "the three chairs are spawned");
+
+  // Behind a wall: no line of sight, so nobody follows (Wiki: line of sight).
+  const hidden = worldActor(3112, 3356, 0);
+  t.after(() => core.World.getPlayers().removes(hidden));
+  tickManor(3);
+  assert.ok(chairs.every((chair) => chair.getFollowing() == null), "a player behind a wall does not wake a chair");
+
+  // In the chairs' line of sight, three tiles west (capture t144).
+  core.World.getPlayers().removes(hidden);
+  const seen = worldActor(3114, 3354, 0);
+  t.after(() => core.World.getPlayers().removes(seen));
+  tickManor(1);
+  assert.ok(chairs.every((chair) => chair.getFollowing() === seen), "each chair begins to follow the player");
+  tickManor(5);
+  console.log("DBG occ", (core.World.npcTileOccupants?.get?.(core.World.getNpcTileKey?.(3116, 3356, 0)) ?? []).map((n) => n?.getId?.() + "@" + n?.getLocation?.().getX() + "," + n?.getLocation?.().getY() + " vis=" + n?.isVisible?.() + " flag=" + n?.holdsNpcFlag?.()), "chairs", chairs.map((c) => `${c.getLocation().getX()},${c.getLocation().getY()} next=${c.getMovementQueue().points?.peekFirst?.()?.position?.getX?.()},${c.getMovementQueue().points?.peekFirst?.()?.position?.getY?.()} blk=${c.getMovementQueue().isStepBlocked?.()}`));
+  assert.ok(chairs[0].getLocation().getX() <= 3116, "the nearest chair walks toward the player");
+
+  // Out of range: the follow ends.
+  seen.setLocation(new core.Location(3160, 3356, 0));
+  tickManor(2);
+  assert.ok(chairs.every((chair) => chair.getFollowing() == null), "a player 40 tiles away ends the follow");
+});
 
 test("the three possessed chairs are spawned in the manor at the captured tiles", () => {
   const spawns = require("../data/definitions/npc-spawns.json");

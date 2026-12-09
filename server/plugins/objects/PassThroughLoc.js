@@ -1,30 +1,37 @@
 "use strict";
 
 /**
- * Draynor Manor's haunted doors, bookcases and the secret-room lever, driven by the live capture
- * `captures/draynor_manor.bin` (rev 243.1, transcript `captures/draynor_manor.txt`).
+ * Draynor Manor's haunted doors, bookcases, basement gates and the secret-room lever, driven by
+ * the live capture `captures/draynor_manor.bin` (rev 243.1, transcript
+ * `captures/draynor_manor.txt`).
  *
- * The capture shows the server never moves the player through these locs: it swaps the locs,
- * plays the sounds and sends the messages, and the player's own click walk carries them through
- * (the client routes a door click to the far side). Our engine's route stops short, so callers use
- * `walk` to make the same few steps on the captured ticks; nothing here teleports (`moveTo`).
+ * The capture shows the server never teleports the player through these locs: it swaps the locs,
+ * plays the sounds and sends the messages, and the player's own walk carries them through. Our
+ * route finder stops short, so `walk` makes the same few steps; it uses the movement queue (the
+ * client sees ordinary walking), ignores collision only for the doorway tiles, and holds the
+ * player to walking (`setWalkOnly`) so running cannot outpace a gate that has not opened yet.
  *
  * Geometry, as captured:
  * - a wall loc's open leaf stands one tile past the edge it blocks; its rotation is
  *   (face + 1) & 3, except a mirrored double-door leaf (the front doors' left leaf is 0, right 2);
  * - the bookcases' two closed panels (155 at 3097,3358 and 156 at 3097,3359) slide OUTWARD to
  *   157 at 3097,3357 and 3097,3360, clearing the middle tiles;
- * - a persistent door keeps its open leaf until Close (the manor's panelled doors 11470/11471).
+ * - the basement prison gates (137-145) swap to `inactiveprisondoor_l` 1553 for two ticks.
  */
-const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
+const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
+/** The player's own run setting stays; every step of the crossing is a walk. */
+const WALK_ONLY_SOURCE = "draynor-manor:crossing";
+
+/** Walks in progress, so a second call or a logout can release the flags. */
+const WALKS = new WeakMap();
 
 /** The tile past the edge a wall loc blocks, by face (0 west, 1 north, 2 east, 3 south). */
 const PAST_EDGE = Object.freeze([[-1, 0], [0, 1], [1, 0], [0, -1]]);
 
 /**
  * Replaces locs exactly as the capture shows. `remove` and `add` are
- * `[id, x, y, z, type, face]` rows. Returns the function that puts the removed locs back and
- * takes the added ones away.
+ * `[id, x, y, z, type, face]` rows (only the first four are read for removals).
+ * Returns the function that puts the removed locs back and takes the added ones away.
  */
 function swapLocs(core, remove, add) {
   const removed = [];
@@ -47,9 +54,9 @@ function swapLocs(core, remove, add) {
 }
 
 /**
- * The far side of a wall loc's blocked edge: from the neighbour side the player crosses onto the
- * loc's own tile, from the loc's own side onto the neighbour. The captured backdoor player stops
- * on the doorway tile; the captured front-door player (two tiles out) reaches the leaf tile.
+ * The far side of a wall loc's blocked edge: onto the loc's own tile from the neighbour side,
+ * onto the neighbour from the loc's own side. The captured backdoor player stops on the doorway
+ * tile; the captured front-door player (two tiles out) reaches the leaf tile.
  */
 function wallDoorDestination(object, from) {
   const at = object.getLocation();
@@ -66,12 +73,49 @@ function pastDoorwayDestination(object, from) {
   return [at.getX() + (side > 0 ? -nx : nx), at.getY() + (side > 0 ? -ny : ny)];
 }
 
+/** Ends the player's crossing walk, releasing the walk-only and clipping flags it added. */
+function endWalk(player, token = null) {
+  const state = WALKS.get(player);
+  if (!state || (token && state.token !== token)) return;
+  WALKS.delete(player);
+  state.task?.stop();
+  player.setWalkOnly?.(WALK_ONLY_SOURCE, false);
+  if (!state.previousClipping) player.removeFlag?.(IGNORE_CLIPPING_FLAG);
+}
+
 /**
- * A forced walk through `steps` (ObstacleRunner's vocabulary): one tile per tick, or two with
- * `tilesPerTick: 2` (the captured lever exit and door steps of two tiles).
+ * Walks the player through `tiles` (`[x, y]`, or `[x, y, z]`) one tile per tick: the movement
+ * queue's own path, with clipping ignored for the blocked doorway and every step held to a walk.
+ * `onArrive` runs once the last tile is reached; a refused or interrupted walk never calls it.
  */
-function walk(api, player, steps) {
-  return ObstacleRunner.run({ player }, steps);
+function walk(api, player, tiles, { onArrive = null } = {}) {
+  if (!tiles.length) return null;
+  const core = api.core;
+  endWalk(player);
+  const queue = player.getMovementQueue();
+  const token = {};
+  const previousClipping = player.hasFlag?.(IGNORE_CLIPPING_FLAG) === true;
+  player.setWalkOnly?.(WALK_ONLY_SOURCE, true);
+  if (!previousClipping) player.setFlag?.(IGNORE_CLIPPING_FLAG, true);
+  queue.reset();
+  const z = player.getLocation().getZ();
+  for (const [x, y, tileZ] of tiles) queue.addSteps(new core.Location(x, y, tileZ ?? z));
+  const task = new core.Task(1, false);
+  WALKS.set(player, { token, previousClipping, task, onArrive });
+  let ticks = tiles.length + 2;
+  task.execute = () => {
+    if (WALKS.get(player)?.token !== token) { task.stop(); return; }
+    const at = player.getLocation();
+    const last = tiles[tiles.length - 1];
+    const arrived = at.getX() === last[0] && at.getY() === last[1] && at.getZ() === (last[2] ?? z);
+    if (!player.isRegistered?.() || player.getHitpoints?.() <= 0 || arrived || --ticks <= 0) {
+      const callback = WALKS.get(player)?.onArrive;
+      endWalk(player, token);
+      if (arrived) callback?.();
+    }
+  };
+  core.TaskManager.submit(task);
+  return task;
 }
 
 module.exports = {
@@ -80,4 +124,5 @@ module.exports = {
   wallDoorDestination,
   pastDoorwayDestination,
   walk,
+  endWalk,
 };

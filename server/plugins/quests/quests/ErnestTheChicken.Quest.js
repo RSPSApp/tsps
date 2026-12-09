@@ -324,9 +324,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
     if (opened.some(([id]) => id == null)) return false;
     const restore = PassThroughLoc.swapLocs(api.core, FRONT_DOOR_CLOSED, opened);
     playSound(player, SOUND_BIGDOOR_OPEN);
-    PassThroughLoc.walk(api, player, [{
-      walk: [PassThroughLoc.wallDoorDestination(object, player.getLocation())], tilesPerTick: 2,
-    }]);
+    PassThroughLoc.walk(api, player, [PassThroughLoc.wallDoorDestination(object, player.getLocation())]);
     later(null, 1, () => {
       player.sendMessage("The doors slam shut behind you.");
       playSound(player, SOUND_BIGDOOR_CLOSE);
@@ -355,9 +353,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
         [leaf, at.getX() + dx, at.getY() + dy, at.getZ(), 0, (face + 1) & 3],
       ]);
     playSound(player, SOUND_CREAKYDOOR_OPEN);
-    PassThroughLoc.walk(api, player, [{
-      walk: [PassThroughLoc.wallDoorDestination(object, player.getLocation())], tilesPerTick: 2,
-    }]);
+    PassThroughLoc.walk(api, player, [PassThroughLoc.wallDoorDestination(object, player.getLocation())]);
     later(null, 2, restore);
     return true;
   }
@@ -382,9 +378,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
         [wall, at.getX(), at.getY(), at.getZ(), 0, face],
         [leaf, at.getX() + dx, at.getY() + dy, at.getZ(), 0, (face + 1) & 3],
       ]);
-    PassThroughLoc.walk(api, player, [{
-      walk: [PassThroughLoc.pastDoorwayDestination(object, player.getLocation())], tilesPerTick: 2,
-    }]);
+    PassThroughLoc.walk(api, player, [PassThroughLoc.pastDoorwayDestination(object, player.getLocation())]);
     later(null, 2, restore);
     return true;
   }
@@ -413,11 +407,12 @@ module.exports = function registerErnestTheChickenQuest(api) {
       : openBackDoor(player, object);
   }
 
+  /** The front doors route to the tile in front of them; the backdoor is used from either side
+   *  as the player stands there, with no forced step north first (capture t159-163, item 5). */
   function routeManorDoor(event) {
-    const entrance = MANOR_ENTRANCE_DOORS.includes(event.objectId);
-    if (!entrance && event.objectId !== MANOR_EXIT_DOOR) return;
+    if (!MANOR_ENTRANCE_DOORS.includes(event.objectId)) return;
     const tile = event.object.getLocation();
-    const north = event.sourceLocation.y >= tile.getY() + (entrance ? 1 : 0);
+    const north = event.sourceLocation.y >= tile.getY() + 1;
     event.destination = { x: tile.getX(), y: tile.getY() + (north ? 1 : -1), z: tile.getZ() };
   }
 
@@ -588,9 +583,21 @@ module.exports = function registerErnestTheChickenQuest(api) {
   }
 
   /**
-   * The bookcases (capture tick 39): "You've found a secret door!" and coffin_open 54 as the two
-   * panels slide OUTWARD to 157 at (3097,3357) and (3097,3360), clearing the middle tiles; the
-   * player walks in; the panels are back two ticks later.
+   * The bookcases' passage is the middle column (3097,3358/3359); the panels slide outward to
+   * 3357/3360. Entering from the east walks to (3096, nearest middle row) and leaving to
+   * (3098, nearest middle row), stepping diagonally into the middle first so the route never
+   * crosses the panel tiles (bug report item 4).
+   */
+  function bookcasePath(here, targetX) {
+    const targetY = Math.abs(here.getY() - 3358) <= Math.abs(here.getY() - 3359) ? 3358 : 3359;
+    if (here.getX() === 3097) return [[targetX, targetY]];
+    return [[3097, targetY], [targetX, targetY]];
+  }
+
+  /**
+   * The bookcases (capture ticks 39-41): "You've found a secret door!" and coffin_open 54 as the
+   * two panels slide OUTWARD to 157 at (3097,3357) and (3097,3360), clearing the middle tiles;
+   * the player walks in; the panels are back two ticks later.
    */
   function searchBookcase(player, tile) {
     const here = player.getLocation();
@@ -598,7 +605,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
     playSound(player, SOUND_BOOKCASE_OPEN);
     const restore = PassThroughLoc.swapLocs(api.core, BOOKCASE_PANELS, BOOKCASE_OPEN_PANELS);
     const insideX = here.getX() < 3097 ? 3098 : 3096;
-    PassThroughLoc.walk(api, player, [{ walk: [[insideX, here.getY()]], tilesPerTick: 2 }]);
+    PassThroughLoc.walk(api, player, bookcasePath(here, insideX));
     later(null, 2, restore);
   }
 
@@ -648,6 +655,15 @@ module.exports = function registerErnestTheChickenQuest(api) {
 
   const puzzleDoorStep = (object) => WALL_STEPS.get(object?.getFace?.());
 
+  /** inactiveprisondoor_l: the gate's two-tick open form (capture t82, t92). */
+  const GATE_OPEN = locId("inactiveprisondoor_l") ?? 1553;
+
+  /**
+   * A basement prison gate (capture t76-t94): the click plays iron_door_open 71 delay 15; when
+   * the player steps onto the gate (a tick later) 1553 replaces it with the BUSY varbit; they
+   * walk off it on the next tick, BUSY clears, and the gate reverts two ticks after opening
+   * (t82 -> t84, t92 -> t94). The player walks through instead of being moved.
+   */
   function usePuzzleDoor(player, tile, object) {
     const index = DOOR_TILES.findIndex(([x, y]) => x === tile.x && y === tile.y);
     const states = getErnestPuzzleDoorStates(attr(player, LEVERS_ATTRIBUTE));
@@ -660,8 +676,17 @@ module.exports = function registerErnestTheChickenQuest(api) {
     const position = player.getLocation();
     const wallSide = (position.getX() - tile.x) * step.x + (position.getY() - tile.y) * step.y > 0;
     const direction = wallSide ? -1 : 1;
-    player.moveTo(new Location(tile.x + direction * step.x, tile.y + direction * step.y, tile.z ?? position.getZ()));
+    const gateZ = tile.z ?? position.getZ();
     player.getPacketSender().sendSoundEffect(PUZZLE_DOOR_SOUND, 1, 15);
+    PassThroughLoc.walk(api, player, [[tile.x + direction * step.x, tile.y + direction * step.y, gateZ]]);
+    later(null, 1, () => {
+      const restore = PassThroughLoc.swapLocs(api.core,
+        [[object.getId(), tile.x, tile.y, gateZ]],
+        [[GATE_OPEN, tile.x, tile.y, gateZ, 0, ((object.getFace?.() ?? 0) + 1) & 3]]);
+      player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+      later(null, 1, () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0));
+      later(null, 2, restore);
+    });
   }
 
   /**
@@ -708,14 +733,12 @@ module.exports = function registerErnestTheChickenQuest(api) {
       [[SECRET_ROOM_LEVER, 3096, 3357, 0]],
       [[SECRET_ROOM_LEVER_DOWN, 3096, 3357, 0, 4, 2]]);
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
-    later(null, 2, () => PassThroughLoc.walk(api, player, [{
-      walk: [[here.getX(), 3358]],
-    }]));
+    later(null, 2, () => PassThroughLoc.walk(api, player, [[here.getX(), 3358]]));
     later(null, 3, leverUp);
     later(null, 4, () => {
       playSound(player, SOUND_BOOKCASE_LEVER);
       const restore = PassThroughLoc.swapLocs(api.core, BOOKCASE_PANELS, BOOKCASE_OPEN_PANELS);
-      PassThroughLoc.walk(api, player, [{ walk: [[SECRET_ROOM_EXIT_X, 3358]], tilesPerTick: 2 }]);
+      PassThroughLoc.walk(api, player, [[SECRET_ROOM_EXIT_X, 3358]]);
       player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
       later(null, 2, restore);
     });

@@ -298,8 +298,6 @@ behind the `script-bots:control` custom event:
 | `remove` | log the bot out | `remove_bot` | `::sbot remove`, `removeall` |
 | `mind` | give the bot an LLM mind, or take it away | `bot_mind` | `::sbot mind` |
 | `removeall` | log every ScriptBots bot out | | `::sbot removeall` |
-| `services` | the services built on ScriptBots (Living World), on or off | `list_bot_services` | `::sbot services` |
-| `service` | a service on or off, its parameters, or ask it (`start`, `stop`, `status`, `params`, `command`) | `bot_service` | `::sbot living on population 500`, `::lw` |
 | `play`, `unplay`, `playing` | a script on any online player (you too), stop it, what runs now | | `::sbots` (Me, Scripts) |
 | `plans` | the deployment plans, each with what it has deployed | `list_bot_plans` | `::sbot plans`, `::sbots` |
 | `plan-save`, `plan-delete` | add, replace or delete a plan | `bot_plan` | `::sbots` |
@@ -307,14 +305,13 @@ behind the `script-bots:control` custom event:
 
 The same actions drive the **ScriptBots window** (`::sbots`, or `::sbot` with nothing after it;
 `interface/Sbots.ScriptBots.js` with its layout in `interface/Layout.Sbots.ScriptBots.js`). It has
-five tabs, each a list on the left and the selected entry's settings on the right:
+four tabs, each a list on the left and the selected entry's settings on the right:
 
 | Tab | What it shows | What you can do |
 | --- | --- | --- |
-| Bots | every ScriptBots bot, and you while a script runs on you | change a bot's script or parameters live (a yes/no or choice flips on click, anything else is typed; Reset restores the default), Hold / Release, Log out, All out; Stop for your own script |
+| Bots | every ScriptBots bot (a director such as `living_world` with the job it plays now), and you while a script runs on you | change a bot's script or parameters live (a yes/no or choice flips on click, anything else is typed; Reset restores the default), Hold / Release, Log out, All out; Stop for your own script |
 | Scripts | every bot script with a draft of its parameters | edit the parameters, choose who runs it (new bots where you stand and how many, you, or another player by name), Deploy, Defaults |
-| Plans | every deployment plan and what it has deployed | Deploy (rows without a location go where you stand), Stop plan, Delete, Save bots (saves the bots and services in the game now as a plan) |
-| Services | the Living World and other services | edit the parameters, Turn on, Apply (live), Turn off |
+| Plans | every deployment plan and what it has deployed | Deploy (rows without a location go where you stand), Stop plan, Delete, Save bots (saves the bots in the game now as a plan) |
 | Me | Auto-skill, after the Living World bots' window: skills, then their jobs nearest first with how far and which way (or the level you still need) | tick a job, pick where (its spot or here) and the pace, Start runs the skilling script on you, Stop |
 
 Running a script on yourself or another real player goes through the `play`, `unplay` and `playing`
@@ -323,26 +320,24 @@ world-admin panel has a **Script bots** section for the same (`tools/worldadmin/
 and its page script), asking ScriptBots only through `script-bots:control`. The PlayerBots window
 (`::bots`) and the panel's **Bots** section stay with PlayerBots.
 
-**Services.** A service is a manager built on ScriptBots that decides which bots log in, where and
-on which script (`Services.ScriptBots.js`). It registers through the `script-bots:service` event
-with `start`, `stop`, `status`, an optional `tick` and an optional chat command; ScriptBots gives it
-its game tick (after the bots' turns) and registers its command for admins, so a service needs
-nothing of the core API. The Living World is one. A service has **parameters like a bot script**
-(the same types and checks): they are given when it starts (`::sbot living on population 500 near
-no`, a plan row, `bot_service` with `params`, the panels) and change while it runs (`op: "params"`,
-`::lw params maxLive 30`). A service has no world config of its own, and starts only when asked.
-
 **Deployment plans** (`Plans.ScriptBots.js`) are named sets of deployments that start and stop
 together, as PlayerBots' plans are for its routines: `{ id, name, description, rows }` with 1-12
 rows, each `{ script, count, params, location?, setup?, prefix? }` (bots on a script; without a
-location they log in where the plan is deployed) or `{ service, params }`. They come from defaults
+location they log in where the plan is deployed). They come from defaults
 (`living-world`, `varrock-oaks`, `wilderness-pvp`), from plugins (the `script-bots:plan` event,
 `{ plan }`), and from `data/saves/script-bots-plans.json`, which plan-save and plan-delete write
-(deleting a default or plugin plan hides it). A deployed plan remembers its bots and the services it turned
-on; plan-stop logs those bots out and turns those services off, except one another deployed plan
-also names (that plan then turns it off when it stops). A service already on when a plan is
-deployed is left as it is, parameters included, and the plan never turns it off. `ScriptBots:population` can name plans and services
-to start at startup: `["living-world", {"service":"living","params":{"population":500}}]`.
+(deleting a default or plugin plan hides it). A deployed plan remembers its bots; plan-stop logs
+those out. `ScriptBots:population` can name plans and bot groups to start at startup:
+`["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}]`.
+
+**Director scripts.** A script with `next` in place of `tasks`, `run` or `tick` plays other scripts
+in turn: `next({ username, params, state, previous, nowMs })` returns `{ script, params, forMs?, label? }`
+and the host runs that as the bot's action until its time is up or it ends, then asks again
+(`previous` says what it played and for how long). The bot keeps the director as its script, so the
+window, the MCP and plans see one bot on it, with what it plays now (`describe().playing`). A
+director can also choose who logs in (`accounts({ count, params, at })`: a name, account setup and
+place per bot), act each turn (`turn`) and keep what a bot has before it logs out (`leave`). Outside
+a host (a script played on a player) a director's picks run one after another in the SDK's runtime.
 
 A bot's turn, each game tick (`Host.ScriptBots.js`): its walking (a pending move, a ditch crossed
 with the Cross click), its support (eating when hit, boosts, retreat: the PvP engine's), then its
@@ -581,40 +576,33 @@ the PvP bots.
 
 ## Living World
 
-`plugins/scriptbots/living/` is the Living World on ScriptBots: a population that keeps playing
-whether or not anyone watches, written anew on the SDK alone (it shares no code with the Living
-World package it follows; `tests/living-world.test.cjs` holds it to the SDK).
+`plugins/scriptbots/living/` is the Living World as ScriptBots bots: the **`living_world`** bot
+script, a director (above). Each bot is one account of the Living World roster and plays it; deploy
+one, ten or sixty like any other script (`::sbots` Scripts tab, `::sbot living_world 10`, the MCP's
+`deploy_bots`, the panel, or the `living-world` plan for sixty at once) and stop them the same ways.
+There is no Living World service, command or window of its own. It is written on the SDK alone (it
+shares no code with the Living World package it follows; `tests/living-world.test.cjs` holds it to
+the SDK and to being a plain script).
 
+- **Parameters**: `persona` (any, skiller, fighter, pker, quester, tryhard, casual), `account` (one
+  account by name; a new one is made if there is none) and `where` (`its job`: each logs in where
+  its job is; `here`: where it is deployed).
 - **Roster** (`Roster.LivingWorld.js`, saved in `data/saves/living-world.json`): accounts with a
-  personality (skiller, fighter, PKer, quester, tryhard, casual), a build (main, skiller, pures,
-  with their caps), levels, a bank, quests and a record.
-- **On paper** (`World.LivingWorld.js`): each game tick a few milliseconds play the minutes since
-  each account's last turn. Jobs, in the order it picks them: a PK trip, the next quest of the
-  guide whose requirements it meets, a boss trip or Slayer task, a minigame, else skilling or
-  combat from 448 methods (`data/world-methods.json`: XP and ticks an action, inputs, tools,
-  products). Skilling is weighed by personality, build, its next quest's requirements and its
-  lowest levels; an account short of coins works its best earner, buys tools and half an hour of
-  inputs from its coins, sells what it has no use for; an ironman makes its own inputs.
-- **Places** (`Places.LivingWorld.js`): where a job is, and how it is played live: a skilling
-  routine on the `skilling` script (`data/live-jobs.json`), a PK trip on `pvp_fighter` at the
-  Edgeville ditch, quests, Slayer, bank skills and idling on the `roam` script. Boss trips and
-  minigames are played on paper only.
-- **Near mode** (`Near.LivingWorld.js`): an account whose job's place is within 40 tiles of a
-  player logs in there through `script-bots:control`, its levels, bank and quests written on as
-  its account setup, and plays the job live (at most 60 at once, 4 a scan, 5 at a place, 15 at a
-  bank). 45 seconds after the last player went out of sight it logs out; its levels and bank are
-  read back through `sdk.server` and it carries on on paper.
-- **Chat** (`Chat.LivingWorld.js`): now and then a line about its job or place, its level-ups and
-  a "gz" from those around (`data/phrases.json`), typed as public chat.
-
-It is a ScriptBots service and uses nothing of the core API: its tick and its `::lw` command come
-from ScriptBots. Turn it on and off with `::lw on|off`, `::sbot living on|off`, the ScriptBots
-window's Services tab, the panel's Script bots section or the MCP's `bot_service`.
-`::lw` shows the world, `::lw who <name>` an account, `::lw live`, `::lw feed`.
-Its parameters: `population` (accounts, 300), `near` (near mode, yes), `maxLive` (60), `radius`
-(40 tiles) and `membersLevel` (total level for members' content, 300); `::lw on population 500`,
-`::lw params near no`. It has no world config: to start it at startup, put the `living-world` plan
-(or `{"service":"living","params":{...}}`) in `ScriptBots:population`.
+  personality, a build (main, skiller, pures, with their caps), levels, a bank, quests and a record.
+  It grows as more accounts are asked for than it has free.
+- **Jobs** (`World.LivingWorld.js`): the account picks its jobs as its persona would: a PK trip, the
+  next quest whose requirements it meets, Slayer, else skilling or combat from 448 methods
+  (`data/world-methods.json`), weighed by personality, build, its next quest and its lowest levels.
+  Boss trips and minigames are paper-only, so a bot in the game passes them over.
+- **Places** (`Places.LivingWorld.js`): where a job is and the script it is played on: a skilling
+  routine on `skilling` (`data/live-jobs.json`), a PK trip on `pvp_fighter` at the Edgeville ditch,
+  quests, Slayer, bank skills and idling on `roam`. Each job plays for its minutes (at most 30), then
+  the next.
+- **Its account** goes with it: it logs in with its levels, bank and quests as its account setup;
+  when it leaves (logged out, removed, given another script) its levels and bank are read back
+  through `sdk.server`, and the next time it logs in it first plays the time it was away on paper.
+- **Chat** (`Chat.LivingWorld.js`): now and then a line about its job, its level-ups and a "gz" from
+  those around (`data/phrases.json`), typed as public chat.
 
 Not carried over: Group Ironman teams, gambling hosts, Grand Exchange traders, Sailing, Zezima,
 achievement diaries, the PvP worlds on paper, Auto-skill and Auto-bossing's live play beyond the

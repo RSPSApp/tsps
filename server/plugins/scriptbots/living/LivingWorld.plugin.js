@@ -1,62 +1,62 @@
 "use strict";
 
-// The Living World on ScriptBots: a population of accounts that keeps playing whether or not anyone
-// watches. On paper (World.LivingWorld) every account works its jobs, skilling, quests, bosses,
-// Slayer, minigames, PK trips, and grows its levels and its bank; near players (Near.LivingWorld)
-// accounts log in as ScriptBots bots and play the same job live through bot scripts, then log out
-// and carry on on paper with what they earned.
+// The Living World as ScriptBots bots: the `living_world` bot script. Each bot is one account of the
+// Living World's roster (data/saves/living-world.json): a name, a persona (skiller, fighter, PKer,
+// quester, tryhard, casual), a build with level caps, its levels, its bank, its quests and record.
+// It logs in with that account and plays it: it picks a job the way its persona would (World.pickJob)
+// and plays it live on the job's script, skilling on a routine, pvp_fighter at the Edgeville ditch or
+// roam by a bank, a quest's place or a Slayer master, then picks the next. When it leaves the game
+// what it gained (levels, bank) is written back to its account, and the next time it logs in it first
+// plays the time it was away on paper (World.catchUp), so an account keeps growing between visits.
 //
-// It is built on the player SDK alone: it reads the game through sdk.server and sdk.data, and its
-// bots are deployed, steered and removed through ScriptBots' control surface (script-bots:control).
-// It is a ScriptBots service (Services.ScriptBots): ScriptBots gives it its game tick and its chat
-// command, and turns it on and off for ::sbot, the agent MCP and the panels. It uses nothing of the
-// core API.
+// It is an ordinary bot script, a director (Script.PlayerSdk): deploy one, ten or sixty from ::sbots,
+// ::sbot living_world 10, the agent MCP, the panel or a plan (the `living-world` plan logs sixty in),
+// and stop them the same ways. There is no Living World service, command or window of its own.
 //
-//   ::lw  (or ::sbot living ...)
-//   ::lw                 the world at a glance
-//   ::lw who <name>      one account: levels, job, bank worth, record
-//   ::lw live            who is in the game now
-//   ::lw feed            what happened lately
-//   ::lw on [population 500 near no ...]   start it, with its parameters
-//   ::lw params maxLive 30                  change parameters while it runs
-//   ::lw off             stop it (logs every live account out)
+//   persona   any, or only accounts with this persona
+//   account   one account by name (a new one is made if the roster has none by that name)
+//   where     "its job": each logs in where its job is; "here": all log in where they are deployed
 //
-// It starts when asked (::lw on, ::sbot living on, a deployment plan, the agent MCP or the panels),
-// never by itself: a plan with a { service: "living", params } row starts it at startup.
+// It reads the game through the player SDK's server view alone and uses nothing of the core API.
 
 const path = require("node:path");
 const D = require("./Data.LivingWorld");
 const Roster = require("./Roster.LivingWorld");
-const { createWorld } = require("./World.LivingWorld");
+const World = require("./World.LivingWorld");
 const { place } = require("./Places.LivingWorld");
-const { createNear } = require("./Near.LivingWorld");
 const { createChat } = require("./Chat.LivingWorld");
+const { worldServer } = require("../../sdk/Server.PlayerSdk");
 
-// Its parameters, like a bot script's: given when it starts (::sbot living on population 500, a
-// deployment plan, the panels) and changeable while it runs. It has no world config of its own.
-const PARAMS = Object.freeze({
-  population: { type: "number", label: "Accounts", default: 300, min: 0, max: 20000, help: "How many accounts it plays. The roster only grows: lowering this keeps the accounts it has." },
-  near: { type: "boolean", label: "Near mode", default: true, help: "Accounts log in where players are and play their jobs live." },
-  maxLive: { type: "number", label: "Most accounts in the game at once", default: 60, min: 0, max: 500 },
-  radius: { type: "number", label: "Near-mode distance (tiles)", default: 40, min: 8, max: 104 },
-  membersLevel: { type: "number", label: "Total level for members' content", default: 300, min: 32, max: 2277 },
-});
-const DEFAULTS = Object.freeze(Object.fromEntries(Object.entries(PARAMS).map(([key, spec]) => [key, spec.default])));
-
+const PERSONAS = Object.keys(Roster.PERSONAS);
+const MAX_JOB_MS = 30 * 60_000;
+const CHAT_EVERY_MS = 6_000;
 const SAVE_EVERY_MS = 5 * 60_000;
-const SCAN_EVERY_TICKS = 5;
-const CHAT_EVERY_TICKS = 10;
+const JITTER = 3;
 
-const state = { api: null, roster: null, world: null, near: null, chat: null, running: false, file: null, savedAt: 0, ticks: 0, params: { ...DEFAULTS } };
-const log = (event, extra) => state.api?.log?.(event, extra);
+const state = {
+  file: null, roster: null, world: null, chat: null,
+  /** name (lower case) → { profile, since } for every account in the game now */
+  live: new Map(),
+  chatAt: 0, savedAt: 0,
+};
 
-/** ScriptBots' control surface: { action, ... } in, result out (Control.ScriptBots). */
-function control(action, args = {}) {
-  const event = { action, ...args };
-  state.api.emitCustomEvent("script-bots:control", event);
-  if (event.error) throw new Error(event.error);
-  if (event.result === undefined) throw new Error("The ScriptBots plugin is not loaded");
-  return event.result;
+function roster() {
+  state.file ??= path.join(process.cwd(), "data", "saves", "living-world.json");
+  state.roster ??= Roster.load(state.file, 0);
+  return state.roster;
+}
+
+function world() {
+  state.world ??= createWorldOver(roster());
+  return state.world;
+}
+
+const createWorldOver = (list) => World.createWorld({ roster: list, place, isLive: (profile) => isLive(profile) });
+const isLive = (profile) => state.live.has(profile.name.toLowerCase());
+
+function chat() {
+  state.chat ??= createChat({ near: { live: state.live } });
+  return state.chat;
 }
 
 function saveRoster(force = false) {
@@ -70,142 +70,165 @@ function saveRoster(force = false) {
   }
 }
 
-/** New parameter values; a running world takes them at once (the roster grows to a larger population). */
-function configure(params = {}) {
-  state.params = { ...state.params, ...params };
-  if (state.world) state.world.settings.membersTotalLevel = state.params.membersLevel;
-  if (state.near) Object.assign(state.near.options, { maxLive: state.params.maxLive, radius: state.params.radius });
-  if (state.roster && state.roster.bots.length < state.params.population) Roster.grow(state.roster, state.params.population);
-  if (state.near && !state.params.near) state.near.leaveAll();
-}
+const byName = (name) => roster().bots.find((profile) => profile.name.toLowerCase() === String(name).toLowerCase()) ?? null;
 
-function start(params = {}) {
-  if (state.running) return;
-  state.params = { ...state.params, ...params };
-  state.file ??= path.join(process.cwd(), "data", "saves", "living-world.json");
-  state.roster ??= Roster.load(state.file, Math.max(0, Math.floor(Number(state.params.population) || 0)));
-  // The world skips accounts near mode has in the game; near mode plays the world's catch-up
-  // before an account logs in.
-  state.world ??= createWorld({
-    roster: state.roster, place, log, isLive: (profile) => state.near?.isLive(profile) === true,
-    settings: { membersTotalLevel: state.params.membersLevel },
-  });
-  state.near ??= createNear({
-    world: state.world, control, log,
-    settings: { maxLive: state.params.maxLive, radius: state.params.radius },
-  });
-  state.chat ??= createChat({ near: state.near, log });
-  configure();
-  state.running = true;
-}
-
-function stop() {
-  if (!state.running) return;
-  state.near?.leaveAll();
-  saveRoster(true);
-  state.running = false;
-}
-
-function tick() {
-  if (!state.running) return;
-  const nowMs = Date.now();
-  state.ticks++;
-  state.world.step(nowMs);
-  if (state.params.near && state.ticks % SCAN_EVERY_TICKS === 0) {
-    try {
-      const before = state.near.live.size;
-      state.near.scan(nowMs);
-      if (state.near.live.size > before) for (const entry of state.near.live.values()) if (entry.since === nowMs) state.chat.greet(entry.profile);
-    } catch (error) {
-      log("living_near_scan_failed", { error: error.message });
-    }
+/** A new account, of `persona` when one is asked for, named `name` when given. */
+function newAccount({ persona = "any", name = null } = {}) {
+  const list = roster();
+  const taken = new Set(list.bots.map((profile) => profile.name.toLowerCase()));
+  const profile = Roster.newProfile(taken);
+  if (persona !== "any") {
+    profile.persona = persona;
+    if (persona === "skiller") profile.build = "skiller";
   }
-  if (state.ticks % CHAT_EVERY_TICKS === 0) state.chat.tick();
+  if (name) profile.name = String(name).slice(0, 12);
+  list.bots.push(profile);
+  return profile;
+}
+
+/** The account a profile logs in with: levels, the bank (replacing what a save had), its run energy. */
+function setupOf(profile) {
+  const skills = Object.fromEntries(D.SKILLS.map((skill) => [skill, { xp: Math.floor(Number(profile.xp[skill]) || 0) }]));
+  const bank = Object.entries(profile.items).map(([id, amount]) => ({ item: Number(id), amount })).filter((entry) => entry.amount > 0).slice(0, 400);
+  return { skills, bank, quests: Object.fromEntries(profile.quests.map((key) => [key, "complete"])), runEnergy: 100, replace: ["bank", "inventory"] };
+}
+
+/** Its next job it can play in the game. Jobs only played on paper (bosses, minigames) are passed over. */
+function nextLiveJob(profile, nowMs) {
+  const w = world();
+  for (let tries = 0; tries < 10; tries++) {
+    if (!profile.doing || profile.doing.left <= 0.01) {
+      if (profile.doing) World.finish(profile, nowMs, w);
+      profile.doing = World.pickJob(profile, nowMs, w);
+    }
+    place(profile);
+    if (profile.doing.live) return profile.doing;
+    World.finish(profile, nowMs, w);
+  }
+  profile.doing = { kind: "idle", key: "bank", label: "Standing at a bank", left: 5, startedAt: nowMs, xp: 0 };
+  place(profile);
+  return profile.doing.live ? profile.doing : null;
+}
+
+/** Who logs in: `count` accounts (or the one asked for), their setups and where they log in. */
+function accounts({ count, params, at, names, taken }) {
+  const nowMs = Date.now();
+  const wanted = [];
+  const named = params.account ? [params.account] : (names ?? []).filter(Boolean);
+  for (const name of named.slice(0, count)) {
+    if (taken(name)) throw new Error(`${name} is in the game already`);
+    wanted.push(byName(name) ?? newAccount({ persona: params.persona, name }));
+  }
+  if (!named.length) {
+    const free = roster().bots.filter((profile) => !isLive(profile) && !taken(profile.name)
+      && (params.persona === "any" || profile.persona === params.persona));
+    for (let i = free.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [free[i], free[j]] = [free[j], free[i]];
+    }
+    wanted.push(...free.slice(0, count));
+    while (wanted.length < count) wanted.push(newAccount({ persona: params.persona }));
+  }
+  const result = wanted.map((profile) => {
+    world().catchUp(profile, nowMs);
+    const job = nextLiveJob(profile, nowMs);
+    const jitter = (value) => value + Math.round((Math.random() * 2 - 1) * JITTER);
+    const there = params.where === "its job" && job?.at ? { x: jitter(job.at[0]), y: jitter(job.at[1]), z: job.at[2] ?? 0 } : at;
+    state.live.set(profile.name.toLowerCase(), { profile, since: nowMs, fresh: true });
+    return { name: profile.name, setup: setupOf(profile), at: there };
+  });
+  saveRoster(true);
+  return result;
+}
+
+/** The job to play now; the time played of the one before counts towards it. */
+function next({ username, previous, nowMs }) {
+  const key = String(username).toLowerCase();
+  let entry = state.live.get(key);
+  if (!entry) {
+    // A bot given living_world after it logged in (assign): it plays the account of its name.
+    const profile = byName(username) ?? newAccount({ name: username });
+    entry = { profile, since: nowMs };
+    state.live.set(key, entry);
+  }
+  const { profile } = entry;
+  if (entry.fresh) {
+    entry.fresh = false;
+    chat().greet(profile);
+  }
+  if (previous && profile.doing) profile.doing.left = Math.max(0, profile.doing.left - previous.playedMs / 60_000);
+  const job = nextLiveJob(profile, nowMs);
+  if (!job) return null;
+  world().note(profile, `is ${job.label.toLowerCase()}`);
+  return { script: job.live.script, params: job.live.params ?? {}, forMs: Math.min(MAX_JOB_MS, Math.max(60_000, job.left * 60_000)), label: job.label };
+}
+
+/** Its level-ups and lines, for all the accounts in the game (at most every few seconds). */
+function turn({ nowMs }) {
+  if (nowMs - state.chatAt < CHAT_EVERY_MS) return;
+  state.chatAt = nowMs;
+  try {
+    chat().tick();
+  } catch (error) {
+    // chat is decoration: never a bot's failure
+  }
   saveRoster();
 }
 
-// ---------------------------------------------------------------------------------------------
-// ::lw
-// ---------------------------------------------------------------------------------------------
-
-const coins = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}b` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}m` : n >= 1e3 ? `${Math.floor(n / 1e3)}k` : String(Math.floor(n)));
-const bankWorth = (profile) => Object.entries(profile.items).reduce((sum, [id, amount]) => sum + D.priceOf(Number(id)) * amount, 0);
-
-function summary() {
-  const bots = state.roster?.bots ?? [];
-  const kinds = {};
-  for (const profile of bots) kinds[profile.doing?.kind ?? "resting"] = (kinds[profile.doing?.kind ?? "resting"] ?? 0) + 1;
-  return {
-    running: state.running, accounts: bots.length, live: state.near?.live.size ?? 0,
-    doing: kinds, played: state.world?.stats.played ?? 0, peakStepMs: Math.round((state.world?.stats.peakMs ?? 0) * 10) / 10,
-  };
-}
-
-function describe(profile) {
-  const top = D.SKILLS.map((skill) => [skill, D.levelOf(profile.xp, skill)]).sort((a, b) => b[1] - a[1]).slice(0, 4)
-    .map(([skill, level]) => `${level} ${skill}`).join(", ");
-  return `${profile.name} (${profile.persona}, ${profile.build}${profile.mode === "ironman" ? ", ironman" : ""}): combat ${D.combatOf(profile.xp)}, total ${D.totalOf(profile.xp)} (${top}); `
-    + `${profile.doing?.label ?? "resting"}${state.near?.isLive(profile) ? " [in the game]" : ""}; bank ${coins(bankWorth(profile))}, ${profile.qp} qp, `
-    + `${profile.record.kills} kills/${profile.record.deaths} deaths`;
-}
-
-function summaryLine() {
-  const s = summary();
-  const doing = Object.entries(s.doing).map(([kind, n]) => `${n} ${kind}`).join(", ");
-  return `${s.accounts} accounts, ${s.live} in the game${doing ? `; ${doing}` : ""}`;
-}
-
-/** The words after ::lw (or ::sbot living): the lines to show. on, off and status ScriptBots answers. */
-function commandLines(words = []) {
-  const [sub = "", ...rest] = words;
-  switch (sub.toLowerCase()) {
-    case "":
-      return [`Living World ${state.running ? "on" : "off"}: ${summaryLine()}`];
-    case "who": {
-      const name = rest.join(" ").replace(/_/g, " ").toLowerCase();
-      const profile = state.roster?.bots.find((entry) => entry.name.toLowerCase() === name);
-      if (!profile) return [`No Living World account named ${name}`];
-      return [describe(profile), ...(profile.feed?.length ? [`Lately: ${profile.feed.slice(-3).join("; ")}`] : [])];
+/** What it has as it leaves (levels, bank) is its account's. */
+function leave({ username }) {
+  const key = String(username).toLowerCase();
+  const entry = state.live.get(key);
+  if (!entry) return;
+  state.live.delete(key);
+  const { profile } = entry;
+  const server = worldServer();
+  const handle = server.player(profile.name);
+  if (handle) {
+    for (const skill of D.SKILLS) {
+      const xp = server.experience(handle, skill);
+      if (xp > (Number(profile.xp[skill]) || 0)) profile.xp[skill] = Math.floor(xp);
     }
-    case "live": {
-      const live = [...(state.near?.live.values() ?? [])];
-      return [live.length ? `In the game: ${live.map((entry) => `${entry.profile.name} (${entry.job?.label ?? "?"})`).join(", ")}` : "No Living World account is in the game"];
-    }
-    case "feed": {
-      const lines = (state.world?.feed ?? []).slice(-6).map((line) => line.text);
-      return lines.length ? lines : ["Nothing has happened yet"];
-    }
-    default:
-      return ["::lw | who <name> | live | feed | on [name value ...] | off | status | params <name> <value> ..."];
+    // Its bank and what it carries are its bank (a PKer's kit was the fight's, not its own).
+    const items = {};
+    const add = (id, amount) => { if (id > 0 && amount > 0) items[id] = (items[id] ?? 0) + amount; };
+    for (const { id, amount } of server.bankItems(handle)) add(id, amount);
+    if (profile.doing?.kind !== "pk") for (const item of server.inventory(handle) ?? []) if (item) add(item.id, item.amount ?? 1);
+    if (profile.doing?.kind === "pk") items[D.COINS()] ??= Number(profile.items[D.COINS()]) || 0;
+    if (Object.keys(items).length) profile.items = items;
   }
+  profile.lastAt = Date.now();
+  world().note(profile, "logged out");
+  saveRoster(true);
 }
 
-/** The Living World as a ScriptBots service. */
-const service = {
-  id: "living",
-  name: "Living World",
-  description: "A population that keeps playing on paper and logs in as ScriptBots bots near players.",
-  params: PARAMS,
-  start,
-  stop,
-  configure,
-  status: () => ({ running: state.running, summary: state.roster ? summaryLine() : "not started yet", details: summary() }),
-  tick: () => tick(),
-  command: { name: "lw", help: "Living World: the background population and its accounts in the game", run: commandLines },
+const script = {
+  id: "living_world",
+  name: "Living World account",
+  description: "Plays one Living World account: logs in with its levels and bank and works its persona's jobs (skilling, PKing, questing, banking), keeping what it gains.",
+  params: {
+    persona: { type: "choice", label: "Persona", choices: ["any", ...PERSONAS], default: "any" },
+    account: { type: "string", label: "Account (empty: any free one)", default: "" },
+    where: { type: "choice", label: "Logs in", choices: ["its job", "here"], default: "its job" },
+  },
+  accounts,
+  next,
+  turn,
+  leave,
 };
+
+function registerScript(event) {
+  event.register(script);
+}
 
 module.exports = {
   name: "LivingWorld",
-  description: "A population that keeps playing on paper and logs in as ScriptBots bots near players, built on the player SDK alone.",
+  description: "Living World accounts as ScriptBots bots: the living_world bot script.",
   dependsOn: ["ScriptBots"],
   register(api) {
-    state.api = api;
-    const event = { service };
-    api.emitCustomEvent("script-bots:service", event);
-    if (!event.registered) console.warn(`[LivingWorld] not registered with ScriptBots: ${event.error ?? "ScriptBots is not loaded"}`);
+    api.onCustomEvent("sdk:collect-scripts", registerScript);
     api.onServerShutdown?.(() => saveRoster(true));
-    api.onCustomEvent("living-world:summary", (event) => { event.summary = summary(); });
   },
   // For tests and tools.
-  _state: state, start, stop, configure, tick, PARAMS, summary, describe, commandLines, service,
+  script, _state: state, setupOf, nextLiveJob, roster, world, saveRoster,
 };

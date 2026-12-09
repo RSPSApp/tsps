@@ -41,13 +41,23 @@ function checkParamSpec(name, spec) {
  * though it has not moved, gained or lost anything (in a fight, say), so the routine's stall check
  * leaves it running. `setup` is the account a deployed bot starts with (skills, items, bank, quests…), in the format of
  * plugins/bots/runtime/AccountSetup.PlayerBots.js; a deployment's own setup is applied after it.
+ *
+ * A director (`next` in place of tasks, run or tick) plays other scripts one after another:
+ * `next({ username, params, state, previous, nowMs })` returns `{ script, params, forMs?, label? }`,
+ * the script to play now and for how long (until it ends, when forMs is left out). A director can
+ * also say who logs in (`accounts({ count, params, at })` returns `[{ name, setup?, at? }]`, one per
+ * bot), act each turn (`turn({ username, nowMs })`) and keep what a bot has as it leaves
+ * (`leave({ username })`, before it logs out).
  */
 function defineBotScript(definition) {
-  const { id, name, description = "", params = {}, tasks, run, tick } = definition ?? {};
+  const { id, name, description = "", params = {}, tasks, run, tick, next } = definition ?? {};
   if (!SCRIPT_ID.test(id ?? "")) fail("Script ids are 1-48 lowercase letters, digits or _, starting with a letter");
   if (typeof name !== "string" || !name.trim() || name.length > 48) fail(`Script ${id} needs a name of 1-48 characters`);
-  const styles = [tasks, run, tick].filter((value) => value !== undefined);
-  if (styles.length !== 1) fail(`Script ${id} needs exactly one of tasks, run or tick`);
+  const styles = [tasks, run, tick, next].filter((value) => value !== undefined);
+  if (styles.length !== 1) fail(`Script ${id} needs exactly one of tasks, run, tick or next`);
+  for (const hook of ["next", "accounts", "turn", "leave"]) {
+    if (definition[hook] !== undefined && typeof definition[hook] !== "function") fail(`Script ${id}: ${hook} must be a function`);
+  }
   if (tasks !== undefined && (!Array.isArray(tasks) || !tasks.length
     || tasks.some((task) => typeof task?.run !== "function" || (task.when !== undefined && typeof task.when !== "function")))) {
     fail(`Script ${id}: tasks are { name, when(ctx), run(ctx) }`);
@@ -61,7 +71,7 @@ function defineBotScript(definition) {
   const schema = Object.freeze(Object.fromEntries(entries.map(([key, spec]) => [key, checkParamSpec(key, spec)])));
   const script = Object.freeze({
     ...definition, id, name: name.trim(), description, params: schema,
-    style: tasks ? "tasks" : run ? "run" : "tick",
+    style: tasks ? "tasks" : run ? "run" : next ? "director" : "tick",
     tasks: tasks ? Object.freeze(tasks.map((task, index) => Object.freeze({ name: task.name ?? `task ${index + 1}`, ...task }))) : undefined,
   });
   resolveParams(script, {}, { partial: true }); // the defaults must themselves be valid
@@ -155,23 +165,39 @@ function describeParams(script, overrides = {}) {
  * Run a script to its end with one sdk/bot pair. `lookup(id)` finds other scripts for
  * runScript. Resolves to the script's return value.
  */
-async function runScript(script, { sdk, bot, log, state, params = {}, lookup, depth = 0 }) {
+async function runScript(script, { sdk, bot, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null }) {
   if (depth > MAX_NESTING) fail(`Scripts nest more than ${MAX_NESTING} deep`);
   const resolved = resolveParams(script, params);
   const ctx = {
     sdk, bot, log, state, params: resolved, script: script.id,
-    runScript: (id, childParams = {}) => {
+    runScript: (id, childParams = {}, { forMs = Infinity } = {}) => {
       const child = lookup?.(id);
       if (!child) fail(`No script '${id}'`);
-      return runScript(child, { sdk, bot, log, state, params: childParams, lookup, depth: depth + 1 });
+      return runScript(child, { sdk, bot, log, state, params: childParams, lookup, depth: depth + 1, until: Math.min(until, Date.now() + forMs), username });
     },
   };
+  const over = () => Date.now() >= until;
   await script.onStart?.(ctx);
   try {
     if (script.style === "run") return await script.run(ctx);
+    if (script.style === "director") {
+      // Outside a ScriptBots host (a script on a player): the director's picks run here, in turn.
+      let previous = null;
+      while (!over()) {
+        await sdk.checkpoint();
+        const pick = await script.next({ username, params: resolved, state, previous, nowMs: Date.now() });
+        if (!pick?.script) return ctx.result;
+        if (pick.script === script.id) fail(`${script.id} cannot play itself`);
+        const startedAt = Date.now();
+        await ctx.runScript(pick.script, pick.params ?? {}, { forMs: pick.forMs ?? Infinity });
+        previous = { ...pick, playedMs: Date.now() - startedAt };
+      }
+      return ctx.result;
+    }
     if (script.style === "tick") {
       for (;;) {
         await sdk.checkpoint();
+        if (over()) return ctx.result;
         const result = await script.tick(ctx);
         if (result === "stop") return ctx.result;
         await sdk.waitForTicks(1);
@@ -179,6 +205,7 @@ async function runScript(script, { sdk, bot, log, state, params = {}, lookup, de
     }
     for (;;) {
       await sdk.checkpoint();
+      if (over()) return ctx.result;
       let ran = false;
       for (const task of script.tasks) {
         if (task.when && !await task.when(ctx)) continue;

@@ -7,7 +7,7 @@
 //
 // Bots log in when asked (::sbot, the agent MCP's bot tools through `script-bots:control`) and at
 // startup from the "ScriptBots:population" world config, which can name deployment plans
-// (Plans.ScriptBots) and services such as the Living World.
+// (Plans.ScriptBots), the Living World's among them.
 
 const Host = require("./Host.ScriptBots");
 const Control = require("./Control.ScriptBots");
@@ -17,8 +17,8 @@ const POPULATION_CONFIG = "ScriptBots:population";
 let pluginApi = null;
 
 /**
- * The startup population: a list of bot groups `{ script, count, params, at, setup }`, services
- * `{ service, params }` and deployment plans (`"plan-id"` or `{ plan: "plan-id" }`).
+ * The startup population: a list of bot groups `{ script, count, params, at, setup }` and
+ * deployment plans (`"plan-id"` or `{ plan: "plan-id" }`).
  */
 function deployPopulation() {
   const population = pluginApi.getPluginConfig?.(POPULATION_CONFIG, []) ?? [];
@@ -30,9 +30,9 @@ function deployPopulation() {
   for (const group of population) {
     try {
       const planId = typeof group === "string" ? group : group?.plan;
-      const event = planId ? { id: planId, source: "population" } : group?.service ? { id: group.service, op: "start", params: group.params } : null;
-      if (event) {
-        control(planId ? "plan-deploy" : "service", event);
+      if (planId) {
+        const event = { id: planId, source: "population" };
+        control("plan-deploy", event);
         if (event.error) throw new Error(event.error);
         continue;
       }
@@ -55,7 +55,7 @@ module.exports = {
   config: {
     [POPULATION_CONFIG]: {
       type: "json", label: "ScriptBots at startup", defaultText: "None",
-      help: "Started at startup: deployment plans by id, services and bot groups, e.g. [\"living-world\", {\"service\":\"living\",\"params\":{\"population\":500}}, {\"script\":\"skilling\",\"count\":5,\"params\":{\"routine\":\"oak_trees\"},\"at\":{\"x\":3164,\"y\":3416,\"z\":0}}].",
+      help: "Started at startup: deployment plans by id and bot groups, e.g. [\"living-world\", {\"script\":\"living_world\",\"count\":20,\"params\":{\"persona\":\"skiller\"},\"at\":{\"x\":3222,\"y\":3218,\"z\":0}}, {\"script\":\"skilling\",\"count\":5,\"params\":{\"routine\":\"oak_trees\"},\"at\":{\"x\":3164,\"y\":3416,\"z\":0}}].",
     },
     "ScriptBots:retreatTeleportChance": {
       type: "number", label: "PvP bot retreat teleport chance (%)", default: 50, integer: true, min: 0, max: 100,

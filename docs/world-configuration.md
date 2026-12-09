@@ -436,7 +436,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `ScriptBots:population` | json | *None* | **ScriptBots at startup.** Started at startup: deployment plans by id, services and bot groups, e.g. ["living-world", {"service":"living","params":{"population":500}}, {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
+| `ScriptBots:population` | json | *None* | **ScriptBots at startup.** Started at startup: deployment plans by id and bot groups, e.g. ["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}, {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
 | `ScriptBots:retreatTeleportChance` | number (integer, >= 0, <= 100) | `50` | **PvP bot retreat teleport chance (%).** Percentage chance, rolled once when a ScriptBots PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot. |
 
 #### Plugin area `skills` (`pluginConfig`)
@@ -1094,7 +1094,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Quests` | Quests | quests | yes | Registers every implemented quest from the quests folder, members and free-to-play, plus their shared widgets and ground items. |
 | `BankItemsScript` | BankItemsScript | scriptbots | yes | Bot script that banks a bot's items. |
 | `GatherScript` | GatherScript | scriptbots | yes | Bot script that gathers from objects or NPCs for any gathering skill. |
-| `LivingWorld` | LivingWorld | scriptbots | yes | A population that keeps playing on paper and logs in as ScriptBots bots near players, built on the player SDK alone. |
+| `LivingWorld` | LivingWorld | scriptbots | yes | Living World accounts as ScriptBots bots: the living_world bot script. |
 | `PvpFighterScript` | PvpFighterScript | scriptbots | yes | Bot script: the PvP bots' fighting, as a configurable script. |
 | `RoamScript` | RoamScript | scriptbots | yes | Bot script: hang around a place, walking about it now and then. |
 | `ScriptBots` | ScriptBots | scriptbots | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, Living World), acting only through client clicks. |

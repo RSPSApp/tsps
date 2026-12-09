@@ -25,7 +25,7 @@ function startScript({ username, script, params = {}, createSdk, kind = "script"
   const resolved = resolveParams(script, params);
   return Runner.start({
     username, createSdk: (options) => createSdk({ ...options, allowServer: true }), kind, name: script.id, params: resolved, origin, timeoutMs,
-    run: (sdk, bot, log, runParams, state) => runScript(script, { sdk, bot, log, state, params: runParams, lookup: getScript }),
+    run: (sdk, bot, log, runParams, state) => runScript(script, { sdk, bot, log, state, params: runParams, lookup: getScript, username }),
   });
 }
 

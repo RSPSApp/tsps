@@ -2,10 +2,7 @@
 
 // Deployment plans: named sets of ScriptBots deployments started and stopped together. A plan is
 //
-//   { id, name, description?, rows: [
-//       { script, count, params?, location?, setup?, prefix? },   // bots on a script
-//       { service, params? },                                    // a service (Living World) on
-//   ] }
+//   { id, name, description?, rows: [{ script, count, params?, location?, setup?, prefix? }] }
 //
 // with 1-12 rows. A script row without a location logs its bots in where the plan is deployed
 // (the admin's tile in game). Plans come from three places, later ones winning on the same id:
@@ -13,12 +10,7 @@
 // and the saved file (data/saves/script-bots-plans.json, written by plan-save and plan-delete;
 // it also lists the default and plugin plans an admin deleted).
 //
-// Deploying a plan remembers what it started: plan-stop logs those bots out and turns off the
-// services it turned on, unless another deployed plan still has that service among its rows (it
-// then passes to that plan, which turns it off when it stops). A service that was already on when
-// the plan was deployed is left as it is, its parameters too: the plan neither changes it nor
-// turns it off. A service an admin turns on or off by hand afterwards leaves the plan's care.
-// Everyone reaches plans through `script-bots:control`: plans, plan-save, plan-delete,
+// Deploying a plan remembers the bots it logged in: plan-stop logs those out. Everyone reaches plans through `script-bots:control`: plans, plan-save, plan-delete,
 // plan-deploy, plan-stop. The "ScriptBots:population" world config can name plans to
 // deploy at startup.
 
@@ -34,8 +26,8 @@ const DEFAULTS = Object.freeze([
   {
     id: "living-world",
     name: "Living World",
-    description: "The background population: accounts play on paper and log in near players.",
-    rows: [{ service: "living", params: {} }],
+    description: "Sixty Living World accounts, each logging in where its job is and playing its persona's jobs.",
+    rows: [{ script: "living_world", count: 60, params: { where: "its job" }, location: { x: 3222, y: 3218, z: 0 } }],
   },
   {
     id: "varrock-oaks",
@@ -56,7 +48,7 @@ const state = {
   saved: new Map(),
   removed: new Set(),
   plugin: new Map(),
-  /** plan id → { bots: [names], services: [ids], at } */
+  /** plan id → { bots: [names], at } */
   deployed: new Map(),
   loaded: false,
 };
@@ -72,7 +64,7 @@ function checkTile(tile, where) {
   return { x, y, z };
 }
 
-/** A plan checked and tidied: the scripts and services it names must exist (`known`). */
+/** A plan checked and tidied: the scripts it names must exist (`known`). */
 function normalize(given, known = {}) {
   if (!given || typeof given !== "object") fail("A plan is an object");
   const id = String(given.id ?? "").trim().toLowerCase();
@@ -86,13 +78,8 @@ function normalize(given, known = {}) {
       const where = `Plan ${id} row ${index + 1}`;
       const params = row?.params ?? {};
       if (typeof params !== "object" || Array.isArray(params)) fail(`${where}: params must be an object`);
-      if (row?.service) {
-        const service = String(row.service).toLowerCase();
-        if (known.services && !known.services.has(service)) fail(`${where}: no service '${service}'`);
-        return { service, params: { ...params } };
-      }
       const script = String(row?.script ?? "");
-      if (!script) fail(`${where}: name a script or a service`);
+      if (!script) fail(`${where}: name a script`);
       if (known.scripts && !known.scripts.has(script)) fail(`${where}: no script '${script}'`);
       const count = Number(row.count ?? 1);
       if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) fail(`${where}: count must be 1-${MAX_COUNT}`);
@@ -142,7 +129,7 @@ function list() {
   for (const id of state.removed) if (!state.saved.has(id)) all.delete(id);
   return [...all.values()].map((plan) => {
     const deployed = state.deployed.get(plan.id);
-    return { ...plan, deployed: deployed ? { bots: [...deployed.bots], services: [...deployed.services] } : null };
+    return { ...plan, deployed: deployed ? { bots: [...deployed.bots] } : null };
   });
 }
 
@@ -182,28 +169,16 @@ function registerPluginPlan(given) {
 }
 
 /**
- * Deploys a plan through `deploy(args)`, `startService(id, params)` and `serviceRunning(id)`.
- * Rows without a location use `location`. Bots and services a row could not start are reported,
- * not fatal. `services` are the ones this plan turned on; `uses` every service it names.
+ * Deploys a plan through `deploy(args)`. Rows without a location use `location`. A row that could
+ * not log its bots in is reported, not fatal.
  */
-function deploy(id, { location, deploy: deployBots, startService, serviceRunning = () => false, source = "plan" }) {
+function deploy(id, { location, deploy: deployBots, source = "plan" }) {
   const plan = get(id);
   if (state.deployed.has(plan.id)) fail(`Plan ${plan.name} is already deployed; stop it first`);
-  const record = { bots: [], services: [], uses: [], at: location ?? null };
+  const record = { bots: [], at: location ?? null };
   const problems = [];
-  const notes = [];
   for (const [index, row] of plan.rows.entries()) {
     try {
-      if (row.service) {
-        if (serviceRunning(row.service)) {
-          notes.push(`${row.service} was already on: left as it is`);
-        } else {
-          startService(row.service, row.params);
-          addOnce(record.services, row.service);
-        }
-        addOnce(record.uses, row.service); // only once the row worked: a failed row holds nothing
-        continue;
-      }
       const at = row.location ?? location;
       if (!at) fail(`row ${index + 1} has no location: deploy the plan from a place`);
       const { spawned } = deployBots({ script: row.script, count: row.count, params: row.params, location: at, setup: row.setup, prefix: row.prefix ?? "Bot", source: `${source}:${plan.id}` });
@@ -212,12 +187,12 @@ function deploy(id, { location, deploy: deployBots, startService, serviceRunning
       problems.push(`row ${index + 1}: ${error.message}`);
     }
   }
-  if (record.bots.length || record.uses.length) state.deployed.set(plan.id, record);
-  return { plan: plan.id, name: plan.name, bots: record.bots, services: record.services, notes, problems };
+  if (record.bots.length) state.deployed.set(plan.id, record);
+  return { plan: plan.id, name: plan.name, bots: record.bots, problems };
 }
 
-/** Stops a deployed plan: its bots log out (`removeBot(name)`), its services go off. */
-function stop(id, { removeBot, stopService }) {
+/** Stops a deployed plan: its bots log out (`removeBot(name)`). */
+function stop(id, { removeBot }) {
   const key = String(id ?? "").toLowerCase();
   const record = state.deployed.get(key);
   if (!record) fail(`Plan '${id}' is not deployed`);
@@ -231,31 +206,7 @@ function stop(id, { removeBot, stopService }) {
       // logged out already
     }
   }
-  const stopped = [];
-  const kept = [];
-  for (const service of record.services) {
-    const heir = [...state.deployed.values()].find((other) => other.uses.includes(service));
-    if (heir) {
-      addOnce(heir.services, service); // still in use: the other plan turns it off when it stops
-      kept.push(service);
-      continue;
-    }
-    try {
-      stopService(service);
-      stopped.push(service);
-    } catch {
-      // gone already
-    }
-  }
-  return { plan: key, removed, services: stopped, kept };
-}
-
-/**
- * An admin turned a service on or off by hand: it is theirs now, and no plan turns it off when the
- * plan stops (a plan that names it still counts it among the services it uses).
- */
-function releaseService(id) {
-  for (const record of state.deployed.values()) record.services = record.services.filter((service) => service !== id);
+  return { plan: key, removed };
 }
 
 /** A bot logged out some other way: it is no longer part of its plan. */
@@ -263,10 +214,6 @@ function forget(name) {
   const lower = String(name).toLowerCase();
   for (const record of state.deployed.values()) record.bots = record.bots.filter((bot) => bot.toLowerCase() !== lower);
 }
-
-const addOnce = (list, value) => {
-  if (!list.includes(value)) list.push(value);
-};
 
 function reset() {
   state.saved.clear();
@@ -276,4 +223,4 @@ function reset() {
   state.loaded = false;
 }
 
-module.exports = { DEFAULTS, MAX_ROWS, list, get, save, remove, deploy, stop, forget, releaseService, registerPluginPlan, normalize, reset, _state: state };
+module.exports = { DEFAULTS, MAX_ROWS, list, get, save, remove, deploy, stop, forget, registerPluginPlan, normalize, reset, _state: state };

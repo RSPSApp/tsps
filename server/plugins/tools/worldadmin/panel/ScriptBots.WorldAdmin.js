@@ -1,6 +1,6 @@
 "use strict";
-// The Script bots section: the bots of the ScriptBots framework (plugins/scriptbots) and its
-// services (Living World). Everything goes through /api/script-bots, which asks ScriptBots'
+// The Script bots section: the bots of the ScriptBots framework (plugins/scriptbots), Living
+// World accounts among them (the living_world script). Everything goes through /api/script-bots, which asks ScriptBots'
 // control surface; the PlayerBots section (Bots) is separate and unchanged. Text from the API is
 // only ever set as textContent.
 window.LocalScriptBots = {
@@ -25,21 +25,6 @@ window.LocalScriptBots = {
         busy = false;
         await refresh();
       }
-    }
-
-    function services() {
-      const list = data.services || [];
-      if (!list.length) return el("p", { className: "host-player-empty", text: "No services are registered (enable the LivingWorld plugin for the Living World)." });
-      return el("div", { className: "script-bots-services" }, list.map(service => el("section", { className: "script-bots-service" }, [
-        el("h3", { text: service.name + (service.running ? " · on" : " · off") }),
-        el("p", { text: service.summary || service.description || "" }),
-        el("div", { className: "script-bots-actions" }, [
-          el("button", { type: "button", className: service.running ? "" : "primary", disabled: !online,
-            text: service.running ? "Turn off" : "Turn on",
-            onclick: () => call("service", { id: service.id, op: service.running ? "stop" : "start" },
-              result => result.name + (result.running ? " is on" : " is off")) }),
-        ]),
-      ])));
     }
 
     function deployForm() {
@@ -81,7 +66,7 @@ window.LocalScriptBots = {
       const head = ["Bot", "Script", "State", "Where", "Via", ""].map(text => el("th", { scope: "col", text }));
       const rows = bots.map(bot => el("tr", null, [
         el("td", { text: bot.name }),
-        el("td", { text: bot.script.id + (bot.script.params && Object.keys(bot.script.params).length ? " " + JSON.stringify(bot.script.params) : "") }),
+        el("td", { text: bot.script.id + (bot.playing ? " · " + bot.playing.label : "") + (bot.script.params && Object.keys(bot.script.params).length ? " " + JSON.stringify(bot.script.params) : "") }),
         el("td", { text: bot.state + (bot.lastError ? " · " + bot.lastError : "") }),
         el("td", { className: "host-player-num", text: bot.at.x + ", " + bot.at.y + ", " + bot.at.z }),
         el("td", { text: bot.deployedVia || "" }),
@@ -107,7 +92,6 @@ window.LocalScriptBots = {
       const bots = data.bots || [];
       container.replaceChildren(el("div", { className: "script-bots" }, [
         el("p", { className: "script-bots-note", text: "Bots of the ScriptBots framework: each runs one bot script and plays only through client clicks. The Bots section is the PlayerBots framework." }),
-        el("h2", { text: "Services" }), services(),
         el("h2", { text: "Deploy" }), deployForm(),
         el("div", { className: "script-bots-heading" }, [
           el("h2", { text: "Logged in (" + bots.length + ")" }),

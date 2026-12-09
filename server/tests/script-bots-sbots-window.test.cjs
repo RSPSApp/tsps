@@ -82,8 +82,6 @@ function fakePlayer(name = "Admin") {
 function fakeControl() {
   const calls = [];
   const bots = [{ username: "sb1", name: "Sb1", at: { x: 3201, y: 3211, z: 0 }, script: { id: "roam", params: { radius: 6, run: false } }, state: "running its script", takeover: null }];
-  const services = [{ id: "living", name: "Living World", running: false, summary: "off", values: { population: 300, near: true },
-    params: [{ key: "population", type: "number", default: 300, min: 0, max: 20000 }, { key: "near", type: "boolean", default: true }] }];
   const plans = [{ id: "oaks", name: "Varrock oaks", description: "", source: "default", rows: [{ script: "skilling", count: 4 }], deployed: null }];
   let mine = null;
   const control = (action, args = {}) => {
@@ -92,7 +90,6 @@ function fakeControl() {
       case "list": return bots;
       case "scripts": return [{ id: "roam", name: "Roam", description: "Walks around", params: { radius: { type: "number", default: 6, min: 1, max: 30 }, run: { type: "boolean", default: false } } },
         { id: "skilling", name: "Skilling", description: "", params: {} }];
-      case "services": return services;
       case "plans": return plans;
       case "playing": return { username: args.username, bot: false, run: mine };
       case "params": Object.assign(bots[0].script.params, args.params); return bots[0];
@@ -103,15 +100,14 @@ function fakeControl() {
       case "release": bots[0].takeover = null; return bots[0];
       case "remove": return {};
       case "removeall": return { removed: ["sb1"] };
-      case "service": services[0].running = args.op !== "stop"; if (args.params) Object.assign(services[0].values, args.params); return services[0];
-      case "plan-deploy": plans[0].deployed = { bots: ["a", "b"], services: [] }; return { bots: ["a", "b"], services: [], problems: [] };
+      case "plan-deploy": plans[0].deployed = { bots: ["a", "b"] }; return { bots: ["a", "b"], problems: [] };
       case "plan-stop": plans[0].deployed = null; return { removed: ["a", "b"] };
       case "plan-save": plans.push({ ...args.plan, source: "saved", deployed: null }); return args.plan;
       case "plan-delete": return {};
       default: throw new Error(`unexpected ${action}`);
     }
   };
-  return { control, calls, bots, services, plans };
+  return { control, calls, bots, plans };
 }
 
 const ctxOf = (control) => ({
@@ -195,8 +191,8 @@ test("Scripts tab: draft parameters, then deploy new bots here, on yourself or o
   assert.ok(calls.some(([action, args]) => action === "unplay" && args.username === "Admin"));
 });
 
-test("Plans and Services tabs: deploy and stop a plan, save the bots as a plan, a service on with parameters", () => {
-  const { control, calls, services, plans } = fakeControl();
+test("Plans tab: deploy and stop a plan, save the bots as a plan", () => {
+  const { control, calls, plans } = fakeControl();
   const ui = makeHandlers(ctxOf(control));
   const player = fakePlayer();
   ui.open(player, L.TAB.PLANS);
@@ -212,16 +208,6 @@ test("Plans and Services tabs: deploy and stop a plan, save the bots as a plan, 
   const saved = calls.find(([action]) => action === "plan-save")[1].plan;
   assert.equal(saved.id, "my-roamers");
   assert.deepEqual(saved.rows[0], { script: "roam", count: 1, params: { radius: 6, run: false }, location: { x: 3201, y: 3211, z: 0 } });
-
-  ui.clickTab({ player, ...click(K.TAB_LABEL[L.TAB.SERVICES]) });
-  ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
-  ui.clickField({ player, ...click(K.FIELD_BAND[0]) });
-  player.input.execute("800");
-  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.SERVICES][0][0]) });
-  assert.equal(services[0].running, true);
-  assert.equal(services[0].values.population, 800);
-  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.SERVICES][1][0]) });
-  assert.equal(services[0].running, false);
 });
 
 test("Me tab (Auto-skill): jobs by skill with levels, tick one, start skilling on yourself, stop", () => {

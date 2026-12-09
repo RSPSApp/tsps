@@ -535,7 +535,7 @@ function createWorld({ roster, settings = {}, place = () => {}, isLive = () => f
         log("living_place_failed", { bot: profile.name, error: error.message });
       }
     },
-    /** A line on the world's feed and the profile's own (::lw feed, ::lw who). */
+    /** A line on the world's feed and the profile's own. */
     note(profile, text, loud = false) {
       const line = `${profile.name} ${text}`;
       feed.push({ at: Date.now(), text: line, loud });

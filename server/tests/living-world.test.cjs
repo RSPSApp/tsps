@@ -167,67 +167,80 @@ test("every routine the Living World plays live is a ScriptBots skilling routine
   for (const [product, entry] of Object.entries(D.file("live-jobs.json").routines)) assert.ok(routines.has(entry.routine), product);
 });
 
-test("the Living World uses nothing of the core API: it is a ScriptBots service", () => {
+test("the Living World uses nothing of the core API: it is a bot script", () => {
   for (const file of fs.readdirSync(LIVING).filter((name) => name.endsWith(".js"))) {
     const code = fs.readFileSync(path.join(LIVING, file), "utf8").replace(/\/\/.*$/gm, "");
     assert.doesNotMatch(code, /\bapi\.core\b|\.core\./, `${file} reaches the core API`);
+    assert.doesNotMatch(code, /registerCommand|script-bots:service/, `${file} has its own command or service`);
   }
 });
 
-test("as a service: registered with ScriptBots, turned on, ticked, asked and turned off through script-bots:control", () => {
-  const Services = require("../plugins/scriptbots/Services.ScriptBots");
-  const Control = require("../plugins/scriptbots/Control.ScriptBots");
+test("living_world: a director script that logs accounts in, plays their jobs and keeps what they gain", () => {
+  const { defineBotScript } = require("../plugins/sdk/Script.PlayerSdk");
   const LivingWorld = require("../plugins/scriptbots/living/LivingWorld.plugin");
+  const registered = [];
   const listeners = new Map();
-  const commands = new Map();
-  const deploys = [];
-  const api = {
-    core: { PlayerRights: { ADMINISTRATOR: "admin" } },
-    onCustomEvent: (name, fn) => listeners.set(name, [...(listeners.get(name) ?? []), fn]),
-    emitCustomEvent: (name, event) => {
-      if (name === "script-bots:control" && event.action === "deploy") {
-        deploys.push(event);
-        event.result = { ok: true, spawned: event.names };
-        return;
-      }
-      for (const fn of listeners.get(name) ?? []) fn(event);
-    },
-    registerCommand: (name, fn, rights) => commands.set(name, { fn, rights }),
-    onServerStartup() {}, onServerShutdown() {}, onPlayerLogout() {},
-    getPluginConfig: (key, fallback) => fallback,
-    log() {},
-  };
-  Services._services.clear();
-  Control.registerControl(api);
+  LivingWorld.register({ onCustomEvent: (name, fn) => listeners.set(name, fn), onServerShutdown() {} });
+  listeners.get("sdk:collect-scripts")({ register: (script) => registered.push(defineBotScript(script)) });
+  const [script] = registered;
+  assert.equal(script.id, "living_world");
+  assert.equal(script.style, "director");
+  assert.deepEqual(Object.keys(script.params), ["persona", "account", "where"]);
+
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "living-")), "living-world.json");
-  LivingWorld._state.file = file;
-  LivingWorld.register({ ...api, onCustomEvent: api.onCustomEvent });
-  const control = (action, args = {}) => {
-    const event = { action, ...args };
-    api.emitCustomEvent("script-bots:control", event);
-    if (event.error) throw new Error(event.error);
-    return event.result;
-  };
-  assert.equal(commands.get("lw")?.rights, "admin", "ScriptBots registers ::lw for admins");
-  assert.deepEqual(control("services").map((service) => [service.id, service.running]), [["living", false]]);
-  const started = control("service", { id: "living", op: "start", params: { population: 20 } });
-  assert.equal(started.running, true);
-  assert.equal(started.values.population, 20, "it starts with the parameters given, like a bot script");
-  assert.deepEqual(started.params.map((param) => param.key), ["population", "near", "maxLive", "radius", "membersLevel"]);
-  assert.throws(() => control("service", { id: "living", op: "params", params: { maxLive: 9999 } }), /at most 500/);
-  assert.equal(control("service", { id: "living", op: "params", words: ["maxLive", "7"] }).values.maxLive, 7);
-  assert.equal(LivingWorld._state.near.options.maxLive, 7, "a running world takes new parameters at once");
-  assert.equal(LivingWorld.config, undefined, "Living World has no world config");
-  Services.tick(Date.now());
-  assert.ok(LivingWorld._state.ticks >= 1, "ScriptBots' tick reaches the service");
-  const status = control("service", { id: "living", op: "status" });
-  assert.match(status.summary, /20 accounts/);
-  const name = LivingWorld._state.roster.bots[0].name;
-  const who = control("service", { id: "living", op: "command", words: ["who", name.replace(/ /g, "_")] });
-  assert.match(who.lines[0], new RegExp(name));
-  const said = [];
-  commands.get("lw").fn({ player: { sendMessage: (text) => said.push(text) }, parts: ["lw", "off"] });
-  assert.match(said[0], /Living World off/);
-  assert.equal(LivingWorld._state.running, false);
-  assert.ok(fs.existsSync(file), "turning it off saves the roster");
+  Object.assign(LivingWorld._state, { file, roster: null, world: null, chat: null });
+  LivingWorld._state.live.clear();
+  const here = { x: 3222, y: 3218, z: 0 };
+  const params = { persona: "skiller", account: "", where: "its job" };
+  const accounts = script.accounts({ count: 3, params, at: here, taken: () => false });
+  assert.equal(accounts.length, 3, "a new roster grows to the accounts asked for");
+  const roster = LivingWorld._state.roster.bots;
+  for (const account of accounts) {
+    const profile = roster.find((entry) => entry.name === account.name);
+    assert.equal(profile.persona, "skiller");
+    assert.ok(account.setup.skills.woodcutting.xp >= 0 && Array.isArray(account.setup.bank));
+    assert.ok(account.at.x > 0, "it logs in where its job is");
+  }
+  assert.equal(LivingWorld._state.live.size, 3);
+  assert.ok(fs.existsSync(file), "the roster is saved as accounts log in");
+  const again = script.accounts({ count: 2, params: { ...params, where: "here" }, at: here, taken: () => false });
+  assert.ok(again.every((account) => !accounts.some((first) => first.name === account.name)), "an account in the game is not taken twice");
+  assert.deepEqual(again.map((account) => account.at), [here, here]);
+  const named = script.accounts({ count: 1, params: { ...params, account: "Zed Living" }, at: here, taken: () => false });
+  assert.equal(named[0].name, "Zed Living");
+  assert.throws(() => script.accounts({ count: 1, params: { ...params, account: "Zed Living" }, at: here, taken: () => true }), /in the game already/);
+
+  const name = accounts[0].name;
+  const pick = script.next({ username: name, previous: null, nowMs: Date.now() });
+  assert.ok(["skilling", "roam", "pvp_fighter"].includes(pick.script), pick.script);
+  assert.ok(pick.forMs >= 60_000 && pick.forMs <= 30 * 60_000);
+  assert.ok(pick.label);
+  const profile = roster.find((entry) => entry.name === name);
+  const left = profile.doing.left;
+  script.next({ username: name, previous: { ...pick, playedMs: 60_000 }, nowMs: Date.now() });
+  assert.ok(profile.doing !== null);
+  assert.ok(profile.doing.left <= left, "the minutes played live are the job's");
+
+  script.leave({ username: name });
+  assert.equal(LivingWorld._state.live.has(name.toLowerCase()), false);
+  assert.ok(profile.lastAt > 0);
+});
+
+test("a director outside a host plays its picks in turn, each for its time", async () => {
+  const { defineBotScript, runScript } = require("../plugins/sdk/Script.PlayerSdk");
+  let ticks = 0;
+  const child = defineBotScript({ id: "counter", name: "Counter", tick() { ticks++; } });
+  const picks = [];
+  const director = defineBotScript({
+    id: "chooser", name: "Chooser",
+    next({ previous, username }) {
+      picks.push({ previous: previous?.script ?? null, username });
+      return picks.length <= 2 ? { script: "counter", forMs: 25 } : null;
+    },
+  });
+  const sdk = { checkpoint: async () => {}, waitForTicks: () => new Promise((resolve) => setTimeout(resolve, 5)) };
+  await runScript(director, { sdk, log() {}, state: {}, lookup: (id) => (id === "counter" ? child : null), username: "Tester" });
+  assert.deepEqual(picks.map((entry) => entry.previous), [null, "counter", "counter"]);
+  assert.equal(picks[0].username, "Tester");
+  assert.ok(ticks >= 2, "each pick ran until its time was up");
 });

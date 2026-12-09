@@ -16,8 +16,6 @@
 //   remove    username                             log the bot out
 //   removeall                                      log every ScriptBots bot out
 //   mind      username, attach (true/false)        give the bot an LLM mind, or take it away
-//   services                                       the services built on ScriptBots (Living World)
-//   service   id, op (start|stop|status|params|command), params, words   a service on or off, its parameters, or ask it
 //   play      username, script, params           a script on any online player (yourself too); a bot's own script changes
 //   unplay    username                             stop what play started (a bot holds still)
 //   playing   username                             what is running on a player now
@@ -25,7 +23,7 @@
 //   plan-save   plan                               add or replace a plan
 //   plan-delete id                                 delete a plan (stops it first)
 //   plan-deploy id, location?                      deploy a plan; rows without a location use this one
-//   plan-stop   id                                 log a plan's bots out; turn off the services it turned on that no other plan uses
+//   plan-stop   id                                 log a plan's bots out
 //
 // A takeover: a run started on a bot from outside its script (the MCP's execute_code and
 // run_script, a mind's code) holds the script while it runs and resumes it when the run ends,
@@ -34,7 +32,6 @@
 const Host = require("./Host.ScriptBots");
 const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../sdk/ScriptRuntime.PlayerSdk");
 const { applySetup, planSetup, describeSetup } = require("./AccountSetup.ScriptBots");
-const Services = require("./Services.ScriptBots");
 const Plans = require("./Plans.ScriptBots");
 const { registerSbots } = require("./interface/Sbots.ScriptBots");
 const { listRoutines } = require("./scripts/skilling/Routine.ScriptBots");
@@ -65,6 +62,7 @@ function describe(entry) {
     takeover: entry.held ? { by: entry.held.execution?.origin ?? entry.held.execution?.kind ?? "hold", then: entry.held.then } : null,
     mind: mind.attached ? mind.summary ?? true : null,
     state: entry.held ? "taken over" : "running its script",
+    playing: entry.playing ? { script: entry.playing.script, label: entry.playing.label, since: entry.playing.since } : null,
     deployedVia: entry.source,
     lastError: entry.lastError ?? null,
   };
@@ -185,12 +183,6 @@ const actions = {
     for (const username of removed) Host.remove(username);
     return { removed };
   },
-  services: () => Services.list(),
-  service: ({ id, op, params, words }) => {
-    const result = Services.run({ id, op, params, words });
-    if (["start", "on", "stop", "off"].includes(String(op ?? "").toLowerCase())) Plans.releaseService(String(id).toLowerCase());
-    return result;
-  },
   play: (args) => play(args),
   unplay: ({ username }) => unplay(username),
   playing: ({ username }) => playing(username),
@@ -203,8 +195,6 @@ const actions = {
   "plan-deploy": ({ id, location, source = "plan" }) => Plans.deploy(id, {
     location, source,
     deploy: (args) => deploy(args),
-    startService: (service, params) => Services.run({ id: service, op: "start", params }),
-    serviceRunning: (service) => Services.run({ id: service, op: "status" }).running === true,
   }),
   "plan-stop": (args) => stopPlan(args),
 };
@@ -250,14 +240,11 @@ function isScriptBot(name) {
 }
 
 function stopPlan({ id }) {
-  return Plans.stop(id, {
-    removeBot: (name) => Host.remove(name),
-    stopService: (service) => Services.run({ id: service, op: "stop" }),
-  });
+  return Plans.stop(id, { removeBot: (name) => Host.remove(name) });
 }
 
-/** The scripts and services there are, for checking a plan before it is saved. */
-const known = () => ({ scripts: new Set(Host.scripts().keys()), services: new Set(Services._services.keys()) });
+/** The scripts there are, for checking a plan before it is saved. */
+const known = () => ({ scripts: new Set(Host.scripts().keys()) });
 
 function answer(event) {
   const action = actions[event.action];
@@ -291,7 +278,7 @@ const botName = (word) => String(word ?? "").replace(/_/g, " ");
 const summary = (bot) => `${bot.name}: ${bot.applied ? `set up ${bot.applied}; ` : ""}${bot.state}, ${bot.script.id} ${JSON.stringify(bot.script.params)}`;
 
 /**
- * ::sbot, ::sbots                             the ScriptBots window: bots, scripts, plans, services, Auto-skill (Me)
+ * ::sbot, ::sbots                             the ScriptBots window: bots, scripts, plans, Auto-skill (Me)
  * ::sbot help                                these commands
  * ::sbot <script> [count] [name value ...]   log bots in here on a script
  * ::sbot list | scripts | remove <bot> | removeall | params <bot> <name> <value> ... |
@@ -309,7 +296,7 @@ function command({ player, parts = [] }) {
         }
       // falls through without a window (tests)
       case "help":
-        say(player, "::sbot <script> [count] [name value ...] | list | scripts | params | assign | setup | hold | release | remove | removeall | mind | services | <service> on|off|params ... | plans | plan deploy|stop <id>");
+        say(player, "::sbot <script> [count] [name value ...] | list | scripts | params | assign | setup | hold | release | remove | removeall | mind | plans | plan deploy|stop <id>");
         break;
       case "list": {
         const bots = list();
@@ -319,11 +306,6 @@ function command({ player, parts = [] }) {
       case "scripts":
         say(player, `Scripts: ${scripts().map((script) => script.id).join(", ")}`);
         break;
-      case "services": {
-        const all = Services.list();
-        say(player, all.length ? all.map((service) => `${service.id} (${service.name}): ${service.running ? "on" : "off"}`).join("; ") : "No services");
-        break;
-      }
       case "remove":
         remove({ username: botName(rest[0]) });
         say(player, `Removed ${botName(rest[0])}`);
@@ -336,7 +318,7 @@ function command({ player, parts = [] }) {
         if (op === "deploy" || op === "start") {
           const at = player.getLocation();
           const result = actions["plan-deploy"]({ id, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, source: "command" });
-          say(player, `Plan ${result.name}: ${result.bots.length} bots${result.services.length ? `, ${result.services.join(", ")} on` : ""}${result.problems.length ? `; ${result.problems.join("; ")}` : ""}`);
+          say(player, `Plan ${result.name}: ${result.bots.length} bots${result.problems.length ? `; ${result.problems.join("; ")}` : ""}`);
         } else if (op === "stop") {
           const result = stopPlan({ id });
           say(player, `Plan ${result.plan} stopped: ${result.removed.length} bots logged out`);
@@ -369,10 +351,6 @@ function command({ player, parts = [] }) {
         say(player, summary(mind({ username: botName(rest[0]), attach: (rest[1] ?? "on").toLowerCase() !== "off", persona: rest.slice(2).join(" ") || undefined })));
         break;
       default: {
-        if (Services._services.has(sub.toLowerCase())) {
-          serviceCommand(player, sub, rest);
-          break;
-        }
         const count = /^\d+$/.test(rest[0] ?? "") ? Math.min(50, Number(rest.shift())) : 1;
         const at = player.getLocation();
         const result = deploy({ script: sub, count, params: parseCommandParams(rest.join(" ")), location: { x: at.getX(), y: at.getY(), z: at.getZ() }, source: "command" });
@@ -385,35 +363,8 @@ function command({ player, parts = [] }) {
   return true;
 }
 
-/** `::sbot <service> on|off|status|<its own words>`, and the service's own command (`::lw ...`). */
-function serviceCommand(player, id, words) {
-  const op = (words[0] ?? "status").toLowerCase();
-  if (["on", "off", "start", "stop", "status", "params", "set"].includes(op)) {
-    const result = actions.service({ id, op, params: words.slice(1) });
-    say(player, `${result.name} ${result.running ? "on" : "off"}${result.summary ? `: ${result.summary}` : ""}`);
-    if (op === "params" || op === "set" || ((op === "on" || op === "start") && words.length > 1)) say(player, paramLine(result));
-    return;
-  }
-  for (const line of Services.run({ id, op: "command", words }).lines) say(player, line);
-}
-
-const paramLine = (described) => {
-  const entries = Object.entries(described.values ?? {});
-  return entries.length ? `Parameters: ${entries.map(([key, value]) => `${key}=${value && typeof value === "object" ? JSON.stringify(value) : value}`).join(", ")}` : "No parameters";
-};
-
-const commandFor = (service) => ({ player, parts = [] }) => {
-  try {
-    serviceCommand(player, service.id, parts.slice(1));
-  } catch (error) {
-    say(player, error.message);
-  }
-  return true;
-};
-
 function registerControl(pluginApi) {
   api = pluginApi;
-  Services.startServices(api, commandFor);
   api.onCustomEvent("script-bots:control", answer);
   api.onCustomEvent("script-bots:plan", (event) => {
     try {
@@ -439,7 +390,7 @@ function registerControl(pluginApi) {
     api.registerCommand("sbots", ({ player }) => {
       openWindow(player);
       return true;
-    }, api.core.PlayerRights.ADMINISTRATOR, "ScriptBots window: bots, scripts, plans, services and Auto-skill for you");
+    }, api.core.PlayerRights.ADMINISTRATOR, "ScriptBots window: bots, scripts, plans and Auto-skill for you");
   }
   api.registerCommand("sbot", command, api.core.PlayerRights.ADMINISTRATOR, "ScriptBots: log in and control bots that run bot scripts");
 }

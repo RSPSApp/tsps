@@ -10,15 +10,15 @@
 //   | [  Bots    ] | Bots in the game     | pvp_fighter                |
 //   | [ Scripts  ] | +------------------+ | Pker3: fighting            |
 //   | [  Plans   ] | | Pker3   pvp_fi.. | | +------------------------+ |
-//   | [ Services ] | | Pker4   pvp_fi.. | | | Script     pvp_fighter | |
+//   |              | | Pker4   pvp_fi.. | | | Script     pvp_fighter | |
 //   | [    Me    ] | | You     skilling | | | Loadout          any   | |
 //   |              | +------------------+ | +------------------------+ |
 //   | status line ...                  [ Hold ] [ Log out ] [ All out ]|
 //   +------------------------------------------------------------------+
 //
 // Tabs on the left; a list in the middle (one row pool every tab shares, scrolled natively); an
-// inspector on the right whose rows are a bot's or a script's parameters, a plan's rows, a
-// service's parameters, or Me's jobs; three footer buttons whose labels belong to the tab.
+// inspector on the right whose rows are a bot's or a script's parameters, a plan's rows
+// or Me's jobs; three footer buttons whose labels belong to the tab.
 // Everything that changes is text (sendString) or a pre-built variant shown or hidden
 // (sendInterfaceDisplayState): no sprite or colour changes at runtime.
 
@@ -44,7 +44,7 @@ const SPRITE = Object.freeze({
   CHECK_OFF: 2849, CHECK_ON: 2850,
 });
 
-const TABS = Object.freeze(["Bots", "Scripts", "Plans", "Services", "Me"]);
+const TABS = Object.freeze(["Bots", "Scripts", "Plans", "Me"]);
 const TAB = Object.freeze(Object.fromEntries(TABS.map((name, index) => [name.toUpperCase(), index])));
 
 // Geometry inside the panel. Content clears the frame's title bar (y 39) and border.
@@ -71,7 +71,6 @@ const PAGE_BUTTONS = Object.freeze({
   [TAB.BOTS]: [["Hold", "Release"], ["Log out", "Stop"], ["All out"]],
   [TAB.SCRIPTS]: [["Deploy"], ["Defaults"], []],
   [TAB.PLANS]: [["Deploy", "Stop plan"], ["Delete"], ["Save bots"]],
-  [TAB.SERVICES]: [["Turn on", "Apply"], ["Turn off"], []],
   [TAB.ME]: [["Start", "Restart"], ["Stop"], []],
 });
 

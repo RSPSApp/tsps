@@ -1,15 +1,15 @@
 "use strict";
 
-// ::sbots: the ScriptBots control window (layout: Layout.Sbots.ScriptBots.js). Five tabs:
+// ::sbots: the ScriptBots control window (layout: Layout.Sbots.ScriptBots.js). Four tabs:
 //
-//   Bots      every ScriptBots bot, and you when a script runs on you: a bot's script and its
+//   Bots      every ScriptBots bot (Living World accounts too, with the job they play now), and
+//             you when a script runs on you: a bot's script and its
 //             parameters, changed live (a choice or yes/no flips on click, anything else is typed),
 //             Hold / Release, Log out, All out.
 //   Scripts   every bot script with a draft of its parameters to edit before deploying, and who
 //             runs it: new bots where you stand (how many), you, or another player by name.
 //   Plans     deployment plans (Plans.ScriptBots): deploy here, stop, delete, and Save bots, which
 //             saves the bots in the game now as a plan.
-//   Services  the Living World and other services: their parameters, on, off, apply.
 //   Me        Auto-skill, after the Living World bots' window: pick a skill, then one of its jobs
 //             (nearest first, with how far and which way), where to do it and at what pace, Start.
 //             It runs the skilling script on you; Stop ends it.
@@ -99,7 +99,7 @@ function makeHandlers(ctx) {
     [TAB.BOTS]: {
       head: "Bots in the game",
       rows(player) {
-        const rows = control("list").map((bot) => ({ key: bot.username, label: bot.name, detail: bot.script.id, bot }));
+        const rows = control("list").map((bot) => ({ key: bot.username, label: bot.name, detail: bot.playing?.script ?? bot.script.id, bot }));
         const mine = control("playing", { username: me(player) });
         if (mine.run?.status === "running") rows.unshift({ key: me(player), label: "You", detail: mine.run.name ?? "", you: mine });
         return rows;
@@ -115,7 +115,8 @@ function makeHandlers(ctx) {
         for (const [key, spec] of Object.entries(script?.params ?? {})) {
           fields.push({ kind: "param", key, spec, label: spec.label ?? key, value: bot.script.params[key] });
         }
-        return { title: bot.name, subtitle: bot.takeover ? `Held (${bot.takeover.by})` : bot.state, fields };
+        const subtitle = bot.takeover ? `Held (${bot.takeover.by})` : bot.playing ? bot.playing.label : bot.state;
+        return { title: bot.name, subtitle, fields };
       },
       buttons(state, row) {
         if (!row) return [null, null, 0];
@@ -147,25 +148,11 @@ function makeHandlers(ctx) {
       })),
       inspect(state, row) {
         if (!row) return { title: "No plan selected", subtitle: "Save bots makes one from the game", fields: [] };
-        const fields = row.plan.rows.map((entry) => (entry.service
-          ? { kind: "info", label: pretty(entry.service), value: "service" }
-          : { kind: "info", label: `${entry.count} ${entry.script}`, value: entry.location ? `${entry.location.x} ${entry.location.y}` : "here" }));
+        const fields = row.plan.rows.map((entry) => ({ kind: "info", label: `${entry.count} ${entry.script}`, value: entry.location ? `${entry.location.x} ${entry.location.y}` : "here" }));
         const subtitle = row.plan.deployed ? `Deployed: ${row.plan.deployed.bots.length} bots` : row.plan.description || `From ${row.plan.source}`;
         return { title: row.plan.name, subtitle, fields };
       },
       buttons: (state, row) => (row ? [row.plan.deployed ? 1 : 0, 0, 0] : [null, null, 0]),
-    },
-    [TAB.SERVICES]: {
-      head: "Services",
-      rows: () => control("services").map((service) => ({ key: service.id, label: service.name, detail: service.running ? "on" : "off", service })),
-      inspect(state, row) {
-        if (!row) return { title: "No service selected", subtitle: "", fields: [] };
-        const draft = state.serviceDrafts.get(row.key) ?? { ...row.service.values };
-        state.serviceDrafts.set(row.key, draft);
-        const fields = row.service.params.map((spec) => ({ kind: "param", key: spec.key, spec, label: spec.label ?? spec.key, value: draft[spec.key] }));
-        return { title: row.service.name, subtitle: fit(FONT.BODY, row.service.running ? row.service.summary : "Off", 178), fields };
-      },
-      buttons: (state, row) => (row ? [row.service.running ? 1 : 0, row.service.running ? 0 : null, null] : [null, null, null]),
     },
     [TAB.ME]: {
       head: "Auto-skill: a skill",
@@ -289,7 +276,7 @@ function makeHandlers(ctx) {
 
   function open(player, tab = TAB.BOTS) {
     const state = sessions.get(player) ?? {
-      tab, selected: {}, drafts: new Map(), serviceDrafts: new Map(), me: { routine: null, where: "spot", pace: "bot", skill: null },
+      tab, selected: {}, drafts: new Map(), me: { routine: null, where: "spot", pace: "bot", skill: null },
       rows: [], fields: [], prompt: null, status: "",
     };
     state.tab = tab;
@@ -358,7 +345,7 @@ function makeHandlers(ctx) {
     return choices[(choices.indexOf(value) + 1) % choices.length];
   };
 
-  /** Sets a parameter on what the tab edits: a running bot (live), a script draft or a service draft. */
+  /** Sets a parameter on what the tab edits: a running bot (live) or a script draft. */
   function setParam(player, state, field, value) {
     const row = state.rows.find((entry) => entry.key === state.selected[state.tab]);
     if (state.tab === TAB.BOTS) {
@@ -368,8 +355,6 @@ function makeHandlers(ctx) {
       const draft = draftOf(state, row.script);
       if (value === undefined) delete draft.params[field.key];
       else draft.params[field.key] = value;
-    } else if (state.tab === TAB.SERVICES) {
-      state.serviceDrafts.get(row.key)[field.key] = value === undefined ? field.spec.default : value;
     }
   }
 
@@ -529,18 +514,8 @@ function makeHandlers(ctx) {
         }
         {
           const result = control("plan-deploy", { id: row.key, location: here(player), source: "sbots" });
-          return `${row.label}: ${result.bots.length} bots${result.services.length ? `, ${result.services.join(", ")} on` : ""}${result.notes?.length ? `; ${result.notes[0]}` : ""}${result.problems.length ? `; ${result.problems[0]}` : ""}`;
+          return `${row.label}: ${result.bots.length} bots${result.problems.length ? `; ${result.problems[0]}` : ""}`;
         }
-      case TAB.SERVICES: {
-        if (!row) return "Select a service first";
-        if (slot === 1) {
-          control("service", { id: row.key, op: "stop" });
-          return `${row.label} is off`;
-        }
-        const params = state.serviceDrafts.get(row.key) ?? {};
-        control("service", { id: row.key, op: variant === 0 ? "start" : "params", params });
-        return variant === 0 ? `${row.label} is on` : `${row.label}: new parameters applied`;
-      }
       case TAB.ME: {
         if (slot === 1) {
           control("unplay", { username: me(player) });
@@ -567,9 +542,8 @@ function makeHandlers(ctx) {
       group.count += 1;
       groups.set(key, group);
     }
-    for (const service of control("services")) if (service.running) groups.set(`service:${service.id}`, { service: service.id, params: service.values });
     const rows = [...groups.values()].slice(0, 12);
-    if (!rows.length) throw new Error("No bots or services in the game to save");
+    if (!rows.length) throw new Error("No bots in the game to save");
     const id = String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
     if (!/^[a-z]/.test(id)) throw new Error("Start the name with a letter");
     return { id, name: String(name).slice(0, 48), description: "Saved from ::sbots", rows };

@@ -163,3 +163,45 @@ test("sandboxed code: player API only, no server, blocked calls refused, limits 
   assert.equal((await endless.done).status, "cancelled");
 });
 
+
+test("a director's bot plays its picks in turn, keeps the director as its script, and leaves through it", () => {
+  const { createInitialState } = require("../plugins/scriptbots/scripts/BotState.ScriptBots");
+  const child = Scripts.defineBotScript({ id: "control_test_child", name: "Child job", tick() {} });
+  const asked = [];
+  const left = [];
+  const director = Scripts.defineBotScript({
+    id: "control_test_director", name: "Director",
+    next({ username, previous }) {
+      asked.push({ username, previous: previous ? { script: previous.script, playedMs: previous.playedMs } : null });
+      return { script: "control_test_child", params: {}, forMs: 60_000, label: `job ${asked.length}` };
+    },
+    leave: ({ username }) => left.push(username),
+  });
+  Scripts.resetScripts([child, director]);
+  Host.host.scripts = new Map([[child.id, child], [director.id, director]]);
+  Host.host.entries.clear();
+  const { control } = world();
+  Host.host.entries.clear();
+  const player = Object.assign(fakeBot("lw1"), { requestLogout() { this.loggedOut = true; } });
+  const entry = { player, username: "lw1", script: director, state: createInitialState({ x: 1, y: 1, z: 0 }, Host.BEHAVIOR_MODE), action: null, source: "test", held: null, ready: true, playing: null };
+  Host.host.entries.set("lw1", entry);
+
+  Host.directNext(entry, 1_000);
+  assert.equal(entry.script, director, "the bot's script stays the director");
+  assert.equal(entry.playing.script, "control_test_child");
+  assert.equal(entry.action.id, "script_control_test_child");
+  assert.equal(entry.playing.until, 61_000);
+  const described = control.describe({ username: "lw1" });
+  assert.equal(described.script.id, "control_test_director");
+  assert.deepEqual({ script: described.playing.script, label: described.playing.label }, { script: "control_test_child", label: "job 1" });
+
+  Host.directNext(entry, 31_000);
+  assert.deepEqual(asked[1], { username: "lw1", previous: { script: "control_test_child", playedMs: 30_000 } });
+  assert.equal(entry.playing.label, "job 2");
+
+  control.remove({ username: "lw1" });
+  assert.deepEqual(left, ["lw1"], "its leave hook ran before it logged out");
+  assert.equal(player.loggedOut, true);
+  Scripts.resetScripts();
+  Host.host.scripts = null;
+});

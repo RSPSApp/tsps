@@ -7,11 +7,14 @@
 //   2. its support, for every bot: boosts, defence and retreat, eating when hit (the PvP engine's);
 //   3. its script: a tick script plays one tick, any other keeps running on its own.
 //
+// A director script (one with `next`, such as living_world) plays other scripts in turn: the host
+// asks it what to play, runs that as the bot's action for as long as it says, then asks again. The
+// bot keeps the director as its script, so the window, the MCP and the plans see one bot on it.
+//
 // Scripts run through the player SDK's runtime (ScriptRuntime.scriptAction): a script that fails
 // starts again after a back-off, its status and parameters are kept on the bot, and a run started
 // on the bot from outside (the MCP, a mind) holds its script meanwhile (Control.ScriptBots).
 
-const Services = require("./Services.ScriptBots");
 const { scriptAction, PARAMS_ATTRIBUTE } = require("../sdk/ScriptRuntime.PlayerSdk");
 const { BotServer, worldServer } = require("../sdk/Server.PlayerSdk");
 const { startObjectIndex } = require("../sdk/ObjectIndex.PlayerSdk");
@@ -76,8 +79,7 @@ function startWorld() {
   if (host.started) return;
   host.started = true;
   startPvpWorld(worldServer());
-  // The bots' turns, then the services built on them (Living World): one tick for all.
-  class ScriptBotsTask extends host.api.core.Task { execute() { tickAll(); Services.tick(); } }
+  class ScriptBotsTask extends host.api.core.Task { execute() { tickAll(); } }
   host.api.core.TaskManager.submit(new ScriptBotsTask(1));
 }
 
@@ -94,12 +96,47 @@ function newEntry(player, script, params, { home, source, setup }) {
   script.prepare?.({ state, params });
   player.setAttribute(PARAMS_ATTRIBUTE, params);
   const entry = {
-    player, username, state, script, action: scriptAction(script, createSdk),
-    source, setup, deployedAt: Date.now(), held: null, ready: false,
+    player, username, state, script, action: script.style === "director" ? null : scriptAction(script, createSdk),
+    source, setup, deployedAt: Date.now(), held: null, ready: false, playing: null,
   };
   host.entries.set(username, entry);
   host.statesByName.set(username, state);
   return entry;
+}
+
+/** The PvP engine's mode for a bot about to play `script`. */
+function setMode(state, script) {
+  if (script.pvpEngine === true) {
+    state.mode = BEHAVIOR_MODE.PVP;
+    state.autonomy.allowedAutonomousModes = [BEHAVIOR_MODE.PVP];
+    state.pvp.phase = "seeking";
+    state.pvp.nextActionAt = Date.now();
+  } else {
+    state.mode = BEHAVIOR_MODE.ROAMING;
+    state.autonomy.allowedAutonomousModes = null;
+  }
+}
+
+/**
+ * A director's bot: what it plays next. The director's pick becomes the bot's action until its
+ * time is up or it ends; `entry.playing` says what it plays (the window and the MCP show it).
+ */
+function directNext(entry, nowMs) {
+  const { resolveParams } = require("../sdk/Script.PlayerSdk");
+  const previous = entry.playing ? { ...entry.playing, playedMs: nowMs - entry.playing.since } : null;
+  entry.action?.stop?.({ player: entry.player });
+  entry.action = null;
+  entry.playing = null;
+  const pick = entry.script.next({ username: entry.username, params: entry.player.getAttribute(PARAMS_ATTRIBUTE) ?? {}, state: entry.state, previous, nowMs });
+  if (!pick?.script) return;
+  const child = scriptById(pick.script);
+  if (child.style === "director") throw new Error(`${entry.script.id} cannot play another director (${child.id})`);
+  const params = resolveParams(child, pick.params ?? {});
+  clearAllBehaviorStates(entry.state);
+  setMode(entry.state, child);
+  child.prepare?.({ state: entry.state, params });
+  entry.action = scriptAction(child, createSdk, { params });
+  entry.playing = { script: child.id, params, label: pick.label ?? child.name, since: nowMs, until: nowMs + (pick.forMs ?? Infinity) };
 }
 
 /**
@@ -113,16 +150,26 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
   const resolved = resolveParams(script, params);
   if (!at) throw new Error("Give a tile to log the bots in at");
   const plans = [script.setup, setup].filter(Boolean).map((given) => planSetup(given, host.api.core));
+  // A script that says who logs in (living_world: its accounts, their levels, banks and places).
+  const accounts = script.accounts
+    ? script.accounts({ count, params: resolved, at: { x: at.x, y: at.y, z: at.z ?? 0 }, names, taken: (name) => takenName(name) })
+    : null;
   const spawned = [];
-  for (let i = 0; i < count; i++) {
-    const username = names?.[i] ?? freeName(prefix);
-    const player = spawnBot(host.api.core, username, openTile(at), { persistent });
+  for (let i = 0; i < (accounts ? accounts.length : count); i++) {
+    const account = accounts?.[i] ?? null;
+    const username = account?.name ?? names?.[i] ?? freeName(prefix);
+    const place = account?.at ?? at;
+    const own = account?.setup ? [planSetup(account.setup, host.api.core)] : [];
+    const player = spawnBot(host.api.core, username, openTile(place), { persistent });
     if (!player) continue;
-    newEntry(player, script, resolved, { home: { x: at.x, y: at.y, z: at.z ?? 0 }, source, setup: plans });
+    newEntry(player, script, resolved, { home: { x: place.x, y: place.y, z: place.z ?? 0 }, source, setup: [...plans, ...own] });
     spawned.push(username);
   }
   return spawned;
 }
+
+/** A name a bot cannot take: a bot of ours or anyone online has it. */
+const takenName = (name) => host.entries.has(name) || !!host.api.core.World.getPlayerByName(name);
 
 /** The tile itself if it is open, else the nearest open one (rings out to 8 tiles), so no bot is walled in. */
 function openTile(at) {
@@ -145,7 +192,7 @@ function openTile(at) {
 function freeName(prefix) {
   for (let attempt = 0; attempt < 1000; attempt++) {
     const name = `${prefix} ${Math.floor(1000 + Math.random() * 9000)}`.slice(0, 12).trim();
-    if (!host.entries.has(name) && !host.api.core.World.getPlayerByName(name)) return name;
+    if (!takenName(name)) return name;
   }
   throw new Error("No free bot name");
 }
@@ -155,27 +202,32 @@ function assign(username, scriptId, params = {}) {
   const entry = entryOf(username);
   const script = scriptById(scriptId);
   const { resolveParams } = require("../sdk/Script.PlayerSdk");
-  entry.action.stop?.({ player: entry.player });
+  entry.action?.stop?.({ player: entry.player });
+  if (entry.script !== script) leaveHook(entry);
   entry.script = script;
   entry.player.setAttribute(PARAMS_ATTRIBUTE, resolveParams(script, params));
-  entry.action = scriptAction(script, createSdk);
+  entry.action = script.style === "director" ? null : scriptAction(script, createSdk);
+  entry.playing = null;
   clearAllBehaviorStates(entry.state);
-  if (script.pvpEngine === true) {
-    entry.state.mode = BEHAVIOR_MODE.PVP;
-    entry.state.autonomy.allowedAutonomousModes = [BEHAVIOR_MODE.PVP];
-    entry.state.pvp.phase = "seeking";
-  } else {
-    entry.state.mode = BEHAVIOR_MODE.ROAMING;
-    entry.state.autonomy.allowedAutonomousModes = null;
-  }
+  setMode(entry.state, script);
   script.prepare?.({ state: entry.state, params: entry.player.getAttribute(PARAMS_ATTRIBUTE) });
   return entry;
+}
+
+/** The script's leave hook (a director keeps what its bot has), once per bot and script. */
+function leaveHook(entry) {
+  try {
+    entry.script.leave?.({ username: entry.username });
+  } catch (error) {
+    host.api.log?.("script_bots_leave_failed", { username: entry.username, script: entry.script.id, error: error.message });
+  }
 }
 
 /** Logs a bot out and forgets it. */
 function remove(username) {
   const entry = entryOf(username);
-  entry.action.stop?.({ player: entry.player });
+  entry.action?.stop?.({ player: entry.player });
+  leaveHook(entry);
   forget(entry.username);
   entry.player.requestLogout?.();
 }
@@ -214,6 +266,15 @@ function turn(entry, nowMs) {
   const support = host.pvp?.controller.tickSupport({ player: bot, state: entry.state, nowMs });
   if (support?.skip === true) return;
   try {
+    if (entry.script.style === "director") {
+      entry.script.turn?.({ username: entry.username, nowMs });
+      const done = entry.lastResult === "success" || entry.lastResult === "failed";
+      if (!entry.playing || nowMs >= entry.playing.until || done) {
+        entry.lastResult = null;
+        directNext(entry, nowMs);
+      }
+      if (!entry.action) return;
+    }
     const result = entry.action.update({ player, nowMs, state: entry.state });
     entry.lastResult = result;
   } catch (error) {
@@ -232,12 +293,13 @@ function onLogout({ player }) {
   if (!isScriptBot(player)) return;
   const entry = host.entries.get(player.getUsername());
   if (entry?.player === player) {
+    leaveHook(entry);
     forget(entry.username);
     require("./Plans.ScriptBots").forget(entry.username);
   }
 }
 
 module.exports = {
-  host, startHost, startWorld, deploy, assign, remove, entryOf, entryList, scriptById, scripts, onLogout, tickAll, turn,
+  host, startHost, startWorld, deploy, assign, remove, entryOf, entryList, scriptById, scripts, onLogout, tickAll, turn, directNext,
   BEHAVIOR_MODE,
 };

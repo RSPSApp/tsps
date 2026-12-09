@@ -180,7 +180,8 @@ function register(api, common) {
     if (player.getSkillManager().getCurrentLevel(Skill.RANGED) < 25) missing.push("You need a Ranged level of at least 25 to start this quest.");
     return missing;
   }
-  const regicideReady = (player) => level(player, Skill.AGILITY) >= 56 && level(player, Skill.CRAFTING) >= 10;
+  // Wiki (Regicide, Requirements): 56 Agility is "not required to start"; only Crafting is checked here.
+  const regicideReady = (player) => level(player, Skill.CRAFTING) >= 10;
 
   // ---- variants -------------------------------------------------------------------------------
   function koftikVariant(player, spawn) {

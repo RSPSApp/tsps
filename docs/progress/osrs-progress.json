@@ -18602,13 +18602,14 @@
           ],
           "plugin": {
             "name": "Regicide",
-            "path": "server/plugins/quests/quests/Regicide.Quest.js",
+            "path": "server/plugins/quests/regicide/Talk.Regicide.js",
             "exists": true
           },
           "wiki": "https://oldschool.runescape.wiki/w/Regicide",
           "implementedIn": [
             "server/plugins/quests/quests/Regicide.Quest.js",
-            "server/plugins/quests/Quests.plugin.js",
+            "server/plugins/quests/regicide/",
+            "server/plugins/quests/undergroundpass/Lair.UndergroundPass.js",
             "server/plugins/quests/QuestRuntime.js",
             "server/plugins/npcs/NpcDialogues.plugin.js"
           ],
@@ -18618,7 +18619,8 @@
             "PR #233 (92eec687) checks the registered Underground Pass quest's completion before spawning the King's Messenger; the start requirements (Underground Pass, Crafting 10, Agility 56) are shown in the journal, and the unspawned quest NPCs still need adding before entry is done.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4349 Regicide trip wire: the recorded snag line, real poison and the crossing.",
-            "2026-11-24, main 74609edfe: A snagged trip wire fires its arrow traps with two delayed hits of 5 (https://github.com/RSPSApp/tsps/pull/5141) and two Isafdar progression blockers are fixed (https://github.com/RSPSApp/tsps/pull/6125). Verified by server/tests/regicide-trip-wire-arrow-trap.test.cjs, server/tests/regicide-isafdar-progression.test.cjs, server/tests/quest-plugins.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: A snagged trip wire fires its arrow traps with two delayed hits of 5 (https://github.com/RSPSApp/tsps/pull/5141) and two Isafdar progression blockers are fixed (https://github.com/RSPSApp/tsps/pull/6125). Verified by server/tests/regicide-trip-wire-arrow-trap.test.cjs, server/tests/regicide-isafdar-progression.test.cjs, server/tests/quest-plugins.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-08, https://github.com/RSPSApp/tsps/pull/7551 (with https://github.com/RSPSApp/osrsreboxed-db/pull/198): the quest is rebuilt from the user's rev 243.1 whole-quest capture in server/plugins/quests/regicide/ and replaces the parity gaps noted above. Delivered: the Well of Voyage temple door, Koftik's food, the well and cave exit with the elves' ambush, every Isafdar trap including walking onto leaves, the forest guard fight, the bomb chain with a playable fractionalising still, the rabbit bribe and the catapult/tent scene, Arianwyn's road meeting and letter, and Lathas's hand-in and after-quest lines. The four task statuses stay done. Evidence: server/tests/regicide-{talk,bomb,isafdar,obstacles}.test.cjs and docs/quests/regicide/README.md, which also records a fresh-account playthrough. The old regicide-trip-wire-arrow-trap and regicide-isafdar-progression tests are replaced by these. Remaining scope: the journal shows only its start and completion pages; the still's heat and pressure rates are unsourced (Ours)."
           ],
           "taskDetails": [
             {

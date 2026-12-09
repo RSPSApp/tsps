@@ -2759,8 +2759,7 @@ export class PluginManager {
       Item: require(`${model}/Item`).Item,
       Flag: require(`${model}/Flag`).Flag,
       Appearance: require(`${model}/Appearance`).Appearance,
-      // A bot account: the player, its session with no client, and its save (the bot frameworks spawn with these).
-      Player: require("../game/entity/impl/player/Player").Player,
+      // A bot account: its session with no client and its save (the bot frameworks spawn with these; Player is above).
       BotPlayerSession: require("../net/BotPlayerSession").BotPlayerSession,
       PlayerSave: require("../game/entity/impl/player/persistence/PlayerSave").PlayerSave,
       Direction: require(`${model}/Direction`).Direction,

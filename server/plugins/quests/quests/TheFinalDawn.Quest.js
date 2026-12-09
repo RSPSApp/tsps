@@ -2346,6 +2346,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
         return;
       }
       if (stage === STAGE_WAVES) spawnCultistWave(player);
+      if (stage === STAGE_ENNIUS) {
+        // A death or a logout during the fight leaves no Ennius: going back in starts it again.
+        fadePulse(player);
+        openCryptScene(player);
+        syncTracked(player, "ennius-boss", null);
+        spawnEnnius(player);
+      }
     }
   }
 
@@ -2717,18 +2724,30 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (enforcer) Enforcer.engage(enforcer, player);
   }
 
+  // Capture 3128 tick 2617: the player lands at 1334,9353 and Ennius at 1337,9353, with fires
+  // closing the arena's west and north sides; he attacks 4 ticks later (2621). The fight itself
+  // is ../finaldawn/Ennius.FinalDawn.js.
+  const ENNIUS_PLAYER_TILE = { x: 1334, y: 9353, z: 2 };
+  const ENNIUS_BOSS_TILE = { x: 1337, y: 9353, z: 2 };
+  const ENNIUS_FIRST_ATTACK_TICKS = 4;
+  const ENNIUS_ARENA_LOCS = [
+    [56661, 1331, 9352], [56661, 1331, 9353], [56661, 1331, 9354], [56661, 1331, 9355], // vmq4_crypt_ennius_exit
+    [56662, 1334, 9358], [56662, 1335, 9358], [56662, 1336, 9358], [56662, 1337, 9358], // vmq4_crypt_ennius_itzla_blockage
+    [26209, 1335, 9359], [26209, 1336, 9359], // invisible_type8_blocking
+  ];
+
   function spawnEnnius(player) {
     if (tracked(player, "ennius-boss")) return;
     cameraBeat(player, [1327, 9349, 420], [1336, 9359, 419], 80);
-    const tile = player.getLocation();
-    const boss = syncTracked(player, "ennius-boss", {
-      id: ENNIUS_BOSS_ID,
-      x: tile.getX(),
-      y: tile.getY() + 2,
-      z: tile.getZ(),
-      wanderRadius: 0,
-    });
-    if (boss) Scenes.get(player)?.area?.enter(boss);
+    const scene = Scenes.get(player);
+    if (scene) for (const [id, x, y] of ENNIUS_ARENA_LOCS) Scenes.loc(scene, { id, x, y, z: ENNIUS_BOSS_TILE.z });
+    player.moveTo(new Location(ENNIUS_PLAYER_TILE.x, ENNIUS_PLAYER_TILE.y, ENNIUS_PLAYER_TILE.z));
+    const boss = syncTracked(player, "ennius-boss", { id: ENNIUS_BOSS_ID, ...ENNIUS_BOSS_TILE, wanderRadius: 0 });
+    if (boss) {
+      scene?.area?.enter(boss);
+      boss.getCombat().attack(player);
+      boss.getCombat().setAttackDelay(ENNIUS_FIRST_ATTACK_TICKS);
+    }
     setStage(player, STAGE_ENNIUS);
   }
 
@@ -3289,6 +3308,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onItemAction("Emissary scroll", { Read: readEmissaryScroll });
   api.onObjectInteraction(handleObject);
   api.onObjectInteraction(handleGlowingSymbol);
+  require("../finaldawn/Ennius.FinalDawn")(api);
   api.onNpcDeath(handleNpcDeath);
   Enforcer.attach(api);
   // The twins' fight (Lucius and Chimalli) keys on their ids alone, so it lives in its own file.

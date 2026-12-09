@@ -91,3 +91,22 @@ test('an actions-per-cycle relic cleans every grimy snake weed in one click; eac
     { player: undefined, skill: core.Skill.HERBLORE.getIndex(), itemId: core.ItemIdentifiers.SNAKE_WEED, amount: 1, xp: 2.5, kind: 'clean' });
   assert.deepEqual(f.spam, ['You clean the Grimy snake weed.'], 'one message per click');
 });
+test('a preset (untradeable) grimy herb is not cleaned into a plain tradeable one', async (t) => {
+  const f = cleaner(t, 3);
+  const guam = core.ItemIdentifiers.GRIMY_GUAM_LEAF;
+  require('../plugins/quests/QuestRuntime').getRegisteredQuests().find((quest) => quest.key === 'druidic_ritual').complete(f.p, { experience: false });
+  f.plain.length = 0;
+  f.p.getInventory().setItem(9, new core.Item(guam, 1).setMetaValue(core.Item.PRESET_META, true));
+  const w = core.CacheDefinitions.getComponentId('inventory:items');
+  const c = new ClientConnection(f.p.getSession().getChannel?.() ?? { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+  c.player = f.p;
+  await c.dispatch([{ type: 'widget_action', widgetId: w, groupId: w >>> 16, childId: w & 65535, buttonNum: 2, slot: 9, itemId: guam }]);
+  c.processTurnPackets();
+  assert.equal(f.p.getInventory().forSlot(9)?.getId(), guam, 'still grimy');
+  assert.deepEqual(f.plain, ['Preset items cannot be used for this.']);
+  // The same herb without the mark is cleaned as before.
+  f.p.getInventory().setItem(9, new core.Item(guam, 1));
+  await c.dispatch([{ type: 'widget_action', widgetId: w, groupId: w >>> 16, childId: w & 65535, buttonNum: 2, slot: 9, itemId: guam }]);
+  c.processTurnPackets();
+  assert.equal(f.p.getInventory().forSlot(9)?.getId(), core.ItemIdentifiers.GUAM_LEAF);
+});

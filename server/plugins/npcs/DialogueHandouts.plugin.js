@@ -44,8 +44,8 @@ const PUBS = new Map([
   ["Tina", RISING_SUN],
   ["Bartender (Jolly Boar Inn)", { price: 2, drinks: { beer: "BEER" } }],
   ["Bartender (Flying Horse Inn)", { price: 2, drinks: { "a beer": "BEER" } }],
-  ["Lucy", { price: 2, drinks: { "a beer": "BEER" } }],
-  ["Megan", { price: 2, drinks: { beer: "BEER" } }],
+  // The Falador Party Room's Megan and Lucy are sold by PartyRoom.plugin.js (Npcs.PartyRoom.js),
+  // which also refuses before Megan's hand-out line. Keep one owner so one order is one beer.
   // Keldagrim.
   ["Barmaid", { price: 2, drinks: { beer: "BEER", stew: ["STEW", 20] } }],
   ["Kjut", { price: 1, drinks: { kebab: "KEBAB" } }],

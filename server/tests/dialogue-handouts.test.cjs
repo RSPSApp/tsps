@@ -121,14 +121,6 @@ test("the Rising Sun barmaids sell at 3 coins and buy back empty glasses at 2 ea
   assert.equal(p.held.get(I.COINS), 8);
 });
 
-test("Megan pours once though her transcript says it twice", () => {
-  const megan = player({ coins: 5 });
-  action(megan, "Megan", { type: "message", text: "Megan has given you a beer.", id: "nj__7s" }, "message");
-  action(megan, "Megan", { type: "action", action: "receive", text: "beer", id: "RMp8aC" });
-  assert.equal(megan.held.get(I.BEER), 1);
-  assert.equal(megan.held.get(I.COINS), 3);
-});
-
 test("monks heal 2 + 20% and Abbot Langley 4 + 12%, never above the maximum", () => {
   const p = player({ hp: 10, maxHp: 50 });
   action(p, "Monk", { type: "action", action: "heal", text: "Player is healed.", id: "prJy2t" });

@@ -25,15 +25,17 @@ Halls in `plugins/interface/partychest/`.
   empty. A second request while they dance costs nothing, as does a failed spawn. The song and Talk-to line use the
   generated Knight (Falador Party Room) transcript. The matching cache names the knight's idle animation `partyroom_dance`.
 - **Bar:** Megan and Lucy play their generated transcripts (`npc-dialogues.json`): one beer for 2 coins, taken and handed
-  over only when the coins are there and the beer fits. Megan's "Can you dance, Megan?" and Party Pete's "I wanna party!"
-  play the cache's single `partyroom_dance` sequence (784, loops, 37 ticks), as live OSRS sends it in the captures
-  `megan_dancing` and `party_pete_dancing` (8 December 2026): Megan and the player both get it on the tick after "Dance
-  with me Megan!", Pete alone gets it as the chatbox closes, and neither sends a sound. The city barmaids (Emily, Kaylee,
+  over only when the coins are there and the beer fits. `Npcs.PartyRoom.js` is their only seller, so one order is one
+  beer. Megan's "Can you dance, Megan?" and Party Pete's "I wanna party!" play the cache's single `partyroom_dance`
+  sequence (784, loops, 37 ticks), as live OSRS sends it in the captures `megan_dancing` and `party_pete_dancing`
+  (8 December 2026): clicking Continue on the final line sends it on the next tick (Megan and the player both, tick 46;
+  Pete alone with his chatbox closing, tick 22), and neither sends a sound. The city barmaids (Emily, Kaylee,
   Tina) answer "If there are high value items in the party room chest:" from the chest's Grand Exchange value (50,000
   free / 76,000 members), so their party-room line is only offered while there is a party in the chest.
 - **Stairs:** Climb-down on either spiral staircase at the room's south wall (24248, 24249) walks the player into the Old
   School Museum's upper gallery (3014,9951 or 3065,9951), and Leave on the museum's old passageway (31892) walks them
-  back beside the same staircase (3038,3382 or 3053,3382). See `Npcs.PartyRoom.js` and `Stairs.PartyRoom.js`.
+  back beside the same staircase (3038,3382 or 3053,3382). `Stairs.PartyRoom.js` walks both directions itself, so the
+  museum stays open when the optional `Ladders` plugin is turned off.
 - **Pop:** the player stamps (`human_stamp`); the next tick the balloon becomes its popped loc (id + 8, 123-130) with
   area sound 3252 (radius 12), and the tick after it is gone. A balloon being stamped can't be claimed twice. The item
   is decided on the popped tick. Chance per balloon is `0.5 * items / 216`
@@ -61,10 +63,10 @@ Halls in `plugins/interface/partychest/`.
 - The record of a deposit is keyed by the lower-cased username; a rename between a crash and the next login would miss it.
 - Evidence: the cache (gameval names for the locs and animations), RSProx 4001, 349, 3237 (open chest at
   3054,3376,0; Pete walking) and 101126 (rev 227, a Leagues ironman's own drop: chest, lever, prompts, 148 balloons
-  over 68 ticks until the player left, one burst), and the live captures `megan_dancing` (tick 45 the player asks, tick
-  46 both get `partyroom_dance` and the chatbox closes) and `party_pete_dancing` (tick 21 the player asks, tick 22 Pete
-  gets `partyroom_dance` and the chatbox closes). The drop capture is one run only; the drop's total and pace after tick
-  68 are not shown.
+  over 68 ticks until the player left, one burst), and the live captures `megan_dancing` (tick 45 sends "Dance with me
+  Megan!", tick 46 both get `partyroom_dance` and the chatbox closes) and `party_pete_dancing` (tick 21 the player's
+  line is clicked, tick 22 Pete gets `partyroom_dance` and the chatbox closes). The drop capture is one run only; the
+  drop's total and pace after tick 68 are not shown.
 
 ## How a deposit stays safe
 

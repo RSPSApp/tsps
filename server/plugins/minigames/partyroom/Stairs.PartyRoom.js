@@ -10,8 +10,9 @@
  * (plugins/agent/data/transports.json): 3038,3382 -> 3014,9951 and 3053,3382 -> 3065,9951, and the
  * two passageways back. They are not derivable from the map (the museum is a separate map area, not
  * a floor of the party room), which is why the generic climb resolver finds nothing. The staircases
- * are walked, not climbed: no animation, the move a tick after the click, as Ladders handles every
- * staircase.
+ * are walked, not climbed: no animation, the move a tick after the click, as Ladders walks every
+ * staircase. Both directions are handled here, so the museum keeps working when the optional
+ * Ladders plugin is turned off.
  */
 const WEST_STAIRS = 24248;
 const EAST_STAIRS = 24249;
@@ -24,19 +25,15 @@ const EXIT_LANDINGS = new Map([
   [3066, { x: 3053, y: 3382, z: 0 }],
 ]);
 
-let api = null;
 let core = null;
 
 const landingFor = (stairs) => (stairs === WEST_STAIRS ? WEST_LANDING : stairs === EAST_STAIRS ? EAST_LANDING : null);
 
-/** Climb-down on either museum staircase: hand Ladders the landing, so it moves on its usual tick. */
+/** Climb-down on either museum staircase: walk onto the museum's landing. */
 function climbDown({ player, object, objectId }) {
   const landing = landingFor(objectId);
   if (!landing || object?.getLocation?.()?.getZ?.() !== 0) return false;
-  api.emitCustomEvent("ladders:climbDown", {
-    player, object, destination: new core.Location(landing.x, landing.y, landing.z),
-  });
-  return true;
+  return travel(player, new core.Location(landing.x, landing.y, landing.z));
 }
 
 /** Leave on the museum's old passageway: back up beside the staircase that brought the player down. */
@@ -48,24 +45,31 @@ function leaveMuseum({ player, object, objectId }) {
   return travel(player, new core.Location(landing.x, landing.y, landing.z));
 }
 
-/** The walk-through move Ladders gives a staircase, for a loc it does not own (no animation). */
+/**
+ * The walk-through move a staircase gets (no animation), one cycle after the click. The delayed
+ * step belongs to the click that started it: a walk, a teleport, death or a logout in between
+ * cancels it, and it releases only the movement hold it took.
+ */
 function travel(player, destination) {
   const movement = player.getMovementQueue();
   if (movement.isMovementBlocked()) return false;
   const start = player.getLocation().clone();
+  const teleportSerial = player.getTeleportSerial();
   const privateArea = player.getPrivateArea();
   movement.setBlockMovement(true).reset();
+  const hold = movement.getBlockMovementGeneration();
   core.TaskManager.submit(new (class extends core.Task {
     constructor() { super(1, player, !movement.didMovePreviousCycle()); }
     execute() {
-      if (player.isRegistered() && player.getLocation().equals(start) && player.getHitpoints() > 0
+      if (player.isRegistered() && player.getLocation().equals(start)
+        && player.getTeleportSerial() === teleportSerial && player.getHitpoints() > 0
         && player.getPrivateArea() === privateArea) {
         player.moveTo(destination);
       }
       this.stop();
     }
     stop() {
-      movement.setBlockMovement(false);
+      if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
       super.stop();
     }
   })());
@@ -73,10 +77,9 @@ function travel(player, destination) {
 }
 
 function attach(pluginApi) {
-  api = pluginApi;
   core = pluginApi.core;
-  api.onObjectInteraction("Staircase", { "Climb-down": climbDown });
-  api.onObjectInteraction("Old passageway", { Leave: leaveMuseum });
+  pluginApi.onObjectInteraction("Staircase", { "Climb-down": climbDown });
+  pluginApi.onObjectInteraction("Old passageway", { Leave: leaveMuseum });
 }
 
 module.exports = { attach };

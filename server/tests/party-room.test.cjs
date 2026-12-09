@@ -75,6 +75,16 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  // The staircase case also runs with the optional Ladders plugin off (the child test below), so
+  // the museum must not depend on it being registered.
+  if (process.env.PARTY_ROOM_TEST_SCENARIO === 'no-ladders') {
+    const switches = PM.loadPluginSwitches.bind(PM);
+    PM.loadPluginSwitches = (settings) => {
+      const config = switches(settings);
+      config.switches.set('ladders', false);
+      return config;
+    };
+  }
   PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
   core = PM.getCoreApi();
   core.RegionManager.init();
@@ -1113,7 +1123,7 @@ test('Megan keeps the coins when the beer has nowhere to go', async () => {
     await finish(player);
     assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.BEER), 0);
     assert.equal(player.getInventory().getAmount(COINS), 3, 'the coins are kept');
-    assert.ok(messages.includes('You need a free inventory slot for the beer.'), JSON.stringify(messages));
+    assert.ok(messages.includes("You don't have enough inventory space."), JSON.stringify(messages));
     assert.ok(!messages.includes('Megan has given you a beer.'), 'the hand-out line is not printed');
   } finally {
     removeNpc(megan);
@@ -1150,6 +1160,32 @@ test('Lucy sells a beer for 2 coins through her generated transcript', async () 
     assert.equal(player.getInventory().getAmount(COINS), 0);
   } finally {
     removeNpc(lucy);
+  }
+});
+
+test('one beer order charges two coins once, even with change in the purse', async () => {
+  present();
+  for (const [npcId, x, y, name, hasMenu] of [
+    [core.NpcIdentifiers.MEGAN, 3043, 3373, 'meganfourcoins', true],
+    [core.NpcIdentifiers.LUCY, 3046, 3383, 'lucyfourcoins', false],
+  ]) {
+    const npc = spawnNpc(npcId, x, y, 1);
+    try {
+      const player = newPlayer(name, new core.Location(hasMenu ? x : x + 1, hasMenu ? y + 1 : y, 1));
+      player.getInventory().adds(COINS, 4);
+      const messages = [];
+      const sendMessage = player.sendMessage.bind(player);
+      player.sendMessage = (text, ...args) => { messages.push(text); return sendMessage(text, ...args); };
+      await talkTo(player, npc);
+      if (hasMenu) await choose(player, 'One beer please Megan!');
+      await finish(player);
+      assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.BEER), 1, `${name}: one order, one beer`);
+      assert.equal(player.getInventory().getAmount(COINS), 2, `${name}: the change is kept`);
+      assert.ok(!messages.includes("You don't have enough coins."), `${name}: no coin refusal ${JSON.stringify(messages)}`);
+      assert.ok(!messages.includes("You don't have enough inventory space."), `${name}: no space refusal ${JSON.stringify(messages)}`);
+    } finally {
+      removeNpc(npc);
+    }
   }
 });
 
@@ -1232,8 +1268,12 @@ test('the barmaids re-check the chest before playing the party room line', async
     assert.ok(index >= 0, JSON.stringify(menu?.options));
     seed([]);
     await nativeChoice(player, index + 1);
-    const after = await menuOf(player);
-    assert.ok(!after || !after.options.includes(option), 'the emptied chest drops the line from the re-drawn menu');
+    // The choice is answered against the chest as it is now, so the re-drawn menu (immediately,
+    // not after playing out the line) leaves the option out and keeps the others.
+    const after = core.MultiChatboxPrompt.getPending(player);
+    assert.ok(after, 'the menu is re-drawn');
+    assert.ok(after.options.includes("I've got this beer glass..."), JSON.stringify(after.options));
+    assert.ok(!after.options.includes(option), 'the emptied chest drops the line from the re-drawn menu');
   } finally {
     removeNpc(emily);
   }
@@ -1268,4 +1308,49 @@ test('Climb-down on both party room staircases reaches the Old School Museum, an
   player.setLocation(new core.Location(3038, 3382, 1));
   await click(objectClick(24252, [3037, 3383], 1));
   assert.deepEqual(at(), [3038, 3382, 0], 'the top staircase goes down a floor, not to the museum');
+});
+
+test('a pending museum exit gives way to a later teleport and keeps its movement hold', async () => {
+  present();
+  core.RegionManager.loadMapFiles(3014, 9951);
+  const start = new core.Location(3014, 9951, 0);
+  const player = newPlayer('stairrace', start);
+  const movement = player.getMovementQueue();
+  // Clicking Leave right after walking there is the real case: the move is one cycle away.
+  movement.lastMoveCycle = core.World.getProcessCycle() - 1;
+  await player.testConnection.dispatch([objectClick(31892, [3013, 9951])]);
+  player.testConnection.processTurnPackets();
+  core.TaskManager.processWalkTo(player.getIndex());
+  assert.equal(movement.isMovementBlocked(), true, 'the real object click scheduled the walk');
+  // In that window a teleport lands on the same tile, and another system takes the hold.
+  player.moveTo(start);
+  movement.setBlockMovement(true);
+  ticks(2);
+  assert.ok(player.getLocation().equals(start), 'the teleport is not undone');
+  assert.equal(movement.isMovementBlocked(), true, 'and the hold it took is not released');
+  movement.setBlockMovement(false);
+});
+
+test('the museum stairs work with the Ladders plugin off', async () => {
+  present();
+  core.RegionManager.loadMapFiles(3037, 3383);
+  core.RegionManager.loadMapFiles(3014, 9951);
+  const player = newPlayer('stairsalone', new core.Location(3038, 3382, 0));
+  const at = () => [player.getLocation().getX(), player.getLocation().getY()];
+  const click = async (packet) => { await send(player, packet); player.setNeedsPlacement(false); };
+  await click(objectClick(24248, [3037, 3383], 3));
+  assert.deepEqual(at(), [3014, 9951], 'the west staircase still lands in the museum');
+  await click(objectClick(31892, [3013, 9951]));
+  assert.deepEqual(at(), [3038, 3382], 'and Leave still returns');
+});
+
+test('the museum stairs also work in a server without the optional Ladders plugin', () => {
+  const { spawnSync } = require('node:child_process');
+  const env = { ...process.env, PARTY_ROOM_TEST_SCENARIO: 'no-ladders' };
+  delete env.NODE_TEST_CONTEXT;
+  const result = spawnSync(process.execPath, ['--test', '--test-name-pattern=^the museum stairs work with the Ladders plugin off$', __filename], {
+    cwd: process.cwd(), env, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
+  });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.match(result.stdout, /the museum stairs work with the Ladders plugin off/, 'the isolated child must run the case');
 });

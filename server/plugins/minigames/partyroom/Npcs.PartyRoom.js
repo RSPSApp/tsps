@@ -8,15 +8,16 @@
  *
  * The words are the generated transcript in data/definitions/npc-dialogues.json; this file only
  * owns the steps the Wiki leaves to the game: the coin condition, the beer hand-out and the two
- * dance scenes. The dances are one sequence, the cache's `partyroom_dance` (784, loops, 37 ticks),
- * as live OSRS sends it in the reporter's captures megan_dancing and party_pete_dancing: Megan and
- * the player both get it on the tick after "Dance with me Megan!", Pete alone gets it as the
- * chatbox closes. No sound is sent.
+ * dance scenes. It is the barmaids' only seller; DialogueHandouts does not list them, so one order
+ * is one beer. The dances are one sequence, the cache's `partyroom_dance` (784, loops, 37 ticks),
+ * as live OSRS sends it in the reporter's captures megan_dancing and party_pete_dancing: clicking
+ * Continue on the final line sends it on the next tick (Megan and the player both, at tick 46;
+ * Pete alone, and his chatbox closes, at tick 22). No sound is sent.
  */
 const Store = require("./Store.PartyRoom");
 
 const BEER_PRICE = 2;
-const FULL_INVENTORY = "You need a free inventory slot for the beer.";
+const FULL_INVENTORY = "You don't have enough inventory space.";
 /** The high-value line live OSRS uses to gate the city barmaids' party-room option (Wiki: Party Room). */
 const HIGH_VALUE_CONDITION = "if there are high value items in the party room chest:";
 const FREE_VALUE = 50000;
@@ -126,7 +127,7 @@ function danceSequence() {
   return id;
 }
 
-/** The action's dance: both dance for Megan, Pete alone for his, and the chatbox closes in the same tick. */
+/** The action's dance: both dance for Megan, Pete alone for his; the chatbox closes in that tick. */
 function dance(event) {
   const wanted = DANCES.get(event.stepId);
   if (!wanted || !page(event, wanted.page) || !event.npc) return;

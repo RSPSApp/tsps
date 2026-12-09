@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/scenario-bot-scripts.test.cjs
 //
-// Scenario tests (tests/helpers/scenario.cjs): the bot scripts in plugins/bots/scripts played in
+// Scenario tests (tests/helpers/scenario.cjs): the bot scripts in plugins/scriptbots/scripts played in
 // a real headless world, judged by what the player ends up with, not by what the code calls.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
@@ -37,7 +37,10 @@ test("bank_items: walks to the bank and deposits all but what it keeps", async (
   assert.equal(run.reached, true, run.why);
   const names = s.sdk.getInventory().map((item) => item.name);
   assert.deepEqual(names, ["Bronze axe"]);
-  assert.equal(s.sdk.getBankItems?.().some?.((item) => /^logs$/i.test(item.name)) ?? true, true);
+  // The bank is closed again: its contents are the account's, read on the server.
+  const logs = s.core.ItemIdentifiers.LOGS;
+  const banked = s.player.getBanks().reduce((sum, bank) => sum + (bank?.getAmount(logs) ?? 0), 0);
+  assert.equal(banked, 3, "all three logs are in the bank");
 });
 
 test("SDK code as a scenario: a sandboxed run reads the world", async (t) => {

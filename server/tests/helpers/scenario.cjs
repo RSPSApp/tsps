@@ -133,13 +133,22 @@ async function scenario(t, setup = {}) {
         }
       }
     } finally {
-      BotSDK.nextTick = null;
-      Math.random = random;
+      if (execution.status === "running") execution.stop("cancelled", held ? "The scenario's condition held" : "The scenario ran out of ticks");
+    }
+    // A stopped run ends at its next checkpoint. The world keeps ticking meanwhile, as a live
+    // server does, and this helper gives those ticks (nothing else wakes the waits it parks).
+    let ended = false;
+    execution.done.then(() => { ended = true; }, () => { ended = true; });
+    for (let round = 0; !ended && round < 200; round++) {
       const parked = waiting;
       waiting = [];
-      if (execution.status === "running") execution.stop("cancelled", held ? "The scenario's condition held" : "The scenario ran out of ticks");
       for (const resolve of parked) resolve();
+      for (let i = 0; i < 3 && !ended; i++) await settle();
+      if (!ended) core.World.process();
     }
+    BotSDK.nextTick = null;
+    Math.random = random;
+    if (!ended) throw new Error("The run did not end after it was stopped");
     const summary = await execution.done;
     const reached = until ? held : summary.status === "finished";
     const why = reached ? null

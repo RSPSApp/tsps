@@ -67,7 +67,7 @@ Use your own worktree's agent MCP ([testing.md](testing.md)); never another work
 | Watch | `execution_status { player }`, `list_bots { filter? }`, vision tools | status, last result, errors, log lines |
 | Alter a running bot | `set_bot_params` (merges, restarts at once), `set_bot_routine` (another script), `set_bot_setup` (levels, items, place) | |
 | Pause / resume | `hold_bot`, `release_bot` | release also ends a takeover |
-| Create or change a plan | `bot_plan { op: "save", plan }` | rows `{ script, count, params?, location? }` or `{ script, players: [...] }`, 1-12 rows |
+| Create or change a plan | `bot_plan { op: "save", plan }` | rows `{ script, count, params?, location?, keep? }`, `{ script, count, near: "wilderness-players", perRegion }` or `{ script, players: [...] }`, 1-12 rows |
 | Delete a plan | `bot_plan { op: "delete", id }` | |
 
 A typical loop for a new script: `execute_code` until it works, add the file, restart,
@@ -91,6 +91,13 @@ row's `count` or a param value can use as `"$name"`:
 Set them in `::sbots` (Plans tab, which also lists what a deployment would log in, and where, as you change them) or pass `variables` to `bot_plan` deploy; a count of 0 skips
 the row. The Living World is a script (`living_world`, a director that picks each account's next
 job) plus plans over it; it has no commands of its own.
+
+A row with `keep: true` holds its count while the plan is deployed: a bot that dies or logs out is
+replaced at the row's location (a new bot logs in; it is not walked back from where it respawned).
+A `near: "wilderness-players"` row is kept too but has no location: it keeps `perRegion` bots in
+each 64x64 map square of the Wilderness a real player is in, `count` at most in all, and logs a bot
+out once no player has been within a square of it for a minute. The built-in `wilderness-pvp` plan
+is both: a kept row per PvP hotspot and the roamers around players.
 
 ## Before you push
 

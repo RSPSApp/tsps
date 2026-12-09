@@ -45,6 +45,7 @@ function deployPopulation() {
 
 function startServer() {
   Host.startWorld();
+  Control.startKeeper();
   deployPopulation();
 }
 

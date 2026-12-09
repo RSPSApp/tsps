@@ -192,3 +192,61 @@ test("plan-preview: rows with variables filled in, the bots that would log in, w
   assert.match(control("plan-preview", { id: "pv", location: { x: 1, y: 1, z: 0 } }).problems[0], /already deployed/);
   assert.throws(() => control("plan-preview", { id: "pv", variables: { n: 99 } }), /must be 0-10/);
 });
+
+test("kept rows replace a bot that dies; near rows keep bots around Wilderness players and let them go", () => {
+  setup();
+  const where = new Map();
+  const players = [];
+  const gone = [];
+  const deployBots = ({ count, location, prefix }) => ({
+    spawned: Array.from({ length: count }, () => {
+      const name = `${prefix}${spawned.length + 1}`;
+      spawned.push({ name, at: location });
+      where.set(name, location);
+      return name;
+    }),
+  });
+  const deps = { deployBots, removeBot: (name) => { gone.push(name); where.delete(name); } };
+  const S = {
+    realPlayersInWilderness: () => players,
+    location: (handle) => handle.at ?? where.get(handle.name),
+    player: (name) => (where.has(name) ? { name } : null),
+    wildernessTile: (tile) => tile.y >= 3525,
+    tileBlocked: () => false,
+    water: () => false,
+    log() {},
+  };
+  const hotspot = { x: 3090, y: 3531, z: 0 };
+  Plans.save({ id: "keep-test", rows: [
+    { script: "roam", count: 2, location: hotspot, keep: true },
+    { script: "roam", count: 4, near: "wilderness-players", perRegion: 3, prefix: "Pker" },
+  ] }, { scripts: new Set(["roam"]) });
+  const deployed = Plans.deploy("keep-test", { deploy: deployBots, play() {}, source: "test" });
+  assert.equal(deployed.bots.length, 2, "a near row logs nobody in until players come");
+
+  Plans.keepPlans(S, deps, 0);
+  assert.equal(spawned.length, 2, "full rows and no Wilderness players: nothing to do");
+
+  Plans._keeper.died.add(deployed.bots[0].toLowerCase());
+  Plans.keepPlans(S, deps, 1000);
+  assert.deepEqual(gone, [deployed.bots[0]], "the dead bot logs out");
+  assert.equal(spawned.length, 3);
+  assert.deepEqual(spawned[2].at, hotspot, "and a new one logs in at the row's place");
+
+  players.push({ at: { x: 3100, y: 3600, z: 0 } });
+  Plans.keepPlans(S, deps, 2000);
+  const roamers = spawned.slice(3);
+  assert.equal(roamers.length, 3, "perRegion roamers around the player");
+  for (const { at } of roamers) assert.equal(`${at.x >> 6}:${at.y >> 6}`, "48:56");
+
+  players.push({ at: { x: 3300, y: 3700, z: 0 } });
+  Plans.keepPlans(S, deps, 3000);
+  assert.equal(spawned.length - 3, 4, "count caps the row: one more, in the second player's square");
+
+  players.length = 0;
+  Plans.keepPlans(S, deps, 30_000);
+  assert.equal(gone.length, 1, "roamers stay a while after the players leave");
+  Plans.keepPlans(S, deps, 64_000);
+  assert.deepEqual(gone.slice(1).sort(), spawned.slice(3).map((bot) => bot.name).sort(), "then log out");
+  assert.equal(Plans.list().find((plan) => plan.id === "keep-test").deployed.bots.length, 2, "the kept row stays full");
+});

@@ -266,6 +266,12 @@ function stopPlan({ id }) {
   return Plans.stop(id, { removeBot: (name) => Host.remove(name), unplay: (name) => unplay(name) });
 }
 
+/** Once the world is up: deployed plans' kept rows stay full (Plans.startKeeper). */
+function startKeeper() {
+  const { worldServer } = require("../sdk/Server.PlayerSdk");
+  return Plans.startKeeper(worldServer(), { deployBots: deploy, removeBot: (name) => Host.remove(name) });
+}
+
 /** The scripts there are, for checking a plan before it is saved. */
 const known = () => ({ scripts: new Set(Host.scripts().keys()) });
 
@@ -419,4 +425,4 @@ function registerControl(pluginApi) {
   api.registerCommand("sbot", command, api.core.PlayerRights.ADMINISTRATOR, "ScriptBots: log in and control bots that run bot scripts");
 }
 
-module.exports = { registerControl, answer, actions, parseCommandParams, describe };
+module.exports = { registerControl, startKeeper, answer, actions, parseCommandParams, describe };

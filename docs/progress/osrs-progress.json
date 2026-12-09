@@ -43084,7 +43084,8 @@
             "PR #266 (b3ef7054): revert/reclaim, graceful recolours and the three rune scimitar kits (no ornamented scimitars in this cache revision) remain.",
             "PR #751 (f9354e6b): remaining definitions, effects, feedback and edge cases completed.",
             "Main 3b61a15a8 (6 November 2026): #2279 fix: restore weapon poison and whip mix recipes; #2290 Return ornament kits when dismantling kit items; #2401 Items: implement and audit ornament kits. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4314 Settings: Death protection from cosmetics keeps ornamented items on a PvM death. #3053 Makeover Mage: the Halloween skin colours need their unlocks again. #3032 Skin colour fixes."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4314 Settings: Death protection from cosmetics keeps ornamented items on a PvM death. #3053 Makeover Mage: the Halloween skin colours need their unlocks again. #3032 Skin colour fixes.",
+            "Refs #6002 partially: correct four authored dark-bow paint results to current-cache equipped variants; six cleaning-cloth recolours lost in unprotected dangerous PvP return their base weapon without dye, preserving normal ranking, metadata and floor/loot-key ownership. Loot Keys evaluates final converted items. Other equipment families and the complete BH/PvP report remain open."
           ],
           "taskDetails": [
             {

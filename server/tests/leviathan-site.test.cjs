@@ -415,3 +415,23 @@ test('a death on the climb tick still clears busy', t => {
   h.step(1);
   assert.equal(h.p.getMovementQueue().isMovementBlocked(), false);
 });
+
+test('a real death during the row-out or the climb stays held through its animation', t => {
+  for (const at of ['row', 'climb']) {
+    const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+    Site.attach(h.api);
+    h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+    h.p.setLocation(h.Common.location(h.Common.data.site.campReturn));
+    Site.travel({ player: h.p, objectId: 49212 });
+    const session = Site.sessionOf(h.p);
+    t.after(() => session.end());
+    if (at === 'climb') {
+      h.step(h.Common.data.site.rowOut.closeTicks);
+      Site.climb({ player: h.p, objectId: 47593 });
+    } else h.step(1);
+    h.p.appendDeath();
+    h.step(3);
+    assert.equal(h.p.isDyingReturn(), true, at);
+    assert.equal(h.p.getMovementQueue().isMovementBlocked(), true, `${at}: the death's hold survives the site's release`);
+  }
+});

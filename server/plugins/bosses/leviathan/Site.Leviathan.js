@@ -132,12 +132,23 @@ function fade(player, out) {
     postScripts: [{ scriptId: FADE_SCRIPT, args }],
   });
 }
-function hold(player, held) {
+function setBusy(player, busy) {
+  const id = Common.core.CacheDefinitions?.getVarbitId?.('busy');
+  if (id != null) player.getPacketSender().sendVarbit(id, busy ? 1 : 0);
+}
+/** Holds the player still; returns the hold's generation for `release`. */
+function hold(player) {
   const movement = player.getMovementQueue();
-  if (held) movement.reset();
-  movement.setBlockMovement(held);
-  const busy = Common.core.CacheDefinitions?.getVarbitId?.('busy');
-  if (busy != null) player.getPacketSender().sendVarbit(busy, held ? 1 : 0);
+  movement.reset();
+  movement.setBlockMovement(true);
+  setBusy(player, true);
+  return movement.getBlockMovementGeneration();
+}
+/** Lets go only of a hold nobody has taken since (a death's, say, stays until its respawn). */
+function release(player, generation) {
+  const movement = player.getMovementQueue();
+  if (movement.getBlockMovementGeneration() === generation) movement.setBlockMovement(false);
+  setBusy(player, false);
 }
 /**
  * rsprox 20261209T073937 ticks 124-132 (camp Travel), 550, 555 and 1750: "You row out to the island..."
@@ -149,13 +160,13 @@ function rowOut(player, session) {
   const { message, face, minimapTicks, moveTicks, inTicks, closeTicks } = Common.data.site.rowOut;
   const { StatementDialogue } = Common.core, sender = player.getPacketSender();
   const current = () => player.isRegistered() && sessionOf(player) === session;
-  hold(player, true);
+  const generation = hold(player);
   fade(player, true);
   StatementDialogue.send(player, message, false);
   Common.later(minimapTicks, () => current() && sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
   Common.later(moveTicks, () => {
     if (!player.isRegistered()) session.end(); // logged out on the way: never entered the island
-    if (!current()) return;
+    if (!current() || player.isDyingReturn()) return; // a death ends the session at its respawn
     session.area.enter(player);
     player.moveTo(session.tile(Common.data.site.islandArrival));
     player.setPositionToFace(session.tile(face));
@@ -164,10 +175,10 @@ function rowOut(player, session) {
   Common.later(inTicks, () => {
     if (!player.isRegistered()) return;
     // Undone even when the session ended on the way (a death), so the client isn't left without a minimap.
-    hold(player, false);
+    release(player, generation);
     sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
     fade(player, false);
-    if (current()) StatementDialogue.send(player, message, true);
+    if (current() && !player.isDyingReturn()) StatementDialogue.send(player, message, true);
   });
   Common.later(closeTicks, () => player.isRegistered() && sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID));
 }
@@ -198,12 +209,12 @@ function climb({ player, objectId }) {
 function enterArena(session) {
   const { player } = session, { seq, message, moveTicks, spawnTicks } = Common.data.site.climb;
   session.climbing = true;
-  hold(player, true);
+  const generation = hold(player);
   player.setPositionToFace(session.tile(Common.data.site.handholds));
   player.performAnimation(new Common.core.Animation(seq));
   Common.later(moveTicks, () => {
-    if (player.isRegistered()) hold(player, false);
-    if (session.ended) return;
+    if (player.isRegistered()) release(player, generation);
+    if (session.ended || player.isDyingReturn()) return;
     player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, message);
     player.moveTo(session.tile(Common.data.site.arenaArrival));
     session.sealArena();

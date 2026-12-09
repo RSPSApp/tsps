@@ -201,6 +201,7 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "./water/WaterTextureIds";
 
 import * as render from "./render";
+import { getCameraViewportRect } from "./render/viewportRect";
 import { getPerformancePolicy, type PerformancePolicy } from "../game/performance/PerformancePolicy";
 import { RENDER_CONSTANTS, TextureFilterMode, HD_AUTO_FOG_DEPTH_FACTOR } from "./render/constants";
 import type {
@@ -1973,6 +1974,11 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     public updateCameraFollow(deltaTime?: number, timeSec?: number): void {
         return render.updateCameraFollow(this, deltaTime, timeSec);
+    }
+
+    /** The camera's bounds after native viewport-shape/FOV clamping: where the scene is drawn. */
+    public getSceneViewportClipRect(): { x: number; y: number; width: number; height: number } {
+        return getCameraViewportRect(this.osrsClient.camera);
     }
 
     public getSceneViewportWidgetRect(): { x: number; y: number; width: number; height: number } {

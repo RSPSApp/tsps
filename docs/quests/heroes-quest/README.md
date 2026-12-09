@@ -57,13 +57,14 @@ the feather, and the Port Sarim boat to Entrana; the rest of the quest is unplay
 - **partial** (2026-12-08) An unauthorised outside click on Scarface Pete's front door (2627 at
   2774,3187) now stops on the approach tile, and Garv interrupts with "Oi! Where do you think
   you're going pal?" before the door swings or sounds. A Black Arm member who passes Garv's
-  stage-9 disguise and papers checks, or has already completed the quest, may use the door. An
-  outsider cannot follow an admitted player through the open leaf: a front-courtyard walk into the
-  mansion is refused while the player is still outside. Cancelling Garv's door conversation no
-  longer leaves a pending door for a later Talk-to. The combat permission check allows a Phoenix member from
-  Charlie's side-entrance step (stage 4) onward, answers only a chosen attack rather than a passive
-  target scan, and keeps the Black Arm stage-11 exception for the solo route. The refusals use the
-  Wiki's [Heroes' Quest transcript](https://oldschool.runescape.wiki/w/Transcript:Heroes%27_Quest).
+  stage-9 disguise and papers checks, or has already completed the quest, is walked through on
+  their own client: the open leaf and inviswall are sent only to them, and the shared door stays
+  closed, so nobody can follow. Anyone inside may leave the same way. Cancelling Garv's door
+  conversation no longer leaves a pending door for a later Talk-to. The combat permission check
+  allows a Phoenix member from Charlie's side-entrance step (stage 4) onward, answers only a
+  chosen attack rather than a passive target scan, and keeps the Black Arm stage-11 exception for
+  the solo route. The refusals use the Wiki's
+  [Heroes' Quest transcript](https://oldschool.runescape.wiki/w/Transcript:Heroes%27_Quest).
   See `server/tests/heroes-mansion-grip.test.cjs` for door packet and combat policy coverage.
 - **open** The solo route above is a documented deviation from live, not a defect to fix. #4305
 

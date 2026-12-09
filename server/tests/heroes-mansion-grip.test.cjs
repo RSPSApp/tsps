@@ -131,6 +131,8 @@ function realDoorClick(p, x = DOOR_TILE[0], y = DOOR_TILE[1]) {
 
 const sentString = (p, text) => p.packets.some(([name, args]) => name === "sendString" && String(args[0]) === text);
 const doorSoundSent = (p) => p.packets.some(([name]) => name === "sendSoundEffect");
+const sentObjectAt = (p, y) => p.packets.some(([name, args]) =>
+  name === "sendObject" && args[0]?.getId?.() === FRONT_DOOR && args[0]?.getLocation?.().getY() === y);
 
 /** Garv has the chatbox: interface 231, his chathead, his name and his line. */
 function assertGarvInterrupts(t, p) {
@@ -229,22 +231,34 @@ test("a Black Arm member before Trobert's papers is turned away", (t) => {
   assert.equal(doorToggle(p).handled, true);
 });
 
-test("a Black Arm member on the mansion stage walks in as any door", (t) => {
+test("a Black Arm member on the mansion stage walks in through his own door view", (t) => {
   const p = player(t, BLACK_ARM, 10); // STAGE_BLACK_MANSION
-  assert.equal(doorToggle(p).handled, false, "left to the Doors plugin");
+  assert.equal(doorToggle(p).handled, true, "the walk-through takes the click");
   assert.equal(p.getDialogueManager().isActive(), false, "no refusal conversation");
+  ticks(p, 6);
+  assert.equal(p.getLocation().getY(), DOOR_TILE[1] + 1, "walked one tile in");
+  assert.ok(doorLeafAt(DOOR_TILE[1]), "the shared door stays closed");
+  assert.equal(doorLeafAt(DOOR_TILE[1] + 1), null);
+  assert.ok(sentObjectAt(p, DOOR_TILE[1] + 1), "only this client sees the open leaf");
 });
 
 test("a Black Arm member who completed Heroes' Quest may still enter to help", (t) => {
   const p = player(t, BLACK_ARM, 15);
-  assert.equal(doorToggle(p).handled, false);
+  assert.equal(doorToggle(p).handled, true);
   assert.equal(p.getDialogueManager().isActive(), false);
+  ticks(p, 6);
+  assert.equal(p.getLocation().getY(), DOOR_TILE[1] + 1);
+  assert.ok(doorLeafAt(DOOR_TILE[1]));
 });
 
 test("inside the mansion the door always lets the player out", (t) => {
   const p = player(t, BLACK_ARM, 8, INSIDE);
-  assert.equal(doorToggle(p).handled, false);
+  assert.equal(doorToggle(p).handled, true);
   assert.equal(p.getDialogueManager().isActive(), false);
+  ticks(p, 6);
+  assert.equal(p.getLocation().getY(), DOOR_TILE[1], "walked out to the doorway");
+  assert.ok(doorLeafAt(DOOR_TILE[1]), "the shared door stays closed");
+  assert.equal(doorLeafAt(DOOR_TILE[1] + 1), null);
 });
 
 for (const [label, gang, stage] of [
@@ -266,7 +280,7 @@ for (const [label, gang, stage] of [
   });
 }
 
-test("real door click: a dressed Hartigen at stage 9 is talked in and the conversation opens the door", (t) => {
+test("real door click: a dressed Hartigen at stage 9 is talked in and walked through the door", (t) => {
   const p = player(t, BLACK_ARM, 9);
   gearing(p);
   p.getInventory().adds(core.ItemIdentifiers.ID_PAPERS, 1);
@@ -275,10 +289,10 @@ test("real door click: a dressed Hartigen at stage 9 is talked in and the conver
   assert.ok(lines.some((line) => line.includes(GARV_OI)), lines.join(" | "));
   assert.ok(lines.some((line) => line.includes("You'd better come in then. Grip will want to talk to you.")), lines.join(" | "));
   assert.equal(quest().getStage(p), 10, "the conversation moves the player on");
-  assert.ok(doorLeafAt(DOOR_TILE[1] + 1), "and opens the door");
-  const closer = player(t, BLACK_ARM, 10, INSIDE);
-  realDoorClick(closer, DOOR_TILE[0], DOOR_TILE[1] + 1);
-  assert.ok(doorLeafAt(DOOR_TILE[1]), "closed again for the later tests");
+  ticks(p, 6);
+  assert.equal(p.getLocation().getY(), DOOR_TILE[1] + 1, "the line walks the player in");
+  assert.ok(doorLeafAt(DOOR_TILE[1]), "the shared door stays closed");
+  assert.equal(doorLeafAt(DOOR_TILE[1] + 1), null);
 });
 
 for (const [label, at] of [
@@ -296,68 +310,53 @@ for (const [label, at] of [
   });
 }
 
-test("an admitted Black Arm player's real door click opens it without Garv", (t) => {
+test("an admitted Black Arm player's real door click walks them in without Garv", (t) => {
   const p = player(t, BLACK_ARM, 10);
   realDoorClick(p);
   assert.equal(p.getDialogueManager().isActive(), false);
-  assert.equal(doorLeafAt(DOOR_TILE[1]), null, "the closed leaf left the doorway");
-  assert.ok(doorLeafAt(DOOR_TILE[1] + 1), "the open leaf stands one tile inside");
+  assert.equal(p.getLocation().getY(), DOOR_TILE[1] + 1, "walked one tile in");
+  assert.ok(doorLeafAt(DOOR_TILE[1]), "the shared door stays closed");
+  assert.equal(doorLeafAt(DOOR_TILE[1] + 1), null);
+  assert.ok(sentObjectAt(p, DOOR_TILE[1] + 1), "only this client sees the open leaf");
   assert.ok(doorSoundSent(p), "the door's own opening sound");
-  // Put it back for the later tests.
-  const closer = player(t, BLACK_ARM, 10, INSIDE);
-  realDoorClick(closer, DOOR_TILE[0], DOOR_TILE[1] + 1);
-  assert.ok(doorLeafAt(DOOR_TILE[1]));
 });
 
-test("an outsider cannot follow an admitted player through the open front door", (t) => {
+for (const [label, at] of [
+  ["five tiles south", [2774, 3181]],
+  ["four tiles east", [2778, 3186]],
+  ["four tiles west", [2770, 3186]],
+  ["the approach", [2774, 3186]],
+]) {
+  test(`an outsider at ${label} cannot walk through an admitted player's door`, (t) => {
+    const admitted = player(t, BLACK_ARM, 10);
+    realDoorClick(admitted);
+    assert.ok(doorLeafAt(DOOR_TILE[1]), "the shared door is still closed");
+    const outsider = player(t, 0, 0, at);
+    outsider.getMovementQueue().requestWalk(new core.Location(2774, 3190, 0), false);
+    ticks(outsider, 20);
+    const [x, y] = [outsider.getLocation().getX(), outsider.getLocation().getY()];
+    assert.ok(y <= DOOR_TILE[1], `stopped outside, reached ${x},${y}`);
+  });
+}
+
+test("an outsider cannot use Grip's Talk-to route to walk through the front door", (t) => {
   const admitted = player(t, BLACK_ARM, 10);
   realDoorClick(admitted);
-  assert.ok(doorLeafAt(DOOR_TILE[1] + 1), "the admitted player opened the door");
   const outsider = player(t, 0, 0);
-  outsider.getMovementQueue().requestWalk(new core.Location(2774, 3190, 0), false);
-  ticks(outsider, 8);
-  const y = outsider.getLocation().getY();
-  assert.ok(y <= DOOR_TILE[1], `the outsider is stopped outside, reached y=${y}`);
-  assert.ok(doorLeafAt(DOOR_TILE[1] + 1), "the open door is left as it was");
-  const closer = player(t, BLACK_ARM, 10, INSIDE);
-  realDoorClick(closer, DOOR_TILE[0], DOOR_TILE[1] + 1);
-  assert.ok(doorLeafAt(DOOR_TILE[1]), "closed again");
+  const grip = worldNpc(t, core.NpcIdentifiers.GRIP, GRIP_TILE);
+  new NPCOptionPacketListener().executeOption(outsider, grip.getIndex(), 1);
+  ticks(outsider, 12);
+  const [x, y] = [outsider.getLocation().getX(), outsider.getLocation().getY()];
+  assert.ok(y <= DOOR_TILE[1], `stopped outside, reached ${x},${y}`);
 });
 
-test("an admitted player walks through their own open front door", (t) => {
-  const p = player(t, BLACK_ARM, 10);
-  realDoorClick(p);
-  p.getMovementQueue().requestWalk(new core.Location(2774, 3190, 0), false);
-  ticks(p, 8);
-  const y = p.getLocation().getY();
-  assert.ok(y > DOOR_TILE[1], `the admitted player is inside, reached y=${y}`);
-  const closer = player(t, BLACK_ARM, 10, INSIDE);
-  realDoorClick(closer, DOOR_TILE[0], DOOR_TILE[1] + 1);
-  assert.ok(doorLeafAt(DOOR_TILE[1]), "closed again");
-});
-
-test("an outsider's click on an already-open leaf is interrupted and leaves it open", (t) => {
-  const admitted = player(t, BLACK_ARM, 10);
-  realDoorClick(admitted);
-  assert.ok(doorLeafAt(DOOR_TILE[1] + 1), "the admitted player opened the door");
-  const outsider = player(t, 0, 0, [DOOR_TILE[0], DOOR_TILE[1]]);
-  realDoorClick(outsider, DOOR_TILE[0], DOOR_TILE[1] + 1);
-  assertGarvInterrupts(t, outsider);
-  assert.ok(doorLeafAt(DOOR_TILE[1] + 1), "the open door is left open, not toggled by the outsider");
-  assert.deepEqual([outsider.getLocation().getX(), outsider.getLocation().getY()], [2774, 3186], "stepped back outside");
-  const closer = player(t, BLACK_ARM, 10, INSIDE);
-  realDoorClick(closer, DOOR_TILE[0], DOOR_TILE[1] + 1);
-  assert.ok(doorLeafAt(DOOR_TILE[1]), "closed again from inside");
-});
-
-test("leaving through the real door opens it without Garv", (t) => {
+test("leaving through the real door walks the player out without Garv", (t) => {
   const p = player(t, BLACK_ARM, 8, INSIDE);
   realDoorClick(p);
   assert.equal(p.getDialogueManager().isActive(), false);
-  assert.equal(doorLeafAt(DOOR_TILE[1]), null);
-  assert.ok(doorLeafAt(DOOR_TILE[1] + 1), "the door opened for someone inside");
-  realDoorClick(p, DOOR_TILE[0], DOOR_TILE[1] + 1);
-  assert.ok(doorLeafAt(DOOR_TILE[1]) && !doorLeafAt(DOOR_TILE[1] + 1), "and clicking it again closes it");
+  assert.equal(p.getLocation().getY(), DOOR_TILE[1], "walked out to the doorway");
+  assert.ok(doorLeafAt(DOOR_TILE[1]), "the shared door stays closed");
+  assert.equal(doorLeafAt(DOOR_TILE[1] + 1), null);
 });
 
 test("using an item on the door does not open it and does not start Garv", (t) => {
@@ -379,7 +378,7 @@ test("without black armour the same door click still refuses entry", (t) => {
   assert.equal(doorToggle(p).handled, true);
 });
 
-test("with Trobert's papers the door click runs Garv's infiltration and lets a dressed Hartigen in", (t) => {
+test("with Trobert's papers the door click runs Garv's infiltration and walks a dressed Hartigen in", (t) => {
   const p = player(t, BLACK_ARM, 9); // STAGE_BLACK_PAPERS
   gearing(p);
   p.getInventory().adds(core.ItemIdentifiers.ID_PAPERS, 1);
@@ -390,14 +389,10 @@ test("with Trobert's papers the door click runs Garv's infiltration and lets a d
   assert.ok(lines.some((line) => line.includes("I assume you have your I.D. papers then?")), lines.join(" | "));
   assert.ok(lines.some((line) => line.includes("You'd better come in then. Grip will want to talk to you.")), lines.join(" | "));
   assert.equal(quest().getStage(p), 10, "the conversation moves the player onto the mansion stage");
-  // "You'd better come in then" opens the door itself (door:open), so the doorway no longer holds its closed leaf.
-  const state = { objects: MapObjects.getObjectsAt(new core.Location(DOOR_TILE[0], DOOR_TILE[1], 0), null) };
-  PM.emitCustomEvent("door:state", state);
-  const ids = state.objects.map((object) => object.getId());
-  assert.equal(ids.includes(FRONT_DOOR), false, `the closed door leaf is gone: ${ids.join(",")}`);
-  const closer = player(t, BLACK_ARM, 10, INSIDE);
-  realDoorClick(closer, DOOR_TILE[0], DOOR_TILE[1] + 1);
-  assert.ok(doorLeafAt(DOOR_TILE[1]), "closed again for the later tests");
+  ticks(p, 6);
+  assert.equal(p.getLocation().getY(), DOOR_TILE[1] + 1, "the line walks the player in");
+  assert.ok(doorLeafAt(DOOR_TILE[1]), "the shared door stays closed");
+  assert.equal(doorLeafAt(DOOR_TILE[1] + 1), null);
 });
 
 test("a cancelled door conversation cannot open the door from a later Talk-to", (t) => {

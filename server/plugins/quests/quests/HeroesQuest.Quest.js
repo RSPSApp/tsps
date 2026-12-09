@@ -34,7 +34,7 @@
  * low-population server a partner from the other gang is often not online and would block the quest.
  */
 module.exports = function registerHeroesQuest(api) {
-  const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Location, MapObjects } = api.core;
+  const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Location, GameObject, ForceMovement, ForceMovementTask, CacheDefinitions, Task, TaskManager } = api.core;
   const { registerQuest, startTranscript, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
   const Herblore = require("../../skills/herblore/Common.Herblore");
 
@@ -158,20 +158,20 @@ module.exports = function registerHeroesQuest(api) {
   const GARV_FRONT_REFUSAL_VARIANT = "master-thieves-armband-phoenix-gang-attempting-to-enter-scarface-pete-s-mansion-from-the-front";
   const GARV_INFILTRATION_VARIANT = "master-thieves-armband-black-arm-gang-infiltration";
   const GRIP_ATTACK_REFUSAL_VARIANT = "master-thieves-armband-black-arm-gang-when-trying-to-attack-grip";
-  /** The door a mansion conversation was had through, so its "You'd better come in then" line opens it (Biohazard's pattern). */
+  /** The door a mansion conversation was had through, so its "You'd better come in then" line walks the player in. */
   const pendingDoors = new WeakMap();
-  /** Set while the scripted door:open runs, so the door guard does not talk over it. */
-  const passingDoors = new WeakSet();
   /** The mansion's bounds: both wings, the front door and the arrowslit room Grip is shot from. */
   const MANSION_MIN_X = 2758;
   const MANSION_MAX_X = 2801;
   const MANSION_MIN_Y = 3181;
   const MANSION_MAX_Y = 3204;
   const MANSION_BOUNDS = [new Boundary(MANSION_MIN_X, MANSION_MAX_X, MANSION_MIN_Y, MANSION_MAX_Y, 0)];
-  /** The open leaf stands one tile inside; while the closed leaf holds the doorway, a walk cannot cross. */
-  const frontDoorIsOpen = () => !(MapObjects.getObjectsAt(
-    new Location(MANSION_FRONT_DOOR_X, MANSION_FRONT_DOOR_Y, 0), null) ?? [])
-    .some((object) => object.getId() === MANSION_FRONT_DOOR_ID);
+  /** The door's walked-through view: the open leaf's quarter turn, sound, ticks and walk animation. */
+  const MANSION_DOOR_OPEN_FACE = 2;
+  const MANSION_DOOR_SOUND = 62;
+  const MANSION_DOOR_OPEN_TICKS = 2;
+  const MANSION_DOOR_CLOSE_TICKS = 2;
+  const MANSION_DOOR_WALK_ANIMATION = 819;
   /** Black Arm members Garv has admitted (reported to Trobert, on the mansion stage, or done and back to help). */
   const admittedThroughFront = (player) => isBlackArm(player) && quest.getStage(player) >= STAGE_BLACK_MANSION;
 
@@ -660,25 +660,48 @@ module.exports = function registerHeroesQuest(api) {
     event.destination = { x: MANSION_APPROACH.x, y: MANSION_APPROACH.y, z: sourceLocation.z };
   }
 
+  /** A delayed step that belongs to the player, as Cooks' Guild's door plays it. */
+  function later(player, ticks, action) {
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(ticks, player, false); }
+      execute() { this.stop(); action(); }
+    })());
+  }
+
   /**
-   * A mapped door's open leaf stays walkable until someone closes it, so an outsider could otherwise
-   * follow an admitted player through the front door. A front-courtyard walk into the mansion is
-   * refused for anyone Garv has not admitted; leaving and the side entrance are untouched.
+   * Walks one player through the front door as Cooks' Guild's door does: the doorway gets an inviswall
+   * and the open leaf on that client only, the player steps one tile across, and the closed door returns.
+   * The shared leaf never opens, so nobody else can follow through it.
    */
-  function routeMansionFollow(event) {
-    const { player, destination } = event;
-    if (!player || !destination) return;
-    const here = player.getLocation();
-    // Only north of the wall is inside (the doorway tile 3187 is still outside).
-    if (here.getZ() !== 0 || here.getY() > MANSION_FRONT_DOOR_Y) return;
-    if (destination.z !== 0 || destination.y <= MANSION_FRONT_DOOR_Y) return;
-    if (Math.abs(here.getX() - MANSION_FRONT_DOOR_X) > 3) return;
-    if (here.getY() < MANSION_FRONT_DOOR_Y - 4) return;
-    if (admittedThroughFront(player)) return;
-    if (!frontDoorIsOpen()) return;
-    // A walk route cannot be redirected like an object click (requestWalk keeps its own destination):
-    // refuse the click, leaving the player where they are, outside the wall.
-    event.handled = true;
+  function walkThroughMansionDoor(player, door) {
+    if (!player || !door || player.isPlayerBot?.() === true) return;
+    const doorTile = door.getLocation();
+    const inside = new Location(doorTile.getX(), doorTile.getY() + 1, doorTile.getZ());
+    const goingIn = player.getLocation().getY() <= MANSION_FRONT_DOOR_Y;
+    const from = goingIn ? doorTile : inside;
+    const sender = player.getPacketSender();
+    const wall = new GameObject(CacheDefinitions.getLocId("inviswall"), doorTile.clone(), door.getType(), door.getFace(), null);
+    const leaf = new GameObject(MANSION_FRONT_DOOR_ID, inside.clone(), door.getType(), MANSION_DOOR_OPEN_FACE, null);
+    sender.sendSound(MANSION_DOOR_SOUND, 1, 0);
+    player.getMovementQueue().setBlockMovement(true).reset();
+    later(player, MANSION_DOOR_OPEN_TICKS, () => {
+      // A stale click (walked or teleported away) does not pull the player back to the door.
+      if (player.isRegistered?.() === false || !player.getLocation().isWithinDistance(from, 1)) {
+        player.getMovementQueue().setBlockMovement(false);
+        return;
+      }
+      if (!player.getLocation().equals(from)) player.moveTo(from.clone());
+      sender.sendObject(wall);
+      sender.sendObject(leaf);
+      TaskManager.submit(new ForceMovementTask(player, 1,
+        new ForceMovement(from.clone(), new Location(0, goingIn ? 1 : -1), 0, 30, goingIn ? 0 : 2,
+          MANSION_DOOR_WALK_ANIMATION)));
+      later(player, MANSION_DOOR_CLOSE_TICKS, () => {
+        player.getMovementQueue().setBlockMovement(false);
+        sender.sendObjectRemoval(leaf);
+        sender.sendObject(door);
+      });
+    });
   }
 
   /**
@@ -691,16 +714,17 @@ module.exports = function registerHeroesQuest(api) {
   function guardMansionDoor(event) {
     if (event.handled || event.objectId !== MANSION_FRONT_DOOR_ID) return;
     const { player } = event;
-    if (passingDoors.has(player)) return;
-    // The real click walks the player onto the doorway tile itself (2774,3187), which is outside; the wall is
-    // between it and 3188, the first inside tile. Only north of the wall is "inside": anyone may leave.
-    if (player.getLocation().getY() > MANSION_FRONT_DOOR_Y) return;
-    const stage = quest.getStage(player);
-    // Reported to Trobert (papers), on the mansion stage, or done and back to help: the doors plugin opens it.
-    if (admittedThroughFront(player)) return;
-    // A bot has no chatbox; refuse it without opening Garv's conversation.
+    // A bot has no chatbox or client to show the door view to.
     if (player.isPlayerBot?.() === true) {
       event.handled = true;
+      return;
+    }
+    const stage = quest.getStage(player);
+    // Admitted Black Arm members, and anyone inside leaving, walk through on their own client: the
+    // shared leaf never opens, so an outsider cannot follow.
+    if (admittedThroughFront(player) || player.getLocation().getY() > MANSION_FRONT_DOOR_Y) {
+      event.handled = true;
+      walkThroughMansionDoor(player, event.object);
       return;
     }
     event.handled = true;
@@ -713,20 +737,15 @@ module.exports = function registerHeroesQuest(api) {
     startTranscript(api, player, GARV_NPC_ID, PAGE, GARV_FRONT_REFUSAL_VARIANT, null, garvNpc());
   }
 
-  /** Opens the door a conversation was had through, without the door guard stopping the scripted opening. */
+  /** Walks a conversation's player through the door it was had at, without opening the shared leaf. */
   function openPendingDoor(player) {
     const object = pendingDoors.get(player);
     pendingDoors.delete(player);
     if (!object || player.isRegistered?.() === false) return;
-    // A stale conversation (the player walked or teleported away) must not open a door elsewhere.
+    // A stale conversation (the player walked or teleported away) must not pull them to a door elsewhere.
     const at = object.getLocation?.();
     if (!at || !player.getLocation().isWithinDistance(at, 4)) return;
-    passingDoors.add(player);
-    try {
-      api.emitCustomEvent("door:open", { player, object, handled: false });
-    } finally {
-      passingDoors.delete(player);
-    }
+    walkThroughMansionDoor(player, object);
   }
 
   /**
@@ -814,7 +833,6 @@ module.exports = function registerHeroesQuest(api) {
   api.onCustomEvent("door:toggle", guardGuildDoor);
   api.onCustomEvent("door:toggle", guardMansionDoor);
   api.onObjectRoute(routeMansionDoor);
-  api.onWalkRoute(routeMansionFollow);
   api.onBeforeNpcInteraction(clearPendingDoor);
   api.registerArea(new ScarfacePeteMansion(MANSION_BOUNDS));
 

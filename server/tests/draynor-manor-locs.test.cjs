@@ -316,6 +316,17 @@ test("a teleport releases the crossing's clipping bypass", () => {
   assert.equal(player.hasFlag("movement:ignore-clipping"), false, "a teleport ends the crossing's collision override");
 });
 
+test("a crossing's borrowed clipping is never saved and ends at logout", () => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const { player } = actor(3108, 3352, 0);
+  click(player, O.LARGE_DOOR_L, 3108, 3353);
+  assert.ok(until(() => player.hasFlag("movement:ignore-clipping")), "the crossing borrows the flag");
+  assert.ok(!PlayerSave.fromPlayer(player).getFlags().includes("movement:ignore-clipping"),
+    "a save mid-crossing never carries free walking");
+  PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
+  assert.equal(player.hasFlag("movement:ignore-clipping"), false, "logout ends the crossing");
+});
+
 test("a diagonal approach to the front doors still walks the player inside", () => {
   const { player } = actor(3109, 3352, 0);
   click(player, O.LARGE_DOOR_L, 3108, 3353);
@@ -700,22 +711,26 @@ test("the lever steps the player out at +2 and through the bookcases at +4", () 
 });
 
 test("a walk click in the lever's delay cancels its forced exit", () => {
-  const { player, messages } = actor(3096, 3357, 0);
+  const { player, messages, varbits } = actor(3096, 3357, 0);
   click(player, O.LEVER, 3096, 3357);
   assert.ok(until(() => messages.length > 0), "the lever answers");
   player.getMovementQueue().requestWalk(new core.Location(3095, 3357, 0));
   tick(6);
   assert.deepEqual(at(player), [3095, 3357, 0], "the player's own route is not replaced");
+  assert.deepEqual(varbits.filter(([id]) => id === BUSY_VARBIT), [[BUSY_VARBIT, 1], [BUSY_VARBIT, 0]],
+    "the client BUSY state is cleared when the exit is cancelled");
 });
 
 test("a teleport in the lever's delay cancels its forced exit", () => {
-  const { player, messages } = actor(3096, 3357, 0);
+  const { player, messages, varbits } = actor(3096, 3357, 0);
   click(player, O.LEVER, 3096, 3357);
   assert.ok(until(() => messages.length > 0), "the lever answers");
   player.moveTo(new core.Location(3100, 3357, 1));
   player.needsPlacement = false;
   tick(6);
   assert.deepEqual(at(player), [3100, 3357, 1], "no delayed step walks the player on the new plane");
+  assert.deepEqual(varbits.filter(([id]) => id === BUSY_VARBIT), [[BUSY_VARBIT, 1], [BUSY_VARBIT, 0]],
+    "the client BUSY state is cleared when the exit is cancelled");
 });
 
 test("a second bookcase crossing keeps the panels out until the last restore", () => {
@@ -885,21 +900,44 @@ test("an old chair timer cannot drop the chair's new leader", () => {
   Chairs.stopFollowing(chair);
 });
 
-test("the three possessed chairs are spawned in the manor at the captured tiles", () => {
+test("the first-floor chair wakes on plane 1", (t) => {
+  const { NpcSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcSpawnDefinitionLoader");
+  core.RegionManager.loadMapFiles(3106, 3364);
+  new NpcSpawnDefinitionLoader().load();
+  NpcSpawnDefinitionLoader.activateNear(new core.Location(3106, 3364, 1), 20);
+  const chair = core.World.getNpcsNear(new core.Location(3106, 3364, 1), 1)
+    .find((npc) => npc.getId() === 3567 && npc.getLocation().getZ() === 1);
+  assert.ok(chair, "the first-floor chair is spawned");
+  const seen = worldActor(3104, 3364, 1);
+  t.after(() => {
+    core.World.getPlayers().removes(seen);
+    tickManor(2);
+  });
+  tickManor(1);
+  assert.equal(chair.getFollowing(), seen, "a player in its line of sight wakes it");
+});
+
+test("the four possessed chairs are spawned in the manor at the captured tiles", () => {
   const spawns = require("../data/definitions/npc-spawns.json");
   const entries = spawns.filter((spawn) => spawn.id === 3567);
   assert.deepEqual(entries.map((spawn) => [spawn.x, spawn.y, spawn.level]).sort(),
-    [[3117, 3356, 0], [3118, 3356, 0], [3119, 3356, 0]], "the captured chair spawns");
+    [[3106, 3364, 1], [3117, 3356, 0], [3118, 3356, 0], [3119, 3356, 0]], "the captured chair spawns");
   assert.equal(core.CacheDefinitions.getNpcId("draynor_possesed_chair"), 3567, "the cache's gameval");
+  const Chairs = require("../plugins/npcs/PossessedChairs.plugin")._test;
+  assert.deepEqual(Chairs.MANOR_CHAIRS.levels, [0, 1], "the chair area wakes both floors");
 
   // And the real spawn loader puts them in the world at those tiles.
   const { NpcSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcSpawnDefinitionLoader");
   core.RegionManager.loadMapFiles(3117, 3356);
+  core.RegionManager.loadMapFiles(3106, 3364);
   new NpcSpawnDefinitionLoader().load();
   NpcSpawnDefinitionLoader.activateNear(new core.Location(3117, 3356, 0), 20);
-  const live = core.World.getNpcsNear(new core.Location(3117, 3356, 0), 2)
+  NpcSpawnDefinitionLoader.activateNear(new core.Location(3106, 3364, 1), 20);
+  const nearest = (x, y, z) => core.World.getNpcsNear(new core.Location(x, y, z), 2)
     .filter((npc) => npc.getId() === 3567)
-    .map((npc) => [npc.getLocation().getX(), npc.getLocation().getY()])
+    .map((npc) => [npc.getLocation().getX(), npc.getLocation().getY(), npc.getLocation().getZ()])
     .sort();
-  assert.deepEqual(live, [[3117, 3356], [3118, 3356], [3119, 3356]], "the loader spawns the chairs");
+  assert.deepEqual(nearest(3117, 3356, 0), [[3117, 3356, 0], [3118, 3356, 0], [3119, 3356, 0]],
+    "the loader spawns the ground-floor chairs");
+  assert.deepEqual(nearest(3106, 3364, 1), [[3106, 3364, 1]], "the loader spawns the first-floor chair");
 });

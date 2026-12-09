@@ -49,6 +49,12 @@ export class PlayerSave {
         bankCustomQuantity: Player.BANK_CUSTOM_QUANTITY_ATTRIBUTE,
         bankPlaceholders: Player.BANK_PLACEHOLDERS_ATTRIBUTE,
     };
+    /**
+     * Movement privileges borrowed for one crossing are live state, not account state. A save
+     * taken mid-crossing must not bring free walking back at login (and an old save that has it
+     * is cleaned on load).
+     */
+    private static readonly TRANSIENT_FLAGS = new Set(["movement:ignore-clipping"]);
     /** Core state kept as attributes: logging out doesn't reset aggression tolerance (Wiki). */
     private static readonly persistentAttributeKeys = new Set<string>([
         ...Object.values(PlayerSave.LEGACY_FIELD_ATTRIBUTES),
@@ -539,7 +545,7 @@ export class PlayerSave {
                 continue;
             }
             const normalized = raw.trim();
-            if (normalized.length === 0 || seen.has(normalized)) {
+            if (normalized.length === 0 || seen.has(normalized) || PlayerSave.TRANSIENT_FLAGS.has(normalized)) {
                 continue;
             }
             seen.add(normalized);

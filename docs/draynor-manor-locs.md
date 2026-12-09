@@ -152,14 +152,20 @@ No player animation at all. Down teleports 3115,3357 → 3078,9771; up teleports
 
 ### Whistle-room door (22 at 3106,3361, plane 2)
 
-No capture of this door exists. It uses the panelled doors' captured pattern: `door_open` 62,
-`inviswall` + the 11445 panelled leaf, two ticks, and the player walks through. Marked unverified.
+rsprox 1002633 t1250-1253 records it (plus opens at t1358, t1364 and t1373): the click from
+3106,3362 sends `door_open` 62; at t1251 the player steps onto the door tile with `inviswall`
+rotation 1 on it and `draynorpanelleddoor_inactive` 11445 at 3106,3362 rotation 2; at t1253 the
+door is back and the leaf is gone. That is the same two-tick crossing as the panelled doors:
+`inviswall` + the 11445 leaf, two ticks, and the player walks through.
 
 ### Possessed chairs (NPC 3567; login scene, t144, t151)
 
 The capture spawns `draynor_possesed_chair` (gameval; the cache name is `null`) at **3117,3356**,
-**3118,3356** and **3119,3356**; `npc-spawns.json` holds all three and the test drives the real
-spawn loader to prove they activate there.
+**3118,3356** and **3119,3356**; rsprox recordings 1001725, 1002202, 1001965, 1002633, 1001680,
+1000155, 1001333 and 3209 also add one on the first floor (**3106,3364,1** in the commonest adds).
+`npc-spawns.json` holds all four and the test drives the real spawn loader to prove they activate
+on their floors. Live chairs stay wherever they followed someone to, so the first-floor tile is
+where the recordings first see one, not a fixed spawn.
 
 Wiki (Possessed chair): "Chairs with no name or examine text are NPCs rather than scenery like the
 others, and if the player walks into their line of sight, they will begin to follow."
@@ -171,7 +177,8 @@ the same movement.
 
 ## Not verified
 
-- The whistle-room door 22: no capture; its leaf/sound follow the panelled-door pattern.
+- The first-floor chair's exact tile: live moves chairs after they follow someone; 3106,3364 is
+  where the recordings first add one, not a fixed spawn.
 - The closet door 131: not in this capture; it uses the earlier rsprox 106205 recording.
 - The exact follow trigger range and cadence: the Wiki gives "line of sight" but no numbers; 8
   tiles sight and 12 tiles lose range are ours. The capture shows a chair step toward a player

@@ -696,6 +696,17 @@ module.exports = function registerErnestTheChickenQuest(api) {
       && player.isRegistered() && player.getHitpoints() > 0
       && player.getLocation().getZ() === here.getZ()
       && player.getLocation().getX() === x && player.getLocation().getY() === y;
+    /** The client BUSY varbit is ours from the pull; every way out of the sequence clears it once. */
+    let busy = true;
+    const clearBusy = () => {
+      if (!busy) return;
+      busy = false;
+      player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    };
+    const cancel = () => {
+      if (secretRoomExits.get(player) === attempt) secretRoomExits.delete(player);
+      clearBusy();
+    };
     player.sendMessage("The lever opens the secret door!");
     player.performAnimation(new Animation(PULL_LEVER_ANIMATION));
     playSound(player, SOUND_LEVER);
@@ -706,7 +717,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
     later(null, 2, () => {
       // A walk click or teleport in the delay cancels the exit; the lever and bookcases still restore.
       if (!stillThere(here.getX(), here.getY())) {
-        if (secretRoomExits.get(player) === attempt) secretRoomExits.delete(player);
+        cancel();
         return;
       }
       PassThroughLoc.walk(api, player, [[here.getX(), 3358]]);
@@ -714,14 +725,14 @@ module.exports = function registerErnestTheChickenQuest(api) {
     later(null, 3, leverUp);
     later(null, 4, () => {
       if (!stillThere(here.getX(), 3358)) {
-        if (secretRoomExits.get(player) === attempt) secretRoomExits.delete(player);
+        cancel();
         return;
       }
       secretRoomExits.delete(player);
       playSound(player, SOUND_BOOKCASE_LEVER);
       const restore = PassThroughLoc.swapLocs(api.core, BOOKCASE_PANELS, BOOKCASE_OPEN_PANELS);
       PassThroughLoc.walk(api, player, [[SECRET_ROOM_EXIT_X, 3358]]);
-      player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+      clearBusy();
       later(null, 2, restore);
     });
   }
@@ -857,7 +868,12 @@ module.exports = function registerErnestTheChickenQuest(api) {
   }
 
   /** The lever/door state lives in a persisted attribute; restore its visuals on login. */
-  function handleLogout({ player }) { leaveScene(player); actions.delete(player); }
+  function handleLogout({ player }) {
+    // A crossing's borrowed clipping must not survive the logout save.
+    PassThroughLoc.endWalk(player);
+    leaveScene(player);
+    actions.delete(player);
+  }
 
   function handleLogin({ player }) {
     syncLevers(player, attr(player, LEVERS_ATTRIBUTE));

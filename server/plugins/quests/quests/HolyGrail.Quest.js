@@ -879,7 +879,10 @@ module.exports = function registerHolyGrailQuest(api) {
   }
 
   function handleLogout({ player }) {
-    if (player) clearPercival(player);
+    if (!player) return;
+    // A crossing's borrowed clipping must not survive the logout or disconnect save.
+    PassThroughLoc.endWalk(player);
+    clearPercival(player);
   }
 
   /** Other "Sacks" locs share the name; Percival's are the pair in the east house. */
@@ -1011,5 +1014,6 @@ module.exports = function registerHolyGrailQuest(api) {
   api.onNpcHitModify(trackTitanHit);
   api.onNpcBeforeDeath(handleTitanDeath);
   api.onPlayerLogout(handleLogout);
+  api.onPlayerDisconnect(handleLogout);
   api.onCustomEvent("fairy-rings:destination", resolveFairyRingDestination);
 };

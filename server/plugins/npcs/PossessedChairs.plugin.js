@@ -6,7 +6,9 @@
  * Wiki: "Chairs with no name or examine text are NPCs rather than scenery like the others, and if
  * the player walks into their line of sight, they will begin to follow." The live capture
  * (`captures/draynor_manor.bin`, rev 243.1) spawns three of them at 3117/3118/3119,3356 and shows
- * them stepping west toward the player at t144 and t151.
+ * them stepping west toward the player at t144 and t151. Rsprox recordings 1001725, 1002202,
+ * 1001965, 1002633, 1001680, 1000155, 1001333 and 3209 also show one on the first floor
+ * (3106,3364,1 in the commonest adds); it is part of the same room's set.
  *
  * A chair that sees a player starts following them with the core's follow movement (the same
  * `setFollowing` pets use); it stops when the player dies, logs out, changes plane or gets more
@@ -15,8 +17,10 @@
 const CHAIR_GAMEVAL = "draynor_possesed_chair";
 const SIGHT_RANGE = 8;
 const LOSE_RANGE = 12;
-/** The manor ground floor around the chairs; the area only wakes their process. */
-const MANOR_CHAIRS = Object.freeze({ minX: 3085, maxX: 3132, minY: 3342, maxY: 3376, z: 0 });
+/** The manor's two chair floors; the area only wakes their process. */
+const MANOR_CHAIRS = Object.freeze({
+  minX: 3085, maxX: 3132, minY: 3342, maxY: 3376, levels: Object.freeze([0, 1]),
+});
 
 let core;
 let chairId = null;
@@ -95,13 +99,15 @@ function createArea(Area, Boundary) {
     process(mobile) {
       if (isChair(mobile)) processChair(mobile.getAsNpc?.() ?? mobile);
     }
-  })([new Boundary(MANOR_CHAIRS.minX, MANOR_CHAIRS.maxX, MANOR_CHAIRS.minY, MANOR_CHAIRS.maxY, MANOR_CHAIRS.z)]);
+  })(MANOR_CHAIRS.levels.map((level) => new Boundary(
+    MANOR_CHAIRS.minX, MANOR_CHAIRS.maxX, MANOR_CHAIRS.minY, MANOR_CHAIRS.maxY, level,
+  )));
 }
 
 module.exports = {
   name: "PossessedChairs",
   description: "Draynor Manor's possessed chairs follow a player who walks into their line of sight.",
-  _test: { canSee, playerInSight, follow, stopFollowing, processChair, followTimers, SIGHT_RANGE, LOSE_RANGE },
+  _test: { canSee, playerInSight, follow, stopFollowing, processChair, followTimers, MANOR_CHAIRS, SIGHT_RANGE, LOSE_RANGE },
   register(pluginApi) {
     core = pluginApi.core;
     chairId = core.CacheDefinitions.getNpcId(CHAIR_GAMEVAL);

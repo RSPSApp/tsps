@@ -17,6 +17,7 @@ different, and what is not done.
 | Auto-skill methods (214 make methods) | `make` | cook, burn, tend, smelt, smith, fletch, craft, spin, dough, mix, clean, bury, scatter, grind, gem, runecraft. Not ported: farming (needs patch state), the 4 crafting gather methods, methods with quests |
 | Auto-skill gather jobs | `skilling` + `gather` | already scripts |
 | `Bossing.Living` (the fights) | `boss` | a boss fought like any monster, with banking and a protection prayer. Not ported: phase-by-phase fights (Nex, raids, Zulrah, Vorkath ...), team bosses |
+| Pyramid Plunder | `pyramid_plunder` | enters through the panels and the Guardian mummy, crosses the trap, loots urns, chest, sarcophagus, picks doors, sells artefacts to Simon |
 | GE hub | `ge_life` | bankstander, alchemist, crafter, bonfire, chatter. Not ported: visitors who teleport in and out, conversation groups |
 | Living World director | `living_world` and plans | see player-sdk.md |
 | PK brain | `pvp_fighter` | the PvP engine, not Luka's NH-model brain (GPL-3.0, tsps is BSD-2) |
@@ -27,11 +28,12 @@ different, and what is not done.
 - **Gambling hosts (dice and flower poker).** The host NPCs and their betting rules live in the
   Living World package (`plugins/bots/gamble`), not in this server, so a bettor script has nothing to
   bet at. When the hosts are content here, a `gamble` script is a trade and a dialogue.
-- **Sailing, Barbarian Assault, Wintertodt, Tempoross, Zalcano, Mahogany Homes and the other skilling
-  minigames, Nex and the raids.** Each needs its own phase-reading script (boat heading, the
-  minigame's interface and state). They were played on paper in the package, and still are in the
-  director. They are the next scripts to write, one at a time, each tried in game over the agent MCP
-  first.
+- **Wintertodt, Tempoross, Zalcano: not in this server.** There is no game to play, so no script.
+  **Sailing, Barbarian Assault, Mahogany Homes, Guardians of the Rift, Fishing Trawler, Giants' Foundry,
+  Mastering Mixology, Blast Furnace, Nex and the raids** are in the server and have no script yet: each
+  needs its own phase-reading script (the minigame's interface and state), written one at a time and
+  tried in game over the agent MCP first (`pyramid_plunder` is the pattern). The director still plays
+  them on paper.
 - **Group Ironman teams, achievement diaries, near mode and the PvP worlds on paper, the `::wd`
   windows.** They belong to the old framework's services and windows.
 - **Zezima and the earned-supply economy** (bots buying their own gear). Scripts take their gear from
@@ -51,6 +53,7 @@ Played in a running server over the agent MCP, each with a fresh account:
 | `quest` | Cook's Assistant: bought egg, milk and flour at the Grand Exchange, talked to the Cook, stopped complete. Caught: chat text was not a reliable completion signal (now the quest log, `quest:is-complete`). |
 | `slayer` | Turael's task, walked to the monsters (Dwarves) and gained Slayer XP. Caught: task monsters must come from the game's own task data (`slayerTask` clusters, `slayerTaskMonsters`); `train_combat` looked a named target up by level, not by name. |
 | `boss` | Played against a chicken as the "boss": banked for food, walked, fought, stopped after one kill. The Giant Mole's lair is reached by digging, which `walkTo` cannot do, so real lairs behind digs, trapdoors or levers are **not** reachable yet (it logs that it cannot walk there). |
+| `pyramid_plunder` | Entered the tomb (it tries each of the four outer panels in turn), passed the speartrap, searched the urns and the Grand Gold Chest of room 1 for artefacts. Not yet played: the sarcophagus, the doors on to rooms 2-8 and selling to Simon. |
 | `ge_life` | Bankstanders idle and bank at the Grand Exchange; the bonfire role burned logs (Firemaking XP). Alcher, crafter and social roles run but were not checked for their results. |
 
 Everything else (the director picking these jobs for a whole account, the plans at their full size) is

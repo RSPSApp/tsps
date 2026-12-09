@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/panel/panel.css">
 <script src="/panel/panel.js"></script>
 <script src="/panel/Players.WorldAdmin.js"></script>
+<script src="/panel/ScriptBots.WorldAdmin.js"></script>
 <script src="/panel/PlayerTools.WorldAdmin.js"></script>
 <link rel="stylesheet" href="/panel/PlayerTools.WorldAdmin.css">
 <style>
@@ -255,6 +256,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 4v3M9 12h.01M15 12h.01M9 16h6"/></svg>
         Bots
       </button>
+      <button type="button" role="tab" id="tab-scriptbots" aria-controls="panel-scriptbots" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 4v3M8.5 12.5l2 1.5-2 1.5M13 16h3"/></svg>
+        Script bots
+      </button>
     </div>
     <nav id="tool-group" class="tool-group" aria-label="Tools" hidden>
       <div class="tool-group-label">Tools</div>
@@ -307,6 +312,7 @@
       <div id="panel-players" role="tabpanel" aria-labelledby="tab-players" hidden></div>
       <div id="panel-plugins" class="host-plugin-panel" role="tabpanel" aria-labelledby="tab-plugins" hidden></div>
       <div id="panel-bots" role="tabpanel" aria-labelledby="tab-bots" hidden></div>
+      <div id="panel-scriptbots" role="tabpanel" aria-labelledby="tab-scriptbots" hidden></div>
       <p id="loading" class="empty">Loading…</p>
     </main>
     <footer class="footer">
@@ -610,7 +616,8 @@
     if (!event.matches && sidebar.classList.contains("open")) setMenuOpen(false);
   });
 
-  var sections = ["settings", "players", "plugins", "bots"];
+  var sections = ["settings", "players", "plugins", "bots", "scriptbots"];
+  var sectionTitles = { scriptbots: "Script bots" };
   var settingsCategory = "general";
   var imagePreviewsMounted = false;
   function selectSettingsCategory(category) {
@@ -642,6 +649,7 @@
   });
   var playersPanel;
   var botsPanel;
+  var scriptBotsPanel;
   var serverOnline = false;
   function selectTab(tab) {
     if (tab !== state.tab) document.querySelector("main").scrollTop = 0;
@@ -653,11 +661,11 @@
       button.tabIndex = selected ? 0 : -1;
       document.getElementById("panel-" + name).hidden = !selected;
     });
-    var title = tab[0].toUpperCase() + tab.slice(1);
+    var title = sectionTitles[tab] || tab[0].toUpperCase() + tab.slice(1);
     document.getElementById("page-title").textContent = title;
     document.getElementById("search").placeholder = "Search " + title.toLowerCase();
-    document.querySelector("header .search").hidden = tab === "players" || tab === "bots" || (tab === "settings" && settingsCategory === "images");
-    document.querySelector(".workspace > footer").hidden = tab === "players" || tab === "bots";
+    document.querySelector("header .search").hidden = tab === "players" || tab === "bots" || tab === "scriptbots" || (tab === "settings" && settingsCategory === "images");
+    document.querySelector(".workspace > footer").hidden = tab === "players" || tab === "bots" || tab === "scriptbots";
     if (tab === "players") {
       playersPanel ||= window.LocalPlayers.mount(document.getElementById("panel-players"), el, api, flash);
       playersPanel.setOnline(serverOnline);
@@ -667,6 +675,10 @@
       botsPanel ||= window.LocalPanelComponents.botsPanel(document.getElementById("panel-bots"), api, flash);
     }
     botsPanel?.(tab === "bots", serverOnline);
+    if (tab === "scriptbots" && window.LocalScriptBots) {
+      scriptBotsPanel ||= window.LocalScriptBots.mount(document.getElementById("panel-scriptbots"), el, api, flash);
+    }
+    scriptBotsPanel?.show(tab === "scriptbots", serverOnline);
     if (tab === "plugins" && document.getElementById("plugins-installed")) pluginPanel.selectPluginView(state.pluginView);
   }
   sections.forEach(function (tab) {
@@ -705,6 +717,7 @@
     var running = phase === "online";
     serverOnline = running;
     botsPanel?.(state.tab === "bots", running);
+    if (scriptBotsPanel && state.tab === "scriptbots") scriptBotsPanel.show(true, running);
     var status = document.getElementById("server-status");
     var text = { online: "Online", starting: "Starting", stopping: "Stopping", stopped: "Stopped", failed: "Stopped" }[phase];
     var busy = phase === "starting" || phase === "stopping";

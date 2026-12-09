@@ -14,6 +14,7 @@
 //   release   username                             end a takeover, back to its script
 //   hold      username                             stop everything, stand still until release
 //   remove    username                             log the bot out
+//   removeall                                      log every ScriptBots bot out
 //   mind      username, attach (true/false)        give the bot an LLM mind, or take it away
 //   services                                       the services built on ScriptBots (Living World)
 //   service   id, op (start|stop|status|command), words   turn a service on or off, or ask it
@@ -166,6 +167,11 @@ function onRunStarted({ username, execution, interject, then }) {
 const actions = {
   list, scripts, deploy, assign, params: setParams, setup, run, release, hold: holdStill, remove, mind,
   describe: ({ username }) => describe(Host.entryOf(username)),
+  removeall: () => {
+    const removed = Host.entryList().map((entry) => entry.username);
+    for (const username of removed) Host.remove(username);
+    return { removed };
+  },
   services: () => Services.list(),
   service: ({ id, op, words }) => Services.run({ id, op, words }),
 };
@@ -231,12 +237,9 @@ function command({ player, parts = [] }) {
         remove({ username: botName(rest[0]) });
         say(player, `Removed ${botName(rest[0])}`);
         break;
-      case "removeall": {
-        const names = Host.entryList().map((entry) => entry.username);
-        for (const username of names) Host.remove(username);
-        say(player, `Removed ${names.length} bots`);
+      case "removeall":
+        say(player, `Removed ${actions.removeall().removed.length} bots`);
         break;
-      }
       case "params":
         say(player, summary(setParams({ username: botName(rest[0]), params: parseCommandParams(rest.slice(1).join(" ")) })));
         break;

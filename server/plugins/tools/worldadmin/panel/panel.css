@@ -1411,3 +1411,17 @@ span.host-template-trigger-icon { display: grid; width: 24px; height: 24px; }
 .local-bot-plan-dialog output:not(:empty) { display: block; margin-top: 8px; }
 :is(.local-bot-plan-dialog, .local-bot-spawn-rules)::backdrop { background: #0009; }
 .local-bot-overrides [hidden] { display: none; }
+/* Script bots section (ScriptBots.WorldAdmin.js) */
+.script-bots { display: grid; gap: 14px; padding: 4px 2px 24px; }
+.script-bots h2 { margin: 6px 0 0; font-size: var(--fs-md, 15px); color: #e3ddcf; }
+.script-bots-note { margin: 0; color: #aaa59a; font-size: var(--fs-sm); }
+.script-bots-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.script-bots-service { padding: 12px 14px; border: 1px solid #2c2d31; border-radius: 8px; background: #17181b; }
+.script-bots-service h3 { margin: 0 0 6px; font-size: var(--fs-sm); color: #e3ddcf; }
+.script-bots-service p { margin: 0 0 10px; color: #aaa59a; font-size: var(--fs-sm); }
+.script-bots-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.script-bots-deploy { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.script-bots-deploy label { display: grid; gap: 4px; font-size: var(--fs-sm); color: #aaa59a; }
+.script-bots-deploy input[type=number] { width: 84px; }
+.script-bots-params { flex: 1 1 240px; }
+.script-bots-heading { display: flex; align-items: center; justify-content: space-between; }

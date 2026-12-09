@@ -180,6 +180,24 @@ module.exports = function registerSdkTools(ctx, { emit }) {
   );
 
   tool(
+    "list_bot_services",
+    "The services built on ScriptBots, such as the Living World (id living): managers that decide which bots log in, where and on which script. Each with whether it is on and a one-line summary.",
+    {},
+    async () => control("services"),
+  );
+
+  tool(
+    "bot_service",
+    "Turn a ScriptBots service on or off, read its status, or ask it something with its own command words (Living World: [\"who\", \"<name>\"], [\"live\"], [\"feed\"]). Turning the Living World off logs its accounts out; they carry on on paper.",
+    {
+      service: z.string().describe("The service id from list_bot_services, e.g. living"),
+      op: z.enum(["start", "stop", "status", "command"]).default("status"),
+      words: z.array(z.string()).default([]).describe("For op=command: the command's words"),
+    },
+    async ({ service, op, words }) => control("service", { id: service, op, words }),
+  );
+
+  tool(
     "execution_status",
     "The player's running execution and interjections: status, result or error, and recent log lines.",
     { player },

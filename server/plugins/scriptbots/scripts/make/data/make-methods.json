@@ -1,0 +1,6488 @@
+{
+ "_about": "Make methods (cook, burn, smelt, smith, fletch, craft, spin, mix, clean, bury, runecraft...) the make script plays: inputs and tools are item keys, recipe is make:<verb>:<product key>[:<other input key>], sites are where to stand. From the Living World bots' auto-skill methods.",
+ "methods": [
+  {
+   "id": "cook-anchovies-outside",
+   "skill": "cooking",
+   "level": 1,
+   "activity": "cooking anchovies",
+   "tools": [],
+   "inputs": {
+    "RAW_ANCHOVIES": 1
+   },
+   "output": "ANCHOVIES",
+   "recipe": "make:cook:{RAW_ANCHOVIES}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    },
+    {
+     "name": "catherby-range",
+     "at": [
+      2817,
+      3445,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cook-shrimp-outside",
+   "skill": "cooking",
+   "level": 1,
+   "activity": "cooking shrimps",
+   "tools": [],
+   "inputs": {
+    "RAW_SHRIMPS": 1
+   },
+   "output": "SHRIMPS",
+   "recipe": "make:cook:{RAW_SHRIMPS}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    },
+    {
+     "name": "catherby-range",
+     "at": [
+      2817,
+      3445,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cooking-sardine",
+   "skill": "cooking",
+   "level": 1,
+   "activity": "cooking sardine",
+   "tools": [],
+   "inputs": {
+    "RAW_SARDINE": 1
+   },
+   "output": "SARDINE",
+   "recipe": "make:cook:{RAW_SARDINE}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    },
+    {
+     "name": "catherby-range",
+     "at": [
+      2817,
+      3445,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-dough-bread-dough",
+   "skill": "cooking",
+   "level": 1,
+   "activity": "making bread dough",
+   "tools": [],
+   "inputs": {
+    "POT_OF_FLOUR": 1,
+    "BUCKET_OF_WATER": 1
+   },
+   "output": "BREAD_DOUGH",
+   "recipe": "make:dough:{BREAD_DOUGH}:{BUCKET_OF_WATER}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-dough-bread-dough-pot-of-flour-jug-of-water",
+   "skill": "cooking",
+   "level": 1,
+   "activity": "making bread dough",
+   "tools": [],
+   "inputs": {
+    "POT_OF_FLOUR": 1,
+    "JUG_OF_WATER": 1
+   },
+   "output": "BREAD_DOUGH",
+   "recipe": "make:dough:{BREAD_DOUGH}:{JUG_OF_WATER}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-dough-pastry-dough",
+   "skill": "cooking",
+   "level": 1,
+   "activity": "making pastry dough",
+   "tools": [],
+   "inputs": {
+    "POT_OF_FLOUR": 1,
+    "BUCKET_OF_WATER": 1
+   },
+   "output": "PASTRY_DOUGH",
+   "recipe": "make:dough:{PASTRY_DOUGH}:{BUCKET_OF_WATER}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-dough-pastry-dough-pot-of-flour-jug-of-water",
+   "skill": "cooking",
+   "level": 1,
+   "activity": "making pastry dough",
+   "tools": [],
+   "inputs": {
+    "POT_OF_FLOUR": 1,
+    "JUG_OF_WATER": 1
+   },
+   "output": "PASTRY_DOUGH",
+   "recipe": "make:dough:{PASTRY_DOUGH}:{JUG_OF_WATER}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cooking-herring",
+   "skill": "cooking",
+   "level": 5,
+   "activity": "cooking herring",
+   "tools": [],
+   "inputs": {
+    "RAW_HERRING": 1
+   },
+   "output": "HERRING",
+   "recipe": "make:cook:{RAW_HERRING}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    },
+    {
+     "name": "catherby-range",
+     "at": [
+      2817,
+      3445,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cooking-mackerel",
+   "skill": "cooking",
+   "level": 10,
+   "activity": "cooking mackerel",
+   "tools": [],
+   "inputs": {
+    "RAW_MACKEREL": 1
+   },
+   "output": "MACKEREL",
+   "recipe": "make:cook:{RAW_MACKEREL}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    },
+    {
+     "name": "catherby-range",
+     "at": [
+      2817,
+      3445,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cook-trout",
+   "skill": "cooking",
+   "level": 15,
+   "activity": "cooking trout",
+   "tools": [],
+   "inputs": {
+    "RAW_TROUT": 1
+   },
+   "output": "TROUT",
+   "recipe": "make:cook:{RAW_TROUT}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cooking-cod",
+   "skill": "cooking",
+   "level": 18,
+   "activity": "cooking cod",
+   "tools": [],
+   "inputs": {
+    "RAW_COD": 1
+   },
+   "output": "COD",
+   "recipe": "make:cook:{RAW_COD}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    },
+    {
+     "name": "catherby-range",
+     "at": [
+      2817,
+      3445,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cooking-pike",
+   "skill": "cooking",
+   "level": 20,
+   "activity": "cooking pike",
+   "tools": [],
+   "inputs": {
+    "RAW_PIKE": 1
+   },
+   "output": "PIKE",
+   "recipe": "make:cook:{RAW_PIKE}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cook-salmon",
+   "skill": "cooking",
+   "level": 25,
+   "activity": "cooking salmon",
+   "tools": [],
+   "inputs": {
+    "RAW_SALMON": 1
+   },
+   "output": "SALMON",
+   "recipe": "make:cook:{RAW_SALMON}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cooking-tuna",
+   "skill": "cooking",
+   "level": 30,
+   "activity": "cooking tuna",
+   "tools": [],
+   "inputs": {
+    "RAW_TUNA": 1
+   },
+   "output": "TUNA",
+   "recipe": "make:cook:{RAW_TUNA}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    },
+    {
+     "name": "catherby-range",
+     "at": [
+      2817,
+      3445,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-dough-pizza-base",
+   "skill": "cooking",
+   "level": 35,
+   "activity": "making pizza base",
+   "tools": [],
+   "inputs": {
+    "POT_OF_FLOUR": 1,
+    "BUCKET_OF_WATER": 1
+   },
+   "output": "PIZZA_BASE",
+   "recipe": "make:dough:{PIZZA_BASE}:{BUCKET_OF_WATER}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-dough-pizza-base-pot-of-flour-jug-of-water",
+   "skill": "cooking",
+   "level": 35,
+   "activity": "making pizza base",
+   "tools": [],
+   "inputs": {
+    "POT_OF_FLOUR": 1,
+    "JUG_OF_WATER": 1
+   },
+   "output": "PIZZA_BASE",
+   "recipe": "make:dough:{PIZZA_BASE}:{JUG_OF_WATER}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-mixfood-incomplete-pizza",
+   "skill": "cooking",
+   "level": 35,
+   "activity": "making incomplete pizza",
+   "tools": [],
+   "inputs": {
+    "TOMATO": 1,
+    "PIZZA_BASE": 1
+   },
+   "output": "INCOMPLETE_PIZZA",
+   "recipe": "make:mixfood:{INCOMPLETE_PIZZA}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cooking-lobster",
+   "skill": "cooking",
+   "level": 40,
+   "activity": "cooking lobster",
+   "tools": [],
+   "inputs": {
+    "RAW_LOBSTER": 1
+   },
+   "output": "LOBSTER",
+   "recipe": "make:cook:{RAW_LOBSTER}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    },
+    {
+     "name": "catherby-range",
+     "at": [
+      2817,
+      3445,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cooking-bass",
+   "skill": "cooking",
+   "level": 43,
+   "activity": "cooking bass",
+   "tools": [],
+   "inputs": {
+    "RAW_BASS": 1
+   },
+   "output": "BASS",
+   "recipe": "make:cook:{RAW_BASS}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    },
+    {
+     "name": "catherby-range",
+     "at": [
+      2817,
+      3445,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cooking-swordfish",
+   "skill": "cooking",
+   "level": 45,
+   "activity": "cooking swordfish",
+   "tools": [],
+   "inputs": {
+    "RAW_SWORDFISH": 1
+   },
+   "output": "SWORDFISH",
+   "recipe": "make:cook:{RAW_SWORDFISH}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    },
+    {
+     "name": "catherby-range",
+     "at": [
+      2817,
+      3445,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cook-monkfish",
+   "skill": "cooking",
+   "level": 62,
+   "activity": "cooking monkfish from Piscatoris",
+   "tools": [],
+   "inputs": {
+    "RAW_MONKFISH": 1
+   },
+   "output": "MONKFISH",
+   "recipe": "make:cook:{RAW_MONKFISH}",
+   "sites": [
+    {
+     "name": "catherby-range",
+     "at": [
+      2817,
+      3445,
+      0
+     ]
+    },
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cooking-shark",
+   "skill": "cooking",
+   "level": 80,
+   "activity": "cooking shark",
+   "tools": [],
+   "inputs": {
+    "RAW_SHARK": 1
+   },
+   "output": "SHARK",
+   "recipe": "make:cook:{RAW_SHARK}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    },
+    {
+     "name": "catherby-range",
+     "at": [
+      2817,
+      3445,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cooking-anglerfish",
+   "skill": "cooking",
+   "level": 84,
+   "activity": "cooking anglerfish",
+   "tools": [],
+   "inputs": {
+    "RAW_ANGLERFISH": 1
+   },
+   "output": "ANGLERFISH",
+   "recipe": "make:cook:{RAW_ANGLERFISH}",
+   "sites": [
+    {
+     "name": "al-kharid-range",
+     "at": [
+      3272,
+      3181,
+      0
+     ]
+    },
+    {
+     "name": "catherby-range",
+     "at": [
+      2817,
+      3445,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "burn-logs",
+   "skill": "firemaking",
+   "level": 120,
+   "activity": "lighting fires",
+   "tools": [
+    "TINDERBOX"
+   ],
+   "inputs": {
+    "LOGS": 1
+   },
+   "output": null,
+   "recipe": "make:burn:{LOGS}",
+   "sites": [
+    {
+     "name": "varrock-fletching",
+     "at": [
+      3192,
+      3429,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "burn-oaks",
+   "skill": "firemaking",
+   "level": 120,
+   "activity": "burning oak logs",
+   "tools": [
+    "TINDERBOX"
+   ],
+   "inputs": {
+    "OAK_LOGS": 1
+   },
+   "output": null,
+   "recipe": "make:burn:{OAK_LOGS}",
+   "sites": [
+    {
+     "name": "varrock-fletching",
+     "at": [
+      3192,
+      3429,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "burn-willows",
+   "skill": "firemaking",
+   "level": 120,
+   "activity": "burning willow logs",
+   "tools": [
+    "TINDERBOX"
+   ],
+   "inputs": {
+    "WILLOW_LOGS": 1
+   },
+   "output": null,
+   "recipe": "make:burn:{WILLOW_LOGS}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-burn-maple-logs",
+   "skill": "firemaking",
+   "level": 120,
+   "activity": "burning maple logs",
+   "tools": [
+    "TINDERBOX"
+   ],
+   "inputs": {
+    "MAPLE_LOGS": 1
+   },
+   "output": null,
+   "recipe": "make:burn:{MAPLE_LOGS}",
+   "sites": [
+    {
+     "name": "varrock-fletching",
+     "at": [
+      3192,
+      3429,
+      0
+     ]
+    },
+    {
+     "name": "seers-maples",
+     "at": [
+      2729,
+      3500,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-burn-yew-logs",
+   "skill": "firemaking",
+   "level": 120,
+   "activity": "burning yew logs",
+   "tools": [
+    "TINDERBOX"
+   ],
+   "inputs": {
+    "YEW_LOGS": 1
+   },
+   "output": null,
+   "recipe": "make:burn:{YEW_LOGS}",
+   "sites": [
+    {
+     "name": "varrock-fletching",
+     "at": [
+      3192,
+      3429,
+      0
+     ]
+    },
+    {
+     "name": "seers-maples",
+     "at": [
+      2729,
+      3500,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-burn-magic-logs",
+   "skill": "firemaking",
+   "level": 120,
+   "activity": "burning magic logs",
+   "tools": [
+    "TINDERBOX"
+   ],
+   "inputs": {
+    "MAGIC_LOGS": 1
+   },
+   "output": null,
+   "recipe": "make:burn:{MAGIC_LOGS}",
+   "sites": [
+    {
+     "name": "varrock-fletching",
+     "at": [
+      3192,
+      3429,
+      0
+     ]
+    },
+    {
+     "name": "seers-maples",
+     "at": [
+      2729,
+      3500,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bonfire-logs",
+   "skill": "firemaking",
+   "level": 1,
+   "activity": "tending the Grand Exchange bonfire with logs",
+   "tools": [
+    "TINDERBOX"
+   ],
+   "inputs": {
+    "LOGS": 1
+   },
+   "output": null,
+   "recipe": "make:tend:{LOGS}",
+   "sites": [
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bonfire-oak-logs",
+   "skill": "firemaking",
+   "level": 15,
+   "activity": "tending the Grand Exchange bonfire with oak logs",
+   "tools": [
+    "TINDERBOX"
+   ],
+   "inputs": {
+    "OAK_LOGS": 1
+   },
+   "output": null,
+   "recipe": "make:tend:{OAK_LOGS}",
+   "sites": [
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bonfire-willow-logs",
+   "skill": "firemaking",
+   "level": 30,
+   "activity": "tending the Grand Exchange bonfire with willow logs",
+   "tools": [
+    "TINDERBOX"
+   ],
+   "inputs": {
+    "WILLOW_LOGS": 1
+   },
+   "output": null,
+   "recipe": "make:tend:{WILLOW_LOGS}",
+   "sites": [
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bonfire-maple-logs",
+   "skill": "firemaking",
+   "level": 45,
+   "activity": "tending the Grand Exchange bonfire with maple logs",
+   "tools": [
+    "TINDERBOX"
+   ],
+   "inputs": {
+    "MAPLE_LOGS": 1
+   },
+   "output": null,
+   "recipe": "make:tend:{MAPLE_LOGS}",
+   "sites": [
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bonfire-yew-logs",
+   "skill": "firemaking",
+   "level": 60,
+   "activity": "tending the Grand Exchange bonfire with yew logs",
+   "tools": [
+    "TINDERBOX"
+   ],
+   "inputs": {
+    "YEW_LOGS": 1
+   },
+   "output": null,
+   "recipe": "make:tend:{YEW_LOGS}",
+   "sites": [
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bonfire-magic-logs",
+   "skill": "firemaking",
+   "level": 75,
+   "activity": "tending the Grand Exchange bonfire with magic logs",
+   "tools": [
+    "TINDERBOX"
+   ],
+   "inputs": {
+    "MAGIC_LOGS": 1
+   },
+   "output": null,
+   "recipe": "make:tend:{MAGIC_LOGS}",
+   "sites": [
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fletch-headless",
+   "skill": "fletching",
+   "level": 1,
+   "activity": "putting feathers on arrows",
+   "tools": [],
+   "inputs": {
+    "ARROW_SHAFT": 15,
+    "FEATHER": 15
+   },
+   "output": "HEADLESS_ARROW",
+   "recipe": "make:fletch:{HEADLESS_ARROW}",
+   "sites": [
+    {
+     "name": "varrock-fletching",
+     "at": [
+      3192,
+      3429,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fletch-shafts",
+   "skill": "fletching",
+   "level": 1,
+   "activity": "cutting arrow shafts",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "LOGS": 1
+   },
+   "output": "ARROW_SHAFT",
+   "recipe": "make:fletch:{ARROW_SHAFT}",
+   "sites": [
+    {
+     "name": "varrock-fletching",
+     "at": [
+      3192,
+      3429,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-bronze-arrow",
+   "skill": "fletching",
+   "level": 1,
+   "activity": "fletching bronze arrow",
+   "tools": [],
+   "inputs": {
+    "HEADLESS_ARROW": 15,
+    "BRONZE_ARROWTIPS": 15
+   },
+   "output": "BRONZE_ARROW",
+   "recipe": "make:fletch:{BRONZE_ARROW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fletch-bow",
+   "skill": "fletching",
+   "level": 5,
+   "activity": "carving shortbows",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "LOGS": 1
+   },
+   "output": "SHORTBOW_U_",
+   "recipe": "make:fletch:{SHORTBOW_U_}",
+   "sites": [
+    {
+     "name": "varrock-fletching",
+     "at": [
+      3192,
+      3429,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-shortbow",
+   "skill": "fletching",
+   "level": 5,
+   "activity": "fletching shortbow",
+   "tools": [],
+   "inputs": {
+    "SHORTBOW_U_": 1,
+    "BOW_STRING": 1
+   },
+   "output": "SHORTBOW",
+   "recipe": "make:fletch:{SHORTBOW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-longbow",
+   "skill": "fletching",
+   "level": 10,
+   "activity": "fletching longbow",
+   "tools": [],
+   "inputs": {
+    "LONGBOW_U_": 1,
+    "BOW_STRING": 1
+   },
+   "output": "LONGBOW",
+   "recipe": "make:fletch:{LONGBOW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-longbow-u",
+   "skill": "fletching",
+   "level": 10,
+   "activity": "fletching longbow (u)",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "LOGS": 1
+   },
+   "output": "LONGBOW_U_",
+   "recipe": "make:fletch:{LONGBOW_U_}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-arrow-shaft",
+   "skill": "fletching",
+   "level": 15,
+   "activity": "fletching arrow shaft",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "OAK_LOGS": 1
+   },
+   "output": "ARROW_SHAFT",
+   "recipe": "make:fletch:{ARROW_SHAFT}:{OAK_LOGS}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-iron-arrow",
+   "skill": "fletching",
+   "level": 15,
+   "activity": "fletching iron arrow",
+   "tools": [],
+   "inputs": {
+    "HEADLESS_ARROW": 15,
+    "IRON_ARROWTIPS": 15
+   },
+   "output": "IRON_ARROW",
+   "recipe": "make:fletch:{IRON_ARROW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fletch-oak-bow",
+   "skill": "fletching",
+   "level": 20,
+   "activity": "carving oak shortbows",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "OAK_LOGS": 1
+   },
+   "output": "OAK_SHORTBOW_U_",
+   "recipe": "make:fletch:{OAK_SHORTBOW_U_}",
+   "sites": [
+    {
+     "name": "varrock-fletching",
+     "at": [
+      3192,
+      3429,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-oak-shortbow",
+   "skill": "fletching",
+   "level": 20,
+   "activity": "fletching oak shortbow",
+   "tools": [],
+   "inputs": {
+    "OAK_SHORTBOW_U_": 1,
+    "BOW_STRING": 1
+   },
+   "output": "OAK_SHORTBOW",
+   "recipe": "make:fletch:{OAK_SHORTBOW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-oak-longbow",
+   "skill": "fletching",
+   "level": 25,
+   "activity": "fletching oak longbow",
+   "tools": [],
+   "inputs": {
+    "OAK_LONGBOW_U_": 1,
+    "BOW_STRING": 1
+   },
+   "output": "OAK_LONGBOW",
+   "recipe": "make:fletch:{OAK_LONGBOW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-oak-longbow-u",
+   "skill": "fletching",
+   "level": 25,
+   "activity": "fletching oak longbow (u)",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "OAK_LOGS": 1
+   },
+   "output": "OAK_LONGBOW_U_",
+   "recipe": "make:fletch:{OAK_LONGBOW_U_}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-arrow-shaft-willow-logs",
+   "skill": "fletching",
+   "level": 30,
+   "activity": "fletching arrow shaft",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "WILLOW_LOGS": 1
+   },
+   "output": "ARROW_SHAFT",
+   "recipe": "make:fletch:{ARROW_SHAFT}:{WILLOW_LOGS}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-steel-arrow",
+   "skill": "fletching",
+   "level": 30,
+   "activity": "fletching steel arrow",
+   "tools": [],
+   "inputs": {
+    "HEADLESS_ARROW": 15,
+    "STEEL_ARROWTIPS": 15
+   },
+   "output": "STEEL_ARROW",
+   "recipe": "make:fletch:{STEEL_ARROW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-willow-shortbow",
+   "skill": "fletching",
+   "level": 35,
+   "activity": "fletching willow shortbow",
+   "tools": [],
+   "inputs": {
+    "WILLOW_SHORTBOW_U_": 1,
+    "BOW_STRING": 1
+   },
+   "output": "WILLOW_SHORTBOW",
+   "recipe": "make:fletch:{WILLOW_SHORTBOW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-willow-shortbow-u",
+   "skill": "fletching",
+   "level": 35,
+   "activity": "fletching willow shortbow (u)",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "WILLOW_LOGS": 1
+   },
+   "output": "WILLOW_SHORTBOW_U_",
+   "recipe": "make:fletch:{WILLOW_SHORTBOW_U_}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-willow-longbow",
+   "skill": "fletching",
+   "level": 40,
+   "activity": "fletching willow longbow",
+   "tools": [],
+   "inputs": {
+    "WILLOW_LONGBOW_U_": 1,
+    "BOW_STRING": 1
+   },
+   "output": "WILLOW_LONGBOW",
+   "recipe": "make:fletch:{WILLOW_LONGBOW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-willow-longbow-u",
+   "skill": "fletching",
+   "level": 40,
+   "activity": "fletching willow longbow (u)",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "WILLOW_LOGS": 1
+   },
+   "output": "WILLOW_LONGBOW_U_",
+   "recipe": "make:fletch:{WILLOW_LONGBOW_U_}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-arrow-shaft-maple-logs",
+   "skill": "fletching",
+   "level": 45,
+   "activity": "fletching arrow shaft",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "MAPLE_LOGS": 1
+   },
+   "output": "ARROW_SHAFT",
+   "recipe": "make:fletch:{ARROW_SHAFT}:{MAPLE_LOGS}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-mithril-arrow",
+   "skill": "fletching",
+   "level": 45,
+   "activity": "fletching mithril arrow",
+   "tools": [],
+   "inputs": {
+    "HEADLESS_ARROW": 15,
+    "MITHRIL_ARROWTIPS": 15
+   },
+   "output": "MITHRIL_ARROW",
+   "recipe": "make:fletch:{MITHRIL_ARROW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-maple-shortbow",
+   "skill": "fletching",
+   "level": 50,
+   "activity": "fletching maple shortbow",
+   "tools": [],
+   "inputs": {
+    "MAPLE_SHORTBOW_U_": 1,
+    "BOW_STRING": 1
+   },
+   "output": "MAPLE_SHORTBOW",
+   "recipe": "make:fletch:{MAPLE_SHORTBOW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-maple-shortbow-u",
+   "skill": "fletching",
+   "level": 50,
+   "activity": "fletching maple shortbow (u)",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "MAPLE_LOGS": 1
+   },
+   "output": "MAPLE_SHORTBOW_U_",
+   "recipe": "make:fletch:{MAPLE_SHORTBOW_U_}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-maple-longbow",
+   "skill": "fletching",
+   "level": 55,
+   "activity": "fletching maple longbow",
+   "tools": [],
+   "inputs": {
+    "MAPLE_LONGBOW_U_": 1,
+    "BOW_STRING": 1
+   },
+   "output": "MAPLE_LONGBOW",
+   "recipe": "make:fletch:{MAPLE_LONGBOW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-maple-longbow-u",
+   "skill": "fletching",
+   "level": 55,
+   "activity": "fletching maple longbow (u)",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "MAPLE_LOGS": 1
+   },
+   "output": "MAPLE_LONGBOW_U_",
+   "recipe": "make:fletch:{MAPLE_LONGBOW_U_}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-adamant-arrow",
+   "skill": "fletching",
+   "level": 60,
+   "activity": "fletching adamant arrow",
+   "tools": [],
+   "inputs": {
+    "HEADLESS_ARROW": 15,
+    "ADAMANT_ARROWTIPS": 15
+   },
+   "output": "ADAMANT_ARROW",
+   "recipe": "make:fletch:{ADAMANT_ARROW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-arrow-shaft-yew-logs",
+   "skill": "fletching",
+   "level": 60,
+   "activity": "fletching arrow shaft",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "YEW_LOGS": 1
+   },
+   "output": "ARROW_SHAFT",
+   "recipe": "make:fletch:{ARROW_SHAFT}:{YEW_LOGS}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-yew-shortbow",
+   "skill": "fletching",
+   "level": 65,
+   "activity": "fletching yew shortbow",
+   "tools": [],
+   "inputs": {
+    "YEW_SHORTBOW_U_": 1,
+    "BOW_STRING": 1
+   },
+   "output": "YEW_SHORTBOW",
+   "recipe": "make:fletch:{YEW_SHORTBOW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-yew-shortbow-u",
+   "skill": "fletching",
+   "level": 65,
+   "activity": "fletching yew shortbow (u)",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "YEW_LOGS": 1
+   },
+   "output": "YEW_SHORTBOW_U_",
+   "recipe": "make:fletch:{YEW_SHORTBOW_U_}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-yew-longbow",
+   "skill": "fletching",
+   "level": 70,
+   "activity": "fletching yew longbow",
+   "tools": [],
+   "inputs": {
+    "YEW_LONGBOW_U_": 1,
+    "BOW_STRING": 1
+   },
+   "output": "YEW_LONGBOW",
+   "recipe": "make:fletch:{YEW_LONGBOW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-yew-longbow-u",
+   "skill": "fletching",
+   "level": 70,
+   "activity": "fletching yew longbow (u)",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "YEW_LOGS": 1
+   },
+   "output": "YEW_LONGBOW_U_",
+   "recipe": "make:fletch:{YEW_LONGBOW_U_}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-arrow-shaft-magic-logs",
+   "skill": "fletching",
+   "level": 75,
+   "activity": "fletching arrow shaft",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "MAGIC_LOGS": 1
+   },
+   "output": "ARROW_SHAFT",
+   "recipe": "make:fletch:{ARROW_SHAFT}:{MAGIC_LOGS}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-rune-arrow",
+   "skill": "fletching",
+   "level": 75,
+   "activity": "fletching rune arrow",
+   "tools": [],
+   "inputs": {
+    "HEADLESS_ARROW": 15,
+    "RUNE_ARROWTIPS": 15
+   },
+   "output": "RUNE_ARROW",
+   "recipe": "make:fletch:{RUNE_ARROW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-magic-shortbow",
+   "skill": "fletching",
+   "level": 80,
+   "activity": "fletching magic shortbow",
+   "tools": [],
+   "inputs": {
+    "MAGIC_SHORTBOW_U_": 1,
+    "BOW_STRING": 1
+   },
+   "output": "MAGIC_SHORTBOW",
+   "recipe": "make:fletch:{MAGIC_SHORTBOW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-magic-shortbow-u",
+   "skill": "fletching",
+   "level": 80,
+   "activity": "fletching magic shortbow (u)",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "MAGIC_LOGS": 1
+   },
+   "output": "MAGIC_SHORTBOW_U_",
+   "recipe": "make:fletch:{MAGIC_SHORTBOW_U_}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-magic-longbow",
+   "skill": "fletching",
+   "level": 85,
+   "activity": "fletching magic longbow",
+   "tools": [],
+   "inputs": {
+    "MAGIC_LONGBOW_U_": 1,
+    "BOW_STRING": 1
+   },
+   "output": "MAGIC_LONGBOW",
+   "recipe": "make:fletch:{MAGIC_LONGBOW}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-fletch-magic-longbow-u",
+   "skill": "fletching",
+   "level": 85,
+   "activity": "fletching magic longbow (u)",
+   "tools": [
+    "KNIFE"
+   ],
+   "inputs": {
+    "MAGIC_LOGS": 1
+   },
+   "output": "MAGIC_LONGBOW_U_",
+   "recipe": "make:fletch:{MAGIC_LONGBOW_U_}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bury-big-bones",
+   "skill": "prayer",
+   "level": 1,
+   "activity": "burying big bones",
+   "tools": [],
+   "inputs": {
+    "BIG_BONES": 1
+   },
+   "output": null,
+   "recipe": "make:bury:{BIG_BONES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bury-bones",
+   "skill": "prayer",
+   "level": 1,
+   "activity": "burying bones",
+   "tools": [],
+   "inputs": {
+    "BONES": 1
+   },
+   "output": null,
+   "recipe": "make:bury:{BONES}",
+   "sites": [
+    {
+     "name": "lumbridge-cows",
+     "at": [
+      3258,
+      3272,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-bury-babydragon-bones",
+   "skill": "prayer",
+   "level": 1,
+   "activity": "burying babydragon bones",
+   "tools": [],
+   "inputs": {
+    "BABYDRAGON_BONES": 1
+   },
+   "output": null,
+   "recipe": "make:bury:{BABYDRAGON_BONES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-bury-bat-bones",
+   "skill": "prayer",
+   "level": 1,
+   "activity": "burying bat bones",
+   "tools": [],
+   "inputs": {
+    "BAT_BONES": 1
+   },
+   "output": null,
+   "recipe": "make:bury:{BAT_BONES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-bury-dragon-bones",
+   "skill": "prayer",
+   "level": 1,
+   "activity": "burying dragon bones",
+   "tools": [],
+   "inputs": {
+    "DRAGON_BONES": 1
+   },
+   "output": null,
+   "recipe": "make:bury:{DRAGON_BONES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-bury-jogre-bones",
+   "skill": "prayer",
+   "level": 1,
+   "activity": "burying jogre bones",
+   "tools": [],
+   "inputs": {
+    "JOGRE_BONES": 1
+   },
+   "output": null,
+   "recipe": "make:bury:{JOGRE_BONES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-bury-monkey-bones",
+   "skill": "prayer",
+   "level": 1,
+   "activity": "burying monkey bones",
+   "tools": [],
+   "inputs": {
+    "MONKEY_BONES": 1
+   },
+   "output": null,
+   "recipe": "make:bury:{MONKEY_BONES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-bury-wolf-bones",
+   "skill": "prayer",
+   "level": 1,
+   "activity": "burying wolf bones",
+   "tools": [],
+   "inputs": {
+    "WOLF_BONES": 1
+   },
+   "output": null,
+   "recipe": "make:bury:{WOLF_BONES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-scatter-abyssal-ashes",
+   "skill": "prayer",
+   "level": 1,
+   "activity": "scattering abyssal ashes",
+   "tools": [],
+   "inputs": {
+    "ABYSSAL_ASHES": 1
+   },
+   "output": null,
+   "recipe": "make:scatter:{ABYSSAL_ASHES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-scatter-fiendish-ashes",
+   "skill": "prayer",
+   "level": 1,
+   "activity": "scattering fiendish ashes",
+   "tools": [],
+   "inputs": {
+    "FIENDISH_ASHES": 1
+   },
+   "output": null,
+   "recipe": "make:scatter:{FIENDISH_ASHES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-scatter-infernal-ashes",
+   "skill": "prayer",
+   "level": 1,
+   "activity": "scattering infernal ashes",
+   "tools": [],
+   "inputs": {
+    "INFERNAL_ASHES": 1
+   },
+   "output": null,
+   "recipe": "make:scatter:{INFERNAL_ASHES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-scatter-malicious-ashes",
+   "skill": "prayer",
+   "level": 1,
+   "activity": "scattering malicious ashes",
+   "tools": [],
+   "inputs": {
+    "MALICIOUS_ASHES": 1
+   },
+   "output": null,
+   "recipe": "make:scatter:{MALICIOUS_ASHES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-scatter-vile-ashes",
+   "skill": "prayer",
+   "level": 1,
+   "activity": "scattering vile ashes",
+   "tools": [],
+   "inputs": {
+    "VILE_ASHES": 1
+   },
+   "output": null,
+   "recipe": "make:scatter:{VILE_ASHES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "smelt-bronze",
+   "skill": "smithing",
+   "level": 1,
+   "activity": "smelting bronze bars",
+   "tools": [],
+   "inputs": {
+    "COPPER_ORE": 1,
+    "TIN_ORE": 1
+   },
+   "output": "BRONZE_BAR",
+   "recipe": "make:smelt:{BRONZE_BAR}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "smith-daggers",
+   "skill": "smithing",
+   "level": 1,
+   "activity": "hammering bronze daggers",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "BRONZE_BAR": 1
+   },
+   "output": "BRONZE_DAGGER",
+   "recipe": "make:smith:{BRONZE_DAGGER}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "smith-bronze-helms",
+   "skill": "smithing",
+   "level": 3,
+   "activity": "making bronze helmets",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "BRONZE_BAR": 1
+   },
+   "output": "BRONZE_MED_HELM",
+   "recipe": "make:smith:{BRONZE_MED_HELM}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-bronze-nails",
+   "skill": "smithing",
+   "level": 4,
+   "activity": "smithing bronze nails",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "BRONZE_BAR": 1
+   },
+   "output": "BRONZE_NAILS",
+   "recipe": "make:smith:{BRONZE_NAILS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-bronze-arrowtips",
+   "skill": "smithing",
+   "level": 5,
+   "activity": "smithing bronze arrowtips",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "BRONZE_BAR": 1
+   },
+   "output": "BRONZE_ARROWTIPS",
+   "recipe": "make:smith:{BRONZE_ARROWTIPS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-bronze-scimitar",
+   "skill": "smithing",
+   "level": 5,
+   "activity": "smithing bronze scimitar",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "BRONZE_BAR": 2
+   },
+   "output": "BRONZE_SCIMITAR",
+   "recipe": "make:smith:{BRONZE_SCIMITAR}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-bronze-full-helm",
+   "skill": "smithing",
+   "level": 7,
+   "activity": "smithing bronze full helm",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "BRONZE_BAR": 2
+   },
+   "output": "BRONZE_FULL_HELM",
+   "recipe": "make:smith:{BRONZE_FULL_HELM}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-bronze-chainbody",
+   "skill": "smithing",
+   "level": 11,
+   "activity": "smithing bronze chainbody",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "BRONZE_BAR": 3
+   },
+   "output": "BRONZE_CHAINBODY",
+   "recipe": "make:smith:{BRONZE_CHAINBODY}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-bronze-kiteshield",
+   "skill": "smithing",
+   "level": 12,
+   "activity": "smithing bronze kiteshield",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "BRONZE_BAR": 3
+   },
+   "output": "BRONZE_KITESHIELD",
+   "recipe": "make:smith:{BRONZE_KITESHIELD}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "smelt-iron",
+   "skill": "smithing",
+   "level": 15,
+   "activity": "smelting iron bars",
+   "tools": [],
+   "inputs": {
+    "IRON_ORE": 1
+   },
+   "output": "IRON_BAR",
+   "recipe": "make:smelt:{IRON_BAR}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "smith-iron-daggers",
+   "skill": "smithing",
+   "level": 15,
+   "activity": "hammering iron daggers",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "IRON_BAR": 1
+   },
+   "output": "IRON_DAGGER",
+   "recipe": "make:smith:{IRON_DAGGER}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-bronze-platelegs",
+   "skill": "smithing",
+   "level": 16,
+   "activity": "smithing bronze platelegs",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "BRONZE_BAR": 3
+   },
+   "output": "BRONZE_PLATELEGS",
+   "recipe": "make:smith:{BRONZE_PLATELEGS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-bronze-platebody",
+   "skill": "smithing",
+   "level": 18,
+   "activity": "smithing bronze platebody",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "BRONZE_BAR": 5
+   },
+   "output": "BRONZE_PLATEBODY",
+   "recipe": "make:smith:{BRONZE_PLATEBODY}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "smith-iron-helms",
+   "skill": "smithing",
+   "level": 18,
+   "activity": "making iron helmets",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "IRON_BAR": 1
+   },
+   "output": "IRON_MED_HELM",
+   "recipe": "make:smith:{IRON_MED_HELM}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-iron-nails",
+   "skill": "smithing",
+   "level": 19,
+   "activity": "smithing iron nails",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "IRON_BAR": 1
+   },
+   "output": "IRON_NAILS",
+   "recipe": "make:smith:{IRON_NAILS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smelt-silver-bar",
+   "skill": "smithing",
+   "level": 20,
+   "activity": "smelting silver bars",
+   "tools": [],
+   "inputs": {
+    "SILVER_ORE": 1
+   },
+   "output": "SILVER_BAR",
+   "recipe": "make:smelt:{SILVER_BAR}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-iron-arrowtips",
+   "skill": "smithing",
+   "level": 20,
+   "activity": "smithing iron arrowtips",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "IRON_BAR": 1
+   },
+   "output": "IRON_ARROWTIPS",
+   "recipe": "make:smith:{IRON_ARROWTIPS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-iron-scimitar",
+   "skill": "smithing",
+   "level": 20,
+   "activity": "smithing iron scimitar",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "IRON_BAR": 2
+   },
+   "output": "IRON_SCIMITAR",
+   "recipe": "make:smith:{IRON_SCIMITAR}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-iron-full-helm",
+   "skill": "smithing",
+   "level": 22,
+   "activity": "smithing iron full helm",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "IRON_BAR": 2
+   },
+   "output": "IRON_FULL_HELM",
+   "recipe": "make:smith:{IRON_FULL_HELM}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-iron-chainbody",
+   "skill": "smithing",
+   "level": 26,
+   "activity": "smithing iron chainbody",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "IRON_BAR": 3
+   },
+   "output": "IRON_CHAINBODY",
+   "recipe": "make:smith:{IRON_CHAINBODY}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-iron-kiteshield",
+   "skill": "smithing",
+   "level": 27,
+   "activity": "smithing iron kiteshield",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "IRON_BAR": 3
+   },
+   "output": "IRON_KITESHIELD",
+   "recipe": "make:smith:{IRON_KITESHIELD}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "smelt-steel",
+   "skill": "smithing",
+   "level": 30,
+   "activity": "smelting steel",
+   "tools": [],
+   "inputs": {
+    "IRON_ORE": 1,
+    "COAL": 2
+   },
+   "output": "STEEL_BAR",
+   "recipe": "make:smelt:{STEEL_BAR}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-iron-platelegs",
+   "skill": "smithing",
+   "level": 31,
+   "activity": "smithing iron platelegs",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "IRON_BAR": 3
+   },
+   "output": "IRON_PLATELEGS",
+   "recipe": "make:smith:{IRON_PLATELEGS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-iron-platebody",
+   "skill": "smithing",
+   "level": 33,
+   "activity": "smithing iron platebody",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "IRON_BAR": 5
+   },
+   "output": "IRON_PLATEBODY",
+   "recipe": "make:smith:{IRON_PLATEBODY}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-steel-med-helm",
+   "skill": "smithing",
+   "level": 33,
+   "activity": "smithing steel med helm",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "STEEL_BAR": 1
+   },
+   "output": "STEEL_MED_HELM",
+   "recipe": "make:smith:{STEEL_MED_HELM}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-steel-nails",
+   "skill": "smithing",
+   "level": 34,
+   "activity": "smithing steel nails",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "STEEL_BAR": 1
+   },
+   "output": "STEEL_NAILS",
+   "recipe": "make:smith:{STEEL_NAILS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-steel-arrowtips",
+   "skill": "smithing",
+   "level": 35,
+   "activity": "smithing steel arrowtips",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "STEEL_BAR": 1
+   },
+   "output": "STEEL_ARROWTIPS",
+   "recipe": "make:smith:{STEEL_ARROWTIPS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-steel-scimitar",
+   "skill": "smithing",
+   "level": 35,
+   "activity": "smithing steel scimitar",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "STEEL_BAR": 2
+   },
+   "output": "STEEL_SCIMITAR",
+   "recipe": "make:smith:{STEEL_SCIMITAR}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-steel-full-helm",
+   "skill": "smithing",
+   "level": 37,
+   "activity": "smithing steel full helm",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "STEEL_BAR": 2
+   },
+   "output": "STEEL_FULL_HELM",
+   "recipe": "make:smith:{STEEL_FULL_HELM}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smelt-gold-bar",
+   "skill": "smithing",
+   "level": 40,
+   "activity": "smelting gold bars",
+   "tools": [],
+   "inputs": {
+    "GOLD_ORE": 1
+   },
+   "output": "GOLD_BAR",
+   "recipe": "make:smelt:{GOLD_BAR}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-steel-chainbody",
+   "skill": "smithing",
+   "level": 41,
+   "activity": "smithing steel chainbody",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "STEEL_BAR": 3
+   },
+   "output": "STEEL_CHAINBODY",
+   "recipe": "make:smith:{STEEL_CHAINBODY}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-steel-kiteshield",
+   "skill": "smithing",
+   "level": 42,
+   "activity": "smithing steel kiteshield",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "STEEL_BAR": 3
+   },
+   "output": "STEEL_KITESHIELD",
+   "recipe": "make:smith:{STEEL_KITESHIELD}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-steel-platelegs",
+   "skill": "smithing",
+   "level": 46,
+   "activity": "smithing steel platelegs",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "STEEL_BAR": 3
+   },
+   "output": "STEEL_PLATELEGS",
+   "recipe": "make:smith:{STEEL_PLATELEGS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-steel-platebody",
+   "skill": "smithing",
+   "level": 48,
+   "activity": "smithing steel platebody",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "STEEL_BAR": 5
+   },
+   "output": "STEEL_PLATEBODY",
+   "recipe": "make:smith:{STEEL_PLATEBODY}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smelt-mithril-bar",
+   "skill": "smithing",
+   "level": 50,
+   "activity": "smelting mithril bars",
+   "tools": [],
+   "inputs": {
+    "MITHRIL_ORE": 1,
+    "COAL": 4
+   },
+   "output": "MITHRIL_BAR",
+   "recipe": "make:smelt:{MITHRIL_BAR}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-mithril-med-helm",
+   "skill": "smithing",
+   "level": 53,
+   "activity": "smithing mithril med helm",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "MITHRIL_BAR": 1
+   },
+   "output": "MITHRIL_MED_HELM",
+   "recipe": "make:smith:{MITHRIL_MED_HELM}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-mithril-nails",
+   "skill": "smithing",
+   "level": 54,
+   "activity": "smithing mithril nails",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "MITHRIL_BAR": 1
+   },
+   "output": "MITHRIL_NAILS",
+   "recipe": "make:smith:{MITHRIL_NAILS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-mithril-arrowtips",
+   "skill": "smithing",
+   "level": 55,
+   "activity": "smithing mithril arrowtips",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "MITHRIL_BAR": 1
+   },
+   "output": "MITHRIL_ARROWTIPS",
+   "recipe": "make:smith:{MITHRIL_ARROWTIPS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-mithril-scimitar",
+   "skill": "smithing",
+   "level": 55,
+   "activity": "smithing mithril scimitar",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "MITHRIL_BAR": 2
+   },
+   "output": "MITHRIL_SCIMITAR",
+   "recipe": "make:smith:{MITHRIL_SCIMITAR}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-mithril-full-helm",
+   "skill": "smithing",
+   "level": 57,
+   "activity": "smithing mithril full helm",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "MITHRIL_BAR": 2
+   },
+   "output": "MITHRIL_FULL_HELM",
+   "recipe": "make:smith:{MITHRIL_FULL_HELM}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-mithril-chainbody",
+   "skill": "smithing",
+   "level": 61,
+   "activity": "smithing mithril chainbody",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "MITHRIL_BAR": 3
+   },
+   "output": "MITHRIL_CHAINBODY",
+   "recipe": "make:smith:{MITHRIL_CHAINBODY}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-mithril-kiteshield",
+   "skill": "smithing",
+   "level": 62,
+   "activity": "smithing mithril kiteshield",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "MITHRIL_BAR": 3
+   },
+   "output": "MITHRIL_KITESHIELD",
+   "recipe": "make:smith:{MITHRIL_KITESHIELD}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-mithril-platelegs",
+   "skill": "smithing",
+   "level": 66,
+   "activity": "smithing mithril platelegs",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "MITHRIL_BAR": 3
+   },
+   "output": "MITHRIL_PLATELEGS",
+   "recipe": "make:smith:{MITHRIL_PLATELEGS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-mithril-platebody",
+   "skill": "smithing",
+   "level": 68,
+   "activity": "smithing mithril platebody",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "MITHRIL_BAR": 5
+   },
+   "output": "MITHRIL_PLATEBODY",
+   "recipe": "make:smith:{MITHRIL_PLATEBODY}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smelt-adamantite-bar",
+   "skill": "smithing",
+   "level": 70,
+   "activity": "smelting adamantite bars",
+   "tools": [],
+   "inputs": {
+    "ADAMANTITE_ORE": 1,
+    "COAL": 6
+   },
+   "output": "ADAMANTITE_BAR",
+   "recipe": "make:smelt:{ADAMANTITE_BAR}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-adamant-med-helm",
+   "skill": "smithing",
+   "level": 73,
+   "activity": "smithing adamant med helm",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "ADAMANTITE_BAR": 1
+   },
+   "output": "ADAMANT_MED_HELM",
+   "recipe": "make:smith:{ADAMANT_MED_HELM}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-adamant-arrowtips",
+   "skill": "smithing",
+   "level": 75,
+   "activity": "smithing adamant arrowtips",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "ADAMANTITE_BAR": 1
+   },
+   "output": "ADAMANT_ARROWTIPS",
+   "recipe": "make:smith:{ADAMANT_ARROWTIPS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-adamant-scimitar",
+   "skill": "smithing",
+   "level": 75,
+   "activity": "smithing adamant scimitar",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "ADAMANTITE_BAR": 2
+   },
+   "output": "ADAMANT_SCIMITAR",
+   "recipe": "make:smith:{ADAMANT_SCIMITAR}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-adamant-full-helm",
+   "skill": "smithing",
+   "level": 77,
+   "activity": "smithing adamant full helm",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "ADAMANTITE_BAR": 2
+   },
+   "output": "ADAMANT_FULL_HELM",
+   "recipe": "make:smith:{ADAMANT_FULL_HELM}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-adamant-chainbody",
+   "skill": "smithing",
+   "level": 81,
+   "activity": "smithing adamant chainbody",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "ADAMANTITE_BAR": 3
+   },
+   "output": "ADAMANT_CHAINBODY",
+   "recipe": "make:smith:{ADAMANT_CHAINBODY}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-adamant-kiteshield",
+   "skill": "smithing",
+   "level": 82,
+   "activity": "smithing adamant kiteshield",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "ADAMANTITE_BAR": 3
+   },
+   "output": "ADAMANT_KITESHIELD",
+   "recipe": "make:smith:{ADAMANT_KITESHIELD}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smelt-runite-bar",
+   "skill": "smithing",
+   "level": 85,
+   "activity": "smelting runite bars",
+   "tools": [],
+   "inputs": {
+    "RUNITE_ORE": 1,
+    "COAL": 8
+   },
+   "output": "RUNITE_BAR",
+   "recipe": "make:smelt:{RUNITE_BAR}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-adamant-platelegs",
+   "skill": "smithing",
+   "level": 86,
+   "activity": "smithing adamant platelegs",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "ADAMANTITE_BAR": 3
+   },
+   "output": "ADAMANT_PLATELEGS",
+   "recipe": "make:smith:{ADAMANT_PLATELEGS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-adamant-platebody",
+   "skill": "smithing",
+   "level": 88,
+   "activity": "smithing adamant platebody",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "ADAMANTITE_BAR": 5
+   },
+   "output": "ADAMANT_PLATEBODY",
+   "recipe": "make:smith:{ADAMANT_PLATEBODY}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-rune-med-helm",
+   "skill": "smithing",
+   "level": 88,
+   "activity": "smithing rune med helm",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "RUNITE_BAR": 1
+   },
+   "output": "RUNE_MED_HELM",
+   "recipe": "make:smith:{RUNE_MED_HELM}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-rune-nails",
+   "skill": "smithing",
+   "level": 89,
+   "activity": "smithing rune nails",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "RUNITE_BAR": 1
+   },
+   "output": "RUNE_NAILS",
+   "recipe": "make:smith:{RUNE_NAILS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-rune-arrowtips",
+   "skill": "smithing",
+   "level": 90,
+   "activity": "smithing rune arrowtips",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "RUNITE_BAR": 1
+   },
+   "output": "RUNE_ARROWTIPS",
+   "recipe": "make:smith:{RUNE_ARROWTIPS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-rune-scimitar",
+   "skill": "smithing",
+   "level": 90,
+   "activity": "smithing rune scimitar",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "RUNITE_BAR": 2
+   },
+   "output": "RUNE_SCIMITAR",
+   "recipe": "make:smith:{RUNE_SCIMITAR}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-rune-full-helm",
+   "skill": "smithing",
+   "level": 92,
+   "activity": "smithing rune full helm",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "RUNITE_BAR": 2
+   },
+   "output": "RUNE_FULL_HELM",
+   "recipe": "make:smith:{RUNE_FULL_HELM}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-rune-chainbody",
+   "skill": "smithing",
+   "level": 96,
+   "activity": "smithing rune chainbody",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "RUNITE_BAR": 3
+   },
+   "output": "RUNE_CHAINBODY",
+   "recipe": "make:smith:{RUNE_CHAINBODY}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-rune-kiteshield",
+   "skill": "smithing",
+   "level": 97,
+   "activity": "smithing rune kiteshield",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "RUNITE_BAR": 3
+   },
+   "output": "RUNE_KITESHIELD",
+   "recipe": "make:smith:{RUNE_KITESHIELD}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-rune-platebody",
+   "skill": "smithing",
+   "level": 99,
+   "activity": "smithing rune platebody",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "RUNITE_BAR": 5
+   },
+   "output": "RUNE_PLATEBODY",
+   "recipe": "make:smith:{RUNE_PLATEBODY}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-smith-rune-platelegs",
+   "skill": "smithing",
+   "level": 99,
+   "activity": "smithing rune platelegs",
+   "tools": [
+    "HAMMER"
+   ],
+   "inputs": {
+    "RUNITE_BAR": 3
+   },
+   "output": "RUNE_PLATELEGS",
+   "recipe": "make:smith:{RUNE_PLATELEGS}",
+   "sites": [
+    {
+     "name": "varrock-anvil",
+     "at": [
+      3188,
+      3425,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "spin-wool",
+   "skill": "crafting",
+   "level": 1,
+   "activity": "spinning wool",
+   "tools": [],
+   "inputs": {
+    "WOOL": 1
+   },
+   "output": "BALL_OF_WOOL",
+   "recipe": "make:spin:{BALL_OF_WOOL}",
+   "sites": [
+    {
+     "name": "lumbridge-wheel",
+     "at": [
+      3209,
+      3213,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "id": "make-leather-gloves",
+   "skill": "crafting",
+   "level": 1,
+   "activity": "making leather gloves",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "LEATHER": 1
+   },
+   "output": "LEATHER_GLOVES",
+   "recipe": "make:craft:{LEATHER_GLOVES}",
+   "sites": [
+    {
+     "name": "al-kharid-tanner",
+     "at": [
+      3276,
+      3193,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "craft-air-runes",
+   "skill": "runecrafting",
+   "level": 1,
+   "activity": "crafting air runes",
+   "tools": [
+    "AIR_TALISMAN"
+   ],
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "output": "AIR_RUNE",
+   "recipe": "make:rc:Air",
+   "sites": [
+    {
+     "name": "falador-air-ruins",
+     "at": [
+      2983,
+      3293,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "craft-rune-essence",
+   "skill": "runecrafting",
+   "level": 1,
+   "activity": "crafting air runes",
+   "tools": [
+    "AIR_TALISMAN"
+   ],
+   "inputs": {
+    "RUNE_ESSENCE": 1
+   },
+   "output": "AIR_RUNE",
+   "recipe": "make:rc:Air",
+   "sites": [
+    {
+     "name": "falador-air-ruins",
+     "at": [
+      2983,
+      3293,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "craft-mind-runes",
+   "skill": "runecrafting",
+   "level": 2,
+   "activity": "crafting mind runes",
+   "tools": [
+    "MIND_TALISMAN"
+   ],
+   "inputs": {
+    "RUNE_ESSENCE": 1
+   },
+   "output": "MIND_RUNE",
+   "recipe": "make:rc:Mind",
+   "sites": [
+    {
+     "name": "falador-mind-ruins",
+     "at": [
+      2982,
+      3513,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "craft-mind-runes-pure",
+   "skill": "runecrafting",
+   "level": 2,
+   "activity": "crafting mind runes",
+   "tools": [
+    "MIND_TALISMAN"
+   ],
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "output": "MIND_RUNE",
+   "recipe": "make:rc:Mind",
+   "sites": [
+    {
+     "name": "falador-mind-ruins",
+     "at": [
+      2982,
+      3513,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "craft-water-runes",
+   "skill": "runecrafting",
+   "level": 5,
+   "activity": "crafting water runes",
+   "tools": [
+    "WATER_TALISMAN"
+   ],
+   "inputs": {
+    "RUNE_ESSENCE": 1
+   },
+   "output": "WATER_RUNE",
+   "recipe": "make:rc:Water",
+   "sites": [
+    {
+     "name": "lumbridge-water-ruins",
+     "at": [
+      3183,
+      3164,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "craft-water-runes-pure",
+   "skill": "runecrafting",
+   "level": 5,
+   "activity": "crafting water runes",
+   "tools": [
+    "WATER_TALISMAN"
+   ],
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "output": "WATER_RUNE",
+   "recipe": "make:rc:Water",
+   "sites": [
+    {
+     "name": "lumbridge-water-ruins",
+     "at": [
+      3183,
+      3164,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "craft-earth-runes",
+   "skill": "runecrafting",
+   "level": 9,
+   "activity": "crafting earth runes",
+   "tools": [
+    "EARTH_TALISMAN"
+   ],
+   "inputs": {
+    "RUNE_ESSENCE": 1
+   },
+   "output": "EARTH_RUNE",
+   "recipe": "make:rc:Earth",
+   "sites": [
+    {
+     "name": "varrock-earth-ruins",
+     "at": [
+      3304,
+      3472,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "craft-earth-runes-pure",
+   "skill": "runecrafting",
+   "level": 9,
+   "activity": "crafting earth runes",
+   "tools": [
+    "EARTH_TALISMAN"
+   ],
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "output": "EARTH_RUNE",
+   "recipe": "make:rc:Earth",
+   "sites": [
+    {
+     "name": "varrock-earth-ruins",
+     "at": [
+      3304,
+      3472,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "craft-fire-runes",
+   "skill": "runecrafting",
+   "level": 14,
+   "activity": "crafting fire runes",
+   "tools": [
+    "FIRE_TALISMAN"
+   ],
+   "inputs": {
+    "RUNE_ESSENCE": 1
+   },
+   "output": "FIRE_RUNE",
+   "recipe": "make:rc:Fire",
+   "sites": [
+    {
+     "name": "al-kharid-fire-ruins",
+     "at": [
+      3311,
+      3253,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "craft-fire-runes-pure",
+   "skill": "runecrafting",
+   "level": 14,
+   "activity": "crafting fire runes",
+   "tools": [
+    "FIRE_TALISMAN"
+   ],
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "output": "FIRE_RUNE",
+   "recipe": "make:rc:Fire",
+   "sites": [
+    {
+     "name": "al-kharid-fire-ruins",
+     "at": [
+      3311,
+      3253,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "craft-body-runes",
+   "skill": "runecrafting",
+   "level": 20,
+   "activity": "crafting body runes",
+   "tools": [
+    "BODY_TALISMAN"
+   ],
+   "inputs": {
+    "RUNE_ESSENCE": 1
+   },
+   "output": "BODY_RUNE",
+   "recipe": "make:rc:Body",
+   "sites": [
+    {
+     "name": "edgeville-body-ruins",
+     "at": [
+      3052,
+      3443,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "craft-body-runes-pure",
+   "skill": "runecrafting",
+   "level": 20,
+   "activity": "crafting body runes",
+   "tools": [
+    "BODY_TALISMAN"
+   ],
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "output": "BODY_RUNE",
+   "recipe": "make:rc:Body",
+   "sites": [
+    {
+     "name": "edgeville-body-ruins",
+     "at": [
+      3052,
+      3443,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-gold-ring",
+   "skill": "crafting",
+   "level": 5,
+   "activity": "crafting gold ring",
+   "tools": [
+    "RING_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1
+   },
+   "output": "GOLD_RING",
+   "recipe": "make:craft:{GOLD_RING}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-gold-necklace",
+   "skill": "crafting",
+   "level": 6,
+   "activity": "crafting gold necklace",
+   "tools": [
+    "NECKLACE_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1
+   },
+   "output": "GOLD_NECKLACE",
+   "recipe": "make:craft:{GOLD_NECKLACE}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-leather-boots",
+   "skill": "crafting",
+   "level": 7,
+   "activity": "crafting leather boots",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "LEATHER": 1
+   },
+   "output": "LEATHER_BOOTS",
+   "recipe": "make:craft:{LEATHER_BOOTS}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-gold-amulet-u",
+   "skill": "crafting",
+   "level": 8,
+   "activity": "crafting gold amulet (u)",
+   "tools": [
+    "AMULET_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1
+   },
+   "output": "GOLD_AMULET_U_",
+   "recipe": "make:craft:{GOLD_AMULET_U_}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-leather-cowl",
+   "skill": "crafting",
+   "level": 9,
+   "activity": "crafting leather cowl",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "LEATHER": 1
+   },
+   "output": "LEATHER_COWL",
+   "recipe": "make:craft:{LEATHER_COWL}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-spin-bow-string",
+   "skill": "crafting",
+   "level": 10,
+   "activity": "spinning bow string",
+   "tools": [],
+   "inputs": {
+    "FLAX": 1
+   },
+   "output": "BOW_STRING",
+   "recipe": "make:spin:{BOW_STRING}",
+   "sites": [
+    {
+     "name": "lumbridge-wheel",
+     "at": [
+      3209,
+      3213,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-leather-vambraces",
+   "skill": "crafting",
+   "level": 11,
+   "activity": "crafting leather vambraces",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "LEATHER": 1
+   },
+   "output": "LEATHER_VAMBRACES",
+   "recipe": "make:craft:{LEATHER_VAMBRACES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-spin-linen-yarn",
+   "skill": "crafting",
+   "level": 12,
+   "activity": "spinning linen yarn",
+   "tools": [],
+   "inputs": {
+    "FLAX": 1
+   },
+   "output": "LINEN_YARN",
+   "recipe": "make:spin:{LINEN_YARN}",
+   "sites": [
+    {
+     "name": "lumbridge-wheel",
+     "at": [
+      3209,
+      3213,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-leather-body",
+   "skill": "crafting",
+   "level": 14,
+   "activity": "crafting leather body",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "LEATHER": 1
+   },
+   "output": "LEATHER_BODY",
+   "recipe": "make:craft:{LEATHER_BODY}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-unstrung-symbol",
+   "skill": "crafting",
+   "level": 16,
+   "activity": "crafting unstrung symbol",
+   "tools": [
+    "HOLY_MOULD"
+   ],
+   "inputs": {
+    "SILVER_BAR": 1
+   },
+   "output": "UNSTRUNG_SYMBOL",
+   "recipe": "make:craft:{UNSTRUNG_SYMBOL}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-leather-chaps",
+   "skill": "crafting",
+   "level": 18,
+   "activity": "crafting leather chaps",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "LEATHER": 1
+   },
+   "output": "LEATHER_CHAPS",
+   "recipe": "make:craft:{LEATHER_CHAPS}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-sapphire-ring",
+   "skill": "crafting",
+   "level": 20,
+   "activity": "crafting sapphire ring",
+   "tools": [
+    "RING_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "SAPPHIRE": 1
+   },
+   "output": "SAPPHIRE_RING",
+   "recipe": "make:craft:{SAPPHIRE_RING}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-gem-sapphire",
+   "skill": "crafting",
+   "level": 20,
+   "activity": "cutting sapphires",
+   "tools": [
+    "CHISEL"
+   ],
+   "inputs": {
+    "UNCUT_SAPPHIRE": 1
+   },
+   "output": "SAPPHIRE",
+   "recipe": "make:gem:{UNCUT_SAPPHIRE}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-sapphire-necklace",
+   "skill": "crafting",
+   "level": 22,
+   "activity": "crafting sapphire necklace",
+   "tools": [
+    "NECKLACE_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "SAPPHIRE": 1
+   },
+   "output": "SAPPHIRE_NECKLACE",
+   "recipe": "make:craft:{SAPPHIRE_NECKLACE}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-tiara",
+   "skill": "crafting",
+   "level": 23,
+   "activity": "crafting tiara",
+   "tools": [
+    "TIARA_MOULD"
+   ],
+   "inputs": {
+    "SILVER_BAR": 1
+   },
+   "output": "TIARA",
+   "recipe": "make:craft:{TIARA}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-sapphire-amulet-u",
+   "skill": "crafting",
+   "level": 24,
+   "activity": "crafting sapphire amulet (u)",
+   "tools": [
+    "AMULET_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "SAPPHIRE": 1
+   },
+   "output": "SAPPHIRE_AMULET_U_",
+   "recipe": "make:craft:{SAPPHIRE_AMULET_U_}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-emerald-ring",
+   "skill": "crafting",
+   "level": 27,
+   "activity": "crafting emerald ring",
+   "tools": [
+    "RING_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "EMERALD": 1
+   },
+   "output": "EMERALD_RING",
+   "recipe": "make:craft:{EMERALD_RING}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-gem-emerald",
+   "skill": "crafting",
+   "level": 27,
+   "activity": "cutting emeralds",
+   "tools": [
+    "CHISEL"
+   ],
+   "inputs": {
+    "UNCUT_EMERALD": 1
+   },
+   "output": "EMERALD",
+   "recipe": "make:gem:{UNCUT_EMERALD}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-hardleather-body",
+   "skill": "crafting",
+   "level": 28,
+   "activity": "crafting hardleather body",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "HARD_LEATHER": 1
+   },
+   "output": "HARDLEATHER_BODY",
+   "recipe": "make:craft:{HARDLEATHER_BODY}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-emerald-necklace",
+   "skill": "crafting",
+   "level": 29,
+   "activity": "crafting emerald necklace",
+   "tools": [
+    "NECKLACE_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "EMERALD": 1
+   },
+   "output": "EMERALD_NECKLACE",
+   "recipe": "make:craft:{EMERALD_NECKLACE}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-emerald-bracelet",
+   "skill": "crafting",
+   "level": 30,
+   "activity": "crafting emerald bracelet",
+   "tools": [
+    "BRACELET_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "EMERALD": 1
+   },
+   "output": "EMERALD_BRACELET",
+   "recipe": "make:craft:{EMERALD_BRACELET}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-emerald-amulet-u",
+   "skill": "crafting",
+   "level": 31,
+   "activity": "crafting emerald amulet (u)",
+   "tools": [
+    "AMULET_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "EMERALD": 1
+   },
+   "output": "EMERALD_AMULET_U_",
+   "recipe": "make:craft:{EMERALD_AMULET_U_}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-ruby-ring",
+   "skill": "crafting",
+   "level": 34,
+   "activity": "crafting ruby ring",
+   "tools": [
+    "RING_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "RUBY": 1
+   },
+   "output": "RUBY_RING",
+   "recipe": "make:craft:{RUBY_RING}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-gem-ruby",
+   "skill": "crafting",
+   "level": 34,
+   "activity": "cutting rubys",
+   "tools": [
+    "CHISEL"
+   ],
+   "inputs": {
+    "UNCUT_RUBY": 1
+   },
+   "output": "RUBY",
+   "recipe": "make:gem:{UNCUT_RUBY}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-ruby-necklace",
+   "skill": "crafting",
+   "level": 40,
+   "activity": "crafting ruby necklace",
+   "tools": [
+    "NECKLACE_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "RUBY": 1
+   },
+   "output": "RUBY_NECKLACE",
+   "recipe": "make:craft:{RUBY_NECKLACE}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-ruby-bracelet",
+   "skill": "crafting",
+   "level": 42,
+   "activity": "crafting ruby bracelet",
+   "tools": [
+    "BRACELET_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "RUBY": 1
+   },
+   "output": "RUBY_BRACELET",
+   "recipe": "make:craft:{RUBY_BRACELET}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-diamond-ring",
+   "skill": "crafting",
+   "level": 43,
+   "activity": "crafting diamond ring",
+   "tools": [
+    "RING_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "DIAMOND": 1
+   },
+   "output": "DIAMOND_RING",
+   "recipe": "make:craft:{DIAMOND_RING}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-gem-diamond",
+   "skill": "crafting",
+   "level": 43,
+   "activity": "cutting diamonds",
+   "tools": [
+    "CHISEL"
+   ],
+   "inputs": {
+    "UNCUT_DIAMOND": 1
+   },
+   "output": "DIAMOND",
+   "recipe": "make:gem:{UNCUT_DIAMOND}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-ruby-amulet-u",
+   "skill": "crafting",
+   "level": 50,
+   "activity": "crafting ruby amulet (u)",
+   "tools": [
+    "AMULET_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "RUBY": 1
+   },
+   "output": "RUBY_AMULET_U_",
+   "recipe": "make:craft:{RUBY_AMULET_U_}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-diamond-necklace",
+   "skill": "crafting",
+   "level": 56,
+   "activity": "crafting diamond necklace",
+   "tools": [
+    "NECKLACE_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "DIAMOND": 1
+   },
+   "output": "DIAMOND_NECKLACE",
+   "recipe": "make:craft:{DIAMOND_NECKLACE}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-diamond-bracelet",
+   "skill": "crafting",
+   "level": 58,
+   "activity": "crafting diamond bracelet",
+   "tools": [
+    "BRACELET_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "DIAMOND": 1
+   },
+   "output": "DIAMOND_BRACELET",
+   "recipe": "make:craft:{DIAMOND_BRACELET}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-craft-diamond-amulet-u",
+   "skill": "crafting",
+   "level": 70,
+   "activity": "crafting diamond amulet (u)",
+   "tools": [
+    "AMULET_MOULD"
+   ],
+   "inputs": {
+    "GOLD_BAR": 1,
+    "DIAMOND": 1
+   },
+   "output": "DIAMOND_AMULET_U_",
+   "recipe": "make:craft:{DIAMOND_AMULET_U_}",
+   "sites": [
+    {
+     "name": "al-kharid-furnace",
+     "at": [
+      3275,
+      3186,
+      0
+     ]
+    },
+    {
+     "name": "falador-furnace",
+     "at": [
+      2974,
+      3370,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-bury-superior-dragon-bones",
+   "skill": "prayer",
+   "level": 70,
+   "activity": "burying superior dragon bones",
+   "tools": [],
+   "inputs": {
+    "SUPERIOR_DRAGON_BONES": 1
+   },
+   "output": null,
+   "recipe": "make:bury:{SUPERIOR_DRAGON_BONES}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "falador-bank",
+     "at": [
+      3012,
+      3356,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "make-green-dhide-vambraces",
+   "skill": "crafting",
+   "level": 57,
+   "activity": "making green d'hide vambraces",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "GREEN_DRAGON_LEATHER": 1
+   },
+   "output": "GREEN_DHIDE_VAMBRACES",
+   "recipe": "make:craft:{GREEN_DHIDE_VAMBRACES}",
+   "sites": [
+    {
+     "name": "al-kharid-tanner",
+     "at": [
+      3276,
+      3193,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "make-green-dhide-chaps",
+   "skill": "crafting",
+   "level": 60,
+   "activity": "making green d'hide chaps",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "GREEN_DRAGON_LEATHER": 2
+   },
+   "output": "GREEN_DHIDE_CHAPS",
+   "recipe": "make:craft:{GREEN_DHIDE_CHAPS}",
+   "sites": [
+    {
+     "name": "al-kharid-tanner",
+     "at": [
+      3276,
+      3193,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "make-green-dhide-body",
+   "skill": "crafting",
+   "level": 63,
+   "activity": "making green d'hide body",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "GREEN_DRAGON_LEATHER": 3
+   },
+   "output": "GREEN_DHIDE_BODY",
+   "recipe": "make:craft:{GREEN_DHIDE_BODY}",
+   "sites": [
+    {
+     "name": "al-kharid-tanner",
+     "at": [
+      3276,
+      3193,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "make-blue-dhide-vambraces",
+   "skill": "crafting",
+   "level": 66,
+   "activity": "making blue d'hide vambraces",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "BLUE_DRAGON_LEATHER": 1
+   },
+   "output": "BLUE_DHIDE_VAMBRACES",
+   "recipe": "make:craft:{BLUE_DHIDE_VAMBRACES}",
+   "sites": [
+    {
+     "name": "al-kharid-tanner",
+     "at": [
+      3276,
+      3193,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "make-blue-dhide-chaps",
+   "skill": "crafting",
+   "level": 68,
+   "activity": "making blue d'hide chaps",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "BLUE_DRAGON_LEATHER": 2
+   },
+   "output": "BLUE_DHIDE_CHAPS",
+   "recipe": "make:craft:{BLUE_DHIDE_CHAPS}",
+   "sites": [
+    {
+     "name": "al-kharid-tanner",
+     "at": [
+      3276,
+      3193,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "make-blue-dhide-body",
+   "skill": "crafting",
+   "level": 71,
+   "activity": "making blue d'hide body",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "BLUE_DRAGON_LEATHER": 3
+   },
+   "output": "BLUE_DHIDE_BODY",
+   "recipe": "make:craft:{BLUE_DHIDE_BODY}",
+   "sites": [
+    {
+     "name": "al-kharid-tanner",
+     "at": [
+      3276,
+      3193,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "make-red-dhide-vambraces",
+   "skill": "crafting",
+   "level": 73,
+   "activity": "making red d'hide vambraces",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "RED_DRAGON_LEATHER": 1
+   },
+   "output": "RED_DHIDE_VAMBRACES",
+   "recipe": "make:craft:{RED_DHIDE_VAMBRACES}",
+   "sites": [
+    {
+     "name": "al-kharid-tanner",
+     "at": [
+      3276,
+      3193,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "make-red-dhide-chaps",
+   "skill": "crafting",
+   "level": 75,
+   "activity": "making red d'hide chaps",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "RED_DRAGON_LEATHER": 2
+   },
+   "output": "RED_DHIDE_CHAPS",
+   "recipe": "make:craft:{RED_DHIDE_CHAPS}",
+   "sites": [
+    {
+     "name": "al-kharid-tanner",
+     "at": [
+      3276,
+      3193,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "make-red-dhide-body",
+   "skill": "crafting",
+   "level": 77,
+   "activity": "making red d'hide body",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "RED_DRAGON_LEATHER": 3
+   },
+   "output": "RED_DHIDE_BODY",
+   "recipe": "make:craft:{RED_DHIDE_BODY}",
+   "sites": [
+    {
+     "name": "al-kharid-tanner",
+     "at": [
+      3276,
+      3193,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "make-black-dhide-vambraces",
+   "skill": "crafting",
+   "level": 79,
+   "activity": "making black d'hide vambraces",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "BLACK_DRAGON_LEATHER": 1
+   },
+   "output": "BLACK_DHIDE_VAMBRACES",
+   "recipe": "make:craft:{BLACK_DHIDE_VAMBRACES}",
+   "sites": [
+    {
+     "name": "al-kharid-tanner",
+     "at": [
+      3276,
+      3193,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "make-black-dhide-chaps",
+   "skill": "crafting",
+   "level": 82,
+   "activity": "making black d'hide chaps",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "BLACK_DRAGON_LEATHER": 2
+   },
+   "output": "BLACK_DHIDE_CHAPS",
+   "recipe": "make:craft:{BLACK_DHIDE_CHAPS}",
+   "sites": [
+    {
+     "name": "al-kharid-tanner",
+     "at": [
+      3276,
+      3193,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "make-black-dhide-body",
+   "skill": "crafting",
+   "level": 84,
+   "activity": "making black d'hide body",
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "inputs": {
+    "BLACK_DRAGON_LEATHER": 3
+   },
+   "output": "BLACK_DHIDE_BODY",
+   "recipe": "make:craft:{BLACK_DHIDE_BODY}",
+   "sites": [
+    {
+     "name": "al-kharid-tanner",
+     "at": [
+      3276,
+      3193,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-glass-beer-glass",
+   "skill": "crafting",
+   "level": 1,
+   "activity": "blowing beer glasses",
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "output": "BEER_GLASS",
+   "recipe": "make:craft:{BEER_GLASS}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-glass-candle-lantern",
+   "skill": "crafting",
+   "level": 4,
+   "activity": "blowing candle lanterns",
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "output": "EMPTY_CANDLE_LANTERN",
+   "recipe": "make:craft:{EMPTY_CANDLE_LANTERN}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-glass-oil-lamp",
+   "skill": "crafting",
+   "level": 12,
+   "activity": "blowing oil lamps",
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "output": "EMPTY_OIL_LAMP",
+   "recipe": "make:craft:{EMPTY_OIL_LAMP}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-glass-vial",
+   "skill": "crafting",
+   "level": 33,
+   "activity": "blowing vials",
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "output": "VIAL",
+   "recipe": "make:craft:{VIAL}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-glass-fishbowl",
+   "skill": "crafting",
+   "level": 42,
+   "activity": "blowing fishbowls",
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "output": "EMPTY_FISHBOWL",
+   "recipe": "make:craft:{EMPTY_FISHBOWL}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-glass-orb",
+   "skill": "crafting",
+   "level": 46,
+   "activity": "blowing staff orbs",
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "output": "UNPOWERED_ORB",
+   "recipe": "make:craft:{UNPOWERED_ORB}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "native-glass-lantern-lens",
+   "skill": "crafting",
+   "level": 49,
+   "activity": "blowing lantern lenses",
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "output": "LANTERN_LENS",
+   "recipe": "make:craft:{LANTERN_LENS}",
+   "sites": [
+    {
+     "name": "varrock-west-bank",
+     "at": [
+      3184,
+      3436,
+      0
+     ]
+    },
+    {
+     "name": "catherby-bank",
+     "at": [
+      2809,
+      3441,
+      0
+     ]
+    },
+    {
+     "name": "grand-exchange",
+     "at": [
+      3164,
+      3487,
+      0
+     ]
+    }
+   ]
+  }
+ ]
+}

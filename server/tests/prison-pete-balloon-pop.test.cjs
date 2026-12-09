@@ -157,3 +157,38 @@ test("Prison Pete: two players on the real Pop cannot turn one balloon into two 
   tick(2);
   assert.equal(second.getInventory().containsNumber(KEY), true);
 });
+
+test("Prison Pete: the moved balloon stays in view for the key tick", t => {
+  const p = actor(t, "pete-visible");
+  enterPrison(t, p);
+  const npc = balloon(t);
+  const from = npc.getLocation().clone();
+  core.World.updateLocalNpcs(p, [npc]);
+  assert.ok(p.getLocalNpcs().includes(npc), "in view before the pop");
+  assert.equal(clickPop(p, npc), true);
+  tick(2);
+  assert.ok(p.getInventory().containsNumber(KEY));
+  assert.equal(npc.getLocation().equals(from), false, "it moved on the key tick");
+  core.World.updateLocalNpcs(p, [npc]);
+  assert.ok(p.getLocalNpcs().includes(npc), "the same NPC is still in view on the key tick");
+});
+
+test("Prison Pete: a wandering balloon cannot land back on the tile it burst on", t => {
+  const p = actor(t, "pete-wander");
+  enterPrison(t, p);
+  const npc = balloon(t);
+  const burst = npc.getLocation().clone();
+  assert.equal(clickPop(p, npc), true);
+  tick(1);
+  // Other players share the cage: the balloon walks off the burst tile before the key tick.
+  const wandered = new core.Location(2091, 4465, 0);
+  npc.moveTo(wandered);
+  const original = Math.random;
+  let draw = 0;
+  // Alternate draws that would sample (2090, 4465), the tile that just burst.
+  Math.random = () => (++draw % 2 === 1 ? 12.5 / 16 : 4.5 / 11);
+  try { tick(1); } finally { Math.random = original; }
+  assert.ok(p.getInventory().containsNumber(KEY));
+  assert.equal(npc.getLocation().equals(burst), false, "the burst tile is not a landing tile");
+  assert.equal(npc.getLocation().equals(wandered), false, "it relocated off the wandered tile");
+});

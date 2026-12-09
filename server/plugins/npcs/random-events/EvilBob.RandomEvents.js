@@ -651,38 +651,50 @@ module.exports = function attach(api, Events) {
     });
   }
 
-  // A balloon that burst on this tick is already gone for the click that would pop it again
-  // before its telejump lands; two players sharing the cage still turn one balloon into one key.
+  // A balloon that burst on this tick ignores another Pop until its telejump lands; two players
+  // sharing the cage still turn one balloon into one key.
   const bursting = new WeakSet();
 
-  /** A free tile of the cage other than `from`, or null when no attempt found one. */
-  function balloonLanding(from) {
+  /**
+   * A free tile of the cage other than the balloon's own tile and the one that just burst, or
+   * null when every tile is taken. The balloon may wander between the pop and the key tick, so
+   * the burst tile has to be excluded separately from the tile it currently stands on.
+   */
+  function balloonLanding(from, burst) {
+    const free = location => !location.equals(from) && !location.equals(burst) &&
+      !api.core.RegionManager?.blocked?.(location, null);
     for (let attempt = 0; attempt < 16; attempt++) {
       const location = new api.core.Location(
         BALLOON_CAGE.minX + Math.floor(Math.random() * (BALLOON_CAGE.maxX - BALLOON_CAGE.minX + 1)),
         BALLOON_CAGE.minY + Math.floor(Math.random() * (BALLOON_CAGE.maxY - BALLOON_CAGE.minY + 1)),
         from.getZ());
-      if (location.equals(from) || api.core.RegionManager?.blocked?.(location, null)) continue;
-      return location;
+      if (free(location)) return location;
+    }
+    // A miss must not leave the animal on the tile it burst on.
+    for (let x = BALLOON_CAGE.minX; x <= BALLOON_CAGE.maxX; x++) {
+      for (let y = BALLOON_CAGE.minY; y <= BALLOON_CAGE.maxY; y++) {
+        const location = new api.core.Location(x, y, from.getZ());
+        if (free(location)) return location;
+      }
     }
     return null;
   }
 
   /**
-   * Moves the burst balloon off its tile on the key tick. Its own task, not the session's: a
-   * player who logs out or leaves in those two ticks must not leave a balloon stuck where it
-   * was popped for everyone else sharing the cage.
+   * Moves the burst balloon off its tile on the key tick with a telejump, as live snaps the same
+   * NPC in place (rsprox prints it as a telejump) instead of removing it and adding it back. Its
+   * own task, not the session's: a player who logs out or leaves in those two ticks must not
+   * leave a balloon stuck where it was popped for everyone else sharing the cage.
    */
-  function relocateBalloon(npc) {
+  function relocateBalloon(npc, burst) {
     const task = new (class extends api.core.Task {
       constructor() { super(BALLOON_RELOCATE_TICKS, npc); }
       execute() {
         this.stop();
         bursting.delete(npc);
         if (!npc.isRegistered?.()) return;
-        const from = npc.getLocation();
-        const landing = balloonLanding(from) ?? npc.getSpawnPosition?.();
-        if (landing && !landing.equals(from)) npc.moveTo(landing);
+        const landing = balloonLanding(npc.getLocation(), burst);
+        if (landing) npc.telejump(landing);
       }
     })();
     api.getTaskManager().submit(task);
@@ -712,7 +724,7 @@ module.exports = function attach(api, Events) {
     const location = npc.getLocation();
     const correct = session.data.required.npcs.includes(event.npcId);
     player.performAnimation(new api.core.Animation(POP_ANIMATION));
-    relocateBalloon(npc);
+    relocateBalloon(npc, location);
     Teleports.later(session, 1, () => {
       const sender = player.getPacketSender();
       sender.sendGraphic(new api.core.Graphic(POP_GRAPHIC), location);

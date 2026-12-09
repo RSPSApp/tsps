@@ -36,7 +36,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Clock Tower](clock-tower/README.md) | ✅ passed | 2026-12-09 | agent | claude-opus-5-5 | 1 |
 | Cold War | untested |  |  |  |  |
 | [Contact!](contact/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
-| [Cook's Assistant](cooks-assistant/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 1 |
+| [Cook's Assistant](cooks-assistant/README.md) | ✅ passed | 2026-12-09 | agent | claude-opus-5-5 | 2 |
 | [Crab Quest](crab-quest/README.md) | ⚠️ passed with issues | 2026-11-09 | agent | claude-opus-5-5 | 2 |
 | [Creature of Fenkenstrain](creature-of-fenkenstrain/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-opus-5-5 | 2 |
 | [Current Affairs](current-affairs/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |

@@ -127,6 +127,8 @@ module.exports = function registerErnestTheChickenQuest(api) {
   const MACHINE_ACTION_ID = "7lApN_", COMPLETE_ACTION_ID = "2wle32";
   const scenes = new WeakMap();
   const actions = new WeakMap();
+  /** The current secret-room lever pull, so a later walk or teleport cancels its delayed steps. */
+  const secretRoomExits = new WeakMap();
   const START_HOOK = "quest:ernest-the-chicken:start";
   class ErnestScene extends PrivateArea {
     constructor(player) { super([new Boundary(3106, 3115, 3362, 3370, 2)]); this.player = player; }
@@ -308,14 +310,16 @@ module.exports = function registerErnestTheChickenQuest(api) {
     if (opened.some(([id]) => id == null)) return false;
     const restore = PassThroughLoc.swapLocs(api.core, FRONT_DOOR_CLOSED, opened);
     playSound(player, SOUND_BIGDOOR_OPEN);
-    PassThroughLoc.walk(api, player, [PassThroughLoc.wallDoorDestination(object, player.getLocation())]);
+    PassThroughLoc.walk(api, player, [PassThroughLoc.wallDoorDestination(object, player.getLocation())], {
+      // A league's "Enter Draynor Manor (through the front door)": the crossing, not the click.
+      // A walk click or teleport that replaces the route never awards it.
+      onArrive: () => api.emitCustomEvent("draynor-manor:front-door", { player }),
+    });
     later(null, 1, () => {
       player.sendMessage("The doors slam shut behind you.");
       playSound(player, SOUND_BIGDOOR_CLOSE);
     });
     later(null, 2, restore);
-    // A league's "Enter Draynor Manor (through the front door)".
-    api.emitCustomEvent("draynor-manor:front-door", { player });
     return true;
   }
 
@@ -685,6 +689,13 @@ module.exports = function registerErnestTheChickenQuest(api) {
   function exitSecretRoom(player, tile) {
     if (player.getLocation().getX() >= SECRET_ROOM_EXIT_X) return;
     const here = player.getLocation();
+    const attempt = {};
+    secretRoomExits.set(player, attempt);
+    /** Still the player who pulled the lever, on the tile the next delayed step expects. */
+    const stillThere = (x, y) => secretRoomExits.get(player) === attempt
+      && player.isRegistered() && player.getHitpoints() > 0
+      && player.getLocation().getZ() === here.getZ()
+      && player.getLocation().getX() === x && player.getLocation().getY() === y;
     player.sendMessage("The lever opens the secret door!");
     player.performAnimation(new Animation(PULL_LEVER_ANIMATION));
     playSound(player, SOUND_LEVER);
@@ -692,9 +703,21 @@ module.exports = function registerErnestTheChickenQuest(api) {
       [[SECRET_ROOM_LEVER, 3096, 3357, 0]],
       [[SECRET_ROOM_LEVER_DOWN, 3096, 3357, 0, 4, 2]]);
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
-    later(null, 2, () => PassThroughLoc.walk(api, player, [[here.getX(), 3358]]));
+    later(null, 2, () => {
+      // A walk click or teleport in the delay cancels the exit; the lever and bookcases still restore.
+      if (!stillThere(here.getX(), here.getY())) {
+        if (secretRoomExits.get(player) === attempt) secretRoomExits.delete(player);
+        return;
+      }
+      PassThroughLoc.walk(api, player, [[here.getX(), 3358]]);
+    });
     later(null, 3, leverUp);
     later(null, 4, () => {
+      if (!stillThere(here.getX(), 3358)) {
+        if (secretRoomExits.get(player) === attempt) secretRoomExits.delete(player);
+        return;
+      }
+      secretRoomExits.delete(player);
       playSound(player, SOUND_BOOKCASE_LEVER);
       const restore = PassThroughLoc.swapLocs(api.core, BOOKCASE_PANELS, BOOKCASE_OPEN_PANELS);
       PassThroughLoc.walk(api, player, [[SECRET_ROOM_EXIT_X, 3358]]);
@@ -723,10 +746,11 @@ module.exports = function registerErnestTheChickenQuest(api) {
     api.emitCustomEvent(objectId === LADDER_UP ? "ladders:climbUp" : "ladders:climbDown", {
       player,
       destination,
-      // Capture ticks 106-107 / 61-62: reach-for-ladder/pickup-floor, "You climb up the ladder."
-      // on the up climb only, and ernest_clunk 1565 with client delay 5 on the teleport tick.
+      // Capture ticks 61-62 / 106-107: pickup-floor/reach-for-ladder, "You climb up the ladder."
+      // on the up climb only, and ernest_clunk 1565 with client delay 5 on the down teleport only
+      // (the ascent at 107 sends the message and teleport with no sound).
       message: objectId === LADDER_UP ? "You climb up the ladder." : null,
-      sound: SOUND_LADDER_CLUNK,
+      sound: objectId === LADDER_DOWN ? SOUND_LADDER_CLUNK : null,
       soundDelay: LADDER_CLUNK_DELAY,
     });
     request.handled = true;

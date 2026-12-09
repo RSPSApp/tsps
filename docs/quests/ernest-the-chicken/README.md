@@ -50,8 +50,8 @@ Three local captures play the whole quest: 106205 and 105728 (start to completio
   player steps south at +2, the lever is up at +3, the bookcases open and the player leaves at +4,
   and they are back at +6 (capture t113-119).
 - **fixed** The basement and secret-room puzzle ladders land on the walkable tile south of the
-  destination ladder, play 827/828, send `ernest_clunk` 1565 with delay 5, and the up climb says
-  "You climb up the ladder." (capture t61-62, t106-107).
+  destination ladder, play 827/828, send `ernest_clunk` 1565 with delay 5 on the descent only
+  (t62), and the up climb says "You climb up the ladder." with no captured clunk (t106-107).
 - **fixed** The basement prison gates (137-145) open as `inactiveprisondoor_l` 1553 for two ticks
   with `iron_door_open` 71 delay 15 and the player walks through, instead of being moved across
   (capture t76-101); the BUSY varbit clears a tick after the gate opens. The 1553 swap follows the

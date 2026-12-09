@@ -51,7 +51,13 @@ function playerInSight(chair) {
   return best?.player ?? null;
 }
 
-function stopFollowing(chair) {
+/**
+ * Ends the chair's follow, including the timer that watches it. A timer only clears the chair it
+ * still belongs to: a chair that was re-acquired by a newer follower must not have its new leader
+ * dropped by the previous timer's next run.
+ */
+function stopFollowing(chair, task = null) {
+  if (task && followTimers.get(chair) !== task) return;
   followTimers.get(chair)?.stop?.();
   followTimers.delete(chair);
   chair.setFollowing(null);
@@ -60,6 +66,7 @@ function stopFollowing(chair) {
 }
 
 function follow(chair, player) {
+  stopFollowing(chair);
   chair.setFollowing(player);
   const task = new (class extends core.Task {
     constructor() { super(2, chair); }
@@ -68,7 +75,7 @@ function follow(chair, player) {
       const leader = player.getLocation?.();
       if (!chair.isRegistered() || !player.isRegistered?.() || player.getHitpoints() <= 0
           || !leader || at.getZ() !== leader.getZ() || at.getDistance(leader) > LOSE_RANGE) {
-        stopFollowing(chair);
+        stopFollowing(chair, this);
         this.stop();
       }
     }
@@ -94,7 +101,7 @@ function createArea(Area, Boundary) {
 module.exports = {
   name: "PossessedChairs",
   description: "Draynor Manor's possessed chairs follow a player who walks into their line of sight.",
-  _test: { canSee, playerInSight, follow, stopFollowing, processChair, SIGHT_RANGE, LOSE_RANGE },
+  _test: { canSee, playerInSight, follow, stopFollowing, processChair, followTimers, SIGHT_RANGE, LOSE_RANGE },
   register(pluginApi) {
     core = pluginApi.core;
     chairId = core.CacheDefinitions.getNpcId(CHAIR_GAMEVAL);

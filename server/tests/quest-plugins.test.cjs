@@ -14993,7 +14993,12 @@ test('manor front doors close after entry and the back door crosses both ways', 
     swaps.push({ remove, add });
     return () => {};
   });
-  t.mock.method(PassThroughLoc, 'walk', (_api, _player, tiles) => { walks.push(tiles[tiles.length - 1]); return null; });
+  t.mock.method(PassThroughLoc, 'walk', (_api, _player, tiles, options) => {
+    walks.push(tiles[tiles.length - 1]);
+    // The league deed is awarded on arrival now; this mock crosses at once.
+    options?.onArrive?.();
+    return null;
+  });
   const front = [];
   const emit = api.emitCustomEvent;
   api.emitCustomEvent = (name, payload) => (name === 'draynor-manor:front-door' ? front.push(payload) : emit?.call(api, name, payload));

@@ -29,6 +29,16 @@ const OPEN_SOUND = 96; // wardrobe_open
 const CLOSE_SOUND = 95; // wardrobe_close
 const OPEN_ANIMATION = "human_openbigcupboard";
 const CLOSE_ANIMATION = "human_closechest";
+/** The closed loc each actor is opening/closing, so a second click does not queue another swap. */
+const OPENING = new WeakSet();
+const CLOSING = new WeakSet();
+
+/** True while this exact loc still stands where it was clicked (nobody else has swapped it). */
+function stillStands(object) {
+  const current = core.MapObjects.get(object.getId(), object.getLocation(), object.getPrivateArea?.() ?? null);
+  return current != null && current.getId() === object.getId()
+    && current.getType() === object.getType() && current.getFace() === object.getFace();
+}
 
 /** The open leaves of one of our wardrobe families, or null when the cache does not name both. */
 function variants(closedId) {
@@ -72,14 +82,18 @@ function playSound(player, id) {
 function openWardrobe({ player, object, objectId }) {
   const leaves = variants(objectId);
   if (!leaves) return false;
+  // Two clicks on one tick, by one player or two, are one opening and one skeleton roll.
+  if (OPENING.has(object)) return true;
+  OPENING.add(object);
   const skeleton = core.Misc.getRandom(SKELETON_CHANCE) === 0;
   const openId = skeleton ? leaves.skeleton : leaves.open;
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
   player.performAnimation(new core.Animation(seq(OPEN_ANIMATION, 545)));
   playSound(player, OPEN_SOUND);
   core.TaskManager.submit(new core.CountdownTask(null, 1, () => {
+    OPENING.delete(object);
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
-    replace(object, openId);
+    if (stillStands(object)) replace(object, openId);
   }));
   return true;
 }
@@ -87,9 +101,14 @@ function openWardrobe({ player, object, objectId }) {
 function closeWardrobe({ player, object, objectId }) {
   const closed = closedIdFor(objectId);
   if (closed == null) return false;
+  if (CLOSING.has(object)) return true;
+  CLOSING.add(object);
   player.performAnimation(new core.Animation(seq(CLOSE_ANIMATION, 535)));
   playSound(player, CLOSE_SOUND);
-  core.TaskManager.submit(new core.CountdownTask(null, 1, () => replace(object, closed)));
+  core.TaskManager.submit(new core.CountdownTask(null, 1, () => {
+    CLOSING.delete(object);
+    if (stillStands(object)) replace(object, closed);
+  }));
   return true;
 }
 

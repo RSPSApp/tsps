@@ -78,6 +78,10 @@ south for doors 6-9); the levers open the state and the gate is then used normal
   player arrives (the click only sends the sound). A click handled inside the player's turn puts
   the swap in that same cycle as the step, so it cannot arrive a tick after the player is already
   standing on a closed gate; the tests pin both cases on 4to7 (rotation 0) and 4to5 (rotation 1).
+  The two captured passes do not agree on the packet tick: 4to7's step and 1553 change are both in
+  t82, while 4to5's step is in t91 and the 1553 change in t92. The capture therefore does not fix
+  one ordering; the plugin swaps on the step tick (the 4to7 pass), and this one-tick lag in the
+  4to5 pass is recorded as a difference.
 - The levers and gates are client **multi-locs**: lever 146-151 transform from varp 33 bits 1-6
   and gates 137-145 from varp 668 bits 0-8. The capture sends the changed varps and no loc change
   at all (t66: 1789; t75: 1788, 1796, 1801). Sending a resolved 11449/11450 leaf per player on
@@ -134,11 +138,12 @@ crossing.
 
 | Op | Animation | Message | Teleport | Sound |
 | --- | --- | --- | --- | --- |
-| 133 Climb-down | `human_pickupfloor` **827** | none | 3117,9753 | `ernest_clunk` **1565**, delay 5 |
-| 132 Climb-up | `human_reachforladder` **828** | `"You climb up the ladder."` | 3092,3361 | `ernest_clunk` **1565**, delay 5 |
+| 133 Climb-down | `human_pickupfloor` **827** | none | 3117,9753 | `ernest_clunk` **1565**, delay 5 (t62) |
+| 132 Climb-up | `human_reachforladder` **828** | `"You climb up the ladder."` | 3092,3361 | none in the capture (t107) |
 
 Both climb out of the basement onto the walkable tile **south** of the destination ladder, never the
-ladder's own tile (bug report 2026-12-05-013446).
+ladder's own tile (bug report 2026-12-05-013446). Only the descent sends the clunk: the ascent at
+t106-107 plays 828, the message and the teleport with no synthesized sound.
 
 ### Crypt stairs (2616 at 3115,3357 down; 2617 at 3077,9768 up; t145, t148)
 

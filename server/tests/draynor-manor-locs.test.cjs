@@ -201,6 +201,21 @@ test("one wardrobe in 21 opens with a skeleton, whose Search gives the Wiki's li
   assert.deepEqual(messages, ["Eek! There's a skeleton in there!"]);
 });
 
+test("two clicks on one wardrobe in a tick roll one opening", (t) => {
+  let rolls = 0;
+  t.mock.method(core.Misc, "getRandom", (maximum) => {
+    if (maximum !== 20) return 1;
+    return rolls++ === 0 ? 0 : 1;
+  });
+  const first = actor(3092, 3361, 0);
+  const second = actor(3092, 3361, 0);
+  click(first.player, O.WARDROBE, 3091, 3361);
+  click(second.player, O.WARDROBE, 3091, 3361);
+  tick(3);
+  assert.equal(rolls, 1, "one opening rolls the 1/21 skeleton chance once");
+  assert.ok(hasLoc(3091, 3361, 0, O.WARDROBE_SKELETON));
+});
+
 test("the other cache wardrobe family maps to its open leaves too", () => {
   const Wardrobes = require("../plugins/objects/Wardrobes.plugin");
   const { variants, closedIdFor } = Wardrobes._test;
@@ -250,6 +265,55 @@ test("the large doors still refuse from inside, as the Wiki says they lock behin
   assert.ok(until(() => messages.length > 0), "the door answers");
   assert.deepEqual(messages, ["The doors won't open."]);
   assert.deepEqual(at(player), [3108, 3354, 0], "the player does not move");
+});
+
+test("the front-door league deed fires on the crossing, not the click", (t) => {
+  const { player } = actor(3108, 3352, 0);
+  const positions = [];
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, "emitCustomEvent", (name, payload) => {
+    if (name === "draynor-manor:front-door") positions.push(at(payload.player));
+    return emit(name, payload);
+  });
+  click(player, O.LARGE_DOOR_L, 3108, 3353);
+  assert.deepEqual(positions, [], "the click alone awards nothing");
+  tick(4);
+  assert.deepEqual(positions, [[3108, 3354, 0]], "the award is the player inside the doorway");
+});
+
+test("a walk click away from the front doors awards no league deed", (t) => {
+  const { player } = actor(3108, 3352, 0);
+  const positions = [];
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, "emitCustomEvent", (name, payload) => {
+    if (name === "draynor-manor:front-door") positions.push(at(payload.player));
+    return emit(name, payload);
+  });
+  click(player, O.LARGE_DOOR_L, 3108, 3353);
+  player.getMovementQueue().requestWalk(new core.Location(3108, 3350, 0));
+  tick(5);
+  assert.deepEqual(positions, [], "not entering the manor awards nothing");
+});
+
+test("a replaced crossing gives the clipping bypass back before the new route moves", () => {
+  const { player } = actor(3108, 3352, 0);
+  click(player, O.LARGE_DOOR_L, 3108, 3353);
+  assert.ok(until(() => player.hasFlag("movement:ignore-clipping")), "the crossing borrows the flag");
+  player.getMovementQueue().requestWalk(new core.Location(3108, 3350, 0));
+  tick();
+  assert.equal(player.hasFlag("movement:ignore-clipping"), false, "the replacement route keeps ordinary collision");
+  tick(3);
+  assert.deepEqual(at(player), [3108, 3350, 0]);
+});
+
+test("a teleport releases the crossing's clipping bypass", () => {
+  const { player } = actor(3108, 3352, 0);
+  click(player, O.LARGE_DOOR_L, 3108, 3353);
+  assert.ok(until(() => player.hasFlag("movement:ignore-clipping")), "the crossing borrows the flag");
+  player.moveTo(new core.Location(3108, 3350, 0));
+  player.needsPlacement = false;
+  tick();
+  assert.equal(player.hasFlag("movement:ignore-clipping"), false, "a teleport ends the crossing's collision override");
 });
 
 test("a diagonal approach to the front doors still walks the player inside", () => {
@@ -354,6 +418,29 @@ test("using the key on the closet door is the same crossing as its Open", () => 
   assert.ok(until(() => hasLoc(3107, 3367, 0, INVISWALL)), "the door opens for two ticks");
   assert.deepEqual(messages, ["You unlock the door."]);
   assert.ok(until(() => at(player)[0] === 3106), "the player is walked into the room");
+});
+
+test("the key-on-door crossing runs through the real item-on-object producer", () => {
+  const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
+  for (const [from, to] of [[3105, 3108], [3109, 3106]]) {
+    const { player, messages } = actor(from, 3367, 0, { items: [KEY] });
+    const slot = player.getInventory().getItems().findIndex((item) => item?.getId() === KEY);
+    UseItemPacketListener.itemOnObject(player, 0, O.CLOSET_DOOR, KEY, slot, 3107, 3367);
+    assert.ok(until(() => at(player)[0] === to), `crossed from ${from} to ${to}, at ${at(player)}`);
+    assert.deepEqual(messages, ["You unlock the door."]);
+    tick(4);
+  }
+});
+
+test("the key removed during the approach does not unlock the closet", () => {
+  const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
+  const { player, messages } = actor(3105, 3367, 0, { items: [KEY] });
+  const slot = player.getInventory().getItems().findIndex((item) => item?.getId() === KEY);
+  UseItemPacketListener.itemOnObject(player, 0, O.CLOSET_DOOR, KEY, slot, 3107, 3367);
+  player.getInventory().deleteAtSlot(slot, 1);
+  tick(8);
+  assert.deepEqual(messages, [], "the use is dropped with the key");
+  assert.ok(hasLoc(3107, 3367, 0, O.CLOSET_DOOR), "the door stays closed");
 });
 
 test("every forced crossing is a real walk: one tile a tick even with run turned on", () => {
@@ -612,6 +699,41 @@ test("the lever steps the player out at +2 and through the bookcases at +4", () 
   assert.ok(hasLoc(3097, 3359, 0, O.BOOKCASE_R));
 });
 
+test("a walk click in the lever's delay cancels its forced exit", () => {
+  const { player, messages } = actor(3096, 3357, 0);
+  click(player, O.LEVER, 3096, 3357);
+  assert.ok(until(() => messages.length > 0), "the lever answers");
+  player.getMovementQueue().requestWalk(new core.Location(3095, 3357, 0));
+  tick(6);
+  assert.deepEqual(at(player), [3095, 3357, 0], "the player's own route is not replaced");
+});
+
+test("a teleport in the lever's delay cancels its forced exit", () => {
+  const { player, messages } = actor(3096, 3357, 0);
+  click(player, O.LEVER, 3096, 3357);
+  assert.ok(until(() => messages.length > 0), "the lever answers");
+  player.moveTo(new core.Location(3100, 3357, 1));
+  player.needsPlacement = false;
+  tick(6);
+  assert.deepEqual(at(player), [3100, 3357, 1], "no delayed step walks the player on the new plane");
+});
+
+test("a second bookcase crossing keeps the panels out until the last restore", () => {
+  const first = actor(3096, 3357, 0);
+  const second = actor(3098, 3359, 0);
+  click(first.player, O.LEVER, 3096, 3357);
+  assert.ok(until(() => first.messages.length > 0), "the lever answers");
+  tick(2);
+  click(second.player, O.BOOKCASE_R, 3097, 3359);
+  tick(1);
+  assert.ok(second.messages.includes("You've found a secret door!"));
+  tick(2);
+  assert.ok(hasLoc(3097, 3357, 0, O.BOOKCASE_OPEN), "the first restore does not close the later crossing");
+  tick(1);
+  assert.ok(hasLoc(3097, 3358, 0, O.BOOKCASE_L), "both panels are back after the last restore");
+  assert.ok(hasLoc(3097, 3359, 0, O.BOOKCASE_R));
+});
+
 // ---------------------------------------------------------------------------
 // The puzzle ladders (capture t61-62, t106-107; bug report -013446)
 // ---------------------------------------------------------------------------
@@ -632,7 +754,7 @@ test("the puzzle ladders land south of the destination with the captured animati
   assert.deepEqual(at(up.player), [3092, 3361, 0], "south of ladder 133");
   assert.ok(up.animations.includes(828), "human_reachforladder 828");
   assert.deepEqual(up.messages, ["You climb up the ladder."]);
-  assert.deepEqual(up.sounds, [[1565, 1, 5]], "ernest_clunk 1565 with delay 5");
+  assert.deepEqual(up.sounds, [], "the capture's ascent sends no clunk (t106-107)");
 });
 
 test("the whistle-room door opens for two ticks and walks the player through, both ways", () => {
@@ -730,6 +852,37 @@ test("a possessed chair that sees a player begins to follow them, and stops when
   seen.setLocation(new core.Location(3160, 3356, 0));
   tickManor(2);
   assert.ok(chairs.every((chair) => chair.getFollowing() == null), "a player 40 tiles away ends the follow");
+});
+
+test("an old chair timer cannot drop the chair's new leader", () => {
+  const Chairs = require("../plugins/npcs/PossessedChairs.plugin")._test;
+  const tile = new core.Location(3117, 3356, 0);
+  let following = null;
+  const chair = {
+    isRegistered: () => true,
+    getLocation: () => tile.clone(),
+    getFollowing: () => following,
+    setFollowing: (leader) => { following = leader; },
+    setMobileInteraction: () => {},
+    getMovementQueue: () => ({ reset: () => {} }),
+    isNpc: () => true,
+    getId: () => 3567,
+  };
+  const leader = (x) => ({
+    isRegistered: () => true,
+    getHitpoints: () => 10,
+    getLocation: () => new core.Location(x, 3356, 0),
+    getPrivateArea: () => null,
+  });
+  const first = leader(3115);
+  const second = leader(3114);
+  Chairs.follow(chair, first);
+  const old = Chairs.followTimers.get(chair);
+  Chairs.follow(chair, second);
+  old.execute.call(old);
+  assert.equal(chair.getFollowing(), second, "the new leader stays after the old timer runs");
+  assert.notEqual(Chairs.followTimers.get(chair), old, "the new timer owns the chair");
+  Chairs.stopFollowing(chair);
 });
 
 test("the three possessed chairs are spawned in the manor at the captured tiles", () => {

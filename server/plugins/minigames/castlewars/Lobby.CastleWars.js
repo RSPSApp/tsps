@@ -10,7 +10,6 @@
 const FoodPlugin = require("../../items/Food.plugin");
 const Minigames = require("../common/ScriptBots.Minigames");
 const RewardShop = require("./RewardShop.CastleWars");
-const { attachRoster } = require("./Roster.CastleWars");
 const SEED_BOTS_CONFIG_KEY = "CastleWars:seedBots";
 const LEGACY_BOT_PROMPT_CONFIG_KEY = "CastleWars:legacyBotPrompt";
 const BOT_ROLE_ATTRIBUTE = "castlewars:bot-role";
@@ -141,10 +140,6 @@ function portalLoadoutRefusal(player) {
   return null;
 }
 
-function createRosterBot(index) {
-  return createCastleWarsBot(BOT_ROLE_MIX[index % BOT_ROLE_MIX.length]);
-}
-
 function joinWaitingRoom(player, requestedTeam, botTier = undefined, portalGod = requestedTeam ?? "guthix", maxed = false, practice = false) {
   const phase = game.getPhase();
   if (phase === game.PHASE.ACTIVE || phase === game.PHASE.ENDING) {
@@ -266,7 +261,6 @@ module.exports = function attachCastleWarsLobby(registry, castleWars) {
   game.BOT_TIER_KEY = BOT_TIER_ATTRIBUTE;
   game.PRACTICE_MAXED_KEY = PRACTICE_MAXED_ATTRIBUTE;
   game.joinFromLobby = joinWaitingRoom;
-  attachRoster(registry, game, { chooseTeam, loadoutRefusal: portalLoadoutRefusal, createBuiltin: createRosterBot, admit: moveToWaitingRoom });
   registry.onObjectInteraction(useCastleWarsPortal);
   registry.persistAttribute?.(data.COMBAT_XP_DISABLED_ATTRIBUTE, false);
   registry.onNpcInteraction("Lanthus", { Trade: RewardShop.open, "Disable-XP": toggleCombatExperience });

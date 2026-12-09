@@ -137,6 +137,7 @@ function directNext(entry, nowMs) {
   clearAllBehaviorStates(entry.state);
   setMode(entry.state, child);
   child.prepare?.({ state: entry.state, params });
+  child.enter?.({ player: BotServer.handleOf(entry.player), state: entry.state });
   entry.action = scriptAction(child, createSdk, { params });
   entry.playing = { script: child.id, params, label: pick.label ?? child.name, since: nowMs, until: nowMs + (pick.forMs ?? Infinity) };
 }

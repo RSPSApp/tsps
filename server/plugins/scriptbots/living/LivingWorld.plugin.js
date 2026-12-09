@@ -158,6 +158,11 @@ function next({ username, isBot = false, params = {}, previous, nowMs }) {
     state.live.set(key, entry);
   }
   const { profile } = entry;
+  // A PK trip's kit is the fight's: what its pack holds as the trip ends never goes to its bank.
+  if (previous && profile.doing?.kind === "pk") {
+    const handle = worldServer().player(profile.name);
+    entry.kit = handle ? packCounts(worldServer(), handle) : {};
+  }
   if (entry.fresh) {
     entry.fresh = false;
     chat().greet(profile);
@@ -181,6 +186,13 @@ function turn({ nowMs }) {
   saveRoster();
 }
 
+/** Item id → amount in a player's pack. */
+function packCounts(server, handle) {
+  const counts = {};
+  for (const item of server.inventory(handle) ?? []) if (item?.id > 0) counts[item.id] = (counts[item.id] ?? 0) + (item.amount ?? 1);
+  return counts;
+}
+
 /** What it has as it leaves (levels, bank) is its account's. */
 function leave({ username }) {
   const key = String(username).toLowerCase();
@@ -199,7 +211,7 @@ function leave({ username }) {
     const items = {};
     const add = (id, amount) => { if (id > 0 && amount > 0) items[id] = (items[id] ?? 0) + amount; };
     for (const { id, amount } of server.bankItems(handle)) add(id, amount);
-    if (profile.doing?.kind !== "pk") for (const item of server.inventory(handle) ?? []) if (item) add(item.id, item.amount ?? 1);
+    if (profile.doing?.kind !== "pk") for (const [id, amount] of Object.entries(packCounts(server, handle))) add(Number(id), amount - (entry.kit?.[id] ?? 0));
     if (profile.doing?.kind === "pk") items[D.COINS()] ??= Number(profile.items[D.COINS()]) || 0;
     if (Object.keys(items).length) profile.items = items;
   }

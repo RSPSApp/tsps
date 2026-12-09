@@ -196,7 +196,8 @@ test("sandboxed code: player API only, no server, blocked calls refused, limits 
 
 test("a director's bot plays its picks in turn, keeps the director as its script, and leaves through it", () => {
   const { createInitialState } = require("../plugins/scriptbots/scripts/BotState.ScriptBots");
-  const child = Scripts.defineBotScript({ id: "control_test_child", name: "Child job", tick() {} });
+  const entered = [];
+  const child = Scripts.defineBotScript({ id: "control_test_child", name: "Child job", tick() {}, enter: ({ player }) => entered.push(player) });
   const asked = [];
   const left = [];
   const director = Scripts.defineBotScript({
@@ -221,6 +222,7 @@ test("a director's bot plays its picks in turn, keeps the director as its script
   assert.equal(entry.playing.script, "control_test_child");
   assert.equal(entry.action.id, "script_control_test_child");
   assert.equal(entry.playing.until, 61_000);
+  assert.equal(entered.length, 1, "each job gets its enter hook (pvp_fighter puts its kit on there)");
   const described = control.describe({ username: "lw1" });
   assert.equal(described.script.id, "control_test_director");
   assert.deepEqual({ script: described.playing.script, label: described.playing.label }, { script: "control_test_child", label: "job 1" });

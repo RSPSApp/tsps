@@ -249,7 +249,21 @@ test("living_world: a director script that logs accounts in, plays their jobs an
   assert.equal(LivingWorld._state.live.has("a real player"), false, "a real player's account never joins the roster");
   assert.equal(roster.length, before);
 
-  script.leave({ username: name });
+  // A PK trip's kit left in the pack after the trip (a shark here) is not banked; what it gathered after is.
+  const S = require("../plugins/sdk/Server.PlayerSdk").worldServer();
+  const real = { player: S.player, inventory: S.inventory, bankItems: S.bankItems, experience: S.experience };
+  let pack = [{ id: 385, amount: 3 }];
+  Object.assign(S, { player: () => ({}), inventory: () => pack, bankItems: () => [{ id: 995, amount: 100 }], experience: () => 0 });
+  try {
+    profile.doing = { kind: "pk", key: "edgeville", label: "PKing", left: 0, xp: 0 };
+    script.next({ username: name, isBot: true, previous: { ...pick, playedMs: 60_000 }, nowMs: Date.now() });
+    profile.doing = { kind: "work", key: "x", label: "Working", left: 10, xp: 0 };
+    pack = [{ id: 385, amount: 3 }, { id: 1511, amount: 5 }];
+    script.leave({ username: name });
+  } finally {
+    Object.assign(S, real);
+  }
+  assert.deepEqual(profile.items, { 995: 100, 1511: 5 });
   assert.equal(LivingWorld._state.live.has(name.toLowerCase()), false);
   assert.ok(profile.lastAt > 0);
 });

@@ -2715,7 +2715,7 @@ function resetRouteState(state) {
 }
 
 function processBot(player) {
-  if (player.getAttribute(game.BOT_KEY) !== true || game.hasRosterRoutine?.(player)) {
+  if (player.getAttribute(game.BOT_KEY) !== true) {
     return;
   }
   const teamId = game.getTeamId(player);
@@ -2775,7 +2775,7 @@ module.exports = function attachCastleWarsBots(registry, castleWars) {
  * answer. Out of every game it waits.
  */
 function decide(player) {
-  if (player.getAttribute?.(game.BOT_KEY) !== true || game.hasRosterRoutine?.(player)) return null;
+  if (player.getAttribute?.(game.BOT_KEY) !== true) return null;
   orders.delete(player);
   const nowMs = Date.now();
   if (game.getPhase() === game.PHASE.ACTIVE && game.gameArea) processBot(player);

@@ -22,7 +22,6 @@ const Control = require("./Control.SoulWars");
 const Souls = require("./Souls.SoulWars");
 const Lobby = require("./Lobby.SoulWars");
 const { isFoodItem } = require("../../items/Food.plugin");
-const Roster = require("./Roster.SoulWars");
 const Minigames = require("../common/ScriptBots.Minigames");
 const { planRoute } = require("../../sdk/LongRoutePlanner.PlayerSdk");
 
@@ -151,7 +150,7 @@ function seed(queued, min, lobbyPlayers) {
   let missing = min - queued.length - spawned.size;
   for (const player of lobbyPlayers) {
     if (missing <= 0) return;
-    if (isBot(player) && !Roster.teamOf(player) && !queued.includes(player)) {
+    if (isBot(player) && !queued.includes(player)) {
       player.moveTo(spot());
       missing--;
     }
@@ -354,7 +353,7 @@ function decide(player) {
 /** A bot's kill: the fragments (or bones) go straight into its pack. */
 function pocketDrops(event) {
   const player = event.player;
-  if (!isBot(player) || Roster.usesRoutine(player)) return;
+  if (!isBot(player)) return;
   for (const { itemId, amount } of event.drops) player.getInventory().add(new Common.core.Item(itemId, amount), true);
   event.drops.length = 0;
 }
@@ -362,7 +361,7 @@ function pocketDrops(event) {
 /** What a player would take from their base's table first (bots never click it). */
 function supply(game) {
   for (const player of game.players()) {
-    if (!isBot(player) || Roster.usesRoutine(player)) continue;
+    if (!isBot(player)) continue;
     const inventory = player.getInventory();
     const count = Math.min(START_BANDAGES, inventory.getFreeSlots());
     for (let i = 0; i < count; i++) inventory.add(new Common.core.Item(Common.data.items.bandages, 1), false);
@@ -381,9 +380,6 @@ function attachBots(api) {
   Souls.onDrops(pocketDrops);
   Match.onStart(supply);
   api.onPlayerLogout(forget);
-  if (api.onCustomEvent) Roster.attachRoster(api, {
-    spawnBuiltin: spawnBot, spot, markCustom: bot => bot.setAttribute(BOT_ATTRIBUTE, true),
-  });
   Minigames.onBotTurn(api, GAME, decide);
   Common.every(tick);
 }

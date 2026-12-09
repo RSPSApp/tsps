@@ -28,8 +28,7 @@ different, and what is not done.
 - **Gambling hosts (dice and flower poker).** The host NPCs and their betting rules live in the
   Living World package (`plugins/bots/gamble`), not in this server, so a bettor script has nothing to
   bet at. When the hosts are content here, a `gamble` script is a trade and a dialogue.
-- **Wintertodt, Tempoross, Zalcano: not in this server.** There is no game to play, so no script.
-  **Sailing, Barbarian Assault, Mahogany Homes, Guardians of the Rift, Fishing Trawler, Giants' Foundry,
+- **Wintertodt, Tempoross, Zalcano, Sailing, Barbarian Assault, Mahogany Homes, Guardians of the Rift, Fishing Trawler, Giants' Foundry,
   Mastering Mixology, Blast Furnace, Nex and the raids** are in the server and have no script yet: each
   needs its own phase-reading script (the minigame's interface and state), written one at a time and
   tried in game over the agent MCP first (`pyramid_plunder` is the pattern). The director still plays

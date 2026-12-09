@@ -53,8 +53,9 @@
  *   or a lone Blast after a lone Blast, shows Smite after Smite, and its only special at a player
  *   with no prayer on (2673) was a Blast.
  * - The Blast's ring radius is uniform over 2, 3 and 4 (3128 shows 2 x4, 3 x5, 4 x6).
- * - Damage: Blast 20-30 and Strike 30-40 (the recordings show 29 and 20; 30, 38 and 33). Burns
- *   on a burning player restart at 10 left.
+ * - Damage: Blast 20-30 and Strike 30-40 (the recordings show 29 and 20; 30, 38 and 33).
+ * - A second burn stacks as Metzli's does in 3128 (4141-4144); every Ennius burn in 3128 ran out
+ *   before the next, so his own stacking is not recorded.
  * - His prayers block ranged and magic entirely, as the Wiki has it ("players must use melee to
  *   harm him"; server/docs/agents/sources.md prefers the Wiki when sources conflict), though in
  *   3128 2622-2713 a Bow of Faerdhinen dealt 0-3 a shot.
@@ -136,7 +137,7 @@ const BLAST_DELAY = (ring) => 122 + 2 * (ring - 1);
 let api = null;
 let core = null;
 const fights = new WeakMap(); // npc -> Fight
-const burns = new WeakMap(); // player -> { left, task }
+const burns = new WeakMap(); // player -> { stacks: counts left, task }
 
 /** Swappable in tests. */
 const chance = {
@@ -466,64 +467,85 @@ function fightOf(npc) {
   return fight;
 }
 
-/** "You have been set alight!": 1 now and every 4 ticks, counted down from 10 to 0 (3128 2637-2678). */
+/**
+ * "You have been set alight!": 1 now and every 4 ticks, counted down from 10 to 0 (3128 2637-2678). Set alight
+ * again while burning, the burn stacks as 3128 4141 shows for Metzli's (the Wiki's same "weak burn"): no message
+ * and no splat then, the total goes up by 10 and the splat size to the number of stacks; each pulse then deals
+ * one a stack in one splat and takes that off the total.
+ */
 function setAlight(npc, player) {
   const sender = player.getPacketSender();
-  player.sendMessage(SET_ALIGHT);
   let burn = burns.get(player);
+  if (burn?.task && burn.stacks.length) {
+    burn.stacks.push(TIMING.burnCount);
+    sender.sendVarbit(VARBIT_BURN_TOTAL, burnTotal(burn));
+    sender.sendVarbit(VARBIT_BURN_SPLAT, burn.stacks.length);
+    return;
+  }
   if (!burn) {
-    burn = { left: 0, task: null };
+    burn = { stacks: [], task: null };
     burns.set(player, burn);
   }
-  burn.left = TIMING.burnCount;
-  sender.sendVarbit(VARBIT_BURN_TOTAL, burn.left);
+  player.sendMessage(SET_ALIGHT);
+  burn.stacks = [TIMING.burnCount];
+  sender.sendVarbit(VARBIT_BURN_TOTAL, burnTotal(burn));
   sender.sendVarbit(VARBIT_BURN_SPLAT, 1);
-  burnHit(npc, player);
-  if (burn.task) return;
+  burnHit(npc, player, 1);
   burn.task = new (class extends core.Task {
     constructor() {
       super(TIMING.burnEvery, player, false);
     }
 
     execute() {
-      if (!player.isRegistered?.() || player.getHitpoints() <= 0 || burn.left <= 0) {
+      if (!player.isRegistered?.() || player.getHitpoints() <= 0 || !burn.stacks.length) {
         endBurn(player, burn, this);
         return;
       }
-      burn.left--;
-      sender.sendVarbit(VARBIT_BURN_TOTAL, burn.left);
-      burnHit(npc, player);
-      if (burn.left <= 0) {
+      // A hit goes with every count, 0 too: each stack deals one and counts down.
+      const damage = burn.stacks.length;
+      burn.stacks = burn.stacks.map((left) => left - 1);
+      sender.sendVarbit(VARBIT_BURN_TOTAL, burnTotal(burn));
+      burnHit(npc, player, damage);
+      const before = burn.stacks.length;
+      burn.stacks = burn.stacks.filter((left) => left > 0);
+      if (burn.stacks.length === before) return;
+      if (!burn.stacks.length) {
         burn.task = null;
         this.stop();
-        core.TaskManager.submit(new (class extends core.Task {
-          constructor() {
-            super(1, player, false);
-          }
-
-          execute() {
-            this.stop();
-            if (!burn.task) sender.sendVarbit(VARBIT_BURN_SPLAT, 0);
-          }
-        })());
       }
+      // The splat size follows a tick after a stack runs out (3128 4143 -> 4144; 2678 -> 2679).
+      core.TaskManager.submit(new (class extends core.Task {
+        constructor() {
+          super(1, player, false);
+        }
+
+        execute() {
+          this.stop();
+          sender.sendVarbit(VARBIT_BURN_SPLAT, burn.task ? burn.stacks.length : 0);
+        }
+      })());
     }
   })();
   core.TaskManager.submit(burn.task);
 }
 
+const burnTotal = (burn) => burn.stacks.reduce((sum, left) => sum + left, 0);
+
+/** A burn cut short (death, logout): both varbits go to 0, as live sends on a death (rsprox 1002565, 1002569). */
 function endBurn(player, burn, task) {
-  burn.left = 0;
+  burn.stacks = [];
   burn.task = null;
   task.stop();
-  player.getPacketSender().sendVarbit(VARBIT_BURN_SPLAT, 0);
+  const sender = player.getPacketSender();
+  sender.sendVarbit(VARBIT_BURN_TOTAL, 0);
+  sender.sendVarbit(VARBIT_BURN_SPLAT, 0);
 }
 
-function burnHit(npc, player) {
-  const damage = new core.HitDamage(1, core.HitMask.RED);
+function burnHit(npc, player, amount) {
+  const damage = new core.HitDamage(amount, core.HitMask.RED);
   damage.setSplatTypes(BURN_SPLAT, BURN_SPLAT);
   player.getCombat().getHitQueue().addPendingDamage([damage]);
-  player.getCombat().addDamage?.(npc, 1);
+  player.getCombat().addDamage?.(npc, amount);
 }
 
 let EnniusMethod = null;
@@ -607,6 +629,11 @@ function attach(pluginApi) {
   pluginApi.onPlayerDealtDamage(protectedStylesQueued);
   pluginApi.onNpcHitModify(protectedStylesLanding, { stage: "base" });
   pluginApi.onNpcBeforeDeath(beforeDeath);
+  // The respawn tick (PlayerDeath's defeat hook) ends a burn with the life it was on.
+  pluginApi.onPlayerDefeated(({ victim }) => {
+    const burn = victim && burns.get(victim);
+    if (burn?.task) endBurn(victim, burn, burn.task);
+  });
 }
 
 module.exports = attach;

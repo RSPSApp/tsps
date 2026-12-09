@@ -169,6 +169,52 @@ test("set alight: 1 at once and every 4 ticks, eleven in all, counted down from 
   assert.equal(s.player.getHitpoints(), 99 - 11);
 });
 
+/** Ennius set to burn the player with nothing else of his landing: his combat and walking stopped. */
+function still(t) {
+  const s = arena(t, { special: "blast", radius: 2 });
+  s.npc.getCombat().reset();
+  s.npc.getMovementQueue().setBlockMovement(true);
+  s.player.getCombat().reset();
+  return s;
+}
+
+test("set alight while burning stacks (3128 4141-4144): no message or splat then, +10 on the total, one a stack each pulse", (t) => {
+  const s = still(t);
+  const from = s.cycle();
+  const since = (c) => c - from;
+  Ennius._test.setAlight(s.npc, s.player);
+  s.tick(6);
+  Ennius._test.setAlight(s.npc, s.player);
+  s.tick(45);
+  assert.deepEqual(s.log.messages.map(([, text]) => text), ["<col=ff8e32>You have been set alight!"], "one message");
+  const burns = s.log.hits.filter(([, , splat]) => splat === 74).map(([c, d]) => [since(c), d]);
+  assert.deepEqual(burns, [[0, 1], [4, 1], ...[8, 12, 16, 20, 24, 28, 32, 36, 40].map((c) => [c, 2]), [44, 1]],
+    "no splat on the second alight; then 2 a pulse while both burn");
+  const total = s.log.varbits.filter(([, id]) => id === 10964).map(([c, , v]) => [since(c), v]);
+  assert.deepEqual(total.slice(0, 4), [[0, 10], [4, 9], [6, 19], [8, 17]], "1 -> 11 at 3128 4141 is this +10; 11 -> 9 at 4143 the pulse of 2");
+  assert.deepEqual(total.slice(-2), [[40, 1], [44, 0]]);
+  const splat = s.log.varbits.filter(([, id]) => id === 10965).map(([c, , v]) => [since(c), v]);
+  assert.deepEqual(splat, [[0, 1], [6, 2], [41, 1], [45, 0]], "the splat size is the number of stacks");
+  assert.equal(s.player.getHitpoints(), 99 - 21);
+});
+
+test("a death mid-burn ends it and clears both burn varbits (rsprox 1002565, 1002569)", (t) => {
+  const s = still(t);
+  Ennius._test.setAlight(s.npc, s.player);
+  s.tick(9);
+  s.player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(99, core.HitMask.RED)]);
+  s.tick(2);
+  assert.equal(s.player.isDyingFunction?.() === true || s.player.getHitpoints() <= 0, true, "dying");
+  s.log.hits.length = 0;
+  s.tick(10);
+  assert.ok(s.player.getHitpoints() > 0, "respawned");
+  const last = (id) => s.log.varbits.filter(([, v]) => v === id).at(-1)?.[2];
+  assert.equal(last(10964), 0, "player_own_burn_damage_total");
+  assert.equal(last(10965), 0, "player_own_burn_damage_hitsplat_size");
+  s.tick(8);
+  assert.deepEqual(s.log.hits.filter(([, , splat]) => splat === 74), [], "no burn in the new life");
+});
+
 test("standing on the Blast's safe ring takes nothing (3128 2656, 2673, 2742)", (t) => {
   const s = arena(t, { special: "blast", radius: 2 });
   s.tick(17);

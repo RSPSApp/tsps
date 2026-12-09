@@ -34,7 +34,7 @@
  * low-population server a partner from the other gang is often not online and would block the quest.
  */
 module.exports = function registerHeroesQuest(api) {
-  const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
+  const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Location, MapObjects } = api.core;
   const { registerQuest, startTranscript, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
   const Herblore = require("../../skills/herblore/Common.Herblore");
 
@@ -163,7 +163,17 @@ module.exports = function registerHeroesQuest(api) {
   /** Set while the scripted door:open runs, so the door guard does not talk over it. */
   const passingDoors = new WeakSet();
   /** The mansion's bounds: both wings, the front door and the arrowslit room Grip is shot from. */
-  const MANSION_BOUNDS = [new Boundary(2758, 2801, 3181, 3204, 0)];
+  const MANSION_MIN_X = 2758;
+  const MANSION_MAX_X = 2801;
+  const MANSION_MIN_Y = 3181;
+  const MANSION_MAX_Y = 3204;
+  const MANSION_BOUNDS = [new Boundary(MANSION_MIN_X, MANSION_MAX_X, MANSION_MIN_Y, MANSION_MAX_Y, 0)];
+  /** The open leaf stands one tile inside; while the closed leaf holds the doorway, a walk cannot cross. */
+  const frontDoorIsOpen = () => !(MapObjects.getObjectsAt(
+    new Location(MANSION_FRONT_DOOR_X, MANSION_FRONT_DOOR_Y, 0), null) ?? [])
+    .some((object) => object.getId() === MANSION_FRONT_DOOR_ID);
+  /** Black Arm members Garv has admitted (reported to Trobert, on the mansion stage, or done and back to help). */
+  const admittedThroughFront = (player) => isBlackArm(player) && quest.getStage(player) >= STAGE_BLACK_MANSION;
 
   /**
    * The gang steps are written on the answer that earns them (the choices and lines of the transcript), not when a
@@ -646,8 +656,29 @@ module.exports = function registerHeroesQuest(api) {
     const { player, sourceLocation } = event;
     if (!player || !sourceLocation) return;
     if (sourceLocation.y > MANSION_FRONT_DOOR_Y) return;
-    if (isBlackArm(player) && quest.getStage(player) >= STAGE_BLACK_MANSION) return;
+    if (admittedThroughFront(player)) return;
     event.destination = { x: MANSION_APPROACH.x, y: MANSION_APPROACH.y, z: sourceLocation.z };
+  }
+
+  /**
+   * A mapped door's open leaf stays walkable until someone closes it, so an outsider could otherwise
+   * follow an admitted player through the front door. A front-courtyard walk into the mansion is
+   * refused for anyone Garv has not admitted; leaving and the side entrance are untouched.
+   */
+  function routeMansionFollow(event) {
+    const { player, destination } = event;
+    if (!player || !destination) return;
+    const here = player.getLocation();
+    // Only north of the wall is inside (the doorway tile 3187 is still outside).
+    if (here.getZ() !== 0 || here.getY() > MANSION_FRONT_DOOR_Y) return;
+    if (destination.z !== 0 || destination.y <= MANSION_FRONT_DOOR_Y) return;
+    if (Math.abs(here.getX() - MANSION_FRONT_DOOR_X) > 3) return;
+    if (here.getY() < MANSION_FRONT_DOOR_Y - 4) return;
+    if (admittedThroughFront(player)) return;
+    if (!frontDoorIsOpen()) return;
+    // A walk route cannot be redirected like an object click (requestWalk keeps its own destination):
+    // refuse the click, leaving the player where they are, outside the wall.
+    event.handled = true;
   }
 
   /**
@@ -666,7 +697,7 @@ module.exports = function registerHeroesQuest(api) {
     if (player.getLocation().getY() > MANSION_FRONT_DOOR_Y) return;
     const stage = quest.getStage(player);
     // Reported to Trobert (papers), on the mansion stage, or done and back to help: the doors plugin opens it.
-    if (isBlackArm(player) && stage >= STAGE_BLACK_MANSION) return;
+    if (admittedThroughFront(player)) return;
     // A bot has no chatbox; refuse it without opening Garv's conversation.
     if (player.isPlayerBot?.() === true) {
       event.handled = true;
@@ -699,6 +730,14 @@ module.exports = function registerHeroesQuest(api) {
   }
 
   /**
+   * A later Talk-to is a new conversation: the door a cancelled click held is not its to open. The
+   * before-hook runs ahead of the dialogue, so its "You'd better come in then" line cannot use it.
+   */
+  function clearPendingDoor({ player, npcId }) {
+    if (npcId === GARV_NPC_ID) pendingDoors.delete(player);
+  }
+
+  /**
    * Grip is the Phoenix Gang's quest kill: the Wiki's Grip transcript ("When trying to attack Grip") has the player
    * refuse because of the witnesses. That recorded refusal is used for every attacker who may not fight him.
    * The documented solo-route deviation keeps the Black Arm player's own kill for the keyring at stage 11.
@@ -713,10 +752,14 @@ module.exports = function registerHeroesQuest(api) {
   class ScarfacePeteMansion extends Area {
     canAttack(attacker, target) {
       if (!attacker?.isPlayer?.() || target?.getId?.() !== GRIP_NPC_ID) return null;
-      if (isPhoenix(attacker)) return null;
+      // Phoenix members fight him on their route (from Charlie's side entrance) and when helping after the quest.
+      if (isPhoenix(attacker) && quest.getStage(attacker) >= STAGE_PHOENIX_CHARLIE) return null;
       if (isBlackArm(attacker) && quest.getStage(attacker) === STAGE_BLACK_GRIP) return null;
       if (attacker.isPlayerBot?.() === true) return false;
-      refuseGripAttack(attacker, target);
+      // canAttack is also a permission probe (target scans, the dwarf cannon, the agent MCP): speak only
+      // for an attack the player chose, not one the engine is considering for them.
+      const combat = attacker.getCombat?.();
+      if (combat?.getTarget?.() === target && !combat.isAutoRetaliating?.()) refuseGripAttack(attacker, target);
       return false;
     }
   }
@@ -771,6 +814,8 @@ module.exports = function registerHeroesQuest(api) {
   api.onCustomEvent("door:toggle", guardGuildDoor);
   api.onCustomEvent("door:toggle", guardMansionDoor);
   api.onObjectRoute(routeMansionDoor);
+  api.onWalkRoute(routeMansionFollow);
+  api.onBeforeNpcInteraction(clearPendingDoor);
   api.registerArea(new ScarfacePeteMansion(MANSION_BOUNDS));
 
   /**

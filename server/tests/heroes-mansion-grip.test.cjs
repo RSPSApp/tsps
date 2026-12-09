@@ -3,8 +3,8 @@
 // Wiki (Transcript:Heroes' Quest, "Attempting to enter Scarface Pete's mansion from the front", "Infiltration",
 // "When trying to attack Grip"): Garv turns away anyone who is not admitted, and only the Phoenix Gang's player
 // fights Grip there. Real producers: the object option packet through ObjectActionPacketListener (its walkToObject
-// route, the map door 2627 at 2774,3187 and the loaded Doors plugin), and the attack policy through
-// CombatFactory.canAttackPermission.
+// route, the map door 2627 at 2774,3187 and the loaded Doors plugin), the walk click through MovementQueue, and the
+// Attack option through NPCOptionPacketListener -> CombatFactory.canAttackPermission.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -18,6 +18,7 @@ const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
+const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPacketListener");
 const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
 
 const GANG = "shield-of-arrav.gang", PHOENIX = 1, BLACK_ARM = 2;
@@ -166,6 +167,37 @@ function permission(p, target) {
   return core.CombatFactory.canAttackPermission(p, target, true);
 }
 
+/** A live, registered NPC (the real Attack packet looks it up by index). */
+function worldNpc(t, npcId, at) {
+  const created = npc(t, npcId, at);
+  assert.equal(core.World.getNpcs().add(created), true, `${npcId} joins the world`);
+  created.setNeedsPlacement?.(false);
+  AreaManager.process(created);
+  t.after(() => { if (created.isRegistered?.()) core.World.getNpcs().remove(created); });
+  return created;
+}
+
+/** A real Attack option: NPCOptionPacketListener -> Combat.attack, as a client click sends it. */
+function attackNpc(p, target) {
+  const option = target.getCurrentDefinition(p).getActions()
+    .findIndex((action) => action?.toLowerCase() === "attack") + 1;
+  assert.ok(option > 0, `${target.getId()} offers Attack`);
+  new NPCOptionPacketListener().executeOption(p, target.getIndex(), option);
+}
+
+/** Advance the real combat ticks the attack policy needs to land or be refused. */
+function combatTicks(p, target, count) {
+  for (let i = 0; i < count; i++) {
+    core.World.processCycle++;
+    core.TaskManager.process();
+    p.getCombat().preMovementProcess();
+    p.getMovementQueue().process();
+    p.getCombat().postMovementProcess();
+    target.getCombat().getHitQueue().process(core.World.getProcessCycle());
+    p.resetUpdating();
+  }
+}
+
 test("an outsider is turned away from the mansion door and cannot enter", (t) => {
   const p = player(t, 0, 0);
   const event = clickDoor(p);
@@ -277,6 +309,33 @@ test("an admitted Black Arm player's real door click opens it without Garv", (t)
   assert.ok(doorLeafAt(DOOR_TILE[1]));
 });
 
+test("an outsider cannot follow an admitted player through the open front door", (t) => {
+  const admitted = player(t, BLACK_ARM, 10);
+  realDoorClick(admitted);
+  assert.ok(doorLeafAt(DOOR_TILE[1] + 1), "the admitted player opened the door");
+  const outsider = player(t, 0, 0);
+  outsider.getMovementQueue().requestWalk(new core.Location(2774, 3190, 0), false);
+  ticks(outsider, 8);
+  const y = outsider.getLocation().getY();
+  assert.ok(y <= DOOR_TILE[1], `the outsider is stopped outside, reached y=${y}`);
+  assert.ok(doorLeafAt(DOOR_TILE[1] + 1), "the open door is left as it was");
+  const closer = player(t, BLACK_ARM, 10, INSIDE);
+  realDoorClick(closer, DOOR_TILE[0], DOOR_TILE[1] + 1);
+  assert.ok(doorLeafAt(DOOR_TILE[1]), "closed again");
+});
+
+test("an admitted player walks through their own open front door", (t) => {
+  const p = player(t, BLACK_ARM, 10);
+  realDoorClick(p);
+  p.getMovementQueue().requestWalk(new core.Location(2774, 3190, 0), false);
+  ticks(p, 8);
+  const y = p.getLocation().getY();
+  assert.ok(y > DOOR_TILE[1], `the admitted player is inside, reached y=${y}`);
+  const closer = player(t, BLACK_ARM, 10, INSIDE);
+  realDoorClick(closer, DOOR_TILE[0], DOOR_TILE[1] + 1);
+  assert.ok(doorLeafAt(DOOR_TILE[1]), "closed again");
+});
+
 test("an outsider's click on an already-open leaf is interrupted and leaves it open", (t) => {
   const admitted = player(t, BLACK_ARM, 10);
   realDoorClick(admitted);
@@ -336,15 +395,50 @@ test("with Trobert's papers the door click runs Garv's infiltration and lets a d
   PM.emitCustomEvent("door:state", state);
   const ids = state.objects.map((object) => object.getId());
   assert.equal(ids.includes(FRONT_DOOR), false, `the closed door leaf is gone: ${ids.join(",")}`);
+  const closer = player(t, BLACK_ARM, 10, INSIDE);
+  realDoorClick(closer, DOOR_TILE[0], DOOR_TILE[1] + 1);
+  assert.ok(doorLeafAt(DOOR_TILE[1]), "closed again for the later tests");
+});
+
+test("a cancelled door conversation cannot open the door from a later Talk-to", (t) => {
+  const p = player(t, BLACK_ARM, 9);
+  gearing(p);
+  p.getInventory().adds(core.ItemIdentifiers.ID_PAPERS, 1);
+  const garv = worldNpc(t, core.NpcIdentifiers.GARV, [2775, 3186]);
+  realDoorClick(p);
+  assert.equal(p.getDialogueManager().isActive(), true, "the click opens Garv's conversation");
+  p.getDialogueManager().reset();
+  p.closeInterruptibleInterfaces();
+  assert.ok(doorLeafAt(DOOR_TILE[1]), "cancelling leaves the door shut");
+  assert.equal(PM.emitNpcInteraction({
+    player: p, npc: garv, npcId: core.NpcIdentifiers.GARV, action: "Talk-to", clickType: 1, handled: false,
+  }), true, "Garv answers a later Talk-to");
+  const lines = readConversation(p);
+  assert.ok(lines.some((line) => line.includes("You'd better come in then.")), lines.join(" | "));
+  assert.equal(quest().getStage(p), 10, "the later conversation still moves the player on");
+  assert.ok(doorLeafAt(DOOR_TILE[1]), "the cancelled click's door is not reopened");
 });
 
 test("an outsider cannot attack Grip, and hears the Wiki's refusal", (t) => {
   const p = player(t, 0, 0, INSIDE);
-  const grip = npc(t, core.NpcIdentifiers.GRIP, GRIP_TILE);
-  assert.equal(permission(p, grip), core.CanAttackResponse.CANT_ATTACK_IN_AREA);
+  const grip = worldNpc(t, core.NpcIdentifiers.GRIP, GRIP_TILE);
+  const hitpoints = grip.getHitpoints();
+  attackNpc(p, grip);
+  assert.equal(p.getCombat().getTarget(), grip, "the click targets Grip");
+  combatTicks(p, grip, 6);
+  assert.equal(p.getCombat().getTarget(), null, "the fight is refused");
+  assert.equal(grip.getHitpoints(), hitpoints, "no hit lands");
   const lines = readConversation(p);
   assert.ok(lines.some((line) => line.includes("I can't attack the head guard here!")), lines.join(" | "));
   assert.ok(p.messages.some((message) => message.includes("Perhaps you need another player's help")), p.messages.join(" | "));
+});
+
+test("a permission probe denies Grip silently", (t) => {
+  const p = player(t, 0, 0, INSIDE);
+  const grip = npc(t, core.NpcIdentifiers.GRIP, GRIP_TILE);
+  assert.equal(permission(p, grip), core.CanAttackResponse.CANT_ATTACK_IN_AREA);
+  assert.equal(p.getDialogueManager().isActive(), false, "no chatbox from a target scan");
+  assert.deepEqual(p.messages, [], "and no chat line");
 });
 
 test("a Black Arm member on the mansion stage cannot attack Grip", (t) => {
@@ -359,6 +453,20 @@ test("a Phoenix member can attack Grip, from the mansion and from the arrowslit 
   assert.equal(permission(phoenix, grip), core.CanAttackResponse.CAN_ATTACK);
   const shooter = player(t, PHOENIX, 5, ARROWSLIT_ROOM);
   assert.equal(permission(shooter, grip), core.CanAttackResponse.CAN_ATTACK);
+});
+
+test("a Phoenix member without Charlie's route cannot attack Grip", (t) => {
+  const grip = npc(t, core.NpcIdentifiers.GRIP, GRIP_TILE);
+  for (const stage of [0, 1, 2, 3]) {
+    const p = player(t, PHOENIX, stage, INSIDE);
+    assert.equal(permission(p, grip), core.CanAttackResponse.CANT_ATTACK_IN_AREA, `stage ${stage}`);
+  }
+});
+
+test("a Phoenix member who finished the quest can still help against Grip", (t) => {
+  const grip = npc(t, core.NpcIdentifiers.GRIP, GRIP_TILE);
+  const helper = player(t, PHOENIX, 15, ARROWSLIT_ROOM);
+  assert.equal(permission(helper, grip), core.CanAttackResponse.CAN_ATTACK);
 });
 
 test("the policy follows Grip's tile, so a ranged attacker outside the mansion is refused too", (t) => {
@@ -384,7 +492,16 @@ test("one player's refusal leaves another's attack alone", (t) => {
 });
 
 test("the documented solo route: the Black Arm player kills Grip for the keyring at stage 11", (t) => {
-  const p = player(t, BLACK_ARM, 11); // STAGE_BLACK_GRIP
-  const grip = npc(t, core.NpcIdentifiers.GRIP, GRIP_TILE);
-  assert.equal(permission(p, grip), core.CanAttackResponse.CAN_ATTACK);
+  const p = player(t, BLACK_ARM, 11, [2774, 3191]); // STAGE_BLACK_GRIP, inside next to Grip
+  for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH]) {
+    p.getSkillManager().setCurrentLevel(skill, 99, false).setMaxLevels(skill, 99, false);
+  }
+  const grip = worldNpc(t, core.NpcIdentifiers.GRIP, GRIP_TILE);
+  grip.setHitpoints(1);
+  attackNpc(p, grip);
+  assert.equal(p.getCombat().getTarget(), grip, "the solo route may attack Grip");
+  const keyring = core.ItemIdentifiers.GRIPS_KEYRING;
+  for (let i = 0; i < 90 && !p.getInventory().contains(keyring); i++) combatTicks(p, grip, 1);
+  assert.equal(grip.getHitpoints(), 0, "Grip takes the fatal hit");
+  assert.equal(p.getInventory().getAmount(keyring), 1, "and drops his keyring");
 });

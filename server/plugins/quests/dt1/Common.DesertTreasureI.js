@@ -10,7 +10,7 @@ const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
 
 module.exports = function createDesertTreasureICommon(api) {
-  const { Task, TaskManager } = api.core;
+  const { BonusManager, Item, Task, TaskManager, WeaponInterfaceManager } = api.core;
 
   /** Runs `action` after `ticks` game ticks; returns the task (stop() cancels it). */
   function later(key, ticks, action) {
@@ -58,5 +58,26 @@ module.exports = function createDesertTreasureICommon(api) {
   const inZone = (location, zone) => !!location && location.getX() >= zone.minX && location.getX() <= zone.maxX
     && location.getY() >= zone.minY && location.getY() <= zone.maxY && zone.levels.includes(location.getZ());
 
-  return { later, whenFree, fade, closeFade, inZone };
+  /**
+   * Takes the item in an equipment slot into the inventory (its metadata kept), then refreshes the
+   * worn bonuses: the equipment-stats listener recalculates them only while its panel is open, so a
+   * forced removal with it shut would leave the item's bonuses counting. Returns the item, or null.
+   */
+  function forceUnequip(player, slot) {
+    const equipment = player.getEquipment();
+    const item = equipment.get(slot);
+    if (!item || item.getId() <= 0) return null;
+    equipment.set(slot, new Item(-1, 0));
+    const inventory = player.getInventory();
+    if (typeof inventory.forceAdd === "function") inventory.forceAdd(player, item.clone());
+    else inventory.add(item.clone(), false);
+    equipment.refreshItems();
+    inventory.refreshItems?.();
+    BonusManager.update(player);
+    WeaponInterfaceManager.assign(player);
+    player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
+    return item;
+  }
+
+  return { later, whenFree, fade, closeFade, inZone, forceUnequip };
 };

@@ -108,7 +108,12 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
     player.getPacketSender().sendCameraReset();
   }
 
-  /** Logging out mid-view: the player is put back first, so the save holds the mirror's tile. */
+  /**
+   * The view ends early: logging out (the player is put back first, so the save holds the mirror's
+   * tile) or dying (put back to die beside the mirror, as they stood, with the fade and camera
+   * restored). Its remaining steps are stopped, and each checks it is still this view before acting,
+   * so none reaches the player's next life.
+   */
   function abandonView({ player }) {
     const state = looking.get(player);
     if (!state) return;
@@ -116,6 +121,7 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
     if (state.away) comeBack(player);
     else player.getMovementQueue().setBlockMovement(state.blocked);
     looking.delete(player);
+    closeFade(player);
   }
 
   return { VIEWS, lookIntoMirror, abandonView, looking };

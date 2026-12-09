@@ -61,6 +61,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   } = api.core;
   const {
     registerQuest, refreshQuestList, getRegisteredQuests, startTranscript, startDialogue, openBook, bookPagesFromSpreads,
+    completionScrollKey,
   } = require("../QuestRuntime");
   const PAGE = "Desert Treasure I";
 
@@ -2376,8 +2377,11 @@ module.exports = function registerDesertTreasureIQuest(api) {
   /** The quest completion scroll (interface 153). */
   const COMPLETION_SCROLL_GROUP = 153;
 
-  function questCompleted({ player, key }) {
-    if (key === "desert_treasure_i" && player) awaitingWisdom.add(player);
+  const QUEST_KEY = "desert_treasure_i";
+
+  /** A completion that shows no scroll (a quest pack's, scroll: false) waits for none. */
+  function questCompleted({ player, key, options }) {
+    if (key === QUEST_KEY && player && options?.scroll !== false) awaitingWisdom.add(player);
   }
 
   /**
@@ -2385,7 +2389,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
    * spellbook, "A strange wisdom has filled your mind...".
    */
   function completionScrollClosed({ player }) {
-    if (!awaitingWisdom.delete(player)) return;
+    // Only this quest's own scroll: another quest's closing leaves the switch waiting.
+    if (completionScrollKey(player) !== QUEST_KEY || !awaitingWisdom.delete(player)) return;
     const { MagicSpellbook } = api.core;
     if (MagicSpellbook && player.getSpellbook?.() !== MagicSpellbook.ANCIENT) {
       MagicSpellbook.changeSpellbook(player, MagicSpellbook.ANCIENT, false, "A strange wisdom has filled your mind...");
@@ -2520,6 +2525,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   api.onCustomEvent("quest:completed-scroll-closed", completionScrollClosed);
   api.onCustomEvent("interface:closed", completionScrollGone);
   api.onPlayerBeforeDeath(damisOutlivesPlayer);
+  api.onPlayerBeforeDeath(mirrors.abandonView);
   // Smoke Dungeon: torches, smoke, Fareed.
   api.onServerStartup(smokeDungeon.startSmoke);
   api.onPlayerLogin(smokeDungeon.torchesAtLogin);

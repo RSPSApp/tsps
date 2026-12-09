@@ -18,7 +18,7 @@
  * only (Wiki, Fareed: "Only water spells will damage him").
  */
 module.exports = function createDesertTreasureISmokeDungeon(api, { quest, stageHunt, stageComplete, torchIds, torchVarbitFirst, torchAttribute }) {
-  const { CombatType, CombatSpells, Equipment, HitDamage, HitMask, Item, ItemIdentifiers, WeaponInterfaceManager } = api.core;
+  const { CombatType, CombatSpells, Equipment, HitDamage, HitMask, ItemIdentifiers } = api.core;
   const common = require("./Common.DesertTreasureI")(api);
 
   const BURN_TICKS = 500;
@@ -155,17 +155,7 @@ module.exports = function createDesertTreasureISmokeDungeon(api, { quest, stageH
   }
 
   function disarm(player) {
-    const equipment = player.getEquipment();
-    const weapon = equipment.get(Equipment.WEAPON_SLOT);
-    if (!weapon || weapon.getId() <= 0) return;
-    equipment.set(Equipment.WEAPON_SLOT, new Item(-1, 0));
-    const inventory = player.getInventory();
-    if (typeof inventory.forceAdd === "function") inventory.forceAdd(player, weapon.clone());
-    else inventory.add(weapon.clone(), false);
-    equipment.refreshItems();
-    inventory.refreshItems?.();
-    WeaponInterfaceManager.assign(player);
-    player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
+    if (!common.forceUnequip(player, Equipment.WEAPON_SLOT)) return;
     player.sendMessage("The heat from the warrior causes you to drop your weapon.");
   }
 

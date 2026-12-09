@@ -12,7 +12,7 @@
  * covers walking off the path in them; the same rule is used.
  */
 module.exports = function createDesertTreasureIIcePath(api) {
-  const { Equipment, Item, ItemIdentifiers, WeaponInterfaceManager } = api.core;
+  const { Equipment, ItemIdentifiers } = api.core;
   const common = require("./Common.DesertTreasureI")(api);
 
   const SPIKED_BOOTS = ItemIdentifiers.SPIKED_BOOTS;
@@ -42,16 +42,7 @@ module.exports = function createDesertTreasureIIcePath(api) {
   }
 
   function takeOffBoots(player) {
-    const equipment = player.getEquipment();
-    const boots = equipment.get(Equipment.FEET_SLOT);
-    equipment.set(Equipment.FEET_SLOT, new Item(-1, 0));
-    const inventory = player.getInventory();
-    if (typeof inventory.forceAdd === "function") inventory.forceAdd(player, boots.clone());
-    else inventory.add(boots.clone(), false);
-    equipment.refreshItems();
-    inventory.refreshItems?.();
-    WeaponInterfaceManager.assign(player);
-    player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
+    if (!common.forceUnequip(player, Equipment.FEET_SLOT)) return;
     player.sendMessage("You remove your spiked boots.");
   }
 

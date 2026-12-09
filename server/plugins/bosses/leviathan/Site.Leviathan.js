@@ -3,6 +3,8 @@ const { Fight } = require('./Fight.Leviathan');
 const Records = require('./Records.Leviathan');
 // Revision241 cache locations, independently checked for Travel actions.
 const CAMP_BOAT = 49212, ISLAND_BOAT = 49213, SCAR_STONE = 49209;
+const MINIMAP_STATE_VARBIT = 6719, MINIMAP_OFF = 2;
+const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1, FADE_OVERLAY = 174, FADE_SCRIPT = 948, FADE_CYCLES = 50;
 const sessions = new Map();
 let AreaClass;
 function areaClass() {
@@ -120,35 +122,95 @@ function travel({ player, objectId }) {
   if (objectId !== CAMP_BOAT || !complete(player)) return false;
   if (sessionOf(player)) return true;
   const session = new Session(player); sessions.set(player, session);
-  session.area.enter(player);
-  player.moveTo(session.tile(Common.data.site.islandArrival));
-  player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
+  rowOut(player, session);
   return true;
+}
+/** The overlay_atmosphere fade (cs2 948): to black going out, back from black coming in. */
+function fade(player, out) {
+  const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
+  player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, {
+    postScripts: [{ scriptId: FADE_SCRIPT, args }],
+  });
+}
+function hold(player, held) {
+  const movement = player.getMovementQueue();
+  if (held) movement.reset();
+  movement.setBlockMovement(held);
+  const busy = Common.core.CacheDefinitions?.getVarbitId?.('busy');
+  if (busy != null) player.getPacketSender().sendVarbit(busy, held ? 1 : 0);
+}
+/**
+ * rsprox 20261209T073937 ticks 124-132 (camp Travel): "You row out to the island..." with no continue
+ * over a fade out and busy, the minimap off at 1, the move to the island facing the handholds at 2,
+ * the minimap back with the fade in and the box again with its continue at 4, busy and the fade
+ * overlay gone at 8.
+ */
+function rowOut(player, session) {
+  const { message, face, minimapTicks, moveTicks, inTicks, closeTicks } = Common.data.site.rowOut;
+  const { StatementDialogue } = Common.core, sender = player.getPacketSender();
+  const current = () => player.isRegistered() && sessionOf(player) === session;
+  hold(player, true);
+  fade(player, true);
+  StatementDialogue.send(player, message, false);
+  Common.later(minimapTicks, () => current() && sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
+  Common.later(moveTicks, () => {
+    if (!player.isRegistered()) session.end(); // logged out on the way: never entered the island
+    if (!current()) return;
+    session.area.enter(player);
+    player.moveTo(session.tile(Common.data.site.islandArrival));
+    player.setPositionToFace(session.tile(face));
+    player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
+  });
+  Common.later(inTicks, () => {
+    if (!current()) return;
+    sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    fade(player, false);
+    StatementDialogue.send(player, message, true);
+  });
+  Common.later(closeTicks, () => {
+    if (!player.isRegistered()) return;
+    hold(player, false);
+    sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  });
 }
 function climb({ player, objectId }) {
   const session = sessionOf(player);
   if (!session || ![Common.ids.locs.entry, Common.ids.locs.questEntry].includes(objectId)) return false;
   const at = session.sourceTile(player.getLocation());
   // One way in: the climbed handholds are a wall, so there is no climbing back out.
-  if (at[0] >= Common.data.site.arenaArrival[0]) return true;
+  if (session.climbing || at[0] >= Common.data.site.arenaArrival[0]) return true;
   if (!player.getInventory().contains(Common.ids.awakenerOrb)) return enterArena(session);
   // Wiki (Awakener's orb): the prompt comes up on the handholds. Wording: rsprox 788, 1751, 3285 (tick 17897).
   Common.api.sendMultiChatboxPrompt(player, "Consume the awakener's orb to awaken the Leviathan?", "Yes.", () => {
     player.getPacketSender().sendInterfaceRemoval();
-    if (sessionOf(player) !== session || session.fight || !player.getInventory().contains(Common.ids.awakenerOrb)) return;
+    if (sessionOf(player) !== session || session.climbing || !player.getInventory().contains(Common.ids.awakenerOrb)) return;
     player.getInventory().delete(Common.ids.awakenerOrb, 1);
     session.awakened = true;
     enterArena(session);
   }, "No.", () => {
     player.getPacketSender().sendInterfaceRemoval();
-    if (sessionOf(player) === session && !session.fight) enterArena(session);
+    if (sessionOf(player) === session && !session.climbing) enterArena(session);
   });
   return true;
 }
+/**
+ * rsprox 20261209T073937 ticks 136-142: the climb animation facing the handholds, then a tick later
+ * the spam message and the move onto the arena floor; the Leviathan rises five ticks after that.
+ */
 function enterArena(session) {
-  session.player.moveTo(session.tile(Common.data.site.arenaArrival));
-  session.sealArena();
-  session.start();
+  const { player } = session, { seq, message, moveTicks, spawnTicks } = Common.data.site.climb;
+  session.climbing = true;
+  hold(player, true);
+  player.setPositionToFace(session.tile(Common.data.site.handholds));
+  player.performAnimation(new Common.core.Animation(seq));
+  Common.later(moveTicks, () => {
+    if (session.ended) return;
+    hold(player, false);
+    player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, message);
+    player.moveTo(session.tile(Common.data.site.arenaArrival));
+    session.sealArena();
+  });
+  Common.later(spawnTicks, () => session.start());
   return true;
 }
 /** rsprox 227/00100 tick 4749: Escape asks "Are you sure you want to leave?" (Yes./No.); Quick-escape doesn't. */

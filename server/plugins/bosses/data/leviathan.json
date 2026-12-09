@@ -5,7 +5,9 @@
   "music": { "island": 745, "fight": 750 },
   "scoreboard": { "components": { "kills": 9, "deaths": 11, "best": 13, "worldKills": 15, "worldDeaths": 17, "worldBest": 19 } },
   "instance": { "sourceChunkX": 256, "sourceChunkY": 792, "width": 8, "height": 8, "planes": [0, 1] },
-  "site": { "campBoat": [2065, 6435, 0], "campReturn": [2063, 6435, 0], "islandBoat": [2065, 6371, 0], "islandArrival": [2070, 6371, 0], "handholds": [2070, 6368, 0], "arenaArrival": [2072, 6370, 0], "guardianArrival": [2021, 6433, 0] },
+  "site": { "campBoat": [2065, 6435, 0], "campReturn": [2063, 6435, 0], "islandBoat": [2065, 6371, 0], "islandArrival": [2067, 6370, 0], "handholds": [2070, 6368, 0], "arenaArrival": [2071, 6368, 0],
+    "rowOut": { "message": "You row out to the island...", "face": [2067, 6368, 0], "minimapTicks": 1, "moveTicks": 2, "inTicks": 4, "closeTicks": 8 },
+    "climb": { "seq": 828, "message": "The brain holds fall away as you use them.", "moveTicks": 1, "spawnTicks": 6 }, "guardianArrival": [2021, 6433, 0] },
   "arena": { "west": 2071, "east": 2092, "south": 6363, "north": 6381, "boss": [2078, 6369, 0], "centre": [2081, 6372], "pathCorners": [[2075, 6378], [2087, 6378], [2087, 6366], [2075, 6366]], "tornadoSpawn": [2089, 6365], "loot": [2075, 6371, 0] },
   "pathfinder": { "spawnDelayTicks": 3, "stepTicks": 1, "auraTint": { "startCycle": 0, "endCycle": 30, "hue": 9, "saturation": 7, "lightness": 70, "weight": 70 }, "telegraph": { "height": 124, "delays": [0, 30, 60, 90] } },
   "tails": [

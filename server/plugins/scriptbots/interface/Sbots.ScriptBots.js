@@ -155,7 +155,7 @@ function makeHandlers(ctx) {
       buttons: (state, row) => (row ? [row.plan.deployed ? 1 : 0, 0, 0] : [null, null, 0]),
     },
     [TAB.ME]: {
-      head: "Auto-skill: a skill",
+      head: "Me: Auto-skill (a skill)",
       rows(player) {
         const routines = ctx.routines();
         return SKILLS.map((skill) => {
@@ -165,7 +165,7 @@ function makeHandlers(ctx) {
       },
       inspect(state, row, player) {
         const mine = control("playing", { username: me(player) });
-        const running = mine.run?.status === "running" ? `Running ${mine.run.name}` : "Pick a skill, then a job";
+        const running = mine.run?.status === "running" ? `Script on you: ${mine.run.name} (Stop ends it)` : "Bot yourself: pick a skill, then a job. Any other script runs on you from Scripts > Run on > Me";
         if (!row) return { title: "Auto-skill", subtitle: running, fields: [] };
         const level = ctx.skillLevel(player, row.key);
         const at = player.getLocation();

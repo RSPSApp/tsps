@@ -2,10 +2,10 @@
 quest: Holy Grail
 key: holy_grail
 status: passed-with-issues
-tested: 2026-12-08
+tested: 2026-12-09
 tester: agent
 model: claude-opus-5-5
-commit: 0ba2df3a5e
+commit: 424c01571a
 cache: osrs-241_2026-10-20
 start: checkpoint
 travel: travel_to
@@ -42,6 +42,11 @@ recording is silent. Runs are listed newest first.
   995-1021); "Why did you leave?" goes on to the loan of the napkin (ticks 1030-1032).
 - **fixed** The Fisher King's menu after "How did you know..." and Percival's after "How did you end
   up in a sack?" follow ticks 2680 and 3198; "Your father wishes to speak to you." is reachable.
+- **fixed** Percival's whistle left the inventory on the hand-over box, a line before stage 9, so
+  closing there kept stage 8 with one whistle gone. It now goes with stage 9, as in the recording
+  (tick 3214: the inventory update and varp 5 = 9 on the same tick).
+- **fixed** The High Priest's Talk-to handler took Entrana's High Priest from Devious Minds (stages
+  6-8). Devious Minds now speaks first, as Desert Treasure I already defers to it.
 - **fixed** King Arthur's start prompt is "Start the Holy Grail quest?"; with a feather already
   carried he says "You've got one of the feathers somewhere - off you go." (tick 2961), and Merlin
   says the Grail line at stage 9 with the Grail (tick 3880).
@@ -78,6 +83,17 @@ recording is silent. Runs are listed newest first.
   napkin and tea), King Arthur's feather as an item box, and Galahad pours the cup of tea.
 
 ## Runs
+
+### 2026-12-09 · agent · claude-opus-5-5 · review re-check
+
+- **Start:** checkpoint, a new account with `::master`, Merlin's Crystal complete, `::quest` stages
+  set per check, placed with `::tele`.
+- **Route:** Holy Grail 4 and Devious Minds 6, High Priest at 2851,3349: "The relic! This is a
+  disaster!" played and Devious Minds went to 7; Devious Minds 9: the Grail menu ("Ask about the Holy
+  Grail Quest." / "Make polite conversation."). Holy Grail 8 with two whistles and the feather: sacks
+  opened, "Come with me...", the whole talk (9, one whistle); again from 8, stopped on the whistle box
+  and logged out: two whistles and stage 8 after the relog.
+- **Result:** both review fixes hold in game. The rest of the quest is unchanged from the run below.
 
 ### 2026-12-08 · agent · claude-opus-5-5 · capture parity
 

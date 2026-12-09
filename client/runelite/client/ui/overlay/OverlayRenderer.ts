@@ -19,7 +19,7 @@ import {
     type OriginY,
     type Rect,
     PADDING,
-    clampToCanvas,
+    clampToArea,
     computeOrigins,
     contains,
     correctedPosition,
@@ -75,6 +75,9 @@ const LAYOUTS: Record<number, { viewport: number; hud: number; chat: number }> =
 };
 /** chatbox:chatarea, hidden when the chat is collapsed. */
 const CHATAREA = uid(162, 34);
+/** The fixed layout's gameframe and where its game view sits in it, in layout units. */
+const FIXED_GAMEFRAME = { w: 765, h: 503 };
+const FIXED_VIEWPORT_AT = { x: 4, y: 4 };
 
 type Saved = {
     position?: OverlayPosition;
@@ -156,12 +159,13 @@ export class OverlayRenderer implements ClientPlugin {
             [x, y] = corner ? corner.nextDrawPosition(w, h) : [0, 0];
             if (position === OverlayPosition.BELOW_MINIMAP && status) {
                 if (status.mobile) x += w;
-                if (x < 0 || x + w > canvas.w) {
-                    x = status.mobile ? 8 * scaleX : canvas.w - 8 * scaleX - w;
+                const { area } = frame;
+                if (x < area.x || x + w > area.x + area.w) {
+                    x = status.mobile ? area.x + 8 * scaleX : area.x + area.w - 8 * scaleX - w;
                 }
             }
         }
-        [x, y] = clampToCanvas(Math.round(x), Math.round(y), w, h, frame.canvas);
+        [x, y] = clampToArea(Math.round(x), Math.round(y), w, h, frame.area);
 
         const bounds = { x, y, w, h };
         corner?.shift(bounds, PADDING * frame.scaleY);
@@ -199,7 +203,9 @@ export class OverlayRenderer implements ClientPlugin {
                 : manager.minimapWidget!._absX! + manager.minimapWidget!._absWidth!,
             top: status.top + status.rowHeight,
         };
-        return { canvas, hud, chat, scaleX, scaleY, combatStatus, resized: manager.rootInterface !== TOPLEVEL };
+        const resized = manager.rootInterface !== TOPLEVEL;
+        const area = resized ? { x: 0, y: 0, w: canvas.w, h: canvas.h } : fixedGameframe(viewport, scaleX, scaleY, canvas);
+        return { canvas, area, hud, chat, scaleX, scaleY, combatStatus, resized };
     }
 
     private draw(context: WidgetOverlayDrawContext): Rect[] {
@@ -261,9 +267,9 @@ export class OverlayRenderer implements ClientPlugin {
         const drag = this.drag;
         if (!drag) return;
         this.trackMouse(event);
-        [drag.x, drag.y] = clampToCanvas(
+        [drag.x, drag.y] = clampToArea(
             this.mouseX - drag.offsetX, this.mouseY - drag.offsetY, drag.w, drag.h,
-            this.frame?.canvas ?? { w: Infinity, h: Infinity },
+            this.frame?.area ?? { x: 0, y: 0, w: Infinity, h: Infinity },
         );
     };
 
@@ -358,7 +364,7 @@ export class OverlayRenderer implements ClientPlugin {
             this.save(movable.name, isDefault ? {} : { position: corner.position });
         } else {
             const bounds = { x: drag.x, y: drag.y, w: drag.w, h: drag.h };
-            const { originX, originY } = computeOrigins(bounds, frame.canvas);
+            const { originX, originY } = computeOrigins(bounds, frame.area);
             this.save(movable.name, { location: toOrigin(drag.x, drag.y, originX, originY, frame), originX, originY });
         }
     }
@@ -396,6 +402,18 @@ export class OverlayRenderer implements ClientPlugin {
         set(ORIGIN_Y, saved.location && saved.originY);
         this.revision++;
     }
+}
+
+/**
+ * The fixed layout's 765x503 gameframe on the canvas, found from its game view (static cache
+ * geometry), and kept on the canvas. Overlays stay in it rather than in the pillarboxes.
+ */
+function fixedGameframe(viewport: any, scaleX: number, scaleY: number, canvas: { w: number; h: number }): Rect {
+    const x0 = Math.max(0, viewport._absX - FIXED_VIEWPORT_AT.x * scaleX);
+    const y0 = Math.max(0, viewport._absY - FIXED_VIEWPORT_AT.y * scaleY);
+    const x1 = Math.min(canvas.w, x0 + FIXED_GAMEFRAME.w * scaleX);
+    const y1 = Math.min(canvas.h, y0 + FIXED_GAMEFRAME.h * scaleY);
+    return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
 }
 
 function rectOf(widget: any): Rect | undefined {

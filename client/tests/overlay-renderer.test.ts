@@ -132,6 +132,107 @@ const next = new OverlayRenderer(client, config);
 const at = next.placeOverlay(panel, PANEL_W, PANEL_H, canvas)!;
 assert.deepEqual([at.x, at.y], [5, 600 - 165 - 5 - PANEL_H], "above the chatbox, 5 in");
 
+// Fixed mode (548) on a widescreen canvas: the 765x503 gameframe sits between black pillarboxes.
+// Overlays stay inside it, as on RuneLite, where it is the whole canvas, and keep their place
+// in it when the window (and so the pillarboxes) changes size.
+const fixedLayout = (fx: number, fy: number) => {
+    widgets.set((548 << 16) | 26, widget(fx + 4, fy + 4, 512, 334)); // viewport
+    widgets.set((548 << 16) | 33, widget(fx + 4, fy + 4, 512, 334)); // HUD container
+    widgets.set((548 << 16) | 11, widget(fx, fy + 338, 519, 165)); // chat container
+};
+{
+    canvas = { w: 1600, h: 600 };
+    let fx = 417;
+    const fy = 48;
+    fixedLayout(fx, fy);
+    client.widgetManager.rootInterface = 548;
+    assert.deepEqual(pass(), { x: fx + 4 + 5, y: fy + 4 + 20, scaleX: 1, scaleY: 1 }, "TOP_LEFT of the game view");
+
+    // Dragged into the top-left pillarbox, it stops at the gameframe's corner.
+    assert.equal(filter!("mousePressed", mouse(fx + 20, fy + 30)), true);
+    windowListeners.get("mousemove")!(mouse(10, 5));
+    assert.deepEqual(pass(), { x: fx, y: fy, scaleX: 1, scaleY: 1 }, "not in the pillarbox");
+    windowListeners.get("mouseup")!(mouse(10, 5));
+    assert.equal(saved("_preferredLocation"), "0:0", "saved from the gameframe's corner, not the canvas's");
+    assert.deepEqual([saved("_originX"), saved("_originY")], ["LEFT", "TOP"]);
+
+    // Into the bottom-right pillarbox: the gameframe's bottom-right corner.
+    assert.equal(filter!("mousePressed", mouse(fx + 1, fy + 1)), true);
+    windowListeners.get("mousemove")!(mouse(1590, 590));
+    windowListeners.get("mouseup")!(mouse(1590, 590));
+    assert.deepEqual(pass(), { x: fx + 765 - PANEL_W, y: fy + 503 - PANEL_H, scaleX: 1, scaleY: 1 });
+    assert.equal(saved("_preferredLocation"), `${-PANEL_W}:${-PANEL_H}`);
+    assert.deepEqual([saved("_originX"), saved("_originY")], ["RIGHT", "BOTTOM"]);
+
+    // A wider window re-centres the gameframe; the overlay moves with it.
+    canvas = { w: 1800, h: 600 };
+    fx = 517;
+    fixedLayout(fx, fy);
+    assert.deepEqual(pass(), { x: fx + 765 - PANEL_W, y: fy + 503 - PANEL_H, scaleX: 1, scaleY: 1 });
+
+    // A location saved on the canvas outside the gameframe is drawn at its edge.
+    const fresh = new OverlayRenderer(client, config);
+    config.setConfiguration("runelite", "OpponentInfoOverlay_preferredLocation", "-2000:-2000");
+    const clamped = fresh.placeOverlay(panel, PANEL_W, PANEL_H, canvas)!;
+    assert.deepEqual([clamped.x, clamped.y], [fx, fy]);
+
+    client.widgetManager.rootInterface = 161;
+}
+
+// Fixed mode letterboxed vertically (a tall stretched window): black bars above and below the
+// gameframe. The top corners hang from the game view's top, not the canvas's, so neither the
+// overlays nor the Alt-drag drop targets end up in the top bar.
+{
+    canvas = { w: 765, h: 900 };
+    const fx = 0;
+    const fy = 198;
+    fixedLayout(fx, fy);
+    client.widgetManager.rootInterface = 548;
+    const area = { x: fx, y: fy, w: 765, h: 503 };
+    const hud = { x: fx + 4, y: fy + 4, w: 512, h: 334 };
+    key("keyPressed");
+    // Alt + right-click resets the panel to TOP_LEFT of the game view.
+    const before = pass()!;
+    assert.equal(filter!("mousePressed", mouse(before.x + 1, before.y + 1, { button: 2 })), true);
+    assert.deepEqual(pass(), { x: hud.x + 5, y: hud.y + 20, scaleX: 1, scaleY: 1 });
+
+    /** Drags the panel from where it is and returns the drop targets drawn meanwhile. */
+    const dragFrom = (x: number, y: number) => {
+        assert.equal(filter!("mousePressed", mouse(x + 1, y + 1)), true);
+        pass();
+        return drawn.slice(0, 8);
+    };
+    const inside = (r: { x: number; y: number; w: number; h: number }, a: typeof area) =>
+        r.x >= a.x && r.y >= a.y && r.x + r.w <= a.x + a.w && r.y + r.h <= a.y + a.h;
+
+    // While dragging, every drop target is inside the gameframe and the top ones hang from the
+    // game view's top edge.
+    let corners = dragFrom(hud.x + 5, hud.y + 20);
+    for (const r of corners) assert.ok(inside(r, area), `drop target ${JSON.stringify(r)} inside the gameframe`);
+    let [, topCenter, topRight] = corners;
+    for (const r of [topCenter, topRight]) {
+        assert.equal(r.y, hud.y + 5, "top drop targets start 5 below the game view's top");
+        assert.ok(inside(r, hud), "and are inside the game view");
+    }
+
+    // Dropped on TOP_CENTER, just below the game view's top edge: it snaps there.
+    windowListeners.get("mouseup")!(mouse(topCenter.x + topCenter.w / 2, hud.y + 10));
+    assert.equal(saved("_preferredPosition"), "TOP_CENTER");
+    const centred = pass()!;
+    assert.deepEqual([centred.x, centred.y], [Math.round(hud.x + hud.w / 2 - PANEL_W / 2), hud.y + 5], "TOP_CENTER of the game view");
+
+    // And on TOP_RIGHT.
+    corners = dragFrom(centred.x, centred.y);
+    [, topCenter, topRight] = corners;
+    windowListeners.get("mouseup")!(mouse(topRight.x + topRight.w - 2, hud.y + 10));
+    assert.equal(saved("_preferredPosition"), "TOP_RIGHT");
+    const right = pass()!;
+    assert.deepEqual(right, { x: hud.x + hud.w - 5 - PANEL_W, y: hud.y + 5, scaleX: 1, scaleY: 1 }, "TOP_RIGHT of the game view");
+
+    assert.equal(filter!("mousePressed", mouse(right.x + 1, right.y + 1, { button: 2 })), true);
+    client.widgetManager.rootInterface = 161;
+}
+
 renderer.stop();
 
 // Boosts/defence share the combat-status anchor below the minimap, independent of DPR.

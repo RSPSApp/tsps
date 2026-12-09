@@ -1229,8 +1229,10 @@ test('The Final Dawn sun room spawns the puzzle-specific Itzla and moves him to 
   assert.deepEqual([generic().getLocation().getX(), generic().getLocation().getY(), generic().getLocation().getZ()], [1311, 9464, 1]);
   h2.quest.setStage(p2, 62);
   h2.login(p2);
-  assert.deepEqual([generic().getLocation().getX(), generic().getLocation().getY(), generic().getLocation().getZ()], [1311, 9497, 1],
-    'stage62 moves the existing generic Itzla to the Metzli chamber');
+  // Logged in inside the chamber at stage 62 the fight resumes, with the fighting Itzla (3128 4083).
+  const fighting = h2.npcs.filter(npc => npc.id === 14277 && npc.getOwner() === p2 && !npc.removed);
+  assert.equal(fighting.length, 1, 'stage62 in the chamber swaps in the fighting Itzla 14277');
+  assert.deepEqual([fighting[0].getLocation().getX(), fighting[0].getLocation().getY(), fighting[0].getLocation().getZ()], [1312, 9493, 1]);
   h2.quest.setStage(p2, 65);
   h2.login(p2);
   assert.deepEqual([generic().getLocation().getX(), generic().getLocation().getY(), generic().getLocation().getZ()], [1311, 9533, 1],
@@ -1597,7 +1599,7 @@ test('The Final Dawn resumes a saved stage62 fight with one captured Metzli acto
   assert.equal(bosses().length, 1, 'one real Metzli actor for a saved stage62 fight');
   assert.deepEqual(
     [bosses()[0].getLocation().getX(), bosses()[0].getLocation().getY(), bosses()[0].getLocation().getZ()],
-    [1312, 9500, 1], 'captured Metzli chamber tile'
+    [1311, 9497, 1], 'captured Metzli chamber tile (3128 4083)'
   );
   h.login(p);
   assert.equal(bosses().length, 1, 'repeat login does not duplicate Metzli');

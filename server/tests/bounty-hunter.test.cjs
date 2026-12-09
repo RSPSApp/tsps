@@ -269,6 +269,7 @@ test("real Bounty Hunter deaths return humans to the lobby and honour Skully's l
   require('../plugins/items/Food.plugin').register(api);
   const keys = require('../plugins/items/LootKeys.plugin');
   keys.register(api);
+  keys.registerDeferred(api); // the death-drop hook, as the loader attaches it after every register
   const ironman = require('../plugins/modes/ironman/Common.Ironman');
   ironman.init(api);
   require('../plugins/modes/ironman/Hardcore.Ironman')(api);

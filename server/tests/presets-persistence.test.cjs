@@ -581,6 +581,7 @@ test("deposit booth slot actions reach Bank.deposit", () => {
     onInterfaceActionButton() {},
     onItemOnObject() {},
     emitCanBank: () => null,
+    emitCustomEvent() {}, // bank:deposit-box-item: no potion storage here
   });
 
   let amount = 1;

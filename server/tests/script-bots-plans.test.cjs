@@ -174,3 +174,21 @@ test('the Living World plans are rows of plain scripts that exist, with variable
   }
   assert.ok(PLANS.find((plan) => plan.id === 'living-world').rows.every((row) => row.script !== 'living_world'));
 });
+
+test("plan-preview: rows with variables filled in, the bots that would log in, what would stop it; nothing starts", () => {
+  setup();
+  control("plan-save", { plan: {
+    id: "pv", name: "Preview",
+    variables: { n: { type: "number", default: 3, min: 0, max: 10 } },
+    rows: [{ script: "roam", count: "$n", params: { radius: 4 } }, { script: "skilling", count: 2, params: {}, location: { x: 5, y: 5, z: 0 } }],
+  } });
+  const ok = control("plan-preview", { id: "pv", location: { x: 1, y: 1, z: 0 }, variables: { n: "5" } });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.bots, 7);
+  assert.deepEqual(ok.rows.map((row) => [row.script, row.count, row.where]), [["roam", 5, { x: 1, y: 1, z: 0 }], ["skilling", 2, { x: 5, y: 5, z: 0 }]]);
+  assert.equal(spawned.length, 0, "previewing logs nobody in");
+  assert.equal(control("plan-preview", { id: "pv" }).problems.length, 1, "a row with no place to log in");
+  control("plan-deploy", { id: "pv", location: { x: 1, y: 1, z: 0 } });
+  assert.match(control("plan-preview", { id: "pv", location: { x: 1, y: 1, z: 0 } }).problems[0], /already deployed/);
+  assert.throws(() => control("plan-preview", { id: "pv", variables: { n: 99 } }), /must be 0-10/);
+});

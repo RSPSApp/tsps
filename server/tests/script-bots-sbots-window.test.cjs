@@ -100,6 +100,7 @@ function fakeControl() {
       case "release": bots[0].takeover = null; return bots[0];
       case "remove": return {};
       case "removeall": return { removed: ["sb1"] };
+      case "plan-preview": return { rows: plans[0].rows.map((r) => ({ ...r, where: args.location })), bots: 4, players: 0, problems: [] };
       case "plan-deploy": plans[0].deployed = { bots: ["a", "b"] }; return { bots: ["a", "b"], problems: [] };
       case "plan-stop": plans[0].deployed = null; return { removed: ["a", "b"] };
       case "plan-save": plans.push({ ...args.plan, source: "saved", deployed: null }); return args.plan;
@@ -204,6 +205,8 @@ test("Plans tab: deploy and stop a plan, save the bots as a plan", () => {
   ui.open(player, L.TAB.PLANS);
   ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
   assert.equal(text(player, K.FIELD_LABEL[0]), "4 skilling");
+  assert.match(text(player, K.SUBTITLE), /Deploy logs in 4 bots/);
+  assert.ok(!calls.some(([action]) => action === "plan-deploy"), "previewing starts nothing");
   ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.PLANS][0][0]) });
   assert.ok(plans[0].deployed);
   assert.ok(shown(player, K.BUTTON_LABEL[L.TAB.PLANS][0][1]));

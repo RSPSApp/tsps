@@ -303,6 +303,7 @@ behind the `script-bots:control` custom event:
 | `play`, `unplay`, `playing` | a script on any online player (you too), stop it, what runs now | | `::sbots` (Me, Scripts) |
 | `plans` | the deployment plans, each with what it has deployed | `list_bot_plans` | `::sbot plans`, `::sbots` |
 | `plan-save`, `plan-delete` | add, replace or delete a plan | `bot_plan` | `::sbots` |
+| `plan-preview` | what a deploy would do (rows, bots, where, problems), starting nothing | `bot_plan` (op preview) | `::sbots` Plans tab |
 | `plan-deploy`, `plan-stop` | deploy a plan (rows without a location where you stand), stop it | `bot_plan` | `::sbot plan deploy <id>`, `::sbots` |
 
 The same actions drive the **ScriptBots window** (`::sbots`, or `::sbot` with nothing after it;

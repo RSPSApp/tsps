@@ -36,6 +36,9 @@ A script is one file, `plugins/scriptbots/scripts/<Name>.plugin.js`, built with
 list and an example are in [docs/player-sdk.md](../player-sdk.md#a-script-is-a-plugin).
 `register` only attaches (`sdk:collect-scripts`). Copy a small existing one
 (`GatherScript.plugin.js`, `MinigameScripts.plugin.js`) instead of starting empty.
+Give it a `group` (`skilling`, `combat`, `quests`, `minigames`, `world`; no group lists it under
+Tools): `::sbots` Scripts sorts by it, and the first params with their defaults become its
+"Usually set" line, so put the ones people change first.
 
 There is no MCP tool that writes a script file: a new or changed script is an edit to the repo,
 and the server must be restarted (`yarn start`) to load it. Everything before that, you can do
@@ -58,6 +61,7 @@ Use your own worktree's agent MCP ([testing.md](testing.md)); never another work
 | Run a script on one player | `run_script { player, script, params }` | replaces that player's running execution; `then: "hold"` stands still afterwards |
 | Run a script on several online players | `run_script_on_players { players, script, params }` | bots get it as their script, others run it through the SDK |
 | Deploy new bots | `deploy_bots { script, params, count, location, setup? }` | logs bots in running the script |
+| Check a deploy first | `bot_plan { op: "preview", id, location?, variables? }` | the rows with variables filled in, bots per row and where, and what would stop it; starts nothing |
 | Deploy a whole set | `bot_plan { op: "deploy", id, location?, variables? }` | `list_bot_plans` shows plans, rows and variables |
 | Stop | `stop_execution { player }` (a run), `remove_bot { player }` (log a bot out), `bot_plan { op: "stop", id }` (the plan's bots, and scripts it ran on players) | |
 | Watch | `execution_status { player }`, `list_bots { filter? }`, vision tools | status, last result, errors, log lines |
@@ -84,7 +88,7 @@ row's `count` or a param value can use as `"$name"`:
     "tree": { "type": "choice", "label": "Tree", "default": "Oak", "choices": ["Tree", "Oak", "Willow"] } } }
 ```
 
-Set them in `::sbots` (Plans tab) or pass `variables` to `bot_plan` deploy; a count of 0 skips
+Set them in `::sbots` (Plans tab, which also lists what a deployment would log in, and where, as you change them) or pass `variables` to `bot_plan` deploy; a count of 0 skips
 the row. The Living World is a script (`living_world`, a director that picks each account's next
 job) plus plans over it; it has no commands of its own.
 

@@ -175,12 +175,26 @@ function makeHandlers(ctx) {
         key: plan.id, label: plan.name,
         detail: plan.deployed ? "deployed" : `${plan.rows.reduce((sum, entry) => sum + (entry.count ?? 0), 0)} bots`, plan,
       })),
-      inspect(state, row) {
+      inspect(state, row, player) {
         if (!row) return { title: "No plan selected", subtitle: "Save bots makes one from the game", fields: [] };
         const draft = draftOf(state, { id: `plan:${row.plan.id}` });
         const variables = Object.entries(row.plan.variables ?? {}).map(([key, spec]) => ({ kind: "param", key, spec, label: spec.label ?? key, value: draft.params[key] ?? spec.default }));
-        const fields = [...variables, ...row.plan.rows.map((entry) => ({ kind: "info", label: `${entry.count} ${entry.script}`, value: entry.location ? `${entry.location.x} ${entry.location.y}` : "here" }))];
-        const subtitle = row.plan.deployed ? `Deployed: ${row.plan.deployed.bots.length} bots` : row.plan.description || `From ${row.plan.source}`;
+        // What a deployment would log in, with the variables as set here: nothing starts until Deploy.
+        let preview;
+        try {
+          preview = control("plan-preview", { id: row.plan.id, location: here(player), variables: draft.params });
+        } catch (error) {
+          preview = { rows: [], bots: 0, players: 0, problems: [error.message] };
+        }
+        const rows = preview.rows.map((entry) => ({
+          kind: "info", label: `${entry.count} ${entry.script}`,
+          value: entry.players ? entry.players.join(", ") : entry.where ? `${entry.where.x} ${entry.where.y}` : "here",
+        }));
+        const fields = [...variables, ...rows];
+        const total = preview.players ? `${preview.bots} bots + ${preview.players} players` : `${preview.bots} bots`;
+        const subtitle = row.plan.deployed ? `Deployed: ${row.plan.deployed.bots.length} bots`
+          : preview.problems.length ? `Would not deploy: ${preview.problems[0]}`
+            : `Deploy logs in ${total}${row.plan.description ? `. ${row.plan.description}` : ""}`;
         return { title: row.plan.name, subtitle, fields };
       },
       buttons: (state, row) => (row ? [row.plan.deployed ? 1 : 0, 0, 0] : [null, null, 0]),

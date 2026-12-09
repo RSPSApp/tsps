@@ -234,7 +234,8 @@ test("living_world: a director script that logs accounts in, plays their jobs an
 
   const name = accounts[0].name;
   const pick = script.next({ username: name, isBot: true, previous: null, nowMs: Date.now() });
-  assert.ok(["skilling", "roam", "pvp_fighter"].includes(pick.script), pick.script);
+  const LIVE = ["skilling", "roam", "pvp_fighter", "train_combat", "make", "quest", "slayer", "boss", "pest_control", "castle_wars", "soul_wars", "last_man_standing"];
+  assert.ok(LIVE.includes(pick.script), pick.script);
   assert.ok(pick.forMs >= 60_000 && pick.forMs <= 30 * 60_000);
   assert.ok(pick.label);
   const profile = roster.find((entry) => entry.name === name);

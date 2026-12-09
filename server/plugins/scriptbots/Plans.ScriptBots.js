@@ -305,6 +305,38 @@ function deploy(id, { location, deploy: deployBots, play, source = "plan", rows:
   return { plan: plan.id, name: plan.name, bots: record.bots, players: record.players, variables: values, problems };
 }
 
+/**
+ * What deploying a plan would do, without doing it: the rows with their variables filled in, how
+ * many bots log in where, and what would stop it (no location, a count out of range, an unknown
+ * script, already deployed). Nothing is spawned and nothing is saved.
+ */
+function preview(id, { location, variables = {}, rows: given = null, scripts = null } = {}) {
+  const base = get(id);
+  const values = resolveVariables(base, variables);
+  const chosen = given ? { ...base, rows: normalize({ id, variables: base.variables, rows: given }).rows } : base;
+  const problems = [];
+  if (state.deployed.has(base.id)) problems.push(`${base.name} is already deployed; stop it first`);
+  const rows = chosen.rows.map((raw, index) => {
+    const row = substitute(raw, values);
+    const at = row.location ?? location ?? null;
+    const out = { script: row.script, params: row.params ?? {}, where: at, prefix: row.prefix ?? "Bot", setup: row.setup ?? null };
+    if (scripts && !scripts.has(row.script)) problems.push(`row ${index + 1}: no script '${row.script}'`);
+    if (row.players) {
+      out.players = [...row.players];
+      out.count = row.players.length;
+      out.where = null;
+      return out;
+    }
+    out.count = row.count;
+    if (!Number.isInteger(row.count) || row.count < 0 || row.count > MAX_COUNT) problems.push(`row ${index + 1}: count must be 0-${MAX_COUNT}`);
+    else if (row.count > 0 && !at) problems.push(`row ${index + 1} has no location: deploy the plan from a place`);
+    return out;
+  });
+  const login = rows.reduce((sum, row) => sum + (row.players ? 0 : Number.isInteger(row.count) ? row.count : 0), 0);
+  const players = rows.reduce((sum, row) => sum + (row.players ? row.players.length : 0), 0);
+  return { plan: base.id, name: base.name, variables: values, rows, bots: login, players, problems, ok: problems.length === 0 };
+}
+
 /** Stops a deployed plan: its bots log out (`removeBot(name)`). */
 function stop(id, { removeBot, unplay }) {
   const key = String(id ?? "").toLowerCase();
@@ -346,4 +378,4 @@ function reset() {
   state.loaded = false;
 }
 
-module.exports = { coerceVariables, resolveVariables, substitute, DEFAULTS, MAX_ROWS, list, get, save, remove, deploy, stop, forget, registerPluginPlan, normalize, reset, _state: state };
+module.exports = { coerceVariables, resolveVariables, substitute, DEFAULTS, MAX_ROWS, list, get, save, remove, deploy, preview, stop, forget, registerPluginPlan, normalize, reset, _state: state };

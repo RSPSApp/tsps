@@ -199,6 +199,9 @@ const actions = {
     deploy: (args) => deploy(args),
     play: (args) => play(args),
   }),
+  "plan-preview": ({ id, location, rows, variables }) => Plans.preview(id, {
+    location, rows, variables: Plans.coerceVariables(Plans.get(id), variables ?? {}), scripts: known().scripts,
+  }),
   "play-many": playMany,
   "plan-stop": (args) => stopPlan(args),
 };

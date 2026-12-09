@@ -41,5 +41,7 @@ test('a bronze smelt: bank, furnace, menu, bank again until the bank is out', as
   assert.equal(await script.run(ctx), 'stop');
   assert.ok(calls.some((c) => c[0] === 'use' && c[2] === String(/furnace/i)));
   assert.ok(calls.some((c) => c[0] === 'menu' && /bronze/.test(c[1])));
-  assert.deepEqual(calls.find((c) => c[0] === 'walk'), ['walk', 3275, 3186]);
+  // The script walks to one of the method's sites, picked at random.
+  const walk = calls.find((c) => c[0] === 'walk');
+  assert.ok(Methods.METHODS.get('smelt-bronze').sites.some((site) => site.at[0] === walk[1] && site.at[1] === walk[2]), String(walk));
 });

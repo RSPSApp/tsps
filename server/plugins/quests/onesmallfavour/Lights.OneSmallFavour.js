@@ -27,6 +27,7 @@ module.exports = function attachLights(api, osf) {
     [10, { move: [2537, 2970, 700, 2, 2] }],
   ];
   const SWITCH_PAUSE_TICKS = 10;
+  const PLACE_ANIMATION = 832; // human_pickuptable, with the placing box (t4554)
   const OGRE_LINE = "I know one Ogre who'll be very pleased about that!";
 
   const lightAt = (location) => location && LIGHTS.find((light) => light.x === location.x && light.y === location.y);
@@ -95,6 +96,7 @@ module.exports = function attachLights(api, osf) {
       return true;
     }
     state.setBit(player, BIT.FIXED + light.index);
+    player.performAnimation(new api.core.Animation(PLACE_ANIMATION));
     const count = fixedCount(player);
     osf.boxes(player, [
       { text: `You place the ${light.gem} in the landing light. It seems to look right.`, items: [itemId] },

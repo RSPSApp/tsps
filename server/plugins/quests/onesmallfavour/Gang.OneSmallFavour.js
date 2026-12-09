@@ -27,6 +27,20 @@ module.exports = function attachGang(api, osf) {
     }
   }
 
+  /** t2807: the nearest gang member laughs overhead as Hammerspike sends the player to Sanfew. */
+  function gangLaugh(player, hammerspike) {
+    const centre = hammerspike?.getLocation?.() ?? player.getLocation();
+    let nearest = null;
+    let best = CALL_RANGE + 1;
+    for (const npc of World.getNpcs()) {
+      if (!npc || !NPC.GANG.has(npc.getId?.()) || npc.getHitpoints?.() <= 0 || !near(npc, centre, CALL_RANGE)) continue;
+      const at = npc.getLocation();
+      const distance = Math.max(Math.abs(at.getX() - centre.getX()), Math.abs(at.getY() - centre.getY()));
+      if (distance < best) { nearest = npc; best = distance; }
+    }
+    nearest?.forceChat("Ha ha ha ha! Good one boss, I can't believe he fell for that!");
+  }
+
   function onAction(event) {
     if (event.stepId !== "arZXz9") return;
     const { player } = event;
@@ -47,5 +61,5 @@ module.exports = function attachGang(api, osf) {
 
   api.onNpcDeath(onNpcDeath);
   osf.chain("onAction", onAction);
-  Object.assign(osf, { callGang });
+  Object.assign(osf, { callGang, gangLaugh });
 };

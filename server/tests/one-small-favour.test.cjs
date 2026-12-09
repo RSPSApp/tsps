@@ -223,3 +223,20 @@ test("every condition and action of the page is answered here or played where it
   for (const steps of [...Object.values(record.variants), ...Object.values(record.branches ?? {})]) walk(steps);
   assert.deepEqual(unanswered, []);
 });
+
+test("each line animation names one line of its speaker's", () => {
+  const lines = [];
+  const walk = (steps) => {
+    for (const step of steps ?? []) {
+      if (step?.player) lines.push(step.player);
+      else if (step?.type === "line" && typeof step.text === "string") lines.push(step.text);
+      for (const option of step?.options ?? []) walk(option.steps);
+      walk(step?.steps);
+    }
+  };
+  for (const steps of [...Object.values(record.variants), ...Object.values(record.branches ?? {})]) walk(steps);
+  for (const [, line] of osf.LINE_ANIMATIONS) {
+    const hits = lines.filter((text) => text === line || (line.length >= 20 && text.startsWith(line)));
+    assert.equal(hits.length, 1, line);
+  }
+});

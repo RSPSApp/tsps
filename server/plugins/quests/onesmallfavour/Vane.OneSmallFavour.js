@@ -20,6 +20,16 @@ module.exports = function attachVane(api, osf) {
 
   const B = "heading-back-to-complete-the-favours-farsight-weather-vane-";
   const SMITHING_ANIMATION = 898; // human_smithing (t6086)
+  const HAMMER_ANIMATION = 1755; // human_hammer_hit, with brassclash2 (1976) delayed 15; the box a tick later (t5915, t6157)
+  const HAMMER_SOUND = 1976;
+  const VANE_ANIMATION = 1733; // the vane's loc animation as it is fixed, with fix_weathervane (1725) (t6168)
+  const VANE_SOUND = 1725;
+  const VANE_LOC = { id: 5811, x: 2702, y: 3476, z: 3, type: 10, face: 0 };
+  function hammer(player, then) {
+    player.performAnimation(new Animation(HAMMER_ANIMATION));
+    player.getPacketSender().sendSound(HAMMER_SOUND, 255, 15);
+    osf.later(player, 1, then);
+  }
   const PARTS = [
     { name: "pillar", broken: ITEM.BROKEN_PILLAR, fixed: ITEM.PILLAR, bar: ITEM.STEEL_BAR, barName: "a steel bar", bit: BIT.VANE_PILLAR },
     { name: "directionals", broken: ITEM.BROKEN_DIRECTIONALS, fixed: ITEM.DIRECTIONALS, bar: ITEM.IRON_BAR, barName: "an iron bar", bit: BIT.VANE_DIRECTIONALS },
@@ -85,6 +95,11 @@ module.exports = function attachVane(api, osf) {
       // Shown after the third part's box: 185 and the fixed vane land as that box is continued (t6168).
       state.advance(player, STAGE.VANE_PARTS, STAGE.VANE_FIXED);
       state.setBit(player, BIT.VANE_FIXED);
+      const location = new Location(VANE_LOC.x, VANE_LOC.y, VANE_LOC.z);
+      player.getPacketSender().sendObjectAnimation({
+        getId: () => VANE_LOC.id, getLocation: () => location, getType: () => VANE_LOC.type, getFace: () => VANE_LOC.face,
+      }, new Animation(VANE_ANIMATION));
+      player.getPacketSender().sendSound(VANE_SOUND, 255, 0);
     }
   }
 
@@ -94,7 +109,7 @@ module.exports = function attachVane(api, osf) {
     if (itemId === ITEM.HAMMER && isVane(event)) {
       if (stage !== STAGE.VANE_SEARCHED) return false;
       event.handled = true;
-      play(player, `${B}using-a-hammer-to-loosen-its-parts`);
+      hammer(player, () => play(player, `${B}using-a-hammer-to-loosen-its-parts`));
       return true;
     }
     const broken = PARTS.find((part) => part.broken === itemId);
@@ -124,7 +139,7 @@ module.exports = function attachVane(api, osf) {
       take(player, part.fixed, 1);
       state.setBit(player, part.bit);
       osf.pendingPart.set(player, part.name);
-      play(player, `${B}repairing-the-weather-vane`);
+      hammer(player, () => play(player, `${B}repairing-the-weather-vane`));
       return true;
     }
     return false;

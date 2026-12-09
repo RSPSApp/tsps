@@ -572,6 +572,22 @@ module.exports = function attachDialogue(api, osf) {
       if (stage === from) osf.onStageLine?.(event, to);
       return;
     }
+    for (const [npcs, line, who, animation, when] of LINE_ANIMATIONS) {
+      // Short lines match whole ("Great!" is also how three other lines start); long ones by their opening.
+      if (!(text === line || (line.length >= 20 && text.startsWith(line))) || !is(npcs, npcId)) continue;
+      const actor = who === "player" ? player : event.npc;
+      const perform = () => actor?.performAnimation?.(new api.core.Animation(animation));
+      if (when === "continue") then(perform);
+      else {
+        const before = event.before;
+        event.before = () => { before?.(); perform(); };
+      }
+    }
+    if (is(NPC.HAMMERSPIKE, npcId) && text.startsWith(GANG_LAUGH_CUE)) {
+      // t2806-2807: a gang member laughs overhead the tick after Hammerspike's line shows.
+      const before = event.before;
+      event.before = () => { before?.(); osf.later(player, 1, () => osf.gangLaugh?.(player, event.npc)); };
+    }
     for (const [npcs, line, itemId, when] of LINE_GIFTS) {
       if (text.startsWith(line) && is(npcs, npcId) && when(stage) && !has(player, itemId)) {
         then(() => add(player, itemId));
@@ -588,6 +604,25 @@ module.exports = function attachDialogue(api, osf) {
   // ==========================================================================
   // Messages and actions
   // ==========================================================================
+
+  /**
+   * Body animations live plays with a line: `show` as the line appears, `continue` as the player continues past it
+   * (the box after it). Tindel's quarrel (t4118-4136, anger1-4 on whoever speaks), the Apothecary picking up the salts
+   * and stumbling (t2154, t2157), Farsight compiling the report (t6205).
+   */
+  const LINE_ANIMATIONS = [
+    [NPC.TINDEL, "I'm not paying you 100 coins for that stinky mattress.", "player", 1743, "show"],
+    [NPC.TINDEL, "Okay, then I won't.", "player", 1744, "show"],
+    [NPC.TINDEL, "Good!", "npc", 1744, "show"],
+    [NPC.TINDEL, "Great!", "player", 1745, "show"],
+    [NPC.TINDEL, "Get out!", "npc", 1745, "show"],
+    [NPC.TINDEL, "GLADLY!", "player", 1746, "show"],
+    [NPC.TINDEL, "Grrrr!", "npc", 1746, "show"],
+    [NPC.APOTHECARY, "Yep, here they are....", "npc", 827, "continue"],
+    [NPC.APOTHECARY, "Oh blimey...I've dropped the pot and smashed it!", "npc", 846, "show"],
+    [NPC.FARSIGHT, "Oh, thanks so much...you can't believe how helpful it is", "npc", 909, "continue"],
+  ];
+  const GANG_LAUGH_CUE = "Good...I mean great! Come back when Sanfew has";
 
   const pendingGem = new WeakMap();
   const item = (id) => ({ items: [id] });
@@ -815,5 +850,5 @@ module.exports = function attachDialogue(api, osf) {
   api.onNpcInteraction("Rantz", { "Talk-to": talkRantz });
   api.onItemOnNpc(axeOnBob);
 
-  Object.assign(osf, { variantFor, pendingPart, handOver, swapCages, MESSAGES, CHOICE_STAGES, LINE_STAGES, LINE_GIFTS });
+  Object.assign(osf, { variantFor, pendingPart, handOver, swapCages, MESSAGES, CHOICE_STAGES, LINE_STAGES, LINE_GIFTS, LINE_ANIMATIONS });
 };

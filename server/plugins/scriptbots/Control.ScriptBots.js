@@ -186,7 +186,11 @@ const actions = {
     return { removed };
   },
   services: () => Services.list(),
-  service: ({ id, op, params, words }) => Services.run({ id, op, params, words }),
+  service: ({ id, op, params, words }) => {
+    const result = Services.run({ id, op, params, words });
+    if (["start", "on", "stop", "off"].includes(String(op ?? "").toLowerCase())) Plans.releaseService(String(id).toLowerCase());
+    return result;
+  },
   play: (args) => play(args),
   unplay: ({ username }) => unplay(username),
   playing: ({ username }) => playing(username),
@@ -385,7 +389,7 @@ function command({ player, parts = [] }) {
 function serviceCommand(player, id, words) {
   const op = (words[0] ?? "status").toLowerCase();
   if (["on", "off", "start", "stop", "status", "params", "set"].includes(op)) {
-    const result = Services.run({ id, op, params: words.slice(1) });
+    const result = actions.service({ id, op, params: words.slice(1) });
     say(player, `${result.name} ${result.running ? "on" : "off"}${result.summary ? `: ${result.summary}` : ""}`);
     if (op === "params" || op === "set" || ((op === "on" || op === "start") && words.length > 1)) say(player, paramLine(result));
     return;

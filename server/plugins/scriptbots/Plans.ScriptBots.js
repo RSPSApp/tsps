@@ -17,8 +17,9 @@
 // services it turned on, unless another deployed plan still has that service among its rows (it
 // then passes to that plan, which turns it off when it stops). A service that was already on when
 // the plan was deployed is left as it is, its parameters too: the plan neither changes it nor
-// turns it off. Everyone reaches plans through `script-bots:control`: plans, plan-save,
-// plan-delete, plan-deploy, plan-stop. The "ScriptBots:population" world config can name plans to
+// turns it off. A service an admin turns on or off by hand afterwards leaves the plan's care.
+// Everyone reaches plans through `script-bots:control`: plans, plan-save, plan-delete,
+// plan-deploy, plan-stop. The "ScriptBots:population" world config can name plans to
 // deploy at startup.
 
 const fs = require("node:fs");
@@ -194,13 +195,13 @@ function deploy(id, { location, deploy: deployBots, startService, serviceRunning
   for (const [index, row] of plan.rows.entries()) {
     try {
       if (row.service) {
-        record.uses.push(row.service);
         if (serviceRunning(row.service)) {
           notes.push(`${row.service} was already on: left as it is`);
-          continue;
+        } else {
+          startService(row.service, row.params);
+          addOnce(record.services, row.service);
         }
-        startService(row.service, row.params);
-        record.services.push(row.service);
+        addOnce(record.uses, row.service); // only once the row worked: a failed row holds nothing
         continue;
       }
       const at = row.location ?? location;
@@ -235,7 +236,7 @@ function stop(id, { removeBot, stopService }) {
   for (const service of record.services) {
     const heir = [...state.deployed.values()].find((other) => other.uses.includes(service));
     if (heir) {
-      heir.services.push(service); // still in use: the other plan turns it off when it stops
+      addOnce(heir.services, service); // still in use: the other plan turns it off when it stops
       kept.push(service);
       continue;
     }
@@ -249,11 +250,23 @@ function stop(id, { removeBot, stopService }) {
   return { plan: key, removed, services: stopped, kept };
 }
 
+/**
+ * An admin turned a service on or off by hand: it is theirs now, and no plan turns it off when the
+ * plan stops (a plan that names it still counts it among the services it uses).
+ */
+function releaseService(id) {
+  for (const record of state.deployed.values()) record.services = record.services.filter((service) => service !== id);
+}
+
 /** A bot logged out some other way: it is no longer part of its plan. */
 function forget(name) {
   const lower = String(name).toLowerCase();
   for (const record of state.deployed.values()) record.bots = record.bots.filter((bot) => bot.toLowerCase() !== lower);
 }
+
+const addOnce = (list, value) => {
+  if (!list.includes(value)) list.push(value);
+};
 
 function reset() {
   state.saved.clear();
@@ -263,4 +276,4 @@ function reset() {
   state.loaded = false;
 }
 
-module.exports = { DEFAULTS, MAX_ROWS, list, get, save, remove, deploy, stop, forget, registerPluginPlan, normalize, reset, _state: state };
+module.exports = { DEFAULTS, MAX_ROWS, list, get, save, remove, deploy, stop, forget, releaseService, registerPluginPlan, normalize, reset, _state: state };

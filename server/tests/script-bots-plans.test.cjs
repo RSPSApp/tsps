@@ -122,6 +122,21 @@ test("plan-stop turns off only services the plan turned on and no other deployed
   assert.equal(crowd.running, false, "the last plan using it turns it off");
 });
 
+test("a service row that fails holds nothing; a service named twice is listed once; a hand-turned service leaves the plan", () => {
+  Services.register({ id: "broken", name: "Broken", start() { throw new Error("cannot start"); }, stop() {}, status: () => ({ running: false }) });
+  control("plan-save", { plan: { id: "f", rows: [{ service: "broken" }] } });
+  const failed = control("plan-deploy", { id: "f" });
+  assert.match(failed.problems[0], /cannot start/);
+  assert.equal(control("plans").find((entry) => entry.id === "f").deployed, null, "nothing started, nothing deployed");
+  assert.match(control("plan-deploy", { id: "f" }).problems[0], /cannot start/, "it can be tried again");
+
+  control("plan-save", { plan: { id: "twice", rows: [{ service: "crowd" }, { service: "crowd", params: { size: 3 } }] } });
+  assert.deepEqual(control("plan-deploy", { id: "twice" }).services, ["crowd"]);
+  control("service", { id: "crowd", op: "start", params: { size: 9 } }); // restarted by hand: the admin's now
+  assert.deepEqual(control("plan-stop", { id: "twice" }).services, []);
+  assert.equal(crowd.running, true);
+});
+
 test("plans are checked: unknown scripts and services, row counts, a row without a place", () => {
   assert.throws(() => control("plan-save", { plan: { id: "x", rows: [{ script: "nope", count: 1 }] } }), /no script 'nope'/);
   assert.throws(() => control("plan-save", { plan: { id: "x", rows: [{ service: "nope" }] } }), /no service 'nope'/);

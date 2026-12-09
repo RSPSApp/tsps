@@ -207,7 +207,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "bot_plan",
-    "Deploy, stop, save or delete a ScriptBots deployment plan. deploy: rows without a location log in at `location`. stop: logs the plan's bots out and turns its services off. save: `plan` is { id, name, description?, rows: [{ script, count, params?, location?: { x, y, z } } | { service, params? }] } with 1-12 rows; it adds or replaces the plan.",
+    "Deploy, stop, save or delete a ScriptBots deployment plan. deploy: rows without a location log in at `location`. stop: logs the plan's bots out and turns off the services it turned on that no other deployed plan uses (a service already on at deploy, or turned on or off by hand since, is left alone). save: `plan` is { id, name, description?, rows: [{ script, count, params?, location?: { x, y, z } } | { service, params? }] } with 1-12 rows; it adds or replaces the plan.",
     {
       op: z.enum(["deploy", "stop", "save", "delete"]),
       id: z.string().optional().describe("The plan id (deploy, stop, delete)"),

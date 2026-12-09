@@ -279,6 +279,10 @@ const trainCombat = {
     trips: { type: "number", label: "Kills before it stops (0 = forever)", default: 0, min: 0 },
   },
   progress: () => true,
+  // A script played inside another shares its state: each run starts its own count.
+  onStart({ state }) {
+    for (const key of ["kills", "idleSince", "restUntil", "chatSerial", "skip", "avoid", "dressed"]) delete state[key];
+  },
   tasks,
 };
 

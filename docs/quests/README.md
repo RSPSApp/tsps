@@ -160,7 +160,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Temple of the Eye](temple-of-the-eye/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
 | [The Ascent of Arceuus](the-ascent-of-arceuus/README.md) | ✅ passed |  | agent |  | 1 |
 | [The Blood Moon Rises](the-blood-moon-rises/README.md) | untested |  |  |  |  |
-| [The Corsair Curse](the-corsair-curse/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  | 1 |
+| [The Corsair Curse](the-corsair-curse/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 3 |
 | The Curse of Arrav | untested |  |  |  |  |
 | [The Depths of Despair](the-depths-of-despair/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
 | [The Dig Site](the-dig-site/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-sonnet-5-5 | 3 |

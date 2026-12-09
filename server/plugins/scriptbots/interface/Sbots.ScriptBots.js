@@ -529,7 +529,7 @@ function makeHandlers(ctx) {
         }
         {
           const result = control("plan-deploy", { id: row.key, location: here(player), source: "sbots" });
-          return `${row.label}: ${result.bots.length} bots${result.services.length ? `, ${result.services.join(", ")} on` : ""}${result.problems.length ? `; ${result.problems[0]}` : ""}`;
+          return `${row.label}: ${result.bots.length} bots${result.services.length ? `, ${result.services.join(", ")} on` : ""}${result.notes?.length ? `; ${result.notes[0]}` : ""}${result.problems.length ? `; ${result.problems[0]}` : ""}`;
         }
       case TAB.SERVICES: {
         if (!row) return "Select a service first";

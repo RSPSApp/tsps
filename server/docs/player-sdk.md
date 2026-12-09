@@ -338,8 +338,10 @@ rows, each `{ script, count, params, location?, setup?, prefix? }` (bots on a sc
 location they log in where the plan is deployed) or `{ service, params }`. They come from defaults
 (`living-world`, `varrock-oaks`, `wilderness-pvp`), from plugins (the `script-bots:plan` event,
 `{ plan }`), and from `data/saves/script-bots-plans.json`, which plan-save and plan-delete write
-(deleting a default or plugin plan hides it). A deployed plan remembers its bots and services;
-plan-stop logs those out and turns those off. `ScriptBots:population` can name plans and services
+(deleting a default or plugin plan hides it). A deployed plan remembers its bots and the services it turned
+on; plan-stop logs those bots out and turns those services off, except one another deployed plan
+also names (that plan then turns it off when it stops). A service already on when a plan is
+deployed is left as it is, parameters included, and the plan never turns it off. `ScriptBots:population` can name plans and services
 to start at startup: `["living-world", {"service":"living","params":{"population":500}}]`.
 
 A bot's turn, each game tick (`Host.ScriptBots.js`): its walking (a pending move, a ditch crossed

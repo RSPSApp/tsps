@@ -14,7 +14,10 @@
 // it also lists the default and plugin plans an admin deleted).
 //
 // Deploying a plan remembers what it started: plan-stop logs those bots out and turns off the
-// services it turned on. Everyone reaches plans through `script-bots:control`: plans, plan-save,
+// services it turned on, unless another deployed plan still has that service among its rows (it
+// then passes to that plan, which turns it off when it stops). A service that was already on when
+// the plan was deployed is left as it is, its parameters too: the plan neither changes it nor
+// turns it off. Everyone reaches plans through `script-bots:control`: plans, plan-save,
 // plan-delete, plan-deploy, plan-stop. The "ScriptBots:population" world config can name plans to
 // deploy at startup.
 
@@ -178,17 +181,24 @@ function registerPluginPlan(given) {
 }
 
 /**
- * Deploys a plan through `deploy(args)` and `startService(id, params)`. Rows without a location
- * use `location`. Bots and services a row could not start are reported, not fatal.
+ * Deploys a plan through `deploy(args)`, `startService(id, params)` and `serviceRunning(id)`.
+ * Rows without a location use `location`. Bots and services a row could not start are reported,
+ * not fatal. `services` are the ones this plan turned on; `uses` every service it names.
  */
-function deploy(id, { location, deploy: deployBots, startService, source = "plan" }) {
+function deploy(id, { location, deploy: deployBots, startService, serviceRunning = () => false, source = "plan" }) {
   const plan = get(id);
   if (state.deployed.has(plan.id)) fail(`Plan ${plan.name} is already deployed; stop it first`);
-  const record = { bots: [], services: [], at: location ?? null };
+  const record = { bots: [], services: [], uses: [], at: location ?? null };
   const problems = [];
+  const notes = [];
   for (const [index, row] of plan.rows.entries()) {
     try {
       if (row.service) {
+        record.uses.push(row.service);
+        if (serviceRunning(row.service)) {
+          notes.push(`${row.service} was already on: left as it is`);
+          continue;
+        }
         startService(row.service, row.params);
         record.services.push(row.service);
         continue;
@@ -201,8 +211,8 @@ function deploy(id, { location, deploy: deployBots, startService, source = "plan
       problems.push(`row ${index + 1}: ${error.message}`);
     }
   }
-  if (record.bots.length || record.services.length) state.deployed.set(plan.id, record);
-  return { plan: plan.id, name: plan.name, bots: record.bots, services: record.services, problems };
+  if (record.bots.length || record.uses.length) state.deployed.set(plan.id, record);
+  return { plan: plan.id, name: plan.name, bots: record.bots, services: record.services, notes, problems };
 }
 
 /** Stops a deployed plan: its bots log out (`removeBot(name)`), its services go off. */
@@ -220,14 +230,23 @@ function stop(id, { removeBot, stopService }) {
       // logged out already
     }
   }
+  const stopped = [];
+  const kept = [];
   for (const service of record.services) {
+    const heir = [...state.deployed.values()].find((other) => other.uses.includes(service));
+    if (heir) {
+      heir.services.push(service); // still in use: the other plan turns it off when it stops
+      kept.push(service);
+      continue;
+    }
     try {
       stopService(service);
+      stopped.push(service);
     } catch {
       // gone already
     }
   }
-  return { plan: key, removed, services: record.services };
+  return { plan: key, removed, services: stopped, kept };
 }
 
 /** A bot logged out some other way: it is no longer part of its plan. */

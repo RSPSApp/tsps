@@ -25,7 +25,7 @@
 //   plan-save   plan                               add or replace a plan
 //   plan-delete id                                 delete a plan (stops it first)
 //   plan-deploy id, location?                      deploy a plan; rows without a location use this one
-//   plan-stop   id                                 log a plan's bots out and turn its services off
+//   plan-stop   id                                 log a plan's bots out; turn off the services it turned on that no other plan uses
 //
 // A takeover: a run started on a bot from outside its script (the MCP's execute_code and
 // run_script, a mind's code) holds the script while it runs and resumes it when the run ends,
@@ -200,6 +200,7 @@ const actions = {
     location, source,
     deploy: (args) => deploy(args),
     startService: (service, params) => Services.run({ id: service, op: "start", params }),
+    serviceRunning: (service) => Services.run({ id: service, op: "status" }).running === true,
   }),
   "plan-stop": (args) => stopPlan(args),
 };

@@ -97,6 +97,31 @@ test("save, deploy where the admin stands, stop: bots log out and services go of
   assert.equal(control("plans").find((entry) => entry.id === "market").deployed, null);
 });
 
+test("plan-stop turns off only services the plan turned on and no other deployed plan uses", () => {
+  // A service already on is left as it is: not reconfigured, not turned off by the plan.
+  control("service", { id: "crowd", op: "start", params: { size: 7 } });
+  control("plan-save", { plan: { id: "p1", rows: [{ service: "crowd", params: { size: 40 } }, { script: "skilling", count: 1, location: { x: 1, y: 1, z: 0 } }] } });
+  const first = control("plan-deploy", { id: "p1" });
+  assert.deepEqual(first.services, []);
+  assert.match(first.notes[0], /already on/);
+  assert.equal(crowd.values.size, 7, "a running service keeps its parameters");
+  control("plan-stop", { id: "p1" });
+  assert.equal(crowd.running, true, "the plan did not turn it on, so it stays on");
+  control("service", { id: "crowd", op: "stop" });
+
+  // Two plans share a service: stopping the one that started it hands it to the other.
+  control("plan-save", { plan: { id: "a", rows: [{ service: "crowd", params: { size: 20 } }] } });
+  control("plan-save", { plan: { id: "b", rows: [{ service: "crowd" }] } });
+  assert.deepEqual(control("plan-deploy", { id: "a" }).services, ["crowd"]);
+  assert.deepEqual(control("plan-deploy", { id: "b" }).services, []);
+  const stoppedA = control("plan-stop", { id: "a" });
+  assert.deepEqual(stoppedA.kept, ["crowd"]);
+  assert.equal(crowd.running, true, "plan b still uses it");
+  const stoppedB = control("plan-stop", { id: "b" });
+  assert.deepEqual(stoppedB.services, ["crowd"]);
+  assert.equal(crowd.running, false, "the last plan using it turns it off");
+});
+
 test("plans are checked: unknown scripts and services, row counts, a row without a place", () => {
   assert.throws(() => control("plan-save", { plan: { id: "x", rows: [{ script: "nope", count: 1 }] } }), /no script 'nope'/);
   assert.throws(() => control("plan-save", { plan: { id: "x", rows: [{ service: "nope" }] } }), /no service 'nope'/);

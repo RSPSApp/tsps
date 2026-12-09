@@ -325,3 +325,128 @@ test('passive cooling is sent before a fast dip on an even tick', (t) => {
   run.lava('Dunk-preform');
   assert.deepEqual(run.tick(), { step: 27, temperatures: [499, 526], sequences: [827], sounds: [1019] });
 });
+
+// A prepared tools-repaired checkpoint, followed by real canonical dialogue and
+// registered crate/crucible/widget handlers. Native evidence separately checks
+// physical reach and the actual map's parent/child options; this is not a full quest run.
+test('Sleeping Giants recovers the tutorial commission after taking the crate before the commission talk', async (t) => {
+  const path = require('node:path');
+  await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  PluginManager.loadFromDirectory(path.resolve(__dirname, '../plugins'));
+  const core = PluginManager.getCoreApi();
+  core.ObjectDefinition.init();
+  PluginManager.emitServerStartup({});
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
+  const runtime = require('../plugins/quests/QuestRuntime');
+  const quest = runtime.getRegisteredQuests().find((q) => q.key === 'sleeping_giants');
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setUsername('mould-retry'); p.setIndex(9448); p.setRegistered(true);
+  p.setAttribute('bot-skip-persistence', true);
+  p.setLocation(new core.Location(3369, 11485, 0)); p.needsPlacement = false;
+  p.getSkillManager().setMaxLevels(core.Skill.SMITHING, 99);
+  p.getSkillManager().setCurrentLevels(core.Skill.SMITHING, 99);
+  const npc = core.NPC.create(core.NpcIdentifiers.KOVAC_3, new core.Location(3369, 11486, 0));
+  assert.equal(core.World.getNpcs().add(npc), true);
+  t.after(() => {
+    p.closeInterruptibleInterfaces(); p.setRegistered(false);
+    core.World.getNpcs().remove(npc); core.TaskManager.cancelTasks(p);
+    PluginManager.emitServerShutdown({});
+  });
+  const widget = (child, slot = -1) => PluginManager.emitInterfaceActionClick({ player: p,
+    buttonId: (718 << 16) | child, groupId: 718, childId: child, slot, action: 1, handled: false });
+  const choose = (text) => {
+    const menu = MultiChatboxPrompt.getPending(p);
+    assert.ok(menu, `expected menu for ${text}`);
+    const slot = menu.options.indexOf(text) + 1;
+    assert.ok(slot > 0, `${text} in ${menu.options}`);
+    PluginManager.emitInterfaceActionClick({ player: p, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID,
+      groupId: 219, childId: 1, slot, action: slot, handled: false });
+  };
+  const continueAll = () => {
+    for (let i = 0; i < 100 && (p.getDialogueManager().isActive() || MultiChatboxPrompt.getPending(p)); i++) {
+      if (MultiChatboxPrompt.getPending(p)) choose('Yes.');
+      else p.getDialogueManager().advance();
+    }
+    assert.equal(p.getDialogueManager().isActive(), false);
+  };
+  const talk = () => {
+    assert.equal(PluginManager.emitNpcInteraction({ player: p, npc, npcId: npc.getContentId(p),
+      clickType: 1, action: 'Talk-to', handled: false }), true);
+    continueAll();
+  };
+  const object = (id, child, x, y) => ({ object: new core.GameObject(id, new core.Location(x, y, 0), 10, 0),
+    objectId: id, location: { x, y, z: 0 }, definition: core.ObjectDefinition.forId(child), clickType: 1, handled: false, player: p });
+  quest.setStage(p, 2); // setup only: every later stage is earned through registered handlers
+  talk();
+  assert.equal(quest.getStage(p), 3);
+  assert.equal(Shared.get(p, Shared.VARBIT.COMMISSION_WORD_1), 0, 'between the two ordinary talks');
+  // Skip the separate commission talk. The native crate's tutorial=0 child has Search.
+  assert.equal(PluginManager.emitObjectInteraction(object(44779, 44637, 3370, 11483)), true);
+  continueAll();
+  assert.equal(quest.getStage(p), 4);
+  assert.equal(p.getInventory().getItems().filter((item) => item.getId() > 0).length, 20);
+  assert.equal(Shared.get(p, Shared.VARBIT.COMMISSION_WORD_1), 0, 'crate alone did not award a commission');
+  for (const itemId of [I.BRONZE_BAR, I.IRON_BAR, I.BRONZE_BATTLEAXE, I.IRON_LONGSWORD, I.BRONZE_PLATEBODY, I.IRON_PLATEBODY]) {
+    p.getDialogueManager().reset();
+    const event = { ...object(44776, 44622, 3373, 11488), itemId };
+    PluginManager.emitItemOnObject(event);
+    if (MultiChatboxPrompt.getPending(p)) choose('All');
+    for (let i = 0; i < 5; i++) core.TaskManager.process();
+    continueAll();
+  }
+  assert.equal(quest.getStage(p), 5);
+  assert.deepEqual(Crucible.counts(p), [16, 12, 0, 0, 0, 0]);
+  const before = structuredClone(p.getAttribute(Shared.STATE_ATTRIBUTE));
+  PluginManager.emitNpcInteraction({ player: p, npc, npcId: npc.getContentId(p),
+    clickType: 1, action: 'Talk-to', handled: false });
+  p.closeInterruptibleInterfaces();
+  assert.deepEqual(Kovac.words(p), [0, 0], 'cancelling before the reminder does not award it early');
+  talk(); // canonical mould briefing must supply its own Flat/Broad commission
+  assert.deepEqual(Kovac.words(p), [3, 4]);
+  assert.deepEqual(Crucible.counts(p), [16, 12, 0, 0, 0, 0], 'recovery preserves the earned metal');
+  assert.equal(quest.getStage(p), 5, 'recovery never rewinds progress');
+  assert.equal(Shared.reputation(p), 0, 'no currency grant');
+  assert.equal(PluginManager.emitObjectInteraction(object(44777, 44625, 3370, 11488)), true, JSON.stringify([core.ObjectDefinition.forId(44625).getName(), core.ObjectDefinition.forId(44625).getInteractions()]));
+  for (let tab = 0; tab < 3; tab++) {
+    widget(12, tab * 9); widget(9, 0);
+    assert.equal(Mould.selectionOf(p)[tab], 0, 'first paid mould stays locked');
+    widget(9, 5 * 17);
+  }
+  assert.deepEqual(Mould.selectionOf(p), [6, 6, 6], 'all three cache-backed default pieces work');
+  const after = structuredClone(p.getAttribute(Shared.STATE_ATTRIBUTE));
+  p.getPacketSender().sendInterfaceRemoval();
+  widget(9, 6 * 17);
+  assert.deepEqual(Mould.selectionOf(p), [6, 6, 6], 'a stale closed widget cannot change the selection');
+  talk(); // repeat instructions preserve a valid commission and selected moulds
+  assert.deepEqual(p.getAttribute(Shared.STATE_ATTRIBUTE), after);
+  assert.equal(PluginManager.emitObjectInteraction(object(44777, 44625, 3370, 11488)), true, JSON.stringify([core.ObjectDefinition.forId(44625).getName(), core.ObjectDefinition.forId(44625).getInteractions()]));
+  widget(6);
+  assert.equal(Shared.get(p, Shared.VARBIT.MOULD_STATE), 1);
+  assert.equal(quest.getStage(p), 6, 'real Set button advances the quest, not a synthetic mould-set event');
+  assert.equal(before.vars[Shared.VARBIT.MOULD_STATE] || 0, 0);
+
+  // Guard controls use supplied lifecycle states, separately from the ordinary producer route above.
+  const reminder = (npcId = npc.getContentId(p), page = 'Sleeping Giants') => {
+    const text = 'Look for ones that match Flat and Broad.';
+    const event = { player: p, npc, npcId, definition: core.NpcDefinition.forId(npcId),
+      pages: [{ page }], step: { type: 'line', speaker: 'Kovac', text }, text };
+    PluginManager.emitCustomEvent('npc-dialogue:line', event);
+    event.before?.();
+  };
+  Kovac.clearCommission(p);
+  for (const stage of [6, 9, 12, 13]) {
+    quest.setStage(p, stage); reminder();
+    assert.deepEqual(Kovac.words(p), [0, 0], `no replacement commission during later stage ${stage}`);
+  }
+  quest.setStage(p, 5);
+  reminder(core.NpcIdentifiers.HANS); reminder(npc.getContentId(p), 'Transcript:Kovac');
+  assert.deepEqual(Kovac.words(p), [0, 0], 'wrong actor or source page cannot grant a commission');
+  Kovac.giveCommission(p, [2, 6]);
+  const existing = structuredClone(p.getAttribute(Shared.STATE_ATTRIBUTE));
+  reminder();
+  assert.deepEqual(p.getAttribute(Shared.STATE_ATTRIBUTE), existing, 'a valid existing commission is not replaced');
+});

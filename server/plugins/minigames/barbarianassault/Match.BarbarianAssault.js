@@ -277,7 +277,7 @@ class BarbarianAssaultMatch {
     npc.__baPoison = null;
     npc.__baStunUntil = 0;
     npc.__baLastAttacker = null;
-    npc.canWalkThroughNPCs = () => true;
+    npc.setFlag("movement:walk-through-entities");
     npc.getMovementCoordinator?.().setRadius?.(0);
     if (type === "runner") {
       npc.setFlag?.("combat:no-retaliate");

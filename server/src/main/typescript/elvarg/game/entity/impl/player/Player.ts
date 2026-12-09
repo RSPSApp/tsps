@@ -183,7 +183,8 @@ export class Player extends Mobile {
     /**
      * Whether the player's tile blocks NPC movement. Live (LostCity's PLAYER_OCC): a player who
      * has not moved or teleported since logging in does not block NPCs yet - they walk through -
-     * so a login defers it until the first move. Only NPC movement reads it.
+     * so a login defers it until the first move, and so does an NPC stepping off the tile the
+     * player stands on (World.clearPlayerFlag). Only NPC movement reads it.
      */
     private occupiesTile = true;
 

@@ -244,12 +244,16 @@ export class NPC extends Mobile {
     }
 
     /**
-     * Can this npc walk through other NPCs?
-     * @return
+     * Flag for an NPC outside entity collision (osrs-docs: Entity Collision, "excluded NPCs"): it
+     * holds no NPC flag on the tiles it stands on, so other NPCs walk onto it, lowers none by
+     * leaving, and neither another NPC nor a player stops it, nor the full flag
+     * (docs/entity-collision.md).
      */
-    /** Flag for an NPC that, like a pet, is not stopped by other NPCs or players. */
     public static readonly WALK_THROUGH_ENTITIES_FLAG = "movement:walk-through-entities";
-    /** OSRS's "full" entity collision: players wait instead of stepping onto this NPC (the Agility Pyramid's moving blocks). */
+    /**
+     * OSRS's "full" entity collision: players wait instead of stepping onto this NPC, and it stops
+     * ordinary NPCs even once its NPC flag is lowered (barricades, the Agility Pyramid's blocks).
+     */
     public static readonly BLOCKS_PLAYERS_FLAG = "movement:blocks-players";
     public static readonly BLOCKS_PROJECTILES_FLAG = "combat:blocks-projectiles";
     /**
@@ -263,11 +267,41 @@ export class NPC extends Mobile {
      */
     public static readonly HELD_WHEN_SPOKEN_TO_FLAG = "interaction:held-when-spoken-to";
 
+    /** Outside entity collision by its flag or its definition (npc-combat-defs.json `blockWalk: "none"`). */
+    private isOutsideEntityCollision(): boolean {
+        return this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG) || this.getCurrentDefinition()?.getBlockWalk?.() === "none";
+    }
+
+    /**
+     * Whether this NPC holds the NPC flag on the tiles it stands on, stopping other NPCs there. A
+     * follower holds none, though NPCs and players stop it like any other
+     * (docs/entity-collision.md, "Followers").
+     */
+    public holdsNpcFlag(): boolean {
+        return !this.pet && !this.isOutsideEntityCollision();
+    }
+
+    /** Whether another NPC's NPC flag leaves this one free to step. */
     public canWalkThroughNPCs(): boolean {
-        if (this.pet || this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG)) {
-            return true;
-        }
-        return false;
+        return this.isOutsideEntityCollision();
+    }
+
+    /**
+     * Whether a player standing on a tile leaves this NPC free to step onto it. Ours: never one
+     * that holds the full flag, which would settle on a player and then refuse their steps.
+     */
+    public canWalkThroughPlayers(): boolean {
+        return !this.blocksPlayers() && this.isOutsideEntityCollision();
+    }
+
+    /** OSRS's "full" entity collision, from its flag or its definition (npc-combat-defs.json `blockWalk`). */
+    public blocksPlayers(): boolean {
+        return this.hasFlag(NPC.BLOCKS_PLAYERS_FLAG) || this.getCurrentDefinition()?.getBlockWalk?.() === "all";
+    }
+
+    /** Whether shots and line of sight stop at this NPC: the same NPCs that hold the full flag by definition. */
+    public blocksProjectiles(): boolean {
+        return this.hasFlag(NPC.BLOCKS_PROJECTILES_FLAG) || this.getCurrentDefinition()?.getBlockWalk?.() === "all";
     }
 
     public NPC(id: number, position: Location) {
@@ -830,6 +864,18 @@ export class NPC extends Mobile {
     }
 
     /** Owner-scoped spawns (quest instances) are only visible to their owner. */
+    private additionalObservers: ((player: Player) => boolean) | null = null;
+
+    /** Extra visual observers only; ownership still controls interactions and aggression. */
+    public setAdditionalObservers(predicate: ((player: Player) => boolean) | null): this {
+        this.additionalObservers = predicate;
+        return this;
+    }
+
+    public canBeObservedBy(player: Player): boolean {
+        return !this.ownerOnly || this.owner === player || this.additionalObservers?.(player) === true;
+    }
+
     public isOwnerOnly(): boolean {
         return this.ownerOnly;
     }

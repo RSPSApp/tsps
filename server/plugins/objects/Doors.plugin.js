@@ -1256,6 +1256,38 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // Horror from the Deep's lighthouse doorway (4577), the real one and its copy the quest uses
+    // (capture HorrorFromTheDeep, rev 243, ticks 603-615): the player is put on the near side, then
+    // horror_lighthouse_inactive (4578) stands on the doorway while they step across, with sound 62, and
+    // the doorway is back two ticks later. HorrorFromTheDeep.Quest moves the player and opens it through door:open.
+    ...[[2509, 3636], [2445, 4596]].map(([x, y]) => Object.freeze({
+      closed: [[O.DOORWAY_6, x, y, 0, 3]],
+      opened: [[core.CacheDefinitions.getLocId("horror_lighthouse_inactive"), x, y, 0, 3]],
+      crossY: y,
+      carry: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    })),
+    // The strange wall's two far doors under the lighthouse, in the real basement (y 10003) and the
+    // cave copy the quest uses (y 4627). Capture HorrorFromTheDeep ticks 830-833 and 856-860: the
+    // inactive door stands on the tile south, inviswall on the doorway, strangedoor_open (1626), and
+    // both go back two ticks later with strangedoor_close (1625). HorrorFromTheDeep.Quest checks the
+    // wall and the side first, then opens them through door:open.
+    ...[4627, 10003].flatMap((y) => [
+      [O.STRANGE_WALL_3, 2516, "horror_far_right_door_inactive"],
+      [O.STRANGE_WALL_4, 2513, "horror_far_left_door_inactive"],
+    ].map(([id, x, inactive]) => Object.freeze({
+      closed: [[id, x, y, 0, 3]],
+      opened: [
+        [core.CacheDefinitions.getLocId(inactive), x, y - 1, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, 3],
+      ],
+      crossY: y,
+      carry: true,
+      closeTicks: 2,
+      openSoundId: 1626,
+      closeSoundId: 1625,
+    }))),
     // Sheep Herder's pen gate (plaguesheep_gatel/r): 12 openings in six local recordings, e.g. 1001592
     // tick 22511 and 1001677 tick 6574. The opener steps across, inviswall 38848 goes on both gate
     // tiles and the open leaves on 2595-2596,3362, and the gate is back two ticks later, so nobody
@@ -3012,6 +3044,8 @@ function openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey) {
     OPEN_PASS_THROUGH_GATES.delete(anchorKey);
     if (privateArea?.isDestroyed?.()) return;
     swapLocs(gate.opened, gate.closed, privateArea);
+    // `closeSoundId`: a gate whose closing has its own sound (the strange wall's strangedoor_close).
+    if (gate.closeSoundId != null) core.Sounds.sendSound(player, new core.Sound(gate.closeSoundId, 1, 0, 0));
   };
   core.TaskManager.submit(task);
   return true;

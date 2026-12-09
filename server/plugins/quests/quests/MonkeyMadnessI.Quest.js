@@ -70,6 +70,8 @@
  *  - The start requires The Grand Tree and Tree Gnome Village (the wiki's
  *    requirement list); the quest has no skill requirement, so none is
  *    enforced.
+ *  - The zoo monkey cannot be newly deposited in a bank (Wiki, Monkey, rev 15381016). Legacy banked
+ *    copies may still be withdrawn; this does not migrate or delete saved bank history.
  *  - The wiki's "teleporting loses the monkey" rule is not enforced.
  *  - Daero (npc 2020) is an existing Grand Tree first-floor spawn; this plugin
  *    only re-sends its mm_daero transform varbit, it does not spawn a duplicate.
@@ -1448,6 +1450,19 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
    * player). After the demon is dead the sigil no longer teleports, so the wear
    * goes through. Left-click/first-action wear still arrives via handleItemAction.
    */
+  /** Wiki Monkey (Monkey Madness I), rev15381016: the zoo monkey cannot be banked.
+   * Deposit-only: legacy banked monkeys may still be withdrawn; no saved history is changed.
+   */
+  function refuseMonkeyBanking(event) {
+    if (event.item?.getId?.() !== MONKEY_ITEM) return;
+    event.allow = false;
+    if (event.quiet) return;
+    const items = event.bulk && Number.isInteger(event.slot) ? event.container?.getItems?.() : null;
+    if (items?.slice(0, event.slot).some((item) => item?.getId?.() === MONKEY_ITEM)) return;
+    // Ours: the existing generic unbankable-item refusal, not a recorded Monkey-specific line.
+    event.player.sendMessage("A magical force prevents you from banking this item!");
+  }
+
   function handleCanEquip(event) {
     const { player, item } = event;
     if (item?.getId?.() !== SQUAD_SIGIL_ITEM) return;
@@ -2073,6 +2088,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   api.onItemOnItem(handleItemOnItem);
   api.onItemAction(handleItemAction);
   api.onCanEquip(handleCanEquip);
+  api.onCanBankItem(refuseMonkeyBanking);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcInteraction(handleNpcInteraction);
   api.onNpcRoute(routeMinderTalk);

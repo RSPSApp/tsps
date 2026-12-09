@@ -78,7 +78,7 @@ test("each Resurrect casts human_spellcast_resurrect with its kind's graphic, an
 });
 
 test("a summoned thrall plays its rising animation and graphic", () => {
-  const thrall = recorder({ setOwner() {}, setPet() {}, setUntargetable() {}, setFollowing() {} });
+  const thrall = recorder({ setOwner() {}, setPet() {}, setFlag() {}, setUntargetable() {}, setFollowing() {} });
   const attributes = new Map();
   const player = {
     getAttribute: (key) => attributes.get(key) ?? null,

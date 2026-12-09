@@ -14,6 +14,11 @@ export type Rect = { x: number; y: number; w: number; h: number };
 /** Where the HUD sits this frame. */
 export type HudFrame = {
     canvas: { w: number; h: number };
+    /**
+     * The client area overlays stay in and their origins are taken from: the canvas, or on the
+     * fixed layout its 765x503 gameframe (RuneLite's whole canvas there), not the pillarboxes.
+     */
+    area: Rect;
     /** The HUD container (the game view). */
     hud: Rect;
     /** The chat container; its top drops to the chat bar when the chat area is hidden. */
@@ -62,12 +67,12 @@ const CORNERS: CornerDef[] = [
     {
         position: OverlayPosition.TOP_CENTER,
         mode: ALIGNMENT_CENTER_HORIZONTAL | EXPAND_DOWN,
-        point: ({ hud, scaleY }) => [hud.x + hud.w / 2, BORDER * scaleY],
+        point: ({ area, hud, scaleY }) => [hud.x + hud.w / 2, area.y + BORDER * scaleY],
     },
     {
         position: OverlayPosition.TOP_RIGHT,
         mode: ALIGNMENT_RIGHT | EXPAND_DOWN,
-        point: ({ hud, scaleX, scaleY }) => [hud.x + hud.w - BORDER * scaleX, BORDER * scaleY],
+        point: ({ area, hud, scaleX, scaleY }) => [hud.x + hud.w - BORDER * scaleX, area.y + BORDER * scaleY],
     },
     {
         position: OverlayPosition.BOTTOM_LEFT,
@@ -87,13 +92,13 @@ const CORNERS: CornerDef[] = [
     {
         position: OverlayPosition.CANVAS_TOP_RIGHT,
         mode: ALIGNMENT_RIGHT | EXPAND_DOWN,
-        point: ({ canvas }) => [canvas.w, 0],
+        point: ({ area }) => [area.x + area.w, area.y],
     },
     {
         position: OverlayPosition.BELOW_MINIMAP,
         mode: ALIGNMENT_RIGHT | EXPAND_DOWN,
         point: ({ combatStatus, hud, scaleX, scaleY }) =>
-            [combatStatus?.right ?? hud.x + hud.w - BORDER * scaleX, combatStatus?.top ?? (BORDER + MOUSEOVERTEXT_OFFSET) * scaleY],
+            [combatStatus?.right ?? hud.x + hud.w - BORDER * scaleX, combatStatus?.top ?? hud.y + (BORDER + MOUSEOVERTEXT_OFFSET) * scaleY],
     },
 ];
 
@@ -185,26 +190,26 @@ export function correctedPosition(position: OverlayPosition, resized: boolean): 
     return position;
 }
 
-/** RuneLite's rough heuristic: the side of the canvas the overlay is nearest keeps its distance. */
-export function computeOrigins(bounds: Rect, canvas: { w: number; h: number }): { originX: OriginX; originY: OriginY } {
-    const midX = bounds.x + bounds.w / 2;
-    const midY = bounds.y + bounds.h / 2;
-    const originX = midX > canvas.w * 0.55 ? OriginX.RIGHT : midX >= canvas.w * 0.45 ? OriginX.CENTER : OriginX.LEFT;
-    const originY = midY > canvas.h * 0.55 ? OriginY.BOTTOM : midY > canvas.h * 0.45 ? OriginY.CENTER : OriginY.TOP;
+/** RuneLite's rough heuristic: the side of the client area the overlay is nearest keeps its distance. */
+export function computeOrigins(bounds: Rect, area: Rect): { originX: OriginX; originY: OriginY } {
+    const midX = bounds.x + bounds.w / 2 - area.x;
+    const midY = bounds.y + bounds.h / 2 - area.y;
+    const originX = midX > area.w * 0.55 ? OriginX.RIGHT : midX >= area.w * 0.45 ? OriginX.CENTER : OriginX.LEFT;
+    const originY = midY > area.h * 0.55 ? OriginY.BOTTOM : midY > area.h * 0.45 ? OriginY.CENTER : OriginY.TOP;
     return { originX, originY };
 }
 
-function originPoint(originX: OriginX, originY: OriginY, canvas: { w: number; h: number }): [number, number] {
-    const ox = originX === OriginX.RIGHT ? canvas.w : originX === OriginX.CENTER ? canvas.w / 2 : 0;
-    const oy = originY === OriginY.BOTTOM ? canvas.h : originY === OriginY.CENTER ? canvas.h / 2 : 0;
-    return [ox, oy];
+function originPoint(originX: OriginX, originY: OriginY, area: Rect): [number, number] {
+    const ox = originX === OriginX.RIGHT ? area.w : originX === OriginX.CENTER ? area.w / 2 : 0;
+    const oy = originY === OriginY.BOTTOM ? area.h : originY === OriginY.CENTER ? area.h / 2 : 0;
+    return [area.x + ox, area.y + oy];
 }
 
 /** A device position as layout units from its origin. */
 export function toOrigin(
     x: number, y: number, originX: OriginX, originY: OriginY, frame: HudFrame,
 ): { x: number; y: number } {
-    const [ox, oy] = originPoint(originX, originY, frame.canvas);
+    const [ox, oy] = originPoint(originX, originY, frame.area);
     return { x: Math.round((x - ox) / frame.scaleX), y: Math.round((y - oy) / frame.scaleY) };
 }
 
@@ -212,15 +217,15 @@ export function toOrigin(
 export function fromOrigin(
     location: { x: number; y: number }, originX: OriginX, originY: OriginY, frame: HudFrame,
 ): [number, number] {
-    const [ox, oy] = originPoint(originX, originY, frame.canvas);
+    const [ox, oy] = originPoint(originX, originY, frame.area);
     return [ox + location.x * frame.scaleX, oy + location.y * frame.scaleY];
 }
 
-/** Keeps an overlay on the canvas. */
-export function clampToCanvas(x: number, y: number, w: number, h: number, canvas: { w: number; h: number }): [number, number] {
+/** Keeps an overlay in the client area. */
+export function clampToArea(x: number, y: number, w: number, h: number, area: Rect): [number, number] {
     return [
-        Math.min(Math.max(x, 0), Math.max(0, canvas.w - w)),
-        Math.min(Math.max(y, 0), Math.max(0, canvas.h - h)),
+        Math.min(Math.max(x, area.x), Math.max(area.x, area.x + area.w - w)),
+        Math.min(Math.max(y, area.y), Math.max(area.y, area.y + area.h - h)),
     ];
 }
 

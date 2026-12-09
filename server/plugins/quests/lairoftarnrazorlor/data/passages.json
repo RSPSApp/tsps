@@ -1,0 +1,861 @@
+{
+  "_source": "Every LOTR_RUINS_DOOR_nA/B placement in the revision 239 cache. A Passageway leads one tile past its partner, along the line between them; captured is the destination a capture recorded (all 19 match the rule; LocTeleports plays those, this module the rest).",
+  "passages": [
+    {
+      "id": 20489,
+      "name": "lotr_ruins_door_5a",
+      "at": [
+        3163,
+        4564,
+        0
+      ],
+      "to": [
+        3163,
+        4560,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 20490,
+      "name": "lotr_ruins_door_5b",
+      "at": [
+        3163,
+        4561,
+        0
+      ],
+      "to": [
+        3163,
+        4565,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 20491,
+      "name": "lotr_ruins_door_6a",
+      "at": [
+        3160,
+        4559,
+        0
+      ],
+      "to": [
+        3155,
+        4559,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 20492,
+      "name": "lotr_ruins_door_6b",
+      "at": [
+        3156,
+        4559,
+        0
+      ],
+      "to": [
+        3161,
+        4559,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 20497,
+      "name": "lotr_ruins_door_9a",
+      "at": [
+        3141,
+        4561,
+        2
+      ],
+      "to": [
+        3141,
+        4565,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 20498,
+      "name": "lotr_ruins_door_9b",
+      "at": [
+        3141,
+        4564,
+        1
+      ],
+      "to": [
+        3141,
+        4560,
+        2
+      ],
+      "captured": [
+        3141,
+        4560,
+        2
+      ]
+    },
+    {
+      "id": 20499,
+      "name": "lotr_ruins_door_10a",
+      "at": [
+        3144,
+        4567,
+        1
+      ],
+      "to": [
+        3144,
+        4571,
+        2
+      ],
+      "captured": null
+    },
+    {
+      "id": 20500,
+      "name": "lotr_ruins_door_10b",
+      "at": [
+        3144,
+        4570,
+        2
+      ],
+      "to": [
+        3144,
+        4566,
+        1
+      ],
+      "captured": [
+        3144,
+        4566,
+        1
+      ]
+    },
+    {
+      "id": 20501,
+      "name": "lotr_ruins_door_11a",
+      "at": [
+        3144,
+        4578,
+        2
+      ],
+      "to": [
+        3144,
+        4582,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 20502,
+      "name": "lotr_ruins_door_11b",
+      "at": [
+        3144,
+        4581,
+        1
+      ],
+      "to": [
+        3144,
+        4577,
+        2
+      ],
+      "captured": [
+        3144,
+        4577,
+        2
+      ]
+    },
+    {
+      "id": 20503,
+      "name": "lotr_ruins_door_12a",
+      "at": [
+        3147,
+        4583,
+        1
+      ],
+      "to": [
+        3151,
+        4583,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 20504,
+      "name": "lotr_ruins_door_12b",
+      "at": [
+        3150,
+        4583,
+        0
+      ],
+      "to": [
+        3146,
+        4583,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 20505,
+      "name": "lotr_ruins_door_13a",
+      "at": [
+        3162,
+        4577,
+        0
+      ],
+      "to": [
+        3166,
+        4577,
+        0
+      ],
+      "captured": [
+        3166,
+        4577,
+        0
+      ]
+    },
+    {
+      "id": 20506,
+      "name": "lotr_ruins_door_13b",
+      "at": [
+        3165,
+        4577,
+        0
+      ],
+      "to": [
+        3161,
+        4577,
+        0
+      ],
+      "captured": [
+        3161,
+        4577,
+        0
+      ]
+    },
+    {
+      "id": 20509,
+      "name": "lotr_ruins_door_15a",
+      "at": [
+        3184,
+        4567,
+        1
+      ],
+      "to": [
+        3184,
+        4571,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 20510,
+      "name": "lotr_ruins_door_15b",
+      "at": [
+        3184,
+        4570,
+        0
+      ],
+      "to": [
+        3184,
+        4566,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 20511,
+      "name": "lotr_ruins_door_16a",
+      "at": [
+        3184,
+        4580,
+        0
+      ],
+      "to": [
+        3184,
+        4585,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 20512,
+      "name": "lotr_ruins_door_16b",
+      "at": [
+        3184,
+        4584,
+        1
+      ],
+      "to": [
+        3184,
+        4579,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 20513,
+      "name": "lotr_ruins_door_17a",
+      "at": [
+        3174,
+        4577,
+        1
+      ],
+      "to": [
+        3170,
+        4577,
+        0
+      ],
+      "captured": [
+        3170,
+        4577,
+        0
+      ]
+    },
+    {
+      "id": 20514,
+      "name": "lotr_ruins_door_17b",
+      "at": [
+        3171,
+        4577,
+        0
+      ],
+      "to": [
+        3175,
+        4577,
+        1
+      ],
+      "captured": [
+        3175,
+        4577,
+        1
+      ]
+    },
+    {
+      "id": 20515,
+      "name": "lotr_ruins_door_18a",
+      "at": [
+        3178,
+        4561,
+        0
+      ],
+      "to": [
+        3174,
+        4561,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 20516,
+      "name": "lotr_ruins_door_18b",
+      "at": [
+        3175,
+        4561,
+        1
+      ],
+      "to": [
+        3179,
+        4561,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 20517,
+      "name": "lotr_ruins_door_19a",
+      "at": [
+        3195,
+        4571,
+        0
+      ],
+      "to": [
+        3195,
+        4575,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 20518,
+      "name": "lotr_ruins_door_19b",
+      "at": [
+        3195,
+        4574,
+        1
+      ],
+      "to": [
+        3195,
+        4570,
+        0
+      ],
+      "captured": [
+        3195,
+        4570,
+        0
+      ]
+    },
+    {
+      "id": 20519,
+      "name": "lotr_ruins_door_20a",
+      "at": [
+        3193,
+        4577,
+        1
+      ],
+      "to": [
+        3189,
+        4577,
+        2
+      ],
+      "captured": null
+    },
+    {
+      "id": 20520,
+      "name": "lotr_ruins_door_20b",
+      "at": [
+        3190,
+        4577,
+        2
+      ],
+      "to": [
+        3194,
+        4577,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 20521,
+      "name": "lotr_ruins_door_21a",
+      "at": [
+        3186,
+        4579,
+        2
+      ],
+      "to": [
+        3186,
+        4585,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 20522,
+      "name": "lotr_ruins_door_21b",
+      "at": [
+        3186,
+        4584,
+        1
+      ],
+      "to": [
+        3186,
+        4578,
+        2
+      ],
+      "captured": null
+    },
+    {
+      "id": 20523,
+      "name": "lotr_ruins_door_22a",
+      "at": [
+        3168,
+        4580,
+        0
+      ],
+      "to": [
+        3168,
+        4586,
+        0
+      ],
+      "captured": [
+        3168,
+        4586,
+        0
+      ]
+    },
+    {
+      "id": 20524,
+      "name": "lotr_ruins_door_22b",
+      "at": [
+        3168,
+        4585,
+        0
+      ],
+      "to": [
+        3168,
+        4579,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 20525,
+      "name": "lotr_ruins_door_23a",
+      "at": [
+        3165,
+        4589,
+        0
+      ],
+      "to": [
+        3161,
+        4589,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 20526,
+      "name": "lotr_ruins_door_23b",
+      "at": [
+        3162,
+        4589,
+        1
+      ],
+      "to": [
+        3166,
+        4589,
+        0
+      ],
+      "captured": [
+        3166,
+        4589,
+        0
+      ]
+    },
+    {
+      "id": 20527,
+      "name": "lotr_ruins_door_24a",
+      "at": [
+        3145,
+        4590,
+        1
+      ],
+      "to": [
+        3145,
+        4594,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 20528,
+      "name": "lotr_ruins_door_24b",
+      "at": [
+        3145,
+        4593,
+        0
+      ],
+      "to": [
+        3145,
+        4589,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 20529,
+      "name": "lotr_ruins_door_25a",
+      "at": [
+        3150,
+        4598,
+        0
+      ],
+      "to": [
+        3160,
+        4598,
+        0
+      ],
+      "captured": [
+        3160,
+        4598,
+        0
+      ]
+    },
+    {
+      "id": 20530,
+      "name": "lotr_ruins_door_25b",
+      "at": [
+        3159,
+        4598,
+        0
+      ],
+      "to": [
+        3149,
+        4598,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 20531,
+      "name": "lotr_ruins_door_26a",
+      "at": [
+        3168,
+        4596,
+        0
+      ],
+      "to": [
+        3168,
+        4592,
+        0
+      ],
+      "captured": [
+        3168,
+        4592,
+        0
+      ]
+    },
+    {
+      "id": 20532,
+      "name": "lotr_ruins_door_26b",
+      "at": [
+        3168,
+        4593,
+        0
+      ],
+      "to": [
+        3168,
+        4597,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 20533,
+      "name": "lotr_ruins_door_27a",
+      "at": [
+        3154,
+        4597,
+        1
+      ],
+      "to": [
+        3151,
+        4597,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 20534,
+      "name": "lotr_ruins_door_27b",
+      "at": [
+        3152,
+        4597,
+        1
+      ],
+      "to": [
+        3155,
+        4597,
+        1
+      ],
+      "captured": [
+        3155,
+        4597,
+        1
+      ]
+    },
+    {
+      "id": 20535,
+      "name": "lotr_ruins_door_28a",
+      "at": [
+        3176,
+        4598,
+        1
+      ],
+      "to": [
+        3179,
+        4598,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 20536,
+      "name": "lotr_ruins_door_28b",
+      "at": [
+        3178,
+        4598,
+        1
+      ],
+      "to": [
+        3175,
+        4598,
+        1
+      ],
+      "captured": [
+        3175,
+        4598,
+        1
+      ]
+    },
+    {
+      "id": 16132,
+      "name": "lotr_ruins_door_up_no_water",
+      "at": [
+        3147,
+        4548,
+        0
+      ],
+      "to": [
+        3143,
+        4548,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 17098,
+      "name": "lotr_ruins_stairs_lvl1",
+      "at": [
+        3144,
+        4548,
+        1
+      ],
+      "to": [
+        3148,
+        4548,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 16132,
+      "name": "lotr_ruins_door_up_no_water",
+      "at": [
+        3158,
+        4553,
+        0
+      ],
+      "to": [
+        3158,
+        4557,
+        1
+      ],
+      "captured": [
+        3158,
+        4557,
+        1
+      ]
+    },
+    {
+      "id": 17098,
+      "name": "lotr_ruins_stairs_lvl1",
+      "at": [
+        3158,
+        4556,
+        1
+      ],
+      "to": [
+        3158,
+        4552,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 16132,
+      "name": "lotr_ruins_door_up_no_water",
+      "at": [
+        3168,
+        4569,
+        0
+      ],
+      "to": [
+        3172,
+        4569,
+        1
+      ],
+      "captured": [
+        3172,
+        4569,
+        1
+      ]
+    },
+    {
+      "id": 17098,
+      "name": "lotr_ruins_stairs_lvl1",
+      "at": [
+        3171,
+        4569,
+        1
+      ],
+      "to": [
+        3167,
+        4569,
+        0
+      ],
+      "captured": [
+        3167,
+        4569,
+        0
+      ]
+    },
+    {
+      "id": 16132,
+      "name": "lotr_ruins_door_up_no_water",
+      "at": [
+        3184,
+        4553,
+        0
+      ],
+      "to": [
+        3184,
+        4557,
+        1
+      ],
+      "captured": null
+    },
+    {
+      "id": 17098,
+      "name": "lotr_ruins_stairs_lvl1",
+      "at": [
+        3184,
+        4556,
+        1
+      ],
+      "to": [
+        3184,
+        4552,
+        0
+      ],
+      "captured": null
+    },
+    {
+      "id": 16132,
+      "name": "lotr_ruins_door_up_no_water",
+      "at": [
+        3190,
+        4598,
+        0
+      ],
+      "to": [
+        3194,
+        4598,
+        1
+      ],
+      "captured": [
+        3194,
+        4598,
+        1
+      ]
+    },
+    {
+      "id": 17098,
+      "name": "lotr_ruins_stairs_lvl1",
+      "at": [
+        3193,
+        4598,
+        1
+      ],
+      "to": [
+        3189,
+        4598,
+        0
+      ],
+      "captured": [
+        3189,
+        4598,
+        0
+      ]
+    }
+  ]
+}

@@ -310,6 +310,11 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     hideoutSequence.set(player, next < HIDEOUT_SEQUENCE.length ? next : 0);
   }
 
+  /** The travel log reads the same per-player prefix as destination resolution, without changing it. */
+  function answerHideoutCode(request) {
+    request.code = HIDEOUT_SEQUENCE[hideoutSequence.get(request.player) ?? 0];
+  }
+
   function ft1Complete(player) {
     const request = { player, key: "fairytale_i_growing_pains", complete: null };
     api.emitCustomEvent("quest:is-complete", request);
@@ -1228,6 +1233,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onCustomEvent("fairy-rings:access", answerFairyRingAccess);
   api.onCustomEvent("fairy-rings:destination", resolveFairyRingDestination);
+  api.onCustomEvent("fairy-rings:hideout-code", answerHideoutCode);
   api.onCustomEvent("fairy-rings:travelled", recordFairyRingTravel);
   api.onCustomEvent("fairy-rings:invalid", recordFairyRingTravel);
   api.onObjectInteraction("Healing certificate", { Take: handleTakeCertificate });

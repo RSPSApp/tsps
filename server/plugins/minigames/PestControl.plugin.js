@@ -20,10 +20,7 @@ const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
 const { NpcIdentifiers } = require("../../src/main/typescript/elvarg/util/NpcIdentifiers");
 const { ObjectIdentifiers } = require("../../src/main/typescript/elvarg/util/ObjectIdentifiers");
-const { createBotPlayer } = require("../bots/behaviours/spawn/PlayerFactory.PlayerBots");
-const { buildRoamingPvpMetadata } = require("../bots/behaviours/pvp/PvpAssignment.PlayerBots");
-const { applyGeneratedPvpLoadout } = require("../bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots");
-const { ATTR_SKIP_PERSISTENCE } = require("../bots/runtime/PersistenceConstants.PlayerBots");
+const Minigames = require("./common/ScriptBots.Minigames");
 const Bots = require("./pestcontrol/Bots.PestControl");
 const Rewards = require("./pestcontrol/Rewards.PestControl");
 const VoidSeal = require("./pestcontrol/VoidSeal.PestControl");
@@ -434,8 +431,9 @@ function gateGroupKey(location) {
   return null;
 }
 
+/** A bot leaves by logging out: Pest Control's bots are ScriptBots bots (the pest_control script). */
 function logoutBot(player) {
-  player.setAttribute(ATTR_SKIP_PERSISTENCE, true);
+  if (pluginApi && Minigames.removeBot(pluginApi, player.getUsername())) return;
   player.getForcedLogoutTimer().start(0);
   player.requestLogout();
 }
@@ -570,11 +568,9 @@ class PestControlMatch {
     return [KNIGHT_LOCATION.getX(), KNIGHT_LOCATION.getY()];
   }
 
-  /** Every bot thinks once a tick, from the match's own tick: the world strides idle bots. */
-  processBots() {
-    if (this.bots.size === 0) return;
-    const nowMs = Date.now();
-    for (const bot of this.bots.values()) bot.tick(nowMs);
+  /** A bot's turn, asked by its pest_control script: its clicks, or null for none of this match's. */
+  botTurn(player, nowMs) {
+    return this.bots.get(player)?.turn(nowMs) ?? null;
   }
 
   spawnNpc(id, location) {
@@ -724,7 +720,6 @@ class PestControlMatch {
         if (state.activity === 0) state.rewardEligible = false;
       }
     }
-    this.processBots();
   }
 
   dropNextShield() {
@@ -1164,33 +1159,24 @@ function createPestControl(api) {
   const outpostArea = new PestControlOutpostArea();
   AreaManager.areas.push(...[...stateByBoat.values()].map((state) => state.area), outpostArea);
 
-  function spawnLanderBot(state, checkAdmission = false) {
-    const username = `PCBot${++botSerial}`;
-    const bot = createBotPlayer(username, state.boat.waitingLocation, {
-      api,
-      activity: "pest-control",
-      loadPersistence: false,
-      saveRandomizedAppearance: false,
+  /**
+   * A ScriptBots bot on the pest_control script, kitted for the boat's combat level (its kit goes
+   * on at its first turn, so it always meets the lander's level).
+   */
+  function spawnLanderBot(state) {
+    const bot = Minigames.deployBotPlayer(api, {
+      script: "pest_control", at: state.boat.waitingLocation, params: { lander: state.boat.key },
+      name: `PCBot${++botSerial}`, source: "pest-control",
     });
-    if (!bot) return;
-    bot.setPlayerBot(true);
-    bot.setRunning(true);
-    bot.setAttribute(ATTR_SKIP_PERSISTENCE, true);
+    if (!bot) return null;
     bot.setAttribute(ATTR_WAITING_BOAT, state.boat.key);
-    applyGeneratedPvpLoadout(
-      bot,
-      { pvp: buildRoamingPvpMetadata({ excludeF2p: true }) },
-      { api }
-    );
-    if (checkAdmission && (bot.getSkillManager().getCombatLevel() < state.boat.level || bot.getAttribute?.(CURRENT_PET_ATTRIBUTE))) {
-      const queue = World.getAddPlayerQueue();
-      const index = queue.indexOf(bot);
-      if (index >= 0) queue.splice(index, 1);
-      return null;
-    }
-    api.emitPlayerLogin({ player: bot, username });
     return bot;
   }
+
+  Minigames.onBotTurn(api, "pest-control", (player, ask) => {
+    const match = player.getAttribute?.("pest-control:match");
+    return match instanceof PestControlMatch ? match.botTurn(player, ask.nowMs ?? Date.now()) : null;
+  });
 
   api.onCustomEvent("bots:deploy-pest-control-plan", request => {
     request.result = deployLanderBots(World, stateByBoat.get("novice"), request.count, spawnLanderBot, request.track);

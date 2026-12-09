@@ -27,6 +27,13 @@ function dropSupplies(player) {
 
 const TIERS = ["novice", "intermediate", "veteran"];
 
+// Pest Control's landers: the kit tier and combat levels that board each (its minimum and up).
+const LANDERS = {
+  novice: { tier: "novice", band: { min: 40, max: 80 } },
+  intermediate: { tier: "intermediate", band: { min: 70, max: 100 } },
+  veteran: { tier: "veteran", band: { min: 100, max: 126 } },
+};
+
 // Bounty Hunter's combat bands (the levels the crater matches) and the tier each builds from.
 const BH_BANDS = { "32-80": "novice", "81-100": "intermediate", "101-110": "veteran", "111-120": "veteran", "121-126": "veteran" };
 
@@ -83,6 +90,22 @@ const scripts = [
       gearUp(event);
       dropSupplies(event.player);
     },
+  }),
+  defineMinigameScript({
+    id: "pest_control",
+    name: "Pest Control",
+    description:
+      "Plays Pest Control from its lander: in a game it defends the Void Knight, takes its squad's portal " +
+      "(spinners first) through its gate, or repairs the walls, as the game assigns. Kitted for its lander's level.",
+    game: "pest-control",
+    params: {
+      lander: { type: "choice", label: "Lander", choices: Object.keys(LANDERS), default: "novice" },
+    },
+    prepare({ state, params }) {
+      const lander = LANDERS[params.lander] ?? LANDERS.novice;
+      assignTierKit(state, { tier: lander.tier, band: lander.band, excludeF2p: true });
+    },
+    enter: gearUp,
   }),
 ];
 

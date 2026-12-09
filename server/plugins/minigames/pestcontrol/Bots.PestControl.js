@@ -25,7 +25,6 @@
 
 const { ActionNode, BotController, SelectorNode } = require("../../../src/main/typescript/elvarg/game/bot/BehaviorTree");
 const { Boundary } = require("../../../src/main/typescript/elvarg/game/model/Boundary");
-const { PathFinder } = require("../../../src/main/typescript/elvarg/game/model/movement/path/PathFinder");
 const { CombatFactory, CanAttackResponse } = require("../../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
 const { CombatType } = require("../../../src/main/typescript/elvarg/game/content/combat/CombatType");
 const { ItemIdentifiers } = require("../../../src/main/typescript/elvarg/util/ItemIdentifiers");
@@ -302,6 +301,17 @@ function trackProgress(state, location, destinationKey, nowMs, moving) {
   return false;
 }
 
+// --- The bot's clicks --------------------------------------------------------------------
+
+/**
+ * Where a bot's clicks go (a test swaps it): each is an order for its pest_control script, which
+ * makes it as a player's client would (walk, click a gate or barricade, Attack). A turn's orders
+ * are collected by `turn`.
+ */
+const engine = {
+  order: (bot, order) => bot.orders.push(order),
+};
+
 // --- The bot -----------------------------------------------------------------------------
 
 class PestControlBot {
@@ -321,12 +331,22 @@ class PestControlBot {
       lastMovedAt: 0,
       gateToClose: null,
     };
+    this.orders = [];
     const [x, y] = match.knightLocation();
     this.controller = new BotController(player, x, y, 0, this.tree(assignment.role));
   }
 
   tick(nowMs) {
     return this.controller.tick(nowMs);
+  }
+
+  /** Its script's turn: what to click now (a list of orders; none to wait). */
+  turn(nowMs) {
+    this.orders = [];
+    this.tick(nowMs);
+    const orders = this.orders;
+    this.orders = [];
+    return orders;
   }
 
   tree(role) {
@@ -379,7 +399,7 @@ class PestControlBot {
       return "stuck";
     }
     if (!moving && ctx.nowMs >= state.nextWalkAt) {
-      PathFinder.calculateWalkRoute(player, x, y);
+      engine.order(this, { do: "walk", x, y, retryMs: WALK_RETRY_MS });
       state.nextWalkAt = ctx.nowMs + WALK_RETRY_MS;
     }
     return "running";
@@ -391,16 +411,7 @@ class PestControlBot {
     state.nextClickAt = ctx.nowMs + OBJECT_CLICK_COOLDOWN_MS;
     const object = structure.object;
     const at = object.getLocation();
-    const from = player.getLocation();
-    this.api.emitObjectInteraction({
-      player,
-      object,
-      objectId: object.getId(),
-      clickType,
-      location: { x: at.getX(), y: at.getY(), z: at.getZ() },
-      sourceLocation: { x: from.getX(), y: from.getY(), z: from.getZ() },
-      handled: false,
-    });
+    engine.order(this, { do: "object", id: object.getId(), x: at.getX(), y: at.getY(), z: at.getZ(), option: clickType });
   }
 
   nearestGatePart(parts) {
@@ -486,16 +497,20 @@ class PestControlBot {
     if (combat.getTarget?.() === target) return "running";
     const permission = CombatFactory.canAttackPermission(player, target, false, CombatFactory.getMethod(player));
     if (permission !== CanAttackResponse.CAN_ATTACK) return "failure";
-    combat.attack(target);
+    engine.order(this, { do: "attack", target });
     return "running";
   }
 
-  /** Drop a match target that no longer qualifies, so the bot can walk on. */
+  /** Drop a match target that no longer qualifies, so the bot can walk on (a click on its own tile). */
   disengage() {
-    const combat = this.player.getCombat();
-    const current = combat.getTarget?.();
-    if (current && (current.__pcType || this.match.portalByNpc.has(current))) combat.reset();
+    const current = this.player.getCombat().getTarget?.();
+    if (current && (current.__pcType || this.match.portalByNpc.has(current))) this.halt();
     return "failure";
+  }
+
+  halt() {
+    const here = this.player.getLocation();
+    engine.order(this, { do: "walk", x: here.getX(), y: here.getY(), retryMs: 0, halt: true });
   }
 
   fight(ctx, portal, engageRange) {
@@ -555,7 +570,6 @@ class PestControlBot {
     if (!structure) return "failure";
     const at = structure.baseLocation;
     if (chebyshev(location, at.getX(), at.getY()) <= 1) {
-      if (player.getCombat().getTarget?.()) player.getCombat().reset();
       this.clickStructure(ctx, structure, optionIndex(structure.object, "repair", REPAIR_OPTION));
       return "running";
     }
@@ -590,6 +604,7 @@ module.exports = {
   chooseDefenceTarget,
   equipRepairer,
   createBot,
+  engine,
   _test: {
     FORT_BOUNDS,
     GATES,

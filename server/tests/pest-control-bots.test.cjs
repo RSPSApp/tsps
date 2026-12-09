@@ -21,6 +21,7 @@ const { decodePluginMessagePayload } = require("../dist/net/protocol/ClientProto
 const plugin = require("../plugins/minigames/PestControl.plugin");
 const Rewards = require("../plugins/minigames/pestcontrol/Rewards.PestControl");
 const Bots = require("../plugins/minigames/pestcontrol/Bots.PestControl");
+const { PathFinder } = require("../dist/game/model/movement/path/PathFinder");
 
 const { ROLES, assignRoles, equipRepairer } = Bots;
 const {
@@ -93,11 +94,32 @@ const api = {
   },
 };
 
+// The bots' clicks, made as the game's handlers would take them (live, the pest_control script sends them).
+function click(bot, order) {
+  const { player } = bot;
+  if (order.do === "walk" && order.halt) player.getCombat().reset();
+  else if (order.do === "walk") PathFinder.calculateWalkRoute(player, order.x, order.y);
+  else if (order.do === "attack") player.getCombat().attack(order.target);
+  else if (order.do === "object") {
+    const structure = [...bot.match.structures.values()].find((part) => {
+      const at = part.object.getLocation();
+      return part.object.getId() === order.id && at.getX() === order.x && at.getY() === order.y;
+    });
+    const from = player.getLocation();
+    api.emitObjectInteraction({
+      player, object: structure.object, objectId: order.id, clickType: order.option,
+      location: { x: order.x, y: order.y, z: order.z },
+      sourceLocation: { x: from.getX(), y: from.getY(), z: from.getZ() }, handled: false,
+    });
+  } else throw new Error(`unexpected order ${JSON.stringify(order)}`);
+}
+
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   RegionManager.init();
   RegionManager.loadMapFiles(2656, 2592);
   plugin.register(api);
+  Bots.engine.order = click;
 });
 
 function realPlayer(location, { bot = true } = {}) {
@@ -551,7 +573,7 @@ test("a repairer walks to the damaged structure and clicks Repair when adjacent"
 
 // --- The real match -----------------------------------------------------------------------
 
-test("a real match assigns roles, ticks every bot from its own tick, and drops a bot that leaves", () => {
+test("a real match assigns roles, gives every bot its turn, and drops a bot that leaves", () => {
   const boat = plugin._test.BOATS[0];
   const bots = [];
   for (let index = 0; index < 5; index++) bots.push(realPlayer(boat.waitingLocation));
@@ -567,11 +589,11 @@ test("a real match assigns roles, ticks every bot from its own tick, and drops a
       assert.equal(bot.getLocation().getX(), GAME_START.getX());
     }
 
-    match.processBots();
+    for (const bot of match.bots.values()) bot.turn(Date.now());
     for (const bot of bots) assert.equal(bot.getMovementQueue().size(), 0, "no route while the landing teleport is pending");
     // The update cycle lands the teleport; routes are only accepted after that.
     for (const bot of bots) bot.setNeedsPlacement(false);
-    match.processBots();
+    for (const bot of match.bots.values()) bot.turn(Date.now());
     for (const bot of bots) {
       const role = bot.getAttribute(Bots.BOT_ROLE_ATTRIBUTE);
       const end = lastPoint(bot);
@@ -954,5 +976,49 @@ test("a defiler's and a torcher's shots hit as they land, scaled by distance (#1
     Projectile.createProjectile = originalCreate;
     DamageFormulas.sourceHitBounds = originalBounds;
     AccuracyFormulasDpsCalc.rollAccuracy = originalAccuracy;
+  }
+});
+
+test("a bot's turn is its clicks: the match answers its pest_control script and moves no one", () => {
+  const boat = plugin._test.BOATS[0];
+  const bots = [];
+  for (let index = 0; index < 2; index++) bots.push(realPlayer(boat.waitingLocation));
+  const match = new plugin._test.PestControlMatch(boat, bots, () => {});
+  const sink = Bots.engine.order;
+  Bots.engine.order = (bot, order) => bot.orders.push(order);
+  try {
+    for (const bot of bots) bot.setNeedsPlacement(false);
+    for (const bot of bots) {
+      const orders = match.botTurn(bot, Date.now());
+      assert.ok(orders.length > 0, "a click to make");
+      assert.ok(orders.every((order) => ["walk", "object", "attack"].includes(order.do)), JSON.stringify(orders));
+      assert.equal(bot.getMovementQueue().size(), 0, "the bot has not been moved");
+    }
+    assert.equal(match.botTurn(realPlayer(boat.waitingLocation), Date.now()), null, "not one of the match's bots");
+  } finally {
+    Bots.engine.order = sink;
+    for (const player of [...match.players.keys()]) {
+      player.getForcedLogoutTimer = () => ({ start() {} });
+      player.requestLogout = () => {};
+    }
+    match.finish(false, "test over");
+  }
+});
+
+test("the pest_control script kits its bot for its lander's level", () => {
+  require("./helpers/sdk-core.cjs");
+  const { scripts } = require("../plugins/scriptbots/scripts/MinigameScripts.plugin");
+  const { tierCombatLevel } = require("../plugins/scriptbots/scripts/pvp/PvpTierLoadouts.ScriptBots");
+  const { getPvpProfile } = require("../plugins/scriptbots/scripts/pvp/PvpAssignment.ScriptBots");
+  const { PVP_LOADOUT_DEFINITIONS } = require("../plugins/scriptbots/scripts/pvp/PvpLoadoutRegistry.ScriptBots");
+  const script = scripts.find((entry) => entry.id === "pest_control");
+  assert.equal(script.minigame, "pest-control");
+  for (const boat of plugin._test.BOATS) {
+    const state = { pvp: {} };
+    script.prepare({ state, params: { lander: boat.key } });
+    const entry = PVP_LOADOUT_DEFINITIONS.archetypes.find((archetype) => archetype.id === state.pvp.generatedArchetypeId);
+    assert.ok(entry, boat.key);
+    assert.ok(tierCombatLevel(entry, getPvpProfile(state.pvp.profileId)) >= boat.level, `${boat.key}: boards its lander`);
+    assert.deepEqual(state.pvp.emptySlots, ["cape"]);
   }
 });

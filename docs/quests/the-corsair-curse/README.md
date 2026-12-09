@@ -16,7 +16,7 @@ travel: travel_to
 A fresh account played the whole quest headless on 2026-12-08 (below), every varbit step agreeing with the
 capture's, the final varp 15356 included. The scenes, the dig,
 the fire, Ithoi's fight and the journal are now aligned with a whole run of the quest on live: rsprox
-capture **local 1001340** (revision 240.1, start at tick 4380, completion at 7401). Tick numbers below are
+capture **local 1001340** (the same session as rsprox-database recording 105344; revision 240.1, start at tick 4380, completion at 7401). Tick numbers below are
 that recording's. Bug thread: issue #2410.
 
 ## Capture facts the plugin relies on
@@ -158,9 +158,12 @@ see what he stole?" before the hand-over, and the apology given to the player, n
 ## Findings
 
 - **fixed** The voyage back to Rimmington put the player straight onto the dock with no box, fade or jingle;
-  live sails as on the way out and lands on the ship's deck (capture 105344, 7436-7445).
+  live sails as on the way out and lands on the ship's deck (capture 1001340, 7436-7445).
 - **fixed** A lost ogre artefact could not be replaced: Tock spoke as if the relic step were done and Tess's
   hand-over chat played with nothing to hand over (Wiki: "Captain Tock can replace it if necessary").
+- **fixed** (review) A second Travel click during the sailing box sailed again (two jingles, two moves), and a
+  walk during it left the dock before the teleport. The player is now held on the ship from the box to the
+  fade back in. The capture sends no input in that window, so live's answer to a click there is unrecorded.
 - **open** `travel_to` finds no route across the cove's gangplank (31756) or up the cove's stairs (31733,
   31735); the run clicked them directly.
 - **open** Headless `inventory_option` Destroy on the ogre artefact opened no confirmation; the lost-artefact

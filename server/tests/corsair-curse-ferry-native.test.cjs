@@ -203,3 +203,34 @@ test("Tock's 'Please take me back to Rimmington.' sails as live does: the box, t
   for (let i = 0; i < 3; i++) h.tick();
   assert.deepEqual(h.where(), RIMMINGTON_LANDING, "on the Rimmington ship's deck three ticks after the box");
 });
+
+test("a second Travel during the sailing box starts no second voyage", async (t) => {
+  const h = harness(t, [2911, 3226, 0]);
+  h.setWire(15);
+  const moves = [], jingles = [];
+  const moveTo = h.player.moveTo.bind(h.player);
+  h.player.moveTo = (location) => { moves.push([location.getX(), location.getY(), location.getZ()]); return moveTo(location); };
+  const sender = h.player.getPacketSender();
+  const sendJingle = sender.sendJingle.bind(sender);
+  sender.sendJingle = (id, ...rest) => { jingles.push(id); return sendJingle(id, ...rest); };
+  const travel = [...rimmington.getCurrentDefinition(h.player).getActions()].indexOf("Travel") + 1;
+  await h.send({ type: "npc_option", index: rimmington.getIndex(), clickType: travel });
+  await h.send({ type: "npc_option", index: rimmington.getIndex(), clickType: travel });
+  for (let i = 0; i < 12; i++) h.tick();
+  assert.deepEqual(moves, [COVE_LANDING], "one move, to the cove ship");
+  assert.deepEqual(jingles, [171], "one sailing jingle");
+  assert.equal(h.player.getMovementQueue().isMovementBlocked(), false, "free to walk once landed");
+});
+
+test("walking during the sailing box keeps the player on the ship until it lands", async (t) => {
+  const h = harness(t, [2911, 3226, 0]);
+  h.setWire(15);
+  const travel = [...rimmington.getCurrentDefinition(h.player).getActions()].indexOf("Travel") + 1;
+  await h.send({ type: "npc_option", index: rimmington.getIndex(), clickType: travel });
+  const start = h.where();
+  await h.send({ type: "move", worldX: 2918, worldY: 3226, modifierFlags: 0, run: false });
+  h.tick();
+  assert.deepEqual(h.where(), start, "no step along the dock while the ship sails");
+  for (let i = 0; i < 8; i++) h.tick();
+  assert.deepEqual(h.where(), COVE_LANDING, "lands on the cove ship");
+});

@@ -4672,6 +4672,7 @@ export class OsrsClient {
                 const pane = this.widgetManager ? this.mapGameframeTargetUid(LOGOUT_TAB_PANE_UID) : -1;
                 return pane < 0 ? undefined : this.widgetManager.getSubInterface(pane)?.group ?? -1;
             },
+            closeModal: () => this.closeModalInterface(),
             // Mounted as the server's own interfaces are, so a change of layout carries it over.
             mountSwitcher: (hidden) => {
                 const mounted = this.serverSubInterfaces.get(LOGOUT_TAB_PANE_UID)?.payload;

@@ -297,6 +297,7 @@ function harness(servers = fiveWorlds(), current: any = onNewYork) {
             state.refresh = () => { state.loaded = true; resolve(); };
         }),
         mountedGroup: () => state.mounted,
+        closeModal: () => { calls.push("close modal"); return true; },
         mountSwitcher: (hidden) => { state.mounted = 69; calls.push(`mount 69 hiding ${hidden.map((uid) => `${uid >>> 16}:${uid & 0xffff}`)}`); },
         mountLogoutTab: () => { state.mounted = 182; calls.push("mount 182"); },
         showLogoutTab: () => calls.push("tab"),
@@ -331,6 +332,17 @@ function harness(servers = fiveWorlds(), current: any = onNewYork) {
         assert.equal(h.switcher.handleAction({ widget: { uid: (161 << 16) | 46, groupId: 161, fileId: 46 }, option: "Logout" }), false);
         assert.equal(h.switcher.handleAction({ widget: null, option: "World Switcher" }), false);
         assert.deepEqual(h.taken(), []);
+
+        // The members-only notice's buttons close it; its World Switcher opens the tab.
+        assert.equal(h.switcher.handleAction({ widget: { uid: (805 << 16) | 6, groupId: 805, fileId: 6 }, option: "Close" }), true);
+        assert.deepEqual(h.taken(), ["close modal", "tab"]);
+        assert.equal(h.switcher.handleAction({ widget: { uid: (805 << 16) | 5, groupId: 805, fileId: 5 }, option: "World Switcher" }), true);
+        assert.deepEqual(h.taken().slice(0, 3), ["close modal", "tab", "mount 69 hiding 69:4"]);
+        assert.equal(h.state.mounted, 69);
+        // Put the harness back where the next case expects it.
+        h.state.mounted = 182;
+        h.state.refresh = undefined;
+        h.taken();
 
         // "World Switcher" on the logout tab: the interface goes where the logout tab is, cog hidden.
         assert.equal(h.switcher.handleAction({ widget: { uid: LOGOUT_WORLD_SWITCHER_UID, groupId: 182, fileId: 3 }, option: "World Switcher" }), true);

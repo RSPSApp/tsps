@@ -297,6 +297,22 @@ behind the `script-bots:control` custom event:
 | `hold` | stop everything and stand still until release | `hold_bot` | `::sbot hold` |
 | `remove` | log the bot out | `remove_bot` | `::sbot remove`, `removeall` |
 | `mind` | give the bot an LLM mind, or take it away | `bot_mind` | `::sbot mind` |
+| `removeall` | log every ScriptBots bot out | | `::sbot removeall` |
+| `services` | the services built on ScriptBots (Living World), on or off | `list_bot_services` | `::sbot services` |
+| `service` | turn a service on or off, or ask it (`start`, `stop`, `status`, `command`) | `bot_service` | `::sbot living on`, `::lw` |
+
+The same actions drive the **ScriptBots window** (`::sbot` with nothing after it,
+`Window.ScriptBots.js`): a Bots tab to hold, release and log out bots, a Scripts tab to deploy 1, 5
+or 10 bots on a script where you stand, and a Services tab to turn the Living World on and off. The
+world-admin panel has a **Script bots** section for the same (`tools/worldadmin/ScriptBots.WorldAdmin.js`
+and its page script), asking ScriptBots only through `script-bots:control`. The PlayerBots window
+(`::bots`) and the panel's **Bots** section stay with PlayerBots.
+
+**Services.** A service is a manager built on ScriptBots that decides which bots log in, where and
+on which script (`Services.ScriptBots.js`). It registers through the `script-bots:service` event
+with `start`, `stop`, `status`, an optional `tick` and an optional chat command; ScriptBots gives it
+its game tick (after the bots' turns) and registers its command for admins, so a service needs
+nothing of the core API. The Living World is one.
 
 A bot's turn, each game tick (`Host.ScriptBots.js`): its walking (a pending move, a ditch crossed
 with the Cross click), its support (eating when hit, boosts, retreat: the PvP engine's), then its
@@ -561,7 +577,10 @@ World package it follows; `tests/living-world.test.cjs` holds it to the SDK).
 - **Chat** (`Chat.LivingWorld.js`): now and then a line about its job or place, its level-ups and
   a "gz" from those around (`data/phrases.json`), typed as public chat.
 
-`::lw` shows the world, `::lw who <name>` an account, `::lw live`, `::lw feed`, `::lw on|off`.
+It is a ScriptBots service and uses nothing of the core API: its tick and its `::lw` command come
+from ScriptBots. Turn it on and off with `::lw on|off`, `::sbot living on|off`, the ScriptBots
+window's Services tab, the panel's Script bots section or the MCP's `bot_service`.
+`::lw` shows the world, `::lw who <name>` an account, `::lw live`, `::lw feed`.
 `LivingWorld:enabled` starts it at startup; `LivingWorld:population` sets its size.
 
 Not carried over: Group Ironman teams, gambling hosts, Grand Exchange traders, Sailing, Zezima,

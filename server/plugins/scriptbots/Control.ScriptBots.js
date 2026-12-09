@@ -27,6 +27,9 @@ const Host = require("./Host.ScriptBots");
 const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../sdk/ScriptRuntime.PlayerSdk");
 const { applySetup, planSetup, describeSetup } = require("./AccountSetup.ScriptBots");
 const Services = require("./Services.ScriptBots");
+const { registerWindow } = require("./Window.ScriptBots");
+
+let openWindow = null;
 
 let api = null;
 const emit = (name, payload) => api.emitCustomEvent(name, payload);
@@ -208,6 +211,8 @@ const botName = (word) => String(word ?? "").replace(/_/g, " ");
 const summary = (bot) => `${bot.name}: ${bot.applied ? `set up ${bot.applied}; ` : ""}${bot.state}, ${bot.script.id} ${JSON.stringify(bot.script.params)}`;
 
 /**
+ * ::sbot                                     the ScriptBots window: bots, scripts, services
+ * ::sbot help                                these commands
  * ::sbot <script> [count] [name value ...]   log bots in here on a script
  * ::sbot list | scripts | remove <bot> | removeall | params <bot> <name> <value> ... |
  *        assign <bot> <script> [params] | setup <bot> <json> | hold <bot> | release <bot> | mind <bot> on|off
@@ -217,6 +222,12 @@ function command({ player, parts = [] }) {
   try {
     switch ((sub ?? "").toLowerCase()) {
       case "":
+      case "window":
+        if (openWindow) {
+          openWindow(player);
+          break;
+        }
+      // falls through without a window (tests)
       case "help":
         say(player, "::sbot <script> [count] [name value ...] | list | scripts | params | assign | setup | hold | release | remove | removeall | mind | services | <service> on|off|...");
         break;
@@ -300,6 +311,11 @@ function registerControl(pluginApi) {
   Services.startServices(api, commandFor);
   api.onCustomEvent("script-bots:control", answer);
   api.onCustomEvent("sdk:run-started", onRunStarted);
+  openWindow = registerWindow(api, (action, args = {}) => {
+    const run = actions[action];
+    if (!run) throw new Error(`No bot control action '${action}'`);
+    return run(args);
+  });
   api.registerCommand("sbot", command, api.core.PlayerRights.ADMINISTRATOR, "ScriptBots: log in and control bots that run bot scripts");
 }
 

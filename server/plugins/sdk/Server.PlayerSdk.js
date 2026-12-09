@@ -172,6 +172,10 @@ const NPC_CLUSTER_KINDS = {
   },
   generalStoreKeepers: (definition) => (generalStoreKeepers().has(definition?.getId?.()) ? "keeper" : null),
   // Opponents to train on, keyed by combat level (ducks swim where a bot cannot fight them).
+  attackableNames: (definition) => {
+    const name = String(definition?.getName?.() ?? "").toLowerCase();
+    return definition?.isAttackable?.() === true && name && !UNFIGHTABLE.has(name) ? name : null;
+  },
   combatLevels: (definition) => {
     const level = definition?.getCombatLevel?.() ?? 0;
     return definition?.isAttackable?.() === true && level > 0 && !UNFIGHTABLE.has(String(definition.getName?.()).toLowerCase()) ? String(level) : null;
@@ -1114,7 +1118,7 @@ class BotServer {
 
   /**
    * The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they
-   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level). `{ key, x, y, z, count, distance }` each, nearest first.
+   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name). `{ key, x, y, z, count, distance }` each, nearest first.
    */
   npcClusters(kind, keys, from) {
     const clusters = require("./NpcClusters.PlayerSdk");

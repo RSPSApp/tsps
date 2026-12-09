@@ -139,6 +139,23 @@ async function moveToCluster(ctx, band, skill) {
 
 const tasks = [
   {
+    name: "finished",
+    when: ({ sdk, state, params }) => {
+      if (!params.until) return false;
+      const until = new RegExp(params.until, "i");
+      const lines = sdk.getChat({ types: ["game"], limit: 30 });
+      // Only what is said from now on counts, not the last task's message.
+      if (state.chatSerial === undefined) {
+        state.chatSerial = lines.length ? lines[lines.length - 1].serial : 0;
+        return false;
+      }
+      const fresh = lines.filter((line) => line.serial > state.chatSerial);
+      if (fresh.length) state.chatSerial = fresh[fresh.length - 1].serial;
+      return fresh.some((line) => until.test(String(line.text).replace(/<[^>]*>/g, "")));
+    },
+    run: () => "stop",
+  },
+  {
     name: "rest",
     when: ({ state, sdk }) => state.restUntil > sdk.tick(),
     async run({ sdk, state, params }) {
@@ -258,6 +275,7 @@ const trainCombat = {
     loot: { type: "list", label: "Ground items to pick up (names)", default: ["Coins"] },
     dress: { type: "boolean", label: "Wear better metal armour and weapons from the inventory", default: true },
     waitTicks: { type: "number", label: "Ticks to wait for monsters to come before walking on", default: 10, min: 0, max: 200 },
+    until: { type: "string", label: "Stop when a game message matches this (a regular expression, e.g. completed your task)" },
     trips: { type: "number", label: "Kills before it stops (0 = forever)", default: 0, min: 0 },
   },
   progress: () => true,

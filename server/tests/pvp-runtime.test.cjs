@@ -38,3 +38,26 @@ test('a player:defeated event runs the kill reactions and marks a bot killer to 
   handlers.get('player:defeated')({ killer: { name: 'killer', bot: false }, victim: { name: 'victim', bot: true } });
   assert.equal(killerState.pvp.replenishAfterKillPending, false);
 });
+
+test('a hotspot bot starts fights at its hotspot fightsPerHour, or its own rate over it', (t) => {
+  const { createPvpRuntime } = require('../plugins/scriptbots/scripts/pvp/PvpRuntime.ScriptBots');
+  const { getWildernessHotspot } = require('../plugins/scriptbots/scripts/pvp/WildernessHotspotRegistry.ScriptBots');
+  const { controller } = createPvpRuntime({ statesByName: new Map(), entrySource: () => [], behaviorMode: { PVP: 'pvp' } });
+  assert.equal(getWildernessHotspot('edge_mid').fightsPerHour, 4);
+  assert.equal(getWildernessHotspot('varrock_ditch').fightsPerHour, 120);
+  const bot = (hotspotId, fightsPerHour = null) => ({
+    mode: 'pvp', autonomy: { allowedAutonomousModes: ['pvp'] }, pvp: { hotspotId, fightsPerHour },
+  });
+  const decide = (state, roll) => {
+    t.mock.method(Math, 'random', () => roll);
+    try { return controller.resolveHotspotEngagementDecision(null, state, 0); } finally { Math.random.mock.restore(); }
+  };
+  // edge_mid: 4 an hour, a decision about every 15 s, so a 1-in-60 chance each time.
+  assert.equal(decide(bot('edge_mid'), 0.01), true);
+  const waiting = bot('edge_mid');
+  assert.equal(decide(waiting, 0.02), false);
+  assert.ok(waiting.autonomy.nextDecisionAt >= 7500, 'a bot that waits decides again later');
+  assert.equal(decide(bot('varrock_ditch'), 0.49), true, '120 an hour is a 1-in-2 chance');
+  assert.equal(decide(bot('varrock_ditch', 0), 0.0001), false, 'its own rate wins: 0 never starts one');
+  assert.equal(decide(bot('edge_mid', 3600), 0.99), true, 'its own rate wins: 3600 always starts one');
+});

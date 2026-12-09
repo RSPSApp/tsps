@@ -28,6 +28,7 @@ function chosen(params) {
 
 /** The bot's PvP assignment with the parameters' pins applied over what it has (or a fresh draw). */
 function assign(state, params) {
+  state.pvp.fightsPerHour = params.fightsPerHour ?? null; // null: the hotspot's
   const pinned = chosen(params);
   if (state.pvp.profileId && !pinned.profile && !pinned.loadout && !pinned.hotspot) return false;
   const hotspotId = params.hotspot === "roaming" ? null : pinned.hotspot ? params.hotspot : state.pvp.hotspotId ?? null;
@@ -72,6 +73,7 @@ const pvpFighter = {
     loadout: { type: "choice", label: "Loadout", choices: [ANY, ...listPvpLoadouts().map((loadout) => loadout.id)], default: ANY },
     hotspot: { type: "choice", label: "Hotspot", choices: [ANY, "roaming", ...listWildernessHotspots().map((hotspot) => hotspot.id)], default: ANY },
     until: { type: "choice", label: "Until", choices: ["forever", "fight over"], default: "forever" },
+    fightsPerHour: { type: "number", label: "Fights it starts per hour; empty for its hotspot's", min: 0, max: 3600, integer: false },
     };
   },
   // At deploy, before its first turn: the bot's profile, loadout and hotspot (its roaming bounds),

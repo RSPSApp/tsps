@@ -15,8 +15,7 @@
         "smiteOnly": true,
         "combat": [55, 85],
         "profiles": ["novice", "standard", "veteran"],
-        "weights": { "seek": 0.03, "bait": 0.32, "fight": 0.02, "escape": 0.63 },
-        "roam": 4, "lingerMs": 30000, "maxFights": 2
+        "fightsPerHour": 4, "maxFights": 2
       }
     },
     {
@@ -26,8 +25,7 @@
         "smiteOnly": true,
         "combat": [88, 100],
         "profiles": ["standard", "veteran"],
-        "weights": { "seek": 0.03, "bait": 0.32, "fight": 0.02, "escape": 0.63 },
-        "roam": 4, "lingerMs": 30000, "maxFights": 2
+        "fightsPerHour": 4, "maxFights": 2
       }
     },
     {
@@ -37,8 +35,7 @@
         "smiteOnly": true,
         "combat": [115, 126],
         "profiles": ["standard", "veteran", "elite"],
-        "weights": { "seek": 0.03, "bait": 0.32, "fight": 0.02, "escape": 0.63 },
-        "roam": 4, "lingerMs": 30000, "maxFights": 2
+        "fightsPerHour": 4, "maxFights": 2
       }
     },
     {
@@ -46,8 +43,7 @@
       "area": { "minX": 3228, "maxX": 3262, "minY": 3525, "maxY": 3542 },
       "pvp": {
         "style": "f2p",
-        "weights": { "seek": 0.35, "bait": 0.2, "fight": 0.12, "escape": 0.33 },
-        "roam": 3, "lingerMs": 12000, "maxFights": 8
+        "fightsPerHour": 120, "maxFights": 8
       }
     }
   ],

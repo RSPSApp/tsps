@@ -29,14 +29,13 @@ function freezeHotspot(hotspot) {
     // Free worlds only have f2p gear, which can't reach members combat bands.
     combatLevelRange: server().membersWorld() ? hotspot.combatLevelRange : undefined,
     anchor: Object.freeze({ ...(hotspot.anchor ?? {}) }),
-    roamRadius: Number.isFinite(hotspot.roamRadius) ? Math.max(1, Math.floor(hotspot.roamRadius)) : 3,
-    lingerMs: Number.isFinite(hotspot.lingerMs) ? Math.max(0, Math.floor(hotspot.lingerMs)) : 10000,
+    // How often each bot here starts a fight; null: whenever it has a target.
+    fightsPerHour: Number.isFinite(hotspot.fightsPerHour) ? Math.max(0, hotspot.fightsPerHour) : null,
     maxSimultaneousFights: Number.isFinite(hotspot.maxSimultaneousFights)
       ? Math.max(1, Math.floor(hotspot.maxSimultaneousFights))
       : null,
     allowedProfiles: Object.freeze([...(hotspot.allowedProfiles ?? [])]),
     allowedLoadouts: Object.freeze([...hotspot.allowedLoadouts]),
-    activityWeights: Object.freeze({ ...(hotspot.activityWeights ?? {}) }),
   });
 }
 
@@ -106,14 +105,12 @@ function siteToHotspot(site, loadouts) {
     area: site.area
       ? { ...site.area, z: site.area.z ?? z }
       : { minX: site.x - radius, maxX: site.x + radius, minY: site.y - radius, maxY: site.y + radius, z },
-    roamRadius: pvp.roam,
-    lingerMs: pvp.lingerMs,
+    fightsPerHour: pvp.fightsPerHour,
     maxSimultaneousFights: pvp.maxFights,
     smiteOnly: pvp.smiteOnly === true,
     combatLevelRange: pvp.combat ? { min: pvp.combat[0], max: pvp.combat[1] } : undefined,
     allowedProfiles: pvp.profiles ?? listPvpProfiles().map((profile) => profile.id),
     allowedLoadouts,
-    activityWeights: pvp.weights,
   };
 }
 

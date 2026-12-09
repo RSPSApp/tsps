@@ -60,6 +60,11 @@ const POST_PVP_COOLDOWN_MIN_MS = 35000;
 const POST_PVP_COOLDOWN_MAX_MS = 110000;
 const SEEK_RETRY_MIN_MS = 1200;
 const SEEK_RETRY_MAX_MS = 3500;
+// A hotspot bot that is not fighting decides again about this often whether to start one; the
+// chance each time is set so it starts its hotspot's fightsPerHour on average.
+const HOTSPOT_DECISION_MS = 15000;
+// How far a hotspot bot wanders from where it stands, within its hotspot.
+const HOTSPOT_ROAM_RADIUS = 4;
 const HOTSPOT_DECISION_JITTER_MS = 2600;
 const HOTSPOT_DYNAMIC_DECISION_JITTER_MS = 4200;
 const SEEKING_RESET_STAGGER_MIN_MS = 250;
@@ -451,47 +456,20 @@ class PvpController {
     }
     const hotspotId = state?.pvp?.hotspotId ?? null;
     const hotspot = hotspotId ? getWildernessHotspot(hotspotId) : null;
-    const weights = hotspot?.activityWeights ?? null;
-    if (!weights) {
+    // The bot's own rate (pvp_fighter's fightsPerHour) over its hotspot's.
+    const fightsPerHour = state?.pvp?.fightsPerHour ?? hotspot?.fightsPerHour ?? null;
+    if (fightsPerHour === null) {
+      return true;
+    }
+    // ponytail: ignores the jitter added to each wait (a few seconds), so the real rate runs a
+    // little under fightsPerHour; fold it into the interval if rates need to be exact.
+    if (Math.random() < Math.min(1, (fightsPerHour * HOTSPOT_DECISION_MS) / 3_600_000)) {
       return true;
     }
 
-    const seek = Math.max(0, Number(weights.seek ?? 0));
-    const bait = Math.max(0, Number(weights.bait ?? 0));
-    const fight = Math.max(0, Number(weights.fight ?? 0));
-    const escape = Math.max(0, Number(weights.escape ?? 0));
-    const total = seek + bait + fight + escape;
-    if (total <= 0) {
-      return true;
-    }
-
-    let roll = Math.random() * total;
-    const pick = (label, weight) => {
-      if (weight <= 0) {
-        return false;
-      }
-      roll -= weight;
-      return roll <= 0 ? label : false;
-    };
-
-    const activity =
-      pick("seek", seek) ||
-      pick("bait", bait) ||
-      pick("fight", fight) ||
-      "escape";
-    if (activity === "fight" || activity === "seek") {
-      return true;
-    }
-
-    const lingerBase = Math.max(4000, Number(hotspot?.lingerMs ?? 9000));
-    const idleDelayByActivity = {
-      seek: randomInRange(Math.floor(lingerBase * 0.8), Math.floor(lingerBase * 1.5)),
-      bait: randomInRange(Math.floor(lingerBase * 1.0), Math.floor(lingerBase * 1.9)),
-      escape: randomInRange(Math.floor(lingerBase * 1.1), Math.floor(lingerBase * 2.1)),
-    };
     const nextDecisionAt =
       nowMs +
-      (idleDelayByActivity[activity] ?? lingerBase) +
+      randomInRange(Math.floor(HOTSPOT_DECISION_MS * 0.5), Math.floor(HOTSPOT_DECISION_MS * 1.5)) +
       this.getDynamicHotspotDecisionJitterMs(player, nowMs);
     if (!state.autonomy) {
       state.autonomy = {
@@ -683,10 +661,9 @@ class PvpController {
     if (maxSimultaneousFights > 0) {
       const activeFights = hotspotFightCount(index, sourceHotspotId);
       if (activeFights >= maxSimultaneousFights) {
-        const lingerBase = Math.max(5000, Number(sourceHotspot?.lingerMs ?? 9000));
         const nextDecisionAt =
           nowMs +
-          randomInRange(lingerBase, Math.floor(lingerBase * 2)) +
+          randomInRange(HOTSPOT_DECISION_MS, HOTSPOT_DECISION_MS * 2) +
           this.getDynamicHotspotDecisionJitterMs(sourcePlayer, nowMs);
         if (!sourceState.autonomy) {
           sourceState.autonomy = {
@@ -1268,7 +1245,7 @@ class PvpController {
     roaming.nextWalkAt = nowMs + randomInRange(3500, 9000);
     const location = S.location(player);
     const hotspot = getWildernessHotspot(state.pvp.hotspotId);
-    const radius = hotspot?.roamRadius ?? 6;
+    const radius = hotspot ? HOTSPOT_ROAM_RADIUS : 6;
     const centerX = Math.max(bounds.minX, Math.min(bounds.maxX, location.x));
     const centerY = Math.max(bounds.minY, Math.min(bounds.maxY, location.y));
     for (let attempt = 0; attempt < 24; attempt += 1) {

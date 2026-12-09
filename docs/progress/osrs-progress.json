@@ -27695,6 +27695,7 @@
             "server/tests/ferox-enclave.test.cjs"
           ],
           "devNotes": [
+            "2026-12-09: Leo's Gravedigger random event rewards the wearable Zombie outfit (7592–7596), replacing the 2015 Halloween Gravedigger outfit. The OSRS Wiki Gravedigger and Zombie outfit pages establish the rewards; server/tests/random-events.test.cjs covers new and partial sets, the full-set emote path, and full-inventory drops. RSProx 550 shows the emote path only; the live piece order remains unverified. Rewards and gift table stays done.",
             "Main 62d662706: #1504 Drill Demon, Mime and Gravedigger unlock their emotes once the outfit is complete, before the lamp.",
             "Main 4b1eac7f6: #1253 rewards that do not fit are dropped for three hours instead of refused.",
             "PRs #468/#703 implemented the event roster, persisted real-time scheduling, invitation/session cleanup and return-location recovery; PR #884 (7c726f687) adds ordinary-bank, old-Hunter, underwater/Kalphite, Ferox, GE-plaza and crashed-star vicinity eligibility plus the missing managed-area exceptions.",

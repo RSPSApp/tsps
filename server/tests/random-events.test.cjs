@@ -1986,12 +1986,14 @@ test('Gravedigger: any coffin fits, Leo judges them, and the right five pay zomb
   assert.deepEqual(npcLines(p), ["Wonderful! That's taken care of them. I'll take you back, and give you your reward."]);
   assert.equal(Teleports.sessionOf(p), session, 'live waits a few ticks');
   // Talking to Leo again during the return delay must not queue a second reward.
+  const promptCount = h.prompts.length;
   h.hooks.Leo['Talk-to']({ player: p, npc: session.leo, handled: false });
+  assert.equal(h.prompts.length, promptCount, 'Leo does not reopen the completion prompt while returning');
   assert.equal(Teleports.sessionOf(p), session);
   const paidBefore = p.rewards.length;
   h.ticks(9);
   assert.deepEqual(p.rewards.slice(paidBefore), [I.ZOMBIE_SHIRT, I.ZOMBIE_TROUSERS],
-    'the first two missing zombie outfit pieces, in cache order');
+    'the first two missing Zombie outfit pieces in the server reward table');
   const gravedigger = [I.GRAVEDIGGER_MASK, I.GRAVEDIGGER_TOP, I.GRAVEDIGGER_LEGGINGS,
     I.GRAVEDIGGER_BOOTS, I.GRAVEDIGGER_GLOVES];
   for (const id of gravedigger) assert.ok(!p.rewards.includes(id), `${id} is the 2015 Gravedigger outfit`);

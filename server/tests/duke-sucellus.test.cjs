@@ -9,6 +9,16 @@ test('source-cache approach, arrival and front combat tiles are walkable',t=>{
     assert.equal(s.area.getClip(at)&0x200100,0,`source tile ${x},${y} must be clear`);
   }
 });
+test('the asylum is copied on every plane: its upper floor is not left out',t=>{
+  const h=H.harness(t),s=h.enter(),{instance}=h.C.data;
+  let upper=0;
+  for(let plane=0;plane<4;plane++)for(let x=0;x<instance.width;x++)for(let y=0;y<instance.height;y++){
+    const chunk=s.area.getChunk(plane,x,y);
+    assert.deepEqual(chunk&&[chunk.sourceChunkX,chunk.sourceChunkY,chunk.sourcePlane],[instance.sourceChunkX+x,instance.sourceChunkY+y,plane],`chunk ${x},${y} plane ${plane}`);
+    if(plane===1)upper+=s.area.getChunkObjects(1,x,y).length;
+  }
+  assert.ok(upper>0,'the upper floor brings its locs');
+});
 test('postquest heavy door reaches asylum gates without replaying the quest prison',t=>{
   const h=H.harness(t);const event={player:h.p,objectId:49513,location:{x:2926,y:10354,z:0},handled:false};
   h.p.setLocation(new h.core.Location(2925,10354,0));

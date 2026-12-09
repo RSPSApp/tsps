@@ -1,57 +1,92 @@
-# Writing a bot script
+# Writing and running bot scripts
 
 A bot script is the one way to make a player (a bot or a real account) do something on its own.
 ScriptBots, the Living World, deployment plans, the `::sbots` window and the agent MCP all run
 the same scripts. Design background: [docs/player-sdk.md](../player-sdk.md).
 
-## Rules
+## The one rule: a script uses the player SDK and nothing else
 
-1. **Only the SDK.** A script under `plugins/scriptbots/scripts` may require other scripts,
-   `plugins/sdk` and node builtins, nothing else (`tests/bot-scripts-sdk-only.test.cjs`). It acts
-   through `bot.*` (whole actions that check their result) and `sdk.*` (state and single clicks),
-   the way a player could. It never reaches into core classes, other plugins or the server
-   process, and it spawns, teleports or edits nothing the game would not let a player do.
-2. **No separate server script, no spawn command.** Bots are started from `::sbots`, `::sbot`,
-   a deployment plan or the MCP, never by a new command or hook of your own. Setup that a player
-   cannot do (levels, items, a location) goes in the script's `setup`, which the framework applies.
-3. **Missing capability goes into the SDK.** If a script needs something `bot`/`sdk` lacks,
-   add it in `plugins/sdk` (a `bot` action that checks its result, or a read in `sdk`), then
-   `node scripts/player-sdk-api.cjs` to regenerate [plugins/sdk/API.md](../../plugins/sdk/API.md),
-   and use it from the script. Do not work around it with core access inside the script.
-4. **Members content exports `members: true`**, like any plugin (AGENTS.md rule 6).
-5. **Parameters, not copies.** A variant (another tree, another place) is a `params` entry with a
-   default, not a second script. Parameters show up in `::sbots`, the panel and `list_bot_scripts`.
-6. **A script says what it needs.** Items and levels belong in `setup`; the script then fails or
-   idles visibly instead of looping silently.
+> **A script acts and reads only through `bot.*` and `sdk.*`, the way a player can.**
+> No core classes, no other plugin, no `api.core`, no server process, no commands, no direct
+> edits to the world. A script file may `require` only:
+>
+> - other scripts (`plugins/scriptbots/scripts/...`),
+> - the SDK (`plugins/sdk/...`),
+> - node builtins.
+>
+> `tests/bot-scripts-sdk-only.test.cjs` fails the build otherwise.
 
-## Shape
+| Need | Do this | Never this |
+| --- | --- | --- |
+| Walk, click, bank, fight, skill, trade | `bot.*` (checks its result) or `sdk.send*` | write to `player`/`Bot` objects, call core handlers |
+| Read the world, inventory, skills, nearby NPCs | `sdk.*` reads | `require` core classes, read `api.core` |
+| Server facts a player cannot see (bot-only) | `sdk.server.*` | reach into server state yourself |
+| Items, levels, a start location a player could not make | the script's `setup` (the framework applies it) | spawn/teleport/give in the script |
+| A capability that is missing | **add it to `plugins/sdk`**, regenerate `plugins/sdk/API.md` (`node scripts/player-sdk-api.cjs`), then use it | work around it with core access in the script |
+| Start bots | `::sbots`, `::sbot`, a plan, or the MCP | a new command, hook or spawn of your own |
 
-One file `plugins/scriptbots/scripts/<Name>.plugin.js`; see the example in
-[docs/player-sdk.md](../player-sdk.md#a-script-is-a-plugin) for `defineBotScript`
-(`tasks`, `run` or `tick`, `params`, `setup`, `capacity`, `on`). `register` only attaches
-(`sdk:collect-scripts`). Copy a small existing one (`GatherScript.plugin.js`,
-`MinigameScripts.plugin.js`) rather than starting empty.
+Also: no separate server script per bot script, members content exports `members: true`
+(AGENTS.md rule 6), variants are `params` with defaults rather than copies, and a script says what
+it needs (in `setup`) instead of looping silently without it.
 
-## Try it with the agent MCP
+## Creating a script
+
+A script is one file, `plugins/scriptbots/scripts/<Name>.plugin.js`, built with
+`defineBotScript` (`tasks`, `run` or `tick`, `params`, `setup`, `capacity`, `on`); the full field
+list and an example are in [docs/player-sdk.md](../player-sdk.md#a-script-is-a-plugin).
+`register` only attaches (`sdk:collect-scripts`). Copy a small existing one
+(`GatherScript.plugin.js`, `MinigameScripts.plugin.js`) instead of starting empty.
+
+There is no MCP tool that writes a script file: a new or changed script is an edit to the repo,
+and the server must be restarted (`yarn start`) to load it. Everything before that, you can do
+over the MCP without a file:
+
+1. Write the behaviour as an `execute_code` body. It is the same async body a `run` script has
+   (`{ bot, sdk, state, signal, log, args }`).
+2. Run and fix it on a test account until it works.
+3. Paste it into a `defineBotScript({ run })` (or split it into `tasks`), declare `params` and
+   `setup`, restart, then confirm with `list_scripts`.
+
+## Using the agent MCP
 
 Use your own worktree's agent MCP ([testing.md](testing.md)); never another worktree's.
 
-1. Log in a test account and, if it needs gear or levels, set them with `execute_code`
-   (that is what `setup` will do later).
-2. `list_bot_scripts` shows your script, parameters and defaults, so you know it registered.
-3. `run_script { player, script, args }` runs it on that player. Watch it with
-   `execution_status`, the screenshot/vision tools, and stop it with `stop_execution`.
-4. Iterate on the logic with `execute_code` (same context as `run`) before editing the file.
-5. `run_script_on_players` runs it on several online players; `deploy_bots` logs in new bots
-   with it; `bot_plan` saves and deploys a plan of rows (a row can use a plan variable, `$name`).
+| I want to | Tool | Notes |
+| --- | --- | --- |
+| See which scripts exist | `list_scripts` (also `list_bot_scripts`) | id, parameters, types, defaults |
+| Try code without a file | `execute_code { player, code, params }` | `interject` runs a step beside the running script |
+| Run a script on one player | `run_script { player, script, params }` | replaces that player's running execution; `then: "hold"` stands still afterwards |
+| Run a script on several online players | `run_script_on_players { players, script, params }` | bots get it as their script, others run it through the SDK |
+| Deploy new bots | `deploy_bots { script, params, count, location, setup? }` | logs bots in running the script |
+| Deploy a whole set | `bot_plan { op: "deploy", id, location?, variables? }` | `list_bot_plans` shows plans, rows and variables |
+| Stop | `stop_execution { player }` (a run), `remove_bot { player }` (log a bot out), `bot_plan { op: "stop", id }` (the plan's bots, and scripts it ran on players) | |
+| Watch | `execution_status { player }`, `list_bots { filter? }`, vision tools | status, last result, errors, log lines |
+| Alter a running bot | `set_bot_params` (merges, restarts at once), `set_bot_routine` (another script), `set_bot_setup` (levels, items, place) | |
+| Pause / resume | `hold_bot`, `release_bot` | release also ends a takeover |
+| Create or change a plan | `bot_plan { op: "save", plan }` | rows `{ script, count, params?, location? }` or `{ script, players: [...] }`, 1-12 rows |
+| Delete a plan | `bot_plan { op: "delete", id }` | |
 
-## Plans, variables and the Living World
+A typical loop for a new script: `execute_code` until it works, add the file, restart,
+`list_scripts`, `run_script` on a test account, `execution_status` plus a screenshot to
+check it, then `deploy_bots` with `count` 1, and a plan once it should run many.
 
-A deployment plan is a saved list of rows `{ script, count, params, location }`, or
-`{ script, players: [names] }` for players already online. `variables` let a plan expose
-numbers, text, switches or choices (`$skillers`, `$where`) that you set in `::sbots` before
-deploying. The Living World is a script (`living_world`, a director that picks each account's
-next job) plus plans over it; it has no commands of its own.
+## Plans and variables
+
+A plan is a saved list of rows. `variables` expose numbers, text, switches or choices that a
+row's `count` or a param value can use as `"$name"`:
+
+```json
+{ "id": "my-woodcutters", "name": "Woodcutters", "rows": [
+    { "script": "gather", "count": "$cutters",
+      "params": { "target": "$tree", "option": "Chop down", "whenFull": "drop" } } ],
+  "variables": {
+    "cutters": { "type": "number", "label": "Cutters", "default": 5, "min": 0, "max": 50 },
+    "tree": { "type": "choice", "label": "Tree", "default": "Oak", "choices": ["Tree", "Oak", "Willow"] } } }
+```
+
+Set them in `::sbots` (Plans tab) or pass `variables` to `bot_plan` deploy; a count of 0 skips
+the row. The Living World is a script (`living_world`, a director that picks each account's next
+job) plus plans over it; it has no commands of its own.
 
 ## Before you push
 
@@ -59,4 +94,4 @@ next job) plus plans over it; it has no commands of its own.
 node --test tests/bot-scripts-sdk-only.test.cjs tests/player-sdk-api.test.cjs tests/player-sdk-scripts.test.cjs
 ```
 
-and say in the PR how you ran the script in game (MCP calls and what you saw).
+and say in the PR how you ran the script in game (the MCP calls and what you saw).

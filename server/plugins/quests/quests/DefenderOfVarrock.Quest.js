@@ -493,6 +493,9 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const dialogueContext = new WeakMap();
   /** Players bent over a clue of the trail (the two ticks before its answer). */
   const inspecting = new WeakSet();
+  // Climbing the exit ladder: the ticks in which the base's zone hook must not open a new copy.
+  const climbingOut = new WeakSet();
+  const CLIMB_OUT_TICKS = 4;
 
   function stageOf(player) {
     return quest.getStage(player);
@@ -1606,7 +1609,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
    * Varrock player's first descent can land here instead of in handleTrapdoor.
    */
   function handleBaseEnter({ player }) {
-    if (!player || scenes.inBase(player)) return;
+    if (!player || scenes.inBase(player) || climbingOut.has(player)) return;
     if (!questActive(player)) return;
     if (hasBit(player, BIT_ENTERED_BASE)) {
       // Back down by a way that is not ours (Curse of Arrav's trapdoor): into the copy, on the same tile.
@@ -1747,8 +1750,12 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (request.objectId !== LADDER_EXIT) return;
     request.handled = true;
     if (!request.player) return;
-    // Out of the copy first: the climb starts from the real map's ladder.
-    scenes.leaveBase(request.player);
+    // Out of the copy first: the climb starts from the real map's ladder. That tile is in the
+    // base's zone, so the zone hook is told not to open a new copy under the climb.
+    const climber = request.player;
+    climbingOut.add(climber);
+    later(climber, CLIMB_OUT_TICKS, () => climbingOut.delete(climber));
+    scenes.leaveBase(climber);
     api.emitCustomEvent("ladders:climbUp", {
       player: request.player,
       destination: new Location(BASE_EXIT_LANDING.x, BASE_EXIT_LANDING.y, 0),

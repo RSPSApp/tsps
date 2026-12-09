@@ -236,14 +236,31 @@ function createScenes(api, ctx) {
     }
   }
 
+  /** A taken bottle is back four ticks later. */
+  const BOTTLE_RESPAWN_TICKS = 4;
+
+  /**
+   * Takes the copy's bottles away for good. A respawned bottle is a new ground item, so they are
+   * found by the copy they lie in, and none of them may respawn into a copy that has gone.
+   */
+  function clearBottles(dov) {
+    const manager = api.getItemOnGroundManager?.();
+    const lying = (api.getWorld?.()?.getItems?.() ?? []).filter((ground) => dov.area && ground.getPrivateArea?.() === dov.area);
+    for (const ground of new Set([...dov.bottles, ...lying])) {
+      ground.respawnTimer = -1;
+      if (!ground.isPendingRemoval?.()) manager?.deregister?.(ground);
+    }
+  }
+
   function placeBottles(player, scene) {
+    scene.dov.area = scene.area;
     const manager = api.getItemOnGroundManager?.();
     if (!manager) return;
     for (const [x, y] of DATA.base.bottles) {
       const ground = manager.registerLocation(player, new Item(ctx.BOTTLE_ITEM, 1), Scenes.tileFor(scene, [x, y, 0]));
       if (!ground) continue;
       ground.staticSpawn = true;
-      ground.respawnTimer = 4; // a taken bottle is back four ticks later
+      ground.respawnTimer = BOTTLE_RESPAWN_TICKS;
       scene.dov.bottles.push(ground);
     }
   }
@@ -490,7 +507,7 @@ function createScenes(api, ctx) {
     state.scene = null;
     Scenes.fade(player, true);
     at(player, state, 2, () => {
-      state.scene = Scenes.open(player, "defender-of-varrock-finale", D.bounds, { musicTrack: D.music }, { instance: D.instance, at: D.stand, exit: D.exit });
+      state.scene = Scenes.open(player, "defender-of-varrock-finale", D.bounds, { musicTrack: D.music }, { instance: D.instance, at: D.stand, exit: D.earlyExit });
       const scene = state.scene;
       cutsceneState(player, true);
       for (const loc of D.locs) Scenes.loc(scene, loc, 0);
@@ -583,10 +600,16 @@ function createScenes(api, ctx) {
 
   // ------------------------------------------------------------------ ends that were not the script's
 
+  const died = new WeakSet();
+
   /** A scene ended some other way (a logout, a death, a teleport out of the base): nothing of it keeps running. */
   function ended(player, scene, logout) {
-    const manager = api.getItemOnGroundManager?.();
-    for (const ground of scene.dov?.bottles ?? []) manager?.deregister?.(ground);
+    if (scene.dov) {
+      // Twice: a bottle taken in the copy's last ticks is put back by its respawn task after the copy has gone.
+      const { CountdownTask, TaskManager } = api.core;
+      clearBottles(scene.dov);
+      if (CountdownTask && TaskManager) TaskManager.submit(new CountdownTask(scene.dov, BOTTLE_RESPAWN_TICKS + 1, () => clearBottles(scene.dov)));
+    }
     const state = playing.get(player);
     if (state && !state.done) {
       playing.delete(player);
@@ -596,9 +619,11 @@ function createScenes(api, ctx) {
         closeChat(player);
         cutsceneState(player, false);
         Scenes.closeFade(player);
-        if (scene.name !== BASE_SCENE && scene.exit) player.moveTo(new Location(...scene.exit));
+        // A death has already put the player where they respawn.
+        if (scene.name !== BASE_SCENE && scene.exit && !died.has(player)) player.moveTo(new Location(...scene.exit));
       }
     }
+    died.delete(player);
     if (scene.name === BASE_SCENE) ctx.leftBase(player, logout);
   }
 
@@ -616,6 +641,8 @@ function createScenes(api, ctx) {
 
   api.onPlayerLogout(loggedOut);
   api.onCustomEvent("player:world-input", protect);
+  api.onCustomEvent("interface:close", protect);
+  api.onCustomEvent("player:died", ({ player }) => { if (playing.has(player)) died.add(player); });
 
   return {
     DATA, enterBase, leaveBase, inBase, source, adopt, zombieDied, mist, takeMist, castBase,

@@ -1,140 +1,72 @@
 "use strict";
 
+// The PvP hotspots (data/hotspots.json): places in the Wilderness where PvP bots stay and fight
+// each other. Each is `{ id, x, y, radius, combat?: [min, max], smite?, f2p?, profiles?,
+// fightsPerHour?, maxFights? }`: the square of `radius` around x/y; the combat band its bots' kits
+// are drawn in; protection prayers off (Smite only); free-to-play kits; the PvP profiles its bots
+// play (all when absent); how often each bot starts a fight (always when absent); and how many
+// fights it holds at once. How many bots stand in one is a plan row's count (Plans.ScriptBots).
+
+const fs = require("fs");
+const path = require("path");
 const { server } = require("./Game.ScriptBots");
-const { readBotSites } = require("./Sites.ScriptBots");
 const { listPvpProfiles } = require("./PvpProfileRegistry.ScriptBots");
-const { normalizeRegionDensity } = require("./RegionDensity.ScriptBots");
 
-function freezeArea(area) {
-  if (!area || !Number.isFinite(area.minX) || !Number.isFinite(area.maxX) ||
-      !Number.isFinite(area.minY) || !Number.isFinite(area.maxY)) {
-    throw new Error("[pvp bot loadouts] hotspot has an invalid area");
+const HOTSPOTS_FILE = path.join(__dirname, "data", "hotspots.json");
+
+/** A hotspots.json entry in the shape the PvP engine reads. */
+function toHotspot(spot) {
+  if (!spot?.id || !Number.isInteger(spot.x) || !Number.isInteger(spot.y)) {
+    throw new Error(`[hotspots] ${spot?.id ?? "a hotspot"} needs an id and integer x and y`);
   }
+  const z = spot.z ?? 0;
+  const radius = spot.radius ?? 6;
   return Object.freeze({
-    minX: area.minX,
-    maxX: area.maxX,
-    minY: area.minY,
-    maxY: area.maxY,
-    z: area.z ?? 0,
-  });
-}
-
-function freezeHotspot(hotspot) {
-  return Object.freeze({
-    ...hotspot,
-    area: freezeArea(hotspot.area),
+    id: spot.id,
+    anchor: Object.freeze({ x: spot.x, y: spot.y, z }),
+    area: Object.freeze({ minX: spot.x - radius, maxX: spot.x + radius, minY: spot.y - radius, maxY: spot.y + radius, z }),
     // Free worlds only have f2p gear, which can't reach members combat bands.
-    combatLevelRange: server().membersWorld() ? hotspot.combatLevelRange : undefined,
-    anchor: Object.freeze({ ...(hotspot.anchor ?? {}) }),
+    combatLevelRange: spot.combat && server().membersWorld() ? Object.freeze({ min: spot.combat[0], max: spot.combat[1] }) : undefined,
+    smiteOnly: spot.smite === true,
+    f2p: spot.f2p === true,
     // How often each bot here starts a fight; null: whenever it has a target.
-    fightsPerHour: Number.isFinite(hotspot.fightsPerHour) ? Math.max(0, hotspot.fightsPerHour) : null,
-    maxSimultaneousFights: Number.isFinite(hotspot.maxSimultaneousFights)
-      ? Math.max(1, Math.floor(hotspot.maxSimultaneousFights))
-      : null,
-    allowedProfiles: Object.freeze([...(hotspot.allowedProfiles ?? [])]),
+    fightsPerHour: Number.isFinite(spot.fightsPerHour) ? Math.max(0, spot.fightsPerHour) : null,
+    maxSimultaneousFights: Number.isFinite(spot.maxFights) ? Math.max(1, Math.floor(spot.maxFights)) : null,
+    allowedProfiles: Object.freeze([...(spot.profiles ?? listPvpProfiles().map((profile) => profile.id))]),
   });
 }
 
-/**
- * PvP bots are configured with the rest of the bot population, in bot-sites.json: the
- * "pvp" block holds pool size and active-region spread, and every site with a `pvp`
- * block is a hotspot. Its bots draw kits (PvpKits) in its combat band: free-to-play kits at a
- * free-to-play hotspot (`pvp.f2p`), members kits elsewhere.
- */
-//
-// Read on first use, not when the module loads: the sites apply the world config, which the bot
-// reads through the core API the PlayerSdk plugin binds at register.
+// Read on first use: the world type (members or not) is known by then.
 let loaded = null;
 function registry() {
   if (loaded) return loaded;
-  const sitesFile = readBotSites();
-  const config = sitesFile.pvp ?? {};
-  const pool = Math.max(0, Math.floor(Number(config.botPool ?? 0)));
-  const hotspots = loadWildernessHotspots(sitesFile);
-  loaded = {
-    smiteOnlyRegions: new Set(config.smiteOnlyRegions ?? []),
-    settings: Object.freeze({
-      botPool: pool,
-      activeRegionBotsPerRegion: Math.max(0, Math.floor(Number(config.activeRegionBotsPerRegion ?? 0))),
-      activeRegionBotsByRegion: normalizeRegionDensity(config.activeRegionBotsByRegion, pool),
-      activeRegionInset: Math.max(0, Math.floor(Number(config.activeRegionInset ?? 0))),
-    }),
-    hotspots,
-    ids: Object.freeze(Object.keys(hotspots)),
-  };
+  const hotspots = new Map();
+  for (const spot of JSON.parse(fs.readFileSync(HOTSPOTS_FILE, "utf8"))) {
+    if (hotspots.has(spot?.id)) throw new Error(`[hotspots] ${spot.id} is listed twice`);
+    hotspots.set(spot.id, toHotspot(spot));
+  }
+  const all = Object.freeze([...hotspots.values()]);
+  // On a free-to-play world only a free-to-play hotspot with its anchor in free land is usable.
+  const usable = Object.freeze(all.filter((hotspot) =>
+    (server().membersWorld() || hotspot.f2p) && !server().membersArea(hotspot.anchor.x, hotspot.anchor.y)));
+  loaded = { hotspots, all, usable };
   return loaded;
 }
 
-
-/** A bot-sites.json PvP site in the hotspot shape the PvP brain reads. */
-function siteToHotspot(site) {
-  const { pvp } = site;
-  const z = site.z ?? 0;
-  const radius = site.radius ?? 6;
-  return {
-    id: site.id,
-    enabled: site.enabled === true,
-    targetBots: site.bots,
-    anchor: { x: site.x, y: site.y, z },
-    area: site.area
-      ? { ...site.area, z: site.area.z ?? z }
-      : { minX: site.x - radius, maxX: site.x + radius, minY: site.y - radius, maxY: site.y + radius, z },
-    fightsPerHour: pvp.fightsPerHour,
-    maxSimultaneousFights: pvp.maxFights,
-    smiteOnly: pvp.smiteOnly === true,
-    f2p: pvp.f2p === true,
-    combatLevelRange: pvp.combat ? { min: pvp.combat[0], max: pvp.combat[1] } : undefined,
-    allowedProfiles: pvp.profiles ?? listPvpProfiles().map((profile) => profile.id),
-  };
-}
-
-function loadWildernessHotspots(sitesFile) {
-  const hotspots = {};
-  for (const site of (sitesFile.sites ?? []).filter((entry) => entry.pvp)) {
-    if (!site.id || hotspots[site.id]) {
-      throw new Error("[bot sites] PvP site ids must be unique");
-    }
-    hotspots[site.id] = freezeHotspot(siteToHotspot(site));
-  }
-  return Object.freeze(hotspots);
-}
-
 function getWildernessHotspot(hotspotId) {
-  return registry().hotspots[hotspotId] ?? null;
-}
-
-function usesSmiteOnlyPrayers(player, state) {
-  if (getWildernessHotspot(state?.pvp?.hotspotId)?.smiteOnly === true) return true;
-  const location = player ? server().location(player) : null;
-  return location != null && registry().smiteOnlyRegions.has(
-    `${location.z}:${location.x >> 6}:${location.y >> 6}`
-  );
+  return registry().hotspots.get(hotspotId) ?? null;
 }
 
 function listWildernessHotspots() {
-  const { ids, hotspots } = registry();
-  return ids.map((hotspotId) => hotspots[hotspotId]);
-}
-
-// On a free-to-play world only a free-to-play hotspot with its anchor in free land is usable.
-function isHotspotUsable(hotspot) {
-  return hotspot.enabled === true &&
-    (server().membersWorld() || hotspot.f2p) &&
-    !server().membersArea(hotspot.anchor.x, hotspot.anchor.y);
-}
-
-// The world type is fixed at startup, so the usable set is resolved once, on first use (the
-// world's definition is read by then): bot navigation asks for it inside its tile loops.
-let enabledHotspots = null;
-function enabledWildernessHotspots() {
-  enabledHotspots ??= Object.freeze(
-    listWildernessHotspots().filter(isHotspotUsable)
-  );
-  return enabledHotspots;
+  return [...registry().all];
 }
 
 function getEnabledWildernessHotspots() {
-  return enabledWildernessHotspots().slice();
+  return [...registry().usable];
+}
+
+function usesSmiteOnlyPrayers(player, state) {
+  return getWildernessHotspot(state?.pvp?.hotspotId)?.smiteOnly === true;
 }
 
 function hotspotContainsLocation(hotspot, location) {
@@ -149,19 +81,14 @@ function hotspotContainsLocation(hotspot, location) {
 
 /** The hotspot's anchor tile, `{ x, y, z }`. */
 function hotspotAnchorTile(hotspot) {
-  if (!hotspot?.anchor) return null;
-  return { x: hotspot.anchor.x, y: hotspot.anchor.y, z: hotspot.anchor.z ?? 0 };
+  return hotspot?.anchor ? { ...hotspot.anchor } : null;
 }
 
 function isOutsideWildernessHotspots(location) {
-  return !enabledWildernessHotspots().some((hotspot) => hotspotContainsLocation(hotspot, location));
+  return !registry().usable.some((hotspot) => hotspotContainsLocation(hotspot, location));
 }
 
 module.exports = {
-  _test: { siteToHotspot },
-  get PVP_BOT_SETTINGS() { return registry().settings; },
-  get WILDERNESS_HOTSPOT_IDS() { return registry().ids; },
-  get WILDERNESS_HOTSPOTS() { return registry().hotspots; },
   hotspotAnchorTile,
   getEnabledWildernessHotspots,
   getWildernessHotspot,

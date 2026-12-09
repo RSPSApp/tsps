@@ -51,12 +51,12 @@ const DEFAULTS = Object.freeze([
   {
     id: "wilderness-pvp",
     name: "Wilderness PvP",
-    description: "PKers kept in each Wilderness hotspot (bot-sites.json), and 16 roaming around every player elsewhere in the Wilderness.",
+    description: "PKers kept in each Wilderness hotspot (scripts/pvp/data/hotspots.json), and 16 roaming around every player elsewhere in the Wilderness.",
     rows: [
       { script: "pvp_fighter", count: 5, params: { hotspot: "edge_low" }, location: { x: 3073, y: 3531, z: 0 }, keep: true, prefix: "Pker" },
       { script: "pvp_fighter", count: 5, params: { hotspot: "edge_mid" }, location: { x: 3090, y: 3531, z: 0 }, keep: true, prefix: "Pker" },
       { script: "pvp_fighter", count: 5, params: { hotspot: "edge_mains" }, location: { x: 3108, y: 3531, z: 0 }, keep: true, prefix: "Pker" },
-      { script: "pvp_fighter", count: 10, params: { hotspot: "varrock_ditch" }, location: { x: 3243, y: 3526, z: 0 }, keep: true, prefix: "Pker" },
+      { script: "pvp_fighter", count: 10, params: { hotspot: "varrock_ditch" }, location: { x: 3245, y: 3533, z: 0 }, keep: true, prefix: "Pker" },
       { script: "pvp_fighter", count: 845, params: { hotspot: "roaming" }, near: NEAR_WILDERNESS_PLAYERS, perRegion: 16, prefix: "Pker" },
     ],
   },

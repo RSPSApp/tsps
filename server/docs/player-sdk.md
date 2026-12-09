@@ -515,7 +515,9 @@ line and the gear and supplies (fixed items, choices, pools, a magic package). N
 said about a kit: its combat level, style (`hybrid` when it casts, `range` when its weapon fires
 or is thrown, else `melee`) and whether it is free-to-play (normal spellbook, free spells, only
 free items) are read from it (`PvpKits.ScriptBots.js`). A hotspot's bots draw by weight from the
-kits in its `combat` band, free-to-play ones at an `f2p` hotspot and members ones elsewhere;
+kits in its `combat` band, free-to-play ones at an `f2p` hotspot and members ones elsewhere
+(the hotspots are `scripts/pvp/data/hotspots.json`: a place, a radius, the band, Smite only,
+free-to-play, profiles, fights per hour; how many bots stand in one is a plan row's count);
 roamers draw from every members kit, minigames by their tier's band. A kit may limit itself to
 some profiles (`minimumProfileIds`).
 

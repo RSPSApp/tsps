@@ -65,6 +65,18 @@ module.exports = function registerOneSmallFavourQuest(api) {
     }, true)));
   }
 
+  /**
+   * Runs `fn` once the player's conversation has closed, however it closed (continued to its end, walked away, another
+   * interface): a scene's clean-up that its last line's continue would otherwise do. Ours; gives up after 200 ticks.
+   */
+  function whenChatCloses(player, fn, waited = 0) {
+    Scenes.later(player, 2, () => {
+      const open = player.getDialogueManager().getCurrent?.() || (player.getPacketSender().getChatboxGroupId?.() ?? -1) >= 0;
+      if (open && waited < 200) return whenChatCloses(player, fn, waited + 2);
+      fn();
+    });
+  }
+
   /** `chain("onLine", fn)`: several units listen on one hook; for item-on-object the first to handle it wins. */
   function chain(name, fn) {
     const previous = osf[name];
@@ -99,7 +111,7 @@ module.exports = function registerOneSmallFavourQuest(api) {
 
   const osf = {
     NAME: PAGE, PAGE, STAGE: State.STAGE, BIT: State.BIT, LIGHTS: State.LIGHTS, NPC, ITEM, LOC,
-    state, has, add, take, amount, boxes, held, chain, optionNamed, isReferenceBranch,
+    state, has, add, take, amount, boxes, held, chain, optionNamed, isReferenceBranch, whenChatCloses,
     later: (player, ticks, fn) => Scenes.later(player, ticks, fn),
     markCurrentSave: (player) => player.setAttribute(State.SAVE_VERSION_ATTRIBUTE, State.SAVE_VERSION),
     get quest() { return quest; },

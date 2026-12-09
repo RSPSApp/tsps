@@ -191,3 +191,35 @@ test("the journal shows live's snapshot for the stage and strikes it through onc
   assert.equal(complete.at(-1), "<col=ff0000>QUEST COMPLETE!");
   assert.ok(complete[0].startsWith("<str>"));
 });
+
+test("every condition and action of the page is answered here or played where it belongs", () => {
+  // Steps no unit of this quest answers, each with where it is handled instead.
+  const elsewhere = new Map([
+    ...["F7ULNK", "NaGkyt", "bc12Bc"].map((id) => [id, "named shop: NpcDialogues opens it"]),
+    ...["4kcivD", "bMfkaS", "WsCsbT", "83sE3M", "Ga-EA_", "WUXHEJ", "_-vloh", "b-i7IK", "2FpbvQ", "N62aqF"]
+      .map((id) => [id, "Aggie's dyes and insults: handed to her own page (Prince Ali Rescue, DialogueHandouts)"]),
+    ...["oQuAx0", "Y5kbOg", "wnm-1i"].map((id) => [id, "Cromperty's essence claim: handed to his own page"]),
+    ...["i0LfuV", "iH7IEM", "T_EyeN"].map((id) => [id, "the landing lights' boxes: played by the Lights unit"]),
+  ]);
+  const fs = require("node:fs");
+  const dir = require("node:path").resolve(__dirname, "../plugins/quests/onesmallfavour");
+  const source = fs.readdirSync(dir).filter((file) => file.endsWith(".js")).map((file) => fs.readFileSync(`${dir}/${file}`, "utf8")).join("\n");
+  const unanswered = [];
+  const check = (id, text) => {
+    if (elsewhere.has(id) || source.includes(`"${id}"`)) return;
+    if (text && source.includes(String(text).slice(0, 60))) return;
+    unanswered.push(`${id} ${text ?? ""}`);
+  };
+  const walk = (steps) => {
+    for (const step of steps ?? []) {
+      if (step?.type === "condition" || step?.type === "action") check(step.id, step.text);
+      for (const option of step?.options ?? []) {
+        if (option.condition) check(option.condition_id ?? option.id, option.condition);
+        walk(option.steps);
+      }
+      walk(step?.steps);
+    }
+  };
+  for (const steps of [...Object.values(record.variants), ...Object.values(record.branches ?? {})]) walk(steps);
+  assert.deepEqual(unanswered, []);
+});

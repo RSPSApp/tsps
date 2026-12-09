@@ -97,11 +97,12 @@ module.exports = function attachLights(api, osf) {
     state.setBit(player, BIT.FIXED + light.index);
     const count = fixedCount(player);
     osf.boxes(player, [
-      { text: `You place the ${light.gem} in the landing light. It seems to look right.`, items: [itemId],
-        // t4963: 125 lands as the eighth light's box is continued, with the last count box.
-        then: () => { if (count === LIGHTS.length) state.advance(player, STAGE.LIGHTS, STAGE.LIGHTS_FIXED); } },
+      { text: `You place the ${light.gem} in the landing light. It seems to look right.`, items: [itemId] },
       { text: COUNT_MESSAGES[count - 1] },
     ]);
+    // t4963 sets 125 as the eighth light's box is continued; here it is set with the placement, so walking away
+    // from the box cannot leave every light fixed at 120.
+    if (count === LIGHTS.length) state.advance(player, STAGE.LIGHTS, STAGE.LIGHTS_FIXED);
     return true;
   }
 
@@ -120,7 +121,13 @@ module.exports = function attachLights(api, osf) {
     event.after = () => {
       after?.();
       state.setBit(player, BIT.ALL_LIGHTS);
+      // Busy while the camera sweeps (live's busy=1); the next line frees the player.
+      player.getMovementQueue().reset().setBlockMovement(true);
       for (const [ticks, shot] of SWITCH_CAMERA) osf.later(player, ticks, () => camera(player, shot));
+      osf.later(player, SWITCH_PAUSE_TICKS, () => {
+        player.getMovementQueue().setBlockMovement(false);
+        osf.whenChatCloses(player, () => player.getPacketSender().sendCameraReset());
+      });
     };
   }
 

@@ -28,7 +28,7 @@ module.exports = function attachVane(api, osf) {
   const LADDER_TILE = new Location(2715, 3472, 1);
   const TRAPDOOR_TILE = new Location(2715, 3472, 3);
   const ROOF_TILE = new Location(2714, 3472, 3);
-  const BELOW_TILE = new Location(2715, 3471, 1);
+  const BELOW_TILE = new Location(2714, 3472, 1); // t6183
 
   const fitted = (player, part) => state.bit(player, part.bit) === 1;
   const vaneComplete = (player) => PARTS.every((part) => fitted(player, part));

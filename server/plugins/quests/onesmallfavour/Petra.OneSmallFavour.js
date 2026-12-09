@@ -242,6 +242,7 @@ module.exports = function attachPetra(api, osf) {
       }
       casting.delete(player);
       play(player, `${B}freeing-petra`);
+      osf.whenChatCloses(player, () => removePetra(player)); // closed before her last line: she goes, the player is free
     });
   }
 
@@ -262,8 +263,13 @@ module.exports = function attachPetra(api, osf) {
     }
     if (npcId !== NPC.PETRA || !petras.has(player)) return;
     if (text.startsWith("Well, at least I'm ok")) {
+      // `before` runs as the line is reached: she walks out while it shows (t5564-5570).
       const petra = petras.get(player);
-      osf.later(player, 1, () => { for (const tile of PETRA_EXIT) petra?.getMovementQueue().addCheckpoint?.(tile); });
+      const before = event.before;
+      event.before = () => {
+        before?.();
+        osf.later(player, 1, () => { for (const tile of PETRA_EXIT) petra?.getMovementQueue().addCheckpoint?.(tile); });
+      };
     }
     if (text.startsWith("No problem...I'll probably see you back at the Seers Village.")) {
       const after = event.after;

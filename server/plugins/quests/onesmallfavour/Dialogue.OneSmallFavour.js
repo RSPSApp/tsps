@@ -530,7 +530,11 @@ module.exports = function attachDialogue(api, osf) {
       STAGE.SANFEW_AGREED, STAGE.GANG],
     [NPC.HAMMERSPIKE, "Ok then, fair enough....I'll leave her alone",
       STAGE.GANG_THREE, STAGE.HAMMERSPIKE_YIELDS],
-    [NPC.HORVIK, "Great! Let's have a look at them then!", STAGE.SALTS, STAGE.MEDICINE],
+    // t7571: Horvik takes the tincture and the salts with this line (two slots emptied, 240 to 245).
+    [NPC.HORVIK, "Great! Let's have a look at them then!", STAGE.SALTS, STAGE.MEDICINE, (player) => {
+      take(player, ITEM.HERBAL_TINCTURE, 1);
+      take(player, ITEM.BREATHING_SALTS, 1);
+    }],
     [NPC.JOHANHUS, "Good...I have things to do and I've had enough of people messing me about.", STAGE.CAGES_DELIVERED, STAGE.JIMMY_FREED],
     [NPC.PETRA, "Oh, right, yes, well I guess I'd better go back there", STAGE.SECOND_CAST, STAGE.PETRA_FREED],
     [NPC.SHANKS, "Well...the choice is yours! Do like me and never do favours", STAGE.AXE, STAGE.SHANKS],
@@ -556,12 +560,17 @@ module.exports = function attachDialogue(api, osf) {
         action();
       };
     };
-    for (const [npcs, line, from, to] of LINE_STAGES) {
-      if (text.startsWith(line) && is(npcs, npcId) && stage === from) {
-        then(() => state.advance(player, from, to));
-        osf.onStageLine?.(event, to);
-        return;
-      }
+    for (const [npcs, line, from, to, effect] of LINE_STAGES) {
+      if (!text.startsWith(line) || !is(npcs, npcId) || stage > from) continue;
+      // Lines are built ahead of being shown (up to the next line with an `after`), so the stage is checked on the
+      // continue, when advance re-reads it; the scene a stage line plays is set up only when it applies now.
+      then(() => {
+        if (state.getStage(player) !== from) return;
+        effect?.(player);
+        state.advance(player, from, to);
+      });
+      if (stage === from) osf.onStageLine?.(event, to);
+      return;
     }
     for (const [npcs, line, itemId, when] of LINE_GIFTS) {
       if (text.startsWith(line) && is(npcs, npcId) && when(stage) && !has(player, itemId)) {

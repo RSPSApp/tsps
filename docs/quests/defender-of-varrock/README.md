@@ -20,6 +20,10 @@ and infinite hitpoints were on. Two `::tele`s were also needed after the start (
 
 ## Findings
 
+- **fixed, automated checks only** [#7614](https://github.com/RSPSApp/tsps/issues/7614): Elias refuses an occupied follower slot without hiding his waiting spawn, runs with the player and returns to walking; inspecting trail clues plays cache sequence 5216. The base is multicombat and hides its combat zombies per player until the first balcony is finished (existing cutscene views remain visible). Gates use the captured open-leaf swap, a real crossing and two-tick restore; the first mist admission waits for the crossing before starting Arrav's existing dialogue. Dialogue resumes are refused through the full fade-out/fade-in transition. Chaos golems reset the rubble's awakening sequence on changing form. The invaded guards and combat Arrav fight the invasion zombies through NPC rivalries. Reading the list opens interface 203 with the captured elder names.
+- **deferred by request** [#7614](https://github.com/RSPSApp/tsps/issues/7614): cutscene choreography, actor population, camera placement/control, dream staging, Dimintheis's shield activation and the finale remain unchanged. This includes the missing zombie formation during the third view. No new real-client visual acceptance was performed.
+- **evidence** The attached `DefenderOfVarrock.bin` (revision 243) was transcribed locally. Inspect: sequence 5216; Elias: two-step run updates; gates: closed 50149/50150, opened 50147, inviswall 38848, sound 71 and a two-tick restore; golem: type 10690 to 10689 with sequence -1; elders: interface 203 component 2. The supplied capture has no occupied-pet refusal; its new plain refusal message is a fallback, not a claimed retail transcript quote.
+
 - **open** Roald, Prysin and Aeonisig, asked a second time, say short recorded lines (ticks 3921, 3946,
   3949) that aren't in `npc-dialogues.json`. They play their Wiki invasion talk instead until those
   lines are added through osrsreboxed-db.
@@ -58,7 +62,7 @@ and infinite hitpoints were on. Two `::tele`s were also needed after the start (
   portal (39549) did nothing. The player was teleported out. This isn't quest code and wasn't
   investigated.
 - **open** Cutscenes run on the real map with owner-only actors at the recording's tiles, not in
-  instances. The monk of Zamorak's arrival chatter and the scrolls' interface 203 page aren't shown.
+  instances. The monk of Zamorak's arrival chatter isn't shown.
 - **fixed** The base exit ladder dropped the player on (3345,3514), which is blocked. The recording
   lands on (3342,3515), and so does the plugin now (checked in game).
 - **fixed** Zombie hits closed the finale cutscene's dialogue. The player is untargetable during

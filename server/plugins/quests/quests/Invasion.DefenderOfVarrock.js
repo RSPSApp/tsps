@@ -180,7 +180,18 @@ function clearTint(player) {
   closeOverlay(player);
 }
 
+function registerArmyRivalry() {
+  const cache = api.core.CacheDefinitions;
+  const zombies = ["melee", "ranged"].flatMap((style) => Array.from({ length: 5 }, (_, index) =>
+    cache.getNpcId(`dov_armoured_zombie_varrock_${style}_${index + 1}`)));
+  const defenders = ["m_1", "m_2", "m_3", "f_1", "f_2", "f_3", "captain"]
+    .map((name) => cache.getNpcId(`dov_varrock_guard_${name}`));
+  defenders.push(cache.getNpcId("dov_arrav_combat"));
+  api.emitCustomEvent("npc-rivalries:add", { name: "Varrock defenders and Zemouregal's army", sides: [zombies, defenders] });
+}
+
 function attach(pluginApi) {
+  pluginApi.onServerStartup(registerArmyRivalry);
   pluginApi.onZoneEnter(REAL_ZONE, enterRealZone);
   pluginApi.onZoneExit(COPY_ZONE, leaveCopy);
 }

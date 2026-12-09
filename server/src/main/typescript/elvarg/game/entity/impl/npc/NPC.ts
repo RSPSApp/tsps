@@ -872,8 +872,17 @@ export class NPC extends Mobile {
         return this;
     }
 
+    private visibilityPredicate: ((player: Player) => boolean) | null = null;
+
+    /** Additional per-viewer visibility, independent of ownership and combat permissions. */
+    public setVisibilityPredicate(predicate: ((player: Player) => boolean) | null): this {
+        this.visibilityPredicate = predicate;
+        return this;
+    }
+
     public canBeObservedBy(player: Player): boolean {
-        return !this.ownerOnly || this.owner === player || this.additionalObservers?.(player) === true;
+        return (this.visibilityPredicate?.(player) ?? true)
+            && (!this.ownerOnly || this.owner === player || this.additionalObservers?.(player) === true);
     }
 
     public isOwnerOnly(): boolean {

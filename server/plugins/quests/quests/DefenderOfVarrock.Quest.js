@@ -38,7 +38,6 @@
  *   empty bottle on it consumes the object and fills the bottle. The captured base bottle
  *   spawns are normal reusable ground pickups. Both gates return the three empty bottles;
  * - the monk of Zamorak's overhead chatter (a random "upon arrival" line) is not shouted;
- * - the scrolls' interface 203 page the recording opens with the list is not shown;
  * - Curse of Arrav replaces the trapdoor multiloc 50689 with a permanently open 50141 and
  *   owns its clicks, so a Defender of Varrock descent can be its teleport: handleBaseEnter
  *   (a base-zone hook) then runs the stage transition;
@@ -281,6 +280,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     ObjectIdentifiers.TRAPDOOR_100, // 50141 Open
     ObjectIdentifiers.TRAPDOOR_101, // 50142 Enter
   ]);
+  const GATE_OPEN = api.core.CacheDefinitions.getLocId("dov_base_gate_open");
   const GATE_1 = ObjectIdentifiers.GATE_290; // 50149 at 3536,4571
   const GATE_2 = ObjectIdentifiers.GATE_291; // 50150 at 3540,4597
   const BALCONY_1_IDS = new Set([ObjectIdentifiers.BALCONY, ObjectIdentifiers.BALCONY_2]); // 50154/50155
@@ -301,6 +301,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     ...TRAPDOOR_OP_IDS,
     GATE_1,
     GATE_2,
+    GATE_OPEN,
     ...BALCONY_1_IDS,
     ...BALCONY_2_IDS,
     CENSUS_OBJECT,
@@ -565,6 +566,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const sceneState = new WeakMap();
   const dialogueContext = new WeakMap();
   const mistObjects = new WeakMap();
+  const fading = new WeakMap();
   const bottleRespawnPending = new WeakSet();
 
   function stageOf(player) {
@@ -778,6 +780,10 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   }
 
   function setFollowing(player, value) {
+    if (value && !ownsFollowerSlot(player)) {
+      player.sendMessage("Please pick up your pet before asking Elias to follow you.");
+      return false;
+    }
     player.setAttribute(FOLLOWING_ATTRIBUTE, value ? 1 : 0);
     syncElias(player);
   }
@@ -797,6 +803,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   }
 
   function syncElias(player) {
+    if (following(player) && !ownsFollowerSlot(player)) player.setAttribute(FOLLOWING_ATTRIBUTE, 0);
     const vis = eliasVis(player);
     player.getPacketSender().sendVarbit(VARBIT_ELIAS_VIS, vis);
     if (vis === VIS_FOLLOWING && !inScene.has(player)) placeFollower(player);
@@ -822,6 +829,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       npc.moveTo(new Location(at.getX() + 1, at.getY(), at.getZ()));
     }
     if (!ownsFollowerSlot(player)) return;
+    npc.setMovementSteps(player.getMovementQueue().isRunToggled() ? 2 : 1);
     npc.setFollowing(player);
     npc.setMobileInteraction(player);
     player.getPacketSender().sendConfig(VARP_FOLLOWER, (ELIAS_FOLLOWER << 16) | (npc.getIndex() & 0xffff));
@@ -845,6 +853,11 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
         removeFollower(player);
         return;
       }
+      if (!ownsFollowerSlot(player)) {
+        setFollowing(player, false);
+        return;
+      }
+      npc.setMovementSteps(player.getMovementQueue().isRunToggled() ? 2 : 1);
       const at = player.getLocation();
       const here = npc.getLocation();
       if (npc.getFollowing() !== player || here.getZ() !== at.getZ() ||
@@ -884,7 +897,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
    * and here any click would close the scene's chat before its handler ran.
    */
   function holdSceneInput(event) {
-    if (inScene.has(event.player)) event.handled = true;
+    if (inScene.has(event.player) || fading.has(event.player)) event.handled = true;
   }
 
   function inCutscene(player) {
@@ -1018,6 +1031,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
    * A scene's watch waits while a fade is under way.
    */
   function fadeMove(player, tile, then) {
+    const token = {};
+    fading.set(player, token);
     const state = sceneState.get(player);
     if (state) state.busy++;
     invasion.fade(player, true);
@@ -1026,7 +1041,13 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       if (tile) moveTo(player, tile);
       invasion.fade(player, false);
       then?.();
+      // The fade-in lasts 50 client cycles too. Do not accept queued continues under it.
+      later(player, 2, () => { if (fading.get(player) === token) fading.delete(player); });
     });
+  }
+
+  function holdFadeContinue(event) {
+    if (fading.has(event.player)) event.handled = true;
   }
 
   /**
@@ -1082,6 +1103,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   }
 
   function handleLogout({ player }) {
+    fading.delete(player);
     removeFollower(player);
     clearActors(player);
     if (inScene.delete(player)) {
@@ -1783,6 +1805,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     // The trail is followed from 4 until the base is entered (the key plant can be searched
     // again before then); live clears it at 18.
     if (stageOf(player) < STAGE_FOLLOWING || stageOf(player) >= STAGE_ENTERED_BASE) return;
+    player.performAnimation(new api.core.Animation(api.core.CacheDefinitions.getSeqId("hunting_searching_bushes")));
     const clue = huntingBaseId(event);
     const index = trailCount(player);
     // Recovery: the key plant can be searched again if the key was dropped or a
@@ -1911,19 +1934,40 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     descendToBase(player);
   }
 
-  function crossGate(player, gate2) {
+  function crossGate(player, gate2, then) {
     const gate = gate2 ? GATE_2_TILE : GATE_1_TILE;
-    const west = player.getLocation().getX() < gate.x;
-    const landing = gate2
-      ? (west ? GATE_2_EAST_LANDING : GATE_2_WEST_LANDING)
-      : (west ? GATE_1_EAST_LANDING : GATE_1_WEST_LANDING);
-    player.moveTo(new Location(landing.x, landing.y, 0));
+    const id = gate2 ? GATE_2 : GATE_1;
+    const object = api.core.MapObjects.getPrivateArea(player, id, new Location(gate.x, gate.y, 0))
+      ?? api.core.MapObjects.getPrivateArea(player, GATE_OPEN, new Location(gate.x - 1, gate.y, 0));
+    if (!object) return;
+    const from = player.getLocation().clone();
+    const destinationX = from.getX() < gate.x ? gate.x : gate.x - 1;
+    const area = player.getPrivateArea();
+    const request = { player, object, handled: false };
+    api.emitCustomEvent("door:open", request);
+    if (request.handled && request.crossingAccepted !== false && then) {
+      const waitForCrossing = (remaining) => later(player, 1, () => {
+        if (!questActive(player) || player.getHitpoints() <= 0 || player.getPrivateArea() !== area) return;
+        const at = player.getLocation();
+        if (at.getZ() === 0 && at.getY() === gate.y && at.getX() === destinationX) then();
+        else if (remaining > 0 && at.getZ() === 0 && at.getY() === gate.y && Math.abs(at.getX() - gate.x) <= 2) waitForCrossing(remaining - 1);
+      });
+      waitForCrossing(6);
+    }
+  }
+
+  function gateIdAt(objectId, location) {
+    if (objectId === GATE_1 || objectId === GATE_2) return objectId;
+    if (objectId !== GATE_OPEN || (location?.z ?? 0) !== 0) return null;
+    if (location?.x === GATE_1_TILE.x - 1 && location?.y === GATE_1_TILE.y) return GATE_1;
+    if (location?.x === GATE_2_TILE.x - 1 && location?.y === GATE_2_TILE.y) return GATE_2;
+    return null;
   }
 
   function handleGate(event) {
-    const { player, objectId } = event;
+    const { player } = event;
     if (!player) return;
-    const location = event.location;
+    const objectId = gateIdAt(event.objectId, event.location);
     if (objectId !== GATE_1 && objectId !== GATE_2) return;
     event.handled = true;
     if (!questActive(player)) return;
@@ -1951,12 +1995,10 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
         if (player.isRegistered?.() === false || !questActive(player)) return;
         // A second toggle before this ran has already crossed and started the scene.
         if (inCutscene(player) || (!gate2 && stageOf(player) >= STAGE_ARRAV)) return;
-        crossGate(player, gate2);
-        if (gate2) {
-          ensureBottleSource(player);
-          return;
-        }
-        playArravScene(player);
+        crossGate(player, gate2, () => {
+          if (gate2) ensureBottleSource(player);
+          else if (!inCutscene(player)) playArravScene(player);
+        });
       });
       return;
     }
@@ -1991,7 +2033,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       if (request.player) play(request.player, ELIAS_CHATHEAD, V_DOOR);
       return;
     }
-    if (objectId !== GATE_1 && objectId !== GATE_2) return;
+    if (!gateIdAt(objectId, request.location)) return;
     request.handled = true;
     handleGate(request);
   }
@@ -2282,6 +2324,17 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     inCutscene,
   });
 
+  function readElders(event) {
+    if (event.itemId !== LIST_OF_ELDERS_ITEM) return;
+    event.handled = true;
+    event.player.getPacketSender()
+      .sendString((203 << 16) | 2, "... and so, the Council of Avarrocka gathered to discuss the matter of Arrav. There was Tarrlo Remanis, Khom Prysin, Dathero Raispher, Marv Halen, Ramone Ravitz and Laris Gontamue. It was clear to all that the dream was the most dire of signs. Something had to be done about it...")
+      .sendInterface(203);
+  }
+
+  require("./Base.DefenderOfVarrock")(api, { stageOf, inCutscene, minimumStage: STAGE_FIRST_BOTTLES });
+  api.onItemAction("List of elders", { Read: readElders });
+  api.onInterfaceActionClick(holdFadeContinue);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onGroundItemPickup(handleBottlePickup);

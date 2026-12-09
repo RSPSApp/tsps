@@ -615,6 +615,14 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // Defender of Varrock capture: the gate swaps at ticks 1613-1615. Both gates swing
+    // west, are crossed on foot, and restore two ticks later; the quest owns admission.
+    ...[["dov_base_gate_closed_1", 3536, 4571], ["dov_base_gate_closed_2", 3540, 4597]].map(([name, x, y]) => Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId(name), x, y, 0, 0]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, 0],
+        [core.CacheDefinitions.getLocId("dov_base_gate_open"), x - 1, y, 0, 1]],
+      crossX: x, walkOver: true, strictCrossing: true, closeTicks: 2, openSoundId: 71,
+    })),
     // Museum cleaning gate: captures 1702 (rev226) and 1704 (rev227) show this shared
     // swap and three-tick restore; MuseumEntrance owns the admission check.
     Object.freeze({

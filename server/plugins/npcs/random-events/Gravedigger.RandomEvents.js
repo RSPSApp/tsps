@@ -52,7 +52,6 @@ const GRAVE_ANIMATION = 827;
 const GRAVE_SOUND = 2738;
 const GRAVE_DELAY = 1;
 const RETURN_DELAY = 9;
-const ZOMBIE = [13283, 13284, 13285, 13286, 13287];
 /** The zombie emotes' varbits, Zombie Dance first as in RSProx 550. */
 const EMOTE_UNLOCKS = new Map([["emote_zombie_dance", "Zombie Dance"], ["emote_zombie_walk", "Zombie Walk"]]);
 const LEO_TILE = [1928, 5003];
@@ -84,6 +83,10 @@ function settled(contents, owners) {
 module.exports = function attach(api, Events) {
   const I = api.core.ItemIdentifiers;
   const N = api.core.NpcIdentifiers;
+  // The reward is the Zombie outfit (Wiki: Gravedigger), never the 2015 Halloween Gravedigger
+  // outfit. Ids from the cache: Zombie shirt 7592, trousers 7593, mask 7594, gloves 7595,
+  // boots 7596.
+  const ZOMBIE = [I.ZOMBIE_SHIRT, I.ZOMBIE_TROUSERS, I.ZOMBIE_MASK, I.ZOMBIE_GLOVES, I.ZOMBIE_BOOTS];
 
   const definition = {
     id: N.LEO_2,

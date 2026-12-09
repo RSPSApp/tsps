@@ -349,6 +349,12 @@ players do not have any pieces stored in a bank, in their player-owned house, or
 [Drill Demon](https://oldschool.runescape.wiki/w/Drill_Demon): an Ultimate Ironman carries the
 pieces or stores them "inside their fancy dress box" before the emotes unlock.
 
+[Gravedigger](https://oldschool.runescape.wiki/w/Gravedigger) pays the wearable
+[zombie outfit](https://oldschool.runescape.wiki/w/Zombie_outfit), not the 2015 Halloween
+Gravedigger outfit. The Wiki item pages and cache give the ids: zombie shirt 7592, trousers
+7593, mask 7594, gloves 7595, boots 7596. The Gravedigger mask/top/leggings/boots/gloves
+13283-13287 (placeholders 18115-18119) are a different outfit and are never rewarded here.
+
 `::randevt [id]` now lists all 24 events on members worlds and 22 on F2P (Dr
 Jekyll and the Strange Plant are members-only). The zero-based order is: 0 Genie, 1 Sandwich Lady,
 2 Drunken Dwarf, 3 Rick Turpentine, 4 Certers, 5 Mysterious Old Man, 6 Dr

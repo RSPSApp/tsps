@@ -47,6 +47,7 @@ module.exports = function registerLostCityQuest(api) {
   const TREE_SPIRIT_NPC_ID = NpcIdentifiers.TREE_SPIRIT;
   const CAVE_MONK_NPC_ID = NpcIdentifiers.CAVE_MONK;
   const TOOL_LEPRECHAUN_NPC_IDS = new Set([
+    NpcIdentifiers.TOOL_LEPRECHAUN,
     NpcIdentifiers.TOOL_LEPRECHAUN_3,
     NpcIdentifiers.TOOL_LEPRECHAUN_4,
     NpcIdentifiers.TOOL_LEPRECHAUN_5,
@@ -287,7 +288,11 @@ module.exports = function registerLostCityQuest(api) {
       case CAVE_MONK_NPC_ID:
         return { page: "Cave monk", variant: "standard-dialogue" };
       default:
-        if (TOOL_LEPRECHAUN_NPC_IDS.has(npcId)) return "talking-to-a-tool-leprechaun";
+        // Wiki (Tool Leprechaun, Trivia): during Lost City the player can ask any of the
+        // Tool Leprechauns about Zanaris. The question leaves the menu once the quest ends.
+        if (TOOL_LEPRECHAUN_NPC_IDS.has(npcId) && stage >= STAGE_STARTED && stage < STAGE_COMPLETE) {
+          return "talking-to-a-tool-leprechaun";
+        }
         return null;
     }
   }

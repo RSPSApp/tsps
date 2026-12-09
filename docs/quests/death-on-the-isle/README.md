@@ -32,8 +32,9 @@ instance; here the same world tiles are used.
   our collision map, so the next tile on the recorded path is used.
 - **open** The "A Matter of Intrigue" music unlock, the cupboard line and repeat accusation menus are
   not done.
-- **fixed** Scene changes use the recorded fade timing: fade out, move two ticks later, fade in a tick
-  after. They land on the recorded tiles: cellar 1446,9338, cellar stairs 1450,2938, backstage
+- **fixed** Scene changes use the recorded fade timing: a fade started from dialogue moves three ticks
+  after the fade out and fades in a tick later; a fade started by clicking a loc moves two ticks
+  after it (1106: arrest 6237 → 6240/6241, cellar stairs 6381 → 6383/6384). They land on the recorded tiles: cellar 1446,9338, cellar stairs 1450,2938, backstage
   1468,9328, and the stage 1472,2929. The case-file step fades without a move, as recorded. Afterwards
   the arrest-room door lets the player walk out (before, the player was stuck in the room).
 - **fixed** The arrest takes the tray out of the player's hands (1106 tick 6240).

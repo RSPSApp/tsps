@@ -1645,6 +1645,22 @@ test('DOTI landing tiles are walkable in the cache map and the replaced tiles ar
   }
 });
 
+test('DOTI dialogue fades change the scene at T+3 and fade in at T+4, a tick behind the loc fades', () => {
+  const where = p => [p.getLocation().getX(), p.getLocation().getY()];
+  const stage = doti(); stage.h.quest.setStage(stage.p, 40);
+  const before = where(stage.p); let resumed = false;
+  stage.h.action(stage.p, 13834, 'lPk2UZ').wait(() => { resumed = true; });
+  stage.h.tick(2); assert.deepEqual(where(stage.p), before, 'not on stage at T+2');
+  stage.h.tick(1); assert.deepEqual(where(stage.p), [1472, 2929], 'on stage at T+3 (1106 6886 -> 6889)');
+  assert.equal(resumed, false, 'the conversation waits for the fade in');
+  stage.h.tick(1); assert.equal(resumed, true, 'fade in at T+4 (1106 tick 6890)');
+
+  const arrest = doti(); arrest.h.quest.setStage(arrest.p, 19);
+  arrest.h.action(arrest.p, 14091, 'GTGWOB').wait(noop);
+  arrest.h.tick(2); assert.equal(arrest.h.quest.getStage(arrest.p), 19, 'not arrested at T+2');
+  arrest.h.tick(1); assert.equal(arrest.h.quest.getStage(arrest.p), 20, 'arrested at T+3 (1106 6237 -> 6240)');
+});
+
 test('DOTI Attack uses the staged combat method and preserves actors through their scripted moves', () => {
   const { h, p } = doti(); h.quest.setStage(p, 40); h.action(p, 13834, 'lPk2UZ').wait(noop); h.tick(3);
   assert.equal(p.equipment[core.Equipment.WEAPON_SLOT].getId(), I.PROP_SWORD_3, 'the prop sword is wielded');

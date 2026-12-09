@@ -569,10 +569,15 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   /**
    * Every scene change in this quest is a fade (captures 1106 and 1695 send no camera packets):
-   * fade out, the move two ticks on, the fade in the tick after. A fade with no move changes the
-   * scene a tick later (`changeTick: 3`: Adala heading inside, the case file, the departures).
+   * fade out at T, the scene change at T+3 and the fade in at T+4 when a dialogue continue starts
+   * it (1106: villa entry 6099 → 6102/6103, arrest 6237 → 6240/6241, the stage 6886 → 6889/6890).
+   * A loc click handles a tick later, so its fades change at T+2 and fade in at T+3
+   * (`LOC_FADE_TICKS`: cellar stairs 6381 → 6383/6384, backstage 6778 → 6780/6781).
    */
-  function fadeMove(player, move, resume, { changeTick = 2 } = {}) {
+  const DIALOGUE_FADE_TICKS = 3;
+  const LOC_FADE_TICKS = 2;
+
+  function fadeMove(player, move, resume, { changeTick = DIALOGUE_FADE_TICKS } = {}) {
     Scenes.fade(player, true); Scenes.controls(player, true);
     Scenes.later(player, changeTick, move);
     Scenes.later(player, changeTick + 1, () => { Scenes.fade(player, false); Scenes.controls(player, false); resume?.(); });
@@ -1730,7 +1735,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         fadeStep(event, () => {
           if (!hasItem(player, CASE_FILE)) addItem(player, CASE_FILE);
           if (stageOf(player) < STAGE_CELLAR_DONE) quest.setStage(player, STAGE_CELLAR_DONE);
-        }, { changeTick: 3 });
+        });
         return;
       case "saoG_F":
         fadeStep(event, () => {
@@ -1750,14 +1755,14 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
           removeTracked(player, "adala-boss");
           removeAccusationActor(player, ADALA);
           if (stageOf(player) < STAGE_ADALA_GONE) quest.setStage(player, STAGE_ADALA_GONE);
-        }, null, { changeTick: 3 });
+        });
         return;
       case "QJgNYI":
         event.box = { statement: true, holdTicks: FADE_BOX_HOLD };
         fadeMove(player, () => {
           if (stageOf(player) < STAGE_ACCUSATION_DONE) quest.setStage(player, STAGE_ACCUSATION_DONE);
           Scenes.end(player, false);
-        }, null, { changeTick: 3 });
+        });
         return;
       case '33aVQJ':
         event.handled = true; stageStrike(player, 3, 1, [1470, 2936]); player.setAttribute(flagKey('fight.step'), 1); return;
@@ -1934,7 +1939,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     // (55379's transform table), so entering the cellar is the "in the cellar"
     // checkpoint (Quest Helper's getWineStep sits on 18 too).
     if (stage < STAGE_WINE_INVESTIGATED) quest.setStage(player, STAGE_WINE_INVESTIGATED);
-    fadeMove(player, () => player.moveTo(CELLAR_INSIDE));
+    fadeMove(player, () => player.moveTo(CELLAR_INSIDE), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The cellar stairs keep the player below until the wine and the crash are dealt with (Wiki transcript). */
@@ -1950,7 +1955,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       playVariant(player, STRADIUS, "inside-villa-lucens-attempting-to-climb-the-stairs-after-investigating-the-wine");
       return;
     }
-    fadeMove(player, () => player.moveTo(CELLAR_STAIR_OUT));
+    fadeMove(player, () => player.moveTo(CELLAR_STAIR_OUT), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The villa's upper floors are off limits until the guards take everyone up (Wiki transcript). */
@@ -2039,7 +2044,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       );
       return;
     }
-    fadeMove(player, () => player.moveTo(BACKSTAGE_INSIDE));
+    fadeMove(player, () => player.moveTo(BACKSTAGE_INSIDE), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The clicked loc's tile: event.location for real clicks, the object's location in tests. */
@@ -2165,7 +2170,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         return handleCellarStairs(event);
       case CELLAR_STAIR_EXIT_BACKSTAGE:
         event.handled = true;
-        fadeMove(player, () => player.moveTo(THEATRE_OUTSIDE));
+        fadeMove(player, () => player.moveTo(THEATRE_OUTSIDE), null, { changeTick: LOC_FADE_TICKS });
         return;
       case VILLA_STAIRCASE_UP:
         return handleVillaStaircase(event);

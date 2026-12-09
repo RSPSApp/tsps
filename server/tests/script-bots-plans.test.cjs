@@ -107,3 +107,33 @@ test("plugins register plans through script-bots:plan", () => {
   assert.equal(event.registered, true);
   assert.equal(control("plans").find((plan) => plan.id === "plugin-crowd").source, "plugin");
 });
+
+test("a row with players runs the script on players already online; stopping ends it there", () => {
+  const api = setup();
+  const runs = [];
+  const stops = [];
+  api.onCustomEvent("sdk:run-script", (event) => {
+    runs.push(event);
+    event.execution = { params: event.params, summary: () => ({ status: "running" }) };
+  });
+  api.onCustomEvent("sdk:stop", (event) => stops.push(event.username));
+  control("plan-save", { plan: { id: "crew", name: "Crew", rows: [{ script: "roam", players: ["Ann", "Bob", "Ann"], params: { radius: 5 } }] } });
+  const deployed = control("plan-deploy", { id: "crew" });
+  assert.deepEqual(deployed.players, ["Ann", "Bob"]);
+  assert.deepEqual(runs.map((run) => [run.username, run.id, run.origin]), [["Ann", "roam", "plan:crew"], ["Bob", "roam", "plan:crew"]]);
+  assert.deepEqual(spawned, [], "no new bots are logged in");
+  const stopped = control("plan-stop", { id: "crew" });
+  assert.deepEqual(stopped.stopped, ["Ann", "Bob"]);
+  assert.deepEqual(stops, ["Ann", "Bob"]);
+});
+
+test("play-many reports the players that could not take the script", () => {
+  const api = setup();
+  api.onCustomEvent("sdk:run-script", (event) => {
+    if (event.username === "Bad") event.error = "offline";
+    else event.execution = { params: event.params };
+  });
+  const result = control("play-many", { players: ["Ann", "Bad"], script: "roam" });
+  assert.deepEqual(result.played, ["Ann"]);
+  assert.match(result.problems[0], /Bad: offline/);
+});

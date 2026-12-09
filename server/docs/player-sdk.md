@@ -666,6 +666,27 @@ server, its connection and browser calls, are named there with the reason).
 ScriptBots has no mind provider yet (the PlayerBots minds stay with PlayerBots), and the Living
 World's parts listed above as not carried over.
 
+## Minigame scripts
+
+`last_man_standing`, `bounty_hunter`, `soul_wars`, `pest_control` and `castle_wars`
+(`plugins/scriptbots/scripts/MinigameScripts.plugin.js`) are ScriptBots scripts: visible in
+`::sbots`, the panel and the MCP, deployable and stoppable like any other. The minigame decides
+and the script acts: each turn the script asks the minigame (`<game>:bot-turn`) and carries out
+the order it answers with (walk, attack, click an object, use an item, gear, wait, leave) through
+client clicks. Minigames deploy and remove their bots through `script-bots:control`; none of them
+requires `plugins/bots` (a test enforces it). Their bots wear no cape, and Castle Wars bots no
+head item, so the team hood and cloak fit.
+
+## One system for runs and plans
+
+A deployment plan is a saved list of rows; a row is a script with parameters on either N new bots
+(`count`, `location`) or players already online (`players`). The agent MCP's
+`run_script_on_players` is the same thing unsaved: both go through the control's `play`, which
+assigns the script to a ScriptBots bot and runs it through the player SDK on anyone else.
+Stopping a plan logs its new bots out and ends the script on its players. What the MCP adds is
+intervention on top: `execute_code` takes a bot over, `set_bot_params` changes the running
+script, `stop_execution` ends it.
+
 ## Decisions
 
 1. `getNearby*` default to 15 tiles, with a `radius` option, as the MCP's `observe` does.

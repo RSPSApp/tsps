@@ -918229,8 +918229,9 @@
                               "player": "Okay, here's 500 coins, I'll buy one."
                             },
                             {
-                              "type": "unavailable",
-                              "id": "wH9zgt"
+                              "type": "message",
+                              "text": "You hand over 500 coins for the [opal/jade/red topaz].",
+                              "id": "uR5HcX"
                             }
                           ]
                         },

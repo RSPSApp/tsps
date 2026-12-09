@@ -1242,10 +1242,6 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         return render.mapOverheadColor(this, rawColor);
     }
 
-    public resolveModIcon(modIcon: number | undefined): number | undefined {
-        return render.resolveModIcon(this, modIcon);
-    }
-
     public getSequenceVerticalOffsetTiles(seqId: number | undefined): number {
         return render.getSequenceVerticalOffsetTiles(this, seqId);
     }

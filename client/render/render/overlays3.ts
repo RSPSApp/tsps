@@ -379,14 +379,6 @@ export function mapOverheadColor(host: WebGLOsrsRendererHost, rawColor: number |
     
 }
 
-export function resolveModIcon(host: WebGLOsrsRendererHost, modIcon: number | undefined): number | undefined {
-
-        if (modIcon == null) return undefined;
-        const idx = modIcon | 0;
-        return idx >= 0 ? idx : undefined;
-    
-}
-
 export function getSequenceVerticalOffsetTiles(host: WebGLOsrsRendererHost, seqId: number | undefined): number {
 
         const id = seqId == null ? -1 : seqId | 0;

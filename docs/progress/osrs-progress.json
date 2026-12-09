@@ -27688,11 +27688,13 @@
           "implementedIn": [
             "server/plugins/npcs/RandomEvents.plugin.js",
             "server/plugins/npcs/random-events/Common.RandomEvents.js",
+            "server/plugins/npcs/random-events/EvilBob.RandomEvents.js",
             "server/plugins/npcs/random-events/Locations.RandomEvents.js",
             "server/plugins/npcs/random-events/Teleports.RandomEvents.js",
             "server/plugins/npcs/random-events/data/locations.json",
             "server/plugins/npcs/random-events/SOURCES.md",
             "server/plugins/areas/FeroxEnclave.plugin.js",
+            "server/tests/prison-pete-balloon-pop.test.cjs",
             "server/tests/random-events.test.cjs",
             "server/tests/ferox-enclave.test.cjs"
           ],
@@ -27707,7 +27709,8 @@
             "Main 281766303 (2 November 2026): #1728/#1729/#1730 and #1809 reconcile event flows, rewards and cleanup against recordings; #1876 restores native Beekeeper puzzle dragging.",
             "Main 3b61a15a8 (6 November 2026): #2695 Fix rev 241 client actions the server dropped or misrouted (Accept Aid, teleport warnings, furnace, nexus, clans, fairy log, close buttons). Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3835 World config: plugins declare their own options (v0.1). #3728 Random events: re-mounted side tabs get their click flags back.",
-            "2026-11-24, main 74609edfe: Dismiss plays the live emote and works on the Kiss the Frog frogs (https://github.com/RSPSApp/tsps/pull/4738); Kiss the Frog has live chatheads and menu wordings (https://github.com/RSPSApp/tsps/pull/5166); Quiz Master wrong answers play their sound and sad head (https://github.com/RSPSApp/tsps/pull/4889); costume-room outfit pieces count as owned (https://github.com/RSPSApp/tsps/pull/5224); the event NPC teleports to its owner when they run off (https://github.com/RSPSApp/tsps/pull/6564); Count Check no longer claims a Jagex Account (https://github.com/RSPSApp/tsps/pull/6506); AMEs for all! no longer starts events in a duel (https://github.com/RSPSApp/tsps/pull/5820). Verified by server/tests/random-events.test.cjs. All tasks stay done."
+            "2026-11-24, main 74609edfe: Dismiss plays the live emote and works on the Kiss the Frog frogs (https://github.com/RSPSApp/tsps/pull/4738); Kiss the Frog has live chatheads and menu wordings (https://github.com/RSPSApp/tsps/pull/5166); Quiz Master wrong answers play their sound and sad head (https://github.com/RSPSApp/tsps/pull/4889); costume-room outfit pieces count as owned (https://github.com/RSPSApp/tsps/pull/5224); the event NPC teleports to its owner when they run off (https://github.com/RSPSApp/tsps/pull/6564); Count Check no longer claims a Jagex Account (https://github.com/RSPSApp/tsps/pull/6506); AMEs for all! no longer starts events in a duel (https://github.com/RSPSApp/tsps/pull/5820). Verified by server/tests/random-events.test.cjs. All tasks stay done.",
+            "2026-12-09, branch fix/prison-pete-pop-balloons: Balloon Animal Pop schedules the balloon's relocation on the key tick and guards against awarding two keys from one burst. Evidence: OSRS Wiki Balloon Animal and RSProx 4067 and 555 (cycles in server/plugins/npcs/random-events/SOURCES.md); the recorded landings are 7-14 tiles away, so the plugin keeps at least 7. The focused test covers relocation, shared clicks, the in-view telejump, excluding the burst tile and the minimum landing distance. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

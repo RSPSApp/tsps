@@ -128,7 +128,7 @@ function action(event) {
 
 module.exports = {
   name: "RickEscapeCrystals",
-  description: "Rick in the Wizards' Tower sells escape crystals for 10,000 coins through his Talk-to dialogue, with the members/free-to-play condition gating.",
+  description: "Rick in the Wizards' Tower sells escape crystals for 10,000 coins through his Talk-to dialogue, with the members/free-to-play condition gating. The generated transcript still says 75,000 until osrsreboxed-db regenerates it from the current Wiki; the server charges the cache value and does not patch the text.",
   // Rick and his F2P refusal lines are free-to-play content; the sale itself is gated above.
   register(pluginApi) {
     core = pluginApi.core;

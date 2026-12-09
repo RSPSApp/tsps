@@ -78,6 +78,7 @@ function harness(name) {
         isVisible: () => true, isOwnerOnly: () => definition.ownerOnly === true,
         isPlayer: () => false, isNpc: () => true,
         getIndex: () => npc.index, getAsNpc: () => npc, setPositionToFace: noop,
+        getCombat: () => ({ attack: target => { npc.attacking = target; }, setAttackDelay: ticks => { npc.attackDelay = ticks; } }),
         getLocation: () => tile, moveTo: value => { tile = value; }, forceChat: text => { npc.chat = text; },
         remove() { npc.removed = true; },
       };
@@ -940,6 +941,12 @@ test('The Final Dawn crypt uses six captured waves before Ennius', () => {
   assert.equal(h.quest.getStage(p), 51);
   const ennius = h.npcs.find(npc => npc.id === 14331 && !npc.removed);
   assert.ok(ennius && p.getArea().entities.includes(ennius), 'Ennius attaches to the crypt private area');
+  // Capture 3128 tick 2617: the player at 1334,9353, Ennius at 1337,9353, attacking 4 ticks later.
+  const at = mobile => [mobile.getLocation().getX(), mobile.getLocation().getY(), mobile.getLocation().getZ()];
+  assert.deepEqual(at(p), [1334, 9353, 2]);
+  assert.deepEqual(at(ennius), [1337, 9353, 2]);
+  assert.equal(ennius.attacking, p);
+  assert.equal(ennius.attackDelay, 4);
 });
 
 test('The Final Dawn fragment Touch uses the captured inventory action', () => {

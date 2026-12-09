@@ -102,3 +102,17 @@ test('every number parameter of the combat, Slayer, boss, quest, make and exchan
     }
   }
 });
+
+test('a deployed trainer starts with gear for its style and food; a magic trainer casts', async () => {
+  const setup = (style) => script.setup(Scripts.resolveParams(script, { style }));
+  assert.ok(setup('melee').equipment.includes('Iron scimitar'));
+  assert.ok(setup('ranged').equipment.includes('Shortbow'));
+  assert.ok(setup('magic').equipment.includes('Staff of air'));
+  assert.deepEqual(setup('magic').inventory[0], ['Mind rune', 2000]);
+  for (const style of ['melee', 'ranged', 'magic']) assert.equal(setup(style).inventory.filter((item) => item === 'Trout').length, 10, style);
+  const { ctx, calls } = world({ npcs: [{ index: 3, name: 'Cow', combatLevel: 2, x: 3201, y: 3200, inCombat: false, options: ['Attack'] }] });
+  ctx.params = Scripts.resolveParams(script, { style: 'magic' });
+  ctx.bot.castSpell = async (target, spell) => { calls.push(['cast', target.index, spell]); return { success: true }; };
+  await task('find target').run(ctx);
+  assert.deepEqual(calls.find((call) => call[0] === 'cast' || call[0] === 'attack'), ['cast', 3, 'Wind Strike']);
+});

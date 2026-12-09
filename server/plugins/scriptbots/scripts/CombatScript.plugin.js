@@ -111,6 +111,16 @@ async function eatOrRest(ctx) {
   await sdk.waitForTicks(20);
 }
 
+// The spell a magic trainer casts: Wind Strike, from the staff of air and mind runes it starts with.
+// ponytail: one spell at every level; stronger strikes and bolts when magic training matters.
+const SPELL = "Wind Strike";
+
+/** A magic trainer casts on what it fights (it has no autocast); others leave the fight to the game. */
+async function cast({ sdk, bot, params }, npc) {
+  if (params.style !== "magic" || !npc) return false;
+  return (await bot.castSpell(npc, SPELL)).success;
+}
+
 async function setStyle(ctx, skill) {
   const { sdk, params } = ctx;
   if (!MELEE.includes(skill) || params.style !== "melee") return;
@@ -222,6 +232,7 @@ const tasks = [
       // Keep the style on what it trains, then let the fight run a few ticks.
       await setStyle(ctx, trainedSkill(sdk, params));
       state.idleSince = null;
+      await cast(ctx, sdk.getNearbyNpc(sdk.getPlayer().targetIndex));
       await sdk.waitForTicks(3);
     },
   },
@@ -236,7 +247,7 @@ const tasks = [
       if (params.trips && (state.kills ?? 0) >= params.trips) return "stop";
       const here = candidates(sdk, params, band, params.radius, state.skip);
       if (here.length) {
-        const result = await bot.attack(here[0]);
+        const result = params.style === "magic" ? await bot.castSpell(here[0], SPELL) : await bot.attack(here[0]);
         if (result.success) {
           state.kills = (state.kills ?? 0) + 1;
           state.idleSince = null;
@@ -287,6 +298,15 @@ const trainCombat = {
     until: { type: "string", label: "Stop when a game message matches this (a regular expression, e.g. completed your task)" },
     trips: { type: "number", label: "Kills before it stops (0 = forever)", default: 0, min: 0 },
   },
+  // A deployed bot starts with gear any level can wear and food (dress wears better metal it is given).
+  setup: (params) => ({
+    equipment: {
+      melee: ["Iron scimitar", "Iron full helm", "Iron platebody", "Iron platelegs", "Iron kiteshield"],
+      ranged: ["Shortbow", ["Iron arrow", 1000], "Coif", "Leather body", "Leather chaps", "Leather vambraces"],
+      magic: ["Staff of air", "Wizard hat", "Blue wizard robe"],
+    }[params.style] ?? [],
+    inventory: [...(params.style === "magic" ? [["Mind rune", 2000]] : []), ...Array(10).fill("Trout")],
+  }),
   progress: () => true,
   // A script played inside another shares its state: each run starts its own count.
   onStart({ state }) {

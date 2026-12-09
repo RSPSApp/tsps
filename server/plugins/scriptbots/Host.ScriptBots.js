@@ -177,7 +177,8 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
   const { resolveParams } = require("../sdk/Script.PlayerSdk");
   const resolved = resolveParams(script, params);
   if (!at) throw new Error("Give a tile to log the bots in at");
-  const plans = [script.setup, setup].filter(Boolean).map((given) => planSetup(given, host.api.core));
+  const own = typeof script.setup === "function" ? script.setup(resolved) : script.setup;
+  const plans = [own, setup].filter(Boolean).map((given) => planSetup(given, host.api.core));
   // A script that says who logs in (living_world: its accounts, their levels, banks and places).
   const accounts = script.accounts
     ? script.accounts({ count, params: resolved, at: { x: at.x, y: at.y, z: at.z ?? 0 }, names, taken: (name) => takenName(name) })

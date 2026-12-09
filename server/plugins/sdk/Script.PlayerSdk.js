@@ -66,7 +66,9 @@ function defineBotScript(definition) {
     fail(`Script ${id}: tasks are { name, when(ctx), run(ctx) }`);
   }
   if (run !== undefined && typeof run !== "function") fail(`Script ${id}: run must be a function`);
-  if (definition.setup !== undefined && (!definition.setup || typeof definition.setup !== "object" || Array.isArray(definition.setup))) fail(`Script ${id}: setup must be an account setup object`);
+  if (definition.setup !== undefined && typeof definition.setup !== "function" && (!definition.setup || typeof definition.setup !== "object" || Array.isArray(definition.setup))) {
+    fail(`Script ${id}: setup must be an account setup object, or a function of the params that returns one`);
+  }
   if (tick !== undefined && typeof tick !== "function") fail(`Script ${id}: tick must be a function`);
   if (definition.progress !== undefined && typeof definition.progress !== "function") fail(`Script ${id}: progress must be a function`);
   const entries = Object.entries(params);

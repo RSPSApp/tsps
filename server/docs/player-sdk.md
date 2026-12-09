@@ -445,7 +445,7 @@ goes through a custom event (rule 5): `sdk:collect-scripts`.
 | `id`, `name` | yes | Unique id (lowercase, `_`) and the name shown in the bots panel |
 | `members` | no | Members-only script; skipped on free-to-play worlds |
 | `capacity` | no | How many bots may run it at once (default 20) |
-| `setup` | no | The account a deployed bot starts with: an account setup (above), applied before the script starts and before a deployment's own setup; not an SDK action, since no player can do it |
+| `setup` | no | The account a deployed bot starts with: an account setup (above), or a function of the resolved params that returns one, applied before the script starts and before a deployment's own setup; not an SDK action, since no player can do it |
 | One of `tasks`, `run`, `tick` | yes | The behaviour, in one of the three styles below |
 | `onStart`, `onStop` | no | Lifecycle hooks, given the script's context |
 | `pvpEngine` | no | Its bots spawn as PvP bots (a profile, kit and hotspot drawn, the kit worn) |

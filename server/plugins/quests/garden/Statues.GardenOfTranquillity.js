@@ -40,6 +40,7 @@ module.exports = function createStatues(api, g) {
   const Scenes = createQuestScenes(api);
   /** player -> true while the trolley is moving or a scripted step plays. */
   const busy = new WeakMap();
+  const moving = new WeakMap();
   /** player -> the recapture countdown. */
   const recaptures = new WeakMap();
 
@@ -60,7 +61,7 @@ module.exports = function createStatues(api, g) {
    * the side to the far side and pushes the statue on.
    */
   function load(player, site) {
-    if (busy.get(player)) return;
+    if (busy.get(player) || moving.has(player)) return;
     const statue = site.objectTile;
     const at = player.getLocation();
     const n = [Math.sign(at.getX() - statue.x), Math.sign(at.getY() - statue.y)];
@@ -86,8 +87,9 @@ module.exports = function createStatues(api, g) {
     });
     step(5, () => {
       if (!g.held(player, g.TROLLEY)) return busy.delete(player);
+      const npc = g.spawnTrolley(player, trolleyAt.getX(), trolleyAt.getY());
+      if (!npc) return busy.delete(player);
       player.getInventory().deleteNumber(g.TROLLEY, 1);
-      g.spawnTrolley(player, trolleyAt.getX(), trolleyAt.getY());
       sound(player, STATUE_SOUND);
       for (const next of path.slice(1)) player.getMovementQueue().addCheckpoint(next);
     });
@@ -102,6 +104,7 @@ module.exports = function createStatues(api, g) {
 
   /** The statue is on the trolley: its varbits, the hint arrow, and the five minutes start. */
   function loaded(player, site) {
+    if (!g.trolleyOf(player)) return;
     g.vset(player, g.VARBIT_TROLLEY, cargoOf(site));
     g.vset(player, site.varbit, 1);
     g.refreshPatchObjects(player, site.sourceObject, [[site.objectTile.x, site.objectTile.y]]);
@@ -132,12 +135,14 @@ module.exports = function createStatues(api, g) {
     g.refreshPatchObjects(player, site.sourceObject, [[site.objectTile.x, site.objectTile.y]]);
     g.removeTrolley(player);
     busy.delete(player);
+    moving.delete(player);
   }
 
   function stop(player) {
     recaptures.get(player)?.stop?.();
     recaptures.delete(player);
     busy.delete(player);
+    moving.delete(player);
     returnTrolley(player);
   }
 
@@ -179,22 +184,32 @@ module.exports = function createStatues(api, g) {
   }
 
   function move(player, npc, action) {
-    if (busy.get(player)) return;
+    if (busy.get(player) || moving.has(player)) return;
     player.setPositionToFace(npc.getLocation());
     animate(player, PUSH_SEQ);
     sound(player, PUSH_SOUND, PUSH_SOUND_DELAY);
     const tiles = route(player, npc, action);
     if (!tiles) return;
     const token = {};
-    busy.set(player, token);
+    moving.set(player, token);
     const site = g.sites.byCargo(g.vget(player, g.VARBIT_TROLLEY));
-    // Once a tile crosses, puff takes the player over and the rest of a Big-push is dropped.
-    tiles.forEach((next, index) => later(player, index + 1, () => {
-      if (busy.get(player) !== token || g.trolleyOf(player) !== npc) return;
-      npc.moveTo(next);
-      if (site && crossed(site, next)) return puff(player, npc);
-      if (index === tiles.length - 1) busy.delete(player);
-    }));
+    // Ordinary NPC steps preserve client interpolation and visibility. moveTo
+    // marks an entity for placement and must be reserved for the travel scene.
+    npc.getMovementQueue().reset().addSteps(tiles[tiles.length - 1]);
+    let checks = 0;
+    const observe = () => {
+      if (moving.get(player) !== token || g.trolleyOf(player) !== npc) return;
+      const at = npc.getLocation();
+      npc.setSpawnPosition?.(at);
+      if (site && crossed(site, at)) return puff(player, npc);
+      const end = tiles[tiles.length - 1];
+      if ((at.getX() === end.getX() && at.getY() === end.getY()) || ++checks >= tiles.length + 5) {
+        moving.delete(player);
+        return;
+      }
+      later(player, 1, observe);
+    };
+    later(player, 1, observe);
   }
 
   /** Over the bridge from Lumbridge, or out of Falador's north gate. */
@@ -204,13 +219,18 @@ module.exports = function createStatues(api, g) {
   }
 
   function puff(player, npc) {
+    moving.delete(player);
     busy.set(player, {});
+    npc.getMovementQueue().reset();
     player.getMovementQueue().reset().setBlockMovement(true);
     player.getPacketSender().sendString(PUFFING, FADE_TEXT);
     Scenes.fade(player, true);
     later(player, FADE_TICKS, () => {
       player.moveTo(tile(BACKYARD.player));
-      if (g.trolleyOf(player) === npc) npc.moveTo(tile(BACKYARD.trolley));
+      if (g.trolleyOf(player) === npc) {
+        npc.moveTo(tile(BACKYARD.trolley));
+        npc.setSpawnPosition?.(tile(BACKYARD.trolley));
+      }
       player.getPacketSender().sendString("", FADE_TEXT);
       Scenes.fade(player, false);
       player.getMovementQueue().setBlockMovement(false);
@@ -224,7 +244,7 @@ module.exports = function createStatues(api, g) {
 
   /** Place beside the plinth it belongs on; else the transcript's refusals. */
   function place(player, npc) {
-    if (busy.get(player)) return;
+    if (busy.get(player) || moving.has(player)) return;
     const site = g.sites.byCargo(g.vget(player, g.VARBIT_TROLLEY));
     if (!site) return;
     const location = npc.getLocation();

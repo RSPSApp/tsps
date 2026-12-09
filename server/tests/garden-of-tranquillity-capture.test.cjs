@@ -80,6 +80,12 @@ function fixture(t, [x, y, z]) {
       log.tick = tick() + 1;
       core.World.processCycle = (core.World.processCycle + 1) & 0x7fffffff;
       core.TaskManager.process();
+      const trolley = garden().trolleyOf(p);
+      if (trolley) {
+        trolley.needsPlacement = false;
+        const q = trolley.getMovementQueue(); q.beginCycle?.();
+        if (q.hasPendingWork?.()) q.process();
+      }
       c.processTurnPackets();
       const movement = p.getMovementQueue();
       movement.beginCycle?.();
@@ -562,7 +568,7 @@ test('Push, Pull and Big-push: garden_statue_push and gt_cart_push on the click,
   await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
   f.step(14);
   const trolley = trolleyOf(f);
-  trolley.moveTo(new core.Location(3235, 3226, 0));
+  trolley.moveTo(new core.Location(3235, 3226, 0)); trolley.needsPlacement = false;
   f.place(3234, 3226);
   let click = f.tick();
   await f.clickNpc(trolley, 1);
@@ -590,10 +596,11 @@ test('over the Lum: "Much puffing and panting later..." over the fade, then behi
   await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
   f.step(14);
   const trolley = trolleyOf(f);
-  trolley.moveTo(new core.Location(3242, 3226, 0));
+  trolley.moveTo(new core.Location(3242, 3226, 0)); trolley.needsPlacement = false;
   f.place(3241, 3226);
   await f.clickNpc(trolley, 1);
   f.step();
+  f.step(); // Walking exits are observed on the following task tick.
   const crossed = f.tick();
   assert.deepEqual(at(trolley), [3243, 3226]);
   assert.equal(f.text(174, 4), 'Much puffing and panting later...');
@@ -614,7 +621,7 @@ test('Place by the king\'s plinth: the push, the statue up at +2, pick-up at +3,
   await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
   f.step(14);
   const trolley = trolleyOf(f);
-  trolley.moveTo(new core.Location(3233, 3488, 0));
+  trolley.moveTo(new core.Location(3233, 3488, 0)); trolley.needsPlacement = false;
   f.place(3233, 3489);
   const click = f.tick();
   await f.clickNpc(trolley, 5);
@@ -1100,10 +1107,11 @@ test('out of Falador\'s north gate: the trolley onto y 3392 fades to behind Varr
   await f.useOnLoc(6478, 9250, 2965, 3381);
   f.step(15);
   const trolley = trolleyOf(f);
-  trolley.moveTo(new core.Location(2965, 3391, 0));
+  trolley.moveTo(new core.Location(2965, 3391, 0)); trolley.needsPlacement = false;
   f.place(2965, 3390);
   await f.clickNpc(trolley, 4);
   for (let i = 0; i < 4 && at(trolley)[1] < 3392; i++) f.step();
+  f.step(); // Walking exits are observed on the following task tick.
   const crossed = f.tick();
   assert.deepEqual(at(trolley), [2965, 3392]);
   assert.equal(f.text(174, 4), 'Much puffing and panting later...');
@@ -1114,31 +1122,31 @@ test('out of Falador\'s north gate: the trolley onto y 3392 fades to behind Varr
   assert.equal(f.varbit(965), 1, 'still loaded');
 });
 
-test('40 minutes after planting Lyra\'s onions: "Perhaps I should check the onions..." and 968 = 2; Kragen\'s cabbages likewise (ticks 4684, 5678; the Wiki\'s 40 minutes)', async (t) => {
-  const f = fixture(t, [3229, 3473, 0]);
-  setStage(f, 40);
-  const g = garden();
-  g.vset(f.p, 968, 1);
-  g.vset(f.p, 971, 1);
-  const minute = 60 * 1000;
-  g.setTimer(f.p, 'lyra', Date.now() - 40 * minute + 3000); // due in 5 ticks
-  g.setTimer(f.p, 'kragen', Date.now() - 30 * minute); // ten minutes still to go
-  const from = f.tick();
-  g.scheduleCropNotice(f.p);
-  f.step(4);
-  assert.deepEqual(f.messages(from), [], 'not before the 40 minutes');
-  // The fixture's ticks don't move the clock: the 3 seconds pass by moving the planting back.
-  g.setTimer(f.p, 'lyra', g.timerOf(f.p, 'lyra') - 3000);
-  f.step(2);
-  assert.deepEqual(f.messages(from), ['Perhaps I should check the onions that I planted for Lyra...']);
-  assert.equal(f.varbit(968), 2);
-  assert.equal(f.varbit(971), 1, 'the cabbages not yet');
-  assert.ok(g.cropNotices.get(f.p), 'the cabbages still scheduled');
-  g.setTimer(f.p, 'kragen', Date.now() - 40 * minute);
-  g.scheduleCropNotice(f.p);
-  f.step(2);
-  assert.deepEqual(f.messages(from).slice(1), ['Perhaps I should check the cabbages that I planted for Kragen...']);
-  assert.equal(f.varbit(971), 2);
+// These fixtures seed real farm state; readiness and reminders use the registered Farming query.
+function grownQuestCrop(f, key) {
+  const Farming=require('../plugins/skills/farming/Patches.Farming');
+  const Data=require('../plugins/skills/farming/Data.Farming');
+  const Model=require('../plugins/skills/farming/Model.Farming');
+  const task=garden().CROP_TASKS.find(t=>t.key===key);
+  const patch=Data.CACHE.patches.find(p=>p.z===0&&p.x>=task.area.x1&&p.x<=task.area.x2&&p.y>=task.area.y1&&p.y<=task.area.y2);
+  assert.ok(patch);
+  const farm=Farming.farmFor(f.p),now=Date.now(),crop=Data.CROPS.get(task.crop);
+  farm.patches[Data.patchKey(patch)]={...Model.emptyPatch(now,farm),crop:task.crop,status:'grown',stage:crop.stages,lives:1,plantedAt:now};
+}
+test('the captured onion/cabbage reminders follow actual grown patches, not elapsed quest timers', async(t)=>{
+  const f=fixture(t,[3229,3473,0]);setStage(f,40);const g=garden();
+  g.vset(f.p,968,1);g.vset(f.p,971,1);
+  g.setTimer(f.p,'lyra-accepted',Date.now()-1000);g.setTimer(f.p,'kragen-accepted',Date.now()-1000);
+  const from=f.tick();g.scheduleCropNotice(f.p);f.step(4);
+  assert.deepEqual(f.messages(from),[],'unplanted crops cannot qualify');
+  grownQuestCrop(f,'lyra');f.step(2);
+  assert.deepEqual(f.messages(from),['Perhaps I should check the onions that I planted for Lyra...']);
+  assert.equal(f.varbit(968),2);assert.equal(f.varbit(971),1);
+  assert.ok(g.cropNotices.get(f.p),'the cabbages are still pending');
+  grownQuestCrop(f,'kragen');f.step(2);
+  assert.deepEqual(f.messages(from).slice(1),['Perhaps I should check the cabbages that I planted for Kragen...']);
+  assert.equal(f.varbit(971),2);f.step(3);
+  assert.equal(f.messages(from).length,2,'each reminder is sent only once');
 });
 
 test('picking a White Tree fruit: picking_high, 2 ticks later the spam line, farming_pick and the fruit (ticks 8328-8330)', async (t) => {
@@ -1241,7 +1249,7 @@ test('Big-push over the Lum: one fade, and the player stays where they land (the
   await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
   f.step(14);
   const trolley = trolleyOf(f);
-  trolley.moveTo(new core.Location(3242, 3226, 0));
+  trolley.moveTo(new core.Location(3242, 3226, 0)); trolley.needsPlacement = false;
   f.place(3241, 3226);
   const from = f.tick();
   await f.clickNpc(trolley, 4);
@@ -1268,7 +1276,7 @@ test('Place with a full pack drops the trolley on the ground; a logout after the
     await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
     f.step(14);
     const trolley = trolleyOf(f);
-    trolley.moveTo(new core.Location(3233, 3488, 0));
+    trolley.moveTo(new core.Location(3233, 3488, 0)); trolley.needsPlacement = false;
     f.place(3233, 3489);
     if (mode === 'full') while (!f.p.getInventory().isFull()) f.p.getInventory().add(new core.Item(1511, 1));
     await f.clickNpc(trolley, 5);
@@ -1376,18 +1384,14 @@ test('the gardeners\' own options in the quest talk play their Farming talk: pro
   assert.deepEqual((await said('elstan', 5)).map((line) => line[2]), ['That\'s all, thanks.']);
 });
 
-test('the crop reminder after skipping time (agent:advance-time): due at once, it comes on the next ticks', async (t) => {
-  const f = fixture(t, [3229, 3473, 0]);
-  setStage(f, 40);
-  const g = garden();
-  g.vset(f.p, 968, 1);
-  g.setTimer(f.p, 'lyra', Date.now() - 60 * 1000);
-  g.scheduleCropNotice(f.p);
-  const from = f.tick();
-  advance(f, 40 * 60 * 1000);
-  f.step(3);
-  assert.deepEqual(f.messages(from), ['Perhaps I should check the onions that I planted for Lyra...']);
-  assert.equal(f.varbit(968), 2);
+test('skipping quest time alone cannot credit an unplanted crop; real growth triggers the next reminder',async(t)=>{
+  const f=fixture(t,[3229,3473,0]);setStage(f,40);const g=garden();
+  g.vset(f.p,968,1);g.setTimer(f.p,'lyra-accepted',Date.now()-60000);g.scheduleCropNotice(f.p);
+  const from=f.tick();advance(f,40*60000);f.step(3);
+  assert.deepEqual(f.messages(from),[]);assert.equal(f.varbit(968),1);
+  grownQuestCrop(f,'lyra');f.step(3);
+  assert.deepEqual(f.messages(from),['Perhaps I should check the onions that I planted for Lyra...']);
+  assert.equal(f.varbit(968),2);
 });
 
 test('a Charm refusal on Elstan\'s deal shows the deal menu again (tick 908)', async (t) => {
@@ -1481,4 +1485,12 @@ test('a rose grown under an older save (5-7 with no planting time) stays grown; 
   g.refreshGrowth(f.p);
   assert.equal(g.vget(f.p, 979), 7);
   assert.equal(g.vget(f.p, 980), 0);
+});
+
+test('a second trolley click cannot replace an unfinished Big-push',async(t)=>{
+  const f=await atLumbridgeStatue(t);
+  await f.useOnLoc(6478,KING_STATUE,3231,3217);f.step(14);
+  const trolley=trolleyOf(f);trolley.moveTo(new core.Location(3235,3226,0));trolley.needsPlacement=false;
+  f.place(3234,3226);await f.clickNpc(trolley,4);await f.clickNpc(trolley,3);f.step(5);
+  assert.deepEqual(at(trolley),[3239,3226],'the first four-tile route finishes unchanged');
 });

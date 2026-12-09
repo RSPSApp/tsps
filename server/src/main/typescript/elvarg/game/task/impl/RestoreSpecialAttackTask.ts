@@ -60,6 +60,8 @@ export class RestoreSpecialAttackTask extends Task {
     super(firstDelayTicks);
     this.setDelay(restoreDelayTicks);
     this.character = character;
+    // One restore per character: a refill (an altar, a pool) leaves the old task queued, and both would restore.
+    runningTasks.get(character)?.stop();
     runningTasks.set(character, this);
     character.setRecoveringSpecialAttack(true);
     if (character.isPlayer()) {

@@ -17,12 +17,13 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
 });
 
-function setup() {
+function setup({ pvp = false } = {}) {
   const hooks = { itemOnObject: [], objects: [], login: [], custom: new Map() };
   const registrations = [];
   const core = {
     ...PluginManager.getCoreApi(),
     CombatSpecial: { updateBar() {} },
+    WorldDefinition: { hasGlobalWorldTag: (tag) => pvp && tag === 'pvp' },
     ObjectManager: {
       register(object) { registrations.push({ id: object.getId?.() ?? object.id, x: object.getLocation?.().getX?.(), y: object.getLocation?.().getY?.() }); },
       deregister() {},
@@ -47,10 +48,12 @@ function setup() {
 
   const attrs = new Map(), inventory = new Map(), varbits = new Map(), xp = [], levels = new Map();
   const status = { special: 100, run: 100, poison: 0, venomed: false };
+  const messages = [], animations = [];
   const sender = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig(id, value) { varbits.set(id, value); return sender; },
     getVarbit(id) { return varbits.get(id) ?? 0; },
+    sendTypedMessage(type, text) { messages.push(text); return sender; },
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const player = {
     getUsername: () => 'elid-plinth-test',
@@ -75,12 +78,15 @@ function setup() {
     getPrivateArea: () => null,
     getDialogueManager: () => ({ isActive: () => false, reset() {}, startDialogues() {} }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }),
-    performAnimation() {},
+    performAnimation(animation) { animations.push(animation.getId?.() ?? animation.id); },
+    getSpecialPercentage: () => status.special,
+    getRunEnergy: () => status.run,
+    setPrayerPointDrain() {},
     setSpecialPercentage(value) { status.special = value; },
     setRunEnergy(value) { status.run = value; },
     setPoisonDamage(value) { status.poison = value; },
     setVenomed(value) { status.venomed = value; },
-    sendMessage() {},
+    sendMessage(text) { messages.push(text); },
     isPlayer: () => true,
     isRegistered: () => true,
   };
@@ -96,7 +102,7 @@ function setup() {
     return event;
   };
   const complete = () => api.emitCustomEvent('npc-dialogue:action', { player, stepId: 'G39MGw' });
-  return { hooks, core, quest, player, attrs, inventory, varbits, xp, levels, status, registrations, login, itemOnObject, pray, complete };
+  return { hooks, core, quest, player, attrs, inventory, varbits, xp, levels, status, messages, animations, registrations, login, itemOnObject, pray, complete };
 }
 
 test('Elidinis plinth is the native 10389 map object and completion keeps the native transform', () => {
@@ -164,8 +170,27 @@ test('praying at the Elidinis Statuette restores and boosts Hitpoints by 7', () 
   assert.equal(h.levels.get(Skill.PRAYER), 99, 'Prayer restored');
   assert.deepEqual(h.status, { special: 100, run: 100, poison: 0, venomed: false },
     'special attack and run energy restored, poison and venom cured');
+  // rsprox recordings 333, 1023 and 1788: these lines in this order, the animation only with a recharge.
+  assert.deepEqual(h.messages, ['You recharge your prayer points.', 'You feel much healthier after praying in the shrine.',
+    'You feel invigorated.']);
+  assert.deepEqual(h.animations, [645]);
 
+  h.messages.length = 0;
+  h.animations.length = 0;
   h.levels.set(Skill.HITPOINTS, 115);
   h.pray(10439);
   assert.equal(h.levels.get(Skill.HITPOINTS), 115, 'a higher boost is never lowered');
+  assert.deepEqual(h.messages, ['You already have full prayer points.', 'You feel much healthier after praying in the shrine.'],
+    'nothing to recharge or invigorate');
+  assert.deepEqual(h.animations, [], 'no animation without a recharge');
+});
+
+test('the Elidinis Statuette restores no Hitpoints on a PvP world', () => {
+  const h = setup({ pvp: true });
+  const { Skill } = h.core;
+  h.quest.setStage(h.player, 60);
+  h.levels.set(Skill.HITPOINTS, 40);
+  h.pray(10439);
+  assert.equal(h.levels.get(Skill.HITPOINTS), 40, 'Wiki changes, 15 May 2014');
+  assert.equal(h.messages.includes('You feel much healthier after praying in the shrine.'), false);
 });

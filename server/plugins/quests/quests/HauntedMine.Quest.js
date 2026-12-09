@@ -1687,6 +1687,7 @@ module.exports = function registerHauntedMineQuest(api) {
   });
 
   api.registerArea(new GhostCorridor());
+  require("../hauntedmine/Carts.HauntedMine").createMineCarts(api);
   api.onRegionLoaded(installFloodedChannelFix);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

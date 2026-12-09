@@ -54,15 +54,14 @@ the feather, and the Port Sarim boat to Entrana; the rest of the quest is unplay
   ice gloves or smiths gloves (i) worn and burns otherwise (Wiki: Fire feather; Transcript:Heroes'
   Quest), and after the quest the firebird no longer drops it (Wiki: "cannot be re-obtained").
   Take-boat at Port Sarim turned back worn ice gloves; it now uses the Entrana item rule.
-- **fixed** (2026-12-08) Garv let anyone walk into Scarface Pete's mansion through the front door
-  (2627 at 2774,3187), and Grip could be attacked by any player. An unauthorised outside click now
-  stops on the approach tile (the real object option packet's walk would otherwise step the player
-  onto the doorway tile, which the first guard mistook for inside) and Garv interrupts with "Oi!
-  Where do you think you're going pal?" before the door swings, sounds or opens. A Black Arm member
-  past Trobert's papers (the Wiki's "Infiltration", stage 10 or complete) is admitted, and Grip
-  answers a non-Phoenix attacker with the Wiki's "When trying to attack Grip" refusal. The Black
-  Arm player's own stage-11 kill stays allowed by the solo-route deviation above. See
-  `server/tests/heroes-mansion-grip.test.cjs`.
+- **partial** (2026-12-08) An unauthorised outside click on Scarface Pete's front door (2627 at
+  2774,3187) now stops on the approach tile, and Garv interrupts with "Oi! Where do you think
+  you're going pal?" before the door swings or sounds. A Black Arm member who passes Garv's
+  stage-9 disguise and papers checks, or has already completed the quest, may use the door.
+  An outsider can still walk through while another player has it open. The combat permission
+  check allows Phoenix members and keeps the Black Arm stage-11 exception for the solo route.
+  The refusals use the Wiki's [Heroes' Quest transcript](https://oldschool.runescape.wiki/w/Transcript:Heroes%27_Quest).
+  See `server/tests/heroes-mansion-grip.test.cjs` for door packet and combat permission coverage.
 - **open** The solo route above is a documented deviation from live, not a defect to fix. #4305
 
 ## Runs

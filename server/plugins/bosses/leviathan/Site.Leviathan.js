@@ -140,10 +140,10 @@ function hold(player, held) {
   if (busy != null) player.getPacketSender().sendVarbit(busy, held ? 1 : 0);
 }
 /**
- * rsprox 20261209T073937 ticks 124-132 (camp Travel): "You row out to the island..." with no continue
- * over a fade out and busy, the minimap off at 1, the move to the island facing the handholds at 2,
- * the minimap back with the fade in and the box again with its continue at 4, busy and the fade
- * overlay gone at 8.
+ * rsprox 20261209T073937 ticks 124-132 (camp Travel), 550, 555 and 1750: "You row out to the island..."
+ * with no continue over a fade out and busy, the minimap off at 1, the move to the island facing the
+ * handholds at 2, the minimap back with the fade in and the box again with its continue at 4 (the
+ * player may act from here), the fade overlay gone at 6.
  */
 function rowOut(player, session) {
   const { message, face, minimapTicks, moveTicks, inTicks, closeTicks } = Common.data.site.rowOut;
@@ -162,16 +162,14 @@ function rowOut(player, session) {
     player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
   });
   Common.later(inTicks, () => {
-    if (!current()) return;
+    if (!player.isRegistered()) return;
+    // Undone even when the session ended on the way (a death), so the client isn't left without a minimap.
+    hold(player, false);
     sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
     fade(player, false);
-    StatementDialogue.send(player, message, true);
+    if (current()) StatementDialogue.send(player, message, true);
   });
-  Common.later(closeTicks, () => {
-    if (!player.isRegistered()) return;
-    hold(player, false);
-    sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-  });
+  Common.later(closeTicks, () => player.isRegistered() && sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID));
 }
 function climb({ player, objectId }) {
   const session = sessionOf(player);
@@ -204,8 +202,8 @@ function enterArena(session) {
   player.setPositionToFace(session.tile(Common.data.site.handholds));
   player.performAnimation(new Common.core.Animation(seq));
   Common.later(moveTicks, () => {
+    if (player.isRegistered()) hold(player, false);
     if (session.ended) return;
-    hold(player, false);
     player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, message);
     player.moveTo(session.tile(Common.data.site.arenaArrival));
     session.sealArena();

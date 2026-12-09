@@ -368,3 +368,48 @@ test('the rowboat and handholds keep the recorded timing (rsprox 20261209T073937
   h.step(1);
   assert.equal(session.fight?.boss?.getHitpoints(), 900, 'rises six ticks after the climb');
 });
+
+test('the row-out lets the player act from the continue box at +4, as recordings 550 and 1750 do', t => {
+  const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+  Site.attach(h.api);
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  h.p.setLocation(h.Common.location(h.Common.data.site.campReturn));
+  Site.travel({ player: h.p, objectId: 49212 });
+  const session = Site.sessionOf(h.p);
+  t.after(() => session.end());
+  h.step(3);
+  assert.equal(h.p.getMovementQueue().isMovementBlocked(), true, 'held while rowing');
+  h.step(1);
+  assert.equal(h.p.getMovementQueue().isMovementBlocked(), false, 'free with the continue box');
+});
+
+test('a death on the way out still brings the minimap back and clears busy', t => {
+  const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan'), varbits = [];
+  Site.attach(h.api);
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  t.mock.method(h.p.getPacketSender(), 'sendVarbit', function (id, value) { varbits.push([id, value]); return this; });
+  h.p.setLocation(h.Common.location(h.Common.data.site.campReturn));
+  Site.travel({ player: h.p, objectId: 49212 });
+  h.step(3);
+  h.dispatch('onPlayerDeath', { player: h.p });
+  assert.equal(Site.sessionOf(h.p), null);
+  h.step(4);
+  const last = id => varbits.filter(([v]) => v === id).at(-1)?.[1];
+  assert.equal(last(6719), 0, 'minimap back on');
+  const busy = h.core.CacheDefinitions.getVarbitId('busy');
+  if (busy != null) assert.equal(last(busy), 0, 'busy cleared');
+});
+
+test('a death on the climb tick still clears busy', t => {
+  const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+  Site.attach(h.api);
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  h.p.setLocation(h.Common.location(h.Common.data.site.campReturn));
+  Site.travel({ player: h.p, objectId: 49212 });
+  h.step(h.Common.data.site.rowOut.closeTicks);
+  Site.climb({ player: h.p, objectId: 47593 });
+  assert.equal(h.p.getMovementQueue().isMovementBlocked(), true);
+  h.dispatch('onPlayerDeath', { player: h.p });
+  h.step(1);
+  assert.equal(h.p.getMovementQueue().isMovementBlocked(), false);
+});

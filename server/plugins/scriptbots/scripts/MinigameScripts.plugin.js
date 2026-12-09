@@ -7,6 +7,7 @@
 
 const { defineMinigameScript, assignTierKit } = require("./minigames/Minigame.ScriptBots");
 const { pvpRuntime } = require("./pvp/PvpFight.ScriptBots");
+const { server, data } = require("./pvp/Game.ScriptBots");
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -14,6 +15,17 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 function gearUp({ player, state }) {
   if (state?.pvp) pvpRuntime().controller.ensureLoadout(player, state);
 }
+
+/** Soul Wars lets no food or potions in: its kit keeps neither (bandages are the arena's). */
+function dropSupplies(player) {
+  const S = server();
+  const potion = (id) => /\(\d\)$/.test(data().item(id)?.name ?? "");
+  S.inventory(player).forEach((item, slot) => {
+    if (item && (data().isFood(item.id) || potion(item.id))) S.discardSlot(player, slot, item.amount);
+  });
+}
+
+const TIERS = ["novice", "intermediate", "veteran"];
 
 // Bounty Hunter's combat bands (the levels the crater matches) and the tier each builds from.
 const BH_BANDS = { "32-80": "novice", "81-100": "intermediate", "101-110": "veteran", "111-120": "veteran", "121-126": "veteran" };
@@ -52,6 +64,25 @@ const scripts = [
       });
     },
     enter: gearUp,
+  }),
+  defineMinigameScript({
+    id: "soul_wars",
+    name: "Soul Wars",
+    description:
+      "Plays Soul Wars: joins a game from the waiting room, leaves its base through its barrier, and fights " +
+      "enemies close by; else it hunts Forgotten Souls and charges the obelisk, holds the places its team " +
+      "doesn't, or goes for the enemy avatar once it is weak. Heals with the arena's bandages.",
+    game: "soul-wars",
+    params: {
+      tier: { type: "choice", label: "Kit tier", choices: ["any", ...TIERS], default: "any" },
+    },
+    prepare({ state, params }) {
+      assignTierKit(state, { tier: params.tier === "any" ? pick(TIERS) : params.tier, excludeF2p: true });
+    },
+    enter(event) {
+      gearUp(event);
+      dropSupplies(event.player);
+    },
   }),
 ];
 

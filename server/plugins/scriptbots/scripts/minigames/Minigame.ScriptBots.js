@@ -153,7 +153,7 @@ function perform(ctx, order, nowMs) {
  * `build` keeps a style (melee, range, hybrid), with the band's usual pick when it has none of it.
  * Returns the choice (`{ loadoutId, archetypeId, entry }`, `style`) or null.
  */
-function assignTierKit(state, { tier, band = null, build = null, style = null, profileId = null, index = 0, excludeF2p = false }) {
+function assignTierKit(state, { tier, band = null, build = null, style = null, profileId = null, index = 0, excludeF2p = false, emptySlots = ["cape"] }) {
   if (!state?.pvp || !TIER_PROFILE_IDS[tier]) return null;
   const profile = profileId ?? TIER_PROFILE_IDS[tier];
   const levels = band ?? TIER_BANDS[tier];
@@ -173,6 +173,8 @@ function assignTierKit(state, { tier, band = null, build = null, style = null, p
   };
   assignPvpMetadata(state, { metadata });
   state.pvp.loadoutPending = true;
+  // A minigame's bot wears no cape (and no hat where the game hands out its own): its team shows.
+  state.pvp.emptySlots = [...emptySlots];
   return { ...choice, style: buildStyle(choice.entry) };
 }
 

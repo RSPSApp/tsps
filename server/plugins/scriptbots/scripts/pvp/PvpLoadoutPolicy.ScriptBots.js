@@ -410,6 +410,15 @@ function hasNoEquipment(player) {
   return !server().equipment(player).some((item) => (item?.id ?? -1) > 0);
 }
 
+/** Leaves the named equipment slots of a kit empty (a minigame's bots wear no cape: the game gives its own). */
+function emptySlots(kit, names) {
+  if (!Array.isArray(names) || !names.length || !Array.isArray(kit?.equipment)) return;
+  for (const name of names) {
+    const slot = data().slots[name];
+    if (Number.isInteger(slot) && slot < kit.equipment.length) kit.equipment[slot] = { id: -1, amount: 0 };
+  }
+}
+
 function applyGeneratedPvpLoadout(player, state, options = {}) {
   const S = server();
   if (!player || !S.isBot(player)) {
@@ -430,6 +439,7 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
     if (generated?.kit) {
       // Other plugins adjust the kit before the bot loads it (Bounty Hunter's crater gear).
       S.ask("player-bots:pvp-loadout", { player, state, kit: generated.kit });
+      emptySlots(generated.kit, state?.pvp?.emptySlots);
     }
   } catch (error) {
     if (state?.pvp) state.pvp.loadoutPending = true;
@@ -507,5 +517,5 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
 module.exports = {
   applyGeneratedPvpLoadout,
   needsLoadoutRestore,
-  __testing: { applyCosmeticSwaps, buildGeneratedKit, matchesHotspotCombatBand },
+  __testing: { applyCosmeticSwaps, buildGeneratedKit, matchesHotspotCombatBand, emptySlots },
 };

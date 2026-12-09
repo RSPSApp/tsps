@@ -1,6 +1,7 @@
 "use strict";
 
-const { nativeRoutineId } = require("../../bots/runtime/RoutineCatalog.PlayerBots");
+// PlayerBots' roster routine that means "Soul Wars' own bots" (its RoutineCatalog's match id).
+const nativeRoutineId = (routine) => (routine === "soul_wars_match" || routine === "mixed" ? "soul_wars_match" : null);
 
 const Common = require("./Common.SoulWars");
 const Match = require("./Match.SoulWars");
@@ -59,7 +60,7 @@ function attachRoster(api, { spawnBuiltin, spot, markCustom }) {
         const { team, count, routine } = row;
         for (let i = 0; i < count; i++) {
           const at = spot();
-          const builtin = !!nativeRoutineId("soul-wars", routine);
+          const builtin = !!nativeRoutineId(routine);
           const { bot, start } = builtin ? { bot: spawnBuiltin(at) } : prepared.spawn(row, at);
           if (!bot) throw new Error(`${team}: spawn capacity or name allocation failed`);
           created.push(bot);

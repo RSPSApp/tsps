@@ -241,3 +241,23 @@ test('the bounty_hunter script kits its bot inside its combat band, in its style
     assert.ok(styles.size >= 1, band);
   }
 });
+
+test("a minigame bot's kit leaves the cape slot empty (the game's team shows)", () => {
+  const { assignTierKit } = require('../plugins/scriptbots/scripts/minigames/Minigame.ScriptBots');
+  const { __testing } = require('../plugins/scriptbots/scripts/pvp/PvpLoadoutPolicy.ScriptBots');
+  const { data } = require('../plugins/scriptbots/scripts/pvp/Game.ScriptBots');
+  const { scripts } = require('../plugins/scriptbots/scripts/MinigameScripts.plugin');
+  for (const id of ['bounty_hunter', 'soul_wars']) {
+    const state = { pvp: {} };
+    scripts.find((entry) => entry.id === id).prepare({ state, params: { band: 'any', style: 'any', profile: 'tier', index: 0, tier: 'any' } });
+    assert.deepEqual(state.pvp.emptySlots, ['cape'], id);
+  }
+  const state = { pvp: {} };
+  assignTierKit(state, { tier: 'veteran', emptySlots: ['cape', 'head'] });
+  const { cape, head, weapon } = data().slots;
+  const kit = { equipment: Array.from({ length: 14 }, (_, slot) => ({ id: 1000 + slot, amount: 1 })) };
+  __testing.emptySlots(kit, state.pvp.emptySlots);
+  assert.equal(kit.equipment[cape].id, -1);
+  assert.equal(kit.equipment[head].id, -1);
+  assert.equal(kit.equipment[weapon].id, 1000 + weapon, 'the rest is kept');
+});

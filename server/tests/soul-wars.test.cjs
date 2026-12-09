@@ -87,6 +87,15 @@ before(() => {
   Tutorial.engine.drop = (player, id, tile) => { (player.dropped ??= []).push([id, tile]); };
   // Fake players don't walk: the bots' routes are recorded instead.
   Bots.engine.walk = (player, to) => walks.push({ player, to });
+  // Their clicks are made as the click handlers would take them (a bot's script sends them live).
+  Bots.engine.order = (game, player, order) => {
+    if (order.do === 'object' && order.option === 'Pass') {
+      Death.pass({ player, object: { getLocation: () => new Location(order.x, order.y, order.z), getId: () => order.id } });
+    } else if (order.do === 'object' && order.option === 'Sacrifice-fragments') Souls.sacrifice({ player });
+    else if (order.do === 'item' && order.option === 'Heal') Supplies.heal({ player, itemId: order.item });
+    else if (order.do === 'attack') player.getCombat?.()?.attack?.(order.target);
+    else throw new Error(`unexpected order ${JSON.stringify(order)}`);
+  };
   Lobby.source.players = () => online;
 });
 
@@ -812,6 +821,39 @@ test("a bot leaves its base through its own barrier, and a ghost's sanctuary whe
     Bots.act(game, bot);
     assert.equal(yard.respawn.some(([x, y]) => game.area.templateOf(bot.location)[0] === x && game.area.templateOf(bot.location)[1] === y), false);
   }
+});
+
+test("a bot's turn is its clicks: decide answers with orders and makes none itself", () => {
+  const players = [fakePlayer(), fakeBot()];
+  const game = new Match.Game(players);
+  game.start();
+  const bot = players[1];
+  const team = game.teamOf(bot);
+  const exit = Bots.BASE_EXITS[team];
+  const simulate = Bots.engine.order;
+  const walk = Bots.engine.walk;
+  try {
+    // With the module's own hooks the clicks are queued for the bot's script.
+    Bots.engine.order = Bots.defaultEngine.order;
+    Bots.engine.walk = Bots.defaultEngine.walk;
+    Bots.states.set(bot, { role: 'capture', nextWalk: 0 });
+    place(game, bot, ...exit.inside);
+    const before = bot.location;
+    const orders = Bots.decide(bot);
+    assert.equal(bot.location, before, 'it does not move itself');
+    assert.equal(orders.length, 1);
+    assert.equal(orders[0].do, 'object');
+    assert.equal(orders[0].option, 'Pass');
+    assert.match(core.CacheDefinitions.getObject(orders[0].id).name, new RegExp(`^${team} barrier$`, 'i'), 'its own barrier, as the map has it');
+    assert.deepEqual(game.area.templateOf(new Location(orders[0].x, orders[0].y, 0)).slice(0, 2), exit.barrier);
+    assert.equal(Bots.decide(players[0]), null, 'a player is not its business');
+  } finally {
+    Bots.engine.order = simulate;
+    Bots.engine.walk = walk;
+  }
+  assert.equal(Bots.SCRIPT, 'soul_wars');
+  const script = require('../plugins/scriptbots/scripts/MinigameScripts.plugin').scripts.find((entry) => entry.id === 'soul_wars');
+  assert.equal(script.minigame, 'soul-wars');
 });
 
 test('a fragments bot pockets its kills and charges the obelisk with six', () => {

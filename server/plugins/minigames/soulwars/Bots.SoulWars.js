@@ -10,21 +10,24 @@
  * - a bot leaves its base and its sanctuary through the barriers, bandages itself when hurt and
  *   is never removed for inactivity.
  * Bots pocket their kills' fragments rather than picking them off the floor.
+ *
+ * The bots are ScriptBots bots on the `soul_wars` script: each turn the script asks
+ * `soul-wars:bot-turn` and this file answers with clicks to make (walk, Pass a barrier,
+ * Sacrifice-fragments at the obelisk, Heal with bandages, Attack). So they show in ::sbots, the
+ * agent MCP and the panel, and can be stopped there.
  */
 const Common = require("./Common.SoulWars");
 const Match = require("./Match.SoulWars");
 const Control = require("./Control.SoulWars");
 const Souls = require("./Souls.SoulWars");
-const Death = require("./Death.SoulWars");
-const Supplies = require("./Supplies.SoulWars");
 const Lobby = require("./Lobby.SoulWars");
-const { createBotPlayer } = require("../../bots/behaviours/spawn/PlayerFactory.PlayerBots");
-const { ATTR_SKIP_PERSISTENCE } = require("../../bots/runtime/PersistenceConstants.PlayerBots");
-const { applyGeneratedPvpLoadout } = require("../../bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots");
-const { buildRoamingPvpMetadata } = require("../../bots/behaviours/pvp/PvpAssignment.PlayerBots");
 const { isFoodItem } = require("../../items/Food.plugin");
 const Roster = require("./Roster.SoulWars");
-const { planRoute } = require("../../bots/behaviours/navigation/LongRoutePlanner.PlayerBots");
+const Minigames = require("../common/ScriptBots.Minigames");
+const { planRoute } = require("../../sdk/LongRoutePlanner.PlayerSdk");
+
+const SCRIPT = "soul_wars";
+const GAME = "soul-wars";
 
 const SEED_BOTS_CONFIG = "SoulWars:seedBots";
 const BOT_ATTRIBUTE = "soul-wars:bot";
@@ -53,13 +56,26 @@ const spawned = new Map();
 const PENDING_TICKS = 10;
 /** Random picks for an open waiting-area tile before the barrier's inner tile. */
 const SPOT_TRIES = 20;
-/** How a bot is made and walked (a test swaps them). */
+/** Each bot's clicks for its script's current turn (see decide). */
+const orders = new Map();
+function order(player, next) {
+  let list = orders.get(player);
+  if (!list) orders.set(player, (list = []));
+  list.push(next);
+}
+/**
+ * How a bot is made, and its clicks (a test swaps them): `create` logs a ScriptBots bot in on the
+ * soul_wars script (its kit goes on at its first turn); `walk` and `order` hand its script a click.
+ */
 const engine = {
-  create: (username, at) => createBotPlayer(username, at, { api: Common.api, activity: "soul-wars", loadPersistence: false, saveRandomizedAppearance: false }),
-  walk: (player, location) => Common.core.PathFinder.calculateWalkRoute(player, location.getX(), location.getY()),
+  create: (username, at) => Minigames.deployBotPlayer(Common.api, { script: SCRIPT, at, name: username, source: GAME }),
+  walk: (player, location) => order(player, { do: "walk", x: location.getX(), y: location.getY(), retryMs: 1_800 }),
+  order: (game, player, next) => order(player, next),
   plan: (game, from, to) => planRoute({ from, to, getFlag: (x, y, z) => flag(game, x, y, z) }),
-  gear: (bot) => applyGeneratedPvpLoadout(bot, { pvp: buildRoamingPvpMetadata({ excludeF2p: true }) }, { api: Common.api }),
+  gear: () => true,
 };
+/** The hooks as made (a test that swapped them puts these back). */
+const defaultEngine = Object.freeze({ ...engine });
 let serial = 0;
 let roles = 0;
 let clock = 0;
@@ -77,13 +93,9 @@ function spawnBot(at) {
   const bot = engine.create(username, at);
   if (!bot) return null;
   spawned.set(bot, clock);
-  bot.setPlayerBot(true);
-  bot.setAttribute(ATTR_SKIP_PERSISTENCE, true);
   bot.setAttribute(BOT_ATTRIBUTE, true);
-  bot.setRunning?.(true);
   engine.gear(bot);
   stripFood(bot);
-  Common.api.emitPlayerLogin?.({ player: bot, username });
   return bot;
 }
 
@@ -175,10 +187,34 @@ function walk(game, player, state, [x, y]) {
   engine.walk(player, next ? new Common.core.Location(next.x, next.y, here.getZ()) : goal);
 }
 
-/** A barrier click as a player would make it (the bot stands beside it). */
-function pass(game, player, tile, id) {
-  const object = { getLocation: () => game.area.at([tile[0], tile[1], 0]), getId: () => id };
-  Death.pass({ player, object });
+/**
+ * The loc named `name` on or round a template tile in the game's instance: { id, x, y, z } (the
+ * click's target). `fallback` is its id where none is found (a test's map has no locs).
+ */
+function locNear(game, [x, y], name, fallback) {
+  const objects = Common.core.MapObjects;
+  for (let r = 0; r <= 2 && objects?.getObjectsAt; r++) {
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dy = -r; dy <= r; dy++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const at = game.area.at([x + dx, y + dy, 0]);
+        const found = (objects.getObjectsAt(at, game.area) ?? []).find((object) =>
+          (Common.core.CacheDefinitions.getObject(object.getId())?.name ?? "") === name);
+        if (found) return { id: found.getId(), x: at.getX(), y: at.getY(), z: at.getZ() };
+      }
+    }
+  }
+  const at = game.area.at([x, y, 0]);
+  return { id: fallback, x: at.getX(), y: at.getY(), z: at.getZ() };
+}
+
+const BARRIER_IDS = { blue: 40452, red: 40455, neutral: 40458 };
+const OBELISK_ID = 40449;
+
+/** A barrier's Pass, as a player would click it (the bot stands beside it). */
+function pass(game, player, tile, side) {
+  const name = `${side[0].toUpperCase()}${side.slice(1)} Barrier`;
+  engine.order(game, player, { do: "object", ...locNear(game, tile, name, BARRIER_IDS[side]), option: "Pass" });
 }
 
 function enemies(game, player, range) {
@@ -191,10 +227,9 @@ function enemies(game, player, range) {
   });
 }
 
-function attack(player, target) {
-  const combat = player.getCombat?.();
-  if (!combat || combat.getTarget?.() === target) return true;
-  combat.attack?.(target);
+function attack(game, player, target) {
+  if (player.getCombat?.()?.getTarget?.() === target) return true;
+  engine.order(game, player, { do: "attack", target });
   return true;
 }
 
@@ -203,7 +238,7 @@ function hunt(game, player, state) {
   if (player.getInventory().getAmount(Common.data.items.fragment) >= FRAGMENTS_TO_CHARGE) {
     const [x, y] = Common.data.obelisk.tile;
     if (near(inside(game, player), [x, y], 3)) {
-      Souls.sacrifice({ player });
+      engine.order(game, player, { do: "object", ...locNear(game, [x, y], "Soul Obelisk", OBELISK_ID), option: "Sacrifice-fragments" });
       return;
     }
     state.altar ??= standTile(game, [x - 3, y - 3, x + 3, y + 3]);
@@ -227,7 +262,7 @@ function hunt(game, player, state) {
   if (!best) return;
   const [npc] = best;
   if (state.prey?.npc !== npc || npc.getHitpoints?.() !== state.prey.hp) state.prey = { npc, since: clock, hp: npc.getHitpoints?.() };
-  attack(player, npc);
+  attack(game, player, npc);
 }
 
 /** Capture: the first place the team doesn't hold, held by standing in it. */
@@ -254,7 +289,7 @@ function assault(game, player, state) {
     capture(game, player, state);
     return;
   }
-  attack(player, avatar.npc);
+  attack(game, player, avatar.npc);
 }
 
 function act(game, player) {
@@ -271,25 +306,25 @@ function act(game, player) {
     if (yard.respawn.some(([x, y]) => x === at[0] && y === at[1])) {
       const distance = ([x, y]) => Math.abs(x - at[0]) + Math.abs(y - at[1]);
       const [bx, by] = yard.barrierTiles.reduce((best, tile) => (distance(tile) < distance(best) ? tile : best));
-      pass(game, player, [bx, by], yard.barriers.neutral);
+      pass(game, player, [bx, by], "neutral");
       return;
     }
   }
   const exit = BASE_EXITS[team];
   if (exit.within(at)) {
-    // Its own barrier lets it straight through, as the Pass option would (Death.pass).
-    if (at[0] === exit.inside[0] && at[1] === exit.inside[1]) player.moveTo(game.area.at([2 * exit.barrier[0] - at[0], 2 * exit.barrier[1] - at[1], 0]));
+    // Its own barrier lets it through (Death.pass).
+    if (at[0] === exit.inside[0] && at[1] === exit.inside[1]) pass(game, player, exit.barrier, team);
     else walk(game, player, state, exit.inside);
     return;
   }
   const hp = player.getHitpoints?.() ?? 1;
   const max = Common.maxLevel(player, "HITPOINTS");
   if (hp < max * HEAL_BELOW && player.getInventory().contains(Common.data.items.bandages)) {
-    Supplies.heal({ player, itemId: Common.data.items.bandages });
+    engine.order(game, player, { do: "item", item: Common.data.items.bandages, option: "Heal" });
   }
   const [foe] = enemies(game, player, ENGAGE);
   if (foe) {
-    attack(player, foe);
+    attack(game, player, foe);
     return;
   }
   if (state.role === "fragments") hunt(game, player, state);
@@ -299,9 +334,21 @@ function act(game, player) {
 
 function tick() {
   clock++;
-  const game = Match.current;
-  if (!game || game.over) return;
-  for (const player of game.players()) if (isBot(player) && !Roster.usesRoutine(player)) act(game, player);
+}
+
+/**
+ * A bot's turn (its script asks): in a game it acts, and its clicks are the answer; out of one
+ * (the lobby, waiting) it waits.
+ */
+function decide(player) {
+  if (!isBot(player)) return null;
+  const game = Match.gameOf(player);
+  if (!game || game.over) return null;
+  orders.delete(player);
+  act(game, player);
+  const list = orders.get(player) ?? [];
+  orders.delete(player);
+  return list;
 }
 
 /** A bot's kill: the fragments (or bones) go straight into its pack. */
@@ -325,6 +372,7 @@ function supply(game) {
 
 function forget({ player }) {
   states.delete(player);
+  orders.delete(player);
 }
 
 function attachBots(api) {
@@ -336,7 +384,8 @@ function attachBots(api) {
   if (api.onCustomEvent) Roster.attachRoster(api, {
     spawnBuiltin: spawnBot, spot, markCustom: bot => bot.setAttribute(BOT_ATTRIBUTE, true),
   });
+  Minigames.onBotTurn(api, GAME, decide);
   Common.every(tick);
 }
 
-module.exports = { attachBots, seed, isBot, act, pocketDrops, spawnBot, engine, states, ROLES, BASE_EXITS, BOT_ATTRIBUTE, START_BANDAGES };
+module.exports = { attachBots, seed, isBot, act, decide, pocketDrops, spawnBot, engine, states, ROLES, BASE_EXITS, BOT_ATTRIBUTE, START_BANDAGES, SCRIPT, GAME, BARRIER_IDS, defaultEngine };

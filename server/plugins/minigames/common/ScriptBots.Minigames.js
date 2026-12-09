@@ -41,6 +41,18 @@ function deployBot(api, { script, at, params = {}, name = null, prefix = "Bot", 
   }
 }
 
+/**
+ * deployBot, returning the bot's player: it is in the world's add queue until the next tick, so a
+ * unit that marks or seats its bots at once (a roster, a team) has it straight away. Null if none.
+ */
+function deployBotPlayer(api, options) {
+  const name = deployBot(api, options);
+  if (!name) return null;
+  const core = api.core;
+  const queued = core.World.getAddPlayerQueue?.() ?? [];
+  return queued.find((player) => player.getUsername() === name) ?? core.World.getPlayerByName?.(name) ?? null;
+}
+
 /** Logs a bot out (it is a ScriptBots bot no more). */
 function removeBot(api, username) {
   try {
@@ -69,4 +81,4 @@ function isServerBot(player) {
   return player?.isPlayerBot?.() === true;
 }
 
-module.exports = { control, deployBot, removeBot, onBotTurn, isServerBot, tileOf, CONTROL_EVENT };
+module.exports = { control, deployBot, deployBotPlayer, removeBot, onBotTurn, isServerBot, tileOf, CONTROL_EVENT };

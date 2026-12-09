@@ -164,6 +164,9 @@ see what he stole?" before the hand-over, and the apology given to the player, n
 - **fixed** (review) A second Travel click during the sailing box sailed again (two jingles, two moves), and a
   walk during it left the dock before the teleport. The player is now held on the ship from the box to the
   fade back in. The capture sends no input in that window, so live's answer to a click there is unrecorded.
+- **fixed** (review 2) The voyage's release ended any movement hold, so a death during the sailing box could
+  walk while dying. It now releases only its own hold, a dying player isn't moved to the far ship, and the
+  voyage's tasks are keyed on the voyage so another system's `cancelTasks(player)` can't strand the hold.
 - **open** `travel_to` finds no route across the cove's gangplank (31756) or up the cove's stairs (31733,
   31735); the run clicked them directly.
 - **open** Headless `inventory_option` Destroy on the ogre artefact opened no confirmation; the lost-artefact

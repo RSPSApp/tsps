@@ -171,8 +171,12 @@ module.exports = function registerCorsairCurseQuest(api) {
 
   /** Players whose driftwood burns: corscurs_progress 49 for the fire scene. */
   const burning = new WeakSet();
-  /** Players mid-voyage: from the sailing box until the fade back in, held still on the ship. */
-  const sailing = new WeakSet();
+  /**
+   * Players mid-voyage, from the sailing box until the fade back in, held still on the ship. Each voyage
+   * keeps its hold's generation, so its release never ends a hold another system (a death) took meanwhile,
+   * and its tasks are keyed on the voyage, so another system's cancelTasks(player) can't strand the hold.
+   */
+  const voyages = new WeakMap();
   const dolls = new WeakMap();
   let quest;
 
@@ -335,7 +339,7 @@ module.exports = function registerCorsairCurseQuest(api) {
    * steps, or (Travel) the box alone. Every voyage goes through sail() on the box's action.
    */
   function voyage(player, npcId, toCove, { withLine = true } = {}) {
-    if (sailing.has(player)) return false;
+    if (voyages.has(player)) return false;
     const variant = toCove ? VARIANT_FERRY_FROM_RIMMINGTON : VARIANT_FERRY_FROM_COVE;
     return startTranscript(api, player, npcId, COLIN_PAGE, variant, (steps) => {
       const option = steps.find((step) => step.type === "choice")?.options?.[0]?.steps ?? [];
@@ -347,7 +351,7 @@ module.exports = function registerCorsairCurseQuest(api) {
     const { player, npc } = event;
     if (!player || !npc) return false;
     if (quest.getStage(player) === STAGE_NOT_STARTED) return false;
-    if (Scenes.playing(player) || sailing.has(player)) return true;
+    if (Scenes.playing(player) || voyages.has(player)) return true;
     voyage(player, npc.getId?.() ?? CAPTAIN_TOCK_FERRY, nearRimmington(npc), { withLine: false });
     return true;
   }
@@ -620,23 +624,30 @@ module.exports = function registerCorsairCurseQuest(api) {
    * click or a walk during the box neither replays the voyage nor walks them off before the move.
    */
   function sail(player, event, landing) {
-    if (sailing.has(player)) return;
-    sailing.add(player);
-    player.getMovementQueue().setBlockMovement(true).reset();
+    if (voyages.has(player)) return;
+    const voyage = { generation: player.getMovementQueue().setBlockMovement(true).reset().getBlockMovementGeneration() };
+    voyages.set(player, voyage);
     if (landing === COVE_LANDING) advance(player, STAGE_ARRIVED);
     event.box = { statement: true, holdTicks: 5, advance: true };
     Scenes.fade(player, "out");
     player.getPacketSender().sendJingle(JINGLE_SAIL);
-    later(player, 3, () => moveTo(player, landing));
-    later(player, 4, () => {
+    later(voyage, 3, () => {
+      if (!player.isDyingReturn()) moveTo(player, landing);
+    });
+    later(voyage, 4, () => {
       Scenes.fade(player, "in");
       endVoyage(player);
     });
   }
 
+  /** Ends the player's voyage: cancels what is left of it and releases its hold, if the hold is still its own. */
   function endVoyage(player) {
-    if (!sailing.delete(player)) return;
-    player.getMovementQueue().setBlockMovement(false);
+    const voyage = voyages.get(player);
+    if (!voyage) return;
+    voyages.delete(player);
+    TaskManager.cancelTasks(voyage);
+    const movement = player.getMovementQueue();
+    if (movement.getBlockMovementGeneration() === voyage.generation) movement.setBlockMovement(false);
   }
 
   /** The telescope's line: the transcript's Big Chompy Bird Hunting condition, as the scene shows it. */

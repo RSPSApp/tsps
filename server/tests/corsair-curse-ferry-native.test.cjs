@@ -234,3 +234,26 @@ test("walking during the sailing box keeps the player on the ship until it lands
   for (let i = 0; i < 8; i++) h.tick();
   assert.deepEqual(h.where(), COVE_LANDING, "lands on the cove ship");
 });
+
+test("a death during the sailing box keeps its own movement hold past the landing", async (t) => {
+  const h = harness(t, [2911, 3226, 0]);
+  h.setWire(15);
+  const travel = [...rimmington.getCurrentDefinition(h.player).getActions()].indexOf("Travel") + 1;
+  await h.send({ type: "npc_option", index: rimmington.getIndex(), clickType: travel });
+  h.tick();
+  h.player.appendDeath();
+  for (let i = 0; i < 3; i++) h.tick();
+  assert.equal(h.player.isDyingReturn(), true, "still dying past the voyage's release");
+  assert.equal(h.player.getMovementQueue().isMovementBlocked(), true, "still held by the death");
+});
+
+test("another system's cancelTasks(player) mid-voyage doesn't strand the hold", async (t) => {
+  const h = harness(t, [2911, 3226, 0]);
+  h.setWire(15);
+  const travel = [...rimmington.getCurrentDefinition(h.player).getActions()].indexOf("Travel") + 1;
+  await h.send({ type: "npc_option", index: rimmington.getIndex(), clickType: travel });
+  core.TaskManager.cancelTasks(h.player);
+  for (let i = 0; i < 10; i++) h.tick();
+  assert.deepEqual(h.where(), COVE_LANDING, "the voyage still lands");
+  assert.equal(h.player.getMovementQueue().isMovementBlocked(), false, "and lets go of the player");
+});

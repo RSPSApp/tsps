@@ -1347,14 +1347,28 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
   }
 
+  const STATUETTE_HITPOINTS_BOOST = 7;
+
   function prayAtStatuette(player) {
     const skills = player.getSkillManager();
     const prayerBefore = skills.getCurrentLevel(Skill.PRAYER);
     player.performAnimation(new Animation(645));
-    skills.setCurrentLevels(Skill.HITPOINTS, skills.getMaxLevel(Skill.HITPOINTS));
+    // Wiki: restores Hitpoints with a +7 boost (never lowering a higher one), Prayer, special attack and run
+    // energy, and cures poison and venom.
+    const boosted = skills.getMaxLevel(Skill.HITPOINTS) + STATUETTE_HITPOINTS_BOOST;
+    skills.setCurrentLevels(Skill.HITPOINTS, Math.max(skills.getCurrentLevel(Skill.HITPOINTS), boosted));
     skills.updateSkill(Skill.HITPOINTS);
-    skills.setCurrentLevels(Skill.PRAYER, skills.getMaxLevel(Skill.PRAYER));
+    skills.setCurrentLevels(Skill.PRAYER, Math.max(prayerBefore, skills.getMaxLevel(Skill.PRAYER)));
     skills.updateSkill(Skill.PRAYER);
+    player.setSpecialActivated?.(false);
+    player.setRecoveringSpecialAttack?.(false);
+    player.setSpecialPercentage(100);
+    player.getSpecialAttackRestore?.().stop?.();
+    api.core.CombatSpecial.updateBar(player);
+    player.setRunEnergy(100);
+    player.getPacketSender().sendRunEnergy();
+    player.setPoisonDamage(0);
+    player.setVenomed(false);
     player.sendMessage("You feel Elidinis' blessing restore you.");
     api.emitCustomEvent("spirits-of-the-elid:statuette-prayed", { player });
     // The Desert Diary's "Pray at the Elidinis statuette in Nardah" needs a prayer to restore (Wiki).

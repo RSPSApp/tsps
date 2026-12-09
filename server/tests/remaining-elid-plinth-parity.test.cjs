@@ -22,6 +22,7 @@ function setup() {
   const registrations = [];
   const core = {
     ...PluginManager.getCoreApi(),
+    CombatSpecial: { updateBar() {} },
     ObjectManager: {
       register(object) { registrations.push({ id: object.getId?.() ?? object.id, x: object.getLocation?.().getX?.(), y: object.getLocation?.().getY?.() }); },
       deregister() {},
@@ -44,7 +45,8 @@ function setup() {
   require('../plugins/quests/quests/SpiritsOfTheElid.Quest')(api);
   const quest = runtime.getRegisteredQuests().at(-1);
 
-  const attrs = new Map(), inventory = new Map(), varbits = new Map(), xp = [];
+  const attrs = new Map(), inventory = new Map(), varbits = new Map(), xp = [], levels = new Map();
+  const status = { special: 100, run: 100, poison: 0, venomed: false };
   const sender = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig(id, value) { varbits.set(id, value); return sender; },
@@ -64,8 +66,8 @@ function setup() {
     }),
     getEquipment: () => ({ getItems: () => [], get: () => null }),
     getSkillManager: () => ({
-      getCurrentLevel: () => 99, getMaxLevel: () => 99,
-      setCurrentLevels() {}, updateSkill() {},
+      getCurrentLevel: (skill) => levels.get(skill) ?? 99, getMaxLevel: () => 99,
+      setCurrentLevels(skill, level) { levels.set(skill, level); }, updateSkill() {},
       addExperiences(skill, amount) { xp.push({ skill, amount }); },
     }),
     getLocation: () => new core.Location(3426, 2930, 0),
@@ -74,6 +76,10 @@ function setup() {
     getDialogueManager: () => ({ isActive: () => false, reset() {}, startDialogues() {} }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }),
     performAnimation() {},
+    setSpecialPercentage(value) { status.special = value; },
+    setRunEnergy(value) { status.run = value; },
+    setPoisonDamage(value) { status.poison = value; },
+    setVenomed(value) { status.venomed = value; },
     sendMessage() {},
     isPlayer: () => true,
     isRegistered: () => true,
@@ -90,7 +96,7 @@ function setup() {
     return event;
   };
   const complete = () => api.emitCustomEvent('npc-dialogue:action', { player, stepId: 'G39MGw' });
-  return { hooks, core, quest, player, attrs, inventory, varbits, xp, registrations, login, itemOnObject, pray, complete };
+  return { hooks, core, quest, player, attrs, inventory, varbits, xp, levels, status, registrations, login, itemOnObject, pray, complete };
 }
 
 test('Elidinis plinth is the native 10389 map object and completion keeps the native transform', () => {
@@ -143,4 +149,23 @@ test('Elidinis plinth is the native 10389 map object and completion keeps the na
   assert.equal(child.itemOnObject(childI.STATUETTE_2, 10438).handled, true,
     'the real resolved child id remains usable');
   assert.equal(child.inventory.get(childI.STATUETTE_2), 0);
+});
+
+test('praying at the Elidinis Statuette restores and boosts Hitpoints by 7', () => {
+  const h = setup();
+  const { Skill } = h.core;
+  h.quest.setStage(h.player, 60);
+  h.levels.set(Skill.HITPOINTS, 40);
+  h.levels.set(Skill.PRAYER, 10);
+  Object.assign(h.status, { special: 25, run: 5, poison: 6, venomed: true });
+
+  assert.equal(h.pray(10439).handled, true);
+  assert.equal(h.levels.get(Skill.HITPOINTS), 106, 'Hitpoints restored with the +7 boost (Wiki)');
+  assert.equal(h.levels.get(Skill.PRAYER), 99, 'Prayer restored');
+  assert.deepEqual(h.status, { special: 100, run: 100, poison: 0, venomed: false },
+    'special attack and run energy restored, poison and venom cured');
+
+  h.levels.set(Skill.HITPOINTS, 115);
+  h.pray(10439);
+  assert.equal(h.levels.get(Skill.HITPOINTS), 115, 'a higher boost is never lowered');
 });

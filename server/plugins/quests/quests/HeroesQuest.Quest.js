@@ -23,9 +23,11 @@
  *
  * Garv stands outside Scarface Pete's mansion (door 2627 at 2774,3187) and turns away anyone who is not a Black Arm
  * member past the infiltration (the Wiki's "Attempting to enter Scarface Pete's mansion from the front" and
- * "Infiltration"). Grip is the head guard the Phoenix route kills; the Wiki's "When trying to attack Grip" refuses
- * everyone else. The sole exception is the documented solo-route deviation: the Black Arm player kills Grip for the
- * keyring at stage 11, because this server does not require a second player (docs/quests/heroes-quest/README.md).
+ * "Infiltration"). The route stops an unauthorised click on the outside approach tile, so the real door walk cannot
+ * carry the player through the doorway before Garv speaks. Grip is the head guard the Phoenix route kills; the Wiki's
+ * "When trying to attack Grip" refuses everyone else. The sole exception is the documented solo-route deviation: the
+ * Black Arm player kills Grip for the keyring at stage 11, because this server does not require a second player
+ * (docs/quests/heroes-quest/README.md).
  *
  * Deviation (decision approved 2026-11-15, docs/quests/heroes-quest/README.md): live needs a second player from the
  * other gang (the candlestick and misc. key hand-over). Here either gang's route is finished solo, because on a
@@ -149,7 +151,10 @@ module.exports = function registerHeroesQuest(api) {
 
   /** Scarface Pete's mansion front door (2774,3187); Garv patrols the tile south of it. */
   const MANSION_FRONT_DOOR_ID = 2627;
+  const MANSION_FRONT_DOOR_X = 2774;
   const MANSION_FRONT_DOOR_Y = 3187;
+  /** The outside tile a refused click stops on (the door's wall is between 3187 and 3188). */
+  const MANSION_APPROACH = { x: MANSION_FRONT_DOOR_X, y: MANSION_FRONT_DOOR_Y - 1 };
   const GARV_FRONT_REFUSAL_VARIANT = "master-thieves-armband-phoenix-gang-attempting-to-enter-scarface-pete-s-mansion-from-the-front";
   const GARV_INFILTRATION_VARIANT = "master-thieves-armband-black-arm-gang-infiltration";
   const GRIP_ATTACK_REFUSAL_VARIANT = "master-thieves-armband-black-arm-gang-when-trying-to-attack-grip";
@@ -631,6 +636,21 @@ module.exports = function registerHeroesQuest(api) {
   }
 
   /**
+   * Stops an unauthorised click on the mansion door on the approach tile before the walk can carry the
+   * player through it. The doorway tile is walkable, and an open leaf stands on the first inside tile, so
+   * without this the action would resolve from inside and the guard would take the player for an insider.
+   * Leaving (source north of the wall) and admitted players keep the ordinary route.
+   */
+  function routeMansionDoor(event) {
+    if (event.objectId !== MANSION_FRONT_DOOR_ID) return;
+    const { player, sourceLocation } = event;
+    if (!player || !sourceLocation) return;
+    if (sourceLocation.y > MANSION_FRONT_DOOR_Y) return;
+    if (isBlackArm(player) && quest.getStage(player) >= STAGE_BLACK_MANSION) return;
+    event.destination = { x: MANSION_APPROACH.x, y: MANSION_APPROACH.y, z: sourceLocation.z };
+  }
+
+  /**
    * Scarface Pete's mansion front door. The Wiki: Garv admits a Black Arm member who has reported to Trobert
    * (stage 10 onward); anyone else, including a Phoenix member trying the front, gets "Oi! Where do you think
    * you're going pal?" (Transcript:Heroes' Quest, "Attempting to enter Scarface Pete's mansion from the front").
@@ -641,11 +661,17 @@ module.exports = function registerHeroesQuest(api) {
     if (event.handled || event.objectId !== MANSION_FRONT_DOOR_ID) return;
     const { player } = event;
     if (passingDoors.has(player)) return;
-    // North of the doorway's wall is inside the mansion: anyone may leave.
-    if (player.getLocation().getY() >= MANSION_FRONT_DOOR_Y) return;
+    // The real click walks the player onto the doorway tile itself (2774,3187), which is outside; the wall is
+    // between it and 3188, the first inside tile. Only north of the wall is "inside": anyone may leave.
+    if (player.getLocation().getY() > MANSION_FRONT_DOOR_Y) return;
     const stage = quest.getStage(player);
     // Reported to Trobert (papers), on the mansion stage, or done and back to help: the doors plugin opens it.
     if (isBlackArm(player) && stage >= STAGE_BLACK_MANSION) return;
+    // A bot has no chatbox; refuse it without opening Garv's conversation.
+    if (player.isPlayerBot?.() === true) {
+      event.handled = true;
+      return;
+    }
     event.handled = true;
     if (isBlackArm(player) && stage === STAGE_BLACK_PAPERS) {
       if (startTranscript(api, player, GARV_NPC_ID, PAGE, GARV_INFILTRATION_VARIANT, null, garvNpc())) {
@@ -689,6 +715,7 @@ module.exports = function registerHeroesQuest(api) {
       if (!attacker?.isPlayer?.() || target?.getId?.() !== GRIP_NPC_ID) return null;
       if (isPhoenix(attacker)) return null;
       if (isBlackArm(attacker) && quest.getStage(attacker) === STAGE_BLACK_GRIP) return null;
+      if (attacker.isPlayerBot?.() === true) return false;
       refuseGripAttack(attacker, target);
       return false;
     }
@@ -743,6 +770,7 @@ module.exports = function registerHeroesQuest(api) {
   // The generic Doors plugin asks door:toggle before opening any door, as the Champions' Guild's does.
   api.onCustomEvent("door:toggle", guardGuildDoor);
   api.onCustomEvent("door:toggle", guardMansionDoor);
+  api.onObjectRoute(routeMansionDoor);
   api.registerArea(new ScarfacePeteMansion(MANSION_BOUNDS));
 
   /**

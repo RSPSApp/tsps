@@ -55,9 +55,11 @@ the feather, and the Port Sarim boat to Entrana; the rest of the quest is unplay
   Quest), and after the quest the firebird no longer drops it (Wiki: "cannot be re-obtained").
   Take-boat at Port Sarim turned back worn ice gloves; it now uses the Entrana item rule.
 - **fixed** (2026-12-08) Garv let anyone walk into Scarface Pete's mansion through the front door
-  (2627 at 2774,3187), and Grip could be attacked by any player. The door now refuses a player who
-  is not on the Black Arm route past Trobert's papers (the Wiki's "Attempting to enter Scarface
-  Pete's mansion from the front" and "Infiltration"; stage 10 or complete is admitted), and Grip
+  (2627 at 2774,3187), and Grip could be attacked by any player. An unauthorised outside click now
+  stops on the approach tile (the real object option packet's walk would otherwise step the player
+  onto the doorway tile, which the first guard mistook for inside) and Garv interrupts with "Oi!
+  Where do you think you're going pal?" before the door swings, sounds or opens. A Black Arm member
+  past Trobert's papers (the Wiki's "Infiltration", stage 10 or complete) is admitted, and Grip
   answers a non-Phoenix attacker with the Wiki's "When trying to attack Grip" refusal. The Black
   Arm player's own stage-11 kill stays allowed by the solo-route deviation above. See
   `server/tests/heroes-mansion-grip.test.cjs`.

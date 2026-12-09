@@ -127,6 +127,7 @@ function gateTile(object) {
 
 function payToll({ player, object }) {
   if (ObstacleRunner.isBusy(player)) return;
+  if (!canCross(player, gateTile(object))) return;
   if (!tryPay(player)) {
     player.sendMessage("You don't have enough coins.");
     return;
@@ -140,6 +141,7 @@ function handleDialogueAction(event) {
   if (event.stepId === PAY_AND_CROSS_STEP) {
     const gate = rememberedGate(event.player);
     if (!gate || !atGate(event.player.getLocation(), gate)) return;
+    if (!canCross(event.player, gate)) return;
     if (!tryPay(event.player)) return;
     event.player.setAttribute(GATE_ATTRIBUTE, null);
     event.handled = true;
@@ -247,6 +249,12 @@ function atGate(location, gate) {
     && Math.abs(location.getY() - gate.y) <= 1;
 }
 
+/** True when crossGate would open the gate for this player right now (so a toll is only taken if it will). */
+function canCross(player, gate) {
+  if (!gate || ObstacleRunner.isBusy(player)) return false;
+  return atGate(player.getLocation(), gate) && gateLeaves(gate).length === 2;
+}
+
 /**
  * Opens the gate and force-walks the player one tile past the gate line. The walk is the
  * agility runner's: one tile per tick through the closed leaves' clipping, which
@@ -255,9 +263,8 @@ function atGate(location, gate) {
  * two ticks after it opened, whether or not the crossing finished.
  */
 function crossGate(player, gate, { fromClick = false } = {}) {
-  if (!gate || ObstacleRunner.isBusy(player)) return;
+  if (!canCross(player, gate)) return;
   const from = player.getLocation();
-  if (!atGate(from, gate) || gateLeaves(gate).length !== 2) return;
   // The gate line is the leaf tile's west edge: one tile past it is the leaf
   // tile going east, the tile west of it going west. Keep the player's row.
   const destinationX = from.getX() < gate.x ? gate.x : gate.x - 1;

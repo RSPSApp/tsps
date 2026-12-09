@@ -2638,3 +2638,19 @@ test('opening from inside a doorway can clear along the other same-side axis whe
     assert.deepEqual(ops.at(-1), ['register', 1536, 2650, 3298, 1]);
   } finally { h.restore(); }
 });
+
+test('the Al Kharid toll is not taken when the gate cannot swing open for the player', () => {
+  const h = buildAlKharidHarness();
+  try {
+    // The closed leaves are not there (another crossing has the gate open).
+    MapObjects.get = () => null;
+    const handler = h.handlers.object.get('Gate')['Pay-toll(10gp)'];
+    const player = alKharidPlayer(10, 3269, 3227);
+    handler({ player, object: gateLeaf(AL_KHARID_LEAF_SOUTH, 3227) });
+    assert.equal(player.getCoins(), 10, 'the 10 coins stay with the player');
+    assert.equal(player.packets.length, 0, 'the gate does not swing');
+    assert.ok(!player.messages.includes('You pay the guard.'));
+  } finally {
+    h.restore();
+  }
+});

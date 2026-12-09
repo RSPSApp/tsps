@@ -117,6 +117,8 @@ export class PendingHit {
     private protectionBypassed = false;
     /** Attack kind whose protection prayer is checked when the hit lands. */
     private protectionType: CombatType;
+    /** What the right protection prayer lets through of this hit, when not the usual share (setProtectionShare). */
+    private protectionShare: number | undefined;
     /** Protection/Elysian stages already run on this hit object, so a replay cannot double them. */
     private impactProtectionApplied = false;
     private impactIncomingApplied = false;
@@ -314,6 +316,20 @@ export class PendingHit {
     /** Content that rerolls the hit later may still declare it prayer-piercing. */
     public markProtectionBypassed(): void {
         this.protectionBypassed = true;
+    }
+
+    /**
+     * Lets the right protection prayer through for `share` of this hit (0.25: a quarter) instead of
+     * the usual share (none from an NPC, 60% between players). The prayer is still read at the
+     * usual time (applyProtectionPrayer), so a flick on the attack tick counts either way:
+     * prayer-piercing chip damage, unlike bypassProtectionPrayer, which ignores the prayer.
+     */
+    public setProtectionShare(share: number): void {
+        this.protectionShare = Number.isFinite(share) ? Math.max(0, share) : undefined;
+    }
+
+    public getProtectionShare(): number | undefined {
+        return this.protectionShare;
     }
 
     /** The attack kind whose protection prayer is checked when the hit is queued. */

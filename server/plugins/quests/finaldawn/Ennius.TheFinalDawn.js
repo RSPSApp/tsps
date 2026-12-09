@@ -32,8 +32,8 @@
  *   (but his own) 3310, sweeping from his back to the player. 4 ticks later it hits a player on
  *   the line (30 at 2714 -> 2718, 38 at 2764 -> 2768; 33 enraged in 1162 9825 -> 9829) and sets them
  *   alight. His next attack comes 5 ticks after the third.
- * - Sunfire Smite: vmq4_arkan_blade_special (12297) with its spotanim (3336); every prayer the
- *   player has on goes off with "<col=ff3045>Ennius disables your prayer!</col>" and
+ * - Sunfire Smite: vmq4_arkan_blade_special (12297) with its spotanim (3336); the player's
+ *   overhead prayers go off (Wiki walkthrough and quick guide: it disables overhead prayers) with "<col=ff3045>Ennius disables your prayer!</col>" and
  *   forestry_campfire_burning_spotanim (2582, delay 10) on them. No damage, no lock (the prayer
  *   was back on 1-4 ticks later). A Smite is always followed by one melee swing and a Blast (9 of 9).
  * - Set alight ("<col=ff8e32>You have been set alight!"): 1 damage (burn hitsplat 74) at once and
@@ -49,15 +49,17 @@
  *
  * Ours (estimates, not pinned by a recording or the Wiki):
  * - Which special: at random among Blast, Strike and Smite, never the same Blast or Strike twice
- *   running, and Smite only at a player with a prayer on. 3128 never shows a Strike after a Strike
+ *   running, and Smite only at a player with an overhead prayer on. 3128 never shows a Strike after a Strike
  *   or a lone Blast after a lone Blast, shows Smite after Smite, and its only special at a player
  *   with no prayer on (2673) was a Blast.
  * - The Blast's ring radius is uniform over 2, 3 and 4 (3128 shows 2 x4, 3 x5, 4 x6).
  * - Damage: Blast 20-30 and Strike 30-40 (the recordings show 29 and 20; 30, 38 and 33). Burns
  *   on a burning player restart at 10 left.
- * - His prayers let a tenth of a ranged or magic hit through (rounded down): in 3128 2622-2713 a
- *   Bow of Faerdhinen dealt 0-3 a shot.
- * - The enraged Protect from Melee lets 30% of a hit through (2-6 seen against max 22).
+ * - His prayers block ranged and magic entirely, as the Wiki has it ("players must use melee to
+ *   harm him"; server/docs/agents/sources.md prefers the Wiki when sources conflict), though in
+ *   3128 2622-2713 a Bow of Faerdhinen dealt 0-3 a shot.
+ * - The enraged Protect from Melee lets 30% of a hit through (2-6 seen against max 22), read with
+ *   the player's prayer in their turn on the swing's tick, as every protection prayer is.
  * - The enraged Strike's diagonals: 3 lines wide means five thin diagonals or four staircase
  *   diagonals, as 3019, 3023, 3071 and 3075 show; the staircase's side is only seen one way.
  * - Away from the crypt's arena (1332-1339, 9350-9357), the arena is the 8x8 square his spawn
@@ -121,7 +123,6 @@ const TIMING = Object.freeze({
 const DAMAGE = Object.freeze({ blast: [20, 30], strike: [30, 40] }); // estimates
 const ENRAGE_HEAL = 120;
 const ENRAGED_PIERCE = 0.3; // estimate
-const PROTECTED_STYLE_SHARE = 10; // ranged and magic deal a tenth (estimate)
 const BLAST_RADII = [2, 3, 4];
 
 /** The crypt's arena (3128: every Blast and Strike tile lies in it). */
@@ -136,7 +137,6 @@ let api = null;
 let core = null;
 const fights = new WeakMap(); // npc -> Fight
 const burns = new WeakMap(); // player -> { left, task }
-const reduced = new WeakSet(); // hits whose share for his prayers was already taken
 
 /** Swappable in tests. */
 const chance = {
@@ -221,7 +221,9 @@ function chooseSpecial(last, praying) {
   return chance.pick(options.filter((option) => option === SMITE || option !== last));
 }
 
-const prayingAny = (player) => player.getPrayerActive?.().some(Boolean) === true;
+/** Smite's targets: the overheads, protection (ancient or not), Retribution, Redemption and Smite. */
+const overheads = () => [...core.PrayerHandler.OVERHEAD_PRAYERS, ...core.PrayerHandler.RUINOUS_OVERHEADS];
+const prayingOverhead = (player) => overheads().some((prayer) => core.PrayerHandler.isActivated(player, prayer));
 const now = () => core.World.getProcessCycle();
 const tileOf = (mobile) => [mobile.getLocation().getX(), mobile.getLocation().getY()];
 
@@ -331,7 +333,7 @@ class Fight {
       this.untilSpecial = TIMING.specialEvery;
       return BLAST;
     }
-    const special = chooseSpecial(this.lastSpecial, prayingAny(target));
+    const special = chooseSpecial(this.lastSpecial, prayingOverhead(target));
     this.lastSpecial = special;
     this.untilSpecial = special === SMITE ? 1 : TIMING.specialEvery;
     return special;
@@ -413,7 +415,9 @@ class Fight {
     const npc = this.npc;
     npc.performAnimation(new core.Animation(SEQ.SMITE));
     npc.performGraphic(core.Graphic.delayed(SPOT.SMITE, 0, 0));
-    core.PrayerHandler.deactivatePrayers(target);
+    for (const prayer of overheads()) {
+      if (core.PrayerHandler.isActivated(target, prayer)) core.PrayerHandler.deactivatePrayer(target, prayer);
+    }
     target.sendMessage(PRAYER_DISABLED);
     target.performGraphic(core.Graphic.delayed(SPOT.SMITTEN, 10, 0));
     this.blastNext = true;
@@ -526,7 +530,7 @@ let EnniusMethod = null;
 
 function methodClass() {
   if (EnniusMethod) return EnniusMethod;
-  const { Animation, CombatMethod, CombatType, PendingHit, PrayerHandler } = core;
+  const { Animation, CombatMethod, CombatType, PendingHit } = core;
   EnniusMethod = class extends CombatMethod {
     constructor(npc) {
       super();
@@ -557,26 +561,22 @@ function methodClass() {
     hits(character, target) {
       const fight = fightOf(character);
       if (fight.turn !== null) return [];
-      const pierce = fight.enraged && target.isPlayer() && PrayerHandler.isProtecting(target, CombatType.MELEE);
-      const hit = new PendingHit(character, target, this, { delay: 0, bypassProtectionPrayer: pierce });
-      if (pierce) {
-        for (const damage of hit.getHits()) damage.setDamage(Math.floor(damage.getDamage() * ENRAGED_PIERCE));
-        hit.updateTotalDamage();
-      }
+      const hit = new PendingHit(character, target, this, { delay: 0 });
+      // Enraged, Protect from Melee lets ENRAGED_PIERCE through; it is read in the player's turn.
+      if (fight.enraged) hit.setProtectionShare(ENRAGED_PIERCE);
       return [hit];
     }
   };
   return EnniusMethod;
 }
 
-/** A player's ranged or magic on him: his prayers let a tenth through (estimate). */
+/** A player's ranged or magic on him: his prayers block it all ("players must use melee to harm him"). */
 function protectedStyles(hit) {
-  if (!hit || reduced.has(hit)) return;
+  if (!hit) return;
   if (hit.getTarget?.()?.getId?.() !== BOSS_ID || !hit.getAttacker?.()?.isPlayer?.()) return;
   const type = hit.getCombatType?.();
   if (type !== core.CombatType.RANGED && type !== core.CombatType.MAGIC) return;
-  reduced.add(hit);
-  for (const damage of hit.getHits?.() ?? []) damage.setDamage(Math.floor(damage.getDamage() / PROTECTED_STYLE_SHARE));
+  for (const damage of hit.getHits?.() ?? []) if (damage.getDamage() !== 0) damage.setDamage(0);
   hit.updateTotalDamage?.();
 }
 

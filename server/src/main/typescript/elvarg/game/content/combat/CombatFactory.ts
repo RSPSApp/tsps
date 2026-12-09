@@ -341,7 +341,8 @@ export class CombatFactory {
             : hit.getCombatType();
         if (!bypassProtection && protectionType !== undefined) {
             if (PrayerHandler.isProtecting(victim, protectionType)) {
-                const reduction = CombatFactory.protectionPrayerFactor(attacker, victim);
+                const share = typeof hit.getProtectionShare === "function" ? hit.getProtectionShare() : undefined;
+                const reduction = share ?? CombatFactory.protectionPrayerFactor(attacker, victim);
                 // The prayer takes its share of each roll before the cap to the victim's health: the
                 // splats share what the unprotected hit would have dealt, so a later splat can use
                 // the health an earlier, now smaller, one leaves.

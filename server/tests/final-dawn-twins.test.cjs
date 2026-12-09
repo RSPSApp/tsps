@@ -449,3 +449,119 @@ test("killed straight after the survivor's own special, the enraged special wait
   const kinds = attacks.map((id) => (id === ANIM.luciusSpecial ? "S" : "n"));
   assert.deepEqual(kinds.slice(0, 5), ["n", "S", "n", "n", "S"], JSON.stringify(kinds));
 });
+
+/**
+ * A click the player makes this tick: it runs in their own turn, as client input does (Player.process reads
+ * packets first), after the twins' turn and before the player's hits land. `when(cycle)` says whether to click.
+ */
+function clickInTurn(t, p, when, click) {
+  const session = p.getSession();
+  const real = session.processPackets.bind(session);
+  t.mock.method(session, "processPackets", () => {
+    if (when(core.World.getProcessCycle())) click();
+    return real();
+  });
+}
+
+const magicPrayer = (p, on) => (on
+  ? core.PrayerHandler.activatePrayerPrayerId(p, core.PrayerHandler.PROTECT_FROM_MAGIC)
+  : core.PrayerHandler.deactivatePrayer(p, core.PrayerHandler.PROTECT_FROM_MAGIC));
+
+test("enraged chip damage reads Protect from Magic as clicked in the player's turn on the attack tick, both ways", (t) => {
+  const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
+  // [prayer before the attack, prayer clicked on its tick, the damage]: a max roll of 24, a quarter through prayer.
+  for (const [before, clicked, expected] of [[false, true, 6], [true, false, 24]]) {
+    t.mock.method(Math, "random", () => 0.99);
+    t.mock.method(AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
+    const { p, lucius, chimalli } = engage(t);
+    run(3, () => p.setHitpoints(99));
+    chimalli.setHitpoints(0);
+    run(1, () => p.setHitpoints(99));
+    lucius.animations.length = 0;
+    magicPrayer(p, before);
+    let attack = null;
+    clickInTurn(t, p, (cycle) => attack == null && lucius.animations.includes(ANIM.luciusCast) && (attack = cycle) != null,
+      () => magicPrayer(p, clicked));
+    let taken = 0;
+    run(30, () => {
+      for (const s of safeSpots()) {
+        p.moveTo(s.getLocation().clone()); // dodge the specials: only the ordinary cast hits
+        p.setNeedsPlacement(false);
+      }
+      lucius.animations.length = 0;
+      const now = core.World.getProcessCycle();
+      if (attack != null && now > attack && now < attack + 4) taken += 99 - p.getHitpoints();
+      p.setHitpoints(99);
+    });
+    assert.ok(attack != null, "Lucius cast at the player, enraged");
+    assert.equal(taken, expected, `prayer ${before ? "on" : "off"}, ${clicked ? "on" : "off"} on the attack tick`);
+    for (const npc of [...twinsOf(), ...safeSpots()]) PM.removeNpc(npc);
+    t.mock.restoreAll();
+  }
+});
+
+test("enraged chip damage takes its quarter of the roll, not of the hitpoints it is capped to: a player on 3 takes 3", (t) => {
+  const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
+  t.mock.method(Math, "random", () => 0.99);
+  t.mock.method(AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
+  const { p, lucius, chimalli } = engage(t);
+  run(3, () => p.setHitpoints(99));
+  chimalli.setHitpoints(0);
+  run(1, () => p.setHitpoints(99));
+  magicPrayer(p, true);
+  const method = core.CombatFactory.getMethod(lucius);
+  const state = Twins._test.stateOf(lucius);
+  assert.equal(state.enraged, true);
+  state.special = false;
+  state.end = 70;
+  p.setHitpoints(3);
+  const [hit] = method.hits(lucius, p);
+  core.CombatFactory.applyProtectionPrayer(hit);
+  assert.equal(hit.getTotalDamage(), 3, "a quarter of 24 is 6, capped to the 3 left");
+});
+
+test("Lucius' special lands on nobody who left the fight in its windup: teleported out, or died and came back", (t) => {
+  for (const mode of ["teleport", "respawn"]) {
+    t.mock.method(Math, "random", () => 0.99);
+    const { p, lucius } = engage(t);
+    let cast = null;
+    let spot = null;
+    const events = [];
+    run(12 + 30, (i) => {
+      if (cast == null) p.setHitpoints(99);
+      if (cast == null && lucius.animations.includes(ANIM.luciusSpecial)) {
+        cast = i;
+        spot = safeSpots()[0];
+        for (const twin of twinsOf()) twin.getCombat().setAttackDelay(30); // only the special is left to land
+        if (mode === "teleport") {
+          p.moveTo(new core.Location(3222, 3218, 0));
+          p.setNeedsPlacement(false);
+          magicPrayer(p, true);
+        } else {
+          p.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(99, core.HitMask.RED)]);
+        }
+      }
+      lucius.animations.length = 0;
+      if (cast != null && mode === "respawn" && i === cast + 6) {
+        assert.ok(p.getHitpoints() > 0 && p.isDyingFunction?.() !== true, "respawned before the landing");
+        // Back in the arena in the new life, off the safe spot, the tick before it lands.
+        p.moveTo(spot.getLocation().transform(-3, 0));
+        p.setNeedsPlacement(false);
+        magicPrayer(p, true);
+        p.log.length = 0;
+      }
+      if (cast != null && i > cast + (mode === "respawn" ? 6 : 0) && i <= cast + 9) {
+        for (const e of p.log.splice(0)) events.push({ ...e, tick: i - cast });
+        if (i === cast + 8) events.push({ spotGone: !spot.isRegistered(), tick: 8 });
+      }
+    });
+    assert.ok(cast != null, "he cast it");
+    assert.ok(!events.some((e) => e.graphic === Twins._test.SPOT.luciusSpecialImpact), `${mode}: no impact ${JSON.stringify(events)}`);
+    assert.ok(!events.some((e) => e.message === PRAYERS_DISABLED), `${mode}: no prayer loss`);
+    assert.equal(core.PrayerHandler.isActivated(p, core.PrayerHandler.PROTECT_FROM_MAGIC), true, `${mode}: the prayer stays on`);
+    assert.equal(p.getHitpoints(), 99, `${mode}: no damage`);
+    assert.ok(events.some((e) => e.spotGone === true), `${mode}: the safe spot still goes`);
+    for (const npc of [...twinsOf(), ...safeSpots()]) PM.removeNpc(npc);
+    t.mock.restoreAll();
+  }
+});

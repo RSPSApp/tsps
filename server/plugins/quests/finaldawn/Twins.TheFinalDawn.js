@@ -65,6 +65,8 @@
  *   have Lucius open (3128 1910, 1162 9405); in game both are aggressive, so either may.
  * - Neither opens with a special. Both recordings open with plain attacks, but neither shows a rule.
  * - The specials go with their caster's death, like the engine's hits in the air (HitQueue.dropHitsFrom).
+ * - A special lands only on the life it was cast at, still in the fight: a player who teleports out
+ *   or dies (and respawns) during the windup takes nothing from it.
  */
 
 const NPC = Object.freeze({ CHIMALLI: 14362, LUCIUS: 14363, SAFESPOT: 14364 });
@@ -112,6 +114,9 @@ const states = new WeakMap();
 
 const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const isTwin = (npc) => npc?.getId?.() === NPC.LUCIUS || npc?.getId?.() === NPC.CHIMALLI;
+/** Each player's deaths so far: a special cast at one life never lands on the next. */
+const lives = new WeakMap();
+const lifeOf = (player) => lives.get(player) ?? 0;
 const alive = (mobile) => Boolean(mobile?.isRegistered?.()) && mobile.getHitpoints() > 0 && mobile.isDyingFunction?.() !== true;
 /** Ticks after the attack its hit lands, for a projectile ending at `end` cycles (header). */
 const landingTicks = (end) => Math.max(1, Math.ceil((end - 10) / 30));
@@ -308,6 +313,19 @@ function inside(player, spot) {
     && at.getY() >= corner.getY() && at.getY() < corner.getY() + size;
 }
 
+/**
+ * Whether a special cast at `target` in life `life` may still land: the same life, alive, and still
+ * in the caster's fight (its instance, its floor, within reach), not teleported out.
+ */
+function stillInFight(npc, target, life) {
+  if (!alive(npc) || !alive(target) || lifeOf(target) !== life) return false;
+  if ((target.getPrivateArea?.() ?? null) !== (npc.getPrivateArea?.() ?? null)) return false;
+  const at = target.getLocation();
+  const from = npc.getLocation();
+  return at.getZ() === from.getZ()
+    && Math.max(Math.abs(at.getX() - from.getX()), Math.abs(at.getY() - from.getY())) <= 2 * REACH;
+}
+
 function luciusSpecial(npc, target, method) {
   const { Animation, Graphic, Projectile } = core;
   const spec = PROJECTILE.luciusSpecial;
@@ -315,6 +333,7 @@ function luciusSpecial(npc, target, method) {
   npc.performGraphic(new Graphic(SPOT.luciusSpecialCast));
   new Projectile(npc.getLocation(), target.getLocation(), target, spec.id, spec.start, spec.end, spec.startHeight, spec.endHeight, npc.getPrivateArea())
     .withSource(npc).withAngle(spec.angle).withProgress(spec.progress).sendProjectile();
+  const life = lifeOf(target);
   const [x, y] = safeSpotTile(npc);
   const owner = npc.getOwner?.() ?? null;
   const spot = api.spawnNpc({ id: NPC.SAFESPOT, x, y, z: npc.getLocation().getZ(), wanderRadius: 0, owner, ownerOnly: Boolean(owner) });
@@ -337,7 +356,7 @@ function luciusSpecial(npc, target, method) {
         remove();
       }
     })());
-    if (!alive(target)) return;
+    if (!stillInFight(npc, target, life)) return;
     if (spot && inside(target, spot)) {
       target.performGraphicInSlot(IMPACT_SLOT, new Graphic(SPOT.absorbed));
       target.performAnimation(new Animation(ANIM.block));
@@ -389,6 +408,7 @@ function chimalliSpecial(npc, target, method) {
   const { Animation, Projectile } = core;
   const spec = PROJECTILE.fire;
   npc.performAnimation(new Animation(ANIM.chimalliSpecial));
+  const life = lifeOf(target);
   const tiles = fireTiles(npc, target);
   tiles.forEach((tile, i) => {
     new Projectile(npc.getLocation(), tile, null, spec.id, spec.start + spec.step * i, spec.end,
@@ -398,7 +418,7 @@ function chimalliSpecial(npc, target, method) {
   });
   later(npc, FIRE_LAND_TICKS, () => {
     for (const tile of tiles) tileGraphic(npc, SPOT.fireImpact, tile);
-    if (!alive(target) || !tiles.some((tile) => tile.equals(target.getLocation()))) return;
+    if (!stillInFight(npc, target, life) || !tiles.some((tile) => tile.equals(target.getLocation()))) return;
     landHit(npc, target, method, FIRE_MAX_HIT);
     disablePrayers(target);
   });
@@ -407,7 +427,7 @@ function chimalliSpecial(npc, target, method) {
 // ---------------------------------------------------------------- the combat method
 
 function methodClass(id) {
-  const { CombatFactory, CombatMethod, CombatType, Graphic, GraphicHeight, PendingHit, PrayerHandler } = core;
+  const { CombatFactory, CombatMethod, CombatType, Graphic, GraphicHeight, PendingHit } = core;
   const lucius = id === NPC.LUCIUS;
   return class TwinCombat extends CombatMethod {
     constructor(npc) {
@@ -449,16 +469,10 @@ function methodClass(id) {
       const state = stateOf(npc);
       if (state.special) return [];
       const hit = new PendingHit(npc, target, this, landingTicks(state.end));
-      if (state.enraged) {
-        // "their attacks will pierce through prayer (dealing chip damage)" (Wiki): PIERCE_SHARE is an estimate.
-        CombatFactory.applyStyleDamage(hit, MAX_HIT, { bypassProtectionPrayer: true });
-        if (PrayerHandler.isProtecting(target, this.type())) {
-          for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * PIERCE_SHARE));
-          hit.updateTotalDamage();
-        }
-      } else {
-        CombatFactory.applyStyleDamage(hit, MAX_HIT);
-      }
+      CombatFactory.applyStyleDamage(hit, MAX_HIT);
+      // "their attacks will pierce through prayer (dealing chip damage)" (Wiki): PIERCE_SHARE is an estimate.
+      // The prayer is read when every protection is, in the player's turn on the attack tick.
+      if (state.enraged) hit.setProtectionShare(PIERCE_SHARE);
       if (lucius) {
         const impact = hit.isAccurate()
           ? Graphic.delayed(SPOT.luciusImpact, state.end)
@@ -476,6 +490,7 @@ function attach(pluginApi) {
   api.registerNpcCombatMethodProvider([NPC.LUCIUS], methodClass(NPC.LUCIUS), { singleton: false });
   api.registerNpcCombatMethodProvider([NPC.CHIMALLI], methodClass(NPC.CHIMALLI), { singleton: false });
   api.onNpcBeforeDeath(partnerDied);
+  api.onPlayerBeforeDeath(({ player }) => lives.set(player, lifeOf(player) + 1));
 }
 
 module.exports = attach;

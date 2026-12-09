@@ -256,24 +256,32 @@ test("Blast rings match the captured safe tiles", () => {
   assert.deepEqual(safe([1334, 9352], 2, true), grid(["........", "........", "........", "xxxxx...", "x...x...", "x...x...", "x...x...", "xxxxx..."]), "3128 3090 (enraged)");
 });
 
-test("Sunfire Smite turns every prayer off, then one swing and a Blast (3128 2650-2656)", (t) => {
+test("Sunfire Smite turns the overhead prayers off and leaves Piety on, then one swing and a Blast (3128 2650-2656; Wiki)", (t) => {
   const s = arena(t, { special: (list) => (list.includes("smite") ? "smite" : "blast"), radius: 4, prayers: [PROTECT_FROM_MELEE, PIETY] });
   s.tick(23);
   assert.deepEqual(animsOf(s, [SEQ.MELEE, SEQ.BLAST, SEQ.SMITE]).slice(3, 6), [[13, SEQ.MELEE], [16, SEQ.SMITE], [19, SEQ.MELEE]]);
   assert.equal(s.player.getPrayerActive()[PROTECT_FROM_MELEE], false);
-  assert.equal(s.player.getPrayerActive()[PIETY], false);
+  assert.equal(s.player.getPrayerActive()[PIETY], true, "Wiki: it disables overhead prayers, not the others");
   assert.ok(s.log.messages.some(([c, text]) => s.at(c) === 16 && text === "<col=ff3045>Ennius disables your prayer!</col>"));
   assert.deepEqual(animsOf(s, [SEQ.BLAST]), [[22, SEQ.BLAST]], "the Blast follows one swing after the Smite");
 });
 
-test("no Smite at a player with no prayer on (3128 2673)", (t) => {
+function offeredFirst(t, prayers) {
   const offered = [];
-  const s = arena(t, { special: (list) => { offered.push([...list]); return "blast"; }, radius: 4, prayers: [] });
+  const s = arena(t, { special: (list) => { offered.push([...list]); return "blast"; }, radius: 4, prayers });
   s.tick(17);
-  assert.deepEqual(offered[0], ["blast", "strike"]);
+  return offered[0];
+}
+
+test("no Smite at a player with no prayer on (3128 2673)", (t) => {
+  assert.deepEqual(offeredFirst(t, []), ["blast", "strike"]);
 });
 
-test("his prayers let a tenth of ranged and magic through; melee lands in full", (t) => {
+test("no Smite at a player with only Piety on: it has no overhead to disable", (t) => {
+  assert.deepEqual(offeredFirst(t, [PIETY]), ["blast", "strike"]);
+});
+
+test("his prayers block ranged and magic (Wiki: \"players must use melee to harm him\"); melee lands in full", (t) => {
   const s = arena(t);
   assert.equal(s.npc.getHeadIcon(), -1);
   s.tick(5);
@@ -284,8 +292,8 @@ test("his prayers let a tenth of ranged and magic through; melee lands in full",
     core.CombatFactory.addPendingHit(hit);
     return hit.getTotalDamage();
   };
-  assert.equal(hitWith(core.CombatType.RANGED, 39), 3);
-  assert.equal(hitWith(core.CombatType.MAGIC, 9), 0);
+  assert.equal(hitWith(core.CombatType.RANGED, 39), 0);
+  assert.equal(hitWith(core.CombatType.MAGIC, 30), 0);
   assert.equal(hitWith(core.CombatType.MELEE, 39), 39);
 });
 
@@ -310,21 +318,61 @@ test("at 0 he heals 120 and enrages: 2-tick swings, 6 ticks after, prayer pierce
   assert.equal(s.npc.isDyingFunction(), true, "the second 0 kills him");
 });
 
-test("enraged, Protect from Melee lets 30% of his swing through (3128 3012-3098: 2-6)", (t) => {
-  const s = arena(t, { special: "blast", radius: 4 });
+/** Ennius enraged, as at 3128 3002, with his rolls at their best: every swing accurate and 22. */
+function enraged(t, prayers) {
+  const s = arena(t, { special: "blast", radius: 4, prayers });
   s.tick(5);
   s.npc.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(s.npc.getHitpoints(), core.HitMask.RED)]);
   s.tick(1);
-  const method = core.CombatFactory.getMethod(s.npc);
-  let max = 0;
+  assert.ok(Ennius._test.fights.get(s.npc).enraged);
   const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
   t.mock.method(AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
-  for (let i = 0; i < 300; i++) {
-    const [hit] = method.hits(s.npc, s.player);
-    assert.equal(hit.bypassesProtectionPrayer(), true);
-    max = Math.max(max, hit.getTotalDamage());
-  }
-  assert.ok(max > 0 && max <= 6, `pierced max ${max}`);
+  t.mock.method(Math, "random", () => 0.999);
+  s.player.setHitpoints(99);
+  return s;
+}
+
+/**
+ * His first enraged swing (6 ticks after the enrage), with `clicked` the player's Protect from Melee as they set
+ * it in their own turn on the swing's tick: client input, read after the NPCs' turn and before their hits land.
+ */
+function swingWithClick(t, before, clicked) {
+  const s = enraged(t, before ? [PROTECT_FROM_MELEE] : []);
+  const from = s.cycle();
+  const session = s.player.getSession();
+  const real = session.processPackets.bind(session);
+  let swing = null;
+  t.mock.method(session, "processPackets", () => {
+    const now = s.cycle();
+    if (swing == null && s.log.anims.some(([c, id]) => c === now && c > from && id === SEQ.MELEE)) {
+      swing = now;
+      if (clicked) core.PrayerHandler.activatePrayerPrayerId(s.player, PROTECT_FROM_MELEE);
+      else core.PrayerHandler.deactivatePrayer(s.player, PROTECT_FROM_MELEE);
+    }
+    return real();
+  });
+  s.tick(6);
+  assert.equal(swing, from + 6, "the first enraged swing, 6 ticks after the enrage");
+  return 99 - s.player.getHitpoints();
+}
+
+test("enraged, Protect from Melee switched on in the player's turn on the swing's tick lets 30% through (3128 3012-3098: 2-6)", (t) => {
+  assert.equal(swingWithClick(t, false, true), 6, "30% of 22, rounded down");
+});
+
+test("enraged, Protect from Melee switched off in the player's turn on the swing's tick lets it all through", (t) => {
+  assert.equal(swingWithClick(t, true, false), 22);
+});
+
+test("enraged, the 30% is of his roll, not of the hitpoints it is capped to: a praying player on 2 takes 2", (t) => {
+  const s = enraged(t, [PROTECT_FROM_MELEE]);
+  s.player.setHitpoints(2);
+  const method = core.CombatFactory.getMethod(s.npc);
+  Ennius._test.fights.get(s.npc).turn = null;
+  const [hit] = method.hits(s.npc, s.player);
+  assert.equal(hit.bypassesProtectionPrayer(), false, "the prayer is read, not ignored");
+  core.CombatFactory.applyProtectionPrayer(hit);
+  assert.equal(hit.getTotalDamage(), 2, "30% of 22 is 6, capped to the 2 left");
 });
 
 test("a target who dies loses his health HUD and stops being his target; the fight keeps its state", (t) => {

@@ -254,11 +254,11 @@
       </button>
       <button type="button" role="tab" id="tab-bots" aria-controls="panel-bots" aria-selected="false" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 4v3M9 12h.01M15 12h.01M9 16h6"/></svg>
-        Bots
+        Bots (legacy)
       </button>
       <button type="button" role="tab" id="tab-scriptbots" aria-controls="panel-scriptbots" aria-selected="false" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 4v3M8.5 12.5l2 1.5-2 1.5M13 16h3"/></svg>
-        Script bots
+        Bots
       </button>
     </div>
     <nav id="tool-group" class="tool-group" aria-label="Tools" hidden>
@@ -617,7 +617,7 @@
   });
 
   var sections = ["settings", "players", "plugins", "bots", "scriptbots"];
-  var sectionTitles = { scriptbots: "Script bots" };
+  var sectionTitles = { scriptbots: "Bots", bots: "Bots (legacy)" };
   var settingsCategory = "general";
   var imagePreviewsMounted = false;
   function selectSettingsCategory(category) {

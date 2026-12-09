@@ -10,7 +10,7 @@
 const { HttpError, readJson, send } = require("./Http.WorldAdmin");
 const { originAllowed } = require("./Access.WorldAdmin");
 
-const ACTIONS = new Set(["deploy", "remove", "removeall", "hold", "release", "assign", "params"]);
+const ACTIONS = new Set(["deploy", "remove", "removeall", "hold", "release", "assign", "params", "plan-deploy", "plan-stop", "plan-delete"]);
 
 function control(api, action, args = {}) {
   const event = { ...args, action };
@@ -22,7 +22,7 @@ function control(api, action, args = {}) {
 
 function snapshot(api) {
   try {
-    return { available: true, bots: control(api, "list"), scripts: control(api, "scripts") };
+    return { available: true, bots: control(api, "list"), scripts: control(api, "scripts"), plans: control(api, "plans") };
   } catch (error) {
     return { available: false, error: error.message };
   }

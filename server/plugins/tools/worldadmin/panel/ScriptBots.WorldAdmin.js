@@ -80,6 +80,26 @@ window.LocalScriptBots = {
       return el("table", { className: "host-player-table" }, [el("thead", null, [el("tr", null, head)]), el("tbody", null, rows)]);
     }
 
+    function plansTable() {
+      const plans = data.plans || [];
+      if (!plans.length) return el("p", { className: "host-player-empty", text: "No deployment plans." });
+      const head = ["Plan", "Rows", "State", ""].map(text => el("th", { scope: "col", text }));
+      const rows = plans.map(plan => el("tr", null, [
+        el("td", { text: plan.name }),
+        el("td", { text: plan.rows.map(row => row.count + " " + row.script).join(", ") }),
+        el("td", { text: plan.deployed ? "deployed (" + plan.deployed.bots.length + " bots)" : "idle" }),
+        el("td", { className: "script-bots-actions" }, [
+          el("button", { type: "button", disabled: !online || !!plan.deployed, text: "Deploy",
+            onclick: () => call("plan-deploy", { id: plan.id, location: { x: form.x, y: form.y, z: form.z } }, result => plan.name + ": " + result.bots.length + " bots") }),
+          el("button", { type: "button", disabled: !online || !plan.deployed, text: "Stop",
+            onclick: () => call("plan-stop", { id: plan.id }, "Stopped " + plan.name) }),
+          el("button", { type: "button", disabled: !online || !!plan.deployed, text: "Delete",
+            onclick: () => call("plan-delete", { id: plan.id }, "Deleted " + plan.name) }),
+        ]),
+      ]));
+      return el("table", { className: "host-player-table" }, [el("thead", null, [el("tr", null, head)]), el("tbody", null, rows)]);
+    }
+
     function render() {
       if (!data) {
         container.replaceChildren(el("p", { className: "empty", text: "Loading…" }));
@@ -91,7 +111,7 @@ window.LocalScriptBots = {
       }
       const bots = data.bots || [];
       container.replaceChildren(el("div", { className: "script-bots" }, [
-        el("p", { className: "script-bots-note", text: "Bots of the ScriptBots framework: each runs one bot script and plays only through client clicks. The Bots section is the PlayerBots framework." }),
+        el("p", { className: "script-bots-note", text: "Bots of the ScriptBots framework: each runs one bot script and plays only through client clicks. Bots (legacy) is the PlayerBots framework." }),
         el("h2", { text: "Deploy" }), deployForm(),
         el("div", { className: "script-bots-heading" }, [
           el("h2", { text: "Logged in (" + bots.length + ")" }),
@@ -99,6 +119,7 @@ window.LocalScriptBots = {
             onclick: () => call("removeall", {}, result => "Removed " + result.removed.length) }),
         ]),
         botsTable(),
+        el("h2", { text: "Deployment plans" }), plansTable(),
       ]));
     }
 

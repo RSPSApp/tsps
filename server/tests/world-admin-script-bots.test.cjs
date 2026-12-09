@@ -18,6 +18,7 @@ function fakeScriptBots() {
   };
   const results = {
     list: () => state.bots,
+    plans: () => [{ id: "p1", name: "P1", rows: [{ script: "roam", count: 2 }], deployed: null }],
     scripts: () => [{ id: "roam", params: { radius: {} } }, { id: "skilling", params: { routine: {} } }],
     deploy: (event) => ({ ok: true, spawned: Array.from({ length: event.count }, (_, i) => `new${i}`) }),
     remove: (event) => { state.bots = state.bots.filter((bot) => bot.username !== event.username); return { removed: event.username }; },

@@ -87,8 +87,9 @@ const SHAPES = [
 // tick the key arrives (rsprox 4067 cycles 5096/5097, 5142/5143, 5166/5167 and rsprox 555
 // 6068/6069, 6107/6108, 6148/6149: graphic 524 and sound 2384, then a telejump to a different
 // in-room tile, 7-14 tiles away). It then wanders back, so it never stays under the cursor. The
-// cage's floor is the grid the planted balloons and their captured landing tiles occupy.
-const BALLOON_CAGE = { minX: 2078, maxX: 2093, minY: 4461, maxY: 4471 };
+// cage's floor is the grid the planted balloons and their recorded landing tiles occupy.
+const BALLOON_CAGE = { minX: 2078, maxX: 2093, minY: 4459, maxY: 4472 };
+const BALLOON_MIN_LANDING_DISTANCE = 7;
 const BALLOON_RELOCATE_TICKS = 2;
 const POP_ANIMATION = 794;
 const POP_GRAPHIC = 524;
@@ -656,28 +657,36 @@ module.exports = function attach(api, Events) {
   const bursting = new WeakSet();
 
   /**
-   * A free tile of the cage other than the balloon's own tile and the one that just burst, or
-   * null when every tile is taken. The balloon may wander between the pop and the key tick, so
-   * the burst tile has to be excluded separately from the tile it currently stands on.
+   * A free tile of the cage at least `BALLOON_MIN_LANDING_DISTANCE` tiles from the balloon, and
+   * never the tile that just burst. The balloon may wander between the pop and the key tick, so
+   * the burst tile has to be excluded separately from the tile it currently stands on. Recorded
+   * pops always teleport the animal well across the room, so a random near tile is not good
+   * enough; the deterministic scan also prefers a far tile before it settles for a near one.
    */
   function balloonLanding(from, burst) {
-    const free = location => !location.equals(from) && !location.equals(burst) &&
-      !api.core.RegionManager?.blocked?.(location, null);
+    const chebyshev = location =>
+      Math.max(Math.abs(location.getX() - from.getX()), Math.abs(location.getY() - from.getY()));
+    const free = (location, minimum) => chebyshev(location) >= minimum &&
+      !location.equals(burst) && !api.core.RegionManager?.blocked?.(location, null);
     for (let attempt = 0; attempt < 16; attempt++) {
       const location = new api.core.Location(
         BALLOON_CAGE.minX + Math.floor(Math.random() * (BALLOON_CAGE.maxX - BALLOON_CAGE.minX + 1)),
         BALLOON_CAGE.minY + Math.floor(Math.random() * (BALLOON_CAGE.maxY - BALLOON_CAGE.minY + 1)),
         from.getZ());
-      if (free(location)) return location;
+      if (free(location, BALLOON_MIN_LANDING_DISTANCE)) return location;
     }
-    // A miss must not leave the animal on the tile it burst on.
-    for (let x = BALLOON_CAGE.minX; x <= BALLOON_CAGE.maxX; x++) {
-      for (let y = BALLOON_CAGE.minY; y <= BALLOON_CAGE.maxY; y++) {
-        const location = new api.core.Location(x, y, from.getZ());
-        if (free(location)) return location;
+    const scan = minimum => {
+      for (let x = BALLOON_CAGE.minX; x <= BALLOON_CAGE.maxX; x++) {
+        for (let y = BALLOON_CAGE.minY; y <= BALLOON_CAGE.maxY; y++) {
+          const location = new api.core.Location(x, y, from.getZ());
+          if (free(location, minimum)) return location;
+        }
       }
-    }
-    return null;
+      return null;
+    };
+    // A miss must not leave the animal on the tile it burst on; only settle for a near tile when
+    // the room has no far free tile at all.
+    return scan(BALLOON_MIN_LANDING_DISTANCE) ?? scan(1);
   }
 
   /**

@@ -403,9 +403,11 @@ takes five exercises in both recordings (1846, 1852), though the Wiki says four.
 In rsprox 4067 (cycles 5096/5097, 5142/5143, 5166/5167) and 555 (6068/6069, 6107/6108,
 6148/6149) clicking Pop sends the burst graphic 524 and sound 2384 on the clicked tile, then the
 key message and a telejump of that same balloon to another tile of the cage on the next tick. It
-is not deleted and respawned; it keeps wandering from the new tile. The captured landings
-(2078-2093, 4461-4471) are inside the planted balloons' floor, so the plugin moves it to a free
-tile there.
+is not deleted and respawned; it keeps wandering from the new tile. The six landings there are
+7-14 Chebyshev tiles from the popped balloon, and three further local recordings (1000410,
+1000454, 1002489) show the same pattern (15 landings, all 7-14). Those recordings also land at
+(2078, 4459) and (2087, 4472), so the plugin uses the room's walkable floor x 2078-2093,
+y 4459-4472 and keeps at least 7 tiles from the balloon.
 
 Not settled by any recording, so Wiki text or nothing is used:
 

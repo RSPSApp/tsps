@@ -192,3 +192,22 @@ test("Prison Pete: a wandering balloon cannot land back on the tile it burst on"
   assert.equal(npc.getLocation().equals(burst), false, "the burst tile is not a landing tile");
   assert.equal(npc.getLocation().equals(wandered), false, "it relocated off the wandered tile");
 });
+
+test("Prison Pete: every landing is at least 7 tiles from the balloon", t => {
+  const p = actor(t, "pete-distance");
+  enterPrison(t, p);
+  const npc = balloon(t);
+  for (let round = 0; round < 50; round++) {
+    npc.moveTo(new core.Location(2085, 4466, 0));
+    const from = npc.getLocation().clone();
+    assert.equal(clickPop(p, npc), true);
+    tick(2);
+    const landing = npc.getLocation();
+    const distance = Math.max(
+      Math.abs(landing.getX() - from.getX()), Math.abs(landing.getY() - from.getY()));
+    assert.ok(distance >= 7, `round ${round} landed ${distance} tiles away`);
+    assert.ok(landing.getX() >= 2078 && landing.getX() <= 2093 &&
+      landing.getY() >= 4459 && landing.getY() <= 4472, `round ${round} landed outside the room`);
+    p.getInventory().delete(KEY, 1);
+  }
+});

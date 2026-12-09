@@ -52,3 +52,7 @@ test("the player SDK and ScriptBots require nothing of the PlayerBots plugin", (
 test("the player SDK requires nothing of ScriptBots: scripts build on the SDK, not the reverse", () => {
   assert.deepEqual(crossings("sdk", ["scriptbots"]), []);
 });
+
+test("the minigames require nothing of the PlayerBots plugin: their bots are ScriptBots bots", () => {
+  assert.deepEqual(crossings("minigames", ["bots"]), []);
+});

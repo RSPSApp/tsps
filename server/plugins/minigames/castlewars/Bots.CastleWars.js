@@ -12,8 +12,12 @@
  *              with an empty weapon slot, carry it home and score at the team's own stand;
  *   guard    - climb to the team's own stand, kill intruders around it and hold the post.
  *
- * Every bot gets a core BotController (one per player, built lazily) ticked from the game
- * area's inGameProcessors. The routes are the CLIMB_ROUTES chains from Data.CastleWars.js;
+ * The bots are ScriptBots bots on the `castle_wars` script. Each turn the script asks
+ * `castle-wars:bot-turn` and `decide` answers with the clicks to make (walk, click an object,
+ * Attack, use an item): the tree below only chooses them. The game still deals what a game deals
+ * (the team's hood and cloak, the arena supplies, the practice bots' gear and tools).
+ *
+ * Every bot gets a core BotController (one per player, built lazily) ticked by its turn. The routes are the CLIMB_ROUTES chains from Data.CastleWars.js;
  * when a bot is left behind on another floor the route resumes at the first step on its
  * current floor, and a bot that cannot make progress falls back to a hold position instead
  * of freezing. Controllers go away on "castlewars:reset" and on logout.
@@ -21,15 +25,7 @@
 
 const { ActionNode, BotController, SelectorNode } = require("../../../src/main/typescript/elvarg/game/bot/BehaviorTree");
 const { PlayerRights } = require("../../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
-const { buildRoamingPvpMetadata } = require("../../bots/behaviours/pvp/PvpAssignment.PlayerBots");
-const { applyGeneratedPvpLoadout } = require("../../bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots");
-const {
-  initPvpTierLoadouts,
-  TIER_BANDS,
-  TIER_PROFILE_IDS,
-  pickTierChoice: pickSharedTierChoice,
-  tierCombatLevel,
-} = require("../../bots/behaviours/pvp/PvpTierLoadouts.PlayerBots");
+const Minigames = require("../common/ScriptBots.Minigames");
 const FoodPlugin = require("../../items/Food.plugin");
 
 
@@ -106,15 +102,8 @@ const PRACTICE_COMBAT_MS = 2500;
 const PRACTICE_COMBAT_COOLDOWN_MS = 6000;
 const SCORER_AMMO = 10000;
 
-/** Dedicated battlements bots keep the style of their post: a bow, or a barrage staff. */
-const ROLE_LOADOUTS = Object.freeze({
-  [ROLES.ARCHER]: { loadoutId: "edge_ranged_melee", archetypeId: "karils_venge_ags" },
-  [ROLES.MAGE]: { loadoutId: "deep_wild_hybrid", archetypeId: "ancients_hybrid" },
-});
-
-// Combat tiers chosen in the lobby prompt (PvpTierLoadouts.PlayerBots): each pins a bot's
-// loadout and combat level band.
-const DEFAULT_BOT_TIER_KEY = "castlewars:bot-tier";
+const GAME = "castle-wars";
+const SCRIPT = "castle_wars";
 
 let api;
 let game;
@@ -123,6 +112,28 @@ let routes;
 
 const botControllers = new Map();
 const botStates = new Map();
+/** Each bot's clicks for its script's current turn (see decide). */
+const orders = new Map();
+/**
+ * Where a bot's clicks go (a test swaps it): by default they are queued as orders for the bot's
+ * script, which makes them as a player's client would.
+ */
+const engine = {
+  order(player, next) {
+    let list = orders.get(player);
+    if (!list) orders.set(player, (list = []));
+    list.push(next);
+  },
+};
+function order(player, next) {
+  engine.order(player, next);
+}
+
+/** Stop fighting and standing: a click on the bot's own tile, as a player would to walk away. */
+function stopFighting(player) {
+  const at = player.getLocation();
+  order(player, { do: "walk", x: at.getX(), y: at.getY(), retryMs: 0, halt: true });
+}
 
 // --- Tiles and routes --------------------------------------------------------------------
 
@@ -642,19 +653,8 @@ function buildRoutes(core, teams) {
 
 function clickObject(player, object, clickType) {
   const location = object.getLocation();
-  return api.emitObjectInteraction({
-    player,
-    object,
-    objectId: object.getId(),
-    clickType,
-    location: { x: location.getX(), y: location.getY(), z: location.getZ() },
-    sourceLocation: {
-      x: player.getLocation().getX(),
-      y: player.getLocation().getY(),
-      z: player.getLocation().getZ(),
-    },
-    handled: false,
-  });
+  order(player, { do: "object", id: object.getId(), x: location.getX(), y: location.getY(), z: location.getZ(), option: clickType });
+  return true;
 }
 
 /** 1-based index of `action` in a definition's option list, or `fallback` when absent. */
@@ -843,9 +843,9 @@ function attackEnemies(ctx, teamId, engageRange, anchor, leash) {
       return "running";
     }
     // A carrier walked into range: switch, or the standoff never breaks.
-    combat.reset();
+    stopFighting(player);
   } else if (combat.getTarget?.()) {
-    combat.reset();
+    stopFighting(player);
   }
   const target = carrier ?? nearestEnemy(player, teamId, engageRange);
   if (!target) {
@@ -860,7 +860,7 @@ function attackEnemies(ctx, teamId, engageRange, anchor, leash) {
   if (permission !== core.CanAttackResponse.CAN_ATTACK) {
     return "failure";
   }
-  combat.attack(target);
+  order(player, { do: "attack", target });
   return "running";
 }
 
@@ -901,7 +901,7 @@ function advanceRoute(state) {
  */
 function walkTowards(ctx, state, x, y) {
   if (ctx.player.getMovementQueue().size() === 0 && ctx.nowMs >= state.nextWalkAt) {
-    core.PathFinder.calculateWalkRoute(ctx.player, x, y);
+    order(ctx.player, { do: "walk", x, y, retryMs: WALK_RETRY_MS });
     state.nextWalkAt = ctx.nowMs + WALK_RETRY_MS;
   }
   return "running";
@@ -917,7 +917,8 @@ function runClimbStep(ctx, state, step) {
   if (!object) return walkTowards(ctx, state, x, y);
   state.nextClimbAt = ctx.nowMs + CLIMB_COOLDOWN_MS;
   state.pendingClimb = { at: ctx.nowMs, to: step.to };
-  ctx.player.getMovementQueue().walkToObject(object, { execute: () => game.climbTo(ctx.player, step.to) });
+  // The stairs' own click: the game's climb handler takes it (Navigation.CastleWars).
+  clickObject(ctx.player, object, 1);
   return "running";
 }
 
@@ -977,7 +978,9 @@ function runStonesStep(ctx, state, step) {
     const dx = Math.sign(target.x - location.getX());
     const dy = Math.sign(target.y - location.getY());
     if ((dx === 0) !== (dy === 0)) {
-      movement.walkStep(dx, dy);
+      const stone = core.MapObjects.get(core.ObjectIdentifiers.STEPPING_STONE, new core.Location(target.x, target.y, target.z), null);
+      if (stone) clickObject(player, stone, 1);
+      else order(player, { do: "walk", x: target.x, y: target.y, retryMs: 600 });
       if (process.env.CW_BOT_DEBUG === "1") {
         console.log(`[cw_bot] stone_hop ${player.getUsername?.()} stone=${target.x},${target.y} from=${location.getX()},${location.getY()} dir=${dx},${dy}`);
       }
@@ -1006,9 +1009,7 @@ function runDoorStep(ctx, state, step) {
       if (process.env.CW_BOT_DEBUG === "1") {
         console.log(`[cw_bot] door_click ${player.getUsername?.()} leaf=${id}@${x},${y},${z} from=${location.getX()},${location.getY()}`);
       }
-      player.getMovementQueue().walkToObject(object, {
-        execute: () => clickObject(player, object, optionIndex(object.getDefinition?.(), "unlock", openOptionIndex(object.getDefinition?.()))),
-      });
+      clickObject(player, object, optionIndex(object.getDefinition?.(), "unlock", openOptionIndex(object.getDefinition?.())));
       return "running";
     }
   }
@@ -1222,17 +1223,6 @@ function roleOf(player) {
   return player.getAttribute(game.BOT_ROLE_KEY ?? DEFAULT_BOT_ROLE_KEY);
 }
 
-/**
- * A deterministic tier- and role-appropriate loadout+archetype for this bot. Archers and
- * mages keep their post's style (a ranged or magic loadout); everyone else takes any
- * loadout of the tier. Returns null for a bot without a tier (plain random PvP presets).
- */
-function pickTierChoice(player, role, tier) {
-  const style = role === ROLES.ARCHER ? "range" : (role === ROLES.MAGE || role === ROLES.DEFENDER) ? "magic" : null;
-  const maxed = player.getAttribute?.(game?.PRACTICE_MAXED_KEY) === true;
-  return pickSharedTierChoice(maxed ? "veteran" : tier, { index: botNumber(player), style });
-}
-
 function preparePracticeLoadout(player, state, teamId) {
   if (state.role !== ROLES.SCORER && state.role !== ROLES.DEFENDER) return;
   const I = core.ItemIdentifiers;
@@ -1291,35 +1281,16 @@ function ensureLoadout(player, state, teamId, nowMs) {
   }
   state.nextLoadoutAt = nowMs + LOADOUT_RETRY_MS;
   // Every role wears the full combat preset, runners included; the banner sits in the
-  // weapon slot, which ensureFlagWeapon keeps clear until the flag is actually picked up.
-  // A lobby-chosen combat tier pins the loadout+archetype to its level band; without one,
-  // archers and mages draw their fixed archetypes so the battlements crew keeps its style.
+  // weapon slot, which ensureFlagWeapon keeps clear until the flag is actually picked up. The
+  // preset is the script's kit (the role's tier and style, chosen when it was deployed, bare of
+  // hat and cape): it goes on at login, and on a `gear` order after a death.
   const maxed = player.getAttribute(game.PRACTICE_MAXED_KEY) === true;
-  const tier = maxed ? "veteran" : player.getAttribute(game.BOT_TIER_KEY ?? DEFAULT_BOT_TIER_KEY);
-  const tierChoice = pickTierChoice(player, state.role, tier);
-  const forced = tierChoice ?? ROLE_LOADOUTS[state.role];
-  const applied = applyGeneratedPvpLoadout(
-    player,
-    {
-      pvp: {
-        ...buildRoamingPvpMetadata({
-          // Tier bots may take free-to-play gear: the low-level archetypes live there.
-          excludeF2p: !tierChoice,
-          config: forced
-            ? {
-                pvp: {
-                  loadoutWeights: [{ value: forced.loadoutId, weight: 1 }],
-                  profileWeights: tierChoice ? [{ value: TIER_PROFILE_IDS[tier], weight: 1 }] : undefined,
-                },
-              }
-            : {},
-        }),
-        ...(tierChoice ? { combatLevelRange: TIER_BANDS[tier] } : {}),
-        ...(forced ? { generatedArchetypeId: forced.archetypeId } : {}),
-      },
-    },
-    { api }
-  );
+  const applied = [core.Equipment.WEAPON_SLOT, core.Equipment.BODY_SLOT].some((slot) => player.getEquipment().getSlot(slot) > 0);
+  if (!applied) {
+    order(player, { do: "gear" });
+    // The kit lands in this turn; look again at once for the team colours.
+    state.nextLoadoutAt = nowMs + 600;
+  }
   if (applied) {
     state.equipped = true;
     // Castle Wars food is the bandage table: the preset's sharks/karambwans would fill every
@@ -1489,7 +1460,7 @@ function catapultFireAction(ctx, state, teamId) {
  */
 function bandageTeammate(ctx, state, teamId) {
   const player = ctx.player;
-  if (typeof game.useBandageOn !== "function" || player.getInventory().getAmount(core.ItemIdentifiers.BANDAGES) <= 0) {
+  if (player.getInventory().getAmount(core.ItemIdentifiers.BANDAGES) <= 0) {
     return "failure";
   }
   if (ctx.nowMs < (state.nextBandageAt ?? 0)) {
@@ -1527,14 +1498,14 @@ function bandageTeammate(ctx, state, teamId) {
   }
   if (best) {
     state.nextBandageAt = ctx.nowMs + BANDAGE_USE_INTERVAL_MS;
-    game.useBandageOn(player, best);
+    order(player, { do: "use", item: core.ItemIdentifiers.BANDAGES, on: best });
     return "running";
   }
   const ownMax = player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS);
   const ownCurrent = player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS);
   if (ownMax > 0 && ownCurrent / ownMax <= BANDAGE_SELF_BELOW) {
     state.nextBandageAt = ctx.nowMs + BANDAGE_USE_INTERVAL_MS;
-    game.useBandageOn(player, player);
+    order(player, { do: "item", item: core.ItemIdentifiers.BANDAGES, option: "Heal" });
     return "running";
   }
   return "failure";
@@ -1604,12 +1575,8 @@ function recoverOwnFlag(ctx, state, teamId) {
       || chebyshevDistance(location.getX(), location.getY(), player.getLocation().getX(), player.getLocation().getY()) > RECOVER_FLAG_RADIUS) return "failure";
   if (ctx.nowMs >= (state.nextFlagClickAt ?? 0)) {
     state.nextFlagClickAt = ctx.nowMs + FLAG_CLICK_INTERVAL_MS;
-    player.getCombat().reset();
-    player.getMovementQueue().walkToObject(dropped, {
-      execute: () => {
-        if (game.getDroppedFlagObject(teamId) === dropped) clickObject(player, dropped, 1);
-      },
-    });
+    stopFighting(player);
+    clickObject(player, dropped, 1);
   }
   return "running";
 }
@@ -1708,7 +1675,7 @@ function attackEnemyDoor(ctx, state, teamId) {
   }
   state.nextDoorClickAt = ctx.nowMs + DOOR_CLICK_INTERVAL_MS;
   if (player.getCombat().getTarget?.()) {
-    player.getCombat().reset();
+    stopFighting(player);
   }
   if (process.env.CW_BOT_DEBUG === "1") {
     console.log(`[cw_bot] door_swing ${player.getUsername?.()} team=${teamId} at=${location.getX()},${location.getY()} doorHp=${game.getTeamVar(game.opposingTeam(teamId), game.TEAM_VARBIT.DOOR_HEALTH)}`);
@@ -1899,14 +1866,14 @@ function defenderAttackAction(ctx, state, teamId) {
   if (game.getTeamData(teamId).respawnBounds.inside(player.getLocation())) return "failure";
   const current = player.getCombat().getTarget?.();
   if (current && !isDefenderBaseTarget(player, current, teamId)) {
-    player.getCombat().reset();
+    stopFighting(player);
   }
   const target = defenderTarget(player, teamId);
   if (target && core.CombatFactory.canAttackPermission(player, target, false, core.CombatFactory.getMethod(player)) === core.CanAttackResponse.CAN_ATTACK) {
     return practiceCombatTurn(ctx, state) ? game.practiceBots.defenderAttack(ctx, state, target) : "failure";
   }
   if (player.getCombat().getTarget?.()) {
-    player.getCombat().reset();
+    stopFighting(player);
   }
   return "failure";
 }
@@ -1995,7 +1962,7 @@ function scorerCombat(ctx, state, teamId) {
     ?? nearestEnemy(player, teamId, SCORER_ENGAGE_RANGE);
   if (!target) {
     state.practiceCombatUntil = 0;
-    if (player.getCombat().getTarget?.()) player.getCombat().reset();
+    if (player.getCombat().getTarget?.()) stopFighting(player);
     return "failure";
   }
   return practiceCombatTurn(ctx, state) ? attackTarget(player, target) : "failure";
@@ -2004,7 +1971,7 @@ function scorerCombat(ctx, state, teamId) {
 /** Both practice roles leave a gap between short fights to keep their route moving. */
 function practiceCombatTurn(ctx, state) {
   if (state.practiceCombatUntil && ctx.nowMs >= state.practiceCombatUntil) {
-    ctx.player.getCombat().reset();
+    stopFighting(ctx.player);
     state.practiceCombatUntil = 0;
   }
   if (!state.practiceCombatUntil) {
@@ -2025,7 +1992,7 @@ function attackTarget(player, target) {
   if (permission !== core.CanAttackResponse.CAN_ATTACK) {
     return "failure";
   }
-  player.getCombat().attack(target);
+  order(player, { do: "attack", target });
   return "running";
 }
 
@@ -2497,7 +2464,7 @@ function escortFlagCarrier(ctx, state, teamId) {
       core.CombatFactory.getMethod(player)
     );
     if (permission === core.CanAttackResponse.CAN_ATTACK) {
-      player.getCombat().attack(threat);
+      order(player, { do: "attack", target: threat });
       return "running";
     }
   }
@@ -2787,6 +2754,7 @@ function clearBots() {
 
 function forgetBot({ player }) {
   botControllers.delete(player);
+  orders.delete(player);
   botStates.delete(player);
 }
 
@@ -2794,68 +2762,59 @@ module.exports = function attachCastleWarsBots(registry, castleWars) {
   api = registry;
   game = castleWars;
   core = api.core;
-  initPvpTierLoadouts(api);
   routes = buildRoutes(core, game.TEAM);
-  // A dedicated task, not the area's inGameProcessors: the world strides idle player
-  // bots (seconds between turns), far too slow for one-hop-per-tick route steps.
-  const task = new core.Task(1);
-  task.execute = () => {
-    task.calls = (task.calls ?? 0) + 1;
-    if (process.env.CW_BOT_DEBUG === "1" && task.calls % 100 === 0) {
-      const inArea = game.gameArea ? game.gameArea.getPlayers().filter((p) => p.isPlayerBot?.() === true).length : -1;
-      console.log(`[cw_bot] heartbeat calls=${task.calls} phase=${game.getPhase()} bots=${inArea}`);
-    }
-    if (game.getPhase() !== game.PHASE.ACTIVE || !game.gameArea) {
-      prepareWaitingRoomBots(Date.now());
-      return;
-    }
-    for (const player of [...game.gameArea.getPlayers()]) {
-      if (player.isPlayerBot?.() === true) {
-        processBot(player);
-      }
-    }
-  };
-  api.getTaskManager?.()?.submit?.(task);
+  Minigames.onBotTurn(api, GAME, decide);
   api.onCustomEvent("castlewars:reset", clearBots);
   api.onPlayerLogout(forgetBot);
   api.registerCommand?.("endcw", () => game.endGame(), PlayerRights.OWNER, "End the current Castle Wars game.");
 };
 
 /**
- * Bots wait in the lobby already geared: the loadout spread (controllerFor's per-bot
- * nextLoadoutAt) keeps the lobby tick light, and the match starts with everyone dressed
- * instead of 80 bots generating loadouts on the first active tick.
+ * A bot's turn (its script asks): in a live game the tree chooses its clicks; waiting in the lobby
+ * it dresses (the team's colours) and now and then drifts round the room; the clicks are the
+ * answer. Out of every game it waits.
  */
-function prepareWaitingRoomBots(nowMs) {
+function decide(player) {
+  if (player.getAttribute?.(game.BOT_KEY) !== true || game.hasRosterRoutine?.(player)) return null;
+  orders.delete(player);
+  const nowMs = Date.now();
+  if (game.getPhase() === game.PHASE.ACTIVE && game.gameArea) processBot(player);
+  else prepareWaitingRoomBot(player, nowMs);
+  const list = orders.get(player) ?? [];
+  orders.delete(player);
+  return list;
+}
+
+/**
+ * A bot waits in the lobby already geared: the loadout spread (controllerFor's per-bot
+ * nextLoadoutAt) keeps the lobby tick light, and the match starts with everyone dressed.
+ */
+function prepareWaitingRoomBot(player, nowMs) {
   const areas = [game.lobbyArea, ...Object.values(game.waitingAreas ?? {})].filter(Boolean);
-  for (const area of areas) {
-    for (const player of [...area.getPlayers()]) {
-      if (player.isPlayerBot?.() !== true || player.getAttribute(game.BOT_KEY) !== true || game.hasRosterRoutine?.(player)) {
-        continue;
-      }
-      const teamId = game.getTeamId(player);
-      if (teamId == null) {
-        continue;
-      }
-      const role = roleOf(player) ?? ROLES.ATTACKER;
-      controllerFor(player, teamId, role, nowMs);
-      const state = botStates.get(player);
-      ensureLoadout(player, state, teamId, nowMs);
-      // Idle bots drift around the room now and then, not constantly.
-      if (nowMs >= (state.nextWanderAt ?? 0) && player.getMovementQueue().size() === 0) {
-        state.nextWanderAt = nowMs + 8000 + Math.floor(Math.random() * 12000);
-        const bounds = game.getTeamData(teamId).waitingBounds[0];
-        if (bounds) {
-          const x = bounds.getX() + Math.floor(Math.random() * (bounds.getX2() - bounds.getX() + 1));
-          const y = bounds.getY() + Math.floor(Math.random() * (bounds.getY2() - bounds.getY() + 1));
-          core.PathFinder.calculateWalkRoute(player, x, y);
-        }
-      }
+  if (!areas.some((area) => area.getPlayers().includes(player))) return;
+  const teamId = game.getTeamId(player);
+  if (teamId == null) return;
+  const role = roleOf(player) ?? ROLES.ATTACKER;
+  controllerFor(player, teamId, role, nowMs);
+  const state = botStates.get(player);
+  ensureLoadout(player, state, teamId, nowMs);
+  // Idle bots drift around the room now and then, not constantly.
+  if (nowMs >= (state.nextWanderAt ?? 0) && player.getMovementQueue().size() === 0) {
+    state.nextWanderAt = nowMs + 8000 + Math.floor(Math.random() * 12000);
+    const bounds = game.getTeamData(teamId).waitingBounds[0];
+    if (bounds) {
+      const x = bounds.getX() + Math.floor(Math.random() * (bounds.getX2() - bounds.getX() + 1));
+      const y = bounds.getY() + Math.floor(Math.random() * (bounds.getY2() - bounds.getY() + 1));
+      order(player, { do: "walk", x, y, retryMs: 2_000 });
     }
   }
 }
 
 module.exports._test = {
+  engine,
+  decide,
+  SCRIPT,
+  GAME,
   buildRoutes,
   runRoute,
   firstStepOnFloor,
@@ -2863,7 +2822,6 @@ module.exports._test = {
   walkLineBlocked,
   botNumber,
   variantIndex,
-  pickTierChoice,
   ensureLoadout,
   preparePracticeLoadout,
   ensureFlagWeapon,
@@ -2885,10 +2843,6 @@ module.exports._test = {
   runPracticeClear,
   resetRouteState,
   SCORER_AMMO,
-  tierCombatLevel,
-  TIER_BANDS,
-  TIER_PROFILE_IDS,
   ROLES,
   DEFAULT_BOT_ROLE_KEY,
-  DEFAULT_BOT_TIER_KEY,
 };

@@ -5,7 +5,7 @@
 // these (to fill a game), and any can be deployed from ::sbots, the agent MCP or the panel, which
 // also show and stop the minigames' bots.
 
-const { defineMinigameScript, assignTierKit } = require("./minigames/Minigame.ScriptBots");
+const { defineMinigameScript, assignTierKit, assignForcedKit } = require("./minigames/Minigame.ScriptBots");
 const { pvpRuntime } = require("./pvp/PvpFight.ScriptBots");
 const { server, data } = require("./pvp/Game.ScriptBots");
 
@@ -26,6 +26,12 @@ function dropSupplies(player) {
 }
 
 const TIERS = ["novice", "intermediate", "veteran"];
+
+// Castle Wars' battlements crew keep the style of their post: a bow, or a barrage staff.
+const CW_ROLE_KITS = {
+  archer: { loadoutId: "edge_ranged_melee", archetypeId: "karils_venge_ags" },
+  mage: { loadoutId: "deep_wild_hybrid", archetypeId: "ancients_hybrid" },
+};
 
 // Pest Control's landers: the kit tier and combat levels that board each (its minimum and up).
 const LANDERS = {
@@ -104,6 +110,32 @@ const scripts = [
     prepare({ state, params }) {
       const lander = LANDERS[params.lander] ?? LANDERS.novice;
       assignTierKit(state, { tier: lander.tier, band: lander.band, excludeF2p: true });
+    },
+    enter: gearUp,
+  }),
+  defineMinigameScript({
+    id: "castle_wars",
+    name: "Castle Wars",
+    description:
+      "Plays Castle Wars in its role (attacker, flag runner, guard, doorman, archer, mage, catapult crew, or a practice " +
+      "scorer or defender): the game assigns the role's route and fights, and the bot walks it and clicks what a " +
+      "player would. The kit leaves the head and cape bare for the team's hood and cloak.",
+    game: "castle-wars",
+    params: {
+      role: { type: "choice", label: "Role", choices: ["attacker", "flag", "guard", "doorman", "side-doorman", "archer", "mage", "catapult", "scorer", "defender"], default: "attacker" },
+      tier: { type: "choice", label: "Kit tier", choices: ["any", ...TIERS], default: "any" },
+      maxed: { type: "boolean", label: "Maxed (126) combat", default: false },
+      index: { type: "number", label: "Build (which of the tier's)", default: 0, min: 0, max: 9999 },
+    },
+    prepare({ state, params }) {
+      const slots = { emptySlots: ["cape", "head"] };
+      const tier = params.maxed ? "veteran" : params.tier === "any" ? null : params.tier;
+      // A tier pins the kit to its level band, in the style of the post; without one the battlements
+      // crew draw their fixed archetypes and everyone else any kit.
+      const style = params.role === "archer" ? "range" : params.role === "mage" || params.role === "defender" ? "magic" : null;
+      const forced = tier ? null : CW_ROLE_KITS[params.role];
+      if (forced) assignForcedKit(state, { ...forced, excludeF2p: true, ...slots });
+      else assignTierKit(state, { tier: tier ?? pick(TIERS), index: params.index, style, excludeF2p: !tier, ...slots });
     },
     enter: gearUp,
   }),

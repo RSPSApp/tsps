@@ -8,6 +8,7 @@
  */
 
 const castleWarsData = require("./Data.CastleWars");
+const Minigames = require("../common/ScriptBots.Minigames");
 
 let api;
 let core;
@@ -631,8 +632,11 @@ function returnToLobby(player, message = null) {
   // own leave hook runs after it, and dropped it in the lobby, where no one can pick it up.
   dropCarriedFlag(player);
   if (player.getAttribute(BOT_KEY) === true) {
-    player.getForcedLogoutTimer().start(0);
-    player.requestLogout();
+    // A bot logs out: it is a ScriptBots bot (its script is stopped with it).
+    if (!Minigames.removeBot(api, player.getUsername())) {
+      player.getForcedLogoutTimer().start(0);
+      player.requestLogout();
+    }
     return;
   }
   player.smartMove(data.LOBBY_TELEPORT, 4);

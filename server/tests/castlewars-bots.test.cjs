@@ -16,6 +16,9 @@ const Bots = require('../plugins/minigames/castlewars/Bots.CastleWars');
 
 const { TEAM, TEAM_DATA, CLIMB_ROUTES } = data;
 const routes = Bots._test.buildRoutes(core, TEAM);
+// Their clicks are made as the game's handlers take them (live, a bot's script sends them).
+let activeGame = null;
+require('./helpers/castlewars-clicks.cjs').install(Bots, () => activeGame);
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -167,17 +170,12 @@ test('the large-door Attack option index is read from the cache definition', () 
 });
 
 test('runRoute walks within one tile and only climbs from the right floor', () => {
-  const walks = [];
-  const climbs = [];
+  const orders = [];
+  const walks = { pop: () => { const walk = orders.filter((o) => o.do === 'walk').pop(); orders.length = 0; return walk && [walk.x, walk.y]; } };
+  const clicks = [];
   const fakeCore = Object.freeze({
     ...core,
-    MapObjects: { get: () => ({}) },
-    PathFinder: {
-      calculateWalkRoute: (player, x, y) => {
-        walks.push([x, y]);
-        return 1;
-      },
-    },
+    MapObjects: { get: (id, at) => ({ getId: () => id, getLocation: () => at }) },
   });
   const fakeGame = {
     TEAM: data.TEAM,
@@ -186,15 +184,15 @@ test('runRoute walks within one tile and only climbs from the right floor', () =
     BOT_ROLE_KEY: 'castlewars:bot-role',
     inGameProcessors: [],
     getTeamData: () => ({ startRoom: new core.Location(0, 0, 0), respawnBounds: { inside: () => false } }),
-    climbTo: (player, to) => climbs.push(to),
   };
   Bots({ core: fakeCore, onCustomEvent: () => {}, onPlayerLogout: () => {} }, fakeGame);
-
-  let pending;
+  const sink = Bots._test.engine.order;
+  Bots._test.engine.order = (player, order) => { orders.push(order); if (order.do === 'object') clicks.push(order); };
+  try {
   const location = { current: new core.Location(10, 11, 0) };
   const player = {
     getLocation: () => location.current,
-    getMovementQueue: () => ({ size: () => 0, walkToObject: (_object, action) => { pending = action; } }),
+    getMovementQueue: () => ({ size: () => 0 }),
   };
   const state = {
     route: [{ type: 'walk', x: 10, y: 10, z: 0 }],
@@ -222,13 +220,13 @@ test('runRoute walks within one tile and only climbs from the right floor', () =
   state.cursor = 0;
   state.routeActive = false;
   assert.equal(Bots._test.runRoute({ player, nowMs: 4000 }, state), 'running');
-  assert.deepEqual(climbs, [], 'a nearby bot must pass the normal object reach check');
-  assert.ok(pending);
-  pending.execute();
-  assert.deepEqual(climbs, [[5, 5, 0]], 'the native route callback starts the climb');
+  assert.deepEqual(clicks.map(({ id, x, y, z }) => ({ id, x, y, z })), [{ id: 1, x: 5, y: 5, z: 1 }], 'the stairs are clicked, and the game climbs when the bot is in reach');
 
   location.current = new core.Location(5, 5, 0);
   assert.equal(Bots._test.runRoute({ player, nowMs: 4100 }, state), 'done', 'landing on the destination finishes the climb');
+  } finally {
+    Bots._test.engine.order = sink;
+  }
 });
 
 test('attacker route variants spread over the whole pool, not just the stone crossings', () => {
@@ -239,24 +237,39 @@ test('attacker route variants spread over the whole pool, not just the stone cro
   assert.deepEqual([...seen].sort((a, b) => a - b), [0, 1, 2, 3], 'all four routes are picked');
 });
 
-test('a lobby tier pins each bot to a loadout archetype inside its combat band', () => {
-  const { pickTierChoice, tierCombatLevel, TIER_BANDS, TIER_PROFILE_IDS, ROLES } = Bots._test;
-  const { getPvpProfile } = require('../plugins/bots/behaviours/pvp/PvpProfileRegistry.PlayerBots');
-  for (const tier of Object.keys(TIER_BANDS)) {
-    const profile = getPvpProfile(TIER_PROFILE_IDS[tier]);
-    const band = TIER_BANDS[tier];
-    const attacker = pickTierChoice({ getUsername: () => 'CWBotZ7' }, ROLES.ATTACKER, tier);
-    assert.ok(attacker, `${tier} attacker has a choice`);
-    const level = tierCombatLevel(attacker.entry, profile);
-    assert.ok(level >= band.min && level <= band.max, `${tier} attacker sits at level ${level}`);
-    const archer = pickTierChoice({ getUsername: () => 'CWBotS3' }, ROLES.ARCHER, tier);
-    assert.ok(archer.tags.includes('range'), `${tier} archer keeps a ranged loadout`);
-    const defender = pickTierChoice({ getUsername: () => 'CWBotS3' }, ROLES.DEFENDER, tier);
-    assert.ok(defender.tags.includes('magic'), `${tier} defender keeps a magic loadout`);
-    const mage = pickTierChoice({ getUsername: () => 'CWBotS3' }, ROLES.MAGE, tier);
-    assert.ok(mage.tags.includes('magic'), `${tier} mage keeps a magic loadout`);
+test("the castle_wars script kits a bot by tier and role: inside the band, in its post's style, bare of hat and cape", () => {
+  require('./helpers/sdk-core.cjs');
+  const { scripts } = require('../plugins/scriptbots/scripts/MinigameScripts.plugin');
+  const { tierCombatLevel } = require('../plugins/scriptbots/scripts/pvp/PvpTierLoadouts.ScriptBots');
+  const { getPvpProfile } = require('../plugins/scriptbots/scripts/pvp/PvpAssignment.ScriptBots');
+  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/scriptbots/scripts/pvp/PvpLoadoutRegistry.ScriptBots');
+  const script = scripts.find((entry) => entry.id === 'castle_wars');
+  assert.equal(script.minigame, 'castle-wars');
+  const bands = { novice: [3, 80], intermediate: [81, 100], veteran: [101, 126] };
+  const profiles = { novice: 'novice', intermediate: 'standard', veteran: 'veteran' };
+  const kit = (params) => {
+    const state = { pvp: {} };
+    script.prepare({ state, params: { tier: 'any', maxed: false, index: 7, ...params } });
+    const entry = PVP_LOADOUT_DEFINITIONS.archetypes.find((archetype) => archetype.id === state.pvp.generatedArchetypeId);
+    assert.ok(entry, `${params.role} ${params.tier}: a kit`);
+    assert.deepEqual(state.pvp.emptySlots, ['cape', 'head'], 'the team hood and cloak go on bare slots');
+    assert.equal(state.pvp.loadoutPending, true);
+    const loadout = PVP_LOADOUT_DEFINITIONS.loadouts.find((candidate) => candidate.id === state.pvp.loadoutId);
+    return { state, entry, tags: loadout?.tags ?? [] };
+  };
+  for (const [tier, [min, max]] of Object.entries(bands)) {
+    const { entry } = kit({ role: 'attacker', tier });
+    const level = tierCombatLevel(entry, getPvpProfile(profiles[tier]));
+    assert.ok(level >= min && level <= max, `${tier} attacker sits at level ${level}`);
+    assert.ok(kit({ role: 'archer', tier }).tags.includes('range'), `${tier} archer keeps a ranged loadout`);
+    assert.ok(kit({ role: 'defender', tier }).tags.includes('magic'), `${tier} defender keeps a magic loadout`);
+    assert.ok(kit({ role: 'mage', tier }).tags.includes('magic'), `${tier} mage keeps a magic loadout`);
   }
-  assert.equal(pickTierChoice({ getUsername: () => 'CWBotZ7' }, ROLES.ATTACKER, null), null, 'no tier means no pinning');
+  // Maxed practice is a veteran kit whatever tier it carries.
+  for (const role of ['attacker', 'scorer', 'defender', 'archer']) {
+    const { entry } = kit({ role, tier: 'novice', maxed: true });
+    assert.ok(tierCombatLevel(entry, getPvpProfile('veteran')) >= 101, `${role} chooses a veteran preset before maxed stat overrides`);
+  }
 });
 
 test('the main routes cross by the island bridge, not the stepping stones', () => {
@@ -280,6 +293,7 @@ function nativeBotGame(t) {
   const { PlayerSession } = require('../dist/net/PlayerSession');
   const registry = { ...PluginManager.createApi('CastleWarsBotTest'), getTaskManager: () => ({ submit() {}, cancelTasks() {} }) };
   const game = require('../plugins/minigames/castlewars/Game.CastleWars')(registry);
+  activeGame = game;
   const players = [];
   game.gameArea = { getPlayers: () => players, isMulti: () => true, getName: () => "Castle Wars", canAttack: () => null };
   game.inGameProcessors = [];
@@ -416,18 +430,6 @@ test('both bot flag routes unlock the enemy side door and retry a failed lock pi
   }
 });
 
-test('maxed practice uses veteran style presets even if an old novice tier remains on the bot', () => {
-  const player = { getUsername: () => 'CWBotZ1', getAttribute: (key) => key === 'castlewars:practice-maxed' };
-  const { getPvpProfile } = require('../plugins/bots/behaviours/pvp/PvpProfileRegistry.PlayerBots');
-  for (const role of [Bots._test.ROLES.ATTACKER, Bots._test.ROLES.SCORER, Bots._test.ROLES.DEFENDER, Bots._test.ROLES.ARCHER]) {
-    const choice = Bots._test.pickTierChoice(player, role, 'novice');
-    const selected = Bots._test.tierCombatLevel(choice.entry, getPvpProfile('veteran'));
-    assert.ok(selected >= 101, `${role} chooses a veteran preset before maxed stat overrides`);
-    if (role === Bots._test.ROLES.DEFENDER) assert.ok(choice.tags.includes('magic'));
-    if (role === Bots._test.ROLES.ARCHER) assert.ok(choice.tags.includes('range'));
-  }
-});
-
 test('maxed stats and native XP are applied after the real preset, including a full HP refill', (t) => {
   const { game, actor } = nativeBotGame(t);
   for (const role of ['scorer', 'defender', 'attacker']) {
@@ -436,6 +438,8 @@ test('maxed stats and native XP are applied after the real preset, including a f
     player.setAttribute(game.BOT_TIER_KEY, 'novice');
     const state = { role, nextLoadoutAt: 0 };
     Bots._test.ensureLoadout(player, state, TEAM.SARADOMIN, 1000);
+    assert.equal(state.equipped, undefined, 'the kit is asked for first (the script puts it on)');
+    Bots._test.ensureLoadout(player, state, TEAM.SARADOMIN, 2000);
     assert.equal(state.equipped, true, role);
     assert.equal(player.getSkillManager().getCombatLevel(), 126, role);
     for (const skill of [core.Skill.ATTACK, core.Skill.DEFENCE, core.Skill.STRENGTH, core.Skill.HITPOINTS,
@@ -563,6 +567,7 @@ test('scorers carry the Zaryte crossbow, spectral shield, onyx bolts and barrica
   player.getCombat().setAutocastSpell(core.CombatSpells.ICE_BARRAGE.getSpell());
   const state = { role: 'scorer', nextLoadoutAt: 0 };
   Bots._test.ensureLoadout(player, state, TEAM.SARADOMIN, 1000);
+  Bots._test.ensureLoadout(player, state, TEAM.SARADOMIN, 2000);
   assert.equal(state.equipped, true);
   assert.equal(player.getCombat().getCastSpell(), null, 'ranged gear clears the old cast spell');
   assert.equal(player.getCombat().getAutocastSpell(), null, 'ranged gear clears the old autocast');

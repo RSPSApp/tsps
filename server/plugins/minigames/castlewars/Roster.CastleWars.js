@@ -1,7 +1,8 @@
 "use strict";
 
 const routines = new WeakMap();
-const { nativeRoutineId } = require("../../bots/runtime/RoutineCatalog.PlayerBots");
+// PlayerBots' roster routine that means "Castle Wars' own bots" (its RoutineCatalog's match id).
+const nativeRoutineId = (routine) => (routine === "castle_wars_match" || routine === "mixed" ? "castle_wars_match" : null);
 
 function planRosterOrder(counts, teams, chooseTeam) {
   const pending = { ...counts };
@@ -47,7 +48,7 @@ function deployRoster(api, game, options, request) {
     for (const team of order) {
       const row = rows.find(row => row.team === team && remaining.get(row) > 0);
       remaining.set(row, remaining.get(row) - 1);
-      const builtin = !!nativeRoutineId("castle-wars", row.routine);
+      const builtin = !!nativeRoutineId(row.routine);
       const { bot, start } = builtin ? { bot: options.createBuiltin(spawned[team].length) } : prepared.spawn(row);
       if (!bot) throw new Error(`${team}: spawn capacity or name allocation failed`);
       created.push(bot);

@@ -2,7 +2,7 @@
 
 let api;
 let game;
-const { TIER_OPTIONS } = require("../../bots/behaviours/pvp/PvpTierLoadouts.PlayerBots");
+const { TIER_OPTIONS } = require("./Tiers.CastleWars");
 const DEFAULTS = Object.freeze({ teamSize: 30, opponent: "mixed", barricades: 10, botTier: "maxed" });
 
 function editable(player) {

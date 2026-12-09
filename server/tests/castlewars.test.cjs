@@ -23,8 +23,28 @@ const { TEAM } = data;
 let game;
 let objectHandler;
 let botLogins = 0;
+const deployed = new Map();
+const removed = [];
 let prompt = null;
 const submittedTasks = [];
+
+// ScriptBots' control: deploying logs a bot in (a real player in the world's add queue, as it does);
+// a bot it knows is removed through it.
+function scriptBotsControl(name, event) {
+  if (name !== 'script-bots:control') return;
+  if (event.action === 'deploy') {
+    const { createBotPlayer } = require('../plugins/bots/behaviours/spawn/PlayerFactory.PlayerBots');
+    const at = new core.Location(event.location.x, event.location.y, event.location.z);
+    const bot = createBotPlayer(event.names[0], at, { api: registry, activity: 'castle-wars', loadPersistence: false, saveRandomizedAppearance: false });
+    bot.setPlayerBot(true);
+    botLogins += 1;
+    deployed.set(bot.getUsername(), { bot, event });
+    event.result = { ok: true, spawned: [bot.getUsername()] };
+  } else if (event.action === 'remove' && deployed.has(event.username)) {
+    removed.push(event.username);
+    event.result = { removed: event.username };
+  } else event.error = `No bot ${event.username}`;
+}
 
 const registry = {
   core,
@@ -35,7 +55,7 @@ const registry = {
   getTaskManager: () => ({ submit: (task) => { task.setRunning(true); submittedTasks.push(task); }, cancelTasks: () => {} }),
   getWorld: () => World,
   getPluginConfig: (key, fallback) => PluginManager.getPluginConfig(key, fallback),
-  emitPlayerLogin: () => { botLogins += 1; },
+  emitCustomEvent: (name, event) => scriptBotsControl(name, event),
   onObjectInteraction: (handler) => { objectHandler = handler; },
   onNpcInteraction: () => {},
   onCustomEvent: () => {},
@@ -64,6 +84,7 @@ function fakePlayer({ head = -1, cape = -1, inventory = [], bot = false } = {}) 
     getDialogueManager: () => ({ startDialogues: (chain) => state.statements.push(chain) }),
     smartMove: (location) => state.moves.push(location),
     moveTo: (location) => state.moves.push(location),
+    getUsername: () => 'FakePlayer',
     isPlayerBot: () => bot,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -673,7 +694,7 @@ test('a bot logging out of a waiting room neither shortens the start countdown n
     World.getRemovePlayerQueue().splice(World.getRemovePlayerQueue().indexOf(departing), 1);
     for (const area of Object.values(game.waitingAreas)) area.players.length = 0;
     if (game.getPhase() === game.PHASE.ACTIVE) game.endGame();
-    delete registry.emitCustomEvent;
+    registry.emitCustomEvent = scriptBotsControl;
   }
 });
 
@@ -713,7 +734,7 @@ test('a team bot logging out in the lobby is not moved into the start room at th
     if (game.getPhase() === game.PHASE.ACTIVE) game.endGame();
     game.setTeamId(departing, null);
     game.setTeamId(staying, null);
-    delete registry.emitCustomEvent;
+    registry.emitCustomEvent = scriptBotsControl;
   }
 });
 
@@ -730,6 +751,7 @@ test('a stale bot tier prompt cannot populate a game that has already started', 
 test('a carrier whose banner was stripped before the drop hook still drops the flag', () => {
   const player = fakePlayer();
   enterLegacyPortal(player, core.ObjectIdentifiers.SARADOMIN_PORTAL);
+  const before = botLogins; const dq = deployed.size;
   prompt.options[0].pick();
   const carrier = World.getAddPlayerQueue().find((bot) => game.getTeamId(bot) === TEAM.ZAMORAK);
   assert.ok(carrier, 'a Zamorak bot was spawned');
@@ -834,7 +856,8 @@ test('Castle Wars deaths keep gear and supplies, drop flags but no bones; other 
       // The respawn tick says "Oh dear, you are dead!" with jingle 90 (PlayerDeathTask, 0277f01c0).
       sendMessage: (message) => announced.push(message),
       getPacketSender: () => ({ sendJingle: (id) => announced.push('jingle:' + id) }),
-      isPlayerBot: () => bot,
+      getUsername: () => 'FakePlayer',
+    isPlayerBot: () => bot,
       getArea: () => area,
       getLocation: () => new core.Location(2420, 3075),
       getCombat: () => ({ getRecentDamagerEntries: () => [], getKiller: () => null }),
@@ -1034,7 +1057,7 @@ test('ending and resetting a match clears both native Castle Wars team flags', t
   const { Player } = require('../dist/game/entity/impl/player/Player');
   let resets = 0;
   registry.emitCustomEvent = name => { if (name === 'castlewars:reset') resets++; };
-  t.after(() => { delete registry.emitCustomEvent; game.gameArea.players.length = 0; });
+  t.after(() => { registry.emitCustomEvent = scriptBotsControl; game.gameArea.players.length = 0; });
   t.mock.method(World, 'getItems', () => []);
   const participants = Object.values(TEAM).map((team, i) => {
     const p = new Player(null, new core.Location(2400 + i, 3104));
@@ -1077,7 +1100,7 @@ test('practice and human matches retain normal Ice Barrage movement and overlay 
   let syncTimer;
   require('../plugins/interface/FreezeTimer.plugin').register({ core, onCombatHitResolved() {}, onPlayerLogin() {},
     onPlayerProcess(handler) { syncTimer = handler; }, onPlayerLogout() {} });
-  t.after(() => { game.endGame(); game.gameArea.players.length = 0; delete registry.emitCustomEvent; });
+  t.after(() => { game.endGame(); game.gameArea.players.length = 0; registry.emitCustomEvent = scriptBotsControl; });
 
   const ticks = 32;
   for (const practice of [true, false]) {

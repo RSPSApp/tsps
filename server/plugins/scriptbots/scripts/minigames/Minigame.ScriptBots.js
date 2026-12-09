@@ -179,6 +179,28 @@ function assignTierKit(state, { tier, band = null, build = null, style = null, p
 }
 
 /**
+ * A PvP kit pinned to one loadout and archetype (Castle Wars' archers and mages keep their post's
+ * style): like assignTierKit, with the choice made by the game. `tier` names the profile and the
+ * level band when it has one.
+ */
+function assignForcedKit(state, { loadoutId, archetypeId, tier = null, excludeF2p = false, emptySlots = ["cape"] }) {
+  if (!state?.pvp) return null;
+  const profile = tier ? TIER_PROFILE_IDS[tier] ?? null : null;
+  const metadata = {
+    ...buildRoamingPvpMetadata({ config: { pvp: {
+      loadoutWeights: [{ value: loadoutId, weight: 1 }],
+      profileWeights: profile ? [{ value: profile, weight: 1 }] : undefined,
+    } }, excludeF2p }),
+    ...(tier ? { combatLevelRange: TIER_BANDS[tier] } : {}),
+    generatedArchetypeId: archetypeId,
+  };
+  assignPvpMetadata(state, { metadata });
+  state.pvp.loadoutPending = true;
+  state.pvp.emptySlots = [...emptySlots];
+  return { loadoutId, archetypeId };
+}
+
+/**
  * A minigame's bot script. `game` names the minigame's events ("castlewars" asks
  * "castlewars:bot-turn"); `params` are the script's own (a team, a role, a tier), passed to the
  * game with every question. `prepare` and `enter` are the host's hooks (a kit before the first turn).
@@ -220,4 +242,4 @@ function defineMinigameScript({ id, name, description, game, params = {}, prepar
   };
 }
 
-module.exports = { defineMinigameScript, assignTierKit, perform, BEHAVIOR_MODE };
+module.exports = { defineMinigameScript, assignTierKit, assignForcedKit, perform, BEHAVIOR_MODE };

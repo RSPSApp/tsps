@@ -8,8 +8,7 @@
  */
 
 const FoodPlugin = require("../../items/Food.plugin");
-const { createBotPlayer } = require("../../bots/behaviours/spawn/PlayerFactory.PlayerBots");
-const { ATTR_SKIP_PERSISTENCE } = require("../../bots/runtime/PersistenceConstants.PlayerBots");
+const Minigames = require("../common/ScriptBots.Minigames");
 const RewardShop = require("./RewardShop.CastleWars");
 const { attachRoster } = require("./Roster.CastleWars");
 const SEED_BOTS_CONFIG_KEY = "CastleWars:seedBots";
@@ -20,7 +19,7 @@ const PRACTICE_MAXED_ATTRIBUTE = "castlewars:practice-maxed";
 const BOTS_PER_TEAM = 30;
 // The lobby prompt's bot choices; the label is what the player clicks, the value the tier
 // Bots.CastleWars pins each spawned bot's loadout and combat level band to.
-const { TIER_OPTIONS: BOT_TIER_OPTIONS } = require("../../bots/behaviours/pvp/PvpTierLoadouts.PlayerBots");
+const { TIER_OPTIONS: BOT_TIER_OPTIONS } = require("./Tiers.CastleWars");
 // One entry per bot slot: attackers, flag runners, stand guards, one keeper per gate, two
 // battlement archers, two battlement mages and one catapult crew, per team.
 const BOT_ROLE_MIX = Object.freeze([
@@ -54,19 +53,20 @@ function moveToWaitingRoom(player, teamId) {
 }
 
 function createCastleWarsBot(role, username = `CWBot${++botSerial}`, tier = null, maxed = false) {
-  const bot = createBotPlayer(username, data.LOBBY_TELEPORT, { api, activity: "castle-wars", loadPersistence: false, saveRandomizedAppearance: false });
+  // A ScriptBots bot on the castle_wars script: its kit (the role's tier and style) goes on at login.
+  const bot = Minigames.deployBotPlayer(api, {
+    script: "castle_wars", at: data.LOBBY_TELEPORT, name: username, source: "castle-wars",
+    params: { role, tier: tier ?? "any", maxed, index: Number(/\d+$/.exec(username)?.[0] ?? 0) },
+  });
   if (!bot) {
     return;
   }
-  bot.setPlayerBot(true);
-  bot.setAttribute(ATTR_SKIP_PERSISTENCE, true);
   bot.setAttribute(game.BOT_KEY, true);
   bot.setAttribute(BOT_ROLE_ATTRIBUTE, role);
   if (tier) {
     bot.setAttribute(BOT_TIER_ATTRIBUTE, tier);
   }
   if (maxed) bot.setAttribute(PRACTICE_MAXED_ATTRIBUTE, true);
-  api.emitPlayerLogin({ player: bot, username });
   return bot;
 }
 

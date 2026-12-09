@@ -139,7 +139,6 @@ const SINGLE_GAP = 3; // 4094 x1310-1312, 4108 y9494-9496, 3887 x1306-1308
 const DOUBLE_GAP = 2; // 4202/4205 and the others (once 1)
 /** Captured wave hits 21 and 27 (fire), 25 and 17 (moon). Estimate: anything between. */
 const WAVE_DAMAGE = [17, 27];
-const BURN_DAMAGE = 10; // varbit player_own_burn_damage_total: 10 on each burn (3128 4103, 4221)
 const BLAST_RINGS = [2, 3, 4]; // 4122 r4; 4216 r4, 4221 r3; 4274 r2, 4279 r3, 4284 r4; 1162 10438 r2
 const BLAST_LANDS = 4; // 4216 -> 4220
 /** Captured: 18 on the player, 18 and 17 on Itzla. Estimate: 16-20 round that. */
@@ -166,8 +165,9 @@ const QUADRANT_DAMAGE = [18, 24];
 const ITZLA_ATTACK_TICKS = 4;
 const ITZLA_MAX_HIT = 8;
 
-const BURN_MESSAGE = "<col=ff8e32>You have been set alight!";
 const PRAYERS_MESSAGE = "<col=a53fff>Your prayers have been disabled!";
+
+const Burn = require("./Burn.TheFinalDawn");
 
 let api = null;
 let core = null;
@@ -242,13 +242,9 @@ function disablePrayers(player) {
   if (praying) player.sendMessage(PRAYERS_MESSAGE);
 }
 
-/** The burn, with its message only when none is burning already (3128 4141: none for a second stack). */
+/** The quest's weak burn, shared with Ennius (Burn.TheFinalDawn.js: 3128 4103, and 4141 for a second stack). */
 function burn(fight) {
-  const { player, boss } = fight;
-  const query = { target: player, stacks: 0 };
-  api.emitCustomEvent("combat:burn-remaining", query);
-  api.emitCustomEvent("combat:burn", { attacker: boss, target: player, damage: BURN_DAMAGE });
-  if (!query.stacks) player.sendMessage(BURN_MESSAGE);
+  Burn.setAlight(fight.boss, fight.player);
 }
 
 /** Which quarter of the room a tile is in: [east?, north?]. Estimate: the wall lines count with the south/west side. */
@@ -1078,6 +1074,7 @@ function defineNoSwing() {
 module.exports = function attachMetzliFight(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
+  Burn.attach(pluginApi);
   STYLE = defineStyles();
   NO_SWING = defineNoSwing();
   ArenaArea = defineArena();

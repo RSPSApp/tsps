@@ -198,7 +198,7 @@ test("set alight while burning stacks (3128 4141-4144): no message or splat then
   assert.equal(s.player.getHitpoints(), 99 - 21);
 });
 
-test("a death mid-burn ends it and clears both burn varbits (rsprox 1002565, 1002569)", (t) => {
+test("a death mid-burn ends it at the pulse in the death animation, clearing both burn varbits (rsprox 1002565, 1002569)", (t) => {
   const s = still(t);
   Ennius._test.setAlight(s.npc, s.player);
   s.tick(9);
@@ -213,6 +213,19 @@ test("a death mid-burn ends it and clears both burn varbits (rsprox 1002565, 100
   assert.equal(last(10965), 0, "player_own_burn_damage_hitsplat_size");
   s.tick(8);
   assert.deepEqual(s.log.hits.filter(([, , splat]) => splat === 74), [], "no burn in the new life");
+});
+
+test("a dying player is not set alight: no burn after the respawn", (t) => {
+  const s = still(t);
+  s.player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(99, core.HitMask.RED)]);
+  s.tick(2);
+  assert.ok(s.player.getHitpoints() <= 0, "dying");
+  s.log.messages.length = 0;
+  Ennius._test.setAlight(s.npc, s.player);
+  s.tick(20);
+  assert.ok(s.player.getHitpoints() > 0, "respawned");
+  assert.deepEqual(s.log.hits.filter(([, , splat]) => splat === 74), [], "no burn splat");
+  assert.ok(!s.log.messages.some(([, text]) => text.includes("set alight")), "no message");
 });
 
 test("standing on the Blast's safe ring takes nothing (3128 2656, 2673, 2742)", (t) => {

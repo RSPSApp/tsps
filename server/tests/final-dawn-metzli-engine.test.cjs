@@ -162,6 +162,18 @@ test("Itzla's autos are always 0, his slashes come every 4 ticks and land a tick
 
 test("Sunfire Waves: a line with a 3-tile gap crosses a tile a tick; on it, a hit the tick after and a burn", (t) => {
   const f = start(t);
+  const now = () => core.World.getProcessCycle();
+  const varbits = [];
+  const sender = f.player.getPacketSender();
+  const realVarbit = sender.sendVarbit.bind(sender);
+  t.mock.method(sender, "sendVarbit", (id, value) => { varbits.push([now(), id, value]); return realVarbit(id, value); });
+  const burns = [];
+  const queued = f.player.getCombat().getHitQueue();
+  const realDamage = queued.addPendingDamage.bind(queued);
+  t.mock.method(queued, "addPendingDamage", (damages) => {
+    for (const d of damages) if (d.getSplatType?.(true) === 74) burns.push([now(), d.getDamage()]);
+    return realDamage(damages);
+  });
   tick(3);
   const cast = queue(f, "waves1");
   assert.deepEqual(ids(f.anims, cast, cast), [Metzli.SEQ.waves]);
@@ -180,6 +192,9 @@ test("Sunfire Waves: a line with a 3-tile gap crosses a tile a tick; on it, a hi
   tick(2);
   const burn = f.log.messages.find(([, text]) => text.includes("set alight"));
   assert.equal(burn?.[0], cast + 5, "3128 4103: set alight the tick after the hit");
+  // 3128 4103: on that tick, 10964 0 -> 10, 10965 0 -> 1 and a burn splat of 1 (the weak burn, as Ennius's).
+  assert.deepEqual(varbits.filter(([at]) => at === cast + 5).map(([, id, value]) => [id, value]), [[10964, 10], [10965, 1]]);
+  assert.deepEqual(burns, [[cast + 5, 1]], "the first burn splat on the set-alight tick");
   tick(10);
   assert.equal(waves.filter((n) => n.isRegistered()).length, 0, "gone 16 ticks after the cast");
 });

@@ -43,9 +43,12 @@ module.exports = function createDesertTreasureICommon(api) {
     return task;
   }
 
-  /** The capture's fade (overlay 174 with script 948): to black, or back from it. */
-  function fade(player, out) {
-    const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
+  /**
+   * The capture's fade (overlay 174 with script 948): to black, or back from it; `instant` is black
+   * at once (0,0,0,0,0, as the mirror view's end sends it).
+   */
+  function fade(player, out, instant = false) {
+    const args = instant ? [0, 0, 0, 0, 0] : out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
     player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, {
       postScripts: [{ scriptId: FADE_SCRIPT, args }],
     });

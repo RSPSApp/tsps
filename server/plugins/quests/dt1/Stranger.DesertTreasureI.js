@@ -2,26 +2,38 @@
  * The Stranger (685), who comes for a player carrying one of the diamonds.
  *
  * Wiki (Stranger; Desert Treasure I):
- * - He "appears next to you" at random while a diamond is carried, on a timer started by the quest:
- *   1.5-2 minutes after killing Dessous or Fareed, 5-10 minutes after the Ice diamond, a reclaimed
- *   Blood diamond or the mirrors, 10-15 minutes after killing Kamil.
- * - Never in the warriors' areas, underground or upstairs.
- * - "Simply banking the diamonds will prevent him from appearing further": with no diamond carried
- *   when the timer runs out, he does not come.
- * - Afterwards: "I wonder what that was all about?"
- * - He fights with a poisoned dragon dagger; his stats and poison are the NPC's own.
+ * - An attempt to spawn him "next to you" is made on a timer the quest starts: 1.5-2 minutes after
+ *   killing Dessous or Fareed, 5-10 minutes after the Ice diamond, a reclaimed Blood diamond or the
+ *   mirrors, 10-15 minutes after killing Kamil. Each attempt runs on its own timer, so a second can
+ *   come while the first is out (the Wiki's gallery: "A second stranger spawning whilst the first is
+ *   still around").
+ * - He "will not appear if the player has already killed him, has no diamonds in their inventory"
+ *   or is somewhere he can't spawn (the warriors' areas, underground, upstairs); then "he will not
+ *   spawn at all for that diamond": the attempt is checked once, as its timer runs out, and dropped.
+ *   "Simply banking the diamonds will prevent him from appearing further."
+ * - Killed, he never comes again (Mod Ash, quoted there: "unless you actually killed him"), a flag
+ *   kept in the save. Afterwards: "I wonder what that was all about?"
+ * - On appearing he "will reproach the player with a specific line depending on the diamond they are
+ *   holding" (Transcript:Stranger; the `Stranger` overhead variants of npc-dialogues.json). Capture
+ *   (rsprox, a full run, rev 243): he appears at tick 3142, 200 ticks after the Smoke diamond (2942),
+ *   saying "Hand over the Diamond of Smoke, or suffer!". The line for the diamond his attempt came
+ *   from is used while it is carried, else the first diamond carried.
+ * - His max hit is "115% of targeted player's max hit", set before each of his hits from the
+ *   player's own melee max hit. He fights with a poisoned dragon dagger; his stats and poison are the
+ *   NPC's own.
+ * - He stays when the player leaves: in the capture the same NPC is still there at tick 3723, after
+ *   the player had teleported away (3307). He goes when his player logs out (ours: no source).
  *
- * Ours, where no source gives it: he goes when his player logs out, or leaves him (another plane,
- * underground, 32 tiles away); a timer started while another runs replaces it. No capture shows him
- * (the recorded run banked its diamonds), and the Wiki quotes none of his own lines, so he says
- * nothing.
+ * Gap: his repeated dragon dagger specials ("capable of using the dragon dagger's special attack
+ * repeatedly") are not implemented.
  */
-module.exports = function createDesertTreasureIStranger(api, { quest, stageHunt, stageComplete, diamondIds, inBossArea }) {
-  const { Location, NpcIdentifiers, RegionManager } = api.core;
+module.exports = function createDesertTreasureIStranger(api, { quest, stageHunt, stageComplete, diamonds, inBossArea }) {
+  const { DamageFormulas, Location, NpcIdentifiers, RegionManager } = api.core;
   const common = require("./Common.DesertTreasureI")(api);
   const { startDialogue } = require("../QuestRuntime");
 
   const STRANGER_ID = NpcIdentifiers.STRANGER;
+  const KILLED_ATTRIBUTE = "desert-treasure-i:stranger-killed";
   /** Timer ranges in ticks (0.6 s), by what started them. */
   const TIMERS = {
     dessous: [150, 200],
@@ -31,54 +43,51 @@ module.exports = function createDesertTreasureIStranger(api, { quest, stageHunt,
     mirrors: [500, 1000],
     kamil: [1000, 1500],
   };
-  const LEASH = 32;
+  /** The diamond each timer is for, when it is one diamond's. */
+  const REASON_DIAMOND = { dessous: "blood", blood: "blood", fareed: "smoke", ice: "ice", kamil: "ice" };
+  /** Transcript:Stranger, by diamond. */
+  const LINES = {
+    blood: "You are not worthy of holding that Diamond of Blood!",
+    ice: "That Ice Diamond is mine, thief!",
+    smoke: "Hand over the Diamond of Smoke, or suffer!",
+    shadow: "The Diamond of Shadow is not yours to take!",
+  };
+  const DIAMOND_ORDER = ["blood", "ice", "smoke", "shadow"];
+  const MAX_HIT_SHARE = 1.15;
   const AFTERWARDS = "I wonder what that was all about?";
 
-  /** Each player's pending appearance (a task) and their Stranger once he is out. */
-  const timers = new Map();
+  /** Each player's running attempts (tasks) and their Strangers who are out. */
+  const attempts = new Map();
   const strangers = new Map();
 
   const hunting = (player) => {
     const stage = quest.getStage(player);
     return stage >= stageHunt && stage < stageComplete;
   };
-  const carriesDiamond = (player) => diamondIds.some((id) => player.getInventory().contains(id));
+  const killed = (player) => Number(player.getAttribute(KILLED_ATTRIBUTE)) > 0;
+  const carried = (player) => DIAMOND_ORDER.filter((name) => player.getInventory().contains(diamonds[name]));
   const aboveGround = (location) => location.getZ() === 0 && location.getY() < 6400;
 
-  /** Starts (or restarts) the countdown to his appearance after `reason` (a TIMERS key). */
+  /** Starts an attempt after `reason` (a TIMERS key), beside any already running; returns its ticks. */
   function arm(player, reason, random = Math.random) {
     const range = TIMERS[reason];
-    if (!range || !hunting(player)) return null;
-    timers.get(player)?.stop();
+    if (!range || !hunting(player) || killed(player)) return null;
     const ticks = range[0] + Math.floor(random() * (range[1] - range[0] + 1));
+    let running = attempts.get(player);
+    if (!running) attempts.set(player, (running = new Set()));
     const task = common.later(player, ticks, () => {
-      timers.delete(player);
-      waitToAppear(player);
+      running.delete(task);
+      attempt(player, reason);
     });
-    timers.set(player, task);
+    running.add(task);
     return ticks;
   }
 
-  /** Due: he comes as soon as the player is somewhere he can, while they still carry a diamond. */
-  function waitToAppear(player) {
-    const task = new (class extends api.core.Task {
-      constructor() { super(1, player, true); }
-      execute() {
-        if (player.isRegistered?.() === false || !hunting(player) || strangers.has(player)) {
-          this.stop();
-          return;
-        }
-        if (!carriesDiamond(player)) {
-          this.stop();
-          return;
-        }
-        if (!canAppear(player)) return;
-        this.stop();
-        appear(player);
-      }
-    })();
-    timers.set(player, task);
-    api.core.TaskManager.submit(task);
+  /** The attempt's one check: he comes now, or not at all for it. */
+  function attempt(player, reason) {
+    if (player.isRegistered?.() === false || !hunting(player) || killed(player)) return null;
+    if (carried(player).length === 0 || !canAppear(player)) return null;
+    return appear(player, reason);
   }
 
   function canAppear(player) {
@@ -95,7 +104,15 @@ module.exports = function createDesertTreasureIStranger(api, { quest, stageHunt,
     return null;
   }
 
-  function appear(player) {
+  /** His line for the diamond his attempt is for while it is carried, else for the first carried. */
+  function lineFor(player, reason) {
+    const held = carried(player);
+    const own = REASON_DIAMOND[reason];
+    const diamond = held.includes(own) ? own : held[0];
+    return diamond ? LINES[diamond] : null;
+  }
+
+  function appear(player, reason) {
     const tile = besideTile(player.getLocation());
     if (!tile) return null;
     const npc = api.spawnNpc({
@@ -108,48 +125,64 @@ module.exports = function createDesertTreasureIStranger(api, { quest, stageHunt,
       wanderRadius: 0,
     });
     if (!npc) return null;
-    strangers.set(player, npc);
+    let out = strangers.get(player);
+    if (!out) strangers.set(player, (out = new Set()));
+    out.add(npc);
+    const line = lineFor(player, reason);
+    if (line) npc.forceChat?.(line);
+    setMaxHit(npc, player);
     npc.getCombat?.()?.attack?.(player);
     return npc;
   }
 
-  function strangerOf(player) {
-    const npc = strangers.get(player);
-    if (npc && npc.isRegistered?.() === false) {
-      strangers.delete(player);
-      return null;
-    }
-    return npc ?? null;
+  /** 115% of the player's own melee max hit, rounded down. */
+  function strangerMaxHit(player) {
+    return Math.max(1, Math.floor(MAX_HIT_SHARE * DamageFormulas.calculateMaxMeleeHit(player)));
   }
 
-  /** He goes when his player is no longer where he can follow. */
-  function followStranger({ player }) {
-    const npc = strangerOf(player);
-    if (!npc || npc.isDyingFunction?.() === true) return;
-    const here = player.getLocation();
-    if (aboveGround(here) && here.isWithinDistance(npc.getLocation(), LEASH)) return;
-    dismiss(player);
+  function setMaxHit(npc, player) {
+    npc.setCombatOverride?.({ maxHit: strangerMaxHit(player) });
   }
 
-  function dismiss(player) {
-    const npc = strangers.get(player);
-    strangers.delete(player);
-    if (npc && npc.isRegistered?.() !== false && npc.isDyingFunction?.() !== true) api.removeNpc(npc);
+  /** onCombatHitPrepare: his max hit follows the player he is hitting. */
+  function strangerAttacks({ attacker, target }) {
+    if (attacker?.getId?.() !== STRANGER_ID || !target?.isPlayer?.()) return;
+    setMaxHit(attacker, target);
+  }
+
+  function strangersOf(player) {
+    const out = strangers.get(player);
+    if (!out) return [];
+    for (const npc of [...out]) if (npc.isRegistered?.() === false) out.delete(npc);
+    return [...out];
   }
 
   function strangerDied({ npc, npcId, killer, player }) {
     if ((npc?.getId?.() ?? npcId) !== STRANGER_ID) return;
     const owner = npc?.getOwner?.() ?? killer ?? player;
-    if (!owner || strangers.get(owner) !== npc) return;
-    strangers.delete(owner);
+    const out = owner ? strangers.get(owner) : null;
+    if (!out?.delete(npc)) return;
+    owner.setAttribute(KILLED_ATTRIBUTE, 1);
+    stopAttempts(owner);
     common.whenFree(owner, () => startDialogue(api, owner, { npcId: STRANGER_ID }, [{ player: [AFTERWARDS] }]));
   }
 
-  function forget({ player }) {
-    timers.get(player)?.stop();
-    timers.delete(player);
-    dismiss(player);
+  function stopAttempts(player) {
+    attempts.get(player)?.forEach((task) => task.stop());
+    attempts.delete(player);
   }
 
-  return { STRANGER_ID, TIMERS, arm, appear, canAppear, followStranger, strangerDied, forget, strangers, timers };
+  /** Logging out: his attempts stop and any Stranger still out goes. */
+  function forget({ player }) {
+    stopAttempts(player);
+    for (const npc of strangersOf(player)) {
+      if (npc.isDyingFunction?.() !== true) api.removeNpc(npc);
+    }
+    strangers.delete(player);
+  }
+
+  return {
+    STRANGER_ID, TIMERS, LINES, KILLED_ATTRIBUTE,
+    arm, attempt, appear, canAppear, strangerMaxHit, strangerAttacks, strangerDied, forget, strangersOf, attempts,
+  };
 };

@@ -2,10 +2,12 @@
  * Spiked boots on the Ice Path.
  *
  * They go on only on the Ice Path, from the foot of the ice ledge up (Wiki, Spiked boots: equipable
- * "only at the ice patch during Desert Treasure I"). Capture (rsprox, a full run, rev 243): Wear was
- * refused with "Trying to walk in these would be difficult. I'll carry them for now." at 2851,3609
- * (tick 7715), beside Kamil at 2862,3758 (8437) and 2838,3756 (8461), and accepted at the ledge's
- * foot, 2838,3805 (8581). The Wiki's trivia spells it "those ... now.."; the capture is used.
+ * "only at the ice patch during Desert Treasure I"). Elsewhere Wear is refused with the Wiki's
+ * message (Spiked boots, trivia): "Trying to walk in those would be difficult. I'll carry them for
+ * now." Capture (rsprox, a full run, rev 243): refused at 2851,3609 (tick 7715), beside Kamil at
+ * 2862,3758 (8437) and 2838,3756 (8461), and accepted at the ledge's foot, 2838,3805 (8581). Its
+ * message says "these" where the Wiki says "those"; the Wiki's wording is used, as the project
+ * follows the Wiki where the two differ. The Wiki's second full stop closes its own sentence.
  *
  * Off the path, worn boots come off: "You remove your spiked boots." (capture tick 8888, once the
  * freed trolls had taken the player back beside their child and the talk had closed). No source
@@ -24,7 +26,7 @@ module.exports = function createDesertTreasureIIcePath(api) {
 
   function canWearBoots(event) {
     if (event.item?.getId?.() !== SPIKED_BOOTS || onIcePath(event.player)) return;
-    event.player.sendMessage("Trying to walk in these would be difficult. I'll carry them for now.");
+    event.player.sendMessage("Trying to walk in those would be difficult. I'll carry them for now.");
     event.allow = false;
   }
 

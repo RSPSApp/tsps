@@ -5,15 +5,16 @@
  * counted from the tick the click is handled (T):
  *  - T: the mirror plays loc animation 1922, a projectile 353 runs from it to the player (heights
  *    25, 45 cycles, no arc), sound 1635, and the screen fades to black (174, script 948 0,255,0,0,50);
- *  - T+2: the player is taken to the view tile; T+4 the camera is set over it (rates 232/0);
+ *  - T+2: the player is taken to the view tile and the minimap goes off (minimap_state 2, varbit
+ *    6719); T+4 the camera is set over it (rates 232/0);
  *  - T+5: "You gaze into the mirror..." and the fade overlay gives way (166);
- *  - T+16: back to black; T+17 the player returns to the mirror, camera reset; T+18 fade back in;
- *    T+20 the overlay closes.
+ *  - T+16: black at once (script 948 0,0,0,0,0, all six mirrors); T+17 the player returns to the
+ *    mirror, camera reset, minimap back on; T+18 fade back in; T+20 the overlay closes.
  * The six views, by mirror (camera position, height 1000; looking at, height 100 unless noted):
  * the Shadow Dungeon's entrance, the Bandit Camp, the Pyramid (look height 400), the Smokey well,
  * the Morytania graveyard and the Trollheim ice cave. The player is hidden and can't be attacked
- * while away; live hides them through varp 1021, which no plugin owns, and turns the minimap off,
- * which this server has no packet for.
+ * while away; live hides them through varp 1021, which no plugin owns. The minimap goes through
+ * varbit 6719, as QuestScenes turns it off.
  */
 module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirrors }) {
   const { Location, Animation, ObjectIdentifiers, Projectile, Sound } = api.core;
@@ -26,6 +27,8 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
   const VIEW_OVERLAY = 166;
   const OVERLAY_UID = (161 << 16) | 1;
   const CAMERA_RATE = { rate: 232, rate2: 0 };
+  const MINIMAP_STATE_VARBIT = 6719;
+  const MINIMAP_OFF = 2;
 
   // view: where the player stands while looking; move/look: the camera (x, y, height).
   const VIEWS = new Map([
@@ -76,6 +79,7 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
       state.away = true;
       player.setAppearanceHidden?.(true);
       player.setUntargetable?.(true);
+      sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF);
       player.moveTo(new Location(view.view[0], view.view[1], 0));
     });
     at(4, () => {
@@ -86,7 +90,7 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
       player.sendMessage("You gaze into the mirror...");
       sender.sendSubInterface(OVERLAY_UID, VIEW_OVERLAY, 1);
     });
-    at(16, () => fade(player, true));
+    at(16, () => fade(player, true, true));
     at(17, () => comeBack(player));
     at(18, () => fade(player, false));
     at(20, () => {
@@ -106,6 +110,7 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
     player.setUntargetable?.(state.untargetable);
     player.getMovementQueue().setBlockMovement(state.blocked);
     player.getPacketSender().sendCameraReset();
+    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
   }
 
   /**

@@ -5,11 +5,15 @@
  * Kamil (3458, the quest copy): "immune to all non-fire magic" (Wiki, Kamil), so a magic hit from
  * any spell but Fire Strike to Fire Surge does no damage.
  *
- * Damis' second form (683): each of his hits from beside the player drains 5% of their current
- * Prayer, plus 1 (Wiki, Damis: "drains prayer: 5% + 1 of current prayer per hit", only in melee range).
+ * Damis' second form (683): while he stands beside the player he raised for, each tick drains 5% of
+ * their current Prayer, plus 1 (Wiki, Desert Treasure I: "draining 5% + 1 of your current Prayer
+ * points every tick (0.6 seconds)", only "when Damis is in melee distance"). Capture (rsprox, a full
+ * run, rev 243): Prayer falls on every tick from 4027 to 4048 with him beside the player, 37, 35,
+ * 33, 31, 29... He is raised for one player alone and fights only them, so his owner is the one
+ * drained.
  */
 module.exports = function createDesertTreasureIBosses(api) {
-  const { CombatType, CombatSpells, NpcIdentifiers, Skill } = api.core;
+  const { CombatType, CombatSpells, NpcIdentifiers, Skill, Task, TaskManager } = api.core;
 
   const KAMIL_ID = NpcIdentifiers.KAMIL;
   const DAMIS_SECOND_ID = NpcIdentifiers.DAMIS_2;
@@ -27,17 +31,37 @@ module.exports = function createDesertTreasureIBosses(api) {
     if (!isFireSpell(hit)) hit.setTotalDamage(0);
   }
 
-  /** The prayer Damis' second form takes with one hit: 5% of what is left, plus 1. */
+  /** The prayer Damis' second form takes in one tick: 5% of what is left, plus 1. */
   const damisDrain = (prayer) => Math.min(prayer, Math.floor(prayer * 0.05) + 1);
 
-  function damisHit({ attacker, target }) {
-    if (attacker?.getId?.() !== DAMIS_SECOND_ID || !target?.isPlayer?.()) return;
-    if (!attacker.getLocation().isWithinDistance(target.getLocation(), 1)) return;
-    const skills = target.getSkillManager();
+  const standing = (npc) => !!npc && npc.isRegistered?.() !== false && npc.isDyingFunction?.() !== true;
+
+  /** One tick of the drain: only with Damis' second form beside the player. */
+  function damisTick(player, damis) {
+    if (damis?.getId?.() !== DAMIS_SECOND_ID || !standing(damis)) return;
+    if (damis.getLocation().getZ() !== player.getLocation().getZ()) return;
+    if (!damis.getLocation().isWithinDistance(player.getLocation(), 1)) return;
+    const skills = player.getSkillManager();
     const prayer = skills.getCurrentLevel(Skill.PRAYER);
     if (prayer <= 0) return;
     skills.decreaseCurrentLevel(Skill.PRAYER, damisDrain(prayer), 0);
   }
 
-  return { kamilMagic, damisHit, damisDrain, isFireSpell };
+  /** From the tick after the second form rises until it dies, leaves or its player does. */
+  function startDamisDrain(player, damis) {
+    const task = new (class extends Task {
+      constructor() { super(1, player, false); }
+      execute() {
+        if (player.isRegistered?.() === false || !standing(damis)) {
+          this.stop();
+          return;
+        }
+        damisTick(player, damis);
+      }
+    })();
+    TaskManager.submit(task);
+    return task;
+  }
+
+  return { kamilMagic, damisTick, startDamisDrain, damisDrain, isFireSpell };
 };

@@ -36,22 +36,33 @@ transcript lines are still missing.
 - **fixed** Azzanadra's portal (6550, shown as Portal 6551 at stage 15) did nothing; Use now leads out to
   3233,2887 by the back tunnel, as the live transport table has it.
 - **fixed** The bosses' combat rules: Fareed takes only water spells and a hit on him from beside him
-  without ice gloves moves the weapon to the inventory, "The heat from the warrior causes you to drop your
-  weapon." (Wiki; capture tick 2878); Kamil takes only fire spells; Damis' second form drains 5% + 1 of
-  the player's prayer per hit in melee range (Wiki).
+  without ice gloves or Smiths gloves (i) moves the weapon to the inventory, "The heat from the warrior
+  causes you to drop your weapon." (Wiki; capture tick 2878); Kamil takes only fire spells; Damis' second
+  form drains 5% + 1 of the player's prayer every tick he is in melee distance (Wiki; capture ticks
+  4027-4048), and the forced removals recalculate the worn bonuses.
 - **fixed** The Smoke Dungeon: each lit torch burns out 500 ticks later, "The North-east torch burns
   out...", waiting for an open chat or bank, wherever the player is (capture ticks 2573-3300); the smoke
-  hits 20 every 20 ticks without a facemask, gas mask or Slayer helmet, never below 1 hitpoint (Wiki).
+  hits 20 every 20 ticks without a facemask, gas mask or Slayer helmet, never below 1 hitpoint (Wiki),
+  capped as it lands so damage on the same tick can't make it lethal.
 - **fixed** Look-into on a mirror now shows its view: the mirror's animation, projectile and sound, a
-  fade, the player taken to the view with the capture's camera, "You gaze into the mirror...", and back
-  20 ticks later (capture ticks 1248-1300 for all six mirrors).
+  fade, the player taken to the view with the capture's camera and the minimap off, "You gaze into the
+  mirror...", black at once before the return, and back 20 ticks later (capture ticks 1248-1300 for all
+  six mirrors). Dying during the view ends it beside the mirror.
 - **fixed** The Stranger comes for a player still carrying a diamond on the Wiki's timers after each
-  kill, diamond or mirror, never in the warriors' areas or underground; banking the diamonds stops him.
+  kill, diamond or mirror, each attempt on its own timer and checked once when due (never in the
+  warriors' areas, underground or upstairs); banking the diamonds stops him, and once killed he never
+  comes again. He says the diamond's line as he appears ("Hand over the Diamond of Smoke, or suffer!",
+  capture tick 3142), hits up to 115% of the player's own max hit (Wiki), and stays when the player
+  leaves (capture tick 3723). His repeated dragon dagger specials are not implemented.
 - **fixed** Asgarnia's "Read book" opens the Translation Primer (book 392, capture ticks 464-470) and
   keeps the translation; it no longer advanced the stage with an invented message.
-- **fixed** Spiked boots go on only on the Ice Path ("Trying to walk in these would be difficult. I'll
-  carry them for now.") and come off when the player leaves it, "You remove your spiked boots." (capture
-  ticks 7715-8888).
+- **fixed** Spiked boots go on only on the Ice Path ("Trying to walk in those would be difficult. I'll
+  carry them for now.", the Wiki's wording; the capture says "these") and come off when the player leaves
+  it, "You remove your spiked boots." (capture ticks 7715-8888).
+- **fixed** The freed troll parents' lift starts on Continue past the father's last line: the chat
+  closes, the screen fades, the player is beside the child three ticks later (2836,3739) and the child
+  speaks on the fourth (capture ticks 8845-8852). Closing the chat on that line no longer leaves the
+  screen black.
 - **fixed** Eblis's last ingredient is thanked for like the others and the next talk moves to the
   mirrors; each item handed over has its own "You hand over ..." (capture ticks 1177-1223).
 - **fixed** "I should make sure I have all four diamonds..." is the player's own chat line, not a game

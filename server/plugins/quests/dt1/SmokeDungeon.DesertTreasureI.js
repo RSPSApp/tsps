@@ -8,14 +8,18 @@
  * twice (a chat with Rasolo closed on 3300); the player was in Edgeville and Ardougne by then.
  *
  * Smoke: without a facemask, gas mask or Slayer helmet the smoke hits 20 every 20 ticks, never
- * below 1 hitpoint (Wiki, Smoke Dungeon). The Wiki quotes no message and the capture's player wore
- * a helmet, so none is sent.
+ * below 1 hitpoint (Wiki, Smoke Dungeon; Desert Treasure I: "it will never damage you below 1
+ * hitpoints"). The floor is applied as the hit lands (combat:damage-apply), so other damage landing
+ * on the same tick can't make the smoke lethal. The Wiki quotes no message and the capture's player
+ * wore a helmet, so none is sent.
  *
- * Fareed: without ice gloves, the player's hit on him from beside him takes their weapon into the
- * inventory, "The heat from the warrior causes you to drop your weapon." (Wiki, Fareed: "attacking
- * him in melee range" without ice gloves; capture tick 2878: the weapon moves to the inventory as
- * the player's first spell lands with Fareed beside them). He takes magic damage from water spells
- * only (Wiki, Fareed: "Only water spells will damage him").
+ * Fareed: without ice gloves or Smiths gloves (i), the player's hit on him from beside him takes
+ * their weapon into the inventory, "The heat from the warrior causes you to drop your weapon."
+ * (Wiki, Fareed: "attacking him in melee range" without ice gloves; Wiki, Desert Treasure I,
+ * recommended items: "Ice gloves or Smiths gloves (i) (to be able to wield a weapon against
+ * Fareed...)"; capture tick 2878: the weapon moves to the inventory as the player's first spell
+ * lands with Fareed beside them). He takes magic damage from water spells only (Wiki, Fareed:
+ * "Only water spells will damage him").
  */
 module.exports = function createDesertTreasureISmokeDungeon(api, { quest, stageHunt, stageComplete, torchIds, torchVarbitFirst, torchAttribute }) {
   const { CombatType, CombatSpells, Equipment, HitDamage, HitMask, ItemIdentifiers } = api.core;
@@ -109,11 +113,22 @@ module.exports = function createDesertTreasureISmokeDungeon(api, { quest, stageH
     }
   }
 
+  /** The smoke's own hits, so the floor applies to them alone as they land. */
+  const smokeHits = new WeakSet();
+
   function choke(player) {
     if (wearsBreathingFilter(player)) return;
     const damage = Math.min(SMOKE_DAMAGE, player.getHitpoints() - 1);
     if (damage <= 0) return;
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+    const hit = new HitDamage(damage, HitMask.RED);
+    smokeHits.add(hit);
+    player.getCombat().getHitQueue().addPendingDamage([hit]);
+  }
+
+  /** combat:damage-apply: as a smoke hit lands, it leaves at least 1 hitpoint. */
+  function smokeLands({ target, hit }) {
+    if (!smokeHits.has(hit)) return;
+    hit.capTo(Math.max(0, target.getHitpoints() - 1));
   }
 
   function startSmoke() {
@@ -140,8 +155,10 @@ module.exports = function createDesertTreasureISmokeDungeon(api, { quest, stageH
     if (!isWaterSpell(hit)) hit.setTotalDamage(0);
   }
 
+  const HEAT_GLOVES = new Set([ItemIdentifiers.ICE_GLOVES, ItemIdentifiers.SMITHS_GLOVES_I_]);
+
   function wearsIceGloves(player) {
-    return player.getEquipment().get(Equipment.HANDS_SLOT)?.getId?.() === ItemIdentifiers.ICE_GLOVES;
+    return HEAT_GLOVES.has(player.getEquipment().get(Equipment.HANDS_SLOT)?.getId?.());
   }
 
   /** The player's hit on Fareed from beside him, without ice gloves: the weapon goes to the inventory. */
@@ -162,7 +179,7 @@ module.exports = function createDesertTreasureISmokeDungeon(api, { quest, stageH
   return {
     BURN_TICKS, TORCH_NAMES, SMOKE_ZONE,
     torchLit, burnOut, forgetTorches, torchesAtLogin,
-    followSmoke, enterSmoke, smokeTick, choke, startSmoke, leaveSmoke,
+    followSmoke, enterSmoke, smokeTick, choke, smokeLands, startSmoke, leaveSmoke,
     fareedMagic, fareedHeat, disarm,
   };
 };

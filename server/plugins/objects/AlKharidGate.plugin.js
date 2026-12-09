@@ -126,7 +126,6 @@ function gateTile(object) {
 }
 
 function payToll({ player, object }) {
-  if (ObstacleRunner.isBusy(player)) return;
   if (!canCross(player, gateTile(object))) return;
   if (!tryPay(player)) {
     player.sendMessage("You don't have enough coins.");
@@ -140,8 +139,7 @@ function handleDialogueAction(event) {
   if (!BORDER_GUARD_IDS.has(event.npcId)) return;
   if (event.stepId === PAY_AND_CROSS_STEP) {
     const gate = rememberedGate(event.player);
-    if (!gate || !atGate(event.player.getLocation(), gate)) return;
-    if (!canCross(event.player, gate)) return;
+    if (!gate || !canCross(event.player, gate)) return;
     if (!tryPay(event.player)) return;
     event.player.setAttribute(GATE_ATTRIBUTE, null);
     event.handled = true;

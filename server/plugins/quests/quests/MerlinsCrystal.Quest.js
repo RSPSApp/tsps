@@ -606,8 +606,10 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     if (!player) return;
     const text = String(event.text ?? "");
     if (event.kind === "message") {
-      if (event.step?.type !== "message" || !isPlayingOwnPage(event)) return;
-      if (!GAME_MESSAGES.has(text)) event.box = { ...(event.box ?? {}), statement: true };
+      if (event.step?.type !== "message" || !isOwnPage(event)) return;
+      // Shared NPCs (Arhein) list this page while playing another quest's page: an item box
+      // that quest's handler already set stays an item box.
+      if (!GAME_MESSAGES.has(text) && !event.box?.items) event.box = { ...(event.box ?? {}), statement: true };
       return messageStep(event, text);
     }
     if (npcId === LADY_NPC_ID && event.action === "receive" && text === "Excalibur") {
@@ -648,14 +650,6 @@ module.exports = function registerMerlinsCrystalQuest(api) {
 
   function isOwnPage(event) {
     return (event.pages ?? []).some((entry) => entry?.page === PAGE) || event.playing?.page === PAGE;
-  }
-
-  /**
-   * A message step from this page's transcript. Shared NPCs (Arhein) list this page among
-   * theirs while playing another quest's variant, so the playing page wins when known.
-   */
-  function isPlayingOwnPage(event) {
-    return event.playing?.page ? event.playing.page === PAGE : isOwnPage(event);
   }
 
   /** The page's message steps: boxes and game messages, and what each one starts or ends. */

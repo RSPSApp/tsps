@@ -418,6 +418,11 @@ test("Current Affairs: after the quest Arhein plays his own page, without the qu
   assert.equal(lost(), false, 'the mayor held: the option stays hidden');
   h.inventory.set(I.MAYOR_OF_CATHERBY, 0);
   assert.equal(lost(), true);
+  let bankedMayors = 1;
+  h.player.getBanks = () => [{ getAmount: (id) => (id === I.MAYOR_OF_CATHERBY ? bankedMayors : 0) }];
+  assert.equal(lost(), false, 'a banked mayor is not lost');
+  bankedMayors = 0;
+  assert.equal(lost(), true);
   const given = h.action(N.ARHEIN, 'QgVqry', { kind: 'message' });
   assert.deepEqual(given.box, { items: [I.MAYOR_OF_CATHERBY] });
   assert.equal(h.inventory.get(I.MAYOR_OF_CATHERBY), 1);
@@ -490,6 +495,11 @@ test("Current Affairs: Arhein's mayor boxes stay item boxes beside Merlin's Crys
       text: 'You show Arhein the mayor.', pages, playing: { page: 'Current Affairs' } });
     assert.deepEqual(event.box, { items: [I.MAYOR_OF_CATHERBY] }, stepId);
   }
+  // Other quests' message steps with Merlin's Crystal NPCs keep its statement box (King's Ransom knights).
+  const knight = h.action(3521, 'UWmusj', { kind: 'message', step: { type: 'message', id: 'UWmusj' },
+    text: 'The knight empties his pockets and hands you everything that might be useful.',
+    pages: [{ page: "Merlin's Crystal" }, { page: "King's Ransom" }], playing: { page: "King's Ransom" } });
+  assert.deepEqual(knight.box, { statement: true });
 });
 
 // ---------------------------------------------------------------------------

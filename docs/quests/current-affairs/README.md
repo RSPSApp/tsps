@@ -22,10 +22,15 @@ The raft was put beside the duck's release spot with the `::chart go` dev comman
 
 - **fixed** Merlin's Crystal turned every Arhein message box into a plain statement, because
   Arhein is on its Wiki page too ("You show Arhein the mayor." and "Arhein places a small chain in
-  the bowl." lost their mayor item boxes). Its guard now checks the page being played.
+  the bowl." lost their mayor item boxes). It now leaves an item box another quest set alone, and
+  still boxes other quests' lines for its NPCs (King's Ransom's knights).
 - **fixed** After the quest Arhein replayed the stage-5 menu ("Where can I find the Council
   Office?"). He now plays his own Wiki page without its pre-quest "What's with the duck?", and its
-  "I'm sorry, but I've lost the mayor." option hands out a new mayor.
+  "I'm sorry, but I've lost the mayor." option hands out a new mayor; a banked mayor doesn't
+  count as lost.
+- **open** Two places follow a source other than the Wiki, waiting on a maintainer: the filled-form
+  hand-in follows 3467 (no "looks over the form" box, one "Yes, I have it here."), and the
+  post-quest Arhein menu leaves out "What's with the duck?" though no recording shows that talk.
 - **fixed** Quest flags moved at the wrong time or not at all: 18283 (Arhein met) at "The name's
   Arhein.", 18284 at "Wait... What?", 18285 when the form is taken, stage 15 at "Then I wish you
   a very good day.", 18286 at Harry's price, 18288 at "Very good. In that case, let us begin.",

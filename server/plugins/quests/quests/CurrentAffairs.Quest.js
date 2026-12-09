@@ -263,6 +263,8 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const catherineByPlayer = new WeakMap(); // player -> owner-only NPC
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
+  const banked = (player, itemId) =>
+    (player.getBanks?.() ?? []).some((bank) => Number(bank?.getAmount?.(itemId)) > 0);
   const freeSlots = (player) => player.getInventory().getFreeSlots();
 
   function page() {
@@ -471,7 +473,8 @@ module.exports = function registerCurrentAffairsQuest(api) {
       case MAYOR_LOST_CONDITION_ID:
         return !held(player, MAYOR_ITEM_ID);
       case ARHEIN_LOST_MAYOR_CONDITION_ID:
-        return quest.isComplete(player) && !held(player, MAYOR_ITEM_ID);
+        // A banked mayor isn't lost (inferred; Wiki: "If the player has lost the Mayor of Catherby").
+        return quest.isComplete(player) && !held(player, MAYOR_ITEM_ID) && !banked(player, MAYOR_ITEM_ID);
       default:
         return null;
     }

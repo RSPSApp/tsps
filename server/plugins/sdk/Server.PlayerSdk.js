@@ -272,8 +272,8 @@ class BotServer {
     if (!player?.isPlayerBot?.()) throw new Error("Only a server bot has a client the server drives");
     let sdk = clients.get(player);
     if (!sdk) {
-      const { BotSDK } = require("./BotSdk.PlayerSdk");
-      sdk = new BotSDK({ core: this.core, username: player.getUsername(), immediate: true, owner: player, allowServer: true,
+      const { PlayerSDK } = require("./Sdk.PlayerSdk");
+      sdk = new PlayerSDK({ core: this.core, username: player.getUsername(), immediate: true, owner: player, allowServer: true,
         emit: (event, payload) => this.core.PluginManager.emitCustomEvent(event, payload) });
       clients.set(player, sdk);
     }

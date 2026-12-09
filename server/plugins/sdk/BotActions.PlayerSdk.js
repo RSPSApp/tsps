@@ -1,7 +1,7 @@
 "use strict";
 
 const Messages = require("./Messages.PlayerSdk");
-const { toRegex, pickByName, isRegExp } = require("./BotSdk.PlayerSdk");
+const { toRegex, pickByName, isRegExp } = require("./Sdk.PlayerSdk");
 
 // The player SDK's high layer, shaped like rs-sdk's BotActions: whole actions ("walk there",
 // "bank these", "chop a tree") built from `sdk` clicks and waits. Every method resolves to
@@ -38,7 +38,7 @@ const sameTile = (a, b) => a.x === b.x && a.y === b.y && a.z === b.z;
 const itemOptions = (core, id) => (core.CacheDefinitions.getItem(id)?.inventoryActions ?? []).filter(Boolean);
 
 class BotActions {
-  /** @param {import("./BotSdk.PlayerSdk").BotSDK} sdk */
+  /** @param {import("./Sdk.PlayerSdk").PlayerSDK} sdk */
   constructor(sdk) {
     this.sdk = sdk;
     this.core = sdk.core;

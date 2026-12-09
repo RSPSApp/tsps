@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes plugins/sdk/API.md, the player SDK's method reference, from the source of its two
-// layers (BotActions.PlayerSdk.js, BotSdk.PlayerSdk.js) and the bot-only sdk.server (Server.PlayerSdk.js): every public method, its signature and
+// layers (BotActions.PlayerSdk.js, Sdk.PlayerSdk.js) and the bot-only sdk.server (Server.PlayerSdk.js): every public method, its signature and
 // the comment above it, grouped by the sections the source marks. rs-sdk keeps its API.md the same
 // way. `--check` fails when the file is out of date (tests/player-sdk-api.test.cjs runs it).
 //
@@ -15,7 +15,7 @@ const SDK = path.join(__dirname, "..", "plugins", "sdk");
 const OUT = path.join(SDK, "API.md");
 const LAYERS = [
   { file: "BotActions.PlayerSdk.js", title: "bot: BotActions (whole actions)", className: "BotActions" },
-  { file: "BotSdk.PlayerSdk.js", title: "sdk: BotSDK (reads, single clicks, waits)", className: "BotSDK" },
+  { file: "Sdk.PlayerSdk.js", title: "sdk: PlayerSDK (reads, single clicks, waits)", className: "PlayerSDK" },
   {
     file: "Server.PlayerSdk.js", title: "sdk.server: server facts and actions (bot-only)", className: "BotServer",
     intro: [

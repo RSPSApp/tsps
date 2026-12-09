@@ -307,8 +307,8 @@ test("a pvp_fighter bot clicks through its own SDK, at once", () => {
   const bot = fighter("bound");
   try {
     const sent = [];
-    const { BotSDK } = require("../plugins/sdk/BotSdk.PlayerSdk");
-    const sdk = new BotSDK({ core, username: bot.getUsername(), immediate: true, owner: bot });
+    const { PlayerSDK } = require("../plugins/sdk/Sdk.PlayerSdk");
+    const sdk = new PlayerSDK({ core, username: bot.getUsername(), immediate: true, owner: bot });
     const sendNow = sdk.sendNow.bind(sdk);
     sdk.sendNow = (message) => { sent.push(message.type); return sendNow(message); };
     Effects.bindSdk(bot, sdk);

@@ -14,7 +14,7 @@ const travelFor = (core) => {
   return travels.get(core);
 };
 
-// The player SDK's low layer, shaped like rs-sdk's BotSDK: state reads limited to what this
+// The player SDK's low layer, shaped like rs-sdk's PlayerSDK: state reads limited to what this
 // player's client is shown, single clicks sent as the client messages a real client sends, and
 // waits counted in game ticks. Reads are synchronous; only waits return promises. A successful
 // send* means the click was queued for the player's next turn, not that it had its effect.
@@ -61,7 +61,7 @@ function pickByName(list, pattern, accept = () => true) {
 const hasOption = (entry, option) => !option
   || (entry.options ?? []).some((label) => (isRegExp(option) ? toRegex(option).test(label) : String(label).toLowerCase() === String(option).toLowerCase()));
 
-class BotSDK {
+class PlayerSDK {
   /** Test hook: () => Promise resolved after the next world tick. Unset in a running server. */
   static nextTick = null;
 
@@ -1243,10 +1243,10 @@ class BotSDK {
   }
 
   // One poll interval: a twelfth of a tick, so a wait wakes within the tick it ends on. A test
-  // that steps the world itself (tests/helpers/scenario.cjs) sets BotSDK.nextTick instead, so
+  // that steps the world itself (tests/helpers/scenario.cjs) sets PlayerSDK.nextTick instead, so
   // every wait wakes once per stepped tick.
   #pause() {
-    if (BotSDK.nextTick) return BotSDK.nextTick();
+    if (PlayerSDK.nextTick) return PlayerSDK.nextTick();
     const pollMs = Math.max(1, Math.floor(this.core.GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE / 12));
     return new Promise((resolve) => setTimeout(resolve, pollMs));
   }
@@ -1317,6 +1317,6 @@ function readDialogue(core, p) {
 }
 
 module.exports = {
-  BotSDK, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,
+  PlayerSDK, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,
   DEFAULT_RADIUS, MAX_SCAN_RADIUS, DEFAULT_WAIT_TICKS,
 };

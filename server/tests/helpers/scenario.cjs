@@ -25,7 +25,7 @@ const { RegionManager } = require(path.join(ROOT, "dist/game/collision/RegionMan
 const { AreaManager } = require(path.join(ROOT, "dist/game/model/areas/AreaManager"));
 const { TaskManager } = require(path.join(ROOT, "dist/game/task/TaskManager"));
 const { WeaponInterfaceManager } = require(path.join(ROOT, "dist/game/content/combat/WeaponInterfaceManager"));
-const { BotSDK } = require(path.join(ROOT, "plugins/sdk/BotSdk.PlayerSdk"));
+const { PlayerSDK } = require(path.join(ROOT, "plugins/sdk/Sdk.PlayerSdk"));
 const Runner = require(path.join(ROOT, "plugins/sdk/Runner.PlayerSdk"));
 const { planSetup, applySetup } = require(path.join(ROOT, "plugins/scriptbots/AccountSetup.ScriptBots"));
 
@@ -115,7 +115,7 @@ async function scenario(t, setup = {}) {
   async function drive(execution, { until, maxTicks = DEFAULT_MAX_TICKS } = {}) {
     const random = Math.random;
     if (seed !== undefined) Math.random = seeded(seed);
-    BotSDK.nextTick = nextTick;
+    PlayerSDK.nextTick = nextTick;
     let ticks = 0;
     let held = false;
     try {
@@ -146,7 +146,7 @@ async function scenario(t, setup = {}) {
       for (let i = 0; i < 3 && !ended; i++) await settle();
       if (!ended) core.World.process();
     }
-    BotSDK.nextTick = null;
+    PlayerSDK.nextTick = null;
     Math.random = random;
     if (!ended) throw new Error("The run did not end after it was stopped");
     const summary = await execution.done;

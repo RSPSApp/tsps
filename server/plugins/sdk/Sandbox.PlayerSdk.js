@@ -1,8 +1,8 @@
 "use strict";
 
-const { BotSDK, BotActions, describe } = (() => {
-  const sdk = require("./BotSdk.PlayerSdk");
-  return { BotSDK: sdk.BotSDK, BotActions: require("./BotActions.PlayerSdk").BotActions, describe: sdk.describe };
+const { PlayerSDK, BotActions, describe } = (() => {
+  const sdk = require("./Sdk.PlayerSdk");
+  return { PlayerSDK: sdk.PlayerSDK, BotActions: require("./BotActions.PlayerSdk").BotActions, describe: sdk.describe };
 })();
 
 // Runs code that nobody trusted wrote: what an in-game LLM mind writes, which players can steer by
@@ -50,7 +50,7 @@ function methodsOf(prototype) {
   });
 }
 
-const API = Object.freeze({ sdk: methodsOf(BotSDK.prototype), bot: methodsOf(BotActions.prototype) });
+const API = Object.freeze({ sdk: methodsOf(PlayerSDK.prototype), bot: methodsOf(BotActions.prototype) });
 
 // Inside the isolate: proxies that turn sdk.x(...)/bot.x(...) into bridge calls. Regexes and
 // functions cannot be copied, so they travel as markers the host turns back into the real thing.

@@ -48,7 +48,7 @@ rule 2 in [server/AGENTS.md](../AGENTS.md).
 
 ### `sdk`: state and single clicks
 
-Mirrors rs-sdk's `BotSDK`. Everything is synchronous except the waits.
+Mirrors rs-sdk's `PlayerSDK`. Everything is synchronous except the waits.
 
 - **State reads**, answered straight from server memory and limited to what this player's
   client could see (the same radius and visibility the client gets; nothing about other
@@ -629,7 +629,7 @@ kill reactions, the chatter) react to the game without plugin hooks. The methods
 ```
 server/plugins/sdk/
   PlayerSdk.plugin.js          wires the runtime to the game's events; no gameplay
-  BotSdk.PlayerSdk.js          the sdk layer: reads, single clicks, waits
+  Sdk.PlayerSdk.js          the sdk layer: reads, single clicks, waits
   BotActions.PlayerSdk.js      the bot layer: whole actions
   Messages.PlayerSdk.js        builds the client messages a click sends
   Scene.PlayerSdk.js           what the player can see: NPCs, objects, ground items, players

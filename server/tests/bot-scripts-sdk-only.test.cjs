@@ -63,17 +63,17 @@ function fakeCore(player) {
 const botPlayer = { isPlayerBot: () => true, getUsername: () => "bot", isRegistered: () => true, getPacketSender: () => ({}) };
 
 test("a client SDK has no sdk.server, even on a server bot", () => {
-  const { BotSDK } = require("../plugins/sdk/BotSdk.PlayerSdk");
-  const sdk = new BotSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer });
+  const { PlayerSDK } = require("../plugins/sdk/Sdk.PlayerSdk");
+  const sdk = new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer });
   assert.throws(() => sdk.server, /sdk\.server is for bot scripts/);
 });
 
 test("the bot-script runtime's SDK has sdk.server; a real player's never does", () => {
-  const { BotSDK } = require("../plugins/sdk/BotSdk.PlayerSdk");
-  const sdk = new BotSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer, allowServer: true });
+  const { PlayerSDK } = require("../plugins/sdk/Sdk.PlayerSdk");
+  const sdk = new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer, allowServer: true });
   assert.equal(typeof sdk.server.self, "function");
   const human = { isPlayerBot: () => false, getUsername: () => "human", getPacketSender: () => ({}) };
-  const humanSdk = new BotSDK({ core: fakeCore(human), username: "human", owner: human, allowServer: true });
+  const humanSdk = new PlayerSDK({ core: fakeCore(human), username: "human", owner: human, allowServer: true });
   assert.throws(() => humanSdk.server, /server bots/);
 });
 

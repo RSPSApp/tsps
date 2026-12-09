@@ -1,7 +1,7 @@
 "use strict";
 
 const vm = require("vm");
-const { ExecutionStopped, describe } = require("./BotSdk.PlayerSdk");
+const { ExecutionStopped, describe } = require("./Sdk.PlayerSdk");
 
 // Runs code against one player's SDK. Each player has at most one main execution: starting
 // another stops the running one ("superseded"). An interjection runs beside the main one with

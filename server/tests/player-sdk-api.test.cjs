@@ -9,7 +9,7 @@ const { test } = require("node:test");
 const fs = require("node:fs");
 require("../dist/Server").Server.installProductionPathResolver();
 const { BotActions } = require("../plugins/sdk/BotActions.PlayerSdk");
-const { BotSDK } = require("../plugins/sdk/BotSdk.PlayerSdk");
+const { PlayerSDK } = require("../plugins/sdk/Sdk.PlayerSdk");
 const { render, OUT } = require("../scripts/player-sdk-api.cjs");
 
 const RS_SDK_BOT = [
@@ -68,7 +68,7 @@ test("every rs-sdk bot method is here", () => {
 });
 
 test("every rs-sdk sdk method is here, but for the ones that have no meaning in-server", () => {
-  assert.deepEqual(RS_SDK_SDK.filter((name) => !has(BotSDK, name)), []);
+  assert.deepEqual(RS_SDK_SDK.filter((name) => !has(PlayerSDK, name)), []);
   for (const name of Object.keys(NOT_HERE)) assert.equal(RS_SDK_SDK.includes(name), false, `${name} is both listed and excused`);
 });
 

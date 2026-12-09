@@ -1,6 +1,6 @@
 "use strict";
 
-const { ExecutionStopped } = require("./BotSdk.PlayerSdk");
+const { ExecutionStopped } = require("./Sdk.PlayerSdk");
 
 // Bot scripts: plugins that drive one player through the SDK. Each script is a plugin file under
 // plugins/bots/scripts/ that answers `sdk:collect-scripts` with `event.register(defineBotScript({...}))`.

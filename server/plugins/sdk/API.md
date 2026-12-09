@@ -119,7 +119,7 @@
 | `async waitForInventoryItem(pattern, timeoutTicks = 50)` | Wait until an item matching a name or pattern is in the inventory. |
 | `async waitForDialogClose(timeoutTicks = 50)` | Wait until no dialogue is open. |
 
-## sdk: BotSDK (reads, single clicks, waits)
+## sdk: PlayerSDK (reads, single clicks, waits)
 
 ### The player
 

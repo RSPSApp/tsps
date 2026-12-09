@@ -10,10 +10,8 @@
 <link rel="stylesheet" href="/panel/panel.css">
 <script src="/panel/panel.js"></script>
 <script src="/panel/Players.WorldAdmin.js"></script>
-<script src="/panel/ScriptBots.WorldAdmin.js"></script>
 <script src="/panel/PlayerTools.WorldAdmin.js"></script>
 <link rel="stylesheet" href="/panel/PlayerTools.WorldAdmin.css">
-<link rel="stylesheet" href="/panel/ScriptBots.WorldAdmin.css">
 <style>
   @font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("/panel/fonts/plex-sans-400.woff2") format("woff2"); }
   @font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("/panel/fonts/plex-sans-500.woff2") format("woff2"); }
@@ -494,6 +492,12 @@
     });
   }
 
+  // The Bots section is the legacy bot panel's component on the ScriptBots framework: the same
+  // requests, answered by /api/script-bots (item icons and search stay on /api/bots).
+  function scriptBotsApi(path, body) {
+    return api(path.replace(/^\/api\/bots(?!\/item-)/, "/api/script-bots"), body);
+  }
+
   function readOnly() {
     return !!(state.data && (state.data.layers.localError ||
       (state.data.serverStatus && state.data.serverStatus !== "online" && !state.data.offlinePluginEditing)));
@@ -676,10 +680,10 @@
       botsPanel ||= window.LocalPanelComponents.botsPanel(document.getElementById("panel-bots"), api, flash);
     }
     botsPanel?.(tab === "bots", serverOnline);
-    if (tab === "scriptbots" && window.LocalScriptBots) {
-      scriptBotsPanel ||= window.LocalScriptBots.mount(document.getElementById("panel-scriptbots"), el, api, flash);
+    if (tab === "scriptbots") {
+      scriptBotsPanel ||= window.LocalPanelComponents.botsPanel(document.getElementById("panel-scriptbots"), scriptBotsApi, flash);
     }
-    scriptBotsPanel?.show(tab === "scriptbots", serverOnline);
+    scriptBotsPanel?.(tab === "scriptbots", serverOnline);
     if (tab === "plugins" && document.getElementById("plugins-installed")) pluginPanel.selectPluginView(state.pluginView);
   }
   sections.forEach(function (tab) {
@@ -718,7 +722,7 @@
     var running = phase === "online";
     serverOnline = running;
     botsPanel?.(state.tab === "bots", running);
-    if (scriptBotsPanel && state.tab === "scriptbots") scriptBotsPanel.show(true, running);
+    scriptBotsPanel?.(state.tab === "scriptbots", running);
     var status = document.getElementById("server-status");
     var text = { online: "Online", starting: "Starting", stopping: "Stopping", stopped: "Stopped", failed: "Stopped" }[phase];
     var busy = phase === "starting" || phase === "stopping";

@@ -181,8 +181,8 @@ function registerPluginPlan(given) {
  * Deploys a plan through `deploy(args)`. Rows without a location use `location`. A row that could
  * not log its bots in is reported, not fatal.
  */
-function deploy(id, { location, deploy: deployBots, play, source = "plan" }) {
-  const plan = get(id);
+function deploy(id, { location, deploy: deployBots, play, source = "plan", rows: given = null }) {
+  const plan = given ? { ...get(id), rows: normalize({ id, rows: given }).rows } : get(id);
   if (state.deployed.has(plan.id)) fail(`Plan ${plan.name} is already deployed; stop it first`);
   const record = { bots: [], players: [], at: location ?? null };
   const problems = [];

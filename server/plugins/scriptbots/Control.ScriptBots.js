@@ -193,8 +193,8 @@ const actions = {
     if (Plans.list().find((plan) => plan.id === String(id).toLowerCase())?.deployed) stopPlan({ id });
     return Plans.remove(id);
   },
-  "plan-deploy": ({ id, location, source = "plan" }) => Plans.deploy(id, {
-    location, source,
+  "plan-deploy": ({ id, location, source = "plan", rows }) => Plans.deploy(id, {
+    location, source, rows,
     deploy: (args) => deploy(args),
     play: (args) => play(args),
   }),

@@ -1884,8 +1884,12 @@
       "name": "Broken bridge (Rellekka)",
       "object": [4615,4616],
       "level": 1,
+      "xp": 1,
+      "fail": {"baseChance": 50, "neverFailLevel": 100, "fromLevel": 1, "xp": 0.7},
       "script": "rellekkaBrokenBridge",
-      "params": {"eastEnd":[2598,3608]}
+      "params": {"westEnd":[2596,3608],"eastEnd":[2598,3608]},
+      "unverified": "the dive's success chance (one capture, a failure at level 73; the Wiki gives the XP and damage only)",
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 326-398"
     },
     {
       "name": "Rope bridge (Neitiznot)",
@@ -1924,20 +1928,50 @@
     },
     {
       "name": "Basalt rocks (Lighthouse)",
-      "object": [4550,4551,4552,4553,4554,4555,4556,4557,4558,4559],
+      "object": [4550,4551],
       "level": 1,
       "script": "basaltRocks",
-      "params": {
-        "jumps": [
-          [[2522,3597],[2522,3595]],
-          [[2522,3600],[2522,3602]],
-          [[2518,3611],[2516,3611]],
-          [[2514,3613],[2514,3615]],
-          [[2514,3617],[2514,3619]]
-        ],
-        "beach": {"object":4550,"y":3595},
-        "shore": {"object":4559,"y":3619}
-      }
+      "params": {"pair": [[2522,3595],[2522,3597]], "beach": {"object": 4550, "y": 3595}},
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
+    },
+    {
+      "name": "Basalt rocks (Lighthouse)",
+      "object": [4552,4553],
+      "level": 1,
+      "xp": 2,
+      "fail": {"low": 5, "high": 255, "xp": 0.5},
+      "script": "basaltRocks",
+      "params": {"pair": [[2522,3600],[2522,3602]], "fall": {"dx": -1, "washY": 3595}},
+      "unverified": "a slip going south (the capture's slip is northwards)",
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
+    },
+    {
+      "name": "Basalt rocks (Lighthouse)",
+      "object": [4554,4555],
+      "level": 1,
+      "xp": 2,
+      "script": "basaltRocks",
+      "params": {"pair": [[2518,3611],[2516,3611]]},
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
+    },
+    {
+      "name": "Basalt rocks (Lighthouse)",
+      "object": [4556,4557],
+      "level": 1,
+      "xp": 2,
+      "fail": {"low": 5, "high": 255, "xp": 0.5},
+      "script": "basaltRocks",
+      "params": {"pair": [[2514,3613],[2514,3615]], "fall": {"dx": -1, "washY": 3619}},
+      "unverified": "the slip here and where it washes the player (no capture slips on this pair; the shore to the north is nearer than the beach)",
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
+    },
+    {
+      "name": "Basalt rocks (Lighthouse)",
+      "object": [4558,4559],
+      "level": 1,
+      "script": "basaltRocks",
+      "params": {"pair": [[2514,3617],[2514,3619]], "shore": {"object": 4559, "y": 3619}},
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
     },
     {
       "name": "Crevice (Fremennik Slayer Dungeon)",

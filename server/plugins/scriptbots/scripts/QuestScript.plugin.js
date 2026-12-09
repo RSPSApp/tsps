@@ -10,7 +10,13 @@ const Ge = require("./ge/Ge.ScriptBots");
 const strip = (text) => String(text ?? "").replace(/<[^>]*>/g, "");
 const MAX_ROUNDS = 4;
 
+/** The quest log says it is complete (the quest plugin answers `quest:is-complete`), else the game said so in chat. */
 function completed(sdk, quest) {
+  const S = sdk.server;
+  if (S?.ask) {
+    const answer = S.ask("quest:is-complete", { player: S.self(), name: quest.name });
+    if (answer?.complete !== undefined) return answer.complete === true;
+  }
   return sdk.getChat({ types: ["game"], limit: 60 }).some((line) => {
     const text = strip(line.text).toLowerCase();
     return text.includes("completed a quest") && text.includes(quest.name.toLowerCase());

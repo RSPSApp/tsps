@@ -42,3 +42,18 @@ test('it buys, talks and stops when the game says the quest is complete', async 
   assert.equal(await script.run(ctx), 'stop');
   assert.deepEqual(calls.find((call) => call[0] === 'talk'), ['talk', '/Cook/i']);
 });
+
+test("a quest is complete when the quest log says so: the script stops before any step", async () => {
+  const Scripts = require("../plugins/sdk/Script.PlayerSdk");
+  const { script } = require("../plugins/scriptbots/scripts/QuestScript.plugin.js");
+  const def = Scripts.defineBotScript(script);
+  const asked = [];
+  const sdk = {
+    server: { self: () => "me", ask: (event, payload) => { asked.push([event, payload.name]); return { ...payload, complete: true }; } },
+    getChat: () => [],
+  };
+  const bot = new Proxy({}, { get: () => () => { throw new Error("no step should run"); } });
+  const ctx = { sdk, bot, state: {}, log() {}, params: Scripts.resolveParams(def, { quest: "cooks_assistant" }) };
+  assert.equal(await def.run(ctx), "stop");
+  assert.deepEqual(asked[0], ["quest:is-complete", "Cook's Assistant"]);
+});

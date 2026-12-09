@@ -117,6 +117,7 @@ class Fight {
     this.busyUntil = -1;
     this.outOfReach = 0;
     this.hudShown = false;
+    this.holdGeneration = null;
     this.over = false;
   }
 
@@ -128,6 +129,7 @@ class Fight {
   hold(ticks) {
     this.busyUntil = Math.max(this.busyUntil, now() + ticks);
     this.npc.getMovementQueue().reset().setBlockMovement(true);
+    this.holdGeneration = this.npc.getMovementQueue().getBlockMovementGeneration();
   }
 
   busy() {
@@ -176,9 +178,12 @@ function engage(npc, player) {
   return fight;
 }
 
+/** Gives back only the hold this fight took, never one another system took since. */
 function release(fight) {
   fight.busyUntil = -1;
-  fight.npc.getMovementQueue().setBlockMovement(false);
+  const queue = fight.npc.getMovementQueue();
+  if (fight.holdGeneration != null && queue.getBlockMovementGeneration() === fight.holdGeneration) queue.setBlockMovement(false);
+  fight.holdGeneration = null;
 }
 
 function end(fight) {
@@ -186,7 +191,7 @@ function end(fight) {
   fight.over = true;
   if (playerFights.get(fight.player) === fight) playerFights.delete(fight.player);
   if (fights.get(fight.npc) === fight) fights.delete(fight.npc);
-  fight.npc.getMovementQueue?.().setBlockMovement(false);
+  release(fight);
   if (fight.hudShown) api.emitCustomEvent("boss-hud:hide", { player: fight.player });
 }
 
@@ -215,7 +220,7 @@ function process(fight) {
     event.action();
   }
   if (fight.over) return;
-  if (!fight.busy() && fight.npc.getMovementQueue().isMovementBlocked?.()) release(fight);
+  if (!fight.busy() && fight.holdGeneration != null) release(fight);
   if (!fight.busy() && npc.getCombat().getTarget() !== player) npc.getCombat().attack(player);
   if (chebyshev(npc.getLocation(), player.getLocation()) <= 1 || fight.busy()) fight.outOfReach = 0;
   else if (++fight.outOfReach >= STOMP.afterTicks && npc.getCombat().getAttackDelay() <= 0) stomp(fight);

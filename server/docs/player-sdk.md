@@ -316,9 +316,11 @@ four tabs, each a list on the left and the selected entry's settings on the righ
 
 Running a script on yourself or another real player goes through the `play`, `unplay` and `playing`
 actions: a ScriptBots bot is assigned the script, anyone else runs it through the player SDK. The
-world-admin panel has a **Script bots** section for the same (`tools/worldadmin/ScriptBots.WorldAdmin.js`
-and its page script), asking ScriptBots only through `script-bots:control`. The PlayerBots window
-(`::bots`) and the panel's **Bots** section stay with PlayerBots.
+world-admin panel's **Bots** section is the legacy panel's own component on ScriptBots
+(`tools/worldadmin/ScriptBots.WorldAdmin.js` answers `/api/script-bots` in the shape that component
+reads, asking ScriptBots only through `script-bots:control`; a script is an activity, and a script's
+`routine` choices are its variants). The PlayerBots window (`::bots`) and the panel's
+**Bots (legacy)** section stay with PlayerBots.
 
 **Deployment plans** (`Plans.ScriptBots.js`) are named sets of deployments that start and stop
 together, as PlayerBots' plans are for its routines: `{ id, name, description, rows }` with 1-12

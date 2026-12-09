@@ -45,11 +45,11 @@ function fixture(t, { random = 0 } = {}) {
     t.mock.method(p.getPacketSender(), 'sendSoundEffect', id => sounds.push({ player: p, cycle, id }));
     return p;
   }
-  /** One world cycle: every player's area turn, then the tasks submitted during it. */
+  /** One world cycle: every player's area turn, then the task manager's pass that opens the next. */
   function tick(...players) {
     cycle++;
     for (const p of players) area.process(p);
-    for (const task of tasks.splice(0)) if (task.isRunning()) task.execute();
+    for (const task of tasks.splice(0)) if (task.isRunning() && task.tick()) tasks.push(task);
   }
   t.after(() => { for (const npc of npcs) npc.setRegistered(false); });
   return { core, carts, area: () => area, cartNpcs, player, tick, damage, sounds, cycle: () => cycle };

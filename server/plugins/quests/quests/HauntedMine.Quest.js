@@ -853,9 +853,10 @@ module.exports = function registerHauntedMineQuest(api) {
     if (!key?.isRegistered?.()) return;
     const rest = key.getSpawnPosition().clone();
     key.teleportInView(new Location(rest.getX(), rest.getY() + 1, rest.getZ()));
-    Scenes.later(player, 1, () => {
+    // The key is everyone's: its way back must not depend on this player staying logged in.
+    TaskManager.submit(new CountdownTask(key, 1, () => {
       if (key.isRegistered()) key.teleportInView(rest);
-    });
+    }));
   }
 
   function takeInnocentKey(event) {

@@ -29,8 +29,8 @@ function createShove(api) {
   }
 
   class Release extends c.Task {
-    constructor(player, slide) {
-      super(1, null, false);
+    constructor(player, slide, ticks) {
+      super(ticks, null, false);
       this.player = player;
       this.slide = slide;
     }
@@ -44,7 +44,8 @@ function createShove(api) {
   /**
    * Moves the player one tile along (dx, dy). `startCycle`/`endCycle` are the exact move's client
    * cycles, which the stumble's delay shares. `again` says the cart rolls onto the player's new
-   * tile next tick: the hold then lasts until that shove, otherwise it ends as the next tick starts.
+   * tile next tick: the hold then lasts until that shove (or 2 ticks, if none comes: the cart's
+   * owner stopped ticking), otherwise it ends as the next tick starts.
    * Returns false, moving no one, when the tile ahead is blocked (Ours: not recorded).
    */
   function shove(player, dx, dy, { startCycle, endCycle, again }) {
@@ -62,7 +63,7 @@ function createShove(api) {
     player.setForceMovement(slide);
     player.performAnimation(new c.Animation(stumble, startCycle));
     held.set(player, slide);
-    if (!again) c.TaskManager.submit(new Release(player, slide));
+    c.TaskManager.submit(new Release(player, slide, again ? 2 : 1));
     return true;
   }
 

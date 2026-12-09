@@ -245,6 +245,8 @@ test('captured: reaching for the key makes it hop a tile north off the crate and
   assert.ok(h.animations.includes(832), 'human_pickuptable');
   assert.ok(h.sounds.includes(432), 'ghast_appear');
   assert.deepEqual(hops, [[2788, 4456]]);
+  // The key is shared: a logout in that tick must not leave it off the crate for everyone.
+  for (const fn of h.hooks.logouts) fn({ player: h.player });
   h.tick(1);
   assert.deepEqual(hops, [[2788, 4456], [2788, 4455]]);
   // The float step with no key reached for (a replayed dialogue) moves nothing.

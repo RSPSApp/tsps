@@ -20,7 +20,8 @@ The new controller affects quest NPC 3616 only; Nightmare Zone forms are unchang
   magic can land. Freezes cannot stop the encounter movement.
 - The hint arrow follows the same NPC: at the end of the summon `current_hint_arrow` (varbit
   14192) goes to 7, the arrow is reset and then set on his NPC index (rev 243 run, tick 1491; the
-  only hint packet of the fight). His faded glide is sent as teleports without the jump flag
+  only hint packet of the fight, 7 ticks after the summon; here it goes out when the
+  introduction ends, 3 ticks after it). His faded glide is sent as teleports without the jump flag
   (ticks 1492-1496), so the client keeps him, and the arrow, in view. Normal combat targeting supplies facing while visible;
   movement is blocked and the scripted combat method adds no generic hits or attack sounds.
   Fading and suspension release the target; reappearance and re-entry reacquire it.
@@ -28,8 +29,8 @@ The new controller affects quest NPC 3616 only; Nightmare Zone forms are unchang
   the damage to two thirds (maximum 10), rather than fully blocking it. A nearby visible Treus
   sometimes uses a standard melee roll up to 8 instead.
 - A loading crane swings at a fighter directly beside it, against one of its sides and not at a
-  corner (Wiki: "the square directly adjacent to them"; rev 243 run: every swing aimed at such a
-  tile, and ticks 1507 and 1512 spent at a corner drew none). It faces and begins its swing on the same tick, plays sound 1608,
+  corner (Wiki: "the square directly adjacent to them"; in the rev 243 run every swing aimed at
+  such a tile, and no tick settles the corners either way). It faces and begins its swing on the same tick, plays sound 1608,
   and applies up to 10 typeless damage on the next tick. The target is committed when the
   swing starts: moving around the crane does not cancel that pending impact. Shared cranes
   cannot select an opposite-side player without a matching visible swing.
@@ -113,7 +114,11 @@ The Wiki does not specify all clocks or probabilities. These choices are explici
 - Ours: what starts a cart is only recorded for the one run (a fighter standing on it); a fighter
   who crossed two other runs for a tick or two (ticks 1509, 1532-1533, 1539, 1558) drew no cart.
   The two short runs on y 4456 were never recorded moving. A shove into a blocked tile moves no
-  one. The crane's recovery between swings is unchanged: back-to-back swings were recorded
+  one and deals no hit. A hold with no following shove ends by itself after 2 ticks.
+- Recorded difference: the Wiki says "the cart will only move when the player is in its target
+  range". A started cart finishes its run here, as recorded: the fighter left the run at tick
+  1593 and the cart rolled on to its end at tick 1600. The Wiki's carts activating "much more
+  frequently" as Treus nears death are not implemented. The crane's recovery between swings is unchanged: back-to-back swings were recorded
   (ticks 1560 and 1561).
 - Exact pickaxe accuracy and the unobserved sound variants still need comparison. The
   implementation uses the existing NPC's combat stats; it does not invent or override generated stats.

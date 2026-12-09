@@ -54,7 +54,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
   const c = api.core;
   const states = new Map();
   const shover = createShove(api);
-  const cranes = [], carts = [], rails = new Map();
+  const cranes = [], carts = [];
   let machineryLoaded = false, machineryCycle = -1;
   const id = (kind, name) => {
     const value = c.CacheDefinitions[kind](name);
@@ -75,12 +75,6 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     craneAttack: id('getSeqId', 'mining_crane_attack'),
     pickaxe: id('getSpotanimId', 'pickaxe_travel_spotanim'),
   };
-  // Only cache-placed rail tiles can be used by the carts. Never route a cart off the actual track network.
-  const railIds = new Set(['lotr_trackstraight', 'lotr_trackcurve_a', 'lotr_trackcurve_b', 'lotr_trackcurve_c',
-    'lotr_trackcurve_d', 'lotr_track_points_a', 'lotr_track_points_b', 'lotr_track_points_c', 'lotr_track_points_d',
-    'lotr_track_points_a_mirrored', 'lotr_track_points_b_mirrored', 'lotr_track_points_c_mirrored',
-    'lotr_track_points_d_mirrored', 'track_points_a'].map(name => id('getLocId', name)));
-
   class ControlledCombat extends c.CombatMethod {
     type() { return c.CombatType.MELEE; }
     canAttack() { return true; }
@@ -125,10 +119,6 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
         dy: Math.sign(run.far[1] - run.home[1]),
         length: Math.abs(run.far[0] - run.home[0]) + Math.abs(run.far[1] - run.home[1]),
         at: 0, heading: 1, rolling: false, startAt: null, movedAt: -1 });
-    }
-    for (let x = ROOM.minX; x <= ROOM.maxX; x++) for (let y = ROOM.minY; y <= ROOM.maxY; y++) {
-      const at = new c.Location(x, y, ROOM.plane);
-      if (c.MapObjects.getObjectsAt(at, null).some(loc => railIds.has(loc.getId()))) rails.set(key(at), at);
     }
   }
 
@@ -207,8 +197,9 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
   }
 
   /**
-   * Points the flashing arrow at Treus, or clears it. Recorded at the end of the summon (rev 243
-   * run, tick 1491): current_hint_arrow to 7, the arrow reset, then the arrow on his NPC index.
+   * Points the flashing arrow at Treus, or clears it: current_hint_arrow to 7, the arrow reset,
+   * then the arrow on his NPC index (rev 243 run, tick 1491, 7 ticks after the summon; here it
+   * goes out when the introduction ends, 3 ticks after it).
    */
   function hint(player, npc) {
     const sender = player.getPacketSender();
@@ -241,8 +232,8 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
 
   /**
    * Whether `at` is directly beside the crane: against one of its sides, not at a corner (Wiki,
-   * Treus Dayth: "the square directly adjacent to them"). Recorded: every swing aimed at such a
-   * tile, and a tick spent at a corner drew none (rev 243 run, ticks 1507 and 1512).
+   * Treus Dayth: "the square directly adjacent to them"). Every recorded swing aimed at such a
+   * tile (rev 243 run); the recording has no tick that settles the corners either way.
    */
   const besideCrane = (crane, at) => {
     const origin = crane.npc.getLocation(), size = crane.npc.getSize();
@@ -257,25 +248,6 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     const origin = crane.npc.getLocation(), half = (crane.npc.getSize() - 1) / 2;
     const dx = at.getX() - origin.getX() - half, dy = at.getY() - origin.getY() - half;
     return (Math.round(Math.atan2(-dx, -dy) * 4 / Math.PI) * 256) & 2047;
-  }
-
-  function nextRailStep(from, target) {
-    if (!rails.has(key(from)) || !rails.has(key(target))) return null;
-    const queue = [from], visited = new Set([key(from)]), parents = new Map();
-    for (let cursor = 0; cursor < queue.length; cursor++) {
-      const at = queue[cursor];
-      if (key(at) === key(target)) {
-        let step = at;
-        while (parents.has(key(step)) && key(parents.get(key(step))) !== key(from)) step = parents.get(key(step));
-        return key(at) === key(from) ? from : step;
-      }
-      for (const [dx, dy] of CARDINALS) {
-        const to = rails.get(`${at.getX() + dx},${at.getY() + dy}`);
-        if (!to || visited.has(key(to))) continue;
-        visited.add(key(to)); parents.set(key(to), at); queue.push(to);
-      }
-    }
-    return null;
   }
 
   const cartTile = (cart, at = cart.at) => new c.Location(cart.home.getX() + cart.dx * at,
@@ -340,9 +312,11 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     if (cart) {
       // A cart that just reached its end has already turned: it pushed the way it came.
       const travel = cart.rolling ? cart.heading : -cart.heading;
-      shover.shove(player, cart.dx * travel, cart.dy * travel, { ...CART_SHOVE_CYCLES, again: cart.rolling });
-      deal(state, 'cart', CART_MAX_HIT);
-      player.getPacketSender().sendSoundEffect(CART_HIT_SOUND);
+      // Ours: a fighter the cart cannot move (the tile ahead is blocked) is not hit either.
+      if (shover.shove(player, cart.dx * travel, cart.dy * travel, { ...CART_SHOVE_CYCLES, again: cart.rolling })) {
+        deal(state, 'cart', CART_MAX_HIT);
+        player.getPacketSender().sendSoundEffect(CART_HIT_SOUND);
+      }
     } else {
       shover.release(player);
     }
@@ -508,7 +482,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
   api.onNpcHitModify(attacked);
   api.onPlayerLogout(logout);
   api.onServerShutdown(shutdown);
-  return { start, stop, get: player => states.get(player), area, reachable, nextRailStep, ids, tick };
+  return { start, stop, get: player => states.get(player), area, reachable, ids, tick };
 }
 
 module.exports = { createTreusEncounter, ROOM };

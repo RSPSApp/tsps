@@ -197,6 +197,8 @@ for(const dodge of [false,true])test(`loading crane commits its target and hits 
   f.tick();assert.deepEqual(f.damage.map(x=>x.damage),[10], 'committed hit follows the player');
 });
 
+/** The task manager's pass between two world cycles: delays are honoured, finished tasks dropped. */
+function runTasks(f){for(const task of f.tasks.splice(0))if(task.isRunning()&&task.tick())f.tasks.push(task);}
 // rsprox rev 243 Haunted Mine run, ticks 1565-1600: the 2781-2795 cart. The fixture's cart runs 2783,4446-4453.
 test('a chamber cart sets off 2 ticks after the fighter steps on its run and rolls to the far end',t=>{
   const f=treusFixture(t);f.p.setLocation(new f.core.Location(2798,4453,0));
@@ -222,7 +224,7 @@ test('a chamber cart shoves the fighter a tile a tick, one past its end, with a 
     f.tick();
     const slide=f.p.getForceMovement();
     rows.push([cart.getLocation().getY(),f.p.getLocation().getY(),f.damage.length,slide?[slide.getSpeed(),slide.getReverseSpeed(),slide.getDirection()]:null]);
-    for(const task of f.tasks.splice(0))if(task.isRunning())task.execute();
+    runTasks(f);
   }
   // Cart 4447 at +3; it reaches the fighter's tile at +6 and pushes them ahead of it to 4454.
   assert.deepEqual(rows.map(r=>r.slice(0,3)),[[4446,4450,0],[4446,4450,0],[4447,4450,0],[4448,4450,0],[4449,4450,0],
@@ -255,10 +257,32 @@ test('a cart returns for the next fighter who steps on its run, pushing the othe
   for(let i=0;i<10;i++)f.tick();
   assert.equal(cart.getLocation().getY(),4453);
   f.p.setLocation(new f.core.Location(2783,4450,0));
-  for(let i=0;i<5;i++){f.tick();for(const task of f.tasks.splice(0))if(task.isRunning())task.execute();}
+  for(let i=0;i<5;i++){f.tick();runTasks(f);}
   assert.equal(cart.getLocation().getY(),4450);
   assert.equal(f.p.getLocation().getY(),4449,'pushed south, ahead of the cart');
   assert.equal(f.p.getForceMovement()?.getDirection(),0,'facing north, back at the cart');
+});
+
+test('a hold ends on its own when the cart stops coming: Treus dies mid-shove',t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2783,4448,0));
+  f.encounter.start(f.p,f.boss,{introTicks:0});
+  for(let i=0;i<4;i++){f.tick();runTasks(f);}
+  assert.notEqual(f.p.getForceMovement(),null,'held mid-shove');
+  f.boss.setHitpoints(0);
+  f.tick();runTasks(f);
+  assert.equal(f.p.getForceMovement(),null,'released within 2 ticks with no further shove');
+  f.tick();runTasks(f);
+  assert.equal(f.p.getForceMovement(),null,'released within 2 ticks with no further shove');
+});
+
+test('a fighter the cart cannot move is not hit by it',t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2783,4449,0));
+  t.mock.method(f.core.RegionManager,'blocked',at=>at.getY()===4450&&at.getX()===2783);
+  f.encounter.start(f.p,f.boss,{introTicks:0});
+  for(let i=0;i<9;i++)f.tick();
+  assert.equal(f.p.getLocation().getY(),4449);
+  assert.equal(f.damage.length,0);
+  assert.equal(f.sounds.filter(s=>s.args[0]===1603).length,0);
 });
 
 test('a crane swings only at a fighter directly beside it, not at its corners',t=>{
@@ -298,8 +322,12 @@ test('machinery ticks once per world cycle with two fighters and never targets a
   f.encounter.start(f.p,f.boss,{introTicks:0});
   const boss2=f.actor(f.core.NpcIdentifiers.TREUS_DAYTH,2788,4458,p2);f.encounter.start(p2,boss2,{introTicks:0});
   const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart);
-  f.tick();const at=cart.getLocation().clone();f.tick(0,p2);f.tick(0,other);
-  assert.ok(cart.getLocation().equals(at));assert.equal(f.damage.filter(x=>x.player===other).length,0);
+  f.tick();f.tick();f.tick();assert.equal(cart.getLocation().getY(),4447,'rolling, past the 2-tick start');
+  const at=cart.getLocation().clone();f.tick(0,p2);f.tick(0,other);
+  assert.ok(cart.getLocation().equals(at),'one step a world cycle, whoever is processed');
+  for(let i=0;i<3;i++){f.tick();f.tick(0,p2);f.tick(0,other);}
+  assert.equal(f.damage.filter(x=>x.player===other).length,0,'a spectator on the run is never hit');
+  assert.equal(other.getLocation().toString(),'[2783, 4448, 0]','nor shoved');
   assert.equal(f.hooks.area.canAttack(p2,f.boss),false,'another fighter cannot attack the private boss');
 });
 
@@ -329,10 +357,14 @@ test('cart damage uses each fighter own post-movement position, not the first fi
   f.p.setLocation(new f.core.Location(2783,4450,0));
   f.encounter.start(f.p,f.boss,{introTicks:0});
   f.encounter.start(p2,f.actor(f.core.NpcIdentifiers.TREUS_DAYTH,2788,4458,p2),{introTicks:0});
-  f.tick(); // The cart traverses the tile p2 previously occupied.
+  const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart);
+  f.tick();f.tick(0,p2);f.tick();f.tick(0,p2);
+  f.tick(); // The cart rolls onto 2783,4447, where p2 stood at the start of the cycle.
+  assert.equal(cart.getLocation().getY(),4447);
   assert.equal(f.damage.filter(x=>x.player===p2).length,0,'no speculative damage before p2 moves');
   p2.setLocation(new f.core.Location(2798,4453,0));f.tick(0,p2);
   assert.equal(f.damage.filter(x=>x.player===p2).length,0,'p2 dodged before their own area turn');
+  assert.equal(p2.getLocation().toString(),'[2798, 4453, 0]');
 });
 
 test('a cart cannot leave its assigned straight lane to chase a player on another rail',t=>{

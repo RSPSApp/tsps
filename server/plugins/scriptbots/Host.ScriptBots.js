@@ -231,7 +231,10 @@ function tickAll() {
 function onLogout({ player }) {
   if (!isScriptBot(player)) return;
   const entry = host.entries.get(player.getUsername());
-  if (entry?.player === player) forget(entry.username);
+  if (entry?.player === player) {
+    forget(entry.username);
+    require("./Plans.ScriptBots").forget(entry.username);
+  }
 }
 
 module.exports = {

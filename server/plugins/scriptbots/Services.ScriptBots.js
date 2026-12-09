@@ -8,7 +8,9 @@
 //     id: "living",                     // ::sbot living ..., bot_service, the panels
 //     name: "Living World",
 //     description: "…",
-//     start(), stop(),                  // on and off; stop logs its bots out
+//     params?: { name: { type, label, default, min, max, ... } },   // as a bot script's params
+//     start(params), stop(),            // on (with its parameters) and off; stop logs its bots out
+//     configure?(params),               // new parameters while it runs; without it, a restart
 //     status() -> { running, summary, details? }   // summary: one line of text
 //     tick?(nowMs),                     // every game tick, after the bots' turns
 //     command?: { name: "lw", help, run(words) -> string[] }   // its own chat command (admins)
@@ -16,7 +18,13 @@
 //
 // ScriptBots gives a service its game tick and its chat command, so the service needs nothing of
 // the core API. Everyone controls services through `script-bots:control`: `services` lists them,
-// `service { id, op: "start" | "stop" | "status" | "command", words }` runs one.
+// `service { id, op: "start" | "stop" | "status" | "params" | "command", params, words }` runs one.
+//
+// A service has parameters like a bot script (same types and checks, Script.PlayerSdk): they are
+// given when it starts (`::sbot living on population 500`, a deployment plan, the panels) and can
+// change while it runs. ScriptBots keeps the values; a service has no world config of its own.
+
+const { resolveParams, coerceParam } = require("../sdk/Script.PlayerSdk");
 
 const services = new Map();
 let pluginApi = null;
@@ -29,7 +37,37 @@ function normalize(service) {
   for (const name of ["start", "stop", "status"]) {
     if (typeof service[name] !== "function") throw new Error(`Service '${id}' needs ${name}()`);
   }
-  return { ...service, id, name: String(service.name ?? id) };
+  const params = {};
+  for (const [key, spec] of Object.entries(service.params ?? {})) {
+    if (!/^[a-z][a-zA-Z0-9_]{0,31}$/.test(key) || !spec?.type) throw new Error(`Service '${id}': parameter '${key}' needs a type`);
+    params[key] = Object.freeze({ label: key, ...spec });
+  }
+  const normalized = { ...service, id, name: String(service.name ?? id), params: Object.freeze(params) };
+  normalized.values = resolveParams(normalized, {}, { partial: true });
+  return normalized;
+}
+
+/** Parameters from an object, or from words: `name value ...` or `name=value ...`. */
+function paramsFrom(service, given) {
+  if (given === undefined || given === null) return {};
+  if (typeof given === "object" && !Array.isArray(given)) return given;
+  const words = (Array.isArray(given) ? given.map(String) : String(given).trim().split(/\s+/)).filter(Boolean);
+  const out = {};
+  for (let i = 0; i < words.length; i++) {
+    const [key, inline] = words[i].split("=", 2);
+    const value = inline !== undefined ? inline : words[++i];
+    if (value === undefined) throw new Error(`No value for ${key}`);
+    if (!Object.hasOwn(service.params, key)) throw new Error(`${service.name} has no parameter '${key}'; it takes ${Object.keys(service.params).join(", ") || "none"}`);
+    out[key] = coerceParam(key, service.params[key], value.replace(/_/g, " "));
+  }
+  return out;
+}
+
+/** Applies new parameter values (merged onto the current ones); a running service gets them now. */
+function setValues(service, given) {
+  const values = resolveParams(service, { ...service.values, ...paramsFrom(service, given) });
+  service.values = values;
+  return values;
 }
 
 /** Registers a service; its chat command too, when it has one. */
@@ -62,19 +100,41 @@ function describe(service) {
     id: service.id, name: service.name, description: service.description ?? "",
     running: status.running === true, summary: String(status.summary ?? ""), details: status.details ?? null,
     command: service.command?.name ?? null,
+    params: Object.entries(service.params).map(([key, spec]) => ({ key, ...spec })),
+    values: { ...service.values },
   };
 }
 
 const list = () => [...services.values()].map(describe);
 
-/** One service operation: start, stop, status, or a command's words (`["who", "Zezima"]`). */
-function run({ id, op = "status", words = [] }) {
+const isRunning = (service) => {
+  try {
+    return service.status()?.running === true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * One service operation: start (with parameters), stop, status, params (change them; a running
+ * service takes them at once), or a command's words (`["who", "Zezima"]`).
+ */
+function run({ id, op = "status", params, words = [] }) {
   const service = get(id);
   switch (String(op).toLowerCase()) {
     case "start":
-    case "on":
-      service.start();
+    case "on": {
+      const values = setValues(service, params);
+      if (isRunning(service)) applyRunning(service, values);
+      else service.start(values);
       return describe(service);
+    }
+    case "params":
+    case "set": {
+      const values = setValues(service, params ?? words);
+      if (isRunning(service)) applyRunning(service, values);
+      return describe(service);
+    }
     case "stop":
     case "off":
       service.stop();
@@ -87,8 +147,17 @@ function run({ id, op = "status", words = [] }) {
       return { ...describe(service), lines: (service.command.run(text) ?? []).map(String) };
     }
     default:
-      throw new Error(`No service operation '${op}'; operations: start, stop, status, command`);
+      throw new Error(`No service operation '${op}'; operations: start, stop, status, params, command`);
   }
+}
+
+function applyRunning(service, values) {
+  if (typeof service.configure === "function") {
+    service.configure(values);
+    return;
+  }
+  service.stop();
+  service.start(values);
 }
 
 /** Each game tick, after the bots: every service's own tick. One failing does not stop the rest. */
@@ -117,4 +186,4 @@ function startServices(api, commandFor) {
   });
 }
 
-module.exports = { startServices, register, list, run, get, tick, describe, _services: services };
+module.exports = { startServices, register, list, run, get, tick, describe, paramsFrom, _services: services };

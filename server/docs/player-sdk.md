@@ -299,7 +299,10 @@ behind the `script-bots:control` custom event:
 | `mind` | give the bot an LLM mind, or take it away | `bot_mind` | `::sbot mind` |
 | `removeall` | log every ScriptBots bot out | | `::sbot removeall` |
 | `services` | the services built on ScriptBots (Living World), on or off | `list_bot_services` | `::sbot services` |
-| `service` | turn a service on or off, or ask it (`start`, `stop`, `status`, `command`) | `bot_service` | `::sbot living on`, `::lw` |
+| `service` | a service on or off, its parameters, or ask it (`start`, `stop`, `status`, `params`, `command`) | `bot_service` | `::sbot living on population 500`, `::lw` |
+| `plans` | the deployment plans, each with what it has deployed | `list_bot_plans` | `::sbot plans`, `::sbots` |
+| `plan-save`, `plan-delete` | add, replace or delete a plan | `bot_plan` | `::sbots` |
+| `plan-deploy`, `plan-stop` | deploy a plan (rows without a location where you stand), stop it | `bot_plan` | `::sbot plan deploy <id>`, `::sbots` |
 
 The same actions drive the **ScriptBots window** (`::sbot` with nothing after it,
 `Window.ScriptBots.js`): a Bots tab to hold, release and log out bots, a Scripts tab to deploy 1, 5
@@ -312,7 +315,20 @@ and its page script), asking ScriptBots only through `script-bots:control`. The 
 on which script (`Services.ScriptBots.js`). It registers through the `script-bots:service` event
 with `start`, `stop`, `status`, an optional `tick` and an optional chat command; ScriptBots gives it
 its game tick (after the bots' turns) and registers its command for admins, so a service needs
-nothing of the core API. The Living World is one.
+nothing of the core API. The Living World is one. A service has **parameters like a bot script**
+(the same types and checks): they are given when it starts (`::sbot living on population 500 near
+no`, a plan row, `bot_service` with `params`, the panels) and change while it runs (`op: "params"`,
+`::lw params maxLive 30`). A service has no world config of its own, and starts only when asked.
+
+**Deployment plans** (`Plans.ScriptBots.js`) are named sets of deployments that start and stop
+together, as PlayerBots' plans are for its routines: `{ id, name, description, rows }` with 1-12
+rows, each `{ script, count, params, location?, setup?, prefix? }` (bots on a script; without a
+location they log in where the plan is deployed) or `{ service, params }`. They come from defaults
+(`living-world`, `varrock-oaks`, `wilderness-pvp`), from plugins (the `script-bots:plan` event,
+`{ plan }`), and from `data/saves/script-bots-plans.json`, which plan-save and plan-delete write
+(deleting a default or plugin plan hides it). A deployed plan remembers its bots and services;
+plan-stop logs those out and turns those off. `ScriptBots:population` can name plans and services
+to start at startup: `["living-world", {"service":"living","params":{"population":500}}]`.
 
 A bot's turn, each game tick (`Host.ScriptBots.js`): its walking (a pending move, a ditch crossed
 with the Cross click), its support (eating when hit, boosts, retreat: the PvP engine's), then its
@@ -581,7 +597,10 @@ It is a ScriptBots service and uses nothing of the core API: its tick and its `:
 from ScriptBots. Turn it on and off with `::lw on|off`, `::sbot living on|off`, the ScriptBots
 window's Services tab, the panel's Script bots section or the MCP's `bot_service`.
 `::lw` shows the world, `::lw who <name>` an account, `::lw live`, `::lw feed`.
-`LivingWorld:enabled` starts it at startup; `LivingWorld:population` sets its size.
+Its parameters: `population` (accounts, 300), `near` (near mode, yes), `maxLive` (60), `radius`
+(40 tiles) and `membersLevel` (total level for members' content, 300); `::lw on population 500`,
+`::lw params near no`. It has no world config: to start it at startup, put the `living-world` plan
+(or `{"service":"living","params":{...}}`) in `ScriptBots:population`.
 
 Not carried over: Group Ironman teams, gambling hosts, Grand Exchange traders, Sailing, Zezima,
 achievement diaries, the PvP worlds on paper, Auto-skill and Auto-bossing's live play beyond the

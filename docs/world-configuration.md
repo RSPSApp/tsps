@@ -436,13 +436,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `LivingWorld:enabled` | boolean | `false` | **Living World on at startup.** Starts the background world and near mode at startup (::lw on starts it any time). |
-| `LivingWorld:maxLive` | number (integer, >= 0, <= 500) | `60` | **Most accounts in the game at once.** Near mode logs in at most this many accounts at a time. |
-| `LivingWorld:membersTotalLevel` | number (integer, >= 32, <= 2277) | `300` | **Total level for members' content.** Below this total level an account trains only free-to-play skills on paper. |
-| `LivingWorld:nearMode` | boolean | `true` | **Near mode.** Accounts log in where players are and play their jobs live. |
-| `LivingWorld:nearRadius` | number (integer, >= 8, <= 104) | `40` | **Near-mode distance (tiles).** An account logs in when a player is this close to its job's place. |
-| `LivingWorld:population` | number (integer, >= 0, <= 20000) | `300` | **Accounts.** How many accounts the Living World plays. The roster only grows: lowering this keeps the accounts it has. |
-| `ScriptBots:population` | json | *None* | **ScriptBots at startup.** Bots logged in at startup, each group on a script: [{"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
+| `ScriptBots:population` | json | *None* | **ScriptBots at startup.** Started at startup: deployment plans by id, services and bot groups, e.g. ["living-world", {"service":"living","params":{"population":500}}, {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
 | `ScriptBots:retreatTeleportChance` | number (integer, >= 0, <= 100) | `50` | **PvP bot retreat teleport chance (%).** Percentage chance, rolled once when a ScriptBots PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot. |
 
 #### Plugin area `skills` (`pluginConfig`)

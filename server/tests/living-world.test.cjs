@@ -194,7 +194,7 @@ test("as a service: registered with ScriptBots, turned on, ticked, asked and tur
     },
     registerCommand: (name, fn, rights) => commands.set(name, { fn, rights }),
     onServerStartup() {}, onServerShutdown() {}, onPlayerLogout() {},
-    getPluginConfig: (key, fallback) => (key === "LivingWorld:population" ? 20 : fallback),
+    getPluginConfig: (key, fallback) => fallback,
     log() {},
   };
   Services._services.clear();
@@ -210,7 +210,14 @@ test("as a service: registered with ScriptBots, turned on, ticked, asked and tur
   };
   assert.equal(commands.get("lw")?.rights, "admin", "ScriptBots registers ::lw for admins");
   assert.deepEqual(control("services").map((service) => [service.id, service.running]), [["living", false]]);
-  assert.equal(control("service", { id: "living", op: "start" }).running, true);
+  const started = control("service", { id: "living", op: "start", params: { population: 20 } });
+  assert.equal(started.running, true);
+  assert.equal(started.values.population, 20, "it starts with the parameters given, like a bot script");
+  assert.deepEqual(started.params.map((param) => param.key), ["population", "near", "maxLive", "radius", "membersLevel"]);
+  assert.throws(() => control("service", { id: "living", op: "params", params: { maxLive: 9999 } }), /at most 500/);
+  assert.equal(control("service", { id: "living", op: "params", words: ["maxLive", "7"] }).values.maxLive, 7);
+  assert.equal(LivingWorld._state.near.options.maxLive, 7, "a running world takes new parameters at once");
+  assert.equal(LivingWorld.config, undefined, "Living World has no world config");
   Services.tick(Date.now());
   assert.ok(LivingWorld._state.ticks >= 1, "ScriptBots' tick reaches the service");
   const status = control("service", { id: "living", op: "status" });

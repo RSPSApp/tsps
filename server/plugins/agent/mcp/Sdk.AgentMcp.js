@@ -188,13 +188,33 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "bot_service",
-    "Turn a ScriptBots service on or off, read its status, or ask it something with its own command words (Living World: [\"who\", \"<name>\"], [\"live\"], [\"feed\"]). Turning the Living World off logs its accounts out; they carry on on paper.",
+    "Turn a ScriptBots service on or off, change its parameters, read its status, or ask it something with its own command words (Living World: [\"who\", \"<name>\"], [\"live\"], [\"feed\"]). A service has parameters like a bot script (list_bot_services shows them with their values): give them with op=start or op=params; a running service takes new ones at once. Turning the Living World off logs its accounts out; they carry on on paper.",
     {
       service: z.string().describe("The service id from list_bot_services, e.g. living"),
-      op: z.enum(["start", "stop", "status", "command"]).default("status"),
+      op: z.enum(["start", "stop", "status", "params", "command"]).default("status"),
+      params: z.record(z.any()).optional().describe("For op=start or op=params: parameter values, e.g. { population: 500, near: false }"),
       words: z.array(z.string()).default([]).describe("For op=command: the command's words"),
     },
-    async ({ service, op, words }) => control("service", { id: service, op, words }),
+    async ({ service, op, params, words }) => control("service", { id: service, op, params, words }),
+  );
+
+  tool(
+    "list_bot_plans",
+    "ScriptBots deployment plans: named sets of bot deployments (script, count, params, location) and services (the Living World) that start and stop together. Each with its rows, where it comes from (default, plugin, saved, edited) and what it has deployed now.",
+    {},
+    async () => control("plans"),
+  );
+
+  tool(
+    "bot_plan",
+    "Deploy, stop, save or delete a ScriptBots deployment plan. deploy: rows without a location log in at `location`. stop: logs the plan's bots out and turns its services off. save: `plan` is { id, name, description?, rows: [{ script, count, params?, location?: { x, y, z } } | { service, params? }] } with 1-12 rows; it adds or replaces the plan.",
+    {
+      op: z.enum(["deploy", "stop", "save", "delete"]),
+      id: z.string().optional().describe("The plan id (deploy, stop, delete)"),
+      location: z.object({ x: z.number().int(), y: z.number().int(), z: z.number().int().default(0) }).optional().describe("For deploy: where rows without a location log in"),
+      plan: z.record(z.any()).optional().describe("For save: the plan"),
+    },
+    async ({ op, id, location, plan }) => (op === "save" ? control("plan-save", { plan }) : control(`plan-${op}`, { id, location, source: "mcp" })),
   );
 
   tool(

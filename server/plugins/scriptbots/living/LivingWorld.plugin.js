@@ -17,7 +17,12 @@
 //   ::lw who <name>      one account: levels, job, bank worth, record
 //   ::lw live            who is in the game now
 //   ::lw feed            what happened lately
-//   ::lw on | off        start or stop it (off logs every live account out)
+//   ::lw on [population 500 near no ...]   start it, with its parameters
+//   ::lw params maxLive 30                  change parameters while it runs
+//   ::lw off             stop it (logs every live account out)
+//
+// It starts when asked (::lw on, ::sbot living on, a deployment plan, the agent MCP or the panels),
+// never by itself: a plan with a { service: "living", params } row starts it at startup.
 
 const path = require("node:path");
 const D = require("./Data.LivingWorld");
@@ -27,25 +32,22 @@ const { place } = require("./Places.LivingWorld");
 const { createNear } = require("./Near.LivingWorld");
 const { createChat } = require("./Chat.LivingWorld");
 
-const CONFIG = Object.freeze({
-  enabled: "LivingWorld:enabled",
-  size: "LivingWorld:population",
-  near: "LivingWorld:nearMode",
-  maxLive: "LivingWorld:maxLive",
-  radius: "LivingWorld:nearRadius",
-  members: "LivingWorld:membersTotalLevel",
+// Its parameters, like a bot script's: given when it starts (::sbot living on population 500, a
+// deployment plan, the panels) and changeable while it runs. It has no world config of its own.
+const PARAMS = Object.freeze({
+  population: { type: "number", label: "Accounts", default: 300, min: 0, max: 20000, help: "How many accounts it plays. The roster only grows: lowering this keeps the accounts it has." },
+  near: { type: "boolean", label: "Near mode", default: true, help: "Accounts log in where players are and play their jobs live." },
+  maxLive: { type: "number", label: "Most accounts in the game at once", default: 60, min: 0, max: 500 },
+  radius: { type: "number", label: "Near-mode distance (tiles)", default: 40, min: 8, max: 104 },
+  membersLevel: { type: "number", label: "Total level for members' content", default: 300, min: 32, max: 2277 },
 });
+const DEFAULTS = Object.freeze(Object.fromEntries(Object.entries(PARAMS).map(([key, spec]) => [key, spec.default])));
 
 const SAVE_EVERY_MS = 5 * 60_000;
 const SCAN_EVERY_TICKS = 5;
 const CHAT_EVERY_TICKS = 10;
 
-const state = { api: null, roster: null, world: null, near: null, chat: null, running: false, file: null, savedAt: 0, ticks: 0 };
-
-const setting = (key, fallback) => {
-  const value = state.api.getPluginConfig?.(key, fallback);
-  return value === undefined || value === null ? fallback : value;
-};
+const state = { api: null, roster: null, world: null, near: null, chat: null, running: false, file: null, savedAt: 0, ticks: 0, params: { ...DEFAULTS } };
 const log = (event, extra) => state.api?.log?.(event, extra);
 
 /** ScriptBots' control surface: { action, ... } in, result out (Control.ScriptBots). */
@@ -68,21 +70,32 @@ function saveRoster(force = false) {
   }
 }
 
-function start() {
+/** New parameter values; a running world takes them at once (the roster grows to a larger population). */
+function configure(params = {}) {
+  state.params = { ...state.params, ...params };
+  if (state.world) state.world.settings.membersTotalLevel = state.params.membersLevel;
+  if (state.near) Object.assign(state.near.options, { maxLive: state.params.maxLive, radius: state.params.radius });
+  if (state.roster && state.roster.bots.length < state.params.population) Roster.grow(state.roster, state.params.population);
+  if (state.near && !state.params.near) state.near.leaveAll();
+}
+
+function start(params = {}) {
   if (state.running) return;
+  state.params = { ...state.params, ...params };
   state.file ??= path.join(process.cwd(), "data", "saves", "living-world.json");
-  state.roster ??= Roster.load(state.file, Math.max(0, Math.floor(Number(setting(CONFIG.size, 300)) || 0)));
+  state.roster ??= Roster.load(state.file, Math.max(0, Math.floor(Number(state.params.population) || 0)));
   // The world skips accounts near mode has in the game; near mode plays the world's catch-up
   // before an account logs in.
   state.world ??= createWorld({
     roster: state.roster, place, log, isLive: (profile) => state.near?.isLive(profile) === true,
-    settings: { membersTotalLevel: Number(setting(CONFIG.members, 300)) },
+    settings: { membersTotalLevel: state.params.membersLevel },
   });
   state.near ??= createNear({
     world: state.world, control, log,
-    settings: { maxLive: Number(setting(CONFIG.maxLive, 60)), radius: Number(setting(CONFIG.radius, 40)) },
+    settings: { maxLive: state.params.maxLive, radius: state.params.radius },
   });
   state.chat ??= createChat({ near: state.near, log });
+  configure();
   state.running = true;
 }
 
@@ -98,7 +111,7 @@ function tick() {
   const nowMs = Date.now();
   state.ticks++;
   state.world.step(nowMs);
-  if (setting(CONFIG.near, true) !== false && state.ticks % SCAN_EVERY_TICKS === 0) {
+  if (state.params.near && state.ticks % SCAN_EVERY_TICKS === 0) {
     try {
       const before = state.near.live.size;
       state.near.scan(nowMs);
@@ -163,7 +176,7 @@ function commandLines(words = []) {
       return lines.length ? lines : ["Nothing has happened yet"];
     }
     default:
-      return ["::lw | who <name> | live | feed | on | off | status"];
+      return ["::lw | who <name> | live | feed | on [name value ...] | off | status | params <name> <value> ..."];
   }
 }
 
@@ -172,8 +185,10 @@ const service = {
   id: "living",
   name: "Living World",
   description: "A population that keeps playing on paper and logs in as ScriptBots bots near players.",
+  params: PARAMS,
   start,
   stop,
+  configure,
   status: () => ({ running: state.running, summary: state.roster ? summaryLine() : "not started yet", details: summary() }),
   tick: () => tick(),
   command: { name: "lw", help: "Living World: the background population and its accounts in the game", run: commandLines },
@@ -183,25 +198,14 @@ module.exports = {
   name: "LivingWorld",
   description: "A population that keeps playing on paper and logs in as ScriptBots bots near players, built on the player SDK alone.",
   dependsOn: ["ScriptBots"],
-  config: {
-    [CONFIG.enabled]: { type: "boolean", label: "Living World on at startup", default: false, help: "Starts the background world and near mode at startup (::lw on starts it any time)." },
-    [CONFIG.size]: { type: "number", label: "Accounts", default: 300, integer: true, min: 0, max: 20000, help: "How many accounts the Living World plays. The roster only grows: lowering this keeps the accounts it has." },
-    [CONFIG.near]: { type: "boolean", label: "Near mode", default: true, help: "Accounts log in where players are and play their jobs live." },
-    [CONFIG.maxLive]: { type: "number", label: "Most accounts in the game at once", default: 60, integer: true, min: 0, max: 500, help: "Near mode logs in at most this many accounts at a time." },
-    [CONFIG.radius]: { type: "number", label: "Near-mode distance (tiles)", default: 40, integer: true, min: 8, max: 104, help: "An account logs in when a player is this close to its job's place." },
-    [CONFIG.members]: { type: "number", label: "Total level for members' content", default: 300, integer: true, min: 32, max: 2277, help: "Below this total level an account trains only free-to-play skills on paper." },
-  },
   register(api) {
     state.api = api;
     const event = { service };
     api.emitCustomEvent("script-bots:service", event);
     if (!event.registered) console.warn(`[LivingWorld] not registered with ScriptBots: ${event.error ?? "ScriptBots is not loaded"}`);
-    api.onServerStartup(() => {
-      if (setting(CONFIG.enabled, false) === true) start();
-    });
     api.onServerShutdown?.(() => saveRoster(true));
     api.onCustomEvent("living-world:summary", (event) => { event.summary = summary(); });
   },
   // For tests and tools.
-  _state: state, start, stop, tick, summary, describe, commandLines, service,
+  _state: state, start, stop, configure, tick, PARAMS, summary, describe, commandLines, service,
 };

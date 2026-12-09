@@ -44,18 +44,11 @@ function setHandlesArePlayers(value) {
 }
 
 let boundCore = null;
-let boundAreaManager = null;
-let boundServerPerf = null;
 let world = null;
 
-/**
- * The PlayerSdk plugin hands the core API over at registration, with the area manager and the
- * server's performance meter, which are not in it.
- */
-function bindCore(core, { areaManager = null, serverPerf = null, onCustomEvent = null } = {}) {
+/** The PlayerSdk plugin hands the core API over at registration (tests bind their own). */
+function bindCore(core, { onCustomEvent = null } = {}) {
   boundCore = core;
-  boundAreaManager = areaManager;
-  boundServerPerf = serverPerf;
   boundSubscribe = onCustomEvent;
   world = null;
 }
@@ -98,13 +91,8 @@ function entitiesOf(payload) {
   return out;
 }
 
-function areaManager() {
-  return boundAreaManager?.() ?? require("../../src/main/typescript/elvarg/game/model/areas/AreaManager").AreaManager;
-}
-
-function serverPerf() {
-  return boundServerPerf?.() ?? require("../../src/main/typescript/elvarg/util/ServerPerf").ServerPerf;
-}
+const areaManager = () => coreApi().AreaManager;
+const serverPerf = () => coreApi().ServerPerf;
 
 // The world services sdk.server's bot reads use: the SDK's object index and the core. Tests
 // hand over a fake world: `{ core, objectSearch, routes? }`.
@@ -185,7 +173,7 @@ function worldServer() {
   return world;
 }
 
-/** The plugin core API: the one the PlayerSdk plugin bound, or the plugin manager's before that. */
+/** The plugin core API: the one bound here, else the SDK's (Core.PlayerSdk). */
 function coreApi() {
   return boundCore ?? require("./Core.PlayerSdk").core();
 }

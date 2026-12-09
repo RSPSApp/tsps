@@ -6,7 +6,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-require('../dist/Server').Server.installProductionPathResolver();
+require('./helpers/sdk-core.cjs'); // the build's core API, bound for the SDK as PlayerSdk does
 
 test('a player:defeated event runs the kill reactions and marks a bot killer to restock', (t) => {
   const { createPvpRuntime, startPvpWorld } = require('../plugins/scriptbots/scripts/pvp/PvpRuntime.ScriptBots');

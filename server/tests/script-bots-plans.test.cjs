@@ -7,7 +7,7 @@ const { test, beforeEach } = require("node:test");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-require("../dist/Server").Server.installProductionPathResolver();
+require("./helpers/sdk-core.cjs"); // the build's core API, bound for the SDK as PlayerSdk does
 const Control = require("../plugins/scriptbots/Control.ScriptBots");
 const Host = require("../plugins/scriptbots/Host.ScriptBots");
 const Plans = require("../plugins/scriptbots/Plans.ScriptBots");

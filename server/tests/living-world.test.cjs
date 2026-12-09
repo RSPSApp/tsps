@@ -9,7 +9,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const SERVER = path.join(__dirname, "..");
-require("../dist/Server").Server.installProductionPathResolver();
+require("./helpers/sdk-core.cjs"); // the build's core API, bound for the SDK as PlayerSdk does
 
 const LIVING = path.join(SERVER, "plugins", "scriptbots", "living");
 const D = require("../plugins/scriptbots/living/Data.LivingWorld");

@@ -2807,6 +2807,7 @@ export class PluginManager {
       PolygonalBoundary: require(`${model}/PolygonalBoundary`).PolygonalBoundary,
       Area: require(`${model}/areas/Area`).Area,
       ServerPerf: require("../util/ServerPerf").ServerPerf,
+      AreaManager: require(`${model}/areas/AreaManager`).AreaManager,
       PluginPerf: Object.freeze({
         snapshot: (limit?: number) => PluginManager.getPluginPerformanceSnapshot(limit),
         reset: () => PluginManager.resetPluginPerformanceStats(),

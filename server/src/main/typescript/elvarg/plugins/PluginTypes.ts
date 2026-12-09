@@ -1765,6 +1765,8 @@ export interface PluginCoreApi {
   PolygonalBoundary: any;
   Area: any;
   ServerPerf: any;
+  /** The world's areas (multi-combat, Wilderness...): what areaManager().inMulti and the rest read. */
+  AreaManager: any;
   /** The ::pluginperf data: per-plugin hook and area timings, collected only while enabled. */
   PluginPerf: {
     snapshot(limit?: number): any[];

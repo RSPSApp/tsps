@@ -23,9 +23,7 @@ function bindApi(api) {
   pluginApi = api;
   bindCoreApi(api.core);
   ClientView.setCore(api.core);
-  ServerFacts.bindCore(api.core, {
-    areaManager: () => api.getAreaManager(), serverPerf: () => api.getServerPerf(), onCustomEvent: api.onCustomEvent,
-  });
+  ServerFacts.bindCore(api.core, { onCustomEvent: api.onCustomEvent });
 }
 
 /** An `{ sdk, bot }` pair driving `username`; `execution` lets a runner stop or hold its waits. */

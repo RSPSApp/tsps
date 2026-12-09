@@ -1,7 +1,7 @@
 "use strict";
 
 const { randomInRange, server, tileDistance } = require("./Game.ScriptBots");
-const { getPvpLoadout, getPvpProfile } = require("./PvpAssignment.ScriptBots");
+const { getPvpProfile } = require("./PvpAssignment.ScriptBots");
 
 function scorePvpCandidate(sourceEntry, candidateEntry) {
   const sourcePlayer = sourceEntry?.player;
@@ -13,7 +13,6 @@ function scorePvpCandidate(sourceEntry, candidateEntry) {
   }
 
   const sourceProfile = getPvpProfile(sourceState?.pvp?.profileId);
-  const sourceLoadout = getPvpLoadout(sourceState?.pvp?.loadoutId);
   const distance = tileDistance(server().location(sourcePlayer), server().location(candidatePlayer));
   let score = 100 - distance * 6;
 
@@ -21,7 +20,7 @@ function scorePvpCandidate(sourceEntry, candidateEntry) {
     score += 32;
   }
   if (
-    sourceLoadout.tags.includes("hybrid") &&
+    sourceState.pvp?.preferredCombatStyle === "hybrid" &&
     candidateState.pvp?.preferredCombatStyle === "hybrid"
   ) {
     score += 8;

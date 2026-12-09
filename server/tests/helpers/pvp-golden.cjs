@@ -3,7 +3,7 @@
 //
 // Each scenario runs in a fresh process (node tests/helpers/pvp-golden.cjs <scenario>): the whole
 // server with ScriptBots and no population of its own, PvP bots deployed on the pvp_fighter script
-// with their profile and loadout pinned, and a stand-in human for them to find (the engine seeks
+// with their profile and kit pinned, and a stand-in human for them to find (the engine seeks
 // real players only). Math.random is seeded and Date.now is a clock that moves 600 ms a tick, so a
 // scenario plays the same way every time. The process prints the scenario's trace as JSON: for
 // every participant, a line each time its state changes, and the bots' effects (PvpEffects).
@@ -36,27 +36,27 @@ const HUMAN_STRONG = {
 const SCENARIOS = {
   edge_melee: {
     seed: 8, ticks: 260,
-    bots: [{ at: [3100, 3660], params: { profile: "standard", loadout: "edge_main_melee", hotspot: "roaming" } }],
+    bots: [{ at: [3100, 3660], params: { profile: "standard", kit: "zerker_venge_ags", hotspot: "roaming" } }],
     humans: [{ at: [3096, 3662], setup: HUMAN_MELEE, fights: true }],
   },
   deep_wild_nh: {
     seed: 23, ticks: 300,
-    bots: [{ at: [3100, 3800], params: { profile: "elite", loadout: "deep_wild_nh", hotspot: "roaming" } }],
+    bots: [{ at: [3100, 3800], params: { profile: "elite", kit: "sotd_hybrid_claws", hotspot: "roaming" } }],
     humans: [{ at: [3102, 3802], setup: HUMAN_STRONG, fights: true }],
   },
   outmatched_eats_and_runs: {
     seed: 5, ticks: 360,
-    bots: [{ at: [3100, 3800], params: { profile: "novice", loadout: "budget_pk", hotspot: "roaming" } }],
+    bots: [{ at: [3100, 3800], params: { profile: "novice", kit: "granite_fifty_def", hotspot: "roaming" } }],
     humans: [{ at: [3102, 3802], setup: HUMAN_STRONG, fights: true }],
   },
   rusher_specs: {
     seed: 41, ticks: 200,
-    bots: [{ at: [3100, 3660], params: { profile: "veteran", loadout: "rusher", hotspot: "roaming" } }],
+    bots: [{ at: [3100, 3660], params: { profile: "veteran", kit: "dds_rusher", hotspot: "roaming" } }],
     humans: [{ at: [3096, 3662], setup: HUMAN_MELEE, fights: true }],
   },
   f2p_binder: {
     seed: 53, ticks: 260,
-    bots: [{ at: [3100, 3800], params: { profile: "standard", loadout: "f2p_bind_pure", hotspot: "roaming" } }],
+    bots: [{ at: [3100, 3800], params: { profile: "standard", kit: "f2p_bind_blast", hotspot: "roaming" } }],
     humans: [{ at: [3103, 3803], setup: HUMAN_MELEE, fights: true }],
   },
   // PvP-only bots with no human to fight pick each other: a fight, retreats and re-engagements.
@@ -64,8 +64,8 @@ const SCENARIOS = {
   bots_fight_each_other: {
     seed: 2, ticks: 360,
     bots: [
-      { at: [3102, 3660], params: { profile: "standard", loadout: "edge_venge_zerker", hotspot: "roaming" } },
-      { at: [3098, 3664], params: { profile: "veteran", loadout: "edge_ranged_melee", hotspot: "roaming" } },
+      { at: [3102, 3660], params: { profile: "standard", kit: "karils_venge_ags", hotspot: "roaming" } },
+      { at: [3098, 3664], params: { profile: "veteran", kit: "blowpipe_venge_ags", hotspot: "roaming" } },
     ],
     humans: [{ at: [3096, 3662], setup: HUMAN_STRONG, fights: false }],
   },

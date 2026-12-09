@@ -216,7 +216,7 @@ test('the bounty_hunter script is SDK-only, kits its bot for its band and style,
 
 test('the bounty_hunter script kits its bot inside its combat band, in its style where the band has one', () => {
   const { assignTierKit } = require('../plugins/scriptbots/scripts/minigames/Minigame.ScriptBots');
-  const { tierCombatLevel } = require('../plugins/scriptbots/scripts/pvp/PvpTierLoadouts.ScriptBots');
+  const { getKit, kitCombatLevel, kitStyle } = require('../plugins/scriptbots/scripts/pvp/PvpKits.ScriptBots');
   const { getPvpProfile } = require('../plugins/scriptbots/scripts/pvp/PvpAssignment.ScriptBots');
   const { scripts } = require('../plugins/scriptbots/scripts/MinigameScripts.plugin');
   const script = scripts.find((entry) => entry.id === 'bounty_hunter');
@@ -227,15 +227,13 @@ test('the bounty_hunter script kits its bot inside its combat band, in its style
       for (const profile of ['tier', 'elite']) {
         const state = { pvp: {} };
         script.prepare({ state, params: { band, style, profile, index: 0 } });
-        assert.ok(state.pvp.generatedArchetypeId, `${band} ${style} ${profile}: a kit`);
+        assert.ok(getKit(state.pvp.kitId), `${band} ${style} ${profile}: a kit`);
         assert.equal(state.pvp.loadoutPending, true, 'put on at the first turn');
         assert.deepEqual(state.pvp.combatLevelRange, { min, max });
-        const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/scriptbots/scripts/pvp/PvpLoadoutRegistry.ScriptBots');
-        const entry = PVP_LOADOUT_DEFINITIONS.archetypes.find((archetype) => archetype.id === state.pvp.generatedArchetypeId);
-        const level = tierCombatLevel(entry, getPvpProfile(state.pvp.profileId));
+        const level = kitCombatLevel(getKit(state.pvp.kitId), getPvpProfile(state.pvp.profileId));
         assert.ok(level >= min && level <= max, `${band} ${style} ${profile}: level ${level}`);
         const chosen = assignTierKit({ pvp: {} }, { tier: 'veteran', band: { min, max }, build: style, excludeF2p: true });
-        if (chosen) styles.add(chosen.style);
+        if (chosen) styles.add(kitStyle(chosen));
       }
     }
     assert.ok(styles.size >= 1, band);

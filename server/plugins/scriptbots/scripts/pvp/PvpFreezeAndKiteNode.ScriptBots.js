@@ -1,6 +1,7 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.ScriptBots");
+const { isF2pKit } = require("./PvpKits.ScriptBots");
 const { server, data, tileDistance } = require("./Game.ScriptBots");
 const { canSpecTarget, isSpecFinisher, resolveInventorySpecWeapon } = require("./PvpSpecialAttackPolicy.ScriptBots");
 
@@ -40,7 +41,7 @@ class PvpFreezeAndKiteNode {
     if (!player || !state || !pvp || !target) {
       return { handled: false, status: "failure" };
     }
-    if (typeof pvp.loadoutId === "string" && pvp.loadoutId.startsWith("f2p_")) {
+    if (isF2pKit(pvp.kitId)) {
       return { handled: false, status: "running" };
     }
 

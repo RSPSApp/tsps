@@ -29,8 +29,8 @@ const TIERS = ["novice", "intermediate", "veteran"];
 
 // Castle Wars' battlements crew keep the style of their post: a bow, or a barrage staff.
 const CW_ROLE_KITS = {
-  archer: { loadoutId: "edge_ranged_melee", archetypeId: "karils_venge_ags" },
-  mage: { loadoutId: "deep_wild_hybrid", archetypeId: "ancients_hybrid" },
+  archer: { kitId: "karils_venge_ags" },
+  mage: { kitId: "ancients_hybrid" },
 };
 
 // Pest Control's landers: the kit tier and combat levels that board each (its minimum and up).
@@ -132,7 +132,7 @@ const scripts = [
       const tier = params.maxed ? "veteran" : params.tier === "any" ? null : params.tier;
       // A tier pins the kit to its level band, in the style of the post; without one the battlements
       // crew draw their fixed archetypes and everyone else any kit.
-      const style = params.role === "archer" ? "range" : params.role === "mage" || params.role === "defender" ? "magic" : null;
+      const style = params.role === "archer" ? "range" : params.role === "mage" || params.role === "defender" ? "hybrid" : null;
       const forced = tier ? null : CW_ROLE_KITS[params.role];
       if (forced) assignForcedKit(state, { ...forced, excludeF2p: true, ...slots });
       else assignTierKit(state, { tier: tier ?? pick(TIERS), index: params.index, style, excludeF2p: !tier, ...slots });

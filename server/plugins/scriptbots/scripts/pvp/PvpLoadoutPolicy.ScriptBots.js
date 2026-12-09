@@ -1,13 +1,11 @@
 "use strict";
 
 const { server, data } = require("./Game.ScriptBots");
-const { getPvpProfile } = require("./PvpAssignment.ScriptBots");
-const { archetypeCombatLevel } = require("./PvpTierLoadouts.ScriptBots");
-const { getPvpLoadout, isLoadoutAvailable, PVP_LOADOUT_DEFINITIONS } = require("./PvpLoadoutRegistry.ScriptBots");
-const { getWildernessHotspot } = require("./WildernessHotspotRegistry.ScriptBots");
+const { getPvpProfile, drawKit } = require("./PvpAssignment.ScriptBots");
+const { KIT_DEFINITIONS, getKit, kitStats, kitStyle } = require("./PvpKits.ScriptBots");
 const { SPEC_WEAPON_IDS } = require("./PvpCombatRuntimeCache.ScriptBots");
 
-const BOT_LOADOUT_DEFINITIONS = PVP_LOADOUT_DEFINITIONS;
+const BOT_LOADOUT_DEFINITIONS = KIT_DEFINITIONS;
 
 /** A table built on first use (the game's data is not ready when the script loads). */
 function once(build) {
@@ -22,18 +20,18 @@ function displayName(key) {
 
 function pool(name) {
   const entries = BOT_LOADOUT_DEFINITIONS.pools[name];
-  if (!Array.isArray(entries)) throw new Error("[pvp bot loadouts] unknown pool " + name);
+  if (!Array.isArray(entries)) throw new Error("[pvp kits] unknown pool " + name);
   return Object.freeze(entries.map((key) => itemId(key, "pool " + name)));
 }
 
 function itemId(key, label) {
   const id = data().items[key];
-  if (!Number.isInteger(id)) throw new Error("[pvp bot loadouts] " + label + " has unknown ItemIdentifiers key " + key);
+  if (!Number.isInteger(id)) throw new Error("[pvp kits] " + label + " has unknown ItemIdentifiers key " + key);
   return id;
 }
 
 function itemIds(keys, label) {
-  if (!Array.isArray(keys)) throw new Error("[pvp bot loadouts] " + label + " must be an array");
+  if (!Array.isArray(keys)) throw new Error("[pvp kits] " + label + " must be an array");
   return keys.map((key) => itemId(key, label));
 }
 
@@ -46,16 +44,16 @@ const SPEC_AMMO_BY_WEAPON = once(() => new Map(Object.entries(COMBAT_DEFINITIONS
 function spellName(key) {
   const name = displayName(String(key));
   if (!data().combatSpell(name)) {
-    throw new Error("[pvp bot loadouts] unknown combat spell " + key);
+    throw new Error("[pvp kits] unknown combat spell " + key);
   }
   return name;
 }
 
 function magicPackages(definitions, spellCount) {
-  if (!Array.isArray(definitions)) throw new Error("[pvp bot loadouts] magic packages must be an array");
+  if (!Array.isArray(definitions)) throw new Error("[pvp kits] magic packages must be an array");
   return Object.freeze(definitions.map((definition) => {
     if (!Array.isArray(definition.spells) || definition.spells.length !== spellCount) {
-      throw new Error("[pvp bot loadouts] " + definition.style + " has invalid spell list");
+      throw new Error("[pvp kits] " + definition.style + " has invalid spell list");
     }
     const spells = definition.spells.map(spellName);
     return Object.freeze({
@@ -99,14 +97,6 @@ function choose(values, rng = Math.random) {
     return null;
   }
   return values[Math.floor(rng() * values.length)] ?? null;
-}
-
-function matchesHotspotCombatBand(stats, state) {
-  // Hotspot assignments carry their band; minigames (Castle Wars tiers) set one directly.
-  const band = state?.pvp?.combatLevelRange ?? getWildernessHotspot(state?.pvp?.hotspotId)?.combatLevelRange;
-  if (!band) return true;
-  const level = archetypeCombatLevel(stats);
-  return level >= band.min && level <= band.max;
 }
 
 function item(id, amount = 1) {
@@ -184,20 +174,6 @@ function buildMagicPackage(profile, options = {}) {
   };
 }
 
-function profileAllowedForArchetype(archetype, profile) {
-  const allowedProfiles = Array.isArray(archetype?.minimumProfileIds)
-    ? archetype.minimumProfileIds
-    : null;
-  if (allowedProfiles && allowedProfiles.length > 0) {
-    return allowedProfiles.includes(profile?.id ?? "standard");
-  }
-  const minimumConfidenceTier = Number(archetype?.minimumConfidenceTier ?? 0);
-  if (minimumConfidenceTier > 0) {
-    return Number(profile?.confidenceTier ?? 2) >= minimumConfidenceTier;
-  }
-  return true;
-}
-
 function resolveConfiguredItemId(spec, magicPackage, allowed = () => true) {
   if (spec == null) {
     return null;
@@ -212,14 +188,14 @@ function resolveConfiguredItemId(spec, magicPackage, allowed = () => true) {
     if (spec.startsWith("@")) {
       return choose(pool(spec.slice(1)).filter(allowed));
     }
-    const id = spec === "magic_staff" ? magicPackage?.staffId : itemId(spec, "archetype item");
+    const id = spec === "magic_staff" ? magicPackage?.staffId : itemId(spec, "kit item");
     return id != null && allowed(id) ? id : null;
   }
   if (spec.pool) {
     return choose(pool(spec.pool).filter(allowed));
   }
   if (spec.magicStaff) {
-    const id = magicPackage?.staffId ?? itemId(spec.magicStaff, "archetype magicStaff");
+    const id = magicPackage?.staffId ?? itemId(spec.magicStaff, "kit magicStaff");
     return allowed(id) ? id : null;
   }
   return spec.item ? resolveConfiguredItemId(spec.item, magicPackage, allowed) : null;
@@ -301,21 +277,13 @@ function resolveConfiguredMagicPackage(definition, profile, state) {
   });
 }
 
-function buildConfiguredArchetype(definition) {
-  if (!definition.equipment || !Array.isArray(definition.inventory)) {
-    throw new Error("[pvp bot loadouts] incomplete archetype " + definition.id);
-  }
+function buildConfiguredKit(definition) {
   const autocastSpell = definition.autocastSpell == null
     ? null
     : spellName(definition.autocastSpell);
   return Object.freeze({
     id: definition.id,
-    weight: Number(definition.weight),
-    ...(definition.minimumProfileIds
-      ? { minimumProfileIds: Object.freeze([...definition.minimumProfileIds]) }
-      : {}),
     spellbook: String(definition.spellbook ?? "NORMAL").toLowerCase(),
-    stats: Object.freeze([...definition.stats]),
     autocastSpell,
     resolveMagicPackage: definition.magic
       ? (profile, state) => resolveConfiguredMagicPackage(definition, profile, state)
@@ -325,75 +293,34 @@ function buildConfiguredArchetype(definition) {
   });
 }
 
-const ARCHETYPES = once(() => Object.freeze(Object.fromEntries(
-  BOT_LOADOUT_DEFINITIONS.archetypes.map((definition) => [
-    definition.id,
-    buildConfiguredArchetype(definition),
-  ])
-)));
-
-function getArchetypeChoices(loadoutId) {
-  const loadout = getPvpLoadout(loadoutId);
-  return (loadout?.archetypes ?? [])
-    .map((archetypeId) => ARCHETYPES()[archetypeId])
-    .filter((entry) => entry != null);
+const BUILT_KITS = new Map();
+function builtKit(definition) {
+  if (!BUILT_KITS.has(definition.id)) BUILT_KITS.set(definition.id, buildConfiguredKit(definition));
+  return BUILT_KITS.get(definition.id);
 }
 
 /**
- * The kit a PvP bot gears up with, plain data for sdk.server.applyKit: its loadout's archetype
- * (one its profile and hotspot allow), with the archetype's magic package and cosmetics rolled.
+ * The kit a PvP bot gears up with, plain data for sdk.server.applyKit: its kit (or one drawn for
+ * its hotspot or band when it has none), with the kit's magic package and cosmetics rolled.
  */
 function buildGeneratedKit(player, state) {
-  const loadoutId = state?.pvp?.loadoutId ?? "edge_main_melee";
   const profile = getPvpProfile(state?.pvp?.profileId);
-  // Loadout and profile are drawn independently at spawn. If no archetype is
-  // valid for the selected profile, use a cheap generated fallback instead of
-  // bypassing the profile gate and handing low-tier bots expensive gear.
-  const eligible = (entry) => {
-    const stats = [...entry.stats];
-    if ((profile?.confidenceTier ?? 2) <= 1) stats[3] = Math.max(80, stats[3] - 5);
-    return profileAllowedForArchetype(entry, profile) && matchesHotspotCombatBand(stats, state);
-  };
-  const allChoices = getArchetypeChoices(loadoutId);
-  const gatedChoices = allChoices.filter((entry) =>
-    eligible(entry)
-  );
-  const hotspot = getWildernessHotspot(state?.pvp?.hotspotId);
-  const fallbackChoices = hotspot
-    ? [...new Set(hotspot.allowedLoadouts.filter(isLoadoutAvailable)
-      .flatMap((id) => getArchetypeChoices(id)))].filter(eligible)
-    : getArchetypeChoices("budget_pk");
-  const choices = gatedChoices.length > 0 ? gatedChoices : fallbackChoices;
-  const savedArchetypeId = state?.pvp?.generatedArchetypeId ?? null;
-  const archetype =
-    choices.find((entry) => entry.id === savedArchetypeId) ?? weightedPick(choices);
-  if (!archetype) {
+  const definition = getKit(state?.pvp?.kitId) ??
+    drawKit({ hotspotId: state?.pvp?.hotspotId, band: state?.pvp?.combatLevelRange, profile });
+  if (!definition) {
     return null;
   }
-
-  const stats = [...(archetype.stats ?? [99, 99, 99, 99, 99, 99, 99])];
-  if ((profile?.confidenceTier ?? 2) <= 1) {
-    stats[3] = Math.max(80, stats[3] - 5);
-  }
-  const magicPackage =
-    typeof archetype.resolveMagicPackage === "function"
-      ? archetype.resolveMagicPackage(profile, state, player)
-      : null;
+  const built = builtKit(definition);
+  const magicPackage = typeof built.resolveMagicPackage === "function" ? built.resolveMagicPackage(profile, state) : null;
   const kit = {
-    name: `PvP ${loadoutId}:${archetype.id}`,
-    inventory: archetype.inventory(magicPackage, profile, state, player),
-    equipment: archetype.equipment(magicPackage, profile, state, player),
-    stats,
-    spellbook: magicPackage?.spellbook ?? archetype.spellbook ?? "normal",
-    autocast: magicPackage?.autocastSpell ?? archetype.autocastSpell ?? null,
+    name: `PvP ${definition.id}`,
+    inventory: built.inventory(magicPackage),
+    equipment: built.equipment(magicPackage),
+    stats: kitStats(definition, profile),
+    spellbook: magicPackage?.spellbook ?? built.spellbook ?? "normal",
+    autocast: magicPackage?.autocastSpell ?? built.autocastSpell ?? null,
   };
-
-  return {
-    kit,
-    archetypeId: archetype.id,
-    profileId: profile?.id ?? "standard",
-    loadoutId,
-  };
+  return { kit, kitId: definition.id, style: kitStyle(definition), profileId: profile?.id ?? "standard" };
 }
 
 /** True when a PvP bot has nothing on, or is wearing armour but no weapon. */
@@ -453,7 +380,7 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
     if (state?.pvp) state.pvp.loadoutPending = true;
     S.log("bot_pvp_loadout_failed", {
       username: S.name(player),
-      loadoutId: state?.pvp?.loadoutId ?? "edge_main_melee",
+      kitId: state?.pvp?.kitId ?? null,
     });
     return false;
   }
@@ -463,8 +390,7 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
   } catch (error) {
     S.log("bot_pvp_loadout_apply_error", {
       username: S.name(player),
-      loadoutId: generated.loadoutId,
-      archetypeId: generated.archetypeId,
+      kitId: generated.kitId,
       error: String(error),
     });
   }
@@ -472,8 +398,7 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
     if (state?.pvp) state.pvp.loadoutPending = true;
     S.log("bot_pvp_loadout_apply_failed", {
       username: S.name(player),
-      loadoutId: generated.loadoutId,
-      archetypeId: generated.archetypeId,
+      kitId: generated.kitId,
     });
     return false;
   }
@@ -495,7 +420,8 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
     state.pvp.loadoutPending = false;
     const { equipment, inventory } = generated.kit;
     const slotOf = (entry) => data().item(entry?.id)?.equipSlot ?? -1;
-    state.pvp.generatedArchetypeId = generated.archetypeId;
+    state.pvp.kitId = generated.kitId;
+    state.pvp.preferredCombatStyle = generated.style;
     state.pvp.generatedPrimaryWeaponId = equipment.find((entry) => slotOf(entry) === slots.weapon)?.id ?? null;
     state.pvp.generatedPrimaryAmmoId = equipment.find((entry) => slotOf(entry) === slots.ammunition)?.id ?? null;
     state.pvp.generatedSpecWeaponId = inventory.find((entry) => SPEC_WEAPON_IDS.has(entry?.id ?? -1))?.id ?? null;
@@ -507,9 +433,8 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
   }
   S.log("bot_pvp_loadout_applied", {
     username: S.name(player),
-    loadoutId: generated.loadoutId,
+    kitId: generated.kitId,
     profileId: generated.profileId,
-    archetypeId: generated.archetypeId,
   });
   return true;
 }
@@ -517,5 +442,5 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
 module.exports = {
   applyGeneratedPvpLoadout,
   needsLoadoutRestore,
-  __testing: { applyCosmeticSwaps, buildGeneratedKit, matchesHotspotCombatBand, emptySlots },
+  __testing: { applyCosmeticSwaps, buildGeneratedKit, emptySlots },
 };

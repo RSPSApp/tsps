@@ -11,7 +11,6 @@
     {
       "id": "edge_low", "enabled": true, "x": 3073, "y": 3531, "radius": 5, "bots": 5,
       "pvp": {
-        "style": "pure",
         "smiteOnly": true,
         "combat": [55, 85],
         "profiles": ["novice", "standard", "veteran"],
@@ -21,7 +20,6 @@
     {
       "id": "edge_mid", "enabled": true, "x": 3090, "y": 3531, "radius": 5, "bots": 5,
       "pvp": {
-        "style": "mid",
         "smiteOnly": true,
         "combat": [88, 100],
         "profiles": ["standard", "veteran"],
@@ -31,7 +29,6 @@
     {
       "id": "edge_mains", "enabled": true, "x": 3108, "y": 3531, "radius": 5, "bots": 5,
       "pvp": {
-        "style": "main",
         "smiteOnly": true,
         "combat": [115, 126],
         "profiles": ["standard", "veteran", "elite"],
@@ -42,7 +39,7 @@
       "id": "varrock_ditch", "enabled": true, "x": 3243, "y": 3526, "bots": 10,
       "area": { "minX": 3228, "maxX": 3262, "minY": 3525, "maxY": 3542 },
       "pvp": {
-        "style": "f2p",
+        "f2p": true,
         "fightsPerHour": 120, "maxFights": 8
       }
     }

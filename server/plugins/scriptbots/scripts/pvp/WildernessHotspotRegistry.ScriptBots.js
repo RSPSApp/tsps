@@ -2,11 +2,8 @@
 
 const { server } = require("./Game.ScriptBots");
 const { readBotSites } = require("./Sites.ScriptBots");
-const { isLoadoutAvailable } = require("./PvpLoadoutRegistry.ScriptBots");
 const { listPvpProfiles } = require("./PvpProfileRegistry.ScriptBots");
 const { normalizeRegionDensity } = require("./RegionDensity.ScriptBots");
-const fs = require("fs");
-const path = require("path");
 
 function freezeArea(area) {
   if (!area || !Number.isFinite(area.minX) || !Number.isFinite(area.maxX) ||
@@ -35,15 +32,14 @@ function freezeHotspot(hotspot) {
       ? Math.max(1, Math.floor(hotspot.maxSimultaneousFights))
       : null,
     allowedProfiles: Object.freeze([...(hotspot.allowedProfiles ?? [])]),
-    allowedLoadouts: Object.freeze([...hotspot.allowedLoadouts]),
   });
 }
 
 /**
  * PvP bots are configured with the rest of the bot population, in bot-sites.json: the
  * "pvp" block holds pool size and active-region spread, and every site with a `pvp`
- * block is a hotspot. Its gear is the loadout groups `pvp.loadouts` lists from
- * pvp-bot-loadouts.json or, without that list, the groups tagged with its `style`.
+ * block is a hotspot. Its bots draw kits (PvpKits) in its combat band: free-to-play kits at a
+ * free-to-play hotspot (`pvp.f2p`), members kits elsewhere.
  */
 //
 // Read on first use, not when the module loads: the sites apply the world config, which the bot
@@ -71,32 +67,10 @@ function registry() {
 
 
 /** A bot-sites.json PvP site in the hotspot shape the PvP brain reads. */
-function siteToHotspot(site, loadouts) {
+function siteToHotspot(site) {
   const { pvp } = site;
   const z = site.z ?? 0;
   const radius = site.radius ?? 6;
-  let allowedLoadouts;
-  if (pvp.loadouts !== undefined) {
-    // An explicit list of loadout groups wins over the style's tags.
-    const known = new Set(loadouts.map((loadout) => loadout.id));
-    if (!Array.isArray(pvp.loadouts) || pvp.loadouts.length === 0) {
-      throw new Error(`[bot sites] ${site.id}: pvp.loadouts must list at least one loadout`);
-    }
-    const unknown = pvp.loadouts.filter((id) => !known.has(id));
-    if (unknown.length > 0) {
-      throw new Error(`[bot sites] ${site.id}: unknown loadout ${unknown.join(", ")}`);
-    }
-    allowedLoadouts = [...new Set(pvp.loadouts)];
-  } else {
-    // f2p gear only joins f2p sites; a free world filters to f2p gear on its own.
-    allowedLoadouts = loadouts
-      .filter((loadout) => loadout.tags?.includes(pvp.style))
-      .filter((loadout) => pvp.style === "f2p" || !loadout.tags.includes("f2p"))
-      .map((loadout) => loadout.id);
-    if (allowedLoadouts.length === 0) {
-      throw new Error(`[bot sites] ${site.id}: no loadout is tagged '${pvp.style}'`);
-    }
-  }
   return {
     id: site.id,
     enabled: site.enabled === true,
@@ -108,21 +82,19 @@ function siteToHotspot(site, loadouts) {
     fightsPerHour: pvp.fightsPerHour,
     maxSimultaneousFights: pvp.maxFights,
     smiteOnly: pvp.smiteOnly === true,
+    f2p: pvp.f2p === true,
     combatLevelRange: pvp.combat ? { min: pvp.combat[0], max: pvp.combat[1] } : undefined,
     allowedProfiles: pvp.profiles ?? listPvpProfiles().map((profile) => profile.id),
-    allowedLoadouts,
   };
 }
 
 function loadWildernessHotspots(sitesFile) {
-  const loadoutFile = path.join(__dirname, "data", "pvp-bot-loadouts.json");
-  const loadouts = JSON.parse(fs.readFileSync(loadoutFile, "utf8")).loadouts ?? [];
   const hotspots = {};
   for (const site of (sitesFile.sites ?? []).filter((entry) => entry.pvp)) {
     if (!site.id || hotspots[site.id]) {
       throw new Error("[bot sites] PvP site ids must be unique");
     }
-    hotspots[site.id] = freezeHotspot(siteToHotspot(site, loadouts));
+    hotspots[site.id] = freezeHotspot(siteToHotspot(site));
   }
   return Object.freeze(hotspots);
 }
@@ -144,10 +116,10 @@ function listWildernessHotspots() {
   return ids.map((hotspotId) => hotspots[hotspotId]);
 }
 
-// On a free-to-play world a hotspot also needs an f2p loadout and an anchor in free land.
+// On a free-to-play world only a free-to-play hotspot with its anchor in free land is usable.
 function isHotspotUsable(hotspot) {
   return hotspot.enabled === true &&
-    hotspot.allowedLoadouts.some(isLoadoutAvailable) &&
+    (server().membersWorld() || hotspot.f2p) &&
     !server().membersArea(hotspot.anchor.x, hotspot.anchor.y);
 }
 

@@ -1,6 +1,7 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.ScriptBots");
+const { isF2pKit } = require("./PvpKits.ScriptBots");
 const { server, tileDistance } = require("./Game.ScriptBots");
 
 const PROFILE_VENGEANCE_USE_CHANCE = Object.freeze({
@@ -54,7 +55,7 @@ class PvpVengeanceNode {
     if (!player || !state || !pvp || !target) {
       return { handled: false, status: "failure" };
     }
-    if (typeof pvp.loadoutId === "string" && pvp.loadoutId.startsWith("f2p_")) {
+    if (isF2pKit(pvp.kitId)) {
       return { handled: false, status: "running" };
     }
     const S = server();

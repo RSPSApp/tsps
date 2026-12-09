@@ -1,5 +1,5 @@
 {
- "_about": "Builds for the normal progressive bots (server custom, kofi, 2026-11-25), from Luka's living-world-builds.json. limit: skills capped at the PvP archetype's level (data/definitions/pvp-bot-loadouts.json, pk); caps: fixed caps (the skiller). peaceful: never fights. interests: planner weight on those skills. A bot that already has a build keeps it; ironmen, GIMs and Zezima have none.",
+ "_about": "Builds for the normal progressive bots (server custom, kofi, 2026-11-25), from Luka's living-world-builds.json. limit: skills capped at the PvP kit's level (scripts/pvp/data/pvp-kits.json, pk); caps: fixed caps (the skiller). peaceful: never fights. interests: planner weight on those skills. A bot that already has a build keeps it; ironmen, GIMs and Zezima have none.",
  "builds": {
   "main": {
    "label": "main",

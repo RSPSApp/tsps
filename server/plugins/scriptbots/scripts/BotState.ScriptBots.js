@@ -35,8 +35,7 @@ function createPvpBehaviorState() {
     endsAt: 0,
     nextActionAt: 0,
     profileId: "standard",
-    loadoutId: "edge_main_melee",
-    generatedArchetypeId: null,
+    kitId: null,
     generatedPrimaryWeaponId: null,
     generatedPrimaryAmmoId: null,
     generatedSpecWeaponId: null,
@@ -121,7 +120,6 @@ function clearPvpBehaviorState(state) {
   state.pvp.targetPlayer = null;
   state.pvp.endsAt = 0;
   state.pvp.nextActionAt = 0;
-  state.pvp.generatedArchetypeId = null;
   state.pvp.generatedPrimaryWeaponId = null;
   state.pvp.generatedPrimaryAmmoId = null;
   state.pvp.generatedSpecWeaponId = null;

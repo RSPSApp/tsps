@@ -339,3 +339,27 @@ test("auto retaliate and run settings", () => {
     },
   });
 });
+
+test("a PvP kit's style and free-to-play are read from its gear, and a hotspot draws kits in its band", () => {
+  const { listKits, kitIsF2p, kitStyle, kitCombatLevel, getKit } = require("../plugins/scriptbots/scripts/pvp/PvpKits.ScriptBots");
+  const { buildPvpMetadata, getPvpProfile } = require("../plugins/scriptbots/scripts/pvp/PvpAssignment.ScriptBots");
+  const { getWildernessHotspot } = require("../plugins/scriptbots/scripts/pvp/WildernessHotspotRegistry.ScriptBots");
+  // The free-to-play kits are named so; reading it from the gear keeps members items out of them.
+  for (const kit of listKits()) assert.equal(kitIsF2p(kit), kit.id.startsWith("f2p_"), kit.id);
+  assert.equal(kitStyle(getKit("zerker_whip")), "melee");
+  assert.equal(kitStyle(getKit("karils_venge_ags")), "range");
+  assert.equal(kitStyle(getKit("ancients_hybrid")), "hybrid");
+  for (const id of ["edge_low", "edge_mid", "edge_mains", "varrock_ditch"]) {
+    const hotspot = getWildernessHotspot(id);
+    for (let i = 0; i < 40; i++) {
+      const metadata = buildPvpMetadata({ hotspotId: id });
+      const kit = getKit(metadata.kitId);
+      assert.equal(kitIsF2p(kit), hotspot.f2p, `${id}: ${kit.id}`);
+      assert.equal(metadata.preferredCombatStyle, kitStyle(kit));
+      const band = hotspot.combatLevelRange;
+      const level = kitCombatLevel(kit, getPvpProfile(metadata.profileId));
+      if (band) assert.ok(level >= band.min && level <= band.max, `${id}: ${kit.id} is level ${level}`);
+    }
+  }
+  assert.equal(buildPvpMetadata({ hotspotId: "edge_mid", style: "range" }).preferredCombatStyle, "range");
+});

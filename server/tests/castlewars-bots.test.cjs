@@ -240,9 +240,8 @@ test('attacker route variants spread over the whole pool, not just the stone cro
 test("the castle_wars script kits a bot by tier and role: inside the band, in its post's style, bare of hat and cape", () => {
   require('./helpers/sdk-core.cjs');
   const { scripts } = require('../plugins/scriptbots/scripts/MinigameScripts.plugin');
-  const { tierCombatLevel } = require('../plugins/scriptbots/scripts/pvp/PvpTierLoadouts.ScriptBots');
+  const { getKit, kitCombatLevel, kitStyle } = require('../plugins/scriptbots/scripts/pvp/PvpKits.ScriptBots');
   const { getPvpProfile } = require('../plugins/scriptbots/scripts/pvp/PvpAssignment.ScriptBots');
-  const { PVP_LOADOUT_DEFINITIONS } = require('../plugins/scriptbots/scripts/pvp/PvpLoadoutRegistry.ScriptBots');
   const script = scripts.find((entry) => entry.id === 'castle_wars');
   assert.equal(script.minigame, 'castle-wars');
   const bands = { novice: [3, 80], intermediate: [81, 100], veteran: [101, 126] };
@@ -250,25 +249,24 @@ test("the castle_wars script kits a bot by tier and role: inside the band, in it
   const kit = (params) => {
     const state = { pvp: {} };
     script.prepare({ state, params: { tier: 'any', maxed: false, index: 7, ...params } });
-    const entry = PVP_LOADOUT_DEFINITIONS.archetypes.find((archetype) => archetype.id === state.pvp.generatedArchetypeId);
+    const entry = getKit(state.pvp.kitId);
     assert.ok(entry, `${params.role} ${params.tier}: a kit`);
     assert.deepEqual(state.pvp.emptySlots, ['cape', 'head'], 'the team hood and cloak go on bare slots');
     assert.equal(state.pvp.loadoutPending, true);
-    const loadout = PVP_LOADOUT_DEFINITIONS.loadouts.find((candidate) => candidate.id === state.pvp.loadoutId);
-    return { state, entry, tags: loadout?.tags ?? [] };
+    return { state, entry, style: kitStyle(entry) };
   };
   for (const [tier, [min, max]] of Object.entries(bands)) {
     const { entry } = kit({ role: 'attacker', tier });
-    const level = tierCombatLevel(entry, getPvpProfile(profiles[tier]));
+    const level = kitCombatLevel(entry, getPvpProfile(profiles[tier]));
     assert.ok(level >= min && level <= max, `${tier} attacker sits at level ${level}`);
-    assert.ok(kit({ role: 'archer', tier }).tags.includes('range'), `${tier} archer keeps a ranged loadout`);
-    assert.ok(kit({ role: 'defender', tier }).tags.includes('magic'), `${tier} defender keeps a magic loadout`);
-    assert.ok(kit({ role: 'mage', tier }).tags.includes('magic'), `${tier} mage keeps a magic loadout`);
+    assert.equal(kit({ role: 'archer', tier }).style, 'range', `${tier} archer keeps a ranged kit`);
+    assert.equal(kit({ role: 'defender', tier }).style, 'hybrid', `${tier} defender keeps a magic kit`);
+    assert.equal(kit({ role: 'mage', tier }).style, 'hybrid', `${tier} mage keeps a magic kit`);
   }
   // Maxed practice is a veteran kit whatever tier it carries.
   for (const role of ['attacker', 'scorer', 'defender', 'archer']) {
     const { entry } = kit({ role, tier: 'novice', maxed: true });
-    assert.ok(tierCombatLevel(entry, getPvpProfile('veteran')) >= 101, `${role} chooses a veteran preset before maxed stat overrides`);
+    assert.ok(kitCombatLevel(entry, getPvpProfile('veteran')) >= 101, `${role} chooses a veteran preset before maxed stat overrides`);
   }
 });
 

@@ -7,52 +7,39 @@
 // switched on, a brew drunk) as the brain always has.
 //
 // Deploy it like any script (::bots, the panel, deploy_bots, set_bot_routine). A bot deployed on
-// it starts as a PvP bot: a profile, a loadout and a hotspot are drawn for it, and the parameters
+// it starts as a PvP bot: a profile, a kit and a hotspot are drawn for it, and the parameters
 // below pin any of them. On a bot that was not a PvP bot it fights with what it has, unless a
-// loadout is named.
+// kit is named.
 
 const { pvpTurn, pvpRuntime } = require("./pvp/PvpFight.ScriptBots");
 const PvpEffects = require("./pvp/PvpEffects.ScriptBots");
 const { listPvpProfiles } = require("./pvp/PvpProfileRegistry.ScriptBots");
-const { listPvpLoadouts } = require("./pvp/PvpLoadoutRegistry.ScriptBots");
+const { getKit, kitStyle, listKits } = require("./pvp/PvpKits.ScriptBots");
 const { listWildernessHotspots } = require("./pvp/WildernessHotspotRegistry.ScriptBots");
 const {
-  assignPvpMetadata, buildHotspotPvpMetadata, buildRoamingPvpMetadata, getPvpLoadout, getPvpProfile, getWildernessHotspot,
+  assignPvpMetadata, buildPvpMetadata, getWildernessHotspot,
 } = require("./pvp/PvpAssignment.ScriptBots");
 
 const ANY = "any";
 
-function chosen(params) {
-  return { profile: params.profile !== ANY, loadout: params.loadout !== ANY, hotspot: params.hotspot !== ANY };
-}
-
-/** The bot's PvP assignment with the parameters' pins applied over what it has (or a fresh draw). */
+/** The bot's PvP assignment with the parameters' pins applied over what it has (or a fresh draw); true when its kit changed. */
 function assign(state, params) {
   state.pvp.fightsPerHour = params.fightsPerHour ?? null; // null: the hotspot's
-  const pinned = chosen(params);
-  if (state.pvp.profileId && !pinned.profile && !pinned.loadout && !pinned.hotspot) return false;
-  const hotspotId = params.hotspot === "roaming" ? null : pinned.hotspot ? params.hotspot : state.pvp.hotspotId ?? null;
-  const metadata = hotspotId ? buildHotspotPvpMetadata({ hotspotId }) : buildRoamingPvpMetadata({ excludeF2p: true });
-  if (!pinned.hotspot && state.pvp.profileId) {
-    // Keep what the bot was given; only the pinned parts change.
-    Object.assign(metadata, {
-      profileId: state.pvp.profileId, loadoutId: state.pvp.loadoutId, hotspotId: state.pvp.hotspotId ?? null,
-      engagementStyle: state.pvp.engagementStyle ?? metadata.engagementStyle,
-    });
-  }
-  if (pinned.profile) {
-    const profile = getPvpProfile(params.profile);
-    Object.assign(metadata, {
-      profileId: profile.id, escapeThreshold: profile.retreatHpRatio,
-      riskTolerance: profile.riskTolerance, confidenceTier: profile.confidenceTier,
-    });
-  }
-  const loadoutChanged = pinned.loadout && metadata.loadoutId !== params.loadout;
-  if (pinned.loadout) metadata.loadoutId = params.loadout;
-  const tags = getPvpLoadout(metadata.loadoutId)?.tags ?? [];
-  metadata.preferredCombatStyle = tags.includes("hybrid") ? "hybrid" : tags.includes("range") ? "range" : "melee";
+  const pinned = (name) => params[name] != null && params[name] !== ANY;
+  if (state.pvp.kitId && !["profile", "kit", "style", "hotspot"].some(pinned)) return false;
+  const hotspotId = params.hotspot === "roaming" ? null : pinned("hotspot") ? params.hotspot : state.pvp.hotspotId ?? null;
+  // Keep what the bot was given; only the pinned parts change (another hotspot draws afresh).
+  const keep = state.pvp.kitId != null && hotspotId === (state.pvp.hotspotId ?? null);
+  const current = keep ? getKit(state.pvp.kitId) : null;
+  const metadata = buildPvpMetadata({
+    hotspotId,
+    profileId: pinned("profile") ? params.profile : keep ? state.pvp.profileId ?? null : null,
+    kitId: pinned("kit") ? params.kit : current && (!pinned("style") || kitStyle(current) === params.style) ? current.id : null,
+    style: pinned("style") ? params.style : null,
+  });
+  const kitChanged = metadata.kitId !== state.pvp.kitId;
   assignPvpMetadata(state, { metadata });
-  return loadoutChanged;
+  return kitChanged;
 }
 
 const pvpFighter = {
@@ -61,7 +48,7 @@ const pvpFighter = {
   name: "PvP fighter",
   description:
     "Fights players in the Wilderness: seeks a target, then prays, eats, switches gear, specs, freezes and kites as its profile plays. " +
-    "Pin the profile (skill), loadout (gear and style) or hotspot; 'any' keeps the bot's own or draws one.",
+    "Pin the profile (skill), kit (stats and gear), style or hotspot; 'any' keeps the bot's own or draws one.",
   pvpEngine: true,
   // A fight is progress though the bot stands still (frozen, trading blows that miss), as it was
   // for the pvpCombat action this script replaced.
@@ -70,18 +57,18 @@ const pvpFighter = {
   get params() {
     return {
     profile: { type: "choice", label: "Profile (skill)", choices: [ANY, ...listPvpProfiles().map((profile) => profile.id)], default: ANY },
-    loadout: { type: "choice", label: "Loadout", choices: [ANY, ...listPvpLoadouts().map((loadout) => loadout.id)], default: ANY },
+    kit: { type: "choice", label: "Kit", choices: [ANY, ...listKits().map((kit) => kit.id)], default: ANY },
+    style: { type: "choice", label: "Style", choices: [ANY, "melee", "range", "hybrid"], default: ANY },
     hotspot: { type: "choice", label: "Hotspot", choices: [ANY, "roaming", ...listWildernessHotspots().map((hotspot) => hotspot.id)], default: ANY },
     until: { type: "choice", label: "Until", choices: ["forever", "fight over"], default: "forever" },
     fightsPerHour: { type: "number", label: "Fights it starts per hour; empty for its hotspot's", min: 0, max: 3600, integer: false },
     };
   },
-  // At deploy, before its first turn: the bot's profile, loadout and hotspot (its roaming bounds),
+  // At deploy, before its first turn: the bot's profile, kit and hotspot (its roaming bounds),
   // and its kit, put on at its first turn (the PvP engine's loadout restore).
   prepare({ state, params }) {
     if (!state.pvp) return;
-    const fresh = !state.pvp.profileId;
-    if (assign(state, params) || fresh) state.pvp.loadoutPending = true;
+    if (assign(state, params)) state.pvp.loadoutPending = true;
     const area = getWildernessHotspot(state.pvp.hotspotId)?.area;
     if (area) {
       state.roaming = state.roaming ?? {};

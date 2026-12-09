@@ -448,7 +448,7 @@ goes through a custom event (rule 5): `sdk:collect-scripts`.
 | `setup` | no | The account a deployed bot starts with: an account setup (above), applied before the script starts and before a deployment's own setup; not an SDK action, since no player can do it |
 | One of `tasks`, `run`, `tick` | yes | The behaviour, in one of the three styles below |
 | `onStart`, `onStop` | no | Lifecycle hooks, given the script's context |
-| `pvpEngine` | no | Its bots spawn as PvP bots (a profile, loadout and hotspot drawn, the kit worn) |
+| `pvpEngine` | no | Its bots spawn as PvP bots (a profile, kit and hotspot drawn, the kit worn) |
 | `progress(server)` | no | For a script deployed as a routine: given the bot's `sdk.server`, true when the bot is getting somewhere without moving, gaining or losing anything (a fight, for `pvp_fighter`), so the routine's stall check leaves it running |
 | `on` | no | Event handlers: `death`, `chat`, `privateMessage`, `tradeRequest`, `attacked`, `levelUp` |
 
@@ -502,11 +502,22 @@ The PvP bots are a bot script, `pvp_fighter`
 | Parameter | Choices | |
 | --- | --- | --- |
 | `profile` | `any`, `novice`, `standard`, `veteran`, `elite` | how well it plays: timing, switches, specs, freezes |
-| `loadout` | `any` or a loadout id (`edge_main_melee`, `deep_wild_nh`, …) | its gear and style; a pinned loadout is worn at once |
+| `kit` | `any` or a kit id (`zerker_whip`, `elite_nh_ags`, …) | its stats and gear; a pinned kit is worn at once |
+| `style` | `any`, `melee`, `range`, `hybrid` | draws a kit of that style |
 | `hotspot` | `any`, `roaming` or a hotspot id | where it looks for fights |
 | `until` | `forever`, `fight over` | `fight over` ends once the fight does (the overlay) |
+| `fightsPerHour` | empty or a number | how often it starts a fight; empty for its hotspot's |
 
-`any` keeps what the bot was given when it spawned, or draws one as the PvP bots always have.
+`any` keeps what the bot was given when it spawned, or draws one.
+
+**Kits.** `scripts/pvp/data/pvp-kits.json` is one flat list of kits: an id, a weight, the stat
+line and the gear and supplies (fixed items, choices, pools, a magic package). Nothing else is
+said about a kit: its combat level, style (`hybrid` when it casts, `range` when its weapon fires
+or is thrown, else `melee`) and whether it is free-to-play (normal spellbook, free spells, only
+free items) are read from it (`PvpKits.ScriptBots.js`). A hotspot's bots draw by weight from the
+kits in its `combat` band, free-to-play ones at an `f2p` hotspot and members ones elsewhere;
+roamers draw from every members kit, minigames by their tier's band. A kit may limit itself to
+some profiles (`minimumProfileIds`).
 
 **How it plays.** The decision code is the PvP engine (`plugins/scriptbots/scripts/pvp/`): target
 selection, timing, specs, freeze and kite, prayer review, food, loadouts, the reactions to a kill

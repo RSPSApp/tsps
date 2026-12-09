@@ -1,6 +1,7 @@
 const PvpEffects = require("./PvpEffects.ScriptBots");
 const { getPvpProfile } = require("./PvpAssignment.ScriptBots");
 const { server, data } = require("./Game.ScriptBots");
+const { isF2pKit } = require("./PvpKits.ScriptBots");
 const { resolveBotNodeContext } = require("./NodeContext.ScriptBots");
 
 /**
@@ -75,7 +76,7 @@ class EatFoodActionNode {
     }
 
     const pvpProfile = this.resolvePvpProfile(state);
-    const isF2pPvp = state?.mode === "pvp" && state.pvp?.loadoutId?.startsWith("f2p_");
+    const isF2pPvp = state?.mode === "pvp" && isF2pKit(state.pvp?.kitId);
     const lowHpRatio = state?.mode === "pvp" ? this.getCachedPvpEatAtHpRatio(state) : this.lowHpRatio;
     const lowHpThreshold = computeEatThreshold(maxHp, lowHpRatio, isF2pPvp);
     // A one-tick bite was eaten last tick while still low, so the second half of a combo is due

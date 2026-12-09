@@ -1008,17 +1008,16 @@ test("a bot's turn is its clicks: the match answers its pest_control script and 
 test("the pest_control script kits its bot for its lander's level", () => {
   require("./helpers/sdk-core.cjs");
   const { scripts } = require("../plugins/scriptbots/scripts/MinigameScripts.plugin");
-  const { tierCombatLevel } = require("../plugins/scriptbots/scripts/pvp/PvpTierLoadouts.ScriptBots");
+  const { getKit, kitCombatLevel } = require("../plugins/scriptbots/scripts/pvp/PvpKits.ScriptBots");
   const { getPvpProfile } = require("../plugins/scriptbots/scripts/pvp/PvpAssignment.ScriptBots");
-  const { PVP_LOADOUT_DEFINITIONS } = require("../plugins/scriptbots/scripts/pvp/PvpLoadoutRegistry.ScriptBots");
   const script = scripts.find((entry) => entry.id === "pest_control");
   assert.equal(script.minigame, "pest-control");
   for (const boat of plugin._test.BOATS) {
     const state = { pvp: {} };
     script.prepare({ state, params: { lander: boat.key } });
-    const entry = PVP_LOADOUT_DEFINITIONS.archetypes.find((archetype) => archetype.id === state.pvp.generatedArchetypeId);
+    const entry = getKit(state.pvp.kitId);
     assert.ok(entry, boat.key);
-    assert.ok(tierCombatLevel(entry, getPvpProfile(state.pvp.profileId)) >= boat.level, `${boat.key}: boards its lander`);
+    assert.ok(kitCombatLevel(entry, getPvpProfile(state.pvp.profileId)) >= boat.level, `${boat.key}: boards its lander`);
     assert.deepEqual(state.pvp.emptySlots, ["cape"]);
   }
 });

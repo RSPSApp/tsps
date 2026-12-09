@@ -3,7 +3,7 @@
 const PvpEffects = require("./PvpEffects.ScriptBots");
 
 const { server, data, lazy } = require("./Game.ScriptBots");
-const { PVP_LOADOUT_DEFINITIONS } = require("./PvpLoadoutRegistry.ScriptBots");
+const { KIT_DEFINITIONS } = require("./PvpKits.ScriptBots");
 
 // Combat styles are sdk.data's names ("melee", "ranged", "magic"), weapon interfaces its
 // attack-style tab names ("SHORTBOW") and spells their spellbook names ("Ice Barrage").
@@ -75,7 +75,7 @@ function resolveConfiguredItemIds(keys, label) {
   });
 }
 
-const combatDefinitions = PVP_LOADOUT_DEFINITIONS.combat ?? {};
+const combatDefinitions = KIT_DEFINITIONS.combat ?? {};
 // Item ids from the game data on first use (Game.ScriptBots lazy), not when the module loads.
 const ARROW_IDS = lazy(() => new Set(resolveConfiguredItemIds(combatDefinitions.arrows, "combat.arrows")));
 const BOLT_IDS = lazy(() => new Set(resolveConfiguredItemIds(combatDefinitions.bolts, "combat.bolts")));

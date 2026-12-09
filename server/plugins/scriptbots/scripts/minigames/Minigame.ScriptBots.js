@@ -29,8 +29,9 @@
 const { pvpTurn, pvpRuntime } = require("../pvp/PvpFight.ScriptBots");
 const PvpEffects = require("../pvp/PvpEffects.ScriptBots");
 const { setModePvp, createPvpBehaviorState } = require("../BotState.ScriptBots");
-const { pickTierChoice, tierCombatLevel, TIER_BANDS, TIER_PROFILE_IDS, buildStyle } = require("../pvp/PvpTierLoadouts.ScriptBots");
-const { assignPvpMetadata, buildRoamingPvpMetadata, getPvpProfile } = require("../pvp/PvpAssignment.ScriptBots");
+const { pickTierKit, TIER_BANDS, TIER_PROFILE_IDS } = require("../pvp/PvpTierLoadouts.ScriptBots");
+const { getKit, kitCombatLevel } = require("../pvp/PvpKits.ScriptBots");
+const { assignPvpMetadata, buildPvpMetadata, getPvpProfile } = require("../pvp/PvpAssignment.ScriptBots");
 
 const DEFAULT_HOLD_MS = 2 * 60 * 1000;
 const WALK_RETRY_MS = 600;
@@ -148,56 +149,38 @@ function perform(ctx, order, nowMs) {
 
 /**
  * A PvP kit of a tier for a minigame bot (Bounty Hunter's crater, Castle Wars' and Soul Wars'
- * teams): its profile, loadout and archetype go into its PvP state and the engine puts the kit on
- * at its first turn (and again after a death, on a `gear` order). `band` narrows the tier's levels;
- * `build` keeps a style (melee, range, hybrid), with the band's usual pick when it has none of it.
- * Returns the choice (`{ loadoutId, archetypeId, entry }`, `style`) or null.
+ * teams): its profile and kit go into its PvP state and the engine puts the kit on at its first
+ * turn (and again after a death, on a `gear` order). `band` narrows the tier's levels. `style`
+ * (melee, range, hybrid) keeps a style, at the nearest levels when the band has none of it;
+ * `build` prefers a style but keeps the band. Returns the kit or null.
  */
 function assignTierKit(state, { tier, band = null, build = null, style = null, profileId = null, index = 0, excludeF2p = false, emptySlots = ["cape"] }) {
   if (!state?.pvp || !TIER_PROFILE_IDS[tier]) return null;
   const profile = profileId ?? TIER_PROFILE_IDS[tier];
   const levels = band ?? TIER_BANDS[tier];
-  let choice = pickTierChoice(tier, { index, build, style, band: levels, profileId: profile, excludeF2p });
-  const level = choice && tierCombatLevel(choice.entry, getPvpProfile(profile));
+  let kit = pickTierKit(tier, { index, style: build ?? style, band: levels, profileId: profile, excludeF2p });
+  const level = kit && kitCombatLevel(kit, getPvpProfile(profile));
   if (build && !(level >= levels.min && level <= levels.max)) {
-    choice = pickTierChoice(tier, { index, style, band: levels, profileId: profile, excludeF2p });
+    kit = pickTierKit(tier, { index, style, band: levels, profileId: profile, excludeF2p });
   }
-  if (!choice) return null;
-  const metadata = {
-    ...buildRoamingPvpMetadata({ config: { pvp: {
-      profileWeights: [{ value: profile, weight: 1 }],
-      loadoutWeights: [{ value: choice.loadoutId, weight: 1 }],
-    } }, excludeF2p }),
-    combatLevelRange: levels,
-    generatedArchetypeId: choice.archetypeId,
-  };
+  if (!kit) return null;
+  return assignForcedKit(state, { kitId: kit.id, profileId: profile, band: levels, emptySlots });
+}
+
+/**
+ * A PvP kit chosen by the game (Castle Wars' archers and mages keep their post's style): like
+ * assignTierKit, with the kit named. `tier` names the profile and the level band when it has one.
+ */
+function assignForcedKit(state, { kitId, tier = null, profileId = null, band = null, emptySlots = ["cape"] }) {
+  if (!state?.pvp) return null;
+  const metadata = buildPvpMetadata({
+    kitId, profileId: profileId ?? (tier ? TIER_PROFILE_IDS[tier] ?? null : null), band: band ?? (tier ? TIER_BANDS[tier] : null),
+  });
   assignPvpMetadata(state, { metadata });
   state.pvp.loadoutPending = true;
   // A minigame's bot wears no cape (and no hat where the game hands out its own): its team shows.
   state.pvp.emptySlots = [...emptySlots];
-  return { ...choice, style: buildStyle(choice.entry) };
-}
-
-/**
- * A PvP kit pinned to one loadout and archetype (Castle Wars' archers and mages keep their post's
- * style): like assignTierKit, with the choice made by the game. `tier` names the profile and the
- * level band when it has one.
- */
-function assignForcedKit(state, { loadoutId, archetypeId, tier = null, excludeF2p = false, emptySlots = ["cape"] }) {
-  if (!state?.pvp) return null;
-  const profile = tier ? TIER_PROFILE_IDS[tier] ?? null : null;
-  const metadata = {
-    ...buildRoamingPvpMetadata({ config: { pvp: {
-      loadoutWeights: [{ value: loadoutId, weight: 1 }],
-      profileWeights: profile ? [{ value: profile, weight: 1 }] : undefined,
-    } }, excludeF2p }),
-    ...(tier ? { combatLevelRange: TIER_BANDS[tier] } : {}),
-    generatedArchetypeId: archetypeId,
-  };
-  assignPvpMetadata(state, { metadata });
-  state.pvp.loadoutPending = true;
-  state.pvp.emptySlots = [...emptySlots];
-  return { loadoutId, archetypeId };
+  return getKit(kitId);
 }
 
 /**

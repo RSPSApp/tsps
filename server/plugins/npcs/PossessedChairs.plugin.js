@@ -18,7 +18,6 @@ const LOSE_RANGE = 12;
 /** The manor ground floor around the chairs; the area only wakes their process. */
 const MANOR_CHAIRS = Object.freeze({ minX: 3085, maxX: 3132, minY: 3342, maxY: 3376, z: 0 });
 
-let api;
 let core;
 let chairId = null;
 /** Follow timers by chair, so a second sighting does not add another. */
@@ -97,7 +96,6 @@ module.exports = {
   description: "Draynor Manor's possessed chairs follow a player who walks into their line of sight.",
   _test: { canSee, playerInSight, follow, stopFollowing, processChair, SIGHT_RANGE, LOSE_RANGE },
   register(pluginApi) {
-    api = pluginApi;
     core = pluginApi.core;
     chairId = core.CacheDefinitions.getNpcId(CHAIR_GAMEVAL);
     if (chairId == null) return;

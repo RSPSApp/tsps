@@ -23,6 +23,7 @@ function world({ hp = 10, max = 10, inv = [], npcs = [], skills = {}, combat = f
     findGroundItem: () => null,
     server: {
       self: () => 'me', location: () => ({ x: 3200, y: 3200, z: 0 }), canWear: () => true,
+      npcClusterKeys: () => ['cow', 'goblin'],
       npcClusters: (kind, keys) => { calls.push(['clusters', kind, keys]); return [{ key: 'c', x: 3250, y: 3210, z: 0, count: 4 }]; },
     },
   };

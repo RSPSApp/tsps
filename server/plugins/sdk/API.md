@@ -474,6 +474,8 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `approachBlockedObject(handle, object, options = {})` | Bot-only: a staged walk toward a near object behind a fence or gate; false when it can be clicked. |
 | `npcsNear(handle, radius)` | NPCs within `radius` of the bot, in its instance (any region, not only those near players): handles. |
 | `npcClusters(kind, keys, from)` | The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name). `{ key, x, y, z, count, distance }` each, nearest first. |
+| `npcClusterKeys(kind)` | The keys a cluster kind groups by (lower case): the names to ask `npcClusters` about, e.g. every attackable monster's name. |
+| `slayerTaskMonsters(taskName)` | The names of the monsters that count for a Slayer task ("birds": chicken, duck...), as the game lists their spawns. |
 | `skillActive(handle, skill = null)` | Whether a skilling session is running: "woodcutting", "mining", "fishing", "cooking", "firemaking", "smelting"; no skill: any of them. |
 | `fishingOption(npc, tool)` | The click option (1-based) that fishes a spot with this tool (a Fishing TOOLS name), or 0. |
 | `fishingTool(tool)` | Whether a fishing tool name is one the fishing skill knows. |

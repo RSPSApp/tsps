@@ -72,10 +72,17 @@ async function askForTask({ sdk, bot, log }, master) {
   return null;
 }
 
+/** The names to attack for a task: the game's own list for it (birds: chicken, duck...), else the task's name. */
+function targetsOf(sdk, task) {
+  const listed = sdk.server.slayerTaskMonsters?.(task.name) ?? [];
+  return listed.length ? listed : monsterNames(task.name);
+}
+
 async function walkToMonster({ sdk, bot, log }, task) {
   const S = sdk.server;
   const at = S.location(S.self());
-  const spots = S.npcClusters("attackableNames", monsterNames(task.name), at);
+  let spots = S.npcClusters("slayerTask", [task.name.toLowerCase()], at);
+  if (!spots.length) spots = S.npcClusters("attackableNames", monsterNames(task.name), at);
   if (!spots.length) {
     log(`No spawns of ${task.name} found`);
     return false;
@@ -106,8 +113,9 @@ async function run(ctx) {
       tasks += 1;
       continue;
     }
+    log(`Hunting ${targetsOf(sdk, task).join(", ")}`);
     await ctx.runScript("train_combat", {
-      style: params.style, target: `^${escapeRegex(monsterNames(task.name).sort((a, b) => a.length - b.length)[0])}`,
+      style: params.style, target: `^(${targetsOf(sdk, task).map(escapeRegex).join("|")})$`,
       until: DONE, radius: 30, food: params.food, loot: params.loot,
     });
     state.task = null;

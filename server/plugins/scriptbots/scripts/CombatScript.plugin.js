@@ -126,7 +126,15 @@ async function moveToCluster(ctx, band, skill) {
   for (let level = band.min; level <= band.max; level += 1) levels.push(String(level));
   state.avoid ??= new Map();
   const now = sdk.tick();
-  const spots = S.npcClusters("combatLevels", levels, me).filter((cluster) => (state.avoid.get(cluster.key) ?? 0) < now);
+  // A named target is looked up by name (every attackable monster whose name fits), else by level.
+  let spots;
+  if (params.target) {
+    const hunted = new RegExp(params.target, "i");
+    spots = S.npcClusters("attackableNames", S.npcClusterKeys("attackableNames").filter((name) => hunted.test(name)), me);
+  } else {
+    spots = S.npcClusters("combatLevels", levels, me);
+  }
+  spots = spots.filter((cluster) => (state.avoid.get(cluster.key) ?? 0) < now);
   if (!spots.length) return false;
   // The nearest few: trainers at one place crowd it, so pick among them.
   const spot = spots[Math.floor(Math.random() * Math.min(spots.length, CLUSTER_SPREAD))];

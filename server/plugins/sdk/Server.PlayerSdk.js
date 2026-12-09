@@ -176,6 +176,18 @@ const NPC_CLUSTER_KINDS = {
     const name = String(definition?.getName?.() ?? "").toLowerCase();
     return definition?.isAttackable?.() === true && name && !UNFIGHTABLE.has(name) ? name : null;
   },
+  // The monsters a Slayer task counts, keyed by the task's name ("birds", "crawling hands").
+  slayerTask: (definition) => {
+    if (definition?.isAttackable?.() !== true) return null;
+    const Slayer = require("../skills/slayer/Data.Slayer");
+    const name = String(definition.getName?.() ?? "");
+    const names = [];
+    for (const id of Slayer.npcTaskIdsFor(definition.getId(), name)) {
+      const task = Slayer.get().taskById.get(id);
+      if (task?.name) names.push(task.name.toLowerCase());
+    }
+    return names.length ? names : null;
+  },
   combatLevels: (definition) => {
     const level = definition?.getCombatLevel?.() ?? 0;
     return definition?.isAttackable?.() === true && level > 0 && !UNFIGHTABLE.has(String(definition.getName?.()).toLowerCase()) ? String(level) : null;
@@ -1125,6 +1137,27 @@ class BotServer {
     const keyOf = NPC_CLUSTER_KINDS[kind];
     if (!keyOf) throw new Error(`No NPC cluster kind '${kind}'`);
     return clusters.nearestClusters(clusters.npcClustersFor(botWorld(), kind, keyOf), keys, from);
+  }
+
+  /** The keys a cluster kind groups by (lower case): the names to ask `npcClusters` about, e.g. every attackable monster's name. */
+  npcClusterKeys(kind) {
+    const clusters = require("./NpcClusters.PlayerSdk");
+    const keyOf = NPC_CLUSTER_KINDS[kind];
+    if (!keyOf) throw new Error(`No NPC cluster kind '${kind}'`);
+    return [...clusters.npcClustersFor(botWorld(), kind, keyOf).keys()];
+  }
+
+  /** The names of the monsters that count for a Slayer task ("birds": chicken, duck...), as the game lists their spawns. */
+  slayerTaskMonsters(taskName) {
+    const { NpcSpawnDefinition, NpcDefinition } = this.core;
+    const want = String(taskName).toLowerCase();
+    const names = new Set();
+    for (const spawn of NpcSpawnDefinition?.all() ?? []) {
+      const definition = NpcDefinition.forId(spawn.getId());
+      const keys = NPC_CLUSTER_KINDS.slayerTask(definition);
+      if (keys?.includes(want)) names.add(String(definition.getName()).toLowerCase());
+    }
+    return [...names];
   }
 
   /** Whether a skilling session is running: "woodcutting", "mining", "fishing", "cooking", "firemaking", "smelting"; no skill: any of them. */

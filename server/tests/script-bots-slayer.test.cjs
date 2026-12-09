@@ -38,7 +38,7 @@ test('it asks the master, walks to the monsters and trains until the task is don
     getPlayer: () => ({ combatLevel: 45 }), getSkill: () => ({ baseLevel: 30 }),
     getDialog: () => (said ? { text: said, options: [] } : null), getChat: () => [],
     sendContinueDialog() {}, sendClickDialog() {},
-    server: { self: () => 'me', location: () => ({ x: 1, y: 1, z: 0 }), npcClusters: (kind, names) => { calls.push(['clusters', kind, names]); return [{ x: 3250, y: 3260, z: 0 }]; } },
+    server: { slayerTaskMonsters: () => [], self: () => 'me', location: () => ({ x: 1, y: 1, z: 0 }), npcClusters: (kind, names) => { calls.push(['clusters', kind, names]); return [{ x: 3250, y: 3260, z: 0 }]; } },
   };
   const bot = {
     async walkTo(x, y) { calls.push(['walk', x, y]); return { success: true }; },
@@ -49,6 +49,6 @@ test('it asks the master, walks to the monsters and trains until the task is don
     runScript: async (id, p) => { calls.push(['run', id, p.target, p.until]); } };
   assert.equal(await script.run(ctx), 'stop');
   assert.deepEqual(calls.filter((call) => call[0] === 'talk').map((call) => call[1]), ['/Vannaka/i', '/Vannaka/i']);
-  assert.deepEqual(calls.filter((call) => call[0] === 'run').map((call) => call.slice(1)), [['train_combat', '^cow', 'completed your task'], ['train_combat', '^goblin', 'completed your task']]);
-  assert.ok(calls.some((call) => call[0] === 'clusters' && call[1] === 'attackableNames' && call[2].includes('cow')));
+  assert.deepEqual(calls.filter((call) => call[0] === 'run').map((call) => call.slice(1)), [['train_combat', '^(cows|cow)$', 'completed your task'], ['train_combat', '^(goblins|goblin)$', 'completed your task']]);
+  assert.ok(calls.some((call) => call[0] === 'clusters' && call[1] === 'slayerTask' && call[2].includes('cows')));
 });

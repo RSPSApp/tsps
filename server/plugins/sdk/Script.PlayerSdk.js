@@ -237,7 +237,7 @@ function resetScripts(scripts = null) {
   registry = scripts ? new Map(scripts.map((script) => [script.id, script])) : null;
 }
 
-// "woodcutting tree=oak until=inventory full; bank; woodcutting tree=willow" -> steps.
+// "gather target=Oak_tree; bank_items; walk_to tile=3164_3487_0" -> steps.
 function parseSteps(text) {
   return String(text).split(/[;\n]/).map((part) => part.trim()).filter(Boolean).map((part) => {
     const [id, ...rest] = part.split(/\s+/);
@@ -255,7 +255,7 @@ function parseSteps(text) {
 const combo = defineBotScript({
   id: "combo",
   name: "Combine scripts",
-  description: "Runs other scripts one after another, e.g. \"woodcutting tree=oak; bank_items; walk_to tile=3164_3487_0\". Each step runs until it returns.",
+  description: "Runs other scripts one after another, e.g. \"gather target=Oak_tree; bank_items; walk_to tile=3164_3487_0\" (underscores are spaces). Each step runs until it returns.",
   params: {
     steps: { type: "string", label: "Steps (script name=value; ...)", default: "" },
     loop: { type: "boolean", label: "Repeat the steps", default: true },

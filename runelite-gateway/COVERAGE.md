@@ -29,7 +29,7 @@ sessions, so the browser wire format doesn't change.
 | 52 / 53 BANK_SNAPSHOT / SLOT | UPDATE_INV_FULL / PARTIAL (95) | mapped | 5 | tab/placeholder bits dropped (tabs are varbits; placeholders are their own obj ids) |
 | 54 / 55 GROUND_ITEMS / DELTA | OBJ_ADD / DEL / COUNT _SPECIFIC | mapped | 5 | stack-id state, scene-filtered and re-sent after each rebuild; tick timers become ticks until public/despawn |
 | 70 / 71 SKILLS_SNAPSHOT / DELTA | UPDATE_STAT_V2 per skill | mapped | 4 | the combat level goes to varbit 13027, which the browser sets itself |
-| 81 RUN_ENERGY | UPDATE_RUNENERGY, UPDATE_RUNWEIGHT, varp 173 | mapped | 4–5 | energy in 1% steps; weight is worked out from cache obj weights over inventory and worn items, since tsps never sends it |
+| 81 RUN_ENERGY | UPDATE_RUNENERGY, UPDATE_RUNWEIGHT, varp 173 | mapped | 4–5 | energy in 1% steps; weight in kg is tsps's own total (negative with worn graceful), sent when it changes |
 | 83 SPOT_ANIM | MAP_ANIM_SPECIFIC | mapped | 7 | tile spot anims (actor ones are in the sync blocks) |
 | 84 PROJECTILES | PROJANIM_SPECIFIC_V4 | mapped | 8 | heights pass through (tsps already ×4); actors locked as rsprot expects (player -(i+1), NPC i+1) |
 | 87 DESTINATION | SET_MAP_FLAG_V2 | mapped | 2 | 0,0 clears the flag |

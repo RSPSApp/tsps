@@ -3,6 +3,7 @@ import { ChatType } from "../../../../net/protocol/ClientProtocol";
 import { ChatTextLayout } from "../ChatTextLayout";
 
 export abstract class Dialogue {
+    private static readonly redisplaying = new WeakSet<Player>();
     /** The longest chat copy of a box's text; live cuts the rest off. */
     private static readonly BOX_CHAT_LINE_LIMIT = 200;
     /**
@@ -25,13 +26,14 @@ export abstract class Dialogue {
      * (a blank box over a fade) writes nothing.
      */
     static sendBoxChatLine(player: Player, text: string): void {
-        if (!text) return;
+        if (!text || Dialogue.redisplaying.has(player)) return;
         const line = String(text).replace(/<br>/g, " ").slice(0, Dialogue.BOX_CHAT_LINE_LIMIT);
         player.getPacketSender().sendTypedMessage(ChatType.MESBOX, line);
     }
 
     /** Live dialogue history: the displayed speaker and text share the 200-character limit. */
     static sendDialogueChatLine(player: Player, name: string, text: string): void {
+        if (Dialogue.redisplaying.has(player)) return;
         // rsprox 242/900150: the long Lumbridge Guide page ends at 200 including "Name|".
         const line = `${name}|${text.replace(/<br>/g, " ")}`.slice(0, Dialogue.BOX_CHAT_LINE_LIMIT);
         player.getPacketSender().sendTypedMessage(ChatType.DIALOGUE, line);
@@ -59,6 +61,14 @@ export abstract class Dialogue {
     }
 
     abstract send(player: Player);
+
+    /** Rebuild visible widgets after a root replacement, without repeating their chat history. */
+    public redisplay(player: Player): void {
+        const alreadyRedisplaying = Dialogue.redisplaying.has(player);
+        Dialogue.redisplaying.add(player);
+        try { this.send(player); }
+        finally { if (!alreadyRedisplaying) Dialogue.redisplaying.delete(player); }
+    }
 
     getIndex(): number {
         return this.index;

@@ -126,6 +126,14 @@ export class MovementQueue {
      */
     private stepBlocked = false;
     private stepBlockedByEntity = false;
+    /** Ticks in a row a follower's step was refused by who stands ahead (MovementQueue.FOLLOW_HELD_TICKS). */
+    private followHeldTicks = 0;
+    /**
+     * Ours: how long a follower pet stands held behind an NPC or player before it is reported as
+     * blocked (`movement:follow-blocked`), which Pets answers by bringing it beside its owner
+     * (Wiki Pet: a stuck pet teleports close to the player). No recording times it.
+     */
+    private static readonly FOLLOW_HELD_TICKS = 5;
     private lastSentDestX = Number.MIN_SAFE_INTEGER;
     private lastSentDestY = Number.MIN_SAFE_INTEGER;
     /** Ctrl-click run choice for the current path only; null follows the run setting. */
@@ -657,6 +665,7 @@ export class MovementQueue {
             if (!checkpoint) {
                 break;
             }
+            if (this.character.isNpc()) World.raiseNpcFlags(this.character as NPC);
             const next = ServerPerf.measurePhase(
                 "movement.process.step_check",
                 () => this.validatedStep(current, checkpoint.position)
@@ -665,8 +674,10 @@ export class MovementQueue {
                 MovementQueue.log(`[movement.process] ${ownerLabel} blocked toward ${checkpoint.position.toString()} (checkpoint retained)`);
                 this.stepBlocked = true;
                 this.stepBlockedByEntity = this.blockedByDynamicOccupancy;
+                this.reportHeldFollower();
                 break;
             }
+            this.followHeldTicks = 0;
 
             // An area may veto the resolved NPC step, including an explicitly
             // clipping-ignoring walk. It never permits a candidate that failed
@@ -794,20 +805,22 @@ export class MovementQueue {
      * (NPC.BLOCKS_PLAYERS_FLAG: the Agility Pyramid's blocks) blocks players; they keep
      * their path and step on once it moves.
      *
-     * Upstream splits the two opt-outs (walk-through-NPCs and walk-through-players
-     * are separate NPC properties). Pets are this server's only walk-through NPC
-     * and need both, so one flag covers it; split canWalkThroughNPCs() if an NPC
-     * ever needs to pass NPCs but not players.
+     * An NPC outside entity collision passes other NPCs and players (NPC.canWalkThroughNPCs,
+     * NPC.canWalkThroughPlayers); a follower pet holds no flag but passes neither
+     * (docs/entity-collision.md).
      */
     private isDynamicallyOccupied(next: Location, source: Location | null = null): boolean {
         const size = this.character.getSize();
         const privateArea = this.character.getPrivateArea();
-        if (this.character.isNpc() && !(this.character as NPC).canWalkThroughNPCs()) {
+        if (this.character.isNpc()) {
+            const npc = this.character as NPC;
             // Only the tiles the step enters: a large NPC's next footprint overlaps its current one,
             // and whatever stands under that overlap doesn't stop it (World.coversTile, issue 6116).
-            if (World.isNpcOccupyingTile(next, this.character as NPC, size, privateArea, true, source)) {
+            // An NPC outside entity collision reads neither the NPC flag nor the full one.
+            if (!npc.canWalkThroughNPCs() && World.isNpcOccupyingTile(next, npc, size, privateArea, true, source)) {
                 return true;
             }
+            if (npc.canWalkThroughPlayers()) return false;
             const ignored = this.ignoredOccupant?.isPlayer() ? this.ignoredOccupant.getAsPlayer() : null;
             if (World.isPlayerOccupyingTile(next, ignored, size, privateArea, true, source)) {
                 return true;
@@ -1141,6 +1154,22 @@ export class MovementQueue {
         // An alternative route can succeed with zero checkpoints while the
         // follower is still separated. It will never reach emitPathBlocked.
         if (checkpoints === 0 && followerDistance > 1) this.notifyFollowBlocked(following, "empty-route");
+    }
+
+    /** A follower pet held by who stands ahead of it for FOLLOW_HELD_TICKS is reported as blocked. */
+    private reportHeldFollower(): void {
+        const following = this.character.getFollowing?.();
+        const pet = following != null && this.character.isNpc()
+            && this.character.getAsNpc().isPet() && this.character.getAsNpc().getOwner() === following;
+        if (!pet || !this.stepBlockedByEntity) {
+            this.followHeldTicks = 0;
+            return;
+        }
+        if (++this.followHeldTicks < MovementQueue.FOLLOW_HELD_TICKS) return;
+        this.followHeldTicks = 0;
+        if (this.character.getLocation().getDistance(following.getLocation()) > 1) {
+            this.notifyFollowBlocked(following, "held-by-entity");
+        }
     }
 
     private notifyFollowBlocked(following: Mobile, reason: string): void {
@@ -1665,7 +1694,7 @@ export class MovementQueue {
                 ? PathFinder.reachedEntity(this.player, entity)
                 : targetValid() &&
                   this.player.getLocation().isWithinDistance(entity.getLocation(), range) &&
-                  (ignoreProjectileClip || RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation()))
+                  (ignoreProjectileClip || RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation(), entity))
         );
         if (reached()) {
             this.player.setMobileInteraction(entity);
@@ -2124,7 +2153,7 @@ export class MovementQueue {
         // has been walked, on the arrival tick like a normal reach.
         return entity.isNpc() && this.points.length === 0 &&
             this.isWithinEntityInteractionDistance(entity.getLocation()) &&
-            RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation());
+            RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation(), entity);
     }
 
     canMove(): boolean {

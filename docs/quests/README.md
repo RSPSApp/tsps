@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 24 · ⚠️ passed with issues: 35 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 67 · untested: 58
+201 quests · ✅ passed: 24 · ⚠️ passed with issues: 37 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 67 · untested: 57
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -94,6 +94,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [In Search of the Myreque](in-search-of-the-myreque/README.md) | 🔁 needs recheck | 2026-11-20 | agent | claude-opus-5-5 | 1 |
 | [Jungle Potion](jungle-potion/README.md) | ✅ passed |  | agent |  |  |
 | [King's Ransom](kings-ransom/README.md) | untested |  |  |  | 1 |
+| [Lair of Tarn Razorlor](lair-of-tarn-razorlor/README.md) | ⚠️ passed with issues | 2026-12-07 | agent | claude-opus-5-5 | 2 |
 | Land of the Goblins | untested |  |  |  |  |
 | [Learning the Ropes](learning-the-ropes/README.md) | ⚠️ passed with issues |  | agent |  |  |
 | Legends' Quest | untested |  |  |  |  |
@@ -129,7 +130,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Ratcatchers](ratcatchers/README.md) | untested |  |  |  |  |
 | [Recipe for Disaster](recipe-for-disaster/README.md) | 🔄 in progress |  | agent |  | 1 |
 | [Recruitment Drive](recruitment-drive/README.md) | 🔁 needs recheck | 2026-11-12 | agent | claude-opus-5-5 | 4 |
-| Regicide | untested |  |  |  |  |
+| [Regicide](regicide/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 1 |
 | [Romeo & Juliet](romeo-and-juliet/README.md) | 🔄 in progress | 2026-12-06 | agent | claude-opus-5-5 | 2 |
 | [Roving Elves](roving-elves/README.md) | untested |  |  |  |  |
 | [Royal Trouble](royal-trouble/README.md) | 🔁 needs recheck | 2026-11-05 | agent | DeepSeek V4.1 Flash |  |

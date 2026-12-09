@@ -100,6 +100,17 @@ which logs everyone out.
 - camera target tracking and glides, which have no revision-241 or -242 form
 - two players on one boat
 
+### Boat scene re-entry
+
+A boat that rsprot temporarily removes from a client's visible worlds can remain known to tsps.
+When it re-enters view, the gateway rebuilds its deck and replays the current object overrides,
+including facility changes and removals. Animations and other temporary effects are not replayed.
+A tsps removal or replacement clears that boat's retained state.
+
+This repairs the deck-object replay path related to [#5202](https://github.com/RSPSApp/tsps/issues/5202).
+The original report of a fast boat losing its fittings on a RuneLite chunk load remains open;
+this change does not establish its renderer or map-loading trigger.
+
 ### Reporting a problem
 
 What helped most in fixing the gateway, roughly in order:

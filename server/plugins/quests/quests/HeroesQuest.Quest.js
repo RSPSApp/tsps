@@ -105,6 +105,7 @@ module.exports = function registerHeroesQuest(api) {
   const FISHING_ROD = ItemIdentifiers.FISHING_ROD;
   const OILY_ROD = ItemIdentifiers.OILY_FISHING_ROD;
   const KEYRING = ItemIdentifiers.GRIPS_KEYRING;
+  const MISC_KEY = ItemIdentifiers.MISCELLANEOUS_KEY;
   const CANDLESTICK = ItemIdentifiers.PETES_CANDLESTICK;
   const ID_PAPERS = ItemIdentifiers.ID_PAPERS;
 
@@ -113,6 +114,8 @@ module.exports = function registerHeroesQuest(api) {
   const COMPLETE_ACTION_ID = "AVQOM4";
   /** Gerrant's "Here is the slime" receive action. */
   const SLIME_ACTION_ID = "PTUCAO";
+  const INITIAL_MISC_KEY_ACTION_ID = "uVczDc";
+  const REPEAT_MISC_KEY_ACTION_ID = "pGJq5N";
 
   let quest;
   /** The Heroes' Guild door's two leaves, on the guild's east wall (x 2902: Helemos is inside at 2894, Achietties outside at 2903). */
@@ -286,7 +289,7 @@ module.exports = function registerHeroesQuest(api) {
     if (npcId === ALFONSE_NPC_ID) {
       return stage === STAGE_PHOENIX_STRAVEN
         ? "master-thieves-armband-phoenix-gang-talking-to-alfonse"
-        : "master-thieves-armband-phoenix-gang-trying-to-go-into-the-kitchen-early";
+        : { page: "Alfonse the waiter", variant: "standard-dialogue" };
     }
     if (npcId === CHARLIE_NPC_ID) {
       return stage === STAGE_PHOENIX_ALFONSE
@@ -317,7 +320,9 @@ module.exports = function registerHeroesQuest(api) {
     if (npcId === GRIP_NPC_ID) {
       if (stage === STAGE_BLACK_MANSION) return "master-thieves-armband-black-arm-gang-reporting-in";
       if (stage >= STAGE_BLACK_GRIP && stage < STAGE_COMPLETE) {
-        return "master-thieves-armband-black-arm-gang-when-searching-through-his-drinks-cabinet";
+        // Papers were already accepted. Talk-to returns to his duties; cabinet reactions
+        // belong to an explicit cabinet interaction, not every later conversation.
+        return { page: "Grip", variant: "standard-dialogue" };
       }
       return null;
     }
@@ -471,6 +476,32 @@ module.exports = function registerHeroesQuest(api) {
     }
   }
 
+  /** Both canonical key handovers: the first reporting-in menu and Grip's repeat duty menu. */
+  function receiveGripKey(event) {
+    const { player, npc, npcId, playing, stepId } = event;
+    if (npcId !== GRIP_NPC_ID || !(
+      (playing?.page === PAGE && playing.variant === "master-thieves-armband-black-arm-gang-reporting-in" && stepId === INITIAL_MISC_KEY_ACTION_ID) ||
+      (playing?.page === "Grip" && playing.variant === "standard-dialogue" && stepId === REPEAT_MISC_KEY_ACTION_ID)
+    )) return;
+    event.handled = true;
+    if (!player?.isRegistered() || player.isDyingReturn() || player.getHitpoints() <= 0 || !npc?.isRegistered()
+        || npc.isDyingFunction() || npc.getHitpoints() <= 0
+        || npc.getPrivateArea() !== player.getPrivateArea() || npc.getLocation().getZ() !== player.getLocation().getZ()
+        || npc.getLocation().getDistance(player.getLocation()) > 2
+        || gangOf(player) !== GANG_BLACK_ARM || quest.getStage(player) < STAGE_BLACK_GRIP
+        || quest.getStage(player) >= STAGE_COMPLETE || has(player, MISC_KEY)) {
+      event.end = true;
+      return;
+    }
+    // The source condition asks whether the key is carried, not whether one was ever issued or banked.
+    if (player.getInventory().getAddableAmount(new Item(MISC_KEY, 1)) !== 1) {
+      player.sendMessage("You don't have enough inventory space.");
+      event.end = true;
+      return;
+    }
+    give(player, MISC_KEY);
+  }
+
   // The Entrana firebird and the Ice Queen drop the feather and the gloves to the ground through their drop tables.
 
   /** Worn ice gloves, or smiths gloves (i) (Wiki: Heroes' Quest; Quest Helper). */
@@ -602,6 +633,7 @@ module.exports = function registerHeroesQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", receiveGripKey);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onNpcInteraction("Gerrant", { "Talk-to": handleGerrant });

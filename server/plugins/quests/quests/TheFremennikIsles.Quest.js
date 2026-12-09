@@ -275,6 +275,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const PERFORMANCES_ATTRIBUTE = "quest.the_fremennik_isles.performances";
   const MISSION_ATTRIBUTE = "quest.the_fremennik_isles.mission";
   const MISSION2_ATTRIBUTE = "quest.the_fremennik_isles.mission2";
+  const ROPE_REQUESTED_ATTRIBUTE = "quest.the_fremennik_isles.rope-requested";
   const QUIZ1_ATTRIBUTE = "quest.the_fremennik_isles.quiz1";
   const QUIZ2_ATTRIBUTE = "quest.the_fremennik_isles.quiz2";
   const BRIDGES_ATTRIBUTE = "quest.the_fremennik_isles.bridges";
@@ -393,6 +394,19 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   function carriedOrWorn(player, itemId) {
     if (hasItem(player, itemId)) return true;
     return (player.getEquipment().getItems() || []).some((item) => item && item.getId?.() === itemId);
+  }
+
+  function canReceiveRopeReward(player) {
+    return player.getInventory().getAddableAmount(new Item(COINS, 1000)) === 1000;
+  }
+
+  function hasBankedRopes(player) {
+    return player.getBanks().reduce((total, bank) => total + (bank?.getAmount(ROPE) ?? 0), 0) >= 8;
+  }
+
+  function hasNotedRopes(player) {
+    const noteId = api.core.ItemDefinition.forId(ROPE).getNoteId();
+    return noteId >= 0 && hasItem(player, noteId, 8);
   }
 
   function isFull(player) {
@@ -547,8 +561,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   // Transcript helpers and cutscenes
   // ==========================================================================
 
-  function play(player, npcId, variant) {
-    if (variant) startTranscript(api, player, npcId, PAGE, variant);
+  function play(player, npcId, variant, npc = null) {
+    if (variant) startTranscript(api, player, npcId, PAGE, variant, undefined, npc);
     return variant;
   }
 
@@ -931,7 +945,11 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       );
     }
     if (stage === STAGE_ROPES_DELIVERED) return play(player, npcId, "bridge-building-split-log-delivery");
-    if (stage >= STAGE_SPY_REPORTED) return play(player, npcId, "burgher-buddy-talking-to-mawnis-burowgar");
+    if (stage === STAGE_SPY_REPORTED && hasFlag(player, ROPE_REQUESTED_ATTRIBUTE, 1)) {
+      return play(player, npcId, hasItem(player, ROPE, 8)
+        ? "rope-gathering-rope-delivery" : "rope-gathering-talking-to-mawnis-burowgar", event.npc);
+    }
+    if (stage >= STAGE_SPY_REPORTED) return play(player, npcId, "burgher-buddy-talking-to-mawnis-burowgar", event.npc);
     if (stage >= STAGE_JESTER_MISSION) {
       if (jesterWorn(player) && handsFree(player) && performanceCount(player) === 0) {
         performFirst(player, npcId);
@@ -1084,10 +1102,11 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       case "OXI8pU":
         return stageOf(player) >= STAGE_SPY_REPORTED;
       case "m_yatk":
-        return !hasItem(player, ROPE, 8);
+        return !hasItem(player, ROPE, 8) && !hasBankedRopes(player) && !hasNotedRopes(player);
       case "Qj6hNK":
+        return !hasItem(player, ROPE, 8) && hasBankedRopes(player);
       case "uP2k1l":
-        return false;
+        return !hasItem(player, ROPE, 8) && hasNotedRopes(player);
       case "6F5gJ8":
         return hasItem(player, ROPE, 8);
       // Split logs and inventory space. The two greeting branches have no
@@ -1103,6 +1122,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       // Full / free inventory pairs (all of them).
       case "bt6eVE":
       case "Zt6EoJ":
+        return !canReceiveRopeReward(player);
       case "BZnaLO":
       case "vq3AEQ":
       case "jMiinL":
@@ -1114,6 +1134,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         return isFull(player);
       case "betCeN":
       case "bOd05N":
+        return canReceiveRopeReward(player);
       case "5K-AD4":
       case "44rIyz":
       case "UlKKWs":
@@ -1391,6 +1412,10 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         return; // the rope is shown, not taken
       case "UmIVU3":
       case "2yLVYG":
+        if (!ropeAudienceCurrent(event) || !hasItem(player, ROPE, 8) || !canReceiveRopeReward(player)) {
+          event.end = true;
+          return;
+        }
         addCoins(player, 1000);
         setStage(player, STAGE_ROPES_DELIVERED);
         return;
@@ -1514,9 +1539,31 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     ItemIdentifiers.CATSPEAK_AMULET_E__2,
   ]);
 
+  // A stale conversation must not pay after leaving, dying, losing the ropes or advancing the quest.
+  function ropeAudienceCurrent({ player, npc, npcId, pages }) {
+    return MAWNIS_IDS.has(npcId)
+      && pages?.some(page => page.page === PAGE && page.variants?.some(variant =>
+        ["burgher-buddy-talking-to-mawnis-burowgar", "rope-gathering-rope-delivery"].includes(variant)))
+      && stageOf(player) === STAGE_SPY_REPORTED
+      && player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0
+      && npc?.isRegistered() && !npc.isDyingFunction()
+      && npc.getPrivateArea() === player.getPrivateArea()
+      && npc.getLocation().getZ() === player.getLocation().getZ()
+      && npc.getLocation().getDistance(player.getLocation()) <= 2;
+  }
+
   function handleLine(event) {
     const { text } = event;
     const value = String(text ?? "");
+    // Stage 7 begins at Slug, before this audience. Record the request only when the player
+    // continues past Thakkrad's actual instruction, retaining the first/pre-brought-rope audience.
+    if (event.pages?.some(page => page.page === PAGE && page.variants?.includes("burgher-buddy-talking-to-mawnis-burowgar"))
+        && event.step?.speaker === "Thakkrad Sigmundson"
+        && event.step.text === "The bridges to the troll islands need repairing if we are to send a party over. First of all, we will need eight lengths of rope; maybe [Fremennik name] could assist me with this.") {
+      event.after = () => {
+        if (ropeAudienceCurrent(event)) event.player.setAttribute(ROPE_REQUESTED_ATTRIBUTE, 1);
+      };
+    }
     if (event.step?.speaker_ids?.includes(NpcIdentifiers.HRH_HRAFN)) {
       const translation = value.match(/^(.*?)\s+\((.+)\)$/);
       if (translation) {
@@ -2012,6 +2059,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.persistAttribute(PERFORMANCES_ATTRIBUTE);
   api.persistAttribute(MISSION_ATTRIBUTE);
   api.persistAttribute(MISSION2_ATTRIBUTE);
+  api.persistAttribute(ROPE_REQUESTED_ATTRIBUTE, 0);
   api.persistAttribute(QUIZ1_ATTRIBUTE);
   api.persistAttribute(QUIZ2_ATTRIBUTE);
   api.persistAttribute(BRIDGES_ATTRIBUTE);

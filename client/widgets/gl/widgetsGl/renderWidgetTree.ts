@@ -2469,10 +2469,11 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
 
                     const playerTileX = playerFineX >> 7;
                     const playerTileY = playerFineY >> 7;
-                    const subX = playerFineX & 127;
-                    const subY = playerFineY & 127;
-                    const worldX = playerTileX + (subX - 64) / 128;
-                    const worldY = playerTileY + (subY - 64) / 128;
+                    // Standing actors sit at the tile centre ((tile << 7) + 64), so fine / 128
+                    // puts the minimap origin on the same tile-centre coordinates as every
+                    // other dot, icon, terrain tile and Perspective.localToMinimap.
+                    const worldX = playerFineX / 128;
+                    const worldY = playerFineY / 128;
                     const playerLevel = onBoat
                         ? 0
                         : Math.max(0, Math.min(3, playerState.level | 0));
@@ -2839,8 +2840,8 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     }
 
                     if (destWorldX !== 0 || destWorldY !== 0) {
-                        const relTileX = destWorldX - worldX;
-                        const relTileY = worldY - destWorldY;
+                        const relTileX = destWorldX + 0.5 - worldX;
+                        const relTileY = worldY - (destWorldY + 0.5);
                         const relPixelX = relTileX * 4;
                         const relPixelY = relTileY * 4;
 
@@ -2907,10 +2908,9 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         const relTileX = relPixelX / (4 * capturedAdjustedZoom);
                         const relTileY = relPixelY / (4 * capturedAdjustedZoom);
 
-                        // Calculate target world tile
-                        // Flag uses: relTileY = worldY - destWorldY, so destWorldY = worldY - relTileY
-                        const targetTileX = Math.round(capturedWorldX + relTileX);
-                        const targetTileY = Math.round(capturedWorldY - relTileY);
+                        // Calculate target world tile: tile tx covers world [tx, tx + 1).
+                        const targetTileX = Math.floor(capturedWorldX + relTileX);
+                        const targetTileY = Math.floor(capturedWorldY - relTileY);
 
                         // Convert to local coordinates for menuAction
                         const localX = (targetTileX - (ClientState.baseX | 0)) | 0;

@@ -42,7 +42,7 @@ function fixture(t,{magic=99,hp=100,claimed=false,name='Goblin',id=-1,attackHook
     const attrs=new Map(),movement={reset(){},setPursuitCheckpoint(){}};
     const a={registered:true,following:null,graphics:[],isRegistered:()=>a.registered,getLocation:()=>p.getLocation(),getSize:()=>1,
       performGraphic:graphic=>a.graphics.push(graphic.getId()),
-      setOwner(){},setPet(){},setUntargetable(){},setFollowing:v=>{a.following=v;},getFollowing:()=>a.following,
+      setOwner(){},setPet(){},setFlag(){},setUntargetable(){},setFollowing:v=>{a.following=v;},getFollowing:()=>a.following,
       getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getInteractingMobile:()=>target,setMobileInteraction(){},
       getMovementQueue:()=>movement,calculateDistance:()=>3,getAttackAnim:()=>1,performAnimation:()=>thrallAnimations.push(World.getProcessCycle())};
     actors.push(a);return a;

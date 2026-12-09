@@ -274,3 +274,180 @@ test('KnightsSword stage-3 interrupted pie recovery replays the captured sword r
   assert.equal(h.quest.getStage(h.player), 4);
   assert.equal(h.items.get(core.ItemIdentifiers.REDBERRY_PIE) ?? 0, 0, 'no second pie was consumed');
 });
+
+// Aris's November 2026 reward: real NPC input, canonical transcript, real lamp/UI and save model.
+const ARIS_LAMP = 34749;
+const ARIS_LAMPS_USED = 'demon-slayer:lamps-used';
+let arisNativeReady = false, arisSerial = 0;
+function arisFixture(t, { complete = true, withheld = false } = {}) {
+  if (!arisNativeReady) {
+    const api = PluginManager.createApi('ArisLampNative');
+    require('../plugins/npcs/NpcDialogues.plugin').register(api);
+    require('../plugins/items/QuestRewardLamps.plugin').register(api);
+    require('../plugins/interface/XpReward.plugin').register(api);
+    require('../plugins/interface/DestroyItem.plugin').register(api);
+    require('../plugins/quests/quests/DemonSlayer.Quest')(api);
+    core.RegionManager.init(); core.RegionManager.loadMapFiles(3203, 3424);
+    PluginManager.emitServerStartup({}); arisNativeReady = true;
+  }
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { ClientConnection } = require('../dist/net/NetworkBuilder');
+  const packets = [];
+  const channel = {kind:'test',remoteAddress:'127.0.0.1',isOpen:()=>true,
+    send:packet=>{packets.push(packet);return true;},close(){},onData(){},onError(){},onClose(){}};
+  const p = new Player(new PlayerSession(channel));
+  p.setUsername('arislamp' + (++arisSerial)); p.setLongUsername(core.Misc.stringToLongBigInt(p.getUsername()));
+  p.setAttribute('bot-skip-persistence', true); p.setLocation(new core.Location(3203,3424,0));
+  assert.equal(core.World.getPlayers().add(p),true); p.needsPlacement=false;
+  const quest = runtime.questNamed('Demon Slayer');
+  if (complete) quest.setStage(p,quest.completionValue);
+  if (withheld) p.setAttribute(runtime.EXPERIENCE_WITHHELD_ATTRIBUTE,['demon_slayer']);
+  const npc = core.NPC.create(core.NpcIdentifiers.ARIS,new core.Location(3203,3425,0));
+  npc.setScriptedMovement(true); assert.equal(core.World.getNpcs().add(npc),true); npc.needsPlacement=false;
+  const c = new ClientConnection(channel); c.player=p;
+  function tick() {
+    core.World.processCycle++;
+    core.TaskManager.process(); c.processTurnPackets();
+    const q=p.getMovementQueue(); q.beginCycle(); q.processEntityPursuit(); if(q.hasPendingWork())q.process();
+    core.TaskManager.processWalkTo(p.getIndex());
+    p.resetUpdating(); npc.resetUpdating();
+  }
+  async function send(packet) { await c.dispatch([packet]); for(let i=0;i<3;i++)tick(); }
+  const current=()=>p.getDialogueManager().getCurrent();
+  async function resume() {
+    const group=p.getPacketSender().getChatboxGroupId();
+    await send({type:'dialogue_continue',widgetId:(group<<16)|(group===229?4:5),childIndex:-1});
+  }
+  async function talk() {
+    p.closeInterruptibleInterfaces();
+    const actions=npc.getCurrentDefinition(p).getActions();
+    await send({type:'npc_option',index:npc.getIndex(),clickType:actions.indexOf('Talk-to')+1});
+  }
+  async function claim() { await talk(); for(let i=0;i<6&&current()&&!current().getOptions;i++)await resume(); }
+  async function rub(skill) {
+    p.closeInterruptibleInterfaces();
+    const slot=p.getInventory().getSlotForItemId(ARIS_LAMP);
+    await send({type:'inventory_action',slot,itemId:ARIS_LAMP,widgetId:149<<16,option:'Rub'});
+    const values=core.CacheDefinitions.getEnumValues(681);
+    const entry=[...values].find(([,stat])=>stat===skill.getClientId()); assert.ok(entry);
+    await send({type:'dialogue_continue',widgetId:240<<16,childIndex:entry[0]-1});
+  }
+  t.after(()=>{
+    p.closeInterruptibleInterfaces(); core.TaskManager.cancelTasks(p); core.TaskManager.cancelTasks(p.getIndex());
+    core.World.getNpcs().removes(npc); core.World.getPlayers().removes(p);
+  });
+  return {p,npc,c,quest,packets,send,resume,talk,claim,rub,current,tick};
+}
+
+test('Aris lamps: native completed talk grants two canonical lamps only after the gift line',async t=>{
+  const f=arisFixture(t); await f.talk();
+  assert.match(f.current()?.getText?.()??'',/I have a little something here for you/);
+  assert.equal(f.p.getInventory().getAmount(ARIS_LAMP),0,'opening dialogue is not the grant');
+  await f.resume();
+  assert.equal(f.p.getInventory().getAmount(ARIS_LAMP),2,'canonical receive action delivers both lamps');
+  await f.claim(); assert.equal(f.p.getInventory().getAmount(ARIS_LAMP),2,'repeat talk cannot duplicate');
+});
+
+test('Aris lamps: full/one-slot inventory refuses the whole grant, then retries without floor copies',async t=>{
+  const f=arisFixture(t), inv=f.p.getInventory(); inv.adds(I.LOGS,28);
+  await f.claim(); assert.equal(inv.getAmount(ARIS_LAMP),0); assert.equal(f.p.getAttribute(ARIS_LAMPS_USED)??0,0);
+  inv.deleteNumber(I.LOGS,1); await f.claim(); assert.equal(inv.getAmount(ARIS_LAMP),0,'no partial one-lamp handout');
+  inv.deleteNumber(I.LOGS,1); await f.claim(); assert.equal(inv.getAmount(ARIS_LAMP),2);
+  const ground=PluginManager.createApi('ArisGroundControl').getItemOnGroundManager();
+  assert.equal(ground.ownedBy(f.p.getUsername()).filter(item=>item.getItem().getId()===ARIS_LAMP).length,0);
+});
+
+for(const skill of [core.Skill.ATTACK,core.Skill.STRENGTH,core.Skill.DEFENCE,core.Skill.RANGED,core.Skill.MAGIC,core.Skill.HITPOINTS,core.Skill.PRAYER]) {
+  test(`Aris lamps: native ${skill.getName()} choice, destroyed-lamp reclaim and two-use limit`,async t=>{
+    const f=arisFixture(t), inv=f.p.getInventory(), manager=f.p.getSkillManager(); await f.claim();
+    const before=manager.getExperience(skill);
+    await f.rub(skill); assert.equal(manager.getExperience(skill)-before,1000);
+    assert.equal(f.p.getAttribute(ARIS_LAMPS_USED),1); assert.equal(inv.getAmount(ARIS_LAMP),1);
+    // The actual Destroy/Yes path removes the unused copy without spending it.
+    f.p.closeInterruptibleInterfaces();
+    await f.send({type:'inventory_action',slot:inv.getSlotForItemId(ARIS_LAMP),itemId:ARIS_LAMP,widgetId:149<<16,option:'Destroy'});
+    assert.equal(f.p.getPacketSender().getChatboxGroupId(),584);
+    await f.send({type:'dialogue_continue',widgetId:584<<16,childIndex:1});
+    assert.equal(inv.getAmount(ARIS_LAMP),0); await f.claim(); assert.equal(inv.getAmount(ARIS_LAMP),1,'replace only the unspent lamp');
+    await f.rub(skill); assert.equal(manager.getExperience(skill)-before,2000);
+    assert.equal(f.p.getAttribute(ARIS_LAMPS_USED),2); assert.equal(inv.getAmount(ARIS_LAMP),0);
+    await f.claim(); assert.equal(inv.getAmount(ARIS_LAMP),0,'spent lamps cannot be reclaimed');
+    inv.adds(ARIS_LAMP,1); await f.rub(skill);
+    assert.equal(manager.getExperience(skill)-before,2000,'a recovered third physical copy cannot pay');
+    assert.equal(inv.getAmount(ARIS_LAMP),1,'refusal does not eat the old copy');
+  });
+}
+
+test('Aris lamps: unfinished and persisted no-XP completions refuse both handout and Rub',async t=>{
+  for(const options of [{complete:false},{withheld:true}]) {
+    const f=arisFixture(t,options); await f.claim();
+    assert.equal(f.p.getInventory().getAmount(ARIS_LAMP),0);
+    f.p.getInventory().adds(ARIS_LAMP,1); const before=f.p.getSkillManager().getExperience(core.Skill.ATTACK);
+    await f.rub(core.Skill.ATTACK); assert.equal(f.p.getSkillManager().getExperience(core.Skill.ATTACK),before);
+    assert.equal(f.p.getAttribute(ARIS_LAMPS_USED)??0,0);
+  }
+});
+
+test('Aris lamps: actual cancelled dialogue and wrong canonical contexts do not deliver',async t=>{
+  const f=arisFixture(t); await f.talk();
+  await f.send({type:'move',worldX:3203,worldY:3424,modifierFlags:0,run:false});
+  await f.send({type:'dialogue_continue',widgetId:(231<<16)|5,childIndex:-1});
+  assert.equal(f.p.getInventory().getAmount(ARIS_LAMP),0,'same-tile walk cancelled the real pending handoff');
+  for(const playing of [undefined,{page:'Demon Slayer',variant:'after-demon-slayer'},{page:'Aris',variant:'after-demon-slayer'}]) {
+    PluginManager.emitCustomEvent('npc-dialogue:action',{player:f.p,npc:f.npc,npcId:f.npc.getId(),stepId:'T1i72z',playing});
+  }
+  assert.equal(f.p.getInventory().getAmount(ARIS_LAMP),0,'a bare or wrong-page action has no entitlement');
+  await f.claim(); assert.equal(f.p.getInventory().getAmount(ARIS_LAMP),2,'normal retry is available');
+});
+
+test('Aris lamps: used count and inventory survive real PlayerSave application; old completed saves stay eligible',async t=>{
+  const {PlayerSave}=require('../dist/game/entity/impl/player/persistence/PlayerSave');
+  const f=arisFixture(t); await f.claim(); await f.rub(core.Skill.PRAYER);
+  const saved=PlayerSave.fromPlayer(f.p); saved.attributes=JSON.parse(JSON.stringify(saved.attributes));
+  assert.equal(saved.attributes[ARIS_LAMPS_USED],1);
+  const g=arisFixture(t); saved.applyToPlayer(g.p);
+  assert.equal(g.p.getAttribute(ARIS_LAMPS_USED),1); assert.equal(g.p.getInventory().getAmount(ARIS_LAMP),1);
+  await g.claim(); assert.equal(g.p.getInventory().getAmount(ARIS_LAMP),1,'relog does not duplicate');
+  g.p.getInventory().deleteNumber(ARIS_LAMP,1); await g.claim(); assert.equal(g.p.getInventory().getAmount(ARIS_LAMP),1);
+  await g.rub(core.Skill.PRAYER); assert.equal(g.p.getAttribute(ARIS_LAMPS_USED),2);
+  const old=arisFixture(t); assert.equal(old.p.getAttribute(ARIS_LAMPS_USED),undefined);
+  await old.claim(); assert.equal(old.p.getInventory().getAmount(ARIS_LAMP),2,'genuine pre-feature completion starts with unspent entitlement');
+});
+
+test('Aris lamps: noncombat choice, closed UI and XP lock preserve both lamp and remaining use',async t=>{
+  const f=arisFixture(t),inv=f.p.getInventory();await f.claim();
+  await f.rub(core.Skill.COOKING); assert.equal(inv.getAmount(ARIS_LAMP),2);assert.equal(f.p.getAttribute(ARIS_LAMPS_USED)??0,0);
+  f.p.closeInterruptibleInterfaces();
+  await f.send({type:'dialogue_continue',widgetId:240<<16,childIndex:0});
+  assert.equal(inv.getAmount(ARIS_LAMP),2,'closed confirmation cannot pay');
+  f.p.setAttribute('skills:xp-locked',true); await f.rub(core.Skill.ATTACK);
+  assert.equal(inv.getAmount(ARIS_LAMP),2); assert.equal(f.p.getAttribute(ARIS_LAMPS_USED)??0,0);
+  f.p.setAttribute('skills:xp-locked',false); await f.rub(core.Skill.ATTACK);
+  assert.equal(inv.getAmount(ARIS_LAMP),1); assert.equal(f.p.getAttribute(ARIS_LAMPS_USED),1);
+});
+
+test('Aris lamps: actual bank producer refuses deposits and legacy banked lamps reduce replacement',async t=>{
+  const f=arisFixture(t);await f.claim();const inv=f.p.getInventory();
+  f.p.getBank(0).open();core.Bank.deposits(f.p,ARIS_LAMP,inv.getSlotForItemId(ARIS_LAMP),2);
+  assert.equal(inv.getAmount(ARIS_LAMP),2); assert.equal(f.p.getBanks().reduce((n,b)=>n+(b?.getAmount(ARIS_LAMP)??0),0),0);
+  inv.deleteNumber(ARIS_LAMP,2);f.p.getBank(0).adds(ARIS_LAMP,2);await f.claim();
+  assert.equal(inv.getAmount(ARIS_LAMP),0,'banked old copies do not produce replacements');
+});
+
+test('Aris lamps: reward preserves the existing world XP rate and still consumes only one use',async t=>{
+  const f=arisFixture(t); await f.claim();
+  const rate=core.GameConstants.EXPERIENCE_MULTIPLIER;
+  core.GameConstants.EXPERIENCE_MULTIPLIER=3;
+  t.after(()=>{core.GameConstants.EXPERIENCE_MULTIPLIER=rate;});
+  const before=f.p.getSkillManager().getExperience(core.Skill.ATTACK);
+  await f.rub(core.Skill.ATTACK);
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.ATTACK)-before,3000);
+  assert.equal(f.p.getAttribute(ARIS_LAMPS_USED),1);
+});
+
+test('Aris lamps: relocation before the receive line cancels the handoff and a fresh talk recovers',async t=>{
+  const f=arisFixture(t); await f.talk(); f.p.moveTo(new core.Location(3210,3424,0));
+  await f.resume(); assert.equal(f.p.getInventory().getAmount(ARIS_LAMP),0);
+  f.p.moveTo(new core.Location(3203,3424,0));f.tick();await f.claim();assert.equal(f.p.getInventory().getAmount(ARIS_LAMP),2);
+});

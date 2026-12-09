@@ -205,6 +205,8 @@ function summon(player) {
   guardians.delete(player);
   if (previous?.npc?.isRegistered?.()) api.removeNpc(previous.npc);
   npc.setPet(true);
+  // Ours: a summon keeps passing NPCs and players, unlike a follower pet.
+  npc.setFlag?.("movement:walk-through-entities");
   npc.setUntargetable(true);
   npc.setFollowing(player);
   const guardian = { npc, ticksLeft: DATA.durationTicks, age: 0, style: "melee", attackIn: 0 };

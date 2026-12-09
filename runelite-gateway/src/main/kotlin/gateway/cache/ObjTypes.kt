@@ -12,7 +12,7 @@ import java.util.logging.Logger
  * so the fields after it decode correctly.
  */
 class ObjTypes(private val cache: Cache) {
-    class ObjType(val wearpos: Int, val wearpos2: Int, val wearpos3: Int, val weight: Int)
+    class ObjType(val wearpos: Int, val wearpos2: Int, val wearpos3: Int)
 
     private val types = ConcurrentHashMap<Int, ObjType>()
 
@@ -35,14 +35,13 @@ class ObjTypes(private val cache: Cache) {
         var wearpos = -1
         var wearpos2 = -1
         var wearpos3 = -1
-        var weight = 0
         while (true) {
             when (val opcode = buffer.u8()) {
-                0 -> return ObjType(wearpos, wearpos2, wearpos3, weight)
+                0 -> return ObjType(wearpos, wearpos2, wearpos3)
                 13 -> wearpos = buffer.u8()
                 14 -> wearpos2 = buffer.u8()
                 27 -> wearpos3 = buffer.u8()
-                75 -> weight = buffer.short.toInt()
+                75 -> buffer.short
                 11, 15, 16, 65, 160, 251 -> Unit
                 2, 3, 9, in 30..39 -> buffer.string()
                 1, 4, 5, 6, 7, 8, 10, 24, 26, 66, 67, 68, 70, 71, 72, 76, 77, 78, 79, in 80..87, in 90..95, 97, 98, 99,
@@ -87,7 +86,7 @@ class ObjTypes(private val cache: Cache) {
     private companion object {
         const val CONFIG_ARCHIVE = 2
         const val OBJ_GROUP = 10
-        val NONE = ObjType(-1, -1, -1, 0)
+        val NONE = ObjType(-1, -1, -1)
         val log: Logger = Logger.getLogger(ObjTypes::class.java.name)
 
         fun ByteBuffer.u8() = get().toInt() and 0xFF

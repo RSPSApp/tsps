@@ -135,16 +135,21 @@ async function main(): Promise<void> {
     assert.equal(plugin.highlightedNpcs.get(goblin)?.color, 0x8000ff00);
     assert.equal(messages.length, 1);
 
-    // Overlay: a tile and a name per highlighted impling, a minimap dot each, no minimap names.
+    // Overlays: a tile and a name per highlighted impling in the scene (under the widgets), a
+    // dot each on the minimap (above them), no minimap names.
     client.minimapGeometry.drawnAt = performance.now();
-    let frame = JSON.parse(plugin.widgetOverlay.signature());
+    const [sceneOverlay, minimapOverlay] = plugin.overlays;
+    assert.deepEqual(plugin.widgetOverlays(), plugin.overlays, "both drawn while started");
+    assert.deepEqual(plugin.overlays.map((o) => o.drawBelowWidgets), [true, false]);
+    let frame = JSON.parse(sceneOverlay.signature());
     assert.equal(frame[0].length, 3, "three tiles");
     assert.deepEqual(frame[1].map((t: any[]) => t[0]).sort(), ["Baby impling", "Dragon impling", "Earth impling"]);
-    assert.equal(frame[2].length, 3, "three minimap dots");
-    assert.equal(plugin.widgetOverlay.drawBelowWidgets, true);
+    assert.equal(frame[2].length, 0, "no minimap dots in the scene");
+    frame = JSON.parse(minimapOverlay.signature());
+    assert.deepEqual([frame[0].length, frame[1].length, frame[2].length], [0, 0, 3], "three minimap dots");
     set("showName", true);
-    frame = JSON.parse(plugin.widgetOverlay.signature());
-    assert.equal(frame[1].length, 6, "names on the minimap too");
+    frame = JSON.parse(minimapOverlay.signature());
+    assert.equal(frame[1].length, 3, "names on the minimap too");
     set("showName", false);
 
     // Mode NONE: the highlight goes on the config change.
@@ -158,7 +163,7 @@ async function main(): Promise<void> {
     assert.ok(!plugin.highlightedNpcs.has(baby));
 
     // Puro-Puro spawns: only with the setting on, only inside Puro-Puro, only types not NONE.
-    const texts = () => (JSON.parse(plugin.widgetOverlay.signature() || "[[],[],[]]")[1] as any[]).map((t) => t[0]);
+    const texts = () => (JSON.parse(sceneOverlay.signature() || "[[],[],[]]")[1] as any[]).map((t) => t[0]);
     assert.ok(!texts().includes("Young"));
     set("showSpawn", true);
     assert.ok(!texts().includes("Baby"), "outside Puro-Puro: no spawns");
@@ -175,7 +180,7 @@ async function main(): Promise<void> {
 
     // Logged out: nothing drawn. Shutdown clears the highlights.
     client.gameState = 10;
-    assert.equal(plugin.widgetOverlay.signature(), "");
+    assert.deepEqual(plugin.overlays.map((o) => o.signature()), ["", ""]);
     client.gameState = 30;
     await plugin.stop();
     assert.equal(plugin.highlightedNpcs.size, 0);

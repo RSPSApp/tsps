@@ -38,6 +38,11 @@ The dials are varbits 3985/3986/3987 and count **anticlockwise**: by value 0-3 t
 ## The travel log and favourites (rsprox captures 3997 and 3998, rev 237; 236/3951 and 230/312 for Use code)
 
 - **Use code** on a used code, a favourite or the Fairy Queen's Hideout: synth sound 2871 and the dial varbits, on the click's tick. The rotate buttons play no sound.
+- The hideout row highlights and presets the next code in AIR → DLR → DJQ → AJS, reading
+  Fairytale II's existing per-player route prefix (issue #7550; Wiki, Fairytale II — Cure a Queen,
+  "Regrouping"). Reading or cancelling the log does not advance it: only actual travel, including
+  DJQ's no-trip step, does. Wrong codes and logout keep the quest's existing reset rules. Completing
+  the route starts the next visit at AIR; there is no separate log counter or saved route state.
 - **Add Favourite** (a code's star, or op 2 on its row) puts the code in the first empty slot of 10, with the game message "Added A K R to your favourites." (the code spaced). On the same tick: `fairyring_fave_<slot>` (varbits 20240-20249, 7 bits: 64 + the code's index, so its three dial letters and a set flag) and `fairyrings_favourite_opvis` (20239, one bit per filled slot); then the whole log's text again, the dials and the log opened again over the same backdrop (script 917 `[4212288, 50]`) and `meslayer_close [28]`.
 - **Remove Favourite** (the slot's star, or op 2 on it): the slot's varbit and bit back to 0 and the same refresh, with no message. The other favourites keep their slots; the next one added fills the gap.
 - In the log, a favourite's code is blank in the list of used codes (it shows only in its slot). A slot shows the code's log text (`fave_<n>`) and the code spaced ("A K R", `fave_code_<n>`).

@@ -927,7 +927,7 @@ test('TP fountain: production movement only reaches the clipped fountain tile in
     getTimers: () => ({ has: () => false }), isNeedsPlacement: () => false,
     getFollowing: () => null, getMovementSteps: () => 1,
     hasFlag: flag => flag === MovementQueue.IGNORE_CLIPPING_FLAG && bypass,
-    canWalkThroughNPCs: () => false, setWalkingDirection: noop, setRunningDirection: noop,
+    canWalkThroughNPCs: () => false, canWalkThroughPlayers: () => false, setWalkingDirection: noop, setRunningDirection: noop,
   };
   const movement = new MovementQueue(azali);
   assert.equal(movement.canWalkTo(new core.Location(1757, 3068, 0)), false, 'the real map clips the fountain tile');

@@ -136,6 +136,7 @@ test("before Making Friends with My Arm it says the Wiki's line; without the lev
   build(noSaw.p);
   assert.equal(varbit(noSaw.p, MOLE_PIT.varbit), 0);
   assert.equal(noSaw.p.getInventory().getAmount(core.ItemIdentifiers.STEEL_BAR), 2);
+  assert.deepEqual(noSaw.messages, [], "the Mole Hole stays silent on a missing tool");
 });
 
 test("the Lumbridge Swamp Caves fire lights that dark area; other pits' fires are not built here", (t) => {
@@ -177,4 +178,78 @@ test("the God Wars Dungeon pit builds the Fire of Unseasonal Warmth, which stops
   assert.equal(varbit(f.p, WARMTH_PIT.varbit), 1);
   assert.deepEqual([I.TE_SALT, I.EFH_SALT, I.URT_SALT].map((id, i) => had[i] - f.p.getInventory().getAmount(id)), [100, 50, 300]);
   assert.deepEqual([shielded(2880, 3712), shielded(2943, 3775), shielded(2879, 3740), shielded(2830, 3800)], [true, true, false, false]);
+});
+
+test("the Weiss pit builds the Fire of Nourishment and opens the herb patch (Wiki)", (t) => {
+  const { NOURISHMENT_PIT } = require("../plugins/world/FireOfEternalLight.plugin")._test;
+  const f = builder(t);
+  const patch = { type: "HERB", x: 2849, y: 3934, z: 0 };
+  const usable = () => {
+    const request = { player: f.p, patch, allowed: true };
+    PM.emitCustomEvent("farming:can-use-patch", request);
+    return request.allowed;
+  };
+  assert.equal(usable(), false);
+  const I = core.ItemIdentifiers;
+  const had = [I.TE_SALT, I.EFH_SALT, I.URT_SALT].map((id) => f.p.getInventory().getAmount(id));
+  const before = f.p.getSkillManager().getExperience(Skill.CONSTRUCTION);
+  const graphics = [];
+  t.mock.method(f.p.getPacketSender(), "sendGraphic", (graphic, tile) => {
+    graphics.push([graphic.id, graphic.height, tile.getX(), tile.getY(), tile.getZ()]);
+    return f.p.getPacketSender();
+  });
+  build(f.p, { loc: NOURISHMENT_PIT.loc, at: [2847, 3932, 0] });
+  const box = f.p.getDialogueManager().getCurrent();
+  assert.equal(box?.getText?.(), "As you light the fire, a leprechaun appears!");
+  assert.deepEqual(box?.getItemIds?.(), [core.ItemIdentifiers.TINDERBOX, core.ItemIdentifiers.URT_SALT]);
+  assert.deepEqual(graphics, [[core.CacheDefinitions.getSpotanimId("smokepuff"), 15, 2848, 3930, 0]]);
+  assert.equal(f.p.getAttribute("quest.making_friends_with_my_arm.stage"), 205);
+  assert.equal(varbit(f.p, NOURISHMENT_PIT.varbit), 205);
+  assert.deepEqual([I.TE_SALT, I.EFH_SALT, I.URT_SALT].map((id, i) => had[i] - f.p.getInventory().getAmount(id)), [50, 100, 150]);
+  assert.equal(f.p.getSkillManager().getExperience(Skill.CONSTRUCTION) - before, 350);
+  assert.equal(usable(), true);
+});
+
+test("the Weiss pit names the missing tools, then the salts (226/01633)", (t) => {
+  const { NOURISHMENT_PIT } = require("../plugins/world/FireOfEternalLight.plugin")._test;
+  const pit = { loc: NOURISHMENT_PIT.loc, at: [2847, 3932, 0] };
+  const noSaw = builder(t);
+  noSaw.p.getInventory().delete(core.ItemIdentifiers.SAW, 1);
+  build(noSaw.p, pit);
+  assert.deepEqual(noSaw.messages, ["You need a saw and hammer in order to make furniture."]);
+  const noTinder = builder(t);
+  noTinder.p.getInventory().delete(core.ItemIdentifiers.TINDERBOX, 1);
+  build(noTinder.p, pit);
+  assert.deepEqual(noTinder.messages, ["You need a tinderbox to create a fire."]);
+  const short = builder(t);
+  short.p.getInventory().delete(core.ItemIdentifiers.URT_SALT, 800);
+  build(short.p, pit);
+  assert.deepEqual(short.messages, ["You need 2 Steel Bars, 2 Mahogany Planks, 50 Te Salt, 100 Efh Salt, and 150 Urt Salt to build this."]);
+  assert.equal(varbit(short.p, NOURISHMENT_PIT.varbit), 0, "nothing is built");
+});
+
+test("the Mort Myre pit needs Nature Spirit, then stops decay and ghast rot (Wiki)", (t) => {
+  const { DEHUMIDIFICATION_PIT } = require("../plugins/world/FireOfEternalLight.plugin")._test;
+  const f = builder(t);
+  f.p.getSkillManager().setCurrentLevels(Skill.CONSTRUCTION, 50, false).setMaxLevels(Skill.CONSTRUCTION, 50, false);
+  const pit = { loc: DEHUMIDIFICATION_PIT.loc, at: [3482, 3354, 0] };
+  build(f.p, pit);
+  assert.equal(varbit(f.p, DEHUMIDIFICATION_PIT.varbit), 0, "Nature Spirit is still required");
+  f.p.setAttribute("quest.nature_spirit.stage", 110);
+  const I = core.ItemIdentifiers;
+  const had = [I.TE_SALT, I.EFH_SALT, I.URT_SALT].map((id) => f.p.getInventory().getAmount(id));
+  const before = f.p.getSkillManager().getExperience(Skill.CONSTRUCTION);
+  build(f.p, pit);
+  assert.equal(varbit(f.p, DEHUMIDIFICATION_PIT.varbit), 1);
+  assert.deepEqual([I.TE_SALT, I.EFH_SALT, I.URT_SALT].map((id, i) => had[i] - f.p.getInventory().getAmount(id)), [50, 300, 100]);
+  assert.equal(f.p.getSkillManager().getExperience(Skill.CONSTRUCTION) - before, 500);
+  const decay = { player: f.p, protected: false };
+  PM.emitCustomEvent("swamp-decay:protect", decay);
+  const warded = { player: f.p, protected: false };
+  PM.emitCustomEvent("swamp-decay:warded", warded);
+  const rot = { player: f.p, protected: false };
+  PM.emitCustomEvent("fire-of-dehumidification:protect", rot);
+  assert.equal(decay.protected, true);
+  assert.equal(warded.protected, true);
+  assert.equal(rot.protected, true);
 });

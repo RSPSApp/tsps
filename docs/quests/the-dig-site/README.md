@@ -30,6 +30,23 @@ Newest first. All are on the change for issue #6215.
 - **open** The curator's reward for the level 3 certificate is not built.
 - **open** The blast has no camera shake or sound, and the trowel dig animation is a stand-in.
 
+## Level 3 soil loot follow-up · 2026-12-08
+
+Issue #7366, item 3: completed level 3 digs now roll the ordinary loot table as well as the
+quest talisman. The [Soil table, revision 15201241](https://oldschool.runescape.wiki/w/Soil?oldid=15201241#Level_3_digs)
+has twenty equal slots: one talisman, one nothing, sixteen other items (one each), and two
+slots for ten coins. The talisman slot gives ten coins instead when a talisman is not due.
+The existing quest-stage, carried/banked-talisman and expert-letter checks remain; a talisman
+lost before Terry's hand-in can still be found again, including the
+[documented drop trick](https://oldschool.runescape.wiki/w/Ancient_talisman?oldid=15182682).
+
+The existing four-tick work delay, eight Mining XP, tools and two supported level 3 dig areas
+are unchanged. Rewards use the quest's existing inventory helper: what does not fit is left
+on the ground for the player, including the remainder of a full coin stack. This preserves
+server inventory behavior; no retail full-inventory capture or new digging timing is claimed.
+Training and level 1/2 digging, plot selection, signs, certificates and the blast are separate
+report items. This is a partial repair, not a resolution of the whole issue.
+
 ## Chemical chest follow-up · 2026-12-08
 
 Issue #7366, item 5: using Doug's chest key on the closed chemical chest now follows the same

@@ -30,6 +30,24 @@ the feather, and the Port Sarim boat to Entrana; the rest of the quest is unplay
 
 ## Findings
 
+- **fixed, partial #7029** (2026-12-08) After accepting the I.D. papers, Grip's ordinary
+  Talk-to uses his canonical repeat duty menu instead of the drinks-cabinet scene. The initial
+  and repeat miscellaneous-key receive actions give one carried key, refuse a full bag without
+  losing the retry, and give no second key while one is carried. The transcript's inventory-only
+  condition is retained: this is not a permanent entitlement or a restriction on banked keys.
+  Alfonse's Talk-to returns to his normal restaurant menu after the gherkin password; Charlie's
+  existing next step remains separate. `server/tests/heroes-quest-gang-stages.test.cjs` covers
+  these flows and negative gates with registered NPCs. The canonical Grip laugh was repaired at
+  its parser source in [osrsreboxed-db #201](https://github.com/RSPSApp/osrsreboxed-db/pull/201)
+  and the five complete merged exports were imported without output patches. That whole import
+  also includes the already-merged Koftik, Regicide, Romeo, Sir Amik Varze and Veronica source
+  updates; the Aris lamp claim remains intact.
+  This does not implement the cabinet lure or a two-player handover, change the approved solo
+  route, or establish a full quest playthrough. A checkpoint Alfonse run played the password,
+  directions and wink, then repeated Talk-to normally. Charlie's dialogue advanced from a
+  separately supplied kitchen position; a click from the restaurant side was unreachable even
+  after a door attempt, so kitchen passage is not claimed fixed.
+
 - **fixed** (2026-12-07) The Entrana firebird and the Ice Queen put the fire feather and the ice
   gloves into the inventory as well as dropping them, and the feather was taken without gloves,
   before the quest, and by Telekinetic Grab. Now both only drop to the ground; the feather needs

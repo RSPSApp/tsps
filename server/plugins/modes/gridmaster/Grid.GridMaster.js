@@ -34,10 +34,15 @@ const TUTORIAL_COMPONENT = (GROUP << 16) | 21;
 const CLOSE_COMPONENT = (GROUP << 16) | 3;
 const CLOSE_SLOT = 11;
 const ORB_COMPONENT = (160 << 16) | 1;
+const FLAG_SCRIPT_TRIGGER = 1 << 23;
 const COMPLETE_COLOUR = "<col=035920>";
 /** The tutorial tile's task row (action_bingo_tutorial), and the first `bingo_tutorial` value without the tutorial. */
 const TUTORIAL_ACTION = 6810;
 const TUTORIAL_DONE = 4;
+const TUTORIAL_ATTRIBUTE = "gridmaster:tutorial";
+const DESIGNER_GROUP = 679;
+const WELCOME_CONTINUE = (925 << 16) | 13;
+const WELCOME_LOGOUT = (925 << 16) | 14;
 /** The gameframe's floating panel (as the quest journal uses): the grid stays open while playing. */
 const FLOATER_UID = (161 << 16) | 18;
 
@@ -122,10 +127,11 @@ function sync(player) {
   const { varp, bit } = Common.DATA.featureFlag;
   const saved = state(player);
   const values = variables(saved);
-  sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_tutorial"), isComplete(saved, tutorialTile()) ? TUTORIAL_DONE : 0);
+  sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_tutorial"), tutorial(player).stage);
   sender.sendConfig(CacheDefinitions.getVarpId(varp), 1 << bit);
+  sender.sendInterfaceFlagsRange(ORB_COMPONENT, 0, 0, FLAG_SCRIPT_TRIGGER);
   sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_initial_setup_done"), 1);
-  sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_icon_flash"), saved.flash ? 1 : 0);
+  sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_icon_flash"), saved.flash || tutorial(player).stage === 2 ? 1 : 0);
   values.complete.forEach((value, index) => sender.sendConfig(CacheDefinitions.getVarpId(`bingo_challenge_complete_var_${index}`), value));
   values.claimed.forEach((value, index) => sender.sendConfig(CacheDefinitions.getVarpId(`bingo_rewards_perm_${index}`), value));
   values.progress.forEach((value, tile) => sender.sendVarbit(CacheDefinitions.getVarbitId(`bingo_challenge_progress_${tile}`), value));
@@ -306,6 +312,18 @@ function askThenClaim(player, slot, choice) {
 
 /** The grid's script triggers: the minimap orb, Claim and Complete Tutorial. */
 function gridTrigger(event) {
+  if ([WELCOME_CONTINUE, WELCOME_LOGOUT].includes(event.buttonId) && Common.isPlaying(event.player)) {
+    event.handled = true;
+    const player = event.player;
+    if (tutorial(player).stage !== 0 || !player.getPacketSender().isSubInterfaceOpen(WELCOME_GROUP)) return;
+    if (event.buttonId === WELCOME_LOGOUT) {
+      Common.core.World.queueLogoutRequest(player);
+      return;
+    }
+    setTutorial(player, { ...tutorial(player), stage: 1 });
+    resumeTutorial(player);
+    return;
+  }
   if (event.buttonId === CLOSE_COMPONENT && Common.isPlaying(event.player)) {
     event.handled = true;
     event.player.getPacketSender().closeInterface(GROUP);
@@ -319,6 +337,9 @@ function gridTrigger(event) {
     return;
   }
   if (event.buttonId === TUTORIAL_COMPONENT) {
+    if (tutorial(event.player).stage !== 3 || !event.player.getPacketSender().isSubInterfaceOpen(GROUP)
+      || triggerInts(event.argsData).length !== 0) return;
+    setTutorial(event.player, { ...tutorial(event.player), stage: TUTORIAL_DONE });
     progress({ player: event.player, tile: tutorialTile().id });
     return;
   }
@@ -335,26 +356,104 @@ function closeRequest(event) {
   event.handled = true;
 }
 
-/**
- * A new character's second welcome page (rsprox 3275, tick 36): bingo_welcome (925) as a modal over
- * the main area with its first page hidden, as the character designer closes. The first page, shown
- * before the designer, is not built: the client opens the designer itself. Opening the grid closes it.
- */
+/** Welcome → designer → welcome → orb/grid (3275). Script 8159's three pages are client-local. */
 const WELCOME_GROUP = 925;
 // On the 161 root like every gameframe mount (both clients redirect it to their layout's own); 164:16 exists only in the
 // classic-resizable layout.
 const WELCOME_UID = (161 << 16) | 16;
 const welcomed = new WeakSet();
 
-function welcome(player) {
+function tutorial(player) {
+  const saved = player.getAttribute(TUTORIAL_ATTRIBUTE);
+  // Before this flow existed, every character already received its kit at creation.
+  return saved ?? { stage: isComplete(state(player), tutorialTile()) ? TUTORIAL_DONE : 3, kitDelivered: true };
+}
+
+function setTutorial(player, value) {
+  player.setAttribute(TUTORIAL_ATTRIBUTE, value);
   const sender = player.getPacketSender();
+  sender.sendVarbit(Common.core.CacheDefinitions.getVarbitId("bingo_tutorial"), value.stage);
+  sender.sendVarbit(Common.core.CacheDefinitions.getVarbitId("bingo_icon_flash"), value.stage === 2 || state(player).flash ? 1 : 0);
+}
+
+function beginTutorial(player, isNewAccount) {
+  if (isNewAccount) setTutorial(player, { stage: 0, kitDelivered: false });
+  else if (!player.getAttribute(TUTORIAL_ATTRIBUTE)) player.setAttribute(TUTORIAL_ATTRIBUTE, tutorial(player));
+  queueMicrotask(() => {
+    if (player.isRegistered?.() !== false) resumeTutorial(player);
+  });
+}
+
+function initialDesign(request) {
+  if (Common.isPlaying(request.player)) request.handled = true;
+}
+
+function resumeTutorial(player) {
+  const stage = tutorial(player).stage;
+  if (stage === 1) Common.api.emitCustomEvent("makeover-mage:open", { player });
+  else if (stage < 3) welcome(player);
+}
+
+function appearanceConfirmed({ player }) {
+  if (!Common.isPlaying(player) || tutorial(player).stage !== 1) return;
+  setTutorial(player, { ...tutorial(player), stage: 2 });
+  welcome(player);
+}
+
+/** Plan the whole kit with the real inventory's capacity/stack rules, then commit it once. */
+function starterKit(player) {
+  const saved = tutorial(player);
+  if (saved.kitDelivered) return true;
+  const { CacheDefinitions, Item, Inventory } = Common.core;
+  const inventory = player.getInventory();
+  const planned = new Inventory(player).setItems(inventory.getCopiedItems());
+  const items = [];
+  for (const [name, amount] of Common.DATA.starterKit) {
+    const id = CacheDefinitions.getObjId(name);
+    if (id === null) {
+      Common.api.log?.("Grid Master starter kit: no obj", { name });
+      return false;
+    }
+    const item = new Item(id, amount);
+    if (planned.getAddableAmount(item) !== amount) {
+      player.sendMessage("Make room in your inventory for your starter kit, then open the grid again.");
+      return false;
+    }
+    planned.add(item, false);
+    items.push(item);
+  }
+  inventory.setItems(planned.getCopiedItems());
+  setTutorial(player, { stage: 3, kitDelivered: true });
+  inventory.refreshItems();
+  for (const item of items) Common.api.emitCustomEvent("inventory:acquired", { player, itemId: item.getId(), amount: item.getAmount() });
+  return true;
+}
+
+function welcome(player) {
+  const stage = tutorial(player).stage;
+  const sender = player.getPacketSender();
+  sender.sendInterfaceRemoval();
   sender.sendSubInterface(WELCOME_UID, WELCOME_GROUP, 0);
-  sender.sendInterfaceDisplayState((WELCOME_GROUP << 16) | 3, true);
-  sender.sendInterfaceDisplayState((WELCOME_GROUP << 16) | 4, false);
+  sender.sendInterfaceDisplayState((WELCOME_GROUP << 16) | 3, stage !== 0);
+  sender.sendInterfaceDisplayState((WELCOME_GROUP << 16) | 4, stage === 0);
+  sender.sendInterfaceFlagsRange(WELCOME_CONTINUE, -1, -1, 1 << 1);
+  sender.sendInterfaceFlagsRange((WELCOME_GROUP << 16) | 14, -1, -1, 1 << 1);
   welcomed.add(player);
 }
 
 function open(player) {
+  const stage = tutorial(player).stage;
+  if (stage < 2) {
+    resumeTutorial(player);
+    return;
+  }
+  if (stage === 2) {
+    if (!player.getPacketSender().isSubInterfaceOpen(WELCOME_GROUP)) {
+      welcome(player);
+      return;
+    }
+    if (!starterKit(player)) return;
+  }
   if (welcomed.delete(player)) player.getPacketSender().closeSubInterface(WELCOME_UID);
   const saved = state(player);
   if (saved.flash) player.setAttribute(STATE_ATTRIBUTE, { ...saved, flash: false });
@@ -362,10 +461,15 @@ function open(player) {
   const sender = player.getPacketSender();
   sender.sendSubInterface(FLOATER_UID, GROUP, 1);
   sender.sendInterfaceFlagsRange(CLOSE_COMPONENT, CLOSE_SLOT, CLOSE_SLOT, 1);
+  sender.sendInterfaceFlagsRange(CLAIM_COMPONENT, -1, -1, FLAG_SCRIPT_TRIGGER);
+  sender.sendInterfaceFlagsRange(TUTORIAL_COMPONENT, -1, -1, FLAG_SCRIPT_TRIGGER);
 }
 
 module.exports = function attach(api) {
   api.persistAttribute(STATE_ATTRIBUTE, { progress: {}, claimed: {}, flash: false });
+  api.persistAttribute(TUTORIAL_ATTRIBUTE, null);
+  api.onCustomEvent("account:initial-design", initialDesign);
+  api.onCustomEvent("appearance:confirmed", appearanceConfirmed);
   api.onCustomEvent("gridmaster:progress", progress);
   api.onCustomEvent("gridmaster:is-playing", playing);
   api.onCustomEvent("gridmaster:tiles", tilesQuery);
@@ -386,4 +490,4 @@ module.exports = function attach(api) {
   }, api.core.PlayerRights.DEVELOPER, "Completes a Grid Master tile: ::gridtile <0-48>.");
 };
 
-Object.assign(module.exports, { welcome, claimedRewards, relicKey, relicsQuery, pointsOf, sync, xpMultiplier, variables, isComplete, isEarned, points, claim, claimedText, gridTrigger, closeRequest, progress, state, STATE_ATTRIBUTE, CLAIM_COMPONENT, TUTORIAL_COMPONENT });
+Object.assign(module.exports, { beginTutorial, tutorial, TUTORIAL_ATTRIBUTE, welcome, claimedRewards, relicKey, relicsQuery, pointsOf, sync, xpMultiplier, variables, isComplete, isEarned, points, claim, claimedText, gridTrigger, closeRequest, progress, state, STATE_ATTRIBUTE, CLAIM_COMPONENT, TUTORIAL_COMPONENT });

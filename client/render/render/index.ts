@@ -70,7 +70,6 @@ export { makeActorGroupKey } from "./overlays3";
 export { appendPlayerOverheadText } from "./overlays3";
 export { appendActorHealthBars } from "./overlays3";
 export { mapOverheadColor } from "./overlays3";
-export { resolveModIcon } from "./overlays3";
 export { getSequenceVerticalOffsetTiles } from "./overlays3";
 export { resolvePlayerAnimationHeightOffsetTiles } from "./overlays3";
 export { resolvePlayerLogicalHeightTiles } from "./overlays3";

@@ -1,5 +1,5 @@
 // The Final Dawn: Ennius Tullus (14331) on the real crypt map, ticked by World.process().
-// Sources are in plugins/quests/finaldawn/Ennius.FinalDawn.js (RSProx recordings 3128 and 1162, the
+// Sources are in plugins/quests/finaldawn/Ennius.TheFinalDawn.js (RSProx recordings 3128 and 1162, the
 // OSRS Wiki). Revert check: without the plugin's registration the fight tests fail.
 const assert = require("node:assert/strict");
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -17,7 +17,7 @@ before(async () => {
   await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(path.resolve(__dirname, ".."));
   new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
   core = PluginManager.getCoreApi();
-  Ennius = require("../plugins/quests/finaldawn/Ennius.FinalDawn");
+  Ennius = require("../plugins/quests/finaldawn/Ennius.TheFinalDawn");
   Ennius(PluginManager.createApi("EnniusFinalDawnTest"));
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(1335, 9353);

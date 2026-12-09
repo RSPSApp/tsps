@@ -392,3 +392,32 @@ test('quest: the chest\'s cutscene, the fight after "Death." on the captured til
   assert.equal(quest.getStage(f.player), 9);
   assert.equal(Enforcer.inFight(f.player), false, 'the room\'s rules end with him');
 });
+
+test('quest: a fight left before he fell starts again when the chest is searched, through its own transcript', (t) => {
+  fixedRandom(t, 0.99);
+  // Stage 8 with no Enforcer: the dialogue was closed before "Death.", or the player died or logged out.
+  const f = fixture(t, { at: [1723, 9708, 0], stage: 8 });
+  f.player.setAttribute('the-final-dawn:chest-lockpick-solved', true);
+  assert.equal(findEnforcer(), undefined, 'no Enforcer to begin with');
+  const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
+  const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
+  const chest = MapObjects.get(56537, new core.Location(1723, 9709, 0), null);
+  const click = {
+    player: f.player, object: chest, definition: ObjectDefinition.forPlayer(56537, f.player), objectId: 56537, clickType: 1,
+    location: { x: 1723, y: 9709, z: 0 }, sourceLocation: { x: 1723, y: 9708, z: 0 }, handled: false,
+  };
+  PM.emitObjectInteraction(click);
+  assert.equal(click.handled, true);
+  // Not the "again" line ("You already have the scroll from this chest."): the search scene plays, and
+  // he appears only at its "Death." step, as on the first search.
+  assert.equal(findEnforcer(), undefined, 'he waits for the transcript');
+  for (let i = 0; i < 20 && !findEnforcer(); i++) {
+    f.player.getDialogueManager().advance();
+    tick();
+  }
+  const npc = findEnforcer();
+  assert.ok(npc, 'the fight starts again');
+  assert.deepEqual(tileOf(npc), [1712, 9706], '3128 649');
+  assert.deepEqual(tileOf(f.player), [1715, 9706], '3128 649');
+  assert.equal(quest.getStage(f.player), 8);
+});

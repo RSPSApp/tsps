@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/final-dawn-metzli-engine.test.cjs
 //
-// Augur Metzli's fight (plugins/quests/quests/Metzli.TheFinalDawn.js) in the real engine: every plugin loaded, the
+// Augur Metzli's fight (plugins/quests/finaldawn/Metzli.TheFinalDawn.js) in the real engine: every plugin loaded, the
 // real map and NPC definitions, The Final Dawn spawning her and the fighting Itzla as it does at stage 62 (a login in
 // the chamber), and World.process() ticks. Only the network is stubbed; Math.random and the accuracy roll are pinned.
 // Expected ticks are the live fight's (rsprox 3128 / 1162), counted from the action they belong to.
@@ -14,7 +14,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const Metzli = require("../plugins/quests/quests/Metzli.TheFinalDawn")._test;
+const Metzli = require("../plugins/quests/finaldawn/Metzli.TheFinalDawn")._test;
 
 const STAGE_METZLI = 62;
 const STAGE_METZLI_DEAD = 63;

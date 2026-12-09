@@ -56,7 +56,9 @@
  *    with real base-6 guesses and base-3 feedback; the sun puzzle uses Quest Helper's two altar orders and
  *    the player must tell Itzla where to stand; the moon puzzle uses the captured
  *    order-2 kindling counts (2, 6, 6); the crypt runs all six captured waves.
- *    Boss special attacks remain ordinary spawned bosses.
+ *    The four boss fights (the Emissary Enforcer, Lucius and Chimalli, Ennius
+ *    Tullus and Augur Metzli) are scripted from rsprox recordings 3128 and 1162
+ *    in ../finaldawn/, each keyed on its NPC ids rather than the quest stage.
  *  - The safe-house window/door sequence and purse/branch steps use the captured
  *    stages, objects and a private Janus trap scene; the potato sack, knife and
  *    purse are the captured ground pickups. The Enforcer patrol and detection
@@ -73,7 +75,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const Enforcer = require("../finaldawn/Enforcer.TheFinalDawn");
-const attachMetzliFight = require("./Metzli.TheFinalDawn");
+const attachMetzliFight = require("../finaldawn/Metzli.TheFinalDawn");
 
 module.exports = function registerTheFinalDawnQuest(api) {
   const {
@@ -2103,10 +2105,12 @@ module.exports = function registerTheFinalDawnQuest(api) {
         }
         return;
       }
-      // Ours: the fight was left (dialogue closed, death, logout) before he fell; the chest starts it again.
+      // The fight was left (dialogue closed, death, logout) before he fell: searching the chest replays
+      // its own transcript, whose "Death." step starts the fight again. The "again" line ("You already
+      // have the scroll from this chest.") doesn't fit a player who never got the scroll.
       if (stage === STAGE_FIGHT && !tracked(player, "enforcer")?.isRegistered?.()) {
         syncTracked(player, "enforcer", null);
-        spawnEnforcer(player);
+        searchTempleChest(player);
         return;
       }
       if (stage >= STAGE_FIGHT || held(player, EMISSARY_SCROLL_ITEM)) {
@@ -2735,7 +2739,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   // Capture 3128 tick 2617: the player lands at 1334,9353 and Ennius at 1337,9353, with fires
   // closing the arena's west and north sides; he attacks 4 ticks later (2621). The fight itself
-  // is ../finaldawn/Ennius.FinalDawn.js.
+  // is ../finaldawn/Ennius.TheFinalDawn.js.
   const ENNIUS_PLAYER_TILE = { x: 1334, y: 9353, z: 2 };
   const ENNIUS_BOSS_TILE = { x: 1337, y: 9353, z: 2 };
   const ENNIUS_FIRST_ATTACK_TICKS = 4;
@@ -3351,7 +3355,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onItemAction("Emissary scroll", { Read: readEmissaryScroll });
   api.onObjectInteraction(handleObject);
   api.onObjectInteraction(handleGlowingSymbol);
-  require("../finaldawn/Ennius.FinalDawn")(api);
+  require("../finaldawn/Ennius.TheFinalDawn")(api);
   api.onNpcDeath(handleNpcDeath);
   Enforcer.attach(api);
   // The twins' fight (Lucius and Chimalli) keys on their ids alone, so it lives in its own file.

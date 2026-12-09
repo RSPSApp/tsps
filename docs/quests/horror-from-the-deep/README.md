@@ -34,9 +34,17 @@ basalt pair.
   4546, with the open and close sounds 1626/1625. "This door cannot be opened from this side." otherwise.
 - **fixed** The wall's item prompt places the item only on "Yes". Study opens the metal-door close-up
   (interface 142).
-- **fixed** The dagannoth (976, then 979) and the mother arrive with the recorded camera moves, sounds and
-  hint arrows. The mother's colours change 28 ticks after she appears, then every 30. The quest
-  dagannoths keep their target across the cave: before, the mother stood at her spawn and never attacked.
+- **fixed** The dagannoth (976, 977, 978, then 979) and the mother arrive with the recorded camera moves,
+  sounds and hint arrows. The dagannoth lands on a free tile 2-4 tiles from the player. The mother is
+  marked and chitters (1618) as her scene starts, and sound 1617 plays on every colour change. Her
+  colours change 28 ticks after she appears, then every 30. The quest dagannoths keep their target
+  across the cave: before, the mother stood at her spawn and never attacked.
+- **fixed** Both arrival scenes hold the player (varbit busy, no walking, teleports or ladders) until the
+  boss arrives. A death, a teleport or a logout during a scene ends it with its boss, and talking to
+  Jossik again replaces it without a stale camera reset.
+- **fixed** Up the cave ladder (4413) the mother keeps her health and colours, as the Wiki's "up the
+  ladder" safespot needs. The first dagannoth still goes with the climb (tick 976).
+- **fixed** The reward is the Wiki's 4,662.5 XP in each skill.
 - **fixed** The basalt rocks are five pairs with their own XP (2 on the rock jumps, none to the beach or
   shore), the jump sound 2461, and the slip, tide and hit on failure.
 - **fixed** The Rellekka broken bridge dives (anim 1115) before the repair and may fail for 1-5 damage.
@@ -66,8 +74,8 @@ basalt pair.
     killed with each matching style. Spells of the wrong element and melee did no damage.
 - **Result:**
   - Stage 10 (varbit 34).
-  - Rewards: 4,662.5 XP each in Strength, Ranged and Magic; the Rusty casket; the reward scroll
-    (interface 153).
+  - Rewards: 4,662 XP each in Strength, Ranged and Magic (the code passed 4662 then; it now grants the
+    Wiki's 4,662.5); the Rusty casket; the reward scroll (interface 153).
   - Repeat talks: Jossik's post-quest casket menu, and Larrissa's thanks outside.
   - After a relog the quest stays finished.
   - The far wall doors open one way, and the doorway is a plain pass-through after the quest.
@@ -76,7 +84,9 @@ basalt pair.
   - The unrepaired bridge failed 3 times in 8, for 3-5 damage each time.
   - Larrissa's stage 4 talk inside the copy plays.
 - **Not checked:** death or logout during the mother fight with the scene running; ranged on the green form
-  (no bow was carried); the 30-tick timing against the client.
+  (no bow was carried); the 30-tick timing against the client. The review fixes after this run (the
+  scene hold and cancels, the dagannoth's forms and landing, the mother's sounds, the ladder) are covered
+  by tests only, not played in game.
 
 ### date not recorded · agent · model not recorded
 

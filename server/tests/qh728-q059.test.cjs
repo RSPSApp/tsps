@@ -36,6 +36,10 @@ function setup({ barcrawl = true } = {}) {
   const configs = new Map();
   const varps = new Map();
   const messages = [];
+  /** Every packet-sender call the fixture does not model itself, in order: [name, ...args]. */
+  const calls = [];
+  const queue = { blocked: false, reset() { return queue; }, setBlockMovement(value) { queue.blocked = value; return queue; } };
+  const life = { hitpoints: 99, registered: true };
   const tasks = [];
   const taskManager = {
     submit(task) { task.setRunning(true); tasks.push(task); },
@@ -73,7 +77,7 @@ function setup({ barcrawl = true } = {}) {
     sendConfig(id, value) { configs.set(id, value); return sender; },
     getVarbit: (id) => varbits.get(id) ?? 0,
     getVarp: (id) => varps.get(id) ?? 0,
-  }, { get(target, key) { return target[key] ?? (() => sender); } });
+  }, { get(target, key) { return target[key] ?? ((...args) => { calls.push([key, ...args]); return sender; }); } });
 
   const player = {
     getUsername: () => 'qh728-q059',
@@ -94,6 +98,9 @@ function setup({ barcrawl = true } = {}) {
     getLocation: () => ({ getX: () => location.x, getY: () => location.y, getZ: () => location.z }),
     moveTo(value) { location = { x: value.getX(), y: value.getY(), z: value.getZ() }; },
     getPrivateArea: () => null,
+    getMovementQueue: () => queue,
+    getHitpoints: () => life.hitpoints,
+    isRegistered: () => life.registered,
     isPlayer: () => true,
   };
 
@@ -140,12 +147,14 @@ function setup({ barcrawl = true } = {}) {
         moveTo(at) { this.movedTo = [at.getX(), at.getY(), at.getZ()]; },
         forceChat(text) { (this.overheads ??= []).push(text); },
         setFlag(flag) { (this.flags ??= new Set()).add(flag); },
+        setVisible(value) { this.visible = value; },
+        getSize: () => 1,
         isRegistered: () => true,
       };
       spawned.push(npc);
       return npc;
     },
-    removeNpc() {},
+    removeNpc(npc) { npc.removed = true; },
   }, { get(target, key) { return target[key] ?? (() => {}); } });
 
   hooks.custom.set('quest:is-complete', [(request) => {
@@ -161,6 +170,7 @@ function setup({ barcrawl = true } = {}) {
   };
   return {
     core, quest, player, sender, attrs, inventory, skills, varbits, configs, varps, messages, hooks, spawned, emit,
+    calls, queue, life,
     setFree(value) { free = value; },
     setLocation(x, y, z = 0) { location = { x, y, z }; },
     position() { return [location.x, location.y, location.z]; },
@@ -344,15 +354,22 @@ test('q059 mandatory handler route: start gate, bridge, key, door, light, wall, 
   assert.deepEqual(h.position(), [2513, 4626, 0], 'the far left door opens from the north');
 
   // Jossik's two spawn actions, then the dagannoth deaths.
-  h.setLocation(2518, 4634);
+  // Capture ticks 922-930: the player stood on 2517,4633.
+  h.setLocation(2517, 4633);
   h.action(N.JOSSIK_2, 'fhKQH9');
   const junior = h.spawned.at(-1);
   assert.equal(junior.getId(), 979);
   assert.equal(junior.transformationId, 976, 'it appears as horror_dagannoth_jr1');
   assert.deepEqual([junior.def.x, junior.def.y], [2509, 4637]);
-  for (let tick = 0; tick < 8; tick++) h.process();
-  assert.equal(junior.transformationId, 979, 'and fights as horror_dagannoth_jr4 8 ticks later');
-  assert.deepEqual(junior.movedTo, [2518, 4636, 0], 'beside the player');
+  const forms = [];
+  for (let tick = 0; tick < 8; tick++) {
+    h.process();
+    forms.push(junior.transformationId);
+  }
+  assert.deepEqual(forms, [976, 977, 977, 978, 978, 979, 979, 979], 'jr2 at 2 ticks, jr3 at 4, jr4 at 6');
+  const [lx, ly] = junior.movedTo;
+  assert.ok(Math.max(Math.abs(lx - 2517), Math.abs(ly - 4633)) >= 2 && Math.max(Math.abs(lx - 2517), Math.abs(ly - 4633)) <= 4,
+    `it lands 2-4 tiles from the player (recorded 2518,4636 and 2513,4634), on ${junior.movedTo}`);
   h.deathContent({ getOwner: () => h.player }, 979);
   assert.equal(h.quest.getStage(h.player), 4, 'an untracked same-ID junior cannot advance the quest');
   h.death(979);
@@ -360,18 +377,23 @@ test('q059 mandatory handler route: start gate, bridge, key, door, light, wall, 
   const jossik = JSON.stringify([...(h.player.dialogues.at(-1)?.getDialogues?.().values() ?? [])]);
   assert.ok(jossik.includes("Okay, now that the creature's dead we can get you out of here."), 'Jossik\'s talk opens');
   assert.ok(!jossik.includes("NO! No, you can't leave me now!"), 'from the player\'s line');
-  const spawnedBefore = h.spawned.length;
   h.action(N.JOSSIK_2, 'yh8sGI');
+  const mother = h.spawned.at(-1);
+  assert.equal(mother.getId(), 983, 'tick 1584: she is spawned with the scene');
+  assert.equal(mother.visible, false, 'but not shown');
   for (let tick = 0; tick < 7; tick++) h.process();
-  assert.equal(h.spawned.length, spawnedBefore, 'the mother is not there yet');
+  assert.equal(mother.visible, false, 'the mother is not there yet');
   h.process();
-  assert.equal(h.spawned.at(-1).getId(), 983, 'she appears white');
-  assert.deepEqual([h.spawned.at(-1).def.x, h.spawned.at(-1).def.y], [2517, 4653]);
-  assert.ok(h.spawned.at(-1).flags?.has('combat:keep-target'), 'she hunts her owner across the cave');
+  assert.equal(mother.visible, true, 'she appears 8 ticks later');
+  assert.equal(mother.transformationId, 983, 'white');
+  assert.deepEqual([mother.def.x, mother.def.y], [2517, 4653]);
+  assert.ok(mother.flags?.has('combat:keep-target'), 'she hunts her owner across the cave');
   h.deathContent({ getOwner: () => h.player }, 983);
   assert.equal(h.quest.getStage(h.player), 5, 'an untracked base-ID mother cannot complete the quest');
   h.death(983);
   assert.equal(h.quest.getStage(h.player), 10);
+  // Wiki: 4,662.5 XP each.
+  for (const skill of [SKILL.STRENGTH, SKILL.RANGED, SKILL.MAGIC]) assert.equal(h.skills.get(skill), 4662.5);
   // Transcript: "(The player is teleported to outside the strange wall.)"; capture tick 2396: 2515,10001.
   assert.deepEqual(h.position(), [2515, 10001, 0]);
   const said = JSON.stringify([...(h.player.dialogues.at(-1)?.getDialogues?.().values() ?? [])]);
@@ -429,6 +451,7 @@ test('q059 mother cycles canonical weaknesses and blocks damage from the wrong s
   const N = h.core.NpcIdentifiers;
   const C = h.core.CombatType;
   h.quest.setStage(h.player, 5);
+  h.setLocation(2517, 4633);
   h.action(N.JOSSIK_2, 'yh8sGI');
   // She appears 8 ticks after Jossik's last line; the camera is given back a tick later.
   for (let tick = 0; tick < 9; tick++) h.process();
@@ -462,6 +485,8 @@ test('q059 mother cycles canonical weaknesses and blocks damage from the wrong s
     assert.equal(h.messages.includes(`The Dagannoth changes to ${phases[index + 1].name}...`), false);
     h.process();
     assert.ok(h.messages.includes(`The Dagannoth changes to ${phases[index + 1].name}...`));
+    // Tick 1620 on: dagganoth_changes (1617) from her tile, radius 10, on every change.
+    assert.deepEqual(h.calls.at(-1), ['sendAreaSound', 1617, 2517, 4653, 0, 1, 0, 10]);
     assert.equal(mother.transformationId, phases[index + 1].id, `${phases[index + 1].name} transition changes cache form`);
   }
   // Transcript:Horror_from_the_Deep: each change has its overhead (blue "Krrrrrrk" ... green "Krkrkrkrkrkrkrkr").
@@ -487,6 +512,7 @@ test('q059 completes from each transformed mother content ID and rejects a non-o
   for (let index = 0; index < phases.length; index++) {
     const h = setup();
     h.quest.setStage(h.player, 5);
+    h.setLocation(2517, 4633);
     h.action(N.JOSSIK_2, 'yh8sGI');
     for (let tick = 0; tick < 8; tick++) h.process();
     const mother = h.spawned.at(-1);
@@ -502,6 +528,127 @@ test('q059 completes from each transformed mother content ID and rejects a non-o
   }
 });
 
+
+const cameraResets = (h) => h.calls.filter(([name]) => name === 'sendCameraReset').length;
+
+test('q059 both arrival scenes hold the player until the boss arrives, then give the camera back', () => {
+  const N = PluginManager.getCoreApi().NpcIdentifiers;
+  for (const [stage, action, name] of [[4, 'fhKQH9', 'dagannoth'], [5, 'yh8sGI', 'mother']]) {
+    const h = setup();
+    h.quest.setStage(h.player, stage);
+    h.setLocation(2517, 4633);
+    h.action(N.JOSSIK_2, action);
+    // Varbit busy 12393 is 1 from the last chat box until the boss arrives (ticks 921-930, 1583-1592).
+    assert.equal(h.varbits.get(12393), 1, `${name}: busy`);
+    assert.equal(h.queue.blocked, true, `${name}: no walking or teleports`);
+    const climb = { player: h.player, object: { getId: () => 4413, getLocation: () => new h.core.Location(2510, 4636, 0) }, handled: false };
+    h.emit('ladders:climb', climb);
+    assert.equal(climb.handled, true, `${name}: the ladder is claimed`);
+    assert.ok(!h.hooks.custom.has('ladders:climbUp'), `${name}: and not climbed`);
+    for (let tick = 0; tick < 7; tick++) h.process();
+    assert.equal(h.queue.blocked, true, `${name}: still held on tick 7`);
+    h.process();
+    assert.equal(h.varbits.get(12393), 0, `${name}: busy clears as the boss arrives`);
+    assert.equal(h.queue.blocked, false);
+    assert.equal(cameraResets(h), 0, `${name}: the camera is given back a tick later`);
+    h.process();
+    assert.equal(cameraResets(h), 1);
+  }
+});
+
+test('q059 the mother scene starts with the chittering and the hint arrow on her hidden spawn (tick 1584)', () => {
+  const h = setup();
+  const N = h.core.NpcIdentifiers;
+  h.quest.setStage(h.player, 5);
+  h.setLocation(2517, 4633);
+  h.action(N.JOSSIK_2, 'yh8sGI');
+  const mother = h.spawned.at(-1);
+  assert.ok(h.calls.some(([name, npc]) => name === 'sendEntityHint' && npc === mother), 'the hint arrow marks her at once');
+  assert.ok(h.calls.some((call) => JSON.stringify(call) === JSON.stringify(['sendAreaSound', 1618, 2506, 4642, 0, 1, 0, 10])),
+    'dagganoth_chitters from 2506,4642');
+});
+
+test('q059 a scene the player leaves ends at once: teleport, death and logout cancel the arrival', () => {
+  const N = PluginManager.getCoreApi().NpcIdentifiers;
+  const leaves = {
+    'a teleport out of the cave': (h) => h.setLocation(3222, 3218),
+    'a death handled elsewhere first': (h) => { h.life.hitpoints = 0; },
+    'logging out': (h) => { h.life.registered = false; },
+  };
+  for (const [stage, action] of [[4, 'fhKQH9'], [5, 'yh8sGI']]) {
+    for (const [how, leave] of Object.entries(leaves)) {
+      const h = setup();
+      h.quest.setStage(h.player, stage);
+      h.setLocation(2517, 4633);
+      h.action(N.JOSSIK_2, action);
+      const boss = h.spawned.at(-1);
+      h.process();
+      leave(h);
+      h.process();
+      assert.equal(boss.removed, true, `${how} (${action}): the boss goes`);
+      assert.equal(h.queue.blocked, false, `${how} (${action}): the hold is released`);
+      assert.equal(h.varbits.get(12393), 0);
+      assert.equal(cameraResets(h), 1, `${how} (${action}): the camera is given back`);
+      for (let tick = 0; tick < 10; tick++) h.process();
+      assert.equal(boss.movedTo, undefined, `${how} (${action}): nothing moves beside the departed player`);
+      assert.notEqual(boss.visible, true, `${how} (${action}): no mother shows`);
+      assert.equal(h.tasks.some((task) => task.isRunning()), false, `${how} (${action}): no task is left`);
+    }
+  }
+});
+
+test('q059 talking to Jossik again mid-scene replaces it without the old scene resetting the new camera', () => {
+  const h = setup();
+  const N = h.core.NpcIdentifiers;
+  h.quest.setStage(h.player, 5);
+  h.setLocation(2517, 4633);
+  h.action(N.JOSSIK_2, 'yh8sGI');
+  const first = h.spawned.at(-1);
+  for (let tick = 0; tick < 3; tick++) h.process();
+  h.action(N.JOSSIK_2, 'yh8sGI');
+  const second = h.spawned.at(-1);
+  assert.notEqual(second, first);
+  assert.equal(first.removed, true, 'the first mother goes');
+  const pan = h.calls.findLastIndex(([name]) => name === 'sendCameraLookAt');
+  assert.ok(h.calls.slice(pan).every(([name]) => name !== 'sendCameraReset'), 'nothing resets the new pan');
+  for (let tick = 0; tick < 8; tick++) h.process();
+  assert.equal(h.calls.slice(pan).filter(([name]) => name === 'sendCameraReset').length, 0, 'no stale reset while the new scene runs');
+  assert.equal(second.visible, true, 'the new mother arrives on her own clock');
+  h.process();
+  assert.equal(h.calls.slice(pan).filter(([name]) => name === 'sendCameraReset').length, 1, 'one reset, the new scene\'s own');
+  assert.equal(h.tasks.filter((task) => task.isRunning()).length, 1, 'only the new mother\'s phase task runs');
+});
+
+test('q059 up the cave ladder the mother keeps her health and colour; the first dagannoth does not stay (Wiki, tick 976)', () => {
+  const N = PluginManager.getCoreApi().NpcIdentifiers;
+  const climbUp = (h) => {
+    let arrival = null;
+    h.hooks.custom.set('ladders:climbUp', [(event) => { arrival = event.onArrival; h.player.moveTo(event.destination); }]);
+    h.emit('ladders:climb', { player: h.player, object: { getId: () => 4413, getLocation: () => new h.core.Location(2517, 4634, 0) }, handled: false });
+    arrival?.();
+  };
+  const h = setup();
+  h.quest.setStage(h.player, 5);
+  h.setLocation(2517, 4633);
+  h.action(N.JOSSIK_2, 'yh8sGI');
+  for (let tick = 0; tick < 9; tick++) h.process();
+  const mother = h.spawned.at(-1);
+  for (let tick = 0; tick < 10; tick++) h.process();
+  climbUp(h);
+  assert.notEqual(mother.removed, true, 'the mother stays while the player waits above');
+  for (let tick = 0; tick < 20; tick++) h.process();
+  assert.ok(h.messages.includes('The Dagannoth changes to blue...'), 'and her colours keep changing');
+  h.deathContent(mother, N.DAGANNOTH_MOTHER_5);
+  assert.equal(h.quest.getStage(h.player), 10, 'killing her still completes the quest');
+
+  const junior = setup();
+  junior.quest.setStage(junior.player, 4);
+  junior.setLocation(2517, 4633);
+  junior.action(N.JOSSIK_2, 'fhKQH9');
+  for (let tick = 0; tick < 9; tick++) junior.process();
+  climbUp(junior);
+  assert.equal(junior.spawned.at(-1).removed, true, 'the first dagannoth goes with the climb');
+});
 
 test('q059 auxiliary flags are earned individually and replay after bootstrap with sibling preservation', () => {
   const h = setup(), I = h.core.ItemIdentifiers, N = h.core.NpcIdentifiers;

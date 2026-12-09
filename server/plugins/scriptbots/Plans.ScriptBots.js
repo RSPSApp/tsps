@@ -8,7 +8,10 @@
 // A row with `players` runs the script on players already online (real ones too) through the
 // same `play` the agent MCP's run_script_on_players uses; a row with `count` logs new bots in.
 //
-// with 1-12 rows. A script row without a location logs its bots in where the plan is deployed
+// with 1-12 rows. A plan can declare `variables`, { name: { type, label?, default, choices?, min?, max? } }
+// (type number, string, boolean or choice): a row's `count` or any of its params may be "$name", and
+// a deploy gives each variable its default or the value the deployer sets (::sbots, the panel, the
+// agent MCP's bot_plan, the `variables` of plan-deploy). A script row without a location logs its bots in where the plan is deployed
 // (the admin's tile in game). Plans come from three places, later ones winning on the same id:
 // the defaults here, plugins (the `script-bots:plan` event, `{ plan }`, from their register()),
 // and the saved file (data/saves/script-bots-plans.json, written by plan-save and plan-delete;
@@ -27,12 +30,6 @@ const MAX_COUNT = 100;
 const ID = /^[a-z][a-z0-9_-]{0,47}$/;
 
 const DEFAULTS = Object.freeze([
-  {
-    id: "living-world",
-    name: "Living World",
-    description: "Sixty Living World accounts, each logging in where its job is and playing its persona's jobs.",
-    rows: [{ script: "living_world", count: 60, params: { where: "its job" }, location: { x: 3222, y: 3218, z: 0 } }],
-  },
   {
     id: "varrock-oaks",
     name: "Varrock oak cutters",
@@ -61,6 +58,88 @@ const fail = (message) => {
   throw new Error(message);
 };
 
+const VAR_TYPES = new Set(["number", "string", "boolean", "choice"]);
+const REF = /^\$([a-zA-Z_][a-zA-Z0-9_]{0,31})$/;
+
+function normalizeVariables(given, id) {
+  if (given === undefined) return undefined;
+  if (!given || typeof given !== "object" || Array.isArray(given)) fail(`Plan ${id}: variables must be an object`);
+  const out = {};
+  for (const [name, spec] of Object.entries(given)) {
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]{0,31}$/.test(name)) fail(`Plan ${id}: bad variable name '${name}'`);
+    if (!spec || !VAR_TYPES.has(spec.type)) fail(`Plan ${id}: variable ${name} needs a type: ${[...VAR_TYPES].join(", ")}`);
+    if (spec.type === "choice" && (!Array.isArray(spec.choices) || !spec.choices.length)) fail(`Plan ${id}: variable ${name} needs choices`);
+    const clean = { type: spec.type, label: String(spec.label ?? name).slice(0, 60), default: spec.default };
+    if (spec.type === "choice") clean.choices = spec.choices.map(String);
+    if (spec.type === "number") Object.assign(clean, spec.min !== undefined ? { min: Number(spec.min) } : {}, spec.max !== undefined ? { max: Number(spec.max) } : {});
+    checkValue(name, clean, clean.default, id);
+    out[name] = clean;
+  }
+  return out;
+}
+
+function checkValue(name, spec, value, id = "") {
+  const where = `${id ? `Plan ${id}: ` : ""}variable ${name}`;
+  switch (spec.type) {
+    case "number":
+      if (typeof value !== "number" || !Number.isFinite(value)) fail(`${where} must be a number`);
+      if ((spec.min !== undefined && value < spec.min) || (spec.max !== undefined && value > spec.max)) fail(`${where} must be ${spec.min ?? "…"}-${spec.max ?? "…"}`);
+      break;
+    case "boolean":
+      if (typeof value !== "boolean") fail(`${where} must be yes or no`);
+      break;
+    case "choice":
+      if (!spec.choices.includes(String(value))) fail(`${where} must be one of ${spec.choices.join(", ")}`);
+      break;
+    default:
+      if (typeof value !== "string") fail(`${where} must be text`);
+  }
+}
+
+/** A plan's variables with the values a deploy sets over their defaults, each checked. */
+function resolveVariables(plan, given = {}) {
+  const specs = plan.variables ?? {};
+  for (const name of Object.keys(given ?? {})) if (!specs[name]) fail(`Plan ${plan.id} has no variable '${name}'`);
+  const values = {};
+  for (const [name, spec] of Object.entries(specs)) {
+    const value = given?.[name] !== undefined ? given[name] : spec.default;
+    checkValue(name, spec, value, plan.id);
+    values[name] = value;
+  }
+  return values;
+}
+
+/** Typed variable values from text ("12", "yes", "minigames"), as the chat command and the window give them. */
+function coerceVariables(plan, text = {}) {
+  const specs = plan.variables ?? {};
+  const out = {};
+  for (const [name, raw] of Object.entries(text)) {
+    const spec = specs[name];
+    if (!spec) fail(`Plan ${plan.id} has no variable '${name}'`);
+    if (typeof raw !== "string") {
+      out[name] = raw;
+    } else if (spec.type === "number") {
+      out[name] = Number(raw);
+    } else if (spec.type === "boolean") {
+      out[name] = ["yes", "true", "on", "1"].includes(raw.toLowerCase());
+    } else {
+      out[name] = raw;
+    }
+  }
+  return out;
+}
+
+/** A row with its "$name" counts and params replaced by the variables' values. */
+function substitute(row, values) {
+  const pick = (value) => {
+    const name = typeof value === "string" ? REF.exec(value)?.[1] : null;
+    return name !== null && name !== undefined ? values[name] : value;
+  };
+  const out = { ...row, params: Object.fromEntries(Object.entries(row.params ?? {}).map(([key, value]) => [key, pick(value)])) };
+  if (row.count !== undefined) out.count = pick(row.count);
+  return out;
+}
+
 function checkTile(tile, where) {
   if (tile === undefined || tile === null) return undefined;
   const { x, y, z = 0 } = tile;
@@ -76,12 +155,19 @@ function normalize(given, known = {}) {
   const name = String(given.name ?? id).trim().slice(0, 48) || id;
   const rows = Array.isArray(given.rows) ? given.rows : fail(`Plan ${id} needs rows`);
   if (!rows.length || rows.length > MAX_ROWS) fail(`Plan ${id} needs 1-${MAX_ROWS} rows`);
+  const variables = normalizeVariables(given.variables, id);
+  const declared = (value, where) => {
+    const name = typeof value === "string" ? REF.exec(value)?.[1] : null;
+    if (name && !variables?.[name]) fail(`${where}: variable '${name}' is not declared`);
+    return !!name;
+  };
   return {
-    id, name, description: String(given.description ?? "").slice(0, 200),
+    id, name, description: String(given.description ?? "").slice(0, 200), ...(variables ? { variables } : {}),
     rows: rows.map((row, index) => {
       const where = `Plan ${id} row ${index + 1}`;
       const params = row?.params ?? {};
       if (typeof params !== "object" || Array.isArray(params)) fail(`${where}: params must be an object`);
+      for (const value of Object.values(params)) declared(value, where);
       const script = String(row?.script ?? "");
       if (!script) fail(`${where}: name a script`);
       if (known.scripts && !known.scripts.has(script)) fail(`${where}: no script '${script}'`);
@@ -90,8 +176,9 @@ function normalize(given, known = {}) {
         if (!players.length || players.length > MAX_COUNT) fail(`${where}: players must name 1-${MAX_COUNT} players`);
         return { script, count: players.length, params: { ...params }, players: [...new Set(players)] };
       }
-      const count = Number(row.count ?? 1);
-      if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) fail(`${where}: count must be 1-${MAX_COUNT}`);
+      const counted = declared(row.count, where);
+      const count = counted ? row.count : Number(row.count ?? 1);
+      if (!counted && (!Number.isInteger(count) || count < 1 || count > MAX_COUNT)) fail(`${where}: count must be 1-${MAX_COUNT}`);
       const out = { script, count, params: { ...params } };
       const location = checkTile(row.location ?? row.at, where);
       if (location) out.location = location;
@@ -138,7 +225,7 @@ function list() {
   for (const id of state.removed) if (!state.saved.has(id)) all.delete(id);
   return [...all.values()].map((plan) => {
     const deployed = state.deployed.get(plan.id);
-    return { ...plan, deployed: deployed ? { bots: [...deployed.bots], players: [...deployed.players] } : null };
+    return { ...plan, deployed: deployed ? { bots: [...deployed.bots], players: [...deployed.players], variables: { ...deployed.values } } : null };
   });
 }
 
@@ -181,12 +268,19 @@ function registerPluginPlan(given) {
  * Deploys a plan through `deploy(args)`. Rows without a location use `location`. A row that could
  * not log its bots in is reported, not fatal.
  */
-function deploy(id, { location, deploy: deployBots, play, source = "plan", rows: given = null }) {
-  const plan = given ? { ...get(id), rows: normalize({ id, rows: given }).rows } : get(id);
+function deploy(id, { location, deploy: deployBots, play, source = "plan", rows: given = null, variables = {} }) {
+  const base = get(id);
+  const values = resolveVariables(base, variables);
+  const chosen = given ? { ...base, rows: normalize({ id, variables: base.variables, rows: given }).rows } : base;
+  const plan = { ...chosen, rows: chosen.rows.map((row) => substitute(row, values)) };
+  for (const [index, row] of plan.rows.entries()) {
+    if (!row.players && (!Number.isInteger(row.count) || row.count < 0 || row.count > MAX_COUNT)) fail(`Plan ${plan.id} row ${index + 1}: count must be 0-${MAX_COUNT}`);
+  }
   if (state.deployed.has(plan.id)) fail(`Plan ${plan.name} is already deployed; stop it first`);
-  const record = { bots: [], players: [], at: location ?? null };
+  const record = { bots: [], players: [], at: location ?? null, values };
   const problems = [];
   for (const [index, row] of plan.rows.entries()) {
+    if (!row.players && row.count === 0) continue; // a variable set to none: the row has nobody
     try {
       if (row.players) {
         for (const username of row.players) {
@@ -208,7 +302,7 @@ function deploy(id, { location, deploy: deployBots, play, source = "plan", rows:
     }
   }
   if (record.bots.length || record.players.length) state.deployed.set(plan.id, record);
-  return { plan: plan.id, name: plan.name, bots: record.bots, players: record.players, problems };
+  return { plan: plan.id, name: plan.name, bots: record.bots, players: record.players, variables: values, problems };
 }
 
 /** Stops a deployed plan: its bots log out (`removeBot(name)`). */
@@ -252,4 +346,4 @@ function reset() {
   state.loaded = false;
 }
 
-module.exports = { DEFAULTS, MAX_ROWS, list, get, save, remove, deploy, stop, forget, registerPluginPlan, normalize, reset, _state: state };
+module.exports = { coerceVariables, resolveVariables, substitute, DEFAULTS, MAX_ROWS, list, get, save, remove, deploy, stop, forget, registerPluginPlan, normalize, reset, _state: state };

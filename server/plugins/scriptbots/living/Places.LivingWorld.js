@@ -9,7 +9,8 @@
 //   quest, Slayer      roams by the quest's first place or the Slayer master;
 //   PK trip            the pvp_fighter script at the Edgeville ditch;
 //   idle               roams a bank;
-//   boss, minigame     paper only.
+//   minigame           roams its lobby when data/live-jobs.json has one, else a bank;
+//   boss               roams a bank: its fight is in an instance, so it gears up where players see it.
 
 const D = require("./Data.LivingWorld");
 const World = require("./World.LivingWorld");
@@ -73,6 +74,19 @@ function place(profile) {
       break;
     }
     case "idle": {
+      const bank = nearest(banks(), from);
+      doing.at = bank ? [bank.x, bank.y, bank.z ?? 0] : null;
+      doing.live = roam(bank, 4);
+      break;
+    }
+    case "minigame": {
+      const lobby = live().minigames?.[doing.key];
+      const bank = lobby ? null : nearest(banks(), from);
+      doing.at = lobby ? tile(lobby.at) : bank ? [bank.x, bank.y, bank.z ?? 0] : null;
+      doing.live = lobby ? roam({ x: lobby.at[0], y: lobby.at[1], z: lobby.at[2] ?? 0 }, lobby.radius ?? 5) : roam(bank, 4);
+      break;
+    }
+    case "boss": {
       const bank = nearest(banks(), from);
       doing.at = bank ? [bank.x, bank.y, bank.z ?? 0] : null;
       doing.live = roam(bank, 4);

@@ -200,9 +200,10 @@ module.exports = function registerSdkTools(ctx, { emit }) {
       op: z.enum(["deploy", "stop", "save", "delete"]),
       id: z.string().optional().describe("The plan id (deploy, stop, delete)"),
       location: z.object({ x: z.number().int(), y: z.number().int(), z: z.number().int().default(0) }).optional().describe("For deploy: where rows without a location log in"),
-      plan: z.record(z.any()).optional().describe("For save: the plan"),
+      plan: z.record(z.any()).optional().describe("For save: the plan. It may declare `variables` ({ name: { type: number|string|boolean|choice, label?, default, choices?, min?, max? } }); a row's count or a param value can then be \"$name\"."),
+      variables: z.record(z.any()).optional().describe("For deploy: values for the plan's variables (bot_plans lists them), e.g. { skillers: 20, where: \"here\" }; the rest keep their defaults"),
     },
-    async ({ op, id, location, plan }) => (op === "save" ? control("plan-save", { plan }) : control(`plan-${op}`, { id, location, source: "mcp" })),
+    async ({ op, id, location, plan, variables }) => (op === "save" ? control("plan-save", { plan }) : control(`plan-${op}`, { id, location, variables, source: "mcp" })),
   );
 
   tool(

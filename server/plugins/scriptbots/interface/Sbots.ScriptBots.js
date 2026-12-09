@@ -8,8 +8,9 @@
 //             Hold / Release, Log out, All out.
 //   Scripts   every bot script with a draft of its parameters to edit before deploying, and who
 //             runs it: new bots where you stand (how many), you, or another player by name.
-//   Plans     deployment plans (Plans.ScriptBots): deploy here, stop, delete, and Save bots, which
-//             saves the bots in the game now as a plan.
+//   Plans     deployment plans (Plans.ScriptBots): set a plan's variables (how many of each kind, where,
+//             which persona), deploy here, stop, delete, and Save bots, which saves the bots in the game
+//             now as a plan.
 //   Me        Auto-skill, after the Living World bots' window: pick a skill, then one of its jobs
 //             (nearest first, with how far and which way), where to do it and at what pace, Start.
 //             It runs the skilling script on you; Stop ends it.
@@ -148,7 +149,9 @@ function makeHandlers(ctx) {
       })),
       inspect(state, row) {
         if (!row) return { title: "No plan selected", subtitle: "Save bots makes one from the game", fields: [] };
-        const fields = row.plan.rows.map((entry) => ({ kind: "info", label: `${entry.count} ${entry.script}`, value: entry.location ? `${entry.location.x} ${entry.location.y}` : "here" }));
+        const draft = draftOf(state, { id: `plan:${row.plan.id}` });
+        const variables = Object.entries(row.plan.variables ?? {}).map(([key, spec]) => ({ kind: "param", key, spec, label: spec.label ?? key, value: draft.params[key] ?? spec.default }));
+        const fields = [...variables, ...row.plan.rows.map((entry) => ({ kind: "info", label: `${entry.count} ${entry.script}`, value: entry.location ? `${entry.location.x} ${entry.location.y}` : "here" }))];
         const subtitle = row.plan.deployed ? `Deployed: ${row.plan.deployed.bots.length} bots` : row.plan.description || `From ${row.plan.source}`;
         return { title: row.plan.name, subtitle, fields };
       },
@@ -351,8 +354,8 @@ function makeHandlers(ctx) {
     if (state.tab === TAB.BOTS) {
       control("params", { username: row.key, params: { [field.key]: value } });
       state.status = `${row.label}: ${field.label} is now ${valueText(value)}`;
-    } else if (state.tab === TAB.SCRIPTS) {
-      const draft = draftOf(state, row.script);
+    } else if (state.tab === TAB.SCRIPTS || state.tab === TAB.PLANS) {
+      const draft = draftOf(state, state.tab === TAB.SCRIPTS ? row.script : { id: `plan:${row.plan.id}` });
       if (value === undefined) delete draft.params[field.key];
       else draft.params[field.key] = value;
     }
@@ -513,7 +516,8 @@ function makeHandlers(ctx) {
           return `Stopped ${row.label}: ${stopped.removed.length} bots logged out`;
         }
         {
-          const result = control("plan-deploy", { id: row.key, location: here(player), source: "sbots" });
+          const variables = draftOf(state, { id: `plan:${row.key}` }).params;
+          const result = control("plan-deploy", { id: row.key, location: here(player), source: "sbots", variables });
           return `${row.label}: ${result.bots.length} bots${result.problems.length ? `; ${result.problems[0]}` : ""}`;
         }
       case TAB.ME: {

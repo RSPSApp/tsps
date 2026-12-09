@@ -1,23 +1,210 @@
 {
   "_comment": "Hand-maintained (ScriptBots Living World): the background work methods a bot plays live through a ScriptBots skilling routine (scripts/skilling/data/skilling-routines.json), by the method's product, and where. Methods not listed are played on paper only; their bots hang around a bank (bank skills) or are not brought into the game.",
   "routines": {
-    "LOGS": { "routine": "normal_trees", "at": [3184, 3231, 0] },
-    "OAK_LOGS": { "routine": "oak_trees", "at": [3167, 3419, 0] },
-    "WILLOW_LOGS": { "routine": "willow_trees", "at": [3087, 3235, 0] },
-    "YEW_LOGS": { "routine": "yew_trees", "at": [3087, 3476, 0] },
-    "COPPER_ORE": { "routine": "copper_tin_rocks", "at": [3287, 3364, 0] },
-    "TIN_ORE": { "routine": "copper_tin_rocks", "at": [3287, 3364, 0] },
-    "IRON_ORE": { "routine": "iron_rocks", "at": [3286, 3368, 0] },
-    "COAL": { "routine": "coal_rocks", "at": [3082, 3422, 0] },
-    "MITHRIL_ORE": { "routine": "mithril_rocks", "at": [3302, 3313, 0] },
-    "RAW_SHRIMPS": { "routine": "net_fishing", "at": [3087, 3228, 0] },
-    "RAW_ANCHOVIES": { "routine": "net_fishing", "at": [3087, 3228, 0] },
-    "RAW_TROUT": { "routine": "fly_fishing", "at": [3104, 3424, 0] },
-    "RAW_SALMON": { "routine": "fly_fishing", "at": [3104, 3424, 0] },
-    "RAW_LOBSTER": { "routine": "lobster_fishing", "at": [2837, 3432, 0] },
-    "RAW_TUNA": { "routine": "harpoon_fishing", "at": [2840, 3432, 0] },
-    "RAW_SWORDFISH": { "routine": "harpoon_fishing", "at": [2840, 3432, 0] }
+    "LOGS": {
+      "routine": "normal_trees",
+      "at": [
+        3184,
+        3231,
+        0
+      ]
+    },
+    "OAK_LOGS": {
+      "routine": "oak_trees",
+      "at": [
+        3167,
+        3419,
+        0
+      ]
+    },
+    "WILLOW_LOGS": {
+      "routine": "willow_trees",
+      "at": [
+        3087,
+        3235,
+        0
+      ]
+    },
+    "YEW_LOGS": {
+      "routine": "yew_trees",
+      "at": [
+        3087,
+        3476,
+        0
+      ]
+    },
+    "COPPER_ORE": {
+      "routine": "copper_tin_rocks",
+      "at": [
+        3287,
+        3364,
+        0
+      ]
+    },
+    "TIN_ORE": {
+      "routine": "copper_tin_rocks",
+      "at": [
+        3287,
+        3364,
+        0
+      ]
+    },
+    "IRON_ORE": {
+      "routine": "iron_rocks",
+      "at": [
+        3286,
+        3368,
+        0
+      ]
+    },
+    "COAL": {
+      "routine": "coal_rocks",
+      "at": [
+        3082,
+        3422,
+        0
+      ]
+    },
+    "MITHRIL_ORE": {
+      "routine": "mithril_rocks",
+      "at": [
+        3302,
+        3313,
+        0
+      ]
+    },
+    "RAW_SHRIMPS": {
+      "routine": "net_fishing",
+      "at": [
+        3087,
+        3228,
+        0
+      ]
+    },
+    "RAW_ANCHOVIES": {
+      "routine": "net_fishing",
+      "at": [
+        3087,
+        3228,
+        0
+      ]
+    },
+    "RAW_TROUT": {
+      "routine": "fly_fishing",
+      "at": [
+        3104,
+        3424,
+        0
+      ]
+    },
+    "RAW_SALMON": {
+      "routine": "fly_fishing",
+      "at": [
+        3104,
+        3424,
+        0
+      ]
+    },
+    "RAW_LOBSTER": {
+      "routine": "lobster_fishing",
+      "at": [
+        2837,
+        3432,
+        0
+      ]
+    },
+    "RAW_TUNA": {
+      "routine": "harpoon_fishing",
+      "at": [
+        2840,
+        3432,
+        0
+      ]
+    },
+    "RAW_SWORDFISH": {
+      "routine": "harpoon_fishing",
+      "at": [
+        2840,
+        3432,
+        0
+      ]
+    }
   },
-  "bankSkills": ["cooking", "crafting", "fletching", "herblore", "smithing", "magic", "prayer", "firemaking"],
-  "pk": { "at": [3087, 3523, 0], "script": "pvp_fighter" }
+  "bankSkills": [
+    "cooking",
+    "crafting",
+    "fletching",
+    "herblore",
+    "smithing",
+    "magic",
+    "prayer",
+    "firemaking"
+  ],
+  "pk": {
+    "at": [
+      3087,
+      3523,
+      0
+    ],
+    "script": "pvp_fighter"
+  },
+  "minigames": {
+    "_about": "Where a minigame job is played live: its lobby, where bots wait for a game (roam). A minigame not listed is played on paper, and its bot waits at a bank.",
+    "pest_control": {
+      "at": [
+        2657,
+        2639,
+        0
+      ],
+      "radius": 6
+    },
+    "castle_wars": {
+      "at": [
+        2440,
+        3090,
+        0
+      ],
+      "radius": 5
+    },
+    "soul_wars": {
+      "at": [
+        2209,
+        2858,
+        0
+      ],
+      "radius": 5
+    },
+    "barbarian_assault": {
+      "at": [
+        2534,
+        3572,
+        0
+      ],
+      "radius": 5
+    },
+    "wintertodt": {
+      "at": [
+        1630,
+        3945,
+        0
+      ],
+      "radius": 6
+    },
+    "tempoross": {
+      "at": [
+        3137,
+        2842,
+        0
+      ],
+      "radius": 6
+    },
+    "last_man_standing": {
+      "at": [
+        3139,
+        3635,
+        0
+      ],
+      "radius": 6
+    }
+  }
 }

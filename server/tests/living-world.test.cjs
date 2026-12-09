@@ -155,7 +155,14 @@ test("places: a skilling routine's job plays the skilling script there, a PK tri
   assert.equal(profile.doing.live.script, "pvp_fighter");
   profile.doing = { kind: "boss", key: "giant_mole", label: "Killing Giant Mole", left: 10, xp: 0 };
   place(profile);
-  assert.equal(profile.doing.live, null, "a boss trip is played on paper only");
+  assert.equal(profile.doing.live.script, "roam", "a boss trip gears up at a bank where players see it");
+  profile.doing = { kind: "minigame", key: "pest_control", label: "Playing Pest Control", left: 10, xp: 0 };
+  place(profile);
+  assert.deepEqual(profile.doing.at, [2657, 2639, 0], "a minigame with a lobby is played there");
+  assert.equal(profile.doing.live.script, "roam");
+  profile.doing = { kind: "minigame", key: "some_unlisted_game", label: "Playing it", left: 10, xp: 0 };
+  place(profile);
+  assert.equal(profile.doing.live.script, "roam", "a minigame without a lobby waits at a bank");
   profile.doing = { kind: "idle", key: "bank", label: "Standing at a bank", left: 10, xp: 0 };
   place(profile);
   assert.equal(profile.doing.live.script, "roam");
@@ -180,12 +187,14 @@ test("living_world: a director script that logs accounts in, plays their jobs an
   const LivingWorld = require("../plugins/scriptbots/living/LivingWorld.plugin");
   const registered = [];
   const listeners = new Map();
-  LivingWorld.register({ onCustomEvent: (name, fn) => listeners.set(name, fn), onServerShutdown() {} });
+  const plans = [];
+  LivingWorld.register({ onCustomEvent: (name, fn) => listeners.set(name, fn), emitCustomEvent: (name, event) => name === "script-bots:plan" && plans.push(event.plan), onServerShutdown() {} });
+  assert.ok(plans.some((plan) => plan.id === "living-world") && plans.some((plan) => plan.id === "living-minigamers"), "the Living World plans are registered with ScriptBots");
   listeners.get("sdk:collect-scripts")({ register: (script) => registered.push(defineBotScript(script)) });
   const [script] = registered;
   assert.equal(script.id, "living_world");
   assert.equal(script.style, "director");
-  assert.deepEqual(Object.keys(script.params), ["persona", "account", "where"]);
+  assert.deepEqual(Object.keys(script.params), ["persona", "account", "where", "focus"]);
 
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "living-")), "living-world.json");
   Object.assign(LivingWorld._state, { file, roster: null, world: null, chat: null });
@@ -248,4 +257,33 @@ test("a director outside a host plays its picks in turn, each for its time", asy
   assert.deepEqual(picks.map((entry) => entry.previous), [null, "counter", "counter"]);
   assert.equal(picks[0].username, "Tester");
   assert.ok(ticks >= 2, "each pick ran until its time was up");
+});
+
+test("focus: a kind of job is certain when the account can do it, whatever the persona", () => {
+  const { World, profile, flush } = (() => {
+    const LW = require("../plugins/scriptbots/living/LivingWorld.plugin");
+    return { World: require("../plugins/scriptbots/living/World.LivingWorld"), profile: null, flush: LW };
+  })();
+  const D = require("../plugins/scriptbots/living/Data.LivingWorld");
+  const Roster = require("../plugins/scriptbots/living/Roster.LivingWorld");
+  const taken = new Set();
+  const account = Roster.newProfile(taken);
+  account.persona = "casual";
+  account.build = "main"; // a build that fights (a new profile may be a peaceful one)
+  for (const skill of D.SKILLS) account.xp[skill] = 13_034_431; // maxed: every gate is open
+  account.items[D.COINS()] = 50_000_000;
+  account.quests = [];
+  const w = World.createWorld({ roster: { bots: [account] }, place: () => {}, isLive: () => false });
+  // Picks are random (a boss with no supplies falls back to work): the focus must dominate, and
+  // a focus never picks another kind of trip.
+  const share = (focus, kind) => {
+    const picks = Array.from({ length: 60 }, () => World.pickJob(account, Date.now(), w, focus).kind);
+    assert.ok(picks.every((picked) => picked === kind || picked === "work" || picked === "idle"), `${focus} picked ${[...new Set(picks)]}`);
+    return picks.filter((picked) => picked === kind).length / picks.length;
+  };
+  for (const [focus, kind] of [["pking", "pk"], ["minigames", "minigame"], ["bossing", "boss"], ["slayer", "slayer"], ["banking", "idle"]]) {
+    assert.ok(share(focus, kind) >= 0.6, `${focus} mostly plays ${kind}`);
+  }
+  assert.equal(share("skilling", "work") + 0, share("skilling", "work"));
+  assert.ok(flush.script.params.focus.choices.includes("minigames"));
 });

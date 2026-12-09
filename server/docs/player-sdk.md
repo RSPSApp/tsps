@@ -1,5 +1,7 @@
 # Player SDK (design)
 
+> Writing a script? Start with [docs/agents/bot-scripts.md](agents/bot-scripts.md).
+
 Status: **built**. The SDK, the bot script framework and the PvP bots (`pvp_fighter`, on the SDK
 alone) are in; the other scripted routines move over next (see [What is still to move](#what-is-still-to-move)).
 

@@ -286,22 +286,27 @@ function minigameChoices(profile) {
 const BEFORE_PK = 40;
 
 /** Picks its next job (see the file's head for the order). */
-function pickJob(profile, nowMs, world) {
+function pickJob(profile, nowMs, world, focus = "any") {
   const persona = Roster.PERSONAS[profile.persona] ?? Roster.PERSONAS.casual;
+  // `focus` narrows what it does: "any" is the persona's own mix; a kind makes that kind of job
+  // certain when the account can do it (the rest of the time it is the persona's skilling).
+  const gate = (kind, chance) => (focus === "any" ? Math.random() < chance : focus === kind);
   const next = nextQuest(profile);
   profile.questGoal = next?.missing?.length ? Object.fromEntries(next.missing.filter(([skill]) => D.SKILLS.includes(skill))) : null;
   const combat = D.combatOf(profile.xp);
   const job = (fields) => ({ startedAt: nowMs, xp: 0, ...fields });
 
-  if (!Roster.peaceful(profile) && combat >= BEFORE_PK && Math.random() < persona.pk) {
+  if (focus === "banking") return { startedAt: nowMs, xp: 0, kind: "idle", key: "bank", label: "Standing at a bank", left: D.between([10, 30]) };
+  if (!Roster.peaceful(profile) && combat >= BEFORE_PK && gate("pking", persona.pk)) {
     return job({ kind: "pk", key: "edgeville", label: "PKing at the Edgeville ditch", left: D.between([10, 30]), kills: 0, deaths: 0 });
   }
-  if (next && !next.missing.length && Math.random() < persona.quest) {
+  if (next && !next.missing.length && gate("questing", persona.quest)) {
     return job({ kind: "quest", key: next.key, label: `Questing: ${next.entry.name}`, left: D.between(members(profile, world) ? [20, 60] : QUEST_MINUTES) });
   }
-  if (!Roster.peaceful(profile) && members(profile, world) && Math.random() < persona.boss) {
+  const fights = focus === "any" ? Math.random() < persona.boss : focus === "slayer" || focus === "bossing";
+  if (!Roster.peaceful(profile) && members(profile, world) && fights) {
     const slayer = D.file("bosses.json").slayer;
-    if (Math.random() < 0.5 && combat >= 30) {
+    if ((focus === "any" ? Math.random() < 0.5 : focus === "slayer") && combat >= 30) {
       return job({ kind: "slayer", key: "task", label: "On a Slayer task", left: D.between(slayer.taskMinutes ?? [35, 70]), kills: 0 });
     }
     const bosses = bossChoices(profile);
@@ -310,7 +315,7 @@ function pickJob(profile, nowMs, world) {
       return job({ kind: "boss", key: boss.key, label: `Killing ${boss.name}`, left: D.between([20, 40]), kills: 0, died: false });
     }
   }
-  if (Math.random() < persona.minigame) {
+  if (gate("minigames", persona.minigame)) {
     const games = minigameChoices(profile).filter(({ game }) => members(profile, world) || game.f2p === true);
     if (games.length) {
       const { key, game } = D.pick(games);

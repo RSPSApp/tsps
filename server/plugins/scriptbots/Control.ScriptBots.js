@@ -22,7 +22,8 @@
 //   plans                                          the deployment plans (Plans.ScriptBots), each with what it has deployed
 //   plan-save   plan                               add or replace a plan
 //   plan-delete id                                 delete a plan (stops it first)
-//   plan-deploy id, location?                      deploy a plan; rows without a location use this one
+//   plan-deploy id, location?, variables?          deploy a plan; rows without a location use this one; variables
+//                                                  are values for the plan's declared variables (defaults otherwise)
 //   play-many   players, script, params            one script on several online players (bots or real)
 //   plan-stop   id                                 log a plan's bots out
 //
@@ -193,8 +194,8 @@ const actions = {
     if (Plans.list().find((plan) => plan.id === String(id).toLowerCase())?.deployed) stopPlan({ id });
     return Plans.remove(id);
   },
-  "plan-deploy": ({ id, location, source = "plan", rows }) => Plans.deploy(id, {
-    location, source, rows,
+  "plan-deploy": ({ id, location, source = "plan", rows, variables }) => Plans.deploy(id, {
+    location, source, rows, variables: Plans.coerceVariables(Plans.get(id), variables ?? {}),
     deploy: (args) => deploy(args),
     play: (args) => play(args),
   }),
@@ -330,13 +331,14 @@ function command({ player, parts = [] }) {
         say(player, `Removed ${botName(rest[0])}`);
         break;
       case "plans":
-        say(player, Plans.list().map((plan) => `${plan.id}${plan.deployed ? " (deployed)" : ""}`).join(", ") || "No plans");
+        say(player, Plans.list().map((plan) => `${plan.id}${plan.variables ? ` [${Object.keys(plan.variables).join(" ")}]` : ""}${plan.deployed ? " (deployed)" : ""}`).join(", ") || "No plans");
         break;
       case "plan": {
-        const [op = "", id] = rest;
+        const [op = "", id, ...words] = rest;
         if (op === "deploy" || op === "start") {
           const at = player.getLocation();
-          const result = actions["plan-deploy"]({ id, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, source: "command" });
+          const variables = Plans.coerceVariables(Plans.get(id), parseCommandParams(words.join(" ")));
+          const result = actions["plan-deploy"]({ id, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, source: "command", variables });
           say(player, `Plan ${result.name}: ${result.bots.length} bots${result.problems.length ? `; ${result.problems.join("; ")}` : ""}`);
         } else if (op === "stop") {
           const result = stopPlan({ id });
@@ -344,7 +346,7 @@ function command({ player, parts = [] }) {
         } else if (op === "delete") {
           say(player, `Deleted plan ${actions["plan-delete"]({ id }).removed}`);
         } else {
-          say(player, "::sbot plan deploy|stop|delete <id>; ::sbot plans; build plans in ::sbots");
+          say(player, "::sbot plan deploy <id> [variable value ...] | stop <id> | delete <id>; ::sbot plans; build plans in ::sbots");
         }
         break;
       }

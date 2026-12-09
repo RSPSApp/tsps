@@ -49,7 +49,7 @@ beforeEach(setup);
 
 test("default plans are listed; Living World's plan logs living_world accounts in", () => {
   const ids = control("plans").map((plan) => plan.id);
-  for (const id of ["living-world", "varrock-oaks", "wilderness-pvp"]) assert.ok(ids.includes(id), id);
+  for (const id of ["varrock-oaks", "wilderness-pvp"]) assert.ok(ids.includes(id), id);
 });
 
 test("save, deploy where the admin stands, stop: bots log out", () => {
@@ -136,4 +136,27 @@ test("play-many reports the players that could not take the script", () => {
   const result = control("play-many", { players: ["Ann", "Bad"], script: "roam" });
   assert.deepEqual(result.played, ["Ann"]);
   assert.match(result.problems[0], /Bad: offline/);
+});
+
+test("plan variables: defaults, set at deploy, checked, and a count of none skips the row", () => {
+  setup();
+  const plan = {
+    id: "mix", name: "Mix",
+    variables: { skillers: { type: "number", label: "Skillers", default: 3, min: 0, max: 10 }, mode: { type: "choice", choices: ["a", "b"], default: "a" } },
+    rows: [{ script: "roam", count: "$skillers", params: { radius: 4, mode: "$mode" } }, { script: "skilling", count: "$skillers", params: {} }],
+  };
+  control("plan-save", { plan });
+  const first = control("plan-deploy", { id: "mix", location: { x: 1, y: 1, z: 0 } });
+  assert.equal(first.bots.length, 6, "defaults: 3 + 3");
+  assert.deepEqual(first.variables, { skillers: 3, mode: "a" });
+  assert.equal(spawned[0].script, "roam");
+  control("plan-stop", { id: "mix" });
+  spawned.length = 0;
+  const second = control("plan-deploy", { id: "mix", location: { x: 1, y: 1, z: 0 }, variables: { skillers: "0", mode: "b" } });
+  assert.equal(second.bots.length, 0, "none of them: nobody logs in");
+  assert.deepEqual(second.variables, { skillers: 0, mode: "b" });
+  assert.throws(() => control("plan-deploy", { id: "mix", location: { x: 1, y: 1, z: 0 }, variables: { skillers: 99 } }), /must be 0-10/);
+  assert.throws(() => control("plan-deploy", { id: "mix", location: { x: 1, y: 1, z: 0 }, variables: { nope: 1 } }), /no variable/);
+  assert.throws(() => control("plan-save", { plan: { id: "bad", name: "Bad", rows: [{ script: "roam", count: "$missing" }] } }), /not declared/);
+  assert.ok(control("plans").find((entry) => entry.id === "mix").variables.skillers, "listed with its variables");
 });

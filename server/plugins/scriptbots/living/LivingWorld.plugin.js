@@ -16,6 +16,8 @@
 //   persona   any, or only accounts with this persona
 //   account   one account by name (a new one is made if the roster has none by that name)
 //   where     "its job": each logs in where its job is; "here": all log in where they are deployed
+//   focus     "any": the persona's own mix; or only skilling, questing, slayer, bossing, minigames, pking
+//             or banking (see World.pickJob)
 //
 // It reads the game through the player SDK's server view alone and uses nothing of the core API.
 
@@ -26,8 +28,10 @@ const World = require("./World.LivingWorld");
 const { place } = require("./Places.LivingWorld");
 const { createChat } = require("./Chat.LivingWorld");
 const { worldServer } = require("../../sdk/Server.PlayerSdk");
+const { PLANS } = require("./Plans.LivingWorld");
 
 const PERSONAS = Object.keys(Roster.PERSONAS);
+const FOCUS = ["any", "skilling", "questing", "slayer", "bossing", "minigames", "pking", "banking"];
 const MAX_JOB_MS = 30 * 60_000;
 const CHAT_EVERY_MS = 6_000;
 const SAVE_EVERY_MS = 5 * 60_000;
@@ -94,12 +98,12 @@ function setupOf(profile) {
 }
 
 /** Its next job it can play in the game. Jobs only played on paper (bosses, minigames) are passed over. */
-function nextLiveJob(profile, nowMs) {
+function nextLiveJob(profile, nowMs, focus = "any") {
   const w = world();
   for (let tries = 0; tries < 10; tries++) {
     if (!profile.doing || profile.doing.left <= 0.01) {
       if (profile.doing) World.finish(profile, nowMs, w);
-      profile.doing = World.pickJob(profile, nowMs, w);
+      profile.doing = World.pickJob(profile, nowMs, w, focus);
     }
     place(profile);
     if (profile.doing.live) return profile.doing;
@@ -131,7 +135,7 @@ function accounts({ count, params, at, names, taken }) {
   }
   const result = wanted.map((profile) => {
     world().catchUp(profile, nowMs);
-    const job = nextLiveJob(profile, nowMs);
+    const job = nextLiveJob(profile, nowMs, params.focus);
     const jitter = (value) => value + Math.round((Math.random() * 2 - 1) * JITTER);
     const there = params.where === "its job" && job?.at ? { x: jitter(job.at[0]), y: jitter(job.at[1]), z: job.at[2] ?? 0 } : at;
     state.live.set(profile.name.toLowerCase(), { profile, since: nowMs, fresh: true });
@@ -142,7 +146,7 @@ function accounts({ count, params, at, names, taken }) {
 }
 
 /** The job to play now; the time played of the one before counts towards it. */
-function next({ username, isBot = false, previous, nowMs }) {
+function next({ username, isBot = false, params = {}, previous, nowMs }) {
   const key = String(username).toLowerCase();
   let entry = state.live.get(key);
   if (!entry) {
@@ -159,7 +163,7 @@ function next({ username, isBot = false, previous, nowMs }) {
     chat().greet(profile);
   }
   if (previous && profile.doing) profile.doing.left = Math.max(0, profile.doing.left - previous.playedMs / 60_000);
-  const job = nextLiveJob(profile, nowMs);
+  const job = nextLiveJob(profile, nowMs, params.focus);
   if (!job) return null;
   world().note(profile, `is ${job.label.toLowerCase()}`);
   return { script: job.live.script, params: job.live.params ?? {}, forMs: Math.min(MAX_JOB_MS, Math.max(60_000, job.left * 60_000)), label: job.label };
@@ -212,6 +216,7 @@ const script = {
     persona: { type: "choice", label: "Persona", choices: ["any", ...PERSONAS], default: "any" },
     account: { type: "string", label: "Account (empty: any free one)", default: "" },
     where: { type: "choice", label: "Logs in", choices: ["its job", "here"], default: "its job" },
+    focus: { type: "choice", label: "Plays", choices: FOCUS, default: "any" },
   },
   accounts,
   next,
@@ -229,6 +234,7 @@ module.exports = {
   dependsOn: ["ScriptBots"],
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", registerScript);
+    for (const plan of PLANS) api.emitCustomEvent("script-bots:plan", { plan });
     api.onServerShutdown?.(() => saveRoster(true));
   },
   // For tests and tools.

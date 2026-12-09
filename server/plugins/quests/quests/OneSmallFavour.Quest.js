@@ -130,7 +130,6 @@ module.exports = function registerOneSmallFavourQuest(api) {
   }
 
   function handleLogin({ player }) {
-    osf.ensureWorldNpcs();
     state.migrate(player);
     state.sync(player);
     osf.syncGroundItems(player);

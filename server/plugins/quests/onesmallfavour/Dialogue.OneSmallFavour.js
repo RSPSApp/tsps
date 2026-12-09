@@ -797,6 +797,14 @@ module.exports = function attachDialogue(api, osf) {
     return true;
   }
 
+  /** The blunt axe used on Bob (t767): his one line sends the player to Brian. The axe stays. */
+  function axeOnBob(event) {
+    const npcId = event.npcId ?? event.target?.getId?.();
+    if (npcId !== NPC.BOB || event.itemId !== ITEM.BLUNT_AXE) return;
+    event.handled = true;
+    startTranscript(api, event.player, npcId, PAGE, `${A}asking-brian-to-sharpen-the-axe-using-the-blunt-axe-on-bob-optional`, null, event.target ?? null);
+  }
+
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:menu", adjustMenu);
@@ -805,6 +813,7 @@ module.exports = function attachDialogue(api, osf) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onNpcInteraction("Rantz", { "Talk-to": talkRantz });
+  api.onItemOnNpc(axeOnBob);
 
   Object.assign(osf, { variantFor, pendingPart, handOver, swapCages, MESSAGES, CHOICE_STAGES, LINE_STAGES, LINE_GIFTS });
 };

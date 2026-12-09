@@ -31,7 +31,6 @@ module.exports = function attachRewards(api, osf) {
   const REQUIRED_HERBS = [[ITEM.GUAM_LEAF, 2], [ITEM.HARRALANDER, 1], [ITEM.MARRENTILL, 1]];
 
   const pendingLamp = new WeakMap();
-  let worldNpcsSpawned = false;
 
   /** Sanfew's recipe is told at stage 80; every later stage has passed it. */
   const knowsGuthixRest = (player) => state.getStage(player) >= STAGE.SANFEW;
@@ -175,14 +174,6 @@ module.exports = function attachRewards(api, osf) {
   // World spawns and ground items
   // --------------------------------------------------------------------------
 
-  function ensureWorldNpcs() {
-    if (worldNpcsSpawned) return;
-    worldNpcsSpawned = true;
-    // Quest NPCs with no npc-spawns.json entry, where live has them.
-    api.spawnNpc({ id: NPC.GNORMADIUM_SPAWN, x: 2544, y: 2971, z: 0, wanderRadius: 0 });
-    api.spawnNpc({ id: NPC.BLEEMADGE_SPAWN, x: 2846, y: 3498, z: 0, wanderRadius: 0 });
-  }
-
   /** The pigeon cages behind Horvik's (stage 245) and a pot at Tassie's (stage 235), for the player alone. */
   function syncGroundItems(player) {
     if (!player || player.isPlayerBot?.() === true) return;
@@ -206,7 +197,7 @@ module.exports = function attachRewards(api, osf) {
   api.onCustomEvent("potions:validate-drink", validateDrink);
   api.onItemAction("Antique lamp", { Rub: rubLamp });
 
-  Object.assign(osf, { knowsGuthixRest, hasGuthixRest, takeGuthixRest, reward, grantReward, ensureWorldNpcs, syncGroundItems,
+  Object.assign(osf, { knowsGuthixRest, hasGuthixRest, takeGuthixRest, reward, grantReward, syncGroundItems,
     confirmLamp, brew, amountOf: amount });
   osf.chain("onItemOnObject", onItemOnObject);
 };

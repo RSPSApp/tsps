@@ -947,6 +947,17 @@ test('The Final Dawn crypt uses six captured waves before Ennius', () => {
   assert.deepEqual(at(ennius), [1337, 9353, 2]);
   assert.equal(ennius.attacking, p);
   assert.equal(ennius.attackDelay, 4);
+
+  // Dying to him (or logging out) leaves stage 51: going back into the crypt starts the fight again.
+  p.moveTo(new core.Location(1306, 3036, 0));
+  for (const fn of h.hooks.onObjectInteraction) fn(event);
+  assert.equal(h.quest.getStage(p), 51);
+  assert.ok(ennius.removed, 'the old Ennius goes');
+  const again = h.npcs.find(npc => npc.id === 14331 && !npc.removed);
+  assert.ok(again && again !== ennius && p.getArea().entities.includes(again), 'a fresh Ennius in the crypt area');
+  assert.deepEqual(at(p), [1334, 9353, 2]);
+  assert.deepEqual(at(again), [1337, 9353, 2]);
+  assert.equal(again.attacking, p);
 });
 
 test('The Final Dawn fragment Touch uses the captured inventory action', () => {

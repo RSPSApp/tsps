@@ -326,3 +326,19 @@ test("enraged, Protect from Melee lets 30% of his swing through (3128 3012-3098:
   }
   assert.ok(max > 0 && max <= 6, `pierced max ${max}`);
 });
+
+test("a target who dies loses his health HUD and stops being his target; the fight keeps its state", (t) => {
+  const s = arena(t, { special: "blast", radius: 4 });
+  s.tick(5);
+  const fight = Ennius._test.fights.get(s.npc);
+  assert.equal(fight.target, s.player);
+  const hidden = [];
+  t.mock.method(require("../dist/plugins/PluginManager").PluginManager, "emitCustomEvent", (name, payload) => {
+    if (name === "boss-hud:hide") hidden.push(payload.player);
+  });
+  s.player.setHitpoints(0);
+  s.tick(1);
+  assert.equal(fight.target, null);
+  assert.deepEqual(hidden, [s.player]);
+  assert.equal(fight.stopped, false);
+});

@@ -273,6 +273,7 @@ class Fight {
       this.stop();
       return;
     }
+    this.dropGoneTarget();
     const cycle = now();
     const due = this.events.filter((event) => event.cycle <= cycle);
     this.events = this.events.filter((event) => event.cycle > cycle);
@@ -291,6 +292,14 @@ class Fight {
       player: target, npcId: BOSS_ID, current: this.shownHp, maximum: this.npc.getMaxHitpoints(),
     });
     this.ensureTask();
+  }
+
+  /** A target who died or left loses the health HUD; the fight keeps its state for the next one. */
+  dropGoneTarget() {
+    const target = this.target;
+    if (!target?.isPlayer?.() || alive(target)) return;
+    api.emitCustomEvent("boss-hud:hide", { player: target });
+    this.target = null;
   }
 
   updateHud() {

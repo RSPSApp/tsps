@@ -2334,6 +2334,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
         return;
       }
       if (stage === STAGE_WAVES) spawnCultistWave(player);
+      if (stage === STAGE_ENNIUS) {
+        // A death or a logout during the fight leaves no Ennius: going back in starts it again.
+        fadePulse(player);
+        openCryptScene(player);
+        syncTracked(player, "ennius-boss", null);
+        spawnEnnius(player);
+      }
     }
   }
 

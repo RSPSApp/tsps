@@ -300,13 +300,25 @@ behind the `script-bots:control` custom event:
 | `removeall` | log every ScriptBots bot out | | `::sbot removeall` |
 | `services` | the services built on ScriptBots (Living World), on or off | `list_bot_services` | `::sbot services` |
 | `service` | a service on or off, its parameters, or ask it (`start`, `stop`, `status`, `params`, `command`) | `bot_service` | `::sbot living on population 500`, `::lw` |
+| `play`, `unplay`, `playing` | a script on any online player (you too), stop it, what runs now | | `::sbots` (Me, Scripts) |
 | `plans` | the deployment plans, each with what it has deployed | `list_bot_plans` | `::sbot plans`, `::sbots` |
 | `plan-save`, `plan-delete` | add, replace or delete a plan | `bot_plan` | `::sbots` |
 | `plan-deploy`, `plan-stop` | deploy a plan (rows without a location where you stand), stop it | `bot_plan` | `::sbot plan deploy <id>`, `::sbots` |
 
-The same actions drive the **ScriptBots window** (`::sbot` with nothing after it,
-`Window.ScriptBots.js`): a Bots tab to hold, release and log out bots, a Scripts tab to deploy 1, 5
-or 10 bots on a script where you stand, and a Services tab to turn the Living World on and off. The
+The same actions drive the **ScriptBots window** (`::sbots`, or `::sbot` with nothing after it;
+`interface/Sbots.ScriptBots.js` with its layout in `interface/Layout.Sbots.ScriptBots.js`). It has
+five tabs, each a list on the left and the selected entry's settings on the right:
+
+| Tab | What it shows | What you can do |
+| --- | --- | --- |
+| Bots | every ScriptBots bot, and you while a script runs on you | change a bot's script or parameters live (a yes/no or choice flips on click, anything else is typed; Reset restores the default), Hold / Release, Log out, All out; Stop for your own script |
+| Scripts | every bot script with a draft of its parameters | edit the parameters, choose who runs it (new bots where you stand and how many, you, or another player by name), Deploy, Defaults |
+| Plans | every deployment plan and what it has deployed | Deploy (rows without a location go where you stand), Stop plan, Delete, Save bots (saves the bots and services in the game now as a plan) |
+| Services | the Living World and other services | edit the parameters, Turn on, Apply (live), Turn off |
+| Me | Auto-skill, after the Living World bots' window: skills, then their jobs nearest first with how far and which way (or the level you still need) | tick a job, pick where (its spot or here) and the pace, Start runs the skilling script on you, Stop |
+
+Running a script on yourself or another real player goes through the `play`, `unplay` and `playing`
+actions: a ScriptBots bot is assigned the script, anyone else runs it through the player SDK. The
 world-admin panel has a **Script bots** section for the same (`tools/worldadmin/ScriptBots.WorldAdmin.js`
 and its page script), asking ScriptBots only through `script-bots:control`. The PlayerBots window
 (`::bots`) and the panel's **Bots** section stay with PlayerBots.

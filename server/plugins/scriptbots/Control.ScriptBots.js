@@ -18,6 +18,9 @@
 //   mind      username, attach (true/false)        give the bot an LLM mind, or take it away
 //   services                                       the services built on ScriptBots (Living World)
 //   service   id, op (start|stop|status|params|command), params, words   a service on or off, its parameters, or ask it
+//   play      username, script, params           a script on any online player (yourself too); a bot's own script changes
+//   unplay    username                             stop what play started (a bot holds still)
+//   playing   username                             what is running on a player now
 //   plans                                          the deployment plans (Plans.ScriptBots), each with what it has deployed
 //   plan-save   plan                               add or replace a plan
 //   plan-delete id                                 delete a plan (stops it first)
@@ -33,7 +36,8 @@ const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../sdk/ScriptRuntime.Pla
 const { applySetup, planSetup, describeSetup } = require("./AccountSetup.ScriptBots");
 const Services = require("./Services.ScriptBots");
 const Plans = require("./Plans.ScriptBots");
-const { registerWindow } = require("./Window.ScriptBots");
+const { registerSbots } = require("./interface/Sbots.ScriptBots");
+const { listRoutines } = require("./scripts/skilling/Routine.ScriptBots");
 
 let openWindow = null;
 
@@ -183,6 +187,9 @@ const actions = {
   },
   services: () => Services.list(),
   service: ({ id, op, params, words }) => Services.run({ id, op, params, words }),
+  play: (args) => play(args),
+  unplay: ({ username }) => unplay(username),
+  playing: ({ username }) => playing(username),
   plans: () => Plans.list(),
   "plan-save": ({ plan }) => Plans.save(plan, known()),
   "plan-delete": ({ id }) => {
@@ -196,6 +203,46 @@ const actions = {
   }),
   "plan-stop": (args) => stopPlan(args),
 };
+
+/**
+ * A script on any online player: a ScriptBots bot is assigned it (its script from now on); anyone
+ * else, a real player too, runs it through the player SDK until it ends or is stopped.
+ */
+function play({ username, script, params = {}, origin = "control" }) {
+  const name = String(username ?? "").trim();
+  if (!name) throw new Error("Name a player");
+  if (!script) throw new Error("Name a script");
+  if (isScriptBot(name)) return { username: name, bot: true, ...describe(assign({ username: name, script, params })) };
+  const event = { username: name, id: script, params, origin };
+  emit("sdk:run-script", event);
+  if (event.error) throw new Error(event.error);
+  if (!event.execution) throw new Error("The PlayerSdk plugin is not loaded");
+  return { username: name, bot: false, script: { id: script, params: event.execution.params ?? params }, run: event.execution.summary?.() ?? null };
+}
+
+function unplay(username) {
+  const name = String(username ?? "").trim();
+  if (isScriptBot(name)) return { username: name, bot: true, ...describe(holdStill({ username: name })) };
+  emit("sdk:stop", { username: name, kind: "cancelled", message: "Stopped from ::sbots" });
+  return { username: name, bot: false, stopped: true };
+}
+
+function playing(username) {
+  const name = String(username ?? "").trim();
+  if (isScriptBot(name)) return { username: name, bot: true, ...describe(Host.entryOf(name)) };
+  const event = { username: name };
+  emit("sdk:status", event);
+  return { username: name, bot: false, run: event.status?.main ?? null };
+}
+
+function isScriptBot(name) {
+  try {
+    Host.entryOf(name);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function stopPlan({ id }) {
   return Plans.stop(id, {
@@ -239,7 +286,7 @@ const botName = (word) => String(word ?? "").replace(/_/g, " ");
 const summary = (bot) => `${bot.name}: ${bot.applied ? `set up ${bot.applied}; ` : ""}${bot.state}, ${bot.script.id} ${JSON.stringify(bot.script.params)}`;
 
 /**
- * ::sbot                                     the ScriptBots window: bots, scripts, services
+ * ::sbot, ::sbots                             the ScriptBots window: bots, scripts, plans, services, Auto-skill (Me)
  * ::sbot help                                these commands
  * ::sbot <script> [count] [name value ...]   log bots in here on a script
  * ::sbot list | scripts | remove <bot> | removeall | params <bot> <name> <value> ... |
@@ -372,11 +419,23 @@ function registerControl(pluginApi) {
     }
   });
   api.onCustomEvent("sdk:run-started", onRunStarted);
-  openWindow = registerWindow(api, (action, args = {}) => {
+  openWindow = registerSbots(api, (action, args = {}) => {
     const run = actions[action];
     if (!run) throw new Error(`No bot control action '${action}'`);
     return run(args);
+  }, {
+    routines: listRoutines,
+    skillLevel: (player, skill) => {
+      const id = api.core.Skill[String(skill).toUpperCase()];
+      return id ? player.getSkillManager().getMaxLevel(id) : 1;
+    },
   });
+  if (openWindow) {
+    api.registerCommand("sbots", ({ player }) => {
+      openWindow(player);
+      return true;
+    }, api.core.PlayerRights.ADMINISTRATOR, "ScriptBots window: bots, scripts, plans, services and Auto-skill for you");
+  }
   api.registerCommand("sbot", command, api.core.PlayerRights.ADMINISTRATOR, "ScriptBots: log in and control bots that run bot scripts");
 }
 

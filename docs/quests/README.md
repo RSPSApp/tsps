@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-201 quests · ✅ passed: 24 · ⚠️ passed with issues: 32 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 71 · untested: 57
+201 quests · ✅ passed: 24 · ⚠️ passed with issues: 35 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 68 · untested: 57
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -18,7 +18,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [A Soul's Bane](a-souls-bane/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | [A Tail of Two Cats](a-tail-of-two-cats/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | [A Taste of Hope](taste-of-hope/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
-| [Alfred Grimhand's Barcrawl](alfred-grimhands-barcrawl/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 2 |
+| [Alfred Grimhand's Barcrawl](alfred-grimhands-barcrawl/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 2 |
 | [Animal Magnetism](animal-magnetism/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-fable-5-2 |  |
 | [Another Slice of H.A.M.](another-slice-of-ham/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash | 3 |
 | [At First Light](at-first-light/README.md) | 🔄 in progress | 2026-11-28 | agent | claude-opus-5-5 | 1 |
@@ -84,7 +84,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Hazeel Cult](hazeel-cult/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-opus-5-5 |  |
 | [Heroes' Quest](heroes-quest/README.md) | 🔄 in progress | 2026-12-07 | agent | claude-opus-5-5 | 1 |
 | [His Faithful Servants](his-faithful-servants/README.md) | untested |  |  |  |  |
-| [Holy Grail](holy-grail/README.md) | 🔁 needs recheck | 2026-11-02 | agent | claude-opus-5-5 | 4 |
+| [Holy Grail](holy-grail/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 5 |
 | [Hopespear's Will](hopespears-will/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 3 |
 | [Horror from the Deep](horror-from-the-deep/README.md) | 🔄 in progress |  | agent |  |  |
 | [Icthlarin's Little Helper](ictlharins-little-helper/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-opus-5-5 |  |
@@ -130,7 +130,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Ratcatchers](ratcatchers/README.md) | untested |  |  |  |  |
 | [Recipe for Disaster](recipe-for-disaster/README.md) | 🔄 in progress |  | agent |  | 1 |
 | [Recruitment Drive](recruitment-drive/README.md) | 🔁 needs recheck | 2026-11-12 | agent | claude-opus-5-5 | 4 |
-| [Regicide](regicide/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 1 |
+| [Regicide](regicide/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 1 |
 | [Romeo & Juliet](romeo-and-juliet/README.md) | 🔄 in progress | 2026-12-06 | agent | claude-opus-5-5 | 2 |
 | [Roving Elves](roving-elves/README.md) | untested |  |  |  |  |
 | [Royal Trouble](royal-trouble/README.md) | 🔁 needs recheck | 2026-11-05 | agent | DeepSeek V4.1 Flash |  |
@@ -149,7 +149,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Shilo Village](shilo-village/README.md) | 🔁 needs recheck | 2026-11-16 | agent | claude-opus-5-5 |  |
 | [Sins of the Father](sins-of-the-father/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Skippy and the Mogres](skippy-and-the-mogres/README.md) | ⚠️ passed with issues | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |
-| [Sleeping Giants](sleeping-giants/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
+| [Sleeping Giants](sleeping-giants/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Song of the Elves](song-of-the-elves/README.md) | untested |  |  |  |  |
 | [Spirits of the Elid](spirits-of-the-elid/README.md) | untested |  |  |  |  |
 | Swan Song | untested |  |  |  |  |
@@ -200,7 +200,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Troll Stronghold](troll-stronghold/README.md) | untested |  |  |  |  |
 | [Troubled Tortugans](troubled-tortugans/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
 | [Twilight's Promise](twilights-promise/README.md) | ⚠️ passed with issues | 2026-11-10 | agent | claude-opus-5-5 | 3 |
-| [Underground Pass](underground-pass/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 | 2 |
+| [Underground Pass](underground-pass/README.md) | ⚠️ passed with issues | 2026-12-07 | agent | claude-opus-5-5 | 2 |
 | Vale Totems | untested |  |  |  |  |
 | [Vampyre Slayer](vampyre-slayer/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Wanted!](wanted/README.md) | untested |  |  |  |  |

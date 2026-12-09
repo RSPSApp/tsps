@@ -959,7 +959,7 @@
         "shapingXp": 20,
         "firingXp": 20,
         "members": true,
-        "unlock": { "quest": "one_small_favour", "stage": 34 }
+        "unlock": { "quest": "one_small_favour", "stage": 235 }
       }
     ],
     "waterContainers": [

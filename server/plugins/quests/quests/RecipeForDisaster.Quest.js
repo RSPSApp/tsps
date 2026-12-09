@@ -47,8 +47,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const AMIK_WOM_BRIEFED_ATTRIBUTE = "recipe-for-disaster:amik-wom-briefed";
   const AMIK_WOM_ACTIVE = new WeakSet();
   const AMIK_WOM_PENDING_BRIEFING = new WeakSet();
-  // One Small Favour's mandatory Rantz stages (OneSmallFavour.Quest.js).
-  const OSF_RANTZ_STAGES = new Set([17, 18, 20, 21]);
+  // One Small Favour's Rantz stages, Tindel's ask to the comfy mattress (110-135 on varp 416).
+  const OSF_RANTZ_STAGES = new Set([110, 115, 120, 125, 130, 135]);
   const TCHIKI_COURSE_SWUNG = 256;
   const TCHIKI_CAVE_ENTERED = 512;
   const SKRACH_TREE_PUSHED = 128;

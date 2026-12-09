@@ -231,7 +231,8 @@ module.exports = function registerCurrentAffairsQuest(api) {
     const osf = getRegisteredQuests().find((entry) => entry.key === "one_small_favour");
     if (!osf || !osf.isStarted(player) || osf.isComplete(player)) return false;
     const stage = osf.getStage(player);
-    return stage === 12 || stage === 13 || stage === 28 || stage === 29;
+    // One Small Favour's T.R.A.S.H. ask (88, 90) and the weather report (190, 195), varp 416.
+    return stage === 88 || stage === 90 || stage === 190 || stage === 195;
   }
 
   // ==========================================================================

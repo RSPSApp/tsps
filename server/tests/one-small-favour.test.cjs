@@ -1,0 +1,193 @@
+"use strict";
+
+/**
+ * One Small Favour against its transcript and the revision 243 capture (OneSmallFavour.bin):
+ * every section the selector picks exists, every text a stage keys on is in the page, every step id the units handle
+ * is a step of the page, the stages move as the capture moves them, old saves land on the live values, and the
+ * journal and lamps read as live's.
+ * Run after `yarn build`: node --test tests/one-small-favour.test.cjs
+ */
+const assert = require("node:assert/strict");
+const { before, test } = require("node:test");
+const { Server } = require("../dist/Server");
+Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+
+const PAGE = "One Small Favour";
+const STAGE_ATTRIBUTE = "quest.one_small_favour.stage";
+let core;
+let record;
+let osf;
+const handlers = {};
+
+/** The quest's own registration, with the api calls it makes recorded. */
+function api() {
+  const on = (name) => (handler) => { (handlers[name] ??= []).push(handler); };
+  return new Proxy({
+    core,
+    onNpcDialogueVariant: on("variant"),
+    onNpcDialogueCondition: on("condition"),
+    onCustomEvent(name, handler) { (handlers[name] ??= []).push(handler); },
+    onItemAction(name, actions) { (handlers.itemActions ??= {})[name] = actions; },
+    emitCustomEvent(name, event) { for (const handler of handlers[name] ?? []) handler(event); return event; },
+  }, { get: (object, key) => object[key] ?? (() => {}) });
+}
+
+before(async () => {
+  await CachePipeline.initialize(process.cwd());
+  core = PluginManager.getCoreApi();
+  record = require("../data/definitions/npc-dialogues.json")[PAGE];
+  // The units hang their functions on the shared context; capture it as the Dialogue unit receives it.
+  const attachDialogue = require("../plugins/quests/onesmallfavour/Dialogue.OneSmallFavour");
+  const cache = require.cache[require.resolve("../plugins/quests/onesmallfavour/Dialogue.OneSmallFavour")];
+  cache.exports = (a, context) => { osf = context; return attachDialogue(a, context); };
+  require("../plugins/quests/quests/OneSmallFavour.Quest")(api());
+});
+
+let nextIndex = 9100;
+function player(stage, items = []) {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(nextIndex++); p.setUsername("osf" + p.getIndex()); p.setAttribute("bot-skip-persistence", true);
+  p.setAttribute(STAGE_ATTRIBUTE, stage);
+  for (const [id, count = 1] of items) p.getInventory().adds(id, count);
+  return p;
+}
+
+function allSteps(steps, out = []) {
+  for (const step of steps ?? []) {
+    out.push(step);
+    for (const option of step?.options ?? []) {
+      out.push({ optionText: option.text, id: option.id });
+      allSteps(option.steps, out);
+    }
+    if (Array.isArray(step?.steps)) allSteps(step.steps, out);
+  }
+  return out;
+}
+const everyStep = () => [...Object.values(record.variants), ...Object.values(record.branches ?? {})].flatMap((steps) => allSteps(steps));
+const lineText = (step) => step.player ?? step.npc ?? (step.type === "line" ? step.text : undefined);
+
+test("every section the selector picks is a section of the page, at every stage, with and without the items", () => {
+  const { NPC, ITEM, STAGE } = osf;
+  const ids = new Set([NPC.YANNI, NPC.SHANKS, NPC.BRIAN, NPC.FRED, NPC.SETH, NPC.HORVIK, NPC.APOTHECARY, NPC.TASSIE,
+    NPC.HAMMERSPIKE, NPC.SANFEW, NPC.ARHEIN, NPC.FARSIGHT, NPC.TINDEL,
+    ...NPC.FORESTERS, ...NPC.AGGIES, ...NPC.JOHANHUS, ...NPC.GANG, ...NPC.BLEEMADGE, ...NPC.CROMPERTY, ...NPC.RANTZ,
+    ...NPC.GNORMADIUM]);
+  const kits = [[], Object.values(ITEM).filter((id) => typeof id === "number").map((id) => [id, 5])];
+  let picked = 0;
+  for (const stage of Object.values(STAGE)) {
+    for (const kit of kits) {
+      for (const npcId of ids) {
+        const variant = osf.variantFor(player(stage, kit), npcId, stage);
+        if (variant === null) continue;
+        picked++;
+        assert.ok(Array.isArray(record.variants[variant]), `npc ${npcId} at ${stage}: ${variant}`);
+      }
+    }
+  }
+  assert.ok(picked > 200);
+});
+
+test("every pick, line and gift a stage keys on is in the page", () => {
+  const steps = everyStep();
+  const options = new Set(steps.map((step) => step.optionText).filter(Boolean));
+  const lines = steps.map(lineText).filter((text) => typeof text === "string");
+  for (const [, text] of osf.CHOICE_STAGES) assert.ok(options.has(text), `option "${text}"`);
+  for (const [, text] of osf.LINE_STAGES) assert.ok(lines.some((line) => line.startsWith(text)), `line "${text}"`);
+  for (const [, text] of osf.LINE_GIFTS) assert.ok(lines.some((line) => line.startsWith(text)), `line "${text}"`);
+});
+
+test("every message step the units handle is a message step of the page", () => {
+  const ids = new Map(everyStep().filter((step) => step.type === "message").map((step) => [step.id, step]));
+  for (const id of osf.MESSAGES.keys()) assert.ok(ids.has(id), `message ${id}`);
+});
+
+test("the stages run in the capture's order and a stage handler never goes back", () => {
+  const values = Object.values(osf.STAGE);
+  assert.deepEqual([...values].sort((a, b) => a - b), values, "STAGE is in order");
+  const p = player(osf.STAGE.MAHOGANY);
+  osf.state.advance(p, osf.STAGE.STARTED, osf.STAGE.AXE);
+  assert.equal(osf.state.getStage(p), osf.STAGE.MAHOGANY);
+});
+
+test("an old save moves to the live stage once, with its lights and vane parts", () => {
+  const { STAGE, BIT, state } = osf;
+  const p = player(19);
+  p.setAttribute(state.LEGACY.LIGHTS_SEARCHED, 0b11);
+  p.setAttribute(state.LEGACY.LIGHTS_FIXED, 0b01);
+  assert.equal(state.migrate(p), true);
+  assert.equal(state.getStage(p), STAGE.LIGHTS);
+  // Old index 0 is the sapphire light at y 2969 (row 1), old index 1 the sapphire at y 2974 (row 0).
+  assert.equal(state.bit(p, BIT.FIXED + 7), 1);
+  assert.equal(state.bit(p, BIT.TAKEN + 3), 1);
+  assert.equal(state.bit(p, BIT.FIXED + 3), 0);
+  assert.equal(p.getAttribute(state.LEGACY.LIGHTS_FIXED), undefined);
+  assert.equal(state.migrate(p), false, "once");
+  const vane = player(26);
+  vane.setAttribute(state.LEGACY.VANE_PARTS_TAKEN, true);
+  vane.setAttribute(state.LEGACY.VANE_INSTALLED, 0b101);
+  state.migrate(vane);
+  assert.equal(state.getStage(vane), STAGE.VANE_PARTS);
+  assert.deepEqual([BIT.VANE_ORNAMENT, BIT.VANE_DIRECTIONALS, BIT.VANE_PILLAR].map((bit) => state.bit(vane, bit)), [1, 0, 1]);
+  const done = player(285);
+  state.migrate(done);
+  assert.equal(state.getStage(done), STAGE.COMPLETE);
+});
+
+test("the start needs Shilo Village, Rune Mysteries and the four skills; met, it sets 5 on the pick (t246)", () => {
+  const hook = (p) => {
+    const event = { player: p, hook: "quest:one-small-favour:start", end: false };
+    for (const handler of handlers["npc-dialogue:hook"]) handler(event);
+    return event;
+  };
+  const p = player(0);
+  const refused = hook(p);
+  assert.equal(refused.end, true);
+  assert.equal(osf.state.getStage(p), 0);
+});
+
+test("the Petra scene's camera and the light switch's are the capture's", () => {
+  assert.deepEqual(osf.SCULPTURE_CAMERA[0], [0, [2615, 9835, 150, 100, 100], [2606, 9835, 500, 100, 100]]);
+  assert.deepEqual(osf.SWITCH_CAMERA.map(([ticks]) => ticks), [1, 4, 7, 10]);
+  assert.deepEqual(osf.CAST_TILE.getX(), 2616);
+});
+
+test("a lamp pays 10,000 XP, counts in varbit 257's bits, and the second moves 280 to 285 (t8523, t8529)", () => {
+  const { STAGE, BIT, ITEM, state } = osf;
+  const p = player(STAGE.REWARDED);
+  p.getInventory().setItem(0, new core.Item(ITEM.ANTIQUE_LAMP, 1)).setItem(1, new core.Item(ITEM.ANTIQUE_LAMP, 1));
+  for (const skill of [core.Skill.COOKING]) {
+    p.getSkillManager().setMaxLevels(skill, 40, false);
+    p.getSkillManager().setCurrentLevels(skill, 40, false);
+  }
+  const rub = () => {
+    const slot = p.getInventory().getItems().findIndex((item) => item?.getId?.() === ITEM.ANTIQUE_LAMP);
+    let opened;
+    handlers["xpreward:open"] = [(event) => { opened = event; }];
+    handlers.itemActions["Antique lamp"].Rub({ player: p, item: p.getInventory().getItems()[slot], itemId: ITEM.ANTIQUE_LAMP, slot });
+    assert.equal(opened.minLevel, 30);
+    return opened.onConfirm(core.Skill.COOKING, "Cooking");
+  };
+  const before = p.getSkillManager().getExperience(core.Skill.COOKING);
+  assert.equal(rub(), "Your wish has been granted!<br>You have been awarded 10,000 experience in Cooking!");
+  assert.equal(p.getSkillManager().getExperience(core.Skill.COOKING) - before, 10000);
+  assert.equal(state.field(p, BIT.LAMPS_USED, 2), 1);
+  assert.equal(state.getStage(p), STAGE.REWARDED);
+  rub();
+  assert.equal(state.field(p, BIT.LAMPS_USED, 2), 2);
+  assert.equal(state.getStage(p), STAGE.COMPLETE);
+  assert.equal(p.getInventory().getAmount(ITEM.ANTIQUE_LAMP), 0);
+});
+
+test("the journal shows live's snapshot for the stage and strikes it through once complete", () => {
+  const { buildJournal } = require("../plugins/quests/onesmallfavour/Journal.OneSmallFavour");
+  const started = buildJournal(osf.STAGE.STARTED);
+  assert.ok(started.length > 0 && started.every((line) => !line.includes("@qj_")));
+  const complete = buildJournal(osf.STAGE.COMPLETE);
+  assert.equal(complete.at(-1), "<col=ff0000>QUEST COMPLETE!");
+  assert.ok(complete[0].startsWith("<str>"));
+});

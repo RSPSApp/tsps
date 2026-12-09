@@ -180,12 +180,13 @@ const fixedLayout = (fx: number, fy: number) => {
 }
 
 // Fixed mode letterboxed vertically (a tall stretched window): black bars above and below the
-// gameframe. The top corners hang from the game view's top, not the canvas's, so neither the
-// overlays nor the Alt-drag drop targets end up in the top bar.
-{
-    canvas = { w: 765, h: 900 };
+// gameframe. TOP_CENTER and TOP_RIGHT hang from the gameframe's top (`area.y`, RuneLite's
+// OverlayOriginY.TOP), not the canvas's, so neither the overlays nor the Alt-drag drop targets
+// end up in the top bar. Ordinary (not letterboxed) 765x503 Fixed mode puts them at y = 5, as
+// on RuneLite, not 4 lower at the game view's top.
+for (const [canvasH, fy] of [[900, 198], [503, 0]]) {
+    canvas = { w: 765, h: canvasH };
     const fx = 0;
-    const fy = 198;
     fixedLayout(fx, fy);
     client.widgetManager.rootInterface = 548;
     const area = { x: fx, y: fy, w: 765, h: 503 };
@@ -206,20 +207,20 @@ const fixedLayout = (fx: number, fy: number) => {
         r.x >= a.x && r.y >= a.y && r.x + r.w <= a.x + a.w && r.y + r.h <= a.y + a.h;
 
     // While dragging, every drop target is inside the gameframe and the top ones hang from the
-    // game view's top edge.
+    // gameframe's top edge (`area.y`, RuneLite's OverlayOriginY.TOP).
     let corners = dragFrom(hud.x + 5, hud.y + 20);
     for (const r of corners) assert.ok(inside(r, area), `drop target ${JSON.stringify(r)} inside the gameframe`);
     let [, topCenter, topRight] = corners;
     for (const r of [topCenter, topRight]) {
-        assert.equal(r.y, hud.y + 5, "top drop targets start 5 below the game view's top");
-        assert.ok(inside(r, hud), "and are inside the game view");
+        assert.equal(r.y, area.y + 5, "top drop targets start 5 below the gameframe's top");
+        assert.ok(inside(r, area), "and are inside the gameframe");
     }
 
-    // Dropped on TOP_CENTER, just below the game view's top edge: it snaps there.
+    // Dropped on TOP_CENTER, just below the gameframe's top edge: it snaps there.
     windowListeners.get("mouseup")!(mouse(topCenter.x + topCenter.w / 2, hud.y + 10));
     assert.equal(saved("_preferredPosition"), "TOP_CENTER");
     const centred = pass()!;
-    assert.deepEqual([centred.x, centred.y], [Math.round(hud.x + hud.w / 2 - PANEL_W / 2), hud.y + 5], "TOP_CENTER of the game view");
+    assert.deepEqual([centred.x, centred.y], [Math.round(hud.x + hud.w / 2 - PANEL_W / 2), area.y + 5], "TOP_CENTER, 5 below the gameframe's top");
 
     // And on TOP_RIGHT.
     corners = dragFrom(centred.x, centred.y);
@@ -227,7 +228,7 @@ const fixedLayout = (fx: number, fy: number) => {
     windowListeners.get("mouseup")!(mouse(topRight.x + topRight.w - 2, hud.y + 10));
     assert.equal(saved("_preferredPosition"), "TOP_RIGHT");
     const right = pass()!;
-    assert.deepEqual(right, { x: hud.x + hud.w - 5 - PANEL_W, y: hud.y + 5, scaleX: 1, scaleY: 1 }, "TOP_RIGHT of the game view");
+    assert.deepEqual(right, { x: hud.x + hud.w - 5 - PANEL_W, y: area.y + 5, scaleX: 1, scaleY: 1 }, "TOP_RIGHT, 5 below the gameframe's top");
 
     assert.equal(filter!("mousePressed", mouse(right.x + 1, right.y + 1, { button: 2 })), true);
     client.widgetManager.rootInterface = 161;

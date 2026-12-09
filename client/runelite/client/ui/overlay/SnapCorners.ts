@@ -67,12 +67,12 @@ const CORNERS: CornerDef[] = [
     {
         position: OverlayPosition.TOP_CENTER,
         mode: ALIGNMENT_CENTER_HORIZONTAL | EXPAND_DOWN,
-        point: ({ hud, scaleY }) => [hud.x + hud.w / 2, hud.y + BORDER * scaleY],
+        point: ({ area, hud, scaleY }) => [hud.x + hud.w / 2, area.y + BORDER * scaleY],
     },
     {
         position: OverlayPosition.TOP_RIGHT,
         mode: ALIGNMENT_RIGHT | EXPAND_DOWN,
-        point: ({ hud, scaleX, scaleY }) => [hud.x + hud.w - BORDER * scaleX, hud.y + BORDER * scaleY],
+        point: ({ area, hud, scaleX, scaleY }) => [hud.x + hud.w - BORDER * scaleX, area.y + BORDER * scaleY],
     },
     {
         position: OverlayPosition.BOTTOM_LEFT,

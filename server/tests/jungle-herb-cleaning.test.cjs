@@ -110,3 +110,24 @@ test('a preset (untradeable) grimy herb is not cleaned into a plain tradeable on
   c.processTurnPackets();
   assert.equal(f.p.getInventory().forSlot(9)?.getId(), core.ItemIdentifiers.GUAM_LEAF);
 });
+test('a preset, untradeable or unbankable grimy snake weed is not cleaned into a plain one, alone or in a batch', async (t) => {
+  const f = cleaner(t, 3);
+  const grimy = core.ItemIdentifiers.GRIMY_SNAKE_WEED;
+  const inv = f.p.getInventory();
+  inv.setItem(9, new core.Item(grimy, 1).setMetaValue(core.Item.PRESET_META, true));
+  await f.clean();
+  assert.equal(inv.forSlot(9)?.getId(), grimy, 'a preset copy stays grimy');
+  assert.deepEqual(f.plain, ['Preset items cannot be used for this.']);
+  inv.setItem(9, new core.Item(grimy, 1).setMetaValue(core.Item.UNBANKABLE_META, true));
+  await f.clean();
+  assert.equal(inv.forSlot(9)?.getId(), grimy, 'an unbankable copy stays grimy');
+  // The batch relic cleans the plain copies beside the clicked one and leaves the restricted ones.
+  f.p.setAttribute('test:batch', true);
+  inv.setItem(9, new core.Item(grimy, 1));
+  inv.setItem(2, new core.Item(grimy, 1).setMetaValue(core.Item.PRESET_META, true));
+  inv.setItem(20, new core.Item(grimy, 1).setMetaValue(core.Item.UNTRADEABLE_META, true));
+  inv.setItem(21, new core.Item(grimy, 1));
+  await f.clean();
+  for (const slot of [9, 21]) assert.equal(inv.forSlot(slot)?.getId(), core.ItemIdentifiers.SNAKE_WEED, `plain slot ${slot} cleaned`);
+  for (const slot of [2, 20]) assert.equal(inv.forSlot(slot)?.getId(), grimy, `restricted slot ${slot} stays grimy`);
+});

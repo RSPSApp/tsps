@@ -2,7 +2,6 @@
 module.exports = function registerErnestTheChickenQuest(api) {
   const { giveReward } = require("../QuestRuntime");
   const {
-    GameObject,
     Location,
     HitDamage,
     HitMask,
@@ -96,26 +95,11 @@ module.exports = function registerErnestTheChickenQuest(api) {
     [151, ObjectIdentifiers.LEVER_F, ObjectIdentifiers.LEVER_F_2],
   ];
 
-  /** Puzzle lever base tiles, in the same order as PUZZLE_LEVER_IDS (from the cache map). */
-  const PUZZLE_LEVER_TILES = [
-    [3108, 9745],
-    [3118, 9752],
-    [3112, 9760],
-    [3108, 9767],
-    [3097, 9767],
-    [3096, 9765],
-  ];
-
   /** The 9 puzzle door base ids (137-145 are nameless in the cache), in DOOR_TILES order. */
   const PUZZLE_DOOR_IDS = [137, 138, 139, 140, 141, 142, 143, 144, 145];
   /** iron_door_open; rsprox 106205 sends it on every crossing with delay 15. */
   const PUZZLE_DOOR_SOUND = 71;
   const DOORS = [...PUZZLE_DOOR_IDS, ObjectIdentifiers.DOOR_274];
-  /** Resolved door variants: 11449 closed, 11450 ajar (offers Open). */
-  const DOOR_CLOSED = ObjectIdentifiers.DOOR_273;
-  const DOOR_OPEN = ObjectIdentifiers.DOOR_274;
-  /** The manor basement region; loc swaps are only sent to players standing in it. */
-  const BASEMENT_BOUNDS = { minX: 3072, maxX: 3135, minY: 9600, maxY: 9855 };
 
   /** Door tiles, in the reference's door order, used to map a click to a state. */
   const DOOR_TILES = [
@@ -423,48 +407,13 @@ module.exports = function registerErnestTheChickenQuest(api) {
   }
 
   /**
-   * Show one resolved multi-loc variant to a single player. The client keeps
-   * LOC_ADD_CHANGE locs and reuses them on scene rebuilds, so the puzzle stays
-   * per-player (each player's varps resolve their own doors).
+   * The levers and doors are client multi-locs resolved from varp 33 (lever bits 1-6) and varp
+   * 668 (door bits 0-8): the capture (t75) sends those configs and no loc change at all. Sending
+   * a per-player 11449/11450 variant on top of the map's multi-loc left a second loc on the gate
+   * tile, so the first crossing showed the map door and the opened 1553 together.
    */
-  function sendLocVariant(player, baseId, tile, replacementId) {
-    const position = player.getLocation();
-    if (
-      position.getZ() !== 0 ||
-      position.getX() < BASEMENT_BOUNDS.minX || position.getX() > BASEMENT_BOUNDS.maxX ||
-      position.getY() < BASEMENT_BOUNDS.minY || position.getY() > BASEMENT_BOUNDS.maxY
-    ) {
-      return;
-    }
-    const location = new Location(tile[0], tile[1], 0);
-    const base = MapObjects.get(baseId, location, null);
-    if (!base) return;
-    player.getPacketSender().sendObject(
-      new GameObject(replacementId, location, base.getType(), base.getFace(), null)
-    );
-  }
-
-  function syncPuzzleVisuals(player, previous, bits) {
-    if (previous === bits) return;
-    for (let index = 0; index < PUZZLE_LEVER_IDS.length; index++) {
-      const was = (previous & (1 << index)) !== 0;
-      const now = (bits & (1 << index)) !== 0;
-      if (was === now) continue;
-      // PUZZLE_LEVER_IDS[index] = [base, up, down].
-      const variant = now ? PUZZLE_LEVER_IDS[index][2] : PUZZLE_LEVER_IDS[index][1];
-      sendLocVariant(player, PUZZLE_LEVER_IDS[index][0], PUZZLE_LEVER_TILES[index], variant);
-    }
-    const previousStates = getErnestPuzzleDoorStates(previous);
-    const states = getErnestPuzzleDoorStates(bits);
-    for (let index = 0; index < states.length; index++) {
-      if (previousStates[index] === states[index]) continue;
-      sendLocVariant(player, PUZZLE_DOOR_IDS[index], DOOR_TILES[index], states[index] ? DOOR_OPEN : DOOR_CLOSED);
-    }
-  }
-
   function syncLevers(player, bits) {
     const value = bits & 0x3f;
-    const previous = attr(player, LEVERS_ATTRIBUTE);
     setAttr(player, LEVERS_ATTRIBUTE, value);
     const sender = player.getPacketSender();
     // Levers A-F are varp 33 bits 1-6 (bit 0 is unused).
@@ -476,7 +425,6 @@ module.exports = function registerErnestTheChickenQuest(api) {
       if (states[index]) doorBits |= 1 << index;
     }
     sender.sendConfig(VARP_DOORS, doorBits);
-    syncPuzzleVisuals(player, previous, value);
   }
 
   function bite(player, message) {

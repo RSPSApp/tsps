@@ -72,6 +72,13 @@ south for doors 6-9); the levers open the state and the gate is then used normal
   4to5 shape 10 rotation 0).
 - The player is never moved across the gate; they walk through it (t82/t92 open, t83/t93 off,
   t84/t94 back).
+- The levers and gates are client **multi-locs**: lever 146-151 transform from varp 33 bits 1-6
+  and gates 137-145 from varp 668 bits 0-8. The capture sends the changed varps and no loc change
+  at all (t66: 1789; t75: 1788, 1796, 1801). Sending a resolved 11449/11450 leaf per player on
+  top of the map's multi-loc left a second loc on the gate tile, so the first crossing showed the
+  map gate and the opened 1553 together; the plugin now sends only the varps and lets the client
+  resolve the doors, and `server/tests/draynor-manor-locs.test.cjs` walks 4to7 and 4to5 twice each
+  and asserts exactly one gate loc on the tile on every tick (both 1553 rotations).
 
 ### Secret-room lever (160 at 3096,3357; t113-119)
 

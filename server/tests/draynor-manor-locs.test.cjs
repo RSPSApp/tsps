@@ -102,6 +102,7 @@ function actor(x, y, z, { items = [] } = {}) {
   const animations = [];
   const sounds = [];
   const varbits = [];
+  const sentObjects = [];
   const sender = player.getPacketSender();
   const sendMessage = sender.sendMessage.bind(sender);
   sender.sendMessage = (message) => { messages.push(message); return sendMessage(message); };
@@ -109,13 +110,15 @@ function actor(x, y, z, { items = [] } = {}) {
   sender.sendSoundEffect = (id, loops, delay) => { sounds.push([id, loops, delay]); return sendSound(id, loops, delay); };
   const sendVarbit = sender.sendVarbit.bind(sender);
   sender.sendVarbit = (id, value) => { varbits.push([id, value]); return sendVarbit(id, value); };
+  const sendObject = sender.sendObject.bind(sender);
+  sender.sendObject = (object) => { sentObjects.push(object.getId?.() ?? object.id); return sendObject(object); };
   const perform = player.performAnimation.bind(player);
   player.performAnimation = (animation) => {
     animations.push(animation.getId?.() ?? animation.id);
     return perform(animation);
   };
   players.push(player);
-  return { player, messages, animations, sounds, varbits };
+  return { player, messages, animations, sounds, varbits, sentObjects };
 }
 
 /** One world tick in World.process order: tasks, then movement/walk-to (where clicks resolve). */
@@ -401,9 +404,57 @@ test("entering the bookcases diagonally uses the nearer middle row, never the pa
   enter([3098, 3360], O.BOOKCASE_R, [3097, 3359], 3360);
 });
 
+test("the basement gates never show two locs on one tile across two crossings", () => {
+  const GATE_IDS = [139, 144, 1553];
+  const gateLocs = (x, y) => locsAt(x, y, 0).filter((loc) => GATE_IDS.includes(loc.id));
+  const walk = (player, id, x, y, from, rotation) => {
+    player.setLocation(new core.Location(from[0], from[1], 0));
+    player.needsPlacement = false;
+    click(player, id, x, y);
+    let opened = false;
+    for (let i = 0; i < 10; i++) {
+      tick(1);
+      const locs = gateLocs(x, y);
+      assert.equal(locs.length, 1,
+        `tick ${i}: exactly one gate loc on ${x},${y} (got ${locs.map((loc) => loc.id).join("+")})`);
+      if (locs[0].id === 1553) {
+        opened = true;
+        assert.equal(locs[0].face, rotation, `the open 1553 keeps rotation ${rotation}`);
+      }
+    }
+    assert.ok(opened, "the gate opened during the crossing");
+    tick(4);
+    assert.deepEqual(gateLocs(x, y).map((loc) => loc.id), [id], "the closed gate is back, once");
+  };
+  // The capture's own route: lever B then lever A (t66, t75) opens 4to5 and 4to7.
+  const { player, sentObjects } = actor(3108, 9745, 0);
+  click(player, 146, 3108, 9745);
+  tick(2);
+  player.setLocation(new core.Location(3118, 9752, 0));
+  player.needsPlacement = false;
+  click(player, 147, 3118, 9752);
+  assert.ok(until(() => player.getAttribute("ernest-the-chicken.levers") === 3), "levers A and B open both gates");
+  // The gates are multi-locs resolved from varp 668. Sending a resolved 11449/11450 leaf as a
+  // per-player loc (the old syncPuzzleVisuals) put a second loc on the tile; the first crossing
+  // then showed the map door and the opened 1553 together. Only the varp may change.
+  assert.ok(!sentObjects.some((id) => id === 11449 || id === 11450),
+    "the levers send no resolved door leaf; the client resolves the multi-loc from the varps");
+  walk(player, 144, 3108, 9758, [3108, 9757], 0); // 4to7: face 3 -> 1553 rotation 0
+  walk(player, 144, 3108, 9758, [3108, 9759], 0);
+  walk(player, 139, 3105, 9760, [3106, 9760], 1); // 4to5: face 0 -> 1553 rotation 1
+  walk(player, 139, 3105, 9760, [3104, 9760], 1);
+});
+
+test("a lever pull updates the puzzle through varp configs and sends no loc change", () => {
+  const { player, sentObjects } = actor(3108, 9745, 0);
+  click(player, 146, 3108, 9745); // lever A
+  assert.ok(until(() => player.getAttribute("ernest-the-chicken.levers") === 1), "lever A sets its bit");
+  assert.deepEqual(sentObjects, [], "no lever or door loc variant is sent; the varbits resolve them");
+});
+
 test("the basement prison gates open for two ticks and walk the player through", () => {
-  // Lever state: doors 4 (index 3, bit 8) and 7 (index 6? no: 4to7 is door 7, index 7, bits 3)
-  // are open, as the capture's lever A left them (varbits 1796 and 1801).
+  // Levers A and B leave doors 4to5 (bit 3) and 4to7 (bit 8) open, as the capture shows
+  // (varp 668 bits 3 and 7, varbits 1796 and 1801).
   const gate = actor(3108, 9757, 0);
   gate.player.setAttribute("ernest-the-chicken.levers", 8 | 3);
   click(gate.player, 144, 3108, 9758);

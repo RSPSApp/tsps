@@ -166,7 +166,8 @@ module.exports = function attachPetra(api, osf) {
     if (stage === STAGE.SLAGILITH_KILLED || stage === STAGE.SECOND_CAST) return freePetra(player);
     state.advance(player, STAGE.SCROLL, STAGE.FIRST_CAST);
     const rockPile = findRockPile();
-    castGraphics(player, ROCK_PILE_TILE, rockPile);
+    const risesAt = rockPile ? rockPile.getLocation().clone() : ROCK_PILE_TILE;
+    castGraphics(player, risesAt, rockPile);
     // t5451-5452: two shocked lines with no continue; the rock pile wakes with the second.
     osf.later(player, 2, () => {
       osf.held(player, "Whoooah! That was a bit of a misfire.");
@@ -181,7 +182,7 @@ module.exports = function attachPetra(api, osf) {
             api.core.TaskManager.submit(new api.core.CountdownTask({ rockPile }, 5, () => rockPile.setVisible(true)));
           }
           player.getPacketSender().sendInterfaceRemoval();
-          spawnSlagilith(player);
+          spawnSlagilith(player, risesAt);
           hold(player, false);
           casting.delete(player);
         });
@@ -189,17 +190,24 @@ module.exports = function attachPetra(api, osf) {
     });
   }
 
+  /** The rock pile spawned at 2620,9836 (t5449); it may have wandered a few tiles, so the nearest one counts. */
   function findRockPile() {
+    let best = null;
+    let bestDistance = 5;
     for (const npc of World.getNpcs()) {
-      if (npc && npc.getId?.() === NPC.ROCK_PILE && npc.getLocation().equals(ROCK_PILE_TILE)) return npc;
+      if (!npc || npc.getId?.() !== NPC.ROCK_PILE || npc.isVisible?.() === false) continue;
+      const at = npc.getLocation();
+      if (at.getZ() !== 0) continue;
+      const distance = Math.max(Math.abs(at.getX() - ROCK_PILE_TILE.getX()), Math.abs(at.getY() - ROCK_PILE_TILE.getY()));
+      if (distance < bestDistance) { best = npc; bestDistance = distance; }
     }
-    return null;
+    return best;
   }
 
-  function spawnSlagilith(player) {
+  function spawnSlagilith(player, at = ROCK_PILE_TILE) {
     const existing = slagiliths.get(player);
     if (existing && existing.getHitpoints() > 0 && existing.isRegistered?.() !== false) return;
-    const npc = api.spawnNpc({ id: NPC.SLAGILITH, x: ROCK_PILE_TILE.getX(), y: ROCK_PILE_TILE.getY(), z: 0,
+    const npc = api.spawnNpc({ id: NPC.SLAGILITH, x: at.getX(), y: at.getY(), z: 0,
       owner: player, ownerOnly: true, wanderRadius: 0 });
     if (!npc) return;
     npc.__skipDefaultRespawn = true;

@@ -27,8 +27,8 @@
  * - Prayer drains 1 point every 2 ticks, prayers on or off, from the fight's start (paused while the diary scene played).
  *
  * The Wiki (Lair of Tarn Razorlor; Tarn Razorlor): Slayer 40 for the Passageway, and the refusal for less; leaving or
- * dying means fighting Tarn again. The capture contradicts the Wiki's "uses solely melee if approached": its mutant
- * cast from the tile next to the player; the capture wins here.
+ * dying means fighting Tarn again. The Wiki's "uses solely melee if approached" takes precedence over the old
+ * capture interpretation: touching the mutant's footprint uses melee (seq 5617), otherwise magic.
  *
  * Not captured, inferred: re-entering mid-fight starts the fight without the cutscene (as the Wiki's "fight him again");
  * the summon happens on every third cast while fewer than two armours stand (the capture's casts 4 and 7) and only from
@@ -132,7 +132,7 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
   };
   const DIARY = named("getObjId", "lotr_diary");
   const SEQ = {
-    cast: 5613, mutantDeath: 5619, reform: 5603, door: 5599, pickup: 9401,
+    melee: 5617, cast: 5613, mutantDeath: 5619, reform: 5603, door: 5599, pickup: 9401,
   };
   const SPOT = { cast: 1002, summon: 999, impact: 101, splash: 85 };
   const PROJ = { bolt: 1013, summon: 1000 };
@@ -286,7 +286,11 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     switch (kind) {
       case "spot": return npc.performGraphic(Graphic.atHeight(args[1], args[2]));
       case "seq": return npc.performAnimation(new Animation(args[1]));
-      case "transform": return npc.setNpcTransformationId(named("getNpcId", args[1]));
+      case "transform": {
+        const id = named("getNpcId", args[1]);
+        if (npc === run.actors.tarn) return transformTarn(npc, id);
+        return npc.setNpcTransformationId(id);
+      }
       case "walk": return Scenes.walk(npc, [...args[1], 0]);
       default: return undefined;
     }
@@ -369,30 +373,61 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
 
   // ---------------------------------------------------------------------------------------------- the mutant
 
+  // A type change uses the NPC's south-west anchor. Keep the visual centre fixed
+  // when the human (1x1), mutant (3x3) and ghost (1x1) replace one another.
+  function transformTarn(npc, id) {
+    const oldSize = npc.getSize();
+    const at = npc.getLocation().clone();
+    npc.setNpcTransformationId(id);
+    const offset = (oldSize - npc.getSize()) / 2;
+    if (offset !== 0) npc.moveTo(new Location(at.getX() + offset, at.getY() + offset, at.getZ()));
+    npc.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+  }
+
+  function inMeleeRange(npc, target) {
+    if (!npc || !target || npc.getLocation().getZ() !== target.getLocation().getZ()) return false;
+    const a = npc.getLocation(), b = target.getLocation();
+    const dx = Math.max(a.getX() - (b.getX() + target.getSize() - 1), b.getX() - (a.getX() + npc.getSize() - 1), 0);
+    const dy = Math.max(a.getY() - (b.getY() + target.getSize() - 1), b.getY() - (a.getY() + npc.getSize() - 1), 0);
+    return dx + dy === 1; // touching edges, neither underneath nor diagonally across a corner
+  }
+
   class MutantMethod extends CombatMethod {
-    type() { return CombatType.MAGIC; }
+    constructor(npc) {
+      super();
+      this.npc = npc;
+      this.attackType = null;
+    }
+    type() {
+      return this.attackType ?? (inMeleeRange(this.npc, this.npc?.getCombat().getTarget()) ? CombatType.MELEE : CombatType.MAGIC);
+    }
     attackDistance() { return CAST_DISTANCE; }
     attackSpeed() { return CAST_SPEED; }
     start(npc, target) {
+      this.attackType = inMeleeRange(npc, target) ? CombatType.MELEE : CombatType.MAGIC;
       const run = runOf(npc);
       if (run) run.casts += 1;
-      npc.performAnimation(new Animation(SEQ.cast));
       if (run && summonDue(run)) {
         npc.__lotrSummoning = true;
+        npc.performAnimation(new Animation(SEQ.cast));
         summon(run, npc);
         return;
       }
       npc.__lotrSummoning = false;
+      npc.performAnimation(new Animation(this.type() === CombatType.MELEE ? SEQ.melee : SEQ.cast));
+      if (this.type() === CombatType.MELEE) return;
       npc.performGraphic(Graphic.atHeight(SPOT.cast, 92));
       if (run) areaSound(run.player, SOUND.cast, npc.getLocation());
       Projectile.createProjectile(npc, target, PROJ.bolt, 0, 20, 43, 31).sendProjectile();
     }
     hits(npc, target) {
       if (npc.__lotrSummoning) return [];
+      if (this.type() === CombatType.MELEE) return [new PendingHit(npc, target, this)];
       const delay = Projectile.arrivalTicks(npc, target, Projectile.LEGACY_MAGIC_END_BASE);
       return [new PendingHit(npc, target, this, delay)];
     }
     handleAfterHitEffects(hit) {
+      if (this.type() !== CombatType.MAGIC) return;
       const target = hit.getTarget?.();
       if (!target) return;
       const accurate = hit.isAccurate();
@@ -448,7 +483,7 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     later(run, GHOST_DELAY, () => {
       run.changing = false;
       if (!npc.isRegistered()) return;
-      npc.setNpcTransformationId(NPC.ghost);
+      transformTarn(npc, NPC.ghost);
       readyFighter(npc);
       npc.setUntargetable(false);
       npc.getCombat().attack(run.player);
@@ -557,7 +592,10 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     api.emitCustomEvent("bookcase:book-found", { player, itemId: DIARY, amount: 1 });
     run.diaryScene = true;
     Scenes.controls(player, true, true);
-    camera(player, [3187, 4621, 400], [3179, 4621, 275], 4, 4);
+    // Establish the camera above the bedroom before crossing its north wall.
+    // 1000 is a conservative clearance, not a captured retail camera height.
+    camera(player, [3187, 4632, 1000], [3179, 4621, 275], 0, 100);
+    later(run, 1, () => camera(player, [3187, 4621, 1000], [3179, 4621, 275], 4, 4));
     later(run, 1, () => setBusy(player, true));
     later(run, 9, () => {
       const bars = new GameObject(-1, Scenes.tileFor(player, [BARS.x, BARS.y, 0]), BARS.type, BARS.face, run.scene.area);
@@ -589,7 +627,7 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
   }
 
   function attach() {
-    api.registerNpcCombatMethodProvider([NPC.mutant], MutantMethod);
+    api.registerNpcCombatMethodProvider([NPC.mutant], MutantMethod, { singleton: false });
     api.onNpcBeforeDeath(beforeDeath);
     api.onNpcDeath(death);
     api.onGroundItemPickup(takeDiary);
@@ -603,5 +641,5 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     });
   }
 
-  return { attach, onEnd, fights, NPC, LOC, DIARY, SLAYER_LEVEL, LOW_SLAYER, MutantMethod, _test: { summonDue, enter, death, takeDiary } };
+  return { attach, onEnd, fights, NPC, LOC, DIARY, SLAYER_LEVEL, LOW_SLAYER, MutantMethod, _test: { summonDue, enter, death, takeDiary, transformTarn, inMeleeRange } };
 };

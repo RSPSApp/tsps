@@ -519,3 +519,186 @@ test('the lair\'s Entrance asks for Haunted Mine', () => {
   const decision = JSON.stringify(decisions).includes('"lotr_entrance_door"');
   assert.ok(decision, 'kept by the sync script\'s decisions');
 });
+
+// #7611: actual cache placements, live task countdowns and combat-method dispatch.
+function tickClock(t) {
+  let cycle = 0;
+  const tasks = [];
+  t.mock.method(api.core.World, 'getProcessCycle', () => cycle);
+  t.mock.method(api.core.TaskManager, 'submit', (task) => { task.setRunning(true); tasks.push(task); });
+  return (count = 1) => {
+    for (let i = 0; i < count; i++) {
+      cycle++;
+      for (const task of [...tasks]) if (task.isRunning()) task.tick();
+    }
+  };
+}
+
+function spearPairs() {
+  const rows = require('../plugins/quests/lairoftarnrazorlor/data/traps.json').spears;
+  const used = new Set(), pairs = [];
+  for (const row of rows) {
+    if (used.has(row)) continue;
+    const partner = rows.find((other) => other !== row && !used.has(other) && other[0] === row[0]
+      && other[3] === row[3] && Math.abs(other[1] - row[1]) + Math.abs(other[2] - row[2]) === 1);
+    const pair = partner ? [row, partner] : [row];
+    pair.forEach((part) => used.add(part)); pairs.push(pair);
+  }
+  return pairs;
+}
+
+for (const rows of spearPairs()) for (const side of [0, 1]) {
+  const [id, x, y, z, type, face] = rows[0];
+  const lane = rows.map(([, x, y, z]) => [x + (face === 2 ? 1 : 0), y + (face === 1 ? 1 : 0), z])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const axis = face % 2 ? [1, 0] : [0, 1];
+  const ends = [[lane[0][0] - axis[0], lane[0][1] - axis[1], z],
+    [lane.at(-1)[0] + axis[0], lane.at(-1)[1] + axis[1], z]];
+  test(`#7611 spear ${id} ${x},${y},${z}, side ${side}: route and crossing stay on cache floor`, (t) => {
+    const tick = tickClock(t);
+    const { player } = makePlayer(t, { at: ends[side] });
+    const object = new api.core.GameObject(id, new api.core.Location(x, y, z), type, face, null);
+    const route = { player, object, objectId: id, clickType: 5, destination: null,
+      sourceLocation: { x: ends[side][0], y: ends[side][1], z } };
+    PluginManager.emitObjectRoute(route);
+    assert.deepEqual(route.destination, { x: ends[side][0], y: ends[side][1], z });
+    const crossed = [];
+    const original = player.moveTo.bind(player);
+    t.mock.method(player, 'moveTo', (tile) => {
+      crossed.push([tile.getX(), tile.getY(), tile.getZ()]);
+      assert.equal(api.core.RegionManager.blocked(tile, null), false, 'never land in solid terrain');
+      return original(tile);
+    });
+    player.getMovementQueue().walkToObject(object, { execute: () => click(player, id, [x, y, z], 5) }, 5);
+    tick(7);
+    assert.deepEqual(at(player), ends[1 - side]);
+    assert.equal(crossed.length, lane.length + 1);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+test('#7611 side-on spear search does not teleport into terrain', (t) => {
+  const tick = tickClock(t);
+  const { player } = makePlayer(t, { at: [3183, 4559, 0] });
+  click(player, 20594, [3183, 4558, 0], 5);
+  tick(7);
+  assert.deepEqual(at(player), [3183, 4559, 0], 'direct operations require a corridor endpoint');
+});
+
+test('#7611 jump spam is ignored through the full animation; no deferred jump after teleport', (t) => {
+  const tick = tickClock(t);
+  const { player } = makePlayer(t, { at: [3153, 4597, 1] });
+  click(player, 20547, [3155, 4597, 1], 5);
+  const animation = player.getAnimationGeneration();
+  click(player, 20547, [3153, 4597, 1], 5);
+  tick(5);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true, 'delayed 172-cycle sequence is still playing');
+  assert.equal(player.getAnimationGeneration(), animation);
+  player.moveTo(new api.core.Location(3222, 3218, 0));
+  tick(12);
+  assert.deepEqual(at(player), [3222, 3218, 0]);
+  assert.equal(player.getForceMovement(), null);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test('#7611 crusher fall resets its long death pose and releases movement without a relog or damage reset', (t) => {
+  const tick = tickClock(t);
+  t.mock.method(Math, 'random', () => 0);
+  const { player } = makePlayer(t, { at: [3162, 4600, 1] });
+  const { AreaManager } = require('../dist/game/model/areas/AreaManager');
+  const area = AreaManager.get(player.getLocation());
+  area.process(player); tick(2);
+  area.process(player); // first outward crush
+  tick(3);
+  assert.equal(at(player)[2], 0);
+  assert.equal(player.getAnimation().getId(), 836);
+  tick(2);
+  assert.equal(player.getAnimation().getId(), 65535);
+  assert.equal(player.getForceMovement(), null);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test('#7611 mutant uses melee on all touching edges and magic at distance; pending style cannot change', (t) => {
+  const CombatFactory = require('../dist/game/content/combat/CombatFactory').CombatFactory;
+  let projectiles = 0;
+  t.mock.method(api.core.Projectile, 'createProjectile', () => { projectiles++; return { sendProjectile() {} }; });
+  // Fresh provider per attack so later swings cannot mutate a queued hit's combat style.
+  for (const [dx, dy, style] of [[-1,1,'MELEE'],[3,1,'MELEE'],[1,-1,'MELEE'],[1,3,'MELEE'],[5,0,'MAGIC']]) {
+    const { player } = enterCopy(t, 1);
+    const npc = api.core.World.getNpcsNear(player.getLocation(), 20, player.getPrivateArea()).find((npc) => npc.getId() === 6477);
+    const position = npc.getLocation();
+    player.moveTo(new api.core.Location(position.getX()+dx, position.getY()+dy, position.getZ()));
+    npc.resetUpdating(); // successive attacks occur on separate world ticks
+    const method = CombatFactory.getMethod(npc);
+    method.start(npc, player);
+    assert.equal(method.type(), api.core.CombatType[style]);
+    assert.equal(npc.getAnimation().getId(), style === 'MELEE' ? 5617 : 5613);
+    player.moveTo(new api.core.Location(position.getX()+9, position.getY(), position.getZ()));
+    assert.equal(method.type(), api.core.CombatType[style], 'a pending attack retains its original style');
+  }
+  assert.equal(projectiles, 1, 'only distant magic launches a projectile');
+});
+
+test('#7611 mutant-to-ghost retains centre and resets shrinking animation before the first hit', (t) => {
+  const { player, queued } = enterCopy(t, 1);
+  const npc = api.core.World.getNpcsNear(player.getLocation(), 20, player.getPrivateArea()).find((npc) => npc.getId() === 6477);
+  const centre = [npc.getLocation().getX()+1, npc.getLocation().getY()+1];
+  queued.splice(0);
+  PluginManager.emitNpcBeforeDeath({ npc, preventDeath: false });
+  assert.equal(npc.getAnimation().getId(), 5619);
+  runAll(queued);
+  assert.equal(npc.getId(), 6476);
+  assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], centre);
+  assert.equal(npc.getAnimation().getId(), 65535);
+});
+
+test('#7611 a fall cleanup preserves a newer animation and movement owner', (t) => {
+  const tick = tickClock(t);
+  t.mock.method(Math, 'random', () => 0);
+  const { player } = makePlayer(t, { at: [3162, 4600, 1] });
+  const { AreaManager } = require('../dist/game/model/areas/AreaManager');
+  const area = AreaManager.get(player.getLocation());
+  area.process(player); tick(2); area.process(player); tick(3);
+  player.performAnimation(api.core.Animation.DEFAULT_RESET_ANIMATION);
+  player.performAnimation(new api.core.Animation(836)); // another system's death pose, same ID, new generation
+  const generation = player.getAnimationGeneration();
+  player.getMovementQueue().setBlockMovement(true);
+  tick(3);
+  assert.equal(player.getAnimationGeneration(), generation, 'same-ID death animation was not reset by the trap');
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true);
+});
+
+test('#7611 diary camera first establishes an elevated view, then crosses the wall at constant clearance', (t) => {
+  const { player, queued, dx, dy } = enterCopy(t, 2);
+  click(player, 15774, [3186 + dx, 4627 + dy, 0]); runAll(queued);
+  const diary = api.core.World.getItems().find((item) => item.getItem().getId() === DIARY
+    && item.getPrivateArea() === player.getPrivateArea());
+  const moves = [];
+  const sender = player.getPacketSender();
+  t.mock.method(sender, 'sendCameraMoveTo', (...args) => { moves.push(args); return sender; });
+  const tile = diary.getPosition();
+  PluginManager.emitGroundItemPickup({ player, groundItem: diary, groundItemId: DIARY, clickType: 1,
+    x: tile.getX(), y: tile.getY(), z: tile.getZ(), location: { x: tile.getX(), y: tile.getY(), z: tile.getZ() }, handled: false });
+  assert.equal(moves.length, 1);
+  runAll(queued);
+  assert.ok(moves.length >= 2);
+  assert.equal(moves[0][2], 1000);
+  assert.equal(moves[1][2], 1000);
+  assert.equal(moves[0][3].rate2, 100, 'the starting viewpoint is established immediately');
+  assert.equal(moves[1][3].rate2, 4, 'the crossing remains a pan');
+});
+
+test('#7611 first-entry transformation keeps Tarn centred and stops the human-only sequence', (t) => {
+  const tick = tickClock(t);
+  const { player } = makePlayer(t, { stage: 0 });
+  click(player, ENTRANCE, [3185, 4602, 0]);
+  const npc = api.core.World.getNpcsNear(player.getLocation(), 20, player.getPrivateArea()).find((npc) => npc.getId() === 6475);
+  const centre = [npc.getLocation().getX(), npc.getLocation().getY()];
+  tick(16);
+  const group = player.getPacketSender().getChatboxGroupId();
+  assert.equal(player.getDialogueManager().handleResume((group << 16) | 5, -1), true);
+  tick(17);
+  assert.equal(npc.getId(), 6477);
+  assert.deepEqual([npc.getLocation().getX()+1, npc.getLocation().getY()+1], centre);
+  assert.equal(npc.getAnimation().getId(), 65535);
+});

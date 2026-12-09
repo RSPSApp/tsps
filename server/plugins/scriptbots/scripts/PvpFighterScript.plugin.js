@@ -64,11 +64,14 @@ const pvpFighter = {
   // A fight is progress though the bot stands still (frozen, trading blows that miss), as it was
   // for the pvpCombat action this script replaced.
   progress: (server) => !!server.target(server.self()) || !!server.attacker(server.self()),
-  params: {
+  // Read when the script is collected (the hotspots come from the sites and the world config).
+  get params() {
+    return {
     profile: { type: "choice", label: "Profile (skill)", choices: [ANY, ...listPvpProfiles().map((profile) => profile.id)], default: ANY },
     loadout: { type: "choice", label: "Loadout", choices: [ANY, ...listPvpLoadouts().map((loadout) => loadout.id)], default: ANY },
     hotspot: { type: "choice", label: "Hotspot", choices: [ANY, "roaming", ...listWildernessHotspots().map((hotspot) => hotspot.id)], default: ANY },
     until: { type: "choice", label: "Until", choices: ["forever", "fight over"], default: "forever" },
+    };
   },
   // At deploy, before its first turn: the bot's profile, loadout and hotspot (its roaming bounds),
   // and its kit, put on at its first turn (the PvP engine's loadout restore).

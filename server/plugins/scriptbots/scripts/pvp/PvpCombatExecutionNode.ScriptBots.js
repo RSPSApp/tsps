@@ -3,7 +3,7 @@
 const PvpEffects = require("./PvpEffects.ScriptBots");
 
 const { usesSmiteOnlyPrayers } = require("./WildernessHotspotRegistry.ScriptBots");
-const { randomInRange, server, data } = require("./Game.ScriptBots");
+const { randomInRange, server, data, lazy } = require("./Game.ScriptBots");
 const {
   getPvpCombatSnapshot,
   getWeaponId,
@@ -11,35 +11,35 @@ const {
   START_COMBAT_POTION_NAMES,
 } = require("./PvpCombatRuntimeCache.ScriptBots");
 
-const PRAYERS = data().prayers;
-const OVERHEAD_PRAYERS = data().overheadPrayers;
-const MELEE_OFFENSIVE_PRAYERS = Object.freeze([
+// The prayer ids come from the game data on first use (Game.ScriptBots lazy).
+const PRAYERS = lazy(() => data().prayers);
+const OVERHEAD_PRAYERS = lazy(() => data().overheadPrayers);
+const MELEE_OFFENSIVE_PRAYERS = lazy(() => Object.freeze([
   PRAYERS.PIETY,
   PRAYERS.CHIVALRY,
   PRAYERS.ULTIMATE_STRENGTH,
-]);
-const RANGED_OFFENSIVE_PRAYERS = Object.freeze([
+]));
+const RANGED_OFFENSIVE_PRAYERS = lazy(() => Object.freeze([
   PRAYERS.RIGOUR,
   PRAYERS.EAGLE_EYE,
   PRAYERS.HAWK_EYE,
   PRAYERS.SHARP_EYE,
-]);
-const MAGIC_OFFENSIVE_PRAYERS = Object.freeze([
+]));
+const MAGIC_OFFENSIVE_PRAYERS = lazy(() => Object.freeze([
   PRAYERS.AUGURY,
   PRAYERS.MYSTIC_MIGHT,
   PRAYERS.MYSTIC_LORE,
   PRAYERS.MYSTIC_WILL,
-]);
-const HYBRID_OFFENSIVE_PRAYERS = Object.freeze([
+]));
+const HYBRID_OFFENSIVE_PRAYERS = lazy(() => Object.freeze([
   ...MAGIC_OFFENSIVE_PRAYERS,
   ...RANGED_OFFENSIVE_PRAYERS,
-]);
-const MANAGED_OFFENSIVE_PRAYERS = Object.freeze([
+]));
+const MANAGED_OFFENSIVE_PRAYERS = lazy(() => Object.freeze([
   ...MELEE_OFFENSIVE_PRAYERS,
   ...RANGED_OFFENSIVE_PRAYERS,
   ...MAGIC_OFFENSIVE_PRAYERS,
-]);
-const GAME_TICK_MS = data().tickMs;
+]));
 const STYLES = new Set(["melee", "ranged", "magic"]);
 
 /** Gear value that makes Smite or item protection worth considering. */
@@ -189,11 +189,11 @@ class PvpCombatExecutionNode {
     const reactionTicks = profile?.targetStyleReactionTicks ?? null;
     const reactionMinMs = Math.max(
       0,
-      Number(reactionTicks?.min ?? 0) * GAME_TICK_MS
+      Number(reactionTicks?.min ?? 0) * data().tickMs
     );
     const reactionMaxMs = Math.max(
       reactionMinMs,
-      Number(reactionTicks?.max ?? 0) * GAME_TICK_MS
+      Number(reactionTicks?.max ?? 0) * data().tickMs
     );
 
     if (pvp.cachedPrayerTargetUsername !== targetUsername) {

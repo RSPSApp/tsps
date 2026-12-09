@@ -35,4 +35,27 @@ function data() {
   return gameData();
 }
 
-module.exports = { bindServer, server, data, randomInRange, tileDistance };
+/**
+ * A value built from the game on first use, not when the module loads (the SDK has the core API
+ * only once the PlayerSdk plugin has registered). Stands in for the object, Set or array `build`
+ * returns: reads, `has`, iteration and spreading reach the built value.
+ */
+function lazy(build) {
+  let value;
+  const real = () => (value ??= build());
+  return new Proxy({}, {
+    get(_, key) {
+      const target = real();
+      const found = Reflect.get(target, key, target);
+      return typeof found === "function" ? found.bind(target) : found;
+    },
+    has: (_, key) => key in real(),
+    ownKeys: () => Reflect.ownKeys(real()),
+    getOwnPropertyDescriptor(_, key) {
+      const descriptor = Reflect.getOwnPropertyDescriptor(real(), key);
+      return descriptor ? { ...descriptor, configurable: true } : undefined;
+    },
+  });
+}
+
+module.exports = { bindServer, server, data, randomInRange, tileDistance, lazy };

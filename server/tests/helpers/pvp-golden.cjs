@@ -104,9 +104,13 @@ async function play(name) {
   // plugin's first event, a timer) is the same every time too.
   // Each call site draws from its own stream while the server boots: which plugin loads first
   // (and so draws first) must not change what any of them draws.
+  // A call site is keyed by its file relative to the checkout, line and column: no absolute path,
+  // so the draws are the same in any checkout.
   const streams = new Map();
+  const root = ROOT.replace(/\\/g, "/");
+  const siteKey = (frame) => frame.replace(/\\/g, "/").replace(/file:\/\/\/?/g, "").split(root).join("").trim();
   Math.random = () => {
-    const site = new Error().stack.split("\n")[2] ?? "";
+    const site = siteKey(new Error().stack.split("\n")[2] ?? "");
     let stream = streams.get(site);
     if (!stream) {
       let hash = scenario.seed;

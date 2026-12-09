@@ -2,7 +2,7 @@
 
 const PvpEffects = require("./PvpEffects.ScriptBots");
 
-const { server, data } = require("./Game.ScriptBots");
+const { server, data, lazy } = require("./Game.ScriptBots");
 const { PVP_LOADOUT_DEFINITIONS } = require("./PvpLoadoutRegistry.ScriptBots");
 
 // Combat styles are sdk.data's names ("melee", "ranged", "magic"), weapon interfaces its
@@ -76,20 +76,21 @@ function resolveConfiguredItemIds(keys, label) {
 }
 
 const combatDefinitions = PVP_LOADOUT_DEFINITIONS.combat ?? {};
-const ARROW_IDS = new Set(resolveConfiguredItemIds(combatDefinitions.arrows, "combat.arrows"));
-const BOLT_IDS = new Set(resolveConfiguredItemIds(combatDefinitions.bolts, "combat.bolts"));
-const SPEC_WEAPON_IDS = new Set(resolveConfiguredItemIds(combatDefinitions.specWeapons, "combat.specWeapons"));
-const SUPPORTED_SPEC_WEAPONS = Object.freeze([...SPEC_WEAPON_IDS]);
-const SUPPORTED_KO_WEAPONS = Object.freeze([
+// Item ids from the game data on first use (Game.ScriptBots lazy), not when the module loads.
+const ARROW_IDS = lazy(() => new Set(resolveConfiguredItemIds(combatDefinitions.arrows, "combat.arrows")));
+const BOLT_IDS = lazy(() => new Set(resolveConfiguredItemIds(combatDefinitions.bolts, "combat.bolts")));
+const SPEC_WEAPON_IDS = lazy(() => new Set(resolveConfiguredItemIds(combatDefinitions.specWeapons, "combat.specWeapons")));
+const SUPPORTED_SPEC_WEAPONS = lazy(() => Object.freeze([...SPEC_WEAPON_IDS]));
+const SUPPORTED_KO_WEAPONS = lazy(() => Object.freeze([
   ...SUPPORTED_SPEC_WEAPONS,
   ...resolveConfiguredItemIds(combatDefinitions.koWeapons, "combat.koWeapons"),
-]);
-const COMBAT_ITEM_IDS = Object.freeze(Object.fromEntries(
+]));
+const COMBAT_ITEM_IDS = lazy(() => Object.freeze(Object.fromEntries(
   Object.entries(combatDefinitions.specialCases ?? {}).map(([name, key]) => [
     name,
     resolveConfiguredItemIds([key], "combat.specialCases." + name)[0],
   ])
-));
+)));
 const START_COMBAT_POTION_NAMES = new Set(combatDefinitions.startCombatPotions ?? []);
 
 function getWeaponId(player) {

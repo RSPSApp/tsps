@@ -46,20 +46,30 @@ function freezeHotspot(hotspot) {
  * block is a hotspot. Its gear is the loadout groups `pvp.loadouts` lists from
  * pvp-bot-loadouts.json or, without that list, the groups tagged with its `style`.
  */
-const SITES_FILE = readBotSites();
-const PVP_BOT_CONFIG = SITES_FILE.pvp ?? {};
-const SMITE_ONLY_REGIONS = new Set(PVP_BOT_CONFIG.smiteOnlyRegions ?? []);
+//
+// Read on first use, not when the module loads: the sites apply the world config, which the bot
+// reads through the core API the PlayerSdk plugin binds at register.
+let loaded = null;
+function registry() {
+  if (loaded) return loaded;
+  const sitesFile = readBotSites();
+  const config = sitesFile.pvp ?? {};
+  const pool = Math.max(0, Math.floor(Number(config.botPool ?? 0)));
+  const hotspots = loadWildernessHotspots(sitesFile);
+  loaded = {
+    smiteOnlyRegions: new Set(config.smiteOnlyRegions ?? []),
+    settings: Object.freeze({
+      botPool: pool,
+      activeRegionBotsPerRegion: Math.max(0, Math.floor(Number(config.activeRegionBotsPerRegion ?? 0))),
+      activeRegionBotsByRegion: normalizeRegionDensity(config.activeRegionBotsByRegion, pool),
+      activeRegionInset: Math.max(0, Math.floor(Number(config.activeRegionInset ?? 0))),
+    }),
+    hotspots,
+    ids: Object.freeze(Object.keys(hotspots)),
+  };
+  return loaded;
+}
 
-/** How many wilderness bot names exist and how they spread over players' active regions. */
-const PVP_BOT_SETTINGS = Object.freeze({
-  botPool: Math.max(0, Math.floor(Number(PVP_BOT_CONFIG.botPool ?? 0))),
-  activeRegionBotsPerRegion: Math.max(0, Math.floor(Number(PVP_BOT_CONFIG.activeRegionBotsPerRegion ?? 0))),
-  activeRegionBotsByRegion: normalizeRegionDensity(
-    PVP_BOT_CONFIG.activeRegionBotsByRegion,
-    Math.max(0, Math.floor(Number(PVP_BOT_CONFIG.botPool ?? 0)))
-  ),
-  activeRegionInset: Math.max(0, Math.floor(Number(PVP_BOT_CONFIG.activeRegionInset ?? 0))),
-});
 
 /** A bot-sites.json PvP site in the hotspot shape the PvP brain reads. */
 function siteToHotspot(site, loadouts) {
@@ -107,11 +117,11 @@ function siteToHotspot(site, loadouts) {
   };
 }
 
-function loadWildernessHotspots() {
+function loadWildernessHotspots(sitesFile) {
   const loadoutFile = path.join(__dirname, "data", "pvp-bot-loadouts.json");
   const loadouts = JSON.parse(fs.readFileSync(loadoutFile, "utf8")).loadouts ?? [];
   const hotspots = {};
-  for (const site of (SITES_FILE.sites ?? []).filter((entry) => entry.pvp)) {
+  for (const site of (sitesFile.sites ?? []).filter((entry) => entry.pvp)) {
     if (!site.id || hotspots[site.id]) {
       throw new Error("[bot sites] PvP site ids must be unique");
     }
@@ -120,23 +130,21 @@ function loadWildernessHotspots() {
   return Object.freeze(hotspots);
 }
 
-const WILDERNESS_HOTSPOTS = loadWildernessHotspots();
-const WILDERNESS_HOTSPOT_IDS = Object.freeze(Object.keys(WILDERNESS_HOTSPOTS));
-
 function getWildernessHotspot(hotspotId) {
-  return WILDERNESS_HOTSPOTS[hotspotId] ?? null;
+  return registry().hotspots[hotspotId] ?? null;
 }
 
 function usesSmiteOnlyPrayers(player, state) {
   if (getWildernessHotspot(state?.pvp?.hotspotId)?.smiteOnly === true) return true;
   const location = player ? server().location(player) : null;
-  return location != null && SMITE_ONLY_REGIONS.has(
+  return location != null && registry().smiteOnlyRegions.has(
     `${location.z}:${location.x >> 6}:${location.y >> 6}`
   );
 }
 
 function listWildernessHotspots() {
-  return WILDERNESS_HOTSPOT_IDS.map((hotspotId) => WILDERNESS_HOTSPOTS[hotspotId]);
+  const { ids, hotspots } = registry();
+  return ids.map((hotspotId) => hotspots[hotspotId]);
 }
 
 // On a free-to-play world a hotspot also needs an f2p loadout and an anchor in free land.
@@ -151,7 +159,7 @@ function isHotspotUsable(hotspot) {
 let enabledHotspots = null;
 function enabledWildernessHotspots() {
   enabledHotspots ??= Object.freeze(
-    WILDERNESS_HOTSPOT_IDS.map((hotspotId) => WILDERNESS_HOTSPOTS[hotspotId]).filter(isHotspotUsable)
+    listWildernessHotspots().filter(isHotspotUsable)
   );
   return enabledHotspots;
 }
@@ -182,9 +190,9 @@ function isOutsideWildernessHotspots(location) {
 
 module.exports = {
   _test: { siteToHotspot },
-  PVP_BOT_SETTINGS,
-  WILDERNESS_HOTSPOT_IDS,
-  WILDERNESS_HOTSPOTS,
+  get PVP_BOT_SETTINGS() { return registry().settings; },
+  get WILDERNESS_HOTSPOT_IDS() { return registry().ids; },
+  get WILDERNESS_HOTSPOTS() { return registry().hotspots; },
   hotspotAnchorTile,
   getEnabledWildernessHotspots,
   getWildernessHotspot,

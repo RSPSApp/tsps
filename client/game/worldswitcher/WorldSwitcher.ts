@@ -181,7 +181,6 @@ export class WorldSwitcher {
         if (event.widget && (uid === MEMBERSHIP_NOTICE_WORLD_UID || uid === MEMBERSHIP_NOTICE_CLOSE_UID)) {
             this.host.closeModal();
             if (uid === MEMBERSHIP_NOTICE_WORLD_UID) this.open();
-            else this.host.showLogoutTab();
             return true;
         }
         if (event.widget && (uid === LOGOUT_WORLD_SWITCHER_UID || (option === "World Switcher" && LOGOUT_STONE_UIDS.has(uid)))) {

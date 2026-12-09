@@ -432,6 +432,19 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | --- | --- | --- | --- |
 | `quests:equipment-requirements` | boolean | `true` | **Quest equipment and spellbook requirements.** Require quest completion for equipment and spellbook access (including the Arceuus spells that need A Kingdom Divided and the Lunar spells that need Dream Mentor), and boss kills for ancient rings. Turn off to remove these restrictions. Player bots bypass equipment requirements. |
 
+#### Plugin area `scriptbots` (`pluginConfig`)
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `LivingWorld:enabled` | boolean | `false` | **Living World on at startup.** Starts the background world and near mode at startup (::lw on starts it any time). |
+| `LivingWorld:maxLive` | number (integer, >= 0, <= 500) | `60` | **Most accounts in the game at once.** Near mode logs in at most this many accounts at a time. |
+| `LivingWorld:membersTotalLevel` | number (integer, >= 32, <= 2277) | `300` | **Total level for members' content.** Below this total level an account trains only free-to-play skills on paper. |
+| `LivingWorld:nearMode` | boolean | `true` | **Near mode.** Accounts log in where players are and play their jobs live. |
+| `LivingWorld:nearRadius` | number (integer, >= 8, <= 104) | `40` | **Near-mode distance (tiles).** An account logs in when a player is this close to its job's place. |
+| `LivingWorld:population` | number (integer, >= 0, <= 20000) | `300` | **Accounts.** How many accounts the Living World plays. The roster only grows: lowering this keeps the accounts it has. |
+| `ScriptBots:population` | json | *None* | **ScriptBots at startup.** Bots logged in at startup, each group on a script: [{"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
+| `ScriptBots:retreatTeleportChance` | number (integer, >= 0, <= 100) | `50` | **PvP bot retreat teleport chance (%).** Percentage chance, rolled once when a ScriptBots PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot. |
+
 #### Plugin area `skills` (`pluginConfig`)
 
 | Key | Type | Default | Description |
@@ -1085,6 +1098,15 @@ This table lists bundled plugins that have a description. The world config page 
 | `QuestCape` | QuestCape | quests | yes | Sells the Quest point cape and hood for 99,000 coins from the Wise Old Man once the player has finished every quest that counts. (members only) |
 | `QuestCommand` | QuestCommand | quests | yes | Adds the admin ::quest command to show, set, complete or reset a player's quest stage, for testing quest-gated content. |
 | `Quests` | Quests | quests | yes | Registers every implemented quest from the quests folder, members and free-to-play, plus their shared widgets and ground items. |
+| `BankItemsScript` | BankItemsScript | scriptbots | yes | Bot script that banks a bot's items. |
+| `GatherScript` | GatherScript | scriptbots | yes | Bot script that gathers from objects or NPCs for any gathering skill. |
+| `LivingWorld` | LivingWorld | scriptbots | yes | A population that keeps playing on paper and logs in as ScriptBots bots near players, built on the player SDK alone. |
+| `PvpFighterScript` | PvpFighterScript | scriptbots | yes | Bot script: the PvP bots' fighting, as a configurable script. |
+| `RoamScript` | RoamScript | scriptbots | yes | Bot script: hang around a place, walking about it now and then. |
+| `ScriptBots` | ScriptBots | scriptbots | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, Living World), acting only through client clicks. |
+| `SkillingScript` | SkillingScript | scriptbots | yes | Bot script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script. |
+| `WalkToScript` | WalkToScript | scriptbots | yes | Bot script that walks a bot to a tile. |
+| `PlayerSdk` | PlayerSdk | sdk | yes | The player SDK: client-view state reads, client-message clicks and whole actions for one player, used by the agent MCP, bot scripts and AI bots. |
 | `Agility` | Agility | skills | yes | The Agility skill: rooftop and other obstacle courses, lap counting, marks of grace and Grace's lap counts and lap-counter toggle. (members only) |
 | `AgilityDispenser` | AgilityDispenser | skills | yes | The Wilderness Agility Course dispenser: lap tickets, the 150,000 coin fee and reward streak, and tag, pay and redeem for loot or XP. (members only) |
 | `BarbarianPyres` | BarbarianPyres | skills | yes | Barbarian funeral pyres by Otto's Grotto: carve a pyre ship, load bones, light it, with the elite clue and ferocious barbarian spirit. (members only) |

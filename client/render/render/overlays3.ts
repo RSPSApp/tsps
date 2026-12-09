@@ -293,7 +293,7 @@ export function appendPlayerOverheadText(host: WebGLOsrsRendererHost,
             overhead.effect = 0;
             overhead.pattern = undefined;
         }
-        overhead.modIcon = host.resolveModIcon(chatState.modIcon);
+        overhead.modIcon = undefined; // OSRS draws the chat crown in the chatbox only, never over the head
         const duration = chatState.duration && chatState.duration > 0 ? chatState.duration : 1;
         const remaining = Math.max(0, Math.min(duration, chatState.remaining ?? duration));
         overhead.duration = duration;

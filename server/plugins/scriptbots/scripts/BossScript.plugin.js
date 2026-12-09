@@ -30,13 +30,17 @@ async function restock({ sdk, bot, log }, params) {
 
 async function walkToBoss({ sdk, bot, log }, params) {
   const S = sdk.server;
-  const spots = S.npcClusters("attackableNames", [params.boss.toLowerCase()], S.location(S.self()));
+  // Spawns are on the ground plane (a bot upstairs walks down to them), so ask from there.
+  const me = S.location(S.self());
+  const spots = S.npcClusters("attackableNames", [params.boss.toLowerCase()], { ...me, z: 0 });
   if (!spots.length) {
     log(`No ${params.boss} spawn found`);
     return false;
   }
   for (const spot of spots.slice(0, 3)) {
-    if ((await bot.walkTo(spot.x, spot.y, 6, { z: spot.z })).success) return true;
+    const walked = await bot.walkTo(spot.x, spot.y, 6, { z: spot.z });
+    if (walked.success) return true;
+    log(`Cannot walk to ${params.boss} at ${spot.x},${spot.y},${spot.z}: ${walked.message}`);
   }
   return false;
 }

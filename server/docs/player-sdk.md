@@ -596,6 +596,7 @@ commands.
 | `boss` | banks for food, walks to a boss's spawn, prays, fights | `boss`, `protect`, `food`, `kills` |
 | `quest` | free-to-play quests: buys at the Grand Exchange, talks, kills, until the game says done | `quest` |
 | `ge_life` | bankstander, high alchemist, crafter, bonfire tender, chatter at the exchange | `role`, ... |
+| `pyramid_plunder` | Pyramid Plunder: the Guardian mummy, urns, chest, sarcophagus, doors; sells artefacts to Simon | `runs`, `sellAt` |
 | `pvp_fighter`, `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing`, `bounty_hunter` | PvP and minigames | see their params |
 | `living_world` | the persona director: an account with a roster name and daily life that picks its own job and plays the scripts above | `persona`, `account`, `focus`, `where` |
 

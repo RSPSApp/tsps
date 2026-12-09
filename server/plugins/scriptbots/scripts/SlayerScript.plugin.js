@@ -73,16 +73,22 @@ async function askForTask({ sdk, bot, log }, master) {
 }
 
 /** The names to attack for a task: the game's own list for it (birds: chicken, duck...), else the task's name. */
+// Tasks the game's monster lists do not name, by the names of the monsters they count.
+const TASK_MONSTERS = {
+  birds: ["chicken", "rooster", "seagull", "terrorbird", "crow", "bird"],
+};
+
 function targetsOf(sdk, task) {
   const listed = sdk.server.slayerTaskMonsters?.(task.name) ?? [];
-  return listed.length ? listed : monsterNames(task.name);
+  if (listed.length) return listed;
+  return TASK_MONSTERS[task.name.toLowerCase()] ?? monsterNames(task.name);
 }
 
 async function walkToMonster({ sdk, bot, log }, task) {
   const S = sdk.server;
-  const at = S.location(S.self());
+  const at = { ...S.location(S.self()), z: 0 }; // spawns are on the ground plane; a bot upstairs walks down
   let spots = S.npcClusters("slayerTask", [task.name.toLowerCase()], at);
-  if (!spots.length) spots = S.npcClusters("attackableNames", monsterNames(task.name), at);
+  if (!spots.length) spots = S.npcClusters("attackableNames", targetsOf(sdk, task), at);
   if (!spots.length) {
     log(`No spawns of ${task.name} found`);
     return false;

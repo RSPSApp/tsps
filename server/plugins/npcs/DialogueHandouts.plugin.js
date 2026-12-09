@@ -44,8 +44,10 @@ const PUBS = new Map([
   ["Tina", RISING_SUN],
   ["Bartender (Jolly Boar Inn)", { price: 2, drinks: { beer: "BEER" } }],
   ["Bartender (Flying Horse Inn)", { price: 2, drinks: { "a beer": "BEER" } }],
-  // The Falador Party Room's Megan and Lucy are sold by PartyRoom.plugin.js (Npcs.PartyRoom.js),
-  // which also refuses before Megan's hand-out line. Keep one owner so one order is one beer.
+  ["Lucy", { price: 2, drinks: { "a beer": "BEER" } }],
+  // Megan's transcript prints "Megan has given you a beer." before its receive step, so she is paid
+  // on that line: a full bag refuses before it, and the receive step must not sell a second time.
+  ["Megan", { price: 2, drinks: {}, messages: { "megan has given you a beer.": "BEER" } }],
   // Keldagrim.
   ["Barmaid", { price: 2, drinks: { beer: "BEER", stew: ["STEW", 20] } }],
   ["Kjut", { price: 1, drinks: { kebab: "KEBAB" } }],

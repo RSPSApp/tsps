@@ -25,8 +25,9 @@ Halls in `plugins/interface/partychest/`.
   empty. A second request while they dance costs nothing, as does a failed spawn. The song and Talk-to line use the
   generated Knight (Falador Party Room) transcript. The matching cache names the knight's idle animation `partyroom_dance`.
 - **Bar:** Megan and Lucy play their generated transcripts (`npc-dialogues.json`): one beer for 2 coins, taken and handed
-  over only when the coins are there and the beer fits. `Npcs.PartyRoom.js` is their only seller, so one order is one
-  beer. Megan's "Can you dance, Megan?" and Party Pete's "I wanna party!" play the cache's single `partyroom_dance`
+  over only when the coins are there and the beer fits. Like the other pubs, the sale is `DialogueHandouts.plugin.js`;
+  Megan is paid on her hand-out line, so a full bag refuses before "Megan has given you a beer." rather than after it.
+  Megan's "Can you dance, Megan?" and Party Pete's "I wanna party!" play the cache's single `partyroom_dance`
   sequence (784, loops, 37 ticks), as live OSRS sends it in the captures `megan_dancing` and `party_pete_dancing`
   (8 December 2026): clicking Continue on the final line sends it on the next tick (Megan and the player both, tick 46;
   Pete alone with his chatbox closing, tick 22), and neither sends a sound. The city barmaids (Emily, Kaylee,

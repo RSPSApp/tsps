@@ -75,13 +75,14 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
-  // The staircase case also runs with the optional Ladders plugin off (the child test below), so
-  // the museum must not depend on it being registered.
-  if (process.env.PARTY_ROOM_TEST_SCENARIO === 'no-ladders') {
+  // The isolated child runs below need one switch off: the museum must work without Ladders, and
+  // the bar must still be sold by DialogueHandouts without the PartyRoom plugin.
+  const disabled = { 'no-ladders': 'ladders', 'no-partyroom': 'partyroom' }[process.env.PARTY_ROOM_TEST_SCENARIO];
+  if (disabled) {
     const switches = PM.loadPluginSwitches.bind(PM);
     PM.loadPluginSwitches = (settings) => {
       const config = switches(settings);
-      config.switches.set('ladders', false);
+      config.switches.set(disabled, false);
       return config;
     };
   }
@@ -105,7 +106,9 @@ beforeEach(() => {
   persistence.saves = 0;
   if (!Room) return;
   core.GameConstants.setWorldProfile('main');
-  Room.reset();
+  // With PartyRoom off (the bar child run) its modules were never attached, so there is no
+  // screen, chest or lever to reset.
+  if (process.env.PARTY_ROOM_TEST_SCENARIO !== 'no-partyroom') Room.reset();
   for (const name of fs.readdirSync(dir)) if (name.startsWith('party-room')) fs.rmSync(path.join(dir, name), { force: true });
 });
 
@@ -1187,6 +1190,17 @@ test('one beer order charges two coins once, even with change in the purse', asy
       removeNpc(npc);
     }
   }
+});
+
+test('the barmaids still sell with the PartyRoom plugin off', () => {
+  const { spawnSync } = require('node:child_process');
+  const env = { ...process.env, PARTY_ROOM_TEST_SCENARIO: 'no-partyroom' };
+  delete env.NODE_TEST_CONTEXT;
+  const result = spawnSync(process.execPath, ['--test', '--test-name-pattern=^one beer order charges two coins once', __filename], {
+    cwd: process.cwd(), env, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
+  });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.match(result.stdout, /one beer order charges two coins once/, 'the isolated child must run the bar case');
 });
 
 test('Megan and the player both dance on the captured partyroom_dance tick', async () => {

@@ -30,6 +30,9 @@ function restricted(item) {
     || item.getMetaValue?.(Item.UNBANKABLE_META) === true);
 }
 
+/** The slot of a plain copy of `id`: a preset (untradeable, unbankable) piece never goes into a fresh, tradeable product. */
+const plainSlot = (player, id) => player.getInventory().getItems().findIndex((item) => item?.getId() === id && !restricted(item));
+
 /** Each piece and the shards it holds. */
 function pieces() {
   const Items = Core.ItemIdentifiers;
@@ -61,8 +64,7 @@ function isPiece(itemId) {
 
 /** The first two carried pieces that hold different shards, and what they forge into. */
 function combination(player) {
-  const inventory = player.getInventory();
-  const carried = pieces().filter(([id, shards]) => shards.length < 3 && inventory.contains(id));
+  const carried = pieces().filter(([id, shards]) => shards.length < 3 && plainSlot(player, id) >= 0);
   for (let i = 0; i < carried.length; i++) {
     for (let j = i + 1; j < carried.length; j++) {
       const shards = [...carried[i][1], ...carried[j][1]].sort();
@@ -81,7 +83,8 @@ function holdsPiece(player) {
 function forge(player) {
   const pair = combination(player);
   if (!pair) {
-    messageBox(player, NEED_TWO_MESSAGE);
+    const presetOnly = pieces().some(([id, shards]) => shards.length < 3 && player.getInventory().contains(id) && plainSlot(player, id) < 0);
+    messageBox(player, presetOnly ? RESTRICTED_ITEM_MESSAGE : NEED_TWO_MESSAGE);
     return;
   }
   if (!hasHammer(player)) {
@@ -102,8 +105,8 @@ function forge(player) {
 
 function finish(player, pair) {
   const inventory = player.getInventory();
-  if (!pair.from.every((id) => inventory.contains(id))) return false;
-  for (const id of pair.from) inventory.deleteNumber(id, 1);
+  if (!pair.from.every((id) => plainSlot(player, id) >= 0)) return false;
+  for (const id of pair.from) inventory.deleteAtSlot(plainSlot(player, id), 1);
   inventory.addItem(new Core.Item(pair.into, 1));
   player.getSkillManager().addExperiences(Core.Skill.SMITHING, XP);
   itemBox(player, pair.into, DONE_MESSAGE);
@@ -131,9 +134,16 @@ function joinByHand(event) {
   const other = hilt === used ? target : used;
   const godsword = hilts().get(hilt);
   if (godsword != null && other === Core.ItemIdentifiers.GODSWORD_BLADE) {
+    const bladeSlot = plainSlot(player, Core.ItemIdentifiers.GODSWORD_BLADE);
+    const hiltSlot = plainSlot(player, hilt);
+    if (bladeSlot < 0 || hiltSlot < 0) {
+      player.sendMessage(RESTRICTED_ITEM_MESSAGE);
+      event.handled = true;
+      return;
+    }
     const inventory = player.getInventory();
-    inventory.deleteNumber(Core.ItemIdentifiers.GODSWORD_BLADE, 1);
-    inventory.deleteNumber(hilt, 1);
+    inventory.deleteAtSlot(bladeSlot, 1);
+    inventory.deleteAtSlot(hiltSlot, 1);
     inventory.addItem(new Core.Item(godsword, 1));
     event.handled = true;
     return;

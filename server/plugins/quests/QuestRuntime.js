@@ -428,8 +428,21 @@ function rewardLines(quest, player) {
   return lines.slice(0, COMPLETED_LINE_COUNT);
 }
 
+/** The key of the quest whose completion scroll each player last opened (completionScrollKey). */
+const completionScrolls = new WeakMap();
+
+/**
+ * Which quest's completion scroll the player has (or last had) open: a quest that acts once its
+ * scroll closes checks this, so another quest's scroll, or a completion without one, is not taken
+ * for its own.
+ */
+function completionScrollKey(player) {
+  return completionScrolls.get(player) ?? null;
+}
+
 function openCompletedScroll(player, quest, questPoints) {
   const packet = player.getPacketSender();
+  completionScrolls.set(player, quest.key);
   const updater = player.getFrameUpdater?.();
   const setText = (uid, text) => {
     updater?.clear?.(uid);
@@ -597,7 +610,7 @@ function registerQuestWidgets(api) {
   // Shauna's last line) listens for quest:completed-scroll-closed.
   api.onInterfaceActionButton([(COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD], (event) => {
     event.player.getPacketSender().sendInterfaceRemoval();
-    api.emitCustomEvent("quest:completed-scroll-closed", { player: event.player });
+    api.emitCustomEvent("quest:completed-scroll-closed", { player: event.player, key: completionScrollKey(event.player) });
   });
   // SideJournalDefaults asks for the list when it mounts the quest tab.
   api.onCustomEvent("quest:list-refresh", ({ player }) => refreshQuestList(player, true));
@@ -1120,4 +1133,5 @@ module.exports = {
   startDialogue,
   startTranscript,
   loadTranscripts,
+  completionScrollKey,
 };

@@ -31,10 +31,16 @@
  *    tomb in the Morytania graveyard.
  *  - Ancient Pyramid: the four obelisks, the entrance and Azzanadra.
  *
+ * Units in ../dt1/: the mirrors' scrying views, the Smoke Dungeon (torch burn-out,
+ * smoke damage, Fareed's water-only magic and the heat that disarms), the Ice Path's
+ * spiked boots, Kamil's fire-only magic and Damis's prayer drain, and the Stranger.
+ * The Ice Path's cold is Chill.plugin's.
+ *
  * Gaps: the six prerequisite quests are enforced only through the registered
- * quest handles (their varps are not readable); the cold/smoke stat drain, the
- * torch burn-out timer, the pyramid's traps, the Stranger, the bosses' special
- * mechanics and the mirrors' scrying views are not modelled.
+ * quest handles (their varps are not readable); the pyramid's traps (no capture or
+ * Wiki figure for their chance or landing), Dessous's teleports, Kamil's
+ * immunity to binding and the Stranger's repeated dragon dagger specials are not
+ * modelled.
  *
  * The four bosses are this plugin's own spawns, owner-only, never world spawns:
  * Kamil past the central boulder on the path north of the ice cave, Damis in the
@@ -54,7 +60,10 @@ module.exports = function registerDesertTreasureIQuest(api) {
     ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
     ObjectManager, RegionManager, Sound, Sounds, Task, TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, getRegisteredQuests, startTranscript } = require("../QuestRuntime");
+  const {
+    registerQuest, refreshQuestList, getRegisteredQuests, startTranscript, startDialogue, openBook, bookPagesFromSpreads,
+    completionScrollKey,
+  } = require("../QuestRuntime");
   const PAGE = "Desert Treasure I";
 
   const ASGARNIA_IDS = new Set([
@@ -117,6 +126,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const BANDIT_CHEST_ID = ObjectIdentifiers.SECURE_CHEST;
   const SMOKEY_WELL_ID = ObjectIdentifiers.SMOKEY_WELL;
   const BURNT_CHEST_ID = ObjectIdentifiers.BURNT_CHEST;
+  /** The pyramid sarcophagi the capture searched (ticks 9500-9528). */
+  const SARCOPHAGUS_IDS = new Set([ObjectIdentifiers.SARCOPHAGUS, ObjectIdentifiers.SARCOPHAGUS_2, ObjectIdentifiers.SARCOPHAGUS_3]);
   const SMOKE_GATE_IDS = new Set([6451, 6452]);
   const ICE_GATE_IDS = new Set([ObjectIdentifiers.ICE_GATE, ObjectIdentifiers.ICE_GATE_2]);
   const ICE_PATH_GATE_IDS = new Set([6461, 6462]); // icegate_left/right_small on the ice path
@@ -155,7 +166,9 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const AZZANADRA_PORTAL_IDS = new Set([6550, 6551]);
   const AZZANADRA_PORTAL_LANDING = new Location(3233, 2887, 0); // "Altar" (Pray-at) in Azzanadra's chamber, at (3232,9311)
   const PYRAMID_OBELISK_IDS = new Set([6482, 6485, 6488, 6491]);
-  const TORCH_IDS = new Set([6405, 6407, 6409, 6411]);
+  /** The standing torches, north-east, south-east, south-west, north-west (varbits 360-363 in this order). */
+  const TORCH_BITS_IDS = [6405, 6407, 6409, 6411];
+  const TORCH_IDS = new Set(TORCH_BITS_IDS);
   const DESSOUS_TOMB_ID = 6437;
 
   const VARP_DESERT_TREASURE = 440;
@@ -373,8 +386,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const ICE_BRIDGE_LANDING = new Location(2851, 3810, 2);
   // Shortest Path (live): Enter on the cave mouth 6440 lands at (2874,3720,0); Enter on
   // the cave exit 6447 at (2867,3719,0).
-  /** Beside the troll child (2836,3740), outside the ice gate: the freed parents take the player back to him. */
-  const TROLL_CHILD_LANDING = new Location(2835, 3739, 0);
+  /** Beside the troll child (2836,3740), outside the ice gate: the freed parents take the player back to him (capture tick 8851). */
+  const TROLL_CHILD_LANDING = new Location(2836, 3739, 0);
   const ICE_CAVE_ID = 6440;
   const ICE_CAVE_EXIT_ID = 6447;
   const ICE_CAVE_FAR_SIDE = new Location(2874, 3720, 0);
@@ -420,6 +433,32 @@ module.exports = function registerDesertTreasureIQuest(api) {
 
   let quest;
   const random = () => Math.random();
+
+  // Units (../dt1/): the shared helpers, the mirrors, the Smoke Dungeon, the Ice Path's boots, the
+  // warriors' combat rules and the Stranger. They read the stage through questRef: `quest` is
+  // registered at the end of this file.
+  const questRef = { getStage: (player) => quest.getStage(player) };
+  const dt1 = require("../dt1/Common.DesertTreasureI")(api);
+  const mirrors = require("../dt1/Mirrors.DesertTreasureI")(api, { quest: questRef, stageMirrors: STAGE_MIRRORS });
+  const smokeDungeon = require("../dt1/SmokeDungeon.DesertTreasureI")(api, {
+    quest: questRef,
+    stageHunt: STAGE_HUNT,
+    stageComplete: STAGE_COMPLETE,
+    torchIds: TORCH_BITS_IDS,
+    torchVarbitFirst: VARBIT_TORCH_FIRST,
+    torchAttribute: ATTR_TORCHES,
+  });
+  const icePath = require("../dt1/IcePath.DesertTreasureI")(api);
+  const bossRules = require("../dt1/Bosses.DesertTreasureI")(api);
+  /** The warriors' own areas, where the Stranger never comes (Wiki, Stranger). */
+  const BOSS_AREAS = [KAMIL_ZONE, DAMIS_LEASH_ZONE, FAREED_ROOM_ZONE, DESSOUS_GRAVEYARD_ZONE];
+  const stranger = require("../dt1/Stranger.DesertTreasureI")(api, {
+    quest: questRef,
+    stageHunt: STAGE_HUNT,
+    stageComplete: STAGE_COMPLETE,
+    diamonds: { blood: BLOOD_DIAMOND, ice: ICE_DIAMOND, smoke: SMOKE_DIAMOND, shadow: SHADOW_DIAMOND },
+    inBossArea: (location) => BOSS_AREAS.some((zone) => dt1.inZone(location, zone)),
+  });
 
   const has = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const give = (player, itemId, amount = 1) => player.getInventory().adds(itemId, amount);
@@ -515,6 +554,18 @@ module.exports = function registerDesertTreasureIQuest(api) {
     return handed;
   }
 
+  /** The game message for one item of an ingredient handed over (the transcript's, capture ticks 1177-1217). */
+  const HAND_OVER_LINES = new Map([
+    [ItemIdentifiers.MAGIC_LOGS, "You hand over a magic log."],
+    [ItemIdentifiers.STEEL_BAR, "You hand over a steel bar."],
+    [ItemIdentifiers.MOLTEN_GLASS, "You hand over some molten glass."],
+    [ItemIdentifiers.ASHES, "You hand over some ashes."],
+    [ItemIdentifiers.CHARCOAL, "You hand over some charcoal."],
+    [ItemIdentifiers.BLOOD_RUNE, "You hand over a blood rune."],
+    [ItemIdentifiers.BONES, "You hand over some bones."],
+  ]);
+  const handOverLine = (supply) => HAND_OVER_LINES.get(supply.itemId) ?? `You hand over the ${supply.noun}.`;
+
   /** Hands over every ingredient carried; true when anything changed hands. */
   function handOverAllSupplies(player) {
     let any = false;
@@ -563,7 +614,9 @@ module.exports = function registerDesertTreasureIQuest(api) {
   function checkAllDiamondsEarned(player) {
     if (quest.getStage(player) !== STAGE_HUNT || !allDiamondsEarned(player)) return;
     quest.setStage(player, STAGE_PLACING);
-    player.sendMessage("I should make sure I have all four diamonds with me before speaking to Eblis again.");
+    // Capture tick 8884: the player's own chatbox line, once the talk that gave the diamond closes.
+    dt1.whenFree(player, () => startDialogue(api, player, { npcId: ASGARNIA_NPC_ID },
+      [{ player: ["I should make sure I have all four diamonds with me before speaking to Eblis again."] }]));
   }
 
   /** Varbit 382's value from the saved state (see TROLL_CHILD_*). */
@@ -883,14 +936,16 @@ module.exports = function registerDesertTreasureIQuest(api) {
     if (attr(player, ATTR_DESSOUS_KILLED)) {
       // `adds` never says whether the item fitted, so a full inventory used to lose the
       // handover while the message still played: it lands under the player instead.
+      // Capture: the diamond lands with Malak's "Do not take that tone..." line; no game message.
       giveOrDrop(player, BLOOD_DIAMOND);
-      player.sendMessage("Malak hands you the Diamond of Blood.");
       confiscatePots(player);
       if (!attr(player, ATTR_BLOOD_CLAIMED)) {
         setAttr(player, ATTR_BLOOD_CLAIMED, 1);
         checkAllDiamondsEarned(player);
         return "blood-diamond-talking-to-malak-after-defeating-dessous";
       }
+      // Wiki (Stranger): a reclaimed Blood diamond starts his timer.
+      stranger.arm(player, "blood");
       return "blood-diamond-talking-to-malak-after-losing-the-blood-diamond";
     }
     if (has(player, BLESSED_POT) && !attr(player, ATTR_POT_BLOODED)) {
@@ -970,6 +1025,21 @@ module.exports = function registerDesertTreasureIQuest(api) {
    * the ice diamond." Live (reviewer's recording): the talk starts on the second smash, the player
    * is moved beside the child, and he hands the diamond over on his "Here ya go!".
    */
+  /** Continue on the father's line to the child's: 8848 to 8852 in the capture. */
+  const TROLL_LIFT_PAUSE = 4;
+  /** The move comes three ticks after Continue (8851); the fade is always taken down by the end. */
+  const TROLL_LIFT_MOVE = 3;
+  const TROLL_LIFT_CLEAR = 8;
+
+  function liftToChild(player) {
+    dt1.fade(player, true);
+    dt1.later(player, TROLL_LIFT_MOVE, () => {
+      player.moveTo(TROLL_CHILD_LANDING.clone());
+      icePath.checkBoots({ player });
+    });
+    dt1.later(player, TROLL_LIFT_CLEAR, () => dt1.closeFade(player));
+  }
+
   function iceParentsLine(request) {
     const { player, text } = request;
     // Matched on the lines themselves (only this variant has them): a transcript the quest starts
@@ -977,9 +1047,21 @@ module.exports = function registerDesertTreasureIQuest(api) {
     if (typeof text !== "string" || !player) return;
     if (quest.getStage(player) < STAGE_HUNT || quest.getStage(player) >= STAGE_COMPLETE) return;
     if (!bothParentsFreed(player) || iceDiamondGiven(player)) return;
-    // The conversation is built ahead of time: `before` runs as the line is shown.
+    // Capture (ticks 8845-8852): the father's "Let's get out..." shows at 8845; Continue (8848)
+    // closes the chat and fades the screen out; the player is beside the child at 8851 and the
+    // child's first line shows at 8852, lifting the fade. Nothing starts until Continue, so a chat
+    // closed on the father's line leaves the player on the bridge with the screen as it was; once
+    // it has started, the move and a last close of the fade run on their own timers.
+    if (text.startsWith("Let's get out of this terrible place")) {
+      request.pauseTicks = TROLL_LIFT_PAUSE;
+      request.after = () => liftToChild(player);
+      return;
+    }
     if (text.startsWith("Mommy! Daddy!")) {
-      request.before = () => player.moveTo(TROLL_CHILD_LANDING.clone());
+      request.before = () => {
+        dt1.fade(player, false);
+        dt1.later(player, 2, () => dt1.closeFade(player));
+      };
       return;
     }
     if (!text.startsWith("Here ya go")) return;
@@ -988,7 +1070,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
       giveOrDrop(player, ICE_DIAMOND);
       setAttr(player, ATTR_ICE_DIAMOND_GIVEN, 1);
       syncWorldVarbits(player);
-      player.sendMessage("The troll child gives you the Diamond of Ice.");
+      // Capture tick 8873: the diamond lands with the child's line, without a game message.
+      stranger.arm(player, "ice");
       checkAllDiamondsEarned(player);
     };
   }
@@ -1247,10 +1330,15 @@ module.exports = function registerDesertTreasureIQuest(api) {
       actionEvent.handled = true;
       return;
     }
-    if (stepId === "SV5eWc" || stepId === "PGjjqb") {
-      if (stepId === "PGjjqb") {
-        player.sendMessage("You read the translation: 'The great Mahjarrat Azzanadra lies bound within the pyramid...'");
-      }
+    if (stepId === "PGjjqb") {
+      // Capture ticks 460-475: "Read book" opens the translation; the player keeps it, and
+      // Asgarnia asks again on the next talk ("Don't read book" hands it over). Nothing follows in
+      // the transcript; `wait` closes the chatbox without the closing that would shut the book.
+      actionEvent.handled = true;
+      actionEvent.wait = () => readTranslation(player);
+      return;
+    }
+    if (stepId === "SV5eWc") {
       if (has(player, TRANSLATION)) take(player, TRANSLATION);
       if (quest.getStage(player) < STAGE_TRANSLATION_DELIVERED) {
         quest.setStage(player, STAGE_TRANSLATION_DELIVERED);
@@ -1270,8 +1358,14 @@ module.exports = function registerDesertTreasureIQuest(api) {
       return;
     }
     if (stepId === COMPLETE_ACTION_ID && AZZANADRA_IDS.has(npcId)) {
-      if (!quest.isComplete(player)) quest.complete(player);
       actionEvent.handled = true;
+      if (quest.isComplete(player)) return;
+      // Capture ticks 9953-9959: the scroll comes up after Azzanadra's last line, and the player's
+      // line, the transcript's last, only once it is closed (completionScrollClosed). The chat
+      // ends here: an open one would hold the scroll back.
+      actionEvent.end = true;
+      afterScroll.add(player);
+      quest.complete(player);
     }
   }
 
@@ -1287,11 +1381,16 @@ module.exports = function registerDesertTreasureIQuest(api) {
       event.handled = true;
       const index = EBLIS_SUPPLIES.indexOf(supply);
       const handed = handOverSupply(player, index);
-      if (allSuppliesGiven(player)) {
+      // Capture ticks 1216-1223: the last ingredient is thanked for like the others; Eblis takes
+      // the stage on to the mirrors when he is next spoken to (eblisVariant).
+      if (handed > 0) {
+        // Capture ticks 1177-1217: one "You hand over ..." per item; the transcript's lines say it once.
+        const line = handOverLine(supply);
+        for (let more = 1; more < handed; more++) player.sendMessage(line);
+        if (!play(player, supply.variant, npcId, event.npc)) player.sendMessage(line);
+      } else if (allSuppliesGiven(player)) {
         finishSupplies(player);
         play(player, "enchanting-the-mirrors-talking-to-eblis-after-giving-all-ingredients", npcId, event.npc);
-      } else if (handed > 0) {
-        if (!play(player, supply.variant, npcId, event.npc)) player.sendMessage(`You hand over the ${supply.noun}.`);
       } else {
         // He has enough of that one: he lists what is still missing.
         play(player, "enchanting-the-mirrors-talking-to-eblis-after-agreeing-to-get-ingredients", npcId, event.npc);
@@ -1394,6 +1493,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
     if (!bosses) raisedBosses.set(player, (bosses = new Map()));
     bosses.set(key, npc);
     npc.getCombat?.()?.attack?.(player);
+    if (key === BOSS_DAMIS_SECOND) bossRules.startDamisDrain(player, npc);
     return npc;
   }
 
@@ -1514,7 +1614,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
     return 1 << TORCH_BITS.indexOf(objectId);
   }
 
-  const TORCH_BITS = [6405, 6407, 6409, 6411];
+  const TORCH_BITS = TORCH_BITS_IDS;
 
   function handleItemOnObject(event) {
     const { player, objectId, itemId } = event;
@@ -1526,6 +1626,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
       setAttr(player, ATTR_TORCHES, mask);
       sendVarbit(player, VARBIT_TORCH_FIRST + TORCH_BITS.indexOf(objectId), 1);
       player.sendMessage("You light the torch.");
+      smokeDungeon.torchLit(player, TORCH_BITS.indexOf(objectId));
       if ((mask & 0xf) === 0xf) player.sendMessage("The path is lit, now claim the key...");
       return;
     }
@@ -1752,9 +1853,10 @@ module.exports = function registerDesertTreasureIQuest(api) {
   }
 
   /** The scrying mirrors (shown from stage 10). The scrying view itself is not modelled. */
-  function lookIntoMirror({ player }) {
-    if (quest.getStage(player) < STAGE_MIRRORS) return false;
-    player.sendMessage("You gaze into the mirror...");
+  /** The view itself is the Mirrors unit's; during the hunt a look starts the Stranger's timer (Wiki, Mystical mirror). */
+  function lookIntoMirror(event) {
+    if (!mirrors.lookIntoMirror(event)) return false;
+    stranger.arm(event.player, "mirrors");
     return true;
   }
 
@@ -2030,6 +2132,10 @@ module.exports = function registerDesertTreasureIQuest(api) {
 
   function handleObjectInteraction(event) {
     const { player, objectId } = event;
+    if (SARCOPHAGUS_IDS.has(objectId)) {
+      event.handled = searchSarcophagus(event);
+      return;
+    }
     if (objectId === SMOKEY_WELL_ID) {
       event.handled = true;
       climbSmokeyWell(event);
@@ -2162,6 +2268,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
       const raised = raisedBosses.get(player)?.get(BOSS_DESSOUS);
       if (!event.npc || (event.npc !== raised && event.npc.getOwner?.() !== player)) return;
       setAttr(player, ATTR_DESSOUS_KILLED, 1);
+      stranger.arm(player, "dessous");
       if (!play(player, "blood-diamond-after-defeating-dessous")) {
         player.sendMessage("Well that's Dessous dead, but where is the Diamond he was supposed to have?");
       }
@@ -2169,6 +2276,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
     }
     if (killedId === KAMIL_NPC_ID) {
       setAttr(player, ATTR_KAMIL_KILLED, 1);
+      stranger.arm(player, "kamil");
       syncWorldVarbits(player);
       play(player, "ice-diamond-after-defeating-kamil");
       return;
@@ -2191,6 +2299,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
       // Wiki: the smoke diamond appears in the inventory on the kill. A lost
       // one reappears on the chamber floor (handled by the room/gate zone).
       setAttr(player, ATTR_SMOKE_KILLED, 1);
+      stranger.arm(player, "fareed");
       if (!has(player, SMOKE_DIAMOND) && !player.getInventory().isFull()) {
         give(player, SMOKE_DIAMOND);
         player.sendMessage("You take the Diamond of Smoke from the ashes of the warrior.");
@@ -2246,6 +2355,74 @@ module.exports = function registerDesertTreasureIQuest(api) {
     }
   }
 
+  /**
+   * Capture ticks 4322-4328: the player falls to Damis and "Damis has vanished once more into the
+   * shadows..." as the death begins, before "Oh dear, you are dead!".
+   */
+  function damisOutlivesPlayer({ player }) {
+    const damis = [BOSS_DAMIS, BOSS_DAMIS_SECOND].some((key) => isLive(raisedBoss(player, key)));
+    dismissDamis({ player });
+    if (damis) player.sendMessage("Damis has vanished once more into the shadows...");
+  }
+
+  /** The translation's eight pages, as Read shows them (capture ticks 464-470: book 392, "Translation Primer"). */
+  function readTranslation(player) {
+    const book = TRANSLATION_BOOK();
+    if (book) openBook(player, book.title, bookPagesFromSpreads(book.spreads));
+  }
+
+  let translationBook;
+  function TRANSLATION_BOOK() {
+    translationBook ??= require("../../items/data/reading-books.json").Translation ?? null;
+    return translationBook;
+  }
+
+  /**
+   * The pyramid's sarcophagi (6512-6514): capture ticks 9500-9528, three searches during the quest, each
+   * "You search the sarcophagus..." then, four ticks on, "You don't find anything interesting."
+   */
+  function searchSarcophagus({ player }) {
+    player.sendMessage("You search the sarcophagus...");
+    dt1.later(player, 4, () => player.sendMessage("You don't find anything interesting."));
+    return true;
+  }
+
+  /** Players whose completion scroll is up: closing it brings the Ancient Magicks. */
+  const awaitingWisdom = new WeakSet();
+  /** Players owed the transcript's last line once their scroll closes. */
+  const afterScroll = new WeakSet();
+  const AFTER_SCROLL_LINE = "I should go and let Eblis know what's happened here...";
+  /** The quest completion scroll (interface 153). */
+  const COMPLETION_SCROLL_GROUP = 153;
+
+  const QUEST_KEY = "desert_treasure_i";
+
+  /** A completion that shows no scroll (a quest pack's, scroll: false) waits for none. */
+  function questCompleted({ player, key, options }) {
+    if (key === QUEST_KEY && player && options?.scroll !== false) awaitingWisdom.add(player);
+  }
+
+  /**
+   * Capture ticks 9953-9959: closing the completion scroll switches the player to the Ancient
+   * spellbook, "A strange wisdom has filled your mind...".
+   */
+  function completionScrollClosed({ player }) {
+    // Only this quest's own scroll: another quest's closing leaves the switch waiting.
+    if (completionScrollKey(player) !== QUEST_KEY || !awaitingWisdom.delete(player)) return;
+    const { MagicSpellbook } = api.core;
+    if (MagicSpellbook && player.getSpellbook?.() !== MagicSpellbook.ANCIENT) {
+      MagicSpellbook.changeSpellbook(player, MagicSpellbook.ANCIENT, false, "A strange wisdom has filled your mind...");
+    }
+    if (afterScroll.delete(player)) {
+      startDialogue(api, player, { npcId: NpcIdentifiers.AZZANADRA }, [{ player: [AFTER_SCROLL_LINE] }]);
+    }
+  }
+
+  /** The scroll closed another way (Escape, a walk): the same as its close button. */
+  function completionScrollGone(event) {
+    if (event.interfaceId === COMPLETION_SCROLL_GROUP) completionScrollClosed(event);
+  }
+
   function handleLogin({ player }) {
     migrateStage(player);
     checkAllDiamondsEarned(player);
@@ -2295,6 +2472,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   });
 
   api.persistAttribute(ATTR_MALAK_MET);
+  api.persistAttribute(stranger.KILLED_ATTRIBUTE);
   api.persistAttribute(ATTR_POT_BLOODED);
   api.persistAttribute(ATTR_POT_GARLIC);
   api.persistAttribute(ATTR_POT_SPICE);
@@ -2362,4 +2540,34 @@ module.exports = function registerDesertTreasureIQuest(api) {
   api.onServerStartup(installQuestObjects);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrapComplete);
+  api.onCustomEvent("quest:completed", questCompleted);
+  api.onCustomEvent("quest:completed-scroll-closed", completionScrollClosed);
+  api.onCustomEvent("interface:closed", completionScrollGone);
+  api.onPlayerBeforeDeath(damisOutlivesPlayer);
+  api.onPlayerBeforeDeath(mirrors.abandonView);
+  // Smoke Dungeon: torches, smoke, Fareed.
+  api.onServerStartup(smokeDungeon.startSmoke);
+  api.onPlayerLogin(smokeDungeon.torchesAtLogin);
+  api.onPlayerLogin(smokeDungeon.followSmoke);
+  api.onZoneEnter(smokeDungeon.SMOKE_ZONE, smokeDungeon.enterSmoke);
+  api.onZoneExit(smokeDungeon.SMOKE_ZONE, smokeDungeon.leaveSmoke);
+  api.onCustomEvent("combat:damage-apply", smokeDungeon.smokeLands);
+  api.onNpcHitModify(smokeDungeon.fareedMagic);
+  api.onCombatHitResolved(smokeDungeon.fareedHeat);
+  // Ice Path: spiked boots.
+  api.onCanEquip(icePath.canWearBoots);
+  api.onZoneExit(icePath.ICE_PATH_ZONE, icePath.checkBoots);
+  // Kamil and Damis.
+  api.onNpcHitModify(bossRules.kamilMagic);
+  // The Stranger.
+  api.onCombatHitPrepare(stranger.strangerAttacks);
+  api.onNpcDeath(stranger.strangerDied);
+  api.onPlayerLogout(smokeDungeon.leaveSmoke);
+  api.onPlayerDisconnect(smokeDungeon.leaveSmoke);
+  api.onPlayerLogout(smokeDungeon.forgetTorches);
+  api.onPlayerDisconnect(smokeDungeon.forgetTorches);
+  api.onPlayerLogout(mirrors.abandonView);
+  api.onPlayerDisconnect(mirrors.abandonView);
+  api.onPlayerLogout(stranger.forget);
+  api.onPlayerDisconnect(stranger.forget);
 };

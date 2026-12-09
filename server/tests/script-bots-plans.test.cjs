@@ -160,3 +160,17 @@ test("plan variables: defaults, set at deploy, checked, and a count of none skip
   assert.throws(() => control("plan-save", { plan: { id: "bad", name: "Bad", rows: [{ script: "roam", count: "$missing" }] } }), /not declared/);
   assert.ok(control("plans").find((entry) => entry.id === "mix").variables.skillers, "listed with its variables");
 });
+
+test('the Living World plans are rows of plain scripts that exist, with variables for the counts', () => {
+  const { PLANS } = require('../plugins/scriptbots/living/Plans.LivingWorld');
+  const known = new Set(['skilling', 'make', 'train_combat', 'slayer', 'boss', 'quest', 'pvp_fighter', 'pest_control', 'castle_wars', 'soul_wars', 'last_man_standing', 'bounty_hunter', 'ge_life', 'living_world']);
+  for (const plan of PLANS) {
+    assert.ok(plan.rows.length <= Plans.MAX_ROWS, plan.id);
+    for (const row of plan.rows) {
+      assert.ok(known.has(row.script), `${plan.id}: ${row.script}`);
+      assert.match(String(row.count), /^\$/, `${plan.id}: ${row.script} count is a variable`);
+    }
+    assert.doesNotThrow(() => Plans.normalize(plan, Object.fromEntries([...known].map((id) => [id, {}]))), plan.id);
+  }
+  assert.ok(PLANS.find((plan) => plan.id === 'living-world').rows.every((row) => row.script !== 'living_world'));
+});

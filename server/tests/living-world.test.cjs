@@ -189,7 +189,7 @@ test("living_world: a director script that logs accounts in, plays their jobs an
   const listeners = new Map();
   const plans = [];
   LivingWorld.register({ onCustomEvent: (name, fn) => listeners.set(name, fn), emitCustomEvent: (name, event) => name === "script-bots:plan" && plans.push(event.plan), onServerShutdown() {} });
-  assert.ok(plans.some((plan) => plan.id === "living-world") && plans.some((plan) => plan.id === "living-minigamers"), "the Living World plans are registered with ScriptBots");
+  assert.ok(plans.some((plan) => plan.id === "living-world") && plans.some((plan) => plan.id === "living-minigames") && plans.some((plan) => plan.id === "living-personas"), "the Living World plans are registered with ScriptBots");
   listeners.get("sdk:collect-scripts")({ register: (script) => registered.push(defineBotScript(script)) });
   const [script] = registered;
   assert.equal(script.id, "living_world");

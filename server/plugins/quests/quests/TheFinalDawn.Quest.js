@@ -72,6 +72,7 @@
  * every id via scripts/lookup-gameval.ts and the cache definitions.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const Enforcer = require("../finaldawn/Enforcer.TheFinalDawn");
 
 module.exports = function registerTheFinalDawnQuest(api) {
   const {
@@ -482,7 +483,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   const TEMPLE_CORRIDOR_TILE = { x: 1711, y: 9704, z: 0 };
   const TEMPLE_HIDDEN_ROOM_TILE = { x: 1723, y: 9708, z: 0 };
-  const TEMPLE_ENFORCER_TILE = { x: 1723, y: 9707, z: 0 };
+  // Captures 3128 tick 649 and 1162 tick 8346: the fight starts with the player moved to the
+  // chamber's middle and the Enforcer three tiles west of them.
+  const TEMPLE_ENFORCER_TILE = { x: 1712, y: 9706, z: 0 };
+  const TEMPLE_FIGHT_TILE = { x: 1715, y: 9706, z: 0 };
   const PALACE_TILE = { x: 1680, y: 3176, z: 0 };
   const CAM_TORUM_TILE = { x: 1440, y: 9560, z: 1 };
   const CAM_TORUM_MARKET_TILE = { x: 1441, y: 9550, z: 1 };
@@ -2088,6 +2092,12 @@ module.exports = function registerTheFinalDawnQuest(api) {
         }
         return;
       }
+      // Ours: the fight was left (dialogue closed, death, logout) before he fell; the chest starts it again.
+      if (stage === STAGE_FIGHT && !tracked(player, "enforcer")?.isRegistered?.()) {
+        syncTracked(player, "enforcer", null);
+        spawnEnforcer(player);
+        return;
+      }
       if (stage >= STAGE_FIGHT || held(player, EMISSARY_SCROLL_ITEM)) {
         play(player, ENFORCER_ID, "infiltration-ii-entering-the-backroom-searching-the-chest-again");
         return;
@@ -2694,13 +2704,15 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   function spawnEnforcer(player) {
     if (tracked(player, "enforcer")) return;
-    syncTracked(player, "enforcer", {
+    player.moveTo(new Location(TEMPLE_FIGHT_TILE.x, TEMPLE_FIGHT_TILE.y, TEMPLE_FIGHT_TILE.z));
+    const enforcer = syncTracked(player, "enforcer", {
       id: ENFORCER_ID,
       x: TEMPLE_ENFORCER_TILE.x,
       y: TEMPLE_ENFORCER_TILE.y,
       z: TEMPLE_ENFORCER_TILE.z,
       wanderRadius: 0,
     });
+    if (enforcer) Enforcer.engage(enforcer, player);
   }
 
   function spawnEnnius(player) {
@@ -2968,7 +2980,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
       case ACTION_CHEST_FIGHT:
         if (npcId !== ENFORCER_ID) return;
         setStage(player, STAGE_FIGHT);
-        spawnEnforcer(player);
+        // The fight starts after "Death." (3128 tick 647-649), not while he is still talking.
+        if (stepId === ACTION_CHEST_FIGHT) spawnEnforcer(player);
         return;
       case ACTION_BACKROOM_ENDS:
         if (!isEmissaryTempleNpc(npcId) || quest.getStage(player) !== STAGE_BASEMENT) return;
@@ -3275,6 +3288,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onObjectInteraction(handleObject);
   api.onObjectInteraction(handleGlowingSymbol);
   api.onNpcDeath(handleNpcDeath);
+  Enforcer.attach(api);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onNpcDialogueCondition(answerCondition);

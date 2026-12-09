@@ -50,3 +50,19 @@ finale fight varbit was added to the login mirror and unit-tested.
   here.
 - **Quest Helper:** bridge unavailable; pinned source
   `06da90f982518a093f2fe1c9cfac5547fa7053d3` uses `DOTI_FINAL_FIGHT >= 6` for the downed state.
+
+
+## Owned bookshelf input follow-up · 2026-12-09
+
+Issue #7571: the backstage shelves were already replaced for the player during stages 36–39,
+with Search supplied by their active cache form. The browser correctly sends the placed
+multiloc ID (`54734`), but owner-only object lookup accepted only the resolved form
+(`54726` or `54727`). The click therefore stopped before routing or the quest handler.
+Owner-only lookup now accepts either the visible placed object or its active form; a hidden
+form, another player's object and a stale former form remain unavailable.
+
+The two shelf placements, access masks, collision and quest Search handler are unchanged.
+This repairs the bookshelf input boundary; it does not claim that all observations in #6291
+have been reproduced or resolved. Cache revision 242 supplies the IDs and Search forms;
+the expected packet ID is also the current browser scene/menu contract, rather than a new
+quest-specific interaction rule.

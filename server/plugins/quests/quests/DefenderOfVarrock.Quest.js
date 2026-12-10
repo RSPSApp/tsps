@@ -832,7 +832,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     // A scene cut short by a logout ends where its tile is (it is replayed from its object).
     player.getPacketSender().sendCameraReset();
     if (stageOf(player) === STAGE_CUTSCENE || stageOf(player) === STAGE_VICTORY) {
-      // The finale is not resumable: put the player back upstairs, where Rovin finishes it.
+      // An old save left in the invaded palace's copy: upstairs. A finale cut short comes back at
+      // Dimintheis, who plays it again; Rovin also finishes the quest from here.
       if (invasion.inCopy(player)) moveTo(player, PALACE_UPSTAIRS_STAND);
     }
     // A dream cut short by a logout: back to the forge, where the barronite starts it again.

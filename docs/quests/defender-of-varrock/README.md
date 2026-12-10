@@ -82,9 +82,11 @@ and infinite hitpoints were on. Two `::tele`s were also needed after the start (
 - **open** (#7614) Left to PR #7619, which covers them: Elias's refusal while a pet is out, the
   chaos golems' model after waking, and the invasion's guards and Arrav fighting the zombies.
 - **open** Dimintheis at 50 with Family Pest completed: "I need your help with the zombie
-  invasion." jumps into Haig Halen's shield conversation (seen in game on 2026-12-09 with a save
-  placed at 50 by command). The jump target comes from `npc-dialogues.json`, so the fix belongs in
-  osrsreboxed-db. Without Family Pest the same option starts the finale.
+  invasion." is a "same as above" jump with no target in `npc-dialogues.json`, and the dialogue
+  runner's page-wide lookup of that question lands in Haig Halen's shield conversation (seen in
+  game on 2026-12-09 with a save placed at 50 by command). So with Family Pest done, a finale cut
+  short can't be played again and Rovin finishes the quest. Without Family Pest the option starts
+  the finale. Needs the jump's target in the dump, or a narrower lookup in the shared runner.
 - **open** Death's Office: after the player died during the run (before `infhp`), every topic of
   Death's tutorial was struck but leaving still said there were "more topics to cover", and the
   portal (39549) did nothing. The player was teleported out. This isn't quest code and wasn't
@@ -161,8 +163,13 @@ Facts the scene code relies on, all from the revision 243 recording unless marke
   in the recording's video.
   - The ladder at 16 leaves the copy to (3342,3515). `interface_close` during the first balcony
     is refused and the scene plays on to 18.
-- **Not checked:** the clue animation, the two fade boxes and the gate's open leaf on screen (packets
-  and unit tests only).
+  - Clue at 4: the first plant answers 2 ticks after Inspect and gives 6; a click inside those
+    ticks is ignored.
+  - Elias at 28: "You head upstairs with Elias." stays for 4 ticks with continue pressed each
+    tick, the player is at (3203,3495,2) on the third, and Rovin's talk follows.
+  - Dimintheis's NPC reaches the shield action that plays spotanim 2656 (read from a temporary
+    log line; the agent MCP doesn't report spotanims). After the quest, gate 1 opens without mist.
+- **Not checked:** "Elias departs." and the gate's open leaf on screen (packets and unit tests only).
 
 ### 2026-12-08 · agent · claude-opus-5-5 (review 1 checks)
 

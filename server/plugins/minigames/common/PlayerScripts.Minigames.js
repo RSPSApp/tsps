@@ -1,7 +1,7 @@
 "use strict";
 
 // Minigame bots are PlayerScripts bots. A minigame that fills its games with bots logs them in on its
-// player script through PlayerScripts' control (the same control ::sbots, the agent MCP and the panel
+// player script through PlayerScripts' control (the same control ::bots, the agent MCP and the panel
 // use, so its bots show there and can be stopped there), and tells each bot what to do when its
 // script asks (`<game>:bot-turn`; see plugins/player-scripts/scripts/minigames/Minigame.PlayerScripts.js
 // for the orders). It never moves, equips or fights for a bot itself: the bot's script does, with

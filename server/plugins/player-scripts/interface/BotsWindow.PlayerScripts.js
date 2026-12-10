@@ -1,6 +1,6 @@
 "use strict";
 
-// ::sbots: the PlayerScripts control window (layout: Layout.Sbots.PlayerScripts.js). Four tabs:
+// ::bots: the PlayerScripts control window (layout: Layout.BotsWindow.PlayerScripts.js). Four tabs:
 //
 //   Bots      every PlayerScripts bot (Living World accounts too, with the job they play now), and
 //             you when a script runs on you: a bot's script and its
@@ -22,7 +22,7 @@
 
 const path = require("node:path");
 const fs = require("node:fs");
-const L = require("./Layout.Sbots.PlayerScripts");
+const L = require("./Layout.BotsWindow.PlayerScripts");
 
 const { GROUP_ID, MAIN_MODAL_UID, FRAME_SCRIPT, COMPONENT: K, TAB, TABS, ROW, FIELD, PAGE_BUTTONS, FONT, uid, fit } = L;
 
@@ -68,7 +68,7 @@ const valueText = (value) => {
 };
 
 /** Registers the window; `control(action, args)` runs a PlayerScripts control action. Returns open(player). */
-function registerSbots(api, control, deps = {}) {
+function registerBotsWindow(api, control, deps = {}) {
   if (typeof api.registerCustomInterface !== "function") return null;
   api.registerCustomInterface(INTERFACE);
   const ctx = { api, control, routines: deps.routines ?? (() => []), skillLevel: deps.skillLevel ?? (() => 1) };
@@ -529,12 +529,12 @@ function makeHandlers(ctx) {
           return "Back to the script's defaults";
         }
         if (draft.target === 0) {
-          const result = control("deploy", { script: row.script.id, count: draft.count, params: draft.params, location: here(player), source: "sbots" });
+          const result = control("deploy", { script: row.script.id, count: draft.count, params: draft.params, location: here(player), source: "bots" });
           return `Logged in ${result.spawned.length} on ${row.script.id}`;
         }
         const username = draft.target === 1 ? me(player) : draft.player;
         if (!username) return "Type the player's name first (Player row)";
-        control("play", { username, script: row.script.id, params: draft.params, origin: "sbots" });
+        control("play", { username, script: row.script.id, params: draft.params, origin: "bots" });
         return draft.target === 1 ? `You now run ${row.script.id}` : `${username} now runs ${row.script.id}`;
       }
       case TAB.PLANS:
@@ -559,7 +559,7 @@ function makeHandlers(ctx) {
         }
         {
           const variables = draftOf(state, { id: `plan:${row.key}` }).params;
-          const result = control("plan-deploy", { id: row.key, location: here(player), source: "sbots", variables });
+          const result = control("plan-deploy", { id: row.key, location: here(player), source: "bots", variables });
           return `${row.label}: ${result.bots.length} bots${result.problems.length ? `; ${result.problems[0]}` : ""}`;
         }
       case TAB.ME: {
@@ -570,7 +570,7 @@ function makeHandlers(ctx) {
         if (!state.me.routine) return "Tick a job first";
         const place = placesOfRoutines().get(state.me.routine);
         const params = { routine: state.me.routine, pace: state.me.pace, ...(state.me.where === "spot" && place ? { area: place } : {}) };
-        control("play", { username: me(player), script: "skilling", params, origin: "sbots" });
+        control("play", { username: me(player), script: "skilling", params, origin: "bots" });
         return `Auto-skill: ${pretty(state.me.routine)}`;
       }
       default:
@@ -592,10 +592,10 @@ function makeHandlers(ctx) {
     if (!rows.length) throw new Error("No bots in the game to save");
     const id = String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
     if (!/^[a-z]/.test(id)) throw new Error("Start the name with a letter");
-    return { id, name: String(name).slice(0, 48), description: "Saved from ::sbots", rows };
+    return { id, name: String(name).slice(0, 48), description: "Saved from ::bots", rows };
   }
 
   return { open, clickTab, clickRow, clickField, clickButton, render, sessionOf, planOfBots };
 }
 
-module.exports = { scriptRows, usuallySet, registerSbots, makeHandlers, INTERFACE, sessions, GROUP_ID };
+module.exports = { scriptRows, usuallySet, registerBotsWindow, makeHandlers, INTERFACE, sessions, GROUP_ID };

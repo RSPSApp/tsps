@@ -1,13 +1,13 @@
 "use strict";
 
-// The ::sbots window: its layout follows the custom interface rules (ids ascending, parents first,
+// The ::bots window: its layout follows the custom interface rules (ids ascending, parents first,
 // text fits its box, nothing overlaps or leaves the panel), and its tabs act through PlayerScripts'
 // control surface.
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const L = require("../plugins/player-scripts/interface/Layout.Sbots.PlayerScripts");
-const { makeHandlers, registerSbots, sessions } = require("../plugins/player-scripts/interface/Sbots.PlayerScripts");
+const L = require("../plugins/player-scripts/interface/Layout.BotsWindow.PlayerScripts");
+const { makeHandlers, registerBotsWindow, sessions } = require("../plugins/player-scripts/interface/BotsWindow.PlayerScripts");
 
 const K = L.COMPONENT;
 const built = L.buildInterface();
@@ -174,12 +174,12 @@ test("Scripts tab: draft parameters, then deploy new bots here, on yourself or o
   player.input.execute("5");
   ui.clickField({ player, ...click(K.FIELD_BAND[4]) }); // run: yes/no
   ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.SCRIPTS][0][0]) });
-  assert.deepEqual(calls.find(([action]) => action === "deploy")[1], { script: "roam", count: 5, params: { run: true }, location: { x: 3200, y: 3210, z: 0 }, source: "sbots" });
+  assert.deepEqual(calls.find(([action]) => action === "deploy")[1], { script: "roam", count: 5, params: { run: true }, location: { x: 3200, y: 3210, z: 0 }, source: "bots" });
   assert.match(text(player, K.STATUS), /Logged in 5 on roam/);
 
   ui.clickField({ player, ...click(K.FIELD_BAND[0]) }); // Run on: Me
   ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.SCRIPTS][0][0]) });
-  assert.deepEqual(calls.filter(([action]) => action === "play").at(-1)[1], { username: "Admin", script: "roam", params: { run: true }, origin: "sbots" });
+  assert.deepEqual(calls.filter(([action]) => action === "play").at(-1)[1], { username: "Admin", script: "roam", params: { run: true }, origin: "bots" });
 
   ui.clickField({ player, ...click(K.FIELD_BAND[0]) }); // Run on: A player
   ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.SCRIPTS][0][0]) });
@@ -256,7 +256,7 @@ test("clicks without the window open do nothing; logout forgets the player's win
     onInterfaceActionButton: (uids, handler) => registered.buttons.push([uids, handler]),
     onPlayerLogout: (handler) => { registered.logout = handler; },
   };
-  const open = registerSbots(api, control, ctxOf(control));
+  const open = registerBotsWindow(api, control, ctxOf(control));
   assert.equal(registered.iface.groupId, L.GROUP_ID);
   const player = fakePlayer();
   open(player);

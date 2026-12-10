@@ -1,7 +1,7 @@
 /**
  * Last Man Standing bots, so a world without 24 players can still have a game (world config
  * `LastManStanding:seedBots`, on by default: a game needs a full waiting area). They are PlayerScripts
- * bots on the `last_man_standing` player script, so they show in ::sbots, the agent MCP and the panel,
+ * bots on the `last_man_standing` player script, so they show in ::bots, the agent MCP and the panel,
  * and more can be deployed there (a bot deployed there walks to its mode's waiting area and plays):
  * - while a real player waits for a mode, bots join its waiting area up to the minimum;
  * - in the arena they fight on the PlayerScripts PvP engine (specs, switches, prayers, freezes,
@@ -155,7 +155,7 @@ function decide(player, { nowMs = Date.now(), params = {} } = {}) {
   const name = player.getUsername();
   let bot = bots.get(name);
   if (!bot) {
-    // Deployed from ::sbots, the MCP or the panel: it plays the mode its parameters name.
+    // Deployed from ::bots, the MCP or the panel: it plays the mode its parameters name.
     bot = { mode: params.mode ?? "competitive", seeded: false, toWear: [] };
     bots.set(name, bot);
   }

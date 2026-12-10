@@ -258,7 +258,7 @@ Edgeville example:
 does. A list lets only those activities log bots in, and any other is refused: `world` (the
 `PlayerScripts:population` startup bots, the Living World and the PvP plan included),
 `bounty-hunter`, `last-man-standing`, `castle-wars`, `soul-wars`, `pest-control` and `developer`
-(`::sbot`, `::sbots`, the admin panels, plans deployed by hand, the agent MCP, `--stressTest`). The
+(`::bot`, `::bots`, the admin panels, plans deployed by hand, the agent MCP, `--stressTest`). The
 minigames' own switches, such as `LastManStanding:seedBots`, still apply on top.
 
 ```json
@@ -425,7 +425,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `PlayerScripts:allowedActivities` | json | *Every activity* | **Bot activities allowed.** A list of the activities bots may log in for; any other is refused, e.g. ["bounty-hunter", "last-man-standing"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::sbot, the admin panels, the agent MCP, --stressTest). |
+| `PlayerScripts:allowedActivities` | json | *Every activity* | **Bot activities allowed.** A list of the activities bots may log in for; any other is refused, e.g. ["bounty-hunter", "last-man-standing"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest). |
 | `PlayerScripts:population` | json | `[]` | **PlayerScripts at startup.** Started at startup: deployment plans by id and bot groups, e.g. ["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}, {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
 | `PlayerScripts:retreatTeleportChance` | number (integer, >= 0, <= 100) | `25` | **PvP bot retreat teleport chance (%).** Percentage chance, rolled once when a PlayerScripts PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot. |
 

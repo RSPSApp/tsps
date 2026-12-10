@@ -1,7 +1,7 @@
 # Writing and running player scripts
 
 A player script is the one way to make a player (a bot or a real account) do something on its own.
-PlayerScripts, the Living World, deployment plans, the `::sbots` window and the agent MCP all run
+PlayerScripts, the Living World, deployment plans, the `::bots` window and the agent MCP all run
 the same scripts. Design background: [docs/player-sdk.md](../player-sdk.md).
 
 ## The one rule: a script uses the player SDK and nothing else
@@ -23,7 +23,7 @@ the same scripts. Design background: [docs/player-sdk.md](../player-sdk.md).
 | Server facts a player cannot see (bot-only) | `sdk.server.*` | reach into server state yourself |
 | Items, levels, a start location a player could not make | the script's `setup` (the framework applies it) | spawn/teleport/give in the script |
 | A capability that is missing | **add it to `plugins/sdk`**, regenerate `plugins/sdk/API.md` (`node scripts/player-sdk-api.cjs`), then use it | work around it with core access in the script |
-| Start bots | `::sbots`, `::sbot`, a plan, or the MCP | a new command, hook or spawn of your own |
+| Start bots | `::bots`, `::bot`, a plan, or the MCP | a new command, hook or spawn of your own |
 
 Also: no separate server script per player script, members content exports `members: true`
 (AGENTS.md rule 6), variants are `params` with defaults rather than copies, and a script says what
@@ -37,7 +37,7 @@ list and an example are in [docs/player-sdk.md](../player-sdk.md#a-script-is-a-p
 `register` only attaches (`sdk:collect-scripts`). Copy a small existing one
 (`GatherScript.plugin.js`, `MinigameScripts.plugin.js`) instead of starting empty.
 Give it a `group` (`skilling`, `combat`, `quests`, `minigames`, `world`; no group lists it under
-Tools): `::sbots` Scripts sorts by it, and the first params with their defaults become its
+Tools): `::bots` Scripts sorts by it, and the first params with their defaults become its
 "Usually set" line, so put the ones people change first.
 
 There is no MCP tool that writes a script file: a new or changed script is an edit to the repo,
@@ -88,7 +88,7 @@ row's `count` or a param value can use as `"$name"`:
     "tree": { "type": "choice", "label": "Tree", "default": "Oak", "choices": ["Tree", "Oak", "Willow"] } } }
 ```
 
-Set them in `::sbots` (Plans tab, which also lists what a deployment would log in, and where, as you change them) or pass `variables` to `bot_plan` deploy; a count of 0 skips
+Set them in `::bots` (Plans tab, which also lists what a deployment would log in, and where, as you change them) or pass `variables` to `bot_plan` deploy; a count of 0 skips
 the row. The Living World is a script (`living_world`, a director that picks each account's next
 job) plus plans over it; it has no commands of its own.
 

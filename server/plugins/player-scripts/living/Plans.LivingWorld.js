@@ -2,9 +2,9 @@
 
 // The Living World as deployment plans over plain player scripts, registered with PlayerScripts (the
 // `player-scripts:plan` event). A plan is only a list of rows (script, count, where, params, the
-// account each starts with); every script in it also runs on its own: from ::sbots (Scripts tab),
-// `::sbot deploy`, the agent MCP's deploy_bots / run_script, or a plan of your own. The variables
-// are what you set when you deploy: in ::sbots (Plans tab), `::sbot plan deploy <id> <variable>
+// account each starts with); every script in it also runs on its own: from ::bots (Scripts tab),
+// `::bot deploy`, the agent MCP's deploy_bots / run_script, or a plan of your own. The variables
+// are what you set when you deploy: in ::bots (Plans tab), `::bot plan deploy <id> <variable>
 // <value>`, the MCP's bot_plan, or the `variables` of plan-deploy.
 //
 //   living-world       the whole world: skillers, smelters, fighters, slayers, bossers, questers, PKers,
@@ -97,7 +97,7 @@ const plan = (id, name, description, counts) => ({
 
 const PLANS = [
   plan("living-world", "Living World",
-    "The whole world as plain scripts: skilling, smelting, fighting, Slayer, bossing, quests, PK and the Grand Exchange crowd. Set how many of each; each also runs on its own from ::sbots.",
+    "The whole world as plain scripts: skilling, smelting, fighting, Slayer, bossing, quests, PK and the Grand Exchange crowd. Set how many of each; each also runs on its own from ::bots.",
     [
       ["woodcutters", "Woodcutters", 4], ["fishers", "Fishers", 3], ["miners", "Miners", 3], ["smelters", "Smelters", 2],
       ["fighters", "Fighters", 5], ["slayers", "Slayers", 3], ["bossers", "Bossers", 2], ["questers", "Questers", 2],

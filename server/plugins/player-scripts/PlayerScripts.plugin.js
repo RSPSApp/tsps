@@ -4,7 +4,7 @@
 // bot runs one player script (PvP, skilling, Living World, minigames, any script a plugin registers);
 // everything it does is a client click and everything it reads comes through the SDK.
 //
-// Bots log in when asked (::sbot, the admin panel's Bots tab, the world-admin page, the agent
+// Bots log in when asked (::bot and ::bots, the world-admin page, the agent
 // MCP's bot tools through `player-scripts:control`, the minigames) and at startup from the
 // "PlayerScripts:population" world config, which can name deployment plans (Plans.PlayerScripts), the
 // Living World's among them. `--stressTest[=count]` logs in stress_test bots instead;
@@ -12,7 +12,6 @@
 
 const Host = require("./Host.PlayerScripts");
 const Control = require("./Control.PlayerScripts");
-const AdminPanel = require("./AdminPanel.PlayerScripts");
 const DeathLoot = require("./DeathLoot.PlayerScripts");
 
 const POPULATION_CONFIG = "PlayerScripts:population";
@@ -83,7 +82,7 @@ module.exports = {
     },
     "PlayerScripts:allowedActivities": {
       type: "json", label: "Bot activities allowed", defaultText: "Every activity",
-      help: "A list of the activities bots may log in for; any other is refused, e.g. [\"bounty-hunter\", \"last-man-standing\"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::sbot, the admin panels, the agent MCP, --stressTest).",
+      help: "A list of the activities bots may log in for; any other is refused, e.g. [\"bounty-hunter\", \"last-man-standing\"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest).",
     },
     "PlayerScripts:retreatTeleportChance": {
       type: "number", label: "PvP bot retreat teleport chance (%)", default: 25, integer: true, min: 0, max: 100,
@@ -94,7 +93,6 @@ module.exports = {
     pluginApi = api;
     Host.startHost(api);
     Control.registerControl(api);
-    AdminPanel.register(api);
     DeathLoot.initBotDeathLootCoreAccess(api);
     api.onPlayerDeathItemDrop((event) => DeathLoot.handleBotDeathItemDrop(event, Host.host));
     api.onPlayerDefeated((event) => DeathLoot.clearBotDeathLootPlan(event?.victim));

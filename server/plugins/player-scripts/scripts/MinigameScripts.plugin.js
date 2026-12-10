@@ -2,7 +2,7 @@
 
 // Player scripts for the minigames' bots: each asks its minigame what to do every turn and does it
 // with clicks (scripts/minigames/Minigame.PlayerScripts.js). The minigames log their own bots in on
-// these (to fill a game), and any can be deployed from ::sbots, the agent MCP or the panel, which
+// these (to fill a game), and any can be deployed from ::bots, the agent MCP or the panel, which
 // also show and stop the minigames' bots.
 
 const { defineMinigameScript, assignTierKit, assignForcedKit } = require("./minigames/Minigame.PlayerScripts");

@@ -10,8 +10,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { CommandPacketListener } = require("../dist/net/packet/impl/CommandPacketListener");
 const AdminPanel = require("../plugins/tools/AdminPanel.plugin");
-const { Layout, TAB, SECTION, BotView } = require("../plugins/tools/adminpanel/Controller.AdminPanel")._test;
-const B = BotView.C;
+const { Layout, TAB, SECTION } = require("../plugins/tools/adminpanel/Controller.AdminPanel")._test;
 const ContainerView = require("../plugins/tools/adminpanel/Containers.AdminPanel");
 const V = ContainerView.C;
 const { GROUP_ID, COMPONENT: C, DATA_COMPONENTS, BUTTONS, uid } = Layout;
@@ -577,7 +576,7 @@ test("Testing opens only the actor's bank and obeys its command permission", asy
 
 test("Godmode toggles independently, affects real spell/prayer costs and visibility, and resets on logout", async t => {
   const f = fixture(t, Rights.OWNER); f.open(); f.choose("TargetOne"); f.tab(TAB.GODMODE);
-  assert.equal(f.definition.tabs.labels.length, 7);
+  assert.equal(f.definition.tabs.labels.length, 6);
   assert.equal(f.definition.widgets.find(widget => widget.uid === uid(C.TAB_START + TAB.NPCS)).rawX + 47 <= 494, true);
   const toggle = async (name, enabled) => { f.select(name); f.action(enabled ? 0 : 1); await f.settle(); };
   const target = f.target, skills = target.getSkillManager();
@@ -1205,79 +1204,6 @@ test('spellbooks and prayer unlocks belong to Character and no longer appear und
 });
 
 
-test('Bots uses a separate setup form with bounded quantity and rejects stale prompts',t=>{
-  const f=fixture(t,Rights.DEVELOPER),deployments=[];
-  f.events.set('provider:admin:bots',event=>{
-    event.handled=true;event.allowed=true;event.limit=20;event.managed=0;event.capacity=100;
-    if(event.action==='catalogue')event.launchers=[{key:'activity:fixture',name:'Fixture bots',kind:'activity',detail:'Activity',description:'Test bots',setupFields:[]}];
-    else {deployments.push({...event});event.result={message:'Deployed fixture bots'};}
-  });
-  const event={player:f.actor,tab:'bots',handled:false};f.events.get('admin:open')(event);
-  assert.equal(event.handled,true);
-  assert.equal(JSON.parse(f.actor.texts.get(uid(C.LAYOUT))).active,TAB.BOTS);
-  f.tab(TAB.BOTS);f.select('Fixture bots');
-  assert.equal(f.actor.hidden.get(uid(C.PANEL_EMPTY)),true,'selected details must hide the empty-panel prompt');
-  f.action(0);assert.equal(f.actor.hidden.get(uid(B.VIEW)),false);assert.equal(f.actor.hidden.get(uid(C.LIST_VIEW)),true);
-  assert.equal(f.actor.texts.get(uid(B.PRIMARY_LABEL)),'Spawn 1 bot');
-  f.click(B.COUNT);const stale=f.actor.getEnteredAmountAction();
-  f.tab(TAB.CHEATS);stale.execute(12);f.tab(TAB.BOTS);
-  assert.equal(f.actor.texts.get(uid(B.COUNT)),'1');
-  f.click(B.COUNT);f.amount(3);f.click(B.PLUS);assert.equal(f.actor.texts.get(uid(B.COUNT)),'4');f.click(B.MINUS);
-  f.click(B.LOCATION);f.click(B.LEVELS);
-  f.click(B.PRIMARY);
-  assert.equal(deployments.length,1);assert.equal(deployments[0].count,3);assert.equal(deployments[0].actor,f.actor);
-  assert.equal(deployments[0].copyOwnerSkills,true);assert.equal(deployments[0].usePlayerLocation,true);
-  assert.equal(f.actor.texts.get(uid(B.FEEDBACK)),'Deployed fixture bots');
-  f.click(B.BACK);assert.equal(f.actor.hidden.get(uid(B.VIEW)),true);assert.equal(f.actor.hidden.get(uid(C.LIST_VIEW)),false);
-});
-
-test('human admins can stop their own bot controller through the Bots tab',t=>{
-  const f=fixture(t,Rights.DEVELOPER);
-  f.actor.getSession=()=>({hasNetworkClient:()=>true});
-  f.events.set('provider:admin:bot-controls',event=>{
-    event.handled=true;
-    if(event.action==='catalogue'){event.allowed={self:true};event.selfEnabled=f.actor.isPlayerBot();event.bots=[];}
-    else if(event.operation==='self') f.actor.setPlayerBot(!f.actor.isPlayerBot());
-  });
-  f.open();f.tab(TAB.BOTS);f.click(B.CATEGORY+2);f.click(B.PRIMARY);
-  assert.equal(f.actor.isPlayerBot(),true);assert.equal(f.actor.getInterfaceId(),GROUP_ID);
-  f.click(B.PRIMARY);
-  assert.equal(f.actor.isPlayerBot(),false);
-});
-
-
-test('Active bots has a focused management view and returns to the bot browser',t=>{
-  const f=fixture(t,Rights.DEVELOPER),calls=[];
-  f.events.set('provider:admin:bot-controls',event=>{
-    event.handled=true;
-    if(event.action==='catalogue')Object.assign(event,{allowed:{stats:true,behavior:true},modes:['manual','recruit'],bots:[{username:'TestBot',name:'Test Bot',mode:'pvp'}]});
-    else calls.push({operation:event.operation,mode:event.mode,username:event.username});
-  });
-  f.open();f.tab(TAB.BOTS);f.click(B.CATEGORY+1);f.select('Test Bot');f.action(0);
-  assert.equal(f.actor.hidden.get(uid(C.PANEL)),true);assert.equal(f.actor.hidden.get(uid(B.VIEW)),false);
-  assert.equal(f.actor.texts.get(uid(B.TITLE)),'Manage Test Bot');
-  assert.equal(f.actor.texts.get(uid(B.MANAGE_LABEL)),'Copy my stats');
-  assert.equal(f.actor.texts.get(uid(B.MANAGE_LABEL+1)),'Pause AI');
-  f.click(B.MANAGE+1);assert.deepEqual(calls,[{operation:'behavior',mode:'manual',username:'TestBot'}]);
-  f.click(B.BACK);assert.ok(f.row('Test Bot'));assert.equal(f.actor.hidden.get(uid(B.VIEW)),true);
-});
-
-test('Bots visual snapshots use the same server browse, setup and management states',t=>{
-  const f=fixture(t,Rights.DEVELOPER),out=process.env.ADMIN_BOTS_VISUAL_DIR;
-  f.events.set('provider:admin:bots',event=>{
-    Object.assign(event,{handled:true,allowed:true,limit:20,managed:2,capacity:100});
-    if(event.action==='catalogue')event.launchers=[{key:'activity:recruit',name:'Recruit / follow me',kind:'activity',detail:'Built-in bot',description:'Spawn a geared recruit that follows you and joins your clan chat.',setupFields:[{id:'role',label:'Role',defaultValue:'attacker',choices:[{value:'attacker',label:'Attacker'},{value:'defender',label:'Defender'}]}]}];
-  });
-  f.events.set('provider:admin:bot-controls',event=>Object.assign(event,{handled:true,allowed:{self:true,stats:true,gear:true,control:true,rename:true,info:true,behavior:true},selfEnabled:false,modes:['manual','recruit','auto','woodcutting','mining','fishing','combat_training'],bots:[{username:'TestBot',name:'Field Recruit',mode:'pvp'}]}));
-  const capture=name=>{if(out){fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,`${name}.json`),JSON.stringify({definition:f.definition,texts:[...f.actor.texts],hidden:[...f.actor.hidden],actions:[...f.actor.actions]}));}};
-  f.open();f.tab(TAB.BOTS);f.select('Recruit / follow me');capture('browse');
-  assert.equal(f.actor.hidden.get(uid(C.PANEL_EMPTY)),true);
-  f.action(0);capture('setup');assert.equal(f.actor.hidden.get(uid(B.VIEW)),false);
-  f.click(B.BACK);f.click(B.CATEGORY+1);f.select('Field Recruit');capture('active');f.action(0);capture('manage');
-  assert.equal(f.actor.texts.get(uid(B.TITLE)),'Manage Field Recruit');
-  f.click(B.BACK);f.click(B.CATEGORY+2);capture('self');
-  assert.equal(f.actor.texts.get(uid(B.PRIMARY_LABEL)),'Start bot control');
-});
 
 
 test("Character refuses spellbook switches without the matching native command", async t => {

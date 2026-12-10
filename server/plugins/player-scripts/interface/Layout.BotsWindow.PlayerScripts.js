@@ -1,6 +1,6 @@
 "use strict";
 
-// The ::sbots window's layout: one custom IF3 group in the stock Settings style (group 134,
+// The ::bots window's layout: one custom IF3 group in the stock Settings style (group 134,
 // "Language B" of the custom interface guide): bare stone inside the steelborder frame (CS2 227),
 // CS2 715 hairline wells, black bands at 200/220, riveted stone buttons (CS2 134: 297 + 913..920),
 // the Settings checkboxes (2849/2850) and the rev-242 fonts 494/495/496.

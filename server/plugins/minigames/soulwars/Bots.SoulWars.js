@@ -13,7 +13,7 @@
  *
  * The bots are PlayerScripts bots on the `soul_wars` script: each turn the script asks
  * `soul-wars:bot-turn` and this file answers with clicks to make (walk, Pass a barrier,
- * Sacrifice-fragments at the obelisk, Heal with bandages, Attack). So they show in ::sbots, the
+ * Sacrifice-fragments at the obelisk, Heal with bandages, Attack). So they show in ::bots, the
  * agent MCP and the panel, and can be stopped there.
  */
 const Common = require("./Common.SoulWars");

@@ -2,7 +2,7 @@
 
 /**
  * Bounty Hunter bots populate the crater when a real player enters the lobby. They are PlayerScripts
- * bots on the `bounty_hunter` player script (so ::sbots, the agent MCP and the panel show and stop
+ * bots on the `bounty_hunter` player script (so ::bots, the agent MCP and the panel show and stop
  * them, and can deploy more): they fight on the PlayerScripts PvP engine, as its PvP bots do in the
  * Wilderness (specs, switches, prayers, freezes, eating, retaliation). This unit decides what
  * Bounty Hunter needs on top, and each bot's script does it with clicks:
@@ -214,7 +214,7 @@ function decide(player, { nowMs = Date.now(), params = {} } = {}) {
   const name = player.getUsername();
   let bot = bots.get(name);
   if (!bot) {
-    // Deployed from ::sbots, the MCP or the panel: it plays where it stands.
+    // Deployed from ::bots, the MCP or the panel: it plays where it stands.
     bot = { band: params.band, style: params.style, seeded: false };
     bots.set(name, bot);
   }

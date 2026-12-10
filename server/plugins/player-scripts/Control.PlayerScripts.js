@@ -1,7 +1,7 @@
 "use strict";
 
 // One control surface for every PlayerScripts bot, however it came into the world: a startup
-// population, ::sbot, the agent MCP or Living World. Everyone asks through the
+// population, ::bot, the agent MCP or Living World. Everyone asks through the
 // `player-scripts:control` custom event, `{ action, ...arguments }` in, `result` or `error` filled in:
 //
 //   list                       every bot with its script, parameters, run and state
@@ -35,7 +35,7 @@ const Host = require("./Host.PlayerScripts");
 const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../sdk/ScriptRuntime.PlayerSdk");
 const { applySetup, planSetup, describeSetup } = require("./AccountSetup.PlayerScripts");
 const Plans = require("./Plans.PlayerScripts");
-const { registerSbots } = require("./interface/Sbots.PlayerScripts");
+const { registerBotsWindow } = require("./interface/BotsWindow.PlayerScripts");
 const { listRoutines } = require("./scripts/skilling/Routine.PlayerScripts");
 
 let openWindow = null;
@@ -241,7 +241,7 @@ function playMany({ players, script, params = {}, origin = "control" }) {
 function unplay(username) {
   const name = String(username ?? "").trim();
   if (isScriptedBot(name)) return { username: name, bot: true, ...describe(holdStill({ username: name })) };
-  emit("sdk:stop", { username: name, kind: "cancelled", message: "Stopped from ::sbots" });
+  emit("sdk:stop", { username: name, kind: "cancelled", message: "Stopped from ::bots" });
   return { username: name, bot: false, stopped: true };
 }
 
@@ -307,11 +307,11 @@ const botName = (word) => String(word ?? "").replace(/_/g, " ");
 const summary = (bot) => `${bot.name}: ${bot.applied ? `set up ${bot.applied}; ` : ""}${bot.state}, ${bot.script.id} ${JSON.stringify(bot.script.params)}`;
 
 /**
- * ::sbot, ::sbots                             the PlayerScripts window: bots, scripts, plans, Auto-skill (Me)
- * ::sbot help                                these commands
- * ::sbot <script> [count] [name value ...]   log bots in here on a script
- * ::sbot recruit [kit <id>]                  a companion in a PvP kit that follows you (follow_player)
- * ::sbot list | scripts | remove <bot> | removeall | params <bot> <name> <value> ... |
+ * ::bot, ::bots                             the PlayerScripts window: bots, scripts, plans, Auto-skill (Me)
+ * ::bot help                                these commands
+ * ::bot <script> [count] [name value ...]   log bots in here on a script
+ * ::bot recruit [kit <id>]                  a companion in a PvP kit that follows you (follow_player)
+ * ::bot list | scripts | remove <bot> | removeall | params <bot> <name> <value> ... |
  *        assign <bot> <script> [params] | setup <bot> <json> | hold <bot> | release <bot> | mind <bot> on|off
  */
 function command({ player, parts = [] }) {
@@ -326,7 +326,7 @@ function command({ player, parts = [] }) {
         }
       // falls through without a window (tests)
       case "help":
-        say(player, "::sbot <script> [count] [name value ...] | recruit [kit <id>] | list | scripts | params | assign | setup | hold | release | remove | removeall | mind | plans | plan deploy|stop <id>");
+        say(player, "::bot <script> [count] [name value ...] | recruit [kit <id>] | list | scripts | params | assign | setup | hold | release | remove | removeall | mind | plans | plan deploy|stop <id>");
         break;
       case "list": {
         const bots = list();
@@ -356,7 +356,7 @@ function command({ player, parts = [] }) {
         } else if (op === "delete") {
           say(player, `Deleted plan ${actions["plan-delete"]({ id }).removed}`);
         } else {
-          say(player, "::sbot plan deploy <id> [variable value ...] | stop <id> | delete <id>; ::sbot plans; build plans in ::sbots");
+          say(player, "::bot plan deploy <id> [variable value ...] | stop <id> | delete <id>; ::bot plans; build plans in ::bots");
         }
         break;
       }
@@ -414,7 +414,7 @@ function registerControl(pluginApi) {
     }
   });
   api.onCustomEvent("sdk:run-started", onRunStarted);
-  openWindow = registerSbots(api, (action, args = {}) => {
+  openWindow = registerBotsWindow(api, (action, args = {}) => {
     const run = actions[action];
     if (!run) throw new Error(`No bot control action '${action}'`);
     return run(args);
@@ -426,12 +426,12 @@ function registerControl(pluginApi) {
     },
   });
   if (openWindow) {
-    api.registerCommand("sbots", ({ player }) => {
+    api.registerCommand("bots", ({ player }) => {
       openWindow(player);
       return true;
     }, api.core.PlayerRights.ADMINISTRATOR, "PlayerScripts window: bots, scripts, plans and Auto-skill for you");
   }
-  api.registerCommand("sbot", command, api.core.PlayerRights.ADMINISTRATOR, "PlayerScripts: log in and control bots that run player scripts");
+  api.registerCommand("bot", command, api.core.PlayerRights.ADMINISTRATOR, "PlayerScripts: log in and control bots that run player scripts");
 }
 
 module.exports = { registerControl, startKeeper, answer, actions, parseCommandParams, describe };

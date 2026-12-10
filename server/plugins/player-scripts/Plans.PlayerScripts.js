@@ -10,7 +10,7 @@
 //
 // with 1-12 rows. A plan can declare `variables`, { name: { type, label?, default, choices?, min?, max? } }
 // (type number, string, boolean or choice): a row's `count` or any of its params may be "$name", and
-// a deploy gives each variable its default or the value the deployer sets (::sbots, the panel, the
+// a deploy gives each variable its default or the value the deployer sets (::bots, the panel, the
 // agent MCP's bot_plan, the `variables` of plan-deploy). A script row without a location logs its bots in where the plan is deployed
 // (the admin's tile in game). Plans come from three places, later ones winning on the same id:
 // the defaults here, plugins (the `player-scripts:plan` event, `{ plan }`, from their register()),

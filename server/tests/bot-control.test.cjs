@@ -1,5 +1,5 @@
 // The PlayerScripts control surface (plugins/player-scripts/Control.PlayerScripts.js): one set of actions
-// for every PlayerScripts bot, from ::sbot, the agent MCP and Living World.
+// for every PlayerScripts bot, from ::bot, the agent MCP and Living World.
 // Run after `yarn build`: node --test tests/bot-control.test.cjs
 
 const assert = require("node:assert/strict");
@@ -138,7 +138,7 @@ test("chat command parameters: words or JSON, _ for spaces", () => {
   assert.throws(() => Control.parseCommandParams("target"), /No value/);
 });
 
-test("a choice given with _ for spaces, as ::sbot sends it, still matches its id", () => {
+test("a choice given with _ for spaces, as ::bot sends it, still matches its id", () => {
   const script = Scripts.definePlayerScript({
     id: "control_test_choice", name: "Choice", description: "test", style: "tick", tick() {},
     params: { routine: { type: "choice", label: "Routine", choices: ["willow_trees", "oak_trees"], default: "oak_trees" } },

@@ -270,32 +270,32 @@ and a bot's fired ammunition never lands for players to pick up.
 ### One system for every PlayerScripts bot
 
 Every PlayerScripts bot runs one player script with parameters, however it came into the world: the
-`"PlayerScripts:population"` world config at startup, `::sbot`, the agent MCP, or Living World. All
+`"PlayerScripts:population"` world config at startup, `::bot`, the agent MCP, or Living World. All
 of them are listed and controlled through one place, `plugins/player-scripts/Control.PlayerScripts.js`,
 behind the `player-scripts:control` custom event:
 
 | Action | What it does | MCP tool | In game |
 | --- | --- | --- | --- |
-| `list` | every bot: script and parameters, what runs on it, mind | `list_bots` | `::sbot list` |
+| `list` | every bot: script and parameters, what runs on it, mind | `list_bots` | `::bot list` |
 | `scripts` | the scripts a bot can run, with their parameters | `list_bot_scripts` | `::splayer scripts` |
-| `deploy` | new bots on a script, with an account setup | `deploy_bots` | `::sbot <script> [count] [params]` |
-| `setup` | change a bot's account where it stands (below) | `set_bot_setup` | `::sbot setup` |
-| `assign` | a bot's script from now on, with parameters | `set_bot_routine` | `::sbot assign` |
-| `params` | change a running script's parameters; it starts again with them at once | `set_bot_params` | `::sbot params` |
+| `deploy` | new bots on a script, with an account setup | `deploy_bots` | `::bot <script> [count] [params]` |
+| `setup` | change a bot's account where it stands (below) | `set_bot_setup` | `::bot setup` |
+| `assign` | a bot's script from now on, with parameters | `set_bot_routine` | `::bot assign` |
+| `params` | change a running script's parameters; it starts again with them at once | `set_bot_params` | `::bot params` |
 | `run` | a takeover run: code or a script on the bot, instead of its own | `execute_code`, `run_script` | |
-| `release` | end a takeover or hold: back to its script | `release_bot` | `::sbot release` |
-| `hold` | stop everything and stand still until release | `hold_bot` | `::sbot hold` |
-| `remove` | log the bot out | `remove_bot` | `::sbot remove`, `removeall` |
-| `mind` | give the bot an LLM mind, or take it away | `bot_mind` | `::sbot mind` |
-| `removeall` | log every PlayerScripts bot out | | `::sbot removeall` |
-| `play`, `unplay`, `playing` | a script on any online player (you too), stop it, what runs now | | `::sbots` (Me, Scripts) |
-| `plans` | the deployment plans, each with what it has deployed | `list_bot_plans` | `::sbot plans`, `::sbots` |
-| `plan-save`, `plan-delete` | add, replace or delete a plan | `bot_plan` | `::sbots` |
-| `plan-preview` | what a deploy would do (rows, bots, where, problems), starting nothing | `bot_plan` (op preview) | `::sbots` Plans tab |
-| `plan-deploy`, `plan-stop` | deploy a plan (rows without a location where you stand), stop it | `bot_plan` | `::sbot plan deploy <id>`, `::sbots` |
+| `release` | end a takeover or hold: back to its script | `release_bot` | `::bot release` |
+| `hold` | stop everything and stand still until release | `hold_bot` | `::bot hold` |
+| `remove` | log the bot out | `remove_bot` | `::bot remove`, `removeall` |
+| `mind` | give the bot an LLM mind, or take it away | `bot_mind` | `::bot mind` |
+| `removeall` | log every PlayerScripts bot out | | `::bot removeall` |
+| `play`, `unplay`, `playing` | a script on any online player (you too), stop it, what runs now | | `::bots` (Me, Scripts) |
+| `plans` | the deployment plans, each with what it has deployed | `list_bot_plans` | `::bot plans`, `::bots` |
+| `plan-save`, `plan-delete` | add, replace or delete a plan | `bot_plan` | `::bots` |
+| `plan-preview` | what a deploy would do (rows, bots, where, problems), starting nothing | `bot_plan` (op preview) | `::bots` Plans tab |
+| `plan-deploy`, `plan-stop` | deploy a plan (rows without a location where you stand), stop it | `bot_plan` | `::bot plan deploy <id>`, `::bots` |
 
-The same actions drive the **PlayerScripts window** (`::sbots`, or `::sbot` with nothing after it;
-`interface/Sbots.PlayerScripts.js` with its layout in `interface/Layout.Sbots.PlayerScripts.js`). It has
+The same actions drive the **PlayerScripts window** (`::bots`, or `::bot` with nothing after it;
+`interface/BotsWindow.PlayerScripts.js` with its layout in `interface/Layout.BotsWindow.PlayerScripts.js`). It has
 four tabs, each a list on the left and the selected entry's settings on the right:
 
 | Tab | What it shows | What you can do |
@@ -310,8 +310,7 @@ actions: a PlayerScripts bot is assigned the script, anyone else runs it through
 world-admin panel's **Bots** section is the bots panel component on PlayerScripts
 (`tools/worldadmin/PlayerScripts.WorldAdmin.js` answers `/api/player-scripts` in the shape that component
 reads, asking PlayerScripts only through `player-scripts:control`; a script is an activity, and a script's
-`routine` choices are its variants). The in-game admin panel's Bots tab (`::bots`) is answered by
-`AdminPanel.PlayerScripts.js`: the scripts as launchers, and pause or "follow me" on a bot.
+`routine` choices are its variants).
 
 **Deployment plans** (`Plans.PlayerScripts.js`) are named sets of deployments that start and stop
 together: `{ id, name, description, rows }` with 1-12
@@ -340,7 +339,7 @@ any script `prepare`/`enter` hooks (the PvP bots draw their profile and put thei
 **Account setup.** What a bot knows, owns and has done is one plain object
 (`plugins/player-scripts/AccountSetup.PlayerScripts.js`), the same wherever it comes from: a
 script's `setup`, a deployment (`deploy_bots`' `setup`, a startup group, a Living World account
-logging in), a change to a bot in the world (`set_bot_setup`, `::sbot setup <bot> <json>`) and a
+logging in), a change to a bot in the world (`set_bot_setup`, `::bot setup <bot> <json>`) and a
 scenario test's player.
 
 ```js
@@ -369,7 +368,7 @@ it reads its new account.
 it when the run ends. With `then: "hold"` the bot stands still afterwards until it is
 released. Interjections run beside the script and hold nothing.
 
-**Minds.** A mind is an attachment, not a kind of bot: `bot_mind` and `::sbot mind` ask for one
+**Minds.** A mind is an attachment, not a kind of bot: `bot_mind` and `::bot mind` ask for one
 through the `player-scripts:mind` event, answered by a mind provider plugin. No provider is shipped
 yet, and the action says so. A provider's code runs sandboxed
 (`sandbox: true` on `run`), with the trade calls blocked.
@@ -467,7 +466,7 @@ So scripts don't each reinvent it:
 - **Stuck detection:** a bot that hasn't moved, gained XP or changed inventory for a set time
   is reported and restarted at its current task.
 - **Blocking UI:** level-up dialogs are dismissed before every `bot` call, as in rs-sdk.
-- **Status:** current task, last result and errors, kept on the bot (`list_bots`, `::sbot list`).
+- **Status:** current task, last result and errors, kept on the bot (`list_bots`, `::bot list`).
 
 ### Running scripts from the MCP
 
@@ -482,7 +481,7 @@ The skilling routines are the `skilling` script's own data (below).
 
 The PvP bots are a player script, `pvp_fighter`
 (`plugins/player-scripts/scripts/PvpFighterScript.plugin.js`), deployed and controlled like any other:
-`::sbot pvp_fighter`, `deploy_bots`, `set_bot_routine`, `set_bot_params`, a startup group.
+`::bot pvp_fighter`, `deploy_bots`, `set_bot_routine`, `set_bot_params`, a startup group.
 
 | Parameter | Choices | |
 | --- | --- | --- |
@@ -551,7 +550,7 @@ twice from the same start with the same random numbers, once as the old direct c
 ## Skilling bots
 
 The `skilling` script plays a skilling routine (`scripts/skilling/data/skilling-routines.json`: chop and bank, mine and smelt, fish and cook, sell at a general
-store), `::sbot skilling routine oak_trees pace human`. Its steps are in
+store), `::bot skilling routine oak_trees pace human`. Its steps are in
 `plugins/player-scripts/scripts/skilling/`, held to the same rule as the PvP engine: SDK only, and
 actions are clicks.
 
@@ -581,7 +580,7 @@ the PvP bots.
 The Living World is **not a system of its own**: it is deployment plans over plain player scripts. Every
 kind of bot the world needs is a script you can run on any player by itself, and a plan is only a list
 of rows (script, how many, where, parameters, the account each starts with) with variables for the
-counts. Nothing in it spawns a bot except `::sbots`, `::sbot`, the panel and the agent MCP; it has no
+counts. Nothing in it spawns a bot except `::bots`, `::bot`, the panel and the agent MCP; it has no
 commands.
 
 | Script | What it plays | Params |
@@ -595,12 +594,12 @@ commands.
 | `ge_life` | bankstander, high alchemist, crafter, bonfire tender, chatter at the exchange | `role`, ... |
 | `pyramid_plunder` | Pyramid Plunder: the Guardian mummy, urns, chest, sarcophagus, doors; sells artefacts to Simon | `runs`, `sellAt` |
 | `pvp_fighter`, `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing`, `bounty_hunter` | PvP and minigames | see their params |
-| `follow_player` | a companion: follows `owner`, joins its fights in multi-combat, eats, logs out when it dies or its owner has gone a minute; `::sbot recruit` logs one in beside you in a PvP kit | `owner`, `assist`, `eatAt`, `kit` |
+| `follow_player` | a companion: follows `owner`, joins its fights in multi-combat, eats, logs out when it dies or its owner has gone a minute; `::bot recruit` logs one in beside you in a PvP kit | `owner`, `assist`, `eatAt`, `kit` |
 | `stress_test` | load for player updates: steps about, chats, emotes; `--stressTest[=count]` logs that many in at the Grand Exchange | `radius` |
 | `living_world` | the persona director: an account with a roster name and daily life that picks its own job and plays the scripts above | `persona`, `account`, `focus`, `where` |
 
-The plans (`living/Plans.LivingWorld.js`, registered with PlayerScripts; variables set in `::sbots` Plans,
-`::sbot plan deploy <id> <variable> <value>`, the MCP's `bot_plan` or `plan-deploy`):
+The plans (`living/Plans.LivingWorld.js`, registered with PlayerScripts; variables set in `::bots` Plans,
+`::bot plan deploy <id> <variable> <value>`, the MCP's `bot_plan` or `plan-deploy`):
 
 `living-world` (everything, a count per kind), `living-skilling`, `living-combat`, `living-quests`,
 `living-minigames`, `living-pking`, `living-ge` and `living-personas` (the director, with `focus`).
@@ -654,10 +653,9 @@ server/plugins/sdk/
 server/plugins/player-scripts/
   PlayerScripts.plugin.js         the plugin: startup population, config
   Host.PlayerScripts.js           the bots it logged in and their turn each tick
-  Control.PlayerScripts.js        player-scripts:control and ::sbot
+  Control.PlayerScripts.js        player-scripts:control and ::bot
   Spawn.PlayerScripts.js          logs a bot in (api.core)
   AccountSetup.PlayerScripts.js   account setups
-  AdminPanel.PlayerScripts.js     the in-game admin panel's Bots tab (admin:bots, admin:bot-controls, ::bots)
   DeathLoot.PlayerScripts.js      what a bot leaves when it dies in the Wilderness
   scripts/                     the player scripts (pvp_fighter, skilling, train_combat, follow_player, stress_test, minigames, ...); SDK only
     pvp/                       the PvP engine pvp_fighter runs
@@ -680,7 +678,7 @@ over.
 
 `last_man_standing`, `bounty_hunter`, `soul_wars`, `pest_control` and `castle_wars`
 (`plugins/player-scripts/scripts/MinigameScripts.plugin.js`) are PlayerScripts scripts: visible in
-`::sbots`, the panel and the MCP, deployable and stoppable like any other. The minigame decides
+`::bots`, the panel and the MCP, deployable and stoppable like any other. The minigame decides
 and the script acts: each turn the script asks the minigame (`<game>:bot-turn`) and carries out
 the order it answers with (walk, attack, click an object, use an item, gear, wait, leave) through
 client clicks. Minigames deploy and remove their bots through `player-scripts:control`. Their bots wear no cape, and Castle Wars bots no

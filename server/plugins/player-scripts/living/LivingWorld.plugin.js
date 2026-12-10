@@ -9,8 +9,8 @@
 // what it gained (levels, bank) is written back to its account, and the next time it logs in it first
 // plays the time it was away on paper (World.catchUp), so an account keeps growing between visits.
 //
-// It is an ordinary player script, a director (Script.PlayerSdk): deploy one, ten or sixty from ::sbots,
-// ::sbot living_world 10, the agent MCP, the panel or a plan (the `living-world` plan logs sixty in),
+// It is an ordinary player script, a director (Script.PlayerSdk): deploy one, ten or sixty from ::bots,
+// ::bot living_world 10, the agent MCP, the panel or a plan (the `living-world` plan logs sixty in),
 // and stop them the same ways. There is no Living World service, command or window of its own.
 //
 //   persona   any, or only accounts with this persona

@@ -90,7 +90,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     },
   );
 
-  // Every PlayerScripts bot, however it was deployed (startup, ::sbot, here, Living World), through
+  // Every PlayerScripts bot, however it was deployed (startup, ::bot, here, Living World), through
   // the PlayerScripts plugin's one control surface (plugins/player-scripts/Control.PlayerScripts.js).
   const control = (action, args = {}) => {
     const event = { action, ...args };
@@ -119,7 +119,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "deploy_bots",
-    "Log in new PlayerScripts bots running a player script with parameters, as ::sbot does. location {x,y,z} is where they start.",
+    "Log in new PlayerScripts bots running a player script with parameters, as ::bot does. location {x,y,z} is where they start.",
     {
       script: z.string(), params: z.record(z.any()).default({}),
       count: z.number().int().min(1).max(50).default(1),

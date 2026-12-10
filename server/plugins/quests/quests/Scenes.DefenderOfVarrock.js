@@ -9,8 +9,9 @@
  * (12x8 chunks from chunk 440,568), multi-combat (multiway_indicator 1), with its own people:
  * Elias by the ladder, eighteen armoured zombies drawn up in ranks below the balconies (their
  * options are off) and seventeen wandering ones in the three side rooms, none by the ladder. The
- * Wiki has the base instanced until the second balcony's cutscene; the recording stays in a copy
- * until the ladder is climbed, and so does this. Sharathteerk stands below the first balcony
+ * copy ends with the second balcony's cutscene, as the Wiki has it ("Looking over the second
+ * balcony ends the instance"): the player then stands on the real map's same tile. The recording
+ * rebuilds the base again there (tick 2019). Sharathteerk stands below the first balcony
  * until its cutscene; Zemouregal and Sharathteerk stand below the second one from Arrav's scene
  * (1649) until its own.
  *
@@ -345,12 +346,16 @@ function createScenes(api, ctx) {
       playing.delete(player);
       for (const key of Object.keys(state.cast)) drop(state, key);
       for (const object of state.locs.splice(0)) ObjectManager.deregister(object, true);
-      castBase(player, state.scene);
+      const last = state.kind === "balcony-2";
+      if (!last) castBase(player, state.scene);
       closeChat(player);
       cutsceneState(player, false);
       if (faces) Scenes.face(player, faces);
       ctx.afterScene(player, state.kind);
-      Scenes.later(state.scene, 2, () => Scenes.fade(player, false));
+      // Wiki: looking over the second balcony ends the instance. Behind the fade the copy goes
+      // and the player stands on the real map's tile for the one they stood on.
+      if (last) Scenes.end(player, false);
+      Scenes.later(last ? player : state.scene, 2, () => Scenes.fade(player, false));
     });
   }
 

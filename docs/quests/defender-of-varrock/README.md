@@ -123,8 +123,11 @@ Facts the scene code relies on, all from the revision 243 recording unless marke
 
 - **Copies.** The base is entered at (3560,4552) and its copy is built from chunks (440,568)
   12 by 8; the dream from (256,664) 8 by 8 on level 1; the finale from (484,612) 13 by 13. The
-  Wiki has the base on the real map once the quest no longer needs it, so the copy ends at 28;
-  the recording stays in a copy to the end (recorded difference).
+  Wiki says "Looking over the second balcony ends the instance", so the copy ends behind that
+  cutscene's closing fade and the player stands on the real map's same tile, (3562,4592). The
+  recording rebuilds the base again there (tick 2019) and leaves by teleport at 2043 (recorded
+  difference). Seen in game on 2026-12-10: 28, no area, (3562,4592), then the real map's ladder
+  to (3342,3515).
 - **Fades.** Script 948 on interface 174: out `0,255 -> 0,0` and in `0,0 -> 0,255` over 50
   cycles; the dream's tint is colour 5461 at 180 over 110 cycles, the finale's colour 40 at 180.
 - **Statement boxes over a fade.** The box stays for 4 ticks: fade out, the move 3 ticks later,

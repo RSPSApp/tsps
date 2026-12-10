@@ -2021,7 +2021,11 @@ test('Defender of Varrock second balcony cutscene ends at 28, and the ladder the
   assertReleased(h, p, 'after the second balcony');
   assert.equal(castNpc(h, p, B.zemouregal.id).length + castNpc(h, p, B.sharathteerk.id).length, 0, 'the two Mahjarrat have gone (2019)');
   assert.equal(h.objects.filter(object => D.locs.some(loc => loc.id === object.getId())).length, 0);
-  assert.equal(baseArea(p), area, 'the recording stays in the copy until the ladder is climbed');
+  // Wiki: "Looking over the second balcony ends the instance".
+  assert.equal(area.isDestroyed(), true, 'the copy ends with the second balcony\'s cutscene');
+  assert.equal(baseArea(p), null);
+  assert.deepEqual(at(p), D.stand, 'the player stands on the real map\'s balcony tile');
+  assert.equal(h.npcs.filter(npc => !npc.removed && npc.owner === p).length, 0, 'none of the copy\'s people outlive it');
   h.tick(2);
   told(p);
   h.object(p, DOV_BALCONY_2, 'Look-over');

@@ -205,16 +205,17 @@ test('the ladder leaves the copy for the surface before the second balcony too (
   assert.equal(p.getArea(), null);
 });
 
-test('the ladder leaves the copy for the surface after the second balcony (stage 28)', (t) => {
-  const f = actor(t, 26, BIT.ENTERED | BIT.UNLOCKED | BIT.BALCONY_1 | BIT.GATE_1 | BIT.GATE_2, LADDER_FOOT), { p } = f;
-  const area = enterCopy(f);
-  // The second balcony's cutscene has ended: the quest is at 28 and the player still stands in the copy.
-  p.setAttribute(BITS, p.getAttribute(BITS) | BIT.BALCONY_2);
-  p.setAttribute(STAGE, 28);
-  assert.equal(click(p, ladderOf(area)), true);
-  assert.equal(area.isDestroyed(), true);
+test('at 28 the base is the real map: the ladder climbs to the surface and no copy opens', (t) => {
+  // The second balcony's cutscene ended the copy (Wiki), so the player stands on the real map.
+  const f = actor(t, 28, BIT.ENTERED | BIT.UNLOCKED | BIT.BALCONY_1 | BIT.BALCONY_2 | BIT.GATE_1 | BIT.GATE_2, LADDER_FOOT), { p } = f;
   AreaManager.process(p); PM.emitPlayerProcess({ player: p });
   assert.equal(p.getArea(), null, 'no copy is opened at 28');
+  let ladder = null;
+  for (let dx = -2; dx <= 2 && !ladder; dx++) for (let dy = -2; dy <= 2 && !ladder; dy++) ladder = mapObject(core.ObjectIdentifiers.LADDER_445, LADDER_FOOT[0] + dx, LADDER_FOOT[1] + dy);
+  assert.ok(ladder, 'the real map has the ladder');
+  assert.equal(click(p, ladder), true);
+  AreaManager.process(p); PM.emitPlayerProcess({ player: p });
+  assert.equal(p.getArea(), null);
   f.tick(4);
   assert.deepEqual(at(p), SURFACE);
   assert.equal(p.getAttribute(STAGE), 28, 'the ladder moves nothing on');

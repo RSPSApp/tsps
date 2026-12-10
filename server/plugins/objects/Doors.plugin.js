@@ -577,6 +577,19 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId,
     })),
+    // Haunted Mine crane-room door: public rsprox1768 (227.1),5898-5899/6033-6034.
+    // The closed wall stays in place; only its opener walks one tile across, with sound62.
+    Object.freeze({
+      closed: [[core.ObjectIdentifiers.DOOR_137, 2799, 4453, 0, 0]],
+      opened: [],
+      crossX: 2799,
+      walkOver: true,
+      strictCrossing: true,
+      retainClosed: true,
+      operateBeforeMovement: true,
+      faceTowardDoorOnCross: true,
+      openSoundId: 62,
+    }),
     // Haunted Mine's crystal door (hauntedmine_rewarddoor_l/_r 4963/4964), rev 243 run local 1002619
     // ticks 1791-1796: inviswall on both doorway tiles and the open leaves a tile south, nicedoor_open
     // (81) as the player steps through, and the door back two ticks later. It never stands open, so
@@ -3005,6 +3018,14 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
     if (!gate.silent)
       core.Sounds.sendSound(player, gate.openSoundId == null ? core.Sound.GATE_OPEN : new core.Sound(gate.openSoundId, 1, 0, 0));
   };
+  // Some doors are a retained blocker, not an open/close swap. Reuse the same scoped
+  // ordinary step and cleanup without inventing an open leaf or an auto-close timer.
+  if (gate.retainClosed) {
+    const accepted = stepThroughGate(player, gate, x, y, z);
+    if (outcome) outcome.crossingAccepted = accepted;
+    if (accepted) sendOpenSound();
+    return true;
+  }
   if (!gate.strictCrossing || gate.crossDelay) sendOpenSound();
   if (gate.crossDelay) {
     holdForPassThroughGate(player, gate, z, anchorKey, () => openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey));

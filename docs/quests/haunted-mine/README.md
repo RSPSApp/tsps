@@ -116,3 +116,22 @@ shortbow.
 - **Result:** Treus killed by ranged at low HP: "As you make the killing strike, the machinery
   within the room falls silent.", stage 9. Taking the key then gave "You take the key. It
   doesn't resist anymore." and the Crystal-mine key, stage still 9.
+
+## Crane-room door · issue 6075 partial repair
+
+Door 4962 at 2799,4453 now carries its opener one ordinary step across the west edge,
+2799↔2798 at y4453, while keeping the closed wall registered. It plays `door_open` (62).
+This replaces the quest override that deleted the door without moving the player.
+The existing Doors passage helper borrows clipping permission only for that opener's step
+and retains its normal movement, death, logout and saved-flag cleanup. Other players and
+later ordinary walking still meet the closed wall. The crystal doors 4963/4964 are unchanged.
+
+Source: [public RSProx recording 1768](https://rsprox.net/download/1768), revision 227.1,
+Leagues V, ticks 5897–5900 and 6027–6034. Both Open clicks lead to a one-tile walk with
+sound 62 and no door replacement/removal/animation packet. The current revision-242 cache
+independently places 4962 as a 1×1 type-0, face-0 wall with Open at that same tile.
+There is no invented open leaf or auto-close timer. Focused checks in
+`server/tests/haunted-mine-crystal-door.test.cjs` exercise actual ClientConnection/World Open
+packets, approach timing, both directions, blocked/replayed input, other-player isolation
+and existing borrowed-permission lifecycle. This is a door-only repair, not a new full-quest,
+rendered-client or current-retail capture verification; the broader issue 6075 stays open.

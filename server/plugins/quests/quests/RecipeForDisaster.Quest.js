@@ -269,7 +269,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     NpcIdentifiers.EVIL_DAVE_3, NpcIdentifiers.EVIL_DAVE_4, NpcIdentifiers.EVIL_DAVE_5]);
   const UNDERWATER_ZONE = { minX: 2938, maxX: 3002, minY: 9470, maxY: 9540, z: 1 };
   const MUDSKIPPER_CAVE = { minX: 2943, maxX: 2957, minY: 9518, maxY: 9535, z: 1 };
-  const CRAB_PEN = { minX: 2970, maxX: 2988, minY: 9513, maxY: 9526, z: 1 };
+  const CRAB_PEN = { minX: 2970, maxX: 2988, minY: 9515, maxY: 9526, z: 1 };
   /** Shadow of the Storm's Uzer ruins: its Evil Dave is the same cache id 902, not the Edgeville rescue. */
   const SHADOW_UZER_DAVE_AREA = { minX: 2700, maxX: 2745, minY: 4875, maxY: 4925, levels: [0, 2] };
   const DAVE_SPICES = [
@@ -756,9 +756,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const ids = [ObjectIdentifiers.PILE_OF_ROCK_5, ObjectIdentifiers.PILE_OF_ROCK_6,
       ObjectIdentifiers.PILE_OF_ROCK_7, ObjectIdentifiers.PILE_OF_ROCK_8];
     // The underwater entrance is in cache, but its quest rock piles are absent
-    // from the loaded region data. Place them around the entrance's west lip.
-    const tiles = [{ x: 2946, y: 9515 }, { x: 2947, y: 9515 },
-      { x: 2946, y: 9517 }, { x: 2947, y: 9517 }];
+    // from the loaded region data. The cache cliff occupies x2946/2947; place the
+    // piles on its accessible east edge, beside the cave entrance.
+    const tiles = [{ x: 2948, y: 9514 }, { x: 2948, y: 9513 },
+      { x: 2948, y: 9512 }, { x: 2948, y: 9511 }];
     for (let index = 0; index < tiles.length; index++) {
       const tile = tiles[index];
       ObjectManager.register(new GameObject(ids[index], new Location(tile.x, tile.y, 1), 10, 0, null), true);
@@ -1396,7 +1397,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
       setPirateState(player, pirateState(player) | 4);
       player.setAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, true);
-      moveTo(player, 2960, 9512, 1);
+      moveTo(player, 2963, 9477, 1);
       setPirateStage(player, 40);
       return;
     }

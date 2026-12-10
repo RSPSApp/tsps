@@ -254,3 +254,97 @@ test("owner locs are retired on exit and restored on real door reentry, without 
   assert.notEqual(councilLoc(f, council[2]), first);
   assert.equal(councilLoc(f, council[0]), null);
 });
+
+// #7599: use the current cache map and the normal World/client object route, not a
+// substituted successful reach callback. The ordinary Murphy dialogue is also exercised natively.
+function diver(t, at = [2963, 9477, 1]) {
+  const f = councilActor(t);
+  f.p.setAttribute("recipe-for-disaster:pirate-state", 2);
+  f.p.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(core.ItemIdentifiers.FISHBOWL_HELMET, 1));
+  f.p.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(core.ItemIdentifiers.DIVING_APPARATUS, 1));
+  f.p.moveTo(new core.Location(...at));
+  core.RegionManager.loadMapFiles(at[0], at[1]);
+  for (let i = 0; i < 3; i++) core.World.process();
+  return f;
+}
+function diveReceipt(f) {
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.p, npcId: core.NpcIdentifiers.MURPHY,
+    stepId: "azBBMr", pages: [{ page: "Recipe for Disaster/Freeing Pirate Pete" }] });
+  for (let i = 0; i < 2; i++) core.World.process();
+}
+
+test("Murphy's canonical dive receipt lands at the cache anchor and permits an ordinary walk", async t => {
+  const f = diver(t, [2668, 3161, 0]);
+  diveReceipt(f);
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2963, 9477, 1]);
+  const anchor = core.MapObjects.getPrivateArea(f.p, 12475, new core.Location(2963, 9477, 1));
+  assert.ok(anchor, "the actual cache anchor, not an invented landing or cleared collision");
+  await councilSend(f, { type: "move", worldX: 2963, worldY: 9478, modifierFlags: 0, run: false });
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2963, 9478]);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-stage"), 40);
+});
+
+test("diving still refuses missing gear, insufficient bag space and a registered pet", t => {
+  for (const refusal of ["gear", "space", "pet"]) {
+    const f = diver(t, [2668,3161,0]);
+    if (refusal === "gear") f.p.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(-1, 0));
+    if (refusal === "space") for (let slot=0; slot<22; slot++) f.p.getInventory().setItem(slot, new core.Item(core.ItemIdentifiers.LOBSTER, 1));
+    if (refusal === "pet") {
+      const pet = core.NPC.create(core.NpcIdentifiers.KITTEN_2, f.p.getLocation());
+      t.mock.method(pet, "isRegistered", () => true);
+      f.p.setAttribute("pets:current", pet);
+    }
+    diveReceipt(f);
+    assert.equal(f.p.getLocation().getZ(), 0, refusal);
+    assert.ok(f.messages.some(s => s.includes("To dive, wear")), refusal);
+  }
+});
+
+test("the four authored rock piles are on the reachable cliff edge and actual Mine packets supply five rocks only", async t => {
+  const f = diver(t, [2949,9512,1]);
+  const rockIds = [12564,12565,12566,12567];
+  for (const [index,id] of rockIds.entries()) {
+    const at = [2948,9514-index,1];
+    const loc = core.MapObjects.getPrivateArea(f.p, id, new core.Location(...at));
+    assert.ok(loc, `authored pile ${id} is beside the cache cliff`);
+    await councilSend(f, { type: "object_option", id, x: at[0], y: at[1], clickType: 1 }, 10);
+    assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7), index+1, JSON.stringify(f.messages));
+  }
+  await councilSend(f, { type: "object_option", id:12566, x:2948, y:9512, clickType:1 }, 10);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7), 5);
+  await councilSend(f, { type: "object_option", id:12566, x:2948, y:9512, clickType:1 }, 10);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7), 5, "existing five-rock cap");
+});
+
+test("the real pen door enters from the south approach and exits from the north, retaining its guards", async t => {
+  const f = diver(t, [2975,9513,1]);
+  f.p.setAttribute("recipe-for-disaster:pirate-state", 8);
+  f.p.getInventory().adds(core.ItemIdentifiers.ROCK_7,5);
+  const door = { type:"object_option", id:12468, x:2975, y:9514, clickType:1 };
+  assert.ok(core.MapObjects.getPrivateArea(f.p, door.id, new core.Location(door.x,door.y,1)));
+  await councilSend(f, door);
+  assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()], [2975,9518], "south9513 is outside, despite being adjacent to the wall");
+  await councilSend(f, door);
+  assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()], [2975,9512]);
+  f.p.getInventory().deleteNumber(core.ItemIdentifiers.ROCK_7,5);
+  await councilSend(f, door);
+  assert.ok(f.p.getLocation().getY()<9515, "missing rocks cannot enter");
+  assert.ok(f.messages.some(s => s.includes("five rocks")));
+});
+
+
+test("a locked diver cannot use another player's open pen state, and a full bag preserves the rock cap state", async t => {
+  const locked = diver(t, [2975,9513,1]);
+  locked.p.setAttribute("recipe-for-disaster:pirate-state",0);
+  locked.p.getInventory().adds(core.ItemIdentifiers.ROCK_7,5);
+  await councilSend(locked, { type:"object_option", id:12468, x:2975, y:9514, clickType:1 });
+  assert.ok(locked.p.getLocation().getY()<9515);
+  assert.equal(locked.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7),5);
+  const full = diver(t, [2949,9512,1]);
+  for(let slot=0;slot<28;slot++) full.p.getInventory().setItem(slot,new core.Item(core.ItemIdentifiers.LOBSTER,1));
+  const stage = full.p.getAttribute("recipe-for-disaster:pirate-stage");
+  await councilSend(full, { type:"object_option", id:12566, x:2948, y:9512, clickType:1 },10);
+  assert.equal(full.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7),0);
+  assert.equal(full.p.getAttribute("recipe-for-disaster:pirate-stage"),stage);
+  assert.equal(full.p.getInventory().getFreeSlots(),0);
+});

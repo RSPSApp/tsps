@@ -205,12 +205,31 @@ test('a chamber cart sets off 2 ticks after the fighter steps on its run and rol
   f.encounter.start(f.p,f.boss,{introTicks:0});
   const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart),ys=[];
   f.tick();f.tick();assert.equal(cart.getLocation().getY(),4446,'a cart does not move for a fighter off its run');
-  f.p.setLocation(new f.core.Location(2783,4452,0));f.tick();
-  f.p.setLocation(new f.core.Location(2798,4453,0)); // stepping off again does not call it back
-  for(let i=0;i<10;i++){f.tick();ys.push(cart.getLocation().getY());}
+  f.p.setLocation(new f.core.Location(2783,4453,0));f.tick();
+  for(let i=0;i<10;i++){f.tick();ys.push(cart.getLocation().getY());runTasks(f);}
   assert.deepEqual(ys,[4446,4447,4448,4449,4450,4451,4452,4453,4453,4453],'2 ticks, then a tile a tick to the far end');
   assert.equal(cart.isTeleportingWithoutJump(),true,'moved as a teleport without the jump flag');
   assert.equal(f.animations.filter(a=>a.npc===cart).length,0,'recorded without an animation');
+  assert.equal(f.p.getLocation().getY(),4454,'the fighter at the far end is shoved one past it');
+});
+
+// Wiki (Treus Dayth): "the cart will only move when the player is in its target range".
+test('a chamber cart moves only while a fighter is on its run',t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2783,4453,0));
+  f.encounter.start(f.p,f.boss,{introTicks:0});
+  const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart),y=()=>cart.getLocation().getY();
+  const off=()=>f.p.setLocation(new f.core.Location(2798,4453,0)),on=()=>f.p.setLocation(new f.core.Location(2783,4453,0));
+  f.tick();off();
+  for(let i=0;i<6;i++)f.tick();
+  assert.equal(y(),4446,'running across the run does not start the cart');
+  on();for(let i=0;i<4;i++)f.tick();
+  assert.equal(y(),4448,'two tiles into its run');
+  off();for(let i=0;i<6;i++)f.tick();
+  assert.equal(y(),4448,'stopped where it was once the fighter left the run');
+  on();f.tick();f.tick();
+  assert.equal(y(),4448,'the 2-tick start again');
+  f.tick();f.tick();
+  assert.equal(y(),4450,'then on towards the same end');
   assert.equal(f.damage.length,0);
 });
 
@@ -253,9 +272,9 @@ test('a cart returns for the next fighter who steps on its run, pushing the othe
   const f=treusFixture(t);f.p.setLocation(new f.core.Location(2783,4452,0));
   f.encounter.start(f.p,f.boss,{introTicks:0});
   const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart);
-  f.tick();f.p.setLocation(new f.core.Location(2798,4453,0));
-  for(let i=0;i<10;i++)f.tick();
+  for(let i=0;i<10;i++){f.tick();runTasks(f);}
   assert.equal(cart.getLocation().getY(),4453);
+  assert.equal(f.p.getLocation().getY(),4454,'pushed along, one past the far end the cart now rests on');
   f.p.setLocation(new f.core.Location(2783,4450,0));
   for(let i=0;i<5;i++){f.tick();runTasks(f);}
   assert.equal(cart.getLocation().getY(),4450);

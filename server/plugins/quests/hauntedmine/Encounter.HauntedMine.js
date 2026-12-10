@@ -260,9 +260,15 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
   }
 
   /**
-   * One tick of the carts, once a world cycle. A resting cart sets off for the other end of its
-   * run once a fighter steps on the run, and does not stop on the way (recorded: 14 tiles in 14
-   * ticks, as teleports without the jump flag and without an animation).
+   * One tick of the carts, once a world cycle. A cart moves only while a fighter is on its run
+   * (Wiki, Treus Dayth: "the cart will only move when the player is in its target range"): it
+   * sets off 2 ticks after a fighter steps on the run, heads for the other end a tile a tick (as
+   * teleports without the jump flag and without an animation), and stops where it is once no
+   * fighter is left on the run. A fighter it is shoving stays on the run, so a shove carries on
+   * to the end. Recorded difference (rev 243 run, ticks 1593-1600): a started cart finished its
+   * run after the fighter stepped off.
+   * Ours: a stopped cart sets off again the same way, after 2 ticks, still heading for the end
+   * it was going to.
    */
   function stepMachinery() {
     if (machineryCycle === now()) return;
@@ -270,11 +276,13 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     const fighters = [...states.values()].filter(state => active(state) && now() >= state.readyAt);
     for (const cart of carts) {
       if (!cart.npc.isRegistered()) continue;
+      if (!fighters.some(s => onRun(cart, s.player.getLocation()))) {
+        cart.rolling = false; cart.startAt = null;
+        continue;
+      }
       if (!cart.rolling) {
-        if (cart.startAt == null && fighters.some(s => onRun(cart, s.player.getLocation()))) {
-          cart.startAt = now() + CART_START_TICKS;
-        }
-        if (cart.startAt == null || now() < cart.startAt) continue;
+        if (cart.startAt == null) cart.startAt = now() + CART_START_TICKS;
+        if (now() < cart.startAt) continue;
         cart.startAt = null; cart.rolling = true;
       }
       cart.at += cart.heading; cart.movedAt = now();

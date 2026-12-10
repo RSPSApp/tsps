@@ -523,6 +523,11 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     Scenes.closeFade(player);
     Scenes.controls(player, false);
     resetCamera(player);
+    // An eavesdrop closed early leaves no actors behind, so the house door can replay it.
+    if (quest.getStage(player) === STAGE_TAILED) {
+      removeDoorGuard(player);
+      removeEavesdropScene(player);
+    }
   }
 
   /**
@@ -1117,18 +1122,15 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
    * so the box would end there. Play the interrogation from that line instead.
    */
   function resumeAfterCell(event) {
-    const { player, npcId } = event ?? {};
-    if (!player || quest.isComplete(player) || quest.getStage(player) !== STAGE_LEFT_CELL) return;
-    if (!TOBYN_NPC_IDS.has(npcId) && !ITZLA_NPC_IDS.has(npcId)) return;
-    if (player.getLocation().getZ() !== 2) return;
-    const definition = event.definition ?? api.core.NpcDefinition.forId(npcId);
-    const action = String(definition?.getActions?.()?.[event.clickType - 1] ?? "");
-    if (action.toLowerCase() !== "talk-to") return;
+    const { player, npcId } = event;
+    if (quest.isComplete(player) || quest.getStage(player) !== STAGE_LEFT_CELL) return false;
+    if (!TOBYN_NPC_IDS.has(npcId) && !ITZLA_NPC_IDS.has(npcId)) return false;
+    if (player.getLocation().getZ() !== 2) return false;
     const fromLeftCell = (steps) => {
       const index = steps.findIndex((step) => step?.id === LEAVE_CELL_STEP);
       return index >= 0 ? steps.slice(index + 1) : [];
     };
-    if (startTranscript(api, player, npcId, PAGE, V_INTERROGATION, fromLeftCell, event.npc ?? null)) event.handled = true;
+    return startTranscript(api, player, npcId, PAGE, V_INTERROGATION, fromLeftCell, event.npc ?? null) !== false;
   }
 
   function selectItzlaVariant(player) {
@@ -1267,10 +1269,13 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
           removeDoorGuard(player);
           player.moveTo(new Location(EAVESDROP_PLAYER_TILE.x, EAVESDROP_PLAYER_TILE.y, 0));
           resetCamera(player);
-          restoreAreaSong(player);
           ensureGuards(player);
         });
-        sceneLater(player, generation, 4, () => fadeIn(player));
+        // 1637: the area's track (157) comes back with the fade-in at 7989.
+        sceneLater(player, generation, 4, () => {
+          restoreAreaSong(player);
+          fadeIn(player);
+        });
         return;
       }
       case ARREST_STEP: {
@@ -1572,7 +1577,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onNpcInteraction("Guard", { Mark: markGuard, Unmark: unmarkGuard });
-  api.onNpcInteraction(resumeAfterCell);
+  api.onNpcsInteraction(["Sergeant Tobyn", "Prince Itzla Arkan"], { "Talk-to": resumeAfterCell });
   api.onPlayerProcess(handlePlayerProcess);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);

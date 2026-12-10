@@ -42,7 +42,8 @@ function harness(name, page = null, options = {}) {
     },
     persistAttribute: noop,
     registerArea: area => areas.push(area),
-    onNpcInteraction: (target, actions) => { if (typeof target === 'function') (hooks.onNpcInteraction ??= []).push(target); else namedNpcs.set(target, actions); },
+    onNpcInteraction: (target, actions) => namedNpcs.set(target, actions),
+    onNpcsInteraction: (names, actions) => names.forEach(name => namedNpcs.set(name, { ...namedNpcs.get(name), ...actions })),
     onItemAction: (target, actions) => {
       if (typeof target === 'function') (hooks.onItemAction ??= []).push(target);
       else namedItemActions.set(target, actions);
@@ -872,7 +873,9 @@ test('Children interrupted final dialogue resumes through an interactive roof NP
     const talkTo = { player: p, npc: tobyn, npcId: tobyn.getContentId(p), clickType: 1, handled: false };
     talkTo.definition = core.NpcDefinition.forId(talkTo.npcId);
     talkTo.clickType = talkTo.definition.getActions().findIndex(action => /^talk-to$/i.test(action ?? '')) + 1;
-    h.hooks.onNpcInteraction.forEach(fn => { if (!talkTo.handled) fn(talkTo); });
+    // As registerNpcActions dispatches it: by name and action, handled unless the handler returns false.
+    const talkHandler = h.namedNpcs.get(talkTo.definition.getName())?.[talkTo.definition.getActions()[talkTo.clickType - 1]];
+    if (talkHandler && talkHandler(talkTo) !== false) talkTo.handled = true;
     assert.equal(talkTo.handled, checkpoint === 20, 'only a relog at 20 needs the quest to pick up the interrogation itself');
     if (!talkTo.handled) h.talk(p, tobyn.getContentId(p));
     else assert.equal(p.manager.isActive(), true);
@@ -1128,6 +1131,35 @@ test('Children tail follows the collision-valid captured route to the door and o
   h.tick(6);
   assert.ok(p.manager.getCurrent(), 'the eavesdrop plays with no door click (1637 tick 7966)');
   assert.ok(p.log.some(row => row[0] === 'sendSong' && row[1] === 774));
+});
+
+test('Children house door replays an automatic eavesdrop that was closed early', () => {
+  const h = harness('ChildrenOfTheSun', 'Children of the Sun'), p = player();
+  h.quest.setStage(p, 4);
+  h.action(p, N.ALINA, 'r2Pt3E');
+  const guard = () => h.npcs.find(npc => npc.getId() === N.GUARD_185 && !npc.removed);
+  for (let tick = 0; tick < 700 && h.quest.getStage(p) !== 8; tick++) {
+    const before = guard();
+    if (!before) break;
+    p.moveTo(new core.Location(before.getLocation().getX(), before.getLocation().getY() - 10, 0));
+    h.hooks.onPlayerProcess[0]({ player: p });
+  }
+  assert.equal(h.quest.getStage(p), 8);
+  h.tick(10);
+  assert.ok(p.manager.getCurrent(), 'the automatic eavesdrop is playing');
+  const bandits = () => h.npcs.filter(npc => !npc.removed && npc.getOwner?.() === p
+    && [N.BANDIT_16, N.BANDIT_17, N.BANDIT_18, N.BANDIT_19].includes(npc.getId())).length;
+  assert.ok(bandits() > 0, 'the eavesdrop bandits are in the house');
+  p.manager.reset();
+  h.emit('interface:closed', { player: p, interfaceId: 231 });
+  h.tick(5);
+  assert.equal(bandits(), 0, 'closing the eavesdrop early clears its actors');
+  const door = { player: p, objectId: 50048, location: { x: 3259, y: 3400 }, handled: false };
+  h.emit('door:toggle', door);
+  assert.equal(door.handled, true);
+  h.tick(12);
+  assert.ok(p.manager.getCurrent(), 'the house door plays the eavesdrop again');
+  assert.equal(h.quest.getStage(p), 8);
 });
 
 test('Children tail advances through native NPC movement without teleport recovery', t => {

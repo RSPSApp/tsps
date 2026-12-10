@@ -5456,7 +5456,8 @@
             "Mizgog has three cache forms (5005 transformed, 7746/7747); all are handled via MIZGOG_NPC_IDS.",
             "Main 0a219d100 (2026-11-03): #1938 aligns each journal stage with the Wiki transcript and verifies the captured post-quest Mizgog menu; no new post-quest gameplay change was needed.",
             "Main 3b61a15a8 (6 November 2026): #2437 Fix Pirate's Treasure dialogue and rum retrieval prompts; #2583 Show the Corsair Curse's doll and telescope lens, and walk Ithoi out of his hut. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3493 Keep Wizard Mizgog at the table during Imp Catcher. #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests)."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3493 Keep Wizard Mizgog at the table during Imp Catcher. #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests).",
+            "2026-12-10, fix/wizard-grayzag-dialogue: Wizard Grayzag's Talk-to now answers the Imp Catcher prose conditions for not started, started and completed, so his standard transcript's quest branch plays instead of the empty \"not done either event\" branch. The in-progress taunt now also continues into the 25th Anniversary lines when that event is complete, as Transcript:Wizard Grayzag says. Verified through native npc_option/dialogue_continue in server/tests/imp-catcher-dialogue.test.cjs (8 tests) and in game for stages 0, 1 and 2. All four task statuses remain done."
           ],
           "taskDetails": [
             {

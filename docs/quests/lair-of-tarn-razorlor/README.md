@@ -21,8 +21,10 @@ relog, the Salve amulet enchant and Odovacar's paid bank. The route through the 
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **fixed, automated checks only** [#7611](https://github.com/RSPSApp/tsps/issues/7611): spear searches route to the two corridor endpoints, accounting for the rotated loc's offset, and cross only that lane; repeated pillar clicks are ignored until the delayed animation finishes; crusher/log falls reset their long final pose without clearing a newer animation or movement owner. Tarn's size-changing forms preserve their centre and clear the old transformation animation, and the mutant uses melee on touching edges and magic at range (Wiki takes precedence over the previous capture interpretation).
+- **pending visual acceptance** [#7611](https://github.com/RSPSApp/tsps/issues/7611): the diary camera now establishes an elevated bedroom viewpoint before panning across the wall. Height 1000 is an inferred clearance, not a captured retail value. The exact framing, transformation appearance and pillar/fall animation playback still need a real-client pass; automated checks do not establish visual parity.
+
 - **open** Where the recordings and the Wiki disagree, the code follows the recordings and waits on a maintainer:
-  - the mutant casts magic at melee range
   - the trapdoor does 7 damage (Wiki 8)
   - the spear wall takes a tenth of current Hitpoints (Wiki 7-10)
   - the miniquest completes on taking the diary (Wiki: on reading it)

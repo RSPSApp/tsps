@@ -119,6 +119,7 @@ module.exports = function createRuins(api) {
   const spikes = new Map();
   const trapdoors = new Map();
   const spearTiles = new Map();
+  const spearLanes = new Map();
   const crusherTiles = new Map();
   const crushers = [];
   const crusherPairs = [];
@@ -159,7 +160,17 @@ module.exports = function createRuins(api) {
       const pair = { locs: partner ? [wall, partner] : [wall] };
       wall.pair = pair;
       if (partner) partner.pair = pair;
+      // Rotations 1/2 put the walkable lane on the far edge of the 2x1 loc.
+      // Its origin is in the wall, not on the corridor (cache map square 49,71).
+      const [ox, oy] = wall.face === 2 ? [1, 0] : wall.face === 1 ? [0, 1] : [0, 0];
+      pair.lane = pair.locs.map(({ tile: [x, y, z] }) => [x + ox, y + oy, z])
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const axis = wall.face % 2 ? [1, 0] : [0, 1];
+      const first = pair.lane[0], last = pair.lane.at(-1);
+      pair.ends = [[first[0] - axis[0], first[1] - axis[1], first[2]],
+        [last[0] + axis[0], last[1] + axis[1], last[2]]];
       for (const part of pair.locs) spearTiles.set(key(...part.tile), pair);
+      for (const tile of pair.lane) spearLanes.set(key(...tile), pair);
     }
   }
 
@@ -242,9 +253,9 @@ module.exports = function createRuins(api) {
    */
   function exactMove(player, movement, end) {
     player.setForceMovement(movement);
-    later(player, Math.max(1, Math.ceil(end / 30)), () => {
+    TaskManager.submit(new CountdownTask(player, Math.max(1, Math.ceil(end / 30)), () => {
       if (player.getForceMovement?.() === movement) player.setForceMovement(null);
-    });
+    }));
   }
 
   const busy = (player) => player.getMovementQueue().isMovementBlocked?.() === true || player.__lotrTrapBusy === true;
@@ -294,9 +305,7 @@ module.exports = function createRuins(api) {
     if (!isLotrJump(event.objectId) || !isJumpLoc(event.definition ?? clicked?.getDefinition?.())) return false;
     const wait = (player.__lotrJumpUntil ?? 0) - now();
     if (wait > 0 || busy(player)) {
-      // A click during the last jump's busy waits for it, as a queued op does (for a few ticks at most).
-      event.__lotrWaits = (event.__lotrWaits ?? 0) + 1;
-      if (event.__lotrWaits <= 10) later(player, Math.max(1, wait), () => jump(event));
+      // Ignore repeated clicks; replaying an old event can restart a jump after a teleport.
       return true;
     }
     const from = player.getLocation();
@@ -316,8 +325,11 @@ module.exports = function createRuins(api) {
     animation.delay = JUMP.seqDelay;
     player.performAnimation(animation);
     sound(player, JUMP.sound, JUMP.soundDelay);
-    lock(player, JUMP.busy + 1);
-    player.__lotrJumpUntil = now() + JUMP.busy + 1;
+    const sequence = CacheDefinitions.getSeq(JUMP.seq);
+    const cycles = (sequence?.frameLengths ?? []).reduce((sum, length) => sum + length, 0);
+    const duration = Math.max(JUMP.busy + 1, Math.ceil((cycles + JUMP.seqDelay) / 30));
+    lock(player, duration);
+    player.__lotrJumpUntil = now() + duration;
     if (to.getX() === LOG.pillar[0] && to.getY() === LOG.pillar[1] && to.getZ() === LOG.pillar[2]) swingLog(player);
     return true;
   }
@@ -343,7 +355,7 @@ module.exports = function createRuins(api) {
       later(player, 3, () => player.getPacketSender().sendGraphic(Graphic.atHeight(FALL_SPOT, 0, 10), off));
       later(player, 4, () => {
         fall(player, 0);
-        player.performAnimation(new Animation(LOG.fallSeq));
+        fallPose(player, LOG.fallSeq);
         player.sendMessage(MESSAGES.log);
         sound(player, LOG.fallSound);
         player.__lotrTrapBusy = false;
@@ -406,21 +418,47 @@ module.exports = function createRuins(api) {
     return `spear:${key(...pair.locs[0].tile)}`;
   }
 
+  function spearRoute(event) {
+    if (event.clickType !== 5 || !SPEARS.has(event.objectId) || !event.object) return;
+    mapTraps();
+    const at = event.object.getLocation();
+    const pair = spearTiles.get(key(at.getX(), at.getY(), at.getZ()));
+    if (!pair) return;
+    const from = event.player.getLocation();
+    const ends = pair.ends.slice().sort((a, b) =>
+      (Math.abs(a[0] - from.getX()) + Math.abs(a[1] - from.getY()))
+      - (Math.abs(b[0] - from.getX()) + Math.abs(b[1] - from.getY())));
+    const [x, y, z] = ends[0];
+    event.destination = { x, y, z };
+  }
+
+  // 836's final frame lasts 20,000 client cycles. Stop our fall pose after landing,
+  // even on leaving the ruins, but never interrupt a newer animation/death.
+  function fallPose(player, id) {
+    player.performAnimation(new Animation(id));
+    const generation = player.getAnimationGeneration();
+    TaskManager.submit(new CountdownTask(player, 2, () => {
+      if (player.getAnimationGeneration() === generation && player.getHitpoints() > 0) {
+        player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+      }
+    }));
+  }
+
   function disarmSpears(player, pair) {
     if (busy(player)) return;
     const from = player.getLocation();
-    // Through both locs to the tile past them, a tile a tick.
-    const sorted = pair.locs.slice().sort((a, b) =>
-      (Math.abs(a.tile[0] - from.getX()) + Math.abs(a.tile[1] - from.getY()))
-      - (Math.abs(b.tile[0] - from.getX()) + Math.abs(b.tile[1] - from.getY())));
-    const near = sorted[0].tile;
-    const step = [Math.sign(near[0] - from.getX()), Math.sign(near[1] - from.getY())];
-    if (Math.abs(step[0]) + Math.abs(step[1]) !== 1) return;
+    const side = pair.ends.findIndex(([x, y, z]) => from.getX() === x && from.getY() === y && from.getZ() === z);
+    if (side < 0) return;
+    const sorted = side === 0 ? pair.locs.slice().sort((a, b) => a.tile[0] - b.tile[0] || a.tile[1] - b.tile[1])
+      : pair.locs.slice().sort((a, b) => b.tile[0] - a.tile[0] || b.tile[1] - a.tile[1]);
+    const path = side === 0 ? [...pair.lane, pair.ends[1]] : [...pair.lane].reverse().concat([pair.ends[0]]);
+    // Refuse corrupt placements instead of stranding a player in solid terrain.
+    if (path.some((tile) => api.core.RegionManager.blocked(new Location(...tile), player.getPrivateArea()))) return;
     player.sendMessage(MESSAGES.tryDisarm);
     player.performAnimation(new Animation(SPEAR.seq));
     sound(player, SPEAR.sound);
     setFor(player, wallId(pair), 3 + SPEAR.resetTicks);
-    const steps = sorted.length + 1;
+    const steps = path.length;
     lock(player, 2 + steps);
     later(player, 2, () => {
       player.sendMessage(MESSAGES.spearDisarmed);
@@ -428,9 +466,14 @@ module.exports = function createRuins(api) {
     });
     for (let i = 1; i <= steps; i++) {
       later(player, 1 + i, () => {
+        const expected = i === 1 ? pair.ends[side] : path[i - 2];
         const at = player.getLocation();
+        if (at.getX() !== expected[0] || at.getY() !== expected[1] || at.getZ() !== expected[2]) {
+          player.__lotrTrapBusy = false;
+          return;
+        }
         player.__lotrDisarming = true;
-        player.moveTo(new Location(at.getX() + step[0], at.getY() + step[1], at.getZ()));
+        player.moveTo(new Location(...path[i - 1]));
         player.__lotrDisarming = false;
         const part = sorted[i - 1];
         if (part) later(player, 1, () => show(player, part.id + 1, part));
@@ -509,7 +552,7 @@ module.exports = function createRuins(api) {
     later(player, 2, () => player.getPacketSender().sendGraphic(Graphic.atHeight(FALL_SPOT, 0, 10), landing));
     later(player, 3, () => {
       fall(player, Math.max(0, landing.getZ() - 1));
-      player.performAnimation(new Animation(CRUSH.fallSeq));
+      fallPose(player, CRUSH.fallSeq);
       player.forceChat("Ouch!");
       player.__lotrTrapBusy = false;
     });
@@ -553,7 +596,7 @@ module.exports = function createRuins(api) {
     if (player.__lotrTrapBusy) return;
     const spike = spikes.get(key(x, y, z));
     if (spike) return stepOnSpike(player, spike);
-    const pair = spearTiles.get(key(x, y, z));
+    const pair = spearLanes.get(key(x, y, z));
     if (pair && previous) return stepIntoSpears(player, pair, previous);
     const trapdoor = trapdoors.get(key(x, y, z));
     if (trapdoor) return later(player, 1, () => {
@@ -702,6 +745,7 @@ module.exports = function createRuins(api) {
 
   function attach() {
     api.onObjectRoute(jumpRoute);
+    api.onObjectRoute(spearRoute);
     api.onObjectInteraction((event) => {
       if (event.handled) return;
       if (jump(event) || passage(event) || search(event)) event.handled = true;

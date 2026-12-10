@@ -164,6 +164,8 @@ test("the page has one Bots section: the Bots panel on the BotScripts API", () =
   assert.doesNotMatch(page, /panel-bots"|Bots \(legacy\)/, "the old PlayerBots section is gone");
   assert.match(page, /LocalBotsPanel\.mount\(document\.getElementById\("panel-bot-scripts"\)/);
   assert.match(page, /\/panel\/Bots\.WorldAdmin\.js/);
+  // The page's inline scripts compile (a renamed key like bot-scripts must stay quoted).
+  for (const [, code] of page.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new (require("node:vm").Script)(code));
   const panel = fs.readFileSync(path.join(worldAdmin, "panel/Bots.WorldAdmin.js"), "utf8");
   assert.match(panel, /\/api\/bot-scripts\/overview/);
 });

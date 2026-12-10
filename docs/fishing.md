@@ -190,7 +190,8 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   holds its tile for its own spot id, else the best-recorded site on that tile, since our spawn
   ids don't always match live's and several spot kinds share tiles.
 - **The jump:** a teleport (`telejump` in the captures, never a walk) to a random tile of the site
-  that is neither its own nor held by any fishing spot. At Lumbridge Swamp, 5 spots share 8
+  that is neither its own nor held by any fishing spot, except the recorded Land's End
+  cross-type sharing below. At Lumbridge Swamp, 5 spots share 8
   tiles, and in 268 of 268 jumps no spot landed on a held tile or its own (recordings 1434, 3173,
   local 1001517, 1001439, 1001502 and others). The spot moves by `NPC.telejump`, so it snaps
   there in view. Sound 2601 (range 5) plays at the tile left. Live sends that sound twice on the
@@ -200,6 +201,11 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   destination is chosen, independently of the slower discovery scan that enrolls movement timers.
   Late public registrations reserve their tiles immediately; private-area copies do not reserve
   public tiles, and a tracked spot that becomes private or unregisters stops relocating here.
+- **Land's End:** public recording 1434 has five concurrent actors (three 7459, one 7460,
+  one 7461). At cycles 22849, 23131 and 23457, Cage/Harpoon 7460 jumps onto tiles still held
+  by a different one of these types. These three sites therefore allow that cross-type sharing;
+  own tiles and same-type occupants remain excluded. Other sites retain their existing occupancy
+  rule. No spawn count, destination coordinate or timer changes are needed.
 - **The fisher:** a session on a spot that moves ends with no message, no animation reset and no
   facing change (about 25 captured cases, e.g. local 1001517 ticks 9180-15037). Endless Harvest
   follows the spot as before. The minnow platform's own rotation isn't captured, so its sessions
@@ -207,7 +213,7 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
 - **Not captured:** a spot on no captured site doesn't move. It keeps the old 1-in-91 chance per
   catch of ending the session instead. In our spawns, 229 of the 520 spots (61 spot ids, 74 sites)
   move. Some of our spawn tiles hold more spots than live shows at once, and a few sites are full
-  with our spawns (0_23_53, 0_24_43, 0_18_43, 0_29_53, 0_32_49, 0_38_42, 0_49_37), so those spots
+  with our spawns (0_24_43, 0_18_43, 0_29_53, 0_32_49, 0_38_42, 0_49_37), so those spots
   stay put until the spawns are corrected.
 - **Camdozaal:** its spots move too. The Wiki doesn't list them among the spots that never move,
   and recording 1444 shows one moving 7 times, 350-499 ticks apart. Our spawn at (2922, 5788) is

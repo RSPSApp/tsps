@@ -911328,7 +911328,7 @@
                       "text": "But...what?",
                       "steps": [
                         {
-                          "player": "But... what?"
+                          "player": "But...what?"
                         },
                         {
                           "type": "line",
@@ -911415,7 +911415,7 @@
                               "text": "But...what?",
                               "steps": [
                                 {
-                                  "player": "But... what?"
+                                  "player": "But...what?"
                                 },
                                 {
                                   "type": "line",
@@ -915336,41 +915336,65 @@
                   "player": "Oh yes, right, thanks!"
                 },
                 {
-                  "type": "jump",
-                  "reference": "other",
-                  "id": "X_BBHW"
-                }
-              ]
-            },
-            {
-              "text": "How do I make the tea again?",
-              "steps": [
-                {
-                  "player": "How do I make the tea again?"
-                },
-                {
-                  "type": "line",
-                  "speaker": "Sanfew",
-                  "text": "Ok, you need to heat some water up in a bowl, then pour it into an empty teacup. Add 1 harralander, 2 guam and 1 marrentill...it'll warm that poor fellow up a treat!",
-                  "speaker_ids": [
-                    5044
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "What did you need me to do again?",
+                      "steps": [
+                        {
+                          "player": "What did you need me to do again?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Sanfew",
+                          "text": "Make a herbal tea for the gnome and persuade him to take me to the ogre area, down to the south!",
+                          "speaker_ids": [
+                            5044
+                          ]
+                        },
+                        {
+                          "player": "Oh yes, right, thanks!"
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "other",
+                          "id": "SCzXLE"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "How do I make the tea again?",
+                      "steps": [
+                        {
+                          "player": "How do I make the tea again?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Sanfew",
+                          "text": "Ok, you need to heat some water up in a bowl, then pour it into an empty teacup. Add 1 harralander, 2 guam and 1 marrentill...it'll warm that poor fellow up a treat!",
+                          "speaker_ids": [
+                            5044
+                          ]
+                        },
+                        {
+                          "player": "Oh yes, right, thanks!"
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "other",
+                          "id": "F_0reY"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Ok, thanks.",
+                      "steps": [
+                        {
+                          "player": "Okay, thanks."
+                        }
+                      ]
+                    }
                   ]
-                },
-                {
-                  "player": "Oh yes, right, thanks!"
-                },
-                {
-                  "type": "jump",
-                  "reference": "other",
-                  "id": "uk3TjN"
-                }
-              ]
-            },
-            {
-              "text": "Ok, thanks.",
-              "steps": [
-                {
-                  "player": "Okay, thanks."
                 }
               ]
             }
@@ -916158,14 +916182,6 @@
                   "type": "choice",
                   "options": [
                     {
-                      "text": "No way...I've had enough of this wild goose chase.",
-                      "steps": [
-                        {
-                          "player": "No way...I've had enough of this wild goose chase."
-                        }
-                      ]
-                    },
-                    {
                       "text": "Yes, Ok, I'll do it!",
                       "steps": [
                         {
@@ -916178,6 +916194,14 @@
                           "speaker_ids": [
                             3200
                           ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "No way...I've had enough of this wild goose chase.",
+                      "steps": [
+                        {
+                          "player": "No way...I've had enough of this wild goose chase."
                         }
                       ]
                     }
@@ -923460,7 +923484,7 @@
               ]
             },
             {
-              "text": "How do I get into the Kharazi jungle?",
+              "text": "How do I get into the Kharazi Jungle?",
               "steps": [
                 {
                   "player": "How do I get into the Kharazi Jungle?"

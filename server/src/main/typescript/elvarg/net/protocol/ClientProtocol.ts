@@ -1163,6 +1163,10 @@ export const CHAT_HIGHLIGHTS: Record<string, { opaque: string; transparent: stri
   pur: { opaque: "6800bf", transparent: "a53fff" },
   // Thralls' lines: ef0083 opaque (227/1000586.txt), ff289d with chatbox_transparency 1 (232/03153.txt, 227/01756.txt).
   pnk: { opaque: "ef0083", transparent: "ff289d" },
+  // Live's thrall lines since revision 243 arrive as @mes_hl_mag@ (24 samples across two recordings), the official
+  // client colouring the tag itself. UNVERIFIED: its own hex values are not in any capture, so the old thrall pink
+  // carries over for both backgrounds.
+  mag: { opaque: "ef0083", transparent: "ff289d" },
   // The quest links of the start and completion messages ("You've started a new quest: <col=..>Name</col>"): 0ab0ff on a
   // transparent chatbox, 081190 on an opaque one. The transcripts print the packet: rsprox_transcripts/227/01718.txt:192
   // `[varbit] id=chatbox_transparency (4608), old=0, new=1` at login, and that recording's Cook's Assistant links are 0ab0ff

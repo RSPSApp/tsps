@@ -55,3 +55,49 @@ application with controlled entity fixtures. Fresh TypeScript build and all 46
 thrall/hit-queue/magic/Combat Achievement checks pass. No complete-suite or live
 installation claim is made here. Thrall range, flight, attack startup and other
 unmeasured behavior are outside this bounded correction.
+
+## Live parity (10 December 2026)
+
+A revision 243 recording of the Yama arena, resurrecting and dismissing all nine thralls with the caster running
+around and teleporting away, changed several of the rules this page describes. The Wiki page above stays the source
+for damage, duration and cooldown; the numbers below are counted in that recording, and they supersede the range,
+flight, attack-startup and duration statements above.
+
+- **A thrall does not follow its owner.** It moves only to reach its target: 1 tile per tick while out of attack
+  range, standing still (and still attacking) while in range, even from a tile inside a large target's footprint.
+  The pet follow and its catch-up teleport are gone, so a thrall left behind by a teleport stays behind - the same
+  rule as the Wiki's "thralls cannot pass between rooms" - and it faces its target at any distance while engaged.
+- **The owner stops, the thrall stops.** It fights the last NPC its owner personally landed a hit on, and only while
+  that hit is at most 15 ticks old: three measured stops put its facing updates at owner-last-hit+15 and its last
+  four-tick attack at +12/+13, with the boss hitting the owner throughout, so the clock is the owner's own hits, not
+  general combat. A zero-damage splash arms it, the thrall's own (owner-credited) hit does not, a click on a far
+  target does nothing until a hit lands, and a fresh hit re-engages it at once rather than on a cadence slot. A
+  summon starts stood down, so a monster the owner had already stopped attacking does not pull it in.
+- **Attack animations** are one per kind for every tier: ghost 11101, skeleton 13672, zombie 13681. The ghost and the
+  skeleton launch a travel projectile (1907 magic, 1906 ranged) and the hitsplat lands with it (+1/+2 for magic,
+  +2/+3 for ranged, 10 client cycles per tile out); a melee swing's lands the next tick. A shot still in the air is
+  dropped at impact when its target has died or turned untargetable, or its owner has died or logged out - the checks
+  `HitQueue` makes for a hit it lands itself, which one queued before impact would otherwise skip.
+- **The summon** raises the thrall on a free tile beside the caster (any of the eight, never the caster's own, and
+  not one another body stands on), with the per-kind rise animation and impact graphic on the add and the caster's
+  own spell sound for its tier; the first attack is due four ticks later.
+- **Duration** is one tick per current Magic level counted from three ticks after the cast - removal at cast+102 and
+  the grave line at cast+103 at Magic 99. This is a recorded difference from the Wiki, whose thrall page says
+  `<math>0.6 * CurrentMagicLevel</math>` seconds (i.e. 1 tick per level) about a thrall that is up, and whose greater
+  ghostly thrall page repeats "CurrentMagicLevel ticks"; neither mentions a rise. The recordings are explicit and
+  public: 227/1000456 removes its thrall at cast + 99 + 3 (t437 to t539, Magic 99) and 227/1000586 at cast + 104 + 3
+  (t845 to t952) and cast + 106 + 3 (t1782 to t1891). The Master Combat Achievement reward doubles the level's ticks,
+  not those three.
+- **Spellbook state**: the buff bar (`BuffTimers`) sends both varbits and owns them, so nothing here sends them
+  directly. `arceuus_resurrection_cooldown` (12290) goes up with the cast and down at cast+17, from the spell's own
+  ten-second cooldown (`arceuus:thrall-until`), as 227/1000456 (t437 to t454) and 227/1000586 (t845 to t862) show.
+  `arceuus_resurrection_active` (12413) goes up with the resurrect message and down with every grave line, expiry and
+  replacement alike, off an `arceuus:thrall-risen` attribute the thrall sets at +5 and clears with each grave line.
+  `resurrect_end` (5054) plays with those grave lines.
+- The grave and resurrect lines carry the client's `@mes_hl_mag@` highlight, and a thrall raised inside an instance
+  joins the caster's private area, as every instance-spawned NPC does.
+
+Left out on purpose: `arceuus_resurrection_used` (its value moves 6, 7, 8 and back down on a recast, and no capture
+settles what it means); the exact `@mes_hl_mag@` colours (no capture carries them, so the earlier thrall pink
+stands); the extra tile of range the Wiki gives against 2x2 and larger targets from their north or east side (a flat
+6 reproduces every sample); and the add's own tick, which this engine's queue lands a tick or two after the cast.

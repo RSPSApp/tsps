@@ -172,7 +172,7 @@ test('completed One Small Favour releases Fred to Sheep Shearer while its own ch
   }, 'completed OSF must not keep Fred');
   assert.equal(variants.find(hook => hook.quest === 'OneSmallFavour').fn({ player: p, npcId: N.FRED_THE_FARMER }), null);
 
-  p.attrs.set('quest.one_small_favour.stage', 5);
+  p.attrs.set('quest.one_small_favour.stage', 45); // live varp 416: Johanhus sent the player to Fred
   p.attrs.set('quest.sheep_shearer.stage', 0);
   assert.deepEqual(variantFor(p, N.FRED_THE_FARMER), {
     quest: 'OneSmallFavour',
@@ -191,18 +191,18 @@ test('One Small Favour only claims Aggie at its ask/return steps, leaving Prince
   };
   const p = player();
   p.attrs.set('quest.prince_ali_rescue.stage', 20);
-  p.attrs.set('quest.one_small_favour.stage', 4);
+  p.attrs.set('quest.one_small_favour.stage', 25); // live varp 416: Aggie asked, Jimmy not yet found
   assert.deepEqual(variantFor(p, N.AGGIE), {
     quest: 'PrinceAliRescue',
     answer: { page: 'Prince Ali Rescue', variant: 'preparations-for-rescue-talking-to-aggie' },
   }, 'OSF between its Aggie steps must not swallow the active paste dialogue');
 
-  p.attrs.set('quest.one_small_favour.stage', 3);
+  p.attrs.set('quest.one_small_favour.stage', 20); // Brian sent the player to Aggie
   assert.deepEqual(variantFor(p, N.AGGIE), {
     quest: 'OneSmallFavour',
     answer: 'the-various-favours-are-asked-asking-aggie-to-be-a-character-witness',
   }, 'OSF ask-Aggie step still owns her');
-  p.attrs.set('quest.one_small_favour.stage', 39);
+  p.attrs.set('quest.one_small_favour.stage', 260); // Jimmy released
   assert.deepEqual(variantFor(p, N.AGGIE), {
     quest: 'OneSmallFavour',
     answer: 'heading-back-to-complete-the-favours-aggie',

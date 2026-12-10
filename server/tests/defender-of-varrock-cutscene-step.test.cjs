@@ -291,3 +291,72 @@ test('in the copy the first gate takes three bottles of mist, opens for its owne
   f.tick(1);
   assert.deepEqual(leaves(), [], 'and it shuts two ticks later');
 });
+
+
+// Remaining gameplay regressions after the captured-scene rewrite.
+let nextPlayer = 9100;
+function character(t, stage, at = [3282, 3501, 0]) {
+  const channel = { kind:'test', remoteAddress:'127.0.0.1', isOpen:()=>true, send:()=>true, close(){}, onData(){}, onError(){}, onClose(){} };
+  const p = new Player(new PlayerSession(channel)); p.setIndex(nextPlayer++); p.setUsername('dov' + nextPlayer);
+  p.setRegistered(true); p.setLocation(new core.Location(...at)); p.needsPlacement=false;
+  p.setAttribute('defender-of-varrock:schema',4);
+  require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q=>q.key==='defender_of_varrock').setStage(p,stage);
+  t.after(()=>{ PM.emitPlayerLogout({player:p}); p.setRegistered(false); core.TaskManager.cancelTasks(p); });
+  return p;
+}
+function clock(t) {
+  const tasks=[];let cycle=0;
+  t.mock.method(core.World,'getProcessCycle',()=>cycle);
+  t.mock.method(core.TaskManager,'submit',task=>{task.setRunning(true);tasks.push(task);});
+  return (n=1)=>{while(n--){cycle++;for(const task of [...tasks])if(task.isRunning())task.tick();}};
+}
+function operate(p,id,x,y,clickType=1){
+  const object=new core.GameObject(id,new core.Location(x,y,0),10,0,null);
+  const event={player:p,object,objectId:id,definition:core.ObjectDefinition.forPlayer(id,p),clickType,
+    location:{x,y,z:0},sourceLocation:{x:p.getLocation().getX(),y:p.getLocation().getY(),z:0},handled:false};
+  PM.emitObjectInteraction(event); return event;
+}
+function spawn(t,id,x,y,z=0){const api=PM.createApi('Defender gameplay tests');const npc=api.spawnNpc({id,x,y,z,wanderRadius:0});assert.ok(npc);t.after(()=>api.removeNpc(npc));return npc;}
+
+
+test('#7614 Elias refuses an occupied follower slot without disappearing or overwriting the pet',t=>{
+  clock(t);const p=character(t,2),messages=[];t.mock.method(p,'sendMessage',m=>messages.push(m));
+  const pet=(4000<<16)|123;p.getPacketSender().sendConfig(447,pet);
+  PM.emitCustomEvent('npc-dialogue:action',{player:p,stepId:'SH3bFy',handled:false});
+  assert.equal(p.getAttribute('defender-of-varrock:elias-following'),undefined);
+  assert.equal(p.getPacketSender().getVarp(447),pet);
+  assert.equal(p.getPacketSender().getVarbit(9658),0,'Elias stays at the inn');
+  assert.match(messages.join(' '),/pick up your pet/);
+ });
+
+test('#7614 golem type change resets the rubble pose before any attack lands',t=>{
+  const p=character(t,34,[3023,5786,0]);core.RegionManager.init();
+  const npc=spawn(t,10690,3024,5785);const e={player:p,npc,npcId:10690,clickType:1,option:'Awaken',handled:false};
+  PM.emitNpcInteraction(e);assert.equal(e.handled,true);assert.equal(npc.getAnimation().getId(),8944);
+  const {AreaManager}=require('../dist/game/model/areas/AreaManager');const area=AreaManager.get(p.getLocation());
+  for(let i=0;i<4;i++)area.process(p);
+  assert.equal(npc.getId(),10689);assert.equal(npc.getAnimation().getId(),65535);assert.equal(npc.getCombat().getTarget(),p);
+ });
+
+test('#7614 invasion zombies and Arrav are hostile to guards, never to each other or ordinary town variants',()=>{
+  const enemies=require('../plugins/npcs/NpcRivalries.plugin')._test.enemies;
+  for(let zombie=12730;zombie<=12739;zombie++){
+    assert.ok(enemies.get(zombie)?.has(12713),'guard opponent');assert.equal(enemies.get(zombie)?.has(12613)??false,false,'Arrav is on the army side');
+  }
+  assert.ok(enemies.get(12713)?.has(12613),'guards fight Arrav');
+  assert.ok(enemies.get(12613)?.has(12713),'Arrav fights guards');
+  assert.equal(enemies.get(12720)?.has(12713)??false,false,'base zombies do not join the invasion rivalry');
+ });
+
+
+test('#7614 a pet taking the follower slot retires Elias without clearing the pet', t => {
+  const tick = clock(t), p = character(t, 2);
+  PM.emitCustomEvent('npc-dialogue:action', {player:p, stepId:'SH3bFy', handled:false});
+  assert.equal(p.getAttribute('defender-of-varrock:elias-following'), 1);
+  const pet = (4000 << 16) | 123;
+  p.getPacketSender().sendConfig(447, pet);
+  tick();
+  assert.equal(p.getAttribute('defender-of-varrock:elias-following'), 0);
+  assert.equal(p.getPacketSender().getVarp(447), pet);
+  assert.equal(p.getPacketSender().getVarbit(9658), 0);
+});

@@ -616,7 +616,7 @@ test('postquest entry needs a fragment, owns both realms and cleans actors and U
     assert.equal(f.player.getPrivateArea(), null, 'leaving detaches the player from the destroyed private area');
     assert.equal(f.player.getAttribute(Common.INSIDE_ATTRIBUTE), false);
     assert.equal(f.player.getLocation().getX(), 2656);
-    assert.equal(f.player.getLocation().getY(), 6386);
+    assert.equal(f.player.getLocation().getY(), 6393);
 });
 test('Desert Treasure II disturbs into the ordinary fight without the orb, and its kill hands the death tile to the quest', () => {
     const f = fixture();
@@ -1680,7 +1680,96 @@ test('leaving during the intro cancels flyback and the delayed boss spawn', t =>
     session.end();f.player.moveTo(Common.location(Common.data.site.outside));
     for(const task of tasks)task.execute();
     assert.equal(session.fight,null);
-    assert.equal(f.player.getLocation().getY(),6386);
+    assert.equal(f.player.getLocation().getY(),6393);
+});
+
+function doorwayFixture(t, complete = true) {
+    const tasks = [], songs = [], opened = [];
+    t.mock.method(core.TaskManager, 'submit', task => tasks.push(task));
+    const player = new Player(null);
+    player.setUsername('whisperer-doorway');
+    player.isRegistered = () => true;
+    const sender = new Proxy({}, { get: (_, key) => key === 'sendSong' ? id => songs.push(id) : key === 'sendSubInterface' ? (uid, id) => opened.push([uid, id]) : () => sender });
+    player.getPacketSender = () => sender;
+    player.sendMessage = () => { };
+    player.moveTo(new core.Location(2656, 6385, 0));
+    const spawned = [];
+    Common.init({ core, emitCustomEvent(name, event) { if (name === 'quest:is-complete') event.complete = complete; }, removeNpc() { },
+        spawnNpc({ id, x, y }) { const npc = core.NPC.create(id, new core.Location(x, y, 0)); npc.isRegistered = () => true; npc.performAnimation = () => { }; spawned.push(npc); return npc; } });
+    const step = (x, y) => {
+        const previous = player.getLocation().clone(), location = new core.Location(x, y, 0);
+        player.moveTo(location);
+        Site.doorway({ player, previous, location });
+    };
+    const run = () => { while (tasks.length) tasks.shift().execute(); };
+    return { player, tasks, songs, opened, spawned, step, run };
+}
+test('rsprox 20261209T204010: the doorway step fades a completed player into a cathedral of their own', t => {
+    const d = doorwayFixture(t);
+    d.step(2656, 6384);
+    assert.equal(d.player.getLocation().getY(), 6385, 'the doorway tile is never stood on');
+    assert.equal(Site.sessionOf(d.player), undefined, 'nothing moves before the fade');
+    assert.equal(d.tasks.length, 4, 'minimap, move, fade in, close');
+    d.step(2656, 6384);
+    assert.equal(d.tasks.length, 4, 'a second step during the fade starts no second entry');
+    d.run();
+    const session = Site.sessionOf(d.player);
+    assert.ok(session);
+    assert.equal(d.player.getPrivateArea(), session.area);
+    assert.equal(d.player.getAttribute(Common.INSIDE_ATTRIBUTE), true);
+    assert.deepEqual([d.player.getLocation().getX(), d.player.getLocation().getY()], [2656, 6382]);
+    assert.equal(session.figure, d.spawned[0], 'the Odd Figure asleep in it');
+    assert.equal(session.figure.getNpcTransformationId(), Common.data.npcs.figure);
+    assert.deepEqual([session.figure.getLocation().getX(), session.figure.getLocation().getY()], [2655, 6368]);
+    assert.deepEqual(d.songs, [147]);
+    assert.ok(d.opened.some(([uid, id]) => uid === Common.data.sanity.helper && id === Common.data.sanity.interface), 'sanity overlay as the fade closes');
+    session.end();
+});
+test('rsprox 20261209T204010: the exit tentacle Leave fades out to 2656,6393; other steps and quest players are untouched', t => {
+    const d = doorwayFixture(t);
+    d.step(2656, 6384); d.run();
+    const session = Site.sessionOf(d.player);
+    assert.equal(Site.leaveByTentacle({ player: d.player }), true);
+    assert.equal(Site.sessionOf(d.player), session, 'still inside behind the fade');
+    d.run();
+    assert.equal(session.ended, true);
+    assert.equal(d.player.getPrivateArea(), null);
+    assert.deepEqual([d.player.getLocation().getX(), d.player.getLocation().getY()], [2656, 6393]);
+    d.player.moveTo(new core.Location(2651, 6385, 0));
+    d.step(2651, 6384);
+    d.player.moveTo(new core.Location(2656, 6384, 0));
+    d.step(2656, 6383);
+    assert.equal(d.tasks.length, 0, 'outside the doorway, or already past it');
+    const quest = doorwayFixture(t, false);
+    quest.step(2656, 6384);
+    assert.equal(quest.tasks.length, 0);
+    assert.equal(quest.player.getLocation().getY(), 6384, 'the quest walks into the open cathedral');
+});
+
+test('entry fade blocks movement and skips the move if the player teleports away before tick +2', t => {
+    const d = doorwayFixture(t);
+    d.step(2656, 6384);
+    assert.equal(d.player.getMovementQueue().isMovementBlocked(), true, 'held during the fade');
+    d.player.moveTo(new core.Location(3222, 3218, 0));
+    d.run();
+    assert.equal(Site.sessionOf(d.player), undefined, 'no cathedral session after teleporting away');
+    assert.deepEqual([d.player.getLocation().getX(), d.player.getLocation().getY()], [3222, 3218]);
+    assert.equal(d.player.getMovementQueue().isMovementBlocked(), false, 'movement released when fade ends');
+});
+
+test('rsprox 20261210T060035: magic impact plays spotanim 2446 and drains damage on the same tick after HitQueue.process', t => {
+    const f = fixture(), graphics = [];
+    t.mock.method(f.player, 'performGraphic', g => graphics.push(g.getId()));
+    t.mock.method(core.CombatFactory, 'applyStyleDamage', hit => {
+        for (const part of hit.getHits()) part.setDamage(20);
+        hit.updateTotalDamage();
+    });
+    const cycle = core.World.getProcessCycle();
+    f.player.getCombat().getHitQueue().process(cycle);
+    const before = f.player.getHitpoints();
+    f.fight.impact('magic');
+    assert.ok(graphics.includes(2446), 'whisperer_magic_impact played on magic hit');
+    assert.equal(f.player.getHitpoints(), before - 20, 'splat lands on the impact tick rather than the next');
 });
 
 test('melee recovery retains launched volley impacts and removes future shots; exit cancels all', t => {

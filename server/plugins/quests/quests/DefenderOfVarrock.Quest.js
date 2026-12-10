@@ -687,6 +687,10 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   }
 
   function setFollowing(player, value) {
+    if (value && !ownsFollowerSlot(player)) {
+      player.sendMessage("Please pick up your pet before asking Elias to follow you.");
+      return false;
+    }
     player.setAttribute(FOLLOWING_ATTRIBUTE, value ? 1 : 0);
     syncElias(player);
   }
@@ -723,6 +727,12 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
    * and runs to keep up, as the recording's does (its steps are run steps whenever the player's are).
    */
   function placeFollower(player) {
+    if (!ownsFollowerSlot(player)) {
+      player.setAttribute(FOLLOWING_ATTRIBUTE, 0);
+      removeFollower(player);
+      player.getPacketSender().sendVarbit(VARBIT_ELIAS_VIS, eliasVis(player));
+      return;
+    }
     let npc = followerByPlayer.get(player);
     const at = player.getLocation();
     // One left behind by a ladder, a teleport or the base's copy is replaced, not dragged across.
@@ -760,6 +770,10 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   function watchFollower(player, npc) {
     later(player, 1, () => {
       if (followerByPlayer.get(player) !== npc || !npc.isRegistered()) return;
+      if (!ownsFollowerSlot(player)) {
+        setFollowing(player, false);
+        return;
+      }
       if (eliasVis(player) !== VIS_FOLLOWING) {
         removeFollower(player);
         return;

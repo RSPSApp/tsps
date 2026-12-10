@@ -896,7 +896,7 @@ function openPottery(player, firing = false) {
 test('pottery offers the captured ordered quantity menu even at level 1', t => {
   membersWorld(t, true);
   const { player, getMenu } = playerWith([[ItemIds.SOFT_CLAY, 3]], { level: 1 });
-  player.questStage = 34;
+  player.questStage = 235;
   openPottery(player);
   assert.equal(getMenu().getTitle(), 'How many do you wish to make?');
   assert.equal(getMenu().getOptions().mode, 0);
@@ -1003,7 +1003,7 @@ test('pottery shaping enforces levels and the quest pot-lid unlock; firing needs
   openPottery(player);
   craft(player, getMenu(), ItemIds.UNFIRED_POT_LID, 1, 3);
   assert.equal(player.amounts.get(ItemIds.SOFT_CLAY), 3);
-  player.questStage = 34;
+  player.questStage = 235;
   openPottery(player);
   const lid = craft(player, getMenu(), ItemIds.UNFIRED_POT_LID, 1, 3);
   assert.deepEqual(xpOn(lid, 2), [20]);
@@ -1095,7 +1095,7 @@ test('the oven leaves pot lids out until One Small Favour teaches them, as the w
   const { player, getMenu } = playerWith([[ItemIds.UNFIRED_POT, 1]]);
   openPottery(player, true);
   assert.deepEqual(getMenu().getOptions().labels, ['Pot', 'Pie dish', 'Bowl', 'Plant pot', 'Cup']);
-  player.questStage = 34;
+  player.questStage = 235;
   openPottery(player, true);
   assert.equal(getMenu().getItems().at(-1), ItemIds.UNFIRED_POT_LID);
 });

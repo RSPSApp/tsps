@@ -140,26 +140,36 @@ const FIRE_LOC_GAMEVALS = [
   "grandfireplace_oldbrick", "mistmyst_fireplace_lit",
   "fireplacecookingpot",
 ];
+// Wiki (Sulphur vent: https://oldschool.runescape.wiki/w/Sulphur_vent): "Sulphur vents in Mor Ul
+// Rek and the Tzhaar Fight Cave can be used as permanent fires for Cooking", so they cook as a
+// fire and take no range food. They have no Cook option: food is used on them directly. 11851
+// (tzhaar_sulphar_vent) is the one placed in both places; the Wiki's second id, 23725
+// (sos_death_sulphar_vent), is the same cache object but has no map placements here, and is
+// accepted too. Mount Karuulm's "Sulphur Vent" (34335 brimstone_lava_crater) only powers bottled
+// dragonbreath and is not a cooker.
+const SULPHUR_VENT_GAMEVALS = ["tzhaar_sulphar_vent", "sos_death_sulphar_vent"];
 let fireLocIds = null;
 const NO_FIRE_LOCS = new Set();
 
 /**
- * FIRE_LOC_GAMEVALS as loc ids, resolved on first use (an unknown gameval throws). Before Cooking's
- * register (Cooking switched off, or this module loaded on its own, as LightSources' isCooker does)
- * there are none, and nothing is cached.
+ * FIRE_LOC_GAMEVALS and SULPHUR_VENT_GAMEVALS as loc ids, resolved on first use (an unknown
+ * gameval throws). Before Cooking's register (Cooking switched off, or this module loaded on its
+ * own, as LightSources' isCooker does) there are none, and nothing is cached.
  */
 function fireLocIdSet() {
   if (!Common.core) return NO_FIRE_LOCS;
-  if (!fireLocIds) fireLocIds = new Set(FIRE_LOC_GAMEVALS.map((name) => Common.gameval("loc", name)));
+  if (!fireLocIds) {
+    fireLocIds = new Set([...FIRE_LOC_GAMEVALS, ...SULPHUR_VENT_GAMEVALS].map((name) => Common.gameval("loc", name)));
+  }
   return fireLocIds;
 }
 
-/** Whether this loc id is a lit fireplace or the farmhouse pot. */
+/** Whether this loc id is a lit fireplace, the farmhouse pot or a Mor Ul Rek sulphur vent. */
 function isFireLoc(objectId) {
   return fireLocIdSet().has(objectId);
 }
 
-/** Whether this loc cooks as a fire: a fire by name, a lit fireplace or the farmhouse pot. */
+/** Whether this loc cooks as a fire: a fire by name, a lit fireplace, the farmhouse pot or a sulphur vent. */
 function isFire(definition) {
   if (!definition) return false;
   return FIRE_OBJECT_NAMES.has(definition.getName()) || isFireLoc(definition.id);
@@ -906,6 +916,6 @@ module.exports = Object.assign(attachCookers, {
   isCookingActive, isCooker, isFire, canCookFood, COOKABLE_OBJECT_NAMES, FIRE_OBJECT_NAMES,
   _test: {
     startCooking, offerCook, cookOne, isSuccess, successChance, stopBurnLevel, successMessage, burnMessage, cookAnimationFor,
-    cookableFor, canCook, activeSessions, handleCook, handleCookClick, FIRE_LOC_GAMEVALS,
+    cookableFor, canCook, activeSessions, handleCook, handleCookClick, FIRE_LOC_GAMEVALS, SULPHUR_VENT_GAMEVALS,
   },
 });

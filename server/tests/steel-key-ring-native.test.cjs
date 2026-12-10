@@ -574,20 +574,23 @@ test("Enchanted Key respects claimed Dig dispatch and refuses corrupt persisted 
   await ekAction(f, 952); assert.deepEqual(ekSnapshot(f), before); assert.equal(f.p.getAttribute(EK_FOUND), 1);
 });
 
-test("early ring receipt survives save/load without blocking replacement after ring loss", async t => {
-  for (const full of [false, true]) {
-    const f = ekActor(t); f.p.getInventory().deleteNumber(6754, 1); add(f, 995, 1000);
-    const q = Runtime.getRegisteredQuests().find(q => q.key === "one_small_favour"); assert.ok(q); q.setStage(f.p, 42);
-    assert.equal(q.isComplete(f.p), false);
-    if (full) while (f.p.getInventory().getFreeSlots() > 0) add(f, 1511);
-    PM.emitCustomEvent("npc-dialogue:action", { player: f.p, npcId: core.NpcIdentifiers.YANNI_SALIKA,
-      pages: [{ page: "One Small Favour" }], kind: "action", stepId: "-A_EOB", handled: false });
-    assert.equal(amount(f, RING), full ? 0 : 1);
-    assert.equal(f.p.getAttribute("steel-key-ring:received") ?? false, !full);
-    if (!full) {
-      f.p.getInventory().deleteNumber(RING, 1); const loaded = actor(t); ekReload(f, loaded);
-      assert.equal(q.isComplete(loaded.p), false); assert.equal(loaded.p.getAttribute("steel-key-ring:received"), true);
-      purchase(loaded); assert.equal(amount(loaded, 6754), 1); assert.equal(amount(loaded, 995), 500);
-    }
-  }
+// OneSmallFavour.bin: Yanni's "small metallic ring" box (t8462) only shows the ring; it lands with the lamps when the
+// quest completes (t8486, varp 416 275 -> 280).
+test("the ring received at the finish survives save/load without blocking replacement after ring loss", async t => {
+  const f = ekActor(t); f.p.getInventory().deleteNumber(6754, 1); add(f, 995, 1000);
+  const q = Runtime.getRegisteredQuests().find(q => q.key === "one_small_favour"); assert.ok(q); q.setStage(f.p, 275);
+  add(f, core.ItemIdentifiers.RED_MAHOGANY_LOG);
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.p, npcId: core.NpcIdentifiers.YANNI_SALIKA,
+    pages: [{ page: "One Small Favour" }], kind: "message", stepId: "-A_EOB", handled: false });
+  assert.equal(amount(f, RING), 0, "the box only shows the ring");
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.p, npcId: core.NpcIdentifiers.YANNI_SALIKA,
+    pages: [{ page: "One Small Favour" }], kind: "action", stepId: "_KicpJ", handled: false });
+  // The scroll and rewards come at 280; the quest is complete (285, the cache's end state) once both lamps are used.
+  assert.equal(q.getStage(f.p), 280);
+  assert.equal(q.isComplete(f.p), false);
+  assert.equal(amount(f, RING), 1);
+  assert.equal(f.p.getAttribute("steel-key-ring:received"), true);
+  f.p.getInventory().deleteNumber(RING, 1); const loaded = actor(t); ekReload(f, loaded);
+  assert.equal(loaded.p.getAttribute("steel-key-ring:received"), true);
+  purchase(loaded); assert.equal(amount(loaded, 6754), 1); assert.equal(amount(loaded, 995), 500);
 });

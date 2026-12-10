@@ -101,6 +101,14 @@ highest). Every charted food stops burning by 150 on every cooker.
   tick 1197-1231) show the menu, `human_firecooking`, "You cook some chicken.", and one raw beef
   cooking at once with no Sinew choice. The other op-less pots (12969, 7483) are not captured and
   are not cookers.
+- **Sulphur vents.** The Mor Ul Rek and Tzhaar Fight Cave vents (`tzhaar_sulphar_vent` 11851)
+  "can be used as permanent fires for Cooking" (Wiki: Sulphur vent); the Wiki's second id for
+  them, `sos_death_sulphar_vent` (23725), is the same cache object and is accepted too (it has no
+  map placements in this cache). They have no Cook option, so raw food is used on them directly;
+  they cook as a fire with `human_firecooking` and take no range food (no pies, bread or
+  pizzas). No recording was found, so the Wiki is the only source. Mount Karuulm's
+  `brimstone_lava_crater` (34335, "Sulphur Vent") powers bottled dragonbreath and is not a
+  cooker.
 - **Lines** (spam channel). "You successfully cook a shark." / "an anglerfish" / "some shrimps"
   for most fish; "You cook a bass.", "You manage to cook a tuna.", "You cook the rabbit.", "You
   cook a piece of meat.", "You cook the thin snail.", "You successfully bake some bread.", and for

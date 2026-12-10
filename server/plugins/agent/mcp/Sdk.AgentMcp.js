@@ -145,7 +145,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
   );
 
   tool(
-    "set_bot_setup",
+    "setup_player",
     `Set up any online player's account where they stand, in one call: a bot, a player logged in with login, or your own player in a client. Skills, boosted levels, inventory (also noted), worn items, bank, quests, spellbook, hitpoints, prayer, run and special energy, run and auto-retaliate, skull, varps, varbits and plugin attributes; location teleports. A bot's script starts again with the new account; anyone else just has it. The default way to set up a test. ${ACCOUNT_SETUP}`,
     { player, setup: accountSetup },
     async ({ player: username, setup }) => control("setup", { username, setup }),

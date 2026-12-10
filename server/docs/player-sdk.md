@@ -291,7 +291,7 @@ behind the `bot-scripts:control` custom event:
 | `list` | every bot: script and parameters, what runs on it | `list_bots` | `::bot list` |
 | `scripts` | the scripts a bot can run, with their parameters | `list_bot_scripts` | `::sbot scripts` |
 | `deploy` | new bots on a script, with an account setup | `deploy_bots` | `::bot <script> [count] [params]` |
-| `setup` | change a bot's account where it stands (below) | `set_bot_setup` | `::bot setup` |
+| `setup` | change an online player's account where they stand (below) | `setup_player` | `::bot setup` |
 | `assign` | a bot's script from now on, with parameters | `set_bot_routine` | `::bot assign` |
 | `params` | change a running script's parameters; it starts again with them at once | `set_bot_params` | `::bot params` |
 | `run` | a takeover run: code or a script on the bot, instead of its own | `execute_code`, `run_script` | |
@@ -350,7 +350,7 @@ any script `prepare`/`enter` hooks (the PvP bots draw their profile and put thei
 **Account setup.** What a bot knows, owns and has done is one plain object
 (`plugins/bot-scripts/AccountSetup.BotScripts.js`), the same wherever it comes from: a
 script's `setup`, a deployment (`deploy_bots`' `setup`, a startup group, a Living World account
-logging in), a change to any online player where they stand (`set_bot_setup` and `login`'s
+logging in), a change to any online player where they stand (`setup_player` and `login`'s
 `setup` over the agent MCP, for a bot, a test account or your own player in a client;
 `::bot setup <bot> <json>`) and a scenario test's player.
 

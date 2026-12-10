@@ -196,7 +196,7 @@ Use your own worktree's agent MCP ([testing.md](testing.md)); never another work
 | Deploy a whole set | `bot_plan { op: "deploy", id, location?, variables? }` | `list_bot_plans` shows plans, rows and variables |
 | Stop | `stop_execution { player }` (a run), `remove_bot { player }` (log a bot out), `bot_plan { op: "stop", id }` (the plan's bots, and scripts it ran on players) | |
 | Watch | `execution_status { player }`, `list_bots { filter? }`, vision tools | status, last result, errors, log lines |
-| Alter a running bot | `set_bot_params` (merges, restarts at once), `set_bot_routine` (another script), `set_bot_setup` (levels, items, place) | `set_bot_setup` works on any online player too: the default way to set up a test account |
+| Alter a running bot | `set_bot_params` (merges, restarts at once), `set_bot_routine` (another script), `setup_player` (levels, items, place) | `setup_player` works on any online player, not only bots: the default way to set up a test account |
 | Pause / resume | `hold_bot`, `release_bot` | release also ends a takeover |
 | Create or change a plan | `bot_plan { op: "save", plan }` | rows `{ script, count, params?, location?, keep? }`, `{ script, count, near: "wilderness-players", perRegion }` or `{ script, players: [...] }`, 1-12 rows |
 | Delete a plan | `bot_plan { op: "delete", id }` | |

@@ -50,12 +50,19 @@ function startBartender(api,event){
   const phase=Progress.read(event.player).phase;
   return start(api,{...event,variant:BARTENDER_VARIANTS[phase]??BARTENDER_VARIANTS.active});
 }
+function annualOptions(variant){
+  return (SOURCE.variants[variant]?.find(step=>step.type==='choice')?.options??[]).map(option=>option.text);
+}
 function choice(api,event){
   const session=sessions.get(event.player);
   if(session?.page!==PAGE||!Object.values(BARTENDER_VARIANTS).includes(session.variant)||
     event.npc!==session.npc||event.npcId!==api.core.CacheDefinitions.getNpcId('bluemoon_bartender')||
     event.npc?.getPrivateArea?.()||event.npc?.getOwner?.())return;
   if(!valid(event.player,session)){session.cancel?.();return;}
+  // Only the annual menu's own options hand off to the ordinary transcript. An
+  // option another plugin adds to that menu (Alfred Grimhand's Barcrawl) plays
+  // its own branch: release the annual session without stopping the playback.
+  if(!annualOptions(session.variant).includes(event.option)){sessions.delete(event.player);return;}
   const menu=BARTENDER_SOURCE.variants[BARTENDER_SOURCE.default].find(step=>step.type==='choice');
   // Annual wording includes '?' on the equipment option; the ordinary source
   // omits it on its label. Play its original branch without changing either dump.

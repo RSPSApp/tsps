@@ -1,0 +1,523 @@
+{
+  "_comment": "Skilling routines for the BotScripts skilling script: a routine is a template's steps with its fields filled in. Kept with the script; the old bots plugin reads its own bot-activities.json.",
+  "templates": {
+    "chop_trees": {
+      "mode": "woodcutting",
+      "repeat": true,
+      "requires": [
+        {
+          "skill": {
+            "id": "woodcutting",
+            "min": "$level"
+          }
+        }
+      ],
+      "setup": [],
+      "produces": [
+        "logs",
+        "woodcutting"
+      ],
+      "actions": [
+        {
+          "type": "equipTool",
+          "tool": "axe"
+        },
+        {
+          "type": "interactObject",
+          "catalog": "tree",
+          "tier": "$tier",
+          "option": "Chop down",
+          "until": {
+            "inventoryFull": true
+          },
+          "stallSeconds": 120
+        },
+        {
+          "type": "choose",
+          "options": [
+            {
+              "weight": 1,
+              "actions": [
+                {
+                  "type": "dropItems",
+                  "itemIds": [
+                    "$log"
+                  ]
+                }
+              ]
+            },
+            {
+              "weight": 1,
+              "actions": [
+                {
+                  "type": "sellItems",
+                  "itemIds": [
+                    "$log"
+                  ],
+                  "orElse": {
+                    "type": "dropItems",
+                    "itemIds": [
+                      "$log"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "weight": 1,
+              "actions": [
+                {
+                  "type": "ensureItem",
+                  "item": "tinderbox"
+                },
+                {
+                  "type": "lightFire"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "mine_rocks": {
+      "mode": "mining",
+      "repeat": true,
+      "requires": [
+        {
+          "skill": {
+            "id": "mining",
+            "min": "$level"
+          }
+        }
+      ],
+      "setup": [],
+      "actions": [
+        {
+          "type": "equipTool",
+          "tool": "pickaxe"
+        },
+        {
+          "type": "interactObject",
+          "catalog": "rock",
+          "tier": "$tier",
+          "option": "Mine",
+          "until": {
+            "inventoryFull": true
+          },
+          "stallSeconds": 120
+        },
+        {
+          "type": "choose",
+          "options": [
+            {
+              "weight": 1,
+              "actions": [
+                {
+                  "type": "dropItems",
+                  "itemIds": "$resources"
+                }
+              ]
+            },
+            {
+              "weight": 1,
+              "actions": [
+                {
+                  "type": "sellItems",
+                  "itemIds": "$resources",
+                  "orElse": {
+                    "type": "dropItems",
+                    "itemIds": "$resources"
+                  }
+                }
+              ]
+            },
+            {
+              "weight": 1,
+              "actions": [
+                {
+                  "type": "smelt",
+                  "bar": "$bar"
+                },
+                {
+                  "type": "bank",
+                  "itemIds": [
+                    "$bar"
+                  ],
+                  "orElse": {
+                    "type": "sellItems",
+                    "itemIds": [
+                      "$bar"
+                    ],
+                    "orElse": {
+                      "type": "dropItems",
+                      "itemIds": [
+                        "$bar"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "weight": 1,
+              "actions": [
+                {
+                  "type": "smelt",
+                  "bar": "$bar"
+                },
+                {
+                  "type": "sellItems",
+                  "itemIds": "$smelted",
+                  "orElse": {
+                    "type": "dropItems",
+                    "itemIds": "$smelted"
+                  }
+                }
+              ]
+            },
+            {
+              "weight": 1,
+              "actions": [
+                {
+                  "type": "smelt",
+                  "bar": "$bar"
+                },
+                {
+                  "type": "dropItems",
+                  "itemIds": "$smelted"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "catch_fish": {
+      "mode": "fishing",
+      "repeat": true,
+      "requires": [
+        {
+          "skill": {
+            "id": "fishing",
+            "min": "$level"
+          }
+        }
+      ],
+      "setup": [],
+      "produces": [
+        "fish",
+        "fishing"
+      ],
+      "actions": [
+        {
+          "type": "ensureItem",
+          "item": "$tool"
+        },
+        {
+          "type": "fish",
+          "tool": "$spotTool",
+          "bait": "$bait",
+          "until": {
+            "inventoryFull": true
+          }
+        },
+        {
+          "type": "choose",
+          "options": [
+            {
+              "weight": 1,
+              "actions": [
+                {
+                  "type": "dropItems",
+                  "itemIds": "$resources"
+                }
+              ]
+            },
+            {
+              "weight": 1,
+              "actions": [
+                {
+                  "type": "sellItems",
+                  "itemIds": "$resources",
+                  "orElse": {
+                    "type": "dropItems",
+                    "itemIds": "$resources"
+                  }
+                }
+              ]
+            },
+            {
+              "weight": 1,
+              "actions": [
+                {
+                  "type": "cook"
+                },
+                {
+                  "type": "bank",
+                  "itemIds": "$dishes",
+                  "orElse": {
+                    "type": "sellItems",
+                    "itemIds": "$dishes",
+                    "orElse": {
+                      "type": "dropItems",
+                      "itemIds": "$dishes"
+                    }
+                  }
+                },
+                {
+                  "type": "dropItems",
+                  "itemIds": "$cooked"
+                }
+              ]
+            },
+            {
+              "weight": 1,
+              "actions": [
+                {
+                  "type": "cook"
+                },
+                {
+                  "type": "sellItems",
+                  "itemIds": "$cooked",
+                  "orElse": {
+                    "type": "dropItems",
+                    "itemIds": "$cooked"
+                  }
+                }
+              ]
+            },
+            {
+              "weight": 1,
+              "actions": [
+                {
+                  "type": "cook"
+                },
+                {
+                  "type": "dropItems",
+                  "itemIds": "$cooked"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "routines": [
+    {
+      "id": "normal_trees",
+      "template": "chop_trees",
+      "capacity": 300,
+      "fields": {
+        "level": 1,
+        "tier": "normal",
+        "log": "logs"
+      }
+    },
+    {
+      "id": "copper_tin_rocks",
+      "template": "mine_rocks",
+      "capacity": 160,
+      "fields": {
+        "level": 1,
+        "tier": [
+          "copper",
+          "tin"
+        ],
+        "resources": [
+          "copper_ore",
+          "tin_ore"
+        ],
+        "bar": "Bronze bar",
+        "smelted": [
+          "bronze_bar",
+          "copper_ore",
+          "tin_ore"
+        ]
+      }
+    },
+    {
+      "id": "oak_trees",
+      "template": "chop_trees",
+      "capacity": 160,
+      "fields": {
+        "level": 15,
+        "tier": "oak",
+        "log": "oak_logs"
+      }
+    },
+    {
+      "id": "willow_trees",
+      "template": "chop_trees",
+      "capacity": 160,
+      "fields": {
+        "level": 30,
+        "tier": "willow",
+        "log": "willow_logs"
+      }
+    },
+    {
+      "id": "yew_trees",
+      "template": "chop_trees",
+      "capacity": 160,
+      "fields": {
+        "level": 60,
+        "tier": "yew",
+        "log": "yew_logs"
+      }
+    },
+    {
+      "id": "iron_rocks",
+      "template": "mine_rocks",
+      "capacity": 160,
+      "fields": {
+        "level": 15,
+        "tier": "iron",
+        "resources": [
+          "iron_ore"
+        ],
+        "bar": "Iron bar",
+        "smelted": [
+          "iron_bar",
+          "iron_ore"
+        ]
+      }
+    },
+    {
+      "id": "coal_rocks",
+      "template": "mine_rocks",
+      "capacity": 160,
+      "fields": {
+        "level": 30,
+        "tier": "coal",
+        "resources": [
+          "coal"
+        ],
+        "bar": "Steel bar",
+        "smelted": [
+          "steel_bar",
+          "coal"
+        ]
+      }
+    },
+    {
+      "id": "mithril_rocks",
+      "template": "mine_rocks",
+      "capacity": 160,
+      "fields": {
+        "level": 50,
+        "tier": "mithril",
+        "resources": [
+          "mithril_ore"
+        ],
+        "bar": "Mithril bar",
+        "smelted": [
+          "mithril_bar",
+          "mithril_ore"
+        ]
+      }
+    },
+    {
+      "id": "net_fishing",
+      "template": "catch_fish",
+      "capacity": 160,
+      "fields": {
+        "level": 1,
+        "tool": "small_fishing_net",
+        "spotTool": "NET",
+        "bait": null,
+        "resources": [
+          "raw_shrimps",
+          "raw_anchovies"
+        ],
+        "dishes": [
+          "shrimps",
+          "anchovies"
+        ],
+        "cooked": [
+          "shrimps",
+          "anchovies",
+          "burnt_shrimp",
+          "burnt_fish",
+          "raw_shrimps",
+          "raw_anchovies"
+        ]
+      }
+    },
+    {
+      "id": "fly_fishing",
+      "template": "catch_fish",
+      "capacity": 160,
+      "fields": {
+        "level": 20,
+        "tool": "fly_fishing_rod",
+        "spotTool": "FLY_FISHING_ROD",
+        "bait": "feather",
+        "resources": [
+          "raw_trout",
+          "raw_salmon"
+        ],
+        "dishes": [
+          "trout",
+          "salmon"
+        ],
+        "cooked": [
+          "trout",
+          "salmon",
+          "burnt_fish_3",
+          "raw_trout",
+          "raw_salmon"
+        ]
+      }
+    },
+    {
+      "id": "lobster_fishing",
+      "template": "catch_fish",
+      "capacity": 160,
+      "fields": {
+        "level": 40,
+        "tool": "lobster_pot",
+        "spotTool": "LOBSTER_POT",
+        "bait": null,
+        "resources": [
+          "raw_lobster"
+        ],
+        "dishes": [
+          "lobster"
+        ],
+        "cooked": [
+          "lobster",
+          "burnt_lobster",
+          "raw_lobster"
+        ]
+      }
+    },
+    {
+      "id": "harpoon_fishing",
+      "template": "catch_fish",
+      "capacity": 160,
+      "fields": {
+        "level": 60,
+        "tool": "harpoon",
+        "spotTool": "HARPOON",
+        "bait": null,
+        "resources": [
+          "raw_tuna",
+          "raw_swordfish"
+        ],
+        "dishes": [
+          "tuna",
+          "swordfish"
+        ],
+        "cooked": [
+          "tuna",
+          "swordfish",
+          "burnt_fish_7",
+          "burnt_swordfish",
+          "raw_tuna",
+          "raw_swordfish"
+        ]
+      }
+    }
+  ]
+}

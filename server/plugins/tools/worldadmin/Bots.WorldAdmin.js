@@ -1,7 +1,7 @@
 "use strict";
 
 // Item icons and item search for the Bots section's setup forms (the section itself is
-// PlayerScripts.WorldAdmin.js): they do not depend on a bot framework.
+// BotScripts.WorldAdmin.js): they do not depend on a bot framework.
 
 const { HttpError, send } = require("./Http.WorldAdmin");
 const { itemIconDataUri } = require("./ItemIcons.WorldAdmin");

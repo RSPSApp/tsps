@@ -291,7 +291,7 @@ export class Server {
         process.env.STRESS_TEST_BOT_COUNT = String(
           Number.isFinite(count) && count > 0 ? Math.floor(count) : 300
         );
-        // Stress-test bots replace the startup bot population (PlayerScripts.plugin).
+        // Stress-test bots replace the startup bot population (BotScripts.plugin).
         // Bots are normally excluded from visibility work; a stress run wants that
         // cost measured, so opt in unless explicitly disabled.
         if (process.env.STRESS_TEST_BOT_UPDATES !== "0") {

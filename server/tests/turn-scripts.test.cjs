@@ -1,12 +1,12 @@
 // Run after `yarn build`: node --test tests/turn-scripts.test.cjs
 //
-// Tick scripts deployed as routines run inside the bot's turn (plugins/sdk/ScriptRuntime.PlayerSdk.js):
+// Tick scripts deployed as routines run inside the bot's turn (plugins/player-sdk/ScriptRuntime.PlayerSdk.js):
 // the routine's Brain action calls tick() itself, synchronously, with an immediate SDK.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
-const { startTurnScript, scriptAction } = require("../plugins/sdk/ScriptRuntime.PlayerSdk");
-const { definePlayerScript } = require("../plugins/sdk/Script.PlayerSdk");
+const { startTurnScript, scriptAction } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
+const { definePlayerScript } = require("../plugins/player-sdk/Script.PlayerSdk");
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 let n = 0;
@@ -73,7 +73,7 @@ test("as a routine's Brain action, a tick script turns on every update; fixed pa
   const seen = [];
   const s = script({ tick: (ctx) => { seen.push([ctx.turn, ctx.params.stopAt]); return undefined; } });
   const action = scriptAction(s, createSdk, { params: { stopAt: 9 } });
-  const attributes = new Map([["player-scripts:params", { stopAt: 1 }]]);
+  const attributes = new Map([["bot-scripts:params", { stopAt: 1 }]]);
   const player = {
     getUsername: () => `routine${n}`, getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getLocation: () => ({ getX: () => 1, getY: () => 1, getZ: () => 0 }), getInventory: () => ({ getItems: () => [] }),

@@ -63,7 +63,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "list_scripts",
-    "The player scripts plugins register (plugins/player-scripts/scripts): id, name, description and parameters with their types and defaults. Run one with run_script; combine several with the combo script. Helper scripts marked hidden are left out unless includeHidden is set (they still run by id).",
+    "The player scripts plugins register (plugins/bot-scripts/scripts): id, name, description and parameters with their types and defaults. Run one with run_script; combine several with the combo script. Helper scripts marked hidden are left out unless includeHidden is set (they still run by id).",
     { includeHidden: z.boolean().default(false) },
     async ({ includeHidden }) => {
       const event = { all: includeHidden };
@@ -90,19 +90,19 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     },
   );
 
-  // Every PlayerScripts bot, however it was deployed (startup, ::bot, here, Living World), through
-  // the PlayerScripts plugin's one control surface (plugins/player-scripts/Control.PlayerScripts.js).
+  // Every BotScripts bot, however it was deployed (startup, ::bot, here, Living World), through
+  // the BotScripts plugin's one control surface (plugins/bot-scripts/Control.BotScripts.js).
   const control = (action, args = {}) => {
     const event = { action, ...args };
-    emit("player-scripts:control", event);
+    emit("bot-scripts:control", event);
     if (event.error) throw new Error(event.error);
-    if (event.result === undefined) throw new Error("The PlayerScripts plugin is not loaded");
+    if (event.result === undefined) throw new Error("The BotScripts plugin is not loaded");
     return event.result;
   };
 
   tool(
     "list_bots",
-    "Every PlayerScripts bot in the world: its script and parameters, what is running on it (a takeover by execute_code/run_script). filter matches any text in a row.",
+    "Every BotScripts bot in the world: its script and parameters, what is running on it (a takeover by execute_code/run_script). filter matches any text in a row.",
     { filter: z.string().optional() },
     async ({ filter }) => control("list", { filter }),
   );
@@ -119,7 +119,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "deploy_bots",
-    "Log in new PlayerScripts bots running a player script with parameters, as ::bot does. location {x,y,z} is where they start.",
+    "Log in new BotScripts bots running a player script with parameters, as ::bot does. location {x,y,z} is where they start.",
     {
       script: z.string(), params: z.record(z.any()).default({}),
       count: z.number().int().min(1).max(50).default(1),
@@ -167,28 +167,28 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "remove_bot",
-    "Log a PlayerScripts bot out.",
+    "Log a BotScripts bot out.",
     { player },
     async ({ player: username }) => control("remove", { username }),
   );
 
   tool(
     "run_script_on_players",
-    "Run one player script, with the same parameters, on several online players at once (PlayerScripts bots get it as their script, anyone else runs it through the player SDK). This is what a deployment plan row with `players` does; the difference is that you can intervene afterwards (execute_code, set_bot_params, stop_execution). Reports which players took it and which did not.",
+    "Run one player script, with the same parameters, on several online players at once (BotScripts bots get it as their script, anyone else runs it through the player SDK). This is what a deployment plan row with `players` does; the difference is that you can intervene afterwards (execute_code, set_bot_params, stop_execution). Reports which players took it and which did not.",
     { players: z.array(z.string()).min(1).max(100), script: z.string().min(1), params: z.record(z.any()).default({}) },
     async ({ players, script, params }) => control("play-many", { players, script, params, origin: "mcp" }),
   );
 
   tool(
     "list_bot_plans",
-    "PlayerScripts deployment plans: named sets of bot deployments (script, count, params, location) that start and stop together (living-world logs sixty Living World accounts in). Each with its rows, where it comes from (default, plugin, saved, edited) and what it has deployed now.",
+    "BotScripts deployment plans: named sets of bot deployments (script, count, params, location) that start and stop together (living-world logs sixty Living World accounts in). Each with its rows, where it comes from (default, plugin, saved, edited) and what it has deployed now.",
     {},
     async () => control("plans"),
   );
 
   tool(
     "bot_plan",
-    "Preview, deploy, stop, save or delete a PlayerScripts deployment plan. preview: what a deploy would do (rows with the variables filled in, bots per row, where, and anything that would stop it) without starting anything; give the same `location` and `variables` as deploy. deploy: rows without a location log in at `location`. stop: logs the plan's bots out. save: `plan` is { id, name, description?, rows: [{ script, count, params?, location?: { x, y, z } } or { script, players: [names], params? } to run a script on players already online] } with 1-12 rows; it adds or replaces the plan.",
+    "Preview, deploy, stop, save or delete a BotScripts deployment plan. preview: what a deploy would do (rows with the variables filled in, bots per row, where, and anything that would stop it) without starting anything; give the same `location` and `variables` as deploy. deploy: rows without a location log in at `location`. stop: logs the plan's bots out. save: `plan` is { id, name, description?, rows: [{ script, count, params?, location?: { x, y, z } } or { script, players: [names], params? } to run a script on players already online] } with 1-12 rows; it adds or replaces the plan.",
     {
       op: z.enum(["preview", "deploy", "stop", "save", "delete"]),
       id: z.string().optional().describe("The plan id (deploy, stop, delete)"),

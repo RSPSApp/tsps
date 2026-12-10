@@ -28,12 +28,12 @@ const removed = [];
 let prompt = null;
 const submittedTasks = [];
 
-// PlayerScripts' control: deploying logs a bot in (a real player in the world's add queue, as it does);
+// BotScripts' control: deploying logs a bot in (a real player in the world's add queue, as it does);
 // a bot it knows is removed through it.
-function playerScriptsControl(name, event) {
-  if (name !== 'player-scripts:control') return;
+function botScriptsControl(name, event) {
+  if (name !== 'bot-scripts:control') return;
   if (event.action === 'deploy') {
-    const { spawnBot } = require('../plugins/player-scripts/Spawn.PlayerScripts');
+    const { spawnBot } = require('../plugins/bot-scripts/Spawn.BotScripts');
     const bot = spawnBot(core, event.names[0], event.location, { persistent: false });
     botLogins += 1;
     deployed.set(bot.getUsername(), { bot, event });
@@ -53,7 +53,7 @@ const registry = {
   getTaskManager: () => ({ submit: (task) => { task.setRunning(true); submittedTasks.push(task); }, cancelTasks: () => {} }),
   getWorld: () => World,
   getPluginConfig: (key, fallback) => PluginManager.getPluginConfig(key, fallback),
-  emitCustomEvent: (name, event) => playerScriptsControl(name, event),
+  emitCustomEvent: (name, event) => botScriptsControl(name, event),
   onObjectInteraction: (handler) => { objectHandler = handler; },
   onNpcInteraction: () => {},
   onCustomEvent: () => {},
@@ -692,7 +692,7 @@ test('a bot logging out of a waiting room neither shortens the start countdown n
     World.getRemovePlayerQueue().splice(World.getRemovePlayerQueue().indexOf(departing), 1);
     for (const area of Object.values(game.waitingAreas)) area.players.length = 0;
     if (game.getPhase() === game.PHASE.ACTIVE) game.endGame();
-    registry.emitCustomEvent = playerScriptsControl;
+    registry.emitCustomEvent = botScriptsControl;
   }
 });
 
@@ -732,7 +732,7 @@ test('a team bot logging out in the lobby is not moved into the start room at th
     if (game.getPhase() === game.PHASE.ACTIVE) game.endGame();
     game.setTeamId(departing, null);
     game.setTeamId(staying, null);
-    registry.emitCustomEvent = playerScriptsControl;
+    registry.emitCustomEvent = botScriptsControl;
   }
 });
 
@@ -1055,7 +1055,7 @@ test('ending and resetting a match clears both native Castle Wars team flags', t
   const { Player } = require('../dist/game/entity/impl/player/Player');
   let resets = 0;
   registry.emitCustomEvent = name => { if (name === 'castlewars:reset') resets++; };
-  t.after(() => { registry.emitCustomEvent = playerScriptsControl; game.gameArea.players.length = 0; });
+  t.after(() => { registry.emitCustomEvent = botScriptsControl; game.gameArea.players.length = 0; });
   t.mock.method(World, 'getItems', () => []);
   const participants = Object.values(TEAM).map((team, i) => {
     const p = new Player(null, new core.Location(2400 + i, 3104));
@@ -1098,7 +1098,7 @@ test('practice and human matches retain normal Ice Barrage movement and overlay 
   let syncTimer;
   require('../plugins/interface/FreezeTimer.plugin').register({ core, onCombatHitResolved() {}, onPlayerLogin() {},
     onPlayerProcess(handler) { syncTimer = handler; }, onPlayerLogout() {} });
-  t.after(() => { game.endGame(); game.gameArea.players.length = 0; registry.emitCustomEvent = playerScriptsControl; });
+  t.after(() => { game.endGame(); game.gameArea.players.length = 0; registry.emitCustomEvent = botScriptsControl; });
 
   const ticks = 32;
   for (const practice of [true, false]) {

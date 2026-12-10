@@ -12,7 +12,7 @@ const tutorial = read('plugins/modes/league/Tutorial.LeagueMode.js');
 const listeners = tutorial.slice(tutorial.indexOf('const STAGE_ATTRIBUTE'));
 const packet = read('src/main/typescript/elvarg/net/packet/PacketSender.ts');
 const playerSource = read('src/main/typescript/elvarg/game/entity/impl/player/Player.ts');
-const ClientView = require('../plugins/sdk/ClientView.PlayerSdk');
+const ClientView = require('../plugins/player-sdk/ClientView.PlayerSdk');
 function methodBody(source, signature) {
   const start = source.indexOf('{', source.indexOf(signature));
   assert.ok(start >= 0);
@@ -102,7 +102,7 @@ function harness(options = {}) {
       emit('interface:opened', { player: p, targetUid, groupId, type });
       options.onMount?.(mount, p, sender, emit);
     };
-    // The agent MCP's client recorder: the player SDK's client view (plugins/sdk/ClientView.PlayerSdk.js).
+    // The agent MCP's client recorder: the player SDK's client view (plugins/player-sdk/ClientView.PlayerSdk.js).
     client = ClientView.track(p, { getProcessCycle: () => 0 }).client;
   }
   const sandbox = { Common, data, FLAG_OP1: 2, module: { exports: {} }, queueMicrotask: fn => microtasks.push(fn) };

@@ -1,11 +1,11 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-const Scripts = require('../plugins/sdk/Script.PlayerSdk');
-const Runner = require('../plugins/sdk/Runner.PlayerSdk');
-const { scriptAction, PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require('../plugins/sdk/ScriptRuntime.PlayerSdk');
-const gather = require('../plugins/player-scripts/scripts/GatherScript.plugin.js').script;
-const walkTo = require('../plugins/player-scripts/scripts/WalkToScript.plugin.js').script;
+const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
+const Runner = require('../plugins/player-sdk/Runner.PlayerSdk');
+const { scriptAction, PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require('../plugins/player-sdk/ScriptRuntime.PlayerSdk');
+const gather = require('../plugins/bot-scripts/scripts/GatherScript.plugin.js').script;
+const walkTo = require('../plugins/bot-scripts/scripts/WalkToScript.plugin.js').script;
 
 // A clock-free stand-in for the SDK: waits resolve at once and checkpoints honour the execution.
 function fakeSdk(execution, tick = { now: 0 }) {

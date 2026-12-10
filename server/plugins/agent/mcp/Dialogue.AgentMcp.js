@@ -2,7 +2,7 @@
 
 // Options come either from a DialogueManager OptionDialogue or a plugin's sendMultiChatboxPrompt.
 // The open dialogue as the player SDK reads it (sdk.getDialog).
-const { readDialogue } = require("../../sdk/Sdk.PlayerSdk");
+const { readDialogue } = require("../../player-sdk/Sdk.PlayerSdk");
 
 module.exports = function registerDialogueTools(ctx) {
   const { core, tool, z, player, find, send, status, sleepTicks } = ctx;

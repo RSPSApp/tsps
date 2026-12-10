@@ -32,8 +32,8 @@ also cancel it, and the click rechecks permissions and the target's live session
 The Character section contains all four spellbooks and the Preserve, Rigour and
 Augury unlocks. These actions affect and save the selected player.
 
-Bots are not part of this panel. `::bots` opens the PlayerScripts window (Bots, Scripts, Plans, Me)
-and `::bot` is its text command; see `server/docs/agents/player-scripts.md`.
+Bots are not part of this panel. `::bots` opens the BotScripts window (Bots, Scripts, Plans, Me)
+and `::bot` is its text command; see `server/docs/agents/bot-scripts.md`.
 
 Teleports has no details panel or second action button. Folder clicks only
 expand/collapse. Search reveals matching descendants; clearing it restores prior

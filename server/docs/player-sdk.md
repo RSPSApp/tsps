@@ -1,8 +1,8 @@
 # Player SDK (design)
 
-> Writing a script? Start with [docs/agents/player-scripts.md](agents/player-scripts.md).
+> Writing a script? Start with [docs/agents/bot-scripts.md](agents/bot-scripts.md).
 
-Status: **built**. The SDK and the player script framework (PlayerScripts) are the server's one bot
+Status: **built**. The SDK and the player script framework (BotScripts) are the server's one bot
 system: PvP, skilling, the Living World, minigames, companions and stress tests are all player scripts.
 
 One API for controlling a player, shared by the agent MCP and the server's bots. It
@@ -13,12 +13,12 @@ copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers 
 
 | Name | Means |
 | --- | --- |
-| **Player SDK** | The package, `plugins/sdk`: the one API for controlling a player. Reference: `plugins/sdk/API.md` (generated) |
+| **Player SDK** | The package, `plugins/player-sdk`: the one API for controlling a player. Reference: `plugins/player-sdk/API.md` (generated) |
 | **`sdk.*`** (the *client layer*) | What a client has: reads of the player's view, single clicks (`send*`), waits |
 | **`bot.*`** (the *action layer*) | Whole actions built from the client layer (`walkTo`, `interactLoc`, `openBank`...), each returning `{ success, message }` |
 | **`sdk.server.*`** | Bot-only server facts and requests on the same `sdk` object; not a numbered layer and not available to the agent MCP's `execute_code` |
 | **Player script** | One file that says what a player does; built with `definePlayerScript` |
-| **PlayerScripts** | The plugin (`plugins/player-scripts`) that hosts player scripts: bots, plans, `::bots`, `::bot`, the MCP's bot tools |
+| **BotScripts** | The plugin (`plugins/bot-scripts`) that hosts player scripts: bots, plans, `::bots`, `::bot`, the MCP's bot tools |
 | **Bot** | A player nobody is logged in as, running a player script |
 
 ## Why
@@ -134,7 +134,7 @@ its own floor it uses the long-route planner (`LongRoutePlanner.PlayerSdk.js`, a
 `plan_route`) and opens doors by clicking them. On another floor, or where no walk gets there
 (the goal behind a wall, across water), it travels: `planTravel`'s route, its walking done tile by
 tile and each transport clicked (stairs, ladders, trapdoors, shortcuts, boats), routing around one
-that doesn't take it where the route says. The planner is `plugins/sdk/Travel.PlayerSdk.js`,
+that doesn't take it where the route says. The planner is `plugins/player-sdk/Travel.PlayerSdk.js`,
 shared with `travel_to`. A way that needs what the player hasn't got (Agility for a shortcut, a
 quest for a boat) is not taken; when it is the only way, `walkTo` fails with
 `needs_requirements` and lists them. The result's `legs` say what was walked and taken. A
@@ -257,7 +257,7 @@ One code runner serves both callers, in two modes:
 - **Trusted** (the agent MCP): plain `vm` for scoping. It is not a security boundary, and
   does not need to be here.
 - **Sandboxed** (`execute_code` with `sandboxed: true`: code that is not trusted):
-  a separate V8 isolate (`isolated-vm`, `plugins/sdk/Sandbox.PlayerSdk.js`) with only `sdk`,
+  a separate V8 isolate (`isolated-vm`, `plugins/player-sdk/Sandbox.PlayerSdk.js`) with only `sdk`,
   `bot`, `log`, `params` and `state`: no `require`, no files, no network, no timers, no access
   to the server's objects. Memory is capped (64 MB), a synchronous loop is cut off after
   250 ms, and stopping the run disposes of the isolate. `sdk` and `bot` calls cross into the
@@ -272,19 +272,19 @@ Without it, sandboxed runs refuse to start; they never fall back to the trusted 
 
 ### One bot framework
 
-**PlayerScripts** (`plugins/player-scripts`, on the player SDK in `plugins/sdk`) is the server's only bot
+**BotScripts** (`plugins/bot-scripts`, on the player SDK in `plugins/player-sdk`) is the server's only bot
 framework: bots that run player scripts and nothing else. Everything they do is a client click,
 everything they read comes through the SDK. Beside the scripts it keeps the few rules a bot is
 held to that a player is not: a bot killed in the Wilderness drops its kit only to the real player
-who killed it, with blood money on a PvP world, and nothing otherwise (`DeathLoot.PlayerScripts.js`),
+who killed it, with blood money on a PvP world, and nothing otherwise (`DeathLoot.BotScripts.js`),
 and a bot's fired ammunition never lands for players to pick up.
 
-### One system for every PlayerScripts bot
+### One system for every BotScripts bot
 
-Every PlayerScripts bot runs one player script with parameters, however it came into the world: the
-`"PlayerScripts:population"` world config at startup, `::bot`, the agent MCP, or Living World. All
-of them are listed and controlled through one place, `plugins/player-scripts/Control.PlayerScripts.js`,
-behind the `player-scripts:control` custom event:
+Every BotScripts bot runs one player script with parameters, however it came into the world: the
+`"BotScripts:population"` world config at startup, `::bot`, the agent MCP, or Living World. All
+of them are listed and controlled through one place, `plugins/bot-scripts/Control.BotScripts.js`,
+behind the `bot-scripts:control` custom event:
 
 | Action | What it does | MCP tool | In game |
 | --- | --- | --- | --- |
@@ -298,39 +298,39 @@ behind the `player-scripts:control` custom event:
 | `release` | end a takeover or hold: back to its script | `release_bot` | `::bot release` |
 | `hold` | stop everything and stand still until release | `hold_bot` | `::bot hold` |
 | `remove` | log the bot out | `remove_bot` | `::bot remove`, `removeall` |
-| `removeall` | log every PlayerScripts bot out | | `::bot removeall` |
+| `removeall` | log every BotScripts bot out | | `::bot removeall` |
 | `play`, `unplay`, `playing` | a script on any online player (you too), stop it, what runs now | | `::bots` (Me, Scripts) |
 | `plans` | the deployment plans, each with what it has deployed | `list_bot_plans` | `::bot plans`, `::bots` |
 | `plan-save`, `plan-delete` | add, replace or delete a plan | `bot_plan` | `::bots` |
 | `plan-preview` | what a deploy would do (rows, bots, where, problems), starting nothing | `bot_plan` (op preview) | `::bots` Plans tab |
 | `plan-deploy`, `plan-stop` | deploy a plan (rows without a location where you stand), stop it | `bot_plan` | `::bot plan deploy <id>`, `::bots` |
 
-The same actions drive the **PlayerScripts window** (`::bots`, or `::bot` with nothing after it;
-`interface/BotsWindow.PlayerScripts.js` with its layout in `interface/Layout.BotsWindow.PlayerScripts.js`). It has
+The same actions drive the **BotScripts window** (`::bots`, or `::bot` with nothing after it;
+`interface/BotsWindow.BotScripts.js` with its layout in `interface/Layout.BotsWindow.BotScripts.js`). It has
 four tabs, each a list on the left and the selected entry's settings on the right:
 
 | Tab | What it shows | What you can do |
 | --- | --- | --- |
-| Bots | every PlayerScripts bot (a director such as `living_world` with the job it plays now), and you while a script runs on you | change a bot's script or parameters live (a yes/no or choice flips on click, anything else is typed; Reset restores the default), Hold / Release, Log out, All out; Stop for your own script |
+| Bots | every BotScripts bot (a director such as `living_world` with the job it plays now), and you while a script runs on you | change a bot's script or parameters live (a yes/no or choice flips on click, anything else is typed; Reset restores the default), Hold / Release, Log out, All out; Stop for your own script |
 | Scripts | every player script with a draft of its parameters | edit the parameters, choose who runs it (new bots where you stand and how many, you, or another player by name), Deploy, Defaults |
 | Plans | every deployment plan and what it has deployed | Deploy (rows without a location go where you stand), Stop plan, Delete, Save bots (saves the bots in the game now as a plan) |
 | Me | Auto-skill, after the Living World bots' window: skills, then their jobs nearest first with how far and which way (or the level you still need) | tick a job, pick where (its spot or here) and the pace, Start runs the skilling script on you, Stop |
 
 Running a script on yourself or another real player goes through the `play`, `unplay` and `playing`
-actions: a PlayerScripts bot is assigned the script, anyone else runs it through the player SDK. The
-world-admin panel's **Bots** section is the bots panel component on PlayerScripts
-(`tools/worldadmin/PlayerScripts.WorldAdmin.js` answers `/api/player-scripts` in the shape that component
-reads, asking PlayerScripts only through `player-scripts:control`; a script is an activity, and a script's
+actions: a BotScripts bot is assigned the script, anyone else runs it through the player SDK. The
+world-admin panel's **Bots** section is the bots panel component on BotScripts
+(`tools/worldadmin/BotScripts.WorldAdmin.js` answers `/api/bot-scripts` in the shape that component
+reads, asking BotScripts only through `bot-scripts:control`; a script is an activity, and a script's
 `routine` choices are its variants).
 
-**Deployment plans** (`Plans.PlayerScripts.js`) are named sets of deployments that start and stop
+**Deployment plans** (`Plans.BotScripts.js`) are named sets of deployments that start and stop
 together: `{ id, name, description, rows }` with 1-12
 rows, each `{ script, count, params, location?, setup?, prefix? }` (bots on a script; without a
 location they log in where the plan is deployed). They come from defaults
-(`living-world`, `varrock-oaks`, `wilderness-pvp`), from plugins (the `player-scripts:plan` event,
-`{ plan }`), and from `data/saves/player-scripts-plans.json`, which plan-save and plan-delete write
+(`living-world`, `varrock-oaks`, `wilderness-pvp`), from plugins (the `bot-scripts:plan` event,
+`{ plan }`), and from `data/saves/bot-scripts-plans.json`, which plan-save and plan-delete write
 (deleting a default or plugin plan hides it). A deployed plan remembers its bots; plan-stop logs
-those out. `PlayerScripts:population` can name plans and bot groups to start at startup:
+those out. `BotScripts:population` can name plans and bot groups to start at startup:
 `["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}]`.
 
 **Director scripts.** A script with `next` in place of `tasks`, `run` or `tick` plays other scripts
@@ -342,13 +342,13 @@ director can also choose who logs in (`accounts({ count, params, at })`: a name,
 place per bot), act each turn (`turn`) and keep what a bot has before it logs out (`leave`). Outside
 a host (a script played on a player) a director's picks run one after another in the SDK's runtime.
 
-A bot's turn, each game tick (`Host.PlayerScripts.js`): its walking (a pending move, a ditch crossed
+A bot's turn, each game tick (`Host.BotScripts.js`): its walking (a pending move, a ditch crossed
 with the Cross click), its support (eating when hit, boosts, retreat: the PvP engine's), then its
 script. A bot spawns on the nearest open tile to where it was asked for, with its account setup and
 any script `prepare`/`enter` hooks (the PvP bots draw their profile and put their kit on there).
 
 **Account setup.** What a bot knows, owns and has done is one plain object
-(`plugins/player-scripts/AccountSetup.PlayerScripts.js`), the same wherever it comes from: a
+(`plugins/bot-scripts/AccountSetup.BotScripts.js`), the same wherever it comes from: a
 script's `setup`, a deployment (`deploy_bots`' `setup`, a startup group, a Living World account
 logging in), a change to a bot in the world (`set_bot_setup`, `::bot setup <bot> <json>`) and a
 scenario test's player.
@@ -390,14 +390,14 @@ Each script is its own plugin file, so it is enabled, disabled, reloaded and mar
 `members: true` (rule 6) like any other content:
 
 ```
-server/plugins/player-scripts/scripts/
+server/plugins/bot-scripts/scripts/
   OakChopper.plugin.js
   VarrockGuardTrainer.plugin.js
   EdgevillePker.plugin.js
 ```
 
 ```js
-const { definePlayerScript } = require("../../sdk/Script.PlayerSdk");
+const { definePlayerScript } = require("../../player-sdk/Script.PlayerSdk");
 
 const oakChopper = definePlayerScript({
   id: "oak_chopper",
@@ -486,7 +486,7 @@ The skilling routines are the `skilling` script's own data (below).
 ## PvP bots
 
 The PvP bots are a player script, `pvp_fighter`
-(`plugins/player-scripts/scripts/PvpFighterScript.plugin.js`), deployed and controlled like any other:
+(`plugins/bot-scripts/scripts/PvpFighterScript.plugin.js`), deployed and controlled like any other:
 `::bot pvp_fighter`, `deploy_bots`, `set_bot_routine`, `set_bot_params`, a startup group.
 
 | Parameter | Choices | |
@@ -504,36 +504,36 @@ The PvP bots are a player script, `pvp_fighter`
 line and the gear and supplies (fixed items, choices, pools, a magic package). Nothing else is
 said about a kit: its combat level, style (`hybrid` when it casts, `range` when its weapon fires
 or is thrown, else `melee`) and whether it is free-to-play (normal spellbook, free spells, only
-free items) are read from it (`PvpKits.PlayerScripts.js`). A hotspot's bots draw by weight from the
+free items) are read from it (`PvpKits.BotScripts.js`). A hotspot's bots draw by weight from the
 kits in its `combat` band, free-to-play ones at an `f2p` hotspot and members ones elsewhere
 (the hotspots are `scripts/pvp/data/hotspots.json`: a place, a radius, the band, Smite only,
 free-to-play, profiles, fights per hour; how many bots stand in one is a plan row's count);
 roamers draw from every members kit, minigames by their tier's band. A kit may limit itself to
 some profiles (`minimumProfileIds`).
 
-**How it plays.** The decision code is the PvP engine (`plugins/player-scripts/scripts/pvp/`): target
+**How it plays.** The decision code is the PvP engine (`plugins/bot-scripts/scripts/pvp/`): target
 selection, timing, specs, freeze and kite, prayer review, food, loadouts, the reactions to a kill
 (avenge a killed bot, jump the next target, restock) and the fight chatter. One turn of it is
-`pvpTurn` (`scripts/pvp/PvpFight.PlayerScripts.js`), which the script's `tick` calls.
-`scripts/pvp/PvpRuntime.PlayerScripts.js` builds the engine: the PlayerScripts host hands it the bots'
+`pvpTurn` (`scripts/pvp/PvpFight.BotScripts.js`), which the script's `tick` calls.
+`scripts/pvp/PvpRuntime.BotScripts.js` builds the engine: the BotScripts host hands it the bots'
 states and entries, and nothing else. The engine reads the game only through `sdk.server` and
 `sdk.data`, and acts on it only through clicks.
 
-**SDK only.** A player script requires nothing but other player scripts, the SDK (`plugins/sdk/`) and
+**SDK only.** A player script requires nothing but other player scripts, the SDK (`plugins/player-sdk/`) and
 Node built-ins: no game classes, no `api.core`. Players and NPCs reach it
 as handles, opaque values only `sdk.server` reads (`sdk.server.hitpoints(handle)`,
-`sdk.server.target(handle)`). `tests/player-scripts-sdk-only.test.cjs` holds every script to that.
+`sdk.server.target(handle)`). `tests/bot-scripts-sdk-only.test.cjs` holds every script to that.
 Code outside the scripts that writes the engine's state (a minigame naming a bot's target) stores
 a handle (`BotServer.handleOf(player)`).
 
 **Clicks.** Every effect the engine has on the game is a client click through the bot's SDK
-(`scripts/pvp/PvpEffects.PlayerScripts.js`): prayer buttons, Eat and Drink, Wield, Attack on a player
+(`scripts/pvp/PvpEffects.BotScripts.js`): prayer buttons, Eat and Drink, Wield, Attack on a player
 or NPC, a spell on a player, the spec bar, the autocast selector, the run and auto-retaliate
 settings. A bot running `pvp_fighter` clicks through its script's SDK; the host's support turn
 (eating when hit, on any script) clicks through the bot's own client SDK
 (`sdk.server.client(handle)`).
 
-**Same tick.** A tick script runs inside the bot's turn: the PlayerScripts host calls `tick` itself,
+**Same tick.** A tick script runs inside the bot's turn: the BotScripts host calls `tick` itself,
 in the bot's tick slot, and its SDK is immediate (each
 click acts at once through the same handlers a player's turn uses, `sdk.sendNow`). The PvP code
 reads the result of a click in the same tick (a prayer switched on, a brew drunk), as it always
@@ -547,7 +547,7 @@ account setup as at spawn.
 
 **Parity.** `tests/pvp-golden.test.cjs` plays fixed fight scenarios on real players and compares
 each bot's state, tick by tick, with recorded traces (`tests/fixtures/pvp-golden.json`;
-`PVP_GOLDEN_RECORD=1` records them again). The traces were recorded again on the PlayerScripts
+`PVP_GOLDEN_RECORD=1` records them again). The traces were recorded again on the BotScripts
 host: the random draws are keyed by file path, so moving the engine changed the bots' kits, and
 the edge scenarios' tiles moved off a walled-in spot the old deploy had quietly stepped away from. `tests/pvp-sdk-parity.test.cjs` plays every click
 twice from the same start with the same random numbers, once as the old direct call
@@ -557,7 +557,7 @@ twice from the same start with the same random numbers, once as the old direct c
 
 The `skilling` script plays a skilling routine (`scripts/skilling/data/skilling-routines.json`: chop and bank, mine and smelt, fish and cook, sell at a general
 store), `::bot skilling routine oak_trees pace human`. Its steps are in
-`plugins/player-scripts/scripts/skilling/`, held to the same rule as the PvP engine: SDK only, and
+`plugins/bot-scripts/scripts/skilling/`, held to the same rule as the PvP engine: SDK only, and
 actions are clicks.
 
 - **Gather** (`InteractObject`): the tree's or rock's option (`sendInteractLoc`, "Chop down",
@@ -577,7 +577,7 @@ actions are clicks.
   (`provide`) are bot-only setup, as at spawn. Resources never are: ores and logs come from
   gathering or the bank.
 
-`Routine.PlayerScripts.js` schedules the steps (choices, fallbacks, a stall check, human pacing).
+`Routine.BotScripts.js` schedules the steps (choices, fallbacks, a stall check, human pacing).
 Movement to far spots stays `sdk.server`'s bot-only movement (`queueRoute`, `requestMove`), as for
 the PvP bots.
 
@@ -604,7 +604,7 @@ commands.
 | `stress_test` | load for player updates: steps about, chats, emotes; `--stressTest[=count]` logs that many in at the Grand Exchange | `radius` |
 | `living_world` | the persona director: an account with a roster name and daily life that picks its own job and plays the scripts above | `persona`, `account`, `focus`, `where` |
 
-The plans (`living/Plans.LivingWorld.js`, registered with PlayerScripts; variables set in `::bots` Plans,
+The plans (`living/Plans.LivingWorld.js`, registered with BotScripts; variables set in `::bots` Plans,
 `::bot plan deploy <id> <variable> <value>`, the MCP's `bot_plan` or `plan-deploy`):
 
 `living-world` (everything, a count per kind), `living-skilling`, `living-combat`, `living-quests`,
@@ -636,12 +636,12 @@ Only the bot-script runtime grants `sdk.server`. The MCP player tools, `execute_
 sandboxed code get a client's SDK, where reading it throws; a player's own SDK never has it.
 `sdk.server.on(event, fn)` and `sdk.server.every(ticks, fn)` let world-level bot code (the PvP
 kill reactions, the chatter) react to the game without plugin hooks. The methods are listed in
-[API.md](../plugins/sdk/API.md#sdkserver-server-facts-and-actions-bot-only).
+[API.md](../plugins/player-sdk/API.md#sdkserver-server-facts-and-actions-bot-only).
 
 ## Layout
 
 ```
-server/plugins/sdk/
+server/plugins/player-sdk/
   PlayerSdk.plugin.js          wires the runtime to the game's events; no gameplay
   Sdk.PlayerSdk.js          the client layer (sdk.*): reads, single clicks, waits
   PlayerActions.PlayerSdk.js      the action layer (bot.*): whole actions
@@ -656,13 +656,13 @@ server/plugins/sdk/
   Script.PlayerSdk.js          definePlayerScript, parameters, the script list
   ScriptRuntime.PlayerSdk.js   scripts as a bot's routine (turn scripts included)
   API.md                       generated method reference (node scripts/player-sdk-api.cjs)
-server/plugins/player-scripts/
-  PlayerScripts.plugin.js         the plugin: startup population, config
-  Host.PlayerScripts.js           the bots it logged in and their turn each tick
-  Control.PlayerScripts.js        player-scripts:control and ::bot
-  Spawn.PlayerScripts.js          logs a bot in (api.core)
-  AccountSetup.PlayerScripts.js   account setups
-  DeathLoot.PlayerScripts.js      what a bot leaves when it dies in the Wilderness
+server/plugins/bot-scripts/
+  BotScripts.plugin.js         the plugin: startup population, config
+  Host.BotScripts.js           the bots it logged in and their turn each tick
+  Control.BotScripts.js        bot-scripts:control and ::bot
+  Spawn.BotScripts.js          logs a bot in (api.core)
+  AccountSetup.BotScripts.js   account setups
+  DeathLoot.BotScripts.js      what a bot leaves when it dies in the Wilderness
   scripts/                     the player scripts (pvp_fighter, skilling, train_combat, follow_player, stress_test, minigames, ...); SDK only
     pvp/                       the PvP engine pvp_fighter runs
     skilling/                  the skilling routines and their steps (gather, fish, cook, bank, ...)
@@ -683,11 +683,11 @@ over.
 ## Minigame scripts
 
 `last_man_standing`, `bounty_hunter`, `soul_wars`, `pest_control` and `castle_wars`
-(`plugins/player-scripts/scripts/MinigameScripts.plugin.js`) are PlayerScripts scripts: visible in
+(`plugins/bot-scripts/scripts/MinigameScripts.plugin.js`) are BotScripts scripts: visible in
 `::bots`, the panel and the MCP, deployable and stoppable like any other. The minigame decides
 and the script acts: each turn the script asks the minigame (`<game>:bot-turn`) and carries out
 the order it answers with (walk, attack, click an object, use an item, gear, wait, leave) through
-client clicks. Minigames deploy and remove their bots through `player-scripts:control`. Their bots wear no cape, and Castle Wars bots no
+client clicks. Minigames deploy and remove their bots through `bot-scripts:control`. Their bots wear no cape, and Castle Wars bots no
 head item, so the team hood and cloak fit.
 
 ## One system for runs and plans
@@ -695,7 +695,7 @@ head item, so the team hood and cloak fit.
 A deployment plan is a saved list of rows; a row is a script with parameters on either N new bots
 (`count`, `location`) or players already online (`players`). The agent MCP's
 `run_script_on_players` is the same thing unsaved: both go through the control's `play`, which
-assigns the script to a PlayerScripts bot and runs it through the player SDK on anyone else.
+assigns the script to a BotScripts bot and runs it through the player SDK on anyone else.
 Stopping a plan logs its new bots out and ends the script on its players. What the MCP adds is
 intervention on top: `execute_code` takes a bot over, `set_bot_params` changes the running
 script, `stop_execution` ends it.

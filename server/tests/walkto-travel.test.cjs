@@ -1,12 +1,12 @@
 // Run: node --test tests/walkto-travel.test.cjs
 //
-// bot.walkTo's travel mode (plugins/sdk/PlayerActions.PlayerSdk.js): another floor, or a goal no walk
+// bot.walkTo's travel mode (plugins/player-sdk/PlayerActions.PlayerSdk.js): another floor, or a goal no walk
 // reaches, goes by sdk.planTravel's route, walked tile by tile with its transports clicked. Run
 // here against a stand-in SDK whose world is a line of tiles with a wall at x = 5.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
-const { PlayerActions } = require("../plugins/sdk/PlayerActions.PlayerSdk");
+const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
 
 const WALL = { type: "transport", menu: "Climb-over Crumbling wall", from: [4, 0, 0], to: [6, 0, 0], ticks: 1 };
 const key = (t) => `${t.menu}`;

@@ -7,7 +7,7 @@ description: Build a TSPS player script from an RSProx log of a real client doin
 
 The player SDK is client-based: everything a script does is a client message, and everything it
 reads is what a client sees. So a log of a real client doing the task is close to a spec. Follow
-root/server AGENTS.md and [server/docs/agents/player-scripts.md](../../../server/docs/agents/player-scripts.md).
+root/server AGENTS.md and [server/docs/agents/bot-scripts.md](../../../server/docs/agents/bot-scripts.md).
 
 ## Handle the log
 
@@ -26,7 +26,7 @@ root/server AGENTS.md and [server/docs/agents/player-scripts.md](../../../server
 2. **Map each action to the SDK, lowest fitting layer first.**
    - A whole action: `bot.walkTo`, `interactLoc`, `interactNpc`, `useItemOnLoc`, `useItemOnItem`,
      `talkTo` + `navigateDialog`, `openBank`/`withdrawItem`/`depositItem`, `attack`, `eatFood`...
-     (`server/plugins/sdk/API.md` lists them all).
+     (`server/plugins/player-sdk/API.md` lists them all).
    - A single click with no `bot.*` wrapper: `sdk.send*` (`sendInteractLoc(x, y, id, option)`,
      `sendUseItem`, `sendWalk`...).
    - Identify objects and NPCs by name from the cache, not by the logged index or coordinates:
@@ -35,7 +35,7 @@ root/server AGENTS.md and [server/docs/agents/player-scripts.md](../../../server
    missing read or click goes into `sdk.*`, a repeated sequence into `bot.*`, a fact no client could
    know into `sdk.server.*`. A client message with no `send*` yet is usually the gap: add the `send*`
    next to the others (the decoded message is in `server/src/main/typescript/elvarg/net/protocol/ClientProtocol.ts`),
-   regenerate `plugins/sdk/API.md`, test it.
+   regenerate `plugins/player-sdk/API.md`, test it.
 4. **Turn the sequence into a loop with conditions**, not a replay: wait on state (`waitForSettle`,
    `waitForInventoryItem`, `waitForCondition`), not on the logged tick gaps; check each `bot.*` result;
    handle the end states a log does not show (full inventory, no more objects, out of food, a dialogue).
@@ -44,11 +44,11 @@ root/server AGENTS.md and [server/docs/agents/player-scripts.md](../../../server
 6. **Try it over the agent MCP before writing the file**: `execute_code` the body on a test
    account set up to match the log's starting state (see the MCP skill). Compare with the log:
    same options clicked, same order, same items gained.
-7. **Promote** it to `plugins/player-scripts/scripts/<Name>Script.plugin.js`, restart, run it with
+7. **Promote** it to `plugins/bot-scripts/scripts/<Name>Script.plugin.js`, restart, run it with
    `run_script`, and say in the PR what you ran and saw.
 
 ## Checks
 
-- The script file uses only the SDK (`tests/player-scripts-sdk-only.test.cjs`).
+- The script file uses only the SDK (`tests/bot-scripts-sdk-only.test.cjs`).
 - No ids, usernames, IPs or session data from the log remain in the repo.
 - Members content has `members: true`.

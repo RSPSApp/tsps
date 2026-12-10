@@ -8,7 +8,7 @@
  */
 
 const FoodPlugin = require("../../items/Food.plugin");
-const Minigames = require("../common/PlayerScripts.Minigames");
+const Minigames = require("../common/BotScripts.Minigames");
 const RewardShop = require("./RewardShop.CastleWars");
 const SEED_BOTS_CONFIG_KEY = "CastleWars:seedBots";
 const LEGACY_BOT_PROMPT_CONFIG_KEY = "CastleWars:legacyBotPrompt";
@@ -52,7 +52,7 @@ function moveToWaitingRoom(player, teamId) {
 }
 
 function createCastleWarsBot(role, username = `CWBot${++botSerial}`, tier = null, maxed = false) {
-  // A PlayerScripts bot on the castle_wars script: its kit (the role's tier and style) goes on at login.
+  // A BotScripts bot on the castle_wars script: its kit (the role's tier and style) goes on at login.
   const bot = Minigames.deployBotPlayer(api, {
     script: "castle_wars", at: data.LOBBY_TELEPORT, name: username, source: "castle-wars",
     params: { role, tier: tier ?? "any", maxed, index: Number(/\d+$/.exec(username)?.[0] ?? 0) },

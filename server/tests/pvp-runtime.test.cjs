@@ -9,7 +9,7 @@ const { test } = require('node:test');
 require('./helpers/sdk-core.cjs'); // the build's core API, bound for the SDK as PlayerSdk does
 
 test('a player:defeated event runs the kill reactions and marks a bot killer to restock', (t) => {
-  const { createPvpRuntime, startPvpWorld } = require('../plugins/player-scripts/scripts/pvp/PvpRuntime.PlayerScripts');
+  const { createPvpRuntime, startPvpWorld } = require('../plugins/bot-scripts/scripts/pvp/PvpRuntime.BotScripts');
   const killerState = { pvp: {} };
   const runtime = createPvpRuntime({
     statesByName: new Map([['killer', killerState]]),
@@ -40,8 +40,8 @@ test('a player:defeated event runs the kill reactions and marks a bot killer to 
 });
 
 test('a hotspot bot starts fights at its hotspot fightsPerHour, or its own rate over it', (t) => {
-  const { createPvpRuntime } = require('../plugins/player-scripts/scripts/pvp/PvpRuntime.PlayerScripts');
-  const { getWildernessHotspot } = require('../plugins/player-scripts/scripts/pvp/WildernessHotspotRegistry.PlayerScripts');
+  const { createPvpRuntime } = require('../plugins/bot-scripts/scripts/pvp/PvpRuntime.BotScripts');
+  const { getWildernessHotspot } = require('../plugins/bot-scripts/scripts/pvp/WildernessHotspotRegistry.BotScripts');
   const { controller } = createPvpRuntime({ statesByName: new Map(), entrySource: () => [], behaviorMode: { PVP: 'pvp' } });
   assert.equal(getWildernessHotspot('edge_mid').fightsPerHour, 4);
   assert.equal(getWildernessHotspot('varrock_ditch').fightsPerHour, 120);

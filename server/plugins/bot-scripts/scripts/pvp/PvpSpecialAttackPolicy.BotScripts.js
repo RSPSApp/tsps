@@ -1,0 +1,525 @@
+"use strict";
+
+const PvpEffects = require("./PvpEffects.BotScripts");
+
+const { equipStyleGear } = require("./PvpCombatRuntimeCache.BotScripts");
+
+const { getPvpProfile } = require("./PvpAssignment.BotScripts");
+const { randomInRange, server, data, tileDistance } = require("./Game.BotScripts");
+const {
+  getAmmoId,
+  getPvpCombatSnapshot,
+  getWeaponId,
+  invalidatePvpCombatSnapshot,
+  resolveInventorySlotByItemId,
+  SUPPORTED_SPEC_WEAPONS,
+  SUPPORTED_KO_WEAPONS,
+  COMBAT_ITEM_IDS,
+} = require("./PvpCombatRuntimeCache.BotScripts");
+
+const POST_SPEC_SWITCHBACK_DELAY_MIN_MS = 700;
+const POST_SPEC_SWITCHBACK_DELAY_MAX_MS = 1300;
+const ONE_TICK_ATTACK_WINDOW_TICKS = 2;
+const ONE_TICK_FAST_CHECK_COOLDOWN_MS = 450;
+const SWITCHBACK_RETRY_COOLDOWN_MS = 450;
+// A bot that pulls its KO weapon out keeps it only while a KO looks possible; after
+// this long without the fight ending it stows the weapon and goes back to the main
+// DPS weapon (issue #441).
+const SPEC_WEAPON_HOLD_MIN_MS = 15000;
+const SPEC_WEAPON_HOLD_MAX_MS = 20000;
+
+function markSpecUsed(pvp, nowMs) {
+  pvp.lastSpecAt = nowMs;
+  pvp.specSwitchbackAt =
+    nowMs + randomInRange(POST_SPEC_SWITCHBACK_DELAY_MIN_MS, POST_SPEC_SWITCHBACK_DELAY_MAX_MS);
+  pvp.nextSwitchbackCheckAt = pvp.specSwitchbackAt;
+}
+
+/**
+ * Tracks how long the bot has been holding a non-primary spec weapon and returns true
+ * once it should give up and stow it. Call every combat tick before switching back.
+ */
+function trackSpecWeaponHold(pvp, player, nowMs) {
+  const currentWeaponId = getWeaponId(player);
+  const primaryWeaponId = Number(pvp?.generatedPrimaryWeaponId ?? -1);
+  const holdingSpecWeapon =
+    currentWeaponId > 0 &&
+    currentWeaponId !== primaryWeaponId &&
+    SUPPORTED_KO_WEAPONS.includes(currentWeaponId);
+  if (!holdingSpecWeapon) {
+    pvp.heldSpecWeaponId = 0;
+    pvp.specWeaponStowAt = 0;
+    return false;
+  }
+  if (pvp.heldSpecWeaponId !== currentWeaponId) {
+    pvp.heldSpecWeaponId = currentWeaponId;
+    pvp.specWeaponStowAt = nowMs + randomInRange(SPEC_WEAPON_HOLD_MIN_MS, SPEC_WEAPON_HOLD_MAX_MS);
+    return false;
+  }
+  return nowMs >= Number(pvp.specWeaponStowAt ?? 0);
+}
+
+// A special is sdk.data.special's record: { style, drain, strengthMultiplier, finisherDamageMultiplier }.
+function getSpecialForWeaponId(weaponId) {
+  return data().special(weaponId);
+}
+
+function getOwnHpRatio(player) {
+  const current = Math.max(0, server().hitpoints(player));
+  const max = Math.max(1, server().maxLevel(player, "hitpoints"));
+  return current / max;
+}
+
+function isSpecFinisher(player, target, state, special, weaponId) {
+  if (!special || !target) return false;
+  const S = server();
+  const hp = Math.max(0, S.hitpoints(target));
+  if (hp === 0) return false;
+  const type = special.style;
+  const bonusIndex = type === "melee" ? 0 : type === "ranged" ? 1 : 2;
+  const weapon = data().item(weaponId);
+  const bonusFor = (id) => id > 0 ? Number(data().item(id)?.bonuses?.[10 + bonusIndex] ?? 0) : 0;
+  const currentBonus = S.strengthBonus(player, type);
+  let projectedBonus = currentBonus;
+  if (getWeaponId(player) !== weaponId) {
+    projectedBonus += bonusFor(weaponId) - bonusFor(getWeaponId(player));
+    if (weapon?.twoHanded) projectedBonus -= bonusFor(S.equipment(player)[data().slots.shield]?.id ?? -1);
+  }
+  const ammoId = Number(state?.pvp?.generatedSpecAmmoId ?? -1);
+  if (type === "ranged" && ammoId > 0) {
+    projectedBonus += bonusFor(ammoId) - bonusFor(getAmmoId(player));
+  }
+  let maxHit;
+  if (type === "magic") {
+    if (weaponId !== COMBAT_ITEM_IDS.magicFinisherWeapon) return false;
+    maxHit = S.maxHit(player, "volatile") * (1 + projectedBonus / 100);
+  } else {
+    const base = S.maxHit(player, type);
+    // ponytail: approximate switched gear from the existing max hit; set effects and
+    // rounding can differ. Use a full equipment projection if exact prediction is needed.
+    maxHit = Math.max(0, (base - 0.5) * Math.max(0, projectedBonus + 64) /
+      Math.max(1, currentBonus + 64) + 0.5) * special.strengthMultiplier;
+  }
+  maxHit *= special.finisherDamageMultiplier;
+  // A plausible high roll, not a guaranteed maximum; delayed godsword damage is excluded.
+  return hp <= Math.floor(maxHit * 0.75);
+}
+
+function isVeteranOrEliteProfile(profile) {
+  return profile?.id === "veteran" || profile?.id === "elite";
+}
+
+function isWithinMeleeRange(player, target) {
+  const playerLoc = player ? server().location(player) : null;
+  const targetLoc = target ? server().location(target) : null;
+  if (!playerLoc || !targetLoc) {
+    return false;
+  }
+  if (playerLoc.z !== targetLoc.z) {
+    return false;
+  }
+  return tileDistance(playerLoc, targetLoc) <= 1;
+}
+
+function resolveInventoryWeapon(player, weaponId, snapshot = null) {
+  if (!player || !Number.isInteger(weaponId) || weaponId <= 0) {
+    return null;
+  }
+  const slot = resolveInventorySlotByItemId(player, weaponId, snapshot);
+  if (slot < 0) {
+    return null;
+  }
+  return {
+    weaponId,
+    slot,
+    special: getSpecialForWeaponId(weaponId),
+  };
+}
+
+function resolveInventorySpecWeapon(player, state, snapshot = null) {
+  const cachedPreferred = snapshot?.preferredSpecCandidate ?? null;
+  const preferredSlot = resolveInventorySlotByItemId(
+    player,
+    cachedPreferred?.weaponId ?? -1,
+    snapshot,
+    cachedPreferred?.slot ?? -1
+  );
+  if (preferredSlot >= 0) {
+    return {
+      weaponId: cachedPreferred.weaponId,
+      slot: preferredSlot,
+      special: getSpecialForWeaponId(cachedPreferred.weaponId),
+    };
+  }
+  const cachedFallback = snapshot?.fallbackSpecCandidate ?? null;
+  const fallbackSlot = resolveInventorySlotByItemId(
+    player,
+    cachedFallback?.weaponId ?? -1,
+    snapshot,
+    cachedFallback?.slot ?? -1
+  );
+  if (fallbackSlot >= 0) {
+    return {
+      weaponId: cachedFallback.weaponId,
+      slot: fallbackSlot,
+      special: getSpecialForWeaponId(cachedFallback.weaponId),
+    };
+  }
+  if (!player) {
+    return null;
+  }
+  for (const weaponId of SUPPORTED_SPEC_WEAPONS) {
+    const slot = resolveInventorySlotByItemId(player, weaponId);
+    if (slot >= 0) {
+      return { weaponId, slot, special: getSpecialForWeaponId(weaponId) };
+    }
+  }
+  return null;
+}
+
+function shouldPressureSpec(player, state, profile) {
+  const ownHpRatio = getOwnHpRatio(player);
+  if (ownHpRatio > Number(profile?.specPressureHpRatio ?? 0.3)) {
+    return false;
+  }
+  const lastTaken = Number(state?.pvp?.lastDamageTakenAt ?? 0);
+  return lastTaken > 0;
+}
+
+function canSpecTarget(player, target, special) {
+  if (!target || !special) return false;
+  const S = server();
+  const hp = S.hitpoints(target);
+  if (hp <= 0) return false;
+  const protection = data().protectingPrayer(special.style);
+  return !S.prayerActive(target, protection) && S.specialEnergy(player) >= special.drain;
+}
+
+function shouldUseSpecNow(player, target, state, profile, special, weaponId) {
+  if (!canSpecTarget(player, target, special)) return false;
+  const finisher = isSpecFinisher(player, target, state, special, weaponId);
+  const reliability = Number(profile?.specUseChance ?? 0.3);
+  const chance = finisher ? Math.min(0.995, reliability + 0.08) :
+    reliability * (shouldPressureSpec(player, state, profile) ? 0.3 : 0.15);
+  return Math.random() <= chance;
+}
+
+function equipWeaponFromInventory(player, state, slot, weaponId) {
+  if (slot < 0 || weaponId <= 0) {
+    return false;
+  }
+  PvpEffects.equip(player, weaponId, slot);
+  const switched = getWeaponId(player) === weaponId;
+  if (switched) {
+    invalidatePvpCombatSnapshot(state);
+  }
+  return switched;
+}
+
+function equipAmmoFromInventory(player, state, ammoId, snapshot = null) {
+  if (!player || !Number.isInteger(ammoId) || ammoId <= 0) {
+    return false;
+  }
+  if (getAmmoId(player) === ammoId) {
+    return true;
+  }
+  const slot = resolveInventorySlotByItemId(player, ammoId, snapshot);
+  if (slot < 0) {
+    return false;
+  }
+  PvpEffects.equip(player, ammoId, slot);
+  const equipped = getAmmoId(player) === ammoId;
+  if (equipped) {
+    invalidatePvpCombatSnapshot(state);
+  }
+  return equipped;
+}
+
+function switchBackToPrimaryWeapon(player, state, snapshot = null) {
+  const primaryWeaponId = Number(state?.pvp?.generatedPrimaryWeaponId ?? -1);
+  if (primaryWeaponId <= 0 || getWeaponId(player) === primaryWeaponId) {
+    return false;
+  }
+  const slot = resolveInventorySlotByItemId(player, primaryWeaponId, snapshot);
+  if (slot < 0) {
+    return false;
+  }
+  const switched = equipWeaponFromInventory(player, state, slot, primaryWeaponId);
+  if (!switched) {
+    return false;
+  }
+  const primaryAmmoId = Number(state?.pvp?.generatedPrimaryAmmoId ?? -1);
+  if (primaryAmmoId > 0) {
+    equipAmmoFromInventory(player, state, primaryAmmoId, snapshot);
+  }
+  return true;
+}
+
+function maybeSwitchBackToPrimaryWeapon(context) {
+  const { player, state, nowMs } = context ?? {};
+  const pvp = state?.pvp;
+  if (!player || !pvp) {
+    return false;
+  }
+  const currentWeaponId = getWeaponId(player);
+  const primaryWeaponId = Number(pvp.generatedPrimaryWeaponId ?? -1);
+  if (
+    currentWeaponId <= 0 ||
+    primaryWeaponId <= 0 ||
+    currentWeaponId === primaryWeaponId ||
+    !SUPPORTED_KO_WEAPONS.includes(currentWeaponId)
+  ) {
+    pvp.heldSpecWeaponId = 0;
+    pvp.specWeaponStowAt = 0;
+    pvp.nextSwitchbackCheckAt = 0;
+    return false;
+  }
+  const stowDue = trackSpecWeaponHold(pvp, player, nowMs);
+  if (nowMs < Number(pvp.nextSwitchbackCheckAt ?? 0)) {
+    return false;
+  }
+  if (server().specialActive(player) && !stowDue) {
+    pvp.nextSwitchbackCheckAt = nowMs + SWITCHBACK_RETRY_COOLDOWN_MS;
+    return false;
+  }
+  const earliestSwitchbackAt =
+    Number(pvp.specSwitchbackAt ?? 0) ||
+    Number(pvp.lastSpecAt ?? 0) + POST_SPEC_SWITCHBACK_DELAY_MIN_MS;
+  if (!stowDue && nowMs < earliestSwitchbackAt) {
+    pvp.nextSwitchbackCheckAt = earliestSwitchbackAt;
+    return false;
+  }
+  const attackWindowOpen = server().attackReadyIn(player, 1);
+  if (!attackWindowOpen) {
+    pvp.nextSwitchbackCheckAt = nowMs + SWITCHBACK_RETRY_COOLDOWN_MS;
+    return false;
+  }
+  const combatSnapshot = getPvpCombatSnapshot(player, state, nowMs);
+  const switched = switchBackToPrimaryWeapon(player, state, combatSnapshot);
+  if (switched) {
+    pvp.heldSpecWeaponId = 0;
+    pvp.specWeaponStowAt = 0;
+  }
+  pvp.nextSwitchbackCheckAt = switched ? 0 : nowMs + SWITCHBACK_RETRY_COOLDOWN_MS;
+  return switched;
+}
+
+function tryActivateSpecial(player, target) {
+  const S = server();
+  const special = S.special(player);
+  if (!canSpecTarget(player, target, special)) {
+    return false;
+  }
+  if (S.specialActive(player)) {
+    return true;
+  }
+  equipStyleGear(player, special.style);
+  S.clearSpells(player);
+  const before = S.specialActive(player);
+  const beforePercentage = S.specialEnergy(player);
+  const beforeQueued = S.specialQueued(player);
+  PvpEffects.specialAttack(player);
+  const afterActivated = S.specialActive(player);
+  const afterPercentage = S.specialEnergy(player);
+  const afterQueued = S.specialQueued(player);
+  return (
+    before !== afterActivated ||
+    afterActivated === true ||
+    afterQueued !== beforeQueued ||
+    afterPercentage < beforePercentage
+  );
+}
+
+function maybeUseOneTickAttack(context, profile) {
+  const { player, state, target, nowMs, scheduleSpecReview } = context ?? {};
+  const pvp = state?.pvp;
+  if (!player || !pvp || !target || !isVeteranOrEliteProfile(profile)) {
+    return false;
+  }
+
+  const cooldownMs = Math.max(600, Number(profile?.oneTickCooldownMs ?? 3000));
+  if (nowMs < Number(pvp.lastOneTickAt ?? 0) + cooldownMs) {
+    return false;
+  }
+  const attackWindowOpen = server().attackReadyIn(player, ONE_TICK_ATTACK_WINDOW_TICKS);
+  if (!attackWindowOpen) {
+    if (nowMs >= Number(pvp.nextOneTickCheckAt ?? 0)) {
+      pvp.nextOneTickCheckAt = nowMs + ONE_TICK_FAST_CHECK_COOLDOWN_MS;
+    }
+    return false;
+  }
+  if (nowMs < Number(pvp.nextOneTickCheckAt ?? 0)) {
+    return false;
+  }
+  pvp.nextOneTickCheckAt = nowMs + ONE_TICK_FAST_CHECK_COOLDOWN_MS;
+
+  const combatSnapshot = getPvpCombatSnapshot(player, state, nowMs);
+  const oneTickBaseChance = Number(profile?.oneTickUseChance ?? 0);
+  const gmaulChance = Math.min(
+    0.98,
+    oneTickBaseChance + Number(profile?.oneTickGmaulChance ?? 0)
+  );
+  const gmaulCandidate =
+    getWeaponId(player) === COMBAT_ITEM_IDS.oneTickWeapon
+      ? {
+          weaponId: COMBAT_ITEM_IDS.oneTickWeapon,
+          slot: -1,
+          special: getSpecialForWeaponId(COMBAT_ITEM_IDS.oneTickWeapon),
+        }
+      : resolveInventoryWeapon(player, COMBAT_ITEM_IDS.oneTickWeapon, combatSnapshot);
+
+  if (
+    gmaulCandidate &&
+    shouldUseSpecNow(player, target, state, profile, gmaulCandidate.special, gmaulCandidate.weaponId) &&
+    isWithinMeleeRange(player, target) &&
+    Math.random() <= Math.max(0.05, gmaulChance)
+  ) {
+    if (
+      gmaulCandidate.slot >= 0 &&
+      !equipWeaponFromInventory(player, state, gmaulCandidate.slot, gmaulCandidate.weaponId)
+    ) {
+      return false;
+    }
+    if (tryActivateSpecial(player, target)) {
+      pvp.lastOneTickAt = nowMs;
+      markSpecUsed(pvp, nowMs);
+      scheduleSpecReview?.(state, nowMs);
+      return true;
+    }
+  }
+
+  const inventorySpec = resolveInventorySpecWeapon(player, state, combatSnapshot);
+  if (!inventorySpec || inventorySpec.weaponId === COMBAT_ITEM_IDS.oneTickWeapon) {
+    return false;
+  }
+  if (!shouldUseSpecNow(player, target, state, profile, inventorySpec.special, inventorySpec.weaponId)) return false;
+  if (server().specialEnergy(player) < Number(inventorySpec.special?.drain ?? 101)) {
+    return false;
+  }
+
+  let switchChance = Number(profile?.oneTickSwitchChance ?? 0);
+  if (isSpecFinisher(player, target, state, inventorySpec.special, inventorySpec.weaponId)) {
+    switchChance += 0.12;
+  }
+  if (Math.random() > Math.max(0.05, Math.min(0.98, switchChance))) {
+    return false;
+  }
+
+  if (!equipWeaponFromInventory(player, state, inventorySpec.slot, inventorySpec.weaponId)) {
+    return false;
+  }
+  const specAmmoId = Number(pvp.generatedSpecAmmoId ?? -1);
+  if (specAmmoId > 0) {
+    equipAmmoFromInventory(player, state, specAmmoId, combatSnapshot);
+  }
+  if (tryActivateSpecial(player, target)) {
+    pvp.lastOneTickAt = nowMs;
+    markSpecUsed(pvp, nowMs);
+    scheduleSpecReview?.(state, nowMs);
+    return true;
+  }
+  return false;
+}
+
+function maybeUseSpecialAttack(context) {
+  const { player, state, target, nowMs, scheduleSpecReview } = context ?? {};
+  const pvp = state?.pvp;
+  if (!player || !pvp || !target) {
+    return false;
+  }
+
+  // Recheck queued specials even while the review timer is cooling down.
+  const S = server();
+  if (!canSpecTarget(player, target, S.special(player)) &&
+      (S.specialActive(player) || S.specialQueued(player))) {
+    S.cancelSpecial(player);
+  }
+
+  // A held KO weapon is stowed once the hold expires, even while spec review is cooling
+  // down or a pressure script owns the tick.
+  const stowDue = trackSpecWeaponHold(pvp, player, nowMs);
+  if (stowDue && S.attackReadyIn(player, 1) && !S.specialActive(player)) {
+    const stowSnapshot = getPvpCombatSnapshot(player, state, nowMs);
+    if (switchBackToPrimaryWeapon(player, state, stowSnapshot)) {
+      pvp.heldSpecWeaponId = 0;
+      pvp.specWeaponStowAt = 0;
+      scheduleSpecReview?.(state, nowMs);
+      return true;
+    }
+  }
+
+  if (!S.attackReadyIn(player, 1)) return false;
+  if (pvp.pressureAttackReviewed) return false;
+  if (pvp.backstep && S.attackDelay(player) > 1) return false;
+  if (pvp.backstep) pvp.nextSpecReviewAt = 0;
+
+  const profile = context?.profile ?? getPvpProfile(pvp.profileId);
+  const canCheckOneTick =
+    isVeteranOrEliteProfile(profile) &&
+    nowMs >= Number(pvp.lastOneTickAt ?? 0) + Math.max(600, Number(profile?.oneTickCooldownMs ?? 3000)) &&
+    nowMs >= Number(pvp.nextOneTickCheckAt ?? 0);
+  if (canCheckOneTick && maybeUseOneTickAttack(context, profile)) {
+    return true;
+  }
+  if (nowMs < Number(pvp.nextSpecReviewAt ?? 0)) {
+    return false;
+  }
+
+  const currentWeaponId = getWeaponId(player);
+  const currentSpecial = S.special(player) ?? getSpecialForWeaponId(currentWeaponId);
+
+  if (shouldUseSpecNow(player, target, state, profile, currentSpecial, currentWeaponId)) {
+    const activated = tryActivateSpecial(player, target);
+    if (activated) {
+      markSpecUsed(pvp, nowMs);
+      scheduleSpecReview?.(state, nowMs);
+      return true;
+    }
+  }
+
+  const combatSnapshot = getPvpCombatSnapshot(player, state, nowMs);
+  const inventorySpec = resolveInventorySpecWeapon(player, state, combatSnapshot);
+  const switchChance = Number(profile?.specSwitchChance ?? 0.4);
+  const finisher =
+    inventorySpec && isSpecFinisher(player, target, state, inventorySpec.special, inventorySpec.weaponId);
+  if (
+    inventorySpec &&
+    SUPPORTED_SPEC_WEAPONS.includes(inventorySpec.weaponId) &&
+    (finisher || Math.random() <= switchChance) &&
+    shouldUseSpecNow(player, target, state, profile, inventorySpec.special, inventorySpec.weaponId)
+  ) {
+    if (equipWeaponFromInventory(player, state, inventorySpec.slot, inventorySpec.weaponId)) {
+      const specAmmoId = Number(pvp.generatedSpecAmmoId ?? -1);
+      if (specAmmoId > 0) {
+        equipAmmoFromInventory(player, state, specAmmoId, combatSnapshot);
+      }
+      const activated = tryActivateSpecial(player, target);
+      if (activated) {
+        markSpecUsed(pvp, nowMs);
+      }
+      scheduleSpecReview?.(state, nowMs);
+      return true;
+    }
+  }
+
+  if (
+    currentWeaponId > 0 &&
+    currentWeaponId !== Number(pvp.generatedPrimaryWeaponId ?? -1) &&
+    currentSpecial &&
+    !S.specialActive(player)
+  ) {
+    switchBackToPrimaryWeapon(player, state, combatSnapshot);
+  }
+
+  scheduleSpecReview?.(state, nowMs);
+  return false;
+}
+
+module.exports = {
+  canSpecTarget,
+  isSpecFinisher,
+  resolveInventorySpecWeapon,
+  trackSpecWeaponHold,
+  maybeSwitchBackToPrimaryWeapon,
+  maybeUseSpecialAttack,
+};

@@ -6,11 +6,11 @@
 // A test's top-level `before` can run before its own resolver line, so install it here too.
 const effects = () => {
   require("../../dist/Server").Server.installProductionPathResolver();
-  return require("../../plugins/player-scripts/scripts/pvp/PvpEffects.PlayerScripts");
+  return require("../../plugins/bot-scripts/scripts/pvp/PvpEffects.BotScripts");
 };
 // The engine names spells ("Ice Barrage"); the game's handlers take the spell object.
 const spellObject = (spell) => (typeof spell === "string"
-  ? require("../../plugins/sdk/Data.PlayerSdk").combatSpellObject(spell) : spell);
+  ? require("../../plugins/player-sdk/Data.PlayerSdk").combatSpellObject(spell) : spell);
 
 const handlers = () => ({
   PrayerHandler: require("../../dist/game/content/PrayerHandler").PrayerHandler,

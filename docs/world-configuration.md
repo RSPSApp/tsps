@@ -18,7 +18,7 @@ enabled state. The `enabled` field, when present, must be a boolean.
     "BountyHunter": { "levelDifference": 10 },
     "Characters": { "maxPerAccount": 6 },
     "Prayer": { "enabled": true, "sequentialBurying": true },
-    "PlayerScripts": { "retreatTeleportChance": 25 },
+    "BotScripts": { "retreatTeleportChance": 25 },
     "Wilderness": { "pvpWorldLevelDifference": 10 }
   }
 }
@@ -254,16 +254,16 @@ Edgeville example:
 
 ## Bot activities
 
-`pluginConfig` `"PlayerScripts:allowedActivities"` limits what bots log in for. Unset, every kind
+`pluginConfig` `"BotScripts:allowedActivities"` limits what bots log in for. Unset, every kind
 does. A list lets only those activities log bots in, and any other is refused: `world` (the
-`PlayerScripts:population` startup bots, the Living World and the PvP plan included),
+`BotScripts:population` startup bots, the Living World and the PvP plan included),
 `bounty-hunter`, `last-man-standing`, `castle-wars`, `soul-wars`, `pest-control` and `developer`
 (`::bot`, `::bots`, the admin panels, plans deployed by hand, the agent MCP, `--stressTest`). The
 minigames' own switches, such as `LastManStanding:seedBots`, still apply on top.
 
 ```json
 {
-  "pluginConfig": { "PlayerScripts:allowedActivities": ["bounty-hunter", "last-man-standing"] }
+  "pluginConfig": { "BotScripts:allowedActivities": ["bounty-hunter", "last-man-standing"] }
 }
 ```
 
@@ -274,7 +274,7 @@ world, and the minigames keep their fill-ins. To bring a startup population back
 
 ```json
 {
-  "pluginConfig": { "PlayerScripts:allowedActivities": null }
+  "pluginConfig": { "BotScripts:allowedActivities": null }
 }
 ```
 
@@ -358,6 +358,14 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | `WildernessBosses:entryFee` | number (integer, >= 0, <= 2147483647) | *50,000, as on the Wiki (wilderness-bosses.json)* | **Wilderness boss cave entry fee.** Coins the lairs and the Escape Caves share as their entry fee. Boss kills take up to this much off it. 0 lets everyone in for free, with nothing to lose to a player killer. |
 | `WildernessBosses:requireDiary` | boolean | `true` | **Wilderness boss lairs need the diary.** As on the Wiki, each lair needs the medium Wilderness Diary or a Slayer task for that boss. Turn off to let anyone in. |
 
+#### Plugin area `bot-scripts` (`pluginConfig`)
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `BotScripts:allowedActivities` | json | *Every activity* | **Bot activities allowed.** A list of the activities bots may log in for; any other is refused, e.g. ["bounty-hunter", "last-man-standing"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest). |
+| `BotScripts:population` | json | `[]` | **BotScripts at startup.** Started at startup: deployment plans by id and bot groups, e.g. ["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}, {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
+| `BotScripts:retreatTeleportChance` | number (integer, >= 0, <= 100) | `25` | **PvP bot retreat teleport chance (%).** Percentage chance, rolled once when a BotScripts PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot. |
+
 #### Plugin area `combat` (`pluginConfig`)
 
 | Key | Type | Default | Description |
@@ -420,14 +428,6 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `quests:equipment-requirements` | boolean | `true` | **Quest equipment and spellbook requirements.** Require quest completion for equipment and spellbook access (including the Arceuus spells that need A Kingdom Divided and the Lunar spells that need Dream Mentor), and boss kills for ancient rings. Turn off to remove these restrictions. Player bots bypass equipment requirements. |
-
-#### Plugin area `player-scripts` (`pluginConfig`)
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `PlayerScripts:allowedActivities` | json | *Every activity* | **Bot activities allowed.** A list of the activities bots may log in for; any other is refused, e.g. ["bounty-hunter", "last-man-standing"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest). |
-| `PlayerScripts:population` | json | `[]` | **PlayerScripts at startup.** Started at startup: deployment plans by id and bot groups, e.g. ["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}, {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
-| `PlayerScripts:retreatTeleportChance` | number (integer, >= 0, <= 100) | `25` | **PvP bot retreat teleport chance (%).** Percentage chance, rolled once when a PlayerScripts PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot. |
 
 #### Plugin area `skills` (`pluginConfig`)
 
@@ -592,6 +592,24 @@ This table lists bundled plugins that have a description. The world config page 
 | `Yama` | Yama | bosses | yes | Yama at the bottom of the Chasm of Fire: the Voice of Yama, a solo instance, the three-phase fight with the Judge of Yama, the loot, and his contracts. (members only) |
 | `Zalcano` | Zalcano | bosses | yes | Zalcano under Prifddinas: the platforms and barrier, the shared fight, mining, refining, imbuing and throwing tephra, and contribution rewards. (members only) |
 | `Zulrah` | Zulrah | bosses | yes | Zulrah: the sacrificial boat from Zul-Andra, the fight at its shrine and what it leaves behind. (members only) |
+| `BankItemsScript` | BankItemsScript | bot-scripts | yes | Player script that banks a bot's items. |
+| `BossScript` | BossScript | bot-scripts | yes | Player script: kill a boss, with banking and prayer. (members only) |
+| `BotScripts` | BotScripts | bot-scripts | yes | Bots that play through the player SDK alone: each runs one player script (PvP, skilling, Living World), acting only through client clicks. |
+| `CombatScript` | CombatScript | bot-scripts | yes | Player script: train combat on the monsters that suit the bot, melee, ranged or magic. |
+| `FollowPlayerScript` | FollowPlayerScript | bot-scripts | yes | Player script: a companion that follows a player and fights beside them. |
+| `GatherScript` | GatherScript | bot-scripts | yes | Player script that gathers from objects or NPCs for any gathering skill. |
+| `GeLifeScript` | GeLifeScript | bot-scripts | yes | Player script: life around the Grand Exchange. |
+| `LivingWorld` | LivingWorld | bot-scripts | yes | Living World accounts as BotScripts bots: the living_world player script. |
+| `MakeScript` | MakeScript | bot-scripts | yes | Player script: the make methods (cooking to runecrafting) from the bank. |
+| `MinigameScripts` | MinigameScripts | bot-scripts | yes | Player scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
+| `PvpFighterScript` | PvpFighterScript | bot-scripts | yes | Player script: the PvP bots' fighting, as a configurable script. |
+| `PyramidPlunderScript` | PyramidPlunderScript | bot-scripts | yes | Player script: Pyramid Plunder. (members only) |
+| `QuestScript` | QuestScript | bot-scripts | yes | Player script: free-to-play quests played through the player SDK. |
+| `RoamScript` | RoamScript | bot-scripts | yes | Player script: hang around a place, walking about it now and then. |
+| `SkillingScript` | SkillingScript | bot-scripts | yes | Player script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script. |
+| `SlayerScript` | SlayerScript | bot-scripts | yes | Player script: Slayer tasks from a master, hunted with train_combat. (members only) |
+| `StressTestScript` | StressTestScript | bot-scripts | yes | Player script: bots that load-test player updates. |
+| `WalkToScript` | WalkToScript | bot-scripts | yes | Player script that walks a bot to a tile. |
 | `AnimationStalls` | AnimationStalls | combat | yes | Holds a place for fully stalling animations, where movement and hits freeze, that the cache cannot express. It has no entries yet. |
 | `ArceuusQuestLock` | ArceuusQuestLock | combat | yes | Blocks the Arceuus combat and utility spells until A Kingdom Divided is done, except Ghostly Grasp, Inferior Demonbane, teleports and reanimation. |
 | `Burns` | Burns | combat | yes | Player-inflicted burns on monsters: a 4-tick damage hitsplat that stacks up to five times, with boss immunities. (members only) |
@@ -1076,30 +1094,11 @@ This table lists bundled plugins that have a description. The world config page 
 | `JsonPlayerPersistence` | JsonPlayerPersistence | persistence | yes | Saves each character as a JSON file under data/saves/characters. Skipped when the server runs inside a browser host. |
 | `SaveEvents` | SaveEvents | persistence | yes | Requests an immediate player save after important events: quest completions, reward-shop purchases, valuable discards and valuable drops. |
 | `SqlitePlayerPersistence` | SqlitePlayerPersistence | persistence | yes | Saves players to a SQLite database (data/saves/players.sqlite) and can import older JSON character saves. |
+| `PlayerSdk` | PlayerSdk | player-sdk | yes | The player SDK: client-view state reads, client-message clicks and whole actions for one player, used by the agent MCP, player scripts and AI bots. |
 | `QuestHelper` | OfflineQuestHelper | quests | yes | Runs the offline Quest Helper, answering the client's quest-helper plugin messages from the player's varps and the cache. |
 | `QuestCape` | QuestCape | quests | yes | Sells the Quest point cape and hood for 99,000 coins from the Wise Old Man once the player has finished every quest that counts. (members only) |
 | `QuestCommand` | QuestCommand | quests | yes | Adds the admin ::quest command to show, set, complete or reset a player's quest stage, for testing quest-gated content. |
 | `Quests` | Quests | quests | yes | Registers every implemented quest from the quests folder, members and free-to-play, plus their shared widgets and ground items. |
-| `BankItemsScript` | BankItemsScript | player-scripts | yes | Player script that banks a bot's items. |
-| `BossScript` | BossScript | player-scripts | yes | Player script: kill a boss, with banking and prayer. (members only) |
-| `CombatScript` | CombatScript | player-scripts | yes | Player script: train combat on the monsters that suit the bot, melee, ranged or magic. |
-| `FollowPlayerScript` | FollowPlayerScript | player-scripts | yes | Player script: a companion that follows a player and fights beside them. |
-| `GatherScript` | GatherScript | player-scripts | yes | Player script that gathers from objects or NPCs for any gathering skill. |
-| `GeLifeScript` | GeLifeScript | player-scripts | yes | Player script: life around the Grand Exchange. |
-| `LivingWorld` | LivingWorld | player-scripts | yes | Living World accounts as PlayerScripts bots: the living_world player script. |
-| `MakeScript` | MakeScript | player-scripts | yes | Player script: the make methods (cooking to runecrafting) from the bank. |
-| `MinigameScripts` | MinigameScripts | player-scripts | yes | Player scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
-| `PvpFighterScript` | PvpFighterScript | player-scripts | yes | Player script: the PvP bots' fighting, as a configurable script. |
-| `PyramidPlunderScript` | PyramidPlunderScript | player-scripts | yes | Player script: Pyramid Plunder. (members only) |
-| `QuestScript` | QuestScript | player-scripts | yes | Player script: free-to-play quests played through the player SDK. |
-| `RoamScript` | RoamScript | player-scripts | yes | Player script: hang around a place, walking about it now and then. |
-| `PlayerScripts` | PlayerScripts | player-scripts | yes | Bots that play through the player SDK alone: each runs one player script (PvP, skilling, Living World), acting only through client clicks. |
-| `SkillingScript` | SkillingScript | player-scripts | yes | Player script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script. |
-| `SlayerScript` | SlayerScript | player-scripts | yes | Player script: Slayer tasks from a master, hunted with train_combat. (members only) |
-| `StressTestScript` | StressTestScript | player-scripts | yes | Player script: bots that load-test player updates. |
-| `WalkToScript` | WalkToScript | player-scripts | yes | Player script that walks a bot to a tile. |
-| `WintertodtScript` | WintertodtScript | player-scripts | yes | Player script: Wintertodt. (members only) |
-| `PlayerSdk` | PlayerSdk | sdk | yes | The player SDK: client-view state reads, client-message clicks and whole actions for one player, used by the agent MCP, player scripts and AI bots. |
 | `Agility` | Agility | skills | yes | The Agility skill: rooftop and other obstacle courses, lap counting, marks of grace and Grace's lap counts and lap-counter toggle. (members only) |
 | `AgilityDispenser` | AgilityDispenser | skills | yes | The Wilderness Agility Course dispenser: lap tickets, the 150,000 coin fee and reward streak, and tag, pay and redeem for loot or XP. (members only) |
 | `BarbarianPyres` | BarbarianPyres | skills | yes | Barbarian funeral pyres by Otto's Grotto: carve a pyre ship, load bones, light it, with the elite clue and ferocious barbarian spirit. (members only) |

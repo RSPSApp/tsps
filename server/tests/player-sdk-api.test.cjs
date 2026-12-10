@@ -1,6 +1,6 @@
 // Run: node --test tests/player-sdk-api.test.cjs
 //
-// The player SDK's API: its reference (plugins/sdk/API.md) is current, and it covers rs-sdk's.
+// The player SDK's API: its reference (plugins/player-sdk/API.md) is current, and it covers rs-sdk's.
 // rs-sdk's method names are listed here as of its sdk/API.md, so a script written against rs-sdk
 // finds the same `bot` and `sdk` methods; the few it has that make no sense here are named, with
 // the reason.
@@ -8,8 +8,8 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const fs = require("node:fs");
 require("../dist/Server").Server.installProductionPathResolver();
-const { PlayerActions } = require("../plugins/sdk/PlayerActions.PlayerSdk");
-const { PlayerSDK } = require("../plugins/sdk/Sdk.PlayerSdk");
+const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
+const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
 const { render, OUT } = require("../scripts/player-sdk-api.cjs");
 
 const RS_SDK_BOT = [
@@ -59,7 +59,7 @@ const NOT_HERE = {
 
 const has = (Class, name) => typeof Class.prototype[name] === "function";
 
-test("plugins/sdk/API.md is current (node scripts/player-sdk-api.cjs)", () => {
+test("plugins/player-sdk/API.md is current (node scripts/player-sdk-api.cjs)", () => {
   assert.equal(fs.readFileSync(OUT, "utf8"), render(), "API.md is out of date: run node scripts/player-sdk-api.cjs");
 });
 

@@ -1007,9 +1007,9 @@ test("a bot's turn is its clicks: the match answers its pest_control script and 
 
 test("the pest_control script kits its bot for its lander's level", () => {
   require("./helpers/sdk-core.cjs");
-  const { scripts } = require("../plugins/player-scripts/scripts/MinigameScripts.plugin");
-  const { getKit, kitCombatLevel } = require("../plugins/player-scripts/scripts/pvp/PvpKits.PlayerScripts");
-  const { getPvpProfile } = require("../plugins/player-scripts/scripts/pvp/PvpAssignment.PlayerScripts");
+  const { scripts } = require("../plugins/bot-scripts/scripts/MinigameScripts.plugin");
+  const { getKit, kitCombatLevel } = require("../plugins/bot-scripts/scripts/pvp/PvpKits.BotScripts");
+  const { getPvpProfile } = require("../plugins/bot-scripts/scripts/pvp/PvpAssignment.BotScripts");
   const script = scripts.find((entry) => entry.id === "pest_control");
   assert.equal(script.minigame, "pest-control");
   for (const boat of plugin._test.BOATS) {

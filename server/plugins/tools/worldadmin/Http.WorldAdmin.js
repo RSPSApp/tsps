@@ -180,7 +180,7 @@ function createRequestHandler(access, actions, worldSettingKeys) {
     }
     if (["/bot-editor", "/bot-workflows", "/bot-graph"].includes(url.pathname)) {
       if (method !== "GET") throw new HttpError(405, "Method not allowed");
-      send(response, 302, "", { Location: "/?view=player-scripts" });
+      send(response, 302, "", { Location: "/?view=bot-scripts" });
       return;
     }
     if (["/api/bot-editor", "/api/bot-editor-validate", "/api/bot-editor-search"].includes(url.pathname)) {

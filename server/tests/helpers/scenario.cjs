@@ -25,9 +25,9 @@ const { RegionManager } = require(path.join(ROOT, "dist/game/collision/RegionMan
 const { AreaManager } = require(path.join(ROOT, "dist/game/model/areas/AreaManager"));
 const { TaskManager } = require(path.join(ROOT, "dist/game/task/TaskManager"));
 const { WeaponInterfaceManager } = require(path.join(ROOT, "dist/game/content/combat/WeaponInterfaceManager"));
-const { PlayerSDK } = require(path.join(ROOT, "plugins/sdk/Sdk.PlayerSdk"));
-const Runner = require(path.join(ROOT, "plugins/sdk/Runner.PlayerSdk"));
-const { planSetup, applySetup } = require(path.join(ROOT, "plugins/player-scripts/AccountSetup.PlayerScripts"));
+const { PlayerSDK } = require(path.join(ROOT, "plugins/player-sdk/Sdk.PlayerSdk"));
+const Runner = require(path.join(ROOT, "plugins/player-sdk/Runner.PlayerSdk"));
+const { planSetup, applySetup } = require(path.join(ROOT, "plugins/bot-scripts/AccountSetup.BotScripts"));
 
 const DEFAULT_MAX_TICKS = 500;
 let booted = null;
@@ -67,7 +67,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 /**
  * A fresh player in the world for one test, removed when the test ends.
  * setup: at [x, y, z?], seed (number), name, and any account setup field (skills, inventory,
- * equipment, bank, quests, spellbook… plugins/player-scripts/AccountSetup.PlayerScripts.js), applied
+ * equipment, bank, quests, spellbook… plugins/bot-scripts/AccountSetup.BotScripts.js), applied
  * as a deployment applies it.
  */
 async function scenario(t, setup = {}) {

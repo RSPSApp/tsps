@@ -74,7 +74,7 @@ source catalogue. Fairy rings require their source plugin enabled.
 
 ## Current panel integration
 
-The five visible tabs are Players, Teleports, Player editor, Cheats and Spawn. Bots are controlled from the `::bots` window (PlayerScripts), not from this panel.
+The five visible tabs are Players, Teleports, Player editor, Cheats and Spawn. Bots are controlled from the `::bots` window (BotScripts), not from this panel.
 Players selects a shared target; Edit player enters the combined editor. Its
 sections are Skills, Quests, Staff, Inventory, Equipment, Bank and Character.
 Character owns the four spellbooks and permanent prayer unlocks. 

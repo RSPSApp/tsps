@@ -6,7 +6,7 @@ Server.installProductionPathResolver();
 const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
 const { Skill } = require('../dist/game/model/Skill');
 const { CombatType } = require('../dist/game/content/combat/CombatType');
-const Chatter = require('../plugins/player-scripts/scripts/pvp/PvpChatter.PlayerScripts');
+const Chatter = require('../plugins/bot-scripts/scripts/pvp/PvpChatter.BotScripts');
 
 test('getRandomLine selects from the requested category, including every RNG fallback', t => {
   let roll = 0;
@@ -593,7 +593,7 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     const { Player } = require('../dist/game/entity/impl/player/Player');
     const { Location } = require('../dist/game/model/Location');
     const { Wilderness } = require('../dist/game/content/wilderness/Wilderness');
-    const { AvengeOpponentPolicy } = require('../plugins/player-scripts/scripts/pvp/AvengeOpponentPolicy.PlayerScripts');
+    const { AvengeOpponentPolicy } = require('../plugins/bot-scripts/scripts/pvp/AvengeOpponentPolicy.BotScripts');
     const player = (username, bot = false, x = 3200) => {
       const who = new Player(null, new Location(x, 3600, 0));
       who.setUsername(username); who.setPlayerBot(bot); who.setRegistered(true);
@@ -619,10 +619,10 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     const lines = [];
     t.mock.method(bot, 'forceChat', line => lines.push(line));
     // The policy hears the death as sdk.server does: player handles.
-    const { BotServer: Handles } = require('../plugins/sdk/Server.PlayerSdk');
+    const { BotServer: Handles } = require('../plugins/player-sdk/Server.PlayerSdk');
     policy.handle({ killer: Handles.handleOf(killer), victim: Handles.handleOf(victim), nowMs: 1000 });
     assert.equal(engage.mock.callCount(), 1, 'the same human contribution still triggers the reaction');
-    const { BotServer } = require('../plugins/sdk/Server.PlayerSdk');
+    const { BotServer } = require('../plugins/player-sdk/Server.PlayerSdk');
     const [engager, engagerState, target, at] = engage.mock.calls[0].arguments;
     assert.deepEqual([BotServer.playerOf(engager), engagerState, BotServer.playerOf(target), at], [bot, state, human, 1000]);
     assert.deepEqual(lines, taunts);

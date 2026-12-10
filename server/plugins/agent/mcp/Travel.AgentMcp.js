@@ -8,7 +8,7 @@
 // planned path instead of walked, except a few tiles either side of every Area change and every
 // wilderness tile. Transports are still clicked. Every hop is listed in the result's legs.
 const { skipPlan } = require("./TravelRoutes.AgentMcp");
-const { createTravel, describe, describeLeg, transportKey, asTile, chebyshev, itemGroupsOf, CLICK_RADIUS, setTransports } = require("../../sdk/Travel.PlayerSdk");
+const { createTravel, describe, describeLeg, transportKey, asTile, chebyshev, itemGroupsOf, CLICK_RADIUS, setTransports } = require("../../player-sdk/Travel.PlayerSdk");
 
 // Path tiles walked per click: well inside the route finder's 128-tile window.
 const WALK_STEP = 30;

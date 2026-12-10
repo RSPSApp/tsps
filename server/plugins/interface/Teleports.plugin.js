@@ -1,7 +1,7 @@
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { TeleportHandler } = require("../../src/main/typescript/elvarg/game/model/teleportation/TeleportHandler");
 const { GameConstants } = require("../../src/main/typescript/elvarg/game/GameConstants");
-const { getEnabledWildernessHotspots } = require("../player-scripts/scripts/pvp/WildernessHotspotRegistry.PlayerScripts");
+const { getEnabledWildernessHotspots } = require("../bot-scripts/scripts/pvp/WildernessHotspotRegistry.BotScripts");
 
 const HOME_TELEPORT_BUTTON_IDS = new Set([19210, 21741]);
 const TRAINING_TELEPORT_BUTTON_IDS = new Set([1164, 13035, 30064]);

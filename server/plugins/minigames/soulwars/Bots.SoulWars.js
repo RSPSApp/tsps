@@ -11,7 +11,7 @@
  *   is never removed for inactivity.
  * Bots pocket their kills' fragments rather than picking them off the floor.
  *
- * The bots are PlayerScripts bots on the `soul_wars` script: each turn the script asks
+ * The bots are BotScripts bots on the `soul_wars` script: each turn the script asks
  * `soul-wars:bot-turn` and this file answers with clicks to make (walk, Pass a barrier,
  * Sacrifice-fragments at the obelisk, Heal with bandages, Attack). So they show in ::bots, the
  * agent MCP and the panel, and can be stopped there.
@@ -22,8 +22,8 @@ const Control = require("./Control.SoulWars");
 const Souls = require("./Souls.SoulWars");
 const Lobby = require("./Lobby.SoulWars");
 const { isFoodItem } = require("../../items/Food.plugin");
-const Minigames = require("../common/PlayerScripts.Minigames");
-const { planRoute } = require("../../sdk/LongRoutePlanner.PlayerSdk");
+const Minigames = require("../common/BotScripts.Minigames");
+const { planRoute } = require("../../player-sdk/LongRoutePlanner.PlayerSdk");
 
 const SCRIPT = "soul_wars";
 const GAME = "soul-wars";
@@ -63,7 +63,7 @@ function order(player, next) {
   list.push(next);
 }
 /**
- * How a bot is made, and its clicks (a test swaps them): `create` logs a PlayerScripts bot in on the
+ * How a bot is made, and its clicks (a test swaps them): `create` logs a BotScripts bot in on the
  * soul_wars script (its kit goes on at its first turn); `walk` and `order` hand its script a click.
  */
 const engine = {

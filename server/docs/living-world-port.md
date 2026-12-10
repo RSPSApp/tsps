@@ -3,7 +3,7 @@
 The Living World bots package (progressive bots, Living World, Auto-skill, Auto-bossing, GE hub,
 gambling, Sailing, the PK brain) ran inside the PlayerBots framework and reached into the server's
 classes. Here every behaviour is a player script that uses the player SDK only
-([player-scripts.md](agents/player-scripts.md)), and the "Living World" is plans over those scripts
+([bot-scripts.md](agents/bot-scripts.md)), and the "Living World" is plans over those scripts
 ([player-sdk.md](player-sdk.md#living-world)). This page says what is done, what is deliberately
 different, and what is not done.
 
@@ -41,7 +41,7 @@ different, and what is not done.
 ## How well it is checked
 
 The scripts are unit-tested against a fake SDK (what they ask for, in what order, when they stop;
-`tests/player-scripts-*.test.cjs`) and the plans and director against their rules.
+`tests/bot-scripts-*.test.cjs`) and the plans and director against their rules.
 
 Played in a running server over the agent MCP, each with a fresh account:
 
@@ -58,4 +58,4 @@ Played in a running server over the agent MCP, each with a fresh account:
 Everything else (the director picking these jobs for a whole account, the plans at their full size) is
 checked against the rules and fake SDKs only. NPC names, item names on the Grand Exchange, dialogue wording
 and walk targets are the first thing to check when a script is tried somewhere new (see
-[player-scripts.md](agents/player-scripts.md#using-the-agent-mcp)).
+[bot-scripts.md](agents/bot-scripts.md#using-the-agent-mcp)).

@@ -6,7 +6,7 @@
 
 require("../../dist/Server").Server.installProductionPathResolver();
 const { PluginManager } = require("../../dist/plugins/PluginManager");
-const { bindCoreApi } = require("../../plugins/sdk/Core.PlayerSdk");
+const { bindCoreApi } = require("../../plugins/player-sdk/Core.PlayerSdk");
 
 const core = PluginManager.getCoreApi();
 bindCoreApi(core);

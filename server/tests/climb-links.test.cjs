@@ -139,6 +139,16 @@ test('declared Wizards Tower pair links both ways from plugin data', () => {
     assert.deepEqual(lands(down, ClimbLinks.DOWN, new Location(3105, 3162, 0)), [3104, 9576, 0]);
 });
 
+test('the Tutorial Island rat-pen ladder links the combat cave to the bank (rev 242 puts the cave end 5 tiles off the surface column)', () => {
+    // Cache rev 242 places the cave ladder at 3111,9531 and the surface one at 3111,3126; the
+    // 6400-tile underground offset points at 3111,3131, five tiles past the surface ladder, so the
+    // generic search finds nothing and the pair is declared. The up landing is the tutorial's own.
+    assert.deepEqual(lands(mapObject(3111, 9531, 0, 9727), ClimbLinks.UP, new Location(3111, 9530, 0)), [3111, 3127, 0]);
+    assert.deepEqual(lands(mapObject(3111, 3126, 0, 9728), ClimbLinks.DOWN, new Location(3111, 3127, 0)), [3111, 9530, 0]);
+    assert.equal(RegionManager.blocked(new Location(3111, 3127, 0), null), false, 'the up landing is walkable');
+    assert.equal(RegionManager.blocked(new Location(3111, 9530, 0), null), false, 'the down landing is walkable');
+});
+
 test('the Forthos Ruin staircase returns to the surface across the offset between regions', () => {
     const upstairs = new Location(1670, 3569, 0);
     const downstairs = new Location(1800, 9968, 0);

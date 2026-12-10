@@ -250,3 +250,28 @@ test("kept rows replace a bot that dies; near rows keep bots around Wilderness p
   assert.deepEqual(gone.slice(1).sort(), spawned.slice(3).map((bot) => bot.name).sort(), "then log out");
   assert.equal(Plans.list().find((plan) => plan.id === "keep-test").deployed.bots.length, 2, "the kept row stays full");
 });
+
+test("a plan on players: each player takes one bot's place and runs that row's script on itself", () => {
+  const api = setup();
+  const runs = [];
+  api.onCustomEvent("sdk:run-script", (event) => {
+    runs.push(event);
+    event.execution = { params: event.params, summary: () => ({ status: "running" }) };
+  });
+  control("plan-save", { plan: { id: "duo", name: "Duo", rows: [
+    { script: "roam", count: 2, params: { radius: 5 } },
+    { script: "skilling", count: 1, params: { routine: "oak_trees" } },
+  ] } });
+  assert.throws(() => control("plan-players", { id: "duo", players: ["Ann", "Bob"] }), /needs 3\+ players, 2 named/);
+  assert.throws(() => control("plan-players", { id: "duo", players: [] }), /Name the players/);
+  assert.deepEqual(control("plan-players", { id: "duo", players: ["Ann", "Bob", "Cy"] }).map((row) => [row.script, row.players]), [["roam", ["Ann", "Bob"]], ["skilling", ["Cy"]]]);
+  const deployed = control("plan-deploy", { id: "duo", players: ["Ann", "Bob", "Cy"] });
+  assert.deepEqual(deployed.players, ["Ann", "Bob", "Cy"]);
+  assert.deepEqual(deployed.bots, []);
+  assert.deepEqual(runs.map((run) => [run.username, run.id]), [["Ann", "roam"], ["Bob", "roam"], ["Cy", "skilling"]]);
+  assert.deepEqual(spawned, [], "no new bots are logged in");
+  control("plan-stop", { id: "duo" });
+  // A plan that fills itself from where players are has no one to give to players.
+  control("plan-save", { plan: { id: "hunt", name: "Hunt", rows: [{ script: "roam", count: 1, near: "wilderness-players" }] } });
+  assert.throws(() => control("plan-players", { id: "hunt", players: ["Ann"] }), /deploy it as bots/);
+});

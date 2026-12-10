@@ -9,7 +9,8 @@
 //   Scripts   every bot script with a draft of its parameters to edit before deploying, and who
 //             runs it: new bots where you stand (how many), you, or another player by name.
 //   Plans     bot plans (Plans.BotScripts): set a plan's variables (how many of each kind, where,
-//             which persona), deploy here, stop, delete, and Save bots, which saves the bots in the game
+//             which persona), pick who runs it (new bots here, you, or players by name: each takes one
+//             bot's place and runs its script on itself), deploy, stop, delete, and Save bots, which saves the bots in the game
 //             now as a plan.
 //   Me        Auto-skill, after the Living World bots' window: pick a skill, then one of its jobs
 //             (nearest first, with how far and which way), where to do it and at what pace, Start.
@@ -180,9 +181,12 @@ function makeHandlers(ctx) {
         const draft = draftOf(state, { id: `plan:${row.plan.id}` });
         const variables = Object.entries(row.plan.variables ?? {}).map(([key, spec]) => ({ kind: "param", key, spec, label: spec.label ?? key, value: draft.params[key] ?? spec.default }));
         // What a deployment would log in, with the variables as set here: nothing starts until Deploy.
+        const onPlayers = draft.target !== 0;
+        const names = draft.target === 1 ? [me(player)] : draft.player.split(",").map((name) => name.trim()).filter(Boolean);
         let preview;
         try {
-          preview = control("plan-preview", { id: row.plan.id, location: here(player), variables: draft.params });
+          const rows = onPlayers ? control("plan-players", { id: row.plan.id, players: names, variables: draft.params }) : undefined;
+          preview = control("plan-preview", { id: row.plan.id, location: here(player), variables: draft.params, rows });
         } catch (error) {
           preview = { rows: [], bots: 0, players: 0, problems: [error.message] };
         }
@@ -190,9 +194,11 @@ function makeHandlers(ctx) {
           kind: "info", label: `${entry.count} ${entry.script}`,
           value: entry.players ? entry.players.join(", ") : entry.where ? `${entry.where.x} ${entry.where.y}` : "here",
         }));
-        const fields = [...variables, ...rows];
+        const where = [{ kind: "target", label: "Run on", value: TARGETS[draft.target] }];
+        if (draft.target === 2) where.push({ kind: "player", label: "Players", value: draft.player || "(type names, comma apart)" });
+        const fields = [...where, ...variables, ...rows];
         const total = preview.players ? `${preview.bots} bots + ${preview.players} players` : `${preview.bots} bots`;
-        const subtitle = row.plan.deployed ? `Deployed: ${row.plan.deployed.bots.length} bots`
+        const subtitle = row.plan.deployed ? `Deployed: ${row.plan.deployed.bots.length} bots${row.plan.deployed.players?.length ? ` + ${row.plan.deployed.players.length} players` : ""}`
           : preview.problems.length ? `Would not deploy: ${preview.problems[0]}`
             : `Deploy logs in ${total}${row.plan.description ? `. ${row.plan.description}` : ""}`;
         return { title: row.plan.name, subtitle, fields };
@@ -239,6 +245,9 @@ function makeHandlers(ctx) {
   };
 
   const scriptOf = (id) => control("scripts").find((script) => script.id === id) ?? null;
+
+  /** What a draft belongs to: the selected script, or the selected plan. */
+  const subjectOf = (state, row) => (state.tab === TAB.PLANS ? { id: `plan:${row.key}` } : row.script);
 
   function draftOf(state, script) {
     let draft = state.drafts.get(script.id);
@@ -437,7 +446,7 @@ function makeHandlers(ctx) {
           });
           return true;
         case "target": {
-          const draft = draftOf(state, row.script);
+          const draft = draftOf(state, subjectOf(state, row));
           draft.target = reset ? 0 : (draft.target + 1) % TARGETS.length;
           break;
         }
@@ -453,7 +462,7 @@ function makeHandlers(ctx) {
           }
           break;
         case "player":
-          ask(player, state, "Player name:", (answer) => { draftOf(state, row.script).player = answer; });
+          ask(player, state, state.tab === TAB.PLANS ? "Player names (comma apart):" : "Player name:", (answer) => { draftOf(state, subjectOf(state, row)).player = answer; });
           return true;
         case "job":
           if (field.tooLow) state.status = `You need level ${field.value.replace(/\D/g, "")} for that`;
@@ -558,9 +567,12 @@ function makeHandlers(ctx) {
           return `Stopped ${row.label}: ${stopped.removed.length} bots logged out`;
         }
         {
-          const variables = draftOf(state, { id: `plan:${row.key}` }).params;
-          const result = control("plan-deploy", { id: row.key, location: here(player), source: "bots", variables });
-          return `${row.label}: ${result.bots.length} bots${result.problems.length ? `; ${result.problems[0]}` : ""}`;
+          const draft = draftOf(state, { id: `plan:${row.key}` });
+          const players = draft.target === 0 ? null : draft.target === 1 ? [me(player)] : draft.player.split(",").map((name) => name.trim()).filter(Boolean);
+          if (draft.target === 2 && !players.length) return "Type the players' names first (Players row)";
+          const result = control("plan-deploy", { id: row.key, location: here(player), source: "bots", variables: draft.params, players });
+          const who = result.players.length ? `${result.players.length} players` : `${result.bots.length} bots`;
+          return `${row.label}: ${who}${result.problems.length ? `; ${result.problems[0]}` : ""}`;
         }
       case TAB.ME: {
         if (slot === 1) {

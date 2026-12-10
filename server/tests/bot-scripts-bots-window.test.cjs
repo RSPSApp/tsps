@@ -101,7 +101,8 @@ function fakeControl() {
       case "remove": return {};
       case "removeall": return { removed: ["sb1"] };
       case "plan-preview": return { rows: plans[0].rows.map((r) => ({ ...r, where: args.location })), bots: 4, players: 0, problems: [] };
-      case "plan-deploy": plans[0].deployed = { bots: ["a", "b"] }; return { bots: ["a", "b"], problems: [] };
+      case "plan-players": return plans[0].rows.map((r) => ({ script: r.script, params: {}, players: args.players }));
+      case "plan-deploy": plans[0].deployed = { bots: args.players ? [] : ["a", "b"], players: args.players ?? [] }; return args.players ? { bots: [], players: args.players, problems: [] } : { bots: ["a", "b"], players: [], problems: [] };
       case "plan-stop": plans[0].deployed = null; return { removed: ["a", "b"] };
       case "plan-save": plans.push({ ...args.plan, source: "saved", deployed: null }); return args.plan;
       case "plan-delete": return {};
@@ -204,7 +205,9 @@ test("Plans tab: deploy and stop a plan, save the bots as a plan", () => {
   const player = fakePlayer();
   ui.open(player, L.TAB.PLANS);
   ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
-  assert.equal(text(player, K.FIELD_LABEL[0]), "4 skilling");
+  assert.equal(text(player, K.FIELD_LABEL[0]), "Run on");
+  assert.equal(text(player, K.FIELD_VALUE[0]), "New bots");
+  assert.equal(text(player, K.FIELD_LABEL[1]), "4 skilling");
   assert.match(text(player, K.SUBTITLE), /Deploy logs in 4 bots/);
   assert.ok(!calls.some(([action]) => action === "plan-deploy"), "previewing starts nothing");
   ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.PLANS][0][0]) });
@@ -217,6 +220,28 @@ test("Plans tab: deploy and stop a plan, save the bots as a plan", () => {
   const saved = calls.find(([action]) => action === "plan-save")[1].plan;
   assert.equal(saved.id, "my-roamers");
   assert.deepEqual(saved.rows[0], { script: "roam", count: 1, params: { radius: 6, run: false }, location: { x: 3201, y: 3211, z: 0 } });
+});
+
+test("Plans tab: run a plan on yourself or on named players instead of new bots", () => {
+  const { control, calls } = fakeControl();
+  const ui = makeHandlers(ctxOf(control));
+  const player = fakePlayer();
+  ui.open(player, L.TAB.PLANS);
+  ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
+  ui.clickField({ player, ...click(K.FIELD_BAND[0]) }); // Run on: Me
+  assert.equal(text(player, K.FIELD_VALUE[0]), "Me");
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.PLANS][0][0]) });
+  assert.deepEqual(calls.filter(([action]) => action === "plan-deploy").at(-1)[1].players, ["Admin"]);
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.PLANS][0][1]) }); // Stop
+  ui.clickField({ player, ...click(K.FIELD_BAND[0]) }); // Run on: A player
+  assert.equal(text(player, K.FIELD_VALUE[0]), "A player");
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.PLANS][0][0]) });
+  assert.match(text(player, K.STATUS), /Type the players' names/);
+  ui.clickField({ player, ...click(K.FIELD_BAND[1]) }); // Players
+  player.input.execute("Ann, Bob");
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.PLANS][0][0]) });
+  assert.deepEqual(calls.filter(([action]) => action === "plan-deploy").at(-1)[1].players, ["Ann", "Bob"]);
+  assert.match(text(player, K.STATUS), /2 players/);
 });
 
 test("Me tab (Auto-skill): jobs by skill with levels, tick one, start skilling on yourself, stop", () => {

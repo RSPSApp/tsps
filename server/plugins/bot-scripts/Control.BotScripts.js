@@ -21,7 +21,9 @@
 //   plans                                          the bot plans (Plans.BotScripts), each with what it has deployed
 //   plan-save   plan                               add or replace a plan
 //   plan-delete id                                 delete a plan (stops it first)
-//   plan-deploy id, location?, variables?          deploy a plan; rows without a location use this one; variables
+//   plan-deploy id, location?, variables?, players?  deploy a plan; rows without a location use this one; variables;
+//                                                   players: named players run the plan's bots (one each) instead of new bots
+//   plan-players id, players, variables?            the plan's rows with those players in the bots' places
 //                                                  are values for the plan's declared variables (defaults otherwise)
 //   play-many   players, script, params            one script on several online players (bots or real)
 //   plan-stop   id                                 log a plan's bots out
@@ -190,8 +192,11 @@ const actions = {
     if (Plans.list().find((plan) => plan.id === String(id).toLowerCase())?.deployed) stopPlan({ id });
     return Plans.remove(id);
   },
-  "plan-deploy": ({ id, location, source = "plan", rows, variables }) => Plans.deploy(id, {
-    location, source, rows, variables: Plans.coerceVariables(Plans.get(id), variables ?? {}),
+  // The rows of a plan as players run them (one named player per bot), for plan-deploy/-preview `rows`.
+  "plan-players": ({ id, players, variables }) => Plans.onPlayers(id, players, Plans.coerceVariables(Plans.get(id), variables ?? {})),
+  "plan-deploy": ({ id, location, source = "plan", rows, players, variables }) => Plans.deploy(id, {
+    location, source, rows: players ? actions["plan-players"]({ id, players, variables }) : rows,
+    variables: Plans.coerceVariables(Plans.get(id), variables ?? {}),
     deploy: (args) => deploy(args),
     play: (args) => play(args),
   }),

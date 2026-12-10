@@ -335,6 +335,31 @@ function deploy(id, { location, deploy: deployBots, play, source = "plan", rows:
 }
 
 /**
+ * The plan's rows run by players instead of new bots: each named player takes one bot's place, in
+ * the order of the rows (a row of 3 takes 3 players), and runs that row's script and parameters on
+ * itself (one script = one player's brain). Rows that fill themselves from where players are
+ * (`near`) have no one to give. Fails when the plan needs more players than were named.
+ */
+function onPlayers(id, players, variables = {}) {
+  const base = get(id);
+  const values = resolveVariables(base, variables);
+  const names = [...new Set((players ?? []).map((name) => String(name).trim()).filter(Boolean))];
+  if (!names.length) fail("Name the players that take the plan's place");
+  const rows = [];
+  let taken = 0;
+  for (const row of base.rows.map((entry) => substitute(entry, values))) {
+    if (row.near) fail(`Plan ${base.name} fills itself from where players are: deploy it as bots`);
+    const wanted = row.players ? row.players.length : row.count;
+    if (!wanted) continue;
+    if (taken + wanted > names.length) fail(`Plan ${base.name} needs ${taken + wanted}+ players, ${names.length} named`);
+    rows.push({ script: row.script, params: row.params, players: names.slice(taken, taken + wanted) });
+    taken += wanted;
+  }
+  if (!rows.length) fail(`Plan ${base.name} has nobody to run`);
+  return rows;
+}
+
+/**
  * What deploying a plan would do, without doing it: the rows with their variables filled in, how
  * many bots log in where, and what would stop it (no location, a count out of range, an unknown
  * script, already deployed). Nothing is spawned and nothing is saved.
@@ -520,6 +545,6 @@ function reset() {
 }
 
 module.exports = {
-  coerceVariables, resolveVariables, substitute, DEFAULTS, MAX_ROWS, list, get, save, remove, deploy, preview, stop, forget,
+  coerceVariables, resolveVariables, substitute, DEFAULTS, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
   registerPluginPlan, normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

@@ -1722,6 +1722,19 @@
       }
     ]
   },
+  "pheasantCostume": {
+    "$comment": "https://oldschool.runescape.wiki/w/Pheasant_costume, Pheasant_tail_feathers and each piece's Creation table: a needle with thread, or a costume needle with none, on pheasant tail feathers opens one menu with the four pieces. Every piece takes 15 feathers, Crafting 2, 15 XP and 3 ticks. The menu order (Hat, Legs, Boots, Cape) is the one issue #7609 expects; no Wiki page gives a make-x order. No recording shows the craft: the menu, animation and lines follow leather (docs/crafting.md).",
+    "level": 2,
+    "xp": 15,
+    "ticks": 3,
+    "feathers": 15,
+    "recipes": [
+      {"item": "PHEASANT_HAT", "made": "a pheasant hat", "members": true},
+      {"item": "PHEASANT_LEGS", "made": "a pair of pheasant legs", "members": true},
+      {"item": "PHEASANT_BOOTS", "made": "a pair of pheasant boots", "members": true},
+      {"item": "PHEASANT_CAPE", "made": "a pheasant cape", "members": true}
+    ]
+  },
   "snelms": {
     "$comment": "https://oldschool.runescape.wiki/w/Snelm - a chisel on a blamish snail shell, level 15 Crafting, 32.5 XP, 2 ticks. Round shells make round snelms; pointed shells (_3) make pointed snelms. There is no pointed bark shell or pointed broken bark snelm in the cache.",
     "level": 15,

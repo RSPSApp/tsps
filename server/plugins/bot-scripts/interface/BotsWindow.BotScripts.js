@@ -8,7 +8,7 @@
 //             Hold / Release, Log out, All out.
 //   Scripts   every player script with a draft of its parameters to edit before deploying, and who
 //             runs it: new bots where you stand (how many), you, or another player by name.
-//   Plans     deployment plans (Plans.BotScripts): set a plan's variables (how many of each kind, where,
+//   Plans     bot plans (Plans.BotScripts): set a plan's variables (how many of each kind, where,
 //             which persona), deploy here, stop, delete, and Save bots, which saves the bots in the game
 //             now as a plan.
 //   Me        Auto-skill, after the Living World bots' window: pick a skill, then one of its jobs
@@ -170,7 +170,7 @@ function makeHandlers(ctx) {
       buttons: (state, row) => (row ? [0, 0, null] : [null, null, null]),
     },
     [TAB.PLANS]: {
-      head: "Deployment plans",
+      head: "Bot plans",
       rows: () => control("plans").map((plan) => ({
         key: plan.id, label: plan.name,
         detail: plan.deployed ? "deployed" : `${plan.rows.reduce((sum, entry) => sum + (entry.count ?? 0), 0)} bots`, plan,

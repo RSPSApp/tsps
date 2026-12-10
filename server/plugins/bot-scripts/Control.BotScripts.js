@@ -18,7 +18,7 @@
 //   play      username, script, params           a script on any online player (yourself too); a bot's own script changes
 //   unplay    username                             stop what play started (a bot holds still)
 //   playing   username                             what is running on a player now
-//   plans                                          the deployment plans (Plans.BotScripts), each with what it has deployed
+//   plans                                          the bot plans (Plans.BotScripts), each with what it has deployed
 //   plan-save   plan                               add or replace a plan
 //   plan-delete id                                 delete a plan (stops it first)
 //   plan-deploy id, location?, variables?          deploy a plan; rows without a location use this one; variables

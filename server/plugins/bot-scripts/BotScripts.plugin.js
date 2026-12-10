@@ -6,7 +6,7 @@
 //
 // Bots log in when asked (::bot and ::bots, the world-admin page, the agent
 // MCP's bot tools through `bot-scripts:control`, the minigames) and at startup from the
-// "BotScripts:population" world config, which can name deployment plans (Plans.BotScripts), the
+// "BotScripts:population" world config, which can name bot plans (Plans.BotScripts), the
 // Living World's among them. `--stressTest[=count]` logs in stress_test bots instead;
 // `--disablePlayerBots` (DISABLE_PLAYER_BOTS=1) starts with none.
 
@@ -20,7 +20,7 @@ let pluginApi = null;
 
 /**
  * The startup population: a list of bot groups `{ script, count, params, at, setup }` and
- * deployment plans (`"plan-id"` or `{ plan: "plan-id" }`).
+ * bot plans (`"plan-id"` or `{ plan: "plan-id" }`).
  */
 function deployPopulation() {
   const population = pluginApi.getPluginConfig?.(POPULATION_CONFIG, []) ?? [];
@@ -78,7 +78,7 @@ module.exports = {
   config: {
     [POPULATION_CONFIG]: {
       type: "json", label: "BotScripts at startup", default: [],
-      help: "Started at startup: deployment plans by id and bot groups, e.g. [\"living-world\", {\"script\":\"living_world\",\"count\":20,\"params\":{\"persona\":\"skiller\"},\"at\":{\"x\":3222,\"y\":3218,\"z\":0}}, {\"script\":\"skilling\",\"count\":5,\"params\":{\"routine\":\"oak_trees\"},\"at\":{\"x\":3164,\"y\":3416,\"z\":0}}].",
+      help: "Started at startup: bot plans by id and bot groups, e.g. [\"living-world\", {\"script\":\"living_world\",\"count\":20,\"params\":{\"persona\":\"skiller\"},\"at\":{\"x\":3222,\"y\":3218,\"z\":0}}, {\"script\":\"skilling\",\"count\":5,\"params\":{\"routine\":\"oak_trees\"},\"at\":{\"x\":3164,\"y\":3416,\"z\":0}}].",
     },
     "BotScripts:allowedActivities": {
       type: "json", label: "Bot activities allowed", defaultText: "Every activity",

@@ -300,7 +300,7 @@ behind the `bot-scripts:control` custom event:
 | `remove` | log the bot out | `remove_bot` | `::bot remove`, `removeall` |
 | `removeall` | log every BotScripts bot out | | `::bot removeall` |
 | `play`, `unplay`, `playing` | a script on any online player (you too), stop it, what runs now | | `::bots` (Me, Scripts) |
-| `plans` | the deployment plans, each with what it has deployed | `list_bot_plans` | `::bot plans`, `::bots` |
+| `plans` | the bot plans, each with what it has deployed | `list_bot_plans` | `::bot plans`, `::bots` |
 | `plan-save`, `plan-delete` | add, replace or delete a plan | `bot_plan` | `::bots` |
 | `plan-preview` | what a deploy would do (rows, bots, where, problems), starting nothing | `bot_plan` (op preview) | `::bots` Plans tab |
 | `plan-deploy`, `plan-stop` | deploy a plan (rows without a location where you stand), stop it | `bot_plan` | `::bot plan deploy <id>`, `::bots` |
@@ -313,7 +313,7 @@ four tabs, each a list on the left and the selected entry's settings on the righ
 | --- | --- | --- |
 | Bots | every BotScripts bot (a director such as `living_world` with the job it plays now), and you while a script runs on you | change a bot's script or parameters live (a yes/no or choice flips on click, anything else is typed; Reset restores the default), Hold / Release, Log out, All out; Stop for your own script |
 | Scripts | every player script with a draft of its parameters | edit the parameters, choose who runs it (new bots where you stand and how many, you, or another player by name), Deploy, Defaults |
-| Plans | every deployment plan and what it has deployed | Deploy (rows without a location go where you stand), Stop plan, Delete, Save bots (saves the bots in the game now as a plan) |
+| Plans | every bot plan and what it has deployed | Deploy (rows without a location go where you stand), Stop plan, Delete, Save bots (saves the bots in the game now as a plan) |
 | Me | Auto-skill, after the Living World bots' window: skills, then their jobs nearest first with how far and which way (or the level you still need) | tick a job, pick where (its spot or here) and the pace, Start runs the skilling script on you, Stop |
 
 Running a script on yourself or another real player goes through the `play`, `unplay` and `playing`
@@ -323,12 +323,12 @@ world-admin panel's **Bots** section is the bots panel component on BotScripts
 reads, asking BotScripts only through `bot-scripts:control`; a script is an activity, and a script's
 `routine` choices are its variants).
 
-**Deployment plans** (`Plans.BotScripts.js`) are named sets of deployments that start and stop
+**Bot plans** (`Plans.BotScripts.js`) are named sets of deployments that start and stop
 together: `{ id, name, description, rows }` with 1-12
 rows, each `{ script, count, params, location?, setup?, prefix? }` (bots on a script; without a
 location they log in where the plan is deployed). They come from defaults
 (`living-world`, `varrock-oaks`, `wilderness-pvp`), from plugins (the `bot-scripts:plan` event,
-`{ plan }`), and from `data/saves/bot-scripts-plans.json`, which plan-save and plan-delete write
+`{ plan }`), and from `data/saves/bot-plans.json`, which plan-save and plan-delete write
 (deleting a default or plugin plan hides it). A deployed plan remembers its bots; plan-stop logs
 those out. `BotScripts:population` can name plans and bot groups to start at startup:
 `["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}]`.
@@ -583,7 +583,7 @@ the PvP bots.
 
 ## Living World
 
-The Living World is **not a system of its own**: it is deployment plans over plain player scripts. Every
+The Living World is **not a system of its own**: it is bot plans over plain player scripts. Every
 kind of bot the world needs is a script you can run on any player by itself, and a plan is only a list
 of rows (script, how many, where, parameters, the account each starts with) with variables for the
 counts. Nothing in it spawns a bot except `::bots`, `::bot`, the panel and the agent MCP; it has no
@@ -692,7 +692,7 @@ head item, so the team hood and cloak fit.
 
 ## One system for runs and plans
 
-A deployment plan is a saved list of rows; a row is a script with parameters on either N new bots
+A bot plan is a saved list of rows; a row is a script with parameters on either N new bots
 (`count`, `location`) or players already online (`players`). The agent MCP's
 `run_script_on_players` is the same thing unsaved: both go through the control's `play`, which
 assigns the script to a BotScripts bot and runs it through the player SDK on anyone else.

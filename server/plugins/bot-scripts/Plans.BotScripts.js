@@ -1,6 +1,6 @@
 "use strict";
 
-// Deployment plans: named sets of BotScripts deployments started and stopped together. A plan is
+// Bot plans: named sets of BotScripts deployments started and stopped together. A plan is
 //
 //   { id, name, description?, rows: [{ script, count, params?, location?, setup?, prefix? }
 //                                   | { script, players: [names], params? }] }
@@ -14,7 +14,7 @@
 // agent MCP's bot_plan, the `variables` of plan-deploy). A script row without a location logs its bots in where the plan is deployed
 // (the admin's tile in game). Plans come from three places, later ones winning on the same id:
 // the defaults here, plugins (the `bot-scripts:plan` event, `{ plan }`, from their register()),
-// and the saved file (data/saves/bot-scripts-plans.json, written by plan-save and plan-delete;
+// and the saved file (data/saves/bot-plans.json, written by plan-save and plan-delete;
 // it also lists the default and plugin plans an admin deleted).
 //
 // Deploying a plan remembers the bots it logged in: plan-stop logs those out. Everyone reaches plans through `bot-scripts:control`: plans, plan-save, plan-delete,
@@ -220,7 +220,7 @@ function normalize(given, known = {}) {
 function load() {
   if (state.loaded) return;
   state.loaded = true;
-  state.file ??= path.join(process.cwd(), "data", "saves", "bot-scripts-plans.json");
+  state.file ??= path.join(process.cwd(), "data", "saves", "bot-plans.json");
   try {
     const data = JSON.parse(fs.readFileSync(state.file, "utf8"));
     for (const plan of data.plans ?? []) {

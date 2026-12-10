@@ -21,7 +21,7 @@ your own player. Bots and other world profiles are excluded.
 | Player editor | Skills, Quests, Staff, Inventory, Equipment, Bank, Character |
 | Cheats | Resources/combat, temporary modes, self-only bank |
 | Spawn | NPCs and Items searches with native previews, Spawn 1 under me, Spawn X, Clear my NPCs |
-| Bots | Bot and activity spawning, routine presets, saved setups, deployment plans, self-bot toggle and active bot management |
+| Bots | Bot and activity spawning, routine presets, saved setups, bot plans, self-bot toggle and active bot management |
 
 Teleport to map location opens the world map above the panel. Use the map's dungeon
 and submap navigation, pan or zoom, then click a tile to teleport the selected

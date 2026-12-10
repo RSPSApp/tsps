@@ -174,21 +174,21 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "run_script_on_players",
-    "Run one player script, with the same parameters, on several online players at once (BotScripts bots get it as their script, anyone else runs it through the player SDK). This is what a deployment plan row with `players` does; the difference is that you can intervene afterwards (execute_code, set_bot_params, stop_execution). Reports which players took it and which did not.",
+    "Run one player script, with the same parameters, on several online players at once (BotScripts bots get it as their script, anyone else runs it through the player SDK). This is what a bot plan row with `players` does; the difference is that you can intervene afterwards (execute_code, set_bot_params, stop_execution). Reports which players took it and which did not.",
     { players: z.array(z.string()).min(1).max(100), script: z.string().min(1), params: z.record(z.any()).default({}) },
     async ({ players, script, params }) => control("play-many", { players, script, params, origin: "mcp" }),
   );
 
   tool(
     "list_bot_plans",
-    "BotScripts deployment plans: named sets of bot deployments (script, count, params, location) that start and stop together (living-world logs sixty Living World accounts in). Each with its rows, where it comes from (default, plugin, saved, edited) and what it has deployed now.",
+    "Bot plans: named sets of bot deployments (script, count, params, location) that start and stop together (living-world logs sixty Living World accounts in). Each with its rows, where it comes from (default, plugin, saved, edited) and what it has deployed now.",
     {},
     async () => control("plans"),
   );
 
   tool(
     "bot_plan",
-    "Preview, deploy, stop, save or delete a BotScripts deployment plan. preview: what a deploy would do (rows with the variables filled in, bots per row, where, and anything that would stop it) without starting anything; give the same `location` and `variables` as deploy. deploy: rows without a location log in at `location`. stop: logs the plan's bots out. save: `plan` is { id, name, description?, rows: [{ script, count, params?, location?: { x, y, z } } or { script, players: [names], params? } to run a script on players already online] } with 1-12 rows; it adds or replaces the plan.",
+    "Preview, deploy, stop, save or delete a bot plan. preview: what a deploy would do (rows with the variables filled in, bots per row, where, and anything that would stop it) without starting anything; give the same `location` and `variables` as deploy. deploy: rows without a location log in at `location`. stop: logs the plan's bots out. save: `plan` is { id, name, description?, rows: [{ script, count, params?, location?: { x, y, z } } or { script, players: [names], params? } to run a script on players already online] } with 1-12 rows; it adds or replaces the plan.",
     {
       op: z.enum(["preview", "deploy", "stop", "save", "delete"]),
       id: z.string().optional().describe("The plan id (deploy, stop, delete)"),

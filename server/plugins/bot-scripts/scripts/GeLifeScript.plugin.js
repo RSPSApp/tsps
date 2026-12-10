@@ -2,7 +2,7 @@
 
 // Player script: Grand Exchange life. The people who stand around the exchange: bankstanders at the
 // booths, alchemists, gem cutters, fletchers and stringers working a bag, bonfire tenders, and
-// folk who stand and chat. One script with a `role`; a deployment plan (living-ge) fills the
+// folk who stand and chat. One script with a `role`; a bot plan (living-ge) fills the
 // square with a mix. Items come with the account (a plan row's setup), nothing is spawned in the
 // world. Through the player SDK only.
 

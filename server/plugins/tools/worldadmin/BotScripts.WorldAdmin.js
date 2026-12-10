@@ -7,7 +7,7 @@
 // choice (skilling) is one activity per choice, grouped under the script, as a routine family.
 //
 //   GET  /api/bot-scripts              bots, activities, routineGroups, viewers, limits
-//   GET  /api/bot-scripts/plans        deployment plans, rows as { routine, count }
+//   GET  /api/bot-scripts/plans        bot plans, rows as { routine, count }
 //   POST /api/bot-scripts/plans        save a plan, or { id, remove: true }
 //   POST /api/bot-scripts/plans/deploy { id, rows: [{ count? }] }
 //   GET  /api/bot-scripts/activation   spawn rules: one per plan (enabled = deployed)
@@ -215,7 +215,7 @@ function savePlan(api, body) {
 function deployPlan(api, body) {
   const given = Array.isArray(body?.rows) ? body.rows : [];
   const plan = control(api, "plans").find((entry) => entry.id === body?.id);
-  if (!plan) throw new HttpError(404, "That saved deployment plan does not exist.");
+  if (!plan) throw new HttpError(404, "That saved bot plan does not exist.");
   const changed = given.some((row) => row && Object.keys(row).length);
   const rows = changed ? plan.rows.map((row, index) => (given[index]?.count !== undefined && !row.players ? { ...row, count: given[index].count } : row)).filter((row) => row.players || row.count > 0) : undefined;
   const result = control(api, "plan-deploy", { id: plan.id, location: DEFAULT_LOCATION, rows, source: "panel" });
@@ -226,7 +226,7 @@ function deployPlan(api, body) {
 function rules(api) {
   return {
     deployments: control(api, "plans").map((plan) => ({
-      id: plan.id, name: plan.name, trigger: "Deployment plan", configured: true, count: null,
+      id: plan.id, name: plan.name, trigger: "Bot plan", configured: true, count: null,
       enabled: !!plan.deployed, blocked: false, online: plan.deployed ? plan.deployed.bots : [],
     })),
   };

@@ -1,6 +1,6 @@
 "use strict";
 
-// The Living World as deployment plans over plain player scripts, registered with BotScripts (the
+// The Living World as bot plans over plain player scripts, registered with BotScripts (the
 // `bot-scripts:plan` event). A plan is only a list of rows (script, count, where, params, the
 // account each starts with); every script in it also runs on its own: from ::bots (Scripts tab),
 // `::bot deploy`, the agent MCP's deploy_bots / run_script, or a plan of your own. The variables

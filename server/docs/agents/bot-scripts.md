@@ -2,7 +2,7 @@
 
 A **player script** makes a player do something on its own: a bot, or a real account that asks for it.
 Everything that starts, changes or stops one goes through the same system, so they all behave alike:
-the `::bots` window, `::bot`, deployment plans, the Living World, the world-admin page and the agent MCP.
+the `::bots` window, `::bot`, bot plans, the Living World, the world-admin page and the agent MCP.
 Design background and the full reference: [docs/player-sdk.md](../player-sdk.md).
 
 ## The words

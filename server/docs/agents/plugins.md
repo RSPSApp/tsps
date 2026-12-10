@@ -268,7 +268,7 @@ update from main by fast-forward:
 { "experienceMultiplier": 10, "plugins": { "TutorialIsland": false } }
 ```
 
-The bot population is `pluginConfig` `"BotScripts:population"`: deployment plans and bot groups
+The bot population is `pluginConfig` `"BotScripts:population"`: bot plans and bot groups
 started at startup (docs/player-sdk.md).
 
 ## Conventions

@@ -1,4 +1,4 @@
-// BotScripts deployment plans (plugins/bot-scripts/Plans.BotScripts.js) through the control surface,
+// bot plans (plugins/bot-scripts/Plans.BotScripts.js) through the control surface,
 // Run after `yarn build`: node --test tests/bot-scripts-plans.test.cjs
 
 const assert = require("node:assert/strict");
@@ -16,7 +16,7 @@ const removed = [];
 
 function setup() {
   Plans.reset();
-  Plans._state.file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "plans-")), "bot-scripts-plans.json");
+  Plans._state.file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "plans-")), "bot-plans.json");
   spawned.length = 0;
   removed.length = 0;
   const handlers = {};

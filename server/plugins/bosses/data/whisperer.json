@@ -108,16 +108,27 @@
     "entranceShadow": 47585
   },
   "site": {
+    "about": "rsprox 20261209T204010 (rev 243, post-quest): stepping from 6385 onto the doorway row 2652-2660, 6384 fades the player into their own cathedral at arrival; the exit tentacle (47586, op 2) fades them out to outside.",
     "outside": [
       2656,
-      6386,
+      6393,
       0
     ],
     "arrival": [
       2656,
-      6380,
+      6382,
       0
     ],
+    "doorway": [
+      2652,
+      2660,
+      6384
+    ],
+    "fade": {
+      "move": 2,
+      "in": 4,
+      "close": 6
+    },
     "boss": [
       2655,
       6368,
@@ -277,6 +288,7 @@
     "impactTicks": 3
   },
   "graphics": {
+    "magicImpact": 2446,
     "bind": 2466,
     "bindingCast": 177,
     "bindingImpact": 2466,
@@ -379,6 +391,7 @@
     "bindImpact": 7461
   },
   "song": 749,
+  "entrySong": 147,
   "timing": {
     "introPickup": 1,
     "introTransform": 4,

@@ -43,13 +43,15 @@ class Fight {
     this.boss.performAnimation(new Common.core.Animation(Common.data.animations.spawn));
     const from = this.player.getLocation(), origin = this.boss.getLocation(), size = this.boss.getSize();
     const geometry = Common.data.wakeKnockback;
-    const dy = from.getY() === origin.getY() + size ? geometry.tiles : from.getY() === origin.getY() - 1 ? -geometry.tiles : 0;
-    // The captured north approach and ordinary south approach corroborate
-    // these faces only. Do not infer diagonal or east/west destinations.
-    if (dy && from.getX() >= origin.getX() && from.getX() < origin.getX() + size) {
+    const inX = from.getX() >= origin.getX() && from.getX() < origin.getX() + size;
+    const inY = from.getY() >= origin.getY() && from.getY() < origin.getY() + size;
+    const dy = inX ? (from.getY() === origin.getY() + size ? geometry.tiles : from.getY() === origin.getY() - 1 ? -geometry.tiles : 0) : 0;
+    const dx = !dy && inY ? (from.getX() === origin.getX() + size ? geometry.tiles : from.getX() === origin.getX() - 1 ? -geometry.tiles : 0) : 0;
+    if (dx || dy) {
       const { ForceMovement, ForceMovementTask, Location, TaskManager } = Common.core;
       const fight = this;
-      const movement = new ForceMovement(from.clone(), new Location(0, dy), 0, geometry.cycles, dy > 0 ? 2 : 0, Common.data.animations.wakeKnockback);
+      const direction = dy > 0 ? 2 : dy < 0 ? 0 : dx > 0 ? 3 : 1;
+      const movement = new ForceMovement(from.clone(), new Location(dx, dy), 0, geometry.cycles, direction, Common.data.animations.wakeKnockback);
       this.wakeMovementTask = new (class extends ForceMovementTask {
         execute() {
           if (!fight.alive()) {
@@ -258,8 +260,17 @@ class Fight {
       });
     }
     // Already at the scheduled projectile impact. Resolve now rather than adding
-    // another tick before impact; executeHit still queues real HP damage normally.
+    // another tick before impact; AreaManager.process runs after HitQueue.process,
+    // so drain the newly queued splat on this same tick to stay in sync with the projectile.
+    if (style === 'magic')
+      this.player.performGraphic(new Common.core.Graphic(Common.data.graphics.magicImpact, Common.core.GraphicHeight.HIGH));
     CombatFactory.executeHit(hit);
+    const queue = this.player.getCombat()?.getHitQueue?.();
+    const cycle = Common.core.World.getProcessCycle();
+    if (queue?.hasProcessed?.(cycle)) {
+      queue.lastProcessedCycle = cycle - 1;
+      queue.process(cycle);
+    }
   }
   melee() {
     // Movement/attack recovery must not discard a bind that is already in

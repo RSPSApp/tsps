@@ -196,3 +196,71 @@ test("the strange wall's far right door opens from the south with strangedoor_op
   assert.ok(sounds.includes(1625), `strangedoor_close (${sounds})`);
   assert.ok(sounds.indexOf(1626) < sounds.indexOf(1625));
 });
+
+test("Study on the strange wall shows only the offerings put in, as live sets each slot's model before the open (#7645)", (t) => {
+  tick(12);
+  const MID_RIGHT_DOOR = [4544, 2515, 10003];
+  assert.ok(locAt(...MID_RIGHT_DOOR), "the wall's middle right door is in place");
+  const { player } = actor(t, [2515, 10002]);
+  const quest = QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "horror_from_the_deep");
+  // Stage 4 (lighthouse repaired) with the air and water runes in (flag bits 7 and 8), as capture tick 796.
+  quest.setStage(player, 4);
+  player.setAttribute("quest.horror_from_the_deep.flags", (1 << 7) | (1 << 8));
+  const sent = [];
+  const sender = player.getPacketSender();
+  t.mock.method(sender, "sendInterfaceRawModel", (uid, model) => { sent.push([uid >> 16, uid & 0xffff, model]); return sender; });
+  // actor() completes the quest first; its reward scroll is not the wall's.
+  t.mock.method(sender, "sendInterface", (id) => { if (id === 142) sent.push(["open", id]); return sender; });
+  click(player, MID_RIGHT_DOOR);
+  assert.ok(until(() => sent.some((entry) => entry[0] === "open")), "Study opens the metal door");
+  // Capture HorrorFromTheDeep tick 796: fire, water, earth, air, melee, ranging; air and water filled.
+  assert.deepEqual(sent, [
+    [142, 2, 4513], [142, 5, 4521], [142, 4, 4511], [142, 3, 4510], [142, 7, 4516], [142, 6, 4518],
+    ["open", 142],
+  ]);
+
+  // Capture tick 827: all six in, every slot filled.
+  sent.length = 0;
+  player.setAttribute("quest.horror_from_the_deep.flags", 0b1111110000000);
+  click(player, MID_RIGHT_DOOR);
+  assert.ok(until(() => sent.some((entry) => entry[0] === "open")));
+  assert.deepEqual(sent.filter((entry) => entry[0] === 142).map((entry) => entry[2]), [4514, 4521, 4512, 4510, 4517, 4519]);
+});
+
+test("both quest bosses take their owner as target the tick after they land, and keep it (#7645 review)", (t) => {
+  core.RegionManager.loadMapFiles(2517, 4633);
+  const quest = QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "horror_from_the_deep");
+  const owned = (player) => [...core.World.getNpcs()].filter((npc) => npc?.isRegistered?.() && npc.getOwner?.() === player);
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+    send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel));
+  player.setUsername("hftdengage");
+  player.setLongUsername(core.Misc.stringToLongBigInt("hftdengage"));
+  player.setAttribute("bot-skip-persistence", true);
+  player.setAutoRetaliate(false);
+  player.setRights(core.PlayerRights.DEVELOPER);
+  player.getSession().setPlayer(player);
+  assert.equal(core.World.getPlayers().add(player), true);
+  player.moveTo(new core.Location(2517, 4633, 0));
+  player.setNeedsPlacement(false);
+  t.after(() => {
+    PluginManager.emitPlayerLogout({ player });
+    core.World.getPlayers().remove(player);
+    core.TaskManager.cancelTasks(player);
+  });
+  // Capture ticks 930-931 and 1592-1593: each lands on the scene's 8th tick and attacks on the 9th.
+  for (const [stage, stepId, landed] of [[4, "fhKQH9", null], [5, "yh8sGI", [2517, 4653]]]) {
+    quest.setStage(player, stage);
+    PluginManager.emitCustomEvent("npc-dialogue:action", { player, npcId: core.NpcIdentifiers.JOSSIK_2, stepId });
+    for (let tick = 0; tick < 10; tick++) core.World.process();
+    // The mother's scene clears the dagannoth first.
+    const bosses = owned(player);
+    assert.equal(bosses.length, 1, `stage ${stage}: one boss is in the world`);
+    const [boss] = bosses;
+    if (landed) assert.deepEqual([boss.getSpawnPosition().getX(), boss.getSpawnPosition().getY()], landed, "her landing is her spawn tile");
+    for (let tick = 0; tick < 6; tick++) {
+      assert.equal(boss.getCombat().getTarget(), player, `stage ${stage}: still fighting its owner ${tick} ticks on`);
+      core.World.process();
+    }
+  }
+});

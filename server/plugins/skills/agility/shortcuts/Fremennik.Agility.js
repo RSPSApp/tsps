@@ -34,8 +34,12 @@ function basaltSlip({ pos, core }, [from, to], { dx, washY }) {
     { run: ({ player }) => player.setForceMovement(null) },
     { run: ({ player }) => player.getPacketSender().sendGlobalGraphic(new core.Graphic(WATERSPLASH, 3), splashAt) },
     { sound: POOL_PLOP_SOUND },
+    // The tide carries the player swimming (#7645: they walked on the water). Ours: the swim render
+    // `human_swim`; the capture's appearance updates on the splash tick and the last tile carry no ids.
+    { render: ShortcutAnim.SWIM },
     { wait: 1 },
     { walk: [[x, washY]], arrive: true },
+    { render: null },
     { msg: BASALT_WASHED_MESSAGE },
     { anim: -1 },
     { wait: 1 },

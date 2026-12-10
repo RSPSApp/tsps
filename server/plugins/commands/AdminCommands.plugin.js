@@ -551,14 +551,16 @@ function keepRunEnergyFull({ player }) {
 /** Read/set the existing session testing modes without impersonating a command. */
 function testingModes(event) {
   const { actor, player } = event;
-  if (!actor || !player) return;
+  // `system`: set by server code (an account setup), not by a player, so no rights apply.
+  if ((!actor && event.system !== true) || !player) return;
   const { PlayerRights, PluginManager } = pluginApi.core;
-  const owner = actor.getRights().getId() >= PlayerRights.OWNER.getId();
+  const owner = event.system === true || actor.getRights().getId() >= PlayerRights.OWNER.getId();
+  const may = (command) => event.system === true || (owner && PluginManager.playerHasCommandRights(actor, command));
   event.allowed = {
-    health: owner && PluginManager.playerHasCommandRights(actor, "infhp"),
-    run: owner && PluginManager.playerHasCommandRights(actor, "infrun"),
-    noclip: owner && PluginManager.playerHasCommandRights(actor, "noclip"),
-    ...Object.fromEntries(["prayer", "runes", "invisible", "special"].map(key => [key, owner && PluginManager.playerHasCommandRights(actor, "admin")])),
+    health: may("infhp"),
+    run: may("infrun"),
+    noclip: may("noclip"),
+    ...Object.fromEntries(["prayer", "runes", "invisible", "special"].map(key => [key, may("admin")])),
   };
   event.health = player.getAttribute(INFINITE_HEALTH_ATTRIBUTE) === true;
   event.run = player.getAttribute(INFINITE_RUN_ENERGY_ATTRIBUTE) === true;

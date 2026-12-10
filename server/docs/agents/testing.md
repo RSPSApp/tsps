@@ -32,6 +32,7 @@ or your own player in a client. It is the same format bots are deployed with
   "spellbook": "ancient", "hitpoints": 50, "prayer": 43, "runEnergy": 100, "specialEnergy": 100,
   "running": true, "autoRetaliate": false, "skull": "white",
   "heal": true, "cure": true, "poison": 6, "venom": false, "disease": false, "poisonImmunity": 360,
+  "godmode": { "health": true, "prayer": true, "run": true, "runes": true, "special": true },
   "varbits": { "soul_wars_finished_tutorial": 1 }, "varps": { "281": 1000 },
   "attributes": { "warriors-guild:basement-unlocked": true },
   "replace": "all" }
@@ -42,7 +43,10 @@ those first, otherwise items are added; varps and varbits take ids or cache name
 plugin state (`null` clears a key). `heal` puts every level back (hitpoints and prayer too), fills
 run and special energy and cures; `cure` ends poison, venom, disease, freeze and stun; `poison` and
 `disease` start one at that first hit (`false` ends it), `venom` is `true` or `false`, and
-`poisonImmunity` gives seconds of antipoison (0 ends it). Fields after `heal` still apply, so
+`poisonImmunity` gives seconds of antipoison (0 ends it). `godmode` switches the admin panel's
+session testing modes per name (`health`, `prayer`, `run`, `runes`, `special`, `noclip`,
+`invisible`; `true` or `false`): infinite hitpoints and the like until logout.
+`quests: { "all": "complete" }` sets every quest, and named quests next to it override it. Fields after `heal` still apply, so
 `{"heal":true,"boosts":{"strength":118}}` is a fresh, boosted fighter. `::commands` through `command` (`tele`, `item`, `setlevel`,
 `master`, `cwar` ...) are still fine, for what a setup does not cover or a command does better (a
 minigame's own test command), but prefer one setup over a string of commands. If a test needs

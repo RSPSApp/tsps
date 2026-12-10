@@ -147,3 +147,19 @@ test("a setup heals and cures, and starts or ends poison, venom, disease and ant
     assert.throws(() => planSetup(setup, core), error);
   }
 });
+
+test("a setup turns the session godmode testing modes on and off, with no rights needed", async (t) => {
+  const s = await scenario(t, {});
+  const { core, player } = s;
+  const skills = player.getSkillManager();
+  const plan = applySetup(player, { godmode: { health: true, prayer: true, run: true, special: true } }, core);
+  assert.match(describeSetup(plan), /godmode health on, prayer on, run on, special on/);
+  for (const key of ["health", "prayer", "run-energy", "special"]) assert.equal(player.getAttribute(`admin:infinite-${key}`), true, key);
+  assert.equal(skills.getCurrentLevel(core.Skill.HITPOINTS), skills.getMaxLevel(core.Skill.HITPOINTS));
+  applySetup(player, { godmode: { health: false, run: false } }, core);
+  assert.equal(player.getAttribute("admin:infinite-health"), null);
+  assert.equal(player.getAttribute("admin:infinite-run-energy"), null);
+  assert.equal(player.getAttribute("admin:infinite-prayer"), true);
+  assert.throws(() => planSetup({ godmode: { flying: true } }, core), /godmode: flying/);
+  assert.throws(() => planSetup({ godmode: { health: "yes" } }, core), /godmode: health/);
+});

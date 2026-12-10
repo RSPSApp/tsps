@@ -23,6 +23,9 @@
 //     cure: true    no poison, venom, disease, freeze or stun
 //     poison: 6 | false,  venom: true | false,  disease: 4 | false   start one (its first hit) or end it
 //     poisonImmunity: 360 | 0                   seconds of antipoison protection; 0 ends it
+//     godmode:   { health: true, prayer: true, run: true, runes: true, special: true, noclip: false, invisible: false }
+//                infinite hitpoints/prayer/run/runes/special attack, noclip, invisible: the
+//                admin panel's session testing modes (gone at logout); false turns one off
 //     attributes: { "warriors-guild:basement-unlocked": true },   plugin state; null clears a key
 //     varps:     { 281: 1000 }, varbits: { 4596: 1, soul_wars_finished_tutorial: 1 },   ids or cache names
 //     location:  [3222, 3218, 0] or { x, y, z }     where a deployed bot spawns; moves a bot in the world
@@ -35,7 +38,8 @@
 const ITEM_SECTIONS = ["inventory", "equipment", "bank"];
 const KNOWN = new Set(["skills", "inventory", "equipment", "bank", "quests", "spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy",
   "boosts", "running", "autoRetaliate", "skull", "attributes", "varps", "varbits", "replace", "location",
-  "heal", "cure", "poison", "venom", "disease", "poisonImmunity"]);
+  "heal", "cure", "poison", "venom", "disease", "poisonImmunity", "godmode"]);
+const GODMODES = ["health", "prayer", "run", "runes", "special", "noclip", "invisible"];
 const POISON_SEVERITY_PER_DAMAGE = 5;
 const VENOM_FIRST_HIT = 6;
 const SKULL_SECONDS = 20 * 60;
@@ -179,6 +183,13 @@ function planSetup(setup, core) {
     if (!Number.isInteger(setup.poisonImmunity) || setup.poisonImmunity < 0 || setup.poisonImmunity > 3600) throw new Error("poisonImmunity: seconds 0-3600");
     plan.poisonImmunity = setup.poisonImmunity;
   }
+  if (setup.godmode !== undefined) {
+    const modes = setup.godmode;
+    if (!modes || typeof modes !== "object" || Array.isArray(modes)) throw new Error(`godmode: { ${GODMODES.join(", ")}: true or false }`);
+    const bad = Object.entries(modes).find(([mode, on]) => !GODMODES.includes(mode) || typeof on !== "boolean");
+    if (bad) throw new Error(`godmode: ${bad[0]} is not one of ${GODMODES.join(", ")} set to true or false`);
+    plan.godmode = Object.entries(modes);
+  }
   if (setup.attributes !== undefined) {
     if (!setup.attributes || typeof setup.attributes !== "object" || Array.isArray(setup.attributes)) throw new Error("attributes: { key: value }");
     plan.attributes = Object.entries(setup.attributes);
@@ -292,6 +303,11 @@ function applySetup(player, setup, core) {
   if (plan.venom === true) core.CombatFactory.poisonEntity(player, VENOM_FIRST_HIT, 2);
   if (plan.disease === false) core.PluginManager.emitCustomEvent("disease:cure", { player });
   else if (plan.disease) core.PluginManager.emitCustomEvent("disease:inflict", { player, value: plan.disease });
+  for (const [mode, enabled] of plan.godmode ?? []) {
+    const event = { player, system: true, action: "set", mode, enabled };
+    core.PluginManager.emitCustomEvent("admin:testing-modes", event);
+    if (!event.handled) throw new Error(`godmode: ${event.error ?? `${mode} could not be set`}`);
+  }
   for (const [id, value] of plan.varps ?? []) player.getPacketSender().sendConfig(id, value);
   for (const [id, value] of plan.varbits ?? []) player.getPacketSender().sendVarbit(id, value);
   if (plan.location) player.moveTo(new core.Location(plan.location.x, plan.location.y, plan.location.z));
@@ -311,6 +327,7 @@ function describeSetup(plan) {
   for (const key of ["spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy", "running", "autoRetaliate", "skull"]) if (plan[key] !== undefined) parts.push(key);
   if (plan.boosts) parts.push(`${plan.boosts.length} boosts`);
   for (const key of ["heal", "cure", "poison", "venom", "disease", "poisonImmunity"]) if (plan[key] !== undefined) parts.push(key);
+  if (plan.godmode) parts.push(`godmode ${plan.godmode.map(([mode, on]) => `${mode} ${on ? "on" : "off"}`).join(", ")}`);
   if (plan.attributes) parts.push(`${plan.attributes.length} attributes`);
   for (const key of ["varps", "varbits"]) if (plan[key]) parts.push(`${plan[key].length} ${key}`);
   return parts.join(", ") || "nothing";

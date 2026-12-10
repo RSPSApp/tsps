@@ -92,10 +92,14 @@ class EntityMirror(
                 is NpcSync.Change.Added -> {
                     val npc = change.npc
                     npc.level = if (npc.onDeck) EntityWorld.DECK_LEVEL else if (npc.level >= 0) npc.level else level
-                    npcTypeIds[change.index] = npc.type
+                    val previousType = npcTypeIds.put(change.index, npc.type)
                     val existing = npcs[change.index]
                     if (existing != null) {
+                        // setId only reaches observers who add the NPC later; one already in view sees a type
+                        // change through OSRS's transmogrification block, as live sends one (a quest dagannoth's
+                        // horror_dagannoth_jr1 -> jr4, rsprox HorrorFromTheDeep ticks 922-928).
                         existing.setId(npc.type)
+                        if (previousType != null && previousType != npc.type) existing.extendedInfo.setTransmogrification(npc.type)
                         existing.teleport(npc.level, npc.x, npc.z, change.jump)
                     } else {
                         npcs[change.index] = world.allocNpc(change.index, npc.type, npc.level, npc.x, npc.z, change.direction)
